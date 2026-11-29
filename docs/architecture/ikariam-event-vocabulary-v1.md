@@ -83,6 +83,21 @@ Source: the files in `docs/ikariam-files` (the main game script is `1129e5bc...j
 - `tnt.get.player.finances.scientistsUpkeep()` reads `sciencetistsUpkeep`; the game property is `scientistsUpkeep`. Always `0`. (Earlier drafts called this a game typo. It is a TNT typo.)
 - `ikariam.model.army` and `ikariam.model.fleet` do not exist in v17.6.1. The new military columns on the copilot branch will show `-` unless the data is found elsewhere (open question 11).
 
+### 1.6 Confirmed on a real capture (first load of a city, test account)
+
+Source: Ronny's recorder snapshot `002-first-load-city.model.json` (own city, single-city account). The fixtures stay on Ronny's machine (they contain account data); the findings are recorded here.
+
+1. **At first load, several values are not on `ikariam.model` at all.** The model has 47 own properties. `gold`, `ambrosia`, `freeTransporters`, `maxTransporters`, `freeFreighters` and `maxFreighters` are **missing**. They exist only inside `ikariam.model.headerData` (the first `headerData` object, kept by `model.init`). `income`, `upkeep`, `scientistsUpkeep`, `godGoldResult`, `currentResources`, `maxResources`, production and `wineSpendings` are real model properties. So the current `tnt.get.player.economy.gold()` and `tnt.get.military.transporters.*` have no value at first load, and the code falls back to its defaults. This is exactly the first-load problem: the bootstrap read must use `model.headerData` for those fields.
+2. **Names confirmed.** `wineSpendings` (plural) and `scientistsUpkeep` (value -168 here) are the real names. TNT's `wineSpending` and `sciencetistsUpkeep` never match.
+3. **Types are mixed.** `avatarId`, `animationsActive`, `producedTradegood` in the model are strings (`"100322"`, `"1"`, `"3"`); `headerData.producedTradegood` is a number; `headerData.gold` is a string (`"633.5004..."`); resources are numbers (population and citizens are fractional). Parsers must normalize types.
+4. **Resource keys.** `currentResources` uses `resource` (wood) and `1`..`4` (wine, marble, crystal, sulfur) plus `population` and `citizens`; `maxResources` uses `resource` and `0`..`4`. The model copy of wood was 275 while the initial `headerData` said 274, so the model's `currentResources` is **updated live by the game's counters**, while `headerData` is the value at the time of the server reply. `observedAt` must say which one a value came from.
+5. **City list.** `relatedCityData` / `cityDropdownMenu`: `city_<id>` -> `{id (number), name, coords ("[12:97] " string with a trailing space), tradegood (number), relationship ("ownCity")}`, plus `additionalInfo` and `selectedCity` (`"city_554"`).
+6. **City background data (`screen.data`, 28 keys).** `id` (number), `name`, `ownerId`, `ownerName`, `islandId`, `islandName`, `islandXCoord`, `islandYCoord`, `isCapital`, `underConstruction` (-1), `startUpgradeTime`/`endUpgradeTime` (-1), `buildingSpeedupActive`, `spiesInside`, `lockedPosition`, `cityLeftMenu` and `position[]`.
+7. **Buildings are in `position[]`.** 25 entries, one per slot. A building has `building` (type key such as `townHall`, `port`, `barracks`, `academy`, `warehouse`), `buildingId`, `name`, `level`, `isBusy`, `canUpgrade`, `isMaxLevel`, `groundId`, `allowedBuildings`. An empty slot has no `name`/`level` and `building` is `buildingGround land` (or `shore`, `sea`, `wall`, `dockyard`). This replaces the DOM scan and gives TNT's `upgradable` flag directly (`canUpgrade`).
+8. **No AJAX reply is recorded on first load**, which confirms that first-load data never passes through the responder.
+
+Still to capture: replies for a view change (`town-hall`), an island view, an idle refresh and an upgrade start, and a second city (the test account has only one).
+
 ---
 
 ## 2. Conflicts between the spec and the current code
