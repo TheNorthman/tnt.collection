@@ -34,10 +34,30 @@ tnt.ikariam.install = function () {
         const a = typeof ajax !== 'undefined' && wrapParseResponse(ajax.Responder, onReply, seen);
         const b = typeof ikariam !== 'undefined' && wrapParseResponse(ikariam.controller?.ajaxResponder, onReply, seen);
         log(`[TNT] Ikariam observer installed (ajax.Responder: ${a}, controller responder: ${b})`, 2);
-        // First load: the data never passes through the responder, so read it from the model once.
-        let bootstrap = 'no-model';
-        if (typeof ikariam !== 'undefined' && ikariam.model) { tnt.ikariam.observer.bootstrap(ikariam.model); bootstrap = ikariam.model.headerData ? 'read-header' : 'model-without-headerData'; }
+        // First load: the data never passes through the responder, so read it from the model once. At install time the
+        // game may not have created ikariam.model yet (seen in a real run), so retry for a few seconds. Never overwrite
+        // data that a reply already delivered.
+        const tryBootstrap = () => {
+            if (tnt.ikariam.observer.snapshot().player !== null) return 'already-observed';
+            if (typeof ikariam === 'undefined' || !ikariam.model) return 'no-model';
+            if (!ikariam.model.headerData) return 'model-without-headerData';
+            tnt.ikariam.observer.bootstrap(ikariam.model);
+            return 'read-header';
+        };
+        let bootstrap = tryBootstrap();
         tnt.core.bus.emit('core:ikariam.installed', { responder: a, controllerResponder: b, bootstrap, hasAjax: typeof ajax !== 'undefined' }, 'ikariam');
+        let tries = 0;
+        const retry = () => {
+            // the game copies the Responder on the first reply; make sure the copy is covered as well
+            if (typeof ikariam !== 'undefined') wrapParseResponse(ikariam.controller?.ajaxResponder, onReply, seen);
+            const r = bootstrap === 'read-header' || bootstrap === 'already-observed' ? bootstrap : tryBootstrap();
+            if (r !== bootstrap) {
+                bootstrap = r;
+                tnt.core.bus.emit('core:ikariam.bootstrap', { result: r, afterMs: tries * 100 }, 'ikariam');
+            }
+            if (++tries < 100 && !(bootstrap === 'read-header' || bootstrap === 'already-observed')) setTimeout(retry, 100);
+        };
+        if (!(bootstrap === 'read-header' || bootstrap === 'already-observed')) setTimeout(retry, 100);
     } catch (e) {
         log(`[TNT] Ikariam observer could not be installed: ${e && e.message}`, 1);
     }
