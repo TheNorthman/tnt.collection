@@ -13,7 +13,7 @@ const header = (id, wood) => ({
   resourceProduction: 0.5, tradegoodProduction: 0.1, producedTradegood: 3, wineSpendings: 7,
   cityDropdownMenu: { city_1: { id: 1, name: 'One', tradegood: 3, relationship: 'ownCity' }, city_2: { id: 2, name: 'Two', tradegood: 1, relationship: 'ownCity' }, selectedCity: `city_${id}` }
 });
-const bg = (id, name) => ({ id, name, ownerId: 9, position: [{ building: 'townHall', name: 'Town Hall', level: 2, isBusy: true, canUpgrade: false, isMaxLevel: false }, { building: 'buildingGround land' }] });
+const bg = (id, name) => ({ id, name, ownerId: 9, position: [{ building: 'townHall', name: 'Town Hall', level: 2, isBusy: false, canUpgrade: false, isMaxLevel: false }, { building: 'buildingGround land' }] });
 const reply = (id, wood, name) => [['updateGlobalData', { headerData: header(id, wood), backgroundData: bg(id, name) }], ['changeView', ['city', '', []]]];
 
 const rig = () => { const obs = createObserver({ bus: createBus(), now: (() => { let t = 0; return () => ++t; })() }); return { obs, api: createGetters(obs) }; };
@@ -43,8 +43,8 @@ test('current city getters: canonical names, stale false, frozen, numbers as num
 test('buildings group by type and report construction', () => {
   const { obs, api } = rig(); obs.observe(reply(1, 300, 'One'));
   const b = api.get.city.buildings();
-  assert.deepEqual(b.byType.townHall, [{ position: 0, level: 2, underConstruction: true, upgradable: false }]);
-  assert.equal(b.hasConstruction, true);
+  assert.deepEqual(b.byType.townHall, [{ position: 0, level: 2, underConstruction: false, upgradable: false, completedAt: null }]);
+  assert.equal(b.hasConstruction, false);
   assert.deepEqual(Object.keys(api.get.city.buildings(1, { types: ['port'] }).byType), []);
 });
 
@@ -82,4 +82,19 @@ test('current city resources use the live source when given; other cities and fa
   assert.equal(api.get.city.resources(2).wood, 999);
   const boom = createGetters(obs, { resources: () => { throw new Error('x'); } });
   assert.equal(boom.get.city.resources(2).wood, 999);
+});
+
+test('an upgrade in progress (shape recorded from a real reply): type is split from the CSS class and construction is detected', () => {
+  const { obs, api } = rig();
+  const b = bg(1, 'One');
+  b.underConstruction = 7; b.startUpgradeTime = 1000; b.endUpgradeTime = 1220;
+  b.position = [{ building: 'townHall', level: 3, isBusy: false, canUpgrade: false },
+    ...Array.from({ length: 6 }, () => ({ building: 'buildingGround land' })),
+    { building: 'warehouse constructionSite', name: 'Warehouse', level: 1, isBusy: false, canUpgrade: true, completed: 1220 }];
+  obs.observe([['updateGlobalData', { headerData: header(1, 300), backgroundData: b }]]);
+  const r = api.get.city.buildings();
+  assert.deepEqual(Object.keys(r.byType).sort(), ['townHall', 'warehouse']);   // not "warehouse constructionSite"
+  assert.deepEqual(r.byType.warehouse, [{ position: 7, level: 1, underConstruction: true, upgradable: true, completedAt: 1220 }]);
+  assert.equal(r.hasConstruction, true);
+  assert.equal(api.get.city.core().underConstruction, 7);
 });

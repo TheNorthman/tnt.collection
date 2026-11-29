@@ -55,9 +55,9 @@ export function createGetters(observer, live = {}) {
                         const byType = {};
                         for (const b of c.buildings) {
                             if (types && !types.includes(b.type)) continue;
-                            (byType[b.type] ||= []).push({ position: b.slot, level: b.level, underConstruction: b.isBusy, upgradable: b.canUpgrade });
+                            (byType[b.type] ||= []).push({ position: b.slot, level: b.level, underConstruction: b.underConstruction, upgradable: b.canUpgrade, completedAt: b.completedAt });
                         }
-                        return { byType, hasConstruction: c.buildings.some(b => b.isBusy === true) };
+                        return { byType, hasConstruction: c.buildings.some(b => b.underConstruction === true) };
                     });
                 }
             },

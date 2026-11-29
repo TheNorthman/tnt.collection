@@ -58,18 +58,24 @@ function normalizeCityList(menu) {
 export function normalizeBackground(background) {
     const b = need(background, 'backgroundData');
     const buildings = [];
+    // Top-level underConstruction is the slot index of the building being upgraded, or -1 (seen in a recorded upgrade).
+    const constructionSlot = num(b.underConstruction);
     (Array.isArray(b.position) ? b.position : []).forEach((p, slot) => {
         if (!p || typeof p.building !== 'string' || p.building.startsWith('buildingGround')) return;   // empty building ground
+        // While a building is being upgraded the game appends a CSS class: "warehouse constructionSite"
+        const [type, ...classes] = p.building.split(/\s+/);
         buildings.push({
-            slot, type: p.building, name: str(p.name), level: num(p.level),
-            isBusy: bool(p.isBusy), canUpgrade: bool(p.canUpgrade), isMaxLevel: bool(p.isMaxLevel)
+            slot, type, name: str(p.name), level: num(p.level),
+            isBusy: bool(p.isBusy), canUpgrade: bool(p.canUpgrade), isMaxLevel: bool(p.isMaxLevel),
+            underConstruction: classes.includes('constructionSite') || (constructionSlot !== null && constructionSlot >= 0 && slot === constructionSlot),
+            completedAt: num(p.completed)
         });
     });
     return {
         city: {
             id: num(b.id), name: str(b.name), ownerId: num(b.ownerId), ownerName: str(b.ownerName), isCapital: bool(b.isCapital),
             islandId: num(b.islandId), islandName: str(b.islandName), islandX: num(b.islandXCoord), islandY: num(b.islandYCoord),
-            underConstruction: num(b.underConstruction), upgradeStart: num(b.startUpgradeTime), upgradeEnd: num(b.endUpgradeTime)
+            underConstruction: constructionSlot, upgradeStart: num(b.startUpgradeTime), upgradeEnd: num(b.endUpgradeTime)
         },
         buildings
     };

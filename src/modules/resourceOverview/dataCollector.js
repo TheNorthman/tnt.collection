@@ -69,7 +69,8 @@ tnt.dataCollector = {
 
         // Only update buildings when in city view
         if ($("body").attr("id") === "city") {
-            const buildingData = tnt.utils.scanAllBuildings();
+            // Step 5b: buildings come from the Ikariam module's getters; the old page scan is the fallback
+            const buildingData = tnt.utils.buildingsFromGetters(currentCityId) || tnt.utils.scanAllBuildings();
             cityData.buildings = buildingData.buildings;
             cityData.hasConstruction = buildingData.hasConstruction;
         } else {

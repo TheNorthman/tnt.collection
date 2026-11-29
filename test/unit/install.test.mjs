@@ -29,3 +29,20 @@ test('the wrapped responder feeds the observer and returns the game result', () 
   assert.equal(tnt.ikariam.get.player.finances().gold, 77);
   assert.equal(tnt.ikariam.is.ready(), true);
 });
+
+test('buildingsFromGetters rebuilds the legacy scan shape, including an upgrade in progress', async () => {
+  await import('../../src/ikariam/legacy-scan.js');
+  const bgData = { id: 9, name: 'N', underConstruction: 2, position: [
+    { building: 'townHall', level: 3, canUpgrade: false },
+    { building: 'buildingGround land' },
+    { building: 'warehouse constructionSite', level: 1, canUpgrade: true, completed: 5 },
+    { building: 'port', level: 0, canUpgrade: true }] };
+  globalThis.ajax.Responder.parseResponse([['updateGlobalData', { headerData: header, backgroundData: bgData }]]);
+  const r = tnt.utils.buildingsFromGetters(9);
+  assert.deepEqual(r.buildings.townHall, [{ position: '0', level: 3, name: 'townHall', underConstruction: false, upgradable: false }]);
+  assert.deepEqual(r.buildings.warehouse, [{ position: '2', level: 1, name: 'warehouse', underConstruction: true, upgradable: true }]);
+  assert.deepEqual(r.buildings.port, []);                 // level 0 and not under construction: left out, as the old scan did
+  assert.deepEqual(r.buildings.academy, []);              // every known type is present
+  assert.equal(r.hasConstruction, true);
+  assert.equal(tnt.utils.buildingsFromGetters(12345), null);   // unknown city: caller falls back to the DOM scan
+});

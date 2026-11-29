@@ -231,3 +231,23 @@ tnt.utils.scanAllBuildings = function () {
             hasConstruction: hasAnyConstruction
         };
     };
+
+// Step 5b: the same result as scanAllBuildings(), built from the Ikariam module's getters instead of the page DOM.
+// Returns null when the module has no fresh data for the city, so the caller can fall back to the DOM scan.
+// Shape is kept exactly as the old scan stored it (position as a string, every known type present, level > 0 or under construction).
+tnt.utils.buildingsFromGetters = function (cityId) {
+    const r = tnt.ikariam.get.city.buildings(cityId);
+    if (!r || r.stale !== false) return null;
+    const buildings = {};
+    for (const def of TNT_BUILDING_DEFINITIONS) buildings[def.key] = [];
+    for (const [type, list] of Object.entries(r.byType)) {
+        for (const b of list) {
+            if (!(b.underConstruction || (b.level ?? 0) > 0)) continue;
+            (buildings[type] ||= []).push({
+                position: String(b.position), level: b.level ?? 0, name: type,
+                underConstruction: b.underConstruction === true, upgradable: b.upgradable === true
+            });
+        }
+    }
+    return { buildings, hasConstruction: r.hasConstruction };
+};
