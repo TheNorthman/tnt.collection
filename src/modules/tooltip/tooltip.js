@@ -1,3 +1,7 @@
+import { template } from '../../core/templates.js';
+import { tnt } from '../../core/tnt.js';
+import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
+import { TNT_TOOLTIP_TEMPLATES } from './templates.js';
 // Tooltip/Bubbletip Testing Module
 tnt.tooltip = {
     // Initialize the tooltip system (ensure BubbleTips is ready)

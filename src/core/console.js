@@ -1,4 +1,4 @@
 // console.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
 // Initialize the tntConsole
-const tntConsole = Object.assign({}, window.console);
+export const tntConsole = Object.assign({}, window.console);

@@ -1,0 +1,5 @@
+node_modules/
+capture/profile/
+capture/fixtures/
+docs/ikariam-files/
+*.tmp

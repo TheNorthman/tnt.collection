@@ -1,3 +1,4 @@
+import { tnt } from '../core/tnt.js';
 // legacy-api.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
 // BEGIN: DO NOT MODIFY - Fixed logic

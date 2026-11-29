@@ -1,3 +1,4 @@
+import { tnt } from '../../core/tnt.js';
 // layoutKeeper.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
 // Gets the current layout from Ikariam model + DOM.

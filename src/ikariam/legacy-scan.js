@@ -1,3 +1,5 @@
+import { tnt } from '../core/tnt.js';
+import { TNT_BUILDING_DEFINITIONS, validBuildingTypes } from './static/buildings.js';
 // legacy-scan.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
 // Returns true if any building in the city is currently under construction.

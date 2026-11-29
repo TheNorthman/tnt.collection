@@ -1,6 +1,7 @@
+import { template } from './templates.js';
 // tnt.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
-const tnt = {
+export const tnt = {
     version: GM_info.script.version,
     template,
     delay: (time) => new Promise(resolve => setTimeout(resolve, time))

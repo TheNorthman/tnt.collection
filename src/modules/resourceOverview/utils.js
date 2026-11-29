@@ -1,3 +1,4 @@
+import { tnt } from '../../core/tnt.js';
 // utils.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
 // Calculates resource and tradegood production for a city over a given number of hours.

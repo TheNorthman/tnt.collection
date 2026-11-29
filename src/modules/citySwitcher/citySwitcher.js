@@ -1,3 +1,4 @@
+import { tnt } from '../../core/tnt.js';
 // City switcher module - CLEANER debug version
 tnt.citySwitcher = {
     isActive: false,

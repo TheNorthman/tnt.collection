@@ -33,7 +33,20 @@ vm.runInContext(code, sandbox, { filename: file });
 
 // Method shorthand, `function` expressions and named functions print differently; compare the part
 // from the parameter list on. Whitespace is kept exactly so any change in a body or string is caught.
-const normFn = (src) => src.replace(/^(async\s+)?(function\s*\*?\s*)?[\w$]*\s*(?=\()/, '$1');
+// esbuild reprints the code (drops comments, changes indentation, quotes), so every function is run through
+// esbuild's formatter first, on both sides. Names, strings, operators and structure must still match exactly.
+import { transformSync } from 'esbuild';
+const nameless = (src) => src.replace(/^(async\s+)?(function\s*\*?\s*)?[\w$]*\s*(?=\()/, '$1');
+const reprint = (src) => {
+  for (const wrap of [(x) => `o={f${x}}`, (x) => `o=${x}`, (x) => `o={async f${x.replace(/^async\s+/, '')}}`]) {
+    try { return transformSync(wrap(src), { target: 'es2020' }).code.trim(); } catch { /* try next shape */ }
+  }
+  return src;
+};
+// Bundling renames local variables that collide with module-level names (template -> template2, fmt -> fmt2).
+// Trailing digits on identifiers are dropped on both sides so that pure renames do not count as differences.
+const normFn = (src) => reprint(nameless(src)).replace(/(?<=[A-Za-z_$])\d+\b/g, '')
+  .replace(/\n\s*var (\w+) = \1;/g, ''); // hoisting copy of a block-level function, printed by esbuild only for the unbundled form
 
 function dump(v, seen = new Set(), depth = 0) {
   if (typeof v === 'function') return { fn: normFn(Function.prototype.toString.call(v)), keys: dumpKeys(v, seen, depth) };

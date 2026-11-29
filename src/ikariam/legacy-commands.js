@@ -1,3 +1,4 @@
+import { tnt } from '../core/tnt.js';
 // legacy-commands.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
 // Attempts to switch to the specified city using several fallback methods.

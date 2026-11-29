@@ -1,7 +1,7 @@
 // buildings.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
 // Move large data blocks to separate internal modules for better organization
-const TNT_BUILDING_DEFINITIONS = Object.freeze([
+export const TNT_BUILDING_DEFINITIONS = Object.freeze([
     // Government
     { key: 'townHall', name: 'Town Hall', viewName: 'townHall', icon: '/cdn/all/both/img/city/townhall_l.png', buildingId: 0, helpId: 1, maxedLvl: 32, category: 'government' },
     { key: 'palace', name: 'Palace', viewName: 'palace', icon: '/cdn/all/both/img/city/palace_l.png', buildingId: 11, helpId: 1, maxedLvl: 12, category: 'government' },
@@ -53,4 +53,4 @@ const TNT_BUILDING_DEFINITIONS = Object.freeze([
 ]);
 
 // validBuildingTypes is always in sync with TNT_BUILDING_DEFINITIONS
-const validBuildingTypes = Object.freeze(TNT_BUILDING_DEFINITIONS.map(b => b.key));
+export const validBuildingTypes = Object.freeze(TNT_BUILDING_DEFINITIONS.map(b => b.key));

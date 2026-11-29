@@ -1,3 +1,4 @@
+import { tnt } from '../core/tnt.js';
 // util.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
 // Utilities module

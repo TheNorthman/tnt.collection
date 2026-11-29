@@ -1,3 +1,5 @@
+import { tnt } from '../../core/tnt.js';
+import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 // Table builder - Complete implementation matching working HTML structure
 tnt.tableBuilder = {
     buildTable(type) {

@@ -1,3 +1,4 @@
+import { tnt } from '../core/tnt.js';
 // hook.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
 tnt.core.events = {

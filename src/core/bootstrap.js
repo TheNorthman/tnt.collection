@@ -1,3 +1,4 @@
+import { tnt } from './tnt.js';
 // bootstrap.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
 tnt.core.init = function () {

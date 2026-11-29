@@ -1,3 +1,6 @@
+import { template } from '../../core/templates.js';
+import { tnt } from '../../core/tnt.js';
+import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 // dataCollector = Collects and stores resource data
 tnt.dataCollector = {
     update() {

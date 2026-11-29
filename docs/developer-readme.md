@@ -4,7 +4,7 @@ End-user documentation is in `README.md`. The architecture and the restructure p
 
 ## Source layout (restructure step 1)
 
-`src/` is split by layer. Everything still shares the global `tnt` object and is concatenated into one userscript by `build.sh`; the files were moved without changing any code.
+`src/` is split by layer. Everything still shares the global `tnt` object. The sources are ES modules: `src/main.js` lists them in load order and `build.sh` bundles it with esbuild into one userscript (header and CSS are added by the script). Run `npm install` once first.
 
 | Folder | Layer | Contents |
 |---|---|---|

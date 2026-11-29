@@ -1,3 +1,4 @@
+import { tnt } from '../../core/tnt.js';
 // events.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
 // Event module - handles all event bindings and interactions

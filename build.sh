@@ -105,43 +105,13 @@ US_GRANT=$(jq -r '.userscript.grant[]?' "${PKG}")
 #  JS COLLECTION
 ###############################################
 
-SORTED_MODULES=$(jq -r '
-  .modules
-  | to_entries
-  | map({name: .key, order: (.value.order // 5000)})
-  | sort_by(.order)
-  | .[].name
-' "${PKG}")
-
-for module in ${SORTED_MODULES}; do
-  ENABLED=$(jq -r ".modules.\"${module}\".${MODE}.enabled // true" "${PKG}")
-  [ "${ENABLED}" != "true" ] && continue
-
-  MODULE_PATH="${SRC_DIR}/${module}"
-
-  # Explicit JS list (same for dev and prod)?
-  if jq -e ".modules.\"${module}\".js" "${PKG}" >/dev/null 2>&1; then
-    while IFS= read -r rel; do
-      FILE="${MODULE_PATH}/${rel}"
-      [ -f "${FILE}" ] || continue
-      {
-        printf "\n\n// --- %s/%s ---\n" "${module}" "$(basename "${FILE}")"
-        cat "${FILE}"
-      } >> "${OUT_FILE}"
-    done < <(jq -r ".modules.\"${module}\".js[]?" "${PKG}")
-  else
-    # Auto-discover all *.js in module folder
-    if [ -d "${MODULE_PATH}" ]; then
-      for FILE in "${MODULE_PATH}"/*.js; do
-        [ -f "${FILE}" ] || continue
-        {
-          printf "\n\n// --- %s/%s ---\n" "${module}" "$(basename "${FILE}")"
-          cat "${FILE}"
-        } >> "${OUT_FILE}"
-      done
-    fi
-  fi
-done
+ESBUILD="${ROOT_DIR}/node_modules/.bin/esbuild"
+[ -x "${ESBUILD}" ] || { echo "esbuild missing: run npm install" >&2; exit 1; }
+BUNDLE_TMP="$(mktemp)"
+"${ESBUILD}" "${SRC_DIR}/main.js" --bundle --format=iife --target=es2020 \
+  --legal-comments=none --log-level=warning --outfile="${BUNDLE_TMP}"
+{ printf "\n"; cat "${BUNDLE_TMP}"; } >> "${OUT_FILE}"
+rm -f "${BUNDLE_TMP}"
 
 ###############################################
 #  CSS COLLECTION (bulletproof, null-safe)

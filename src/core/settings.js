@@ -1,3 +1,5 @@
+import { tnt } from './tnt.js';
+import { TNT_BUILDING_DEFINITIONS } from '../ikariam/static/buildings.js';
 // settings.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
 // Settings module - manage user settings

@@ -1,6 +1,6 @@
 // templates.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
-const TNT_TOOLTIP_TEMPLATES = {
+export const TNT_TOOLTIP_TEMPLATES = {
     resource: {
         header: {
             wood: {
