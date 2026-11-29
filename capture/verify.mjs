@@ -36,7 +36,8 @@ export async function buildInjection({ jq: jqSource } = {}) {
     var GM_log = function () {}, GM_xmlhttpRequest = function () {};
     ${bundle}
     try {
-      tnt.core.bus.on('*', function (e) { console.log('[TNT-EVT] ' + e.seq + ' ' + e.name + ' ' + JSON.stringify(e.payload)); });
+      window.__tntEvents = [];
+      tnt.core.bus.on('*', function (e) { window.__tntEvents.push(e.seq + ' ' + e.name.replace('ikariam:', '') + ' ' + JSON.stringify(e.payload)); console.log('[TNT-EVT] ' + e.seq + ' ' + e.name + ' ' + JSON.stringify(e.payload)); });
     } catch (e) { console.log('[TNT-EVT] could not subscribe: ' + e.message); }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
@@ -48,7 +49,7 @@ export const summaryInPage = () => {
         const s = tnt.ikariam.observer.snapshot();
         return {
             ready: tnt.ikariam.observer.isReady(), view: s.view, cityId: s.cityId, gold: s.player?.gold, resources: s.resources,
-            cityName: s.cityInfo?.name, buildings: (s.buildings || []).length, cities: s.cities?.length ?? null, observedAt: s.observedAt
+            events: (globalThis.__tntEvents || []).splice(0), cityName: s.cityInfo?.name, buildings: (s.buildings || []).length, cities: s.cities?.length ?? null, observedAt: s.observedAt
         };
     } catch (e) { return { error: String(e.message) }; }
 };
