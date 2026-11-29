@@ -3,3 +3,5 @@ capture/profile/
 capture/fixtures/
 docs/ikariam-files/
 *.tmp
+# Local scratch (saved game pages, third-party scripts, raw server responses, old Copilot prompts); not for the public repo
+.github/
