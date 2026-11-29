@@ -1,5 +1,7 @@
 # Copilot prompts for capturing Ikariam data (step 0)
 
+Status: Prompt 1 is implemented as `capture/record.mjs` (`npm run capture`; flow: type a scenario label, Enter after each manual step, `q` to save). Prompts 3 (hook timing) and 4 (responder methods) are not implemented yet.
+
 Purpose: record real game traffic and model state so the Ikariam module's parsers can be built and tested against facts, not guesses. These prompts are meant for GitHub Copilot in VS Code with Playwright, on the **test account** only. They do not use or modify the TNT script.
 
 Rules that apply to all prompts:

@@ -30,3 +30,27 @@ Files with `legacy-` in the name are scheduled to be replaced by the new Ikariam
 ## Versioning and release
 
 Release pipeline: update `CHANGELOG.md`, bump `package.json`, rebuild `dist/`, tag. Greasy Fork is the main release channel and syncs from GitHub; the build's `@downloadURL`/`@updateURL` will be switched to it at release time.
+
+## Capture tooling (recording game fixtures)
+
+Install Node.js 20+ and run `npm install`, then `npx playwright install chromium`.
+Run `npm run capture -- "https://your-world.ikariam.gameforge.com/"`, or
+`npm run capture` to enter the URL interactively.
+
+The plain Playwright recorder opens headed Chromium with a persistent
+`capture/profile/`. Log in manually if prompted, navigate to your game, and
+press Enter in the terminal. No userscript is injected.
+
+Type a scenario label and press Enter to tag subsequent AJAX captures and take
+a model snapshot. Perform a step in the browser, then press empty Enter for
+another snapshot; repeat as needed. Type `q` to drain pending captures, write
+`capture/fixtures/index.json`, and close Chromium. Fixtures use one shared,
+monotonically increasing counter across responses and snapshots, including
+subsequent runs. `timeMs` is request-to-response-completion duration.
+
+Sensitive keys are redacted in saved URLs, payloads, raw text and snapshots.
+The profile contains live credentials and is **not redacted**; both the profile
+and generated fixtures are ignored by Git. Review fixtures before sharing:
+other game/account data may still be identifying.
+
+Run `npm run test:capture` to validate the recorder.
