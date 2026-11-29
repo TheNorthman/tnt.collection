@@ -170,10 +170,11 @@ All carry `cityId` and `own` (boolean).
 | `ikariam:resources.updated` | `{cityId, changed: ["wood","wine","marble","crystal","sulfur","population","citizens","max","wineSpending"]}` | Own cities only. |
 | `ikariam:production.updated` | `{cityId, changed: ["resource","tradegood","tradegoodType"]}` | Own cities only. |
 | `ikariam:buildings.updated` | `{cityId, changed: ["levels"\|"construction"\|"added"\|"removed"], positions: [n...]}` | Parsed from the city `backgroundData.position[]`, not the DOM. Fires whenever the city screen data arrives; may be foreign (visible buildings only). |
-| `ikariam:military.updated` | `{cityId, changed: ["units","navy"]}` | Own cities only. Totals only in v1; per-unit-type breakdown deferred. |
 | `ikariam:military.transporters.updated` | `{changed: ["free","max"]}` | Not city-scoped in the game model. |
 
 ### 5.5 Deliberately deferred (not in v1)
+
+**Parked: military units and navy.** `military.updated` and `get.city.military(id)` were in revision 2 and are removed from the v1 surface until the data source is found (the model properties do not exist in v17.6.1). The restructure plan carries the existing columns over unchanged.
 
 `construction.started/completed` (derivable from `buildings.updated` + getters), island and world map data (today only DOM styling), research, diplomacy, trade/merchant movements, per-type unit and fleet breakdowns, alliance members, premium/shop. Each can be added as a new domain without breaking v1.
 
@@ -207,7 +208,7 @@ Rules:
 1. **Commit before emit.** State is updated first, and events fire after the whole response (all tuples) has been processed by Ikariam. Inside a handler, getters return the new state.
 2. **Never break the game.** The original Ikariam handler always runs first and completes. Dispatch happens after it, and each subscriber is called in its own try/catch; one failing subscriber never blocks the others or Ikariam.
 3. **Synchronous, ordered dispatch** within one hook invocation, in this order:
-   `view.changed` -> `city.changed` -> `player.updated` -> `resources.updated` -> `production.updated` -> `buildings.updated` -> `military.updated` -> `military.transporters.updated` -> `city.updated` (umbrella, last) -> `city.refreshed`.
+   `view.changed` -> `city.changed` -> `player.updated` -> `resources.updated` -> `production.updated` -> `buildings.updated` -> `military.transporters.updated` -> `city.updated` (umbrella, last) -> `city.refreshed`.
    Rationale: consumers learn the context (view, city) before the data, and the umbrella always arrives after its parts.
 4. **Coalescing.** At most one event of a given name per city per hook invocation. If both `updateGlobalData` and `updateBackgroundData` fire back-to-back, they are separate invocations and may each emit.
 5. **Diff-based `updated`.** `*.updated` fires only if the normalized snapshot actually differs. `city.refreshed` and `view.refreshed` fire regardless.
@@ -237,7 +238,6 @@ Branch style, one getter = one domain object, options are adjectives only. All r
 | `tnt.ikariam.get.city.resources(id)` | `{wood, wine, marble, crystal, sulfur, population, citizens, max, wineSpending, observedAt, stale}` | `resources.updated` |
 | `tnt.ikariam.get.city.production(id)` | `{wood, tradegood, tradegoodType, observedAt, stale}` | `production.updated` |
 | `tnt.ikariam.get.city.buildings(id, options)` | `{byType: {<type>: [{position, level, underConstruction, upgradable}]}, hasConstruction, observedAt, stale}` | `buildings.updated` |
-| `tnt.ikariam.get.city.military(id)` | `{units, navy, observedAt, stale}`; totals, `null` if unknown | `military.updated` |
 | `tnt.ikariam.get.military.transporters()` | `{free, max, observedAt}` | `military.transporters.updated` |
 
 ### 8.2 Conventions
@@ -261,7 +261,7 @@ Island data, world map, military units/fleets, research, diplomacy, trade moveme
 | `tnt.get.city.resources.wood()` | `tnt.ikariam.get.city.resources(id).wood` |
 | `tnt.get.city.production.resource()` | `tnt.ikariam.get.city.production(id).wood` |
 | `tnt.get.player.list.cities()` | `tnt.ikariam.get.city.list()` |
-| `tnt.get.military.units.total()` / `navy.total()` | `tnt.ikariam.get.city.military(id).units` / `.navy` |
+| `tnt.get.military.units.total()` / `navy.total()` | parked; carried over unchanged, no v1 replacement |
 | `tnt.is.ownCity()` | `tnt.ikariam.get.city.current().own` |
 | `tnt.utils.scanAllBuildings()` | `tnt.ikariam.get.city.buildings(id)` (scan moves inside the Ikariam module) |
 | `tnt.data.storage.city[id]` (read by tableBuilder) | the getters above |
@@ -277,7 +277,7 @@ Island data, world map, military units/fleets, research, diplomacy, trade moveme
 | City switcher marks a city visited after the data collector ran | City switcher listens to `ikariam:city.refreshed` for the target city |
 | `changeView` -> per-view UI hacks (`plunder`, `townHall`...) | A UI Module listens to `ikariam:view.changed` and filters on `view` |
 | Layout re-applied after `changeView` in city view | Core/UI listens to `ikariam:view.changed` |
-| New Military columns: `dataCollector` stores `militaryUnits`/`navy`, `tableBuilder` renders them | Table Module listens to `ikariam:military.updated` and calls `get.city.military(id)`; totals are computed in the Module, not the Ikariam module |
+| New Military columns (parked): `dataCollector` stores `militaryUnits`/`navy`, `tableBuilder` renders them | Carried over unchanged into the overview Module; no events until a data source exists |
 | Island city levels, world map opacity | Out of v1 vocabulary; these are DOM styling and need either a deferred `island`/`world` domain or a Module-level exception |
 
 ---
@@ -294,7 +294,7 @@ Island data, world map, military units/fleets, research, diplomacy, trade moveme
 8. **Island/world domains.** Do you want `ikariam:island.*` / `ikariam:world.*` in v1 given the current script only restyles the DOM there, or defer?
 9. **Userscript sandbox.** The script uses `@grant` (GM_*) and reads page globals (`ikariam`, `ajax`) directly. In some managers this runs in a sandbox where page globals are not visible. If the rewrite targets several managers, we should decide on `unsafeWindow` vs injecting into page context before the hook design is final. (Not verified: it evidently works for you today.)
 10. **Event bus location.** The bus is Core's job per the spec ("shared services"). Confirm that the Ikariam module receives the bus by injection rather than creating it.
-11. **Military source.** `ikariam.model.army`/`fleet` do not exist in v17.6.1. Where was the copilot branch's data expected to come from (a military advisor response, a garrison dialog, another game version)? Until that is known, I would leave `military.updated` and `get.city.military(id)` out of the frozen v1 surface.
+11. **Military source (parked).** Ronny confirmed military/fleets were never finished. `ikariam.model.army`/`fleet` do not exist in v17.6.1, so how to obtain them is a later task, after the restructure (see `restructure-plan-v1.md`).
 12. **`dev` branch.** `dev` has a separate line of work (city list sorter, a `parseResponse` hook, `changeView` override commented out, the spec doc). Should it be merged into the baseline before the Ikariam module is carved out? If the `parseResponse` hook stays, it needs its own events (it fires on every response) or should replace the three current hooks.
 13. **Payload vs model, and a recorder.** I propose payload-first with the model as fallback (5.0). Can you capture a few real responses (or allow a debug-only recorder in the next code step) so we can see which `headerData` keys arrive on which action? That decides the per-field `changed` lists.
 14. **Hook timing.** When does the userscript run relative to the first AJAX reply (`@run-at`)? If it can run after it, we must wrap `ikariam.controller.ajaxResponder` and not only `ajax.Responder`.
