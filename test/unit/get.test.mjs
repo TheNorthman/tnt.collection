@@ -66,3 +66,20 @@ test('a later failed parse does not change what getters return', () => {
   obs.observe([['updateGlobalData', { headerData: 'garbage' }]]);
   assert.equal(api.get.city.resources().wood, 300);
 });
+
+test('current city resources use the live source when given; other cities and failures fall back to the snapshot', () => {
+  const obs = createObserver({ bus: createBus() });
+  let liveVal = { wood: 305, population: 51.5 };
+  const api = createGetters(obs, { resources: () => liveVal });
+  obs.observe(reply(1, 300, 'One'));
+  let r = api.get.city.resources();
+  assert.equal(r.wood, 305); assert.equal(r.population, 51.5); assert.equal(r.wine, 10);   // live overrides only what it has
+  obs.observe(reply(2, 999, 'Two'));
+  liveVal = { wood: 1000 };
+  assert.equal(api.get.city.resources(2).wood, 1000);
+  assert.equal(api.get.city.resources(1).wood, 300);          // not current: snapshot, stale
+  liveVal = null;
+  assert.equal(api.get.city.resources(2).wood, 999);
+  const boom = createGetters(obs, { resources: () => { throw new Error('x'); } });
+  assert.equal(boom.get.city.resources(2).wood, 999);
+});

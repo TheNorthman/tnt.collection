@@ -6,10 +6,14 @@
 import { tnt } from '../core/tnt.js';
 import { createObserver } from './observer.js';
 
+const safeLive = (fn) => { try { const v = fn && fn(); return v && typeof v === 'object' ? v : null; } catch { return null; } };
 const TRADEGOOD = { 1: 'wine', 2: 'marble', 3: 'crystal', 4: 'sulfur' };
 const freeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(freeze); Object.freeze(o); } return o; };
 
-export function createGetters(observer) {
+// live: optional { resources() } returning the game's live-ticking values for the CURRENT city (same shape as the
+// observer's `resources` snapshot), or null. The current city's resources are read from it so they never lag behind
+// the last reply; other cities always come from their last snapshot (stale: true).
+export function createGetters(observer, live = {}) {
     const cur = () => observer.snapshot().cityId;
     const resolve = (id) => (id === undefined || id === null ? cur() : Number(id));
     const stale = (id, snap) => id !== snap.cityId;
@@ -33,7 +37,10 @@ export function createGetters(observer) {
                 core: (id) => { id = resolve(id); return withMeta(id, 'cityInfo', (c) => c.cityInfo); },
                 resources: (id) => {
                     id = resolve(id);
-                    return withMeta(id, 'resources', (c) => ({ ...c.resources, max: c.capacity ?? null }));
+                    return withMeta(id, 'resources', (c, snap) => {
+                        const now = id === snap.cityId ? safeLive(live.resources) : null;
+                        return { ...c.resources, ...(now || {}), max: c.capacity ?? null };
+                    });
                 },
                 production: (id) => {
                     id = resolve(id);
@@ -61,4 +68,12 @@ export function createGetters(observer) {
 
 // hook-observe.js creates the observer; this file hangs the getters on the same object.
 tnt.ikariam = tnt.ikariam || {};
-Object.assign(tnt.ikariam, createGetters(tnt.ikariam.observer || (tnt.ikariam.observer = createObserver({ bus: tnt.core.bus }))));
+const num = (v) => { const n = Number(v); return v === null || v === undefined || v === '' || !Number.isFinite(n) ? null : n; };
+const liveResources = () => {
+    const r = typeof ikariam !== 'undefined' ? ikariam.model?.currentResources : null;
+    if (!r) return null;
+    const out = { wood: num(r.resource), wine: num(r[1]), marble: num(r[2]), crystal: num(r[3]), sulfur: num(r[4]), population: num(r.population), citizens: num(r.citizens) };
+    // Only use values the game really has; a null never replaces a known value.
+    return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== null));
+};
+Object.assign(tnt.ikariam, createGetters(tnt.ikariam.observer || (tnt.ikariam.observer = createObserver({ bus: tnt.core.bus })), { resources: liveResources }));

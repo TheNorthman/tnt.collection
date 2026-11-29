@@ -34,24 +34,33 @@ tnt.dataCollector = {
         const militaryUnits = tnt.get.military.units.total();
         const navy = tnt.get.military.navy.total();
 
+        // Step 5a: resources, production and the name come from the Ikariam module's getters (verified equal to the old
+        // live reads in a real game). Each value falls back to the old read when the getter has nothing (null).
+        // A stale snapshot (the module is not on this city yet) is ignored, so the old live read is used instead.
+        const fresh = (x) => (x && x.stale === false ? x : null);
+        const res = fresh(tnt.ikariam.get.city.resources(currentCityId));
+        const prod = fresh(tnt.ikariam.get.city.production(currentCityId));
+        const info = fresh(tnt.ikariam.get.city.core(currentCityId));
+        const pick = (fromGetter, legacy) => (fromGetter !== null && fromGetter !== undefined ? fromGetter : legacy());
+
         const cityData = {
             ...prev,
-            name: tnt.get.city.name(currentCityId),
+            name: pick(info?.name, () => tnt.get.city.name(currentCityId)),
             buildings: {},
             cityIslandCoords: tnt.get.city.coords(),
             producedTradegood: parseInt(tnt.get.city.tradegood()),
-            population: tnt.get.city.resources.population(),
-            citizens: tnt.get.city.resources.citizens(),
-            max: tnt.get.city.resources.max(),
-            wood: tnt.get.city.resources.wood(),
-            wine: tnt.get.city.resources.wine(),
-            marble: tnt.get.city.resources.marble(),
-            crystal: tnt.get.city.resources.crystal(),
-            sulfur: tnt.get.city.resources.sulfur(),
+            population: pick(res?.population, () => tnt.get.city.resources.population()),
+            citizens: pick(res?.citizens, () => tnt.get.city.resources.citizens()),
+            max: pick(res?.max?.wood, () => tnt.get.city.resources.max()),
+            wood: pick(res?.wood, () => tnt.get.city.resources.wood()),
+            wine: pick(res?.wine, () => tnt.get.city.resources.wine()),
+            marble: pick(res?.marble, () => tnt.get.city.resources.marble()),
+            crystal: pick(res?.crystal, () => tnt.get.city.resources.crystal()),
+            sulfur: pick(res?.sulfur, () => tnt.get.city.resources.sulfur()),
             hasConstruction: false,
             cityLvl: tnt.get.city.level(),
-            resourceProduction: tnt.get.city.production.resource(),
-            tradegoodProduction: tnt.get.city.production.tradegood(),
+            resourceProduction: pick(prod?.wood, () => tnt.get.city.production.resource()),
+            tradegoodProduction: pick(prod?.tradegood, () => tnt.get.city.production.tradegood()),
             militaryUnits: militaryUnits !== null ? militaryUnits : (prev.militaryUnits ?? null),
             navy: navy !== null ? navy : (prev.navy ?? null),
             lastUpdate: Date.now(),
