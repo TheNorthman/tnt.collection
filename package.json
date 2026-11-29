@@ -19,7 +19,8 @@
   ],
   "scripts": {
     "build:dev": "bash ./build.sh dev",
-    "build:prod": "bash ./build.sh prod"
+    "build:prod": "bash ./build.sh prod",
+    "test": "bash test/equivalence/check.sh"
   },
   "keywords": [
     "userscript",
@@ -48,6 +49,18 @@
   "modules": {
     "core": {
       "order": 100,
+      "js": [
+        "console.js",
+        "templates.js",
+        "tnt.js",
+        "settings.js",
+        "data.js",
+        "bootstrap.js",
+        "storage.js",
+        "debug-wrapper.js",
+        "registry.js",
+        "options-ui.js"
+      ],
       "dev": {
         "enabled": true
       },
@@ -55,8 +68,24 @@
         "enabled": true
       }
     },
-    "dataCollector": {
+    "shared": {
+      "order": 150,
+      "dev": {
+        "enabled": true
+      },
+      "prod": {
+        "enabled": true
+      }
+    },
+    "ikariam": {
       "order": 200,
+      "js": [
+        "static/buildings.js",
+        "hook.js",
+        "legacy-api.js",
+        "legacy-scan.js",
+        "legacy-commands.js"
+      ],
       "dev": {
         "enabled": true
       },
@@ -64,8 +93,8 @@
         "enabled": true
       }
     },
-    "citySwitcher": {
-      "order": 300,
+    "modules/uiTweaks": {
+      "order": 310,
       "dev": {
         "enabled": true
       },
@@ -73,8 +102,8 @@
         "enabled": true
       }
     },
-    "tableBuilder": {
-      "order": 400,
+    "modules/islandInfo": {
+      "order": 320,
       "dev": {
         "enabled": true
       },
@@ -82,8 +111,8 @@
         "enabled": true
       }
     },
-    "tooltip": {
-      "order": 500,
+    "modules/layoutKeeper": {
+      "order": 330,
       "dev": {
         "enabled": true
       },
@@ -91,13 +120,59 @@
         "enabled": true
       }
     },
-    "debug": {
+    "modules/resourceOverview": {
+      "order": 340,
+      "js": [
+        "dataCollector.js",
+        "utils.js",
+        "events.js",
+        "tableBuilder.js"
+      ],
+      "dev": {
+        "enabled": true
+      },
+      "prod": {
+        "enabled": true
+      }
+    },
+    "modules/citySwitcher": {
+      "order": 350,
+      "dev": {
+        "enabled": true
+      },
+      "prod": {
+        "enabled": true
+      }
+    },
+    "modules/tooltip": {
+      "order": 360,
+      "js": [
+        "templates.js",
+        "tooltip.js"
+      ],
+      "dev": {
+        "enabled": true
+      },
+      "prod": {
+        "enabled": true
+      }
+    },
+    "core/debug": {
       "order": 900,
       "dev": {
         "enabled": false
       },
       "prod": {
         "enabled": false
+      }
+    },
+    "core/start": {
+      "order": 999,
+      "dev": {
+        "enabled": true
+      },
+      "prod": {
+        "enabled": true
       }
     }
   }

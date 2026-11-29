@@ -1,0 +1,63 @@
+// Dumps the observable "surface" of a built TNT userscript bundle so two builds can be compared.
+// Usage: node test/equivalence/surface.mjs <bundle.user.js> > surface.json
+// It evaluates the bundle in a stubbed sandbox (no game, no DOM), then walks the global `tnt`
+// object and the top-level constants and prints a canonical JSON of keys, primitive values
+// and function sources. Two bundles with the same output behave identically at load time
+// and expose identical code. Used to prove that pure file moves change nothing.
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const file = process.argv[2];
+if (!file) { console.error('usage: surface.mjs <bundle>'); process.exit(2); }
+const code = fs.readFileSync(file, 'utf8');
+
+const styles = [];
+const noop = () => {};
+const jq = () => ({ ready: noop, on: noop, off: noop, length: 0, attr: noop, find: () => jq(), each: noop });
+jq.extend = Object.assign;
+jq.fn = {};
+const sandbox = {
+  console, setTimeout: noop, setInterval: noop, clearTimeout: noop, clearInterval: noop,
+  performance: { now: () => 0 },
+  location: { hostname: 's1-en.ikariam.gameforge.com', search: '', href: 'https://s1-en.ikariam.gameforge.com/' },
+  localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
+  Notification: { permission: 'denied', requestPermission: noop },
+  GM_info: { script: { version: 'TEST' } },
+  GM_addStyle: (css) => styles.push(css),
+  GM_getValue: noop, GM_setValue: noop, GM_log: noop, GM_xmlhttpRequest: noop,
+  $: jq, jQuery: jq, document: {}, URL, URLSearchParams,
+};
+sandbox.window = sandbox;
+vm.createContext(sandbox);
+vm.runInContext(code, sandbox, { filename: file });
+
+// Method shorthand, `function` expressions and named functions print differently; compare the part
+// from the parameter list on. Whitespace is kept exactly so any change in a body or string is caught.
+const normFn = (src) => src.replace(/^(async\s+)?(function\s*\*?\s*)?[\w$]*\s*(?=\()/, '$1');
+
+function dump(v, seen = new Set(), depth = 0) {
+  if (typeof v === 'function') return { fn: normFn(Function.prototype.toString.call(v)), keys: dumpKeys(v, seen, depth) };
+  if (v === null || typeof v !== 'object') return { v: v === undefined ? '__undefined__' : v };
+  if (seen.has(v)) return { cycle: true };
+  seen.add(v);
+  const out = {};
+  for (const k of Object.keys(v).sort()) {
+    try { out[k] = dump(v[k], seen, depth + 1); } catch (e) { out[k] = { error: String(e.message) }; }
+  }
+  seen.delete(v);
+  return Array.isArray(v) ? { arr: Object.keys(v).map(k => out[k]) } : { obj: out };
+}
+function dumpKeys(fn, seen, depth) {
+  const ks = Object.keys(fn);
+  if (!ks.length) return undefined;
+  return Object.fromEntries(ks.sort().map(k => [k, dump(fn[k], seen, depth + 1)]));
+}
+
+const names = ['tnt', 'tntConsole', 'TNT_BUILDING_DEFINITIONS', 'validBuildingTypes', 'TNT_TOOLTIP_TEMPLATES', 'template', 'TNT_STYLES'];
+const surface = { styles };
+for (const n of names) {
+  try {
+    surface[n] = dump(vm.runInContext(`typeof ${n} === 'undefined' ? undefined : ${n}`, sandbox));
+  } catch (e) { surface[n] = { error: String(e.message) }; }
+}
+process.stdout.write(JSON.stringify(surface, null, 1) + '\n');

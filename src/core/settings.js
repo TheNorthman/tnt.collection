@@ -1,0 +1,243 @@
+// settings.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
+
+// Settings module - manage user settings
+tnt.settings = {
+        // Get setting with default value from new storage structure
+        get(key, defaultValue = null) {
+            return tnt.data.storage.settings?.[key] ?? defaultValue;
+        },
+
+        // Set setting value in new storage structure
+        set(key, value) {
+            if (!tnt.data.storage.settings) {
+                tnt.data.storage.settings = {};
+            }
+            tnt.data.storage.settings[key] = value;
+            tnt.core.storage.save();
+        },
+
+        // Toggle boolean setting
+        toggle(key) {
+            const current = this.get(key, false);
+            this.set(key, !current);
+            return !current;
+        },
+
+        // Get persistent per-building max-level (editable by user)
+        getMaxedLvl(buildingType) {
+            if (!tnt.data.storage.settings) return 0;
+            const maxed = tnt.data.storage.settings.maxedLvl || {};
+            if (buildingType === 'palaceOrColony') {
+                if (maxed && typeof maxed[buildingType] !== 'undefined' && maxed[buildingType] !== null) {
+                    const parsed = parseInt(maxed[buildingType], 10);
+                    if (!isNaN(parsed) && parsed >= 0) return parsed;
+                }
+                const p = this.getMaxedLvl('palace');
+                const c = this.getMaxedLvl('palaceColony');
+                return Math.max(p, c);
+            }
+
+            if (maxed && typeof maxed[buildingType] !== 'undefined' && maxed[buildingType] !== null) {
+                const parsed = parseInt(maxed[buildingType], 10);
+                if (!isNaN(parsed) && parsed >= 0) return parsed;
+            }
+
+            const def = TNT_BUILDING_DEFINITIONS.find(b => b.key === buildingType);
+            return def && def.maxedLvl ? def.maxedLvl : 0;
+        },
+
+        resetMaxedLvl(buildingType) {
+            if (!tnt.data.storage.settings || !tnt.data.storage.settings.maxedLvl) return;
+            const maxed = tnt.data.storage.settings.maxedLvl;
+            if (buildingType === 'palaceOrColony') {
+                delete maxed.palace;
+                delete maxed.palaceColony;
+                delete maxed.palaceOrColony;
+            } else {
+                delete maxed[buildingType];
+            }
+            tnt.core.storage.save();
+        },
+
+        setMaxedLvl(buildingType, value) {
+            if (!tnt.data.storage.settings) {
+                tnt.data.storage.settings = {};
+            }
+            if (!tnt.data.storage.settings.maxedLvl) {
+                tnt.data.storage.settings.maxedLvl = {};
+            }
+
+            // empty means reset to default
+            if (value === '' || value === null || typeof value === 'undefined') {
+                this.resetMaxedLvl(buildingType);
+                return;
+            }
+
+            const parsed = parseInt(value, 10);
+            if (isNaN(parsed) || parsed < 0) {
+                this.resetMaxedLvl(buildingType);
+            } else {
+                // remove override if equal final default (reduces stored state)
+                const def = this.getMaxedLvl(buildingType);
+                if (parsed === def) {
+                    this.resetMaxedLvl(buildingType);
+                } else {
+                    tnt.data.storage.settings.maxedLvl[buildingType] = parsed;
+                }
+            }
+            tnt.core.storage.save();
+        },
+
+        // Get layout preferences
+        getLayoutPrefs() {
+            return this.get("layoutPrefs", {
+                maintainLayout: false,
+                url: "",
+                layout: null
+            });
+        },
+
+        // Set layout preferences
+        setLayoutPrefs(prefs) {
+            this.set("layoutPrefs", prefs);
+        },
+
+        // Clear layout preferences
+        clearLayoutPrefs() {
+            this.set("layoutPrefs", {
+                maintainLayout: false,
+                url: "",
+                layout: null
+            });
+        },
+
+        // Parse Ikariam URL and extract layout parameters
+        parseLayoutFromUrl(url) {
+            try {
+                const urlObj = new URL(url);
+                const params = urlObj.searchParams;
+
+                // Extract layout parameters
+                const layout = {
+                    citymap: {},
+                    mainbox: {},
+                    sidebar: {}
+                };
+
+                // City map (offsets and zoom)
+                const cityTop = params.get('cityTop');
+                const cityLeft = params.get('cityLeft');
+                const cityWorldviewScale = params.get('cityWorldviewScale');
+                if (cityTop) layout.citymap.top = parseInt(cityTop.replace('px', ''));
+                if (cityLeft) layout.citymap.left = parseInt(cityLeft.replace('px', ''));
+                if (cityWorldviewScale) layout.citymap.zoom = parseFloat(cityWorldviewScale);
+
+                // Mainbox parameters
+                const mainboxX = params.get('mainbox_x');
+                const mainboxY = params.get('mainbox_y');
+                const mainboxZ = params.get('mainbox_z');
+                if (mainboxX) layout.mainbox.x = parseInt(mainboxX);
+                if (mainboxY) layout.mainbox.y = parseInt(mainboxY);
+                if (mainboxZ) layout.mainbox.z = parseInt(mainboxZ);
+
+                // Sidebar parameters
+                const sidebarX = params.get('sidebar_x');
+                const sidebarY = params.get('sidebar_y');
+                const sidebarZ = params.get('sidebar_z');
+                if (sidebarX) layout.sidebar.x = parseInt(sidebarX);
+                if (sidebarY) layout.sidebar.y = parseInt(sidebarY);
+                if (sidebarZ) layout.sidebar.z = parseInt(sidebarZ);
+
+                return layout;
+            } catch (e) {
+                tnt.core.debug.warn('TNT: Failed to parse layout URL: ' + e.message, 3);
+                return null;
+            }
+        },
+
+        // Get all resource display settings
+        getResourceDisplaySettings() {
+            return {
+                showResources: this.get("cityShowResources", true),
+                showPopulation: this.get("cityShowResourcesPorpulation", true),
+                showCitizens: this.get("cityShowResourcesCitizens", true),
+                showWood: this.get("cityShowResourcesWoods", true),
+                showWine: this.get("cityShowResourcesWine", true),
+                showMarble: this.get("cityShowResourcesMarble", true),
+                showCrystal: this.get("cityShowResourcesCrystal", true),
+                showSulfur: this.get("cityShowResourcesSulfur", true),
+                showMilitaryUnits: this.get("cityShowMilitaryUnits", true),
+                showNavy: this.get("cityShowNavy", true)
+            };
+        },
+
+        // Get all feature settings
+        getFeatureSettings() {
+            return {
+                removePremiumOffers: this.get("allRemovePremiumOffers", true),
+                removeFooterNavigation: this.get("allRemoveFooterNavigation", true),
+                changeNavigationCoord: this.get("allChangeNavigationCoord", true),
+                showCityLvl: this.get("islandShowCityLvl", true),
+                removeFlyingShop: this.get("cityRemoveFlyingShop", true),
+                notificationAdvisors: this.get("notificationAdvisors", true),
+                notificationSound: this.get("notificationSound", true)
+            };
+        },
+
+        // Validate if URL is a valid Ikariam URL
+        isValidIkariamUrl(url) {
+            try {
+                const urlObj = new URL(url);
+                return urlObj.hostname.includes('ikariam') &&
+                    urlObj.hostname.includes('gameforge.com');
+            } catch (e) {
+                return false;
+            }
+        },
+
+        // Initialize default settings - simplified without migration
+        initDefaults() {
+            const defaults = {
+                "allRemovePremiumOffers": true,
+                "allRemoveFooterNavigation": true,
+                "allChangeNavigationCoord": true,
+                "islandShowCityLvl": true,
+                "cityRemoveFlyingShop": true,
+                "cityShowResources": true,
+                "cityShowResourcesPorpulation": true,
+                "cityShowResourcesCitizens": true,
+                "cityShowResourcesWoods": true,
+                "cityShowResourcesWine": true,
+                "cityShowResourcesMarble": true,
+                "cityShowResourcesCrystal": true,
+                "cityShowResourcesSulfur": true,
+                "cityShowMilitaryUnits": true,
+                "cityShowNavy": true,
+                "notificationAdvisors": true,
+                "notificationSound": true,
+                "citySwitcherActive": false,
+                "citySwitcherStartCity": null,
+                "citySwitcherVisited": [],
+                "debugEnabled": true,
+                "layoutPrefs": {
+                    maintainLayout: false,
+                    url: "",
+                    layout: null
+                }
+            };
+
+            // Initialize defaults for any missing settings
+            Object.entries(defaults).forEach(([key, defaultValue]) => {
+                if (this.get(key) === undefined) {
+                    this.set(key, defaultValue);
+                }
+            });
+
+            // Ensure maxedLvl mapping exists
+            if (!this.get("maxedLvl")) {
+                this.set("maxedLvl", {});
+            }
+
+            this.set("version", tnt.version);
+        }
+    };

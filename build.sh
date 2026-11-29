@@ -5,8 +5,8 @@ MODE="${1:-dev}"   # dev or prod
 
 # Resolve paths relative to this script
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
-SRC_DIR="${ROOT_DIR}/src/modules"
-OUT_DIR="${ROOT_DIR}/dist"
+SRC_DIR="${ROOT_DIR}/src"
+OUT_DIR="${OUT_DIR:-${ROOT_DIR}/dist}"
 OUT_FILE="${OUT_DIR}/tnt.collection.user.js"
 PKG="${ROOT_DIR}/package.json"
 VERSION_FILE="${ROOT_DIR}/VERSION"
@@ -119,8 +119,8 @@ for module in ${SORTED_MODULES}; do
 
   MODULE_PATH="${SRC_DIR}/${module}"
 
-  # Explicit JS list?
-  if jq -e ".modules.\"${module}\".${MODE}.js" "${PKG}" >/dev/null 2>&1; then
+  # Explicit JS list (same for dev and prod)?
+  if jq -e ".modules.\"${module}\".js" "${PKG}" >/dev/null 2>&1; then
     while IFS= read -r rel; do
       FILE="${MODULE_PATH}/${rel}"
       [ -f "${FILE}" ] || continue
@@ -128,7 +128,7 @@ for module in ${SORTED_MODULES}; do
         printf "\n\n// --- %s/%s ---\n" "${module}" "$(basename "${FILE}")"
         cat "${FILE}"
       } >> "${OUT_FILE}"
-    done < <(jq -r ".modules.\"${module}\".${MODE}.js[]?" "${PKG}")
+    done < <(jq -r ".modules.\"${module}\".js[]?" "${PKG}")
   else
     # Auto-discover all *.js in module folder
     if [ -d "${MODULE_PATH}" ]; then
