@@ -14,6 +14,7 @@ import './core/registry.js';
 import './core/options-ui.js';
 import './core/bus.js';
 import './core/store.js';
+import './core/modules.js';
 // shared
 import './shared/util.js';
 // ikariam

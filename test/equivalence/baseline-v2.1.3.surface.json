@@ -111,6 +111,34 @@
      "init": {
       "fn": "o = { f() {\n  document.body.dataset.tnt = \"1\";\n  if (tnt.debug && typeof tnt.debug.init === \"function\") {\n    tnt.debug.init();\n  }\n  tnt.core.storage.init();\n  tnt.core.debug.log(`TNT Collection v${tnt.version} - Init...`, 1);\n  tnt.core.events.init();\n  tnt.core.notification.init();\n  tnt.core.options.init();\n  tnt.dataCollector.update();\n  tnt.dataCollector.show();\n  tnt.ui.applyUIModifications();\n  tnt.all();\n  tnt.citySwitcher.checkAndContinue();\n  switch ($(\"body\").attr(\"id\")) {\n    case \"island\":\n      tnt.island();\n      break;\n    case \"city\":\n      tnt.city();\n      break;\n    case \"worldmap_iso\":\n      tnt.world();\n      break;\n  }\n} };"
      },
+     "modules": {
+      "obj": {
+       "isEnabled": {
+        "fn": "o = { f(id) {\n  const flags = core().get(\"enabled\", {});\n  if (id in flags) return !!flags[id];\n  return defs.get(id)?.defaultEnabled !== false;\n} };"
+       },
+       "isRunning": {
+        "fn": "o = (id) => running.has(id);"
+       },
+       "list": {
+        "fn": "o = () => [...defs.values()].map((d) => ({ id: d.id, name: d.name || d.id, enabled: isEnabled(d.id), running: running.has(d.id) }));"
+       },
+       "options": {
+        "fn": "o = { f(id) {\n  const def = defs.get(id);\n  const saved = settingsNs().get(\"modules\", {})[id] || {};\n  const out = {};\n  for (const [k, spec] of Object.entries(def?.options || {})) out[k] = k in saved ? saved[k] : spec.default;\n  return out;\n} };"
+       },
+       "register": {
+        "fn": "o = { f(def) {\n  if (!def || typeof def.id !== \"string\" || !def.id || typeof def.init !== \"function\") throw new TypeError(\"a module needs a string id and an init function\");\n  if (defs.has(def.id)) throw new Error(`module \"${def.id}\" is already registered`);\n  defs.set(def.id, def);\n} };"
+       },
+       "setEnabled": {
+        "fn": "o = { f(id, on) {\n  if (!defs.has(id)) throw new Error(`unknown module \"${id}\"`);\n  const flags = core().get(\"enabled\", {});\n  flags[id] = !!on;\n  core().set(\"enabled\", flags);\n  return on ? start(id) : stop(id);\n} };"
+       },
+       "startAll": {
+        "fn": "o = { f() {\n  for (const id of defs.keys()) if (isEnabled(id)) start(id);\n} };"
+       },
+       "stopAll": {
+        "fn": "o = { f() {\n  for (const id of [...running.keys()].reverse()) stop(id);\n} };"
+       }
+      }
+     },
      "notification": {
       "obj": {
        "check": {
