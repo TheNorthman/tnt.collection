@@ -191,6 +191,7 @@ Order notes:
 | 0 Safety net | In progress. Equivalence check built (`test/equivalence`); Copilot capture prompts written; Ronny is running the captures. Regression checklist and the 2.1.2 vs 2.1.3 comparison still open. |
 | 1 Pure file split | **Done** (`ceeb72e`). `core.js` split into `src/core`, `src/ikariam`, `src/shared`, `src/modules/*`; `core.test.js` moved to `scratch/`. Proven byte-identical by `npm test` (every function source, constant and the CSS unchanged). The bundle is not committed, since `dist/` is only rebuilt at release. |
 | 1a Lint rule | **Done.** `npm run lint:boundaries` (ratchet; baseline 53 references in 5 files outside `src/ikariam/`). Becomes an import rule after 1b. |
+| 7 Commands | **Started.** `ikariam/do.js`: `tnt.ikariam.do.city.switchTo(id)` (validated, reports `ikariam:command.*` on the bus); the city switcher uses it. More commands are added only when a module needs one. |
 | 6 Features off the hook | **Partly done.** The three `ajax.Responder` overrides in `ikariam/hook.js` are removed. Their reactions now live in `modules/viewTweaks` (a registered module, can be switched off) and run from `ikariam:view.*` and `ikariam:city.refreshed` after the whole reply is processed. First-load reads carry `initial: true` and trigger nothing. Not yet moved: the remaining DOM reads in `legacy-*`, `tnt.all`/`tnt.city` bodies in `uiTweaks`, layout keeper, island/world tweaks. |
 | 5c City list | **Done.** `tnt.get.player.list.cities()` is served from `tnt.ikariam.get.city.list()` with the model as fallback. |
 | 4 Getters | **Done (core surface).** `ikariam/get.js`: `tnt.ikariam.is.ready`, `get.view.current`, `get.player.finances`, `get.city.{current,list,core,resources,production,buildings}`, `get.military.transporters`. Per-own-city snapshots with `observedAt`/`stale`, canonical names, frozen copies. Not yet: `player.core`, `view.kind/templateView`, foreign cities (island domain). |
@@ -299,3 +300,13 @@ Ronny offered VS Code with GitHub Copilot and Playwright on a separate test acco
 
 1. **Release channel.** The running copy updates from Greasy Fork (script 454625); the repo build points at GitHub raw. Which is canonical going forward? (Affects the header the build generates.)
 2. **Start signal.** Ronny said earlier we are still in plan mode. Is implementation (step 0 tooling and step 1 file split on `claude.ai`) now allowed to start, or do you want to review the plan and the capture results first?
+
+
+### Status after step 7 (what is left and why)
+
+Left in the old shape on purpose, each needs its own decision or data first:
+- **Foreign cities and island data** (`collectForeignCityData`, island/world tweaks in `uiTweaks`): needs the island domain (events and getters) designed and recorded; not part of v1.
+- **Military/fleet** (`tnt.get.military.*`): parked until after the restructure.
+- **Storage wiring** (step 5 data switch): `core/store.js` and its migration are built and unit-tested but nothing uses them yet. Switching `tnt.settings` / `tnt.core.storage` over rewrites the user's saved data; it needs an explicit go from Ronny and a real-browser migration test.
+- **Step 8 lifecycle** (options UI enable/disable per module) and **step 9 delete legacy** (`tnt.get/is/has`, `legacy-*`) wait for the three items above.
+- Known item: the trade advisor box tweak finds no element in game 17.6.1 (selector probably stale).
