@@ -124,7 +124,9 @@ export async function createRecorder(context, fixturesDir) {
             index.push({ counter: number, label: currentLabel, file, ts, kind });
         });
         pending.push(job.catch(report));
-        return job;
+        // Resolves true/false and never rejects: a failed capture is reported and the session keeps running
+        // (a page that is still loading must not close the browser).
+        return job.then(() => true, () => false);
     }
     const onRequest = (request) => started.set(request, performance.now());
     const onResponse = (response) => {
@@ -213,7 +215,12 @@ async function main() {
         context = await chromium.launchPersistentContext(path.join(captureDir, 'profile'), { headless: false });
         recorder = await createRecorder(context, path.join(captureDir, 'fixtures'));
         const page = context.pages()[0] ?? await context.newPage();
-        await page.goto(url.href, { waitUntil: 'domcontentloaded' });
+        try {
+            await page.goto(url.href, { waitUntil: 'domcontentloaded' });
+        } catch (error) {
+            // The lobby/login redirects can interrupt the first navigation; the user continues in the browser.
+            console.error(`First navigation did not finish (${redactText(error.message).split('\n')[0]}). Continue in the browser.`);
+        }
         try {
             await page.waitForFunction(() => Boolean(globalThis.ikariam?.model), { timeout: 10000 });
         } catch {

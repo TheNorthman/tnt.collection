@@ -139,3 +139,28 @@ test('gamePage skips closed and navigating pages instead of failing', async () =
     assert.equal(await gamePage({ pages: () => [game, navigating, closed] }), game);
     assert.equal(await gamePage({ pages: () => [navigating, closed] }), null);
 });
+
+test('a snapshot of a page without the game model fails softly', async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), 'ikariam-capture-test-'));
+    const browser = await chromium.launch({ headless: true });
+    let recorder;
+    try {
+        const context = await browser.newContext();
+        recorder = await createRecorder(context, directory);
+        const page = await context.newPage();
+        await page.setContent('<body>lobby</body>');
+        const originalError = console.error;
+        console.error = () => {};
+        try {
+            assert.equal(await recorder.snapshot(page), false);
+        } finally {
+            console.error = originalError;
+        }
+        assert.equal(await recorder.stop(), false);
+        recorder = null;
+    } finally {
+        if (recorder) await recorder.stop();
+        await browser.close();
+        await rm(directory, { recursive: true });
+    }
+});
