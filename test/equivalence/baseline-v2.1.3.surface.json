@@ -34,7 +34,7 @@
       "v": null
      },
      "switchToCity": {
-      "fn": "o = { f(cityId) {\n  if (!this.visitedCities.includes(cityId)) {\n    this.visitedCities.push(cityId);\n    tnt.settings.set(\"citySwitcherVisited\", this.visitedCities);\n  }\n  return tnt.utils.switchToCity(cityId);\n} };"
+      "fn": "o = { f(cityId) {\n  if (!this.visitedCities.includes(cityId)) {\n    this.visitedCities.push(cityId);\n    tnt.settings.set(\"citySwitcherVisited\", this.visitedCities);\n  }\n  return tnt.ikariam.do.city.switchTo(cityId);\n} };"
      },
      "updateVisualProgress": {
       "fn": "o = { f() {\n  if ($(\"#tnt_info_resources\").is(\":visible\") && $(\"body\").attr(\"id\") === \"city\") {\n    const resourceTable = tnt.tableBuilder.buildTable(\"resources\");\n    $(\"#tnt_info_resources_content\").html(resourceTable);\n    const buildingTable = tnt.tableBuilder.buildTable(\"buildings\");\n    $(\"#tnt_info_buildings_content\").html(buildingTable);\n  }\n} };"
@@ -604,6 +604,17 @@
    },
    "ikariam": {
     "obj": {
+     "do": {
+      "obj": {
+       "city": {
+        "obj": {
+         "switchTo": {
+          "fn": "o = { f(cityId) {\n  const id = Number(cityId);\n  if (!Number.isInteger(id) || id <= 0) {\n    issue(\"rejected\", { command: \"city.switchTo\", reason: \"invalid-id\" });\n    return false;\n  }\n  try {\n    const ok = switchToCity(id) === true;\n    issue(ok ? \"issued\" : \"failed\", { command: \"city.switchTo\", cityId: id });\n    return ok;\n  } catch (e) {\n    issue(\"failed\", { command: \"city.switchTo\", cityId: id });\n    return false;\n  }\n} };"
+         }
+        }
+       }
+      }
+     },
      "get": {
       "obj": {
        "city": {
@@ -877,7 +888,7 @@
       "fn": "o = { f() {\n  const $positions = $('div[id^=\"position\"].building, div[id^=\"js_CityPosition\"].building');\n  if (!$positions.length) return { buildings: {}, hasConstruction: false };\n  const foundBuildings = {};\n  const hasAnyConstruction = this.hasConstruction();\n  $positions.each((index, element) => {\n    const $pos = $(element);\n    const position = this.extractPositionFromElement($pos);\n    if (!position) return;\n    if (position == 0) {\n      let level = 0;\n      let underConstruction = $pos.hasClass(\"constructionSite\");\n      let upgradable = false;\n      if (underConstruction) {\n        const $link = $(\"#js_CityPosition0Link\");\n        if ($link.length) {\n          const m = $link.attr(\"title\") && $link.attr(\"title\").match(/\\((\\d+)\\)/);\n          if (m) level = parseInt(m[1], 10);\n        }\n      } else {\n        const $levelSpan = $(\"#js_CityPosition0Level\");\n        if ($levelSpan.length) {\n          const txt = $levelSpan.text().trim();\n          if (/^\\d+$/.test(txt)) level = parseInt(txt, 10);\n        }\n        const $scrollName = $(\"#js_CityPosition0ScrollName\");\n        if ($scrollName.length && $scrollName.hasClass(\"green\")) upgradable = true;\n      }\n      if (level > 0 || underConstruction) {\n        const buildingData = {\n          position: 0,\n          level,\n          name: \"townHall\",\n          underConstruction,\n          upgradable\n        };\n        this.addBuildingToCollection(foundBuildings, buildingData);\n      }\n      return;\n    }\n    let buildingType = this.detectBuildingType($pos);\n    if (buildingType === \"townHall\") return;\n    const isUnderConstruction = $pos.hasClass(\"constructionSite\");\n    if (!buildingType && isUnderConstruction) {\n      const $a = $pos.find('a[href*=\"view=\"]');\n      if ($a.length > 0) {\n        const href = $a.attr(\"href\");\n        const match = href && href.match(/view=([a-zA-Z]+)/);\n        if (match && match[1]) {\n          const viewName = match[1];\n          const def = (typeof TNT_BUILDING_DEFINITIONS !== \"undefined\" ? TNT_BUILDING_DEFINITIONS : window.TNT_BUILDING_DEFINITIONS || []).find((b) => b.viewName === viewName);\n          buildingType = def ? def.key : null;\n        }\n      }\n    }\n    if (!buildingType) return;\n    const levelInfo = this.extractBuildingLevel($pos);\n    if (isUnderConstruction || levelInfo.level > 0) {\n      if (isUnderConstruction && levelInfo.level <= 0) {\n        levelInfo.level = 0;\n      }\n      const buildingData = this.createBuildingData(position, buildingType, levelInfo);\n      buildingData.underConstruction = isUnderConstruction;\n      this.addBuildingToCollection(foundBuildings, buildingData);\n    } else if (levelInfo.level <= 0 && !isUnderConstruction) {\n      return;\n    }\n  });\n  const buildingDefs = TNT_BUILDING_DEFINITIONS || [];\n  buildingDefs.forEach((def) => {\n    if (!foundBuildings.hasOwnProperty(def.key)) {\n      foundBuildings[def.key] = [];\n    }\n  });\n  return {\n    buildings: foundBuildings,\n    hasConstruction: hasAnyConstruction\n  };\n} };"
      },
      "switchToCity": {
-      "fn": "o = { f(cityId) {\n  let switchSuccess = false;\n  try {\n    if (typeof ajaxHandlerCall === \"function\") {\n      ajaxHandlerCall(`?view=city&cityId=${cityId}`);\n      switchSuccess = true;\n      return true;\n    }\n  } catch (e) {\n  }\n  try {\n    const $citySelect = $(\"#js_GlobalMenu_citySelect\");\n    if ($citySelect.length > 0) {\n      $citySelect.val(cityId).trigger(\"change\");\n      switchSuccess = true;\n      return true;\n    }\n  } catch (e) {\n  }\n  try {\n    const $cityOption = $(`#dropDown_js_citySelectContainer li[selectValue=\"${cityId}\"]`);\n    if ($cityOption.length > 0) {\n      const $select = $(\"#js_GlobalMenu_citySelect, #citySelect\");\n      if ($select.length > 0) {\n        $select.val(cityId);\n        $select.trigger(\"change\");\n        $cityOption.trigger(\"click\");\n        switchSuccess = true;\n        return true;\n      }\n    }\n  } catch (e) {\n  }\n  if (!switchSuccess) {\n    const currentUrl = new URL(window.location.href);\n    currentUrl.searchParams.set(\"cityId\", cityId);\n    currentUrl.searchParams.set(\"currentCityId\", cityId);\n    window.location.href = currentUrl.toString();\n    return true;\n  }\n  return false;\n} };"
+      "fn": "o = { f(cityId) {\n  return tnt.ikariam.do.city.switchTo(cityId);\n} };"
      },
      "validateCityElement": {
       "fn": "o = { f($element) {\n  if ($element.length === 0) return false;\n  if ($element.find(\".tntLvl\").length > 0) return false;\n  if (!$element.hasClass(\"city\")) return false;\n  return true;\n} };"

@@ -57,7 +57,7 @@ tnt.citySwitcher = {
             // console.log(`[TNT] Visited list updated: [${this.visitedCities.join(', ')}]`);
         }
 
-        return tnt.utils.switchToCity(cityId);
+        return tnt.ikariam.do.city.switchTo(cityId);
     },
 
     // Switch back to the starting city and update the states. Before resuming normal visual state
