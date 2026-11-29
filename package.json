@@ -22,7 +22,8 @@
     "test:capture": "node --test capture/record.test.mjs",
     "build:dev": "bash ./build.sh dev",
     "build:prod": "bash ./build.sh prod",
-    "test": "bash test/equivalence/check.sh"
+    "test": "bash test/equivalence/check.sh",
+    "lint:boundaries": "node test/lint/boundaries.mjs"
   },
   "devDependencies": {
     "playwright": "^1.65.1"

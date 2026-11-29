@@ -27,6 +27,8 @@ Files with `legacy-` in the name are scheduled to be replaced by the new Ikariam
 
 `npm test` builds the prod bundle into a temp folder, loads it in a stubbed sandbox and compares its code surface (every function's source, constants, CSS) with `test/equivalence/baseline-v2.1.3.surface.json`. Use it after pure file moves. After an intentional change run `bash test/equivalence/check.sh --update` and review the baseline diff.
 
+`npm run lint:boundaries` counts references to game globals (`ikariam`, `ajax.Responder`, `ajaxHandlerCall`, `#js_*` ids) outside `src/ikariam/` and compares them with `test/lint/boundaries-baseline.json`. It is a ratchet: a file may never have more references than its baseline, new files start at zero, and the baseline only goes down as code moves into the Ikariam module (`--update` after a cleanup). Current debt: 53 references in 5 files, mostly `layoutKeeper` and `tableBuilder`.
+
 ## Versioning and release
 
 Release pipeline: update `CHANGELOG.md`, bump `package.json`, rebuild `dist/`, tag. Greasy Fork is the main release channel and syncs from GitHub; the build's `@downloadURL`/`@updateURL` will be switched to it at release time.
