@@ -52,10 +52,10 @@ export function createObserver({ bus, now = () => Date.now() }) {
     // bootstrap(model): first-load read from ikariam.model, which never passes through the responder
     function bootstrap(model, { view = null } = {}) {
         if (!model || typeof model !== 'object') { emit('parse.failed', { domain: 'bootstrap' }); return; }
-        applyData({ headerRaw: model.headerData ?? null, backgroundRaw: null, view: typeof view === 'string' && view ? view : null, viewRefreshed: false });
+        applyData({ headerRaw: model.headerData ?? null, backgroundRaw: null, view: typeof view === 'string' && view ? view : null, viewRefreshed: false, source: 'bootstrap' });
     }
 
-    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed }) {
+    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = 'reply' }) {
         const changed = [];
         const failed = [];
         const prev = { view: state.view, cityId: state.cityId };
@@ -99,7 +99,8 @@ export function createObserver({ bus, now = () => Date.now() }) {
         failed.forEach(domain => emit('parse.failed', { domain }));
         // ready = a complete first picture: the player/resource header AND the city (id, buildings) have both been seen
         const firstReady = !ready && state.player !== null && state.cityInfo !== null && state.resources !== null && failed.length === 0;
-        if (viewChanged) emit('view.changed', { view: state.view, previous: prev.view });
+        const initial = source === 'bootstrap';   // first-load read: no changeView reply happened, so UI reactions should not fire
+        if (viewChanged) emit('view.changed', { view: state.view, previous: prev.view, ...(initial ? { initial: true } : {}) });
         else if (viewRefreshed) emit('view.refreshed', { view: state.view });
         if (cityChanged) emit('city.changed', { cityId: state.cityId, previous: prev.cityId });
         const id = { cityId: state.cityId };
@@ -111,7 +112,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
         if (changed.includes('transporters')) emit('military.transporters.updated', {});
         const cityParts = changed.filter(c => ['resources', 'production', 'buildings', 'cityInfo'].includes(c));
         if (cityParts.length) emit('city.updated', { ...id, changed: cityParts });
-        if (header || background) emit('city.refreshed', id);
+        if (header || background) emit('city.refreshed', { ...id, parts: [header && 'header', background && 'background'].filter(Boolean), ...(initial ? { initial: true } : {}) });
         if (firstReady) { ready = true; emit('ready', {}); }
     }
 

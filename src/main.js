@@ -29,6 +29,7 @@ import './ikariam/legacy-scan.js';
 import './ikariam/legacy-commands.js';
 // modules
 import './modules/uiTweaks/uiTweaks.js';
+import './modules/viewTweaks/viewTweaks.js';
 import './modules/islandInfo/islandInfo.js';
 import './modules/layoutKeeper/layoutKeeper.js';
 import './modules/resourceOverview/dataCollector.js';

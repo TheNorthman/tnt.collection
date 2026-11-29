@@ -1,0 +1,106 @@
+// viewTweaks.js: the reactions that used to live inside the ajax.Responder overrides in ikariam/hook.js (restructure step 6).
+// Same behavior, now driven by ikariam:* events instead of wrapping the game's own methods:
+//   view.changed / view.refreshed  <- the old changeView override (layout, per-view DOM tweaks, tnt.all)
+//   city.refreshed (header part)    <- the old updateGlobalData override (collect data, refresh the overview, tnt.all)
+//   city.refreshed (background)     <- the old updateBackgroundData override (city UI tweaks, army selection helpers)
+// One difference on purpose: handlers run after the whole reply has been processed, not in the middle of it.
+// Presentation DOM is allowed here (rule 7.x); game state is read through tnt.ikariam.get only.
+import { tnt } from '../../core/tnt.js';
+
+const debug = (msg, level) => tnt.core.debug.log(msg, level);
+
+// Per-view tweaks, keyed by the view the game switched to (ikariam.templateView.id in the old code).
+export function applyViewTweaks(view) {
+    switch (view) {
+        case 'townHall':
+            if (tnt.ikariam.get.city.core()?.isCapital === false && $('#sidebarWidget .indicator').length > 1) {
+                $('#sidebarWidget .indicator').last().trigger('click');
+            }
+            break;
+        case 'tradeAdvisor': $('#tradeAdvisor').children('div.contentBox01h').eq(1).hide(); break;
+        case 'militaryAdvisor': $('#militaryAdvisor').find('div.contentBox01h').eq(0).hide(); break;
+        case 'researchAdvisor': $('#researchAdvisor').find('div.contentBox01h').eq(1).hide(); break;
+        case 'diplomacyAdvisor': $('#tab_diplomacyAdvisor').find('div.contentBox01h').eq(2).hide(); break;
+        case 'transport': $('#setPremiumJetPropulsion').hide().prev().hide(); break;
+        case 'resource': $('#sidebarWidget .indicator').eq(1).trigger('click'); break;
+        case 'merchantNavy':
+            setTimeout(() => {
+                $('.pulldown .btn').trigger('click');
+                pulldownAll();
+                debug('btn');
+            }, 5000);
+            break;
+        case 'plunder':
+        case 'deployment':
+        case 'plunderFleet':
+            // Wait for the dialog to be ready
+            setTimeout(() => {
+                $('#selectArmy .assignUnits .setMax').trigger('click');
+                $('#fleetDeploymentForm .setMax').trigger('click');
+                const freeTransporters = tnt.ikariam.get.military.transporters()?.free ?? 0;
+                $('#extraTransporter').val(freeTransporters);
+                // Prevent 0 transporters when min is clicked
+                $('#selectArmy .assignUnits .setMin').on('click', function () {
+                    if (parseInt($('#extraTransporter').val()) === 0) $('#extraTransporter').val(freeTransporters);
+                });
+            }, 1200);
+            break;
+    }
+}
+
+// After a background update (the old updateBackgroundData override); `view` is the page's body id.
+export function applyBackgroundTweaks(view) {
+    if (view === 'city') tnt.ui.applyUIModifications();
+    switch (view) {
+        case 'worldmap_iso': break;
+        case 'plunder':
+        case 'deploymentFleet':
+        case 'deployment':
+        case 'plunderFleet':
+            // Select all units when pillaging
+            setTimeout(() => {
+                $('#selectArmy .setMax').trigger('click');
+                $('#fleetDeploymentForm .setMax').trigger('click');
+                const freeTransporters = tnt.ikariam.get.military.transporters()?.free ?? 0;
+                $('#extraTransporter').val(freeTransporters);
+            }, 1500);
+            break;
+        case 'tradeAdvisor': debug('tradeAdvisor', 3); break;
+    }
+}
+
+export const viewTweaksModule = {
+    id: 'viewTweaks',
+    name: 'View tweaks',
+    init(ctx) {
+        const guard = (what, fn) => { try { fn(); } catch (e) { tnt.core.debug.warn(`[TNT] viewTweaks ${what} failed: ${e && e.message}`, 1); } };
+        // A reply that switched or refreshed the view (the old changeView override)
+        const onView = (e) => {
+            if (e.payload.initial) return;     // first-load read: no reply happened, nothing to react to
+            debug(`changeView (view: ${e.payload.view})`, 3);
+            guard('layout', () => { if (e.payload.view === 'city') tnt.utils.applyLayoutDirectly(); });
+            tnt.core.notification.check();
+            guard('view tweaks', () => applyViewTweaks(e.payload.view));
+            guard('tnt.all', () => tnt.all());
+            ctx.bus.emit('viewTweaks:applied', { view: e.payload.view });
+        };
+        ctx.bus.on('ikariam:view.changed', onView);
+        ctx.bus.on('ikariam:view.refreshed', onView);
+        // Data was refreshed (the old updateGlobalData / updateBackgroundData overrides)
+        ctx.bus.on('ikariam:city.refreshed', (e) => {
+            if (e.payload.initial) return;
+            const bodyView = $('body').attr('id');
+            if (e.payload.parts.includes('header')) {
+                tnt.core.notification.check();
+                guard('collect', () => { tnt.dataCollector.update(); tnt.dataCollector.show(); });
+                guard('tnt.all', () => tnt.all());
+            }
+            if (e.payload.parts.includes('background')) {
+                tnt.core.notification.check();
+                guard('background tweaks', () => applyBackgroundTweaks(bodyView));
+            }
+        });
+    }
+};
+
+tnt.core.modules.register(viewTweaksModule);

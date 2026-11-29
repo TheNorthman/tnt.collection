@@ -22,6 +22,9 @@ tnt.core.init = function () {
             // Observe game replies and emit ikariam:* events (observation only, nothing consumes them yet)
             tnt.ikariam.install();
 
+            // Start the registered modules (they react to ikariam:* events)
+            tnt.core.modules.startAll();
+
             // Initialize all core components
             tnt.core.notification.init();
             tnt.core.options.init();
