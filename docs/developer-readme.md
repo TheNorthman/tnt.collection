@@ -56,3 +56,8 @@ and generated fixtures are ignored by Git. Review fixtures before sharing:
 other game/account data may still be identifying.
 
 Run `npm run test:capture` to validate the recorder.
+
+
+## Checking the built code in the real game (test account only)
+
+`npm run verify -- "https://<server>.ikariam.gameforge.com/"` opens the capture browser (same profile as `npm run capture`), injects the code bundled from `src/` into the game page, prints every `ikariam:*` event as it fires, and prints a state summary each time you press Enter. Nothing is installed in Tampermonkey. A log is written to `capture/fixtures/verify-<time>.json` (git-ignored).

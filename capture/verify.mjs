@@ -1,0 +1,100 @@
+// Runs the REAL built code (bundled from src/) inside the real game page of the capture browser, without installing
+// anything in Tampermonkey. It prints the ikariam:* events as they fire and a state summary on demand.
+// Use the TEST account only. Same login flow as record.mjs (same profile, so you stay logged in).
+//   npm run verify -- "https://s32-dk.ikariam.gameforge.com/"
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { createInterface } from 'node:readline';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { chromium } from 'playwright';
+import { build } from 'esbuild';
+import { gamePage } from './record.mjs';
+
+const captureDir = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(captureDir, '..');
+
+export async function buildInjection({ jq: jqSource } = {}) {
+    const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
+    const jqUrl = pkg.userscript.require.find(u => /jquery/i.test(u));
+    const jq = jqSource ?? await (await fetch(jqUrl)).text();
+    const out = await build({
+        entryPoints: [path.join(root, 'test/equivalence/entry.mjs')], bundle: true, format: 'iife', target: 'es2020',
+        write: false, legalComments: 'none', logLevel: 'warning'
+    });
+    const bundle = out.outputFiles[0].text;
+    // jQuery gets its own closure and must not replace the page's own `$`; GM_* are small stand-ins for Tampermonkey.
+    return `(function () {
+  if (!/\\.ikariam\\.gameforge\\.com$/.test(location.hostname) || /^lobby\\./.test(location.hostname)) return;
+  const run = function () {
+    var module = { exports: {} };
+    ${jq}
+    var $ = module.exports, jQuery = $;
+    var GM_info = { script: { version: 'verify' } };
+    var GM_addStyle = function (css) { var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s); };
+    var GM_getValue = function (k, d) { try { var v = localStorage.getItem('gm:' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
+    var GM_setValue = function (k, v) { try { localStorage.setItem('gm:' + k, JSON.stringify(v)); } catch (e) {} };
+    var GM_log = function () {}, GM_xmlhttpRequest = function () {};
+    ${bundle}
+    try {
+      tnt.core.bus.on('*', function (e) { console.log('[TNT-EVT] ' + e.seq + ' ' + e.name + ' ' + JSON.stringify(e.payload)); });
+    } catch (e) { console.log('[TNT-EVT] could not subscribe: ' + e.message); }
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+})();`;
+}
+
+export const summaryInPage = () => {
+    try {
+        const s = tnt.ikariam.observer.snapshot();
+        return {
+            ready: tnt.ikariam.observer.isReady(), view: s.view, cityId: s.cityId, gold: s.player?.gold, resources: s.resources,
+            cityName: s.cityInfo?.name, buildings: (s.buildings || []).length, cities: s.cities?.length ?? null, observedAt: s.observedAt
+        };
+    } catch (e) { return { error: String(e.message) }; }
+};
+
+async function main() {
+    const terminal = createInterface({ input: process.stdin, output: process.stdout });
+    const lines = terminal[Symbol.asyncIterator]();
+    const prompt = async (m) => { process.stdout.write(m); const { value, done } = await lines.next(); return done ? null : value; };
+    let context;
+    const log = [];
+    try {
+        const input = process.argv[2] ?? await prompt('Ikariam game URL: ');
+        if (input === null) return;
+        const url = new URL(input.trim());
+        context = await chromium.launchPersistentContext(path.join(captureDir, 'profile'), { headless: false });
+        await context.addInitScript(await buildInjection());
+        context.on('page', (p) => p.on('console', (m) => {
+            const t = m.text();
+            if (t.startsWith('[TNT-EVT]')) { console.log(t); log.push({ t: Date.now(), msg: t }); }
+            else if (m.type() === 'error' && /TNT/.test(t)) { console.log('[page error] ' + t.slice(0, 300)); log.push({ t: Date.now(), msg: t }); }
+        }));
+        const page = context.pages()[0] ?? await context.newPage();
+        page.on('console', (m) => { if (m.text().startsWith('[TNT-EVT]')) { console.log(m.text()); log.push({ t: Date.now(), msg: m.text() }); } });
+        try { await page.goto(url.href, { waitUntil: 'domcontentloaded' }); } catch { console.error('First navigation did not finish. Continue in the browser.'); }
+        let active = await gamePage(context);
+        while (!active) {
+            if (await prompt('Log in and open your game in Chromium, then press Enter: ') === null) return;
+            active = await gamePage(context);
+        }
+        while (true) {
+            const line = await prompt('Enter = show state / q = quit: ');
+            if (line === null || line.trim() === 'q') break;
+            active = await gamePage(context);
+            if (!active) { console.error('No game page found right now.'); continue; }
+            const sum = await active.evaluate(summaryInPage).catch(e => ({ error: String(e.message) }));
+            console.log(JSON.stringify(sum, null, 1));
+            log.push({ t: Date.now(), summary: sum });
+        }
+    } finally {
+        terminal.close();
+        await mkdir(path.join(captureDir, 'fixtures'), { recursive: true });
+        await writeFile(path.join(captureDir, 'fixtures', `verify-${Date.now()}.json`), JSON.stringify(log, null, 1));
+        if (context) await context.close();
+    }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+    main().catch((e) => { console.error(`Verify failed: ${e.message}`); process.exitCode = 1; });
+}
