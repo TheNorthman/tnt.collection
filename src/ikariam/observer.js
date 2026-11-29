@@ -97,7 +97,8 @@ export function createObserver({ bus, now = () => Date.now() }) {
 
         // ---- then emit, in the documented order ----
         failed.forEach(domain => emit('parse.failed', { domain }));
-        const firstReady = !ready && (header || background) && failed.length === 0;
+        // ready = a complete first picture: the player/resource header AND the city (id, buildings) have both been seen
+        const firstReady = !ready && state.player !== null && state.cityInfo !== null && state.resources !== null && failed.length === 0;
         if (viewChanged) emit('view.changed', { view: state.view, previous: prev.view });
         else if (viewRefreshed) emit('view.refreshed', { view: state.view });
         if (cityChanged) emit('city.changed', { cityId: state.cityId, previous: prev.cityId });

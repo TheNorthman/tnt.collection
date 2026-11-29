@@ -96,14 +96,20 @@ test('a broken part reports parse.failed and keeps the old snapshot', () => {
   assert.deepEqual(names, ['parse.failed', 'parse.failed']);
 });
 
-test('bootstrap reads first-load header data from the model', () => {
+test('ready needs both the header and the city; bootstrap alone is not ready', () => {
   const { obs, names } = rig();
   obs.bootstrap({ headerData: header() });
   assert.equal(obs.snapshot().player.gold, 633.5);
   assert.equal(obs.snapshot().cityId, 554);
+  assert.ok(!names.includes('ready'));
+  obs.observe([['updateBackgroundData', background()]]);
   assert.ok(names.includes('ready'));
-  obs.bootstrap(null);
-  assert.equal(names.at(-1), 'parse.failed');
+  const { obs: o2, names: n2 } = rig();
+  o2.observe([['updateBackgroundData', background()]]);
+  assert.ok(!n2.includes('ready'));         // background alone: not ready either
+  const { obs: o3, names: n3 } = rig();
+  o3.bootstrap(null);
+  assert.deepEqual(n3, ['parse.failed']);
 });
 
 test('event handler errors never reach the observer caller', () => {

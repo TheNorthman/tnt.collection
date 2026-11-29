@@ -35,7 +35,9 @@ tnt.ikariam.install = function () {
         const b = typeof ikariam !== 'undefined' && wrapParseResponse(ikariam.controller?.ajaxResponder, onReply, seen);
         log(`[TNT] Ikariam observer installed (ajax.Responder: ${a}, controller responder: ${b})`, 2);
         // First load: the data never passes through the responder, so read it from the model once.
-        if (typeof ikariam !== 'undefined' && ikariam.model) tnt.ikariam.observer.bootstrap(ikariam.model);
+        let bootstrap = 'no-model';
+        if (typeof ikariam !== 'undefined' && ikariam.model) { tnt.ikariam.observer.bootstrap(ikariam.model); bootstrap = ikariam.model.headerData ? 'read-header' : 'model-without-headerData'; }
+        tnt.core.bus.emit('core:ikariam.installed', { responder: a, controllerResponder: b, bootstrap, hasAjax: typeof ajax !== 'undefined' }, 'ikariam');
     } catch (e) {
         log(`[TNT] Ikariam observer could not be installed: ${e && e.message}`, 1);
     }
