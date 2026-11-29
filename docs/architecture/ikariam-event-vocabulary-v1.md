@@ -98,6 +98,17 @@ Source: Ronny's recorder snapshot `002-first-load-city.model.json` (own city, si
 
 Still to capture: replies for a view change (`town-hall`), an island view, an idle refresh and an upgrade start, and a second city (the test account has only one).
 
+### 1.7 Confirmed on a real AJAX reply (opening the Town Hall)
+
+Source: fixture `199-town-hall.json` (one captured reply, own city). Findings:
+
+1. **The request.** `POST https://<world>/?view=townHall&cityId=554&position=0&backgroundView=city&currentCityId=554&actionRequest=...&ajax=1`, answered in about 560 ms. The game's AJAX calls go to the **page path `/`** with a query string (`ajax=1`), not to `index.php`. A recorder or hook that matches `index.php` sees nothing. The query carries `view`, `cityId`, `currentCityId` and `backgroundView`, so the current city and view can also be read from the request.
+2. **The reply is an array of `[method, params]` tuples, in this order:** `updateGlobalData`, `changeView`, `updateTemplateData`. This matches the `parseResponse` loop in the game script (1.5).
+3. **`updateGlobalData` carries a full refresh, not a delta.** Its params had 19 keys (`actionRequest`, `time`, `viewparameters`, `headerData`, `backgroundData`, `queueETA`, `friends`, ...). `headerData` contained all 25 keys of the initial header (gold, ambrosia, transporters, income, upkeep, `currentResources`, `maxResources`, production, `wineSpendings`, `cityDropdownMenu`, `advisors`, ...), and `backgroundData` contained all 28 city keys including `position` (the buildings). So a reply that merely opens a dialog still re-sends the whole header and the whole city. This answers the "full or changed values" question for this case (one sample; more replies should be checked): events must come from **diffing the new payload against the stored snapshot**, because the server does not say what changed.
+4. **`changeView`** params are `[viewId, html, extra]` with `viewId = "townHall"`, about 41 KB of HTML, and an empty third element. Only the view id is needed for `ikariam:view.changed`; the HTML is not parsed.
+5. **`updateTemplateData`** carries values for the open dialog keyed by DOM id (`js_TownHall...`), plus `load_js` and `cityIcons`. These belong to the dialog, not to city state, and are out of scope for v1.
+6. **Recorder noise.** Because the capture matched everything on the game's domain family, it also recorded the Gameforge lobby login calls (`lobby.ikariam.gameforge.com`, including a one-time login token that is redacted in the fixtures). The recorder now skips the lobby host.
+
 ---
 
 ## 2. Conflicts between the spec and the current code

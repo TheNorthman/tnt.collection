@@ -146,7 +146,9 @@ export async function createRecorder(context, fixturesDir) {
         } catch {
             return;
         }
-        if (!pageUrl || new URL(response.url()).host !== new URL(pageUrl).host) return;
+        const { host, hostname } = new URL(response.url());
+        // The Gameforge lobby (login page) is on the same game domain family and very chatty; it is not game data.
+        if (!pageUrl || host !== new URL(pageUrl).host || hostname.startsWith('lobby.')) return;
         // Reserve both label and sequence number before the body finishes loading.
         enqueue('response', label, async () => {
             const text = await response.text();
