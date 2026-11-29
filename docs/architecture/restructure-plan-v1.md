@@ -184,6 +184,16 @@ Order notes:
 
 ---
 
+### 4.1 Progress
+
+| Step | Status |
+|---|---|
+| 0 Safety net | In progress. Equivalence check built (`test/equivalence`); Copilot capture prompts written; Ronny is running the captures. Regression checklist and the 2.1.2 vs 2.1.3 comparison still open. |
+| 1 Pure file split | **Done** (`ceeb72e`). `core.js` split into `src/core`, `src/ikariam`, `src/shared`, `src/modules/*`; `core.test.js` moved to `scratch/`. Proven byte-identical by `npm test` (every function source, constant and the CSS unchanged). The bundle is not committed, since `dist/` is only rebuilt at release. |
+| 1b Bundler | Next, together with the lint rule. |
+
+Findings from step 1: `modules.<x>.<mode>.enabled = false` in `package.json` never worked (`jq` treats `false // true` as true), so the debug module is always in the bundle. Left as is to keep step 1 behavior-neutral; fixing it is a deliberate, separate commit.
+
 ## 5. Risks and how the plan handles them
 
 | Risk | Handling |
