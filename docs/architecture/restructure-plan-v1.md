@@ -1,7 +1,7 @@
 # Restructure Plan v1 (design only, no code)
 
 Status: **draft for review**. Plan mode: nothing here has been implemented, and no source file has been changed.
-Baseline: v2.1.3 (copilot branch, merged into `claude.ai`). Companion to `ikariam-event-vocabulary-v1.md` (events, getters, hook design). Terms (Core, Ikariam module, Modules, Plugins) are the ones in the Architecture v1 spec.
+Baseline: v2.1.3 (copilot branch, merged into `claude.ai`; confirmed as the base by Ronny). Companion to `ikariam-event-vocabulary-v1.md` (events, getters, hook design). Terms (Core, Ikariam module, Modules, Plugins) are the ones in the Architecture v1 spec.
 
 **Parked:** military units and navy. They were never finished, and `ikariam.model.army`/`fleet` do not exist in v17.6.1. The existing military columns are carried over unchanged and the domain stays out of the v1 vocabulary until a source is found (section 8).
 
@@ -65,14 +65,14 @@ src/
   shared/               pure helpers with no game or DOM-state access (safeGet, formatters, calc)
 ```
 
-`build.sh` keeps working with small changes: it must walk the new layer folders in a fixed order (core, ikariam, shared, modules) instead of one flat `src/modules/`, and `package.json` keeps the enable/disable flags per module.
+Until step 1b, `build.sh` keeps working with small changes: it walks the new layer folders in a fixed order (core, ikariam, shared, modules) instead of one flat `src/modules/`, and `package.json` keeps the enable/disable flags per module. From step 1b the build is esbuild with the same output.
 
 ### 2.2 How code talks across layers
 
 - **Context injection.** Each Module is a function registered with the registry: `{id, name, options, init(ctx), destroy()}`. `ctx` gives it `bus`, `ikariam` (the read-only `get` API and, per 6.1, `do`), `settings`, `storage` (its own namespace), `debug` and `ui` helpers. Modules never reference the global `tnt` or `ikariam`.
 - **Events and getters** follow the companion doc. The bus is created by Core and handed to the Ikariam module, which emits `ikariam:*` events.
 - **One public global.** `window.tnt` keeps only `tnt.ikariam.get.*` (and `is.ready()`) and `tnt.events.on/off` for Plugins. Everything else is internal.
-- **Policy check.** A grep-based lint step in the build fails if `ikariam.`, `ajax`, `ajaxHandlerCall` or `$('#js_` game selectors appear outside `src/ikariam/`. This turns the "policy, not code-enforced" rule into something the build can verify.
+- **Policy check.** A lint step in the build (a grep at first, an import rule after step 1b) fails if `ikariam.`, `ajax`, `ajaxHandlerCall` or `$('#js_` game selectors appear outside `src/ikariam/`. This turns the "policy, not code-enforced" rule into something the build can verify.
 
 ### 2.3 Storage
 
@@ -163,8 +163,9 @@ The aim is **strangler-style**: every step ends with a script that builds and be
 
 | # | Step | What changes | Done when | Size |
 |---|---|---|---|---|
-| 0 | **Safety net** | Decide the base (merge `dev` or not, Q12). Write a manual regression checklist (panel, tables, city switcher, options, layout, alerts, plunder auto-max). Add a debug-only response recorder to capture real replies as fixtures. | Checklist exists; fixtures saved from at least a city view, island view, dialog view | S |
+| 0 | **Safety net** | Base is copilot v2.1.3 (decided). Write a manual regression checklist (panel, tables, city switcher, options, layout, alerts, plunder auto-max). Bisect the 2.1.2 vs 2.1.3 stability difference (7.3). Add a debug-only response recorder to capture real replies as fixtures. | Checklist exists; the 2.1.3 problem is identified or ruled out; fixtures saved from at least a city view, island view, dialog view | S |
 | 1 | **Pure file split, no behavior change** | Move `core.js` pieces into the target folders as-is, still on the `tnt` global; extend `build.sh` for layers | Built script is functionally identical; diff of the bundle is only ordering and comments | M |
+| 1b | **Bundler** | Replace concatenation with esbuild over ES modules (7.2); same single-file output and header | Built script is functionally identical to step 1; import-boundary lint runs | M |
 | 2 | **Core services** | Add `bus`, `registry`, namespaced `storage`, `settings` with per-module options; old `tnt.settings` / `tnt.core.storage` become thin shims | Settings and data survive reload; old keys migrated, backup kept | M |
 | 3 | **Ikariam module skeleton, observation only** | Add `hook.js` (wrap `parseResponse` on both objects), `bootstrap-read.js`, parsers and `state.js`; emit `ikariam:*` events; nothing consumes them yet. Logs and recorder only. | In a real session the events fire with correct ids and `changed` lists; fixtures replay in Node against the parsers | L |
 | 4 | **Getters** | `tnt.ikariam.get.*` with `observedAt` / `stale`, frozen results; compare against old `tnt.get.*` in debug mode | For every field in 8.4 of the companion doc, old and new agree (except the two known bugs) | M |
@@ -205,18 +206,47 @@ These are not covered by the Architecture v1 spec and need a call before steps 6
 3. **Module-to-module use.** `tableBuilder` uses `tooltip`; `dataCollector` and `tableBuilder` use `citySwitcher`. Proposal: Modules do not call each other. Shared UI helpers (tooltip, notifications) become declared shared services in the context; city switcher progress is shown via its own events.
 4. **Bus naming.** `tnt.events` already means "button handlers" today. The bus must not reuse that name until step 9. Proposal: internal `ctx.bus`, public `tnt.events.on/off` only after the old one is gone.
 5. **Settings ownership.** Each Module registers its options and defaults with Core; Core only renders them. This replaces the single big `getFeatureSettings` list.
-6. **One file, no loader.** Without a real module system, layer isolation is by convention and the lint check, plus each Module being a closure. If that proves too weak, switching the build to a bundler (esbuild/rollup) is a possible later step, but it is not required for this plan.
+6. **One file, no loader.** Decided in 7.2: move to esbuild (ES modules, single-file output) right after the pure split, so layer isolation is enforced by imports and not only by convention.
 
 ---
 
-## 7. Open questions for Ronny
+## 7. Decisions and remaining questions
 
-1. **Base branch.** Merge `dev` (city list sorter, spec doc, parseResponse hook) into `claude.ai` before step 1, or keep copilot v2.1.3 as the only base and re-implement the sorter later as a Module? (Companion doc Q12.)
-2. **Commands layer.** OK to add `tnt.ikariam.do.*` as a new spec section (6.1)?
-3. **DOM rule.** OK with "presentation DOM is allowed for Modules, game-state DOM is not" (6.2), and an island domain in the Ikariam module later?
-4. **Module dependencies.** OK with "Modules do not call each other; shared services only" (6.3)? This changes how `tooltip` is used.
-5. **Storage split.** OK with separate namespaced keys and a one-release backup of the old key (2.3)?
-6. **Build tooling.** Stay with `build.sh` concatenation for now, or move to a bundler as part of step 1? I recommend staying with `build.sh` until the layers exist.
-7. **Lint rule.** OK with a build-time check that fails on `ikariam.` / `ajax` outside `src/ikariam/`?
-8. **Tests.** OK to add Node-based parser tests on recorded fixtures (step 0 and 3)? They would live in `test/` and not touch the userscript bundle.
-9. **Branch flow.** All work stays on `claude.ai` until you review. Do you want one pull request per step, or a single one at the end?
+### 7.1 Decided (Ronny, 2026-11-29)
+
+| # | Decision |
+|---|---|
+| 1 | **Base is the copilot v2.1.3 code** (already on `claude.ai`). `dev` and `main` are not merged in. The city sorter is re-implemented later as a Module if wanted. |
+| 2 | Add `tnt.ikariam.do.*` (commands layer) to the spec. |
+| 3 | Presentation DOM is allowed for Modules; game-state DOM is not. An island domain in the Ikariam module comes later. |
+| 4 | Modules do not call each other; shared services only (tooltip becomes a shared UI service). |
+| 5 | Namespaced storage keys with a one-release backup of the old key. |
+| 6 | Build tooling: choose what is best long term (see 7.2). |
+
+### 7.2 Build tooling recommendation (decision 6)
+
+Long term, a real module system is better than concatenating files:
+- Layer rules become **import rules**, which a linter can enforce precisely (the Ikariam layer is the only one allowed to reference game globals), instead of a text search.
+- The pure parsers can be imported directly by Node tests, so the same code runs in the test and in the script.
+- It removes the fixed-order global-variable coupling that makes `core.js` fragile today.
+
+Recommendation: **esbuild**, bundling `src/` (ES modules) into the same single userscript IIFE, with the metadata header still generated from `package.json`. One dev dependency, fast, and the output stays one file. To keep risk low it comes **right after the pure split**:
+- Step 1 stays on `build.sh`, so the split can be checked by comparing the built bundles.
+- New step 1b switches to esbuild with the same output contract (header, version/dev counter, GM grants, one file).
+
+### 7.3 Stability of 2.1.3 vs 2.1.2
+
+You remember 2.1.2 from `dev` being more stable. What I can establish from the code:
+- The static difference between `main` 2.1.2 and the copilot 2.1.3 is only the military additions, the version, and the userscript **namespace changed to `.../tnt.collection/copilot`**. No hook or data-collection logic changed.
+- The `dev` 2.1.2-dev builds are *not* the same as `main` 2.1.2: `dev` wraps `parseResponse`, has the `changeView` override commented out and adds the city sorter. So "2.1.2 from dev" is a different code path from 2.1.3.
+- A likely suspect I cannot confirm from here: the namespace change makes the userscript manager treat 2.1.3 as a **different script**, so it can run **alongside** an installed 2.1.2. Two copies each wrap the responder and each collect data. (Hypothesis only; I have not seen it run.)
+- Something I can confirm: `initDefaults` never adds missing settings, because `settings.get(key)` returns `null`, not `undefined`, for a missing key, so the `=== undefined` test never matches. New settings only work because callers pass a default. Harmless today, but a trap.
+
+Step 0 therefore gets a **bisect task**: run `main` 2.1.2, `dev` 2.1.2-dev.13 and 2.1.3 one at a time (never together) against the regression checklist, and note which behavior differs.
+
+### 7.4 Still open (not answered yet; my default if you do not object)
+
+1. **Which 2.1.2 do you run?** The `dev` build (2.1.2-dev.N) or the `main` release 2.1.2? This decides which behavior the checklist treats as "known good".
+2. **Lint rule** (fail the build on game globals outside `src/ikariam/`). Default: yes; implemented as an import rule once esbuild is in.
+3. **Parser tests** on recorded fixtures in `test/`, outside the bundle. Default: yes.
+4. **Branch flow.** I can only push to `claude.ai`, so per-step pull requests would have to be sequential. Default: one long-lived `claude.ai` branch with one commit group per step, and you decide when to open a pull request (one at the end, or one per finished milestone).
