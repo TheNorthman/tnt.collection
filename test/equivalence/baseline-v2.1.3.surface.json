@@ -146,6 +146,16 @@
         "fn": "o = { f(group, name, value) {\n  if (!tnt.data.storage) tnt.data.storage = {};\n  if (!tnt.data.storage[group]) tnt.data.storage[group] = {};\n  tnt.data.storage[group][name] = value;\n  tnt.core.storage.save();\n} };"
        }
       }
+     },
+     "store": {
+      "obj": {
+       "migrate": {
+        "fn": "o = { f({ scriptVersion = null } = {}) {\n  let migrated;\n  try {\n    if (backend.getItem(fullKey(\"core\")) != null) return { status: \"already-migrated\" };\n    const raw = backend.getItem(LEGACY_KEY);\n    if (raw == null) return { status: \"fresh\" };\n    let old;\n    try {\n      old = JSON.parse(raw);\n    } catch {\n      return { status: \"legacy-unreadable\" };\n    }\n    if (!old || typeof old !== \"object\" || Array.isArray(old)) return { status: \"legacy-unreadable\" };\n    backend.setItem(LEGACY_BACKUP_KEY, raw);\n    const { version, settings, city, foreign, spy, avatar, ...rest } = old;\n    const ok = ns(\"settings\").replace(settings && typeof settings === \"object\" ? settings : {}) && ns(\"ikariam\").replace({ city: city || {}, foreign: foreign || {}, spy: spy || {}, avatar: avatar || {} }) && ns(\"core\").replace({ schema: SCHEMA, migratedFromVersion: version ?? null, migratedByVersion: scriptVersion, legacyExtra: rest });\n    if (!ok) throw new Error(\"could not write the new keys\");\n    migrated = { status: \"migrated\" };\n  } catch (e) {\n    onWarn(`storage migration failed: ${e.message}`);\n    return { status: \"failed\", error: e.message };\n  }\n  return migrated;\n} };"
+       },
+       "ns": {
+        "fn": "o = { f(name) {\n  return {\n    get: (key, fallback = null) => {\n      const d = read(name).data;\n      return key in d ? d[key] : fallback;\n    },\n    set: (key, value) => {\n      const d = read(name).data;\n      d[key] = value;\n      return write(name, d);\n    },\n    remove: (key) => {\n      const d = read(name).data;\n      delete d[key];\n      return write(name, d);\n    },\n    all: () => ({ ...read(name).data }),\n    replace: (data) => write(name, { ...data }),\n    clear: () => write(name, {})\n  };\n} };"
+       }
+      }
      }
     }
    },
