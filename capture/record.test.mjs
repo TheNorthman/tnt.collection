@@ -26,7 +26,7 @@ test('redacts nested keys, encoded requests, raw text, HTML and cookie headers',
     assert.equal(redactText('discount=50%&view=city'), 'discount=50%&view=city');
 });
 
-test('records filtered AJAX, snapshots and in-flight labels, then resumes the counter', async () => {
+test('records XHR/fetch calls to the game host (not page resources), snapshots and in-flight labels, then resumes the counter', async () => {
     const directory = await mkdtemp(path.join(tmpdir(), 'ikariam-capture-test-'));
     let slowCompleted = false;
     const server = createServer((request, response) => {
@@ -86,13 +86,15 @@ test('records filtered AJAX, snapshots and in-flight labels, then resumes the co
                 method: 'POST', body: 'actionRequest=secret-post&view=city'
             });
             await fetch('/index.php?raw', { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            // A page resource (image) must not be recorded.
+            await new Promise((resolve) => { const img = new Image(); img.onload = img.onerror = resolve; img.src = '/pic.png'; });
         });
         await recorder.snapshot(page);
         assert.equal(await recorder.stop(), true);
         recorder = null;
         const index = JSON.parse(await readFile(path.join(directory, 'index.json'), 'utf8'));
-        assert.equal(index.length, 6);
-        assert.deepEqual(index.map(({ kind }) => kind), ['model', 'response', 'model', 'response', 'response', 'model']);
+        assert.equal(index.length, 8);
+        assert.deepEqual(index.map(({ kind }) => kind), ['model', 'response', 'model', 'response', 'response', 'response', 'response', 'model']);
         assert.equal(index[1].label, 'building / step');
         assert.equal(index[2].label, 'next');
         assert.equal(index[1].file, '002-building-step.json');
@@ -105,13 +107,13 @@ test('records filtered AJAX, snapshots and in-flight labels, then resumes the co
         assert.deepEqual(snapshot.ikariam.backgroundView.screen.data, { name: 'Test city' });
         assert.equal(snapshot.ikariam.templateView.id, 'townHall');
         assert.equal(snapshot.document.body.id, 'city');
-        const ajax = JSON.parse(await readFile(path.join(directory, index[3].file), 'utf8'));
+        const ajax = JSON.parse(await readFile(path.join(directory, index[5].file), 'utf8'));
         assert.deepEqual(Object.keys(ajax), ['url', 'method', 'requestPostData', 'status', 'timeMs', 'body']);
         assert.equal(ajax.method, 'POST');
         assert.equal(ajax.status, 200);
         assert.ok(Number.isFinite(ajax.timeMs) && ajax.timeMs >= 0);
         assert.equal(ajax.body.view, 'city');
-        const raw = JSON.parse(await readFile(path.join(directory, index[4].file), 'utf8'));
+        const raw = JSON.parse(await readFile(path.join(directory, index[6].file), 'utf8'));
         assert.equal(typeof raw.body, 'string');
         for (const file of await readdir(directory)) {
             assert.ok(!(await readFile(path.join(directory, file), 'utf8')).includes('secret-'), file);
@@ -121,7 +123,7 @@ test('records filtered AJAX, snapshots and in-flight labels, then resumes the co
         assert.equal(await recorder.stop(), true);
         recorder = null;
         const resumed = JSON.parse(await readFile(path.join(directory, 'index.json'), 'utf8'));
-        assert.equal(resumed.at(-1).counter, 7);
+        assert.equal(resumed.at(-1).counter, 9);
     } finally {
         if (recorder) await recorder.stop();
         if (browser) await browser.close();

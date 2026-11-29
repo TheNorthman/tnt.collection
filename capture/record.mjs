@@ -130,9 +130,14 @@ export async function createRecorder(context, fixturesDir) {
     const onResponse = (response) => {
         const request = response.request();
         const headers = request.headers();
-        if (!new URL(response.url()).pathname.endsWith('/index.php') ||
-            (request.method() !== 'POST' &&
-                headers['x-requested-with']?.toLowerCase() !== 'xmlhttprequest')) return;
+        // The game sends its AJAX calls to the current page path (often just "/") with a query string,
+        // not only to /index.php, so match on request type instead of path: XHR/fetch requests to
+        // the game's own host.
+        const type = request.resourceType();
+        const pageUrl = request.frame()?.page().url();
+        const sameHost = Boolean(pageUrl) && new URL(response.url()).host === new URL(pageUrl).host;
+        if (!sameHost || (type !== 'xhr' && type !== 'fetch' &&
+            headers['x-requested-with']?.toLowerCase() !== 'xmlhttprequest')) return;
         // Reserve both label and sequence number before the body finishes loading.
         enqueue('response', label, async () => {
             const text = await response.text();
