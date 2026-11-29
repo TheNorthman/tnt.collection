@@ -3,7 +3,7 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
-import { chromium, errors } from 'playwright';
+import { chromium } from 'playwright';
 
 const captureDir = path.dirname(fileURLToPath(import.meta.url));
 const sensitiveKey = /^(?:actionRequest|(?:set-)?cookie)$|token|password|email/i;
@@ -181,9 +181,16 @@ export async function createRecorder(context, fixturesDir) {
     };
 }
 
-async function gamePage(context) {
+// The Gameforge lobby opens the game in a new tab/window and may close the lobby page, so pages come and go
+// and can be mid-navigation. A page that is closed or navigating is simply skipped, never fatal.
+export async function gamePage(context) {
     for (const page of context.pages().reverse()) {
-        if (await page.evaluate(() => Boolean(globalThis.ikariam?.model))) return page;
+        if (page.isClosed()) continue;
+        try {
+            if (await page.evaluate(() => Boolean(globalThis.ikariam?.model))) return page;
+        } catch {
+            // Execution context destroyed (navigation) or page closed meanwhile: try the next page.
+        }
     }
     return null;
 }
@@ -209,22 +216,25 @@ async function main() {
         await page.goto(url.href, { waitUntil: 'domcontentloaded' });
         try {
             await page.waitForFunction(() => Boolean(globalThis.ikariam?.model), { timeout: 10000 });
-        } catch (error) {
-            if (!(error instanceof errors.TimeoutError)) throw error;
+        } catch {
+            // Not in the game yet (lobby/login page, navigation, or the page closed): the prompt below waits for the user.
         }
         let active = await gamePage(context);
         while (!active) {
             if (await prompt('Log in and navigate to your game in Chromium, then press Enter: ') === null) return;
             active = await gamePage(context);
         }
-        await active.waitForLoadState('domcontentloaded');
+        await active.waitForLoadState('domcontentloaded').catch(() => {});
         await recorder.snapshot(active);
         while (true) {
             const line = await prompt('Scenario label / Enter after a step / q to save and quit: ');
             if (line === null || line.trim() === 'q') break;
             if (line.trim()) recorder.setLabel(line);
             active = await gamePage(context);
-            if (!active) throw new Error('No logged-in game page found.');
+            if (!active) {
+                console.error('No game page found right now (is the game still open?). Nothing was recorded for this step.');
+                continue;
+            }
             await recorder.snapshot(active);
         }
     } finally {

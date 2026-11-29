@@ -5,7 +5,7 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
-import { createRecorder, redact, redactText } from './record.mjs';
+import { createRecorder, gamePage, redact, redactText } from './record.mjs';
 
 test('redacts nested keys, encoded requests, raw text, HTML and cookie headers', () => {
     const result = redact({
@@ -130,4 +130,12 @@ test('records XHR/fetch calls to the game host (not page resources), snapshots a
         await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
         await rm(directory, { recursive: true });
     }
+});
+
+test('gamePage skips closed and navigating pages instead of failing', async () => {
+    const closed = { isClosed: () => true, evaluate: async () => { throw new Error('closed'); } };
+    const navigating = { isClosed: () => false, evaluate: async () => { throw new Error('Execution context was destroyed'); } };
+    const game = { isClosed: () => false, evaluate: async () => true };
+    assert.equal(await gamePage({ pages: () => [game, navigating, closed] }), game);
+    assert.equal(await gamePage({ pages: () => [navigating, closed] }), null);
 });
