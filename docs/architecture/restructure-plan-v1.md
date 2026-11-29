@@ -234,19 +234,52 @@ Recommendation: **esbuild**, bundling `src/` (ES modules) into the same single u
 - Step 1 stays on `build.sh`, so the split can be checked by comparing the built bundles.
 - New step 1b switches to esbuild with the same output contract (header, version/dev counter, GM grants, one file).
 
-### 7.3 Stability of 2.1.3 vs 2.1.2
+### 7.3 Stability of 2.1.3 vs 2.1.2, and the script Ronny actually runs
 
-You remember 2.1.2 from `dev` being more stable. What I can establish from the code:
-- The static difference between `main` 2.1.2 and the copilot 2.1.3 is only the military additions, the version, and the userscript **namespace changed to `.../tnt.collection/copilot`**. No hook or data-collection logic changed.
-- The `dev` 2.1.2-dev builds are *not* the same as `main` 2.1.2: `dev` wraps `parseResponse`, has the `changeView` override commented out and adds the city sorter. So "2.1.2 from dev" is a different code path from 2.1.3.
-- A likely suspect I cannot confirm from here: the namespace change makes the userscript manager treat 2.1.3 as a **different script**, so it can run **alongside** an installed 2.1.2. Two copies each wrap the responder and each collect data. (Hypothesis only; I have not seen it run.)
-- Something I can confirm: `initDefaults` never adds missing settings, because `settings.get(key)` returns `null`, not `undefined`, for a missing key, so the `=== undefined` test never matches. New settings only work because callers pass a default. Harmless today, but a trap.
+Ronny saved the exact script in use as `docs/ikariam-files/v2.1.2-running.user.js`. Compared line by line with the repo builds (line endings normalized):
 
-Step 0 therefore gets a **bisect task**: run `main` 2.1.2, `dev` 2.1.2-dev.13 and 2.1.3 one at a time (never together) against the regression checklist, and note which behavior differs.
+| Compared with | Differences |
+|---|---|
+| `main` 2.1.2 (`dist/`) | **6 lines.** It is the `main` release, plus two local tweaks (below) |
+| copilot 2.1.3 | 82 lines (military additions, namespace, version, plus the two tweaks) |
+| `dev` 2.1.2-dev.13 | 173 lines (sorter, `parseResponse` hook, `changeView` override disabled) |
 
-### 7.4 Still open (not answered yet; my default if you do not object)
+So the "known good" baseline is **`main` 2.1.2 plus Ronny's two local tweaks**, not `dev`:
+1. `#leftMenu .expandable.slot1` is **not** removed (`main` removes `resourceShop`, `slot1` and `slot2`; the running copy removes only `resourceShop` and `slot2`).
+2. Extra CSS at the end: `#js_transportPanel { right: 60px !important; left: auto; }`.
 
-1. **Which 2.1.2 do you run?** The `dev` build (2.1.2-dev.N) or the `main` release 2.1.2? This decides which behavior the checklist treats as "known good".
-2. **Lint rule** (fail the build on game globals outside `src/ikariam/`). Default: yes; implemented as an import rule once esbuild is in.
-3. **Parser tests** on recorded fixtures in `test/`, outside the bundle. Default: yes.
-4. **Branch flow.** I can only push to `claude.ai`, so per-step pull requests would have to be sequential. Default: one long-lived `claude.ai` branch with one commit group per step, and you decide when to open a pull request (one at the end, or one per finished milestone).
+Its header also differs: `@include https://*.ikariam.gameforge.com/*` and `@downloadURL`/`@updateURL` pointing at **Greasy Fork** (script 454625), where the repo build points at GitHub raw.
+
+What can be said about 2.1.3 from the code: its static difference from `main` 2.1.2 is only the military additions, the version and the userscript namespace changed to `.../tnt.collection/copilot`. No hook or data-collection logic changed. Unverified suspects:
+- The namespace change makes the manager treat 2.1.3 as a different script, so it can run **alongside** an installed 2.1.2 (two copies, two hooks, double collection).
+- The military code reads two properties that do not exist (`army`, `fleet`); it is guarded and returns `null`, but the table now has two always-empty columns.
+
+A side finding: `initDefaults` never adds missing settings, because `settings.get(key)` returns `null`, not `undefined`, for a missing key. Harmless today, a trap later.
+
+Step 0 therefore: carry the two tweaks into the baseline as explicit options of the future `uiTweaks` Module, and bisect 2.1.2 vs 2.1.3 one at a time (never installed together).
+
+### 7.4 Decided by delegation (Ronny: "you decide what is best for the long term")
+
+| Topic | Decision |
+|---|---|
+| Lint rule | Yes. A build-time check that game globals (`ikariam`, `ajax`, `ajaxHandlerCall`) appear only under `src/ikariam/` (import rule after step 1b). |
+| Parser tests | Yes. Node tests on recorded fixtures in `test/`, outside the bundle. |
+| Branch flow | One long-lived `claude.ai` branch, one commit group per step. A pull request is opened only when Ronny asks. |
+| Repo cleanup | Welcome, "total clean up" in `claude.ai`. See 7.5. |
+
+### 7.5 Cleanup scope, and how it is done
+
+The cleanup is the restructure itself, not a separate pass. What goes, as each step lands:
+- `core.test.js` (comments only, ends up in the bundle): moved out of `src/` into `scratch/`.
+- Dead code: `tnt.core.ajax.send` (unused), the disabled `notification` stub, `tnt.plugins`/`registerPlugin` (replaced by the registry), `tnt.utils` DOM building scanners, commented-out blocks in the hook, the `/copilot` namespace.
+- Docs: `developer-readme.md` describes a `dev/` folder that no longer exists and stale versions; it is rewritten when the layout is final. `CHANGELOG.md` is brought up to date at release.
+- Committed `dist/` stays (it is the update channel), but is rebuilt only at release steps.
+
+### 7.6 Capture and testing help from Ronny's VS Code (Copilot + Playwright)
+
+Ronny offered VS Code with GitHub Copilot and Playwright on a separate test account. That is the right tool for step 0. `capture-prompts.md` in this folder has copy-paste prompts for Copilot that record real game responses and model snapshots without touching our script, so they become parser test fixtures.
+
+### 7.7 Still open
+
+1. **Release channel.** The running copy updates from Greasy Fork (script 454625); the repo build points at GitHub raw. Which is canonical going forward? (Affects the header the build generates.)
+2. **Start signal.** Ronny said earlier we are still in plan mode. Is implementation (step 0 tooling and step 1 file split on `claude.ai`) now allowed to start, or do you want to review the plan and the capture results first?
