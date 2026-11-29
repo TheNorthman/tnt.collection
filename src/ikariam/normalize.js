@@ -50,7 +50,7 @@ function normalizeCityList(menu) {
     const out = [];
     for (const [k, v] of Object.entries(menu)) {
         if (!/^city_\d+$/.test(k) || !v || typeof v !== 'object') continue;
-        out.push({ id: num(v.id), name: str(v.name), tradegood: num(v.tradegood), relationship: str(v.relationship) });
+        out.push({ id: num(v.id), name: str(v.name), coords: str(v.coords), tradegood: num(v.tradegood), relationship: str(v.relationship) });
     }
     return out;
 }

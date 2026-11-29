@@ -11,7 +11,7 @@ const header = (id, wood) => ({
   freeTransporters: 1, maxTransporters: 2, relatedCity: { owncity: 1 },
   currentResources: { resource: wood, 1: 10, 2: 20, 3: 30, 4: 40, population: 50, citizens: 5 }, maxResources: { resource: 1000, 1: 1000, 2: 1000, 3: 1000, 4: 1000 },
   resourceProduction: 0.5, tradegoodProduction: 0.1, producedTradegood: 3, wineSpendings: 7,
-  cityDropdownMenu: { city_1: { id: 1, name: 'One', tradegood: 3, relationship: 'ownCity' }, city_2: { id: 2, name: 'Two', tradegood: 1, relationship: 'ownCity' }, selectedCity: `city_${id}` }
+  cityDropdownMenu: { city_1: { id: 1, name: 'One', coords: '[1:1] ', tradegood: 3, relationship: 'ownCity' }, city_2: { id: 2, name: 'Two', coords: '[2:2] ', tradegood: 1, relationship: 'ownCity' }, selectedCity: `city_${id}` }
 });
 const bg = (id, name) => ({ id, name, ownerId: 9, position: [{ building: 'townHall', name: 'Town Hall', level: 2, isBusy: false, canUpgrade: false, isMaxLevel: false }, { building: 'buildingGround land' }] });
 const reply = (id, wood, name) => [['updateGlobalData', { headerData: header(id, wood), backgroundData: bg(id, name) }], ['changeView', ['city', '', []]]];
@@ -36,7 +36,7 @@ test('current city getters: canonical names, stale false, frozen, numbers as num
   assert.equal(api.get.player.finances().gold, 100);
   assert.deepEqual(api.get.city.production(), { wood: 0.5, tradegood: 0.1, tradegoodType: 'crystal', wineSpending: 7, observedAt: api.get.city.production().observedAt, stale: false });
   assert.deepEqual(api.get.city.current(), { id: 1, own: true });
-  assert.deepEqual(api.get.city.list().map(c => [c.id, c.name, c.own]), [[1, 'One', true], [2, 'Two', true]]);
+  assert.deepEqual(api.get.city.list().map(c => [c.id, c.name, c.coords, c.own]), [[1, 'One', '[1:1] ', true], [2, 'Two', '[2:2] ', true]]);
   assert.deepEqual(api.get.military.transporters().free, 1);
 });
 

@@ -22,7 +22,13 @@ tnt.get = {
                 godGoldResult: () => tnt.utils.safeGet(() => ikariam.model.godGoldResult, 0)
             },
             list: {
+                // Step 5c: taken from the Ikariam module's city list when it has one (same content as the model's list,
+                // verified in a real game); the old model read is the fallback.
                 cities: () => tnt.utils.safeGet(() => {
+                    const fromModule = tnt.ikariam?.get?.city?.list?.();
+                    if (fromModule && fromModule.length) {
+                        return Object.fromEntries(fromModule.map(c => [String(c.id), { name: c.name, coordinates: c.coords }]));
+                    }
                     const cityList = {};
                     for (const key in ikariam.model.relatedCityData) {
                         if (key.startsWith("city_")) {

@@ -594,7 +594,7 @@
        "list": {
         "obj": {
          "cities": {
-          "fn": "o = () => tnt.utils.safeGet(() => {\n  const cityList = {};\n  for (const key in ikariam.model.relatedCityData) {\n    if (key.startsWith(\"city_\")) {\n      const cityId = key.replace(\"city_\", \"\");\n      cityList[cityId] = {\n        name: ikariam.model.relatedCityData[key].name,\n        coordinates: ikariam.model.relatedCityData[key].coords\n      };\n    }\n  }\n  return cityList;\n}, {});"
+          "fn": "o = () => tnt.utils.safeGet(() => {\n  const fromModule = tnt.ikariam?.get?.city?.list?.();\n  if (fromModule && fromModule.length) {\n    return Object.fromEntries(fromModule.map((c) => [String(c.id), { name: c.name, coordinates: c.coords }]));\n  }\n  const cityList = {};\n  for (const key in ikariam.model.relatedCityData) {\n    if (key.startsWith(\"city_\")) {\n      const cityId = key.replace(\"city_\", \"\");\n      cityList[cityId] = {\n        name: ikariam.model.relatedCityData[key].name,\n        coordinates: ikariam.model.relatedCityData[key].coords\n      };\n    }\n  }\n  return cityList;\n}, {});"
          }
         }
        }
@@ -625,7 +625,7 @@
           "fn": "o = () => {\n  const id = cur();\n  return id === null ? null : freeze({ id, own: observer.cityData(id) !== null });\n};"
          },
          "list": {
-          "fn": "o = () => {\n  const c = observer.snapshot().cities;\n  return c ? freeze(c.map((x) => ({ id: x.id, name: x.name, own: x.relationship === \"ownCity\" }))) : null;\n};"
+          "fn": "o = () => {\n  const c = observer.snapshot().cities;\n  return c ? freeze(c.map((x) => ({ id: x.id, name: x.name, coords: x.coords, own: x.relationship === \"ownCity\" }))) : null;\n};"
          },
          "production": {
           "fn": "o = (id) => {\n  id = resolve(id);\n  return withMeta(id, \"production\", (c) => ({\n    wood: c.production.wood,\n    tradegood: c.production.tradegood,\n    tradegoodType: TRADEGOOD[c.production.tradegoodType] ?? null,\n    wineSpending: c.production.wineSpendings\n  }));\n};"
