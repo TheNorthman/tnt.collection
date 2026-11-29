@@ -136,10 +136,17 @@ export async function createRecorder(context, fixturesDir) {
         // not only to /index.php, so match on request type instead of path: XHR/fetch requests to
         // the game's own host.
         const type = request.resourceType();
-        const pageUrl = request.frame()?.page().url();
-        const sameHost = Boolean(pageUrl) && new URL(response.url()).host === new URL(pageUrl).host;
-        if (!sameHost || (type !== 'xhr' && type !== 'fetch' &&
+        if (request.isNavigationRequest() || (type !== 'xhr' && type !== 'fetch' &&
             headers['x-requested-with']?.toLowerCase() !== 'xmlhttprequest')) return;
+        // request.frame() throws for requests whose frame does not exist (yet), e.g. during the lobby redirects;
+        // an event handler must never throw, so such requests are skipped.
+        let pageUrl;
+        try {
+            pageUrl = request.frame()?.page().url();
+        } catch {
+            return;
+        }
+        if (!pageUrl || new URL(response.url()).host !== new URL(pageUrl).host) return;
         // Reserve both label and sequence number before the body finishes loading.
         enqueue('response', label, async () => {
             const text = await response.text();

@@ -164,3 +164,19 @@ test('a snapshot of a page without the game model fails softly', async () => {
         await rm(directory, { recursive: true });
     }
 });
+
+test('a response whose frame is not available is skipped, not thrown', async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), 'ikariam-capture-test-'));
+    const handlers = {};
+    const context = { on: (name, fn) => { handlers[name] = fn; }, off() {} };
+    const recorder = await createRecorder(context, directory);
+    const request = {
+        headers: () => ({}), resourceType: () => 'xhr', isNavigationRequest: () => false,
+        frame() { throw new Error('Frame for this navigation request is not available'); },
+        method: () => 'GET', postData: () => null, timing: () => ({ responseEnd: 1 })
+    };
+    const response = { request: () => request, url: () => 'https://s1.example.test/', status: () => 200, text: async () => '{}' };
+    handlers.response(response);
+    assert.equal(await recorder.stop(), true);
+    await rm(directory, { recursive: true });
+});
