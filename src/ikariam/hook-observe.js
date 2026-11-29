@@ -22,6 +22,8 @@ export function wrapParseResponse(target, onReply, seen = new WeakSet()) {
     return true;
 }
 
+const state_view_from_body = () => (typeof document !== 'undefined' && document.body && document.body.id) || null;
+
 tnt.ikariam = tnt.ikariam || {};
 tnt.ikariam.observer = createObserver({ bus: tnt.core.bus });
 
@@ -41,7 +43,9 @@ tnt.ikariam.install = function () {
             if (tnt.ikariam.observer.snapshot().player !== null) return 'already-observed';
             if (typeof ikariam === 'undefined' || !ikariam.model) return 'no-model';
             if (!ikariam.model.headerData) return 'model-without-headerData';
-            tnt.ikariam.observer.bootstrap(ikariam.model);
+            // On first load there is no changeView reply; the page's <body id> names the current view (city, island, ...).
+            const view = state_view_from_body();
+            tnt.ikariam.observer.bootstrap(ikariam.model, { view });
             return 'read-header';
         };
         let bootstrap = tryBootstrap();

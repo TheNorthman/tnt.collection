@@ -96,6 +96,16 @@ test('a broken part reports parse.failed and keeps the old snapshot', () => {
   assert.deepEqual(names, ['parse.failed', 'parse.failed']);
 });
 
+test('bootstrap can name the first view; a later reply with the same view only refreshes it', () => {
+  const { obs, names } = rig();
+  obs.bootstrap({ headerData: header() }, { view: 'city' });
+  assert.equal(obs.snapshot().view, 'city');
+  assert.ok(names.includes('view.changed'));
+  names.length = 0;
+  obs.observe(reply(header(), background(), 'city'));
+  assert.ok(names.includes('view.refreshed') && !names.includes('view.changed'));
+});
+
 test('ready needs both the header and the city; bootstrap alone is not ready', () => {
   const { obs, names } = rig();
   obs.bootstrap({ headerData: header() });

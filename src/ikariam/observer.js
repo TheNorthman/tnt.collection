@@ -50,9 +50,9 @@ export function createObserver({ bus, now = () => Date.now() }) {
     }
 
     // bootstrap(model): first-load read from ikariam.model, which never passes through the responder
-    function bootstrap(model) {
+    function bootstrap(model, { view = null } = {}) {
         if (!model || typeof model !== 'object') { emit('parse.failed', { domain: 'bootstrap' }); return; }
-        applyData({ headerRaw: model.headerData ?? null, backgroundRaw: null, view: null, viewRefreshed: false });
+        applyData({ headerRaw: model.headerData ?? null, backgroundRaw: null, view: typeof view === 'string' && view ? view : null, viewRefreshed: false });
     }
 
     function applyData({ headerRaw, backgroundRaw, view, viewRefreshed }) {
