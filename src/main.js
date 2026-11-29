@@ -12,6 +12,7 @@ import './core/storage.js';
 import './core/debug-wrapper.js';
 import './core/registry.js';
 import './core/options-ui.js';
+import './core/bus.js';
 // shared
 import './shared/util.js';
 // ikariam

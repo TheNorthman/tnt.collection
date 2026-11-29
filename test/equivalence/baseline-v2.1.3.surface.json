@@ -53,6 +53,25 @@
        }
       }
      },
+     "bus": {
+      "obj": {
+       "emit": {
+        "fn": "o = { f(name, payload = {}, source = \"unknown\") {\n  const evt = Object.freeze({ name, seq: ++seq, ts: now(), source, payload });\n  const targets = [...exact.get(name) || []];\n  for (const [key, list] of prefix) if (name.startsWith(key)) targets.push(...list);\n  for (const fn of targets) {\n    try {\n      fn(evt);\n    } catch (e) {\n      try {\n        onError(e, evt);\n      } catch {\n      }\n    }\n  }\n  return evt;\n} };"
+       },
+       "off": {
+        "fn": "o = { f(name, fn) {\n  const [map, key] = listFor(name);\n  const list = map.get(key);\n  if (!list) return;\n  const i = list.indexOf(fn);\n  if (i >= 0) list.splice(i, 1);\n  if (!list.length) map.delete(key);\n} };"
+       },
+       "on": {
+        "fn": "o = { f(name, fn) {\n  if (typeof name !== \"string\" || typeof fn !== \"function\") throw new TypeError(\"bus.on(name, fn) needs a string and a function\");\n  const [map, key] = listFor(name);\n  if (!map.has(key)) map.set(key, []);\n  map.get(key).push(fn);\n  return () => off(name, fn);\n} };"
+       },
+       "once": {
+        "fn": "o = { f(name, fn) {\n  const un = on(name, (evt) => {\n    un();\n    fn(evt);\n  });\n  return un;\n} };"
+       },
+       "seq": {
+        "v": 0
+       }
+      }
+     },
      "debug": {
       "obj": {
        "clear": {
