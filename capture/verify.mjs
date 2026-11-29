@@ -38,6 +38,19 @@ export async function buildInjection({ jq: jqSource } = {}) {
     try {
       window.__tntEvents = [];
       tnt.core.bus.on('*', function (e) { window.__tntEvents.push(e.seq + ' ' + e.name.replace('ikariam:', '') + ' ' + JSON.stringify(e.payload)); console.log('[TNT-EVT] ' + e.seq + ' ' + e.name + ' ' + JSON.stringify(e.payload)); });
+      // After each view tweak, look at the page once and note whether the thing the tweak should do is visible on screen.
+      window.__tntProbes = [];
+      var probes = {
+        tradeAdvisor: function () { var el = $('#tradeAdvisor').children('div.contentBox01h').eq(1); return { found: el.length, hidden: el.length ? el.css('display') === 'none' : null }; },
+        militaryAdvisor: function () { var el = $('#militaryAdvisor').find('div.contentBox01h').eq(0); return { found: el.length, hidden: el.length ? el.css('display') === 'none' : null }; },
+        researchAdvisor: function () { var el = $('#researchAdvisor').find('div.contentBox01h').eq(1); return { found: el.length, hidden: el.length ? el.css('display') === 'none' : null }; },
+        diplomacyAdvisor: function () { var el = $('#tab_diplomacyAdvisor').find('div.contentBox01h').eq(2); return { found: el.length, hidden: el.length ? el.css('display') === 'none' : null }; },
+        transport: function () { var el = $('#setPremiumJetPropulsion'); return { found: el.length, hidden: el.length ? el.css('display') === 'none' : null }; }
+      };
+      tnt.core.bus.on('viewTweaks:applied', function (e) {
+        var v = e.payload.view; if (!probes[v]) { window.__tntProbes.push({ view: v, note: 'no visible effect to probe' }); return; }
+        setTimeout(function () { try { window.__tntProbes.push(Object.assign({ view: v }, probes[v]())); } catch (err) { window.__tntProbes.push({ view: v, error: err.message }); } }, 1500);
+      });
     } catch (e) { console.log('[TNT-EVT] could not subscribe: ' + e.message); }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
@@ -54,6 +67,7 @@ export const summaryInPage = () => {
             buildingsCompare: (() => { try { const id = tnt.get.city.id(); const a = tnt.utils.scanAllBuildings(), b = tnt.utils.buildingsFromGetters(id); if (!b) return { getters: 'no fresh data' }; const norm = (x) => JSON.stringify(Object.keys(x.buildings).sort().map(k => [k, x.buildings[k].slice().sort((p, q) => Number(p.position) - Number(q.position)).map(e => [String(e.position), e.level, e.name, !!e.underConstruction, !!e.upgradable])]).concat([x.hasConstruction])); const same = norm(a) === norm(b); const brief = (x) => Object.entries(x.buildings).filter(([, v]) => v.length).map(([k, v]) => k + ':' + v.map(e => e.position + '/L' + e.level + (e.underConstruction ? '/C' : '') + (e.upgradable ? '/U' : '')).join(',')).join(' '); return same ? { same: true, buildings: brief(b) } : { same: false, scan: brief(a), getters: brief(b), scanConstruction: a.hasConstruction, gettersConstruction: b.hasConstruction }; } catch (e) { return { error: String(e.message) }; } })(),
             citiesCompare: (() => { try { const a = JSON.stringify(tnt.get.player.list.cities()); const m = ikariam.model.relatedCityData; const legacy = {}; for (const k in m) if (k.startsWith('city_')) legacy[k.slice(5)] = { name: m[k].name, coordinates: m[k].coords }; return { same: a === JSON.stringify(legacy), now: a }; } catch (e) { return { error: String(e.message) }; } })(),
             modules: (() => { try { return tnt.core.modules.list(); } catch (e) { return { error: String(e.message) }; } })(),
+            probes: (globalThis.__tntProbes || []).splice(0),
             events: (globalThis.__tntEvents || []).splice(0), cityName: s.cityInfo?.name, buildings: (s.buildings || []).length, cities: s.cities?.length ?? null, observedAt: s.observedAt
         };
     } catch (e) { return { error: String(e.message) }; }
