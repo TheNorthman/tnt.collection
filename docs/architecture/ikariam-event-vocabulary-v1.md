@@ -1,7 +1,7 @@
 # Ikariam Event Vocabulary v1 (design draft)
 
 Status: **draft for review**. No implementation. Closes spec holes 10.1 (event vocabulary) and proposes a starting point for 10.2 (getter surface).
-Based on Architecture v1 (Foundation Spec) and a read of `main` @ b4eb73d (core.js, dataCollector, citySwitcher, tableBuilder, tooltip, debug).
+Based on Architecture v1 (Foundation Spec) and a read of branch `copilot/expand-tnt-collection-userscript` @ a1170d8 (v2.1.3: core.js, dataCollector, citySwitcher, tableBuilder, tooltip, debug). This branch is `main` plus military-units/navy columns; see section 1.4 for what the revision added and for the separate `dev` branch.
 
 ---
 
@@ -19,7 +19,7 @@ The script wraps three `ajax.Responder` methods. In every case the original runs
 | `updateBackgroundData(response)` | Background view data refreshed (city/island/world) | UI tweaks in city view; auto "set max" on plunder/deployment views |
 | `changeView(response)` | A template view (dialog/advisor/building) opens | Re-apply layout; per-view UI hacks (`townHall`, `tradeAdvisor`, `merchantNavy`, `plunder`...) |
 
-The wrap is installed once, at init, only if `ajax.Responder` already exists. If it does not, the script logs and silently skips. There is no retry.
+This is unchanged on the copilot branch. The wrap is installed once, at init, only if `ajax.Responder` already exists. If it does not, the script logs and silently skips. There is no retry.
 
 ### 1.2 Data read from the game
 
@@ -38,11 +38,23 @@ All reads are "live" reads of the current page state. There is no snapshot.
 | Foreign city | `ikariam.backgroundView.screen.data.{name,ownerName,ownerId}`; spy access from DOM (`.spy_warning`, `#js_spiesInsideText`) |
 | Buildings | **DOM scan** of `div[id^=position].building` / `#js_CityPosition*`, only while `body#city` |
 | Transporters | `ikariam.model.freeTransporters`, `maxTransporters` |
+| Military units, navy (new on copilot branch) | `ikariam.model.army` and `ikariam.model.fleet`: objects of unit-type -> count, each summed to a single number by `tnt.get.military.units.total()` / `navy.total()`. Returns `null` (not 0) if the object is missing. Stored per city as `militaryUnits` / `navy` |
 | Current view | `body#id` and `ikariam.templateView.id` (two different things, see 2.4) |
 
 ### 1.3 Things that are *not* game data and must stay out of the Ikariam module
 
 Layout capture/restore (`ikariam.mainbox_x`, `sidebar_*`, `worldview_scale_city`), options dialog, tooltips, table rendering, premium-offer hiding. These are UI/Core concerns.
+
+### 1.4 What the copilot branch changed relative to `main`
+
+Only the military domain (plus version 2.1.3 and a `/copilot` userscript namespace):
+
+- New getters `tnt.get.military.units.total()` and `navy.total()`, both returning `null` when unavailable.
+- `dataCollector.collectOwnCityData` stores `militaryUnits` and `navy` per own city and, when the read is `null`, **keeps the previous stored value** instead of overwriting it. `calculateTotals` sums them and leaves the total `null` if no city has data.
+- `tableBuilder` adds a "Military" column group; two new settings `cityShowMilitaryUnits`, `cityShowNavy`.
+- No new hooks and no new events.
+
+Not in the base but worth knowing: the separate `dev` branch (does not contain the copilot changes) adds a `cityListSorter` module, wraps `ikariam.controller.ajaxResponder.parseResponse` (a fourth hook point), comments out the `changeView` override, and contains `docs/New Structure v3.0.md`, which is the architecture spec. See open question 12.
 
 ---
 
@@ -56,8 +68,9 @@ These are the places where "follow the spec" means real refactoring, not just re
 4. **Modules reach into game state.** `dataCollector` reads `ikariam.backgroundView...` and scans the DOM; `tableBuilder`/`citySwitcher` call `ajaxHandlerCall` directly. Spec forbids all three for Modules.
 5. **Getters are leaf-level and live; the spec wants domain objects keyed by city id.** `tnt.get.city.resources.wood()` takes no id and reads whatever city is on screen. The game only exposes full resource data for the *current* city. So `get.city.resources(id)` for another city can only be **the last observed snapshot**, and that needs persistence and a staleness marker (see section 6).
 6. **Storage ownership.** Spec: Ikariam module keeps normalized internal state and exposes no storage. Today `dataCollector` writes `tnt.data.storage.city/foreign/spy` to localStorage (`tnt_storage`) and the table reads that storage directly. Someone must own cross-city, cross-session snapshots. Proposed: the Ikariam module owns them, behind getters only.
-7. **Failure is silent and destructive.** `tnt.utils.safeGet(..., 0)` returns `0` when the model is missing, and `collectOwnCityData` then stores that zero over the last good value. The vocabulary needs a "parse failed" path and snapshots must never be overwritten by defaults.
-8. **Miscellaneous drift.** `docs/developer-readme.md` describes a `dev/` layout and v2.1.1; `package.json` is 2.1.2; `CHANGELOG.md` stops at 2.1.0. Not blocking.
+7. **Failure is silent and destructive.** `tnt.utils.safeGet(..., 0)` returns `0` when the model is missing, and `collectOwnCityData` then stores that zero over the last good value. The vocabulary needs a "parse failed" path and snapshots must never be overwritten by defaults. The copilot branch already does the right thing for the new military fields (`null` for unknown, keep the previous value); resources, production and population do not. v1 should apply the military pattern everywhere.
+8. **Military data has no clear scope.** It is read from `ikariam.model.army`/`fleet` and stored per city, but I could not verify from the code whether those objects describe the current city's garrison or the whole empire. The getter shape (`get.city.military(id)`) assumes per-city. If they are empire-wide, this belongs under `get.player` instead.
+9. **Miscellaneous drift.** `docs/developer-readme.md` describes a `dev/` layout and v2.1.1; `package.json` is 2.1.3 on this branch; `CHANGELOG.md` stops at 2.1.0. The architecture spec exists only on `dev`. Not blocking.
 
 ---
 
@@ -121,11 +134,12 @@ All carry `cityId` and `own` (boolean).
 | `ikariam:resources.updated` | `{cityId, changed: ["wood","wine","marble","crystal","sulfur","population","citizens","max","wineSpending"]}` | Own cities only. |
 | `ikariam:production.updated` | `{cityId, changed: ["resource","tradegood","tradegoodType"]}` | Own cities only. |
 | `ikariam:buildings.updated` | `{cityId, changed: ["levels"\|"construction"\|"added"\|"removed"], positions: [n...]}` | Only fires when the city view was scanned; may be foreign (visible buildings only). |
+| `ikariam:military.updated` | `{cityId, changed: ["units","navy"]}` | Own cities only. Totals only in v1; per-unit-type breakdown deferred. |
 | `ikariam:military.transporters.updated` | `{changed: ["free","max"]}` | Not city-scoped in the game model. |
 
 ### 5.5 Deliberately deferred (not in v1)
 
-`construction.started/completed` (derivable from `buildings.updated` + getters), island and world map data (today only DOM styling), research, diplomacy, trade/merchant movements, military units and fleets, alliance members, premium/shop. Each can be added as a new domain without breaking v1.
+`construction.started/completed` (derivable from `buildings.updated` + getters), island and world map data (today only DOM styling), research, diplomacy, trade/merchant movements, per-type unit and fleet breakdowns, alliance members, premium/shop. Each can be added as a new domain without breaking v1.
 
 ---
 
@@ -157,7 +171,7 @@ Rules:
 1. **Commit before emit.** State is updated first. Inside a handler, getters return the new state.
 2. **Never break the game.** The original Ikariam handler always runs first and completes. Dispatch happens after it, and each subscriber is called in its own try/catch; one failing subscriber never blocks the others or Ikariam.
 3. **Synchronous, ordered dispatch** within one hook invocation, in this order:
-   `view.changed` -> `city.changed` -> `player.updated` -> `resources.updated` -> `production.updated` -> `buildings.updated` -> `military.transporters.updated` -> `city.updated` (umbrella, last) -> `city.refreshed`.
+   `view.changed` -> `city.changed` -> `player.updated` -> `resources.updated` -> `production.updated` -> `buildings.updated` -> `military.updated` -> `military.transporters.updated` -> `city.updated` (umbrella, last) -> `city.refreshed`.
    Rationale: consumers learn the context (view, city) before the data, and the umbrella always arrives after its parts.
 4. **Coalescing.** At most one event of a given name per city per hook invocation. If both `updateGlobalData` and `updateBackgroundData` fire back-to-back, they are separate invocations and may each emit.
 5. **Diff-based `updated`.** `*.updated` fires only if the normalized snapshot actually differs. `city.refreshed` and `view.refreshed` fire regardless.
@@ -187,13 +201,14 @@ Branch style, one getter = one domain object, options are adjectives only. All r
 | `tnt.ikariam.get.city.resources(id)` | `{wood, wine, marble, crystal, sulfur, population, citizens, max, wineSpending, observedAt, stale}` | `resources.updated` |
 | `tnt.ikariam.get.city.production(id)` | `{wood, tradegood, tradegoodType, observedAt, stale}` | `production.updated` |
 | `tnt.ikariam.get.city.buildings(id, options)` | `{byType: {<type>: [{position, level, underConstruction, upgradable}]}, hasConstruction, observedAt, stale}` | `buildings.updated` |
+| `tnt.ikariam.get.city.military(id)` | `{units, navy, observedAt, stale}`; totals, `null` if unknown | `military.updated` |
 | `tnt.ikariam.get.military.transporters()` | `{free, max, observedAt}` | `military.transporters.updated` |
 
 ### 8.2 Conventions
 
 - **`id` optional?** Proposed: `id` omitted means "current city". Explicit ids always work. (Open question 3.)
 - **`observedAt` and `stale`.** The game only exposes live data for the current city. For any other city the getter returns the last observed snapshot with `observedAt` (ms) and `stale: true`. For the current city, `stale: false`. Foreign cities return `null` for domains that are not visible (resources, production).
-- **Missing vs zero.** Unknown is `null`, never `0`. (Fixes conflict 7.)
+- **Missing vs zero.** Unknown is `null`, never `0`, and a `null` read never overwrites a stored value. (Fixes conflict 7; generalizes what the copilot branch does for military.)
 - **Numbers are numbers.** The game gives some values as strings (city level text, tradegood). Normalize on the way in.
 - **Canonical names.** `sulfur` (not `sulphur`); `wood` for what the model calls `resource`. Tradegood type ids as the game uses them: 1 wine, 2 marble, 3 crystal, 4 sulfur (wood is not a tradegood).
 - **`buildings` options (defaults in bold):** `types: **all**`, `includeConstruction: **true**`. Options may not change which domain is returned.
@@ -210,6 +225,7 @@ Island data, world map, military units/fleets, research, diplomacy, trade moveme
 | `tnt.get.city.resources.wood()` | `tnt.ikariam.get.city.resources(id).wood` |
 | `tnt.get.city.production.resource()` | `tnt.ikariam.get.city.production(id).wood` |
 | `tnt.get.player.list.cities()` | `tnt.ikariam.get.city.list()` |
+| `tnt.get.military.units.total()` / `navy.total()` | `tnt.ikariam.get.city.military(id).units` / `.navy` |
 | `tnt.is.ownCity()` | `tnt.ikariam.get.city.current().own` |
 | `tnt.utils.scanAllBuildings()` | `tnt.ikariam.get.city.buildings(id)` (scan moves inside the Ikariam module) |
 | `tnt.data.storage.city[id]` (read by tableBuilder) | the getters above |
@@ -225,6 +241,7 @@ Island data, world map, military units/fleets, research, diplomacy, trade moveme
 | City switcher marks a city visited after the data collector ran | City switcher listens to `ikariam:city.refreshed` for the target city |
 | `changeView` -> per-view UI hacks (`plunder`, `townHall`...) | A UI Module listens to `ikariam:view.changed` and filters on `view` |
 | Layout re-applied after `changeView` in city view | Core/UI listens to `ikariam:view.changed` |
+| New Military columns: `dataCollector` stores `militaryUnits`/`navy`, `tableBuilder` renders them | Table Module listens to `ikariam:military.updated` and calls `get.city.military(id)`; totals are computed in the Module, not the Ikariam module |
 | Island city levels, world map opacity | Out of v1 vocabulary; these are DOM styling and need either a deferred `island`/`world` domain or a Module-level exception |
 
 ---
@@ -241,3 +258,5 @@ Island data, world map, military units/fleets, research, diplomacy, trade moveme
 8. **Island/world domains.** Do you want `ikariam:island.*` / `ikariam:world.*` in v1 given the current script only restyles the DOM there, or defer?
 9. **Userscript sandbox.** The script uses `@grant` (GM_*) and reads page globals (`ikariam`, `ajax`) directly. In some managers this runs in a sandbox where page globals are not visible. If the rewrite targets several managers, we should decide on `unsafeWindow` vs injecting into page context before the hook design is final. (Not verified: it evidently works for you today.)
 10. **Event bus location.** The bus is Core's job per the spec ("shared services"). Confirm that the Ikariam module receives the bus by injection rather than creating it.
+11. **Military scope.** Do `ikariam.model.army` and `fleet` describe the current city or the whole empire? This decides whether `get.city.military(id)` or a `get.player` getter is right, and whether per-city staleness applies.
+12. **`dev` branch.** `dev` has a separate line of work (city list sorter, a `parseResponse` hook, `changeView` override commented out, the spec doc). Should it be merged into the baseline before the Ikariam module is carved out? If the `parseResponse` hook stays, it needs its own events (it fires on every response) or should replace the three current hooks.
