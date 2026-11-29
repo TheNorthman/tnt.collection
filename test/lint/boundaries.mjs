@@ -8,7 +8,7 @@
 import fs from 'node:fs'; import path from 'node:path';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const baselineFile = path.join(root, 'test/lint/boundaries-baseline.json');
-const patterns = [/\bikariam\b(?=\s*[.?\[])/g, /\bajax\.Responder\b/g, /\bajaxHandlerCall\b/g, /["'`]#js_[A-Za-z]/g];
+const patterns = [/(?<!tnt\.)\bikariam\b(?=\s*[.?\[])/g, /\bajax\.Responder\b/g, /\bajaxHandlerCall\b/g, /["'`]#js_[A-Za-z]/g];
 const files = [];
 (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) {
   const p = path.join(d, e.name);

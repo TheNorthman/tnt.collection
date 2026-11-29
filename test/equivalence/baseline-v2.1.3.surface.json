@@ -109,7 +109,7 @@
       }
      },
      "init": {
-      "fn": "o = { f() {\n  document.body.dataset.tnt = \"1\";\n  if (tnt.debug && typeof tnt.debug.init === \"function\") {\n    tnt.debug.init();\n  }\n  tnt.core.storage.init();\n  tnt.core.debug.log(`TNT Collection v${tnt.version} - Init...`, 1);\n  tnt.core.events.init();\n  tnt.core.notification.init();\n  tnt.core.options.init();\n  tnt.dataCollector.update();\n  tnt.dataCollector.show();\n  tnt.ui.applyUIModifications();\n  tnt.all();\n  tnt.citySwitcher.checkAndContinue();\n  switch ($(\"body\").attr(\"id\")) {\n    case \"island\":\n      tnt.island();\n      break;\n    case \"city\":\n      tnt.city();\n      break;\n    case \"worldmap_iso\":\n      tnt.world();\n      break;\n  }\n} };"
+      "fn": "o = { f() {\n  document.body.dataset.tnt = \"1\";\n  if (tnt.debug && typeof tnt.debug.init === \"function\") {\n    tnt.debug.init();\n  }\n  tnt.core.storage.init();\n  tnt.core.debug.log(`TNT Collection v${tnt.version} - Init...`, 1);\n  tnt.core.events.init();\n  tnt.ikariam.install();\n  tnt.core.notification.init();\n  tnt.core.options.init();\n  tnt.dataCollector.update();\n  tnt.dataCollector.show();\n  tnt.ui.applyUIModifications();\n  tnt.all();\n  tnt.citySwitcher.checkAndContinue();\n  switch ($(\"body\").attr(\"id\")) {\n    case \"island\":\n      tnt.island();\n      break;\n    case \"city\":\n      tnt.city();\n      break;\n    case \"worldmap_iso\":\n      tnt.world();\n      break;\n  }\n} };"
      },
      "modules": {
       "obj": {
@@ -606,6 +606,29 @@
     "obj": {
      "construction": {
       "fn": "o = () => tnt.utils.hasConstruction();"
+     }
+    }
+   },
+   "ikariam": {
+    "obj": {
+     "install": {
+      "fn": "o = { f() {\n  const log = (m, l = 2) => tnt.core.debug?.log?.(m, l);\n  try {\n    tnt.core.bus.on(\"ikariam:*\", (e) => log(`[TNT] ${e.name} #${e.seq} ${JSON.stringify(e.payload)}`, 4));\n    const seen = /* @__PURE__ */ new WeakSet();\n    const onReply = (r) => tnt.ikariam.observer.observe(r);\n    const a = typeof ajax !== \"undefined\" && wrapParseResponse(ajax.Responder, onReply, seen);\n    const b = typeof ikariam !== \"undefined\" && wrapParseResponse(ikariam.controller?.ajaxResponder, onReply, seen);\n    log(`[TNT] Ikariam observer installed (ajax.Responder: ${a}, controller responder: ${b})`, 2);\n    if (typeof ikariam !== \"undefined\" && ikariam.model) tnt.ikariam.observer.bootstrap(ikariam.model);\n  } catch (e) {\n    log(`[TNT] Ikariam observer could not be installed: ${e && e.message}`, 1);\n  }\n} };"
+     },
+     "observer": {
+      "obj": {
+       "bootstrap": {
+        "fn": "o = { f(model) {\n  if (!model || typeof model !== \"object\") {\n    emit(\"parse.failed\", { domain: \"bootstrap\" });\n    return;\n  }\n  applyData({ headerRaw: model.headerData ?? null, backgroundRaw: null, view: null, viewRefreshed: false });\n} };"
+       },
+       "isReady": {
+        "fn": "o = () => ready;"
+       },
+       "observe": {
+        "fn": "o = { f(reply) {\n  let tuples = reply;\n  if (typeof tuples === \"string\") {\n    try {\n      tuples = JSON.parse(tuples);\n    } catch {\n      emit(\"parse.failed\", { domain: \"reply\" });\n      return;\n    }\n  }\n  if (!Array.isArray(tuples)) {\n    emit(\"parse.failed\", { domain: \"reply\" });\n    return;\n  }\n  const found = pick(tuples);\n  const headerRaw = found.global?.headerData ?? null;\n  const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;\n  applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null });\n} };"
+       },
+       "snapshot": {
+        "fn": "o = () => deepFreeze({ ...clone(state), observedAt: { ...observedAt } });"
+       }
+      }
      }
     }
    },

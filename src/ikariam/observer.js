@@ -1,0 +1,114 @@
+// observer.js: turns game replies into committed snapshots plus `ikariam:*` events (restructure step 3, observation only).
+// Pure code over the bus; the hook (hook-observe.js) feeds it replies, tests feed it recorded replies.
+// Follows the guarantees in docs/architecture/ikariam-event-vocabulary-v1.md section 7:
+//  commit before emit, fixed emit order, diff-based *.updated, *.refreshed always, a failed parse keeps old snapshots.
+// Event payloads carry ids only, never game values: subscribers read values with getters.
+import { normalizeHeader, normalizeBackground } from './normalize.js';
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+const deepFreeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(deepFreeze); Object.freeze(o); } return o; };
+
+export function createObserver({ bus, now = () => Date.now() }) {
+    const state = { view: null, cityId: null, player: null, resources: null, capacity: null, production: null, transporters: null, cities: null, cityInfo: null, buildings: null };
+    let ready = false;
+    const observedAt = {};          // domain -> ts of the last successful observation
+
+    const emit = (name, payload) => bus.emit(`ikariam:${name}`, payload, 'ikariam');
+
+    // Commits one domain; returns true when its value changed.
+    function commit(domain, value) {
+        observedAt[domain] = now();
+        if (same(state[domain], value)) return false;
+        state[domain] = clone(value);
+        return true;
+    }
+
+    function pick(tuples) {
+        const found = { global: null, background: null, view: null };
+        for (const t of tuples) {
+            if (!Array.isArray(t)) continue;
+            const [method, params] = t;
+            if (method === 'updateGlobalData' && params && typeof params === 'object') found.global = params;
+            else if (method === 'updateBackgroundData' && params && typeof params === 'object') found.background = params;
+            else if (method === 'changeView' && Array.isArray(params) && typeof params[0] === 'string') found.view = params[0];
+        }
+        return found;
+    }
+
+    // observe(reply): reply is the array of [method, params] tuples (a JSON string is accepted too)
+    function observe(reply) {
+        let tuples = reply;
+        if (typeof tuples === 'string') { try { tuples = JSON.parse(tuples); } catch { emit('parse.failed', { domain: 'reply' }); return; } }
+        if (!Array.isArray(tuples)) { emit('parse.failed', { domain: 'reply' }); return; }
+        const found = pick(tuples);
+        // updateGlobalData carries both; a bare updateBackgroundData carries only background
+        const headerRaw = found.global?.headerData ?? null;
+        const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;
+        applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null });
+    }
+
+    // bootstrap(model): first-load read from ikariam.model, which never passes through the responder
+    function bootstrap(model) {
+        if (!model || typeof model !== 'object') { emit('parse.failed', { domain: 'bootstrap' }); return; }
+        applyData({ headerRaw: model.headerData ?? null, backgroundRaw: null, view: null, viewRefreshed: false });
+    }
+
+    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed }) {
+        const changed = [];
+        const failed = [];
+        const prev = { view: state.view, cityId: state.cityId };
+
+        let header = null, background = null;
+        if (headerRaw) { try { header = normalizeHeader(headerRaw); } catch { failed.push('header'); } }
+        if (backgroundRaw) { try { background = normalizeBackground(backgroundRaw); } catch { failed.push('background'); } }
+
+        // ---- commit everything first ----
+        const viewChanged = view !== null && view !== state.view;
+        if (view !== null) state.view = view;
+        const cityId = background?.city.id ?? header?.selectedCityId ?? state.cityId;
+        const cityChanged = cityId !== null && cityId !== state.cityId;
+        if (cityId !== null) state.cityId = cityId;
+
+        if (header) {
+            if (commit('player', header.player)) changed.push('player');
+            const resChanged = commit('resources', header.resources);
+            const capChanged = commit('capacity', header.capacity);
+            if (resChanged || capChanged) changed.push('resources');
+            if (commit('production', header.production)) changed.push('production');
+            if (commit('transporters', header.transporters)) changed.push('transporters');
+            if (header.cities && commit('cities', header.cities)) changed.push('cities');
+        }
+        if (background) {
+            const infoChanged = commit('cityInfo', background.city);
+            const bChanged = commit('buildings', background.buildings);
+            if (bChanged) changed.push('buildings');
+            if (infoChanged) changed.push('cityInfo');
+        }
+
+        // ---- then emit, in the documented order ----
+        failed.forEach(domain => emit('parse.failed', { domain }));
+        const firstReady = !ready && (header || background) && failed.length === 0;
+        if (viewChanged) emit('view.changed', { view: state.view, previous: prev.view });
+        else if (viewRefreshed) emit('view.refreshed', { view: state.view });
+        if (cityChanged) emit('city.changed', { cityId: state.cityId, previous: prev.cityId });
+        const id = { cityId: state.cityId };
+        if (changed.includes('player')) emit('player.updated', {});
+        if (changed.includes('cities')) emit('city.list.changed', {});
+        if (changed.includes('resources')) emit('resources.updated', id);
+        if (changed.includes('production')) emit('production.updated', id);
+        if (changed.includes('buildings')) emit('buildings.updated', id);
+        if (changed.includes('transporters')) emit('military.transporters.updated', {});
+        const cityParts = changed.filter(c => ['resources', 'production', 'buildings', 'cityInfo'].includes(c));
+        if (cityParts.length) emit('city.updated', { ...id, changed: cityParts });
+        if (header || background) emit('city.refreshed', id);
+        if (firstReady) { ready = true; emit('ready', {}); }
+    }
+
+    return {
+        observe, bootstrap,
+        isReady: () => ready,
+        // Read-only copy of everything observed so far. The getter layer (step 4) is built on this.
+        snapshot: () => deepFreeze({ ...clone(state), observedAt: { ...observedAt } })
+    };
+}

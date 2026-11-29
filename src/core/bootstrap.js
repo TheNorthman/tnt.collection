@@ -19,6 +19,9 @@ tnt.core.init = function () {
             // We run events.init() first to overwrite the default Ikariam events as early as possible
             tnt.core.events.init();
 
+            // Observe game replies and emit ikariam:* events (observation only, nothing consumes them yet)
+            tnt.ikariam.install();
+
             // Initialize all core components
             tnt.core.notification.init();
             tnt.core.options.init();

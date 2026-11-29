@@ -1,0 +1,42 @@
+// hook-observe.js: the one choke point (restructure step 3, observation only).
+// Wraps parseResponse on ajax.Responder and, when it exists, on ikariam.controller.ajaxResponder (the game copies the
+// Responder on the first reply, so both must be covered). The game's own code always runs first; ours runs after it
+// inside try/catch and can never change what the game does. Nothing consumes the events yet except the debug log.
+import { tnt } from '../core/tnt.js';
+import { createObserver } from './observer.js';
+
+export function wrapParseResponse(target, onReply, seen = new WeakSet()) {
+    if (!target || typeof target.parseResponse !== 'function' || target.parseResponse.__tntObserved) return false;
+    const original = target.parseResponse;
+    const wrapped = function (response) {
+        const result = original.apply(this, arguments);
+        try {
+            // A copied responder may carry our wrapper twice; observe each reply object only once.
+            if (response && typeof response === 'object') { if (seen.has(response)) return result; seen.add(response); }
+            onReply(response);
+        } catch (e) { /* observation must never break the game */ }
+        return result;
+    };
+    wrapped.__tntObserved = true;
+    target.parseResponse = wrapped;
+    return true;
+}
+
+tnt.ikariam = tnt.ikariam || {};
+tnt.ikariam.observer = createObserver({ bus: tnt.core.bus });
+
+tnt.ikariam.install = function () {
+    const log = (m, l = 2) => tnt.core.debug?.log?.(m, l);
+    try {
+        tnt.core.bus.on('ikariam:*', (e) => log(`[TNT] ${e.name} #${e.seq} ${JSON.stringify(e.payload)}`, 4));
+        const seen = new WeakSet();
+        const onReply = (r) => tnt.ikariam.observer.observe(r);
+        const a = typeof ajax !== 'undefined' && wrapParseResponse(ajax.Responder, onReply, seen);
+        const b = typeof ikariam !== 'undefined' && wrapParseResponse(ikariam.controller?.ajaxResponder, onReply, seen);
+        log(`[TNT] Ikariam observer installed (ajax.Responder: ${a}, controller responder: ${b})`, 2);
+        // First load: the data never passes through the responder, so read it from the model once.
+        if (typeof ikariam !== 'undefined' && ikariam.model) tnt.ikariam.observer.bootstrap(ikariam.model);
+    } catch (e) {
+        log(`[TNT] Ikariam observer could not be installed: ${e && e.message}`, 1);
+    }
+};
