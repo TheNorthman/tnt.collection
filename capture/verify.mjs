@@ -49,6 +49,7 @@ export const summaryInPage = () => {
         const s = tnt.ikariam.observer.snapshot();
         return {
             ready: tnt.ikariam.observer.isReady(), view: s.view, cityId: s.cityId, gold: s.player?.gold, resources: s.resources,
+            compare: (() => { try { const n = tnt.ikariam.get.city.resources(), l = tnt.get.city.resources; const out = {}; for (const k of ['wood','wine','marble','crystal','sulfur','population','citizens']) out[k] = { getter: n && n[k], legacyLive: Number(l[k]()) }; out.max = { getter: n && n.max && n.max.wood, legacyLive: Number(l.max()) }; out.production = { getter: tnt.ikariam.get.city.production()?.wood, legacyLive: Number(tnt.get.city.production.resource()) }; return out; } catch (e) { return { error: String(e.message) }; } })(),
             events: (globalThis.__tntEvents || []).splice(0), cityName: s.cityInfo?.name, buildings: (s.buildings || []).length, cities: s.cities?.length ?? null, observedAt: s.observedAt
         };
     } catch (e) { return { error: String(e.message) }; }
