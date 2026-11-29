@@ -11,6 +11,7 @@ const deepFreeze = (o) => { if (o && typeof o === 'object') { Object.values(o).f
 
 export function createObserver({ bus, now = () => Date.now() }) {
     const state = { view: null, cityId: null, player: null, resources: null, capacity: null, production: null, transporters: null, cities: null, cityInfo: null, buildings: null };
+    const byCity = {};              // own cities only: id -> { resources, capacity, production, buildings, cityInfo, observedAt: {...} }
     let ready = false;
     const observedAt = {};          // domain -> ts of the last successful observation
 
@@ -86,6 +87,14 @@ export function createObserver({ bus, now = () => Date.now() }) {
             if (infoChanged) changed.push('cityInfo');
         }
 
+        // Remember the data per own city, so getters can answer for a city that is not the current one (marked stale).
+        if (state.cityId !== null && header?.isOwnCity !== false) {
+            const slot = (byCity[state.cityId] ||= { observedAt: {} });
+            const t = now();
+            if (header) for (const d of ['resources', 'capacity', 'production']) { slot[d] = clone(header[d]); slot.observedAt[d] = t; }
+            if (background) { slot.buildings = clone(background.buildings); slot.cityInfo = clone(background.city); slot.observedAt.buildings = slot.observedAt.cityInfo = t; }
+        }
+
         // ---- then emit, in the documented order ----
         failed.forEach(domain => emit('parse.failed', { domain }));
         const firstReady = !ready && (header || background) && failed.length === 0;
@@ -108,6 +117,8 @@ export function createObserver({ bus, now = () => Date.now() }) {
     return {
         observe, bootstrap,
         isReady: () => ready,
+        cityData: (id) => (byCity[id] ? deepFreeze(clone(byCity[id])) : null),
+        ownCityIds: () => Object.keys(byCity).map(Number),
         // Read-only copy of everything observed so far. The getter layer (step 4) is built on this.
         snapshot: () => deepFreeze({ ...clone(state), observedAt: { ...observedAt } })
     };

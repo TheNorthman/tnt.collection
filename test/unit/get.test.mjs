@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+globalThis.GM_info = { script: { version: 'TEST' } };
+globalThis.localStorage = { getItem: () => null, setItem() {} };
+const { createBus } = await import('../../src/core/bus.js');
+const { createObserver } = await import('../../src/ikariam/observer.js');
+const { createGetters } = await import('../../src/ikariam/get.js');
+
+const header = (id, wood) => ({
+  gold: '100', ambrosia: 2, income: 5, upkeep: 1, scientistsUpkeep: -3, godGoldResult: 0,
+  freeTransporters: 1, maxTransporters: 2, relatedCity: { owncity: 1 },
+  currentResources: { resource: wood, 1: 10, 2: 20, 3: 30, 4: 40, population: 50, citizens: 5 }, maxResources: { resource: 1000, 1: 1000, 2: 1000, 3: 1000, 4: 1000 },
+  resourceProduction: 0.5, tradegoodProduction: 0.1, producedTradegood: 3, wineSpendings: 7,
+  cityDropdownMenu: { city_1: { id: 1, name: 'One', tradegood: 3, relationship: 'ownCity' }, city_2: { id: 2, name: 'Two', tradegood: 1, relationship: 'ownCity' }, selectedCity: `city_${id}` }
+});
+const bg = (id, name) => ({ id, name, ownerId: 9, position: [{ building: 'townHall', name: 'Town Hall', level: 2, isBusy: true, canUpgrade: false, isMaxLevel: false }, { building: 'buildingGround land' }] });
+const reply = (id, wood, name) => [['updateGlobalData', { headerData: header(id, wood), backgroundData: bg(id, name) }], ['changeView', ['city', '', []]]];
+
+const rig = () => { const obs = createObserver({ bus: createBus(), now: (() => { let t = 0; return () => ++t; })() }); return { obs, api: createGetters(obs) }; };
+
+test('before anything is observed everything reads null and is.ready is false', () => {
+  const { api } = rig();
+  assert.equal(api.is.ready(), false);
+  assert.equal(api.get.city.current(), null);
+  assert.equal(api.get.city.resources(), null);
+  assert.equal(api.get.player.finances(), null);
+});
+
+test('current city getters: canonical names, stale false, frozen, numbers as numbers', () => {
+  const { obs, api } = rig(); obs.observe(reply(1, 300, 'One'));
+  const r = api.get.city.resources();
+  assert.deepEqual({ ...r, max: undefined }, { wood: 300, wine: 10, marble: 20, crystal: 30, sulfur: 40, population: 50, citizens: 5, max: undefined, observedAt: r.observedAt, stale: false });
+  assert.equal(r.max.wood, 1000);
+  assert.ok(Object.isFrozen(r) && Object.isFrozen(r.max));
+  assert.throws(() => { 'use strict'; r.wood = 1; }, TypeError);
+  assert.equal(api.get.player.finances().gold, 100);
+  assert.deepEqual(api.get.city.production(), { wood: 0.5, tradegood: 0.1, tradegoodType: 'crystal', wineSpending: 7, observedAt: api.get.city.production().observedAt, stale: false });
+  assert.deepEqual(api.get.city.current(), { id: 1, own: true });
+  assert.deepEqual(api.get.city.list().map(c => [c.id, c.name, c.own]), [[1, 'One', true], [2, 'Two', true]]);
+  assert.deepEqual(api.get.military.transporters().free, 1);
+});
+
+test('buildings group by type and report construction', () => {
+  const { obs, api } = rig(); obs.observe(reply(1, 300, 'One'));
+  const b = api.get.city.buildings();
+  assert.deepEqual(b.byType.townHall, [{ position: 0, level: 2, underConstruction: true, upgradable: false }]);
+  assert.equal(b.hasConstruction, true);
+  assert.deepEqual(Object.keys(api.get.city.buildings(1, { types: ['port'] }).byType), []);
+});
+
+test('another own city keeps its last snapshot and is marked stale; unseen cities read null', () => {
+  const { obs, api } = rig();
+  obs.observe(reply(1, 300, 'One'));
+  obs.observe(reply(2, 999, 'Two'));
+  assert.equal(api.get.city.current().id, 2);
+  const one = api.get.city.resources(1);
+  assert.equal(one.wood, 300); assert.equal(one.stale, true);
+  assert.equal(api.get.city.resources().wood, 999);
+  assert.equal(api.get.city.resources(1).stale, true);
+  assert.equal(api.get.city.core(1).name, 'One');
+  assert.equal(api.get.city.resources(77), null);
+});
+
+test('a later failed parse does not change what getters return', () => {
+  const { obs, api } = rig(); obs.observe(reply(1, 300, 'One'));
+  obs.observe([['updateGlobalData', { headerData: 'garbage' }]]);
+  assert.equal(api.get.city.resources().wood, 300);
+});

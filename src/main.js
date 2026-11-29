@@ -23,6 +23,7 @@ import './ikariam/hook.js';
 import './ikariam/normalize.js';
 import './ikariam/observer.js';
 import './ikariam/hook-observe.js';
+import './ikariam/get.js';
 import './ikariam/legacy-api.js';
 import './ikariam/legacy-scan.js';
 import './ikariam/legacy-commands.js';

@@ -33,7 +33,9 @@ export function normalizeHeader(header) {
         transporters: { free: num(h.freeTransporters), max: num(h.maxTransporters), freeFreighters: num(h.freeFreighters), maxFreighters: num(h.maxFreighters) },
         // city list as the dropdown reports it
         cities: normalizeCityList(h.cityDropdownMenu),
-        selectedCityId: selectedCityId(h.cityDropdownMenu)
+        selectedCityId: selectedCityId(h.cityDropdownMenu),
+        // relatedCity.owncity is 1 when the header describes one of the player's own cities
+        isOwnCity: h.relatedCity && typeof h.relatedCity === 'object' ? !!Number(h.relatedCity.owncity) : null
     };
 }
 

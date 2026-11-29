@@ -611,19 +611,79 @@
    },
    "ikariam": {
     "obj": {
+     "get": {
+      "obj": {
+       "city": {
+        "obj": {
+         "buildings": {
+          "fn": "o = (id, { types = null } = {}) => {\n  id = resolve(id);\n  return withMeta(id, \"buildings\", (c) => {\n    var _a;\n    const byType = {};\n    for (const b of c.buildings) {\n      if (types && !types.includes(b.type)) continue;\n      (byType[_a = b.type] || (byType[_a] = [])).push({ position: b.slot, level: b.level, underConstruction: b.isBusy, upgradable: b.canUpgrade });\n    }\n    return { byType, hasConstruction: c.buildings.some((b) => b.isBusy === true) };\n  });\n};"
+         },
+         "core": {
+          "fn": "o = (id) => {\n  id = resolve(id);\n  return withMeta(id, \"cityInfo\", (c) => c.cityInfo);\n};"
+         },
+         "current": {
+          "fn": "o = () => {\n  const id = cur();\n  return id === null ? null : freeze({ id, own: observer.cityData(id) !== null });\n};"
+         },
+         "list": {
+          "fn": "o = () => {\n  const c = observer.snapshot().cities;\n  return c ? freeze(c.map((x) => ({ id: x.id, name: x.name, own: x.relationship === \"ownCity\" }))) : null;\n};"
+         },
+         "production": {
+          "fn": "o = (id) => {\n  id = resolve(id);\n  return withMeta(id, \"production\", (c) => ({\n    wood: c.production.wood,\n    tradegood: c.production.tradegood,\n    tradegoodType: TRADEGOOD[c.production.tradegoodType] ?? null,\n    wineSpending: c.production.wineSpendings\n  }));\n};"
+         },
+         "resources": {
+          "fn": "o = (id) => {\n  id = resolve(id);\n  return withMeta(id, \"resources\", (c) => ({ ...c.resources, max: c.capacity ?? null }));\n};"
+         }
+        }
+       },
+       "military": {
+        "obj": {
+         "transporters": {
+          "fn": "o = () => {\n  const t = observer.snapshot().transporters;\n  return t ? freeze({ free: t.free, max: t.max, observedAt: observer.snapshot().observedAt.transporters }) : null;\n};"
+         }
+        }
+       },
+       "player": {
+        "obj": {
+         "finances": {
+          "fn": "o = () => {\n  const p = observer.snapshot().player;\n  return p ? freeze({ ...p, observedAt: observer.snapshot().observedAt.player }) : null;\n};"
+         }
+        }
+       },
+       "view": {
+        "obj": {
+         "current": {
+          "fn": "o = () => {\n  const v = observer.snapshot().view;\n  return v === null ? null : freeze({ view: v });\n};"
+         }
+        }
+       }
+      }
+     },
      "install": {
       "fn": "o = { f() {\n  const log = (m, l = 2) => tnt.core.debug?.log?.(m, l);\n  try {\n    tnt.core.bus.on(\"ikariam:*\", (e) => log(`[TNT] ${e.name} #${e.seq} ${JSON.stringify(e.payload)}`, 4));\n    const seen = /* @__PURE__ */ new WeakSet();\n    const onReply = (r) => tnt.ikariam.observer.observe(r);\n    const a = typeof ajax !== \"undefined\" && wrapParseResponse(ajax.Responder, onReply, seen);\n    const b = typeof ikariam !== \"undefined\" && wrapParseResponse(ikariam.controller?.ajaxResponder, onReply, seen);\n    log(`[TNT] Ikariam observer installed (ajax.Responder: ${a}, controller responder: ${b})`, 2);\n    if (typeof ikariam !== \"undefined\" && ikariam.model) tnt.ikariam.observer.bootstrap(ikariam.model);\n  } catch (e) {\n    log(`[TNT] Ikariam observer could not be installed: ${e && e.message}`, 1);\n  }\n} };"
+     },
+     "is": {
+      "obj": {
+       "ready": {
+        "fn": "o = () => observer.isReady();"
+       }
+      }
      },
      "observer": {
       "obj": {
        "bootstrap": {
         "fn": "o = { f(model) {\n  if (!model || typeof model !== \"object\") {\n    emit(\"parse.failed\", { domain: \"bootstrap\" });\n    return;\n  }\n  applyData({ headerRaw: model.headerData ?? null, backgroundRaw: null, view: null, viewRefreshed: false });\n} };"
        },
+       "cityData": {
+        "fn": "o = (id) => byCity[id] ? deepFreeze(clone(byCity[id])) : null;"
+       },
        "isReady": {
         "fn": "o = () => ready;"
        },
        "observe": {
         "fn": "o = { f(reply) {\n  let tuples = reply;\n  if (typeof tuples === \"string\") {\n    try {\n      tuples = JSON.parse(tuples);\n    } catch {\n      emit(\"parse.failed\", { domain: \"reply\" });\n      return;\n    }\n  }\n  if (!Array.isArray(tuples)) {\n    emit(\"parse.failed\", { domain: \"reply\" });\n    return;\n  }\n  const found = pick(tuples);\n  const headerRaw = found.global?.headerData ?? null;\n  const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;\n  applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null });\n} };"
+       },
+       "ownCityIds": {
+        "fn": "o = () => Object.keys(byCity).map(Number);"
        },
        "snapshot": {
         "fn": "o = () => deepFreeze({ ...clone(state), observedAt: { ...observedAt } });"
