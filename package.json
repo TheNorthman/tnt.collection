@@ -1,6 +1,6 @@
 {
   "name": "tnt.collection",
-  "version": "2.1.2",
+  "version": "2.1.3",
   "devCounter": 0,
   "description": "TNT Collection Tools for Ikariam",
   "private": true,
@@ -27,7 +27,7 @@
     "tnt.collection"
   ],
   "userscript": {
-    "namespace": "https://github.com/TheNorthman/tnt.collection",
+    "namespace": "https://github.com/TheNorthman/tnt.collection/copilot",
     "include": [
       "http*s*.ikariam.*/*"
     ],
