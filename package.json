@@ -18,9 +18,14 @@
     "dist"
   ],
   "scripts": {
+    "capture": "node capture/record.mjs",
+    "test:capture": "node --test capture/record.test.mjs",
     "build:dev": "bash ./build.sh dev",
     "build:prod": "bash ./build.sh prod",
     "test": "bash test/equivalence/check.sh"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1"
   },
   "keywords": [
     "userscript",

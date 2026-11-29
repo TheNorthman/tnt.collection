@@ -35,6 +35,30 @@ TNT Collection is a user-friendly toolkit for Ikariam players who want better ci
 - **Auto Switch**: switch through all your cities to update the resource and building overviews
 - **Alerts**: show low resources, full warehouses warning signs
 
+## Recording game fixtures (developers)
+
+Install Node.js 20+ and run `npm install`, then `npx playwright install chromium`.
+Run `npm run capture -- "https://your-world.ikariam.gameforge.com/"`, or
+`npm run capture` to enter the URL interactively.
+
+The plain Playwright recorder opens headed Chromium with a persistent
+`capture/profile/`. Log in manually if prompted, navigate to your game, and
+press Enter in the terminal. No userscript is injected.
+
+Type a scenario label and press Enter to tag subsequent AJAX captures and take
+a model snapshot. Perform a step in the browser, then press empty Enter for
+another snapshot; repeat as needed. Type `q` to drain pending captures, write
+`capture/fixtures/index.json`, and close Chromium. Fixtures use one shared,
+monotonically increasing counter across responses and snapshots, including
+subsequent runs. `timeMs` is request-to-response-completion duration.
+
+Sensitive keys are redacted in saved URLs, payloads, raw text and snapshots.
+The profile contains live credentials and is **not redacted**; both the profile
+and generated fixtures are ignored by Git. Review fixtures before sharing:
+other game/account data may still be identifying.
+
+Run `npm run test:capture` to validate the recorder.
+
 ## 💬 Support
 
 Need help? Open an issue at [github.com/TheNorthman/tnt.collection/issues](https://github.com/TheNorthman/tnt.collection/issues)
