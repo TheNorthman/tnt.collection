@@ -65,6 +65,8 @@ export function createObserver({ bus, now = () => Date.now() }) {
         if (backgroundRaw) { try { background = normalizeBackground(backgroundRaw); } catch { failed.push('background'); } }
 
         // ---- commit everything first ----
+        // The first-load read only names the view when no reply has named it yet (a reply always knows better).
+        if (source === 'bootstrap' && state.view !== null) view = null;
         const viewChanged = view !== null && view !== state.view;
         if (view !== null) state.view = view;
         const cityId = background?.city.id ?? header?.selectedCityId ?? state.cityId;

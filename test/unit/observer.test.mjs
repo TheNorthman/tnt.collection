@@ -106,6 +106,14 @@ test('bootstrap can name the first view; a later reply with the same view only r
   assert.ok(names.includes('view.refreshed') && !names.includes('view.changed'));
 });
 
+test('a late first-load read does not overwrite a view a reply already named', () => {
+  const { obs, names } = rig();
+  obs.observe(reply(header(), background(), 'buildingConstructionList')); names.length = 0;
+  obs.bootstrap({ headerData: header() }, { view: 'city' });
+  assert.equal(obs.snapshot().view, 'buildingConstructionList');
+  assert.ok(!names.includes('view.changed'));
+});
+
 test('ready needs both the header and the city; bootstrap alone is not ready', () => {
   const { obs, names } = rig();
   obs.bootstrap({ headerData: header() });
