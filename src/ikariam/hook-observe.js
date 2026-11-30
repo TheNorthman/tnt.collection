@@ -45,7 +45,7 @@ tnt.ikariam.install = function () {
             if (!ikariam.model.headerData) return 'model-without-headerData';
             // On first load there is no changeView reply; the page's <body id> names the current view (city, island, ...).
             const view = state_view_from_body();
-            tnt.ikariam.observer.bootstrap(ikariam.model, { view });
+            tnt.ikariam.observer.bootstrap(ikariam.model, { view, background: ikariam.backgroundView?.screen?.data ?? null });
             return 'read-header';
         };
         let bootstrap = tryBootstrap();

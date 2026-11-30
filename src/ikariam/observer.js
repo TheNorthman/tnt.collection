@@ -50,9 +50,10 @@ export function createObserver({ bus, now = () => Date.now() }) {
     }
 
     // bootstrap(model): first-load read from ikariam.model, which never passes through the responder
-    function bootstrap(model, { view = null } = {}) {
+    // backgroundData (optional): only an island background is accepted here (page data of the island view); city pages are not read this way yet.
+    function bootstrap(model, { view = null, background = null } = {}) {
         if (!model || typeof model !== 'object') { emit('parse.failed', { domain: 'bootstrap' }); return; }
-        applyData({ headerRaw: model.headerData ?? null, backgroundRaw: null, view: typeof view === 'string' && view ? view : null, viewRefreshed: false, source: 'bootstrap' });
+        applyData({ headerRaw: model.headerData ?? null, backgroundRaw: background && isIslandBackground(background) ? background : null, view: typeof view === 'string' && view ? view : null, viewRefreshed: false, source: 'bootstrap' });
     }
 
     function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = 'reply' }) {

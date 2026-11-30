@@ -180,3 +180,15 @@ test('island backgroundData (no position) is an island, never a city', () => {
   assert.ok(names.includes('island.refreshed'));
   assert.deepEqual(obs.ownCityIds(), [554]);
 });
+
+test('bootstrap reads island page data but ignores a city-shaped background', () => {
+  const isl = { id: 5691, type: 1, name: 'Isle', islandId: 5691, cities: [{ id: 445, name: 'Far', ownerId: 3 }] };
+  let r = rig();
+  r.obs.bootstrap({ headerData: header() }, { view: 'island', background: isl });
+  assert.equal(r.obs.snapshot().island.id, 5691);
+  assert.equal(r.obs.snapshot().buildings, null);
+  r = rig();
+  r.obs.bootstrap({ headerData: header() }, { view: 'city', background: background() });
+  assert.equal(r.obs.snapshot().island, null);
+  assert.equal(r.obs.snapshot().cityInfo, null);
+});

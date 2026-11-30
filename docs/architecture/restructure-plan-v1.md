@@ -310,3 +310,8 @@ Left in the old shape on purpose, each needs its own decision or data first:
 - **Storage wiring** (step 5 data switch): `core/store.js` and its migration are built and unit-tested but nothing uses them yet. Switching `tnt.settings` / `tnt.core.storage` over rewrites the user's saved data; it needs an explicit go from Ronny and a real-browser migration test.
 - **Step 8 lifecycle** (options UI enable/disable per module) and **step 9 delete legacy** (`tnt.get/is/has`, `legacy-*`) wait for the three items above.
 - Known item: the trade advisor box tweak finds no element in game 17.6.1 (selector probably stale).
+
+## Island domain (started)
+- An island view sends the island as `backgroundData` (no `position`, has `cities`, `islandId == id`). The observer stores it as `island`, emits `ikariam:island.refreshed`, and never treats it as a city. First load on the island page reads `ikariam.backgroundView.screen.data` (island only).
+- Getter: `tnt.ikariam.get.island.current()` (id, name, type, cities[id,name,ownerId,ownerName,level,state], observedAt).
+- Foreign city details need a spy in the city and cannot be recorded on the test account; the legacy foreign-city collector stays until a recording exists.
