@@ -32,11 +32,19 @@ npm test                         # equivalence check + unit tests
 npm run lint:boundaries          # game globals only under src/ikariam (ratchet, never increase)
 npm run build:dev                # dist build, bumps the dev counter (needs bash and jq)
 npm run build:prod               # release build, resets the dev counter
-npm run capture -- "https://s32-dk.ikariam.gameforge.com/"   # record real replies into capture/fixtures
-npm run verify  -- "https://s32-dk.ikariam.gameforge.com/"   # run src/ in the real game, Enter prints a state summary
+npm run verify:once              # hands-off verify (see below), PASS/FAIL lines, exit code 1 on failure
+npm run capture:timed -- --label town-hall --seconds 90      # hands-off capture of one scenario
+npm run verify                   # interactive: Enter prints the state summary, q quits
+npm run capture                  # interactive: label, Enter after each step, q saves
 npm run test:capture             # validates the recorder (needs Playwright's Chromium)
 ```
-Capture flow: Play twice, Enter, type a label, act in the game, Enter, `q` to finish. Close the welcome dialog before clicking. Verify bundles `src/` and injects it with the same browser profile; nothing is installed in Tampermonkey.
+### Running capture and verify from Claude Code (no typing in the terminal)
+Both tools default to the test account URL (`https://s32-dk.ikariam.gameforge.com/`, override with `--url` or env `TNT_GAME_URL`). The login is kept in `capture/profile`, so after the first login only Ronny's click on Play is needed. Chromium opens on his screen; Claude Code must not try to type into the terminal.
+- `npm run verify:once [-- --settle 15 --timeout 240]`: waits up to `--timeout` seconds for the game (Ronny logs in / presses Play / closes the welcome dialog), waits `--settle` seconds, prints the state summary, then PASS/FAIL lines and `VERIFY OK` or `VERIFY FAILED`. Judge the result from the PASS/FAIL lines; the raw log goes to `capture/fixtures/verify-*.json`.
+- `npm run capture:timed -- --label <scenario> --seconds <n>`: waits for the game, snapshots, records for n seconds while Ronny does the scenario in the browser, snapshots again, saves and prints `CAPTURE OK`. One scenario per run; scenario names are in `docs/capture-prompts.md`.
+Tell Ronny in one line what to do in the browser (for example "press Play, close the welcome dialog, open the Town Hall within 90 seconds"), then run the command and report the PASS/FAIL result.
+
+Interactive flow (when Ronny runs it himself): Play twice, Enter, type a label, act in the game, Enter, `q` to finish. Close the welcome dialog before clicking. Verify bundles `src/` and injects it with the same browser profile; nothing is installed in Tampermonkey.
 
 ## Game facts worth knowing
 - An AJAX reply is an array of `[method, params]`; `updateGlobalData` carries `headerData` and `backgroundData`.

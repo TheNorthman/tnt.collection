@@ -29,3 +29,23 @@ test('injection does nothing on the lobby host', async () => {
   vm.runInContext(code, sandbox);
   assert.equal(sandbox.tnt, undefined);
 });
+
+import { parseArgs } from './record.mjs';
+import { digest } from './verify.mjs';
+
+test('parseArgs defaults to the test account and takes flags', () => {
+    const d = parseArgs([], {});
+    assert.match(d.url, /s32-dk/);
+    assert.equal(d.once, false);
+    const o = parseArgs(['--once', '--settle', '5', '--label', 'x', 'https://a.example/'], {});
+    assert.deepEqual([o.once, o.settle, o.label, o.url], [true, 5, 'x', 'https://a.example/']);
+    assert.throws(() => parseArgs(['--bogus'], {}));
+    assert.throws(() => parseArgs(['--seconds'], {}));
+});
+
+test('digest flags failing checks', () => {
+    const ok = digest({ ready: true, view: 'city', compare: { wood: { getter: 5, legacyLive: 5 } }, events: ['a'], probes: [] });
+    assert.ok(ok.every(c => c.ok));
+    const bad = digest({ ready: true, compare: { wood: { getter: 5, legacyLive: 6 } }, events: [], probes: [] });
+    assert.equal(bad.filter(c => !c.ok).length, 2);
+});

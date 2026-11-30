@@ -10,6 +10,41 @@ const sensitiveKey = /^(?:actionRequest|(?:set-)?cookie)$|token|password|email/i
 const textKey = String.raw`(?:actionRequest|[\w.-]*(?:token|password|email)[\w.-]*|(?:set-)?cookie)`;
 const marker = '[REDACTED]';
 
+// Test account only (see CLAUDE.md). Used when no URL is given, so the usual run needs no arguments.
+export const DEFAULT_URL = 'https://s32-dk.ikariam.gameforge.com/';
+
+// Flags: --url <u>, --label <text>, --seconds <n> (capture: record this long then save and exit), --once (verify: one run, print, exit),
+// --settle <n> (verify: seconds to wait after the game is up), --timeout <n> (seconds to wait for you to log in and press Play).
+// A bare first argument is still taken as the URL. With --once or --seconds nothing is typed in the terminal.
+export function parseArgs(argv, env = process.env) {
+    const opts = { url: env.TNT_GAME_URL || DEFAULT_URL, label: 'session', seconds: 0, once: false, settle: 10, timeout: 180 };
+    for (let i = 0; i < argv.length; i++) {
+        const a = argv[i];
+        if (a === '--once') opts.once = true;
+        else if (['--url', '--label', '--seconds', '--settle', '--timeout'].includes(a)) {
+            if (i + 1 >= argv.length) throw new Error(`${a} needs a value.`);
+            const v = argv[++i], k = a.slice(2);
+            if (k === 'url' || k === 'label') opts[k] = v;
+            else { const n = Number(v); if (!Number.isFinite(n) || n < 0) throw new Error(`${a} needs a number.`); opts[k] = n; }
+        } else if (!a.startsWith('--')) opts.url = a;
+        else throw new Error(`Unknown option ${a}.`);
+    }
+    return opts;
+}
+
+// Waits until a page with the game model exists, without typing anything. The person logs in and presses Play in the open browser.
+export async function waitForGame(context, timeoutSeconds, say = console.log) {
+    const end = Date.now() + timeoutSeconds * 1000;
+    let told = false;
+    while (Date.now() < end) {
+        const page = await gamePage(context);
+        if (page) return page;
+        if (!told) { say(`Waiting up to ${timeoutSeconds}s for the game. If you see the lobby or login, log in and press Play in the browser window.`); told = true; }
+        await new Promise((r) => setTimeout(r, 1000));
+    }
+    return null;
+}
+
 export function redactText(text) {
     // Handle encoded form/query keys before the generic JSON/JS assignments.
     text = text.replace(/(^|[?&;\s])([^=?&;\s]+)=([^&;\s]*)/g, (match, prefix, key) => {
@@ -217,9 +252,9 @@ async function main() {
     let context;
     let recorder;
     try {
-        const input = process.argv[2] ?? await prompt('Ikariam game URL: ');
-        if (input === null) return;
-        const url = new URL(input.trim());
+        const opts = parseArgs(process.argv.slice(2));
+        const timed = opts.seconds > 0;
+        const url = new URL(opts.url.trim());
         if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Use an HTTP(S) game URL.');
         context = await chromium.launchPersistentContext(path.join(captureDir, 'profile'), { headless: false });
         recorder = await createRecorder(context, path.join(captureDir, 'fixtures'));
@@ -235,12 +270,23 @@ async function main() {
         } catch {
             // Not in the game yet (lobby/login page, navigation, or the page closed): the prompt below waits for the user.
         }
-        let active = await gamePage(context);
+        let active = timed ? await waitForGame(context, opts.timeout) : await gamePage(context);
+        if (timed && !active) throw new Error('The game did not open in time. Nothing was recorded.');
         while (!active) {
             if (await prompt('Log in and navigate to your game in Chromium, then press Enter: ') === null) return;
             active = await gamePage(context);
         }
         await active.waitForLoadState('domcontentloaded').catch(() => {});
+        if (timed) {
+            // Hands-off mode: label, snapshot, record for N seconds while the person acts in the browser, snapshot, save, exit.
+            recorder.setLabel(opts.label);
+            await recorder.snapshot(active);
+            console.log(`Recording "${opts.label}" for ${opts.seconds}s. Do the scenario in the browser now (close the welcome dialog first).`);
+            await new Promise((r) => setTimeout(r, opts.seconds * 1000));
+            active = await gamePage(context);
+            if (active) await recorder.snapshot(active);
+            return;
+        }
         await recorder.snapshot(active);
         while (true) {
             const line = await prompt('Scenario label / Enter after a step / q to save and quit: ');
@@ -256,7 +302,11 @@ async function main() {
     } finally {
         terminal.close();
         try {
-            if (recorder && !await recorder.stop()) process.exitCode = 1;
+            if (recorder) {
+                const ok = await recorder.stop();
+                if (!ok) process.exitCode = 1;
+                else console.log(`CAPTURE OK: saved to ${path.join(captureDir, 'fixtures')}`);
+            }
         } finally {
             if (context) await context.close();
         }

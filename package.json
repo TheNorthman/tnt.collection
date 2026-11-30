@@ -25,7 +25,9 @@
     "test": "bash test/equivalence/check.sh && npm run test:unit",
     "lint:boundaries": "node test/lint/boundaries.mjs",
     "test:unit": "node --test \"test/unit/*.test.mjs\"",
-    "verify": "node capture/verify.mjs"
+    "verify": "node capture/verify.mjs",
+    "verify:once": "node capture/verify.mjs --once",
+    "capture:timed": "node capture/record.mjs --seconds 60 --label scenario"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

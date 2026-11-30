@@ -8,7 +8,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { build } from 'esbuild';
-import { gamePage } from './record.mjs';
+import { gamePage, parseArgs, waitForGame } from './record.mjs';
 
 const captureDir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(captureDir, '..');
@@ -74,6 +74,22 @@ export const summaryInPage = () => {
     } catch (e) { return { error: String(e.message) }; }
 };
 
+// Boils the big summary down to PASS/FAIL lines so a run can be judged at a glance (and by Claude Code without reading the whole JSON).
+export function digest(sum) {
+    const checks = [];
+    const add = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
+    if (!sum || sum.error) { add('summary', false, sum && sum.error); return checks; }
+    add('observer ready', sum.ready, sum.view && `view ${sum.view}`);
+    if (sum.compare && !sum.compare.error) {
+        for (const [k, v] of Object.entries(sum.compare)) add(`getter equals legacy: ${k}`, Number(v.getter) === Number(v.legacyLive), `${v.getter} vs ${v.legacyLive}`);
+    } else add('getters vs legacy', false, sum.compare && sum.compare.error);
+    if (sum.buildingsCompare) add('buildings getters equal scan', sum.buildingsCompare.same || sum.buildingsCompare.getters === 'no fresh data', sum.buildingsCompare.error || (sum.buildingsCompare.same ? '' : 'differs'));
+    if (sum.citiesCompare) add('city list equals legacy', sum.citiesCompare.same, sum.citiesCompare.error || '');
+    for (const p of sum.probes || []) if (p.error || p.found === 0) add(`view tweak probe: ${p.view}`, false, p.error || 'element not found'); else if (p.view) add(`view tweak probe: ${p.view}`, true, p.note || '');
+    add('events seen', (sum.events || []).length > 0, `${(sum.events || []).length} events`);
+    return checks;
+}
+
 async function main() {
     const terminal = createInterface({ input: process.stdin, output: process.stdout });
     const lines = terminal[Symbol.asyncIterator]();
@@ -81,9 +97,8 @@ async function main() {
     let context;
     const log = [];
     try {
-        const input = process.argv[2] ?? await prompt('Ikariam game URL: ');
-        if (input === null) return;
-        const url = new URL(input.trim());
+        const opts = parseArgs(process.argv.slice(2));
+        const url = new URL(opts.url.trim());
         context = await chromium.launchPersistentContext(path.join(captureDir, 'profile'), { headless: false });
         await context.addInitScript(await buildInjection());
         context.on('page', (p) => p.on('console', (m) => {
@@ -94,10 +109,27 @@ async function main() {
         const page = context.pages()[0] ?? await context.newPage();
         page.on('console', (m) => { if (m.text().startsWith('[TNT-EVT]')) { console.log(m.text()); log.push({ t: Date.now(), msg: m.text() }); } });
         try { await page.goto(url.href, { waitUntil: 'domcontentloaded' }); } catch { console.error('First navigation did not finish. Continue in the browser.'); }
-        let active = await gamePage(context);
+        let active = opts.once ? await waitForGame(context, opts.timeout) : await gamePage(context);
+        if (opts.once && !active) throw new Error('The game did not open in time.');
         while (!active) {
             if (await prompt('Log in and open your game in Chromium, then press Enter: ') === null) return;
             active = await gamePage(context);
+        }
+        if (opts.once) {
+            // Hands-off mode: let the game settle (the welcome dialog may need closing by hand), print one summary, exit.
+            console.log(`Game is up. Collecting for ${opts.settle}s...`);
+            await new Promise((r) => setTimeout(r, opts.settle * 1000));
+            active = await gamePage(context);
+            if (!active) throw new Error('The game page went away before the summary.');
+            const sum = await active.evaluate(summaryInPage).catch(e => ({ error: String(e.message) }));
+            log.push({ t: Date.now(), summary: sum });
+            console.log(JSON.stringify(sum, null, 1));
+            const checks = digest(sum);
+            for (const c of checks) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.detail ? ' (' + c.detail + ')' : ''}`);
+            const failed = checks.filter(c => !c.ok).length;
+            console.log(failed ? `VERIFY FAILED: ${failed} of ${checks.length} checks` : `VERIFY OK: ${checks.length} checks`);
+            if (failed) process.exitCode = 1;
+            return;
         }
         while (true) {
             const line = await prompt('Enter = show state / q = quit: ');
