@@ -4,7 +4,7 @@ import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 // dataCollector = Collects and stores resource data
 tnt.dataCollector = {
     update() {
-        const currentCityId = tnt.get.city.id();
+        const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
 
         // Skip data collection if no valid city ID
         if (!currentCityId || currentCityId === 'undefined') {

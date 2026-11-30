@@ -17,7 +17,7 @@ tnt.tableBuilder = {
         const cities = tnt.data.storage.city || {};
         const sortedCityIds = tnt.dataCollector.sortCities();
         const settings = tnt.settings.getResourceDisplaySettings();
-        const currentCityId = tnt.get.city.id();
+        const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
 
         // If no cities or no resources to display, return empty table
         if (sortedCityIds.length === 0) {
@@ -236,7 +236,7 @@ tnt.tableBuilder = {
     buildBuildingTable() {
         const cities = tnt.data.storage.city || {};
         const sortedCityIds = tnt.dataCollector.sortCities();
-        const currentCityId = tnt.get.city.id();
+        const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
         const buildingDefs = TNT_BUILDING_DEFINITIONS;
         const mergedColumns = tnt.dataCollector.getMergedBuildingColumns(buildingDefs);
         const categorySpans = tnt.dataCollector.calculateCategorySpans(mergedColumns);
