@@ -98,3 +98,8 @@ test('an upgrade in progress (shape recorded from a real reply): type is split f
   assert.equal(r.hasConstruction, true);
   assert.equal(api.get.city.core().underConstruction, 7);
 });
+
+test('city list carries the trade good', () => {
+  const { obs, api } = rig(); obs.observe(reply(1, 300, 'One'));
+  assert.deepEqual(api.get.city.list().map(c => c.tradegood), [3, 1]);
+});

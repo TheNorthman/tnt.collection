@@ -33,7 +33,7 @@ export function createGetters(observer, live = {}) {
             },
             city: {
                 current: () => { const id = cur(); return id === null ? null : freeze({ id, own: observer.cityData(id) !== null }); },
-                list: () => { const c = observer.snapshot().cities; return c ? freeze(c.map(x => ({ id: x.id, name: x.name, coords: x.coords, own: x.relationship === 'ownCity' }))) : null; },
+                list: () => { const c = observer.snapshot().cities; return c ? freeze(c.map(x => ({ id: x.id, name: x.name, coords: x.coords, tradegood: x.tradegood, own: x.relationship === 'ownCity' }))) : null; },
                 core: (id) => { id = resolve(id); return withMeta(id, 'cityInfo', (c) => c.cityInfo); },
                 resources: (id) => {
                     id = resolve(id);

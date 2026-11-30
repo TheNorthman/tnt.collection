@@ -43,12 +43,14 @@ tnt.dataCollector = {
         const info = fresh(tnt.ikariam.get.city.core(currentCityId));
         const pick = (fromGetter, legacy) => (fromGetter !== null && fromGetter !== undefined ? fromGetter : legacy());
 
+        const listed = (tnt.ikariam.get.city.list() || []).find(c => String(c.id) === String(currentCityId));
         const cityData = {
             ...prev,
-            name: pick(info?.name, () => tnt.get.city.name(currentCityId)),
+            name: pick(info?.name ?? listed?.name, () => tnt.get.city.name(currentCityId)),
             buildings: {},
-            cityIslandCoords: tnt.get.city.coords(),
-            producedTradegood: parseInt(tnt.get.city.tradegood()),
+            // coordinates: the dropdown list has "[12:97] " (the old DOM read gave the same text); trade good from the list
+            cityIslandCoords: pick(listed?.coords?.trim(), () => tnt.get.city.coords()),
+            producedTradegood: parseInt(pick(listed?.tradegood, () => tnt.get.city.tradegood())),
             population: pick(res?.population, () => tnt.get.city.resources.population()),
             citizens: pick(res?.citizens, () => tnt.get.city.resources.citizens()),
             max: pick(res?.max?.wood, () => tnt.get.city.resources.max()),

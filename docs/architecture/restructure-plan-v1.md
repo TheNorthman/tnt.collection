@@ -318,3 +318,6 @@ Left in the old shape on purpose, each needs its own decision or data first:
 
 ## Step 8 (lifecycle UI)
 The options dialog has a Modules section: one checkbox per registered module, calling `tnt.core.modules.setEnabled` (stored under `tnt:core` enabled flags, subscriptions removed on stop). Dev build 2.1.3-dev.2.
+
+## Step 9 progress
+Own-city collector reads city id, name, coordinates and trade good from getters (city list now carries `tradegood`), old reads only as fallback. Still legacy: military units/navy (parked), city level DOM fallback, foreign-city collector, `tnt.get.player.list.cities` users (already served from the getter).

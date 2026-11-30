@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      2.1.3-dev.2
+// @version      2.1.3-dev.3
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1082,7 +1082,8 @@
       id: num(b.islandId),
       name: str(b.name),
       type: num(b.type),
-      cities: (Array.isArray(b.cities) ? b.cities : []).map((c) => ({
+      // free building plots arrive as entries with id -1 ("Building ground"); they are not cities
+      cities: (Array.isArray(b.cities) ? b.cities : []).filter((c) => c && num(c.id) !== null && num(c.id) > 0).map((c) => ({
         id: num(c?.id),
         name: str(c?.name),
         ownerId: num(c?.ownerId),
@@ -1389,7 +1390,7 @@
           },
           list: () => {
             const c = observer.snapshot().cities;
-            return c ? freeze(c.map((x) => ({ id: x.id, name: x.name, coords: x.coords, own: x.relationship === "ownCity" }))) : null;
+            return c ? freeze(c.map((x) => ({ id: x.id, name: x.name, coords: x.coords, tradegood: x.tradegood, own: x.relationship === "ownCity" }))) : null;
           },
           core: (id) => {
             id = resolve(id);
@@ -2127,7 +2128,7 @@
   // src/modules/resourceOverview/dataCollector.js
   tnt.dataCollector = {
     update() {
-      const currentCityId = tnt.get.city.id();
+      const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
       if (!currentCityId || currentCityId === "undefined") {
         return;
       }
@@ -2152,12 +2153,14 @@
       const prod = fresh(tnt.ikariam.get.city.production(currentCityId));
       const info = fresh(tnt.ikariam.get.city.core(currentCityId));
       const pick = (fromGetter, legacy) => fromGetter !== null && fromGetter !== void 0 ? fromGetter : legacy();
+      const listed = (tnt.ikariam.get.city.list() || []).find((c) => String(c.id) === String(currentCityId));
       const cityData = {
         ...prev,
-        name: pick(info?.name, () => tnt.get.city.name(currentCityId)),
+        name: pick(info?.name ?? listed?.name, () => tnt.get.city.name(currentCityId)),
         buildings: {},
-        cityIslandCoords: tnt.get.city.coords(),
-        producedTradegood: parseInt(tnt.get.city.tradegood()),
+        // coordinates: the dropdown list has "[12:97] " (the old DOM read gave the same text); trade good from the list
+        cityIslandCoords: pick(listed?.coords?.trim(), () => tnt.get.city.coords()),
+        producedTradegood: parseInt(pick(listed?.tradegood, () => tnt.get.city.tradegood())),
         population: pick(res?.population, () => tnt.get.city.resources.population()),
         citizens: pick(res?.citizens, () => tnt.get.city.resources.citizens()),
         max: pick(res?.max?.wood, () => tnt.get.city.resources.max()),
@@ -2168,7 +2171,7 @@
         sulfur: pick(res?.sulfur, () => tnt.get.city.resources.sulfur()),
         hasConstruction: false,
         // City level = Town Hall level. The old read of the page's level label was empty in a real game.
-        cityLvl: pick(fresh(tnt.ikariam.get.city.buildings(currentCityId))?.byType?.townHall?.[0]?.level, () => tnt.get.city.level()),
+        cityLvl: pick(fresh(tnt.ikariam.get.city.buildings(currentCityId))?.byType?.townHall?.[0]?.level, () => prev.cityLvl ? prev.cityLvl : tnt.get.city.level()),
         resourceProduction: pick(prod?.wood, () => tnt.get.city.production.resource()),
         tradegoodProduction: pick(prod?.tradegood, () => tnt.get.city.production.tradegood()),
         militaryUnits: militaryUnits !== null ? militaryUnits : prev.militaryUnits ?? null,
@@ -2474,7 +2477,7 @@
       const cities = tnt.data.storage.city || {};
       const sortedCityIds = tnt.dataCollector.sortCities();
       const settings = tnt.settings.getResourceDisplaySettings();
-      const currentCityId = tnt.get.city.id();
+      const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
       if (sortedCityIds.length === 0) {
         return "<div>No city data available</div>";
       }
@@ -2657,7 +2660,7 @@
     buildBuildingTable() {
       const cities = tnt.data.storage.city || {};
       const sortedCityIds = tnt.dataCollector.sortCities();
-      const currentCityId = tnt.get.city.id();
+      const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
       const buildingDefs = TNT_BUILDING_DEFINITIONS;
       const mergedColumns = tnt.dataCollector.getMergedBuildingColumns(buildingDefs);
       const categorySpans = tnt.dataCollector.calculateCategorySpans(mergedColumns);
