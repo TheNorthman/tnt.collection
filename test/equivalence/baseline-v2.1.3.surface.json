@@ -102,7 +102,7 @@
       }
      },
      "init": {
-      "fn": "o = { f() {\n  document.body.dataset.tnt = \"1\";\n  if (tnt.debug && typeof tnt.debug.init === \"function\") {\n    tnt.debug.init();\n  }\n  tnt.core.storage.init();\n  tnt.core.debug.log(`TNT Collection v${tnt.version} - Init...`, 1);\n  tnt.core.events.init();\n  tnt.ikariam.install();\n  tnt.core.modules.startAll();\n  tnt.core.notification.init();\n  tnt.core.options.init();\n  tnt.dataCollector.update();\n  tnt.dataCollector.show();\n  tnt.ui.applyUIModifications();\n  tnt.all();\n  tnt.citySwitcher.checkAndContinue();\n  switch ($(\"body\").attr(\"id\")) {\n    case \"island\":\n      tnt.island();\n      break;\n    case \"city\":\n      tnt.city();\n      break;\n    case \"worldmap_iso\":\n      tnt.world();\n      break;\n  }\n} };"
+      "fn": "o = { f() {\n  document.body.dataset.tnt = \"1\";\n  if (tnt.debug && typeof tnt.debug.init === \"function\") {\n    tnt.debug.init();\n  }\n  tnt.core.storage.init();\n  tnt.core.debug.log(`TNT Collection v${tnt.version} - Init...`, 1);\n  tnt.core.events.init();\n  tnt.ikariam.install();\n  tnt.core.modules.startAll();\n  tnt.plugins.startAll();\n  tnt.core.notification.init();\n  tnt.core.options.init();\n  tnt.dataCollector.update();\n  tnt.dataCollector.show();\n  tnt.ui.applyUIModifications();\n  tnt.all();\n  tnt.citySwitcher.checkAndContinue();\n  switch ($(\"body\").attr(\"id\")) {\n    case \"island\":\n      tnt.island();\n      break;\n    case \"city\":\n      tnt.city();\n      break;\n    case \"worldmap_iso\":\n      tnt.world();\n      break;\n  }\n} };"
      },
      "modules": {
       "obj": {
@@ -720,10 +720,29 @@
     "fn": "o = { f() {\n  tnt.core.debug.log(\"[TNT] Island view loaded\");\n  if (tnt.settings.get(\"islandShowCityLvl\", true)) {\n    tnt.utils.displayCityLevels();\n  }\n} };"
    },
    "plugins": {
-    "arr": []
+    "obj": {
+     "isRunning": {
+      "fn": "o = (id) => running.has(id);"
+     },
+     "list": {
+      "fn": "o = () => [...defs.keys()].map((id) => ({ id, running: running.has(id) }));"
+     },
+     "register": {
+      "fn": "o = { f(def) {\n  const id = def && (def.id || def.name);\n  if (!id || typeof def.init !== \"function\") return false;\n  if (defs.has(id)) return false;\n  defs.set(id, { ...def, id });\n  if (this.started) start(id);\n  return true;\n} };"
+     },
+     "startAll": {
+      "fn": "o = { f() {\n  this.started = true;\n  for (const id of defs.keys()) start(id);\n} };"
+     },
+     "started": {
+      "v": false
+     },
+     "stopAll": {
+      "fn": "o = { f() {\n  for (const id of [...running.keys()].reverse()) stop(id);\n  this.started = false;\n} };"
+     }
+    }
    },
    "registerPlugin": {
-    "fn": "o = { f(plugin) {\n  if (plugin?.name) {\n    tnt.plugins.push(plugin);\n    tnt.core.debug.log(`[TNT] Plugin registered: ${plugin.name}`, 2);\n  } else {\n    tnt.core.debug.warn(\"[TNT] Attempted to register unnamed plugin\", 1);\n  }\n} };"
+    "fn": "o = (plugin) => tnt.plugins.register(plugin);"
    },
    "settings": {
     "obj": {

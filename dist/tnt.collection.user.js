@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      2.1.3-dev.3
+// @version      2.1.3-dev.4
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -358,6 +358,7 @@
     tnt.core.events.init();
     tnt.ikariam.install();
     tnt.core.modules.startAll();
+    tnt.plugins.startAll();
     tnt.core.notification.init();
     tnt.core.options.init();
     tnt.dataCollector.update();
@@ -534,16 +535,93 @@
     }
   };
 
-  // src/core/registry.js
-  tnt.plugins = [];
-  tnt.registerPlugin = function(plugin) {
-    if (plugin?.name) {
-      tnt.plugins.push(plugin);
-      tnt.core.debug.log(`[TNT] Plugin registered: ${plugin.name}`, 2);
-    } else {
-      tnt.core.debug.warn("[TNT] Attempted to register unnamed plugin", 1);
+  // src/core/plugins.js
+  function createPluginHost({ bus, getApi, debug: debug2 = {} }) {
+    const defs = /* @__PURE__ */ new Map();
+    const running = /* @__PURE__ */ new Map();
+    const log = (m) => {
+      try {
+        debug2.log?.(m, 2);
+      } catch {
+      }
+    };
+    function start(id) {
+      const def = defs.get(id);
+      if (!def || running.has(id)) return false;
+      const unsubs = [];
+      const base = getApi() || {};
+      const api = Object.freeze({
+        get: base.get,
+        is: base.is,
+        on: (name, fn) => {
+          if (typeof name !== "string" || !name.startsWith("ikariam:") || typeof fn !== "function") throw new Error("plugins may only subscribe to ikariam:* events");
+          const un = bus.on(name, (e) => {
+            try {
+              fn(e);
+            } catch (err) {
+              bus.emit("core:plugin.failed", { id, phase: "event", message: String(err && err.message) }, "core");
+            }
+          });
+          unsubs.push(un);
+          return un;
+        },
+        log: (m) => log(`[TNT plugin ${id}] ${m}`)
+      });
+      try {
+        def.init(api);
+      } catch (err) {
+        unsubs.splice(0).forEach((u) => u());
+        bus.emit("core:plugin.failed", { id, phase: "init", message: String(err && err.message) }, "core");
+        return false;
+      }
+      running.set(id, unsubs);
+      bus.emit("core:plugin.started", { id }, "core");
+      return true;
     }
-  };
+    function stop(id) {
+      const unsubs = running.get(id);
+      if (!unsubs) return false;
+      running.delete(id);
+      try {
+        defs.get(id).destroy?.();
+      } catch (err) {
+        bus.emit("core:plugin.failed", { id, phase: "destroy", message: String(err && err.message) }, "core");
+      }
+      unsubs.splice(0).forEach((u) => u());
+      bus.emit("core:plugin.stopped", { id }, "core");
+      return true;
+    }
+    return {
+      register(def) {
+        const id = def && (def.id || def.name);
+        if (!id || typeof def.init !== "function") return false;
+        if (defs.has(id)) return false;
+        defs.set(id, { ...def, id });
+        if (this.started) start(id);
+        return true;
+      },
+      started: false,
+      startAll() {
+        this.started = true;
+        for (const id of defs.keys()) start(id);
+      },
+      stopAll() {
+        for (const id of [...running.keys()].reverse()) stop(id);
+        this.started = false;
+      },
+      isRunning: (id) => running.has(id),
+      list: () => [...defs.keys()].map((id) => ({ id, running: running.has(id) }))
+    };
+  }
+
+  // src/core/registry.js
+  tnt.plugins = createPluginHost({
+    // lazy: bus.js and debug load after this file
+    bus: { on: (...a) => tnt.core.bus.on(...a), emit: (...a) => tnt.core.bus.emit(...a) },
+    getApi: () => ({ get: tnt.ikariam?.get, is: tnt.ikariam?.is }),
+    debug: { log: (...a) => tnt.core.debug?.log?.(...a) }
+  });
+  tnt.registerPlugin = (plugin) => tnt.plugins.register(plugin);
 
   // src/core/options-ui.js
   tnt.ui.showOptionsDialog = function() {

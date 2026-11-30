@@ -24,6 +24,7 @@ tnt.core.init = function () {
 
             // Start the registered modules (they react to ikariam:* events)
             tnt.core.modules.startAll();
+            tnt.plugins.startAll();
 
             // Initialize all core components
             tnt.core.notification.init();

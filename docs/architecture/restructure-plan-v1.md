@@ -321,3 +321,6 @@ The options dialog has a Modules section: one checkbox per registered module, ca
 
 ## Step 9 progress
 Own-city collector reads city id, name, coordinates and trade good from getters (city list now carries `tradegood`), old reads only as fallback. Still legacy: military units/navy (parked), city level DOM fallback, foreign-city collector, `tnt.get.player.list.cities` users (already served from the getter).
+
+## Step 10 (plugin host, first version)
+`tnt.registerPlugin({ id, init(api) })`: `api` = frozen `{ get, is, on, log }`; `on` accepts only `ikariam:*` events and is unsubscribed on stop; errors are isolated and reported as `core:plugin.failed`. Started after the modules. Not yet done: `plugins.json` metadata and enable/disable UI for plugins.
