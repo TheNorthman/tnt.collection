@@ -64,7 +64,8 @@ export function normalizeIsland(background) {
     const b = need(background, 'backgroundData');
     return {
         id: num(b.islandId), name: str(b.name), type: num(b.type),
-        cities: (Array.isArray(b.cities) ? b.cities : []).map(c => ({
+        // free building plots arrive as entries with id -1 ("Building ground"); they are not cities
+        cities: (Array.isArray(b.cities) ? b.cities : []).filter(c => c && num(c.id) !== null && num(c.id) > 0).map(c => ({
             id: num(c?.id), name: str(c?.name), ownerId: num(c?.ownerId), ownerName: str(c?.ownerName),
             level: num(c?.level), state: str(c?.state)
         }))

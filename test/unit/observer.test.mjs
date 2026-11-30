@@ -168,7 +168,7 @@ test('real recorded replies: observing never throws and Town Hall style replies 
 test('island backgroundData (no position) is an island, never a city', () => {
   const { bus, names, obs } = rig();
   obs.observe(reply());                                  // own city first
-  const isl = { id: 5691, type: 1, name: 'Isle', islandId: 5691, cities: [{ id: 445, name: 'Far', ownerId: 3, ownerName: 'Other', level: 7, state: '' }, { id: 554, name: 'Testville', ownerId: 9, ownerName: 'Tester', level: 3 }] };
+  const isl = { id: 5691, type: 1, name: 'Isle', islandId: 5691, cities: [{ id: -1, name: 'Building ground', level: 0 }, { id: 445, name: 'Far', ownerId: 3, ownerName: 'Other', level: 7, state: '' }, { id: 554, name: 'Testville', ownerId: 9, ownerName: 'Tester', level: 3 }] };
   names.length = 0;
   obs.observe(reply(header(), isl, 'cityDetails'));
   const s = obs.snapshot();

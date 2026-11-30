@@ -59,7 +59,7 @@ tnt.dataCollector = {
             sulfur: pick(res?.sulfur, () => tnt.get.city.resources.sulfur()),
             hasConstruction: false,
             // City level = Town Hall level. The old read of the page's level label was empty in a real game.
-            cityLvl: pick(fresh(tnt.ikariam.get.city.buildings(currentCityId))?.byType?.townHall?.[0]?.level, () => tnt.get.city.level()),
+            cityLvl: pick(fresh(tnt.ikariam.get.city.buildings(currentCityId))?.byType?.townHall?.[0]?.level, () => (prev.cityLvl ? prev.cityLvl : tnt.get.city.level())),
             resourceProduction: pick(prod?.wood, () => tnt.get.city.production.resource()),
             tradegoodProduction: pick(prod?.tradegood, () => tnt.get.city.production.tradegood()),
             militaryUnits: militaryUnits !== null ? militaryUnits : (prev.militaryUnits ?? null),
