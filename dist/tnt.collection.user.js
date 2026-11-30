@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         TNT Collection
-// @version      2.1.3
-// @namespace    https://github.com/TheNorthman/tnt.collection/copilot
+// @name         TNT Collection (dev)
+// @version      2.1.3-dev.1
+// @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
 // @license      MIT
@@ -356,6 +356,8 @@
     tnt.core.storage.init();
     tnt.core.debug.log(`TNT Collection v${tnt.version} - Init...`, 1);
     tnt.core.events.init();
+    tnt.ikariam.install();
+    tnt.core.modules.startAll();
     tnt.core.notification.init();
     tnt.core.options.init();
     tnt.dataCollector.update();
@@ -413,13 +415,20 @@
   };
 
   // src/core/storage.js
+  var useNewStore = false;
   tnt.core.storage = {
     init() {
       const scriptStartTime = performance.now();
       try {
-        const storedData = localStorage.getItem("tnt_storage");
+        const migration = tnt.core.store.migrate({ scriptVersion: tnt.version });
+        useNewStore = ["migrated", "already-migrated", "fresh"].includes(migration.status);
+        tnt.core.debug.log(`[TNT] Storage: ${migration.status} (${useNewStore ? "new keys" : "old key"})`, 2);
+        const storedData = useNewStore ? tnt.core.store.loadLegacyShape() : (() => {
+          const raw = localStorage.getItem("tnt_storage");
+          return raw ? JSON.parse(raw) : null;
+        })();
         if (storedData) {
-          const parsedData = JSON.parse(storedData);
+          const parsedData = storedData;
           const storedVersion = parsedData.version;
           if (storedVersion === tnt.version) {
             tnt.data.storage = $.extend(true, {}, tnt.data.storage, parsedData);
@@ -480,7 +489,11 @@
     // Save data to storage
     save() {
       try {
-        localStorage.setItem("tnt_storage", JSON.stringify(tnt.data.storage));
+        if (useNewStore) {
+          if (!tnt.core.store.saveLegacyShape(tnt.data.storage)) tnt.core.debug.log("Error saving to the new storage keys", 1);
+        } else {
+          localStorage.setItem("tnt_storage", JSON.stringify(tnt.data.storage));
+        }
       } catch (e) {
         tnt.core.debug.log("Error saving to localStorage: " + e.message, 1);
       }
@@ -697,18 +710,287 @@
       tnt.ui.showOptionsDialog();
     });
     $("#tntDebugEnable").on("change", () => {
-      const debug = tnt.settings.get("debug", { enable: true, level: 3 });
-      debug.enable = $("#tntDebugEnable").is(":checked");
-      tnt.settings.set("debug", debug);
-      if (tnt.debug) tnt.debug.setEnabled(debug.enable);
+      const debug2 = tnt.settings.get("debug", { enable: true, level: 3 });
+      debug2.enable = $("#tntDebugEnable").is(":checked");
+      tnt.settings.set("debug", debug2);
+      if (tnt.debug) tnt.debug.setEnabled(debug2.enable);
     });
     $("#tntDebugLevel").on("change", () => {
-      const debug = tnt.settings.get("debug", { enable: true, level: 3 });
-      debug.level = parseInt($("#tntDebugLevel").val(), 10);
-      tnt.settings.set("debug", debug);
-      if (tnt.debug) tnt.debug.setLevel(debug.level);
+      const debug2 = tnt.settings.get("debug", { enable: true, level: 3 });
+      debug2.level = parseInt($("#tntDebugLevel").val(), 10);
+      tnt.settings.set("debug", debug2);
+      if (tnt.debug) tnt.debug.setLevel(debug2.level);
     });
   };
+
+  // src/core/bus.js
+  function createBus({ now = () => Date.now(), onError = () => {
+  } } = {}) {
+    const exact = /* @__PURE__ */ new Map();
+    const prefix = /* @__PURE__ */ new Map();
+    let seq = 0;
+    const listFor = (name) => {
+      if (name === "*") return [prefix, ""];
+      if (name.endsWith(":*")) return [prefix, name.slice(0, -1)];
+      return [exact, name];
+    };
+    function off(name, fn) {
+      const [map, key] = listFor(name);
+      const list = map.get(key);
+      if (!list) return;
+      const i = list.indexOf(fn);
+      if (i >= 0) list.splice(i, 1);
+      if (!list.length) map.delete(key);
+    }
+    function on(name, fn) {
+      if (typeof name !== "string" || typeof fn !== "function") throw new TypeError("bus.on(name, fn) needs a string and a function");
+      const [map, key] = listFor(name);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(fn);
+      return () => off(name, fn);
+    }
+    function once(name, fn) {
+      const un = on(name, (evt) => {
+        un();
+        fn(evt);
+      });
+      return un;
+    }
+    function emit(name, payload = {}, source = "unknown") {
+      const evt = Object.freeze({ name, seq: ++seq, ts: now(), source, payload });
+      const targets = [...exact.get(name) || []];
+      for (const [key, list] of prefix) if (name.startsWith(key)) targets.push(...list);
+      for (const fn of targets) {
+        try {
+          fn(evt);
+        } catch (e) {
+          try {
+            onError(e, evt);
+          } catch {
+          }
+        }
+      }
+      return evt;
+    }
+    return { on, once, off, emit, get seq() {
+      return seq;
+    } };
+  }
+  tnt.core.bus = createBus({
+    onError: (e, evt) => tnt.core.debug?.warn?.(`[TNT] Subscriber for ${evt.name} failed: ${e && e.message}`, 1)
+  });
+
+  // src/core/store.js
+  var SCHEMA = 1;
+  var LEGACY_KEY = "tnt_storage";
+  var LEGACY_BACKUP_KEY = "tnt_storage.bak";
+  function createStore(backend, { onWarn = () => {
+  } } = {}) {
+    const fullKey = (name) => `tnt:${name}`;
+    function read(name) {
+      let raw;
+      try {
+        raw = backend.getItem(fullKey(name));
+      } catch (e) {
+        onWarn(`storage read failed for ${name}: ${e.message}`);
+        return { data: {}, damaged: false };
+      }
+      if (raw == null) return { data: {}, damaged: false };
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && parsed.data && typeof parsed.data === "object") return { data: parsed.data, damaged: false };
+      } catch {
+      }
+      onWarn(`storage entry ${fullKey(name)} is damaged; reading it as empty`);
+      return { data: {}, damaged: true, raw };
+    }
+    function write(name, data) {
+      const current = read(name);
+      try {
+        if (current.damaged) backend.setItem(`${fullKey(name)}.corrupt`, current.raw);
+        backend.setItem(fullKey(name), JSON.stringify({ v: SCHEMA, data }));
+        return true;
+      } catch (e) {
+        onWarn(`storage write failed for ${name}: ${e.message}`);
+        return false;
+      }
+    }
+    function ns(name) {
+      return {
+        get: (key, fallback = null) => {
+          const d = read(name).data;
+          return key in d ? d[key] : fallback;
+        },
+        set: (key, value) => {
+          const d = read(name).data;
+          d[key] = value;
+          return write(name, d);
+        },
+        remove: (key) => {
+          const d = read(name).data;
+          delete d[key];
+          return write(name, d);
+        },
+        all: () => ({ ...read(name).data }),
+        replace: (data) => write(name, { ...data }),
+        clear: () => write(name, {})
+      };
+    }
+    function migrate({ scriptVersion = null } = {}) {
+      let migrated;
+      try {
+        if (backend.getItem(fullKey("core")) != null) return { status: "already-migrated" };
+        const raw = backend.getItem(LEGACY_KEY);
+        if (raw == null) return { status: "fresh" };
+        let old;
+        try {
+          old = JSON.parse(raw);
+        } catch {
+          return { status: "legacy-unreadable" };
+        }
+        if (!old || typeof old !== "object" || Array.isArray(old)) return { status: "legacy-unreadable" };
+        backend.setItem(LEGACY_BACKUP_KEY, raw);
+        const { version, settings, city, foreign, spy, avatar, ...rest } = old;
+        const ok = ns("settings").replace(settings && typeof settings === "object" ? settings : {}) && ns("ikariam").replace({ city: city || {}, foreign: foreign || {}, spy: spy || {}, avatar: avatar || {} }) && ns("core").replace({ schema: SCHEMA, migratedFromVersion: version ?? null, migratedByVersion: scriptVersion, legacyExtra: rest });
+        if (!ok) throw new Error("could not write the new keys");
+        migrated = { status: "migrated" };
+      } catch (e) {
+        onWarn(`storage migration failed: ${e.message}`);
+        return { status: "failed", error: e.message };
+      }
+      return migrated;
+    }
+    function loadLegacyShape() {
+      if (backend.getItem(fullKey("core")) == null) return null;
+      const core = ns("core").all(), ik = ns("ikariam").all();
+      return {
+        ...core.legacyExtra || {},
+        version: core.version ?? core.migratedFromVersion ?? core.migratedByVersion ?? null,
+        settings: ns("settings").all(),
+        city: ik.city || {},
+        foreign: ik.foreign || {},
+        spy: ik.spy || {},
+        avatar: ik.avatar || {}
+      };
+    }
+    function saveLegacyShape(obj) {
+      const { version, settings, city, foreign, spy, avatar, ...rest } = obj || {};
+      const core = ns("core").all();
+      return ns("settings").replace(settings || {}) && ns("ikariam").replace({ city: city || {}, foreign: foreign || {}, spy: spy || {}, avatar: avatar || {} }) && ns("core").replace({ ...core, schema: SCHEMA, version: version ?? core.version ?? null, legacyExtra: rest });
+    }
+    return { ns, migrate, loadLegacyShape, saveLegacyShape };
+  }
+  tnt.core.store = createStore(globalThis.localStorage, {
+    onWarn: (m) => tnt.core.debug?.warn?.(`[TNT] ${m}`, 1)
+  });
+
+  // src/core/modules.js
+  function createModuleManager({ bus, store, debug: debug2 = {} }) {
+    const log = (level, msg) => {
+      try {
+        (debug2[level] || debug2.log)?.call(debug2, msg, 1);
+      } catch {
+      }
+    };
+    const defs = /* @__PURE__ */ new Map();
+    const running = /* @__PURE__ */ new Map();
+    const core = () => store.ns("core");
+    const settingsNs = () => store.ns("settings");
+    function isEnabled(id) {
+      const flags = core().get("enabled", {});
+      if (id in flags) return !!flags[id];
+      return defs.get(id)?.defaultEnabled !== false;
+    }
+    function optionsOf(id) {
+      const def = defs.get(id);
+      const saved = settingsNs().get("modules", {})[id] || {};
+      const out = {};
+      for (const [k, spec] of Object.entries(def?.options || {})) out[k] = k in saved ? saved[k] : spec.default;
+      return out;
+    }
+    function makeCtx(id) {
+      const unsubs = [];
+      const scopedBus = {
+        on: (name, fn) => {
+          const un = bus.on(name, fn);
+          unsubs.push(un);
+          return un;
+        },
+        once: (name, fn) => {
+          const un = bus.once(name, fn);
+          unsubs.push(un);
+          return un;
+        },
+        emit: (name, payload) => bus.emit(name, payload, id)
+      };
+      const settings = {
+        get: (key) => optionsOf(id)[key],
+        all: () => optionsOf(id),
+        set: (key, value) => {
+          if (!(key in (defs.get(id).options || {}))) throw new Error(`module ${id} has no option "${key}"`);
+          const all = settingsNs().get("modules", {});
+          all[id] = { ...all[id] || {}, [key]: value };
+          return settingsNs().set("modules", all);
+        }
+      };
+      return { ctx: { id, bus: scopedBus, settings, storage: store.ns(`mod:${id}`), debug: debug2 }, unsubs };
+    }
+    function start(id) {
+      const def = defs.get(id);
+      if (!def || running.has(id)) return false;
+      const { ctx, unsubs } = makeCtx(id);
+      try {
+        def.init(ctx);
+      } catch (e) {
+        unsubs.splice(0).forEach((u) => u());
+        log("error", `[TNT] Module ${id} failed to start: ${e && e.message}`);
+        bus.emit("core:module.failed", { id, phase: "init", message: String(e && e.message) }, "core");
+        return false;
+      }
+      running.set(id, { ctx, unsubs });
+      bus.emit("core:module.started", { id }, "core");
+      return true;
+    }
+    function stop(id) {
+      const r = running.get(id);
+      if (!r) return false;
+      running.delete(id);
+      try {
+        defs.get(id).destroy?.();
+      } catch (e) {
+        log("error", `[TNT] Module ${id} failed to stop cleanly: ${e && e.message}`);
+        bus.emit("core:module.failed", { id, phase: "destroy", message: String(e && e.message) }, "core");
+      }
+      r.unsubs.splice(0).forEach((u) => u());
+      bus.emit("core:module.stopped", { id }, "core");
+      return true;
+    }
+    return {
+      register(def) {
+        if (!def || typeof def.id !== "string" || !def.id || typeof def.init !== "function") throw new TypeError("a module needs a string id and an init function");
+        if (defs.has(def.id)) throw new Error(`module "${def.id}" is already registered`);
+        defs.set(def.id, def);
+      },
+      startAll() {
+        for (const id of defs.keys()) if (isEnabled(id)) start(id);
+      },
+      stopAll() {
+        for (const id of [...running.keys()].reverse()) stop(id);
+      },
+      setEnabled(id, on) {
+        if (!defs.has(id)) throw new Error(`unknown module "${id}"`);
+        const flags = core().get("enabled", {});
+        flags[id] = !!on;
+        core().set("enabled", flags);
+        return on ? start(id) : stop(id);
+      },
+      isEnabled,
+      isRunning: (id) => running.has(id),
+      options: optionsOf,
+      list: () => [...defs.values()].map((d) => ({ id: d.id, name: d.name || d.id, enabled: isEnabled(d.id), running: running.has(d.id) }))
+    };
+  }
+  tnt.core.modules = createModuleManager({ bus: tnt.core.bus, store: tnt.core.store, debug: tnt.core.debug });
 
   // src/shared/util.js
   tnt.utils.safeGet = function(getter, defaultValue = null) {
@@ -723,121 +1005,407 @@
   // src/ikariam/hook.js
   tnt.core.events = {
     init() {
-      if (typeof ajax !== "undefined" && ajax.Responder) {
-        tnt.core.debug.log("[TNT] Ajax responder available, applying override", 2);
-        tnt.core.events.ikariam.override();
-      } else {
-        tnt.core.debug.log("[TNT] Ajax responder not available, skipping override", 2);
-      }
-    },
-    ikariam: {
-      override() {
-        ajax.Responder.tntUpdateGlobalData = ajax.Responder.updateGlobalData;
-        ajax.Responder.updateGlobalData = function(response) {
-          var view = $("body").attr("id");
-          tnt.core.debug.warn("[TNT] updateGlobalData (View: " + view + ")", 4);
-          ajax.Responder.tntUpdateGlobalData(response);
-          tnt.core.notification.check();
-          tnt.dataCollector.update();
-          tnt.dataCollector.show();
-          tnt.all();
-        };
-        ajax.Responder.tntUpdateBackgroundData = ajax.Responder.updateBackgroundData;
-        ajax.Responder.updateBackgroundData = function(response) {
-          var view = $("body").attr("id");
-          tnt.core.debug.log("updateBackgroundData (View: " + view + ")", 3);
-          ajax.Responder.tntUpdateBackgroundData(response);
-          tnt.core.notification.check();
-          if (view === "city") {
-            tnt.ui.applyUIModifications();
-          }
-          switch (view) {
-            case "worldmap_iso":
-              tnt.core.debug.log($("worldmap_iso: div.islandTile div.cities"), 3);
-              break;
-            case "city":
-              break;
-            case "plunder":
-            case "deploymentFleet":
-            case "deployment":
-            case "plunderFleet":
-              setTimeout(() => {
-                $("#selectArmy .setMax").trigger("click");
-                $("#fleetDeploymentForm .setMax").trigger("click");
-                const freeTransporters = parseInt($("#js_GlobalMenu_freeTransporters").text()) || 0;
-                $("#extraTransporter").val(freeTransporters);
-              }, 1500);
-              break;
-            case "tradeAdvisor":
-              tnt.core.debug.log("tradeAdvisor", 3);
-              break;
-          }
-        };
-        ajax.Responder.tntChangeView = ajax.Responder.changeView;
-        ajax.Responder.changeView = function(response) {
-          var view = $("body").attr("id");
-          tnt.core.debug.log("changeView (View: " + view + ")", 3);
-          ajax.Responder.tntChangeView(response);
-          try {
-            if (ikariam.templateView && ikariam.templateView.id === "city") {
-              tnt.utils.applyLayoutDirectly();
-            }
-          } catch (e) {
-          }
-          tnt.core.notification.check();
-          tnt.core.debug.log("ikariam.templateView.id: '" + ikariam.templateView.id + "'", 3);
-          switch (ikariam.templateView.id) {
-            case "townHall":
-              if (!ikariam.backgroundView.screen.data.isCapital && $("#sidebarWidget .indicator").length > 1) {
-                $("#sidebarWidget .indicator").last().trigger("click");
-              }
-              break;
-            case "tradeAdvisor":
-              $("#tradeAdvisor").children("div.contentBox01h").eq(1).hide();
-              break;
-            case "militaryAdvisor":
-              $("#militaryAdvisor").find("div.contentBox01h").eq(0).hide();
-              break;
-            case "researchAdvisor":
-              $("#researchAdvisor").find("div.contentBox01h").eq(1).hide();
-              break;
-            case "diplomacyAdvisor":
-              $("#tab_diplomacyAdvisor").find("div.contentBox01h").eq(2).hide();
-              break;
-            case "transport":
-              $("#setPremiumJetPropulsion").hide().prev().hide();
-              break;
-            case "resource":
-              $("#sidebarWidget .indicator").eq(1).trigger("click");
-              break;
-            case "merchantNavy":
-              setTimeout(() => {
-                $(".pulldown .btn").trigger("click");
-                pulldownAll();
-                tnt.core.debug.log("btn");
-              }, 5e3);
-              break;
-            case "plunder":
-            case "deployment":
-            case "plunderFleet":
-              setTimeout(() => {
-                $("#selectArmy .assignUnits .setMax").trigger("click");
-                $("#fleetDeploymentForm .setMax").trigger("click");
-                const freeTransporters = tnt.get.military.transporters.free();
-                $("#extraTransporter").val(freeTransporters);
-                $("#selectArmy .assignUnits .setMin").on("click", function() {
-                  if (parseInt($("#extraTransporter").val()) === 0) {
-                    $("#extraTransporter").val(freeTransporters);
-                  }
-                });
-              }, 1200);
-              break;
-          }
-          tnt.all();
-        };
-      }
+      tnt.core.debug.log("[TNT] Responder overrides are replaced by the parseResponse hook (see hook-observe.js)", 2);
     }
   };
+
+  // src/ikariam/normalize.js
+  var num = (v) => {
+    if (v === null || v === void 0 || v === "") return null;
+    const n = typeof v === "number" ? v : Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+  var str = (v) => v === null || v === void 0 ? null : String(v);
+  var bool = (v) => v === null || v === void 0 ? null : !!Number(v) || v === true;
+  var need = (v, what) => {
+    if (!v || typeof v !== "object" || Array.isArray(v)) throw new TypeError(`${what} is not an object`);
+    return v;
+  };
+  var RES = [["wood", "resource"], ["wine", 1], ["marble", 2], ["crystal", 3], ["sulfur", 4]];
+  var perResource = (src) => Object.fromEntries(RES.map(([name, key]) => [name, num(src?.[key])]));
+  function normalizeHeader(header) {
+    const h = need(header, "headerData");
+    return {
+      player: {
+        gold: num(h.gold),
+        ambrosia: num(h.ambrosia),
+        income: num(h.income),
+        upkeep: num(h.upkeep),
+        scientistsUpkeep: num(h.scientistsUpkeep),
+        godGoldResult: num(h.godGoldResult)
+      },
+      resources: { ...perResource(h.currentResources), population: num(h.currentResources?.population), citizens: num(h.currentResources?.citizens) },
+      capacity: perResource(h.maxResources),
+      production: {
+        wood: num(h.resourceProduction),
+        tradegood: num(h.tradegoodProduction),
+        tradegoodType: num(h.producedTradegood),
+        wineSpendings: num(h.wineSpendings)
+      },
+      transporters: { free: num(h.freeTransporters), max: num(h.maxTransporters), freeFreighters: num(h.freeFreighters), maxFreighters: num(h.maxFreighters) },
+      // city list as the dropdown reports it
+      cities: normalizeCityList(h.cityDropdownMenu),
+      selectedCityId: selectedCityId(h.cityDropdownMenu),
+      // relatedCity.owncity is 1 when the header describes one of the player's own cities
+      isOwnCity: h.relatedCity && typeof h.relatedCity === "object" ? !!Number(h.relatedCity.owncity) : null
+    };
+  }
+  function selectedCityId(menu) {
+    const sel = menu && typeof menu.selectedCity === "string" ? menu.selectedCity : null;
+    const m = sel && /^city_(\d+)$/.exec(sel);
+    return m ? Number(m[1]) : null;
+  }
+  function normalizeCityList(menu) {
+    if (!menu || typeof menu !== "object") return null;
+    const out = [];
+    for (const [k, v] of Object.entries(menu)) {
+      if (!/^city_\d+$/.test(k) || !v || typeof v !== "object") continue;
+      out.push({ id: num(v.id), name: str(v.name), coords: str(v.coords), tradegood: num(v.tradegood), relationship: str(v.relationship) });
+    }
+    return out;
+  }
+  function normalizeBackground(background) {
+    const b = need(background, "backgroundData");
+    const buildings = [];
+    const constructionSlot = num(b.underConstruction);
+    (Array.isArray(b.position) ? b.position : []).forEach((p, slot) => {
+      if (!p || typeof p.building !== "string" || p.building.startsWith("buildingGround")) return;
+      const [type, ...classes] = p.building.split(/\s+/);
+      buildings.push({
+        slot,
+        type,
+        name: str(p.name),
+        level: num(p.level),
+        isBusy: bool(p.isBusy),
+        canUpgrade: bool(p.canUpgrade),
+        isMaxLevel: bool(p.isMaxLevel),
+        underConstruction: classes.includes("constructionSite") || constructionSlot !== null && constructionSlot >= 0 && slot === constructionSlot,
+        completedAt: num(p.completed)
+      });
+    });
+    return {
+      city: {
+        id: num(b.id),
+        name: str(b.name),
+        ownerId: num(b.ownerId),
+        ownerName: str(b.ownerName),
+        isCapital: bool(b.isCapital),
+        islandId: num(b.islandId),
+        islandName: str(b.islandName),
+        islandX: num(b.islandXCoord),
+        islandY: num(b.islandYCoord),
+        underConstruction: constructionSlot,
+        upgradeStart: num(b.startUpgradeTime),
+        upgradeEnd: num(b.endUpgradeTime)
+      },
+      buildings
+    };
+  }
+
+  // src/ikariam/observer.js
+  var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  var clone = (v) => v === void 0 ? void 0 : JSON.parse(JSON.stringify(v));
+  var deepFreeze = (o) => {
+    if (o && typeof o === "object") {
+      Object.values(o).forEach(deepFreeze);
+      Object.freeze(o);
+    }
+    return o;
+  };
+  function createObserver({ bus, now = () => Date.now() }) {
+    const state = { view: null, cityId: null, player: null, resources: null, capacity: null, production: null, transporters: null, cities: null, cityInfo: null, buildings: null };
+    const byCity = {};
+    let ready = false;
+    const observedAt = {};
+    const emit = (name, payload) => bus.emit(`ikariam:${name}`, payload, "ikariam");
+    function commit(domain, value) {
+      observedAt[domain] = now();
+      if (same(state[domain], value)) return false;
+      state[domain] = clone(value);
+      return true;
+    }
+    function pick(tuples) {
+      const found = { global: null, background: null, view: null };
+      for (const t of tuples) {
+        if (!Array.isArray(t)) continue;
+        const [method, params] = t;
+        if (method === "updateGlobalData" && params && typeof params === "object") found.global = params;
+        else if (method === "updateBackgroundData" && params && typeof params === "object") found.background = params;
+        else if (method === "changeView" && Array.isArray(params) && typeof params[0] === "string") found.view = params[0];
+      }
+      return found;
+    }
+    function observe(reply) {
+      let tuples = reply;
+      if (typeof tuples === "string") {
+        try {
+          tuples = JSON.parse(tuples);
+        } catch {
+          emit("parse.failed", { domain: "reply" });
+          return;
+        }
+      }
+      if (!Array.isArray(tuples)) {
+        emit("parse.failed", { domain: "reply" });
+        return;
+      }
+      const found = pick(tuples);
+      const headerRaw = found.global?.headerData ?? null;
+      const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;
+      applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null });
+    }
+    function bootstrap(model, { view = null } = {}) {
+      if (!model || typeof model !== "object") {
+        emit("parse.failed", { domain: "bootstrap" });
+        return;
+      }
+      applyData({ headerRaw: model.headerData ?? null, backgroundRaw: null, view: typeof view === "string" && view ? view : null, viewRefreshed: false, source: "bootstrap" });
+    }
+    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = "reply" }) {
+      var _a;
+      const changed = [];
+      const failed = [];
+      const prev = { view: state.view, cityId: state.cityId };
+      let header = null, background = null;
+      if (headerRaw) {
+        try {
+          header = normalizeHeader(headerRaw);
+        } catch {
+          failed.push("header");
+        }
+      }
+      if (backgroundRaw) {
+        try {
+          background = normalizeBackground(backgroundRaw);
+        } catch {
+          failed.push("background");
+        }
+      }
+      if (source === "bootstrap" && state.view !== null) view = null;
+      const viewChanged = view !== null && view !== state.view;
+      if (view !== null) state.view = view;
+      const cityId = background?.city.id ?? header?.selectedCityId ?? state.cityId;
+      const cityChanged = cityId !== null && cityId !== state.cityId;
+      if (cityId !== null) state.cityId = cityId;
+      if (header) {
+        if (commit("player", header.player)) changed.push("player");
+        const resChanged = commit("resources", header.resources);
+        const capChanged = commit("capacity", header.capacity);
+        if (resChanged || capChanged) changed.push("resources");
+        if (commit("production", header.production)) changed.push("production");
+        if (commit("transporters", header.transporters)) changed.push("transporters");
+        if (header.cities && commit("cities", header.cities)) changed.push("cities");
+      }
+      if (background) {
+        const infoChanged = commit("cityInfo", background.city);
+        const bChanged = commit("buildings", background.buildings);
+        if (bChanged) changed.push("buildings");
+        if (infoChanged) changed.push("cityInfo");
+      }
+      if (state.cityId !== null && header?.isOwnCity !== false) {
+        const slot = byCity[_a = state.cityId] || (byCity[_a] = { observedAt: {} });
+        const t = now();
+        if (header) for (const d of ["resources", "capacity", "production"]) {
+          slot[d] = clone(header[d]);
+          slot.observedAt[d] = t;
+        }
+        if (background) {
+          slot.buildings = clone(background.buildings);
+          slot.cityInfo = clone(background.city);
+          slot.observedAt.buildings = slot.observedAt.cityInfo = t;
+        }
+      }
+      failed.forEach((domain) => emit("parse.failed", { domain }));
+      const firstReady = !ready && state.player !== null && state.cityInfo !== null && state.resources !== null && failed.length === 0;
+      const initial = source === "bootstrap";
+      if (viewChanged) emit("view.changed", { view: state.view, previous: prev.view, ...initial ? { initial: true } : {} });
+      else if (viewRefreshed) emit("view.refreshed", { view: state.view });
+      if (cityChanged) emit("city.changed", { cityId: state.cityId, previous: prev.cityId });
+      const id = { cityId: state.cityId };
+      if (changed.includes("player")) emit("player.updated", {});
+      if (changed.includes("cities")) emit("city.list.changed", {});
+      if (changed.includes("resources")) emit("resources.updated", id);
+      if (changed.includes("production")) emit("production.updated", id);
+      if (changed.includes("buildings")) emit("buildings.updated", id);
+      if (changed.includes("transporters")) emit("military.transporters.updated", {});
+      const cityParts = changed.filter((c) => ["resources", "production", "buildings", "cityInfo"].includes(c));
+      if (cityParts.length) emit("city.updated", { ...id, changed: cityParts });
+      if (header || background) emit("city.refreshed", { ...id, parts: [header && "header", background && "background"].filter(Boolean), ...initial ? { initial: true } : {} });
+      if (firstReady) {
+        ready = true;
+        emit("ready", {});
+      }
+    }
+    return {
+      observe,
+      bootstrap,
+      isReady: () => ready,
+      cityData: (id) => byCity[id] ? deepFreeze(clone(byCity[id])) : null,
+      ownCityIds: () => Object.keys(byCity).map(Number),
+      // Read-only copy of everything observed so far. The getter layer (step 4) is built on this.
+      snapshot: () => deepFreeze({ ...clone(state), observedAt: { ...observedAt } })
+    };
+  }
+
+  // src/ikariam/hook-observe.js
+  function wrapParseResponse(target, onReply, seen = /* @__PURE__ */ new WeakSet()) {
+    if (!target || typeof target.parseResponse !== "function" || target.parseResponse.__tntObserved) return false;
+    const original = target.parseResponse;
+    const wrapped = function(response) {
+      const result = original.apply(this, arguments);
+      try {
+        if (response && typeof response === "object") {
+          if (seen.has(response)) return result;
+          seen.add(response);
+        }
+        onReply(response);
+      } catch (e) {
+      }
+      return result;
+    };
+    wrapped.__tntObserved = true;
+    target.parseResponse = wrapped;
+    return true;
+  }
+  var state_view_from_body = () => typeof document !== "undefined" && document.body && document.body.id || null;
+  tnt.ikariam = tnt.ikariam || {};
+  tnt.ikariam.observer = createObserver({ bus: tnt.core.bus });
+  tnt.ikariam.install = function() {
+    const log = (m, l = 2) => tnt.core.debug?.log?.(m, l);
+    try {
+      tnt.core.bus.on("ikariam:*", (e) => log(`[TNT] ${e.name} #${e.seq} ${JSON.stringify(e.payload)}`, 4));
+      const seen = /* @__PURE__ */ new WeakSet();
+      const onReply = (r) => tnt.ikariam.observer.observe(r);
+      const a = typeof ajax !== "undefined" && wrapParseResponse(ajax.Responder, onReply, seen);
+      const b = typeof ikariam !== "undefined" && wrapParseResponse(ikariam.controller?.ajaxResponder, onReply, seen);
+      log(`[TNT] Ikariam observer installed (ajax.Responder: ${a}, controller responder: ${b})`, 2);
+      const tryBootstrap = () => {
+        if (tnt.ikariam.observer.snapshot().player !== null) return "already-observed";
+        if (typeof ikariam === "undefined" || !ikariam.model) return "no-model";
+        if (!ikariam.model.headerData) return "model-without-headerData";
+        const view = state_view_from_body();
+        tnt.ikariam.observer.bootstrap(ikariam.model, { view });
+        return "read-header";
+      };
+      let bootstrap = tryBootstrap();
+      tnt.core.bus.emit("core:ikariam.installed", { responder: a, controllerResponder: b, bootstrap, hasAjax: typeof ajax !== "undefined" }, "ikariam");
+      let tries = 0;
+      const retry = () => {
+        if (typeof ikariam !== "undefined") wrapParseResponse(ikariam.controller?.ajaxResponder, onReply, seen);
+        const r = bootstrap === "read-header" || bootstrap === "already-observed" ? bootstrap : tryBootstrap();
+        if (r !== bootstrap) {
+          bootstrap = r;
+          tnt.core.bus.emit("core:ikariam.bootstrap", { result: r, afterMs: tries * 100 }, "ikariam");
+        }
+        if (++tries < 100 && !(bootstrap === "read-header" || bootstrap === "already-observed")) setTimeout(retry, 100);
+      };
+      if (!(bootstrap === "read-header" || bootstrap === "already-observed")) setTimeout(retry, 100);
+    } catch (e) {
+      log(`[TNT] Ikariam observer could not be installed: ${e && e.message}`, 1);
+    }
+  };
+
+  // src/ikariam/get.js
+  var safeLive = (fn) => {
+    try {
+      const v = fn && fn();
+      return v && typeof v === "object" ? v : null;
+    } catch {
+      return null;
+    }
+  };
+  var TRADEGOOD = { 1: "wine", 2: "marble", 3: "crystal", 4: "sulfur" };
+  var freeze = (o) => {
+    if (o && typeof o === "object") {
+      Object.values(o).forEach(freeze);
+      Object.freeze(o);
+    }
+    return o;
+  };
+  function createGetters(observer, live = {}) {
+    const cur = () => observer.snapshot().cityId;
+    const resolve = (id) => id === void 0 || id === null ? cur() : Number(id);
+    const stale = (id, snap) => id !== snap.cityId;
+    const withMeta = (id, domain, value) => {
+      const snap = observer.snapshot();
+      const city = observer.cityData(id);
+      if (!city || !city[domain]) return null;
+      return freeze({ ...JSON.parse(JSON.stringify(value(city, snap))), observedAt: city.observedAt[domain] ?? null, stale: stale(id, snap) });
+    };
+    return {
+      is: { ready: () => observer.isReady() },
+      get: {
+        view: { current: () => {
+          const v = observer.snapshot().view;
+          return v === null ? null : freeze({ view: v });
+        } },
+        player: {
+          finances: () => {
+            const p = observer.snapshot().player;
+            return p ? freeze({ ...p, observedAt: observer.snapshot().observedAt.player }) : null;
+          }
+        },
+        city: {
+          current: () => {
+            const id = cur();
+            return id === null ? null : freeze({ id, own: observer.cityData(id) !== null });
+          },
+          list: () => {
+            const c = observer.snapshot().cities;
+            return c ? freeze(c.map((x) => ({ id: x.id, name: x.name, coords: x.coords, own: x.relationship === "ownCity" }))) : null;
+          },
+          core: (id) => {
+            id = resolve(id);
+            return withMeta(id, "cityInfo", (c) => c.cityInfo);
+          },
+          resources: (id) => {
+            id = resolve(id);
+            return withMeta(id, "resources", (c, snap) => {
+              const now = id === snap.cityId ? safeLive(live.resources) : null;
+              return { ...c.resources, ...now || {}, max: c.capacity ?? null };
+            });
+          },
+          production: (id) => {
+            id = resolve(id);
+            return withMeta(id, "production", (c) => ({
+              wood: c.production.wood,
+              tradegood: c.production.tradegood,
+              tradegoodType: TRADEGOOD[c.production.tradegoodType] ?? null,
+              wineSpending: c.production.wineSpendings
+            }));
+          },
+          buildings: (id, { types = null } = {}) => {
+            id = resolve(id);
+            return withMeta(id, "buildings", (c) => {
+              var _a;
+              const byType = {};
+              for (const b of c.buildings) {
+                if (types && !types.includes(b.type)) continue;
+                (byType[_a = b.type] || (byType[_a] = [])).push({ position: b.slot, level: b.level, underConstruction: b.underConstruction, upgradable: b.canUpgrade, completedAt: b.completedAt });
+              }
+              return { byType, hasConstruction: c.buildings.some((b) => b.underConstruction === true) };
+            });
+          }
+        },
+        military: { transporters: () => {
+          const t = observer.snapshot().transporters;
+          return t ? freeze({ free: t.free, max: t.max, observedAt: observer.snapshot().observedAt.transporters }) : null;
+        } }
+      }
+    };
+  }
+  tnt.ikariam = tnt.ikariam || {};
+  var num2 = (v) => {
+    const n = Number(v);
+    return v === null || v === void 0 || v === "" || !Number.isFinite(n) ? null : n;
+  };
+  var liveResources = () => {
+    const r = typeof ikariam !== "undefined" ? ikariam.model?.currentResources : null;
+    if (!r) return null;
+    const out = { wood: num2(r.resource), wine: num2(r[1]), marble: num2(r[2]), crystal: num2(r[3]), sulfur: num2(r[4]), population: num2(r.population), citizens: num2(r.citizens) };
+    return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== null));
+  };
+  Object.assign(tnt.ikariam, createGetters(tnt.ikariam.observer || (tnt.ikariam.observer = createObserver({ bus: tnt.core.bus })), { resources: liveResources }));
 
   // src/ikariam/legacy-api.js
   tnt.get = {
@@ -857,7 +1425,13 @@
         godGoldResult: () => tnt.utils.safeGet(() => ikariam.model.godGoldResult, 0)
       },
       list: {
+        // Step 5c: taken from the Ikariam module's city list when it has one (same content as the model's list,
+        // verified in a real game); the old model read is the fallback.
         cities: () => tnt.utils.safeGet(() => {
+          const fromModule = tnt.ikariam?.get?.city?.list?.();
+          if (fromModule && fromModule.length) {
+            return Object.fromEntries(fromModule.map((c) => [String(c.id), { name: c.name, coordinates: c.coords }]));
+          }
           const cityList = {};
           for (const key in ikariam.model.relatedCityData) {
             if (key.startsWith("city_")) {
@@ -1120,9 +1694,28 @@
       hasConstruction: hasAnyConstruction
     };
   };
+  tnt.utils.buildingsFromGetters = function(cityId) {
+    const r = tnt.ikariam.get.city.buildings(cityId);
+    if (!r || r.stale !== false) return null;
+    const buildings = {};
+    for (const def of TNT_BUILDING_DEFINITIONS) buildings[def.key] = [];
+    for (const [type, list] of Object.entries(r.byType)) {
+      for (const b of list) {
+        if (!(b.underConstruction || (b.level ?? 0) > 0)) continue;
+        (buildings[type] || (buildings[type] = [])).push({
+          position: String(b.position),
+          level: b.level ?? 0,
+          name: type,
+          underConstruction: b.underConstruction === true,
+          upgradable: b.upgradable === true
+        });
+      }
+    }
+    return { buildings, hasConstruction: r.hasConstruction };
+  };
 
-  // src/ikariam/legacy-commands.js
-  tnt.utils.switchToCity = function(cityId) {
+  // src/ikariam/do.js
+  function switchToCity(cityId) {
     let switchSuccess = false;
     try {
       if (typeof ajaxHandlerCall === "function") {
@@ -1163,6 +1756,33 @@
       return true;
     }
     return false;
+  }
+  var issue = (name, payload) => tnt.core.bus.emit(`ikariam:command.${name}`, payload, "ikariam");
+  tnt.ikariam = tnt.ikariam || {};
+  tnt.ikariam.do = {
+    city: {
+      // Switch the game to one of the player's cities. Returns true when a switch was started.
+      switchTo(cityId) {
+        const id = Number(cityId);
+        if (!Number.isInteger(id) || id <= 0) {
+          issue("rejected", { command: "city.switchTo", reason: "invalid-id" });
+          return false;
+        }
+        try {
+          const ok = switchToCity(id) === true;
+          issue(ok ? "issued" : "failed", { command: "city.switchTo", cityId: id });
+          return ok;
+        } catch (e) {
+          issue("failed", { command: "city.switchTo", cityId: id });
+          return false;
+        }
+      }
+    }
+  };
+
+  // src/ikariam/legacy-commands.js
+  tnt.utils.switchToCity = function(cityId) {
+    return tnt.ikariam.do.city.switchTo(cityId);
   };
 
   // src/modules/uiTweaks/uiTweaks.js
@@ -1191,6 +1811,120 @@
       }
     }, 200);
   };
+
+  // src/modules/viewTweaks/viewTweaks.js
+  var debug = (msg, level) => tnt.core.debug.log(msg, level);
+  function applyViewTweaks(view) {
+    switch (view) {
+      case "townHall":
+        if (tnt.ikariam.get.city.core()?.isCapital === false && $("#sidebarWidget .indicator").length > 1) {
+          $("#sidebarWidget .indicator").last().trigger("click");
+        }
+        break;
+      case "tradeAdvisor":
+        $("#tradeAdvisor").children("div.contentBox01h").eq(1).hide();
+        break;
+      case "militaryAdvisor":
+        $("#militaryAdvisor").find("div.contentBox01h").eq(0).hide();
+        break;
+      case "researchAdvisor":
+        $("#researchAdvisor").find("div.contentBox01h").eq(1).hide();
+        break;
+      case "diplomacyAdvisor":
+        $("#tab_diplomacyAdvisor").find("div.contentBox01h").eq(2).hide();
+        break;
+      case "transport":
+        $("#setPremiumJetPropulsion").hide().prev().hide();
+        break;
+      case "resource":
+        $("#sidebarWidget .indicator").eq(1).trigger("click");
+        break;
+      case "merchantNavy":
+        setTimeout(() => {
+          $(".pulldown .btn").trigger("click");
+          pulldownAll();
+          debug("btn");
+        }, 5e3);
+        break;
+      case "plunder":
+      case "deployment":
+      case "plunderFleet":
+        setTimeout(() => {
+          $("#selectArmy .assignUnits .setMax").trigger("click");
+          $("#fleetDeploymentForm .setMax").trigger("click");
+          const freeTransporters = tnt.ikariam.get.military.transporters()?.free ?? 0;
+          $("#extraTransporter").val(freeTransporters);
+          $("#selectArmy .assignUnits .setMin").on("click", function() {
+            if (parseInt($("#extraTransporter").val()) === 0) $("#extraTransporter").val(freeTransporters);
+          });
+        }, 1200);
+        break;
+    }
+  }
+  function applyBackgroundTweaks(view) {
+    if (view === "city") tnt.ui.applyUIModifications();
+    switch (view) {
+      case "worldmap_iso":
+        break;
+      case "plunder":
+      case "deploymentFleet":
+      case "deployment":
+      case "plunderFleet":
+        setTimeout(() => {
+          $("#selectArmy .setMax").trigger("click");
+          $("#fleetDeploymentForm .setMax").trigger("click");
+          const freeTransporters = tnt.ikariam.get.military.transporters()?.free ?? 0;
+          $("#extraTransporter").val(freeTransporters);
+        }, 1500);
+        break;
+      case "tradeAdvisor":
+        debug("tradeAdvisor", 3);
+        break;
+    }
+  }
+  var viewTweaksModule = {
+    id: "viewTweaks",
+    name: "View tweaks",
+    init(ctx) {
+      const guard = (what, fn) => {
+        try {
+          fn();
+        } catch (e) {
+          tnt.core.debug.warn(`[TNT] viewTweaks ${what} failed: ${e && e.message}`, 1);
+        }
+      };
+      const onView = (e) => {
+        if (e.payload.initial) return;
+        debug(`changeView (view: ${e.payload.view})`, 3);
+        guard("layout", () => {
+          if (e.payload.view === "city") tnt.utils.applyLayoutDirectly();
+        });
+        tnt.core.notification.check();
+        guard("view tweaks", () => applyViewTweaks(e.payload.view));
+        guard("tnt.all", () => tnt.all());
+        ctx.bus.emit("viewTweaks:applied", { view: e.payload.view });
+      };
+      ctx.bus.on("ikariam:view.changed", onView);
+      ctx.bus.on("ikariam:view.refreshed", onView);
+      ctx.bus.on("ikariam:city.refreshed", (e) => {
+        if (e.payload.initial) return;
+        const bodyView = $("body").attr("id");
+        if (e.payload.parts.includes("header")) {
+          tnt.core.notification.check();
+          guard("collect", () => {
+            tnt.dataCollector.update();
+            tnt.dataCollector.show();
+          });
+          guard("tnt.all", () => tnt.all());
+        }
+        if (e.payload.parts.includes("background")) {
+          tnt.core.notification.check();
+          guard("background tweaks", () => applyBackgroundTweaks(bodyView));
+        }
+      });
+    }
+  };
+  tnt.core.modules.register(viewTweaksModule);
 
   // src/modules/islandInfo/islandInfo.js
   tnt.island = function() {
@@ -1372,31 +2106,37 @@
       const prev = $.extend(true, {}, tnt.data.storage.city[currentCityId] || {});
       const militaryUnits = tnt.get.military.units.total();
       const navy = tnt.get.military.navy.total();
+      const fresh = (x) => x && x.stale === false ? x : null;
+      const res = fresh(tnt.ikariam.get.city.resources(currentCityId));
+      const prod = fresh(tnt.ikariam.get.city.production(currentCityId));
+      const info = fresh(tnt.ikariam.get.city.core(currentCityId));
+      const pick = (fromGetter, legacy) => fromGetter !== null && fromGetter !== void 0 ? fromGetter : legacy();
       const cityData = {
         ...prev,
-        name: tnt.get.city.name(currentCityId),
+        name: pick(info?.name, () => tnt.get.city.name(currentCityId)),
         buildings: {},
         cityIslandCoords: tnt.get.city.coords(),
         producedTradegood: parseInt(tnt.get.city.tradegood()),
-        population: tnt.get.city.resources.population(),
-        citizens: tnt.get.city.resources.citizens(),
-        max: tnt.get.city.resources.max(),
-        wood: tnt.get.city.resources.wood(),
-        wine: tnt.get.city.resources.wine(),
-        marble: tnt.get.city.resources.marble(),
-        crystal: tnt.get.city.resources.crystal(),
-        sulfur: tnt.get.city.resources.sulfur(),
+        population: pick(res?.population, () => tnt.get.city.resources.population()),
+        citizens: pick(res?.citizens, () => tnt.get.city.resources.citizens()),
+        max: pick(res?.max?.wood, () => tnt.get.city.resources.max()),
+        wood: pick(res?.wood, () => tnt.get.city.resources.wood()),
+        wine: pick(res?.wine, () => tnt.get.city.resources.wine()),
+        marble: pick(res?.marble, () => tnt.get.city.resources.marble()),
+        crystal: pick(res?.crystal, () => tnt.get.city.resources.crystal()),
+        sulfur: pick(res?.sulfur, () => tnt.get.city.resources.sulfur()),
         hasConstruction: false,
-        cityLvl: tnt.get.city.level(),
-        resourceProduction: tnt.get.city.production.resource(),
-        tradegoodProduction: tnt.get.city.production.tradegood(),
+        // City level = Town Hall level. The old read of the page's level label was empty in a real game.
+        cityLvl: pick(fresh(tnt.ikariam.get.city.buildings(currentCityId))?.byType?.townHall?.[0]?.level, () => tnt.get.city.level()),
+        resourceProduction: pick(prod?.wood, () => tnt.get.city.production.resource()),
+        tradegoodProduction: pick(prod?.tradegood, () => tnt.get.city.production.tradegood()),
         militaryUnits: militaryUnits !== null ? militaryUnits : prev.militaryUnits ?? null,
         navy: navy !== null ? navy : prev.navy ?? null,
         lastUpdate: Date.now(),
         isOwn: true
       };
       if ($("body").attr("id") === "city") {
-        const buildingData = tnt.utils.scanAllBuildings();
+        const buildingData = tnt.utils.buildingsFromGetters(currentCityId) || tnt.utils.scanAllBuildings();
         cityData.buildings = buildingData.buildings;
         cityData.hasConstruction = buildingData.hasConstruction;
       } else {
@@ -2170,7 +2910,7 @@
         this.visitedCities.push(cityId);
         tnt.settings.set("citySwitcherVisited", this.visitedCities);
       }
-      return tnt.utils.switchToCity(cityId);
+      return tnt.ikariam.do.city.switchTo(cityId);
     },
     // Switch back to the starting city and update the states. Before resuming normal visual state
     end() {
@@ -2635,9 +3375,9 @@
         nextEntryId: 1
       },
       panelInitialized: false,
-      escapeHtml(str) {
-        if (typeof str !== "string") return str;
-        return str.replace(/[&"'<>]/g, (tag) => ({
+      escapeHtml(str2) {
+        if (typeof str2 !== "string") return str2;
+        return str2.replace(/[&"'<>]/g, (tag) => ({
           "&": "&amp;",
           '"': "&quot;",
           "'": "&#39;",
