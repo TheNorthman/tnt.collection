@@ -3,14 +3,14 @@
 // Follows the guarantees in docs/architecture/ikariam-event-vocabulary-v1.md section 7:
 //  commit before emit, fixed emit order, diff-based *.updated, *.refreshed always, a failed parse keeps old snapshots.
 // Event payloads carry ids only, never game values: subscribers read values with getters.
-import { normalizeHeader, normalizeBackground } from './normalize.js';
+import { normalizeHeader, normalizeBackground, normalizeIsland, isIslandBackground } from './normalize.js';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const deepFreeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(deepFreeze); Object.freeze(o); } return o; };
 
 export function createObserver({ bus, now = () => Date.now() }) {
-    const state = { view: null, cityId: null, player: null, resources: null, capacity: null, production: null, transporters: null, cities: null, cityInfo: null, buildings: null };
+    const state = { view: null, cityId: null, player: null, resources: null, capacity: null, production: null, transporters: null, cities: null, cityInfo: null, buildings: null, island: null };
     const byCity = {};              // own cities only: id -> { resources, capacity, production, buildings, cityInfo, observedAt: {...} }
     let ready = false;
     const observedAt = {};          // domain -> ts of the last successful observation
@@ -62,7 +62,9 @@ export function createObserver({ bus, now = () => Date.now() }) {
 
         let header = null, background = null;
         if (headerRaw) { try { header = normalizeHeader(headerRaw); } catch { failed.push('header'); } }
-        if (backgroundRaw) { try { background = normalizeBackground(backgroundRaw); } catch { failed.push('background'); } }
+        let island = null;
+        if (backgroundRaw && isIslandBackground(backgroundRaw)) { try { island = normalizeIsland(backgroundRaw); } catch { failed.push('background'); } }
+        else if (backgroundRaw) { try { background = normalizeBackground(backgroundRaw); } catch { failed.push('background'); } }
 
         // ---- commit everything first ----
         // The first-load read only names the view when no reply has named it yet (a reply always knows better).
@@ -89,6 +91,8 @@ export function createObserver({ bus, now = () => Date.now() }) {
             if (infoChanged) changed.push('cityInfo');
         }
 
+        const islandChanged = island ? commit('island', island) : false;
+
         // Remember the data per own city, so getters can answer for a city that is not the current one (marked stale).
         if (state.cityId !== null && header?.isOwnCity !== false) {
             const slot = (byCity[state.cityId] ||= { observedAt: {} });
@@ -114,6 +118,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
         if (changed.includes('transporters')) emit('military.transporters.updated', {});
         const cityParts = changed.filter(c => ['resources', 'production', 'buildings', 'cityInfo'].includes(c));
         if (cityParts.length) emit('city.updated', { ...id, changed: cityParts });
+        if (island) emit('island.refreshed', { islandId: island.id, ...(islandChanged ? { changed: true } : {}) });
         if (header || background) emit('city.refreshed', { ...id, parts: [header && 'header', background && 'background'].filter(Boolean), ...(initial ? { initial: true } : {}) });
         if (firstReady) { ready = true; emit('ready', {}); }
     }

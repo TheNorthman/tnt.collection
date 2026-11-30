@@ -61,6 +61,7 @@ export function createGetters(observer, live = {}) {
                     });
                 }
             },
+            island: { current: () => { const sn = observer.snapshot(); return sn.island ? freeze({ ...JSON.parse(JSON.stringify(sn.island)), observedAt: sn.observedAt.island }) : null; } },
             military: { transporters: () => { const t = observer.snapshot().transporters; return t ? freeze({ free: t.free, max: t.max, observedAt: observer.snapshot().observedAt.transporters }) : null; } }
         }
     };

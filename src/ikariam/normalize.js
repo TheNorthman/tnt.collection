@@ -55,6 +55,22 @@ function normalizeCityList(menu) {
     return out;
 }
 
+// An island view sends the island as backgroundData: it has `cities` and islandId == id but no `position` (building slots).
+export function isIslandBackground(b) {
+    return !!b && typeof b === 'object' && !Array.isArray(b.position) && Array.isArray(b.cities) && b.islandId !== undefined && String(b.islandId) === String(b.id);
+}
+
+export function normalizeIsland(background) {
+    const b = need(background, 'backgroundData');
+    return {
+        id: num(b.islandId), name: str(b.name), type: num(b.type),
+        cities: (Array.isArray(b.cities) ? b.cities : []).map(c => ({
+            id: num(c?.id), name: str(c?.name), ownerId: num(c?.ownerId), ownerName: str(c?.ownerName),
+            level: num(c?.level), state: str(c?.state)
+        }))
+    };
+}
+
 export function normalizeBackground(background) {
     const b = need(background, 'backgroundData');
     const buildings = [];

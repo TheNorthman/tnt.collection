@@ -645,6 +645,13 @@
          }
         }
        },
+       "island": {
+        "obj": {
+         "current": {
+          "fn": "o = () => {\n  const sn = observer.snapshot();\n  return sn.island ? freeze({ ...JSON.parse(JSON.stringify(sn.island)), observedAt: sn.observedAt.island }) : null;\n};"
+         }
+        }
+       },
        "military": {
         "obj": {
          "transporters": {

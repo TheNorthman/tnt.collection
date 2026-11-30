@@ -164,3 +164,19 @@ test('real recorded replies: observing never throws and Town Hall style replies 
   }
   if (withData) { assert.equal(obs.isReady(), true); assert.equal(typeof obs.snapshot().player.gold, 'number'); }
 });
+
+test('island backgroundData (no position) is an island, never a city', () => {
+  const { bus, names, obs } = rig();
+  obs.observe(reply());                                  // own city first
+  const isl = { id: 5691, type: 1, name: 'Isle', islandId: 5691, cities: [{ id: 445, name: 'Far', ownerId: 3, ownerName: 'Other', level: 7, state: '' }, { id: 554, name: 'Testville', ownerId: 9, ownerName: 'Tester', level: 3 }] };
+  names.length = 0;
+  obs.observe(reply(header(), isl, 'cityDetails'));
+  const s = obs.snapshot();
+  assert.equal(s.cityId, 554);
+  assert.equal(s.cityInfo.id, 554);
+  assert.equal(s.buildings.length, 2);
+  assert.equal(s.island.id, 5691);
+  assert.equal(s.island.cities.length, 2);
+  assert.ok(names.includes('island.refreshed'));
+  assert.deepEqual(obs.ownCityIds(), [554]);
+});
