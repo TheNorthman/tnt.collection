@@ -1,6 +1,6 @@
 // ==UserScript==
-// @name         TNT Collection (dev)
-// @version      2.1.3-dev.4
+// @name         TNT Collection
+// @version      3.0.0
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -376,23 +376,6 @@
       case "worldmap_iso":
         tnt.world();
         break;
-    }
-  };
-  tnt.core.ajax = {
-    send(data, url = tnt.url.update, callback = null) {
-      tnt.core.debug.log("[TNT] Ajax call data length: " + JSON.stringify(data).length, 3);
-      GM_xmlhttpRequest({
-        url,
-        method: "POST",
-        data: "data=" + encodeURIComponent(JSON.stringify(data)),
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        onload: (resp) => {
-          if (callback) callback();
-        },
-        onerror: (error) => {
-          tnt.core.debug.error("[TNT] AJAX Error: " + error.message, 1);
-        }
-      });
     }
   };
   tnt.core.notification = {

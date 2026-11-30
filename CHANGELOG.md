@@ -1,6 +1,6 @@
 # Changelog - All notable changes to TNT Collection will be documented in this file.
 
-## [Unreleased] - next release (draft, version number to be decided)
+## [3.0.0] - 2026-11-30 (release candidate)
 
 ### Changed
 - The script is now built from ES modules with esbuild; behaviour of the existing features is checked against 2.1.3 by an automated comparison.
