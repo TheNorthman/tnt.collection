@@ -50,26 +50,6 @@ tnt.core.init = function () {
             }
         };
 
-// AJAX helper - Not used at the moment, but can be used for future AJAX requests
-tnt.core.ajax = {
-            send(data, url = tnt.url.update, callback = null) {
-                // Remove noisy debug logging
-                tnt.core.debug.log('[TNT] Ajax call data length: ' + JSON.stringify(data).length, 3);
-                GM_xmlhttpRequest({
-                    url, method: 'POST',
-                    data: "data=" + encodeURIComponent(JSON.stringify(data)),
-                    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-                    onload: resp => {
-                        if (callback) callback();
-                    },
-                    onerror: (error) => {
-                        // Keep error logging but make it cleaner
-                        tnt.core.debug.error("[TNT] AJAX Error: " + error.message, 1);
-                    }
-                });
-            }
-        };
-
 tnt.core.notification = {
             init() { if (Notification && Notification.permission !== "granted") Notification.requestPermission(); },
             notifyMe(title, message, picture) {

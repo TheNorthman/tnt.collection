@@ -46,13 +46,6 @@
    },
    "core": {
     "obj": {
-     "ajax": {
-      "obj": {
-       "send": {
-        "fn": "o = { f(data, url = tnt.url.update, callback = null) {\n  tnt.core.debug.log(\"[TNT] Ajax call data length: \" + JSON.stringify(data).length, 3);\n  GM_xmlhttpRequest({\n    url,\n    method: \"POST\",\n    data: \"data=\" + encodeURIComponent(JSON.stringify(data)),\n    headers: { \"Content-Type\": \"application/x-www-form-urlencoded\" },\n    onload: (resp) => {\n      if (callback) callback();\n    },\n    onerror: (error) => {\n      tnt.core.debug.error(\"[TNT] AJAX Error: \" + error.message, 1);\n    }\n  });\n} };"
-       }
-      }
-     },
      "bus": {
       "obj": {
        "emit": {
