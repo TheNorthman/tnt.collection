@@ -76,7 +76,26 @@ export function createStore(backend, { onWarn = () => {} } = {}) {
         return migrated;
     }
 
-    return { ns, migrate };
+    // The old code works on one object shaped like the old `tnt_storage` value. These two functions translate between
+    // that shape and the new keys, so the old code can keep working unchanged while its data lives in the new keys.
+    //   loadLegacyShape(): null when nothing was ever migrated or saved; otherwise { version, settings, city, foreign, spy, avatar, ...extra }
+    //   saveLegacyShape(obj): writes settings, the ikariam part and the core part (version, unknown extra keys) in that order;
+    //                         returns false if any write failed, so the caller can fall back to the old key.
+    function loadLegacyShape() {
+        if (backend.getItem(fullKey('core')) == null) return null;
+        const core = ns('core').all(), ik = ns('ikariam').all();
+        return { ...(core.legacyExtra || {}), version: core.version ?? core.migratedFromVersion ?? core.migratedByVersion ?? null,
+            settings: ns('settings').all(), city: ik.city || {}, foreign: ik.foreign || {}, spy: ik.spy || {}, avatar: ik.avatar || {} };
+    }
+    function saveLegacyShape(obj) {
+        const { version, settings, city, foreign, spy, avatar, ...rest } = obj || {};
+        const core = ns('core').all();
+        return ns('settings').replace(settings || {})
+            && ns('ikariam').replace({ city: city || {}, foreign: foreign || {}, spy: spy || {}, avatar: avatar || {} })
+            && ns('core').replace({ ...core, schema: SCHEMA, version: version ?? core.version ?? null, legacyExtra: rest });
+    }
+
+    return { ns, migrate, loadLegacyShape, saveLegacyShape };
 }
 
 tnt.core.store = createStore(globalThis.localStorage, {

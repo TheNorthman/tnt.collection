@@ -68,6 +68,7 @@ export const summaryInPage = () => {
             citiesCompare: (() => { try { const a = JSON.stringify(tnt.get.player.list.cities()); const m = ikariam.model.relatedCityData; const legacy = {}; for (const k in m) if (k.startsWith('city_')) legacy[k.slice(5)] = { name: m[k].name, coordinates: m[k].coords }; return { same: a === JSON.stringify(legacy), now: a }; } catch (e) { return { error: String(e.message) }; } })(),
             modules: (() => { try { return tnt.core.modules.list(); } catch (e) { return { error: String(e.message) }; } })(),
             probes: (globalThis.__tntProbes || []).splice(0),
+            storage: (() => { try { const keys = Object.keys(localStorage).filter(k => k.startsWith('tnt')).sort(); const shape = tnt.core.store.loadLegacyShape(); const sizes = Object.fromEntries(keys.map(k => [k, localStorage.getItem(k).length])); return { keys, sizes, assembledCityIds: shape ? Object.keys(shape.city) : null, inMemoryCityIds: Object.keys(tnt.data.storage.city), settingsKeys: Object.keys(tnt.data.storage.settings).length, version: shape && shape.version }; } catch (e) { return { error: String(e.message) }; } })(),
             events: (globalThis.__tntEvents || []).splice(0), cityName: s.cityInfo?.name, buildings: (s.buildings || []).length, cities: s.cities?.length ?? null, observedAt: s.observedAt
         };
     } catch (e) { return { error: String(e.message) }; }

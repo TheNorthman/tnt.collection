@@ -73,3 +73,25 @@ test('migration reports failure instead of throwing when the backend rejects wri
   const r = createStore(b).migrate();
   assert.equal(r.status, 'failed');
 });
+
+test('legacy shape: migrate then load gives back the old object; save changes land in the new keys only', () => {
+  const b = mem({ tnt_storage: JSON.stringify(OLD) });
+  const s = createStore(b);
+  assert.equal(s.loadLegacyShape(), null);                     // nothing migrated yet
+  s.migrate({ scriptVersion: '3.0.0' });
+  const shape = s.loadLegacyShape();
+  assert.deepEqual({ ...shape, version: undefined }, { ...OLD, version: undefined });
+  shape.settings.newOption = 5; shape.city[554].name = 'Renamed'; shape.odd = 2; shape.version = '3.0.1';
+  assert.equal(s.saveLegacyShape(shape), true);
+  const again = createStore(b).loadLegacyShape();
+  assert.equal(again.settings.newOption, 5); assert.equal(again.city[554].name, 'Renamed'); assert.equal(again.odd, 2); assert.equal(again.version, '3.0.1');
+  assert.equal(b._m.get('tnt_storage'), JSON.stringify(OLD));  // the old key is never touched
+  assert.equal(b._m.get('tnt_storage.bak'), JSON.stringify(OLD));
+});
+
+test('legacy shape: a failing write reports false', () => {
+  const b = mem({ tnt_storage: JSON.stringify(OLD) });
+  const s = createStore(b); s.migrate();
+  b.setItem = () => { throw new Error('quota'); };
+  assert.equal(s.saveLegacyShape(s.loadLegacyShape()), false);
+});

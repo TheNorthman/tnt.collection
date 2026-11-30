@@ -1,15 +1,26 @@
 import { tnt } from './tnt.js';
 // storage.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
+// Step 5 (data switch): the saved data now lives in the namespaced keys (tnt:core, tnt:settings, tnt:ikariam, see store.js).
+// The rest of the script still sees one object shaped like the old `tnt_storage` value (tnt.data.storage), so nothing else changed.
+// If the new store cannot be used (migration failed or the old value is unreadable) this falls back to the old single key.
+let useNewStore = false;
+
 tnt.core.storage = {
             init() {
                 const scriptStartTime = performance.now();
 
                 try {
-                    const storedData = localStorage.getItem("tnt_storage");
+                    const migration = tnt.core.store.migrate({ scriptVersion: tnt.version });
+                    useNewStore = ['migrated', 'already-migrated', 'fresh'].includes(migration.status);
+                    tnt.core.debug.log(`[TNT] Storage: ${migration.status} (${useNewStore ? 'new keys' : 'old key'})`, 2);
+                    // Either the old object rebuilt from the new keys, or the old key's parsed value, or null for a new user
+                    const storedData = useNewStore
+                        ? tnt.core.store.loadLegacyShape()
+                        : (() => { const raw = localStorage.getItem("tnt_storage"); return raw ? JSON.parse(raw) : null; })();
 
                     if (storedData) {
-                        const parsedData = JSON.parse(storedData);
+                        const parsedData = storedData;
                         const storedVersion = parsedData.version;
 
                         // Enhanced version check - detect structure compatibility
@@ -99,7 +110,11 @@ tnt.core.storage = {
             // Save data to storage
             save() {
                 try {
-                    localStorage.setItem("tnt_storage", JSON.stringify(tnt.data.storage));
+                    if (useNewStore) {
+                        if (!tnt.core.store.saveLegacyShape(tnt.data.storage)) tnt.core.debug.log("Error saving to the new storage keys", 1);
+                    } else {
+                        localStorage.setItem("tnt_storage", JSON.stringify(tnt.data.storage));
+                    }
                 } catch (e) {
                     tnt.core.debug.log("Error saving to localStorage: " + e.message, 1);
                 }
