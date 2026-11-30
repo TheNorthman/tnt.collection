@@ -315,3 +315,6 @@ Left in the old shape on purpose, each needs its own decision or data first:
 - An island view sends the island as `backgroundData` (no `position`, has `cities`, `islandId == id`). The observer stores it as `island`, emits `ikariam:island.refreshed`, and never treats it as a city. First load on the island page reads `ikariam.backgroundView.screen.data` (island only).
 - Getter: `tnt.ikariam.get.island.current()` (id, name, type, cities[id,name,ownerId,ownerName,level,state], observedAt).
 - Foreign city details need a spy in the city and cannot be recorded on the test account; the legacy foreign-city collector stays until a recording exists.
+
+## Step 8 (lifecycle UI)
+The options dialog has a Modules section: one checkbox per registered module, calling `tnt.core.modules.setEnabled` (stored under `tnt:core` enabled flags, subscriptions removed on stop). Dev build 2.1.3-dev.2.

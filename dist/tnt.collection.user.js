@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      2.1.3-dev.1
+// @version      2.1.3-dev.2
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -641,6 +641,10 @@
                     </div>
                 </div>
             </div>
+            <div class="tnt_left" style="clear:both;float:left;width:100%;">
+                <legend>Modules:</legend>
+                ${tnt.core.modules.list().map((m) => this.createCheckbox("tntModule_" + m.id, m.name, m.enabled)).join("")}
+            </div>
             <div align="center" style="clear:both;">
                 <input id="tntOptionsClose" type="button" class="button" value="Close and refresh" />
             </div>
@@ -708,6 +712,11 @@
       $("#tntLayoutControls").hide();
       tnt.core.debug.log("[TNT] Layout reset", 2);
       tnt.ui.showOptionsDialog();
+    });
+    tnt.core.modules.list().forEach((m) => {
+      $(`#tntModule_${m.id}`).on("change", function() {
+        tnt.core.modules.setEnabled(m.id, $(this).is(":checked"));
+      });
     });
     $("#tntDebugEnable").on("change", () => {
       const debug2 = tnt.settings.get("debug", { enable: true, level: 3 });
@@ -1064,6 +1073,25 @@
     }
     return out;
   }
+  function isIslandBackground(b) {
+    return !!b && typeof b === "object" && !Array.isArray(b.position) && Array.isArray(b.cities) && b.islandId !== void 0 && String(b.islandId) === String(b.id);
+  }
+  function normalizeIsland(background) {
+    const b = need(background, "backgroundData");
+    return {
+      id: num(b.islandId),
+      name: str(b.name),
+      type: num(b.type),
+      cities: (Array.isArray(b.cities) ? b.cities : []).map((c) => ({
+        id: num(c?.id),
+        name: str(c?.name),
+        ownerId: num(c?.ownerId),
+        ownerName: str(c?.ownerName),
+        level: num(c?.level),
+        state: str(c?.state)
+      }))
+    };
+  }
   function normalizeBackground(background) {
     const b = need(background, "backgroundData");
     const buildings = [];
@@ -1113,7 +1141,7 @@
     return o;
   };
   function createObserver({ bus, now = () => Date.now() }) {
-    const state = { view: null, cityId: null, player: null, resources: null, capacity: null, production: null, transporters: null, cities: null, cityInfo: null, buildings: null };
+    const state = { view: null, cityId: null, player: null, resources: null, capacity: null, production: null, transporters: null, cities: null, cityInfo: null, buildings: null, island: null };
     const byCity = {};
     let ready = false;
     const observedAt = {};
@@ -1154,12 +1182,12 @@
       const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;
       applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null });
     }
-    function bootstrap(model, { view = null } = {}) {
+    function bootstrap(model, { view = null, background = null } = {}) {
       if (!model || typeof model !== "object") {
         emit("parse.failed", { domain: "bootstrap" });
         return;
       }
-      applyData({ headerRaw: model.headerData ?? null, backgroundRaw: null, view: typeof view === "string" && view ? view : null, viewRefreshed: false, source: "bootstrap" });
+      applyData({ headerRaw: model.headerData ?? null, backgroundRaw: background && isIslandBackground(background) ? background : null, view: typeof view === "string" && view ? view : null, viewRefreshed: false, source: "bootstrap" });
     }
     function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = "reply" }) {
       var _a;
@@ -1174,7 +1202,14 @@
           failed.push("header");
         }
       }
-      if (backgroundRaw) {
+      let island = null;
+      if (backgroundRaw && isIslandBackground(backgroundRaw)) {
+        try {
+          island = normalizeIsland(backgroundRaw);
+        } catch {
+          failed.push("background");
+        }
+      } else if (backgroundRaw) {
         try {
           background = normalizeBackground(backgroundRaw);
         } catch {
@@ -1202,6 +1237,7 @@
         if (bChanged) changed.push("buildings");
         if (infoChanged) changed.push("cityInfo");
       }
+      const islandChanged = island ? commit("island", island) : false;
       if (state.cityId !== null && header?.isOwnCity !== false) {
         const slot = byCity[_a = state.cityId] || (byCity[_a] = { observedAt: {} });
         const t = now();
@@ -1230,6 +1266,7 @@
       if (changed.includes("transporters")) emit("military.transporters.updated", {});
       const cityParts = changed.filter((c) => ["resources", "production", "buildings", "cityInfo"].includes(c));
       if (cityParts.length) emit("city.updated", { ...id, changed: cityParts });
+      if (island) emit("island.refreshed", { islandId: island.id, ...islandChanged ? { changed: true } : {} });
       if (header || background) emit("city.refreshed", { ...id, parts: [header && "header", background && "background"].filter(Boolean), ...initial ? { initial: true } : {} });
       if (firstReady) {
         ready = true;
@@ -1284,7 +1321,7 @@
         if (typeof ikariam === "undefined" || !ikariam.model) return "no-model";
         if (!ikariam.model.headerData) return "model-without-headerData";
         const view = state_view_from_body();
-        tnt.ikariam.observer.bootstrap(ikariam.model, { view });
+        tnt.ikariam.observer.bootstrap(ikariam.model, { view, background: ikariam.backgroundView?.screen?.data ?? null });
         return "read-header";
       };
       let bootstrap = tryBootstrap();
@@ -1387,6 +1424,10 @@
             });
           }
         },
+        island: { current: () => {
+          const sn = observer.snapshot();
+          return sn.island ? freeze({ ...JSON.parse(JSON.stringify(sn.island)), observedAt: sn.observedAt.island }) : null;
+        } },
         military: { transporters: () => {
           const t = observer.snapshot().transporters;
           return t ? freeze({ free: t.free, max: t.max, observedAt: observer.snapshot().observedAt.transporters }) : null;

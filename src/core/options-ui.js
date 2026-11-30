@@ -106,6 +106,10 @@ tnt.ui.buildOptionsHtml = function () {
                     </div>
                 </div>
             </div>
+            <div class="tnt_left" style="clear:both;float:left;width:100%;">
+                <legend>Modules:</legend>
+                ${tnt.core.modules.list().map(m => this.createCheckbox('tntModule_' + m.id, m.name, m.enabled)).join('')}
+            </div>
             <div align="center" style="clear:both;">
                 <input id="tntOptionsClose" type="button" class="button" value="Close and refresh" />
             </div>
@@ -189,6 +193,11 @@ tnt.events.attachOptionsEventHandlers = function () {
             $("#tntLayoutControls").hide();
             tnt.core.debug.log('[TNT] Layout reset', 2);
             tnt.ui.showOptionsDialog();
+        });
+
+        // Module on/off (applies at once; the dialog's Close button reloads the page anyway)
+        tnt.core.modules.list().forEach(m => {
+            $(`#tntModule_${m.id}`).on('change', function () { tnt.core.modules.setEnabled(m.id, $(this).is(':checked')); });
         });
 
         // Debug toggle
