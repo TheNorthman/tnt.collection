@@ -69,7 +69,7 @@ export const summaryInPage = () => {
             modules: (() => { try { return tnt.core.modules.list(); } catch (e) { return { error: String(e.message) }; } })(),
             probes: (globalThis.__tntProbes || []).splice(0),
             storage: (() => { try { const keys = Object.keys(localStorage).filter(k => k.startsWith('tnt')).sort(); const shape = tnt.core.store.loadLegacyShape(); const sizes = Object.fromEntries(keys.map(k => [k, localStorage.getItem(k).length])); return { keys, sizes, assembledCityIds: shape ? Object.keys(shape.city) : null, inMemoryCityIds: Object.keys(tnt.data.storage.city), settingsKeys: Object.keys(tnt.data.storage.settings).length, version: shape && shape.version }; } catch (e) { return { error: String(e.message) }; } })(),
-            events: (globalThis.__tntEvents || []).splice(0), cityName: s.cityInfo?.name, buildings: (s.buildings || []).length, cities: s.cities?.length ?? null, observedAt: s.observedAt
+            events: (globalThis.__tntEvents || []).splice(0), cityName: s.cityInfo?.name, island: (() => { const i = tnt.ikariam.get.island.current(); return i ? { id: i.id, name: i.name, cities: i.cities.length, sample: i.cities.slice(0, 2) } : null; })(), bodyId: document.body && document.body.id, pageIsland: (() => { try { const d = ikariam.backgroundView.screen.data; return d ? { id: d.id, islandId: d.islandId, cities: (d.cities || []).length } : null; } catch (e) { return 'n/a'; } })(), buildings: (s.buildings || []).length, cities: s.cities?.length ?? null, observedAt: s.observedAt
         };
     } catch (e) { return { error: String(e.message) }; }
 };
