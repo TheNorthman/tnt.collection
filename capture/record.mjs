@@ -14,13 +14,15 @@ const marker = '[REDACTED]';
 export const DEFAULT_URL = 'https://s32-dk.ikariam.gameforge.com/';
 
 // Flags: --url <u>, --label <text>, --seconds <n> (capture: record this long then save and exit), --once (verify: one run, print, exit),
+// --island (verify --once: also go to island view and back to city view and check the stored Town Hall survives),
 // --settle <n> (verify: seconds to wait after the game is up), --timeout <n> (seconds to wait for you to log in and press Play).
 // A bare first argument is still taken as the URL. With --once or --seconds nothing is typed in the terminal.
 export function parseArgs(argv, env = process.env) {
-    const opts = { url: env.TNT_GAME_URL || DEFAULT_URL, label: 'session', seconds: 0, once: false, settle: 10, timeout: 180 };
+    const opts = { url: env.TNT_GAME_URL || DEFAULT_URL, label: 'session', seconds: 0, once: false, island: false, settle: 10, timeout: 180 };
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
         if (a === '--once') opts.once = true;
+        else if (a === '--island') opts.island = true;
         else if (['--url', '--label', '--seconds', '--settle', '--timeout'].includes(a)) {
             if (i + 1 >= argv.length) throw new Error(`${a} needs a value.`);
             const v = argv[++i], k = a.slice(2);

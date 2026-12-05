@@ -41,6 +41,7 @@ npm run test:capture             # validates the recorder (needs Playwright's Ch
 ### Running capture and verify from Claude Code (no typing in the terminal)
 Both tools default to the test account URL (`https://s32-dk.ikariam.gameforge.com/`, override with `--url` or env `TNT_GAME_URL`). The login is kept in `capture/profile`, so after the first login only Ronny's click on Play is needed. Chromium opens on his screen; Claude Code must not try to type into the terminal.
 - `npm run verify:once [-- --settle 15 --timeout 240]`: waits up to `--timeout` seconds for the game (Ronny logs in / presses Play / closes the welcome dialog), waits `--settle` seconds, prints the state summary, then PASS/FAIL lines and `VERIFY OK` or `VERIFY FAILED`. Judge the result from the PASS/FAIL lines; the raw log goes to `capture/fixtures/verify-*.json`.
+- `npm run verify:once -- --island`: after the normal checks it loads island view and then city view by itself and checks the stored Town Hall of the current city survives (regression for the stray "-"). No clicking needed.
 - `npm run capture:timed -- --label <scenario> --seconds <n>`: waits for the game, snapshots, records for n seconds while Ronny does the scenario in the browser, snapshots again, saves and prints `CAPTURE OK`. One scenario per run; scenario names are in `docs/capture-prompts.md`.
 Tell Ronny in one line what to do in the browser (for example "press Play, close the welcome dialog, open the Town Hall within 90 seconds"), then run the command and report the PASS/FAIL result.
 

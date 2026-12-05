@@ -90,6 +90,30 @@ export function digest(sum) {
     return checks;
 }
 
+// Town Hall entries stored for the current own city (what the overview table reads). 0 means the table would show "-".
+const storedTownHall = () => { try { tnt.dataCollector.update(); const c = tnt.data.storage.city[tnt.get.city.id()]; return { id: tnt.get.city.id(), body: document.body.id, townHall: ((c && c.buildings && c.buildings.townHall) || []).length }; } catch (e) { return { error: String(e.message) }; } };
+
+// Regression: leaving city view for island view must not wipe the stored buildings of the city that was active.
+export async function islandScenario(context, settleSeconds) {
+    const checks = [];
+    const add = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
+    let page = await gamePage(context);
+    const read = async (label) => {
+        page = (await waitForGame(context, 60)) || page;
+        const r = await page.evaluate(storedTownHall).catch((e) => ({ error: String(e.message) }));
+        add(`stored Town Hall kept (${label})`, !r.error && r.townHall > 0, r.error || `city ${r.id}, view ${r.body}, entries ${r.townHall}`);
+    };
+    await read('start, city view');
+    for (const view of ['island', 'city']) {
+        const base = new URL(page.url());
+        base.search = `?view=${view}`;
+        try { await page.goto(base.href, { waitUntil: 'domcontentloaded' }); } catch { /* page reload while navigating */ }
+        await new Promise((r) => setTimeout(r, Math.max(settleSeconds, 8) * 1000));
+        await read(`after ${view} view`);
+    }
+    return checks;
+}
+
 async function main() {
     const terminal = createInterface({ input: process.stdin, output: process.stdout });
     const lines = terminal[Symbol.asyncIterator]();
@@ -125,6 +149,7 @@ async function main() {
             log.push({ t: Date.now(), summary: sum });
             console.log(JSON.stringify(sum, null, 1));
             const checks = digest(sum);
+            if (opts.island) checks.push(...await islandScenario(context, opts.settle));
             for (const c of checks) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.detail ? ' (' + c.detail + ')' : ''}`);
             const failed = checks.filter(c => !c.ok).length;
             console.log(failed ? `VERIFY FAILED: ${failed} of ${checks.length} checks` : `VERIFY OK: ${checks.length} checks`);
