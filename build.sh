@@ -22,16 +22,16 @@ escape_css() {
 if [ -f "${VERSION_FILE}" ]; then
   BASE_VERSION="$(tr -d ' \t\n\r' < "${VERSION_FILE}")"
 else
-  BASE_VERSION="$(jq -r '.version' "${PKG}")"
+  BASE_VERSION="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).version)' "${PKG}")"
 fi
 
 # Dev counter helpers
 get_dev_counter() {
-  jq -r '.devCounter // 0' "${PKG}"
+  node -e 'const value = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).devCounter; console.log(value == null || value === false ? 0 : value)' "${PKG}"
 }
 
 set_dev_counter() {
-  jq ".devCounter = $1" "${PKG}" > "${PKG}.tmp" && mv "${PKG}.tmp" "${PKG}"
+  node -e 'const fs = require("fs"); const pkg = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); pkg.devCounter = Number(process.argv[2]); console.log(JSON.stringify(pkg, null, 2))' "${PKG}" "$1" > "${PKG}.tmp" && mv "${PKG}.tmp" "${PKG}"
 }
 
 # Mode-specific version and name
@@ -58,15 +58,19 @@ DOWNLOAD_URL="${DOWNLOAD_URL:-${RAW_URL}}"
 UPDATE_URL="${UPDATE_URL:-${RAW_URL}}"
 
 # Userscript metadata from package.json
-US_NAMESPACE=$(jq -r '.userscript.namespace' "${PKG}")
-US_DESCRIPTION=$(jq -r '.description' "${PKG}")
-US_HOMEPAGE=$(jq -r '.homepage' "${PKG}")
-US_SUPPORT=$(jq -r '.bugs.url' "${PKG}")
+pkg_value() {
+  node -e 'const pkg = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); const value = process.argv[2].split(".").reduce((v, key) => v == null ? undefined : v[key], pkg); if (process.argv[3] === "array") { if (value != null) { if (!Array.isArray(value)) throw new TypeError("Expected an array"); for (const item of value) console.log(item); } } else console.log(value == null ? "null" : value)' "${PKG}" "$1" "${2:-}"
+}
 
-US_INCLUDE=$(jq -r '.userscript.include[]?' "${PKG}")
-US_EXCLUDE=$(jq -r '.userscript.exclude[]?' "${PKG}")
-US_REQUIRE=$(jq -r '.userscript.require[]?' "${PKG}")
-US_GRANT=$(jq -r '.userscript.grant[]?' "${PKG}")
+US_NAMESPACE=$(pkg_value userscript.namespace)
+US_DESCRIPTION=$(pkg_value description)
+US_HOMEPAGE=$(pkg_value homepage)
+US_SUPPORT=$(pkg_value bugs.url)
+
+US_INCLUDE=$(pkg_value userscript.include array)
+US_EXCLUDE=$(pkg_value userscript.exclude array)
+US_REQUIRE=$(pkg_value userscript.require array)
+US_GRANT=$(pkg_value userscript.grant array)
 
 # Write metadata header
 {

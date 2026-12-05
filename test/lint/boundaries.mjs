@@ -5,8 +5,8 @@
 // moves into the Ikariam module. New files start at zero.
 // Usage: node test/lint/boundaries.mjs            (check)
 //        node test/lint/boundaries.mjs --update   (lower the baseline after a cleanup)
-import fs from 'node:fs'; import path from 'node:path';
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const baselineFile = path.join(root, 'test/lint/boundaries-baseline.json');
 const patterns = [/(?<!tnt\.)\bikariam\b(?=\s*[.?\[])/g, /\bajax\.Responder\b/g, /\bajaxHandlerCall\b/g, /["'`]#js_[A-Za-z]/g];
 const files = [];

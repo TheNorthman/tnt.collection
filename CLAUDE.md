@@ -26,11 +26,13 @@ TNT Collection: a userscript (Tampermonkey) for the browser game Ikariam. Being 
 - `docs/architecture/`: `restructure-plan-v1.md` (progress notes at the end), `ikariam-event-vocabulary-v1.md` (event and getter spec), `capture-prompts.md`. Read the plan first when continuing the restructure. `docs/developer-readme.md` has more detail.
 
 ## Commands (PowerShell, run in the repo root)
+`npm test` needs Node and Git Bash/bash, not jq.
+
 ```powershell
 npm install                      # once
 npm test                         # equivalence check + unit tests
 npm run lint:boundaries          # game globals only under src/ikariam (ratchet, never increase)
-npm run build:dev                # dist build, bumps the dev counter (needs bash and jq)
+npm run build:dev                # dist build, bumps the dev counter (needs bash)
 npm run build:prod               # release build, resets the dev counter
 npm run verify:once              # hands-off verify (see below), PASS/FAIL lines, exit code 1 on failure
 npm run capture:timed -- --label town-hall --seconds 90      # hands-off capture of one scenario
@@ -55,4 +57,4 @@ Interactive flow (when Ronny runs it himself): Play twice, Enter, type a label, 
 - Foreign cities need a spy and cannot be recorded on the test account, so that collector stays legacy.
 
 ## Known open items
-Foreign-city domain, step 9 (remove legacy getters), plugins.json and plugin UI, step 11 release, military/fleet (parked), stale trade advisor selector. The `jq` `enabled=false` build quirk and old `wineSpending`/`scientistsUpkeep` typos are left unfixed on purpose.
+Foreign-city domain, step 9 (remove legacy getters), plugins.json and plugin UI, step 11 release, military/fleet (parked), stale trade advisor selector. The old `wineSpending`/`scientistsUpkeep` typos are left unfixed on purpose.

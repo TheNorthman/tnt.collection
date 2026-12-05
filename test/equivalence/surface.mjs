@@ -3,7 +3,7 @@
 // It evaluates the bundle in a stubbed sandbox (no game, no DOM), then walks the global `tnt`
 // object and the top-level constants and prints a canonical JSON of keys, primitive values
 // and function sources. Two bundles with the same output behave identically at load time
-// and expose identical code. Used to prove that pure file moves change nothing.
+// and expose identical code, apart from ignored host values. Used to prove that pure file moves change nothing.
 import fs from 'node:fs';
 import vm from 'node:vm';
 
@@ -48,6 +48,9 @@ const reprint = (src) => {
 const normFn = (src) => reprint(nameless(src)).replace(/(?<=[A-Za-z_$])\d+\b/g, '')
   .replace(/\n\s*var (\w+) = \1;/g, ''); // hoisting copy of a block-level function, printed by esbuild only for the unbundled form
 
+const isHostValue = (v) => v === console ||
+  (typeof v === 'function' && /\{\s*\[native code\]\s*\}$/.test(Function.prototype.toString.call(v)));
+
 function dump(v, seen = new Set(), depth = 0) {
   if (typeof v === 'function') return { fn: normFn(Function.prototype.toString.call(v)), keys: dumpKeys(v, seen, depth) };
   if (v === null || typeof v !== 'object') return { v: v === undefined ? '__undefined__' : v };
@@ -55,13 +58,13 @@ function dump(v, seen = new Set(), depth = 0) {
   seen.add(v);
   const out = {};
   for (const k of Object.keys(v).sort()) {
-    try { out[k] = dump(v[k], seen, depth + 1); } catch (e) { out[k] = { error: String(e.message) }; }
+    try { if (!isHostValue(v[k])) out[k] = dump(v[k], seen, depth + 1); } catch (e) { out[k] = { error: String(e.message) }; }
   }
   seen.delete(v);
-  return Array.isArray(v) ? { arr: Object.keys(v).map(k => out[k]) } : { obj: out };
+  return Array.isArray(v) ? { arr: Object.keys(v).filter(k => Object.prototype.hasOwnProperty.call(out, k)).map(k => out[k]) } : { obj: out };
 }
 function dumpKeys(fn, seen, depth) {
-  const ks = Object.keys(fn);
+  const ks = Object.keys(fn).filter(k => !isHostValue(fn[k]));
   if (!ks.length) return undefined;
   return Object.fromEntries(ks.sort().map(k => [k, dump(fn[k], seen, depth + 1)]));
 }
@@ -70,7 +73,11 @@ const names = ['tnt', 'tntConsole', 'TNT_BUILDING_DEFINITIONS', 'validBuildingTy
 const surface = { styles };
 for (const n of names) {
   try {
-    surface[n] = dump(vm.runInContext(`typeof ${n} === 'undefined' ? undefined : ${n}`, sandbox));
+    const value = vm.runInContext(`typeof ${n} === 'undefined' ? undefined : ${n}`, sandbox);
+    // The test entry exposes a shallow copy of the host console as tntConsole.
+    const consoleCopy = n === 'tntConsole' && value && typeof value === 'object' &&
+      Object.keys(value).length > 0 && Object.keys(value).every(k => value[k] === console[k]);
+    if (!isHostValue(value) && !consoleCopy) surface[n] = dump(value);
   } catch (e) { surface[n] = { error: String(e.message) }; }
 }
 process.stdout.write(JSON.stringify(surface, null, 1) + '\n');
