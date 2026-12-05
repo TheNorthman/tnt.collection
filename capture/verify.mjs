@@ -66,6 +66,14 @@ export const summaryInPage = () => {
             stored: (() => { try { tnt.dataCollector.update(); const c = tnt.data.storage.city[tnt.get.city.id()] || {}; const { wood, wine, marble, crystal, sulfur, population, citizens, max, resourceProduction, tradegoodProduction, name, cityLvl, cityIslandCoords, producedTradegood } = c; return { wood, wine, marble, crystal, sulfur, population, citizens, max, resourceProduction, tradegoodProduction, name, cityLvl, cityIslandCoords, producedTradegood, legacyCoords: tnt.get.city.coords(), legacyTradegood: tnt.get.city.tradegood() }; } catch (e) { return { error: String(e.message) }; } })(),
             buildingsCompare: (() => { try { const id = tnt.get.city.id(); const a = tnt.utils.scanAllBuildings(), b = tnt.utils.buildingsFromGetters(id); if (!b) return { getters: 'no fresh data' }; const norm = (x) => JSON.stringify(Object.keys(x.buildings).sort().map(k => [k, x.buildings[k].slice().sort((p, q) => Number(p.position) - Number(q.position)).map(e => [String(e.position), e.level, e.name, !!e.underConstruction, !!e.upgradable])]).concat([x.hasConstruction])); const same = norm(a) === norm(b); const brief = (x) => Object.entries(x.buildings).filter(([, v]) => v.length).map(([k, v]) => k + ':' + v.map(e => e.position + '/L' + e.level + (e.underConstruction ? '/C' : '') + (e.upgradable ? '/U' : '')).join(',')).join(' '); return same ? { same: true, buildings: brief(b) } : { same: false, scan: brief(a), getters: brief(b), scanConstruction: a.hasConstruction, gettersConstruction: b.hasConstruction }; } catch (e) { return { error: String(e.message) }; } })(),
             citiesCompare: (() => { try { const a = JSON.stringify(tnt.get.player.list.cities()); const m = ikariam.model.relatedCityData; const legacy = {}; for (const k in m) if (k.startsWith('city_')) legacy[k.slice(5)] = { name: m[k].name, coordinates: m[k].coords }; return { same: a === JSON.stringify(legacy), now: a }; } catch (e) { return { error: String(e.message) }; } })(),
+            replySync: (() => { try {
+                const o = tnt.ikariam.observer, id = tnt.ikariam.get.city.current()?.id, d = id ? o.cityData(id) : null;
+                const list = tnt.ikariam.get.city.list() || [];
+                const stored = tnt.data.storage.city || {};
+                const mismatched = list.filter(c => c.own && stored[c.id] && (stored[c.id].name !== c.name || String(stored[c.id].cityIslandCoords) !== String(c.coords.trim()))).map(c => c.id);
+                const c = id ? stored[id] : null;
+                return { cityId: id, ownIds: o.ownCityIds(), observedBuildings: d && d.buildings ? d.buildings.length : 0, storedBuildingTypes: c ? Object.keys(c.buildings || {}).filter(k => (c.buildings[k] || []).length).length : 0, listMismatch: mismatched, constructionEnd: c ? c.constructionEnd ?? null : null, isCapital: c ? c.isCapital ?? null : null };
+            } catch (e) { return { error: String(e.message) }; } })(),
             modules: (() => { try { return tnt.core.modules.list(); } catch (e) { return { error: String(e.message) }; } })(),
             probes: (globalThis.__tntProbes || []).splice(0),
             storage: (() => { try { const keys = Object.keys(localStorage).filter(k => k.startsWith('tnt')).sort(); const shape = tnt.core.store.loadLegacyShape(); const sizes = Object.fromEntries(keys.map(k => [k, localStorage.getItem(k).length])); return { keys, sizes, assembledCityIds: shape ? Object.keys(shape.city) : null, inMemoryCityIds: Object.keys(tnt.data.storage.city), settingsKeys: Object.keys(tnt.data.storage.settings).length, version: shape && shape.version }; } catch (e) { return { error: String(e.message) }; } })(),
@@ -86,6 +94,12 @@ export function digest(sum) {
     if (sum.buildingsCompare) add('buildings getters equal scan', sum.buildingsCompare.same || sum.buildingsCompare.getters === 'no fresh data', sum.buildingsCompare.error || (sum.buildingsCompare.same ? '' : 'differs'));
     if (sum.citiesCompare) add('city list equals legacy', sum.citiesCompare.same, sum.citiesCompare.error || '');
     for (const p of sum.probes || []) if (p.error || p.found === 0) add(`view tweak probe: ${p.view}`, false, p.error || 'element not found'); else if (p.view) add(`view tweak probe: ${p.view}`, true, p.note || '');
+    if (sum.replySync) {
+        const r = sum.replySync;
+        add('reply sync: buildings known from replies/page data (no scan needed)', !r.error && r.observedBuildings > 0, r.error || `${r.observedBuildings} observed, ${r.storedBuildingTypes} stored types`);
+        add('reply sync: stored city names/coords equal the dropdown list', !r.error && r.listMismatch.length === 0, r.error || (r.listMismatch.length ? `mismatch ${r.listMismatch}` : ''));
+        add('reply sync: current city is filed as own', !r.error && r.ownIds.includes(Number(r.cityId)), r.error || `own ids ${r.ownIds}`);
+    }
     add('events seen', (sum.events || []).length > 0, `${(sum.events || []).length} events`);
     return checks;
 }
