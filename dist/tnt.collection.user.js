@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.1
+// @version      3.0.0-dev.2
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1194,6 +1194,7 @@
 
   // src/ikariam/observer.js
   var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  var isOwnId = (id, cities) => Array.isArray(cities) && cities.some((c) => c.id === Number(id) && c.relationship === "ownCity");
   var clone = (v) => v === void 0 ? void 0 : JSON.parse(JSON.stringify(v));
   var deepFreeze = (o) => {
     if (o && typeof o === "object") {
@@ -1249,10 +1250,17 @@
         emit("parse.failed", { domain: "bootstrap" });
         return;
       }
-      applyData({ headerRaw: model.headerData ?? null, backgroundRaw: background && isIslandBackground(background) ? background : null, view: typeof view === "string" && view ? view : null, viewRefreshed: false, source: "bootstrap" });
+      applyData({ headerRaw: model.headerData ?? null, backgroundRaw: background && (isIslandBackground(background) || bootstrapCityOk(background, model.headerData)) ? background : null, view: typeof view === "string" && view ? view : null, viewRefreshed: false, source: "bootstrap" });
+    }
+    function bootstrapCityOk(bg, headerRaw) {
+      if (!bg || !Array.isArray(bg.position) || !headerRaw) return false;
+      try {
+        return isOwnId(Number(bg.id), normalizeHeader(headerRaw).cities);
+      } catch {
+        return false;
+      }
     }
     function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = "reply" }) {
-      var _a;
       const changed = [];
       const failed = [];
       const prev = { view: state.view, cityId: state.cityId };
@@ -1300,18 +1308,21 @@
         if (infoChanged) changed.push("cityInfo");
       }
       const islandChanged = island ? commit("island", island) : false;
-      if (state.cityId !== null && header?.isOwnCity !== false) {
-        const slot = byCity[_a = state.cityId] || (byCity[_a] = { observedAt: {} });
-        const t = now();
-        if (header) for (const d of ["resources", "capacity", "production"]) {
+      const t = now();
+      const slotFor = (id2) => byCity[id2] || (byCity[id2] = { observedAt: {} });
+      const headerId = header ? header.selectedCityId ?? state.cityId : null;
+      if (header && headerId !== null && header.isOwnCity !== false && (header.cities === null || header.cities === void 0 || isOwnId(headerId, header.cities) || header.selectedCityId === null)) {
+        const slot = slotFor(headerId);
+        for (const d of ["resources", "capacity", "production"]) {
           slot[d] = clone(header[d]);
           slot.observedAt[d] = t;
         }
-        if (background) {
-          slot.buildings = clone(background.buildings);
-          slot.cityInfo = clone(background.city);
-          slot.observedAt.buildings = slot.observedAt.cityInfo = t;
-        }
+      }
+      if (background && background.city.id !== null && isOwnId(background.city.id, state.cities)) {
+        const slot = slotFor(background.city.id);
+        slot.buildings = clone(background.buildings);
+        slot.cityInfo = clone(background.city);
+        slot.observedAt.buildings = slot.observedAt.cityInfo = t;
       }
       failed.forEach((domain) => emit("parse.failed", { domain }));
       const firstReady = !ready && state.player !== null && state.cityInfo !== null && state.resources !== null && failed.length === 0;
@@ -2019,6 +2030,11 @@
             tnt.dataCollector.show();
           });
           guard("tnt.all", () => tnt.all());
+        } else if (e.payload.parts.includes("background")) {
+          guard("collect", () => {
+            tnt.dataCollector.update();
+            tnt.dataCollector.show();
+          });
         }
         if (e.payload.parts.includes("background")) {
           tnt.core.notification.check();
@@ -2193,9 +2209,11 @@
       if (!currentCityId || currentCityId === "undefined") {
         return;
       }
-      const isOwnCity = tnt.is.ownCity();
+      const cur = tnt.ikariam.get.city.current();
+      const isOwnCity = cur?.own === true || tnt.is.ownCity();
       if (isOwnCity) {
         this.collectOwnCityData(currentCityId);
+        this.syncCityList();
       } else {
         this.collectForeignCityData(currentCityId);
       }
@@ -2241,15 +2259,49 @@
         lastUpdate: Date.now(),
         isOwn: true
       };
-      if ($("body").attr("id") === "city") {
-        const buildingData = tnt.utils.buildingsFromGetters(currentCityId) || tnt.utils.scanAllBuildings();
-        cityData.buildings = buildingData.buildings;
-        cityData.hasConstruction = buildingData.hasConstruction;
+      const fromReply = tnt.utils.buildingsFromGetters(currentCityId);
+      if (fromReply) {
+        cityData.buildings = fromReply.buildings;
+        cityData.hasConstruction = fromReply.hasConstruction;
+      } else if ($("body").attr("id") === "city") {
+        const scanned = tnt.utils.scanAllBuildings();
+        cityData.buildings = scanned.buildings;
+        cityData.hasConstruction = scanned.hasConstruction;
       } else {
         cityData.hasConstruction = prev.hasConstruction || false;
       }
+      const known = (v) => v !== null && v !== void 0;
+      if (info) {
+        if (known(info.isCapital)) cityData.isCapital = info.isCapital;
+        if (known(info.islandId)) cityData.islandId = info.islandId;
+        if (known(info.underConstruction)) {
+          const building = info.underConstruction >= 0 && known(info.upgradeEnd) && info.upgradeEnd > 0;
+          cityData.constructionEnd = building ? info.upgradeEnd * 1e3 : null;
+        }
+      }
       tnt.data.storage.city[currentCityId] = cityData;
       tnt.core.storage.save();
+    },
+    // The header's city dropdown names every own city (name, coordinates, trade good), so a city that is not the current
+    // one can be kept up to date from any reply. Only cities that already have a stored record are touched.
+    syncCityList() {
+      const list = tnt.ikariam.get.city.list() || [];
+      let changed = false;
+      for (const c of list) {
+        if (!c.own) continue;
+        const rec = tnt.data.storage.city[c.id];
+        if (!rec) continue;
+        const next = {
+          name: c.name ?? rec.name,
+          cityIslandCoords: c.coords ? c.coords.trim() : rec.cityIslandCoords,
+          producedTradegood: c.tradegood !== null && c.tradegood !== void 0 ? c.tradegood : rec.producedTradegood
+        };
+        for (const k of Object.keys(next)) if (rec[k] !== next[k]) {
+          rec[k] = next[k];
+          changed = true;
+        }
+      }
+      if (changed) tnt.core.storage.save();
     },
     collectForeignCityData(currentCityId) {
       const hasSpyAccess = $(".spy_warning").length > 0 || $("#js_spiesInsideText").length > 0;
