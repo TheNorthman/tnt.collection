@@ -6,6 +6,8 @@
 import { normalizeHeader, normalizeBackground, normalizeIsland, isIslandBackground } from './normalize.js';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// own city = the dropdown list marks the id as ownCity
+const isOwnId = (id, cities) => Array.isArray(cities) && cities.some(c => c.id === Number(id) && c.relationship === 'ownCity');
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const deepFreeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(deepFreeze); Object.freeze(o); } return o; };
 
@@ -50,10 +52,17 @@ export function createObserver({ bus, now = () => Date.now() }) {
     }
 
     // bootstrap(model): first-load read from ikariam.model, which never passes through the responder
-    // backgroundData (optional): only an island background is accepted here (page data of the island view); city pages are not read this way yet.
+    // backgroundData (optional): the page data of the island view, or of a city page when it names an own city (the header's
+    // dropdown list must say ownCity); a foreign city page is ignored here.
     function bootstrap(model, { view = null, background = null } = {}) {
         if (!model || typeof model !== 'object') { emit('parse.failed', { domain: 'bootstrap' }); return; }
-        applyData({ headerRaw: model.headerData ?? null, backgroundRaw: background && isIslandBackground(background) ? background : null, view: typeof view === 'string' && view ? view : null, viewRefreshed: false, source: 'bootstrap' });
+        applyData({ headerRaw: model.headerData ?? null, backgroundRaw: background && (isIslandBackground(background) || bootstrapCityOk(background, model.headerData)) ? background : null, view: typeof view === 'string' && view ? view : null, viewRefreshed: false, source: 'bootstrap' });
+    }
+
+    // A city-shaped page background is only trusted at first load when the model's own city list marks that id as ownCity.
+    function bootstrapCityOk(bg, headerRaw) {
+        if (!bg || !Array.isArray(bg.position) || !headerRaw) return false;
+        try { return isOwnId(Number(bg.id), normalizeHeader(headerRaw).cities); } catch { return false; }
     }
 
     function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = 'reply' }) {
@@ -95,11 +104,20 @@ export function createObserver({ bus, now = () => Date.now() }) {
         const islandChanged = island ? commit('island', island) : false;
 
         // Remember the data per own city, so getters can answer for a city that is not the current one (marked stale).
-        if (state.cityId !== null && header?.isOwnCity !== false) {
-            const slot = (byCity[state.cityId] ||= { observedAt: {} });
-            const t = now();
-            if (header) for (const d of ['resources', 'capacity', 'production']) { slot[d] = clone(header[d]); slot.observedAt[d] = t; }
-            if (background) { slot.buildings = clone(background.buildings); slot.cityInfo = clone(background.city); slot.observedAt.buildings = slot.observedAt.cityInfo = t; }
+        // Each part is filed under the id it describes: the header under the city it was sent for (the dropdown selection),
+        // the background under the id inside it. A part is kept only for an own city: the header says so itself, and a
+        // background must name a city the dropdown list marks as ownCity. A reply without that proof (a foreign city page,
+        // or a header-less reply before the list is known) is never filed, so it can not overwrite an own city's record.
+        const t = now();
+        const slotFor = (id) => (byCity[id] ||= { observedAt: {} });
+        const headerId = header ? (header.selectedCityId ?? state.cityId) : null;
+        if (header && headerId !== null && header.isOwnCity !== false && (header.cities === null || header.cities === undefined || isOwnId(headerId, header.cities) || header.selectedCityId === null)) {
+            const slot = slotFor(headerId);
+            for (const d of ['resources', 'capacity', 'production']) { slot[d] = clone(header[d]); slot.observedAt[d] = t; }
+        }
+        if (background && background.city.id !== null && isOwnId(background.city.id, state.cities)) {
+            const slot = slotFor(background.city.id);
+            slot.buildings = clone(background.buildings); slot.cityInfo = clone(background.city); slot.observedAt.buildings = slot.observedAt.cityInfo = t;
         }
 
         // ---- then emit, in the documented order ----

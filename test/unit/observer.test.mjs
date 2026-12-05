@@ -188,7 +188,31 @@ test('bootstrap reads island page data but ignores a city-shaped background', ()
   assert.equal(r.obs.snapshot().island.id, 5691);
   assert.equal(r.obs.snapshot().buildings, null);
   r = rig();
-  r.obs.bootstrap({ headerData: header() }, { view: 'city', background: background() });
+  r.obs.bootstrap({ headerData: header() }, { view: 'city', background: background({ id: 999 }) });   // 999 is not in the own list
   assert.equal(r.obs.snapshot().island, null);
   assert.equal(r.obs.snapshot().cityInfo, null);
+});
+
+test('bootstrap reads the city page background when it names an own city', () => {
+  const r = rig();
+  r.obs.bootstrap({ headerData: header() }, { view: 'city', background: background() });
+  const s = r.obs.snapshot();
+  assert.equal(s.cityInfo.id, 554);
+  assert.equal(s.buildings.length, 2);
+  assert.equal(r.obs.cityData(554).buildings.length, 2);
+  assert.ok(r.obs.isReady());
+});
+
+test('a header-less background is filed under its own id, and only when that city is known to be own', () => {
+  const { obs } = rig();
+  obs.observe(reply());                                                   // learns the list: 554 is own
+  const before = obs.cityData(554).resources;
+  const lvl = (n) => background({ position: [{ buildingId: 0, name: 'Town Hall', level: n, isBusy: false, canUpgrade: true, isMaxLevel: false, building: 'townHall', groundId: 0 }] });
+  obs.observe([['updateBackgroundData', lvl(4)]]);                         // own city, no header: buildings refresh, resources stay
+  assert.equal(obs.cityData(554).buildings[0].level, 4);
+  assert.deepEqual(obs.cityData(554).resources, before);
+  obs.observe([['updateBackgroundData', background({ id: 445, name: 'Far', position: [] })]]);   // foreign city, no header: never filed
+  assert.equal(obs.cityData(445), null);
+  assert.equal(obs.cityData(554).buildings[0].level, 4);
+  assert.deepEqual(obs.ownCityIds(), [554]);
 });

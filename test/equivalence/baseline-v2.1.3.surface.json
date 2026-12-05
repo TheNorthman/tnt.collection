@@ -681,7 +681,7 @@
      "observer": {
       "obj": {
        "bootstrap": {
-        "fn": "o = { f(model, { view = null, background = null } = {}) {\n  if (!model || typeof model !== \"object\") {\n    emit(\"parse.failed\", { domain: \"bootstrap\" });\n    return;\n  }\n  applyData({ headerRaw: model.headerData ?? null, backgroundRaw: background && isIslandBackground(background) ? background : null, view: typeof view === \"string\" && view ? view : null, viewRefreshed: false, source: \"bootstrap\" });\n} };"
+        "fn": "o = { f(model, { view = null, background = null } = {}) {\n  if (!model || typeof model !== \"object\") {\n    emit(\"parse.failed\", { domain: \"bootstrap\" });\n    return;\n  }\n  applyData({ headerRaw: model.headerData ?? null, backgroundRaw: background && (isIslandBackground(background) || bootstrapCityOk(background, model.headerData)) ? background : null, view: typeof view === \"string\" && view ? view : null, viewRefreshed: false, source: \"bootstrap\" });\n} };"
        },
        "cityData": {
         "fn": "o = (id) => byCity[id] ? deepFreeze(clone(byCity[id])) : null;"
