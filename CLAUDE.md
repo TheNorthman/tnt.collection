@@ -7,7 +7,7 @@ TNT Collection: a userscript (Tampermonkey) for the browser game Ikariam. Being 
 - **Branch:** make changes and push only to `claude.ai`. Never push or merge to `main`, `dev` or `copilot`. No merge to `main`, tag or release without Ronny's explicit go.
 - **Test account only** (server s32-dk, city Bangkok, id 554, single city) for `capture` and `verify`. Never touch Ronny's two main accounts; they run the old script in Chrome.
 - Fixtures and the capture profile contain account data. Keep them out of git (`capture/fixtures`, `capture/profile`, `docs/ikariam-files/`, `.github/` are git-ignored on purpose).
-- Keep `npm test` green. Regenerate the equivalence baseline (`bash test/equivalence/check.sh --update`) only for intended changes, and review the diff.
+- Keep `npm test` green. Regenerate the equivalence baseline (`node test/equivalence/check.mjs --update`) only for intended changes, and review the diff.
 
 ## How Ronny wants to work
 - One next step at a time, in plain words, then wait. He gets overwhelmed by lists.
@@ -26,13 +26,13 @@ TNT Collection: a userscript (Tampermonkey) for the browser game Ikariam. Being 
 - `docs/architecture/`: `restructure-plan-v1.md` (progress notes at the end), `ikariam-event-vocabulary-v1.md` (event and getter spec), `capture-prompts.md`. Read the plan first when continuing the restructure. `docs/developer-readme.md` has more detail.
 
 ## Commands (PowerShell, run in the repo root)
-`npm test` needs Node and Git Bash/bash, not jq.
+`npm test` and the builds need Node, not bash or jq.
 
 ```powershell
 npm install                      # once
 npm test                         # equivalence check + unit tests
 npm run lint:boundaries          # game globals only under src/ikariam (ratchet, never increase)
-npm run build:dev                # dist build, bumps the dev counter (needs bash)
+npm run build:dev                # dist build, bumps the dev counter
 npm run build:prod               # release build, resets the dev counter
 npm run verify:once              # hands-off verify (see below), PASS/FAIL lines, exit code 1 on failure
 npm run capture:timed -- --label town-hall --seconds 90      # hands-off capture of one scenario

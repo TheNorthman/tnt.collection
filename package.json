@@ -20,9 +20,9 @@
   "scripts": {
     "capture": "node capture/record.mjs",
     "test:capture": "node --test capture/record.test.mjs capture/verify.test.mjs",
-    "build:dev": "bash ./build.sh dev",
-    "build:prod": "bash ./build.sh prod",
-    "test": "bash test/equivalence/check.sh && npm run test:unit",
+    "build:dev": "node build.mjs dev",
+    "build:prod": "node build.mjs prod",
+    "test": "node test/equivalence/check.mjs && npm run test:unit",
     "lint:boundaries": "node test/lint/boundaries.mjs",
     "test:unit": "node --test \"test/unit/*.test.mjs\"",
     "verify": "node capture/verify.mjs",

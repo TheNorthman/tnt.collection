@@ -4,7 +4,7 @@ End-user documentation is in `README.md`. The architecture and the restructure p
 
 ## Source layout (restructure step 1)
 
-`src/` is split by layer. Everything still shares the global `tnt` object. The sources are ES modules: `src/main.js` lists them in load order and `build.sh` bundles it with esbuild into one userscript (header and CSS are added by the script). Run `npm install` once first.
+`src/` is split by layer. Everything still shares the global `tnt` object. The sources are ES modules: `src/main.js` lists them in load order and `build.mjs` bundles it with esbuild into one userscript (header and CSS are added by the script). Run `npm install` once first.
 
 | Folder | Layer | Contents |
 |---|---|---|
@@ -19,13 +19,12 @@ Files with `legacy-` in the name are scheduled to be replaced by the new Ikariam
 
 ## Build
 
-- `npm run build:dev` / `npm run build:prod` (needs `bash` and `jq`).
-- The bundle order is the `order` of each entry in `package.json` `modules`; an entry's `js` list fixes the file order, otherwise `*.js` in the folder are used alphabetically. CSS from all folders is added at the end.
-- Known issue: `modules.<x>.<mode>.enabled = false` has no effect today (`jq` treats `false // true` as `true`), so `core/debug` is always in the bundle. Not changed yet because it would change behavior.
+- `npm run build:dev` / `npm run build:prod` need Node, not bash or jq.
+- `src/main.js` fixes the module load order. CSS from all folders is added at the end in path order.
 
 ## Tests
 
-`npm test` builds the prod bundle into a temp folder, loads it in a stubbed sandbox and compares its code surface (every function's source, constants, CSS) with `test/equivalence/baseline-v2.1.3.surface.json`. Use it after pure file moves. After an intentional change run `bash test/equivalence/check.sh --update` and review the baseline diff.
+`npm test` builds the prod bundle into a temp folder without modifying `package.json`, loads it in a stubbed sandbox and compares its code surface (function sources, constants, CSS) with `test/equivalence/baseline-v2.1.3.surface.json`, then runs the unit tests. Use it after pure file moves. After an intentional change run `node test/equivalence/check.mjs --update` and review the baseline diff.
 
 `npm run lint:boundaries` counts references to game globals (`ikariam`, `ajax.Responder`, `ajaxHandlerCall`, `#js_*` ids) outside `src/ikariam/` and compares them with `test/lint/boundaries-baseline.json`. It is a ratchet: a file may never have more references than its baseline, new files start at zero, and the baseline only goes down as code moves into the Ikariam module (`--update` after a cleanup). Current debt: 53 references in 5 files, mostly `layoutKeeper` and `tableBuilder`.
 
