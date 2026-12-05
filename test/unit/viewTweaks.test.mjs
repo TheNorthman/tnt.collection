@@ -47,7 +47,7 @@ test('city.refreshed with a header collects data and runs tnt.all; background pa
   bus.emit('ikariam:city.refreshed', { cityId: 1, parts: ['header', 'background'] }, 'ikariam');
   assert.deepEqual(take(), ['notify', 'collect', 'show', 'tnt.all', 'notify', 'ui']);
   bus.emit('ikariam:city.refreshed', { cityId: 1, parts: ['background'] }, 'ikariam');
-  assert.deepEqual(take(), ['notify', 'ui']);
+  assert.deepEqual(take(), ['collect', 'show', 'notify', 'ui']);     // a header-less reply still updates the stored city
 });
 
 test('a failing handler is contained and the rest still runs', () => {

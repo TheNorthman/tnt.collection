@@ -94,6 +94,9 @@ export const viewTweaksModule = {
                 tnt.core.notification.check();
                 guard('collect', () => { tnt.dataCollector.update(); tnt.dataCollector.show(); });
                 guard('tnt.all', () => tnt.all());
+            } else if (e.payload.parts.includes('background')) {
+                // A reply with only the city background (no header) still carries the buildings and construction state
+                guard('collect', () => { tnt.dataCollector.update(); tnt.dataCollector.show(); });
             }
             if (e.payload.parts.includes('background')) {
                 tnt.core.notification.check();
