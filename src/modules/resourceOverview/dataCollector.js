@@ -47,7 +47,8 @@ tnt.dataCollector = {
         const cityData = {
             ...prev,
             name: pick(info?.name ?? listed?.name, () => tnt.get.city.name(currentCityId)),
-            buildings: {},
+            // keep stored buildings: they are only rescanned in city view (island/world view must not wipe them)
+            buildings: prev.buildings || {},
             // coordinates: the dropdown list has "[12:97] " (the old DOM read gave the same text); trade good from the list
             cityIslandCoords: pick(listed?.coords?.trim(), () => tnt.get.city.coords()),
             producedTradegood: parseInt(pick(listed?.tradegood, () => tnt.get.city.tradegood())),
