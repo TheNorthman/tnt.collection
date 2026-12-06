@@ -11,18 +11,15 @@ function switchToCity(cityId) {
         // Try multiple methods to switch cities
         let switchSuccess = false;
 
-        // Method 0: the same ajax call Ikariam's own city dropdown makes (recorded 2026-12-06): the page updates in
-        // place, open dialogs stay open. The game adds actionRequest and ajax=1 itself.
+        // Method 0: click the city in Ikariam's own dropdown list, so the game itself makes its switch call (page and
+        // open dialogs update in place). A hand-built updateGlobalData call does NOT switch: ajaxHandlerCall fills in
+        // currentCityId with the current city and the server answers for that one.
         try {
-            if (typeof ajaxHandlerCall === 'function') {
-                const w = typeof window !== 'undefined' ? window : {};
-                const px = (v, d) => `${Math.round(Number(v) || d)}px`;
-                const view = (typeof ikariam !== 'undefined' && ikariam.backgroundView && ikariam.backgroundView.id) || 'city';
-                const q = `?view=updateGlobalData&cityId=${cityId}&currentCityId=${cityId}&oldBackgroundView=${view}`
-                    + `&containerWidth=${px(w.innerWidth, 1280)}&containerHeight=${px(w.innerHeight, 720)}`
-                    + `&worldviewWidth=${px(w.innerWidth, 1280)}&worldviewHeight=${px(w.innerHeight, 720)}`
-                    + `&backgroundView=${view}`;
-                ajaxHandlerCall(q);
+            const li = (typeof document !== 'undefined')
+                && document.querySelector(`#dropDown_js_citySelectContainer li[selectvalue="${cityId}"]`);
+            if (li) {
+                li.click();
+                if (typeof $ === 'function') $(li).trigger('click');
                 return true;
             }
         } catch (e) {

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.9
+// @version      3.0.0-dev.10
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1873,12 +1873,10 @@
   function switchToCity(cityId) {
     let switchSuccess = false;
     try {
-      if (typeof ajaxHandlerCall === "function") {
-        const w = typeof window !== "undefined" ? window : {};
-        const px = (v, d) => `${Math.round(Number(v) || d)}px`;
-        const view = typeof ikariam !== "undefined" && ikariam.backgroundView && ikariam.backgroundView.id || "city";
-        const q = `?view=updateGlobalData&cityId=${cityId}&currentCityId=${cityId}&oldBackgroundView=${view}&containerWidth=${px(w.innerWidth, 1280)}&containerHeight=${px(w.innerHeight, 720)}&worldviewWidth=${px(w.innerWidth, 1280)}&worldviewHeight=${px(w.innerHeight, 720)}&backgroundView=${view}`;
-        ajaxHandlerCall(q);
+      const li = typeof document !== "undefined" && document.querySelector(`#dropDown_js_citySelectContainer li[selectvalue="${cityId}"]`);
+      if (li) {
+        li.click();
+        if (typeof $ === "function") $(li).trigger("click");
         return true;
       }
     } catch (e) {

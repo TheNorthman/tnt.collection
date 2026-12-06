@@ -13,7 +13,7 @@ test('switchTo uses the game call first and reports it', () => {
   globalThis.ajaxHandlerCall = (u) => calls.push(u);
   assert.equal(tnt.ikariam.do.city.switchTo('554'), true);
   assert.equal(calls.length, 1);
-  assert.match(calls[0], /^\?view=updateGlobalData&cityId=554&currentCityId=554&oldBackgroundView=city&/);
+  assert.equal(calls[0], '?view=city&cityId=554');
   assert.deepEqual(names.at(-1), ['command.issued', { command: 'city.switchTo', cityId: 554 }]);
 });
 
@@ -37,4 +37,16 @@ test('falls back to the dropdown, and a total failure is reported, not thrown', 
   globalThis.window = { location: { href: 'https://x/?view=city' } };
   globalThis.URL = URL;
   assert.doesNotThrow(() => tnt.ikariam.do.city.switchTo(7));
+});
+
+test('clicks the game dropdown entry when it exists', () => {
+  const calls = [];
+  let clicked = 0;
+  globalThis.ajaxHandlerCall = (u) => calls.push(u);
+  globalThis.document = { querySelector: (sel) => (sel.includes('selectvalue="554"') ? { click() { clicked++; } } : null) };
+  delete globalThis.$;
+  assert.equal(tnt.ikariam.do.city.switchTo(554), true);
+  assert.equal(clicked, 1);
+  assert.deepEqual(calls, []);
+  delete globalThis.document;
 });
