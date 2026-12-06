@@ -149,6 +149,7 @@ export async function createRecorder(context, fixturesDir) {
         failed = true;
         console.error(`Capture failed: ${redactText(error.message)}`);
     };
+    const SKIPPED = Symbol('skipped');
     function enqueue(kind, currentLabel, produce) {
         const number = ++counter;
         const ts = new Date().toISOString();
@@ -156,7 +157,9 @@ export async function createRecorder(context, fixturesDir) {
         const file = `${String(number).padStart(3, '0')}-${safeLabel}${kind === 'model' ? '.model' : ''}.json`;
         // Read bodies and models immediately; a slow response must not delay other snapshots.
         const job = Promise.resolve().then(async () => {
-            const data = redact(await produce());
+            const produced = await produce();
+            if (produced === SKIPPED) return;
+            const data = redact(produced);
             await writeFile(path.join(fixturesDir, file), `${JSON.stringify(data, null, 2)}\n`, { flag: 'wx' });
             index.push({ counter: number, label: currentLabel, file, ts, kind });
         });
@@ -188,7 +191,14 @@ export async function createRecorder(context, fixturesDir) {
         if (!pageUrl || host !== new URL(pageUrl).host || hostname.startsWith('lobby.')) return;
         // Reserve both label and sequence number before the body finishes loading.
         enqueue('response', label, async () => {
-            const text = await response.text();
+            let text;
+            try {
+                text = await response.text();
+            } catch (error) {
+                // The body is gone when the page navigated away (e.g. a view switch reloads the page): not an error.
+                if (/No resource with given identifier|navigated away|Target closed/i.test(String(error?.message))) return SKIPPED;
+                throw error;
+            }
             let body = text;
             try {
                 body = JSON.parse(text);
