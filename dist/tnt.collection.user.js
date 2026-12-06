@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.10
+// @version      3.0.0-dev.11
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1873,10 +1873,9 @@
   function switchToCity(cityId) {
     let switchSuccess = false;
     try {
-      const li = typeof document !== "undefined" && document.querySelector(`#dropDown_js_citySelectContainer li[selectvalue="${cityId}"]`);
-      if (li) {
-        li.click();
-        if (typeof $ === "function") $(li).trigger("click");
+      if (typeof ajaxHandlerCall === "function") {
+        const view = typeof ikariam !== "undefined" && ikariam.backgroundView && ikariam.backgroundView.id || "city";
+        ajaxHandlerCall(`?action=header&function=changeCurrentCity&oldView=${view}&cityId=${cityId}&islandX=0&islandY=0&backgroundView=${view}`);
         return true;
       }
     } catch (e) {

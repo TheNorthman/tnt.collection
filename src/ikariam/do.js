@@ -11,15 +11,14 @@ function switchToCity(cityId) {
         // Try multiple methods to switch cities
         let switchSuccess = false;
 
-        // Method 0: click the city in Ikariam's own dropdown list, so the game itself makes its switch call (page and
-        // open dialogs update in place). A hand-built updateGlobalData call does NOT switch: ajaxHandlerCall fills in
-        // currentCityId with the current city and the server answers for that one.
+        // Method 0: the call Ikariam's own city dropdown makes (recorded 2026-12-07):
+        // action=header&function=changeCurrentCity&cityId=<target>&oldView=<view>&islandX=0&islandY=0&backgroundView=<view>.
+        // ajaxHandlerCall adds actionRequest, currentCityId (the city we are in), templateView and ajax=1 itself,
+        // so the page and open dialogs update in place.
         try {
-            const li = (typeof document !== 'undefined')
-                && document.querySelector(`#dropDown_js_citySelectContainer li[selectvalue="${cityId}"]`);
-            if (li) {
-                li.click();
-                if (typeof $ === 'function') $(li).trigger('click');
+            if (typeof ajaxHandlerCall === 'function') {
+                const view = (typeof ikariam !== 'undefined' && ikariam.backgroundView && ikariam.backgroundView.id) || 'city';
+                ajaxHandlerCall(`?action=header&function=changeCurrentCity&oldView=${view}&cityId=${cityId}&islandX=0&islandY=0&backgroundView=${view}`);
                 return true;
             }
         } catch (e) {
