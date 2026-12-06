@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.11
+// @version      3.0.0-dev.12
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3069,6 +3069,8 @@
     isActive: false,
     startCityId: null,
     visitedCities: [],
+    awaiting: null,
+    listening: false,
     start() {
       this.startCityId = tnt.get.city.id();
       if (!this.startCityId) {
@@ -3099,12 +3101,35 @@
         this.visitedCities.push(cityId);
         tnt.settings.set("citySwitcherVisited", this.visitedCities);
       }
-      return tnt.ikariam.do.city.switchTo(cityId);
+      this.listen();
+      this.awaiting = String(cityId);
+      const started = tnt.ikariam.do.city.switchTo(cityId);
+      const target = this.awaiting;
+      setTimeout(() => {
+        if (this.awaiting === target && this.isActive) {
+          this.awaiting = null;
+          this.nextCity();
+        }
+      }, 1e4);
+      return started;
+    },
+    listen() {
+      if (this.listening) return;
+      this.listening = true;
+      tnt.core.bus.on("ikariam:city.changed", (e) => {
+        if (!this.isActive || this.awaiting === null) return;
+        if (String(e.payload.cityId) !== this.awaiting) return;
+        this.awaiting = null;
+        setTimeout(() => {
+          if (this.isActive) this.nextCity();
+        }, 1200);
+      });
     },
     // Switch back to the starting city and update the states. Before resuming normal visual state
     end() {
-      this.switchToCity(this.startCityId);
       this.isActive = false;
+      this.awaiting = null;
+      tnt.ikariam.do.city.switchTo(this.startCityId);
       tnt.settings.set("citySwitcherActive", false);
       this.restoreNormalVisualState();
     },

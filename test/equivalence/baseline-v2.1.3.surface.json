@@ -12,13 +12,22 @@
    },
    "citySwitcher": {
     "obj": {
+     "awaiting": {
+      "v": null
+     },
      "checkAndContinue": {
       "fn": "o = { f() {\n  const isActive = tnt.settings.get(\"citySwitcherActive\", false);\n  if (isActive) {\n    const visitedCities = tnt.settings.get(\"citySwitcherVisited\", []);\n    if (visitedCities.length > 1) {\n      this.isActive = true;\n      this.startCityId = tnt.settings.get(\"citySwitcherStartCity\");\n      this.visitedCities = visitedCities;\n      this.updateVisualProgress();\n      setTimeout(() => {\n        this.nextCity();\n      }, 100);\n    } else {\n      this.isActive = false;\n      tnt.settings.set(\"citySwitcherActive\", false);\n      this.restoreNormalVisualState();\n    }\n  }\n} };"
      },
      "end": {
-      "fn": "o = { f() {\n  this.switchToCity(this.startCityId);\n  this.isActive = false;\n  tnt.settings.set(\"citySwitcherActive\", false);\n  this.restoreNormalVisualState();\n} };"
+      "fn": "o = { f() {\n  this.isActive = false;\n  this.awaiting = null;\n  tnt.ikariam.do.city.switchTo(this.startCityId);\n  tnt.settings.set(\"citySwitcherActive\", false);\n  this.restoreNormalVisualState();\n} };"
      },
      "isActive": {
+      "v": false
+     },
+     "listen": {
+      "fn": "o = { f() {\n  if (this.listening) return;\n  this.listening = true;\n  tnt.core.bus.on(\"ikariam:city.changed\", (e) => {\n    if (!this.isActive || this.awaiting === null) return;\n    if (String(e.payload.cityId) !== this.awaiting) return;\n    this.awaiting = null;\n    setTimeout(() => {\n      if (this.isActive) this.nextCity();\n    }, 1200);\n  });\n} };"
+     },
+     "listening": {
       "v": false
      },
      "nextCity": {
@@ -34,7 +43,7 @@
       "v": null
      },
      "switchToCity": {
-      "fn": "o = { f(cityId) {\n  if (!this.visitedCities.includes(cityId)) {\n    this.visitedCities.push(cityId);\n    tnt.settings.set(\"citySwitcherVisited\", this.visitedCities);\n  }\n  return tnt.ikariam.do.city.switchTo(cityId);\n} };"
+      "fn": "o = { f(cityId) {\n  if (!this.visitedCities.includes(cityId)) {\n    this.visitedCities.push(cityId);\n    tnt.settings.set(\"citySwitcherVisited\", this.visitedCities);\n  }\n  this.listen();\n  this.awaiting = String(cityId);\n  const started = tnt.ikariam.do.city.switchTo(cityId);\n  const target = this.awaiting;\n  setTimeout(() => {\n    if (this.awaiting === target && this.isActive) {\n      this.awaiting = null;\n      this.nextCity();\n    }\n  }, 1e);\n  return started;\n} };"
      },
      "updateVisualProgress": {
       "fn": "o = { f() {\n  if ($(\"#tnt_info_resources\").is(\":visible\") && $(\"body\").attr(\"id\") === \"city\") {\n    const resourceTable = tnt.tableBuilder.buildTable(\"resources\");\n    $(\"#tnt_info_resources_content\").html(resourceTable);\n    const buildingTable = tnt.tableBuilder.buildTable(\"buildings\");\n    $(\"#tnt_info_buildings_content\").html(buildingTable);\n  }\n} };"
