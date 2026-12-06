@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.4
+// @version      3.0.0-dev.5
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -329,6 +329,8 @@
       foreign: {},
       // NEW STRUCTURE: Cities with spies (subset of foreign)
       spy: {},
+      // Islands by coordinates ("x:y"): mine levels shared by every city on the island
+      island: {},
       // NEW STRUCTURE: Avatar/player data
       avatar: {
         ambrosia: 0,
@@ -940,13 +942,14 @@
         city: ik.city || {},
         foreign: ik.foreign || {},
         spy: ik.spy || {},
-        avatar: ik.avatar || {}
+        avatar: ik.avatar || {},
+        ...ik.island ? { island: ik.island } : {}
       };
     }
     function saveLegacyShape(obj) {
-      const { version, settings, city, foreign, spy, avatar, ...rest } = obj || {};
+      const { version, settings, city, foreign, spy, avatar, island, ...rest } = obj || {};
       const core = ns("core").all();
-      return ns("settings").replace(settings || {}) && ns("ikariam").replace({ city: city || {}, foreign: foreign || {}, spy: spy || {}, avatar: avatar || {} }) && ns("core").replace({ ...core, schema: SCHEMA, version: version ?? core.version ?? null, legacyExtra: rest });
+      return ns("settings").replace(settings || {}) && ns("ikariam").replace({ city: city || {}, foreign: foreign || {}, spy: spy || {}, avatar: avatar || {}, ...island ? { island } : {} }) && ns("core").replace({ ...core, schema: SCHEMA, version: version ?? core.version ?? null, legacyExtra: rest });
     }
     return { ns, migrate, loadLegacyShape, saveLegacyShape };
   }
@@ -1143,6 +1146,17 @@
       id: num(b.islandId),
       name: str(b.name),
       type: num(b.type),
+      // Coordinates identify the island for storage; levels are the island's shared mines (every city there uses the same ones).
+      x: num(b.islandXCoord ?? b.xCoord),
+      y: num(b.islandYCoord ?? b.yCoord),
+      tradegoodType: num(b.tradegood),
+      woodLevel: num(b.resourceLevel),
+      tradegoodLevel: num(b.tradegoodLevel),
+      woodUpgradeEnd: num(b.resourceEndUpgradeTime),
+      tradegoodUpgradeEnd: num(b.tradegoodEndUpgradeTime),
+      wonder: num(b.wonder),
+      wonderLevel: num(b.wonderLevel),
+      wonderName: str(b.wonderName),
       // free building plots arrive as entries with id -1 ("Building ground"); they are not cities
       cities: (Array.isArray(b.cities) ? b.cities : []).filter((c) => c && num(c.id) !== null && num(c.id) > 0).map((c) => ({
         id: num(c?.id),
@@ -2204,7 +2218,38 @@
 
   // src/modules/resourceOverview/dataCollector.js
   tnt.dataCollector = {
+    // Island mine levels, stored once per island under its coordinates "x:y" and shared by all cities there. The island
+    // page (first load or a view reply) carries them in backgroundData; nothing is stored when they are unknown.
+    collectIsland() {
+      var _a;
+      const isl = tnt.ikariam.get.island.current();
+      if (!isl || isl.x === null || isl.x === void 0 || isl.y === null || isl.y === void 0) return;
+      const store = (_a = tnt.data.storage).island || (_a.island = {});
+      const key = `${isl.x}:${isl.y}`;
+      const prev = store[key] || {};
+      const keep = (v, old) => v !== null && v !== void 0 ? v : old ?? null;
+      const next = {
+        islandId: keep(isl.id, prev.islandId),
+        name: keep(isl.name, prev.name),
+        tradegoodType: keep(isl.tradegoodType, prev.tradegoodType),
+        woodLevel: keep(isl.woodLevel, prev.woodLevel),
+        tradegoodLevel: keep(isl.tradegoodLevel, prev.tradegoodLevel),
+        woodUpgradeEnd: keep(isl.woodUpgradeEnd, prev.woodUpgradeEnd),
+        tradegoodUpgradeEnd: keep(isl.tradegoodUpgradeEnd, prev.tradegoodUpgradeEnd),
+        wonder: keep(isl.wonder, prev.wonder),
+        wonderLevel: keep(isl.wonderLevel, prev.wonderLevel)
+      };
+      if (JSON.stringify(next) === JSON.stringify({ ...prev, lastUpdate: void 0 })) return;
+      store[key] = { ...next, lastUpdate: Date.now() };
+      tnt.core.storage.save();
+    },
+    // Island record of a stored own city (its coordinates are "[x:y]"), or null.
+    islandOfCity(cityId) {
+      const m = /(\d+)\s*:\s*(\d+)/.exec(tnt.data.storage.city?.[cityId]?.cityIslandCoords || "");
+      return m ? tnt.data.storage.island?.[`${m[1]}:${m[2]}`] ?? null : null;
+    },
     update() {
+      this.collectIsland();
       const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
       if (!currentCityId || currentCityId === "undefined") {
         return;
@@ -2607,6 +2652,7 @@
       let militarySpan = 0;
       if (settings.showMilitaryUnits) militarySpan++;
       if (settings.showNavy) militarySpan++;
+      const minesSpan = 2;
       let html = '<table id="tnt_resources_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>';
       html += '<tr class="tnt_category_header">';
       html += '<th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th>';
@@ -2617,6 +2663,7 @@
       if (militarySpan > 0) {
         html += `<th colspan="${militarySpan}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">Military</th>`;
       }
+      html += `<th colspan="${minesSpan}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">Mines</th>`;
       html += "</tr>";
       html += '<tr class="tnt_subcategory_header">';
       html += '<th class="tnt_center tnt_bold" style="position:relative;text-align:center;padding:4px;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
@@ -2663,6 +2710,8 @@
         html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
         html += '<span class="tnt_tooltip_target" data-resource="navy">' + tnt.dataCollector.getIcon("navy") + "</span></th>";
       }
+      html += '<th class="tnt_center" title="Wood mine level" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">' + tnt.dataCollector.getIcon(0) + "</th>";
+      html += '<th class="tnt_center" title="Luxury resource mine level" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">' + tnt.dataCollector.getIcon(1) + tnt.dataCollector.getIcon(2) + "</th>";
       html += "</tr>";
       sortedCityIds.forEach((cityId) => {
         const city = cities[cityId];
@@ -2732,6 +2781,13 @@
           const navyDisplay = city.navy !== null && city.navy !== void 0 ? city.navy.toLocaleString() : "-";
           html += `<td class="tnt_navy" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${navyDisplay}</td>`;
         }
+        {
+          const isl = tnt.dataCollector.islandOfCity(cityId);
+          const lvl = (v) => v !== null && v !== void 0 ? v : "-";
+          const luxIcon = isl && isl.tradegoodType >= 1 && isl.tradegoodType <= 4 ? tnt.dataCollector.getIcon(isl.tradegoodType) : "";
+          html += `<td class="tnt_mine_wood" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${lvl(isl?.woodLevel)}</td>`;
+          html += `<td class="tnt_mine_luxury" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${luxIcon}${lvl(isl?.tradegoodLevel)}</td>`;
+        }
         html += "</tr>";
       });
       const totals = tnt.dataCollector.calculateTotals();
@@ -2767,6 +2823,7 @@
         const totalNavy = totals.navy !== null ? totals.navy.toLocaleString() : "-";
         html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totalNavy}</td>`;
       }
+      html += '<td style="padding:4px;border:1px solid #000;background-color:#faeac6;"></td><td style="padding:4px;border:1px solid #000;background-color:#faeac6;"></td>';
       html += "</tr>";
       html += "</tbody></table>";
       return html;

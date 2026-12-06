@@ -40,6 +40,8 @@ tnt.tableBuilder = {
         if (settings.showMilitaryUnits) militarySpan++;
         if (settings.showNavy) militarySpan++;
 
+        const minesSpan = 2;   // wood mine level, luxury mine level (island data, shared by cities on one island)
+
         // Build the HTML table structure
         let html = '<table id="tnt_resources_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>';
 
@@ -53,6 +55,7 @@ tnt.tableBuilder = {
         if (militarySpan > 0) {
             html += `<th colspan="${militarySpan}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">Military</th>`;
         }
+        html += `<th colspan="${minesSpan}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">Mines</th>`;
         html += '</tr>';
 
         // Subcategory header row - COMPLETELY CLEAN with NO buttons whatsoever
@@ -105,6 +108,8 @@ tnt.tableBuilder = {
             html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
             html += '<span class="tnt_tooltip_target" data-resource="navy">' + tnt.dataCollector.getIcon('navy') + '</span></th>';
         }
+        html += '<th class="tnt_center" title="Wood mine level" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">' + tnt.dataCollector.getIcon(0) + '</th>';
+        html += '<th class="tnt_center" title="Luxury resource mine level" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">' + tnt.dataCollector.getIcon(1) + tnt.dataCollector.getIcon(2) + '</th>';
         html += '</tr>';
 
         // Data rows
@@ -187,6 +192,13 @@ tnt.tableBuilder = {
                 const navyDisplay = city.navy !== null && city.navy !== undefined ? city.navy.toLocaleString() : '-';
                 html += `<td class="tnt_navy" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${navyDisplay}</td>`;
             }
+            {
+                const isl = tnt.dataCollector.islandOfCity(cityId);
+                const lvl = (v) => (v !== null && v !== undefined ? v : '-');
+                const luxIcon = isl && isl.tradegoodType >= 1 && isl.tradegoodType <= 4 ? tnt.dataCollector.getIcon(isl.tradegoodType) : '';
+                html += `<td class="tnt_mine_wood" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${lvl(isl?.woodLevel)}</td>`;
+                html += `<td class="tnt_mine_luxury" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${luxIcon}${lvl(isl?.tradegoodLevel)}</td>`;
+            }
 
             html += '</tr>';
         });
@@ -227,6 +239,7 @@ tnt.tableBuilder = {
             const totalNavy = totals.navy !== null ? totals.navy.toLocaleString() : '-';
             html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totalNavy}</td>`;
         }
+        html += '<td style="padding:4px;border:1px solid #000;background-color:#faeac6;"></td><td style="padding:4px;border:1px solid #000;background-color:#faeac6;"></td>';
         html += '</tr>';
 
         html += '</tbody></table>';
