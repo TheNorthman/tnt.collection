@@ -103,3 +103,23 @@ test('city list carries the trade good', () => {
   const { obs, api } = rig(); obs.observe(reply(1, 300, 'One'));
   assert.deepEqual(api.get.city.list().map(c => c.tradegood), [3, 1]);
 });
+
+const garrison = (land, sea) => ['updateTemplateData', { js_TownHallGarrisonLimitLand: { text: 750 }, js_TownHallGarrisonLimitSea: { text: 200 }, js_GarrisonLand: { text: land }, js_GarrisonSea: { text: sea } }];
+
+test('troops reply (real shape: updateTemplateData garrison totals) is filed under the selected own city', () => {
+  const { obs, api } = rig(); obs.observe(reply(1, 300, 'One'));
+  assert.equal(api.get.military.city(1), null);                    // never seen: null, not 0
+  obs.observe([['updateGlobalData', { headerData: header(1, 300) }], ['changeView', ['cityMilitary', '<div/>', []]], garrison(18, 1)]);
+  const m = api.get.military.city(1);
+  assert.deepEqual([m.units, m.ships, m.unitsLimit, m.shipsLimit, m.stale], [18, 1, 750, 200, false]);
+  obs.observe([['updateGlobalData', { headerData: header(2, 300) }], ['changeView', ['cityMilitary', '<div/>', []]], garrison(0, 0)]);
+  assert.equal(api.get.military.city(2).units, 0);                 // a real zero stays 0
+  const first = api.get.military.city(1);
+  assert.equal(first.units, 18); assert.equal(first.stale, true);  // other city keeps its last value, marked stale
+});
+
+test('garrison data without both totals is ignored', () => {
+  const { obs, api } = rig(); obs.observe(reply(1, 300, 'One'));
+  obs.observe([['updateGlobalData', { headerData: header(1, 300) }], ['updateTemplateData', { js_GarrisonLand: { text: 5 } }]]);
+  assert.equal(api.get.military.city(1), null);
+});

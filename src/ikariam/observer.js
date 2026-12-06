@@ -11,6 +11,16 @@ const isOwnId = (id, cities) => Array.isArray(cities) && cities.some(c => c.id =
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const deepFreeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(deepFreeze); Object.freeze(o); } return o; };
 
+// "Troops in the town" (view cityMilitary) sends the garrison totals of the selected own city as template data:
+// js_GarrisonLand = land units, js_GarrisonSea = ships, with the limits next to them. Not language dependent.
+const num = (v) => { const n = Number(typeof v === 'object' && v !== null ? v.text : v); return Number.isFinite(n) ? n : null; };
+export function parseGarrison(t) {
+    if (!t || typeof t !== 'object') return null;
+    const units = num(t.js_GarrisonLand), ships = num(t.js_GarrisonSea);
+    if (units === null || ships === null) return null;
+    return { units, ships, unitsLimit: num(t.js_TownHallGarrisonLimitLand), shipsLimit: num(t.js_TownHallGarrisonLimitSea) };
+}
+
 export function createObserver({ bus, now = () => Date.now() }) {
     const state = { view: null, cityId: null, player: null, resources: null, capacity: null, production: null, transporters: null, cities: null, cityInfo: null, buildings: null, island: null };
     const byCity = {};              // own cities only: id -> { resources, capacity, production, buildings, cityInfo, observedAt: {...} }
@@ -28,12 +38,13 @@ export function createObserver({ bus, now = () => Date.now() }) {
     }
 
     function pick(tuples) {
-        const found = { global: null, background: null, view: null };
+        const found = { global: null, background: null, view: null, template: null };
         for (const t of tuples) {
             if (!Array.isArray(t)) continue;
             const [method, params] = t;
             if (method === 'updateGlobalData' && params && typeof params === 'object') found.global = params;
             else if (method === 'updateBackgroundData' && params && typeof params === 'object') found.background = params;
+            else if (method === 'updateTemplateData' && params && typeof params === 'object') found.template = { ...(found.template || {}), ...params };
             else if (method === 'changeView' && Array.isArray(params) && typeof params[0] === 'string') found.view = params[0];
         }
         return found;
@@ -48,7 +59,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
         // updateGlobalData carries both; a bare updateBackgroundData carries only background
         const headerRaw = found.global?.headerData ?? null;
         const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;
-        applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null });
+        applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: parseGarrison(found.template) });
     }
 
     // bootstrap(model): first-load read from ikariam.model, which never passes through the responder
@@ -65,7 +76,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
         try { return isOwnId(Number(bg.id), normalizeHeader(headerRaw).cities); } catch { return false; }
     }
 
-    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = 'reply' }) {
+    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = 'reply', military = null }) {
         const changed = [];
         const failed = [];
         const prev = { view: state.view, cityId: state.cityId };
@@ -120,6 +131,17 @@ export function createObserver({ bus, now = () => Date.now() }) {
             slot.buildings = clone(background.buildings); slot.cityInfo = clone(background.city); slot.observedAt.buildings = slot.observedAt.cityInfo = t;
         }
 
+        // Garrison totals belong to the selected own city (the header's dropdown names it; a reply without it uses the current city).
+        let militaryCityId = null;
+        if (military) {
+            const mid = header?.selectedCityId ?? state.cityId;
+            if (mid !== null && mid !== undefined && isOwnId(mid, state.cities)) {
+                const slot = slotFor(mid);
+                if (!same(slot.military, military)) { militaryCityId = mid; }
+                slot.military = clone(military); slot.observedAt.military = t;
+            }
+        }
+
         // ---- then emit, in the documented order ----
         failed.forEach(domain => emit('parse.failed', { domain }));
         // ready = a complete first picture: the player/resource header AND the city (id, buildings) have both been seen
@@ -135,6 +157,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
         if (changed.includes('production')) emit('production.updated', id);
         if (changed.includes('buildings')) emit('buildings.updated', id);
         if (changed.includes('transporters')) emit('military.transporters.updated', {});
+        if (militaryCityId !== null) emit('military.updated', { cityId: militaryCityId });
         const cityParts = changed.filter(c => ['resources', 'production', 'buildings', 'cityInfo'].includes(c));
         if (cityParts.length) emit('city.updated', { ...id, changed: cityParts });
         if (island) emit('island.refreshed', { islandId: island.id, ...(islandChanged ? { changed: true } : {}) });

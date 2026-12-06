@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.6
+// @version      3.0.0-dev.7
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1217,6 +1217,16 @@
     }
     return o;
   };
+  var num2 = (v) => {
+    const n = Number(typeof v === "object" && v !== null ? v.text : v);
+    return Number.isFinite(n) ? n : null;
+  };
+  function parseGarrison(t) {
+    if (!t || typeof t !== "object") return null;
+    const units = num2(t.js_GarrisonLand), ships = num2(t.js_GarrisonSea);
+    if (units === null || ships === null) return null;
+    return { units, ships, unitsLimit: num2(t.js_TownHallGarrisonLimitLand), shipsLimit: num2(t.js_TownHallGarrisonLimitSea) };
+  }
   function createObserver({ bus, now = () => Date.now() }) {
     const state = { view: null, cityId: null, player: null, resources: null, capacity: null, production: null, transporters: null, cities: null, cityInfo: null, buildings: null, island: null };
     const byCity = {};
@@ -1230,12 +1240,13 @@
       return true;
     }
     function pick(tuples) {
-      const found = { global: null, background: null, view: null };
+      const found = { global: null, background: null, view: null, template: null };
       for (const t of tuples) {
         if (!Array.isArray(t)) continue;
         const [method, params] = t;
         if (method === "updateGlobalData" && params && typeof params === "object") found.global = params;
         else if (method === "updateBackgroundData" && params && typeof params === "object") found.background = params;
+        else if (method === "updateTemplateData" && params && typeof params === "object") found.template = { ...found.template || {}, ...params };
         else if (method === "changeView" && Array.isArray(params) && typeof params[0] === "string") found.view = params[0];
       }
       return found;
@@ -1257,7 +1268,7 @@
       const found = pick(tuples);
       const headerRaw = found.global?.headerData ?? null;
       const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;
-      applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null });
+      applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: parseGarrison(found.template) });
     }
     function bootstrap(model, { view = null, background = null } = {}) {
       if (!model || typeof model !== "object") {
@@ -1274,7 +1285,7 @@
         return false;
       }
     }
-    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = "reply" }) {
+    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = "reply", military = null }) {
       const changed = [];
       const failed = [];
       const prev = { view: state.view, cityId: state.cityId };
@@ -1338,6 +1349,18 @@
         slot.cityInfo = clone(background.city);
         slot.observedAt.buildings = slot.observedAt.cityInfo = t;
       }
+      let militaryCityId = null;
+      if (military) {
+        const mid = header?.selectedCityId ?? state.cityId;
+        if (mid !== null && mid !== void 0 && isOwnId(mid, state.cities)) {
+          const slot = slotFor(mid);
+          if (!same(slot.military, military)) {
+            militaryCityId = mid;
+          }
+          slot.military = clone(military);
+          slot.observedAt.military = t;
+        }
+      }
       failed.forEach((domain) => emit("parse.failed", { domain }));
       const firstReady = !ready && state.player !== null && state.cityInfo !== null && state.resources !== null && failed.length === 0;
       const initial = source === "bootstrap";
@@ -1351,6 +1374,7 @@
       if (changed.includes("production")) emit("production.updated", id);
       if (changed.includes("buildings")) emit("buildings.updated", id);
       if (changed.includes("transporters")) emit("military.transporters.updated", {});
+      if (militaryCityId !== null) emit("military.updated", { cityId: militaryCityId });
       const cityParts = changed.filter((c) => ["resources", "production", "buildings", "cityInfo"].includes(c));
       if (cityParts.length) emit("city.updated", { ...id, changed: cityParts });
       if (island) emit("island.refreshed", { islandId: island.id, ...islandChanged ? { changed: true } : {} });
@@ -1515,7 +1539,10 @@
           const sn = observer.snapshot();
           return sn.island ? freeze({ ...JSON.parse(JSON.stringify(sn.island)), observedAt: sn.observedAt.island }) : null;
         } },
-        military: { transporters: () => {
+        military: { city: (id) => {
+          id = resolve(id);
+          return withMeta(id, "military", (c) => c.military);
+        }, transporters: () => {
           const t = observer.snapshot().transporters;
           return t ? freeze({ free: t.free, max: t.max, observedAt: observer.snapshot().observedAt.transporters }) : null;
         } }
@@ -1523,14 +1550,14 @@
     };
   }
   tnt.ikariam = tnt.ikariam || {};
-  var num2 = (v) => {
+  var num3 = (v) => {
     const n = Number(v);
     return v === null || v === void 0 || v === "" || !Number.isFinite(n) ? null : n;
   };
   var liveResources = () => {
     const r = typeof ikariam !== "undefined" ? ikariam.model?.currentResources : null;
     if (!r) return null;
-    const out = { wood: num2(r.resource), wine: num2(r[1]), marble: num2(r[2]), crystal: num2(r[3]), sulfur: num2(r[4]), population: num2(r.population), citizens: num2(r.citizens) };
+    const out = { wood: num3(r.resource), wine: num3(r[1]), marble: num3(r[2]), crystal: num3(r[3]), sulfur: num3(r[4]), population: num3(r.population), citizens: num3(r.citizens) };
     return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== null));
   };
   Object.assign(tnt.ikariam, createGetters(tnt.ikariam.observer || (tnt.ikariam.observer = createObserver({ bus: tnt.core.bus })), { resources: liveResources }));
@@ -2270,8 +2297,9 @@
     },
     collectOwnCityData(currentCityId) {
       const prev = $.extend(true, {}, tnt.data.storage.city[currentCityId] || {});
-      const militaryUnits = tnt.get.military.units.total();
-      const navy = tnt.get.military.navy.total();
+      const garrison = tnt.ikariam.get.military.city(currentCityId);
+      const militaryUnits = garrison?.units ?? null;
+      const navy = garrison?.ships ?? null;
       const fresh = (x) => x && x.stale === false ? x : null;
       const res = fresh(tnt.ikariam.get.city.resources(currentCityId));
       const prod = fresh(tnt.ikariam.get.city.production(currentCityId));

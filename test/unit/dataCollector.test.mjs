@@ -112,3 +112,15 @@ test('island mine levels are stored once per island by coordinates and shared by
   assert.equal(tnt.data.storage.island['12:97'].tradegoodLevel, 12);
   assert.equal(tnt.data.storage.island['12:97'].woodLevel, 15);
 });
+
+test('military columns: units and ships come from the troops reply, an unseen city keeps null, later replies update', () => {
+  observe([['updateGlobalData', { headerData: header(1, 300), backgroundData: bg(1) }], ['changeView', ['city', '', []]]]);
+  tnt.dataCollector.update();
+  assert.equal(tnt.data.storage.city[1].militaryUnits, null);
+  assert.equal(tnt.data.storage.city[1].navy, null);
+  observe([['updateGlobalData', { headerData: header(1, 300) }], ['changeView', ['cityMilitary', '', []]],
+    ['updateTemplateData', { js_GarrisonLand: { text: 18 }, js_GarrisonSea: { text: 1 } }]]);
+  tnt.dataCollector.update();
+  assert.equal(tnt.data.storage.city[1].militaryUnits, 18);
+  assert.equal(tnt.data.storage.city[1].navy, 1);
+});

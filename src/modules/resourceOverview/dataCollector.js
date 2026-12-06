@@ -62,8 +62,11 @@ tnt.dataCollector = {
     collectOwnCityData(currentCityId) {
         const prev = $.extend(true, {}, tnt.data.storage.city[currentCityId] || {});
 
-        const militaryUnits = tnt.get.military.units.total();
-        const navy = tnt.get.military.navy.total();
+        // Units and ships come from the "Troops in the town" reply (open the military advisor's troops tab per city).
+        // Until a city's troops were seen, the stored value stays (null = unknown, never 0).
+        const garrison = tnt.ikariam.get.military.city(currentCityId);
+        const militaryUnits = garrison?.units ?? null;
+        const navy = garrison?.ships ?? null;
 
         // Step 5a: resources, production and the name come from the Ikariam module's getters (verified equal to the old
         // live reads in a real game). Each value falls back to the old read when the getter has nothing (null).
