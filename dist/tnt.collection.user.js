@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.8
+// @version      3.0.0-dev.9
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2992,75 +2992,13 @@
       $(document).off("click", ".tnt_city_link").on("click", ".tnt_city_link", function(event) {
         event.preventDefault();
         event.stopPropagation();
-        const cityId = $(this).data("city-id");
-        let switchSuccess = false;
-        try {
-          if (typeof ajaxHandlerCall === "function") {
-            ajaxHandlerCall(`?view=city&cityId=${cityId}`);
-            switchSuccess = true;
-            return false;
-          }
-        } catch (e) {
-        }
-        try {
-          const $citySelect = $("#js_GlobalMenu_citySelect");
-          if ($citySelect.length > 0) {
-            $citySelect.val(cityId).trigger("change");
-            switchSuccess = true;
-            return false;
-          }
-        } catch (e) {
-        }
-        try {
-          const $cityOption = $(`#dropDown_js_citySelectContainer li[selectValue="${cityId}"]`);
-          if ($cityOption.length > 0) {
-            const $select = $("#js_GlobalMenu_citySelect, #citySelect");
-            if ($select.length > 0) {
-              $select.val(cityId);
-              $select.trigger("change");
-              $cityOption.trigger("click");
-              switchSuccess = true;
-              return false;
-            }
-          }
-        } catch (e) {
-        }
-        if (!switchSuccess) {
-          const currentUrl = new URL(window.location.href);
-          currentUrl.searchParams.set("cityId", cityId);
-          currentUrl.searchParams.set("currentCityId", cityId);
-          window.location.href = currentUrl.toString();
-        }
+        tnt.ikariam.do.city.switchTo($(this).data("city-id"));
         return false;
       });
       $(".tnt_city_link").off("click").on("click", function(event) {
         event.preventDefault();
         event.stopPropagation();
-        const cityId = $(this).data("city-id");
-        let switchSuccess = false;
-        try {
-          if (typeof ajaxHandlerCall === "function") {
-            ajaxHandlerCall(`?view=city&cityId=${cityId}`);
-            switchSuccess = true;
-            return false;
-          }
-        } catch (e) {
-        }
-        try {
-          const $citySelect = $("#js_GlobalMenu_citySelect");
-          if ($citySelect.length > 0) {
-            $citySelect.val(cityId).trigger("change");
-            switchSuccess = true;
-            return false;
-          }
-        } catch (e) {
-        }
-        if (!switchSuccess) {
-          const currentUrl = new URL(window.location.href);
-          currentUrl.searchParams.set("cityId", cityId);
-          currentUrl.searchParams.set("currentCityId", cityId);
-          window.location.href = currentUrl.toString();
-        }
+        tnt.ikariam.do.city.switchTo($(this).data("city-id"));
         return false;
       });
       $(document).off("dblclick", "#tnt_buildings_table td.tnt_building_level").on("dblclick", "#tnt_buildings_table td.tnt_building_level", function() {

@@ -410,72 +410,7 @@ tnt.tableBuilder = {
 
             // console.log('[TNT] City link clicked!');
 
-            const cityId = $(this).data('city-id');
-            // console.log('[TNT] Switching to city:', cityId);
-
-            // Try multiple methods to switch cities
-            let switchSuccess = false;
-
-            // Method 1: Direct ajaxHandlerCall (most reliable)
-            try {
-                if (typeof ajaxHandlerCall === 'function') {
-                    // console.log('[TNT] Using ajaxHandlerCall method');
-                    ajaxHandlerCall(`?view=city&cityId=${cityId}`);
-                    switchSuccess = true;
-                    return false;
-                }
-            } catch (e) {
-                // console.log('[TNT] ajaxHandlerCall failed:', e.message);
-            }
-
-            // Method 2: Try to find and trigger the city select dropdown change
-            try {
-                const $citySelect = $('#js_GlobalMenu_citySelect');
-                if ($citySelect.length > 0) {
-                    // console.log('[TNT] Using city select dropdown method');
-                    $citySelect.val(cityId).trigger('change');
-                    switchSuccess = true;
-                    return false;
-                }
-            } catch (e) {
-                // console.log('[TNT] City select dropdown failed:', e.message);
-            }
-
-            // Method 3: Try the dropdown li click with more specific targeting
-            try {
-                const $cityOption = $(`#dropDown_js_citySelectContainer li[selectValue="${cityId}"]`);
-                if ($cityOption.length > 0) {
-                    // console.log('[TNT] Using improved dropdown click method');
-
-                    // Get the select element that the dropdown controls
-                    const $select = $('#js_GlobalMenu_citySelect, #citySelect');
-                    if ($select.length > 0) {
-                        // Update the select value first
-                        $select.val(cityId);
-
-                        // Then trigger the change event
-                        $select.trigger('change');
-
-                        // Also trigger a click on the option for good measure
-                        $cityOption.trigger('click');
-
-                        switchSuccess = true;
-                        return false;
-                    }
-                }
-            } catch (e) {
-                // console.log('[TNT] Improved dropdown method failed:', e.message);
-            }
-
-            // Method 4: Direct URL navigation (fallback)
-            if (!switchSuccess) {
-                // console.log('[TNT] Using URL navigation fallback');
-                const currentUrl = new URL(window.location.href);
-                currentUrl.searchParams.set('cityId', cityId);
-                currentUrl.searchParams.set('currentCityId', cityId);
-                window.location.href = currentUrl.toString();
-            }
-
+            tnt.ikariam.do.city.switchTo($(this).data('city-id'));
             return false;
         });
 
@@ -486,46 +421,7 @@ tnt.tableBuilder = {
 
             // console.log('[TNT] Direct city link clicked!');
 
-            const cityId = $(this).data('city-id');
-            // console.log('[TNT] Direct switching to city:', cityId);
-
-            // Use the same improved switching logic
-            let switchSuccess = false;
-
-            // Method 1: Direct ajaxHandlerCall
-            try {
-                if (typeof ajaxHandlerCall === 'function') {
-                    // console.log('[TNT] Direct using ajaxHandlerCall method');
-                    ajaxHandlerCall(`?view=city&cityId=${cityId}`);
-                    switchSuccess = true;
-                    return false;
-                }
-            } catch (e) {
-                // console.log('[TNT] Direct ajaxHandlerCall failed:', e.message);
-            }
-
-            // Method 2: City select dropdown
-            try {
-                const $citySelect = $('#js_GlobalMenu_citySelect');
-                if ($citySelect.length > 0) {
-                    // console.log('[TNT] Direct using city select dropdown method');
-                    $citySelect.val(cityId).trigger('change');
-                    switchSuccess = true;
-                    return false;
-                }
-            } catch (e) {
-                // console.log('[TNT] Direct city select dropdown failed:', e.message);
-            }
-
-            // Method 3: URL navigation fallback
-            if (!switchSuccess) {
-                // console.log('[TNT] Direct using URL navigation fallback');
-                const currentUrl = new URL(window.location.href);
-                currentUrl.searchParams.set('cityId', cityId);
-                currentUrl.searchParams.set('currentCityId', cityId);
-                window.location.href = currentUrl.toString();
-            }
-
+            tnt.ikariam.do.city.switchTo($(this).data('city-id'));
             return false;
         });
 
