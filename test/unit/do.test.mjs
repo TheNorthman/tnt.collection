@@ -12,7 +12,8 @@ test('switchTo uses the game call first and reports it', () => {
   const calls = [];
   globalThis.ajaxHandlerCall = (u) => calls.push(u);
   assert.equal(tnt.ikariam.do.city.switchTo('554'), true);
-  assert.deepEqual(calls, ['?view=city&cityId=554']);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /^\?view=updateGlobalData&cityId=554&currentCityId=554&oldBackgroundView=city&/);
   assert.deepEqual(names.at(-1), ['command.issued', { command: 'city.switchTo', cityId: 554 }]);
 });
 

@@ -11,6 +11,24 @@ function switchToCity(cityId) {
         // Try multiple methods to switch cities
         let switchSuccess = false;
 
+        // Method 0: the same ajax call Ikariam's own city dropdown makes (recorded 2026-12-06): the page updates in
+        // place, open dialogs stay open. The game adds actionRequest and ajax=1 itself.
+        try {
+            if (typeof ajaxHandlerCall === 'function') {
+                const w = typeof window !== 'undefined' ? window : {};
+                const px = (v, d) => `${Math.round(Number(v) || d)}px`;
+                const view = (typeof ikariam !== 'undefined' && ikariam.backgroundView && ikariam.backgroundView.id) || 'city';
+                const q = `?view=updateGlobalData&cityId=${cityId}&currentCityId=${cityId}&oldBackgroundView=${view}`
+                    + `&containerWidth=${px(w.innerWidth, 1280)}&containerHeight=${px(w.innerHeight, 720)}`
+                    + `&worldviewWidth=${px(w.innerWidth, 1280)}&worldviewHeight=${px(w.innerHeight, 720)}`
+                    + `&backgroundView=${view}`;
+                ajaxHandlerCall(q);
+                return true;
+            }
+        } catch (e) {
+            // fall through to the older methods
+        }
+
         // Method 1: Direct ajaxHandlerCall (most reliable)
         try {
             if (typeof ajaxHandlerCall === 'function') {
