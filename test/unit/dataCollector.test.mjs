@@ -90,3 +90,25 @@ test('the dropdown list updates name, coordinates and trade good of stored citie
   assert.equal(c2.buildings.townHall[0].level, 5);                     // other fields kept
   assert.equal(tnt.data.storage.city[2].wood, undefined);
 });
+
+test('island mine levels are stored once per island by coordinates and shared by the cities there', () => {
+  tnt.data.storage.island = {};
+  tnt.data.storage.city[4] = { name: 'Four', cityIslandCoords: '[12:97] ' };
+  tnt.data.storage.city[3] = { name: 'Three', cityIslandCoords: '[12:97]' };
+  const isl = { id: 5691, type: 1, name: 'Untitia', islandId: 5691, islandXCoord: '12', islandYCoord: '97', tradegood: 3, resourceLevel: '15', tradegoodLevel: '11', wonder: '1', wonderLevel: '4', tradegoodEndUpgradeTime: 0, resourceEndUpgradeTime: 0, cities: [{ id: 445, name: 'Far', ownerId: 3, level: 7 }] };
+  observe([['updateGlobalData', { headerData: header(1, 300), backgroundData: isl }]]);
+  tnt.dataCollector.update();
+  const rec = tnt.data.storage.island['12:97'];
+  assert.equal(rec.woodLevel, 15);
+  assert.equal(rec.tradegoodLevel, 11);
+  assert.equal(rec.tradegoodType, 3);
+  assert.deepEqual(tnt.dataCollector.islandOfCity(4), tnt.dataCollector.islandOfCity(3));
+  assert.equal(tnt.dataCollector.islandOfCity(3).woodLevel, 15);
+  // an unchanged island is not written again; a level change is
+  const saves = tnt.__saved; tnt.dataCollector.collectIsland();
+  assert.equal(tnt.__saved, saves);
+  observe([['updateGlobalData', { headerData: header(1, 300), backgroundData: { ...isl, tradegoodLevel: '12' } }]]);
+  tnt.dataCollector.update();
+  assert.equal(tnt.data.storage.island['12:97'].tradegoodLevel, 12);
+  assert.equal(tnt.data.storage.island['12:97'].woodLevel, 15);
+});

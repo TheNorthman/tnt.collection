@@ -34,6 +34,9 @@ tnt.data = {
             // NEW STRUCTURE: Cities with spies (subset of foreign)
             spy: {},
 
+            // Islands by coordinates ("x:y"): mine levels shared by every city on the island
+            island: {},
+
             // NEW STRUCTURE: Avatar/player data
             avatar: {
                 ambrosia: 0,

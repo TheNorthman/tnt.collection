@@ -85,13 +85,14 @@ export function createStore(backend, { onWarn = () => {} } = {}) {
         if (backend.getItem(fullKey('core')) == null) return null;
         const core = ns('core').all(), ik = ns('ikariam').all();
         return { ...(core.legacyExtra || {}), version: core.version ?? core.migratedFromVersion ?? core.migratedByVersion ?? null,
-            settings: ns('settings').all(), city: ik.city || {}, foreign: ik.foreign || {}, spy: ik.spy || {}, avatar: ik.avatar || {} };
+            settings: ns('settings').all(), city: ik.city || {}, foreign: ik.foreign || {}, spy: ik.spy || {}, avatar: ik.avatar || {},
+            ...(ik.island ? { island: ik.island } : {}) };
     }
     function saveLegacyShape(obj) {
-        const { version, settings, city, foreign, spy, avatar, ...rest } = obj || {};
+        const { version, settings, city, foreign, spy, avatar, island, ...rest } = obj || {};
         const core = ns('core').all();
         return ns('settings').replace(settings || {})
-            && ns('ikariam').replace({ city: city || {}, foreign: foreign || {}, spy: spy || {}, avatar: avatar || {} })
+            && ns('ikariam').replace({ city: city || {}, foreign: foreign || {}, spy: spy || {}, avatar: avatar || {}, ...(island ? { island } : {}) })
             && ns('core').replace({ ...core, schema: SCHEMA, version: version ?? core.version ?? null, legacyExtra: rest });
     }
 

@@ -3,7 +3,35 @@ import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 // dataCollector = Collects and stores resource data
 tnt.dataCollector = {
+    // Island mine levels, stored once per island under its coordinates "x:y" and shared by all cities there. The island
+    // page (first load or a view reply) carries them in backgroundData; nothing is stored when they are unknown.
+    collectIsland() {
+        const isl = tnt.ikariam.get.island.current();
+        if (!isl || isl.x === null || isl.x === undefined || isl.y === null || isl.y === undefined) return;
+        const store = (tnt.data.storage.island ||= {});
+        const key = `${isl.x}:${isl.y}`;
+        const prev = store[key] || {};
+        const keep = (v, old) => (v !== null && v !== undefined ? v : (old ?? null));
+        const next = {
+            islandId: keep(isl.id, prev.islandId), name: keep(isl.name, prev.name),
+            tradegoodType: keep(isl.tradegoodType, prev.tradegoodType),
+            woodLevel: keep(isl.woodLevel, prev.woodLevel), tradegoodLevel: keep(isl.tradegoodLevel, prev.tradegoodLevel),
+            woodUpgradeEnd: keep(isl.woodUpgradeEnd, prev.woodUpgradeEnd), tradegoodUpgradeEnd: keep(isl.tradegoodUpgradeEnd, prev.tradegoodUpgradeEnd),
+            wonder: keep(isl.wonder, prev.wonder), wonderLevel: keep(isl.wonderLevel, prev.wonderLevel)
+        };
+        if (JSON.stringify(next) === JSON.stringify({ ...prev, lastUpdate: undefined })) return;   // unchanged: nothing to write
+        store[key] = { ...next, lastUpdate: Date.now() };
+        tnt.core.storage.save();
+    },
+
+    // Island record of a stored own city (its coordinates are "[x:y]"), or null.
+    islandOfCity(cityId) {
+        const m = /(\d+)\s*:\s*(\d+)/.exec(tnt.data.storage.city?.[cityId]?.cityIslandCoords || '');
+        return m ? (tnt.data.storage.island?.[`${m[1]}:${m[2]}`] ?? null) : null;
+    },
+
     update() {
+        this.collectIsland();
         const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
 
         // Skip data collection if no valid city ID

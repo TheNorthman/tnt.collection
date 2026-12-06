@@ -64,6 +64,11 @@ export function normalizeIsland(background) {
     const b = need(background, 'backgroundData');
     return {
         id: num(b.islandId), name: str(b.name), type: num(b.type),
+        // Coordinates identify the island for storage; levels are the island's shared mines (every city there uses the same ones).
+        x: num(b.islandXCoord ?? b.xCoord), y: num(b.islandYCoord ?? b.yCoord),
+        tradegoodType: num(b.tradegood), woodLevel: num(b.resourceLevel), tradegoodLevel: num(b.tradegoodLevel),
+        woodUpgradeEnd: num(b.resourceEndUpgradeTime), tradegoodUpgradeEnd: num(b.tradegoodEndUpgradeTime),
+        wonder: num(b.wonder), wonderLevel: num(b.wonderLevel), wonderName: str(b.wonderName),
         // free building plots arrive as entries with id -1 ("Building ground"); they are not cities
         cities: (Array.isArray(b.cities) ? b.cities : []).filter(c => c && num(c.id) !== null && num(c.id) > 0).map(c => ({
             id: num(c?.id), name: str(c?.name), ownerId: num(c?.ownerId), ownerName: str(c?.ownerName),
