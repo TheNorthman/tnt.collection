@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.12
+// @version      3.0.0-dev.13
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3070,6 +3070,8 @@
     startCityId: null,
     visitedCities: [],
     awaiting: null,
+    stepDelayMs: 3e3,
+    // pause between city switches: about what a page load took before, easy on the game's request limits
     listening: false,
     start() {
       this.startCityId = tnt.get.city.id();
@@ -3110,7 +3112,7 @@
           this.awaiting = null;
           this.nextCity();
         }
-      }, 1e4);
+      }, 15e3);
       return started;
     },
     listen() {
@@ -3122,7 +3124,7 @@
         this.awaiting = null;
         setTimeout(() => {
           if (this.isActive) this.nextCity();
-        }, 1200);
+        }, this.stepDelayMs);
       });
     },
     // Switch back to the starting city and update the states. Before resuming normal visual state

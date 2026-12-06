@@ -5,6 +5,7 @@ tnt.citySwitcher = {
     startCityId: null,
     visitedCities: [],
     awaiting: null,
+    stepDelayMs: 3000, // pause between city switches: about what a page load took before, easy on the game's request limits
     listening: false,
 
     start() {
@@ -67,7 +68,7 @@ tnt.citySwitcher = {
         const target = this.awaiting;
         setTimeout(() => {
             if (this.awaiting === target && this.isActive) { this.awaiting = null; this.nextCity(); }
-        }, 10000);
+        }, 15000);
         return started;
     },
 
@@ -79,7 +80,7 @@ tnt.citySwitcher = {
             if (String(e.payload.cityId) !== this.awaiting) return;
             this.awaiting = null;
             // give the data collector (runs on city.refreshed) time to store the new city first
-            setTimeout(() => { if (this.isActive) this.nextCity(); }, 1200);
+            setTimeout(() => { if (this.isActive) this.nextCity(); }, this.stepDelayMs);
         });
     },
 

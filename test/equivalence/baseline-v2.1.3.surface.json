@@ -25,7 +25,7 @@
       "v": false
      },
      "listen": {
-      "fn": "o = { f() {\n  if (this.listening) return;\n  this.listening = true;\n  tnt.core.bus.on(\"ikariam:city.changed\", (e) => {\n    if (!this.isActive || this.awaiting === null) return;\n    if (String(e.payload.cityId) !== this.awaiting) return;\n    this.awaiting = null;\n    setTimeout(() => {\n      if (this.isActive) this.nextCity();\n    }, 1200);\n  });\n} };"
+      "fn": "o = { f() {\n  if (this.listening) return;\n  this.listening = true;\n  tnt.core.bus.on(\"ikariam:city.changed\", (e) => {\n    if (!this.isActive || this.awaiting === null) return;\n    if (String(e.payload.cityId) !== this.awaiting) return;\n    this.awaiting = null;\n    setTimeout(() => {\n      if (this.isActive) this.nextCity();\n    }, this.stepDelayMs);\n  });\n} };"
      },
      "listening": {
       "v": false
@@ -42,8 +42,11 @@
      "startCityId": {
       "v": null
      },
+     "stepDelayMs": {
+      "v": 3000
+     },
      "switchToCity": {
-      "fn": "o = { f(cityId) {\n  if (!this.visitedCities.includes(cityId)) {\n    this.visitedCities.push(cityId);\n    tnt.settings.set(\"citySwitcherVisited\", this.visitedCities);\n  }\n  this.listen();\n  this.awaiting = String(cityId);\n  const started = tnt.ikariam.do.city.switchTo(cityId);\n  const target = this.awaiting;\n  setTimeout(() => {\n    if (this.awaiting === target && this.isActive) {\n      this.awaiting = null;\n      this.nextCity();\n    }\n  }, 1e);\n  return started;\n} };"
+      "fn": "o = { f(cityId) {\n  if (!this.visitedCities.includes(cityId)) {\n    this.visitedCities.push(cityId);\n    tnt.settings.set(\"citySwitcherVisited\", this.visitedCities);\n  }\n  this.listen();\n  this.awaiting = String(cityId);\n  const started = tnt.ikariam.do.city.switchTo(cityId);\n  const target = this.awaiting;\n  setTimeout(() => {\n    if (this.awaiting === target && this.isActive) {\n      this.awaiting = null;\n      this.nextCity();\n    }\n  }, 15e);\n  return started;\n} };"
      },
      "updateVisualProgress": {
       "fn": "o = { f() {\n  if ($(\"#tnt_info_resources\").is(\":visible\") && $(\"body\").attr(\"id\") === \"city\") {\n    const resourceTable = tnt.tableBuilder.buildTable(\"resources\");\n    $(\"#tnt_info_resources_content\").html(resourceTable);\n    const buildingTable = tnt.tableBuilder.buildTable(\"buildings\");\n    $(\"#tnt_info_buildings_content\").html(buildingTable);\n  }\n} };"
