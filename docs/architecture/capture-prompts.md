@@ -49,6 +49,7 @@ foreign-city           Click a foreign city on the island (do not attack).
 world-map              Open the world map.
 advisor-trade          Open the trade advisor, then close it.
 advisor-military       Open the military advisor, then close it.
+city-units-ships       Military advisor: open the tab with the units in the city, then the tab with the ships (do this in each of the 2 cities).
 advisor-research       Open the research advisor, then close it.
 advisor-diplomacy      Open the diplomacy advisor, then close it.
 merchant-navy          Open the merchant navy.
