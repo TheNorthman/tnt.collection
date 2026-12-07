@@ -1,6 +1,6 @@
 # Restructure Plan v1 (design only, no code)
 
-Status: **draft for review**. Plan mode: nothing here has been implemented, and no source file has been changed.
+Status: **implemented through step 10 for the 3.0.0 release** (steps 8 and 10 in a first version; step 9 partly, see the progress table and the sections at the end). This file is kept as the design record; user-facing documentation is in `README.md`, `docs/features.md` and `docs/plugins.md`.
 Baseline: v2.1.3 (copilot branch, merged into `claude.ai`; confirmed as the base by Ronny). Companion to `ikariam-event-vocabulary-v1.md` (events, getters, hook design). Terms (Core, Ikariam module, Modules, Plugins) are the ones in the Architecture v1 spec.
 
 **Parked:** military units and navy. They were never finished, and `ikariam.model.army`/`fleet` do not exist in v17.6.1. The existing military columns are carried over unchanged and the domain stays out of the v1 vocabulary until a source is found (section 8).
@@ -188,6 +188,10 @@ Order notes:
 
 | Step | Status |
 |---|---|
+| 11 Release | 3.0.0 built on `claude.ai` (namespace and update URLs for `main`); merge to `main` and Greasy Fork pending Ronny's go. |
+| 10 Plugin host | **First version done.** `core/plugins.js`; `plugins.json` and a plugin switch in the options are still open. |
+| 9 Remove legacy | **Partly done.** Own-city reads use the getters; `tnt.get/is/has` and `legacy-*` stay as fallback. |
+| 8 Lifecycle | **Done.** Modules section in the options dialog. |
 | 0 Safety net | In progress. Equivalence check built (`test/equivalence`); Copilot capture prompts written; Ronny is running the captures. Regression checklist and the 2.1.2 vs 2.1.3 comparison still open. |
 | 1 Pure file split | **Done** (`ceeb72e`). `core.js` split into `src/core`, `src/ikariam`, `src/shared`, `src/modules/*`; `core.test.js` moved to `scratch/`. Proven byte-identical by `npm test` (every function source, constant and the CSS unchanged). The bundle is not committed, since `dist/` is only rebuilt at release. |
 | 1a Lint rule | **Done.** `npm run lint:boundaries` (ratchet; baseline 53 references in 5 files outside `src/ikariam/`). Becomes an import rule after 1b. |

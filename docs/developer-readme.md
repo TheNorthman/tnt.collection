@@ -2,20 +2,20 @@
 
 End-user documentation is in `README.md`. The architecture and the restructure plan are in `docs/architecture/`.
 
-## Source layout (restructure step 1)
+## Source layout
 
-`src/` is split by layer. Everything still shares the global `tnt` object. The sources are ES modules: `src/main.js` lists them in load order and `build.mjs` bundles it with esbuild into one userscript (header and CSS are added by the script). Run `npm install` once first.
+`src/` is split by layer. Features are Modules that react to `ikariam:*` events and read game data through `tnt.ikariam.get.*`; some older code still shares the global `tnt` object. The sources are ES modules: `src/main.js` lists them in load order and `build.mjs` bundles it with esbuild into one userscript (header and CSS are added by the script). Run `npm install` once first.
 
 | Folder | Layer | Contents |
 |---|---|---|
-| `src/core/` | Core | settings, data, bootstrap (`init`), storage, debug wrapper, options dialog, plugin stub, templates; `core/debug/` is the debug console; `core/start/` holds the final `$(document).ready` call |
+| `src/core/` | Core | event bus, namespaced store, module lifecycle, plugin host (`plugins.js`), settings, data, bootstrap (`init`), storage, debug wrapper, options dialog, templates; `core/debug/` is the debug console; `core/start/` holds the final `$(document).ready` call |
 | `src/shared/` | Shared helpers | `safeGet` |
-| `src/ikariam/` | Ikariam module (transitional) | the ajax hook, `tnt.get/is/has` reads, building scanners, city switching command, game constants |
-| `src/modules/*` | Modules | `resourceOverview`, `citySwitcher`, `tooltip`, `uiTweaks`, `islandInfo`, `layoutKeeper` |
+| `src/ikariam/` | Ikariam module | observer and hook (the only place that wraps the game's ajax), normalizers, `get` (read-only getters), `do` (commands such as `city.switchTo`), game constants; `legacy-*` files hold the old `tnt.get/is/has` reads still used as fallback |
+| `src/modules/*` | Modules | `resourceOverview`, `citySwitcher`, `tooltip`, `uiTweaks`, `viewTweaks`, `islandInfo`, `layoutKeeper` |
 | `scratch/` | not built | experiments |
 | `test/` | not built | build-equivalence check |
 
-Files with `legacy-` in the name are scheduled to be replaced by the new Ikariam module (see the restructure plan).
+Files with `legacy-` in the name are scheduled for removal once every reader uses the getters (restructure step 9, see the plan). Features and the public plugin API are described in `docs/features.md` and `docs/plugins.md`.
 
 ## Build
 
@@ -30,7 +30,7 @@ Files with `legacy-` in the name are scheduled to be replaced by the new Ikariam
 
 ## Versioning and release
 
-Release pipeline: update `CHANGELOG.md`, bump `package.json`, rebuild `dist/`, tag. Greasy Fork is the main release channel and syncs from GitHub; the build's `@downloadURL`/`@updateURL` will be switched to it at release time.
+Release pipeline: update `CHANGELOG.md`, bump `package.json`, rebuild `dist/` with `BRANCH=main npm run build:prod` (the header's `@downloadURL`/`@updateURL` follow the branch name), merge to `main`, tag. Greasy Fork is the main release channel and syncs from GitHub. The userscript namespace in `package.json` must stay constant between releases so that userscript managers treat a new build as an update.
 
 ## Capture tooling (recording game fixtures)
 
