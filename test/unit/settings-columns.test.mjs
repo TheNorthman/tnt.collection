@@ -39,7 +39,7 @@ test('initDefaults stores defaults for missing keys and keeps existing values', 
 });
 
 const rowCells = (html) => (html.match(/<tr data-city-id[\s\S]*?<\/tr>/) || [''])[0].match(/<td/g).length;
-const headers = (html) => (html.match(/class="tnt_category_header"[^>]*>([^<]+)</g) || []).map(x => x.replace(/.*>/, '').replace('<', ''));
+const headers = (html) => (html.match(/class="tnt_category_header tnt_group_header"[^>]*>([^<]+)</g) || []).map(x => x.replace(/.*>/, '').replace('<', ''));
 
 test('all on: every group and column is rendered', () => {
   fresh();
@@ -65,4 +65,53 @@ test('only the mines group can be switched off on its own', () => {
   tnt.data.storage.settings.cityShowMines = false;
   const html = tnt.tableBuilder.buildResourceTable();
   assert.deepEqual(headers(html), ['City Info', 'Resources', 'Military']);
+});
+
+// ---- column group order (drag and drop, saved in settings) ----
+const { applyGroupOrder, moveGroup, sortColumnsByGroup } = await import('../../src/modules/resourceOverview/groupOrder.js');
+
+test('applyGroupOrder: saved order first, unknown dropped, missing appended', () => {
+  assert.deepEqual(applyGroupOrder(['a', 'b', 'c'], ['c', 'x', 'a', 'c']), ['c', 'a', 'b']);
+  assert.deepEqual(applyGroupOrder(['a', 'b'], undefined), ['a', 'b']);
+});
+
+test('moveGroup moves a group to the target place', () => {
+  assert.deepEqual(moveGroup(['a', 'b', 'c', 'd'], 'a', 'c'), ['b', 'c', 'a', 'd']);
+  assert.deepEqual(moveGroup(['a', 'b', 'c', 'd'], 'd', 'b'), ['a', 'd', 'b', 'c']);
+  assert.deepEqual(moveGroup(['a', 'b'], 'a', 'zz'), ['a', 'b']);
+});
+
+test('sortColumnsByGroup keeps column order inside a group', () => {
+  const cols = [{ k: 1, g: 'x' }, { k: 2, g: 'x' }, { k: 3, g: 'y' }];
+  assert.deepEqual(sortColumnsByGroup(cols, ['y', 'x'], c => c.g).map(c => c.k), [3, 1, 2]);
+});
+
+test('resource table follows the saved group order (header and every row)', () => {
+  fresh();
+  tnt.data.storage.settings.resourceGroupOrder = ['mines', 'military', 'resources', 'cityInfo'];
+  const html = tnt.tableBuilder.buildResourceTable();
+  assert.deepEqual(headers(html), ['Mines', 'Military', 'Resources', 'City Info']);
+  const row = html.match(/<tr data-city-id[\s\S]*?<\/tr>/)[0];
+  assert.ok(row.indexOf('tnt_mine_wood') < row.indexOf('tnt_military_units'));
+  assert.ok(row.indexOf('tnt_military_units') < row.indexOf('tnt_wood'));
+  assert.ok(row.indexOf('tnt_wood') < row.indexOf('tnt_population'));
+  assert.equal(rowCells(html), 1 + 1 + 2 + 5 + 2 + 2);
+});
+
+test('building table groups follow the saved order', async () => {
+  const { TNT_BUILDING_DEFINITIONS: defs } = await import('../../src/ikariam/static/buildings.js');
+  const cats = [...new Set(defs.map(d => d.category))];
+  assert.ok(cats.length >= 2);
+  const pick = cats.map(c => defs.find(d => d.category === c));
+  fresh();
+  tnt.dataCollector.getMergedBuildingColumns = () => pick;
+  tnt.dataCollector.calculateBuildingTotals = () => ({});
+  const label = (c) => c.replace(/([A-Z])/g, ' $1').split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  assert.deepEqual(headers(tnt.tableBuilder.buildBuildingTable()), cats.map(label));
+  const reversed = cats.slice().reverse();
+  tnt.data.storage.settings.buildingGroupOrder = reversed;
+  const html = tnt.tableBuilder.buildBuildingTable();
+  assert.deepEqual(headers(html), reversed.map(label));
+  const th = [...html.matchAll(/<th class="tnt_center tnt_bold tnt_tooltip_target"[^>]*data-building-type="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(th, pick.slice().reverse().map(d => d.key));
 });
