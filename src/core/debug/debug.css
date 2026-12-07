@@ -11,6 +11,11 @@ body[data-tnt] #tntDebugContainer {
     font-family: Arial, Helvetica, sans-serif;
     box-sizing: border-box;
     overflow: visible;
+    /* never grow past the viewport: leave room at the top so the game's Advisor area stays visible */
+    /* debug.js sets an inline display:block, so !important is needed */
+    display: flex !important;
+    flex-direction: column !important;
+    max-height: calc(100vh - 140px) !important;
 }
 
 
@@ -31,7 +36,8 @@ body[data-tnt] .tnt_debug_panel {
     width: 100%;
     min-width: 500px;
     max-width: 70vw;
-    max-height: 100%;
+    max-height: calc(100vh - 190px);
+    min-height: 0;
     background: rgba(0, 0, 0, 0.85);
     border: 1px solid rgba(255, 255, 255, 0.25);
     border-radius: 8px;
@@ -45,6 +51,7 @@ body[data-tnt] .tnt_debug_panel {
 }
 
 body[data-tnt] .tnt_debug_bar {
+    flex: 0 0 auto !important;
     display: inline-flex !important;
     align-items: center !important;
     gap: 6px !important;
@@ -100,14 +107,19 @@ body[data-tnt] .tnt_debug_list {
     width: 100% !important;
     min-width: inherit !important;
     flex: 1 1 auto !important;
-    min-height: 120px !important;
-    max-height: calc(100% - 118px) !important;
+    min-height: 0 !important;
+    max-height: none !important;
     overflow-y: auto !important;
     background: rgba(15, 15, 15, 0.9) !important;
     border: 1px solid rgba(255, 255, 255, 0.15) !important;
     border-radius: 4px !important;
     padding: 4px !important;
     box-sizing: border-box !important;
+}
+
+body[data-tnt] .tnt_debug_title,
+body[data-tnt] .tnt_debug_footer {
+    flex: 0 0 auto !important;
 }
 
 body[data-tnt] .tnt_debug_title {

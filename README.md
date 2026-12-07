@@ -15,25 +15,34 @@ TNT Collection is a user-friendly toolkit for Ikariam players who want better ci
 
 ## 🎯 What it does for you
 
-- Global city snapshot (resources, populations, income, and active buildings)
-- Smart city switching with one-click navigation
-- Production and consumption forecasts for all resource types
-- Construction alerts and color-coded city status (building or idle)
-- Optional premium-menu cleanup and UI improvements
+- One overview of all your cities: resources, population, military, mines and buildings
+- One-click city switching and a refresh tour that updates every city
+- Colour-coded status: warehouses nearly full, low stock, construction in progress
+- Reorderable column groups, saved between sessions
+- Town levels on the island view
+- Saved window layout, and optional cleanup of premium offers and other clutter
+- Everything stays in your browser; nothing is sent anywhere
 
 ## 🚀 Quick start (end-user)
 
 1. Install a userscript manager: Tampermonkey / Violentmonkey / Greasemonkey
-2. Add this script to the manager: `tnt.collection.user.js` (or latest from repo release)
-3. Open Ikariam and login. An update bar appears with the TNT icon in the top navigation.
-4. Click **TNT Options** to enable/disable features and personalize display settings.
+2. Install **TNT Collection** from Greasy Fork, or add `dist/tnt.collection.user.js` from this repository.
+3. Open Ikariam and log in. The overview panel appears on the city view, and **TNT Options** appears in the top bar.
+4. Open **TNT Options** to choose what to show. **Close and refresh** applies the changes.
 
-## 🧰 Main features (in-game)
+Upgrading from 2.x: your old data is kept and migrated automatically.
 
-- **Resource Dashboard**: see per-city wood, wine, marble, crystal, sulphur, and population at a glance
-- **Building Tracker**: track current building levels and a quick view of where construction is ongoing
-- **Auto Switch**: switch through all your cities to update the resource and building overviews
-- **Alerts**: show low resources, full warehouses warning signs
+## 🧰 Main features
+
+- **Resource table**: city level, population, citizens, wood, wine, marble, crystal, sulphur, military units and ships, wood and luxury mine levels, with totals and a 1 h / 24 h production tooltip
+- **Building table**: the level of every building in every city, with construction in progress marked
+- **Refresh tour**: visits all your cities with the game's own city switch and returns to where you started
+- **Island view**: town level shown next to every city
+- **Layout keeper**: remembers the position of the main window, sidebar and city map
+- **Cleanup and tweaks**: premium offers, flying shop, footer navigation and some advisor clutter
+- **Modules and plugins**: switch feature modules on and off in the options; third-party plugins can read game data through a safe API
+
+See [docs/features.md](docs/features.md) for the full description and [docs/plugins.md](docs/plugins.md) for plugin authors. Developer notes are in [docs/developer-readme.md](docs/developer-readme.md); the architecture is in [docs/architecture/](docs/architecture/).
 
 ## 💬 Support
 

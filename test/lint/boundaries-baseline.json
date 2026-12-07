@@ -1,0 +1,7 @@
+{
+  "src/core/data.js": 1,
+  "src/modules/layoutKeeper/layoutKeeper.js": 36,
+  "src/modules/resourceOverview/dataCollector.js": 4,
+  "src/modules/resourceOverview/tableBuilder.js": 11,
+  "src/modules/uiTweaks/uiTweaks.js": 1
+}

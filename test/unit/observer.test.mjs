@@ -1,0 +1,218 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+globalThis.GM_info = { script: { version: 'TEST' } };
+globalThis.localStorage = { getItem: () => null, setItem() {} };
+const { createBus } = await import('../../src/core/bus.js');
+const { createObserver } = await import('../../src/ikariam/observer.js');
+const { normalizeHeader, normalizeBackground } = await import('../../src/ikariam/normalize.js');
+const { wrapParseResponse } = await import('../../src/ikariam/hook-observe.js');
+
+// Synthetic reply in the real shape (field names checked against a recorded Town Hall reply; values invented)
+const header = (over = {}) => ({
+  ambrosia: 5, gold: '633.5', freeTransporters: 2, maxTransporters: 2, freeFreighters: 0, maxFreighters: 0,
+  scientistsUpkeep: -168, income: 148.6, upkeep: 0, godGoldResult: 0,
+  currentResources: { 1: 180, 2: 130, 3: 57, 4: 130, citizens: 49.5, population: 128.5, resource: 291 },
+  maxResources: { 0: 10500, 1: 10500, 2: 10500, 3: 10500, 4: 10500, resource: 10500 },
+  resourceProduction: 0.014, tradegoodProduction: 0, producedTradegood: 3, wineSpendings: 0,
+  cityDropdownMenu: { city_554: { id: 554, name: 'Testville', coords: '[1:2] ', tradegood: 3, relationship: 'ownCity' }, additionalInfo: 'cityCoords', selectedCity: 'city_554' },
+  ...over
+});
+const background = (over = {}) => ({
+  id: 554, name: 'Testville', ownerId: 9, ownerName: 'Tester', islandId: 7, islandName: 'Isle', islandXCoord: 1, islandYCoord: 2, isCapital: true,
+  underConstruction: -1, startUpgradeTime: 0, endUpgradeTime: 0,
+  position: [
+    { buildingId: 0, name: 'Town Hall', level: 3, isBusy: false, canUpgrade: false, isMaxLevel: false, building: 'townHall', groundId: 0, allowedBuildings: [0] },
+    { buildingId: 3, name: 'Trading Port', level: 1, isBusy: false, canUpgrade: true, isMaxLevel: false, building: 'port', groundId: 1, allowedBuildings: [3, 5] },
+    { buildingId: null, building: 'buildingGround shore', groundId: 1, allowedBuildings: [3, 5] }
+  ],
+  ...over
+});
+const reply = (h = header(), b = background(), view = 'townHall') => [['updateGlobalData', { headerData: h, backgroundData: b }], ['changeView', [view, '<html>', []]], ['updateTemplateData', {}]];
+
+const rig = () => {
+  const bus = createBus(); const names = [];
+  bus.on('*', e => names.push(e.name.replace('ikariam:', '')));
+  return { bus, names, obs: createObserver({ bus }) };
+};
+
+test('normalizers map real field names, keep unknowns null, parse numeric strings', () => {
+  const h = normalizeHeader(header());
+  assert.equal(h.player.gold, 633.5);
+  assert.equal(h.player.scientistsUpkeep, -168);
+  assert.deepEqual(h.resources, { wood: 291, wine: 180, marble: 130, crystal: 57, sulfur: 130, population: 128.5, citizens: 49.5 });
+  assert.equal(h.selectedCityId, 554);
+  const sparse = normalizeHeader({ currentResources: {} });
+  assert.equal(sparse.player.gold, null);            // unknown is null, not 0
+  assert.equal(sparse.resources.wood, null);
+  assert.throws(() => normalizeHeader(null), TypeError);
+  const b = normalizeBackground(background());
+  assert.deepEqual(b.buildings.map(x => [x.slot, x.type, x.level]), [[0, 'townHall', 3], [1, 'port', 1]]);   // empty ground skipped
+  assert.equal(b.city.id, 554);
+});
+
+test('first reply: documented order, ready once, ids only in payloads', () => {
+  const { obs, names, bus } = rig(); const payloads = [];
+  bus.on('*', e => payloads.push(JSON.stringify(e.payload)));
+  obs.observe(reply());
+  assert.deepEqual(names, ['view.changed', 'city.changed', 'player.updated', 'city.list.changed', 'resources.updated', 'production.updated',
+    'buildings.updated', 'military.transporters.updated', 'city.updated', 'city.refreshed', 'ready']);
+  assert.ok(!payloads.join('').includes('633'));      // no game values travel on the bus
+  assert.equal(obs.isReady(), true);
+});
+
+test('same data again: only *.refreshed events, no *.updated, no second ready', () => {
+  const { obs, names } = rig();
+  obs.observe(reply()); names.length = 0;
+  obs.observe(reply());
+  assert.deepEqual(names, ['view.refreshed', 'city.refreshed']);
+});
+
+test('a changed resource emits resources.updated and the city.updated umbrella after it', () => {
+  const { obs, names } = rig();
+  obs.observe(reply()); names.length = 0;
+  obs.observe(reply(header({ currentResources: { ...header().currentResources, resource: 300 } })));
+  assert.deepEqual(names, ['view.refreshed', 'resources.updated', 'city.updated', 'city.refreshed']);
+  assert.equal(obs.snapshot().resources.wood, 300);
+});
+
+test('snapshots are frozen and carry observedAt', () => {
+  const { obs } = rig(); obs.observe(reply());
+  const s = obs.snapshot();
+  assert.ok(Object.isFrozen(s) && Object.isFrozen(s.resources));
+  assert.equal(typeof s.observedAt.resources, 'number');
+});
+
+test('a broken part reports parse.failed and keeps the old snapshot', () => {
+  const { obs, names } = rig();
+  obs.observe(reply()); names.length = 0;
+  obs.observe([['updateGlobalData', { headerData: 'garbage', backgroundData: background({ name: 'Renamed' }) }]]);
+  assert.ok(names.includes('parse.failed'));
+  assert.equal(obs.snapshot().resources.wood, 291);          // header snapshot untouched
+  assert.equal(obs.snapshot().cityInfo.name, 'Renamed');     // the good part still committed
+  names.length = 0;
+  obs.observe('not json'); obs.observe({});
+  assert.deepEqual(names, ['parse.failed', 'parse.failed']);
+});
+
+test('bootstrap can name the first view; a later reply with the same view only refreshes it', () => {
+  const { obs, names } = rig();
+  obs.bootstrap({ headerData: header() }, { view: 'city' });
+  assert.equal(obs.snapshot().view, 'city');
+  assert.ok(names.includes('view.changed'));
+  names.length = 0;
+  obs.observe(reply(header(), background(), 'city'));
+  assert.ok(names.includes('view.refreshed') && !names.includes('view.changed'));
+});
+
+test('a late first-load read does not overwrite a view a reply already named', () => {
+  const { obs, names } = rig();
+  obs.observe(reply(header(), background(), 'buildingConstructionList')); names.length = 0;
+  obs.bootstrap({ headerData: header() }, { view: 'city' });
+  assert.equal(obs.snapshot().view, 'buildingConstructionList');
+  assert.ok(!names.includes('view.changed'));
+});
+
+test('ready needs both the header and the city; bootstrap alone is not ready', () => {
+  const { obs, names } = rig();
+  obs.bootstrap({ headerData: header() });
+  assert.equal(obs.snapshot().player.gold, 633.5);
+  assert.equal(obs.snapshot().cityId, 554);
+  assert.ok(!names.includes('ready'));
+  obs.observe([['updateBackgroundData', background()]]);
+  assert.ok(names.includes('ready'));
+  const { obs: o2, names: n2 } = rig();
+  o2.observe([['updateBackgroundData', background()]]);
+  assert.ok(!n2.includes('ready'));         // background alone: not ready either
+  const { obs: o3, names: n3 } = rig();
+  o3.bootstrap(null);
+  assert.deepEqual(n3, ['parse.failed']);
+});
+
+test('event handler errors never reach the observer caller', () => {
+  const { obs, bus } = rig();
+  bus.on('ikariam:*', () => { throw new Error('subscriber'); });
+  assert.doesNotThrow(() => obs.observe(reply()));
+});
+
+test('hook: game runs first, result passes through, each reply is observed once, double wrapping is refused', () => {
+  const order = []; const target = { parseResponse(r) { order.push('game'); return 'game-result'; } };
+  const seen = new WeakSet(); const got = [];
+  assert.equal(wrapParseResponse(target, r => { order.push('ours'); got.push(r); }, seen), true);
+  const copy = { parseResponse: target.parseResponse };               // the game copies the responder on the first reply
+  assert.equal(wrapParseResponse(copy, () => {}, seen), false);
+  const r = [];
+  assert.equal(target.parseResponse(r), 'game-result');
+  copy.parseResponse(r);                                              // same reply through the copy
+  assert.deepEqual(order, ['game', 'ours', 'game']);
+  const broken = { parseResponse() { return 1; } };
+  wrapParseResponse(broken, () => { throw new Error('ours'); });
+  assert.equal(broken.parseResponse([]), 1);                          // our failure does not touch the game
+});
+
+// Optional: replay real recorded replies when they exist locally (capture/fixtures is git-ignored)
+const dir = process.env.TNT_FIXTURES || path.resolve('capture/fixtures');
+const real = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => /^\d+-.*\.json$/.test(f) && !f.includes('.model.')) : [];
+test('real recorded replies: observing never throws and Town Hall style replies produce a ready state', { skip: real.length === 0 && 'no local fixtures' }, () => {
+  const { obs } = rig(); let withData = 0;
+  for (const f of real) {
+    const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+    if (!Array.isArray(j.body)) continue;
+    assert.doesNotThrow(() => obs.observe(j.body), f);
+    if (j.body.some(t => t[0] === 'updateGlobalData')) withData++;
+  }
+  if (withData) { assert.equal(obs.isReady(), true); assert.equal(typeof obs.snapshot().player.gold, 'number'); }
+});
+
+test('island backgroundData (no position) is an island, never a city', () => {
+  const { bus, names, obs } = rig();
+  obs.observe(reply());                                  // own city first
+  const isl = { id: 5691, type: 1, name: 'Isle', islandId: 5691, cities: [{ id: -1, name: 'Building ground', level: 0 }, { id: 445, name: 'Far', ownerId: 3, ownerName: 'Other', level: 7, state: '' }, { id: 554, name: 'Testville', ownerId: 9, ownerName: 'Tester', level: 3 }] };
+  names.length = 0;
+  obs.observe(reply(header(), isl, 'cityDetails'));
+  const s = obs.snapshot();
+  assert.equal(s.cityId, 554);
+  assert.equal(s.cityInfo.id, 554);
+  assert.equal(s.buildings.length, 2);
+  assert.equal(s.island.id, 5691);
+  assert.equal(s.island.cities.length, 2);
+  assert.ok(names.includes('island.refreshed'));
+  assert.deepEqual(obs.ownCityIds(), [554]);
+});
+
+test('bootstrap reads island page data but ignores a city-shaped background', () => {
+  const isl = { id: 5691, type: 1, name: 'Isle', islandId: 5691, cities: [{ id: 445, name: 'Far', ownerId: 3 }] };
+  let r = rig();
+  r.obs.bootstrap({ headerData: header() }, { view: 'island', background: isl });
+  assert.equal(r.obs.snapshot().island.id, 5691);
+  assert.equal(r.obs.snapshot().buildings, null);
+  r = rig();
+  r.obs.bootstrap({ headerData: header() }, { view: 'city', background: background({ id: 999 }) });   // 999 is not in the own list
+  assert.equal(r.obs.snapshot().island, null);
+  assert.equal(r.obs.snapshot().cityInfo, null);
+});
+
+test('bootstrap reads the city page background when it names an own city', () => {
+  const r = rig();
+  r.obs.bootstrap({ headerData: header() }, { view: 'city', background: background() });
+  const s = r.obs.snapshot();
+  assert.equal(s.cityInfo.id, 554);
+  assert.equal(s.buildings.length, 2);
+  assert.equal(r.obs.cityData(554).buildings.length, 2);
+  assert.ok(r.obs.isReady());
+});
+
+test('a header-less background is filed under its own id, and only when that city is known to be own', () => {
+  const { obs } = rig();
+  obs.observe(reply());                                                   // learns the list: 554 is own
+  const before = obs.cityData(554).resources;
+  const lvl = (n) => background({ position: [{ buildingId: 0, name: 'Town Hall', level: n, isBusy: false, canUpgrade: true, isMaxLevel: false, building: 'townHall', groundId: 0 }] });
+  obs.observe([['updateBackgroundData', lvl(4)]]);                         // own city, no header: buildings refresh, resources stay
+  assert.equal(obs.cityData(554).buildings[0].level, 4);
+  assert.deepEqual(obs.cityData(554).resources, before);
+  obs.observe([['updateBackgroundData', background({ id: 445, name: 'Far', position: [] })]]);   // foreign city, no header: never filed
+  assert.equal(obs.cityData(445), null);
+  assert.equal(obs.cityData(554).buildings[0].level, 4);
+  assert.deepEqual(obs.ownCityIds(), [554]);
+});

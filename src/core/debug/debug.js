@@ -1,3 +1,4 @@
+import { tnt } from '../tnt.js';
 // TNT debug system - separate module, no console output by default
 (function () {
     const LEVELS = {

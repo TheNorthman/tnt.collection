@@ -1,0 +1,192 @@
+// Runs the REAL built code (bundled from src/) inside the real game page of the capture browser, without installing
+// anything in Tampermonkey. It prints the ikariam:* events as they fire and a state summary on demand.
+// Use the TEST account only. Same login flow as record.mjs (same profile, so you stay logged in).
+//   npm run verify -- "https://s32-dk.ikariam.gameforge.com/"
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { createInterface } from 'node:readline';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { chromium } from 'playwright';
+import { build } from 'esbuild';
+import { gamePage, parseArgs, waitForGame } from './record.mjs';
+
+const captureDir = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(captureDir, '..');
+
+export async function buildInjection({ jq: jqSource } = {}) {
+    const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
+    const jqUrl = pkg.userscript.require.find(u => /jquery/i.test(u));
+    const jq = jqSource ?? await (await fetch(jqUrl)).text();
+    const out = await build({
+        entryPoints: [path.join(root, 'test/equivalence/entry.mjs')], bundle: true, format: 'iife', target: 'es2020',
+        write: false, legalComments: 'none', logLevel: 'warning'
+    });
+    const bundle = out.outputFiles[0].text;
+    // jQuery gets its own closure and must not replace the page's own `$`; GM_* are small stand-ins for Tampermonkey.
+    return `(function () {
+  if (!/\\.ikariam\\.gameforge\\.com$/.test(location.hostname) || /^lobby\\./.test(location.hostname)) return;
+  const run = function () {
+    var module = { exports: {} };
+    ${jq}
+    var $ = module.exports, jQuery = $;
+    var GM_info = { script: { version: 'verify' } };
+    var GM_addStyle = function (css) { var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s); };
+    var GM_getValue = function (k, d) { try { var v = localStorage.getItem('gm:' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
+    var GM_setValue = function (k, v) { try { localStorage.setItem('gm:' + k, JSON.stringify(v)); } catch (e) {} };
+    var GM_log = function () {}, GM_xmlhttpRequest = function () {};
+    ${bundle}
+    try {
+      window.__tntEvents = [];
+      tnt.core.bus.on('*', function (e) { window.__tntEvents.push(e.seq + ' ' + e.name.replace('ikariam:', '') + ' ' + JSON.stringify(e.payload)); console.log('[TNT-EVT] ' + e.seq + ' ' + e.name + ' ' + JSON.stringify(e.payload)); });
+      // After each view tweak, look at the page once and note whether the thing the tweak should do is visible on screen.
+      window.__tntProbes = [];
+      var probes = {
+        tradeAdvisor: function () { var el = $('#tradeAdvisor').children('div.contentBox01h').eq(1); return { found: el.length, hidden: el.length ? el.css('display') === 'none' : null }; },
+        militaryAdvisor: function () { var el = $('#militaryAdvisor').find('div.contentBox01h').eq(0); return { found: el.length, hidden: el.length ? el.css('display') === 'none' : null }; },
+        researchAdvisor: function () { var el = $('#researchAdvisor').find('div.contentBox01h').eq(1); return { found: el.length, hidden: el.length ? el.css('display') === 'none' : null }; },
+        diplomacyAdvisor: function () { var el = $('#tab_diplomacyAdvisor').find('div.contentBox01h').eq(2); return { found: el.length, hidden: el.length ? el.css('display') === 'none' : null }; },
+        transport: function () { var el = $('#setPremiumJetPropulsion'); return { found: el.length, hidden: el.length ? el.css('display') === 'none' : null }; }
+      };
+      tnt.core.bus.on('viewTweaks:applied', function (e) {
+        var v = e.payload.view; if (!probes[v]) { window.__tntProbes.push({ view: v, note: 'no visible effect to probe' }); return; }
+        setTimeout(function () { try { window.__tntProbes.push(Object.assign({ view: v }, probes[v]())); } catch (err) { window.__tntProbes.push({ view: v, error: err.message }); } }, 1500);
+      });
+    } catch (e) { console.log('[TNT-EVT] could not subscribe: ' + e.message); }
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+})();`;
+}
+
+export const summaryInPage = () => {
+    try {
+        const s = tnt.ikariam.observer.snapshot();
+        return {
+            ready: tnt.ikariam.observer.isReady(), view: s.view, cityId: s.cityId, gold: s.player?.gold, resources: s.resources,
+            compare: (() => { try { const n = tnt.ikariam.get.city.resources(), l = tnt.get.city.resources; const out = {}; for (const k of ['wood','wine','marble','crystal','sulfur','population','citizens']) out[k] = { getter: n && n[k], legacyLive: Number(l[k]()) }; out.max = { getter: n && n.max && n.max.wood, legacyLive: Number(l.max()) }; out.production = { getter: tnt.ikariam.get.city.production()?.wood, legacyLive: Number(tnt.get.city.production.resource()) }; return out; } catch (e) { return { error: String(e.message) }; } })(),
+            stored: (() => { try { tnt.dataCollector.update(); const c = tnt.data.storage.city[tnt.get.city.id()] || {}; const { wood, wine, marble, crystal, sulfur, population, citizens, max, resourceProduction, tradegoodProduction, name, cityLvl, cityIslandCoords, producedTradegood } = c; return { wood, wine, marble, crystal, sulfur, population, citizens, max, resourceProduction, tradegoodProduction, name, cityLvl, cityIslandCoords, producedTradegood, legacyCoords: tnt.get.city.coords(), legacyTradegood: tnt.get.city.tradegood() }; } catch (e) { return { error: String(e.message) }; } })(),
+            buildingsCompare: (() => { try { const id = tnt.get.city.id(); const a = tnt.utils.scanAllBuildings(), b = tnt.utils.buildingsFromGetters(id); if (!b) return { getters: 'no fresh data' }; const norm = (x) => JSON.stringify(Object.keys(x.buildings).sort().map(k => [k, x.buildings[k].slice().sort((p, q) => Number(p.position) - Number(q.position)).map(e => [String(e.position), e.level, e.name, !!e.underConstruction, !!e.upgradable])]).concat([x.hasConstruction])); const same = norm(a) === norm(b); const brief = (x) => Object.entries(x.buildings).filter(([, v]) => v.length).map(([k, v]) => k + ':' + v.map(e => e.position + '/L' + e.level + (e.underConstruction ? '/C' : '') + (e.upgradable ? '/U' : '')).join(',')).join(' '); return same ? { same: true, buildings: brief(b) } : { same: false, scan: brief(a), getters: brief(b), scanConstruction: a.hasConstruction, gettersConstruction: b.hasConstruction }; } catch (e) { return { error: String(e.message) }; } })(),
+            citiesCompare: (() => { try { const a = JSON.stringify(tnt.get.player.list.cities()); const m = ikariam.model.relatedCityData; const legacy = {}; for (const k in m) if (k.startsWith('city_')) legacy[k.slice(5)] = { name: m[k].name, coordinates: m[k].coords }; return { same: a === JSON.stringify(legacy), now: a }; } catch (e) { return { error: String(e.message) }; } })(),
+            replySync: (() => { try {
+                const o = tnt.ikariam.observer, id = tnt.ikariam.get.city.current()?.id, d = id ? o.cityData(id) : null;
+                const list = tnt.ikariam.get.city.list() || [];
+                const stored = tnt.data.storage.city || {};
+                const mismatched = list.filter(c => c.own && stored[c.id] && (stored[c.id].name !== c.name || String(stored[c.id].cityIslandCoords) !== String(c.coords.trim()))).map(c => c.id);
+                const c = id ? stored[id] : null;
+                return { cityId: id, ownIds: o.ownCityIds(), observedBuildings: d && d.buildings ? d.buildings.length : 0, storedBuildingTypes: c ? Object.keys(c.buildings || {}).filter(k => (c.buildings[k] || []).length).length : 0, listMismatch: mismatched, constructionEnd: c ? c.constructionEnd ?? null : null, isCapital: c ? c.isCapital ?? null : null };
+            } catch (e) { return { error: String(e.message) }; } })(),
+            modules: (() => { try { return tnt.core.modules.list(); } catch (e) { return { error: String(e.message) }; } })(),
+            probes: (globalThis.__tntProbes || []).splice(0),
+            storage: (() => { try { const keys = Object.keys(localStorage).filter(k => k.startsWith('tnt')).sort(); const shape = tnt.core.store.loadLegacyShape(); const sizes = Object.fromEntries(keys.map(k => [k, localStorage.getItem(k).length])); return { keys, sizes, assembledCityIds: shape ? Object.keys(shape.city) : null, inMemoryCityIds: Object.keys(tnt.data.storage.city), settingsKeys: Object.keys(tnt.data.storage.settings).length, version: shape && shape.version }; } catch (e) { return { error: String(e.message) }; } })(),
+            events: (globalThis.__tntEvents || []).splice(0), cityName: s.cityInfo?.name, island: (() => { const i = tnt.ikariam.get.island.current(); return i ? { id: i.id, name: i.name, cities: i.cities.length, sample: i.cities.slice(0, 2) } : null; })(), bodyId: document.body && document.body.id, pageIsland: (() => { try { const d = ikariam.backgroundView.screen.data; return d ? { id: d.id, islandId: d.islandId, cities: (d.cities || []).length } : null; } catch (e) { return 'n/a'; } })(), buildings: (s.buildings || []).length, cities: s.cities?.length ?? null, observedAt: s.observedAt
+        };
+    } catch (e) { return { error: String(e.message) }; }
+};
+
+// Boils the big summary down to PASS/FAIL lines so a run can be judged at a glance (and by Claude Code without reading the whole JSON).
+export function digest(sum) {
+    const checks = [];
+    const add = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
+    if (!sum || sum.error) { add('summary', false, sum && sum.error); return checks; }
+    add('observer ready', sum.ready, sum.view && `view ${sum.view}`);
+    if (sum.compare && !sum.compare.error) {
+        for (const [k, v] of Object.entries(sum.compare)) add(`getter equals legacy: ${k}`, Number(v.getter) === Number(v.legacyLive), `${v.getter} vs ${v.legacyLive}`);
+    } else add('getters vs legacy', false, sum.compare && sum.compare.error);
+    if (sum.buildingsCompare) add('buildings getters equal scan', sum.buildingsCompare.same || sum.buildingsCompare.getters === 'no fresh data', sum.buildingsCompare.error || (sum.buildingsCompare.same ? '' : 'differs'));
+    if (sum.citiesCompare) add('city list equals legacy', sum.citiesCompare.same, sum.citiesCompare.error || '');
+    for (const p of sum.probes || []) if (p.error || p.found === 0) add(`view tweak probe: ${p.view}`, false, p.error || 'element not found'); else if (p.view) add(`view tweak probe: ${p.view}`, true, p.note || '');
+    if (sum.replySync) {
+        const r = sum.replySync;
+        add('reply sync: buildings known from replies/page data (no scan needed)', !r.error && r.observedBuildings > 0, r.error || `${r.observedBuildings} observed, ${r.storedBuildingTypes} stored types`);
+        add('reply sync: stored city names/coords equal the dropdown list', !r.error && r.listMismatch.length === 0, r.error || (r.listMismatch.length ? `mismatch ${r.listMismatch}` : ''));
+        add('reply sync: current city is filed as own', !r.error && r.ownIds.includes(Number(r.cityId)), r.error || `own ids ${r.ownIds}`);
+    }
+    add('events seen', (sum.events || []).length > 0, `${(sum.events || []).length} events`);
+    return checks;
+}
+
+// Town Hall entries stored for the current own city (what the overview table reads). 0 means the table would show "-".
+const storedTownHall = () => { try { tnt.dataCollector.update(); const c = tnt.data.storage.city[tnt.get.city.id()]; return { id: tnt.get.city.id(), body: document.body.id, townHall: ((c && c.buildings && c.buildings.townHall) || []).length }; } catch (e) { return { error: String(e.message) }; } };
+
+// Regression: leaving city view for island view must not wipe the stored buildings of the city that was active.
+export async function islandScenario(context, settleSeconds) {
+    const checks = [];
+    const add = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
+    let page = await gamePage(context);
+    const read = async (label) => {
+        page = (await waitForGame(context, 60)) || page;
+        const r = await page.evaluate(storedTownHall).catch((e) => ({ error: String(e.message) }));
+        add(`stored Town Hall kept (${label})`, !r.error && r.townHall > 0, r.error || `city ${r.id}, view ${r.body}, entries ${r.townHall}`);
+    };
+    await read('start, city view');
+    for (const view of ['island', 'city']) {
+        const base = new URL(page.url());
+        base.search = `?view=${view}`;
+        try { await page.goto(base.href, { waitUntil: 'domcontentloaded' }); } catch { /* page reload while navigating */ }
+        await new Promise((r) => setTimeout(r, Math.max(settleSeconds, 8) * 1000));
+        await read(`after ${view} view`);
+    }
+    return checks;
+}
+
+async function main() {
+    const terminal = createInterface({ input: process.stdin, output: process.stdout });
+    const lines = terminal[Symbol.asyncIterator]();
+    const prompt = async (m) => { process.stdout.write(m); const { value, done } = await lines.next(); return done ? null : value; };
+    let context;
+    const log = [];
+    try {
+        const opts = parseArgs(process.argv.slice(2));
+        const url = new URL(opts.url.trim());
+        context = await chromium.launchPersistentContext(path.join(captureDir, 'profile'), { headless: false });
+        await context.addInitScript(await buildInjection());
+        context.on('page', (p) => p.on('console', (m) => {
+            const t = m.text();
+            if (t.startsWith('[TNT-EVT]')) { console.log(t); log.push({ t: Date.now(), msg: t }); }
+            else if (m.type() === 'error' && /TNT/.test(t)) { console.log('[page error] ' + t.slice(0, 300)); log.push({ t: Date.now(), msg: t }); }
+        }));
+        const page = context.pages()[0] ?? await context.newPage();
+        page.on('console', (m) => { if (m.text().startsWith('[TNT-EVT]')) { console.log(m.text()); log.push({ t: Date.now(), msg: m.text() }); } });
+        try { await page.goto(url.href, { waitUntil: 'domcontentloaded' }); } catch { console.error('First navigation did not finish. Continue in the browser.'); }
+        let active = opts.once ? await waitForGame(context, opts.timeout) : await gamePage(context);
+        if (opts.once && !active) throw new Error('The game did not open in time.');
+        while (!active) {
+            if (await prompt('Log in and open your game in Chromium, then press Enter: ') === null) return;
+            active = await gamePage(context);
+        }
+        if (opts.once) {
+            // Hands-off mode: let the game settle (the welcome dialog may need closing by hand), print one summary, exit.
+            console.log(`Game is up. Collecting for ${opts.settle}s...`);
+            await new Promise((r) => setTimeout(r, opts.settle * 1000));
+            active = await gamePage(context);
+            if (!active) throw new Error('The game page went away before the summary.');
+            const sum = await active.evaluate(summaryInPage).catch(e => ({ error: String(e.message) }));
+            log.push({ t: Date.now(), summary: sum });
+            console.log(JSON.stringify(sum, null, 1));
+            const checks = digest(sum);
+            if (opts.island) checks.push(...await islandScenario(context, opts.settle));
+            for (const c of checks) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.detail ? ' (' + c.detail + ')' : ''}`);
+            const failed = checks.filter(c => !c.ok).length;
+            console.log(failed ? `VERIFY FAILED: ${failed} of ${checks.length} checks` : `VERIFY OK: ${checks.length} checks`);
+            if (failed) process.exitCode = 1;
+            return;
+        }
+        while (true) {
+            const line = await prompt('Enter = show state / q = quit: ');
+            if (line === null || line.trim() === 'q') break;
+            active = await gamePage(context);
+            if (!active) { console.error('No game page found right now.'); continue; }
+            const sum = await active.evaluate(summaryInPage).catch(e => ({ error: String(e.message) }));
+            console.log(JSON.stringify(sum, null, 1));
+            log.push({ t: Date.now(), summary: sum });
+        }
+    } finally {
+        terminal.close();
+        await mkdir(path.join(captureDir, 'fixtures'), { recursive: true });
+        await writeFile(path.join(captureDir, 'fixtures', `verify-${Date.now()}.json`), JSON.stringify(log, null, 1));
+        if (context) await context.close();
+    }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+    main().catch((e) => { console.error(`Verify failed: ${e.message}`); process.exitCode = 1; });
+}

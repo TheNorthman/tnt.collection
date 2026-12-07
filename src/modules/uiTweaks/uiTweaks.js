@@ -1,0 +1,42 @@
+import { tnt } from '../../core/tnt.js';
+// uiTweaks.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
+
+// IMPORTANT: Common functionality that runs on all pages
+tnt.all = function () {
+        // Common functionality that runs on all pages
+        const settings = this.settings.getFeatureSettings();
+
+        // Apply global UI modifications
+        if (settings.removePremiumOffers) {
+            $('.premiumOfferBox').hide();
+        }
+    };
+
+// IMPORTANT: City-specific functionality
+tnt.city = function () {
+        // Apply city-specific modifications
+        tnt.ui.applyUIModifications();
+
+        // Apply layout after DOM is rendered. This set mainbox to user defined position, if enabled, so it has effect before dialogs are opened
+        tnt.utils.applyLayoutDirectly();
+    };
+
+// Apply UI modifications based on settings
+tnt.ui.applyUIModifications = function () {
+        const settings = tnt.settings.getFeatureSettings();
+
+        // Need delay to ensure elements are ready
+        setTimeout(() => {
+            if (settings.removeFooterNavigation) {
+                $('div#footer').hide();
+            }
+
+            if (settings.removeFlyingShop && $("body").attr("id") === "city") {
+                $('.premiumOfferBox').hide();
+                $('#leftMenu .expandable.resourceShop, #leftMenu .expandable.slot1, #leftMenu .expandable.slot2').remove();
+                $('#js_viewCityMenu').css({
+                    'top': '195px'
+                });
+            }
+        }, 200);
+    };

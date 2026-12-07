@@ -1,8 +1,12 @@
+import { tnt } from '../../core/tnt.js';
 // City switcher module - CLEANER debug version
 tnt.citySwitcher = {
     isActive: false,
     startCityId: null,
     visitedCities: [],
+    awaiting: null,
+    stepDelayMs: 1500, // pause between city switches (easy on the game's request limits)
+    listening: false,
 
     start() {
         this.startCityId = tnt.get.city.id();
@@ -56,13 +60,35 @@ tnt.citySwitcher = {
             // console.log(`[TNT] Visited list updated: [${this.visitedCities.join(', ')}]`);
         }
 
-        return tnt.utils.switchToCity(cityId);
+        this.listen();
+        this.awaiting = String(cityId);
+        const started = tnt.ikariam.do.city.switchTo(cityId);
+        // The switch is an in-page ajax call (no reload), so the cycle continues on the city.changed event.
+        // If it never arrives the cycle goes on anyway, so it cannot get stuck.
+        const target = this.awaiting;
+        setTimeout(() => {
+            if (this.awaiting === target && this.isActive) { this.awaiting = null; this.nextCity(); }
+        }, 15000);
+        return started;
+    },
+
+    listen() {
+        if (this.listening) return;
+        this.listening = true;
+        tnt.core.bus.on('ikariam:city.changed', (e) => {
+            if (!this.isActive || this.awaiting === null) return;
+            if (String(e.payload.cityId) !== this.awaiting) return;
+            this.awaiting = null;
+            // give the data collector (runs on city.refreshed) time to store the new city first
+            setTimeout(() => { if (this.isActive) this.nextCity(); }, this.stepDelayMs);
+        });
     },
 
     // Switch back to the starting city and update the states. Before resuming normal visual state
     end() {
-        this.switchToCity(this.startCityId);
         this.isActive = false;
+        this.awaiting = null;
+        tnt.ikariam.do.city.switchTo(this.startCityId);
         tnt.settings.set("citySwitcherActive", false);
 
         // Restore normal state after final switch

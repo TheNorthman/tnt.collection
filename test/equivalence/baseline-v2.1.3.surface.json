@@ -1,0 +1,2190 @@
+{
+ "styles": [
+  "\n/* Show level styles - using table background color */\nbody[data-tnt] .tntLvl {\n    position: absolute;\n    top: 32px;\n    left: 44px;\n    color: #000 !important;\n    line-height: 16px;\n    background-color: #DBBE8C !important;\n    font-size: 9px;\n    font-weight: bold;\n    text-align: center;\n    vertical-align: middle;\n    height: 16px;\n    width: 16px;\n    border-radius: 50%;\n    border: 1px solid #000 !important;\n    display: inline-block;\n    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);\n    z-index: 1000 !important;\n    pointer-events: none !important;\n}\n\nbody[data-tnt] .tntLvl:hover {\n    background-color: #faeac6 !important;\n    transform: scale(1.05) !important;\n    transition: all 0.2s ease !important;\n}\n\n/* TNT table styles with higher specificity - override Ikariam's .table01 styles */\nbody[data-tnt] #tnt_info_resources #tnt_resources_table,\nbody[data-tnt] #tnt_info_buildings_content #tnt_buildings_table {\n    border-collapse: collapse;\n    font: 12px Arial, Helvetica, sans-serif;\n    background-color: #fdf7dd !important;\n    table-layout: fixed;\n}\n\n/* Category header cells - CLEAN and SIMPLE with no internal elements */\nbody[data-tnt] #tnt_info_resources #tnt_resources_table th.tnt_category_header,\nbody[data-tnt] #tnt_info_buildings_content #tnt_buildings_table th.tnt_category_header {\n    height: 25px !important;\n    max-height: 25px !important;\n    min-height: 25px !important;\n    background-color: #DBBE8C !important;\n    border: 1px solid #8B4513 !important;\n    padding: 4px !important;\n    font-weight: bold !important;\n    text-align: center !important;\n    box-sizing: border-box !important;\n    line-height: 17px !important;\n    font-size: 12px !important;\n    vertical-align: middle !important;\n}\n\n/* External control buttons container - positioned OUTSIDE table, overlaying */\nbody[data-tnt] .tnt_external_controls {\n    position: absolute;\n    top: 2px;\n    left: 2px;\n    width: 116px;\n    height: 18px;\n    z-index: 1000 !important;\n    pointer-events: none !important;\n    display: flex;\n    justify-content: space-between;\n    align-items: center;\n    padding: 0;\n    box-sizing: border-box;\n}\n\n/* Left buttons container (Min/Max) */\nbody[data-tnt] .tnt_left_buttons {\n    display: flex;\n    align-items: center;\n    gap: 0px;\n    pointer-events: none !important;\n    flex-shrink: 0;\n}\n\n/* Right buttons container (Refresh, Toggle) */\nbody[data-tnt] .tnt_right_buttons {\n    margin-top: 5px;\n    display: flex;\n    align-items: center;\n    gap: 2px;\n    pointer-events: none !important;\n    flex-shrink: 0;\n    height: 18px;\n}\n\n/* Individual control buttons - perfectly sized and aligned */\nbody[data-tnt] .tnt_left_buttons span,\nbody[data-tnt] .tnt_right_buttons span {\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    height: 18px;\n    width: 18px;\n    min-height: 18px;\n    min-width: 18px;\n    max-height: 18px;\n    max-width: 18px;\n    border: 1px solid #8B4513 !important;\n    background: linear-gradient(135deg, #E6D3A3 0%, #D2B48C 50%, #C4A47C 100%) !important;\n    border-radius: 3px;\n    cursor: pointer;\n    flex-shrink: 0;\n    pointer-events: auto !important;\n    position: relative;\n    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);\n    font-size: 0;\n    line-height: 1;\n    padding: 0;\n    margin: 0;\n    box-sizing: border-box;\n}\n\nbody[data-tnt] .tnt_left_buttons span:hover,\nbody[data-tnt] .tnt_right_buttons span:hover {\n    background: linear-gradient(135deg, #F0E4B6 0%, #E6D3A3 50%, #D2B48C 100%);\n    transform: translateY(-1px) scale(1.05);\n    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.4);\n    border-color: #654321;\n}\n\nbody[data-tnt] .tnt_left_buttons span:active,\nbody[data-tnt] .tnt_right_buttons span:active {\n    transform: translateY(0px) scale(1.02);\n    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);\n}\n\n/* Minimize button icons - properly centered triangles */\nbody[data-tnt] .tnt_left_buttons .tnt_panel_minimize_btn.tnt_back:after {\n    content: \"\";\n    display: block;\n    width: 0;\n    height: 0;\n    border: 3px solid transparent;\n    border-right: 5px solid #333;\n    position: absolute;\n    top: 50%;\n    left: 50%;\n    transform: translate(-50%, -50%);\n}\n\nbody[data-tnt] .tnt_left_buttons .tnt_panel_minimize_btn.tnt_back:hover:after {\n    border-right-color: #000;\n}\n\nbody[data-tnt] .tnt_left_buttons .tnt_panel_minimize_btn.tnt_foreward:after {\n    content: \"\";\n    display: block;\n    width: 0;\n    height: 0;\n    border: 3px solid transparent;\n    border-left: 5px solid #333;\n    position: absolute;\n    top: 50%;\n    left: 50%;\n    transform: translate(-50%, -50%);\n}\n\nbody[data-tnt] .tnt_left_buttons .tnt_panel_minimize_btn.tnt_foreward:hover:after {\n    border-left-color: #000;\n}\n\n/* Toggle button icon - three centered lines */\nbody[data-tnt] .tnt_right_buttons .tnt_table_toggle_btn:after {\n    content: \"\";\n    display: block;\n    width: 8px;\n    height: 2px;\n    background: #333;\n    position: absolute;\n    top: 50%;\n    left: 50%;\n    transform: translate(-50%, -50%);\n    box-shadow:\n        0 -3px 0 #333,\n        0 3px 0 #333;\n    border-radius: 1px;\n}\n\nbody[data-tnt] .tnt_right_buttons .tnt_table_toggle_btn:hover:after {\n    background: #000;\n    box-shadow:\n        0 -3px 0 #000,\n        0 3px 0 #000;\n}\n\nbody[data-tnt] .tnt_right_buttons .tnt_table_toggle_btn.active:after {\n    background: #006600;\n    box-shadow:\n        0 -3px 0 #006600,\n        0 3px 0 #006600;\n}\n\n/* Refresh button icon - perfectly centered */\nbody[data-tnt] .tnt_right_buttons .tnt_refresh_btn:before {\n    content: \"⟳\";\n    color: #333;\n    font-size: 13px;\n    font-weight: bold;\n    text-shadow: 0 1px 2px rgba(255, 255, 255, 0.7);\n    position: absolute;\n    top: 50%;\n    left: 50%;\n    transform: translate(-50%, -50%);\n    line-height: 1;\n    width: 13px;\n    height: 13px;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\nbody[data-tnt] .tnt_right_buttons .tnt_refresh_btn:hover:before {\n    color: #000;\n    font-weight: 900;\n}\n\n/* Remove old control button styles that are no longer needed */\nbody[data-tnt] .tnt_control_buttons {\n    display: none !important;\n}\n\n/* Minimize button icons */\nbody[data-tnt] .tnt_control_buttons .tnt_panel_minimize_btn.tnt_back:after {\n    content: \"\";\n    display: block;\n    width: 0;\n    height: 0;\n    border: 3px solid transparent;\n    border-right: 5px solid #333;\n    position: absolute;\n    top: 50%;\n    left: 50%;\n    transform: translate(-50%, -50%);\n}\n\nbody[data-tnt] .tnt_control_buttons .tnt_panel_minimize_btn.tnt_back:hover:after {\n    border-right-color: #000;\n}\n\nbody[data-tnt] .tnt_control_buttons .tnt_panel_minimize_btn.tnt_foreward:after {\n    content: \"\";\n    display: block;\n    width: 0;\n    height: 0;\n    border: 3px solid transparent;\n    border-left: 5px solid #333;\n    position: absolute;\n    top: 50%;\n    left: 50%;\n    transform: translate(-50%, -50%);\n}\n\nbody[data-tnt] .tnt_control_buttons .tnt_panel_minimize_btn.tnt_foreward:hover:after {\n    border-left-color: #000;\n}\n\n/* Toggle button icon */\nbody[data-tnt] .tnt_control_buttons .tnt_table_toggle_btn:after {\n    content: \"\";\n    display: block;\n    width: 6px;\n    height: 1px;\n    background: #333;\n    position: absolute;\n    top: 50%;\n    left: 50%;\n    transform: translate(-50%, -50%);\n    box-shadow:\n        0 -2px 0 #333,\n        0 2px 0 #333;\n}\n\nbody[data-tnt] .tnt_control_buttons .tnt_table_toggle_btn:hover:after {\n    background: #000;\n    box-shadow:\n        0 -2px 0 #000,\n        0 2px 0 #000;\n}\n\nbody[data-tnt] .tnt_control_buttons .tnt_table_toggle_btn.active:after {\n    background: #006600;\n    box-shadow:\n        0 -2px 0 #006600,\n        0 2px 0 #006600;\n}\n\n/* Refresh button icon */\nbody[data-tnt] .tnt_control_buttons .tnt_refresh_btn:before {\n    content: \"⟳\";\n    color: #333;\n    font-size: 14px;\n    font-weight: bold;\n    text-shadow: 0 1px 1px rgba(255, 255, 255, 0.5);\n    position: absolute;\n    top: 50%;\n    left: 50%;\n    transform: translate(-50%, -50%);\n    line-height: 1;\n}\n\nbody[data-tnt] .tnt_control_buttons .tnt_refresh_btn:hover:before {\n    color: #000;\n    font-weight: 900;\n    text-shadow: 0 1px 2px rgba(255, 255, 255, 0.8);\n}\n\n/* Remove all old button styles that conflict with new structure */\n/* .tnt_table_toggle_btn:not(.tnt_control_buttons *), // Should always be visible */\nbody[data-tnt] #tnt_info_resources .tnt_back,\nbody[data-tnt] #tnt_info_resources .tnt_foreward,\nbody[data-tnt] #tnt_info_updateCities,\nbody[data-tnt] .tnt_panel_minimize_btn:not(.tnt_control_buttons *) {\n    display: none !important;\n}\n\nbody[data-tnt] .tnt_city .tnt_panel_minimize_btn {\n    display: none !important;\n}\n\n/* Construction status styling applies to the first cell in any row across all tables */\nbody[data-tnt] .tnt_construction {\n    background-color: #80404050 !important;\n    border-left: 2px solid #804040 !important;\n}\n\n/* Visual progress indicators */\nbody[data-tnt] .tnt_progress_visited {\n    background-color: #90EE9050 !important;\n    border-left: 2px solid #32CD32 !important;\n}\n\n/* Ensure progress indicators work with selected state */\n/* body[data-tnt] #tnt_info_resources .tnt_selected .tnt_progress_visited,\nbody[data-tnt] #tnt_info_buildings_content .tnt_selected .tnt_progress_visited {\n    background-color: #90EE9050 !important;\n    border-left: 2px solid #32CD32 !important;\n} */\n\n/* Progress indicator takes precedence over construction during active switching */\nbody[data-tnt] .tnt_progress_visited.tnt_construction {\n    background-color: #d4edda !important;\n    color: #155724 !important;\n}\n\n/* === RESOURCE STORAGE INDICATORS (FIX FOR ISSUE #002) === */\n\n/* Storage danger - high storage warning (RED text, no borders) */\nbody[data-tnt] .tnt_storage_danger {\n    /*//background-color: #ffaaaa !important;*/\n    color: #ff0000 !important;\n}\n\n/* Storage minimum - low resource warning (YELLOW background, no borders) */\nbody[data-tnt] .tnt_storage_min {\n    background-color: #ffaaaa !important;\n}\n\nbody[data-tnt] #tnt_info_resources .tnt_storage_min,\nbody[data-tnt] #tnt_info_buildings_content .tnt_storage_min {\n    background-color: #ffaaaa !important;\n}\n\nbody[data-tnt] #tnt_info_resources .tnt_selected .tnt_storage_min,\nbody[data-tnt] #tnt_info_buildings_content .tnt_selected .tnt_storage_min {\n    background-color: #ffaaaa !important;\n}\n\nbody[data-tnt] .tnt_storage_min.tnt_construction {\n    background-color: #ffaaaa !important;\n}\n\n/* Remove old category spacer styles that are no longer needed */\nbody[data-tnt] .tnt_category_spacer {\n    display: none !important;\n}\n\n/* Current city highlighting with 2px selection border matching theme */\nbody[data-tnt] #tnt_info_resources .tnt_selected,\nbody[data-tnt] #tnt_info_buildings_content .tnt_selected {\n    border: 2px solid #000000 !important;\n}\n\nbody[data-tnt] #tnt_info_resources .tnt_selected td,\nbody[data-tnt] #tnt_info_buildings_content .tnt_selected td {\n    border-top: 2px solid #000000 !important;\n    border-bottom: 2px solid #000000 !important;\n    /* color: #000 !important; */\n}\n\nbody[data-tnt] #tnt_info_resources .tnt_selected td:first-child,\nbody[data-tnt] #tnt_info_buildings_content .tnt_selected td:first-child {\n    border-left: 2px solid #000000 !important;\n}\n\nbody[data-tnt] #tnt_info_resources .tnt_selected td:last-child,\nbody[data-tnt] #tnt_info_buildings_content .tnt_selected td:last-child {\n    border-right: 2px solid #000000 !important;\n}\n\n/* Make tradegood production more visible with dark grey text color */\nbody[data-tnt] #tnt_info_resources .tnt_bold,\nbody[data-tnt] #tnt_info_buildings_content .tnt_bold {\n    color: #333333 !important;\n    font-weight: bold !important;\n}\n\nbody[data-tnt] .tnt_resource_icon {\n    vertical-align: middle !important;\n    width: 18px !important;\n    height: 16px !important;\n    display: inline-block !important;\n}\n\nbody[data-tnt] .tnt_building_icon {\n    width: 36px !important;\n    height: 32px !important;\n}\n\nbody[data-tnt] img[src*='/city/wall.png'].tnt_building_icon {\n    transform: scale(0.8) !important;\n    transform-origin: 0 0;\n    margin-right: -8px;\n}\n\nbody[data-tnt] #tnt_info_resources .tnt_population {\n    text-align: right !important;\n}\n\nbody[data-tnt] #tnt_info_resources .tnt_citizens {\n    text-align: right !important;\n}\n\nbody[data-tnt] #tnt_info_resources .tnt_wood {\n    text-align: right !important;\n}\n\nbody[data-tnt] #tnt_info_resources .tnt_marble {\n    text-align: right !important;\n}\n\nbody[data-tnt] #tnt_info_resources .tnt_wine {\n    text-align: right !important;\n}\n\nbody[data-tnt] #tnt_info_resources .tnt_crystal {\n    text-align: right !important;\n}\n\nbody[data-tnt] #tnt_info_resources .tnt_sulfur {\n    text-align: right !important;\n}\n\nbody[data-tnt] #tnt_info_resources .tnt_city {\n    text-align: left !important;\n}\n\nbody[data-tnt] #tnt_info_buildings_content .tnt_city {\n    text-align: left !important;\n}\n\nbody[data-tnt] #tnt_info_buildings_content .tnt_building_level {\n    text-align: center !important;\n}\n\n/* Override Ikariam's container table styles specifically for our TNT tables */\nbody[data-tnt] #container body #tnt_info_resources #tnt_resources_table,\nbody[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table {\n    border: none !important;\n    margin: 0px !important;\n    background-color: #fdf7dd !important;\n    border-bottom: none !important;\n    text-align: center !important;\n    width: auto !important;\n}\n\nbody[data-tnt] #container body #tnt_info_resources #tnt_resources_table td,\nbody[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table td {\n    text-align: center !important;\n    vertical-align: middle !important;\n    padding: 4px !important;\n    border: 1px #8B4513 solid !important;\n}\n\nbody[data-tnt] #container body #tnt_info_resources #tnt_resources_table th,\nbody[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table th {\n    background-color: #faeac6 !important;\n    text-align: center !important;\n    height: auto !important;\n    padding: 4px !important;\n    font-weight: bold !important;\n    border: 1px #8B4513 solid !important;\n}\n\n#mainview a:hover {\n    text-decoration: none;\n}\n\nbody[data-tnt] #tntOptions {\n    position: absolute;\n    top: 40px;\n    left: 380px;\n    width: 620px;\n    border: 1px #755931 solid;\n    border-top: none;\n    background-color: #FEE8C3;\n    padding: 10px 10px 0px 10px;\n}\n\nbody[data-tnt] #tntOptions legend {\n    font-weight: bold;\n}\n\nbody[data-tnt] .tntHide,\nbody[data-tnt] #infocontainer .tntLvl,\nbody[data-tnt] #actioncontainer .tntLvl {\n    display: none;\n}\n\nbody[data-tnt] #tntInfoWidget {\n    position: fixed;\n    bottom: 0px;\n    left: 0px;\n    width: 716px;\n    background-color: #DBBE8C;\n    z-index: 100000000;\n}\n\nbody[data-tnt] #tntInfoWidget .accordionTitle {\n\n    background: url(/cdn/all/both/layout/bg_maincontentbox_header.jpg) no-repeat;\n    padding: 6px 0 0;\n    width: 728px;\n}\n\nbody[data-tnt] #tntInfoWidget .accordionContent {\n    background: url(/cdn/all/both/layout/bg_maincontentbox_left.png) left center repeat-y #FAF3D7;\n    overflow: hidden;\n    padding: 0;\n    position: relative;\n    width: 725px;\n}\n\nbody[data-tnt] #tntInfoWidget .scroll_disabled {\n    background: url(/cdn/all/both/layout/bg_maincontentbox_left.png) repeat-y scroll left center transparent;\n    width: 9px;\n}\n\nbody[data-tnt] #tntInfoWidget .scroll_area {\n    background: url(/cdn/all/both/interface/scroll_bg.png) right top repeat-y transparent;\n    display: block;\n    height: 100%;\n    overflow: hidden;\n    position: absolute;\n    right: -3px;\n    width: 24px;\n    z-index: 100000;\n}\n\n.txtCenter {\n    text-align: center;\n}\n\nbody[data-tnt] .tnt_center {\n    text-align: center !important;\n    white-space: nowrap;\n}\n\nbody[data-tnt] .tnt_right {\n    text-align: right !important;\n    white-space: nowrap;\n}\n\nbody[data-tnt] .tnt_left {\n    text-align: left !important;\n    white-space: nowrap;\n}\n\nbody[data-tnt] #tnt_info_resources {\n    position: fixed;\n    bottom: 20px;\n    left: 0px;\n    width: auto;\n    height: auto;\n    background-color: #DBBE8C;\n    z-index: 100000000;\n}\n\nbody[data-tnt] #tnt_info_resources .tnt_back,\nbody[data-tnt] #tnt_info_resources .tnt_foreward {\n    cursor: pointer;\n    display: block !important;\n    height: 18px;\n    width: 18px;\n    border: 1px solid #8B4513;\n    background: #D2B48C;\n    border-radius: 2px;\n    text-align: center;\n    line-height: 16px;\n    font-size: 12px;\n    min-width: 18px;\n    min-height: 18px;\n}\n\nbody[data-tnt] #tnt_info_resources .tnt_back {\n    left: 2px;\n    position: absolute;\n    top: 2px;\n}\n\nbody[data-tnt] #tnt_info_resources .tnt_back:before {\n    content: \"◀\";\n    color: #333;\n    display: inline-block;\n    width: 100%;\n    height: 100%;\n}\n\nbody[data-tnt] #tnt_info_resources .tnt_back:hover {\n    background: #DDD;\n}\n\nbody[data-tnt] #tnt_info_resources .tnt_back:hover:before {\n    color: #000;\n}\n\nbody[data-tnt] #tnt_info_resources .tnt_foreward {\n    left: 2px;\n    position: absolute;\n    top: 3px;\n}\n\nbody[data-tnt] #tnt_info_resources .tnt_foreward:before {\n    content: \"▶\";\n    color: #333;\n    display: inline-block;\n    width: 100%;\n    height: 100%;\n}\n\nbody[data-tnt] #tnt_info_resources .tnt_foreward:hover {\n    background: #DDD;\n}\n\nbody[data-tnt] #tnt_info_resources .tnt_foreward:hover:before {\n    color: #000;\n}\n\nbody[data-tnt] #tnt_info_updateCities {\n    position: fixed;\n    bottom: 20px;\n    right: 0px;\n    width: auto;\n    height: auto;\n    background-color: #DBBE8C;\n    z-index: 100000000;\n}\n\nbody[data-tnt] .tnt_panel_minimize_btn {\n    cursor: pointer;\n    display: block !important;\n    height: 18px;\n    width: 18px;\n    position: absolute;\n    left: 2px;\n    top: 2px;\n    z-index: 10;\n    border: 1px solid #8B4513;\n    background: #D2B48C;\n    border-radius: 2px;\n    text-align: center;\n    line-height: 16px;\n    font-size: 12px;\n    min-width: 18px;\n    min-height: 18px;\n    box-sizing: border-box;\n    overflow: hidden;\n}\n\nbody[data-tnt] .tnt_panel_minimize_btn.tnt_back:before {\n    content: \"◀\";\n    color: #333;\n    display: inline-block;\n    width: 100%;\n    height: 100%;\n    line-height: 16px;\n    text-align: center;\n    font-size: 10px;\n    vertical-align: middle;\n}\n\nbody[data-tnt] .tnt_panel_minimize_btn.tnt_back:hover {\n    background: #DDD;\n}\n\nbody[data-tnt] .tnt_panel_minimize_btn.tnt_back:hover:before {\n    color: #000;\n}\n\nbody[data-tnt] .tnt_panel_minimize_btn.tnt_foreward {\n    top: 3px;\n}\n\nbody[data-tnt] .tnt_panel_minimize_btn.tnt_foreward:before {\n    content: \"▶\";\n    color: #333;\n    display: inline-block;\n    width: 100%;\n    height: 100%;\n    line-height: 16px;\n    text-align: center;\n    font-size: 10px;\n    vertical-align: middle;\n}\n\nbody[data-tnt] .tnt_panel_minimize_btn.tnt_foreward:hover {\n    background: #DDD;\n}\n\nbody[data-tnt] .tnt_panel_minimize_btn.tnt_foreward:hover:before {\n    color: #000;\n}\n\nbody[data-tnt] .tnt_table_toggle_btn {\n    cursor: pointer;\n    display: block;\n    height: 18px;\n    width: 18px;\n    float: right;\n    margin-left: 6px;\n    border: 1px solid #8B4513;\n    background: #D2B48C;\n    border-radius: 2px;\n    text-align: center;\n    line-height: 16px;\n    font-size: 12px;\n    min-width: 18px;\n    min-height: 18px;\n    box-sizing: border-box;\n    overflow: hidden;\n}\n\nbody[data-tnt] .tnt_table_toggle_btn:before {\n    content: \"⇄\";\n    color: #333;\n    display: inline-block;\n    width: 100%;\n    height: 100%;\n    line-height: 16px;\n    text-align: center;\n    font-size: 10px;\n    vertical-align: middle;\n}\n\nbody[data-tnt] .tnt_table_toggle_btn:hover {\n    background: #DDD;\n}\n\nbody[data-tnt] .tnt_table_toggle_btn:hover:before {\n    color: #000;\n}\n\nbody[data-tnt] .tnt_table_toggle_btn.active:before {\n    content: \"⇄\";\n    color: #006600;\n    font-weight: bold;\n}\n\n/* Remove duplicate old button styles - keep only this section */\nbody[data-tnt] .tnt_city .tnt_panel_minimize_btn {\n    display: none !important;\n}\n\n/* Change the minimized state to show the first cell completely for both tables */\nbody[data-tnt] #tnt_info_resources.minimized,\nbody[data-tnt] #tnt_info_buildings.minimized {\n    width: auto !important;\n    min-width: auto !important;\n    max-width: none !important;\n    overflow: hidden !important;\n}\n\n/* Simple minimized state - just hide columns */\nbody[data-tnt] #tnt_info_resources.minimized table tr td:not(:first-child),\nbody[data-tnt] #tnt_info_resources.minimized table tr th:not(:first-child),\nbody[data-tnt] #tnt_info_buildings.minimized table tr td:not(:first-child),\nbody[data-tnt] #tnt_info_buildings.minimized table tr th:not(:first-child) {\n    display: none !important;\n}\n\n/* Show only the first cell when minimized - keep as table-cell */\nbody[data-tnt] #tnt_info_resources.minimized table tr th:first-child,\nbody[data-tnt] #tnt_info_resources.minimized table tr td:first-child,\nbody[data-tnt] #tnt_info_buildings.minimized table tr th:first-child,\nbody[data-tnt] #tnt_info_buildings.minimized table tr td:first-child {\n    display: table-cell !important;\n    width: auto !important;\n    min-width: 60px !important;\n}\n\n/* Special handling for the header row when minimized */\nbody[data-tnt] #tnt_info_resources.minimized table thead tr,\nbody[data-tnt] #tnt_info_buildings.minimized table thead tr {\n    display: table-row !important;\n}\n\nbody[data-tnt] #tnt_info_resources.minimized table thead tr th:first-child,\nbody[data-tnt] #tnt_info_buildings.minimized table thead tr th:first-child {\n    display: table-cell !important;\n    width: auto !important;\n}\n\n/* Ensure the tables maintain proper structure when minimized */\nbody[data-tnt] #tnt_info_resources.minimized table,\nbody[data-tnt] #tnt_info_buildings.minimized table {\n    width: auto !important;\n}\n\n/* FORCE exact same heights in minimized state - now completely independent */\nbody[data-tnt] #tnt_info_resources.minimized table tr.tnt_category_header,\nbody[data-tnt] #tnt_info_buildings.minimized table tr.tnt_category_header {\n    height: 25px !important;\n    max-height: 25px !important;\n    display: table-row !important;\n}\n\nbody[data-tnt] #tnt_info_resources.minimized table tr.tnt_category_header th,\nbody[data-tnt] #tnt_info_buildings.minimized table tr.tnt_category_header th {\n    height: 25px !important;\n    max-height: 25px !important;\n    padding: 4px !important;\n    vertical-align: middle !important;\n    box-sizing: border-box !important;\n    line-height: 17px !important;\n    overflow: hidden !important;\n}\n\n/* External controls remain visible and positioned in minimized state */\nbody[data-tnt] #tnt_info_resources.minimized .tnt_external_controls,\nbody[data-tnt] #tnt_info_buildings.minimized .tnt_external_controls {\n    position: absolute !important;\n    top: 2px !important;\n    left: 2px !important;\n    width: 116px !important;\n    height: 18px !important;\n    z-index: 1000 !important;\n    pointer-events: none !important;\n    padding: 0 !important;\n    box-sizing: border-box !important;\n}\n\n/* Remove all conflicting minimized button positioning - buttons are now external */\n/* \nbody[data-tnt] #tnt_info_resources.minimized .tnt_control_buttons,\nbody[data-tnt] #tnt_info_buildings.minimized .tnt_control_buttons {\n    // REMOVED - buttons are external now\n}\n\nbody[data-tnt] #tnt_info_resources.minimized .tnt_control_buttons span,\nbody[data-tnt] #tnt_info_buildings.minimized .tnt_control_buttons span {\n    // REMOVED - buttons are external now  \n}\n*/\n\n/* FORCE exact same subcategory header height in minimized state */\nbody[data-tnt] #tnt_info_resources.minimized table tr.tnt_subcategory_header,\nbody[data-tnt] #tnt_info_buildings.minimized table tr.tnt_subcategory_header {\n    height: 41px !important;\n    min-height: 41px !important;\n    max-height: 41px !important;\n    display: table-row !important;\n}\n\nbody[data-tnt] #tnt_info_resources.minimized table tr.tnt_subcategory_header th:first-child,\nbody[data-tnt] #tnt_info_buildings.minimized table tr.tnt_subcategory_header th:first-child {\n    display: table-cell !important;\n    height: 41px !important;\n    min-height: 41px !important;\n    max-height: 41px !important;\n    line-height: 1.2 !important;\n    vertical-align: middle !important;\n    box-sizing: border-box !important;\n    padding: 4px !important;\n}\n\n/* Override any conflicting styles for subcategory header cells in minimized state */\nbody[data-tnt] #tnt_info_resources.minimized table tr.tnt_subcategory_header th,\nbody[data-tnt] #tnt_info_buildings.minimized table tr.tnt_subcategory_header th {\n    height: 41px !important;\n    min-height: 41px !important;\n    max-height: 41px !important;\n    line-height: 1.2 !important;\n    vertical-align: middle !important;\n    box-sizing: border-box !important;\n    padding: 4px !important;\n}\n\nbody[data-tnt] #tnt_info_resources .tnt_building_maxed {\n    background-color: #d4edda !important;\n}\n/* TNT debug panel (bottom-right) */\nbody[data-tnt] #tntDebugContainer {\n    position: fixed !important;\n    bottom: 8px;\n    right: 8px;\n    z-index: 1100 !important;\n    font-size: 11px;\n    pointer-events: none !important;\n    /* allow underlying city clicks outside active debug elements */\n    color: #fff;\n    font-family: Arial, Helvetica, sans-serif;\n    box-sizing: border-box;\n    overflow: visible;\n    /* never grow past the viewport: leave room at the top so the game's Advisor area stays visible */\n    /* debug.js sets an inline display:block, so !important is needed */\n    display: flex !important;\n    flex-direction: column !important;\n    max-height: calc(100vh - 140px) !important;\n}\n\n\nbody[data-tnt] .tnt_debug_panel {\n    width: 100% !important;\n    max-width: 50vw !important;\n}\n\nbody[data-tnt] .tnt_debug_bar,\nbody[data-tnt] .tnt_debug_panel {\n    pointer-events: auto !important;\n    /* active UI zones only */\n}\n\nbody[data-tnt] .tnt_debug_panel {\n    display: none;\n    flex-direction: column;\n    width: 100%;\n    min-width: 500px;\n    max-width: 70vw;\n    max-height: calc(100vh - 190px);\n    min-height: 0;\n    background: rgba(0, 0, 0, 0.85);\n    border: 1px solid rgba(255, 255, 255, 0.25);\n    border-radius: 8px;\n    padding: 8px;\n    box-shadow: 0 0 12px rgba(0, 0, 0, 0.7);\n    box-sizing: border-box;\n    overflow: hidden;\n    flex: 1 1 auto;\n    pointer-events: auto !important;\n    /* enable clicking inside debug UI */\n}\n\nbody[data-tnt] .tnt_debug_bar {\n    flex: 0 0 auto !important;\n    display: inline-flex !important;\n    align-items: center !important;\n    gap: 6px !important;\n    background: rgba(0, 0, 0, 0.55) !important;\n    border: 1px solid rgba(255, 255, 255, 0.3) !important;\n    border-radius: 6px !important;\n    padding: 4px 8px !important;\n    width: 100% !important;\n    max-width: 100% !important;\n    min-width: 500px !important;\n    cursor: pointer !important;\n    box-shadow: 0 0 8px rgba(0, 0, 0, 0.5) !important;\n    box-sizing: border-box !important;\n    pointer-events: auto !important;\n}\n\nbody[data-tnt] .tnt_debug_bar:hover {\n    background: rgba(0, 0, 0, 0.75) !important;\n}\n\nbody[data-tnt] .tnt_debug_summary {\n    font-weight: bold !important;\n    max-width: 220px !important;\n    overflow: hidden !important;\n    text-overflow: ellipsis !important;\n    white-space: nowrap !important;\n}\n\nbody[data-tnt] .tnt_debug_counts {\n    opacity: 0.9 !important;\n    margin-left: auto !important;\n    text-align: right !important;\n}\n\nbody[data-tnt] .tnt_debug_actions .tnt_debug_icon {\n    border: none !important;\n    background: transparent !important;\n    color: #fff !important;\n    cursor: pointer !important;\n    padding: 0 4px !important;\n    font-size: 11px !important;\n}\n\nbody[data-tnt] .tnt_debug_copy_flash {\n    box-shadow: 0 0 6px 2px rgba(255, 255, 255, 0.9) !important;\n    border: 1px solid #fff !important;\n}\n\n/* Ensure list floats inside panel while footer stays visible */\nbody[data-tnt] .tnt_debug_list {\n    display: flex !important;\n    flex-direction: column !important;\n    width: 100% !important;\n    min-width: inherit !important;\n    flex: 1 1 auto !important;\n    min-height: 0 !important;\n    max-height: none !important;\n    overflow-y: auto !important;\n    background: rgba(15, 15, 15, 0.9) !important;\n    border: 1px solid rgba(255, 255, 255, 0.15) !important;\n    border-radius: 4px !important;\n    padding: 4px !important;\n    box-sizing: border-box !important;\n}\n\nbody[data-tnt] .tnt_debug_title,\nbody[data-tnt] .tnt_debug_footer {\n    flex: 0 0 auto !important;\n}\n\nbody[data-tnt] .tnt_debug_title {\n    margin-bottom: 6px !important;\n    font-weight: bold !important;\n}\n\n\nbody[data-tnt] .tnt_debug_footer {\n    display: flex !important;\n    justify-content: space-between !important;\n    align-items: center !important;\n    flex-wrap: wrap !important;\n    gap: 8px !important;\n    margin-top: 6px !important;\n    width: 100% !important;\n    min-height: 28px !important;\n    box-sizing: border-box !important;\n    padding: 4px 6px !important;\n}\n\nbody[data-tnt] .tnt_debug_filters,\nbody[data-tnt] .tnt_debug_panel_actions {\n    display: flex !important;\n    align-items: center !important;\n    gap: 4px !important;\n    margin: 0 !important;\n    padding: 0 !important;\n    min-width: 0 !important;\n}\n\nbody[data-tnt] .tnt_debug_filters {\n    flex: 1 1 0 !important;\n    overflow: hidden !important;\n    min-width: 0 !important;\n}\n\nbody[data-tnt] .tnt_debug_panel_actions {\n    flex: 0 0 auto !important;\n    margin-left: auto !important;\n    min-width: 0 !important;\n}\n\nbody[data-tnt] .tnt_debug_filter_btn,\nbody[data-tnt] .tnt_debug_panel_actions button {\n    margin: 0 !important;\n    padding: 2px 6px !important;\n    min-height: 24px !important;\n    line-height: 1.2 !important;\n    border: 1px solid #888 !important;\n    background: #333 !important;\n    color: #fff !important;\n    border-radius: 3px !important;\n    font-size: 10px !important;\n    cursor: pointer !important;\n    white-space: nowrap !important;\n}\n\nbody[data-tnt] .tnt_debug_filter_btn.active {\n    background: #007acc !important;\n    border-color: #3ea5ff !important;\n}\n\nbody[data-tnt] .tnt_debug_entry {\n    display: flex !important;\n    gap: 4px !important;\n    padding: 1px 2px !important;\n    font-size: 10px !important;\n    color: #eee !important;\n    white-space: pre-wrap !important;\n    word-break: break-word !important;\n    text-shadow: 0 1px 3px rgba(255, 255, 255, 0.9) !important;\n}\n\nbody[data-tnt] .tnt_debug_entry_ts {\n    min-width: 48px !important;\n    opacity: 0.8 !important;\n    font-family: monospace !important;\n}\n\nbody[data-tnt] .tnt_debug_entry_lvl {\n    width: 20px !important;\n}\n\nbody[data-tnt] .tnt_debug_entry_msg {\n    flex: 1 !important;\n}"
+ ],
+ "tnt": {
+  "obj": {
+   "all": {
+    "fn": "o = { f() {\n  const settings = this.settings.getFeatureSettings();\n  if (settings.removePremiumOffers) {\n    $(\".premiumOfferBox\").hide();\n  }\n} };"
+   },
+   "city": {
+    "fn": "o = { f() {\n  tnt.ui.applyUIModifications();\n  tnt.utils.applyLayoutDirectly();\n} };"
+   },
+   "citySwitcher": {
+    "obj": {
+     "awaiting": {
+      "v": null
+     },
+     "checkAndContinue": {
+      "fn": "o = { f() {\n  const isActive = tnt.settings.get(\"citySwitcherActive\", false);\n  if (isActive) {\n    const visitedCities = tnt.settings.get(\"citySwitcherVisited\", []);\n    if (visitedCities.length > 1) {\n      this.isActive = true;\n      this.startCityId = tnt.settings.get(\"citySwitcherStartCity\");\n      this.visitedCities = visitedCities;\n      this.updateVisualProgress();\n      setTimeout(() => {\n        this.nextCity();\n      }, 100);\n    } else {\n      this.isActive = false;\n      tnt.settings.set(\"citySwitcherActive\", false);\n      this.restoreNormalVisualState();\n    }\n  }\n} };"
+     },
+     "end": {
+      "fn": "o = { f() {\n  this.isActive = false;\n  this.awaiting = null;\n  tnt.ikariam.do.city.switchTo(this.startCityId);\n  tnt.settings.set(\"citySwitcherActive\", false);\n  this.restoreNormalVisualState();\n} };"
+     },
+     "isActive": {
+      "v": false
+     },
+     "listen": {
+      "fn": "o = { f() {\n  if (this.listening) return;\n  this.listening = true;\n  tnt.core.bus.on(\"ikariam:city.changed\", (e) => {\n    if (!this.isActive || this.awaiting === null) return;\n    if (String(e.payload.cityId) !== this.awaiting) return;\n    this.awaiting = null;\n    setTimeout(() => {\n      if (this.isActive) this.nextCity();\n    }, this.stepDelayMs);\n  });\n} };"
+     },
+     "listening": {
+      "v": false
+     },
+     "nextCity": {
+      "fn": "o = { f() {\n  const allCities = Object.keys(tnt.get.player.list.cities());\n  for (const cityId of allCities) {\n    if (!this.visitedCities.includes(cityId)) {\n      this.switchToCity(cityId);\n      return;\n    }\n  }\n  this.end();\n} };"
+     },
+     "restoreNormalVisualState": {
+      "fn": "o = { f() {\n  this.visitedCities = [];\n  if ($(\"#tnt_info_resources\").is(\":visible\") && $(\"body\").attr(\"id\") === \"city\") {\n    const resourceTable = tnt.tableBuilder.buildTable(\"resources\");\n    $(\"#tnt_info_resources_content\").html(resourceTable);\n    const buildingTable = tnt.tableBuilder.buildTable(\"buildings\");\n    $(\"#tnt_info_buildings_content\").html(buildingTable);\n    tnt.tableBuilder.attachEventHandlers();\n  }\n} };"
+     },
+     "start": {
+      "fn": "o = { f() {\n  this.startCityId = tnt.get.city.id();\n  if (!this.startCityId) {\n    return;\n  }\n  this.isActive = true;\n  this.visitedCities = [this.startCityId];\n  tnt.settings.set(\"citySwitcherActive\", true);\n  tnt.settings.set(\"citySwitcherStartCity\", this.startCityId);\n  tnt.settings.set(\"citySwitcherVisited\", this.visitedCities);\n  this.updateVisualProgress();\n  setTimeout(() => {\n    this.nextCity();\n  }, 1500);\n} };"
+     },
+     "startCityId": {
+      "v": null
+     },
+     "stepDelayMs": {
+      "v": 1500
+     },
+     "switchToCity": {
+      "fn": "o = { f(cityId) {\n  if (!this.visitedCities.includes(cityId)) {\n    this.visitedCities.push(cityId);\n    tnt.settings.set(\"citySwitcherVisited\", this.visitedCities);\n  }\n  this.listen();\n  this.awaiting = String(cityId);\n  const started = tnt.ikariam.do.city.switchTo(cityId);\n  const target = this.awaiting;\n  setTimeout(() => {\n    if (this.awaiting === target && this.isActive) {\n      this.awaiting = null;\n      this.nextCity();\n    }\n  }, 15e);\n  return started;\n} };"
+     },
+     "updateVisualProgress": {
+      "fn": "o = { f() {\n  if ($(\"#tnt_info_resources\").is(\":visible\") && $(\"body\").attr(\"id\") === \"city\") {\n    const resourceTable = tnt.tableBuilder.buildTable(\"resources\");\n    $(\"#tnt_info_resources_content\").html(resourceTable);\n    const buildingTable = tnt.tableBuilder.buildTable(\"buildings\");\n    $(\"#tnt_info_buildings_content\").html(buildingTable);\n  }\n} };"
+     },
+     "visitedCities": {
+      "arr": []
+     }
+    }
+   },
+   "core": {
+    "obj": {
+     "bus": {
+      "obj": {
+       "emit": {
+        "fn": "o = { f(name, payload = {}, source = \"unknown\") {\n  const evt = Object.freeze({ name, seq: ++seq, ts: now(), source, payload });\n  const targets = [...exact.get(name) || []];\n  for (const [key, list] of prefix) if (name.startsWith(key)) targets.push(...list);\n  for (const fn of targets) {\n    try {\n      fn(evt);\n    } catch (e) {\n      try {\n        onError(e, evt);\n      } catch {\n      }\n    }\n  }\n  return evt;\n} };"
+       },
+       "off": {
+        "fn": "o = { f(name, fn) {\n  const [map, key] = listFor(name);\n  const list = map.get(key);\n  if (!list) return;\n  const i = list.indexOf(fn);\n  if (i >= 0) list.splice(i, 1);\n  if (!list.length) map.delete(key);\n} };"
+       },
+       "on": {
+        "fn": "o = { f(name, fn) {\n  if (typeof name !== \"string\" || typeof fn !== \"function\") throw new TypeError(\"bus.on(name, fn) needs a string and a function\");\n  const [map, key] = listFor(name);\n  if (!map.has(key)) map.set(key, []);\n  map.get(key).push(fn);\n  return () => off(name, fn);\n} };"
+       },
+       "once": {
+        "fn": "o = { f(name, fn) {\n  const un = on(name, (evt) => {\n    un();\n    fn(evt);\n  });\n  return un;\n} };"
+       },
+       "seq": {
+        "v": 0
+       }
+      }
+     },
+     "debug": {
+      "obj": {
+       "clear": {
+        "fn": "o = { f() {\n  if (tnt.debug && typeof tnt.debug.clear === \"function\") {\n    return tnt.debug.clear();\n  }\n} };"
+       },
+       "dir": {
+        "fn": "o = { f(...args) {\n  if (tnt.debug && typeof tnt.debug.dir === \"function\") {\n    return tnt.debug.dir(...args);\n  }\n} };"
+       },
+       "error": {
+        "fn": "o = { f(...args) {\n  if (tnt.debug && typeof tnt.debug.error === \"function\") {\n    return tnt.debug.error(...args);\n  }\n} };"
+       },
+       "info": {
+        "fn": "o = { f(...args) {\n  if (tnt.debug && typeof tnt.debug.info === \"function\") {\n    return tnt.debug.info(...args);\n  }\n} };"
+       },
+       "log": {
+        "fn": "o = { f(...args) {\n  if (tnt.debug && typeof tnt.debug.log === \"function\") {\n    return tnt.debug.log(...args);\n  }\n} };"
+       },
+       "warn": {
+        "fn": "o = { f(...args) {\n  if (tnt.debug && typeof tnt.debug.warn === \"function\") {\n    return tnt.debug.warn(...args);\n  }\n} };"
+       }
+      }
+     },
+     "events": {
+      "obj": {
+       "init": {
+        "fn": "o = { f() {\n  tnt.core.debug.log(\"[TNT] Responder overrides are replaced by the parseResponse hook (see hook-observe.js)\", 2);\n} };"
+       }
+      }
+     },
+     "init": {
+      "fn": "o = { f() {\n  document.body.dataset.tnt = \"1\";\n  if (tnt.debug && typeof tnt.debug.init === \"function\") {\n    tnt.debug.init();\n  }\n  tnt.core.storage.init();\n  tnt.core.debug.log(`TNT Collection v${tnt.version} - Init...`, 1);\n  tnt.core.events.init();\n  tnt.ikariam.install();\n  tnt.core.modules.startAll();\n  tnt.plugins.startAll();\n  tnt.core.notification.init();\n  tnt.core.options.init();\n  tnt.dataCollector.update();\n  tnt.dataCollector.show();\n  tnt.ui.applyUIModifications();\n  tnt.all();\n  tnt.citySwitcher.checkAndContinue();\n  switch ($(\"body\").attr(\"id\")) {\n    case \"island\":\n      tnt.island();\n      break;\n    case \"city\":\n      tnt.city();\n      break;\n    case \"worldmap_iso\":\n      tnt.world();\n      break;\n  }\n} };"
+     },
+     "modules": {
+      "obj": {
+       "isEnabled": {
+        "fn": "o = { f(id) {\n  const flags = core().get(\"enabled\", {});\n  if (id in flags) return !!flags[id];\n  return defs.get(id)?.defaultEnabled !== false;\n} };"
+       },
+       "isRunning": {
+        "fn": "o = (id) => running.has(id);"
+       },
+       "list": {
+        "fn": "o = () => [...defs.values()].map((d) => ({ id: d.id, name: d.name || d.id, enabled: isEnabled(d.id), running: running.has(d.id) }));"
+       },
+       "options": {
+        "fn": "o = { f(id) {\n  const def = defs.get(id);\n  const saved = settingsNs().get(\"modules\", {})[id] || {};\n  const out = {};\n  for (const [k, spec] of Object.entries(def?.options || {})) out[k] = k in saved ? saved[k] : spec.default;\n  return out;\n} };"
+       },
+       "register": {
+        "fn": "o = { f(def) {\n  if (!def || typeof def.id !== \"string\" || !def.id || typeof def.init !== \"function\") throw new TypeError(\"a module needs a string id and an init function\");\n  if (defs.has(def.id)) throw new Error(`module \"${def.id}\" is already registered`);\n  defs.set(def.id, def);\n} };"
+       },
+       "setEnabled": {
+        "fn": "o = { f(id, on) {\n  if (!defs.has(id)) throw new Error(`unknown module \"${id}\"`);\n  const flags = core().get(\"enabled\", {});\n  flags[id] = !!on;\n  core().set(\"enabled\", flags);\n  return on ? start(id) : stop(id);\n} };"
+       },
+       "startAll": {
+        "fn": "o = { f() {\n  for (const id of defs.keys()) if (isEnabled(id)) start(id);\n} };"
+       },
+       "stopAll": {
+        "fn": "o = { f() {\n  for (const id of [...running.keys()].reverse()) stop(id);\n} };"
+       }
+      }
+     },
+     "notification": {
+      "obj": {
+       "check": {
+        "fn": "o = { f() {\n  return;\n} };"
+       },
+       "init": {
+        "fn": "o = { f() {\n  if (Notification && Notification.permission !== \"granted\") Notification.requestPermission();\n} };"
+       },
+       "notifyMe": {
+        "fn": "o = { f(title, message, picture) {\n  return;\n} };"
+       }
+      }
+     },
+     "options": {
+      "obj": {
+       "init": {
+        "fn": "o = { f() {\n  if (tnt.settings.get(\"version\") !== tnt.version) {\n    tnt.settings.initDefaults();\n  }\n  tnt.ui.showOptionsDialog();\n} };"
+       }
+      }
+     },
+     "storage": {
+      "obj": {
+       "get": {
+        "fn": "o = { f(group, name) {\n  if (!tnt.data.storage || !tnt.data.storage[group]) return void 0;\n  return tnt.data.storage[group][name];\n} };"
+       },
+       "init": {
+        "fn": "o = { f() {\n  const scriptStartTime = performance.now();\n  try {\n    const migration = tnt.core.store.migrate({ scriptVersion: tnt.version });\n    useNewStore = [\"migrated\", \"already-migrated\", \"fresh\"].includes(migration.status);\n    tnt.core.debug.log(`[TNT] Storage: ${migration.status} (${useNewStore ? \"new keys\" : \"old key\"})`, 2);\n    const storedData = useNewStore ? tnt.core.store.loadLegacyShape() : (() => {\n      const raw = localStorage.getItem(\"tnt_storage\");\n      return raw ? JSON.parse(raw) : null;\n    })();\n    if (storedData) {\n      const parsedData = storedData;\n      const storedVersion = parsedData.version;\n      if (storedVersion === tnt.version) {\n        tnt.data.storage = $.extend(true, {}, tnt.data.storage, parsedData);\n      } else {\n        const hasNewStructure = parsedData.city && parsedData.settings && typeof parsedData.settings === \"object\";\n        if (hasNewStructure) {\n          tnt.data.storage = $.extend(true, {}, tnt.data.storage, parsedData);\n          tnt.data.storage.version = tnt.version;\n          tnt.core.storage.save();\n          tnt.core.debug.log(`[TNT Timing] Script start: ${scriptStartTime.toFixed(2)}ms`, 2);\n          tnt.core.debug.log(`[TNT Timing] Storage parsed: ${(performance.now() - scriptStartTime).toFixed(2)}ms`, 2);\n        } else {\n          tnt.data.storage.version = tnt.version;\n          tnt.core.storage.save();\n          setTimeout(() => {\n            const cityList = tnt.get.player.list.cities();\n            const cityCount = Object.keys(cityList).length;\n            if (cityCount > 1) {\n              tnt.citySwitcher.start();\n            } else if (cityCount === 1) {\n              tnt.dataCollector.update();\n            }\n          }, 200);\n        }\n      }\n    } else {\n      tnt.data.storage.version = tnt.version;\n      tnt.core.storage.save();\n      setTimeout(() => {\n        const cityList = tnt.get.player.list.cities();\n        const cityCount = Object.keys(cityList).length;\n        if (cityCount > 1) {\n          tnt.citySwitcher.start();\n        } else if (cityCount === 1) {\n          tnt.dataCollector.update();\n        }\n      }, 200);\n    }\n    const cityList = tnt.get.player.list.cities();\n  } catch (e) {\n    tnt.core.debug.log(\"Error parsing tnt_storage: \" + e.message, 1);\n    tnt.data.storage.version = tnt.version;\n    tnt.core.storage.save();\n  }\n} };"
+       },
+       "save": {
+        "fn": "o = { f() {\n  try {\n    if (useNewStore) {\n      if (!tnt.core.store.saveLegacyShape(tnt.data.storage)) tnt.core.debug.log(\"Error saving to the new storage keys\", 1);\n    } else {\n      localStorage.setItem(\"tnt_storage\", JSON.stringify(tnt.data.storage));\n    }\n  } catch (e) {\n    tnt.core.debug.log(\"Error saving to localStorage: \" + e.message, 1);\n  }\n} };"
+       },
+       "set": {
+        "fn": "o = { f(group, name, value) {\n  if (!tnt.data.storage) tnt.data.storage = {};\n  if (!tnt.data.storage[group]) tnt.data.storage[group] = {};\n  tnt.data.storage[group][name] = value;\n  tnt.core.storage.save();\n} };"
+       }
+      }
+     },
+     "store": {
+      "obj": {
+       "loadLegacyShape": {
+        "fn": "o = { f() {\n  if (backend.getItem(fullKey(\"core\")) == null) return null;\n  const core = ns(\"core\").all(), ik = ns(\"ikariam\").all();\n  return {\n    ...core.legacyExtra || {},\n    version: core.version ?? core.migratedFromVersion ?? core.migratedByVersion ?? null,\n    settings: ns(\"settings\").all(),\n    city: ik.city || {},\n    foreign: ik.foreign || {},\n    spy: ik.spy || {},\n    avatar: ik.avatar || {},\n    ...ik.island ? { island: ik.island } : {}\n  };\n} };"
+       },
+       "migrate": {
+        "fn": "o = { f({ scriptVersion = null } = {}) {\n  let migrated;\n  try {\n    if (backend.getItem(fullKey(\"core\")) != null) return { status: \"already-migrated\" };\n    const raw = backend.getItem(LEGACY_KEY);\n    if (raw == null) return { status: \"fresh\" };\n    let old;\n    try {\n      old = JSON.parse(raw);\n    } catch {\n      return { status: \"legacy-unreadable\" };\n    }\n    if (!old || typeof old !== \"object\" || Array.isArray(old)) return { status: \"legacy-unreadable\" };\n    backend.setItem(LEGACY_BACKUP_KEY, raw);\n    const { version, settings, city, foreign, spy, avatar, ...rest } = old;\n    const ok = ns(\"settings\").replace(settings && typeof settings === \"object\" ? settings : {}) && ns(\"ikariam\").replace({ city: city || {}, foreign: foreign || {}, spy: spy || {}, avatar: avatar || {} }) && ns(\"core\").replace({ schema: SCHEMA, migratedFromVersion: version ?? null, migratedByVersion: scriptVersion, legacyExtra: rest });\n    if (!ok) throw new Error(\"could not write the new keys\");\n    migrated = { status: \"migrated\" };\n  } catch (e) {\n    onWarn(`storage migration failed: ${e.message}`);\n    return { status: \"failed\", error: e.message };\n  }\n  return migrated;\n} };"
+       },
+       "ns": {
+        "fn": "o = { f(name) {\n  return {\n    get: (key, fallback = null) => {\n      const d = read(name).data;\n      return key in d ? d[key] : fallback;\n    },\n    set: (key, value) => {\n      const d = read(name).data;\n      d[key] = value;\n      return write(name, d);\n    },\n    remove: (key) => {\n      const d = read(name).data;\n      delete d[key];\n      return write(name, d);\n    },\n    all: () => ({ ...read(name).data }),\n    replace: (data) => write(name, { ...data }),\n    clear: () => write(name, {})\n  };\n} };"
+       },
+       "saveLegacyShape": {
+        "fn": "o = { f(obj) {\n  const { version, settings, city, foreign, spy, avatar, island, ...rest } = obj || {};\n  const core = ns(\"core\").all();\n  return ns(\"settings\").replace(settings || {}) && ns(\"ikariam\").replace({ city: city || {}, foreign: foreign || {}, spy: spy || {}, avatar: avatar || {}, ...island ? { island } : {} }) && ns(\"core\").replace({ ...core, schema: SCHEMA, version: version ?? core.version ?? null, legacyExtra: rest });\n} };"
+       }
+      }
+     }
+    }
+   },
+   "data": {
+    "obj": {
+     "ikariam": {
+      "obj": {
+       "subDomain": {
+        "v": "s1-en"
+       },
+       "url": {
+        "obj": {
+         "notification": {
+          "obj": {
+           "defaultPicture": {
+            "v": "https://s1-en.ikariam.gameforge.com/cdn/all/both/layout/advisors/mayor_premium.png"
+           },
+           "diplomat": {
+            "v": "https://s1-en.ikariam.gameforge.com/cdn/all/both/layout/advisors/diplomat.png"
+           },
+           "diplomat_premium": {
+            "v": "https://s1-en.ikariam.gameforge.com/cdn/all/both/layout/advisors/diplomat_premium.png"
+           },
+           "general": {
+            "v": "https://s1-en.ikariam.gameforge.com/cdn/all/both/layout/advisors/general.png"
+           },
+           "general_alert": {
+            "v": "https://s1-en.ikariam.gameforge.com/cdn/all/both/layout/advisors/general_premium_alert.png"
+           },
+           "general_premium": {
+            "v": "https://s1-en.ikariam.gameforge.com/cdn/all/both/layout/advisors/general_premium.png"
+           },
+           "mayor": {
+            "v": "https://s1-en.ikariam.gameforge.com/cdn/all/both/layout/advisors/mayor.png"
+           },
+           "mayor_premium": {
+            "v": "https://s1-en.ikariam.gameforge.com/cdn/all/both/layout/advisors/mayor_premium.png"
+           },
+           "scientist": {
+            "v": "https://s1-en.ikariam.gameforge.com/cdn/all/both/layout/advisors/scientist.png"
+           },
+           "scientist_premium": {
+            "v": "https://s1-en.ikariam.gameforge.com/cdn/all/both/layout/advisors/scientist_premium.png"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "storage": {
+      "obj": {
+       "avatar": {
+        "obj": {
+         "ambrosia": {
+          "v": 0
+         },
+         "gold": {
+          "v": 0
+         }
+        }
+       },
+       "city": {
+        "obj": {}
+       },
+       "foreign": {
+        "obj": {}
+       },
+       "island": {
+        "obj": {}
+       },
+       "settings": {
+        "obj": {
+         "notification": {
+          "obj": {
+           "city": {
+            "v": false
+           },
+           "diplomat": {
+            "v": false
+           },
+           "military": {
+            "v": false
+           },
+           "militaryAlert": {
+            "v": false
+           },
+           "scientist": {
+            "v": false
+           }
+          }
+         }
+        }
+       },
+       "spy": {
+        "obj": {}
+       }
+      }
+     }
+    }
+   },
+   "dataCollector": {
+    "obj": {
+     "calculateBuildingTotals": {
+      "fn": "o = { f(mergedColumns) {\n  const totals = {};\n  mergedColumns.forEach((col) => {\n    let total = 0;\n    Object.values(tnt.data.storage.city || {}).forEach((city) => {\n      if (!city.buildings) return;\n      if (col.key === \"palaceOrColony\") {\n        const palace = city.buildings.palace || [];\n        const colony = city.buildings.palaceColony || [];\n        total += palace.reduce((sum, b) => sum + (b.level || 0), 0);\n        total += colony.reduce((sum, b) => sum + (b.level || 0), 0);\n      } else {\n        const arr = city.buildings[col.key] || [];\n        total += arr.reduce((sum, b) => sum + (b.level || 0), 0);\n      }\n    });\n    totals[col.key] = total;\n  });\n  return totals;\n} };"
+     },
+     "calculateCategorySpans": {
+      "fn": "o = { f(mergedColumns) {\n  const buildingCategories = TNT_BUILDING_DEFINITIONS.reduce((acc, b) => {\n    if (!acc[b.category]) acc[b.category] = [];\n    acc[b.category].push(b.key);\n    return acc;\n  }, {});\n  const categorySpans = {};\n  mergedColumns.forEach((col) => {\n    for (let [category, buildings] of Object.entries(buildingCategories)) {\n      if (buildings.includes(col.key) || col.key === \"palaceOrColony\" && (buildings.includes(\"palace\") || buildings.includes(\"palaceColony\"))) {\n        categorySpans[category] = (categorySpans[category] || 0) + 1;\n      }\n    }\n  });\n  return categorySpans;\n} };"
+     },
+     "calculateTotals": {
+      "fn": "o = { f() {\n  let total = {\n    population: 0,\n    citizens: 0,\n    wood: 0,\n    wine: 0,\n    marble: 0,\n    crystal: 0,\n    sulfur: 0,\n    militaryUnits: null,\n    navy: null\n  };\n  $.each(tnt.data.storage.city, function(cityID, cityData) {\n    total.population += parseInt(cityData.population) || 0;\n    total.citizens += parseInt(cityData.citizens) || 0;\n    total.wood += cityData.wood || 0;\n    total.wine += cityData.wine || 0;\n    total.marble += cityData.marble || 0;\n    total.crystal += cityData.crystal || 0;\n    total.sulfur += cityData.sulfur || 0;\n    if (cityData.militaryUnits !== null && cityData.militaryUnits !== void 0) {\n      if (total.militaryUnits === null) total.militaryUnits = 0;\n      total.militaryUnits += cityData.militaryUnits;\n    }\n    if (cityData.navy !== null && cityData.navy !== void 0) {\n      if (total.navy === null) total.navy = 0;\n      total.navy += cityData.navy;\n    }\n  });\n  return total;\n} };"
+     },
+     "checkMinMax": {
+      "fn": "o = { f(city, resource) {\n  if (!tnt.settings.getResourceDisplaySettings().showResources || !city || !city.max) return \"\";\n  var max = city.max, txt = \"\";\n  switch (resource) {\n    case 0:\n      if (city.wood > max * 0.8) txt += \" tnt_storage_danger\";\n      if (city.wood < 1e) txt += \" tnt_storage_min\";\n      break;\n    case 1:\n      if (city.wine > max * 0.8) txt += \" tnt_storage_danger\";\n      if (city.wine < 1e) txt += \" tnt_storage_min\";\n      break;\n    case 2:\n      if (city.marble > max * 0.8) txt += \" tnt_storage_danger\";\n      if (city.marble < 5e) txt += \" tnt_storage_min\";\n      break;\n    case 3:\n      if (city.crystal > max * 0.8) txt += \" tnt_storage_danger\";\n      if (city.crystal < 5e) txt += \" tnt_storage_min\";\n      break;\n    case 4:\n      if (city.sulfur > max * 0.8) txt += \" tnt_storage_danger\";\n      if (city.sulfur < 5e) txt += \" tnt_storage_min\";\n      break;\n  }\n  return txt;\n} };"
+     },
+     "collectForeignCityData": {
+      "fn": "o = { f(currentCityId) {\n  const hasSpyAccess = $(\".spy_warning\").length > 0 || $(\"#js_spiesInsideText\").length > 0;\n  const ownerName = tnt.utils.safeGet(() => ikariam.backgroundView.screen.data.ownerName, \"Unknown\");\n  const ownerId = tnt.utils.safeGet(() => ikariam.backgroundView.screen.data.ownerId, 0);\n  const foreignCityData = {\n    cityId: currentCityId,\n    name: tnt.utils.safeGet(() => ikariam.backgroundView.screen.data.name, \"Unknown City\"),\n    ownerName,\n    ownerId: parseInt(ownerId),\n    cityIslandCoords: tnt.get.city.coords(),\n    cityLvl: tnt.get.city.level(),\n    producedTradegood: parseInt(tnt.get.city.tradegood()),\n    hasSpyAccess,\n    buildings: {},\n    lastUpdate: Date.now(),\n    isOwn: false\n  };\n  if ($(\"body\").attr(\"id\") === \"city\") {\n    const buildingData = tnt.utils.scanAllBuildings();\n    foreignCityData.buildings = buildingData.buildings;\n    foreignCityData.hasConstruction = buildingData.hasConstruction;\n  }\n  tnt.data.storage.foreign[currentCityId] = foreignCityData;\n  if (hasSpyAccess) {\n    tnt.data.storage.spy[currentCityId] = foreignCityData;\n  }\n  tnt.core.storage.save();\n} };"
+     },
+     "collectIsland": {
+      "fn": "o = { f() {\n  var _a;\n  const isl = tnt.ikariam.get.island.current();\n  if (!isl || isl.x === null || isl.x === void 0 || isl.y === null || isl.y === void 0) return;\n  const store = (_a = tnt.data.storage).island || (_a.island = {});\n  const key = `${isl.x}:${isl.y}`;\n  const prev = store[key] || {};\n  const keep = (v, old) => v !== null && v !== void 0 ? v : old ?? null;\n  const next = {\n    islandId: keep(isl.id, prev.islandId),\n    name: keep(isl.name, prev.name),\n    tradegoodType: keep(isl.tradegoodType, prev.tradegoodType),\n    woodLevel: keep(isl.woodLevel, prev.woodLevel),\n    tradegoodLevel: keep(isl.tradegoodLevel, prev.tradegoodLevel),\n    woodUpgradeEnd: keep(isl.woodUpgradeEnd, prev.woodUpgradeEnd),\n    tradegoodUpgradeEnd: keep(isl.tradegoodUpgradeEnd, prev.tradegoodUpgradeEnd),\n    wonder: keep(isl.wonder, prev.wonder),\n    wonderLevel: keep(isl.wonderLevel, prev.wonderLevel)\n  };\n  if (JSON.stringify(next) === JSON.stringify({ ...prev, lastUpdate: void 0 })) return;\n  store[key] = { ...next, lastUpdate: Date.now() };\n  tnt.core.storage.save();\n} };"
+     },
+     "collectOwnCityData": {
+      "fn": "o = { f(currentCityId) {\n  const prev = $.extend(true, {}, tnt.data.storage.city[currentCityId] || {});\n  const garrison = tnt.ikariam.get.military.city(currentCityId);\n  const militaryUnits = garrison?.units ?? null;\n  const navy = garrison?.ships ?? null;\n  const fresh = (x) => x && x.stale === false ? x : null;\n  const res = fresh(tnt.ikariam.get.city.resources(currentCityId));\n  const prod = fresh(tnt.ikariam.get.city.production(currentCityId));\n  const info = fresh(tnt.ikariam.get.city.core(currentCityId));\n  const pick = (fromGetter, legacy) => fromGetter !== null && fromGetter !== void 0 ? fromGetter : legacy();\n  const listed = (tnt.ikariam.get.city.list() || []).find((c) => String(c.id) === String(currentCityId));\n  const cityData = {\n    ...prev,\n    name: pick(info?.name ?? listed?.name, () => tnt.get.city.name(currentCityId)),\n    // keep stored buildings: they are only rescanned in city view (island/world view must not wipe them)\n    buildings: prev.buildings || {},\n    // coordinates: the dropdown list has \"[12:97] \" (the old DOM read gave the same text); trade good from the list\n    cityIslandCoords: pick(listed?.coords?.trim(), () => tnt.get.city.coords()),\n    producedTradegood: parseInt(pick(listed?.tradegood, () => tnt.get.city.tradegood())),\n    population: pick(res?.population, () => tnt.get.city.resources.population()),\n    citizens: pick(res?.citizens, () => tnt.get.city.resources.citizens()),\n    max: pick(res?.max?.wood, () => tnt.get.city.resources.max()),\n    wood: pick(res?.wood, () => tnt.get.city.resources.wood()),\n    wine: pick(res?.wine, () => tnt.get.city.resources.wine()),\n    marble: pick(res?.marble, () => tnt.get.city.resources.marble()),\n    crystal: pick(res?.crystal, () => tnt.get.city.resources.crystal()),\n    sulfur: pick(res?.sulfur, () => tnt.get.city.resources.sulfur()),\n    hasConstruction: false,\n    // City level = Town Hall level. The old read of the page's level label was empty in a real game.\n    cityLvl: pick(fresh(tnt.ikariam.get.city.buildings(currentCityId))?.byType?.townHall?.[0]?.level, () => prev.cityLvl ? prev.cityLvl : tnt.get.city.level()),\n    resourceProduction: pick(prod?.wood, () => tnt.get.city.production.resource()),\n    tradegoodProduction: pick(prod?.tradegood, () => tnt.get.city.production.tradegood()),\n    militaryUnits: militaryUnits !== null ? militaryUnits : prev.militaryUnits ?? null,\n    navy: navy !== null ? navy : prev.navy ?? null,\n    lastUpdate: Date.now(),\n    isOwn: true\n  };\n  const fromReply = tnt.utils.buildingsFromGetters(currentCityId);\n  if (fromReply) {\n    cityData.buildings = fromReply.buildings;\n    cityData.hasConstruction = fromReply.hasConstruction;\n  } else if ($(\"body\").attr(\"id\") === \"city\") {\n    const scanned = tnt.utils.scanAllBuildings();\n    cityData.buildings = scanned.buildings;\n    cityData.hasConstruction = scanned.hasConstruction;\n  } else {\n    cityData.hasConstruction = prev.hasConstruction || false;\n  }\n  const known = (v) => v !== null && v !== void 0;\n  if (info) {\n    if (known(info.isCapital)) cityData.isCapital = info.isCapital;\n    if (known(info.islandId)) cityData.islandId = info.islandId;\n    if (known(info.underConstruction)) {\n      const building = info.underConstruction >= 0 && known(info.upgradeEnd) && info.upgradeEnd > 0;\n      cityData.constructionEnd = building ? info.upgradeEnd * 1e : null;\n    }\n  }\n  tnt.data.storage.city[currentCityId] = cityData;\n  tnt.core.storage.save();\n} };"
+     },
+     "createExternalControls": {
+      "fn": "o = { f() {\n  if ($(\".tnt_external_controls\").length === 0) {\n    const $externalControls = $('<div class=\"tnt_external_controls\"></div>');\n    const $leftButtons = $('<div class=\"tnt_left_buttons\"></div>');\n    $leftButtons.append('<span class=\"tnt_panel_minimize_btn tnt_back\" title=\"Minimize/Maximize panel\"></span>');\n    const $rightButtons = $('<div class=\"tnt_right_buttons\"></div>');\n    $rightButtons.append('<span class=\"tnt_refresh_btn\" title=\"Refresh all cities\"></span>');\n    $rightButtons.append('<span class=\"tnt_table_toggle_btn\" title=\"Show buildings/resources\"></span>');\n    $externalControls.append($leftButtons);\n    $externalControls.append($rightButtons);\n    $(\"#tnt_info_resources\").prepend($externalControls);\n    tnt.events.attachButtonEvents();\n  }\n} };"
+     },
+     "getIcon": {
+      "fn": "o = { f(resource) {\n  switch (resource) {\n    case 0:\n      return '<img class=\"tnt_resource_icon\" src=\"/cdn/all/both/resources/icon_wood.png\">';\n    case 1:\n      return '<img class=\"tnt_resource_icon\" src=\"/cdn/all/both/resources/icon_wine.png\">';\n    case 2:\n      return '<img class=\"tnt_resource_icon\" src=\"/cdn/all/both/resources/icon_marble.png\">';\n    case 3:\n      return '<img class=\"tnt_resource_icon\" src=\"/cdn/all/both/resources/icon_crystal.png\">';\n    case 4:\n      return '<img class=\"tnt_resource_icon\" src=\"/cdn/all/both/resources/icon_sulfur.png\">';\n    case \"population\":\n      return '<img class=\"tnt_resource_icon tnt_icon_po\" src=\"//gf.geo.gfsrv.net/cdn2f/6d077d68d9ae22f9095515f282a.png\" style=\"width: 10px !important;\">';\n    case \"citizens\":\n      return '<img class=\"tnt_resource_icon\" src=\"/cdn/all/both/resources/icon_population.png\">';\n    case \"militaryUnits\":\n      return '<img class=\"tnt_resource_icon\" src=\"/cdn/all/both/layout/advisors/general.png\" style=\"height:15px;width:auto;\">';\n    case \"navy\":\n      return '<img class=\"tnt_resource_icon\" src=\"/cdn/all/both/img/city/shipyard_l.png\" style=\"height:15px;width:auto;\">';\n    default:\n      return \"\";\n  }\n} };"
+     },
+     "getMergedBuildingColumns": {
+      "fn": "o = { f(buildingColumns) {\n  const usedColumns = buildingColumns.filter(function(col) {\n    const cities = Object.values(tnt.data.storage.city);\n    if (col.key === \"palace\" || col.key === \"palaceColony\") {\n      return cities.some(\n        (city) => city.buildings?.[\"palace\"]?.length > 0 || city.buildings?.[\"palaceColony\"]?.length > 0\n      );\n    }\n    return cities.some((city) => city.buildings?.[col.key]?.length > 0);\n  });\n  const mergedColumns = [];\n  let seenPalace = false;\n  usedColumns.forEach(function(col) {\n    if ((col.key === \"palace\" || col.key === \"palaceColony\") && !seenPalace) {\n      mergedColumns.push({\n        key: \"palaceOrColony\",\n        name: \"Palace / Governor's Residence\",\n        icon: \"/cdn/all/both/img/city/palace_l.png\",\n        icon: \"/cdn/all/both/img/city/palaceColony_l.png\",\n        buildingId: 11,\n        helpId: 1\n      });\n      seenPalace = true;\n    } else if (col.key !== \"palace\" && col.key !== \"palaceColony\") {\n      mergedColumns.push(col);\n    }\n  });\n  return mergedColumns;\n} };"
+     },
+     "islandOfCity": {
+      "fn": "o = { f(cityId) {\n  const m = /(\\d+)\\s*:\\s*(\\d+)/.exec(tnt.data.storage.city?.[cityId]?.cityIslandCoords || \"\");\n  return m ? tnt.data.storage.island?.[`${m[1]}:${m[2]}`] ?? null : null;\n} };"
+     },
+     "show": {
+      "fn": "o = { f() {\n  if (tnt.settings.getResourceDisplaySettings().showResources && $(\"body\").attr(\"id\") == \"city\" && tnt.is.ownCity()) {\n    if ($(\"#tnt_info_resources\").length === 0) {\n      $(\"body\").append(tnt.template.resources);\n    }\n    const resourceTable = tnt.tableBuilder.buildTable(\"resources\");\n    $(\"#tnt_info_resources_content\").html(resourceTable);\n    const buildingTable = tnt.tableBuilder.buildTable(\"buildings\");\n    $(\"#tnt_info_buildings_content\").html(buildingTable);\n    this.createExternalControls();\n    tnt.tableBuilder.attachEventHandlers();\n  }\n} };"
+     },
+     "sortCities": {
+      "fn": "o = { f() {\n  var list = {};\n  var cities = tnt.data.storage.city || {};\n  $.each(cities, (cityID, value) => {\n    if (value && typeof value.producedTradegood !== \"undefined\") {\n      list[cityID] = value.producedTradegood;\n    }\n  });\n  var order = { 2: 0, 1: 1, 3: 2, 4: 3 };\n  return Object.keys(list).sort((a, b) => order[list[a]] - order[list[b]]);\n} };"
+     },
+     "syncCityList": {
+      "fn": "o = { f() {\n  const list = tnt.ikariam.get.city.list() || [];\n  let changed = false;\n  for (const c of list) {\n    if (!c.own) continue;\n    const rec = tnt.data.storage.city[c.id];\n    if (!rec) continue;\n    const next = {\n      name: c.name ?? rec.name,\n      cityIslandCoords: c.coords ? c.coords.trim() : rec.cityIslandCoords,\n      producedTradegood: c.tradegood !== null && c.tradegood !== void 0 ? c.tradegood : rec.producedTradegood\n    };\n    for (const k of Object.keys(next)) if (rec[k] !== next[k]) {\n      rec[k] = next[k];\n      changed = true;\n    }\n  }\n  if (changed) tnt.core.storage.save();\n} };"
+     },
+     "update": {
+      "fn": "o = { f() {\n  this.collectIsland();\n  const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();\n  if (!currentCityId || currentCityId === \"undefined\") {\n    return;\n  }\n  const cur = tnt.ikariam.get.city.current();\n  const isOwnCity = cur?.own === true || tnt.is.ownCity();\n  if (isOwnCity) {\n    this.collectOwnCityData(currentCityId);\n    this.syncCityList();\n  } else {\n    this.collectForeignCityData(currentCityId);\n  }\n  if (tnt.citySwitcher.isActive) {\n    setTimeout(() => {\n      tnt.citySwitcher.updateVisualProgress();\n    }, 500);\n  }\n} };"
+     }
+    }
+   },
+   "debug": {
+    "obj": {
+     "_appendEntryToList": {
+      "fn": "o = { f(entry) {\n  if (!this.$list) return;\n  if (this.state.filter !== \"all\" && this.state.filter !== entry.level) return;\n  this.$list.appendChild(createEntryElement(entry));\n  this._trimPanelList();\n  if (!this.state.autoScrollLocked) this._scrollListToBottom();\n} };"
+     },
+     "_bindListScroll": {
+      "fn": "o = { f() {\n  if (!this.$list) return;\n  if (this._boundListScrollHandler) {\n    this.$list.removeEventListener(\"scroll\", this._boundListScrollHandler);\n  }\n  this._boundListScrollHandler = this._onListScroll.bind(this);\n  this.$list.addEventListener(\"scroll\", this._boundListScrollHandler);\n} };"
+     },
+     "_onListScroll": {
+      "fn": "o = { f() {\n  if (!this.$list) return;\n  const atBottom = this.$list.scrollHeight - this.$list.scrollTop - this.$list.clientHeight < 4;\n  this.state.autoScrollLocked = !atBottom;\n} };"
+     },
+     "_removeEntriesFromList": {
+      "fn": "o = { f(removedIds = []) {\n  if (!this.$list || !removedIds.length) return;\n  removedIds.forEach((id) => {\n    const node = this.$list.querySelector(`[data-entry-id=\"${id}\"]`);\n    if (node) node.remove();\n  });\n} };"
+     },
+     "_scrollListToBottom": {
+      "fn": "o = { f() {\n  if (!this.$list) return;\n  this.$list.scrollTop = this.$list.scrollHeight;\n} };"
+     },
+     "_trimPanelList": {
+      "fn": "o = { f() {\n  if (!this.$list) return;\n  while (this.$list.children.length > this.state.maxEntries) {\n    this.$list.removeChild(this.$list.firstChild);\n  }\n} };"
+     },
+     "_updateFilterButtons": {
+      "fn": "o = { f() {\n  if (!this.$panel) return;\n  const filterContainer = this.$panel.querySelector(\".tnt_debug_filters\");\n  if (filterContainer) {\n    filterContainer.innerHTML = buildFilterButtons(this.state);\n  }\n} };"
+     },
+     "_updatePanelList": {
+      "fn": "o = { f() {\n  if (!this.$list) return;\n  const entries = this.state.entries.filter((entry) => this.state.filter === \"all\" || entry.level === this.state.filter);\n  this.$list.innerHTML = entries.map((entry) => createEntryElement(entry).outerHTML).join(\"\");\n  if (!this.state.autoScrollLocked) this._scrollListToBottom();\n} };"
+     },
+     "attachEvents": {
+      "fn": "o = { f() {\n  ensureContainer();\n  const self = this;\n  if (this.$bar) {\n    this.$bar.removeEventListener(\"click\", this._barClickHandler);\n    this._barClickHandler = (e) => {\n      e.stopPropagation();\n      self.toggleExpand();\n    };\n    this.$bar.addEventListener(\"click\", this._barClickHandler);\n  }\n  if (this.$container) {\n    this.$container.addEventListener(\"click\", (e) => {\n      const target = e.target;\n      if (target.closest(\".tnt_debug_copy\")) {\n        e.stopPropagation();\n        self.copy();\n        const button = target.closest(\".tnt_debug_copy\");\n        if (button) {\n          button.classList.add(\"tnt_debug_copy_flash\");\n          setTimeout(() => {\n            button.classList.remove(\"tnt_debug_copy_flash\");\n          }, 150);\n        }\n        return;\n      }\n      if (target.closest(\".tnt_debug_clear\")) {\n        e.stopPropagation();\n        self.clear();\n        return;\n      }\n      if (target.closest(\".tnt_debug_filter_btn\")) {\n        e.stopPropagation();\n        const filter = target.closest(\".tnt_debug_filter_btn\").dataset.filter;\n        self.setFilter(filter);\n        return;\n      }\n    });\n  }\n} };"
+     },
+     "clear": {
+      "fn": "o = { f() {\n  this.state.entries = [];\n  this.state.counts = { error: 0, warn: 0, info: 0 };\n  this.state.autoScrollLocked = false;\n  this.state.nextEntryId = 1;\n  if (this.panelInitialized && this.$list) {\n    this.$list.innerHTML = \"\";\n  }\n  this._updateFilterButtons();\n  this.renderBar();\n} };"
+     },
+     "copy": {
+      "fn": "o = { f() {\n  const text = this.state.entries.map((entry) => `${entry.ts} ${entry.emoji} ${entry.message}`).join(\"\\n\");\n  if (navigator.clipboard && navigator.clipboard.writeText) {\n    navigator.clipboard.writeText(text).catch(() => {\n    });\n  } else {\n    const el = $('<textarea style=\"position:absolute;left:-9999px;top:0;\"></textarea>');\n    $(\"body\").append(el);\n    el.val(text).select();\n    document.execCommand(\"copy\");\n    el.remove();\n  }\n} };"
+     },
+     "dir": {
+      "fn": "o = { f(obj) {\n  this.log(\"info\", obj);\n} };"
+     },
+     "error": {
+      "fn": "o = { f(msg) {\n  this.log(\"error\", msg);\n} };"
+     },
+     "escapeHtml": {
+      "fn": "o = { f(str) {\n  if (typeof str !== \"string\") return str;\n  return str.replace(/[&\"'<>]/g, (tag) => ({\n    \"&\": \"&amp;\",\n    '\"': \"&quot;\",\n    \"'\": \"&#39;\",\n    \"<\": \"&lt;\",\n    \">\": \"&gt;\"\n  })[tag]);\n} };"
+     },
+     "info": {
+      "fn": "o = { f(msg) {\n  this.log(\"info\", msg);\n} };"
+     },
+     "init": {
+      "fn": "o = { f() {\n  const raw = tnt.settings.get(\"debug\", DEFAULT_DEBUG_SETTINGS);\n  this.state.enabled = !!raw.enable;\n  this.state.level = Number(raw.level || DEFAULT_DEBUG_SETTINGS.level);\n  this.state.filter = \"all\";\n  this.state.autoScrollLocked = false;\n  ensureContainer();\n  if (this.$panel) {\n    this.$panel.style.display = \"none\";\n  }\n  if (this.$bar) {\n    this.$bar.style.display = \"flex\";\n  }\n  if (this.$container) {\n    this.$container.style.display = \"block\";\n  }\n  this.render();\n  this.attachEvents();\n  return this;\n} };"
+     },
+     "isLevelEnabled": {
+      "fn": "o = { f(level) {\n  if (!this.state.enabled) return false;\n  return levelToPriority(level) <= this.state.level;\n} };"
+     },
+     "log": {
+      "fn": "o = { f(firstArg, secondArg, thirdArg = null) {\n  let level;\n  let message;\n  if ((typeof firstArg === \"string\" || typeof firstArg === \"number\") && secondArg !== void 0) {\n    if (typeof secondArg === \"string\" || typeof secondArg === \"object\") {\n      message = firstArg;\n      level = secondArg;\n    } else {\n      message = firstArg;\n      level = secondArg;\n    }\n  } else if ((typeof firstArg === \"number\" || typeof firstArg === \"string\") && secondArg === void 0) {\n    if (typeof firstArg === \"string\" && /^(error|warn|info)$/i.test(firstArg)) {\n      message = \"\";\n      level = firstArg;\n    } else {\n      message = firstArg;\n      level = \"info\";\n    }\n  } else {\n    message = firstArg;\n    level = secondArg || thirdArg || \"info\";\n  }\n  if ((typeof firstArg === \"number\" || /^(error|warn|info)$/i.test(String(firstArg))) && typeof secondArg === \"string\") {\n    level = firstArg;\n    message = secondArg;\n  }\n  const norm = normalizeLevel(level);\n  if (!this.isLevelEnabled(norm)) return;\n  const entry = {\n    id: this.state.nextEntryId++,\n    ts: formatTime(),\n    level: norm,\n    emoji: LEVEL_META[norm].emoji,\n    message: typeof message === \"object\" ? JSON.stringify(message) : String(message),\n    raw: message\n  };\n  this.state.entries.push(entry);\n  this.state.counts[norm] += 1;\n  let removedIds = [];\n  if (this.state.entries.length > this.state.maxEntries) {\n    const overflow = this.state.entries.length - this.state.maxEntries;\n    const removed = this.state.entries.splice(0, overflow);\n    removedIds = removed.map((item) => item.id);\n    removed.forEach((item) => {\n      this.state.counts[item.level] = Math.max(0, this.state.counts[item.level] - 1);\n    });\n  }\n  this.renderBar();\n  if (this.state.expanded && this.panelInitialized) {\n    this._removeEntriesFromList(removedIds);\n    this._appendEntryToList(entry);\n    this._updateFilterButtons();\n  }\n} };"
+     },
+     "panelInitialized": {
+      "v": false
+     },
+     "render": {
+      "fn": "o = { f() {\n  if (!this.state.enabled) {\n    if (this.$container) this.$container.style.display = \"none\";\n    return;\n  }\n  ensureContainer();\n  if (this.state.expanded) {\n    this.renderExpanded();\n  } else {\n    this.renderCollapsed();\n  }\n} };"
+     },
+     "renderBar": {
+      "fn": "o = { f() {\n  if (!this.$bar) return;\n  this.$bar.innerHTML = buildCollapsedHtml(this.state);\n  this.$bar.style.display = \"flex\";\n} };"
+     },
+     "renderCollapsed": {
+      "fn": "o = { f() {\n  if (!this.$container || !this.$bar || !this.$panel) return;\n  this.renderBar();\n  this.$panel.style.display = \"none\";\n  this.$container.style.display = \"block\";\n} };"
+     },
+     "renderExpanded": {
+      "fn": "o = { f() {\n  if (!this.$container || !this.$bar || !this.$panel) return;\n  this.renderBar();\n  this.$panel.style.display = \"flex\";\n  this.$container.style.display = \"block\";\n  if (!this.panelInitialized) {\n    this.$panel.innerHTML = buildPanelHtml(this.state);\n    this.$list = this.$panel.querySelector(\"#tntDebugList\");\n    this.panelInitialized = true;\n    this._bindListScroll();\n  } else {\n    this._updateFilterButtons();\n    this._updatePanelList();\n  }\n  if (!this.state.autoScrollLocked) this._scrollListToBottom();\n} };"
+     },
+     "setEnabled": {
+      "fn": "o = { f(enabled) {\n  this.state.enabled = Boolean(enabled);\n  tnt.settings.set(\"debug\", { enable: this.state.enabled, level: this.state.level });\n  this.render();\n} };"
+     },
+     "setFilter": {
+      "fn": "o = { f(filter) {\n  if (![\"all\", \"error\", \"warn\", \"info\"].includes(filter)) return;\n  this.state.filter = filter;\n  this.renderBar();\n  if (this.state.expanded && this.panelInitialized) {\n    this._updatePanelList();\n    this._updateFilterButtons();\n  }\n} };"
+     },
+     "setLevel": {
+      "fn": "o = { f(level) {\n  this.state.level = Number(level);\n  tnt.settings.set(\"debug\", { enable: this.state.enabled, level: this.state.level });\n  this.render();\n} };"
+     },
+     "state": {
+      "obj": {
+       "autoScrollLocked": {
+        "v": false
+       },
+       "counts": {
+        "obj": {
+         "error": {
+          "v": 0
+         },
+         "info": {
+          "v": 0
+         },
+         "warn": {
+          "v": 0
+         }
+        }
+       },
+       "enabled": {
+        "v": true
+       },
+       "entries": {
+        "arr": []
+       },
+       "expanded": {
+        "v": false
+       },
+       "filter": {
+        "v": "all"
+       },
+       "level": {
+        "v": 3
+       },
+       "maxEntries": {
+        "v": 500
+       },
+       "nextEntryId": {
+        "v": 1
+       }
+      }
+     },
+     "toggleExpand": {
+      "fn": "o = { f() {\n  this.state.expanded = !this.state.expanded;\n  this.render();\n} };"
+     },
+     "warn": {
+      "fn": "o = { f(msg) {\n  this.log(\"warn\", msg);\n} };"
+     }
+    }
+   },
+   "delay": {
+    "fn": "o = (time) => new Promise((resolve) => setTimeout(resolve, time));"
+   },
+   "events": {
+    "obj": {
+     "attachButtonEvents": {
+      "fn": "o = { f() {\n  $(\".tnt_panel_minimize_btn\").off(\"click\").on(\"click\", function() {\n    const $panel = $(\"#tnt_info_resources\");\n    const $btn = $(this);\n    if ($panel.hasClass(\"minimized\")) {\n      $panel.removeClass(\"minimized\");\n      $btn.removeClass(\"tnt_foreward\").addClass(\"tnt_back\");\n    } else {\n      $panel.addClass(\"minimized\");\n      $btn.removeClass(\"tnt_back\").addClass(\"tnt_foreward\");\n    }\n  });\n  $(\".tnt_table_toggle_btn\").off(\"click\").on(\"click\", function() {\n    const $resourceContent = $(\"#tnt_info_resources_content\");\n    const $buildingContent = $(\"#tnt_info_buildings_content\");\n    if ($resourceContent.is(\":visible\")) {\n      $resourceContent.hide();\n      $buildingContent.show();\n      $(this).addClass(\"active\");\n    } else {\n      $buildingContent.hide();\n      $resourceContent.show();\n      $(this).removeClass(\"active\");\n    }\n  });\n  $(\".tnt_refresh_btn\").off(\"click\").on(\"click\", function() {\n    tnt.citySwitcher.start();\n  });\n} };"
+     },
+     "attachOptionsEventHandlers": {
+      "fn": "o = { f() {\n  $(\"#tntOptionsLink\").on(\"click\", () => $(\"#tntOptions\").slideToggle());\n  $(\"#tntOptionsClose\").on(\"click\", () => {\n    $(\"#tntOptions\").slideToggle();\n    location.reload();\n  });\n  const settingHandlers = {\n    \"tntAllRemovePremiumOffers\": \"allRemovePremiumOffers\",\n    \"tntAllRemoveFooterNavigation\": \"allRemoveFooterNavigation\",\n    \"tntAllChangeNavigationCoord\": \"allChangeNavigationCoord\",\n    \"tntIslandShowCityLvl\": \"islandShowCityLvl\",\n    \"tntCityRemoveFlyingShop\": \"cityRemoveFlyingShop\",\n    \"tntCityShowResources\": \"cityShowResources\",\n    \"tntCityShowResourcesPorpulation\": \"cityShowResourcesPorpulation\",\n    \"tntCityShowResourcesCitizens\": \"cityShowResourcesCitizens\",\n    \"tntCityShowResourcesWoods\": \"cityShowResourcesWoods\",\n    \"tntCityShowResourcesWine\": \"cityShowResourcesWine\",\n    \"tntCityShowResourcesMarble\": \"cityShowResourcesMarble\",\n    \"tntCityShowResourcesCrystal\": \"cityShowResourcesCrystal\",\n    \"tntCityShowResourcesSulfur\": \"cityShowResourcesSulfur\",\n    \"tntCityShowMilitaryUnits\": \"cityShowMilitaryUnits\",\n    \"tntCityShowNavy\": \"cityShowNavy\",\n    \"tntCityShowMines\": \"cityShowMines\",\n    \"tntNotificationAdvisors\": \"notificationAdvisors\"\n  };\n  Object.entries(settingHandlers).forEach(([elementId, settingKey]) => {\n    $(`#${elementId}`).on(\"change\", function() {\n      tnt.settings.set(settingKey, $(this).is(\":checked\"));\n    });\n  });\n  $(\"#tntNotificationSound\").on(\"change\", () => {\n    tnt.settings.set(\"notificationSound\", !tnt.settings.get(\"notificationSound\"));\n  });\n  $(\"#tntLayoutMaintain\").on(\"change\", () => {\n    const isChecked = $(\"#tntLayoutMaintain\").is(\":checked\");\n    const layoutPrefs = tnt.settings.getLayoutPrefs();\n    layoutPrefs.maintainLayout = isChecked;\n    if (isChecked) {\n      $(\"#tntLayoutControls\").show();\n      tnt.utils.persistCurrentLayout();\n      tnt.utils.applyLayoutDirectly();\n    } else {\n      tnt.settings.clearLayoutPrefs();\n      $(\"#tntLayoutControls\").hide();\n    }\n    tnt.settings.setLayoutPrefs(layoutPrefs);\n  });\n  $(\"#tntLayoutCapture\").on(\"click\", () => {\n    const layoutPrefs = tnt.settings.getLayoutPrefs();\n    layoutPrefs.maintainLayout = true;\n    tnt.utils.persistCurrentLayout();\n    tnt.utils.applyLayoutDirectly();\n    tnt.settings.setLayoutPrefs(layoutPrefs);\n    tnt.core.debug.log(\"[TNT] Layout captured\", 2);\n    tnt.ui.showOptionsDialog();\n  });\n  $(\"#tntLayoutReset\").on(\"click\", () => {\n    tnt.settings.clearLayoutPrefs();\n    $(\"#tntLayoutMaintain\").prop(\"checked\", false);\n    $(\"#tntLayoutControls\").hide();\n    tnt.core.debug.log(\"[TNT] Layout reset\", 2);\n    tnt.ui.showOptionsDialog();\n  });\n  tnt.core.modules.list().forEach((m) => {\n    $(`#tntModule_${m.id}`).on(\"change\", function() {\n      tnt.core.modules.setEnabled(m.id, $(this).is(\":checked\"));\n    });\n  });\n  $(\"#tntDebugEnable\").on(\"change\", () => {\n    const debug = tnt.settings.get(\"debug\", { enable: true, level: 3 });\n    debug.enable = $(\"#tntDebugEnable\").is(\":checked\");\n    tnt.settings.set(\"debug\", debug);\n    if (tnt.debug) tnt.debug.setEnabled(debug.enable);\n  });\n  $(\"#tntDebugLevel\").on(\"change\", () => {\n    const debug = tnt.settings.get(\"debug\", { enable: true, level: 3 });\n    debug.level = parseInt($(\"#tntDebugLevel\").val(), 10);\n    tnt.settings.set(\"debug\", debug);\n    if (tnt.debug) tnt.debug.setLevel(debug.level);\n  });\n} };"
+     }
+    }
+   },
+   "get": {
+    "obj": {
+     "city": {
+      "obj": {
+       "coords": {
+        "fn": "o = () => $(\"#js_islandBreadCoords\").text();"
+       },
+       "id": {
+        "fn": "o = () => {\n  const urlParams = new URLSearchParams(window.location.search);\n  const urlCityId = urlParams.get(\"cityId\") || urlParams.get(\"currentCityId\");\n  if (urlCityId && urlCityId !== \"undefined\") return urlCityId;\n  try {\n    const modelCityId = ikariam.model.relatedCityData.selectedCity.replace(/[^\\d-]+/g, \"\");\n    if (modelCityId && modelCityId !== \"undefined\") return modelCityId;\n  } catch (e) {\n  }\n  const menuCityId = $(\"#js_GlobalMenu_citySelect\").attr(\"name\");\n  if (menuCityId && menuCityId !== \"undefined\") return menuCityId;\n  const cities = tnt.get.player.list.cities();\n  const cityIds = Object.keys(cities);\n  if (cityIds.length > 0) return cityIds[0];\n  tnt.core.debug.warn(\"TNT: No valid city ID found\", 3);\n  return null;\n};"
+       },
+       "level": {
+        "fn": "o = () => $(\"#js_CityPosition0Level\").text();"
+       },
+       "name": {
+        "fn": "o = (id) => tnt.utils.safeGet(() => {\n  if (id) return ikariam.model.relatedCityData[\"city_\" + id].name;\n  return $(\"#citySelect option:selected\").text().split(\"] \")[1];\n}, \"Unknown City\");"
+       },
+       "production": {
+        "obj": {
+         "resource": {
+          "fn": "o = () => tnt.utils.safeGet(() => ikariam.model.resourceProduction, 0);"
+         },
+         "tradegood": {
+          "fn": "o = () => tnt.utils.safeGet(() => ikariam.model.tradegoodProduction, 0);"
+         }
+        }
+       },
+       "resources": {
+        "obj": {
+         "citizens": {
+          "fn": "o = () => tnt.utils.safeGet(() => ikariam.model.currentResources.citizens, 0);"
+         },
+         "crystal": {
+          "fn": "o = () => tnt.utils.safeGet(() => ikariam.model.currentResources[3], 0);"
+         },
+         "marble": {
+          "fn": "o = () => tnt.utils.safeGet(() => ikariam.model.currentResources[2], 0);"
+         },
+         "max": {
+          "fn": "o = () => tnt.utils.safeGet(() => ikariam.model.maxResources.resource, 0);"
+         },
+         "population": {
+          "fn": "o = () => tnt.utils.safeGet(() => ikariam.model.currentResources.population, 0);"
+         },
+         "sulfur": {
+          "fn": "o = () => tnt.utils.safeGet(() => ikariam.model.currentResources[4], 0);"
+         },
+         "wine": {
+          "fn": "o = () => tnt.utils.safeGet(() => ikariam.model.currentResources[1], 0);"
+         },
+         "wineSpending": {
+          "fn": "o = () => tnt.utils.safeGet(() => ikariam.model.wineSpending, 0);"
+         },
+         "wood": {
+          "fn": "o = () => tnt.utils.safeGet(() => ikariam.model.currentResources.resource, 0);"
+         }
+        }
+       },
+       "tradegood": {
+        "fn": "o = () => tnt.utils.safeGet(() => ikariam.model.producedTradegood, 0);"
+       }
+      }
+     },
+     "military": {
+      "obj": {
+       "navy": {
+        "obj": {
+         "total": {
+          "fn": "o = () => tnt.utils.safeGet(() => {\n  const fleet = ikariam.model.fleet;\n  if (!fleet || typeof fleet !== \"object\") return null;\n  return Object.values(fleet).reduce((sum, count) => sum + (parseInt(count) || 0), 0);\n}, null);"
+         }
+        }
+       },
+       "transporters": {
+        "obj": {
+         "free": {
+          "fn": "o = () => tnt.utils.safeGet(() => ikariam.model.freeTransporters, 0);"
+         },
+         "max": {
+          "fn": "o = () => tnt.utils.safeGet(() => ikariam.model.maxTransporters, 0);"
+         }
+        }
+       },
+       "units": {
+        "obj": {
+         "total": {
+          "fn": "o = () => tnt.utils.safeGet(() => {\n  const army = ikariam.model.army;\n  if (!army || typeof army !== \"object\") return null;\n  return Object.values(army).reduce((sum, count) => sum + (parseInt(count) || 0), 0);\n}, null);"
+         }
+        }
+       }
+      }
+     },
+     "player": {
+      "obj": {
+       "alliance": {
+        "obj": {
+         "hasAlly": {
+          "fn": "o = () => tnt.utils.safeGet(() => ikariam.model.hasAlly, false);"
+         },
+         "id": {
+          "fn": "o = () => tnt.utils.safeGet(() => parseInt(ikariam.model.avatarAllyId), 0);"
+         }
+        }
+       },
+       "economy": {
+        "obj": {
+         "ambrosia": {
+          "fn": "o = () => tnt.utils.safeGet(() => ikariam.model.ambrosia, 0);"
+         },
+         "godGoldResult": {
+          "fn": "o = () => tnt.utils.safeGet(() => ikariam.model.godGoldResult, 0);"
+         },
+         "gold": {
+          "fn": "o = () => tnt.utils.safeGet(() => parseInt(ikariam.model.gold), 0);"
+         },
+         "income": {
+          "fn": "o = () => tnt.utils.safeGet(() => ikariam.model.income, 0);"
+         },
+         "scientistsUpkeep": {
+          "fn": "o = () => tnt.utils.safeGet(() => ikariam.model.sciencetistsUpkeep, 0);"
+         },
+         "upkeep": {
+          "fn": "o = () => tnt.utils.safeGet(() => ikariam.model.upkeep, 0);"
+         }
+        }
+       },
+       "id": {
+        "fn": "o = () => tnt.utils.safeGet(() => parseInt(ikariam.model.avatarId), 0);"
+       },
+       "list": {
+        "obj": {
+         "cities": {
+          "fn": "o = () => tnt.utils.safeGet(() => {\n  const fromModule = tnt.ikariam?.get?.city?.list?.();\n  if (fromModule && fromModule.length) {\n    return Object.fromEntries(fromModule.map((c) => [String(c.id), { name: c.name, coordinates: c.coords }]));\n  }\n  const cityList = {};\n  for (const key in ikariam.model.relatedCityData) {\n    if (key.startsWith(\"city_\")) {\n      const cityId = key.replace(\"city_\", \"\");\n      cityList[cityId] = {\n        name: ikariam.model.relatedCityData[key].name,\n        coordinates: ikariam.model.relatedCityData[key].coords\n      };\n    }\n  }\n  return cityList;\n}, {});"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "has": {
+    "obj": {
+     "construction": {
+      "fn": "o = () => tnt.utils.hasConstruction();"
+     }
+    }
+   },
+   "ikariam": {
+    "obj": {
+     "do": {
+      "obj": {
+       "city": {
+        "obj": {
+         "switchTo": {
+          "fn": "o = { f(cityId) {\n  const id = Number(cityId);\n  if (!Number.isInteger(id) || id <= 0) {\n    issue(\"rejected\", { command: \"city.switchTo\", reason: \"invalid-id\" });\n    return false;\n  }\n  try {\n    const ok = switchToCity(id) === true;\n    issue(ok ? \"issued\" : \"failed\", { command: \"city.switchTo\", cityId: id });\n    return ok;\n  } catch (e) {\n    issue(\"failed\", { command: \"city.switchTo\", cityId: id });\n    return false;\n  }\n} };"
+         }
+        }
+       }
+      }
+     },
+     "get": {
+      "obj": {
+       "city": {
+        "obj": {
+         "buildings": {
+          "fn": "o = (id, { types = null } = {}) => {\n  id = resolve(id);\n  return withMeta(id, \"buildings\", (c) => {\n    var _a;\n    const byType = {};\n    for (const b of c.buildings) {\n      if (types && !types.includes(b.type)) continue;\n      (byType[_a = b.type] || (byType[_a] = [])).push({ position: b.slot, level: b.level, underConstruction: b.underConstruction, upgradable: b.canUpgrade, completedAt: b.completedAt });\n    }\n    return { byType, hasConstruction: c.buildings.some((b) => b.underConstruction === true) };\n  });\n};"
+         },
+         "core": {
+          "fn": "o = (id) => {\n  id = resolve(id);\n  return withMeta(id, \"cityInfo\", (c) => c.cityInfo);\n};"
+         },
+         "current": {
+          "fn": "o = () => {\n  const id = cur();\n  return id === null ? null : freeze({ id, own: observer.cityData(id) !== null });\n};"
+         },
+         "list": {
+          "fn": "o = () => {\n  const c = observer.snapshot().cities;\n  return c ? freeze(c.map((x) => ({ id: x.id, name: x.name, coords: x.coords, tradegood: x.tradegood, own: x.relationship === \"ownCity\" }))) : null;\n};"
+         },
+         "production": {
+          "fn": "o = (id) => {\n  id = resolve(id);\n  return withMeta(id, \"production\", (c) => ({\n    wood: c.production.wood,\n    tradegood: c.production.tradegood,\n    tradegoodType: TRADEGOOD[c.production.tradegoodType] ?? null,\n    wineSpending: c.production.wineSpendings\n  }));\n};"
+         },
+         "resources": {
+          "fn": "o = (id) => {\n  id = resolve(id);\n  return withMeta(id, \"resources\", (c, snap) => {\n    const now = id === snap.cityId ? safeLive(live.resources) : null;\n    return { ...c.resources, ...now || {}, max: c.capacity ?? null };\n  });\n};"
+         }
+        }
+       },
+       "island": {
+        "obj": {
+         "current": {
+          "fn": "o = () => {\n  const sn = observer.snapshot();\n  return sn.island ? freeze({ ...JSON.parse(JSON.stringify(sn.island)), observedAt: sn.observedAt.island }) : null;\n};"
+         }
+        }
+       },
+       "military": {
+        "obj": {
+         "city": {
+          "fn": "o = (id) => {\n  id = resolve(id);\n  return withMeta(id, \"military\", (c) => c.military);\n};"
+         },
+         "transporters": {
+          "fn": "o = () => {\n  const t = observer.snapshot().transporters;\n  return t ? freeze({ free: t.free, max: t.max, observedAt: observer.snapshot().observedAt.transporters }) : null;\n};"
+         }
+        }
+       },
+       "player": {
+        "obj": {
+         "finances": {
+          "fn": "o = () => {\n  const p = observer.snapshot().player;\n  return p ? freeze({ ...p, observedAt: observer.snapshot().observedAt.player }) : null;\n};"
+         }
+        }
+       },
+       "view": {
+        "obj": {
+         "current": {
+          "fn": "o = () => {\n  const v = observer.snapshot().view;\n  return v === null ? null : freeze({ view: v });\n};"
+         }
+        }
+       }
+      }
+     },
+     "install": {
+      "fn": "o = { f() {\n  const log = (m, l = 2) => tnt.core.debug?.log?.(m, l);\n  try {\n    tnt.core.bus.on(\"ikariam:*\", (e) => log(`[TNT] ${e.name} #${e.seq} ${JSON.stringify(e.payload)}`, 4));\n    const seen = /* @__PURE__ */ new WeakSet();\n    const onReply = (r) => tnt.ikariam.observer.observe(r);\n    const a = typeof ajax !== \"undefined\" && wrapParseResponse(ajax.Responder, onReply, seen);\n    const b = typeof ikariam !== \"undefined\" && wrapParseResponse(ikariam.controller?.ajaxResponder, onReply, seen);\n    log(`[TNT] Ikariam observer installed (ajax.Responder: ${a}, controller responder: ${b})`, 2);\n    const tryBootstrap = () => {\n      if (tnt.ikariam.observer.snapshot().player !== null) return \"already-observed\";\n      if (typeof ikariam === \"undefined\" || !ikariam.model) return \"no-model\";\n      if (!ikariam.model.headerData) return \"model-without-headerData\";\n      const view = state_view_from_body();\n      tnt.ikariam.observer.bootstrap(ikariam.model, { view, background: ikariam.backgroundView?.screen?.data ?? null });\n      return \"read-header\";\n    };\n    let bootstrap = tryBootstrap();\n    tnt.core.bus.emit(\"core:ikariam.installed\", { responder: a, controllerResponder: b, bootstrap, hasAjax: typeof ajax !== \"undefined\" }, \"ikariam\");\n    let tries = 0;\n    const retry = () => {\n      if (typeof ikariam !== \"undefined\") wrapParseResponse(ikariam.controller?.ajaxResponder, onReply, seen);\n      const r = bootstrap === \"read-header\" || bootstrap === \"already-observed\" ? bootstrap : tryBootstrap();\n      if (r !== bootstrap) {\n        bootstrap = r;\n        tnt.core.bus.emit(\"core:ikariam.bootstrap\", { result: r, afterMs: tries * 100 }, \"ikariam\");\n      }\n      if (++tries < 100 && !(bootstrap === \"read-header\" || bootstrap === \"already-observed\")) setTimeout(retry, 100);\n    };\n    if (!(bootstrap === \"read-header\" || bootstrap === \"already-observed\")) setTimeout(retry, 100);\n  } catch (e) {\n    log(`[TNT] Ikariam observer could not be installed: ${e && e.message}`, 1);\n  }\n} };"
+     },
+     "is": {
+      "obj": {
+       "ready": {
+        "fn": "o = () => observer.isReady();"
+       }
+      }
+     },
+     "observer": {
+      "obj": {
+       "bootstrap": {
+        "fn": "o = { f(model, { view = null, background = null } = {}) {\n  if (!model || typeof model !== \"object\") {\n    emit(\"parse.failed\", { domain: \"bootstrap\" });\n    return;\n  }\n  applyData({ headerRaw: model.headerData ?? null, backgroundRaw: background && (isIslandBackground(background) || bootstrapCityOk(background, model.headerData)) ? background : null, view: typeof view === \"string\" && view ? view : null, viewRefreshed: false, source: \"bootstrap\" });\n} };"
+       },
+       "cityData": {
+        "fn": "o = (id) => byCity[id] ? deepFreeze(clone(byCity[id])) : null;"
+       },
+       "isReady": {
+        "fn": "o = () => ready;"
+       },
+       "observe": {
+        "fn": "o = { f(reply) {\n  let tuples = reply;\n  if (typeof tuples === \"string\") {\n    try {\n      tuples = JSON.parse(tuples);\n    } catch {\n      emit(\"parse.failed\", { domain: \"reply\" });\n      return;\n    }\n  }\n  if (!Array.isArray(tuples)) {\n    emit(\"parse.failed\", { domain: \"reply\" });\n    return;\n  }\n  const found = pick(tuples);\n  const headerRaw = found.global?.headerData ?? null;\n  const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;\n  applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: parseGarrison(found.template) });\n} };"
+       },
+       "ownCityIds": {
+        "fn": "o = () => Object.keys(byCity).map(Number);"
+       },
+       "snapshot": {
+        "fn": "o = () => deepFreeze({ ...clone(state), observedAt: { ...observedAt } });"
+       }
+      }
+     }
+    }
+   },
+   "is": {
+    "obj": {
+     "ownCity": {
+      "fn": "o = () => tnt.utils.safeGet(() => ikariam.model.isOwnCity, false);"
+     }
+    }
+   },
+   "island": {
+    "fn": "o = { f() {\n  tnt.core.debug.log(\"[TNT] Island view loaded\");\n  if (tnt.settings.get(\"islandShowCityLvl\", true)) {\n    tnt.utils.displayCityLevels();\n  }\n} };"
+   },
+   "plugins": {
+    "obj": {
+     "isRunning": {
+      "fn": "o = (id) => running.has(id);"
+     },
+     "list": {
+      "fn": "o = () => [...defs.keys()].map((id) => ({ id, running: running.has(id) }));"
+     },
+     "register": {
+      "fn": "o = { f(def) {\n  const id = def && (def.id || def.name);\n  if (!id || typeof def.init !== \"function\") return false;\n  if (defs.has(id)) return false;\n  defs.set(id, { ...def, id });\n  if (this.started) start(id);\n  return true;\n} };"
+     },
+     "startAll": {
+      "fn": "o = { f() {\n  this.started = true;\n  for (const id of defs.keys()) start(id);\n} };"
+     },
+     "started": {
+      "v": false
+     },
+     "stopAll": {
+      "fn": "o = { f() {\n  for (const id of [...running.keys()].reverse()) stop(id);\n  this.started = false;\n} };"
+     }
+    }
+   },
+   "registerPlugin": {
+    "fn": "o = (plugin) => tnt.plugins.register(plugin);"
+   },
+   "settings": {
+    "obj": {
+     "clearLayoutPrefs": {
+      "fn": "o = { f() {\n  this.set(\"layoutPrefs\", {\n    maintainLayout: false,\n    url: \"\",\n    layout: null\n  });\n} };"
+     },
+     "defaultFor": {
+      "fn": "o = { f(key) {\n  return this.defaults()[key];\n} };"
+     },
+     "defaults": {
+      "fn": "o = { f() {\n  return {\n    \"allRemovePremiumOffers\": true,\n    \"allRemoveFooterNavigation\": true,\n    \"allChangeNavigationCoord\": true,\n    \"islandShowCityLvl\": true,\n    \"cityRemoveFlyingShop\": true,\n    \"cityShowResources\": true,\n    \"cityShowResourcesPorpulation\": true,\n    \"cityShowResourcesCitizens\": true,\n    \"cityShowResourcesWoods\": true,\n    \"cityShowResourcesWine\": true,\n    \"cityShowResourcesMarble\": true,\n    \"cityShowResourcesCrystal\": true,\n    \"cityShowResourcesSulfur\": true,\n    \"cityShowMilitaryUnits\": true,\n    \"cityShowNavy\": true,\n    \"cityShowMines\": true,\n    \"notificationAdvisors\": true,\n    \"notificationSound\": true,\n    \"citySwitcherActive\": false,\n    \"citySwitcherStartCity\": null,\n    \"citySwitcherVisited\": [],\n    \"debugEnabled\": true,\n    \"layoutPrefs\": {\n      maintainLayout: false,\n      url: \"\",\n      layout: null\n    }\n  };\n} };"
+     },
+     "get": {
+      "fn": "o = { f(key, defaultValue = null) {\n  return tnt.data.storage.settings?.[key] ?? defaultValue;\n} };"
+     },
+     "getFeatureSettings": {
+      "fn": "o = { f() {\n  return {\n    removePremiumOffers: this.get(\"allRemovePremiumOffers\", true),\n    removeFooterNavigation: this.get(\"allRemoveFooterNavigation\", true),\n    changeNavigationCoord: this.get(\"allChangeNavigationCoord\", true),\n    showCityLvl: this.get(\"islandShowCityLvl\", true),\n    removeFlyingShop: this.get(\"cityRemoveFlyingShop\", true),\n    notificationAdvisors: this.get(\"notificationAdvisors\", true),\n    notificationSound: this.get(\"notificationSound\", true)\n  };\n} };"
+     },
+     "getLayoutPrefs": {
+      "fn": "o = { f() {\n  return this.get(\"layoutPrefs\", {\n    maintainLayout: false,\n    url: \"\",\n    layout: null\n  });\n} };"
+     },
+     "getMaxedLvl": {
+      "fn": "o = { f(buildingType) {\n  if (!tnt.data.storage.settings) return 0;\n  const maxed = tnt.data.storage.settings.maxedLvl || {};\n  if (buildingType === \"palaceOrColony\") {\n    if (maxed && typeof maxed[buildingType] !== \"undefined\" && maxed[buildingType] !== null) {\n      const parsed = parseInt(maxed[buildingType], 10);\n      if (!isNaN(parsed) && parsed >= 0) return parsed;\n    }\n    const p = this.getMaxedLvl(\"palace\");\n    const c = this.getMaxedLvl(\"palaceColony\");\n    return Math.max(p, c);\n  }\n  if (maxed && typeof maxed[buildingType] !== \"undefined\" && maxed[buildingType] !== null) {\n    const parsed = parseInt(maxed[buildingType], 10);\n    if (!isNaN(parsed) && parsed >= 0) return parsed;\n  }\n  const def = TNT_BUILDING_DEFINITIONS.find((b) => b.key === buildingType);\n  return def && def.maxedLvl ? def.maxedLvl : 0;\n} };"
+     },
+     "getResourceDisplaySettings": {
+      "fn": "o = { f() {\n  return {\n    showResources: this.get(\"cityShowResources\", true),\n    showPopulation: this.get(\"cityShowResourcesPorpulation\", true),\n    showCitizens: this.get(\"cityShowResourcesCitizens\", true),\n    showWood: this.get(\"cityShowResourcesWoods\", true),\n    showWine: this.get(\"cityShowResourcesWine\", true),\n    showMarble: this.get(\"cityShowResourcesMarble\", true),\n    showCrystal: this.get(\"cityShowResourcesCrystal\", true),\n    showSulfur: this.get(\"cityShowResourcesSulfur\", true),\n    showMilitaryUnits: this.get(\"cityShowMilitaryUnits\", true),\n    showNavy: this.get(\"cityShowNavy\", true),\n    showMines: this.get(\"cityShowMines\", true)\n  };\n} };"
+     },
+     "has": {
+      "fn": "o = { f(key) {\n  return tnt.data.storage.settings?.[key] !== void 0;\n} };"
+     },
+     "initDefaults": {
+      "fn": "o = { f() {\n  const defaults = this.defaults();\n  Object.entries(defaults).forEach(([key, defaultValue]) => {\n    if (!this.has(key)) {\n      this.set(key, defaultValue);\n    }\n  });\n  if (!this.get(\"maxedLvl\")) {\n    this.set(\"maxedLvl\", {});\n  }\n  this.set(\"version\", tnt.version);\n} };"
+     },
+     "isValidIkariamUrl": {
+      "fn": "o = { f(url) {\n  try {\n    const urlObj = new URL(url);\n    return urlObj.hostname.includes(\"ikariam\") && urlObj.hostname.includes(\"gameforge.com\");\n  } catch (e) {\n    return false;\n  }\n} };"
+     },
+     "parseLayoutFromUrl": {
+      "fn": "o = { f(url) {\n  try {\n    const urlObj = new URL(url);\n    const params = urlObj.searchParams;\n    const layout = {\n      citymap: {},\n      mainbox: {},\n      sidebar: {}\n    };\n    const cityTop = params.get(\"cityTop\");\n    const cityLeft = params.get(\"cityLeft\");\n    const cityWorldviewScale = params.get(\"cityWorldviewScale\");\n    if (cityTop) layout.citymap.top = parseInt(cityTop.replace(\"px\", \"\"));\n    if (cityLeft) layout.citymap.left = parseInt(cityLeft.replace(\"px\", \"\"));\n    if (cityWorldviewScale) layout.citymap.zoom = parseFloat(cityWorldviewScale);\n    const mainboxX = params.get(\"mainbox_x\");\n    const mainboxY = params.get(\"mainbox_y\");\n    const mainboxZ = params.get(\"mainbox_z\");\n    if (mainboxX) layout.mainbox.x = parseInt(mainboxX);\n    if (mainboxY) layout.mainbox.y = parseInt(mainboxY);\n    if (mainboxZ) layout.mainbox.z = parseInt(mainboxZ);\n    const sidebarX = params.get(\"sidebar_x\");\n    const sidebarY = params.get(\"sidebar_y\");\n    const sidebarZ = params.get(\"sidebar_z\");\n    if (sidebarX) layout.sidebar.x = parseInt(sidebarX);\n    if (sidebarY) layout.sidebar.y = parseInt(sidebarY);\n    if (sidebarZ) layout.sidebar.z = parseInt(sidebarZ);\n    return layout;\n  } catch (e) {\n    tnt.core.debug.warn(\"TNT: Failed to parse layout URL: \" + e.message, 3);\n    return null;\n  }\n} };"
+     },
+     "resetMaxedLvl": {
+      "fn": "o = { f(buildingType) {\n  if (!tnt.data.storage.settings || !tnt.data.storage.settings.maxedLvl) return;\n  const maxed = tnt.data.storage.settings.maxedLvl;\n  if (buildingType === \"palaceOrColony\") {\n    delete maxed.palace;\n    delete maxed.palaceColony;\n    delete maxed.palaceOrColony;\n  } else {\n    delete maxed[buildingType];\n  }\n  tnt.core.storage.save();\n} };"
+     },
+     "set": {
+      "fn": "o = { f(key, value) {\n  if (!tnt.data.storage.settings) {\n    tnt.data.storage.settings = {};\n  }\n  tnt.data.storage.settings[key] = value;\n  tnt.core.storage.save();\n} };"
+     },
+     "setLayoutPrefs": {
+      "fn": "o = { f(prefs) {\n  this.set(\"layoutPrefs\", prefs);\n} };"
+     },
+     "setMaxedLvl": {
+      "fn": "o = { f(buildingType, value) {\n  if (!tnt.data.storage.settings) {\n    tnt.data.storage.settings = {};\n  }\n  if (!tnt.data.storage.settings.maxedLvl) {\n    tnt.data.storage.settings.maxedLvl = {};\n  }\n  if (value === \"\" || value === null || typeof value === \"undefined\") {\n    this.resetMaxedLvl(buildingType);\n    return;\n  }\n  const parsed = parseInt(value, 10);\n  if (isNaN(parsed) || parsed < 0) {\n    this.resetMaxedLvl(buildingType);\n  } else {\n    const def = this.getMaxedLvl(buildingType);\n    if (parsed === def) {\n      this.resetMaxedLvl(buildingType);\n    } else {\n      tnt.data.storage.settings.maxedLvl[buildingType] = parsed;\n    }\n  }\n  tnt.core.storage.save();\n} };"
+     },
+     "toggle": {
+      "fn": "o = { f(key) {\n  const current = this.get(key, this.defaultFor(key) ?? false);\n  this.set(key, !current);\n  return !current;\n} };"
+     }
+    }
+   },
+   "tableBuilder": {
+    "obj": {
+     "attachEventHandlers": {
+      "fn": "o = { f() {\n  this.attachGroupDragHandlers();\n  $(document).off(\"click\", \".tnt_city_link\").on(\"click\", \".tnt_city_link\", function(event) {\n    event.preventDefault();\n    event.stopPropagation();\n    tnt.ikariam.do.city.switchTo($(this).data(\"city-id\"));\n    return false;\n  });\n  $(\".tnt_city_link\").off(\"click\").on(\"click\", function(event) {\n    event.preventDefault();\n    event.stopPropagation();\n    tnt.ikariam.do.city.switchTo($(this).data(\"city-id\"));\n    return false;\n  });\n  $(document).off(\"dblclick\", \"#tnt_buildings_table td.tnt_building_level\").on(\"dblclick\", \"#tnt_buildings_table td.tnt_building_level\", function() {\n    const $cell = $(this);\n    if ($cell.find(\"input\").length > 0) return;\n    const buildingType = $cell.data(\"building-type\");\n    if (!buildingType) return;\n    const originalValue = $cell.text().trim();\n    const initialValue = buildingType === \"palaceOrColony\" ? tnt.settings.getMaxedLvl(\"palaceOrColony\") : originalValue;\n    const input = $('<input type=\"text\" class=\"tnt_maxedlvl_input\" />').val(initialValue).css({\n      width: \"30px\",\n      boxSizing: \"border-box\",\n      margin: 0,\n      padding: \"0 2px\",\n      border: \"1px solid #999\",\n      lineHeight: \"1.2em\",\n      fontSize: \"11px\",\n      textAlign: \"center\"\n    });\n    $cell.empty().css({ overflow: \"hidden\", padding: \"0 2px\" }).append(input);\n    input.focus().select();\n    let saved = false;\n    const finish = () => {\n      if (!saved) {\n        $cell.text(originalValue);\n      }\n    };\n    input.on(\"keydown\", (e) => {\n      if (e.key === \"Enter\") {\n        const entered = input.val().trim();\n        if (entered === \"\") {\n          if (buildingType === \"palaceOrColony\") {\n            tnt.settings.resetMaxedLvl(\"palace\");\n            tnt.settings.resetMaxedLvl(\"palaceColony\");\n            tnt.settings.resetMaxedLvl(\"palaceOrColony\");\n          } else {\n            tnt.settings.resetMaxedLvl(buildingType);\n          }\n          saved = true;\n          tnt.dataCollector.show();\n          return;\n        }\n        const newValue = parseInt(entered, 10);\n        if (isNaN(newValue) || newValue < 0) {\n          alert(\"Please enter a positive integer for maxed level.\");\n          input.focus().select();\n          return;\n        }\n        if (buildingType === \"palaceOrColony\") {\n          tnt.settings.setMaxedLvl(\"palace\", newValue);\n          tnt.settings.setMaxedLvl(\"palaceColony\", newValue);\n          tnt.settings.setMaxedLvl(\"palaceOrColony\", newValue);\n        } else {\n          tnt.settings.setMaxedLvl(buildingType, newValue);\n        }\n        saved = true;\n        tnt.dataCollector.show();\n      } else if (e.key === \"Escape\") {\n        saved = false;\n        finish();\n      }\n    });\n    input.on(\"blur\", finish);\n  });\n  tnt.tooltip.attachTooltips();\n} };"
+     },
+     "attachGroupDragHandlers": {
+      "fn": "o = { f() {\n  const tables = { tnt_resources_table: [\"resourceGroupOrder\", RESOURCE_GROUPS], tnt_buildings_table: [\"buildingGroupOrder\", null] };\n  let dragged = null;\n  $(document).off(\".tntGroups\").on(\"dragstart.tntGroups\", \".tnt_group_header\", function(e) {\n    dragged = this;\n    const dt = e.originalEvent && e.originalEvent.dataTransfer;\n    if (dt) {\n      dt.effectAllowed = \"move\";\n      dt.setData(\"text/plain\", this.getAttribute(\"data-group\"));\n    }\n  }).on(\"dragover.tntGroups\", \".tnt_group_header\", function(e) {\n    if (dragged && $(dragged).closest(\"table\")[0] === $(this).closest(\"table\")[0]) e.preventDefault();\n  }).on(\"drop.tntGroups\", \".tnt_group_header\", function(e) {\n    e.preventDefault();\n    const from = dragged;\n    dragged = null;\n    if (!from || from === this || $(from).closest(\"table\")[0] !== $(this).closest(\"table\")[0]) return;\n    const tableId = $(this).closest(\"table\").attr(\"id\");\n    const cfg = tables[tableId];\n    if (!cfg) return;\n    const current = $(this).closest(\"tr\").children(\".tnt_group_header\").map(function() {\n      return this.getAttribute(\"data-group\");\n    }).get();\n    const next = moveGroup(current, from.getAttribute(\"data-group\"), this.getAttribute(\"data-group\"));\n    const hidden = (tnt.settings.get(cfg[0]) || []).filter((k) => !next.includes(k));\n    tnt.settings.set(cfg[0], next.concat(hidden));\n    tnt.dataCollector.show();\n  }).on(\"dragend.tntGroups\", function() {\n    dragged = null;\n  });\n} };"
+     },
+     "buildBuildingTable": {
+      "fn": "o = { f() {\n  const cities = tnt.data.storage.city || {};\n  const sortedCityIds = tnt.dataCollector.sortCities();\n  const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();\n  const buildingDefs = TNT_BUILDING_DEFINITIONS;\n  const defaultColumns = tnt.dataCollector.getMergedBuildingColumns(buildingDefs);\n  const categoryOf = (col) => (buildingDefs.find((d) => d.key === col.key) || buildingDefs.find((d) => d.key === \"palace\" || d.key === \"palaceColony\") || {}).category;\n  const defaultCategories = [...new Set(defaultColumns.map(categoryOf))];\n  const categoryOrder = applyGroupOrder(defaultCategories, tnt.settings.get(\"buildingGroupOrder\"));\n  const mergedColumns = sortColumnsByGroup(defaultColumns, categoryOrder, categoryOf);\n  const categorySpans = {};\n  categoryOrder.forEach((c) => {\n    const n = mergedColumns.filter((col) => categoryOf(col) === c).length;\n    if (n > 0) categorySpans[c] = n;\n  });\n  if (sortedCityIds.length === 0) {\n    return `<div>No city data available</div>`;\n  }\n  let html = `<table id=\"tnt_buildings_table\" border=\"1\" style=\"border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;\"><tbody>`;\n  html += `<tr class=\"tnt_category_header\">`;\n  html += `<th class=\"tnt_category_header\" style=\"background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;\"></th>`;\n  Object.entries(categorySpans).forEach(([category, span]) => {\n    if (span > 0) {\n      let displayName = category.replace(/([A-Z])/g, \" $\").split(\" \").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(\" \");\n      html += groupTh(category, span, displayName);\n    }\n  });\n  html += `</tr>`;\n  html += `<tr class=\"tnt_subcategory_header\">`;\n  html += `<th class=\"tnt_center tnt_bold\" style=\"position:relative;text-align:center;padding:4px;font-weight:bold;border:1px solid #000;background-color:#faeac;\">`;\n  html += `<div style=\"position:relative; min-width:120px; text-align:center;\">`;\n  html += `<span style=\"display:inline-block; text-align:center; min-width:60px;\">City</span>`;\n  html += `</div></th>`;\n  mergedColumns.forEach((building) => {\n    const thAttrs = `class=\"tnt_center tnt_bold tnt_tooltip_target\" data-tooltip-section=\"building\" data-tooltip-context=\"header\" data-building-type=\"${building.key}\"`;\n    if (building.key === \"palaceOrColony\") {\n      html += `<th ${thAttrs} style=\"padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac;\">`;\n      html += `<a href=\"#\" onclick=\"ajaxHandlerCall('?view=buildingDetail&buildingId=11&helpId=1');return false;\">`;\n      html += `<img class=\"tnt_resource_icon tnt_building_icon tnt_tooltip_target\" src=\"${building.icon}\" alt=\"Palace\" data-tooltip-section=\"building\" data-tooltip-context=\"header\" data-building-type=\"${building.key}\">`;\n      html += `</a>`;\n      html += `<a href=\"#\" onclick=\"ajaxHandlerCall('?view=buildingDetail&buildingId=17&helpId=1');return false;\">`;\n      html += `<img class=\"tnt_resource_icon tnt_building_icon tnt_tooltip_target\" src=\"${building.icon}\" alt=\"Governor's Residence\" data-tooltip-section=\"building\" data-tooltip-context=\"header\" data-building-type=\"${building.key}\">`;\n      html += `</a></th>`;\n    } else {\n      html += `<th ${thAttrs} style=\"padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac;\">`;\n      html += `<a href=\"#\" onclick=\"ajaxHandlerCall('?view=buildingDetail&buildingId=${building.buildingId}&helpId=${building.helpId}');return false;\">`;\n      html += `<img class=\"tnt_resource_icon tnt_building_icon tnt_tooltip_target\" src=\"${building.icon}\" alt=\"${building.name}\" data-tooltip-section=\"building\" data-tooltip-context=\"header\" data-building-type=\"${building.key}\">`;\n      html += `</a></th>`;\n    }\n  });\n  html += `</tr>`;\n  sortedCityIds.forEach((cityId) => {\n    const city = cities[cityId];\n    if (!city) return;\n    const isCurrentCity = cityId == currentCityId;\n    const hasConstruction = city.hasConstruction;\n    const isVisited = tnt.citySwitcher.isActive && tnt.citySwitcher.visitedCities.includes(cityId);\n    const progressClass = this.getProgressClass(cityId, isCurrentCity, hasConstruction, isVisited);\n    const rowClass = isCurrentCity ? ' class=\"tnt_selected\"' : \"\";\n    html += `<tr data-city-id=\"${cityId}\"${rowClass}>`;\n    html += `<td class=\"tnt_city tnt_left${progressClass}\" style=\"padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;\">`;\n    html += `<a href=\"#\" class=\"tnt_city_link\" data-city-id=\"${cityId}\">`;\n    html += tnt.dataCollector.getIcon(city.producedTradegood) + \" \" + tnt.get.city.name(cityId);\n    html += \"</a></td>\";\n    mergedColumns.forEach((building) => {\n      const buildingArray = city.buildings?.[building.key] || [];\n      if (building.key === \"palaceOrColony\") {\n        const palace = city.buildings?.palace || [];\n        const colony = city.buildings?.palaceColony || [];\n        const merged = palace.concat(colony);\n        html += tnt.tableBuilder.renderBuildingLevelCell(merged, building.key, cityId);\n      } else {\n        html += tnt.tableBuilder.renderBuildingLevelCell(buildingArray, building.key, cityId);\n      }\n    });\n    html += \"</tr>\";\n  });\n  html += \"<tr>\";\n  html += '<td class=\"tnt_total\" style=\"padding:4px;text-align:left;border:1px solid #000;background-color:#faeac;font-weight:bold;\">Total</td>';\n  const buildingTotals = tnt.dataCollector.calculateBuildingTotals(mergedColumns);\n  mergedColumns.forEach((col) => {\n    const total = buildingTotals[col.key] || \"\";\n    html += `<td class=\"tnt_building_level\" style=\"padding:4px;text-align:center;border:1px solid #000;background-color:#faeac;font-weight:bold;\">${total}</td>`;\n  });\n  html += \"</tr>\";\n  html += \"</tbody></table>\";\n  return html;\n} };"
+     },
+     "buildResourceTable": {
+      "fn": "o = { f() {\n  const cities = tnt.data.storage.city || {};\n  const sortedCityIds = tnt.dataCollector.sortCities();\n  const settings = tnt.settings.getResourceDisplaySettings();\n  const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();\n  if (sortedCityIds.length === 0) {\n    return \"<div>No city data available</div>\";\n  }\n  let cityColspan = 1;\n  if (settings.showPopulation) cityColspan++;\n  if (settings.showCitizens) cityColspan++;\n  let resourcesSpan = 0;\n  if (settings.showWood) resourcesSpan++;\n  if (settings.showWine) resourcesSpan++;\n  if (settings.showMarble) resourcesSpan++;\n  if (settings.showCrystal) resourcesSpan++;\n  if (settings.showSulfur) resourcesSpan++;\n  let militarySpan = 0;\n  if (settings.showMilitaryUnits) militarySpan++;\n  if (settings.showNavy) militarySpan++;\n  const minesSpan = settings.showMines ? 2 : 0;\n  let html = '<table id=\"tnt_resources_table\" border=\"1\" style=\"border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;\"><tbody>';\n  const seg = (fn) => {\n    const saved = html;\n    html = \"\";\n    fn();\n    const out = html;\n    html = saved;\n    return out;\n  };\n  const order = applyGroupOrder(RESOURCE_GROUPS, tnt.settings.get(\"resourceGroupOrder\"));\n  const join = (parts) => order.map((k) => parts[k] || \"\").join(\"\");\n  html += '<tr class=\"tnt_category_header\">';\n  html += '<th class=\"tnt_category_header\" style=\"background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;\"></th>';\n  html += join({\n    cityInfo: groupTh(\"cityInfo\", cityColspan, \"City Info\"),\n    resources: resourcesSpan > 0 ? groupTh(\"resources\", resourcesSpan, \"Resources\") : \"\",\n    military: militarySpan > 0 ? groupTh(\"military\", militarySpan, \"Military\") : \"\",\n    mines: minesSpan > 0 ? groupTh(\"mines\", minesSpan, \"Mines\") : \"\"\n  });\n  html += \"</tr>\";\n  html += '<tr class=\"tnt_subcategory_header\">';\n  html += '<th class=\"tnt_center tnt_bold\" style=\"position:relative;text-align:center;padding:4px;font-weight:bold;border:1px solid #000;background-color:#faeac;\">';\n  html += '<div style=\"position:relative; min-width:120px; text-align:center;\">';\n  html += '<span style=\"display:inline-block; text-align:center; min-width:60px;\">City</span>';\n  html += \"</div></th>\";\n  const hp = {};\n  hp.cityInfo = seg(() => {\n    html += '<th class=\"tnt_center tnt_bold\" style=\"padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac;\">';\n    html += `<a href=\"#\" onclick=\"ajaxHandlerCall('?view=buildingDetail&buildingId=0&helpId=1');return false;\" title=\"Learn more about Town Hall...\">`;\n    html += '<img class=\"tnt_resource_icon tnt_building_icon\" title=\"Town Hall\" src=\"/cdn/all/both/img/city/townhall_l.png\">';\n    html += \"</a></th>\";\n    if (settings.showPopulation) {\n      html += '<th class=\"tnt_center\" style=\"padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac;\">';\n      html += '<span class=\"tnt_tooltip_target\" data-resource=\"population\">' + tnt.dataCollector.getIcon(\"population\") + \"</span></th>\";\n    }\n    if (settings.showCitizens) {\n      html += '<th class=\"tnt_center\" style=\"padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac;\">';\n      html += '<span class=\"tnt_tooltip_target\" data-resource=\"citizens\">' + tnt.dataCollector.getIcon(\"citizens\") + \"</span></th>\";\n    }\n  });\n  hp.resources = seg(() => {\n    if (settings.showWood) {\n      html += '<th class=\"tnt_center\" style=\"padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac;\">';\n      html += '<span class=\"tnt_tooltip_target\" data-resource=\"wood\">' + tnt.dataCollector.getIcon(0) + \"</span></th>\";\n    }\n    if (settings.showWine) {\n      html += '<th class=\"tnt_center\" style=\"padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac;\">';\n      html += '<span class=\"tnt_tooltip_target\" data-resource=\"wine\">' + tnt.dataCollector.getIcon(1) + \"</span></th>\";\n    }\n    if (settings.showMarble) {\n      html += '<th class=\"tnt_center\" style=\"padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac;\">';\n      html += '<span class=\"tnt_tooltip_target\" data-resource=\"marble\">' + tnt.dataCollector.getIcon(2) + \"</span></th>\";\n    }\n    if (settings.showCrystal) {\n      html += '<th class=\"tnt_center\" style=\"padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac;\">';\n      html += '<span class=\"tnt_tooltip_target\" data-resource=\"crystal\">' + tnt.dataCollector.getIcon(3) + \"</span></th>\";\n    }\n    if (settings.showSulfur) {\n      html += '<th class=\"tnt_center\" style=\"padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac;\">';\n      html += '<span class=\"tnt_tooltip_target\" data-resource=\"sulfur\">' + tnt.dataCollector.getIcon(4) + \"</span></th>\";\n    }\n  });\n  hp.military = seg(() => {\n    if (settings.showMilitaryUnits) {\n      html += '<th class=\"tnt_center\" style=\"padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac;\">';\n      html += '<span class=\"tnt_tooltip_target\" data-resource=\"militaryUnits\">' + tnt.dataCollector.getIcon(\"militaryUnits\") + \"</span></th>\";\n    }\n    if (settings.showNavy) {\n      html += '<th class=\"tnt_center\" style=\"padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac;\">';\n      html += '<span class=\"tnt_tooltip_target\" data-resource=\"navy\">' + tnt.dataCollector.getIcon(\"navy\") + \"</span></th>\";\n    }\n  });\n  hp.mines = seg(() => {\n    if (settings.showMines) html += '<th class=\"tnt_center\" title=\"Wood mine level\" style=\"padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac;\">' + tnt.dataCollector.getIcon(0) + \"</th>\";\n    if (settings.showMines) html += '<th class=\"tnt_center\" title=\"Luxury resource mine level\" style=\"padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac;\"><img class=\"tnt_resource_icon\" title=\"Resources\" alt=\"Resources\" src=\"//gf.geo.gfsrv.net/cdn/71de7ac5a3d6db694906cf6d28d.png\"></th>';\n  });\n  html += join(hp);\n  html += \"</tr>\";\n  sortedCityIds.forEach((cityId) => {\n    const city = cities[cityId];\n    if (!city) return;\n    const isCurrentCity = cityId == currentCityId;\n    const hasConstruction = city.hasConstruction;\n    const isVisited = tnt.citySwitcher.isActive && tnt.citySwitcher.visitedCities.includes(cityId);\n    const progressClass = this.getProgressClass(cityId, isCurrentCity, hasConstruction, isVisited);\n    const rowClass = isCurrentCity ? ' class=\"tnt_selected\"' : \"\";\n    if (tnt.citySwitcher.isActive) {\n    }\n    html += `<tr data-city-id=\"${cityId}\"${rowClass}>`;\n    html += `<td class=\"tnt_city tnt_left${progressClass}\" style=\"padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;\">`;\n    html += `<a href=\"#\" class=\"tnt_city_link\" data-city-id=\"${cityId}\">`;\n    html += tnt.dataCollector.getIcon(city.producedTradegood) + \" \" + tnt.get.city.name(cityId);\n    html += \"</a></td>\";\n    const p = {};\n    p.cityInfo = seg(() => {\n      let townHallLevel = \"-\";\n      let townHallGreen = false;\n      if (city.buildings && Array.isArray(city.buildings[\"townHall\"]) && city.buildings[\"townHall\"].length > 0) {\n        const arr = city.buildings[\"townHall\"];\n        townHallLevel = arr.reduce((acc, b) => acc + (parseInt(b.level) || 0), 0);\n        if (arr.some((b) => b.upgradable)) townHallGreen = true;\n      }\n      html += `<td class=\"tnt_building_level${townHallGreen ? \" green\" : \"\"}\" style=\"padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;\">${townHallLevel}</td>`;\n      if (settings.showPopulation) {\n        const val = parseInt(Math.round(city.population)).toLocaleString();\n        html += `<td class=\"tnt_population\" style=\"padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;\">${val}</td>`;\n      }\n      if (settings.showCitizens) {\n        const val = parseInt(Math.round(city.citizens)).toLocaleString();\n        html += `<td class=\"tnt_citizens\" style=\"padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;\">${val}</td>`;\n      }\n    });\n    p.resources = seg(() => {\n      if (settings.showWood) {\n        const cssClass = tnt.dataCollector.checkMinMax(city, 0);\n        const production = tnt.utils.calculateProduction(cityId, 24).wood;\n        html += `<td class=\"tnt_wood${cssClass}\" style=\"padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;\"><span title=\"${production}\">${city.wood.toLocaleString()}</span></td>`;\n      }\n      if (settings.showWine) {\n        const cssClass = tnt.dataCollector.checkMinMax(city, 1);\n        const production = tnt.utils.calculateProduction(cityId, 24).wine;\n        const fontWeight = city.producedTradegood == 1 ? \"font-weight:bold;color:black;\" : \"\";\n        html += `<td class=\"tnt_wine${cssClass}\" style=\"padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}\"><span title=\"${production}\">${city.wine.toLocaleString()}</span></td>`;\n      }\n      if (settings.showMarble) {\n        const cssClass = tnt.dataCollector.checkMinMax(city, 2);\n        const production = tnt.utils.calculateProduction(cityId, 24).marble;\n        const fontWeight = city.producedTradegood == 2 ? \"font-weight:bold;color:black;\" : \"\";\n        html += `<td class=\"tnt_marble${cssClass}\" style=\"padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}\"><span title=\"${production}\">${city.marble.toLocaleString()}</span></td>`;\n      }\n      if (settings.showCrystal) {\n        const cssClass = tnt.dataCollector.checkMinMax(city, 3);\n        const production = tnt.utils.calculateProduction(cityId, 24).crystal;\n        const fontWeight = city.producedTradegood == 3 ? \"font-weight:bold;color:black;\" : \"\";\n        html += `<td class=\"tnt_crystal${cssClass}\" style=\"padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}\"><span title=\"${production}\">${city.crystal.toLocaleString()}</span></td>`;\n      }\n      if (settings.showSulfur) {\n        const cssClass = tnt.dataCollector.checkMinMax(city, 4);\n        const production = tnt.utils.calculateProduction(cityId, 24).sulfur;\n        const fontWeight = city.producedTradegood == 4 ? \"font-weight:bold;color:black;\" : \"\";\n        html += `<td class=\"tnt_sulfur${cssClass}\" style=\"padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}\"><span title=\"${production}\">${city.sulfur.toLocaleString()}</span></td>`;\n      }\n    });\n    p.military = seg(() => {\n      if (settings.showMilitaryUnits) {\n        const militaryUnitsDisplay = city.militaryUnits !== null && city.militaryUnits !== void 0 ? city.militaryUnits.toLocaleString() : \"-\";\n        html += `<td class=\"tnt_military_units\" style=\"padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;\">${militaryUnitsDisplay}</td>`;\n      }\n      if (settings.showNavy) {\n        const navyDisplay = city.navy !== null && city.navy !== void 0 ? city.navy.toLocaleString() : \"-\";\n        html += `<td class=\"tnt_navy\" style=\"padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;\">${navyDisplay}</td>`;\n      }\n    });\n    p.mines = seg(() => {\n      if (settings.showMines) {\n        const isl = tnt.dataCollector.islandOfCity(cityId);\n        const lvl = (v) => v !== null && v !== void 0 ? v : \"-\";\n        const luxIcon = isl && isl.tradegoodType >= 1 && isl.tradegoodType <= 4 ? tnt.dataCollector.getIcon(isl.tradegoodType) : \"\";\n        html += `<td class=\"tnt_mine_wood\" style=\"padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;\">${lvl(isl?.woodLevel)}</td>`;\n        html += `<td class=\"tnt_mine_luxury\" style=\"padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;\">${luxIcon}${lvl(isl?.tradegoodLevel)}</td>`;\n      }\n    });\n    html += join(p);\n    html += \"</tr>\";\n  });\n  const totals = tnt.dataCollector.calculateTotals();\n  html += \"<tr>\";\n  html += '<td class=\"tnt_total\" style=\"padding:4px;text-align:left;border:1px solid #000;background-color:#faeac;font-weight:bold;\">Total</td>';\n  const tp = {};\n  tp.cityInfo = seg(() => {\n    html += '<td style=\"padding:4px;text-align:center;border:1px solid #000;background-color:#faeac;\"></td>';\n    if (settings.showPopulation) {\n      html += `<td class=\"tnt_total\" style=\"padding:4px;text-align:right;border:1px solid #000;background-color:#faeac;font-weight:bold;\">${totals.population.toLocaleString()}</td>`;\n    }\n    if (settings.showCitizens) {\n      html += `<td class=\"tnt_total\" style=\"padding:4px;text-align:right;border:1px solid #000;background-color:#faeac;font-weight:bold;\">${totals.citizens.toLocaleString()}</td>`;\n    }\n  });\n  tp.resources = seg(() => {\n    if (settings.showWood) {\n      html += `<td class=\"tnt_total\" style=\"padding:4px;text-align:right;border:1px solid #000;background-color:#faeac;font-weight:bold;\">${totals.wood.toLocaleString()}</td>`;\n    }\n    if (settings.showWine) {\n      html += `<td class=\"tnt_total\" style=\"padding:4px;text-align:right;border:1px solid #000;background-color:#faeac;font-weight:bold;\">${totals.wine.toLocaleString()}</td>`;\n    }\n    if (settings.showMarble) {\n      html += `<td class=\"tnt_total\" style=\"padding:4px;text-align:right;border:1px solid #000;background-color:#faeac;font-weight:bold;\">${totals.marble.toLocaleString()}</td>`;\n    }\n    if (settings.showCrystal) {\n      html += `<td class=\"tnt_total\" style=\"padding:4px;text-align:right;border:1px solid #000;background-color:#faeac;font-weight:bold;\">${totals.crystal.toLocaleString()}</td>`;\n    }\n    if (settings.showSulfur) {\n      html += `<td class=\"tnt_total\" style=\"padding:4px;text-align:right;border:1px solid #000;background-color:#faeac;font-weight:bold;\">${totals.sulfur.toLocaleString()}</td>`;\n    }\n  });\n  tp.military = seg(() => {\n    if (settings.showMilitaryUnits) {\n      const totalMilitary = totals.militaryUnits !== null ? totals.militaryUnits.toLocaleString() : \"-\";\n      html += `<td class=\"tnt_total\" style=\"padding:4px;text-align:right;border:1px solid #000;background-color:#faeac;font-weight:bold;\">${totalMilitary}</td>`;\n    }\n    if (settings.showNavy) {\n      const totalNavy = totals.navy !== null ? totals.navy.toLocaleString() : \"-\";\n      html += `<td class=\"tnt_total\" style=\"padding:4px;text-align:right;border:1px solid #000;background-color:#faeac;font-weight:bold;\">${totalNavy}</td>`;\n    }\n  });\n  tp.mines = seg(() => {\n    if (settings.showMines) {\n      html += '<td style=\"padding:4px;border:1px solid #000;background-color:#faeac;\"></td><td style=\"padding:4px;border:1px solid #000;background-color:#faeac;\"></td>';\n    }\n  });\n  html += join(tp);\n  html += \"</tr>\";\n  html += \"</tbody></table>\";\n  return html;\n} };"
+     },
+     "buildTable": {
+      "fn": "o = { f(type) {\n  if (type === \"resources\") {\n    return this.buildResourceTable();\n  } else if (type === \"buildings\") {\n    return this.buildBuildingTable();\n  }\n  return \"\";\n} };"
+     },
+     "getProgressClass": {
+      "fn": "o = { f(cityId, isCurrentCity, hasConstruction, isVisited) {\n  if (!tnt.citySwitcher.isActive) {\n    return hasConstruction ? \" tnt_construction\" : \"\";\n  }\n  if (isCurrentCity) {\n    return hasConstruction ? \" tnt_construction\" : \"\";\n  } else if (isVisited) {\n    return \" tnt_progress_visited\";\n  } else {\n    return hasConstruction ? \" tnt_construction\" : \"\";\n  }\n} };"
+     },
+     "renderBuildingLevelCell": {
+      "fn": "o = { f(buildingArray, buildingType, cityId) {\n  let tdClass = \"tnt_building_level\";\n  let bgColor = \"#fdf7dd\";\n  let tooltip = \"\";\n  let levelSum = 0;\n  let hasConstruction = false;\n  let upgradable = false;\n  if (!Array.isArray(buildingArray) || buildingArray.length === 0) {\n    return `<td class=\"${tdClass} tnt_tooltip_target\" data-tooltip-section=\"building\" data-tooltip-context=\"cell\" data-building-type=\"${buildingType}\" data-city-id=\"${cityId}\" style=\"padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};\"></td>`;\n  }\n  const buildingDef = TNT_BUILDING_DEFINITIONS.find((def) => def.key === buildingType);\n  buildingArray.forEach((b) => {\n    const lvl = typeof b.level === \"number\" ? b.level : 0;\n    levelSum += lvl;\n    if (b.underConstruction) hasConstruction = true;\n    if (b.upgradable) upgradable = true;\n    const upgradeNote = b.underConstruction ? ` (Upgrading to ${lvl + 1})` : \"\";\n    tooltip += `Pos ${b.position}: lvl ${lvl}${upgradeNote}\n`;\n  });\n  const maxedLvl = tnt.settings.getMaxedLvl(buildingType);\n  if (maxedLvl && levelSum >= maxedLvl * buildingArray.length) {\n    tdClass += \" tnt_building_maxed\";\n  }\n  if (upgradable) tdClass += \" green\";\n  if (hasConstruction) bgColor = \"#80404050\";\n  return `<td class=\"${tdClass} tnt_tooltip_target\" data-tooltip-section=\"building\" data-tooltip-context=\"cell\" data-building-type=\"${buildingType}\" data-city-id=\"${cityId}\" style=\"padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};\" title=\"${tooltip.trim().replace(/\"/g, \"&quot;\")}\">${levelSum > 0 ? levelSum : \"0\"}</td>`;\n} };"
+     }
+    }
+   },
+   "template": {
+    "obj": {
+     "resources": {
+      "v": "\n        <div id=\"tnt_info_resources\">\n            <div id=\"tnt_info_resources_content\"></div>\n            <div id=\"tnt_info_buildings_content\" style=\"display:none;\"></div>\n        </div>\n    "
+     }
+    }
+   },
+   "tooltip": {
+    "obj": {
+     "attachTooltips": {
+      "fn": "o = { f() {\n  if (!tnt.tooltip.init()) {\n    tnt.core.debug.log(\"TNT: BubbleTips not available\", 2);\n    return;\n  }\n  if (BubbleTips.bubbleNode) {\n    $(BubbleTips.bubbleNode).css(\"z-index\", \"100000001\");\n  }\n  if (BubbleTips.infoNode) {\n    $(BubbleTips.infoNode).css(\"z-index\", \"100000001\");\n  }\n  const $containers = $(\".tnt_tooltip_target\");\n  tnt.core.debug.log(`[TNT] Adding tooltips to ${$containers.length} elements`, 3);\n  $containers.each(function() {\n    const $container = $(this);\n    const section = $container.data(\"tooltip-section\") || ($container.data(\"resource\") ? \"resource\" : $container.data(\"building-type\") ? \"building\" : null);\n    const context = $container.data(\"tooltip-context\") || \"header\";\n    const key = $container.data(\"resource\") || $container.data(\"building-type\");\n    if (!section || !key) return;\n    const $bindTargets = $container.add($container.find(\"a, img\"));\n    tnt.tooltip.bindTemplateTooltip($bindTargets, section, key, context);\n  });\n} };"
+     },
+     "bindTemplateTooltip": {
+      "fn": "o = { f($el, section, key, context = \"header\") {\n  if (!$el || $el.length === 0) return;\n  const replaceAll = (template, replacements) => {\n    let out = template;\n    Object.entries(replacements).forEach(([k, v]) => {\n      out = out.split(`{${k}}`).join(v || \"\");\n    });\n    return out;\n  };\n  const template = TNT_TOOLTIP_TEMPLATES?.[section]?.[context]?.[key] || TNT_TOOLTIP_TEMPLATES?.[section]?.[context]?.default || TNT_TOOLTIP_TEMPLATES?.[section]?.[key] || TNT_TOOLTIP_TEMPLATES?.[key];\n  if (!template) {\n    tnt.core.debug.log(`[TNT] No tooltip template found for section=\"${section}\", context=\"${context}\", key=\"${key}\"`, 2);\n    return;\n  }\n  const fillTemplate = (tpl, replacements = {}) => {\n    const titleText = tpl.title ? replaceAll(tpl.title, replacements) : \"\";\n    const bodyText = tpl.body ? replaceAll(tpl.body, replacements) : \"\";\n    return { title: titleText, body: bodyText };\n  };\n  if (section === \"resource\") {\n    const $row = $el.closest(\"tr\");\n    const cityId = $el.data(\"city-id\") || ($row.length ? $row.data(\"city-id\") : null);\n    if (!cityId) return;\n    const prod1h = tnt.utils.calculateProduction(cityId, 1);\n    const prod24h = tnt.utils.calculateProduction(cityId, 24);\n    const storeCity = tnt.data.storage.city?.[cityId];\n    const storeForeignCity = tnt.data.storage.foreign?.[cityId];\n    const allCities = tnt.get.player.list.cities() || {};\n    const cityName = storeCity?.name || storeCity?.cityName || storeForeignCity?.name || allCities?.[cityId]?.name || allCities?.[cityId]?.cityName || `City ${cityId}`;\n    const cityValue = String(storeCity?.[key] ?? storeForeignCity?.[key] ?? \"\");\n    const replacements = {\n      \"1hwood\": prod1h.wood,\n      \"24hwood\": prod24h.wood,\n      \"1hwine\": prod1h.wine,\n      \"24hwine\": prod24h.wine,\n      \"1hmarble\": prod1h.marble,\n      \"24hmarble\": prod24h.marble,\n      \"1hcrystal\": prod1h.crystal,\n      \"24hcrystal\": prod24h.crystal,\n      \"1hsulfur\": prod1h.sulfur,\n      \"24hsulfur\": prod24h.sulfur,\n      \"cityName\": cityName,\n      \"value\": cityValue\n    };\n    const display = fillTemplate(template, replacements);\n    tnt.tooltip.bindToElement($el, tnt.tooltip.formatTemplateTooltip(display));\n    return;\n  }\n  if (section === \"building\") {\n    const cityId = $el.data(\"city-id\") || $el.closest(\"tr\").data(\"city-id\");\n    const def = TNT_BUILDING_DEFINITIONS.find((d) => d.key === key) || { name: key };\n    const maxedLvl = tnt.settings.getMaxedLvl(key);\n    const defaultMaxedLvl = def.maxedLvl || 0;\n    let totalLevel = 0;\n    Object.values(tnt.data.storage.city || {}).forEach((city) => {\n      if (!city.buildings) return;\n      if (key === \"palaceOrColony\") {\n        const palace = city.buildings.palace || [];\n        const colony = city.buildings.palaceColony || [];\n        totalLevel += palace.reduce((sum, b) => sum + (b.level || 0), 0);\n        totalLevel += colony.reduce((sum, b) => sum + (b.level || 0), 0);\n      } else {\n        const arr = city.buildings[key] || [];\n        totalLevel += arr.reduce((sum, b) => sum + (b.level || 0), 0);\n      }\n    });\n    const allCities = tnt.get.player.list.cities() || {};\n    const city = tnt.data.storage.city?.[cityId] || tnt.data.storage.foreign?.[cityId] || {};\n    const cityName = city.name || city.cityName || allCities?.[cityId]?.name || allCities?.[cityId]?.cityName || `City ${cityId}`;\n    let levelSum = 0;\n    let statusText = \"-\";\n    if (context === \"cell\") {\n      let levels = [];\n      if (key === \"palaceOrColony\") {\n        levels = (city.buildings?.palace || []).concat(city.buildings?.palaceColony || []);\n      } else {\n        levels = city.buildings?.[key] || [];\n      }\n      levelSum = levels.reduce((sum, b) => sum + (b.level || 0), 0);\n      statusText = levels.some((b) => b.underConstruction) ? '<span class=\"red\">Under construction</span>' : levels.some((b) => b.upgradable) ? '<span class=\"green\">Upgradable</span>' : \"-\";\n    }\n    const replacements = {\n      cityName,\n      buildingName: def.name || key,\n      levelSum: String(levelSum),\n      statusText,\n      totalLevel: String(totalLevel),\n      maxedLvl: String(maxedLvl),\n      defaultMaxedLvl: String(defaultMaxedLvl)\n    };\n    const display = fillTemplate(template, replacements);\n    tnt.tooltip.bindToElement($el, tnt.tooltip.formatTemplateTooltip(display));\n    return;\n  }\n  const display = tnt.tooltip.formatTemplateTooltip(template);\n  tnt.tooltip.bindToElement($el, display);\n} };"
+     },
+     "bindToElement": {
+      "fn": "o = { f($el, html) {\n  if (!$el || $el.length === 0 || !html) return;\n  $el.off(\"mouseover.tnt mouseout.tnt\");\n  const showTooltip = (element) => {\n    try {\n      BubbleTips.clear?.();\n      BubbleTips.init?.();\n      $(BubbleTips.infoNode).css({ \"z-index\": \"100000001\", \"display\": \"block\" });\n      BubbleTips.bindBubbleTip(6, 13, html, null, element, false);\n    } catch (err) {\n      tnt.core.debug.warn(\"TNT: Tooltip bind failed: \" + err, 2);\n    }\n  };\n  const hideTooltip = () => BubbleTips.clear?.();\n  $el.on(\"mouseover.tnt\", function(event) {\n    const related = event.relatedTarget;\n    if (related && $(related).closest($el).length) return;\n    showTooltip(this);\n  });\n  $el.on(\"mouseout.tnt\", function(event) {\n    const related = event.relatedTarget;\n    if (related && $(related).closest($el).length) return;\n    hideTooltip();\n  });\n} };"
+     },
+     "create": {
+      "fn": "o = { f(element, text, type = 13) {\n  if (!this.init()) {\n    tnt.core.debug.warn(\"TNT: BubbleTips not available, cannot create tooltip\", 3);\n    return false;\n  }\n  try {\n    BubbleTips.bindBubbleTip(6, type, text, null, element, false);\n    return true;\n  } catch (e) {\n    tnt.core.debug.error(\"TNT: Error creating tooltip: \" + e.message, 1);\n    return false;\n  }\n} };"
+     },
+     "formatTemplateTooltip": {
+      "fn": "o = { f({ title, body }) {\n  const titleHtml = title ? `<div style=\"font-weight:bold !important;color:#000 !important;font-size:12px;line-height:1.2;\">${title}</div><div style=\"height:0.5px;min-height:0.5px;background:#000;margin:2px 0;line-height:0;overflow:hidden;\"></div>` : \"\";\n  const bodyHtml = body ? `<div style=\"font-size:12px;line-height:1.4;\">${body}</div>` : \"\";\n  return `<div>${titleHtml}${bodyHtml}</div>`;\n} };"
+     },
+     "init": {
+      "fn": "o = { f() {\n  if (typeof BubbleTips === \"undefined\" || typeof BubbleTips.bindBubbleTip !== \"function\") {\n    tnt.core.debug.log(\"[TNT] BubbleTips system is not available\");\n    return false;\n  }\n  if (!BubbleTips.bubbleNode || !BubbleTips.infoNode) {\n    BubbleTips.init?.();\n  }\n  $(BubbleTips.bubbleNode).css(\"pointer-events\", \"none\");\n  $(BubbleTips.infoNode).css(\"pointer-events\", \"none\");\n  if (!BubbleTips._tntTooltipAutoFlip) {\n    const originalBindBubbleTip = BubbleTips.bindBubbleTip.bind(BubbleTips);\n    BubbleTips.bindBubbleTip = function(location, type, html, n, target, minSize) {\n      const result = originalBindBubbleTip(location, type, html, n, target, minSize);\n      if (type === 13 && target) {\n        const $target = $(target);\n        $target.off(\"mousemove\");\n        $target.off(\"mousemove.tnt_tooltip_auto_flip\");\n        $target.on(\"mousemove.tnt_tooltip_auto_flip\", function(event) {\n          if (!BubbleTips.infotip || !BubbleTips.infoNode) return;\n          const $tip = $(BubbleTips.infotip);\n          const tooltipWidth = $tip.outerWidth();\n          const tooltipHeight = $tip.outerHeight();\n          const scrollLeft = $(document).scrollLeft();\n          const scrollTop = $(window).scrollTop();\n          const winWidth = $(window).width();\n          const winHeight = $(window).height();\n          const pageX = event.pageX || event.clientX + scrollLeft;\n          const pageY = event.pageY || event.clientY + scrollTop;\n          const xOffset = Number(BubbleTips.offsetLeft || 0);\n          const yOffset = Number(BubbleTips.offsetTop || 0) + (window.isIE ? 10 : 0);\n          const aboveGap = 15;\n          let left = pageX + xOffset;\n          let top = pageY + yOffset;\n          if (left + tooltipWidth - 20 > winWidth + scrollLeft) {\n            left = pageX - tooltipWidth + 20;\n          }\n          if (left < scrollLeft + 20) {\n            left = scrollLeft + 20;\n          }\n          if (top + tooltipHeight + 10 > winHeight + scrollTop) {\n            top = pageY - tooltipHeight - aboveGap;\n          }\n          if (top < scrollTop + 10) {\n            top = scrollTop + 10;\n          }\n          $(BubbleTips.infoNode).css({ top: top + \"px\", left: left + \"px\" });\n        });\n      }\n      return result;\n    };\n    BubbleTips._tntTooltipAutoFlip = true;\n  }\n  tnt.core.debug.log(\"[TNT] BubbleTips system is available and initialized\");\n  return true;\n} };"
+     }
+    }
+   },
+   "ui": {
+    "obj": {
+     "applyUIModifications": {
+      "fn": "o = { f() {\n  const settings = tnt.settings.getFeatureSettings();\n  setTimeout(() => {\n    if (settings.removeFooterNavigation) {\n      $(\"div#footer\").hide();\n    }\n    if (settings.removeFlyingShop && $(\"body\").attr(\"id\") === \"city\") {\n      $(\".premiumOfferBox\").hide();\n      $(\"#leftMenu .expandable.resourceShop, #leftMenu .expandable.slot, #leftMenu .expandable.slot\").remove();\n      $(\"#js_viewCityMenu\").css({\n        \"top\": \"195px\"\n      });\n    }\n  }, 200);\n} };"
+     },
+     "buildOptionsHtml": {
+      "fn": "o = { f() {\n  const settings = tnt.settings.getFeatureSettings();\n  const resourceSettings = tnt.settings.getResourceDisplaySettings();\n  const layoutPrefs = tnt.settings.getLayoutPrefs();\n  let layoutDataHtml = \"\";\n  if (layoutPrefs.layout) {\n    let fmt = function(obj) {\n      if (!obj || typeof obj !== \"object\") return \"\";\n      return Object.entries(obj).map(([k, v]) => `${k}:${v}`).join(\", \");\n    };\n    const citymap = fmt(layoutPrefs.layout.citymap);\n    const mainbox = fmt(layoutPrefs.layout.mainbox);\n    const sidebar = fmt(layoutPrefs.layout.sidebar);\n    layoutDataHtml = `<div id=\"tntLayoutCurrentData\" style=\"margin-top:5px;font-size:10px;color:#666;word-break:break-all;line-height:1.4;\">\n                <span><b>citymap</b>: ${citymap || \"-\"}</span><br/>\n                <span><b>mainbox</b>: ${mainbox || \"-\"}</span><br/>\n                <span><b>sidebar</b>: ${sidebar || \"-\"}</span>\n            </div>`;\n  }\n  return `\n            <div id=\"tntUpdateLine\" align=\"center\" style=\"padding-bottom:5px;\">\n                <a id=\"tntColUpgradeLink\" href=\"\" style=\"display:none;color:blue;font-size:12px;\">\n                    Version <span id=\"tntColVersion\"></span> is available. Click here to update now!\n                </a>\n            </div>\n            <div>\n                <div class=\"tnt_left\" style=\"float:left;width:50%;\">\n                    <legend>All:</legend>\n                    ${this.createCheckbox(\"tntAllRemovePremiumOffers\", \"Remove Premium Offers\", settings.removePremiumOffers)}\n                    ${this.createCheckbox(\"tntAllRemoveFooterNavigation\", \"Remove footer navigation\", settings.removeFooterNavigation)}\n                    ${this.createCheckbox(\"tntAllChangeNavigationCoord\", \"Make footer navigation coord input a number\", settings.changeNavigationCoord)}\n                </div>\n                <div class=\"tnt_left\" style=\"float:left;width:50%;\">\n                    <legend>Debug:</legend>\n                    ${this.createCheckbox(\"tntDebugEnable\", \"Enable debug logging\", tnt.settings.get(\"debug\")?.enable ?? true)}\n                    <label for=\"tntDebugLevel\" style=\"font-size:11px;\">Log level:</label>\n                    <select id=\"tntDebugLevel\" style=\"font-size:11px;\">\n                        <option value=\"1\"${tnt.settings.get(\"debug\")?.level === 1 ? \" selected\" : \"\"}>1 - Errors only</option>\n                        <option value=\"2\"${tnt.settings.get(\"debug\")?.level === 2 ? \" selected\" : \"\"}>2 - Important</option>\n                        <option value=\"3\"${tnt.settings.get(\"debug\")?.level === 3 ? \" selected\" : \"\"}>3 - Warnings</option>\n                        <option value=\"4\"${tnt.settings.get(\"debug\")?.level === 4 ? \" selected\" : \"\"}>4 - Verbose</option>\n                    </select>\n                </div>\n                <div class=\"tnt_left\" style=\"float:left;width:50%;\">\n                    <legend>Notifications:</legend>\n                    ${this.createCheckbox(\"tntNotificationAdvisors\", \"Show notifications from Advisors\", settings.notificationAdvisors)}\n                    ${this.createCheckbox(\"tntNotificationSound\", \"Play sound with notifications from Advisors\", settings.notificationSound)}\n                </div>\n                <div class=\"tnt_left\" style=\"float:left;width:50%;\">\n                    <legend>Islands:</legend>\n                    ${this.createCheckbox(\"tntIslandShowCityLvl\", \"Show Town Levels on Islands\", settings.showCityLvl)}\n                </div>\n                <div class=\"tnt_left\" style=\"float:left;width:50%;\">\n                    <legend>City:</legend>\n                    ${this.createCheckbox(\"tntCityRemoveFlyingShop\", \"Remove flying shop\", settings.removeFlyingShop)}\n                    ${this.createCheckbox(\"tntCityShowResources\", \"Show resources\", resourceSettings.showResources)}\n                    <div class=\"tnt_left\" style=\"padding-left:20px;\">\n                        ${this.createCheckbox(\"tntCityShowResourcesPorpulation\", \"Show population\", resourceSettings.showPopulation)}\n                        ${this.createCheckbox(\"tntCityShowResourcesCitizens\", \"Show citizens\", resourceSettings.showCitizens)}\n                        ${this.createCheckbox(\"tntCityShowResourcesWoods\", \"Show wood\", resourceSettings.showWood)}\n                        ${this.createCheckbox(\"tntCityShowResourcesWine\", \"Show Wine\", resourceSettings.showWine)}\n                        ${this.createCheckbox(\"tntCityShowResourcesMarble\", \"Show Marble\", resourceSettings.showMarble)}\n                        ${this.createCheckbox(\"tntCityShowResourcesCrystal\", \"Show Crystal\", resourceSettings.showCrystal)}\n                        ${this.createCheckbox(\"tntCityShowResourcesSulfur\", \"Show Sulfur\", resourceSettings.showSulfur)}\n                        ${this.createCheckbox(\"tntCityShowMilitaryUnits\", \"Show military units\", resourceSettings.showMilitaryUnits)}\n                        ${this.createCheckbox(\"tntCityShowNavy\", \"Show navy\", resourceSettings.showNavy)}\n                        ${this.createCheckbox(\"tntCityShowMines\", \"Show mines\", resourceSettings.showMines)}\n                    </div>\n                </div>\n                <div class=\"tnt_left\" style=\"float:left;width:50%;\">\n                    <legend>World Map:</legend>\n                </div>\n                <div class=\"tnt_left\" style=\"float:left;width:50%;\">\n                    <legend>Layout:</legend>\n                    ${this.createCheckbox(\"tntLayoutMaintain\", \"Auto-save and restore layout\", layoutPrefs.maintainLayout)}\n                    <div id=\"tntLayoutControls\" style=\"padding-left:20px;${layoutPrefs.maintainLayout ? \"\" : \"display:none;\"}\">\n                        <button id=\"tntLayoutCapture\" class=\"button\" style=\"margin:2px 0;font-size:11px;\">Capture current layout</button><br/>\n                        <button id=\"tntLayoutReset\" class=\"button\" style=\"margin:2px 0;font-size:11px;\">Reset saved layout</button>\n                        ${layoutDataHtml}\n                    </div>\n                </div>\n            </div>\n            <div class=\"tnt_left\" style=\"clear:both;float:left;width:100%;\">\n                <legend>Modules:</legend>\n                ${tnt.core.modules.list().map((m) => this.createCheckbox(\"tntModule_\" + m.id, m.name, m.enabled)).join(\"\")}\n            </div>\n            <div align=\"center\" style=\"clear:both;\">\n                <input id=\"tntOptionsClose\" type=\"button\" class=\"button\" value=\"Close and refresh\" />\n            </div>\n        `;\n} };"
+     },
+     "createCheckbox": {
+      "fn": "o = { f(id, label, checked) {\n  return `<input id=\"${id}\" type=\"checkbox\"${checked ? ' checked=\"checked\"' : \"\"} /> ${label}<br/>`;\n} };"
+     },
+     "showOptionsDialog": {
+      "fn": "o = { f() {\n  const optionsHtml = this.buildOptionsHtml();\n  if ($(\"#tntOptions\").length === 0) {\n    $(\"li.serverTime\").before(`\n                <li>\n                    <a id=\"tntOptionsLink\" href=\"javascript:void(0);\">TNT Options v${tnt.version}</a>\n                    <div id=\"tntOptions\" class=\"tntBox\" style=\"display:none;\">\n                        ${optionsHtml}\n                    </div>\n                </li>\n            `);\n    tnt.events.attachOptionsEventHandlers();\n  }\n} };"
+     }
+    }
+   },
+   "utils": {
+    "obj": {
+     "addBuildingToCollection": {
+      "fn": "o = { f(collection, buildingData) {\n  const buildingType = buildingData.name;\n  collection[buildingType] = collection[buildingType] || [];\n  const existingIndex = collection[buildingType].findIndex((b) => b.position === buildingData.position);\n  if (existingIndex >= 0) {\n    collection[buildingType][existingIndex] = buildingData;\n  } else {\n    collection[buildingType].push(buildingData);\n  }\n} };"
+     },
+     "applyLayoutDirectly": {
+      "fn": "o = { f() {\n  const layoutPrefs = tnt.settings.getLayoutPrefs();\n  const layout = layoutPrefs.layout;\n  if (!layoutPrefs || !layoutPrefs.maintainLayout || !layout) return;\n  if (layout.citymap) {\n    const { top, left, zoom } = layout.citymap;\n    $(\"#worldmap\").css({\n      top: Number.isFinite(top) ? `${top}px` : $(\"#worldmap\").css(\"top\"),\n      left: Number.isFinite(left) ? `${left}px` : $(\"#worldmap\").css(\"left\"),\n      transform: `scale(${Number.isFinite(zoom) ? zoom : ikariam.worldview_scale_city || 1})`\n    });\n    if (Number.isFinite(layout.citymap.top)) ikariam.worldview_scroll_top_city = layout.citymap.top;\n    if (Number.isFinite(layout.citymap.left)) ikariam.worldview_scroll_left_city = layout.citymap.left;\n    if (Number.isFinite(layout.citymap.zoom)) ikariam.worldview_scale_city = layout.citymap.zoom;\n  }\n  if (layout.mainbox) {\n    const m = layout.mainbox;\n    if (Number.isFinite(m.x)) ikariam.mainbox_x = m.x;\n    if (Number.isFinite(m.y)) ikariam.mainbox_y = m.y;\n    if (Number.isFinite(m.z)) ikariam.mainbox_z = m.z;\n    if (ikariam.templateView?.mainbox?.boxRoot) {\n      const root = ikariam.templateView.mainbox.boxRoot[0] || ikariam.templateView.mainbox.boxRoot;\n      if (root && root.style) {\n        if (Number.isFinite(m.x)) root.style.left = `${m.x}px`;\n        root.style.right = Number.isFinite(m.y) ? `${m.y}px` : \"auto\";\n        if (Number.isFinite(m.z)) root.style.top = `${m.z}px`;\n      }\n    }\n  }\n  if (layout.sidebar) {\n    const s = layout.sidebar;\n    if (Number.isFinite(s.x)) ikariam.sidebar_x = s.x;\n    if (Number.isFinite(s.y)) ikariam.sidebar_y = s.y;\n    if (Number.isFinite(s.z)) ikariam.sidebar_z = s.z;\n    if (ikariam.templateView?.sidebar?.boxRoot) {\n      const root = ikariam.templateView.sidebar.boxRoot[0] || ikariam.templateView.sidebar.boxRoot;\n      if (root && root.style) {\n        if (Number.isFinite(s.x)) root.style.left = `${s.x}px`;\n        root.style.right = \"auto\";\n        if (Number.isFinite(s.z)) root.style.top = `${s.z}px`;\n      }\n    }\n  }\n  tnt.utils.persistCurrentLayout();\n} };"
+     },
+     "buildingExistsInAnyCity": {
+      "fn": "o = { f(buildingKey, cities) {\n  return Object.values(cities).some(\n    (city) => city.buildings && Array.isArray(city.buildings[buildingKey]) && city.buildings[buildingKey].length > 0\n  );\n} };"
+     },
+     "buildingsFromGetters": {
+      "fn": "o = { f(cityId) {\n  const r = tnt.ikariam.get.city.buildings(cityId);\n  if (!r || r.stale !== false) return null;\n  const buildings = {};\n  for (const def of TNT_BUILDING_DEFINITIONS) buildings[def.key] = [];\n  for (const [type, list] of Object.entries(r.byType)) {\n    for (const b of list) {\n      if (!(b.underConstruction || (b.level ?? 0) > 0)) continue;\n      (buildings[type] || (buildings[type] = [])).push({\n        position: String(b.position),\n        level: b.level ?? 0,\n        name: type,\n        underConstruction: b.underConstruction === true,\n        upgradable: b.upgradable === true\n      });\n    }\n  }\n  return { buildings, hasConstruction: r.hasConstruction };\n} };"
+     },
+     "calculateProduction": {
+      "fn": "o = { f(cityID, hours) {\n  const city = tnt.data.storage.city[cityID];\n  if (city && city.hasOwnProperty(\"resourceProduction\") && city.hasOwnProperty(\"tradegoodProduction\")) {\n    return {\n      wood: parseInt(city.resourceProduction * hours * 3600).toLocaleString(),\n      wine: city.producedTradegood == 1 ? parseInt(city.tradegoodProduction * hours * 3600).toLocaleString() : \"0\",\n      marble: city.producedTradegood == 2 ? parseInt(city.tradegoodProduction * hours * 3600).toLocaleString() : \"0\",\n      crystal: city.producedTradegood == 3 ? parseInt(city.tradegoodProduction * hours * 3600).toLocaleString() : \"0\",\n      sulfur: city.producedTradegood == 4 ? parseInt(city.tradegoodProduction * hours * 3600).toLocaleString() : \"0\"\n    };\n  }\n  if (!city) {\n    tnt.core.debug.log(`City ID ${cityID} not found in storage`);\n  } else {\n    tnt.core.debug.log(`City ID ${cityID} missing production data (resourceProduction: ${city.resourceProduction}, tradegoodProduction: ${city.tradegoodProduction})`);\n  }\n  return { wood: \"0\", wine: \"0\", marble: \"0\", crystal: \"0\", sulfur: \"0\" };\n} };"
+     },
+     "createBuildingData": {
+      "fn": "o = { f(position, buildingType, levelInfo) {\n  return {\n    position,\n    level: levelInfo.level,\n    name: buildingType,\n    underConstruction: levelInfo.underConstruction,\n    upgradable: levelInfo.upgradable\n    // Store upgradable state\n  };\n} };"
+     },
+     "createLevelIndicator": {
+      "fn": "o = { f(level) {\n  return $('<div class=\"tntLvl\">' + level + \"</div>\");\n} };"
+     },
+     "detectBuildingType": {
+      "fn": "o = { f($element) {\n  const classes = ($element.attr(\"class\") || \"\").split(/\\s+/);\n  return classes.find((c) => validBuildingTypes.includes(c)) || null;\n} };"
+     },
+     "displayCityLevels": {
+      "fn": "o = { f() {\n  if (!this.isIslandView()) return;\n  this.iterateCityPositions(($cityLocation, position) => {\n    if (!this.validateCityElement($cityLocation)) return;\n    const level = this.extractLevelFromElement($cityLocation);\n    const $levelIndicator = this.createLevelIndicator(level);\n    $cityLocation.append($levelIndicator);\n  });\n} };"
+     },
+     "extractBuildingLevel": {
+      "fn": "o = { f($element) {\n  let level = 0;\n  let position = $element.data(\"position\");\n  if (typeof position === \"undefined\") {\n    position = $element.data(\"id\");\n    if (typeof position === \"undefined\") {\n      const idAttr = $element.attr(\"id\");\n      const match = idAttr && idAttr.match(/(\\d+)$/);\n      if (match) position = match[1];\n    }\n  }\n  const underConstruction = $element.hasClass(\"constructionSite\");\n  let usedDirectLevel = false;\n  if (typeof position !== \"undefined\") {\n    const $levelSpan = $(\"#js_CityPosition\" + position + \"Level\");\n    if ($levelSpan.length) {\n      const txt = $levelSpan.text().trim();\n      if (/^\\d+$/.test(txt)) {\n        level = parseInt(txt, 10);\n        usedDirectLevel = true;\n      }\n    }\n  }\n  if (!usedDirectLevel) {\n    const $level = $element.find(\".level\");\n    if ($level.length > 0) {\n      const match = $level.text().match(/\\d+/);\n      if (match) level = parseInt(match[0], 10);\n    } else {\n      const classes = ($element.attr(\"class\") || \"\").split(/\\s+/);\n      const levelClass = classes.find((c) => c.startsWith(\"level\"));\n      if (levelClass) {\n        const match = levelClass.match(/\\d+$/);\n        if (match) level = parseInt(match[0], 10);\n      }\n    }\n  }\n  if (underConstruction && level <= 0 && typeof position !== \"undefined\") {\n    const $link = $(\"#js_CityPosition\" + position + \"Link\");\n    if ($link.length) {\n      const m = $link.attr(\"title\") && $link.attr(\"title\").match(/\\((\\d+)\\)/);\n      if (m) level = parseInt(m[1], 10);\n    }\n  }\n  let upgradable = false;\n  if (typeof position !== \"undefined\") {\n    const $scrollName = $(\"#js_CityPosition\" + position + \"ScrollName\");\n    if ($scrollName.length && $scrollName.hasClass(\"green\")) {\n      upgradable = true;\n    }\n  }\n  if (!upgradable && $element.find(\".green\").length > 0) {\n    upgradable = true;\n  }\n  return {\n    level,\n    underConstruction,\n    upgradable\n  };\n} };"
+     },
+     "extractLevelFromElement": {
+      "fn": "o = { f($element) {\n  const classes = $element.attr(\"class\") || \"\";\n  const levelMatch = classes.match(/level(\\d+)/);\n  return levelMatch ? levelMatch[1] : \"?\";\n} };"
+     },
+     "extractPositionFromElement": {
+      "fn": "o = { f($element) {\n  const posId = $element.attr(\"id\");\n  if (!posId) return null;\n  const match = posId.match(/\\d+$/);\n  return match ? match[0] : null;\n} };"
+     },
+     "getCurrentLayout": {
+      "fn": "o = { f() {\n  const safeNum = (value) => {\n    if (typeof value === \"string\" && value.endsWith(\"px\")) {\n      value = value.slice(0, -2);\n    }\n    const parsed = Number.parseFloat(value);\n    return Number.isFinite(parsed) ? parsed : null;\n  };\n  const layout = {\n    citymap: {\n      top: safeNum($(\"#worldmap\").css(\"top\")),\n      left: safeNum($(\"#worldmap\").css(\"left\")),\n      zoom: Number.isFinite(ikariam?.worldview_scale_city) ? ikariam.worldview_scale_city : null\n    },\n    mainbox: {\n      x: Number.isFinite(ikariam?.mainbox_x) ? ikariam.mainbox_x : null,\n      y: Number.isFinite(ikariam?.mainbox_y) ? ikariam.mainbox_y : null,\n      z: Number.isFinite(ikariam?.mainbox_z) ? ikariam.mainbox_z : null\n    },\n    sidebar: {\n      x: Number.isFinite(ikariam?.sidebar_x) ? ikariam.sidebar_x : null,\n      y: Number.isFinite(ikariam?.sidebar_y) ? ikariam.sidebar_y : null,\n      z: Number.isFinite(ikariam?.sidebar_z) ? ikariam.sidebar_z : null\n    }\n  };\n  if (ikariam?.templateView?.mainbox?.boxRoot) {\n    const mainRoot = ikariam.templateView.mainbox.boxRoot[0] || ikariam.templateView.mainbox.boxRoot;\n    if (mainRoot?.style) {\n      layout.mainbox.x = safeNum(mainRoot.style.left) ?? layout.mainbox.x;\n      layout.mainbox.y = safeNum(mainRoot.style.right) ?? layout.mainbox.y;\n      layout.mainbox.z = safeNum(mainRoot.style.top) ?? layout.mainbox.z;\n    }\n  }\n  if (ikariam?.templateView?.sidebar?.boxRoot) {\n    const sidebarRoot = ikariam.templateView.sidebar.boxRoot[0] || ikariam.templateView.sidebar.boxRoot;\n    if (sidebarRoot?.style) {\n      layout.sidebar.x = safeNum(sidebarRoot.style.left) ?? layout.sidebar.x;\n      layout.sidebar.y = safeNum(sidebarRoot.style.right) ?? layout.sidebar.y;\n      layout.sidebar.z = safeNum(sidebarRoot.style.top) ?? layout.sidebar.z;\n    }\n  }\n  const coerce = (obj) => ({\n    x: Number.isFinite(obj.x) ? obj.x : null,\n    y: Number.isFinite(obj.y) ? obj.y : null,\n    z: Number.isFinite(obj.z) ? obj.z : null\n  });\n  layout.mainbox = coerce(layout.mainbox);\n  layout.sidebar = coerce(layout.sidebar);\n  return layout;\n} };"
+     },
+     "hasConstruction": {
+      "fn": "o = { f() {\n  return $(\".constructionSite\").length > 0;\n} };"
+     },
+     "isIslandView": {
+      "fn": "o = { f() {\n  return $(\"body\").attr(\"id\") === \"island\";\n} };"
+     },
+     "isUnderConstruction": {
+      "fn": "o = { f($element) {\n  return $element.hasClass(\"constructionSite\");\n} };"
+     },
+     "iterateCityPositions": {
+      "fn": "o = { f(callback) {\n  for (let i = 0; i <= 16; i++) {\n    const $cityLocation = $(`#cityLocation${i}`);\n    callback($cityLocation, i);\n  }\n} };"
+     },
+     "persistCurrentLayout": {
+      "fn": "o = { f() {\n  const layoutPrefs = tnt.settings.getLayoutPrefs();\n  if (!layoutPrefs || !layoutPrefs.maintainLayout) return;\n  const layout = this.getCurrentLayout();\n  layoutPrefs.layout = layout;\n  layoutPrefs.url = window.location.href;\n  tnt.settings.setLayoutPrefs(layoutPrefs);\n} };"
+     },
+     "safeGet": {
+      "fn": "o = { f(getter, defaultValue = null) {\n  try {\n    return getter();\n  } catch (e) {\n    tnt.core.debug.log(`Error in safeGet: ${e.message}`);\n    return defaultValue;\n  }\n} };"
+     },
+     "scanAllBuildings": {
+      "fn": "o = { f() {\n  const $positions = $('div[id^=\"position\"].building, div[id^=\"js_CityPosition\"].building');\n  if (!$positions.length) return { buildings: {}, hasConstruction: false };\n  const foundBuildings = {};\n  const hasAnyConstruction = this.hasConstruction();\n  $positions.each((index, element) => {\n    const $pos = $(element);\n    const position = this.extractPositionFromElement($pos);\n    if (!position) return;\n    if (position == 0) {\n      let level = 0;\n      let underConstruction = $pos.hasClass(\"constructionSite\");\n      let upgradable = false;\n      if (underConstruction) {\n        const $link = $(\"#js_CityPosition0Link\");\n        if ($link.length) {\n          const m = $link.attr(\"title\") && $link.attr(\"title\").match(/\\((\\d+)\\)/);\n          if (m) level = parseInt(m[1], 10);\n        }\n      } else {\n        const $levelSpan = $(\"#js_CityPosition0Level\");\n        if ($levelSpan.length) {\n          const txt = $levelSpan.text().trim();\n          if (/^\\d+$/.test(txt)) level = parseInt(txt, 10);\n        }\n        const $scrollName = $(\"#js_CityPosition0ScrollName\");\n        if ($scrollName.length && $scrollName.hasClass(\"green\")) upgradable = true;\n      }\n      if (level > 0 || underConstruction) {\n        const buildingData = {\n          position: 0,\n          level,\n          name: \"townHall\",\n          underConstruction,\n          upgradable\n        };\n        this.addBuildingToCollection(foundBuildings, buildingData);\n      }\n      return;\n    }\n    let buildingType = this.detectBuildingType($pos);\n    if (buildingType === \"townHall\") return;\n    const isUnderConstruction = $pos.hasClass(\"constructionSite\");\n    if (!buildingType && isUnderConstruction) {\n      const $a = $pos.find('a[href*=\"view=\"]');\n      if ($a.length > 0) {\n        const href = $a.attr(\"href\");\n        const match = href && href.match(/view=([a-zA-Z]+)/);\n        if (match && match[1]) {\n          const viewName = match[1];\n          const def = (typeof TNT_BUILDING_DEFINITIONS !== \"undefined\" ? TNT_BUILDING_DEFINITIONS : window.TNT_BUILDING_DEFINITIONS || []).find((b) => b.viewName === viewName);\n          buildingType = def ? def.key : null;\n        }\n      }\n    }\n    if (!buildingType) return;\n    const levelInfo = this.extractBuildingLevel($pos);\n    if (isUnderConstruction || levelInfo.level > 0) {\n      if (isUnderConstruction && levelInfo.level <= 0) {\n        levelInfo.level = 0;\n      }\n      const buildingData = this.createBuildingData(position, buildingType, levelInfo);\n      buildingData.underConstruction = isUnderConstruction;\n      this.addBuildingToCollection(foundBuildings, buildingData);\n    } else if (levelInfo.level <= 0 && !isUnderConstruction) {\n      return;\n    }\n  });\n  const buildingDefs = TNT_BUILDING_DEFINITIONS || [];\n  buildingDefs.forEach((def) => {\n    if (!foundBuildings.hasOwnProperty(def.key)) {\n      foundBuildings[def.key] = [];\n    }\n  });\n  return {\n    buildings: foundBuildings,\n    hasConstruction: hasAnyConstruction\n  };\n} };"
+     },
+     "switchToCity": {
+      "fn": "o = { f(cityId) {\n  return tnt.ikariam.do.city.switchTo(cityId);\n} };"
+     },
+     "validateCityElement": {
+      "fn": "o = { f($element) {\n  if ($element.length === 0) return false;\n  if ($element.find(\".tntLvl\").length > 0) return false;\n  if (!$element.hasClass(\"city\")) return false;\n  return true;\n} };"
+     }
+    }
+   },
+   "version": {
+    "v": "TEST"
+   },
+   "world": {
+    "fn": "o = { f() {\n  tnt.core.debug.log(\"[TNT] World map loaded\");\n  $(\".cities\").each(function() {\n    if (this.innerText === \"0\") {\n      $(this).parent().css(\"opacity\", 0.5);\n    } else {\n      $(this).parent().css(\"opacity\", 1);\n    }\n  });\n  $(\".own, .ally\").css(\"filter\", \"drop-shadow(0px 10px 4px #000)\");\n  $(\".piracyInRange\").css(\"opacity\", 0.75);\n} };"
+   }
+  }
+ },
+ "TNT_BUILDING_DEFINITIONS": {
+  "arr": [
+   {
+    "obj": {
+     "buildingId": {
+      "v": 0
+     },
+     "category": {
+      "v": "government"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/townhall_l.png"
+     },
+     "key": {
+      "v": "townHall"
+     },
+     "maxedLvl": {
+      "v": 32
+     },
+     "name": {
+      "v": "Town Hall"
+     },
+     "viewName": {
+      "v": "townHall"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 11
+     },
+     "category": {
+      "v": "government"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/palace_l.png"
+     },
+     "key": {
+      "v": "palace"
+     },
+     "maxedLvl": {
+      "v": 12
+     },
+     "name": {
+      "v": "Palace"
+     },
+     "viewName": {
+      "v": "palace"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 17
+     },
+     "category": {
+      "v": "government"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/palaceColony_l.png"
+     },
+     "key": {
+      "v": "palaceColony"
+     },
+     "maxedLvl": {
+      "v": 12
+     },
+     "name": {
+      "v": "Governor's Residence"
+     },
+     "viewName": {
+      "v": "palaceColony"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 12
+     },
+     "category": {
+      "v": "government"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/embassy_l.png"
+     },
+     "key": {
+      "v": "embassy"
+     },
+     "name": {
+      "v": "Embassy"
+     },
+     "viewName": {
+      "v": "embassy"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 35
+     },
+     "category": {
+      "v": "government"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/chronosForge_l.png"
+     },
+     "key": {
+      "v": "chronosForge"
+     },
+     "maxedLvl": {
+      "v": 4
+     },
+     "name": {
+      "v": "Chronos' Forge"
+     },
+     "viewName": {
+      "v": "chronosForge"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 7
+     },
+     "category": {
+      "v": "trade"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/warehouse_l.png"
+     },
+     "key": {
+      "v": "warehouse"
+     },
+     "maxedLvl": {
+      "v": 24
+     },
+     "name": {
+      "v": "Warehouse"
+     },
+     "viewName": {
+      "v": "warehouse"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 29
+     },
+     "category": {
+      "v": "trade"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/dump_l.png"
+     },
+     "key": {
+      "v": "dump"
+     },
+     "maxedLvl": {
+      "v": 24
+     },
+     "name": {
+      "v": "Depot"
+     },
+     "viewName": {
+      "v": "dump"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 3
+     },
+     "category": {
+      "v": "trade"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/port_l.png"
+     },
+     "key": {
+      "v": "port"
+     },
+     "maxedLvl": {
+      "v": 24
+     },
+     "name": {
+      "v": "Trading Port"
+     },
+     "viewName": {
+      "v": "port"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 33
+     },
+     "category": {
+      "v": "trade"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/dockyard_l.png"
+     },
+     "key": {
+      "v": "dockyard"
+     },
+     "maxedLvl": {
+      "v": 3
+     },
+     "name": {
+      "v": "Dockyard"
+     },
+     "viewName": {
+      "v": "dockyard"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 32
+     },
+     "category": {
+      "v": "trade"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/marinechartarchive_l.png"
+     },
+     "key": {
+      "v": "marineChartArchive"
+     },
+     "maxedLvl": {
+      "v": 18
+     },
+     "name": {
+      "v": "Sea Chart Archive"
+     },
+     "viewName": {
+      "v": "marineChartArchive"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 13
+     },
+     "category": {
+      "v": "trade"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/branchoffice_l.png"
+     },
+     "key": {
+      "v": "branchOffice"
+     },
+     "maxedLvl": {
+      "v": 20
+     },
+     "name": {
+      "v": "Trading Post"
+     },
+     "viewName": {
+      "v": "tradingPost"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 4
+     },
+     "category": {
+      "v": "culture"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/academy_l.png"
+     },
+     "key": {
+      "v": "academy"
+     },
+     "maxedLvl": {
+      "v": 24
+     },
+     "name": {
+      "v": "Academy"
+     },
+     "viewName": {
+      "v": "academy"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 10
+     },
+     "category": {
+      "v": "culture"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/museum_l.png"
+     },
+     "key": {
+      "v": "museum"
+     },
+     "maxedLvl": {
+      "v": 21
+     },
+     "name": {
+      "v": "Museum"
+     },
+     "viewName": {
+      "v": "museum"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 9
+     },
+     "category": {
+      "v": "culture"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/taverne_l.png"
+     },
+     "key": {
+      "v": "tavern"
+     },
+     "maxedLvl": {
+      "v": 32
+     },
+     "name": {
+      "v": "Tavern"
+     },
+     "viewName": {
+      "v": "tavern"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 28
+     },
+     "category": {
+      "v": "culture"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/temple_l.png"
+     },
+     "key": {
+      "v": "temple"
+     },
+     "maxedLvl": {
+      "v": 24
+     },
+     "name": {
+      "v": "Temple"
+     },
+     "viewName": {
+      "v": "temple"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 34
+     },
+     "category": {
+      "v": "culture"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/shrineOfOlympus_l.png"
+     },
+     "key": {
+      "v": "shrineOfOlympus"
+     },
+     "maxedLvl": {
+      "v": 20
+     },
+     "name": {
+      "v": "Gods' Shrine"
+     },
+     "viewName": {
+      "v": "shrineOfOlympus"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 23
+     },
+     "category": {
+      "v": "resourceReducer"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/carpentering_l.png"
+     },
+     "key": {
+      "v": "carpentering"
+     },
+     "maxedLvl": {
+      "v": 50
+     },
+     "name": {
+      "v": "Carpenter"
+     },
+     "viewName": {
+      "v": "carpentering"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 24
+     },
+     "category": {
+      "v": "resourceReducer"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/architect_l.png"
+     },
+     "key": {
+      "v": "architect"
+     },
+     "maxedLvl": {
+      "v": 50
+     },
+     "name": {
+      "v": "Architect's Office"
+     },
+     "viewName": {
+      "v": "architect"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 26
+     },
+     "category": {
+      "v": "resourceReducer"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/vineyard_l.png"
+     },
+     "key": {
+      "v": "vineyard"
+     },
+     "maxedLvl": {
+      "v": 50
+     },
+     "name": {
+      "v": "Wine Press"
+     },
+     "viewName": {
+      "v": "vineyard"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 25
+     },
+     "category": {
+      "v": "resourceReducer"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/optician_l.png"
+     },
+     "key": {
+      "v": "optician"
+     },
+     "maxedLvl": {
+      "v": 50
+     },
+     "name": {
+      "v": "Optician"
+     },
+     "viewName": {
+      "v": "optician"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 27
+     },
+     "category": {
+      "v": "resourceReducer"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/fireworker_l.png"
+     },
+     "key": {
+      "v": "fireworker"
+     },
+     "maxedLvl": {
+      "v": 50
+     },
+     "name": {
+      "v": "Firework Test Area"
+     },
+     "viewName": {
+      "v": "fireworker"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 18
+     },
+     "category": {
+      "v": "resourceEnhancer"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/forester_l.png"
+     },
+     "key": {
+      "v": "forester"
+     },
+     "maxedLvl": {
+      "v": 30
+     },
+     "name": {
+      "v": "Forester's House"
+     },
+     "viewName": {
+      "v": "forester"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 19
+     },
+     "category": {
+      "v": "resourceEnhancer"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/stonemason_l.png"
+     },
+     "key": {
+      "v": "stonemason"
+     },
+     "maxedLvl": {
+      "v": 30
+     },
+     "name": {
+      "v": "Stonemason"
+     },
+     "viewName": {
+      "v": "stonemason"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 21
+     },
+     "category": {
+      "v": "resourceEnhancer"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/winegrower_l.png"
+     },
+     "key": {
+      "v": "winegrower"
+     },
+     "maxedLvl": {
+      "v": 30
+     },
+     "name": {
+      "v": "Winegrower"
+     },
+     "viewName": {
+      "v": "winegrower"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 20
+     },
+     "category": {
+      "v": "resourceEnhancer"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/glassblowing_l.png"
+     },
+     "key": {
+      "v": "glassblowing"
+     },
+     "maxedLvl": {
+      "v": 30
+     },
+     "name": {
+      "v": "Glassblower"
+     },
+     "viewName": {
+      "v": "glassblowing"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 22
+     },
+     "category": {
+      "v": "resourceEnhancer"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/alchemist_l.png"
+     },
+     "key": {
+      "v": "alchemist"
+     },
+     "maxedLvl": {
+      "v": 30
+     },
+     "name": {
+      "v": "Alchemist's Tower"
+     },
+     "viewName": {
+      "v": "alchemist"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 8
+     },
+     "category": {
+      "v": "military"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/wall.png"
+     },
+     "key": {
+      "v": "wall"
+     },
+     "maxedLvl": {
+      "v": 32
+     },
+     "name": {
+      "v": "Wall"
+     },
+     "viewName": {
+      "v": "wall"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 6
+     },
+     "category": {
+      "v": "military"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/barracks_l.png"
+     },
+     "key": {
+      "v": "barracks"
+     },
+     "maxedLvl": {
+      "v": 32
+     },
+     "name": {
+      "v": "Barracks"
+     },
+     "viewName": {
+      "v": "barracks"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 16
+     },
+     "category": {
+      "v": "military"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/safehouse_l.png"
+     },
+     "key": {
+      "v": "safehouse"
+     },
+     "maxedLvl": {
+      "v": 42
+     },
+     "name": {
+      "v": "Hideout"
+     },
+     "viewName": {
+      "v": "safehouse"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 15
+     },
+     "category": {
+      "v": "military"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/workshop_l.png"
+     },
+     "key": {
+      "v": "workshop"
+     },
+     "maxedLvl": {
+      "v": 32
+     },
+     "name": {
+      "v": "Workshop"
+     },
+     "viewName": {
+      "v": "workshop"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 5
+     },
+     "category": {
+      "v": "military"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/shipyard_l.png"
+     },
+     "key": {
+      "v": "shipyard"
+     },
+     "maxedLvl": {
+      "v": 32
+     },
+     "name": {
+      "v": "Shipyard"
+     },
+     "viewName": {
+      "v": "shipyard"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 30
+     },
+     "category": {
+      "v": "special"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/pirateFortress_l.png"
+     },
+     "key": {
+      "v": "pirateFortress"
+     },
+     "name": {
+      "v": "Pirate Fortress"
+     },
+     "viewName": {
+      "v": "pirateFortress"
+     }
+    }
+   },
+   {
+    "obj": {
+     "buildingId": {
+      "v": 31
+     },
+     "category": {
+      "v": "special"
+     },
+     "helpId": {
+      "v": 1
+     },
+     "icon": {
+      "v": "/cdn/all/both/img/city/blackmarket_l.png"
+     },
+     "key": {
+      "v": "blackMarket"
+     },
+     "name": {
+      "v": "Black Market"
+     },
+     "viewName": {
+      "v": "blackMarket"
+     }
+    }
+   }
+  ]
+ },
+ "validBuildingTypes": {
+  "arr": [
+   {
+    "v": "townHall"
+   },
+   {
+    "v": "palace"
+   },
+   {
+    "v": "palaceColony"
+   },
+   {
+    "v": "embassy"
+   },
+   {
+    "v": "chronosForge"
+   },
+   {
+    "v": "warehouse"
+   },
+   {
+    "v": "dump"
+   },
+   {
+    "v": "port"
+   },
+   {
+    "v": "dockyard"
+   },
+   {
+    "v": "marineChartArchive"
+   },
+   {
+    "v": "branchOffice"
+   },
+   {
+    "v": "academy"
+   },
+   {
+    "v": "museum"
+   },
+   {
+    "v": "tavern"
+   },
+   {
+    "v": "temple"
+   },
+   {
+    "v": "shrineOfOlympus"
+   },
+   {
+    "v": "carpentering"
+   },
+   {
+    "v": "architect"
+   },
+   {
+    "v": "vineyard"
+   },
+   {
+    "v": "optician"
+   },
+   {
+    "v": "fireworker"
+   },
+   {
+    "v": "forester"
+   },
+   {
+    "v": "stonemason"
+   },
+   {
+    "v": "winegrower"
+   },
+   {
+    "v": "glassblowing"
+   },
+   {
+    "v": "alchemist"
+   },
+   {
+    "v": "wall"
+   },
+   {
+    "v": "barracks"
+   },
+   {
+    "v": "safehouse"
+   },
+   {
+    "v": "workshop"
+   },
+   {
+    "v": "shipyard"
+   },
+   {
+    "v": "pirateFortress"
+   },
+   {
+    "v": "blackMarket"
+   }
+  ]
+ },
+ "TNT_TOOLTIP_TEMPLATES": {
+  "obj": {
+   "building": {
+    "obj": {
+     "cell": {
+      "obj": {
+       "default": {
+        "obj": {
+         "body": {
+          "v": "Status {statusText}"
+         },
+         "title": {
+          "v": "{buildingName} - {cityName}"
+         }
+        }
+       }
+      }
+     },
+     "header": {
+      "obj": {
+       "default": {
+        "obj": {
+         "body": {
+          "v": "Max Level: {maxedLvl}"
+         },
+         "title": {
+          "v": "{buildingName}"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "resource": {
+    "obj": {
+     "cell": {
+      "obj": {
+       "citizens": {
+        "obj": {
+         "body": {
+          "v": "{cityName} citizens: {value}"
+         },
+         "title": {
+          "v": "Citizens"
+         }
+        }
+       },
+       "crystal": {
+        "obj": {
+         "body": {
+          "v": "{cityName} crystal: {value}"
+         },
+         "title": {
+          "v": "Crystal"
+         }
+        }
+       },
+       "marble": {
+        "obj": {
+         "body": {
+          "v": "{cityName} marble: {value}"
+         },
+         "title": {
+          "v": "Marble"
+         }
+        }
+       },
+       "population": {
+        "obj": {
+         "body": {
+          "v": "{cityName} population: {value}"
+         },
+         "title": {
+          "v": "Population"
+         }
+        }
+       },
+       "sulfur": {
+        "obj": {
+         "body": {
+          "v": "{cityName} sulfur: {value}"
+         },
+         "title": {
+          "v": "Sulfur"
+         }
+        }
+       },
+       "wine": {
+        "obj": {
+         "body": {
+          "v": "{cityName} wine: {value}"
+         },
+         "title": {
+          "v": "Wine"
+         }
+        }
+       },
+       "wood": {
+        "obj": {
+         "body": {
+          "v": "{cityName} wood: {value}"
+         },
+         "title": {
+          "v": "Wood"
+         }
+        }
+       }
+      }
+     },
+     "header": {
+      "obj": {
+       "citizens": {
+        "obj": {
+         "body": {
+          "v": "Free population available for jobs,<br>research, or military service."
+         },
+         "title": {
+          "v": "Citizens"
+         }
+        }
+       },
+       "crystal": {
+        "obj": {
+         "body": {
+          "v": "Production:<br><span class=\"tnt_tooltip_indent\">1h: {1hcrystal}</span><br><span class=\"tnt_tooltip_indent\">24h: {24hcrystal}</span><br>Essential for research and scientific progress.<br>Refined by Opticians."
+         },
+         "title": {
+          "v": "Crystal Glass"
+         }
+        }
+       },
+       "marble": {
+        "obj": {
+         "body": {
+          "v": "Production:<br><span class=\"tnt_tooltip_indent\">1h: {1hmarble}</span><br><span class=\"tnt_tooltip_indent\">24h: {24hmarble}</span><br>Used for structural buildings and town upgrades.<br>Supplied by Stonemasons."
+         },
+         "title": {
+          "v": "Marble"
+         }
+        }
+       },
+       "population": {
+        "obj": {
+         "body": {
+          "v": "Total inhabitants of your city.<br>Affects growth, tax income, and workforce availability."
+         },
+         "title": {
+          "v": "Population"
+         }
+        }
+       },
+       "sulfur": {
+        "obj": {
+         "body": {
+          "v": "Production:<br><span class=\"tnt_tooltip_indent\">1h: {1hsulfur}</span><br><span class=\"tnt_tooltip_indent\">24h: {24hsulfur}</span><br>Powerful military resource used to create weapons and explosives.<br>Extracted by Fireworkers."
+         },
+         "title": {
+          "v": "Sulfur"
+         }
+        }
+       },
+       "wine": {
+        "obj": {
+         "body": {
+          "v": "Production:<br><span class=\"tnt_tooltip_indent\">1h: {1hwine}</span><br><span class=\"tnt_tooltip_indent\">24h: {24hwine}</span><br>Luxury good consumed in Taverns to keep citizens happy.<br>Produced by Winegrowers."
+         },
+         "title": {
+          "v": "Wine"
+         }
+        }
+       },
+       "wood": {
+        "obj": {
+         "body": {
+          "v": "Production:<br><span class=\"tnt_tooltip_indent\">1h: {1hwood}</span><br><span class=\"tnt_tooltip_indent\">24h: {24hwood}</span><br>"
+         },
+         "title": {
+          "v": "Wood"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "template": {
+  "obj": {
+   "resources": {
+    "v": "\n        <div id=\"tnt_info_resources\">\n            <div id=\"tnt_info_resources_content\"></div>\n            <div id=\"tnt_info_buildings_content\" style=\"display:none;\"></div>\n        </div>\n    "
+   }
+  }
+ },
+ "TNT_STYLES": {
+  "v": "\n"
+ }
+}

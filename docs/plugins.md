@@ -1,0 +1,39 @@
+# TNT Collection plugins
+
+A plugin is a small script that reads Ikariam data through TNT Collection. It gets a limited, read-only API and cannot touch the script's internals.
+
+```js
+window.tnt.registerPlugin({
+  id: 'my-plugin',
+  init(api) {
+    api.on('ikariam:city.updated', (e) => {
+      const r = api.get.city.resources(e.payload.cityId);
+      api.log(`wood in city ${e.payload.cityId}: ${r && r.wood}`);
+    });
+  },
+  destroy() { /* optional */ }
+});
+```
+
+## The api object
+
+| Member | What it is |
+|---|---|
+| `api.get` | read-only getters: `get.city.resources(id)`, `get.city.production(id)`, `get.city.buildings(id)`, `get.city.core(id)`, `get.city.list()`, `get.city.current()`, `get.island.current()`, `get.player.finances()`, `get.military.transporters()`, `get.view.current()` |
+| `api.is.ready()` | true when the first complete picture of the game has been read |
+| `api.on(name, fn)` | subscribe to `ikariam:*` events only; removed automatically when the plugin stops |
+| `api.log(msg)` | write to the TNT debug log |
+
+Getter results are frozen copies. Leaving out the city id means the current city. Values the game has not shown yet are `null` (never 0), and results carry `observedAt` and `stale`.
+
+## Events (`ikariam:*`)
+
+Events say *when* something happened; getters say *what*. Payloads contain ids only. The main events: `ready`, `view.changed`, `view.refreshed`, `city.changed`, `city.updated`, `city.refreshed`, `city.list.changed`, `resources.updated`, `production.updated`, `buildings.updated`, `island.refreshed`, `player.updated`, `military.transporters.updated`, `parse.failed`. The full list and the guarantees are in `docs/architecture/ikariam-event-vocabulary-v1.md`.
+
+## Isolation
+
+A plugin that throws in `init` or in an event handler is reported on the bus as `core:plugin.failed` and the other plugins keep running. Plugins started after the script has loaded are started immediately.
+
+## Not available yet
+
+A `plugins.json` list and an enable/disable switch for plugins in the options dialog.

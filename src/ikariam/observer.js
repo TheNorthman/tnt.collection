@@ -1,0 +1,176 @@
+// observer.js: turns game replies into committed snapshots plus `ikariam:*` events (restructure step 3, observation only).
+// Pure code over the bus; the hook (hook-observe.js) feeds it replies, tests feed it recorded replies.
+// Follows the guarantees in docs/architecture/ikariam-event-vocabulary-v1.md section 7:
+//  commit before emit, fixed emit order, diff-based *.updated, *.refreshed always, a failed parse keeps old snapshots.
+// Event payloads carry ids only, never game values: subscribers read values with getters.
+import { normalizeHeader, normalizeBackground, normalizeIsland, isIslandBackground } from './normalize.js';
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// own city = the dropdown list marks the id as ownCity
+const isOwnId = (id, cities) => Array.isArray(cities) && cities.some(c => c.id === Number(id) && c.relationship === 'ownCity');
+const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+const deepFreeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(deepFreeze); Object.freeze(o); } return o; };
+
+// "Troops in the town" (view cityMilitary) sends the garrison totals of the selected own city as template data:
+// js_GarrisonLand = land units, js_GarrisonSea = ships, with the limits next to them. Not language dependent.
+const num = (v) => { const n = Number(typeof v === 'object' && v !== null ? v.text : v); return Number.isFinite(n) ? n : null; };
+export function parseGarrison(t) {
+    if (!t || typeof t !== 'object') return null;
+    const units = num(t.js_GarrisonLand), ships = num(t.js_GarrisonSea);
+    if (units === null || ships === null) return null;
+    return { units, ships, unitsLimit: num(t.js_TownHallGarrisonLimitLand), shipsLimit: num(t.js_TownHallGarrisonLimitSea) };
+}
+
+export function createObserver({ bus, now = () => Date.now() }) {
+    const state = { view: null, cityId: null, player: null, resources: null, capacity: null, production: null, transporters: null, cities: null, cityInfo: null, buildings: null, island: null };
+    const byCity = {};              // own cities only: id -> { resources, capacity, production, buildings, cityInfo, observedAt: {...} }
+    let ready = false;
+    const observedAt = {};          // domain -> ts of the last successful observation
+
+    const emit = (name, payload) => bus.emit(`ikariam:${name}`, payload, 'ikariam');
+
+    // Commits one domain; returns true when its value changed.
+    function commit(domain, value) {
+        observedAt[domain] = now();
+        if (same(state[domain], value)) return false;
+        state[domain] = clone(value);
+        return true;
+    }
+
+    function pick(tuples) {
+        const found = { global: null, background: null, view: null, template: null };
+        for (const t of tuples) {
+            if (!Array.isArray(t)) continue;
+            const [method, params] = t;
+            if (method === 'updateGlobalData' && params && typeof params === 'object') found.global = params;
+            else if (method === 'updateBackgroundData' && params && typeof params === 'object') found.background = params;
+            else if (method === 'updateTemplateData' && params && typeof params === 'object') found.template = { ...(found.template || {}), ...params };
+            else if (method === 'changeView' && Array.isArray(params) && typeof params[0] === 'string') found.view = params[0];
+        }
+        return found;
+    }
+
+    // observe(reply): reply is the array of [method, params] tuples (a JSON string is accepted too)
+    function observe(reply) {
+        let tuples = reply;
+        if (typeof tuples === 'string') { try { tuples = JSON.parse(tuples); } catch { emit('parse.failed', { domain: 'reply' }); return; } }
+        if (!Array.isArray(tuples)) { emit('parse.failed', { domain: 'reply' }); return; }
+        const found = pick(tuples);
+        // updateGlobalData carries both; a bare updateBackgroundData carries only background
+        const headerRaw = found.global?.headerData ?? null;
+        const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;
+        applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: parseGarrison(found.template) });
+    }
+
+    // bootstrap(model): first-load read from ikariam.model, which never passes through the responder
+    // backgroundData (optional): the page data of the island view, or of a city page when it names an own city (the header's
+    // dropdown list must say ownCity); a foreign city page is ignored here.
+    function bootstrap(model, { view = null, background = null } = {}) {
+        if (!model || typeof model !== 'object') { emit('parse.failed', { domain: 'bootstrap' }); return; }
+        applyData({ headerRaw: model.headerData ?? null, backgroundRaw: background && (isIslandBackground(background) || bootstrapCityOk(background, model.headerData)) ? background : null, view: typeof view === 'string' && view ? view : null, viewRefreshed: false, source: 'bootstrap' });
+    }
+
+    // A city-shaped page background is only trusted at first load when the model's own city list marks that id as ownCity.
+    function bootstrapCityOk(bg, headerRaw) {
+        if (!bg || !Array.isArray(bg.position) || !headerRaw) return false;
+        try { return isOwnId(Number(bg.id), normalizeHeader(headerRaw).cities); } catch { return false; }
+    }
+
+    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = 'reply', military = null }) {
+        const changed = [];
+        const failed = [];
+        const prev = { view: state.view, cityId: state.cityId };
+
+        let header = null, background = null;
+        if (headerRaw) { try { header = normalizeHeader(headerRaw); } catch { failed.push('header'); } }
+        let island = null;
+        if (backgroundRaw && isIslandBackground(backgroundRaw)) { try { island = normalizeIsland(backgroundRaw); } catch { failed.push('background'); } }
+        else if (backgroundRaw) { try { background = normalizeBackground(backgroundRaw); } catch { failed.push('background'); } }
+
+        // ---- commit everything first ----
+        // The first-load read only names the view when no reply has named it yet (a reply always knows better).
+        if (source === 'bootstrap' && state.view !== null) view = null;
+        const viewChanged = view !== null && view !== state.view;
+        if (view !== null) state.view = view;
+        const cityId = background?.city.id ?? header?.selectedCityId ?? state.cityId;
+        const cityChanged = cityId !== null && cityId !== state.cityId;
+        if (cityId !== null) state.cityId = cityId;
+
+        if (header) {
+            if (commit('player', header.player)) changed.push('player');
+            const resChanged = commit('resources', header.resources);
+            const capChanged = commit('capacity', header.capacity);
+            if (resChanged || capChanged) changed.push('resources');
+            if (commit('production', header.production)) changed.push('production');
+            if (commit('transporters', header.transporters)) changed.push('transporters');
+            if (header.cities && commit('cities', header.cities)) changed.push('cities');
+        }
+        if (background) {
+            const infoChanged = commit('cityInfo', background.city);
+            const bChanged = commit('buildings', background.buildings);
+            if (bChanged) changed.push('buildings');
+            if (infoChanged) changed.push('cityInfo');
+        }
+
+        const islandChanged = island ? commit('island', island) : false;
+
+        // Remember the data per own city, so getters can answer for a city that is not the current one (marked stale).
+        // Each part is filed under the id it describes: the header under the city it was sent for (the dropdown selection),
+        // the background under the id inside it. A part is kept only for an own city: the header says so itself, and a
+        // background must name a city the dropdown list marks as ownCity. A reply without that proof (a foreign city page,
+        // or a header-less reply before the list is known) is never filed, so it can not overwrite an own city's record.
+        const t = now();
+        const slotFor = (id) => (byCity[id] ||= { observedAt: {} });
+        const headerId = header ? (header.selectedCityId ?? state.cityId) : null;
+        if (header && headerId !== null && header.isOwnCity !== false && (header.cities === null || header.cities === undefined || isOwnId(headerId, header.cities) || header.selectedCityId === null)) {
+            const slot = slotFor(headerId);
+            for (const d of ['resources', 'capacity', 'production']) { slot[d] = clone(header[d]); slot.observedAt[d] = t; }
+        }
+        if (background && background.city.id !== null && isOwnId(background.city.id, state.cities)) {
+            const slot = slotFor(background.city.id);
+            slot.buildings = clone(background.buildings); slot.cityInfo = clone(background.city); slot.observedAt.buildings = slot.observedAt.cityInfo = t;
+        }
+
+        // Garrison totals belong to the selected own city (the header's dropdown names it; a reply without it uses the current city).
+        let militaryCityId = null;
+        if (military) {
+            const mid = header?.selectedCityId ?? state.cityId;
+            if (mid !== null && mid !== undefined && isOwnId(mid, state.cities)) {
+                const slot = slotFor(mid);
+                if (!same(slot.military, military)) { militaryCityId = mid; }
+                slot.military = clone(military); slot.observedAt.military = t;
+            }
+        }
+
+        // ---- then emit, in the documented order ----
+        failed.forEach(domain => emit('parse.failed', { domain }));
+        // ready = a complete first picture: the player/resource header AND the city (id, buildings) have both been seen
+        const firstReady = !ready && state.player !== null && state.cityInfo !== null && state.resources !== null && failed.length === 0;
+        const initial = source === 'bootstrap';   // first-load read: no changeView reply happened, so UI reactions should not fire
+        if (viewChanged) emit('view.changed', { view: state.view, previous: prev.view, ...(initial ? { initial: true } : {}) });
+        else if (viewRefreshed) emit('view.refreshed', { view: state.view });
+        if (cityChanged) emit('city.changed', { cityId: state.cityId, previous: prev.cityId });
+        const id = { cityId: state.cityId };
+        if (changed.includes('player')) emit('player.updated', {});
+        if (changed.includes('cities')) emit('city.list.changed', {});
+        if (changed.includes('resources')) emit('resources.updated', id);
+        if (changed.includes('production')) emit('production.updated', id);
+        if (changed.includes('buildings')) emit('buildings.updated', id);
+        if (changed.includes('transporters')) emit('military.transporters.updated', {});
+        if (militaryCityId !== null) emit('military.updated', { cityId: militaryCityId });
+        const cityParts = changed.filter(c => ['resources', 'production', 'buildings', 'cityInfo'].includes(c));
+        if (cityParts.length) emit('city.updated', { ...id, changed: cityParts });
+        if (island) emit('island.refreshed', { islandId: island.id, ...(islandChanged ? { changed: true } : {}) });
+        if (header || background) emit('city.refreshed', { ...id, parts: [header && 'header', background && 'background'].filter(Boolean), ...(initial ? { initial: true } : {}) });
+        if (firstReady) { ready = true; emit('ready', {}); }
+    }
+
+    return {
+        observe, bootstrap,
+        isReady: () => ready,
+        cityData: (id) => (byCity[id] ? deepFreeze(clone(byCity[id])) : null),
+        ownCityIds: () => Object.keys(byCity).map(Number),
+        // Read-only copy of everything observed so far. The getter layer (step 4) is built on this.
+        snapshot: () => deepFreeze({ ...clone(state), observedAt: { ...observedAt } })
+    };
+}

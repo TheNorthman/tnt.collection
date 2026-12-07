@@ -1,0 +1,87 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { buildSync } from 'esbuild';
+
+const root = path.dirname(fileURLToPath(import.meta.url));
+const src = path.join(root, 'src');
+const packageFile = path.join(root, 'package.json');
+
+function cssFiles(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory()) return cssFiles(file);
+    return entry.isFile() && entry.name.endsWith('.css') ? [file] : [];
+  });
+}
+
+function gitBranch() {
+  try {
+    return execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || 'dev';
+  } catch {
+    return 'dev';
+  }
+}
+
+export function build({ mode = 'dev', outDir = process.env.OUT_DIR || path.join(root, 'dist'), updateCounter = true, quiet = false } = {}) {
+  fs.mkdirSync(outDir, { recursive: true });
+  const pkg = JSON.parse(fs.readFileSync(packageFile, 'utf8'));
+  const versionFile = path.join(root, 'VERSION');
+  const baseVersion = fs.existsSync(versionFile) ? fs.readFileSync(versionFile, 'utf8').replace(/[ \t\n\r]/g, '') : String(pkg.version);
+  const counter = pkg.devCounter == null || pkg.devCounter === false ? 0 : Number(pkg.devCounter);
+  if (mode === 'dev' && !Number.isSafeInteger(counter)) throw new Error('Invalid devCounter in package.json');
+  pkg.devCounter = mode === 'dev' ? counter + 1 : 0;
+  if (updateCounter) {
+    const tmp = `${packageFile}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(pkg, null, 2) + '\n');
+    fs.renameSync(tmp, packageFile);
+  }
+
+  const version = mode === 'dev' ? `${baseVersion}-dev.${pkg.devCounter}` : baseVersion;
+  const name = mode === 'dev' ? 'TNT Collection (dev)' : 'TNT Collection';
+  const branch = process.env.BRANCH || gitBranch();
+  const rawUrl = `https://raw.githubusercontent.com/TheNorthman/tnt.collection/${branch}/dist/tnt.collection.user.js`;
+  const value = v => v == null ? 'null' : String(v);
+  const entries = (key, values) => {
+    if (values == null) return [];
+    if (!Array.isArray(values)) throw new TypeError(`Expected userscript.${key} to be an array`);
+    return values.flatMap(item => String(item).split(/\s+/).filter(Boolean).map(part => `// @${key.padEnd(13)}${part}`));
+  };
+  const header = [
+    '// ==UserScript==',
+    `// @name         ${name}`,
+    `// @version      ${version}`,
+    `// @namespace    ${value(pkg.userscript?.namespace)}`,
+    '// @author       Ronny',
+    `// @description  ${value(pkg.description)}`,
+    '// @license      MIT',
+    ...entries('include', pkg.userscript?.include),
+    ...entries('exclude', pkg.userscript?.exclude),
+    ...entries('require', pkg.userscript?.require),
+    ...entries('grant', pkg.userscript?.grant),
+    `// @downloadURL  ${process.env.DOWNLOAD_URL || rawUrl}`,
+    `// @updateURL    ${process.env.UPDATE_URL || rawUrl}`,
+    `// @homepageURL  ${value(pkg.homepage)}`,
+    `// @supportURL   ${value(pkg.bugs?.url)}`,
+    '// ==/UserScript==',
+    '',
+    '',
+  ].join('\n');
+
+  const result = buildSync({
+    entryPoints: [path.join(src, 'main.js')], bundle: true, format: 'iife', target: 'es2020',
+    legalComments: 'none', logLevel: 'warning', write: false,
+  });
+  const css = cssFiles(src).sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)))
+    .map(file => '\n' + fs.readFileSync(file, 'utf8').replace(/\r\n?/g, '\n').replace(/\n+$/, ''))
+    .join('').replace(/\n+$/, '').replace(/\\/g, '\\\\').replace(/`/g, '\\`');
+  const outFile = path.join(outDir, 'tnt.collection.user.js');
+  fs.writeFileSync(outFile, header + '\n' + result.outputFiles[0].text + `GM_addStyle(\`${css}\`);\n`);
+  if (!quiet) console.log(`Built ${outFile} (${mode}) version ${version}`);
+  return outFile;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  build({ mode: process.argv[2] || 'dev' });
+}

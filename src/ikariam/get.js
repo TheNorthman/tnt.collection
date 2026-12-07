@@ -1,0 +1,80 @@
+// get.js: the read-only getter surface (restructure step 4), built on the observer's snapshots.
+// Branch style, e.g. tnt.ikariam.get.city.resources(id). Every result is a deep-frozen copy.
+// Conventions (vocabulary doc section 8.2): id omitted = current city; unknown = null (never 0);
+// observedAt (ms) says when the data was seen; stale is false only for the current city.
+// Domains the game does not expose for a city (foreign cities, never-visited cities) return null.
+import { tnt } from '../core/tnt.js';
+import { createObserver } from './observer.js';
+
+const safeLive = (fn) => { try { const v = fn && fn(); return v && typeof v === 'object' ? v : null; } catch { return null; } };
+const TRADEGOOD = { 1: 'wine', 2: 'marble', 3: 'crystal', 4: 'sulfur' };
+const freeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(freeze); Object.freeze(o); } return o; };
+
+// live: optional { resources() } returning the game's live-ticking values for the CURRENT city (same shape as the
+// observer's `resources` snapshot), or null. The current city's resources are read from it so they never lag behind
+// the last reply; other cities always come from their last snapshot (stale: true).
+export function createGetters(observer, live = {}) {
+    const cur = () => observer.snapshot().cityId;
+    const resolve = (id) => (id === undefined || id === null ? cur() : Number(id));
+    const stale = (id, snap) => id !== snap.cityId;
+    const withMeta = (id, domain, value) => {
+        const snap = observer.snapshot();
+        const city = observer.cityData(id);
+        if (!city || !city[domain]) return null;
+        return freeze({ ...JSON.parse(JSON.stringify(value(city, snap))), observedAt: city.observedAt[domain] ?? null, stale: stale(id, snap) });
+    };
+
+    return {
+        is: { ready: () => observer.isReady() },
+        get: {
+            view: { current: () => { const v = observer.snapshot().view; return v === null ? null : freeze({ view: v }); } },
+            player: {
+                finances: () => { const p = observer.snapshot().player; return p ? freeze({ ...p, observedAt: observer.snapshot().observedAt.player }) : null; }
+            },
+            city: {
+                current: () => { const id = cur(); return id === null ? null : freeze({ id, own: observer.cityData(id) !== null }); },
+                list: () => { const c = observer.snapshot().cities; return c ? freeze(c.map(x => ({ id: x.id, name: x.name, coords: x.coords, tradegood: x.tradegood, own: x.relationship === 'ownCity' }))) : null; },
+                core: (id) => { id = resolve(id); return withMeta(id, 'cityInfo', (c) => c.cityInfo); },
+                resources: (id) => {
+                    id = resolve(id);
+                    return withMeta(id, 'resources', (c, snap) => {
+                        const now = id === snap.cityId ? safeLive(live.resources) : null;
+                        return { ...c.resources, ...(now || {}), max: c.capacity ?? null };
+                    });
+                },
+                production: (id) => {
+                    id = resolve(id);
+                    return withMeta(id, 'production', (c) => ({
+                        wood: c.production.wood, tradegood: c.production.tradegood, tradegoodType: TRADEGOOD[c.production.tradegoodType] ?? null,
+                        wineSpending: c.production.wineSpendings
+                    }));
+                },
+                buildings: (id, { types = null } = {}) => {
+                    id = resolve(id);
+                    return withMeta(id, 'buildings', (c) => {
+                        const byType = {};
+                        for (const b of c.buildings) {
+                            if (types && !types.includes(b.type)) continue;
+                            (byType[b.type] ||= []).push({ position: b.slot, level: b.level, underConstruction: b.underConstruction, upgradable: b.canUpgrade, completedAt: b.completedAt });
+                        }
+                        return { byType, hasConstruction: c.buildings.some(b => b.underConstruction === true) };
+                    });
+                }
+            },
+            island: { current: () => { const sn = observer.snapshot(); return sn.island ? freeze({ ...JSON.parse(JSON.stringify(sn.island)), observedAt: sn.observedAt.island }) : null; } },
+            military: { city: (id) => { id = resolve(id); return withMeta(id, 'military', (c) => c.military); }, transporters: () => { const t = observer.snapshot().transporters; return t ? freeze({ free: t.free, max: t.max, observedAt: observer.snapshot().observedAt.transporters }) : null; } }
+        }
+    };
+}
+
+// hook-observe.js creates the observer; this file hangs the getters on the same object.
+tnt.ikariam = tnt.ikariam || {};
+const num = (v) => { const n = Number(v); return v === null || v === undefined || v === '' || !Number.isFinite(n) ? null : n; };
+const liveResources = () => {
+    const r = typeof ikariam !== 'undefined' ? ikariam.model?.currentResources : null;
+    if (!r) return null;
+    const out = { wood: num(r.resource), wine: num(r[1]), marble: num(r[2]), crystal: num(r[3]), sulfur: num(r[4]), population: num(r.population), citizens: num(r.citizens) };
+    // Only use values the game really has; a null never replaces a known value.
+    return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== null));
+};
+Object.assign(tnt.ikariam, createGetters(tnt.ikariam.observer || (tnt.ikariam.observer = createObserver({ bus: tnt.core.bus })), { resources: liveResources }));

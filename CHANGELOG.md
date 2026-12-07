@@ -1,5 +1,28 @@
 # Changelog - All notable changes to TNT Collection will be documented in this file.
 
+## [3.0.0] - 2026-12-07
+
+### Changed
+- The script is now built from ES modules with esbuild; behaviour of the existing features is checked against 2.1.3 by an automated comparison.
+- One observer reads every game reply and the first page load, and announces changes as `ikariam:*` events. Features read data through read-only getters (`tnt.ikariam.get.*`) instead of scraping the page.
+- Advisor/view tweaks, city data collection and the city list now use those getters; the old reads remain only as a fallback.
+- City switching goes through a single command (`tnt.ikariam.do.city.switchTo`).
+- Settings and city data are stored under separate namespaced keys (`tnt:core`, `tnt:settings`, `tnt:ikariam`). The old `tnt_storage` is kept untouched as a backup and used as fallback.
+
+### Added
+- Island data is read from island replies and the island page (`tnt.ikariam.get.island.current()`).
+- Options dialog: a Modules section to switch modules on and off.
+- Plugin host: `tnt.registerPlugin({ id, init(api) })` with a read-only API and error isolation.
+
+- Resource view: Military columns (units and ships per city), Mines columns (wood and luxury mine level, shared by all cities on the island), column groups can be reordered by dragging their headers (order is saved), empty groups are hidden, and a "Show mines" setting.
+- City data is updated from the content of every game reply (buildings and construction in any view, all own cities from the city dropdown).
+
+### Fixed
+- Town Hall level and the building list no longer depend on the page layout.
+- Unchecked resource view options now stay unchecked (a never-stored option was treated as off).
+- City switching uses the game's own city-change call, continues the tour when the city has changed, and waits 1.5 s between cities to stay within the game's request limit.
+- The debug log panel no longer pushes the Advisor out of view.
+
 ## [2.1.0] - 2026-03-24
 
 ### Fixed

@@ -1,0 +1,126 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+globalThis.GM_info = { script: { version: 'TEST' } };
+globalThis.localStorage = { getItem: () => null, setItem() {} };
+globalThis.location = { hostname: 's1-xx.ikariam.gameforge.com' };
+globalThis.ikariam = {};
+globalThis.__body = 'city';
+const extend = (deep, t, ...src) => Object.assign(t, ...src.map(x => JSON.parse(JSON.stringify(x))));
+globalThis.$ = Object.assign((sel) => (sel === 'body' ? { attr: () => globalThis.__body } : { length: 0 }), { extend });
+const { tnt } = await import('../../src/core/tnt.js');
+await import('../../src/core/bus.js'); await import('../../src/core/store.js');
+tnt.core.debug = { log() {}, warn() {}, error() {} };
+await import('../../src/core/data.js');
+await import('../../src/ikariam/hook-observe.js');
+await import('../../src/ikariam/get.js');
+await import('../../src/ikariam/legacy-scan.js');
+await import('../../src/modules/resourceOverview/dataCollector.js');
+tnt.core.storage = { save() { tnt.__saved = (tnt.__saved || 0) + 1; } };
+tnt.citySwitcher = { isActive: false };
+let scans = 0;
+tnt.utils.scanAllBuildings = () => { scans++; return { buildings: {}, hasConstruction: false }; };
+tnt.utils.safeGet = (f, d) => { try { return f(); } catch { return d; } };
+tnt.get = { city: { id: () => undefined, coords: () => '', level: () => null, tradegood: () => 0 }, military: { units: { total: () => null }, navy: { total: () => null } } };
+tnt.is = { ownCity: () => false };
+tnt.data.storage = { city: {}, foreign: {}, spy: {} };
+
+const list = { city_1: { id: 1, name: 'One', coords: '[1:1] ', tradegood: 3, relationship: 'ownCity' }, city_2: { id: 2, name: 'Two', coords: '[2:2] ', tradegood: 1, relationship: 'ownCity' } };
+const header = (id, wood, over = {}) => ({
+  gold: '100', ambrosia: 2, income: 5, upkeep: 1, scientistsUpkeep: -3, godGoldResult: 0, relatedCity: { owncity: 1 },
+  currentResources: { resource: wood, 1: 10, 2: 20, 3: 30, 4: 40, population: 50, citizens: 5 }, maxResources: { resource: 1000, 1: 1000, 2: 1000, 3: 1000, 4: 1000 },
+  resourceProduction: 0.5, tradegoodProduction: 0.1, producedTradegood: 3, wineSpendings: 0,
+  cityDropdownMenu: { ...list, selectedCity: `city_${id}` }, ...over
+});
+const bg = (id, over = {}) => ({
+  id, name: `City${id}`, ownerId: 9, isCapital: id === 1, islandId: 7, underConstruction: -1, endUpgradeTime: 0,
+  position: [{ building: 'townHall', name: 'Town Hall', level: 2, isBusy: false, canUpgrade: true, isMaxLevel: false }, { building: 'buildingGround land' }], ...over
+});
+const observe = (r) => tnt.ikariam.observer.observe(r);
+const lvl = (id) => tnt.data.storage.city[id]?.buildings?.townHall?.[0]?.level;
+
+test('own city is stored from reply data, buildings from the reply (no page scan)', () => {
+  observe([['updateGlobalData', { headerData: header(1, 300), backgroundData: bg(1) }], ['changeView', ['city', '', []]]]);
+  tnt.dataCollector.update();
+  const c = tnt.data.storage.city[1];
+  assert.equal(c.wood, 300);
+  assert.equal(lvl(1), 2);
+  assert.equal(c.isCapital, true);
+  assert.equal(c.islandId, 7);
+  assert.equal(c.constructionEnd, null);
+  assert.equal(scans, 0);
+});
+
+test('outside city view the stored buildings are kept and refreshed from the reply data', () => {
+  globalThis.__body = 'island';
+  observe([['updateGlobalData', { headerData: header(1, 310), backgroundData: { id: 5, islandId: 5, cities: [{ id: 1, name: 'One' }] } }]]);
+  tnt.dataCollector.update();
+  assert.equal(tnt.data.storage.city[1].wood, 310);
+  assert.equal(lvl(1), 2);                                             // not wiped
+  globalThis.__body = 'city';
+});
+
+test('a header-less background reply updates buildings and construction of the right city', () => {
+  const later = Math.floor(Date.now() / 1000) + 600;
+  const pos = [{ building: 'townHall constructionSite', name: 'Town Hall', level: 2, isBusy: false, canUpgrade: true, isMaxLevel: false, completed: later }, { building: 'buildingGround land' }];
+  observe([['updateBackgroundData', bg(1, { underConstruction: 0, endUpgradeTime: later, position: pos })]]);
+  tnt.dataCollector.update();
+  const c = tnt.data.storage.city[1];
+  assert.equal(c.hasConstruction, true);
+  assert.equal(c.constructionEnd, later * 1000);
+  assert.equal(c.wood, 310);                                           // resources untouched
+});
+
+test('a foreign city background without header never touches an own city record', () => {
+  const before = JSON.stringify(tnt.data.storage.city[1].buildings);
+  observe([['updateBackgroundData', bg(445, { name: 'Far', position: [] })]]);
+  tnt.dataCollector.update();
+  assert.equal(JSON.stringify(tnt.data.storage.city[1].buildings), before);
+  assert.equal(tnt.data.storage.city[445], undefined);
+});
+
+test('the dropdown list updates name, coordinates and trade good of stored cities that are not current', () => {
+  globalThis.__body = 'city';
+  tnt.data.storage.city[2] = { name: 'old', cityIslandCoords: '[0:0]', producedTradegood: 4, buildings: { townHall: [{ level: 5 }] } };
+  observe([['updateGlobalData', { headerData: header(1, 320), backgroundData: bg(1) }]]);
+  tnt.dataCollector.update();
+  const c2 = tnt.data.storage.city[2];
+  assert.equal(c2.name, 'Two');
+  assert.equal(c2.cityIslandCoords, '[2:2]');
+  assert.equal(c2.producedTradegood, 1);
+  assert.equal(c2.buildings.townHall[0].level, 5);                     // other fields kept
+  assert.equal(tnt.data.storage.city[2].wood, undefined);
+});
+
+test('island mine levels are stored once per island by coordinates and shared by the cities there', () => {
+  tnt.data.storage.island = {};
+  tnt.data.storage.city[4] = { name: 'Four', cityIslandCoords: '[12:97] ' };
+  tnt.data.storage.city[3] = { name: 'Three', cityIslandCoords: '[12:97]' };
+  const isl = { id: 5691, type: 1, name: 'Untitia', islandId: 5691, islandXCoord: '12', islandYCoord: '97', tradegood: 3, resourceLevel: '15', tradegoodLevel: '11', wonder: '1', wonderLevel: '4', tradegoodEndUpgradeTime: 0, resourceEndUpgradeTime: 0, cities: [{ id: 445, name: 'Far', ownerId: 3, level: 7 }] };
+  observe([['updateGlobalData', { headerData: header(1, 300), backgroundData: isl }]]);
+  tnt.dataCollector.update();
+  const rec = tnt.data.storage.island['12:97'];
+  assert.equal(rec.woodLevel, 15);
+  assert.equal(rec.tradegoodLevel, 11);
+  assert.equal(rec.tradegoodType, 3);
+  assert.deepEqual(tnt.dataCollector.islandOfCity(4), tnt.dataCollector.islandOfCity(3));
+  assert.equal(tnt.dataCollector.islandOfCity(3).woodLevel, 15);
+  // an unchanged island is not written again; a level change is
+  const saves = tnt.__saved; tnt.dataCollector.collectIsland();
+  assert.equal(tnt.__saved, saves);
+  observe([['updateGlobalData', { headerData: header(1, 300), backgroundData: { ...isl, tradegoodLevel: '12' } }]]);
+  tnt.dataCollector.update();
+  assert.equal(tnt.data.storage.island['12:97'].tradegoodLevel, 12);
+  assert.equal(tnt.data.storage.island['12:97'].woodLevel, 15);
+});
+
+test('military columns: units and ships come from the troops reply, an unseen city keeps null, later replies update', () => {
+  observe([['updateGlobalData', { headerData: header(1, 300), backgroundData: bg(1) }], ['changeView', ['city', '', []]]]);
+  tnt.dataCollector.update();
+  assert.equal(tnt.data.storage.city[1].militaryUnits, null);
+  assert.equal(tnt.data.storage.city[1].navy, null);
+  observe([['updateGlobalData', { headerData: header(1, 300) }], ['changeView', ['cityMilitary', '', []]],
+    ['updateTemplateData', { js_GarrisonLand: { text: 18 }, js_GarrisonSea: { text: 1 } }]]);
+  tnt.dataCollector.update();
+  assert.equal(tnt.data.storage.city[1].militaryUnits, 18);
+  assert.equal(tnt.data.storage.city[1].navy, 1);
+});
