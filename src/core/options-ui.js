@@ -91,6 +91,7 @@ tnt.ui.buildOptionsHtml = function () {
                         ${this.createCheckbox('tntCityShowResourcesSulfur', 'Show Sulfur', resourceSettings.showSulfur)}
                         ${this.createCheckbox('tntCityShowMilitaryUnits', 'Show military units', resourceSettings.showMilitaryUnits)}
                         ${this.createCheckbox('tntCityShowNavy', 'Show navy', resourceSettings.showNavy)}
+                        ${this.createCheckbox('tntCityShowMines', 'Show mines', resourceSettings.showMines)}
                     </div>
                 </div>
                 <div class="tnt_left" style="float:left;width:50%;">
@@ -146,11 +147,13 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntCityShowResourcesSulfur': 'cityShowResourcesSulfur',
             'tntCityShowMilitaryUnits': 'cityShowMilitaryUnits',
             'tntCityShowNavy': 'cityShowNavy',
+            'tntCityShowMines': 'cityShowMines',
             'tntNotificationAdvisors': 'notificationAdvisors'
         };
 
         Object.entries(settingHandlers).forEach(([elementId, settingKey]) => {
-            $(`#${elementId}`).on("change", () => tnt.settings.toggle(settingKey));
+            // Store what the checkbox shows (a blind toggle flips the wrong way for a key that was never stored)
+            $(`#${elementId}`).on("change", function () { tnt.settings.set(settingKey, $(this).is(':checked')); });
         });
 
         // Special handler for notification sound (different toggle logic)

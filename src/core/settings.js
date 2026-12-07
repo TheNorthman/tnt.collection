@@ -9,6 +9,16 @@ tnt.settings = {
             return tnt.data.storage.settings?.[key] ?? defaultValue;
         },
 
+        // True when a value has been stored for the key (get() cannot tell, it returns its default for a missing key)
+        has(key) {
+            return tnt.data.storage.settings?.[key] !== undefined;
+        },
+
+        // Default for the simple on/off settings (see initDefaults)
+        defaultFor(key) {
+            return this.defaults()[key];
+        },
+
         // Set setting value in new storage structure
         set(key, value) {
             if (!tnt.data.storage.settings) {
@@ -20,7 +30,7 @@ tnt.settings = {
 
         // Toggle boolean setting
         toggle(key) {
-            const current = this.get(key, false);
+            const current = this.get(key, this.defaultFor(key) ?? false);
             this.set(key, !current);
             return !current;
         },
@@ -169,7 +179,8 @@ tnt.settings = {
                 showCrystal: this.get("cityShowResourcesCrystal", true),
                 showSulfur: this.get("cityShowResourcesSulfur", true),
                 showMilitaryUnits: this.get("cityShowMilitaryUnits", true),
-                showNavy: this.get("cityShowNavy", true)
+                showNavy: this.get("cityShowNavy", true),
+                showMines: this.get("cityShowMines", true)
             };
         },
 
@@ -197,9 +208,8 @@ tnt.settings = {
             }
         },
 
-        // Initialize default settings - simplified without migration
-        initDefaults() {
-            const defaults = {
+        defaults() {
+            return {
                 "allRemovePremiumOffers": true,
                 "allRemoveFooterNavigation": true,
                 "allChangeNavigationCoord": true,
@@ -215,6 +225,7 @@ tnt.settings = {
                 "cityShowResourcesSulfur": true,
                 "cityShowMilitaryUnits": true,
                 "cityShowNavy": true,
+                "cityShowMines": true,
                 "notificationAdvisors": true,
                 "notificationSound": true,
                 "citySwitcherActive": false,
@@ -227,10 +238,15 @@ tnt.settings = {
                     layout: null
                 }
             };
+        },
 
-            // Initialize defaults for any missing settings
+        // Initialize default settings - simplified without migration
+        initDefaults() {
+            const defaults = this.defaults();
+
+            // Initialize defaults for any missing settings (get() returns null for a missing key, so use has())
             Object.entries(defaults).forEach(([key, defaultValue]) => {
-                if (this.get(key) === undefined) {
+                if (!this.has(key)) {
                     this.set(key, defaultValue);
                 }
             });

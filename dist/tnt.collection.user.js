@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.14
+// @version      3.0.0-dev.15
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -97,6 +97,14 @@
     get(key, defaultValue = null) {
       return tnt.data.storage.settings?.[key] ?? defaultValue;
     },
+    // True when a value has been stored for the key (get() cannot tell, it returns its default for a missing key)
+    has(key) {
+      return tnt.data.storage.settings?.[key] !== void 0;
+    },
+    // Default for the simple on/off settings (see initDefaults)
+    defaultFor(key) {
+      return this.defaults()[key];
+    },
     // Set setting value in new storage structure
     set(key, value) {
       if (!tnt.data.storage.settings) {
@@ -107,7 +115,7 @@
     },
     // Toggle boolean setting
     toggle(key) {
-      const current = this.get(key, false);
+      const current = this.get(key, this.defaultFor(key) ?? false);
       this.set(key, !current);
       return !current;
     },
@@ -233,7 +241,8 @@
         showCrystal: this.get("cityShowResourcesCrystal", true),
         showSulfur: this.get("cityShowResourcesSulfur", true),
         showMilitaryUnits: this.get("cityShowMilitaryUnits", true),
-        showNavy: this.get("cityShowNavy", true)
+        showNavy: this.get("cityShowNavy", true),
+        showMines: this.get("cityShowMines", true)
       };
     },
     // Get all feature settings
@@ -257,9 +266,8 @@
         return false;
       }
     },
-    // Initialize default settings - simplified without migration
-    initDefaults() {
-      const defaults = {
+    defaults() {
+      return {
         "allRemovePremiumOffers": true,
         "allRemoveFooterNavigation": true,
         "allChangeNavigationCoord": true,
@@ -275,6 +283,7 @@
         "cityShowResourcesSulfur": true,
         "cityShowMilitaryUnits": true,
         "cityShowNavy": true,
+        "cityShowMines": true,
         "notificationAdvisors": true,
         "notificationSound": true,
         "citySwitcherActive": false,
@@ -287,8 +296,12 @@
           layout: null
         }
       };
+    },
+    // Initialize default settings - simplified without migration
+    initDefaults() {
+      const defaults = this.defaults();
       Object.entries(defaults).forEach(([key, defaultValue]) => {
-        if (this.get(key) === void 0) {
+        if (!this.has(key)) {
           this.set(key, defaultValue);
         }
       });
@@ -689,6 +702,7 @@
                         ${this.createCheckbox("tntCityShowResourcesSulfur", "Show Sulfur", resourceSettings.showSulfur)}
                         ${this.createCheckbox("tntCityShowMilitaryUnits", "Show military units", resourceSettings.showMilitaryUnits)}
                         ${this.createCheckbox("tntCityShowNavy", "Show navy", resourceSettings.showNavy)}
+                        ${this.createCheckbox("tntCityShowMines", "Show mines", resourceSettings.showMines)}
                     </div>
                 </div>
                 <div class="tnt_left" style="float:left;width:50%;">
@@ -738,10 +752,13 @@
       "tntCityShowResourcesSulfur": "cityShowResourcesSulfur",
       "tntCityShowMilitaryUnits": "cityShowMilitaryUnits",
       "tntCityShowNavy": "cityShowNavy",
+      "tntCityShowMines": "cityShowMines",
       "tntNotificationAdvisors": "notificationAdvisors"
     };
     Object.entries(settingHandlers).forEach(([elementId, settingKey]) => {
-      $(`#${elementId}`).on("change", () => tnt.settings.toggle(settingKey));
+      $(`#${elementId}`).on("change", function() {
+        tnt.settings.set(settingKey, $(this).is(":checked"));
+      });
     });
     $("#tntNotificationSound").on("change", () => {
       tnt.settings.set("notificationSound", !tnt.settings.get("notificationSound"));
@@ -2688,7 +2705,7 @@
       let militarySpan = 0;
       if (settings.showMilitaryUnits) militarySpan++;
       if (settings.showNavy) militarySpan++;
-      const minesSpan = 2;
+      const minesSpan = settings.showMines ? 2 : 0;
       let html = '<table id="tnt_resources_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>';
       html += '<tr class="tnt_category_header">';
       html += '<th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th>';
@@ -2699,7 +2716,9 @@
       if (militarySpan > 0) {
         html += `<th colspan="${militarySpan}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">Military</th>`;
       }
-      html += `<th colspan="${minesSpan}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">Mines</th>`;
+      if (minesSpan > 0) {
+        html += `<th colspan="${minesSpan}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">Mines</th>`;
+      }
       html += "</tr>";
       html += '<tr class="tnt_subcategory_header">';
       html += '<th class="tnt_center tnt_bold" style="position:relative;text-align:center;padding:4px;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
@@ -2746,8 +2765,8 @@
         html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
         html += '<span class="tnt_tooltip_target" data-resource="navy">' + tnt.dataCollector.getIcon("navy") + "</span></th>";
       }
-      html += '<th class="tnt_center" title="Wood mine level" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">' + tnt.dataCollector.getIcon(0) + "</th>";
-      html += '<th class="tnt_center" title="Luxury resource mine level" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;"><img class="tnt_resource_icon" title="Resources" alt="Resources" src="//gf2.geo.gfsrv.net/cdn77/71de7ac5a3d6db694906cf6d28d913.png"></th>';
+      if (settings.showMines) html += '<th class="tnt_center" title="Wood mine level" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">' + tnt.dataCollector.getIcon(0) + "</th>";
+      if (settings.showMines) html += '<th class="tnt_center" title="Luxury resource mine level" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;"><img class="tnt_resource_icon" title="Resources" alt="Resources" src="//gf2.geo.gfsrv.net/cdn77/71de7ac5a3d6db694906cf6d28d913.png"></th>';
       html += "</tr>";
       sortedCityIds.forEach((cityId) => {
         const city = cities[cityId];
@@ -2817,7 +2836,7 @@
           const navyDisplay = city.navy !== null && city.navy !== void 0 ? city.navy.toLocaleString() : "-";
           html += `<td class="tnt_navy" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${navyDisplay}</td>`;
         }
-        {
+        if (settings.showMines) {
           const isl = tnt.dataCollector.islandOfCity(cityId);
           const lvl = (v) => v !== null && v !== void 0 ? v : "-";
           const luxIcon = isl && isl.tradegoodType >= 1 && isl.tradegoodType <= 4 ? tnt.dataCollector.getIcon(isl.tradegoodType) : "";
@@ -2859,7 +2878,9 @@
         const totalNavy = totals.navy !== null ? totals.navy.toLocaleString() : "-";
         html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totalNavy}</td>`;
       }
-      html += '<td style="padding:4px;border:1px solid #000;background-color:#faeac6;"></td><td style="padding:4px;border:1px solid #000;background-color:#faeac6;"></td>';
+      if (settings.showMines) {
+        html += '<td style="padding:4px;border:1px solid #000;background-color:#faeac6;"></td><td style="padding:4px;border:1px solid #000;background-color:#faeac6;"></td>';
+      }
       html += "</tr>";
       html += "</tbody></table>";
       return html;
