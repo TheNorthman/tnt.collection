@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 ## What this is
-TNT Collection: a userscript (Tampermonkey) for the browser game Ikariam. Being rewritten architecture-first into ES modules bundled by esbuild into one `.user.js`. Version 3.0.0 release candidate is built; Ronny is testing it and has not given the go to release. Released later via Greasy Fork from GitHub.
+TNT Collection: a userscript (Tampermonkey) for the browser game Ikariam. Being rewritten architecture-first into ES modules bundled by esbuild into one `.user.js`. Version 3.0.0 is built as the release build (namespace and update URLs point to main). Ronny said on 2026-12-07 he feels it is ready; merge to main still needs his explicit go. Released later via Greasy Fork from GitHub.
 
 ## Hard rules
 - **Branch:** make changes and push only to `claude.ai`. Never push or merge to `main`, `dev` or `copilot`. No merge to `main`, tag or release without Ronny's explicit go.

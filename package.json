@@ -1,7 +1,7 @@
 {
   "name": "tnt.collection",
   "version": "3.0.0",
-  "devCounter": 16,
+  "devCounter": 0,
   "description": "TNT Collection Tools for Ikariam",
   "private": true,
   "author": "Ronny Jespersen",
@@ -39,7 +39,7 @@
     "tnt.collection"
   ],
   "userscript": {
-    "namespace": "https://github.com/TheNorthman/tnt.collection/claude",
+    "namespace": "https://github.com/TheNorthman/tnt.collection",
     "include": [
       "http*s*.ikariam.*/*"
     ],
