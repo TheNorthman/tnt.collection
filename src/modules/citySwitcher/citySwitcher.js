@@ -5,7 +5,7 @@ tnt.citySwitcher = {
     startCityId: null,
     visitedCities: [],
     awaiting: null,
-    stepDelayMs: 3000, // pause between city switches: about what a page load took before, easy on the game's request limits
+    stepDelayMs: 1500, // pause between city switches (easy on the game's request limits)
     listening: false,
 
     start() {
