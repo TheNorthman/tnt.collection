@@ -7,7 +7,7 @@ TNT Collection adds an overview of all your cities to Ikariam and removes some c
 A panel on the city view shows one row per city, sorted by the trade good the city produces. Your current city is highlighted. Click a city name to switch to that city. The buttons on the panel:
 
 - **Minimize / maximize** the panel.
-- **Switch table**: toggle between the Resource table and the Building table.
+- **Switch table**: four buttons switch between the Resource, Building, Army and Navy tables.
 - **Refresh**: tours all your cities one by one so the overview is up to date (see *Refresh tour*).
 
 ### Resource table
