@@ -19,9 +19,9 @@ Column groups, each of which can be switched on or off in the options:
 | City | city level (Town Hall), population, citizens |
 | Resources | wood, wine, marble, crystal, sulphur |
 | Military | land units and ships per city (updated when the game shows the city's troops) |
-| Army | one column per land unit type you own (Hoplite, Spearman, Slinger, ...), with the game's unit icon in the header |
-| Navy | one column per ship type you own (Ram Ship, Fire Ship, Steam Ram, ...), with the game's ship icon in the header |
 | Mines | wood mine level and luxury mine level of the city's island (shared by all your cities on the same island) |
+
+The toggle button at the top right of the panel cycles through four tables: Resources, Buildings, **Army** and **Navy**. Army and Navy list one column per land unit type and ship type (the game's own icon in the header), a sum column and a Total row; both can be switched off in the options.
 
 A **Total** row sums the columns. Cells are highlighted when a warehouse is almost full or a stock is low. Hover a resource icon to see production for 1 hour and 24 hours.
 
@@ -52,5 +52,5 @@ The script keeps its data in your browser only (localStorage). Nothing is sent a
 
 - Foreign cities are not collected yet (the game only shows them when you have a spy in the city).
 - The trade advisor tweak currently finds nothing to hide.
-- Military, Army and Navy columns only show data after the game has shown the city's troops once (open the military advisor's troops tab in each city). Army and Navy only list unit types that at least one city has.
+- Military columns and the Army and Navy tables only show data after the game has shown the city's troops once (open the military advisor's troops tab in each city).
 - The Spartan has no icon yet (its header shows the letters "Sp").

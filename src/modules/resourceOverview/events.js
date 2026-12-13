@@ -17,20 +17,14 @@ tnt.events.attachButtonEvents = function () {
             }
         });
 
-        // Attach event handlers for toggle between resources and buildings
+        // The toggle button cycles through the panels: resources, buildings, army, navy (a panel switched off in the options is skipped)
         $('.tnt_table_toggle_btn').off('click').on('click', function () {
-            const $resourceContent = $('#tnt_info_resources_content');
-            const $buildingContent = $('#tnt_info_buildings_content');
-
-            if ($resourceContent.is(':visible')) {
-                $resourceContent.hide();
-                $buildingContent.show();
-                $(this).addClass('active');
-            } else {
-                $buildingContent.hide();
-                $resourceContent.show();
-                $(this).removeClass('active');
-            }
+            const ids = ['#tnt_info_resources_content', '#tnt_info_buildings_content', '#tnt_info_army_content', '#tnt_info_navy_content']
+                .filter(id => $(id).length && $(id).html() !== '');
+            const at = ids.findIndex(id => $(id).is(':visible'));
+            const next = ids[(at + 1) % ids.length];
+            ids.forEach(id => $(id).toggle(id === next));
+            $(this).toggleClass('active', next !== ids[0]);
         });
 
         // Attach event handlers for refresh button. citySwitcher.start() will handle the refresh logic

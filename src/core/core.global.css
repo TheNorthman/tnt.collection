@@ -28,7 +28,9 @@ body[data-tnt] .tntLvl:hover {
 
 /* TNT table styles with higher specificity - override Ikariam's .table01 styles */
 body[data-tnt] #tnt_info_resources #tnt_resources_table,
-body[data-tnt] #tnt_info_buildings_content #tnt_buildings_table {
+body[data-tnt] #tnt_info_buildings_content #tnt_buildings_table,
+body[data-tnt] #tnt_info_army_content #tnt_army_table,
+body[data-tnt] #tnt_info_navy_content #tnt_navy_table {
     border-collapse: collapse;
     font: 12px Arial, Helvetica, sans-serif;
     background-color: #fdf7dd !important;
@@ -37,7 +39,9 @@ body[data-tnt] #tnt_info_buildings_content #tnt_buildings_table {
 
 /* Category header cells - CLEAN and SIMPLE with no internal elements */
 body[data-tnt] #tnt_info_resources #tnt_resources_table th.tnt_category_header,
-body[data-tnt] #tnt_info_buildings_content #tnt_buildings_table th.tnt_category_header {
+body[data-tnt] #tnt_info_buildings_content #tnt_buildings_table th.tnt_category_header,
+body[data-tnt] #tnt_info_army_content #tnt_army_table th.tnt_category_header,
+body[data-tnt] #tnt_info_navy_content #tnt_navy_table th.tnt_category_header {
     height: 25px !important;
     max-height: 25px !important;
     min-height: 25px !important;
@@ -337,7 +341,9 @@ body[data-tnt] .tnt_progress_visited {
 
 /* Ensure progress indicators work with selected state */
 /* body[data-tnt] #tnt_info_resources .tnt_selected .tnt_progress_visited,
-body[data-tnt] #tnt_info_buildings_content .tnt_selected .tnt_progress_visited {
+body[data-tnt] #tnt_info_buildings_content .tnt_selected .tnt_progress_visited,
+body[data-tnt] #tnt_info_army_content .tnt_selected .tnt_progress_visited,
+body[data-tnt] #tnt_info_navy_content .tnt_selected .tnt_progress_visited {
     background-color: #90EE9050 !important;
     border-left: 2px solid #32CD32 !important;
 } */
@@ -362,12 +368,16 @@ body[data-tnt] .tnt_storage_min {
 }
 
 body[data-tnt] #tnt_info_resources .tnt_storage_min,
-body[data-tnt] #tnt_info_buildings_content .tnt_storage_min {
+body[data-tnt] #tnt_info_buildings_content .tnt_storage_min,
+body[data-tnt] #tnt_info_army_content .tnt_storage_min,
+body[data-tnt] #tnt_info_navy_content .tnt_storage_min {
     background-color: #ffaaaa !important;
 }
 
 body[data-tnt] #tnt_info_resources .tnt_selected .tnt_storage_min,
-body[data-tnt] #tnt_info_buildings_content .tnt_selected .tnt_storage_min {
+body[data-tnt] #tnt_info_buildings_content .tnt_selected .tnt_storage_min,
+body[data-tnt] #tnt_info_army_content .tnt_selected .tnt_storage_min,
+body[data-tnt] #tnt_info_navy_content .tnt_selected .tnt_storage_min {
     background-color: #ffaaaa !important;
 }
 
@@ -382,30 +392,40 @@ body[data-tnt] .tnt_category_spacer {
 
 /* Current city highlighting with 2px selection border matching theme */
 body[data-tnt] #tnt_info_resources .tnt_selected,
-body[data-tnt] #tnt_info_buildings_content .tnt_selected {
+body[data-tnt] #tnt_info_buildings_content .tnt_selected,
+body[data-tnt] #tnt_info_army_content .tnt_selected,
+body[data-tnt] #tnt_info_navy_content .tnt_selected {
     border: 2px solid #000000 !important;
 }
 
 body[data-tnt] #tnt_info_resources .tnt_selected td,
-body[data-tnt] #tnt_info_buildings_content .tnt_selected td {
+body[data-tnt] #tnt_info_buildings_content .tnt_selected td,
+body[data-tnt] #tnt_info_army_content .tnt_selected td,
+body[data-tnt] #tnt_info_navy_content .tnt_selected td {
     border-top: 2px solid #000000 !important;
     border-bottom: 2px solid #000000 !important;
     /* color: #000 !important; */
 }
 
 body[data-tnt] #tnt_info_resources .tnt_selected td:first-child,
-body[data-tnt] #tnt_info_buildings_content .tnt_selected td:first-child {
+body[data-tnt] #tnt_info_buildings_content .tnt_selected td:first-child,
+body[data-tnt] #tnt_info_army_content .tnt_selected td:first-child,
+body[data-tnt] #tnt_info_navy_content .tnt_selected td:first-child {
     border-left: 2px solid #000000 !important;
 }
 
 body[data-tnt] #tnt_info_resources .tnt_selected td:last-child,
-body[data-tnt] #tnt_info_buildings_content .tnt_selected td:last-child {
+body[data-tnt] #tnt_info_buildings_content .tnt_selected td:last-child,
+body[data-tnt] #tnt_info_army_content .tnt_selected td:last-child,
+body[data-tnt] #tnt_info_navy_content .tnt_selected td:last-child {
     border-right: 2px solid #000000 !important;
 }
 
 /* Make tradegood production more visible with dark grey text color */
 body[data-tnt] #tnt_info_resources .tnt_bold,
-body[data-tnt] #tnt_info_buildings_content .tnt_bold {
+body[data-tnt] #tnt_info_buildings_content .tnt_bold,
+body[data-tnt] #tnt_info_army_content .tnt_bold,
+body[data-tnt] #tnt_info_navy_content .tnt_bold {
     color: #333333 !important;
     font-weight: bold !important;
 }
@@ -460,17 +480,23 @@ body[data-tnt] #tnt_info_resources .tnt_city {
     text-align: left !important;
 }
 
-body[data-tnt] #tnt_info_buildings_content .tnt_city {
+body[data-tnt] #tnt_info_buildings_content .tnt_city,
+body[data-tnt] #tnt_info_army_content .tnt_city,
+body[data-tnt] #tnt_info_navy_content .tnt_city {
     text-align: left !important;
 }
 
-body[data-tnt] #tnt_info_buildings_content .tnt_building_level {
+body[data-tnt] #tnt_info_buildings_content .tnt_building_level,
+body[data-tnt] #tnt_info_army_content .tnt_building_level,
+body[data-tnt] #tnt_info_navy_content .tnt_building_level {
     text-align: center !important;
 }
 
 /* Override Ikariam's container table styles specifically for our TNT tables */
 body[data-tnt] #container body #tnt_info_resources #tnt_resources_table,
-body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table {
+body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table,
+body[data-tnt] #container body #tnt_info_army_content #tnt_army_table,
+body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table {
     border: none !important;
     margin: 0px !important;
     background-color: #fdf7dd !important;
@@ -480,7 +506,9 @@ body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table 
 }
 
 body[data-tnt] #container body #tnt_info_resources #tnt_resources_table td,
-body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table td {
+body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table td,
+body[data-tnt] #container body #tnt_info_army_content #tnt_army_table td,
+body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table td {
     text-align: center !important;
     vertical-align: middle !important;
     padding: 4px !important;
@@ -488,7 +516,9 @@ body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table 
 }
 
 body[data-tnt] #container body #tnt_info_resources #tnt_resources_table th,
-body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table th {
+body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table th,
+body[data-tnt] #container body #tnt_info_army_content #tnt_army_table th,
+body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
     background-color: #faeac6 !important;
     text-align: center !important;
     height: auto !important;

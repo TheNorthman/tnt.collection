@@ -106,6 +106,7 @@ tnt.citySwitcher = {
 
             const buildingTable = tnt.tableBuilder.buildTable('buildings');
             $('#tnt_info_buildings_content').html(buildingTable);
+            tnt.tableBuilder.fillMilitaryTables();
 
             // Shouldn't need to reattach handlers here. We are going to move to a new city anyway.
             // tnt.tableBuilder.attachEventHandlers();
@@ -122,6 +123,7 @@ tnt.citySwitcher = {
 
             const buildingTable = tnt.tableBuilder.buildTable('buildings');
             $('#tnt_info_buildings_content').html(buildingTable);
+            tnt.tableBuilder.fillMilitaryTables();
 
             tnt.tableBuilder.attachEventHandlers();
         }

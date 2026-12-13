@@ -1,7 +1,6 @@
 import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
-import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 // dataCollector = Collects and stores resource data
 tnt.dataCollector = {
     // Island mine levels, stored once per island under its coordinates "x:y" and shared by all cities there. The island
@@ -221,6 +220,7 @@ tnt.dataCollector = {
             // Build and display the buildings table
             const buildingTable = tnt.tableBuilder.buildTable('buildings');
             $('#tnt_info_buildings_content').html(buildingTable);
+            tnt.tableBuilder.fillMilitaryTables();
 
             // Create external controls (buttons) and attach event handlers
             this.createExternalControls();
@@ -289,14 +289,6 @@ tnt.dataCollector = {
         });
 
         return total;
-    },
-
-    // Unit types (definitions in game order) that any city has at least one of: the Army / Navy columns of the table.
-    // kind = 'army' or 'fleet'. A type nobody owns gets no column, so the table stays narrow.
-    getMilitaryColumns(kind) {
-        const defs = kind === 'fleet' ? TNT_FLEET_UNITS : TNT_ARMY_UNITS;
-        const totals = this.calculateTotals()[kind];
-        return defs.filter(d => (totals[d.code] || 0) > 0);
     },
 
     getMergedBuildingColumns(buildingColumns) {

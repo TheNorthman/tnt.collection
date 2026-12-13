@@ -78,8 +78,7 @@ export const summaryInPage = () => {
                 tnt.dataCollector.update();
                 const sum = (o) => Object.values(o || {}).reduce((x, y) => x + y, 0);
                 const cities = Object.entries(tnt.data.storage.city || {}).map(([id, c]) => ({ id, units: c.militaryUnits ?? null, ships: c.navy ?? null, army: c.army ?? null, fleet: c.fleet ?? null, armySum: c.army ? sum(c.army) : null, fleetSum: c.fleet ? sum(c.fleet) : null }));
-                const html = tnt.tableBuilder.buildResourceTable();
-                return { cities, armyColumns: tnt.dataCollector.getMilitaryColumns('army').map(u => u.key), fleetColumns: tnt.dataCollector.getMilitaryColumns('fleet').map(u => u.key), tableHasArmyGroup: html.includes('data-group="army"'), tableHasFleetGroup: html.includes('data-group="fleet"') };
+                return { cities, armyTable: tnt.tableBuilder.buildTable('army').includes('id="tnt_army_table"'), navyTable: tnt.tableBuilder.buildTable('navy').includes('id="tnt_navy_table"'), totals: tnt.dataCollector.calculateTotals() };
             } catch (e) { return { error: String(e.message) }; } })(),
             modules: (() => { try { return tnt.core.modules.list(); } catch (e) { return { error: String(e.message) }; } })(),
             probes: (globalThis.__tntProbes || []).splice(0),
@@ -113,11 +112,10 @@ export function digest(sum) {
         else {
             const seen = t.cities.filter(c => c.army || c.fleet);
             // informational until a city's troops tab was opened; once seen, the per unit counts must add up to the totals
-            add(`troops: per unit counts stored for ${seen.length} of ${t.cities.length} cities (open the troops tab per city)`, true, `army columns: ${t.armyColumns.join(',') || 'none'}; navy columns: ${t.fleetColumns.join(',') || 'none'}`);
+            add(`troops: per unit counts stored for ${seen.length} of ${t.cities.length} cities (open the troops tab per city)`, true, '');
             const bad = seen.filter(c => (c.army && c.units !== null && c.armySum !== c.units) || (c.fleet && c.ships !== null && c.fleetSum !== c.ships)).map(c => c.id);
             if (seen.length) add('troops: per unit counts add up to the garrison totals', bad.length === 0, bad.length ? `mismatch in ${bad}` : '');
-            if (t.armyColumns.length) add('troops: Army group is in the table', t.tableHasArmyGroup);
-            if (t.fleetColumns.length) add('troops: Navy group is in the table', t.tableHasFleetGroup);
+            add('troops: Army and Navy tables are built', t.armyTable && t.navyTable);
         }
     }
     add('events seen', (sum.events || []).length > 0, `${(sum.events || []).length} events`);
@@ -150,16 +148,16 @@ export async function troopsScenario(context, settleSeconds) {
     add('troops scenario: totals are stored per city', t.cities.every((c) => !seen.includes(c.id) || (c.units !== null && c.ships !== null)), JSON.stringify(t.cities.map((c) => [c.id, c.units, c.ships])));
     const bad = t.cities.filter((c) => (c.army && c.units !== null && c.armySum !== c.units) || (c.fleet && c.ships !== null && c.fleetSum !== c.ships)).map((c) => c.id);
     add('troops scenario: per unit counts add up to the garrison totals', bad.length === 0, bad.length ? `mismatch in ${bad}` : t.cities.map((c) => `${c.id}:${c.armySum}/${c.fleetSum}`).join(' '));
-    add('troops scenario: Army/Navy groups are in the table', (t.armyColumns.length === 0 || t.tableHasArmyGroup) && (t.fleetColumns.length === 0 || t.tableHasFleetGroup), `army ${t.armyColumns}, navy ${t.fleetColumns}`);
+    add('troops scenario: Army and Navy tables are built', t.armyTable && t.navyTable);
     // picture of the table for a look by eye (git-ignored with the other fixtures): back to the plain city view, panel opened
     try {
         const base = new URL(page.url()); base.search = '?view=city';
         try { await page.goto(base.href, { waitUntil: 'domcontentloaded' }); } catch { /* reload while navigating */ }
         await new Promise((r) => setTimeout(r, pause + 4000));
         const live = (await waitForGame(context, 60)) || page;
-        await live.evaluate(() => { tnt.dataCollector.show(); const p = $('#tnt_info_resources'); p.show(); const t = document.getElementById('tnt_resources_table'); if (t) t.scrollIntoView({ block: 'center' }); });
+        await live.evaluate(() => { tnt.dataCollector.show(); const p = $('#tnt_info_resources'); p.show(); $('#tnt_info_resources_content, #tnt_info_buildings_content, #tnt_info_navy_content').hide(); $('#tnt_info_army_content').show(); });
         await new Promise((r) => setTimeout(r, 1500));
-        const el = await live.$('#tnt_resources_table');
+        const el = await live.$('#tnt_army_table');
         const box = el ? await el.boundingBox() : null;
         if (el && box && box.width > 0) { const file = path.join(captureDir, 'fixtures', 'troops-table.png'); await el.screenshot({ path: file }); add('troops scenario: screenshot saved', true, `${Math.round(box.width)}x${Math.round(box.height)} ${file}`); }
         else add('troops scenario: screenshot saved', false, el ? 'table has no size (hidden?)' : 'table not found');

@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Added
-- Army and Navy column groups: the detailed list of land units and ships per city, one column per unit type you own, with the game's own icons in the headers and a total row. Read from the "Troops in the town" reply. Options: "Show army per unit type" and "Show navy per ship type".
+- Army and Navy tables: the toggle button now also shows the detailed list of land units and ships per city, one column per unit or ship type with the game's own icons in the headers, a sum column and a total row. Read from the "Troops in the town" reply. Options: "Show Army table" and "Show Navy table".
 
 ## [3.0.0] - 2026-12-07
 

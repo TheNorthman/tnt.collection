@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.1
+// @version      3.0.0-dev.2
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -30,6 +30,8 @@
         <div id="tnt_info_resources">
             <div id="tnt_info_resources_content"></div>
             <div id="tnt_info_buildings_content" style="display:none;"></div>
+            <div id="tnt_info_army_content" style="display:none;"></div>
+            <div id="tnt_info_navy_content" style="display:none;"></div>
         </div>
     `
   });
@@ -706,8 +708,8 @@
                         ${this.createCheckbox("tntCityShowResourcesSulfur", "Show Sulfur", resourceSettings.showSulfur)}
                         ${this.createCheckbox("tntCityShowMilitaryUnits", "Show military units", resourceSettings.showMilitaryUnits)}
                         ${this.createCheckbox("tntCityShowNavy", "Show navy", resourceSettings.showNavy)}
-                        ${this.createCheckbox("tntCityShowArmy", "Show army per unit type", resourceSettings.showArmy)}
-                        ${this.createCheckbox("tntCityShowFleet", "Show navy per ship type", resourceSettings.showFleet)}
+                        ${this.createCheckbox("tntCityShowArmy", "Show Army table (per unit type)", resourceSettings.showArmy)}
+                        ${this.createCheckbox("tntCityShowFleet", "Show Navy table (per ship type)", resourceSettings.showFleet)}
                         ${this.createCheckbox("tntCityShowMines", "Show mines", resourceSettings.showMines)}
                     </div>
                 </div>
@@ -2305,40 +2307,6 @@
     tnt.utils.persistCurrentLayout();
   };
 
-  // src/ikariam/static/units.js
-  var army = (code, key, name, file) => ({ code, key, name, kind: "army", icon: file ? `/cdn/all/both/characters/military/x60_y60/y60_${file}_faceright.png` : null });
-  var fleet = (code, key, name, file) => ({ code, key, name, kind: "fleet", icon: `/cdn/all/both/characters/fleet/60x60/ship_${file}_faceright.png` });
-  var TNT_ARMY_UNITS = [
-    army("s303", "hoplite", "Hoplite", "phalanx"),
-    army("s308", "steamGiant", "Steam Giant", "steamgiant"),
-    army("s315", "spearman", "Spearman", "spearman"),
-    army("s302", "swordsman", "Swordsman", "swordsman"),
-    army("s301", "slinger", "Slinger", "slinger"),
-    army("s313", "archer", "Archer", "archer"),
-    army("s304", "marksman", "Sulphur Carabineer", "marksman"),
-    army("s307", "ram", "Battering Ram", "ram"),
-    army("s306", "catapult", "Catapult", "catapult"),
-    army("s305", "mortar", "Mortar", "mortar"),
-    army("s312", "gyrocopter", "Gyrocopter", "gyrocopter"),
-    army("s309", "bombardier", "Balloon-Bombardier", "bombardier"),
-    army("s310", "cook", "Cook", "cook"),
-    army("s311", "medic", "Doctor", "medic"),
-    army("s319", "spartan", "Spartan", null)
-  ];
-  var TNT_FLEET_UNITS = [
-    fleet("s211", "fireShip", "Fire Ship", "flamethrower"),
-    fleet("s216", "steamRam", "Steam Ram", "steamboat"),
-    fleet("s210", "ramShip", "Ram Ship", "ram"),
-    fleet("s213", "ballistaShip", "Ballista Ship", "ballista"),
-    fleet("s214", "catapultShip", "Catapult Ship", "catapult"),
-    fleet("s215", "mortarShip", "Mortar Ship", "mortar"),
-    fleet("s217", "rocketShip", "Rocket Ship", "rocketship"),
-    fleet("s212", "divingBoat", "Diving Boat", "submarine"),
-    fleet("s218", "paddleSpeedboat", "Paddle Speedboat", "paddlespeedship"),
-    fleet("s219", "balloonCarrier", "Balloon Carrier", "ballooncarrier"),
-    fleet("s220", "tender", "Tender", "tender")
-  ];
-
   // src/modules/resourceOverview/dataCollector.js
   tnt.dataCollector = {
     // Island mine levels, stored once per island under its coordinates "x:y" and shared by all cities there. The island
@@ -2513,6 +2481,7 @@
         $("#tnt_info_resources_content").html(resourceTable);
         const buildingTable = tnt.tableBuilder.buildTable("buildings");
         $("#tnt_info_buildings_content").html(buildingTable);
+        tnt.tableBuilder.fillMilitaryTables();
         this.createExternalControls();
         tnt.tableBuilder.attachEventHandlers();
       }
@@ -2569,13 +2538,6 @@
         });
       });
       return total;
-    },
-    // Unit types (definitions in game order) that any city has at least one of: the Army / Navy columns of the table.
-    // kind = 'army' or 'fleet'. A type nobody owns gets no column, so the table stays narrow.
-    getMilitaryColumns(kind) {
-      const defs = kind === "fleet" ? TNT_FLEET_UNITS : TNT_ARMY_UNITS;
-      const totals = this.calculateTotals()[kind];
-      return defs.filter((d) => (totals[d.code] || 0) > 0);
     },
     getMergedBuildingColumns(buildingColumns) {
       const usedColumns = buildingColumns.filter(function(col) {
@@ -2746,22 +2708,50 @@
       }
     });
     $(".tnt_table_toggle_btn").off("click").on("click", function() {
-      const $resourceContent = $("#tnt_info_resources_content");
-      const $buildingContent = $("#tnt_info_buildings_content");
-      if ($resourceContent.is(":visible")) {
-        $resourceContent.hide();
-        $buildingContent.show();
-        $(this).addClass("active");
-      } else {
-        $buildingContent.hide();
-        $resourceContent.show();
-        $(this).removeClass("active");
-      }
+      const ids = ["#tnt_info_resources_content", "#tnt_info_buildings_content", "#tnt_info_army_content", "#tnt_info_navy_content"].filter((id) => $(id).length && $(id).html() !== "");
+      const at = ids.findIndex((id) => $(id).is(":visible"));
+      const next = ids[(at + 1) % ids.length];
+      ids.forEach((id) => $(id).toggle(id === next));
+      $(this).toggleClass("active", next !== ids[0]);
     });
     $(".tnt_refresh_btn").off("click").on("click", function() {
       tnt.citySwitcher.start();
     });
   };
+
+  // src/ikariam/static/units.js
+  var army = (code, key, name, file) => ({ code, key, name, kind: "army", icon: file ? `/cdn/all/both/characters/military/x60_y60/y60_${file}_faceright.png` : null });
+  var fleet = (code, key, name, file) => ({ code, key, name, kind: "fleet", icon: `/cdn/all/both/characters/fleet/60x60/ship_${file}_faceright.png` });
+  var TNT_ARMY_UNITS = [
+    army("s303", "hoplite", "Hoplite", "phalanx"),
+    army("s308", "steamGiant", "Steam Giant", "steamgiant"),
+    army("s315", "spearman", "Spearman", "spearman"),
+    army("s302", "swordsman", "Swordsman", "swordsman"),
+    army("s301", "slinger", "Slinger", "slinger"),
+    army("s313", "archer", "Archer", "archer"),
+    army("s304", "marksman", "Sulphur Carabineer", "marksman"),
+    army("s307", "ram", "Battering Ram", "ram"),
+    army("s306", "catapult", "Catapult", "catapult"),
+    army("s305", "mortar", "Mortar", "mortar"),
+    army("s312", "gyrocopter", "Gyrocopter", "gyrocopter"),
+    army("s309", "bombardier", "Balloon-Bombardier", "bombardier"),
+    army("s310", "cook", "Cook", "cook"),
+    army("s311", "medic", "Doctor", "medic"),
+    army("s319", "spartan", "Spartan", null)
+  ];
+  var TNT_FLEET_UNITS = [
+    fleet("s211", "fireShip", "Fire Ship", "flamethrower"),
+    fleet("s216", "steamRam", "Steam Ram", "steamboat"),
+    fleet("s210", "ramShip", "Ram Ship", "ram"),
+    fleet("s213", "ballistaShip", "Ballista Ship", "ballista"),
+    fleet("s214", "catapultShip", "Catapult Ship", "catapult"),
+    fleet("s215", "mortarShip", "Mortar Ship", "mortar"),
+    fleet("s217", "rocketShip", "Rocket Ship", "rocketship"),
+    fleet("s212", "divingBoat", "Diving Boat", "submarine"),
+    fleet("s218", "paddleSpeedboat", "Paddle Speedboat", "paddlespeedship"),
+    fleet("s219", "balloonCarrier", "Balloon Carrier", "ballooncarrier"),
+    fleet("s220", "tender", "Tender", "tender")
+  ];
 
   // src/modules/resourceOverview/groupOrder.js
   function applyGroupOrder(defaultKeys, saved) {
@@ -2790,7 +2780,7 @@
   }
 
   // src/modules/resourceOverview/tableBuilder.js
-  var RESOURCE_GROUPS = ["cityInfo", "resources", "military", "army", "fleet", "mines"];
+  var RESOURCE_GROUPS = ["cityInfo", "resources", "military", "mines"];
   var GROUP_TH_STYLE = "background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;";
   var groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
   tnt.tableBuilder = {
@@ -2799,6 +2789,8 @@
         return this.buildResourceTable();
       } else if (type === "buildings") {
         return this.buildBuildingTable();
+      } else if (type === "army" || type === "navy") {
+        return this.buildMilitaryTable(type);
       }
       return "";
     },
@@ -2823,8 +2815,6 @@
       let militarySpan = 0;
       if (settings.showMilitaryUnits) militarySpan++;
       if (settings.showNavy) militarySpan++;
-      const armyCols = settings.showArmy ? tnt.dataCollector.getMilitaryColumns("army") : [];
-      const fleetCols = settings.showFleet ? tnt.dataCollector.getMilitaryColumns("fleet") : [];
       const minesSpan = settings.showMines ? 2 : 0;
       let html = '<table id="tnt_resources_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>';
       const seg = (fn) => {
@@ -2843,8 +2833,6 @@
         cityInfo: groupTh("cityInfo", cityColspan, "City Info"),
         resources: resourcesSpan > 0 ? groupTh("resources", resourcesSpan, "Resources") : "",
         military: militarySpan > 0 ? groupTh("military", militarySpan, "Military") : "",
-        army: armyCols.length > 0 ? groupTh("army", armyCols.length, "Army") : "",
-        fleet: fleetCols.length > 0 ? groupTh("fleet", fleetCols.length, "Navy") : "",
         mines: minesSpan > 0 ? groupTh("mines", minesSpan, "Mines") : ""
       });
       html += "</tr>";
@@ -2899,17 +2887,6 @@
           html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
           html += '<span class="tnt_tooltip_target" data-resource="navy">' + tnt.dataCollector.getIcon("navy") + "</span></th>";
         }
-      });
-      const unitTh = (u) => '<th class="tnt_center" title="' + u.name + '" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">' + (u.icon ? '<img class="tnt_resource_icon" title="' + u.name + '" alt="' + u.name + '" src="' + u.icon + '" style="height:20px;width:auto;">' : '<span title="' + u.name + '">' + u.name.slice(0, 2) + "</span>") + "</th>";
-      hp.army = seg(() => {
-        armyCols.forEach((u) => {
-          html += unitTh(u);
-        });
-      });
-      hp.fleet = seg(() => {
-        fleetCols.forEach((u) => {
-          html += unitTh(u);
-        });
       });
       hp.mines = seg(() => {
         if (settings.showMines) html += '<th class="tnt_center" title="Wood mine level" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">' + tnt.dataCollector.getIcon(0) + "</th>";
@@ -2992,21 +2969,6 @@
             html += `<td class="tnt_navy" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${navyDisplay}</td>`;
           }
         });
-        const unitCell = (kind, u) => {
-          const known = city[kind] !== null && city[kind] !== void 0;
-          const n = known ? city[kind][u.code] || 0 : null;
-          return `<td class="tnt_unit tnt_${kind}_${u.key}" title="${u.name}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${n ? n.toLocaleString() : "-"}</td>`;
-        };
-        p.army = seg(() => {
-          armyCols.forEach((u) => {
-            html += unitCell("army", u);
-          });
-        });
-        p.fleet = seg(() => {
-          fleetCols.forEach((u) => {
-            html += unitCell("fleet", u);
-          });
-        });
         p.mines = seg(() => {
           if (settings.showMines) {
             const isl = tnt.dataCollector.islandOfCity(cityId);
@@ -3059,20 +3021,6 @@
           html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totalNavy}</td>`;
         }
       });
-      const unitTotal = (kind, u) => {
-        const n = totals[kind][u.code] || 0;
-        return `<td class="tnt_total" title="${u.name}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${n ? n.toLocaleString() : "-"}</td>`;
-      };
-      tp.army = seg(() => {
-        armyCols.forEach((u) => {
-          html += unitTotal("army", u);
-        });
-      });
-      tp.fleet = seg(() => {
-        fleetCols.forEach((u) => {
-          html += unitTotal("fleet", u);
-        });
-      });
       tp.mines = seg(() => {
         if (settings.showMines) {
           html += '<td style="padding:4px;border:1px solid #000;background-color:#faeac6;"></td><td style="padding:4px;border:1px solid #000;background-color:#faeac6;"></td>';
@@ -3082,6 +3030,60 @@
       html += "</tr>";
       html += "</tbody></table>";
       return html;
+    },
+    // Army / Navy tables: one row per city, one column per unit or ship type (icon in the header), a Total row.
+    // Counts come from the "Troops in the town" reply; "-" means none or not seen yet.
+    buildMilitaryTable(type) {
+      const settings = tnt.settings.getResourceDisplaySettings();
+      if (type === "army" ? !settings.showArmy : !settings.showFleet) return "";
+      const kind = type === "army" ? "army" : "fleet";
+      const defs = kind === "army" ? TNT_ARMY_UNITS : TNT_FLEET_UNITS;
+      const cities = tnt.data.storage.city || {};
+      const sortedCityIds = tnt.dataCollector.sortCities();
+      const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+      if (sortedCityIds.length === 0) return "<div>No city data available</div>";
+      const th = "padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;";
+      const label = kind === "army" ? "Army" : "Navy";
+      let html = `<table id="tnt_${type}_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>`;
+      html += '<tr class="tnt_category_header"><th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th>';
+      html += `<th colspan="${defs.length + 1}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th></tr>`;
+      html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">City</div></th>';
+      defs.forEach((u) => {
+        html += `<th class="tnt_center" title="${u.name}" style="${th}">` + (u.icon ? `<img class="tnt_resource_icon" title="${u.name}" alt="${u.name}" src="${u.icon}" style="height:20px;width:auto;">` : `<span title="${u.name}">${u.name.slice(0, 2)}</span>`) + "</th>";
+      });
+      html += `<th class="tnt_center" title="All ${label.toLowerCase()} units" style="${th}">&Sigma;</th></tr>`;
+      const num4 = (n) => n ? n.toLocaleString() : "-";
+      const totals = tnt.dataCollector.calculateTotals()[kind];
+      sortedCityIds.forEach((cityId) => {
+        const city = cities[cityId];
+        if (!city) return;
+        const isCurrentCity = cityId == currentCityId;
+        const progressClass = this.getProgressClass(cityId, isCurrentCity, city.hasConstruction, tnt.citySwitcher.isActive && tnt.citySwitcher.visitedCities.includes(cityId));
+        html += `<tr data-city-id="${cityId}"${isCurrentCity ? ' class="tnt_selected"' : ""}>`;
+        html += `<td class="tnt_city tnt_left${progressClass}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${tnt.dataCollector.getIcon(city.producedTradegood)} ${tnt.get.city.name(cityId)}</a></td>`;
+        const known = city[kind] !== null && city[kind] !== void 0;
+        let sum = 0;
+        defs.forEach((u) => {
+          const n = known ? city[kind][u.code] || 0 : 0;
+          sum += n;
+          html += `<td class="tnt_unit tnt_${kind}_${u.key}" title="${u.name}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${known ? num4(n) : "-"}</td>`;
+        });
+        html += `<td class="tnt_unit tnt_${kind}_sum" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num4(sum) : "-"}</td></tr>`;
+      });
+      html += '<tr><td class="tnt_total" style="padding:4px;text-align:left;border:1px solid #000;background-color:#faeac6;font-weight:bold;">Total</td>';
+      let all = 0;
+      defs.forEach((u) => {
+        const n = totals[u.code] || 0;
+        all += n;
+        html += `<td class="tnt_total" title="${u.name}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num4(n)}</td>`;
+      });
+      html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num4(all)}</td></tr></tbody></table>`;
+      return html;
+    },
+    // Fill the Army and Navy panels next to the resources and buildings tables (an empty string when switched off).
+    fillMilitaryTables() {
+      $("#tnt_info_army_content").html(this.buildTable("army"));
+      $("#tnt_info_navy_content").html(this.buildTable("navy"));
     },
     buildBuildingTable() {
       const cities = tnt.data.storage.city || {};
@@ -3401,6 +3403,7 @@
         $("#tnt_info_resources_content").html(resourceTable);
         const buildingTable = tnt.tableBuilder.buildTable("buildings");
         $("#tnt_info_buildings_content").html(buildingTable);
+        tnt.tableBuilder.fillMilitaryTables();
       }
     },
     restoreNormalVisualState() {
@@ -3410,6 +3413,7 @@
         $("#tnt_info_resources_content").html(resourceTable);
         const buildingTable = tnt.tableBuilder.buildTable("buildings");
         $("#tnt_info_buildings_content").html(buildingTable);
+        tnt.tableBuilder.fillMilitaryTables();
         tnt.tableBuilder.attachEventHandlers();
       }
     },
@@ -4165,7 +4169,9 @@ body[data-tnt] .tntLvl:hover {
 
 /* TNT table styles with higher specificity - override Ikariam's .table01 styles */
 body[data-tnt] #tnt_info_resources #tnt_resources_table,
-body[data-tnt] #tnt_info_buildings_content #tnt_buildings_table {
+body[data-tnt] #tnt_info_buildings_content #tnt_buildings_table,
+body[data-tnt] #tnt_info_army_content #tnt_army_table,
+body[data-tnt] #tnt_info_navy_content #tnt_navy_table {
     border-collapse: collapse;
     font: 12px Arial, Helvetica, sans-serif;
     background-color: #fdf7dd !important;
@@ -4174,7 +4180,9 @@ body[data-tnt] #tnt_info_buildings_content #tnt_buildings_table {
 
 /* Category header cells - CLEAN and SIMPLE with no internal elements */
 body[data-tnt] #tnt_info_resources #tnt_resources_table th.tnt_category_header,
-body[data-tnt] #tnt_info_buildings_content #tnt_buildings_table th.tnt_category_header {
+body[data-tnt] #tnt_info_buildings_content #tnt_buildings_table th.tnt_category_header,
+body[data-tnt] #tnt_info_army_content #tnt_army_table th.tnt_category_header,
+body[data-tnt] #tnt_info_navy_content #tnt_navy_table th.tnt_category_header {
     height: 25px !important;
     max-height: 25px !important;
     min-height: 25px !important;
@@ -4474,7 +4482,9 @@ body[data-tnt] .tnt_progress_visited {
 
 /* Ensure progress indicators work with selected state */
 /* body[data-tnt] #tnt_info_resources .tnt_selected .tnt_progress_visited,
-body[data-tnt] #tnt_info_buildings_content .tnt_selected .tnt_progress_visited {
+body[data-tnt] #tnt_info_buildings_content .tnt_selected .tnt_progress_visited,
+body[data-tnt] #tnt_info_army_content .tnt_selected .tnt_progress_visited,
+body[data-tnt] #tnt_info_navy_content .tnt_selected .tnt_progress_visited {
     background-color: #90EE9050 !important;
     border-left: 2px solid #32CD32 !important;
 } */
@@ -4499,12 +4509,16 @@ body[data-tnt] .tnt_storage_min {
 }
 
 body[data-tnt] #tnt_info_resources .tnt_storage_min,
-body[data-tnt] #tnt_info_buildings_content .tnt_storage_min {
+body[data-tnt] #tnt_info_buildings_content .tnt_storage_min,
+body[data-tnt] #tnt_info_army_content .tnt_storage_min,
+body[data-tnt] #tnt_info_navy_content .tnt_storage_min {
     background-color: #ffaaaa !important;
 }
 
 body[data-tnt] #tnt_info_resources .tnt_selected .tnt_storage_min,
-body[data-tnt] #tnt_info_buildings_content .tnt_selected .tnt_storage_min {
+body[data-tnt] #tnt_info_buildings_content .tnt_selected .tnt_storage_min,
+body[data-tnt] #tnt_info_army_content .tnt_selected .tnt_storage_min,
+body[data-tnt] #tnt_info_navy_content .tnt_selected .tnt_storage_min {
     background-color: #ffaaaa !important;
 }
 
@@ -4519,30 +4533,40 @@ body[data-tnt] .tnt_category_spacer {
 
 /* Current city highlighting with 2px selection border matching theme */
 body[data-tnt] #tnt_info_resources .tnt_selected,
-body[data-tnt] #tnt_info_buildings_content .tnt_selected {
+body[data-tnt] #tnt_info_buildings_content .tnt_selected,
+body[data-tnt] #tnt_info_army_content .tnt_selected,
+body[data-tnt] #tnt_info_navy_content .tnt_selected {
     border: 2px solid #000000 !important;
 }
 
 body[data-tnt] #tnt_info_resources .tnt_selected td,
-body[data-tnt] #tnt_info_buildings_content .tnt_selected td {
+body[data-tnt] #tnt_info_buildings_content .tnt_selected td,
+body[data-tnt] #tnt_info_army_content .tnt_selected td,
+body[data-tnt] #tnt_info_navy_content .tnt_selected td {
     border-top: 2px solid #000000 !important;
     border-bottom: 2px solid #000000 !important;
     /* color: #000 !important; */
 }
 
 body[data-tnt] #tnt_info_resources .tnt_selected td:first-child,
-body[data-tnt] #tnt_info_buildings_content .tnt_selected td:first-child {
+body[data-tnt] #tnt_info_buildings_content .tnt_selected td:first-child,
+body[data-tnt] #tnt_info_army_content .tnt_selected td:first-child,
+body[data-tnt] #tnt_info_navy_content .tnt_selected td:first-child {
     border-left: 2px solid #000000 !important;
 }
 
 body[data-tnt] #tnt_info_resources .tnt_selected td:last-child,
-body[data-tnt] #tnt_info_buildings_content .tnt_selected td:last-child {
+body[data-tnt] #tnt_info_buildings_content .tnt_selected td:last-child,
+body[data-tnt] #tnt_info_army_content .tnt_selected td:last-child,
+body[data-tnt] #tnt_info_navy_content .tnt_selected td:last-child {
     border-right: 2px solid #000000 !important;
 }
 
 /* Make tradegood production more visible with dark grey text color */
 body[data-tnt] #tnt_info_resources .tnt_bold,
-body[data-tnt] #tnt_info_buildings_content .tnt_bold {
+body[data-tnt] #tnt_info_buildings_content .tnt_bold,
+body[data-tnt] #tnt_info_army_content .tnt_bold,
+body[data-tnt] #tnt_info_navy_content .tnt_bold {
     color: #333333 !important;
     font-weight: bold !important;
 }
@@ -4597,17 +4621,23 @@ body[data-tnt] #tnt_info_resources .tnt_city {
     text-align: left !important;
 }
 
-body[data-tnt] #tnt_info_buildings_content .tnt_city {
+body[data-tnt] #tnt_info_buildings_content .tnt_city,
+body[data-tnt] #tnt_info_army_content .tnt_city,
+body[data-tnt] #tnt_info_navy_content .tnt_city {
     text-align: left !important;
 }
 
-body[data-tnt] #tnt_info_buildings_content .tnt_building_level {
+body[data-tnt] #tnt_info_buildings_content .tnt_building_level,
+body[data-tnt] #tnt_info_army_content .tnt_building_level,
+body[data-tnt] #tnt_info_navy_content .tnt_building_level {
     text-align: center !important;
 }
 
 /* Override Ikariam's container table styles specifically for our TNT tables */
 body[data-tnt] #container body #tnt_info_resources #tnt_resources_table,
-body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table {
+body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table,
+body[data-tnt] #container body #tnt_info_army_content #tnt_army_table,
+body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table {
     border: none !important;
     margin: 0px !important;
     background-color: #fdf7dd !important;
@@ -4617,7 +4647,9 @@ body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table 
 }
 
 body[data-tnt] #container body #tnt_info_resources #tnt_resources_table td,
-body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table td {
+body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table td,
+body[data-tnt] #container body #tnt_info_army_content #tnt_army_table td,
+body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table td {
     text-align: center !important;
     vertical-align: middle !important;
     padding: 4px !important;
@@ -4625,7 +4657,9 @@ body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table 
 }
 
 body[data-tnt] #container body #tnt_info_resources #tnt_resources_table th,
-body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table th {
+body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table th,
+body[data-tnt] #container body #tnt_info_army_content #tnt_army_table th,
+body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
     background-color: #faeac6 !important;
     text-align: center !important;
     height: auto !important;

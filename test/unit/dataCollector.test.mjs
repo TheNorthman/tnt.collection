@@ -130,11 +130,10 @@ const troopTable = (kind, codes, cells) => `<table class="table01 center militar
 const troopsHtml = `<div id="tabUnits"><div class="contentBox01h">${troopTable('army', ['s315', 's301'], ['4', '14'])}</div></div>`
   + `<div id="tabShips"><div class="contentBox01h">${troopTable('fleet', ['s211', 's210'], ['-', '1'])}</div></div>`;
 
-test('per unit counts: stored per city from the troops reply, kept when unseen, summed in totals, columns only for owned types', () => {
+test('per unit counts: stored per city from the troops reply, kept when unseen, summed in totals, totals summed', () => {
   observe([['updateGlobalData', { headerData: header(1, 300), backgroundData: bg(1) }], ['changeView', ['city', '', []]]]);
   tnt.dataCollector.update();
   assert.equal(tnt.data.storage.city[1].army, null);
-  assert.deepEqual(tnt.dataCollector.getMilitaryColumns('army'), []);
   observe([['updateGlobalData', { headerData: header(1, 300) }], ['changeView', ['cityMilitary', troopsHtml, []]],
     ['updateTemplateData', { js_GarrisonLand: { text: 18 }, js_GarrisonSea: { text: 1 } }]]);
   tnt.dataCollector.update();
@@ -145,6 +144,4 @@ test('per unit counts: stored per city from the troops reply, kept when unseen, 
   tnt.dataCollector.update();
   assert.deepEqual(tnt.data.storage.city[1].army, { s315: 4, s301: 14 });
   assert.deepEqual(tnt.dataCollector.calculateTotals().army, { s315: 4, s301: 14 });
-  assert.deepEqual(tnt.dataCollector.getMilitaryColumns('army').map(u => u.key), ['spearman', 'slinger']);   // game order, only owned types
-  assert.deepEqual(tnt.dataCollector.getMilitaryColumns('fleet').map(u => u.key), ['ramShip']);   // fire ship count 0: no column
 });

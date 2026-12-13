@@ -91,8 +91,8 @@ tnt.ui.buildOptionsHtml = function () {
                         ${this.createCheckbox('tntCityShowResourcesSulfur', 'Show Sulfur', resourceSettings.showSulfur)}
                         ${this.createCheckbox('tntCityShowMilitaryUnits', 'Show military units', resourceSettings.showMilitaryUnits)}
                         ${this.createCheckbox('tntCityShowNavy', 'Show navy', resourceSettings.showNavy)}
-                        ${this.createCheckbox('tntCityShowArmy', 'Show army per unit type', resourceSettings.showArmy)}
-                        ${this.createCheckbox('tntCityShowFleet', 'Show navy per ship type', resourceSettings.showFleet)}
+                        ${this.createCheckbox('tntCityShowArmy', 'Show Army table (per unit type)', resourceSettings.showArmy)}
+                        ${this.createCheckbox('tntCityShowFleet', 'Show Navy table (per ship type)', resourceSettings.showFleet)}
                         ${this.createCheckbox('tntCityShowMines', 'Show mines', resourceSettings.showMines)}
                     </div>
                 </div>
