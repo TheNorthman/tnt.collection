@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.2-dev.2
+// @version      3.0.2-dev.3
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3010,22 +3010,39 @@
     $(".tnt_view_btn").off("click").on("click", function() {
       tnt.events.showView($(this).data("view"));
     });
+    $(".tnt_view_btn").off("mouseenter.tntPreview mouseleave.tntPreview").on("mouseenter.tntPreview", function() {
+      const v = $(this).data("view");
+      if ($(`#tnt_info_${v}_content`).html() === "") return;
+      tnt.events._preview = true;
+      tnt.events.showViewQuiet(v);
+      tnt.events.alignControls();
+    }).on("mouseleave.tntPreview", function() {
+      tnt.events._preview = false;
+      tnt.events.showViewQuiet(tnt.settings.get("activeView", "resources"));
+      tnt.events.syncViewButtons();
+    });
     tnt.events.syncViewButtons();
     $(".tnt_refresh_btn").off("click").on("click", function() {
       tnt.citySwitcher.start();
     });
   };
   tnt.events.showView = function(view) {
+    tnt.settings.set("activeView", view);
     ["resources", "buildings", "army", "navy"].forEach((v) => $(`#tnt_info_${v}_content`).toggle(v === view));
     tnt.events.syncViewButtons();
   };
   tnt.events.syncViewButtons = function() {
     const views = ["resources", "buildings", "army", "navy"];
+    const saved = tnt.settings.get("activeView", "resources");
+    if (!tnt.events._preview && views.includes(saved) && $(`#tnt_info_${saved}_content`).html() !== "" && $(`#tnt_info_${saved}_content`).css("display") === "none") {
+      tnt.events.showViewQuiet(saved);
+    }
     let current = views.find((v) => $(`#tnt_info_${v}_content`).css("display") !== "none") || "resources";
     if ($(`#tnt_info_${current}_content`).html() === "") {
       current = "resources";
       tnt.events.showViewQuiet(current);
     }
+    if (tnt.events._preview) current = saved;
     views.forEach((v) => {
       const empty = v !== "resources" && $(`#tnt_info_${v}_content`).html() === "";
       $(`.tnt_view_${v}`).toggle(!empty).toggleClass("active", v === current);

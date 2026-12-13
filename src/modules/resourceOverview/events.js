@@ -46,6 +46,20 @@ tnt.events.attachButtonEvents = function () {
         $('.tnt_view_btn').off('click').on('click', function () {
             tnt.events.showView($(this).data('view'));
         });
+        // Quick view: hovering a button shows that table, leaving it goes back to the chosen (saved) one
+        $('.tnt_view_btn').off('mouseenter.tntPreview mouseleave.tntPreview')
+            .on('mouseenter.tntPreview', function () {
+                const v = $(this).data('view');
+                if ($(`#tnt_info_${v}_content`).html() === '') return;
+                tnt.events._preview = true;
+                tnt.events.showViewQuiet(v);
+                tnt.events.alignControls();
+            })
+            .on('mouseleave.tntPreview', function () {
+                tnt.events._preview = false;
+                tnt.events.showViewQuiet(tnt.settings.get('activeView', 'resources'));
+                tnt.events.syncViewButtons();
+            });
         tnt.events.syncViewButtons();
 
         // Attach event handlers for refresh button. citySwitcher.start() will handle the refresh logic
@@ -56,6 +70,7 @@ tnt.events.attachButtonEvents = function () {
 
 // Show one of the tables (resources, buildings, army, navy) and mark its button.
 tnt.events.showView = function (view) {
+    tnt.settings.set('activeView', view); // remembered over page reloads
     ['resources', 'buildings', 'army', 'navy'].forEach(v => $(`#tnt_info_${v}_content`).toggle(v === view));
     tnt.events.syncViewButtons();
 };
@@ -63,9 +78,15 @@ tnt.events.showView = function (view) {
 // Mark the button of the visible table; a table that is switched off (empty panel) loses its button.
 tnt.events.syncViewButtons = function () {
     const views = ['resources', 'buildings', 'army', 'navy'];
+    // restore the saved table (after a reload or when its content arrives later), unless a hover quick view is showing
+    const saved = tnt.settings.get('activeView', 'resources');
+    if (!tnt.events._preview && views.includes(saved) && $(`#tnt_info_${saved}_content`).html() !== '' && $(`#tnt_info_${saved}_content`).css('display') === 'none') {
+        tnt.events.showViewQuiet(saved);
+    }
     // own display value, not :visible: a minimized panel hides every table but the chosen one must stay chosen
     let current = views.find(v => $(`#tnt_info_${v}_content`).css('display') !== 'none') || 'resources';
     if ($(`#tnt_info_${current}_content`).html() === '') { current = 'resources'; tnt.events.showViewQuiet(current); }
+    if (tnt.events._preview) current = saved; // the button mark follows the chosen table, not the quick view
     views.forEach(v => {
         const empty = v !== 'resources' && $(`#tnt_info_${v}_content`).html() === '';
         $(`.tnt_view_${v}`).toggle(!empty).toggleClass('active', v === current);
