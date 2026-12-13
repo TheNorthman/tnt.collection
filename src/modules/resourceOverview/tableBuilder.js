@@ -308,7 +308,7 @@ tnt.tableBuilder = {
         html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">City</div></th>';
         defs.forEach(u => {
             html += `<th class="tnt_center" title="${u.name}" style="${th}">`
-                + (u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" title="${u.name}" alt="${u.name}" src="${u.icon}">` : `<span title="${u.name}">${u.name.slice(0, 2)}</span>`) + '</th>';
+                + (u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" title="${u.name}" alt="${u.name}" src="${u.icon}">` : u.sprite ? `<span class="tnt_unit_sprite" title="${u.name}" style="display:inline-block;vertical-align:middle;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;"></span>` : `<span title="${u.name}">${u.name.slice(0, 2)}</span>`) + '</th>';
         });
         html += `<th class="tnt_center" title="All ${label.toLowerCase()} units" style="${th}">&Sigma;</th></tr>`;
         const num = (n) => (n ? n.toLocaleString() : '-');

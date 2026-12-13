@@ -1,7 +1,7 @@
 // units.js: land units and ships of Ikariam, keyed by the game's own class code (army s3xx, fleet s2xx).
 // The codes come from the "Troops in the town" reply (div class="army s303" / "fleet s211"); the icons are the game's own
-// images (taken from the game's CSS, #slider_<name> rules). Spartan has no icon in that CSS: `icon: null` shows a text label.
-const army = (code, key, name, file) => ({ code, key, name, kind: 'army', icon: file ? `/cdn/all/both/characters/military/x60_y60/y60_${file}_faceright.png` : null });
+// images (taken from the game's CSS, #slider_<name> rules). Spartan has no x60 icon: it uses a tile of the unit sprite strip (`sprite`, normal top row, x -612 as in .army_small.s319).
+const army = (code, key, name, file) => ({ code, key, name, kind: 'army', icon: file ? `/cdn/all/both/characters/military/x60_y60/y60_${file}_faceright.png` : null, sprite: null });
 const fleet = (code, key, name, file) => ({ code, key, name, kind: 'fleet', icon: `/cdn/all/both/characters/fleet/60x60/ship_${file}_faceright.png` });
 
 export const TNT_ARMY_UNITS = [
@@ -19,7 +19,7 @@ export const TNT_ARMY_UNITS = [
     army('s309', 'bombardier', 'Balloon-Bombardier', 'bombardier'),
     army('s310', 'cook', 'Cook', 'cook'),
     army('s311', 'medic', 'Doctor', 'medic'),
-    army('s319', 'spartan', 'Spartan', null)
+    { ...army('s319', 'spartan', 'Spartan', null), sprite: { url: '/cdn/all/both/characters/military/unitsprites_x34_y35_enhanced.png', x: -612, y: 0, w: 34, h: 35 } }
 ];
 
 export const TNT_FLEET_UNITS = [

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.1-dev.2
+// @version      3.0.1-dev.3
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2846,7 +2846,7 @@
   };
 
   // src/ikariam/static/units.js
-  var army = (code, key, name, file) => ({ code, key, name, kind: "army", icon: file ? `/cdn/all/both/characters/military/x60_y60/y60_${file}_faceright.png` : null });
+  var army = (code, key, name, file) => ({ code, key, name, kind: "army", icon: file ? `/cdn/all/both/characters/military/x60_y60/y60_${file}_faceright.png` : null, sprite: null });
   var fleet = (code, key, name, file) => ({ code, key, name, kind: "fleet", icon: `/cdn/all/both/characters/fleet/60x60/ship_${file}_faceright.png` });
   var TNT_ARMY_UNITS = [
     army("s303", "hoplite", "Hoplite", "phalanx"),
@@ -2863,7 +2863,7 @@
     army("s309", "bombardier", "Balloon-Bombardier", "bombardier"),
     army("s310", "cook", "Cook", "cook"),
     army("s311", "medic", "Doctor", "medic"),
-    army("s319", "spartan", "Spartan", null)
+    { ...army("s319", "spartan", "Spartan", null), sprite: { url: "/cdn/all/both/characters/military/unitsprites_x34_y35_enhanced.png", x: -612, y: 0, w: 34, h: 35 } }
   ];
   var TNT_FLEET_UNITS = [
     fleet("s211", "fireShip", "Fire Ship", "flamethrower"),
@@ -3175,7 +3175,7 @@
       html += `<th colspan="${defs.length + 1}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th></tr>`;
       html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">City</div></th>';
       defs.forEach((u) => {
-        html += `<th class="tnt_center" title="${u.name}" style="${th}">` + (u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" title="${u.name}" alt="${u.name}" src="${u.icon}">` : `<span title="${u.name}">${u.name.slice(0, 2)}</span>`) + "</th>";
+        html += `<th class="tnt_center" title="${u.name}" style="${th}">` + (u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" title="${u.name}" alt="${u.name}" src="${u.icon}">` : u.sprite ? `<span class="tnt_unit_sprite" title="${u.name}" style="display:inline-block;vertical-align:middle;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;"></span>` : `<span title="${u.name}">${u.name.slice(0, 2)}</span>`) + "</th>";
       });
       html += `<th class="tnt_center" title="All ${label.toLowerCase()} units" style="${th}">&Sigma;</th></tr>`;
       const num4 = (n) => n ? n.toLocaleString() : "-";
