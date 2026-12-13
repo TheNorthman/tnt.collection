@@ -44,6 +44,10 @@ Confirmed in the real game by Ronny, 2026-12-14 (dev.13). Status: **proven**.
 3. In place (dialog was open): on `ikariam:city.changed` for that city, drop the saved request and click the link as soon as it shows in the page and does not name another city (waits up to 10 s).
 4. After a reload: on `ikariam:ready`, if a saved request is under 30 s old and the page is in that city, click the link the same way. A request is used once; an old one is dropped.
 
+## Opening a mine screen from the Mines table
+
+Status: **unproven call** (built in dev.16, not yet confirmed in the real game). A click on a Wood or Luxury cell in the Mines columns opens the Saw Mill (view `resource`) or the luxury mine (view `tradegood`) of that city's island, using the call the island view's own mine link is believed to make: `?view=<resource|tradegood>&type=<same>&islandId=<id>&cityId=<city>` (the mine screen's hidden form carries `cityId`, `islandId`, `type`). The mine screen shows the current city's workers, so another city is switched to first, with the same pending-request mechanism as the building dialog (sessionStorage `tnt:pendingBuildingOpen`, 30 s, used once; reload and in-place paths). Window layout parameters may be needed when no dialog is open (as for buildings); if the plain call does nothing, record a real click on the island's Saw Mill link to get the exact call.
+
 ## Unit and ship icons
 
 Proven (Ronny confirmed the headers, 2026-12-13). Every land unit and ship icon is a tile in a game sprite strip, top row of the image: army `unitsprites_x34_y35_enhanced.png` (tiles 34x35), fleet `unitfleets_x34_y34_enhanced.png` (tiles 34x34). The x offset of a unit is taken from the game CSS (`.army_small` / `.fleet_small` with `.sNNN`); tiles are 36 px apart, the Spartan sits at x -612. Per unit counts come from the `changeView` HTML of the view `cityMilitary` (unit codes `s301` to `s319` army, `s210` to `s220` fleet). Definitions and offsets: `src/ikariam/static/units.js`.
