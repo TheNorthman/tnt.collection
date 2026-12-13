@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.12
+// @version      3.0.0-dev.13
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13,8 +13,8 @@
 // @grant        GM_setValue
 // @grant        GM_log
 // @grant        GM_xmlhttpRequest
-// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
-// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
+// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
+// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
 // @homepageURL  https://github.com/TheNorthman/tnt.collection
 // @supportURL   https://github.com/TheNorthman/tnt.collection/issues
 // ==/UserScript==
@@ -661,77 +661,86 @@
                 <span><b>sidebar</b>: ${sidebar || "-"}</span>
             </div>`;
     }
+    const dbg = tnt.settings.get("debug") || {};
+    const cb = (id, checked) => `<input id="${id}" type="checkbox" class="checkbox"${checked ? ' checked="checked"' : ""} />`;
+    const row = (id, checked, name, info, cls = "") => `<tr class="${cls}"><td>${cb(id, checked)}</td><td class="tntName">${name}</td><td class="tntInfo">${info}</td></tr>`;
+    const head = '<tr><th style="width:50px;">On</th><th style="width:230px;">Name</th><th>Description</th></tr>';
+    const box = (title, rows2) => `
+            <div class="contentBox01h" style="z-index:101;">
+                <h3 class="header">${title}</h3>
+                <div class="content"><table class="table01"><tbody>${head}${rows2}</tbody></table></div>
+                <div class="footer"></div>
+            </div>`;
+    const alt = (i) => i % 2 ? "alt" : "";
+    const rows = (list) => list.map((r, i) => row(r[0], r[1], r[2], r[3], alt(i))).join("");
+    const tabGeneral = box("General", rows([
+      ["tntAllRemovePremiumOffers", settings.removePremiumOffers, "Remove premium offers", "Hide the premium advertising"],
+      ["tntAllRemoveFooterNavigation", settings.removeFooterNavigation, "Remove footer navigation", "Hide the navigation bar at the bottom"],
+      ["tntAllChangeNavigationCoord", settings.changeNavigationCoord, "Number coord input", "Make the footer coordinate fields number inputs"],
+      ["tntCityRemoveFlyingShop", settings.removeFlyingShop, "Remove flying shop", "Hide the flying shop in the city view"],
+      ["tntIslandShowCityLvl", settings.showCityLvl, "Town levels on islands", "Show the town hall level of each town on the island"],
+      ["tntNotificationAdvisors", settings.notificationAdvisors, "Advisor notifications", "Show notifications from your advisors"],
+      ["tntNotificationSound", settings.notificationSound, "Notification sound", "Play a sound with advisor notifications"]
+    ]));
+    const tabCity = box("City overview panel", rows([
+      ["tntCityShowResources", resourceSettings.showResources, "Show resources", "The overview of all your cities"],
+      ["tntCityShowResourcesPorpulation", resourceSettings.showPopulation, "Population", "Show population"],
+      ["tntCityShowResourcesCitizens", resourceSettings.showCitizens, "Citizens", "Show citizens"],
+      ["tntCityShowResourcesWoods", resourceSettings.showWood, "Wood", "Show wood"],
+      ["tntCityShowResourcesWine", resourceSettings.showWine, "Wine", "Show wine"],
+      ["tntCityShowResourcesMarble", resourceSettings.showMarble, "Marble", "Show marble"],
+      ["tntCityShowResourcesCrystal", resourceSettings.showCrystal, "Crystal", "Show crystal"],
+      ["tntCityShowResourcesSulfur", resourceSettings.showSulfur, "Sulfur", "Show sulfur"],
+      ["tntCityShowMines", resourceSettings.showMines, "Mines", "Show mines"]
+    ])) + box("Military", rows([
+      ["tntCityShowMilitaryUnits", resourceSettings.showMilitaryUnits, "Military units", "Show military units"],
+      ["tntCityShowNavy", resourceSettings.showNavy, "Navy", "Show navy"],
+      ["tntCityShowArmy", resourceSettings.showArmy, "Army table", "Army per unit type"],
+      ["tntCityShowFleet", resourceSettings.showFleet, "Navy table", "Navy per ship type"]
+    ]));
+    const tabLayout = `
+            <div class="contentBox01h" style="z-index:101;">
+                <h3 class="header">Layout</h3>
+                <div class="content"><table class="table01"><tbody>${head}
+                    ${row("tntLayoutMaintain", layoutPrefs.maintainLayout, "Keep my layout", "Auto-save and restore the page layout")}
+                    <tr><td colspan="3">
+                        <div id="tntLayoutControls" style="${layoutPrefs.maintainLayout ? "" : "display:none;"}">
+                            <input id="tntLayoutCapture" type="button" class="button" value="Capture current layout" />
+                            <input id="tntLayoutReset" type="button" class="button" value="Reset saved layout" />
+                            ${layoutDataHtml}
+                        </div>
+                    </td></tr>
+                </tbody></table></div>
+                <div class="footer"></div>
+            </div>`;
+    const modRows = tnt.core.modules.list().map((m, i) => row("tntModule_" + m.id, m.enabled, m.name, m.description || "", alt(i))).join("");
+    const tabModules = box("Modules", modRows);
+    const lvl = (n, t) => `<option value="${n}"${dbg.level === n ? " selected" : ""}>${n} - ${t}</option>`;
+    const tabAbout = `
+            <div class="contentBox01h" style="z-index:101;">
+                <h3 class="header">About &amp; Debug</h3>
+                <div class="content"><table class="table01"><tbody>
+                    <tr><td class="tntName">Version</td><td colspan="2">TNT Collection ${tnt.version}</td></tr>
+                    <tr class="alt"><td class="tntName">Update</td><td colspan="2" id="tntUpdateLine">
+                        <a id="tntColUpgradeLink" href="" style="display:none;color:blue;">Version <span id="tntColVersion"></span> is available. Click here to update now!</a>
+                    </td></tr>
+                    ${row("tntDebugEnable", dbg.enable ?? true, "Debug logging", "Write TNT messages to the browser console")}
+                    <tr class="alt"><td></td><td class="tntName">Log level</td><td class="tntInfo"><select id="tntDebugLevel">${lvl(1, "Errors only")}${lvl(2, "Important")}${lvl(3, "Warnings")}${lvl(4, "Verbose")}</select></td></tr>
+                </tbody></table></div>
+                <div class="footer"></div>
+            </div>`;
+    const tabs = [["General", tabGeneral], ["City", tabCity], ["Layout", tabLayout], ["Modules", tabModules], ["About", tabAbout]];
     return `
-            <div id="tntUpdateLine" align="center" style="padding-bottom:5px;">
-                <a id="tntColUpgradeLink" href="" style="display:none;color:blue;font-size:12px;">
-                    Version <span id="tntColVersion"></span> is available. Click here to update now!
-                </a>
-            </div>
-            <div>
-                <div class="tnt_left" style="float:left;width:50%;">
-                    <legend>All:</legend>
-                    ${this.createCheckbox("tntAllRemovePremiumOffers", "Remove Premium Offers", settings.removePremiumOffers)}
-                    ${this.createCheckbox("tntAllRemoveFooterNavigation", "Remove footer navigation", settings.removeFooterNavigation)}
-                    ${this.createCheckbox("tntAllChangeNavigationCoord", "Make footer navigation coord input a number", settings.changeNavigationCoord)}
+            <div class="tntTitle"><span>TNT Collection Menu</span>
+                <a id="tntOptionsX" href="javascript:void(0);" class="tntX" title="Close">X</a></div>
+            <div class="tntBody">
+                <ul class="tabmenu">
+                    ${tabs.map((t, i) => `<li class="tab${i === 0 ? " selected" : ""}" data-tnt-tab="${i}"><b>${t[0]}</b></li>`).join("")}
+                </ul>
+                ${tabs.map((t, i) => `<div class="tntPane" data-tnt-pane="${i}"${i === 0 ? "" : ' style="display:none;"'}>${t[1]}</div>`).join("")}
+                <div class="centerButton" style="padding:8px 0;">
+                    <input id="tntOptionsClose" type="button" class="button" value="Save" />
                 </div>
-                <div class="tnt_left" style="float:left;width:50%;">
-                    <legend>Debug:</legend>
-                    ${this.createCheckbox("tntDebugEnable", "Enable debug logging", tnt.settings.get("debug")?.enable ?? true)}
-                    <label for="tntDebugLevel" style="font-size:11px;">Log level:</label>
-                    <select id="tntDebugLevel" style="font-size:11px;">
-                        <option value="1"${tnt.settings.get("debug")?.level === 1 ? " selected" : ""}>1 - Errors only</option>
-                        <option value="2"${tnt.settings.get("debug")?.level === 2 ? " selected" : ""}>2 - Important</option>
-                        <option value="3"${tnt.settings.get("debug")?.level === 3 ? " selected" : ""}>3 - Warnings</option>
-                        <option value="4"${tnt.settings.get("debug")?.level === 4 ? " selected" : ""}>4 - Verbose</option>
-                    </select>
-                </div>
-                <div class="tnt_left" style="float:left;width:50%;">
-                    <legend>Notifications:</legend>
-                    ${this.createCheckbox("tntNotificationAdvisors", "Show notifications from Advisors", settings.notificationAdvisors)}
-                    ${this.createCheckbox("tntNotificationSound", "Play sound with notifications from Advisors", settings.notificationSound)}
-                </div>
-                <div class="tnt_left" style="float:left;width:50%;">
-                    <legend>Islands:</legend>
-                    ${this.createCheckbox("tntIslandShowCityLvl", "Show Town Levels on Islands", settings.showCityLvl)}
-                </div>
-                <div class="tnt_left" style="float:left;width:50%;">
-                    <legend>City:</legend>
-                    ${this.createCheckbox("tntCityRemoveFlyingShop", "Remove flying shop", settings.removeFlyingShop)}
-                    ${this.createCheckbox("tntCityShowResources", "Show resources", resourceSettings.showResources)}
-                    <div class="tnt_left" style="padding-left:20px;">
-                        ${this.createCheckbox("tntCityShowResourcesPorpulation", "Show population", resourceSettings.showPopulation)}
-                        ${this.createCheckbox("tntCityShowResourcesCitizens", "Show citizens", resourceSettings.showCitizens)}
-                        ${this.createCheckbox("tntCityShowResourcesWoods", "Show wood", resourceSettings.showWood)}
-                        ${this.createCheckbox("tntCityShowResourcesWine", "Show Wine", resourceSettings.showWine)}
-                        ${this.createCheckbox("tntCityShowResourcesMarble", "Show Marble", resourceSettings.showMarble)}
-                        ${this.createCheckbox("tntCityShowResourcesCrystal", "Show Crystal", resourceSettings.showCrystal)}
-                        ${this.createCheckbox("tntCityShowResourcesSulfur", "Show Sulfur", resourceSettings.showSulfur)}
-                        ${this.createCheckbox("tntCityShowMilitaryUnits", "Show military units", resourceSettings.showMilitaryUnits)}
-                        ${this.createCheckbox("tntCityShowNavy", "Show navy", resourceSettings.showNavy)}
-                        ${this.createCheckbox("tntCityShowArmy", "Show Army table (per unit type)", resourceSettings.showArmy)}
-                        ${this.createCheckbox("tntCityShowFleet", "Show Navy table (per ship type)", resourceSettings.showFleet)}
-                        ${this.createCheckbox("tntCityShowMines", "Show mines", resourceSettings.showMines)}
-                    </div>
-                </div>
-                <div class="tnt_left" style="float:left;width:50%;">
-                    <legend>World Map:</legend>
-                </div>
-                <div class="tnt_left" style="float:left;width:50%;">
-                    <legend>Layout:</legend>
-                    ${this.createCheckbox("tntLayoutMaintain", "Auto-save and restore layout", layoutPrefs.maintainLayout)}
-                    <div id="tntLayoutControls" style="padding-left:20px;${layoutPrefs.maintainLayout ? "" : "display:none;"}">
-                        <button id="tntLayoutCapture" class="button" style="margin:2px 0;font-size:11px;">Capture current layout</button><br/>
-                        <button id="tntLayoutReset" class="button" style="margin:2px 0;font-size:11px;">Reset saved layout</button>
-                        ${layoutDataHtml}
-                    </div>
-                </div>
-            </div>
-            <div class="tnt_left" style="clear:both;float:left;width:100%;">
-                <legend>Modules:</legend>
-                ${tnt.core.modules.list().map((m) => this.createCheckbox("tntModule_" + m.id, m.name, m.enabled)).join("")}
-            </div>
-            <div align="center" style="clear:both;">
-                <input id="tntOptionsClose" type="button" class="button" value="Close and refresh" />
             </div>
         `;
   };
@@ -739,10 +748,18 @@
     return `<input id="${id}" type="checkbox"${checked ? ' checked="checked"' : ""} /> ${label}<br/>`;
   };
   tnt.events.attachOptionsEventHandlers = function() {
-    $("#tntOptionsLink").on("click", () => $("#tntOptions").slideToggle());
+    $("#tntOptionsLink").on("click", () => $("#tntOptions").fadeToggle(150));
     $("#tntOptionsClose").on("click", () => {
-      $("#tntOptions").slideToggle();
+      $("#tntOptions").hide();
       location.reload();
+    });
+    $("#tntOptionsX").on("click", () => $("#tntOptions").fadeOut(150));
+    $("#tntOptions .tabmenu .tab").on("click", function() {
+      const i = $(this).attr("data-tnt-tab");
+      $("#tntOptions .tabmenu .tab").removeClass("selected");
+      $(this).addClass("selected");
+      $("#tntOptions .tntPane").hide();
+      $(`#tntOptions .tntPane[data-tnt-pane="${i}"]`).show();
     });
     const settingHandlers = {
       "tntAllRemovePremiumOffers": "allRemovePremiumOffers",
@@ -4757,18 +4774,96 @@ body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
 }
 
 body[data-tnt] #tntOptions {
-    position: absolute;
-    top: 40px;
-    left: 380px;
-    width: 620px;
+    position: fixed;
+    top: 80px;
+    left: 50%;
+    margin-left: -350px;
+    width: 700px;
+    max-height: 80vh;
+    overflow-y: auto;
+    z-index: 100000001;
     border: 1px #755931 solid;
-    border-top: none;
     background-color: #FEE8C3;
-    padding: 10px 10px 0px 10px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
 }
 
-body[data-tnt] #tntOptions legend {
+body[data-tnt] #tntOptions .tntTitle {
+    position: relative;
+    text-align: center;
     font-weight: bold;
+    padding: 8px 30px;
+    background-color: #E7C680;
+    border-bottom: 1px #755931 solid;
+}
+
+body[data-tnt] #tntOptions .tntX {
+    position: absolute;
+    right: 6px;
+    top: 5px;
+    padding: 0 5px;
+    border: 1px #755931 solid;
+    background-color: #F8E7B3;
+    color: #542C0F;
+    font-size: 11px;
+    line-height: 16px;
+}
+
+body[data-tnt] #tntOptions .tntBody {
+    padding: 10px 14px 4px 14px;
+}
+
+body[data-tnt] #tntOptions ul.tabmenu {
+    display: flex;
+    margin: 0 0 -1px 0;
+    padding: 0;
+    list-style: none;
+    border-bottom: 3px solid #E4B873;
+}
+
+body[data-tnt] #tntOptions ul.tabmenu .tab {
+    flex: 1 1 0;
+    text-align: center;
+    cursor: pointer;
+    padding: 8px 4px;
+    margin: 0;
+    background: linear-gradient(#F8E7B3, #E4B873);
+    border: 1px solid transparent;
+    border-bottom: 0;
+    color: #542C0F;
+}
+
+body[data-tnt] #tntOptions ul.tabmenu .tab:hover,
+body[data-tnt] #tntOptions ul.tabmenu .tab.selected {
+    background: #FDF7DD;
+}
+
+body[data-tnt] #tntOptions ul.tabmenu .tab.selected {
+    border-radius: 6px 6px 0 0;
+}
+
+body[data-tnt] #tntOptions .contentBox01h {
+    margin: 0 0 8px 0;
+}
+
+body[data-tnt] #tntOptions .table01 {
+    width: 100%;
+}
+
+body[data-tnt] #tntOptions .table01 th {
+    text-align: left;
+}
+
+body[data-tnt] #tntOptions .table01 td.tntName {
+    text-align: left;
+    font-weight: bold;
+}
+
+body[data-tnt] #tntOptions .table01 tr.alt td {
+    background-color: #FDF7DD;
+}
+
+body[data-tnt] #tntOptions .centerButton {
+    text-align: center;
 }
 
 body[data-tnt] .tntHide,
