@@ -2,9 +2,19 @@
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-13
+
 ### Added
+- Army and Navy tables: the table buttons now show separate Army and Navy tables with the detailed list of land units and ships per city, one column per unit or ship type with the game's own icons in the headers, a sum column and a total row. Read from the "Troops in the town" reply. Options: "Show Army table" and "Show Navy table".
+- Four table buttons (resources, buildings, army, navy) in the City cell of the panel, next to the minimize and city switcher buttons.
+- Minimized panel: hovering a City cell expands all tables until the mouse leaves, and the minimized state is remembered across page reloads.
 - City order: a new Cities tab in the options lets you arrange your own cities (arrows or drag) and switch on "Use my city order". TNT's tables and every game list that shows only your cities (city dropdown, palace, finances, port, transport targets and similar) then follow it. The order is stored per account; new cities go last, removed ones are ignored.
-- Army and Navy tables: the toggle button now also shows the detailed list of land units and ships per city, one column per unit or ship type with the game's own icons in the headers, a sum column and a total row. Read from the "Troops in the town" reply. Options: "Show Army table" and "Show Navy table".
+- "Remove premium offers" now also hides the premium banner.
+
+### Changed
+- The options dialog opens as a compact native game window with four tabs (General, City, Island, World), collapsible sections, two columns and "?" help tooltips; it refits to its content.
+- Buildings table: a building that is being upgraded is shown in the upgrading colour even when it is at max level.
+- Panel layout: City header text and button block no longer overlap; Army and Navy icons share the building icon height.
 
 ## [3.0.0] - 2026-12-07
 

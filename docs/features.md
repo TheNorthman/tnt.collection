@@ -1,4 +1,4 @@
-# TNT Collection 3.0.0: features
+# TNT Collection 3.0.1: features
 
 TNT Collection adds an overview of all your cities to Ikariam and removes some clutter. Everything is switched on or off in **TNT Options** (the link in the top bar, next to the server time). **Close and refresh** applies the changes.
 
@@ -47,7 +47,7 @@ The tour switches through your cities with the game's own city-change request, w
 
 ## Your data
 
-The script keeps its data in your browser only (localStorage). Nothing is sent anywhere. Version 3.0.0 stores settings and city data under separate keys (`tnt:core`, `tnt:settings`, `tnt:ikariam`). Your old `tnt_storage` data is left untouched (and copied to `tnt_storage.bak`), so downgrading to 2.x still works.
+The script keeps its data in your browser only (localStorage). Nothing is sent anywhere. Version 3.0.0 and later store settings and city data under separate keys (`tnt:core`, `tnt:settings`, `tnt:ikariam`). Your old `tnt_storage` data is left untouched (and copied to `tnt_storage.bak`), so downgrading to 2.x still works.
 
 ## Known limitations
 
