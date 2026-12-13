@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.14
+// @version      3.0.0-dev.15
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -732,7 +732,7 @@
                 </tbody></table></div>
                 <div class="footer"></div>
             </div>`;
-    const tabs = [["General", tabGeneral], ["City", tabCity], ["Layout", tabLayout], ["Modules", tabModules], ["About", tabAbout]];
+    const tabs = [["General", tabGeneral + tabLayout], ["City", tabCity], ["Modules", tabModules], ["About", tabAbout]];
     return `
             <div id="mainview">
               <div id="tntOptionsView">
@@ -816,13 +816,13 @@
       tnt.utils.applyLayoutDirectly();
       tnt.settings.setLayoutPrefs(layoutPrefs);
       tnt.core.debug.log("[TNT] Layout captured", 2);
-      tnt.ui.openOptions(2);
+      tnt.ui.openOptions(0);
     });
     $("#tntLayoutReset").on("click", () => {
       tnt.settings.clearLayoutPrefs();
       $("#tntLayoutMaintain").prop("checked", false);
       tnt.core.debug.log("[TNT] Layout reset", 2);
-      tnt.ui.openOptions(2);
+      tnt.ui.openOptions(0);
     });
   };
 
