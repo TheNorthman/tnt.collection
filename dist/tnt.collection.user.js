@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.2-dev.16
+// @version      3.0.2-dev.17
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3475,8 +3475,8 @@
             const isl = tnt.dataCollector.islandOfCity(cityId);
             const lvl = (v) => v !== null && v !== void 0 ? v : "-";
             const luxIcon = isl && isl.tradegoodType >= 1 && isl.tradegoodType <= 4 ? tnt.dataCollector.getIcon(isl.tradegoodType) : "";
-            html += `<td class="tnt_mine_wood tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="cell" data-mine="wood" data-city-id="${cityId}" data-island-id="${isl?.id ?? ""}" style="cursor:pointer;padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${lvl(isl?.woodLevel)}</td>`;
-            html += `<td class="tnt_mine_luxury tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="cell" data-mine="luxury" data-city-id="${cityId}" data-island-id="${isl?.id ?? ""}" style="cursor:pointer;padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${luxIcon}${lvl(isl?.tradegoodLevel)}</td>`;
+            html += `<td class="tnt_mine_wood tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="cell" data-mine="wood" data-city-id="${cityId}" data-island-id="${isl?.islandId ?? ""}" style="cursor:pointer;padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${lvl(isl?.woodLevel)}</td>`;
+            html += `<td class="tnt_mine_luxury tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="cell" data-mine="luxury" data-city-id="${cityId}" data-island-id="${isl?.islandId ?? ""}" style="cursor:pointer;padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${luxIcon}${lvl(isl?.tradegoodLevel)}</td>`;
           }
         });
         html += join(p);
