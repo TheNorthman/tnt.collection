@@ -101,8 +101,6 @@ tnt.tooltip = {
         const td = (t, right, span) => `<td${span ? ` colspan="${span}"` : ''} style="padding:0 14px 0 0;${right ? 'text-align:right;' : ''}">${t}</td>`;
         const row = (label, value) => `<tr>${td(label)}${td(B(value), true, 2)}</tr>`;
         let out = '<table style="border-collapse:collapse;">';
-        // the stock itself is under the cursor; only an estimate that differs from it is worth a line
-        if (f.estimate !== null && f.seenAgo > 120) out += row('Estimated now', `~${num(Math.round(f.estimate))}`);
         if (f.perHour === null) {
             out += `<tr>${td('Production not seen yet', false, 3)}</tr>`;
         } else if (!f.produced) {
@@ -113,6 +111,8 @@ tnt.tooltip = {
         if (f.wineSpending) out += row('Wine used', num(f.wineSpending) + '/h');
         if (f.capacity !== null) out += row('Storage capacity', num(f.capacity));
         if (f.secondsToFull !== null) out += row('Full in', f.secondsToFull <= 0 ? 'full' : `~${formatDuration(f.secondsToFull)}`);
+        // the stock itself is under the cursor; only an estimate that differs from it is worth a line
+        if (f.estimate !== null && f.seenAgo > 120) out += row('Estimated now', `~${num(Math.round(f.estimate))}`);
         out += '</table>';
         if (f.seenAgo !== null) out += `<span style="font-size:10px;color:#666;">Last seen ${formatDuration(f.seenAgo)} ago</span>`;
         return out;
