@@ -371,7 +371,10 @@ tnt.tooltip = {
             if (!section || !key) return;
 
             // For building header cells, also bind tooltip to inner link/image nodes so hovering them triggers the same tooltip.
-            const $bindTargets = $container.add($container.find('a, img'));
+            // Resource and mine cells: icons inside the cell must not catch the mouse themselves, so the whole cell (icon and number) is one hover area.
+            const isCell = section === 'resource' || section === 'mine';
+            if (isCell) $container.find('img').css('pointer-events', 'none');
+            const $bindTargets = isCell ? $container : $container.add($container.find('a, img'));
             tnt.tooltip.bindTemplateTooltip($bindTargets, section, key, context);
         });
     },
