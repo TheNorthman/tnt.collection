@@ -211,6 +211,7 @@ tnt.tooltip = {
             let levelSum = 0;
             let statusText = '-';
             let buildingLines = '';
+            let levelText = '';
             if (context === 'cell') {
                 let levels = [];
                 if (key === 'palaceOrColony') {
@@ -219,11 +220,26 @@ tnt.tooltip = {
                     levels = city.buildings?.[key] || [];
                 }
                 levelSum = levels.reduce((sum, b) => sum + (b.level || 0), 0);
-                // One line per building (position and level), with the cost of its next level when we have seen or can work it out
-                buildingLines = levels.map(b => {
-                    const cost = tnt.tableBuilder.nextCostText(cityId, b);
-                    return `<br>Pos ${b.position}: lvl ${typeof b.level === 'number' ? b.level : 0}${b.underConstruction ? ` (Upgrading to ${(b.level || 0) + 1})` : ''}` + (cost ? `<br><span class="tnt_tooltip_indent">${cost}</span>` : '');
-                }).join('');
+                // Next-level cost of one building: "Next lvl N" on its own line, then the resources with the game's icons and the time.
+                // A "~" marks a cost scaled from another city.
+                const costHtml = (b) => {
+                    const c = tnt.tableBuilder.nextCostInfo(cityId, b);
+                    if (!c) return '';
+                    const icons = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
+                    const parts = c.items.map(i => `${tnt.dataCollector.getIcon(icons[i.resource])} ${i.value === null ? '?' : Number(i.value).toLocaleString('en-US')}`);
+                    if (c.time) parts.push(c.time);
+                    return `<br>Next lvl ${c.level}<br>${c.approx ? '~ ' : ''}${parts.join(' &nbsp; ')}`;
+                };
+                const lvlOf = (b) => (typeof b.level === 'number' ? b.level : 0);
+                const upgrading = (b) => (b.underConstruction ? ` (Upgrading to ${lvlOf(b) + 1})` : '');
+                if (levels.length === 1) {
+                    // one building: its level goes into the (bold) header, the body only has the cost
+                    levelText = ` - lvl ${lvlOf(levels[0])}${upgrading(levels[0])}`;
+                    buildingLines = costHtml(levels[0]);
+                } else {
+                    // several: one block per building with its position and level
+                    buildingLines = levels.map(b => `<br><b>Pos ${b.position}: lvl ${lvlOf(b)}${upgrading(b)}</b>${costHtml(b)}`).join('');
+                }
                 statusText = levels.some(b => b.underConstruction) ? '<span class="red">Under construction</span>' : levels.some(b => b.upgradable) ? '<span class="green">Upgradable</span>' : '-';
             }
 
@@ -233,6 +249,7 @@ tnt.tooltip = {
                 levelSum: String(levelSum),
                 statusText,
                 buildingLines,
+                levelText,
                 totalLevel: String(totalLevel),
                 maxedLvl: String(maxedLvl),
                 defaultMaxedLvl: String(defaultMaxedLvl)

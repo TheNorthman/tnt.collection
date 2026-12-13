@@ -72,7 +72,7 @@ export const TNT_TOOLTIP_TEMPLATES = {
         },
         cell: {
             default: {
-                title: '{buildingName} - {cityName}',
+                title: '{buildingName} - {cityName}{levelText}',
                 body: 'Status {statusText}{buildingLines}'
             }
         }

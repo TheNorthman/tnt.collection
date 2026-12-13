@@ -460,28 +460,25 @@ tnt.tableBuilder = {
         return html;
     },
 
-    // "Next lvl N: Wood 2,118 · Marble 1,386 · 1h 5m" for one building, from the costs seen in the building views
-    // (docs/architecture/game-mechanics.md). A cost scaled from another city's reducer levels is marked with "~".
-    nextCostText(cityId, b) {
+    // Cost of the next level of one building, from the costs seen in the building views (docs/architecture/game-mechanics.md):
+    // { level, approx, items: [{ resource, value }], time } or null. approx = scaled from another city's reducer levels.
+    // A value of null means "needs scaling but the world discount is not known yet".
+    nextCostInfo(cityId, b) {
         const cities = tnt.data?.storage?.city || {};
         const own = cities[cityId];
-        if (!own) return '';
+        if (!own) return null;
         const type = b.name;
         const level = nextLevel({ level: b.level, underConstruction: b.underConstruction });
         const seen = [];
         Object.values(cities).forEach(c => Object.values(c?.buildingCosts || {}).forEach(e => seen.push(e)));
         const direct = own.buildingCosts?.[b.position];
-        const reducers = reducerLevels(own.buildings);
         const cost = direct && direct.type === type && direct.level === level
             ? { ...direct, approx: false }
-            : costFor({ type, level, reducers }, seen, learnWorldDiscount(seen));
-        if (!cost) return '';
-        const fmt = (n) => Number(n).toLocaleString('en-US');
-        const names = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Crystal', sulfur: 'Sulphur' };
-        const parts = RESOURCES.filter(r => cost[r] !== 0 && cost[r] !== undefined).map(r => `${names[r]} ${cost[r] === null ? '?' : fmt(cost[r])}`);
-        if (cost.time) parts.push(cost.time);
-        if (!parts.length) return '';
-        return `Next lvl ${level}: ${cost.approx ? '~' : ''}${parts.join(' · ')}`;
+            : costFor({ type, level, reducers: reducerLevels(own.buildings) }, seen, learnWorldDiscount(seen));
+        if (!cost) return null;
+        const items = RESOURCES.filter(r => cost[r] !== 0 && cost[r] !== undefined).map(resource => ({ resource, value: cost[resource] }));
+        if (!items.length && !cost.time) return null;
+        return { level, approx: !!cost.approx, items, time: cost.time || null };
     },
 
     renderBuildingLevelCell(buildingArray, buildingType, cityId) {

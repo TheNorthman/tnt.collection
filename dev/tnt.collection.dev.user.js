@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.1-dev.6
+// @version      3.0.1-dev.7
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3420,26 +3420,23 @@
       html += "</tbody></table>";
       return html;
     },
-    // "Next lvl N: Wood 2,118 · Marble 1,386 · 1h 5m" for one building, from the costs seen in the building views
-    // (docs/architecture/game-mechanics.md). A cost scaled from another city's reducer levels is marked with "~".
-    nextCostText(cityId, b) {
+    // Cost of the next level of one building, from the costs seen in the building views (docs/architecture/game-mechanics.md):
+    // { level, approx, items: [{ resource, value }], time } or null. approx = scaled from another city's reducer levels.
+    // A value of null means "needs scaling but the world discount is not known yet".
+    nextCostInfo(cityId, b) {
       const cities = tnt.data?.storage?.city || {};
       const own = cities[cityId];
-      if (!own) return "";
+      if (!own) return null;
       const type = b.name;
       const level = nextLevel({ level: b.level, underConstruction: b.underConstruction });
       const seen = [];
       Object.values(cities).forEach((c) => Object.values(c?.buildingCosts || {}).forEach((e) => seen.push(e)));
       const direct = own.buildingCosts?.[b.position];
-      const reducers = reducerLevels(own.buildings);
-      const cost = direct && direct.type === type && direct.level === level ? { ...direct, approx: false } : costFor({ type, level, reducers }, seen, learnWorldDiscount(seen));
-      if (!cost) return "";
-      const fmt = (n) => Number(n).toLocaleString("en-US");
-      const names = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal", sulfur: "Sulphur" };
-      const parts = RESOURCES.filter((r) => cost[r] !== 0 && cost[r] !== void 0).map((r) => `${names[r]} ${cost[r] === null ? "?" : fmt(cost[r])}`);
-      if (cost.time) parts.push(cost.time);
-      if (!parts.length) return "";
-      return `Next lvl ${level}: ${cost.approx ? "~" : ""}${parts.join(" \xB7 ")}`;
+      const cost = direct && direct.type === type && direct.level === level ? { ...direct, approx: false } : costFor({ type, level, reducers: reducerLevels(own.buildings) }, seen, learnWorldDiscount(seen));
+      if (!cost) return null;
+      const items = RESOURCES.filter((r) => cost[r] !== 0 && cost[r] !== void 0).map((resource) => ({ resource, value: cost[resource] }));
+      if (!items.length && !cost.time) return null;
+      return { level, approx: !!cost.approx, items, time: cost.time || null };
     },
     renderBuildingLevelCell(buildingArray, buildingType, cityId) {
       let tdClass = "tnt_building_level";
@@ -4033,7 +4030,7 @@
       },
       cell: {
         default: {
-          title: "{buildingName} - {cityName}",
+          title: "{buildingName} - {cityName}{levelText}",
           body: "Status {statusText}{buildingLines}"
         }
       }
@@ -4203,6 +4200,7 @@
         let levelSum = 0;
         let statusText = "-";
         let buildingLines = "";
+        let levelText = "";
         if (context === "cell") {
           let levels = [];
           if (key === "palaceOrColony") {
@@ -4211,10 +4209,22 @@
             levels = city.buildings?.[key] || [];
           }
           levelSum = levels.reduce((sum, b) => sum + (b.level || 0), 0);
-          buildingLines = levels.map((b) => {
-            const cost = tnt.tableBuilder.nextCostText(cityId, b);
-            return `<br>Pos ${b.position}: lvl ${typeof b.level === "number" ? b.level : 0}${b.underConstruction ? ` (Upgrading to ${(b.level || 0) + 1})` : ""}` + (cost ? `<br><span class="tnt_tooltip_indent">${cost}</span>` : "");
-          }).join("");
+          const costHtml = (b) => {
+            const c = tnt.tableBuilder.nextCostInfo(cityId, b);
+            if (!c) return "";
+            const icons = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
+            const parts = c.items.map((i) => `${tnt.dataCollector.getIcon(icons[i.resource])} ${i.value === null ? "?" : Number(i.value).toLocaleString("en-US")}`);
+            if (c.time) parts.push(c.time);
+            return `<br>Next lvl ${c.level}<br>${c.approx ? "~ " : ""}${parts.join(" &nbsp; ")}`;
+          };
+          const lvlOf = (b) => typeof b.level === "number" ? b.level : 0;
+          const upgrading = (b) => b.underConstruction ? ` (Upgrading to ${lvlOf(b) + 1})` : "";
+          if (levels.length === 1) {
+            levelText = ` - lvl ${lvlOf(levels[0])}${upgrading(levels[0])}`;
+            buildingLines = costHtml(levels[0]);
+          } else {
+            buildingLines = levels.map((b) => `<br><b>Pos ${b.position}: lvl ${lvlOf(b)}${upgrading(b)}</b>${costHtml(b)}`).join("");
+          }
           statusText = levels.some((b) => b.underConstruction) ? '<span class="red">Under construction</span>' : levels.some((b) => b.upgradable) ? '<span class="green">Upgradable</span>' : "-";
         }
         const replacements = {
@@ -4223,6 +4233,7 @@
           levelSum: String(levelSum),
           statusText,
           buildingLines,
+          levelText,
           totalLevel: String(totalLevel),
           maxedLvl: String(maxedLvl),
           defaultMaxedLvl: String(defaultMaxedLvl)
