@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.1-dev.8
+// @version      3.0.1-dev.9
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4030,7 +4030,7 @@
       },
       cell: {
         default: {
-          title: "{buildingName} - {cityName}{levelText}",
+          title: "{buildingName}{levelText}",
           body: "Status {statusText}{buildingLines}"
         }
       }
@@ -4226,8 +4226,15 @@
           if (levels.length === 1) {
             levelText = ` - lvl ${lvlOf(levels[0])}${upgrading(levels[0])}`;
             buildingLines = costHtml(levels[0]);
-          } else {
-            buildingLines = levels.map((b) => `<br><b>Pos ${b.position}: lvl ${lvlOf(b)}${upgrading(b)}</b>${costHtml(b)}`).join("");
+          } else if (levels.length > 1) {
+            levelText = ` - lvl ${levelSum} (${levels.map(lvlOf).join("/")})`;
+            const groups = /* @__PURE__ */ new Map();
+            levels.forEach((b) => {
+              const n = lvlOf(b) + 1 + (b.underConstruction ? 1 : 0);
+              if (!groups.has(n)) groups.set(n, []);
+              groups.get(n).push(b);
+            });
+            buildingLines = [...groups.entries()].sort((x, y) => x[0] - y[0]).map(([, list]) => list.map(costHtml).find((h) => h) || "").join("");
           }
           statusText = levels.some((b) => b.underConstruction) ? '<span class="red">Under construction</span>' : levels.some((b) => b.upgradable) ? '<span class="green">Upgradable</span>' : "-";
         }

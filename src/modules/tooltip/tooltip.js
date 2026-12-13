@@ -238,12 +238,15 @@ tnt.tooltip = {
                 const lvlOf = (b) => (typeof b.level === 'number' ? b.level : 0);
                 const upgrading = (b) => (b.underConstruction ? ` (Upgrading to ${lvlOf(b) + 1})` : '');
                 if (levels.length === 1) {
-                    // one building: its level goes into the (bold) header, the body only has the cost
+                    // one building: "lvl 5" in the bold header, the body only has the cost
                     levelText = ` - lvl ${lvlOf(levels[0])}${upgrading(levels[0])}`;
                     buildingLines = costHtml(levels[0]);
-                } else {
-                    // several: one block per building with its position and level
-                    buildingLines = levels.map(b => `<br><b>Pos ${b.position}: lvl ${lvlOf(b)}${upgrading(b)}</b>${costHtml(b)}`).join('');
+                } else if (levels.length > 1) {
+                    // several: "lvl 6 (2/2/2)" in the header; one cost block per distinct next level (buildings of one level share it)
+                    levelText = ` - lvl ${levelSum} (${levels.map(lvlOf).join('/')})`;
+                    const groups = new Map();
+                    levels.forEach(b => { const n = (lvlOf(b) + 1 + (b.underConstruction ? 1 : 0)); if (!groups.has(n)) groups.set(n, []); groups.get(n).push(b); });
+                    buildingLines = [...groups.entries()].sort((x, y) => x[0] - y[0]).map(([, list]) => list.map(costHtml).find(h => h) || '').join('');
                 }
                 statusText = levels.some(b => b.underConstruction) ? '<span class="red">Under construction</span>' : levels.some(b => b.upgradable) ? '<span class="green">Upgradable</span>' : '-';
             }
