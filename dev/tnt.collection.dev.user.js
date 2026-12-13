@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.1-dev.9
+// @version      3.0.1-dev.10
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2160,6 +2160,43 @@
         return ok;
       }
     },
+    building: {
+      // Open a building's own dialog (the game call behind a click on the building in the city view). In another city the game
+      // is switched there first and the dialog opens once that city is current. Returns true when it was started.
+      open(cityId, position, view) {
+        const id = Number(cityId), pos = Number(position);
+        if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(pos) || pos < 0 || typeof view !== "string" || !/^[A-Za-z]+$/.test(view)) {
+          issue("rejected", { command: "building.open", reason: "invalid-input" });
+          return false;
+        }
+        const show = () => {
+          try {
+            ajaxHandlerCall(`?view=${view}&cityId=${id}&position=${pos}&backgroundView=city`);
+            issue("issued", { command: "building.open", cityId: id, position: pos, view });
+            return true;
+          } catch (e) {
+            issue("failed", { command: "building.open", cityId: id, position: pos, view });
+            return false;
+          }
+        };
+        const current = tnt.ikariam.observer?.snapshot().cityId ?? null;
+        if (current === null || current === id) return show();
+        if (!tnt.ikariam.do.city.switchTo(id)) return false;
+        let off = null, timer = null;
+        const done = () => {
+          if (off) off();
+          if (timer) clearTimeout(timer);
+          off = timer = null;
+        };
+        off = tnt.core.bus.on("ikariam:city.changed", (e) => {
+          if (e.payload?.cityId !== id) return;
+          done();
+          setTimeout(show, 600);
+        });
+        timer = setTimeout(done, 1e4);
+        return true;
+      }
+    },
     city: {
       // Switch the game to one of the player's cities. Returns true when a switch was started.
       switchTo(cityId) {
@@ -3460,7 +3497,10 @@
       }
       if (upgradable) tdClass += " green";
       if (hasConstruction) bgColor = "#80404050";
-      return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}" style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};">${levelSum > 0 ? levelSum : "0"}</td>`;
+      const first = buildingArray[0];
+      const openView = TNT_BUILDING_DEFINITIONS.find((def) => def.key === first.name)?.viewName || first.name;
+      const openAttrs = first.name && first.position !== void 0 ? ` data-open-view="${openView}" data-open-position="${first.position}"` : "";
+      return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}"${openAttrs} style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};${openAttrs ? "cursor:pointer;" : ""}">${levelSum > 0 ? levelSum : "0"}</td>`;
     },
     // Visual progress class determination
     getProgressClass(cityId, isCurrentCity, hasConstruction, isVisited) {
@@ -3521,8 +3561,17 @@
         tnt.ikariam.do.city.switchTo($(this).data("city-id"));
         return false;
       });
+      $(document).off("click.tntOpen").on("click.tntOpen", "#tnt_buildings_table td.tnt_building_level[data-open-position]", function(event) {
+        if ($(event.target).is("input")) return;
+        const $cell = $(this);
+        clearTimeout($cell.data("tntOpenTimer"));
+        $cell.data("tntOpenTimer", setTimeout(() => {
+          tnt.ikariam.do.building.open($cell.data("city-id"), $cell.attr("data-open-position"), $cell.attr("data-open-view"));
+        }, 280));
+      });
       $(document).off("dblclick", "#tnt_buildings_table td.tnt_building_level").on("dblclick", "#tnt_buildings_table td.tnt_building_level", function() {
         const $cell = $(this);
+        clearTimeout($cell.data("tntOpenTimer"));
         if ($cell.find("input").length > 0) return;
         const buildingType = $cell.data("building-type");
         if (!buildingType) return;

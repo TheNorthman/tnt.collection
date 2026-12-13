@@ -4,6 +4,7 @@
 
 ### Added
 - Buildings table tooltip shows the cost and build time of the next level of each building, read from the building views you open (and from the reply to an upgrade start). Buildings you have not opened show a cost scaled from another building of the same type and level, marked with "~". See docs/architecture/game-mechanics.md.
+- Clicking a level number in the Buildings table takes you to that city (if needed) and opens the building's dialog (the first building of that cell).
 
 ## [3.0.1] - 2026-12-13
 

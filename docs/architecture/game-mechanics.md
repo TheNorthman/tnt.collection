@@ -25,3 +25,7 @@ Standing rule (Ronny, 2026-12-13): every game mechanic we know about or find alo
 - Only seen costs are stored; a building whose view was never opened in any city shows nothing.
 
 **Open.** Confirm the 1% and additive rule with a second building type seen in two cities (the first learned `R` should predict it). Max-level buildings are expected to have no box; not recorded.
+
+## Opening a building's dialog
+
+The game opens a building with `ajaxHandlerCall('?view=<type>&cityId=<id>&position=<slot>&backgroundView=city')` (recorded URLs, e.g. `?view=warehouse&cityId=554&position=7&backgroundView=city&currentCityId=554`; `ajaxHandlerCall` adds `currentCityId` and the action token itself). `<type>` is the building key (`townHall`, `warehouse`, `palace`, `palaceColony`, ...), `position` is the slot index in `backgroundData.position[]`. The view belongs to the city given in `cityId`; to open one in another own city TNT first switches the current city (`changeCurrentCity`, in place, no page reload) and opens the dialog once `ikariam:city.changed` arrives (`tnt.ikariam.do.building.open`). Not tested in a real game yet when the target is another city.

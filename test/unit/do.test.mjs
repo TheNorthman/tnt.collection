@@ -38,3 +38,22 @@ test('falls back to the dropdown, and a total failure is reported, not thrown', 
   globalThis.URL = URL;
   assert.doesNotThrow(() => tnt.ikariam.do.city.switchTo(7));
 });
+
+test('building.open opens the dialog in the current city, or switches first and opens once the city changed', async () => {
+  const calls = [];
+  globalThis.ajaxHandlerCall = (u) => calls.push(u);
+  tnt.ikariam.observer = { snapshot: () => ({ cityId: 554 }) };
+  assert.equal(tnt.ikariam.do.building.open(554, 7, 'warehouse'), true);
+  assert.deepEqual(calls, ['?view=warehouse&cityId=554&position=7&backgroundView=city']);
+  calls.length = 0;
+  assert.equal(tnt.ikariam.do.building.open(648, 5, 'academy'), true);
+  assert.equal(calls.length, 1);                                   // only the city switch so far
+  assert.ok(calls[0].includes('changeCurrentCity') && calls[0].includes('cityId=648'));
+  tnt.core.bus.emit('ikariam:city.changed', { cityId: 648, previous: 554 }, 'ikariam');
+  await new Promise(r => setTimeout(r, 700));
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1], '?view=academy&cityId=648&position=5&backgroundView=city');
+  for (const bad of [[0, 1, 'x'], [5, -1, 'x'], [5, 1, ''], [5, 1, 'a b'], ['z', 1, 'x']]) assert.equal(tnt.ikariam.do.building.open(...bad), false);
+  assert.equal(calls.length, 2);
+  delete tnt.ikariam.observer;
+});

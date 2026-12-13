@@ -127,6 +127,33 @@ tnt.ikariam.do = {
             return ok;
         }
     },
+    building: {
+        // Open a building's own dialog (the game call behind a click on the building in the city view). In another city the game
+        // is switched there first and the dialog opens once that city is current. Returns true when it was started.
+        open(cityId, position, view) {
+            const id = Number(cityId), pos = Number(position);
+            if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(pos) || pos < 0 || typeof view !== 'string' || !/^[A-Za-z]+$/.test(view)) {
+                issue('rejected', { command: 'building.open', reason: 'invalid-input' });
+                return false;
+            }
+            const show = () => {
+                try { ajaxHandlerCall(`?view=${view}&cityId=${id}&position=${pos}&backgroundView=city`); issue('issued', { command: 'building.open', cityId: id, position: pos, view }); return true; }
+                catch (e) { issue('failed', { command: 'building.open', cityId: id, position: pos, view }); return false; }
+            };
+            const current = tnt.ikariam.observer?.snapshot().cityId ?? null;
+            if (current === null || current === id) return show();
+            if (!tnt.ikariam.do.city.switchTo(id)) return false;
+            let off = null, timer = null;
+            const done = () => { if (off) off(); if (timer) clearTimeout(timer); off = timer = null; };
+            off = tnt.core.bus.on('ikariam:city.changed', (e) => {
+                if (e.payload?.cityId !== id) return;
+                done();
+                setTimeout(show, 600);     // let the game finish drawing the new city first
+            });
+            timer = setTimeout(done, 10000);  // the switch never arrived: give up quietly
+            return true;
+        }
+    },
     city: {
         // Switch the game to one of the player's cities. Returns true when a switch was started.
         switchTo(cityId) {
