@@ -19,7 +19,8 @@ tnt.utils = { calculateProduction: () => ({ wood: 0, wine: 0, marble: 0, crystal
 tnt.dataCollector = {
   sortCities: () => ['1'], getIcon: () => '<i></i>', checkMinMax: () => '',
   islandOfCity: () => ({ woodLevel: 5, tradegoodLevel: 6, tradegoodType: 2 }),
-  calculateTotals: () => ({ population: 1, citizens: 1, wood: 1, wine: 1, marble: 1, crystal: 1, sulfur: 1, militaryUnits: null, navy: null })
+  getMilitaryColumns: () => [],
+  calculateTotals: () => ({ population: 1, citizens: 1, wood: 1, wine: 1, marble: 1, crystal: 1, sulfur: 1, militaryUnits: null, navy: null, army: {}, fleet: {} })
 };
 const city = { population: 10, citizens: 5, wood: 1, wine: 2, marble: 3, crystal: 4, sulfur: 5, producedTradegood: 1, buildings: {} };
 const fresh = () => { tnt.data.storage = { settings: {}, city: { 1: { ...city } } }; };
@@ -114,4 +115,26 @@ test('building table groups follow the saved order', async () => {
   assert.deepEqual(headers(html), reversed.map(label));
   const th = [...html.matchAll(/<th class="tnt_center tnt_bold tnt_tooltip_target"[^>]*data-building-type="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(th, pick.slice().reverse().map(d => d.key));
+});
+
+test('army and navy groups: one icon column per unit type some city owns, counts per city and totals', () => {
+  fresh();
+  const defs = { army: [{ code: 's315', key: 'spearman', name: 'Spearman', icon: '/a.png' }, { code: 's319', key: 'spartan', name: 'Spartan', icon: null }],
+                 fleet: [{ code: 's210', key: 'ramShip', name: 'Ram Ship', icon: '/s.png' }] };
+  const saved = { cols: tnt.dataCollector.getMilitaryColumns, tot: tnt.dataCollector.calculateTotals };
+  tnt.dataCollector.getMilitaryColumns = (k) => defs[k];
+  tnt.dataCollector.calculateTotals = () => ({ ...saved.tot(), army: { s315: 4 }, fleet: { s210: 1 } });
+  tnt.data.storage.city[1].army = { s315: 4, s319: 0 };      // a type shown with 0 prints "-"
+  tnt.data.storage.city[1].fleet = { s210: 1 };
+  const html = tnt.tableBuilder.buildResourceTable();
+  assert.deepEqual(headers(html), ['City Info', 'Resources', 'Military', 'Army', 'Navy', 'Mines']);
+  assert.equal(rowCells(html), 1 + 1 + 2 + 5 + 2 + 2 + 2 + 1);
+  assert.ok(html.includes('src="/a.png"') && html.includes('src="/s.png"'));
+  assert.ok(html.includes('<span title="Spartan">Sp</span>'));          // no icon: short text label
+  assert.match(html, /tnt_army_spearman[^>]*>4</);
+  assert.match(html, /tnt_army_spartan[^>]*>-</);
+  assert.match(html, /tnt_fleet_ramShip[^>]*>1</);
+  tnt.data.storage.settings.cityShowArmy = false; tnt.data.storage.settings.cityShowFleet = false;
+  assert.deepEqual(headers(tnt.tableBuilder.buildResourceTable()), ['City Info', 'Resources', 'Military', 'Mines']);
+  Object.assign(tnt.dataCollector, { getMilitaryColumns: saved.cols, calculateTotals: saved.tot });
 });

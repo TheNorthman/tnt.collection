@@ -180,6 +180,8 @@ tnt.settings = {
                 showSulfur: this.get("cityShowResourcesSulfur", true),
                 showMilitaryUnits: this.get("cityShowMilitaryUnits", true),
                 showNavy: this.get("cityShowNavy", true),
+                showArmy: this.get("cityShowArmy", true),
+                showFleet: this.get("cityShowFleet", true),
                 showMines: this.get("cityShowMines", true)
             };
         },
@@ -225,6 +227,8 @@ tnt.settings = {
                 "cityShowResourcesSulfur": true,
                 "cityShowMilitaryUnits": true,
                 "cityShowNavy": true,
+                "cityShowArmy": true,
+                "cityShowFleet": true,
                 "cityShowMines": true,
                 "notificationAdvisors": true,
                 "notificationSound": true,

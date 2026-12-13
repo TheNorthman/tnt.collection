@@ -2,7 +2,7 @@ import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { applyGroupOrder, moveGroup, sortColumnsByGroup } from './groupOrder.js';
 
-const RESOURCE_GROUPS = ['cityInfo', 'resources', 'military', 'mines'];
+const RESOURCE_GROUPS = ['cityInfo', 'resources', 'military', 'army', 'fleet', 'mines'];
 const GROUP_TH_STYLE = 'background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;';
 const groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
 // Table builder - Complete implementation matching working HTML structure
@@ -45,6 +45,10 @@ tnt.tableBuilder = {
         if (settings.showMilitaryUnits) militarySpan++;
         if (settings.showNavy) militarySpan++;
 
+        // Per unit type columns: only the types some city has (see getMilitaryColumns)
+        const armyCols = settings.showArmy ? tnt.dataCollector.getMilitaryColumns('army') : [];
+        const fleetCols = settings.showFleet ? tnt.dataCollector.getMilitaryColumns('fleet') : [];
+
         const minesSpan = settings.showMines ? 2 : 0;   // wood mine level, luxury mine level (island data, shared by cities on one island)
 
         // Build the HTML table structure
@@ -62,6 +66,8 @@ tnt.tableBuilder = {
             cityInfo: groupTh('cityInfo', cityColspan, 'City Info'),
             resources: resourcesSpan > 0 ? groupTh('resources', resourcesSpan, 'Resources') : '',
             military: militarySpan > 0 ? groupTh('military', militarySpan, 'Military') : '',
+            army: armyCols.length > 0 ? groupTh('army', armyCols.length, 'Army') : '',
+            fleet: fleetCols.length > 0 ? groupTh('fleet', fleetCols.length, 'Navy') : '',
             mines: minesSpan > 0 ? groupTh('mines', minesSpan, 'Mines') : ''
         });
         html += '</tr>';
@@ -123,6 +129,10 @@ tnt.tableBuilder = {
             html += '<span class="tnt_tooltip_target" data-resource="navy">' + tnt.dataCollector.getIcon('navy') + '</span></th>';
         }
         });
+        const unitTh = (u) => '<th class="tnt_center" title="' + u.name + '" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">'
+            + (u.icon ? '<img class="tnt_resource_icon" title="' + u.name + '" alt="' + u.name + '" src="' + u.icon + '" style="height:20px;width:auto;">' : '<span title="' + u.name + '">' + u.name.slice(0, 2) + '</span>') + '</th>';
+        hp.army = seg(() => { armyCols.forEach(u => { html += unitTh(u); }); });
+        hp.fleet = seg(() => { fleetCols.forEach(u => { html += unitTh(u); }); });
         hp.mines = seg(() => {
         if (settings.showMines) html += '<th class="tnt_center" title="Wood mine level" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">' + tnt.dataCollector.getIcon(0) + '</th>';
         if (settings.showMines) html += '<th class="tnt_center" title="Luxury resource mine level" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">' + '<img class="tnt_resource_icon" title="Resources" alt="Resources" src="//gf2.geo.gfsrv.net/cdn77/71de7ac5a3d6db694906cf6d28d913.png"></th>';
@@ -217,6 +227,13 @@ tnt.tableBuilder = {
                 html += `<td class="tnt_navy" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${navyDisplay}</td>`;
             }
             });
+            const unitCell = (kind, u) => {
+                const known = city[kind] !== null && city[kind] !== undefined;
+                const n = known ? (city[kind][u.code] || 0) : null;
+                return `<td class="tnt_unit tnt_${kind}_${u.key}" title="${u.name}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${n ? n.toLocaleString() : '-'}</td>`;
+            };
+            p.army = seg(() => { armyCols.forEach(u => { html += unitCell('army', u); }); });
+            p.fleet = seg(() => { fleetCols.forEach(u => { html += unitCell('fleet', u); }); });
             p.mines = seg(() => {
             if (settings.showMines) {
                 const isl = tnt.dataCollector.islandOfCity(cityId);
@@ -274,6 +291,9 @@ tnt.tableBuilder = {
             html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totalNavy}</td>`;
         }
         });
+        const unitTotal = (kind, u) => { const n = totals[kind][u.code] || 0; return `<td class="tnt_total" title="${u.name}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${n ? n.toLocaleString() : '-'}</td>`; };
+        tp.army = seg(() => { armyCols.forEach(u => { html += unitTotal('army', u); }); });
+        tp.fleet = seg(() => { fleetCols.forEach(u => { html += unitTotal('fleet', u); }); });
         tp.mines = seg(() => {
         if (settings.showMines) {
             html += '<td style="padding:4px;border:1px solid #000;background-color:#faeac6;"></td><td style="padding:4px;border:1px solid #000;background-color:#faeac6;"></td>';

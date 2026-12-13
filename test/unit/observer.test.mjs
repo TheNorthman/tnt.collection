@@ -5,7 +5,7 @@ import path from 'node:path';
 globalThis.GM_info = { script: { version: 'TEST' } };
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 const { createBus } = await import('../../src/core/bus.js');
-const { createObserver } = await import('../../src/ikariam/observer.js');
+const { createObserver, parseTroops } = await import('../../src/ikariam/observer.js');
 const { normalizeHeader, normalizeBackground } = await import('../../src/ikariam/normalize.js');
 const { wrapParseResponse } = await import('../../src/ikariam/hook-observe.js');
 
@@ -215,4 +215,20 @@ test('a header-less background is filed under its own id, and only when that cit
   assert.equal(obs.cityData(445), null);
   assert.equal(obs.cityData(554).buildings[0].level, 4);
   assert.deepEqual(obs.ownCityIds(), [554]);
+});
+
+// "Troops in the town" HTML in the real shape (trimmed): our own row is the first box of each tab, allied boxes follow.
+const troopTable = (kind, codes, cells) => `<table class="table01 center militaryList fixed"><tr class="title_img_row"><th></th>`
+  + codes.map(c => `<th><div class="${kind} ${c}"><div class="tooltip">x</div></div></th>`).join('') + `</tr><tr class="count"><td><a>Me</a></td>`
+  + cells.map(c => `<td>${c} </td>`).join('') + `</tr></table>`;
+const troopsHtml = `<div id="mainview"><div id="tabUnits"><div class="contentBox01h"><h3>Troops</h3>`
+  + troopTable('army', ['s303', 's315', 's301'], ['0', '4', '-']) + troopTable('army', ['s319'], ['2'])
+  + `</div><div class="contentBox01h"><h3>Defender</h3>` + troopTable('army', ['s303'], ['99']) + `</div></div>`
+  + `<div id="tabShips" style="display: none;"><div class="contentBox01h"><h3>Ships</h3>`
+  + troopTable('fleet', ['s211', 's210'], [' - ', ' 1 ']) + `</div></div></div>`;
+
+test('parseTroops: per unit counts of our own row, "-" is 0, allied boxes and other languages do not matter', () => {
+  assert.deepEqual(parseTroops(troopsHtml), { army: { s303: 0, s315: 4, s301: 0, s319: 2 }, fleet: { s211: 0, s210: 1 } });
+  assert.equal(parseTroops('<div>nothing</div>'), null);
+  assert.equal(parseTroops(undefined), null);
 });

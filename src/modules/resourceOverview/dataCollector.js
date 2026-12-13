@@ -1,6 +1,7 @@
 import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
+import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 // dataCollector = Collects and stores resource data
 tnt.dataCollector = {
     // Island mine levels, stored once per island under its coordinates "x:y" and shared by all cities there. The island
@@ -67,6 +68,9 @@ tnt.dataCollector = {
         const garrison = tnt.ikariam.get.military.city(currentCityId);
         const militaryUnits = garrison?.units ?? null;
         const navy = garrison?.ships ?? null;
+        // Per unit type counts ({ s303: 4, ... }, from the same reply); an older stored record or an unseen city stays as it was.
+        const army = garrison?.army ?? null;
+        const fleet = garrison?.fleet ?? null;
 
         // Step 5a: resources, production and the name come from the Ikariam module's getters (verified equal to the old
         // live reads in a real game). Each value falls back to the old read when the getter has nothing (null).
@@ -101,6 +105,8 @@ tnt.dataCollector = {
             tradegoodProduction: pick(prod?.tradegood, () => tnt.get.city.production.tradegood()),
             militaryUnits: militaryUnits !== null ? militaryUnits : (prev.militaryUnits ?? null),
             navy: navy !== null ? navy : (prev.navy ?? null),
+            army: army !== null ? army : (prev.army ?? null),
+            fleet: fleet !== null ? fleet : (prev.fleet ?? null),
             lastUpdate: Date.now(),
             isOwn: true
         };
@@ -256,7 +262,9 @@ tnt.dataCollector = {
             crystal: 0,
             sulfur: 0,
             militaryUnits: null,
-            navy: null
+            navy: null,
+            army: {},
+            fleet: {}
         };
 
         $.each(tnt.data.storage.city, function (cityID, cityData) {
@@ -275,9 +283,20 @@ tnt.dataCollector = {
                 if (total.navy === null) total.navy = 0;
                 total.navy += cityData.navy;
             }
+            ['army', 'fleet'].forEach(kind => {
+                Object.entries(cityData[kind] || {}).forEach(([code, n]) => { total[kind][code] = (total[kind][code] || 0) + (parseInt(n) || 0); });
+            });
         });
 
         return total;
+    },
+
+    // Unit types (definitions in game order) that any city has at least one of: the Army / Navy columns of the table.
+    // kind = 'army' or 'fleet'. A type nobody owns gets no column, so the table stays narrow.
+    getMilitaryColumns(kind) {
+        const defs = kind === 'fleet' ? TNT_FLEET_UNITS : TNT_ARMY_UNITS;
+        const totals = this.calculateTotals()[kind];
+        return defs.filter(d => (totals[d.code] || 0) > 0);
     },
 
     getMergedBuildingColumns(buildingColumns) {
