@@ -48,8 +48,32 @@ tnt.events.syncViewButtons = function () {
     tnt.events.alignControls();
 };
 
-// The buttons live in the corner cell of the table: put the button row on the same top and height as the table's first
-// (category) row so they are centered vertically in that cell, whatever height the row has.
+// Minimize and city switcher live in the corner cell: put that button row on the same top and height as the table's first
+// (category) row so it is centered vertically. The four table buttons go into the "City" cell of the second row, floated right.
+tnt.events.alignControls = function () {
+    const $controls = $('.tnt_external_controls');
+    const $views = $('.tnt_view_buttons');
+    const $table = $('#tnt_info_resources table:visible').first();
+    if (!$controls.length || !$table.length) return;
+    const parent = $controls.offsetParent().offset() || { top: 0, left: 0 };
+    const $row = $table.find('tr.tnt_category_header').first();
+    if ($row.outerHeight() > 0) $controls.css({ top: `${$row.offset().top - parent.top}px`, height: `${$row.outerHeight()}px` });
+    const $city = $table.find('tr.tnt_subcategory_header th').first();
+    if ($views.length && $city.outerHeight() > 0) {
+        $views.css({ top: `${$city.offset().top - parent.top}px`, left: `${$city.offset().left - parent.left}px`, width: `${$city.outerWidth()}px`, height: `${$city.outerHeight()}px` });
+    }
+};
+
+tnt.events.showViewQuiet(current); }
+    views.forEach(v => {
+        const empty = v !== 'resources' && $(`#tnt_info_${v}_content`).html() === '';
+        $(`.tnt_view_${v}`).toggle(!empty).toggleClass('active', v === current);
+    });
+    tnt.events.alignControls();
+};
+
+// Minimize and city switcher live in the corner cell: put that button row on the same top and height as the table's first
+// (category) row so it is centered vertically. The four table buttons go into the "City" cell of the second row, floated right.
 tnt.events.alignControls = function () {
     const $controls = $('.tnt_external_controls');
     const $row = $('#tnt_info_resources table:visible tr.tnt_category_header').first();

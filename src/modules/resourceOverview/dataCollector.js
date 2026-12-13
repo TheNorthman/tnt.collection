@@ -237,17 +237,20 @@ tnt.dataCollector = {
             const $leftButtons = $('<div class="tnt_left_buttons"></div>');
             $leftButtons.append('<span class="tnt_panel_minimize_btn tnt_back" title="Minimize/Maximize panel"></span>');
 
-            // Right side buttons (Refresh, Toggle)
+            // Right side buttons (Refresh = city switcher)
             const $rightButtons = $('<div class="tnt_right_buttons"></div>');
             $rightButtons.append('<span class="tnt_refresh_btn" title="Refresh all cities"></span>');
-            // One button per table, in this order: resources, buildings, army, navy
+
+            // One button per table, in this order: resources, buildings (first line), army, navy (second line).
+            // They sit in the table's "City" cell (placed by tnt.events.alignControls), not in the corner with the other two.
+            const $viewButtons = $('<div class="tnt_view_buttons"></div>');
             [['resources', 'Show resources'], ['buildings', 'Show buildings'], ['army', 'Show army'], ['navy', 'Show navy']].forEach(([view, title]) => {
-                $rightButtons.append(`<span class="tnt_view_btn tnt_view_${view}" data-view="${view}" title="${title}"></span>`);
+                $viewButtons.append(`<span class="tnt_view_btn tnt_view_${view}" data-view="${view}" title="${title}"></span>`);
             });
 
             $externalControls.append($leftButtons);
             $externalControls.append($rightButtons);
-            $('#tnt_info_resources').prepend($externalControls);
+            $('#tnt_info_resources').prepend($viewButtons).prepend($externalControls);
 
             // Attach event handlers for the new buttons
             tnt.events.attachButtonEvents();
