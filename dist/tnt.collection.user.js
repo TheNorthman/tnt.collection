@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.2-dev.17
+// @version      3.0.2-dev.18
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2212,7 +2212,22 @@
       return report("failed");
     }
   }
-  function showMine(id, islandId, view) {
+  function showMine(id, islandId, view, tries = 0, patient = false) {
+    if (patient && typeof document !== "undefined") {
+      const drawn = !!document.querySelector('#js_CityPosition0Link, [id^="js_CityPosition"][id$="Link"]');
+      if (!drawn && tries < 50) {
+        setTimeout(() => showMine(id, islandId, view, tries + 1, true), 200);
+        return true;
+      }
+      if (tries >= 0 && !showMine.settled) {
+        showMine.settled = true;
+        setTimeout(() => {
+          showMine.settled = false;
+          showMine(id, islandId, view);
+        }, 1500);
+        return true;
+      }
+    }
     const ok = (name) => {
       issue(name, { command: "mine.open", cityId: id, islandId, view });
       return name === "issued";
@@ -2253,7 +2268,7 @@
     if (!p || !(Date.now() - p.at < 3e4)) return;
     if ((tnt.ikariam.observer?.snapshot().cityId ?? null) !== p.cityId) return;
     if (p.mine) {
-      setTimeout(() => showMine(p.cityId, p.islandId, p.mine), 1200);
+      setTimeout(() => showMine(p.cityId, p.islandId, p.mine, 0, true), 600);
       return;
     }
     setTimeout(() => showBuilding(p.cityId, p.position, p.view, 0, true), 600);
@@ -2356,7 +2371,7 @@
           if (e.payload?.cityId !== id) return;
           done();
           pending.clear();
-          setTimeout(() => showMine(id, isl, view), 900);
+          setTimeout(() => showMine(id, isl, view, 0, true), 600);
         });
         timer = setTimeout(done, 1e4);
         return true;

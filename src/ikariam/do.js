@@ -108,7 +108,14 @@ function showBuilding(id, pos, view, tries = 0, patient = false) {
 }
 // A mine screen (Saw Mill: view `resource`, luxury mine: view `tradegood`) is a view of the island of the current city. The call is
 // the one the island view's own mine link makes: ?view=<view>&type=<view>&islandId=<id>. Status: not yet proven against a recording.
-function showMine(id, islandId, view) {
+function showMine(id, islandId, view, tries = 0, patient = false) {
+    // After a reload or a city switch the game is still drawing and starting its own scripts (sliders, templates): a mine screen
+    // opened that early comes out half initialised. Wait until the city view is drawn (a building link exists), then a moment more.
+    if (patient && typeof document !== 'undefined') {
+        const drawn = !!document.querySelector('#js_CityPosition0Link, [id^="js_CityPosition"][id$="Link"]');
+        if (!drawn && tries < 50) { setTimeout(() => showMine(id, islandId, view, tries + 1, true), 200); return true; }
+        if (tries >= 0 && !showMine.settled) { showMine.settled = true; setTimeout(() => { showMine.settled = false; showMine(id, islandId, view); }, 1500); return true; }
+    }
     const ok = (name) => { issue(name, { command: 'mine.open', cityId: id, islandId, view }); return name === 'issued'; };
     try {
         ajaxHandlerCall(`?view=${view}&type=${view}&islandId=${islandId}&cityId=${id}`);
@@ -127,7 +134,7 @@ tnt.core.bus.on('ikariam:ready', () => {
     const p = pending.take();
     if (!p || !(Date.now() - p.at < 30000)) return;
     if ((tnt.ikariam.observer?.snapshot().cityId ?? null) !== p.cityId) return;
-    if (p.mine) { setTimeout(() => showMine(p.cityId, p.islandId, p.mine), 1200); return; }
+    if (p.mine) { setTimeout(() => showMine(p.cityId, p.islandId, p.mine, 0, true), 600); return; }
     setTimeout(() => showBuilding(p.cityId, p.position, p.view, 0, true), 600);
 });
 
@@ -212,7 +219,7 @@ tnt.ikariam.do = {
                 if (e.payload?.cityId !== id) return;
                 done();
                 pending.clear();
-                setTimeout(() => showMine(id, isl, view), 900);
+                setTimeout(() => showMine(id, isl, view, 0, true), 600);
             });
             timer = setTimeout(done, 10000);
             return true;
