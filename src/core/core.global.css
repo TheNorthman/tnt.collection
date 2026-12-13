@@ -180,9 +180,11 @@ body[data-tnt] .tnt_left_buttons .tnt_panel_minimize_btn.tnt_foreward:hover:afte
     border-left-color: #000;
 }
 
-/* The "City" header text sits at the bottom of its cell, just above the city names (the button block stays centered) */
-body[data-tnt] #tnt_info_resources tr.tnt_subcategory_header th:first-child {
-    vertical-align: bottom !important;
+/* The "City" header text stays vertically centered and starts at the left, above the city names (the button block floats right) */
+body[data-tnt] #tnt_info_resources tr.tnt_subcategory_header th:first-child,
+body[data-tnt] #tnt_info_resources tr.tnt_subcategory_header th:first-child div,
+body[data-tnt] #tnt_info_resources tr.tnt_subcategory_header th:first-child span {
+    text-align: left !important;
 }
 
 /* The four table buttons: a 2x2 block floated right in the City cell (resources, buildings / army, navy) */
