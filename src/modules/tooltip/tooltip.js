@@ -233,8 +233,7 @@ tnt.tooltip = {
                         // one nowrap span per resource: icon and number never split across lines
                         return short ? `<span class="red" style="white-space:nowrap"><b>${text}</b></span>` : `<span style="white-space:nowrap">${text}</span>`;
                     });
-                    if (c.time) parts.push(`<span style="white-space:nowrap">${c.time}</span>`);
-                    return `<br>Next lvl ${c.level}<br>${c.approx ? '~ ' : ''}${parts.join(' ')}`;
+                    return `<br>Next lvl ${c.level}${c.time ? ` - ${c.time}` : ''}<br>${c.approx ? '~ ' : ''}${parts.join(' ')}`;
                 };
                 const lvlOf = (b) => (typeof b.level === 'number' ? b.level : 0);
                 const upgrading = (b) => (b.underConstruction ? ` (Upgrading to ${lvlOf(b) + 1})` : '');

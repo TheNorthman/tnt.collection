@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.2-dev.1
+// @version      3.0.2-dev.2
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4316,8 +4316,7 @@
               const short = i.value !== null && Number.isFinite(city[i.resource]) && city[i.resource] < i.value;
               return short ? `<span class="red" style="white-space:nowrap"><b>${text}</b></span>` : `<span style="white-space:nowrap">${text}</span>`;
             });
-            if (c.time) parts.push(`<span style="white-space:nowrap">${c.time}</span>`);
-            return `<br>Next lvl ${c.level}<br>${c.approx ? "~ " : ""}${parts.join(" ")}`;
+            return `<br>Next lvl ${c.level}${c.time ? ` - ${c.time}` : ""}<br>${c.approx ? "~ " : ""}${parts.join(" ")}`;
           };
           const lvlOf = (b) => typeof b.level === "number" ? b.level : 0;
           const upgrading = (b) => b.underConstruction ? ` (Upgrading to ${lvlOf(b) + 1})` : "";
