@@ -129,6 +129,21 @@ tnt.tooltip = {
         // end of an upgrade in progress (island data); the game sends seconds since 1970, 0 or -1 when nothing is being upgraded
         const endMs = Number.isFinite(end) && end > 0 ? (end > 1e12 ? end : end * 1000) : 0;
         if (endMs > Date.now() && Number.isFinite(level)) out += `Being upgraded to level ${level + 1}, ready in ${formatDuration((endMs - Date.now()) / 1000)}<br>`;
+        // Next level: building material needed and already donated (island pool), from the mine screen; only while it is still this level
+        const mine = isl.mines?.[wood ? 'wood' : 'tradegood'];
+        if (mine && mine.level === level && mine.required !== null && mine.required !== undefined) {
+            const have = Number.isFinite(mine.available) ? mine.available : 0;
+            out += `Next level needs: <b>${num(mine.required)}</b> building material<br>`;
+            out += `Donated so far: <b>${num(have)}</b> (${Math.min(100, Math.round(have / mine.required * 100))}%)<br>`;
+            out += `Still needed: <b>${num(Math.max(0, mine.required - have))}</b><br>`;
+        }
+        if (mine && mine.level === level) {
+            const own = (mine.players || []).filter(p => p.own && Number.isFinite(p.workers));
+            if (own.length) out += `Workers: ${own.map(p => `${p.town} <b>${num(p.workers)}</b>`).join(', ')}<br>`;
+            const bonus = (mine.bonuses || []).filter(b => b.pct);
+            if (Number.isFinite(mine.ratio)) out += `Production bonus: <b>${mine.ratio >= 1 ? '+' : ''}${Math.round((mine.ratio - 1) * 100)}%</b>${bonus.length ? ' (' + bonus.map(b => `${b.label} ${b.pct > 0 ? '+' : ''}${b.pct}%`).join(', ') + ')' : ''}<br>`;
+            if (Number.isFinite(mine.seenAt)) out += `<span style="font-size:10px;color:#666;">Mine screen seen ${formatDuration((Date.now() - mine.seenAt) / 1000)} ago</span><br>`;
+        }
         // what the player's own cities on this island make from this mine
         if (resKey) {
             const key = `${(/(\d+)\s*:\s*(\d+)/.exec(city.cityIslandCoords || '') || []).slice(1).join(':')}`;

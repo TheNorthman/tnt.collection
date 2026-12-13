@@ -232,3 +232,15 @@ test('parseTroops: per unit counts of our own row, "-" is 0, allied boxes and ot
   assert.equal(parseTroops('<div>nothing</div>'), null);
   assert.equal(parseTroops(undefined), null);
 });
+
+test('a mine view reply (resource/tradegood) puts the parsed mine screen on the island snapshot', () => {
+  const { obs } = rig();
+  obs.observe(reply());
+  const isl = { id: 5691, type: 1, name: 'Isle', islandId: 5691, cities: [] };
+  const html = '<div class="center building_level"><p>Level:</p><p class="headline_huge bold">5</p></div><h4 class="bold center">Required for next Level:</h4><ul class="resources"><li class="wood">3,220</li></ul><h4 class="bold center">Available:</h4><ul class="resources"><li class="wood">50</li></ul>';
+  obs.observe([['updateGlobalData', { headerData: header(), backgroundData: isl }], ['changeView', ['resource', html]], ['updateTemplateData', { valueWorkers: '80' }]]);
+  const s = obs.snapshot();
+  assert.equal(s.island.mine.kind, 'wood');
+  assert.equal(s.island.mine.required, 3220);
+  assert.equal(s.island.mine.workers, 80);
+});

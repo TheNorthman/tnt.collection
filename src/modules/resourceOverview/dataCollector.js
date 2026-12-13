@@ -20,6 +20,10 @@ tnt.dataCollector = {
             woodUpgradeEnd: keep(isl.woodUpgradeEnd, prev.woodUpgradeEnd), tradegoodUpgradeEnd: keep(isl.tradegoodUpgradeEnd, prev.tradegoodUpgradeEnd),
             wonder: keep(isl.wonder, prev.wonder), wonderLevel: keep(isl.wonderLevel, prev.wonderLevel)
         };
+        // The Saw Mill / luxury mine screen (donation pool, workers, production bonuses, players), one record per mine kind;
+        // an island reply without it keeps what was seen before.
+        const mines = isl.mine ? { ...(prev.mines || {}), [isl.mine.kind]: { ...isl.mine, seenAt: Date.now() } } : prev.mines;
+        if (mines) next.mines = mines;
         if (JSON.stringify(next) === JSON.stringify({ ...prev, lastUpdate: undefined })) return;   // unchanged: nothing to write
         store[key] = { ...next, lastUpdate: Date.now() };
         tnt.core.storage.save();
