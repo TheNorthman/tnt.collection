@@ -62,10 +62,9 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             `<tr><td style="width:40px;">${cb(id, checked)}</td><td class="tntOpt">${name}${help(info)}</td></tr>`;
         // Collapsible section: click the header bar to fold it
         const section = (title, rowsHtml, open = true) => `
-            <div class="contentBox01h tntSec" style="z-index:101;">
-                <h3 class="header${open ? '' : ' tntCollapsed'}">${title}</h3>
+            <div class="tntBox">
+                <h3${open ? '' : ' class="tntCollapsed"'}>${title}</h3>
                 <div class="content"${open ? '' : ' style="display:none;"'}><table class="table01"><tbody>${rowsHtml}</tbody></table></div>
-                <div class="footer"></div>
             </div>`;
         // Two columns side by side (each argument is the HTML of one or more sections)
         const cols = (left, right) => `<div class="tntCols"><div>${left}</div><div>${right}</div></div>`;
@@ -155,7 +154,7 @@ tnt.ui.createCheckbox = function (id, label, checked) {
 // Attach event handlers for options dialog
 tnt.events.attachOptionsEventHandlers = function () {
         // Collapsible sections: click a header bar to fold or unfold it
-        $("#tntOptionsView .contentBox01h > h3.header").on("click", function () {
+        $("#tntOptionsView .tntBox > h3").on("click", function () {
             $(this).toggleClass('tntCollapsed').next('.content').toggle();
         });
 

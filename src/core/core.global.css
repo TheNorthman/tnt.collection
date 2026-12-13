@@ -584,18 +584,20 @@ body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
 #tntOptionsView .centerButton { text-align: center; }
 #tntOptionsView .table01 th { text-align: left; }
 #tntOptionsView .tntCols { display: flex; gap: 8px; align-items: flex-start; }
-#tntOptionsView .tntCols > div { flex: 1 1 0; min-width: 0; width: 50%; overflow: hidden; }
-#tntOptionsView .tntCols .contentBox01h,
-#tntOptionsView .tntCols .contentBox01h > .header,
-#tntOptionsView .tntCols .contentBox01h > .content,
-#tntOptionsView .tntCols .contentBox01h > .footer,
-#tntOptionsView .tntCols .table01 { width: auto !important; max-width: 100% !important; min-width: 0 !important; box-sizing: border-box; margin-left: 0 !important; margin-right: 0 !important; left: 0 !important; float: none !important; position: relative; }
-#tntOptionsView .tntCols .contentBox01h { display: block; }
+#tntOptionsView .tntCols > div { flex: 1 1 0; min-width: 0; width: 50%; }
+
 #tntOptionsView .tntCols > div:last-child .tntHelp:hover::after { left: auto; right: 20px; }
 #tntOptionsView td.tntOpt { text-align: left; }
-#tntOptionsView .contentBox01h > h3.header { cursor: pointer; user-select: none; }
-#tntOptionsView .contentBox01h > h3.header::before { content: "\25BE  "; }
-#tntOptionsView .contentBox01h > h3.header.tntCollapsed::before { content: "\25B8  "; }
+#tntOptionsView .tntBox { margin: 0 0 8px 0; border: 1px solid #D9A55B; background: #FDF7DD; }
+#tntOptionsView .tntBox > h3 {
+    margin: 0; padding: 4px 8px; font-size: 12px; font-weight: bold; text-align: center; color: #542C0F;
+    background: linear-gradient(#FBEBC0, #E7BF7B); border-bottom: 1px solid #D9A55B;
+    cursor: pointer; user-select: none;
+}
+#tntOptionsView .tntBox > h3::before { content: "\25BE  "; }
+#tntOptionsView .tntBox > h3.tntCollapsed { border-bottom: none; }
+#tntOptionsView .tntBox > h3.tntCollapsed::before { content: "\25B8  "; }
+#tntOptionsView .tntBox .table01 { width: 100%; margin: 0; }
 #tntOptionsView .tntHelp {
     position: relative; display: inline-block; width: 14px; height: 14px; line-height: 14px;
     text-align: center; font-size: 10px; font-weight: bold; color: #542C0F;

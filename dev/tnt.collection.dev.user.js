@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.23
+// @version      3.0.0-dev.24
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -690,10 +690,9 @@
     const help = (info) => info ? ` <span class="tntHelp" data-tip="${esc(info)}">?</span>` : "";
     const row = (id, checked, name, info) => `<tr><td style="width:40px;">${cb(id, checked)}</td><td class="tntOpt">${name}${help(info)}</td></tr>`;
     const section = (title, rowsHtml, open = true) => `
-            <div class="contentBox01h tntSec" style="z-index:101;">
-                <h3 class="header${open ? "" : " tntCollapsed"}">${title}</h3>
+            <div class="tntBox">
+                <h3${open ? "" : ' class="tntCollapsed"'}>${title}</h3>
                 <div class="content"${open ? "" : ' style="display:none;"'}><table class="table01"><tbody>${rowsHtml}</tbody></table></div>
-                <div class="footer"></div>
             </div>`;
     const cols = (left, right) => `<div class="tntCols"><div>${left}</div><div>${right}</div></div>`;
     const rows = (list) => list.map((r) => row(r[0], r[1], r[2], r[3])).join("");
@@ -771,7 +770,7 @@
     return `<input id="${id}" type="checkbox"${checked ? ' checked="checked"' : ""} /> ${label}<br/>`;
   };
   tnt.events.attachOptionsEventHandlers = function() {
-    $("#tntOptionsView .contentBox01h > h3.header").on("click", function() {
+    $("#tntOptionsView .tntBox > h3").on("click", function() {
       $(this).toggleClass("tntCollapsed").next(".content").toggle();
     });
     $("#tntOptionsView .tabmenu .tab").on("click", function() {
@@ -3530,13 +3529,12 @@
       const btn = (cls, img) => `<button type="button" class="tntCityOrderBtn ${cls}" style="cursor:pointer;border:none;width:17px;height:17px;background:url(/cdn/all/both/friends/${img}) no-repeat center 0;"></button>`;
       const rows = api.order().map((id, i) => `<tr class="${i % 2 ? "alt" : ""}" draggable="true" data-city-id="${id}" style="cursor:move;"><td style="width:50px;">${btn("up", "button17_up.png")}${btn("down", "button17_down.png")}</td><td>${byId[id]?.name ?? id}</td><td>${byId[id]?.coords ?? ""}</td></tr>`).join("");
       return `
-            <div class="contentBox01h" style="z-index:101;">
-                <h3 class="header">City order</h3>
+            <div class="tntBox">
+                <h3>City order</h3>
                 <div class="content"><table class="table01"><tbody>
                     <tr><td style="width:60px;"><input id="tntCityOrderEnabled" type="checkbox" class="notifications checkbox"${api.enabled() ? ' checked="checked"' : ""} /></td><td colspan="2">Use my city order in TNT's tables and in the game's city lists</td></tr>
                     <tr><td colspan="3" style="font-size:11px;color:#666;">Use the arrows or drag a city to a new place, then press Save.</td></tr>
                 </tbody><tbody id="tntCityOrderList">${rows}</tbody></table></div>
-                <div class="footer"></div>
             </div>`;
     },
     attachEditor() {
@@ -5096,18 +5094,20 @@ body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
 #tntOptionsView .centerButton { text-align: center; }
 #tntOptionsView .table01 th { text-align: left; }
 #tntOptionsView .tntCols { display: flex; gap: 8px; align-items: flex-start; }
-#tntOptionsView .tntCols > div { flex: 1 1 0; min-width: 0; width: 50%; overflow: hidden; }
-#tntOptionsView .tntCols .contentBox01h,
-#tntOptionsView .tntCols .contentBox01h > .header,
-#tntOptionsView .tntCols .contentBox01h > .content,
-#tntOptionsView .tntCols .contentBox01h > .footer,
-#tntOptionsView .tntCols .table01 { width: auto !important; max-width: 100% !important; min-width: 0 !important; box-sizing: border-box; margin-left: 0 !important; margin-right: 0 !important; left: 0 !important; float: none !important; position: relative; }
-#tntOptionsView .tntCols .contentBox01h { display: block; }
+#tntOptionsView .tntCols > div { flex: 1 1 0; min-width: 0; width: 50%; }
+
 #tntOptionsView .tntCols > div:last-child .tntHelp:hover::after { left: auto; right: 20px; }
 #tntOptionsView td.tntOpt { text-align: left; }
-#tntOptionsView .contentBox01h > h3.header { cursor: pointer; user-select: none; }
-#tntOptionsView .contentBox01h > h3.header::before { content: "\\25BE  "; }
-#tntOptionsView .contentBox01h > h3.header.tntCollapsed::before { content: "\\25B8  "; }
+#tntOptionsView .tntBox { margin: 0 0 8px 0; border: 1px solid #D9A55B; background: #FDF7DD; }
+#tntOptionsView .tntBox > h3 {
+    margin: 0; padding: 4px 8px; font-size: 12px; font-weight: bold; text-align: center; color: #542C0F;
+    background: linear-gradient(#FBEBC0, #E7BF7B); border-bottom: 1px solid #D9A55B;
+    cursor: pointer; user-select: none;
+}
+#tntOptionsView .tntBox > h3::before { content: "\\25BE  "; }
+#tntOptionsView .tntBox > h3.tntCollapsed { border-bottom: none; }
+#tntOptionsView .tntBox > h3.tntCollapsed::before { content: "\\25B8  "; }
+#tntOptionsView .tntBox .table01 { width: 100%; margin: 0; }
 #tntOptionsView .tntHelp {
     position: relative; display: inline-block; width: 14px; height: 14px; line-height: 14px;
     text-align: center; font-size: 10px; font-weight: bold; color: #542C0F;
