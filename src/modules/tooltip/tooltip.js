@@ -155,8 +155,11 @@ tnt.tooltip = {
             const lines = Object.values(tnt.data.storage.city || {}).filter(c => c && c.isOwn !== false && (/(\d+)\s*:\s*(\d+)/.exec(c.cityIslandCoords || '') || []).slice(1).join(':') === key)
                 .map(c => ({ c, f: resourceFacts(c, resKey) })).filter(x => x.f.perHour !== null && (wood || x.f.produced));
             if (lines.length) {
-                out += 'Own production here:<br>';
-                lines.forEach(({ c, f }) => { out += `<span class="tnt_tooltip_indent" style="padding-left:10px;">${c.name || '?'}: ${B(num(f.perHour) + '/h')}, ${B(num(f.per24h) + '/24h')}</span><br>`; });
+                // table: town | per hour | per 24 h, a little padding on the right of every column
+                const td = (t, right) => `<td style="padding:0 14px 0 0;${right ? 'text-align:right;' : ''}">${t}</td>`;
+                out += 'Own production here:<br><table style="border-collapse:collapse;margin:2px 0 0 10px;">';
+                lines.forEach(({ c, f }) => { out += `<tr>${td(c.name || '?')}${td(B(num(f.perHour) + '/h'), true)}${td(B(num(f.per24h) + '/24h'), true)}</tr>`; });
+                out += '</table>';
             }
         }
         return { title: `${names[resKey] || (wood ? 'Saw mill (wood)' : 'Luxury mine')}`, lines: out };
