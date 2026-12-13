@@ -23,7 +23,8 @@ tnt.events.attachButtonEvents = function () {
         // Minimized: hovering a City cell (first column of any of the four tables) expands the whole panel until the
         // mouse has left the panel (and its buttons) altogether.
         const isMin = () => $('.tnt_panel_minimize_btn').first().hasClass('tnt_foreward');
-        const $area = () => $('#tnt_info_resources, .tnt_external_controls, .tnt_view_buttons');
+        // native matches(':hover'): the bundled jQuery 1.12 (Sizzle) does not know :hover and throws
+        const inside = () => $('#tnt_info_resources, .tnt_external_controls, .tnt_view_buttons').toArray().some(el => el.matches(':hover'));
         $(document).off('mouseover.tntHover').on('mouseover.tntHover', '#tnt_info_resources table td:first-child, #tnt_info_resources table th:first-child', function () {
             if (!isMin()) return;
             clearTimeout(tnt.events._hoverTimer);
@@ -34,7 +35,7 @@ tnt.events.attachButtonEvents = function () {
             if (!isMin()) return;
             clearTimeout(tnt.events._hoverTimer);
             tnt.events._hoverTimer = setTimeout(function () {
-                if (!isMin() || $area().is(':hover')) return; // still inside (moved between table and buttons)
+                if (!isMin() || inside()) return; // still inside (moved between table and buttons)
                 $('#tnt_info_resources').addClass('minimized');
                 tnt.events.alignControls();
             }, 250);

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.16
+// @version      3.0.0-dev.17
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2743,7 +2743,7 @@
       tnt.events.alignControls();
     });
     const isMin = () => $(".tnt_panel_minimize_btn").first().hasClass("tnt_foreward");
-    const $area = () => $("#tnt_info_resources, .tnt_external_controls, .tnt_view_buttons");
+    const inside = () => $("#tnt_info_resources, .tnt_external_controls, .tnt_view_buttons").toArray().some((el) => el.matches(":hover"));
     $(document).off("mouseover.tntHover").on("mouseover.tntHover", "#tnt_info_resources table td:first-child, #tnt_info_resources table th:first-child", function() {
       if (!isMin()) return;
       clearTimeout(tnt.events._hoverTimer);
@@ -2754,7 +2754,7 @@
       if (!isMin()) return;
       clearTimeout(tnt.events._hoverTimer);
       tnt.events._hoverTimer = setTimeout(function() {
-        if (!isMin() || $area().is(":hover")) return;
+        if (!isMin() || inside()) return;
         $("#tnt_info_resources").addClass("minimized");
         tnt.events.alignControls();
       }, 250);
