@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.1-dev.12
+// @version      3.0.1-dev.13
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2123,6 +2123,58 @@
     return false;
   }
   var issue = (name, payload) => tnt.core.bus.emit(`ikariam:command.${name}`, payload, "ikariam");
+  function showBuilding(id, pos, view, tries = 0, patient = false) {
+    const report = (name) => {
+      issue(name, { command: "building.open", cityId: id, position: pos, view });
+      return name === "issued";
+    };
+    try {
+      const link = typeof document !== "undefined" ? document.querySelector(`#js_CityPosition${pos}Link`) : null;
+      const named = link ? /[?&]cityId=(\d+)/.exec(String(link.href || link.getAttribute && link.getAttribute("href") || "")) : null;
+      if (link && typeof link.click === "function" && !(named && Number(named[1]) !== id)) {
+        link.click();
+        return report("issued");
+      }
+      if (patient && tries < 50) {
+        setTimeout(() => showBuilding(id, pos, view, tries + 1, true), 200);
+        return true;
+      }
+      ajaxHandlerCall(`?view=${view}&cityId=${id}&position=${pos}&backgroundView=city`);
+      return report("issued");
+    } catch (e) {
+      return report("failed");
+    }
+  }
+  var PENDING = "tnt:pendingBuildingOpen";
+  var pending = {
+    save(v) {
+      try {
+        sessionStorage.setItem(PENDING, JSON.stringify({ ...v, at: Date.now() }));
+      } catch (e) {
+      }
+    },
+    clear() {
+      try {
+        sessionStorage.removeItem(PENDING);
+      } catch (e) {
+      }
+    },
+    take() {
+      try {
+        const v = JSON.parse(sessionStorage.getItem(PENDING) || "null");
+        sessionStorage.removeItem(PENDING);
+        return v;
+      } catch (e) {
+        return null;
+      }
+    }
+  };
+  tnt.core.bus.on("ikariam:ready", () => {
+    const p = pending.take();
+    if (!p || !(Date.now() - p.at < 3e4)) return;
+    if ((tnt.ikariam.observer?.snapshot().cityId ?? null) !== p.cityId) return;
+    setTimeout(() => showBuilding(p.cityId, p.position, p.view, 0, true), 600);
+  });
   tnt.ikariam = tnt.ikariam || {};
   function openGameWindow(id, html) {
     try {
@@ -2169,36 +2221,13 @@
           issue("rejected", { command: "building.open", reason: "invalid-input" });
           return false;
         }
-        const done_ = (name) => {
-          issue(name, { command: "building.open", cityId: id, position: pos, view });
-          return name === "issued";
-        };
-        const findLink = () => {
-          const link = typeof document !== "undefined" ? document.querySelector(`#js_CityPosition${pos}Link`) : null;
-          if (!link || typeof link.click !== "function") return null;
-          const named = /[?&]cityId=(\d+)/.exec(String(link.href || link.getAttribute && link.getAttribute("href") || ""));
-          return named && Number(named[1]) !== id ? null : link;
-        };
-        const show = (tries = 0, patient = false) => {
-          try {
-            const link = findLink();
-            if (link) {
-              link.click();
-              return done_("issued");
-            }
-            if (patient && tries < 25) {
-              setTimeout(() => show(tries + 1, true), 200);
-              return true;
-            }
-            ajaxHandlerCall(`?view=${view}&cityId=${id}&position=${pos}&backgroundView=city`);
-            return done_("issued");
-          } catch (e) {
-            return done_("failed");
-          }
-        };
         const current = tnt.ikariam.observer?.snapshot().cityId ?? null;
-        if (current === null || current === id) return show();
-        if (!tnt.ikariam.do.city.switchTo(id)) return false;
+        if (current === null || current === id) return showBuilding(id, pos, view);
+        pending.save({ cityId: id, position: pos, view });
+        if (!tnt.ikariam.do.city.switchTo(id)) {
+          pending.clear();
+          return false;
+        }
         let off = null, timer = null;
         const done = () => {
           if (off) off();
@@ -2208,9 +2237,12 @@
         off = tnt.core.bus.on("ikariam:city.changed", (e) => {
           if (e.payload?.cityId !== id) return;
           done();
-          setTimeout(() => show(0, true), 600);
+          pending.clear();
+          setTimeout(() => showBuilding(id, pos, view, 0, true), 600);
         });
-        timer = setTimeout(done, 1e4);
+        timer = setTimeout(() => {
+          done();
+        }, 1e4);
         return true;
       }
     },
@@ -3861,17 +3893,17 @@
     }
   }
   function startObserver() {
-    const pending = /* @__PURE__ */ new Set();
+    const pending2 = /* @__PURE__ */ new Set();
     state.observer = new MutationObserver((muts) => {
       if (state.busy) return;
       for (const m of muts) m.addedNodes.forEach((n) => {
-        if (n.nodeType === 1) pending.add(n);
+        if (n.nodeType === 1) pending2.add(n);
       });
-      if (!pending.size || state.timer) return;
+      if (!pending2.size || state.timer) return;
       state.timer = setTimeout(() => {
         state.timer = null;
-        const nodes = [...pending];
-        pending.clear();
+        const nodes = [...pending2];
+        pending2.clear();
         nodes.forEach((n) => {
           if (document.contains(n)) applyTo(n);
         });

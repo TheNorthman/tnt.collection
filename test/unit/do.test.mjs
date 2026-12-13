@@ -67,3 +67,25 @@ test('building.open clicks the building link of the city view when it exists (th
   assert.deepEqual([clicks.length, calls.length], [1, 0]);
   delete globalThis.document; delete tnt.ikariam.observer;
 });
+
+test('a city switch that reloads the page: the request survives in sessionStorage and the dialog opens once the new page is ready', async () => {
+  const store = {}; const clicks = [];
+  globalThis.sessionStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } };
+  globalThis.ajaxHandlerCall = () => {};
+  tnt.ikariam.observer = { snapshot: () => ({ cityId: 554 }) };
+  assert.equal(tnt.ikariam.do.building.open(648, 5, 'academy'), true);
+  assert.ok(store['tnt:pendingBuildingOpen']);                        // saved before the switch (the page reload would lose everything else)
+  // ... page reloads: new page, now in city 648, the observer is ready
+  tnt.ikariam.observer = { snapshot: () => ({ cityId: 648 }) };
+  globalThis.document = { querySelector: () => ({ href: '?view=academy&cityId=648&position=5', click: () => clicks.push('link') }) };
+  tnt.core.bus.emit('ikariam:ready', {}, 'ikariam');
+  await new Promise(r => setTimeout(r, 800));
+  assert.deepEqual(clicks, ['link']);
+  assert.equal(store['tnt:pendingBuildingOpen'], undefined);          // used up: never opens twice
+  // a request that is too old, or for another city, is dropped
+  store['tnt:pendingBuildingOpen'] = JSON.stringify({ cityId: 648, position: 5, view: 'academy', at: Date.now() - 60000 });
+  tnt.core.bus.emit('ikariam:ready', {}, 'ikariam');
+  await new Promise(r => setTimeout(r, 800));
+  assert.deepEqual(clicks, ['link']);
+  delete globalThis.document; delete globalThis.sessionStorage; delete tnt.ikariam.observer;
+});
