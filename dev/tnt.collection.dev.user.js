@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.11
+// @version      3.0.0-dev.12
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4365,7 +4365,7 @@ body[data-tnt] #tnt_info_resources tr.tnt_subcategory_header th:first-child span
 /* Indent the text by the width of a city's resource icon (18px) plus the space after it, so it starts above the city names */
 body[data-tnt] #tnt_info_resources tr.tnt_subcategory_header th:first-child div {
     margin-left: 21px !important;
-    min-width: 0 !important;
+    min-width: 99px !important;   /* 21px indent + 99px = the 120px the column had before */
 }
 
 /* The four table buttons: a 2x2 block floated right in the City cell (resources, buildings / army, navy) */
