@@ -26,12 +26,18 @@ Standing rule (Ronny, 2026-12-13): every game mechanic we know about or find alo
 
 **Open.** Confirm the 1% and additive rule with a second building type seen in two cities (the first learned `R` should predict it). Max-level buildings are expected to have no box; not recorded.
 
-## Opening a building's dialog
+## Opening a building's dialog and switching city
 
-The game opens a building with `ajaxHandlerCall('?view=<type>&cityId=<id>&position=<slot>&backgroundView=city')` (recorded URLs, e.g. `?view=warehouse&cityId=554&position=7&backgroundView=city&currentCityId=554`; `ajaxHandlerCall` adds `currentCityId` and the action token itself). `<type>` is the building key (`townHall`, `warehouse`, `palace`, `palaceColony`, ...), `position` is the slot index in `backgroundData.position[]`. The view belongs to the city given in `cityId`; to open one in another own city TNT first switches the current city (`changeCurrentCity`, in place, no page reload) and opens the dialog once `ikariam:city.changed` arrives (`tnt.ikariam.do.building.open`). Not tested in a real game yet when the target is another city.
+Confirmed in the real game by Ronny, 2026-12-14 (dev.13). Status: **proven**.
 
-Update (dev.11): with no dialog open, the plain call above did not open the dialog (it worked while another dialog was open). The game's own click on a building in the city view sends more parameters (window layout: `mainbox_x`, `containerWidth`, `oldBackgroundView`, ... see a recorded `?view=palace&...&oldBackgroundView=city&mainbox_x=482...`). TNT therefore clicks the building's own link `#js_CityPosition<slot>Link` and only falls back to the plain call when that link is not in the page. The reason it failed without a dialog is a guess until tried in the game.
+**How the game does it.**
+- A click on a building in the city view is the link `#js_CityPosition<slot>Link`. Its click makes the call `ajaxHandlerCall('?view=<type>&cityId=<id>&position=<slot>&backgroundView=city')` plus window-layout parameters (`mainbox_x`, `containerWidth`, `oldBackgroundView`, ...; see recorded `?view=palace&...&oldBackgroundView=city&mainbox_x=482...`). `<type>` is the building key (`townHall`, `warehouse`, `palace`, `palaceColony`, ...) and `<slot>` the index in `backgroundData.position[]`. A plain call without the layout parameters did not open a dialog when none was open.
+- A city switch (`?action=header&function=changeCurrentCity&cityId=<id>...`) depends on whether a **building dialog is open**:
+  - **No dialog open:** the game reloads the whole page for the requested city. Everything the script holds in memory is lost.
+  - **A dialog open:** the game updates in place (ajax only); `ikariam:city.changed` arrives on the same page and the city view is redrawn a moment later.
 
-Update (dev.12): dev.11 still only switched the city. Likely cause: right after a city switch the city view is redrawn, so the building link is not there yet (or still belongs to the old city) after a fixed pause, and the plain-call fallback does not open a dialog when none is open. TNT now waits after a switch (up to 5 seconds) until `#js_CityPosition<slot>Link` is in the page and does not name another city, then clicks it; the plain call is the last resort. Still a guess until tried in the game.
-
-Update (dev.13, from Ronny): the switch behaves differently depending on dialogs. With **no building dialog open the game reloads the whole page** for the requested city; with a dialog open it only updates in place (ajax). A request kept in memory is therefore lost on the reload. TNT saves the request (`city`, slot, view) in `sessionStorage` (`tnt:pendingBuildingOpen`) before it asks for the switch, and the new page opens the dialog when the observer is ready (`ikariam:ready`), if the request is under 30 seconds old and the page is in that city. In the in-place case the request is removed when `city.changed` arrives.
+**What TNT does** (`tnt.ikariam.do.building.open(cityId, slot, view)`, used by a click on a level in the Buildings table, delayed 280 ms so a double click can still edit the maxed level):
+1. Same city: click the building's own link (plain call only if the link is not in the page).
+2. Another city: save the request `{ cityId, position, view, at }` in `sessionStorage` (`tnt:pendingBuildingOpen`), then ask for the switch.
+3. In place (dialog was open): on `ikariam:city.changed` for that city, drop the saved request and click the link as soon as it shows in the page and does not name another city (waits up to 10 s).
+4. After a reload: on `ikariam:ready`, if a saved request is under 30 s old and the page is in that city, click the link the same way. A request is used once; an old one is dropped.
