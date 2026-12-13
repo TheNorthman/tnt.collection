@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.3
+// @version      3.0.0-dev.4
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4583,9 +4583,9 @@ body[data-tnt] .tnt_building_icon {
     height: 32px !important;
 }
 
-/* Unit and ship icons of the Army and Navy tables: same height as the building icons (the pictures are square) */
+/* Unit and ship icons of the Army and Navy tables: same height as the building icons, width follows the picture's own aspect ratio */
 body[data-tnt] .tnt_unit_icon {
-    width: 32px !important;
+    width: auto !important;
     height: 32px !important;
 }
 
