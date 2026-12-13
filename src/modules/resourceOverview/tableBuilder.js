@@ -483,7 +483,8 @@ tnt.tableBuilder = {
         });
 
         const maxedLvl = tnt.settings.getMaxedLvl(buildingType);
-        if (maxedLvl && levelSum >= maxedLvl * buildingArray.length) {
+        // Upgrading (brown) wins over max level (green): a maxed building that is being upgraded stays brown
+        if (maxedLvl && !hasConstruction && levelSum >= maxedLvl * buildingArray.length) {
             tdClass += " tnt_building_maxed";
         }
         if (upgradable) tdClass += " green";

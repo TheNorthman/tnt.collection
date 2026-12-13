@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.28
+// @version      3.0.0-dev.29
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3320,7 +3320,7 @@
 `;
       });
       const maxedLvl = tnt.settings.getMaxedLvl(buildingType);
-      if (maxedLvl && levelSum >= maxedLvl * buildingArray.length) {
+      if (maxedLvl && !hasConstruction && levelSum >= maxedLvl * buildingArray.length) {
         tdClass += " tnt_building_maxed";
       }
       if (upgradable) tdClass += " green";
