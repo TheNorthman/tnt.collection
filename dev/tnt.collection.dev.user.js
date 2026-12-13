@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.2
+// @version      3.0.0-dev.3
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3049,7 +3049,7 @@
       html += `<th colspan="${defs.length + 1}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th></tr>`;
       html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">City</div></th>';
       defs.forEach((u) => {
-        html += `<th class="tnt_center" title="${u.name}" style="${th}">` + (u.icon ? `<img class="tnt_resource_icon" title="${u.name}" alt="${u.name}" src="${u.icon}" style="height:20px;width:auto;">` : `<span title="${u.name}">${u.name.slice(0, 2)}</span>`) + "</th>";
+        html += `<th class="tnt_center" title="${u.name}" style="${th}">` + (u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" title="${u.name}" alt="${u.name}" src="${u.icon}">` : `<span title="${u.name}">${u.name.slice(0, 2)}</span>`) + "</th>";
       });
       html += `<th class="tnt_center" title="All ${label.toLowerCase()} units" style="${th}">&Sigma;</th></tr>`;
       const num4 = (n) => n ? n.toLocaleString() : "-";
@@ -4580,6 +4580,12 @@ body[data-tnt] .tnt_resource_icon {
 
 body[data-tnt] .tnt_building_icon {
     width: 36px !important;
+    height: 32px !important;
+}
+
+/* Unit and ship icons of the Army and Navy tables: same height as the building icons (the pictures are square) */
+body[data-tnt] .tnt_unit_icon {
+    width: 32px !important;
     height: 32px !important;
 }
 

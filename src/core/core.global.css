@@ -442,6 +442,12 @@ body[data-tnt] .tnt_building_icon {
     height: 32px !important;
 }
 
+/* Unit and ship icons of the Army and Navy tables: same height as the building icons (the pictures are square) */
+body[data-tnt] .tnt_unit_icon {
+    width: 32px !important;
+    height: 32px !important;
+}
+
 body[data-tnt] img[src*='/city/wall.png'].tnt_building_icon {
     transform: scale(0.8) !important;
     transform-origin: 0 0;
