@@ -1,5 +1,23 @@
 # Changelog - All notable changes to TNT Collection will be documented in this file.
 
+## [3.0.3] - 2026-12-14
+
+### Added
+- Resource number tooltips: hover the number in a resource cell (the whole cell is the hover area) to see production per hour and per 24 hours, the estimated stock now (when the last reading is older than 2 minutes), the time until the warehouse is full and the storage capacity. A city that does not produce the resource says so.
+- Mine tooltips: hover a wood or luxury mine level to see the island and level, a running upgrade and its time left, what the next level needs, how much has been donated so far, the workers of your cities, the production bonus with its parts and the production of your own cities on that island. The data comes from the mine screens you open (the game's Saw Mill and luxury mine windows are read for it).
+- Click a wood or luxury mine cell in the Mines columns to open that mine as a dialog over the island view (switching to the city first if needed, also across the page reload).
+- Table buttons: hovering a table button gives a quick view of that table, and the table you last selected is remembered across page reloads.
+- City order now also applies to the tile lists of the Trading Port (transport targets) and other lists that name your cities.
+
+### Changed
+- Building tooltips: each resource icon and its number stay on one line, the build time sits on the "Next lvl N" line, and the Palace / Governor's Residence is named correctly.
+- The four table buttons are always visible, also while the panel is minimized; a switched-off table keeps a dimmed button.
+- A minimized panel expands right after a reload when the mouse already rests on it.
+- Tooltips use the full width of their content (numbers bold, no line breaks).
+
+### Documentation
+- game-mechanics.md: resource hover, mine screens, warehouse (safe, lootable, capacity), opening a mine screen, Trading Port tiles.
+
 ## [3.0.2] - 2026-12-14
 
 ### Added

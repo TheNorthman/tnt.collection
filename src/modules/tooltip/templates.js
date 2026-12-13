@@ -33,25 +33,10 @@ export const TNT_TOOLTIP_TEMPLATES = {
             }
         },
         cell: {
-            wood: {
-                title: 'Wood',
-                body: '{cityName} wood: {value}'
-            },
-            wine: {
-                title: 'Wine',
-                body: '{cityName} wine: {value}'
-            },
-            marble: {
-                title: 'Marble',
-                body: '{cityName} marble: {value}'
-            },
-            crystal: {
-                title: 'Crystal',
-                body: '{cityName} crystal: {value}'
-            },
-            sulfur: {
-                title: 'Sulfur',
-                body: '{cityName} sulfur: {value}'
+            // wood, wine, marble, crystal, sulfur: one layout, lines are built in tooltip.js (stock, production, capacity, time to full)
+            default: {
+                title: '{resourceName} - {cityName}',
+                body: '{lines}'
             },
             population: {
                 title: 'Population',
@@ -60,6 +45,14 @@ export const TNT_TOOLTIP_TEMPLATES = {
             citizens: {
                 title: 'Citizens',
                 body: '{cityName} citizens: {value}'
+            }
+        }
+    },
+    mine: {
+        cell: {
+            default: {
+                title: '{mineName}',
+                body: '{lines}'
             }
         }
     },

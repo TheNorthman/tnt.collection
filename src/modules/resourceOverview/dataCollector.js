@@ -20,6 +20,10 @@ tnt.dataCollector = {
             woodUpgradeEnd: keep(isl.woodUpgradeEnd, prev.woodUpgradeEnd), tradegoodUpgradeEnd: keep(isl.tradegoodUpgradeEnd, prev.tradegoodUpgradeEnd),
             wonder: keep(isl.wonder, prev.wonder), wonderLevel: keep(isl.wonderLevel, prev.wonderLevel)
         };
+        // The Saw Mill / luxury mine screen (donation pool, workers, production bonuses, players), one record per mine kind;
+        // an island reply without it keeps what was seen before.
+        const mines = isl.mine ? { ...(prev.mines || {}), [isl.mine.kind]: { ...isl.mine, seenAt: Date.now() } } : prev.mines;
+        if (mines) next.mines = mines;
         if (JSON.stringify(next) === JSON.stringify({ ...prev, lastUpdate: undefined })) return;   // unchanged: nothing to write
         store[key] = { ...next, lastUpdate: Date.now() };
         tnt.core.storage.save();
@@ -93,6 +97,9 @@ tnt.dataCollector = {
             population: pick(res?.population, () => tnt.get.city.resources.population()),
             citizens: pick(res?.citizens, () => tnt.get.city.resources.citizens()),
             max: pick(res?.max?.wood, () => tnt.get.city.resources.max()),
+            // storage capacity per resource (the game reports one per resource) and wine used per hour (header `wineSpendings`)
+            capacity: res?.max && typeof res.max === 'object' ? { ...(prev.capacity || {}), ...Object.fromEntries(Object.entries(res.max).filter(([, v]) => Number.isFinite(v))) } : (prev.capacity || undefined),
+            wineSpending: Number.isFinite(prod?.wineSpending) ? prod.wineSpending : (prev.wineSpending ?? undefined),
             wood: pick(res?.wood, () => tnt.get.city.resources.wood()),
             wine: pick(res?.wine, () => tnt.get.city.resources.wine()),
             marble: pick(res?.marble, () => tnt.get.city.resources.marble()),

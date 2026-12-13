@@ -106,6 +106,31 @@ function showBuilding(id, pos, view, tries = 0, patient = false) {
         return report('issued');
     } catch (e) { return report('failed'); }
 }
+// A mine screen is a dialog over the ISLAND view of the city's island: the page is loaded as ?view=island&dialog=<resource|tradegood>
+// (seen in the real game). The island view belongs to the CURRENT city, so the city must be switched first; the window layout the game
+// puts in its own URLs (mainbox_x.., sidebar_x..) is carried along so the boxes stay where the player put them.
+function loadMine(id, dialog) {
+    try {
+        const url = new URL(window.location.href);
+        const from = url.searchParams.get('view') || 'city';
+        url.search = '';
+        url.searchParams.set('view', 'island');
+        url.searchParams.set('dialog', dialog);
+        url.searchParams.set('cityId', id);
+        url.searchParams.set('currentCityId', id);
+        url.searchParams.set('oldBackgroundView', from);
+        for (const k of ['mainbox_x', 'mainbox_y', 'mainbox_z', 'sidebar_x', 'sidebar_y', 'sidebar_z']) {
+            const v = typeof ikariam !== 'undefined' ? ikariam[k] : undefined;
+            if (Number.isFinite(v)) url.searchParams.set(k, v);
+        }
+        issue('issued', { command: 'mine.open', cityId: id, dialog });
+        window.location.href = url.toString();
+        return true;
+    } catch (e) {
+        issue('failed', { command: 'mine.open', cityId: id, dialog });
+        return false;
+    }
+}
 // Without an open dialog the game reloads the whole page for a city switch (with a dialog open it updates in place), so the
 // request is kept in sessionStorage and carried out when the new page is ready.
 const PENDING = 'tnt:pendingBuildingOpen';
@@ -118,6 +143,7 @@ tnt.core.bus.on('ikariam:ready', () => {
     const p = pending.take();
     if (!p || !(Date.now() - p.at < 30000)) return;
     if ((tnt.ikariam.observer?.snapshot().cityId ?? null) !== p.cityId) return;
+    if (p.mine) { setTimeout(() => loadMine(p.cityId, p.mine), 300); return; }
     setTimeout(() => showBuilding(p.cityId, p.position, p.view, 0, true), 600);
 });
 
@@ -179,6 +205,32 @@ tnt.ikariam.do = {
                 setTimeout(() => showBuilding(id, pos, view, 0, true), 600);     // let the game start drawing the new city first
             });
             timer = setTimeout(() => { done(); }, 10000);   // a reload kills this page anyway; if nothing happened, give up quietly
+            return true;
+        }
+    },
+    mine: {
+        // Open a mine screen: kind 'wood' (Saw Mill, dialog `resource`) or 'luxury' (dialog `tradegood`). In another city the game is
+        // switched there first (request kept across the reload like the building dialog), then the island view page is loaded.
+        open(cityId, kind) {
+            const id = Number(cityId);
+            const dialog = kind === 'wood' ? 'resource' : kind === 'luxury' ? 'tradegood' : null;
+            if (!Number.isInteger(id) || id <= 0 || !dialog) {
+                issue('rejected', { command: 'mine.open', reason: 'invalid-input' });
+                return false;
+            }
+            const current = tnt.ikariam.observer?.snapshot().cityId ?? null;
+            if (current === id) return loadMine(id, dialog);
+            pending.save({ cityId: id, mine: dialog });
+            if (!tnt.ikariam.do.city.switchTo(id)) { pending.clear(); return false; }
+            let off = null, timer = null;
+            const done = () => { if (off) off(); if (timer) clearTimeout(timer); off = timer = null; };
+            off = tnt.core.bus.on('ikariam:city.changed', (e) => {
+                if (e.payload?.cityId !== id) return;
+                done();
+                pending.clear();
+                setTimeout(() => loadMine(id, dialog), 300);
+            });
+            timer = setTimeout(done, 10000);
             return true;
         }
     },

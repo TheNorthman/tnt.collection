@@ -42,10 +42,48 @@ tnt.events.attachButtonEvents = function () {
             }, 250);
         });
 
+        // After a page reload the browser sends no mouseover for a mouse that rests on the panel. So the last pointer position is
+        // kept (sessionStorage, written on mouse move and on unload) and, when the panel starts minimized, tested right at init.
+        if (!tnt.events._pointerTracked) {
+            tnt.events._pointerTracked = true;
+            const savePos = () => { const p = tnt.events._pointer; if (p) { try { sessionStorage.setItem('tnt_pointer', JSON.stringify(p)); } catch (e) { /* ignore */ } } };
+            $(document).on('mousemove.tntPointer', function (ev) { tnt.events._pointer = { x: ev.clientX, y: ev.clientY }; });
+            $(window).on('pagehide.tntPointer beforeunload.tntPointer', savePos);
+        }
+        tnt.events.expandIfPointerOver = function () {
+            if (!isMin() || !$('#tnt_info_resources').hasClass('minimized')) return;
+            let p = tnt.events._pointer;
+            if (!p) { try { p = JSON.parse(sessionStorage.getItem('tnt_pointer') || 'null'); } catch (e) { p = null; } }
+            if (!p) return;
+            const el = document.elementFromPoint(p.x, p.y);
+            if (el && $(el).closest('#tnt_info_resources table td:first-child, #tnt_info_resources table th:first-child, #tnt_info_resources, .tnt_external_controls, .tnt_view_buttons').length) {
+                $('#tnt_info_resources').removeClass('minimized');
+                tnt.events.alignControls();
+            }
+        };
+        // layout may still be settling: test now and again shortly after
+        tnt.events.expandIfPointerOver();
+        [300, 1000].forEach(ms => setTimeout(tnt.events.expandIfPointerOver, ms));
+
         // One button per table: resources, buildings, army, navy
         $('.tnt_view_btn').off('click').on('click', function () {
+            if ($(this).hasClass('tnt_view_off')) return; // that table is switched off
             tnt.events.showView($(this).data('view'));
         });
+        // Quick view: hovering a button shows that table, leaving it goes back to the chosen (saved) one
+        $('.tnt_view_btn').off('mouseenter.tntPreview mouseleave.tntPreview')
+            .on('mouseenter.tntPreview', function () {
+                const v = $(this).data('view');
+                if ($(`#tnt_info_${v}_content`).html() === '') return;
+                tnt.events._preview = true;
+                tnt.events.showViewQuiet(v);
+                tnt.events.alignControls();
+            })
+            .on('mouseleave.tntPreview', function () {
+                tnt.events._preview = false;
+                tnt.events.showViewQuiet(tnt.settings.get('activeView', 'resources'));
+                tnt.events.syncViewButtons();
+            });
         tnt.events.syncViewButtons();
 
         // Attach event handlers for refresh button. citySwitcher.start() will handle the refresh logic
@@ -56,19 +94,26 @@ tnt.events.attachButtonEvents = function () {
 
 // Show one of the tables (resources, buildings, army, navy) and mark its button.
 tnt.events.showView = function (view) {
+    tnt.settings.set('activeView', view); // remembered over page reloads
     ['resources', 'buildings', 'army', 'navy'].forEach(v => $(`#tnt_info_${v}_content`).toggle(v === view));
     tnt.events.syncViewButtons();
 };
 
-// Mark the button of the visible table; a table that is switched off (empty panel) loses its button.
+// Mark the button of the visible table; a table that is switched off (empty panel) keeps its button, dimmed.
 tnt.events.syncViewButtons = function () {
     const views = ['resources', 'buildings', 'army', 'navy'];
+    // restore the saved table (after a reload or when its content arrives later), unless a hover quick view is showing
+    const saved = tnt.settings.get('activeView', 'resources');
+    if (!tnt.events._preview && views.includes(saved) && $(`#tnt_info_${saved}_content`).html() !== '' && $(`#tnt_info_${saved}_content`).css('display') === 'none') {
+        tnt.events.showViewQuiet(saved);
+    }
     // own display value, not :visible: a minimized panel hides every table but the chosen one must stay chosen
     let current = views.find(v => $(`#tnt_info_${v}_content`).css('display') !== 'none') || 'resources';
     if ($(`#tnt_info_${current}_content`).html() === '') { current = 'resources'; tnt.events.showViewQuiet(current); }
+    if (tnt.events._preview) current = saved; // the button mark follows the chosen table, not the quick view
     views.forEach(v => {
         const empty = v !== 'resources' && $(`#tnt_info_${v}_content`).html() === '';
-        $(`.tnt_view_${v}`).toggle(!empty).toggleClass('active', v === current);
+        $(`.tnt_view_${v}`).show().toggleClass('tnt_view_off', empty).toggleClass('active', v === current && !empty);
     });
     tnt.events.alignControls();
 };

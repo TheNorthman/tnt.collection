@@ -89,3 +89,16 @@ test('a city switch that reloads the page: the request survives in sessionStorag
   assert.deepEqual(clicks, ['link']);
   delete globalThis.document; delete globalThis.sessionStorage; delete tnt.ikariam.observer;
 });
+
+test('mine.open loads the island view with the mine dialog (layout kept) in the current city, and rejects bad input', () => {
+  const loc = { href: 'https://s32-dk.ikariam.gameforge.com/?view=city&cityId=1' };
+  globalThis.window = { location: loc };
+  globalThis.ikariam = { mainbox_x: 607, sidebar_x: 157 };
+  tnt.ikariam.observer = { snapshot: () => ({ cityId: 628 }) };
+  assert.equal(tnt.ikariam.do.mine.open(628, 'wood'), true);
+  assert.equal(loc.href, 'https://s32-dk.ikariam.gameforge.com/?view=island&dialog=resource&cityId=628&currentCityId=628&oldBackgroundView=city&mainbox_x=607&sidebar_x=157');
+  assert.equal(tnt.ikariam.do.mine.open(628, 'luxury'), true);
+  assert.match(loc.href, /dialog=tradegood/);
+  for (const bad of [[0, 'wood'], [5, 'x']]) assert.equal(tnt.ikariam.do.mine.open(...bad), false);
+  delete globalThis.window; delete globalThis.ikariam; delete tnt.ikariam.observer;
+});

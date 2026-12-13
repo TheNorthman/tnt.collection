@@ -5,6 +5,7 @@
 // Event payloads carry ids only, never game values: subscribers read values with getters.
 import { normalizeHeader, normalizeBackground, normalizeIsland, isIslandBackground } from './normalize.js';
 import { parseUpgradeCost } from './upgradeCost.js';
+import { parseMineView } from './mineView.js';
 import { reducerLevels } from '../shared/buildingCosts.js';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -64,14 +65,14 @@ export function createObserver({ bus, now = () => Date.now() }) {
     }
 
     function pick(tuples) {
-        const found = { global: null, background: null, view: null, template: null, html: null, upgrade: null };
+        const found = { global: null, background: null, view: null, template: null, html: null, upgrade: null, mineHtml: null };
         for (const t of tuples) {
             if (!Array.isArray(t)) continue;
             const [method, params] = t;
             if (method === 'updateGlobalData' && params && typeof params === 'object') found.global = params;
             else if (method === 'updateBackgroundData' && params && typeof params === 'object') found.background = params;
             else if (method === 'updateTemplateData' && params && typeof params === 'object') found.template = { ...(found.template || {}), ...params };
-            else if (method === 'changeView' && Array.isArray(params) && typeof params[0] === 'string') { found.view = params[0]; if (params[0] === 'cityMilitary') found.html = params[1]; if (typeof params[1] === 'string' && params[1].includes('id="buildingUpgrade"')) found.upgrade = { type: params[0], html: params[1] }; }
+            else if (method === 'changeView' && Array.isArray(params) && typeof params[0] === 'string') { found.view = params[0]; if (params[0] === 'cityMilitary') found.html = params[1]; if (params[0] === 'resource' || params[0] === 'tradegood') found.mineHtml = params[1]; if (typeof params[1] === 'string' && params[1].includes('id="buildingUpgrade"')) found.upgrade = { type: params[0], html: params[1] }; }
         }
         return found;
     }
@@ -85,7 +86,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
         // updateGlobalData carries both; a bare updateBackgroundData carries only background
         const headerRaw = found.global?.headerData ?? null;
         const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;
-        applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade });
+        applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
     }
 
     // bootstrap(model): first-load read from ikariam.model, which never passes through the responder
@@ -102,7 +103,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
         try { return isOwnId(Number(bg.id), normalizeHeader(headerRaw).cities); } catch { return false; }
     }
 
-    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = 'reply', military = null, upgrade = null }) {
+    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = 'reply', military = null, upgrade = null, mine = null }) {
         const changed = [];
         const failed = [];
         const prev = { view: state.view, cityId: state.cityId };
@@ -110,7 +111,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
         let header = null, background = null;
         if (headerRaw) { try { header = normalizeHeader(headerRaw); } catch { failed.push('header'); } }
         let island = null;
-        if (backgroundRaw && isIslandBackground(backgroundRaw)) { try { island = normalizeIsland(backgroundRaw); } catch { failed.push('background'); } }
+        if (backgroundRaw && isIslandBackground(backgroundRaw)) { try { island = normalizeIsland(backgroundRaw); if (mine) island.mine = mine; } catch { failed.push('background'); } }
         else if (backgroundRaw) { try { background = normalizeBackground(backgroundRaw); } catch { failed.push('background'); } }
 
         // ---- commit everything first ----
