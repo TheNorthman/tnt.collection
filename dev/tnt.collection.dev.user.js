@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.7
+// @version      3.0.0-dev.8
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2493,12 +2493,13 @@
         $leftButtons.append('<span class="tnt_panel_minimize_btn tnt_back" title="Minimize/Maximize panel"></span>');
         const $rightButtons = $('<div class="tnt_right_buttons"></div>');
         $rightButtons.append('<span class="tnt_refresh_btn" title="Refresh all cities"></span>');
+        const $viewButtons = $('<div class="tnt_view_buttons"></div>');
         [["resources", "Show resources"], ["buildings", "Show buildings"], ["army", "Show army"], ["navy", "Show navy"]].forEach(([view, title]) => {
-          $rightButtons.append(`<span class="tnt_view_btn tnt_view_${view}" data-view="${view}" title="${title}"></span>`);
+          $viewButtons.append(`<span class="tnt_view_btn tnt_view_${view}" data-view="${view}" title="${title}"></span>`);
         });
         $externalControls.append($leftButtons);
         $externalControls.append($rightButtons);
-        $("#tnt_info_resources").prepend($externalControls);
+        $("#tnt_info_resources").prepend($viewButtons).prepend($externalControls);
         tnt.events.attachButtonEvents();
       }
     },
@@ -2736,12 +2737,16 @@
   };
   tnt.events.alignControls = function() {
     const $controls = $(".tnt_external_controls");
-    const $row = $("#tnt_info_resources table:visible tr.tnt_category_header").first();
-    if (!$controls.length || !$row.length) return;
-    const parent = $controls.offsetParent().offset();
-    const top = $row.offset().top - (parent ? parent.top : 0);
-    const height = $row.outerHeight();
-    if (height > 0) $controls.css({ top: `${top}px`, height: `${height}px` });
+    const $views = $(".tnt_view_buttons");
+    const $table = $("#tnt_info_resources table:visible").first();
+    if (!$controls.length || !$table.length) return;
+    const parent = $controls.offsetParent().offset() || { top: 0, left: 0 };
+    const $row = $table.find("tr.tnt_category_header").first();
+    if ($row.outerHeight() > 0) $controls.css({ top: `${$row.offset().top - parent.top}px`, height: `${$row.outerHeight()}px` });
+    const $city = $table.find("tr.tnt_subcategory_header th").first();
+    if ($views.length && $city.outerHeight() > 0) {
+      $views.css({ top: `${$city.offset().top - parent.top}px`, left: `${$city.offset().left - parent.left}px`, width: `${$city.outerWidth()}px`, height: `${$city.outerHeight()}px` });
+    }
   };
   tnt.events.showViewQuiet = function(view) {
     ["resources", "buildings", "army", "navy"].forEach((v) => $(`#tnt_info_${v}_content`).toggle(v === view));
@@ -4272,7 +4277,8 @@ body[data-tnt] .tnt_right_buttons {
 
 /* Individual control buttons - perfectly sized and aligned */
 body[data-tnt] .tnt_left_buttons span,
-body[data-tnt] .tnt_right_buttons span {
+body[data-tnt] .tnt_right_buttons span,
+body[data-tnt] .tnt_view_buttons span {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -4299,7 +4305,8 @@ body[data-tnt] .tnt_right_buttons span {
 }
 
 body[data-tnt] .tnt_left_buttons span:hover,
-body[data-tnt] .tnt_right_buttons span:hover {
+body[data-tnt] .tnt_right_buttons span:hover,
+body[data-tnt] .tnt_view_buttons span:hover {
     background: linear-gradient(135deg, #F0E4B6 0%, #E6D3A3 50%, #D2B48C 100%);
     transform: translateY(-1px) scale(1.05);
     box-shadow: 0 3px 6px rgba(0, 0, 0, 0.4);
@@ -4307,7 +4314,8 @@ body[data-tnt] .tnt_right_buttons span:hover {
 }
 
 body[data-tnt] .tnt_left_buttons span:active,
-body[data-tnt] .tnt_right_buttons span:active {
+body[data-tnt] .tnt_right_buttons span:active,
+body[data-tnt] .tnt_view_buttons span:active {
     transform: translateY(0px) scale(1.02);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
@@ -4347,8 +4355,36 @@ body[data-tnt] .tnt_left_buttons .tnt_panel_minimize_btn.tnt_foreward:hover:afte
     border-left-color: #000;
 }
 
+/* The four table buttons: a 2x2 block floated right in the City cell (resources, buildings / army, navy) */
+body[data-tnt] .tnt_view_buttons {
+    position: absolute;
+    z-index: 1000 !important;
+    pointer-events: none !important;
+    display: grid;
+    grid-template-columns: repeat(2, 19px);
+    grid-auto-rows: 19px;
+    gap: 2px;
+    justify-content: end;
+    align-content: center;
+    padding-right: 3px;
+    box-sizing: border-box;
+}
+
+body[data-tnt] .tnt_view_buttons span {
+    height: 19px;
+    width: 19px;
+    min-height: 19px;
+    min-width: 19px;
+    max-height: 19px;
+    max-width: 19px;
+}
+
+body[data-tnt] #tnt_info_resources.minimized .tnt_view_buttons {
+    display: none !important;
+}
+
 /* View buttons: one per table (resources, buildings, army, navy), the game's own small icons; the shown table is green */
-body[data-tnt] .tnt_right_buttons .tnt_view_btn:before {
+body[data-tnt] .tnt_view_buttons .tnt_view_btn:before {
     content: "";
     position: absolute;
     top: 1px;
@@ -4360,12 +4396,12 @@ body[data-tnt] .tnt_right_buttons .tnt_view_btn:before {
     background-size: contain;
 }
 
-body[data-tnt] .tnt_right_buttons .tnt_view_resources:before { background-image: url(/cdn/all/both/resources/icon_wood.png); }
-body[data-tnt] .tnt_right_buttons .tnt_view_buildings:before { background-image: url(/cdn/all/both/img/city/townhall_l.png); }
-body[data-tnt] .tnt_right_buttons .tnt_view_army:before { background-image: url(/cdn/all/both/layout/advisors/general.png); }
-body[data-tnt] .tnt_right_buttons .tnt_view_navy:before { background-image: url(/cdn/all/both/img/city/shipyard_l.png); }
+body[data-tnt] .tnt_view_buttons .tnt_view_resources:before { background-image: url(/cdn/all/both/resources/icon_wood.png); }
+body[data-tnt] .tnt_view_buttons .tnt_view_buildings:before { background-image: url(/cdn/all/both/img/city/townhall_l.png); }
+body[data-tnt] .tnt_view_buttons .tnt_view_army:before { background-image: url(/cdn/all/both/layout/advisors/general.png); }
+body[data-tnt] .tnt_view_buttons .tnt_view_navy:before { background-image: url(/cdn/all/both/img/city/shipyard_l.png); }
 
-body[data-tnt] .tnt_right_buttons .tnt_view_btn.active {
+body[data-tnt] .tnt_view_buttons .tnt_view_btn.active {
     border-color: #006600 !important;
     box-shadow: 0 0 0 1px #006600, 0 1px 3px rgba(0, 0, 0, 0.3);
 }

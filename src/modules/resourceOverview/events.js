@@ -64,25 +64,6 @@ tnt.events.alignControls = function () {
     }
 };
 
-tnt.events.showViewQuiet(current); }
-    views.forEach(v => {
-        const empty = v !== 'resources' && $(`#tnt_info_${v}_content`).html() === '';
-        $(`.tnt_view_${v}`).toggle(!empty).toggleClass('active', v === current);
-    });
-    tnt.events.alignControls();
-};
-
-// Minimize and city switcher live in the corner cell: put that button row on the same top and height as the table's first
-// (category) row so it is centered vertically. The four table buttons go into the "City" cell of the second row, floated right.
-tnt.events.alignControls = function () {
-    const $controls = $('.tnt_external_controls');
-    const $row = $('#tnt_info_resources table:visible tr.tnt_category_header').first();
-    if (!$controls.length || !$row.length) return;
-    const parent = $controls.offsetParent().offset();
-    const top = $row.offset().top - (parent ? parent.top : 0);
-    const height = $row.outerHeight();
-    if (height > 0) $controls.css({ top: `${top}px`, height: `${height}px` });
-};
 tnt.events.showViewQuiet = function (view) {
     ['resources', 'buildings', 'army', 'navy'].forEach(v => $(`#tnt_info_${v}_content`).toggle(v === view));
 };
