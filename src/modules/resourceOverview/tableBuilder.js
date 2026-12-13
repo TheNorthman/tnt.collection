@@ -183,32 +183,27 @@ tnt.tableBuilder = {
             p.resources = seg(() => {
             if (settings.showWood) {
                 const cssClass = tnt.dataCollector.checkMinMax(city, 0);
-                const production = tnt.utils.calculateProduction(cityId, 24).wood;
-                html += `<td class="tnt_wood${cssClass}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;"><span title="${production}">${city.wood.toLocaleString()}</span></td>`;
+                html += `<td class="tnt_wood${cssClass}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;"><span class="tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="wood" data-city-id="${cityId}">${city.wood.toLocaleString()}</span></td>`;
             }
             if (settings.showWine) {
                 const cssClass = tnt.dataCollector.checkMinMax(city, 1);
-                const production = tnt.utils.calculateProduction(cityId, 24).wine;
                 const fontWeight = city.producedTradegood == 1 ? 'font-weight:bold;color:black;' : '';
-                html += `<td class="tnt_wine${cssClass}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}"><span title="${production}">${city.wine.toLocaleString()}</span></td>`;
+                html += `<td class="tnt_wine${cssClass}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}"><span class="tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="wine" data-city-id="${cityId}">${city.wine.toLocaleString()}</span></td>`;
             }
             if (settings.showMarble) {
                 const cssClass = tnt.dataCollector.checkMinMax(city, 2);
-                const production = tnt.utils.calculateProduction(cityId, 24).marble;
                 const fontWeight = city.producedTradegood == 2 ? 'font-weight:bold;color:black;' : '';
-                html += `<td class="tnt_marble${cssClass}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}"><span title="${production}">${city.marble.toLocaleString()}</span></td>`;
+                html += `<td class="tnt_marble${cssClass}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}"><span class="tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="marble" data-city-id="${cityId}">${city.marble.toLocaleString()}</span></td>`;
             }
             if (settings.showCrystal) {
                 const cssClass = tnt.dataCollector.checkMinMax(city, 3);
-                const production = tnt.utils.calculateProduction(cityId, 24).crystal;
                 const fontWeight = city.producedTradegood == 3 ? 'font-weight:bold;color:black;' : '';
-                html += `<td class="tnt_crystal${cssClass}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}"><span title="${production}">${city.crystal.toLocaleString()}</span></td>`;
+                html += `<td class="tnt_crystal${cssClass}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}"><span class="tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="crystal" data-city-id="${cityId}">${city.crystal.toLocaleString()}</span></td>`;
             }
             if (settings.showSulfur) {
                 const cssClass = tnt.dataCollector.checkMinMax(city, 4);
-                const production = tnt.utils.calculateProduction(cityId, 24).sulfur;
                 const fontWeight = city.producedTradegood == 4 ? 'font-weight:bold;color:black;' : '';
-                html += `<td class="tnt_sulfur${cssClass}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}"><span title="${production}">${city.sulfur.toLocaleString()}</span></td>`;
+                html += `<td class="tnt_sulfur${cssClass}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}"><span class="tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="sulfur" data-city-id="${cityId}">${city.sulfur.toLocaleString()}</span></td>`;
             }
             });
             p.military = seg(() => {
@@ -226,8 +221,8 @@ tnt.tableBuilder = {
                 const isl = tnt.dataCollector.islandOfCity(cityId);
                 const lvl = (v) => (v !== null && v !== undefined ? v : '-');
                 const luxIcon = isl && isl.tradegoodType >= 1 && isl.tradegoodType <= 4 ? tnt.dataCollector.getIcon(isl.tradegoodType) : '';
-                html += `<td class="tnt_mine_wood" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${lvl(isl?.woodLevel)}</td>`;
-                html += `<td class="tnt_mine_luxury" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${luxIcon}${lvl(isl?.tradegoodLevel)}</td>`;
+                html += `<td class="tnt_mine_wood tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="cell" data-mine="wood" data-city-id="${cityId}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${lvl(isl?.woodLevel)}</td>`;
+                html += `<td class="tnt_mine_luxury tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="cell" data-mine="luxury" data-city-id="${cityId}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${luxIcon}${lvl(isl?.tradegoodLevel)}</td>`;
             }
 
             });

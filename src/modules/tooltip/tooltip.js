@@ -2,6 +2,7 @@ import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_TOOLTIP_TEMPLATES } from './templates.js';
+import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, resourceFacts } from '../../shared/resourceInfo.js';
 // Tooltip/Bubbletip Testing Module
 tnt.tooltip = {
     // Initialize the tooltip system (ensure BubbleTips is ready)
@@ -87,6 +88,60 @@ tnt.tooltip = {
         return `<div>${titleHtml}${bodyHtml}</div>`;
     },
 
+    // Lines of a resource number tooltip (one own city, one resource): stock, production, capacity, time to full.
+    // The stock is what was seen last; "Estimated now" adds the production since then.
+    resourceLines(city, key) {
+        const f = resourceFacts(city, key);
+        const num = (v) => Number(v).toLocaleString('en-US');
+        const row = (label, value) => `${label}: <b>${value}</b><br>`;
+        const ind = (text) => `<span class="tnt_tooltip_indent" style="padding-left:10px;">${text}</span><br>`;
+        let out = '';
+        out += row('In the warehouse', f.stock === null ? '-' : num(f.stock));
+        if (f.estimate !== null && f.seenAgo > 120) out += row('Estimated now', `~${num(Math.round(f.estimate))}`);
+        if (f.perHour === null) {
+            out += 'Production not seen yet<br>';
+        } else if (!f.produced) {
+            out += 'Not produced in this city<br>';
+        } else {
+            out += 'Production:<br>' + ind(`1h: ${num(f.perHour)}`) + ind(`24h: ${num(f.per24h)}`);
+        }
+        if (f.wineSpending) out += row('Wine used per hour', num(f.wineSpending));
+        if (f.capacity !== null) out += row('Storage capacity', num(f.capacity));
+        if (f.secondsToFull !== null) out += row('Full in', f.secondsToFull <= 0 ? 'full' : `~${formatDuration(f.secondsToFull)}`);
+        if (f.seenAgo !== null) out += `<span style="font-size:10px;color:#666;">Last seen ${formatDuration(f.seenAgo)} ago</span>`;
+        return out;
+    },
+
+    // Title and lines of a mine tooltip: the island's mine of this city (levels and upgrade end are island data seen in island view).
+    mineInfo(cityId, which) {
+        const city = tnt.data.storage.city?.[cityId];
+        const isl = tnt.dataCollector.islandOfCity(cityId);
+        if (!city || !isl) return null;
+        const wood = which === 'wood';
+        const resKey = wood ? 'wood' : TRADEGOOD_KEYS[isl.tradegoodType];
+        const names = { wood: 'Saw mill (wood)', wine: 'Vineyard (wine)', marble: 'Quarry (marble)', crystal: 'Crystal mine', sulfur: 'Sulfur pit' };
+        const level = wood ? isl.woodLevel : isl.tradegoodLevel;
+        const end = wood ? isl.woodUpgradeEnd : isl.tradegoodUpgradeEnd;
+        const num = (v) => Number(v).toLocaleString('en-US');
+        let out = '';
+        out += `Island: <b>${isl.name || '?'}</b> ${city.cityIslandCoords ? city.cityIslandCoords.trim() : ''}<br>`;
+        out += `Level: <b>${level === null || level === undefined ? '-' : level}</b><br>`;
+        // end of an upgrade in progress (island data); the game sends seconds since 1970, 0 or -1 when nothing is being upgraded
+        const endMs = Number.isFinite(end) && end > 0 ? (end > 1e12 ? end : end * 1000) : 0;
+        if (endMs > Date.now() && Number.isFinite(level)) out += `Being upgraded to level ${level + 1}, ready in ${formatDuration((endMs - Date.now()) / 1000)}<br>`;
+        // what the player's own cities on this island make from this mine
+        if (resKey) {
+            const key = `${(/(\d+)\s*:\s*(\d+)/.exec(city.cityIslandCoords || '') || []).slice(1).join(':')}`;
+            const lines = Object.values(tnt.data.storage.city || {}).filter(c => c && c.isOwn !== false && (/(\d+)\s*:\s*(\d+)/.exec(c.cityIslandCoords || '') || []).slice(1).join(':') === key)
+                .map(c => ({ c, f: resourceFacts(c, resKey) })).filter(x => x.f.perHour !== null && (wood || x.f.produced));
+            if (lines.length) {
+                out += 'Own production here:<br>';
+                lines.forEach(({ c, f }) => { out += `<span class="tnt_tooltip_indent" style="padding-left:10px;">${c.name || '?'}: ${num(f.perHour)}/h, ${num(f.per24h)}/24h</span><br>`; });
+            }
+        }
+        return { title: `${names[resKey] || (wood ? 'Saw mill (wood)' : 'Luxury mine')}`, lines: out };
+    },
+
     // Bind a tooltip HTML to an element
     bindToElement($el, html) {
         if (!$el || $el.length === 0 || !html) return;
@@ -155,31 +210,35 @@ tnt.tooltip = {
             const cityId = $el.data('city-id') || ($row.length ? $row.data('city-id') : null);
             if (!cityId) return;
 
-            const prod1h = tnt.utils.calculateProduction(cityId, 1);
-            const prod24h = tnt.utils.calculateProduction(cityId, 24);
-
             const storeCity = tnt.data.storage.city?.[cityId];
             const storeForeignCity = tnt.data.storage.foreign?.[cityId];
             const allCities = tnt.get.player.list.cities() || {};
             const cityName = storeCity?.name || storeCity?.cityName || storeForeignCity?.name || allCities?.[cityId]?.name || allCities?.[cityId]?.cityName || `City ${cityId}`;
-            const cityValue = String(storeCity?.[key] ?? storeForeignCity?.[key] ?? '');
 
-            const replacements = {
-                '1hwood': prod1h.wood,
-                '24hwood': prod24h.wood,
-                '1hwine': prod1h.wine,
-                '24hwine': prod24h.wine,
-                '1hmarble': prod1h.marble,
-                '24hmarble': prod24h.marble,
-                '1hcrystal': prod1h.crystal,
-                '24hcrystal': prod24h.crystal,
-                '1hsulfur': prod1h.sulfur,
-                '24hsulfur': prod24h.sulfur,
-                'cityName': cityName,
-                'value': cityValue
-            };
+            const names = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Crystal Glass', sulfur: 'Sulfur' };
+            let display;
+            if (context === 'cell' && RESOURCE_KEYS.includes(key) && storeCity) {
+                display = fillTemplate(template, { cityName, resourceName: names[key], lines: tnt.tooltip.resourceLines(storeCity, key) });
+            } else {
+                const prod1h = tnt.utils.calculateProduction(cityId, 1);
+                const prod24h = tnt.utils.calculateProduction(cityId, 24);
+                display = fillTemplate(template, {
+                    '1hwood': prod1h.wood, '24hwood': prod24h.wood, '1hwine': prod1h.wine, '24hwine': prod24h.wine,
+                    '1hmarble': prod1h.marble, '24hmarble': prod24h.marble, '1hcrystal': prod1h.crystal, '24hcrystal': prod24h.crystal,
+                    '1hsulfur': prod1h.sulfur, '24hsulfur': prod24h.sulfur,
+                    'cityName': cityName,
+                    'value': String(storeCity?.[key] ?? storeForeignCity?.[key] ?? '')
+                });
+            }
+            tnt.tooltip.bindToElement($el, tnt.tooltip.formatTemplateTooltip(display));
+            return;
+        }
 
-            const display = fillTemplate(template, replacements);
+        if (section === 'mine') {
+            const cityId = $el.data('city-id') || $el.closest('tr').data('city-id');
+            const info = tnt.tooltip.mineInfo(cityId, key);
+            if (!info) return;
+            const display = fillTemplate(template, { mineName: info.title, lines: info.lines });
             tnt.tooltip.bindToElement($el, tnt.tooltip.formatTemplateTooltip(display));
             return;
         }
@@ -293,7 +352,7 @@ tnt.tooltip = {
             const $container = $(this);
             const section = $container.data('tooltip-section') || ($container.data('resource') ? 'resource' : ($container.data('building-type') ? 'building' : null));
             const context = $container.data('tooltip-context') || 'header';
-            const key = $container.data('resource') || $container.data('building-type');
+            const key = $container.data('resource') || $container.data('building-type') || $container.data('mine');
             if (!section || !key) return;
 
             // For building header cells, also bind tooltip to inner link/image nodes so hovering them triggers the same tooltip.

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.2-dev.4
+// @version      3.0.2-dev.5
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2651,6 +2651,9 @@
         population: pick(res?.population, () => tnt.get.city.resources.population()),
         citizens: pick(res?.citizens, () => tnt.get.city.resources.citizens()),
         max: pick(res?.max?.wood, () => tnt.get.city.resources.max()),
+        // storage capacity per resource (the game reports one per resource) and wine used per hour (header `wineSpendings`)
+        capacity: res?.max && typeof res.max === "object" ? { ...prev.capacity || {}, ...Object.fromEntries(Object.entries(res.max).filter(([, v]) => Number.isFinite(v))) } : prev.capacity || void 0,
+        wineSpending: Number.isFinite(prod?.wineSpending) ? prod.wineSpending : prev.wineSpending ?? void 0,
         wood: pick(res?.wood, () => tnt.get.city.resources.wood()),
         wine: pick(res?.wine, () => tnt.get.city.resources.wine()),
         marble: pick(res?.marble, () => tnt.get.city.resources.marble()),
@@ -3315,32 +3318,27 @@
         p.resources = seg(() => {
           if (settings.showWood) {
             const cssClass = tnt.dataCollector.checkMinMax(city, 0);
-            const production = tnt.utils.calculateProduction(cityId, 24).wood;
-            html += `<td class="tnt_wood${cssClass}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;"><span title="${production}">${city.wood.toLocaleString()}</span></td>`;
+            html += `<td class="tnt_wood${cssClass}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;"><span class="tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="wood" data-city-id="${cityId}">${city.wood.toLocaleString()}</span></td>`;
           }
           if (settings.showWine) {
             const cssClass = tnt.dataCollector.checkMinMax(city, 1);
-            const production = tnt.utils.calculateProduction(cityId, 24).wine;
             const fontWeight = city.producedTradegood == 1 ? "font-weight:bold;color:black;" : "";
-            html += `<td class="tnt_wine${cssClass}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}"><span title="${production}">${city.wine.toLocaleString()}</span></td>`;
+            html += `<td class="tnt_wine${cssClass}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}"><span class="tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="wine" data-city-id="${cityId}">${city.wine.toLocaleString()}</span></td>`;
           }
           if (settings.showMarble) {
             const cssClass = tnt.dataCollector.checkMinMax(city, 2);
-            const production = tnt.utils.calculateProduction(cityId, 24).marble;
             const fontWeight = city.producedTradegood == 2 ? "font-weight:bold;color:black;" : "";
-            html += `<td class="tnt_marble${cssClass}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}"><span title="${production}">${city.marble.toLocaleString()}</span></td>`;
+            html += `<td class="tnt_marble${cssClass}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}"><span class="tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="marble" data-city-id="${cityId}">${city.marble.toLocaleString()}</span></td>`;
           }
           if (settings.showCrystal) {
             const cssClass = tnt.dataCollector.checkMinMax(city, 3);
-            const production = tnt.utils.calculateProduction(cityId, 24).crystal;
             const fontWeight = city.producedTradegood == 3 ? "font-weight:bold;color:black;" : "";
-            html += `<td class="tnt_crystal${cssClass}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}"><span title="${production}">${city.crystal.toLocaleString()}</span></td>`;
+            html += `<td class="tnt_crystal${cssClass}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}"><span class="tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="crystal" data-city-id="${cityId}">${city.crystal.toLocaleString()}</span></td>`;
           }
           if (settings.showSulfur) {
             const cssClass = tnt.dataCollector.checkMinMax(city, 4);
-            const production = tnt.utils.calculateProduction(cityId, 24).sulfur;
             const fontWeight = city.producedTradegood == 4 ? "font-weight:bold;color:black;" : "";
-            html += `<td class="tnt_sulfur${cssClass}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}"><span title="${production}">${city.sulfur.toLocaleString()}</span></td>`;
+            html += `<td class="tnt_sulfur${cssClass}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}"><span class="tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="sulfur" data-city-id="${cityId}">${city.sulfur.toLocaleString()}</span></td>`;
           }
         });
         p.military = seg(() => {
@@ -3358,8 +3356,8 @@
             const isl = tnt.dataCollector.islandOfCity(cityId);
             const lvl = (v) => v !== null && v !== void 0 ? v : "-";
             const luxIcon = isl && isl.tradegoodType >= 1 && isl.tradegoodType <= 4 ? tnt.dataCollector.getIcon(isl.tradegoodType) : "";
-            html += `<td class="tnt_mine_wood" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${lvl(isl?.woodLevel)}</td>`;
-            html += `<td class="tnt_mine_luxury" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${luxIcon}${lvl(isl?.tradegoodLevel)}</td>`;
+            html += `<td class="tnt_mine_wood tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="cell" data-mine="wood" data-city-id="${cityId}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${lvl(isl?.woodLevel)}</td>`;
+            html += `<td class="tnt_mine_luxury tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="cell" data-mine="luxury" data-city-id="${cityId}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${luxIcon}${lvl(isl?.tradegoodLevel)}</td>`;
           }
         });
         html += join(p);
@@ -4141,25 +4139,10 @@
         }
       },
       cell: {
-        wood: {
-          title: "Wood",
-          body: "{cityName} wood: {value}"
-        },
-        wine: {
-          title: "Wine",
-          body: "{cityName} wine: {value}"
-        },
-        marble: {
-          title: "Marble",
-          body: "{cityName} marble: {value}"
-        },
-        crystal: {
-          title: "Crystal",
-          body: "{cityName} crystal: {value}"
-        },
-        sulfur: {
-          title: "Sulfur",
-          body: "{cityName} sulfur: {value}"
+        // wood, wine, marble, crystal, sulfur: one layout, lines are built in tooltip.js (stock, production, capacity, time to full)
+        default: {
+          title: "{resourceName} - {cityName}",
+          body: "{lines}"
         },
         population: {
           title: "Population",
@@ -4168,6 +4151,14 @@
         citizens: {
           title: "Citizens",
           body: "{cityName} citizens: {value}"
+        }
+      }
+    },
+    mine: {
+      cell: {
+        default: {
+          title: "{mineName}",
+          body: "{lines}"
         }
       }
     },
@@ -4186,6 +4177,50 @@
       }
     }
   };
+
+  // src/shared/resourceInfo.js
+  var RESOURCE_KEYS = ["wood", "wine", "marble", "crystal", "sulfur"];
+  var TRADEGOOD_KEYS = { 1: "wine", 2: "marble", 3: "crystal", 4: "sulfur" };
+  function productionPerSecond(city, key) {
+    if (!city) return null;
+    if (key === "wood") return Number.isFinite(city.resourceProduction) ? city.resourceProduction : null;
+    if (!Number.isFinite(city.tradegoodProduction)) return null;
+    return TRADEGOOD_KEYS[city.producedTradegood] === key ? city.tradegoodProduction : 0;
+  }
+  function formatDuration(seconds) {
+    if (!Number.isFinite(seconds) || seconds < 0) return "-";
+    const m = Math.floor(seconds / 60);
+    if (m < 1) return "<1m";
+    const d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60;
+    if (d > 0) return `${d}d ${h}h`;
+    if (h > 0) return `${h}h ${mm}m`;
+    return `${mm}m`;
+  }
+  function resourceFacts(city, key, now = Date.now()) {
+    const stock = Number.isFinite(city?.[key]) ? city[key] : null;
+    const perSec = productionPerSecond(city, key);
+    const capacity = Number.isFinite(city?.capacity?.[key]) ? city.capacity[key] : key === "wood" && Number.isFinite(city?.max) ? city.max : null;
+    const seenAgo = Number.isFinite(city?.lastUpdate) ? Math.max(0, (now - city.lastUpdate) / 1e3) : null;
+    let estimate = null, secondsToFull = null;
+    if (stock !== null && perSec !== null && perSec > 0 && seenAgo !== null) {
+      estimate = stock + perSec * seenAgo;
+      if (capacity !== null) {
+        estimate = Math.min(estimate, capacity);
+        secondsToFull = Math.max(0, (capacity - estimate) / perSec);
+      }
+    }
+    return {
+      stock,
+      capacity,
+      seenAgo,
+      estimate,
+      secondsToFull,
+      perHour: perSec === null ? null : Math.round(perSec * 3600),
+      per24h: perSec === null ? null : Math.round(perSec * 86400),
+      produced: perSec !== null && perSec > 0,
+      wineSpending: key === "wine" && Number.isFinite(city?.wineSpending) ? city.wineSpending : null
+    };
+  }
 
   // src/modules/tooltip/tooltip.js
   tnt.tooltip = {
@@ -4251,6 +4286,57 @@
       const bodyHtml = body ? `<div style="font-size:12px;line-height:1.4;">${body}</div>` : "";
       return `<div>${titleHtml}${bodyHtml}</div>`;
     },
+    // Lines of a resource number tooltip (one own city, one resource): stock, production, capacity, time to full.
+    // The stock is what was seen last; "Estimated now" adds the production since then.
+    resourceLines(city, key) {
+      const f = resourceFacts(city, key);
+      const num4 = (v) => Number(v).toLocaleString("en-US");
+      const row = (label, value) => `${label}: <b>${value}</b><br>`;
+      const ind = (text) => `<span class="tnt_tooltip_indent" style="padding-left:10px;">${text}</span><br>`;
+      let out = "";
+      out += row("In the warehouse", f.stock === null ? "-" : num4(f.stock));
+      if (f.estimate !== null && f.seenAgo > 120) out += row("Estimated now", `~${num4(Math.round(f.estimate))}`);
+      if (f.perHour === null) {
+        out += "Production not seen yet<br>";
+      } else if (!f.produced) {
+        out += "Not produced in this city<br>";
+      } else {
+        out += "Production:<br>" + ind(`1h: ${num4(f.perHour)}`) + ind(`24h: ${num4(f.per24h)}`);
+      }
+      if (f.wineSpending) out += row("Wine used per hour", num4(f.wineSpending));
+      if (f.capacity !== null) out += row("Storage capacity", num4(f.capacity));
+      if (f.secondsToFull !== null) out += row("Full in", f.secondsToFull <= 0 ? "full" : `~${formatDuration(f.secondsToFull)}`);
+      if (f.seenAgo !== null) out += `<span style="font-size:10px;color:#666;">Last seen ${formatDuration(f.seenAgo)} ago</span>`;
+      return out;
+    },
+    // Title and lines of a mine tooltip: the island's mine of this city (levels and upgrade end are island data seen in island view).
+    mineInfo(cityId, which) {
+      const city = tnt.data.storage.city?.[cityId];
+      const isl = tnt.dataCollector.islandOfCity(cityId);
+      if (!city || !isl) return null;
+      const wood = which === "wood";
+      const resKey = wood ? "wood" : TRADEGOOD_KEYS[isl.tradegoodType];
+      const names = { wood: "Saw mill (wood)", wine: "Vineyard (wine)", marble: "Quarry (marble)", crystal: "Crystal mine", sulfur: "Sulfur pit" };
+      const level = wood ? isl.woodLevel : isl.tradegoodLevel;
+      const end = wood ? isl.woodUpgradeEnd : isl.tradegoodUpgradeEnd;
+      const num4 = (v) => Number(v).toLocaleString("en-US");
+      let out = "";
+      out += `Island: <b>${isl.name || "?"}</b> ${city.cityIslandCoords ? city.cityIslandCoords.trim() : ""}<br>`;
+      out += `Level: <b>${level === null || level === void 0 ? "-" : level}</b><br>`;
+      const endMs = Number.isFinite(end) && end > 0 ? end > 1e12 ? end : end * 1e3 : 0;
+      if (endMs > Date.now() && Number.isFinite(level)) out += `Being upgraded to level ${level + 1}, ready in ${formatDuration((endMs - Date.now()) / 1e3)}<br>`;
+      if (resKey) {
+        const key = `${(/(\d+)\s*:\s*(\d+)/.exec(city.cityIslandCoords || "") || []).slice(1).join(":")}`;
+        const lines = Object.values(tnt.data.storage.city || {}).filter((c) => c && c.isOwn !== false && (/(\d+)\s*:\s*(\d+)/.exec(c.cityIslandCoords || "") || []).slice(1).join(":") === key).map((c) => ({ c, f: resourceFacts(c, resKey) })).filter((x) => x.f.perHour !== null && (wood || x.f.produced));
+        if (lines.length) {
+          out += "Own production here:<br>";
+          lines.forEach(({ c, f }) => {
+            out += `<span class="tnt_tooltip_indent" style="padding-left:10px;">${c.name || "?"}: ${num4(f.perHour)}/h, ${num4(f.per24h)}/24h</span><br>`;
+          });
+        }
+      }
+      return { title: `${names[resKey] || (wood ? "Saw mill (wood)" : "Luxury mine")}`, lines: out };
+    },
     // Bind a tooltip HTML to an element
     bindToElement($el, html) {
       if (!$el || $el.length === 0 || !html) return;
@@ -4301,28 +4387,40 @@
         const $row = $el.closest("tr");
         const cityId = $el.data("city-id") || ($row.length ? $row.data("city-id") : null);
         if (!cityId) return;
-        const prod1h = tnt.utils.calculateProduction(cityId, 1);
-        const prod24h = tnt.utils.calculateProduction(cityId, 24);
         const storeCity = tnt.data.storage.city?.[cityId];
         const storeForeignCity = tnt.data.storage.foreign?.[cityId];
         const allCities = tnt.get.player.list.cities() || {};
         const cityName = storeCity?.name || storeCity?.cityName || storeForeignCity?.name || allCities?.[cityId]?.name || allCities?.[cityId]?.cityName || `City ${cityId}`;
-        const cityValue = String(storeCity?.[key] ?? storeForeignCity?.[key] ?? "");
-        const replacements = {
-          "1hwood": prod1h.wood,
-          "24hwood": prod24h.wood,
-          "1hwine": prod1h.wine,
-          "24hwine": prod24h.wine,
-          "1hmarble": prod1h.marble,
-          "24hmarble": prod24h.marble,
-          "1hcrystal": prod1h.crystal,
-          "24hcrystal": prod24h.crystal,
-          "1hsulfur": prod1h.sulfur,
-          "24hsulfur": prod24h.sulfur,
-          "cityName": cityName,
-          "value": cityValue
-        };
-        const display2 = fillTemplate(template2, replacements);
+        const names = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal Glass", sulfur: "Sulfur" };
+        let display2;
+        if (context === "cell" && RESOURCE_KEYS.includes(key) && storeCity) {
+          display2 = fillTemplate(template2, { cityName, resourceName: names[key], lines: tnt.tooltip.resourceLines(storeCity, key) });
+        } else {
+          const prod1h = tnt.utils.calculateProduction(cityId, 1);
+          const prod24h = tnt.utils.calculateProduction(cityId, 24);
+          display2 = fillTemplate(template2, {
+            "1hwood": prod1h.wood,
+            "24hwood": prod24h.wood,
+            "1hwine": prod1h.wine,
+            "24hwine": prod24h.wine,
+            "1hmarble": prod1h.marble,
+            "24hmarble": prod24h.marble,
+            "1hcrystal": prod1h.crystal,
+            "24hcrystal": prod24h.crystal,
+            "1hsulfur": prod1h.sulfur,
+            "24hsulfur": prod24h.sulfur,
+            "cityName": cityName,
+            "value": String(storeCity?.[key] ?? storeForeignCity?.[key] ?? "")
+          });
+        }
+        tnt.tooltip.bindToElement($el, tnt.tooltip.formatTemplateTooltip(display2));
+        return;
+      }
+      if (section === "mine") {
+        const cityId = $el.data("city-id") || $el.closest("tr").data("city-id");
+        const info = tnt.tooltip.mineInfo(cityId, key);
+        if (!info) return;
+        const display2 = fillTemplate(template2, { mineName: info.title, lines: info.lines });
         tnt.tooltip.bindToElement($el, tnt.tooltip.formatTemplateTooltip(display2));
         return;
       }
@@ -4423,7 +4521,7 @@
         const $container = $(this);
         const section = $container.data("tooltip-section") || ($container.data("resource") ? "resource" : $container.data("building-type") ? "building" : null);
         const context = $container.data("tooltip-context") || "header";
-        const key = $container.data("resource") || $container.data("building-type");
+        const key = $container.data("resource") || $container.data("building-type") || $container.data("mine");
         if (!section || !key) return;
         const $bindTargets = $container.add($container.find("a, img"));
         tnt.tooltip.bindTemplateTooltip($bindTargets, section, key, context);

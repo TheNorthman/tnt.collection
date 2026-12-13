@@ -47,3 +47,29 @@ Confirmed in the real game by Ronny, 2026-12-14 (dev.13). Status: **proven**.
 ## Unit and ship icons
 
 Proven (Ronny confirmed the headers, 2026-12-13). Every land unit and ship icon is a tile in a game sprite strip, top row of the image: army `unitsprites_x34_y35_enhanced.png` (tiles 34x35), fleet `unitfleets_x34_y34_enhanced.png` (tiles 34x34). The x offset of a unit is taken from the game CSS (`.army_small` / `.fleet_small` with `.sNNN`); tiles are 36 px apart, the Spartan sits at x -612. Per unit counts come from the `changeView` HTML of the view `cityMilitary` (unit codes `s301` to `s319` army, `s210` to `s220` fleet). Definitions and offsets: `src/ikariam/static/units.js`.
+
+## Resources: hover, production and storage
+
+Source: Ronny's screenshots of the game's own resource hover (wood in the header) and of the Saw Mill view, 2026-12-13, test account (city Bangkok, level 8 town hall, island [12:97] "Untitia"). Status per item: **seen** = visible on the screenshot, not yet found in a reply or the DOM; **in data** = TNT already stores it; **proven** = checked against a recording.
+
+**The game's resource hover** (header, wood icon). Lines, with the values on the screenshot:
+- In the warehouse: 1,366 (**in data**: `headerData.currentResources.resource`).
+- Hourly production, building material: 389 (**in data**: `headerData.resourceProduction` is per second; x3600 = per hour; the Saw Mill view shows "+389 per Hour" for the same city, so the game's hourly figure and the header agree; the exact decimals were not compared).
+- Storage capacity, building material: 51,703 (**in data**: `headerData.maxResources`, one number per resource).
+- Trading Post: 0 (**seen**; presumably the amount of that resource waiting in the Trading Post, source not found).
+- Potential bonuses (**seen**, source not found, probably in the hover's own request or the model): Premium Bonus 0%, Cinetheatre 10%, Helios Tower 0%, Gods (Pan) 11.00%. The Saw Mill view shows the Cinetheatre bonus too: "+ 10 % for 12 hrs", remaining time 07h 56m (a time-limited motivation of the workers, started from the Cinetheatre).
+- Pan is the god of the wood bonus, so the "Gods" line is probably a per-resource god bonus (a god per resource; not checked).
+- The hover for wine, marble, crystal and sulphur is expected to have the same layout with their own bonuses; not seen.
+
+**Saw Mill view** (`view=resource` for wood; the luxury mine is `view=tradegood`, view names assumed from the game's URLs, not recorded yet):
+- Workers: 288 assigned to the saw mill, 109 free citizens (the header shows 109 (542), citizens and population; **in data** as `citizens`/`population`); a slider and a number field assign workers, "Confirm" sends it (**seen**; the request is not recorded).
+- Capacity bar: "+389 per Hour" at 288 workers (389 / 288 is about 1.35 per worker with the bonuses above; the formula is **not known**).
+- Town income: 118 gold per hour (**seen**; what it is made of is not known).
+- Mine level 15, "Required for next Level: 58,342" wood, "Available: 2,250" (the player's own donations so far; the island sum is the list below). The same HTML-only pattern as the building cost box is expected (numbers in a `title`); **seen**, not recorded.
+- Donate for expansion (wood) and donate Ambrosia (1 ambrosia = 50 wood, **seen** in the box "Donate Ambrosia: 1 = 50").
+- "Other players on this island": player, town, town level, workers, donated (111,259; 29,000; 20,705; 16,679; 2,250; 0), actions (message icon). Own row marked green. **Seen**.
+
+**What TNT shows from this (dev build 3.0.2-dev.5).**
+- Tooltip on every resource number of the Resources table (one city, one resource): stock as last seen, estimate now (stock + production since it was seen, capped at the capacity; shown when the figure is older than 2 minutes), production per hour and per 24 h, wine used per hour (header `wineSpendings`; unit **assumed** per hour, value 0 in the recordings so far), storage capacity, estimated time until full ("~", an estimate) and when the figure was last seen. A city that does not produce the resource shows "Not produced in this city".
+- Tooltip on the mine levels of the Mines columns: island name and coordinates, level, a running upgrade with time left (island data `resourceEndUpgradeTime`/`tradegoodEndUpgradeTime`; the unit is **assumed** seconds since 1970, read as milliseconds when the number is that large), and the production per hour of your own cities on that island.
+- Not yet shown because not recorded: next level cost of a mine ("Required for next Level"), donated so far, the island's other players. Needs a capture of the Saw Mill and the luxury mine views (`npm run capture:timed -- --label mines --seconds 90`).
