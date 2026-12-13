@@ -97,21 +97,23 @@ tnt.tooltip = {
         const f = resourceFacts(city, key);
         const num = (v) => Number(v).toLocaleString('en-US');
         const B = (t) => tnt.tooltip.bold(t);
-        const row = (label, value) => `${label}: ${B(value)}<br>`;
-        const ind = (text) => `<span class="tnt_tooltip_indent" style="padding-left:10px;">${text}</span><br>`;
-        let out = '';
-        out += row('In the warehouse', f.stock === null ? '-' : num(f.stock));
+        // table, like the mine tooltip: label | value, production as two columns (/h and /24h), padding on the right of each column
+        const td = (t, right, span) => `<td${span ? ` colspan="${span}"` : ''} style="padding:0 14px 0 0;${right ? 'text-align:right;' : ''}">${t}</td>`;
+        const row = (label, value) => `<tr>${td(label)}${td(B(value), true, 2)}</tr>`;
+        let out = '<table style="border-collapse:collapse;">';
+        // the stock itself is under the cursor; only an estimate that differs from it is worth a line
         if (f.estimate !== null && f.seenAgo > 120) out += row('Estimated now', `~${num(Math.round(f.estimate))}`);
         if (f.perHour === null) {
-            out += 'Production not seen yet<br>';
+            out += `<tr>${td('Production not seen yet', false, 3)}</tr>`;
         } else if (!f.produced) {
-            out += 'Not produced in this city<br>';
+            out += `<tr>${td('Not produced in this city', false, 3)}</tr>`;
         } else {
-            out += 'Production:<br>' + ind(`1h: ${B(num(f.perHour))}`) + ind(`24h: ${B(num(f.per24h))}`);
+            out += `<tr>${td('Production')}${td(B(num(f.perHour) + '/h'), true)}${td(B(num(f.per24h) + '/24h'), true)}</tr>`;
         }
-        if (f.wineSpending) out += row('Wine used per hour', num(f.wineSpending));
+        if (f.wineSpending) out += row('Wine used', num(f.wineSpending) + '/h');
         if (f.capacity !== null) out += row('Storage capacity', num(f.capacity));
         if (f.secondsToFull !== null) out += row('Full in', f.secondsToFull <= 0 ? 'full' : `~${formatDuration(f.secondsToFull)}`);
+        out += '</table>';
         if (f.seenAgo !== null) out += `<span style="font-size:10px;color:#666;">Last seen ${formatDuration(f.seenAgo)} ago</span>`;
         return out;
     },
