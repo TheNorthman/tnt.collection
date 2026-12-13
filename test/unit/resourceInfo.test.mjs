@@ -33,3 +33,15 @@ test('formatDuration', () => {
     assert.equal(formatDuration(2 * 86400 + 5 * 3600), '2d 5h');
     assert.equal(formatDuration(NaN), '-');
 });
+
+import { groupProduction } from '../../src/shared/resourceInfo.js';
+test('groupProduction combines identical rows and totals', () => {
+    const e = n => ({ name: n, perHour: 2802, per24h: 67241 });
+    const g = groupProduction([{ name: 'Bangkok', perHour: 3000, per24h: 72000 }, e('A'), e('B'), e('C'), e('D')]);
+    assert.equal(g.rows.length, 2);
+    assert.equal(g.rows[0].label, 'Bangkok');
+    assert.equal(g.rows[1].label, 'A, B, C ... (x4)');
+    assert.deepEqual(g.total, { perHour: 3000 + 4 * 2802, per24h: 72000 + 4 * 67241 });
+    assert.equal(groupProduction([e('A'), e('B')]).rows[0].label, 'A, B (x2)');
+    assert.equal(groupProduction([e('A')]).total, null);
+});
