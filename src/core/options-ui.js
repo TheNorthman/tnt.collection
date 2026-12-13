@@ -1,4 +1,5 @@
 import { tnt } from './tnt.js';
+import { hidePremiumBanners } from '../shared/premiumBanner.js';
 // options-ui.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
 // UI module - handle all DOM manipulation and event binding
@@ -20,6 +21,10 @@ tnt.ui.openOptions = function (tabIndex = 0) {
         if (tnt.ikariam.do.window.show('TNTCollection', html)) {
             tnt.events.attachOptionsEventHandlers();
             $('#tntOptionsView table.table01 tr').not(':even').addClass('alt');
+            // The game puts its premium banner into every window; hide it here too
+            const hideBanner = () => hidePremiumBanners(document);
+            hideBanner();
+            setTimeout(hideBanner, 300);
         }
     };
 
@@ -50,84 +55,79 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
 
         const dbg = tnt.settings.get('debug') || {};
         const cb = (id, checked) => `<input id="${id}" type="checkbox" class="notifications checkbox"${checked ? ' checked="checked"' : ''} />`;
-        // One table row per option: checkbox, name, description (IkaTweaks style)
-        const row = (id, checked, name, info, cls = '') =>
-            `<tr class="${cls}"><td>${cb(id, checked)}</td><td>${name}</td><td>${info}</td></tr>`;
-        const head = '<tr><th style="width:60px;">Enabled</th><th style="width:200px;">Name</th><th>Description</th></tr>';
-        const box = (title, rows) => `
-            <div class="contentBox01h" style="z-index:101;">
-                <h3 class="header">${title}</h3>
-                <div class="content"><table class="table01"><tbody>${head}${rows}</tbody></table></div>
+        const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+        // Small "?" with the help text shown on hover (CSS tooltip, see core.global.css)
+        const help = (info) => info ? ` <span class="tntHelp" data-tip="${esc(info)}">?</span>` : '';
+        const row = (id, checked, name, info) =>
+            `<tr><td style="width:40px;">${cb(id, checked)}</td><td class="tntOpt">${name}${help(info)}</td></tr>`;
+        // Collapsible section: click the header bar to fold it
+        const section = (title, rowsHtml, open = true) => `
+            <div class="contentBox01h tntSec" style="z-index:101;">
+                <h3 class="header${open ? '' : ' tntCollapsed'}">${title}</h3>
+                <div class="content"${open ? '' : ' style="display:none;"'}><table class="table01"><tbody>${rowsHtml}</tbody></table></div>
                 <div class="footer"></div>
             </div>`;
-        const alt = () => '';
-        const rows = (list) => list.map((r, i) => row(r[0], r[1], r[2], r[3], alt(i))).join('');
+        const rows = (list) => list.map(r => row(r[0], r[1], r[2], r[3])).join('');
 
-        const tabGeneral = box('General', rows([
-            ['tntAllRemovePremiumOffers', settings.removePremiumOffers, 'Remove premium offers', 'Hide the premium advertising'],
-            ['tntAllRemoveFooterNavigation', settings.removeFooterNavigation, 'Remove footer navigation', 'Hide the navigation bar at the bottom'],
-            ['tntAllChangeNavigationCoord', settings.changeNavigationCoord, 'Number coord input', 'Make the footer coordinate fields number inputs'],
-            ['tntCityRemoveFlyingShop', settings.removeFlyingShop, 'Remove flying shop', 'Hide the flying shop in the city view'],
-            ['tntIslandShowCityLvl', settings.showCityLvl, 'Town levels on islands', 'Show the town hall level of each town on the island'],
-            ['tntNotificationAdvisors', settings.notificationAdvisors, 'Advisor notifications', 'Show notifications from your advisors'],
-            ['tntNotificationSound', settings.notificationSound, 'Notification sound', 'Play a sound with advisor notifications']
-        ]));
-
-        const tabCity = box('City overview panel', rows([
-            ['tntCityShowResources', resourceSettings.showResources, 'Show resources', 'The overview of all your cities'],
-            ['tntCityShowResourcesPorpulation', resourceSettings.showPopulation, 'Population', 'Show population'],
-            ['tntCityShowResourcesCitizens', resourceSettings.showCitizens, 'Citizens', 'Show citizens'],
-            ['tntCityShowResourcesWoods', resourceSettings.showWood, 'Wood', 'Show wood'],
-            ['tntCityShowResourcesWine', resourceSettings.showWine, 'Wine', 'Show wine'],
-            ['tntCityShowResourcesMarble', resourceSettings.showMarble, 'Marble', 'Show marble'],
-            ['tntCityShowResourcesCrystal', resourceSettings.showCrystal, 'Crystal', 'Show crystal'],
-            ['tntCityShowResourcesSulfur', resourceSettings.showSulfur, 'Sulfur', 'Show sulfur'],
-            ['tntCityShowMines', resourceSettings.showMines, 'Mines', 'Show mines']
-        ])) + box('Military', rows([
-            ['tntCityShowMilitaryUnits', resourceSettings.showMilitaryUnits, 'Military units', 'Show military units'],
-            ['tntCityShowNavy', resourceSettings.showNavy, 'Navy', 'Show navy'],
-            ['tntCityShowArmy', resourceSettings.showArmy, 'Army table', 'Army per unit type'],
-            ['tntCityShowFleet', resourceSettings.showFleet, 'Navy table', 'Navy per ship type']
-        ]));
-
-        const tabLayout = `
-            <div class="contentBox01h" style="z-index:101;">
-                <h3 class="header">Layout</h3>
-                <div class="content"><table class="table01"><tbody>${head}
-                    ${row('tntLayoutMaintain', layoutPrefs.maintainLayout, 'Keep my layout', 'Auto-save and restore the page layout')}
-                    <tr><td colspan="3">
-                        <div id="tntLayoutControls">
-                            <input id="tntLayoutCapture" type="button" class="button" value="Capture current layout" />
-                            <input id="tntLayoutReset" type="button" class="button" value="Reset saved layout" />
-                            ${layoutDataHtml}
-                        </div>
-                    </td></tr>
-                </tbody></table></div>
-                <div class="footer"></div>
-            </div>`;
-
-        const modRows = tnt.core.modules.list().map((m, i) =>
-            row('tntModule_' + m.id, m.enabled, m.name, m.description || '', alt(i))).join('');
-        const tabModules = box('Modules', modRows);
-
-        const lvl = (n, t) => `<option value="${n}"${dbg.level === n ? ' selected' : ''}>${n} - ${t}</option>`;
-        const tabAbout = `
-            <div class="contentBox01h" style="z-index:101;">
-                <h3 class="header">About &amp; Debug</h3>
-                <div class="content"><table class="table01"><tbody>
-                    <tr><td >Version</td><td colspan="2">TNT Collection ${tnt.version}</td></tr>
-                    <tr class="alt"><td >Update</td><td colspan="2" id="tntUpdateLine">
+        const tabGeneral =
+            section('Interface', rows([
+                ['tntAllRemovePremiumOffers', settings.removePremiumOffers, 'Remove premium offers', 'Hide the premium advertising banners'],
+                ['tntNotificationAdvisors', settings.notificationAdvisors, 'Advisor notifications', 'Show notifications from your advisors'],
+                ['tntNotificationSound', settings.notificationSound, 'Notification sound', 'Play a sound with advisor notifications']
+            ])) +
+            section('Layout', `
+                ${row('tntLayoutMaintain', layoutPrefs.maintainLayout, 'Keep my layout', 'Auto-save and restore the page layout')}
+                <tr><td colspan="2"><div id="tntLayoutControls">
+                    <input id="tntLayoutCapture" type="button" class="button" value="Capture current layout" />
+                    <input id="tntLayoutReset" type="button" class="button" value="Reset saved layout" />
+                    ${layoutDataHtml}
+                </div></td></tr>`) +
+            section('Modules', tnt.core.modules.list().map(m =>
+                row('tntModule_' + m.id, m.enabled, m.name, m.description || '')).join(''), false) +
+            (() => {
+                const lvl = (n, t) => `<option value="${n}"${dbg.level === n ? ' selected' : ''}>${n} - ${t}</option>`;
+                return section('About &amp; debug', `
+                    <tr><td colspan="2" class="tntOpt">TNT Collection ${tnt.version}</td></tr>
+                    <tr><td colspan="2" class="tntOpt" id="tntUpdateLine">
                         <a id="tntColUpgradeLink" href="" style="display:none;color:blue;">Version <span id="tntColVersion"></span> is available. Click here to update now!</a>
                     </td></tr>
                     ${row('tntDebugEnable', dbg.enable ?? true, 'Debug logging', 'Write TNT messages to the browser console')}
-                    <tr class="alt"><td></td><td >Log level</td><td ><select id="tntDebugLevel">${lvl(1, 'Errors only')}${lvl(2, 'Important')}${lvl(3, 'Warnings')}${lvl(4, 'Verbose')}</select></td></tr>
-                </tbody></table></div>
-                <div class="footer"></div>
-            </div>`;
+                    <tr><td></td><td class="tntOpt">Log level <select id="tntDebugLevel">${lvl(1, 'Errors only')}${lvl(2, 'Important')}${lvl(3, 'Warnings')}${lvl(4, 'Verbose')}</select></td></tr>`, false);
+            })();
 
-        const tabCities = tnt.cityOrder ? tnt.cityOrder.editorHtml() : box('City order', '<tr><td colspan="3">The "City order" module is switched off (Modules tab).</td></tr>');
+        const tabCity =
+            section('Overview panel', rows([
+                ['tntCityShowResources', resourceSettings.showResources, 'Show resources', 'The overview of all your cities'],
+                ['tntCityShowResourcesPorpulation', resourceSettings.showPopulation, 'Population', ''],
+                ['tntCityShowResourcesCitizens', resourceSettings.showCitizens, 'Citizens', ''],
+                ['tntCityShowResourcesWoods', resourceSettings.showWood, 'Wood', ''],
+                ['tntCityShowResourcesWine', resourceSettings.showWine, 'Wine', ''],
+                ['tntCityShowResourcesMarble', resourceSettings.showMarble, 'Marble', ''],
+                ['tntCityShowResourcesCrystal', resourceSettings.showCrystal, 'Crystal', ''],
+                ['tntCityShowResourcesSulfur', resourceSettings.showSulfur, 'Sulfur', ''],
+                ['tntCityShowMines', resourceSettings.showMines, 'Mines', 'Show mines']
+            ])) +
+            section('Military', rows([
+                ['tntCityShowMilitaryUnits', resourceSettings.showMilitaryUnits, 'Military units', 'Show military units'],
+                ['tntCityShowNavy', resourceSettings.showNavy, 'Navy', 'Show navy'],
+                ['tntCityShowArmy', resourceSettings.showArmy, 'Army table', 'Army per unit type'],
+                ['tntCityShowFleet', resourceSettings.showFleet, 'Navy table', 'Navy per ship type']
+            ])) +
+            section('City view', rows([
+                ['tntCityRemoveFlyingShop', settings.removeFlyingShop, 'Remove flying shop', 'Hide the flying shop in the city view']
+            ])) +
+            (tnt.cityOrder ? tnt.cityOrder.editorHtml() : section('City order', '<tr><td colspan="2">The "City order" module is switched off (Modules section on the General tab).</td></tr>'));
 
-        const tabs = [['General', tabGeneral + tabLayout], ['City', tabCity], ['Cities', tabCities], ['Modules', tabModules], ['About', tabAbout]];
+        const tabIsland = section('Island view', rows([
+            ['tntIslandShowCityLvl', settings.showCityLvl, 'Town levels on islands', 'Show the town hall level of each town on the island']
+        ]));
+
+        const tabWorld = section('Navigation', rows([
+            ['tntAllRemoveFooterNavigation', settings.removeFooterNavigation, 'Remove footer navigation', 'Hide the navigation bar at the bottom'],
+            ['tntAllChangeNavigationCoord', settings.changeNavigationCoord, 'Number coord input', 'Make the footer coordinate fields number inputs']
+        ]));
+
+        const tabs = [['General', tabGeneral], ['City', tabCity], ['Island', tabIsland], ['World', tabWorld]];
         return `
             <div id="mainview">
               <div id="tntOptionsView">
@@ -152,6 +152,11 @@ tnt.ui.createCheckbox = function (id, label, checked) {
 
 // Attach event handlers for options dialog
 tnt.events.attachOptionsEventHandlers = function () {
+        // Collapsible sections: click a header bar to fold or unfold it
+        $("#tntOptionsView .contentBox01h > h3.header").on("click", function () {
+            $(this).toggleClass('tntCollapsed').next('.content').toggle();
+        });
+
         // Tab switching
         $("#tntOptionsView .tabmenu .tab").on("click", function () {
             const i = $(this).attr('data-tnt-tab');

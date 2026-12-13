@@ -583,6 +583,20 @@ body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
 
 #tntOptionsView .centerButton { text-align: center; }
 #tntOptionsView .table01 th { text-align: left; }
+#tntOptionsView td.tntOpt { text-align: left; }
+#tntOptionsView .contentBox01h > h3.header { cursor: pointer; user-select: none; }
+#tntOptionsView .contentBox01h > h3.header::before { content: "\25BE  "; }
+#tntOptionsView .contentBox01h > h3.header.tntCollapsed::before { content: "\25B8  "; }
+#tntOptionsView .tntHelp {
+    position: relative; display: inline-block; width: 14px; height: 14px; line-height: 14px;
+    text-align: center; font-size: 10px; font-weight: bold; color: #542C0F;
+    border: 1px solid #8B6B3D; border-radius: 50%; background: #F8E7B3; cursor: help; margin-left: 4px;
+}
+#tntOptionsView .tntHelp:hover::after {
+    content: attr(data-tip); position: absolute; left: 20px; top: -4px; z-index: 100000;
+    width: 220px; padding: 5px 7px; white-space: normal; text-align: left; font-weight: normal; font-size: 11px;
+    color: #542C0F; background: #FDF7DD; border: 1px solid #8B6B3D; box-shadow: 1px 2px 4px rgba(0,0,0,.35);
+}
 
 body[data-tnt] .tntHide,
 body[data-tnt] #infocontainer .tntLvl,
