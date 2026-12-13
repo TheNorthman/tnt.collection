@@ -4,17 +4,40 @@ import { tnt } from '../../core/tnt.js';
 // Event module - handles all event bindings and interactions
 tnt.events.attachButtonEvents = function () {
         // Attach event handlers for minimize/maximize
+        // The button class is the truth: tnt_foreward = minimized (even while hover-expanded), tnt_back = maximized.
         $('.tnt_panel_minimize_btn').off('click').on('click', function () {
             const $panel = $('#tnt_info_resources');
             const $btn = $(this);
+            clearTimeout(tnt.events._hoverTimer);
 
-            if ($panel.hasClass('minimized')) {
+            if ($btn.hasClass('tnt_foreward')) {
                 $panel.removeClass('minimized');
                 $btn.removeClass('tnt_foreward').addClass('tnt_back');
             } else {
                 $panel.addClass('minimized');
                 $btn.removeClass('tnt_back').addClass('tnt_foreward');
             }
+            tnt.events.alignControls();
+        });
+
+        // Minimized: hovering a City cell (first column of any of the four tables) expands the whole panel until the
+        // mouse has left the panel (and its buttons) altogether.
+        const isMin = () => $('.tnt_panel_minimize_btn').first().hasClass('tnt_foreward');
+        const $area = () => $('#tnt_info_resources, .tnt_external_controls, .tnt_view_buttons');
+        $(document).off('mouseover.tntHover').on('mouseover.tntHover', '#tnt_info_resources table td:first-child, #tnt_info_resources table th:first-child', function () {
+            if (!isMin()) return;
+            clearTimeout(tnt.events._hoverTimer);
+            $('#tnt_info_resources').removeClass('minimized');
+            tnt.events.alignControls();
+        });
+        $(document).off('mouseleave.tntHover').on('mouseleave.tntHover', '#tnt_info_resources, .tnt_external_controls, .tnt_view_buttons', function () {
+            if (!isMin()) return;
+            clearTimeout(tnt.events._hoverTimer);
+            tnt.events._hoverTimer = setTimeout(function () {
+                if (!isMin() || $area().is(':hover')) return; // still inside (moved between table and buttons)
+                $('#tnt_info_resources').addClass('minimized');
+                tnt.events.alignControls();
+            }, 250);
         });
 
         // One button per table: resources, buildings, army, navy

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.15
+// @version      3.0.0-dev.16
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2732,13 +2732,32 @@
     $(".tnt_panel_minimize_btn").off("click").on("click", function() {
       const $panel = $("#tnt_info_resources");
       const $btn = $(this);
-      if ($panel.hasClass("minimized")) {
+      clearTimeout(tnt.events._hoverTimer);
+      if ($btn.hasClass("tnt_foreward")) {
         $panel.removeClass("minimized");
         $btn.removeClass("tnt_foreward").addClass("tnt_back");
       } else {
         $panel.addClass("minimized");
         $btn.removeClass("tnt_back").addClass("tnt_foreward");
       }
+      tnt.events.alignControls();
+    });
+    const isMin = () => $(".tnt_panel_minimize_btn").first().hasClass("tnt_foreward");
+    const $area = () => $("#tnt_info_resources, .tnt_external_controls, .tnt_view_buttons");
+    $(document).off("mouseover.tntHover").on("mouseover.tntHover", "#tnt_info_resources table td:first-child, #tnt_info_resources table th:first-child", function() {
+      if (!isMin()) return;
+      clearTimeout(tnt.events._hoverTimer);
+      $("#tnt_info_resources").removeClass("minimized");
+      tnt.events.alignControls();
+    });
+    $(document).off("mouseleave.tntHover").on("mouseleave.tntHover", "#tnt_info_resources, .tnt_external_controls, .tnt_view_buttons", function() {
+      if (!isMin()) return;
+      clearTimeout(tnt.events._hoverTimer);
+      tnt.events._hoverTimer = setTimeout(function() {
+        if (!isMin() || $area().is(":hover")) return;
+        $("#tnt_info_resources").addClass("minimized");
+        tnt.events.alignControls();
+      }, 250);
     });
     $(".tnt_view_btn").off("click").on("click", function() {
       tnt.events.showView($(this).data("view"));
