@@ -583,6 +583,9 @@ body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
 
 #tntOptionsView .centerButton { text-align: center; }
 #tntOptionsView .table01 th { text-align: left; }
+#tntOptionsView .tntCols { display: flex; gap: 8px; align-items: flex-start; }
+#tntOptionsView .tntCols > div { flex: 1 1 0; min-width: 0; }
+#tntOptionsView .tntCols > div:last-child .tntHelp:hover::after { left: auto; right: 20px; }
 #tntOptionsView td.tntOpt { text-align: left; }
 #tntOptionsView .contentBox01h > h3.header { cursor: pointer; user-select: none; }
 #tntOptionsView .contentBox01h > h3.header::before { content: "\25BE  "; }

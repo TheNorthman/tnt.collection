@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.21
+// @version      3.0.0-dev.22
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -695,18 +695,9 @@
                 <div class="content"${open ? "" : ' style="display:none;"'}><table class="table01"><tbody>${rowsHtml}</tbody></table></div>
                 <div class="footer"></div>
             </div>`;
+    const cols = (left, right) => `<div class="tntCols"><div>${left}</div><div>${right}</div></div>`;
     const rows = (list) => list.map((r) => row(r[0], r[1], r[2], r[3])).join("");
-    const tabGeneral = section("Interface", rows([
-      ["tntAllRemovePremiumOffers", settings.removePremiumOffers, "Remove premium offers", "Hide the premium advertising banners"],
-      ["tntNotificationAdvisors", settings.notificationAdvisors, "Advisor notifications", "Show notifications from your advisors"],
-      ["tntNotificationSound", settings.notificationSound, "Notification sound", "Play a sound with advisor notifications"]
-    ])) + section("Layout", `
-                ${row("tntLayoutMaintain", layoutPrefs.maintainLayout, "Keep my layout", "Auto-save and restore the page layout")}
-                <tr><td colspan="2"><div id="tntLayoutControls">
-                    <input id="tntLayoutCapture" type="button" class="button" value="Capture current layout" />
-                    <input id="tntLayoutReset" type="button" class="button" value="Reset saved layout" />
-                    ${layoutDataHtml}
-                </div></td></tr>`) + section("Modules", tnt.core.modules.list().map((m) => row("tntModule_" + m.id, m.enabled, m.name, m.description || "")).join(""), false) + (() => {
+    const aboutSection = (() => {
       const lvl = (n, t) => `<option value="${n}"${dbg.level === n ? " selected" : ""}>${n} - ${t}</option>`;
       return section("About &amp; debug", `
                     <tr><td colspan="2" class="tntOpt">TNT Collection ${tnt.version}</td></tr>
@@ -716,24 +707,41 @@
                     ${row("tntDebugEnable", dbg.enable ?? true, "Debug logging", "Write TNT messages to the browser console")}
                     <tr><td></td><td class="tntOpt">Log level <select id="tntDebugLevel">${lvl(1, "Errors only")}${lvl(2, "Important")}${lvl(3, "Warnings")}${lvl(4, "Verbose")}</select></td></tr>`, false);
     })();
-    const tabCity = section("Overview panel", rows([
-      ["tntCityShowResources", resourceSettings.showResources, "Show resources", "The overview of all your cities"],
-      ["tntCityShowResourcesPorpulation", resourceSettings.showPopulation, "Population", ""],
-      ["tntCityShowResourcesCitizens", resourceSettings.showCitizens, "Citizens", ""],
-      ["tntCityShowResourcesWoods", resourceSettings.showWood, "Wood", ""],
-      ["tntCityShowResourcesWine", resourceSettings.showWine, "Wine", ""],
-      ["tntCityShowResourcesMarble", resourceSettings.showMarble, "Marble", ""],
-      ["tntCityShowResourcesCrystal", resourceSettings.showCrystal, "Crystal", ""],
-      ["tntCityShowResourcesSulfur", resourceSettings.showSulfur, "Sulfur", ""],
-      ["tntCityShowMines", resourceSettings.showMines, "Mines", "Show mines"]
-    ])) + section("Military", rows([
-      ["tntCityShowMilitaryUnits", resourceSettings.showMilitaryUnits, "Military units", "Show military units"],
-      ["tntCityShowNavy", resourceSettings.showNavy, "Navy", "Show navy"],
-      ["tntCityShowArmy", resourceSettings.showArmy, "Army table", "Army per unit type"],
-      ["tntCityShowFleet", resourceSettings.showFleet, "Navy table", "Navy per ship type"]
-    ])) + section("City view", rows([
-      ["tntCityRemoveFlyingShop", settings.removeFlyingShop, "Remove flying shop", "Hide the flying shop in the city view"]
-    ])) + (tnt.cityOrder ? tnt.cityOrder.editorHtml() : section("City order", '<tr><td colspan="2">The "City order" module is switched off (Modules section on the General tab).</td></tr>'));
+    const tabGeneral = cols(
+      section("Interface", rows([
+        ["tntAllRemovePremiumOffers", settings.removePremiumOffers, "Remove premium offers", "Hide the premium advertising banners"],
+        ["tntNotificationAdvisors", settings.notificationAdvisors, "Advisor notifications", "Show notifications from your advisors"],
+        ["tntNotificationSound", settings.notificationSound, "Notification sound", "Play a sound with advisor notifications"]
+      ])) + section("Modules", tnt.core.modules.list().map((m) => row("tntModule_" + m.id, m.enabled, m.name, m.description || "")).join(""), false),
+      section("Layout", `
+                ${row("tntLayoutMaintain", layoutPrefs.maintainLayout, "Keep my layout", "Auto-save and restore the page layout")}
+                <tr><td colspan="2"><div id="tntLayoutControls">
+                    <input id="tntLayoutCapture" type="button" class="button" value="Capture current layout" />
+                    <input id="tntLayoutReset" type="button" class="button" value="Reset saved layout" />
+                    ${layoutDataHtml}
+                </div></td></tr>`) + aboutSection
+    );
+    const tabCity = cols(
+      section("Overview panel", rows([
+        ["tntCityShowResources", resourceSettings.showResources, "Show resources", "The overview of all your cities"],
+        ["tntCityShowResourcesPorpulation", resourceSettings.showPopulation, "Population", ""],
+        ["tntCityShowResourcesCitizens", resourceSettings.showCitizens, "Citizens", ""],
+        ["tntCityShowResourcesWoods", resourceSettings.showWood, "Wood", ""],
+        ["tntCityShowResourcesWine", resourceSettings.showWine, "Wine", ""],
+        ["tntCityShowResourcesMarble", resourceSettings.showMarble, "Marble", ""],
+        ["tntCityShowResourcesCrystal", resourceSettings.showCrystal, "Crystal", ""],
+        ["tntCityShowResourcesSulfur", resourceSettings.showSulfur, "Sulfur", ""],
+        ["tntCityShowMines", resourceSettings.showMines, "Mines", "Show mines"]
+      ])),
+      section("Military", rows([
+        ["tntCityShowMilitaryUnits", resourceSettings.showMilitaryUnits, "Military units", "Show military units"],
+        ["tntCityShowNavy", resourceSettings.showNavy, "Navy", "Show navy"],
+        ["tntCityShowArmy", resourceSettings.showArmy, "Army table", "Army per unit type"],
+        ["tntCityShowFleet", resourceSettings.showFleet, "Navy table", "Navy per ship type"]
+      ])) + section("City view", rows([
+        ["tntCityRemoveFlyingShop", settings.removeFlyingShop, "Remove flying shop", "Hide the flying shop in the city view"]
+      ]))
+    ) + (tnt.cityOrder ? tnt.cityOrder.editorHtml() : section("City order", '<tr><td colspan="2">The "City order" module is switched off (Modules section on the General tab).</td></tr>'));
     const tabIsland = section("Island view", rows([
       ["tntIslandShowCityLvl", settings.showCityLvl, "Town levels on islands", "Show the town hall level of each town on the island"]
     ]));
@@ -5087,6 +5095,9 @@ body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
 
 #tntOptionsView .centerButton { text-align: center; }
 #tntOptionsView .table01 th { text-align: left; }
+#tntOptionsView .tntCols { display: flex; gap: 8px; align-items: flex-start; }
+#tntOptionsView .tntCols > div { flex: 1 1 0; min-width: 0; }
+#tntOptionsView .tntCols > div:last-child .tntHelp:hover::after { left: auto; right: 20px; }
 #tntOptionsView td.tntOpt { text-align: left; }
 #tntOptionsView .contentBox01h > h3.header { cursor: pointer; user-select: none; }
 #tntOptionsView .contentBox01h > h3.header::before { content: "\\25BE  "; }
