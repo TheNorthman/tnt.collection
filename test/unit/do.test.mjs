@@ -57,3 +57,15 @@ test('building.open opens the dialog in the current city, or switches first and 
   assert.equal(calls.length, 2);
   delete tnt.ikariam.observer;
 });
+
+test('building.open clicks the building link of the city view when it exists (the game then makes its own call)', () => {
+  const calls = []; const clicks = [];
+  globalThis.ajaxHandlerCall = (u) => calls.push(u);
+  tnt.ikariam.observer = { snapshot: () => ({ cityId: 554 }) };
+  globalThis.document = { querySelector: (sel) => (sel === '#js_CityPosition7Link' ? { click: () => clicks.push(sel) } : null) };
+  assert.equal(tnt.ikariam.do.building.open(554, 7, 'warehouse'), true);
+  assert.deepEqual([clicks.length, calls.length], [1, 0]);
+  assert.equal(tnt.ikariam.do.building.open(554, 9, 'tavern'), true);   // no link for slot 9: plain call
+  assert.equal(calls.length, 1);
+  delete globalThis.document; delete tnt.ikariam.observer;
+});

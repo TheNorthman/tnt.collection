@@ -137,8 +137,14 @@ tnt.ikariam.do = {
                 return false;
             }
             const show = () => {
-                try { ajaxHandlerCall(`?view=${view}&cityId=${id}&position=${pos}&backgroundView=city`); issue('issued', { command: 'building.open', cityId: id, position: pos, view }); return true; }
-                catch (e) { issue('failed', { command: 'building.open', cityId: id, position: pos, view }); return false; }
+                try {
+                    // Best: click the building's own link in the city view, so the game makes the exact call it makes for a real click
+                    // (with the window layout it needs when no dialog is open yet). Without that link, the plain call.
+                    const link = typeof document !== 'undefined' ? document.querySelector(`#js_CityPosition${pos}Link`) : null;
+                    if (link && typeof link.click === 'function') link.click();
+                    else ajaxHandlerCall(`?view=${view}&cityId=${id}&position=${pos}&backgroundView=city`);
+                    issue('issued', { command: 'building.open', cityId: id, position: pos, view }); return true;
+                } catch (e) { issue('failed', { command: 'building.open', cityId: id, position: pos, view }); return false; }
             };
             const current = tnt.ikariam.observer?.snapshot().cityId ?? null;
             if (current === null || current === id) return show();
