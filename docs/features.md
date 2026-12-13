@@ -1,4 +1,4 @@
-# TNT Collection 3.0.2: features
+# TNT Collection 3.0.3: features
 
 TNT Collection adds an overview of all your cities to Ikariam and removes some clutter. Everything is switched on or off in **TNT Options** (the link in the top bar, next to the server time). **Close and refresh** applies the changes.
 
@@ -7,7 +7,8 @@ TNT Collection adds an overview of all your cities to Ikariam and removes some c
 A panel on the city view shows one row per city, sorted by the trade good the city produces. Your current city is highlighted. Click a city name to switch to that city. The buttons on the panel:
 
 - **Minimize / maximize** the panel.
-- **Switch table**: four buttons switch between the Resource, Building, Army and Navy tables.
+- **Switch table**: four buttons switch between the Resource, Building, Army and Navy tables. They are always visible, also while the panel is minimized. Hover a button for a quick view of that table; click it to keep the table, which is remembered after a reload. A table switched off in the options keeps a dimmed button that does nothing.
+- A minimized panel expands while the mouse is over a City cell and collapses when it leaves (also right after a reload if the mouse already rests on it).
 - **Refresh**: tours all your cities one by one so the overview is up to date (see *Refresh tour*).
 
 ### Resource table
@@ -23,7 +24,12 @@ Column groups, each of which can be switched on or off in the options:
 
 Four buttons at the top left of the panel (next to the minimize and refresh buttons) switch between the tables: Resources, Buildings, **Army** and **Navy**. Army and Navy list one column per land unit type and ship type (the game's own icon in the header, taken from the game's unit sprites), a sum column and a Total row; both can be switched off in the options.
 
-A **Total** row sums the columns. Cells are highlighted when a warehouse is almost full or a stock is low. Hover a resource icon to see production for 1 hour and 24 hours.
+A **Total** row sums the columns. Cells are highlighted when a warehouse is almost full or a stock is low. 
+**Resource tooltip** (hover the number, the whole cell is the hover area): production per hour and per 24 hours, *Full in* (time until the warehouse is full, "~" because it is calculated), *Estimated now* (the last reading plus production since, shown when the reading is more than 2 minutes old) and the storage capacity. A city that does not produce the resource says "Not produced in this city".
+
+**Mine tooltip** (hover a Wood or Luxury level in the Mines columns): island and level, a running upgrade with time left, what the next level needs, how much is donated so far and still needed (the pool is shared by all players on the island), the workers of your cities, the production bonus with its parts (Cinetheatre, Forester's House, god and others) and the production per hour of your own cities there. It is based on the mine screens the game shows, so a mine you have not opened since TNT was installed shows less; open the mine once, or click the cell.
+
+**Click a mine cell** to open that mine (Saw Mill or luxury mine) as a dialog over the island view, in your saved window layout. If the city is another one, TNT switches to it first, also across the page reload.
 
 You can **drag a group header** onto another one to change the order of the groups. The order is saved. Groups with nothing to show are hidden.
 
@@ -31,7 +37,7 @@ You can **drag a group header** onto another one to change the order of the grou
 
 One column per building type, one row per city, with the level of each building. Cities with a construction in progress are colour-coded (a building being upgraded is brown even at max level, max level is green otherwise).
 
-- **Tooltip**: hover a cell. The bold header shows the building and its level (several buildings of one type show for example `lvl 6 (2/2/2)`). Each building line shows its position and level, what is being upgraded, and **Next lvl N** with the cost (with the game's resource icons) and the build time. A resource the city does not have enough of is red and bold.
+- **Tooltip**: hover a cell. The bold header shows the building and its level (the Palace / Governor's Residence cell is named as such; several buildings of one type show for example `lvl 6 (2/2/2)`). Each building line shows its position and level, what is being upgraded, and **Next lvl N - build time** with the cost below it (the game's resource icons, each icon and number on one line). A resource the city does not have enough of is red and bold.
 - **Where the costs come from**: the script reads the "Needed for level N" box of every building dialog you open (and of the reply when you start an upgrade) and stores one cost per city and building. A building you have not opened shows a cost scaled from the same building type and level in another city, marked with **~** (the game's cost differs between cities because of the Carpenter, Wine Press, Architect, Optician and Firework Test Area). Scaled numbers are within a few resources of the game's own. A building that was never opened in any city shows no cost. Details: `docs/architecture/game-mechanics.md`.
 - **Click a level** to go to that city and open that building's dialog (the first building of that cell). If the game has to reload the page for the city switch, the dialog opens as soon as the new page is ready. Double-click a maxed level to edit it by hand.
 
@@ -41,7 +47,7 @@ The tour switches through your cities with the game's own city-change request, w
 
 ## Other features
 
-- **City order**: in the options, the *Cities* tab lists your cities. Move them with the arrows or drag them, tick *Use my city order* and press Save. TNT's tables and the game's own city lists (city dropdown, palace, finances, port, transport targets and other lists made only of your cities) then use that order. Switched off by default; new cities are added at the end. The debug log (level 2) names each list that was reordered.
+- **City order**: in the options, the *Cities* tab lists your cities. Move them with the arrows or drag them, tick *Use my city order* and press Save. TNT's tables and the game's own city lists (city dropdown, palace, finances, port, transport targets and other lists made only of your cities) then use that order. Switched off by default; new cities are added at the end. The debug log (level 2) names each list that was reordered. Lists made of tiles (Trading Port transport targets) are matched by the city id in their click handler or data attributes, or by the exact city name.
 - **Island view**: shows the town level next to every city on the island (option *Show Town Levels on Islands*).
 - **Layout keeper**: remembers the position of the main window, the sidebar and the city map and restores them after a reload (option *Auto-save and restore layout*, with *Capture current layout* and *Reset saved layout*).
 - **Cleanup**: remove premium offers, the flying shop and the footer navigation; make the footer coordinate fields numeric.
@@ -57,5 +63,6 @@ The script keeps its data in your browser only (localStorage). Nothing is sent a
 
 - Foreign cities are not collected yet (the game only shows them when you have a spy in the city).
 - The trade advisor tweak currently finds nothing to hide.
+- Mine tooltips and the Next level / Donated lines need a mine screen seen once; other players' rows are not shown. A "Lootable" line (warehouse safe amount) is documented but not built.
 - Building costs are only known for buildings you have opened (or can be scaled from another city).
 - Military columns and the Army and Navy tables only show data after the game has shown the city's troops once (open the military advisor's troops tab in each city).

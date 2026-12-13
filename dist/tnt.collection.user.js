@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         TNT Collection (dev)
-// @version      3.0.2-dev.15
-// @namespace    https://github.com/TheNorthman/tnt.collection/claude
+// @name         TNT Collection
+// @version      3.0.3
+// @namespace    https://github.com/TheNorthman/tnt.collection
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
 // @license      MIT
@@ -2212,6 +2212,28 @@
       return report("failed");
     }
   }
+  function loadMine(id, dialog) {
+    try {
+      const url = new URL(window.location.href);
+      const from = url.searchParams.get("view") || "city";
+      url.search = "";
+      url.searchParams.set("view", "island");
+      url.searchParams.set("dialog", dialog);
+      url.searchParams.set("cityId", id);
+      url.searchParams.set("currentCityId", id);
+      url.searchParams.set("oldBackgroundView", from);
+      for (const k of ["mainbox_x", "mainbox_y", "mainbox_z", "sidebar_x", "sidebar_y", "sidebar_z"]) {
+        const v = typeof ikariam !== "undefined" ? ikariam[k] : void 0;
+        if (Number.isFinite(v)) url.searchParams.set(k, v);
+      }
+      issue("issued", { command: "mine.open", cityId: id, dialog });
+      window.location.href = url.toString();
+      return true;
+    } catch (e) {
+      issue("failed", { command: "mine.open", cityId: id, dialog });
+      return false;
+    }
+  }
   var PENDING = "tnt:pendingBuildingOpen";
   var pending = {
     save(v) {
@@ -2240,6 +2262,10 @@
     const p = pending.take();
     if (!p || !(Date.now() - p.at < 3e4)) return;
     if ((tnt.ikariam.observer?.snapshot().cityId ?? null) !== p.cityId) return;
+    if (p.mine) {
+      setTimeout(() => loadMine(p.cityId, p.mine), 300);
+      return;
+    }
     setTimeout(() => showBuilding(p.cityId, p.position, p.view, 0, true), 600);
   });
   tnt.ikariam = tnt.ikariam || {};
@@ -2310,6 +2336,39 @@
         timer = setTimeout(() => {
           done();
         }, 1e4);
+        return true;
+      }
+    },
+    mine: {
+      // Open a mine screen: kind 'wood' (Saw Mill, dialog `resource`) or 'luxury' (dialog `tradegood`). In another city the game is
+      // switched there first (request kept across the reload like the building dialog), then the island view page is loaded.
+      open(cityId, kind) {
+        const id = Number(cityId);
+        const dialog = kind === "wood" ? "resource" : kind === "luxury" ? "tradegood" : null;
+        if (!Number.isInteger(id) || id <= 0 || !dialog) {
+          issue("rejected", { command: "mine.open", reason: "invalid-input" });
+          return false;
+        }
+        const current = tnt.ikariam.observer?.snapshot().cityId ?? null;
+        if (current === id) return loadMine(id, dialog);
+        pending.save({ cityId: id, mine: dialog });
+        if (!tnt.ikariam.do.city.switchTo(id)) {
+          pending.clear();
+          return false;
+        }
+        let off = null, timer = null;
+        const done = () => {
+          if (off) off();
+          if (timer) clearTimeout(timer);
+          off = timer = null;
+        };
+        off = tnt.core.bus.on("ikariam:city.changed", (e) => {
+          if (e.payload?.cityId !== id) return;
+          done();
+          pending.clear();
+          setTimeout(() => loadMine(id, dialog), 300);
+        });
+        timer = setTimeout(done, 1e4);
         return true;
       }
     },
@@ -3426,8 +3485,8 @@
             const isl = tnt.dataCollector.islandOfCity(cityId);
             const lvl = (v) => v !== null && v !== void 0 ? v : "-";
             const luxIcon = isl && isl.tradegoodType >= 1 && isl.tradegoodType <= 4 ? tnt.dataCollector.getIcon(isl.tradegoodType) : "";
-            html += `<td class="tnt_mine_wood tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="cell" data-mine="wood" data-city-id="${cityId}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${lvl(isl?.woodLevel)}</td>`;
-            html += `<td class="tnt_mine_luxury tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="cell" data-mine="luxury" data-city-id="${cityId}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${luxIcon}${lvl(isl?.tradegoodLevel)}</td>`;
+            html += `<td class="tnt_mine_wood tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="cell" data-mine="wood" data-city-id="${cityId}" style="cursor:pointer;padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${lvl(isl?.woodLevel)}</td>`;
+            html += `<td class="tnt_mine_luxury tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="cell" data-mine="luxury" data-city-id="${cityId}" style="cursor:pointer;padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${luxIcon}${lvl(isl?.tradegoodLevel)}</td>`;
           }
         });
         html += join(p);
@@ -3737,6 +3796,10 @@
         $cell.data("tntOpenTimer", setTimeout(() => {
           tnt.ikariam.do.building.open($cell.data("city-id"), $cell.attr("data-open-position"), $cell.attr("data-open-view"));
         }, 280));
+      });
+      $(document).off("click.tntMine").on("click.tntMine", "#tnt_resources_table td.tnt_mine_wood, #tnt_resources_table td.tnt_mine_luxury", function() {
+        const $cell = $(this);
+        tnt.ikariam.do.mine.open($cell.attr("data-city-id"), $cell.attr("data-mine"));
       });
       $(document).off("dblclick", "#tnt_buildings_table td.tnt_building_level").on("dblclick", "#tnt_buildings_table td.tnt_building_level", function() {
         const $cell = $(this);
