@@ -17,6 +17,7 @@ tnt.events.attachButtonEvents = function () {
                 $panel.addClass('minimized');
                 $btn.removeClass('tnt_back').addClass('tnt_foreward');
             }
+            tnt.settings.set('panelMinimized', $btn.hasClass('tnt_foreward'));
             tnt.events.alignControls();
         });
 

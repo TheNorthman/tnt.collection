@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.17
+// @version      3.0.0-dev.18
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2530,6 +2530,10 @@
         $externalControls.append($leftButtons);
         $externalControls.append($rightButtons);
         $("#tnt_info_resources").prepend($viewButtons).prepend($externalControls);
+        if (tnt.settings.get("panelMinimized", false)) {
+          $("#tnt_info_resources").addClass("minimized");
+          $leftButtons.find(".tnt_panel_minimize_btn").removeClass("tnt_back").addClass("tnt_foreward");
+        }
         tnt.events.attachButtonEvents();
       }
     },
@@ -2740,6 +2744,7 @@
         $panel.addClass("minimized");
         $btn.removeClass("tnt_back").addClass("tnt_foreward");
       }
+      tnt.settings.set("panelMinimized", $btn.hasClass("tnt_foreward"));
       tnt.events.alignControls();
     });
     const isMin = () => $(".tnt_panel_minimize_btn").first().hasClass("tnt_foreward");

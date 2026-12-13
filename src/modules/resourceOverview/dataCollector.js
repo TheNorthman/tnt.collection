@@ -252,6 +252,12 @@ tnt.dataCollector = {
             $externalControls.append($rightButtons);
             $('#tnt_info_resources').prepend($viewButtons).prepend($externalControls);
 
+            // Restore the minimized state from the last page (saved by the minimize button)
+            if (tnt.settings.get('panelMinimized', false)) {
+                $('#tnt_info_resources').addClass('minimized');
+                $leftButtons.find('.tnt_panel_minimize_btn').removeClass('tnt_back').addClass('tnt_foreward');
+            }
+
             // Attach event handlers for the new buttons
             tnt.events.attachButtonEvents();
         }
