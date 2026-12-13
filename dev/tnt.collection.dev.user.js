@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.22
+// @version      3.0.0-dev.23
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5096,7 +5096,13 @@ body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
 #tntOptionsView .centerButton { text-align: center; }
 #tntOptionsView .table01 th { text-align: left; }
 #tntOptionsView .tntCols { display: flex; gap: 8px; align-items: flex-start; }
-#tntOptionsView .tntCols > div { flex: 1 1 0; min-width: 0; }
+#tntOptionsView .tntCols > div { flex: 1 1 0; min-width: 0; width: 50%; overflow: hidden; }
+#tntOptionsView .tntCols .contentBox01h,
+#tntOptionsView .tntCols .contentBox01h > .header,
+#tntOptionsView .tntCols .contentBox01h > .content,
+#tntOptionsView .tntCols .contentBox01h > .footer,
+#tntOptionsView .tntCols .table01 { width: auto !important; max-width: 100% !important; min-width: 0 !important; box-sizing: border-box; margin-left: 0 !important; margin-right: 0 !important; left: 0 !important; float: none !important; position: relative; }
+#tntOptionsView .tntCols .contentBox01h { display: block; }
 #tntOptionsView .tntCols > div:last-child .tntHelp:hover::after { left: auto; right: 20px; }
 #tntOptionsView td.tntOpt { text-align: left; }
 #tntOptionsView .contentBox01h > h3.header { cursor: pointer; user-select: none; }
