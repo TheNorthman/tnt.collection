@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- City order: a new Cities tab in the options lets you arrange your own cities (arrows or drag) and switch on "Use my city order". TNT's tables and every game list that shows only your cities (city dropdown, palace, finances, port, transport targets and similar) then follow it. The order is stored per account; new cities go last, removed ones are ignored.
 - Army and Navy tables: the toggle button now also shows the detailed list of land units and ships per city, one column per unit or ship type with the game's own icons in the headers, a sum column and a total row. Read from the "Troops in the town" reply. Options: "Show Army table" and "Show Navy table".
 
 ## [3.0.0] - 2026-12-07

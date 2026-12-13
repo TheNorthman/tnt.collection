@@ -125,7 +125,9 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                 <div class="footer"></div>
             </div>`;
 
-        const tabs = [['General', tabGeneral + tabLayout], ['City', tabCity], ['Modules', tabModules], ['About', tabAbout]];
+        const tabCities = tnt.cityOrder ? tnt.cityOrder.editorHtml() : box('City order', '<tr><td colspan="3">The "City order" module is switched off (Modules tab).</td></tr>');
+
+        const tabs = [['General', tabGeneral + tabLayout], ['City', tabCity], ['Cities', tabCities], ['Modules', tabModules], ['About', tabAbout]];
         return `
             <div id="mainview">
               <div id="tntOptionsView">
@@ -158,6 +160,8 @@ tnt.events.attachOptionsEventHandlers = function () {
             $("#tntOptionsView .tntPane").hide();
             $(`#tntOptionsView .tntPane[data-tnt-pane="${i}"]`).show();
         });
+
+        if (tnt.cityOrder) tnt.cityOrder.attachEditor();
 
         const settingHandlers = {
             'tntAllRemovePremiumOffers': 'allRemovePremiumOffers',
@@ -201,6 +205,9 @@ tnt.events.attachOptionsEventHandlers = function () {
                 }
                 tnt.settings.setLayoutPrefs(layoutPrefs);
             }
+
+            // City order (before the modules, so the order is kept even if the module is switched off now)
+            if (tnt.cityOrder) tnt.cityOrder.saveFromEditor();
 
             // Modules on/off
             tnt.core.modules.list().forEach(m => {

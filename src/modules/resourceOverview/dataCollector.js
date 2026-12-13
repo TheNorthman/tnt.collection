@@ -395,7 +395,9 @@ tnt.dataCollector = {
             }
         });
         var order = { 2: 0, 1: 1, 3: 2, 4: 3 };
-        return Object.keys(list).sort((a, b) => order[list[a]] - order[list[b]]);
+        const byTradegood = Object.keys(list).sort((a, b) => order[list[a]] - order[list[b]]);
+        // The user's own city order (cityOrder module) wins when it is switched on
+        return tnt.cityOrder ? tnt.cityOrder.sortIds(byTradegood) : byTradegood;
     },
 
     checkMinMax(city, resource) {

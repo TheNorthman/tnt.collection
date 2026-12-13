@@ -96,7 +96,7 @@ export function createModuleManager({ bus, store, debug = {} }) {
         },
         isEnabled, isRunning: (id) => running.has(id),
         options: optionsOf,
-        list: () => [...defs.values()].map(d => ({ id: d.id, name: d.name || d.id, enabled: isEnabled(d.id), running: running.has(d.id) }))
+        list: () => [...defs.values()].map(d => ({ id: d.id, name: d.name || d.id, description: d.description || '', enabled: isEnabled(d.id), running: running.has(d.id) }))
     };
 }
 

@@ -37,6 +37,7 @@ The tour switches through your cities with the game's own city-change request, w
 
 ## Other features
 
+- **City order**: in the options, the *Cities* tab lists your cities. Move them with the arrows or drag them, tick *Use my city order* and press Save. TNT's tables and the game's own city lists (city dropdown, palace, finances, port, transport targets and other lists made only of your cities) then use that order. Switched off by default; new cities are added at the end. The debug log (level 2) names each list that was reordered.
 - **Island view**: shows the town level next to every city on the island (option *Show Town Levels on Islands*).
 - **Layout keeper**: remembers the position of the main window, the sidebar and the city map and restores them after a reload (option *Auto-save and restore layout*, with *Capture current layout* and *Reset saved layout*).
 - **Cleanup**: remove premium offers, the flying shop and the footer navigation; make the footer coordinate fields numeric.
