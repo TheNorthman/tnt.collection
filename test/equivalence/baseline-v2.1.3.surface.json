@@ -5,7 +5,7 @@
  "tnt": {
   "obj": {
    "all": {
-    "fn": "o = { f() {\n  const settings = this.settings.getFeatureSettings();\n  if (settings.removePremiumOffers) {\n    $(\".premiumOfferBox\").hide();\n  }\n} };"
+    "fn": "o = { f() {\n  const settings = this.settings.getFeatureSettings();\n  if (settings.removePremiumOffers) {\n    $(\".premiumOfferBox\").hide();\n    hidePremiumBanners(document);\n  }\n} };"
    },
    "city": {
     "fn": "o = { f() {\n  tnt.ui.applyUIModifications();\n  tnt.utils.applyLayoutDirectly();\n} };"

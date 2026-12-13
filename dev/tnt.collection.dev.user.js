@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.18
+// @version      3.0.0-dev.19
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13,8 +13,8 @@
 // @grant        GM_setValue
 // @grant        GM_log
 // @grant        GM_xmlhttpRequest
-// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
-// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
+// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
+// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
 // @homepageURL  https://github.com/TheNorthman/tnt.collection
 // @supportURL   https://github.com/TheNorthman/tnt.collection/issues
 // ==/UserScript==
@@ -2034,11 +2034,29 @@
     return tnt.ikariam.do.city.switchTo(cityId);
   };
 
+  // src/shared/premiumBanner.js
+  function findPremiumBanners(root) {
+    const out = [];
+    for (const a of root.querySelectorAll('a[onclick*="view=premium"]')) {
+      const wrap = a.parentElement;
+      const onlyChild = wrap && wrap.children.length === 1;
+      const centered = wrap && wrap.classList && wrap.classList.contains("center");
+      out.push(onlyChild && centered ? wrap : a);
+    }
+    return out;
+  }
+  function hidePremiumBanners(root) {
+    const els = findPremiumBanners(root);
+    for (const el of els) el.style.display = "none";
+    return els.length;
+  }
+
   // src/modules/uiTweaks/uiTweaks.js
   tnt.all = function() {
     const settings = this.settings.getFeatureSettings();
     if (settings.removePremiumOffers) {
       $(".premiumOfferBox").hide();
+      hidePremiumBanners(document);
     }
   };
   tnt.city = function() {
