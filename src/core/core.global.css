@@ -583,10 +583,11 @@ body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
 
 #tntOptionsView .centerButton { text-align: center; }
 #tntOptionsView .table01 th { text-align: left; }
-#tntOptionsView .tntCols { display: flex; gap: 6px; align-items: flex-start; }
-#tntOptionsView .tntCols > div { flex: 1 1 0; min-width: 0; width: 50%; }
-
-#tntOptionsView .tntCols > div:last-child .tntHelp:hover::after { left: auto; right: 20px; }
+/* Sections flow into as many narrow columns as fit (about 215px each) */
+#tntOptionsView .tntMulti { column-width: 215px; column-gap: 6px; margin-top: 4px; }
+#tntOptionsView .tntMulti > .tntBox { break-inside: avoid; }
+#tntOptionsView .tntWide { column-span: all; }
+#tntOptionsView #tntLayoutControls input.button { display: block; margin: 2px 0; }
 #tntOptionsView td.tntOpt { text-align: left; }
 #tntOptionsView .tntBox { margin: 0 0 4px 0; border: 1px solid #D9A55B; background: #FDF7DD; }
 #tntOptionsView .tntBox > h3 {
@@ -602,7 +603,6 @@ body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
 #tntOptionsView .tntBox .table01 td:first-child { width: 1% !important; white-space: nowrap; }
 #tntOptionsView .tntBox .table01 td.tntOpt { padding-left: 2px; }
 #tntOptionsView .tntBox .table01 .checkbox, #tntOptionsView .tntBox .table01 .checkbox + * { vertical-align: middle; }
-#tntOptionsView .tntCols { margin-top: 4px; }
 #tntOptionsView .buildingDescription { display: none; }
 #tntOptionsView ul.tabmenu { margin-top: 0; }
 #tntOptionsView .centerButton input.button { margin: 0; }
@@ -612,8 +612,8 @@ body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
     border: 1px solid #8B6B3D; border-radius: 50%; background: #F8E7B3; cursor: help; margin-left: 4px;
 }
 #tntOptionsView .tntHelp:hover::after {
-    content: attr(data-tip); position: absolute; left: 20px; top: -4px; z-index: 100000;
-    width: 220px; padding: 5px 7px; white-space: normal; text-align: left; font-weight: normal; font-size: 11px;
+    content: attr(data-tip); position: absolute; left: -90px; top: 18px; z-index: 100000;
+    width: 200px; padding: 5px 7px; white-space: normal; text-align: left; font-weight: normal; font-size: 11px;
     color: #542C0F; background: #FDF7DD; border: 1px solid #8B6B3D; box-shadow: 1px 2px 4px rgba(0,0,0,.35);
 }
 

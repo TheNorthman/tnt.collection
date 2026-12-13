@@ -44,7 +44,7 @@ const api = {
         const btn = (cls, img) => `<button type="button" class="tntCityOrderBtn ${cls}" style="cursor:pointer;border:none;width:17px;height:17px;background:url(/cdn/all/both/friends/${img}) no-repeat center 0;"></button>`;
         const rows = api.order().map((id, i) => `<tr class="${i % 2 ? 'alt' : ''}" draggable="true" data-city-id="${id}" style="cursor:move;"><td style="width:50px;">${btn('up', 'button17_up.png')}${btn('down', 'button17_down.png')}</td><td>${byId[id]?.name ?? id}</td><td>${byId[id]?.coords ?? ''}</td></tr>`).join('');
         return `
-            <div class="tntBox">
+            <div class="tntBox tntWide">
                 <h3>City order</h3>
                 <div class="content"><table class="table01"><tbody>
                     <tr><td style="width:60px;"><input id="tntCityOrderEnabled" type="checkbox" class="notifications checkbox"${api.enabled() ? ' checked="checked"' : ''} /></td><td colspan="2">Use my city order in TNT's tables and in the game's city lists</td></tr>

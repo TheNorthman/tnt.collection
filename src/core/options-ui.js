@@ -68,7 +68,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                 <div class="content"${open ? '' : ' style="display:none;"'}><table class="table01"><tbody>${rowsHtml}</tbody></table></div>
             </div>`;
         // Two columns side by side (each argument is the HTML of one or more sections)
-        const cols = (left, right) => `<div class="tntCols"><div>${left}</div><div>${right}</div></div>`;
+        const cols = (left, right) => `<div class="tntMulti">${left}${right}</div>`;
         const rows = (list) => list.map(r => row(r[0], r[1], r[2], r[3])).join('');
 
         const aboutSection = (() => {
@@ -120,14 +120,14 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             ]))) +
             (tnt.cityOrder ? tnt.cityOrder.editorHtml() : section('City order', '<tr><td colspan="2">The "City order" module is switched off (Modules section on the General tab).</td></tr>'));
 
-        const tabIsland = section('Island view', rows([
+        const tabIsland = cols(section('Island view', rows([
             ['tntIslandShowCityLvl', settings.showCityLvl, 'Town levels on islands', 'Show the town hall level of each town on the island']
-        ]));
+        ])), '');
 
-        const tabWorld = section('Navigation', rows([
+        const tabWorld = cols(section('Navigation', rows([
             ['tntAllRemoveFooterNavigation', settings.removeFooterNavigation, 'Remove footer navigation', 'Hide the navigation bar at the bottom'],
             ['tntAllChangeNavigationCoord', settings.changeNavigationCoord, 'Number coord input', 'Make the footer coordinate fields number inputs']
-        ]));
+        ])), '');
 
         const tabs = [['General', tabGeneral], ['City', tabCity], ['Island', tabIsland], ['World', tabWorld]];
         return `

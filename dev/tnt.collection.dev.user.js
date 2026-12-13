@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.26
+// @version      3.0.0-dev.27
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -698,7 +698,7 @@
                 <h3${open ? "" : ' class="tntCollapsed"'}>${title}</h3>
                 <div class="content"${open ? "" : ' style="display:none;"'}><table class="table01"><tbody>${rowsHtml}</tbody></table></div>
             </div>`;
-    const cols = (left, right) => `<div class="tntCols"><div>${left}</div><div>${right}</div></div>`;
+    const cols = (left, right) => `<div class="tntMulti">${left}${right}</div>`;
     const rows = (list) => list.map((r) => row(r[0], r[1], r[2], r[3])).join("");
     const aboutSection = (() => {
       const lvl = (n, t) => `<option value="${n}"${dbg.level === n ? " selected" : ""}>${n} - ${t}</option>`;
@@ -745,13 +745,13 @@
         ["tntCityRemoveFlyingShop", settings.removeFlyingShop, "Remove flying shop", "Hide the flying shop in the city view"]
       ]))
     ) + (tnt.cityOrder ? tnt.cityOrder.editorHtml() : section("City order", '<tr><td colspan="2">The "City order" module is switched off (Modules section on the General tab).</td></tr>'));
-    const tabIsland = section("Island view", rows([
+    const tabIsland = cols(section("Island view", rows([
       ["tntIslandShowCityLvl", settings.showCityLvl, "Town levels on islands", "Show the town hall level of each town on the island"]
-    ]));
-    const tabWorld = section("Navigation", rows([
+    ])), "");
+    const tabWorld = cols(section("Navigation", rows([
       ["tntAllRemoveFooterNavigation", settings.removeFooterNavigation, "Remove footer navigation", "Hide the navigation bar at the bottom"],
       ["tntAllChangeNavigationCoord", settings.changeNavigationCoord, "Number coord input", "Make the footer coordinate fields number inputs"]
-    ]));
+    ])), "");
     const tabs = [["General", tabGeneral], ["City", tabCity], ["Island", tabIsland], ["World", tabWorld]];
     return `
             <div id="mainview">
@@ -3544,7 +3544,7 @@
       const btn = (cls, img) => `<button type="button" class="tntCityOrderBtn ${cls}" style="cursor:pointer;border:none;width:17px;height:17px;background:url(/cdn/all/both/friends/${img}) no-repeat center 0;"></button>`;
       const rows = api.order().map((id, i) => `<tr class="${i % 2 ? "alt" : ""}" draggable="true" data-city-id="${id}" style="cursor:move;"><td style="width:50px;">${btn("up", "button17_up.png")}${btn("down", "button17_down.png")}</td><td>${byId[id]?.name ?? id}</td><td>${byId[id]?.coords ?? ""}</td></tr>`).join("");
       return `
-            <div class="tntBox">
+            <div class="tntBox tntWide">
                 <h3>City order</h3>
                 <div class="content"><table class="table01"><tbody>
                     <tr><td style="width:60px;"><input id="tntCityOrderEnabled" type="checkbox" class="notifications checkbox"${api.enabled() ? ' checked="checked"' : ""} /></td><td colspan="2">Use my city order in TNT's tables and in the game's city lists</td></tr>
@@ -5108,10 +5108,11 @@ body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
 
 #tntOptionsView .centerButton { text-align: center; }
 #tntOptionsView .table01 th { text-align: left; }
-#tntOptionsView .tntCols { display: flex; gap: 6px; align-items: flex-start; }
-#tntOptionsView .tntCols > div { flex: 1 1 0; min-width: 0; width: 50%; }
-
-#tntOptionsView .tntCols > div:last-child .tntHelp:hover::after { left: auto; right: 20px; }
+/* Sections flow into as many narrow columns as fit (about 215px each) */
+#tntOptionsView .tntMulti { column-width: 215px; column-gap: 6px; margin-top: 4px; }
+#tntOptionsView .tntMulti > .tntBox { break-inside: avoid; }
+#tntOptionsView .tntWide { column-span: all; }
+#tntOptionsView #tntLayoutControls input.button { display: block; margin: 2px 0; }
 #tntOptionsView td.tntOpt { text-align: left; }
 #tntOptionsView .tntBox { margin: 0 0 4px 0; border: 1px solid #D9A55B; background: #FDF7DD; }
 #tntOptionsView .tntBox > h3 {
@@ -5127,7 +5128,6 @@ body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
 #tntOptionsView .tntBox .table01 td:first-child { width: 1% !important; white-space: nowrap; }
 #tntOptionsView .tntBox .table01 td.tntOpt { padding-left: 2px; }
 #tntOptionsView .tntBox .table01 .checkbox, #tntOptionsView .tntBox .table01 .checkbox + * { vertical-align: middle; }
-#tntOptionsView .tntCols { margin-top: 4px; }
 #tntOptionsView .buildingDescription { display: none; }
 #tntOptionsView ul.tabmenu { margin-top: 0; }
 #tntOptionsView .centerButton input.button { margin: 0; }
@@ -5137,8 +5137,8 @@ body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
     border: 1px solid #8B6B3D; border-radius: 50%; background: #F8E7B3; cursor: help; margin-left: 4px;
 }
 #tntOptionsView .tntHelp:hover::after {
-    content: attr(data-tip); position: absolute; left: 20px; top: -4px; z-index: 100000;
-    width: 220px; padding: 5px 7px; white-space: normal; text-align: left; font-weight: normal; font-size: 11px;
+    content: attr(data-tip); position: absolute; left: -90px; top: 18px; z-index: 100000;
+    width: 200px; padding: 5px 7px; white-space: normal; text-align: left; font-weight: normal; font-size: 11px;
     color: #542C0F; background: #FDF7DD; border: 1px solid #8B6B3D; box-shadow: 1px 2px 4px rgba(0,0,0,.35);
 }
 
