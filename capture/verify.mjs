@@ -127,6 +127,30 @@ export function digest(sum) {
 // Town Hall entries stored for the current own city (what the overview table reads). 0 means the table would show "-".
 const storedTownHall = () => { try { tnt.dataCollector.update(); const c = tnt.data.storage.city[tnt.get.city.id()]; return { id: tnt.get.city.id(), body: document.body.id, townHall: ((c && c.buildings && c.buildings.townHall) || []).length }; } catch (e) { return { error: String(e.message) }; } };
 
+// Hands-off troops check (--troops): switches to each own city with the game's own city change, opens that city's
+// "Troops in the town" view (units tab; the reply carries the ships tab too) and then checks the per unit counts.
+export async function troopsScenario(context, settleSeconds) {
+    const checks = [];
+    const add = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
+    const page = (await waitForGame(context, 60)) || (await gamePage(context));
+    const pause = Math.max(settleSeconds, 6) * 1000;
+    const ids = await page.evaluate(() => (tnt.ikariam.get.city.list() || []).filter(c => c.own).map(c => c.id)).catch(() => []);
+    add('troops scenario: own cities found', ids.length > 0, `ids ${ids}`);
+    for (const id of ids) {
+        await page.evaluate((cityId) => { tnt.ikariam.do.city.switchTo(cityId); }, id).catch(() => {});
+        await new Promise((r) => setTimeout(r, pause));
+        await page.evaluate((cityId) => { ajaxHandlerCall(`?view=cityMilitary&activeTab=tabUnits&cityId=${cityId}`); }, id).catch(() => {});
+        await new Promise((r) => setTimeout(r, pause));
+    }
+    const sum = await page.evaluate(summaryInPage).catch((e) => ({ error: String(e.message) }));
+    const t = sum && sum.troops;
+    if (!t || t.error) { add('troops scenario: summary', false, (t && t.error) || (sum && sum.error) || 'no troops section'); return checks; }
+    const seen = t.cities.filter((c) => c.army && c.fleet).map((c) => c.id);
+    add('troops scenario: every own city has per unit counts', ids.every((id) => seen.includes(String(id))), `seen ${seen}, expected ${ids}`);
+    add('troops scenario: totals are stored per city', t.cities.every((c) => !seen.includes(c.id) || (c.units !== null && c.ships !== null)), JSON.stringify(t.cities.map((c) => [c.id, c.units, c.ships])));
+    return checks;
+}
+
 // Regression: leaving city view for island view must not wipe the stored buildings of the city that was active.
 export async function islandScenario(context, settleSeconds) {
     const checks = [];
@@ -184,6 +208,7 @@ async function main() {
             console.log(JSON.stringify(sum, null, 1));
             const checks = digest(sum);
             if (opts.island) checks.push(...await islandScenario(context, opts.settle));
+            if (opts.troops) checks.push(...(await troopsScenario(context, opts.settle)));
             for (const c of checks) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.detail ? ' (' + c.detail + ')' : ''}`);
             const failed = checks.filter(c => !c.ok).length;
             console.log(failed ? `VERIFY FAILED: ${failed} of ${checks.length} checks` : `VERIFY OK: ${checks.length} checks`);
