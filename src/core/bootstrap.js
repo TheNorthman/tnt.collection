@@ -13,6 +13,9 @@ tnt.core.init = function () {
             // We need to init the storage before anything else, so tnt.core.debug has its settings available
             tnt.core.storage.init();
 
+            // Settings are available now: apply the saved debug on/off and level (debug.init ran before storage was loaded)
+            if (tnt.debug && typeof tnt.debug.applySettings === 'function') tnt.debug.applySettings();
+
             // Log the initialization
             tnt.core.debug.log(`TNT Collection v${tnt.version} - Init...`, 1);
 

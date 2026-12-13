@@ -165,6 +165,14 @@ import { tnt } from '../tnt.js';
             return this;
         },
 
+        // Re-read the saved debug settings (init runs before storage is loaded, so call this after storage.init)
+        applySettings() {
+            const raw = tnt.settings.get('debug', DEFAULT_DEBUG_SETTINGS);
+            this.state.enabled = raw.enable === undefined ? DEFAULT_DEBUG_SETTINGS.enable : !!raw.enable;
+            this.state.level = Number(raw.level || DEFAULT_DEBUG_SETTINGS.level);
+            this.render();
+        },
+
         isLevelEnabled(level) {
             if (!this.state.enabled) return false;
             return levelToPriority(level) <= this.state.level;
