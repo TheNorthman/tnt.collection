@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.5
+// @version      3.0.0-dev.6
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4242,9 +4242,16 @@ body[data-tnt] .tnt_left_buttons {
     flex-shrink: 0;
 }
 
-/* Right buttons container (Refresh, Toggle) */
+/* The minimize button sits in the row of buttons (the older stand-alone rule below positions it absolutely) */
+body[data-tnt] .tnt_external_controls .tnt_left_buttons .tnt_panel_minimize_btn {
+    position: relative !important;
+    left: auto !important;
+    top: auto !important;
+}
+
+/* Right buttons container (Refresh, one button per table) */
 body[data-tnt] .tnt_right_buttons {
-    margin-top: 5px;
+    margin-top: 0;
     display: flex;
     align-items: center;
     gap: 2px;
