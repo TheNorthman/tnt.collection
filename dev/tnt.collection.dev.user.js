@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.1-dev.13
+// @version      3.0.2-dev.1
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4312,12 +4312,12 @@
             if (!c) return "";
             const icons = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
             const parts = c.items.map((i) => {
-              const text = `${tnt.dataCollector.getIcon(icons[i.resource])} ${i.value === null ? "?" : Number(i.value).toLocaleString("en-US")}`;
+              const text = `${tnt.dataCollector.getIcon(icons[i.resource])}\xA0${i.value === null ? "?" : Number(i.value).toLocaleString("en-US")}`;
               const short = i.value !== null && Number.isFinite(city[i.resource]) && city[i.resource] < i.value;
-              return short ? `<span class="red"><b>${text}</b></span>` : text;
+              return short ? `<span class="red" style="white-space:nowrap"><b>${text}</b></span>` : `<span style="white-space:nowrap">${text}</span>`;
             });
-            if (c.time) parts.push(c.time);
-            return `<br>Next lvl ${c.level}<br>${c.approx ? "~ " : ""}${parts.join(" &nbsp; ")}`;
+            if (c.time) parts.push(`<span style="white-space:nowrap">${c.time}</span>`);
+            return `<br>Next lvl ${c.level}<br>${c.approx ? "~ " : ""}${parts.join(" ")}`;
           };
           const lvlOf = (b) => typeof b.level === "number" ? b.level : 0;
           const upgrading = (b) => b.underConstruction ? ` (Upgrading to ${lvlOf(b) + 1})` : "";
@@ -4338,7 +4338,7 @@
         }
         const replacements = {
           cityName,
-          buildingName: def.name || key,
+          buildingName: key === "palaceOrColony" ? "Palace / Governor's Residence" : def.name || key,
           levelSum: String(levelSum),
           statusText,
           buildingLines,
