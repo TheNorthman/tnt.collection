@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.2-dev.10
+// @version      3.0.2-dev.11
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4353,7 +4353,7 @@
     formatTemplateTooltip({ title, body }, wide = false) {
       const titleHtml = title ? `<div style="font-weight:bold !important;color:#000 !important;font-size:12px;line-height:1.2;">${title}</div><div style="height:0.5px;min-height:0.5px;background:#000;margin:2px 0;line-height:0;overflow:hidden;"></div>` : "";
       const bodyHtml = body ? `<div style="font-size:12px;line-height:1.4;">${body}</div>` : "";
-      return `<div${wide ? ' style="white-space:nowrap;min-width:230px;"' : ""}>${titleHtml}${bodyHtml}</div>`;
+      return `<div${wide ? ' class="tnt_tip_wide" style="white-space:nowrap;min-width:230px;padding-right:8px;"' : ""}>${titleHtml}${bodyHtml}</div>`;
     },
     // numbers and units in the TNT tooltips: bold black
     bold(text2) {
@@ -4438,8 +4438,17 @@
           BubbleTips.clear?.();
           BubbleTips.init?.();
           $(BubbleTips.infoNode).css({ "z-index": "100000001", "display": "block" });
-          $(BubbleTips.infoNode).css(wide ? { "max-width": "none", "width": "auto" } : { "max-width": "", "width": "" });
+          $(".tnt_wide_fix").css({ "max-width": "", "width": "", "min-width": "" }).removeClass("tnt_wide_fix");
           BubbleTips.bindBubbleTip(6, 13, html, null, element, false);
+          if (wide) {
+            const widen = () => {
+              const $w = $(BubbleTips.infoNode).find(".tnt_tip_wide");
+              if (!$w.length) return;
+              $w.parentsUntil($(BubbleTips.infoNode).parent()).addClass("tnt_wide_fix").css({ "max-width": "none", "width": "auto", "min-width": "0" });
+            };
+            widen();
+            setTimeout(widen, 0);
+          }
         } catch (err) {
           tnt.core.debug.warn("TNT: Tooltip bind failed: " + err, 2);
         }
