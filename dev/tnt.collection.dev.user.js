@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.1-dev.5
+// @version      3.0.1-dev.6
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3444,7 +3444,6 @@
     renderBuildingLevelCell(buildingArray, buildingType, cityId) {
       let tdClass = "tnt_building_level";
       let bgColor = "#fdf7dd";
-      let tooltip = "";
       let levelSum = 0;
       let hasConstruction = false;
       let upgradable = false;
@@ -3457,12 +3456,6 @@
         levelSum += lvl;
         if (b.underConstruction) hasConstruction = true;
         if (b.upgradable) upgradable = true;
-        const upgradeNote = b.underConstruction ? ` (Upgrading to ${lvl + 1})` : "";
-        tooltip += `Pos ${b.position}: lvl ${lvl}${upgradeNote}
-`;
-        const cost = tnt.tableBuilder.nextCostText(cityId, b);
-        if (cost) tooltip += `   ${cost}
-`;
       });
       const maxedLvl = tnt.settings.getMaxedLvl(buildingType);
       if (maxedLvl && !hasConstruction && levelSum >= maxedLvl * buildingArray.length) {
@@ -3470,7 +3463,7 @@
       }
       if (upgradable) tdClass += " green";
       if (hasConstruction) bgColor = "#80404050";
-      return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}" style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};" title="${tooltip.trim().replace(/"/g, "&quot;")}">${levelSum > 0 ? levelSum : "0"}</td>`;
+      return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}" style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};">${levelSum > 0 ? levelSum : "0"}</td>`;
     },
     // Visual progress class determination
     getProgressClass(cityId, isCurrentCity, hasConstruction, isVisited) {
@@ -4041,7 +4034,7 @@
       cell: {
         default: {
           title: "{buildingName} - {cityName}",
-          body: "Status {statusText}"
+          body: "Status {statusText}{buildingLines}"
         }
       }
     }
@@ -4209,6 +4202,7 @@
         const cityName = city.name || city.cityName || allCities?.[cityId]?.name || allCities?.[cityId]?.cityName || `City ${cityId}`;
         let levelSum = 0;
         let statusText = "-";
+        let buildingLines = "";
         if (context === "cell") {
           let levels = [];
           if (key === "palaceOrColony") {
@@ -4217,6 +4211,10 @@
             levels = city.buildings?.[key] || [];
           }
           levelSum = levels.reduce((sum, b) => sum + (b.level || 0), 0);
+          buildingLines = levels.map((b) => {
+            const cost = tnt.tableBuilder.nextCostText(cityId, b);
+            return `<br>Pos ${b.position}: lvl ${typeof b.level === "number" ? b.level : 0}${b.underConstruction ? ` (Upgrading to ${(b.level || 0) + 1})` : ""}` + (cost ? `<br><span class="tnt_tooltip_indent">${cost}</span>` : "");
+          }).join("");
           statusText = levels.some((b) => b.underConstruction) ? '<span class="red">Under construction</span>' : levels.some((b) => b.upgradable) ? '<span class="green">Upgradable</span>' : "-";
         }
         const replacements = {
@@ -4224,6 +4222,7 @@
           buildingName: def.name || key,
           levelSum: String(levelSum),
           statusText,
+          buildingLines,
           totalLevel: String(totalLevel),
           maxedLvl: String(maxedLvl),
           defaultMaxedLvl: String(defaultMaxedLvl)

@@ -210,6 +210,7 @@ tnt.tooltip = {
 
             let levelSum = 0;
             let statusText = '-';
+            let buildingLines = '';
             if (context === 'cell') {
                 let levels = [];
                 if (key === 'palaceOrColony') {
@@ -218,6 +219,11 @@ tnt.tooltip = {
                     levels = city.buildings?.[key] || [];
                 }
                 levelSum = levels.reduce((sum, b) => sum + (b.level || 0), 0);
+                // One line per building (position and level), with the cost of its next level when we have seen or can work it out
+                buildingLines = levels.map(b => {
+                    const cost = tnt.tableBuilder.nextCostText(cityId, b);
+                    return `<br>Pos ${b.position}: lvl ${typeof b.level === 'number' ? b.level : 0}${b.underConstruction ? ` (Upgrading to ${(b.level || 0) + 1})` : ''}` + (cost ? `<br><span class="tnt_tooltip_indent">${cost}</span>` : '');
+                }).join('');
                 statusText = levels.some(b => b.underConstruction) ? '<span class="red">Under construction</span>' : levels.some(b => b.upgradable) ? '<span class="green">Upgradable</span>' : '-';
             }
 
@@ -226,6 +232,7 @@ tnt.tooltip = {
                 buildingName: def.name || key,
                 levelSum: String(levelSum),
                 statusText,
+                buildingLines,
                 totalLevel: String(totalLevel),
                 maxedLvl: String(maxedLvl),
                 defaultMaxedLvl: String(defaultMaxedLvl)
