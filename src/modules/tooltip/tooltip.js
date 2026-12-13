@@ -226,7 +226,12 @@ tnt.tooltip = {
                     const c = tnt.tableBuilder.nextCostInfo(cityId, b);
                     if (!c) return '';
                     const icons = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
-                    const parts = c.items.map(i => `${tnt.dataCollector.getIcon(icons[i.resource])} ${i.value === null ? '?' : Number(i.value).toLocaleString('en-US')}`);
+                    // red when the city has less than needed (its stored stock: live for the current city, last seen for the others)
+                    const parts = c.items.map(i => {
+                        const text = `${tnt.dataCollector.getIcon(icons[i.resource])} ${i.value === null ? '?' : Number(i.value).toLocaleString('en-US')}`;
+                        const short = i.value !== null && Number.isFinite(city[i.resource]) && city[i.resource] < i.value;
+                        return short ? `<span class="red"><b>${text}</b></span>` : text;
+                    });
                     if (c.time) parts.push(c.time);
                     return `<br>Next lvl ${c.level}<br>${c.approx ? '~ ' : ''}${parts.join(' &nbsp; ')}`;
                 };
