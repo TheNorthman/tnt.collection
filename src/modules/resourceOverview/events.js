@@ -67,6 +67,7 @@ tnt.events.attachButtonEvents = function () {
 
         // One button per table: resources, buildings, army, navy
         $('.tnt_view_btn').off('click').on('click', function () {
+            if ($(this).hasClass('tnt_view_off')) return; // that table is switched off
             tnt.events.showView($(this).data('view'));
         });
         // Quick view: hovering a button shows that table, leaving it goes back to the chosen (saved) one
@@ -98,7 +99,7 @@ tnt.events.showView = function (view) {
     tnt.events.syncViewButtons();
 };
 
-// Mark the button of the visible table; a table that is switched off (empty panel) loses its button.
+// Mark the button of the visible table; a table that is switched off (empty panel) keeps its button, dimmed.
 tnt.events.syncViewButtons = function () {
     const views = ['resources', 'buildings', 'army', 'navy'];
     // restore the saved table (after a reload or when its content arrives later), unless a hover quick view is showing
@@ -112,7 +113,7 @@ tnt.events.syncViewButtons = function () {
     if (tnt.events._preview) current = saved; // the button mark follows the chosen table, not the quick view
     views.forEach(v => {
         const empty = v !== 'resources' && $(`#tnt_info_${v}_content`).html() === '';
-        $(`.tnt_view_${v}`).toggle(!empty).toggleClass('active', v === current);
+        $(`.tnt_view_${v}`).show().toggleClass('tnt_view_off', empty).toggleClass('active', v === current && !empty);
     });
     tnt.events.alignControls();
 };

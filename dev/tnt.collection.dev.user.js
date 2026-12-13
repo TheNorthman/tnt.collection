@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.2-dev.13
+// @version      3.0.2-dev.14
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3115,6 +3115,7 @@
     tnt.events.expandIfPointerOver();
     [300, 1e3].forEach((ms) => setTimeout(tnt.events.expandIfPointerOver, ms));
     $(".tnt_view_btn").off("click").on("click", function() {
+      if ($(this).hasClass("tnt_view_off")) return;
       tnt.events.showView($(this).data("view"));
     });
     $(".tnt_view_btn").off("mouseenter.tntPreview mouseleave.tntPreview").on("mouseenter.tntPreview", function() {
@@ -3152,7 +3153,7 @@
     if (tnt.events._preview) current = saved;
     views.forEach((v) => {
       const empty = v !== "resources" && $(`#tnt_info_${v}_content`).html() === "";
-      $(`.tnt_view_${v}`).toggle(!empty).toggleClass("active", v === current);
+      $(`.tnt_view_${v}`).show().toggleClass("tnt_view_off", empty).toggleClass("active", v === current && !empty);
     });
     tnt.events.alignControls();
   };
@@ -5270,8 +5271,9 @@ body[data-tnt] .tnt_view_buttons span {
     max-width: 19px;
 }
 
-body[data-tnt] #tnt_info_resources.minimized .tnt_view_buttons {
-    display: none !important;
+/* The four buttons stay visible when the panel is minimized or a table is switched off (that one is dimmed) */
+body[data-tnt] .tnt_view_buttons .tnt_view_btn.tnt_view_off {
+    opacity: 0.35;
 }
 
 /* View buttons: one per table (resources, buildings, army, navy), the game's own small icons; the shown table is green */

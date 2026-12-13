@@ -217,8 +217,9 @@ body[data-tnt] .tnt_view_buttons span {
     max-width: 19px;
 }
 
-body[data-tnt] #tnt_info_resources.minimized .tnt_view_buttons {
-    display: none !important;
+/* The four buttons stay visible when the panel is minimized or a table is switched off (that one is dimmed) */
+body[data-tnt] .tnt_view_buttons .tnt_view_btn.tnt_view_off {
+    opacity: 0.35;
 }
 
 /* View buttons: one per table (resources, buildings, army, navy), the game's own small icons; the shown table is green */
