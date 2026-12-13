@@ -240,7 +240,10 @@ tnt.dataCollector = {
             // Right side buttons (Refresh, Toggle)
             const $rightButtons = $('<div class="tnt_right_buttons"></div>');
             $rightButtons.append('<span class="tnt_refresh_btn" title="Refresh all cities"></span>');
-            $rightButtons.append('<span class="tnt_table_toggle_btn" title="Show buildings/resources"></span>');
+            // One button per table, in this order: resources, buildings, army, navy
+            [['resources', 'Show resources'], ['buildings', 'Show buildings'], ['army', 'Show army'], ['navy', 'Show navy']].forEach(([view, title]) => {
+                $rightButtons.append(`<span class="tnt_view_btn tnt_view_${view}" data-view="${view}" title="${title}"></span>`);
+            });
 
             $externalControls.append($leftButtons);
             $externalControls.append($rightButtons);

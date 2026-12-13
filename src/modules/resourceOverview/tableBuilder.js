@@ -343,6 +343,7 @@ tnt.tableBuilder = {
     fillMilitaryTables() {
         $('#tnt_info_army_content').html(this.buildTable('army'));
         $('#tnt_info_navy_content').html(this.buildTable('navy'));
+        if (tnt.events && tnt.events.syncViewButtons) tnt.events.syncViewButtons();
     },
 
     buildBuildingTable() {

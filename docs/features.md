@@ -21,7 +21,7 @@ Column groups, each of which can be switched on or off in the options:
 | Military | land units and ships per city (updated when the game shows the city's troops) |
 | Mines | wood mine level and luxury mine level of the city's island (shared by all your cities on the same island) |
 
-The toggle button at the top right of the panel cycles through four tables: Resources, Buildings, **Army** and **Navy**. Army and Navy list one column per land unit type and ship type (the game's own icon in the header), a sum column and a Total row; both can be switched off in the options.
+Four buttons at the top left of the panel (next to the minimize and refresh buttons) switch between the tables: Resources, Buildings, **Army** and **Navy**. Army and Navy list one column per land unit type and ship type (the game's own icon in the header), a sum column and a Total row; both can be switched off in the options.
 
 A **Total** row sums the columns. Cells are highlighted when a warehouse is almost full or a stock is low. Hover a resource icon to see production for 1 hour and 24 hours.
 

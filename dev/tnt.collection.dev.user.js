@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.4
+// @version      3.0.0-dev.5
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2493,7 +2493,9 @@
         $leftButtons.append('<span class="tnt_panel_minimize_btn tnt_back" title="Minimize/Maximize panel"></span>');
         const $rightButtons = $('<div class="tnt_right_buttons"></div>');
         $rightButtons.append('<span class="tnt_refresh_btn" title="Refresh all cities"></span>');
-        $rightButtons.append('<span class="tnt_table_toggle_btn" title="Show buildings/resources"></span>');
+        [["resources", "Show resources"], ["buildings", "Show buildings"], ["army", "Show army"], ["navy", "Show navy"]].forEach(([view, title]) => {
+          $rightButtons.append(`<span class="tnt_view_btn tnt_view_${view}" data-view="${view}" title="${title}"></span>`);
+        });
         $externalControls.append($leftButtons);
         $externalControls.append($rightButtons);
         $("#tnt_info_resources").prepend($externalControls);
@@ -2707,16 +2709,32 @@
         $btn.removeClass("tnt_back").addClass("tnt_foreward");
       }
     });
-    $(".tnt_table_toggle_btn").off("click").on("click", function() {
-      const ids = ["#tnt_info_resources_content", "#tnt_info_buildings_content", "#tnt_info_army_content", "#tnt_info_navy_content"].filter((id) => $(id).length && $(id).html() !== "");
-      const at = ids.findIndex((id) => $(id).is(":visible"));
-      const next = ids[(at + 1) % ids.length];
-      ids.forEach((id) => $(id).toggle(id === next));
-      $(this).toggleClass("active", next !== ids[0]);
+    $(".tnt_view_btn").off("click").on("click", function() {
+      tnt.events.showView($(this).data("view"));
     });
+    tnt.events.syncViewButtons();
     $(".tnt_refresh_btn").off("click").on("click", function() {
       tnt.citySwitcher.start();
     });
+  };
+  tnt.events.showView = function(view) {
+    ["resources", "buildings", "army", "navy"].forEach((v) => $(`#tnt_info_${v}_content`).toggle(v === view));
+    tnt.events.syncViewButtons();
+  };
+  tnt.events.syncViewButtons = function() {
+    const views = ["resources", "buildings", "army", "navy"];
+    let current = views.find((v) => $(`#tnt_info_${v}_content`).css("display") !== "none") || "resources";
+    if ($(`#tnt_info_${current}_content`).html() === "") {
+      current = "resources";
+      tnt.events.showViewQuiet(current);
+    }
+    views.forEach((v) => {
+      const empty = v !== "resources" && $(`#tnt_info_${v}_content`).html() === "";
+      $(`.tnt_view_${v}`).toggle(!empty).toggleClass("active", v === current);
+    });
+  };
+  tnt.events.showViewQuiet = function(view) {
+    ["resources", "buildings", "army", "navy"].forEach((v) => $(`#tnt_info_${v}_content`).toggle(v === view));
   };
 
   // src/ikariam/static/units.js
@@ -3084,6 +3102,7 @@
     fillMilitaryTables() {
       $("#tnt_info_army_content").html(this.buildTable("army"));
       $("#tnt_info_navy_content").html(this.buildTable("navy"));
+      if (tnt.events && tnt.events.syncViewButtons) tnt.events.syncViewButtons();
     },
     buildBuildingTable() {
       const cities = tnt.data.storage.city || {};
@@ -4202,12 +4221,13 @@ body[data-tnt] .tnt_external_controls {
     position: absolute;
     top: 2px;
     left: 2px;
-    width: 116px;
+    width: auto;
     height: 18px;
     z-index: 1000 !important;
     pointer-events: none !important;
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-start;
+    gap: 2px;
     align-items: center;
     padding: 0;
     box-sizing: border-box;
@@ -4310,35 +4330,27 @@ body[data-tnt] .tnt_left_buttons .tnt_panel_minimize_btn.tnt_foreward:hover:afte
     border-left-color: #000;
 }
 
-/* Toggle button icon - three centered lines */
-body[data-tnt] .tnt_right_buttons .tnt_table_toggle_btn:after {
+/* View buttons: one per table (resources, buildings, army, navy), the game's own small icons; the shown table is green */
+body[data-tnt] .tnt_right_buttons .tnt_view_btn:before {
     content: "";
-    display: block;
-    width: 8px;
-    height: 2px;
-    background: #333;
     position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    box-shadow:
-        0 -3px 0 #333,
-        0 3px 0 #333;
-    border-radius: 1px;
+    top: 1px;
+    left: 1px;
+    right: 1px;
+    bottom: 1px;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
 }
 
-body[data-tnt] .tnt_right_buttons .tnt_table_toggle_btn:hover:after {
-    background: #000;
-    box-shadow:
-        0 -3px 0 #000,
-        0 3px 0 #000;
-}
+body[data-tnt] .tnt_right_buttons .tnt_view_resources:before { background-image: url(/cdn/all/both/resources/icon_wood.png); }
+body[data-tnt] .tnt_right_buttons .tnt_view_buildings:before { background-image: url(/cdn/all/both/img/city/townhall_l.png); }
+body[data-tnt] .tnt_right_buttons .tnt_view_army:before { background-image: url(/cdn/all/both/layout/advisors/general.png); }
+body[data-tnt] .tnt_right_buttons .tnt_view_navy:before { background-image: url(/cdn/all/both/img/city/shipyard_l.png); }
 
-body[data-tnt] .tnt_right_buttons .tnt_table_toggle_btn.active:after {
-    background: #006600;
-    box-shadow:
-        0 -3px 0 #006600,
-        0 3px 0 #006600;
+body[data-tnt] .tnt_right_buttons .tnt_view_btn.active {
+    border-color: #006600 !important;
+    box-shadow: 0 0 0 1px #006600, 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
 /* Refresh button icon - perfectly centered */

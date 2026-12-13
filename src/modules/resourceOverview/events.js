@@ -17,18 +17,35 @@ tnt.events.attachButtonEvents = function () {
             }
         });
 
-        // The toggle button cycles through the panels: resources, buildings, army, navy (a panel switched off in the options is skipped)
-        $('.tnt_table_toggle_btn').off('click').on('click', function () {
-            const ids = ['#tnt_info_resources_content', '#tnt_info_buildings_content', '#tnt_info_army_content', '#tnt_info_navy_content']
-                .filter(id => $(id).length && $(id).html() !== '');
-            const at = ids.findIndex(id => $(id).is(':visible'));
-            const next = ids[(at + 1) % ids.length];
-            ids.forEach(id => $(id).toggle(id === next));
-            $(this).toggleClass('active', next !== ids[0]);
+        // One button per table: resources, buildings, army, navy
+        $('.tnt_view_btn').off('click').on('click', function () {
+            tnt.events.showView($(this).data('view'));
         });
+        tnt.events.syncViewButtons();
 
         // Attach event handlers for refresh button. citySwitcher.start() will handle the refresh logic
         $('.tnt_refresh_btn').off('click').on('click', function () {
             tnt.citySwitcher.start();
         });
     };
+
+// Show one of the tables (resources, buildings, army, navy) and mark its button.
+tnt.events.showView = function (view) {
+    ['resources', 'buildings', 'army', 'navy'].forEach(v => $(`#tnt_info_${v}_content`).toggle(v === view));
+    tnt.events.syncViewButtons();
+};
+
+// Mark the button of the visible table; a table that is switched off (empty panel) loses its button.
+tnt.events.syncViewButtons = function () {
+    const views = ['resources', 'buildings', 'army', 'navy'];
+    // own display value, not :visible: a minimized panel hides every table but the chosen one must stay chosen
+    let current = views.find(v => $(`#tnt_info_${v}_content`).css('display') !== 'none') || 'resources';
+    if ($(`#tnt_info_${current}_content`).html() === '') { current = 'resources'; tnt.events.showViewQuiet(current); }
+    views.forEach(v => {
+        const empty = v !== 'resources' && $(`#tnt_info_${v}_content`).html() === '';
+        $(`.tnt_view_${v}`).toggle(!empty).toggleClass('active', v === current);
+    });
+};
+tnt.events.showViewQuiet = function (view) {
+    ['resources', 'buildings', 'army', 'navy'].forEach(v => $(`#tnt_info_${v}_content`).toggle(v === view));
+};
