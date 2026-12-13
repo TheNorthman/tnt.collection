@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.29
+// @version      3.0.1-dev.1
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -375,6 +375,7 @@
       tnt.debug.init();
     }
     tnt.core.storage.init();
+    if (tnt.debug && typeof tnt.debug.applySettings === "function") tnt.debug.applySettings();
     tnt.core.debug.log(`TNT Collection v${tnt.version} - Init...`, 1);
     tnt.core.events.init();
     tnt.ikariam.install();
@@ -707,7 +708,7 @@
                     <tr><td colspan="2" class="tntOpt" id="tntUpdateLine">
                         <a id="tntColUpgradeLink" href="" style="display:none;color:blue;">Version <span id="tntColVersion"></span> is available. Click here to update now!</a>
                     </td></tr>
-                    ${row("tntDebugEnable", dbg.enable ?? true, "Debug logging", "Write TNT messages to the browser console")}
+                    ${row("tntDebugEnable", dbg.enable ?? true, "Debug logging", "Show the TNT debug log bar and panel on the page")}
                     <tr><td></td><td class="tntOpt">Log level <select id="tntDebugLevel">${lvl(1, "Errors only")}${lvl(2, "Important")}${lvl(3, "Warnings")}${lvl(4, "Verbose")}</select></td></tr>`, false);
     })();
     const tabGeneral = cols(
@@ -4268,6 +4269,13 @@
         this.render();
         this.attachEvents();
         return this;
+      },
+      // Re-read the saved debug settings (init runs before storage is loaded, so call this after storage.init)
+      applySettings() {
+        const raw = tnt.settings.get("debug", DEFAULT_DEBUG_SETTINGS);
+        this.state.enabled = raw.enable === void 0 ? DEFAULT_DEBUG_SETTINGS.enable : !!raw.enable;
+        this.state.level = Number(raw.level || DEFAULT_DEBUG_SETTINGS.level);
+        this.render();
       },
       isLevelEnabled(level) {
         if (!this.state.enabled) return false;
