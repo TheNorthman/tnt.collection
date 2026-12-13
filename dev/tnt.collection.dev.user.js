@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.13
+// @version      3.0.0-dev.14
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13,8 +13,8 @@
 // @grant        GM_setValue
 // @grant        GM_log
 // @grant        GM_xmlhttpRequest
-// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
-// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
+// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
+// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
 // @homepageURL  https://github.com/TheNorthman/tnt.collection
 // @supportURL   https://github.com/TheNorthman/tnt.collection/issues
 // ==/UserScript==
@@ -629,20 +629,23 @@
 
   // src/core/options-ui.js
   tnt.ui.showOptionsDialog = function() {
-    const optionsHtml = this.buildOptionsHtml();
-    if ($("#tntOptions").length === 0) {
+    if ($("#tntOptionsLink").length === 0) {
       $("li.serverTime").before(`
                 <li>
                     <a id="tntOptionsLink" href="javascript:void(0);">TNT Options v${tnt.version}</a>
-                    <div id="tntOptions" class="tntBox" style="display:none;">
-                        ${optionsHtml}
-                    </div>
                 </li>
             `);
-      tnt.events.attachOptionsEventHandlers();
+      $("#tntOptionsLink").on("click", () => tnt.ui.openOptions(0));
     }
   };
-  tnt.ui.buildOptionsHtml = function() {
+  tnt.ui.openOptions = function(tabIndex = 0) {
+    const html = this.buildOptionsHtml(tabIndex);
+    if (tnt.ikariam.do.window.show("TNTCollection", html)) {
+      tnt.events.attachOptionsEventHandlers();
+      $("#tntOptionsView table.table01 tr").not(":even").addClass("alt");
+    }
+  };
+  tnt.ui.buildOptionsHtml = function(activeTab = 0) {
     const settings = tnt.settings.getFeatureSettings();
     const resourceSettings = tnt.settings.getResourceDisplaySettings();
     const layoutPrefs = tnt.settings.getLayoutPrefs();
@@ -662,16 +665,16 @@
             </div>`;
     }
     const dbg = tnt.settings.get("debug") || {};
-    const cb = (id, checked) => `<input id="${id}" type="checkbox" class="checkbox"${checked ? ' checked="checked"' : ""} />`;
-    const row = (id, checked, name, info, cls = "") => `<tr class="${cls}"><td>${cb(id, checked)}</td><td class="tntName">${name}</td><td class="tntInfo">${info}</td></tr>`;
-    const head = '<tr><th style="width:50px;">On</th><th style="width:230px;">Name</th><th>Description</th></tr>';
+    const cb = (id, checked) => `<input id="${id}" type="checkbox" class="notifications checkbox"${checked ? ' checked="checked"' : ""} />`;
+    const row = (id, checked, name, info, cls = "") => `<tr class="${cls}"><td>${cb(id, checked)}</td><td>${name}</td><td>${info}</td></tr>`;
+    const head = '<tr><th style="width:60px;">Enabled</th><th style="width:200px;">Name</th><th>Description</th></tr>';
     const box = (title, rows2) => `
             <div class="contentBox01h" style="z-index:101;">
                 <h3 class="header">${title}</h3>
                 <div class="content"><table class="table01"><tbody>${head}${rows2}</tbody></table></div>
                 <div class="footer"></div>
             </div>`;
-    const alt = (i) => i % 2 ? "alt" : "";
+    const alt = () => "";
     const rows = (list) => list.map((r, i) => row(r[0], r[1], r[2], r[3], alt(i))).join("");
     const tabGeneral = box("General", rows([
       ["tntAllRemovePremiumOffers", settings.removePremiumOffers, "Remove premium offers", "Hide the premium advertising"],
@@ -704,7 +707,7 @@
                 <div class="content"><table class="table01"><tbody>${head}
                     ${row("tntLayoutMaintain", layoutPrefs.maintainLayout, "Keep my layout", "Auto-save and restore the page layout")}
                     <tr><td colspan="3">
-                        <div id="tntLayoutControls" style="${layoutPrefs.maintainLayout ? "" : "display:none;"}">
+                        <div id="tntLayoutControls">
                             <input id="tntLayoutCapture" type="button" class="button" value="Capture current layout" />
                             <input id="tntLayoutReset" type="button" class="button" value="Reset saved layout" />
                             ${layoutDataHtml}
@@ -720,27 +723,30 @@
             <div class="contentBox01h" style="z-index:101;">
                 <h3 class="header">About &amp; Debug</h3>
                 <div class="content"><table class="table01"><tbody>
-                    <tr><td class="tntName">Version</td><td colspan="2">TNT Collection ${tnt.version}</td></tr>
-                    <tr class="alt"><td class="tntName">Update</td><td colspan="2" id="tntUpdateLine">
+                    <tr><td >Version</td><td colspan="2">TNT Collection ${tnt.version}</td></tr>
+                    <tr class="alt"><td >Update</td><td colspan="2" id="tntUpdateLine">
                         <a id="tntColUpgradeLink" href="" style="display:none;color:blue;">Version <span id="tntColVersion"></span> is available. Click here to update now!</a>
                     </td></tr>
                     ${row("tntDebugEnable", dbg.enable ?? true, "Debug logging", "Write TNT messages to the browser console")}
-                    <tr class="alt"><td></td><td class="tntName">Log level</td><td class="tntInfo"><select id="tntDebugLevel">${lvl(1, "Errors only")}${lvl(2, "Important")}${lvl(3, "Warnings")}${lvl(4, "Verbose")}</select></td></tr>
+                    <tr class="alt"><td></td><td >Log level</td><td ><select id="tntDebugLevel">${lvl(1, "Errors only")}${lvl(2, "Important")}${lvl(3, "Warnings")}${lvl(4, "Verbose")}</select></td></tr>
                 </tbody></table></div>
                 <div class="footer"></div>
             </div>`;
     const tabs = [["General", tabGeneral], ["City", tabCity], ["Layout", tabLayout], ["Modules", tabModules], ["About", tabAbout]];
     return `
-            <div class="tntTitle"><span>TNT Collection Menu</span>
-                <a id="tntOptionsX" href="javascript:void(0);" class="tntX" title="Close">X</a></div>
-            <div class="tntBody">
+            <div id="mainview">
+              <div id="tntOptionsView">
+                <div class="buildingDescription"><h1>TNT Collection Menu</h1></div>
                 <ul class="tabmenu">
-                    ${tabs.map((t, i) => `<li class="tab${i === 0 ? " selected" : ""}" data-tnt-tab="${i}"><b>${t[0]}</b></li>`).join("")}
+                    ${tabs.map((t, i) => `<li class="tab${i === activeTab ? " selected" : ""}" data-tnt-tab="${i}"><b>${t[0]}</b></li>`).join("")}
                 </ul>
-                ${tabs.map((t, i) => `<div class="tntPane" data-tnt-pane="${i}"${i === 0 ? "" : ' style="display:none;"'}>${t[1]}</div>`).join("")}
-                <div class="centerButton" style="padding:8px 0;">
-                    <input id="tntOptionsClose" type="button" class="button" value="Save" />
+                <div>
+                    ${tabs.map((t, i) => `<div class="tntPane" data-tnt-pane="${i}"${i === activeTab ? "" : ' style="display:none;"'}>${t[1]}</div>`).join("")}
                 </div>
+                <div class="contentBox01h" style="margin-top:-8px;"><div class="content centerButton" style="padding:6px 0;">
+                    <input id="tntOptionsClose" type="button" class="button" value="Save" />
+                </div><div class="footer"></div></div>
+              </div>
             </div>
         `;
   };
@@ -748,18 +754,12 @@
     return `<input id="${id}" type="checkbox"${checked ? ' checked="checked"' : ""} /> ${label}<br/>`;
   };
   tnt.events.attachOptionsEventHandlers = function() {
-    $("#tntOptionsLink").on("click", () => $("#tntOptions").fadeToggle(150));
-    $("#tntOptionsClose").on("click", () => {
-      $("#tntOptions").hide();
-      location.reload();
-    });
-    $("#tntOptionsX").on("click", () => $("#tntOptions").fadeOut(150));
-    $("#tntOptions .tabmenu .tab").on("click", function() {
+    $("#tntOptionsView .tabmenu .tab").on("click", function() {
       const i = $(this).attr("data-tnt-tab");
-      $("#tntOptions .tabmenu .tab").removeClass("selected");
+      $("#tntOptionsView .tabmenu .tab").removeClass("selected");
       $(this).addClass("selected");
-      $("#tntOptions .tntPane").hide();
-      $(`#tntOptions .tntPane[data-tnt-pane="${i}"]`).show();
+      $("#tntOptionsView .tntPane").hide();
+      $(`#tntOptionsView .tntPane[data-tnt-pane="${i}"]`).show();
     });
     const settingHandlers = {
       "tntAllRemovePremiumOffers": "allRemovePremiumOffers",
@@ -780,29 +780,34 @@
       "tntCityShowArmy": "cityShowArmy",
       "tntCityShowFleet": "cityShowFleet",
       "tntCityShowMines": "cityShowMines",
-      "tntNotificationAdvisors": "notificationAdvisors"
+      "tntNotificationAdvisors": "notificationAdvisors",
+      "tntNotificationSound": "notificationSound"
     };
-    Object.entries(settingHandlers).forEach(([elementId, settingKey]) => {
-      $(`#${elementId}`).on("change", function() {
-        tnt.settings.set(settingKey, $(this).is(":checked"));
+    $("#tntOptionsClose").on("click", () => {
+      Object.entries(settingHandlers).forEach(([elementId, settingKey]) => {
+        tnt.settings.set(settingKey, $(`#${elementId}`).is(":checked"));
       });
-    });
-    $("#tntNotificationSound").on("change", () => {
-      tnt.settings.set("notificationSound", !tnt.settings.get("notificationSound"));
-    });
-    $("#tntLayoutMaintain").on("change", () => {
-      const isChecked = $("#tntLayoutMaintain").is(":checked");
       const layoutPrefs = tnt.settings.getLayoutPrefs();
-      layoutPrefs.maintainLayout = isChecked;
-      if (isChecked) {
-        $("#tntLayoutControls").show();
-        tnt.utils.persistCurrentLayout();
-        tnt.utils.applyLayoutDirectly();
-      } else {
-        tnt.settings.clearLayoutPrefs();
-        $("#tntLayoutControls").hide();
+      const wantLayout = $("#tntLayoutMaintain").is(":checked");
+      if (wantLayout !== !!layoutPrefs.maintainLayout) {
+        layoutPrefs.maintainLayout = wantLayout;
+        if (wantLayout) {
+          tnt.utils.persistCurrentLayout();
+          tnt.utils.applyLayoutDirectly();
+        } else {
+          tnt.settings.clearLayoutPrefs();
+        }
+        tnt.settings.setLayoutPrefs(layoutPrefs);
       }
-      tnt.settings.setLayoutPrefs(layoutPrefs);
+      tnt.core.modules.list().forEach((m) => {
+        const on = $(`#tntModule_${m.id}`).is(":checked");
+        if (on !== m.enabled) tnt.core.modules.setEnabled(m.id, on);
+      });
+      const debug2 = tnt.settings.get("debug", { enable: true, level: 3 });
+      debug2.enable = $("#tntDebugEnable").is(":checked");
+      debug2.level = parseInt($("#tntDebugLevel").val(), 10) || debug2.level;
+      tnt.settings.set("debug", debug2);
+      location.reload();
     });
     $("#tntLayoutCapture").on("click", () => {
       const layoutPrefs = tnt.settings.getLayoutPrefs();
@@ -811,31 +816,13 @@
       tnt.utils.applyLayoutDirectly();
       tnt.settings.setLayoutPrefs(layoutPrefs);
       tnt.core.debug.log("[TNT] Layout captured", 2);
-      tnt.ui.showOptionsDialog();
+      tnt.ui.openOptions(2);
     });
     $("#tntLayoutReset").on("click", () => {
       tnt.settings.clearLayoutPrefs();
       $("#tntLayoutMaintain").prop("checked", false);
-      $("#tntLayoutControls").hide();
       tnt.core.debug.log("[TNT] Layout reset", 2);
-      tnt.ui.showOptionsDialog();
-    });
-    tnt.core.modules.list().forEach((m) => {
-      $(`#tntModule_${m.id}`).on("change", function() {
-        tnt.core.modules.setEnabled(m.id, $(this).is(":checked"));
-      });
-    });
-    $("#tntDebugEnable").on("change", () => {
-      const debug2 = tnt.settings.get("debug", { enable: true, level: 3 });
-      debug2.enable = $("#tntDebugEnable").is(":checked");
-      tnt.settings.set("debug", debug2);
-      if (tnt.debug) tnt.debug.setEnabled(debug2.enable);
-    });
-    $("#tntDebugLevel").on("change", () => {
-      const debug2 = tnt.settings.get("debug", { enable: true, level: 3 });
-      debug2.level = parseInt($("#tntDebugLevel").val(), 10);
-      tnt.settings.set("debug", debug2);
-      if (tnt.debug) tnt.debug.setLevel(debug2.level);
+      tnt.ui.openOptions(2);
     });
   };
 
@@ -1995,7 +1982,33 @@
   }
   var issue = (name, payload) => tnt.core.bus.emit(`ikariam:command.${name}`, payload, "ikariam");
   tnt.ikariam = tnt.ikariam || {};
+  function openGameWindow(id, html) {
+    try {
+      const responder = ikariam.controller && ikariam.controller.ajaxResponder || ikariam.getClass(ajax.Responder);
+      responder.changeHTML([id, html], true);
+      if (ikariam.controller && ikariam.controller.adjustSizes) setTimeout(ikariam.controller.adjustSizes, 500);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+  function skinGameControls() {
+    try {
+      ikariam.controller.replaceCheckboxes();
+      ikariam.controller.replaceDropdownMenus();
+    } catch (e) {
+    }
+  }
   tnt.ikariam.do = {
+    window: {
+      // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
+      show(id, html) {
+        const ok = typeof id === "string" && id !== "" && typeof html === "string" && openGameWindow(id, html);
+        if (ok) skinGameControls();
+        issue(ok ? "issued" : "failed", { command: "window.show", id });
+        return ok;
+      }
+    },
     city: {
       // Switch the game to one of the player's cities. Returns true when a switch was started.
       switchTo(cityId) {
@@ -4773,98 +4786,8 @@ body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
     text-decoration: none;
 }
 
-body[data-tnt] #tntOptions {
-    position: fixed;
-    top: 80px;
-    left: 50%;
-    margin-left: -350px;
-    width: 700px;
-    max-height: 80vh;
-    overflow-y: auto;
-    z-index: 100000001;
-    border: 1px #755931 solid;
-    background-color: #FEE8C3;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
-}
-
-body[data-tnt] #tntOptions .tntTitle {
-    position: relative;
-    text-align: center;
-    font-weight: bold;
-    padding: 8px 30px;
-    background-color: #E7C680;
-    border-bottom: 1px #755931 solid;
-}
-
-body[data-tnt] #tntOptions .tntX {
-    position: absolute;
-    right: 6px;
-    top: 5px;
-    padding: 0 5px;
-    border: 1px #755931 solid;
-    background-color: #F8E7B3;
-    color: #542C0F;
-    font-size: 11px;
-    line-height: 16px;
-}
-
-body[data-tnt] #tntOptions .tntBody {
-    padding: 10px 14px 4px 14px;
-}
-
-body[data-tnt] #tntOptions ul.tabmenu {
-    display: flex;
-    margin: 0 0 -1px 0;
-    padding: 0;
-    list-style: none;
-    border-bottom: 3px solid #E4B873;
-}
-
-body[data-tnt] #tntOptions ul.tabmenu .tab {
-    flex: 1 1 0;
-    text-align: center;
-    cursor: pointer;
-    padding: 8px 4px;
-    margin: 0;
-    background: linear-gradient(#F8E7B3, #E4B873);
-    border: 1px solid transparent;
-    border-bottom: 0;
-    color: #542C0F;
-}
-
-body[data-tnt] #tntOptions ul.tabmenu .tab:hover,
-body[data-tnt] #tntOptions ul.tabmenu .tab.selected {
-    background: #FDF7DD;
-}
-
-body[data-tnt] #tntOptions ul.tabmenu .tab.selected {
-    border-radius: 6px 6px 0 0;
-}
-
-body[data-tnt] #tntOptions .contentBox01h {
-    margin: 0 0 8px 0;
-}
-
-body[data-tnt] #tntOptions .table01 {
-    width: 100%;
-}
-
-body[data-tnt] #tntOptions .table01 th {
-    text-align: left;
-}
-
-body[data-tnt] #tntOptions .table01 td.tntName {
-    text-align: left;
-    font-weight: bold;
-}
-
-body[data-tnt] #tntOptions .table01 tr.alt td {
-    background-color: #FDF7DD;
-}
-
-body[data-tnt] #tntOptions .centerButton {
-    text-align: center;
-}
+#tntOptionsView .centerButton { text-align: center; }
+#tntOptionsView .table01 th { text-align: left; }
 
 body[data-tnt] .tntHide,
 body[data-tnt] #infocontainer .tntLvl,

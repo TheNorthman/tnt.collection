@@ -4,22 +4,26 @@ import { tnt } from './tnt.js';
 // UI module - handle all DOM manipulation and event binding
 // Create and show the options dialog
 tnt.ui.showOptionsDialog = function () {
-        const optionsHtml = this.buildOptionsHtml();
-
-        if ($('#tntOptions').length === 0) {
+        if ($('#tntOptionsLink').length === 0) {
             $('li.serverTime').before(`
                 <li>
                     <a id="tntOptionsLink" href="javascript:void(0);">TNT Options v${tnt.version}</a>
-                    <div id="tntOptions" class="tntBox" style="display:none;">
-                        ${optionsHtml}
-                    </div>
                 </li>
             `);
-            tnt.events.attachOptionsEventHandlers();
+            $('#tntOptionsLink').on('click', () => tnt.ui.openOptions(0));
         }
     };
 
-tnt.ui.buildOptionsHtml = function () {
+// Open the options as one of the game's own windows (same look as IkaTweaks' menu)
+tnt.ui.openOptions = function (tabIndex = 0) {
+        const html = this.buildOptionsHtml(tabIndex);
+        if (tnt.ikariam.do.window.show('TNTCollection', html)) {
+            tnt.events.attachOptionsEventHandlers();
+            $('#tntOptionsView table.table01 tr').not(':even').addClass('alt');
+        }
+    };
+
+tnt.ui.buildOptionsHtml = function (activeTab = 0) {
         const settings = tnt.settings.getFeatureSettings();
         const resourceSettings = tnt.settings.getResourceDisplaySettings();
         const layoutPrefs = tnt.settings.getLayoutPrefs();
@@ -45,18 +49,18 @@ tnt.ui.buildOptionsHtml = function () {
         }
 
         const dbg = tnt.settings.get('debug') || {};
-        const cb = (id, checked) => `<input id="${id}" type="checkbox" class="checkbox"${checked ? ' checked="checked"' : ''} />`;
+        const cb = (id, checked) => `<input id="${id}" type="checkbox" class="notifications checkbox"${checked ? ' checked="checked"' : ''} />`;
         // One table row per option: checkbox, name, description (IkaTweaks style)
         const row = (id, checked, name, info, cls = '') =>
-            `<tr class="${cls}"><td>${cb(id, checked)}</td><td class="tntName">${name}</td><td class="tntInfo">${info}</td></tr>`;
-        const head = '<tr><th style="width:50px;">On</th><th style="width:230px;">Name</th><th>Description</th></tr>';
+            `<tr class="${cls}"><td>${cb(id, checked)}</td><td>${name}</td><td>${info}</td></tr>`;
+        const head = '<tr><th style="width:60px;">Enabled</th><th style="width:200px;">Name</th><th>Description</th></tr>';
         const box = (title, rows) => `
             <div class="contentBox01h" style="z-index:101;">
                 <h3 class="header">${title}</h3>
                 <div class="content"><table class="table01"><tbody>${head}${rows}</tbody></table></div>
                 <div class="footer"></div>
             </div>`;
-        const alt = (i) => (i % 2 ? 'alt' : '');
+        const alt = () => '';
         const rows = (list) => list.map((r, i) => row(r[0], r[1], r[2], r[3], alt(i))).join('');
 
         const tabGeneral = box('General', rows([
@@ -92,7 +96,7 @@ tnt.ui.buildOptionsHtml = function () {
                 <div class="content"><table class="table01"><tbody>${head}
                     ${row('tntLayoutMaintain', layoutPrefs.maintainLayout, 'Keep my layout', 'Auto-save and restore the page layout')}
                     <tr><td colspan="3">
-                        <div id="tntLayoutControls" style="${layoutPrefs.maintainLayout ? '' : 'display:none;'}">
+                        <div id="tntLayoutControls">
                             <input id="tntLayoutCapture" type="button" class="button" value="Capture current layout" />
                             <input id="tntLayoutReset" type="button" class="button" value="Reset saved layout" />
                             ${layoutDataHtml}
@@ -111,28 +115,31 @@ tnt.ui.buildOptionsHtml = function () {
             <div class="contentBox01h" style="z-index:101;">
                 <h3 class="header">About &amp; Debug</h3>
                 <div class="content"><table class="table01"><tbody>
-                    <tr><td class="tntName">Version</td><td colspan="2">TNT Collection ${tnt.version}</td></tr>
-                    <tr class="alt"><td class="tntName">Update</td><td colspan="2" id="tntUpdateLine">
+                    <tr><td >Version</td><td colspan="2">TNT Collection ${tnt.version}</td></tr>
+                    <tr class="alt"><td >Update</td><td colspan="2" id="tntUpdateLine">
                         <a id="tntColUpgradeLink" href="" style="display:none;color:blue;">Version <span id="tntColVersion"></span> is available. Click here to update now!</a>
                     </td></tr>
                     ${row('tntDebugEnable', dbg.enable ?? true, 'Debug logging', 'Write TNT messages to the browser console')}
-                    <tr class="alt"><td></td><td class="tntName">Log level</td><td class="tntInfo"><select id="tntDebugLevel">${lvl(1, 'Errors only')}${lvl(2, 'Important')}${lvl(3, 'Warnings')}${lvl(4, 'Verbose')}</select></td></tr>
+                    <tr class="alt"><td></td><td >Log level</td><td ><select id="tntDebugLevel">${lvl(1, 'Errors only')}${lvl(2, 'Important')}${lvl(3, 'Warnings')}${lvl(4, 'Verbose')}</select></td></tr>
                 </tbody></table></div>
                 <div class="footer"></div>
             </div>`;
 
         const tabs = [['General', tabGeneral], ['City', tabCity], ['Layout', tabLayout], ['Modules', tabModules], ['About', tabAbout]];
         return `
-            <div class="tntTitle"><span>TNT Collection Menu</span>
-                <a id="tntOptionsX" href="javascript:void(0);" class="tntX" title="Close">X</a></div>
-            <div class="tntBody">
+            <div id="mainview">
+              <div id="tntOptionsView">
+                <div class="buildingDescription"><h1>TNT Collection Menu</h1></div>
                 <ul class="tabmenu">
-                    ${tabs.map((t, i) => `<li class="tab${i === 0 ? ' selected' : ''}" data-tnt-tab="${i}"><b>${t[0]}</b></li>`).join('')}
+                    ${tabs.map((t, i) => `<li class="tab${i === activeTab ? ' selected' : ''}" data-tnt-tab="${i}"><b>${t[0]}</b></li>`).join('')}
                 </ul>
-                ${tabs.map((t, i) => `<div class="tntPane" data-tnt-pane="${i}"${i === 0 ? '' : ' style="display:none;"'}>${t[1]}</div>`).join('')}
-                <div class="centerButton" style="padding:8px 0;">
-                    <input id="tntOptionsClose" type="button" class="button" value="Save" />
+                <div>
+                    ${tabs.map((t, i) => `<div class="tntPane" data-tnt-pane="${i}"${i === activeTab ? '' : ' style="display:none;"'}>${t[1]}</div>`).join('')}
                 </div>
+                <div class="contentBox01h" style="margin-top:-8px;"><div class="content centerButton" style="padding:6px 0;">
+                    <input id="tntOptionsClose" type="button" class="button" value="Save" />
+                </div><div class="footer"></div></div>
+              </div>
             </div>
         `;
     };
@@ -143,23 +150,15 @@ tnt.ui.createCheckbox = function (id, label, checked) {
 
 // Attach event handlers for options dialog
 tnt.events.attachOptionsEventHandlers = function () {
-        // Open/close dialog
-        $("#tntOptionsLink").on("click", () => $("#tntOptions").fadeToggle(150));
-        $("#tntOptionsClose").on("click", () => {
-            $("#tntOptions").hide();
-            location.reload();
-        });
-        $("#tntOptionsX").on("click", () => $("#tntOptions").fadeOut(150));
         // Tab switching
-        $("#tntOptions .tabmenu .tab").on("click", function () {
+        $("#tntOptionsView .tabmenu .tab").on("click", function () {
             const i = $(this).attr('data-tnt-tab');
-            $("#tntOptions .tabmenu .tab").removeClass('selected');
+            $("#tntOptionsView .tabmenu .tab").removeClass('selected');
             $(this).addClass('selected');
-            $("#tntOptions .tntPane").hide();
-            $(`#tntOptions .tntPane[data-tnt-pane="${i}"]`).show();
+            $("#tntOptionsView .tntPane").hide();
+            $(`#tntOptionsView .tntPane[data-tnt-pane="${i}"]`).show();
         });
 
-        // Setting change handlers
         const settingHandlers = {
             'tntAllRemovePremiumOffers': 'allRemovePremiumOffers',
             'tntAllRemoveFooterNavigation': 'allRemoveFooterNavigation',
@@ -179,35 +178,43 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntCityShowArmy': 'cityShowArmy',
             'tntCityShowFleet': 'cityShowFleet',
             'tntCityShowMines': 'cityShowMines',
-            'tntNotificationAdvisors': 'notificationAdvisors'
+            'tntNotificationAdvisors': 'notificationAdvisors',
+            'tntNotificationSound': 'notificationSound'
         };
 
-        Object.entries(settingHandlers).forEach(([elementId, settingKey]) => {
-            // Store what the checkbox shows (a blind toggle flips the wrong way for a key that was never stored)
-            $(`#${elementId}`).on("change", function () { tnt.settings.set(settingKey, $(this).is(':checked')); });
-        });
+        // The game restyles checkboxes, so nothing listens for changes: Save reads every control and stores it.
+        $("#tntOptionsClose").on("click", () => {
+            Object.entries(settingHandlers).forEach(([elementId, settingKey]) => {
+                tnt.settings.set(settingKey, $(`#${elementId}`).is(':checked'));
+            });
 
-        // Special handler for notification sound (different toggle logic)
-        $("#tntNotificationSound").on("change", () => {
-            tnt.settings.set("notificationSound", !tnt.settings.get("notificationSound"));
-        });
-
-        // Layout maintenance checkbox handler
-        $("#tntLayoutMaintain").on("change", () => {
-            const isChecked = $("#tntLayoutMaintain").is(':checked');
+            // Layout keeping: same on/off logic as before
             const layoutPrefs = tnt.settings.getLayoutPrefs();
-            layoutPrefs.maintainLayout = isChecked;
-
-            if (isChecked) {
-                $("#tntLayoutControls").show();
-                tnt.utils.persistCurrentLayout();
-                tnt.utils.applyLayoutDirectly();
-            } else {
-                tnt.settings.clearLayoutPrefs();
-                $("#tntLayoutControls").hide();
+            const wantLayout = $("#tntLayoutMaintain").is(':checked');
+            if (wantLayout !== !!layoutPrefs.maintainLayout) {
+                layoutPrefs.maintainLayout = wantLayout;
+                if (wantLayout) {
+                    tnt.utils.persistCurrentLayout();
+                    tnt.utils.applyLayoutDirectly();
+                } else {
+                    tnt.settings.clearLayoutPrefs();
+                }
+                tnt.settings.setLayoutPrefs(layoutPrefs);
             }
 
-            tnt.settings.setLayoutPrefs(layoutPrefs);
+            // Modules on/off
+            tnt.core.modules.list().forEach(m => {
+                const on = $(`#tntModule_${m.id}`).is(':checked');
+                if (on !== m.enabled) tnt.core.modules.setEnabled(m.id, on);
+            });
+
+            // Debug
+            const debug = tnt.settings.get('debug', { enable: true, level: 3 });
+            debug.enable = $('#tntDebugEnable').is(':checked');
+            debug.level = parseInt($('#tntDebugLevel').val(), 10) || debug.level;
+            tnt.settings.set('debug', debug);
+
+            location.reload();
         });
 
         // Capture and reset buttons
@@ -218,35 +225,13 @@ tnt.events.attachOptionsEventHandlers = function () {
             tnt.utils.applyLayoutDirectly();
             tnt.settings.setLayoutPrefs(layoutPrefs);
             tnt.core.debug.log('[TNT] Layout captured', 2);
-            tnt.ui.showOptionsDialog();
+            tnt.ui.openOptions(2);
         });
 
         $("#tntLayoutReset").on("click", () => {
             tnt.settings.clearLayoutPrefs();
             $("#tntLayoutMaintain").prop('checked', false);
-            $("#tntLayoutControls").hide();
             tnt.core.debug.log('[TNT] Layout reset', 2);
-            tnt.ui.showOptionsDialog();
-        });
-
-        // Module on/off (applies at once; the dialog's Close button reloads the page anyway)
-        tnt.core.modules.list().forEach(m => {
-            $(`#tntModule_${m.id}`).on('change', function () { tnt.core.modules.setEnabled(m.id, $(this).is(':checked')); });
-        });
-
-        // Debug toggle
-        $('#tntDebugEnable').on('change', () => {
-            const debug = tnt.settings.get('debug', { enable: true, level: 3 });
-            debug.enable = $('#tntDebugEnable').is(':checked');
-            tnt.settings.set('debug', debug);
-            if (tnt.debug) tnt.debug.setEnabled(debug.enable);
-        });
-
-        // Debug level change
-        $('#tntDebugLevel').on('change', () => {
-            const debug = tnt.settings.get('debug', { enable: true, level: 3 });
-            debug.level = parseInt($('#tntDebugLevel').val(), 10);
-            tnt.settings.set('debug', debug);
-            if (tnt.debug) tnt.debug.setLevel(debug.level);
+            tnt.ui.openOptions(2);
         });
     };

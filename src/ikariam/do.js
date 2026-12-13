@@ -92,7 +92,37 @@ function switchToCity(cityId) {
 const issue = (name, payload) => tnt.core.bus.emit(`ikariam:command.${name}`, payload, 'ikariam');
 
 tnt.ikariam = tnt.ikariam || {};
+// Open (or refresh) one of the game's own floating windows with our HTML (the way IkaTweaks does).
+// `id` becomes the window id (#<id>_c); `html` is the mainview content. Returns true when it was shown.
+function openGameWindow(id, html) {
+    try {
+        const responder = (ikariam.controller && ikariam.controller.ajaxResponder) || ikariam.getClass(ajax.Responder);
+        responder.changeHTML([id, html], true);
+        if (ikariam.controller && ikariam.controller.adjustSizes) setTimeout(ikariam.controller.adjustSizes, 500);
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
+// Let the game restyle plain checkboxes and drop-downs inside a window we just opened.
+function skinGameControls() {
+    try {
+        ikariam.controller.replaceCheckboxes();
+        ikariam.controller.replaceDropdownMenus();
+    } catch (e) { /* plain controls still work */ }
+}
+
 tnt.ikariam.do = {
+    window: {
+        // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
+        show(id, html) {
+            const ok = typeof id === 'string' && id !== '' && typeof html === 'string' && openGameWindow(id, html);
+            if (ok) skinGameControls();
+            issue(ok ? 'issued' : 'failed', { command: 'window.show', id });
+            return ok;
+        }
+    },
     city: {
         // Switch the game to one of the player's cities. Returns true when a switch was started.
         switchTo(cityId) {
