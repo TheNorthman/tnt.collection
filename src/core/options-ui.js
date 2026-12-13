@@ -22,9 +22,10 @@ tnt.ui.openOptions = function (tabIndex = 0) {
             tnt.events.attachOptionsEventHandlers();
             $('#tntOptionsView table.table01 tr').not(':even').addClass('alt');
             // The game puts its premium banner into every window; hide it here too
-            const hideBanner = () => hidePremiumBanners(document);
+            const hideBanner = () => { hidePremiumBanners(document); tnt.ikariam.do.window.refit(); };
             hideBanner();
             setTimeout(hideBanner, 300);
+            setTimeout(hideBanner, 1000);
         }
     };
 
@@ -156,6 +157,7 @@ tnt.events.attachOptionsEventHandlers = function () {
         // Collapsible sections: click a header bar to fold or unfold it
         $("#tntOptionsView .tntBox > h3").on("click", function () {
             $(this).toggleClass('tntCollapsed').next('.content').toggle();
+            tnt.ikariam.do.window.refit();
         });
 
         // Tab switching
@@ -165,6 +167,7 @@ tnt.events.attachOptionsEventHandlers = function () {
             $(this).addClass('selected');
             $("#tntOptionsView .tntPane").hide();
             $(`#tntOptionsView .tntPane[data-tnt-pane="${i}"]`).show();
+            tnt.ikariam.do.window.refit();
         });
 
         if (tnt.cityOrder) tnt.cityOrder.attachEditor();

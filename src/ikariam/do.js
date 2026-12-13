@@ -116,6 +116,10 @@ function skinGameControls() {
 tnt.ikariam.do = {
     window: {
         // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
+        // Ask the game to resize its windows to their content (call after folding sections or switching tabs).
+        refit() {
+            try { ikariam.controller.adjustSizes(); return true; } catch (e) { return false; }
+        },
         show(id, html) {
             const ok = typeof id === 'string' && id !== '' && typeof html === 'string' && openGameWindow(id, html);
             if (ok) skinGameControls();

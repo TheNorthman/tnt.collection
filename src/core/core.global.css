@@ -603,6 +603,9 @@ body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
 #tntOptionsView .tntBox .table01 td.tntOpt { padding-left: 2px; }
 #tntOptionsView .tntBox .table01 .checkbox, #tntOptionsView .tntBox .table01 .checkbox + * { vertical-align: middle; }
 #tntOptionsView .tntCols { margin-top: 4px; }
+#tntOptionsView .buildingDescription { display: none; }
+#tntOptionsView ul.tabmenu { margin-top: 0; }
+#tntOptionsView .centerButton input.button { margin: 0; }
 #tntOptionsView .tntHelp {
     position: relative; display: inline-block; width: 14px; height: 14px; line-height: 14px;
     text-align: center; font-size: 10px; font-weight: bold; color: #542C0F;

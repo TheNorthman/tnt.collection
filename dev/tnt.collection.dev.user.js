@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.25
+// @version      3.0.0-dev.26
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -660,9 +660,13 @@
     if (tnt.ikariam.do.window.show("TNTCollection", html)) {
       tnt.events.attachOptionsEventHandlers();
       $("#tntOptionsView table.table01 tr").not(":even").addClass("alt");
-      const hideBanner = () => hidePremiumBanners(document);
+      const hideBanner = () => {
+        hidePremiumBanners(document);
+        tnt.ikariam.do.window.refit();
+      };
       hideBanner();
       setTimeout(hideBanner, 300);
+      setTimeout(hideBanner, 1e3);
     }
   };
   tnt.ui.buildOptionsHtml = function(activeTab = 0) {
@@ -772,6 +776,7 @@
   tnt.events.attachOptionsEventHandlers = function() {
     $("#tntOptionsView .tntBox > h3").on("click", function() {
       $(this).toggleClass("tntCollapsed").next(".content").toggle();
+      tnt.ikariam.do.window.refit();
     });
     $("#tntOptionsView .tabmenu .tab").on("click", function() {
       const i = $(this).attr("data-tnt-tab");
@@ -779,6 +784,7 @@
       $(this).addClass("selected");
       $("#tntOptionsView .tntPane").hide();
       $(`#tntOptionsView .tntPane[data-tnt-pane="${i}"]`).show();
+      tnt.ikariam.do.window.refit();
     });
     if (tnt.cityOrder) tnt.cityOrder.attachEditor();
     const settingHandlers = {
@@ -2023,6 +2029,15 @@
   tnt.ikariam.do = {
     window: {
       // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
+      // Ask the game to resize its windows to their content (call after folding sections or switching tabs).
+      refit() {
+        try {
+          ikariam.controller.adjustSizes();
+          return true;
+        } catch (e) {
+          return false;
+        }
+      },
       show(id, html) {
         const ok = typeof id === "string" && id !== "" && typeof html === "string" && openGameWindow(id, html);
         if (ok) skinGameControls();
@@ -5113,6 +5128,9 @@ body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
 #tntOptionsView .tntBox .table01 td.tntOpt { padding-left: 2px; }
 #tntOptionsView .tntBox .table01 .checkbox, #tntOptionsView .tntBox .table01 .checkbox + * { vertical-align: middle; }
 #tntOptionsView .tntCols { margin-top: 4px; }
+#tntOptionsView .buildingDescription { display: none; }
+#tntOptionsView ul.tabmenu { margin-top: 0; }
+#tntOptionsView .centerButton input.button { margin: 0; }
 #tntOptionsView .tntHelp {
     position: relative; display: inline-block; width: 14px; height: 14px; line-height: 14px;
     text-align: center; font-size: 10px; font-weight: bold; color: #542C0F;
