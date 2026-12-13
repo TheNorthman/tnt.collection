@@ -207,3 +207,8 @@ body[data-tnt] .tnt_debug_entry_lvl {
 body[data-tnt] .tnt_debug_entry_msg {
     flex: 1 !important;
 }
+
+/* debug switched off in the options (the !important display above would beat the inline display:none) */
+body[data-tnt] #tntDebugContainer[data-off] {
+    display: none !important;
+}

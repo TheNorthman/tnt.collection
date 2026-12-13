@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.1-dev.1
+// @version      3.0.1-dev.2
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4474,10 +4474,14 @@
       },
       render() {
         if (!this.state.enabled) {
-          if (this.$container) this.$container.style.display = "none";
+          if (this.$container) {
+            this.$container.style.display = "none";
+            this.$container.setAttribute("data-off", "1");
+          }
           return;
         }
         ensureContainer();
+        this.$container.removeAttribute("data-off");
         if (this.state.expanded) {
           this.renderExpanded();
         } else {
@@ -5746,4 +5750,9 @@ body[data-tnt] .tnt_debug_entry_lvl {
 
 body[data-tnt] .tnt_debug_entry_msg {
     flex: 1 !important;
+}
+
+/* debug switched off in the options (the !important display above would beat the inline display:none) */
+body[data-tnt] #tntDebugContainer[data-off] {
+    display: none !important;
 }`);

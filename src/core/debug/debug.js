@@ -397,11 +397,12 @@ import { tnt } from '../tnt.js';
 
         render() {
             if (!this.state.enabled) {
-                if (this.$container) this.$container.style.display = 'none';
+                if (this.$container) { this.$container.style.display = 'none'; this.$container.setAttribute('data-off', '1'); }
                 return;
             }
 
             ensureContainer();
+            this.$container.removeAttribute('data-off');
 
             if (this.state.expanded) {
                 this.renderExpanded();
