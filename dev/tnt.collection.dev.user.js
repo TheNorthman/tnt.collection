@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.8
+// @version      3.0.0-dev.9
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4353,6 +4353,11 @@ body[data-tnt] .tnt_left_buttons .tnt_panel_minimize_btn.tnt_foreward:after {
 
 body[data-tnt] .tnt_left_buttons .tnt_panel_minimize_btn.tnt_foreward:hover:after {
     border-left-color: #000;
+}
+
+/* The "City" header text sits at the bottom of its cell, just above the city names (the button block stays centered) */
+body[data-tnt] #tnt_info_resources tr.tnt_subcategory_header th:first-child {
+    vertical-align: bottom !important;
 }
 
 /* The four table buttons: a 2x2 block floated right in the City cell (resources, buildings / army, navy) */
