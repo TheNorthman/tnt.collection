@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.1-dev.4
+// @version      3.0.1-dev.5
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1265,6 +1265,96 @@
     };
   }
 
+  // src/ikariam/upgradeCost.js
+  var digits = (s) => {
+    const d = String(s ?? "").replace(/\D/g, "");
+    return d === "" ? null : Number(d);
+  };
+  function parseUpgradeCost(html) {
+    if (typeof html !== "string") return null;
+    const start = html.indexOf('id="buildingUpgrade"');
+    if (start < 0) return null;
+    const end = html.indexOf('id="informationSidebar"', start);
+    const box = html.slice(start, end > start ? end : start + 6e3);
+    const link = box.match(/cityId=(\d+)&(?:amp;)?position=(\d+)/);
+    const head = box.match(/<h4>([^<]*)<\/h4>\s*<ul class="resources/);
+    const level = head ? digits(head[1]) : null;
+    if (!link || level === null) return null;
+    const out = { cityId: Number(link[1]), position: Number(link[2]), level, wood: 0, wine: 0, marble: 0, crystal: 0, sulfur: 0, time: null };
+    for (const m of box.matchAll(/<li class="(wood|wine|marble|crystal|sulfur)\b[^"]*"([^>]*)>\s*<span class="accesshint">[^<]*<\/span>([^<]*)</g)) {
+      const title = m[2].match(/title="([^"]*)"/);
+      const n = digits(title ? title[1].split(":").pop() : null) ?? (/[a-zA-Z]/.test(m[3]) ? null : digits(m[3]));
+      if (n === null) return null;
+      out[m[1]] = n;
+    }
+    const time = box.match(/<li class="time">\s*<span class="accesshint">[^<]*<\/span>\s*([^<]*)/);
+    out.time = time ? time[1].trim() || null : null;
+    return out;
+  }
+
+  // src/shared/buildingCosts.js
+  var RESOURCES = ["wood", "wine", "marble", "crystal", "sulfur"];
+  var REDUCER = { wood: "carpentering", wine: "vineyard", marble: "architect", crystal: "optician", sulfur: "fireworker" };
+  var pct = (lvl) => Math.min(50, Math.max(0, Number(lvl) || 0)) / 100;
+  function reducerLevels(buildings) {
+    const out = {};
+    const list = Array.isArray(buildings) ? buildings : Object.entries(buildings || {}).flatMap(([type, l]) => (Array.isArray(l) ? l : []).map((b) => ({ ...b, type })));
+    for (const r of RESOURCES) out[r] = list.filter((b) => b.type === REDUCER[r]).reduce((m, b) => Math.max(m, Number(b.level) || 0), 0);
+    return out;
+  }
+  var nextLevel = (b) => (Number(b.level) || 0) + 1 + (b.underConstruction ? 1 : 0);
+  function pruneCosts(costs, buildings) {
+    const byPos = {};
+    for (const [type, l] of Object.entries(buildings || {})) for (const b of Array.isArray(l) ? l : []) byPos[String(b.position)] = { ...b, type };
+    const out = {};
+    for (const [pos, e] of Object.entries(costs || {})) {
+      const b = byPos[String(pos)];
+      if (!b || b.type !== e.type) continue;
+      if (nextLevel(b) - 1 >= e.level) continue;
+      out[pos] = e;
+    }
+    return out;
+  }
+  function learnWorldDiscount(entries) {
+    const found = [];
+    for (let i = 0; i < entries.length; i++) for (let j = i + 1; j < entries.length; j++) {
+      const a = entries[i], b = entries[j];
+      if (a.type !== b.type || a.level !== b.level) continue;
+      for (const r of RESOURCES) {
+        const rA = pct(a.reducers?.[r]), rB = pct(b.reducers?.[r]);
+        if (rA === rB || a[r] === b[r] || !a[r] || !b[r]) continue;
+        const R = (a[r] * (1 - rB) - b[r] * (1 - rA)) / (a[r] - b[r]);
+        if (Number.isFinite(R) && R >= 0 && R < 0.6) found.push(R);
+      }
+    }
+    if (!found.length) return null;
+    found.sort((x, y) => x - y);
+    return found[Math.floor(found.length / 2)];
+  }
+  function costFor(target, entries, worldDiscount = null) {
+    const same2 = entries.filter((e) => e.type === target.type && e.level === target.level);
+    if (!same2.length) return null;
+    const exact = same2.find((e) => RESOURCES.every((r) => pct(e.reducers?.[r]) === pct(target.reducers?.[r])));
+    const pickEntry = exact || same2[0];
+    const out = { time: pickEntry.time ?? null, approx: false };
+    for (const r of RESOURCES) {
+      const have = same2.find((e2) => pct(e2.reducers?.[r]) === pct(target.reducers?.[r]));
+      if (have) {
+        out[r] = have[r];
+        continue;
+      }
+      if (worldDiscount === null) {
+        out[r] = null;
+        out.approx = true;
+        continue;
+      }
+      const e = same2[0], den = 1 - worldDiscount - pct(e.reducers?.[r]);
+      out[r] = den > 0 ? Math.round(e[r] / den * (1 - worldDiscount - pct(target.reducers?.[r]))) : null;
+      out.approx = true;
+    }
+    return out;
+  }
+
   // src/ikariam/observer.js
   var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   var isOwnId = (id, cities) => Array.isArray(cities) && cities.some((c) => c.id === Number(id) && c.relationship === "ownCity");
@@ -1325,7 +1415,7 @@
       return true;
     }
     function pick(tuples) {
-      const found = { global: null, background: null, view: null, template: null, html: null };
+      const found = { global: null, background: null, view: null, template: null, html: null, upgrade: null };
       for (const t of tuples) {
         if (!Array.isArray(t)) continue;
         const [method, params] = t;
@@ -1335,6 +1425,7 @@
         else if (method === "changeView" && Array.isArray(params) && typeof params[0] === "string") {
           found.view = params[0];
           if (params[0] === "cityMilitary") found.html = params[1];
+          if (typeof params[1] === "string" && params[1].includes('id="buildingUpgrade"')) found.upgrade = { type: params[0], html: params[1] };
         }
       }
       return found;
@@ -1356,7 +1447,7 @@
       const found = pick(tuples);
       const headerRaw = found.global?.headerData ?? null;
       const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;
-      applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html) });
+      applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade });
     }
     function bootstrap(model, { view = null, background = null } = {}) {
       if (!model || typeof model !== "object") {
@@ -1373,7 +1464,7 @@
         return false;
       }
     }
-    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = "reply", military = null }) {
+    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = "reply", military = null, upgrade = null }) {
       const changed = [];
       const failed = [];
       const prev = { view: state2.view, cityId: state2.cityId };
@@ -1449,6 +1540,23 @@
           slot.observedAt.military = t;
         }
       }
+      let costCity = null, costPosition = null;
+      if (upgrade) {
+        const cost = parseUpgradeCost(upgrade.html);
+        if (cost && isOwnId(cost.cityId, state2.cities)) {
+          const slot = slotFor(cost.cityId);
+          const { cityId: cid, position, ...rest } = cost;
+          const entry = { type: upgrade.type, ...rest, reducers: reducerLevels((slot.buildings || []).map((b) => ({ type: b.type, level: b.level }))), seenAt: t };
+          slot.upgradeCosts = { ...slot.upgradeCosts || {} };
+          const strip = (e) => e && { ...e, seenAt: void 0 };
+          if (!same(strip(slot.upgradeCosts[position]), strip(entry))) {
+            costCity = cid;
+            costPosition = position;
+          }
+          slot.upgradeCosts[position] = entry;
+          slot.observedAt.upgradeCosts = t;
+        }
+      }
       failed.forEach((domain) => emit("parse.failed", { domain }));
       const firstReady = !ready && state2.player !== null && state2.cityInfo !== null && state2.resources !== null && failed.length === 0;
       const initial = source === "bootstrap";
@@ -1463,6 +1571,7 @@
       if (changed.includes("buildings")) emit("buildings.updated", id);
       if (changed.includes("transporters")) emit("military.transporters.updated", {});
       if (militaryCityId !== null) emit("military.updated", { cityId: militaryCityId });
+      if (costCity !== null) emit("buildings.costs.updated", { cityId: costCity, position: costPosition });
       const cityParts = changed.filter((c) => ["resources", "production", "buildings", "cityInfo"].includes(c));
       if (cityParts.length) emit("city.updated", { ...id, changed: cityParts });
       if (island) emit("island.refreshed", { islandId: island.id, ...islandChanged ? { changed: true } : {} });
@@ -1609,6 +1718,11 @@
               tradegoodType: TRADEGOOD[c.production.tradegoodType] ?? null,
               wineSpending: c.production.wineSpendings
             }));
+          },
+          // One seen upgrade cost per building slot of an own city: { costs: { position: { type, level, wood.., time, reducers, seenAt } } }
+          upgradeCosts: (id) => {
+            id = resolve(id);
+            return withMeta(id, "upgradeCosts", (c) => ({ costs: c.upgradeCosts }));
           },
           buildings: (id, { types = null } = {}) => {
             id = resolve(id);
@@ -2488,6 +2602,10 @@
           cityData.constructionEnd = building ? info.upgradeEnd * 1e3 : null;
         }
       }
+      const costs = tnt.ikariam.get.city.upgradeCosts(currentCityId)?.costs;
+      const mergedCosts = pruneCosts({ ...prev.buildingCosts || {}, ...costs || {} }, cityData.buildings);
+      if (Object.keys(mergedCosts).length) cityData.buildingCosts = mergedCosts;
+      else delete cityData.buildingCosts;
       tnt.data.storage.city[currentCityId] = cityData;
       tnt.core.storage.save();
     },
@@ -3302,6 +3420,27 @@
       html += "</tbody></table>";
       return html;
     },
+    // "Next lvl N: Wood 2,118 · Marble 1,386 · 1h 5m" for one building, from the costs seen in the building views
+    // (docs/architecture/game-mechanics.md). A cost scaled from another city's reducer levels is marked with "~".
+    nextCostText(cityId, b) {
+      const cities = tnt.data?.storage?.city || {};
+      const own = cities[cityId];
+      if (!own) return "";
+      const type = b.name;
+      const level = nextLevel({ level: b.level, underConstruction: b.underConstruction });
+      const seen = [];
+      Object.values(cities).forEach((c) => Object.values(c?.buildingCosts || {}).forEach((e) => seen.push(e)));
+      const direct = own.buildingCosts?.[b.position];
+      const reducers = reducerLevels(own.buildings);
+      const cost = direct && direct.type === type && direct.level === level ? { ...direct, approx: false } : costFor({ type, level, reducers }, seen, learnWorldDiscount(seen));
+      if (!cost) return "";
+      const fmt = (n) => Number(n).toLocaleString("en-US");
+      const names = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal", sulfur: "Sulphur" };
+      const parts = RESOURCES.filter((r) => cost[r] !== 0 && cost[r] !== void 0).map((r) => `${names[r]} ${cost[r] === null ? "?" : fmt(cost[r])}`);
+      if (cost.time) parts.push(cost.time);
+      if (!parts.length) return "";
+      return `Next lvl ${level}: ${cost.approx ? "~" : ""}${parts.join(" \xB7 ")}`;
+    },
     renderBuildingLevelCell(buildingArray, buildingType, cityId) {
       let tdClass = "tnt_building_level";
       let bgColor = "#fdf7dd";
@@ -3320,6 +3459,9 @@
         if (b.upgradable) upgradable = true;
         const upgradeNote = b.underConstruction ? ` (Upgrading to ${lvl + 1})` : "";
         tooltip += `Pos ${b.position}: lvl ${lvl}${upgradeNote}
+`;
+        const cost = tnt.tableBuilder.nextCostText(cityId, b);
+        if (cost) tooltip += `   ${cost}
 `;
       });
       const maxedLvl = tnt.settings.getMaxedLvl(buildingType);

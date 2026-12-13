@@ -145,3 +145,21 @@ test('per unit counts: stored per city from the troops reply, kept when unseen, 
   assert.deepEqual(tnt.data.storage.city[1].army, { s315: 4, s301: 14 });
   assert.deepEqual(tnt.dataCollector.calculateTotals().army, { s315: 4, s301: 14 });
 });
+
+test('the seen upgrade cost is stored per building slot and dropped once that level is reached', () => {
+  globalThis.__body = 'city';
+  const box = (n) => `<div id="buildingUpgrade"><a href="?action=UpgradeExistingBuilding&cityId=1&position=0&level=2"></a><h4>Needed for level ${n}:</h4><ul class="resources "><li class="wood " title="Building material: 120"><span class="accesshint">Building material: </span>120</li><li class="time"><span class="accesshint">Building time: </span>5m</li></ul></div><div id="informationSidebar"></div>`;
+  const noConstruction = bg(1, { position: [{ building: 'townHall', name: 'Town Hall', level: 2, isBusy: false, canUpgrade: true, isMaxLevel: false }, { building: 'buildingGround land' }] });
+  observe([['updateGlobalData', { headerData: header(1, 330), backgroundData: noConstruction }], ['changeView', ['townHall', box(3), []]]]);
+  tnt.dataCollector.update();
+  const cost = tnt.data.storage.city[1].buildingCosts?.[0];
+  assert.deepEqual([cost.type, cost.level, cost.wood, cost.time], ['townHall', 3, 120, '5m']);
+  // a reply without a new view keeps it
+  observe([['updateGlobalData', { headerData: header(1, 331), backgroundData: noConstruction }]]);
+  tnt.dataCollector.update();
+  assert.equal(tnt.data.storage.city[1].buildingCosts[0].wood, 120);
+  // the building reaches level 3: the cost for level 3 is dropped
+  observe([['updateGlobalData', { headerData: header(1, 332), backgroundData: bg(1, { position: [{ building: 'townHall', name: 'Town Hall', level: 3, isBusy: false, canUpgrade: true, isMaxLevel: false }, { building: 'buildingGround land' }] }) }]]);
+  tnt.dataCollector.update();
+  assert.equal(tnt.data.storage.city[1].buildingCosts, undefined);
+});

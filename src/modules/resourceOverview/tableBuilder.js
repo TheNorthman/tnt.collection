@@ -1,6 +1,7 @@
 import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
+import { RESOURCES, reducerLevels, nextLevel, learnWorldDiscount, costFor } from '../../shared/buildingCosts.js';
 import { applyGroupOrder, moveGroup, sortColumnsByGroup } from './groupOrder.js';
 
 const RESOURCE_GROUPS = ['cityInfo', 'resources', 'military', 'mines'];
@@ -459,6 +460,30 @@ tnt.tableBuilder = {
         return html;
     },
 
+    // "Next lvl N: Wood 2,118 · Marble 1,386 · 1h 5m" for one building, from the costs seen in the building views
+    // (docs/architecture/game-mechanics.md). A cost scaled from another city's reducer levels is marked with "~".
+    nextCostText(cityId, b) {
+        const cities = tnt.data?.storage?.city || {};
+        const own = cities[cityId];
+        if (!own) return '';
+        const type = b.name;
+        const level = nextLevel({ level: b.level, underConstruction: b.underConstruction });
+        const seen = [];
+        Object.values(cities).forEach(c => Object.values(c?.buildingCosts || {}).forEach(e => seen.push(e)));
+        const direct = own.buildingCosts?.[b.position];
+        const reducers = reducerLevels(own.buildings);
+        const cost = direct && direct.type === type && direct.level === level
+            ? { ...direct, approx: false }
+            : costFor({ type, level, reducers }, seen, learnWorldDiscount(seen));
+        if (!cost) return '';
+        const fmt = (n) => Number(n).toLocaleString('en-US');
+        const names = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Crystal', sulfur: 'Sulphur' };
+        const parts = RESOURCES.filter(r => cost[r] !== 0 && cost[r] !== undefined).map(r => `${names[r]} ${cost[r] === null ? '?' : fmt(cost[r])}`);
+        if (cost.time) parts.push(cost.time);
+        if (!parts.length) return '';
+        return `Next lvl ${level}: ${cost.approx ? '~' : ''}${parts.join(' · ')}`;
+    },
+
     renderBuildingLevelCell(buildingArray, buildingType, cityId) {
         let tdClass = "tnt_building_level";
         let bgColor = "#fdf7dd";
@@ -480,6 +505,8 @@ tnt.tableBuilder = {
             if (b.upgradable) upgradable = true;
             const upgradeNote = b.underConstruction ? ` (Upgrading to ${lvl + 1})` : "";
             tooltip += `Pos ${b.position}: lvl ${lvl}${upgradeNote}\n`;
+            const cost = tnt.tableBuilder.nextCostText(cityId, b);
+            if (cost) tooltip += `   ${cost}\n`;
         });
 
         const maxedLvl = tnt.settings.getMaxedLvl(buildingType);
