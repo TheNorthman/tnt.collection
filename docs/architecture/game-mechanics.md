@@ -48,7 +48,7 @@ Confirmed in the real game by Ronny, 2026-12-14 (dev.13). Status: **proven**.
 
 Status: **page URL seen in the real game, 2026-12-14** (Ronny's screenshot); TNT's click built in dev.20, to be confirmed. A mine screen is a dialog **over the island view**, not over the city view. Clicking the Saw Mill on the island view gives the page URL `?view=island&dialog=resource&oldBackgroundView=island&mainbox_x=...` (luxury mine: presumably `dialog=tradegood`, **not seen**). The plain ajax call `?view=resource&type=resource&islandId=..` also opens the window, but over the city view, and its Assign Workers area comes out garbled (overlapping labels, no worker pictures): it needs the island view around it.
 
-TNT therefore loads the page as `?view=island&dialog=<resource|tradegood>&cityId=<id>&currentCityId=<id>`: one reload that switches the city (the same cityId / currentCityId pair as the city-switch fallback) and opens the dialog, so no pending request is needed.
+First try (dev.20) loaded `?view=island&dialog=tradegood&cityId=561&currentCityId=561` in another city: the game stayed in the **current** city (the cityId pair does not switch the city on an island view), so the dialog said "The town is not on this island" and had no workers part; and without the layout parameters the boxes were not at the player's saved positions. So TNT (dev.21) switches to the city first (as for buildings, request kept across the reload), then loads the island view with `dialog`, `cityId`, `currentCityId`, `oldBackgroundView` and the layout the game keeps in `ikariam.mainbox_x/y/z`, `sidebar_x/y/z`.
 
 ## Unit and ship icons
 

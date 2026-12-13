@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.2-dev.20
+// @version      3.0.2-dev.21
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2212,6 +2212,28 @@
       return report("failed");
     }
   }
+  function loadMine(id, dialog) {
+    try {
+      const url = new URL(window.location.href);
+      const from = url.searchParams.get("view") || "city";
+      url.search = "";
+      url.searchParams.set("view", "island");
+      url.searchParams.set("dialog", dialog);
+      url.searchParams.set("cityId", id);
+      url.searchParams.set("currentCityId", id);
+      url.searchParams.set("oldBackgroundView", from);
+      for (const k of ["mainbox_x", "mainbox_y", "mainbox_z", "sidebar_x", "sidebar_y", "sidebar_z"]) {
+        const v = typeof ikariam !== "undefined" ? ikariam[k] : void 0;
+        if (Number.isFinite(v)) url.searchParams.set(k, v);
+      }
+      issue("issued", { command: "mine.open", cityId: id, dialog });
+      window.location.href = url.toString();
+      return true;
+    } catch (e) {
+      issue("failed", { command: "mine.open", cityId: id, dialog });
+      return false;
+    }
+  }
   var PENDING = "tnt:pendingBuildingOpen";
   var pending = {
     save(v) {
@@ -2240,6 +2262,10 @@
     const p = pending.take();
     if (!p || !(Date.now() - p.at < 3e4)) return;
     if ((tnt.ikariam.observer?.snapshot().cityId ?? null) !== p.cityId) return;
+    if (p.mine) {
+      setTimeout(() => loadMine(p.cityId, p.mine), 300);
+      return;
+    }
     setTimeout(() => showBuilding(p.cityId, p.position, p.view, 0, true), 600);
   });
   tnt.ikariam = tnt.ikariam || {};
@@ -2314,9 +2340,8 @@
       }
     },
     mine: {
-      // Open a mine screen: kind 'wood' (Saw Mill, dialog `resource`) or 'luxury' (dialog `tradegood`). The game opens a mine from the
-      // island view, whose own URL is ?view=island&dialog=resource (seen in the real game): so the page is loaded with exactly that
-      // view and dialog for the wanted city (the cityId / currentCityId pair also switches the city). A reload, no pending request.
+      // Open a mine screen: kind 'wood' (Saw Mill, dialog `resource`) or 'luxury' (dialog `tradegood`). In another city the game is
+      // switched there first (request kept across the reload like the building dialog), then the island view page is loaded.
       open(cityId, kind) {
         const id = Number(cityId);
         const dialog = kind === "wood" ? "resource" : kind === "luxury" ? "tradegood" : null;
@@ -2324,20 +2349,27 @@
           issue("rejected", { command: "mine.open", reason: "invalid-input" });
           return false;
         }
-        try {
-          const url = new URL(window.location.href);
-          url.search = "";
-          url.searchParams.set("view", "island");
-          url.searchParams.set("dialog", dialog);
-          url.searchParams.set("cityId", id);
-          url.searchParams.set("currentCityId", id);
-          issue("issued", { command: "mine.open", cityId: id, dialog });
-          window.location.href = url.toString();
-          return true;
-        } catch (e) {
-          issue("failed", { command: "mine.open", cityId: id, dialog });
+        const current = tnt.ikariam.observer?.snapshot().cityId ?? null;
+        if (current === id) return loadMine(id, dialog);
+        pending.save({ cityId: id, mine: dialog });
+        if (!tnt.ikariam.do.city.switchTo(id)) {
+          pending.clear();
           return false;
         }
+        let off = null, timer = null;
+        const done = () => {
+          if (off) off();
+          if (timer) clearTimeout(timer);
+          off = timer = null;
+        };
+        off = tnt.core.bus.on("ikariam:city.changed", (e) => {
+          if (e.payload?.cityId !== id) return;
+          done();
+          pending.clear();
+          setTimeout(() => loadMine(id, dialog), 300);
+        });
+        timer = setTimeout(done, 1e4);
+        return true;
       }
     },
     city: {
