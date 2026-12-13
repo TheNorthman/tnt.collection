@@ -33,7 +33,7 @@ npm install                      # once
 npm test                         # equivalence check + unit tests
 npm run lint:boundaries          # game globals only under src/ikariam (ratchet, never increase)
 npm run build:dev                # dist build, bumps the dev counter
-npm run build:prod               # release build, resets the dev counter
+$env:BRANCH="main"; npm run build:prod   # release build, resets the dev counter; BRANCH=main is REQUIRED, else the update URLs point to the current git branch (3.0.3 mistake)
 npm run verify:once              # hands-off verify (see below), PASS/FAIL lines, exit code 1 on failure
 npm run capture:timed -- --label town-hall --seconds 90      # hands-off capture of one scenario
 npm run verify                   # interactive: Enter prints the state summary, q quits
