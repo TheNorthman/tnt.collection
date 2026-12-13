@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 ## What this is
-TNT Collection: a userscript (Tampermonkey) for the browser game Ikariam. Being rewritten architecture-first into ES modules bundled by esbuild into one `.user.js`. Version 3.0.0 is built as the release build (namespace and update URLs point to main). Ronny said on 2026-12-07 he feels it is ready; merge to main still needs his explicit go. Released later via Greasy Fork from GitHub.
+TNT Collection: a userscript (Tampermonkey) for the browser game Ikariam. Being rewritten architecture-first into ES modules bundled by esbuild into one `.user.js`. Version 3.0.1 is built as the release build (namespace and update URLs point to main). Ronny said on 2026-12-07 he feels it is ready; merge to main still needs his explicit go. Released later via Greasy Fork from GitHub.
 
 ## Hard rules
 - **Branch:** make changes and push only to `claude.ai`. Never push or merge to `main`, `dev` or `copilot`. No merge to `main`, tag or release without Ronny's explicit go.
@@ -44,6 +44,7 @@ npm run test:capture             # validates the recorder (needs Playwright's Ch
 Both tools default to the test account URL (`https://s32-dk.ikariam.gameforge.com/`, override with `--url` or env `TNT_GAME_URL`). The login is kept in `capture/profile`, so after the first login only Ronny's click on Play is needed. Chromium opens on his screen; Claude Code must not try to type into the terminal.
 - `npm run verify:once [-- --settle 15 --timeout 240]`: waits up to `--timeout` seconds for the game (Ronny logs in / presses Play / closes the welcome dialog), waits `--settle` seconds, prints the state summary, then PASS/FAIL lines and `VERIFY OK` or `VERIFY FAILED`. Judge the result from the PASS/FAIL lines; the raw log goes to `capture/fixtures/verify-*.json`.
 - `npm run verify:once -- --island`: after the normal checks it loads island view and then city view by itself and checks the stored Town Hall of the current city survives (regression for the stray "-"). No clicking needed.
+- `npm run verify:once -- --troops`: after the normal checks it switches to each own city, opens that city's "Troops in the town" view by itself and checks the per unit army/navy counts are stored and add up to the garrison totals. No clicking needed.
 - `npm run capture:timed -- --label <scenario> --seconds <n>`: waits for the game, snapshots, records for n seconds while Ronny does the scenario in the browser, snapshots again, saves and prints `CAPTURE OK`. One scenario per run; scenario names are in `docs/capture-prompts.md`.
 Tell Ronny in one line what to do in the browser (for example "press Play, close the welcome dialog, open the Town Hall within 90 seconds"), then run the command and report the PASS/FAIL result.
 

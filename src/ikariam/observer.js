@@ -21,6 +21,30 @@ export function parseGarrison(t) {
     return { units, ships, unitsLimit: num(t.js_TownHallGarrisonLimitLand), shipsLimit: num(t.js_TownHallGarrisonLimitSea) };
 }
 
+// The same reply carries the per-unit counts as HTML tables (not in the template data). Each tab's first box holds our own
+// units: a header row of <div class="army s303"> / <div class="fleet s211"> and a "count" row of cells, "-" meaning none.
+// Returns { army: {s303: 4, ...}, fleet: {...} } (a unit type shown with "-" counts as 0), or null when the HTML has no table.
+export function parseTroops(html) {
+    if (typeof html !== 'string' || !html.includes('militaryList')) return null;
+    const cut = html.indexOf('id="tabShips"');
+    const parts = { army: cut >= 0 ? html.slice(0, cut) : html, fleet: cut >= 0 ? html.slice(cut) : '' };
+    const out = { army: {}, fleet: {} };
+    for (const kind of ['army', 'fleet']) {
+        const box = parts[kind].split('<div class="contentBox01h"').find(b => b.includes('militaryList'));
+        if (!box) continue;
+        for (const table of box.split('<table').slice(1)) {
+            const heads = [...table.matchAll(new RegExp(`class="${kind} (s\\d+)"`, 'g'))].map(m => m[1]);
+            const row = table.match(/<tr class="count">([\s\S]*?)<\/tr>/);
+            if (!row || !heads.length) continue;
+            const cells = [...row[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].slice(1).map(m => m[1].replace(/<[^>]*>/g, '').trim());
+            heads.forEach((code, i) => { const n = parseInt((cells[i] || '').replace(/[^\d]/g, ''), 10); out[kind][code] = Number.isFinite(n) ? n : 0; });
+        }
+    }
+    return Object.keys(out.army).length || Object.keys(out.fleet).length ? out : null;
+}
+
+const withTroops = (garrison, html) => { if (!garrison) return null; const t = parseTroops(html); return t ? { ...garrison, army: t.army, fleet: t.fleet } : garrison; };
+
 export function createObserver({ bus, now = () => Date.now() }) {
     const state = { view: null, cityId: null, player: null, resources: null, capacity: null, production: null, transporters: null, cities: null, cityInfo: null, buildings: null, island: null };
     const byCity = {};              // own cities only: id -> { resources, capacity, production, buildings, cityInfo, observedAt: {...} }
@@ -38,14 +62,14 @@ export function createObserver({ bus, now = () => Date.now() }) {
     }
 
     function pick(tuples) {
-        const found = { global: null, background: null, view: null, template: null };
+        const found = { global: null, background: null, view: null, template: null, html: null };
         for (const t of tuples) {
             if (!Array.isArray(t)) continue;
             const [method, params] = t;
             if (method === 'updateGlobalData' && params && typeof params === 'object') found.global = params;
             else if (method === 'updateBackgroundData' && params && typeof params === 'object') found.background = params;
             else if (method === 'updateTemplateData' && params && typeof params === 'object') found.template = { ...(found.template || {}), ...params };
-            else if (method === 'changeView' && Array.isArray(params) && typeof params[0] === 'string') found.view = params[0];
+            else if (method === 'changeView' && Array.isArray(params) && typeof params[0] === 'string') { found.view = params[0]; if (params[0] === 'cityMilitary') found.html = params[1]; }
         }
         return found;
     }
@@ -59,7 +83,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
         // updateGlobalData carries both; a bare updateBackgroundData carries only background
         const headerRaw = found.global?.headerData ?? null;
         const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;
-        applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: parseGarrison(found.template) });
+        applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html) });
     }
 
     // bootstrap(model): first-load read from ikariam.model, which never passes through the responder

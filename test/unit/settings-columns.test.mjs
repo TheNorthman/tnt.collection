@@ -19,7 +19,8 @@ tnt.utils = { calculateProduction: () => ({ wood: 0, wine: 0, marble: 0, crystal
 tnt.dataCollector = {
   sortCities: () => ['1'], getIcon: () => '<i></i>', checkMinMax: () => '',
   islandOfCity: () => ({ woodLevel: 5, tradegoodLevel: 6, tradegoodType: 2 }),
-  calculateTotals: () => ({ population: 1, citizens: 1, wood: 1, wine: 1, marble: 1, crystal: 1, sulfur: 1, militaryUnits: null, navy: null })
+  calculateTotals: () => ({ population: 1, citizens: 1, wood: 1, wine: 1, marble: 1, crystal: 1, sulfur: 1, militaryUnits: null, navy: null, army: {}, fleet: {} }),
+  getIcon: () => '<i></i>'
 };
 const city = { population: 10, citizens: 5, wood: 1, wine: 2, marble: 3, crystal: 4, sulfur: 5, producedTradegood: 1, buildings: {} };
 const fresh = () => { tnt.data.storage = { settings: {}, city: { 1: { ...city } } }; };
@@ -114,4 +115,29 @@ test('building table groups follow the saved order', async () => {
   assert.deepEqual(headers(html), reversed.map(label));
   const th = [...html.matchAll(/<th class="tnt_center tnt_bold tnt_tooltip_target"[^>]*data-building-type="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(th, pick.slice().reverse().map(d => d.key));
+});
+
+test('army and navy tables: one icon column per unit type, counts per city, a sum column and a total row', () => {
+  fresh();
+  tnt.ikariam.get.city.current = () => ({ id: 1 });
+  tnt.citySwitcher = { isActive: false, visitedCities: [] };
+  const tot = tnt.dataCollector.calculateTotals;
+  tnt.dataCollector.calculateTotals = () => ({ ...tot(), army: { s315: 4 }, fleet: { s210: 1 } });
+  tnt.data.storage.city[1].army = { s315: 4 };
+  tnt.data.storage.city[1].fleet = { s210: 1 };
+  const army = tnt.tableBuilder.buildTable('army');
+  assert.ok(army.includes('id="tnt_army_table"'));
+  assert.equal((army.match(/<img class="tnt_resource_icon tnt_unit_icon"/g) || []).length, 14);      // 15 types, the Spartan has no icon
+  assert.ok(army.includes('<span title="Spartan">Sp</span>'));
+  assert.match(army, /tnt_army_spearman[^>]*>4</);
+  assert.match(army, /tnt_army_hoplite[^>]*>-</);
+  assert.match(army, /tnt_army_sum[^>]*>4</);
+  const navy = tnt.tableBuilder.buildTable('navy');
+  assert.equal((navy.match(/<img class="tnt_resource_icon tnt_unit_icon"/g) || []).length, 11);
+  assert.match(navy, /tnt_fleet_ramShip[^>]*>1</);
+  assert.equal(headers(tnt.tableBuilder.buildResourceTable()).join(), 'City Info,Resources,Military,Mines');   // not inside the resources table
+  tnt.data.storage.settings.cityShowArmy = false; tnt.data.storage.settings.cityShowFleet = false;
+  assert.equal(tnt.tableBuilder.buildTable('army'), '');
+  assert.equal(tnt.tableBuilder.buildTable('navy'), '');
+  tnt.dataCollector.calculateTotals = tot;
 });

@@ -1,4 +1,5 @@
 import { tnt } from '../../core/tnt.js';
+import { hidePremiumBanners } from '../../shared/premiumBanner.js';
 // uiTweaks.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
 // IMPORTANT: Common functionality that runs on all pages
@@ -9,6 +10,8 @@ tnt.all = function () {
         // Apply global UI modifications
         if (settings.removePremiumOffers) {
             $('.premiumOfferBox').hide();
+            // Premium banner at the top of many views (runs after every view/AJAX refresh via tnt.all)
+            hidePremiumBanners(document);
         }
     };
 

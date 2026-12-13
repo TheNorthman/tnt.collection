@@ -52,7 +52,7 @@ export function build({ mode = 'dev', outDir = process.env.OUT_DIR || path.join(
     '// ==UserScript==',
     `// @name         ${name}`,
     `// @version      ${version}`,
-    `// @namespace    ${value(pkg.userscript?.namespace)}`,
+    `// @namespace    ${value(pkg.userscript?.namespace)}${mode === 'dev' ? '/claude' : ''}`,   // dev builds get their own namespace so they install next to the release script
     '// @author       Ronny',
     `// @description  ${value(pkg.description)}`,
     '// @license      MIT',

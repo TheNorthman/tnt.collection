@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection
-// @version      3.0.0
+// @version      3.0.1
 // @namespace    https://github.com/TheNorthman/tnt.collection
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -30,6 +30,8 @@
         <div id="tnt_info_resources">
             <div id="tnt_info_resources_content"></div>
             <div id="tnt_info_buildings_content" style="display:none;"></div>
+            <div id="tnt_info_army_content" style="display:none;"></div>
+            <div id="tnt_info_navy_content" style="display:none;"></div>
         </div>
     `
   });
@@ -242,6 +244,8 @@
         showSulfur: this.get("cityShowResourcesSulfur", true),
         showMilitaryUnits: this.get("cityShowMilitaryUnits", true),
         showNavy: this.get("cityShowNavy", true),
+        showArmy: this.get("cityShowArmy", true),
+        showFleet: this.get("cityShowFleet", true),
         showMines: this.get("cityShowMines", true)
       };
     },
@@ -283,6 +287,8 @@
         "cityShowResourcesSulfur": true,
         "cityShowMilitaryUnits": true,
         "cityShowNavy": true,
+        "cityShowArmy": true,
+        "cityShowFleet": true,
         "cityShowMines": true,
         "notificationAdvisors": true,
         "notificationSound": true,
@@ -548,7 +554,7 @@
       if (!def || running.has(id)) return false;
       const unsubs = [];
       const base = getApi() || {};
-      const api = Object.freeze({
+      const api2 = Object.freeze({
         get: base.get,
         is: base.is,
         on: (name, fn) => {
@@ -566,7 +572,7 @@
         log: (m) => log(`[TNT plugin ${id}] ${m}`)
       });
       try {
-        def.init(api);
+        def.init(api2);
       } catch (err) {
         unsubs.splice(0).forEach((u) => u());
         bus.emit("core:plugin.failed", { id, phase: "init", message: String(err && err.message) }, "core");
@@ -621,22 +627,49 @@
   });
   tnt.registerPlugin = (plugin) => tnt.plugins.register(plugin);
 
+  // src/shared/premiumBanner.js
+  function findPremiumBanners(root) {
+    const out = [];
+    for (const a of root.querySelectorAll('a[onclick*="view=premium"]')) {
+      const wrap = a.parentElement;
+      const onlyChild = wrap && wrap.children.length === 1;
+      const centered = wrap && wrap.classList && wrap.classList.contains("center");
+      out.push(onlyChild && centered ? wrap : a);
+    }
+    return out;
+  }
+  function hidePremiumBanners(root) {
+    const els = findPremiumBanners(root);
+    for (const el of els) el.style.display = "none";
+    return els.length;
+  }
+
   // src/core/options-ui.js
   tnt.ui.showOptionsDialog = function() {
-    const optionsHtml = this.buildOptionsHtml();
-    if ($("#tntOptions").length === 0) {
+    if ($("#tntOptionsLink").length === 0) {
       $("li.serverTime").before(`
                 <li>
                     <a id="tntOptionsLink" href="javascript:void(0);">TNT Options v${tnt.version}</a>
-                    <div id="tntOptions" class="tntBox" style="display:none;">
-                        ${optionsHtml}
-                    </div>
                 </li>
             `);
-      tnt.events.attachOptionsEventHandlers();
+      $("#tntOptionsLink").on("click", () => tnt.ui.openOptions(0));
     }
   };
-  tnt.ui.buildOptionsHtml = function() {
+  tnt.ui.openOptions = function(tabIndex = 0) {
+    const html = this.buildOptionsHtml(tabIndex);
+    if (tnt.ikariam.do.window.show("TNTCollection", html)) {
+      tnt.events.attachOptionsEventHandlers();
+      $("#tntOptionsView table.table01 tr").not(":even").addClass("alt");
+      const hideBanner = () => {
+        hidePremiumBanners(document);
+        tnt.ikariam.do.window.refit();
+      };
+      hideBanner();
+      setTimeout(hideBanner, 300);
+      setTimeout(hideBanner, 1e3);
+    }
+  };
+  tnt.ui.buildOptionsHtml = function(activeTab = 0) {
     const settings = tnt.settings.getFeatureSettings();
     const resourceSettings = tnt.settings.getResourceDisplaySettings();
     const layoutPrefs = tnt.settings.getLayoutPrefs();
@@ -655,75 +688,85 @@
                 <span><b>sidebar</b>: ${sidebar || "-"}</span>
             </div>`;
     }
+    const dbg = tnt.settings.get("debug") || {};
+    const cb = (id, checked) => `<input id="${id}" type="checkbox" class="notifications checkbox"${checked ? ' checked="checked"' : ""} />`;
+    const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    const help = (info) => info ? ` <span class="tntHelp" data-tip="${esc(info)}">?</span>` : "";
+    const row = (id, checked, name, info) => `<tr><td style="width:40px;">${cb(id, checked)}</td><td class="tntOpt">${name}${help(info)}</td></tr>`;
+    const section = (title, rowsHtml, open = true) => `
+            <div class="tntBox">
+                <h3${open ? "" : ' class="tntCollapsed"'}>${title}</h3>
+                <div class="content"${open ? "" : ' style="display:none;"'}><table class="table01"><tbody>${rowsHtml}</tbody></table></div>
+            </div>`;
+    const cols = (left, right) => `<div class="tntMulti">${left}${right}</div>`;
+    const rows = (list) => list.map((r) => row(r[0], r[1], r[2], r[3])).join("");
+    const aboutSection = (() => {
+      const lvl = (n, t) => `<option value="${n}"${dbg.level === n ? " selected" : ""}>${n} - ${t}</option>`;
+      return section("About &amp; debug", `
+                    <tr><td colspan="2" class="tntOpt">TNT Collection ${tnt.version}</td></tr>
+                    <tr><td colspan="2" class="tntOpt" id="tntUpdateLine">
+                        <a id="tntColUpgradeLink" href="" style="display:none;color:blue;">Version <span id="tntColVersion"></span> is available. Click here to update now!</a>
+                    </td></tr>
+                    ${row("tntDebugEnable", dbg.enable ?? true, "Debug logging", "Write TNT messages to the browser console")}
+                    <tr><td></td><td class="tntOpt">Log level <select id="tntDebugLevel">${lvl(1, "Errors only")}${lvl(2, "Important")}${lvl(3, "Warnings")}${lvl(4, "Verbose")}</select></td></tr>`, false);
+    })();
+    const tabGeneral = cols(
+      section("Interface", rows([
+        ["tntAllRemovePremiumOffers", settings.removePremiumOffers, "Remove premium offers", "Hide the premium advertising banners"],
+        ["tntNotificationAdvisors", settings.notificationAdvisors, "Advisor notifications", "Show notifications from your advisors"],
+        ["tntNotificationSound", settings.notificationSound, "Notification sound", "Play a sound with advisor notifications"]
+      ])) + section("Modules", tnt.core.modules.list().map((m) => row("tntModule_" + m.id, m.enabled, m.name, m.description || "")).join(""), false),
+      section("Layout", `
+                ${row("tntLayoutMaintain", layoutPrefs.maintainLayout, "Keep my layout", "Auto-save and restore the page layout")}
+                <tr><td colspan="2"><div id="tntLayoutControls">
+                    <input id="tntLayoutCapture" type="button" class="button" value="Capture current layout" />
+                    <input id="tntLayoutReset" type="button" class="button" value="Reset saved layout" />
+                    ${layoutDataHtml}
+                </div></td></tr>`) + aboutSection
+    );
+    const tabCity = cols(
+      section("Overview panel", rows([
+        ["tntCityShowResources", resourceSettings.showResources, "Show resources", "The overview of all your cities"],
+        ["tntCityShowResourcesPorpulation", resourceSettings.showPopulation, "Population", ""],
+        ["tntCityShowResourcesCitizens", resourceSettings.showCitizens, "Citizens", ""],
+        ["tntCityShowResourcesWoods", resourceSettings.showWood, "Wood", ""],
+        ["tntCityShowResourcesWine", resourceSettings.showWine, "Wine", ""],
+        ["tntCityShowResourcesMarble", resourceSettings.showMarble, "Marble", ""],
+        ["tntCityShowResourcesCrystal", resourceSettings.showCrystal, "Crystal", ""],
+        ["tntCityShowResourcesSulfur", resourceSettings.showSulfur, "Sulfur", ""],
+        ["tntCityShowMines", resourceSettings.showMines, "Mines", "Show mines"]
+      ])),
+      section("Military", rows([
+        ["tntCityShowMilitaryUnits", resourceSettings.showMilitaryUnits, "Military units", "Show military units"],
+        ["tntCityShowNavy", resourceSettings.showNavy, "Navy", "Show navy"],
+        ["tntCityShowArmy", resourceSettings.showArmy, "Army table", "Army per unit type"],
+        ["tntCityShowFleet", resourceSettings.showFleet, "Navy table", "Navy per ship type"]
+      ])) + section("City view", rows([
+        ["tntCityRemoveFlyingShop", settings.removeFlyingShop, "Remove flying shop", "Hide the flying shop in the city view"]
+      ]))
+    ) + (tnt.cityOrder ? tnt.cityOrder.editorHtml() : section("City order", '<tr><td colspan="2">The "City order" module is switched off (Modules section on the General tab).</td></tr>'));
+    const tabIsland = cols(section("Island view", rows([
+      ["tntIslandShowCityLvl", settings.showCityLvl, "Town levels on islands", "Show the town hall level of each town on the island"]
+    ])), "");
+    const tabWorld = cols(section("Navigation", rows([
+      ["tntAllRemoveFooterNavigation", settings.removeFooterNavigation, "Remove footer navigation", "Hide the navigation bar at the bottom"],
+      ["tntAllChangeNavigationCoord", settings.changeNavigationCoord, "Number coord input", "Make the footer coordinate fields number inputs"]
+    ])), "");
+    const tabs = [["General", tabGeneral], ["City", tabCity], ["Island", tabIsland], ["World", tabWorld]];
     return `
-            <div id="tntUpdateLine" align="center" style="padding-bottom:5px;">
-                <a id="tntColUpgradeLink" href="" style="display:none;color:blue;font-size:12px;">
-                    Version <span id="tntColVersion"></span> is available. Click here to update now!
-                </a>
-            </div>
-            <div>
-                <div class="tnt_left" style="float:left;width:50%;">
-                    <legend>All:</legend>
-                    ${this.createCheckbox("tntAllRemovePremiumOffers", "Remove Premium Offers", settings.removePremiumOffers)}
-                    ${this.createCheckbox("tntAllRemoveFooterNavigation", "Remove footer navigation", settings.removeFooterNavigation)}
-                    ${this.createCheckbox("tntAllChangeNavigationCoord", "Make footer navigation coord input a number", settings.changeNavigationCoord)}
+            <div id="mainview">
+              <div id="tntOptionsView">
+                <div class="buildingDescription"><h1>TNT Collection Menu</h1></div>
+                <ul class="tabmenu">
+                    ${tabs.map((t, i) => `<li class="tab${i === activeTab ? " selected" : ""}" data-tnt-tab="${i}"><b>${t[0]}</b></li>`).join("")}
+                </ul>
+                <div>
+                    ${tabs.map((t, i) => `<div class="tntPane" data-tnt-pane="${i}"${i === activeTab ? "" : ' style="display:none;"'}>${t[1]}</div>`).join("")}
                 </div>
-                <div class="tnt_left" style="float:left;width:50%;">
-                    <legend>Debug:</legend>
-                    ${this.createCheckbox("tntDebugEnable", "Enable debug logging", tnt.settings.get("debug")?.enable ?? true)}
-                    <label for="tntDebugLevel" style="font-size:11px;">Log level:</label>
-                    <select id="tntDebugLevel" style="font-size:11px;">
-                        <option value="1"${tnt.settings.get("debug")?.level === 1 ? " selected" : ""}>1 - Errors only</option>
-                        <option value="2"${tnt.settings.get("debug")?.level === 2 ? " selected" : ""}>2 - Important</option>
-                        <option value="3"${tnt.settings.get("debug")?.level === 3 ? " selected" : ""}>3 - Warnings</option>
-                        <option value="4"${tnt.settings.get("debug")?.level === 4 ? " selected" : ""}>4 - Verbose</option>
-                    </select>
-                </div>
-                <div class="tnt_left" style="float:left;width:50%;">
-                    <legend>Notifications:</legend>
-                    ${this.createCheckbox("tntNotificationAdvisors", "Show notifications from Advisors", settings.notificationAdvisors)}
-                    ${this.createCheckbox("tntNotificationSound", "Play sound with notifications from Advisors", settings.notificationSound)}
-                </div>
-                <div class="tnt_left" style="float:left;width:50%;">
-                    <legend>Islands:</legend>
-                    ${this.createCheckbox("tntIslandShowCityLvl", "Show Town Levels on Islands", settings.showCityLvl)}
-                </div>
-                <div class="tnt_left" style="float:left;width:50%;">
-                    <legend>City:</legend>
-                    ${this.createCheckbox("tntCityRemoveFlyingShop", "Remove flying shop", settings.removeFlyingShop)}
-                    ${this.createCheckbox("tntCityShowResources", "Show resources", resourceSettings.showResources)}
-                    <div class="tnt_left" style="padding-left:20px;">
-                        ${this.createCheckbox("tntCityShowResourcesPorpulation", "Show population", resourceSettings.showPopulation)}
-                        ${this.createCheckbox("tntCityShowResourcesCitizens", "Show citizens", resourceSettings.showCitizens)}
-                        ${this.createCheckbox("tntCityShowResourcesWoods", "Show wood", resourceSettings.showWood)}
-                        ${this.createCheckbox("tntCityShowResourcesWine", "Show Wine", resourceSettings.showWine)}
-                        ${this.createCheckbox("tntCityShowResourcesMarble", "Show Marble", resourceSettings.showMarble)}
-                        ${this.createCheckbox("tntCityShowResourcesCrystal", "Show Crystal", resourceSettings.showCrystal)}
-                        ${this.createCheckbox("tntCityShowResourcesSulfur", "Show Sulfur", resourceSettings.showSulfur)}
-                        ${this.createCheckbox("tntCityShowMilitaryUnits", "Show military units", resourceSettings.showMilitaryUnits)}
-                        ${this.createCheckbox("tntCityShowNavy", "Show navy", resourceSettings.showNavy)}
-                        ${this.createCheckbox("tntCityShowMines", "Show mines", resourceSettings.showMines)}
-                    </div>
-                </div>
-                <div class="tnt_left" style="float:left;width:50%;">
-                    <legend>World Map:</legend>
-                </div>
-                <div class="tnt_left" style="float:left;width:50%;">
-                    <legend>Layout:</legend>
-                    ${this.createCheckbox("tntLayoutMaintain", "Auto-save and restore layout", layoutPrefs.maintainLayout)}
-                    <div id="tntLayoutControls" style="padding-left:20px;${layoutPrefs.maintainLayout ? "" : "display:none;"}">
-                        <button id="tntLayoutCapture" class="button" style="margin:2px 0;font-size:11px;">Capture current layout</button><br/>
-                        <button id="tntLayoutReset" class="button" style="margin:2px 0;font-size:11px;">Reset saved layout</button>
-                        ${layoutDataHtml}
-                    </div>
-                </div>
-            </div>
-            <div class="tnt_left" style="clear:both;float:left;width:100%;">
-                <legend>Modules:</legend>
-                ${tnt.core.modules.list().map((m) => this.createCheckbox("tntModule_" + m.id, m.name, m.enabled)).join("")}
-            </div>
-            <div align="center" style="clear:both;">
-                <input id="tntOptionsClose" type="button" class="button" value="Close and refresh" />
+                <div class="contentBox01h" style="margin-top:-8px;"><div class="content centerButton" style="padding:6px 0;">
+                    <input id="tntOptionsClose" type="button" class="button" value="Save" />
+                </div><div class="footer"></div></div>
+              </div>
             </div>
         `;
   };
@@ -731,11 +774,19 @@
     return `<input id="${id}" type="checkbox"${checked ? ' checked="checked"' : ""} /> ${label}<br/>`;
   };
   tnt.events.attachOptionsEventHandlers = function() {
-    $("#tntOptionsLink").on("click", () => $("#tntOptions").slideToggle());
-    $("#tntOptionsClose").on("click", () => {
-      $("#tntOptions").slideToggle();
-      location.reload();
+    $("#tntOptionsView .tntBox > h3").on("click", function() {
+      $(this).toggleClass("tntCollapsed").next(".content").toggle();
+      tnt.ikariam.do.window.refit();
     });
+    $("#tntOptionsView .tabmenu .tab").on("click", function() {
+      const i = $(this).attr("data-tnt-tab");
+      $("#tntOptionsView .tabmenu .tab").removeClass("selected");
+      $(this).addClass("selected");
+      $("#tntOptionsView .tntPane").hide();
+      $(`#tntOptionsView .tntPane[data-tnt-pane="${i}"]`).show();
+      tnt.ikariam.do.window.refit();
+    });
+    if (tnt.cityOrder) tnt.cityOrder.attachEditor();
     const settingHandlers = {
       "tntAllRemovePremiumOffers": "allRemovePremiumOffers",
       "tntAllRemoveFooterNavigation": "allRemoveFooterNavigation",
@@ -752,30 +803,38 @@
       "tntCityShowResourcesSulfur": "cityShowResourcesSulfur",
       "tntCityShowMilitaryUnits": "cityShowMilitaryUnits",
       "tntCityShowNavy": "cityShowNavy",
+      "tntCityShowArmy": "cityShowArmy",
+      "tntCityShowFleet": "cityShowFleet",
       "tntCityShowMines": "cityShowMines",
-      "tntNotificationAdvisors": "notificationAdvisors"
+      "tntNotificationAdvisors": "notificationAdvisors",
+      "tntNotificationSound": "notificationSound"
     };
-    Object.entries(settingHandlers).forEach(([elementId, settingKey]) => {
-      $(`#${elementId}`).on("change", function() {
-        tnt.settings.set(settingKey, $(this).is(":checked"));
+    $("#tntOptionsClose").on("click", () => {
+      Object.entries(settingHandlers).forEach(([elementId, settingKey]) => {
+        tnt.settings.set(settingKey, $(`#${elementId}`).is(":checked"));
       });
-    });
-    $("#tntNotificationSound").on("change", () => {
-      tnt.settings.set("notificationSound", !tnt.settings.get("notificationSound"));
-    });
-    $("#tntLayoutMaintain").on("change", () => {
-      const isChecked = $("#tntLayoutMaintain").is(":checked");
       const layoutPrefs = tnt.settings.getLayoutPrefs();
-      layoutPrefs.maintainLayout = isChecked;
-      if (isChecked) {
-        $("#tntLayoutControls").show();
-        tnt.utils.persistCurrentLayout();
-        tnt.utils.applyLayoutDirectly();
-      } else {
-        tnt.settings.clearLayoutPrefs();
-        $("#tntLayoutControls").hide();
+      const wantLayout = $("#tntLayoutMaintain").is(":checked");
+      if (wantLayout !== !!layoutPrefs.maintainLayout) {
+        layoutPrefs.maintainLayout = wantLayout;
+        if (wantLayout) {
+          tnt.utils.persistCurrentLayout();
+          tnt.utils.applyLayoutDirectly();
+        } else {
+          tnt.settings.clearLayoutPrefs();
+        }
+        tnt.settings.setLayoutPrefs(layoutPrefs);
       }
-      tnt.settings.setLayoutPrefs(layoutPrefs);
+      if (tnt.cityOrder) tnt.cityOrder.saveFromEditor();
+      tnt.core.modules.list().forEach((m) => {
+        const on = $(`#tntModule_${m.id}`).is(":checked");
+        if (on !== m.enabled) tnt.core.modules.setEnabled(m.id, on);
+      });
+      const debug2 = tnt.settings.get("debug", { enable: true, level: 3 });
+      debug2.enable = $("#tntDebugEnable").is(":checked");
+      debug2.level = parseInt($("#tntDebugLevel").val(), 10) || debug2.level;
+      tnt.settings.set("debug", debug2);
+      location.reload();
     });
     $("#tntLayoutCapture").on("click", () => {
       const layoutPrefs = tnt.settings.getLayoutPrefs();
@@ -784,31 +843,13 @@
       tnt.utils.applyLayoutDirectly();
       tnt.settings.setLayoutPrefs(layoutPrefs);
       tnt.core.debug.log("[TNT] Layout captured", 2);
-      tnt.ui.showOptionsDialog();
+      tnt.ui.openOptions(0);
     });
     $("#tntLayoutReset").on("click", () => {
       tnt.settings.clearLayoutPrefs();
       $("#tntLayoutMaintain").prop("checked", false);
-      $("#tntLayoutControls").hide();
       tnt.core.debug.log("[TNT] Layout reset", 2);
-      tnt.ui.showOptionsDialog();
-    });
-    tnt.core.modules.list().forEach((m) => {
-      $(`#tntModule_${m.id}`).on("change", function() {
-        tnt.core.modules.setEnabled(m.id, $(this).is(":checked"));
-      });
-    });
-    $("#tntDebugEnable").on("change", () => {
-      const debug2 = tnt.settings.get("debug", { enable: true, level: 3 });
-      debug2.enable = $("#tntDebugEnable").is(":checked");
-      tnt.settings.set("debug", debug2);
-      if (tnt.debug) tnt.debug.setEnabled(debug2.enable);
-    });
-    $("#tntDebugLevel").on("change", () => {
-      const debug2 = tnt.settings.get("debug", { enable: true, level: 3 });
-      debug2.level = parseInt($("#tntDebugLevel").val(), 10);
-      tnt.settings.set("debug", debug2);
-      if (tnt.debug) tnt.debug.setLevel(debug2.level);
+      tnt.ui.openOptions(0);
     });
   };
 
@@ -1077,7 +1118,7 @@
       isEnabled,
       isRunning: (id) => running.has(id),
       options: optionsOf,
-      list: () => [...defs.values()].map((d) => ({ id: d.id, name: d.name || d.id, enabled: isEnabled(d.id), running: running.has(d.id) }))
+      list: () => [...defs.values()].map((d) => ({ id: d.id, name: d.name || d.id, description: d.description || "", enabled: isEnabled(d.id), running: running.has(d.id) }))
     };
   }
   tnt.core.modules = createModuleManager({ bus: tnt.core.bus, store: tnt.core.store, debug: tnt.core.debug });
@@ -1244,27 +1285,56 @@
     if (units === null || ships === null) return null;
     return { units, ships, unitsLimit: num2(t.js_TownHallGarrisonLimitLand), shipsLimit: num2(t.js_TownHallGarrisonLimitSea) };
   }
+  function parseTroops(html) {
+    if (typeof html !== "string" || !html.includes("militaryList")) return null;
+    const cut = html.indexOf('id="tabShips"');
+    const parts = { army: cut >= 0 ? html.slice(0, cut) : html, fleet: cut >= 0 ? html.slice(cut) : "" };
+    const out = { army: {}, fleet: {} };
+    for (const kind of ["army", "fleet"]) {
+      const box = parts[kind].split('<div class="contentBox01h"').find((b) => b.includes("militaryList"));
+      if (!box) continue;
+      for (const table of box.split("<table").slice(1)) {
+        const heads = [...table.matchAll(new RegExp(`class="${kind} (s\\d+)"`, "g"))].map((m) => m[1]);
+        const row = table.match(/<tr class="count">([\s\S]*?)<\/tr>/);
+        if (!row || !heads.length) continue;
+        const cells = [...row[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].slice(1).map((m) => m[1].replace(/<[^>]*>/g, "").trim());
+        heads.forEach((code, i) => {
+          const n = parseInt((cells[i] || "").replace(/[^\d]/g, ""), 10);
+          out[kind][code] = Number.isFinite(n) ? n : 0;
+        });
+      }
+    }
+    return Object.keys(out.army).length || Object.keys(out.fleet).length ? out : null;
+  }
+  var withTroops = (garrison, html) => {
+    if (!garrison) return null;
+    const t = parseTroops(html);
+    return t ? { ...garrison, army: t.army, fleet: t.fleet } : garrison;
+  };
   function createObserver({ bus, now = () => Date.now() }) {
-    const state = { view: null, cityId: null, player: null, resources: null, capacity: null, production: null, transporters: null, cities: null, cityInfo: null, buildings: null, island: null };
+    const state2 = { view: null, cityId: null, player: null, resources: null, capacity: null, production: null, transporters: null, cities: null, cityInfo: null, buildings: null, island: null };
     const byCity = {};
     let ready = false;
     const observedAt = {};
     const emit = (name, payload) => bus.emit(`ikariam:${name}`, payload, "ikariam");
     function commit(domain, value) {
       observedAt[domain] = now();
-      if (same(state[domain], value)) return false;
-      state[domain] = clone(value);
+      if (same(state2[domain], value)) return false;
+      state2[domain] = clone(value);
       return true;
     }
     function pick(tuples) {
-      const found = { global: null, background: null, view: null, template: null };
+      const found = { global: null, background: null, view: null, template: null, html: null };
       for (const t of tuples) {
         if (!Array.isArray(t)) continue;
         const [method, params] = t;
         if (method === "updateGlobalData" && params && typeof params === "object") found.global = params;
         else if (method === "updateBackgroundData" && params && typeof params === "object") found.background = params;
         else if (method === "updateTemplateData" && params && typeof params === "object") found.template = { ...found.template || {}, ...params };
-        else if (method === "changeView" && Array.isArray(params) && typeof params[0] === "string") found.view = params[0];
+        else if (method === "changeView" && Array.isArray(params) && typeof params[0] === "string") {
+          found.view = params[0];
+          if (params[0] === "cityMilitary") found.html = params[1];
+        }
       }
       return found;
     }
@@ -1285,7 +1355,7 @@
       const found = pick(tuples);
       const headerRaw = found.global?.headerData ?? null;
       const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;
-      applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: parseGarrison(found.template) });
+      applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html) });
     }
     function bootstrap(model, { view = null, background = null } = {}) {
       if (!model || typeof model !== "object") {
@@ -1305,7 +1375,7 @@
     function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = "reply", military = null }) {
       const changed = [];
       const failed = [];
-      const prev = { view: state.view, cityId: state.cityId };
+      const prev = { view: state2.view, cityId: state2.cityId };
       let header = null, background = null;
       if (headerRaw) {
         try {
@@ -1328,12 +1398,12 @@
           failed.push("background");
         }
       }
-      if (source === "bootstrap" && state.view !== null) view = null;
-      const viewChanged = view !== null && view !== state.view;
-      if (view !== null) state.view = view;
-      const cityId = background?.city.id ?? header?.selectedCityId ?? state.cityId;
-      const cityChanged = cityId !== null && cityId !== state.cityId;
-      if (cityId !== null) state.cityId = cityId;
+      if (source === "bootstrap" && state2.view !== null) view = null;
+      const viewChanged = view !== null && view !== state2.view;
+      if (view !== null) state2.view = view;
+      const cityId = background?.city.id ?? header?.selectedCityId ?? state2.cityId;
+      const cityChanged = cityId !== null && cityId !== state2.cityId;
+      if (cityId !== null) state2.cityId = cityId;
       if (header) {
         if (commit("player", header.player)) changed.push("player");
         const resChanged = commit("resources", header.resources);
@@ -1352,7 +1422,7 @@
       const islandChanged = island ? commit("island", island) : false;
       const t = now();
       const slotFor = (id2) => byCity[id2] || (byCity[id2] = { observedAt: {} });
-      const headerId = header ? header.selectedCityId ?? state.cityId : null;
+      const headerId = header ? header.selectedCityId ?? state2.cityId : null;
       if (header && headerId !== null && header.isOwnCity !== false && (header.cities === null || header.cities === void 0 || isOwnId(headerId, header.cities) || header.selectedCityId === null)) {
         const slot = slotFor(headerId);
         for (const d of ["resources", "capacity", "production"]) {
@@ -1360,7 +1430,7 @@
           slot.observedAt[d] = t;
         }
       }
-      if (background && background.city.id !== null && isOwnId(background.city.id, state.cities)) {
+      if (background && background.city.id !== null && isOwnId(background.city.id, state2.cities)) {
         const slot = slotFor(background.city.id);
         slot.buildings = clone(background.buildings);
         slot.cityInfo = clone(background.city);
@@ -1368,8 +1438,8 @@
       }
       let militaryCityId = null;
       if (military) {
-        const mid = header?.selectedCityId ?? state.cityId;
-        if (mid !== null && mid !== void 0 && isOwnId(mid, state.cities)) {
+        const mid = header?.selectedCityId ?? state2.cityId;
+        if (mid !== null && mid !== void 0 && isOwnId(mid, state2.cities)) {
           const slot = slotFor(mid);
           if (!same(slot.military, military)) {
             militaryCityId = mid;
@@ -1379,12 +1449,12 @@
         }
       }
       failed.forEach((domain) => emit("parse.failed", { domain }));
-      const firstReady = !ready && state.player !== null && state.cityInfo !== null && state.resources !== null && failed.length === 0;
+      const firstReady = !ready && state2.player !== null && state2.cityInfo !== null && state2.resources !== null && failed.length === 0;
       const initial = source === "bootstrap";
-      if (viewChanged) emit("view.changed", { view: state.view, previous: prev.view, ...initial ? { initial: true } : {} });
-      else if (viewRefreshed) emit("view.refreshed", { view: state.view });
-      if (cityChanged) emit("city.changed", { cityId: state.cityId, previous: prev.cityId });
-      const id = { cityId: state.cityId };
+      if (viewChanged) emit("view.changed", { view: state2.view, previous: prev.view, ...initial ? { initial: true } : {} });
+      else if (viewRefreshed) emit("view.refreshed", { view: state2.view });
+      if (cityChanged) emit("city.changed", { cityId: state2.cityId, previous: prev.cityId });
+      const id = { cityId: state2.cityId };
       if (changed.includes("player")) emit("player.updated", {});
       if (changed.includes("cities")) emit("city.list.changed", {});
       if (changed.includes("resources")) emit("resources.updated", id);
@@ -1408,7 +1478,7 @@
       cityData: (id) => byCity[id] ? deepFreeze(clone(byCity[id])) : null,
       ownCityIds: () => Object.keys(byCity).map(Number),
       // Read-only copy of everything observed so far. The getter layer (step 4) is built on this.
-      snapshot: () => deepFreeze({ ...clone(state), observedAt: { ...observedAt } })
+      snapshot: () => deepFreeze({ ...clone(state2), observedAt: { ...observedAt } })
     };
   }
 
@@ -1668,16 +1738,16 @@
       },
       units: {
         total: () => tnt.utils.safeGet(() => {
-          const army = ikariam.model.army;
-          if (!army || typeof army !== "object") return null;
-          return Object.values(army).reduce((sum, count) => sum + (parseInt(count) || 0), 0);
+          const army2 = ikariam.model.army;
+          if (!army2 || typeof army2 !== "object") return null;
+          return Object.values(army2).reduce((sum, count) => sum + (parseInt(count) || 0), 0);
         }, null)
       },
       navy: {
         total: () => tnt.utils.safeGet(() => {
-          const fleet = ikariam.model.fleet;
-          if (!fleet || typeof fleet !== "object") return null;
-          return Object.values(fleet).reduce((sum, count) => sum + (parseInt(count) || 0), 0);
+          const fleet2 = ikariam.model.fleet;
+          if (!fleet2 || typeof fleet2 !== "object") return null;
+          return Object.values(fleet2).reduce((sum, count) => sum + (parseInt(count) || 0), 0);
         }, null)
       }
     }
@@ -1939,7 +2009,42 @@
   }
   var issue = (name, payload) => tnt.core.bus.emit(`ikariam:command.${name}`, payload, "ikariam");
   tnt.ikariam = tnt.ikariam || {};
+  function openGameWindow(id, html) {
+    try {
+      const responder = ikariam.controller && ikariam.controller.ajaxResponder || ikariam.getClass(ajax.Responder);
+      responder.changeHTML([id, html], true);
+      if (ikariam.controller && ikariam.controller.adjustSizes) setTimeout(ikariam.controller.adjustSizes, 500);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+  function skinGameControls() {
+    try {
+      ikariam.controller.replaceCheckboxes();
+      ikariam.controller.replaceDropdownMenus();
+    } catch (e) {
+    }
+  }
   tnt.ikariam.do = {
+    window: {
+      // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
+      // Ask the game to resize its windows to their content (call after folding sections or switching tabs).
+      refit() {
+        try {
+          ikariam.controller.adjustSizes();
+          return true;
+        } catch (e) {
+          return false;
+        }
+      },
+      show(id, html) {
+        const ok = typeof id === "string" && id !== "" && typeof html === "string" && openGameWindow(id, html);
+        if (ok) skinGameControls();
+        issue(ok ? "issued" : "failed", { command: "window.show", id });
+        return ok;
+      }
+    },
     city: {
       // Switch the game to one of the player's cities. Returns true when a switch was started.
       switchTo(cityId) {
@@ -1970,6 +2075,7 @@
     const settings = this.settings.getFeatureSettings();
     if (settings.removePremiumOffers) {
       $(".premiumOfferBox").hide();
+      hidePremiumBanners(document);
     }
   };
   tnt.city = function() {
@@ -2325,6 +2431,8 @@
       const garrison = tnt.ikariam.get.military.city(currentCityId);
       const militaryUnits = garrison?.units ?? null;
       const navy = garrison?.ships ?? null;
+      const army2 = garrison?.army ?? null;
+      const fleet2 = garrison?.fleet ?? null;
       const fresh = (x) => x && x.stale === false ? x : null;
       const res = fresh(tnt.ikariam.get.city.resources(currentCityId));
       const prod = fresh(tnt.ikariam.get.city.production(currentCityId));
@@ -2354,6 +2462,8 @@
         tradegoodProduction: pick(prod?.tradegood, () => tnt.get.city.production.tradegood()),
         militaryUnits: militaryUnits !== null ? militaryUnits : prev.militaryUnits ?? null,
         navy: navy !== null ? navy : prev.navy ?? null,
+        army: army2 !== null ? army2 : prev.army ?? null,
+        fleet: fleet2 !== null ? fleet2 : prev.fleet ?? null,
         lastUpdate: Date.now(),
         isOwn: true
       };
@@ -2438,6 +2548,7 @@
         $("#tnt_info_resources_content").html(resourceTable);
         const buildingTable = tnt.tableBuilder.buildTable("buildings");
         $("#tnt_info_buildings_content").html(buildingTable);
+        tnt.tableBuilder.fillMilitaryTables();
         this.createExternalControls();
         tnt.tableBuilder.attachEventHandlers();
       }
@@ -2449,10 +2560,17 @@
         $leftButtons.append('<span class="tnt_panel_minimize_btn tnt_back" title="Minimize/Maximize panel"></span>');
         const $rightButtons = $('<div class="tnt_right_buttons"></div>');
         $rightButtons.append('<span class="tnt_refresh_btn" title="Refresh all cities"></span>');
-        $rightButtons.append('<span class="tnt_table_toggle_btn" title="Show buildings/resources"></span>');
+        const $viewButtons = $('<div class="tnt_view_buttons"></div>');
+        [["resources", "Show resources"], ["buildings", "Show buildings"], ["army", "Show army"], ["navy", "Show navy"]].forEach(([view, title]) => {
+          $viewButtons.append(`<span class="tnt_view_btn tnt_view_${view}" data-view="${view}" title="${title}"></span>`);
+        });
         $externalControls.append($leftButtons);
         $externalControls.append($rightButtons);
-        $("#tnt_info_resources").prepend($externalControls);
+        $("#tnt_info_resources").prepend($viewButtons).prepend($externalControls);
+        if (tnt.settings.get("panelMinimized", false)) {
+          $("#tnt_info_resources").addClass("minimized");
+          $leftButtons.find(".tnt_panel_minimize_btn").removeClass("tnt_back").addClass("tnt_foreward");
+        }
         tnt.events.attachButtonEvents();
       }
     },
@@ -2467,7 +2585,9 @@
         crystal: 0,
         sulfur: 0,
         militaryUnits: null,
-        navy: null
+        navy: null,
+        army: {},
+        fleet: {}
       };
       $.each(tnt.data.storage.city, function(cityID, cityData) {
         total.population += parseInt(cityData.population) || 0;
@@ -2485,6 +2605,11 @@
           if (total.navy === null) total.navy = 0;
           total.navy += cityData.navy;
         }
+        ["army", "fleet"].forEach((kind) => {
+          Object.entries(cityData[kind] || {}).forEach(([code, n]) => {
+            total[kind][code] = (total[kind][code] || 0) + (parseInt(n) || 0);
+          });
+        });
       });
       return total;
     },
@@ -2563,7 +2688,8 @@
         }
       });
       var order = { 2: 0, 1: 1, 3: 2, 4: 3 };
-      return Object.keys(list).sort((a, b) => order[list[a]] - order[list[b]]);
+      const byTradegood = Object.keys(list).sort((a, b) => order[list[a]] - order[list[b]]);
+      return tnt.cityOrder ? tnt.cityOrder.sortIds(byTradegood) : byTradegood;
     },
     checkMinMax(city, resource) {
       if (!tnt.settings.getResourceDisplaySettings().showResources || !city || !city.max) return "";
@@ -2648,31 +2774,109 @@
     $(".tnt_panel_minimize_btn").off("click").on("click", function() {
       const $panel = $("#tnt_info_resources");
       const $btn = $(this);
-      if ($panel.hasClass("minimized")) {
+      clearTimeout(tnt.events._hoverTimer);
+      if ($btn.hasClass("tnt_foreward")) {
         $panel.removeClass("minimized");
         $btn.removeClass("tnt_foreward").addClass("tnt_back");
       } else {
         $panel.addClass("minimized");
         $btn.removeClass("tnt_back").addClass("tnt_foreward");
       }
+      tnt.settings.set("panelMinimized", $btn.hasClass("tnt_foreward"));
+      tnt.events.alignControls();
     });
-    $(".tnt_table_toggle_btn").off("click").on("click", function() {
-      const $resourceContent = $("#tnt_info_resources_content");
-      const $buildingContent = $("#tnt_info_buildings_content");
-      if ($resourceContent.is(":visible")) {
-        $resourceContent.hide();
-        $buildingContent.show();
-        $(this).addClass("active");
-      } else {
-        $buildingContent.hide();
-        $resourceContent.show();
-        $(this).removeClass("active");
-      }
+    const isMin = () => $(".tnt_panel_minimize_btn").first().hasClass("tnt_foreward");
+    const inside = () => $("#tnt_info_resources, .tnt_external_controls, .tnt_view_buttons").toArray().some((el) => el.matches(":hover"));
+    $(document).off("mouseover.tntHover").on("mouseover.tntHover", "#tnt_info_resources table td:first-child, #tnt_info_resources table th:first-child", function() {
+      if (!isMin()) return;
+      clearTimeout(tnt.events._hoverTimer);
+      $("#tnt_info_resources").removeClass("minimized");
+      tnt.events.alignControls();
     });
+    $(document).off("mouseleave.tntHover").on("mouseleave.tntHover", "#tnt_info_resources, .tnt_external_controls, .tnt_view_buttons", function() {
+      if (!isMin()) return;
+      clearTimeout(tnt.events._hoverTimer);
+      tnt.events._hoverTimer = setTimeout(function() {
+        if (!isMin() || inside()) return;
+        $("#tnt_info_resources").addClass("minimized");
+        tnt.events.alignControls();
+      }, 250);
+    });
+    $(".tnt_view_btn").off("click").on("click", function() {
+      tnt.events.showView($(this).data("view"));
+    });
+    tnt.events.syncViewButtons();
     $(".tnt_refresh_btn").off("click").on("click", function() {
       tnt.citySwitcher.start();
     });
   };
+  tnt.events.showView = function(view) {
+    ["resources", "buildings", "army", "navy"].forEach((v) => $(`#tnt_info_${v}_content`).toggle(v === view));
+    tnt.events.syncViewButtons();
+  };
+  tnt.events.syncViewButtons = function() {
+    const views = ["resources", "buildings", "army", "navy"];
+    let current = views.find((v) => $(`#tnt_info_${v}_content`).css("display") !== "none") || "resources";
+    if ($(`#tnt_info_${current}_content`).html() === "") {
+      current = "resources";
+      tnt.events.showViewQuiet(current);
+    }
+    views.forEach((v) => {
+      const empty = v !== "resources" && $(`#tnt_info_${v}_content`).html() === "";
+      $(`.tnt_view_${v}`).toggle(!empty).toggleClass("active", v === current);
+    });
+    tnt.events.alignControls();
+  };
+  tnt.events.alignControls = function() {
+    const $controls = $(".tnt_external_controls");
+    const $views = $(".tnt_view_buttons");
+    const $table = $("#tnt_info_resources table:visible").first();
+    if (!$controls.length || !$table.length) return;
+    const parent = $controls.offsetParent().offset() || { top: 0, left: 0 };
+    const $row = $table.find("tr.tnt_category_header").first();
+    if ($row.outerHeight() > 0) $controls.css({ top: `${$row.offset().top - parent.top}px`, height: `${$row.outerHeight()}px` });
+    const $city = $table.find("tr.tnt_subcategory_header th").first();
+    if ($views.length && $city.outerHeight() > 0) {
+      $views.css({ top: `${$city.offset().top - parent.top}px`, left: `${$city.offset().left - parent.left}px`, width: `${$city.outerWidth()}px`, height: `${$city.outerHeight()}px` });
+    }
+  };
+  tnt.events.showViewQuiet = function(view) {
+    ["resources", "buildings", "army", "navy"].forEach((v) => $(`#tnt_info_${v}_content`).toggle(v === view));
+  };
+
+  // src/ikariam/static/units.js
+  var army = (code, key, name, file) => ({ code, key, name, kind: "army", icon: file ? `/cdn/all/both/characters/military/x60_y60/y60_${file}_faceright.png` : null });
+  var fleet = (code, key, name, file) => ({ code, key, name, kind: "fleet", icon: `/cdn/all/both/characters/fleet/60x60/ship_${file}_faceright.png` });
+  var TNT_ARMY_UNITS = [
+    army("s303", "hoplite", "Hoplite", "phalanx"),
+    army("s308", "steamGiant", "Steam Giant", "steamgiant"),
+    army("s315", "spearman", "Spearman", "spearman"),
+    army("s302", "swordsman", "Swordsman", "swordsman"),
+    army("s301", "slinger", "Slinger", "slinger"),
+    army("s313", "archer", "Archer", "archer"),
+    army("s304", "marksman", "Sulphur Carabineer", "marksman"),
+    army("s307", "ram", "Battering Ram", "ram"),
+    army("s306", "catapult", "Catapult", "catapult"),
+    army("s305", "mortar", "Mortar", "mortar"),
+    army("s312", "gyrocopter", "Gyrocopter", "gyrocopter"),
+    army("s309", "bombardier", "Balloon-Bombardier", "bombardier"),
+    army("s310", "cook", "Cook", "cook"),
+    army("s311", "medic", "Doctor", "medic"),
+    army("s319", "spartan", "Spartan", null)
+  ];
+  var TNT_FLEET_UNITS = [
+    fleet("s211", "fireShip", "Fire Ship", "flamethrower"),
+    fleet("s216", "steamRam", "Steam Ram", "steamboat"),
+    fleet("s210", "ramShip", "Ram Ship", "ram"),
+    fleet("s213", "ballistaShip", "Ballista Ship", "ballista"),
+    fleet("s214", "catapultShip", "Catapult Ship", "catapult"),
+    fleet("s215", "mortarShip", "Mortar Ship", "mortar"),
+    fleet("s217", "rocketShip", "Rocket Ship", "rocketship"),
+    fleet("s212", "divingBoat", "Diving Boat", "submarine"),
+    fleet("s218", "paddleSpeedboat", "Paddle Speedboat", "paddlespeedship"),
+    fleet("s219", "balloonCarrier", "Balloon Carrier", "ballooncarrier"),
+    fleet("s220", "tender", "Tender", "tender")
+  ];
 
   // src/modules/resourceOverview/groupOrder.js
   function applyGroupOrder(defaultKeys, saved) {
@@ -2710,6 +2914,8 @@
         return this.buildResourceTable();
       } else if (type === "buildings") {
         return this.buildBuildingTable();
+      } else if (type === "army" || type === "navy") {
+        return this.buildMilitaryTable(type);
       }
       return "";
     },
@@ -2950,6 +3156,61 @@
       html += "</tbody></table>";
       return html;
     },
+    // Army / Navy tables: one row per city, one column per unit or ship type (icon in the header), a Total row.
+    // Counts come from the "Troops in the town" reply; "-" means none or not seen yet.
+    buildMilitaryTable(type) {
+      const settings = tnt.settings.getResourceDisplaySettings();
+      if (type === "army" ? !settings.showArmy : !settings.showFleet) return "";
+      const kind = type === "army" ? "army" : "fleet";
+      const defs = kind === "army" ? TNT_ARMY_UNITS : TNT_FLEET_UNITS;
+      const cities = tnt.data.storage.city || {};
+      const sortedCityIds = tnt.dataCollector.sortCities();
+      const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+      if (sortedCityIds.length === 0) return "<div>No city data available</div>";
+      const th = "padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;";
+      const label = kind === "army" ? "Army" : "Navy";
+      let html = `<table id="tnt_${type}_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>`;
+      html += '<tr class="tnt_category_header"><th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th>';
+      html += `<th colspan="${defs.length + 1}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th></tr>`;
+      html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">City</div></th>';
+      defs.forEach((u) => {
+        html += `<th class="tnt_center" title="${u.name}" style="${th}">` + (u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" title="${u.name}" alt="${u.name}" src="${u.icon}">` : `<span title="${u.name}">${u.name.slice(0, 2)}</span>`) + "</th>";
+      });
+      html += `<th class="tnt_center" title="All ${label.toLowerCase()} units" style="${th}">&Sigma;</th></tr>`;
+      const num4 = (n) => n ? n.toLocaleString() : "-";
+      const totals = tnt.dataCollector.calculateTotals()[kind];
+      sortedCityIds.forEach((cityId) => {
+        const city = cities[cityId];
+        if (!city) return;
+        const isCurrentCity = cityId == currentCityId;
+        const progressClass = this.getProgressClass(cityId, isCurrentCity, city.hasConstruction, tnt.citySwitcher.isActive && tnt.citySwitcher.visitedCities.includes(cityId));
+        html += `<tr data-city-id="${cityId}"${isCurrentCity ? ' class="tnt_selected"' : ""}>`;
+        html += `<td class="tnt_city tnt_left${progressClass}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${tnt.dataCollector.getIcon(city.producedTradegood)} ${tnt.get.city.name(cityId)}</a></td>`;
+        const known = city[kind] !== null && city[kind] !== void 0;
+        let sum = 0;
+        defs.forEach((u) => {
+          const n = known ? city[kind][u.code] || 0 : 0;
+          sum += n;
+          html += `<td class="tnt_unit tnt_${kind}_${u.key}" title="${u.name}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${known ? num4(n) : "-"}</td>`;
+        });
+        html += `<td class="tnt_unit tnt_${kind}_sum" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num4(sum) : "-"}</td></tr>`;
+      });
+      html += '<tr><td class="tnt_total" style="padding:4px;text-align:left;border:1px solid #000;background-color:#faeac6;font-weight:bold;">Total</td>';
+      let all = 0;
+      defs.forEach((u) => {
+        const n = totals[u.code] || 0;
+        all += n;
+        html += `<td class="tnt_total" title="${u.name}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num4(n)}</td>`;
+      });
+      html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num4(all)}</td></tr></tbody></table>`;
+      return html;
+    },
+    // Fill the Army and Navy panels next to the resources and buildings tables (an empty string when switched off).
+    fillMilitaryTables() {
+      $("#tnt_info_army_content").html(this.buildTable("army"));
+      $("#tnt_info_navy_content").html(this.buildTable("navy"));
+      if (tnt.events && tnt.events.syncViewButtons) tnt.events.syncViewButtons();
+    },
     buildBuildingTable() {
       const cities = tnt.data.storage.city || {};
       const sortedCityIds = tnt.dataCollector.sortCities();
@@ -3059,7 +3320,7 @@
 `;
       });
       const maxedLvl = tnt.settings.getMaxedLvl(buildingType);
-      if (maxedLvl && levelSum >= maxedLvl * buildingArray.length) {
+      if (maxedLvl && !hasConstruction && levelSum >= maxedLvl * buildingArray.length) {
         tdClass += " tnt_building_maxed";
       }
       if (upgradable) tdClass += " green";
@@ -3191,6 +3452,264 @@
     }
   };
 
+  // src/shared/cityOrder.js
+  function mergeOrder(saved, currentIds) {
+    const current = (currentIds || []).map(String);
+    const known = new Set(current);
+    const out = [];
+    for (const id of (Array.isArray(saved) ? saved : []).map(String)) if (known.has(id) && !out.includes(id)) out.push(id);
+    for (const id of current) if (!out.includes(id)) out.push(id);
+    return out;
+  }
+  function sortByOrder(items, order, key = (x) => x) {
+    const rank = new Map((order || []).map((id, i) => [String(id), i]));
+    const r = (x) => rank.has(String(key(x))) ? rank.get(String(key(x))) : Infinity;
+    return items.map((x, i) => [x, i]).sort((a, b) => r(a[0]) - r(b[0]) || a[1] - b[1] || 0).map((p) => p[0]);
+  }
+  function moveId(order, id, dir) {
+    const o = order.map(String), i = o.indexOf(String(id));
+    if (i < 0 || o.length < 2) return o;
+    const [x] = o.splice(i, 1);
+    const j = dir < 0 ? i === 0 ? o.length : i - 1 : i === o.length ? 0 : i + 1;
+    o.splice(j, 0, x);
+    return o;
+  }
+  var cleanName = (t) => String(t == null ? "" : t).replace(/\[\s*\d+\s*:\s*\d+\s*\]/g, "").replace(/\s+/g, " ").trim();
+  function matchCity(probe, cities) {
+    const ids = new Set(cities.map((c) => String(c.id)));
+    for (const a of probe.attrs || []) {
+      const m = /^(?:city[_-]?)?(\d+)$/i.exec(String(a).trim());
+      if (m && ids.has(m[1])) return m[1];
+    }
+    for (const h of probe.hrefs || []) {
+      const m = /[?&](?:cityId|currentCityId|destinationCityId|targetCityId)=(\d+)/i.exec(String(h));
+      if (m && ids.has(m[1])) return m[1];
+    }
+    const byName = /* @__PURE__ */ new Map();
+    for (const c of cities) {
+      const n = cleanName(c.name);
+      byName.set(n, byName.has(n) ? null : String(c.id));
+    }
+    for (const t of probe.texts || []) {
+      const n = cleanName(t);
+      if (n && byName.get(n)) return byName.get(n);
+    }
+    return null;
+  }
+  function planList(entryIds, order) {
+    const slots = [];
+    entryIds.forEach((id, i) => {
+      if (id !== null) slots.push(i);
+    });
+    if (slots.length < 2) return null;
+    const seen = new Set(slots.map((i) => entryIds[i]));
+    if (seen.size !== slots.length) return null;
+    const sorted = sortByOrder(slots, order, (i) => entryIds[i]);
+    return sorted.every((v, k) => v === slots[k]) ? null : { slots, sorted };
+  }
+
+  // src/modules/cityOrder/cityOrder.js
+  var SLOT_CLASSES = ["alt", "first-child", "last-child"];
+  var ENTRY_TAGS = "tr, li, option";
+  var state = { ctx: null, observer: null, timer: null, busy: false, found: /* @__PURE__ */ new Set() };
+  var playerKey = () => String(tnt.get.player.id() || "default");
+  function ownCities() {
+    const list = tnt.ikariam?.get?.city?.list?.();
+    if (list && list.length) return list.filter((c) => c.own).map((c) => ({ id: String(c.id), name: c.name, coords: c.coords }));
+    const all = tnt.get.player.list.cities() || {};
+    return Object.keys(all).map((id) => ({ id, name: all[id].name, coords: all[id].coordinates }));
+  }
+  var api = {
+    enabled: () => !!state.ctx && !!state.ctx.storage.get("enabled", false),
+    // The saved order merged with the cities that exist now (new ones last, removed ones gone)
+    order: () => mergeOrder((state.ctx?.storage.get("orders", {}) || {})[playerKey()], ownCities().map((c) => c.id)),
+    // Sort city ids; unchanged when the feature is off
+    sortIds: (ids) => api.enabled() ? sortByOrder(ids, api.order()) : ids,
+    cities: ownCities,
+    save(order, enabled) {
+      if (!state.ctx) return false;
+      const orders = state.ctx.storage.get("orders", {}) || {};
+      orders[playerKey()] = mergeOrder(order, ownCities().map((c) => c.id));
+      state.ctx.storage.set("orders", orders);
+      state.ctx.storage.set("enabled", !!enabled);
+      return true;
+    },
+    // Names of the lists that were reordered on this page (for the debug console)
+    found: () => [...state.found],
+    apply: (root) => applyTo(root || document),
+    // ---- the editor (Cities tab of the options dialog) ----
+    editorHtml() {
+      if (!state.ctx) return '<div class="content" style="padding:10px;">The "City order" module is switched off (Modules tab).</div>';
+      const byId = Object.fromEntries(ownCities().map((c) => [c.id, c]));
+      const btn = (cls, img) => `<button type="button" class="tntCityOrderBtn ${cls}" style="cursor:pointer;border:none;width:17px;height:17px;background:url(/cdn/all/both/friends/${img}) no-repeat center 0;"></button>`;
+      const rows = api.order().map((id, i) => `<tr class="${i % 2 ? "alt" : ""}" draggable="true" data-city-id="${id}" style="cursor:move;"><td style="width:50px;">${btn("up", "button17_up.png")}${btn("down", "button17_down.png")}</td><td>${byId[id]?.name ?? id}</td><td>${byId[id]?.coords ?? ""}</td></tr>`).join("");
+      return `
+            <div class="tntBox tntWide">
+                <h3>City order</h3>
+                <div class="content"><table class="table01"><tbody>
+                    <tr><td style="width:60px;"><input id="tntCityOrderEnabled" type="checkbox" class="notifications checkbox"${api.enabled() ? ' checked="checked"' : ""} /></td><td colspan="2">Use my city order in TNT's tables and in the game's city lists</td></tr>
+                    <tr><td colspan="3" style="font-size:11px;color:#666;">Use the arrows or drag a city to a new place, then press Save.</td></tr>
+                </tbody><tbody id="tntCityOrderList">${rows}</tbody></table></div>
+            </div>`;
+    },
+    attachEditor() {
+      const list = document.getElementById("tntCityOrderList");
+      if (!list) return;
+      const realt = () => [...list.children].forEach((tr, i) => tr.classList.toggle("alt", i % 2 === 1));
+      list.addEventListener("click", (ev) => {
+        const b = ev.target.closest("button.tntCityOrderBtn");
+        if (!b) return;
+        const tr = b.closest("tr");
+        const ids = [...list.children].map((r) => r.getAttribute("data-city-id"));
+        const next = moveId(ids, tr.getAttribute("data-city-id"), b.classList.contains("up") ? -1 : 1);
+        const rowsById = Object.fromEntries([...list.children].map((r) => [r.getAttribute("data-city-id"), r]));
+        next.forEach((id) => list.appendChild(rowsById[id]));
+        realt();
+      });
+      let dragged = null;
+      list.addEventListener("dragstart", (ev) => {
+        dragged = ev.target.closest("tr");
+        try {
+          ev.dataTransfer.setData("text/plain", "city");
+        } catch {
+        }
+      });
+      list.addEventListener("dragover", (ev) => {
+        if (dragged) ev.preventDefault();
+      });
+      list.addEventListener("drop", (ev) => {
+        const target = ev.target.closest("tr");
+        if (!dragged || !target || target === dragged) return;
+        ev.preventDefault();
+        const before = [...list.children].indexOf(dragged) > [...list.children].indexOf(target);
+        list.insertBefore(dragged, before ? target : target.nextSibling);
+        dragged = null;
+        realt();
+      });
+    },
+    // Called by the options Save button
+    saveFromEditor() {
+      const list = document.getElementById("tntCityOrderList");
+      if (!list || !state.ctx) return;
+      api.save([...list.children].map((r) => r.getAttribute("data-city-id")), document.getElementById("tntCityOrderEnabled").checked);
+    }
+  };
+  function probeOf(el, cities) {
+    const attrs = ["selectvalue", "value", "id", "data-city-id", "data-cityid"].map((a) => el.getAttribute(a)).filter((v) => v != null);
+    const hrefs = [...el.querySelectorAll("a[href]")].slice(0, 6).map((a) => a.getAttribute("href"));
+    const texts = [];
+    if (el.tagName === "OPTION") texts.push(el.textContent);
+    for (const n of el.querySelectorAll("a, td, span, div, b")) if (!n.firstElementChild) texts.push(n.textContent);
+    if (!el.firstElementChild) texts.push(el.textContent);
+    return { attrs, hrefs, texts };
+  }
+  var describe = (p) => `${p.tagName.toLowerCase()}${p.id ? "#" + p.id : ""}${p.className && typeof p.className === "string" ? "." + p.className.trim().split(/\s+/).join(".") : ""}` + (p.closest("[id]") && p.closest("[id]") !== p ? " in #" + p.closest("[id]").id : "");
+  function reorderParent(parent, cities, order) {
+    const entries = [...parent.children].filter((e) => e.matches(ENTRY_TAGS));
+    if (entries.length < 2) return false;
+    const ids = entries.map((e) => matchCity(probeOf(e, cities), cities));
+    const plan = planList(ids, order);
+    if (!plan) return false;
+    const nodes = plan.slots.map((i) => entries[i]);
+    const classes = nodes.map((n) => SLOT_CLASSES.map((c) => n.classList.contains(c)));
+    const markers = nodes.map((n) => {
+      const m = document.createComment("tnt");
+      parent.insertBefore(m, n);
+      return m;
+    });
+    nodes.forEach((n) => parent.removeChild(n));
+    plan.sorted.forEach((srcIndex, k) => {
+      const node = entries[srcIndex];
+      SLOT_CLASSES.forEach((c, ci) => node.classList.toggle(c, classes[k][ci]));
+      parent.insertBefore(node, markers[k]);
+      parent.removeChild(markers[k]);
+    });
+    const d = describe(parent);
+    if (!state.found.has(d)) {
+      state.found.add(d);
+      tnt.core.debug.log(`[TNT] cityOrder: reordered list ${d}`, 2);
+    }
+    return true;
+  }
+  function applyTo(root) {
+    if (!api.enabled() || state.busy) return;
+    const cities = ownCities();
+    if (cities.length < 2) return;
+    const order = api.order();
+    const parents = /* @__PURE__ */ new Set();
+    const add = (el) => {
+      if (el.nodeType === 1 && el.matches(ENTRY_TAGS) && el.parentElement) parents.add(el.parentElement);
+    };
+    if (root === document) document.querySelectorAll(ENTRY_TAGS).forEach(add);
+    else if (root.nodeType === 1) {
+      add(root);
+      root.querySelectorAll(ENTRY_TAGS).forEach(add);
+    }
+    state.busy = true;
+    try {
+      for (const p of parents) {
+        if (p.closest('[id^="tnt"], .tnt_info_panel, #tntOptionsView')) continue;
+        try {
+          reorderParent(p, cities, order);
+        } catch (e) {
+          tnt.core.debug.warn(`[TNT] cityOrder list failed: ${e.message}`, 1);
+        }
+      }
+    } finally {
+      state.busy = false;
+    }
+  }
+  function startObserver() {
+    const pending = /* @__PURE__ */ new Set();
+    state.observer = new MutationObserver((muts) => {
+      if (state.busy) return;
+      for (const m of muts) m.addedNodes.forEach((n) => {
+        if (n.nodeType === 1) pending.add(n);
+      });
+      if (!pending.size || state.timer) return;
+      state.timer = setTimeout(() => {
+        state.timer = null;
+        const nodes = [...pending];
+        pending.clear();
+        nodes.forEach((n) => {
+          if (document.contains(n)) applyTo(n);
+        });
+      }, 120);
+    });
+    state.observer.observe(document.body, { childList: true, subtree: true });
+  }
+  var cityOrderModule = {
+    id: "cityOrder",
+    name: "City order",
+    description: "Your own order of cities in TNT tables and game lists (set it in the Cities tab)",
+    init(ctx) {
+      state.ctx = ctx;
+      tnt.cityOrder = api;
+      const run = () => {
+        try {
+          applyTo(document);
+        } catch (e) {
+          tnt.core.debug.warn(`[TNT] cityOrder failed: ${e.message}`, 1);
+        }
+      };
+      if (typeof document !== "undefined" && document.body) startObserver();
+      ctx.bus.on("ikariam:view.changed", run);
+      ctx.bus.on("ikariam:view.refreshed", run);
+      ctx.bus.on("ikariam:city.refreshed", run);
+      setTimeout(run, 500);
+    },
+    destroy() {
+      if (state.observer) state.observer.disconnect();
+      state.observer = null;
+      clearTimeout(state.timer);
+      state.timer = null;
+      state.ctx = null;
+      state.found.clear();
+      delete tnt.cityOrder;
+    }
+  };
+  tnt.core.modules.register(cityOrderModule);
+
   // src/modules/citySwitcher/citySwitcher.js
   tnt.citySwitcher = {
     isActive: false,
@@ -3268,6 +3787,7 @@
         $("#tnt_info_resources_content").html(resourceTable);
         const buildingTable = tnt.tableBuilder.buildTable("buildings");
         $("#tnt_info_buildings_content").html(buildingTable);
+        tnt.tableBuilder.fillMilitaryTables();
       }
     },
     restoreNormalVisualState() {
@@ -3277,6 +3797,7 @@
         $("#tnt_info_resources_content").html(resourceTable);
         const buildingTable = tnt.tableBuilder.buildTable("buildings");
         $("#tnt_info_buildings_content").html(buildingTable);
+        tnt.tableBuilder.fillMilitaryTables();
         tnt.tableBuilder.attachEventHandlers();
       }
     },
@@ -3648,24 +4169,24 @@
     function levelToPriority(level) {
       return LEVELS[normalizeLevel(level)] || LEVELS.info;
     }
-    function buildCollapsedHtml(state) {
-      const lastEntry = state.entries[state.entries.length - 1];
+    function buildCollapsedHtml(state2) {
+      const lastEntry = state2.entries[state2.entries.length - 1];
       const lastMessage = lastEntry ? `${lastEntry.emoji} ${lastEntry.message}` : "No logs yet";
       const truncated = lastMessage.length > 40 ? `${lastMessage.slice(0, 37)}...` : lastMessage;
       return `
             <span class="tnt_debug_summary">${tnt.debug.escapeHtml(truncated)}</span>
-            <span class="tnt_debug_counts">(${state.entries.length}) \u274C:${state.counts.error} \u26A0\uFE0F:${state.counts.warn} \u2139\uFE0F:${state.counts.info}</span>`;
+            <span class="tnt_debug_counts">(${state2.entries.length}) \u274C:${state2.counts.error} \u26A0\uFE0F:${state2.counts.warn} \u2139\uFE0F:${state2.counts.info}</span>`;
     }
-    function buildFilterButtons(state) {
-      const total = state.entries.length;
+    function buildFilterButtons(state2) {
+      const total = state2.entries.length;
       return ["all", "error", "warn", "info"].map((filterKey) => {
-        const active = state.filter === filterKey ? " active" : "";
-        const count = filterKey === "all" ? total : state.counts[filterKey];
+        const active = state2.filter === filterKey ? " active" : "";
+        const count = filterKey === "all" ? total : state2.counts[filterKey];
         return `<button class="tnt_debug_filter_btn${active}" data-filter="${filterKey}">${filterKey.toUpperCase()} (${count})</button>`;
       }).join("");
     }
-    function buildPanelHtml(state) {
-      const items = state.entries.filter((entry) => state.filter === "all" || entry.level === state.filter).map((entry) => {
+    function buildPanelHtml(state2) {
+      const items = state2.entries.filter((entry) => state2.filter === "all" || entry.level === state2.filter).map((entry) => {
         const cls = `tnt_debug_entry tnt_debug_entry_${entry.level}`;
         return `
                     <div class="${cls}" title="${tnt.debug.escapeHtml(entry.message)}" data-entry-id="${entry.id}">
@@ -3678,7 +4199,7 @@
             <div class="tnt_debug_title">TNT Debug Log</div>
             <div id="tntDebugList" class="tnt_debug_list">${items}</div>
             <div class="tnt_debug_footer">
-                <div class="tnt_debug_filters">${buildFilterButtons(state)}</div>
+                <div class="tnt_debug_filters">${buildFilterButtons(state2)}</div>
                 <div class="tnt_debug_panel_actions">
                     <button id="tntDebugClearPanel" class="tnt_debug_clear" title="Clear log">Clear</button>
                     <button id="tntDebugCopyPanel" class="tnt_debug_copy" title="Copy log">Copy</button>
@@ -4032,7 +4553,9 @@ body[data-tnt] .tntLvl:hover {
 
 /* TNT table styles with higher specificity - override Ikariam's .table01 styles */
 body[data-tnt] #tnt_info_resources #tnt_resources_table,
-body[data-tnt] #tnt_info_buildings_content #tnt_buildings_table {
+body[data-tnt] #tnt_info_buildings_content #tnt_buildings_table,
+body[data-tnt] #tnt_info_army_content #tnt_army_table,
+body[data-tnt] #tnt_info_navy_content #tnt_navy_table {
     border-collapse: collapse;
     font: 12px Arial, Helvetica, sans-serif;
     background-color: #fdf7dd !important;
@@ -4041,7 +4564,9 @@ body[data-tnt] #tnt_info_buildings_content #tnt_buildings_table {
 
 /* Category header cells - CLEAN and SIMPLE with no internal elements */
 body[data-tnt] #tnt_info_resources #tnt_resources_table th.tnt_category_header,
-body[data-tnt] #tnt_info_buildings_content #tnt_buildings_table th.tnt_category_header {
+body[data-tnt] #tnt_info_buildings_content #tnt_buildings_table th.tnt_category_header,
+body[data-tnt] #tnt_info_army_content #tnt_army_table th.tnt_category_header,
+body[data-tnt] #tnt_info_navy_content #tnt_navy_table th.tnt_category_header {
     height: 25px !important;
     max-height: 25px !important;
     min-height: 25px !important;
@@ -4061,12 +4586,13 @@ body[data-tnt] .tnt_external_controls {
     position: absolute;
     top: 2px;
     left: 2px;
-    width: 116px;
+    width: auto;
     height: 18px;
     z-index: 1000 !important;
     pointer-events: none !important;
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-start;
+    gap: 2px;
     align-items: center;
     padding: 0;
     box-sizing: border-box;
@@ -4081,9 +4607,16 @@ body[data-tnt] .tnt_left_buttons {
     flex-shrink: 0;
 }
 
-/* Right buttons container (Refresh, Toggle) */
+/* The minimize button sits in the row of buttons (the older stand-alone rule below positions it absolutely) */
+body[data-tnt] .tnt_external_controls .tnt_left_buttons .tnt_panel_minimize_btn {
+    position: relative !important;
+    left: auto !important;
+    top: auto !important;
+}
+
+/* Right buttons container (Refresh, one button per table) */
 body[data-tnt] .tnt_right_buttons {
-    margin-top: 5px;
+    margin-top: 0;
     display: flex;
     align-items: center;
     gap: 2px;
@@ -4094,7 +4627,8 @@ body[data-tnt] .tnt_right_buttons {
 
 /* Individual control buttons - perfectly sized and aligned */
 body[data-tnt] .tnt_left_buttons span,
-body[data-tnt] .tnt_right_buttons span {
+body[data-tnt] .tnt_right_buttons span,
+body[data-tnt] .tnt_view_buttons span {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -4121,7 +4655,8 @@ body[data-tnt] .tnt_right_buttons span {
 }
 
 body[data-tnt] .tnt_left_buttons span:hover,
-body[data-tnt] .tnt_right_buttons span:hover {
+body[data-tnt] .tnt_right_buttons span:hover,
+body[data-tnt] .tnt_view_buttons span:hover {
     background: linear-gradient(135deg, #F0E4B6 0%, #E6D3A3 50%, #D2B48C 100%);
     transform: translateY(-1px) scale(1.05);
     box-shadow: 0 3px 6px rgba(0, 0, 0, 0.4);
@@ -4129,7 +4664,8 @@ body[data-tnt] .tnt_right_buttons span:hover {
 }
 
 body[data-tnt] .tnt_left_buttons span:active,
-body[data-tnt] .tnt_right_buttons span:active {
+body[data-tnt] .tnt_right_buttons span:active,
+body[data-tnt] .tnt_view_buttons span:active {
     transform: translateY(0px) scale(1.02);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
@@ -4169,35 +4705,68 @@ body[data-tnt] .tnt_left_buttons .tnt_panel_minimize_btn.tnt_foreward:hover:afte
     border-left-color: #000;
 }
 
-/* Toggle button icon - three centered lines */
-body[data-tnt] .tnt_right_buttons .tnt_table_toggle_btn:after {
-    content: "";
-    display: block;
-    width: 8px;
-    height: 2px;
-    background: #333;
+/* The "City" header text stays vertically centered, left aligned (the button block floats right) */
+body[data-tnt] #tnt_info_resources tr.tnt_subcategory_header th:first-child,
+body[data-tnt] #tnt_info_resources tr.tnt_subcategory_header th:first-child div,
+body[data-tnt] #tnt_info_resources tr.tnt_subcategory_header th:first-child span {
+    text-align: left !important;
+}
+
+/* Indent the text by the width of a city's resource icon (18px) plus the space after it, so it starts above the city names */
+body[data-tnt] #tnt_info_resources tr.tnt_subcategory_header th:first-child div {
+    margin-left: 21px !important;
+    min-width: 99px !important;   /* 21px indent + 99px = the 120px the column had before */
+}
+
+/* The four table buttons: a 2x2 block floated right in the City cell (resources, buildings / army, navy) */
+body[data-tnt] .tnt_view_buttons {
     position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    box-shadow:
-        0 -3px 0 #333,
-        0 3px 0 #333;
-    border-radius: 1px;
+    z-index: 1000 !important;
+    pointer-events: none !important;
+    display: grid;
+    grid-template-columns: repeat(2, 19px);
+    grid-auto-rows: 19px;
+    gap: 2px;
+    justify-content: end;
+    align-content: center;
+    padding-right: 3px;
+    box-sizing: border-box;
 }
 
-body[data-tnt] .tnt_right_buttons .tnt_table_toggle_btn:hover:after {
-    background: #000;
-    box-shadow:
-        0 -3px 0 #000,
-        0 3px 0 #000;
+body[data-tnt] .tnt_view_buttons span {
+    height: 19px;
+    width: 19px;
+    min-height: 19px;
+    min-width: 19px;
+    max-height: 19px;
+    max-width: 19px;
 }
 
-body[data-tnt] .tnt_right_buttons .tnt_table_toggle_btn.active:after {
-    background: #006600;
-    box-shadow:
-        0 -3px 0 #006600,
-        0 3px 0 #006600;
+body[data-tnt] #tnt_info_resources.minimized .tnt_view_buttons {
+    display: none !important;
+}
+
+/* View buttons: one per table (resources, buildings, army, navy), the game's own small icons; the shown table is green */
+body[data-tnt] .tnt_view_buttons .tnt_view_btn:before {
+    content: "";
+    position: absolute;
+    top: 1px;
+    left: 1px;
+    right: 1px;
+    bottom: 1px;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+}
+
+body[data-tnt] .tnt_view_buttons .tnt_view_resources:before { background-image: url(/cdn/all/both/resources/icon_wood.png); }
+body[data-tnt] .tnt_view_buttons .tnt_view_buildings:before { background-image: url(/cdn/all/both/img/city/townhall_l.png); }
+body[data-tnt] .tnt_view_buttons .tnt_view_army:before { background-image: url(/cdn/all/both/layout/advisors/general.png); }
+body[data-tnt] .tnt_view_buttons .tnt_view_navy:before { background-image: url(/cdn/all/both/img/city/shipyard_l.png); }
+
+body[data-tnt] .tnt_view_buttons .tnt_view_btn.active {
+    border-color: #006600 !important;
+    box-shadow: 0 0 0 1px #006600, 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
 /* Refresh button icon - perfectly centered */
@@ -4341,7 +4910,9 @@ body[data-tnt] .tnt_progress_visited {
 
 /* Ensure progress indicators work with selected state */
 /* body[data-tnt] #tnt_info_resources .tnt_selected .tnt_progress_visited,
-body[data-tnt] #tnt_info_buildings_content .tnt_selected .tnt_progress_visited {
+body[data-tnt] #tnt_info_buildings_content .tnt_selected .tnt_progress_visited,
+body[data-tnt] #tnt_info_army_content .tnt_selected .tnt_progress_visited,
+body[data-tnt] #tnt_info_navy_content .tnt_selected .tnt_progress_visited {
     background-color: #90EE9050 !important;
     border-left: 2px solid #32CD32 !important;
 } */
@@ -4366,12 +4937,16 @@ body[data-tnt] .tnt_storage_min {
 }
 
 body[data-tnt] #tnt_info_resources .tnt_storage_min,
-body[data-tnt] #tnt_info_buildings_content .tnt_storage_min {
+body[data-tnt] #tnt_info_buildings_content .tnt_storage_min,
+body[data-tnt] #tnt_info_army_content .tnt_storage_min,
+body[data-tnt] #tnt_info_navy_content .tnt_storage_min {
     background-color: #ffaaaa !important;
 }
 
 body[data-tnt] #tnt_info_resources .tnt_selected .tnt_storage_min,
-body[data-tnt] #tnt_info_buildings_content .tnt_selected .tnt_storage_min {
+body[data-tnt] #tnt_info_buildings_content .tnt_selected .tnt_storage_min,
+body[data-tnt] #tnt_info_army_content .tnt_selected .tnt_storage_min,
+body[data-tnt] #tnt_info_navy_content .tnt_selected .tnt_storage_min {
     background-color: #ffaaaa !important;
 }
 
@@ -4386,30 +4961,40 @@ body[data-tnt] .tnt_category_spacer {
 
 /* Current city highlighting with 2px selection border matching theme */
 body[data-tnt] #tnt_info_resources .tnt_selected,
-body[data-tnt] #tnt_info_buildings_content .tnt_selected {
+body[data-tnt] #tnt_info_buildings_content .tnt_selected,
+body[data-tnt] #tnt_info_army_content .tnt_selected,
+body[data-tnt] #tnt_info_navy_content .tnt_selected {
     border: 2px solid #000000 !important;
 }
 
 body[data-tnt] #tnt_info_resources .tnt_selected td,
-body[data-tnt] #tnt_info_buildings_content .tnt_selected td {
+body[data-tnt] #tnt_info_buildings_content .tnt_selected td,
+body[data-tnt] #tnt_info_army_content .tnt_selected td,
+body[data-tnt] #tnt_info_navy_content .tnt_selected td {
     border-top: 2px solid #000000 !important;
     border-bottom: 2px solid #000000 !important;
     /* color: #000 !important; */
 }
 
 body[data-tnt] #tnt_info_resources .tnt_selected td:first-child,
-body[data-tnt] #tnt_info_buildings_content .tnt_selected td:first-child {
+body[data-tnt] #tnt_info_buildings_content .tnt_selected td:first-child,
+body[data-tnt] #tnt_info_army_content .tnt_selected td:first-child,
+body[data-tnt] #tnt_info_navy_content .tnt_selected td:first-child {
     border-left: 2px solid #000000 !important;
 }
 
 body[data-tnt] #tnt_info_resources .tnt_selected td:last-child,
-body[data-tnt] #tnt_info_buildings_content .tnt_selected td:last-child {
+body[data-tnt] #tnt_info_buildings_content .tnt_selected td:last-child,
+body[data-tnt] #tnt_info_army_content .tnt_selected td:last-child,
+body[data-tnt] #tnt_info_navy_content .tnt_selected td:last-child {
     border-right: 2px solid #000000 !important;
 }
 
 /* Make tradegood production more visible with dark grey text color */
 body[data-tnt] #tnt_info_resources .tnt_bold,
-body[data-tnt] #tnt_info_buildings_content .tnt_bold {
+body[data-tnt] #tnt_info_buildings_content .tnt_bold,
+body[data-tnt] #tnt_info_army_content .tnt_bold,
+body[data-tnt] #tnt_info_navy_content .tnt_bold {
     color: #333333 !important;
     font-weight: bold !important;
 }
@@ -4423,6 +5008,12 @@ body[data-tnt] .tnt_resource_icon {
 
 body[data-tnt] .tnt_building_icon {
     width: 36px !important;
+    height: 32px !important;
+}
+
+/* Unit and ship icons of the Army and Navy tables: same height as the building icons, width follows the picture's own aspect ratio */
+body[data-tnt] .tnt_unit_icon {
+    width: auto !important;
     height: 32px !important;
 }
 
@@ -4464,17 +5055,23 @@ body[data-tnt] #tnt_info_resources .tnt_city {
     text-align: left !important;
 }
 
-body[data-tnt] #tnt_info_buildings_content .tnt_city {
+body[data-tnt] #tnt_info_buildings_content .tnt_city,
+body[data-tnt] #tnt_info_army_content .tnt_city,
+body[data-tnt] #tnt_info_navy_content .tnt_city {
     text-align: left !important;
 }
 
-body[data-tnt] #tnt_info_buildings_content .tnt_building_level {
+body[data-tnt] #tnt_info_buildings_content .tnt_building_level,
+body[data-tnt] #tnt_info_army_content .tnt_building_level,
+body[data-tnt] #tnt_info_navy_content .tnt_building_level {
     text-align: center !important;
 }
 
 /* Override Ikariam's container table styles specifically for our TNT tables */
 body[data-tnt] #container body #tnt_info_resources #tnt_resources_table,
-body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table {
+body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table,
+body[data-tnt] #container body #tnt_info_army_content #tnt_army_table,
+body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table {
     border: none !important;
     margin: 0px !important;
     background-color: #fdf7dd !important;
@@ -4484,7 +5081,9 @@ body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table 
 }
 
 body[data-tnt] #container body #tnt_info_resources #tnt_resources_table td,
-body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table td {
+body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table td,
+body[data-tnt] #container body #tnt_info_army_content #tnt_army_table td,
+body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table td {
     text-align: center !important;
     vertical-align: middle !important;
     padding: 4px !important;
@@ -4492,7 +5091,9 @@ body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table 
 }
 
 body[data-tnt] #container body #tnt_info_resources #tnt_resources_table th,
-body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table th {
+body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table th,
+body[data-tnt] #container body #tnt_info_army_content #tnt_army_table th,
+body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
     background-color: #faeac6 !important;
     text-align: center !important;
     height: auto !important;
@@ -4505,19 +5106,41 @@ body[data-tnt] #container body #tnt_info_buildings_content #tnt_buildings_table 
     text-decoration: none;
 }
 
-body[data-tnt] #tntOptions {
-    position: absolute;
-    top: 40px;
-    left: 380px;
-    width: 620px;
-    border: 1px #755931 solid;
-    border-top: none;
-    background-color: #FEE8C3;
-    padding: 10px 10px 0px 10px;
+#tntOptionsView .centerButton { text-align: center; }
+#tntOptionsView .table01 th { text-align: left; }
+/* Sections flow into two columns; the pane is inset to line up with the tab strip */
+#tntOptionsView .tntMulti { column-count: 2; column-gap: 6px; margin-top: 4px; }
+#tntOptionsView .tntPane { margin: 0 15px 0 3px; }
+#tntOptionsView .tntMulti > .tntBox { break-inside: avoid; }
+#tntOptionsView .tntWide { column-span: all; }
+#tntOptionsView #tntLayoutControls input.button { display: block; margin: 2px 0; }
+#tntOptionsView td.tntOpt { text-align: left; }
+#tntOptionsView .tntBox { margin: 0 0 4px 0; border: 1px solid #D9A55B; background: #FDF7DD; }
+#tntOptionsView .tntBox > h3 {
+    margin: 0; padding: 2px 8px; font-size: 11px; line-height: 16px; font-weight: bold; text-align: center; color: #542C0F;
+    background: linear-gradient(#FBEBC0, #E7BF7B); border-bottom: 1px solid #D9A55B;
+    cursor: pointer; user-select: none;
 }
-
-body[data-tnt] #tntOptions legend {
-    font-weight: bold;
+#tntOptionsView .tntBox > h3::before { content: "\\25BE  "; }
+#tntOptionsView .tntBox > h3.tntCollapsed { border-bottom: none; }
+#tntOptionsView .tntBox > h3.tntCollapsed::before { content: "\\25B8  "; }
+#tntOptionsView .tntBox .table01 { width: 100%; margin: 0; }
+#tntOptionsView .tntBox .table01 td { padding: 1px 6px; line-height: 18px; height: auto; }
+#tntOptionsView .tntBox .table01 td:first-child { width: 1% !important; white-space: nowrap; }
+#tntOptionsView .tntBox .table01 td.tntOpt { padding-left: 2px; }
+#tntOptionsView .tntBox .table01 .checkbox, #tntOptionsView .tntBox .table01 .checkbox + * { vertical-align: middle; }
+#tntOptionsView .buildingDescription { display: none; }
+#tntOptionsView ul.tabmenu { margin-top: 0; }
+#tntOptionsView .centerButton input.button { margin: 0; }
+#tntOptionsView .tntHelp {
+    position: relative; display: inline-block; width: 14px; height: 14px; line-height: 14px;
+    text-align: center; font-size: 10px; font-weight: bold; color: #542C0F;
+    border: 1px solid #8B6B3D; border-radius: 50%; background: #F8E7B3; cursor: help; margin-left: 4px;
+}
+#tntOptionsView .tntHelp:hover::after {
+    content: attr(data-tip); position: absolute; left: -90px; top: 18px; z-index: 100000;
+    width: 200px; padding: 5px 7px; white-space: normal; text-align: left; font-weight: normal; font-size: 11px;
+    color: #542C0F; background: #FDF7DD; border: 1px solid #8B6B3D; box-shadow: 1px 2px 4px rgba(0,0,0,.35);
 }
 
 body[data-tnt] .tntHide,

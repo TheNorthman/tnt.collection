@@ -6,7 +6,7 @@ globalThis.location = { hostname: 's1-xx.ikariam.gameforge.com' };
 globalThis.ikariam = {};
 globalThis.__body = 'city';
 const extend = (deep, t, ...src) => Object.assign(t, ...src.map(x => JSON.parse(JSON.stringify(x))));
-globalThis.$ = Object.assign((sel) => (sel === 'body' ? { attr: () => globalThis.__body } : { length: 0 }), { extend });
+globalThis.$ = Object.assign((sel) => (sel === 'body' ? { attr: () => globalThis.__body } : { length: 0 }), { extend, each: (o, f) => Object.entries(o).forEach(([k, v]) => f(k, v)) });
 const { tnt } = await import('../../src/core/tnt.js');
 await import('../../src/core/bus.js'); await import('../../src/core/store.js');
 tnt.core.debug = { log() {}, warn() {}, error() {} };
@@ -123,4 +123,25 @@ test('military columns: units and ships come from the troops reply, an unseen ci
   tnt.dataCollector.update();
   assert.equal(tnt.data.storage.city[1].militaryUnits, 18);
   assert.equal(tnt.data.storage.city[1].navy, 1);
+});
+
+const troopTable = (kind, codes, cells) => `<table class="table01 center militaryList fixed"><tr class="title_img_row"><th></th>`
+  + codes.map(c => `<th><div class="${kind} ${c}"></div></th>`).join('') + `</tr><tr class="count"><td>Me</td>` + cells.map(c => `<td>${c} </td>`).join('') + `</tr></table>`;
+const troopsHtml = `<div id="tabUnits"><div class="contentBox01h">${troopTable('army', ['s315', 's301'], ['4', '14'])}</div></div>`
+  + `<div id="tabShips"><div class="contentBox01h">${troopTable('fleet', ['s211', 's210'], ['-', '1'])}</div></div>`;
+
+test('per unit counts: stored per city from the troops reply, kept when unseen, summed in totals, totals summed', () => {
+  observe([['updateGlobalData', { headerData: header(1, 300), backgroundData: bg(1) }], ['changeView', ['city', '', []]]]);
+  tnt.dataCollector.update();
+  assert.equal(tnt.data.storage.city[1].army, null);
+  observe([['updateGlobalData', { headerData: header(1, 300) }], ['changeView', ['cityMilitary', troopsHtml, []]],
+    ['updateTemplateData', { js_GarrisonLand: { text: 18 }, js_GarrisonSea: { text: 1 } }]]);
+  tnt.dataCollector.update();
+  assert.deepEqual(tnt.data.storage.city[1].army, { s315: 4, s301: 14 });
+  assert.deepEqual(tnt.data.storage.city[1].fleet, { s211: 0, s210: 1 });
+  // a later reply without the troops keeps the stored counts
+  observe([['updateGlobalData', { headerData: header(1, 310), backgroundData: bg(1) }]]);
+  tnt.dataCollector.update();
+  assert.deepEqual(tnt.data.storage.city[1].army, { s315: 4, s301: 14 });
+  assert.deepEqual(tnt.dataCollector.calculateTotals().army, { s315: 4, s301: 14 });
 });

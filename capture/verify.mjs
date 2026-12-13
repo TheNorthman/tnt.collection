@@ -74,6 +74,12 @@ export const summaryInPage = () => {
                 const c = id ? stored[id] : null;
                 return { cityId: id, ownIds: o.ownCityIds(), observedBuildings: d && d.buildings ? d.buildings.length : 0, storedBuildingTypes: c ? Object.keys(c.buildings || {}).filter(k => (c.buildings[k] || []).length).length : 0, listMismatch: mismatched, constructionEnd: c ? c.constructionEnd ?? null : null, isCapital: c ? c.isCapital ?? null : null };
             } catch (e) { return { error: String(e.message) }; } })(),
+            troops: (() => { try {
+                tnt.dataCollector.update();
+                const sum = (o) => Object.values(o || {}).reduce((x, y) => x + y, 0);
+                const cities = Object.entries(tnt.data.storage.city || {}).map(([id, c]) => ({ id, units: c.militaryUnits ?? null, ships: c.navy ?? null, army: c.army ?? null, fleet: c.fleet ?? null, armySum: c.army ? sum(c.army) : null, fleetSum: c.fleet ? sum(c.fleet) : null }));
+                return { cities, armyTable: tnt.tableBuilder.buildTable('army').includes('id="tnt_army_table"'), navyTable: tnt.tableBuilder.buildTable('navy').includes('id="tnt_navy_table"'), totals: tnt.dataCollector.calculateTotals() };
+            } catch (e) { return { error: String(e.message) }; } })(),
             modules: (() => { try { return tnt.core.modules.list(); } catch (e) { return { error: String(e.message) }; } })(),
             probes: (globalThis.__tntProbes || []).splice(0),
             storage: (() => { try { const keys = Object.keys(localStorage).filter(k => k.startsWith('tnt')).sort(); const shape = tnt.core.store.loadLegacyShape(); const sizes = Object.fromEntries(keys.map(k => [k, localStorage.getItem(k).length])); return { keys, sizes, assembledCityIds: shape ? Object.keys(shape.city) : null, inMemoryCityIds: Object.keys(tnt.data.storage.city), settingsKeys: Object.keys(tnt.data.storage.settings).length, version: shape && shape.version }; } catch (e) { return { error: String(e.message) }; } })(),
@@ -100,12 +106,64 @@ export function digest(sum) {
         add('reply sync: stored city names/coords equal the dropdown list', !r.error && r.listMismatch.length === 0, r.error || (r.listMismatch.length ? `mismatch ${r.listMismatch}` : ''));
         add('reply sync: current city is filed as own', !r.error && r.ownIds.includes(Number(r.cityId)), r.error || `own ids ${r.ownIds}`);
     }
+    if (sum.troops) {
+        const t = sum.troops;
+        if (t.error) add('troops: per unit counts', false, t.error);
+        else {
+            const seen = t.cities.filter(c => c.army || c.fleet);
+            // informational until a city's troops tab was opened; once seen, the per unit counts must add up to the totals
+            add(`troops: per unit counts stored for ${seen.length} of ${t.cities.length} cities (open the troops tab per city)`, true, '');
+            const bad = seen.filter(c => (c.army && c.units !== null && c.armySum !== c.units) || (c.fleet && c.ships !== null && c.fleetSum !== c.ships)).map(c => c.id);
+            if (seen.length) add('troops: per unit counts add up to the garrison totals', bad.length === 0, bad.length ? `mismatch in ${bad}` : '');
+            add('troops: Army and Navy tables are built', t.armyTable && t.navyTable);
+        }
+    }
     add('events seen', (sum.events || []).length > 0, `${(sum.events || []).length} events`);
     return checks;
 }
 
 // Town Hall entries stored for the current own city (what the overview table reads). 0 means the table would show "-".
 const storedTownHall = () => { try { tnt.dataCollector.update(); const c = tnt.data.storage.city[tnt.get.city.id()]; return { id: tnt.get.city.id(), body: document.body.id, townHall: ((c && c.buildings && c.buildings.townHall) || []).length }; } catch (e) { return { error: String(e.message) }; } };
+
+// Hands-off troops check (--troops): switches to each own city with the game's own city change, opens that city's
+// "Troops in the town" view (units tab; the reply carries the ships tab too) and then checks the per unit counts.
+export async function troopsScenario(context, settleSeconds) {
+    const checks = [];
+    const add = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
+    const page = (await waitForGame(context, 60)) || (await gamePage(context));
+    const pause = Math.max(settleSeconds, 6) * 1000;
+    const ids = await page.evaluate(() => (tnt.ikariam.get.city.list() || []).filter(c => c.own).map(c => c.id)).catch(() => []);
+    add('troops scenario: own cities found', ids.length > 0, `ids ${ids}`);
+    for (const id of ids) {
+        await page.evaluate((cityId) => { tnt.ikariam.do.city.switchTo(cityId); }, id).catch(() => {});
+        await new Promise((r) => setTimeout(r, pause));
+        await page.evaluate((cityId) => { ajaxHandlerCall(`?view=cityMilitary&activeTab=tabUnits&cityId=${cityId}`); }, id).catch(() => {});
+        await new Promise((r) => setTimeout(r, pause));
+    }
+    const sum = await page.evaluate(summaryInPage).catch((e) => ({ error: String(e.message) }));
+    const t = sum && sum.troops;
+    if (!t || t.error) { add('troops scenario: summary', false, (t && t.error) || (sum && sum.error) || 'no troops section'); return checks; }
+    const seen = t.cities.filter((c) => c.army && c.fleet).map((c) => c.id);
+    add('troops scenario: every own city has per unit counts', ids.every((id) => seen.includes(String(id))), `seen ${seen}, expected ${ids}`);
+    add('troops scenario: totals are stored per city', t.cities.every((c) => !seen.includes(c.id) || (c.units !== null && c.ships !== null)), JSON.stringify(t.cities.map((c) => [c.id, c.units, c.ships])));
+    const bad = t.cities.filter((c) => (c.army && c.units !== null && c.armySum !== c.units) || (c.fleet && c.ships !== null && c.fleetSum !== c.ships)).map((c) => c.id);
+    add('troops scenario: per unit counts add up to the garrison totals', bad.length === 0, bad.length ? `mismatch in ${bad}` : t.cities.map((c) => `${c.id}:${c.armySum}/${c.fleetSum}`).join(' '));
+    add('troops scenario: Army and Navy tables are built', t.armyTable && t.navyTable);
+    // picture of the table for a look by eye (git-ignored with the other fixtures): back to the plain city view, panel opened
+    try {
+        const base = new URL(page.url()); base.search = '?view=city';
+        try { await page.goto(base.href, { waitUntil: 'domcontentloaded' }); } catch { /* reload while navigating */ }
+        await new Promise((r) => setTimeout(r, pause + 4000));
+        const live = (await waitForGame(context, 60)) || page;
+        await live.evaluate(() => { tnt.dataCollector.show(); const p = $('#tnt_info_resources'); p.show(); $('#tnt_info_resources_content, #tnt_info_buildings_content, #tnt_info_navy_content').hide(); $('#tnt_info_army_content').show(); });
+        await new Promise((r) => setTimeout(r, 1500));
+        const el = await live.$('#tnt_army_table');
+        const box = el ? await el.boundingBox() : null;
+        if (el && box && box.width > 0) { const file = path.join(captureDir, 'fixtures', 'troops-table.png'); await el.screenshot({ path: file }); add('troops scenario: screenshot saved', true, `${Math.round(box.width)}x${Math.round(box.height)} ${file}`); }
+        else add('troops scenario: screenshot saved', false, el ? 'table has no size (hidden?)' : 'table not found');
+    } catch (e) { add('troops scenario: screenshot saved', false, String(e.message)); }
+    return checks;
+}
 
 // Regression: leaving city view for island view must not wipe the stored buildings of the city that was active.
 export async function islandScenario(context, settleSeconds) {
@@ -164,6 +222,7 @@ async function main() {
             console.log(JSON.stringify(sum, null, 1));
             const checks = digest(sum);
             if (opts.island) checks.push(...await islandScenario(context, opts.settle));
+            if (opts.troops) checks.push(...(await troopsScenario(context, opts.settle)));
             for (const c of checks) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.detail ? ' (' + c.detail + ')' : ''}`);
             const failed = checks.filter(c => !c.ok).length;
             console.log(failed ? `VERIFY FAILED: ${failed} of ${checks.length} checks` : `VERIFY OK: ${checks.length} checks`);

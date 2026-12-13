@@ -67,6 +67,9 @@ tnt.dataCollector = {
         const garrison = tnt.ikariam.get.military.city(currentCityId);
         const militaryUnits = garrison?.units ?? null;
         const navy = garrison?.ships ?? null;
+        // Per unit type counts ({ s303: 4, ... }, from the same reply); an older stored record or an unseen city stays as it was.
+        const army = garrison?.army ?? null;
+        const fleet = garrison?.fleet ?? null;
 
         // Step 5a: resources, production and the name come from the Ikariam module's getters (verified equal to the old
         // live reads in a real game). Each value falls back to the old read when the getter has nothing (null).
@@ -101,6 +104,8 @@ tnt.dataCollector = {
             tradegoodProduction: pick(prod?.tradegood, () => tnt.get.city.production.tradegood()),
             militaryUnits: militaryUnits !== null ? militaryUnits : (prev.militaryUnits ?? null),
             navy: navy !== null ? navy : (prev.navy ?? null),
+            army: army !== null ? army : (prev.army ?? null),
+            fleet: fleet !== null ? fleet : (prev.fleet ?? null),
             lastUpdate: Date.now(),
             isOwn: true
         };
@@ -215,6 +220,7 @@ tnt.dataCollector = {
             // Build and display the buildings table
             const buildingTable = tnt.tableBuilder.buildTable('buildings');
             $('#tnt_info_buildings_content').html(buildingTable);
+            tnt.tableBuilder.fillMilitaryTables();
 
             // Create external controls (buttons) and attach event handlers
             this.createExternalControls();
@@ -231,14 +237,26 @@ tnt.dataCollector = {
             const $leftButtons = $('<div class="tnt_left_buttons"></div>');
             $leftButtons.append('<span class="tnt_panel_minimize_btn tnt_back" title="Minimize/Maximize panel"></span>');
 
-            // Right side buttons (Refresh, Toggle)
+            // Right side buttons (Refresh = city switcher)
             const $rightButtons = $('<div class="tnt_right_buttons"></div>');
             $rightButtons.append('<span class="tnt_refresh_btn" title="Refresh all cities"></span>');
-            $rightButtons.append('<span class="tnt_table_toggle_btn" title="Show buildings/resources"></span>');
+
+            // One button per table, in this order: resources, buildings (first line), army, navy (second line).
+            // They sit in the table's "City" cell (placed by tnt.events.alignControls), not in the corner with the other two.
+            const $viewButtons = $('<div class="tnt_view_buttons"></div>');
+            [['resources', 'Show resources'], ['buildings', 'Show buildings'], ['army', 'Show army'], ['navy', 'Show navy']].forEach(([view, title]) => {
+                $viewButtons.append(`<span class="tnt_view_btn tnt_view_${view}" data-view="${view}" title="${title}"></span>`);
+            });
 
             $externalControls.append($leftButtons);
             $externalControls.append($rightButtons);
-            $('#tnt_info_resources').prepend($externalControls);
+            $('#tnt_info_resources').prepend($viewButtons).prepend($externalControls);
+
+            // Restore the minimized state from the last page (saved by the minimize button)
+            if (tnt.settings.get('panelMinimized', false)) {
+                $('#tnt_info_resources').addClass('minimized');
+                $leftButtons.find('.tnt_panel_minimize_btn').removeClass('tnt_back').addClass('tnt_foreward');
+            }
 
             // Attach event handlers for the new buttons
             tnt.events.attachButtonEvents();
@@ -256,7 +274,9 @@ tnt.dataCollector = {
             crystal: 0,
             sulfur: 0,
             militaryUnits: null,
-            navy: null
+            navy: null,
+            army: {},
+            fleet: {}
         };
 
         $.each(tnt.data.storage.city, function (cityID, cityData) {
@@ -275,6 +295,9 @@ tnt.dataCollector = {
                 if (total.navy === null) total.navy = 0;
                 total.navy += cityData.navy;
             }
+            ['army', 'fleet'].forEach(kind => {
+                Object.entries(cityData[kind] || {}).forEach(([code, n]) => { total[kind][code] = (total[kind][code] || 0) + (parseInt(n) || 0); });
+            });
         });
 
         return total;
@@ -372,7 +395,9 @@ tnt.dataCollector = {
             }
         });
         var order = { 2: 0, 1: 1, 3: 2, 4: 3 };
-        return Object.keys(list).sort((a, b) => order[list[a]] - order[list[b]]);
+        const byTradegood = Object.keys(list).sort((a, b) => order[list[a]] - order[list[b]]);
+        // The user's own city order (cityOrder module) wins when it is switched on
+        return tnt.cityOrder ? tnt.cityOrder.sortIds(byTradegood) : byTradegood;
     },
 
     checkMinMax(city, resource) {

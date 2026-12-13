@@ -1,5 +1,6 @@
 import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
+import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { applyGroupOrder, moveGroup, sortColumnsByGroup } from './groupOrder.js';
 
 const RESOURCE_GROUPS = ['cityInfo', 'resources', 'military', 'mines'];
@@ -12,6 +13,8 @@ tnt.tableBuilder = {
             return this.buildResourceTable();
         } else if (type === 'buildings') {
             return this.buildBuildingTable();
+        } else if (type === 'army' || type === 'navy') {
+            return this.buildMilitaryTable(type);
         }
         return '';
     },
@@ -286,6 +289,63 @@ tnt.tableBuilder = {
         return html;
     },
 
+    // Army / Navy tables: one row per city, one column per unit or ship type (icon in the header), a Total row.
+    // Counts come from the "Troops in the town" reply; "-" means none or not seen yet.
+    buildMilitaryTable(type) {
+        const settings = tnt.settings.getResourceDisplaySettings();
+        if (type === 'army' ? !settings.showArmy : !settings.showFleet) return '';
+        const kind = type === 'army' ? 'army' : 'fleet';
+        const defs = kind === 'army' ? TNT_ARMY_UNITS : TNT_FLEET_UNITS;
+        const cities = tnt.data.storage.city || {};
+        const sortedCityIds = tnt.dataCollector.sortCities();
+        const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+        if (sortedCityIds.length === 0) return '<div>No city data available</div>';
+        const th = 'padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;';
+        const label = kind === 'army' ? 'Army' : 'Navy';
+        let html = `<table id="tnt_${type}_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>`;
+        html += '<tr class="tnt_category_header"><th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th>';
+        html += `<th colspan="${defs.length + 1}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th></tr>`;
+        html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">City</div></th>';
+        defs.forEach(u => {
+            html += `<th class="tnt_center" title="${u.name}" style="${th}">`
+                + (u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" title="${u.name}" alt="${u.name}" src="${u.icon}">` : `<span title="${u.name}">${u.name.slice(0, 2)}</span>`) + '</th>';
+        });
+        html += `<th class="tnt_center" title="All ${label.toLowerCase()} units" style="${th}">&Sigma;</th></tr>`;
+        const num = (n) => (n ? n.toLocaleString() : '-');
+        const totals = tnt.dataCollector.calculateTotals()[kind];
+        sortedCityIds.forEach(cityId => {
+            const city = cities[cityId];
+            if (!city) return;
+            const isCurrentCity = (cityId == currentCityId);
+            const progressClass = this.getProgressClass(cityId, isCurrentCity, city.hasConstruction, tnt.citySwitcher.isActive && tnt.citySwitcher.visitedCities.includes(cityId));
+            html += `<tr data-city-id="${cityId}"${isCurrentCity ? ' class="tnt_selected"' : ''}>`;
+            html += `<td class="tnt_city tnt_left${progressClass}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${tnt.dataCollector.getIcon(city.producedTradegood)} ${tnt.get.city.name(cityId)}</a></td>`;
+            const known = city[kind] !== null && city[kind] !== undefined;
+            let sum = 0;
+            defs.forEach(u => {
+                const n = known ? (city[kind][u.code] || 0) : 0;
+                sum += n;
+                html += `<td class="tnt_unit tnt_${kind}_${u.key}" title="${u.name}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${known ? num(n) : '-'}</td>`;
+            });
+            html += `<td class="tnt_unit tnt_${kind}_sum" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num(sum) : '-'}</td></tr>`;
+        });
+        html += '<tr><td class="tnt_total" style="padding:4px;text-align:left;border:1px solid #000;background-color:#faeac6;font-weight:bold;">Total</td>';
+        let all = 0;
+        defs.forEach(u => {
+            const n = totals[u.code] || 0; all += n;
+            html += `<td class="tnt_total" title="${u.name}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num(n)}</td>`;
+        });
+        html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num(all)}</td></tr></tbody></table>`;
+        return html;
+    },
+
+    // Fill the Army and Navy panels next to the resources and buildings tables (an empty string when switched off).
+    fillMilitaryTables() {
+        $('#tnt_info_army_content').html(this.buildTable('army'));
+        $('#tnt_info_navy_content').html(this.buildTable('navy'));
+        if (tnt.events && tnt.events.syncViewButtons) tnt.events.syncViewButtons();
+    },
+
     buildBuildingTable() {
         const cities = tnt.data.storage.city || {};
         const sortedCityIds = tnt.dataCollector.sortCities();
@@ -423,7 +483,8 @@ tnt.tableBuilder = {
         });
 
         const maxedLvl = tnt.settings.getMaxedLvl(buildingType);
-        if (maxedLvl && levelSum >= maxedLvl * buildingArray.length) {
+        // Upgrading (brown) wins over max level (green): a maxed building that is being upgraded stays brown
+        if (maxedLvl && !hasConstruction && levelSum >= maxedLvl * buildingArray.length) {
             tdClass += " tnt_building_maxed";
         }
         if (upgradable) tdClass += " green";

@@ -4,37 +4,91 @@ import { tnt } from '../../core/tnt.js';
 // Event module - handles all event bindings and interactions
 tnt.events.attachButtonEvents = function () {
         // Attach event handlers for minimize/maximize
+        // The button class is the truth: tnt_foreward = minimized (even while hover-expanded), tnt_back = maximized.
         $('.tnt_panel_minimize_btn').off('click').on('click', function () {
             const $panel = $('#tnt_info_resources');
             const $btn = $(this);
+            clearTimeout(tnt.events._hoverTimer);
 
-            if ($panel.hasClass('minimized')) {
+            if ($btn.hasClass('tnt_foreward')) {
                 $panel.removeClass('minimized');
                 $btn.removeClass('tnt_foreward').addClass('tnt_back');
             } else {
                 $panel.addClass('minimized');
                 $btn.removeClass('tnt_back').addClass('tnt_foreward');
             }
+            tnt.settings.set('panelMinimized', $btn.hasClass('tnt_foreward'));
+            tnt.events.alignControls();
         });
 
-        // Attach event handlers for toggle between resources and buildings
-        $('.tnt_table_toggle_btn').off('click').on('click', function () {
-            const $resourceContent = $('#tnt_info_resources_content');
-            const $buildingContent = $('#tnt_info_buildings_content');
-
-            if ($resourceContent.is(':visible')) {
-                $resourceContent.hide();
-                $buildingContent.show();
-                $(this).addClass('active');
-            } else {
-                $buildingContent.hide();
-                $resourceContent.show();
-                $(this).removeClass('active');
-            }
+        // Minimized: hovering a City cell (first column of any of the four tables) expands the whole panel until the
+        // mouse has left the panel (and its buttons) altogether.
+        const isMin = () => $('.tnt_panel_minimize_btn').first().hasClass('tnt_foreward');
+        // native matches(':hover'): the bundled jQuery 1.12 (Sizzle) does not know :hover and throws
+        const inside = () => $('#tnt_info_resources, .tnt_external_controls, .tnt_view_buttons').toArray().some(el => el.matches(':hover'));
+        $(document).off('mouseover.tntHover').on('mouseover.tntHover', '#tnt_info_resources table td:first-child, #tnt_info_resources table th:first-child', function () {
+            if (!isMin()) return;
+            clearTimeout(tnt.events._hoverTimer);
+            $('#tnt_info_resources').removeClass('minimized');
+            tnt.events.alignControls();
         });
+        $(document).off('mouseleave.tntHover').on('mouseleave.tntHover', '#tnt_info_resources, .tnt_external_controls, .tnt_view_buttons', function () {
+            if (!isMin()) return;
+            clearTimeout(tnt.events._hoverTimer);
+            tnt.events._hoverTimer = setTimeout(function () {
+                if (!isMin() || inside()) return; // still inside (moved between table and buttons)
+                $('#tnt_info_resources').addClass('minimized');
+                tnt.events.alignControls();
+            }, 250);
+        });
+
+        // One button per table: resources, buildings, army, navy
+        $('.tnt_view_btn').off('click').on('click', function () {
+            tnt.events.showView($(this).data('view'));
+        });
+        tnt.events.syncViewButtons();
 
         // Attach event handlers for refresh button. citySwitcher.start() will handle the refresh logic
         $('.tnt_refresh_btn').off('click').on('click', function () {
             tnt.citySwitcher.start();
         });
     };
+
+// Show one of the tables (resources, buildings, army, navy) and mark its button.
+tnt.events.showView = function (view) {
+    ['resources', 'buildings', 'army', 'navy'].forEach(v => $(`#tnt_info_${v}_content`).toggle(v === view));
+    tnt.events.syncViewButtons();
+};
+
+// Mark the button of the visible table; a table that is switched off (empty panel) loses its button.
+tnt.events.syncViewButtons = function () {
+    const views = ['resources', 'buildings', 'army', 'navy'];
+    // own display value, not :visible: a minimized panel hides every table but the chosen one must stay chosen
+    let current = views.find(v => $(`#tnt_info_${v}_content`).css('display') !== 'none') || 'resources';
+    if ($(`#tnt_info_${current}_content`).html() === '') { current = 'resources'; tnt.events.showViewQuiet(current); }
+    views.forEach(v => {
+        const empty = v !== 'resources' && $(`#tnt_info_${v}_content`).html() === '';
+        $(`.tnt_view_${v}`).toggle(!empty).toggleClass('active', v === current);
+    });
+    tnt.events.alignControls();
+};
+
+// Minimize and city switcher live in the corner cell: put that button row on the same top and height as the table's first
+// (category) row so it is centered vertically. The four table buttons go into the "City" cell of the second row, floated right.
+tnt.events.alignControls = function () {
+    const $controls = $('.tnt_external_controls');
+    const $views = $('.tnt_view_buttons');
+    const $table = $('#tnt_info_resources table:visible').first();
+    if (!$controls.length || !$table.length) return;
+    const parent = $controls.offsetParent().offset() || { top: 0, left: 0 };
+    const $row = $table.find('tr.tnt_category_header').first();
+    if ($row.outerHeight() > 0) $controls.css({ top: `${$row.offset().top - parent.top}px`, height: `${$row.outerHeight()}px` });
+    const $city = $table.find('tr.tnt_subcategory_header th').first();
+    if ($views.length && $city.outerHeight() > 0) {
+        $views.css({ top: `${$city.offset().top - parent.top}px`, left: `${$city.offset().left - parent.left}px`, width: `${$city.outerWidth()}px`, height: `${$city.outerHeight()}px` });
+    }
+};
+
+tnt.events.showViewQuiet = function (view) {
+    ['resources', 'buildings', 'army', 'navy'].forEach(v => $(`#tnt_info_${v}_content`).toggle(v === view));
+};
