@@ -46,7 +46,9 @@ Confirmed in the real game by Ronny, 2026-12-14 (dev.13). Status: **proven**.
 
 ## Opening a mine screen from the Mines table
 
-Status: **unproven call** (built in dev.16, not yet confirmed in the real game). A click on a Wood or Luxury cell in the Mines columns opens the Saw Mill (view `resource`) or the luxury mine (view `tradegood`) of that city's island, using the call the island view's own mine link is believed to make: `?view=<resource|tradegood>&type=<same>&islandId=<id>&cityId=<city>` (the mine screen's hidden form carries `cityId`, `islandId`, `type`). The mine screen shows the current city's workers, so another city is switched to first, with the same pending-request mechanism as the building dialog (sessionStorage `tnt:pendingBuildingOpen`, 30 s, used once; reload and in-place paths). Window layout parameters may be needed when no dialog is open (as for buildings); if the plain call does nothing, record a real click on the island's Saw Mill link to get the exact call.
+Status: **page URL seen in the real game, 2026-12-14** (Ronny's screenshot); TNT's click built in dev.20, to be confirmed. A mine screen is a dialog **over the island view**, not over the city view. Clicking the Saw Mill on the island view gives the page URL `?view=island&dialog=resource&oldBackgroundView=island&mainbox_x=...` (luxury mine: presumably `dialog=tradegood`, **not seen**). The plain ajax call `?view=resource&type=resource&islandId=..` also opens the window, but over the city view, and its Assign Workers area comes out garbled (overlapping labels, no worker pictures): it needs the island view around it.
+
+TNT therefore loads the page as `?view=island&dialog=<resource|tradegood>&cityId=<id>&currentCityId=<id>`: one reload that switches the city (the same cityId / currentCityId pair as the city-switch fallback) and opens the dialog, so no pending request is needed.
 
 ## Unit and ship icons
 

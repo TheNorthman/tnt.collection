@@ -90,13 +90,13 @@ test('a city switch that reloads the page: the request survives in sessionStorag
   delete globalThis.document; delete globalThis.sessionStorage; delete tnt.ikariam.observer;
 });
 
-test('mine.open makes the island mine call in the current city and rejects bad input', () => {
-  const calls = [];
-  globalThis.ajaxHandlerCall = (u) => calls.push(u);
-  tnt.ikariam.observer = { snapshot: () => ({ cityId: 554 }) };
-  assert.equal(tnt.ikariam.do.mine.open(554, 1234, 'wood'), true);
-  assert.equal(tnt.ikariam.do.mine.open(554, 1234, 'luxury'), true);
-  assert.deepEqual(calls, ['?view=resource&type=resource&islandId=1234&cityId=554', '?view=tradegood&type=tradegood&islandId=1234&cityId=554']);
-  for (const bad of [[0, 1, 'wood'], [5, 0, 'wood'], [5, 1, 'x']]) assert.equal(tnt.ikariam.do.mine.open(...bad), false);
-  delete globalThis.ajaxHandlerCall; delete tnt.ikariam.observer;
+test('mine.open loads the island view with the mine dialog for the city, and rejects bad input', () => {
+  const loc = { href: 'https://s32-dk.ikariam.gameforge.com/?view=city&cityId=1' };
+  globalThis.window = { location: loc };
+  assert.equal(tnt.ikariam.do.mine.open(628, 'wood'), true);
+  assert.equal(loc.href, 'https://s32-dk.ikariam.gameforge.com/?view=island&dialog=resource&cityId=628&currentCityId=628');
+  assert.equal(tnt.ikariam.do.mine.open(628, 'luxury'), true);
+  assert.match(loc.href, /dialog=tradegood/);
+  for (const bad of [[0, 'wood'], [5, 'x']]) assert.equal(tnt.ikariam.do.mine.open(...bad), false);
+  delete globalThis.window;
 });

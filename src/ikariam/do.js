@@ -106,22 +106,6 @@ function showBuilding(id, pos, view, tries = 0, patient = false) {
         return report('issued');
     } catch (e) { return report('failed'); }
 }
-// A mine screen (Saw Mill: view `resource`, luxury mine: view `tradegood`) is a view of the island of the current city. The call is
-// the one the island view's own mine link makes: ?view=<view>&type=<view>&islandId=<id>. Status: not yet proven against a recording.
-function showMine(id, islandId, view, tries = 0, patient = false) {
-    // After a reload or a city switch the game is still drawing and starting its own scripts (sliders, templates): a mine screen
-    // opened that early comes out half initialised. Wait until the city view is drawn (a building link exists), then a moment more.
-    if (patient && typeof document !== 'undefined') {
-        const drawn = !!document.querySelector('#js_CityPosition0Link, [id^="js_CityPosition"][id$="Link"]');
-        if (!drawn && tries < 50) { setTimeout(() => showMine(id, islandId, view, tries + 1, true), 200); return true; }
-        if (tries >= 0 && !showMine.settled) { showMine.settled = true; setTimeout(() => { showMine.settled = false; showMine(id, islandId, view); }, 1500); return true; }
-    }
-    const ok = (name) => { issue(name, { command: 'mine.open', cityId: id, islandId, view }); return name === 'issued'; };
-    try {
-        ajaxHandlerCall(`?view=${view}&type=${view}&islandId=${islandId}&cityId=${id}`);
-        return ok('issued');
-    } catch (e) { return ok('failed'); }
-}
 // Without an open dialog the game reloads the whole page for a city switch (with a dialog open it updates in place), so the
 // request is kept in sessionStorage and carried out when the new page is ready.
 const PENDING = 'tnt:pendingBuildingOpen';
@@ -134,7 +118,6 @@ tnt.core.bus.on('ikariam:ready', () => {
     const p = pending.take();
     if (!p || !(Date.now() - p.at < 30000)) return;
     if ((tnt.ikariam.observer?.snapshot().cityId ?? null) !== p.cityId) return;
-    if (p.mine) { setTimeout(() => showMine(p.cityId, p.islandId, p.mine, 0, true), 600); return; }
     setTimeout(() => showBuilding(p.cityId, p.position, p.view, 0, true), 600);
 });
 
@@ -200,29 +183,30 @@ tnt.ikariam.do = {
         }
     },
     mine: {
-        // Open a mine screen of the city's island: kind 'wood' (Saw Mill) or 'luxury' (the luxury mine). In another city the game is
-        // switched there first (the mine screen belongs to the current city), and the request survives a page reload.
-        open(cityId, islandId, kind) {
-            const id = Number(cityId), isl = Number(islandId);
-            const view = kind === 'wood' ? 'resource' : kind === 'luxury' ? 'tradegood' : null;
-            if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(isl) || isl <= 0 || !view) {
+        // Open a mine screen: kind 'wood' (Saw Mill, dialog `resource`) or 'luxury' (dialog `tradegood`). The game opens a mine from the
+        // island view, whose own URL is ?view=island&dialog=resource (seen in the real game): so the page is loaded with exactly that
+        // view and dialog for the wanted city (the cityId / currentCityId pair also switches the city). A reload, no pending request.
+        open(cityId, kind) {
+            const id = Number(cityId);
+            const dialog = kind === 'wood' ? 'resource' : kind === 'luxury' ? 'tradegood' : null;
+            if (!Number.isInteger(id) || id <= 0 || !dialog) {
                 issue('rejected', { command: 'mine.open', reason: 'invalid-input' });
                 return false;
             }
-            const current = tnt.ikariam.observer?.snapshot().cityId ?? null;
-            if (current === null || current === id) return showMine(id, isl, view);
-            pending.save({ cityId: id, islandId: isl, mine: view });
-            if (!tnt.ikariam.do.city.switchTo(id)) { pending.clear(); return false; }
-            let off = null, timer = null;
-            const done = () => { if (off) off(); if (timer) clearTimeout(timer); off = timer = null; };
-            off = tnt.core.bus.on('ikariam:city.changed', (e) => {
-                if (e.payload?.cityId !== id) return;
-                done();
-                pending.clear();
-                setTimeout(() => showMine(id, isl, view, 0, true), 600);
-            });
-            timer = setTimeout(done, 10000);
-            return true;
+            try {
+                const url = new URL(window.location.href);
+                url.search = '';
+                url.searchParams.set('view', 'island');
+                url.searchParams.set('dialog', dialog);
+                url.searchParams.set('cityId', id);
+                url.searchParams.set('currentCityId', id);
+                issue('issued', { command: 'mine.open', cityId: id, dialog });
+                window.location.href = url.toString();
+                return true;
+            } catch (e) {
+                issue('failed', { command: 'mine.open', cityId: id, dialog });
+                return false;
+            }
         }
     },
     city: {
