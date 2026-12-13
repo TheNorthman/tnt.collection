@@ -24,7 +24,7 @@ Standing rule (Ronny, 2026-12-13): every game mechanic we know about or find alo
 - `R`, the world discount, is learned from every pair of seen costs (same type and level, different reducer level): `R = (cA (1 - rB) - cB (1 - rA)) / (cA - cB)`, median over all pairs. Until a pair exists, a resource that needs scaling shows `?`.
 - Only seen costs are stored; a building whose view was never opened in any city shows nothing.
 
-**Open.** Confirm the 1% and additive rule with a second building type seen in two cities (the first learned `R` should predict it). Max-level buildings are expected to have no box; not recorded.
+**Confirmed by Ronny, 2026-12-14 (dev.13):** costs scaled to a city whose building was never opened (the `~` numbers) are within a few resources of the game's own numbers. The remaining difference is rounding (the game rounds each step) and the learned discount being a median. So the formula (1% per reducer level, added to the world discount) is accepted as correct; the numbers stay marked `~`.\n\n**Open.** Max-level buildings are expected to have no box; not recorded.
 
 ## Opening a building's dialog and switching city
 
