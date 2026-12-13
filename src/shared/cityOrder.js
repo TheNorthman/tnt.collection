@@ -41,7 +41,7 @@ export function matchCity(probe, cities) {
         if (m && ids.has(m[1])) return m[1];
     }
     for (const h of probe.hrefs || []) {
-        const m = /[?&](?:cityId|currentCityId|destinationCityId|targetCityId)=(\d+)/i.exec(String(h));
+        const m = /(?:^|[?&'"(,\s])(?:cityId|currentCityId|destinationCityId|targetCityId)=(\d+)/i.exec(String(h));
         if (m && ids.has(m[1])) return m[1];
     }
     const byName = new Map();

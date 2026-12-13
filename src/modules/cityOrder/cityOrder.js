@@ -5,7 +5,8 @@ import { mergeOrder, sortByOrder, moveId, matchCity, planList } from '../../shar
 // Storage (tnt:mod:cityOrder): { enabled: bool, orders: { "<playerId>": ["554", ...] } }  (one order per account)
 
 const SLOT_CLASSES = ['alt', 'first-child', 'last-child'];
-const ENTRY_TAGS = 'tr, li, option';
+const ENTRY_TAGS = 'tr, li, option, div';
+const TILE_CAP = 40;       // a div only counts as a list entry when it is small (tiles, not page layout)
 const state = { ctx: null, observer: null, timer: null, busy: false, found: new Set() };
 
 const playerKey = () => String(tnt.get.player.id() || 'default');
@@ -88,9 +89,16 @@ const api = {
 
 // ---- game lists ----
 function probeOf(el, cities) {
+    const texts0 = [];
     const attrs = ['selectvalue', 'value', 'id', 'data-city-id', 'data-cityid'].map(a => el.getAttribute(a)).filter(v => v != null);
     const hrefs = [...el.querySelectorAll('a[href]')].slice(0, 6).map(a => a.getAttribute('href'));
-    const texts = [];
+    // tiles (Trading Port transport list) can carry the city in an onclick or data attribute instead of a link
+    for (const n of [el, ...el.querySelectorAll('[onclick], [data-city-id], [data-cityid], [data-destination]')].slice(0, 8)) {
+        const oc = n.getAttribute('onclick'); if (oc) hrefs.push(oc);
+        for (const a of ['data-city-id', 'data-cityid', 'data-destination']) { const v = n.getAttribute(a); if (v != null) attrs.push(v); }
+    }
+    if (el.tagName === 'DIV') { const t = el.getAttribute('title'); if (t) texts0.push(t); }
+    const texts = texts0;
     if (el.tagName === 'OPTION') texts.push(el.textContent);
     // leaf elements only (a name sits alone in its own cell, link or span), so numbers and other cells never match
     for (const n of el.querySelectorAll('a, td, span, div, b')) if (!n.firstElementChild) texts.push(n.textContent);
@@ -102,7 +110,7 @@ const describe = (p) => `${p.tagName.toLowerCase()}${p.id ? '#' + p.id : ''}${p.
     (p.closest('[id]') && p.closest('[id]') !== p ? ' in #' + p.closest('[id]').id : '');
 
 function reorderParent(parent, cities, order) {
-    const entries = [...parent.children].filter(e => e.matches(ENTRY_TAGS));
+    const entries = [...parent.children].filter(e => e.matches(ENTRY_TAGS) && (e.tagName !== 'DIV' || e.querySelectorAll('*').length < TILE_CAP));
     if (entries.length < 2) return false;
     const ids = entries.map(e => matchCity(probeOf(e, cities), cities));
     const plan = planList(ids, order);

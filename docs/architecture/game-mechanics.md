@@ -105,3 +105,6 @@ Sources: the Warehouse view of the test account recorded 2026-12-14 (`changeView
 **Also visible on the screenshot (the city view).** Warehouse level 35 "Needed for level 36": 118,488 wood, 68,991 marble, 18h 33m (red = the city lacks it; same box as every building, see building costs above).
 
 **Why it matters for TNT (not built yet).** Per resource and city: safe amount, lootable amount (stock minus safe) and number and level of warehouses can be tracked; a city's `capacity` is already stored from the header. A tooltip line "Lootable" for resource cells is cheap once the warehouse view has been seen once per city (the safe total changes only when a warehouse is built or upgraded). The `td.sicher` safe value is also derivable without the view: 100 + 480 x (sum of warehouse levels) when no premium bonus is active.
+
+## Trading Port, Transport tab ("Send Merchant Ship")
+The target cities are shown as tiles (island coords like [31:5], luxury icon, name label), not as a table row or list item. The markup was not yet captured, so the city order module (dev.15) treats any small `div` as a possible list entry and reads the city from an onclick/href (`destinationCityId`, `cityId`), a data attribute, or the exact name label. If the tiles still do not follow the order, the outer HTML of the tile container is needed.

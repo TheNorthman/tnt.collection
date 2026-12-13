@@ -22,6 +22,7 @@ test('cleanName strips coordinates', () => assert.equal(cleanName(' [12:97]   Ba
 test('matchCity prefers ids, then exact names, never substrings', () => {
   assert.equal(matchCity({ attrs: ['city_561'] }, cities), '561');
   assert.equal(matchCity({ attrs: ['x'], hrefs: ['?view=city&cityId=628'] }, cities), '628');
+  assert.equal(matchCity({ attrs: [], hrefs: ["ajaxHandlerCall('?view=transport&destinationCityId=628');"] }, cities), '628');
   assert.equal(matchCity({ texts: ['[12:97] Bangkok'] }, cities), '554');
   assert.equal(matchCity({ texts: ['Bang'] }, cities), null);
   assert.equal(matchCity({ attrs: ['777'] }, cities), null);
