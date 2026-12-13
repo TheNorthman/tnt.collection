@@ -43,3 +43,7 @@ Confirmed in the real game by Ronny, 2026-12-14 (dev.13). Status: **proven**.
 2. Another city: save the request `{ cityId, position, view, at }` in `sessionStorage` (`tnt:pendingBuildingOpen`), then ask for the switch.
 3. In place (dialog was open): on `ikariam:city.changed` for that city, drop the saved request and click the link as soon as it shows in the page and does not name another city (waits up to 10 s).
 4. After a reload: on `ikariam:ready`, if a saved request is under 30 s old and the page is in that city, click the link the same way. A request is used once; an old one is dropped.
+
+## Unit and ship icons
+
+Proven (Ronny confirmed the headers, 2026-12-13). Every land unit and ship icon is a tile in a game sprite strip, top row of the image: army `unitsprites_x34_y35_enhanced.png` (tiles 34x35), fleet `unitfleets_x34_y34_enhanced.png` (tiles 34x34). The x offset of a unit is taken from the game CSS (`.army_small` / `.fleet_small` with `.sNNN`); tiles are 36 px apart, the Spartan sits at x -612. Per unit counts come from the `changeView` HTML of the view `cityMilitary` (unit codes `s301` to `s319` army, `s210` to `s220` fleet). Definitions and offsets: `src/ikariam/static/units.js`.

@@ -9,7 +9,7 @@ TNT Collection is a user-friendly toolkit for Ikariam players who want better ci
 
 ## 🎯 What it does for you
 
-- One overview of all your cities: resources, population, military, mines and buildings
+- One overview of all your cities: resources, population, military, mines and buildings, with the next upgrade cost of every building
 - One-click city switching and a refresh tour that updates every city
 - Colour-coded status: warehouses nearly full, low stock, construction in progress
 - Reorderable column groups, saved between sessions
@@ -29,7 +29,9 @@ Upgrading from 2.x: your old data is kept and migrated automatically.
 ## 🧰 Main features
 
 - **Resource table**: city level, population, citizens, wood, wine, marble, crystal, sulphur, military units and ships, wood and luxury mine levels, with totals and a 1 h / 24 h production tooltip
-- **Building table**: the level of every building in every city, with construction in progress marked
+- **Building table**: the level of every building in every city, with construction in progress marked; the tooltip shows the cost and build time of the next level (red when a resource is lacking), and a click on a level opens that building's dialog
+- **Army and Navy tables**: land units and ships per city with the game's own icons, sums and totals
+- **City order**: arrange your own cities once; TNT's tables and the game's city lists follow it
 - **Refresh tour**: visits all your cities with the game's own city switch and returns to where you started
 - **Island view**: town level shown next to every city
 - **Layout keeper**: remembers the position of the main window, sidebar and city map

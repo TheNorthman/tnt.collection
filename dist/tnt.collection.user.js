@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection
-// @version      3.0.1
+// @version      3.0.2
 // @namespace    https://github.com/TheNorthman/tnt.collection
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -375,6 +375,7 @@
       tnt.debug.init();
     }
     tnt.core.storage.init();
+    if (tnt.debug && typeof tnt.debug.applySettings === "function") tnt.debug.applySettings();
     tnt.core.debug.log(`TNT Collection v${tnt.version} - Init...`, 1);
     tnt.core.events.init();
     tnt.ikariam.install();
@@ -707,7 +708,7 @@
                     <tr><td colspan="2" class="tntOpt" id="tntUpdateLine">
                         <a id="tntColUpgradeLink" href="" style="display:none;color:blue;">Version <span id="tntColVersion"></span> is available. Click here to update now!</a>
                     </td></tr>
-                    ${row("tntDebugEnable", dbg.enable ?? true, "Debug logging", "Write TNT messages to the browser console")}
+                    ${row("tntDebugEnable", dbg.enable ?? true, "Debug logging", "Show the TNT debug log bar and panel on the page")}
                     <tr><td></td><td class="tntOpt">Log level <select id="tntDebugLevel">${lvl(1, "Errors only")}${lvl(2, "Important")}${lvl(3, "Warnings")}${lvl(4, "Verbose")}</select></td></tr>`, false);
     })();
     const tabGeneral = cols(
@@ -1264,6 +1265,96 @@
     };
   }
 
+  // src/ikariam/upgradeCost.js
+  var digits = (s) => {
+    const d = String(s ?? "").replace(/\D/g, "");
+    return d === "" ? null : Number(d);
+  };
+  function parseUpgradeCost(html) {
+    if (typeof html !== "string") return null;
+    const start = html.indexOf('id="buildingUpgrade"');
+    if (start < 0) return null;
+    const end = html.indexOf('id="informationSidebar"', start);
+    const box = html.slice(start, end > start ? end : start + 6e3);
+    const link = box.match(/cityId=(\d+)&(?:amp;)?position=(\d+)/);
+    const head = box.match(/<h4>([^<]*)<\/h4>\s*<ul class="resources/);
+    const level = head ? digits(head[1]) : null;
+    if (!link || level === null) return null;
+    const out = { cityId: Number(link[1]), position: Number(link[2]), level, wood: 0, wine: 0, marble: 0, crystal: 0, sulfur: 0, time: null };
+    for (const m of box.matchAll(/<li class="(wood|wine|marble|crystal|sulfur)\b[^"]*"([^>]*)>\s*<span class="accesshint">[^<]*<\/span>([^<]*)</g)) {
+      const title = m[2].match(/title="([^"]*)"/);
+      const n = digits(title ? title[1].split(":").pop() : null) ?? (/[a-zA-Z]/.test(m[3]) ? null : digits(m[3]));
+      if (n === null) return null;
+      out[m[1]] = n;
+    }
+    const time = box.match(/<li class="time">\s*<span class="accesshint">[^<]*<\/span>\s*([^<]*)/);
+    out.time = time ? time[1].trim() || null : null;
+    return out;
+  }
+
+  // src/shared/buildingCosts.js
+  var RESOURCES = ["wood", "wine", "marble", "crystal", "sulfur"];
+  var REDUCER = { wood: "carpentering", wine: "vineyard", marble: "architect", crystal: "optician", sulfur: "fireworker" };
+  var pct = (lvl) => Math.min(50, Math.max(0, Number(lvl) || 0)) / 100;
+  function reducerLevels(buildings) {
+    const out = {};
+    const list = Array.isArray(buildings) ? buildings : Object.entries(buildings || {}).flatMap(([type, l]) => (Array.isArray(l) ? l : []).map((b) => ({ ...b, type })));
+    for (const r of RESOURCES) out[r] = list.filter((b) => b.type === REDUCER[r]).reduce((m, b) => Math.max(m, Number(b.level) || 0), 0);
+    return out;
+  }
+  var nextLevel = (b) => (Number(b.level) || 0) + 1 + (b.underConstruction ? 1 : 0);
+  function pruneCosts(costs, buildings) {
+    const byPos = {};
+    for (const [type, l] of Object.entries(buildings || {})) for (const b of Array.isArray(l) ? l : []) byPos[String(b.position)] = { ...b, type };
+    const out = {};
+    for (const [pos, e] of Object.entries(costs || {})) {
+      const b = byPos[String(pos)];
+      if (!b || b.type !== e.type) continue;
+      if (nextLevel(b) - 1 >= e.level) continue;
+      out[pos] = e;
+    }
+    return out;
+  }
+  function learnWorldDiscount(entries) {
+    const found = [];
+    for (let i = 0; i < entries.length; i++) for (let j = i + 1; j < entries.length; j++) {
+      const a = entries[i], b = entries[j];
+      if (a.type !== b.type || a.level !== b.level) continue;
+      for (const r of RESOURCES) {
+        const rA = pct(a.reducers?.[r]), rB = pct(b.reducers?.[r]);
+        if (rA === rB || a[r] === b[r] || !a[r] || !b[r]) continue;
+        const R = (a[r] * (1 - rB) - b[r] * (1 - rA)) / (a[r] - b[r]);
+        if (Number.isFinite(R) && R >= 0 && R < 0.6) found.push(R);
+      }
+    }
+    if (!found.length) return null;
+    found.sort((x, y) => x - y);
+    return found[Math.floor(found.length / 2)];
+  }
+  function costFor(target, entries, worldDiscount = null) {
+    const same2 = entries.filter((e) => e.type === target.type && e.level === target.level);
+    if (!same2.length) return null;
+    const exact = same2.find((e) => RESOURCES.every((r) => pct(e.reducers?.[r]) === pct(target.reducers?.[r])));
+    const pickEntry = exact || same2[0];
+    const out = { time: pickEntry.time ?? null, approx: false };
+    for (const r of RESOURCES) {
+      const have = same2.find((e2) => pct(e2.reducers?.[r]) === pct(target.reducers?.[r]));
+      if (have) {
+        out[r] = have[r];
+        continue;
+      }
+      if (worldDiscount === null) {
+        out[r] = null;
+        out.approx = true;
+        continue;
+      }
+      const e = same2[0], den = 1 - worldDiscount - pct(e.reducers?.[r]);
+      out[r] = den > 0 ? Math.round(e[r] / den * (1 - worldDiscount - pct(target.reducers?.[r]))) : null;
+      out.approx = true;
+    }
+    return out;
+  }
+
   // src/ikariam/observer.js
   var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   var isOwnId = (id, cities) => Array.isArray(cities) && cities.some((c) => c.id === Number(id) && c.relationship === "ownCity");
@@ -1324,7 +1415,7 @@
       return true;
     }
     function pick(tuples) {
-      const found = { global: null, background: null, view: null, template: null, html: null };
+      const found = { global: null, background: null, view: null, template: null, html: null, upgrade: null };
       for (const t of tuples) {
         if (!Array.isArray(t)) continue;
         const [method, params] = t;
@@ -1334,6 +1425,7 @@
         else if (method === "changeView" && Array.isArray(params) && typeof params[0] === "string") {
           found.view = params[0];
           if (params[0] === "cityMilitary") found.html = params[1];
+          if (typeof params[1] === "string" && params[1].includes('id="buildingUpgrade"')) found.upgrade = { type: params[0], html: params[1] };
         }
       }
       return found;
@@ -1355,7 +1447,7 @@
       const found = pick(tuples);
       const headerRaw = found.global?.headerData ?? null;
       const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;
-      applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html) });
+      applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade });
     }
     function bootstrap(model, { view = null, background = null } = {}) {
       if (!model || typeof model !== "object") {
@@ -1372,7 +1464,7 @@
         return false;
       }
     }
-    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = "reply", military = null }) {
+    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = "reply", military = null, upgrade = null }) {
       const changed = [];
       const failed = [];
       const prev = { view: state2.view, cityId: state2.cityId };
@@ -1448,6 +1540,23 @@
           slot.observedAt.military = t;
         }
       }
+      let costCity = null, costPosition = null;
+      if (upgrade) {
+        const cost = parseUpgradeCost(upgrade.html);
+        if (cost && isOwnId(cost.cityId, state2.cities)) {
+          const slot = slotFor(cost.cityId);
+          const { cityId: cid, position, ...rest } = cost;
+          const entry = { type: upgrade.type, ...rest, reducers: reducerLevels((slot.buildings || []).map((b) => ({ type: b.type, level: b.level }))), seenAt: t };
+          slot.upgradeCosts = { ...slot.upgradeCosts || {} };
+          const strip = (e) => e && { ...e, seenAt: void 0 };
+          if (!same(strip(slot.upgradeCosts[position]), strip(entry))) {
+            costCity = cid;
+            costPosition = position;
+          }
+          slot.upgradeCosts[position] = entry;
+          slot.observedAt.upgradeCosts = t;
+        }
+      }
       failed.forEach((domain) => emit("parse.failed", { domain }));
       const firstReady = !ready && state2.player !== null && state2.cityInfo !== null && state2.resources !== null && failed.length === 0;
       const initial = source === "bootstrap";
@@ -1462,6 +1571,7 @@
       if (changed.includes("buildings")) emit("buildings.updated", id);
       if (changed.includes("transporters")) emit("military.transporters.updated", {});
       if (militaryCityId !== null) emit("military.updated", { cityId: militaryCityId });
+      if (costCity !== null) emit("buildings.costs.updated", { cityId: costCity, position: costPosition });
       const cityParts = changed.filter((c) => ["resources", "production", "buildings", "cityInfo"].includes(c));
       if (cityParts.length) emit("city.updated", { ...id, changed: cityParts });
       if (island) emit("island.refreshed", { islandId: island.id, ...islandChanged ? { changed: true } : {} });
@@ -1608,6 +1718,11 @@
               tradegoodType: TRADEGOOD[c.production.tradegoodType] ?? null,
               wineSpending: c.production.wineSpendings
             }));
+          },
+          // One seen upgrade cost per building slot of an own city: { costs: { position: { type, level, wood.., time, reducers, seenAt } } }
+          upgradeCosts: (id) => {
+            id = resolve(id);
+            return withMeta(id, "upgradeCosts", (c) => ({ costs: c.upgradeCosts }));
           },
           buildings: (id, { types = null } = {}) => {
             id = resolve(id);
@@ -2008,6 +2123,58 @@
     return false;
   }
   var issue = (name, payload) => tnt.core.bus.emit(`ikariam:command.${name}`, payload, "ikariam");
+  function showBuilding(id, pos, view, tries = 0, patient = false) {
+    const report = (name) => {
+      issue(name, { command: "building.open", cityId: id, position: pos, view });
+      return name === "issued";
+    };
+    try {
+      const link = typeof document !== "undefined" ? document.querySelector(`#js_CityPosition${pos}Link`) : null;
+      const named = link ? /[?&]cityId=(\d+)/.exec(String(link.href || link.getAttribute && link.getAttribute("href") || "")) : null;
+      if (link && typeof link.click === "function" && !(named && Number(named[1]) !== id)) {
+        link.click();
+        return report("issued");
+      }
+      if (patient && tries < 50) {
+        setTimeout(() => showBuilding(id, pos, view, tries + 1, true), 200);
+        return true;
+      }
+      ajaxHandlerCall(`?view=${view}&cityId=${id}&position=${pos}&backgroundView=city`);
+      return report("issued");
+    } catch (e) {
+      return report("failed");
+    }
+  }
+  var PENDING = "tnt:pendingBuildingOpen";
+  var pending = {
+    save(v) {
+      try {
+        sessionStorage.setItem(PENDING, JSON.stringify({ ...v, at: Date.now() }));
+      } catch (e) {
+      }
+    },
+    clear() {
+      try {
+        sessionStorage.removeItem(PENDING);
+      } catch (e) {
+      }
+    },
+    take() {
+      try {
+        const v = JSON.parse(sessionStorage.getItem(PENDING) || "null");
+        sessionStorage.removeItem(PENDING);
+        return v;
+      } catch (e) {
+        return null;
+      }
+    }
+  };
+  tnt.core.bus.on("ikariam:ready", () => {
+    const p = pending.take();
+    if (!p || !(Date.now() - p.at < 3e4)) return;
+    if ((tnt.ikariam.observer?.snapshot().cityId ?? null) !== p.cityId) return;
+    setTimeout(() => showBuilding(p.cityId, p.position, p.view, 0, true), 600);
+  });
   tnt.ikariam = tnt.ikariam || {};
   function openGameWindow(id, html) {
     try {
@@ -2043,6 +2210,40 @@
         if (ok) skinGameControls();
         issue(ok ? "issued" : "failed", { command: "window.show", id });
         return ok;
+      }
+    },
+    building: {
+      // Open a building's own dialog (the game call behind a click on the building in the city view). In another city the game
+      // is switched there first and the dialog opens once that city is current. Returns true when it was started.
+      open(cityId, position, view) {
+        const id = Number(cityId), pos = Number(position);
+        if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(pos) || pos < 0 || typeof view !== "string" || !/^[A-Za-z]+$/.test(view)) {
+          issue("rejected", { command: "building.open", reason: "invalid-input" });
+          return false;
+        }
+        const current = tnt.ikariam.observer?.snapshot().cityId ?? null;
+        if (current === null || current === id) return showBuilding(id, pos, view);
+        pending.save({ cityId: id, position: pos, view });
+        if (!tnt.ikariam.do.city.switchTo(id)) {
+          pending.clear();
+          return false;
+        }
+        let off = null, timer = null;
+        const done = () => {
+          if (off) off();
+          if (timer) clearTimeout(timer);
+          off = timer = null;
+        };
+        off = tnt.core.bus.on("ikariam:city.changed", (e) => {
+          if (e.payload?.cityId !== id) return;
+          done();
+          pending.clear();
+          setTimeout(() => showBuilding(id, pos, view, 0, true), 600);
+        });
+        timer = setTimeout(() => {
+          done();
+        }, 1e4);
+        return true;
       }
     },
     city: {
@@ -2487,6 +2688,10 @@
           cityData.constructionEnd = building ? info.upgradeEnd * 1e3 : null;
         }
       }
+      const costs = tnt.ikariam.get.city.upgradeCosts(currentCityId)?.costs;
+      const mergedCosts = pruneCosts({ ...prev.buildingCosts || {}, ...costs || {} }, cityData.buildings);
+      if (Object.keys(mergedCosts).length) cityData.buildingCosts = mergedCosts;
+      else delete cityData.buildingCosts;
       tnt.data.storage.city[currentCityId] = cityData;
       tnt.core.storage.save();
     },
@@ -2845,37 +3050,39 @@
   };
 
   // src/ikariam/static/units.js
-  var army = (code, key, name, file) => ({ code, key, name, kind: "army", icon: file ? `/cdn/all/both/characters/military/x60_y60/y60_${file}_faceright.png` : null });
-  var fleet = (code, key, name, file) => ({ code, key, name, kind: "fleet", icon: `/cdn/all/both/characters/fleet/60x60/ship_${file}_faceright.png` });
+  var ARMY_SPRITE = "/cdn/all/both/characters/military/unitsprites_x34_y35_enhanced.png";
+  var FLEET_SPRITE = "/cdn/all/both/characters/fleet/unitfleets_x34_y34_enhanced.png";
+  var army = (code, key, name, file, x) => ({ code, key, name, kind: "army", icon: file ? `/cdn/all/both/characters/military/x60_y60/y60_${file}_faceright.png` : null, sprite: { url: ARMY_SPRITE, x, y: 0, w: 34, h: 35 } });
+  var fleet = (code, key, name, file, x) => ({ code, key, name, kind: "fleet", icon: `/cdn/all/both/characters/fleet/60x60/ship_${file}_faceright.png`, sprite: { url: FLEET_SPRITE, x, y: 0, w: 34, h: 34 } });
   var TNT_ARMY_UNITS = [
-    army("s303", "hoplite", "Hoplite", "phalanx"),
-    army("s308", "steamGiant", "Steam Giant", "steamgiant"),
-    army("s315", "spearman", "Spearman", "spearman"),
-    army("s302", "swordsman", "Swordsman", "swordsman"),
-    army("s301", "slinger", "Slinger", "slinger"),
-    army("s313", "archer", "Archer", "archer"),
-    army("s304", "marksman", "Sulphur Carabineer", "marksman"),
-    army("s307", "ram", "Battering Ram", "ram"),
-    army("s306", "catapult", "Catapult", "catapult"),
-    army("s305", "mortar", "Mortar", "mortar"),
-    army("s312", "gyrocopter", "Gyrocopter", "gyrocopter"),
-    army("s309", "bombardier", "Balloon-Bombardier", "bombardier"),
-    army("s310", "cook", "Cook", "cook"),
-    army("s311", "medic", "Doctor", "medic"),
-    army("s319", "spartan", "Spartan", null)
+    army("s303", "hoplite", "Hoplite", "phalanx", -72),
+    army("s308", "steamGiant", "Steam Giant", "steamgiant", -252),
+    army("s315", "spearman", "Spearman", "spearman", -540),
+    army("s302", "swordsman", "Swordsman", "swordsman", -36),
+    army("s301", "slinger", "Slinger", "slinger", 0),
+    army("s313", "archer", "Archer", "archer", -108),
+    army("s304", "marksman", "Sulphur Carabineer", "marksman", -144),
+    army("s307", "ram", "Battering Ram", "ram", -432),
+    army("s306", "catapult", "Catapult", "catapult", -360),
+    army("s305", "mortar", "Mortar", "mortar", -395),
+    army("s312", "gyrocopter", "Gyrocopter", "gyrocopter", -288),
+    army("s309", "bombardier", "Balloon-Bombardier", "bombardier", -324),
+    army("s310", "cook", "Cook", "cook", -216),
+    army("s311", "medic", "Doctor", "medic", -180),
+    army("s319", "spartan", "Spartan", null, -612)
   ];
   var TNT_FLEET_UNITS = [
-    fleet("s211", "fireShip", "Fire Ship", "flamethrower"),
-    fleet("s216", "steamRam", "Steam Ram", "steamboat"),
-    fleet("s210", "ramShip", "Ram Ship", "ram"),
-    fleet("s213", "ballistaShip", "Ballista Ship", "ballista"),
-    fleet("s214", "catapultShip", "Catapult Ship", "catapult"),
-    fleet("s215", "mortarShip", "Mortar Ship", "mortar"),
-    fleet("s217", "rocketShip", "Rocket Ship", "rocketship"),
-    fleet("s212", "divingBoat", "Diving Boat", "submarine"),
-    fleet("s218", "paddleSpeedboat", "Paddle Speedboat", "paddlespeedship"),
-    fleet("s219", "balloonCarrier", "Balloon Carrier", "ballooncarrier"),
-    fleet("s220", "tender", "Tender", "tender")
+    fleet("s211", "fireShip", "Fire Ship", "flamethrower", -108),
+    fleet("s216", "steamRam", "Steam Ram", "steamboat", -180),
+    fleet("s210", "ramShip", "Ram Ship", "ram", -36),
+    fleet("s213", "ballistaShip", "Ballista Ship", "ballista", -72),
+    fleet("s214", "catapultShip", "Catapult Ship", "catapult", -144),
+    fleet("s215", "mortarShip", "Mortar Ship", "mortar", -216),
+    fleet("s217", "rocketShip", "Rocket Ship", "rocketship", -396),
+    fleet("s212", "divingBoat", "Diving Boat", "submarine", -252),
+    fleet("s218", "paddleSpeedboat", "Paddle Speedboat", "paddlespeedship", -360),
+    fleet("s219", "balloonCarrier", "Balloon Carrier", "ballooncarrier", -324),
+    fleet("s220", "tender", "Tender", "tender", -288)
   ];
 
   // src/modules/resourceOverview/groupOrder.js
@@ -3174,7 +3381,7 @@
       html += `<th colspan="${defs.length + 1}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th></tr>`;
       html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">City</div></th>';
       defs.forEach((u) => {
-        html += `<th class="tnt_center" title="${u.name}" style="${th}">` + (u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" title="${u.name}" alt="${u.name}" src="${u.icon}">` : `<span title="${u.name}">${u.name.slice(0, 2)}</span>`) + "</th>";
+        html += `<th class="tnt_center" title="${u.name}" style="${th}">` + (u.sprite ? `<span class="tnt_unit_sprite" title="${u.name}" style="display:inline-block;vertical-align:middle;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;"></span>` : u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" title="${u.name}" alt="${u.name}" src="${u.icon}">` : `<span title="${u.name}">${u.name.slice(0, 2)}</span>`) + "</th>";
       });
       html += `<th class="tnt_center" title="All ${label.toLowerCase()} units" style="${th}">&Sigma;</th></tr>`;
       const num4 = (n) => n ? n.toLocaleString() : "-";
@@ -3299,10 +3506,27 @@
       html += "</tbody></table>";
       return html;
     },
+    // Cost of the next level of one building, from the costs seen in the building views (docs/architecture/game-mechanics.md):
+    // { level, approx, items: [{ resource, value }], time } or null. approx = scaled from another city's reducer levels.
+    // A value of null means "needs scaling but the world discount is not known yet".
+    nextCostInfo(cityId, b) {
+      const cities = tnt.data?.storage?.city || {};
+      const own = cities[cityId];
+      if (!own) return null;
+      const type = b.name;
+      const level = nextLevel({ level: b.level, underConstruction: b.underConstruction });
+      const seen = [];
+      Object.values(cities).forEach((c) => Object.values(c?.buildingCosts || {}).forEach((e) => seen.push(e)));
+      const direct = own.buildingCosts?.[b.position];
+      const cost = direct && direct.type === type && direct.level === level ? { ...direct, approx: false } : costFor({ type, level, reducers: reducerLevels(own.buildings) }, seen, learnWorldDiscount(seen));
+      if (!cost) return null;
+      const items = RESOURCES.filter((r) => cost[r] !== 0 && cost[r] !== void 0).map((resource) => ({ resource, value: cost[resource] }));
+      if (!items.length && !cost.time) return null;
+      return { level, approx: !!cost.approx, items, time: cost.time || null };
+    },
     renderBuildingLevelCell(buildingArray, buildingType, cityId) {
       let tdClass = "tnt_building_level";
       let bgColor = "#fdf7dd";
-      let tooltip = "";
       let levelSum = 0;
       let hasConstruction = false;
       let upgradable = false;
@@ -3315,9 +3539,6 @@
         levelSum += lvl;
         if (b.underConstruction) hasConstruction = true;
         if (b.upgradable) upgradable = true;
-        const upgradeNote = b.underConstruction ? ` (Upgrading to ${lvl + 1})` : "";
-        tooltip += `Pos ${b.position}: lvl ${lvl}${upgradeNote}
-`;
       });
       const maxedLvl = tnt.settings.getMaxedLvl(buildingType);
       if (maxedLvl && !hasConstruction && levelSum >= maxedLvl * buildingArray.length) {
@@ -3325,7 +3546,10 @@
       }
       if (upgradable) tdClass += " green";
       if (hasConstruction) bgColor = "#80404050";
-      return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}" style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};" title="${tooltip.trim().replace(/"/g, "&quot;")}">${levelSum > 0 ? levelSum : "0"}</td>`;
+      const first = buildingArray[0];
+      const openView = TNT_BUILDING_DEFINITIONS.find((def) => def.key === first.name)?.viewName || first.name;
+      const openAttrs = first.name && first.position !== void 0 ? ` data-open-view="${openView}" data-open-position="${first.position}"` : "";
+      return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}"${openAttrs} style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};${openAttrs ? "cursor:pointer;" : ""}">${levelSum > 0 ? levelSum : "0"}</td>`;
     },
     // Visual progress class determination
     getProgressClass(cityId, isCurrentCity, hasConstruction, isVisited) {
@@ -3386,8 +3610,17 @@
         tnt.ikariam.do.city.switchTo($(this).data("city-id"));
         return false;
       });
+      $(document).off("click.tntOpen").on("click.tntOpen", "#tnt_buildings_table td.tnt_building_level[data-open-position]", function(event) {
+        if ($(event.target).is("input")) return;
+        const $cell = $(this);
+        clearTimeout($cell.data("tntOpenTimer"));
+        $cell.data("tntOpenTimer", setTimeout(() => {
+          tnt.ikariam.do.building.open($cell.data("city-id"), $cell.attr("data-open-position"), $cell.attr("data-open-view"));
+        }, 280));
+      });
       $(document).off("dblclick", "#tnt_buildings_table td.tnt_building_level").on("dblclick", "#tnt_buildings_table td.tnt_building_level", function() {
         const $cell = $(this);
+        clearTimeout($cell.data("tntOpenTimer"));
         if ($cell.find("input").length > 0) return;
         const buildingType = $cell.data("building-type");
         if (!buildingType) return;
@@ -3660,17 +3893,17 @@
     }
   }
   function startObserver() {
-    const pending = /* @__PURE__ */ new Set();
+    const pending2 = /* @__PURE__ */ new Set();
     state.observer = new MutationObserver((muts) => {
       if (state.busy) return;
       for (const m of muts) m.addedNodes.forEach((n) => {
-        if (n.nodeType === 1) pending.add(n);
+        if (n.nodeType === 1) pending2.add(n);
       });
-      if (!pending.size || state.timer) return;
+      if (!pending2.size || state.timer) return;
       state.timer = setTimeout(() => {
         state.timer = null;
-        const nodes = [...pending];
-        pending.clear();
+        const nodes = [...pending2];
+        pending2.clear();
         nodes.forEach((n) => {
           if (document.contains(n)) applyTo(n);
         });
@@ -3895,8 +4128,8 @@
       },
       cell: {
         default: {
-          title: "{buildingName} - {cityName}",
-          body: "Status {statusText}"
+          title: "{buildingName}{levelText}",
+          body: "Status {statusText}{buildingLines}"
         }
       }
     }
@@ -4064,6 +4297,8 @@
         const cityName = city.name || city.cityName || allCities?.[cityId]?.name || allCities?.[cityId]?.cityName || `City ${cityId}`;
         let levelSum = 0;
         let statusText = "-";
+        let buildingLines = "";
+        let levelText = "";
         if (context === "cell") {
           let levels = [];
           if (key === "palaceOrColony") {
@@ -4072,6 +4307,33 @@
             levels = city.buildings?.[key] || [];
           }
           levelSum = levels.reduce((sum, b) => sum + (b.level || 0), 0);
+          const costHtml = (b) => {
+            const c = tnt.tableBuilder.nextCostInfo(cityId, b);
+            if (!c) return "";
+            const icons = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
+            const parts = c.items.map((i) => {
+              const text = `${tnt.dataCollector.getIcon(icons[i.resource])} ${i.value === null ? "?" : Number(i.value).toLocaleString("en-US")}`;
+              const short = i.value !== null && Number.isFinite(city[i.resource]) && city[i.resource] < i.value;
+              return short ? `<span class="red"><b>${text}</b></span>` : text;
+            });
+            if (c.time) parts.push(c.time);
+            return `<br>Next lvl ${c.level}<br>${c.approx ? "~ " : ""}${parts.join(" &nbsp; ")}`;
+          };
+          const lvlOf = (b) => typeof b.level === "number" ? b.level : 0;
+          const upgrading = (b) => b.underConstruction ? ` (Upgrading to ${lvlOf(b) + 1})` : "";
+          if (levels.length === 1) {
+            levelText = ` - lvl ${lvlOf(levels[0])}${upgrading(levels[0])}`;
+            buildingLines = costHtml(levels[0]);
+          } else if (levels.length > 1) {
+            levelText = ` - lvl ${levelSum} (${levels.map(lvlOf).join("/")})`;
+            const groups = /* @__PURE__ */ new Map();
+            levels.forEach((b) => {
+              const n = lvlOf(b) + 1 + (b.underConstruction ? 1 : 0);
+              if (!groups.has(n)) groups.set(n, []);
+              groups.get(n).push(b);
+            });
+            buildingLines = [...groups.entries()].sort((x, y) => x[0] - y[0]).map(([, list]) => list.map(costHtml).find((h) => h) || "").join("");
+          }
           statusText = levels.some((b) => b.underConstruction) ? '<span class="red">Under construction</span>' : levels.some((b) => b.upgradable) ? '<span class="green">Upgradable</span>' : "-";
         }
         const replacements = {
@@ -4079,6 +4341,8 @@
           buildingName: def.name || key,
           levelSum: String(levelSum),
           statusText,
+          buildingLines,
+          levelText,
           totalLevel: String(totalLevel),
           maxedLvl: String(maxedLvl),
           defaultMaxedLvl: String(defaultMaxedLvl)
@@ -4268,6 +4532,13 @@
         this.render();
         this.attachEvents();
         return this;
+      },
+      // Re-read the saved debug settings (init runs before storage is loaded, so call this after storage.init)
+      applySettings() {
+        const raw = tnt.settings.get("debug", DEFAULT_DEBUG_SETTINGS);
+        this.state.enabled = raw.enable === void 0 ? DEFAULT_DEBUG_SETTINGS.enable : !!raw.enable;
+        this.state.level = Number(raw.level || DEFAULT_DEBUG_SETTINGS.level);
+        this.render();
       },
       isLevelEnabled(level) {
         if (!this.state.enabled) return false;
@@ -4466,10 +4737,14 @@
       },
       render() {
         if (!this.state.enabled) {
-          if (this.$container) this.$container.style.display = "none";
+          if (this.$container) {
+            this.$container.style.display = "none";
+            this.$container.setAttribute("data-off", "1");
+          }
           return;
         }
         ensureContainer();
+        this.$container.removeAttribute("data-off");
         if (this.state.expanded) {
           this.renderExpanded();
         } else {
@@ -5738,4 +6013,9 @@ body[data-tnt] .tnt_debug_entry_lvl {
 
 body[data-tnt] .tnt_debug_entry_msg {
     flex: 1 !important;
+}
+
+/* debug switched off in the options (the !important display above would beat the inline display:none) */
+body[data-tnt] #tntDebugContainer[data-off] {
+    display: none !important;
 }`);
