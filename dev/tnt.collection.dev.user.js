@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.1-dev.11
+// @version      3.0.1-dev.12
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2169,16 +2169,31 @@
           issue("rejected", { command: "building.open", reason: "invalid-input" });
           return false;
         }
-        const show = () => {
+        const done_ = (name) => {
+          issue(name, { command: "building.open", cityId: id, position: pos, view });
+          return name === "issued";
+        };
+        const findLink = () => {
+          const link = typeof document !== "undefined" ? document.querySelector(`#js_CityPosition${pos}Link`) : null;
+          if (!link || typeof link.click !== "function") return null;
+          const named = /[?&]cityId=(\d+)/.exec(String(link.href || link.getAttribute && link.getAttribute("href") || ""));
+          return named && Number(named[1]) !== id ? null : link;
+        };
+        const show = (tries = 0, patient = false) => {
           try {
-            const link = typeof document !== "undefined" ? document.querySelector(`#js_CityPosition${pos}Link`) : null;
-            if (link && typeof link.click === "function") link.click();
-            else ajaxHandlerCall(`?view=${view}&cityId=${id}&position=${pos}&backgroundView=city`);
-            issue("issued", { command: "building.open", cityId: id, position: pos, view });
-            return true;
+            const link = findLink();
+            if (link) {
+              link.click();
+              return done_("issued");
+            }
+            if (patient && tries < 25) {
+              setTimeout(() => show(tries + 1, true), 200);
+              return true;
+            }
+            ajaxHandlerCall(`?view=${view}&cityId=${id}&position=${pos}&backgroundView=city`);
+            return done_("issued");
           } catch (e) {
-            issue("failed", { command: "building.open", cityId: id, position: pos, view });
-            return false;
+            return done_("failed");
           }
         };
         const current = tnt.ikariam.observer?.snapshot().cityId ?? null;
@@ -2193,7 +2208,7 @@
         off = tnt.core.bus.on("ikariam:city.changed", (e) => {
           if (e.payload?.cityId !== id) return;
           done();
-          setTimeout(show, 600);
+          setTimeout(() => show(0, true), 600);
         });
         timer = setTimeout(done, 1e4);
         return true;

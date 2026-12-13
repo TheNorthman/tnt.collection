@@ -136,15 +136,24 @@ tnt.ikariam.do = {
                 issue('rejected', { command: 'building.open', reason: 'invalid-input' });
                 return false;
             }
-            const show = () => {
+            const done_ = (name) => { issue(name, { command: 'building.open', cityId: id, position: pos, view }); return name === 'issued'; };
+            // The building's own link in the city view (its click makes the exact call the game makes for a real click, with the window
+            // layout it needs when no dialog is open). After a city switch the page redraws first: wait until the link shows and does
+            // not name another city, then click it. Only when it never shows, fall back to the plain call.
+            const findLink = () => {
+                const link = typeof document !== 'undefined' ? document.querySelector(`#js_CityPosition${pos}Link`) : null;
+                if (!link || typeof link.click !== 'function') return null;
+                const named = /[?&]cityId=(\d+)/.exec(String(link.href || (link.getAttribute && link.getAttribute('href')) || ''));
+                return named && Number(named[1]) !== id ? null : link;
+            };
+            const show = (tries = 0, patient = false) => {
                 try {
-                    // Best: click the building's own link in the city view, so the game makes the exact call it makes for a real click
-                    // (with the window layout it needs when no dialog is open yet). Without that link, the plain call.
-                    const link = typeof document !== 'undefined' ? document.querySelector(`#js_CityPosition${pos}Link`) : null;
-                    if (link && typeof link.click === 'function') link.click();
-                    else ajaxHandlerCall(`?view=${view}&cityId=${id}&position=${pos}&backgroundView=city`);
-                    issue('issued', { command: 'building.open', cityId: id, position: pos, view }); return true;
-                } catch (e) { issue('failed', { command: 'building.open', cityId: id, position: pos, view }); return false; }
+                    const link = findLink();
+                    if (link) { link.click(); return done_('issued'); }
+                    if (patient && tries < 25) { setTimeout(() => show(tries + 1, true), 200); return true; }
+                    ajaxHandlerCall(`?view=${view}&cityId=${id}&position=${pos}&backgroundView=city`);
+                    return done_('issued');
+                } catch (e) { return done_('failed'); }
             };
             const current = tnt.ikariam.observer?.snapshot().cityId ?? null;
             if (current === null || current === id) return show();
@@ -154,7 +163,7 @@ tnt.ikariam.do = {
             off = tnt.core.bus.on('ikariam:city.changed', (e) => {
                 if (e.payload?.cityId !== id) return;
                 done();
-                setTimeout(show, 600);     // let the game finish drawing the new city first
+                setTimeout(() => show(0, true), 600);     // let the game start drawing the new city first
             });
             timer = setTimeout(done, 10000);  // the switch never arrived: give up quietly
             return true;

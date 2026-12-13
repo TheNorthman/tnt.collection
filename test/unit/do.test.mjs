@@ -39,23 +39,23 @@ test('falls back to the dropdown, and a total failure is reported, not thrown', 
   assert.doesNotThrow(() => tnt.ikariam.do.city.switchTo(7));
 });
 
-test('building.open opens the dialog in the current city, or switches first and opens once the city changed', async () => {
-  const calls = [];
+test('building.open opens the dialog in the current city, or switches first and clicks the building link once the city changed', async () => {
+  const calls = []; const clicked = [];
   globalThis.ajaxHandlerCall = (u) => calls.push(u);
   tnt.ikariam.observer = { snapshot: () => ({ cityId: 554 }) };
-  assert.equal(tnt.ikariam.do.building.open(554, 7, 'warehouse'), true);
+  assert.equal(tnt.ikariam.do.building.open(554, 7, 'warehouse'), true);          // no link in the page: the plain call
   assert.deepEqual(calls, ['?view=warehouse&cityId=554&position=7&backgroundView=city']);
   calls.length = 0;
+  globalThis.document = { querySelector: () => ({ href: '?view=academy&cityId=648&position=5', click: () => clicked.push('link') }) };
   assert.equal(tnt.ikariam.do.building.open(648, 5, 'academy'), true);
   assert.equal(calls.length, 1);                                   // only the city switch so far
   assert.ok(calls[0].includes('changeCurrentCity') && calls[0].includes('cityId=648'));
   tnt.core.bus.emit('ikariam:city.changed', { cityId: 648, previous: 554 }, 'ikariam');
   await new Promise(r => setTimeout(r, 700));
-  assert.equal(calls.length, 2);
-  assert.equal(calls[1], '?view=academy&cityId=648&position=5&backgroundView=city');
+  assert.deepEqual(clicked, ['link']);
   for (const bad of [[0, 1, 'x'], [5, -1, 'x'], [5, 1, ''], [5, 1, 'a b'], ['z', 1, 'x']]) assert.equal(tnt.ikariam.do.building.open(...bad), false);
-  assert.equal(calls.length, 2);
-  delete tnt.ikariam.observer;
+  assert.equal(calls.length, 1);
+  delete globalThis.document; delete tnt.ikariam.observer;
 });
 
 test('building.open clicks the building link of the city view when it exists (the game then makes its own call)', () => {
@@ -65,7 +65,5 @@ test('building.open clicks the building link of the city view when it exists (th
   globalThis.document = { querySelector: (sel) => (sel === '#js_CityPosition7Link' ? { click: () => clicks.push(sel) } : null) };
   assert.equal(tnt.ikariam.do.building.open(554, 7, 'warehouse'), true);
   assert.deepEqual([clicks.length, calls.length], [1, 0]);
-  assert.equal(tnt.ikariam.do.building.open(554, 9, 'tavern'), true);   // no link for slot 9: plain call
-  assert.equal(calls.length, 1);
   delete globalThis.document; delete tnt.ikariam.observer;
 });
