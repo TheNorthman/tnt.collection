@@ -49,6 +49,11 @@ export function createGetters(observer, live = {}) {
                         wineSpending: c.production.wineSpendings
                     }));
                 },
+                // One seen upgrade cost per building slot of an own city: { costs: { position: { type, level, wood.., time, reducers, seenAt } } }
+                upgradeCosts: (id) => {
+                    id = resolve(id);
+                    return withMeta(id, 'upgradeCosts', (c) => ({ costs: c.upgradeCosts }));
+                },
                 buildings: (id, { types = null } = {}) => {
                     id = resolve(id);
                     return withMeta(id, 'buildings', (c) => {

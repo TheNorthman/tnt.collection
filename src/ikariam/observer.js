@@ -4,6 +4,8 @@
 //  commit before emit, fixed emit order, diff-based *.updated, *.refreshed always, a failed parse keeps old snapshots.
 // Event payloads carry ids only, never game values: subscribers read values with getters.
 import { normalizeHeader, normalizeBackground, normalizeIsland, isIslandBackground } from './normalize.js';
+import { parseUpgradeCost } from './upgradeCost.js';
+import { reducerLevels } from '../shared/buildingCosts.js';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // own city = the dropdown list marks the id as ownCity
@@ -62,14 +64,14 @@ export function createObserver({ bus, now = () => Date.now() }) {
     }
 
     function pick(tuples) {
-        const found = { global: null, background: null, view: null, template: null, html: null };
+        const found = { global: null, background: null, view: null, template: null, html: null, upgrade: null };
         for (const t of tuples) {
             if (!Array.isArray(t)) continue;
             const [method, params] = t;
             if (method === 'updateGlobalData' && params && typeof params === 'object') found.global = params;
             else if (method === 'updateBackgroundData' && params && typeof params === 'object') found.background = params;
             else if (method === 'updateTemplateData' && params && typeof params === 'object') found.template = { ...(found.template || {}), ...params };
-            else if (method === 'changeView' && Array.isArray(params) && typeof params[0] === 'string') { found.view = params[0]; if (params[0] === 'cityMilitary') found.html = params[1]; }
+            else if (method === 'changeView' && Array.isArray(params) && typeof params[0] === 'string') { found.view = params[0]; if (params[0] === 'cityMilitary') found.html = params[1]; if (typeof params[1] === 'string' && params[1].includes('id="buildingUpgrade"')) found.upgrade = { type: params[0], html: params[1] }; }
         }
         return found;
     }
@@ -83,7 +85,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
         // updateGlobalData carries both; a bare updateBackgroundData carries only background
         const headerRaw = found.global?.headerData ?? null;
         const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;
-        applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html) });
+        applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade });
     }
 
     // bootstrap(model): first-load read from ikariam.model, which never passes through the responder
@@ -100,7 +102,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
         try { return isOwnId(Number(bg.id), normalizeHeader(headerRaw).cities); } catch { return false; }
     }
 
-    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = 'reply', military = null }) {
+    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = 'reply', military = null, upgrade = null }) {
         const changed = [];
         const failed = [];
         const prev = { view: state.view, cityId: state.cityId };
@@ -166,6 +168,22 @@ export function createObserver({ bus, now = () => Date.now() }) {
             }
         }
 
+        // The "Needed for level N" box of a building view: one cost per building (slot) of an own city, filed with the reducer
+        // levels (Carpenter, ...) the city had, so it can be scaled to another city later (docs/architecture/game-mechanics.md).
+        let costCity = null, costPosition = null;
+        if (upgrade) {
+            const cost = parseUpgradeCost(upgrade.html);
+            if (cost && isOwnId(cost.cityId, state.cities)) {
+                const slot = slotFor(cost.cityId);
+                const { cityId: cid, position, ...rest } = cost;
+                const entry = { type: upgrade.type, ...rest, reducers: reducerLevels((slot.buildings || []).map(b => ({ type: b.type, level: b.level }))), seenAt: t };
+                slot.upgradeCosts = { ...(slot.upgradeCosts || {}) };
+                const strip = (e) => e && { ...e, seenAt: undefined };
+                if (!same(strip(slot.upgradeCosts[position]), strip(entry))) { costCity = cid; costPosition = position; }
+                slot.upgradeCosts[position] = entry; slot.observedAt.upgradeCosts = t;
+            }
+        }
+
         // ---- then emit, in the documented order ----
         failed.forEach(domain => emit('parse.failed', { domain }));
         // ready = a complete first picture: the player/resource header AND the city (id, buildings) have both been seen
@@ -182,6 +200,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
         if (changed.includes('buildings')) emit('buildings.updated', id);
         if (changed.includes('transporters')) emit('military.transporters.updated', {});
         if (militaryCityId !== null) emit('military.updated', { cityId: militaryCityId });
+        if (costCity !== null) emit('buildings.costs.updated', { cityId: costCity, position: costPosition });
         const cityParts = changed.filter(c => ['resources', 'production', 'buildings', 'cityInfo'].includes(c));
         if (cityParts.length) emit('city.updated', { ...id, changed: cityParts });
         if (island) emit('island.refreshed', { islandId: island.id, ...(islandChanged ? { changed: true } : {}) });

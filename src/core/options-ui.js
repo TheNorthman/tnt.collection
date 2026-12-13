@@ -78,7 +78,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                     <tr><td colspan="2" class="tntOpt" id="tntUpdateLine">
                         <a id="tntColUpgradeLink" href="" style="display:none;color:blue;">Version <span id="tntColVersion"></span> is available. Click here to update now!</a>
                     </td></tr>
-                    ${row('tntDebugEnable', dbg.enable ?? true, 'Debug logging', 'Write TNT messages to the browser console')}
+                    ${row('tntDebugEnable', dbg.enable ?? true, 'Debug logging', 'Show the TNT debug log bar and panel on the page')}
                     <tr><td></td><td class="tntOpt">Log level <select id="tntDebugLevel">${lvl(1, 'Errors only')}${lvl(2, 'Important')}${lvl(3, 'Warnings')}${lvl(4, 'Verbose')}</select></td></tr>`, false);
         })();
         const tabGeneral = cols(

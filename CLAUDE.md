@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 ## What this is
-TNT Collection: a userscript (Tampermonkey) for the browser game Ikariam. Being rewritten architecture-first into ES modules bundled by esbuild into one `.user.js`. Version 3.0.1 is built as the release build (namespace and update URLs point to main). Ronny said on 2026-12-07 he feels it is ready; merge to main still needs his explicit go. Released later via Greasy Fork from GitHub.
+TNT Collection: a userscript (Tampermonkey) for the browser game Ikariam. Being rewritten architecture-first into ES modules bundled by esbuild into one `.user.js`. Version 3.0.2 is built as the release build (namespace and update URLs point to main). Ronny said on 2026-12-07 he feels it is ready; merge to main still needs his explicit go. Released later via Greasy Fork from GitHub.
 
 ## Hard rules
 - **Branch:** make changes and push only to `claude.ai`. Never push or merge to `main`, `dev` or `copilot`. No merge to `main`, tag or release without Ronny's explicit go.
@@ -23,7 +23,7 @@ TNT Collection: a userscript (Tampermonkey) for the browser game Ikariam. Being 
 - `src/modules/*`: features (resourceOverview, citySwitcher, tooltip, uiTweaks, viewTweaks, islandInfo, layoutKeeper).
 - `src/shared/`: helpers. `test/`: equivalence, lint ratchet, unit tests (not bundled). `capture/`: Playwright recorder and verifier. `scratch/`: experiments, not built.
 - `dist/`: committed build output (the update channel); rebuild only at release steps.
-- `docs/architecture/`: `restructure-plan-v1.md` (progress notes at the end), `ikariam-event-vocabulary-v1.md` (event and getter spec), `capture-prompts.md`. Read the plan first when continuing the restructure. `docs/developer-readme.md` has more detail.
+- `docs/architecture/`: `game-mechanics.md` (rules of the game; every mechanic we find goes there, Ronny's standing rule), `restructure-plan-v1.md` (progress notes at the end), `ikariam-event-vocabulary-v1.md` (event and getter spec), `capture-prompts.md`. Read the plan first when continuing the restructure. `docs/developer-readme.md` has more detail.
 
 ## Commands (PowerShell, run in the repo root)
 `npm test` and the builds need Node, not bash or jq.

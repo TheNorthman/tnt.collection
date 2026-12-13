@@ -91,6 +91,36 @@ function switchToCity(cityId) {
 
 const issue = (name, payload) => tnt.core.bus.emit(`ikariam:command.${name}`, payload, 'ikariam');
 
+// ---- opening a building's dialog ----
+// The building's own link in the city view: its click makes the exact call the game makes for a real click (with the window layout
+// it needs when no dialog is open). After a city switch the page redraws first: wait until the link shows and does not name another
+// city, then click it. Only when it never shows, fall back to the plain call.
+function showBuilding(id, pos, view, tries = 0, patient = false) {
+    const report = (name) => { issue(name, { command: 'building.open', cityId: id, position: pos, view }); return name === 'issued'; };
+    try {
+        const link = typeof document !== 'undefined' ? document.querySelector(`#js_CityPosition${pos}Link`) : null;
+        const named = link ? /[?&]cityId=(\d+)/.exec(String(link.href || (link.getAttribute && link.getAttribute('href')) || '')) : null;
+        if (link && typeof link.click === 'function' && !(named && Number(named[1]) !== id)) { link.click(); return report('issued'); }
+        if (patient && tries < 50) { setTimeout(() => showBuilding(id, pos, view, tries + 1, true), 200); return true; }
+        ajaxHandlerCall(`?view=${view}&cityId=${id}&position=${pos}&backgroundView=city`);
+        return report('issued');
+    } catch (e) { return report('failed'); }
+}
+// Without an open dialog the game reloads the whole page for a city switch (with a dialog open it updates in place), so the
+// request is kept in sessionStorage and carried out when the new page is ready.
+const PENDING = 'tnt:pendingBuildingOpen';
+const pending = {
+    save(v) { try { sessionStorage.setItem(PENDING, JSON.stringify({ ...v, at: Date.now() })); } catch (e) { /* no storage: only the in-place path works */ } },
+    clear() { try { sessionStorage.removeItem(PENDING); } catch (e) { /* nothing to clear */ } },
+    take() { try { const v = JSON.parse(sessionStorage.getItem(PENDING) || 'null'); sessionStorage.removeItem(PENDING); return v; } catch (e) { return null; } }
+};
+tnt.core.bus.on('ikariam:ready', () => {
+    const p = pending.take();
+    if (!p || !(Date.now() - p.at < 30000)) return;
+    if ((tnt.ikariam.observer?.snapshot().cityId ?? null) !== p.cityId) return;
+    setTimeout(() => showBuilding(p.cityId, p.position, p.view, 0, true), 600);
+});
+
 tnt.ikariam = tnt.ikariam || {};
 // Open (or refresh) one of the game's own floating windows with our HTML (the way IkaTweaks does).
 // `id` becomes the window id (#<id>_c); `html` is the mainview content. Returns true when it was shown.
@@ -125,6 +155,31 @@ tnt.ikariam.do = {
             if (ok) skinGameControls();
             issue(ok ? 'issued' : 'failed', { command: 'window.show', id });
             return ok;
+        }
+    },
+    building: {
+        // Open a building's own dialog (the game call behind a click on the building in the city view). In another city the game
+        // is switched there first and the dialog opens once that city is current. Returns true when it was started.
+        open(cityId, position, view) {
+            const id = Number(cityId), pos = Number(position);
+            if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(pos) || pos < 0 || typeof view !== 'string' || !/^[A-Za-z]+$/.test(view)) {
+                issue('rejected', { command: 'building.open', reason: 'invalid-input' });
+                return false;
+            }
+            const current = tnt.ikariam.observer?.snapshot().cityId ?? null;
+            if (current === null || current === id) return showBuilding(id, pos, view);
+            pending.save({ cityId: id, position: pos, view });
+            if (!tnt.ikariam.do.city.switchTo(id)) { pending.clear(); return false; }
+            let off = null, timer = null;
+            const done = () => { if (off) off(); if (timer) clearTimeout(timer); off = timer = null; };
+            off = tnt.core.bus.on('ikariam:city.changed', (e) => {
+                if (e.payload?.cityId !== id) return;
+                done();
+                pending.clear();                          // switched in place: no reload is coming
+                setTimeout(() => showBuilding(id, pos, view, 0, true), 600);     // let the game start drawing the new city first
+            });
+            timer = setTimeout(() => { done(); }, 10000);   // a reload kills this page anyway; if nothing happened, give up quietly
+            return true;
         }
     },
     city: {

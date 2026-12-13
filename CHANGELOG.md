@@ -1,6 +1,16 @@
 # Changelog - All notable changes to TNT Collection will be documented in this file.
 
-## [Unreleased]
+## [3.0.2] - 2026-12-14
+
+### Added
+- Buildings table tooltip shows the cost and build time of the next level of each building, read from the building views you open (and from the reply to an upgrade start). A resource the city does not have enough of is shown in red. Buildings you have not opened show a cost scaled from another building of the same type and level in another city, marked with "~". When a cell holds several buildings the header shows the levels (for example "lvl 6 (2/2/2)") and there is one cost block per distinct next level. See docs/architecture/game-mechanics.md.
+- Clicking a level number in the Buildings table takes you to that city (if needed, also across the page reload the game does when no dialog is open) and opens the building's dialog (the first building of that cell).
+
+### Changed
+- Army and Navy tables: every unit and ship header icon (including the Spartan) now comes from the game's own sprite strips.
+
+### Fixed
+- Debug on/off: the saved debug setting is applied after storage has loaded, and the debug bar is really hidden when debug is off.
 
 ## [3.0.1] - 2026-12-13
 

@@ -165,6 +165,14 @@ import { tnt } from '../tnt.js';
             return this;
         },
 
+        // Re-read the saved debug settings (init runs before storage is loaded, so call this after storage.init)
+        applySettings() {
+            const raw = tnt.settings.get('debug', DEFAULT_DEBUG_SETTINGS);
+            this.state.enabled = raw.enable === undefined ? DEFAULT_DEBUG_SETTINGS.enable : !!raw.enable;
+            this.state.level = Number(raw.level || DEFAULT_DEBUG_SETTINGS.level);
+            this.render();
+        },
+
         isLevelEnabled(level) {
             if (!this.state.enabled) return false;
             return levelToPriority(level) <= this.state.level;
@@ -389,11 +397,12 @@ import { tnt } from '../tnt.js';
 
         render() {
             if (!this.state.enabled) {
-                if (this.$container) this.$container.style.display = 'none';
+                if (this.$container) { this.$container.style.display = 'none'; this.$container.setAttribute('data-off', '1'); }
                 return;
             }
 
             ensureContainer();
+            this.$container.removeAttribute('data-off');
 
             if (this.state.expanded) {
                 this.renderExpanded();

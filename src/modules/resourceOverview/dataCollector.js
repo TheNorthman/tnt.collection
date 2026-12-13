@@ -1,5 +1,6 @@
 import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
+import { pruneCosts } from '../../shared/buildingCosts.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 // dataCollector = Collects and stores resource data
 tnt.dataCollector = {
@@ -134,6 +135,12 @@ tnt.dataCollector = {
                 cityData.constructionEnd = building ? info.upgradeEnd * 1000 : null;
             }
         }
+
+        // One seen upgrade cost per building slot ("Needed for level N" of the building views). New sightings replace the stored one;
+        // entries for levels the building has reached are dropped. Without a fresh sighting the stored costs stay as they were.
+        const costs = tnt.ikariam.get.city.upgradeCosts(currentCityId)?.costs;
+        const mergedCosts = pruneCosts({ ...(prev.buildingCosts || {}), ...(costs || {}) }, cityData.buildings);
+        if (Object.keys(mergedCosts).length) cityData.buildingCosts = mergedCosts; else delete cityData.buildingCosts;
 
         // Store in own city data
         tnt.data.storage.city[currentCityId] = cityData;

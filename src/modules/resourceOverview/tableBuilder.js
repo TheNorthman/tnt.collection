@@ -1,6 +1,7 @@
 import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
+import { RESOURCES, reducerLevels, nextLevel, learnWorldDiscount, costFor } from '../../shared/buildingCosts.js';
 import { applyGroupOrder, moveGroup, sortColumnsByGroup } from './groupOrder.js';
 
 const RESOURCE_GROUPS = ['cityInfo', 'resources', 'military', 'mines'];
@@ -308,7 +309,7 @@ tnt.tableBuilder = {
         html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">City</div></th>';
         defs.forEach(u => {
             html += `<th class="tnt_center" title="${u.name}" style="${th}">`
-                + (u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" title="${u.name}" alt="${u.name}" src="${u.icon}">` : `<span title="${u.name}">${u.name.slice(0, 2)}</span>`) + '</th>';
+                + (u.sprite ? `<span class="tnt_unit_sprite" title="${u.name}" style="display:inline-block;vertical-align:middle;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;"></span>` : u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" title="${u.name}" alt="${u.name}" src="${u.icon}">` : `<span title="${u.name}">${u.name.slice(0, 2)}</span>`) + '</th>';
         });
         html += `<th class="tnt_center" title="All ${label.toLowerCase()} units" style="${th}">&Sigma;</th></tr>`;
         const num = (n) => (n ? n.toLocaleString() : '-');
@@ -459,10 +460,30 @@ tnt.tableBuilder = {
         return html;
     },
 
+    // Cost of the next level of one building, from the costs seen in the building views (docs/architecture/game-mechanics.md):
+    // { level, approx, items: [{ resource, value }], time } or null. approx = scaled from another city's reducer levels.
+    // A value of null means "needs scaling but the world discount is not known yet".
+    nextCostInfo(cityId, b) {
+        const cities = tnt.data?.storage?.city || {};
+        const own = cities[cityId];
+        if (!own) return null;
+        const type = b.name;
+        const level = nextLevel({ level: b.level, underConstruction: b.underConstruction });
+        const seen = [];
+        Object.values(cities).forEach(c => Object.values(c?.buildingCosts || {}).forEach(e => seen.push(e)));
+        const direct = own.buildingCosts?.[b.position];
+        const cost = direct && direct.type === type && direct.level === level
+            ? { ...direct, approx: false }
+            : costFor({ type, level, reducers: reducerLevels(own.buildings) }, seen, learnWorldDiscount(seen));
+        if (!cost) return null;
+        const items = RESOURCES.filter(r => cost[r] !== 0 && cost[r] !== undefined).map(resource => ({ resource, value: cost[resource] }));
+        if (!items.length && !cost.time) return null;
+        return { level, approx: !!cost.approx, items, time: cost.time || null };
+    },
+
     renderBuildingLevelCell(buildingArray, buildingType, cityId) {
         let tdClass = "tnt_building_level";
         let bgColor = "#fdf7dd";
-        let tooltip = "";
         let levelSum = 0;
         let hasConstruction = false;
         let upgradable = false;
@@ -478,8 +499,6 @@ tnt.tableBuilder = {
             levelSum += lvl;
             if (b.underConstruction) hasConstruction = true;
             if (b.upgradable) upgradable = true;
-            const upgradeNote = b.underConstruction ? ` (Upgrading to ${lvl + 1})` : "";
-            tooltip += `Pos ${b.position}: lvl ${lvl}${upgradeNote}\n`;
         });
 
         const maxedLvl = tnt.settings.getMaxedLvl(buildingType);
@@ -490,7 +509,11 @@ tnt.tableBuilder = {
         if (upgradable) tdClass += " green";
         if (hasConstruction) bgColor = "#80404050";
 
-        return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}" style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};" title="${tooltip.trim().replace(/"/g, '&quot;')}">${levelSum > 0 ? levelSum : '0'}</td>`;
+        // A click on the level opens the first building of the cell in its city (see attachEventHandlers)
+        const first = buildingArray[0];
+        const openView = TNT_BUILDING_DEFINITIONS.find(def => def.key === first.name)?.viewName || first.name;
+        const openAttrs = first.name && first.position !== undefined ? ` data-open-view="${openView}" data-open-position="${first.position}"` : '';
+        return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}"${openAttrs} style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};${openAttrs ? 'cursor:pointer;' : ''}">${levelSum > 0 ? levelSum : '0'}</td>`;
     },
 
     // Visual progress class determination
@@ -561,9 +584,21 @@ tnt.tableBuilder = {
             return false;
         });
 
+        // Click on a level: go to that city and open the building's dialog. Delayed a moment so a double click (edit the maxed
+        // level, below) does not open anything.
+        $(document).off('click.tntOpen').on('click.tntOpen', '#tnt_buildings_table td.tnt_building_level[data-open-position]', function (event) {
+            if ($(event.target).is('input')) return;
+            const $cell = $(this);
+            clearTimeout($cell.data('tntOpenTimer'));
+            $cell.data('tntOpenTimer', setTimeout(() => {
+                tnt.ikariam.do.building.open($cell.data('city-id'), $cell.attr('data-open-position'), $cell.attr('data-open-view'));
+            }, 280));
+        });
+
         // Double-click to edit global maxed level per building type in the table
         $(document).off('dblclick', '#tnt_buildings_table td.tnt_building_level').on('dblclick', '#tnt_buildings_table td.tnt_building_level', function () {
             const $cell = $(this);
+            clearTimeout($cell.data('tntOpenTimer'));
             if ($cell.find('input').length > 0) return;
 
             const buildingType = $cell.data('building-type');
