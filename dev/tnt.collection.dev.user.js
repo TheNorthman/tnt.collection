@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.24
+// @version      3.0.0-dev.25
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5093,14 +5093,14 @@ body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
 
 #tntOptionsView .centerButton { text-align: center; }
 #tntOptionsView .table01 th { text-align: left; }
-#tntOptionsView .tntCols { display: flex; gap: 8px; align-items: flex-start; }
+#tntOptionsView .tntCols { display: flex; gap: 6px; align-items: flex-start; }
 #tntOptionsView .tntCols > div { flex: 1 1 0; min-width: 0; width: 50%; }
 
 #tntOptionsView .tntCols > div:last-child .tntHelp:hover::after { left: auto; right: 20px; }
 #tntOptionsView td.tntOpt { text-align: left; }
-#tntOptionsView .tntBox { margin: 0 0 8px 0; border: 1px solid #D9A55B; background: #FDF7DD; }
+#tntOptionsView .tntBox { margin: 0 0 4px 0; border: 1px solid #D9A55B; background: #FDF7DD; }
 #tntOptionsView .tntBox > h3 {
-    margin: 0; padding: 4px 8px; font-size: 12px; font-weight: bold; text-align: center; color: #542C0F;
+    margin: 0; padding: 2px 8px; font-size: 11px; line-height: 16px; font-weight: bold; text-align: center; color: #542C0F;
     background: linear-gradient(#FBEBC0, #E7BF7B); border-bottom: 1px solid #D9A55B;
     cursor: pointer; user-select: none;
 }
@@ -5108,6 +5108,11 @@ body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
 #tntOptionsView .tntBox > h3.tntCollapsed { border-bottom: none; }
 #tntOptionsView .tntBox > h3.tntCollapsed::before { content: "\\25B8  "; }
 #tntOptionsView .tntBox .table01 { width: 100%; margin: 0; }
+#tntOptionsView .tntBox .table01 td { padding: 1px 6px; line-height: 18px; height: auto; }
+#tntOptionsView .tntBox .table01 td:first-child { width: 1% !important; white-space: nowrap; }
+#tntOptionsView .tntBox .table01 td.tntOpt { padding-left: 2px; }
+#tntOptionsView .tntBox .table01 .checkbox, #tntOptionsView .tntBox .table01 .checkbox + * { vertical-align: middle; }
+#tntOptionsView .tntCols { margin-top: 4px; }
 #tntOptionsView .tntHelp {
     position: relative; display: inline-block; width: 14px; height: 14px; line-height: 14px;
     text-align: center; font-size: 10px; font-weight: bold; color: #542C0F;
