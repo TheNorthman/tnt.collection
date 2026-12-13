@@ -82,18 +82,22 @@ tnt.tooltip = {
         return true;
     },
 
-    formatTemplateTooltip({ title, body }) {
+    formatTemplateTooltip({ title, body }, wide = false) {
         const titleHtml = title ? `<div style="font-weight:bold !important;color:#000 !important;font-size:12px;line-height:1.2;">${title}</div><div style="height:0.5px;min-height:0.5px;background:#000;margin:2px 0;line-height:0;overflow:hidden;"></div>` : '';
         const bodyHtml = body ? `<div style="font-size:12px;line-height:1.4;">${body}</div>` : '';
-        return `<div>${titleHtml}${bodyHtml}</div>`;
+        return `<div${wide ? ' style="white-space:nowrap;min-width:230px;"' : ''}>${titleHtml}${bodyHtml}</div>`;
     },
+
+    // numbers and units in the TNT tooltips: bold black
+    bold(text) { return `<b style="color:#000 !important;">${text}</b>`; },
 
     // Lines of a resource number tooltip (one own city, one resource): stock, production, capacity, time to full.
     // The stock is what was seen last; "Estimated now" adds the production since then.
     resourceLines(city, key) {
         const f = resourceFacts(city, key);
         const num = (v) => Number(v).toLocaleString('en-US');
-        const row = (label, value) => `${label}: <b>${value}</b><br>`;
+        const B = (t) => tnt.tooltip.bold(t);
+        const row = (label, value) => `${label}: ${B(value)}<br>`;
         const ind = (text) => `<span class="tnt_tooltip_indent" style="padding-left:10px;">${text}</span><br>`;
         let out = '';
         out += row('In the warehouse', f.stock === null ? '-' : num(f.stock));
@@ -103,7 +107,7 @@ tnt.tooltip = {
         } else if (!f.produced) {
             out += 'Not produced in this city<br>';
         } else {
-            out += 'Production:<br>' + ind(`1h: ${num(f.perHour)}`) + ind(`24h: ${num(f.per24h)}`);
+            out += 'Production:<br>' + ind(`1h: ${B(num(f.perHour))}`) + ind(`24h: ${B(num(f.per24h))}`);
         }
         if (f.wineSpending) out += row('Wine used per hour', num(f.wineSpending));
         if (f.capacity !== null) out += row('Storage capacity', num(f.capacity));
@@ -123,25 +127,26 @@ tnt.tooltip = {
         const level = wood ? isl.woodLevel : isl.tradegoodLevel;
         const end = wood ? isl.woodUpgradeEnd : isl.tradegoodUpgradeEnd;
         const num = (v) => Number(v).toLocaleString('en-US');
+        const B = (t) => tnt.tooltip.bold(t);
         let out = '';
-        out += `Island: <b>${isl.name || '?'}</b> ${city.cityIslandCoords ? city.cityIslandCoords.trim() : ''}<br>`;
-        out += `Level: <b>${level === null || level === undefined ? '-' : level}</b><br>`;
+        out += `Island: ${B(isl.name || '?')} ${city.cityIslandCoords ? city.cityIslandCoords.trim() : ''}<br>`;
+        out += `Level: ${B(level === null || level === undefined ? '-' : level)}<br>`;
         // end of an upgrade in progress (island data); the game sends seconds since 1970, 0 or -1 when nothing is being upgraded
         const endMs = Number.isFinite(end) && end > 0 ? (end > 1e12 ? end : end * 1000) : 0;
-        if (endMs > Date.now() && Number.isFinite(level)) out += `Being upgraded to level ${level + 1}, ready in ${formatDuration((endMs - Date.now()) / 1000)}<br>`;
+        if (endMs > Date.now() && Number.isFinite(level)) out += `Being upgraded to level ${B(level + 1)}, ready in ${B(formatDuration((endMs - Date.now()) / 1000))}<br>`;
         // Next level: building material needed and already donated (island pool), from the mine screen; only while it is still this level
         const mine = isl.mines?.[wood ? 'wood' : 'tradegood'];
         if (mine && mine.level === level && mine.required !== null && mine.required !== undefined) {
             const have = Number.isFinite(mine.available) ? mine.available : 0;
-            out += `Next level needs: <b>${num(mine.required)}</b> building material<br>`;
-            out += `Donated so far: <b>${num(have)}</b> (${Math.min(100, Math.round(have / mine.required * 100))}%)<br>`;
-            out += `Still needed: <b>${num(Math.max(0, mine.required - have))}</b><br>`;
+            out += `Next level needs: ${B(num(mine.required))} building material<br>`;
+            out += `Donated so far: ${B(num(have))} (${B(Math.min(100, Math.round(have / mine.required * 100)) + '%')})<br>`;
+            out += `Still needed: ${B(num(Math.max(0, mine.required - have)))}<br>`;
         }
         if (mine && mine.level === level) {
             const own = (mine.players || []).filter(p => p.own && Number.isFinite(p.workers));
-            if (own.length) out += `Workers: ${own.map(p => `${p.town} <b>${num(p.workers)}</b>`).join(', ')}<br>`;
+            if (own.length) out += `Workers: ${own.map(p => `${p.town} ${B(num(p.workers))}`).join(', ')}<br>`;
             const bonus = (mine.bonuses || []).filter(b => b.pct);
-            if (Number.isFinite(mine.ratio)) out += `Production bonus: <b>${mine.ratio >= 1 ? '+' : ''}${Math.round((mine.ratio - 1) * 100)}%</b>${bonus.length ? ' (' + bonus.map(b => `${b.label} ${b.pct > 0 ? '+' : ''}${b.pct}%`).join(', ') + ')' : ''}<br>`;
+            if (Number.isFinite(mine.ratio)) out += `Production bonus: ${B((mine.ratio >= 1 ? '+' : '') + Math.round((mine.ratio - 1) * 100) + '%')}${bonus.length ? ' (' + bonus.map(b => `${b.label} ${B((b.pct > 0 ? '+' : '') + b.pct + '%')}`).join(', ') + ')' : ''}<br>`;
             if (Number.isFinite(mine.seenAt)) out += `<span style="font-size:10px;color:#666;">Mine screen seen ${formatDuration((Date.now() - mine.seenAt) / 1000)} ago</span><br>`;
         }
         // what the player's own cities on this island make from this mine
@@ -151,14 +156,15 @@ tnt.tooltip = {
                 .map(c => ({ c, f: resourceFacts(c, resKey) })).filter(x => x.f.perHour !== null && (wood || x.f.produced));
             if (lines.length) {
                 out += 'Own production here:<br>';
-                lines.forEach(({ c, f }) => { out += `<span class="tnt_tooltip_indent" style="padding-left:10px;">${c.name || '?'}: ${num(f.perHour)}/h, ${num(f.per24h)}/24h</span><br>`; });
+                lines.forEach(({ c, f }) => { out += `<span class="tnt_tooltip_indent" style="padding-left:10px;">${c.name || '?'}: ${B(num(f.perHour) + '/h')}, ${B(num(f.per24h) + '/24h')}</span><br>`; });
             }
         }
         return { title: `${names[resKey] || (wood ? 'Saw mill (wood)' : 'Luxury mine')}`, lines: out };
     },
 
     // Bind a tooltip HTML to an element
-    bindToElement($el, html) {
+    // wide: no line breaking inside the lines (resource and mine tooltips)
+    bindToElement($el, html, wide = false) {
         if (!$el || $el.length === 0 || !html) return;
 
         $el.off('mouseover.tnt mouseout.tnt');
@@ -168,6 +174,7 @@ tnt.tooltip = {
                 BubbleTips.clear?.();
                 BubbleTips.init?.();
                 $(BubbleTips.infoNode).css({ 'z-index': '100000001', 'display': 'block' });
+                $(BubbleTips.infoNode).css(wide ? { 'max-width': 'none', 'width': 'auto' } : { 'max-width': '', 'width': '' });
                 BubbleTips.bindBubbleTip(6, 13, html, null, element, false);
             } catch (err) {
                 tnt.core.debug.warn('TNT: Tooltip bind failed: ' + err, 2);
@@ -245,7 +252,7 @@ tnt.tooltip = {
                     'value': String(storeCity?.[key] ?? storeForeignCity?.[key] ?? '')
                 });
             }
-            tnt.tooltip.bindToElement($el, tnt.tooltip.formatTemplateTooltip(display));
+            tnt.tooltip.bindToElement($el, tnt.tooltip.formatTemplateTooltip(display, true), true);
             return;
         }
 
@@ -254,7 +261,7 @@ tnt.tooltip = {
             const info = tnt.tooltip.mineInfo(cityId, key);
             if (!info) return;
             const display = fillTemplate(template, { mineName: info.title, lines: info.lines });
-            tnt.tooltip.bindToElement($el, tnt.tooltip.formatTemplateTooltip(display));
+            tnt.tooltip.bindToElement($el, tnt.tooltip.formatTemplateTooltip(display, true), true);
             return;
         }
 
