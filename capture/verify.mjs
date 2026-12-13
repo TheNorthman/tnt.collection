@@ -74,6 +74,13 @@ export const summaryInPage = () => {
                 const c = id ? stored[id] : null;
                 return { cityId: id, ownIds: o.ownCityIds(), observedBuildings: d && d.buildings ? d.buildings.length : 0, storedBuildingTypes: c ? Object.keys(c.buildings || {}).filter(k => (c.buildings[k] || []).length).length : 0, listMismatch: mismatched, constructionEnd: c ? c.constructionEnd ?? null : null, isCapital: c ? c.isCapital ?? null : null };
             } catch (e) { return { error: String(e.message) }; } })(),
+            troops: (() => { try {
+                tnt.dataCollector.update();
+                const sum = (o) => Object.values(o || {}).reduce((x, y) => x + y, 0);
+                const cities = Object.entries(tnt.data.storage.city || {}).map(([id, c]) => ({ id, units: c.militaryUnits ?? null, ships: c.navy ?? null, army: c.army ?? null, fleet: c.fleet ?? null, armySum: c.army ? sum(c.army) : null, fleetSum: c.fleet ? sum(c.fleet) : null }));
+                const html = tnt.tableBuilder.buildResourceTable();
+                return { cities, armyColumns: tnt.dataCollector.getMilitaryColumns('army').map(u => u.key), fleetColumns: tnt.dataCollector.getMilitaryColumns('fleet').map(u => u.key), tableHasArmyGroup: html.includes('data-group="army"'), tableHasFleetGroup: html.includes('data-group="fleet"') };
+            } catch (e) { return { error: String(e.message) }; } })(),
             modules: (() => { try { return tnt.core.modules.list(); } catch (e) { return { error: String(e.message) }; } })(),
             probes: (globalThis.__tntProbes || []).splice(0),
             storage: (() => { try { const keys = Object.keys(localStorage).filter(k => k.startsWith('tnt')).sort(); const shape = tnt.core.store.loadLegacyShape(); const sizes = Object.fromEntries(keys.map(k => [k, localStorage.getItem(k).length])); return { keys, sizes, assembledCityIds: shape ? Object.keys(shape.city) : null, inMemoryCityIds: Object.keys(tnt.data.storage.city), settingsKeys: Object.keys(tnt.data.storage.settings).length, version: shape && shape.version }; } catch (e) { return { error: String(e.message) }; } })(),
@@ -99,6 +106,19 @@ export function digest(sum) {
         add('reply sync: buildings known from replies/page data (no scan needed)', !r.error && r.observedBuildings > 0, r.error || `${r.observedBuildings} observed, ${r.storedBuildingTypes} stored types`);
         add('reply sync: stored city names/coords equal the dropdown list', !r.error && r.listMismatch.length === 0, r.error || (r.listMismatch.length ? `mismatch ${r.listMismatch}` : ''));
         add('reply sync: current city is filed as own', !r.error && r.ownIds.includes(Number(r.cityId)), r.error || `own ids ${r.ownIds}`);
+    }
+    if (sum.troops) {
+        const t = sum.troops;
+        if (t.error) add('troops: per unit counts', false, t.error);
+        else {
+            const seen = t.cities.filter(c => c.army || c.fleet);
+            // informational until a city's troops tab was opened; once seen, the per unit counts must add up to the totals
+            add(`troops: per unit counts stored for ${seen.length} of ${t.cities.length} cities (open the troops tab per city)`, true, `army columns: ${t.armyColumns.join(',') || 'none'}; navy columns: ${t.fleetColumns.join(',') || 'none'}`);
+            const bad = seen.filter(c => (c.army && c.units !== null && c.armySum !== c.units) || (c.fleet && c.ships !== null && c.fleetSum !== c.ships)).map(c => c.id);
+            if (seen.length) add('troops: per unit counts add up to the garrison totals', bad.length === 0, bad.length ? `mismatch in ${bad}` : '');
+            if (t.armyColumns.length) add('troops: Army group is in the table', t.tableHasArmyGroup);
+            if (t.fleetColumns.length) add('troops: Navy group is in the table', t.tableHasFleetGroup);
+        }
     }
     add('events seen', (sum.events || []).length > 0, `${(sum.events || []).length} events`);
     return checks;
