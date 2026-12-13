@@ -127,13 +127,13 @@ test('army and navy tables: one icon column per unit type, counts per city, a su
   tnt.data.storage.city[1].fleet = { s210: 1 };
   const army = tnt.tableBuilder.buildTable('army');
   assert.ok(army.includes('id="tnt_army_table"'));
-  assert.equal((army.match(/<img class="tnt_resource_icon tnt_unit_icon"/g) || []).length, 14);      // 15 types, the Spartan has no icon
+  assert.equal((army.match(/class="tnt_unit_sprite"/g) || []).length, 15);      // 15 types, all drawn from the sprite strip
   assert.ok(army.includes('class="tnt_unit_sprite" title="Spartan"') && army.includes('-612px 0px'));
   assert.match(army, /tnt_army_spearman[^>]*>4</);
   assert.match(army, /tnt_army_hoplite[^>]*>-</);
   assert.match(army, /tnt_army_sum[^>]*>4</);
   const navy = tnt.tableBuilder.buildTable('navy');
-  assert.equal((navy.match(/<img class="tnt_resource_icon tnt_unit_icon"/g) || []).length, 11);
+  assert.equal((navy.match(/class="tnt_unit_sprite"/g) || []).length, 11);
   assert.match(navy, /tnt_fleet_ramShip[^>]*>1</);
   assert.equal(headers(tnt.tableBuilder.buildResourceTable()).join(), 'City Info,Resources,Military,Mines');   // not inside the resources table
   tnt.data.storage.settings.cityShowArmy = false; tnt.data.storage.settings.cityShowFleet = false;
