@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.2-dev.3
+// @version      3.0.2-dev.4
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3007,6 +3007,41 @@
         tnt.events.alignControls();
       }, 250);
     });
+    if (!tnt.events._pointerTracked) {
+      tnt.events._pointerTracked = true;
+      const savePos = () => {
+        const p = tnt.events._pointer;
+        if (p) {
+          try {
+            sessionStorage.setItem("tnt_pointer", JSON.stringify(p));
+          } catch (e) {
+          }
+        }
+      };
+      $(document).on("mousemove.tntPointer", function(ev) {
+        tnt.events._pointer = { x: ev.clientX, y: ev.clientY };
+      });
+      $(window).on("pagehide.tntPointer beforeunload.tntPointer", savePos);
+    }
+    tnt.events.expandIfPointerOver = function() {
+      if (!isMin() || !$("#tnt_info_resources").hasClass("minimized")) return;
+      let p = tnt.events._pointer;
+      if (!p) {
+        try {
+          p = JSON.parse(sessionStorage.getItem("tnt_pointer") || "null");
+        } catch (e) {
+          p = null;
+        }
+      }
+      if (!p) return;
+      const el = document.elementFromPoint(p.x, p.y);
+      if (el && $(el).closest("#tnt_info_resources table td:first-child, #tnt_info_resources table th:first-child, #tnt_info_resources, .tnt_external_controls, .tnt_view_buttons").length) {
+        $("#tnt_info_resources").removeClass("minimized");
+        tnt.events.alignControls();
+      }
+    };
+    tnt.events.expandIfPointerOver();
+    [300, 1e3].forEach((ms) => setTimeout(tnt.events.expandIfPointerOver, ms));
     $(".tnt_view_btn").off("click").on("click", function() {
       tnt.events.showView($(this).data("view"));
     });
