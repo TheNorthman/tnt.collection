@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.0-dev.6
+// @version      3.0.0-dev.7
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2732,6 +2732,16 @@
       const empty = v !== "resources" && $(`#tnt_info_${v}_content`).html() === "";
       $(`.tnt_view_${v}`).toggle(!empty).toggleClass("active", v === current);
     });
+    tnt.events.alignControls();
+  };
+  tnt.events.alignControls = function() {
+    const $controls = $(".tnt_external_controls");
+    const $row = $("#tnt_info_resources table:visible tr.tnt_category_header").first();
+    if (!$controls.length || !$row.length) return;
+    const parent = $controls.offsetParent().offset();
+    const top = $row.offset().top - (parent ? parent.top : 0);
+    const height = $row.outerHeight();
+    if (height > 0) $controls.css({ top: `${top}px`, height: `${height}px` });
   };
   tnt.events.showViewQuiet = function(view) {
     ["resources", "buildings", "army", "navy"].forEach((v) => $(`#tnt_info_${v}_content`).toggle(v === view));

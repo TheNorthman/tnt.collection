@@ -45,6 +45,19 @@ tnt.events.syncViewButtons = function () {
         const empty = v !== 'resources' && $(`#tnt_info_${v}_content`).html() === '';
         $(`.tnt_view_${v}`).toggle(!empty).toggleClass('active', v === current);
     });
+    tnt.events.alignControls();
+};
+
+// The buttons live in the corner cell of the table: put the button row on the same top and height as the table's first
+// (category) row so they are centered vertically in that cell, whatever height the row has.
+tnt.events.alignControls = function () {
+    const $controls = $('.tnt_external_controls');
+    const $row = $('#tnt_info_resources table:visible tr.tnt_category_header').first();
+    if (!$controls.length || !$row.length) return;
+    const parent = $controls.offsetParent().offset();
+    const top = $row.offset().top - (parent ? parent.top : 0);
+    const height = $row.outerHeight();
+    if (height > 0) $controls.css({ top: `${top}px`, height: `${height}px` });
 };
 tnt.events.showViewQuiet = function (view) {
     ['resources', 'buildings', 'army', 'navy'].forEach(v => $(`#tnt_info_${v}_content`).toggle(v === view));
