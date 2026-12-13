@@ -151,11 +151,18 @@ export async function troopsScenario(context, settleSeconds) {
     const bad = t.cities.filter((c) => (c.army && c.units !== null && c.armySum !== c.units) || (c.fleet && c.ships !== null && c.fleetSum !== c.ships)).map((c) => c.id);
     add('troops scenario: per unit counts add up to the garrison totals', bad.length === 0, bad.length ? `mismatch in ${bad}` : t.cities.map((c) => `${c.id}:${c.armySum}/${c.fleetSum}`).join(' '));
     add('troops scenario: Army/Navy groups are in the table', (t.armyColumns.length === 0 || t.tableHasArmyGroup) && (t.fleetColumns.length === 0 || t.tableHasFleetGroup), `army ${t.armyColumns}, navy ${t.fleetColumns}`);
-    // picture of the table for a look by eye (git-ignored with the other fixtures)
+    // picture of the table for a look by eye (git-ignored with the other fixtures): back to the plain city view, panel opened
     try {
-        await page.evaluate(() => { tnt.dataCollector.show(); });
-        const el = await page.$('#tnt_resources_table');
-        if (el) { const file = path.join(captureDir, 'fixtures', 'troops-table.png'); await el.screenshot({ path: file }); add('troops scenario: screenshot saved', true, file); }
+        const base = new URL(page.url()); base.search = '?view=city';
+        try { await page.goto(base.href, { waitUntil: 'domcontentloaded' }); } catch { /* reload while navigating */ }
+        await new Promise((r) => setTimeout(r, pause + 4000));
+        const live = (await waitForGame(context, 60)) || page;
+        await live.evaluate(() => { tnt.dataCollector.show(); const p = $('#tnt_info_resources'); p.show(); const t = document.getElementById('tnt_resources_table'); if (t) t.scrollIntoView({ block: 'center' }); });
+        await new Promise((r) => setTimeout(r, 1500));
+        const el = await live.$('#tnt_resources_table');
+        const box = el ? await el.boundingBox() : null;
+        if (el && box && box.width > 0) { const file = path.join(captureDir, 'fixtures', 'troops-table.png'); await el.screenshot({ path: file }); add('troops scenario: screenshot saved', true, `${Math.round(box.width)}x${Math.round(box.height)} ${file}`); }
+        else add('troops scenario: screenshot saved', false, el ? 'table has no size (hidden?)' : 'table not found');
     } catch (e) { add('troops scenario: screenshot saved', false, String(e.message)); }
     return checks;
 }
