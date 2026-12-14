@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.3-dev.1
+// @version      3.0.4-dev.1
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3236,8 +3236,10 @@
   // src/ikariam/static/units.js
   var ARMY_SPRITE = "/cdn/all/both/characters/military/unitsprites_x34_y35_enhanced.png";
   var FLEET_SPRITE = "/cdn/all/both/characters/fleet/unitfleets_x34_y34_enhanced.png";
-  var army = (code, key, name, file, x) => ({ code, key, name, kind: "army", icon: file ? `/cdn/all/both/characters/military/x60_y60/y60_${file}_faceright.png` : null, sprite: { url: ARMY_SPRITE, x, y: 0, w: 34, h: 35 } });
-  var fleet = (code, key, name, file, x) => ({ code, key, name, kind: "fleet", icon: `/cdn/all/both/characters/fleet/60x60/ship_${file}_faceright.png`, sprite: { url: FLEET_SPRITE, x, y: 0, w: 34, h: 34 } });
+  var ARMY_ROW_Y = -36;
+  var FLEET_ROW_Y = -35;
+  var army = (code, key, name, file, x) => ({ code, key, name, kind: "army", icon: file ? `/cdn/all/both/characters/military/x60_y60/y60_${file}_faceright.png` : null, sprite: { url: ARMY_SPRITE, x, y: ARMY_ROW_Y, w: 34, h: 35 } });
+  var fleet = (code, key, name, file, x) => ({ code, key, name, kind: "fleet", icon: `/cdn/all/both/characters/fleet/60x60/ship_${file}_faceright.png`, sprite: { url: FLEET_SPRITE, x, y: FLEET_ROW_Y, w: 34, h: 34 } });
   var TNT_ARMY_UNITS = [
     army("s303", "hoplite", "Hoplite", "phalanx", -72),
     army("s308", "steamGiant", "Steam Giant", "steamgiant", -252),
