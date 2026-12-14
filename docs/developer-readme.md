@@ -30,7 +30,7 @@ Files with `legacy-` in the name are scheduled for removal once every reader use
 
 ## Versioning and release
 
-Release pipeline: update `CHANGELOG.md`, bump `package.json`, rebuild `dist/` with `BRANCH=main npm run build:prod` (the header's `@downloadURL`/`@updateURL` follow the branch name), merge to `main`, tag. Greasy Fork is the main release channel and syncs from GitHub. The userscript namespace in `package.json` must stay constant between releases so that userscript managers treat a new build as an update.
+Release pipeline: update `CHANGELOG.md`, bump `package.json`, rebuild `dist/` with `BRANCH=main npm run build:prod`, merge to `main`, tag. Greasy Fork is the main release channel and syncs from GitHub (see "Update links" below). The userscript namespace in `package.json` must stay constant between releases so that userscript managers treat a new build as an update.
 
 ## Capture tooling (recording game fixtures)
 
@@ -60,3 +60,14 @@ Run `npm run test:capture` to validate the recorder.
 ## Checking the built code in the real game (test account only)
 
 `npm run verify -- "https://<server>.ikariam.gameforge.com/"` opens the capture browser (same profile as `npm run capture`), injects the code bundled from `src/` into the game page, prints every `ikariam:*` event as it fires, and prints a state summary each time you press Enter. Nothing is installed in Tampermonkey. A log is written to `capture/fixtures/verify-<time>.json` (git-ignored).
+
+## Update links
+
+Release builds (`build:prod`) point `@downloadURL` and `@updateURL` at the Greasy Fork copy (script 454625, https://greasyfork.org/en/scripts/454625-tnt-collection), so installs and downloads are counted there:
+
+- `@downloadURL https://update.greasyfork.org/scripts/454625/TNT%20Collection.user.js`
+- `@updateURL https://update.greasyfork.org/scripts/454625/TNT%20Collection.meta.js` (header only, cheap update check; the same form Greasy Fork writes into its own copy)
+
+`@homepageURL` and `@supportURL` stay on GitHub. Dev builds (`build:dev`) keep the GitHub raw link of the branch they were built on, so test installs from `claude.ai` keep working. `DOWNLOAD_URL` / `UPDATE_URL` environment variables override both. The release build no longer depends on `BRANCH`, but keep building with `BRANCH=main`.
+
+Switch-over order: 3.0.4 is the first build with the Greasy Fork links. Greasy Fork syncs from GitHub `main`, so (1) merge 3.0.4 to `main`, (2) make Greasy Fork sync it (check the script's Admin page, "Sync now"), (3) users still on the GitHub raw link then pick up 3.0.4 from GitHub once and from then on update from Greasy Fork. Until Greasy Fork serves 3.0.4, do not tell users to switch links. Greasy Fork rewrites the header of its copy, so its served file shows the same two URLs.

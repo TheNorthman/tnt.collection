@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.2-dev.21
+// @version      3.0.3-dev.1
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13,8 +13,8 @@
 // @grant        GM_setValue
 // @grant        GM_log
 // @grant        GM_xmlhttpRequest
-// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
-// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
+// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
+// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
 // @homepageURL  https://github.com/TheNorthman/tnt.collection
 // @supportURL   https://github.com/TheNorthman/tnt.collection/issues
 // ==/UserScript==
@@ -4368,6 +4368,20 @@
       wineSpending: key === "wine" && Number.isFinite(city?.wineSpending) ? city.wineSpending : null
     };
   }
+  function groupProduction(entries, maxNames = 3) {
+    const groups = [];
+    for (const e of entries) {
+      const g = groups.find((x) => x.perHour === e.perHour && x.per24h === e.per24h);
+      if (g) g.names.push(e.name || "?");
+      else groups.push({ names: [e.name || "?"], perHour: e.perHour, per24h: e.per24h });
+    }
+    const rows = groups.map((g) => {
+      const shown = g.names.slice(0, maxNames).join(", ") + (g.names.length > maxNames ? " ..." : "");
+      return { label: g.names.length > 1 ? `${shown} (x${g.names.length})` : shown, count: g.names.length, perHour: g.perHour, per24h: g.per24h };
+    });
+    const total = entries.length > 1 ? { perHour: entries.reduce((s, e) => s + (e.perHour || 0), 0), per24h: entries.reduce((s, e) => s + (e.per24h || 0), 0) } : null;
+    return { rows, total };
+  }
 
   // src/modules/tooltip/tooltip.js
   tnt.tooltip = {
@@ -4498,9 +4512,12 @@
         if (lines.length) {
           const td = (t, right) => `<td style="padding:0 14px 0 0;${right ? "text-align:right;" : ""}">${t}</td>`;
           out += 'Own production here:<br><table style="border-collapse:collapse;margin:2px 0 0 10px;">';
-          lines.forEach(({ c, f }) => {
-            out += `<tr>${td(c.name || "?")}${td(B(num4(f.perHour) + "/h"), true)}${td(B(num4(f.per24h) + "/24h"), true)}</tr>`;
+          const grouped = groupProduction(lines.map(({ c, f }) => ({ name: c.name, perHour: f.perHour, per24h: f.per24h })));
+          const row = (label, h, d, style = "") => `<tr${style}>${td(label)}${td(B(num4(h) + "/h"), true)}${td(B(num4(d) + "/24h"), true)}</tr>`;
+          grouped.rows.forEach((r) => {
+            out += row(r.label, r.perHour, r.per24h);
           });
+          if (grouped.total) out += row("Total", grouped.total.perHour, grouped.total.per24h, ' style="border-top:1px solid #999;"');
           out += "</table>";
         }
       }

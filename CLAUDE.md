@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 ## What this is
-TNT Collection: a userscript (Tampermonkey) for the browser game Ikariam. Being rewritten architecture-first into ES modules bundled by esbuild into one `.user.js`. Version 3.0.3 is built as the release build (namespace and update URLs point to main). Ronny said on 2026-12-07 he feels it is ready; merge to main still needs his explicit go. Released later via Greasy Fork from GitHub.
+TNT Collection: a userscript (Tampermonkey) for the browser game Ikariam. Being rewritten architecture-first into ES modules bundled by esbuild into one `.user.js`. Version 3.0.3 is built as the release build (namespace points to main; since 3.0.4 the update URLs point to Greasy Fork, script 454625). Ronny said on 2026-12-07 he feels it is ready; merge to main still needs his explicit go. Released later via Greasy Fork from GitHub.
 
 ## Hard rules
 - **Branch:** make changes and push only to `claude.ai`. Never push or merge to `main`, `dev` or `copilot`. No merge to `main`, tag or release without Ronny's explicit go.
@@ -33,7 +33,7 @@ npm install                      # once
 npm test                         # equivalence check + unit tests
 npm run lint:boundaries          # game globals only under src/ikariam (ratchet, never increase)
 npm run build:dev                # dist build, bumps the dev counter
-$env:BRANCH="main"; npm run build:prod   # release build, resets the dev counter; BRANCH=main is REQUIRED, else the update URLs point to the current git branch (3.0.3 mistake)
+$env:BRANCH="main"; npm run build:prod   # release build, resets the dev counter; keep BRANCH=main; release builds point @downloadURL/@updateURL at Greasy Fork, dev builds at the GitHub raw link of the branch
 npm run verify:once              # hands-off verify (see below), PASS/FAIL lines, exit code 1 on failure
 npm run capture:timed -- --label town-hall --seconds 90      # hands-off capture of one scenario
 npm run verify                   # interactive: Enter prints the state summary, q quits

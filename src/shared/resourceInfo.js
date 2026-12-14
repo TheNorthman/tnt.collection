@@ -47,3 +47,23 @@ export function resourceFacts(city, key, now = Date.now()) {
         wineSpending: key === 'wine' && Number.isFinite(city?.wineSpending) ? city.wineSpending : null
     };
 }
+
+// Rows of the "Own production here" table of a mine tooltip: towns with identical per hour and per 24 h are combined
+// into one row (names shortened to maxNames, then "..." and the count "(xN)"), plus a total over all towns.
+// entries: [{ name, perHour, per24h }]. Returns { rows: [{ label, count, perHour, per24h }], total: { perHour, per24h } | null } (total only for 2+ towns).
+export function groupProduction(entries, maxNames = 3) {
+    const groups = [];
+    for (const e of entries) {
+        const g = groups.find(x => x.perHour === e.perHour && x.per24h === e.per24h);
+        if (g) g.names.push(e.name || '?');
+        else groups.push({ names: [e.name || '?'], perHour: e.perHour, per24h: e.per24h });
+    }
+    const rows = groups.map(g => {
+        const shown = g.names.slice(0, maxNames).join(', ') + (g.names.length > maxNames ? ' ...' : '');
+        return { label: g.names.length > 1 ? `${shown} (x${g.names.length})` : shown, count: g.names.length, perHour: g.perHour, per24h: g.per24h };
+    });
+    const total = entries.length > 1
+        ? { perHour: entries.reduce((s, e) => s + (e.perHour || 0), 0), per24h: entries.reduce((s, e) => s + (e.per24h || 0), 0) }
+        : null;
+    return { rows, total };
+}

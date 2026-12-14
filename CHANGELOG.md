@@ -1,5 +1,13 @@
 # Changelog - All notable changes to TNT Collection will be documented in this file.
 
+## [3.0.4] - 2026-12-14
+
+### Changed
+- Updates now come from Greasy Fork: the release build's `@downloadURL` and `@updateURL` point at the Greasy Fork copy (script 454625) so installs and downloads are counted there. GitHub stays as home page and support link. Dev builds still use the GitHub raw link.
+
+### Documentation
+- developer-readme.md: new "Update links" section with the switch-over order.
+
 ## [3.0.3] - 2026-12-14
 
 ### Added

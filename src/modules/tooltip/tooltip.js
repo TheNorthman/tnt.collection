@@ -2,7 +2,7 @@ import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_TOOLTIP_TEMPLATES } from './templates.js';
-import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, resourceFacts } from '../../shared/resourceInfo.js';
+import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, groupProduction, resourceFacts } from '../../shared/resourceInfo.js';
 // Tooltip/Bubbletip Testing Module
 tnt.tooltip = {
     // Initialize the tooltip system (ensure BubbleTips is ready)
@@ -160,7 +160,10 @@ tnt.tooltip = {
                 // table: town | per hour | per 24 h, a little padding on the right of every column
                 const td = (t, right) => `<td style="padding:0 14px 0 0;${right ? 'text-align:right;' : ''}">${t}</td>`;
                 out += 'Own production here:<br><table style="border-collapse:collapse;margin:2px 0 0 10px;">';
-                lines.forEach(({ c, f }) => { out += `<tr>${td(c.name || '?')}${td(B(num(f.perHour) + '/h'), true)}${td(B(num(f.per24h) + '/24h'), true)}</tr>`; });
+                const grouped = groupProduction(lines.map(({ c, f }) => ({ name: c.name, perHour: f.perHour, per24h: f.per24h })));
+                const row = (label, h, d, style = '') => `<tr${style}>${td(label)}${td(B(num(h) + '/h'), true)}${td(B(num(d) + '/24h'), true)}</tr>`;
+                grouped.rows.forEach(r => { out += row(r.label, r.perHour, r.per24h); });
+                if (grouped.total) out += row('Total', grouped.total.perHour, grouped.total.per24h, ' style="border-top:1px solid #999;"');
                 out += '</table>';
             }
         }
