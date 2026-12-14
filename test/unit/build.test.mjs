@@ -65,7 +65,9 @@ test('build preserves metadata and counters while normalizing and escaping CSS',
   assert.equal(prod.status, 0, prod.stderr);
   const prodOutput = readFileSync(path.join(dir, 'output', 'tnt.collection.user.js'), 'utf8');
   assert.match(prodOutput, /\/\/ @version      1\.2\.3\n/);
-  assert.match(prodOutput, /fixture\/branch\/dist\/tnt\.collection\.user\.js/);
+  assert.match(prodOutput, /\/\/ @downloadURL  https:\/\/update\.greasyfork\.org\/scripts\/454625\/TNT%20Collection\.user\.js\n/);
+  assert.match(prodOutput, /\/\/ @updateURL    https:\/\/update\.greasyfork\.org\/scripts\/454625\/TNT%20Collection\.meta\.js\n/);
+  assert.doesNotMatch(prodOutput, /raw\.githubusercontent/);
   const packageText = readFileSync(path.join(dir, 'package.json'), 'utf8');
   assert.equal(JSON.parse(packageText).devCounter, 0);
   assert.ok(packageText.endsWith('\n'));

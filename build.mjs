@@ -42,6 +42,10 @@ export function build({ mode = 'dev', outDir = process.env.OUT_DIR || path.join(
   const name = mode === 'dev' ? 'TNT Collection (dev)' : 'TNT Collection';
   const branch = process.env.BRANCH || gitBranch();
   const rawUrl = `https://raw.githubusercontent.com/TheNorthman/tnt.collection/${branch}/dist/tnt.collection.user.js`;
+  // Release builds update through Greasy Fork (it tracks installs and downloads and syncs from GitHub); dev builds keep the GitHub raw link of the branch they were built on.
+  const greasyBase = 'https://update.greasyfork.org/scripts/454625/TNT%20Collection';
+  const downloadUrl = process.env.DOWNLOAD_URL || (mode === 'prod' ? `${greasyBase}.user.js` : rawUrl);
+  const updateUrl = process.env.UPDATE_URL || (mode === 'prod' ? `${greasyBase}.meta.js` : rawUrl);
   const value = v => v == null ? 'null' : String(v);
   const entries = (key, values) => {
     if (values == null) return [];
@@ -60,8 +64,8 @@ export function build({ mode = 'dev', outDir = process.env.OUT_DIR || path.join(
     ...entries('exclude', pkg.userscript?.exclude),
     ...entries('require', pkg.userscript?.require),
     ...entries('grant', pkg.userscript?.grant),
-    `// @downloadURL  ${process.env.DOWNLOAD_URL || rawUrl}`,
-    `// @updateURL    ${process.env.UPDATE_URL || rawUrl}`,
+    `// @downloadURL  ${downloadUrl}`,
+    `// @updateURL    ${updateUrl}`,
     `// @homepageURL  ${value(pkg.homepage)}`,
     `// @supportURL   ${value(pkg.bugs?.url)}`,
     '// ==/UserScript==',

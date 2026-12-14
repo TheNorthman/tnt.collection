@@ -269,7 +269,7 @@ So the "known good" baseline is **`main` 2.1.2 plus Ronny's two local tweaks**, 
 1. `#leftMenu .expandable.slot1` is **not** removed (`main` removes `resourceShop`, `slot1` and `slot2`; the running copy removes only `resourceShop` and `slot2`).
 2. Extra CSS at the end: `#js_transportPanel { right: 60px !important; left: auto; }`.
 
-Its header also differs: `@include https://*.ikariam.gameforge.com/*` and `@downloadURL`/`@updateURL` pointing at **Greasy Fork** (script 454625), where the repo build points at GitHub raw.
+Its header also differs: `@include https://*.ikariam.gameforge.com/*` and `@downloadURL`/`@updateURL` pointing at **Greasy Fork** (script 454625), where the repo build pointed at GitHub raw (since 3.0.4 release builds point at Greasy Fork too).
 
 What can be said about 2.1.3 from the code: its static difference from `main` 2.1.2 is only the military additions, the version and the userscript namespace changed to `.../tnt.collection/copilot`. No hook or data-collection logic changed. Unverified suspects:
 - The namespace change makes the manager treat 2.1.3 as a different script, so it can run **alongside** an installed 2.1.2 (two copies, two hooks, double collection).
