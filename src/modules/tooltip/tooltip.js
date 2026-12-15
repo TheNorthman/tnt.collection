@@ -149,12 +149,17 @@ tnt.tooltip = {
                 ...given.map(p => chip({ label: `${p.name || 'you'} donated in total (all towns)`, value: fmt(p.donated) }))]);
         }
         const extraBars = [];
-        const sameCity = mine && (mine.cityId == null || String(mine.cityId) === String(cityId));
-        const missing = cur ? [['workers', mine.workers], ['free citizens', mine.citizens], ['max workers', mine.maxWorkers]].filter(([, v]) => !Number.isFinite(v)).map(([n]) => n) : [];
+        // The mine's maximum belongs to the mine (shared by every town on the island). Workers and free citizens belong to this town:
+        // its own row of the donation table and the live citizens of the city record (the screen may have been opened from another town).
+        const ownRow = cur ? (mine.players || []).find(p => p.own && p.town === city.name && Number.isFinite(p.workers)) : null;
+        const workersHere = ownRow ? ownRow.workers : (cur && String(mine.cityId) === String(cityId) ? mine.workers : null);
+        const freeHere = Number.isFinite(Number(city.citizens)) && city.citizens !== null ? Number(city.citizens) : null;
+        const missing = cur ? [['workers', workersHere], ['free citizens', freeHere], ['max workers', mine.maxWorkers]].filter(([, v]) => !Number.isFinite(v)).map(([n]) => n) : [];
+        const sameCity = true;
         if (cur && sameCity && !missing.length) {
             // all inhabitants that can work: employed here (green at the mine's maximum, red below it), open places up to the maximum
             // that free citizens could fill (yellow), the other free citizens (grey)
-            const emp = mine.workers, free = mine.citizens, max = mine.maxWorkers;
+            const emp = workersHere, free = freeHere, max = mine.maxWorkers;
             const open = Math.max(0, Math.min(free, max - emp));
             extraBars.push(segBar({ segs: [{ n: emp, color: emp >= max ? '#2f7d32' : '#b3261e' }, { n: open, color: '#d8a800' }, { n: free - open, color: 'transparent' }],
                 label: `Workers ${fmt(emp)} / max ${fmt(max)}`, right: `${fmt(free)} free` }));

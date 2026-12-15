@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.15
+// @version      3.0.4-dev.16
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4601,10 +4601,13 @@
         ]);
       }
       const extraBars = [];
-      const sameCity = mine && (mine.cityId == null || String(mine.cityId) === String(cityId));
-      const missing = cur ? [["workers", mine.workers], ["free citizens", mine.citizens], ["max workers", mine.maxWorkers]].filter(([, v]) => !Number.isFinite(v)).map(([n]) => n) : [];
+      const ownRow = cur ? (mine.players || []).find((p) => p.own && p.town === city.name && Number.isFinite(p.workers)) : null;
+      const workersHere = ownRow ? ownRow.workers : cur && String(mine.cityId) === String(cityId) ? mine.workers : null;
+      const freeHere = Number.isFinite(Number(city.citizens)) && city.citizens !== null ? Number(city.citizens) : null;
+      const missing = cur ? [["workers", workersHere], ["free citizens", freeHere], ["max workers", mine.maxWorkers]].filter(([, v]) => !Number.isFinite(v)).map(([n]) => n) : [];
+      const sameCity = true;
       if (cur && sameCity && !missing.length) {
-        const emp = mine.workers, free = mine.citizens, max = mine.maxWorkers;
+        const emp = workersHere, free = freeHere, max = mine.maxWorkers;
         const open = Math.max(0, Math.min(free, max - emp));
         extraBars.push(segBar({
           segs: [{ n: emp, color: emp >= max ? "#2f7d32" : "#b3261e" }, { n: open, color: "#d8a800" }, { n: free - open, color: "transparent" }],
