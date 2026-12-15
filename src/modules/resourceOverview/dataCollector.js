@@ -29,7 +29,7 @@ tnt.dataCollector = {
             const same = old && old.level === m.level;
             const maxes = [m.maxWorkers, same ? old.maxWorkers : null].filter(Number.isFinite);
             const towns = { ...(same ? old.towns : null) };
-            if (m.cityId && Number.isFinite(m.workers)) towns[m.cityId] = { workers: m.workers, seenAt: Date.now() };
+            if (m.cityId && Number.isFinite(m.workers)) towns[m.cityId] = { workers: m.workers, income: Number.isFinite(m.income) ? m.income : (same ? old.towns?.[m.cityId]?.income ?? null : null), seenAt: Date.now() };
             return { ...m, maxWorkers: maxes.length ? Math.max(...maxes) : null, towns, seenAt: Date.now() };
         };
         const mines = isl.mine ? { ...(prev.mines || {}), [isl.mine.kind]: mergeMine(isl.mine) } : prev.mines;

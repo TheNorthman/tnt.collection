@@ -96,7 +96,7 @@ tnt.tooltip = {
         const td = (h, i) => `<td style="padding:1px 0 1px ${i ? 14 : 0}px;text-align:${i ? 'right' : 'left'};white-space:nowrap;font-variant-numeric:tabular-nums;">${h}</td>`;
         const th = head.map((h, i) => `<td style="padding:0 0 1px ${i ? 14 : 0}px;text-align:${i ? 'right' : 'left'};font-size:10px;color:${TIP_COLORS.mute};white-space:nowrap;">${h}</td>`).join('');
         const sw = (c) => `<span style="display:inline-block;width:10px;height:10px;margin-right:6px;border:1px solid rgba(0,0,0,.4);border-radius:2px;vertical-align:-1px;background:${c};"></span>`;
-        const body = rows.map(r => `<tr${r.total ? ` style="border-top:1px solid ${TIP_COLORS.line};"` : ''}>${r.cells.map((c, i) => td(i ? c : sw(r.sw) + c, i)).join('')}</tr>`).join('');
+        const body = rows.map(r => `<tr${r.total ? ` style="border-top:1px solid ${TIP_COLORS.line};"` : ''}>${r.cells.map((c, i) => td(i ? c : (r.sw === null ? '' : sw(r.sw)) + c, i)).join('')}</tr>`).join('');
         return `<table style="border-collapse:collapse;width:100%;margin-top:2px;"><tr>${th}</tr>${body}</table>`;
     },
 
@@ -145,14 +145,34 @@ tnt.tooltip = {
         if (f.wineSpending) lines[0].push(chip({ label: 'wine used', value: `-${fmt(f.wineSpending)}`, unit: '/h', kind: 'bad' }));
         // an estimate that differs from the stock under the cursor is worth a chip
         if (f.estimate !== null && f.seenAgo > 120) lines[0].push(chip({ label: 'now', value: `~${fmt(Math.round(f.estimate))}`, kind: 'est' }));
+        const ex = tnt.tooltip.resourceExtras(city, key, f);
         return tip({
             title: `${resName} · ${cityName}`,
             tag: f.stock !== null && pct === null ? fmt(f.stock) : '',
             topLines: [top],
             bar: pct !== null ? { pct: Math.max(pct, 0), kind: storageKind(pct), label: `Warehouse ${pct}% full`, right: `${fmt(f.stock)} / ${fmt(f.capacity)}` } : null,
-            chipLines: lines,
+            lowerBars: ex.lowerBars,
+            chipLines: [...lines, ...ex.chipLines],
             footer: f.seenAgo !== null ? `seen ${formatDuration(f.seenAgo)} ago` : ''
         });
+    },
+
+    // The mine's capacity (places). The slider maximum is lower than it when people are short (203 inhabitants -> 203). With overload allowed
+    // it is 1.5 x the capacity (Pak Chong saw mill: slider 1,498, capacity 999) and other players may run 1,498 workers there, so the
+    // players' maximum is no proof of capacity. Overload shows when slider / 1.5 equals what players on the island work; else the
+    // larger of the slider and the players' maximum.
+    mineMax(mine) {
+        const counts = (mine.players || []).map(p => (Number.isFinite(p.workers) ? Math.round(p.workers) : 0));
+        const playersMax = Math.max(0, ...counts);
+        const slider = mine.maxWorkers;
+        const base = Math.round(slider / 1.5);
+        const near = (c, v) => c > 0 && Math.abs(c - v) <= 1;
+        // 1) slider is 1.5 x capacity and players work the capacity; 2) a player runs 1.5 x the slider (overloading the capacity = slider);
+        // 3) otherwise the larger of the slider and the players' maximum
+        return !Number.isFinite(slider) ? playersMax
+            : counts.some(c => near(c, base)) ? base
+            : counts.some(c => near(c, Math.round(slider * 1.5))) ? slider
+            : Math.max(slider, playersMax);
     },
 
     // Tooltip of a mine cell: the island's mine of this city (levels and upgrade end are island data seen in island view).
@@ -196,21 +216,7 @@ tnt.tooltip = {
             // all inhabitants that can work: employed here (green at the mine's maximum, red below it), open places up to the maximum
             // that free citizens could fill (yellow), the other free citizens (grey)
             const emp = workersHere, free = freeHere;
-            // The mine's capacity. The slider maximum is lower than it when people are short (203 inhabitants -> 203). With overload allowed
-            // it is 1.5 x the capacity (Pak Chong saw mill: slider 1,498, capacity 999) and other players may run 1,498 workers there, so the
-            // players' maximum is no proof of capacity. Overload shows when slider / 1.5 equals what players on the island work; else the
-            // larger of the slider and the players' maximum.
-            const counts = (mine.players || []).map(p => (Number.isFinite(p.workers) ? Math.round(p.workers) : 0));
-            const playersMax = Math.max(0, ...counts);
-            const slider = mine.maxWorkers;
-            const base = Math.round(slider / 1.5);
-            const near = (c, v) => c > 0 && Math.abs(c - v) <= 1;
-            // 1) slider is 1.5 x capacity and players work the capacity; 2) a player runs 1.5 x the slider (overloading the capacity = slider);
-            // 3) otherwise the larger of the slider and the players' maximum
-            const max = !Number.isFinite(slider) ? playersMax
-                : counts.some(c => near(c, base)) ? base
-                : counts.some(c => near(c, Math.round(slider * 1.5))) ? slider
-                : Math.max(slider, playersMax);
+            const max = tnt.tooltip.mineMax(mine);
             const open = Math.max(0, Math.min(free, max - emp));
             // the bar is the whole mine (max places), or all our people when there are more than places (the surplus is grey). Employed: green when the mine is full, yellow when all our people work (none free),
             // red when free people are left; the free people that could fill places are yellow; the places nobody can fill are grey.
@@ -299,6 +305,18 @@ tnt.tooltip = {
     // Bind a template tooltip to an element, filling in calculated values for resources/buildings
     bindTemplateTooltip($el, section, key, context = 'header') {
         if (!$el || $el.length === 0) return;
+
+        // Cells without a text template (city, population, citizens, army, navy, total row) and the group header icons
+        if (section === 'cityinfo') {
+            const html = tnt.tooltip.cityInfoTip($el);
+            if (html) tnt.tooltip.bindToElement($el, html, true);
+            return;
+        }
+        if (section === 'resource' && context === 'header' && ['population', 'citizens', 'militaryUnits', 'navy'].includes(key)) {
+            const html = tnt.tooltip.groupTip(key);
+            if (html) tnt.tooltip.bindToElement($el, html, true);
+            return;
+        }
 
         // Helpers
         const replaceAll = (template, replacements) => {
@@ -481,12 +499,12 @@ tnt.tooltip = {
             const $container = $(this);
             const section = $container.data('tooltip-section') || ($container.data('resource') ? 'resource' : ($container.data('building-type') ? 'building' : null));
             const context = $container.data('tooltip-context') || 'header';
-            const key = $container.data('resource') || $container.data('building-type') || $container.data('mine');
+            const key = $container.data('resource') || $container.data('building-type') || $container.data('mine') || $container.data('cityinfo');
             if (!section || !key) return;
 
             // For building header cells, also bind tooltip to inner link/image nodes so hovering them triggers the same tooltip.
             // Resource and mine cells: icons inside the cell must not catch the mouse themselves, so the whole cell (icon and number) is one hover area.
-            const isCell = section === 'resource' || section === 'mine';
+            const isCell = section === 'resource' || section === 'mine' || section === 'cityinfo';
             if (isCell) $container.find('img').css('pointer-events', 'none');
             const $bindTargets = isCell ? $container : $container.add($container.find('a, img'));
             tnt.tooltip.bindTemplateTooltip($bindTargets, section, key, context);

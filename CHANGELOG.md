@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+- Resources table tooltips (Layout B) for the cells that had none: city name (construction bar on top, then what happens next: wine runs out, warehouse full), Town Hall (same as the Buildings table), Population (mines / free / other bar and town income), Citizens (free citizens, open mine places), Army and Navy (units by type with the game's tile in front), the Population / Citizens / Army / Navy header icons (one bar split per town), the Total row cells (stock per town, lootable) and the Total label (finances: gold, income, upkeep, scientists, net).
+- Resource cell: Safe / Lootable bar (safe = 100 + 480 per warehouse level), wine "runs out in" and "short for 24h", and a table of the towns that produce a resource the town itself does not.
+- Town income per town is kept with the mine screen record.
+
 ### Changed
 - Own production per town (per hour and per 24 h) moved from the mine tooltip to a new tooltip on the resource icons in the table header, with one bar split per town and a legend.
 - Tooltips now prefer to sit above the cursor and go below only when there is no room above; the side is kept while the mouse moves so the tip no longer jumps (src/shared/tipPosition.js).

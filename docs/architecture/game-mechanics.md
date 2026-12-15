@@ -140,3 +140,9 @@ The "max level" a user sets by double-click is for the **combined level shown in
 
 ## Wine consumption (header tooltip)
 Every own town spends wine (the tavern's wine spending, stored as `wineSpending` per city, assumed per hour, same unit assumption as in the resource tooltip), whether or not it produces wine. Net wine per town = production per hour - spending per hour; the empire net is the sum over all towns. The wine header tooltip shows both and the net per hour and per 24 h. Unit still assumed, not proven.
+
+## Resources table tooltips: facts used (2026-12-16)
+- **Safe amount without the warehouse view.** The resource tooltip and the Total row compute safe = 100 + 480 x (sum of the city's warehouse levels) from the stored buildings (rule proven on the test account, see Warehouse above); lootable = stock minus safe, never below 0. The two premium rows (theft security) are not taken into account.
+- **Wine outlook.** Net per hour = wine production minus `wineSpending` (header `wineSpendings`, per hour **assumed**); hours left = estimated stock / -net when the net is negative.
+- **Town income per town.** The mine screen's `valueWorkCosts` ("Town income", Bangkok 118) is now stored per town with the mine record (`towns[cityId].income`); sign and unit (per hour) are **assumed**. The header gives gold, income, upkeep and scientists' upkeep for the whole player only (shown in the Finances tooltip, signs taken as costs).
+- **Population split.** Inhabitants = wood mine workers + luxury mine workers + free citizens + rest; the rest (scientists, priests, other) is not split out by the game data we keep.
