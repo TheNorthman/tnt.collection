@@ -3,7 +3,7 @@ import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_TOOLTIP_TEMPLATES } from './templates.js';
 import { placeTip } from '../../shared/tipPosition.js';
-import { tip, chip, segBar, fmt, storageKind } from '../../shared/tipFormat.js';
+import { tip, chip, segBar, fmt, storageKind, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, groupProduction, resourceFacts } from '../../shared/resourceInfo.js';
 // Tooltip/Bubbletip Testing Module
 tnt.tooltip = {
@@ -78,6 +78,7 @@ tnt.tooltip = {
         const prod = Object.values(tnt.data.storage.city || {}).filter(c => c && c.isOwn !== false)
             .map(c => ({ c, f: resourceFacts(c, key) })).filter(x => x.f.perHour !== null && x.f.produced)
             .sort((a, b) => b.f.perHour - a.f.perHour);
+        if (key === 'wine') return tnt.tooltip.wineTip(names[key]);
         if (!prod.length) return tip({ title: `${names[key]} - no production seen yet` });
         const totalH = prod.reduce((a, x) => a + x.f.perHour, 0), total24 = prod.reduce((a, x) => a + x.f.per24h, 0);
         const color = (i) => `hsl(${Math.round(i * 360 / prod.length + 200) % 360},55%,68%)`;
@@ -87,6 +88,33 @@ tnt.tooltip = {
         const lines = prod.map(({ c, f }, i) => [row(color(i), c.name || '?', f.perHour, f.per24h)]);
         lines.push([`<div style="border-top:1px solid #b9a36a;margin-top:2px;padding-top:2px;">${row('transparent', 'Total', totalH, total24, true)}</div>`]);
         return tip({ title: `${names[key]} - ${prod.length} ${prod.length === 1 ? 'city' : 'cities'}`, tag: `${bold(`+${fmt(totalH)}/h`)}`, extraBars: [segBar({ segs })], chipLines: lines });
+    },
+
+    // Wine header tooltip: production AND consumption (tavern wine spending, every own town uses wine whether it makes any or not).
+    // Bar 1: production per town (colours), bar 2: what is consumed of it (red) and what is left (green); a deficit fills the bar red.
+    // Rows: production, consumption (red), net per hour and per 24 h.
+    wineTip(name) {
+        const rows = Object.values(tnt.data.storage.city || {}).filter(c => c && c.isOwn !== false).map(c => {
+            const f = resourceFacts(c, 'wine');
+            const prod = f.produced ? f.perHour : 0, cons = Number.isFinite(f.wineSpending) ? f.wineSpending : 0;
+            return { c, prod, cons, net: prod - cons };
+        }).filter(r => r.prod > 0 || r.cons > 0).sort((a, b) => b.prod - a.prod || b.cons - a.cons);
+        if (!rows.length) return tip({ title: `${name} - nothing seen yet` });
+        const bold = (t, col) => `<b style="color:${col || '#000'} !important;">${t}</b>`;
+        const sgn = (v) => (v < 0 ? '-' : '+') + fmt(Math.abs(v));
+        const netCol = (v) => (v < 0 ? TIP_COLORS.red : TIP_COLORS.green);
+        const producers = rows.filter(r => r.prod > 0);
+        const color = (i) => `hsl(${Math.round(i * 360 / producers.length + 200) % 360},55%,68%)`;
+        const sum = (k) => rows.reduce((a, r) => a + r[k], 0);
+        const P = sum('prod'), C = sum('cons'), N = P - C;
+        const u = (t) => `<span style="font-size:10px;color:${TIP_COLORS.mute};">${t}</span>`;
+        const row = (sw, label, r, strong) => `<div style="overflow:hidden;white-space:nowrap;margin:1px 0;"><span style="display:inline-block;width:10px;height:10px;margin-right:6px;border:1px solid rgba(0,0,0,.4);border-radius:2px;vertical-align:-1px;background:${sw};"></span>${strong ? bold(label) : label}<span style="float:right;margin-left:16px;">${r.prod ? bold('+' + fmt(r.prod)) : u('-')}${u(' prod · ')}${r.cons ? bold('-' + fmt(r.cons), TIP_COLORS.red) : u('0')}${u(' used · ')}${bold(sgn(r.net), netCol(r.net))}${u(' /h · ')}${bold(sgn(r.net * 24), netCol(r.net))}${u(' /24h')}</span></div>`;
+        const prodBar = segBar({ segs: producers.map((r, i) => ({ n: r.prod, color: color(i), title: `${r.c.name}: ${fmt(r.prod)}/h` })), label: 'Production', right: `+${fmt(P)}/h` });
+        const useBar = segBar({ segs: C >= P ? [{ n: 1, color: '#ea6b62', title: 'consumption' }] : [{ n: C, color: '#ea6b62', title: `consumed ${fmt(C)}/h` }, { n: P - C, color: '#7cc47c', title: `left ${fmt(P - C)}/h` }],
+            label: `Consumption ${P ? Math.round(C / P * 100) : 100}% of production`, right: `-${fmt(C)}/h` });
+        const lines = rows.map(r => [row(producers.includes(r) ? color(producers.indexOf(r)) : 'rgba(120,120,120,.35)', r.c.name || '?', r)]);
+        lines.push([`<div style="border-top:1px solid #b9a36a;margin-top:2px;padding-top:2px;">${row('transparent', 'Total', { prod: P, cons: C, net: N }, true)}</div>`]);
+        return tip({ title: `${name} - ${rows.length} ${rows.length === 1 ? 'city' : 'cities'}`, tag: bold(`${sgn(N)}/h net`, netCol(N)), extraBars: [prodBar, useBar], chipLines: lines });
     },
 
     // Tooltip of one resource number (one own city, one resource): stock against capacity as a bar, production, time to full.
