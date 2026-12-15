@@ -2,6 +2,7 @@ import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_TOOLTIP_TEMPLATES } from './templates.js';
+import { tip, chip, fmt, storageKind } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, groupProduction, resourceFacts } from '../../shared/resourceInfo.js';
 // Tooltip/Bubbletip Testing Module
 tnt.tooltip = {
@@ -82,92 +83,96 @@ tnt.tooltip = {
         return true;
     },
 
-    formatTemplateTooltip({ title, body }, wide = false) {
-        const titleHtml = title ? `<div style="font-weight:bold !important;color:#000 !important;font-size:12px;line-height:1.2;">${title}</div><div style="height:0.5px;min-height:0.5px;background:#000;margin:2px 0;line-height:0;overflow:hidden;"></div>` : '';
-        const bodyHtml = body ? `<div style="font-size:12px;line-height:1.4;">${body}</div>` : '';
-        return `<div${wide ? ' class="tnt_tip_wide" style="white-space:nowrap;min-width:230px;padding-right:8px;"' : ''}>${titleHtml}${bodyHtml}</div>`;
+    // Static texts (building header, population header): the common layout with the text as a note.
+    formatTemplateTooltip({ title, body }) {
+        return tip({ title, notes: body ? [body] : [] });
     },
 
     // numbers and units in the TNT tooltips: bold black
     bold(text) { return `<b style="color:#000 !important;">${text}</b>`; },
 
-    // Lines of a resource number tooltip (one own city, one resource): stock, production, capacity, time to full.
-    // The stock is what was seen last; "Estimated now" adds the production since then.
-    resourceLines(city, key) {
+    // Tooltip of one resource number (one own city, one resource): stock against capacity as a bar, production, time to full.
+    // The stock is what was seen last; "est" adds the production since then.
+    resourceTip(city, key, cityName, resName) {
         const f = resourceFacts(city, key);
-        const num = (v) => Number(v).toLocaleString('en-US');
-        const B = (t) => tnt.tooltip.bold(t);
-        // table, like the mine tooltip: label | value, production as two columns (/h and /24h), padding on the right of each column
-        const td = (t, right, span) => `<td${span ? ` colspan="${span}"` : ''} style="padding:0 14px 0 0;${right ? 'text-align:right;' : ''}">${t}</td>`;
-        const row = (label, value) => `<tr>${td(label)}${td(B(value), true, 2)}</tr>`;
-        let out = '<table style="border-collapse:collapse;">';
-        if (f.perHour === null) {
-            out += `<tr>${td('Production not seen yet', false, 3)}</tr>`;
-        } else if (!f.produced) {
-            out += `<tr>${td('Not produced in this city', false, 3)}</tr>`;
-        } else {
-            out += `<tr>${td('Production')}${td(B(num(f.perHour) + '/h'), true)}${td(B(num(f.per24h) + '/24h'), true)}</tr>`;
+        const pct = f.stock !== null && f.capacity ? Math.round(f.stock / f.capacity * 100) : null;
+        const lines = [[]];
+        if (f.perHour === null) lines[0].push(chip({ value: 'production not seen yet', kind: 'est' }));
+        else if (!f.produced) lines[0].push(chip({ value: 'not produced here' }));
+        else {
+            lines[0].push(chip({ label: 'prod', value: `+${fmt(f.perHour)}`, unit: '/h' }), chip({ label: '24h', value: fmt(f.per24h) }));
+            if (f.secondsToFull !== null) lines[0].push(f.secondsToFull <= 0 ? chip({ label: 'storage', value: 'full', kind: 'bad' }) : chip({ label: 'full in', value: `~${formatDuration(f.secondsToFull)}`, kind: 'est' }));
         }
-        if (f.wineSpending) out += row('Wine used', num(f.wineSpending) + '/h');
-        if (f.capacity !== null) out += row('Storage capacity', num(f.capacity));
-        if (f.secondsToFull !== null) out += row('Full in', f.secondsToFull <= 0 ? 'full' : `~${formatDuration(f.secondsToFull)}`);
-        // the stock itself is under the cursor; only an estimate that differs from it is worth a line
-        if (f.estimate !== null && f.seenAgo > 120) out += row('Estimated now', `~${num(Math.round(f.estimate))}`);
-        out += '</table>';
-        if (f.seenAgo !== null) out += `<span style="font-size:10px;color:#666;">Last seen ${formatDuration(f.seenAgo)} ago</span>`;
-        return out;
+        if (f.wineSpending) lines.push([chip({ label: 'wine used', value: `-${fmt(f.wineSpending)}`, unit: '/h', kind: 'bad' })]);
+        // an estimate that differs from the stock under the cursor is worth a chip
+        if (f.estimate !== null && f.seenAgo > 120) lines.push([chip({ label: 'now', value: `~${fmt(Math.round(f.estimate))}`, kind: 'est' })]);
+        return tip({
+            title: `${resName} · ${cityName}`,
+            tag: f.stock !== null ? `${fmt(f.stock)}${f.capacity !== null ? ` / ${fmt(f.capacity)}` : ''}` : '',
+            bar: pct !== null ? { pct, thin: true, kind: storageKind(pct) } : null,
+            chipLines: lines,
+            footer: f.seenAgo !== null ? `seen ${formatDuration(f.seenAgo)} ago` : ''
+        });
     },
 
-    // Title and lines of a mine tooltip: the island's mine of this city (levels and upgrade end are island data seen in island view).
+    // Tooltip of a mine cell: the island's mine of this city (levels and upgrade end are island data seen in island view).
+    // Returns { html } or null.
     mineInfo(cityId, which) {
         const city = tnt.data.storage.city?.[cityId];
         const isl = tnt.dataCollector.islandOfCity(cityId);
         if (!city || !isl) return null;
         const wood = which === 'wood';
         const resKey = wood ? 'wood' : TRADEGOOD_KEYS[isl.tradegoodType];
-        const names = { wood: 'Saw mill (wood)', wine: 'Vineyard (wine)', marble: 'Quarry (marble)', crystal: 'Crystal mine', sulfur: 'Sulfur pit' };
+        const names = { wood: 'Saw mill', wine: 'Vineyard', marble: 'Quarry', crystal: 'Crystal mine', sulfur: 'Sulfur pit' };
         const level = wood ? isl.woodLevel : isl.tradegoodLevel;
         const end = wood ? isl.woodUpgradeEnd : isl.tradegoodUpgradeEnd;
-        const num = (v) => Number(v).toLocaleString('en-US');
-        const B = (t) => tnt.tooltip.bold(t);
-        let out = '';
-        out += `Island: ${B(isl.name || '?')} ${city.cityIslandCoords ? city.cityIslandCoords.trim() : ''}<br>`;
-        out += `Level: ${B(level === null || level === undefined ? '-' : level)}<br>`;
+        const lvlKnown = Number.isFinite(level);
+        const lines = [];
+        let barSpec = null, footer = '';
         // end of an upgrade in progress (island data); the game sends seconds since 1970, 0 or -1 when nothing is being upgraded
         const endMs = Number.isFinite(end) && end > 0 ? (end > 1e12 ? end : end * 1000) : 0;
-        if (endMs > Date.now() && Number.isFinite(level)) out += `Being upgraded to level ${B(level + 1)}, ready in ${B(formatDuration((endMs - Date.now()) / 1000))}<br>`;
+        const upgrading = endMs > Date.now() && lvlKnown;
+        if (upgrading) lines.push([chip({ label: `upgrading to ${level + 1}`, value: formatDuration((endMs - Date.now()) / 1000), unit: 'left', kind: 'info' })]);
         // Next level: building material needed and already donated (island pool), from the mine screen; only while it is still this level
         const mine = isl.mines?.[wood ? 'wood' : 'tradegood'];
-        if (mine && mine.level === level && mine.required !== null && mine.required !== undefined) {
+        const cur = mine && mine.level === level;
+        if (cur && mine.required !== null && mine.required !== undefined && mine.required > 0) {
             const have = Number.isFinite(mine.available) ? mine.available : 0;
-            out += `Next level needs: ${B(num(mine.required))} building material<br>`;
-            out += `Donated so far: ${B(num(have))} (${B(Math.min(100, Math.round(have / mine.required * 100)) + '%')})<br>`;
-            out += `Still needed: ${B(num(Math.max(0, mine.required - have)))}<br>`;
+            const pct = Math.min(100, Math.round(have / mine.required * 100));
+            barSpec = { pct, kind: 'info', label: `Donated ${pct}%`, right: `${fmt(have)} / ${fmt(mine.required)}` };
+            lines.push([chip({ label: 'still needed', value: fmt(Math.max(0, mine.required - have)), kind: have >= mine.required ? 'good' : undefined })]);
         }
-        if (mine && mine.level === level) {
+        if (cur) {
             const own = (mine.players || []).filter(p => p.own && Number.isFinite(p.workers));
-            if (own.length) out += `Workers: ${own.map(p => `${p.town} ${B(num(p.workers))}`).join(', ')}<br>`;
+            if (own.length) lines.push(own.map(p => chip({ label: p.town ? `${p.town} workers` : 'workers', value: fmt(p.workers) })));
             const bonus = (mine.bonuses || []).filter(b => b.pct);
-            if (Number.isFinite(mine.ratio)) out += `Production bonus: ${B((mine.ratio >= 1 ? '+' : '') + Math.round((mine.ratio - 1) * 100) + '%')}${bonus.length ? ' (' + bonus.map(b => `${b.label} ${B((b.pct > 0 ? '+' : '') + Math.round(b.pct * 100) / 100 + '%')}`).join(', ') + ')' : ''}<br>`;
-            if (Number.isFinite(mine.seenAt)) out += `<span style="font-size:10px;color:#666;">Mine screen seen ${formatDuration((Date.now() - mine.seenAt) / 1000)} ago</span><br>`;
-        }
+            const r2 = (v) => Math.round(v * 100) / 100;
+            if (Number.isFinite(mine.ratio)) {
+                const total = r2((mine.ratio - 1) * 100);
+                lines.push([chip({ label: 'bonus', value: `${total >= 0 ? '+' : ''}${total}%`, kind: total > 0 ? 'good' : total < 0 ? 'bad' : undefined }),
+                    ...bonus.map(b => chip({ label: b.label, value: `${b.pct > 0 ? '+' : ''}${r2(b.pct)}%` }))]);
+            }
+            if (Number.isFinite(mine.seenAt)) footer = `mine screen seen ${formatDuration((Date.now() - mine.seenAt) / 1000)} ago`;
+        } else if (lvlKnown) footer = 'mine screen not seen at this level yet';
         // what the player's own cities on this island make from this mine
         if (resKey) {
             const key = `${(/(\d+)\s*:\s*(\d+)/.exec(city.cityIslandCoords || '') || []).slice(1).join(':')}`;
-            const lines = Object.values(tnt.data.storage.city || {}).filter(c => c && c.isOwn !== false && (/(\d+)\s*:\s*(\d+)/.exec(c.cityIslandCoords || '') || []).slice(1).join(':') === key)
+            const prod = Object.values(tnt.data.storage.city || {}).filter(c => c && c.isOwn !== false && (/(\d+)\s*:\s*(\d+)/.exec(c.cityIslandCoords || '') || []).slice(1).join(':') === key)
                 .map(c => ({ c, f: resourceFacts(c, resKey) })).filter(x => x.f.perHour !== null && (wood || x.f.produced));
-            if (lines.length) {
-                // table: town | per hour | per 24 h, a little padding on the right of every column
-                const td = (t, right) => `<td style="padding:0 14px 0 0;${right ? 'text-align:right;' : ''}">${t}</td>`;
-                out += 'Own production here:<br><table style="border-collapse:collapse;margin:2px 0 0 10px;">';
-                const grouped = groupProduction(lines.map(({ c, f }) => ({ name: c.name, perHour: f.perHour, per24h: f.per24h })));
-                const row = (label, h, d, style = '') => `<tr${style}>${td(label)}${td(B(num(h) + '/h'), true)}${td(B(num(d) + '/24h'), true)}</tr>`;
-                grouped.rows.forEach(r => { out += row(r.label, r.perHour, r.per24h); });
-                if (grouped.total) out += row('Total', grouped.total.perHour, grouped.total.per24h, ' style="border-top:1px solid #999;"');
-                out += '</table>';
+            if (prod.length) {
+                const grouped = groupProduction(prod.map(({ c, f }) => ({ name: c.name, perHour: f.perHour, per24h: f.per24h })));
+                const pc = (label, h, d) => chip({ label, value: `${fmt(h)}`, unit: `/h · ${fmt(d)}/24h` });
+                lines.push(grouped.rows.map(r => pc(r.label, r.perHour, r.per24h)));
+                if (grouped.total) lines.push([pc('total', grouped.total.perHour, grouped.total.per24h)]);
             }
         }
-        return { title: `${names[resKey] || (wood ? 'Saw mill (wood)' : 'Luxury mine')}`, lines: out };
+        return {
+            html: tip({
+                title: `${names[resKey] || (wood ? 'Saw mill' : 'Luxury mine')} · ${lvlKnown ? `Lv ${level}` : 'level ?'}`,
+                tag: `${isl.name || '?'} ${city.cityIslandCoords ? city.cityIslandCoords.trim() : ''}`,
+                bar: barSpec, chipLines: lines, footer
+            })
+        };
     },
 
     // Bind a tooltip HTML to an element
@@ -256,21 +261,18 @@ tnt.tooltip = {
             const cityName = storeCity?.name || storeCity?.cityName || storeForeignCity?.name || allCities?.[cityId]?.name || allCities?.[cityId]?.cityName || `City ${cityId}`;
 
             const names = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Crystal Glass', sulfur: 'Sulfur' };
-            let display;
+            let html;
             if (context === 'cell' && RESOURCE_KEYS.includes(key) && storeCity) {
-                display = fillTemplate(template, { cityName, resourceName: names[key], lines: tnt.tooltip.resourceLines(storeCity, key) });
+                html = tnt.tooltip.resourceTip(storeCity, key, cityName, names[key]);
+            } else if (RESOURCE_KEYS.includes(key)) {
+                // header icon: this city's production and what the resource is for
+                const p1 = tnt.utils.calculateProduction(cityId, 1)[key], p24 = tnt.utils.calculateProduction(cityId, 24)[key];
+                html = tip({ title: `${names[key]} · ${cityName}`, chipLines: [[chip({ label: 'prod', value: `+${p1}`, unit: '/h' }), chip({ label: '24h', value: p24 })]], notes: [template.body] });
             } else {
-                const prod1h = tnt.utils.calculateProduction(cityId, 1);
-                const prod24h = tnt.utils.calculateProduction(cityId, 24);
-                display = fillTemplate(template, {
-                    '1hwood': prod1h.wood, '24hwood': prod24h.wood, '1hwine': prod1h.wine, '24hwine': prod24h.wine,
-                    '1hmarble': prod1h.marble, '24hmarble': prod24h.marble, '1hcrystal': prod1h.crystal, '24hcrystal': prod24h.crystal,
-                    '1hsulfur': prod1h.sulfur, '24hsulfur': prod24h.sulfur,
-                    'cityName': cityName,
-                    'value': String(storeCity?.[key] ?? storeForeignCity?.[key] ?? '')
-                });
+                const value = storeCity?.[key] ?? storeForeignCity?.[key];
+                html = tip({ title: `${template.title ? replaceAll(template.title, {}) : key}${context === 'cell' ? ` · ${cityName}` : ''}`, tag: context === 'cell' && value !== undefined ? fmt(value) : '', notes: context === 'cell' ? [] : [template.body] });
             }
-            tnt.tooltip.bindToElement($el, tnt.tooltip.formatTemplateTooltip(display, true), true);
+            tnt.tooltip.bindToElement($el, html, true);
             return;
         }
 
@@ -278,8 +280,7 @@ tnt.tooltip = {
             const cityId = $el.data('city-id') || $el.closest('tr').data('city-id');
             const info = tnt.tooltip.mineInfo(cityId, key);
             if (!info) return;
-            const display = fillTemplate(template, { mineName: info.title, lines: info.lines });
-            tnt.tooltip.bindToElement($el, tnt.tooltip.formatTemplateTooltip(display, true), true);
+            tnt.tooltip.bindToElement($el, info.html, true);
             return;
         }
 
@@ -308,9 +309,7 @@ tnt.tooltip = {
             const cityName = city.name || city.cityName || allCities?.[cityId]?.name || allCities?.[cityId]?.cityName || `City ${cityId}`;
 
             let levelSum = 0;
-            let statusText = '-';
-            let buildingLines = '';
-            let levelText = '';
+            let levelText = '', levelNote = '', status = null, cellBlocks = [];
             if (context === 'cell') {
                 let levels = [];
                 if (key === 'palaceOrColony') {
@@ -319,43 +318,41 @@ tnt.tooltip = {
                     levels = city.buildings?.[key] || [];
                 }
                 levelSum = levels.reduce((sum, b) => sum + (b.level || 0), 0);
-                // Next-level cost of one building: "Next lvl N" on its own line, then the resources with the game's icons and the time.
-                // A "~" marks a cost scaled from another city.
-                const costHtml = (b) => {
+                // Next-level cost of one building: a note "Next lvl N - time", then one chip per resource with the game's icon.
+                // A "~" marks a cost scaled from another city; a chip is red (with the missing amount) when the city has less than needed
+                // (its stored stock: live for the current city, last seen for the others).
+                const icons = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
+                const costBlock = (b) => {
                     const c = tnt.tableBuilder.nextCostInfo(cityId, b);
-                    if (!c) return '';
-                    const icons = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
-                    // red when the city has less than needed (its stored stock: live for the current city, last seen for the others)
-                    const parts = c.items.map(i => {
-                        const text = `${tnt.dataCollector.getIcon(icons[i.resource])}\u00a0${i.value === null ? '?' : Number(i.value).toLocaleString('en-US')}`;
+                    if (!c) return null;
+                    const chips = c.items.map(i => {
                         const short = i.value !== null && Number.isFinite(city[i.resource]) && city[i.resource] < i.value;
-                        // one nowrap span per resource: icon and number never split across lines
-                        return short ? `<span class="red" style="white-space:nowrap"><b>${text}</b></span>` : `<span style="white-space:nowrap">${text}</span>`;
+                        return chip({ value: `${tnt.dataCollector.getIcon(icons[i.resource])}\u00a0${i.value === null ? '?' : fmt(i.value)}`, unit: short ? `-${fmt(i.value - city[i.resource])}` : '', kind: short ? 'bad' : undefined });
                     });
-                    return `<br>Next lvl ${c.level}${c.time ? ` - ${c.time}` : ''}<br>${c.approx ? '~ ' : ''}${parts.join(' ')}`;
+                    return { note: `Next lvl ${c.level}${c.time ? ` · ${c.time}` : ''}${c.approx ? ' · ~ scaled from another city' : ''}`, chips };
                 };
                 const lvlOf = (b) => (typeof b.level === 'number' ? b.level : 0);
-                const upgrading = (b) => (b.underConstruction ? ` (Upgrading to ${lvlOf(b) + 1})` : '');
+                const blocks = [];
                 if (levels.length === 1) {
-                    // one building: "lvl 5" in the bold header, the body only has the cost
-                    levelText = ` - lvl ${lvlOf(levels[0])}${upgrading(levels[0])}`;
-                    buildingLines = costHtml(levels[0]);
+                    levelText = ` · lvl ${lvlOf(levels[0])}`;
+                    blocks.push(costBlock(levels[0]));
                 } else if (levels.length > 1) {
-                    // several: "lvl 6 (2/2/2)" in the header; one cost block per distinct next level (buildings of one level share it)
-                    levelText = ` - lvl ${levelSum} (${levels.map(lvlOf).join('/')})`;
+                    // several: "lvl 6" and the single levels (2/2/2) in the header; one cost block per distinct next level
+                    levelText = ` ×${levels.length} · lvl ${levelSum}`;
+                    levelNote = `levels ${levels.map(lvlOf).join(' / ')}`;
                     const groups = new Map();
                     levels.forEach(b => { const n = (lvlOf(b) + 1 + (b.underConstruction ? 1 : 0)); if (!groups.has(n)) groups.set(n, []); groups.get(n).push(b); });
-                    buildingLines = [...groups.entries()].sort((x, y) => x[0] - y[0]).map(([, list]) => list.map(costHtml).find(h => h) || '').join('');
+                    [...groups.entries()].sort((x, y) => x[0] - y[0]).forEach(([, list]) => blocks.push(list.map(costBlock).find(Boolean) || null));
                 }
-                statusText = levels.some(b => b.underConstruction) ? '<span class="red">Under construction</span>' : levels.some(b => b.upgradable) ? '<span class="green">Upgradable</span>' : '-';
+                cellBlocks = blocks.filter(Boolean);
+                const upgr = levels.find(b => b.underConstruction);
+                status = upgr ? { text: levels.length === 1 ? `upgrading to ${lvlOf(upgr) + 1}` : 'under construction', kind: 'bad' } : levels.some(b => b.upgradable) ? { text: 'upgradable', kind: 'good' } : null;
             }
 
             const replacements = {
                 cityName,
                 buildingName: key === 'palaceOrColony' ? "Palace / Governor's Residence" : (def.name || key),
                 levelSum: String(levelSum),
-                statusText,
-                buildingLines,
                 levelText,
                 totalLevel: String(totalLevel),
                 maxedLvl: String(maxedLvl),
@@ -363,6 +360,15 @@ tnt.tooltip = {
             };
 
             const display = fillTemplate(template, replacements);
+            if (context === 'cell') {
+                const html = tip({
+                    title: `${replacements.buildingName}${levelText}`, tag: status ? status.text : '', tagKind: status ? status.kind : undefined,
+                    notes: [levelNote],
+                    chipLines: cellBlocks.flatMap(bl => [[`<div style="font-size:10.5px;color:#6b5d3c;margin-top:2px;">${bl.note}</div>`], bl.chips])
+                });
+                tnt.tooltip.bindToElement($el, html);
+                return;
+            }
             tnt.tooltip.bindToElement($el, tnt.tooltip.formatTemplateTooltip(display));
             return;
         }

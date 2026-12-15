@@ -1,27 +1,28 @@
-// templates.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
+// templates.js: titles and fixed texts of the tooltips (moved from src/modules/core/core.js). The resource header tooltips only hold
+// the description; production, numbers and costs are built in tooltip.js with src/shared/tipFormat.js.
 
 export const TNT_TOOLTIP_TEMPLATES = {
     resource: {
         header: {
             wood: {
                 title: 'Wood',
-                body: 'Production:<br><span class="tnt_tooltip_indent">1h: {1hwood}</span><br><span class="tnt_tooltip_indent">24h: {24hwood}</span><br>'
+                body: ''
             },
             wine: {
                 title: 'Wine',
-                body: 'Production:<br><span class="tnt_tooltip_indent">1h: {1hwine}</span><br><span class="tnt_tooltip_indent">24h: {24hwine}</span><br>Luxury good consumed in Taverns to keep citizens happy.<br>Produced by Winegrowers.'
+                body: 'Luxury good consumed in Taverns to keep citizens happy.<br>Produced by Winegrowers.'
             },
             marble: {
                 title: 'Marble',
-                body: 'Production:<br><span class="tnt_tooltip_indent">1h: {1hmarble}</span><br><span class="tnt_tooltip_indent">24h: {24hmarble}</span><br>Used for structural buildings and town upgrades.<br>Supplied by Stonemasons.'
+                body: 'Used for structural buildings and town upgrades.<br>Supplied by Stonemasons.'
             },
             crystal: {
                 title: 'Crystal Glass',
-                body: 'Production:<br><span class="tnt_tooltip_indent">1h: {1hcrystal}</span><br><span class="tnt_tooltip_indent">24h: {24hcrystal}</span><br>Essential for research and scientific progress.<br>Refined by Opticians.'
+                body: 'Essential for research and scientific progress.<br>Refined by Opticians.'
             },
             sulfur: {
                 title: 'Sulfur',
-                body: 'Production:<br><span class="tnt_tooltip_indent">1h: {1hsulfur}</span><br><span class="tnt_tooltip_indent">24h: {24hsulfur}</span><br>Powerful military resource used to create weapons and explosives.<br>Extracted by Fireworkers.'
+                body: 'Powerful military resource used to create weapons and explosives.<br>Extracted by Fireworkers.'
             },
             population: {
                 title: 'Population',
@@ -66,7 +67,7 @@ export const TNT_TOOLTIP_TEMPLATES = {
         cell: {
             default: {
                 title: '{buildingName}{levelText}',
-                body: 'Status {statusText}{buildingLines}'
+                body: ''
             }
         }
     }
