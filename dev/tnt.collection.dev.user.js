@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.21
+// @version      3.0.4-dev.22
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4613,7 +4613,7 @@
         const open = Math.max(0, Math.min(free, max - emp));
         const empColor = emp >= max ? "#7cc47c" : free <= 0 ? "#f2c744" : "#ea6b62";
         extraBars.push(segBar({
-          segs: [{ n: emp, color: empColor }, { n: open, color: "#f2c744" }, { n: max - emp - open, color: "rgba(120,120,120,.35)" }],
+          segs: [{ n: emp, color: empColor }, { n: open, color: "#f2c744" }, { n: Math.max(max, emp + free) - emp - open, color: "rgba(120,120,120,.35)" }],
           label: `Workers ${fmt(emp)} / max ${fmt(max)}`,
           right: `${fmt(free)} free${max > emp + free ? ` \xB7 ${fmt(max - emp - free)} short` : ""}`
         }));

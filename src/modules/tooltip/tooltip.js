@@ -166,11 +166,11 @@ tnt.tooltip = {
             // a player on the island with more workers proves the mine takes at least that many
             const emp = workersHere, free = freeHere, max = Math.max(mine.maxWorkers, ...(mine.players || []).map(p => (Number.isFinite(p.workers) ? p.workers : 0)));
             const open = Math.max(0, Math.min(free, max - emp));
-            // the bar is the whole mine (max places). Employed: green when the mine is full, yellow when all our people work (none free),
+            // the bar is the whole mine (max places), or all our people when there are more than places (the surplus is grey). Employed: green when the mine is full, yellow when all our people work (none free),
             // red when free people are left; the free people that could fill places are yellow; the places nobody can fill are grey.
             // Light colours so the black text stays readable.
             const empColor = emp >= max ? '#7cc47c' : free <= 0 ? '#f2c744' : '#ea6b62';
-            extraBars.push(segBar({ segs: [{ n: emp, color: empColor }, { n: open, color: '#f2c744' }, { n: max - emp - open, color: 'rgba(120,120,120,.35)' }],
+            extraBars.push(segBar({ segs: [{ n: emp, color: empColor }, { n: open, color: '#f2c744' }, { n: Math.max(max, emp + free) - emp - open, color: 'rgba(120,120,120,.35)' }],
                 label: `Workers ${fmt(emp)} / max ${fmt(max)}`, right: `${fmt(free)} free${max > emp + free ? ` · ${fmt(max - emp - free)} short` : ''}` }));
         }
         if (cur) {
