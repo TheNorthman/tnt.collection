@@ -33,15 +33,23 @@ export function bar({ pct, label = '', right = '', kind = 'ok', thin = false }) 
     return `<div style="position:relative;height:${thin ? 7 : 15}px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;"><span style="position:absolute;left:0;top:0;bottom:0;width:${p}%;background:${fill};"></span>${text}</div>`;
 }
 
+// Segmented bar: segs = [{ n, color }] drawn left to right, each as a share of the sum; label/right as in bar().
+export function segBar({ segs, label = '', right = '' }) {
+    const total = segs.reduce((a, g) => a + (g.n > 0 ? g.n : 0), 0) || 1;
+    const parts = segs.filter(g => g.n > 0).map(g => `<span style="display:block;float:left;height:100%;width:${(g.n / total * 100).toFixed(2)}%;background:${g.color};"></span>`).join('');
+    const text = `<span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 5px;font-size:10.5px;font-weight:bold;line-height:14px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">${label}</span><span style="float:right;">${right}</span></span>`;
+    return `<div style="position:relative;height:15px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;">${parts}${text}</div>`;
+}
+
 const esc = (s) => String(s ?? '');
 // spec: { title, tag, tagKind, bar: {..}, chipLines: [[chip,...],...], notes: [html,...], footer }
 // chipLines holds chip() strings; a falsy entry is skipped, an empty line is dropped.
-export function tip({ title, tag, tagKind, topLines = [], bar: b, chipLines = [], notes = [], footer } = {}) {
+export function tip({ title, tag, tagKind, topLines = [], bar: b, extraBars = [], chipLines = [], notes = [], footer } = {}) {
     const head = `<div style="display:block;overflow:hidden;padding:3px 8px;background:rgba(120,90,30,.14);border-bottom:1px solid ${C.line};white-space:nowrap;"><b style="color:#000 !important;">${esc(title)}</b>${tag !== undefined && tag !== null && tag !== '' ? `<span style="float:right;margin-left:14px;font-size:11px;color:${KIND_COLOR[tagKind] || C.mute};${tagKind ? 'font-weight:bold;' : ''}">${tag}</span>` : ''}</div>`;
     const toLines = (ls) => ls.map(l => l.filter(Boolean).join('')).filter(Boolean).map(l => `<div style="font-size:12px;">${l}</div>`).join('');
     const top = toLines(topLines), lines = toLines(chipLines);
     const nts = notes.filter(Boolean).map(n => `<div style="font-size:10.5px;color:${C.mute};white-space:normal;max-width:300px;">${n}</div>`).join('');
-    const body = top + (b ? bar(b) : '') + lines + nts;
+    const body = top + (b ? bar(b) : '') + extraBars.join('') + lines + nts;
     const foot = footer ? `<div style="padding:0 8px 3px;font-size:10px;color:${C.mute};">${footer}</div>` : '';
     return `<div class="tnt_tip_wide" style="min-width:230px;font-size:12px;line-height:1.35;">${head}<div style="padding:4px 8px 1px;">${body}</div>${foot}</div>`;
 }

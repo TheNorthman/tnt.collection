@@ -41,6 +41,8 @@ export function parseMineView(view, html, template) {
         kind: view === 'resource' ? 'wood' : 'tradegood',
         level, required, available,
         cityId: digits((/name="cityId" value="(\d+)"/.exec(html) || [])[1]),
+        // the most workers this mine takes at its level = the slider's top end (field names assumed, first one present wins)
+        maxWorkers: (() => { const sl = tpl.js_ResourceSlider?.slider || {}; for (const k of ['max_value', 'maxValue', 'upper_limit', 'max']) { const v = num(sl[k]); if (v !== null && v > 0) return v; } return null; })(),
         workers: num(tpl.valueWorkers), citizens: num(tpl.valueCitizens), income: num(tpl.valueWorkCosts),
         // a screen read from the page (not a reply) has no slider data: production = workers x (1 + the added bonuses)
         ratio: num(cb.production_ratio) ?? (bonuses.length ? 1 + bonuses.reduce((a, b) => a + b.pct, 0) / 100 : null), basic: num(tpl.js_resource_tooltip_basic_production?.text), total: num(tpl.js_resource_tooltip_total_production?.text),

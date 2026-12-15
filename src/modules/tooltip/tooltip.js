@@ -2,7 +2,7 @@ import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_TOOLTIP_TEMPLATES } from './templates.js';
-import { tip, chip, fmt, storageKind } from '../../shared/tipFormat.js';
+import { tip, chip, segBar, fmt, storageKind } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, groupProduction, resourceFacts } from '../../shared/resourceInfo.js';
 // Tooltip/Bubbletip Testing Module
 tnt.tooltip = {
@@ -148,6 +148,15 @@ tnt.tooltip = {
             lines.push([chip({ label: 'still needed', value: fmt(Math.max(0, mine.required - have)), kind: have >= mine.required ? 'good' : undefined }),
                 ...given.map(p => chip({ label: `${p.name || 'you'} donated in total (all towns)`, value: fmt(p.donated) }))]);
         }
+        const extraBars = [];
+        if (cur && String(mine.cityId) === String(cityId) && [mine.workers, mine.citizens, mine.maxWorkers].every(Number.isFinite)) {
+            // all inhabitants that can work: employed here (green at the mine's maximum, red below it), open places up to the maximum
+            // that free citizens could fill (yellow), the other free citizens (grey)
+            const emp = mine.workers, free = mine.citizens, max = mine.maxWorkers;
+            const open = Math.max(0, Math.min(free, max - emp));
+            extraBars.push(segBar({ segs: [{ n: emp, color: emp >= max ? '#2f7d32' : '#b3261e' }, { n: open, color: '#d8a800' }, { n: free - open, color: 'transparent' }],
+                label: `Workers ${fmt(emp)} / max ${fmt(max)}`, right: `${fmt(free)} free` }));
+        }
         if (cur) {
             const own = (mine.players || []).filter(p => p.own && Number.isFinite(p.workers));
             if (own.length) lines.push(own.map(p => chip({ label: p.town ? `${p.town} workers` : 'workers', value: fmt(p.workers) })));
@@ -176,7 +185,7 @@ tnt.tooltip = {
             html: tip({
                 title: `${names[resKey] || (wood ? 'Saw mill' : 'Luxury mine')} · ${lvlKnown ? `Lv ${level}` : 'level ?'}`,
                 tag: `${isl.name || '?'} ${city.cityIslandCoords ? city.cityIslandCoords.trim() : ''}`,
-                bar: barSpec, chipLines: lines, footer
+                bar: barSpec, extraBars, chipLines: lines, footer
             })
         };
     },
