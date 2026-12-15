@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.7
+// @version      3.0.4-dev.8
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4566,8 +4566,12 @@
       if (cur && mine.required !== null && mine.required !== void 0 && mine.required > 0) {
         const have = Number.isFinite(mine.available) ? mine.available : 0;
         const pct2 = Math.min(100, Math.round(have / mine.required * 100));
-        barSpec = { pct: pct2, kind: "info", label: `Donated ${pct2}%`, right: `${fmt(have)} / ${fmt(mine.required)}` };
-        lines.push([chip({ label: "still needed", value: fmt(Math.max(0, mine.required - have)), kind: have >= mine.required ? "good" : void 0 })]);
+        barSpec = { pct: pct2, kind: "info", label: `Pool for next level ${pct2}%`, right: `${fmt(have)} / ${fmt(mine.required)}` };
+        const given = (mine.players || []).filter((p) => p.own && Number.isFinite(p.donated));
+        lines.push([
+          chip({ label: "still needed", value: fmt(Math.max(0, mine.required - have)), kind: have >= mine.required ? "good" : void 0 }),
+          ...given.map((p) => chip({ label: `${p.town || "you"} donated in total`, value: fmt(p.donated) }))
+        ]);
       }
       if (cur) {
         const own = (mine.players || []).filter((p) => p.own && Number.isFinite(p.workers));
