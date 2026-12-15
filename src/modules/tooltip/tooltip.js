@@ -167,12 +167,18 @@ tnt.tooltip = {
             const playersMax = Math.max(0, ...counts);
             const slider = mine.maxWorkers;
             const base = Math.round(slider / 1.5);
-            const max = Number.isFinite(slider) && counts.some(c => c > 0 && Math.abs(c - base) <= 1) ? base : Math.max(slider, playersMax);
+            const near = (c, v) => c > 0 && Math.abs(c - v) <= 1;
+            // 1) slider is 1.5 x capacity and players work the capacity; 2) a player runs 1.5 x the slider (overloading the capacity = slider);
+            // 3) otherwise the larger of the slider and the players' maximum
+            const max = !Number.isFinite(slider) ? playersMax
+                : counts.some(c => near(c, base)) ? base
+                : counts.some(c => near(c, Math.round(slider * 1.5))) ? slider
+                : Math.max(slider, playersMax);
             const open = Math.max(0, Math.min(free, max - emp));
             // the bar is the whole mine (max places), or all our people when there are more than places (the surplus is grey). Employed: green when the mine is full, yellow when all our people work (none free),
             // red when free people are left; the free people that could fill places are yellow; the places nobody can fill are grey.
             // Light colours so the black text stays readable.
-            const empColor = emp >= max ? '#7cc47c' : free <= 0 ? '#f2c744' : '#ea6b62';
+            const empColor = emp >= max - 1 ? '#7cc47c' : free <= 0 ? '#f2c744' : '#ea6b62';
             extraBars.push(segBar({ segs: [{ n: emp, color: empColor }, { n: open, color: '#f2c744' }, { n: Math.max(max, emp + free) - emp - open, color: 'rgba(120,120,120,.35)' }],
                 label: `Workers ${fmt(emp)} / max ${fmt(max)}`, right: `${fmt(free)} free${max > emp + free ? ` · ${fmt(max - emp - free)} short` : ''}` }));
         }

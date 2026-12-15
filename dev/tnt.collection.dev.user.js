@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.34
+// @version      3.0.4-dev.35
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4629,9 +4629,10 @@
         const playersMax = Math.max(0, ...counts);
         const slider = mine.maxWorkers;
         const base = Math.round(slider / 1.5);
-        const max = Number.isFinite(slider) && counts.some((c) => c > 0 && Math.abs(c - base) <= 1) ? base : Math.max(slider, playersMax);
+        const near = (c, v) => c > 0 && Math.abs(c - v) <= 1;
+        const max = !Number.isFinite(slider) ? playersMax : counts.some((c) => near(c, base)) ? base : counts.some((c) => near(c, Math.round(slider * 1.5))) ? slider : Math.max(slider, playersMax);
         const open = Math.max(0, Math.min(free, max - emp));
-        const empColor = emp >= max ? "#7cc47c" : free <= 0 ? "#f2c744" : "#ea6b62";
+        const empColor = emp >= max - 1 ? "#7cc47c" : free <= 0 ? "#f2c744" : "#ea6b62";
         extraBars.push(segBar({
           segs: [{ n: emp, color: empColor }, { n: open, color: "#f2c744" }, { n: Math.max(max, emp + free) - emp - open, color: "rgba(120,120,120,.35)" }],
           label: `Workers ${fmt(emp)} / max ${fmt(max)}`,
