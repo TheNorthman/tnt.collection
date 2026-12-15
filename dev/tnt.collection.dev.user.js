@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.41
+// @version      3.1.1-dev.1
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4398,6 +4398,24 @@
     }
   };
 
+  // src/shared/tipPosition.js
+  function placeTip({ x, y, w, h, vw, vh, prev = null, gap = 15, margin = 10 }) {
+    const fitsAbove = y - gap - h >= margin;
+    const fitsBelow = y + gap + h + margin <= vh;
+    let side;
+    if (prev === "below" && fitsBelow) side = "below";
+    else if (prev === "above" && fitsAbove) side = "above";
+    else if (fitsAbove) side = "above";
+    else if (fitsBelow) side = "below";
+    else side = y > vh / 2 ? "above" : "below";
+    let top = side === "above" ? y - gap - h : y + gap;
+    top = Math.max(margin, Math.min(top, vh - h - margin));
+    let left = x + 15;
+    if (left + w - 20 > vw) left = x - w + 20;
+    if (left < 20) left = 20;
+    return { left, top, side };
+  }
+
   // src/shared/tipFormat.js
   var TIP_COLORS = { ink: "#000", mute: "#6b5d3c", line: "#b9a36a", red: "#b3261e", green: "#2f7d32", amber: "#a86a00", blue: "#1f5f99" };
   var C = TIP_COLORS;
@@ -4517,35 +4535,26 @@
             const $target = $(target);
             $target.off("mousemove");
             $target.off("mousemove.tnt_tooltip_auto_flip");
+            let prevSide = null;
+            $target.on("mouseenter.tnt_tooltip_auto_flip", () => {
+              prevSide = null;
+            });
             $target.on("mousemove.tnt_tooltip_auto_flip", function(event) {
               if (!BubbleTips.infotip || !BubbleTips.infoNode) return;
               const $tip = $(BubbleTips.infotip);
-              const tooltipWidth = $tip.outerWidth();
-              const tooltipHeight = $tip.outerHeight();
               const scrollLeft = $(document).scrollLeft();
               const scrollTop = $(window).scrollTop();
-              const winWidth = $(window).width();
-              const winHeight = $(window).height();
-              const pageX = event.pageX || event.clientX + scrollLeft;
-              const pageY = event.pageY || event.clientY + scrollTop;
-              const xOffset = Number(BubbleTips.offsetLeft || 0);
-              const yOffset = Number(BubbleTips.offsetTop || 0) + (window.isIE ? 10 : 0);
-              const aboveGap = 15;
-              let left = pageX + xOffset;
-              let top = pageY + yOffset;
-              if (left + tooltipWidth - 20 > winWidth + scrollLeft) {
-                left = pageX - tooltipWidth + 20;
-              }
-              if (left < scrollLeft + 20) {
-                left = scrollLeft + 20;
-              }
-              if (top + tooltipHeight + 10 > winHeight + scrollTop) {
-                top = pageY - tooltipHeight - aboveGap;
-              }
-              if (top < scrollTop + 10) {
-                top = scrollTop + 10;
-              }
-              $(BubbleTips.infoNode).css({ top: top + "px", left: left + "px" });
+              const pos = placeTip({
+                x: event.clientX,
+                y: event.clientY,
+                w: $tip.outerWidth(),
+                h: $tip.outerHeight(),
+                vw: $(window).width(),
+                vh: $(window).height(),
+                prev: prevSide
+              });
+              prevSide = pos.side;
+              $(BubbleTips.infoNode).css({ top: pos.top + scrollTop + "px", left: pos.left + scrollLeft + "px" });
             });
           }
           return result;

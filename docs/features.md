@@ -66,3 +66,6 @@ The script keeps its data in your browser only (localStorage). Nothing is sent a
 - Mine tooltips and the Next level / Donated lines need a mine screen seen once; other players' rows are not shown. A "Lootable" line (warehouse safe amount) is documented but not built.
 - Building costs are only known for buildings you have opened (or can be scaled from another city).
 - Military columns and the Army and Navy tables only show data after the game has shown the city's troops once (open the military advisor's troops tab in each city).
+
+## Tooltip placement
+Hover tooltips prefer to be placed above the cursor (the TNT table sits at the bottom of the page). They go below only when there is not enough room above, and are clamped inside the viewport. The chosen side is kept while the mouse moves over the same element and only changes when it no longer fits, so the tip does not jump. Logic: `src/shared/tipPosition.js`, test `test/unit/tipPosition.test.mjs`.

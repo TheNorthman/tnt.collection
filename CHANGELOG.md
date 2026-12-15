@@ -1,5 +1,10 @@
 # Changelog - All notable changes to TNT Collection will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+- Tooltips now prefer to sit above the cursor and go below only when there is no room above; the side is kept while the mouse moves so the tip no longer jumps (src/shared/tipPosition.js).
+
 ## [3.1.0] - 2026-12-15
 
 Includes everything built in dev builds 3.0.4-dev.1 to dev.41.

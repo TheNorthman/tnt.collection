@@ -2,6 +2,7 @@ import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_TOOLTIP_TEMPLATES } from './templates.js';
+import { placeTip } from '../../shared/tipPosition.js';
 import { tip, chip, segBar, fmt, storageKind } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, groupProduction, resourceFacts } from '../../shared/resourceInfo.js';
 // Tooltip/Bubbletip Testing Module
@@ -21,7 +22,7 @@ tnt.tooltip = {
         $(BubbleTips.bubbleNode).css('pointer-events', 'none');
         $(BubbleTips.infoNode).css('pointer-events', 'none');
 
-        // Patch BubbleTips hover tooltip position to auto-flip above cursor when near viewport bottom
+        // Patch BubbleTips hover tooltip position to prefer above the cursor, below only when there is no room above
         if (!BubbleTips._tntTooltipAutoFlip) {
             const originalBindBubbleTip = BubbleTips.bindBubbleTip.bind(BubbleTips);
             BubbleTips.bindBubbleTip = function (location, type, html, n, target, minSize) {
@@ -34,42 +35,21 @@ tnt.tooltip = {
                     $target.off('mousemove');
                     $target.off('mousemove.tnt_tooltip_auto_flip');
 
+                    let prevSide = null;
+                    $target.on('mouseenter.tnt_tooltip_auto_flip', () => { prevSide = null; });
                     $target.on('mousemove.tnt_tooltip_auto_flip', function (event) {
                         if (!BubbleTips.infotip || !BubbleTips.infoNode) return;
-
                         const $tip = $(BubbleTips.infotip);
-                        const tooltipWidth = $tip.outerWidth();
-                        const tooltipHeight = $tip.outerHeight();
                         const scrollLeft = $(document).scrollLeft();
                         const scrollTop = $(window).scrollTop();
-                        const winWidth = $(window).width();
-                        const winHeight = $(window).height();
-
-                        const pageX = event.pageX || event.clientX + scrollLeft;
-                        const pageY = event.pageY || event.clientY + scrollTop;
-
-                        const xOffset = Number(BubbleTips.offsetLeft || 0);
-                        const yOffset = Number(BubbleTips.offsetTop || 0) + (window.isIE ? 10 : 0);
-                        const aboveGap = 15; // keep a small gap when flipped above cursor
-
-                        let left = pageX + xOffset;
-                        let top = pageY + yOffset;
-
-                        if (left + tooltipWidth - 20 > winWidth + scrollLeft) {
-                            left = pageX - tooltipWidth + 20;
-                        }
-                        if (left < scrollLeft + 20) {
-                            left = scrollLeft + 20;
-                        }
-
-                        if (top + tooltipHeight + 10 > winHeight + scrollTop) {
-                            top = pageY - tooltipHeight - aboveGap;
-                        }
-                        if (top < scrollTop + 10) {
-                            top = scrollTop + 10;
-                        }
-
-                        $(BubbleTips.infoNode).css({ top: top + 'px', left: left + 'px' });
+                        const pos = placeTip({
+                            x: event.clientX, y: event.clientY,
+                            w: $tip.outerWidth(), h: $tip.outerHeight(),
+                            vw: $(window).width(), vh: $(window).height(),
+                            prev: prevSide
+                        });
+                        prevSide = pos.side;
+                        $(BubbleTips.infoNode).css({ top: (pos.top + scrollTop) + 'px', left: (pos.left + scrollLeft) + 'px' });
                     });
                 }
 
