@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.37
+// @version      3.0.4-dev.38
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3798,7 +3798,7 @@
         if (b.upgradable) upgradable = true;
       });
       const maxedLvl = tnt.settings.getMaxedLvl(buildingType);
-      if (maxedLvl && !hasConstruction && levelSum >= maxedLvl * buildingArray.length) {
+      if (maxedLvl && !hasConstruction && buildingArray.every((b) => (typeof b.level === "number" ? b.level : 0) >= maxedLvl)) {
         tdClass += " tnt_building_maxed";
       }
       if (upgradable) tdClass += " green";
@@ -3886,7 +3886,7 @@
         const buildingType = $cell.data("building-type");
         if (!buildingType) return;
         const originalValue = $cell.text().trim();
-        const initialValue = buildingType === "palaceOrColony" ? tnt.settings.getMaxedLvl("palaceOrColony") : originalValue;
+        const initialValue = tnt.settings.getMaxedLvl(buildingType) || "";
         const input = $('<input type="text" class="tnt_maxedlvl_input" />').val(initialValue).css({
           width: "30px",
           boxSizing: "border-box",
