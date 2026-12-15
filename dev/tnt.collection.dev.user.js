@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.36
+// @version      3.0.4-dev.39
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -126,10 +126,6 @@
       if (!tnt.data.storage.settings) return 0;
       const maxed = tnt.data.storage.settings.maxedLvl || {};
       if (buildingType === "palaceOrColony") {
-        if (maxed && typeof maxed[buildingType] !== "undefined" && maxed[buildingType] !== null) {
-          const parsed = parseInt(maxed[buildingType], 10);
-          if (!isNaN(parsed) && parsed >= 0) return parsed;
-        }
         const p = this.getMaxedLvl("palace");
         const c = this.getMaxedLvl("palaceColony");
         return Math.max(p, c);
@@ -167,14 +163,19 @@
       const parsed = parseInt(value, 10);
       if (isNaN(parsed) || parsed < 0) {
         this.resetMaxedLvl(buildingType);
-      } else {
-        const def = this.getMaxedLvl(buildingType);
-        if (parsed === def) {
-          this.resetMaxedLvl(buildingType);
-        } else {
-          tnt.data.storage.settings.maxedLvl[buildingType] = parsed;
-        }
+        return;
       }
+      if (buildingType === "palaceOrColony") {
+        this.setMaxedLvl("palace", parsed);
+        this.setMaxedLvl("palaceColony", parsed);
+        return;
+      }
+      const builtIn = TNT_BUILDING_DEFINITIONS.find((b) => b.key === buildingType);
+      if (parsed === (builtIn && builtIn.maxedLvl ? builtIn.maxedLvl : 0)) {
+        this.resetMaxedLvl(buildingType);
+        return;
+      }
+      tnt.data.storage.settings.maxedLvl[buildingType] = parsed;
       tnt.core.storage.save();
     },
     // Get layout preferences
@@ -3797,7 +3798,7 @@
         if (b.upgradable) upgradable = true;
       });
       const maxedLvl = tnt.settings.getMaxedLvl(buildingType);
-      if (maxedLvl && !hasConstruction && levelSum >= maxedLvl * buildingArray.length) {
+      if (maxedLvl && !hasConstruction && buildingArray.every((b) => (typeof b.level === "number" ? b.level : 0) >= maxedLvl)) {
         tdClass += " tnt_building_maxed";
       }
       if (upgradable) tdClass += " green";
@@ -3885,7 +3886,7 @@
         const buildingType = $cell.data("building-type");
         if (!buildingType) return;
         const originalValue = $cell.text().trim();
-        const initialValue = buildingType === "palaceOrColony" ? tnt.settings.getMaxedLvl("palaceOrColony") : originalValue;
+        const initialValue = tnt.settings.getMaxedLvl(buildingType) || "";
         const input = $('<input type="text" class="tnt_maxedlvl_input" />').val(initialValue).css({
           width: "30px",
           boxSizing: "border-box",
@@ -3925,13 +3926,7 @@
               input.focus().select();
               return;
             }
-            if (buildingType === "palaceOrColony") {
-              tnt.settings.setMaxedLvl("palace", newValue);
-              tnt.settings.setMaxedLvl("palaceColony", newValue);
-              tnt.settings.setMaxedLvl("palaceOrColony", newValue);
-            } else {
-              tnt.settings.setMaxedLvl(buildingType, newValue);
-            }
+            tnt.settings.setMaxedLvl(buildingType, newValue);
             saved = true;
             tnt.dataCollector.show();
           } else if (e.key === "Escape") {
