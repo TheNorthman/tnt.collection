@@ -650,13 +650,7 @@ tnt.tableBuilder = {
                         input.focus().select();
                         return;
                     }
-                    if (buildingType === 'palaceOrColony') {
-                        tnt.settings.setMaxedLvl('palace', newValue);
-                        tnt.settings.setMaxedLvl('palaceColony', newValue);
-                        tnt.settings.setMaxedLvl('palaceOrColony', newValue);
-                    } else {
-                        tnt.settings.setMaxedLvl(buildingType, newValue);
-                    }
+                    tnt.settings.setMaxedLvl(buildingType, newValue);
                     saved = true;
                     tnt.dataCollector.show();
                 } else if (e.key === 'Escape') {
