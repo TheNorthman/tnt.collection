@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.1
+// @version      3.1.1-dev.2
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4572,6 +4572,44 @@
     bold(text2) {
       return `<b style="color:#000 !important;">${text2}</b>`;
     },
+    // Header tooltip of a resource icon: what all own towns produce of it. Bars tell the story (share per island, share per town),
+    // the figures per hour and per 24 h are written in the chips. Towns with identical production are combined (groupProduction).
+    productionTip(key, body) {
+      const names = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal Glass", sulfur: "Sulfur" };
+      const coordsOf = (c) => (/(\d+)\s*:\s*(\d+)/.exec(c.cityIslandCoords || "") || []).slice(1).join(":");
+      const prod = Object.values(tnt.data.storage.city || {}).filter((c) => c && c.isOwn !== false).map((c) => ({ c, f: resourceFacts(c, key) })).filter((x) => x.f.perHour !== null && x.f.produced);
+      if (!prod.length) return tip({ title: `${names[key]} \xB7 production`, notes: ["No production seen yet.", body] });
+      const sum = (arr, k) => arr.reduce((a, x) => a + (x.f[k] || 0), 0);
+      const totalH = sum(prod, "perHour"), total24 = sum(prod, "per24h");
+      const pal = ["#8fb8e0", "#e0b77a", "#a6d49a", "#d9a0c8", "#e6d27a", "#9ed0cf"];
+      const islands = [];
+      prod.forEach((x) => {
+        const k = coordsOf(x.c);
+        let g = islands.find((i) => i.key === k);
+        if (!g) islands.push(g = { key: k, items: [] });
+        g.items.push(x);
+      });
+      const extraBars = [];
+      if (islands.length > 1) {
+        extraBars.push(segBar({
+          segs: islands.map((g, i) => ({ n: sum(g.items, "perHour"), color: pal[i % pal.length], title: `${g.key ? `[${g.key}] ` : ""}${fmt(sum(g.items, "perHour"))}/h` })),
+          label: `By island (${islands.length})`,
+          right: `+${fmt(totalH)}/h`
+        }));
+      }
+      extraBars.push(segBar({
+        segs: prod.map(({ c, f }, i) => ({ n: f.perHour, color: pal[islands.findIndex((g) => g.key === coordsOf(c)) % pal.length], title: `${c.name}: ${fmt(f.perHour)}/h` })),
+        label: `By town (${prod.length})`,
+        right: `${fmt(total24)}/24h`
+      }));
+      const pc = (label, h, d) => chip({ label, value: fmt(h), unit: `/h \xB7 ${fmt(d)}/24h` });
+      const lines = islands.map((g) => {
+        const grouped = groupProduction(g.items.map(({ c, f }) => ({ name: c.name, perHour: f.perHour, per24h: f.per24h })));
+        return grouped.rows.map((r) => pc(r.label, r.perHour, r.per24h));
+      }).flat().map((ch) => [ch]);
+      lines.push([pc("total", totalH, total24)]);
+      return tip({ title: `${names[key]} \xB7 own production`, tag: `+${fmt(totalH)}/h`, extraBars, chipLines: lines, notes: [body] });
+    },
     // Tooltip of one resource number (one own city, one resource): stock against capacity as a bar, production, time to full.
     // The stock is what was seen last; "est" adds the production since then.
     resourceTip(city, key, cityName, resName) {
@@ -4670,16 +4708,6 @@
         if (Number.isFinite(mine.seenAt)) footer = `mine screen seen ${formatDuration((Date.now() - mine.seenAt) / 1e3)} ago`;
         if (!extraBars.length) footer += ` \xB7 workers bar needs: ${!sameCity ? "the screen of this city" : missing.join(", ")}`;
       } else if (lvlKnown) footer = "mine screen not seen at this level yet";
-      if (resKey) {
-        const key = `${(/(\d+)\s*:\s*(\d+)/.exec(city.cityIslandCoords || "") || []).slice(1).join(":")}`;
-        const prod = Object.values(tnt.data.storage.city || {}).filter((c) => c && c.isOwn !== false && (/(\d+)\s*:\s*(\d+)/.exec(c.cityIslandCoords || "") || []).slice(1).join(":") === key).map((c) => ({ c, f: resourceFacts(c, resKey) })).filter((x) => x.f.perHour !== null && (wood || x.f.produced));
-        if (prod.length) {
-          const grouped = groupProduction(prod.map(({ c, f }) => ({ name: c.name, perHour: f.perHour, per24h: f.per24h })));
-          const pc = (label, h, d) => chip({ label, value: `${fmt(h)}`, unit: `/h \xB7 ${fmt(d)}/24h` });
-          lines.push(grouped.rows.map((r) => pc(r.label, r.perHour, r.per24h)));
-          if (grouped.total) lines.push([pc("total", grouped.total.perHour, grouped.total.per24h)]);
-        }
-      }
       return {
         html: tip({
           title: `${names[resKey] || (wood ? "Saw mill" : "Luxury mine")} \xB7 ${lvlKnown ? `Lv ${level}` : "level ?"}`,
@@ -4749,6 +4777,11 @@
         const bodyText = tpl.body ? replaceAll(tpl.body, replacements) : "";
         return { title: titleText, body: bodyText };
       };
+      if (section === "resource" && context === "header" && RESOURCE_KEYS.includes(key)) {
+        const html = tnt.tooltip.productionTip(key, template2.body);
+        if (html) tnt.tooltip.bindToElement($el, html, true);
+        return;
+      }
       if (section === "resource") {
         const $row = $el.closest("tr");
         const cityId = $el.data("city-id") || ($row.length ? $row.data("city-id") : null);

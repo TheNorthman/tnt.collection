@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- Own production per town (per hour and per 24 h) moved from the mine tooltip to a new tooltip on the resource icons in the table header, with progress bars by island and by town.
 - Tooltips now prefer to sit above the cursor and go below only when there is no room above; the side is kept while the mouse moves so the tip no longer jumps (src/shared/tipPosition.js).
 
 ## [3.1.0] - 2026-12-15
