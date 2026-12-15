@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.35
+// @version      3.0.4-dev.36
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4853,7 +4853,7 @@
             notes: [levelNote],
             chipLines: cellBlocks.flatMap((bl) => [[`<div style="font-size:10.5px;color:#6b5d3c;margin-top:2px;">${bl.note}</div>`], bl.chips])
           });
-          tnt.tooltip.bindToElement($el, html);
+          tnt.tooltip.bindToElement($el, html, true);
           return;
         }
         tnt.tooltip.bindToElement($el, tnt.tooltip.formatTemplateTooltip(display2));

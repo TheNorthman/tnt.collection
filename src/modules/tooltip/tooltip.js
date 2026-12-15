@@ -418,7 +418,7 @@ tnt.tooltip = {
                     notes: [levelNote],
                     chipLines: cellBlocks.flatMap(bl => [[`<div style="font-size:10.5px;color:#6b5d3c;margin-top:2px;">${bl.note}</div>`], bl.chips])
                 });
-                tnt.tooltip.bindToElement($el, html);
+                tnt.tooltip.bindToElement($el, html, true);
                 return;
             }
             tnt.tooltip.bindToElement($el, tnt.tooltip.formatTemplateTooltip(display));
