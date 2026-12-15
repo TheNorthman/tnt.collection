@@ -1,6 +1,8 @@
 # Changelog - All notable changes to TNT Collection will be documented in this file.
 
-## [Unreleased] - dev builds 3.0.4-dev.1 to dev.38
+## [3.1.0] - 2026-12-15
+
+Includes everything built in dev builds 3.0.4-dev.1 to dev.41.
 
 ### Added
 - Mine tooltip bars: Workers (capacity allows for the game's overload and for people-capped sliders, fractional workers count as full within 1), Donations (own total green, other players alternating reds, share and rank), Pool for next level, and Bonus (parts side by side, percentages rounded to 2 decimals). Segment details on hover.
@@ -10,11 +12,10 @@
 ### Changed
 - All tooltips share one compact layout (header band, bar with text, chips, grey footer); building tooltips use the wide box so the header is not cut.
 - Army and Navy header icons use the colorful row of the game's sprite strips.
-- Max level of a building is per building: a Buildings cell is green only when every building of that type has reached it (before: the level sum). The editor shows the current per-building max.
 
 ### Fixed
+- Max level edit (double-click in the Buildings table) is for the combined level shown in the cell (for example the sum of several warehouses); the merged Palace / Governor's Residence column no longer resets itself, so a new max takes effect.
 - City order no longer reorders the mine donation table (own towns were pushed above the player row).
-- Max level edit: the merged Palace / Governor's Residence column kept resetting itself, so a new max never took effect.
 - The donated total is labelled with the player, not a town (the game gives one figure per player).
 
 ### Documentation
