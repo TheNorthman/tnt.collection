@@ -158,9 +158,13 @@ tnt.tooltip = {
         if (cur && sameCity && !missing.length) {
             // all inhabitants that can work: employed here (green at the mine's maximum, red below it), open places up to the maximum
             // that free citizens could fill (yellow), the other free citizens (grey)
-            // the slider maximum is capped by the people available (203 inhabitants -> 203), so it can be lower than what the mine takes;
-            // a player on the island with more workers proves the mine takes at least that many
-            const emp = workersHere, free = freeHere, max = Math.max(mine.maxWorkers, ...(mine.players || []).map(p => (Number.isFinite(p.workers) ? p.workers : 0)));
+            const emp = workersHere, free = freeHere;
+            // The mine's capacity. The slider maximum is lower than it when people are short (203 inhabitants -> 203) and higher when the
+            // account may overload the mine (990 capacity, slider 1,485 = x1.5, the extra workers work at a reduced rate). A player with
+            // more workers on the island proves the capacity, so: the players' maximum, unless the slider is clearly an overload value.
+            const playersMax = Math.max(0, ...(mine.players || []).map(p => (Number.isFinite(p.workers) ? Math.ceil(p.workers) : 0)));
+            const slider = mine.maxWorkers;
+            const max = playersMax > 0 && slider >= playersMax * 1.4 ? playersMax : Math.max(slider, playersMax);
             const open = Math.max(0, Math.min(free, max - emp));
             // the bar is the whole mine (max places), or all our people when there are more than places (the surplus is grey). Employed: green when the mine is full, yellow when all our people work (none free),
             // red when free people are left; the free people that could fill places are yellow; the places nobody can fill are grey.
