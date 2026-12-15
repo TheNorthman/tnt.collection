@@ -57,7 +57,7 @@ test('each unchecked option removes its column, header cell and total', () => {
   assert.deepEqual(headers(html), ['City Info']);              // Resources, Military, Mines groups gone
   assert.equal(rowCells(html), 1 + 1 + 2);                     // name, town hall, population, citizens
   assert.equal(html.includes('tnt_mine_wood'), false);
-  const total = html.match(/<td class="tnt_total"[^>]*>Total[\s\S]*<\/tr>/)[0];
+  const total = html.match(/<td class="tnt_total[^"]*"[^>]*>Total[\s\S]*<\/tr>/)[0];
   assert.equal((total.match(/<td/g) || []).length, 1 + 1 + 2); // totals row has the same number of cells
 });
 
