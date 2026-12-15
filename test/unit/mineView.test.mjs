@@ -62,3 +62,8 @@ test('mine view: cityId falls back to the page URL when the HTML has none', () =
     const html = '<div class="center building_level"><p class="headline_huge bold">4</p></div>';
     assert.equal(parseMineView('tradegood', html, { cityIdFromUrl: '628' }).cityId, 628);
 });
+
+test('mine view: a cityId of 0 in the HTML is not a city', () => {
+    const html = '<input name="cityId" value="0"><div class="center building_level"><p class="headline_huge bold">4</p></div>';
+    assert.equal(parseMineView('tradegood', html, { cityIdFromUrl: '628' }).cityId, 628);
+});

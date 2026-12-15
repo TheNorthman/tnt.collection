@@ -184,7 +184,6 @@ tnt.tooltip = {
                     ...bonus.map(b => chip({ label: b.label, value: `${b.pct > 0 ? '+' : ''}${r2(b.pct)}%` }))]);
             }
             if (Number.isFinite(mine.seenAt)) footer = `mine screen seen ${formatDuration((Date.now() - mine.seenAt) / 1000)} ago`
-            footer += ` · dbg workers: screen ${mine.workers}, row ${ownRow ? ownRow.workers : '-'}, id ${mine.cityId}/${cityId}`;
             if (!extraBars.length) footer += ` · workers bar needs: ${!sameCity ? 'the screen of this city' : missing.join(', ')}`;
         } else if (lvlKnown) footer = 'mine screen not seen at this level yet';
         // what the player's own cities on this island make from this mine

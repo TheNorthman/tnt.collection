@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.24
+// @version      3.0.4-dev.25
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1344,7 +1344,8 @@
       level,
       required,
       available,
-      cityId: digits2((/name="cityId" value="(\d+)"/.exec(html) || [])[1]) ?? digits2(tpl.cityIdFromUrl),
+      cityId: digits2((/name="cityId" value="(\d+)"/.exec(html) || [])[1]) || digits2(tpl.cityIdFromUrl) || null,
+      // the page-load HTML carries cityId 0
       // the most workers this mine takes at its level = the slider's top end (field names assumed, first one present wins)
       maxWorkers: (() => {
         const sl = tpl.js_ResourceSlider?.slider || {};
@@ -4642,7 +4643,6 @@
           ]);
         }
         if (Number.isFinite(mine.seenAt)) footer = `mine screen seen ${formatDuration((Date.now() - mine.seenAt) / 1e3)} ago`;
-        footer += ` \xB7 dbg workers: screen ${mine.workers}, row ${ownRow ? ownRow.workers : "-"}, id ${mine.cityId}/${cityId}`;
         if (!extraBars.length) footer += ` \xB7 workers bar needs: ${!sameCity ? "the screen of this city" : missing.join(", ")}`;
       } else if (lvlKnown) footer = "mine screen not seen at this level yet";
       if (resKey) {
