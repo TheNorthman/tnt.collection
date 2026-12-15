@@ -1,11 +1,14 @@
 // units.js: land units and ships of Ikariam, keyed by the game's own class code (army s3xx, fleet s2xx).
 // The codes come from the "Troops in the town" reply (div class="army s303" / "fleet s211").
-// Header icons are tiles of the game's own sprite strips (x = the game CSS .army_small.sNNN / .fleet_small.sNNN offsets, top row = normal).
+// Header icons are tiles of the game's own sprite strips (x = the game CSS .army_small.sNNN / .fleet_small.sNNN offsets, three rows: top = light, middle = colorful (used), bottom = grey).
 // `icon` (the larger single picture from the #slider_<name> rules) is kept as a fallback for tools that cannot use a tile.
 const ARMY_SPRITE = '/cdn/all/both/characters/military/unitsprites_x34_y35_enhanced.png';
 const FLEET_SPRITE = '/cdn/all/both/characters/fleet/unitfleets_x34_y34_enhanced.png';
-const army = (code, key, name, file, x) => ({ code, key, name, kind: 'army', icon: file ? `/cdn/all/both/characters/military/x60_y60/y60_${file}_faceright.png` : null, sprite: { url: ARMY_SPRITE, x, y: 0, w: 34, h: 35 } });
-const fleet = (code, key, name, file, x) => ({ code, key, name, kind: 'fleet', icon: `/cdn/all/both/characters/fleet/60x60/ship_${file}_faceright.png`, sprite: { url: FLEET_SPRITE, x, y: 0, w: 34, h: 34 } });
+// Middle (colorful) row: army strip is 108 px high (rows 36 px apart), fleet strip 105 px (rows 35 px apart).
+const ARMY_ROW_Y = -36;
+const FLEET_ROW_Y = -35;
+const army = (code, key, name, file, x) => ({ code, key, name, kind: 'army', icon: file ? `/cdn/all/both/characters/military/x60_y60/y60_${file}_faceright.png` : null, sprite: { url: ARMY_SPRITE, x, y: ARMY_ROW_Y, w: 34, h: 35 } });
+const fleet = (code, key, name, file, x) => ({ code, key, name, kind: 'fleet', icon: `/cdn/all/both/characters/fleet/60x60/ship_${file}_faceright.png`, sprite: { url: FLEET_SPRITE, x, y: FLEET_ROW_Y, w: 34, h: 34 } });
 
 export const TNT_ARMY_UNITS = [
     army('s303', 'hoplite', 'Hoplite', 'phalanx', -72),

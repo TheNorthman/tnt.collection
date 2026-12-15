@@ -328,3 +328,7 @@ Own-city collector reads city id, name, coordinates and trade good from getters 
 
 ## Step 10 (plugin host, first version)
 `tnt.registerPlugin({ id, init(api) })`: `api` = frozen `{ get, is, on, log }`; `on` accepts only `ikariam:*` events and is unsubscribed on stop; errors are isolated and reported as `core:plugin.failed`. Started after the modules. Not yet done: `plugins.json` metadata and enable/disable UI for plugins.
+
+## Max level edit (Buildings table), 2026-12-15
+Double-click a level in the Buildings table, type a number, Enter: saved per building type in `settings.maxedLvl`; a cell is green when every building of the type has reached the max (upgrading brown still wins; see the follow-up below, the first version compared the level sum). The merged Palace/Governor's residence column writes both `palace` and `palaceColony`; it has no stored value of its own. An override is dropped only when it equals the built-in default (before, it was compared with the current value, and the merged column reset itself right after saving, so the new max never took effect). Test: `test/unit/maxedLvlEdit.test.mjs`.
+Follow-up (same day, Ronny's rule): the max level is for the COMBINED number shown in the cell (the table has one column per building type). A cell with several buildings of one type (e.g. warehouses) is green when the sum of their levels reaches the max; upgrading (brown) still wins. The editor pre-fills the current max, not the sum.

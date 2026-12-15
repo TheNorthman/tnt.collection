@@ -45,3 +45,25 @@ test('parseMineView: other views and bad input give null; tradegood view is kind
     assert.equal(parseMineView('resource', null, tpl), null);
     assert.equal(parseMineView('tradegood', html, {}).kind, 'tradegood');
 });
+
+test('bonus percentages are rounded to 2 decimals (the game sends 14.000000000000002)', () => {
+    const h = html.replace('+ 10%', '+ 14.000000000000002%');
+    assert.equal(parseMineView('resource', h, tpl).bonuses[0].pct, 14);
+});
+
+test('mine view: maxWorkers comes from the slider max_value', async () => {
+    const { parseMineView } = await import('../../src/ikariam/mineView.js');
+    const html = '<div class="center building_level"><p class="headline_huge bold">8</p></div>';
+    const r = parseMineView('tradegood', html, { js_ResourceSlider: { slider: { max_value: 110 } } });
+    assert.equal(r.maxWorkers, 110);
+});
+
+test('mine view: cityId falls back to the page URL when the HTML has none', () => {
+    const html = '<div class="center building_level"><p class="headline_huge bold">4</p></div>';
+    assert.equal(parseMineView('tradegood', html, { cityIdFromUrl: '628' }).cityId, 628);
+});
+
+test('mine view: a cityId of 0 in the HTML is not a city', () => {
+    const html = '<input name="cityId" value="0"><div class="center building_level"><p class="headline_huge bold">4</p></div>';
+    assert.equal(parseMineView('tradegood', html, { cityIdFromUrl: '628' }).cityId, 628);
+});

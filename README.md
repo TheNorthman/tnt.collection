@@ -1,5 +1,7 @@
 # TNT Collection
 
+Current version: **3.1.0** (see [CHANGELOG.md](CHANGELOG.md)).
+
 TNT Collection is a user-friendly toolkit for Ikariam players who want better city management, faster planning, and fewer manual clicks.
 
 ## 🖼️ Screenshots
@@ -26,15 +28,17 @@ TNT Collection is a user-friendly toolkit for Ikariam players who want better ci
 ## 🚀 Quick start (end-user)
 
 1. Install a userscript manager: Tampermonkey / Violentmonkey / Greasemonkey
-2. Install **TNT Collection** from Greasy Fork, or add `dist/tnt.collection.user.js` from this repository.
+2. Install **TNT Collection** from [Greasy Fork](https://greasyfork.org/scripts/454625), or add `dist/tnt.collection.user.js` from this repository. Updates arrive automatically from Greasy Fork.
 3. Open Ikariam and log in. The overview panel appears on the city view, and **TNT Options** appears in the top bar.
 4. Open **TNT Options** to choose what to show. **Close and refresh** applies the changes.
+
+All tooltips (resources, mines, buildings) share one compact layout with bars and chips.
 
 Upgrading from 2.x: your old data is kept and migrated automatically.
 
 ## 🧰 Main features
 
-- **Resource table**: city level, population, citizens, wood, wine, marble, crystal, sulphur, military units and ships, wood and luxury mine levels, with totals; hover a number for production (1 h / 24 h), time until full and estimated stock, hover a mine level for upgrade need, donations and bonuses, click a mine to open it
+- **Resource table**: city level, population, citizens, wood, wine, marble, crystal, sulphur, military units and ships, wood and luxury mine levels, with totals; hover a number for production (1 h / 24 h), time until full and estimated stock, hover a mine level for upgrade need, workers, donations, pool and bonus bars, click a mine to open it
 - **Building table**: the level of every building in every city, with construction in progress marked; the tooltip shows the cost and build time of the next level (red when a resource is lacking), and a click on a level opens that building's dialog
 - **Army and Navy tables**: land units and ships per city with the game's own icons, sums and totals
 - **City order**: arrange your own cities once; TNT's tables and the game's city lists (also the Trading Port tiles) follow it

@@ -22,7 +22,17 @@ tnt.dataCollector = {
         };
         // The Saw Mill / luxury mine screen (donation pool, workers, production bonuses, players), one record per mine kind;
         // an island reply without it keeps what was seen before.
-        const mines = isl.mine ? { ...(prev.mines || {}), [isl.mine.kind]: { ...isl.mine, seenAt: Date.now() } } : prev.mines;
+        // Every town on the island opens the same mine, so one screen must not wipe what another town's screen taught us: the mine's
+        // maximum (the largest seen at this level, the slider is capped by that town's people) and each town's own worker count.
+        const mergeMine = (m) => {
+            const old = prev.mines?.[m.kind];
+            const same = old && old.level === m.level;
+            const maxes = [m.maxWorkers, same ? old.maxWorkers : null].filter(Number.isFinite);
+            const towns = { ...(same ? old.towns : null) };
+            if (m.cityId && Number.isFinite(m.workers)) towns[m.cityId] = { workers: m.workers, seenAt: Date.now() };
+            return { ...m, maxWorkers: maxes.length ? Math.max(...maxes) : null, towns, seenAt: Date.now() };
+        };
+        const mines = isl.mine ? { ...(prev.mines || {}), [isl.mine.kind]: mergeMine(isl.mine) } : prev.mines;
         if (mines) next.mines = mines;
         if (JSON.stringify(next) === JSON.stringify({ ...prev, lastUpdate: undefined })) return;   // unchanged: nothing to write
         store[key] = { ...next, lastUpdate: Date.now() };

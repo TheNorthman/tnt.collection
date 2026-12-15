@@ -27,6 +27,26 @@ const state_view_from_body = () => (typeof document !== 'undefined' && document.
 tnt.ikariam = tnt.ikariam || {};
 tnt.ikariam.observer = createObserver({ bus: tnt.core.bus });
 
+// A mine dialog opened by the page load itself (?dialog=resource|tradegood): rebuild the pieces a reply would have carried
+// from the page (the template keys are element ids, the players table is in the page). Returns true once handed over.
+export function readMineDialog(doc, search, observer, background) {
+    const kind = (/[?&]dialog=(resource|tradegood)\b/.exec(search || '') || [])[1];
+    if (!kind || !doc) return false;
+    if (!doc.querySelector('.building_level') || !doc.querySelector('table.breakdown_table')) return false;
+    // the sidebar box (level, required/available) and the main window (bonus table) are separate boxes: take the whole page
+    const html = doc.body ? doc.body.innerHTML : [...doc.querySelectorAll('.resUpgrade, .building_level, table.breakdown_table, form')].map(e => e.outerHTML).join('\n');
+    const txt = (id) => doc.getElementById(id)?.textContent?.trim() ?? null;
+    const template = { cityIdFromUrl: (/[?&]cityId=(\d+)/.exec(search || '') || [])[1] ?? null, valueWorkers: (() => { const num = (v) => { const n = Number(String(v ?? '').replace(/[^\d.]/g, '')); return String(v ?? '').trim() !== '' && Number.isFinite(n) ? n : null; };
+            // the worker count the dialog shows: its own label, else the slider's actual value, else the number box (the donation table rounds down)
+            let sl = null; try { sl = Object.entries(ikariam.controller.sliders || {}).find(([k]) => /^slider_/.test(k))?.[1] ?? null; } catch { /* no slider yet */ }
+            return num(txt('valueWorkers')) ?? num(sl?.actualValue) ?? num(doc.getElementById('inputWorkers')?.value) ?? num(doc.querySelector('.sliderinput')?.parentElement?.querySelector('input[type=text]')?.value); })(), valueCitizens: txt('valueCitizens'), valueWorkCosts: txt('valueWorkCosts'),
+        js_resource_tooltip_basic_production: { text: txt('js_resource_tooltip_basic_production') }, js_resource_tooltip_total_production: { text: txt('js_resource_tooltip_total_production') },
+        // the slider object of the mine: maxValue = the most workers this mine takes at its level (ikariam.controller.sliders['slider_<mineId>'])
+        js_ResourceSlider: { slider: { max_value: (() => { try { const sl = Object.entries(ikariam.controller.sliders || {}).find(([k]) => /^slider_/.test(k)); return sl ? sl[1].maxValue : null; } catch { return null; } })() } },
+        donationTableContainer: doc.querySelector('tr.avatar')?.closest('table')?.outerHTML || '' };
+    return observer.observeMineScreen(kind, html, template, background);
+}
+
 tnt.ikariam.install = function () {
     const log = (m, l = 2) => tnt.core.debug?.log?.(m, l);
     try {
@@ -48,6 +68,15 @@ tnt.ikariam.install = function () {
             tnt.ikariam.observer.bootstrap(ikariam.model, { view, background: ikariam.backgroundView?.screen?.data ?? null });
             return 'read-header';
         };
+        // the mine dialog of a page load: wait (up to 20 s) until the game has drawn it
+        const search = () => (typeof location !== 'undefined' && location.search) || '';
+        let mineTries = 0;
+        const tryMine = () => {
+            let ok = false;
+            try { ok = readMineDialog(document, search(), tnt.ikariam.observer, ikariam.backgroundView?.screen?.data ?? null); } catch (e) { /* never break the game */ }
+            if (!ok && ++mineTries < 40 && /[?&]dialog=(resource|tradegood)\b/.test(search())) setTimeout(tryMine, 500);
+        };
+        if (/[?&]dialog=(resource|tradegood)\b/.test(search())) setTimeout(tryMine, 500);
         let bootstrap = tryBootstrap();
         tnt.core.bus.emit('core:ikariam.installed', { responder: a, controllerResponder: b, bootstrap, hasAjax: typeof ajax !== 'undefined' }, 'ikariam');
         let tries = 0;

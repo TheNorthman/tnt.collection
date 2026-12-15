@@ -498,7 +498,7 @@ tnt.tableBuilder = {
 
         const maxedLvl = tnt.settings.getMaxedLvl(buildingType);
         // Upgrading (brown) wins over max level (green): a maxed building that is being upgraded stays brown
-        if (maxedLvl && !hasConstruction && levelSum >= maxedLvl * buildingArray.length) {
+        if (maxedLvl && !hasConstruction && levelSum >= maxedLvl) {
             tdClass += " tnt_building_maxed";
         }
         if (upgradable) tdClass += " green";
@@ -606,8 +606,9 @@ tnt.tableBuilder = {
             if (!buildingType) return;
 
             const originalValue = $cell.text().trim();
-            const initialValue = (buildingType === 'palaceOrColony') ? tnt.settings.getMaxedLvl('palaceOrColony') : originalValue;
-            const input = $('<input type="text" class="tnt_maxedlvl_input" />').val(initialValue).css({
+            // The cell shows the combined level of all buildings of the type; the edited value is the max for that combined number
+            const initialValue = tnt.settings.getMaxedLvl(buildingType) || '';
+            const input = $('<input type="text" class="tnt_maxedlvl_input" />').val(initialValue).attr('title', 'Max level for the combined number shown in this cell').css({
                 width: '30px',
                 boxSizing: 'border-box',
                 margin: 0,
@@ -650,13 +651,7 @@ tnt.tableBuilder = {
                         input.focus().select();
                         return;
                     }
-                    if (buildingType === 'palaceOrColony') {
-                        tnt.settings.setMaxedLvl('palace', newValue);
-                        tnt.settings.setMaxedLvl('palaceColony', newValue);
-                        tnt.settings.setMaxedLvl('palaceOrColony', newValue);
-                    } else {
-                        tnt.settings.setMaxedLvl(buildingType, newValue);
-                    }
+                    tnt.settings.setMaxedLvl(buildingType, newValue);
                     saved = true;
                     tnt.dataCollector.show();
                 } else if (e.key === 'Escape') {

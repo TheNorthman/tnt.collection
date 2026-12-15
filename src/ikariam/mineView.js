@@ -5,7 +5,7 @@
 const digits = (s) => { const t = String(s ?? '').trim(); if (/[a-zA-Z]/.test(t)) return null; const d = t.replace(/\D/g, ''); return d === '' ? null : Number(d); };
 const firstInt = (s) => { const m = /\d[\d,.]*/.exec(String(s ?? '')); return m ? Number(m[0].replace(/\D/g, '')) : null; };
 const text = (s) => String(s ?? '').replace(/<[^>]*>/g, '').replace(/&bull;|&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
-const signed = (s) => { const m = /([+-])?\s*(\d+(?:\.\d+)?)\s*%/.exec(String(s ?? '')); return m ? (m[1] === '-' ? -1 : 1) * Number(m[2]) + 0 : null; };
+const signed = (s) => { const m = /([+-])?\s*(\d+(?:\.\d+)?)\s*%/.exec(String(s ?? '')); return m ? (m[1] === '-' ? -1 : 1) * Math.round(Number(m[2]) * 100) / 100 + 0 : null; };   // the game sends float noise such as 14.000000000000002
 
 // Returns { kind: 'wood'|'tradegood', level, required, available, cityId, workers, citizens, income, ratio, basic, total,
 // bonuses: [{label, pct}], motivationEnd, players: [{name, town, level, workers, donated, own}] } or null.
@@ -32,7 +32,7 @@ export function parseMineView(view, html, template) {
     for (const r of String(tpl.donationTableContainer || '').matchAll(/<tr class="([^"]*avatar[^"]*)">([\s\S]*?)<\/tr>/g)) {
         const cell = (c) => (new RegExp(`<td class="${c}[^"]*">([\\s\\S]*?)</td>`).exec(r[2]) || [])[1];
         players.push({
-            name: text((/<span class='avatarName'>([^<]*)<\/span>/.exec(r[2]) || [])[1]), town: text(cell('cityName')), level: firstInt(text(cell('cityLevel'))),
+            name: text((/<span class=['"]avatarName['"]>([^<]*)<\/span>/.exec(r[2]) || [])[1]), town: text(cell('cityName')), level: firstInt(text(cell('cityLevel'))),
             workers: firstInt(text(cell('cityWorkers'))), donated: firstInt(text(cell('ownerDonation'))), own: /\bown\b/.test(r[1])
         });
     }
@@ -40,9 +40,12 @@ export function parseMineView(view, html, template) {
     return {
         kind: view === 'resource' ? 'wood' : 'tradegood',
         level, required, available,
-        cityId: digits((/name="cityId" value="(\d+)"/.exec(html) || [])[1]),
+        cityId: digits((/name="cityId" value="(\d+)"/.exec(html) || [])[1]) || digits(tpl.cityIdFromUrl) || null,   // the page-load HTML carries cityId 0
+        // the most workers this mine takes at its level = the slider's top end (field names assumed, first one present wins)
+        maxWorkers: (() => { const sl = tpl.js_ResourceSlider?.slider || {}; for (const k of ['max_value', 'maxValue', 'upper_limit', 'max']) { const v = num(sl[k]); if (v !== null && v > 0) return v; } return null; })(),
         workers: num(tpl.valueWorkers), citizens: num(tpl.valueCitizens), income: num(tpl.valueWorkCosts),
-        ratio: num(cb.production_ratio), basic: num(tpl.js_resource_tooltip_basic_production?.text), total: num(tpl.js_resource_tooltip_total_production?.text),
+        // a screen read from the page (not a reply) has no slider data: production = workers x (1 + the added bonuses)
+        ratio: num(cb.production_ratio) ?? (bonuses.length ? 1 + bonuses.reduce((a, b) => a + b.pct, 0) / 100 : null), basic: num(tpl.js_resource_tooltip_basic_production?.text), total: num(tpl.js_resource_tooltip_total_production?.text),
         bonuses,
         motivationEnd: num(cd?.enddate),
         players

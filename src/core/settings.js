@@ -40,10 +40,7 @@ tnt.settings = {
             if (!tnt.data.storage.settings) return 0;
             const maxed = tnt.data.storage.settings.maxedLvl || {};
             if (buildingType === 'palaceOrColony') {
-                if (maxed && typeof maxed[buildingType] !== 'undefined' && maxed[buildingType] !== null) {
-                    const parsed = parseInt(maxed[buildingType], 10);
-                    if (!isNaN(parsed) && parsed >= 0) return parsed;
-                }
+                // derived from the two real buildings (an old stored palaceOrColony value is ignored)
                 const p = this.getMaxedLvl('palace');
                 const c = this.getMaxedLvl('palaceColony');
                 return Math.max(p, c);
@@ -88,15 +85,21 @@ tnt.settings = {
             const parsed = parseInt(value, 10);
             if (isNaN(parsed) || parsed < 0) {
                 this.resetMaxedLvl(buildingType);
-            } else {
-                // remove override if equal final default (reduces stored state)
-                const def = this.getMaxedLvl(buildingType);
-                if (parsed === def) {
-                    this.resetMaxedLvl(buildingType);
-                } else {
-                    tnt.data.storage.settings.maxedLvl[buildingType] = parsed;
-                }
+                return;
             }
+            // The merged palace column sets both real buildings; it has no value of its own.
+            if (buildingType === 'palaceOrColony') {
+                this.setMaxedLvl('palace', parsed);
+                this.setMaxedLvl('palaceColony', parsed);
+                return;
+            }
+            // Remove the override only when it equals the built-in default (not the current value)
+            const builtIn = TNT_BUILDING_DEFINITIONS.find(b => b.key === buildingType);
+            if (parsed === (builtIn && builtIn.maxedLvl ? builtIn.maxedLvl : 0)) {
+                this.resetMaxedLvl(buildingType);
+                return;
+            }
+            tnt.data.storage.settings.maxedLvl[buildingType] = parsed;
             tnt.core.storage.save();
         },
 
