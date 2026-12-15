@@ -498,7 +498,7 @@ tnt.tableBuilder = {
 
         const maxedLvl = tnt.settings.getMaxedLvl(buildingType);
         // Upgrading (brown) wins over max level (green): a maxed building that is being upgraded stays brown
-        if (maxedLvl && !hasConstruction && buildingArray.every(b => (typeof b.level === 'number' ? b.level : 0) >= maxedLvl)) {
+        if (maxedLvl && !hasConstruction && levelSum >= maxedLvl) {
             tdClass += " tnt_building_maxed";
         }
         if (upgradable) tdClass += " green";
@@ -606,9 +606,9 @@ tnt.tableBuilder = {
             if (!buildingType) return;
 
             const originalValue = $cell.text().trim();
-            // The cell shows the level sum of all buildings of the type; the edited value is the max level of ONE building
+            // The cell shows the combined level of all buildings of the type; the edited value is the max for that combined number
             const initialValue = tnt.settings.getMaxedLvl(buildingType) || '';
-            const input = $('<input type="text" class="tnt_maxedlvl_input" />').val(initialValue).attr('title', 'Max level of ONE building of this type (the cell shows the sum of all of them)').css({
+            const input = $('<input type="text" class="tnt_maxedlvl_input" />').val(initialValue).attr('title', 'Max level for the combined number shown in this cell').css({
                 width: '30px',
                 boxSizing: 'border-box',
                 margin: 0,

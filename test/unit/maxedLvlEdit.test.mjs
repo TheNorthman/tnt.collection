@@ -47,11 +47,11 @@ test('typing the current override again keeps it; typing the built-in default re
   assert.equal(tnt.data.storage.settings.maxedLvl.academy, undefined);
 });
 
-test('several buildings of one type: green only when every building reaches the per-building max', () => {
+test('several buildings of one type: the max is for the combined level shown in the cell', () => {
   fresh();
-  tnt.settings.setMaxedLvl('warehouse', 34);
-  const all = tnt.tableBuilder.renderBuildingLevelCell([{ level: 34, position: 1 }, { level: 36, position: 2 }, { level: 34, position: 3 }], 'warehouse', 1);
-  const one = tnt.tableBuilder.renderBuildingLevelCell([{ level: 34, position: 1 }, { level: 30, position: 2 }, { level: 40, position: 3 }], 'warehouse', 1);
-  assert.match(all, /tnt_building_maxed/);
-  assert.doesNotMatch(one, /tnt_building_maxed/);
+  tnt.settings.setMaxedLvl('warehouse', 100);
+  const at = tnt.tableBuilder.renderBuildingLevelCell([{ level: 34, position: 1 }, { level: 34, position: 2 }, { level: 34, position: 3 }], 'warehouse', 1);
+  const below = tnt.tableBuilder.renderBuildingLevelCell([{ level: 33, position: 1 }, { level: 33, position: 2 }, { level: 33, position: 3 }], 'warehouse', 1);
+  assert.match(at, /tnt_building_maxed/);
+  assert.doesNotMatch(below, /tnt_building_maxed/);
 });
