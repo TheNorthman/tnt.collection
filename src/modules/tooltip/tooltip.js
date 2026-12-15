@@ -83,11 +83,21 @@ tnt.tooltip = {
         const totalH = prod.reduce((a, x) => a + x.f.perHour, 0), total24 = prod.reduce((a, x) => a + x.f.per24h, 0);
         const color = (i) => `hsl(${Math.round(i * 360 / prod.length + 200) % 360},55%,68%)`;
         const bold = (t) => `<b style="color:#000 !important;">${t}</b>`;
-        const row = (sw, name, h, d, strong) => `<div style="overflow:hidden;white-space:nowrap;margin:1px 0;"><span style="display:inline-block;width:10px;height:10px;margin-right:6px;border:1px solid rgba(0,0,0,.4);border-radius:2px;vertical-align:-1px;background:${sw};"></span>${strong ? bold(name) : name}<span style="float:right;margin-left:16px;">${bold(fmt(h))}<span style="font-size:10px;color:#6b5d3c;"> /h · </span>${bold(fmt(d))}<span style="font-size:10px;color:#6b5d3c;"> /24h</span></span></div>`;
         const segs = prod.map(({ c, f }, i) => ({ n: f.perHour, color: color(i), title: `${c.name}: ${fmt(f.perHour)}/h` }));
-        const lines = prod.map(({ c, f }, i) => [row(color(i), c.name || '?', f.perHour, f.per24h)]);
-        lines.push([`<div style="border-top:1px solid #b9a36a;margin-top:2px;padding-top:2px;">${row('transparent', 'Total', totalH, total24, true)}</div>`]);
-        return tip({ minWidth: 330, title: `${names[key]} - ${prod.length} ${prod.length === 1 ? 'city' : 'cities'}`, tag: `${bold(`+${fmt(totalH)}/h`)}`, extraBars: [segBar({ segs })], chipLines: lines });
+        const tbl = tnt.tooltip.legendTable(['City', '/h', '/24h'], [
+            ...prod.map(({ c, f }, i) => ({ sw: color(i), cells: [c.name || '?', bold(fmt(f.perHour)), bold(fmt(f.per24h))] })),
+            { sw: 'transparent', total: true, cells: [bold('Total'), bold(fmt(totalH)), bold(fmt(total24))] }]);
+        return tip({ minWidth: 300, title: `${names[key]} - ${prod.length} ${prod.length === 1 ? 'city' : 'cities'}`, tag: `${bold(`+${fmt(totalH)}/h`)}`, extraBars: [segBar({ segs })], chipLines: [[tbl]] });
+    },
+
+    // Legend table of the production tooltips: first column left (swatch + name), the number columns right aligned so the figures line up.
+    // head: column titles; rows: [{ cells: [html,...], sw: colour, total: bool }]
+    legendTable(head, rows) {
+        const td = (h, i) => `<td style="padding:1px 0 1px ${i ? 14 : 0}px;text-align:${i ? 'right' : 'left'};white-space:nowrap;font-variant-numeric:tabular-nums;">${h}</td>`;
+        const th = head.map((h, i) => `<td style="padding:0 0 1px ${i ? 14 : 0}px;text-align:${i ? 'right' : 'left'};font-size:10px;color:${TIP_COLORS.mute};white-space:nowrap;">${h}</td>`).join('');
+        const sw = (c) => `<span style="display:inline-block;width:10px;height:10px;margin-right:6px;border:1px solid rgba(0,0,0,.4);border-radius:2px;vertical-align:-1px;background:${c};"></span>`;
+        const body = rows.map(r => `<tr${r.total ? ` style="border-top:1px solid ${TIP_COLORS.line};"` : ''}>${r.cells.map((c, i) => td(i ? c : sw(r.sw) + c, i)).join('')}</tr>`).join('');
+        return `<table style="border-collapse:collapse;width:100%;margin-top:2px;"><tr>${th}</tr>${body}</table>`;
     },
 
     // Wine header tooltip: production AND consumption (tavern wine spending, every own town uses wine whether it makes any or not).
@@ -108,13 +118,14 @@ tnt.tooltip = {
         const sum = (k) => rows.reduce((a, r) => a + r[k], 0);
         const P = sum('prod'), C = sum('cons'), N = P - C;
         const u = (t) => `<span style="font-size:10px;color:${TIP_COLORS.mute};">${t}</span>`;
-        const row = (sw, label, r, strong) => `<div style="overflow:hidden;white-space:nowrap;margin:1px 0;"><span style="display:inline-block;width:10px;height:10px;margin-right:6px;border:1px solid rgba(0,0,0,.4);border-radius:2px;vertical-align:-1px;background:${sw};"></span>${strong ? bold(label) : label}<span style="float:right;margin-left:16px;">${r.prod ? bold('+' + fmt(r.prod)) : u('-')}${u(' prod · ')}${r.cons ? bold('-' + fmt(r.cons), TIP_COLORS.red) : u('0')}${u(' used · ')}${bold(sgn(r.net), netCol(r.net))}${u(' /h · ')}${bold(sgn(r.net * 24), netCol(r.net))}${u(' /24h')}</span></div>`;
+        const cells = (r, strong) => [strong ? bold(r.label) : r.label, r.prod ? bold('+' + fmt(r.prod)) : u('-'), r.cons ? bold('-' + fmt(r.cons), TIP_COLORS.red) : u('0'), bold(sgn(r.net), netCol(r.net)), bold(sgn(r.net * 24), netCol(r.net))];
         const prodBar = segBar({ segs: producers.map((r, i) => ({ n: r.prod, color: color(i), title: `${r.c.name}: ${fmt(r.prod)}/h` })), label: 'Production', right: `+${fmt(P)}/h` });
         const useBar = segBar({ segs: C >= P ? [{ n: 1, color: '#ea6b62', title: 'consumption' }] : [{ n: C, color: '#ea6b62', title: `consumed ${fmt(C)}/h` }, { n: P - C, color: '#7cc47c', title: `left ${fmt(P - C)}/h` }],
             label: `Consumption ${P ? Math.round(C / P * 100) : 100}% of production`, right: `-${fmt(C)}/h` });
-        const lines = rows.map(r => [row(producers.includes(r) ? color(producers.indexOf(r)) : 'rgba(120,120,120,.35)', r.c.name || '?', r)]);
-        lines.push([`<div style="border-top:1px solid #b9a36a;margin-top:2px;padding-top:2px;">${row('transparent', 'Total', { prod: P, cons: C, net: N }, true)}</div>`]);
-        return tip({ minWidth: 470, title: `${name} - ${rows.length} ${rows.length === 1 ? 'city' : 'cities'}`, tag: bold(`${sgn(N)}/h net`, netCol(N)), extraBars: [prodBar, useBar], chipLines: lines });
+        const tbl = tnt.tooltip.legendTable(['City', 'prod /h', 'used /h', 'net /h', 'net /24h'], [
+            ...rows.map(r => ({ sw: producers.includes(r) ? color(producers.indexOf(r)) : 'rgba(120,120,120,.35)', cells: cells({ ...r, label: r.c.name || '?' }) })),
+            { sw: 'transparent', total: true, cells: cells({ prod: P, cons: C, net: N, label: 'Total' }, true) }]);
+        return tip({ minWidth: 470, title: `${name} - ${rows.length} ${rows.length === 1 ? 'city' : 'cities'}`, tag: bold(`${sgn(N)}/h net`, netCol(N)), extraBars: [prodBar, useBar], chipLines: [[tbl]] });
     },
 
     // Tooltip of one resource number (one own city, one resource): stock against capacity as a bar, production, time to full.
