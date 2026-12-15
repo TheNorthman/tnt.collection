@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.28
+// @version      3.0.4-dev.30
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4418,7 +4418,7 @@
   }
   function segBar({ segs, label = "", right = "" }) {
     const total = segs.reduce((a, g) => a + (g.n > 0 ? g.n : 0), 0) || 1;
-    const parts = segs.filter((g) => g.n > 0).map((g) => `<span style="display:block;float:left;height:100%;width:${(g.n / total * 100).toFixed(2)}%;background:${g.strip ? "rgba(120,120,120,.55)" : g.color};${g.strip ? `box-shadow:inset 0 -4px 0 ${g.color};` : ""}"></span>`).join("");
+    const parts = segs.filter((g) => g.n > 0).map((g) => `<span title="${String(g.title || "").replace(/"/g, "&quot;")}" style="display:block;float:left;height:100%;width:${(g.n / total * 100).toFixed(2)}%;background:${g.strip ? "rgba(120,120,120,.55)" : g.color};${g.strip ? `box-shadow:inset 0 -4px 0 ${g.color};` : ""}"></span>`).join("");
     const text2 = `<span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 5px;font-size:10.5px;font-weight:bold;line-height:14px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">${label}</span><span style="float:right;">${right}</span></span>`;
     return `<div style="position:relative;height:15px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;">${parts}${text2}</div>`;
   }
@@ -4607,11 +4607,6 @@
         const have = Number.isFinite(mine.available) ? mine.available : 0;
         const pct2 = Math.min(100, Math.round(have / mine.required * 100));
         barSpec = { pct: pct2, kind: "info", label: `Pool for next level ${pct2}%`, right: `${fmt(have)} / ${fmt(mine.required)}` };
-        const given = (mine.players || []).filter((p) => p.own && Number.isFinite(p.donated));
-        lines.push([
-          chip({ label: "still needed", value: fmt(Math.max(0, mine.required - have)), kind: have >= mine.required ? "good" : void 0 }),
-          ...given.map((p) => chip({ label: `${p.name || "you"} donated in total (all towns)`, value: fmt(p.donated) }))
-        ]);
       }
       const extraBars = [], lowerBars = [];
       const ownRow = cur ? (mine.players || []).find((p) => p.own && p.town === city.name && Number.isFinite(p.workers)) : null;
@@ -4631,15 +4626,7 @@
         }));
       }
       if (cur) {
-        const bonus = (mine.bonuses || []).filter((b) => b.pct);
         const r2 = (v) => Math.round(v * 100) / 100;
-        if (Number.isFinite(mine.ratio)) {
-          const total2 = r2((mine.ratio - 1) * 100);
-          lines.push([
-            chip({ label: "bonus", value: `${total2 >= 0 ? "+" : ""}${total2}%`, kind: total2 > 0 ? "good" : total2 < 0 ? "bad" : void 0 }),
-            ...bonus.map((b) => chip({ label: b.label, value: `${b.pct > 0 ? "+" : ""}${r2(b.pct)}%` }))
-          ]);
-        }
         const donors = (mine.players || []).filter((p) => Number.isFinite(p.donated)).sort((a, b) => b.donated - a.donated);
         const total = donors.reduce((a, p) => a + p.donated, 0);
         const mineDon = donors.filter((p) => p.own).reduce((a, p) => a + p.donated, 0);
@@ -4648,7 +4635,7 @@
           const reds = ["#ea6b62", "#f2a09a"];
           const ordered = [...donors.filter((p) => p.own), ...donors.filter((p) => !p.own)];
           extraBars.push(segBar({
-            segs: ordered.map((p, i) => ({ n: p.donated, color: p.own ? "#7cc47c" : reds[(i - 1 + 2) % 2] })),
+            segs: ordered.map((p, i) => ({ n: p.donated, color: p.own ? "#7cc47c" : reds[(i - 1 + 2) % 2], title: `${p.name}: ${fmt(p.donated)}` })),
             label: `Donations: ${share}% of the island \xB7 #${rank} of ${donors.length}`,
             right: `${fmt(mineDon)} / ${fmt(total)}`
           }));
@@ -4657,9 +4644,9 @@
         if (parts.length) {
           const pal = ["#8fb8e0", "#e0b77a", "#a6d49a", "#d9a0c8", "#e6d27a", "#9ed0cf"];
           lowerBars.push(segBar({
-            segs: parts.map((b, i) => ({ n: b.pct, color: pal[i % pal.length] })),
-            label: "Bonus parts",
-            right: Number.isFinite(mine.ratio) ? `+${Math.round((mine.ratio - 1) * 1e4) / 100}%` : ""
+            segs: parts.map((b, i) => ({ n: b.pct, color: pal[i % pal.length], title: `${b.label} +${r2(b.pct)}%` })),
+            label: "Bonus",
+            right: Number.isFinite(mine.ratio) ? `+${r2((mine.ratio - 1) * 100)}%` : ""
           }));
         }
         if (Number.isFinite(mine.seenAt)) footer = `mine screen seen ${formatDuration((Date.now() - mine.seenAt) / 1e3)} ago`;

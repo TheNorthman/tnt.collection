@@ -143,10 +143,6 @@ tnt.tooltip = {
             const have = Number.isFinite(mine.available) ? mine.available : 0;
             const pct = Math.min(100, Math.round(have / mine.required * 100));
             barSpec = { pct, kind: 'info', label: `Pool for next level ${pct}%`, right: `${fmt(have)} / ${fmt(mine.required)}` };
-            // the players' own total (all levels so far) is a different number from the pool: show both, labelled
-            const given = (mine.players || []).filter(p => p.own && Number.isFinite(p.donated));
-            lines.push([chip({ label: 'still needed', value: fmt(Math.max(0, mine.required - have)), kind: have >= mine.required ? 'good' : undefined }),
-                ...given.map(p => chip({ label: `${p.name || 'you'} donated in total (all towns)`, value: fmt(p.donated) }))]);
         }
         const extraBars = [], lowerBars = [];
         // The mine's maximum belongs to the mine (shared by every town on the island). Workers and free citizens belong to this town:
@@ -174,13 +170,7 @@ tnt.tooltip = {
                 label: `Workers ${fmt(emp)} / max ${fmt(max)}`, right: `${fmt(free)} free${max > emp + free ? ` · ${fmt(max - emp - free)} short` : ''}` }));
         }
         if (cur) {
-            const bonus = (mine.bonuses || []).filter(b => b.pct);
             const r2 = (v) => Math.round(v * 100) / 100;
-            if (Number.isFinite(mine.ratio)) {
-                const total = r2((mine.ratio - 1) * 100);
-                lines.push([chip({ label: 'bonus', value: `${total >= 0 ? '+' : ''}${total}%`, kind: total > 0 ? 'good' : total < 0 ? 'bad' : undefined }),
-                    ...bonus.map(b => chip({ label: b.label, value: `${b.pct > 0 ? '+' : ''}${r2(b.pct)}%` }))]);
-            }
             // how our donations compare with the other players on the island (the table gives one total per player, all levels so far)
             const donors = (mine.players || []).filter(p => Number.isFinite(p.donated)).sort((a, b) => b.donated - a.donated);
             const total = donors.reduce((a, p) => a + p.donated, 0);
@@ -190,15 +180,15 @@ tnt.tooltip = {
                 const reds = ['#ea6b62', '#f2a09a'];
                 // our own donation first (green), then the other players, alternating two reds
                 const ordered = [...donors.filter(p => p.own), ...donors.filter(p => !p.own)];
-                extraBars.push(segBar({ segs: ordered.map((p, i) => ({ n: p.donated, color: p.own ? '#7cc47c' : reds[(i - 1 + 2) % 2] })),
+                extraBars.push(segBar({ segs: ordered.map((p, i) => ({ n: p.donated, color: p.own ? '#7cc47c' : reds[(i - 1 + 2) % 2], title: `${p.name}: ${fmt(p.donated)}` })),
                     label: `Donations: ${share}% of the island · #${rank} of ${donors.length}`, right: `${fmt(mineDon)} / ${fmt(total)}` }));
             }
             // the bonus parts side by side
             const parts = (mine.bonuses || []).filter(b => b.pct > 0);
             if (parts.length) {
                 const pal = ['#8fb8e0', '#e0b77a', '#a6d49a', '#d9a0c8', '#e6d27a', '#9ed0cf'];
-                lowerBars.push(segBar({ segs: parts.map((b, i) => ({ n: b.pct, color: pal[i % pal.length] })),
-                    label: 'Bonus parts', right: Number.isFinite(mine.ratio) ? `+${Math.round((mine.ratio - 1) * 10000) / 100}%` : '' }));
+                lowerBars.push(segBar({ segs: parts.map((b, i) => ({ n: b.pct, color: pal[i % pal.length], title: `${b.label} +${r2(b.pct)}%` })),
+                    label: 'Bonus' , right: Number.isFinite(mine.ratio) ? `+${r2((mine.ratio - 1) * 100)}%` : '' }));
             }
             if (Number.isFinite(mine.seenAt)) footer = `mine screen seen ${formatDuration((Date.now() - mine.seenAt) / 1000)} ago`
             if (!extraBars.length) footer += ` · workers bar needs: ${!sameCity ? 'the screen of this city' : missing.join(', ')}`;
