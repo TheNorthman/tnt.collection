@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.25
+// @version      3.0.4-dev.26
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4631,16 +4631,35 @@
         }));
       }
       if (cur) {
-        const own = (mine.players || []).filter((p) => p.own && Number.isFinite(p.workers));
-        if (own.length) lines.push(own.map((p) => chip({ label: p.town ? `${p.town} workers` : "workers", value: fmt(p.workers) })));
         const bonus = (mine.bonuses || []).filter((b) => b.pct);
         const r2 = (v) => Math.round(v * 100) / 100;
         if (Number.isFinite(mine.ratio)) {
-          const total = r2((mine.ratio - 1) * 100);
+          const total2 = r2((mine.ratio - 1) * 100);
           lines.push([
-            chip({ label: "bonus", value: `${total >= 0 ? "+" : ""}${total}%`, kind: total > 0 ? "good" : total < 0 ? "bad" : void 0 }),
+            chip({ label: "bonus", value: `${total2 >= 0 ? "+" : ""}${total2}%`, kind: total2 > 0 ? "good" : total2 < 0 ? "bad" : void 0 }),
             ...bonus.map((b) => chip({ label: b.label, value: `${b.pct > 0 ? "+" : ""}${r2(b.pct)}%` }))
           ]);
+        }
+        const donors = (mine.players || []).filter((p) => Number.isFinite(p.donated)).sort((a, b) => b.donated - a.donated);
+        const total = donors.reduce((a, p) => a + p.donated, 0);
+        const mineDon = donors.filter((p) => p.own).reduce((a, p) => a + p.donated, 0);
+        if (total > 0 && donors.some((p) => p.own)) {
+          const rank = donors.findIndex((p) => p.own) + 1, share = Math.round(mineDon / total * 100);
+          const grey = ["rgba(120,120,120,.55)", "rgba(120,120,120,.35)"];
+          extraBars.push(segBar({
+            segs: donors.map((p, i) => ({ n: p.donated, color: p.own ? "#7cc47c" : grey[i % 2] })),
+            label: `Donations: ${share}% of the island \xB7 #${rank} of ${donors.length}`,
+            right: `${fmt(mineDon)} / ${fmt(total)}`
+          }));
+        }
+        const parts = (mine.bonuses || []).filter((b) => b.pct > 0);
+        if (parts.length) {
+          const pal = ["#8fb8e0", "#e0b77a", "#a6d49a", "#d9a0c8", "#e6d27a", "#9ed0cf"];
+          extraBars.push(segBar({
+            segs: parts.map((b, i) => ({ n: b.pct, color: pal[i % pal.length] })),
+            label: `Bonus ${parts.map((b) => b.label).join(" + ")}`,
+            right: Number.isFinite(mine.ratio) ? `+${Math.round((mine.ratio - 1) * 1e4) / 100}%` : ""
+          }));
         }
         if (Number.isFinite(mine.seenAt)) footer = `mine screen seen ${formatDuration((Date.now() - mine.seenAt) / 1e3)} ago`;
         if (!extraBars.length) footer += ` \xB7 workers bar needs: ${!sameCity ? "the screen of this city" : missing.join(", ")}`;
