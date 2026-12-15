@@ -89,6 +89,16 @@ export function createObserver({ bus, now = () => Date.now() }) {
         applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
     }
 
+    // observeMineScreen: a mine dialog that was part of the page load (?view=island&dialog=resource|tradegood, what TNT's own mine
+    // click uses) never passes through the responder, so the hook reads it from the page and hands it over here with the island
+    // background of the same page.
+    function observeMineScreen(kind, html, template, background) {
+        const mine = parseMineView(kind, html, template);
+        if (!mine || !background || !isIslandBackground(background)) return false;
+        applyData({ headerRaw: null, backgroundRaw: background, view: null, viewRefreshed: false, mine, source: 'bootstrap' });
+        return true;
+    }
+
     // bootstrap(model): first-load read from ikariam.model, which never passes through the responder
     // backgroundData (optional): the page data of the island view, or of a city page when it names an own city (the header's
     // dropdown list must say ownCity); a foreign city page is ignored here.
@@ -210,7 +220,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
     }
 
     return {
-        observe, bootstrap,
+        observe, bootstrap, observeMineScreen,
         isReady: () => ready,
         cityData: (id) => (byCity[id] ? deepFreeze(clone(byCity[id])) : null),
         ownCityIds: () => Object.keys(byCity).map(Number),

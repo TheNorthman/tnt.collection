@@ -32,7 +32,7 @@ export function parseMineView(view, html, template) {
     for (const r of String(tpl.donationTableContainer || '').matchAll(/<tr class="([^"]*avatar[^"]*)">([\s\S]*?)<\/tr>/g)) {
         const cell = (c) => (new RegExp(`<td class="${c}[^"]*">([\\s\\S]*?)</td>`).exec(r[2]) || [])[1];
         players.push({
-            name: text((/<span class='avatarName'>([^<]*)<\/span>/.exec(r[2]) || [])[1]), town: text(cell('cityName')), level: firstInt(text(cell('cityLevel'))),
+            name: text((/<span class=['"]avatarName['"]>([^<]*)<\/span>/.exec(r[2]) || [])[1]), town: text(cell('cityName')), level: firstInt(text(cell('cityLevel'))),
             workers: firstInt(text(cell('cityWorkers'))), donated: firstInt(text(cell('ownerDonation'))), own: /\bown\b/.test(r[1])
         });
     }
@@ -42,7 +42,8 @@ export function parseMineView(view, html, template) {
         level, required, available,
         cityId: digits((/name="cityId" value="(\d+)"/.exec(html) || [])[1]),
         workers: num(tpl.valueWorkers), citizens: num(tpl.valueCitizens), income: num(tpl.valueWorkCosts),
-        ratio: num(cb.production_ratio), basic: num(tpl.js_resource_tooltip_basic_production?.text), total: num(tpl.js_resource_tooltip_total_production?.text),
+        // a screen read from the page (not a reply) has no slider data: production = workers x (1 + the added bonuses)
+        ratio: num(cb.production_ratio) ?? (bonuses.length ? 1 + bonuses.reduce((a, b) => a + b.pct, 0) / 100 : null), basic: num(tpl.js_resource_tooltip_basic_production?.text), total: num(tpl.js_resource_tooltip_total_production?.text),
         bonuses,
         motivationEnd: num(cd?.enddate),
         players

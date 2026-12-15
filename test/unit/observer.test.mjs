@@ -244,3 +244,29 @@ test('a mine view reply (resource/tradegood) puts the parsed mine screen on the 
   assert.equal(s.island.mine.required, 3220);
   assert.equal(s.island.mine.workers, 80);
 });
+
+// A mine dialog that came with the page load (?view=island&dialog=resource) never passes through the responder: the hook reads
+// it from the page. Fake document: players table with double quotes as the browser serialises it.
+test('readMineDialog stores the mine screen of a page-load dialog on the island', async () => {
+  const { readMineDialog } = await import('../../src/ikariam/hook-observe.js');
+  const dlg = `<div class="resUpgrade"><div class="center building_level"><p>Level:</p><p class="headline_huge bold">6</p></div>
+<h4 class="bold center">Required for next Level:</h4><ul class="resources"><li class="wood">4,550</li></ul>
+<h4 class="bold center">Available:</h4><ul class="resources"><li class="wood">0</li></ul></div>`;
+  const tbl = `<table class="breakdown_table"><tr><td>Cinetheatre: </td><td class="value">+ 10%</td></tr><tr><td>Gods (Pan):</td><td class="value">+ 11.00%</td></tr></table>`;
+  const players = `<table><tr class="alt own avatar"><td class="ownerName left"><span class="avatarName">Me</span></td><td class="cityName left">Bang Saen</td><td class="cityLevel">Level 8</td><td class="cityWorkers right">97 Workers</td><td class="ownerDonation">6,485 <img/></td></tr></table>`;
+  const el = (outer, extra = {}) => ({ outerHTML: outer, closest: () => ({ outerHTML: players }), ...extra });
+  const doc = {
+    querySelector: (q) => (q === 'tr.avatar' ? el('') : q === '.building_level' || q === 'table.breakdown_table' ? el('x') : null),
+    querySelectorAll: () => [el(dlg), el(tbl)],
+    getElementById: (id) => ({ textContent: { valueWorkers: '97', valueCitizens: '277', valueWorkCosts: '525' }[id] ?? null }) 
+  };
+  const { obs } = rig();
+  obs.observe(reply());
+  const isl = { id: 5691, type: 1, name: 'Samayos', islandId: 5691, cities: [{ id: 445, name: 'Far', ownerId: 3 }] };
+  assert.equal(readMineDialog(doc, '?view=island&dialog=resource&cityId=1', obs, isl), true);
+  const m = obs.snapshot().island.mine;
+  assert.equal(m.kind, 'wood'); assert.equal(m.level, 6); assert.equal(m.required, 4550); assert.equal(m.available, 0);
+  assert.equal(m.workers, 97); assert.equal(m.ratio, 1.21);
+  assert.deepEqual(m.players.map(p => [p.town, p.workers, p.donated, p.own]), [['Bang Saen', 97, 6485, true]]);
+  assert.equal(readMineDialog(doc, '?view=island', obs, isl), false);   // no dialog in the URL: nothing to read
+});
