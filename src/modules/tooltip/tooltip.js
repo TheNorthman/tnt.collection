@@ -159,12 +159,15 @@ tnt.tooltip = {
             // all inhabitants that can work: employed here (green at the mine's maximum, red below it), open places up to the maximum
             // that free citizens could fill (yellow), the other free citizens (grey)
             const emp = workersHere, free = freeHere;
-            // The mine's capacity. The slider maximum is lower than it when people are short (203 inhabitants -> 203) and higher when the
-            // account may overload the mine (990 capacity, slider 1,485 = x1.5, the extra workers work at a reduced rate). A player with
-            // more workers on the island proves the capacity, so: the players' maximum, unless the slider is clearly an overload value.
-            const playersMax = Math.max(0, ...(mine.players || []).map(p => (Number.isFinite(p.workers) ? Math.ceil(p.workers) : 0)));
+            // The mine's capacity. The slider maximum is lower than it when people are short (203 inhabitants -> 203). With overload allowed
+            // it is 1.5 x the capacity (Pak Chong saw mill: slider 1,498, capacity 999) and other players may run 1,498 workers there, so the
+            // players' maximum is no proof of capacity. Overload shows when slider / 1.5 equals what players on the island work; else the
+            // larger of the slider and the players' maximum.
+            const counts = (mine.players || []).map(p => (Number.isFinite(p.workers) ? Math.round(p.workers) : 0));
+            const playersMax = Math.max(0, ...counts);
             const slider = mine.maxWorkers;
-            const max = playersMax > 0 && slider >= playersMax * 1.4 ? playersMax : Math.max(slider, playersMax);
+            const base = Math.round(slider / 1.5);
+            const max = Number.isFinite(slider) && counts.some(c => c > 0 && Math.abs(c - base) <= 1) ? base : Math.max(slider, playersMax);
             const open = Math.max(0, Math.min(free, max - emp));
             // the bar is the whole mine (max places), or all our people when there are more than places (the surplus is grey). Employed: green when the mine is full, yellow when all our people work (none free),
             // red when free people are left; the free people that could fill places are yellow; the places nobody can fill are grey.
