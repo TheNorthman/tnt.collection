@@ -146,7 +146,7 @@ tnt.tooltip = {
             // the players' own total (all levels so far) is a different number from the pool: show both, labelled
             const given = (mine.players || []).filter(p => p.own && Number.isFinite(p.donated));
             lines.push([chip({ label: 'still needed', value: fmt(Math.max(0, mine.required - have)), kind: have >= mine.required ? 'good' : undefined }),
-                ...given.map(p => chip({ label: `${p.town || 'you'} donated in total`, value: fmt(p.donated) }))]);
+                ...given.map(p => chip({ label: `${p.name || 'you'} donated in total (all towns)`, value: fmt(p.donated) }))]);
         }
         if (cur) {
             const own = (mine.players || []).filter(p => p.own && Number.isFinite(p.workers));
