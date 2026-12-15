@@ -96,19 +96,22 @@ tnt.tooltip = {
     resourceTip(city, key, cityName, resName) {
         const f = resourceFacts(city, key);
         const pct = f.stock !== null && f.capacity ? Math.round(f.stock / f.capacity * 100) : null;
+        // production is the figure that matters most: its own line above the bar
+        const top = [];
         const lines = [[]];
-        if (f.perHour === null) lines[0].push(chip({ value: 'production not seen yet', kind: 'est' }));
-        else if (!f.produced) lines[0].push(chip({ value: 'not produced here' }));
+        if (f.perHour === null) top.push(chip({ value: 'production not seen yet', kind: 'est' }));
+        else if (!f.produced) top.push(chip({ value: 'not produced here' }));
         else {
-            lines[0].push(chip({ label: 'prod', value: `+${fmt(f.perHour)}`, unit: '/h' }), chip({ label: '24h', value: fmt(f.per24h) }));
+            top.push(chip({ label: 'prod', value: `+${fmt(f.perHour)}`, unit: '/h' }), chip({ label: '24h', value: fmt(f.per24h) }));
             if (f.secondsToFull !== null) lines[0].push(f.secondsToFull <= 0 ? chip({ label: 'storage', value: 'full', kind: 'bad' }) : chip({ label: 'full in', value: `~${formatDuration(f.secondsToFull)}`, kind: 'est' }));
         }
-        if (f.wineSpending) lines.push([chip({ label: 'wine used', value: `-${fmt(f.wineSpending)}`, unit: '/h', kind: 'bad' })]);
+        if (f.wineSpending) lines[0].push(chip({ label: 'wine used', value: `-${fmt(f.wineSpending)}`, unit: '/h', kind: 'bad' }));
         // an estimate that differs from the stock under the cursor is worth a chip
-        if (f.estimate !== null && f.seenAgo > 120) lines.push([chip({ label: 'now', value: `~${fmt(Math.round(f.estimate))}`, kind: 'est' })]);
+        if (f.estimate !== null && f.seenAgo > 120) lines[0].push(chip({ label: 'now', value: `~${fmt(Math.round(f.estimate))}`, kind: 'est' }));
         return tip({
             title: `${resName} · ${cityName}`,
             tag: f.stock !== null && pct === null ? fmt(f.stock) : '',
+            topLines: [top],
             bar: pct !== null ? { pct: Math.max(pct, 0), kind: storageKind(pct), label: `Warehouse ${pct}% full`, right: `${fmt(f.stock)} / ${fmt(f.capacity)}` } : null,
             chipLines: lines,
             footer: f.seenAgo !== null ? `seen ${formatDuration(f.seenAgo)} ago` : ''

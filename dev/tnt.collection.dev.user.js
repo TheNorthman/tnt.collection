@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.9
+// @version      3.0.4-dev.10
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4386,11 +4386,12 @@
     return `<div style="position:relative;height:${thin ? 7 : 15}px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;"><span style="position:absolute;left:0;top:0;bottom:0;width:${p}%;background:${fill};"></span>${text2}</div>`;
   }
   var esc = (s) => String(s ?? "");
-  function tip({ title, tag, tagKind, bar: b, chipLines = [], notes = [], footer } = {}) {
+  function tip({ title, tag, tagKind, topLines = [], bar: b, chipLines = [], notes = [], footer } = {}) {
     const head = `<div style="display:block;overflow:hidden;padding:3px 8px;background:rgba(120,90,30,.14);border-bottom:1px solid ${C.line};white-space:nowrap;"><b style="color:#000 !important;">${esc(title)}</b>${tag !== void 0 && tag !== null && tag !== "" ? `<span style="float:right;margin-left:14px;font-size:11px;color:${KIND_COLOR[tagKind] || C.mute};${tagKind ? "font-weight:bold;" : ""}">${tag}</span>` : ""}</div>`;
-    const lines = chipLines.map((l) => l.filter(Boolean).join("")).filter(Boolean).map((l) => `<div style="font-size:12px;">${l}</div>`).join("");
+    const toLines = (ls) => ls.map((l) => l.filter(Boolean).join("")).filter(Boolean).map((l) => `<div style="font-size:12px;">${l}</div>`).join("");
+    const top = toLines(topLines), lines = toLines(chipLines);
     const nts = notes.filter(Boolean).map((n) => `<div style="font-size:10.5px;color:${C.mute};white-space:normal;max-width:300px;">${n}</div>`).join("");
-    const body = (b ? bar(b) : "") + lines + nts;
+    const body = top + (b ? bar(b) : "") + lines + nts;
     const foot = footer ? `<div style="padding:0 8px 3px;font-size:10px;color:${C.mute};">${footer}</div>` : "";
     return `<div class="tnt_tip_wide" style="min-width:230px;font-size:12px;line-height:1.35;">${head}<div style="padding:4px 8px 1px;">${body}</div>${foot}</div>`;
   }
@@ -4527,18 +4528,20 @@
     resourceTip(city, key, cityName, resName) {
       const f = resourceFacts(city, key);
       const pct2 = f.stock !== null && f.capacity ? Math.round(f.stock / f.capacity * 100) : null;
+      const top = [];
       const lines = [[]];
-      if (f.perHour === null) lines[0].push(chip({ value: "production not seen yet", kind: "est" }));
-      else if (!f.produced) lines[0].push(chip({ value: "not produced here" }));
+      if (f.perHour === null) top.push(chip({ value: "production not seen yet", kind: "est" }));
+      else if (!f.produced) top.push(chip({ value: "not produced here" }));
       else {
-        lines[0].push(chip({ label: "prod", value: `+${fmt(f.perHour)}`, unit: "/h" }), chip({ label: "24h", value: fmt(f.per24h) }));
+        top.push(chip({ label: "prod", value: `+${fmt(f.perHour)}`, unit: "/h" }), chip({ label: "24h", value: fmt(f.per24h) }));
         if (f.secondsToFull !== null) lines[0].push(f.secondsToFull <= 0 ? chip({ label: "storage", value: "full", kind: "bad" }) : chip({ label: "full in", value: `~${formatDuration(f.secondsToFull)}`, kind: "est" }));
       }
-      if (f.wineSpending) lines.push([chip({ label: "wine used", value: `-${fmt(f.wineSpending)}`, unit: "/h", kind: "bad" })]);
-      if (f.estimate !== null && f.seenAgo > 120) lines.push([chip({ label: "now", value: `~${fmt(Math.round(f.estimate))}`, kind: "est" })]);
+      if (f.wineSpending) lines[0].push(chip({ label: "wine used", value: `-${fmt(f.wineSpending)}`, unit: "/h", kind: "bad" }));
+      if (f.estimate !== null && f.seenAgo > 120) lines[0].push(chip({ label: "now", value: `~${fmt(Math.round(f.estimate))}`, kind: "est" }));
       return tip({
         title: `${resName} \xB7 ${cityName}`,
         tag: f.stock !== null && pct2 === null ? fmt(f.stock) : "",
+        topLines: [top],
         bar: pct2 !== null ? { pct: Math.max(pct2, 0), kind: storageKind(pct2), label: `Warehouse ${pct2}% full`, right: `${fmt(f.stock)} / ${fmt(f.capacity)}` } : null,
         chipLines: lines,
         footer: f.seenAgo !== null ? `seen ${formatDuration(f.seenAgo)} ago` : ""

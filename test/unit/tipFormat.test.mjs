@@ -20,3 +20,8 @@ test('colour kinds', () => {
     assert.equal(storageKind(95), 'bad'); assert.equal(storageKind(75), 'warn'); assert.equal(storageKind(10), 'ok');
     assert.equal(fmt(4646), '4,646');
 });
+
+test('topLines come before the bar', () => {
+    const h = tip({ title: 'x', topLines: [[chip({ value: 'PROD' })]], bar: { pct: 5, label: 'BAR' }, chipLines: [[chip({ value: 'LOW' })]] });
+    assert.ok(h.indexOf('PROD') < h.indexOf('BAR') && h.indexOf('BAR') < h.indexOf('LOW'));
+});
