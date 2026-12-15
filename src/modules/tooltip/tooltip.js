@@ -152,8 +152,11 @@ tnt.tooltip = {
         // The mine's maximum belongs to the mine (shared by every town on the island). Workers and free citizens belong to this town:
         // its own row of the donation table and the live citizens of the city record (the screen may have been opened from another town).
         const ownRow = cur ? (mine.players || []).find(p => p.own && p.town === city.name && Number.isFinite(p.workers)) : null;
-        const workersHere = ownRow ? ownRow.workers : (cur && String(mine.cityId) === String(cityId) ? mine.workers : null);
-        const freeHere = Number.isFinite(Number(city.citizens)) && city.citizens !== null ? Number(city.citizens) : null;
+        // the screen's own figure (valueWorkers) when it was opened for this town, else this town's row of the donation table
+        const rawWorkers = cur && String(mine.cityId) === String(cityId) && Number.isFinite(mine.workers) ? mine.workers : (ownRow ? ownRow.workers : null);
+        const workersHere = Number.isFinite(rawWorkers) ? Math.round(rawWorkers) : null;
+        // the game keeps fractions of citizens (277.169) and shows the whole number
+        const freeHere = Number.isFinite(Number(city.citizens)) && city.citizens !== null ? Math.floor(Number(city.citizens)) : null;
         const missing = cur ? [['workers', workersHere], ['free citizens', freeHere], ['max workers', mine.maxWorkers]].filter(([, v]) => !Number.isFinite(v)).map(([n]) => n) : [];
         const sameCity = true;
         if (cur && sameCity && !missing.length) {
