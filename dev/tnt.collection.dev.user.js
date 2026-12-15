@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.10
+// @version      3.0.4-dev.13
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1345,6 +1345,15 @@
       required,
       available,
       cityId: digits2((/name="cityId" value="(\d+)"/.exec(html) || [])[1]),
+      // the most workers this mine takes at its level = the slider's top end (field names assumed, first one present wins)
+      maxWorkers: (() => {
+        const sl = tpl.js_ResourceSlider?.slider || {};
+        for (const k of ["max_value", "maxValue", "upper_limit", "max"]) {
+          const v = num4(sl[k]);
+          if (v !== null && v > 0) return v;
+        }
+        return null;
+      })(),
       workers: num4(tpl.valueWorkers),
       citizens: num4(tpl.valueCitizens),
       income: num4(tpl.valueWorkCosts),
@@ -4385,13 +4394,19 @@
     const text2 = thin ? "" : `<span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 5px;font-size:10.5px;font-weight:bold;line-height:${thin ? 7 : 14}px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">${label}</span><span style="float:right;">${right}</span></span>`;
     return `<div style="position:relative;height:${thin ? 7 : 15}px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;"><span style="position:absolute;left:0;top:0;bottom:0;width:${p}%;background:${fill};"></span>${text2}</div>`;
   }
+  function segBar({ segs, label = "", right = "" }) {
+    const total = segs.reduce((a, g) => a + (g.n > 0 ? g.n : 0), 0) || 1;
+    const parts = segs.filter((g) => g.n > 0).map((g) => `<span style="display:block;float:left;height:100%;width:${(g.n / total * 100).toFixed(2)}%;background:${g.color};"></span>`).join("");
+    const text2 = `<span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 5px;font-size:10.5px;font-weight:bold;line-height:14px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">${label}</span><span style="float:right;">${right}</span></span>`;
+    return `<div style="position:relative;height:15px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;">${parts}${text2}</div>`;
+  }
   var esc = (s) => String(s ?? "");
-  function tip({ title, tag, tagKind, topLines = [], bar: b, chipLines = [], notes = [], footer } = {}) {
+  function tip({ title, tag, tagKind, topLines = [], bar: b, extraBars = [], chipLines = [], notes = [], footer } = {}) {
     const head = `<div style="display:block;overflow:hidden;padding:3px 8px;background:rgba(120,90,30,.14);border-bottom:1px solid ${C.line};white-space:nowrap;"><b style="color:#000 !important;">${esc(title)}</b>${tag !== void 0 && tag !== null && tag !== "" ? `<span style="float:right;margin-left:14px;font-size:11px;color:${KIND_COLOR[tagKind] || C.mute};${tagKind ? "font-weight:bold;" : ""}">${tag}</span>` : ""}</div>`;
     const toLines = (ls) => ls.map((l) => l.filter(Boolean).join("")).filter(Boolean).map((l) => `<div style="font-size:12px;">${l}</div>`).join("");
     const top = toLines(topLines), lines = toLines(chipLines);
     const nts = notes.filter(Boolean).map((n) => `<div style="font-size:10.5px;color:${C.mute};white-space:normal;max-width:300px;">${n}</div>`).join("");
-    const body = top + (b ? bar(b) : "") + lines + nts;
+    const body = top + (b ? bar(b) : "") + extraBars.join("") + lines + nts;
     const foot = footer ? `<div style="padding:0 8px 3px;font-size:10px;color:${C.mute};">${footer}</div>` : "";
     return `<div class="tnt_tip_wide" style="min-width:230px;font-size:12px;line-height:1.35;">${head}<div style="padding:4px 8px 1px;">${body}</div>${foot}</div>`;
   }
@@ -4573,8 +4588,18 @@
         const given = (mine.players || []).filter((p) => p.own && Number.isFinite(p.donated));
         lines.push([
           chip({ label: "still needed", value: fmt(Math.max(0, mine.required - have)), kind: have >= mine.required ? "good" : void 0 }),
-          ...given.map((p) => chip({ label: `${p.town || "you"} donated in total`, value: fmt(p.donated) }))
+          ...given.map((p) => chip({ label: `${p.name || "you"} donated in total (all towns)`, value: fmt(p.donated) }))
         ]);
+      }
+      const extraBars = [];
+      if (cur && String(mine.cityId) === String(cityId) && [mine.workers, mine.citizens, mine.maxWorkers].every(Number.isFinite)) {
+        const emp = mine.workers, free = mine.citizens, max = mine.maxWorkers;
+        const open = Math.max(0, Math.min(free, max - emp));
+        extraBars.push(segBar({
+          segs: [{ n: emp, color: emp >= max ? "#2f7d32" : "#b3261e" }, { n: open, color: "#d8a800" }, { n: free - open, color: "transparent" }],
+          label: `Workers ${fmt(emp)} / max ${fmt(max)}`,
+          right: `${fmt(free)} free`
+        }));
       }
       if (cur) {
         const own = (mine.players || []).filter((p) => p.own && Number.isFinite(p.workers));
@@ -4605,6 +4630,7 @@
           title: `${names[resKey] || (wood ? "Saw mill" : "Luxury mine")} \xB7 ${lvlKnown ? `Lv ${level}` : "level ?"}`,
           tag: `${isl.name || "?"} ${city.cityIslandCoords ? city.cityIslandCoords.trim() : ""}`,
           bar: barSpec,
+          extraBars,
           chipLines: lines,
           footer
         })
