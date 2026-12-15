@@ -159,11 +159,13 @@ tnt.tooltip = {
         if (cur && sameCity && !missing.length) {
             // all inhabitants that can work: employed here (green at the mine's maximum, red below it), open places up to the maximum
             // that free citizens could fill (yellow), the other free citizens (grey)
-            const emp = workersHere, free = freeHere, max = mine.maxWorkers;
+            // the slider maximum is capped by the people available (203 inhabitants -> 203), so it can be lower than what the mine takes;
+            // a player on the island with more workers proves the mine takes at least that many
+            const emp = workersHere, free = freeHere, max = Math.max(mine.maxWorkers, ...(mine.players || []).map(p => (Number.isFinite(p.workers) ? p.workers : 0)));
             const open = Math.max(0, Math.min(free, max - emp));
             // free citizens stay grey (kept free by choice); the places a free citizen could still fill up to the maximum get a yellow strip
             extraBars.push(segBar({ segs: [{ n: emp, color: emp >= max ? '#2f7d32' : '#b3261e' }, { n: open, color: '#d8a800', strip: true }, { n: free - open, color: 'rgba(120,120,120,.55)' }],
-                label: `Workers ${fmt(emp)} / max ${fmt(max)}`, right: `${fmt(free)} free` }));
+                label: `Workers ${fmt(emp)} / max ${fmt(max)}`, right: `${fmt(free)} free${max > emp + free ? ` · ${fmt(max - emp - free)} short` : ''}` }));
         }
         if (cur) {
             const own = (mine.players || []).filter(p => p.own && Number.isFinite(p.workers));
