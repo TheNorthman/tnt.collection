@@ -1,5 +1,25 @@
 # Changelog - All notable changes to TNT Collection will be documented in this file.
 
+## [Unreleased] - dev builds 3.0.4-dev.1 to dev.38
+
+### Added
+- Mine tooltip bars: Workers (capacity allows for the game's overload and for people-capped sliders, fractional workers count as full within 1), Donations (own total green, other players alternating reds, share and rank), Pool for next level, and Bonus (parts side by side, percentages rounded to 2 decimals). Segment details on hover.
+- A mine dialog opened by TNT's own click or by a page reload is now recorded (it arrives with the page, not as a reply). The town id 0 in that HTML is replaced by the id from the URL; screens of several own towns on one island are merged.
+- Resource tooltip: production on its own line above a storage bar with the figures inside.
+
+### Changed
+- All tooltips share one compact layout (header band, bar with text, chips, grey footer); building tooltips use the wide box so the header is not cut.
+- Army and Navy header icons use the colorful row of the game's sprite strips.
+- Max level of a building is per building: a Buildings cell is green only when every building of that type has reached it (before: the level sum). The editor shows the current per-building max.
+
+### Fixed
+- City order no longer reorders the mine donation table (own towns were pushed above the player row).
+- Max level edit: the merged Palace / Governor's Residence column kept resetting itself, so a new max never took effect.
+- The donated total is labelled with the player, not a town (the game gives one figure per player).
+
+### Documentation
+- game-mechanics.md: mine page-load route, town id 0, per-island merge, capacity and overload rule (marked fitted), tooltip layout; features.md and developer-readme.md brought up to date.
+
 ## [3.0.4] - 2026-12-14
 
 ### Changed
