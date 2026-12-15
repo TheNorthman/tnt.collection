@@ -38,6 +38,8 @@ export function readMineDialog(doc, search, observer, background) {
     const txt = (id) => doc.getElementById(id)?.textContent?.trim() ?? null;
     const template = { valueWorkers: txt('valueWorkers'), valueCitizens: txt('valueCitizens'), valueWorkCosts: txt('valueWorkCosts'),
         js_resource_tooltip_basic_production: { text: txt('js_resource_tooltip_basic_production') }, js_resource_tooltip_total_production: { text: txt('js_resource_tooltip_total_production') },
+        // the slider object of the mine: maxValue = the most workers this mine takes at its level (ikariam.controller.sliders['slider_<mineId>'])
+        js_ResourceSlider: { slider: { max_value: (() => { try { const sl = Object.entries(ikariam.controller.sliders || {}).find(([k]) => /^slider_/.test(k)); return sl ? sl[1].maxValue : null; } catch { return null; } })() } },
         donationTableContainer: doc.querySelector('tr.avatar')?.closest('table')?.outerHTML || '' };
     return observer.observeMineScreen(kind, html, template, background);
 }
