@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.26
+// @version      3.0.4-dev.27
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4645,9 +4645,10 @@
         const mineDon = donors.filter((p) => p.own).reduce((a, p) => a + p.donated, 0);
         if (total > 0 && donors.some((p) => p.own)) {
           const rank = donors.findIndex((p) => p.own) + 1, share = Math.round(mineDon / total * 100);
-          const grey = ["rgba(120,120,120,.55)", "rgba(120,120,120,.35)"];
+          const reds = ["#ea6b62", "#f2a09a"];
+          const ordered = [...donors.filter((p) => p.own), ...donors.filter((p) => !p.own)];
           extraBars.push(segBar({
-            segs: donors.map((p, i) => ({ n: p.donated, color: p.own ? "#7cc47c" : grey[i % 2] })),
+            segs: ordered.map((p, i) => ({ n: p.donated, color: p.own ? "#7cc47c" : reds[(i - 1 + 2) % 2] })),
             label: `Donations: ${share}% of the island \xB7 #${rank} of ${donors.length}`,
             right: `${fmt(mineDon)} / ${fmt(total)}`
           }));
@@ -4657,7 +4658,7 @@
           const pal = ["#8fb8e0", "#e0b77a", "#a6d49a", "#d9a0c8", "#e6d27a", "#9ed0cf"];
           extraBars.push(segBar({
             segs: parts.map((b, i) => ({ n: b.pct, color: pal[i % pal.length] })),
-            label: `Bonus ${parts.map((b) => b.label).join(" + ")}`,
+            label: "Bonus parts",
             right: Number.isFinite(mine.ratio) ? `+${Math.round((mine.ratio - 1) * 1e4) / 100}%` : ""
           }));
         }
