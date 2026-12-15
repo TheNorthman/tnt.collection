@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.20
+// @version      3.0.4-dev.21
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1344,7 +1344,7 @@
       level,
       required,
       available,
-      cityId: digits2((/name="cityId" value="(\d+)"/.exec(html) || [])[1]),
+      cityId: digits2((/name="cityId" value="(\d+)"/.exec(html) || [])[1]) ?? digits2(tpl.cityIdFromUrl),
       // the most workers this mine takes at its level = the slider's top end (field names assumed, first one present wins)
       maxWorkers: (() => {
         const sl = tpl.js_ResourceSlider?.slider || {};
@@ -1706,6 +1706,7 @@
     const html = doc.body ? doc.body.innerHTML : [...doc.querySelectorAll(".resUpgrade, .building_level, table.breakdown_table, form")].map((e) => e.outerHTML).join("\n");
     const txt = (id) => doc.getElementById(id)?.textContent?.trim() ?? null;
     const template2 = {
+      cityIdFromUrl: (/[?&]cityId=(\d+)/.exec(search || "") || [])[1] ?? null,
       valueWorkers: txt("valueWorkers"),
       valueCitizens: txt("valueCitizens"),
       valueWorkCosts: txt("valueWorkCosts"),

@@ -57,3 +57,8 @@ test('mine view: maxWorkers comes from the slider max_value', async () => {
     const r = parseMineView('tradegood', html, { js_ResourceSlider: { slider: { max_value: 110 } } });
     assert.equal(r.maxWorkers, 110);
 });
+
+test('mine view: cityId falls back to the page URL when the HTML has none', () => {
+    const html = '<div class="center building_level"><p class="headline_huge bold">4</p></div>';
+    assert.equal(parseMineView('tradegood', html, { cityIdFromUrl: '628' }).cityId, 628);
+});
