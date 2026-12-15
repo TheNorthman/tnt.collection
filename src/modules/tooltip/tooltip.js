@@ -149,7 +149,9 @@ tnt.tooltip = {
                 ...given.map(p => chip({ label: `${p.name || 'you'} donated in total (all towns)`, value: fmt(p.donated) }))]);
         }
         const extraBars = [];
-        if (cur && String(mine.cityId) === String(cityId) && [mine.workers, mine.citizens, mine.maxWorkers].every(Number.isFinite)) {
+        const sameCity = mine && (mine.cityId == null || String(mine.cityId) === String(cityId));
+        const missing = cur ? [['workers', mine.workers], ['free citizens', mine.citizens], ['max workers', mine.maxWorkers]].filter(([, v]) => !Number.isFinite(v)).map(([n]) => n) : [];
+        if (cur && sameCity && !missing.length) {
             // all inhabitants that can work: employed here (green at the mine's maximum, red below it), open places up to the maximum
             // that free citizens could fill (yellow), the other free citizens (grey)
             const emp = mine.workers, free = mine.citizens, max = mine.maxWorkers;
@@ -167,7 +169,8 @@ tnt.tooltip = {
                 lines.push([chip({ label: 'bonus', value: `${total >= 0 ? '+' : ''}${total}%`, kind: total > 0 ? 'good' : total < 0 ? 'bad' : undefined }),
                     ...bonus.map(b => chip({ label: b.label, value: `${b.pct > 0 ? '+' : ''}${r2(b.pct)}%` }))]);
             }
-            if (Number.isFinite(mine.seenAt)) footer = `mine screen seen ${formatDuration((Date.now() - mine.seenAt) / 1000)} ago`;
+            if (Number.isFinite(mine.seenAt)) footer = `mine screen seen ${formatDuration((Date.now() - mine.seenAt) / 1000)} ago`
+            if (!extraBars.length) footer += ` · workers bar needs: ${!sameCity ? 'the screen of this city' : missing.join(', ')}`;
         } else if (lvlKnown) footer = 'mine screen not seen at this level yet';
         // what the player's own cities on this island make from this mine
         if (resKey) {

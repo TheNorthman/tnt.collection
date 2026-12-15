@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.14
+// @version      3.0.4-dev.15
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4601,7 +4601,9 @@
         ]);
       }
       const extraBars = [];
-      if (cur && String(mine.cityId) === String(cityId) && [mine.workers, mine.citizens, mine.maxWorkers].every(Number.isFinite)) {
+      const sameCity = mine && (mine.cityId == null || String(mine.cityId) === String(cityId));
+      const missing = cur ? [["workers", mine.workers], ["free citizens", mine.citizens], ["max workers", mine.maxWorkers]].filter(([, v]) => !Number.isFinite(v)).map(([n]) => n) : [];
+      if (cur && sameCity && !missing.length) {
         const emp = mine.workers, free = mine.citizens, max = mine.maxWorkers;
         const open = Math.max(0, Math.min(free, max - emp));
         extraBars.push(segBar({
@@ -4623,6 +4625,7 @@
           ]);
         }
         if (Number.isFinite(mine.seenAt)) footer = `mine screen seen ${formatDuration((Date.now() - mine.seenAt) / 1e3)} ago`;
+        if (!extraBars.length) footer += ` \xB7 workers bar needs: ${!sameCity ? "the screen of this city" : missing.join(", ")}`;
       } else if (lvlKnown) footer = "mine screen not seen at this level yet";
       if (resKey) {
         const key = `${(/(\d+)\s*:\s*(\d+)/.exec(city.cityIslandCoords || "") || []).slice(1).join(":")}`;
