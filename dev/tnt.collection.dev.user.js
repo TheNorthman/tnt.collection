@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.6
+// @version      3.1.1-dev.7
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4606,8 +4606,8 @@
       const prodBar = segBar({ segs: producers.map((r, i) => ({ n: r.prod, color: color(i), title: `${r.c.name}: ${fmt(r.prod)}/h` })), label: "Production", right: `+${fmt(P)}/h` });
       const useBar = segBar({
         segs: C2 >= P ? [{ n: 1, color: "#ea6b62", title: "consumption" }] : [{ n: C2, color: "#ea6b62", title: `consumed ${fmt(C2)}/h` }, { n: P - C2, color: "#7cc47c", title: `left ${fmt(P - C2)}/h` }],
-        label: `Consumption ${P ? Math.round(C2 / P * 100) : 100}% of production`,
-        right: `-${fmt(C2)}/h`
+        label: `Used -${fmt(C2)}/h`,
+        right: `Net ${sgn(N)}/h`
       });
       const tbl = tnt.tooltip.legendTable(["City", "prod /h", "used /h", "net /h", "net /24h"], [
         ...rows.map((r) => ({ sw: producers.includes(r) ? color(producers.indexOf(r)) : "rgba(120,120,120,.35)", cells: cells({ ...r, label: r.c.name || "?" }) })),

@@ -121,7 +121,7 @@ tnt.tooltip = {
         const cells = (r, strong) => [strong ? bold(r.label) : r.label, r.prod ? bold('+' + fmt(r.prod)) : u('-'), r.cons ? bold('-' + fmt(r.cons), TIP_COLORS.red) : u('0'), bold(sgn(r.net), netCol(r.net)), bold(sgn(r.net * 24), netCol(r.net))];
         const prodBar = segBar({ segs: producers.map((r, i) => ({ n: r.prod, color: color(i), title: `${r.c.name}: ${fmt(r.prod)}/h` })), label: 'Production', right: `+${fmt(P)}/h` });
         const useBar = segBar({ segs: C >= P ? [{ n: 1, color: '#ea6b62', title: 'consumption' }] : [{ n: C, color: '#ea6b62', title: `consumed ${fmt(C)}/h` }, { n: P - C, color: '#7cc47c', title: `left ${fmt(P - C)}/h` }],
-            label: `Consumption ${P ? Math.round(C / P * 100) : 100}% of production`, right: `-${fmt(C)}/h` });
+            label: `Used -${fmt(C)}/h`, right: `Net ${sgn(N)}/h` });
         const tbl = tnt.tooltip.legendTable(['City', 'prod /h', 'used /h', 'net /h', 'net /24h'], [
             ...rows.map(r => ({ sw: producers.includes(r) ? color(producers.indexOf(r)) : 'rgba(120,120,120,.35)', cells: cells({ ...r, label: r.c.name || '?' }) })),
             { sw: 'transparent', total: true, cells: cells({ prod: P, cons: C, net: N, label: 'Total' }, true) }]);
