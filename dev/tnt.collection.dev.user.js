@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.4
+// @version      3.0.4-dev.5
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1306,7 +1306,7 @@
   var text = (s) => String(s ?? "").replace(/<[^>]*>/g, "").replace(/&bull;|&nbsp;/g, " ").replace(/\s+/g, " ").trim();
   var signed = (s) => {
     const m = /([+-])?\s*(\d+(?:\.\d+)?)\s*%/.exec(String(s ?? ""));
-    return m ? (m[1] === "-" ? -1 : 1) * Number(m[2]) + 0 : null;
+    return m ? (m[1] === "-" ? -1 : 1) * Math.round(Number(m[2]) * 100) / 100 + 0 : null;
   };
   function parseMineView(view, html, template2) {
     if (view !== "resource" && view !== "tradegood" || typeof html !== "string") return null;
@@ -4541,7 +4541,7 @@
         const own = (mine.players || []).filter((p) => p.own && Number.isFinite(p.workers));
         if (own.length) out += `Workers: ${own.map((p) => `${p.town} ${B(num4(p.workers))}`).join(", ")}<br>`;
         const bonus = (mine.bonuses || []).filter((b) => b.pct);
-        if (Number.isFinite(mine.ratio)) out += `Production bonus: ${B((mine.ratio >= 1 ? "+" : "") + Math.round((mine.ratio - 1) * 100) + "%")}${bonus.length ? " (" + bonus.map((b) => `${b.label} ${B((b.pct > 0 ? "+" : "") + b.pct + "%")}`).join(", ") + ")" : ""}<br>`;
+        if (Number.isFinite(mine.ratio)) out += `Production bonus: ${B((mine.ratio >= 1 ? "+" : "") + Math.round((mine.ratio - 1) * 100) + "%")}${bonus.length ? " (" + bonus.map((b) => `${b.label} ${B((b.pct > 0 ? "+" : "") + Math.round(b.pct * 100) / 100 + "%")}`).join(", ") + ")" : ""}<br>`;
         if (Number.isFinite(mine.seenAt)) out += `<span style="font-size:10px;color:#666;">Mine screen seen ${formatDuration((Date.now() - mine.seenAt) / 1e3)} ago</span><br>`;
       }
       if (resKey) {

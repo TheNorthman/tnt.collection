@@ -45,3 +45,8 @@ test('parseMineView: other views and bad input give null; tradegood view is kind
     assert.equal(parseMineView('resource', null, tpl), null);
     assert.equal(parseMineView('tradegood', html, {}).kind, 'tradegood');
 });
+
+test('bonus percentages are rounded to 2 decimals (the game sends 14.000000000000002)', () => {
+    const h = html.replace('+ 10%', '+ 14.000000000000002%');
+    assert.equal(parseMineView('resource', h, tpl).bonuses[0].pct, 14);
+});

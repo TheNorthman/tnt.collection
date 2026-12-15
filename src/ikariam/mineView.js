@@ -5,7 +5,7 @@
 const digits = (s) => { const t = String(s ?? '').trim(); if (/[a-zA-Z]/.test(t)) return null; const d = t.replace(/\D/g, ''); return d === '' ? null : Number(d); };
 const firstInt = (s) => { const m = /\d[\d,.]*/.exec(String(s ?? '')); return m ? Number(m[0].replace(/\D/g, '')) : null; };
 const text = (s) => String(s ?? '').replace(/<[^>]*>/g, '').replace(/&bull;|&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
-const signed = (s) => { const m = /([+-])?\s*(\d+(?:\.\d+)?)\s*%/.exec(String(s ?? '')); return m ? (m[1] === '-' ? -1 : 1) * Number(m[2]) + 0 : null; };
+const signed = (s) => { const m = /([+-])?\s*(\d+(?:\.\d+)?)\s*%/.exec(String(s ?? '')); return m ? (m[1] === '-' ? -1 : 1) * Math.round(Number(m[2]) * 100) / 100 + 0 : null; };   // the game sends float noise such as 14.000000000000002
 
 // Returns { kind: 'wood'|'tradegood', level, required, available, cityId, workers, citizens, income, ratio, basic, total,
 // bonuses: [{label, pct}], motivationEnd, players: [{name, town, level, workers, donated, own}] } or null.

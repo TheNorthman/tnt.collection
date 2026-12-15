@@ -148,7 +148,7 @@ tnt.tooltip = {
             const own = (mine.players || []).filter(p => p.own && Number.isFinite(p.workers));
             if (own.length) out += `Workers: ${own.map(p => `${p.town} ${B(num(p.workers))}`).join(', ')}<br>`;
             const bonus = (mine.bonuses || []).filter(b => b.pct);
-            if (Number.isFinite(mine.ratio)) out += `Production bonus: ${B((mine.ratio >= 1 ? '+' : '') + Math.round((mine.ratio - 1) * 100) + '%')}${bonus.length ? ' (' + bonus.map(b => `${b.label} ${B((b.pct > 0 ? '+' : '') + b.pct + '%')}`).join(', ') + ')' : ''}<br>`;
+            if (Number.isFinite(mine.ratio)) out += `Production bonus: ${B((mine.ratio >= 1 ? '+' : '') + Math.round((mine.ratio - 1) * 100) + '%')}${bonus.length ? ' (' + bonus.map(b => `${b.label} ${B((b.pct > 0 ? '+' : '') + Math.round(b.pct * 100) / 100 + '%')}`).join(', ') + ')' : ''}<br>`;
             if (Number.isFinite(mine.seenAt)) out += `<span style="font-size:10px;color:#666;">Mine screen seen ${formatDuration((Date.now() - mine.seenAt) / 1000)} ago</span><br>`;
         }
         // what the player's own cities on this island make from this mine
