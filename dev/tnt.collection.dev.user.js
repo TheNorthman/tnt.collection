@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.1
+// @version      3.0.4-dev.4
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13,8 +13,8 @@
 // @grant        GM_setValue
 // @grant        GM_log
 // @grant        GM_xmlhttpRequest
-// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
-// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
+// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
+// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
 // @homepageURL  https://github.com/TheNorthman/tnt.collection
 // @supportURL   https://github.com/TheNorthman/tnt.collection/issues
 // ==/UserScript==
@@ -1330,7 +1330,7 @@
     for (const r of String(tpl.donationTableContainer || "").matchAll(/<tr class="([^"]*avatar[^"]*)">([\s\S]*?)<\/tr>/g)) {
       const cell = (c) => (new RegExp(`<td class="${c}[^"]*">([\\s\\S]*?)</td>`).exec(r[2]) || [])[1];
       players.push({
-        name: text((/<span class='avatarName'>([^<]*)<\/span>/.exec(r[2]) || [])[1]),
+        name: text((/<span class=['"]avatarName['"]>([^<]*)<\/span>/.exec(r[2]) || [])[1]),
         town: text(cell("cityName")),
         level: firstInt(text(cell("cityLevel"))),
         workers: firstInt(text(cell("cityWorkers"))),
@@ -1348,7 +1348,8 @@
       workers: num4(tpl.valueWorkers),
       citizens: num4(tpl.valueCitizens),
       income: num4(tpl.valueWorkCosts),
-      ratio: num4(cb.production_ratio),
+      // a screen read from the page (not a reply) has no slider data: production = workers x (1 + the added bonuses)
+      ratio: num4(cb.production_ratio) ?? (bonuses.length ? 1 + bonuses.reduce((a, b) => a + b.pct, 0) / 100 : null),
       basic: num4(tpl.js_resource_tooltip_basic_production?.text),
       total: num4(tpl.js_resource_tooltip_total_production?.text),
       bonuses,
@@ -1515,6 +1516,12 @@
       const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;
       applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
     }
+    function observeMineScreen(kind, html, template2, background) {
+      const mine = parseMineView(kind, html, template2);
+      if (!mine || !background || !isIslandBackground(background)) return false;
+      applyData({ headerRaw: null, backgroundRaw: background, view: null, viewRefreshed: false, mine, source: "bootstrap" });
+      return true;
+    }
     function bootstrap(model, { view = null, background = null } = {}) {
       if (!model || typeof model !== "object") {
         emit("parse.failed", { domain: "bootstrap" });
@@ -1651,6 +1658,7 @@
     return {
       observe,
       bootstrap,
+      observeMineScreen,
       isReady: () => ready,
       cityData: (id) => byCity[id] ? deepFreeze(clone(byCity[id])) : null,
       ownCityIds: () => Object.keys(byCity).map(Number),
@@ -1682,6 +1690,22 @@
   var state_view_from_body = () => typeof document !== "undefined" && document.body && document.body.id || null;
   tnt.ikariam = tnt.ikariam || {};
   tnt.ikariam.observer = createObserver({ bus: tnt.core.bus });
+  function readMineDialog(doc, search, observer, background) {
+    const kind = (/[?&]dialog=(resource|tradegood)\b/.exec(search || "") || [])[1];
+    if (!kind || !doc) return false;
+    if (!doc.querySelector(".building_level") || !doc.querySelector("table.breakdown_table")) return false;
+    const html = [...doc.querySelectorAll(".resUpgrade, .building_level, table.breakdown_table, form")].map((e) => e.outerHTML).join("\n");
+    const txt = (id) => doc.getElementById(id)?.textContent?.trim() ?? null;
+    const template2 = {
+      valueWorkers: txt("valueWorkers"),
+      valueCitizens: txt("valueCitizens"),
+      valueWorkCosts: txt("valueWorkCosts"),
+      js_resource_tooltip_basic_production: { text: txt("js_resource_tooltip_basic_production") },
+      js_resource_tooltip_total_production: { text: txt("js_resource_tooltip_total_production") },
+      donationTableContainer: doc.querySelector("tr.avatar")?.closest("table")?.outerHTML || ""
+    };
+    return observer.observeMineScreen(kind, html, template2, background);
+  }
   tnt.ikariam.install = function() {
     const log = (m, l = 2) => tnt.core.debug?.log?.(m, l);
     try {
@@ -1699,6 +1723,17 @@
         tnt.ikariam.observer.bootstrap(ikariam.model, { view, background: ikariam.backgroundView?.screen?.data ?? null });
         return "read-header";
       };
+      const search = () => typeof location !== "undefined" && location.search || "";
+      let mineTries = 0;
+      const tryMine = () => {
+        let ok = false;
+        try {
+          ok = readMineDialog(document, search(), tnt.ikariam.observer, ikariam.backgroundView?.screen?.data ?? null);
+        } catch (e) {
+        }
+        if (!ok && ++mineTries < 40 && /[?&]dialog=(resource|tradegood)\b/.test(search())) setTimeout(tryMine, 500);
+      };
+      if (/[?&]dialog=(resource|tradegood)\b/.test(search())) setTimeout(tryMine, 500);
       let bootstrap = tryBootstrap();
       tnt.core.bus.emit("core:ikariam.installed", { responder: a, controllerResponder: b, bootstrap, hasAjax: typeof ajax !== "undefined" }, "ikariam");
       let tries = 0;
@@ -3930,6 +3965,7 @@
   var SLOT_CLASSES = ["alt", "first-child", "last-child"];
   var ENTRY_TAGS = "tr, li, option, div";
   var TILE_CAP = 40;
+  var SKIP_LISTS = '[id^="tnt"], .tnt_info_panel, #tntOptionsView, #donationTableContainer, .donationTable, #mainview table.donation';
   var state = { ctx: null, observer: null, timer: null, busy: false, found: /* @__PURE__ */ new Set() };
   var playerKey = () => String(tnt.get.player.id() || "default");
   function ownCities() {
@@ -4080,7 +4116,7 @@
     state.busy = true;
     try {
       for (const p of parents) {
-        if (p.closest('[id^="tnt"], .tnt_info_panel, #tntOptionsView')) continue;
+        if (p.closest(SKIP_LISTS) || p.querySelector(":scope > tr.avatar")) continue;
         try {
           reorderParent(p, cities, order);
         } catch (e) {
