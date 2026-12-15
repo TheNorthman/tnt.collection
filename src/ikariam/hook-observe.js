@@ -33,7 +33,8 @@ export function readMineDialog(doc, search, observer, background) {
     const kind = (/[?&]dialog=(resource|tradegood)\b/.exec(search || '') || [])[1];
     if (!kind || !doc) return false;
     if (!doc.querySelector('.building_level') || !doc.querySelector('table.breakdown_table')) return false;
-    const html = [...doc.querySelectorAll('.resUpgrade, .building_level, table.breakdown_table, form')].map(e => e.outerHTML).join('\n');
+    // the sidebar box (level, required/available) and the main window (bonus table) are separate boxes: take the whole page
+    const html = doc.body ? doc.body.innerHTML : [...doc.querySelectorAll('.resUpgrade, .building_level, table.breakdown_table, form')].map(e => e.outerHTML).join('\n');
     const txt = (id) => doc.getElementById(id)?.textContent?.trim() ?? null;
     const template = { valueWorkers: txt('valueWorkers'), valueCitizens: txt('valueCitizens'), valueWorkCosts: txt('valueWorkCosts'),
         js_resource_tooltip_basic_production: { text: txt('js_resource_tooltip_basic_production') }, js_resource_tooltip_total_production: { text: txt('js_resource_tooltip_total_production') },

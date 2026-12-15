@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.5
+// @version      3.0.4-dev.6
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1694,7 +1694,7 @@
     const kind = (/[?&]dialog=(resource|tradegood)\b/.exec(search || "") || [])[1];
     if (!kind || !doc) return false;
     if (!doc.querySelector(".building_level") || !doc.querySelector("table.breakdown_table")) return false;
-    const html = [...doc.querySelectorAll(".resUpgrade, .building_level, table.breakdown_table, form")].map((e) => e.outerHTML).join("\n");
+    const html = doc.body ? doc.body.innerHTML : [...doc.querySelectorAll(".resUpgrade, .building_level, table.breakdown_table, form")].map((e) => e.outerHTML).join("\n");
     const txt = (id) => doc.getElementById(id)?.textContent?.trim() ?? null;
     const template2 = {
       valueWorkers: txt("valueWorkers"),
@@ -2554,6 +2554,7 @@
       };
       ctx.bus.on("ikariam:view.changed", onView);
       ctx.bus.on("ikariam:view.refreshed", onView);
+      ctx.bus.on("ikariam:island.refreshed", () => guard("collect island", () => tnt.dataCollector.collectIsland()));
       ctx.bus.on("ikariam:city.refreshed", (e) => {
         if (e.payload.initial) return;
         const bodyView = $("body").attr("id");
