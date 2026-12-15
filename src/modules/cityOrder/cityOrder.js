@@ -7,6 +7,9 @@ import { mergeOrder, sortByOrder, moveId, matchCity, planList } from '../../shar
 const SLOT_CLASSES = ['alt', 'first-child', 'last-child'];
 const ENTRY_TAGS = 'tr, li, option, div';
 const TILE_CAP = 40;       // a div only counts as a list entry when it is small (tiles, not page layout)
+// Lists that show own cities among other players' towns in the game's own order: left alone
+// (the mine/resource donation table keeps the player's rows together, own cities on top).
+const SKIP_LISTS = '[id^="tnt"], .tnt_info_panel, #tntOptionsView, #donationTableContainer, .donationTable, #mainview table.donation';
 const state = { ctx: null, observer: null, timer: null, busy: false, found: new Set() };
 
 const playerKey = () => String(tnt.get.player.id() || 'default');
@@ -142,7 +145,7 @@ function applyTo(root) {
     state.busy = true;
     try {
         for (const p of parents) {
-            if (p.closest('[id^="tnt"], .tnt_info_panel, #tntOptionsView')) continue;       // never TNT's own tables or dialog
+            if (p.closest(SKIP_LISTS) || p.querySelector(':scope > tr.avatar')) continue;       // never TNT's own tables or dialog, nor the donation table
             try { reorderParent(p, cities, order); } catch (e) { tnt.core.debug.warn(`[TNT] cityOrder list failed: ${e.message}`, 1); }
         }
     } finally { state.busy = false; }

@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         TNT Collection
-// @version      3.0.4
-// @namespace    https://github.com/TheNorthman/tnt.collection
+// @name         TNT Collection (dev)
+// @version      3.0.4-dev.2
+// @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
 // @license      MIT
@@ -13,8 +13,8 @@
 // @grant        GM_setValue
 // @grant        GM_log
 // @grant        GM_xmlhttpRequest
-// @downloadURL  https://update.greasyfork.org/scripts/454625/TNT%20Collection.user.js
-// @updateURL    https://update.greasyfork.org/scripts/454625/TNT%20Collection.meta.js
+// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
+// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
 // @homepageURL  https://github.com/TheNorthman/tnt.collection
 // @supportURL   https://github.com/TheNorthman/tnt.collection/issues
 // ==/UserScript==
@@ -3236,8 +3236,10 @@
   // src/ikariam/static/units.js
   var ARMY_SPRITE = "/cdn/all/both/characters/military/unitsprites_x34_y35_enhanced.png";
   var FLEET_SPRITE = "/cdn/all/both/characters/fleet/unitfleets_x34_y34_enhanced.png";
-  var army = (code, key, name, file, x) => ({ code, key, name, kind: "army", icon: file ? `/cdn/all/both/characters/military/x60_y60/y60_${file}_faceright.png` : null, sprite: { url: ARMY_SPRITE, x, y: 0, w: 34, h: 35 } });
-  var fleet = (code, key, name, file, x) => ({ code, key, name, kind: "fleet", icon: `/cdn/all/both/characters/fleet/60x60/ship_${file}_faceright.png`, sprite: { url: FLEET_SPRITE, x, y: 0, w: 34, h: 34 } });
+  var ARMY_ROW_Y = -36;
+  var FLEET_ROW_Y = -35;
+  var army = (code, key, name, file, x) => ({ code, key, name, kind: "army", icon: file ? `/cdn/all/both/characters/military/x60_y60/y60_${file}_faceright.png` : null, sprite: { url: ARMY_SPRITE, x, y: ARMY_ROW_Y, w: 34, h: 35 } });
+  var fleet = (code, key, name, file, x) => ({ code, key, name, kind: "fleet", icon: `/cdn/all/both/characters/fleet/60x60/ship_${file}_faceright.png`, sprite: { url: FLEET_SPRITE, x, y: FLEET_ROW_Y, w: 34, h: 34 } });
   var TNT_ARMY_UNITS = [
     army("s303", "hoplite", "Hoplite", "phalanx", -72),
     army("s308", "steamGiant", "Steam Giant", "steamgiant", -252),
@@ -3928,6 +3930,7 @@
   var SLOT_CLASSES = ["alt", "first-child", "last-child"];
   var ENTRY_TAGS = "tr, li, option, div";
   var TILE_CAP = 40;
+  var SKIP_LISTS = '[id^="tnt"], .tnt_info_panel, #tntOptionsView, #donationTableContainer, .donationTable, #mainview table.donation';
   var state = { ctx: null, observer: null, timer: null, busy: false, found: /* @__PURE__ */ new Set() };
   var playerKey = () => String(tnt.get.player.id() || "default");
   function ownCities() {
@@ -4078,7 +4081,7 @@
     state.busy = true;
     try {
       for (const p of parents) {
-        if (p.closest('[id^="tnt"], .tnt_info_panel, #tntOptionsView')) continue;
+        if (p.closest(SKIP_LISTS) || p.querySelector(":scope > tr.avatar")) continue;
         try {
           reorderParent(p, cities, order);
         } catch (e) {
