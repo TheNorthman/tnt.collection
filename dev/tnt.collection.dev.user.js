@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.18
+// @version      3.0.4-dev.19
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4609,8 +4609,9 @@
       if (cur && sameCity && !missing.length) {
         const emp = workersHere, free = freeHere, max = Math.max(mine.maxWorkers, ...(mine.players || []).map((p) => Number.isFinite(p.workers) ? p.workers : 0));
         const open = Math.max(0, Math.min(free, max - emp));
+        const empColor = emp >= max ? "#7cc47c" : free <= 0 ? "#f2c744" : "#ea6b62";
         extraBars.push(segBar({
-          segs: [{ n: emp, color: emp >= max ? "#2f7d32" : "#b3261e" }, { n: open, color: "#d8a800", strip: true }, { n: free - open, color: "rgba(120,120,120,.55)" }],
+          segs: [{ n: emp, color: empColor }, { n: open, color: "#f2c744" }, { n: max - emp - open, color: "rgba(120,120,120,.35)" }],
           label: `Workers ${fmt(emp)} / max ${fmt(max)}`,
           right: `${fmt(free)} free${max > emp + free ? ` \xB7 ${fmt(max - emp - free)} short` : ""}`
         }));
