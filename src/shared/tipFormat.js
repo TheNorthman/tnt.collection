@@ -45,14 +45,14 @@ export function segBar({ segs, label = '', right = '' }) {
 const esc = (s) => String(s ?? '');
 // spec: { title, tag, tagKind, bar: {..}, chipLines: [[chip,...],...], notes: [html,...], footer }
 // chipLines holds chip() strings; a falsy entry is skipped, an empty line is dropped.
-export function tip({ title, tag, tagKind, topLines = [], bar: b, extraBars = [], lowerBars = [], chipLines = [], notes = [], footer } = {}) {
+export function tip({ minWidth = 230, title, tag, tagKind, topLines = [], bar: b, extraBars = [], lowerBars = [], chipLines = [], notes = [], footer } = {}) {
     const head = `<div style="display:block;overflow:hidden;padding:3px 8px;background:rgba(120,90,30,.14);border-bottom:1px solid ${C.line};white-space:nowrap;"><b style="color:#000 !important;">${esc(title)}</b>${tag !== undefined && tag !== null && tag !== '' ? `<span style="float:right;margin-left:14px;font-size:11px;color:${KIND_COLOR[tagKind] || C.mute};${tagKind ? 'font-weight:bold;' : ''}">${tag}</span>` : ''}</div>`;
     const toLines = (ls) => ls.map(l => l.filter(Boolean).join('')).filter(Boolean).map(l => `<div style="font-size:12px;">${l}</div>`).join('');
     const top = toLines(topLines), lines = toLines(chipLines);
     const nts = notes.filter(Boolean).map(n => `<div style="font-size:10.5px;color:${C.mute};white-space:normal;max-width:300px;">${n}</div>`).join('');
     const body = top + extraBars.join('') + (b ? bar(b) : '') + lowerBars.join('') + lines + nts;
     const foot = footer ? `<div style="padding:0 8px 3px;font-size:10px;color:${C.mute};">${footer}</div>` : '';
-    return `<div class="tnt_tip_wide" style="min-width:230px;font-size:12px;line-height:1.35;">${head}<div style="padding:4px 8px 1px;">${body}</div>${foot}</div>`;
+    return `<div class="tnt_tip_wide" style="min-width:${minWidth}px;font-size:12px;line-height:1.35;">${head}<div style="padding:4px 8px 1px;">${body}</div>${foot}</div>`;
 }
 
 // number helpers shared by the tooltips

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.4
+// @version      3.1.1-dev.5
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4444,14 +4444,14 @@
     return `<div style="position:relative;height:15px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;">${parts}${text2}</div>`;
   }
   var esc = (s) => String(s ?? "");
-  function tip({ title, tag, tagKind, topLines = [], bar: b, extraBars = [], lowerBars = [], chipLines = [], notes = [], footer } = {}) {
+  function tip({ minWidth = 230, title, tag, tagKind, topLines = [], bar: b, extraBars = [], lowerBars = [], chipLines = [], notes = [], footer } = {}) {
     const head = `<div style="display:block;overflow:hidden;padding:3px 8px;background:rgba(120,90,30,.14);border-bottom:1px solid ${C.line};white-space:nowrap;"><b style="color:#000 !important;">${esc(title)}</b>${tag !== void 0 && tag !== null && tag !== "" ? `<span style="float:right;margin-left:14px;font-size:11px;color:${KIND_COLOR[tagKind] || C.mute};${tagKind ? "font-weight:bold;" : ""}">${tag}</span>` : ""}</div>`;
     const toLines = (ls) => ls.map((l) => l.filter(Boolean).join("")).filter(Boolean).map((l) => `<div style="font-size:12px;">${l}</div>`).join("");
     const top = toLines(topLines), lines = toLines(chipLines);
     const nts = notes.filter(Boolean).map((n) => `<div style="font-size:10.5px;color:${C.mute};white-space:normal;max-width:300px;">${n}</div>`).join("");
     const body = top + extraBars.join("") + (b ? bar(b) : "") + lowerBars.join("") + lines + nts;
     const foot = footer ? `<div style="padding:0 8px 3px;font-size:10px;color:${C.mute};">${footer}</div>` : "";
-    return `<div class="tnt_tip_wide" style="min-width:230px;font-size:12px;line-height:1.35;">${head}<div style="padding:4px 8px 1px;">${body}</div>${foot}</div>`;
+    return `<div class="tnt_tip_wide" style="min-width:${minWidth}px;font-size:12px;line-height:1.35;">${head}<div style="padding:4px 8px 1px;">${body}</div>${foot}</div>`;
   }
   var fmt = (v) => Number(v).toLocaleString("en-US");
   var storageKind = (pct2) => pct2 >= 90 ? "bad" : pct2 >= 70 ? "warn" : "ok";
@@ -4572,7 +4572,7 @@
       const segs = prod.map(({ c, f }, i) => ({ n: f.perHour, color: color(i), title: `${c.name}: ${fmt(f.perHour)}/h` }));
       const lines = prod.map(({ c, f }, i) => [row(color(i), c.name || "?", f.perHour, f.per24h)]);
       lines.push([`<div style="border-top:1px solid #b9a36a;margin-top:2px;padding-top:2px;">${row("transparent", "Total", totalH, total24, true)}</div>`]);
-      return tip({ title: `${names[key]} - ${prod.length} ${prod.length === 1 ? "city" : "cities"}`, tag: `${bold(`+${fmt(totalH)}/h`)}`, extraBars: [segBar({ segs })], chipLines: lines });
+      return tip({ minWidth: 330, title: `${names[key]} - ${prod.length} ${prod.length === 1 ? "city" : "cities"}`, tag: `${bold(`+${fmt(totalH)}/h`)}`, extraBars: [segBar({ segs })], chipLines: lines });
     },
     // Wine header tooltip: production AND consumption (tavern wine spending, every own town uses wine whether it makes any or not).
     // Bar 1: production per town (colours), bar 2: what is consumed of it (red) and what is left (green); a deficit fills the bar red.
@@ -4601,7 +4601,7 @@
       });
       const lines = rows.map((r) => [row(producers.includes(r) ? color(producers.indexOf(r)) : "rgba(120,120,120,.35)", r.c.name || "?", r)]);
       lines.push([`<div style="border-top:1px solid #b9a36a;margin-top:2px;padding-top:2px;">${row("transparent", "Total", { prod: P, cons: C2, net: N }, true)}</div>`]);
-      return tip({ title: `${name} - ${rows.length} ${rows.length === 1 ? "city" : "cities"}`, tag: bold(`${sgn(N)}/h net`, netCol(N)), extraBars: [prodBar, useBar], chipLines: lines });
+      return tip({ minWidth: 470, title: `${name} - ${rows.length} ${rows.length === 1 ? "city" : "cities"}`, tag: bold(`${sgn(N)}/h net`, netCol(N)), extraBars: [prodBar, useBar], chipLines: lines });
     },
     // Tooltip of one resource number (one own city, one resource): stock against capacity as a bar, production, time to full.
     // The stock is what was seen last; "est" adds the production since then.

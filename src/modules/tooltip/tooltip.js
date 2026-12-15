@@ -87,7 +87,7 @@ tnt.tooltip = {
         const segs = prod.map(({ c, f }, i) => ({ n: f.perHour, color: color(i), title: `${c.name}: ${fmt(f.perHour)}/h` }));
         const lines = prod.map(({ c, f }, i) => [row(color(i), c.name || '?', f.perHour, f.per24h)]);
         lines.push([`<div style="border-top:1px solid #b9a36a;margin-top:2px;padding-top:2px;">${row('transparent', 'Total', totalH, total24, true)}</div>`]);
-        return tip({ title: `${names[key]} - ${prod.length} ${prod.length === 1 ? 'city' : 'cities'}`, tag: `${bold(`+${fmt(totalH)}/h`)}`, extraBars: [segBar({ segs })], chipLines: lines });
+        return tip({ minWidth: 330, title: `${names[key]} - ${prod.length} ${prod.length === 1 ? 'city' : 'cities'}`, tag: `${bold(`+${fmt(totalH)}/h`)}`, extraBars: [segBar({ segs })], chipLines: lines });
     },
 
     // Wine header tooltip: production AND consumption (tavern wine spending, every own town uses wine whether it makes any or not).
@@ -114,7 +114,7 @@ tnt.tooltip = {
             label: `Consumption ${P ? Math.round(C / P * 100) : 100}% of production`, right: `-${fmt(C)}/h` });
         const lines = rows.map(r => [row(producers.includes(r) ? color(producers.indexOf(r)) : 'rgba(120,120,120,.35)', r.c.name || '?', r)]);
         lines.push([`<div style="border-top:1px solid #b9a36a;margin-top:2px;padding-top:2px;">${row('transparent', 'Total', { prod: P, cons: C, net: N }, true)}</div>`]);
-        return tip({ title: `${name} - ${rows.length} ${rows.length === 1 ? 'city' : 'cities'}`, tag: bold(`${sgn(N)}/h net`, netCol(N)), extraBars: [prodBar, useBar], chipLines: lines });
+        return tip({ minWidth: 470, title: `${name} - ${rows.length} ${rows.length === 1 ? 'city' : 'cities'}`, tag: bold(`${sgn(N)}/h net`, netCol(N)), extraBars: [prodBar, useBar], chipLines: lines });
     },
 
     // Tooltip of one resource number (one own city, one resource): stock against capacity as a bar, production, time to full.
