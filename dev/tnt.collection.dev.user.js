@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.27
+// @version      3.0.4-dev.28
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4423,12 +4423,12 @@
     return `<div style="position:relative;height:15px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;">${parts}${text2}</div>`;
   }
   var esc = (s) => String(s ?? "");
-  function tip({ title, tag, tagKind, topLines = [], bar: b, extraBars = [], chipLines = [], notes = [], footer } = {}) {
+  function tip({ title, tag, tagKind, topLines = [], bar: b, extraBars = [], lowerBars = [], chipLines = [], notes = [], footer } = {}) {
     const head = `<div style="display:block;overflow:hidden;padding:3px 8px;background:rgba(120,90,30,.14);border-bottom:1px solid ${C.line};white-space:nowrap;"><b style="color:#000 !important;">${esc(title)}</b>${tag !== void 0 && tag !== null && tag !== "" ? `<span style="float:right;margin-left:14px;font-size:11px;color:${KIND_COLOR[tagKind] || C.mute};${tagKind ? "font-weight:bold;" : ""}">${tag}</span>` : ""}</div>`;
     const toLines = (ls) => ls.map((l) => l.filter(Boolean).join("")).filter(Boolean).map((l) => `<div style="font-size:12px;">${l}</div>`).join("");
     const top = toLines(topLines), lines = toLines(chipLines);
     const nts = notes.filter(Boolean).map((n) => `<div style="font-size:10.5px;color:${C.mute};white-space:normal;max-width:300px;">${n}</div>`).join("");
-    const body = top + (b ? bar(b) : "") + extraBars.join("") + lines + nts;
+    const body = top + extraBars.join("") + (b ? bar(b) : "") + lowerBars.join("") + lines + nts;
     const foot = footer ? `<div style="padding:0 8px 3px;font-size:10px;color:${C.mute};">${footer}</div>` : "";
     return `<div class="tnt_tip_wide" style="min-width:230px;font-size:12px;line-height:1.35;">${head}<div style="padding:4px 8px 1px;">${body}</div>${foot}</div>`;
   }
@@ -4613,7 +4613,7 @@
           ...given.map((p) => chip({ label: `${p.name || "you"} donated in total (all towns)`, value: fmt(p.donated) }))
         ]);
       }
-      const extraBars = [];
+      const extraBars = [], lowerBars = [];
       const ownRow = cur ? (mine.players || []).find((p) => p.own && p.town === city.name && Number.isFinite(p.workers)) : null;
       const rawWorkers = cur && String(mine.cityId) === String(cityId) && Number.isFinite(mine.workers) ? mine.workers : ownRow ? ownRow.workers : null;
       const workersHere = Number.isFinite(rawWorkers) ? Math.round(rawWorkers) : null;
@@ -4656,7 +4656,7 @@
         const parts = (mine.bonuses || []).filter((b) => b.pct > 0);
         if (parts.length) {
           const pal = ["#8fb8e0", "#e0b77a", "#a6d49a", "#d9a0c8", "#e6d27a", "#9ed0cf"];
-          extraBars.push(segBar({
+          lowerBars.push(segBar({
             segs: parts.map((b, i) => ({ n: b.pct, color: pal[i % pal.length] })),
             label: "Bonus parts",
             right: Number.isFinite(mine.ratio) ? `+${Math.round((mine.ratio - 1) * 1e4) / 100}%` : ""
@@ -4681,6 +4681,7 @@
           tag: `${isl.name || "?"} ${city.cityIslandCoords ? city.cityIslandCoords.trim() : ""}`,
           bar: barSpec,
           extraBars,
+          lowerBars,
           chipLines: lines,
           footer
         })

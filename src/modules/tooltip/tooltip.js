@@ -148,7 +148,7 @@ tnt.tooltip = {
             lines.push([chip({ label: 'still needed', value: fmt(Math.max(0, mine.required - have)), kind: have >= mine.required ? 'good' : undefined }),
                 ...given.map(p => chip({ label: `${p.name || 'you'} donated in total (all towns)`, value: fmt(p.donated) }))]);
         }
-        const extraBars = [];
+        const extraBars = [], lowerBars = [];
         // The mine's maximum belongs to the mine (shared by every town on the island). Workers and free citizens belong to this town:
         // its own row of the donation table and the live citizens of the city record (the screen may have been opened from another town).
         const ownRow = cur ? (mine.players || []).find(p => p.own && p.town === city.name && Number.isFinite(p.workers)) : null;
@@ -197,7 +197,7 @@ tnt.tooltip = {
             const parts = (mine.bonuses || []).filter(b => b.pct > 0);
             if (parts.length) {
                 const pal = ['#8fb8e0', '#e0b77a', '#a6d49a', '#d9a0c8', '#e6d27a', '#9ed0cf'];
-                extraBars.push(segBar({ segs: parts.map((b, i) => ({ n: b.pct, color: pal[i % pal.length] })),
+                lowerBars.push(segBar({ segs: parts.map((b, i) => ({ n: b.pct, color: pal[i % pal.length] })),
                     label: 'Bonus parts', right: Number.isFinite(mine.ratio) ? `+${Math.round((mine.ratio - 1) * 10000) / 100}%` : '' }));
             }
             if (Number.isFinite(mine.seenAt)) footer = `mine screen seen ${formatDuration((Date.now() - mine.seenAt) / 1000)} ago`
@@ -219,7 +219,7 @@ tnt.tooltip = {
             html: tip({
                 title: `${names[resKey] || (wood ? 'Saw mill' : 'Luxury mine')} · ${lvlKnown ? `Lv ${level}` : 'level ?'}`,
                 tag: `${isl.name || '?'} ${city.cityIslandCoords ? city.cityIslandCoords.trim() : ''}`,
-                bar: barSpec, extraBars, chipLines: lines, footer
+                bar: barSpec, extraBars, lowerBars, chipLines: lines, footer
             })
         };
     },
