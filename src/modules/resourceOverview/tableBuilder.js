@@ -608,7 +608,7 @@ tnt.tableBuilder = {
             const originalValue = $cell.text().trim();
             // The cell shows the level sum of all buildings of the type; the edited value is the max level of ONE building
             const initialValue = tnt.settings.getMaxedLvl(buildingType) || '';
-            const input = $('<input type="text" class="tnt_maxedlvl_input" />').val(initialValue).css({
+            const input = $('<input type="text" class="tnt_maxedlvl_input" />').val(initialValue).attr('title', 'Max level of ONE building of this type (the cell shows the sum of all of them)').css({
                 width: '30px',
                 boxSizing: 'border-box',
                 margin: 0,

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.39
+// @version      3.0.4-dev.40
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3887,7 +3887,7 @@
         if (!buildingType) return;
         const originalValue = $cell.text().trim();
         const initialValue = tnt.settings.getMaxedLvl(buildingType) || "";
-        const input = $('<input type="text" class="tnt_maxedlvl_input" />').val(initialValue).css({
+        const input = $('<input type="text" class="tnt_maxedlvl_input" />').val(initialValue).attr("title", "Max level of ONE building of this type (the cell shows the sum of all of them)").css({
           width: "30px",
           boxSizing: "border-box",
           margin: 0,
