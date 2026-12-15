@@ -108,8 +108,8 @@ tnt.tooltip = {
         if (f.estimate !== null && f.seenAgo > 120) lines.push([chip({ label: 'now', value: `~${fmt(Math.round(f.estimate))}`, kind: 'est' })]);
         return tip({
             title: `${resName} · ${cityName}`,
-            tag: f.stock !== null ? `${fmt(f.stock)}${f.capacity !== null ? ` / ${fmt(f.capacity)}` : ''}` : '',
-            bar: pct !== null ? { pct, thin: true, kind: storageKind(pct) } : null,
+            tag: f.stock !== null && pct === null ? fmt(f.stock) : '',
+            bar: pct !== null ? { pct: Math.max(pct, 0), kind: storageKind(pct), label: `Warehouse ${pct}% full`, right: `${fmt(f.stock)} / ${fmt(f.capacity)}` } : null,
             chipLines: lines,
             footer: f.seenAgo !== null ? `seen ${formatDuration(f.seenAgo)} ago` : ''
         });

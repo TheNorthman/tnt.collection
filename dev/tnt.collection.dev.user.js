@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.8
+// @version      3.0.4-dev.9
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4538,8 +4538,8 @@
       if (f.estimate !== null && f.seenAgo > 120) lines.push([chip({ label: "now", value: `~${fmt(Math.round(f.estimate))}`, kind: "est" })]);
       return tip({
         title: `${resName} \xB7 ${cityName}`,
-        tag: f.stock !== null ? `${fmt(f.stock)}${f.capacity !== null ? ` / ${fmt(f.capacity)}` : ""}` : "",
-        bar: pct2 !== null ? { pct: pct2, thin: true, kind: storageKind(pct2) } : null,
+        tag: f.stock !== null && pct2 === null ? fmt(f.stock) : "",
+        bar: pct2 !== null ? { pct: Math.max(pct2, 0), kind: storageKind(pct2), label: `Warehouse ${pct2}% full`, right: `${fmt(f.stock)} / ${fmt(f.capacity)}` } : null,
         chipLines: lines,
         footer: f.seenAgo !== null ? `seen ${formatDuration(f.seenAgo)} ago` : ""
       });
