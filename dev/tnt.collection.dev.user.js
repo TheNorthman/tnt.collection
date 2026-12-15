@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.30
+// @version      3.0.4-dev.32
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2791,7 +2791,15 @@
         wonder: keep(isl.wonder, prev.wonder),
         wonderLevel: keep(isl.wonderLevel, prev.wonderLevel)
       };
-      const mines = isl.mine ? { ...prev.mines || {}, [isl.mine.kind]: { ...isl.mine, seenAt: Date.now() } } : prev.mines;
+      const mergeMine = (m) => {
+        const old = prev.mines?.[m.kind];
+        const same2 = old && old.level === m.level;
+        const maxes = [m.maxWorkers, same2 ? old.maxWorkers : null].filter(Number.isFinite);
+        const towns = { ...same2 ? old.towns : null };
+        if (m.cityId && Number.isFinite(m.workers)) towns[m.cityId] = { workers: m.workers, seenAt: Date.now() };
+        return { ...m, maxWorkers: maxes.length ? Math.max(...maxes) : null, towns, seenAt: Date.now() };
+      };
+      const mines = isl.mine ? { ...prev.mines || {}, [isl.mine.kind]: mergeMine(isl.mine) } : prev.mines;
       if (mines) next.mines = mines;
       if (JSON.stringify(next) === JSON.stringify({ ...prev, lastUpdate: void 0 })) return;
       store[key] = { ...next, lastUpdate: Date.now() };
@@ -4610,7 +4618,7 @@
       }
       const extraBars = [], lowerBars = [];
       const ownRow = cur ? (mine.players || []).find((p) => p.own && p.town === city.name && Number.isFinite(p.workers)) : null;
-      const rawWorkers = cur && String(mine.cityId) === String(cityId) && Number.isFinite(mine.workers) ? mine.workers : ownRow ? ownRow.workers : null;
+      const rawWorkers = (cur ? mine.towns?.[cityId]?.workers : null) ?? (cur && String(mine.cityId) === String(cityId) && Number.isFinite(mine.workers) ? mine.workers : ownRow ? ownRow.workers : null);
       const workersHere = Number.isFinite(rawWorkers) ? Math.round(rawWorkers) : null;
       const freeHere = Number.isFinite(Number(city.citizens)) && city.citizens !== null ? Math.floor(Number(city.citizens)) : null;
       const missing = cur ? [["workers", workersHere], ["free citizens", freeHere], ["max workers", mine.maxWorkers]].filter(([, v]) => !Number.isFinite(v)).map(([n]) => n) : [];
