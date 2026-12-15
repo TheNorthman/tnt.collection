@@ -134,3 +134,6 @@ Sources: the Warehouse view of the test account recorded 2026-12-14 (`changeView
 
 ## Trading Port, Transport tab ("Send Merchant Ship")
 The target cities are shown as tiles (island coords like [31:5], luxury icon, name label), not as a table row or list item. The markup was not yet captured, so the city order module (dev.15) treats any small `div` as a possible list entry and reads the city from an onclick/href (`destinationCityId`, `cityId`), a data attribute, or the exact name label. If the tiles still do not follow the order, the outer HTML of the tile container is needed.
+
+## TNT rule: max level in the Buildings table (Ronny, 2026-12-15)
+The "max level" a user sets by double-click is for the **combined level shown in the cell** (sum over all buildings of that type in the city), not per building. Green = sum >= max, unless the cell has a construction in progress (brown wins). Several buildings of one type are normal for e.g. warehouses (a town can have more than one). Stored per building type in settings `maxedLvl`; the built-in default (e.g. warehouse 24) is only the starting value; typing the default removes the override. The merged Palace/Governor's Residence column writes both `palace` and `palaceColony`. Test: `test/unit/maxedLvlEdit.test.mjs`.
