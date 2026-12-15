@@ -36,7 +36,10 @@ export function readMineDialog(doc, search, observer, background) {
     // the sidebar box (level, required/available) and the main window (bonus table) are separate boxes: take the whole page
     const html = doc.body ? doc.body.innerHTML : [...doc.querySelectorAll('.resUpgrade, .building_level, table.breakdown_table, form')].map(e => e.outerHTML).join('\n');
     const txt = (id) => doc.getElementById(id)?.textContent?.trim() ?? null;
-    const template = { cityIdFromUrl: (/[?&]cityId=(\d+)/.exec(search || '') || [])[1] ?? null, valueWorkers: txt('valueWorkers'), valueCitizens: txt('valueCitizens'), valueWorkCosts: txt('valueWorkCosts'),
+    const template = { cityIdFromUrl: (/[?&]cityId=(\d+)/.exec(search || '') || [])[1] ?? null, valueWorkers: (() => { const num = (v) => { const n = Number(String(v ?? '').replace(/[^\d.]/g, '')); return String(v ?? '').trim() !== '' && Number.isFinite(n) ? n : null; };
+            // the worker count the dialog shows: its own label, else the slider's actual value, else the number box (the donation table rounds down)
+            let sl = null; try { sl = Object.entries(ikariam.controller.sliders || {}).find(([k]) => /^slider_/.test(k))?.[1] ?? null; } catch { /* no slider yet */ }
+            return num(txt('valueWorkers')) ?? num(sl?.actualValue) ?? num(doc.getElementById('inputWorkers')?.value) ?? num(doc.querySelector('.sliderinput')?.parentElement?.querySelector('input[type=text]')?.value); })(), valueCitizens: txt('valueCitizens'), valueWorkCosts: txt('valueWorkCosts'),
         js_resource_tooltip_basic_production: { text: txt('js_resource_tooltip_basic_production') }, js_resource_tooltip_total_production: { text: txt('js_resource_tooltip_total_production') },
         // the slider object of the mine: maxValue = the most workers this mine takes at its level (ikariam.controller.sliders['slider_<mineId>'])
         js_ResourceSlider: { slider: { max_value: (() => { try { const sl = Object.entries(ikariam.controller.sliders || {}).find(([k]) => /^slider_/.test(k)); return sl ? sl[1].maxValue : null; } catch { return null; } })() } },

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.0.4-dev.22
+// @version      3.0.4-dev.23
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1707,7 +1707,18 @@
     const txt = (id) => doc.getElementById(id)?.textContent?.trim() ?? null;
     const template2 = {
       cityIdFromUrl: (/[?&]cityId=(\d+)/.exec(search || "") || [])[1] ?? null,
-      valueWorkers: txt("valueWorkers"),
+      valueWorkers: (() => {
+        const num4 = (v) => {
+          const n = Number(String(v ?? "").replace(/[^\d.]/g, ""));
+          return String(v ?? "").trim() !== "" && Number.isFinite(n) ? n : null;
+        };
+        let sl = null;
+        try {
+          sl = Object.entries(ikariam.controller.sliders || {}).find(([k]) => /^slider_/.test(k))?.[1] ?? null;
+        } catch {
+        }
+        return num4(txt("valueWorkers")) ?? num4(sl?.actualValue) ?? num4(doc.getElementById("inputWorkers")?.value) ?? num4(doc.querySelector(".sliderinput")?.parentElement?.querySelector("input[type=text]")?.value);
+      })(),
       valueCitizens: txt("valueCitizens"),
       valueWorkCosts: txt("valueWorkCosts"),
       js_resource_tooltip_basic_production: { text: txt("js_resource_tooltip_basic_production") },
