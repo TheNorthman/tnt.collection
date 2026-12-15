@@ -161,7 +161,8 @@ tnt.tooltip = {
             // that free citizens could fill (yellow), the other free citizens (grey)
             const emp = workersHere, free = freeHere, max = mine.maxWorkers;
             const open = Math.max(0, Math.min(free, max - emp));
-            extraBars.push(segBar({ segs: [{ n: emp, color: emp >= max ? '#2f7d32' : '#b3261e' }, { n: open, color: '#d8a800' }, { n: free - open, color: 'transparent' }],
+            // free citizens stay grey (kept free by choice); the places a free citizen could still fill up to the maximum get a yellow strip
+            extraBars.push(segBar({ segs: [{ n: emp, color: emp >= max ? '#2f7d32' : '#b3261e' }, { n: open, color: '#d8a800', strip: true }, { n: free - open, color: 'rgba(120,120,120,.55)' }],
                 label: `Workers ${fmt(emp)} / max ${fmt(max)}`, right: `${fmt(free)} free` }));
         }
         if (cur) {
