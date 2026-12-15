@@ -137,3 +137,6 @@ The target cities are shown as tiles (island coords like [31:5], luxury icon, na
 
 ## TNT rule: max level in the Buildings table (Ronny, 2026-12-15)
 The "max level" a user sets by double-click is for the **combined level shown in the cell** (sum over all buildings of that type in the city), not per building. Green = sum >= max, unless the cell has a construction in progress (brown wins). Several buildings of one type are normal for e.g. warehouses (a town can have more than one). Stored per building type in settings `maxedLvl`; the built-in default (e.g. warehouse 24) is only the starting value; typing the default removes the override. The merged Palace/Governor's Residence column writes both `palace` and `palaceColony`. Test: `test/unit/maxedLvlEdit.test.mjs`.
+
+## Wine consumption (header tooltip)
+Every own town spends wine (the tavern's wine spending, stored as `wineSpending` per city, assumed per hour, same unit assumption as in the resource tooltip), whether or not it produces wine. Net wine per town = production per hour - spending per hour; the empire net is the sum over all towns. The wine header tooltip shows both and the net per hour and per 24 h. Unit still assumed, not proven.
