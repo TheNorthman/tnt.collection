@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.12
+// @version      3.1.1-dev.13
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4786,6 +4786,11 @@
         if (html) tnt.tooltip.bindToElement($el, html, true);
         return;
       }
+      if (section === "mine" && context === "header") {
+        const html = tnt.tooltip.minesHeaderTip(key);
+        if (html) tnt.tooltip.bindToElement($el, html, true);
+        return;
+      }
       const replaceAll = (template3, replacements) => {
         let out = template3;
         Object.entries(replacements).forEach(([k, v]) => {
@@ -4828,11 +4833,6 @@
           html = tip({ title: `${template2.title ? replaceAll(template2.title, {}) : key}${context === "cell" ? ` \xB7 ${cityName}` : ""}`, tag: context === "cell" && value !== void 0 ? fmt(value) : "", notes: context === "cell" ? [] : [template2.body] });
         }
         tnt.tooltip.bindToElement($el, html, true);
-        return;
-      }
-      if (section === "mine" && context === "header") {
-        const html = tnt.tooltip.minesHeaderTip(key);
-        if (html) tnt.tooltip.bindToElement($el, html, true);
         return;
       }
       if (section === "mine") {

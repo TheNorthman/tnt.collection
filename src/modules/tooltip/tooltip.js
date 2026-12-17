@@ -318,6 +318,12 @@ tnt.tooltip = {
             return;
         }
 
+        if (section === 'mine' && context === 'header') {
+            const html = tnt.tooltip.minesHeaderTip(key);
+            if (html) tnt.tooltip.bindToElement($el, html, true);
+            return;
+        }
+
         // Helpers
         const replaceAll = (template, replacements) => {
             let out = template;
@@ -374,12 +380,6 @@ tnt.tooltip = {
                 html = tip({ title: `${template.title ? replaceAll(template.title, {}) : key}${context === 'cell' ? ` · ${cityName}` : ''}`, tag: context === 'cell' && value !== undefined ? fmt(value) : '', notes: context === 'cell' ? [] : [template.body] });
             }
             tnt.tooltip.bindToElement($el, html, true);
-            return;
-        }
-
-        if (section === 'mine' && context === 'header') {
-            const html = tnt.tooltip.minesHeaderTip(key);
-            if (html) tnt.tooltip.bindToElement($el, html, true);
             return;
         }
 
