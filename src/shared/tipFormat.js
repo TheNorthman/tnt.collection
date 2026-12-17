@@ -8,16 +8,17 @@
 // Colour means one thing: red = short / full / problem, green = ok / upgradable, amber = estimate (also marked ~), blue = time / progress.
 export const TIP_COLORS = { ink: '#000', mute: '#6b5d3c', line: '#b9a36a', red: '#b3261e', green: '#2f7d32', amber: '#a86a00', blue: '#1f5f99' };
 const C = TIP_COLORS;
-const KIND_COLOR = { good: C.green, bad: C.red, est: C.amber, info: C.blue };
+const KIND_COLOR = { good: C.green, bad: C.red, est: C.amber, info: C.blue, gold: '#7a4e00' };
 
 // Sizes are fixed, nothing wraps inside a chip.
 const chipStyle = (kind) => {
     const col = KIND_COLOR[kind];
+    if (kind === 'gold') return 'display:inline-block;margin:0 4px 3px 0;padding:0 6px;border:1px solid #c9971c;border-radius:10px;background:linear-gradient(#fff1b8,#f2c744);box-shadow:0 0 3px rgba(201,151,28,.8);white-space:nowrap;line-height:1.5;';
     const bg = kind === 'bad' ? 'rgba(179,38,30,.10)' : kind === 'good' ? 'rgba(47,125,50,.10)' : kind === 'info' ? 'rgba(31,95,153,.10)' : 'rgba(255,255,255,.35)';
     return `display:inline-block;margin:0 4px 3px 0;padding:0 6px;border:1px ${kind === 'est' ? 'dashed' : 'solid'} ${col || C.line};border-radius:10px;background:${bg};white-space:nowrap;line-height:1.5;`;
 };
 
-// chip: { label, value, unit (small grey, after the value), kind: 'good'|'bad'|'est'|'info' (colours the value) }
+// chip: { label, value, unit (small grey, after the value), kind: 'good'|'bad'|'est'|'info'|'gold' (colours the value; gold = golden box, used for ambrosia) }
 export function chip({ label, value, unit, kind } = {}) {
     const lab = label ? `<span style="font-size:10px;color:${C.mute};">${label}</span> ` : '';
     const val = `<b style="color:${KIND_COLOR[kind] || C.ink} !important;font-size:12px;">${value}</b>`;

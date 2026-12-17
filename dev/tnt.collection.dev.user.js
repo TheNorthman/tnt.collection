@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.15
+// @version      3.1.1-dev.16
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4477,9 +4477,10 @@
   // src/shared/tipFormat.js
   var TIP_COLORS = { ink: "#000", mute: "#6b5d3c", line: "#b9a36a", red: "#b3261e", green: "#2f7d32", amber: "#a86a00", blue: "#1f5f99" };
   var C = TIP_COLORS;
-  var KIND_COLOR = { good: C.green, bad: C.red, est: C.amber, info: C.blue };
+  var KIND_COLOR = { good: C.green, bad: C.red, est: C.amber, info: C.blue, gold: "#7a4e00" };
   var chipStyle = (kind) => {
     const col = KIND_COLOR[kind];
+    if (kind === "gold") return "display:inline-block;margin:0 4px 3px 0;padding:0 6px;border:1px solid #c9971c;border-radius:10px;background:linear-gradient(#fff1b8,#f2c744);box-shadow:0 0 3px rgba(201,151,28,.8);white-space:nowrap;line-height:1.5;";
     const bg = kind === "bad" ? "rgba(179,38,30,.10)" : kind === "good" ? "rgba(47,125,50,.10)" : kind === "info" ? "rgba(31,95,153,.10)" : "rgba(255,255,255,.35)";
     return `display:inline-block;margin:0 4px 3px 0;padding:0 6px;border:1px ${kind === "est" ? "dashed" : "solid"} ${col || C.line};border-radius:10px;background:${bg};white-space:nowrap;line-height:1.5;`;
   };
@@ -5256,7 +5257,7 @@
         tag: bold(Number.isFinite(f.gold) ? fmt(Math.round(f.gold)) : "", ""),
         bar: { pct: Math.min(100, pct2), kind: pct2 >= 100 ? "bad" : pct2 >= 85 ? "warn" : "ok", label: `Costs take ${pct2}% of income`, right: `Net ${sg(net)}/h` },
         lowerBars: costs ? [segBar({ segs: [{ n: upkeep, color: RED, title: `upkeep ${fmt(upkeep)}` }, { n: sci, color: YELLOW, title: `scientists ${fmt(sci)}` }], label: `Upkeep ${fmt(upkeep)}`, right: `Scientists ${fmt(sci)}` })] : [],
-        chipLines: [[tbl], [Number.isFinite(f.ambrosia) ? chip({ label: "ambrosia", value: fmt(f.ambrosia) }) : null, Number.isFinite(f.gold) ? chip({ label: "gold in 24h", value: `~${fmt(Math.round(f.gold + net * 24))}`, kind: "est" }) : null]],
+        chipLines: [[tbl], [Number.isFinite(f.ambrosia) ? chip({ label: "ambrosia", value: fmt(f.ambrosia), kind: "gold" }) : null, Number.isFinite(f.gold) ? chip({ label: "gold in 24h", value: `~${fmt(Math.round(f.gold + net * 24))}`, kind: "est" }) : null]],
         notes: ["Whole player, per hour (unit assumed). Per town gold is not collected yet."]
       });
     },
@@ -5365,7 +5366,7 @@
           tag: bold(Number.isFinite(f.gold) ? `${fmt(Math.round(f.gold))} gold` : ""),
           bar: { pct: Math.min(100, pct2), kind: pct2 >= 100 ? "bad" : pct2 >= 85 ? "warn" : "ok", label: `Costs take ${pct2}% of income`, right: `Net ${sg(net)}/h` },
           chips: [chip({ label: "income", value: sg(f.income), unit: "/h", kind: "good" }), chip({ label: "upkeep", value: sg(-upkeep), unit: "/h", kind: upkeep ? "bad" : void 0 }), chip({ label: "scientists", value: sg(-sci), unit: "/h", kind: sci ? "bad" : void 0 }), chip({ label: "net", value: sg(net), unit: "/h", kind: net < 0 ? "bad" : "good" })],
-          chips2: [Number.isFinite(f.gold) ? chip({ label: "gold in 24h", value: `~${fmt(Math.round(f.gold + net * 24))}`, kind: "est" }) : null, Number.isFinite(f.ambrosia) ? chip({ label: "ambrosia", value: fmt(f.ambrosia) }) : null]
+          chips2: [Number.isFinite(f.gold) ? chip({ label: "gold in 24h", value: `~${fmt(Math.round(f.gold + net * 24))}`, kind: "est" }) : null, Number.isFinite(f.ambrosia) ? chip({ label: "ambrosia", value: fmt(f.ambrosia), kind: "gold" }) : null]
         };
       }
       const tr = tnt.ikariam.get.military.transporters();

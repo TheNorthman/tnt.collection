@@ -4,6 +4,7 @@
 
 ### Added
 - Town Hall view is read when you open it (net gold, growth, satisfaction and its bonuses, corruption, housing space, garrison limits, action points, population split) and stored per town.
+- Ambrosia shows in a golden box in the finance tooltips.
 - Tooltip on the Town Hall icon in the City Info header: gold, income, upkeep, scientists, net per hour, gold in 24h, ambrosia, and a table of all towns (Town Hall level, inhabitants, free citizens, net gold, satisfaction) with totals and free transporters.
 - Tooltip on the Wood and Luxury icons in the Mines group header: all your saw mills / luxury mines compared per island (level, workers, next level pool, bonus, own production per hour).
 - Click the Town Hall level in the Resources table to go to that city and open its Town Hall (same as the Buildings table).
