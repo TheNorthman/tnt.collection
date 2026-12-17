@@ -213,3 +213,8 @@ Every own town spends wine (the tavern's wine spending, stored as `wineSpending`
 - Research ids are not bound to an area by number (Market 2070 and Carpentry 2150 are Seafaring, Architecture 1120 is listed in Economy). The area is the list the page returns.
 - `src/ikariam/static/research.js` is the catalog (70 entries: name, area, cost, prerequisites). Cost is null for 1010, 3070-3100 and the "Future" entries. Mythology was not recorded.
 - Plan to a research = all unresearched prerequisites; time = (chain points - points owned) / points per hour. Assumed: points owned are spendable on the chain. Unknown flags (area never opened) are not counted.
+
+### Research "Future" levels reduce upkeep (seen 2026-12-17)
+
+- Militaristic Future (Military area) says "2% less upkeep for units" per level, Seafaring Future "2% less upkeep for ships". The advisor shows the NEXT level: "Militaristic Future (8)" = 7 levels done, "Seafaring Future (7)" = 6 done (assumed: the number is the level being researched). Next-level costs seen: Military L8 4,262,400 points, Seafaring L7 3,729,600 points.
+- Not enough alone: troops 8,231 x 0.86 + fleets 18,060 x 0.88 = 22,972/h, the game's Finances tooltip shows 19,291/h. The remaining discount is **unexplained** (other researches or the Finances "Basic Costs" Research lines, to be read from the Finances screen).
