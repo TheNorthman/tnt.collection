@@ -228,6 +228,33 @@ export async function workshopScenario(context, settleSeconds) {
 // detail page of every research id that may exist (areas 1xxx seafaring, 2xxx economy, 3xxx science, 4xxx military; ids look like
 // 1060, 4030). Pages that do not exist answer with an error text, which is saved too. The help pages are static game rules; the
 // advisor shows the player's own research state (test account only).
+export async function iconsScenario(context, settleSeconds) {
+    // finds the game header's transport-ship icon: elements whose text looks like "233 (233)" plus the background images / imgs around them
+    const checks = [];
+    const add = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
+    const page = (await waitForGame(context, 60)) || (await gamePage(context));
+    const found = await page.evaluate(() => {
+        const out = [];
+        const bg = (el) => { const b = getComputedStyle(el).backgroundImage; return b && b !== 'none' ? b : null; };
+        document.querySelectorAll('body *').forEach((el) => {
+            if (el.children.length) return;
+            if (!/^\s*\d[\d,.]*\s*\(\d[\d,.]*\)\s*$/.test(el.textContent || '')) return;
+            const chain = [];
+            let n = el;
+            for (let i = 0; i < 4 && n && n.parentElement; i++, n = n.parentElement) {
+                const kids = [n, ...n.parentElement.children].map((k) => ({ tag: k.tagName, id: k.id, cls: k.className && k.className.toString(), bg: bg(k), img: k.tagName === 'IMG' ? k.src : null }));
+                chain.push(kids);
+            }
+            out.push({ text: el.textContent.trim(), id: el.id, cls: el.className && el.className.toString(), chain });
+        });
+        return out;
+    }).catch(() => []);
+    add('icons: header elements found', found.length > 0, `${found.length} elements`);
+    await mkdir(path.join(captureDir, 'fixtures'), { recursive: true });
+    await writeFile(path.join(captureDir, 'fixtures', 'icons.json'), JSON.stringify(found, null, 1));
+    return checks;
+}
+
 export async function researchScenario(context, settleSeconds) {
     const checks = [];
     const add = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
@@ -317,6 +344,7 @@ async function main() {
             if (opts.unithelp) checks.push(...(await unitHelpScenario(context, opts.settle)));
             if (opts.workshop) checks.push(...(await workshopScenario(context, opts.settle)));
             if (opts.research) checks.push(...(await researchScenario(context, opts.settle)));
+            if (opts.icons) checks.push(...(await iconsScenario(context, opts.settle)));
             for (const c of checks) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.detail ? ' (' + c.detail + ')' : ''}`);
             const failed = checks.filter(c => !c.ok).length;
             console.log(failed ? `VERIFY FAILED: ${failed} of ${checks.length} checks` : `VERIFY OK: ${checks.length} checks`);
