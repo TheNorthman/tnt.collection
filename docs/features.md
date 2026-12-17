@@ -22,7 +22,7 @@ Column groups, each of which can be switched on or off in the options:
 | Military | land units and ships per city (updated when the game shows the city's troops); icons are the colorful row of the game's unit sprites |
 | Mines | wood mine level and luxury mine level of the city's island (shared by all your cities on the same island) |
 
-Four buttons at the top left of the panel (next to the minimize and refresh buttons) switch between the tables: Resources, Buildings, **Army** and **Navy**. Army and Navy list one column per land unit type and ship type (the game's own icon in the header, taken from the game's unit sprites), a sum column and a Total row; both can be switched off in the options.
+Four buttons at the top left of the panel (next to the minimize and refresh buttons) switch between the tables: Resources, Buildings, **Army** and **Navy**. Army and Navy list one column per land unit type and ship type (the game's own icon in the header, taken from the game's unit sprites), a sum column and a Total row; clicking a header icon opens that unit's or ship's help page in the game; both can be switched off in the options.
 
 A **Total** row sums the columns. Cells are highlighted when a warehouse is almost full or a stock is low. 
 **Resource tooltip** (hover the number, the whole cell is the hover area): production per hour and per 24 hours on its own line above a storage bar (stock against capacity, with the text inside the bar), *Full in* (time until the warehouse is full, "~" because it is calculated), *Estimated now* (the last reading plus production since, shown when the reading is more than 2 minutes old) and the storage capacity. A city that does not produce the resource says "Not produced in this city".
