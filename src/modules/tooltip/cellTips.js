@@ -39,8 +39,8 @@ const costChips = (cost, prefix) => {
 const upkeepFactor = (kind) => { const d = tnt.data.storage.upkeepDiscount; return d && Number.isFinite(d[kind]) ? 1 - d[kind] / 100 : null; };
 const upkeepAfter = (raw, kind) => { const f = upkeepFactor(kind); return f === null ? raw : raw * f; };
 const upkeepUnit = (kind) => upkeepFactor(kind) === null ? '/h upkeep (before research)' : '/h upkeep';
-// Ship icon for the transport load (game CDN fleet picture, hidden if it does not load; the text label "load" stays)
-const SHIP_ICON = '<img src="/cdn/all/both/characters/fleet/60x60/ship_steamboat_faceright.png" style="height:16px;vertical-align:middle;" onerror="this.style.display=\'none\'">';
+// Ship icon for the transport load (the merchant ship icon of the game's own Merchant Fleet, given by Ronny, hidden if it does not load; the text label "load" stays)
+const SHIP_ICON = '<img src="/cdn/all/both/minimized/merchantNavy.png" style="height:16px;vertical-align:middle;" onerror="this.style.display=\'none\'">';
 const totalChips = (t, kind) => [chip({ label: 'hit points', value: fmt(t.hp) }), chip({ label: 'max damage', value: fmt(t.damage) }), chip({ label: GOLD_ICON, value: fmt(Math.round(upkeepAfter(t.upkeep, kind))), unit: upkeepUnit(kind) }), chip({ label: ic('citizens'), value: fmt(t.citizens), unit: 'inhabitants' }), ...(t.load ? [chip({ label: SHIP_ICON, value: fmt(t.load), unit: 'load' })] : [])];
 const workshopLine = (code) => {
     const w = tnt.data.storage.workshop;

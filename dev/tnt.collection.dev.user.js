@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.43
+// @version      3.1.1-dev.44
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5522,7 +5522,7 @@
     return f === null ? raw : raw * f;
   };
   var upkeepUnit = (kind) => upkeepFactor(kind) === null ? "/h upkeep (before research)" : "/h upkeep";
-  var SHIP_ICON = `<img src="/cdn/all/both/characters/fleet/60x60/ship_steamboat_faceright.png" style="height:16px;vertical-align:middle;" onerror="this.style.display='none'">`;
+  var SHIP_ICON = `<img src="/cdn/all/both/minimized/merchantNavy.png" style="height:16px;vertical-align:middle;" onerror="this.style.display='none'">`;
   var totalChips = (t, kind) => [chip({ label: "hit points", value: fmt(t.hp) }), chip({ label: "max damage", value: fmt(t.damage) }), chip({ label: GOLD_ICON, value: fmt(Math.round(upkeepAfter(t.upkeep, kind))), unit: upkeepUnit(kind) }), chip({ label: ic("citizens"), value: fmt(t.citizens), unit: "inhabitants" }), ...t.load ? [chip({ label: SHIP_ICON, value: fmt(t.load), unit: "load" })] : []];
   var workshopLine = (code) => {
     const w = tnt.data.storage.workshop;
