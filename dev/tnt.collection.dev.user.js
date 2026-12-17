@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.22
+// @version      3.1.1-dev.23
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3859,7 +3859,7 @@
       let hasConstruction = false;
       let upgradable = false;
       if (!Array.isArray(buildingArray) || buildingArray.length === 0) {
-        return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}" style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};"></td>`;
+        return `<td class="${tdClass}" data-building-type="${buildingType}" data-city-id="${cityId}" style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};"></td>`;
       }
       const buildingDef = TNT_BUILDING_DEFINITIONS.find((def) => def.key === buildingType);
       buildingArray.forEach((b) => {

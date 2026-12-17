@@ -488,7 +488,8 @@ tnt.tableBuilder = {
         let upgradable = false;
 
         if (!Array.isArray(buildingArray) || buildingArray.length === 0) {
-            return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}" style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};"></td>`;
+            // No building of this type in the city: nothing to show, so no tooltip target
+            return `<td class="${tdClass}" data-building-type="${buildingType}" data-city-id="${cityId}" style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};"></td>`;
         }
 
         const buildingDef = TNT_BUILDING_DEFINITIONS.find(def => def.key === buildingType);

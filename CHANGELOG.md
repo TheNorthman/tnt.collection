@@ -6,6 +6,9 @@
 - Header tooltips (Town Hall icon and others) no longer blink away when the mouse arrives from below: the box is non-interactive every time it is shown and is placed from the entry point at once.
 - Town Hall header icon tooltip no longer disappears when the mouse moves a few pixels up over the icon: the link around the icon now covers the whole picture (it was smaller, so the top of the icon was outside the hover area).
 
+### Changed
+- Buildings table: cells where the city has no building of that type no longer show a tooltip (it only held the building name).
+
 ### Added
 - The Town Hall cell tooltip in the Buildings table now also shows the town's Town Hall view data: population split bar (workers, scientists, priests, citizens), net gold, satisfaction, growth, scientists with research and their cost, housing, corruption, action points and garrison limits (after that town's Town Hall was opened once).
 - Population header tooltip has a Scientists column per town (from the stored Town Hall view; "?" until that town's Town Hall was opened once) with a total.
