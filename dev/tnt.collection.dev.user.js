@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.31
+// @version      3.1.1-dev.32
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5337,8 +5337,13 @@
   var ownCities2 = () => Object.entries(tnt.data.storage.city || {}).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => ({ id, c }));
   var color = (i, n) => `hsl(${Math.round(i * 360 / n + 200) % 360},55%,68%)`;
   var RES_LABEL = { wood: "wood", wine: "wine", marble: "marble", crystal: "crystal", sulfur: "sulphur" };
-  var costChips = (cost, label) => Object.entries(cost || {}).filter(([, v]) => v > 0).map(([k, v], i) => chip({ label: i === 0 && label ? `${label} ${RES_LABEL[k] || k}` : RES_LABEL[k] || k, value: fmt(v) }));
-  var totalChips = (t) => [chip({ label: "hit points", value: fmt(t.hp) }), chip({ label: "max damage", value: fmt(t.damage) }), chip({ label: "upkeep", value: fmt(t.upkeep), unit: "gold/h" }), chip({ label: "inhabitants", value: fmt(t.citizens) }), ...t.load ? [chip({ label: "transport load", value: fmt(t.load) })] : []];
+  var GOLD_ICON = `<img class="tnt_resource_icon" alt="gold" title="gold" src="/cdn/all/both/resources/icon_gold.png" onerror="this.style.display='none'">`;
+  var resIcon = (k) => k in RES_INDEX ? ic(RES_INDEX[k]) : "";
+  var costChips = (cost, prefix) => {
+    const chips = Object.entries(cost || {}).filter(([, v]) => v > 0).map(([k, v]) => chip({ label: resIcon(k) || RES_LABEL[k] || k, value: fmt(v) }));
+    return chips.length && prefix ? [mute(prefix), ...chips] : chips;
+  };
+  var totalChips = (t) => [chip({ label: "hit points", value: fmt(t.hp) }), chip({ label: "max damage", value: fmt(t.damage) }), chip({ label: GOLD_ICON, value: fmt(t.upkeep), unit: "/h upkeep" }), chip({ label: ic("citizens"), value: fmt(t.citizens), unit: "inhabitants" }), ...t.load ? [chip({ label: "transport load", value: fmt(t.load) })] : []];
   var workshopLine = (code) => {
     const w = tnt.data.storage.workshop;
     if (!w) return [];
@@ -5481,22 +5486,28 @@
     unitTip(code) {
       const u = [...TNT_ARMY_UNITS, ...TNT_FLEET_UNITS].find((x) => x.code === code), st = TNT_UNIT_STATS[code];
       if (!u || !st) return null;
-      const chips = [chip({ label: "hit points", value: fmt(st.hp) }), chip({ label: "armour", value: st.armor ? fmt(st.armor) : "-" }), chip({ label: "speed", value: fmt(st.speed) }), chip({ label: "size", value: fmt(st.size) })];
+      const peers = Object.entries(TNT_UNIT_STATS).filter(([c]) => c < "s300" === code < "s300").map(([, v]) => v);
+      const top = (f) => Math.max(1, ...peers.map(f));
+      const dmgOf = (v) => Math.max(...v.weapons.map((w) => w[1]));
+      const statBar = (label, val, f, kind) => bar({ pct: val / top(f) * 100, label, right: fmt(val), kind });
+      const bars = [statBar("Hit points", st.hp, (v) => v.hp, "ok"), statBar("Max damage", dmgOf(st), dmgOf, "bad"), statBar("Armour", st.armor, (v) => v.armor, "info"), statBar("Speed", st.speed, (v) => v.speed, "warn")];
+      const chips = [chip({ label: "size", value: fmt(st.size) })];
       const up = workshopLine(code);
       const perHead = [
-        chip({ label: "inhabitant", value: fmt(st.citizens || 0) }),
-        chip({ label: "upkeep", value: fmt(st.upkeep || 0), unit: "gold/h" }),
+        chip({ label: ic("citizens"), value: fmt(st.citizens || 0), unit: "inhabitants" }),
+        chip({ label: GOLD_ICON, value: fmt(st.upkeep || 0), unit: "/h upkeep" }),
         ...st.load ? [chip({ label: "transport load", value: fmt(st.load) })] : [],
         ...st.upkeep ? [chip({ label: "damage per upkeep", value: (Math.max(...st.weapons.map((w) => w[1])) / st.upkeep).toFixed(1) })] : []
       ];
       const cities = Object.values(tnt.data.storage.city || {});
       const owned = cities.some((c) => (parseInt((st.req && st.req.building === 5 ? c.fleet : c.army)?.[code]) || 0) > 0);
-      const reqChips = [];
+      const reqChips = [], reqBars = [];
       if (st.req) {
         const stats = cities.map((c) => unitStatus(st.req, c, tnt.data.storage.research || {}, true).building);
         const known = stats.filter((b) => b && b.have !== null).map((b) => b.have);
         const best = known.length ? Math.max(...known) : null;
         reqChips.push(chip({ label: st.req.buildingName, value: `${st.req.level}${best === null ? "" : " (best town " + best + ")"}`, kind: best === null ? "est" : best >= st.req.level ? "good" : "bad" }));
+        if (best !== null) reqBars.push(bar({ pct: Math.min(100, best / st.req.level * 100), label: st.req.buildingName, right: `${best} / ${st.req.level}`, kind: best >= st.req.level ? "ok" : "bad" }));
         if (st.req.research) {
           const has = owned ? true : (tnt.data.storage.research || {})[st.req.research.id];
           reqChips.push(chip({ label: "research", value: `${st.req.research.name}${has === true ? "" : has === false ? " - missing" : " - unknown"}`, kind: has === true ? "good" : has === false ? "bad" : "est" }));
@@ -5507,6 +5518,7 @@
         minWidth: 240,
         title: u.name,
         tag: bold(fmt(Math.max(...st.weapons.map((w) => w[1])))),
+        extraBars: [...bars, ...reqBars],
         chipLines: [chips, costChips(st.cost, "cost"), perHead, reqChips, up, [tbl]],
         notes: [`${st.role}. The tag is the strongest weapon (max damage per unit). Cost, upkeep and inhabitants are per unit (upkeep per hour is assumed). Base values from the game help page; click the icon to open it (this also reads which researches you have). A dimmed unit in the table cannot be trained yet.`]
       });
@@ -5523,12 +5535,16 @@
       const n = rows.reduce((a, r) => a + r.n, 0);
       if (!n) return null;
       const tot = groupTotals({ [code]: n });
+      const scope = groupTotals(cityId === "all" ? tnt.dataCollector.calculateTotals()[kind] || {} : cities[cityId]?.[kind] || {});
+      const share = (label, a, b, k) => b > 0 ? bar({ pct: a / b * 100, label, right: `${Math.round(a / b * 100)}%`, kind: k }) : "";
+      const shareBars = [share("Share of damage", tot.damage, scope.damage, "bad"), share("Share of hit points", tot.hp, scope.hp, "ok"), share("Share of upkeep", tot.upkeep, scope.upkeep, "warn")].filter(Boolean);
       const lines = [totalChips(tot), costChips(tot.cost, "built for"), workshopLine(code)];
       if (cityId === "all" && rows.length > 1) lines.push([tnt.tooltip.legendTable(["Town", "Count", "Dmg", "Upkeep"], rows.map((r) => ({ sw: null, cells: [r.c.name || "?", fmt(r.n), bold(fmt(r.n * each)), fmt(r.n * (st.upkeep || 0))] })))]);
       return tip({
         minWidth: 220,
         title: `${u.name}${cityId === "all" ? " - all towns" : " \xB7 " + (own[0].name || cityId)}`,
         tag: bold(fmt(n)),
+        extraBars: shareBars,
         chipLines: lines,
         notes: [`Each: ${fmt(each)} damage, ${fmt(st.hp)} hit points, ${fmt(st.upkeep || 0)} upkeep (per hour assumed), ${fmt(st.citizens || 0)} inhabitants. Base values.`]
       });
