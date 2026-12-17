@@ -33,6 +33,8 @@ A **Total** row sums the columns. Cells are highlighted when a warehouse is almo
 
 **Mine tooltip** (hover a Wood or Luxury level in the Mines columns): island and level, a running upgrade with time left, what the next level needs, and four bars: **Workers** (employed, free citizens that could fill open places, places nobody can fill; the maximum allows for the game's overload and for islands where other players have more people), **Donations** (your own total in green, the other players in alternating reds, with your share and rank; the game gives one total per player, not per town), **Pool for next level** (donated so far against what is needed; shared by all players on the island) and **Bonus** (the parts side by side, e.g. Cinetheatre, Forester's House, god; percentages rounded to 2 decimals). Hover a bar segment for its exact figure. The own production of the island moved to the resource header tooltip (below). It is based on the mine screens the game shows, so a mine you have not opened since TNT was installed shows less; open the mine once, or click the cell (a mine opened by TNT's own click or by reloading the page is recorded too). Screens seen from several of your towns on one island are merged.
 
+**Click the Town Hall level** in the Resources table to go to that city and open its Town Hall, the same as clicking a level in the Buildings table.
+
 **Click a mine cell** to open that mine (Saw Mill or luxury mine) as a dialog over the island view, in your saved window layout. If the city is another one, TNT switches to it first, also across the page reload.
 
 You can **drag a group header** onto another one to change the order of the groups. The order is saved. Groups with nothing to show are hidden.

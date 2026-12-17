@@ -168,7 +168,10 @@ tnt.tableBuilder = {
                 townHallLevel = arr.reduce((acc, b) => acc + (parseInt(b.level) || 0), 0);
                 if (arr.some(b => b.upgradable)) townHallGreen = true;
             }
-            html += `<td class="tnt_building_level${townHallGreen ? ' green' : ''} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="townHall" data-city-id="${cityId}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${townHallLevel}</td>`;
+            // A click opens the Town Hall in its city (same as the Buildings table cells, see attachEventHandlers)
+            const thFirst = city.buildings && Array.isArray(city.buildings['townHall']) ? city.buildings['townHall'][0] : null;
+            const thOpen = thFirst && thFirst.position !== undefined ? ` data-open-view="townHall" data-open-position="${thFirst.position}"` : '';
+            html += `<td class="tnt_building_level${townHallGreen ? ' green' : ''} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="townHall" data-city-id="${cityId}"${thOpen} style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;${thOpen ? 'cursor:pointer;' : ''}">${townHallLevel}</td>`;
 
             // Optional data columns
             if (settings.showPopulation) {
@@ -581,7 +584,7 @@ tnt.tableBuilder = {
 
         // Click on a level: go to that city and open the building's dialog. Delayed a moment so a double click (edit the maxed
         // level, below) does not open anything.
-        $(document).off('click.tntOpen').on('click.tntOpen', '#tnt_buildings_table td.tnt_building_level[data-open-position]', function (event) {
+        $(document).off('click.tntOpen').on('click.tntOpen', '#tnt_buildings_table td.tnt_building_level[data-open-position], #tnt_resources_table td.tnt_building_level[data-open-position]', function (event) {
             if ($(event.target).is('input')) return;
             const $cell = $(this);
             clearTimeout($cell.data('tntOpenTimer'));
