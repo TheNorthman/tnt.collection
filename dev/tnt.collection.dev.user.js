@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.16
+// @version      3.1.1-dev.17
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5191,9 +5191,9 @@
     // Header icons Population / Citizens / Military / Navy: all own towns, one bar split per town and a table.
     groupTip(key) {
       const def = {
-        population: { title: "Population", val: (c) => Math.round(Number(c.population)), cols: ["Pop", "Free", "Free %"], extra: (c, v) => {
-          const f = Math.floor(Number(c.citizens));
-          return [bold(fmt(v)), fmt(f), `${v ? Math.round(f / v * 100) : 0}%`];
+        population: { title: "Population", val: (c) => Math.round(Number(c.population)), cols: ["Pop", "Free", "Free %", "Sci"], extra: (c, v) => {
+          const f = Math.floor(Number(c.citizens)), sc = Number(c.townHall?.scientists);
+          return [bold(fmt(v)), fmt(f), `${v ? Math.round(f / v * 100) : 0}%`, Number.isFinite(sc) ? fmt(sc) : mute("?")];
         } },
         citizens: { title: "Free citizens", val: (c) => Math.floor(Number(c.citizens)), cols: ["Free", "Pop", "Free %"], extra: (c, v) => {
           const p = Math.round(Number(c.population));
@@ -5208,13 +5208,15 @@
       const total = rows.reduce((a, r) => a + r.v, 0);
       const segs = rows.map((r, i) => ({ n: r.v, color: color(i, rows.length), title: `${r.c.name}: ${fmt(r.v)}` }));
       const sum = (f) => rows.reduce((a, r) => a + f(r.c), 0);
-      const tot = key === "population" ? [bold(fmt(total)), fmt(sum((c) => Math.floor(Number(c.citizens)) || 0)), ""] : key === "citizens" ? [bold(fmt(total)), fmt(sum((c) => Math.round(Number(c.population)) || 0)), ""] : [bold(fmt(total))];
+      const sciKnown = rows.filter((r) => Number.isFinite(Number(r.c.townHall?.scientists)));
+      const sciTot = sciKnown.length ? bold(fmt(sciKnown.reduce((a, r) => a + Number(r.c.townHall.scientists), 0)) + (sciKnown.length < rows.length ? "+" : "")) : mute("?");
+      const tot = key === "population" ? [bold(fmt(total)), fmt(sum((c) => Math.floor(Number(c.citizens)) || 0)), "", sciTot] : key === "citizens" ? [bold(fmt(total)), fmt(sum((c) => Math.round(Number(c.population)) || 0)), ""] : [bold(fmt(total))];
       const tbl = tnt.tooltip.legendTable(["City", ...def.cols], [
         ...rows.map((r, i) => ({ sw: color(i, rows.length), cells: [r.c.name || "?", ...def.extra(r.c, r.v)] })),
         { sw: "transparent", total: true, cells: [bold("Total"), ...tot] }
       ]);
       const oldest = Math.max(...rows.map((r) => Number.isFinite(r.c.lastUpdate) ? (Date.now() - r.c.lastUpdate) / 1e3 : 0));
-      return tip({ minWidth: 300, title: `${def.title} - ${rows.length} ${rows.length === 1 ? "city" : "cities"}`, tag: bold(fmt(total)), extraBars: [segBar({ segs })], chipLines: [[tbl]], footer: oldest ? `oldest reading ${formatDuration(oldest)} ago` : "" });
+      return tip({ minWidth: 300, title: `${def.title} - ${rows.length} ${rows.length === 1 ? "city" : "cities"}`, tag: bold(fmt(total)), extraBars: [segBar({ segs })], chipLines: [[tbl]], footer: (oldest ? `oldest reading ${formatDuration(oldest)} ago` : "") + (key === "population" && sciKnown.length < rows.length ? `${oldest ? " \xB7 " : ""}? = open that town's Town Hall once` : "") });
     },
     // Total row cell of a resource: where the stock is, and how much of it a pillager could take.
     totalTip(key) {
