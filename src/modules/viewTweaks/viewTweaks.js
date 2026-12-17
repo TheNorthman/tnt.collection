@@ -19,6 +19,15 @@ export function applyViewTweaks(view) {
                 $('#sidebarWidget .indicator').last().trigger('click');
             }
             break;
+        case 'finances': {
+            // Basic Costs box: "- Research (28%)" under Troops, then "- Research (26%)" under Fleets (supply costs repeat the pair).
+            const m = [...(document.getElementById('mainview')?.textContent || '').matchAll(/Research \((\d+)%\)/g)].map(x => parseInt(x[1], 10));
+            if (m.length >= 2) {
+                tnt.data.storage.upkeepDiscount = { army: m[0], fleet: m[1], seenAt: Date.now() };
+                tnt.core.storage.save();
+            }
+            break;
+        }
         case 'tradeAdvisor': $('#tradeAdvisor').children('div.contentBox01h').eq(1).hide(); break;
         case 'militaryAdvisor': $('#militaryAdvisor').find('div.contentBox01h').eq(0).hide(); break;
         case 'researchAdvisor': $('#researchAdvisor').find('div.contentBox01h').eq(1).hide(); break;

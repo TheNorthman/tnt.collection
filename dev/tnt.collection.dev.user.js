@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.37
+// @version      3.1.1-dev.38
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2643,6 +2643,14 @@
           $("#sidebarWidget .indicator").last().trigger("click");
         }
         break;
+      case "finances": {
+        const m = [...(document.getElementById("mainview")?.textContent || "").matchAll(/Research \((\d+)%\)/g)].map((x) => parseInt(x[1], 10));
+        if (m.length >= 2) {
+          tnt.data.storage.upkeepDiscount = { army: m[0], fleet: m[1], seenAt: Date.now() };
+          tnt.core.storage.save();
+        }
+        break;
+      }
       case "tradeAdvisor":
         $("#tradeAdvisor").children("div.contentBox01h").eq(1).hide();
         break;
@@ -5752,8 +5760,12 @@
         const f = tnt.ikariam.get.player.finances();
         const gameUp = f && Number.isFinite(f.upkeep) ? Math.abs(f.upkeep) : null;
         if (gameUp !== null) {
-          const calc = tnt.dataCollector.calculateTotals(), mine = groupTotals(calc.army || {}).upkeep + groupTotals(calc.fleet || {}).upkeep, diff = gameUp - mine;
-          recon.push(chip({ label: "army + navy upkeep", value: fmt(mine), unit: "/h" }), chip({ label: "game upkeep", value: fmt(gameUp), unit: "/h" }), chip({ label: diff === 0 ? "matches" : "difference", value: fmt(diff), kind: diff === 0 ? "good" : "est" }));
+          const calc = tnt.dataCollector.calculateTotals(), disc = tnt.data.storage.upkeepDiscount;
+          const rawA = groupTotals(calc.army || {}).upkeep, rawF = groupTotals(calc.fleet || {}).upkeep;
+          const mine = disc ? Math.round(rawA * (1 - disc.army / 100)) + Math.round(rawF * (1 - disc.fleet / 100)) : rawA + rawF, diff = gameUp - mine;
+          if (disc) recon.push(chip({ label: "research discount", value: `troops ${disc.army}% / fleets ${disc.fleet}%` }));
+          else recon.push(chip({ label: "tip", value: "open the game Finances screen once to read your research discount", kind: "est" }));
+          recon.push(chip({ label: disc ? "army + navy upkeep after research" : "army + navy upkeep", value: fmt(mine), unit: "/h" }), chip({ label: "game upkeep", value: fmt(gameUp), unit: "/h" }), chip({ label: diff === 0 ? "matches" : "difference", value: fmt(diff), kind: diff === 0 ? "good" : "est" }));
         }
       }
       return tip({

@@ -218,3 +218,10 @@ Every own town spends wine (the tavern's wine spending, stored as `wineSpending`
 
 - Militaristic Future (Military area) says "2% less upkeep for units" per level, Seafaring Future "2% less upkeep for ships". The advisor shows the NEXT level: "Militaristic Future (8)" = 7 levels done, "Seafaring Future (7)" = 6 done (assumed: the number is the level being researched). Next-level costs seen: Military L8 4,262,400 points, Seafaring L7 3,729,600 points.
 - Not enough alone: troops 8,231 x 0.86 + fleets 18,060 x 0.88 = 22,972/h, the game's Finances tooltip shows 19,291/h. The remaining discount is **unexplained** (other researches or the Finances "Basic Costs" Research lines, to be read from the Finances screen).
+
+### Upkeep research discount (proven 2026-12-17, Finances screen)
+
+- Finances > Basic Costs lists Troops 8,231 and Fleets 18,060 (exactly our sums of the help-page upkeep, so per-unit upkeep is gold per hour and correct) and below each a "- Research (x%)" line: troops 28% -> 5,926, fleets 26% -> 13,364 (x0.74, rounded). Sum 19,291 = the header "upkeep". The Military Overview shows the discounted values per unit (Steam Giant 311: 3,732 -> 2,687, x0.72).
+- The percentages differ for troops and fleets. Fits the Future levels: 2% per level (Militaristic Future 7 levels = 14%, Seafaring Future 6 levels = 12%) plus 14% from another source (assumed, not proven).
+- Supply costs (a second box) use the same percentages; it is 0 here.
+- TNT reads the two percentages from the Finances view (viewTweaks case 'finances', `storage.upkeepDiscount`; regex on "Research (n%)", first two matches; the view name `finances` is assumed and unproven) and the Army/Navy total Dmg tooltip shows the discounted total next to the game's.
