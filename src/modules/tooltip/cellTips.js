@@ -274,7 +274,17 @@ Object.assign(tnt.tooltip, {
         const nameOf = (code) => defs.find(u => u.code === code);
         const segs = rows.map((r, i) => ({ n: r.sum, color: color(i, rows.length), title: `${nameOf(r.code)?.name || r.code} ${fmt(r.sum)}` }));
         const tbl = tnt.tooltip.legendTable(['', 'Count', 'Dmg each', 'Sum', 'Hit points'], rows.map(r => { const u = nameOf(r.code); const w = TNT_UNIT_STATS[r.code]?.weapons || []; return { sw: null, cells: [`${u ? spriteIcon(u) : ''}${u?.name || r.code}`, fmt(r.n), `${fmt(r.each)}`, bold(fmt(r.sum)), fmt(r.n * (TNT_UNIT_STATS[r.code]?.hp || 0))], title: w.map(x => `${x[0]} ${x[1]}`).join(' / ') }; }));
-        return tip({ minWidth: 300, title, tag: bold(fmt(total)), extraBars: [segBar({ segs, label: `${rows.length} types`, right: fmt(total) })], chipLines: [totalChips(tot), costChips(tot.cost, 'built for'), [tbl]],
+        // reconcile with the game's gold tooltip (header upkeep = whole player): army + navy computed here, the rest is unexplained
+        const recon = [];
+        if (cityId === 'all') {
+            const f = tnt.ikariam.get.player.finances();
+            const gameUp = f && Number.isFinite(f.upkeep) ? Math.abs(f.upkeep) : null;
+            if (gameUp !== null) {
+                const calc = tnt.dataCollector.calculateTotals(), mine = groupTotals(calc.army || {}).upkeep + groupTotals(calc.fleet || {}).upkeep, diff = gameUp - mine;
+                recon.push(chip({ label: 'army + navy upkeep', value: fmt(mine), unit: '/h' }), chip({ label: 'game upkeep', value: fmt(gameUp), unit: '/h' }), chip({ label: diff === 0 ? 'matches' : 'difference', value: fmt(diff), kind: diff === 0 ? 'good' : 'est' }));
+            }
+        }
+        return tip({ minWidth: 300, title, tag: bold(fmt(total)), extraBars: [segBar({ segs, label: `${rows.length} types`, right: fmt(total) })], chipLines: [totalChips(tot), costChips(tot.cost, 'built for'), ...(recon.length ? [recon] : []), [tbl]],
             notes: ['Upkeep (gold per hour, assumed) and inhabitants are the sum over the units. Max damage = count x the damage of the unit\'s strongest weapon, base values from the game help pages. Accuracy, enemy armor, research and upgrades are not included.'] });
     },
 
