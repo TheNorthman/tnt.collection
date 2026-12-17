@@ -195,6 +195,35 @@ export async function unitHelpScenario(context, settleSeconds) {
     return checks;
 }
 
+// Records the Workshop view (--workshop) of the current own city into capture/fixtures/workshop.json: the per unit and per ship
+// upgrade levels (Damage +5, Armour +5 ...) that change the real stats. Both tabs are asked for; the raw replies are saved.
+export async function workshopScenario(context, settleSeconds) {
+    const checks = [];
+    const add = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
+    const page = (await waitForGame(context, 60)) || (await gamePage(context));
+    await page.evaluate(() => {
+        if (window.__tntHelpWrapped) return;
+        window.__tntHelpWrapped = true;
+        const wrap = (t) => { if (!t || typeof t.parseResponse !== 'function') return; const o = t.parseResponse; t.parseResponse = function (r) { try { window.__tntHelpLast = JSON.parse(JSON.stringify(r)); } catch (e) { window.__tntHelpLast = null; } return o.apply(this, arguments); }; };
+        wrap(ajax.Responder); try { wrap(ikariam.controller.ajaxResponder); } catch (e) { /* none yet */ }
+    }).catch(() => {});
+    const info = await page.evaluate(() => { const id = tnt.get.city.id(); const w = (tnt.data.storage.city[id]?.buildings?.workshop || [])[0]; return { id, position: w ? w.position : null }; }).catch(() => ({}));
+    add('workshop: found in the current city', info.position !== null && info.position !== undefined, JSON.stringify(info));
+    if (info.position === null || info.position === undefined) return checks;
+    const out = {};
+    for (const tab of ['tabUnits', 'tabShips']) {
+        const url = `?view=workshop&cityId=${info.id}&position=${info.position}&activeTab=${tab}`;
+        await page.evaluate((u) => { window.__tntHelpLast = null; ajaxHandlerCall(u); }, url).catch(() => {});
+        let reply = null;
+        for (let i = 0; i < 20 && !reply; i++) { await new Promise((r) => setTimeout(r, 500)); reply = await page.evaluate(() => window.__tntHelpLast).catch(() => null); }
+        out[tab] = { url, reply };
+        add(`workshop reply ${tab}`, reply, reply ? '' : 'no reply');
+    }
+    await mkdir(path.join(captureDir, 'fixtures'), { recursive: true });
+    await writeFile(path.join(captureDir, 'fixtures', 'workshop.json'), JSON.stringify(out, null, 1));
+    return checks;
+}
+
 // Regression: leaving city view for island view must not wipe the stored buildings of the city that was active.
 export async function islandScenario(context, settleSeconds) {
     const checks = [];
@@ -254,6 +283,7 @@ async function main() {
             if (opts.island) checks.push(...await islandScenario(context, opts.settle));
             if (opts.troops) checks.push(...(await troopsScenario(context, opts.settle)));
             if (opts.unithelp) checks.push(...(await unitHelpScenario(context, opts.settle)));
+            if (opts.workshop) checks.push(...(await workshopScenario(context, opts.settle)));
             for (const c of checks) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.detail ? ' (' + c.detail + ')' : ''}`);
             const failed = checks.filter(c => !c.ok).length;
             console.log(failed ? `VERIFY FAILED: ${failed} of ${checks.length} checks` : `VERIFY OK: ${checks.length} checks`);
