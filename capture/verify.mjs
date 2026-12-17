@@ -224,6 +224,38 @@ export async function workshopScenario(context, settleSeconds) {
     return checks;
 }
 
+// Records the research views (--research) into capture/fixtures/research.json: the Research Advisor (default and per area) and the
+// detail page of every research id that may exist (areas 1xxx seafaring, 2xxx economy, 3xxx science, 4xxx military; ids look like
+// 1060, 4030). Pages that do not exist answer with an error text, which is saved too. The help pages are static game rules; the
+// advisor shows the player's own research state (test account only).
+export async function researchScenario(context, settleSeconds) {
+    const checks = [];
+    const add = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
+    const page = (await waitForGame(context, 60)) || (await gamePage(context));
+    await page.evaluate(() => {
+        if (window.__tntHelpWrapped) return;
+        window.__tntHelpWrapped = true;
+        const wrap = (t) => { if (!t || typeof t.parseResponse !== 'function') return; const o = t.parseResponse; t.parseResponse = function (r) { try { window.__tntHelpLast = JSON.parse(JSON.stringify(r)); } catch (e) { window.__tntHelpLast = null; } return o.apply(this, arguments); }; };
+        wrap(ajax.Responder); try { wrap(ikariam.controller.ajaxResponder); } catch (e) { /* none yet */ }
+    }).catch(() => {});
+    const urls = ['?view=researchAdvisor', '?view=researchAdvisor&oldView=city&researchType=seafaring', '?view=researchAdvisor&oldView=city&researchType=economy',
+        '?view=researchAdvisor&oldView=city&researchType=science', '?view=researchAdvisor&oldView=city&researchType=military'];
+    for (let area = 1; area <= 4; area++) for (let n = 1; n <= 25; n++) { const id = area * 1000 + n * 10; urls.push(`?view=researchDetail&researchId=${id}&helpId=17&subHelpId=${area}`); }
+    const out = {};
+    let got = 0;
+    for (const url of urls) {
+        await page.evaluate((u) => { window.__tntHelpLast = null; ajaxHandlerCall(u); }, url).catch(() => {});
+        let reply = null;
+        for (let i = 0; i < 12 && !reply; i++) { await new Promise((r) => setTimeout(r, 400)); reply = await page.evaluate(() => window.__tntHelpLast).catch(() => null); }
+        out[url] = reply;
+        if (reply) got++;
+    }
+    add('research: pages answered', got > 0, `${got} of ${urls.length}`);
+    await mkdir(path.join(captureDir, 'fixtures'), { recursive: true });
+    await writeFile(path.join(captureDir, 'fixtures', 'research.json'), JSON.stringify(out));
+    return checks;
+}
+
 // Regression: leaving city view for island view must not wipe the stored buildings of the city that was active.
 export async function islandScenario(context, settleSeconds) {
     const checks = [];
@@ -284,6 +316,7 @@ async function main() {
             if (opts.troops) checks.push(...(await troopsScenario(context, opts.settle)));
             if (opts.unithelp) checks.push(...(await unitHelpScenario(context, opts.settle)));
             if (opts.workshop) checks.push(...(await workshopScenario(context, opts.settle)));
+            if (opts.research) checks.push(...(await researchScenario(context, opts.settle)));
             for (const c of checks) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.detail ? ' (' + c.detail + ')' : ''}`);
             const failed = checks.filter(c => !c.ok).length;
             console.log(failed ? `VERIFY FAILED: ${failed} of ${checks.length} checks` : `VERIFY OK: ${checks.length} checks`);
