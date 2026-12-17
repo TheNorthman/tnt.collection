@@ -1,6 +1,8 @@
 import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { groupMaxDamage } from '../../shared/damage.js';
+import { unitStatus } from '../../shared/unitAvailability.js';
+import { TNT_UNIT_STATS } from '../../ikariam/static/unitStats.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { RESOURCES, reducerLevels, nextLevel, learnWorldDiscount, costFor } from '../../shared/buildingCosts.js';
 import { applyGroupOrder, moveGroup, sortColumnsByGroup } from './groupOrder.js';
@@ -304,6 +306,19 @@ tnt.tableBuilder = {
         if (sortedCityIds.length === 0) return '<div>No city data available</div>';
         const th = 'padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;';
         const label = kind === 'army' ? 'Army' : 'Navy';
+        const totals = tnt.dataCollector.calculateTotals()[kind];
+        // A unit a town can not train yet (building level there) or the player has not researched is dimmed: its cells, and its header icon when nobody can.
+        const research = tnt.data.storage.research || {};
+        const statusIn = (u, city) => unitStatus(TNT_UNIT_STATS[u.code]?.req, city, research, (totals[u.code] || 0) > 0).ok;
+        // header icon: dim when a missing research is certain, or when no town with known buildings reaches the building level
+        const headDim = (u) => {
+            const req = TNT_UNIT_STATS[u.code]?.req;
+            if ((totals[u.code] || 0) > 0) return '';
+            if (unitStatus(req, null, research, false).research?.has === false) return 'opacity:.35;';
+            const towns = sortedCityIds.map(id => cities[id]).filter(Boolean);
+            return towns.length && !towns.some(c => unitStatus(req, c, research, true).ok !== false) ? 'opacity:.35;' : '';
+        };
+        const DIM_BG = 'background-color:#e6dcc0;color:#9a9078;';
         let html = `<table id="tnt_${type}_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>`;
         html += '<tr class="tnt_category_header"><th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th>';
         html += `<th colspan="${defs.length + 2}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th></tr>`;
@@ -312,12 +327,11 @@ tnt.tableBuilder = {
             // Game help link (format taken from the Empire Overview script): army ?view=unitdescription&unitId=<id>&helpId=9, ships ?view=unitdescription&shipId=<id>&helpId=10
             const helpUrl = `?view=unitdescription&${kind === 'army' ? 'unitId' : 'shipId'}=${u.code.slice(1)}&helpId=${kind === 'army' ? 9 : 10}`;
             html += `<th class="tnt_center" style="${th}"><span class="tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="unit:${u.code}" style="display:inline-block;line-height:0;"><a href="#" class="tnt_unit_help" style="display:inline-block;line-height:0;" onclick="ajaxHandlerCall('${helpUrl}');return false;">`
-                + (u.sprite ? `<span class="tnt_unit_sprite" style="display:inline-block;vertical-align:middle;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;"></span>` : u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" alt="${u.name}" src="${u.icon}">` : `<span>${u.name.slice(0, 2)}</span>`) + '</a></span></th>';
+                + (u.sprite ? `<span class="tnt_unit_sprite" style="display:inline-block;vertical-align:middle;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;${headDim(u)}"></span>` : u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" alt="${u.name}" src="${u.icon}">` : `<span>${u.name.slice(0, 2)}</span>`) + '</a></span></th>';
         });
         html += `<th class="tnt_center" title="All ${label.toLowerCase()} units" style="${th}">&Sigma;</th>`;
         html += `<th class="tnt_center" title="Max damage: count x the strongest weapon of each unit type (base values, see tooltip)" style="${th}">Dmg</th></tr>`;
         const num = (n) => (n ? n.toLocaleString() : '');   // zero = empty cell, '?' = not seen yet
-        const totals = tnt.dataCollector.calculateTotals()[kind];
         const tipCell = (info, cid) => ` tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="${info}" data-city-id="${cid}`;
         sortedCityIds.forEach(cityId => {
             const city = cities[cityId];
@@ -331,7 +345,8 @@ tnt.tableBuilder = {
             defs.forEach(u => {
                 const n = known ? (city[kind][u.code] || 0) : 0;
                 sum += n;
-                html += `<td class="tnt_unit tnt_${kind}_${u.key}${known && n ? tipCell('unitcell:' + u.code, cityId) : ''}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${known ? num(n) : '?'}</td>`;
+                const dim = known && !n && statusIn(u, city) === false;
+                html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? ' tnt_unavail' : ''}${known && n ? tipCell('unitcell:' + u.code, cityId) : ''}" style="padding:4px;text-align:right;border:1px solid #000;${dim ? DIM_BG : 'background-color:#fdf7dd;'}">${known ? num(n) : '?'}</td>`;
             });
             html += `<td class="tnt_unit tnt_${kind}_sum${known && sum ? tipCell(kind === 'army' ? 'army' : 'navy', cityId) : ''}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num(sum) : '?'}</td>`;
             const dmg = known ? groupMaxDamage(city[kind]).total : 0;

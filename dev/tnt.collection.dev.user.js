@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.29
+// @version      3.1.1-dev.30
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2570,6 +2570,30 @@
     return Object.keys(out.damage).length || Object.keys(out.armor).length ? out : null;
   }
 
+  // src/shared/unitAvailability.js
+  function parseResearchFlags(html) {
+    const out = {};
+    if (typeof html !== "string") return out;
+    for (const m of html.matchAll(/<span class="(available|notAvailable)[^"]*">[^<]*<a[^>]*researchId=(\d+)/g)) out[m[2]] = m[1] === "available";
+    return out;
+  }
+  function buildingLevel(city, key) {
+    if (!city || !city.buildings || typeof city.buildings !== "object") return null;
+    const list = city.buildings[key];
+    return Array.isArray(list) ? list.reduce((a, b) => Math.max(a, parseInt(b.level) || 0), 0) : 0;
+  }
+  function unitStatus(req, city, research = {}, ownedAnywhere = false) {
+    if (!req) return { building: null, research: null, ok: true };
+    const key = req.building === 5 ? "shipyard" : "barracks";
+    const have = buildingLevel(city, key);
+    const b = { name: req.buildingName, need: req.level, have };
+    const flag = req.research ? research?.[req.research.id] : void 0;
+    const r = req.research ? { id: req.research.id, name: req.research.name, has: ownedAnywhere ? true : typeof flag === "boolean" ? flag : null } : null;
+    const missing = have !== null && have < req.level || r && r.has === false;
+    const unknown = have === null || r && r.has === null;
+    return { building: b, research: r, ok: missing ? false : unknown ? null : true };
+  }
+
   // src/modules/viewTweaks/viewTweaks.js
   var debug = (msg, level) => tnt.core.debug.log(msg, level);
   function applyViewTweaks(view) {
@@ -2620,7 +2644,7 @@
     }
   }
   function applyBackgroundTweaks(view) {
-    var _a;
+    var _a, _b;
     if (view === "city") tnt.ui.applyUIModifications();
     switch (view) {
       case "worldmap_iso":
@@ -2636,10 +2660,22 @@
           $("#extraTransporter").val(freeTransporters);
         }, 1500);
         break;
+      case "unitdescription": {
+        const flags = parseResearchFlags(document.querySelector(".infoBoxContent")?.innerHTML);
+        if (Object.keys(flags).length) {
+          const st = (_a = tnt.data.storage).research || (_a.research = {});
+          Object.entries(flags).forEach(([id, has]) => {
+            st[id] = has;
+          });
+          tnt.core.storage.save();
+          tnt.dataCollector.show();
+        }
+        break;
+      }
       case "workshop": {
         const w = parseWorkshop(document.getElementById("mainview")?.innerHTML);
         if (w) {
-          const st = (_a = tnt.data.storage).workshop || (_a.workshop = { damage: {}, armor: {} });
+          const st = (_b = tnt.data.storage).workshop || (_b.workshop = { damage: {}, armor: {} });
           Object.assign(st.damage, w.damage);
           Object.assign(st.armor, w.armor);
           st.seenAt = Date.now();
@@ -3404,33 +3440,33 @@
 
   // src/ikariam/static/unitStats.js
   var TNT_UNIT_STATS = {
-    s301: { role: "Long-Range Fighter, Human", hp: 160, armor: 0, speed: 60, size: 1, weapons: [["Dagger", 40, 60], ["Sling", 60, 20]] },
-    s302: { role: "Light Infantry, Human", hp: 360, armor: 0, speed: 60, size: 1, weapons: [["Sword", 200, 90]] },
-    s303: { role: "Heavy Infantry, Human", hp: 1120, armor: 20, speed: 60, size: 1, weapons: [["Spear", 360, 90]] },
-    s304: { role: "Long-Range Fighter, Human", hp: 240, armor: 0, speed: 60, size: 4, weapons: [["Bayonet", 60, 60], ["Harquebus", 580, 70]] },
-    s305: { role: "Artillery, Machine", hp: 640, armor: 0, speed: 40, size: 5, weapons: [["Dagger", 200, 20], ["Mortar shell", 5400, 10]] },
-    s306: { role: "Artillery, Machine", hp: 1080, armor: 0, speed: 40, size: 5, weapons: [["Dagger", 80, 20], ["Rock", 2660, 10]] },
-    s307: { role: "Artillery, Machine", hp: 1760, armor: 20, speed: 40, size: 5, weapons: [["Shortsword", 240, 70], ["Ram", 1600, 10]] },
-    s308: { role: "Heavy Infantry, Machine", hp: 3680, armor: 60, speed: 40, size: 3, weapons: [["Steam Lance", 840, 80]] },
-    s309: { role: "Bomber, Machine", hp: 800, armor: 0, speed: 20, size: 2, weapons: [["Bomb", 960, 20]] },
-    s310: { role: "Support, Human", hp: 440, armor: 0, speed: 40, size: 2, weapons: [["Meat Cleaver", 400, 50]] },
-    s311: { role: "Support, Human", hp: 240, armor: 0, speed: 60, size: 1, weapons: [["Scalpel", 160, 30]] },
-    s312: { role: "Fighter Pilot, Machine", hp: 580, armor: 0, speed: 80, size: 1, weapons: [["Crossbow", 340, 80]] },
-    s313: { role: "Long-Range Fighter, Human", hp: 320, armor: 0, speed: 60, size: 1, weapons: [["Shortsword", 100, 60], ["Bow", 100, 40]] },
-    s315: { role: "Light Infantry, Human", hp: 260, armor: 0, speed: 60, size: 1, weapons: [["Spear", 80, 70]] },
-    s316: { role: "Heavy Infantry, Human", hp: 1120, armor: 20, speed: 60, size: 1, weapons: [["Axe", 360, 90]] },
-    s319: { role: "Heavy Infantry, Human", hp: 1200, armor: 120, speed: 60, size: 1, weapons: [["Spear", 560, 100]] },
-    s210: { role: "Light Battleship, Machine", hp: 3080, armor: 180, speed: 40, size: 3, weapons: [["Ram Bow", 1500, 80]] },
-    s211: { role: "Heavy Battleship, Machine", hp: 4380, armor: 160, speed: 40, size: 2, weapons: [["Flame Thrower", 1640, 50]] },
-    s212: { role: "First Strike, Machine", hp: 2200, armor: 120, speed: 40, size: 3, weapons: [["Reinforced Hull", 1800, 80], ["Floating Bomb", 2460, 80]] },
-    s213: { role: "Long-Range Fighter, Machine", hp: 3080, armor: 280, speed: 40, size: 2, weapons: [["Reinforced Hull", 1020, 70], ["Ballista", 560, 50]] },
-    s214: { role: "Long-Range Fighter, Machine", hp: 2960, armor: 200, speed: 40, size: 3, weapons: [["Hull", 620, 70], ["Oil Jug", 900, 30]] },
-    s215: { role: "Long-Range Fighter, Machine", hp: 3080, armor: 120, speed: 30, size: 4, weapons: [["Hull", 740, 50], ["Projectile", 1380, 10]] },
-    s216: { role: "Heavy Battleship, Machine", hp: 11520, armor: 320, speed: 40, size: 5, weapons: [["Massive Ram", 3320, 90]] },
-    s217: { role: "First Strike, Machine", hp: 1300, armor: 120, speed: 30, size: 4, weapons: [["Hull", 400, 70], ["Rocket", 7600, 20]] },
-    s218: { role: "Carrier Ship Evasion, Machine", hp: 400, armor: 0, speed: 60, size: 1, weapons: [["Ballista", 240, 90]] },
-    s219: { role: "Carrier Ship, Machine", hp: 2800, armor: 0, speed: 20, size: 5, weapons: [["Balloon Attack", 2e3, 50]] },
-    s220: { role: "Support, Machine", hp: 2800, armor: 0, speed: 30, size: 6, weapons: [["Caulking Hammer", 300, 50]] }
+    s301: { role: "Long-Range Fighter, Human", hp: 160, armor: 0, speed: 60, size: 1, weapons: [["Dagger", 40, 60], ["Sling", 60, 20]], req: { building: 6, buildingName: "Barracks", level: 2, research: null } },
+    s302: { role: "Light Infantry, Human", hp: 360, armor: 0, speed: 60, size: 1, weapons: [["Sword", 200, 90]], req: { building: 6, buildingName: "Barracks", level: 6, research: { id: 4030, name: "Professional Army" } } },
+    s303: { role: "Heavy Infantry, Human", hp: 1120, armor: 20, speed: 60, size: 1, weapons: [["Spear", 360, 90]], req: { building: 6, buildingName: "Barracks", level: 4, research: { id: 4030, name: "Professional Army" } } },
+    s304: { role: "Long-Range Fighter, Human", hp: 240, armor: 0, speed: 60, size: 4, weapons: [["Bayonet", 60, 60], ["Harquebus", 580, 70]], req: { building: 6, buildingName: "Barracks", level: 13, research: { id: 4100, name: "Gunpowder" } } },
+    s305: { role: "Artillery, Machine", hp: 640, armor: 0, speed: 40, size: 5, weapons: [["Dagger", 200, 20], ["Mortar shell", 5400, 10]], req: { building: 6, buildingName: "Barracks", level: 14, research: { id: 4120, name: "Cannon Casting" } } },
+    s306: { role: "Artillery, Machine", hp: 1080, armor: 0, speed: 40, size: 5, weapons: [["Dagger", 80, 20], ["Rock", 2660, 10]], req: { building: 6, buildingName: "Barracks", level: 8, research: { id: 4070, name: "Law of the Lever" } } },
+    s307: { role: "Artillery, Machine", hp: 1760, armor: 20, speed: 40, size: 5, weapons: [["Shortsword", 240, 70], ["Ram", 1600, 10]], req: { building: 6, buildingName: "Barracks", level: 3, research: { id: 4040, name: "Siege" } } },
+    s308: { role: "Heavy Infantry, Machine", hp: 3680, armor: 60, speed: 40, size: 3, weapons: [["Steam Lance", 840, 80]], req: { building: 6, buildingName: "Barracks", level: 12, research: { id: 4110, name: "Robotics" } } },
+    s309: { role: "Bomber, Machine", hp: 800, armor: 0, speed: 20, size: 2, weapons: [["Bomb", 960, 20]], req: { building: 6, buildingName: "Barracks", level: 11, research: { id: 3130, name: "The Archimedean Principle" } } },
+    s310: { role: "Support, Human", hp: 440, armor: 0, speed: 40, size: 2, weapons: [["Meat Cleaver", 400, 50]], req: { building: 6, buildingName: "Barracks", level: 5, research: { id: 2050, name: "Culinary Specialities" } } },
+    s311: { role: "Support, Human", hp: 240, armor: 0, speed: 60, size: 1, weapons: [["Scalpel", 160, 30]], req: { building: 6, buildingName: "Barracks", level: 9, research: { id: 3070, name: "Anatomy" } } },
+    s312: { role: "Fighter Pilot, Machine", hp: 580, armor: 0, speed: 80, size: 1, weapons: [["Crossbow", 340, 80]], req: { building: 6, buildingName: "Barracks", level: 10, research: { id: 3100, name: "Bird's Flight" } } },
+    s313: { role: "Long-Range Fighter, Human", hp: 320, armor: 0, speed: 60, size: 1, weapons: [["Shortsword", 100, 60], ["Bow", 100, 40]], req: { building: 6, buildingName: "Barracks", level: 7, research: { id: 4060, name: "Ballistics" } } },
+    s315: { role: "Light Infantry, Human", hp: 260, armor: 0, speed: 60, size: 1, weapons: [["Spear", 80, 70]], req: { building: 6, buildingName: "Barracks", level: 1, research: null } },
+    s316: { role: "Heavy Infantry, Human", hp: 1120, armor: 20, speed: 60, size: 1, weapons: [["Axe", 360, 90]], req: null },
+    s319: { role: "Heavy Infantry, Human", hp: 1200, armor: 120, speed: 60, size: 1, weapons: [["Spear", 560, 100]], req: null },
+    s210: { role: "Light Battleship, Machine", hp: 3080, armor: 180, speed: 40, size: 3, weapons: [["Ram Bow", 1500, 80]], req: { building: 5, buildingName: "Shipyard", level: 1, research: null } },
+    s211: { role: "Heavy Battleship, Machine", hp: 4380, armor: 160, speed: 40, size: 2, weapons: [["Flame Thrower", 1640, 50]], req: { building: 5, buildingName: "Shipyard", level: 4, research: { id: 1060, name: "Greek Fire" } } },
+    s212: { role: "First Strike, Machine", hp: 2200, armor: 120, speed: 40, size: 3, weapons: [["Reinforced Hull", 1800, 80], ["Floating Bomb", 2460, 80]], req: { building: 5, buildingName: "Shipyard", level: 19, research: { id: 3120, name: "Pressure Chamber" } } },
+    s213: { role: "Long-Range Fighter, Machine", hp: 3080, armor: 280, speed: 40, size: 2, weapons: [["Reinforced Hull", 1020, 70], ["Ballista", 560, 50]], req: { building: 5, buildingName: "Shipyard", level: 3, research: { id: 1010, name: "Deck Weapons" } } },
+    s214: { role: "Long-Range Fighter, Machine", hp: 2960, armor: 200, speed: 40, size: 3, weapons: [["Hull", 620, 70], ["Oil Jug", 900, 30]], req: { building: 5, buildingName: "Shipyard", level: 3, research: { id: 1070, name: "Counterweight" } } },
+    s215: { role: "Long-Range Fighter, Machine", hp: 3080, armor: 120, speed: 30, size: 4, weapons: [["Hull", 740, 50], ["Projectile", 1380, 10]], req: { building: 5, buildingName: "Shipyard", level: 17, research: { id: 1110, name: "Mortar Attachment" } } },
+    s216: { role: "Heavy Battleship, Machine", hp: 11520, armor: 320, speed: 40, size: 5, weapons: [["Massive Ram", 3320, 90]], req: { building: 5, buildingName: "Shipyard", level: 15, research: { id: 1150, name: "Massive Ram" } } },
+    s217: { role: "First Strike, Machine", hp: 1300, armor: 120, speed: 30, size: 4, weapons: [["Hull", 400, 70], ["Rocket", 7600, 20]], req: { building: 5, buildingName: "Shipyard", level: 11, research: { id: 4100, name: "Gunpowder" } } },
+    s218: { role: "Carrier Ship Evasion, Machine", hp: 400, armor: 0, speed: 60, size: 1, weapons: [["Ballista", 240, 90]], req: { building: 5, buildingName: "Shipyard", level: 13, research: { id: 1100, name: "Paddle Wheel Engine" } } },
+    s219: { role: "Carrier Ship, Machine", hp: 2800, armor: 0, speed: 20, size: 5, weapons: [["Balloon Attack", 2e3, 50]], req: { building: 5, buildingName: "Shipyard", level: 7, research: { id: 1160, name: "Offshore Base" } } },
+    s220: { role: "Support, Machine", hp: 2800, armor: 0, speed: 30, size: 6, weapons: [["Caulking Hammer", 300, 50]], req: { building: 5, buildingName: "Shipyard", level: 9, research: { id: 1140, name: "Caulking" } } }
   };
 
   // src/shared/damage.js
@@ -3830,18 +3866,28 @@
       if (sortedCityIds.length === 0) return "<div>No city data available</div>";
       const th = "padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;";
       const label = kind === "army" ? "Army" : "Navy";
+      const totals = tnt.dataCollector.calculateTotals()[kind];
+      const research = tnt.data.storage.research || {};
+      const statusIn = (u, city) => unitStatus(TNT_UNIT_STATS[u.code]?.req, city, research, (totals[u.code] || 0) > 0).ok;
+      const headDim = (u) => {
+        const req = TNT_UNIT_STATS[u.code]?.req;
+        if ((totals[u.code] || 0) > 0) return "";
+        if (unitStatus(req, null, research, false).research?.has === false) return "opacity:.35;";
+        const towns = sortedCityIds.map((id) => cities[id]).filter(Boolean);
+        return towns.length && !towns.some((c) => unitStatus(req, c, research, true).ok !== false) ? "opacity:.35;" : "";
+      };
+      const DIM_BG = "background-color:#e6dcc0;color:#9a9078;";
       let html = `<table id="tnt_${type}_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>`;
       html += '<tr class="tnt_category_header"><th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th>';
       html += `<th colspan="${defs.length + 2}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th></tr>`;
       html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">City</div></th>';
       defs.forEach((u) => {
         const helpUrl = `?view=unitdescription&${kind === "army" ? "unitId" : "shipId"}=${u.code.slice(1)}&helpId=${kind === "army" ? 9 : 10}`;
-        html += `<th class="tnt_center" style="${th}"><span class="tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="unit:${u.code}" style="display:inline-block;line-height:0;"><a href="#" class="tnt_unit_help" style="display:inline-block;line-height:0;" onclick="ajaxHandlerCall('${helpUrl}');return false;">` + (u.sprite ? `<span class="tnt_unit_sprite" style="display:inline-block;vertical-align:middle;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;"></span>` : u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" alt="${u.name}" src="${u.icon}">` : `<span>${u.name.slice(0, 2)}</span>`) + "</a></span></th>";
+        html += `<th class="tnt_center" style="${th}"><span class="tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="unit:${u.code}" style="display:inline-block;line-height:0;"><a href="#" class="tnt_unit_help" style="display:inline-block;line-height:0;" onclick="ajaxHandlerCall('${helpUrl}');return false;">` + (u.sprite ? `<span class="tnt_unit_sprite" style="display:inline-block;vertical-align:middle;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;${headDim(u)}"></span>` : u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" alt="${u.name}" src="${u.icon}">` : `<span>${u.name.slice(0, 2)}</span>`) + "</a></span></th>";
       });
       html += `<th class="tnt_center" title="All ${label.toLowerCase()} units" style="${th}">&Sigma;</th>`;
       html += `<th class="tnt_center" title="Max damage: count x the strongest weapon of each unit type (base values, see tooltip)" style="${th}">Dmg</th></tr>`;
       const num4 = (n) => n ? n.toLocaleString() : "";
-      const totals = tnt.dataCollector.calculateTotals()[kind];
       const tipCell = (info, cid) => ` tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="${info}" data-city-id="${cid}`;
       sortedCityIds.forEach((cityId) => {
         const city = cities[cityId];
@@ -3855,7 +3901,8 @@
         defs.forEach((u) => {
           const n = known ? city[kind][u.code] || 0 : 0;
           sum += n;
-          html += `<td class="tnt_unit tnt_${kind}_${u.key}${known && n ? tipCell("unitcell:" + u.code, cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${known ? num4(n) : "?"}</td>`;
+          const dim = known && !n && statusIn(u, city) === false;
+          html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? " tnt_unavail" : ""}${known && n ? tipCell("unitcell:" + u.code, cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;${dim ? DIM_BG : "background-color:#fdf7dd;"}">${known ? num4(n) : "?"}</td>`;
         });
         html += `<td class="tnt_unit tnt_${kind}_sum${known && sum ? tipCell(kind === "army" ? "army" : "navy", cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num4(sum) : "?"}</td>`;
         const dmg = known ? groupMaxDamage(city[kind]).total : 0;
@@ -5418,13 +5465,26 @@
       if (!u || !st) return null;
       const chips = [chip({ label: "hit points", value: fmt(st.hp) }), chip({ label: "armour", value: st.armor ? fmt(st.armor) : "-" }), chip({ label: "speed", value: fmt(st.speed) }), chip({ label: "size", value: fmt(st.size) })];
       const up = workshopLine(code);
+      const cities = Object.values(tnt.data.storage.city || {});
+      const owned = cities.some((c) => (parseInt((st.req && st.req.building === 5 ? c.fleet : c.army)?.[code]) || 0) > 0);
+      const reqChips = [];
+      if (st.req) {
+        const stats = cities.map((c) => unitStatus(st.req, c, tnt.data.storage.research || {}, true).building);
+        const known = stats.filter((b) => b && b.have !== null).map((b) => b.have);
+        const best = known.length ? Math.max(...known) : null;
+        reqChips.push(chip({ label: st.req.buildingName, value: `${st.req.level}${best === null ? "" : " (best town " + best + ")"}`, kind: best === null ? "est" : best >= st.req.level ? "good" : "bad" }));
+        if (st.req.research) {
+          const has = owned ? true : (tnt.data.storage.research || {})[st.req.research.id];
+          reqChips.push(chip({ label: "research", value: `${st.req.research.name}${has === true ? "" : has === false ? " - missing" : " - unknown"}`, kind: has === true ? "good" : has === false ? "bad" : "est" }));
+        }
+      }
       const tbl = tnt.tooltip.legendTable(["Weapon", "Damage", "Accuracy"], st.weapons.map((w) => ({ sw: null, cells: [w[0], bold(fmt(w[1])), `${w[2]}%`] })));
       return tip({
         minWidth: 240,
         title: u.name,
         tag: bold(fmt(Math.max(...st.weapons.map((w) => w[1])))),
-        chipLines: [chips, up, [tbl]],
-        notes: [`${st.role}. The tag is the strongest weapon (max damage per unit). Base values from the game help page; click the icon to open it.`]
+        chipLines: [chips, reqChips, up, [tbl]],
+        notes: [`${st.role}. The tag is the strongest weapon (max damage per unit). Base values from the game help page; click the icon to open it (this also reads which researches you have). A dimmed unit in the table cannot be trained yet.`]
       });
     },
     // Count cell of a unit / ship type: this town (cityId 'all' = every town, one row per town) with its hit points and max damage.

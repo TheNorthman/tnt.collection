@@ -4,6 +4,7 @@
 import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
+import { unitStatus } from '../../shared/unitAvailability.js';
 import { groupMaxDamage } from '../../shared/damage.js';
 import { TNT_UNIT_STATS } from '../../ikariam/static/unitStats.js';
 import { tip, chip, segBar, fmt, TIP_COLORS } from '../../shared/tipFormat.js';
@@ -168,9 +169,23 @@ Object.assign(tnt.tooltip, {
         if (!u || !st) return null;
         const chips = [chip({ label: 'hit points', value: fmt(st.hp) }), chip({ label: 'armour', value: st.armor ? fmt(st.armor) : '-' }), chip({ label: 'speed', value: fmt(st.speed) }), chip({ label: 'size', value: fmt(st.size) })];
         const up = workshopLine(code);
+        // requirements: building level per town (best town) and the research
+        const cities = Object.values(tnt.data.storage.city || {});
+        const owned = cities.some(c => (parseInt((st.req && st.req.building === 5 ? c.fleet : c.army)?.[code]) || 0) > 0);
+        const reqChips = [];
+        if (st.req) {
+            const stats = cities.map(c => unitStatus(st.req, c, tnt.data.storage.research || {}, true).building);
+            const known = stats.filter(b => b && b.have !== null).map(b => b.have);
+            const best = known.length ? Math.max(...known) : null;
+            reqChips.push(chip({ label: st.req.buildingName, value: `${st.req.level}${best === null ? '' : ' (best town ' + best + ')'}`, kind: best === null ? 'est' : best >= st.req.level ? 'good' : 'bad' }));
+            if (st.req.research) {
+                const has = owned ? true : (tnt.data.storage.research || {})[st.req.research.id];
+                reqChips.push(chip({ label: 'research', value: `${st.req.research.name}${has === true ? '' : has === false ? ' - missing' : ' - unknown'}`, kind: has === true ? 'good' : has === false ? 'bad' : 'est' }));
+            }
+        }
         const tbl = tnt.tooltip.legendTable(['Weapon', 'Damage', 'Accuracy'], st.weapons.map(w => ({ sw: null, cells: [w[0], bold(fmt(w[1])), `${w[2]}%`] })));
-        return tip({ minWidth: 240, title: u.name, tag: bold(fmt(Math.max(...st.weapons.map(w => w[1])))), chipLines: [chips, up, [tbl]],
-            notes: [`${st.role}. The tag is the strongest weapon (max damage per unit). Base values from the game help page; click the icon to open it.`] });
+        return tip({ minWidth: 240, title: u.name, tag: bold(fmt(Math.max(...st.weapons.map(w => w[1])))), chipLines: [chips, reqChips, up, [tbl]],
+            notes: [`${st.role}. The tag is the strongest weapon (max damage per unit). Base values from the game help page; click the icon to open it (this also reads which researches you have). A dimmed unit in the table cannot be trained yet.`] });
     },
 
     // Count cell of a unit / ship type: this town (cityId 'all' = every town, one row per town) with its hit points and max damage.
