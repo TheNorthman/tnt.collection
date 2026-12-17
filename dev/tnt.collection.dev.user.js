@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.26
+// @version      3.1.1-dev.27
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3751,12 +3751,13 @@
       html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">City</div></th>';
       defs.forEach((u) => {
         const helpUrl = `?view=unitdescription&${kind === "army" ? "unitId" : "shipId"}=${u.code.slice(1)}&helpId=${kind === "army" ? 9 : 10}`;
-        html += `<th class="tnt_center" title="${u.name}" style="${th}"><a href="#" class="tnt_unit_help" style="display:inline-block;line-height:0;" onclick="ajaxHandlerCall('${helpUrl}');return false;">` + (u.sprite ? `<span class="tnt_unit_sprite" title="${u.name}" style="display:inline-block;vertical-align:middle;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;"></span>` : u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" title="${u.name}" alt="${u.name}" src="${u.icon}">` : `<span title="${u.name}">${u.name.slice(0, 2)}</span>`) + "</a></th>";
+        html += `<th class="tnt_center" style="${th}"><span class="tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="unit:${u.code}" style="display:inline-block;line-height:0;"><a href="#" class="tnt_unit_help" style="display:inline-block;line-height:0;" onclick="ajaxHandlerCall('${helpUrl}');return false;">` + (u.sprite ? `<span class="tnt_unit_sprite" style="display:inline-block;vertical-align:middle;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;"></span>` : u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" alt="${u.name}" src="${u.icon}">` : `<span>${u.name.slice(0, 2)}</span>`) + "</a></span></th>";
       });
       html += `<th class="tnt_center" title="All ${label.toLowerCase()} units" style="${th}">&Sigma;</th>`;
       html += `<th class="tnt_center" title="Max damage: count x the strongest weapon of each unit type (base values, see tooltip)" style="${th}">Dmg</th></tr>`;
-      const num4 = (n) => n ? n.toLocaleString() : "-";
+      const num4 = (n) => n ? n.toLocaleString() : "";
       const totals = tnt.dataCollector.calculateTotals()[kind];
+      const tipCell = (info, cid) => ` tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="${info}" data-city-id="${cid}`;
       sortedCityIds.forEach((cityId) => {
         const city = cities[cityId];
         if (!city) return;
@@ -3769,21 +3770,22 @@
         defs.forEach((u) => {
           const n = known ? city[kind][u.code] || 0 : 0;
           sum += n;
-          html += `<td class="tnt_unit tnt_${kind}_${u.key}" title="${u.name}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${known ? num4(n) : "-"}</td>`;
+          html += `<td class="tnt_unit tnt_${kind}_${u.key}${known && n ? tipCell("unitcell:" + u.code, cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${known ? num4(n) : "?"}</td>`;
         });
-        html += `<td class="tnt_unit tnt_${kind}_sum" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num4(sum) : "-"}</td>`;
+        html += `<td class="tnt_unit tnt_${kind}_sum${known && sum ? tipCell(kind === "army" ? "army" : "navy", cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num4(sum) : "?"}</td>`;
         const dmg = known ? groupMaxDamage(city[kind]).total : 0;
-        html += `<td class="tnt_unit tnt_${kind}_damage tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="damage-${kind}" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num4(dmg) : "-"}</td></tr>`;
+        html += `<td class="tnt_unit tnt_${kind}_damage${known && dmg ? tipCell("damage-" + kind, cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num4(dmg) : "?"}</td></tr>`;
       });
       html += '<tr><td class="tnt_total" style="padding:4px;text-align:left;border:1px solid #000;background-color:#faeac6;font-weight:bold;">Total</td>';
       let all = 0;
       defs.forEach((u) => {
         const n = totals[u.code] || 0;
         all += n;
-        html += `<td class="tnt_total" title="${u.name}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num4(n)}</td>`;
+        html += `<td class="tnt_total${n ? tipCell("unitcell:" + u.code, "all") : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num4(n)}</td>`;
       });
-      html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num4(all)}</td>`;
-      html += `<td class="tnt_total tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="damage-${kind}" data-city-id="all" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num4(groupMaxDamage(totals).total)}</td></tr></tbody></table>`;
+      html += `<td class="tnt_total${all ? " tnt_tooltip_target" : ""}"${all ? ` data-tooltip-section="resource" data-tooltip-context="header" data-resource="${kind === "army" ? "militaryUnits" : "navy"}"` : ""} style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num4(all)}</td>`;
+      const allDmg = groupMaxDamage(totals).total;
+      html += `<td class="tnt_total${allDmg ? tipCell("damage-" + kind, "all") : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num4(allDmg)}</td></tr></tbody></table>`;
       return html;
     },
     // Fill the Army and Navy panels next to the resources and buildings tables (an empty string when switched off).
@@ -5284,6 +5286,42 @@
       const tbl = tnt.tooltip.legendTable(["", "Count", "Share"], rows.map((r) => ({ sw: null, cells: [`${spriteIcon(r.u)}${r.u.name}`, bold(fmt(r.n)), `${Math.round(r.n / total * 100)}%`] })));
       return tip({ minWidth: 240, title: `${name} \xB7 ${city.name || cityId}`, tag: fmt(total), extraBars: [segBar({ segs, label: `${rows.length} types`, right: fmt(total) })], chipLines: [[tbl]] });
     },
+    // Header icon of a unit / ship column: the help page's stats (base values) and weapons.
+    unitTip(code) {
+      const u = [...TNT_ARMY_UNITS, ...TNT_FLEET_UNITS].find((x) => x.code === code), st = TNT_UNIT_STATS[code];
+      if (!u || !st) return null;
+      const chips = [chip({ label: "hit points", value: fmt(st.hp) }), chip({ label: "armour", value: st.armor ? fmt(st.armor) : "-" }), chip({ label: "speed", value: fmt(st.speed) }), chip({ label: "size", value: fmt(st.size) })];
+      const tbl = tnt.tooltip.legendTable(["Weapon", "Damage", "Accuracy"], st.weapons.map((w) => ({ sw: null, cells: [w[0], bold(fmt(w[1])), `${w[2]}%`] })));
+      return tip({
+        minWidth: 240,
+        title: u.name,
+        tag: bold(fmt(Math.max(...st.weapons.map((w) => w[1])))),
+        chipLines: [chips, [tbl]],
+        notes: [`${st.role}. The tag is the strongest weapon (max damage per unit). Base values from the game help page; click the icon to open it.`]
+      });
+    },
+    // Count cell of a unit / ship type: this town (cityId 'all' = every town, one row per town) with its hit points and max damage.
+    unitCellTip(code, cityId) {
+      const u = [...TNT_ARMY_UNITS, ...TNT_FLEET_UNITS].find((x) => x.code === code), st = TNT_UNIT_STATS[code];
+      if (!u || !st) return null;
+      const kind = u.kind === "fleet" ? "fleet" : "army";
+      const each = Math.max(...st.weapons.map((w) => w[1]));
+      const cities = tnt.data.storage.city || {};
+      const own = cityId === "all" ? Object.values(cities) : [cities[cityId]].filter(Boolean);
+      const rows = own.map((c) => ({ c, n: parseInt(c[kind]?.[code]) || 0 })).filter((r) => r.n > 0).sort((a, b) => b.n - a.n);
+      const n = rows.reduce((a, r) => a + r.n, 0);
+      if (!n) return null;
+      const chips = [chip({ label: "hit points", value: fmt(n * st.hp) }), chip({ label: "max damage", value: fmt(n * each) })];
+      const lines = [chips];
+      if (cityId === "all" && rows.length > 1) lines.push([tnt.tooltip.legendTable(["Town", "Count", "Dmg"], rows.map((r) => ({ sw: null, cells: [r.c.name || "?", fmt(r.n), bold(fmt(r.n * each))] })))]);
+      return tip({
+        minWidth: 220,
+        title: `${u.name}${cityId === "all" ? " - all towns" : " \xB7 " + (own[0].name || cityId)}`,
+        tag: bold(fmt(n)),
+        chipLines: lines,
+        notes: [`${fmt(each)} damage and ${fmt(st.hp)} hit points each, base values.`]
+      });
+    },
     // Damage cell of the Army / Navy table (cityId 'all' = the Total row): max damage per unit type, count x strongest weapon.
     damageTip(cityId, kind) {
       const navy = kind === "fleet";
@@ -5538,6 +5576,8 @@
         case "townHallHeader":
           return tnt.tooltip.townHallHeaderTip();
         default:
+          if (typeof what === "string" && what.startsWith("unit:")) return tnt.tooltip.unitTip(what.slice(5));
+          if (typeof what === "string" && what.startsWith("unitcell:")) return tnt.tooltip.unitCellTip(what.slice(9), String(cityId));
           return null;
       }
     }

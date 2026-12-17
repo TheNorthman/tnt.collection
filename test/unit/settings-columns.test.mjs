@@ -128,9 +128,10 @@ test('army and navy tables: one icon column per unit type, counts per city, a su
   const army = tnt.tableBuilder.buildTable('army');
   assert.ok(army.includes('id="tnt_army_table"'));
   assert.equal((army.match(/class="tnt_unit_sprite"/g) || []).length, 15);      // 15 types, all drawn from the sprite strip
-  assert.ok(army.includes('class="tnt_unit_sprite" title="Spartan"') && army.includes('-612px -36px'));
+  assert.ok(army.includes('class="tnt_unit_sprite"') && army.includes('data-cityinfo="unit:s319"') && army.includes('-612px -36px'));
   assert.match(army, /tnt_army_spearman[^>]*>4</);
-  assert.match(army, /tnt_army_hoplite[^>]*>-</);
+  assert.match(army, /tnt_army_hoplite[^>]*><\/td>/);   // none stationed: empty cell
+  assert.match(army, /tnt_army_spearman[^>]*data-cityinfo="unitcell:s315"/);
   assert.match(army, /tnt_army_sum[^>]*>4</);
   const navy = tnt.tableBuilder.buildTable('navy');
   assert.equal((navy.match(/class="tnt_unit_sprite"/g) || []).length, 11);

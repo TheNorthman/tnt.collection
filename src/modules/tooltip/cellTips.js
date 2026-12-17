@@ -151,6 +151,34 @@ Object.assign(tnt.tooltip, {
         return tip({ minWidth: 240, title: `${name} · ${city.name || cityId}`, tag: fmt(total), extraBars: [segBar({ segs, label: `${rows.length} types`, right: fmt(total) })], chipLines: [[tbl]] });
     },
 
+    // Header icon of a unit / ship column: the help page's stats (base values) and weapons.
+    unitTip(code) {
+        const u = [...TNT_ARMY_UNITS, ...TNT_FLEET_UNITS].find(x => x.code === code), st = TNT_UNIT_STATS[code];
+        if (!u || !st) return null;
+        const chips = [chip({ label: 'hit points', value: fmt(st.hp) }), chip({ label: 'armour', value: st.armor ? fmt(st.armor) : '-' }), chip({ label: 'speed', value: fmt(st.speed) }), chip({ label: 'size', value: fmt(st.size) })];
+        const tbl = tnt.tooltip.legendTable(['Weapon', 'Damage', 'Accuracy'], st.weapons.map(w => ({ sw: null, cells: [w[0], bold(fmt(w[1])), `${w[2]}%`] })));
+        return tip({ minWidth: 240, title: u.name, tag: bold(fmt(Math.max(...st.weapons.map(w => w[1])))), chipLines: [chips, [tbl]],
+            notes: [`${st.role}. The tag is the strongest weapon (max damage per unit). Base values from the game help page; click the icon to open it.`] });
+    },
+
+    // Count cell of a unit / ship type: this town (cityId 'all' = every town, one row per town) with its hit points and max damage.
+    unitCellTip(code, cityId) {
+        const u = [...TNT_ARMY_UNITS, ...TNT_FLEET_UNITS].find(x => x.code === code), st = TNT_UNIT_STATS[code];
+        if (!u || !st) return null;
+        const kind = u.kind === 'fleet' ? 'fleet' : 'army';
+        const each = Math.max(...st.weapons.map(w => w[1]));
+        const cities = tnt.data.storage.city || {};
+        const own = cityId === 'all' ? Object.values(cities) : [cities[cityId]].filter(Boolean);
+        const rows = own.map(c => ({ c, n: parseInt(c[kind]?.[code]) || 0 })).filter(r => r.n > 0).sort((a, b) => b.n - a.n);
+        const n = rows.reduce((a, r) => a + r.n, 0);
+        if (!n) return null;
+        const chips = [chip({ label: 'hit points', value: fmt(n * st.hp) }), chip({ label: 'max damage', value: fmt(n * each) })];
+        const lines = [chips];
+        if (cityId === 'all' && rows.length > 1) lines.push([tnt.tooltip.legendTable(['Town', 'Count', 'Dmg'], rows.map(r => ({ sw: null, cells: [r.c.name || '?', fmt(r.n), bold(fmt(r.n * each))] })))]);
+        return tip({ minWidth: 220, title: `${u.name}${cityId === 'all' ? ' - all towns' : ' · ' + (own[0].name || cityId)}`, tag: bold(fmt(n)), chipLines: lines,
+            notes: [`${fmt(each)} damage and ${fmt(st.hp)} hit points each, base values.`] });
+    },
+
     // Damage cell of the Army / Navy table (cityId 'all' = the Total row): max damage per unit type, count x strongest weapon.
     damageTip(cityId, kind) {
         const navy = kind === 'fleet';
@@ -368,7 +396,10 @@ Object.assign(tnt.tooltip, {
             case 'total': return tnt.tooltip.totalTip($el.data('total-res'));
             case 'finances': return tnt.tooltip.financesTip();
             case 'townHallHeader': return tnt.tooltip.townHallHeaderTip();
-            default: return null;
+            default:
+                if (typeof what === 'string' && what.startsWith('unit:')) return tnt.tooltip.unitTip(what.slice(5));
+                if (typeof what === 'string' && what.startsWith('unitcell:')) return tnt.tooltip.unitCellTip(what.slice(9), String(cityId));
+                return null;
         }
     }
 });
