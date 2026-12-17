@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.25
+// @version      3.1.1-dev.26
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3377,6 +3377,47 @@
     ["resources", "buildings", "army", "navy"].forEach((v) => $(`#tnt_info_${v}_content`).toggle(v === view));
   };
 
+  // src/ikariam/static/unitStats.js
+  var TNT_UNIT_STATS = {
+    s301: { role: "Long-Range Fighter, Human", hp: 160, armor: 0, speed: 60, size: 1, weapons: [["Dagger", 40, 60], ["Sling", 60, 20]] },
+    s302: { role: "Light Infantry, Human", hp: 360, armor: 0, speed: 60, size: 1, weapons: [["Sword", 200, 90]] },
+    s303: { role: "Heavy Infantry, Human", hp: 1120, armor: 20, speed: 60, size: 1, weapons: [["Spear", 360, 90]] },
+    s304: { role: "Long-Range Fighter, Human", hp: 240, armor: 0, speed: 60, size: 4, weapons: [["Bayonet", 60, 60], ["Harquebus", 580, 70]] },
+    s305: { role: "Artillery, Machine", hp: 640, armor: 0, speed: 40, size: 5, weapons: [["Dagger", 200, 20], ["Mortar shell", 5400, 10]] },
+    s306: { role: "Artillery, Machine", hp: 1080, armor: 0, speed: 40, size: 5, weapons: [["Dagger", 80, 20], ["Rock", 2660, 10]] },
+    s307: { role: "Artillery, Machine", hp: 1760, armor: 20, speed: 40, size: 5, weapons: [["Shortsword", 240, 70], ["Ram", 1600, 10]] },
+    s308: { role: "Heavy Infantry, Machine", hp: 3680, armor: 60, speed: 40, size: 3, weapons: [["Steam Lance", 840, 80]] },
+    s309: { role: "Bomber, Machine", hp: 800, armor: 0, speed: 20, size: 2, weapons: [["Bomb", 960, 20]] },
+    s310: { role: "Support, Human", hp: 440, armor: 0, speed: 40, size: 2, weapons: [["Meat Cleaver", 400, 50]] },
+    s311: { role: "Support, Human", hp: 240, armor: 0, speed: 60, size: 1, weapons: [["Scalpel", 160, 30]] },
+    s312: { role: "Fighter Pilot, Machine", hp: 580, armor: 0, speed: 80, size: 1, weapons: [["Crossbow", 340, 80]] },
+    s313: { role: "Long-Range Fighter, Human", hp: 320, armor: 0, speed: 60, size: 1, weapons: [["Shortsword", 100, 60], ["Bow", 100, 40]] },
+    s315: { role: "Light Infantry, Human", hp: 260, armor: 0, speed: 60, size: 1, weapons: [["Spear", 80, 70]] },
+    s316: { role: "Heavy Infantry, Human", hp: 1120, armor: 20, speed: 60, size: 1, weapons: [["Axe", 360, 90]] },
+    s319: { role: "Heavy Infantry, Human", hp: 1200, armor: 120, speed: 60, size: 1, weapons: [["Spear", 560, 100]] },
+    s210: { role: "Light Battleship, Machine", hp: 3080, armor: 180, speed: 40, size: 3, weapons: [["Ram Bow", 1500, 80]] },
+    s211: { role: "Heavy Battleship, Machine", hp: 4380, armor: 160, speed: 40, size: 2, weapons: [["Flame Thrower", 1640, 50]] },
+    s212: { role: "First Strike, Machine", hp: 2200, armor: 120, speed: 40, size: 3, weapons: [["Reinforced Hull", 1800, 80], ["Floating Bomb", 2460, 80]] },
+    s213: { role: "Long-Range Fighter, Machine", hp: 3080, armor: 280, speed: 40, size: 2, weapons: [["Reinforced Hull", 1020, 70], ["Ballista", 560, 50]] },
+    s214: { role: "Long-Range Fighter, Machine", hp: 2960, armor: 200, speed: 40, size: 3, weapons: [["Hull", 620, 70], ["Oil Jug", 900, 30]] },
+    s215: { role: "Long-Range Fighter, Machine", hp: 3080, armor: 120, speed: 30, size: 4, weapons: [["Hull", 740, 50], ["Projectile", 1380, 10]] },
+    s216: { role: "Heavy Battleship, Machine", hp: 11520, armor: 320, speed: 40, size: 5, weapons: [["Massive Ram", 3320, 90]] },
+    s217: { role: "First Strike, Machine", hp: 1300, armor: 120, speed: 30, size: 4, weapons: [["Hull", 400, 70], ["Rocket", 7600, 20]] },
+    s218: { role: "Carrier Ship Evasion, Machine", hp: 400, armor: 0, speed: 60, size: 1, weapons: [["Ballista", 240, 90]] },
+    s219: { role: "Carrier Ship, Machine", hp: 2800, armor: 0, speed: 20, size: 5, weapons: [["Balloon Attack", 2e3, 50]] },
+    s220: { role: "Support, Machine", hp: 2800, armor: 0, speed: 30, size: 6, weapons: [["Caulking Hammer", 300, 50]] }
+  };
+
+  // src/shared/damage.js
+  var unitMaxDamage = (code) => {
+    const s = TNT_UNIT_STATS[code];
+    return s && s.weapons.length ? Math.max(...s.weapons.map((w) => w[1])) : 0;
+  };
+  function groupMaxDamage(counts) {
+    const rows = Object.entries(counts || {}).map(([code, n]) => ({ code, n: parseInt(n) || 0, each: unitMaxDamage(code) })).filter((r) => r.n > 0).map((r) => ({ ...r, sum: r.n * r.each })).sort((a, b) => b.sum - a.sum);
+    return { total: rows.reduce((a, r) => a + r.sum, 0), rows };
+  }
+
   // src/ikariam/static/units.js
   var ARMY_SPRITE = "/cdn/all/both/characters/military/unitsprites_x34_y35_enhanced.png";
   var FLEET_SPRITE = "/cdn/all/both/characters/fleet/unitfleets_x34_y34_enhanced.png";
@@ -3706,13 +3747,14 @@
       const label = kind === "army" ? "Army" : "Navy";
       let html = `<table id="tnt_${type}_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>`;
       html += '<tr class="tnt_category_header"><th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th>';
-      html += `<th colspan="${defs.length + 1}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th></tr>`;
+      html += `<th colspan="${defs.length + 2}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th></tr>`;
       html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">City</div></th>';
       defs.forEach((u) => {
         const helpUrl = `?view=unitdescription&${kind === "army" ? "unitId" : "shipId"}=${u.code.slice(1)}&helpId=${kind === "army" ? 9 : 10}`;
         html += `<th class="tnt_center" title="${u.name}" style="${th}"><a href="#" class="tnt_unit_help" style="display:inline-block;line-height:0;" onclick="ajaxHandlerCall('${helpUrl}');return false;">` + (u.sprite ? `<span class="tnt_unit_sprite" title="${u.name}" style="display:inline-block;vertical-align:middle;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;"></span>` : u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" title="${u.name}" alt="${u.name}" src="${u.icon}">` : `<span title="${u.name}">${u.name.slice(0, 2)}</span>`) + "</a></th>";
       });
-      html += `<th class="tnt_center" title="All ${label.toLowerCase()} units" style="${th}">&Sigma;</th></tr>`;
+      html += `<th class="tnt_center" title="All ${label.toLowerCase()} units" style="${th}">&Sigma;</th>`;
+      html += `<th class="tnt_center" title="Max damage: count x the strongest weapon of each unit type (base values, see tooltip)" style="${th}">Dmg</th></tr>`;
       const num4 = (n) => n ? n.toLocaleString() : "-";
       const totals = tnt.dataCollector.calculateTotals()[kind];
       sortedCityIds.forEach((cityId) => {
@@ -3729,7 +3771,9 @@
           sum += n;
           html += `<td class="tnt_unit tnt_${kind}_${u.key}" title="${u.name}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${known ? num4(n) : "-"}</td>`;
         });
-        html += `<td class="tnt_unit tnt_${kind}_sum" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num4(sum) : "-"}</td></tr>`;
+        html += `<td class="tnt_unit tnt_${kind}_sum" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num4(sum) : "-"}</td>`;
+        const dmg = known ? groupMaxDamage(city[kind]).total : 0;
+        html += `<td class="tnt_unit tnt_${kind}_damage tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="damage-${kind}" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num4(dmg) : "-"}</td></tr>`;
       });
       html += '<tr><td class="tnt_total" style="padding:4px;text-align:left;border:1px solid #000;background-color:#faeac6;font-weight:bold;">Total</td>';
       let all = 0;
@@ -3738,7 +3782,8 @@
         all += n;
         html += `<td class="tnt_total" title="${u.name}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num4(n)}</td>`;
       });
-      html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num4(all)}</td></tr></tbody></table>`;
+      html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num4(all)}</td>`;
+      html += `<td class="tnt_total tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="damage-${kind}" data-city-id="all" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num4(groupMaxDamage(totals).total)}</td></tr></tbody></table>`;
       return html;
     },
     // Fill the Army and Navy panels next to the resources and buildings tables (an empty string when switched off).
@@ -5239,6 +5284,39 @@
       const tbl = tnt.tooltip.legendTable(["", "Count", "Share"], rows.map((r) => ({ sw: null, cells: [`${spriteIcon(r.u)}${r.u.name}`, bold(fmt(r.n)), `${Math.round(r.n / total * 100)}%`] })));
       return tip({ minWidth: 240, title: `${name} \xB7 ${city.name || cityId}`, tag: fmt(total), extraBars: [segBar({ segs, label: `${rows.length} types`, right: fmt(total) })], chipLines: [[tbl]] });
     },
+    // Damage cell of the Army / Navy table (cityId 'all' = the Total row): max damage per unit type, count x strongest weapon.
+    damageTip(cityId, kind) {
+      const navy = kind === "fleet";
+      const defs = navy ? TNT_FLEET_UNITS : TNT_ARMY_UNITS;
+      const cities = tnt.data.storage.city || {};
+      let counts, title;
+      if (cityId === "all") {
+        counts = tnt.dataCollector.calculateTotals()[kind] || {};
+        title = `${navy ? "Navy" : "Army"} max damage - all towns`;
+      } else {
+        const city = cities[cityId];
+        if (!city) return null;
+        counts = city[kind] || {};
+        title = `${navy ? "Navy" : "Army"} max damage \xB7 ${city.name || cityId}`;
+      }
+      const { total, rows } = groupMaxDamage(counts);
+      if (!rows.length) return tip({ title, notes: ["No units seen in the troops view yet (or none stationed)."] });
+      const nameOf = (code) => defs.find((u) => u.code === code);
+      const segs = rows.map((r, i) => ({ n: r.sum, color: color(i, rows.length), title: `${nameOf(r.code)?.name || r.code} ${fmt(r.sum)}` }));
+      const tbl = tnt.tooltip.legendTable(["", "Count", "Dmg each", "Sum"], rows.map((r) => {
+        const u = nameOf(r.code);
+        const w = TNT_UNIT_STATS[r.code]?.weapons || [];
+        return { sw: null, cells: [`${u ? spriteIcon(u) : ""}${u?.name || r.code}`, fmt(r.n), `${fmt(r.each)}`, bold(fmt(r.sum))], title: w.map((x) => `${x[0]} ${x[1]}`).join(" / ") };
+      }));
+      return tip({
+        minWidth: 300,
+        title,
+        tag: bold(fmt(total)),
+        extraBars: [segBar({ segs, label: `${rows.length} types`, right: fmt(total) })],
+        chipLines: [[tbl]],
+        notes: ["Max damage = count x the damage of the unit's strongest weapon, base values from the game help pages. Accuracy, enemy armor, research and upgrades are not included."]
+      });
+    },
     // Header icons Population / Citizens / Military / Navy: all own towns, one bar split per town and a table.
     groupTip(key) {
       const def = {
@@ -5449,6 +5527,10 @@
           return tnt.tooltip.militaryTip(cityId, "army");
         case "navy":
           return tnt.tooltip.militaryTip(cityId, "navy");
+        case "damage-army":
+          return tnt.tooltip.damageTip(cityId, "army");
+        case "damage-fleet":
+          return tnt.tooltip.damageTip(cityId, "fleet");
         case "total":
           return tnt.tooltip.totalTip($el.data("total-res"));
         case "finances":

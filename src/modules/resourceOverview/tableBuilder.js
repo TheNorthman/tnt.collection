@@ -1,5 +1,6 @@
 import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
+import { groupMaxDamage } from '../../shared/damage.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { RESOURCES, reducerLevels, nextLevel, learnWorldDiscount, costFor } from '../../shared/buildingCosts.js';
 import { applyGroupOrder, moveGroup, sortColumnsByGroup } from './groupOrder.js';
@@ -304,7 +305,7 @@ tnt.tableBuilder = {
         const label = kind === 'army' ? 'Army' : 'Navy';
         let html = `<table id="tnt_${type}_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>`;
         html += '<tr class="tnt_category_header"><th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th>';
-        html += `<th colspan="${defs.length + 1}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th></tr>`;
+        html += `<th colspan="${defs.length + 2}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th></tr>`;
         html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">City</div></th>';
         defs.forEach(u => {
             // Game help link (format taken from the Empire Overview script): army ?view=unitdescription&unitId=<id>&helpId=9, ships ?view=unitdescription&shipId=<id>&helpId=10
@@ -312,7 +313,8 @@ tnt.tableBuilder = {
             html += `<th class="tnt_center" title="${u.name}" style="${th}"><a href="#" class="tnt_unit_help" style="display:inline-block;line-height:0;" onclick="ajaxHandlerCall('${helpUrl}');return false;">`
                 + (u.sprite ? `<span class="tnt_unit_sprite" title="${u.name}" style="display:inline-block;vertical-align:middle;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;"></span>` : u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" title="${u.name}" alt="${u.name}" src="${u.icon}">` : `<span title="${u.name}">${u.name.slice(0, 2)}</span>`) + '</a></th>';
         });
-        html += `<th class="tnt_center" title="All ${label.toLowerCase()} units" style="${th}">&Sigma;</th></tr>`;
+        html += `<th class="tnt_center" title="All ${label.toLowerCase()} units" style="${th}">&Sigma;</th>`;
+        html += `<th class="tnt_center" title="Max damage: count x the strongest weapon of each unit type (base values, see tooltip)" style="${th}">Dmg</th></tr>`;
         const num = (n) => (n ? n.toLocaleString() : '-');
         const totals = tnt.dataCollector.calculateTotals()[kind];
         sortedCityIds.forEach(cityId => {
@@ -329,7 +331,9 @@ tnt.tableBuilder = {
                 sum += n;
                 html += `<td class="tnt_unit tnt_${kind}_${u.key}" title="${u.name}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${known ? num(n) : '-'}</td>`;
             });
-            html += `<td class="tnt_unit tnt_${kind}_sum" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num(sum) : '-'}</td></tr>`;
+            html += `<td class="tnt_unit tnt_${kind}_sum" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num(sum) : '-'}</td>`;
+            const dmg = known ? groupMaxDamage(city[kind]).total : 0;
+            html += `<td class="tnt_unit tnt_${kind}_damage tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="damage-${kind}" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num(dmg) : '-'}</td></tr>`;
         });
         html += '<tr><td class="tnt_total" style="padding:4px;text-align:left;border:1px solid #000;background-color:#faeac6;font-weight:bold;">Total</td>';
         let all = 0;
@@ -337,7 +341,8 @@ tnt.tableBuilder = {
             const n = totals[u.code] || 0; all += n;
             html += `<td class="tnt_total" title="${u.name}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num(n)}</td>`;
         });
-        html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num(all)}</td></tr></tbody></table>`;
+        html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num(all)}</td>`;
+        html += `<td class="tnt_total tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="damage-${kind}" data-city-id="all" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num(groupMaxDamage(totals).total)}</td></tr></tbody></table>`;
         return html;
     },
 

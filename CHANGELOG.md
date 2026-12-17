@@ -6,6 +6,10 @@
 - Header tooltips (Town Hall icon and others) no longer blink away when the mouse arrives from below: the box is non-interactive every time it is shown and is placed from the entry point at once.
 - Town Hall header icon tooltip no longer disappears when the mouse moves a few pixels up over the icon: the link around the icon now covers the whole picture (it was smaller, so the top of the icon was outside the hover area).
 
+### Added
+- Army and Navy tables: a **Dmg** column after the sum with the max damage per town and in the Total row (count x the strongest weapon of each unit type, base values from the game's help pages; accuracy, armor and research are not included). Hover a Dmg cell for the split per unit type. All unit and ship stats are in `src/ikariam/static/unitStats.js` and docs/architecture/game-mechanics.md.
+- `npm run verify:once -- --unithelp` records the help page of every unit and ship.
+
 ### Changed
 - Buildings table: cells where the city has no building of that type no longer show a tooltip (it only held the building name).
 

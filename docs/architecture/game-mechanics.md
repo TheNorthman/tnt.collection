@@ -152,4 +152,43 @@ Every own town spends wine (the tavern's wine spending, stored as `wineSpending`
 - **Buildings (proven):** `ajaxHandlerCall('?view=buildingDetail&buildingId=<id>&helpId=1')` opens the building's help page; the Buildings table header icons use it.
 - **Land units (format from the Empire Overview userscript, our dev.24 guess `view=unitDescription&unitId=<n>` did nothing, only the spinner turned):** `?view=unitdescription&unitId=<n>&helpId=9` (view name all lowercase). n = numeric part of the class code, 301-319.
 - **Ships:** `?view=unitdescription&shipId=<n>&helpId=10`, n = 210-220 (note `shipId`, not `unitId`).
-- Status: **taken from another script, not yet proven by us** (dev.25 tests it). Code to name list: `src/ikariam/static/units.js`.
+- Status: **proven** (dev.25, and `npm run verify:once -- --unithelp` on 2026-12-17 got a real help page for every id 301-319 and 210-220 except 314, 317 and 318, which return an error message, and 316, the Barbarian-Axe Swinger, which exists but is not an own unit). Code to name list: `src/ikariam/static/units.js`.
+
+## Unit and ship stats, max damage (recorded 2026-12-17)
+- **Where the stats come from (proven):** the help page reply (`changeView` view name `unitdescription`) has `<div id="unit" class="sNNN">` (the code), the role in `div.infoBoxContent > h3`, and `Hit points`, `Armour` ("-" = none), `Speed`, `Size`, then one `div.weapon` per weapon with `Damage` and an accuracy bar (`damageFocus` width in %). Recorded with `npm run verify:once -- --unithelp` into `capture/fixtures/unit-help.json` (git-ignored); stored as `src/ikariam/static/unitStats.js`. Fire Ship damage 1640 was also seen by Ronny on his real account, the same as the test account, so the page shows base values, not account-specific ones (**assumed** for the other units).
+- **Max damage as TNT defines it:** one unit = the damage of its **strongest weapon** (a Slinger has Dagger 40 and Sling 60, so 60). A garrison = sum of count x that value; the Army and Navy tables show it in the Dmg column and the Total row. **Not modelled:** accuracy, the enemy's armour, research and upgrades (they may change the real values, **not proven either way**), which weapon fires in which battle round, and units on the way or in other towns than the one the troops view was opened for.
+- **Help pages with no unit:** 314, 317, 318 answer "Error message(s)"; 316 (Barbarian-Axe Swinger, same stats as the Hoplite) is not in the tables.
+
+### Land units
+| Code | Name | Role | Hit points | Armour | Speed | Size | Weapons: damage (accuracy bar) | Max damage |
+|---|---|---|---|---|---|---|---|---|
+| s303 | Hoplite | Heavy Infantry, Human | 1120 | 20 | 60 | 1 | Spear 360 (90%) | 360 |
+| s308 | Steam Giant | Heavy Infantry, Machine | 3680 | 60 | 40 | 3 | Steam Lance 840 (80%) | 840 |
+| s315 | Spearman | Light Infantry, Human | 260 | - | 60 | 1 | Spear 80 (70%) | 80 |
+| s302 | Swordsman | Light Infantry, Human | 360 | - | 60 | 1 | Sword 200 (90%) | 200 |
+| s301 | Slinger | Long-Range Fighter, Human | 160 | - | 60 | 1 | Dagger 40 (60%), Sling 60 (20%) | 60 |
+| s313 | Archer | Long-Range Fighter, Human | 320 | - | 60 | 1 | Shortsword 100 (60%), Bow 100 (40%) | 100 |
+| s304 | Sulphur Carabineer | Long-Range Fighter, Human | 240 | - | 60 | 4 | Bayonet 60 (60%), Harquebus 580 (70%) | 580 |
+| s307 | Battering Ram | Artillery, Machine | 1760 | 20 | 40 | 5 | Shortsword 240 (70%), Ram 1600 (10%) | 1600 |
+| s306 | Catapult | Artillery, Machine | 1080 | - | 40 | 5 | Dagger 80 (20%), Rock 2660 (10%) | 2660 |
+| s305 | Mortar | Artillery, Machine | 640 | - | 40 | 5 | Dagger 200 (20%), Mortar shell 5400 (10%) | 5400 |
+| s312 | Gyrocopter | Fighter Pilot, Machine | 580 | - | 80 | 1 | Crossbow 340 (80%) | 340 |
+| s309 | Balloon-Bombardier | Bomber, Machine | 800 | - | 20 | 2 | Bomb 960 (20%) | 960 |
+| s310 | Cook | Support, Human | 440 | - | 40 | 2 | Meat Cleaver 400 (50%) | 400 |
+| s311 | Doctor | Support, Human | 240 | - | 60 | 1 | Scalpel 160 (30%) | 160 |
+| s319 | Spartan | Heavy Infantry, Human | 1200 | 120 | 60 | 1 | Spear 560 (100%) | 560 |
+
+### Ships
+| Code | Name | Role | Hit points | Armour | Speed | Size | Weapons: damage (accuracy bar) | Max damage |
+|---|---|---|---|---|---|---|---|---|
+| s211 | Fire Ship | Heavy Battleship, Machine | 4380 | 160 | 40 | 2 | Flame Thrower 1640 (50%) | 1640 |
+| s216 | Steam Ram | Heavy Battleship, Machine | 11520 | 320 | 40 | 5 | Massive Ram 3320 (90%) | 3320 |
+| s210 | Ram Ship | Light Battleship, Machine | 3080 | 180 | 40 | 3 | Ram Bow 1500 (80%) | 1500 |
+| s213 | Ballista Ship | Long-Range Fighter, Machine | 3080 | 280 | 40 | 2 | Reinforced Hull 1020 (70%), Ballista 560 (50%) | 1020 |
+| s214 | Catapult Ship | Long-Range Fighter, Machine | 2960 | 200 | 40 | 3 | Hull 620 (70%), Oil Jug 900 (30%) | 900 |
+| s215 | Mortar Ship | Long-Range Fighter, Machine | 3080 | 120 | 30 | 4 | Hull 740 (50%), Projectile 1380 (10%) | 1380 |
+| s217 | Rocket Ship | First Strike, Machine | 1300 | 120 | 30 | 4 | Hull 400 (70%), Rocket 7600 (20%) | 7600 |
+| s212 | Diving Boat | First Strike, Machine | 2200 | 120 | 40 | 3 | Reinforced Hull 1800 (80%), Floating Bomb 2460 (80%) | 2460 |
+| s218 | Paddle Speedboat | Carrier Ship Evasion, Machine | 400 | - | 60 | 1 | Ballista 240 (90%) | 240 |
+| s219 | Balloon Carrier | Carrier Ship, Machine | 2800 | - | 20 | 5 | Balloon Attack 2000 (50%) | 2000 |
+| s220 | Tender | Support, Machine | 2800 | - | 30 | 6 | Caulking Hammer 300 (50%) | 300 |

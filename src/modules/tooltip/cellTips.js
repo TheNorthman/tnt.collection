@@ -4,6 +4,8 @@
 import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
+import { groupMaxDamage } from '../../shared/damage.js';
+import { TNT_UNIT_STATS } from '../../ikariam/static/unitStats.js';
 import { tip, chip, segBar, fmt, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, resourceFacts } from '../../shared/resourceInfo.js';
 import { warehouseSafe, wineOutlook } from '../../shared/cityFacts.js';
@@ -147,6 +149,30 @@ Object.assign(tnt.tooltip, {
         const segs = rows.map((r, i) => ({ n: r.n, color: color(i, rows.length), title: `${r.u.name} ${fmt(r.n)}` }));
         const tbl = tnt.tooltip.legendTable(['', 'Count', 'Share'], rows.map(r => ({ sw: null, cells: [`${spriteIcon(r.u)}${r.u.name}`, bold(fmt(r.n)), `${Math.round(r.n / total * 100)}%`] })));
         return tip({ minWidth: 240, title: `${name} · ${city.name || cityId}`, tag: fmt(total), extraBars: [segBar({ segs, label: `${rows.length} types`, right: fmt(total) })], chipLines: [[tbl]] });
+    },
+
+    // Damage cell of the Army / Navy table (cityId 'all' = the Total row): max damage per unit type, count x strongest weapon.
+    damageTip(cityId, kind) {
+        const navy = kind === 'fleet';
+        const defs = navy ? TNT_FLEET_UNITS : TNT_ARMY_UNITS;
+        const cities = tnt.data.storage.city || {};
+        let counts, title;
+        if (cityId === 'all') {
+            counts = tnt.dataCollector.calculateTotals()[kind] || {};
+            title = `${navy ? 'Navy' : 'Army'} max damage - all towns`;
+        } else {
+            const city = cities[cityId];
+            if (!city) return null;
+            counts = city[kind] || {};
+            title = `${navy ? 'Navy' : 'Army'} max damage · ${city.name || cityId}`;
+        }
+        const { total, rows } = groupMaxDamage(counts);
+        if (!rows.length) return tip({ title, notes: ['No units seen in the troops view yet (or none stationed).'] });
+        const nameOf = (code) => defs.find(u => u.code === code);
+        const segs = rows.map((r, i) => ({ n: r.sum, color: color(i, rows.length), title: `${nameOf(r.code)?.name || r.code} ${fmt(r.sum)}` }));
+        const tbl = tnt.tooltip.legendTable(['', 'Count', 'Dmg each', 'Sum'], rows.map(r => { const u = nameOf(r.code); const w = TNT_UNIT_STATS[r.code]?.weapons || []; return { sw: null, cells: [`${u ? spriteIcon(u) : ''}${u?.name || r.code}`, fmt(r.n), `${fmt(r.each)}`, bold(fmt(r.sum))], title: w.map(x => `${x[0]} ${x[1]}`).join(' / ') }; }));
+        return tip({ minWidth: 300, title, tag: bold(fmt(total)), extraBars: [segBar({ segs, label: `${rows.length} types`, right: fmt(total) })], chipLines: [[tbl]],
+            notes: ['Max damage = count x the damage of the unit\'s strongest weapon, base values from the game help pages. Accuracy, enemy armor, research and upgrades are not included.'] });
     },
 
     // Header icons Population / Citizens / Military / Navy: all own towns, one bar split per town and a table.
@@ -337,6 +363,8 @@ Object.assign(tnt.tooltip, {
             case 'citizens': return tnt.tooltip.citizensTip(cityId);
             case 'army': return tnt.tooltip.militaryTip(cityId, 'army');
             case 'navy': return tnt.tooltip.militaryTip(cityId, 'navy');
+            case 'damage-army': return tnt.tooltip.damageTip(cityId, 'army');
+            case 'damage-fleet': return tnt.tooltip.damageTip(cityId, 'fleet');
             case 'total': return tnt.tooltip.totalTip($el.data('total-res'));
             case 'finances': return tnt.tooltip.financesTip();
             case 'townHallHeader': return tnt.tooltip.townHallHeaderTip();
