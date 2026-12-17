@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.42
+// @version      3.1.1-dev.43
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5522,7 +5522,8 @@
     return f === null ? raw : raw * f;
   };
   var upkeepUnit = (kind) => upkeepFactor(kind) === null ? "/h upkeep (before research)" : "/h upkeep";
-  var totalChips = (t, kind) => [chip({ label: "hit points", value: fmt(t.hp) }), chip({ label: "max damage", value: fmt(t.damage) }), chip({ label: GOLD_ICON, value: fmt(Math.round(upkeepAfter(t.upkeep, kind))), unit: upkeepUnit(kind) }), chip({ label: ic("citizens"), value: fmt(t.citizens), unit: "inhabitants" }), ...t.load ? [chip({ label: "transport load", value: fmt(t.load) })] : []];
+  var SHIP_ICON = `<img src="/cdn/all/both/characters/fleet/60x60/ship_steamboat_faceright.png" style="height:16px;vertical-align:middle;" onerror="this.style.display='none'">`;
+  var totalChips = (t, kind) => [chip({ label: "hit points", value: fmt(t.hp) }), chip({ label: "max damage", value: fmt(t.damage) }), chip({ label: GOLD_ICON, value: fmt(Math.round(upkeepAfter(t.upkeep, kind))), unit: upkeepUnit(kind) }), chip({ label: ic("citizens"), value: fmt(t.citizens), unit: "inhabitants" }), ...t.load ? [chip({ label: SHIP_ICON, value: fmt(t.load), unit: "load" })] : []];
   var workshopLine = (code) => {
     const w = tnt.data.storage.workshop;
     if (!w) return [];
@@ -5682,7 +5683,7 @@
       const perHead = [
         chip({ label: ic("citizens"), value: fmt(st.citizens || 0), unit: "inhabitants" }),
         chip({ label: GOLD_ICON, value: fmt(Math.round(upkeepAfter(st.upkeep || 0, code < "s300" ? "fleet" : "army") * 100) / 100), unit: upkeepUnit(code < "s300" ? "fleet" : "army") }),
-        ...st.load ? [chip({ label: "transport load", value: fmt(st.load) })] : [],
+        ...st.load ? [chip({ label: SHIP_ICON, value: fmt(st.load), unit: "load" })] : [],
         ...st.upkeep ? [chip({ label: "damage per upkeep", value: (Math.max(...st.weapons.map((w) => w[1])) / upkeepAfter(st.upkeep, code < "s300" ? "fleet" : "army")).toFixed(1) })] : []
       ];
       const cities = Object.values(tnt.data.storage.city || {});

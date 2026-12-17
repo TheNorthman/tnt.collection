@@ -39,7 +39,9 @@ const costChips = (cost, prefix) => {
 const upkeepFactor = (kind) => { const d = tnt.data.storage.upkeepDiscount; return d && Number.isFinite(d[kind]) ? 1 - d[kind] / 100 : null; };
 const upkeepAfter = (raw, kind) => { const f = upkeepFactor(kind); return f === null ? raw : raw * f; };
 const upkeepUnit = (kind) => upkeepFactor(kind) === null ? '/h upkeep (before research)' : '/h upkeep';
-const totalChips = (t, kind) => [chip({ label: 'hit points', value: fmt(t.hp) }), chip({ label: 'max damage', value: fmt(t.damage) }), chip({ label: GOLD_ICON, value: fmt(Math.round(upkeepAfter(t.upkeep, kind))), unit: upkeepUnit(kind) }), chip({ label: ic('citizens'), value: fmt(t.citizens), unit: 'inhabitants' }), ...(t.load ? [chip({ label: 'transport load', value: fmt(t.load) })] : [])];
+// Ship icon for the transport load (game CDN fleet picture, hidden if it does not load; the text label "load" stays)
+const SHIP_ICON = '<img src="/cdn/all/both/characters/fleet/60x60/ship_steamboat_faceright.png" style="height:16px;vertical-align:middle;" onerror="this.style.display=\'none\'">';
+const totalChips = (t, kind) => [chip({ label: 'hit points', value: fmt(t.hp) }), chip({ label: 'max damage', value: fmt(t.damage) }), chip({ label: GOLD_ICON, value: fmt(Math.round(upkeepAfter(t.upkeep, kind))), unit: upkeepUnit(kind) }), chip({ label: ic('citizens'), value: fmt(t.citizens), unit: 'inhabitants' }), ...(t.load ? [chip({ label: SHIP_ICON, value: fmt(t.load), unit: 'load' })] : [])];
 const workshopLine = (code) => {
     const w = tnt.data.storage.workshop;
     if (!w) return [];
@@ -201,7 +203,7 @@ Object.assign(tnt.tooltip, {
         const bars = [statBar('Hit points', st.hp, v => v.hp, 'ok'), statBar('Max damage', dmgOf(st), dmgOf, 'bad'), ...(st.armor > 0 ? [statBar('Armour', st.armor, v => v.armor, 'info')] : []), speedBar(st, code)];
         const chips = [chip({ label: 'size', value: fmt(st.size) }), ...(st.armor > 0 ? [] : [chip({ label: 'armour', value: 'none' })])];
         const up = workshopLine(code);
-        const perHead = [chip({ label: ic('citizens'), value: fmt(st.citizens || 0), unit: 'inhabitants' }), chip({ label: GOLD_ICON, value: fmt(Math.round(upkeepAfter(st.upkeep || 0, code < 's300' ? 'fleet' : 'army') * 100) / 100), unit: upkeepUnit(code < 's300' ? 'fleet' : 'army') }), ...(st.load ? [chip({ label: 'transport load', value: fmt(st.load) })] : []),
+        const perHead = [chip({ label: ic('citizens'), value: fmt(st.citizens || 0), unit: 'inhabitants' }), chip({ label: GOLD_ICON, value: fmt(Math.round(upkeepAfter(st.upkeep || 0, code < 's300' ? 'fleet' : 'army') * 100) / 100), unit: upkeepUnit(code < 's300' ? 'fleet' : 'army') }), ...(st.load ? [chip({ label: SHIP_ICON, value: fmt(st.load), unit: 'load' })] : []),
             ...(st.upkeep ? [chip({ label: 'damage per upkeep', value: (Math.max(...st.weapons.map(w => w[1])) / upkeepAfter(st.upkeep, code < 's300' ? 'fleet' : 'army')).toFixed(1) })] : [])];
         // requirements: building level per town (best town) and the research
         const cities = Object.values(tnt.data.storage.city || {});
