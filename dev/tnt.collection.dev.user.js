@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.20
+// @version      3.1.1-dev.21
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4811,13 +4811,19 @@
     bindToElement($el, html, wide = false) {
       if (!$el || $el.length === 0 || !html) return;
       $el.off("mouseover.tnt mouseout.tnt");
-      const showTooltip = (element) => {
+      const showTooltip = (element, ev) => {
         try {
           BubbleTips.clear?.();
           BubbleTips.init?.();
-          $(BubbleTips.infoNode).css({ "z-index": "100000001", "display": "block" });
+          $(BubbleTips.infoNode).css({ "z-index": "100000001", "display": "block", "pointer-events": "none" });
+          $(BubbleTips.bubbleNode).css("pointer-events", "none");
           $(".tnt_wide_fix").css({ "max-width": "", "width": "", "min-width": "" }).removeClass("tnt_wide_fix");
           BubbleTips.bindBubbleTip(6, 13, html, null, element, false);
+          if (ev && BubbleTips.infotip && BubbleTips.infoNode) {
+            const $tip = $(BubbleTips.infotip);
+            const pos = placeTip({ x: ev.clientX, y: ev.clientY, w: $tip.outerWidth(), h: $tip.outerHeight(), vw: $(window).width(), vh: $(window).height(), prev: null });
+            $(BubbleTips.infoNode).css({ top: pos.top + $(window).scrollTop() + "px", left: pos.left + $(document).scrollLeft() + "px" });
+          }
           if (wide) {
             const widen = () => {
               const $w = $(BubbleTips.infoNode).find(".tnt_tip_wide");
@@ -4835,7 +4841,7 @@
       $el.on("mouseover.tnt", function(event) {
         const related = event.relatedTarget;
         if (related && $(related).closest($el).length) return;
-        showTooltip(this);
+        showTooltip(this, event);
       });
       $el.on("mouseout.tnt", function(event) {
         const related = event.relatedTarget;
