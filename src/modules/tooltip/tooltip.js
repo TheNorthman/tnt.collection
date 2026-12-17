@@ -377,6 +377,12 @@ tnt.tooltip = {
             return;
         }
 
+        if (section === 'mine' && context === 'header') {
+            const html = tnt.tooltip.minesHeaderTip(key);
+            if (html) tnt.tooltip.bindToElement($el, html, true);
+            return;
+        }
+
         if (section === 'mine') {
             const cityId = $el.data('city-id') || $el.closest('tr').data('city-id');
             const info = tnt.tooltip.mineInfo(cityId, key);

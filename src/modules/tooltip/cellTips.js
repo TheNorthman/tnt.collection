@@ -5,7 +5,7 @@ import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { tip, chip, segBar, fmt, TIP_COLORS } from '../../shared/tipFormat.js';
-import { RESOURCE_KEYS, formatDuration, resourceFacts } from '../../shared/resourceInfo.js';
+import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, resourceFacts } from '../../shared/resourceInfo.js';
 import { warehouseSafe, wineOutlook } from '../../shared/cityFacts.js';
 
 const RES_INDEX = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
@@ -230,6 +230,54 @@ Object.assign(tnt.tooltip, {
             if (prod.length) chipLines.push([tnt.tooltip.legendTable(['Produced in', 'Stock', '/h'], prod.slice(0, 5).map(x => ({ sw: null, cells: [x.c.name || '?', bold(fmt(x.f.stock ?? 0)), bold(`+${fmt(x.f.perHour)}`)] })))]);
         }
         return { lowerBars, chipLines };
+    },
+
+    // Header icons of the Mines group: every mine of the player, one row per island (towns on one island share the mines), so the
+    // mines compare at a glance. Columns: level (arrow while an upgrade runs), own workers, pool for the next level, bonus, own production.
+    // The bar splits the own production per island. Mine screens not seen yet show "?" / "-".
+    minesHeaderTip(which) {
+        const wood = which === 'wood';
+        const groups = new Map();
+        ownCities().forEach(({ id, c }) => {
+            const m = /(\d+)\s*:\s*(\d+)/.exec(c.cityIslandCoords || '');
+            const isl = tnt.dataCollector.islandOfCity(id);
+            if (!m || !isl) return;
+            const k = `${m[1]}:${m[2]}`;
+            if (!groups.has(k)) groups.set(k, { k, isl, towns: [] });
+            groups.get(k).towns.push({ id, c });
+        });
+        const now = Date.now();
+        const rows = [...groups.values()].map(({ k, isl, towns }) => {
+            const resKey = wood ? 'wood' : TRADEGOOD_KEYS[isl.tradegoodType];
+            const level = wood ? isl.woodLevel : isl.tradegoodLevel, end = wood ? isl.woodUpgradeEnd : isl.tradegoodUpgradeEnd;
+            const endMs = Number.isFinite(end) && end > 0 ? (end > 1e12 ? end : end * 1000) : 0;
+            const mine = isl.mines?.[wood ? 'wood' : 'tradegood'];
+            const cur = mine && Number.isFinite(level) && mine.level === level ? mine : null;
+            const workers = cur ? towns.reduce((a, t) => a + (Number.isFinite(cur.towns?.[t.id]?.workers) ? Math.round(cur.towns[t.id].workers) : 0), 0) : null;
+            const known = cur ? towns.filter(t => Number.isFinite(cur.towns?.[t.id]?.workers)).length : 0;
+            const pool = cur && cur.required > 0 ? Math.min(100, Math.round((Number.isFinite(cur.available) ? cur.available : 0) / cur.required * 100)) : null;
+            const bonus = cur && Number.isFinite(cur.ratio) ? Math.round((cur.ratio - 1) * 10000) / 100 : null;
+            const perHour = resKey ? towns.reduce((a, t) => { const f = resourceFacts(t.c, resKey); return a + (f.produced && Number.isFinite(f.perHour) ? f.perHour : 0); }, 0) : 0;
+            return { k, isl, towns, resKey, level, upg: endMs > now ? endMs : 0, workers, known, pool, bonus, perHour };
+        }).sort((a, b) => b.perHour - a.perHour || (b.level || 0) - (a.level || 0));
+        const title = wood ? 'Saw mills' : 'Luxury mines';
+        if (!rows.length) return tip({ title: `${title} - nothing seen yet`, notes: ['Visit the island view of your towns first.'] });
+        const totalH = rows.reduce((a, r) => a + r.perHour, 0);
+        const sw = (i) => color(i, rows.length);
+        const u = (t) => mute(t);
+        const tableRows = rows.map((r, i) => ({ sw: sw(i), cells: [
+            `${wood ? '' : r.resKey ? ic(RES_INDEX[r.resKey]) + ' ' : ''}${r.isl.name || '?'} ${u(`[${r.k}] x${r.towns.length}`)}`,
+            Number.isFinite(r.level) ? bold(`${r.level}${r.upg ? bold(` ▸${r.level + 1}`, TIP_COLORS.blue) : ''}`) : u('?'),
+            r.workers === null ? u('-') : bold(fmt(r.workers)) + (r.known < r.towns.length ? u('+') : ''),
+            r.pool === null ? u('-') : bold(`${r.pool}%`, r.pool >= 100 ? TIP_COLORS.green : undefined),
+            r.bonus === null ? u('-') : bold(`+${r.bonus}%`),
+            r.perHour > 0 ? bold(`+${fmt(r.perHour)}`) : u('0')] }));
+        tableRows.push({ sw: 'transparent', total: true, cells: [bold('Total'), '', '', '', '', bold(`+${fmt(totalH)}`)] });
+        const tbl = tnt.tooltip.legendTable(['Island', 'Lv', 'Workers', 'Next lvl', 'Bonus', '/h'], tableRows);
+        const segs = rows.filter(r => r.perHour > 0).map(r => ({ n: r.perHour, color: sw(rows.indexOf(r)), title: `${r.isl.name}: ${fmt(r.perHour)}/h` }));
+        const notes = ['Workers: your workers on the island (+ = some town not seen yet). Next lvl: share of the building material donated. Bonus: production bonus of the mine. /h: your own production there.'];
+        const oldest = Math.max(0, ...rows.map(r => r.isl.mines?.[wood ? 'wood' : 'tradegood']?.seenAt ? (now - r.isl.mines[wood ? 'wood' : 'tradegood'].seenAt) / 1000 : 0));
+        return tip({ minWidth: 420, title: `${title} - ${rows.length} ${rows.length === 1 ? 'island' : 'islands'}`, tag: bold(`+${fmt(totalH)}/h`), extraBars: segs.length ? [segBar({ segs, label: 'Own production per island', right: `+${fmt(totalH)}/h` })] : [], chipLines: [[tbl]], notes, footer: oldest ? `oldest mine screen ${formatDuration(oldest)} ago` : '' });
     },
 
     // Dispatcher for the cells marked data-tooltip-section="cityinfo".

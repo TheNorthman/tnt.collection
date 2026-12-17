@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Tooltip on the Wood and Luxury icons in the Mines group header: all your saw mills / luxury mines compared per island (level, workers, next level pool, bonus, own production per hour).
 - Click the Town Hall level in the Resources table to go to that city and open its Town Hall (same as the Buildings table).
 - Resources table tooltips (Layout B) for the cells that had none: city name (construction bar on top, then what happens next: wine runs out, warehouse full), Town Hall (same as the Buildings table), Population (mines / free / other bar and town income), Citizens (free citizens, open mine places), Army and Navy (units by type with the game's tile in front), the Population / Citizens / Army / Navy header icons (one bar split per town), the Total row cells (stock per town, lootable) and the Total label (finances: gold, income, upkeep, scientists, net).
 - Resource cell: Safe / Lootable bar (safe = 100 + 480 per warehouse level), wine "runs out in" and "short for 24h", and a table of the towns that produce a resource the town itself does not.
