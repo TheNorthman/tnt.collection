@@ -194,8 +194,8 @@ Object.assign(tnt.tooltip, {
             const fastest = Math.max(1, ...mine, ...(hasRes(myCode, me) ? [me.speed] : []));
             return bar({ pct: Math.min(100, me.speed / fastest * 100), label: 'Speed vs fastest researched', right: `${fmt(me.speed)} / ${fmt(fastest)}`, kind: 'warn' });
         };
-        const bars = [statBar('Hit points', st.hp, v => v.hp, 'ok'), statBar('Max damage', dmgOf(st), dmgOf, 'bad'), statBar('Armour', st.armor, v => v.armor, 'info'), speedBar(st, code)];
-        const chips = [chip({ label: 'size', value: fmt(st.size) })];
+        const bars = [statBar('Hit points', st.hp, v => v.hp, 'ok'), statBar('Max damage', dmgOf(st), dmgOf, 'bad'), ...(st.armor > 0 ? [statBar('Armour', st.armor, v => v.armor, 'info')] : []), speedBar(st, code)];
+        const chips = [chip({ label: 'size', value: fmt(st.size) }), ...(st.armor > 0 ? [] : [chip({ label: 'armour', value: 'none' })])];
         const up = workshopLine(code);
         const perHead = [chip({ label: ic('citizens'), value: fmt(st.citizens || 0), unit: 'inhabitants' }), chip({ label: GOLD_ICON, value: fmt(st.upkeep || 0), unit: '/h upkeep' }), ...(st.load ? [chip({ label: 'transport load', value: fmt(st.load) })] : []),
             ...(st.upkeep ? [chip({ label: 'damage per upkeep', value: (Math.max(...st.weapons.map(w => w[1])) / st.upkeep).toFixed(1) })] : [])];
