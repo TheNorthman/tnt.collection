@@ -165,6 +165,36 @@ export async function troopsScenario(context, settleSeconds) {
     return checks;
 }
 
+// Records the game's help page of every land unit (301-319) and ship (210-220) into capture/fixtures/unit-help.json (--unithelp).
+// The pages are static game rules (no account data). Each is opened with the game's own ajaxHandlerCall; the reply is caught by
+// wrapping parseResponse. The saved HTML is what src/ikariam/unitHelp.js must learn to read (damage, hit points, armor, speed, size).
+export async function unitHelpScenario(context, settleSeconds) {
+    const checks = [];
+    const add = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
+    const page = (await waitForGame(context, 60)) || (await gamePage(context));
+    const wanted = [];
+    for (let n = 301; n <= 319; n++) wanted.push({ kind: 'army', n });
+    for (let n = 210; n <= 220; n++) wanted.push({ kind: 'fleet', n });
+    await page.evaluate(() => {
+        if (window.__tntHelpWrapped) return;
+        window.__tntHelpWrapped = true;
+        const wrap = (t) => { if (!t || typeof t.parseResponse !== 'function') return; const o = t.parseResponse; t.parseResponse = function (r) { try { window.__tntHelpLast = JSON.parse(JSON.stringify(r)); } catch (e) { window.__tntHelpLast = null; } return o.apply(this, arguments); }; };
+        wrap(ajax.Responder); try { wrap(ikariam.controller.ajaxResponder); } catch (e) { /* none yet */ }
+    }).catch(() => {});
+    const out = {};
+    for (const w of wanted) {
+        const url = `?view=unitdescription&${w.kind === 'army' ? 'unitId' : 'shipId'}=${w.n}&helpId=${w.kind === 'army' ? 9 : 10}`;
+        await page.evaluate((u) => { window.__tntHelpLast = null; ajaxHandlerCall(u); }, url).catch(() => {});
+        let reply = null;
+        for (let i = 0; i < 20 && !reply; i++) { await new Promise((r) => setTimeout(r, 500)); reply = await page.evaluate(() => window.__tntHelpLast).catch(() => null); }
+        out[`${w.kind}:${w.n}`] = { url, reply };
+        add(`unit help ${w.kind} ${w.n}`, reply, reply ? '' : 'no reply (unit may not exist)');
+    }
+    await mkdir(path.join(captureDir, 'fixtures'), { recursive: true });
+    await writeFile(path.join(captureDir, 'fixtures', 'unit-help.json'), JSON.stringify(out, null, 1));
+    return checks;
+}
+
 // Regression: leaving city view for island view must not wipe the stored buildings of the city that was active.
 export async function islandScenario(context, settleSeconds) {
     const checks = [];
@@ -223,6 +253,7 @@ async function main() {
             const checks = digest(sum);
             if (opts.island) checks.push(...await islandScenario(context, opts.settle));
             if (opts.troops) checks.push(...(await troopsScenario(context, opts.settle)));
+            if (opts.unithelp) checks.push(...(await unitHelpScenario(context, opts.settle)));
             for (const c of checks) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.detail ? ' (' + c.detail + ')' : ''}`);
             const failed = checks.filter(c => !c.ok).length;
             console.log(failed ? `VERIFY FAILED: ${failed} of ${checks.length} checks` : `VERIFY OK: ${checks.length} checks`);
