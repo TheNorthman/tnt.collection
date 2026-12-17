@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- The Town Hall cell tooltip in the Buildings table now also shows the town's Town Hall view data: population split bar (workers, scientists, priests, citizens), net gold, satisfaction, growth, scientists with research and their cost, housing, corruption, action points and garrison limits (after that town's Town Hall was opened once).
 - Population header tooltip has a Scientists column per town (from the stored Town Hall view; "?" until that town's Town Hall was opened once) with a total.
 - Town Hall view is read when you open it (net gold, growth, satisfaction and its bonuses, corruption, housing space, garrison limits, action points, population split) and stored per town.
 - Ambrosia shows in a golden box in the finance tooltips.

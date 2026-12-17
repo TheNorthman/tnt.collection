@@ -79,3 +79,5 @@ The script keeps its data in your browser only (localStorage). Nothing is sent a
 
 ## Tooltip placement
 Hover tooltips prefer to be placed above the cursor (the TNT table sits at the bottom of the page). They go below only when there is not enough room above, and are clamped inside the viewport. The chosen side is kept while the mouse moves over the same element and only changes when it no longer fits, so the tip does not jump. Logic: `src/shared/tipPosition.js`, test `test/unit/tipPosition.test.mjs`.
+
+**Town Hall cell (Buildings table):** besides the next-level cost it shows the stored Town Hall view of that town: population split bar, net gold, satisfaction, growth, scientists (research and cost), housing, corruption, action points, garrison limits. Needs that town's Town Hall opened once.

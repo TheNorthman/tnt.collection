@@ -416,7 +416,7 @@ tnt.tooltip = {
             const cityName = city.name || city.cityName || allCities?.[cityId]?.name || allCities?.[cityId]?.cityName || `City ${cityId}`;
 
             let levelSum = 0;
-            let levelText = '', levelNote = '', status = null, cellBlocks = [];
+            let levelText = '', levelNote = '', status = null, cellBlocks = [], thBars = [], thChips = [];
             if (context === 'cell') {
                 let levels = [];
                 if (key === 'palaceOrColony') {
@@ -452,6 +452,27 @@ tnt.tooltip = {
                     [...groups.entries()].sort((x, y) => x[0] - y[0]).forEach(([, list]) => blocks.push(list.map(costBlock).find(Boolean) || null));
                 }
                 cellBlocks = blocks.filter(Boolean);
+                // Town Hall cell: what the Town Hall view told us about this town (needs that view opened once).
+                const th = key === 'townHall' ? city.townHall : null;
+                if (th) {
+                    const sg = (v) => `${v < 0 ? '-' : '+'}${fmt(Math.abs(Math.round(v)))}`;
+                    const ok = (v) => Number.isFinite(v);
+                    const split = [['wood workers', th.woodWorkers, '#7cc47c'], ['mine workers', th.specialWorkers, '#f2c744'], ['scientists', th.scientists, '#8fb8e0'], ['priests', th.priests, '#c9a0dc'], ['free citizens', th.citizens, '#d9d0b8']].filter(x => ok(x[1]) && x[1] > 0);
+                    const tot = split.reduce((a, x) => a + x[1], 0);
+                    if (tot) thBars = [segBar({ segs: split.map(x => ({ n: x[1], color: x[2], title: `${x[0]}: ${fmt(x[1])}` })), label: split.map(x => `${x[0]} ${fmt(x[1])}`).join(' · '), right: fmt(tot) })];
+                    thChips = [
+                        [ok(th.netGold) ? chip({ label: 'net gold', value: sg(th.netGold), unit: '/h', kind: th.netGold < 0 ? 'bad' : 'good' }) : null,
+                            ok(th.satisfaction) ? chip({ label: 'satisfaction', value: `${fmt(th.satisfaction)}${th.mood ? ' ' + th.mood : ''}` }) : null,
+                            ok(th.growth) ? chip({ label: 'growth', value: `${th.growth > 0 ? '+' : ''}${th.growth}`, unit: '/h', kind: th.growth < 0 ? 'bad' : undefined }) : null],
+                        [ok(th.scientists) ? chip({ label: 'scientists', value: fmt(th.scientists) }) : null,
+                            ok(th.research) ? chip({ label: 'research', value: sg(th.research), unit: '/h', kind: 'good' }) : null,
+                            ok(th.researchCost) ? chip({ label: 'their cost', value: sg(th.researchCost), unit: '/h', kind: 'bad' }) : null],
+                        [ok(th.housing) ? chip({ label: 'housing', value: `${fmt(th.occupied ?? 0)} / ${fmt(th.housing)}` }) : null,
+                            ok(th.corruption) ? chip({ label: 'corruption', value: `${th.corruption}%`, kind: th.corruption > 0 ? 'bad' : undefined }) : null,
+                            ok(th.actionPoints) ? chip({ label: 'action points', value: `${th.actionPoints}${ok(th.actionPointsMax) ? ' / ' + th.actionPointsMax : ''}` }) : null],
+                        [ok(th.garrisonLand) ? chip({ label: 'garrison limit', value: `${fmt(th.garrisonLand)} land${ok(th.garrisonSea) ? ' · ' + fmt(th.garrisonSea) + ' sea' : ''}` }) : null]
+                    ].map(l => l.filter(Boolean)).filter(l => l.length);
+                }
                 const upgr = levels.find(b => b.underConstruction);
                 status = upgr ? { text: levels.length === 1 ? `upgrading to ${lvlOf(upgr) + 1}` : 'under construction', kind: 'bad' } : levels.some(b => b.upgradable) ? { text: 'upgradable', kind: 'good' } : null;
             }
@@ -471,7 +492,8 @@ tnt.tooltip = {
                 const html = tip({
                     title: `${replacements.buildingName}${levelText}`, tag: status ? status.text : '', tagKind: status ? status.kind : undefined,
                     notes: [levelNote],
-                    chipLines: cellBlocks.flatMap(bl => [[`<div style="font-size:10.5px;color:#6b5d3c;margin-top:2px;">${bl.note}</div>`], bl.chips])
+                    extraBars: thBars,
+                    chipLines: [...cellBlocks.flatMap(bl => [[`<div style="font-size:10.5px;color:#6b5d3c;margin-top:2px;">${bl.note}</div>`], bl.chips]), ...thChips]
                 });
                 tnt.tooltip.bindToElement($el, html, true);
                 return;
