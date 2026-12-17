@@ -11,6 +11,7 @@
 - `npm run verify:once -- --unithelp` records the help page of every unit and ship.
 
 ### Changed
+- Army and Navy tooltips show the Workshop upgrade levels (damage / armour, e.g. +5) once the Workshop was opened. They are shown as the game shows them and not added into the Dmg numbers, because it is not proven whether "+5" means points or percent.
 - Army and Navy tables: a unit type none is stationed of shows an empty cell instead of "-"; "?" means the troops of that town were not seen yet.
 - Buildings table: cells where the city has no building of that type no longer show a tooltip (it only held the building name).
 

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.27
+// @version      3.1.1-dev.28
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2557,6 +2557,19 @@
     }, 200);
   };
 
+  // src/shared/workshop.js
+  function parseWorkshop(html) {
+    if (typeof html !== "string" || !html.includes("StartWorkshopUpgrade")) return null;
+    const out = { damage: {}, armor: {} };
+    for (const box of html.split('class="highlightbox').slice(1)) {
+      const link = /(unitId|shipId)=(\d+)&(?:amp;)?upgradeType=(offensive|defensive)/.exec(box);
+      const lvl = /(?:Damage|Armour|Armor)[\s\S]{0,60}?\+\s*(\d+)/.exec(box.replace(/<[^>]*>/g, " "));
+      if (!link || !lvl) continue;
+      out[link[3] === "offensive" ? "damage" : "armor"]["s" + link[2]] = parseInt(lvl[1], 10);
+    }
+    return Object.keys(out.damage).length || Object.keys(out.armor).length ? out : null;
+  }
+
   // src/modules/viewTweaks/viewTweaks.js
   var debug = (msg, level) => tnt.core.debug.log(msg, level);
   function applyViewTweaks(view) {
@@ -2607,6 +2620,7 @@
     }
   }
   function applyBackgroundTweaks(view) {
+    var _a;
     if (view === "city") tnt.ui.applyUIModifications();
     switch (view) {
       case "worldmap_iso":
@@ -2622,6 +2636,17 @@
           $("#extraTransporter").val(freeTransporters);
         }, 1500);
         break;
+      case "workshop": {
+        const w = parseWorkshop(document.getElementById("mainview")?.innerHTML);
+        if (w) {
+          const st = (_a = tnt.data.storage).workshop || (_a.workshop = { damage: {}, armor: {} });
+          Object.assign(st.damage, w.damage);
+          Object.assign(st.armor, w.armor);
+          st.seenAt = Date.now();
+          tnt.core.storage.save();
+        }
+        break;
+      }
       case "tradeAdvisor":
         debug("tradeAdvisor", 3);
         break;
@@ -5156,6 +5181,14 @@
   var mute = (t) => `<span style="font-size:10px;color:${TIP_COLORS.mute};">${t}</span>`;
   var ownCities2 = () => Object.entries(tnt.data.storage.city || {}).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => ({ id, c }));
   var color = (i, n) => `hsl(${Math.round(i * 360 / n + 200) % 360},55%,68%)`;
+  var workshopLine = (code) => {
+    const w = tnt.data.storage.workshop;
+    if (!w) return [];
+    const out = [];
+    if (code in (w.damage || {})) out.push(chip({ label: "workshop damage", value: `+${w.damage[code]}` }));
+    if (code in (w.armor || {})) out.push(chip({ label: "workshop armour", value: `+${w.armor[code]}` }));
+    return out;
+  };
   var kindColor = (k) => k === "bad" ? TIP_COLORS.red : k === "good" ? TIP_COLORS.green : k === "est" ? TIP_COLORS.amber : void 0;
   function spriteIcon(u, h = 20) {
     if (!u?.sprite) return `<span style="display:inline-block;width:${h}px;"></span>`;
@@ -5291,12 +5324,13 @@
       const u = [...TNT_ARMY_UNITS, ...TNT_FLEET_UNITS].find((x) => x.code === code), st = TNT_UNIT_STATS[code];
       if (!u || !st) return null;
       const chips = [chip({ label: "hit points", value: fmt(st.hp) }), chip({ label: "armour", value: st.armor ? fmt(st.armor) : "-" }), chip({ label: "speed", value: fmt(st.speed) }), chip({ label: "size", value: fmt(st.size) })];
+      const up = workshopLine(code);
       const tbl = tnt.tooltip.legendTable(["Weapon", "Damage", "Accuracy"], st.weapons.map((w) => ({ sw: null, cells: [w[0], bold(fmt(w[1])), `${w[2]}%`] })));
       return tip({
         minWidth: 240,
         title: u.name,
         tag: bold(fmt(Math.max(...st.weapons.map((w) => w[1])))),
-        chipLines: [chips, [tbl]],
+        chipLines: [chips, up, [tbl]],
         notes: [`${st.role}. The tag is the strongest weapon (max damage per unit). Base values from the game help page; click the icon to open it.`]
       });
     },
@@ -5312,7 +5346,7 @@
       const n = rows.reduce((a, r) => a + r.n, 0);
       if (!n) return null;
       const chips = [chip({ label: "hit points", value: fmt(n * st.hp) }), chip({ label: "max damage", value: fmt(n * each) })];
-      const lines = [chips];
+      const lines = [chips, workshopLine(code)];
       if (cityId === "all" && rows.length > 1) lines.push([tnt.tooltip.legendTable(["Town", "Count", "Dmg"], rows.map((r) => ({ sw: null, cells: [r.c.name || "?", fmt(r.n), bold(fmt(r.n * each))] })))]);
       return tip({
         minWidth: 220,

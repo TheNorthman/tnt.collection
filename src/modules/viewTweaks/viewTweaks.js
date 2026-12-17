@@ -5,6 +5,7 @@
 //   city.refreshed (background)     <- the old updateBackgroundData override (city UI tweaks, army selection helpers)
 // One difference on purpose: handlers run after the whole reply has been processed, not in the middle of it.
 // Presentation DOM is allowed here (rule 7.x); game state is read through tnt.ikariam.get only.
+import { parseWorkshop } from '../../shared/workshop.js';
 import { tnt } from '../../core/tnt.js';
 
 const debug = (msg, level) => tnt.core.debug.log(msg, level);
@@ -65,6 +66,16 @@ export function applyBackgroundTweaks(view) {
                 $('#extraTransporter').val(freeTransporters);
             }, 1500);
             break;
+        case 'workshop': {
+            // Remember the upgrade levels the Workshop shows (player-wide); a tab only updates the units it lists.
+            const w = parseWorkshop(document.getElementById('mainview')?.innerHTML);
+            if (w) {
+                const st = (tnt.data.storage.workshop ||= { damage: {}, armor: {} });
+                Object.assign(st.damage, w.damage); Object.assign(st.armor, w.armor); st.seenAt = Date.now();
+                tnt.core.storage.save();
+            }
+            break;
+        }
         case 'tradeAdvisor': debug('tradeAdvisor', 3); break;
     }
 }

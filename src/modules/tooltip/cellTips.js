@@ -19,6 +19,17 @@ const sciOf = (c) => { const v = c.townHall?.scientists; return Number.isFinite(
 const mute = (t) => `<span style="font-size:10px;color:${TIP_COLORS.mute};">${t}</span>`;
 const ownCities = () => Object.entries(tnt.data.storage.city || {}).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => ({ id, c }));
 const color = (i, n) => `hsl(${Math.round(i * 360 / n + 200) % 360},55%,68%)`;
+
+// Workshop upgrade levels the player has for a unit (from the Workshop view); [] until that view was opened or when the unit is not listed there.
+// The effect of "+5" (points or percent) is NOT proven, so it is shown as the game shows it and not added into any number.
+const workshopLine = (code) => {
+    const w = tnt.data.storage.workshop;
+    if (!w) return [];
+    const out = [];
+    if (code in (w.damage || {})) out.push(chip({ label: 'workshop damage', value: `+${w.damage[code]}` }));
+    if (code in (w.armor || {})) out.push(chip({ label: 'workshop armour', value: `+${w.armor[code]}` }));
+    return out;
+};
 const kindColor = (k) => (k === 'bad' ? TIP_COLORS.red : k === 'good' ? TIP_COLORS.green : k === 'est' ? TIP_COLORS.amber : undefined);
 
 // A scaled copy of a game sprite tile (the army / navy table headers use the same tiles).
@@ -156,8 +167,9 @@ Object.assign(tnt.tooltip, {
         const u = [...TNT_ARMY_UNITS, ...TNT_FLEET_UNITS].find(x => x.code === code), st = TNT_UNIT_STATS[code];
         if (!u || !st) return null;
         const chips = [chip({ label: 'hit points', value: fmt(st.hp) }), chip({ label: 'armour', value: st.armor ? fmt(st.armor) : '-' }), chip({ label: 'speed', value: fmt(st.speed) }), chip({ label: 'size', value: fmt(st.size) })];
+        const up = workshopLine(code);
         const tbl = tnt.tooltip.legendTable(['Weapon', 'Damage', 'Accuracy'], st.weapons.map(w => ({ sw: null, cells: [w[0], bold(fmt(w[1])), `${w[2]}%`] })));
-        return tip({ minWidth: 240, title: u.name, tag: bold(fmt(Math.max(...st.weapons.map(w => w[1])))), chipLines: [chips, [tbl]],
+        return tip({ minWidth: 240, title: u.name, tag: bold(fmt(Math.max(...st.weapons.map(w => w[1])))), chipLines: [chips, up, [tbl]],
             notes: [`${st.role}. The tag is the strongest weapon (max damage per unit). Base values from the game help page; click the icon to open it.`] });
     },
 
@@ -173,7 +185,7 @@ Object.assign(tnt.tooltip, {
         const n = rows.reduce((a, r) => a + r.n, 0);
         if (!n) return null;
         const chips = [chip({ label: 'hit points', value: fmt(n * st.hp) }), chip({ label: 'max damage', value: fmt(n * each) })];
-        const lines = [chips];
+        const lines = [chips, workshopLine(code)];
         if (cityId === 'all' && rows.length > 1) lines.push([tnt.tooltip.legendTable(['Town', 'Count', 'Dmg'], rows.map(r => ({ sw: null, cells: [r.c.name || '?', fmt(r.n), bold(fmt(r.n * each))] })))]);
         return tip({ minWidth: 220, title: `${u.name}${cityId === 'all' ? ' - all towns' : ' · ' + (own[0].name || cityId)}`, tag: bold(fmt(n)), chipLines: lines,
             notes: [`${fmt(each)} damage and ${fmt(st.hp)} hit points each, base values.`] });
