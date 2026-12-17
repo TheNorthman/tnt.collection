@@ -1,7 +1,7 @@
 {
   "name": "tnt.collection",
   "version": "3.1.1",
-  "devCounter": 21,
+  "devCounter": 22,
   "description": "TNT Collection Tools for Ikariam",
   "private": true,
   "author": "Ronny Jespersen",
