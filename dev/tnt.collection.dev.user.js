@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.41
+// @version      3.1.1-dev.42
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5780,9 +5780,8 @@
           const calc = tnt.dataCollector.calculateTotals(), disc = tnt.data.storage.upkeepDiscount;
           const rawA = groupTotals(calc.army || {}).upkeep, rawF = groupTotals(calc.fleet || {}).upkeep;
           const mine = disc ? Math.round(rawA * (1 - disc.army / 100)) + Math.round(rawF * (1 - disc.fleet / 100)) : rawA + rawF, diff = gameUp - mine;
-          if (disc) recon.push(chip({ label: "research discount", value: `troops ${disc.army}% / fleets ${disc.fleet}%` }));
-          else recon.push(chip({ label: "tip", value: "open the game Finances screen once to read your research discount", kind: "est" }));
-          recon.push(chip({ label: disc ? "army + navy upkeep after research" : "army + navy upkeep", value: fmt(mine), unit: "/h" }), chip({ label: "game upkeep", value: fmt(gameUp), unit: "/h" }), chip({ label: Math.abs(diff) <= 1 ? "matches (rounding)" : "difference", value: fmt(diff), kind: Math.abs(diff) <= 1 ? "good" : "est" }));
+          if (!disc) recon.push(chip({ label: "tip", value: "open the game Finances screen once to apply your research discount", kind: "est" }));
+          else if (Math.abs(diff) > 1) recon.push(chip({ label: "game upkeep", value: fmt(gameUp), unit: "/h" }), chip({ label: "difference", value: fmt(diff), kind: "est" }));
         }
       }
       return tip({
