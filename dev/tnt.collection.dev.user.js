@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.17
+// @version      3.1.1-dev.18
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1454,7 +1454,8 @@
     return { units, ships, unitsLimit: num2(t.js_TownHallGarrisonLimitLand), shipsLimit: num2(t.js_TownHallGarrisonLimitSea) };
   }
   var numc = (v) => {
-    const s = String(typeof v === "object" && v !== null ? v.text : v ?? "").replace(/[,\s%]/g, "");
+    const raw = typeof v === "object" && v !== null ? v.text ?? v.value ?? v.html ?? "" : v ?? "";
+    const s = String(raw).replace(/<[^>]*>/g, "").replace(/[,\s%]/g, "");
     if (!/^[+-]?\d+(\.\d+)?$/.test(s)) return null;
     return Number(s);
   };
@@ -1485,6 +1486,7 @@
       citizens: g("PopulationGraphCitizens"),
       bonus: { base: g("SatisfactionOverviewBaseBoniBaseBonusValue"), research: g("SatisfactionOverviewBaseBoniResearchBonusValue"), capital: g("SatisfactionOverviewBaseBoniCapitalBonusValue"), government: g("SatisfactionOverviewBaseBoniGovernmentBonusValue"), tavern: g("SatisfactionOverviewWineBoniTavernBonusValue"), wine: g("SatisfactionOverviewWineBoniServeBonusValue"), museum: g("SatisfactionOverviewCultureBoniMuseumBonusValue"), treaties: g("SatisfactionOverviewCultureBoniTreatyBonusValue") }
     };
+    if (out.scientists === null && t.js_TownHallPopulationGraphScientists !== void 0) out.scientistsRaw = JSON.stringify(t.js_TownHallPopulationGraphScientists).slice(0, 120);
     if (out.netGold === null && out.housing === null) return null;
     const label = t.js_TownHallHappinessLargeText;
     out.mood = label ? String(typeof label === "object" ? label.text : label).trim() : null;
@@ -5055,6 +5057,10 @@
   var GREY = "rgba(120,120,120,.35)";
   var bold = (t, col) => `<b style="color:${col || "#000"} !important;">${t}</b>`;
   var ic = (i) => tnt.dataCollector.getIcon(i);
+  var sciOf = (c) => {
+    const v = c.townHall?.scientists;
+    return Number.isFinite(v) && v !== null ? v : null;
+  };
   var mute = (t) => `<span style="font-size:10px;color:${TIP_COLORS.mute};">${t}</span>`;
   var ownCities2 = () => Object.entries(tnt.data.storage.city || {}).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => ({ id, c }));
   var color = (i, n) => `hsl(${Math.round(i * 360 / n + 200) % 360},55%,68%)`;
@@ -5192,8 +5198,8 @@
     groupTip(key) {
       const def = {
         population: { title: "Population", val: (c) => Math.round(Number(c.population)), cols: ["Pop", "Free", "Free %", "Sci"], extra: (c, v) => {
-          const f = Math.floor(Number(c.citizens)), sc = Number(c.townHall?.scientists);
-          return [bold(fmt(v)), fmt(f), `${v ? Math.round(f / v * 100) : 0}%`, Number.isFinite(sc) ? fmt(sc) : mute("?")];
+          const f = Math.floor(Number(c.citizens)), sc = sciOf(c);
+          return [bold(fmt(v)), fmt(f), `${v ? Math.round(f / v * 100) : 0}%`, sc !== null ? fmt(sc) : mute("?")];
         } },
         citizens: { title: "Free citizens", val: (c) => Math.floor(Number(c.citizens)), cols: ["Free", "Pop", "Free %"], extra: (c, v) => {
           const p = Math.round(Number(c.population));
@@ -5208,8 +5214,8 @@
       const total = rows.reduce((a, r) => a + r.v, 0);
       const segs = rows.map((r, i) => ({ n: r.v, color: color(i, rows.length), title: `${r.c.name}: ${fmt(r.v)}` }));
       const sum = (f) => rows.reduce((a, r) => a + f(r.c), 0);
-      const sciKnown = rows.filter((r) => Number.isFinite(Number(r.c.townHall?.scientists)));
-      const sciTot = sciKnown.length ? bold(fmt(sciKnown.reduce((a, r) => a + Number(r.c.townHall.scientists), 0)) + (sciKnown.length < rows.length ? "+" : "")) : mute("?");
+      const sciKnown = rows.filter((r) => sciOf(r.c) !== null);
+      const sciTot = sciKnown.length ? bold(fmt(sciKnown.reduce((a, r) => a + sciOf(r.c), 0)) + (sciKnown.length < rows.length ? "+" : "")) : mute("?");
       const tot = key === "population" ? [bold(fmt(total)), fmt(sum((c) => Math.floor(Number(c.citizens)) || 0)), "", sciTot] : key === "citizens" ? [bold(fmt(total)), fmt(sum((c) => Math.round(Number(c.population)) || 0)), ""] : [bold(fmt(total))];
       const tbl = tnt.tooltip.legendTable(["City", ...def.cols], [
         ...rows.map((r, i) => ({ sw: color(i, rows.length), cells: [r.c.name || "?", ...def.extra(r.c, r.v)] })),

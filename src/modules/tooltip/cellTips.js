@@ -13,6 +13,7 @@ const RES_NAME = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Cryst
 const GREEN = '#7cc47c', RED = '#ea6b62', YELLOW = '#f2c744', BLUE = '#8fb8e0', GREY = 'rgba(120,120,120,.35)';
 const bold = (t, col) => `<b style="color:${col || '#000'} !important;">${t}</b>`;
 const ic = (i) => tnt.dataCollector.getIcon(i);
+const sciOf = (c) => { const v = c.townHall?.scientists; return Number.isFinite(v) && v !== null ? v : null; };
 const mute = (t) => `<span style="font-size:10px;color:${TIP_COLORS.mute};">${t}</span>`;
 const ownCities = () => Object.entries(tnt.data.storage.city || {}).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => ({ id, c }));
 const color = (i, n) => `hsl(${Math.round(i * 360 / n + 200) % 360},55%,68%)`;
@@ -151,7 +152,7 @@ Object.assign(tnt.tooltip, {
     // Header icons Population / Citizens / Military / Navy: all own towns, one bar split per town and a table.
     groupTip(key) {
         const def = {
-            population: { title: 'Population', val: c => Math.round(Number(c.population)), cols: ['Pop', 'Free', 'Free %', 'Sci'], extra: (c, v) => { const f = Math.floor(Number(c.citizens)), sc = Number(c.townHall?.scientists); return [bold(fmt(v)), fmt(f), `${v ? Math.round(f / v * 100) : 0}%`, Number.isFinite(sc) ? fmt(sc) : mute('?')]; } },
+            population: { title: 'Population', val: c => Math.round(Number(c.population)), cols: ['Pop', 'Free', 'Free %', 'Sci'], extra: (c, v) => { const f = Math.floor(Number(c.citizens)), sc = sciOf(c); return [bold(fmt(v)), fmt(f), `${v ? Math.round(f / v * 100) : 0}%`, sc !== null ? fmt(sc) : mute('?')]; } },
             citizens: { title: 'Free citizens', val: c => Math.floor(Number(c.citizens)), cols: ['Free', 'Pop', 'Free %'], extra: (c, v) => { const p = Math.round(Number(c.population)); return [bold(fmt(v)), fmt(p), `${p ? Math.round(v / p * 100) : 0}%`]; } },
             militaryUnits: { title: 'Army', val: c => c.militaryUnits, cols: ['Units'], extra: (c, v) => [bold(fmt(v))] },
             navy: { title: 'Navy', val: c => c.navy, cols: ['Ships'], extra: (c, v) => [bold(fmt(v))] }
@@ -162,8 +163,8 @@ Object.assign(tnt.tooltip, {
         const total = rows.reduce((a, r) => a + r.v, 0);
         const segs = rows.map((r, i) => ({ n: r.v, color: color(i, rows.length), title: `${r.c.name}: ${fmt(r.v)}` }));
         const sum = (f) => rows.reduce((a, r) => a + f(r.c), 0);
-        const sciKnown = rows.filter(r => Number.isFinite(Number(r.c.townHall?.scientists)));
-        const sciTot = sciKnown.length ? bold(fmt(sciKnown.reduce((a, r) => a + Number(r.c.townHall.scientists), 0)) + (sciKnown.length < rows.length ? '+' : '')) : mute('?');
+        const sciKnown = rows.filter(r => sciOf(r.c) !== null);
+        const sciTot = sciKnown.length ? bold(fmt(sciKnown.reduce((a, r) => a + sciOf(r.c), 0)) + (sciKnown.length < rows.length ? '+' : '')) : mute('?');
         const tot = key === 'population' ? [bold(fmt(total)), fmt(sum(c => Math.floor(Number(c.citizens)) || 0)), '', sciTot] : key === 'citizens' ? [bold(fmt(total)), fmt(sum(c => Math.round(Number(c.population)) || 0)), ''] : [bold(fmt(total))];
         const tbl = tnt.tooltip.legendTable(['City', ...def.cols], [
             ...rows.map((r, i) => ({ sw: color(i, rows.length), cells: [r.c.name || '?', ...def.extra(r.c, r.v)] })),

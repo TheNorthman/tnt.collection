@@ -27,7 +27,9 @@ export function parseGarrison(t) {
 // The Town Hall view (changeView "townHall") sends its figures as template data keyed js_TownHall*, as text with thousands commas
 // ("4,800", "+2,097", "-722"). Recorded 2026-12-17 on a real account (capital, 13 towns); meanings are the dialog's own labels.
 const numc = (v) => {
-    const s = String(typeof v === 'object' && v !== null ? v.text : v ?? '').replace(/[,\s%]/g, '');
+    // Fields shown as text carry { text }; the worker/scientist boxes are input fields and may carry { value } instead.
+    const raw = typeof v === 'object' && v !== null ? (v.text ?? v.value ?? v.html ?? '') : v ?? '';
+    const s = String(raw).replace(/<[^>]*>/g, '').replace(/[,\s%]/g, '');
     if (!/^[+-]?\d+(\.\d+)?$/.test(s)) return null;
     return Number(s);
 };
@@ -46,6 +48,7 @@ export function parseTownHall(t) {
         priests: g('PopulationGraphPriests'), citizens: g('PopulationGraphCitizens'),
         bonus: { base: g('SatisfactionOverviewBaseBoniBaseBonusValue'), research: g('SatisfactionOverviewBaseBoniResearchBonusValue'), capital: g('SatisfactionOverviewBaseBoniCapitalBonusValue'), government: g('SatisfactionOverviewBaseBoniGovernmentBonusValue'), tavern: g('SatisfactionOverviewWineBoniTavernBonusValue'), wine: g('SatisfactionOverviewWineBoniServeBonusValue'), museum: g('SatisfactionOverviewCultureBoniMuseumBonusValue'), treaties: g('SatisfactionOverviewCultureBoniTreatyBonusValue') }
     };
+    if (out.scientists === null && t.js_TownHallPopulationGraphScientists !== undefined) out.scientistsRaw = JSON.stringify(t.js_TownHallPopulationGraphScientists).slice(0, 120);
     if (out.netGold === null && out.housing === null) return null;
     const label = t.js_TownHallHappinessLargeText; out.mood = label ? String(typeof label === 'object' ? label.text : label).trim() : null;
     return out;
