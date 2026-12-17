@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.33
+// @version      3.1.1-dev.34
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5644,7 +5644,7 @@
       const top = (f) => Math.max(1, ...peers.map(f));
       const dmgOf = (v) => Math.max(...v.weapons.map((w) => w[1]));
       const statBar = (label, val, f, kind) => bar({ pct: val / top(f) * 100, label, right: fmt(val), kind });
-      const bars = [statBar("Hit points", st.hp, (v) => v.hp, "ok"), statBar("Max damage", dmgOf(st), dmgOf, "bad"), statBar("Armour", st.armor, (v) => v.armor, "info"), statBar("Speed", st.speed, (v) => v.speed, "warn")];
+      const bars = [statBar("Hit points", st.hp, (v) => v.hp, "ok"), statBar("Max damage", dmgOf(st), dmgOf, "bad"), statBar("Armour", st.armor, (v) => v.armor, "info"), bar({ pct: st.speed / top((v) => v.speed) * 100, label: "Speed", right: `${fmt(st.speed)} / ${fmt(top((v) => v.speed))}`, kind: "warn" })];
       const chips = [chip({ label: "size", value: fmt(st.size) })];
       const up = workshopLine(code);
       const perHead = [
