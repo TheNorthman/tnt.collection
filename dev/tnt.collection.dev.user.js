@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.24
+// @version      3.1.1-dev.25
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3709,8 +3709,8 @@
       html += `<th colspan="${defs.length + 1}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th></tr>`;
       html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">City</div></th>';
       defs.forEach((u) => {
-        const unitId = u.code.slice(1);
-        html += `<th class="tnt_center" title="${u.name}" style="${th}"><a href="#" class="tnt_unit_help" style="display:inline-block;line-height:0;" onclick="ajaxHandlerCall('?view=unitDescription&unitId=${unitId}');return false;">` + (u.sprite ? `<span class="tnt_unit_sprite" title="${u.name}" style="display:inline-block;vertical-align:middle;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;"></span>` : u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" title="${u.name}" alt="${u.name}" src="${u.icon}">` : `<span title="${u.name}">${u.name.slice(0, 2)}</span>`) + "</a></th>";
+        const helpUrl = `?view=unitdescription&${kind === "army" ? "unitId" : "shipId"}=${u.code.slice(1)}&helpId=${kind === "army" ? 9 : 10}`;
+        html += `<th class="tnt_center" title="${u.name}" style="${th}"><a href="#" class="tnt_unit_help" style="display:inline-block;line-height:0;" onclick="ajaxHandlerCall('${helpUrl}');return false;">` + (u.sprite ? `<span class="tnt_unit_sprite" title="${u.name}" style="display:inline-block;vertical-align:middle;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;"></span>` : u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" title="${u.name}" alt="${u.name}" src="${u.icon}">` : `<span title="${u.name}">${u.name.slice(0, 2)}</span>`) + "</a></th>";
       });
       html += `<th class="tnt_center" title="All ${label.toLowerCase()} units" style="${th}">&Sigma;</th></tr>`;
       const num4 = (n) => n ? n.toLocaleString() : "-";

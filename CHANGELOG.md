@@ -10,7 +10,7 @@
 - Buildings table: cells where the city has no building of that type no longer show a tooltip (it only held the building name).
 
 ### Added
-- Army and Navy tables: clicking a unit or ship icon in the header opens that unit's help page in the game (`?view=unitDescription&unitId=<code>`, same idea as the building icons in the Buildings table). The URL is assumed, not yet proven.
+- Army and Navy tables: clicking a unit or ship icon in the header opens that unit's help page in the game (`?view=unitdescription&unitId=<n>&helpId=9` for units, `shipId=<n>&helpId=10` for ships, same idea as the building icons in the Buildings table).
 - The Town Hall cell tooltip in the Buildings table now also shows the town's Town Hall view data: population split bar (workers, scientists, priests, citizens), net gold, satisfaction, growth, scientists with research and their cost, housing, corruption, action points and garrison limits (after that town's Town Hall was opened once).
 - Population header tooltip has a Scientists column per town (from the stored Town Hall view; "?" until that town's Town Hall was opened once) with a total.
 - Town Hall view is read when you open it (net gold, growth, satisfaction and its bonuses, corruption, housing space, garrison limits, action points, population split) and stored per town.

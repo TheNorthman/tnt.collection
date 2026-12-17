@@ -150,4 +150,6 @@ Every own town spends wine (the tavern's wine spending, stored as `wineSpending`
 
 ## Help pages for units and ships (2026-12-17)
 - **Buildings (proven):** `ajaxHandlerCall('?view=buildingDetail&buildingId=<id>&helpId=1')` opens the building's help page; the Buildings table header icons use it.
-- **Units and ships (ASSUMED, not yet proven):** `ajaxHandlerCall('?view=unitDescription&unitId=<n>')`, where n is the numeric part of the game's class code: land units 301-319 (s301 slinger ... s319 spartan), ships 210-220 (s210 ram ship ... s220 tender); the full code to name list is in `src/ikariam/static/units.js`. The Army and Navy table header icons use it (dev 3.1.1-dev.24). If the game shows nothing or an error, the view name or a `helpId` parameter is wrong; capture the request from the game's own help/unit info button and correct it here.
+- **Land units (format from the Empire Overview userscript, our dev.24 guess `view=unitDescription&unitId=<n>` did nothing, only the spinner turned):** `?view=unitdescription&unitId=<n>&helpId=9` (view name all lowercase). n = numeric part of the class code, 301-319.
+- **Ships:** `?view=unitdescription&shipId=<n>&helpId=10`, n = 210-220 (note `shipId`, not `unitId`).
+- Status: **taken from another script, not yet proven by us** (dev.25 tests it). Code to name list: `src/ikariam/static/units.js`.
