@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.18
+// @version      3.1.1-dev.19
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1459,7 +1459,16 @@
     if (!/^[+-]?\d+(\.\d+)?$/.test(s)) return null;
     return Number(s);
   };
-  function parseTownHall(t) {
+  function htmlNumber(html, re) {
+    if (typeof html !== "string") return null;
+    for (const tag of html.match(/<input\b[^>]*>/gi) || []) {
+      if (!re.test(tag)) continue;
+      const m = /\bvalue="\s*([\d,.]+)\s*"/i.exec(tag);
+      if (m) return numc(m[1]);
+    }
+    return null;
+  }
+  function parseTownHall(t, html) {
     if (!t || typeof t !== "object") return null;
     const g = (k) => numc(t["js_TownHall" + k]);
     const out = {
@@ -1486,6 +1495,7 @@
       citizens: g("PopulationGraphCitizens"),
       bonus: { base: g("SatisfactionOverviewBaseBoniBaseBonusValue"), research: g("SatisfactionOverviewBaseBoniResearchBonusValue"), capital: g("SatisfactionOverviewBaseBoniCapitalBonusValue"), government: g("SatisfactionOverviewBaseBoniGovernmentBonusValue"), tavern: g("SatisfactionOverviewWineBoniTavernBonusValue"), wine: g("SatisfactionOverviewWineBoniServeBonusValue"), museum: g("SatisfactionOverviewCultureBoniMuseumBonusValue"), treaties: g("SatisfactionOverviewCultureBoniTreatyBonusValue") }
     };
+    if (out.scientists === null) out.scientists = htmlNumber(html, /(id|name)="[^"]*cientists[^"]*"/);
     if (out.scientists === null && t.js_TownHallPopulationGraphScientists !== void 0) out.scientistsRaw = JSON.stringify(t.js_TownHallPopulationGraphScientists).slice(0, 120);
     if (out.netGold === null && out.housing === null) return null;
     const label = t.js_TownHallHappinessLargeText;
@@ -1541,6 +1551,7 @@
         else if (method === "changeView" && Array.isArray(params) && typeof params[0] === "string") {
           found.view = params[0];
           if (params[0] === "cityMilitary") found.html = params[1];
+          if (params[0] === "townHall" && typeof params[1] === "string") found.thHtml = params[1];
           if (params[0] === "resource" || params[0] === "tradegood") found.mineHtml = params[1];
           if (typeof params[1] === "string" && params[1].includes('id="buildingUpgrade"')) found.upgrade = { type: params[0], html: params[1] };
         }
@@ -1564,7 +1575,7 @@
       const found = pick(tuples);
       const headerRaw = found.global?.headerData ?? null;
       const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;
-      applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === "townHall" ? parseTownHall(found.template) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
+      applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === "townHall" ? parseTownHall(found.template, found.thHtml) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
     }
     function observeMineScreen(kind, html, template2, background) {
       const mine = parseMineView(kind, html, template2);

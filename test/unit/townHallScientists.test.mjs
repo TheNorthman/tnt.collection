@@ -12,3 +12,8 @@ test('unparseable scientists stay null and keep the raw value', () => {
     assert.equal(th.scientists, null);
     assert.ok(th.scientistsRaw);
 });
+
+test('scientists fall back to the input field in the view HTML', () => {
+    const html = '<input type="text" id="inputScientists" class="textfield" value="241" />';
+    assert.equal(parseTownHall({ js_TownHallMaxInhabitants: { text: '4,800' } }, html).scientists, 241);
+});
