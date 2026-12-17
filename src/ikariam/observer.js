@@ -114,7 +114,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
             if (method === 'updateGlobalData' && params && typeof params === 'object') found.global = params;
             else if (method === 'updateBackgroundData' && params && typeof params === 'object') found.background = params;
             else if (method === 'updateTemplateData' && params && typeof params === 'object') found.template = { ...(found.template || {}), ...params };
-            else if (method === 'changeView' && Array.isArray(params) && typeof params[0] === 'string') { found.view = params[0]; if (params[0] === 'cityMilitary') found.html = params[1]; if (params[0] === 'townHall' && typeof params[1] === 'string') found.thHtml = params[1]; if (params[0] === 'resource' || params[0] === 'tradegood') found.mineHtml = params[1]; if (typeof params[1] === 'string' && params[1].includes('id="buildingUpgrade"')) found.upgrade = { type: params[0], html: params[1] }; }
+            else if (method === 'changeView' && Array.isArray(params) && typeof params[0] === 'string') { found.view = params[0]; if (params[0] === 'cityMilitary') found.html = params[1]; if (params[0] === 'townHall' && typeof params[1] === 'string') found.thHtml = params[1]; if (params[0] === 'resource' || params[0] === 'tradegood') found.mineHtml = params[1]; if (typeof params[1] === 'string' && /Research \(\d+%\)/.test(params[1])) found.discount = [...params[1].matchAll(/Research \((\d+)%\)/g)].map(x => parseInt(x[1], 10)); if (typeof params[1] === 'string' && params[1].includes('id="buildingUpgrade"')) found.upgrade = { type: params[0], html: params[1] }; }
         }
         return found;
     }
@@ -130,6 +130,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
         const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;
         const research = parseResearchAdvisor(found.template);   // the Research Advisor and its area switches carry the research state
         if (research) emit('research.seen', research);
+        if (found.discount && found.discount.length >= 2) emit('finances.seen', { army: found.discount[0], fleet: found.discount[1] });   // Finances Basic Costs: troops then fleets
         applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === 'townHall' ? parseTownHall(found.template, found.thHtml) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
     }
 

@@ -117,6 +117,12 @@ export const viewTweaksModule = {
             ctx.bus.emit('viewTweaks:applied', { view: e.payload.view });
         };
         // Research Advisor: which researches are done (flags for the unit tables), points, rate, and the next research of every area with its ETA.
+        ctx.bus.on('ikariam:finances.seen', (e) => {
+            const d = e && e.payload;
+            if (!d || !Number.isFinite(d.army) || !Number.isFinite(d.fleet)) return;
+            tnt.data.storage.upkeepDiscount = { army: d.army, fleet: d.fleet, seenAt: Date.now() };
+            tnt.core.storage.save();
+        });
         ctx.bus.on('ikariam:research.seen', (e) => guard('research', () => {
             const r = e.payload, now = Date.now();
             const flags = (tnt.data.storage.research ||= {});
