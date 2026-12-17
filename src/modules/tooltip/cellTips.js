@@ -5,7 +5,7 @@ import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { unitStatus } from '../../shared/unitAvailability.js';
-import { groupMaxDamage } from '../../shared/damage.js';
+import { groupMaxDamage, groupTotals } from '../../shared/damage.js';
 import { TNT_UNIT_STATS } from '../../ikariam/static/unitStats.js';
 import { tip, chip, segBar, fmt, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, resourceFacts } from '../../shared/resourceInfo.js';
@@ -23,6 +23,11 @@ const color = (i, n) => `hsl(${Math.round(i * 360 / n + 200) % 360},55%,68%)`;
 
 // Workshop upgrade levels the player has for a unit (from the Workshop view); [] until that view was opened or when the unit is not listed there.
 // The effect of "+5" (points or percent) is NOT proven, so it is shown as the game shows it and not added into any number.
+const RES_LABEL = { wood: 'wood', wine: 'wine', marble: 'marble', crystal: 'crystal', sulfur: 'sulphur' };
+// Build cost as chips, e.g. [wood 80] [sulphur 230]
+const costChips = (cost, label) => Object.entries(cost || {}).filter(([, v]) => v > 0).map(([k, v], i) => chip({ label: i === 0 && label ? `${label} ${RES_LABEL[k] || k}` : (RES_LABEL[k] || k), value: fmt(v) }));
+// What a group of units adds up to: hit points, damage, upkeep per hour (assumed), inhabitants, transport load
+const totalChips = (t) => [chip({ label: 'hit points', value: fmt(t.hp) }), chip({ label: 'max damage', value: fmt(t.damage) }), chip({ label: 'upkeep', value: fmt(t.upkeep), unit: 'gold/h' }), chip({ label: 'inhabitants', value: fmt(t.citizens) }), ...(t.load ? [chip({ label: 'transport load', value: fmt(t.load) })] : [])];
 const workshopLine = (code) => {
     const w = tnt.data.storage.workshop;
     if (!w) return [];
@@ -160,7 +165,7 @@ Object.assign(tnt.tooltip, {
         if (!rows.length) return tip({ title: `${name} · ${city.name || cityId}`, tag: Number.isFinite(total) ? fmt(total) : '', notes: [Number.isFinite(total) ? 'Units by type show after the troops view was seen.' : 'Troops not seen in this town yet.'] });
         const segs = rows.map((r, i) => ({ n: r.n, color: color(i, rows.length), title: `${r.u.name} ${fmt(r.n)}` }));
         const tbl = tnt.tooltip.legendTable(['', 'Count', 'Share'], rows.map(r => ({ sw: null, cells: [`${spriteIcon(r.u)}${r.u.name}`, bold(fmt(r.n)), `${Math.round(r.n / total * 100)}%`] })));
-        return tip({ minWidth: 240, title: `${name} · ${city.name || cityId}`, tag: fmt(total), extraBars: [segBar({ segs, label: `${rows.length} types`, right: fmt(total) })], chipLines: [[tbl]] });
+        return tip({ minWidth: 240, title: `${name} · ${city.name || cityId}`, tag: fmt(total), extraBars: [segBar({ segs, label: `${rows.length} types`, right: fmt(total) })], chipLines: [totalChips(groupTotals(counts)), [tbl]] });
     },
 
     // Header icon of a unit / ship column: the help page's stats (base values) and weapons.
@@ -169,6 +174,8 @@ Object.assign(tnt.tooltip, {
         if (!u || !st) return null;
         const chips = [chip({ label: 'hit points', value: fmt(st.hp) }), chip({ label: 'armour', value: st.armor ? fmt(st.armor) : '-' }), chip({ label: 'speed', value: fmt(st.speed) }), chip({ label: 'size', value: fmt(st.size) })];
         const up = workshopLine(code);
+        const perHead = [chip({ label: 'inhabitant', value: fmt(st.citizens || 0) }), chip({ label: 'upkeep', value: fmt(st.upkeep || 0), unit: 'gold/h' }), ...(st.load ? [chip({ label: 'transport load', value: fmt(st.load) })] : []),
+            ...(st.upkeep ? [chip({ label: 'damage per upkeep', value: (Math.max(...st.weapons.map(w => w[1])) / st.upkeep).toFixed(1) })] : [])];
         // requirements: building level per town (best town) and the research
         const cities = Object.values(tnt.data.storage.city || {});
         const owned = cities.some(c => (parseInt((st.req && st.req.building === 5 ? c.fleet : c.army)?.[code]) || 0) > 0);
@@ -184,8 +191,8 @@ Object.assign(tnt.tooltip, {
             }
         }
         const tbl = tnt.tooltip.legendTable(['Weapon', 'Damage', 'Accuracy'], st.weapons.map(w => ({ sw: null, cells: [w[0], bold(fmt(w[1])), `${w[2]}%`] })));
-        return tip({ minWidth: 240, title: u.name, tag: bold(fmt(Math.max(...st.weapons.map(w => w[1])))), chipLines: [chips, reqChips, up, [tbl]],
-            notes: [`${st.role}. The tag is the strongest weapon (max damage per unit). Base values from the game help page; click the icon to open it (this also reads which researches you have). A dimmed unit in the table cannot be trained yet.`] });
+        return tip({ minWidth: 240, title: u.name, tag: bold(fmt(Math.max(...st.weapons.map(w => w[1])))), chipLines: [chips, costChips(st.cost, 'cost'), perHead, reqChips, up, [tbl]],
+            notes: [`${st.role}. The tag is the strongest weapon (max damage per unit). Cost, upkeep and inhabitants are per unit (upkeep per hour is assumed). Base values from the game help page; click the icon to open it (this also reads which researches you have). A dimmed unit in the table cannot be trained yet.`] });
     },
 
     // Count cell of a unit / ship type: this town (cityId 'all' = every town, one row per town) with its hit points and max damage.
@@ -199,11 +206,11 @@ Object.assign(tnt.tooltip, {
         const rows = own.map(c => ({ c, n: parseInt(c[kind]?.[code]) || 0 })).filter(r => r.n > 0).sort((a, b) => b.n - a.n);
         const n = rows.reduce((a, r) => a + r.n, 0);
         if (!n) return null;
-        const chips = [chip({ label: 'hit points', value: fmt(n * st.hp) }), chip({ label: 'max damage', value: fmt(n * each) })];
-        const lines = [chips, workshopLine(code)];
-        if (cityId === 'all' && rows.length > 1) lines.push([tnt.tooltip.legendTable(['Town', 'Count', 'Dmg'], rows.map(r => ({ sw: null, cells: [r.c.name || '?', fmt(r.n), bold(fmt(r.n * each))] })))]);
+        const tot = groupTotals({ [code]: n });
+        const lines = [totalChips(tot), costChips(tot.cost, 'built for'), workshopLine(code)];
+        if (cityId === 'all' && rows.length > 1) lines.push([tnt.tooltip.legendTable(['Town', 'Count', 'Dmg', 'Upkeep'], rows.map(r => ({ sw: null, cells: [r.c.name || '?', fmt(r.n), bold(fmt(r.n * each)), fmt(r.n * (st.upkeep || 0))] })))]);
         return tip({ minWidth: 220, title: `${u.name}${cityId === 'all' ? ' - all towns' : ' · ' + (own[0].name || cityId)}`, tag: bold(fmt(n)), chipLines: lines,
-            notes: [`${fmt(each)} damage and ${fmt(st.hp)} hit points each, base values.`] });
+            notes: [`Each: ${fmt(each)} damage, ${fmt(st.hp)} hit points, ${fmt(st.upkeep || 0)} upkeep (per hour assumed), ${fmt(st.citizens || 0)} inhabitants. Base values.`] });
     },
 
     // Damage cell of the Army / Navy table (cityId 'all' = the Total row): max damage per unit type, count x strongest weapon.
@@ -222,12 +229,13 @@ Object.assign(tnt.tooltip, {
             title = `${navy ? 'Navy' : 'Army'} max damage · ${city.name || cityId}`;
         }
         const { total, rows } = groupMaxDamage(counts);
+        const tot = groupTotals(counts);
         if (!rows.length) return tip({ title, notes: ['No units seen in the troops view yet (or none stationed).'] });
         const nameOf = (code) => defs.find(u => u.code === code);
         const segs = rows.map((r, i) => ({ n: r.sum, color: color(i, rows.length), title: `${nameOf(r.code)?.name || r.code} ${fmt(r.sum)}` }));
-        const tbl = tnt.tooltip.legendTable(['', 'Count', 'Dmg each', 'Sum'], rows.map(r => { const u = nameOf(r.code); const w = TNT_UNIT_STATS[r.code]?.weapons || []; return { sw: null, cells: [`${u ? spriteIcon(u) : ''}${u?.name || r.code}`, fmt(r.n), `${fmt(r.each)}`, bold(fmt(r.sum))], title: w.map(x => `${x[0]} ${x[1]}`).join(' / ') }; }));
-        return tip({ minWidth: 300, title, tag: bold(fmt(total)), extraBars: [segBar({ segs, label: `${rows.length} types`, right: fmt(total) })], chipLines: [[tbl]],
-            notes: ['Max damage = count x the damage of the unit\'s strongest weapon, base values from the game help pages. Accuracy, enemy armor, research and upgrades are not included.'] });
+        const tbl = tnt.tooltip.legendTable(['', 'Count', 'Dmg each', 'Sum', 'Hit points'], rows.map(r => { const u = nameOf(r.code); const w = TNT_UNIT_STATS[r.code]?.weapons || []; return { sw: null, cells: [`${u ? spriteIcon(u) : ''}${u?.name || r.code}`, fmt(r.n), `${fmt(r.each)}`, bold(fmt(r.sum)), fmt(r.n * (TNT_UNIT_STATS[r.code]?.hp || 0))], title: w.map(x => `${x[0]} ${x[1]}`).join(' / ') }; }));
+        return tip({ minWidth: 300, title, tag: bold(fmt(total)), extraBars: [segBar({ segs, label: `${rows.length} types`, right: fmt(total) })], chipLines: [totalChips(tot), costChips(tot.cost, 'built for'), [tbl]],
+            notes: ['Upkeep (gold per hour, assumed) and inhabitants are the sum over the units. Max damage = count x the damage of the unit\'s strongest weapon, base values from the game help pages. Accuracy, enemy armor, research and upgrades are not included.'] });
     },
 
     // Header icons Population / Citizens / Military / Navy: all own towns, one bar split per town and a table.

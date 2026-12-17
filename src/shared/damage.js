@@ -14,3 +14,17 @@ export function groupMaxDamage(counts) {
         .filter(r => r.n > 0).map(r => ({ ...r, sum: r.n * r.each })).sort((a, b) => b.sum - a.sum);
     return { total: rows.reduce((a, r) => a + r.sum, 0), rows };
 }
+
+// Everything a garrison adds up to, from the help-page stats: { units, hp, damage, upkeep, citizens, load, cost: { wood, ... } }.
+// upkeep is gold per hour (assumed), load = weight on transport ships (land units only), cost = what the units cost to build.
+export function groupTotals(counts) {
+    const t = { units: 0, hp: 0, damage: 0, upkeep: 0, citizens: 0, load: 0, cost: {} };
+    for (const [code, raw] of Object.entries(counts || {})) {
+        const n = parseInt(raw) || 0, s = TNT_UNIT_STATS[code];
+        if (!n || !s) continue;
+        t.units += n; t.hp += n * s.hp; t.damage += n * unitMaxDamage(code); t.upkeep += n * (s.upkeep || 0);
+        t.citizens += n * (s.citizens || 0); t.load += n * (s.load || 0);
+        for (const [res, v] of Object.entries(s.cost || {})) t.cost[res] = (t.cost[res] || 0) + n * v;
+    }
+    return t;
+}

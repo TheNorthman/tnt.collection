@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.30
+// @version      3.1.1-dev.31
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3440,33 +3440,33 @@
 
   // src/ikariam/static/unitStats.js
   var TNT_UNIT_STATS = {
-    s301: { role: "Long-Range Fighter, Human", hp: 160, armor: 0, speed: 60, size: 1, weapons: [["Dagger", 40, 60], ["Sling", 60, 20]], req: { building: 6, buildingName: "Barracks", level: 2, research: null } },
-    s302: { role: "Light Infantry, Human", hp: 360, armor: 0, speed: 60, size: 1, weapons: [["Sword", 200, 90]], req: { building: 6, buildingName: "Barracks", level: 6, research: { id: 4030, name: "Professional Army" } } },
-    s303: { role: "Heavy Infantry, Human", hp: 1120, armor: 20, speed: 60, size: 1, weapons: [["Spear", 360, 90]], req: { building: 6, buildingName: "Barracks", level: 4, research: { id: 4030, name: "Professional Army" } } },
-    s304: { role: "Long-Range Fighter, Human", hp: 240, armor: 0, speed: 60, size: 4, weapons: [["Bayonet", 60, 60], ["Harquebus", 580, 70]], req: { building: 6, buildingName: "Barracks", level: 13, research: { id: 4100, name: "Gunpowder" } } },
-    s305: { role: "Artillery, Machine", hp: 640, armor: 0, speed: 40, size: 5, weapons: [["Dagger", 200, 20], ["Mortar shell", 5400, 10]], req: { building: 6, buildingName: "Barracks", level: 14, research: { id: 4120, name: "Cannon Casting" } } },
-    s306: { role: "Artillery, Machine", hp: 1080, armor: 0, speed: 40, size: 5, weapons: [["Dagger", 80, 20], ["Rock", 2660, 10]], req: { building: 6, buildingName: "Barracks", level: 8, research: { id: 4070, name: "Law of the Lever" } } },
-    s307: { role: "Artillery, Machine", hp: 1760, armor: 20, speed: 40, size: 5, weapons: [["Shortsword", 240, 70], ["Ram", 1600, 10]], req: { building: 6, buildingName: "Barracks", level: 3, research: { id: 4040, name: "Siege" } } },
-    s308: { role: "Heavy Infantry, Machine", hp: 3680, armor: 60, speed: 40, size: 3, weapons: [["Steam Lance", 840, 80]], req: { building: 6, buildingName: "Barracks", level: 12, research: { id: 4110, name: "Robotics" } } },
-    s309: { role: "Bomber, Machine", hp: 800, armor: 0, speed: 20, size: 2, weapons: [["Bomb", 960, 20]], req: { building: 6, buildingName: "Barracks", level: 11, research: { id: 3130, name: "The Archimedean Principle" } } },
-    s310: { role: "Support, Human", hp: 440, armor: 0, speed: 40, size: 2, weapons: [["Meat Cleaver", 400, 50]], req: { building: 6, buildingName: "Barracks", level: 5, research: { id: 2050, name: "Culinary Specialities" } } },
-    s311: { role: "Support, Human", hp: 240, armor: 0, speed: 60, size: 1, weapons: [["Scalpel", 160, 30]], req: { building: 6, buildingName: "Barracks", level: 9, research: { id: 3070, name: "Anatomy" } } },
-    s312: { role: "Fighter Pilot, Machine", hp: 580, armor: 0, speed: 80, size: 1, weapons: [["Crossbow", 340, 80]], req: { building: 6, buildingName: "Barracks", level: 10, research: { id: 3100, name: "Bird's Flight" } } },
-    s313: { role: "Long-Range Fighter, Human", hp: 320, armor: 0, speed: 60, size: 1, weapons: [["Shortsword", 100, 60], ["Bow", 100, 40]], req: { building: 6, buildingName: "Barracks", level: 7, research: { id: 4060, name: "Ballistics" } } },
-    s315: { role: "Light Infantry, Human", hp: 260, armor: 0, speed: 60, size: 1, weapons: [["Spear", 80, 70]], req: { building: 6, buildingName: "Barracks", level: 1, research: null } },
+    s301: { role: "Long-Range Fighter, Human", hp: 160, armor: 0, speed: 60, size: 1, weapons: [["Dagger", 40, 60], ["Sling", 60, 20]], cost: { wood: 20 }, citizens: 1, upkeep: 2, load: 3, req: { building: 6, buildingName: "Barracks", level: 2, research: null } },
+    s302: { role: "Light Infantry, Human", hp: 360, armor: 0, speed: 60, size: 1, weapons: [["Sword", 200, 90]], cost: { wood: 30, sulfur: 30 }, citizens: 1, upkeep: 4, load: 3, req: { building: 6, buildingName: "Barracks", level: 6, research: { id: 4030, name: "Professional Army" } } },
+    s303: { role: "Heavy Infantry, Human", hp: 1120, armor: 20, speed: 60, size: 1, weapons: [["Spear", 360, 90]], cost: { wood: 40, sulfur: 30 }, citizens: 1, upkeep: 3, load: 5, req: { building: 6, buildingName: "Barracks", level: 4, research: { id: 4030, name: "Professional Army" } } },
+    s304: { role: "Long-Range Fighter, Human", hp: 240, armor: 0, speed: 60, size: 4, weapons: [["Bayonet", 60, 60], ["Harquebus", 580, 70]], cost: { wood: 50, sulfur: 150 }, citizens: 1, upkeep: 3, load: 5, req: { building: 6, buildingName: "Barracks", level: 13, research: { id: 4100, name: "Gunpowder" } } },
+    s305: { role: "Artillery, Machine", hp: 640, armor: 0, speed: 40, size: 5, weapons: [["Dagger", 200, 20], ["Mortar shell", 5400, 10]], cost: { wood: 300, sulfur: 1250 }, citizens: 5, upkeep: 30, load: 30, req: { building: 6, buildingName: "Barracks", level: 14, research: { id: 4120, name: "Cannon Casting" } } },
+    s306: { role: "Artillery, Machine", hp: 1080, armor: 0, speed: 40, size: 5, weapons: [["Dagger", 80, 20], ["Rock", 2660, 10]], cost: { wood: 260, sulfur: 300 }, citizens: 5, upkeep: 25, load: 30, req: { building: 6, buildingName: "Barracks", level: 8, research: { id: 4070, name: "Law of the Lever" } } },
+    s307: { role: "Artillery, Machine", hp: 1760, armor: 20, speed: 40, size: 5, weapons: [["Shortsword", 240, 70], ["Ram", 1600, 10]], cost: { wood: 220 }, citizens: 5, upkeep: 15, load: 30, req: { building: 6, buildingName: "Barracks", level: 3, research: { id: 4040, name: "Siege" } } },
+    s308: { role: "Heavy Infantry, Machine", hp: 3680, armor: 60, speed: 40, size: 3, weapons: [["Steam Lance", 840, 80]], cost: { wood: 130, sulfur: 180 }, citizens: 2, upkeep: 12, load: 15, req: { building: 6, buildingName: "Barracks", level: 12, research: { id: 4110, name: "Robotics" } } },
+    s309: { role: "Bomber, Machine", hp: 800, armor: 0, speed: 20, size: 2, weapons: [["Bomb", 960, 20]], cost: { wood: 40, sulfur: 250 }, citizens: 5, upkeep: 45, load: 30, req: { building: 6, buildingName: "Barracks", level: 11, research: { id: 3130, name: "The Archimedean Principle" } } },
+    s310: { role: "Support, Human", hp: 440, armor: 0, speed: 40, size: 2, weapons: [["Meat Cleaver", 400, 50]], cost: { wood: 50, wine: 150 }, citizens: 1, upkeep: 10, load: 20, req: { building: 6, buildingName: "Barracks", level: 5, research: { id: 2050, name: "Culinary Specialities" } } },
+    s311: { role: "Support, Human", hp: 240, armor: 0, speed: 60, size: 1, weapons: [["Scalpel", 160, 30]], cost: { wood: 50, crystal: 450 }, citizens: 1, upkeep: 20, load: 10, req: { building: 6, buildingName: "Barracks", level: 9, research: { id: 3070, name: "Anatomy" } } },
+    s312: { role: "Fighter Pilot, Machine", hp: 580, armor: 0, speed: 80, size: 1, weapons: [["Crossbow", 340, 80]], cost: { wood: 25, sulfur: 100 }, citizens: 3, upkeep: 15, load: 15, req: { building: 6, buildingName: "Barracks", level: 10, research: { id: 3100, name: "Bird's Flight" } } },
+    s313: { role: "Long-Range Fighter, Human", hp: 320, armor: 0, speed: 60, size: 1, weapons: [["Shortsword", 100, 60], ["Bow", 100, 40]], cost: { wood: 30, sulfur: 25 }, citizens: 1, upkeep: 4, load: 5, req: { building: 6, buildingName: "Barracks", level: 7, research: { id: 4060, name: "Ballistics" } } },
+    s315: { role: "Light Infantry, Human", hp: 260, armor: 0, speed: 60, size: 1, weapons: [["Spear", 80, 70]], cost: { wood: 30 }, citizens: 1, upkeep: 1, load: 3, req: { building: 6, buildingName: "Barracks", level: 1, research: null } },
     s316: { role: "Heavy Infantry, Human", hp: 1120, armor: 20, speed: 60, size: 1, weapons: [["Axe", 360, 90]], req: null },
-    s319: { role: "Heavy Infantry, Human", hp: 1200, armor: 120, speed: 60, size: 1, weapons: [["Spear", 560, 100]], req: null },
-    s210: { role: "Light Battleship, Machine", hp: 3080, armor: 180, speed: 40, size: 3, weapons: [["Ram Bow", 1500, 80]], req: { building: 5, buildingName: "Shipyard", level: 1, research: null } },
-    s211: { role: "Heavy Battleship, Machine", hp: 4380, armor: 160, speed: 40, size: 2, weapons: [["Flame Thrower", 1640, 50]], req: { building: 5, buildingName: "Shipyard", level: 4, research: { id: 1060, name: "Greek Fire" } } },
-    s212: { role: "First Strike, Machine", hp: 2200, armor: 120, speed: 40, size: 3, weapons: [["Reinforced Hull", 1800, 80], ["Floating Bomb", 2460, 80]], req: { building: 5, buildingName: "Shipyard", level: 19, research: { id: 3120, name: "Pressure Chamber" } } },
-    s213: { role: "Long-Range Fighter, Machine", hp: 3080, armor: 280, speed: 40, size: 2, weapons: [["Reinforced Hull", 1020, 70], ["Ballista", 560, 50]], req: { building: 5, buildingName: "Shipyard", level: 3, research: { id: 1010, name: "Deck Weapons" } } },
-    s214: { role: "Long-Range Fighter, Machine", hp: 2960, armor: 200, speed: 40, size: 3, weapons: [["Hull", 620, 70], ["Oil Jug", 900, 30]], req: { building: 5, buildingName: "Shipyard", level: 3, research: { id: 1070, name: "Counterweight" } } },
-    s215: { role: "Long-Range Fighter, Machine", hp: 3080, armor: 120, speed: 30, size: 4, weapons: [["Hull", 740, 50], ["Projectile", 1380, 10]], req: { building: 5, buildingName: "Shipyard", level: 17, research: { id: 1110, name: "Mortar Attachment" } } },
-    s216: { role: "Heavy Battleship, Machine", hp: 11520, armor: 320, speed: 40, size: 5, weapons: [["Massive Ram", 3320, 90]], req: { building: 5, buildingName: "Shipyard", level: 15, research: { id: 1150, name: "Massive Ram" } } },
-    s217: { role: "First Strike, Machine", hp: 1300, armor: 120, speed: 30, size: 4, weapons: [["Hull", 400, 70], ["Rocket", 7600, 20]], req: { building: 5, buildingName: "Shipyard", level: 11, research: { id: 4100, name: "Gunpowder" } } },
-    s218: { role: "Carrier Ship Evasion, Machine", hp: 400, armor: 0, speed: 60, size: 1, weapons: [["Ballista", 240, 90]], req: { building: 5, buildingName: "Shipyard", level: 13, research: { id: 1100, name: "Paddle Wheel Engine" } } },
-    s219: { role: "Carrier Ship, Machine", hp: 2800, armor: 0, speed: 20, size: 5, weapons: [["Balloon Attack", 2e3, 50]], req: { building: 5, buildingName: "Shipyard", level: 7, research: { id: 1160, name: "Offshore Base" } } },
-    s220: { role: "Support, Machine", hp: 2800, armor: 0, speed: 30, size: 6, weapons: [["Caulking Hammer", 300, 50]], req: { building: 5, buildingName: "Shipyard", level: 9, research: { id: 1140, name: "Caulking" } } }
+    s319: { role: "Heavy Infantry, Human", hp: 1200, armor: 120, speed: 60, size: 1, weapons: [["Spear", 560, 100]], cost: { wood: 40, sulfur: 40 }, citizens: 1, upkeep: 0, load: 5, req: null },
+    s210: { role: "Light Battleship, Machine", hp: 3080, armor: 180, speed: 40, size: 3, weapons: [["Ram Bow", 1500, 80]], cost: { wood: 250 }, citizens: 3, upkeep: 15, req: { building: 5, buildingName: "Shipyard", level: 1, research: null } },
+    s211: { role: "Heavy Battleship, Machine", hp: 4380, armor: 160, speed: 40, size: 2, weapons: [["Flame Thrower", 1640, 50]], cost: { wood: 80, sulfur: 230 }, citizens: 4, upkeep: 25, req: { building: 5, buildingName: "Shipyard", level: 4, research: { id: 1060, name: "Greek Fire" } } },
+    s212: { role: "First Strike, Machine", hp: 2200, armor: 120, speed: 40, size: 3, weapons: [["Reinforced Hull", 1800, 80], ["Floating Bomb", 2460, 80]], cost: { wood: 160, crystal: 750, sulfur: 100 }, citizens: 3, upkeep: 50, req: { building: 5, buildingName: "Shipyard", level: 19, research: { id: 3120, name: "Pressure Chamber" } } },
+    s213: { role: "Long-Range Fighter, Machine", hp: 3080, armor: 280, speed: 40, size: 2, weapons: [["Reinforced Hull", 1020, 70], ["Ballista", 560, 50]], cost: { wood: 180, sulfur: 160 }, citizens: 6, upkeep: 20, req: { building: 5, buildingName: "Shipyard", level: 3, research: { id: 1010, name: "Deck Weapons" } } },
+    s214: { role: "Long-Range Fighter, Machine", hp: 2960, armor: 200, speed: 40, size: 3, weapons: [["Hull", 620, 70], ["Oil Jug", 900, 30]], cost: { wood: 180, sulfur: 140 }, citizens: 5, upkeep: 35, req: { building: 5, buildingName: "Shipyard", level: 3, research: { id: 1070, name: "Counterweight" } } },
+    s215: { role: "Long-Range Fighter, Machine", hp: 3080, armor: 120, speed: 30, size: 4, weapons: [["Hull", 740, 50], ["Projectile", 1380, 10]], cost: { wood: 220, sulfur: 900 }, citizens: 5, upkeep: 50, req: { building: 5, buildingName: "Shipyard", level: 17, research: { id: 1110, name: "Mortar Attachment" } } },
+    s216: { role: "Heavy Battleship, Machine", hp: 11520, armor: 320, speed: 40, size: 5, weapons: [["Massive Ram", 3320, 90]], cost: { wood: 400, sulfur: 800 }, citizens: 2, upkeep: 45, req: { building: 5, buildingName: "Shipyard", level: 15, research: { id: 1150, name: "Massive Ram" } } },
+    s217: { role: "First Strike, Machine", hp: 1300, armor: 120, speed: 30, size: 4, weapons: [["Hull", 400, 70], ["Rocket", 7600, 20]], cost: { wood: 200, sulfur: 1200 }, citizens: 2, upkeep: 55, req: { building: 5, buildingName: "Shipyard", level: 11, research: { id: 4100, name: "Gunpowder" } } },
+    s218: { role: "Carrier Ship Evasion, Machine", hp: 400, armor: 0, speed: 60, size: 1, weapons: [["Ballista", 240, 90]], cost: { wood: 40, sulfur: 280 }, citizens: 1, upkeep: 5, req: { building: 5, buildingName: "Shipyard", level: 13, research: { id: 1100, name: "Paddle Wheel Engine" } } },
+    s219: { role: "Carrier Ship, Machine", hp: 2800, armor: 0, speed: 20, size: 5, weapons: [["Balloon Attack", 2e3, 50]], cost: { wood: 700, sulfur: 700 }, citizens: 8, upkeep: 100, req: { building: 5, buildingName: "Shipyard", level: 7, research: { id: 1160, name: "Offshore Base" } } },
+    s220: { role: "Support, Machine", hp: 2800, armor: 0, speed: 30, size: 6, weapons: [["Caulking Hammer", 300, 50]], cost: { wood: 300, crystal: 250, sulfur: 250 }, citizens: 7, upkeep: 100, req: { building: 5, buildingName: "Shipyard", level: 9, research: { id: 1140, name: "Caulking" } } }
   };
 
   // src/shared/damage.js
@@ -3477,6 +3477,21 @@
   function groupMaxDamage(counts) {
     const rows = Object.entries(counts || {}).map(([code, n]) => ({ code, n: parseInt(n) || 0, each: unitMaxDamage(code) })).filter((r) => r.n > 0).map((r) => ({ ...r, sum: r.n * r.each })).sort((a, b) => b.sum - a.sum);
     return { total: rows.reduce((a, r) => a + r.sum, 0), rows };
+  }
+  function groupTotals(counts) {
+    const t = { units: 0, hp: 0, damage: 0, upkeep: 0, citizens: 0, load: 0, cost: {} };
+    for (const [code, raw] of Object.entries(counts || {})) {
+      const n = parseInt(raw) || 0, s = TNT_UNIT_STATS[code];
+      if (!n || !s) continue;
+      t.units += n;
+      t.hp += n * s.hp;
+      t.damage += n * unitMaxDamage(code);
+      t.upkeep += n * (s.upkeep || 0);
+      t.citizens += n * (s.citizens || 0);
+      t.load += n * (s.load || 0);
+      for (const [res, v] of Object.entries(s.cost || {})) t.cost[res] = (t.cost[res] || 0) + n * v;
+    }
+    return t;
   }
 
   // src/ikariam/static/units.js
@@ -5321,6 +5336,9 @@
   var mute = (t) => `<span style="font-size:10px;color:${TIP_COLORS.mute};">${t}</span>`;
   var ownCities2 = () => Object.entries(tnt.data.storage.city || {}).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => ({ id, c }));
   var color = (i, n) => `hsl(${Math.round(i * 360 / n + 200) % 360},55%,68%)`;
+  var RES_LABEL = { wood: "wood", wine: "wine", marble: "marble", crystal: "crystal", sulfur: "sulphur" };
+  var costChips = (cost, label) => Object.entries(cost || {}).filter(([, v]) => v > 0).map(([k, v], i) => chip({ label: i === 0 && label ? `${label} ${RES_LABEL[k] || k}` : RES_LABEL[k] || k, value: fmt(v) }));
+  var totalChips = (t) => [chip({ label: "hit points", value: fmt(t.hp) }), chip({ label: "max damage", value: fmt(t.damage) }), chip({ label: "upkeep", value: fmt(t.upkeep), unit: "gold/h" }), chip({ label: "inhabitants", value: fmt(t.citizens) }), ...t.load ? [chip({ label: "transport load", value: fmt(t.load) })] : []];
   var workshopLine = (code) => {
     const w = tnt.data.storage.workshop;
     if (!w) return [];
@@ -5457,7 +5475,7 @@
       if (!rows.length) return tip({ title: `${name} \xB7 ${city.name || cityId}`, tag: Number.isFinite(total) ? fmt(total) : "", notes: [Number.isFinite(total) ? "Units by type show after the troops view was seen." : "Troops not seen in this town yet."] });
       const segs = rows.map((r, i) => ({ n: r.n, color: color(i, rows.length), title: `${r.u.name} ${fmt(r.n)}` }));
       const tbl = tnt.tooltip.legendTable(["", "Count", "Share"], rows.map((r) => ({ sw: null, cells: [`${spriteIcon(r.u)}${r.u.name}`, bold(fmt(r.n)), `${Math.round(r.n / total * 100)}%`] })));
-      return tip({ minWidth: 240, title: `${name} \xB7 ${city.name || cityId}`, tag: fmt(total), extraBars: [segBar({ segs, label: `${rows.length} types`, right: fmt(total) })], chipLines: [[tbl]] });
+      return tip({ minWidth: 240, title: `${name} \xB7 ${city.name || cityId}`, tag: fmt(total), extraBars: [segBar({ segs, label: `${rows.length} types`, right: fmt(total) })], chipLines: [totalChips(groupTotals(counts)), [tbl]] });
     },
     // Header icon of a unit / ship column: the help page's stats (base values) and weapons.
     unitTip(code) {
@@ -5465,6 +5483,12 @@
       if (!u || !st) return null;
       const chips = [chip({ label: "hit points", value: fmt(st.hp) }), chip({ label: "armour", value: st.armor ? fmt(st.armor) : "-" }), chip({ label: "speed", value: fmt(st.speed) }), chip({ label: "size", value: fmt(st.size) })];
       const up = workshopLine(code);
+      const perHead = [
+        chip({ label: "inhabitant", value: fmt(st.citizens || 0) }),
+        chip({ label: "upkeep", value: fmt(st.upkeep || 0), unit: "gold/h" }),
+        ...st.load ? [chip({ label: "transport load", value: fmt(st.load) })] : [],
+        ...st.upkeep ? [chip({ label: "damage per upkeep", value: (Math.max(...st.weapons.map((w) => w[1])) / st.upkeep).toFixed(1) })] : []
+      ];
       const cities = Object.values(tnt.data.storage.city || {});
       const owned = cities.some((c) => (parseInt((st.req && st.req.building === 5 ? c.fleet : c.army)?.[code]) || 0) > 0);
       const reqChips = [];
@@ -5483,8 +5507,8 @@
         minWidth: 240,
         title: u.name,
         tag: bold(fmt(Math.max(...st.weapons.map((w) => w[1])))),
-        chipLines: [chips, reqChips, up, [tbl]],
-        notes: [`${st.role}. The tag is the strongest weapon (max damage per unit). Base values from the game help page; click the icon to open it (this also reads which researches you have). A dimmed unit in the table cannot be trained yet.`]
+        chipLines: [chips, costChips(st.cost, "cost"), perHead, reqChips, up, [tbl]],
+        notes: [`${st.role}. The tag is the strongest weapon (max damage per unit). Cost, upkeep and inhabitants are per unit (upkeep per hour is assumed). Base values from the game help page; click the icon to open it (this also reads which researches you have). A dimmed unit in the table cannot be trained yet.`]
       });
     },
     // Count cell of a unit / ship type: this town (cityId 'all' = every town, one row per town) with its hit points and max damage.
@@ -5498,15 +5522,15 @@
       const rows = own.map((c) => ({ c, n: parseInt(c[kind]?.[code]) || 0 })).filter((r) => r.n > 0).sort((a, b) => b.n - a.n);
       const n = rows.reduce((a, r) => a + r.n, 0);
       if (!n) return null;
-      const chips = [chip({ label: "hit points", value: fmt(n * st.hp) }), chip({ label: "max damage", value: fmt(n * each) })];
-      const lines = [chips, workshopLine(code)];
-      if (cityId === "all" && rows.length > 1) lines.push([tnt.tooltip.legendTable(["Town", "Count", "Dmg"], rows.map((r) => ({ sw: null, cells: [r.c.name || "?", fmt(r.n), bold(fmt(r.n * each))] })))]);
+      const tot = groupTotals({ [code]: n });
+      const lines = [totalChips(tot), costChips(tot.cost, "built for"), workshopLine(code)];
+      if (cityId === "all" && rows.length > 1) lines.push([tnt.tooltip.legendTable(["Town", "Count", "Dmg", "Upkeep"], rows.map((r) => ({ sw: null, cells: [r.c.name || "?", fmt(r.n), bold(fmt(r.n * each)), fmt(r.n * (st.upkeep || 0))] })))]);
       return tip({
         minWidth: 220,
         title: `${u.name}${cityId === "all" ? " - all towns" : " \xB7 " + (own[0].name || cityId)}`,
         tag: bold(fmt(n)),
         chipLines: lines,
-        notes: [`${fmt(each)} damage and ${fmt(st.hp)} hit points each, base values.`]
+        notes: [`Each: ${fmt(each)} damage, ${fmt(st.hp)} hit points, ${fmt(st.upkeep || 0)} upkeep (per hour assumed), ${fmt(st.citizens || 0)} inhabitants. Base values.`]
       });
     },
     // Damage cell of the Army / Navy table (cityId 'all' = the Total row): max damage per unit type, count x strongest weapon.
@@ -5525,21 +5549,22 @@
         title = `${navy ? "Navy" : "Army"} max damage \xB7 ${city.name || cityId}`;
       }
       const { total, rows } = groupMaxDamage(counts);
+      const tot = groupTotals(counts);
       if (!rows.length) return tip({ title, notes: ["No units seen in the troops view yet (or none stationed)."] });
       const nameOf = (code) => defs.find((u) => u.code === code);
       const segs = rows.map((r, i) => ({ n: r.sum, color: color(i, rows.length), title: `${nameOf(r.code)?.name || r.code} ${fmt(r.sum)}` }));
-      const tbl = tnt.tooltip.legendTable(["", "Count", "Dmg each", "Sum"], rows.map((r) => {
+      const tbl = tnt.tooltip.legendTable(["", "Count", "Dmg each", "Sum", "Hit points"], rows.map((r) => {
         const u = nameOf(r.code);
         const w = TNT_UNIT_STATS[r.code]?.weapons || [];
-        return { sw: null, cells: [`${u ? spriteIcon(u) : ""}${u?.name || r.code}`, fmt(r.n), `${fmt(r.each)}`, bold(fmt(r.sum))], title: w.map((x) => `${x[0]} ${x[1]}`).join(" / ") };
+        return { sw: null, cells: [`${u ? spriteIcon(u) : ""}${u?.name || r.code}`, fmt(r.n), `${fmt(r.each)}`, bold(fmt(r.sum)), fmt(r.n * (TNT_UNIT_STATS[r.code]?.hp || 0))], title: w.map((x) => `${x[0]} ${x[1]}`).join(" / ") };
       }));
       return tip({
         minWidth: 300,
         title,
         tag: bold(fmt(total)),
         extraBars: [segBar({ segs, label: `${rows.length} types`, right: fmt(total) })],
-        chipLines: [[tbl]],
-        notes: ["Max damage = count x the damage of the unit's strongest weapon, base values from the game help pages. Accuracy, enemy armor, research and upgrades are not included."]
+        chipLines: [totalChips(tot), costChips(tot.cost, "built for"), [tbl]],
+        notes: ["Upkeep (gold per hour, assumed) and inhabitants are the sum over the units. Max damage = count x the damage of the unit's strongest weapon, base values from the game help pages. Accuracy, enemy armor, research and upgrades are not included."]
       });
     },
     // Header icons Population / Citizens / Military / Navy: all own towns, one bar split per town and a table.

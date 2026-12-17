@@ -23,3 +23,15 @@ test('every unit and ship of the tables has stats', () => {
         assert.ok(unitMaxDamage(u.code) > 0, u.code);
     }
 });
+
+import { groupTotals } from '../../src/shared/damage.js';
+test('group totals: hit points, damage, upkeep, inhabitants, load and build cost', () => {
+    const t = groupTotals({ s315: 27, s211: 2, s999: 5 });   // Spearman x27, Fire Ship x2, unknown code ignored
+    assert.equal(t.units, 29);
+    assert.equal(t.hp, 27 * 260 + 2 * 4380);
+    assert.equal(t.damage, 27 * 80 + 2 * 1640);
+    assert.equal(t.upkeep, 27 * 1 + 2 * 25);
+    assert.equal(t.citizens, 27 + 2 * 4);
+    assert.equal(t.load, 27 * 3);
+    assert.deepEqual(t.cost, { wood: 27 * 30 + 2 * 80, sulfur: 2 * 230 });
+});
