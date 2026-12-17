@@ -290,16 +290,18 @@ Object.assign(tnt.tooltip, {
             const pop = Number.isFinite(Number(c.population)) ? Math.round(Number(c.population)) : null;
             const free = Number.isFinite(Number(c.citizens)) ? Math.floor(Number(c.citizens)) : null;
             const up = Array.isArray(th) && th.some(b => b.underConstruction);
-            return { id, c, lvl, up, pop, free, inc: townIncome(id) };
+            const hall = c.townHall;
+            const inc = Number.isFinite(hall?.netGold) ? hall.netGold : townIncome(id);
+            return { id, c, lvl, up, pop, free, inc, sat: Number.isFinite(hall?.satisfaction) ? hall.satisfaction : null, mood: hall?.mood || '' };
         }).sort((a, b) => (b.pop ?? -1) - (a.pop ?? -1));
         if (!rows.length && (!f || !Number.isFinite(f.income))) return tip({ title: 'Town Hall', notes: ['Nothing seen yet.'] });
         const sg = (v) => `${v < 0 ? '-' : '+'}${fmt(Math.abs(Math.round(v)))}`;
         const sum = (k) => rows.reduce((a, r) => a + (Number.isFinite(r[k]) ? r[k] : 0), 0);
         const known = (k) => rows.some(r => Number.isFinite(r[k]));
         const incKnown = known('inc'), incSum = sum('inc');
-        const tbl = rows.length ? tnt.tooltip.legendTable(['City', 'Lvl', 'Pop', 'Free', 'Income /h'], [
-            ...rows.map((r, i) => ({ sw: color(i, rows.length), cells: [r.c.name || '?', r.lvl === null ? mute('?') : bold(`${r.lvl}${r.up ? ' ↑' : ''}`, r.up ? TIP_COLORS.blue : undefined), r.pop === null ? mute('?') : fmt(r.pop), r.free === null ? mute('?') : fmt(r.free), r.inc === null ? mute('?') : bold(sg(r.inc), r.inc < 0 ? TIP_COLORS.red : TIP_COLORS.green)] })),
-            { sw: 'transparent', total: true, cells: [bold('Total'), '', bold(fmt(sum('pop'))), fmt(sum('free')), incKnown ? bold(sg(incSum), incSum < 0 ? TIP_COLORS.red : TIP_COLORS.green) : ''] }]) : '';
+        const tbl = rows.length ? tnt.tooltip.legendTable(['City', 'Lvl', 'Pop', 'Free', 'Gold /h', 'Happy'], [
+            ...rows.map((r, i) => ({ sw: color(i, rows.length), cells: [r.c.name || '?', r.lvl === null ? mute('?') : bold(`${r.lvl}${r.up ? ' ↑' : ''}`, r.up ? TIP_COLORS.blue : undefined), r.pop === null ? mute('?') : fmt(r.pop), r.free === null ? mute('?') : fmt(r.free), r.inc === null ? mute('?') : bold(sg(r.inc), r.inc < 0 ? TIP_COLORS.red : TIP_COLORS.green), r.sat === null ? mute('?') : fmt(r.sat)] })),
+            { sw: 'transparent', total: true, cells: [bold('Total'), '', bold(fmt(sum('pop'))), fmt(sum('free')), incKnown ? bold(sg(incSum), incSum < 0 ? TIP_COLORS.red : TIP_COLORS.green) : '', ''] }]) : '';
         const segs = rows.filter(r => r.pop > 0).map((r, i) => ({ n: r.pop, color: color(i, rows.length), title: `${r.c.name}: ${fmt(r.pop)}` }));
         let money = {};
         if (f && Number.isFinite(f.income)) {
@@ -318,7 +320,7 @@ Object.assign(tnt.tooltip, {
             minWidth: 340, title: `Town Hall - ${rows.length} ${rows.length === 1 ? 'city' : 'cities'}`, tag: money.tag,
             bar: money.bar, extraBars: segs.length ? [segBar({ segs, label: `${fmt(sum('pop'))} inhabitants`, right: `${fmt(sum('free'))} free` })] : [],
             chipLines: [money.chips || [], money.chips2 || [], [tbl], [tr && Number.isFinite(tr.max) ? chip({ label: 'transporters free', value: `${fmt(tr.free)} / ${fmt(tr.max)}` }) : null]],
-            notes: ['Gold figures are for the whole player, per hour (unit assumed). Town income is what the mine screen showed last; "?" = not seen yet.'],
+            notes: ['Gold figures are for the whole player, per hour (unit assumed). Gold /h = net gold of the town and Happy = its satisfaction, both from its Town Hall view (else the mine screen town income); ? = open that Town Hall once.'],
             footer: oldest ? `oldest town reading ${formatDuration(oldest)} ago` : ''
         });
     },

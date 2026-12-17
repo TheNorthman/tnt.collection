@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.14
+// @version      3.1.1-dev.15
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1453,6 +1453,43 @@
     if (units === null || ships === null) return null;
     return { units, ships, unitsLimit: num2(t.js_TownHallGarrisonLimitLand), shipsLimit: num2(t.js_TownHallGarrisonLimitSea) };
   }
+  var numc = (v) => {
+    const s = String(typeof v === "object" && v !== null ? v.text : v ?? "").replace(/[,\s%]/g, "");
+    if (!/^[+-]?\d+(\.\d+)?$/.test(s)) return null;
+    return Number(s);
+  };
+  function parseTownHall(t) {
+    if (!t || typeof t !== "object") return null;
+    const g = (k) => numc(t["js_TownHall" + k]);
+    const out = {
+      housing: g("MaxInhabitants"),
+      occupied: g("OccupiedSpace"),
+      garrisonLand: g("GarrisonLimitLand"),
+      garrisonSea: g("GarrisonLimitSea"),
+      actionPoints: g("ActionPointsAvailable"),
+      actionPointsMax: g("MaxActionPointsAvailable"),
+      growth: g("PopulationGrowthValue"),
+      netGold: g("IncomeGoldValue"),
+      corruption: g("Corruption"),
+      satisfaction: g("HappinessLargeValue"),
+      wood: g("PopulationGraphWoodProduction"),
+      tradegood: g("PopulationGraphTradeGoodProduction"),
+      researchCost: g("PopulationGraphScientistsResearchCost"),
+      research: g("PopulationGraphScientistsResearchProduction"),
+      priestsGold: g("PopulationGraphPriestsGoldProduction"),
+      citizensGold: g("PopulationGraphCitizensGoldProduction"),
+      woodWorkers: g("PopulationGraphWoodWorkers"),
+      specialWorkers: g("PopulationGraphSpecialWorkers"),
+      scientists: g("PopulationGraphScientists"),
+      priests: g("PopulationGraphPriests"),
+      citizens: g("PopulationGraphCitizens"),
+      bonus: { base: g("SatisfactionOverviewBaseBoniBaseBonusValue"), research: g("SatisfactionOverviewBaseBoniResearchBonusValue"), capital: g("SatisfactionOverviewBaseBoniCapitalBonusValue"), government: g("SatisfactionOverviewBaseBoniGovernmentBonusValue"), tavern: g("SatisfactionOverviewWineBoniTavernBonusValue"), wine: g("SatisfactionOverviewWineBoniServeBonusValue"), museum: g("SatisfactionOverviewCultureBoniMuseumBonusValue"), treaties: g("SatisfactionOverviewCultureBoniTreatyBonusValue") }
+    };
+    if (out.netGold === null && out.housing === null) return null;
+    const label = t.js_TownHallHappinessLargeText;
+    out.mood = label ? String(typeof label === "object" ? label.text : label).trim() : null;
+    return out;
+  }
   function parseTroops(html) {
     if (typeof html !== "string" || !html.includes("militaryList")) return null;
     const cut = html.indexOf('id="tabShips"');
@@ -1525,7 +1562,7 @@
       const found = pick(tuples);
       const headerRaw = found.global?.headerData ?? null;
       const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;
-      applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
+      applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === "townHall" ? parseTownHall(found.template) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
     }
     function observeMineScreen(kind, html, template2, background) {
       const mine = parseMineView(kind, html, template2);
@@ -1548,7 +1585,7 @@
         return false;
       }
     }
-    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = "reply", military = null, upgrade = null, mine = null }) {
+    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = "reply", military = null, upgrade = null, mine = null, townHall = null }) {
       const changed = [];
       const failed = [];
       const prev = { view: state2.view, cityId: state2.cityId };
@@ -1625,6 +1662,16 @@
           slot.observedAt.military = t;
         }
       }
+      let townHallCityId = null;
+      if (townHall) {
+        const hid = header?.selectedCityId ?? state2.cityId;
+        if (hid !== null && hid !== void 0 && isOwnId(hid, state2.cities)) {
+          const slot = slotFor(hid);
+          if (!same(slot.townHall, townHall)) townHallCityId = hid;
+          slot.townHall = clone(townHall);
+          slot.observedAt.townHall = t;
+        }
+      }
       let costCity = null, costPosition = null;
       if (upgrade) {
         const cost = parseUpgradeCost(upgrade.html);
@@ -1656,6 +1703,7 @@
       if (changed.includes("buildings")) emit("buildings.updated", id);
       if (changed.includes("transporters")) emit("military.transporters.updated", {});
       if (militaryCityId !== null) emit("military.updated", { cityId: militaryCityId });
+      if (townHallCityId !== null) emit("townhall.updated", { cityId: townHallCityId });
       if (costCity !== null) emit("buildings.costs.updated", { cityId: costCity, position: costPosition });
       const cityParts = changed.filter((c) => ["resources", "production", "buildings", "cityInfo"].includes(c));
       if (cityParts.length) emit("city.updated", { ...id, changed: cityParts });
@@ -1832,6 +1880,10 @@
           list: () => {
             const c = observer.snapshot().cities;
             return c ? freeze(c.map((x) => ({ id: x.id, name: x.name, coords: x.coords, tradegood: x.tradegood, own: x.relationship === "ownCity" }))) : null;
+          },
+          townHall: (id) => {
+            id = resolve(id);
+            return withMeta(id, "townHall", (c) => c.townHall);
           },
           core: (id) => {
             id = resolve(id);
@@ -2838,6 +2890,7 @@
       const navy = garrison?.ships ?? null;
       const army2 = garrison?.army ?? null;
       const fleet2 = garrison?.fleet ?? null;
+      const townHall = tnt.ikariam.get.city.townHall(currentCityId);
       const fresh = (x) => x && x.stale === false ? x : null;
       const res = fresh(tnt.ikariam.get.city.resources(currentCityId));
       const prod = fresh(tnt.ikariam.get.city.production(currentCityId));
@@ -2863,6 +2916,8 @@
         marble: pick(res?.marble, () => tnt.get.city.resources.marble()),
         crystal: pick(res?.crystal, () => tnt.get.city.resources.crystal()),
         sulfur: pick(res?.sulfur, () => tnt.get.city.resources.sulfur()),
+        // Town Hall figures (net gold, growth, satisfaction, ...) from the Town Hall view; stays until that view is seen again
+        townHall: townHall ? (({ observedAt, stale, ...th }) => ({ ...th, seenAt: observedAt }))(townHall) : prev.townHall ?? void 0,
         hasConstruction: false,
         // City level = Town Hall level. The old read of the page's level label was empty in a real game.
         cityLvl: pick(fresh(tnt.ikariam.get.city.buildings(currentCityId))?.byType?.townHall?.[0]?.level, () => prev.cityLvl ? prev.cityLvl : tnt.get.city.level()),
@@ -5288,16 +5343,18 @@
         const pop = Number.isFinite(Number(c.population)) ? Math.round(Number(c.population)) : null;
         const free = Number.isFinite(Number(c.citizens)) ? Math.floor(Number(c.citizens)) : null;
         const up = Array.isArray(th) && th.some((b) => b.underConstruction);
-        return { id, c, lvl, up, pop, free, inc: townIncome(id) };
+        const hall = c.townHall;
+        const inc = Number.isFinite(hall?.netGold) ? hall.netGold : townIncome(id);
+        return { id, c, lvl, up, pop, free, inc, sat: Number.isFinite(hall?.satisfaction) ? hall.satisfaction : null, mood: hall?.mood || "" };
       }).sort((a, b) => (b.pop ?? -1) - (a.pop ?? -1));
       if (!rows.length && (!f || !Number.isFinite(f.income))) return tip({ title: "Town Hall", notes: ["Nothing seen yet."] });
       const sg = (v) => `${v < 0 ? "-" : "+"}${fmt(Math.abs(Math.round(v)))}`;
       const sum = (k) => rows.reduce((a, r) => a + (Number.isFinite(r[k]) ? r[k] : 0), 0);
       const known = (k) => rows.some((r) => Number.isFinite(r[k]));
       const incKnown = known("inc"), incSum = sum("inc");
-      const tbl = rows.length ? tnt.tooltip.legendTable(["City", "Lvl", "Pop", "Free", "Income /h"], [
-        ...rows.map((r, i) => ({ sw: color(i, rows.length), cells: [r.c.name || "?", r.lvl === null ? mute("?") : bold(`${r.lvl}${r.up ? " \u2191" : ""}`, r.up ? TIP_COLORS.blue : void 0), r.pop === null ? mute("?") : fmt(r.pop), r.free === null ? mute("?") : fmt(r.free), r.inc === null ? mute("?") : bold(sg(r.inc), r.inc < 0 ? TIP_COLORS.red : TIP_COLORS.green)] })),
-        { sw: "transparent", total: true, cells: [bold("Total"), "", bold(fmt(sum("pop"))), fmt(sum("free")), incKnown ? bold(sg(incSum), incSum < 0 ? TIP_COLORS.red : TIP_COLORS.green) : ""] }
+      const tbl = rows.length ? tnt.tooltip.legendTable(["City", "Lvl", "Pop", "Free", "Gold /h", "Happy"], [
+        ...rows.map((r, i) => ({ sw: color(i, rows.length), cells: [r.c.name || "?", r.lvl === null ? mute("?") : bold(`${r.lvl}${r.up ? " \u2191" : ""}`, r.up ? TIP_COLORS.blue : void 0), r.pop === null ? mute("?") : fmt(r.pop), r.free === null ? mute("?") : fmt(r.free), r.inc === null ? mute("?") : bold(sg(r.inc), r.inc < 0 ? TIP_COLORS.red : TIP_COLORS.green), r.sat === null ? mute("?") : fmt(r.sat)] })),
+        { sw: "transparent", total: true, cells: [bold("Total"), "", bold(fmt(sum("pop"))), fmt(sum("free")), incKnown ? bold(sg(incSum), incSum < 0 ? TIP_COLORS.red : TIP_COLORS.green) : "", ""] }
       ]) : "";
       const segs = rows.filter((r) => r.pop > 0).map((r, i) => ({ n: r.pop, color: color(i, rows.length), title: `${r.c.name}: ${fmt(r.pop)}` }));
       let money = {};
@@ -5320,7 +5377,7 @@
         bar: money.bar,
         extraBars: segs.length ? [segBar({ segs, label: `${fmt(sum("pop"))} inhabitants`, right: `${fmt(sum("free"))} free` })] : [],
         chipLines: [money.chips || [], money.chips2 || [], [tbl], [tr && Number.isFinite(tr.max) ? chip({ label: "transporters free", value: `${fmt(tr.free)} / ${fmt(tr.max)}` }) : null]],
-        notes: ['Gold figures are for the whole player, per hour (unit assumed). Town income is what the mine screen showed last; "?" = not seen yet.'],
+        notes: ["Gold figures are for the whole player, per hour (unit assumed). Gold /h = net gold of the town and Happy = its satisfaction, both from its Town Hall view (else the mine screen town income); ? = open that Town Hall once."],
         footer: oldest ? `oldest town reading ${formatDuration(oldest)} ago` : ""
       });
     },

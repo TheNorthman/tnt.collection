@@ -3,7 +3,8 @@
 ## [Unreleased]
 
 ### Added
-- Tooltip on the Town Hall icon in the City Info header: gold, income, upkeep, scientists, net per hour, gold in 24h, ambrosia, and a table of all towns (Town Hall level, inhabitants, free citizens, town income) with totals and free transporters.
+- Town Hall view is read when you open it (net gold, growth, satisfaction and its bonuses, corruption, housing space, garrison limits, action points, population split) and stored per town.
+- Tooltip on the Town Hall icon in the City Info header: gold, income, upkeep, scientists, net per hour, gold in 24h, ambrosia, and a table of all towns (Town Hall level, inhabitants, free citizens, net gold, satisfaction) with totals and free transporters.
 - Tooltip on the Wood and Luxury icons in the Mines group header: all your saw mills / luxury mines compared per island (level, workers, next level pool, bonus, own production per hour).
 - Click the Town Hall level in the Resources table to go to that city and open its Town Hall (same as the Buildings table).
 - Resources table tooltips (Layout B) for the cells that had none: city name (construction bar on top, then what happens next: wine runs out, warehouse full), Town Hall (same as the Buildings table), Population (mines / free / other bar and town income), Citizens (free citizens, open mine places), Army and Navy (units by type with the game's tile in front), the Population / Citizens / Army / Navy header icons (one bar split per town), the Total row cells (stock per town, lootable) and the Total label (finances: gold, income, upkeep, scientists, net).
