@@ -35,7 +35,11 @@ const costChips = (cost, prefix) => {
     return chips.length && prefix ? [mute(prefix), ...chips] : chips;
 };
 // What a group of units adds up to: hit points, damage, upkeep per hour (assumed), inhabitants, transport load
-const totalChips = (t) => [chip({ label: 'hit points', value: fmt(t.hp) }), chip({ label: 'max damage', value: fmt(t.damage) }), chip({ label: GOLD_ICON, value: fmt(t.upkeep), unit: '/h upkeep' }), chip({ label: ic('citizens'), value: fmt(t.citizens), unit: 'inhabitants' }), ...(t.load ? [chip({ label: 'transport load', value: fmt(t.load) })] : [])];
+// Upkeep after the player's research discount (read from the Finances screen: troops and fleets differ); null discount = raw help-page value.
+const upkeepFactor = (kind) => { const d = tnt.data.storage.upkeepDiscount; return d && Number.isFinite(d[kind]) ? 1 - d[kind] / 100 : null; };
+const upkeepAfter = (raw, kind) => { const f = upkeepFactor(kind); return f === null ? raw : raw * f; };
+const upkeepUnit = (kind) => upkeepFactor(kind) === null ? '/h upkeep (before research)' : '/h upkeep';
+const totalChips = (t, kind) => [chip({ label: 'hit points', value: fmt(t.hp) }), chip({ label: 'max damage', value: fmt(t.damage) }), chip({ label: GOLD_ICON, value: fmt(Math.round(upkeepAfter(t.upkeep, kind))), unit: upkeepUnit(kind) }), chip({ label: ic('citizens'), value: fmt(t.citizens), unit: 'inhabitants' }), ...(t.load ? [chip({ label: 'transport load', value: fmt(t.load) })] : [])];
 const workshopLine = (code) => {
     const w = tnt.data.storage.workshop;
     if (!w) return [];
@@ -173,7 +177,7 @@ Object.assign(tnt.tooltip, {
         if (!rows.length) return tip({ title: `${name} · ${city.name || cityId}`, tag: Number.isFinite(total) ? fmt(total) : '', notes: [Number.isFinite(total) ? 'Units by type show after the troops view was seen.' : 'Troops not seen in this town yet.'] });
         const segs = rows.map((r, i) => ({ n: r.n, color: color(i, rows.length), title: `${r.u.name} ${fmt(r.n)}` }));
         const tbl = tnt.tooltip.legendTable(['', 'Count', 'Share'], rows.map(r => ({ sw: null, cells: [`${spriteIcon(r.u)}${r.u.name}`, bold(fmt(r.n)), `${Math.round(r.n / total * 100)}%`] })));
-        return tip({ minWidth: 240, title: `${name} · ${city.name || cityId}`, tag: fmt(total), extraBars: [segBar({ segs, label: `${rows.length} types`, right: fmt(total) })], chipLines: [totalChips(groupTotals(counts)), [tbl]] });
+        return tip({ minWidth: 240, title: `${name} · ${city.name || cityId}`, tag: fmt(total), extraBars: [segBar({ segs, label: `${rows.length} types`, right: fmt(total) })], chipLines: [totalChips(groupTotals(counts), navy ? 'fleet' : 'army'), [tbl]] });
     },
 
     // Header icon of a unit / ship column: the help page's stats (base values) and weapons.
@@ -197,8 +201,8 @@ Object.assign(tnt.tooltip, {
         const bars = [statBar('Hit points', st.hp, v => v.hp, 'ok'), statBar('Max damage', dmgOf(st), dmgOf, 'bad'), ...(st.armor > 0 ? [statBar('Armour', st.armor, v => v.armor, 'info')] : []), speedBar(st, code)];
         const chips = [chip({ label: 'size', value: fmt(st.size) }), ...(st.armor > 0 ? [] : [chip({ label: 'armour', value: 'none' })])];
         const up = workshopLine(code);
-        const perHead = [chip({ label: ic('citizens'), value: fmt(st.citizens || 0), unit: 'inhabitants' }), chip({ label: GOLD_ICON, value: fmt(st.upkeep || 0), unit: '/h upkeep' }), ...(st.load ? [chip({ label: 'transport load', value: fmt(st.load) })] : []),
-            ...(st.upkeep ? [chip({ label: 'damage per upkeep', value: (Math.max(...st.weapons.map(w => w[1])) / st.upkeep).toFixed(1) })] : [])];
+        const perHead = [chip({ label: ic('citizens'), value: fmt(st.citizens || 0), unit: 'inhabitants' }), chip({ label: GOLD_ICON, value: fmt(Math.round(upkeepAfter(st.upkeep || 0, code < 's300' ? 'fleet' : 'army') * 100) / 100), unit: upkeepUnit(code < 's300' ? 'fleet' : 'army') }), ...(st.load ? [chip({ label: 'transport load', value: fmt(st.load) })] : []),
+            ...(st.upkeep ? [chip({ label: 'damage per upkeep', value: (Math.max(...st.weapons.map(w => w[1])) / upkeepAfter(st.upkeep, code < 's300' ? 'fleet' : 'army')).toFixed(1) })] : [])];
         // requirements: building level per town (best town) and the research
         const cities = Object.values(tnt.data.storage.city || {});
         const owned = cities.some(c => (parseInt((st.req && st.req.building === 5 ? c.fleet : c.army)?.[code]) || 0) > 0);
@@ -247,10 +251,10 @@ Object.assign(tnt.tooltip, {
         const scope = groupTotals(cityId === 'all' ? (tnt.dataCollector.calculateTotals()[kind] || {}) : (cities[cityId]?.[kind] || {}));
         const share = (label, a, b, k) => (b > 0 ? bar({ pct: a / b * 100, label, right: `${Math.round(a / b * 100)}%`, kind: k }) : '');
         const shareBars = [share('Share of damage', tot.damage, scope.damage, 'bad'), share('Share of hit points', tot.hp, scope.hp, 'ok'), share('Share of upkeep', tot.upkeep, scope.upkeep, 'warn')].filter(Boolean);
-        const lines = [totalChips(tot), costChips(tot.cost, 'built for'), workshopLine(code)];
-        if (cityId === 'all' && rows.length > 1) lines.push([tnt.tooltip.legendTable(['Town', 'Count', 'Dmg', 'Upkeep'], rows.map(r => ({ sw: null, cells: [r.c.name || '?', fmt(r.n), bold(fmt(r.n * each)), fmt(r.n * (st.upkeep || 0))] })))]);
+        const lines = [totalChips(tot, kind === 'fleet' ? 'fleet' : 'army'), costChips(tot.cost, 'built for'), workshopLine(code)];
+        if (cityId === 'all' && rows.length > 1) lines.push([tnt.tooltip.legendTable(['Town', 'Count', 'Dmg', 'Upkeep'], rows.map(r => ({ sw: null, cells: [r.c.name || '?', fmt(r.n), bold(fmt(r.n * each)), fmt(Math.round(upkeepAfter(r.n * (st.upkeep || 0), kind === 'fleet' ? 'fleet' : 'army')))] })))]);
         return tip({ minWidth: 220, title: `${u.name}${cityId === 'all' ? ' - all towns' : ' · ' + (own[0].name || cityId)}`, tag: bold(fmt(n)), extraBars: shareBars, chipLines: lines,
-            notes: [`Each: ${fmt(each)} damage, ${fmt(st.hp)} hit points, ${fmt(st.upkeep || 0)} upkeep (per hour assumed), ${fmt(st.citizens || 0)} inhabitants. Base values.`] });
+            notes: [`Each: ${fmt(each)} damage, ${fmt(st.hp)} hit points, ${fmt(Math.round(upkeepAfter(st.upkeep || 0, kind === 'fleet' ? 'fleet' : 'army') * 100) / 100)} upkeep (gold per hour${upkeepFactor(kind === 'fleet' ? 'fleet' : 'army') === null ? ', before research' : ', after research'}), ${fmt(st.citizens || 0)} inhabitants. Base values.`] });
     },
 
     // Damage cell of the Army / Navy table (cityId 'all' = the Total row): max damage per unit type, count x strongest weapon.
@@ -288,8 +292,8 @@ Object.assign(tnt.tooltip, {
                 recon.push(chip({ label: disc ? 'army + navy upkeep after research' : 'army + navy upkeep', value: fmt(mine), unit: '/h' }), chip({ label: 'game upkeep', value: fmt(gameUp), unit: '/h' }), chip({ label: Math.abs(diff) <= 1 ? 'matches (rounding)' : 'difference', value: fmt(diff), kind: Math.abs(diff) <= 1 ? 'good' : 'est' }));
             }
         }
-        return tip({ minWidth: 300, title, tag: bold(fmt(total)), extraBars: [segBar({ segs, label: `${rows.length} types`, right: fmt(total) })], chipLines: [totalChips(tot), costChips(tot.cost, 'built for'), ...(recon.length ? [recon] : []), [tbl]],
-            notes: ['Upkeep (gold per hour, assumed) and inhabitants are the sum over the units. Max damage = count x the damage of the unit\'s strongest weapon, base values from the game help pages. Accuracy, enemy armor, research and upgrades are not included.'] });
+        return tip({ minWidth: 300, title, tag: bold(fmt(total)), extraBars: [segBar({ segs, label: `${rows.length} types`, right: fmt(total) })], chipLines: [totalChips(tot, navy ? 'fleet' : 'army'), costChips(tot.cost, 'built for'), ...(recon.length ? [recon] : []), [tbl]],
+            notes: ['Upkeep (gold per hour, after your research discount once the Finances screen was seen) and inhabitants are the sum over the units. Max damage = count x the damage of the unit\'s strongest weapon, base values from the game help pages. Accuracy, enemy armor, research and upgrades are not included.'] });
     },
 
     // Header icons Population / Citizens / Military / Navy: all own towns, one bar split per town and a table.
