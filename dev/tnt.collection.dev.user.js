@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.28
+// @version      3.1.1-dev.29
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3507,20 +3507,80 @@
     return columns.map((c, i) => [c, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0]);
   }
 
+  // src/modules/resourceOverview/columnOrder.js
+  var ROW = /<tr\b[^>]*>[\s\S]*?<\/tr>/g;
+  var CELL = /<(td|th)\b[^>]*>[\s\S]*?<\/\1>/g;
+  var KEY = /data-(?:building-type|resource|mine)="([^"]+)"|data-cityinfo="(unit:[^"]+|townHallHeader)"/;
+  function columnKey(cellHtml) {
+    const m = KEY.exec(cellHtml);
+    return m ? m[1] || m[2] : null;
+  }
+  function columnGroups(categoryRow, count) {
+    const groups = [];
+    (categoryRow.match(CELL) || []).slice(1).forEach((c) => {
+      const g = (/data-group="([^"]+)"/.exec(c) || [])[1] || "units";
+      const span = parseInt((/colspan="(\d+)"/.exec(c) || [])[1], 10) || 1;
+      for (let i = 0; i < span; i++) groups.push(g);
+    });
+    return groups.length === count ? groups : null;
+  }
+  function orderTableColumns(html, saved = {}) {
+    if (typeof html !== "string" || !html.includes("tnt_subcategory_header")) return html;
+    const rows = [...html.matchAll(ROW)].map((m) => ({ start: m.index, end: m.index + m[0].length, html: m[0] }));
+    if (rows.length < 3) return html;
+    const cellsOf = rows.map((r) => r.html.match(CELL) || []);
+    const open = rows.map((r) => /^<tr\b[^>]*>/.exec(r.html)[0]);
+    const n = cellsOf[1].length - 1;
+    const groups = columnGroups(rows[0].html, n);
+    if (n < 2 || !groups || cellsOf.slice(1).some((c) => c.length !== n + 1)) return html;
+    const byGroup = {};
+    cellsOf[1].slice(1).forEach((c, i) => {
+      var _a;
+      const k = columnKey(c);
+      if (k) (byGroup[_a = groups[i]] || (byGroup[_a] = [])).push({ col: i + 1, key: k });
+    });
+    const target = /* @__PURE__ */ new Map();
+    for (const [g, cols] of Object.entries(byGroup)) {
+      const desired = applyGroupOrder(cols.map((c) => c.key), saved[g]);
+      desired.forEach((key, i) => target.set(cols[i].col, cols.find((c) => c.key === key).col));
+    }
+    const colGroup = (col) => groups[col - 1];
+    let out = "", pos = 0;
+    rows.forEach((r, ri) => {
+      out += html.slice(pos, r.start);
+      pos = r.end;
+      if (ri === 0) {
+        out += r.html;
+        return;
+      }
+      const cells = cellsOf[ri].slice();
+      const moved = cells.map((c, col) => col > 0 && target.has(col) ? cellsOf[ri][target.get(col)] : c);
+      if (ri === 1) moved.forEach((c, col) => {
+        const k = col > 0 ? columnKey(c) : null;
+        if (k) moved[col] = c.replace(/^<th\b/, `<th draggable="true" data-col-key="${k}" data-col-group="${colGroup(col)}"`);
+      });
+      out += open[ri] + moved.join("") + "</tr>";
+    });
+    return out + html.slice(pos);
+  }
+  function moveColumn(current, dragged, target, previouslySaved = []) {
+    const next = moveGroup(current, dragged, target);
+    return next.concat(previouslySaved.filter((k) => !next.includes(k)));
+  }
+
   // src/modules/resourceOverview/tableBuilder.js
   var RESOURCE_GROUPS = ["cityInfo", "resources", "military", "mines"];
   var GROUP_TH_STYLE = "background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;";
   var groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
   tnt.tableBuilder = {
     buildTable(type) {
-      if (type === "resources") {
-        return this.buildResourceTable();
-      } else if (type === "buildings") {
-        return this.buildBuildingTable();
-      } else if (type === "army" || type === "navy") {
-        return this.buildMilitaryTable(type);
-      }
-      return "";
+      let html = "";
+      if (type === "resources") html = this.buildResourceTable();
+      else if (type === "buildings") html = this.buildBuildingTable();
+      else if (type === "army" || type === "navy") html = this.buildMilitaryTable(type);
+      const saved = tnt.settings.get("columnOrder") || {};
+      const id = { resources: "tnt_resources_table", buildings: "tnt_buildings_table", army: "tnt_army_table", navy: "tnt_navy_table" }[type];
+      return id ? orderTableColumns(html, saved[id] || {}) : html;
     },
     // Build the buildings table
     buildResourceTable() {
@@ -3997,8 +4057,41 @@
         dragged = null;
       });
     },
+    // Drag a column header onto another one of the SAME group to reorder the columns inside that group; saved in the columnOrder setting.
+    attachColumnDragHandlers() {
+      let dragged = null;
+      const same2 = (a, b) => $(a).closest("table")[0] === $(b).closest("table")[0] && a.getAttribute("data-col-group") === b.getAttribute("data-col-group");
+      $(document).off(".tntCols").on("dragstart.tntCols", "th[data-col-key]", function(e) {
+        dragged = this;
+        const dt = e.originalEvent && e.originalEvent.dataTransfer;
+        if (dt) {
+          dt.effectAllowed = "move";
+          dt.setData("text/plain", this.getAttribute("data-col-key"));
+        }
+      }).on("dragover.tntCols", "th[data-col-key]", function(e) {
+        if (dragged && same2(dragged, this)) e.preventDefault();
+      }).on("drop.tntCols", "th[data-col-key]", function(e) {
+        e.preventDefault();
+        const from = dragged;
+        dragged = null;
+        if (!from || from === this || !same2(from, this)) return;
+        const tableId = $(this).closest("table").attr("id"), group = this.getAttribute("data-col-group");
+        const current = $(this).closest("tr").children("th[data-col-key]").filter(function() {
+          return this.getAttribute("data-col-group") === group;
+        }).map(function() {
+          return this.getAttribute("data-col-key");
+        }).get();
+        const all = tnt.settings.get("columnOrder") || {};
+        const next = moveColumn(current, from.getAttribute("data-col-key"), this.getAttribute("data-col-key"), (all[tableId] || {})[group] || []);
+        tnt.settings.set("columnOrder", { ...all, [tableId]: { ...all[tableId] || {}, [group]: next } });
+        tnt.dataCollector.show();
+      }).on("dragend.tntCols", function() {
+        dragged = null;
+      });
+    },
     attachEventHandlers() {
       this.attachGroupDragHandlers();
+      this.attachColumnDragHandlers();
       $(document).off("click", ".tnt_city_link").on("click", ".tnt_city_link", function(event) {
         event.preventDefault();
         event.stopPropagation();
@@ -7027,6 +7120,10 @@ body[data-tnt] #tnt_info_buildings.minimized table tr.tnt_subcategory_header th 
 
 body[data-tnt] #tnt_info_resources .tnt_building_maxed {
     background-color: #d4edda !important;
+}
+/* column headers can be dragged to reorder the columns inside their group */
+body[data-tnt] #tnt_info_resources th[data-col-key] {
+    cursor: move;
 }
 /* TNT debug panel (bottom-right) */
 body[data-tnt] #tntDebugContainer {

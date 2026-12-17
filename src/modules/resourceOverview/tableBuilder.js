@@ -4,6 +4,7 @@ import { groupMaxDamage } from '../../shared/damage.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { RESOURCES, reducerLevels, nextLevel, learnWorldDiscount, costFor } from '../../shared/buildingCosts.js';
 import { applyGroupOrder, moveGroup, sortColumnsByGroup } from './groupOrder.js';
+import { orderTableColumns, moveColumn } from './columnOrder.js';
 
 const RESOURCE_GROUPS = ['cityInfo', 'resources', 'military', 'mines'];
 const GROUP_TH_STYLE = 'background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;';
@@ -11,14 +12,14 @@ const groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_catego
 // Table builder - Complete implementation matching working HTML structure
 tnt.tableBuilder = {
     buildTable(type) {
-        if (type === 'resources') {
-            return this.buildResourceTable();
-        } else if (type === 'buildings') {
-            return this.buildBuildingTable();
-        } else if (type === 'army' || type === 'navy') {
-            return this.buildMilitaryTable(type);
-        }
-        return '';
+        let html = '';
+        if (type === 'resources') html = this.buildResourceTable();
+        else if (type === 'buildings') html = this.buildBuildingTable();
+        else if (type === 'army' || type === 'navy') html = this.buildMilitaryTable(type);
+        // the user's own column order inside each group (columnOrder setting, see columnOrder.js)
+        const saved = tnt.settings.get('columnOrder') || {};
+        const id = { resources: 'tnt_resources_table', buildings: 'tnt_buildings_table', army: 'tnt_army_table', navy: 'tnt_navy_table' }[type];
+        return id ? orderTableColumns(html, saved[id] || {}) : html;
     },
 
     // Build the buildings table
@@ -569,8 +570,34 @@ tnt.tableBuilder = {
             .on('dragend.tntGroups', function () { dragged = null; });
     },
 
+    // Drag a column header onto another one of the SAME group to reorder the columns inside that group; saved in the columnOrder setting.
+    attachColumnDragHandlers() {
+        let dragged = null;
+        const same = (a, b) => $(a).closest('table')[0] === $(b).closest('table')[0] && a.getAttribute('data-col-group') === b.getAttribute('data-col-group');
+        $(document).off('.tntCols')
+            .on('dragstart.tntCols', 'th[data-col-key]', function (e) {
+                dragged = this;
+                const dt = e.originalEvent && e.originalEvent.dataTransfer;
+                if (dt) { dt.effectAllowed = 'move'; dt.setData('text/plain', this.getAttribute('data-col-key')); }
+            })
+            .on('dragover.tntCols', 'th[data-col-key]', function (e) { if (dragged && same(dragged, this)) e.preventDefault(); })
+            .on('drop.tntCols', 'th[data-col-key]', function (e) {
+                e.preventDefault();
+                const from = dragged; dragged = null;
+                if (!from || from === this || !same(from, this)) return;
+                const tableId = $(this).closest('table').attr('id'), group = this.getAttribute('data-col-group');
+                const current = $(this).closest('tr').children('th[data-col-key]').filter(function () { return this.getAttribute('data-col-group') === group; }).map(function () { return this.getAttribute('data-col-key'); }).get();
+                const all = tnt.settings.get('columnOrder') || {};
+                const next = moveColumn(current, from.getAttribute('data-col-key'), this.getAttribute('data-col-key'), (all[tableId] || {})[group] || []);
+                tnt.settings.set('columnOrder', { ...all, [tableId]: { ...(all[tableId] || {}), [group]: next } });
+                tnt.dataCollector.show();
+            })
+            .on('dragend.tntCols', function () { dragged = null; });
+    },
+
     attachEventHandlers() {
         this.attachGroupDragHandlers();
+        this.attachColumnDragHandlers();
         // City switching event handlers using proper Ikariam method
         $(document).off('click', '.tnt_city_link').on('click', '.tnt_city_link', function (event) {
             event.preventDefault();

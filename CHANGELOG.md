@@ -7,6 +7,7 @@
 - Town Hall header icon tooltip no longer disappears when the mouse moves a few pixels up over the icon: the link around the icon now covers the whole picture (it was smaller, so the top of the icon was outside the hover area).
 
 ### Added
+- Column order: drag a column header onto another one **of the same group** to reorder the columns inside it, in the Resources, Buildings, Army and Navy tables (City Info, Resources, Military, Mines, each building category, the unit columns). Columns never leave their group; the Army/Navy sum and Dmg columns stay last. The order is remembered after reloads (setting `columnOrder`, shape `{tableId: {group: [keys]}}`).
 - Army and Navy tables: a **Dmg** column after the sum with the max damage per town and in the Total row (count x the strongest weapon of each unit type, base values from the game's help pages; accuracy, armor and research are not included). Hover a Dmg cell for the split per unit type. Unit header icons show the unit's stats (hit points, armour, speed, size, weapons), and filled count cells, the sum and the Total row have tooltips. All unit and ship stats are in `src/ikariam/static/unitStats.js` and docs/architecture/game-mechanics.md.
 - `npm run verify:once -- --unithelp` records the help page of every unit and ship.
 

@@ -142,3 +142,17 @@ test('army and navy tables: one icon column per unit type, counts per city, a su
   assert.equal(tnt.tableBuilder.buildTable('navy'), '');
   tnt.dataCollector.calculateTotals = tot;
 });
+
+test('army table: a saved column order moves unit columns (cells and header together), sum and Dmg stay last', () => {
+  fresh();
+  tnt.settings.set('columnOrder', { tnt_army_table: { units: ['unit:s315', 'unit:s302'] } });
+  tnt.dataCollector.calculateTotals = () => ({ army: { s315: 4, s302: 2 }, fleet: {} });
+  tnt.data.storage.city[1].army = { s315: 4, s302: 2 };
+  const army = tnt.tableBuilder.buildTable('army');
+  const keys = [...army.matchAll(/data-col-key="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(keys.slice(0, 2), ['unit:s315', 'unit:s302']);
+  assert.equal(keys.length, 15);
+  const tr = army.slice(army.indexOf('<tr data-city-id="1"'));
+  const row = tr.slice(0, tr.indexOf('</tr>')).match(/<td[^>]*>[\s\S]*?<\/td>/g).map(c => c.replace(/<[^>]*>/g, ''));
+  assert.deepEqual(row.slice(1, 3), ['4', '2']);   // Spearman 4, Swordsman 2 now first
+});

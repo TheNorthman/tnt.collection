@@ -7,6 +7,7 @@ TNT Collection adds an overview of all your cities to Ikariam and removes some c
 A panel on the city view shows one row per city, sorted by the trade good the city produces. Your current city is highlighted. Click a city name to switch to that city. The buttons on the panel:
 
 - **Minimize / maximize** the panel.
+- **Column order**: drag a column header onto another header of the same group to reorder the columns inside that group (City Info, Resources, Military, Mines, a building category, the unit columns of Army and Navy). Columns never leave their group, the group headers are dragged as before, and the Army/Navy sum and Dmg columns stay last. Remembered after reload.
 - **Switch table**: four buttons switch between the Resource, Building, Army and Navy tables. They are always visible, also while the panel is minimized. Hover a button for a quick view of that table; click it to keep the table, which is remembered after a reload. A table switched off in the options keeps a dimmed button that does nothing.
 - A minimized panel expands while the mouse is over a City cell and collapses when it leaves (also right after a reload if the mouse already rests on it).
 - **Refresh**: tours all your cities one by one so the overview is up to date (see *Refresh tour*).

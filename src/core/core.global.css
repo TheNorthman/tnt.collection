@@ -1006,3 +1006,7 @@ body[data-tnt] #tnt_info_buildings.minimized table tr.tnt_subcategory_header th 
 body[data-tnt] #tnt_info_resources .tnt_building_maxed {
     background-color: #d4edda !important;
 }
+/* column headers can be dragged to reorder the columns inside their group */
+body[data-tnt] #tnt_info_resources th[data-col-key] {
+    cursor: move;
+}
