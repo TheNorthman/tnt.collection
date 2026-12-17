@@ -6,6 +6,8 @@ import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { unitStatus } from '../../shared/unitAvailability.js';
 import { groupMaxDamage, groupTotals } from '../../shared/damage.js';
+import { TNT_RESEARCH } from '../../ikariam/static/research.js';
+import { researchPlan } from '../../shared/researchPlan.js';
 import { TNT_UNIT_STATS } from '../../ikariam/static/unitStats.js';
 import { tip, chip, bar, segBar, fmt, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, resourceFacts } from '../../shared/resourceInfo.js';
@@ -201,6 +203,18 @@ Object.assign(tnt.tooltip, {
             if (st.req.research) {
                 const has = owned ? true : (tnt.data.storage.research || {})[st.req.research.id];
                 reqChips.push(chip({ label: 'research', value: `${st.req.research.name}${has === true ? '' : has === false ? ' - missing' : ' - unknown'}`, kind: has === true ? 'good' : has === false ? 'bad' : 'est' }));
+                if (has !== true) {
+                    const ri = tnt.data.storage.researchInfo || {};
+                    const plan = researchPlan(st.req.research.id, tnt.data.storage.research || {}, TNT_RESEARCH, ri.points || 0, ri.perHour || 0);
+                    if (has === false && plan.missing.length) {
+                        reqChips.push(chip({ label: 'researches to go', value: String(plan.missing.length), kind: 'bad' }));
+                        reqChips.push(chip({ label: 'points', value: plan.points ? fmt(plan.points) + (plan.unknownCost ? '+' : '') : '?', kind: plan.unknownCost ? 'est' : undefined }));
+                        if (plan.hours !== null && plan.points) reqChips.push(chip({ label: 'time', value: (plan.hours <= 0 ? 'enough points' : '~' + formatDuration(plan.hours * 3600)), kind: 'est' }));
+                        if (plan.points && ri.points) reqBars.push(bar({ pct: Math.min(100, ri.points / plan.points * 100), label: 'Research points', right: `${fmt(ri.points)} / ${fmt(plan.points)}`, kind: ri.points >= plan.points ? 'ok' : 'warn' }));
+                    } else if (has === undefined) {
+                        reqChips.push(chip({ label: 'tip', value: 'open the Research Advisor to read your researches', kind: 'est' }));
+                    }
+                }
             }
         }
         const tbl = tnt.tooltip.legendTable(['Weapon', 'Damage', 'Accuracy'], st.weapons.map(w => ({ sw: null, cells: [w[0], bold(fmt(w[1])), `${w[2]}%`] })));

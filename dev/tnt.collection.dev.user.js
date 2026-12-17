@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.32
+// @version      3.1.1-dev.33
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1339,7 +1339,7 @@
         own: /\bown\b/.test(r[1])
       });
     }
-    const num4 = (v) => Number.isFinite(Number(v)) && v !== null && v !== "" ? Number(v) : null;
+    const num5 = (v) => Number.isFinite(Number(v)) && v !== null && v !== "" ? Number(v) : null;
     return {
       kind: view === "resource" ? "wood" : "tradegood",
       level,
@@ -1351,22 +1351,60 @@
       maxWorkers: (() => {
         const sl = tpl.js_ResourceSlider?.slider || {};
         for (const k of ["max_value", "maxValue", "upper_limit", "max"]) {
-          const v = num4(sl[k]);
+          const v = num5(sl[k]);
           if (v !== null && v > 0) return v;
         }
         return null;
       })(),
-      workers: num4(tpl.valueWorkers),
-      citizens: num4(tpl.valueCitizens),
-      income: num4(tpl.valueWorkCosts),
+      workers: num5(tpl.valueWorkers),
+      citizens: num5(tpl.valueCitizens),
+      income: num5(tpl.valueWorkCosts),
       // a screen read from the page (not a reply) has no slider data: production = workers x (1 + the added bonuses)
-      ratio: num4(cb.production_ratio) ?? (bonuses.length ? 1 + bonuses.reduce((a, b) => a + b.pct, 0) / 100 : null),
-      basic: num4(tpl.js_resource_tooltip_basic_production?.text),
-      total: num4(tpl.js_resource_tooltip_total_production?.text),
+      ratio: num5(cb.production_ratio) ?? (bonuses.length ? 1 + bonuses.reduce((a, b) => a + b.pct, 0) / 100 : null),
+      basic: num5(tpl.js_resource_tooltip_basic_production?.text),
+      total: num5(tpl.js_resource_tooltip_total_production?.text),
       bonuses,
-      motivationEnd: num4(cd?.enddate),
+      motivationEnd: num5(cd?.enddate),
       players
     };
+  }
+
+  // src/ikariam/researchView.js
+  var num2 = (v) => {
+    const n = Number(String(v ?? "").replace(/,/g, ""));
+    return String(v ?? "").trim() !== "" && Number.isFinite(n) ? n : null;
+  };
+  function parseResearchAdvisor(t) {
+    if (!t || typeof t !== "object" || !("js_researchAdvisorPoints" in t)) return null;
+    const out = { points: num2(t.js_researchAdvisorPoints), perHour: num2(t.js_researchAdvisorTime), scientists: num2(t.js_researchAdvisorScientists), area: null, areas: [], list: [] };
+    for (let i = 0; i < 12; i++) {
+      const type = t[`js_researchAdvisorChangeResearchTypeTxt${i}`];
+      if (typeof type !== "string") break;
+      const pb = t[`js_researchAdvisorProgressbar${i}`]?.progressbar;
+      const cost = t[`js_researchAdvisorNextResearchCost${i}`];
+      out.areas.push({
+        type,
+        next: t[`js_researchAdvisorNextResearchName${i}`] ?? null,
+        cost: num2(cost && typeof cost === "object" ? cost.text : cost),
+        start: pb?.startdate ?? null,
+        end: pb?.enddate ?? null,
+        now: pb?.currentdate ?? null
+      });
+      if (t[`js_researchAdvisorChangeResearchType${i}`]?.class === "active") out.area = type;
+    }
+    if (!out.area && typeof t.js_researchAdvisorCurrResearchType === "string") out.area = t.js_researchAdvisorCurrResearchType || null;
+    try {
+      const raw = t.load_js?.params ?? t.new_js_params;
+      const p = typeof raw === "string" ? JSON.parse(raw) : raw;
+      for (const [name, v] of Object.entries(p?.currResearchType || {})) {
+        const id = /researchId=(\d+)/.exec(v.aHref || "")?.[1];
+        if (!id) continue;
+        const cls = `${v.liClass || ""} ${v.aClass || ""}`;
+        out.list.push({ id: Number(id), name, state: /explored/.test(cls) ? "done" : /gray/.test(cls) ? "locked" : "open" });
+      }
+    } catch {
+    }
+    return out;
   }
 
   // src/shared/buildingCosts.js
@@ -1443,15 +1481,15 @@
     }
     return o;
   };
-  var num2 = (v) => {
+  var num3 = (v) => {
     const n = Number(typeof v === "object" && v !== null ? v.text : v);
     return Number.isFinite(n) ? n : null;
   };
   function parseGarrison(t) {
     if (!t || typeof t !== "object") return null;
-    const units = num2(t.js_GarrisonLand), ships = num2(t.js_GarrisonSea);
+    const units = num3(t.js_GarrisonLand), ships = num3(t.js_GarrisonSea);
     if (units === null || ships === null) return null;
-    return { units, ships, unitsLimit: num2(t.js_TownHallGarrisonLimitLand), shipsLimit: num2(t.js_TownHallGarrisonLimitSea) };
+    return { units, ships, unitsLimit: num3(t.js_TownHallGarrisonLimitLand), shipsLimit: num3(t.js_TownHallGarrisonLimitSea) };
   }
   var numc = (v) => {
     const raw = typeof v === "object" && v !== null ? v.text ?? v.value ?? v.html ?? "" : v ?? "";
@@ -1575,6 +1613,8 @@
       const found = pick(tuples);
       const headerRaw = found.global?.headerData ?? null;
       const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;
+      const research = parseResearchAdvisor(found.template);
+      if (research) emit("research.seen", research);
       applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === "townHall" ? parseTownHall(found.template, found.thHtml) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
     }
     function observeMineScreen(kind, html, template2, background) {
@@ -1771,7 +1811,7 @@
     const template2 = {
       cityIdFromUrl: (/[?&]cityId=(\d+)/.exec(search || "") || [])[1] ?? null,
       valueWorkers: (() => {
-        const num4 = (v) => {
+        const num5 = (v) => {
           const n = Number(String(v ?? "").replace(/[^\d.]/g, ""));
           return String(v ?? "").trim() !== "" && Number.isFinite(n) ? n : null;
         };
@@ -1780,7 +1820,7 @@
           sl = Object.entries(ikariam.controller.sliders || {}).find(([k]) => /^slider_/.test(k))?.[1] ?? null;
         } catch {
         }
-        return num4(txt("valueWorkers")) ?? num4(sl?.actualValue) ?? num4(doc.getElementById("inputWorkers")?.value) ?? num4(doc.querySelector(".sliderinput")?.parentElement?.querySelector("input[type=text]")?.value);
+        return num5(txt("valueWorkers")) ?? num5(sl?.actualValue) ?? num5(doc.getElementById("inputWorkers")?.value) ?? num5(doc.querySelector(".sliderinput")?.parentElement?.querySelector("input[type=text]")?.value);
       })(),
       valueCitizens: txt("valueCitizens"),
       valueWorkCosts: txt("valueWorkCosts"),
@@ -1951,14 +1991,14 @@
     };
   }
   tnt.ikariam = tnt.ikariam || {};
-  var num3 = (v) => {
+  var num4 = (v) => {
     const n = Number(v);
     return v === null || v === void 0 || v === "" || !Number.isFinite(n) ? null : n;
   };
   var liveResources = () => {
     const r = typeof ikariam !== "undefined" ? ikariam.model?.currentResources : null;
     if (!r) return null;
-    const out = { wood: num3(r.resource), wine: num3(r[1]), marble: num3(r[2]), crystal: num3(r[3]), sulfur: num3(r[4]), population: num3(r.population), citizens: num3(r.citizens) };
+    const out = { wood: num4(r.resource), wine: num4(r[1]), marble: num4(r[2]), crystal: num4(r[3]), sulfur: num4(r[4]), population: num4(r.population), citizens: num4(r.citizens) };
     return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== null));
   };
   Object.assign(tnt.ikariam, createGetters(tnt.ikariam.observer || (tnt.ikariam.observer = createObserver({ bus: tnt.core.bus })), { resources: liveResources }));
@@ -2710,6 +2750,21 @@
         guard("tnt.all", () => tnt.all());
         ctx.bus.emit("viewTweaks:applied", { view: e.payload.view });
       };
+      ctx.bus.on("ikariam:research.seen", (e) => guard("research", () => {
+        var _a, _b;
+        const r = e.payload, now = Date.now();
+        const flags = (_a = tnt.data.storage).research || (_a.research = {});
+        r.list.forEach((x) => {
+          flags[x.id] = x.state === "done";
+        });
+        const info = (_b = tnt.data.storage).researchInfo || (_b.researchInfo = { areas: {} });
+        Object.assign(info, { points: r.points, perHour: r.perHour, scientists: r.scientists, seenAt: now });
+        r.areas.forEach((a) => {
+          info.areas[a.type] = { next: a.next, cost: a.cost, endsAt: a.end ? a.end * 1e3 : null, seenAt: now };
+        });
+        tnt.core.storage.save();
+        tnt.dataCollector.show();
+      }));
       ctx.bus.on("ikariam:view.changed", onView);
       ctx.bus.on("ikariam:view.refreshed", onView);
       ctx.bus.on("ikariam:island.refreshed", () => guard("collect island", () => tnt.dataCollector.collectIsland()));
@@ -3902,7 +3957,7 @@
       });
       html += `<th class="tnt_center" title="All ${label.toLowerCase()} units" style="${th}">&Sigma;</th>`;
       html += `<th class="tnt_center" title="Max damage: count x the strongest weapon of each unit type (base values, see tooltip)" style="${th}">Dmg</th></tr>`;
-      const num4 = (n) => n ? n.toLocaleString() : "";
+      const num5 = (n) => n ? n.toLocaleString() : "";
       const tipCell = (info, cid) => ` tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="${info}" data-city-id="${cid}`;
       sortedCityIds.forEach((cityId) => {
         const city = cities[cityId];
@@ -3917,22 +3972,22 @@
           const n = known ? city[kind][u.code] || 0 : 0;
           sum += n;
           const dim = known && !n && statusIn(u, city) === false;
-          html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? " tnt_unavail" : ""}${known && n ? tipCell("unitcell:" + u.code, cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;${dim ? DIM_BG : "background-color:#fdf7dd;"}">${known ? num4(n) : "?"}</td>`;
+          html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? " tnt_unavail" : ""}${known && n ? tipCell("unitcell:" + u.code, cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;${dim ? DIM_BG : "background-color:#fdf7dd;"}">${known ? num5(n) : "?"}</td>`;
         });
-        html += `<td class="tnt_unit tnt_${kind}_sum${known && sum ? tipCell(kind === "army" ? "army" : "navy", cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num4(sum) : "?"}</td>`;
+        html += `<td class="tnt_unit tnt_${kind}_sum${known && sum ? tipCell(kind === "army" ? "army" : "navy", cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num5(sum) : "?"}</td>`;
         const dmg = known ? groupMaxDamage(city[kind]).total : 0;
-        html += `<td class="tnt_unit tnt_${kind}_damage${known && dmg ? tipCell("damage-" + kind, cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num4(dmg) : "?"}</td></tr>`;
+        html += `<td class="tnt_unit tnt_${kind}_damage${known && dmg ? tipCell("damage-" + kind, cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num5(dmg) : "?"}</td></tr>`;
       });
       html += '<tr><td class="tnt_total" style="padding:4px;text-align:left;border:1px solid #000;background-color:#faeac6;font-weight:bold;">Total</td>';
       let all = 0;
       defs.forEach((u) => {
         const n = totals[u.code] || 0;
         all += n;
-        html += `<td class="tnt_total${n ? tipCell("unitcell:" + u.code, "all") : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num4(n)}</td>`;
+        html += `<td class="tnt_total${n ? tipCell("unitcell:" + u.code, "all") : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num5(n)}</td>`;
       });
-      html += `<td class="tnt_total${all ? " tnt_tooltip_target" : ""}"${all ? ` data-tooltip-section="resource" data-tooltip-context="header" data-resource="${kind === "army" ? "militaryUnits" : "navy"}"` : ""} style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num4(all)}</td>`;
+      html += `<td class="tnt_total${all ? " tnt_tooltip_target" : ""}"${all ? ` data-tooltip-section="resource" data-tooltip-context="header" data-resource="${kind === "army" ? "militaryUnits" : "navy"}"` : ""} style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num5(all)}</td>`;
       const allDmg = groupMaxDamage(totals).total;
-      html += `<td class="tnt_total${allDmg ? tipCell("damage-" + kind, "all") : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num4(allDmg)}</td></tr></tbody></table>`;
+      html += `<td class="tnt_total${allDmg ? tipCell("damage-" + kind, "all") : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num5(allDmg)}</td></tr></tbody></table>`;
       return html;
     },
     // Fill the Army and Navy panels next to the resources and buildings tables (an empty string when switched off).
@@ -5304,6 +5359,105 @@
     }
   };
 
+  // src/ikariam/static/research.js
+  var TNT_RESEARCH = {
+    1010: { name: "Deck Weapons", area: "Seafaring", cost: null, req: [], eff: "" },
+    1020: { name: "Ship maintenance", area: "Seafaring", cost: 32, req: [1170], eff: "2% less upkeep for ships" },
+    1030: { name: "Expansion", area: "Seafaring", cost: 437, req: [1130, 2030], eff: "Building of palaces, founding of colonies, overseas trading" },
+    1040: { name: "Foreign Cultures", area: "Seafaring", cost: 1342, req: [1030, 3030], eff: "Construction of Embassies" },
+    1050: { name: "Pitch", area: "Seafaring", cost: 2907, req: [1040], eff: "4% less upkeep for ships" },
+    1060: { name: "Greek Fire", area: "Seafaring", cost: 9126, req: [2070, 3040], eff: "Building of flame ships in the shipyard" },
+    1070: { name: "Counterweight", area: "Seafaring", cost: 12917, req: [1060, 1120], eff: "Building of catapult-ships at the shipyard" },
+    1080: { name: "Diplomacy", area: "Seafaring", cost: 22184, req: [1070, 4080], eff: "Garrison right" },
+    1090: { name: "Sea maps", area: "Seafaring", cost: 33322, req: [1080], eff: "8% less upkeep for ships" },
+    1100: { name: "Paddle Wheel Engine", area: "Seafaring", cost: 49920, req: [1090, 3060], eff: "Construction of paddle speedboats in the shipyard" },
+    1110: { name: "Mortar Attachment", area: "Seafaring", cost: 121212, req: [1140, 3080], eff: "Building of mortar ships in the shipyard" },
+    1120: { name: "Architecture", area: "Economy", cost: 4774, req: [2060, 3040], eff: "Building of an architect's office" },
+    1130: { name: "Draught", area: "Seafaring", cost: 32, req: [1020], eff: "Quicker ships with a lighter load." },
+    1140: { name: "Caulking", area: "Seafaring", cost: 68900, req: [1100], eff: "Construction of tenders in the shipyard" },
+    1150: { name: "Massive Ram", area: "Seafaring", cost: 156e3, req: [1110], eff: "Construction of steam rams in the shipyard" },
+    1160: { name: "Offshore Base", area: "Seafaring", cost: 617500, req: [1150, 3130], eff: "Construction of balloon carriers in the shipyard" },
+    1170: { name: "Piracy", area: "Seafaring", cost: 24, req: [1010], eff: "construction of Pirate Fortresses, Capture Runs, Raids, participation in the Capture Points Highscores" },
+    1999: { name: "Seafaring Future", area: "Seafaring", cost: null, req: [], eff: "" },
+    2010: { name: "Conservation", area: "Economy", cost: 16, req: [], eff: "Building of warehouses" },
+    2020: { name: "Pulley", area: "Economy", cost: 32, req: [2010], eff: "2% less building costs" },
+    2030: { name: "Wealth", area: "Economy", cost: 73, req: [2020], eff: "Allows the production of luxury goods, the construction of trading posts and gives you 130 units of each luxury good." },
+    2040: { name: "Wine culture", area: "Economy", cost: 286, req: [2030, 3010], eff: "Building of taverns" },
+    2050: { name: "Culinary Specialities", area: "Economy", cost: 13994, req: [2170, 2070], eff: "Training of chefs in the barracks" },
+    2060: { name: "Geometry", area: "Economy", cost: 2907, req: [2130], eff: "4% less building costs" },
+    2070: { name: "Market", area: "Seafaring", cost: 4244, req: [1050, 2130], eff: "treaties, form of government: democracy." },
+    2080: { name: "Relaxation holiday", area: "Economy", cost: 9360, req: [1120], eff: "Increases the satisfaction and maximum population in all towns" },
+    2090: { name: "Helping hands", area: "Economy", cost: 25881, req: [2050, 3060], eff: "Overloading of resources" },
+    2100: { name: "Spirit Level", area: "Economy", cost: 33322, req: [2090], eff: "8% less cost for the construction of buildings." },
+    2110: { name: "Bureaucracy", area: "Economy", cost: 138528, req: [2180], eff: "An additional building space in the towns." },
+    2120: { name: "Utopia", area: "Economy", cost: 313560, req: [2110, 1150, 3110, 4100], eff: "+200 housing space, +200 satisfaction in the capital" },
+    2130: { name: "Improved resource gathering", area: "Economy", cost: 1287, req: [2040, 1030], eff: "Construction of Forester Houses, Stonemasons, Wineries, Glassblowers and Alchemists' Towers" },
+    2140: { name: "Wine Press", area: "Economy", cost: 62400, req: [2100], eff: "Building of wine cellars" },
+    2150: { name: "Carpentry", area: "Seafaring", cost: 11, req: [], eff: "Building of Carpentries" },
+    2160: { name: "Depot", area: "Economy", cost: 62400, req: [2140], eff: "Allows you to build depots." },
+    2170: { name: "Legislation", area: "Economy", cost: 10715, req: [2080, 3050], eff: "Form of government: Nomocracy" },
+    2180: { name: "Soldier Exchange", area: "Economy", cost: 72800, req: [2160], eff: "building the Black Market" },
+    2999: { name: "Economic Future", area: "Economy", cost: null, req: [], eff: "" },
+    3010: { name: "Well construction", area: "Science", cost: 32, req: [], eff: "+50 housing space, +50 happiness in the capital" },
+    3020: { name: "Paper", area: "Science", cost: 39, req: [3010], eff: "2% more research points" },
+    3030: { name: "Espionage", area: "Science", cost: 546, req: [3020, 2030], eff: "Building of hideouts" },
+    3040: { name: "Polytheism", area: "Science", cost: 1857, req: [3030, 1030, 4030], eff: "Temples and Miracles" },
+    3050: { name: "Ink", area: "Science", cost: 3448, req: [3040], eff: "4% more research points" },
+    3060: { name: "Cultural Exchange", area: "Science", cost: 11303, req: [3140], eff: "Building of museums, cultural goods treaties, Phoenician merchant ships, Phoenician freighters" },
+    3070: { name: "Anatomy", area: "Science", cost: null, req: [], eff: "" },
+    3080: { name: "Optics", area: "Science", cost: null, req: [], eff: "" },
+    3081: { name: "Experiments", area: "Science", cost: null, req: [], eff: "" },
+    3090: { name: "Mechanical Pen", area: "Science", cost: null, req: [], eff: "" },
+    3100: { name: "Bird`s Flight", area: "Science", cost: null, req: [], eff: "" },
+    3110: { name: "Letter Chute", area: "Science", cost: 188136, req: [3170, 1070, 2090, 4130], eff: "3 Gold upkeep cost less per scientist" },
+    3120: { name: "Pressure Chamber", area: "Science", cost: 272844, req: [3160, 1100, 4110], eff: "Building of submersibles in the shipyard" },
+    3130: { name: "The Archimedean Principle", area: "Science", cost: 577200, req: [3120], eff: "Building of bombardiers in the barracks" },
+    3140: { name: "Invention", area: "Science", cost: 5616, req: [3150, 2130], eff: "Building of workshops" },
+    3150: { name: "Government Formation", area: "Science", cost: 3687, req: [3050], eff: "Start of a revolution, forms of government: dictatorship and oligarchy" },
+    3160: { name: "State Religion", area: "Science", cost: 262697, req: [3110], eff: "Form of government: theocracy" },
+    3170: { name: "Archiving", area: "Science", cost: 127400, req: [3100, 1090], eff: "building a Sea Chart Archive" },
+    3999: { name: "Scientific Future", area: "Science", cost: null, req: [], eff: "" },
+    4010: { name: "Dry-Dock", area: "Military", cost: 11, req: [], eff: "Construction of a second trading port, shipyard" },
+    4020: { name: "Maps", area: "Military", cost: 32, req: [4010], eff: "2% less upkeep for soldiers" },
+    4030: { name: "Professional Army", area: "Military", cost: 437, req: [4020, 2030], eff: "Recruiting of swordsmen and hoplites at the barracks" },
+    4040: { name: "Siege", area: "Military", cost: 1342, req: [4030, 3030], eff: "Building of battering rams in the barracks" },
+    4050: { name: "Code of Honour", area: "Military", cost: 2907, req: [4040], eff: "4% less upkeep costs and allows the form of government: aristocracy" },
+    4060: { name: "Ballistics", area: "Military", cost: 4244, req: [4050], eff: "Training of archers in the barracks" },
+    4070: { name: "Law of the Lever", area: "Military", cost: 9126, req: [4060, 3140], eff: "Building of catapults in the barracks" },
+    4080: { name: "Governor", area: "Military", cost: 15070, req: [4070, 2040], eff: "Occupation" },
+    4090: { name: "Logistics", area: "Military", cost: 33322, req: [4130], eff: "8% less upkeep for soldiers" },
+    4100: { name: "Gunpowder", area: "Military", cost: 49920, req: [4090, 3080], eff: "Construction of carabineers in the barracks and rocket ships in the shipyard" },
+    4110: { name: "Robotics", area: "Military", cost: 138528, req: [4100], eff: "Building of steam giants in the barracks" },
+    4120: { name: "Cannon Casting", area: "Military", cost: 271752, req: [4110], eff: "Building of mortars in the barracks" },
+    4130: { name: "Pyrotechnics", area: "Military", cost: 25881, req: [4080, 2130], eff: "Building of firework test area" },
+    4999: { name: "Militaristic Future", area: "Military", cost: null, req: [], eff: "" }
+  };
+
+  // src/shared/researchPlan.js
+  function researchPlan(id, flags, tree, points = 0, perHour = 0) {
+    const missing = [], seen = /* @__PURE__ */ new Set();
+    let unknown = 0;
+    const walk = (rid) => {
+      if (seen.has(rid)) return;
+      seen.add(rid);
+      const r = tree[rid];
+      if (!r) return;
+      const f = flags?.[rid];
+      if (f === true) return;
+      if (f === void 0) {
+        unknown++;
+        return;
+      }
+      (r.req || []).forEach(walk);
+      missing.push(Number(rid));
+    };
+    walk(String(id));
+    const costs = missing.map((m) => tree[m]?.cost);
+    const total = costs.reduce((a, c) => a + (c || 0), 0);
+    const remaining = Math.max(0, total - (points || 0));
+    return { missing, points: total, unknownCost: costs.some((c) => c === null || c === void 0), unknown, hours: perHour > 0 ? remaining / perHour : null };
+  }
+
   // src/shared/cityFacts.js
   function warehouseSafe(city) {
     const list = city?.buildings?.warehouse;
@@ -5511,6 +5665,18 @@
         if (st.req.research) {
           const has = owned ? true : (tnt.data.storage.research || {})[st.req.research.id];
           reqChips.push(chip({ label: "research", value: `${st.req.research.name}${has === true ? "" : has === false ? " - missing" : " - unknown"}`, kind: has === true ? "good" : has === false ? "bad" : "est" }));
+          if (has !== true) {
+            const ri = tnt.data.storage.researchInfo || {};
+            const plan = researchPlan(st.req.research.id, tnt.data.storage.research || {}, TNT_RESEARCH, ri.points || 0, ri.perHour || 0);
+            if (has === false && plan.missing.length) {
+              reqChips.push(chip({ label: "researches to go", value: String(plan.missing.length), kind: "bad" }));
+              reqChips.push(chip({ label: "points", value: plan.points ? fmt(plan.points) + (plan.unknownCost ? "+" : "") : "?", kind: plan.unknownCost ? "est" : void 0 }));
+              if (plan.hours !== null && plan.points) reqChips.push(chip({ label: "time", value: plan.hours <= 0 ? "enough points" : "~" + formatDuration(plan.hours * 3600), kind: "est" }));
+              if (plan.points && ri.points) reqBars.push(bar({ pct: Math.min(100, ri.points / plan.points * 100), label: "Research points", right: `${fmt(ri.points)} / ${fmt(plan.points)}`, kind: ri.points >= plan.points ? "ok" : "warn" }));
+            } else if (has === void 0) {
+              reqChips.push(chip({ label: "tip", value: "open the Research Advisor to read your researches", kind: "est" }));
+            }
+          }
         }
       }
       const tbl = tnt.tooltip.legendTable(["Weapon", "Damage", "Accuracy"], st.weapons.map((w) => ({ sw: null, cells: [w[0], bold(fmt(w[1])), `${w[2]}%`] })));

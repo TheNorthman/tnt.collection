@@ -204,3 +204,12 @@ Every own town spends wine (the tavern's wine spending, stored as `wineSpending`
 
 ### Unit costs (recorded 2026-12-17, help pages, test account)
 - The help page's `ul.resources` (`#unitRes`) lists per unit: resource costs (wood, wine, glass = crystal, sulfur), `citizens` (inhabitants the unit takes), `upkeep` (**gold per hour assumed**, the page gives no unit), `weight` (land units: load on a transport ship, assumed), the required building level and the build time (not stored: it may depend on the town's Barracks / Shipyard level). Examples: Spearman wood 30, 1 inhabitant, upkeep 1, load 3; Fire Ship wood 80 + sulfur 230, 4 inhabitants, upkeep 25; Spartan upkeep 0. Stored in `unitStats.js` as `cost`, `citizens`, `upkeep`, `load`. Whether unit costs are changed by research or buildings is **not checked**.
+
+## Research (Research Advisor)
+
+- The advisor reply (`updateTemplateData`) has `js_researchAdvisorScientists`, `Points`, `Time` (points per hour), and per sidebar area i: `ChangeResearchTypeTxt<i>` (Seafaring, Economy, Science, Military, Mythology), `NextResearchName<i>`, `NextResearchCost<i>` and `Progressbar<i>.progressbar {startdate,enddate,currentdate}` (unix seconds). Proven (recorded).
+- `load_js.params` is JSON: `currResearchType` is the shown area's list `{name:{aHref:"...researchId=N", liClass:"explored"|"gray"|"selected unexplorable red"}}`. explored = done, gray = open, red = locked.
+- Area switch call: `?view=noViewChange&researchType=seafaring|economy|knowledge|military`. Proven by the old recorder failing with the other URL.
+- Research ids are not bound to an area by number (Market 2070 and Carpentry 2150 are Seafaring, Architecture 1120 is listed in Economy). The area is the list the page returns.
+- `src/ikariam/static/research.js` is the catalog (70 entries: name, area, cost, prerequisites). Cost is null for 1010, 3070-3100 and the "Future" entries. Mythology was not recorded.
+- Plan to a research = all unresearched prerequisites; time = (chain points - points owned) / points per hour. Assumed: points owned are spendable on the chain. Unknown flags (area never opened) are not counted.

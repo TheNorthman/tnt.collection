@@ -107,6 +107,18 @@ export const viewTweaksModule = {
             guard('tnt.all', () => tnt.all());
             ctx.bus.emit('viewTweaks:applied', { view: e.payload.view });
         };
+        // Research Advisor: which researches are done (flags for the unit tables), points, rate, and the next research of every area with its ETA.
+        ctx.bus.on('ikariam:research.seen', (e) => guard('research', () => {
+            const r = e.payload, now = Date.now();
+            const flags = (tnt.data.storage.research ||= {});
+            r.list.forEach(x => { flags[x.id] = x.state === 'done'; });
+            const info = (tnt.data.storage.researchInfo ||= { areas: {} });
+            Object.assign(info, { points: r.points, perHour: r.perHour, scientists: r.scientists, seenAt: now });
+            // endsAt = when the next research of an area is affordable (the game's progress bar end date, unix seconds)
+            r.areas.forEach(a => { info.areas[a.type] = { next: a.next, cost: a.cost, endsAt: a.end ? a.end * 1000 : null, seenAt: now }; });
+            tnt.core.storage.save();
+            tnt.dataCollector.show();
+        }));
         ctx.bus.on('ikariam:view.changed', onView);
         ctx.bus.on('ikariam:view.refreshed', onView);
         // An island snapshot without a header (the mine dialog read from a page load) is stored right away.

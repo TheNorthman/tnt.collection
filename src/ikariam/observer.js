@@ -6,6 +6,7 @@
 import { normalizeHeader, normalizeBackground, normalizeIsland, isIslandBackground } from './normalize.js';
 import { parseUpgradeCost } from './upgradeCost.js';
 import { parseMineView } from './mineView.js';
+import { parseResearchAdvisor } from './researchView.js';
 import { reducerLevels } from '../shared/buildingCosts.js';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -127,6 +128,8 @@ export function createObserver({ bus, now = () => Date.now() }) {
         // updateGlobalData carries both; a bare updateBackgroundData carries only background
         const headerRaw = found.global?.headerData ?? null;
         const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;
+        const research = parseResearchAdvisor(found.template);   // the Research Advisor and its area switches carry the research state
+        if (research) emit('research.seen', research);
         applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === 'townHall' ? parseTownHall(found.template, found.thHtml) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
     }
 
