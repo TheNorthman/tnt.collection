@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         TNT Collection (dev)
-// @version      3.1.1-dev.14
-// @namespace    https://github.com/TheNorthman/tnt.collection/claude
+// @name         TNT Collection
+// @version      3.1.0
+// @namespace    https://github.com/TheNorthman/tnt.collection
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
 // @license      MIT
@@ -13,8 +13,8 @@
 // @grant        GM_setValue
 // @grant        GM_log
 // @grant        GM_xmlhttpRequest
-// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
-// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
+// @downloadURL  https://update.greasyfork.org/scripts/454625/TNT%20Collection.user.js
+// @updateURL    https://update.greasyfork.org/scripts/454625/TNT%20Collection.meta.js
 // @homepageURL  https://github.com/TheNorthman/tnt.collection
 // @supportURL   https://github.com/TheNorthman/tnt.collection/issues
 // ==/UserScript==
@@ -2797,7 +2797,7 @@
         const same2 = old && old.level === m.level;
         const maxes = [m.maxWorkers, same2 ? old.maxWorkers : null].filter(Number.isFinite);
         const towns = { ...same2 ? old.towns : null };
-        if (m.cityId && Number.isFinite(m.workers)) towns[m.cityId] = { workers: m.workers, income: Number.isFinite(m.income) ? m.income : same2 ? old.towns?.[m.cityId]?.income ?? null : null, seenAt: Date.now() };
+        if (m.cityId && Number.isFinite(m.workers)) towns[m.cityId] = { workers: m.workers, seenAt: Date.now() };
         return { ...m, maxWorkers: maxes.length ? Math.max(...maxes) : null, towns, seenAt: Date.now() };
       };
       const mines = isl.mine ? { ...prev.mines || {}, [isl.mine.kind]: mergeMine(isl.mine) } : prev.mines;
@@ -3438,10 +3438,9 @@
       const hp = {};
       hp.cityInfo = seg(() => {
         html += '<th class="tnt_center tnt_bold" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
-        html += '<span class="tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="townHallHeader">';
-        html += `<a href="#" onclick="ajaxHandlerCall('?view=buildingDetail&buildingId=0&helpId=1');return false;">`;
-        html += '<img class="tnt_resource_icon tnt_building_icon" src="/cdn/all/both/img/city/townhall_l.png">';
-        html += "</a></span></th>";
+        html += `<a href="#" onclick="ajaxHandlerCall('?view=buildingDetail&buildingId=0&helpId=1');return false;" title="Learn more about Town Hall...">`;
+        html += '<img class="tnt_resource_icon tnt_building_icon" title="Town Hall" src="/cdn/all/both/img/city/townhall_l.png">';
+        html += "</a></th>";
         if (settings.showPopulation) {
           html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
           html += '<span class="tnt_tooltip_target" data-resource="population">' + tnt.dataCollector.getIcon("population") + "</span></th>";
@@ -3484,8 +3483,8 @@
         }
       });
       hp.mines = seg(() => {
-        if (settings.showMines) html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;"><span class="tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="header" data-mine="wood">' + tnt.dataCollector.getIcon(0) + "</span></th>";
-        if (settings.showMines) html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;"><span class="tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="header" data-mine="luxury"><img class="tnt_resource_icon" alt="Resources" src="//gf2.geo.gfsrv.net/cdn77/71de7ac5a3d6db694906cf6d28d913.png"></span></th>';
+        if (settings.showMines) html += '<th class="tnt_center" title="Wood mine level" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">' + tnt.dataCollector.getIcon(0) + "</th>";
+        if (settings.showMines) html += '<th class="tnt_center" title="Luxury resource mine level" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;"><img class="tnt_resource_icon" title="Resources" alt="Resources" src="//gf2.geo.gfsrv.net/cdn77/71de7ac5a3d6db694906cf6d28d913.png"></th>';
       });
       html += join(hp);
       html += "</tr>";
@@ -3500,7 +3499,7 @@
         if (tnt.citySwitcher.isActive) {
         }
         html += `<tr data-city-id="${cityId}"${rowClass}>`;
-        html += `<td class="tnt_city tnt_left${progressClass} tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="city" data-city-id="${cityId}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;">`;
+        html += `<td class="tnt_city tnt_left${progressClass}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;">`;
         html += `<a href="#" class="tnt_city_link" data-city-id="${cityId}">`;
         html += tnt.dataCollector.getIcon(city.producedTradegood) + " " + tnt.get.city.name(cityId);
         html += "</a></td>";
@@ -3513,16 +3512,14 @@
             townHallLevel = arr.reduce((acc, b) => acc + (parseInt(b.level) || 0), 0);
             if (arr.some((b) => b.upgradable)) townHallGreen = true;
           }
-          const thFirst = city.buildings && Array.isArray(city.buildings["townHall"]) ? city.buildings["townHall"][0] : null;
-          const thOpen = thFirst && thFirst.position !== void 0 ? ` data-open-view="townHall" data-open-position="${thFirst.position}"` : "";
-          html += `<td class="tnt_building_level${townHallGreen ? " green" : ""} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="townHall" data-city-id="${cityId}"${thOpen} style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;${thOpen ? "cursor:pointer;" : ""}">${townHallLevel}</td>`;
+          html += `<td class="tnt_building_level${townHallGreen ? " green" : ""}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${townHallLevel}</td>`;
           if (settings.showPopulation) {
             const val = parseInt(Math.round(city.population)).toLocaleString();
-            html += `<td class="tnt_population tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="population" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${val}</td>`;
+            html += `<td class="tnt_population" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${val}</td>`;
           }
           if (settings.showCitizens) {
             const val = parseInt(Math.round(city.citizens)).toLocaleString();
-            html += `<td class="tnt_citizens tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="citizens" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${val}</td>`;
+            html += `<td class="tnt_citizens" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${val}</td>`;
           }
         });
         p.resources = seg(() => {
@@ -3554,11 +3551,11 @@
         p.military = seg(() => {
           if (settings.showMilitaryUnits) {
             const militaryUnitsDisplay = city.militaryUnits !== null && city.militaryUnits !== void 0 ? city.militaryUnits.toLocaleString() : "-";
-            html += `<td class="tnt_military_units tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="army" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${militaryUnitsDisplay}</td>`;
+            html += `<td class="tnt_military_units" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${militaryUnitsDisplay}</td>`;
           }
           if (settings.showNavy) {
             const navyDisplay = city.navy !== null && city.navy !== void 0 ? city.navy.toLocaleString() : "-";
-            html += `<td class="tnt_navy tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="navy" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${navyDisplay}</td>`;
+            html += `<td class="tnt_navy" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${navyDisplay}</td>`;
           }
         });
         p.mines = seg(() => {
@@ -3575,7 +3572,7 @@
       });
       const totals = tnt.dataCollector.calculateTotals();
       html += "<tr>";
-      html += '<td class="tnt_total tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="total" data-cityinfo="finances" style="padding:4px;text-align:left;border:1px solid #000;background-color:#faeac6;font-weight:bold;">Total</td>';
+      html += '<td class="tnt_total" style="padding:4px;text-align:left;border:1px solid #000;background-color:#faeac6;font-weight:bold;">Total</td>';
       const tp = {};
       tp.cityInfo = seg(() => {
         html += '<td style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;"></td>';
@@ -3588,19 +3585,19 @@
       });
       tp.resources = seg(() => {
         if (settings.showWood) {
-          html += `<td class="tnt_total tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="total" data-cityinfo="total" data-total-res="wood" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totals.wood.toLocaleString()}</td>`;
+          html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totals.wood.toLocaleString()}</td>`;
         }
         if (settings.showWine) {
-          html += `<td class="tnt_total tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="total" data-cityinfo="total" data-total-res="wine" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totals.wine.toLocaleString()}</td>`;
+          html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totals.wine.toLocaleString()}</td>`;
         }
         if (settings.showMarble) {
-          html += `<td class="tnt_total tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="total" data-cityinfo="total" data-total-res="marble" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totals.marble.toLocaleString()}</td>`;
+          html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totals.marble.toLocaleString()}</td>`;
         }
         if (settings.showCrystal) {
-          html += `<td class="tnt_total tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="total" data-cityinfo="total" data-total-res="crystal" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totals.crystal.toLocaleString()}</td>`;
+          html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totals.crystal.toLocaleString()}</td>`;
         }
         if (settings.showSulfur) {
-          html += `<td class="tnt_total tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="total" data-cityinfo="total" data-total-res="sulfur" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totals.sulfur.toLocaleString()}</td>`;
+          html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totals.sulfur.toLocaleString()}</td>`;
         }
       });
       tp.military = seg(() => {
@@ -3870,7 +3867,7 @@
         tnt.ikariam.do.city.switchTo($(this).data("city-id"));
         return false;
       });
-      $(document).off("click.tntOpen").on("click.tntOpen", "#tnt_buildings_table td.tnt_building_level[data-open-position], #tnt_resources_table td.tnt_building_level[data-open-position]", function(event) {
+      $(document).off("click.tntOpen").on("click.tntOpen", "#tnt_buildings_table td.tnt_building_level[data-open-position]", function(event) {
         if ($(event.target).is("input")) return;
         const $cell = $(this);
         clearTimeout($cell.data("tntOpenTimer"));
@@ -4401,24 +4398,6 @@
     }
   };
 
-  // src/shared/tipPosition.js
-  function placeTip({ x, y, w, h, vw, vh, prev = null, gap = 15, margin = 10 }) {
-    const fitsAbove = y - gap - h >= margin;
-    const fitsBelow = y + gap + h + margin <= vh;
-    let side;
-    if (prev === "below" && fitsBelow) side = "below";
-    else if (prev === "above" && fitsAbove) side = "above";
-    else if (fitsAbove) side = "above";
-    else if (fitsBelow) side = "below";
-    else side = y > vh / 2 ? "above" : "below";
-    let top = side === "above" ? y - gap - h : y + gap;
-    top = Math.max(margin, Math.min(top, vh - h - margin));
-    let left = x + 15;
-    if (left + w - 20 > vw) left = x - w + 20;
-    if (left < 20) left = 20;
-    return { left, top, side };
-  }
-
   // src/shared/tipFormat.js
   var TIP_COLORS = { ink: "#000", mute: "#6b5d3c", line: "#b9a36a", red: "#b3261e", green: "#2f7d32", amber: "#a86a00", blue: "#1f5f99" };
   var C = TIP_COLORS;
@@ -4435,7 +4414,7 @@
     return `<span style="${chipStyle(kind)}">${lab}${val}${un}</span>`;
   }
   function bar({ pct: pct2, label = "", right = "", kind = "ok", thin = false }) {
-    const fill = { ok: "#7cc47c", warn: "#f2c744", bad: "#ea6b62", info: "#8fb8e0" }[kind] || "#7cc47c";
+    const fill = { ok: C.green, warn: C.amber, bad: C.red, info: C.blue }[kind] || C.green;
     const p = Math.max(0, Math.min(100, Number.isFinite(pct2) ? pct2 : 0));
     const text2 = thin ? "" : `<span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 5px;font-size:10.5px;font-weight:bold;line-height:${thin ? 7 : 14}px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">${label}</span><span style="float:right;">${right}</span></span>`;
     return `<div style="position:relative;height:${thin ? 7 : 15}px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;"><span style="position:absolute;left:0;top:0;bottom:0;width:${p}%;background:${fill};"></span>${text2}</div>`;
@@ -4447,14 +4426,14 @@
     return `<div style="position:relative;height:15px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;">${parts}${text2}</div>`;
   }
   var esc = (s) => String(s ?? "");
-  function tip({ minWidth = 230, title, tag, tagKind, topLines = [], bar: b, extraBars = [], lowerBars = [], chipLines = [], notes = [], footer } = {}) {
+  function tip({ title, tag, tagKind, topLines = [], bar: b, extraBars = [], lowerBars = [], chipLines = [], notes = [], footer } = {}) {
     const head = `<div style="display:block;overflow:hidden;padding:3px 8px;background:rgba(120,90,30,.14);border-bottom:1px solid ${C.line};white-space:nowrap;"><b style="color:#000 !important;">${esc(title)}</b>${tag !== void 0 && tag !== null && tag !== "" ? `<span style="float:right;margin-left:14px;font-size:11px;color:${KIND_COLOR[tagKind] || C.mute};${tagKind ? "font-weight:bold;" : ""}">${tag}</span>` : ""}</div>`;
     const toLines = (ls) => ls.map((l) => l.filter(Boolean).join("")).filter(Boolean).map((l) => `<div style="font-size:12px;">${l}</div>`).join("");
     const top = toLines(topLines), lines = toLines(chipLines);
     const nts = notes.filter(Boolean).map((n) => `<div style="font-size:10.5px;color:${C.mute};white-space:normal;max-width:300px;">${n}</div>`).join("");
     const body = top + extraBars.join("") + (b ? bar(b) : "") + lowerBars.join("") + lines + nts;
     const foot = footer ? `<div style="padding:0 8px 3px;font-size:10px;color:${C.mute};">${footer}</div>` : "";
-    return `<div class="tnt_tip_wide" style="min-width:${minWidth}px;font-size:12px;line-height:1.35;">${head}<div style="padding:4px 8px 1px;">${body}</div>${foot}</div>`;
+    return `<div class="tnt_tip_wide" style="min-width:230px;font-size:12px;line-height:1.35;">${head}<div style="padding:4px 8px 1px;">${body}</div>${foot}</div>`;
   }
   var fmt = (v) => Number(v).toLocaleString("en-US");
   var storageKind = (pct2) => pct2 >= 90 ? "bad" : pct2 >= 70 ? "warn" : "ok";
@@ -4502,6 +4481,20 @@
       wineSpending: key === "wine" && Number.isFinite(city?.wineSpending) ? city.wineSpending : null
     };
   }
+  function groupProduction(entries, maxNames = 3) {
+    const groups = [];
+    for (const e of entries) {
+      const g = groups.find((x) => x.perHour === e.perHour && x.per24h === e.per24h);
+      if (g) g.names.push(e.name || "?");
+      else groups.push({ names: [e.name || "?"], perHour: e.perHour, per24h: e.per24h });
+    }
+    const rows = groups.map((g) => {
+      const shown = g.names.slice(0, maxNames).join(", ") + (g.names.length > maxNames ? " ..." : "");
+      return { label: g.names.length > 1 ? `${shown} (x${g.names.length})` : shown, count: g.names.length, perHour: g.perHour, per24h: g.per24h };
+    });
+    const total = entries.length > 1 ? { perHour: entries.reduce((s, e) => s + (e.perHour || 0), 0), per24h: entries.reduce((s, e) => s + (e.per24h || 0), 0) } : null;
+    return { rows, total };
+  }
 
   // src/modules/tooltip/tooltip.js
   tnt.tooltip = {
@@ -4524,26 +4517,35 @@
             const $target = $(target);
             $target.off("mousemove");
             $target.off("mousemove.tnt_tooltip_auto_flip");
-            let prevSide = null;
-            $target.on("mouseenter.tnt_tooltip_auto_flip", () => {
-              prevSide = null;
-            });
             $target.on("mousemove.tnt_tooltip_auto_flip", function(event) {
               if (!BubbleTips.infotip || !BubbleTips.infoNode) return;
               const $tip = $(BubbleTips.infotip);
+              const tooltipWidth = $tip.outerWidth();
+              const tooltipHeight = $tip.outerHeight();
               const scrollLeft = $(document).scrollLeft();
               const scrollTop = $(window).scrollTop();
-              const pos = placeTip({
-                x: event.clientX,
-                y: event.clientY,
-                w: $tip.outerWidth(),
-                h: $tip.outerHeight(),
-                vw: $(window).width(),
-                vh: $(window).height(),
-                prev: prevSide
-              });
-              prevSide = pos.side;
-              $(BubbleTips.infoNode).css({ top: pos.top + scrollTop + "px", left: pos.left + scrollLeft + "px" });
+              const winWidth = $(window).width();
+              const winHeight = $(window).height();
+              const pageX = event.pageX || event.clientX + scrollLeft;
+              const pageY = event.pageY || event.clientY + scrollTop;
+              const xOffset = Number(BubbleTips.offsetLeft || 0);
+              const yOffset = Number(BubbleTips.offsetTop || 0) + (window.isIE ? 10 : 0);
+              const aboveGap = 15;
+              let left = pageX + xOffset;
+              let top = pageY + yOffset;
+              if (left + tooltipWidth - 20 > winWidth + scrollLeft) {
+                left = pageX - tooltipWidth + 20;
+              }
+              if (left < scrollLeft + 20) {
+                left = scrollLeft + 20;
+              }
+              if (top + tooltipHeight + 10 > winHeight + scrollTop) {
+                top = pageY - tooltipHeight - aboveGap;
+              }
+              if (top < scrollTop + 10) {
+                top = scrollTop + 10;
+              }
+              $(BubbleTips.infoNode).css({ top: top + "px", left: left + "px" });
             });
           }
           return result;
@@ -4561,63 +4563,6 @@
     bold(text2) {
       return `<b style="color:#000 !important;">${text2}</b>`;
     },
-    // Header tooltip of a resource icon: what all own towns produce of it. One bar split into one colour per town,
-    // and a legend (colour, town, per hour, per 24 h) in the same colours. No help text.
-    productionTip(key) {
-      const names = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal Glass", sulfur: "Sulfur" };
-      const prod = Object.values(tnt.data.storage.city || {}).filter((c) => c && c.isOwn !== false).map((c) => ({ c, f: resourceFacts(c, key) })).filter((x) => x.f.perHour !== null && x.f.produced).sort((a, b) => b.f.perHour - a.f.perHour);
-      if (key === "wine") return tnt.tooltip.wineTip(names[key]);
-      if (!prod.length) return tip({ title: `${names[key]} - no production seen yet` });
-      const totalH = prod.reduce((a, x) => a + x.f.perHour, 0), total24 = prod.reduce((a, x) => a + x.f.per24h, 0);
-      const color2 = (i) => `hsl(${Math.round(i * 360 / prod.length + 200) % 360},55%,68%)`;
-      const bold2 = (t) => `<b style="color:#000 !important;">${t}</b>`;
-      const segs = prod.map(({ c, f }, i) => ({ n: f.perHour, color: color2(i), title: `${c.name}: ${fmt(f.perHour)}/h` }));
-      const tbl = tnt.tooltip.legendTable(["City", "/h", "/24h"], [
-        ...prod.map(({ c, f }, i) => ({ sw: color2(i), cells: [c.name || "?", bold2(fmt(f.perHour)), bold2(fmt(f.per24h))] })),
-        { sw: "transparent", total: true, cells: [bold2("Total"), bold2(fmt(totalH)), bold2(fmt(total24))] }
-      ]);
-      return tip({ minWidth: 300, title: `${names[key]} - ${prod.length} ${prod.length === 1 ? "city" : "cities"}`, tag: `${bold2(`+${fmt(totalH)}/h`)}`, extraBars: [segBar({ segs })], chipLines: [[tbl]] });
-    },
-    // Legend table of the production tooltips: first column left (swatch + name), the number columns right aligned so the figures line up.
-    // head: column titles; rows: [{ cells: [html,...], sw: colour, total: bool }]
-    legendTable(head, rows) {
-      const td = (h, i) => `<td style="padding:1px 0 1px ${i ? 14 : 0}px;text-align:${i ? "right" : "left"};white-space:nowrap;font-variant-numeric:tabular-nums;">${h}</td>`;
-      const th = head.map((h, i) => `<td style="padding:0 0 1px ${i ? 14 : 0}px;text-align:${i ? "right" : "left"};font-size:10px;color:${TIP_COLORS.mute};white-space:nowrap;">${h}</td>`).join("");
-      const sw = (c) => `<span style="display:inline-block;width:10px;height:10px;margin-right:6px;border:1px solid rgba(0,0,0,.4);border-radius:2px;vertical-align:-1px;background:${c};"></span>`;
-      const body = rows.map((r) => `<tr${r.total ? ` style="border-top:1px solid ${TIP_COLORS.line};"` : ""}>${r.cells.map((c, i) => td(i ? c : (r.sw === null ? "" : sw(r.sw)) + c, i)).join("")}</tr>`).join("");
-      return `<table style="border-collapse:collapse;width:100%;margin-top:2px;"><tr>${th}</tr>${body}</table>`;
-    },
-    // Wine header tooltip: production AND consumption (tavern wine spending, every own town uses wine whether it makes any or not).
-    // Bar 1: production per town (colours), bar 2: what is consumed of it (red) and what is left (green); a deficit fills the bar red.
-    // Rows: production, consumption (red), net per hour and per 24 h.
-    wineTip(name) {
-      const rows = Object.values(tnt.data.storage.city || {}).filter((c) => c && c.isOwn !== false).map((c) => {
-        const f = resourceFacts(c, "wine");
-        const prod = f.produced ? f.perHour : 0, cons = Number.isFinite(f.wineSpending) ? f.wineSpending : 0;
-        return { c, prod, cons, net: prod - cons };
-      }).filter((r) => r.prod > 0 || r.cons > 0).sort((a, b) => b.prod - a.prod || b.cons - a.cons);
-      if (!rows.length) return tip({ title: `${name} - nothing seen yet` });
-      const bold2 = (t, col) => `<b style="color:${col || "#000"} !important;">${t}</b>`;
-      const sgn = (v) => (v < 0 ? "-" : "+") + fmt(Math.abs(v));
-      const netCol = (v) => v < 0 ? TIP_COLORS.red : TIP_COLORS.green;
-      const producers = rows.filter((r) => r.prod > 0);
-      const color2 = (i) => `hsl(${Math.round(i * 360 / producers.length + 200) % 360},55%,68%)`;
-      const sum = (k) => rows.reduce((a, r) => a + r[k], 0);
-      const P = sum("prod"), C2 = sum("cons"), N = P - C2;
-      const u = (t) => `<span style="font-size:10px;color:${TIP_COLORS.mute};">${t}</span>`;
-      const cells = (r, strong) => [strong ? bold2(r.label) : r.label, r.prod ? bold2("+" + fmt(r.prod)) : u("-"), r.cons ? bold2("-" + fmt(r.cons), TIP_COLORS.red) : u("0"), bold2(sgn(r.net), netCol(r.net)), bold2(sgn(r.net * 24), netCol(r.net))];
-      const prodBar = segBar({ segs: producers.map((r, i) => ({ n: r.prod, color: color2(i), title: `${r.c.name}: ${fmt(r.prod)}/h` })), label: "Production", right: `+${fmt(P)}/h` });
-      const useBar = segBar({
-        segs: C2 >= P ? [{ n: 1, color: "#ea6b62", title: "consumption" }] : [{ n: C2, color: "#ea6b62", title: `consumed ${fmt(C2)}/h` }, { n: P - C2, color: "#7cc47c", title: `left ${fmt(P - C2)}/h` }],
-        label: `Used -${fmt(C2)}/h`,
-        right: `Net ${sgn(N)}/h`
-      });
-      const tbl = tnt.tooltip.legendTable(["City", "prod /h", "used /h", "net /h", "net /24h"], [
-        ...rows.map((r) => ({ sw: producers.includes(r) ? color2(producers.indexOf(r)) : "rgba(120,120,120,.35)", cells: cells({ ...r, label: r.c.name || "?" }) })),
-        { sw: "transparent", total: true, cells: cells({ prod: P, cons: C2, net: N, label: "Total" }, true) }
-      ]);
-      return tip({ minWidth: 470, title: `${name} - ${rows.length} ${rows.length === 1 ? "city" : "cities"}`, tag: bold2(`${sgn(N)}/h net`, netCol(N)), extraBars: [prodBar, useBar], chipLines: [[tbl]] });
-    },
     // Tooltip of one resource number (one own city, one resource): stock against capacity as a bar, production, time to full.
     // The stock is what was seen last; "est" adds the production since then.
     resourceTip(city, key, cityName, resName) {
@@ -4633,28 +4578,14 @@
       }
       if (f.wineSpending) lines[0].push(chip({ label: "wine used", value: `-${fmt(f.wineSpending)}`, unit: "/h", kind: "bad" }));
       if (f.estimate !== null && f.seenAgo > 120) lines[0].push(chip({ label: "now", value: `~${fmt(Math.round(f.estimate))}`, kind: "est" }));
-      const ex = tnt.tooltip.resourceExtras(city, key, f);
       return tip({
         title: `${resName} \xB7 ${cityName}`,
         tag: f.stock !== null && pct2 === null ? fmt(f.stock) : "",
         topLines: [top],
         bar: pct2 !== null ? { pct: Math.max(pct2, 0), kind: storageKind(pct2), label: `Warehouse ${pct2}% full`, right: `${fmt(f.stock)} / ${fmt(f.capacity)}` } : null,
-        lowerBars: ex.lowerBars,
-        chipLines: [...lines, ...ex.chipLines],
+        chipLines: lines,
         footer: f.seenAgo !== null ? `seen ${formatDuration(f.seenAgo)} ago` : ""
       });
-    },
-    // The mine's capacity (places). The slider maximum is lower than it when people are short (203 inhabitants -> 203). With overload allowed
-    // it is 1.5 x the capacity (Pak Chong saw mill: slider 1,498, capacity 999) and other players may run 1,498 workers there, so the
-    // players' maximum is no proof of capacity. Overload shows when slider / 1.5 equals what players on the island work; else the
-    // larger of the slider and the players' maximum.
-    mineMax(mine) {
-      const counts = (mine.players || []).map((p) => Number.isFinite(p.workers) ? Math.round(p.workers) : 0);
-      const playersMax = Math.max(0, ...counts);
-      const slider = mine.maxWorkers;
-      const base = Math.round(slider / 1.5);
-      const near = (c, v) => c > 0 && Math.abs(c - v) <= 1;
-      return !Number.isFinite(slider) ? playersMax : counts.some((c) => near(c, base)) ? base : counts.some((c) => near(c, Math.round(slider * 1.5))) ? slider : Math.max(slider, playersMax);
     },
     // Tooltip of a mine cell: the island's mine of this city (levels and upgrade end are island data seen in island view).
     // Returns { html } or null.
@@ -4678,7 +4609,7 @@
       if (cur && mine.required !== null && mine.required !== void 0 && mine.required > 0) {
         const have = Number.isFinite(mine.available) ? mine.available : 0;
         const pct2 = Math.min(100, Math.round(have / mine.required * 100));
-        barSpec = { pct: pct2, kind: "info", label: `Next lvl ${pct2}%`, right: `${fmt(have)} / ${fmt(mine.required)}` };
+        barSpec = { pct: pct2, kind: "info", label: `Pool for next level ${pct2}%`, right: `${fmt(have)} / ${fmt(mine.required)}` };
       }
       const extraBars = [], lowerBars = [];
       const ownRow = cur ? (mine.players || []).find((p) => p.own && p.town === city.name && Number.isFinite(p.workers)) : null;
@@ -4689,7 +4620,12 @@
       const sameCity = true;
       if (cur && sameCity && !missing.length) {
         const emp = workersHere, free = freeHere;
-        const max = tnt.tooltip.mineMax(mine);
+        const counts = (mine.players || []).map((p) => Number.isFinite(p.workers) ? Math.round(p.workers) : 0);
+        const playersMax = Math.max(0, ...counts);
+        const slider = mine.maxWorkers;
+        const base = Math.round(slider / 1.5);
+        const near = (c, v) => c > 0 && Math.abs(c - v) <= 1;
+        const max = !Number.isFinite(slider) ? playersMax : counts.some((c) => near(c, base)) ? base : counts.some((c) => near(c, Math.round(slider * 1.5))) ? slider : Math.max(slider, playersMax);
         const open = Math.max(0, Math.min(free, max - emp));
         const empColor = emp >= max - 1 ? "#7cc47c" : free <= 0 ? "#f2c744" : "#ea6b62";
         extraBars.push(segBar({
@@ -4725,6 +4661,16 @@
         if (Number.isFinite(mine.seenAt)) footer = `mine screen seen ${formatDuration((Date.now() - mine.seenAt) / 1e3)} ago`;
         if (!extraBars.length) footer += ` \xB7 workers bar needs: ${!sameCity ? "the screen of this city" : missing.join(", ")}`;
       } else if (lvlKnown) footer = "mine screen not seen at this level yet";
+      if (resKey) {
+        const key = `${(/(\d+)\s*:\s*(\d+)/.exec(city.cityIslandCoords || "") || []).slice(1).join(":")}`;
+        const prod = Object.values(tnt.data.storage.city || {}).filter((c) => c && c.isOwn !== false && (/(\d+)\s*:\s*(\d+)/.exec(c.cityIslandCoords || "") || []).slice(1).join(":") === key).map((c) => ({ c, f: resourceFacts(c, resKey) })).filter((x) => x.f.perHour !== null && (wood || x.f.produced));
+        if (prod.length) {
+          const grouped = groupProduction(prod.map(({ c, f }) => ({ name: c.name, perHour: f.perHour, per24h: f.per24h })));
+          const pc = (label, h, d) => chip({ label, value: `${fmt(h)}`, unit: `/h \xB7 ${fmt(d)}/24h` });
+          lines.push(grouped.rows.map((r) => pc(r.label, r.perHour, r.per24h)));
+          if (grouped.total) lines.push([pc("total", grouped.total.perHour, grouped.total.per24h)]);
+        }
+      }
       return {
         html: tip({
           title: `${names[resKey] || (wood ? "Saw mill" : "Luxury mine")} \xB7 ${lvlKnown ? `Lv ${level}` : "level ?"}`,
@@ -4777,21 +4723,6 @@
     // Bind a template tooltip to an element, filling in calculated values for resources/buildings
     bindTemplateTooltip($el, section, key, context = "header") {
       if (!$el || $el.length === 0) return;
-      if (section === "cityinfo") {
-        const html = tnt.tooltip.cityInfoTip($el);
-        if (html) tnt.tooltip.bindToElement($el, html, true);
-        return;
-      }
-      if (section === "resource" && context === "header" && ["population", "citizens", "militaryUnits", "navy"].includes(key)) {
-        const html = tnt.tooltip.groupTip(key);
-        if (html) tnt.tooltip.bindToElement($el, html, true);
-        return;
-      }
-      if (section === "mine" && context === "header") {
-        const html = tnt.tooltip.minesHeaderTip(key);
-        if (html) tnt.tooltip.bindToElement($el, html, true);
-        return;
-      }
       const replaceAll = (template3, replacements) => {
         let out = template3;
         Object.entries(replacements).forEach(([k, v]) => {
@@ -4809,11 +4740,6 @@
         const bodyText = tpl.body ? replaceAll(tpl.body, replacements) : "";
         return { title: titleText, body: bodyText };
       };
-      if (section === "resource" && context === "header" && RESOURCE_KEYS.includes(key)) {
-        const html = tnt.tooltip.productionTip(key);
-        if (html) tnt.tooltip.bindToElement($el, html, true);
-        return;
-      }
       if (section === "resource") {
         const $row = $el.closest("tr");
         const cityId = $el.data("city-id") || ($row.length ? $row.data("city-id") : null);
@@ -4949,9 +4875,9 @@
         const $container = $(this);
         const section = $container.data("tooltip-section") || ($container.data("resource") ? "resource" : $container.data("building-type") ? "building" : null);
         const context = $container.data("tooltip-context") || "header";
-        const key = $container.data("resource") || $container.data("building-type") || $container.data("mine") || $container.data("cityinfo");
+        const key = $container.data("resource") || $container.data("building-type") || $container.data("mine");
         if (!section || !key) return;
-        const isCell = section === "resource" || section === "mine" || section === "cityinfo";
+        const isCell = section === "resource" || section === "mine";
         if (isCell) $container.find("img").css("pointer-events", "none");
         const $bindTargets = isCell ? $container : $container.add($container.find("a, img"));
         tnt.tooltip.bindTemplateTooltip($bindTargets, section, key, context);
@@ -4973,382 +4899,6 @@
       }
     }
   };
-
-  // src/shared/cityFacts.js
-  function warehouseSafe(city) {
-    const list = city?.buildings?.warehouse;
-    if (!Array.isArray(list) || !list.length) return null;
-    return 100 + 480 * list.reduce((a, b) => a + (Number(b.level) || 0), 0);
-  }
-  function wineOutlook(city, now = Date.now()) {
-    const f = resourceFacts(city, "wine", now);
-    if (!Number.isFinite(f.wineSpending) || f.wineSpending <= 0) return null;
-    const prod = f.produced ? f.perHour : 0;
-    const net = prod - f.wineSpending;
-    const stock = f.estimate !== null ? f.estimate : f.stock;
-    return { net, stock, hoursLeft: net < 0 && Number.isFinite(stock) ? Math.max(0, stock / -net) : null };
-  }
-
-  // src/modules/tooltip/cellTips.js
-  var RES_INDEX = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
-  var RES_NAME = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal Glass", sulfur: "Sulfur" };
-  var GREEN = "#7cc47c";
-  var RED = "#ea6b62";
-  var YELLOW = "#f2c744";
-  var BLUE = "#8fb8e0";
-  var GREY = "rgba(120,120,120,.35)";
-  var bold = (t, col) => `<b style="color:${col || "#000"} !important;">${t}</b>`;
-  var ic = (i) => tnt.dataCollector.getIcon(i);
-  var mute = (t) => `<span style="font-size:10px;color:${TIP_COLORS.mute};">${t}</span>`;
-  var ownCities2 = () => Object.entries(tnt.data.storage.city || {}).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => ({ id, c }));
-  var color = (i, n) => `hsl(${Math.round(i * 360 / n + 200) % 360},55%,68%)`;
-  var kindColor = (k) => k === "bad" ? TIP_COLORS.red : k === "good" ? TIP_COLORS.green : k === "est" ? TIP_COLORS.amber : void 0;
-  function spriteIcon(u, h = 20) {
-    if (!u?.sprite) return `<span style="display:inline-block;width:${h}px;"></span>`;
-    const s = h / u.sprite.h, w = Math.round(u.sprite.w * s);
-    return `<span title="${u.name}" style="display:inline-block;width:${w}px;height:${h}px;overflow:hidden;vertical-align:middle;margin-right:5px;"><span style="display:block;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;transform:scale(${s});transform-origin:0 0;"></span></span>`;
-  }
-  var ageFooter = (city) => Number.isFinite(city?.lastUpdate) ? `seen ${formatDuration((Date.now() - city.lastUpdate) / 1e3)} ago` : "";
-  function townIncome(cityId) {
-    const isl = tnt.dataCollector.islandOfCity(cityId);
-    const seen = ["wood", "tradegood"].map((k) => isl?.mines?.[k]?.towns?.[cityId]).filter((t) => t && Number.isFinite(t.income)).sort((a, b) => b.seenAt - a.seenAt)[0];
-    return seen ? seen.income : null;
-  }
-  var incomeChip = (v) => v === null ? null : chip({ label: "town income", value: `${v >= 0 ? "+" : "-"}${fmt(Math.abs(Math.round(v)))}`, unit: "/h", kind: v >= 0 ? "good" : "bad" });
-  function mineWorkers(cityId) {
-    const isl = tnt.dataCollector.islandOfCity(cityId);
-    const one = (kind, level) => {
-      const m = isl?.mines?.[kind];
-      if (!m || m.level !== level) return null;
-      const w = m.towns?.[cityId]?.workers;
-      return Number.isFinite(w) ? { workers: Math.round(w), max: tnt.tooltip.mineMax(m) } : null;
-    };
-    return { isl, wood: one("wood", isl?.woodLevel), lux: one("tradegood", isl?.tradegoodLevel) };
-  }
-  Object.assign(tnt.tooltip, {
-    // City name cell: what is about to happen in this town, soonest first.
-    cityTip(cityId) {
-      const city = tnt.data.storage.city?.[cityId];
-      if (!city) return null;
-      const now = Date.now();
-      let bar2 = null;
-      const types = Object.entries(city.buildings || {});
-      const up = types.flatMap(([type, arr]) => (arr || []).filter((b) => b.underConstruction).map((b) => ({ type, b }))).find(Boolean);
-      if (up && Number.isFinite(city.constructionEnd) && city.constructionEnd > now) {
-        const name = TNT_BUILDING_DEFINITIONS.find((d) => d.key === up.type)?.name || up.type;
-        bar2 = { pct: 100, kind: "info", label: `Building ${name} \u2192 ${(up.b.level || 0) + 1}`, right: formatDuration((city.constructionEnd - now) / 1e3) };
-      }
-      const events = [];
-      RESOURCE_KEYS.forEach((key) => {
-        const f = resourceFacts(city, key);
-        if (f.secondsToFull !== null) {
-          const kind = f.secondsToFull <= 0 || f.secondsToFull < 6 * 3600 ? "bad" : f.secondsToFull < 48 * 3600 ? "est" : null;
-          events.push({ sec: f.secondsToFull, label: `${ic(RES_INDEX[key])} warehouse full`, kind });
-        }
-      });
-      const w = wineOutlook(city);
-      if (w && w.net < 0 && w.hoursLeft !== null) events.push({ sec: w.hoursLeft * 3600, label: `${ic(1)} runs out`, kind: w.hoursLeft < 24 ? "bad" : "est" });
-      events.sort((a, b) => a.sec - b.sec);
-      const shown = events.filter((e) => e.sec < 14 * 86400).slice(0, 5);
-      const tbl = shown.length ? tnt.tooltip.legendTable(["Next", "In"], shown.map((e) => ({ sw: null, cells: [e.label, bold(e.sec <= 0 ? "now" : `~${formatDuration(e.sec)}`, kindColor(e.kind) || TIP_COLORS.mute)] }))) : "";
-      const isl = tnt.dataCollector.islandOfCity(cityId);
-      const place = [isl?.name, city.cityIslandCoords ? city.cityIslandCoords.trim() : ""].filter(Boolean).join(" ");
-      const tg = city.producedTradegood >= 1 && city.producedTradegood <= 4 ? ic(city.producedTradegood) : "";
-      return tip({
-        minWidth: 260,
-        title: city.name || `City ${cityId}`,
-        tag: Number.isFinite(city.cityLvl) ? `Town Hall ${city.cityLvl}` : "",
-        bar: bar2,
-        notes: [`${place}${tg ? ` \xB7 ${tg}` : ""}`],
-        chipLines: [[tbl]],
-        footer: [!bar2 && !shown.length ? "nothing pending" : "", ageFooter(city)].filter(Boolean).join(" \xB7 ")
-      });
-    },
-    // Population cell: where the inhabitants are (mine workers, free citizens, the rest) and the town income.
-    populationTip(cityId) {
-      const city = tnt.data.storage.city?.[cityId];
-      if (!city || !Number.isFinite(Number(city.population))) return null;
-      const pop = Math.round(Number(city.population));
-      const free = Number.isFinite(Number(city.citizens)) ? Math.floor(Number(city.citizens)) : 0;
-      const { isl, wood, lux } = mineWorkers(cityId);
-      const ww = wood ? wood.workers : 0, lw = lux ? lux.workers : 0;
-      const other = Math.max(0, pop - ww - lw - free);
-      const share = (n) => `${pop ? Math.round(n / pop * 100) : 0}%`;
-      const luxIdx = isl && isl.tradegoodType >= 1 && isl.tradegoodType <= 4 ? isl.tradegoodType : null;
-      const rows = [
-        { sw: null, cells: [`${ic(0)} mine`, bold(fmt(ww)), share(ww)] },
-        ...luxIdx ? [{ sw: null, cells: [`${ic(luxIdx)} mine`, bold(fmt(lw)), share(lw)] }] : [],
-        { sw: null, cells: ["Free citizens", bold(fmt(free)), share(free)] },
-        { sw: null, cells: ["Other (not split)", bold(fmt(other)), share(other)] }
-      ];
-      const segs = [{ n: ww, color: GREEN, title: `wood mine ${fmt(ww)}` }, { n: lw, color: BLUE, title: `luxury mine ${fmt(lw)}` }, { n: free, color: YELLOW, title: `free ${fmt(free)}` }, { n: other, color: GREY, title: `other ${fmt(other)}` }];
-      return tip({
-        minWidth: 270,
-        title: `Population \xB7 ${city.name || cityId}`,
-        tag: fmt(pop),
-        extraBars: [segBar({ segs, label: `${fmt(ww + lw)} mines \xB7 ${fmt(free)} free \xB7 ${fmt(other)} other` })],
-        chipLines: [[tnt.tooltip.legendTable(["", "Citizens", "Share"], rows)], [incomeChip(townIncome(cityId))]],
-        notes: [!wood && !lux ? "Mine workers show after the mine screen was seen once." : "Other: scientists, priests and whoever the game does not split out."],
-        footer: ageFooter(city)
-      });
-    },
-    // Citizens cell: free citizens against the inhabitants, open places of the mines.
-    citizensTip(cityId) {
-      const city = tnt.data.storage.city?.[cityId];
-      if (!city || !Number.isFinite(Number(city.citizens))) return null;
-      const pop = Math.round(Number(city.population)) || 0, free = Math.floor(Number(city.citizens));
-      const { isl, wood, lux } = mineWorkers(cityId);
-      const luxIdx = isl && isl.tradegoodType >= 1 && isl.tradegoodType <= 4 ? isl.tradegoodType : null;
-      const rows = [];
-      let open = 0;
-      [[wood, 0], [lux, luxIdx]].forEach(([m, idx]) => {
-        if (!m || idx === null) return;
-        const o = Math.max(0, m.max - m.workers);
-        open += o;
-        rows.push({ sw: null, cells: [`${ic(idx)} mine`, `${bold(fmt(m.workers))} / ${fmt(m.max)}`, bold(fmt(o), o > 0 ? TIP_COLORS.green : void 0)] });
-      });
-      return tip({
-        minWidth: 270,
-        title: `Free citizens \xB7 ${city.name || cityId}`,
-        tag: fmt(free),
-        bar: pop ? { pct: free / pop * 100, kind: "info", label: `${fmt(free)} of ${fmt(pop)}`, right: `${Math.round(free / pop * 100)}%` } : null,
-        chipLines: [rows.length ? [tnt.tooltip.legendTable(["Mine", "Workers", "Open"], rows)] : [], [rows.length ? chip({ label: "could fill", value: fmt(Math.min(free, open)), kind: Math.min(free, open) > 0 ? "good" : void 0 }) : null, incomeChip(townIncome(cityId))]],
-        notes: [rows.length ? "" : "Mine places show after the mine screen was seen once."],
-        footer: ageFooter(city)
-      });
-    },
-    // Army / navy cell: the units of this town, the game's own tile in front of each.
-    militaryTip(cityId, kind) {
-      const city = tnt.data.storage.city?.[cityId];
-      if (!city) return null;
-      const navy = kind === "navy";
-      const defs = navy ? TNT_FLEET_UNITS : TNT_ARMY_UNITS;
-      const counts = (navy ? city.fleet : city.army) || {};
-      const rows = defs.map((u) => ({ u, n: parseInt(counts[u.code]) || 0 })).filter((r) => r.n > 0).sort((a, b) => b.n - a.n);
-      const total = rows.reduce((a, r) => a + r.n, 0) || (navy ? city.navy : city.militaryUnits);
-      const name = navy ? "Navy" : "Army";
-      if (!rows.length) return tip({ title: `${name} \xB7 ${city.name || cityId}`, tag: Number.isFinite(total) ? fmt(total) : "", notes: [Number.isFinite(total) ? "Units by type show after the troops view was seen." : "Troops not seen in this town yet."] });
-      const segs = rows.map((r, i) => ({ n: r.n, color: color(i, rows.length), title: `${r.u.name} ${fmt(r.n)}` }));
-      const tbl = tnt.tooltip.legendTable(["", "Count", "Share"], rows.map((r) => ({ sw: null, cells: [`${spriteIcon(r.u)}${r.u.name}`, bold(fmt(r.n)), `${Math.round(r.n / total * 100)}%`] })));
-      return tip({ minWidth: 240, title: `${name} \xB7 ${city.name || cityId}`, tag: fmt(total), extraBars: [segBar({ segs, label: `${rows.length} types`, right: fmt(total) })], chipLines: [[tbl]] });
-    },
-    // Header icons Population / Citizens / Military / Navy: all own towns, one bar split per town and a table.
-    groupTip(key) {
-      const def = {
-        population: { title: "Population", val: (c) => Math.round(Number(c.population)), cols: ["Pop", "Free", "Free %"], extra: (c, v) => {
-          const f = Math.floor(Number(c.citizens));
-          return [bold(fmt(v)), fmt(f), `${v ? Math.round(f / v * 100) : 0}%`];
-        } },
-        citizens: { title: "Free citizens", val: (c) => Math.floor(Number(c.citizens)), cols: ["Free", "Pop", "Free %"], extra: (c, v) => {
-          const p = Math.round(Number(c.population));
-          return [bold(fmt(v)), fmt(p), `${p ? Math.round(v / p * 100) : 0}%`];
-        } },
-        militaryUnits: { title: "Army", val: (c) => c.militaryUnits, cols: ["Units"], extra: (c, v) => [bold(fmt(v))] },
-        navy: { title: "Navy", val: (c) => c.navy, cols: ["Ships"], extra: (c, v) => [bold(fmt(v))] }
-      }[key];
-      if (!def) return null;
-      const rows = ownCities2().map(({ c }) => ({ c, v: def.val(c) })).filter((r) => Number.isFinite(r.v)).sort((a, b) => b.v - a.v);
-      if (!rows.length) return tip({ title: `${def.title} - nothing seen yet` });
-      const total = rows.reduce((a, r) => a + r.v, 0);
-      const segs = rows.map((r, i) => ({ n: r.v, color: color(i, rows.length), title: `${r.c.name}: ${fmt(r.v)}` }));
-      const sum = (f) => rows.reduce((a, r) => a + f(r.c), 0);
-      const tot = key === "population" ? [bold(fmt(total)), fmt(sum((c) => Math.floor(Number(c.citizens)) || 0)), ""] : key === "citizens" ? [bold(fmt(total)), fmt(sum((c) => Math.round(Number(c.population)) || 0)), ""] : [bold(fmt(total))];
-      const tbl = tnt.tooltip.legendTable(["City", ...def.cols], [
-        ...rows.map((r, i) => ({ sw: color(i, rows.length), cells: [r.c.name || "?", ...def.extra(r.c, r.v)] })),
-        { sw: "transparent", total: true, cells: [bold("Total"), ...tot] }
-      ]);
-      const oldest = Math.max(...rows.map((r) => Number.isFinite(r.c.lastUpdate) ? (Date.now() - r.c.lastUpdate) / 1e3 : 0));
-      return tip({ minWidth: 300, title: `${def.title} - ${rows.length} ${rows.length === 1 ? "city" : "cities"}`, tag: bold(fmt(total)), extraBars: [segBar({ segs })], chipLines: [[tbl]], footer: oldest ? `oldest reading ${formatDuration(oldest)} ago` : "" });
-    },
-    // Total row cell of a resource: where the stock is, and how much of it a pillager could take.
-    totalTip(key) {
-      const rows = ownCities2().map(({ c }) => ({ c, v: Number.isFinite(c[key]) ? c[key] : null })).filter((r) => r.v !== null).sort((a, b) => b.v - a.v);
-      if (!rows.length) return null;
-      const total = rows.reduce((a, r) => a + r.v, 0);
-      const segs = rows.map((r, i) => ({ n: r.v, color: color(i, rows.length), title: `${r.c.name}: ${fmt(r.v)}` }));
-      let looted = 0, known = false;
-      const lines = rows.map((r, i) => {
-        const cap = r.c.capacity?.[key], safe = warehouseSafe(r.c);
-        const loot = safe === null ? null : Math.max(0, r.v - safe);
-        if (loot !== null) {
-          known = true;
-          looted += loot;
-        }
-        return { sw: color(i, rows.length), cells: [r.c.name || "?", bold(fmt(r.v)), Number.isFinite(cap) && cap ? `${Math.round(r.v / cap * 100)}%` : "-", loot === null ? mute("?") : bold(fmt(loot), loot > 0 ? TIP_COLORS.red : void 0)] };
-      });
-      lines.push({ sw: "transparent", total: true, cells: [bold("Total"), bold(fmt(total)), "", known ? bold(fmt(looted), looted > 0 ? TIP_COLORS.red : void 0) : ""] });
-      const oldest = Math.max(...rows.map((r) => Number.isFinite(r.c.lastUpdate) ? (Date.now() - r.c.lastUpdate) / 1e3 : 0));
-      return tip({ minWidth: 320, title: `${RES_NAME[key]} - total stock`, tag: bold(fmt(total)), extraBars: [segBar({ segs })], chipLines: [[tnt.tooltip.legendTable(["City", "Stock", "Full", "Lootable"], lines)]], footer: oldest ? `oldest reading ${formatDuration(oldest)} ago` : "" });
-    },
-    // Total row label: the player's gold (the header gives the whole player only; per town gold is not collected yet).
-    financesTip() {
-      const f = tnt.ikariam.get.player.finances();
-      if (!f || !Number.isFinite(f.income)) return tip({ title: "Finances", notes: ["Not seen yet."] });
-      const income = f.income, upkeep = Math.abs(f.upkeep || 0), sci = Math.abs(f.scientistsUpkeep || 0), costs = upkeep + sci, net = income - costs;
-      const pct2 = income > 0 ? Math.round(costs / income * 100) : 100;
-      const sg = (v) => `${v < 0 ? "-" : "+"}${fmt(Math.abs(Math.round(v)))}`;
-      const nc = net < 0 ? TIP_COLORS.red : TIP_COLORS.green;
-      const row = (label, v, col) => ({ sw: null, cells: [label, bold(sg(v), col), sg(v * 24)] });
-      const tbl = tnt.tooltip.legendTable(["", "/h", "/24h"], [
-        row("Income", income, TIP_COLORS.green),
-        row("Upkeep", -upkeep, upkeep ? TIP_COLORS.red : void 0),
-        row("Scientists' upkeep", -sci, sci ? TIP_COLORS.red : void 0),
-        { sw: null, total: true, cells: [bold("Net"), bold(sg(net), nc), bold(sg(net * 24), nc)] }
-      ]);
-      return tip({
-        minWidth: 280,
-        title: "Finances",
-        tag: bold(Number.isFinite(f.gold) ? fmt(Math.round(f.gold)) : "", ""),
-        bar: { pct: Math.min(100, pct2), kind: pct2 >= 100 ? "bad" : pct2 >= 85 ? "warn" : "ok", label: `Costs take ${pct2}% of income`, right: `Net ${sg(net)}/h` },
-        lowerBars: costs ? [segBar({ segs: [{ n: upkeep, color: RED, title: `upkeep ${fmt(upkeep)}` }, { n: sci, color: YELLOW, title: `scientists ${fmt(sci)}` }], label: `Upkeep ${fmt(upkeep)}`, right: `Scientists ${fmt(sci)}` })] : [],
-        chipLines: [[tbl], [Number.isFinite(f.ambrosia) ? chip({ label: "ambrosia", value: fmt(f.ambrosia) }) : null, Number.isFinite(f.gold) ? chip({ label: "gold in 24h", value: `~${fmt(Math.round(f.gold + net * 24))}`, kind: "est" }) : null]],
-        notes: ["Whole player, per hour (unit assumed). Per town gold is not collected yet."]
-      });
-    },
-    // Extras of the resource cell tooltip (called from resourceTip): { lowerBars, chipLines }.
-    resourceExtras(city, key, f) {
-      const lowerBars = [], chipLines = [];
-      const safe = warehouseSafe(city);
-      if (safe !== null && f.stock !== null) {
-        const s = Math.min(f.stock, safe), loot = Math.max(0, f.stock - safe);
-        lowerBars.push(segBar({ segs: [{ n: s, color: GREEN, title: `safe ${fmt(s)}` }, { n: loot, color: RED, title: `lootable ${fmt(loot)}` }], label: `Safe ${fmt(safe)}`, right: `Lootable ${fmt(loot)}` }));
-      }
-      if (key === "wine") {
-        const w = wineOutlook(city);
-        if (w && w.net < 0 && w.hoursLeft !== null) {
-          const c = [chip({ label: "runs out in", value: `~${formatDuration(w.hoursLeft * 3600)}`, kind: w.hoursLeft < 24 ? "bad" : "est" })];
-          const short = Math.ceil(-w.net * 24 - w.stock);
-          if (short > 0) c.push(chip({ label: "short for 24h", value: fmt(short), kind: "bad" }));
-          chipLines.push(c);
-        }
-      } else if (!f.produced && f.perHour !== null) {
-        const prod = ownCities2().map(({ c }) => ({ c, f: resourceFacts(c, key) })).filter((x) => x.f.produced).sort((a, b) => (b.f.stock || 0) - (a.f.stock || 0));
-        if (prod.length) chipLines.push([tnt.tooltip.legendTable(["Produced in", "Stock", "/h"], prod.slice(0, 5).map((x) => ({ sw: null, cells: [x.c.name || "?", bold(fmt(x.f.stock ?? 0)), bold(`+${fmt(x.f.perHour)}`)] })))]);
-      }
-      return { lowerBars, chipLines };
-    },
-    // Header icons of the Mines group: every mine of the player, one row per island (towns on one island share the mines), so the
-    // mines compare at a glance. Columns: level (arrow while an upgrade runs), own workers, pool for the next level, bonus, own production.
-    // The bar splits the own production per island. Mine screens not seen yet show "?" / "-".
-    minesHeaderTip(which) {
-      const wood = which === "wood";
-      const groups = /* @__PURE__ */ new Map();
-      ownCities2().forEach(({ id, c }) => {
-        const m = /(\d+)\s*:\s*(\d+)/.exec(c.cityIslandCoords || "");
-        const isl = tnt.dataCollector.islandOfCity(id);
-        if (!m || !isl) return;
-        const k = `${m[1]}:${m[2]}`;
-        if (!groups.has(k)) groups.set(k, { k, isl, towns: [] });
-        groups.get(k).towns.push({ id, c });
-      });
-      const now = Date.now();
-      const rows = [...groups.values()].map(({ k, isl, towns }) => {
-        const resKey = wood ? "wood" : TRADEGOOD_KEYS[isl.tradegoodType];
-        const level = wood ? isl.woodLevel : isl.tradegoodLevel, end = wood ? isl.woodUpgradeEnd : isl.tradegoodUpgradeEnd;
-        const endMs = Number.isFinite(end) && end > 0 ? end > 1e12 ? end : end * 1e3 : 0;
-        const mine = isl.mines?.[wood ? "wood" : "tradegood"];
-        const cur = mine && Number.isFinite(level) && mine.level === level ? mine : null;
-        const workers = cur ? towns.reduce((a, t) => a + (Number.isFinite(cur.towns?.[t.id]?.workers) ? Math.round(cur.towns[t.id].workers) : 0), 0) : null;
-        const known = cur ? towns.filter((t) => Number.isFinite(cur.towns?.[t.id]?.workers)).length : 0;
-        const pool = cur && cur.required > 0 ? Math.min(100, Math.round((Number.isFinite(cur.available) ? cur.available : 0) / cur.required * 100)) : null;
-        const bonus = cur && Number.isFinite(cur.ratio) ? Math.round((cur.ratio - 1) * 1e4) / 100 : null;
-        const perHour = resKey ? towns.reduce((a, t) => {
-          const f = resourceFacts(t.c, resKey);
-          return a + (f.produced && Number.isFinite(f.perHour) ? f.perHour : 0);
-        }, 0) : 0;
-        return { k, isl, towns, resKey, level, upg: endMs > now ? endMs : 0, workers, known, pool, bonus, perHour };
-      }).sort((a, b) => b.perHour - a.perHour || (b.level || 0) - (a.level || 0));
-      const title = wood ? "Saw mills" : "Luxury mines";
-      if (!rows.length) return tip({ title: `${title} - nothing seen yet`, notes: ["Visit the island view of your towns first."] });
-      const totalH = rows.reduce((a, r) => a + r.perHour, 0);
-      const sw = (i) => color(i, rows.length);
-      const u = (t) => mute(t);
-      const tableRows = rows.map((r, i) => ({ sw: sw(i), cells: [
-        `${wood ? "" : r.resKey ? ic(RES_INDEX[r.resKey]) + " " : ""}${r.isl.name || "?"} ${u(`[${r.k}] x${r.towns.length}`)}`,
-        Number.isFinite(r.level) ? bold(`${r.level}${r.upg ? bold(` \u25B8${r.level + 1}`, TIP_COLORS.blue) : ""}`) : u("?"),
-        r.workers === null ? u("-") : bold(fmt(r.workers)) + (r.known < r.towns.length ? u("+") : ""),
-        r.pool === null ? u("-") : bold(`${r.pool}%`, r.pool >= 100 ? TIP_COLORS.green : void 0),
-        r.bonus === null ? u("-") : bold(`+${r.bonus}%`),
-        r.perHour > 0 ? bold(`+${fmt(r.perHour)}`) : u("0")
-      ] }));
-      tableRows.push({ sw: "transparent", total: true, cells: [bold("Total"), "", "", "", "", bold(`+${fmt(totalH)}`)] });
-      const tbl = tnt.tooltip.legendTable(["Island", "Lv", "Workers", "Next lvl", "Bonus", "/h"], tableRows);
-      const segs = rows.filter((r) => r.perHour > 0).map((r) => ({ n: r.perHour, color: sw(rows.indexOf(r)), title: `${r.isl.name}: ${fmt(r.perHour)}/h` }));
-      const notes = ["Workers: your workers on the island (+ = some town not seen yet). Next lvl: share of the building material donated. Bonus: production bonus of the mine. /h: your own production there."];
-      const oldest = Math.max(0, ...rows.map((r) => r.isl.mines?.[wood ? "wood" : "tradegood"]?.seenAt ? (now - r.isl.mines[wood ? "wood" : "tradegood"].seenAt) / 1e3 : 0));
-      return tip({ minWidth: 420, title: `${title} - ${rows.length} ${rows.length === 1 ? "island" : "islands"}`, tag: bold(`+${fmt(totalH)}/h`), extraBars: segs.length ? [segBar({ segs, label: "Own production per island", right: `+${fmt(totalH)}/h` })] : [], chipLines: [[tbl]], notes, footer: oldest ? `oldest mine screen ${formatDuration(oldest)} ago` : "" });
-    },
-    // Town Hall header icon: the empire's money and the towns side by side (level, inhabitants, free citizens, town income).
-    // Everything is stored data: player finances from the header, town level/population/citizens from each town's last reading, town income from the mine screen.
-    townHallHeaderTip() {
-      const f = tnt.ikariam.get.player.finances();
-      const rows = ownCities2().map(({ id, c }) => {
-        const th = c.buildings?.townHall;
-        const lvl = Array.isArray(th) && th.length ? th.reduce((a, b) => a + (parseInt(b.level) || 0), 0) : Number(c.cityLvl) || null;
-        const pop = Number.isFinite(Number(c.population)) ? Math.round(Number(c.population)) : null;
-        const free = Number.isFinite(Number(c.citizens)) ? Math.floor(Number(c.citizens)) : null;
-        const up = Array.isArray(th) && th.some((b) => b.underConstruction);
-        return { id, c, lvl, up, pop, free, inc: townIncome(id) };
-      }).sort((a, b) => (b.pop ?? -1) - (a.pop ?? -1));
-      if (!rows.length && (!f || !Number.isFinite(f.income))) return tip({ title: "Town Hall", notes: ["Nothing seen yet."] });
-      const sg = (v) => `${v < 0 ? "-" : "+"}${fmt(Math.abs(Math.round(v)))}`;
-      const sum = (k) => rows.reduce((a, r) => a + (Number.isFinite(r[k]) ? r[k] : 0), 0);
-      const known = (k) => rows.some((r) => Number.isFinite(r[k]));
-      const incKnown = known("inc"), incSum = sum("inc");
-      const tbl = rows.length ? tnt.tooltip.legendTable(["City", "Lvl", "Pop", "Free", "Income /h"], [
-        ...rows.map((r, i) => ({ sw: color(i, rows.length), cells: [r.c.name || "?", r.lvl === null ? mute("?") : bold(`${r.lvl}${r.up ? " \u2191" : ""}`, r.up ? TIP_COLORS.blue : void 0), r.pop === null ? mute("?") : fmt(r.pop), r.free === null ? mute("?") : fmt(r.free), r.inc === null ? mute("?") : bold(sg(r.inc), r.inc < 0 ? TIP_COLORS.red : TIP_COLORS.green)] })),
-        { sw: "transparent", total: true, cells: [bold("Total"), "", bold(fmt(sum("pop"))), fmt(sum("free")), incKnown ? bold(sg(incSum), incSum < 0 ? TIP_COLORS.red : TIP_COLORS.green) : ""] }
-      ]) : "";
-      const segs = rows.filter((r) => r.pop > 0).map((r, i) => ({ n: r.pop, color: color(i, rows.length), title: `${r.c.name}: ${fmt(r.pop)}` }));
-      let money = {};
-      if (f && Number.isFinite(f.income)) {
-        const upkeep = Math.abs(f.upkeep || 0), sci = Math.abs(f.scientistsUpkeep || 0), costs = upkeep + sci, net = f.income - costs;
-        const pct2 = f.income > 0 ? Math.round(costs / f.income * 100) : 100;
-        money = {
-          tag: bold(Number.isFinite(f.gold) ? `${fmt(Math.round(f.gold))} gold` : ""),
-          bar: { pct: Math.min(100, pct2), kind: pct2 >= 100 ? "bad" : pct2 >= 85 ? "warn" : "ok", label: `Costs take ${pct2}% of income`, right: `Net ${sg(net)}/h` },
-          chips: [chip({ label: "income", value: sg(f.income), unit: "/h", kind: "good" }), chip({ label: "upkeep", value: sg(-upkeep), unit: "/h", kind: upkeep ? "bad" : void 0 }), chip({ label: "scientists", value: sg(-sci), unit: "/h", kind: sci ? "bad" : void 0 }), chip({ label: "net", value: sg(net), unit: "/h", kind: net < 0 ? "bad" : "good" })],
-          chips2: [Number.isFinite(f.gold) ? chip({ label: "gold in 24h", value: `~${fmt(Math.round(f.gold + net * 24))}`, kind: "est" }) : null, Number.isFinite(f.ambrosia) ? chip({ label: "ambrosia", value: fmt(f.ambrosia) }) : null]
-        };
-      }
-      const tr = tnt.ikariam.get.military.transporters();
-      const oldest = Math.max(0, ...rows.map((r) => Number.isFinite(r.c.lastUpdate) ? (Date.now() - r.c.lastUpdate) / 1e3 : 0));
-      return tip({
-        minWidth: 340,
-        title: `Town Hall - ${rows.length} ${rows.length === 1 ? "city" : "cities"}`,
-        tag: money.tag,
-        bar: money.bar,
-        extraBars: segs.length ? [segBar({ segs, label: `${fmt(sum("pop"))} inhabitants`, right: `${fmt(sum("free"))} free` })] : [],
-        chipLines: [money.chips || [], money.chips2 || [], [tbl], [tr && Number.isFinite(tr.max) ? chip({ label: "transporters free", value: `${fmt(tr.free)} / ${fmt(tr.max)}` }) : null]],
-        notes: ['Gold figures are for the whole player, per hour (unit assumed). Town income is what the mine screen showed last; "?" = not seen yet.'],
-        footer: oldest ? `oldest town reading ${formatDuration(oldest)} ago` : ""
-      });
-    },
-    // Dispatcher for the cells marked data-tooltip-section="cityinfo".
-    cityInfoTip($el) {
-      const what = $el.data("cityinfo"), cityId = $el.data("city-id") || $el.closest("tr").data("city-id");
-      switch (what) {
-        case "city":
-          return tnt.tooltip.cityTip(cityId);
-        case "population":
-          return tnt.tooltip.populationTip(cityId);
-        case "citizens":
-          return tnt.tooltip.citizensTip(cityId);
-        case "army":
-          return tnt.tooltip.militaryTip(cityId, "army");
-        case "navy":
-          return tnt.tooltip.militaryTip(cityId, "navy");
-        case "total":
-          return tnt.tooltip.totalTip($el.data("total-res"));
-        case "finances":
-          return tnt.tooltip.financesTip();
-        case "townHallHeader":
-          return tnt.tooltip.townHallHeaderTip();
-        default:
-          return null;
-      }
-    }
-  });
 
   // src/core/debug/debug.js
   (function() {

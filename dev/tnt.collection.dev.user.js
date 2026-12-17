@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.13
+// @version      3.1.1-dev.14
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3438,9 +3438,10 @@
       const hp = {};
       hp.cityInfo = seg(() => {
         html += '<th class="tnt_center tnt_bold" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
-        html += `<a href="#" onclick="ajaxHandlerCall('?view=buildingDetail&buildingId=0&helpId=1');return false;" title="Learn more about Town Hall...">`;
-        html += '<img class="tnt_resource_icon tnt_building_icon" title="Town Hall" src="/cdn/all/both/img/city/townhall_l.png">';
-        html += "</a></th>";
+        html += '<span class="tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="townHallHeader">';
+        html += `<a href="#" onclick="ajaxHandlerCall('?view=buildingDetail&buildingId=0&helpId=1');return false;">`;
+        html += '<img class="tnt_resource_icon tnt_building_icon" src="/cdn/all/both/img/city/townhall_l.png">';
+        html += "</a></span></th>";
         if (settings.showPopulation) {
           html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
           html += '<span class="tnt_tooltip_target" data-resource="population">' + tnt.dataCollector.getIcon("population") + "</span></th>";
@@ -5277,6 +5278,52 @@
       const oldest = Math.max(0, ...rows.map((r) => r.isl.mines?.[wood ? "wood" : "tradegood"]?.seenAt ? (now - r.isl.mines[wood ? "wood" : "tradegood"].seenAt) / 1e3 : 0));
       return tip({ minWidth: 420, title: `${title} - ${rows.length} ${rows.length === 1 ? "island" : "islands"}`, tag: bold(`+${fmt(totalH)}/h`), extraBars: segs.length ? [segBar({ segs, label: "Own production per island", right: `+${fmt(totalH)}/h` })] : [], chipLines: [[tbl]], notes, footer: oldest ? `oldest mine screen ${formatDuration(oldest)} ago` : "" });
     },
+    // Town Hall header icon: the empire's money and the towns side by side (level, inhabitants, free citizens, town income).
+    // Everything is stored data: player finances from the header, town level/population/citizens from each town's last reading, town income from the mine screen.
+    townHallHeaderTip() {
+      const f = tnt.ikariam.get.player.finances();
+      const rows = ownCities2().map(({ id, c }) => {
+        const th = c.buildings?.townHall;
+        const lvl = Array.isArray(th) && th.length ? th.reduce((a, b) => a + (parseInt(b.level) || 0), 0) : Number(c.cityLvl) || null;
+        const pop = Number.isFinite(Number(c.population)) ? Math.round(Number(c.population)) : null;
+        const free = Number.isFinite(Number(c.citizens)) ? Math.floor(Number(c.citizens)) : null;
+        const up = Array.isArray(th) && th.some((b) => b.underConstruction);
+        return { id, c, lvl, up, pop, free, inc: townIncome(id) };
+      }).sort((a, b) => (b.pop ?? -1) - (a.pop ?? -1));
+      if (!rows.length && (!f || !Number.isFinite(f.income))) return tip({ title: "Town Hall", notes: ["Nothing seen yet."] });
+      const sg = (v) => `${v < 0 ? "-" : "+"}${fmt(Math.abs(Math.round(v)))}`;
+      const sum = (k) => rows.reduce((a, r) => a + (Number.isFinite(r[k]) ? r[k] : 0), 0);
+      const known = (k) => rows.some((r) => Number.isFinite(r[k]));
+      const incKnown = known("inc"), incSum = sum("inc");
+      const tbl = rows.length ? tnt.tooltip.legendTable(["City", "Lvl", "Pop", "Free", "Income /h"], [
+        ...rows.map((r, i) => ({ sw: color(i, rows.length), cells: [r.c.name || "?", r.lvl === null ? mute("?") : bold(`${r.lvl}${r.up ? " \u2191" : ""}`, r.up ? TIP_COLORS.blue : void 0), r.pop === null ? mute("?") : fmt(r.pop), r.free === null ? mute("?") : fmt(r.free), r.inc === null ? mute("?") : bold(sg(r.inc), r.inc < 0 ? TIP_COLORS.red : TIP_COLORS.green)] })),
+        { sw: "transparent", total: true, cells: [bold("Total"), "", bold(fmt(sum("pop"))), fmt(sum("free")), incKnown ? bold(sg(incSum), incSum < 0 ? TIP_COLORS.red : TIP_COLORS.green) : ""] }
+      ]) : "";
+      const segs = rows.filter((r) => r.pop > 0).map((r, i) => ({ n: r.pop, color: color(i, rows.length), title: `${r.c.name}: ${fmt(r.pop)}` }));
+      let money = {};
+      if (f && Number.isFinite(f.income)) {
+        const upkeep = Math.abs(f.upkeep || 0), sci = Math.abs(f.scientistsUpkeep || 0), costs = upkeep + sci, net = f.income - costs;
+        const pct2 = f.income > 0 ? Math.round(costs / f.income * 100) : 100;
+        money = {
+          tag: bold(Number.isFinite(f.gold) ? `${fmt(Math.round(f.gold))} gold` : ""),
+          bar: { pct: Math.min(100, pct2), kind: pct2 >= 100 ? "bad" : pct2 >= 85 ? "warn" : "ok", label: `Costs take ${pct2}% of income`, right: `Net ${sg(net)}/h` },
+          chips: [chip({ label: "income", value: sg(f.income), unit: "/h", kind: "good" }), chip({ label: "upkeep", value: sg(-upkeep), unit: "/h", kind: upkeep ? "bad" : void 0 }), chip({ label: "scientists", value: sg(-sci), unit: "/h", kind: sci ? "bad" : void 0 }), chip({ label: "net", value: sg(net), unit: "/h", kind: net < 0 ? "bad" : "good" })],
+          chips2: [Number.isFinite(f.gold) ? chip({ label: "gold in 24h", value: `~${fmt(Math.round(f.gold + net * 24))}`, kind: "est" }) : null, Number.isFinite(f.ambrosia) ? chip({ label: "ambrosia", value: fmt(f.ambrosia) }) : null]
+        };
+      }
+      const tr = tnt.ikariam.get.military.transporters();
+      const oldest = Math.max(0, ...rows.map((r) => Number.isFinite(r.c.lastUpdate) ? (Date.now() - r.c.lastUpdate) / 1e3 : 0));
+      return tip({
+        minWidth: 340,
+        title: `Town Hall - ${rows.length} ${rows.length === 1 ? "city" : "cities"}`,
+        tag: money.tag,
+        bar: money.bar,
+        extraBars: segs.length ? [segBar({ segs, label: `${fmt(sum("pop"))} inhabitants`, right: `${fmt(sum("free"))} free` })] : [],
+        chipLines: [money.chips || [], money.chips2 || [], [tbl], [tr && Number.isFinite(tr.max) ? chip({ label: "transporters free", value: `${fmt(tr.free)} / ${fmt(tr.max)}` }) : null]],
+        notes: ['Gold figures are for the whole player, per hour (unit assumed). Town income is what the mine screen showed last; "?" = not seen yet.'],
+        footer: oldest ? `oldest town reading ${formatDuration(oldest)} ago` : ""
+      });
+    },
     // Dispatcher for the cells marked data-tooltip-section="cityinfo".
     cityInfoTip($el) {
       const what = $el.data("cityinfo"), cityId = $el.data("city-id") || $el.closest("tr").data("city-id");
@@ -5295,6 +5342,8 @@
           return tnt.tooltip.totalTip($el.data("total-res"));
         case "finances":
           return tnt.tooltip.financesTip();
+        case "townHallHeader":
+          return tnt.tooltip.townHallHeaderTip();
         default:
           return null;
       }
