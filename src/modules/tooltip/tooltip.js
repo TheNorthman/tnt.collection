@@ -199,7 +199,7 @@ tnt.tooltip = {
         if (cur && mine.required !== null && mine.required !== undefined && mine.required > 0) {
             const have = Number.isFinite(mine.available) ? mine.available : 0;
             const pct = Math.min(100, Math.round(have / mine.required * 100));
-            barSpec = { pct, kind: 'info', label: `Pool for next level ${pct}%`, right: `${fmt(have)} / ${fmt(mine.required)}` };
+            barSpec = { pct, kind: 'info', label: `Next lvl ${pct}%`, right: `${fmt(have)} / ${fmt(mine.required)}` };
         }
         const extraBars = [], lowerBars = [];
         // The mine's maximum belongs to the mine (shared by every town on the island). Workers and free citizens belong to this town:

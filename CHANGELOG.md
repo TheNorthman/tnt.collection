@@ -9,6 +9,7 @@
 - Town income per town is kept with the mine screen record.
 
 ### Changed
+- Mine tooltip pool bar label shortened to "Next lvl #%" so there is room for the figures.
 - Tooltip bars (pool for next level, storage, construction, population) use light fills so the black text in the bar is readable; the dark blue is now a light blue.
 - Own production per town (per hour and per 24 h) moved from the mine tooltip to a new tooltip on the resource icons in the table header, with one bar split per town and a legend.
 - Tooltips now prefer to sit above the cursor and go below only when there is no room above; the side is kept while the mouse moves so the tip no longer jumps (src/shared/tipPosition.js).

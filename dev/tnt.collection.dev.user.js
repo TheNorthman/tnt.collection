@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.10
+// @version      3.1.1-dev.11
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4677,7 +4677,7 @@
       if (cur && mine.required !== null && mine.required !== void 0 && mine.required > 0) {
         const have = Number.isFinite(mine.available) ? mine.available : 0;
         const pct2 = Math.min(100, Math.round(have / mine.required * 100));
-        barSpec = { pct: pct2, kind: "info", label: `Pool for next level ${pct2}%`, right: `${fmt(have)} / ${fmt(mine.required)}` };
+        barSpec = { pct: pct2, kind: "info", label: `Next lvl ${pct2}%`, right: `${fmt(have)} / ${fmt(mine.required)}` };
       }
       const extraBars = [], lowerBars = [];
       const ownRow = cur ? (mine.players || []).find((p) => p.own && p.town === city.name && Number.isFinite(p.workers)) : null;
