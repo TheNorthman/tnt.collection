@@ -23,6 +23,14 @@ tnt.ui.openOptions = function (tabIndex = 0) {
             $('#tntOptionsView table.table01 tr').not(':even').addClass('alt');
             // The game puts its premium banner into every window; hide it here too
             const hideBanner = () => { hidePremiumBanners(document); tnt.ikariam.do.window.refit(); };
+            // The corner badge hangs out of the content box: let the game's wrappers show it (they clip by default)
+            const unclip = () => {
+                let el = document.getElementById('tntOptionsView');
+                for (let i = 0; el && i < 6 && el !== document.body; i++, el = el.parentElement) {
+                    if (el.id === 'mainview' || i > 0) el.style.overflow = 'visible';
+                }
+            };
+            unclip();
             hideBanner();
             setTimeout(hideBanner, 300);
             setTimeout(hideBanner, 1000);
