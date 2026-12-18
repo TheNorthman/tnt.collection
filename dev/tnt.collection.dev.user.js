@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.97
+// @version      3.2.0-dev.1
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13,8 +13,8 @@
 // @grant        GM_setValue
 // @grant        GM_log
 // @grant        GM_xmlhttpRequest
-// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
-// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
+// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
+// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
 // @homepageURL  https://github.com/TheNorthman/tnt.collection
 // @supportURL   https://github.com/TheNorthman/tnt.collection/issues
 // ==/UserScript==
@@ -389,7 +389,8 @@
     }
     tnt.core.storage.init();
     if (tnt.debug && typeof tnt.debug.applySettings === "function") tnt.debug.applySettings();
-    tnt.core.debug.log(`TNT Collection v${tnt.version} - Init...`, 1);
+    tnt.debug?.probe?.("modules", () => tnt.core.modules.list().map((m) => `${m.id}: ${m.enabled ? "on" : "off"}`).join("\n"));
+    tnt.core.debug.log(`TNT Collection v${tnt.version} - Init...`, 3);
     tnt.core.events.init();
     tnt.ikariam.install();
     tnt.core.modules.startAll();
@@ -714,15 +715,14 @@
             </div>`;
     const cols = (left, right) => `<div class="tntMulti">${left}${right}</div>`;
     const rows = (list) => list.map((r) => row(r[0], r[1], r[2], r[3])).join("");
+    const hasDebug = true;
     const aboutSection = (() => {
-      const lvl = (n, t) => `<option value="${n}"${dbg.level === n ? " selected" : ""}>${n} - ${t}</option>`;
-      return section("About &amp; debug", `
+      return section(hasDebug ? "About &amp; dev tools" : "About", `
                     <tr><td colspan="2" class="tntOpt">TNT Collection ${tnt.version}</td></tr>
                     <tr><td colspan="2" class="tntOpt" id="tntUpdateLine">
                         <a id="tntColUpgradeLink" href="" style="display:none;color:blue;">Version <span id="tntColVersion"></span> is available. Click here to update now!</a>
                     </td></tr>
-                    ${row("tntDebugEnable", dbg.enable ?? true, "Debug logging", "Show the TNT debug log bar and panel on the page")}
-                    <tr><td></td><td class="tntOpt">Log level <select id="tntDebugLevel">${lvl(1, "Errors only")}${lvl(2, "Important")}${lvl(3, "Warnings")}${lvl(4, "Verbose")}</select></td></tr>`, false);
+                    ${hasDebug ? row("tntDebugEnable", dbg.enable ?? true, "Dev report bar", "Show the bar that copies a diagnostic report for Claude (dev builds only)") : ""}`, false);
     })();
     const tabGeneral = cols(
       section("Interface", rows([
@@ -782,6 +782,7 @@
             <div id="mainview">
               <div id="tntOptionsView">
                 <div class="buildingDescription"><h1>TNT Collection Menu</h1></div>
+                <div class="tntCornerIcon" title="TNT Collection"></div>
                 <ul class="tabmenu">
                     ${tabs.map((t, i) => `<li class="tab${i === activeTab ? " selected" : ""}" data-tnt-tab="${i}"><b>${t[0]}</b></li>`).join("")}
                 </ul>
@@ -862,10 +863,9 @@
         const on = $(`#tntModule_${m.id}`).is(":checked");
         if (on !== m.enabled) tnt.core.modules.setEnabled(m.id, on);
       });
-      const debug2 = tnt.settings.get("debug", { enable: true, level: 3 });
-      debug2.enable = $("#tntDebugEnable").is(":checked");
-      debug2.level = parseInt($("#tntDebugLevel").val(), 10) || debug2.level;
-      tnt.settings.set("debug", debug2);
+      if ($("#tntDebugEnable").length) {
+        tnt.settings.set("debug", { enable: $("#tntDebugEnable").is(":checked") });
+      }
       location.reload();
     });
     $("#tntLayoutCapture").on("click", () => {
@@ -1437,6 +1437,26 @@
     return out;
   }
 
+  // src/ikariam/advisorView.js
+  var KEYS = ["cities", "military", "research", "diplomacy"];
+  function parseAdvisors(advisors) {
+    if (!advisors || typeof advisors !== "object" || Array.isArray(advisors)) return null;
+    const out = {};
+    let found = 0;
+    for (const k of KEYS) {
+      const v = advisors[k];
+      if (v === void 0 || v === null) continue;
+      const cls = typeof v === "string" ? v : typeof v === "object" ? v.class ?? v.cssClass ?? v.cssclass ?? v.iconClass ?? "" : "";
+      const c = String(cls).toLowerCase();
+      out[k] = { state: /alert/.test(c) ? "alert" : /active/.test(c) ? "active" : "normal", premium: /premium/.test(c), raw: typeof v === "string" ? v : JSON.stringify(v) };
+      found++;
+    }
+    return found ? out : null;
+  }
+  var ADVISOR_NAMES = { cities: "Mayor", military: "General", research: "Scientist", diplomacy: "Diplomat" };
+  var PICTURE = { cities: "mayor", military: "general_alert", research: "scientist", diplomacy: "diplomat" };
+  var advisorPicture = (k) => `https://${location.hostname.split(".")[0]}.ikariam.gameforge.com/cdn/all/both/layout/advisors/${PICTURE[k] || "mayor"}${k === "military" ? "_premium" : ""}.png`;
+
   // src/shared/buildingCosts.js
   var RESOURCES = ["wood", "wine", "marble", "crystal", "sulfur"];
   var REDUCER = { wood: "carpentering", wine: "vineyard", marble: "architect", crystal: "optician", sulfur: "fireworker" };
@@ -1646,6 +1666,8 @@
       const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;
       const research = parseResearchAdvisor(found.template);
       if (research) emit("research.seen", research);
+      const advisors = parseAdvisors(headerRaw?.advisors);
+      if (advisors) emit("advisors.seen", advisors);
       if (found.discount && found.discount.length >= 2) emit("finances.seen", { army: found.discount[0], fleet: found.discount[1] });
       applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === "townHall" ? parseTownHall(found.template, found.thHtml) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
     }
@@ -1660,6 +1682,8 @@
         emit("parse.failed", { domain: "bootstrap" });
         return;
       }
+      const advisors = parseAdvisors(model.headerData?.advisors);
+      if (advisors) emit("advisors.seen", advisors);
       applyData({ headerRaw: model.headerData ?? null, backgroundRaw: background && (isIslandBackground(background) || bootstrapCityOk(background, model.headerData)) ? background : null, view: typeof view === "string" && view ? view : null, viewRefreshed: false, source: "bootstrap" });
     }
     function bootstrapCityOk(bg, headerRaw) {
@@ -1874,7 +1898,7 @@
   tnt.ikariam.install = function() {
     const log = (m, l = 2) => tnt.core.debug?.log?.(m, l);
     try {
-      tnt.core.bus.on("ikariam:*", (e) => log(`[TNT] ${e.name} #${e.seq} ${JSON.stringify(e.payload)}`, 4));
+      tnt.core.bus.on("ikariam:*", (e) => tnt.debug?.trail?.(`${e.name} #${e.seq}`));
       const seen = /* @__PURE__ */ new WeakSet();
       const onReply = (r) => tnt.ikariam.observer.observe(r);
       const a = typeof ajax !== "undefined" && wrapParseResponse(ajax.Responder, onReply, seen);
@@ -3138,6 +3162,72 @@
   };
   tnt.core.modules.register(viewTweaksModule);
 
+  // src/shared/advisorAlerts.js
+  function newAlerts(prev, next) {
+    if (!next) return [];
+    return Object.keys(next).filter((k) => next[k].state === "alert" && (!prev || prev[k] !== "alert"));
+  }
+
+  // src/modules/advisorAlerts/advisorAlerts.js
+  var MESSAGES = { cities: "Your Mayor has news about your towns", military: "Your General reports a military alert", research: "Your Scientist: research needs attention", diplomacy: "Your Diplomat has new messages" };
+  function toast(text2) {
+    const box = document.getElementById("tntAdvisorToasts") || Object.assign(document.body.appendChild(document.createElement("div")), { id: "tntAdvisorToasts" });
+    box.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:100000;display:flex;flex-direction:column;gap:6px";
+    const el = document.createElement("div");
+    el.textContent = text2;
+    el.style.cssText = "background:#fdf7dd;border:1px solid #b8860b;border-radius:4px;padding:8px 12px;font:13px sans-serif;color:#542c0f;box-shadow:0 2px 8px #0006;cursor:pointer";
+    el.addEventListener("click", () => el.remove());
+    box.appendChild(el);
+    setTimeout(() => el.remove(), 15e3);
+  }
+  function beep() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ac = new AC(), o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = 880;
+      g.gain.value = 0.08;
+      o.connect(g);
+      g.connect(ac.destination);
+      o.start();
+      o.stop(ac.currentTime + 0.25);
+      o.onended = () => ac.close();
+    } catch (e) {
+    }
+  }
+  var advisorAlertsModule = {
+    id: "advisorAlerts",
+    name: "Advisor alerts",
+    init(ctx) {
+      ctx.bus.on("ikariam:advisors.seen", (e) => {
+        var _a;
+        try {
+          const next = e.payload;
+          const store = (_a = tnt.data.storage).advisors || (_a.advisors = {});
+          const fresh = newAlerts(store.state || null, next);
+          store.state = Object.fromEntries(Object.keys(next).map((k) => [k, next[k].state]));
+          store.seenAt = Date.now();
+          tnt.core.storage.save();
+          if (!fresh.length || !tnt.settings.get("notificationAdvisors", true)) return;
+          fresh.forEach((k) => {
+            const text2 = MESSAGES[k] || `${ADVISOR_NAMES[k]} alert`;
+            toast(text2);
+            if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+              try {
+                new Notification("Ikariam", { body: text2, icon: advisorPicture(k) });
+              } catch (err) {
+              }
+            }
+          });
+          if (tnt.settings.get("notificationSound", true)) beep();
+        } catch (err) {
+          tnt.core.debug.warn(`[TNT] advisorAlerts failed: ${err && err.message}`, 1);
+        }
+      });
+    }
+  };
+  tnt.core.modules.register(advisorAlertsModule);
+
   // src/modules/islandInfo/islandInfo.js
   tnt.island = function() {
     tnt.core.debug.log("[TNT] Island view loaded");
@@ -4142,7 +4232,7 @@
         }
         if (settings.showGold) {
           html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
-          html += '<span data-resource="gold">' + icon("gold", "Net gold per hour of each town") + "</span></th>";
+          html += '<span class="tnt_tooltip_target" data-resource="gold" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="goldHeader" style="display:inline-block;">' + icon("gold", "") + "</span></th>";
         }
       });
       hp.resources = seg(() => {
@@ -4222,7 +4312,7 @@
             const g = tnt.dataCollector.cityNetGold(cityId);
             const gTxt = g === null ? "?" : `${g < 0 ? "-" : "+"}${Math.abs(Math.round(g)).toLocaleString()}`;
             const gCol = g === null ? "" : g < 0 ? "color:#b00;" : "color:#060;";
-            html += `<td class="tnt_gold" title="Net gold per hour" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${gCol}">${gTxt}</td>`;
+            html += `<td class="tnt_gold tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="gold" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${gCol}">${gTxt}</td>`;
           }
         });
         p.resources = seg(() => {
@@ -4287,7 +4377,7 @@
         }
         if (settings.showGold) {
           const tg = totals.netGold;
-          html += `<td class="tnt_total" title="Net gold per hour, towns seen so far" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${tg === null ? "?" : (tg < 0 ? "-" : "+") + Math.abs(Math.round(tg)).toLocaleString()}</td>`;
+          html += `<td class="tnt_total tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="total" data-cityinfo="goldHeader" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${tg === null ? "?" : (tg < 0 ? "-" : "+") + Math.abs(Math.round(tg)).toLocaleString()}</td>`;
         }
       });
       tp.resources = seg(() => {
@@ -5020,7 +5110,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
 #tntShipToast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#2b2418;color:#f3e6bd;padding:8px 14px;border-radius:6px;z-index:100001;font:13px Arial,sans-serif;max-width:80vw}`;
     document.head.appendChild(s);
   }
-  function toast(msg) {
+  function toast2(msg) {
     let t = document.getElementById("tntShipToast");
     if (!t) {
       t = document.createElement("div");
@@ -5029,8 +5119,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     }
     t.textContent = msg;
     t.style.display = "block";
-    clearTimeout(toast._t);
-    toast._t = setTimeout(() => {
+    clearTimeout(toast2._t);
+    toast2._t = setTimeout(() => {
       t.style.display = "none";
     }, 5e3);
   }
@@ -5048,7 +5138,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   function openDialog(res, srcId, dstId) {
     const src = townFacts(srcId, res), dst = townFacts(dstId, res);
     if (!src || !dst) {
-      toast("TNT: no data for these towns yet. Visit them once so the table has numbers.");
+      toast2("TNT: no data for these towns yet. Visit them once so the table has numbers.");
       return;
     }
     css();
@@ -5327,7 +5417,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     D.busy = false;
     bookSent(r, D.srcId, cargo);
     if (!r.ok) {
-      toast(`TNT: not sent. ${r.text}`);
+      toast2(`TNT: not sent. ${r.text}`);
       return update(D);
     }
     const pf = prefs(), text2 = c.items.filter((i) => i.amount > 0).map((i) => `${fmt2(i.amount)} ${RES_NAME[i.key].toLowerCase()}`).join(" + ");
@@ -5336,7 +5426,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       pf.last[`${D.res}|${D.srcId}|${D.dstId}`] = { ships: D.S };
       savePrefs();
     }
-    toast(dry ? `TNT dry run: would send ${fleet2} (${text2}) ${D.src.name} \u2192 ${D.dst.name}. Nothing was sent.` : `Sent ${fleet2} (${text2}) ${D.src.name} \u2192 ${D.dst.name}. ${r.text}`);
+    toast2(dry ? `TNT dry run: would send ${fleet2} (${text2}) ${D.src.name} \u2192 ${D.dst.name}. Nothing was sent.` : `Sent ${fleet2} (${text2}) ${D.src.name} \u2192 ${D.dst.name}. ${r.text}`);
     if (dry) tnt.core.debug?.log?.(`[TNT] shipping dry-run body: ${r.body}`, 3);
     if (closeAfter) return closeDialog();
     D.touched = false;
@@ -5367,23 +5457,23 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     try {
       info = await tnt.ikariam.do.transport.prepare(srcId, dstId);
     } catch (e) {
-      toast("TNT: the route could not be read.");
+      toast2("TNT: the route could not be read.");
       return true;
     }
     const pf = prefs(), cap = info.shipCapacity || 500;
     const p = planShipment({ mode: "ships", p: { ships: last.ships }, shipCap: cap, freeShips: info.freeShips ?? 0, src, dst, reserves: pf.reserves });
     if (p.n <= 0) {
-      toast("TNT: nothing to send now (no free ships or the reserve is in the way).");
+      toast2("TNT: nothing to send now (no free ships or the reserve is in the way).");
       return true;
     }
     if (res === "wine" && pf.noWineOn !== false && leavesTooLittle(p.srcAfter, src.use, pf.noWineBelowHours)) {
-      toast(`TNT: wine rule stops this (would leave ${src.name} below ${pf.noWineBelowHours} h of own use).`);
+      toast2(`TNT: wine rule stops this (would leave ${src.name} below ${pf.noWineBelowHours} h of own use).`);
       return true;
     }
     const dry = isDryRun();
     const r = await tnt.ikariam.do.transport.send({ srcId, dstId, cargo: { [res]: p.goods }, ships: p.n, fields: info.fields, dryRun: dry });
     bookSent(r, srcId, { [res]: p.goods });
-    toast(r.ok ? `${dry ? "TNT dry run: would send" : "Sent"} ${p.n} ship${p.n > 1 ? "s" : ""} (${fmt2(p.goods)} ${RES_NAME[res].toLowerCase()}) ${src.name} \u2192 ${dst.name}.${dry ? " Nothing was sent." : ""}` : `TNT: not sent. ${r.text}`);
+    toast2(r.ok ? `${dry ? "TNT dry run: would send" : "Sent"} ${p.n} ship${p.n > 1 ? "s" : ""} (${fmt2(p.goods)} ${RES_NAME[res].toLowerCase()}) ${src.name} \u2192 ${dst.name}.${dry ? " Nothing was sent." : ""}` : `TNT: not sent. ${r.text}`);
     return true;
   }
   function bind() {
@@ -7140,6 +7230,58 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         footer: oldest ? `oldest town reading ${formatDuration(oldest)} ago` : ""
       });
     },
+    // Gold column cell: one town's net gold per hour with the split the Town Hall view gives (citizens, priests, scientists).
+    goldTip(cityId) {
+      const city = tnt.data.storage.city?.[cityId];
+      if (!city) return null;
+      const th = city.townHall, ok = Number.isFinite;
+      const net = tnt.dataCollector.cityNetGold(cityId);
+      const sg = (v) => `${v < 0 ? "-" : "+"}${fmt(Math.abs(Math.round(v)))}`;
+      const fromHall = ok(th?.netGold);
+      if (net === null) return tip({ minWidth: 240, title: `Gold \xB7 ${cityLabel(city, cityId)}`, notes: ["Not seen yet. Open this town's Town Hall once (or its mine screen) and the net gold per hour shows here."] });
+      const rows = [];
+      if (ok(th?.citizensGold)) rows.push({ sw: null, cells: [`${icon("citizen", "citizens")} Citizens`, bold(sg(th.citizensGold), TIP_COLORS.green)] });
+      if (ok(th?.priestsGold)) rows.push({ sw: null, cells: ["Priests", bold(sg(th.priestsGold), TIP_COLORS.green)] });
+      if (ok(th?.researchCost)) rows.push({ sw: null, cells: [`${icon("scientist", "scientists")} Scientists cost`, bold(sg(-Math.abs(th.researchCost)), TIP_COLORS.red)] });
+      rows.push({ sw: null, total: true, cells: [bold("Net (game)"), bold(sg(net), net < 0 ? TIP_COLORS.red : TIP_COLORS.green)] });
+      const f = tnt.ikariam.get.player.finances();
+      const all = ownCities2().map(({ id }) => tnt.dataCollector.cityNetGold(id)).filter(ok).reduce((a, b) => a + b, 0);
+      return tip({
+        minWidth: 250,
+        title: `Gold \xB7 ${cityLabel(city, cityId)}`,
+        tag: bold(`${sg(net)}/h`, net < 0 ? TIP_COLORS.red : TIP_COLORS.green),
+        chipLines: [[tnt.tooltip.legendTable(["", "/h"], rows)], [chip({ label: icon("gold", "net gold") + " in 24h", value: sg(net * 24), kind: "est" }), Number.isFinite(f?.income) && all ? chip({ label: "of all towns", value: `${fmt(Math.round(all))}`, unit: "/h" }) : null]],
+        notes: [fromHall ? "From the town's Town Hall view. Unit assumed per hour. The player-wide upkeep for units is not split by town." : "From the mine screen (town income), no Town Hall view seen yet: open the Town Hall for the split."],
+        footer: `${fromHall ? "Town Hall" : "mine screen"}${ageFooter(city) ? " \xB7 " + ageFooter(city) : ""}`
+      });
+    },
+    // Gold column header: whole-player finances next to every town's net gold.
+    goldHeaderTip() {
+      const f = tnt.ikariam.get.player.finances();
+      const ok = Number.isFinite;
+      const sg = (v) => `${v < 0 ? "-" : "+"}${fmt(Math.abs(Math.round(v)))}`;
+      const rows = ownCities2().map(({ id, c }) => ({ c, net: tnt.dataCollector.cityNetGold(id), sci: ok(c.townHall?.researchCost) ? Math.abs(c.townHall.researchCost) : null })).sort((a, b) => (b.net ?? -Infinity) - (a.net ?? -Infinity));
+      const known = rows.filter((r) => r.net !== null), sum = known.reduce((a, r) => a + r.net, 0);
+      const lines = rows.map((r, i) => ({ sw: color(i, rows.length), cells: [cityLabel(r.c), r.net === null ? mute("?") : bold(sg(r.net), r.net < 0 ? TIP_COLORS.red : TIP_COLORS.green), r.sci === null ? mute("?") : sg(-r.sci)] }));
+      lines.push({ sw: "transparent", total: true, cells: [bold("Total"), known.length ? bold(sg(sum), sum < 0 ? TIP_COLORS.red : TIP_COLORS.green) : "", ""] });
+      let bar3, chips = [];
+      if (f && ok(f.income)) {
+        const upkeep = Math.abs(f.upkeep || 0), sci = Math.abs(f.scientistsUpkeep || 0), net = f.income - upkeep - sci;
+        const pct2 = f.income > 0 ? Math.round((upkeep + sci) / f.income * 100) : 100;
+        bar3 = { pct: Math.min(100, pct2), kind: pct2 >= 100 ? "bad" : pct2 >= 85 ? "warn" : "ok", label: `Costs take ${pct2}% of income`, right: `Net ${sg(net)}/h` };
+        chips = [chip({ label: icon("gold") + " income", value: sg(f.income), unit: "/h", kind: "good" }), chip({ label: icon("upkeep") + " upkeep", value: sg(-upkeep), unit: "/h", kind: upkeep ? "bad" : void 0 }), chip({ label: icon("scientist", "scientists") + " scientists", value: sg(-sci), unit: "/h", kind: sci ? "bad" : void 0 })];
+      }
+      const oldest = Math.max(0, ...rows.map((r) => ok(r.c.lastUpdate) ? (Date.now() - r.c.lastUpdate) / 1e3 : 0));
+      return tip({
+        minWidth: 300,
+        title: "Gold per hour",
+        tag: known.length ? bold(`${sg(sum)}/h`, sum < 0 ? TIP_COLORS.red : TIP_COLORS.green) : "",
+        bar: bar3,
+        chipLines: [chips, [tnt.tooltip.legendTable(["City", icon("gold", "net gold") + "/h", icon("scientist", "scientists cost") + "/h"], lines)]],
+        notes: ["Net gold of each town as its Town Hall view shows it (else the mine screen town income); ? = open that Town Hall once. The bar is the whole player (header numbers), the town nets may not add up to it because unit upkeep is not split by town. Unit assumed per hour."],
+        footer: oldest ? `oldest town reading ${formatDuration(oldest)} ago` : ""
+      });
+    },
     // Dispatcher for the cells marked data-tooltip-section="cityinfo".
     cityInfoTip($el) {
       const what = $el.data("cityinfo"), cityId = $el.data("city-id") || $el.closest("tr").data("city-id");
@@ -7160,6 +7302,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           return tnt.tooltip.damageTip(cityId, "fleet");
         case "total":
           return tnt.tooltip.totalTip($el.data("total-res"));
+        case "gold":
+          return tnt.tooltip.goldTip(cityId);
+        case "goldHeader":
+          return tnt.tooltip.goldHeaderTip();
         case "finances":
           return tnt.tooltip.financesTip();
         case "townHallHeader":
@@ -7173,400 +7319,143 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   });
 
   // src/core/debug/debug.js
-  (function() {
-    const LEVELS = {
-      error: 1,
-      warn: 2,
-      info: 3
+  if (true) (function() {
+    const MAX_PROBLEMS = 60;
+    const MAX_TRAIL = 40;
+    const reports = /* @__PURE__ */ new Map();
+    const probes = /* @__PURE__ */ new Map();
+    const problems = [];
+    const trail = [];
+    let bar3 = null;
+    const ts = () => (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8);
+    const text2 = (v) => {
+      if (typeof v === "string") return v;
+      try {
+        return JSON.stringify(v, null, 1);
+      } catch (e) {
+        return String(v);
+      }
     };
-    const LEVEL_META = {
-      error: { label: "ERROR", emoji: "\u274C", color: "#ff8a8a" },
-      warn: { label: "WARN", emoji: "\u26A0\uFE0F", color: "#ffe080" },
-      info: { label: "INFO", emoji: "\u2139\uFE0F", color: "#8ec5ff" }
-    };
-    function formatTime(ts = Date.now()) {
-      const date = new Date(ts);
-      const pad = (n) => `${n}`.padStart(2, "0");
-      return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    function addProblem(kind, msg) {
+      problems.push(`${ts()} ${kind} ${msg}`);
+      if (problems.length > MAX_PROBLEMS) problems.shift();
+      render2();
     }
-    function normalizeLevel(level) {
-      if (typeof level === "string") {
-        const key = level.toLowerCase();
-        if (LEVELS[key]) return key;
-        const parsed = parseInt(level, 10);
-        if (!isNaN(parsed)) {
-          if (parsed <= 1) return "error";
-          if (parsed === 2) return "warn";
-          return "info";
+    function build() {
+      const out = [`TNT report ${(/* @__PURE__ */ new Date()).toISOString()}`, `version ${tnt.version}`, `url ${location.href}`];
+      probes.forEach((fn, topic) => {
+        try {
+          out.push(`
+## ${topic}
+${text2(fn())}`);
+        } catch (e) {
+          out.push(`
+## ${topic}
+probe failed: ${e && e.message}`);
         }
+      });
+      reports.forEach((data, topic) => out.push(`
+## ${topic}
+${text2(data)}`));
+      out.push(`
+## problems (${problems.length})
+${problems.join("\n") || "none"}`);
+      out.push(`
+## recent events (${trail.length})
+${trail.join("\n") || "none"}`);
+      return out.join("\n");
+    }
+    function copy() {
+      const report = build();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(report).catch(() => fallbackCopy(report));
+      } else {
+        fallbackCopy(report);
       }
-      if (typeof level === "number") {
-        if (level <= 1) return "error";
-        if (level === 2) return "warn";
-        return "info";
+      if (bar3) {
+        bar3.classList.add("tnt_debug_flash");
+        setTimeout(() => bar3 && bar3.classList.remove("tnt_debug_flash"), 400);
       }
-      return "info";
     }
-    function levelToPriority(level) {
-      return LEVELS[normalizeLevel(level)] || LEVELS.info;
+    function fallbackCopy(report) {
+      const el = $('<textarea style="position:absolute;left:-9999px;top:0;"></textarea>');
+      $("body").append(el);
+      el.val(report).select();
+      document.execCommand("copy");
+      el.remove();
     }
-    function buildCollapsedHtml(state3) {
-      const lastEntry = state3.entries[state3.entries.length - 1];
-      const lastMessage = lastEntry ? `${lastEntry.emoji} ${lastEntry.message}` : "No logs yet";
-      const truncated = lastMessage.length > 40 ? `${lastMessage.slice(0, 37)}...` : lastMessage;
-      return `
-            <span class="tnt_debug_summary">${tnt.debug.escapeHtml(truncated)}</span>
-            <span class="tnt_debug_counts">(${state3.entries.length}) \u274C:${state3.counts.error} \u26A0\uFE0F:${state3.counts.warn} \u2139\uFE0F:${state3.counts.info}</span>`;
-    }
-    function buildFilterButtons(state3) {
-      const total = state3.entries.length;
-      return ["all", "error", "warn", "info"].map((filterKey) => {
-        const active = state3.filter === filterKey ? " active" : "";
-        const count = filterKey === "all" ? total : state3.counts[filterKey];
-        return `<button class="tnt_debug_filter_btn${active}" data-filter="${filterKey}">${filterKey.toUpperCase()} (${count})</button>`;
-      }).join("");
-    }
-    function buildPanelHtml(state3) {
-      const items = state3.entries.filter((entry) => state3.filter === "all" || entry.level === state3.filter).map((entry) => {
-        const cls = `tnt_debug_entry tnt_debug_entry_${entry.level}`;
-        return `
-                    <div class="${cls}" title="${tnt.debug.escapeHtml(entry.message)}" data-entry-id="${entry.id}">
-                        <span class="tnt_debug_entry_ts">${entry.ts}</span>
-                        <span class="tnt_debug_entry_lvl" style="color:${LEVEL_META[entry.level].color};">${LEVEL_META[entry.level].emoji}</span>
-                        <span class="tnt_debug_entry_msg">${tnt.debug.escapeHtml(entry.message)}</span>
-                    </div>`;
-      }).join("");
-      return `
-            <div class="tnt_debug_title">TNT Debug Log</div>
-            <div id="tntDebugList" class="tnt_debug_list">${items}</div>
-            <div class="tnt_debug_footer">
-                <div class="tnt_debug_filters">${buildFilterButtons(state3)}</div>
-                <div class="tnt_debug_panel_actions">
-                    <button id="tntDebugClearPanel" class="tnt_debug_clear" title="Clear log">Clear</button>
-                    <button id="tntDebugCopyPanel" class="tnt_debug_copy" title="Copy log">Copy</button>
-                </div>
-            </div>`;
-    }
-    function createEntryElement(entry) {
-      const div = document.createElement("div");
-      div.className = `tnt_debug_entry tnt_debug_entry_${entry.level}`;
-      div.title = entry.message;
-      div.dataset.entryId = entry.id;
-      div.innerHTML = `
-            <span class="tnt_debug_entry_ts">${entry.ts}</span>
-            <span class="tnt_debug_entry_lvl" style="color:${LEVEL_META[entry.level].color};">${LEVEL_META[entry.level].emoji}</span>
-            <span class="tnt_debug_entry_msg">${tnt.debug.escapeHtml(entry.message)}</span>`;
-      return div;
-    }
-    const DEFAULT_DEBUG_SETTINGS = { enable: true, level: 3 };
-    function ensureContainer() {
-      if ($("#tntDebugContainer").length === 0) {
-        $("body").append('<div id="tntDebugContainer"><div id="tntDebugPanel" class="tnt_debug_panel"></div><div id="tntDebugBar" class="tnt_debug_bar"></div></div>');
-      }
-      tnt.debug.$container = document.getElementById("tntDebugContainer");
-      tnt.debug.$bar = document.getElementById("tntDebugBar");
-      tnt.debug.$panel = document.getElementById("tntDebugPanel");
+    function render2() {
+      if (!bar3) return;
+      const enabled = tnt.debug.state.enabled;
+      bar3.style.display = enabled ? "flex" : "none";
+      bar3.classList.toggle("tnt_debug_bad", problems.length > 0);
+      bar3.querySelector(".tnt_debug_label").textContent = problems.length ? `Copy report (${problems.length} problems)` : "Copy report for Claude";
     }
     tnt.debug = {
-      state: {
-        entries: [],
-        counts: { error: 0, warn: 0, info: 0 },
-        enabled: DEFAULT_DEBUG_SETTINGS.enable,
-        level: DEFAULT_DEBUG_SETTINGS.level,
-        expanded: false,
-        filter: "all",
-        maxEntries: 500,
-        autoScrollLocked: false,
-        nextEntryId: 1
-      },
-      panelInitialized: false,
-      escapeHtml(str2) {
-        if (typeof str2 !== "string") return str2;
-        return str2.replace(/[&"'<>]/g, (tag) => ({
-          "&": "&amp;",
-          '"': "&quot;",
-          "'": "&#39;",
-          "<": "&lt;",
-          ">": "&gt;"
-        })[tag]);
-      },
+      state: { enabled: true },
       init() {
-        const raw = tnt.settings.get("debug", DEFAULT_DEBUG_SETTINGS);
-        this.state.enabled = !!raw.enable;
-        this.state.level = Number(raw.level || DEFAULT_DEBUG_SETTINGS.level);
-        this.state.filter = "all";
-        this.state.autoScrollLocked = false;
-        ensureContainer();
-        if (this.$panel) {
-          this.$panel.style.display = "none";
+        if (!document.getElementById("tntDebugBar")) {
+          $("body").append('<div id="tntDebugBar" class="tnt_debug_bar"><span class="tnt_debug_label"></span><button class="tnt_debug_clear" title="Clear the collected problems and events">Clear</button></div>');
         }
-        if (this.$bar) {
-          this.$bar.style.display = "flex";
-        }
-        if (this.$container) {
-          this.$container.style.display = "block";
-        }
-        this.render();
-        this.attachEvents();
+        bar3 = document.getElementById("tntDebugBar");
+        bar3.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (e.target.closest(".tnt_debug_clear")) {
+            problems.length = 0;
+            trail.length = 0;
+            render2();
+            return;
+          }
+          copy();
+        });
+        window.addEventListener("error", (e) => addProblem("uncaught", `${e.message} (${(e.filename || "").split("/").pop()}:${e.lineno})`));
+        window.addEventListener("unhandledrejection", (e) => addProblem("rejection", String(e.reason && e.reason.stack || e.reason)));
+        render2();
         return this;
       },
-      // Re-read the saved debug settings (init runs before storage is loaded, so call this after storage.init)
+      // init runs before storage is loaded: re-read the saved on/off setting afterwards
       applySettings() {
-        const raw = tnt.settings.get("debug", DEFAULT_DEBUG_SETTINGS);
-        this.state.enabled = raw.enable === void 0 ? DEFAULT_DEBUG_SETTINGS.enable : !!raw.enable;
-        this.state.level = Number(raw.level || DEFAULT_DEBUG_SETTINGS.level);
-        this.render();
-      },
-      isLevelEnabled(level) {
-        if (!this.state.enabled) return false;
-        return levelToPriority(level) <= this.state.level;
-      },
-      log(firstArg, secondArg, thirdArg = null) {
-        let level;
-        let message;
-        if ((typeof firstArg === "string" || typeof firstArg === "number") && secondArg !== void 0) {
-          if (typeof secondArg === "string" || typeof secondArg === "object") {
-            message = firstArg;
-            level = secondArg;
-          } else {
-            message = firstArg;
-            level = secondArg;
-          }
-        } else if ((typeof firstArg === "number" || typeof firstArg === "string") && secondArg === void 0) {
-          if (typeof firstArg === "string" && /^(error|warn|info)$/i.test(firstArg)) {
-            message = "";
-            level = firstArg;
-          } else {
-            message = firstArg;
-            level = "info";
-          }
-        } else {
-          message = firstArg;
-          level = secondArg || thirdArg || "info";
-        }
-        if ((typeof firstArg === "number" || /^(error|warn|info)$/i.test(String(firstArg))) && typeof secondArg === "string") {
-          level = firstArg;
-          message = secondArg;
-        }
-        const norm = normalizeLevel(level);
-        if (!this.isLevelEnabled(norm)) return;
-        const entry = {
-          id: this.state.nextEntryId++,
-          ts: formatTime(),
-          level: norm,
-          emoji: LEVEL_META[norm].emoji,
-          message: typeof message === "object" ? JSON.stringify(message) : String(message),
-          raw: message
-        };
-        this.state.entries.push(entry);
-        this.state.counts[norm] += 1;
-        let removedIds = [];
-        if (this.state.entries.length > this.state.maxEntries) {
-          const overflow = this.state.entries.length - this.state.maxEntries;
-          const removed = this.state.entries.splice(0, overflow);
-          removedIds = removed.map((item) => item.id);
-          removed.forEach((item) => {
-            this.state.counts[item.level] = Math.max(0, this.state.counts[item.level] - 1);
-          });
-        }
-        this.renderBar();
-        if (this.state.expanded && this.panelInitialized) {
-          this._removeEntriesFromList(removedIds);
-          this._appendEntryToList(entry);
-          this._updateFilterButtons();
-        }
-      },
-      info(msg) {
-        this.log("info", msg);
-      },
-      warn(msg) {
-        this.log("warn", msg);
-      },
-      error(msg) {
-        this.log("error", msg);
-      },
-      dir(obj) {
-        this.log("info", obj);
-      },
-      clear() {
-        this.state.entries = [];
-        this.state.counts = { error: 0, warn: 0, info: 0 };
-        this.state.autoScrollLocked = false;
-        this.state.nextEntryId = 1;
-        if (this.panelInitialized && this.$list) {
-          this.$list.innerHTML = "";
-        }
-        this._updateFilterButtons();
-        this.renderBar();
-      },
-      copy() {
-        const text2 = this.state.entries.map((entry) => `${entry.ts} ${entry.emoji} ${entry.message}`).join("\n");
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text2).catch(() => {
-          });
-        } else {
-          const el = $('<textarea style="position:absolute;left:-9999px;top:0;"></textarea>');
-          $("body").append(el);
-          el.val(text2).select();
-          document.execCommand("copy");
-          el.remove();
-        }
-      },
-      setFilter(filter) {
-        if (!["all", "error", "warn", "info"].includes(filter)) return;
-        this.state.filter = filter;
-        this.renderBar();
-        if (this.state.expanded && this.panelInitialized) {
-          this._updatePanelList();
-          this._updateFilterButtons();
-        }
-      },
-      setLevel(level) {
-        this.state.level = Number(level);
-        tnt.settings.set("debug", { enable: this.state.enabled, level: this.state.level });
-        this.render();
+        const raw = tnt.settings.get("debug", { enable: true });
+        this.state.enabled = raw.enable === void 0 ? true : !!raw.enable;
+        render2();
       },
       setEnabled(enabled) {
-        this.state.enabled = Boolean(enabled);
-        tnt.settings.set("debug", { enable: this.state.enabled, level: this.state.level });
-        this.render();
+        this.state.enabled = !!enabled;
+        tnt.settings.set("debug", { enable: this.state.enabled });
+        render2();
       },
-      toggleExpand() {
-        this.state.expanded = !this.state.expanded;
-        this.render();
+      report(topic, data) {
+        reports.set(String(topic), data);
       },
-      _removeEntriesFromList(removedIds = []) {
-        if (!this.$list || !removedIds.length) return;
-        removedIds.forEach((id) => {
-          const node = this.$list.querySelector(`[data-entry-id="${id}"]`);
-          if (node) node.remove();
-        });
+      probe(topic, fn) {
+        probes.set(String(topic), fn);
       },
-      _appendEntryToList(entry) {
-        if (!this.$list) return;
-        if (this.state.filter !== "all" && this.state.filter !== entry.level) return;
-        this.$list.appendChild(createEntryElement(entry));
-        this._trimPanelList();
-        if (!this.state.autoScrollLocked) this._scrollListToBottom();
+      trail(msg) {
+        trail.push(`${ts()} ${msg}`);
+        if (trail.length > MAX_TRAIL) trail.shift();
       },
-      _trimPanelList() {
-        if (!this.$list) return;
-        while (this.$list.children.length > this.state.maxEntries) {
-          this.$list.removeChild(this.$list.firstChild);
-        }
+      build,
+      copy,
+      // the old logging calls: only real problems are kept
+      warn(msg) {
+        addProblem("warn", text2(msg));
       },
-      _scrollListToBottom() {
-        if (!this.$list) return;
-        this.$list.scrollTop = this.$list.scrollHeight;
+      error(msg) {
+        addProblem("error", text2(msg));
       },
-      _onListScroll() {
-        if (!this.$list) return;
-        const atBottom = this.$list.scrollHeight - this.$list.scrollTop - this.$list.clientHeight < 4;
-        this.state.autoScrollLocked = !atBottom;
+      info() {
       },
-      _bindListScroll() {
-        if (!this.$list) return;
-        if (this._boundListScrollHandler) {
-          this.$list.removeEventListener("scroll", this._boundListScrollHandler);
-        }
-        this._boundListScrollHandler = this._onListScroll.bind(this);
-        this.$list.addEventListener("scroll", this._boundListScrollHandler);
+      dir() {
       },
-      _updatePanelList() {
-        if (!this.$list) return;
-        const entries = this.state.entries.filter((entry) => this.state.filter === "all" || entry.level === this.state.filter);
-        this.$list.innerHTML = entries.map((entry) => createEntryElement(entry).outerHTML).join("");
-        if (!this.state.autoScrollLocked) this._scrollListToBottom();
+      clear() {
+        problems.length = 0;
+        trail.length = 0;
+        render2();
       },
-      _updateFilterButtons() {
-        if (!this.$panel) return;
-        const filterContainer = this.$panel.querySelector(".tnt_debug_filters");
-        if (filterContainer) {
-          filterContainer.innerHTML = buildFilterButtons(this.state);
-        }
-      },
-      renderBar() {
-        if (!this.$bar) return;
-        this.$bar.innerHTML = buildCollapsedHtml(this.state);
-        this.$bar.style.display = "flex";
-      },
-      renderCollapsed() {
-        if (!this.$container || !this.$bar || !this.$panel) return;
-        this.renderBar();
-        this.$panel.style.display = "none";
-        this.$container.style.display = "block";
-      },
-      renderExpanded() {
-        if (!this.$container || !this.$bar || !this.$panel) return;
-        this.renderBar();
-        this.$panel.style.display = "flex";
-        this.$container.style.display = "block";
-        if (!this.panelInitialized) {
-          this.$panel.innerHTML = buildPanelHtml(this.state);
-          this.$list = this.$panel.querySelector("#tntDebugList");
-          this.panelInitialized = true;
-          this._bindListScroll();
-        } else {
-          this._updateFilterButtons();
-          this._updatePanelList();
-        }
-        if (!this.state.autoScrollLocked) this._scrollListToBottom();
-      },
-      render() {
-        if (!this.state.enabled) {
-          if (this.$container) {
-            this.$container.style.display = "none";
-            this.$container.setAttribute("data-off", "1");
-          }
-          return;
-        }
-        ensureContainer();
-        this.$container.removeAttribute("data-off");
-        if (this.state.expanded) {
-          this.renderExpanded();
-        } else {
-          this.renderCollapsed();
-        }
-      },
-      attachEvents() {
-        ensureContainer();
-        const self = this;
-        if (this.$bar) {
-          this.$bar.removeEventListener("click", this._barClickHandler);
-          this._barClickHandler = (e) => {
-            e.stopPropagation();
-            self.toggleExpand();
-          };
-          this.$bar.addEventListener("click", this._barClickHandler);
-        }
-        if (this.$container) {
-          this.$container.addEventListener("click", (e) => {
-            const target = e.target;
-            if (target.closest(".tnt_debug_copy")) {
-              e.stopPropagation();
-              self.copy();
-              const button = target.closest(".tnt_debug_copy");
-              if (button) {
-                button.classList.add("tnt_debug_copy_flash");
-                setTimeout(() => {
-                  button.classList.remove("tnt_debug_copy_flash");
-                }, 150);
-              }
-              return;
-            }
-            if (target.closest(".tnt_debug_clear")) {
-              e.stopPropagation();
-              self.clear();
-              return;
-            }
-            if (target.closest(".tnt_debug_filter_btn")) {
-              e.stopPropagation();
-              const filter = target.closest(".tnt_debug_filter_btn").dataset.filter;
-              self.setFilter(filter);
-              return;
-            }
-          });
-        }
+      log(msg, level) {
+        const l = typeof level === "string" ? level.toLowerCase() : level;
+        if (l === "error" || l === 1) this.error(msg);
+        else if (l === "warn") this.warn(msg);
       }
     };
   })();
@@ -8194,6 +8083,13 @@ body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
 #tntOptionsView .tntBox .table01 td.tntOpt { padding-left: 2px; }
 #tntOptionsView .tntBox .table01 .checkbox, #tntOptionsView .tntBox .table01 .checkbox + * { vertical-align: middle; }
 #tntOptionsView .buildingDescription { display: none; }
+/* Corner badge of the options window (dynamite bundle, picked by Ronny 2026-12-18); sits over the game's empty corner square */
+#tntOptionsView { position: relative; }
+#tntOptionsView .tntCornerIcon {
+    position: absolute; left: -16px; top: -53px; width: 60px; height: 60px; z-index: 5; pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2064%2064%22%3E%3Crect%20x=%2213%22%20y=%2226%22%20width=%2212%22%20height=%2230%22%20rx=%222%22%20fill=%22%23b83a22%22%20stroke=%22%234a2e12%22%20stroke-width=%221.6%22/%3E%3Crect%20x=%2226%22%20y=%2226%22%20width=%2212%22%20height=%2230%22%20rx=%222%22%20fill=%22%23b83a22%22%20stroke=%22%234a2e12%22%20stroke-width=%221.6%22/%3E%3Crect%20x=%2239%22%20y=%2226%22%20width=%2212%22%20height=%2230%22%20rx=%222%22%20fill=%22%23b83a22%22%20stroke=%22%234a2e12%22%20stroke-width=%221.6%22/%3E%3Crect%20x=%2210%22%20y=%2236%22%20width=%2244%22%20height=%2211%22%20fill=%22%23fbf0c9%22%20stroke=%22%234a2e12%22%20stroke-width=%221.6%22/%3E%3Ctext%20x=%2232%22%20y=%2245%22%20text-anchor=%22middle%22%20font-family=%22Georgia,serif%22%20font-weight=%22bold%22%20font-size=%2210%22%20fill=%22%234a2e12%22%3ETNT%3C/text%3E%3Cpath%20d=%22M32%2026%20q-3%20-8%204%20-13%22%20fill=%22none%22%20stroke=%22%234a2e12%22%20stroke-width=%222.4%22%20stroke-linecap=%22round%22/%3E%3Cpolygon%20points=%2237.0,3.0%2038.5,7.4%2043.1,6.5%2040.0,10.0%2043.1,13.5%2038.5,12.6%2037.0,17.0%2035.5,12.6%2030.9,13.5%2034.0,10.0%2030.9,6.5%2035.5,7.4%22%20fill=%22%23ffe27a%22%20stroke=%22%23b83a22%22%20stroke-width=%221%22/%3E%3C/svg%3E") center / 56px 56px no-repeat, linear-gradient(#FBEEC2, #E9CF8A);
+    border: 2px solid #C9A35A; box-shadow: 1px 1px 2px rgba(0,0,0,.35);
+}
 #tntOptionsView ul.tabmenu { margin-top: 0; }
 #tntOptionsView .centerButton input.button { margin: 0; }
 #tntOptionsView .tntHelp {
@@ -8598,217 +8494,28 @@ body[data-tnt] #tnt_info_resources .tnt_building_maxed {
 body[data-tnt] #tnt_info_resources th[data-col-key] {
     cursor: move;
 }
-/* TNT debug panel (bottom-right) */
-body[data-tnt] #tntDebugContainer {
+/* TNT dev report bar (dev builds only) */
+body[data-tnt] .tnt_debug_bar {
     position: fixed !important;
     bottom: 8px;
     right: 8px;
     z-index: 1100 !important;
-    font-size: 11px;
-    pointer-events: none !important;
-    /* allow underlying city clicks outside active debug elements */
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px;
+    font: 11px Arial, Helvetica, sans-serif;
     color: #fff;
-    font-family: Arial, Helvetica, sans-serif;
-    box-sizing: border-box;
-    overflow: visible;
-    /* never grow past the viewport: leave room at the top so the game's Advisor area stays visible */
-    /* debug.js sets an inline display:block, so !important is needed */
-    display: flex !important;
-    flex-direction: column !important;
-    max-height: calc(100vh - 140px) !important;
+    background: rgba(0, 0, 0, 0.75);
+    border: 1px solid #8B4513;
+    border-radius: 4px;
+    cursor: pointer;
+    user-select: none;
 }
-
-
-body[data-tnt] .tnt_debug_panel {
-    width: 100% !important;
-    max-width: 50vw !important;
-}
-
-body[data-tnt] .tnt_debug_bar,
-body[data-tnt] .tnt_debug_panel {
-    pointer-events: auto !important;
-    /* active UI zones only */
-}
-
-body[data-tnt] .tnt_debug_panel {
-    display: none;
-    flex-direction: column;
-    width: 100%;
-    min-width: 500px;
-    max-width: 70vw;
-    max-height: calc(100vh - 190px);
-    min-height: 0;
-    background: rgba(0, 0, 0, 0.85);
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    border-radius: 8px;
-    padding: 8px;
-    box-shadow: 0 0 12px rgba(0, 0, 0, 0.7);
-    box-sizing: border-box;
-    overflow: hidden;
-    flex: 1 1 auto;
-    pointer-events: auto !important;
-    /* enable clicking inside debug UI */
-}
-
-body[data-tnt] .tnt_debug_bar {
-    flex: 0 0 auto !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    gap: 6px !important;
-    background: rgba(0, 0, 0, 0.55) !important;
-    border: 1px solid rgba(255, 255, 255, 0.3) !important;
-    border-radius: 6px !important;
-    padding: 4px 8px !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 500px !important;
-    cursor: pointer !important;
-    box-shadow: 0 0 8px rgba(0, 0, 0, 0.5) !important;
-    box-sizing: border-box !important;
-    pointer-events: auto !important;
-}
-
-body[data-tnt] .tnt_debug_bar:hover {
-    background: rgba(0, 0, 0, 0.75) !important;
-}
-
-body[data-tnt] .tnt_debug_summary {
-    font-weight: bold !important;
-    max-width: 220px !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-    white-space: nowrap !important;
-}
-
-body[data-tnt] .tnt_debug_counts {
-    opacity: 0.9 !important;
-    margin-left: auto !important;
-    text-align: right !important;
-}
-
-body[data-tnt] .tnt_debug_actions .tnt_debug_icon {
-    border: none !important;
-    background: transparent !important;
-    color: #fff !important;
-    cursor: pointer !important;
-    padding: 0 4px !important;
-    font-size: 11px !important;
-}
-
-body[data-tnt] .tnt_debug_copy_flash {
-    box-shadow: 0 0 6px 2px rgba(255, 255, 255, 0.9) !important;
-    border: 1px solid #fff !important;
-}
-
-/* Ensure list floats inside panel while footer stays visible */
-body[data-tnt] .tnt_debug_list {
-    display: flex !important;
-    flex-direction: column !important;
-    width: 100% !important;
-    min-width: inherit !important;
-    flex: 1 1 auto !important;
-    min-height: 0 !important;
-    max-height: none !important;
-    overflow-y: auto !important;
-    background: rgba(15, 15, 15, 0.9) !important;
-    border: 1px solid rgba(255, 255, 255, 0.15) !important;
-    border-radius: 4px !important;
-    padding: 4px !important;
-    box-sizing: border-box !important;
-}
-
-body[data-tnt] .tnt_debug_title,
-body[data-tnt] .tnt_debug_footer {
-    flex: 0 0 auto !important;
-}
-
-body[data-tnt] .tnt_debug_title {
-    margin-bottom: 6px !important;
-    font-weight: bold !important;
-}
-
-
-body[data-tnt] .tnt_debug_footer {
-    display: flex !important;
-    justify-content: space-between !important;
-    align-items: center !important;
-    flex-wrap: wrap !important;
-    gap: 8px !important;
-    margin-top: 6px !important;
-    width: 100% !important;
-    min-height: 28px !important;
-    box-sizing: border-box !important;
-    padding: 4px 6px !important;
-}
-
-body[data-tnt] .tnt_debug_filters,
-body[data-tnt] .tnt_debug_panel_actions {
-    display: flex !important;
-    align-items: center !important;
-    gap: 4px !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    min-width: 0 !important;
-}
-
-body[data-tnt] .tnt_debug_filters {
-    flex: 1 1 0 !important;
-    overflow: hidden !important;
-    min-width: 0 !important;
-}
-
-body[data-tnt] .tnt_debug_panel_actions {
-    flex: 0 0 auto !important;
-    margin-left: auto !important;
-    min-width: 0 !important;
-}
-
-body[data-tnt] .tnt_debug_filter_btn,
-body[data-tnt] .tnt_debug_panel_actions button {
-    margin: 0 !important;
-    padding: 2px 6px !important;
-    min-height: 24px !important;
-    line-height: 1.2 !important;
-    border: 1px solid #888 !important;
-    background: #333 !important;
-    color: #fff !important;
-    border-radius: 3px !important;
-    font-size: 10px !important;
-    cursor: pointer !important;
-    white-space: nowrap !important;
-}
-
-body[data-tnt] .tnt_debug_filter_btn.active {
-    background: #007acc !important;
-    border-color: #3ea5ff !important;
-}
-
-body[data-tnt] .tnt_debug_entry {
-    display: flex !important;
-    gap: 4px !important;
-    padding: 1px 2px !important;
-    font-size: 10px !important;
-    color: #eee !important;
-    white-space: pre-wrap !important;
-    word-break: break-word !important;
-    text-shadow: 0 1px 3px rgba(255, 255, 255, 0.9) !important;
-}
-
-body[data-tnt] .tnt_debug_entry_ts {
-    min-width: 48px !important;
-    opacity: 0.8 !important;
-    font-family: monospace !important;
-}
-
-body[data-tnt] .tnt_debug_entry_lvl {
-    width: 20px !important;
-}
-
-body[data-tnt] .tnt_debug_entry_msg {
-    flex: 1 !important;
-}
-
-/* debug switched off in the options (the !important display above would beat the inline display:none) */
-body[data-tnt] #tntDebugContainer[data-off] {
-    display: none !important;
+body[data-tnt] .tnt_debug_bar.tnt_debug_bad { background: rgba(120, 0, 0, 0.85); }
+body[data-tnt] .tnt_debug_bar.tnt_debug_flash { background: rgba(0, 110, 0, 0.9); }
+body[data-tnt] .tnt_debug_bar .tnt_debug_clear {
+    font-size: 10px;
+    padding: 1px 6px;
+    cursor: pointer;
 }`);

@@ -143,6 +143,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             <div id="mainview">
               <div id="tntOptionsView">
                 <div class="buildingDescription"><h1>TNT Collection Menu</h1></div>
+                <div class="tntCornerIcon" title="TNT Collection"></div>
                 <ul class="tabmenu">
                     ${tabs.map((t, i) => `<li class="tab${i === activeTab ? ' selected' : ''}" data-tnt-tab="${i}"><b>${t[0]}</b></li>`).join('')}
                 </ul>
