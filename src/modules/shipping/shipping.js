@@ -53,6 +53,15 @@ function townFacts(cityId, key) {
     return { id: cityId, name: city.name || `#${cityId}`, stock: Math.floor(stock), capacity: f.capacity ?? 0, use: key === 'wine' && Number.isFinite(f.wineSpending) ? f.wineSpending : 0, safe: warehouseSafe(city) ?? 0, queue: nextUpgradeCost(cityId, city, key), building: Object.values(city.buildings || {}).flat().some(b => b && b.underConstruction) };
 }
 
+// A send from a town that is not on screen: the game's reply is not stored (its numbers belong to the town on screen),
+// so take the goods off the stored stock of the sender; the real numbers arrive at the next visit.
+function bookSent(r, srcId, cargo) {
+    if (!r || !r.ok || r.dryRun || r.onScreen) return;
+    const city = tnt.data.storage.city?.[srcId]; if (!city) return;
+    for (const [k, v] of Object.entries(cargo || {})) if (typeof city[k] === 'number' && v > 0) city[k] = Math.max(0, city[k] - Math.floor(v));
+    try { tnt.core.storage.save(); } catch (e) { /* kept in memory */ }
+}
+
 // ---- the dialog ----
 function css() {
     if (document.getElementById('tntShipCss')) return;
@@ -329,6 +338,7 @@ async function doSend(D, closeAfter) {
     const cargo = Object.fromEntries(c.items.filter(i => i.amount > 0).map(i => [i.key, i.amount]));
     const r = await tnt.ikariam.do.transport.send({ srcId: D.srcId, dstId: D.dstId, cargo, ships: D.S, freighters: D.info.hasFreighterInput ? D.F : undefined, fields: D.info.fields, dryRun: dry });
     D.busy = false;
+    bookSent(r, D.srcId, cargo);
     if (!r.ok) { toast(`TNT: not sent. ${r.text}`); return update(D); }
     const pf = prefs(), text = c.items.filter(i => i.amount > 0).map(i => `${fmt(i.amount)} ${RES_NAME[i.key].toLowerCase()}`).join(' + ');
     const fleet = `${D.S ? D.S + ' ship' + (D.S > 1 ? 's' : '') : ''}${D.S && D.F ? ' + ' : ''}${D.F ? D.F + ' freighter' + (D.F > 1 ? 's' : '') : ''}`;
@@ -357,6 +367,7 @@ async function quickRepeat(res, srcId, dstId) {
     if (res === 'wine' && pf.noWineOn !== false && leavesTooLittle(p.srcAfter, src.use, pf.noWineBelowHours)) { toast(`TNT: wine rule stops this (would leave ${src.name} below ${pf.noWineBelowHours} h of own use).`); return true; }
     const dry = isDryRun();
     const r = await tnt.ikariam.do.transport.send({ srcId, dstId, cargo: { [res]: p.goods }, ships: p.n, fields: info.fields, dryRun: dry });
+    bookSent(r, srcId, { [res]: p.goods });
     toast(r.ok ? `${dry ? 'TNT dry run: would send' : 'Sent'} ${p.n} ship${p.n > 1 ? 's' : ''} (${fmt(p.goods)} ${RES_NAME[res].toLowerCase()}) ${src.name} → ${dst.name}.${dry ? ' Nothing was sent.' : ''}` : `TNT: not sent. ${r.text}`);
     return true;
 }

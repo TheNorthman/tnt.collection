@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.63
+// @version      3.1.1-dev.64
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2617,13 +2617,16 @@
       const result = parseSendReply(text2);
       if (result.ok) {
         const onScreen = (tnt.ikariam.observer?.snapshot().cityId ?? null) === s;
-        if (onScreen && feedGame(text2)) setTimeout(closePortView, 600);
-        else {
-          try {
-            tnt.ikariam.observer.observe(text2);
-          } catch (e) {
+        if (onScreen) {
+          if (feedGame(text2)) setTimeout(closePortView, 600);
+          else {
+            try {
+              tnt.ikariam.observer.observe(text2);
+            } catch (e) {
+            }
           }
         }
+        result.onScreen = onScreen;
       }
       issue(result.ok ? "issued" : "failed", { command: "transport.send", srcId: s, dstId: d, ships: n });
       return result;
@@ -5046,6 +5049,16 @@
     const stock = f.stock ?? 0;
     return { id: cityId, name: city.name || `#${cityId}`, stock: Math.floor(stock), capacity: f.capacity ?? 0, use: key === "wine" && Number.isFinite(f.wineSpending) ? f.wineSpending : 0, safe: warehouseSafe(city) ?? 0, queue: nextUpgradeCost(cityId, city, key), building: Object.values(city.buildings || {}).flat().some((b) => b && b.underConstruction) };
   }
+  function bookSent(r, srcId, cargo) {
+    if (!r || !r.ok || r.dryRun || r.onScreen) return;
+    const city = tnt.data.storage.city?.[srcId];
+    if (!city) return;
+    for (const [k, v] of Object.entries(cargo || {})) if (typeof city[k] === "number" && v > 0) city[k] = Math.max(0, city[k] - Math.floor(v));
+    try {
+      tnt.core.storage.save();
+    } catch (e) {
+    }
+  }
   function css() {
     if (document.getElementById("tntShipCss")) return;
     const s = document.createElement("style");
@@ -5399,6 +5412,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const cargo = Object.fromEntries(c.items.filter((i) => i.amount > 0).map((i) => [i.key, i.amount]));
     const r = await tnt.ikariam.do.transport.send({ srcId: D.srcId, dstId: D.dstId, cargo, ships: D.S, freighters: D.info.hasFreighterInput ? D.F : void 0, fields: D.info.fields, dryRun: dry });
     D.busy = false;
+    bookSent(r, D.srcId, cargo);
     if (!r.ok) {
       toast(`TNT: not sent. ${r.text}`);
       return update(D);
@@ -5455,6 +5469,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     }
     const dry = isDryRun();
     const r = await tnt.ikariam.do.transport.send({ srcId, dstId, cargo: { [res]: p.goods }, ships: p.n, fields: info.fields, dryRun: dry });
+    bookSent(r, srcId, { [res]: p.goods });
     toast(r.ok ? `${dry ? "TNT dry run: would send" : "Sent"} ${p.n} ship${p.n > 1 ? "s" : ""} (${fmt2(p.goods)} ${RES_NAME[res].toLowerCase()}) ${src.name} \u2192 ${dst.name}.${dry ? " Nothing was sent." : ""}` : `TNT: not sent. ${r.text}`);
     return true;
   }

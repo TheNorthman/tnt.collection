@@ -211,8 +211,9 @@ async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, d
             // handles it exactly as after its own Send button (the port redraws and the ship is loaded in the animation); our
             // observer sees it through the parseResponse hook. For any other town only our own data is updated.
             const onScreen = (tnt.ikariam.observer?.snapshot().cityId ?? null) === s;
-            if (onScreen && feedGame(text)) setTimeout(closePortView, 600);
-            else { try { tnt.ikariam.observer.observe(text); } catch (e) { /* our own data catches up at the next reply */ } }
+            // Never observe the reply of another town: its header numbers belong to the town on screen and would be stored under the sender.
+            if (onScreen) { if (feedGame(text)) setTimeout(closePortView, 600); else { try { tnt.ikariam.observer.observe(text); } catch (e) { /* our own data catches up at the next reply */ } } }
+            result.onScreen = onScreen;
         }
         issue(result.ok ? 'issued' : 'failed', { command: 'transport.send', srcId: s, dstId: d, ships: n });
         return result;
