@@ -219,7 +219,7 @@ function setShipsFromGoods(D) {
     const p = planFleet({ total: c.total, freeShips: freeS(D), freeFreighters: freeF(D), shipCap: capS(D), freighterCap: capF(D), rounding: prefs().rounding });
     D.S = p.S; D.F = p.F;
 }
-const fleetFor = (D, total, rounding) => planFleet({ total, freeShips: freeS(D), freeFreighters: freeF(D), shipCap: capS(D), freighterCap: capF(D), rounding });
+const fleetFor = (D, total, rounding) => planFleet({ onlyFull: true, total, freeShips: freeS(D), freeFreighters: freeF(D), shipCap: capS(D), freighterCap: capF(D), rounding });
 function applyHelper(D, h) {
     const pf = prefs(), k = D.res, can = canLeave(D, k), cap = capS(D);
     D.touched = true;

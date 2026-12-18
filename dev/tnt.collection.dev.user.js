@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.58
+// @version      3.1.1-dev.59
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4840,9 +4840,10 @@
   function leavesTooLittle(srcAfter, usePerHour, hours = 1) {
     return usePerHour > 0 && srcAfter / usePerHour < hours;
   }
-  function planFleet({ total, freeShips = 0, freeFreighters = 0, shipCap = 500, freighterCap = 5e4, rounding = "nearest" }) {
+  function planFleet({ total, freeShips = 0, freeFreighters = 0, shipCap = 500, freighterCap = 5e4, rounding = "nearest", onlyFull = false }) {
     const t = Math.max(0, total);
     const F = freighterCap > 0 ? Math.min(freeFreighters, Math.floor(t / freighterCap + 1e-9)) : 0;
+    if (onlyFull && F > 0) return { S: 0, F };
     let S = roundShips(Math.max(0, t - F * freighterCap) / (shipCap > 0 ? shipCap : 500), rounding);
     let f = F;
     if (S > freeShips && f < freeFreighters) {
@@ -5194,7 +5195,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     D.S = p.S;
     D.F = p.F;
   }
-  var fleetFor = (D, total, rounding) => planFleet({ total, freeShips: freeS(D), freeFreighters: freeF(D), shipCap: capS(D), freighterCap: capF(D), rounding });
+  var fleetFor = (D, total, rounding) => planFleet({ onlyFull: true, total, freeShips: freeS(D), freeFreighters: freeF(D), shipCap: capS(D), freighterCap: capF(D), rounding });
   function applyHelper(D, h) {
     const pf = prefs(), k = D.res, can = canLeave(D, k), cap = capS(D);
     D.touched = true;
