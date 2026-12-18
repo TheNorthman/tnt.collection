@@ -115,6 +115,7 @@ const describe = (p) => `${p.tagName.toLowerCase()}${p.id ? '#' + p.id : ''}${p.
 function reorderParent(parent, cities, order) {
     const entries = [...parent.children].filter(e => e.matches(ENTRY_TAGS) && (e.tagName !== 'DIV' || e.querySelectorAll('*').length < TILE_CAP));
     if (entries.length < 2) return false;
+    if (entries.some(e => /\b\d{1,2}\.\d{1,2}\.\d{4}\b/.test(e.textContent))) return false;   // dated rows (Mayor town news, reports) are in time order, never city order
     const ids = entries.map(e => matchCity(probeOf(e, cities), cities));
     if (ids.filter(i => i === null).length >= ids.filter(i => i !== null).length) return false;   // rows that come in pairs (a city row plus a detail row) are not a plain city list
     const plan = planList(ids, order);

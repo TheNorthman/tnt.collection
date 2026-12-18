@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.67
+// @version      3.1.1-dev.68
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4703,6 +4703,7 @@
   function reorderParent(parent, cities, order) {
     const entries = [...parent.children].filter((e) => e.matches(ENTRY_TAGS) && (e.tagName !== "DIV" || e.querySelectorAll("*").length < TILE_CAP));
     if (entries.length < 2) return false;
+    if (entries.some((e) => /\b\d{1,2}\.\d{1,2}\.\d{4}\b/.test(e.textContent))) return false;
     const ids = entries.map((e) => matchCity(probeOf(e, cities), cities));
     if (ids.filter((i) => i === null).length >= ids.filter((i) => i !== null).length) return false;
     const plan = planList(ids, order);
