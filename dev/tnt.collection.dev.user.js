@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.46
+// @version      3.1.1-dev.47
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2647,19 +2647,23 @@
     let tries = 0;
     expandTimer = setInterval(() => {
       if (++tries > 25) return clearInterval(expandTimer);
-      if (!document.querySelector('#mainview .pulldown, #mainview a[onclick*="pulldownAll"]')) return;
+      const link = document.querySelector('a[onclick*="pulldownAll"]');
+      if (!link) return;
       clearInterval(expandTimer);
+      if (link.dataset.tntExpanded) return;
+      link.dataset.tntExpanded = "1";
       try {
-        if (typeof pulldownAll === "function") {
-          pulldownAll();
-          debug("merchantNavy: expanded all", 3);
-        }
+        if (typeof pulldownAll === "function") pulldownAll();
+        else link.click();
+        debug("Trade Fleet: expanded all", 3);
       } catch (e) {
-        debug(`merchantNavy expand failed: ${e && e.message}`, 1);
+        debug(`Trade Fleet expand failed: ${e && e.message}`, 1);
       }
     }, 200);
   }
   function applyViewTweaks(view) {
+    debug(`view tweaks for ${view}`, 3);
+    if (typeof document !== "undefined" && tnt.settings.get("merchantNavyExpandAll", true)) expandTradeFleet();
     switch (view) {
       case "townHall":
         if (tnt.ikariam.get.city.core()?.isCapital === false && $("#sidebarWidget .indicator").length > 1) {
@@ -2693,7 +2697,6 @@
         $("#sidebarWidget .indicator").eq(1).trigger("click");
         break;
       case "merchantNavy":
-        if (tnt.settings.get("merchantNavyExpandAll", true)) expandTradeFleet();
         break;
       case "plunder":
       case "deployment":

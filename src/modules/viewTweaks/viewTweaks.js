@@ -11,23 +11,30 @@ import { tnt } from '../../core/tnt.js';
 
 const debug = (msg, level) => tnt.core.debug.log(msg, level);
 
-// Calls the page's pulldownAll() once the Trade Fleet rows exist (polls up to ~5 s); does nothing if the function is missing.
+// Trade Fleet: the view header has the game's "Expand all" arrow (<a onclick="pulldownAll()">). Whatever the view is called, when that
+// arrow is in the page, call pulldownAll() once for it (marked on the link). Polls up to ~5 s because the HTML lands after the reply.
 let expandTimer = null;
 function expandTradeFleet() {
     clearInterval(expandTimer);
     let tries = 0;
     expandTimer = setInterval(() => {
         if (++tries > 25) return clearInterval(expandTimer);
-        if (!document.querySelector('#mainview .pulldown, #mainview a[onclick*="pulldownAll"]')) return;
+        const link = document.querySelector('a[onclick*="pulldownAll"]');
+        if (!link) return;
         clearInterval(expandTimer);
+        if (link.dataset.tntExpanded) return;
+        link.dataset.tntExpanded = '1';
         try {
-            if (typeof pulldownAll === 'function') { pulldownAll(); debug('merchantNavy: expanded all', 3); }
-        } catch (e) { debug(`merchantNavy expand failed: ${e && e.message}`, 1); }
+            if (typeof pulldownAll === 'function') pulldownAll(); else link.click();
+            debug('Trade Fleet: expanded all', 3);
+        } catch (e) { debug(`Trade Fleet expand failed: ${e && e.message}`, 1); }
     }, 200);
 }
 
 // Per-view tweaks, keyed by the view the game switched to (ikariam.templateView.id in the old code).
 export function applyViewTweaks(view) {
+    debug(`view tweaks for ${view}`, 3);
+    if (typeof document !== 'undefined' && tnt.settings.get('merchantNavyExpandAll', true)) expandTradeFleet();
     switch (view) {
         case 'townHall':
             if (tnt.ikariam.get.city.core()?.isCapital === false && $('#sidebarWidget .indicator').length > 1) {
@@ -51,7 +58,6 @@ export function applyViewTweaks(view) {
         case 'resource': $('#sidebarWidget .indicator').eq(1).trigger('click'); break;
         case 'merchantNavy':
             // Trade Fleet: run the game's own "Expand all" (the arrow in the view header). The rows arrive with the view HTML, so wait until they are in the DOM.
-            if (tnt.settings.get('merchantNavyExpandAll', true)) expandTradeFleet();
             break;
         case 'plunder':
         case 'deployment':
