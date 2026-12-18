@@ -5,6 +5,7 @@
 ### Changed
 - **Town order:** TNT now uses the game's own town order (Options > Town Order, also Sort by Custom with Save Order) instead of its own. The Cities tab and TNT's own order setting are removed. The game applies its order only to its city dropdown, so the module (renamed Town order in game lists, always on) still puts the game's other lists of your towns (palace, finances, port, dockyard, shrine and similar) into the game's order. The Resources, Buildings, Army and Navy tables list towns in that order (they used to be sorted by trade good). A saved TNT order is ignored. The order is read from the game's live model (`tnt.ikariam.get.city.order()`), because the header data of a reply comes in id order.
 - The Units column header (Resources table) uses the game's helm picture (`ikipedia/helm.png`, the whole tall picture at half size, its white background made see-through with a multiply blend) instead of the general's portrait, and so does the Army view button.
+- Mine tooltips: the island names in the Saw mills tooltip also have the island's luxury icon in front (the Luxury mines tooltip already had it).
 
 ### Fixed
 - Remove flying shop did nothing in the city view: the shop is `#cityFlyingShopContainer` (the old code only hid the premium offer box and the left menu shop slots). It is now hidden with a style rule.
