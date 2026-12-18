@@ -30,38 +30,15 @@ tnt.ui.openOptions = function (tabIndex = 0) {
                     if (i > 0 || el.id === 'mainview') { el.style.overflow = 'visible'; el.style.clipPath = 'none'; el.style.clip = 'auto'; }
                 }
             };
-            // The game draws its own (blank) corner square above our badge: find it under the badge and paint the icon on it
-            const paintCorner = () => {
+            // The game paints its blank corner square above anything inside the content, so the badge is moved up to the window box itself
+            const placeCorner = () => {
                 const badge = document.querySelector('#tntOptionsView .tntCornerIcon');
-                const view = document.getElementById('tntOptionsView');
-                if (!badge || !view || !document.elementsFromPoint) return;
-                const r = badge.getBoundingClientRect();
-                if (__TNT_DEBUG__ && tnt.debug) {
-                    const d = (el) => { const b = el.getBoundingClientRect(); return `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${el.className && el.className.baseVal === undefined ? '.' + String(el.className).trim().replace(/\s+/g, '.') : ''} ${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}x${Math.round(b.height)}`; };
-                    tnt.debug.report('options corner', {
-                        badge: d(badge),
-                        displayAtCenter: document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).slice(0, 12).map(d),
-                        ancestors: (() => { const a = []; for (let e = badge.parentElement; e && a.length < 14; e = e.parentElement) a.push(d(e) + ' ov=' + getComputedStyle(e).overflow); return a; })()
-                    });
-                }
-                const native = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).find((el) => {
-                    if (view.contains(el) || el === document.body || el === document.documentElement) return false;
-                    const b = el.getBoundingClientRect();
-                    return b.width >= 40 && b.width <= 80 && b.height >= 40 && b.height <= 80;
-                });
-                if (!native) return;
-                const icon = getComputedStyle(view).getPropertyValue('--tntCorner').trim();
-                if (!icon) return;
-                const old = getComputedStyle(native).backgroundImage;
-                native.style.backgroundImage = old && old !== 'none' ? `${icon}, ${old}` : icon;
-                native.style.backgroundSize = '56px 56px' + (old && old !== 'none' ? ', auto' : '');
-                native.style.backgroundRepeat = 'no-repeat';
-                native.style.backgroundPosition = 'center' + (old && old !== 'none' ? ', 0 0' : '');
-                badge.style.display = 'none';
+                const box = document.getElementById('TNTCollection');
+                if (badge && box) box.appendChild(badge);
             };
             unclip();
             setTimeout(unclip, 300);
-            setTimeout(paintCorner, 400);
+            placeCorner();
             hideBanner();
             setTimeout(hideBanner, 300);
             setTimeout(hideBanner, 1000);
