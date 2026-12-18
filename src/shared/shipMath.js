@@ -25,13 +25,25 @@ export function roundShips(ratio, rounding) {
 }
 
 // One plan. mode: 'ships' (p.ships), 'quick' (p.quickPct: 25|50|75|'last', p.lastShips), 'all', 'fill' (fill the target), 'keep' (p.keep stays in the source).
-export function planShipment({ mode, p = {}, rounding = 'nearest', shipCap = 500, freeShips = 0, src, dst, reserves }) {
+// extras: other goods sent in the same transport, [{ key, amount, src }] (src as above, for that resource). In ships/quick/all the ship count is the
+// fleet and the main resource fills what the extras leave; in fill/keep the extras are added to what is wanted. Returns `goods` = everything
+// carried, `mainGoods` and `extraGoods` { key: amount } (an extra is cut to what its town can spare after its own reserve).
+export function planShipment({ mode, p = {}, rounding = 'nearest', shipCap = 500, freeShips = 0, src, dst, reserves, extras = [] }) {
     const cap = shipCap > 0 ? shipCap : 500;
     const res = reserveOf(src, reserves);
     const stock = Math.max(0, Number(src.stock) || 0);
     const avail = Math.max(0, stock - res.reserve);
-    const maxByGoods = Math.floor(avail / cap);
-    const maxShips = Math.max(0, Math.min(Math.floor(freeShips) || 0, maxByGoods));
+    const extraGoods = {};
+    let extraTotal = 0;
+    for (const e of extras) {
+        const r = reserveOf(e.src, reserves);
+        const can = Math.max(0, (Number(e.src.stock) || 0) - r.reserve);
+        const v = Math.max(0, Math.min(Math.floor(Number(e.amount) || 0), Math.floor(can)));
+        if (v > 0) { extraGoods[e.key] = v; extraTotal += v; }
+    }
+    const free = Math.max(0, Math.floor(freeShips) || 0);
+    const maxByGoods = Math.floor((avail + extraTotal) / cap);
+    const maxShips = Math.max(0, Math.min(free, maxByGoods));
     const space = Math.max(0, (Number(dst.capacity) || 0) - (Number(dst.stock) || 0));
     let want = 0;
     if (mode === 'ships') want = Math.max(0, Math.floor(Number(p.ships) || 0)) * cap;
@@ -39,16 +51,23 @@ export function planShipment({ mode, p = {}, rounding = 'nearest', shipCap = 500
     else if (mode === 'all') want = maxShips * cap;
     else if (mode === 'fill') want = space;
     else if (mode === 'keep') want = Math.max(0, stock - Math.max(0, Number(p.keep) || 0));
-    const ratio = want / cap;
-    let n = mode === 'ships' ? Math.floor(ratio + 1e-9) : roundShips(ratio, rounding);
+    // ships/fill/keep: the extras are added on top of what is wanted; quick/all: the ship count is the fleet and the extras ride inside it.
+    // In ships mode the main goods stay at the chosen ships' worth and any room left over is reported (room), so the extras never eat into it.
+    const additive = mode === 'ships' || mode === 'fill' || mode === 'keep';
+    const wantTotal = additive ? want + extraTotal : want;
+    const ratio = wantTotal / cap;
+    let n = mode === 'ships' ? (extraTotal > 0 ? Math.ceil(ratio - 1e-9) : Math.floor(ratio + 1e-9)) : roundShips(ratio, rounding);
+    n = Math.max(n, Math.ceil(extraTotal / cap - 1e-9));
     let cappedBy = null;
-    if (n > maxShips) { cappedBy = (Math.floor(freeShips) || 0) < maxByGoods ? 'free ships' : 'reserve / stock'; n = maxShips; }
+    if (n > maxShips) { cappedBy = free < maxByGoods ? 'free ships' : 'reserve / stock'; n = maxShips; }
     n = Math.max(0, n);
-    const goods = n * cap;
+    const mainGoods = Math.max(0, Math.min(Math.floor(avail), n * cap - extraTotal, mode === 'ships' ? want : Infinity));
+    const carried = mainGoods + extraTotal;
     return {
-        ...res, avail, maxByGoods, maxShips, space, want, ratio, n, goods, cappedBy,
-        srcAfter: stock - goods, dstAfter: (Number(dst.stock) || 0) + goods,
-        wasted: Math.max(0, goods - space), leftover: goods - want
+        ...res, avail, maxByGoods, maxShips, space, want, wantTotal, ratio, n, cappedBy,
+        goods: carried, mainGoods, extraGoods, extraTotal, room: Math.max(0, n * cap - carried), fits: extraTotal <= n * cap,
+        srcAfter: stock - mainGoods, dstAfter: (Number(dst.stock) || 0) + mainGoods,
+        wasted: Math.max(0, mainGoods - space), leftover: n * cap - wantTotal
     };
 }
 

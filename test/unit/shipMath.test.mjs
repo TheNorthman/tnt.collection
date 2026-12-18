@@ -44,3 +44,27 @@ test('no free ships or nothing to spare gives zero', () => {
 test('wine rule', () => {
   assert.equal(leavesTooLittle(500, 640, 1), true); assert.equal(leavesTooLittle(700, 640, 1), false); assert.equal(leavesTooLittle(0, 0, 1), false);
 });
+
+test('ships mode: the extras are added on top, the leftover room is reported', () => {
+  const wine = { stock: 9000, capacity: 58000, use: 310, safe: 1800, queue: 0 };
+  const p = planShipment({ ...base, mode: 'ships', p: { ships: 10 }, extras: [{ key: 'wine', amount: 1700, src: wine }] });
+  assert.equal(p.n, 14); assert.equal(p.mainGoods, 5000); assert.equal(p.extraGoods.wine, 1700); assert.equal(p.goods, 6700); assert.equal(p.room, 300);
+});
+test('extras can add ships and are cut to what the town can spare', () => {
+  const wine = { stock: 5000, capacity: 58000, use: 310, safe: 0, queue: 0 };
+  const p = planShipment({ ...base, mode: 'fill', freeShips: 99, rounding: 'nearest', extras: [{ key: 'wine', amount: 99999, src: wine }], reserves: { fixed: { on: true, value: 2000 } } });
+  assert.equal(p.extraGoods.wine, 3000);                         // 5000 minus the 2000 reserve
+  assert.equal(p.n, Math.round((33600 + 3000) / 500));            // want 33,600 + extras 3,000
+  assert.equal(p.goods, p.mainGoods + 3000);
+});
+test('extras that do not fit in the free ships are reported', () => {
+  const wine = { stock: 90000, capacity: 99999, use: 0, safe: 0, queue: 0 };
+  const p = planShipment({ ...base, freeShips: 2, mode: 'ships', p: { ships: 1 }, extras: [{ key: 'wine', amount: 5000, src: wine }] });
+  assert.equal(p.n, 2); assert.equal(p.fits, false);
+});
+
+test('quick and all: the extras ride inside the fleet', () => {
+  const wine = { stock: 9000, capacity: 58000, use: 0, safe: 0, queue: 0 };
+  const p = planShipment({ ...base, mode: 'all', extras: [{ key: 'wine', amount: 1700, src: wine }] });
+  assert.equal(p.n, 18); assert.equal(p.mainGoods, 9000 - 1700); assert.equal(p.goods, 9000);
+});
