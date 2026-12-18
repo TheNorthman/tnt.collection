@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.90
+// @version      3.1.1-dev.91
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -259,6 +259,7 @@
         changeNavigationCoord: this.get("allChangeNavigationCoord", true),
         showCityLvl: this.get("islandShowCityLvl", true),
         removeFlyingShop: this.get("cityRemoveFlyingShop", true),
+        removeBirds: this.get("cityRemoveBirds", true),
         notificationAdvisors: this.get("notificationAdvisors", true),
         notificationSound: this.get("notificationSound", true)
       };
@@ -279,6 +280,7 @@
         "allChangeNavigationCoord": true,
         "islandShowCityLvl": true,
         "cityRemoveFlyingShop": true,
+        "cityRemoveBirds": true,
         "cityShowResources": true,
         "cityShowResourcesPorpulation": true,
         "cityShowResourcesCitizens": true,
@@ -747,7 +749,8 @@
         ["tntCityShowArmy", resourceSettings.showArmy, "Army table", "Army per unit type"],
         ["tntCityShowFleet", resourceSettings.showFleet, "Navy table", "Navy per ship type"]
       ])) + section("City view", rows([
-        ["tntCityRemoveFlyingShop", settings.removeFlyingShop, "Remove flying shop", "Hide the flying shop in the city view"]
+        ["tntCityRemoveFlyingShop", settings.removeFlyingShop, "Remove flying shop", "Hide the flying shop in the city view"],
+        ["tntCityRemoveBirds", settings.removeBirds, "Remove bird animation", "Hide the flock of birds that flies across the city view"]
       ]))
     );
     const tabIsland = cols(section("Island view", rows([
@@ -802,6 +805,7 @@
       "tntAllChangeNavigationCoord": "allChangeNavigationCoord",
       "tntIslandShowCityLvl": "islandShowCityLvl",
       "tntCityRemoveFlyingShop": "cityRemoveFlyingShop",
+      "tntCityRemoveBirds": "cityRemoveBirds",
       "tntCityShowResources": "cityShowResources",
       "tntCityShowResourcesPorpulation": "cityShowResourcesPorpulation",
       "tntCityShowResourcesCitizens": "cityShowResourcesCitizens",
@@ -2795,6 +2799,15 @@
   // src/modules/uiTweaks/uiTweaks.js
   tnt.all = function() {
     const settings = this.settings.getFeatureSettings();
+    const birdStyle = document.getElementById("tntHideBirds");
+    if (settings.removeBirds && !birdStyle) {
+      const st = document.createElement("style");
+      st.id = "tntHideBirds";
+      st.textContent = ".bird_swarm { display: none !important; }";
+      document.head.appendChild(st);
+    } else if (!settings.removeBirds && birdStyle) {
+      birdStyle.remove();
+    }
     if (settings.removePremiumOffers) {
       $(".premiumOfferBox").hide();
       hidePremiumBanners(document);

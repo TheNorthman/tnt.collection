@@ -198,6 +198,7 @@ tnt.settings = {
                 changeNavigationCoord: this.get("allChangeNavigationCoord", true),
                 showCityLvl: this.get("islandShowCityLvl", true),
                 removeFlyingShop: this.get("cityRemoveFlyingShop", true),
+                removeBirds: this.get("cityRemoveBirds", true),
                 notificationAdvisors: this.get("notificationAdvisors", true),
                 notificationSound: this.get("notificationSound", true)
             };
@@ -221,6 +222,7 @@ tnt.settings = {
                 "allChangeNavigationCoord": true,
                 "islandShowCityLvl": true,
                 "cityRemoveFlyingShop": true,
+                "cityRemoveBirds": true,
                 "cityShowResources": true,
                 "cityShowResourcesPorpulation": true,
                 "cityShowResourcesCitizens": true,

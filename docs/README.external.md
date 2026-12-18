@@ -36,7 +36,7 @@ Upgrading from 2.x: your old data is kept and migrated automatically.
 - **Refresh tour**: visits all your cities with the game's own city switch and returns to where you started
 - **Island view**: town level shown next to every city
 - **Layout keeper**: remembers the position of the main window, sidebar and city map
-- **Cleanup and tweaks**: premium offers, flying shop, footer navigation and some advisor clutter
+- **Cleanup and tweaks**: premium offers, flying shop, bird animation, footer navigation and some advisor clutter
 - **Modules and plugins**: switch feature modules on and off in the options; third-party plugins can read game data through a safe API
 
 See [docs/features.md](https://github.com/TheNorthman/tnt.collection/blob/main/docs/features.md) for the full description and [docs/plugins.md](https://github.com/TheNorthman/tnt.collection/blob/main/docs/plugins.md) for plugin authors. Developer notes are in [docs/developer-readme.md](https://github.com/TheNorthman/tnt.collection/blob/main/docs/developer-readme.md); the architecture is in [docs/architecture/](https://github.com/TheNorthman/tnt.collection/tree/main/docs/architecture).

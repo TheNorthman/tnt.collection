@@ -7,6 +7,17 @@ tnt.all = function () {
         // Common functionality that runs on all pages
         const settings = this.settings.getFeatureSettings();
 
+        // Bird swarm animation (selector .bird_swarm, as used by Ikariam Enhanced UI): a style rule so birds added later are hidden too
+        const birdStyle = document.getElementById('tntHideBirds');
+        if (settings.removeBirds && !birdStyle) {
+            const st = document.createElement('style');
+            st.id = 'tntHideBirds';
+            st.textContent = '.bird_swarm { display: none !important; }';
+            document.head.appendChild(st);
+        } else if (!settings.removeBirds && birdStyle) {
+            birdStyle.remove();
+        }
+
         // Apply global UI modifications
         if (settings.removePremiumOffers) {
             $('.premiumOfferBox').hide();

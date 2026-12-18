@@ -117,7 +117,8 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                 ['tntCityShowFleet', resourceSettings.showFleet, 'Navy table', 'Navy per ship type']
             ])) +
             section('City view', rows([
-                ['tntCityRemoveFlyingShop', settings.removeFlyingShop, 'Remove flying shop', 'Hide the flying shop in the city view']
+                ['tntCityRemoveFlyingShop', settings.removeFlyingShop, 'Remove flying shop', 'Hide the flying shop in the city view'],
+                ['tntCityRemoveBirds', settings.removeBirds, 'Remove bird animation', 'Hide the flock of birds that flies across the city view']
             ])));
 
         const tabIsland = cols(section('Island view', rows([
@@ -182,6 +183,7 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntAllChangeNavigationCoord': 'allChangeNavigationCoord',
             'tntIslandShowCityLvl': 'islandShowCityLvl',
             'tntCityRemoveFlyingShop': 'cityRemoveFlyingShop',
+            'tntCityRemoveBirds': 'cityRemoveBirds',
             'tntCityShowResources': 'cityShowResources',
             'tntCityShowResourcesPorpulation': 'cityShowResourcesPorpulation',
             'tntCityShowResourcesCitizens': 'cityShowResourcesCitizens',
