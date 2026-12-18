@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- **Town order:** TNT now uses the game's own town order (Options > Town Order, also Sort by Custom with Save Order) instead of its own. The City order module, its Cities tab and the list reordering are removed; the game's own lists follow the game's order by themselves. The Resources, Buildings, Army and Navy tables list towns in that order (they used to be sorted by trade good). A saved TNT order is ignored.
 - The Units column header (Resources table) uses the game's helm picture (`ikipedia/helm.png`, the whole tall picture at half size, its white background made see-through with a multiply blend) instead of the general's portrait, and so does the Army view button.
 
 ### Fixed

@@ -433,10 +433,12 @@ tnt.dataCollector = {
                 list[cityID] = value.producedTradegood;
             }
         });
-        var order = { 2: 0, 1: 1, 3: 2, 4: 3 };
-        const byTradegood = Object.keys(list).sort((a, b) => order[list[a]] - order[list[b]]);
-        // The user's own city order (cityOrder module) wins when it is switched on
-        return tnt.cityOrder ? tnt.cityOrder.sortIds(byTradegood) : byTradegood;
+        // The game's own town order (Options > Town Order, also Sort by Custom): the game lists the own towns in that
+        // order in its header data, so the same order is used here. Towns the game does not list (yet) go last.
+        const gameOrder = (tnt.ikariam?.get?.city?.list?.() || []).filter(c => c.own).map(c => String(c.id));
+        const known = Object.keys(list);
+        const first = gameOrder.filter(id => known.includes(id));
+        return first.concat(known.filter(id => !first.includes(id)));
     },
 
     checkMinMax(city, resource) {

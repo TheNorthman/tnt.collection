@@ -118,8 +118,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             ])) +
             section('City view', rows([
                 ['tntCityRemoveFlyingShop', settings.removeFlyingShop, 'Remove flying shop', 'Hide the flying shop in the city view']
-            ]))) +
-            (tnt.cityOrder ? tnt.cityOrder.editorHtml() : section('City order', '<tr><td colspan="2">The "City order" module is switched off (Modules section on the General tab).</td></tr>'));
+            ])));
 
         const tabIsland = cols(section('Island view', rows([
             ['tntIslandShowCityLvl', settings.showCityLvl, 'Town levels on islands', 'Show the town hall level of each town on the island']
@@ -176,7 +175,6 @@ tnt.events.attachOptionsEventHandlers = function () {
             tnt.ikariam.do.window.refit();
         });
 
-        if (tnt.cityOrder) tnt.cityOrder.attachEditor();
 
         const settingHandlers = {
             'tntAllRemovePremiumOffers': 'allRemovePremiumOffers',
@@ -224,9 +222,6 @@ tnt.events.attachOptionsEventHandlers = function () {
                 }
                 tnt.settings.setLayoutPrefs(layoutPrefs);
             }
-
-            // City order (before the modules, so the order is kept even if the module is switched off now)
-            if (tnt.cityOrder) tnt.cityOrder.saveFromEditor();
 
             // Modules on/off
             tnt.core.modules.list().forEach(m => {
