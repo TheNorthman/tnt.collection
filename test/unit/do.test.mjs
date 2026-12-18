@@ -115,9 +115,10 @@ test('luxury goods go into their own cargo fields', () => {
   assert.match(body, /cargo_tradegood1=500/); assert.match(body, /cargo_tradegood4=1500/); assert.match(body, /cargo_resource=0/);
 });
 test('the transport view gives journey time, free ships and hidden fields', () => {
-  const html = `<input type="hidden" name="islandId" value="5694"/><input id="max_capacity" type="hidden" name="max_capacity" value="5"/><script>transportConfig = { 'journeyDuration': 970, 'transporterSpeed': 60, 'availableTransporters': 18, 'maxCapacityPerTransport': 500, 'loadingSpeed': 2.8 }</script>`;
+  const html = `<input type="hidden" name="islandId" value="5694"/><input id="max_capacity" type="hidden" name="max_capacity" value="5"/><script>transportConfig = { 'journeyDuration': 970, 'transporterSpeed': 60, 'availableTransporters': 18, 'maxCapacityPerTransport': 500, 'loadingSpeed': 2.8, 'freeFreighters' : 2, 'freighterCapacity': 50000 }</script><input id="selectedFreightersInput" name="freightersMax" value="0"/>`;
   const v = parseTransportView([['changeView', ['transport', html]]]);
   assert.deepEqual([v.journeySeconds, v.freeShips, v.shipCapacity, v.fields.islandId, v.fields.max_capacity], [970, 18, 500, '5694', '5']);
+  assert.deepEqual([v.freeFreighters, v.freighterCapacity, v.freighterInputs.length], [2, 50000, 1]);
   assert.equal(parseTransportView([['changeView', ['port', html]]]), null);
   assert.equal(parseTransportView('nope'), null);
 });

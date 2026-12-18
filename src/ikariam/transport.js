@@ -5,6 +5,8 @@
 // cargo_* form field of each resource (wood is called cargo_resource, the luxury goods cargo_tradegood1-4)
 export const CARGO_FIELD = { wood: 'cargo_resource', wine: 'cargo_tradegood1', marble: 'cargo_tradegood2', crystal: 'cargo_tradegood3', sulfur: 'cargo_tradegood4' };
 export const DEFAULT_SHIP_CAPACITY = 500;
+export const FREIGHTER_CAPACITY = 50000;
+export const FREIGHTER_SLOWDOWN = 20;   // freighters sail 20 times slower (the game's FREIGHTER_SHIP_BASE_SPEED_FACTOR)
 
 const num = (m) => (m ? Number(m[1]) : null);
 
@@ -32,6 +34,10 @@ export function parseTransportView(reply) {
         freeShips: num(/'availableTransporters'\s*:\s*(\d+)/.exec(html)),
         shipCapacity: num(/'maxCapacityPerTransport'\s*:\s*(\d+)/.exec(html)) || DEFAULT_SHIP_CAPACITY,
         loadingSpeed: num(/'loadingSpeed'\s*:\s*([\d.]+)/.exec(html)),
+        // large slow freighters (50,000 goods each, 20 times slower, see game-mechanics.md); the form only has their inputs when some are free
+        freeFreighters: num(/'freeFreighters'\s*:\s*(\d+)/.exec(html)) ?? 0,
+        freighterCapacity: num(/'freighterCapacity'\s*:\s*(\d+)/.exec(html)) || FREIGHTER_CAPACITY,
+        freighterInputs: [...html.matchAll(/<input[^>]*\b(?:name|id)="([^"]*[Ff]reighter[^"]*)"[^>]*>/g)].map(m => m[0].replace(/\s+/g, ' ')),
         fields
     };
 }
