@@ -35,6 +35,18 @@ tnt.ui.openOptions = function (tabIndex = 0) {
                 const badge = document.querySelector('#tntOptionsView .tntCornerIcon');
                 const box = document.getElementById('TNTCollection');
                 if (badge && box) box.appendChild(badge);
+                if (__TNT_DEBUG__ && tnt.debug && badge) {
+                    const d = (el) => { const b = el.getBoundingClientRect(); const cs = getComputedStyle(el); return `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${typeof el.className === 'string' && el.className ? '.' + el.className.trim().replace(/\\s+/g, '.') : ''} ${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}x${Math.round(b.height)} pos=${cs.position} z=${cs.zIndex}`; };
+                    const pseudo = (el, w) => { const cs = getComputedStyle(el, w); return cs.content !== 'none' ? `${w} ${cs.width}x${cs.height} pos=${cs.position} z=${cs.zIndex} bg=${cs.backgroundImage.slice(0, 80)}` : null; };
+                    setTimeout(() => {
+                        const r = badge.getBoundingClientRect();
+                        badge.style.pointerEvents = 'auto';
+                        const at = (x, y) => document.elementsFromPoint(x, y).slice(0, 10).map(d);
+                        const rep = { badge: d(badge), atBadgeCenter: at(r.left + 30, r.top + 30), atBadgeTopLeft: at(r.left + 6, r.top + 6), atLeftOfBadge: at(r.left - 10, r.top + 30), boxPseudo: [pseudo(box, '::before'), pseudo(box, '::after')], cPseudo: [pseudo(box.parentElement, '::before'), pseudo(box.parentElement, '::after')] };
+                        badge.style.pointerEvents = 'none';
+                        tnt.debug.report('options corner', rep);
+                    }, 600);
+                }
             };
             unclip();
             setTimeout(unclip, 300);
