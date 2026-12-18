@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.81
+// @version      3.1.1-dev.82
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5544,7 +5544,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   function decorateParent(parent, cities) {
     const found = cityList(parent, cities);
     if (!found) return;
-    if (found.entries.every((e) => e.tagName === "TR" && e.querySelector("input.button, a.button, button"))) parent.classList.add("tntCompactRows");
+    const mine = found.entries.filter((e, i) => found.ids[i] !== null);
+    if (mine.every((e) => e.tagName === "TR" && e.querySelector("input.button, a.button, button"))) parent.classList.add("tntCompactRows");
     const byId = Object.fromEntries(cities.map((c) => [c.id, c]));
     const current = String(tnt.ikariam?.get?.city?.current?.()?.id ?? "");
     found.entries.forEach((entry, i) => {
@@ -5562,6 +5563,24 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         text2.nodeValue = m[1];
         text2.after(cityIcon(good), document.createTextNode(m[2]));
       } else target.insertBefore(cityIcon(good), target.firstChild);
+    });
+  }
+  function decorateButtons(root, cities) {
+    const byName = new Map(cities.map((c) => [cleanName(c.name), c]));
+    const scope = root === document ? root : root.nodeType === 1 ? root.closest(".select_container") || root : null;
+    if (!scope) return;
+    scope.querySelectorAll(".dropDownButton a, .dropDownButton").forEach((a) => {
+      if (a.firstElementChild && !a.firstElementChild.classList.contains("tntCityIcon")) return;
+      if (a.querySelector(".tntCityIcon") || a.closest('[id^="tnt"], #tntOptionsView')) return;
+      const c = byName.get(cleanName(a.textContent));
+      const good = c && TRADEGOOD2[c.tradegood];
+      if (!good) return;
+      const text2 = [...a.childNodes].find((n) => n.nodeType === 3 && n.nodeValue.trim());
+      const m = text2 && /^(\s*\[\s*\d+\s*:\s*\d+\s*\]\s*)([\s\S]*)$/.exec(text2.nodeValue);
+      if (m && m[2].trim()) {
+        text2.nodeValue = m[1];
+        text2.after(cityIcon(good), document.createTextNode(m[2]));
+      } else a.insertBefore(cityIcon(good), a.firstChild);
     });
   }
   function applyTo(root) {
@@ -5582,6 +5601,11 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     }
     state2.busy = true;
     try {
+      try {
+        decorateButtons(root, cities);
+      } catch (e) {
+        tnt.core.debug.warn(`[TNT] cityOrder buttons failed: ${e.message}`, 1);
+      }
       for (const p of parents) {
         if (p.closest(SKIP_LISTS) || p.querySelector(":scope > tr.avatar")) continue;
         try {
@@ -5624,7 +5648,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (typeof document !== "undefined" && !document.getElementById("tntCityListStyle")) {
         const st = document.createElement("style");
         st.id = "tntCityListStyle";
-        st.textContent = ".tntCurrentCity, .tntCurrentCity > a, .tntCurrentCity > td, .tntCurrentCity a { font-weight: bold !important; } .tntCompactRows > tr > td { padding-top: 2px !important; padding-bottom: 2px !important; height: auto !important; line-height: 1.2; } .tntCompactRows .button { margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 1px !important; padding-bottom: 1px !important; }";
+        st.textContent = ".tntCurrentCity, .tntCurrentCity a, .tntCurrentCity td, .tntCurrentCity b { font-weight: 900 !important; color: #000 !important; -webkit-text-stroke: 0.35px #000; } .tntCompactRows > tr > td { padding-top: 0 !important; padding-bottom: 0 !important; height: 24px !important; line-height: 1.1; } .tntCompactRows > tr > td * { margin-top: 0 !important; margin-bottom: 0 !important; } .tntCompactRows .button { padding-top: 1px !important; padding-bottom: 1px !important; }";
         (document.head || document.documentElement).appendChild(st);
       }
       tnt.cityOrder = api;
