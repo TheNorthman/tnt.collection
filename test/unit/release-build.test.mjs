@@ -14,11 +14,11 @@ function built(mode) {
 
 test('release build has no debug log panel, styles or options', () => {
   const code = built('prod');
-  assert.ok(!/TNT Debug Log|tnt_debug_|tntDebugContainer|tnt\.debug = /.test(code));
+  assert.ok(!/Copy report for Claude|tnt_debug_|tntDebugContainer|tnt\.debug = /.test(code));
   assert.ok(/tnt\.core\.debug = \{/.test(code), 'no-op wrapper stays so logging calls are safe');
 });
 
 test('dev build has the debug log', () => {
   const code = built('dev');
-  assert.ok(/TNT Debug Log/.test(code) && /tnt_debug_panel/.test(code));
+  assert.ok(/Copy report for Claude/.test(code) && /tnt_debug_bar/.test(code));
 });

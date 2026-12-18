@@ -8,7 +8,7 @@ End-user documentation is in `README.md`. The architecture and the restructure p
 
 | Folder | Layer | Contents |
 |---|---|---|
-| `src/core/` | Core | event bus, namespaced store, module lifecycle, plugin host (`plugins.js`), settings, data, bootstrap (`init`), storage, debug wrapper, options dialog, templates; `core/debug/` is the debug log panel (dev builds only: `build.mjs` defines `__TNT_DEBUG__`, true for `build:dev`, false for `build:prod`; any other esbuild bundle of `src/` must define it too; release builds leave the file out and `tnt.core.debug.*` calls do nothing); `core/start/` holds the final `$(document).ready` call |
+| `src/core/` | Core | event bus, namespaced store, module lifecycle, plugin host (`plugins.js`), settings, data, bootstrap (`init`), storage, debug wrapper, options dialog, templates; `core/debug/` is the dev report bar that copies a diagnostic report for Claude (`tnt.debug.report/probe/trail`; dev builds only: `build.mjs` defines `__TNT_DEBUG__`, true for `build:dev`, false for `build:prod`; any other esbuild bundle of `src/` must define it too; release builds leave the file out and `tnt.core.debug.*` calls do nothing); `core/start/` holds the final `$(document).ready` call |
 | `src/shared/` | Shared helpers | `safeGet` |
 | `src/ikariam/` | Ikariam module | observer and hook (the only place that wraps the game's ajax), normalizers, `get` (read-only getters), `do` (commands such as `city.switchTo`), game constants; `legacy-*` files hold the old `tnt.get/is/has` reads still used as fallback |
 | `src/modules/*` | Modules | `resourceOverview`, `citySwitcher`, `tooltip`, `uiTweaks`, `viewTweaks`, `islandInfo`, `layoutKeeper` |

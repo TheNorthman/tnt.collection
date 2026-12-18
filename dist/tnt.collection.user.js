@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.100
+// @version      3.1.1-dev.101
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -389,7 +389,8 @@
     }
     tnt.core.storage.init();
     if (tnt.debug && typeof tnt.debug.applySettings === "function") tnt.debug.applySettings();
-    tnt.core.debug.log(`TNT Collection v${tnt.version} - Init...`, 1);
+    tnt.debug?.probe?.("modules", () => tnt.core.modules.list().map((m) => `${m.id}: ${m.enabled ? "on" : "off"}`).join("\n"));
+    tnt.core.debug.log(`TNT Collection v${tnt.version} - Init...`, 3);
     tnt.core.events.init();
     tnt.ikariam.install();
     tnt.core.modules.startAll();
@@ -716,14 +717,12 @@
     const rows = (list) => list.map((r) => row(r[0], r[1], r[2], r[3])).join("");
     const hasDebug = true;
     const aboutSection = (() => {
-      const lvl = (n, t) => `<option value="${n}"${dbg.level === n ? " selected" : ""}>${n} - ${t}</option>`;
-      return section(hasDebug ? "About &amp; debug" : "About", `
+      return section(hasDebug ? "About &amp; dev tools" : "About", `
                     <tr><td colspan="2" class="tntOpt">TNT Collection ${tnt.version}</td></tr>
                     <tr><td colspan="2" class="tntOpt" id="tntUpdateLine">
                         <a id="tntColUpgradeLink" href="" style="display:none;color:blue;">Version <span id="tntColVersion"></span> is available. Click here to update now!</a>
                     </td></tr>
-                    ${hasDebug ? row("tntDebugEnable", dbg.enable ?? true, "Debug logging", "Show the TNT debug log bar and panel on the page (dev builds only)") + `
-                    <tr><td></td><td class="tntOpt">Log level <select id="tntDebugLevel">${lvl(1, "Errors only")}${lvl(2, "Important")}${lvl(3, "Warnings")}${lvl(4, "Verbose")}</select></td></tr>` : ""}`, false);
+                    ${hasDebug ? row("tntDebugEnable", dbg.enable ?? true, "Dev report bar", "Show the bar that copies a diagnostic report for Claude (dev builds only)") : ""}`, false);
     })();
     const tabGeneral = cols(
       section("Interface", rows([
@@ -864,10 +863,7 @@
         if (on !== m.enabled) tnt.core.modules.setEnabled(m.id, on);
       });
       if ($("#tntDebugEnable").length) {
-        const debug2 = tnt.settings.get("debug", { enable: true, level: 3 });
-        debug2.enable = $("#tntDebugEnable").is(":checked");
-        debug2.level = parseInt($("#tntDebugLevel").val(), 10) || debug2.level;
-        tnt.settings.set("debug", debug2);
+        tnt.settings.set("debug", { enable: $("#tntDebugEnable").is(":checked") });
       }
       location.reload();
     });
@@ -1901,7 +1897,7 @@
   tnt.ikariam.install = function() {
     const log = (m, l = 2) => tnt.core.debug?.log?.(m, l);
     try {
-      tnt.core.bus.on("ikariam:*", (e) => log(`[TNT] ${e.name} #${e.seq} ${JSON.stringify(e.payload)}`, 4));
+      tnt.core.bus.on("ikariam:*", (e) => tnt.debug?.trail?.(`${e.name} #${e.seq}`));
       const seen = /* @__PURE__ */ new WeakSet();
       const onReply = (r) => tnt.ikariam.observer.observe(r);
       const a = typeof ajax !== "undefined" && wrapParseResponse(ajax.Responder, onReply, seen);
@@ -7323,399 +7319,142 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
 
   // src/core/debug/debug.js
   if (true) (function() {
-    const LEVELS = {
-      error: 1,
-      warn: 2,
-      info: 3
+    const MAX_PROBLEMS = 60;
+    const MAX_TRAIL = 40;
+    const reports = /* @__PURE__ */ new Map();
+    const probes = /* @__PURE__ */ new Map();
+    const problems = [];
+    const trail = [];
+    let bar3 = null;
+    const ts = () => (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8);
+    const text2 = (v) => {
+      if (typeof v === "string") return v;
+      try {
+        return JSON.stringify(v, null, 1);
+      } catch (e) {
+        return String(v);
+      }
     };
-    const LEVEL_META = {
-      error: { label: "ERROR", emoji: "\u274C", color: "#ff8a8a" },
-      warn: { label: "WARN", emoji: "\u26A0\uFE0F", color: "#ffe080" },
-      info: { label: "INFO", emoji: "\u2139\uFE0F", color: "#8ec5ff" }
-    };
-    function formatTime(ts = Date.now()) {
-      const date = new Date(ts);
-      const pad = (n) => `${n}`.padStart(2, "0");
-      return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    function addProblem(kind, msg) {
+      problems.push(`${ts()} ${kind} ${msg}`);
+      if (problems.length > MAX_PROBLEMS) problems.shift();
+      render2();
     }
-    function normalizeLevel(level) {
-      if (typeof level === "string") {
-        const key = level.toLowerCase();
-        if (LEVELS[key]) return key;
-        const parsed = parseInt(level, 10);
-        if (!isNaN(parsed)) {
-          if (parsed <= 1) return "error";
-          if (parsed === 2) return "warn";
-          return "info";
+    function build() {
+      const out = [`TNT report ${(/* @__PURE__ */ new Date()).toISOString()}`, `version ${tnt.version}`, `url ${location.href}`];
+      probes.forEach((fn, topic) => {
+        try {
+          out.push(`
+## ${topic}
+${text2(fn())}`);
+        } catch (e) {
+          out.push(`
+## ${topic}
+probe failed: ${e && e.message}`);
         }
+      });
+      reports.forEach((data, topic) => out.push(`
+## ${topic}
+${text2(data)}`));
+      out.push(`
+## problems (${problems.length})
+${problems.join("\n") || "none"}`);
+      out.push(`
+## recent events (${trail.length})
+${trail.join("\n") || "none"}`);
+      return out.join("\n");
+    }
+    function copy() {
+      const report = build();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(report).catch(() => fallbackCopy(report));
+      } else {
+        fallbackCopy(report);
       }
-      if (typeof level === "number") {
-        if (level <= 1) return "error";
-        if (level === 2) return "warn";
-        return "info";
+      if (bar3) {
+        bar3.classList.add("tnt_debug_flash");
+        setTimeout(() => bar3 && bar3.classList.remove("tnt_debug_flash"), 400);
       }
-      return "info";
     }
-    function levelToPriority(level) {
-      return LEVELS[normalizeLevel(level)] || LEVELS.info;
+    function fallbackCopy(report) {
+      const el = $('<textarea style="position:absolute;left:-9999px;top:0;"></textarea>');
+      $("body").append(el);
+      el.val(report).select();
+      document.execCommand("copy");
+      el.remove();
     }
-    function buildCollapsedHtml(state3) {
-      const lastEntry = state3.entries[state3.entries.length - 1];
-      const lastMessage = lastEntry ? `${lastEntry.emoji} ${lastEntry.message}` : "No logs yet";
-      const truncated = lastMessage.length > 40 ? `${lastMessage.slice(0, 37)}...` : lastMessage;
-      return `
-            <span class="tnt_debug_summary">${tnt.debug.escapeHtml(truncated)}</span>
-            <span class="tnt_debug_counts">(${state3.entries.length}) \u274C:${state3.counts.error} \u26A0\uFE0F:${state3.counts.warn} \u2139\uFE0F:${state3.counts.info}</span>`;
-    }
-    function buildFilterButtons(state3) {
-      const total = state3.entries.length;
-      return ["all", "error", "warn", "info"].map((filterKey) => {
-        const active = state3.filter === filterKey ? " active" : "";
-        const count = filterKey === "all" ? total : state3.counts[filterKey];
-        return `<button class="tnt_debug_filter_btn${active}" data-filter="${filterKey}">${filterKey.toUpperCase()} (${count})</button>`;
-      }).join("");
-    }
-    function buildPanelHtml(state3) {
-      const items = state3.entries.filter((entry) => state3.filter === "all" || entry.level === state3.filter).map((entry) => {
-        const cls = `tnt_debug_entry tnt_debug_entry_${entry.level}`;
-        return `
-                    <div class="${cls}" title="${tnt.debug.escapeHtml(entry.message)}" data-entry-id="${entry.id}">
-                        <span class="tnt_debug_entry_ts">${entry.ts}</span>
-                        <span class="tnt_debug_entry_lvl" style="color:${LEVEL_META[entry.level].color};">${LEVEL_META[entry.level].emoji}</span>
-                        <span class="tnt_debug_entry_msg">${tnt.debug.escapeHtml(entry.message)}</span>
-                    </div>`;
-      }).join("");
-      return `
-            <div class="tnt_debug_title">TNT Debug Log</div>
-            <div id="tntDebugList" class="tnt_debug_list">${items}</div>
-            <div class="tnt_debug_footer">
-                <div class="tnt_debug_filters">${buildFilterButtons(state3)}</div>
-                <div class="tnt_debug_panel_actions">
-                    <button id="tntDebugClearPanel" class="tnt_debug_clear" title="Clear log">Clear</button>
-                    <button id="tntDebugCopyPanel" class="tnt_debug_copy" title="Copy log">Copy</button>
-                </div>
-            </div>`;
-    }
-    function createEntryElement(entry) {
-      const div = document.createElement("div");
-      div.className = `tnt_debug_entry tnt_debug_entry_${entry.level}`;
-      div.title = entry.message;
-      div.dataset.entryId = entry.id;
-      div.innerHTML = `
-            <span class="tnt_debug_entry_ts">${entry.ts}</span>
-            <span class="tnt_debug_entry_lvl" style="color:${LEVEL_META[entry.level].color};">${LEVEL_META[entry.level].emoji}</span>
-            <span class="tnt_debug_entry_msg">${tnt.debug.escapeHtml(entry.message)}</span>`;
-      return div;
-    }
-    const DEFAULT_DEBUG_SETTINGS = { enable: true, level: 3 };
-    function ensureContainer() {
-      if ($("#tntDebugContainer").length === 0) {
-        $("body").append('<div id="tntDebugContainer"><div id="tntDebugPanel" class="tnt_debug_panel"></div><div id="tntDebugBar" class="tnt_debug_bar"></div></div>');
-      }
-      tnt.debug.$container = document.getElementById("tntDebugContainer");
-      tnt.debug.$bar = document.getElementById("tntDebugBar");
-      tnt.debug.$panel = document.getElementById("tntDebugPanel");
+    function render2() {
+      if (!bar3) return;
+      const enabled = tnt.debug.state.enabled;
+      bar3.style.display = enabled ? "flex" : "none";
+      bar3.classList.toggle("tnt_debug_bad", problems.length > 0);
+      bar3.querySelector(".tnt_debug_label").textContent = problems.length ? `Copy report (${problems.length} problems)` : "Copy report for Claude";
     }
     tnt.debug = {
-      state: {
-        entries: [],
-        counts: { error: 0, warn: 0, info: 0 },
-        enabled: DEFAULT_DEBUG_SETTINGS.enable,
-        level: DEFAULT_DEBUG_SETTINGS.level,
-        expanded: false,
-        filter: "all",
-        maxEntries: 500,
-        autoScrollLocked: false,
-        nextEntryId: 1
-      },
-      panelInitialized: false,
-      escapeHtml(str2) {
-        if (typeof str2 !== "string") return str2;
-        return str2.replace(/[&"'<>]/g, (tag) => ({
-          "&": "&amp;",
-          '"': "&quot;",
-          "'": "&#39;",
-          "<": "&lt;",
-          ">": "&gt;"
-        })[tag]);
-      },
+      state: { enabled: true },
       init() {
-        const raw = tnt.settings.get("debug", DEFAULT_DEBUG_SETTINGS);
-        this.state.enabled = !!raw.enable;
-        this.state.level = Number(raw.level || DEFAULT_DEBUG_SETTINGS.level);
-        this.state.filter = "all";
-        this.state.autoScrollLocked = false;
-        ensureContainer();
-        if (this.$panel) {
-          this.$panel.style.display = "none";
+        if (!document.getElementById("tntDebugBar")) {
+          $("body").append('<div id="tntDebugBar" class="tnt_debug_bar"><span class="tnt_debug_label"></span><button class="tnt_debug_clear" title="Clear the collected problems and events">Clear</button></div>');
         }
-        if (this.$bar) {
-          this.$bar.style.display = "flex";
-        }
-        if (this.$container) {
-          this.$container.style.display = "block";
-        }
-        this.render();
-        this.attachEvents();
+        bar3 = document.getElementById("tntDebugBar");
+        bar3.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (e.target.closest(".tnt_debug_clear")) {
+            problems.length = 0;
+            trail.length = 0;
+            render2();
+            return;
+          }
+          copy();
+        });
+        window.addEventListener("error", (e) => addProblem("uncaught", `${e.message} (${(e.filename || "").split("/").pop()}:${e.lineno})`));
+        window.addEventListener("unhandledrejection", (e) => addProblem("rejection", String(e.reason && e.reason.stack || e.reason)));
+        render2();
         return this;
       },
-      // Re-read the saved debug settings (init runs before storage is loaded, so call this after storage.init)
+      // init runs before storage is loaded: re-read the saved on/off setting afterwards
       applySettings() {
-        const raw = tnt.settings.get("debug", DEFAULT_DEBUG_SETTINGS);
-        this.state.enabled = raw.enable === void 0 ? DEFAULT_DEBUG_SETTINGS.enable : !!raw.enable;
-        this.state.level = Number(raw.level || DEFAULT_DEBUG_SETTINGS.level);
-        this.render();
-      },
-      isLevelEnabled(level) {
-        if (!this.state.enabled) return false;
-        return levelToPriority(level) <= this.state.level;
-      },
-      log(firstArg, secondArg, thirdArg = null) {
-        let level;
-        let message;
-        if ((typeof firstArg === "string" || typeof firstArg === "number") && secondArg !== void 0) {
-          if (typeof secondArg === "string" || typeof secondArg === "object") {
-            message = firstArg;
-            level = secondArg;
-          } else {
-            message = firstArg;
-            level = secondArg;
-          }
-        } else if ((typeof firstArg === "number" || typeof firstArg === "string") && secondArg === void 0) {
-          if (typeof firstArg === "string" && /^(error|warn|info)$/i.test(firstArg)) {
-            message = "";
-            level = firstArg;
-          } else {
-            message = firstArg;
-            level = "info";
-          }
-        } else {
-          message = firstArg;
-          level = secondArg || thirdArg || "info";
-        }
-        if ((typeof firstArg === "number" || /^(error|warn|info)$/i.test(String(firstArg))) && typeof secondArg === "string") {
-          level = firstArg;
-          message = secondArg;
-        }
-        const norm = normalizeLevel(level);
-        if (!this.isLevelEnabled(norm)) return;
-        const entry = {
-          id: this.state.nextEntryId++,
-          ts: formatTime(),
-          level: norm,
-          emoji: LEVEL_META[norm].emoji,
-          message: typeof message === "object" ? JSON.stringify(message) : String(message),
-          raw: message
-        };
-        this.state.entries.push(entry);
-        this.state.counts[norm] += 1;
-        let removedIds = [];
-        if (this.state.entries.length > this.state.maxEntries) {
-          const overflow = this.state.entries.length - this.state.maxEntries;
-          const removed = this.state.entries.splice(0, overflow);
-          removedIds = removed.map((item) => item.id);
-          removed.forEach((item) => {
-            this.state.counts[item.level] = Math.max(0, this.state.counts[item.level] - 1);
-          });
-        }
-        this.renderBar();
-        if (this.state.expanded && this.panelInitialized) {
-          this._removeEntriesFromList(removedIds);
-          this._appendEntryToList(entry);
-          this._updateFilterButtons();
-        }
-      },
-      info(msg) {
-        this.log("info", msg);
-      },
-      warn(msg) {
-        this.log("warn", msg);
-      },
-      error(msg) {
-        this.log("error", msg);
-      },
-      dir(obj) {
-        this.log("info", obj);
-      },
-      clear() {
-        this.state.entries = [];
-        this.state.counts = { error: 0, warn: 0, info: 0 };
-        this.state.autoScrollLocked = false;
-        this.state.nextEntryId = 1;
-        if (this.panelInitialized && this.$list) {
-          this.$list.innerHTML = "";
-        }
-        this._updateFilterButtons();
-        this.renderBar();
-      },
-      copy() {
-        const text2 = this.state.entries.map((entry) => `${entry.ts} ${entry.emoji} ${entry.message}`).join("\n");
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text2).catch(() => {
-          });
-        } else {
-          const el = $('<textarea style="position:absolute;left:-9999px;top:0;"></textarea>');
-          $("body").append(el);
-          el.val(text2).select();
-          document.execCommand("copy");
-          el.remove();
-        }
-      },
-      setFilter(filter) {
-        if (!["all", "error", "warn", "info"].includes(filter)) return;
-        this.state.filter = filter;
-        this.renderBar();
-        if (this.state.expanded && this.panelInitialized) {
-          this._updatePanelList();
-          this._updateFilterButtons();
-        }
-      },
-      setLevel(level) {
-        this.state.level = Number(level);
-        tnt.settings.set("debug", { enable: this.state.enabled, level: this.state.level });
-        this.render();
+        const raw = tnt.settings.get("debug", { enable: true });
+        this.state.enabled = raw.enable === void 0 ? true : !!raw.enable;
+        render2();
       },
       setEnabled(enabled) {
-        this.state.enabled = Boolean(enabled);
-        tnt.settings.set("debug", { enable: this.state.enabled, level: this.state.level });
-        this.render();
+        this.state.enabled = !!enabled;
+        tnt.settings.set("debug", { enable: this.state.enabled });
+        render2();
       },
-      toggleExpand() {
-        this.state.expanded = !this.state.expanded;
-        this.render();
+      report(topic, data) {
+        reports.set(String(topic), data);
       },
-      _removeEntriesFromList(removedIds = []) {
-        if (!this.$list || !removedIds.length) return;
-        removedIds.forEach((id) => {
-          const node = this.$list.querySelector(`[data-entry-id="${id}"]`);
-          if (node) node.remove();
-        });
+      probe(topic, fn) {
+        probes.set(String(topic), fn);
       },
-      _appendEntryToList(entry) {
-        if (!this.$list) return;
-        if (this.state.filter !== "all" && this.state.filter !== entry.level) return;
-        this.$list.appendChild(createEntryElement(entry));
-        this._trimPanelList();
-        if (!this.state.autoScrollLocked) this._scrollListToBottom();
+      trail(msg) {
+        trail.push(`${ts()} ${msg}`);
+        if (trail.length > MAX_TRAIL) trail.shift();
       },
-      _trimPanelList() {
-        if (!this.$list) return;
-        while (this.$list.children.length > this.state.maxEntries) {
-          this.$list.removeChild(this.$list.firstChild);
-        }
+      build,
+      copy,
+      // the old logging calls: only real problems are kept
+      warn(msg) {
+        addProblem("warn", text2(msg));
       },
-      _scrollListToBottom() {
-        if (!this.$list) return;
-        this.$list.scrollTop = this.$list.scrollHeight;
+      error(msg) {
+        addProblem("error", text2(msg));
       },
-      _onListScroll() {
-        if (!this.$list) return;
-        const atBottom = this.$list.scrollHeight - this.$list.scrollTop - this.$list.clientHeight < 4;
-        this.state.autoScrollLocked = !atBottom;
+      info() {
       },
-      _bindListScroll() {
-        if (!this.$list) return;
-        if (this._boundListScrollHandler) {
-          this.$list.removeEventListener("scroll", this._boundListScrollHandler);
-        }
-        this._boundListScrollHandler = this._onListScroll.bind(this);
-        this.$list.addEventListener("scroll", this._boundListScrollHandler);
+      dir() {
       },
-      _updatePanelList() {
-        if (!this.$list) return;
-        const entries = this.state.entries.filter((entry) => this.state.filter === "all" || entry.level === this.state.filter);
-        this.$list.innerHTML = entries.map((entry) => createEntryElement(entry).outerHTML).join("");
-        if (!this.state.autoScrollLocked) this._scrollListToBottom();
+      clear() {
+        problems.length = 0;
+        trail.length = 0;
+        render2();
       },
-      _updateFilterButtons() {
-        if (!this.$panel) return;
-        const filterContainer = this.$panel.querySelector(".tnt_debug_filters");
-        if (filterContainer) {
-          filterContainer.innerHTML = buildFilterButtons(this.state);
-        }
-      },
-      renderBar() {
-        if (!this.$bar) return;
-        this.$bar.innerHTML = buildCollapsedHtml(this.state);
-        this.$bar.style.display = "flex";
-      },
-      renderCollapsed() {
-        if (!this.$container || !this.$bar || !this.$panel) return;
-        this.renderBar();
-        this.$panel.style.display = "none";
-        this.$container.style.display = "block";
-      },
-      renderExpanded() {
-        if (!this.$container || !this.$bar || !this.$panel) return;
-        this.renderBar();
-        this.$panel.style.display = "flex";
-        this.$container.style.display = "block";
-        if (!this.panelInitialized) {
-          this.$panel.innerHTML = buildPanelHtml(this.state);
-          this.$list = this.$panel.querySelector("#tntDebugList");
-          this.panelInitialized = true;
-          this._bindListScroll();
-        } else {
-          this._updateFilterButtons();
-          this._updatePanelList();
-        }
-        if (!this.state.autoScrollLocked) this._scrollListToBottom();
-      },
-      render() {
-        if (!this.state.enabled) {
-          if (this.$container) {
-            this.$container.style.display = "none";
-            this.$container.setAttribute("data-off", "1");
-          }
-          return;
-        }
-        ensureContainer();
-        this.$container.removeAttribute("data-off");
-        if (this.state.expanded) {
-          this.renderExpanded();
-        } else {
-          this.renderCollapsed();
-        }
-      },
-      attachEvents() {
-        ensureContainer();
-        const self = this;
-        if (this.$bar) {
-          this.$bar.removeEventListener("click", this._barClickHandler);
-          this._barClickHandler = (e) => {
-            e.stopPropagation();
-            self.toggleExpand();
-          };
-          this.$bar.addEventListener("click", this._barClickHandler);
-        }
-        if (this.$container) {
-          this.$container.addEventListener("click", (e) => {
-            const target = e.target;
-            if (target.closest(".tnt_debug_copy")) {
-              e.stopPropagation();
-              self.copy();
-              const button = target.closest(".tnt_debug_copy");
-              if (button) {
-                button.classList.add("tnt_debug_copy_flash");
-                setTimeout(() => {
-                  button.classList.remove("tnt_debug_copy_flash");
-                }, 150);
-              }
-              return;
-            }
-            if (target.closest(".tnt_debug_clear")) {
-              e.stopPropagation();
-              self.clear();
-              return;
-            }
-            if (target.closest(".tnt_debug_filter_btn")) {
-              e.stopPropagation();
-              const filter = target.closest(".tnt_debug_filter_btn").dataset.filter;
-              self.setFilter(filter);
-              return;
-            }
-          });
-        }
+      log(msg, level) {
+        const l = typeof level === "string" ? level.toLowerCase() : level;
+        if (l === "error" || l === 1) this.error(msg);
+        else if (l === "warn") this.warn(msg);
       }
     };
   })();
@@ -8747,217 +8486,28 @@ body[data-tnt] #tnt_info_resources .tnt_building_maxed {
 body[data-tnt] #tnt_info_resources th[data-col-key] {
     cursor: move;
 }
-/* TNT debug panel (bottom-right) */
-body[data-tnt] #tntDebugContainer {
+/* TNT dev report bar (dev builds only) */
+body[data-tnt] .tnt_debug_bar {
     position: fixed !important;
     bottom: 8px;
     right: 8px;
     z-index: 1100 !important;
-    font-size: 11px;
-    pointer-events: none !important;
-    /* allow underlying city clicks outside active debug elements */
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px;
+    font: 11px Arial, Helvetica, sans-serif;
     color: #fff;
-    font-family: Arial, Helvetica, sans-serif;
-    box-sizing: border-box;
-    overflow: visible;
-    /* never grow past the viewport: leave room at the top so the game's Advisor area stays visible */
-    /* debug.js sets an inline display:block, so !important is needed */
-    display: flex !important;
-    flex-direction: column !important;
-    max-height: calc(100vh - 140px) !important;
+    background: rgba(0, 0, 0, 0.75);
+    border: 1px solid #8B4513;
+    border-radius: 4px;
+    cursor: pointer;
+    user-select: none;
 }
-
-
-body[data-tnt] .tnt_debug_panel {
-    width: 100% !important;
-    max-width: 50vw !important;
-}
-
-body[data-tnt] .tnt_debug_bar,
-body[data-tnt] .tnt_debug_panel {
-    pointer-events: auto !important;
-    /* active UI zones only */
-}
-
-body[data-tnt] .tnt_debug_panel {
-    display: none;
-    flex-direction: column;
-    width: 100%;
-    min-width: 500px;
-    max-width: 70vw;
-    max-height: calc(100vh - 190px);
-    min-height: 0;
-    background: rgba(0, 0, 0, 0.85);
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    border-radius: 8px;
-    padding: 8px;
-    box-shadow: 0 0 12px rgba(0, 0, 0, 0.7);
-    box-sizing: border-box;
-    overflow: hidden;
-    flex: 1 1 auto;
-    pointer-events: auto !important;
-    /* enable clicking inside debug UI */
-}
-
-body[data-tnt] .tnt_debug_bar {
-    flex: 0 0 auto !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    gap: 6px !important;
-    background: rgba(0, 0, 0, 0.55) !important;
-    border: 1px solid rgba(255, 255, 255, 0.3) !important;
-    border-radius: 6px !important;
-    padding: 4px 8px !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 500px !important;
-    cursor: pointer !important;
-    box-shadow: 0 0 8px rgba(0, 0, 0, 0.5) !important;
-    box-sizing: border-box !important;
-    pointer-events: auto !important;
-}
-
-body[data-tnt] .tnt_debug_bar:hover {
-    background: rgba(0, 0, 0, 0.75) !important;
-}
-
-body[data-tnt] .tnt_debug_summary {
-    font-weight: bold !important;
-    max-width: 220px !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-    white-space: nowrap !important;
-}
-
-body[data-tnt] .tnt_debug_counts {
-    opacity: 0.9 !important;
-    margin-left: auto !important;
-    text-align: right !important;
-}
-
-body[data-tnt] .tnt_debug_actions .tnt_debug_icon {
-    border: none !important;
-    background: transparent !important;
-    color: #fff !important;
-    cursor: pointer !important;
-    padding: 0 4px !important;
-    font-size: 11px !important;
-}
-
-body[data-tnt] .tnt_debug_copy_flash {
-    box-shadow: 0 0 6px 2px rgba(255, 255, 255, 0.9) !important;
-    border: 1px solid #fff !important;
-}
-
-/* Ensure list floats inside panel while footer stays visible */
-body[data-tnt] .tnt_debug_list {
-    display: flex !important;
-    flex-direction: column !important;
-    width: 100% !important;
-    min-width: inherit !important;
-    flex: 1 1 auto !important;
-    min-height: 0 !important;
-    max-height: none !important;
-    overflow-y: auto !important;
-    background: rgba(15, 15, 15, 0.9) !important;
-    border: 1px solid rgba(255, 255, 255, 0.15) !important;
-    border-radius: 4px !important;
-    padding: 4px !important;
-    box-sizing: border-box !important;
-}
-
-body[data-tnt] .tnt_debug_title,
-body[data-tnt] .tnt_debug_footer {
-    flex: 0 0 auto !important;
-}
-
-body[data-tnt] .tnt_debug_title {
-    margin-bottom: 6px !important;
-    font-weight: bold !important;
-}
-
-
-body[data-tnt] .tnt_debug_footer {
-    display: flex !important;
-    justify-content: space-between !important;
-    align-items: center !important;
-    flex-wrap: wrap !important;
-    gap: 8px !important;
-    margin-top: 6px !important;
-    width: 100% !important;
-    min-height: 28px !important;
-    box-sizing: border-box !important;
-    padding: 4px 6px !important;
-}
-
-body[data-tnt] .tnt_debug_filters,
-body[data-tnt] .tnt_debug_panel_actions {
-    display: flex !important;
-    align-items: center !important;
-    gap: 4px !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    min-width: 0 !important;
-}
-
-body[data-tnt] .tnt_debug_filters {
-    flex: 1 1 0 !important;
-    overflow: hidden !important;
-    min-width: 0 !important;
-}
-
-body[data-tnt] .tnt_debug_panel_actions {
-    flex: 0 0 auto !important;
-    margin-left: auto !important;
-    min-width: 0 !important;
-}
-
-body[data-tnt] .tnt_debug_filter_btn,
-body[data-tnt] .tnt_debug_panel_actions button {
-    margin: 0 !important;
-    padding: 2px 6px !important;
-    min-height: 24px !important;
-    line-height: 1.2 !important;
-    border: 1px solid #888 !important;
-    background: #333 !important;
-    color: #fff !important;
-    border-radius: 3px !important;
-    font-size: 10px !important;
-    cursor: pointer !important;
-    white-space: nowrap !important;
-}
-
-body[data-tnt] .tnt_debug_filter_btn.active {
-    background: #007acc !important;
-    border-color: #3ea5ff !important;
-}
-
-body[data-tnt] .tnt_debug_entry {
-    display: flex !important;
-    gap: 4px !important;
-    padding: 1px 2px !important;
-    font-size: 10px !important;
-    color: #eee !important;
-    white-space: pre-wrap !important;
-    word-break: break-word !important;
-    text-shadow: 0 1px 3px rgba(255, 255, 255, 0.9) !important;
-}
-
-body[data-tnt] .tnt_debug_entry_ts {
-    min-width: 48px !important;
-    opacity: 0.8 !important;
-    font-family: monospace !important;
-}
-
-body[data-tnt] .tnt_debug_entry_lvl {
-    width: 20px !important;
-}
-
-body[data-tnt] .tnt_debug_entry_msg {
-    flex: 1 !important;
-}
-
-/* debug switched off in the options (the !important display above would beat the inline display:none) */
-body[data-tnt] #tntDebugContainer[data-off] {
-    display: none !important;
+body[data-tnt] .tnt_debug_bar.tnt_debug_bad { background: rgba(120, 0, 0, 0.85); }
+body[data-tnt] .tnt_debug_bar.tnt_debug_flash { background: rgba(0, 110, 0, 0.9); }
+body[data-tnt] .tnt_debug_bar .tnt_debug_clear {
+    font-size: 10px;
+    padding: 1px 6px;
+    cursor: pointer;
 }`);
