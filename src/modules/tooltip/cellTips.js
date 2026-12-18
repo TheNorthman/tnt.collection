@@ -420,7 +420,7 @@ Object.assign(tnt.tooltip, {
         const sw = (i) => color(i, rows.length);
         const u = (t) => mute(t);
         const tableRows = rows.map((r, i) => ({ sw: sw(i), cells: [
-            `${wood ? '' : r.resKey ? ic(RES_INDEX[r.resKey]) + ' ' : ''}${r.isl.name || '?'} ${u(`[${r.k}] x${r.towns.length}`)}`,
+            `${TRADEGOOD_KEYS[r.isl.tradegoodType] ? ic(RES_INDEX[TRADEGOOD_KEYS[r.isl.tradegoodType]]) + ' ' : ''}${r.isl.name || '?'} ${u(`[${r.k}] x${r.towns.length}`)}`,
             Number.isFinite(r.level) ? bold(`${r.level}${r.upg ? bold(` ▸${r.level + 1}`, TIP_COLORS.blue) : ''}`) : u('?'),
             r.workers === null ? u('-') : bold(fmt(r.workers)) + (r.known < r.towns.length ? u('+') : ''),
             r.pool === null ? u('-') : bold(`${r.pool}%`, r.pool >= 100 ? TIP_COLORS.green : undefined),
