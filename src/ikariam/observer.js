@@ -7,6 +7,7 @@ import { normalizeHeader, normalizeBackground, normalizeIsland, isIslandBackgrou
 import { parseUpgradeCost } from './upgradeCost.js';
 import { parseMineView } from './mineView.js';
 import { parseResearchAdvisor } from './researchView.js';
+import { parseAdvisors } from './advisorView.js';
 import { reducerLevels } from '../shared/buildingCosts.js';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -130,6 +131,8 @@ export function createObserver({ bus, now = () => Date.now() }) {
         const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;
         const research = parseResearchAdvisor(found.template);   // the Research Advisor and its area switches carry the research state
         if (research) emit('research.seen', research);
+        const advisors = parseAdvisors(headerRaw?.advisors);   // header buttons of the four advisors, alert state
+        if (advisors) emit('advisors.seen', advisors);
         if (found.discount && found.discount.length >= 2) emit('finances.seen', { army: found.discount[0], fleet: found.discount[1] });   // Finances Basic Costs: troops then fleets
         applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === 'townHall' ? parseTownHall(found.template, found.thHtml) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
     }
@@ -149,6 +152,8 @@ export function createObserver({ bus, now = () => Date.now() }) {
     // dropdown list must say ownCity); a foreign city page is ignored here.
     function bootstrap(model, { view = null, background = null } = {}) {
         if (!model || typeof model !== 'object') { emit('parse.failed', { domain: 'bootstrap' }); return; }
+        const advisors = parseAdvisors(model.headerData?.advisors);
+        if (advisors) emit('advisors.seen', advisors);
         applyData({ headerRaw: model.headerData ?? null, backgroundRaw: background && (isIslandBackground(background) || bootstrapCityOk(background, model.headerData)) ? background : null, view: typeof view === 'string' && view ? view : null, viewRefreshed: false, source: 'bootstrap' });
     }
 

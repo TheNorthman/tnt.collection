@@ -118,6 +118,9 @@ export function digest(sum) {
             add('troops: Army and Navy tables are built', t.armyTable && t.navyTable);
         }
     }
+    // the header's advisor buttons: the detail shows the raw class of each so the reply shape is visible in the run output
+    const adv = (sum.events || []).map(String).filter(e => e.includes(' advisors.seen ')).pop();
+    add('advisor alert state read from the header', !!adv, adv ? adv.replace(/^\d+ advisors\.seen /, '').slice(0, 300) : 'no advisors.seen event (headerData.advisors missing or in another shape)');
     add('events seen', (sum.events || []).length > 0, `${(sum.events || []).length} events`);
     return checks;
 }
