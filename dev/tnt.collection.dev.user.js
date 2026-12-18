@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.59
+// @version      3.1.1-dev.60
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4843,7 +4843,7 @@
   function planFleet({ total, freeShips = 0, freeFreighters = 0, shipCap = 500, freighterCap = 5e4, rounding = "nearest", onlyFull = false }) {
     const t = Math.max(0, total);
     const F = freighterCap > 0 ? Math.min(freeFreighters, Math.floor(t / freighterCap + 1e-9)) : 0;
-    if (onlyFull && F > 0) return { S: 0, F };
+    if (onlyFull && freeFreighters > 0 && t > 0) return { S: 0, F: Math.max(1, F) };
     let S = roundShips(Math.max(0, t - F * freighterCap) / (shipCap > 0 ? shipCap : 500), rounding);
     let f = F;
     if (S > freeShips && f < freeFreighters) {

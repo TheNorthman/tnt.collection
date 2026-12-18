@@ -96,5 +96,6 @@ test('planFleet onlyFull sends whole freighters alone', async () => {
     const { planFleet } = await import('../../src/shared/shipMath.js');
     const a = { freeShips: 232, freeFreighters: 7, shipCap: 620, freighterCap: 53000, onlyFull: true, rounding: 'down' };
     assert.deepEqual(planFleet({ ...a, total: 64359 }), { S: 0, F: 1 });
-    assert.deepEqual(planFleet({ ...a, total: 5000 }), { S: 8, F: 0 });
+    assert.deepEqual(planFleet({ ...a, total: 49806 }), { S: 0, F: 1 });
+    assert.deepEqual(planFleet({ ...a, total: 5000, freeFreighters: 0 }), { S: 8, F: 0 });
 });

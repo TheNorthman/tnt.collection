@@ -86,8 +86,8 @@ export function fitShips({ total, freighters = 0, shipCap = 500, freighterCap = 
 export function planFleet({ total, freeShips = 0, freeFreighters = 0, shipCap = 500, freighterCap = 50000, rounding = 'nearest', onlyFull = false }) {
     const t = Math.max(0, total);
     const F = freighterCap > 0 ? Math.min(freeFreighters, Math.floor(t / freighterCap + 1e-9)) : 0;
-    // onlyFull: whole freighters alone when at least one fits; the remainder stays in the town
-    if (onlyFull && F > 0) return { S: 0, F };
+    // onlyFull: freighters alone (at least one when any is free); a remainder stays in the town
+    if (onlyFull && freeFreighters > 0 && t > 0) return { S: 0, F: Math.max(1, F) };
     let S = roundShips(Math.max(0, t - F * freighterCap) / (shipCap > 0 ? shipCap : 500), rounding);
     let f = F;
     if (S > freeShips && f < freeFreighters) { f++; S = roundShips(Math.max(0, t - f * freighterCap) / shipCap, rounding); }
