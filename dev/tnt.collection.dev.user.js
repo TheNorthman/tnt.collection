@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.89
+// @version      3.1.1-dev.90
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13,8 +13,8 @@
 // @grant        GM_setValue
 // @grant        GM_log
 // @grant        GM_xmlhttpRequest
-// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
-// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
+// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
+// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
 // @homepageURL  https://github.com/TheNorthman/tnt.collection
 // @supportURL   https://github.com/TheNorthman/tnt.collection/issues
 // ==/UserScript==
@@ -5460,7 +5460,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   var ENTRY_TAGS = "tr, li, option, div";
   var TILE_CAP = 80;
   var SKIP_LISTS = '[id^="tnt"], .tnt_info_panel, #tntOptionsView, #donationTableContainer, .donationTable, #mainview table.donation, #merchantNavy';
-  var state2 = { ctx: null, observer: null, timer: null, busy: false, found: /* @__PURE__ */ new Set() };
+  function isOrderEditor(parent) {
+    if (parent.closest('.ui-sortable, [class*="sortable"], [id*="ustomOrder"], [id*="itySort"]')) return true;
+    const save = document.getElementById("saveCityCustomOrder");
+    if (!save) return false;
+    const box = save.closest("form, .contentBox01h, #mainview") || save.parentElement;
+    return !!box && box.contains(parent);
+  }
+  var state2 = { dragging: false, ctx: null, observer: null, timer: null, busy: false, found: /* @__PURE__ */ new Set() };
   function cityIcon(good) {
     const img = document.createElement("img");
     img.className = "tntCityIcon";
@@ -5609,7 +5616,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       for (const p of parents) {
         if (p.closest(SKIP_LISTS) || p.querySelector(":scope > tr.avatar")) continue;
         try {
-          reorderParent(p, cities, order);
+          if (!state2.dragging && !isOrderEditor(p)) reorderParent(p, cities, order);
           decorateParent(p, cities);
         } catch (e) {
           tnt.core.debug.warn(`[TNT] cityOrder list failed: ${e.message}`, 1);
@@ -5650,6 +5657,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         st.id = "tntCityListStyle";
         st.textContent = ".tntCurrentCity:not(tr) { box-shadow: inset 0 0 0 100px rgba(90, 80, 60, 0.22); } .tntCurrentCity > td { box-shadow: inset 0 0 0 100px rgba(90, 80, 60, 0.22); } .tntCurrentCity, .tntCurrentCity > a:not(.button), .tntCurrentCity td:not(:has(.button)), .tntCurrentCity b { font-weight: bold !important; color: #3a2410 !important; } .tntCompactRows > tr > td { padding-top: 0 !important; padding-bottom: 0 !important; height: 32px !important; line-height: 1.1; } .tntCompactRows > tr > td * { margin-top: 0 !important; margin-bottom: 0 !important; } .tntCompactRows .button { padding-top: 1px !important; padding-bottom: 1px !important; }";
         (document.head || document.documentElement).appendChild(st);
+      }
+      if (typeof document !== "undefined") {
+        document.addEventListener("mousedown", () => {
+          state2.dragging = true;
+        }, true);
+        document.addEventListener("mouseup", () => {
+          state2.dragging = false;
+        }, true);
       }
       tnt.cityOrder = api;
       const run = () => {

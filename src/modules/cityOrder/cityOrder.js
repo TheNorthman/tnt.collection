@@ -10,7 +10,16 @@ const TILE_CAP = 80;       // a div only counts as a list entry when it is small
 // Lists that show own cities among other players' towns in the game's own order: left alone
 // (the mine/resource donation table keeps the player's rows together, own cities on top).
 const SKIP_LISTS = '[id^="tnt"], .tnt_info_panel, #tntOptionsView, #donationTableContainer, .donationTable, #mainview table.donation, #merchantNavy';   // the Trade Fleet table pairs every row with a cargo row: moving rows apart shifts the cargo bars
-const state = { ctx: null, observer: null, timer: null, busy: false, found: new Set() };
+// The Town Order editor in the game's Options (a drag-and-drop list, Save Order) must keep the order the player is building:
+// it is never reordered (icons are still added), and nothing is reordered while a mouse button is held down.
+function isOrderEditor(parent) {
+    if (parent.closest('.ui-sortable, [class*="sortable"], [id*="ustomOrder"], [id*="itySort"]')) return true;
+    const save = document.getElementById('saveCityCustomOrder');
+    if (!save) return false;
+    const box = save.closest('form, .contentBox01h, #mainview') || save.parentElement;
+    return !!box && box.contains(parent);
+}
+const state = { dragging: false, ctx: null, observer: null, timer: null, busy: false, found: new Set() };
 
 export function cityIcon(good) {
     const img = document.createElement('img');
@@ -152,7 +161,7 @@ function applyTo(root) {
         try { decorateButtons(root, cities); } catch (e) { tnt.core.debug.warn(`[TNT] cityOrder buttons failed: ${e.message}`, 1); }
         for (const p of parents) {
             if (p.closest(SKIP_LISTS) || p.querySelector(':scope > tr.avatar')) continue;       // never TNT's own tables or dialog, nor the donation table
-            try { reorderParent(p, cities, order); decorateParent(p, cities); } catch (e) { tnt.core.debug.warn(`[TNT] cityOrder list failed: ${e.message}`, 1); }
+            try { if (!state.dragging && !isOrderEditor(p)) reorderParent(p, cities, order); decorateParent(p, cities); } catch (e) { tnt.core.debug.warn(`[TNT] cityOrder list failed: ${e.message}`, 1); }
         }
     } finally { state.busy = false; }
 }
@@ -183,6 +192,10 @@ export const cityOrderModule = {
             st.id = 'tntCityListStyle';
             st.textContent = '.tntCurrentCity:not(tr) { box-shadow: inset 0 0 0 100px rgba(90, 80, 60, 0.22); } .tntCurrentCity > td { box-shadow: inset 0 0 0 100px rgba(90, 80, 60, 0.22); } .tntCurrentCity, .tntCurrentCity > a:not(.button), .tntCurrentCity td:not(:has(.button)), .tntCurrentCity b { font-weight: bold !important; color: #3a2410 !important; } .tntCompactRows > tr > td { padding-top: 0 !important; padding-bottom: 0 !important; height: 32px !important; line-height: 1.1; } .tntCompactRows > tr > td * { margin-top: 0 !important; margin-bottom: 0 !important; } .tntCompactRows .button { padding-top: 1px !important; padding-bottom: 1px !important; }';
             (document.head || document.documentElement).appendChild(st);
+        }
+        if (typeof document !== 'undefined') {
+            document.addEventListener('mousedown', () => { state.dragging = true; }, true);
+            document.addEventListener('mouseup', () => { state.dragging = false; }, true);
         }
         tnt.cityOrder = api;
         const run = () => { try { applyTo(document); } catch (e) { tnt.core.debug.warn(`[TNT] cityOrder failed: ${e.message}`, 1); } };

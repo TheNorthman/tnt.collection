@@ -7,6 +7,7 @@
 - The Units column header (Resources table) uses the game's helm picture (`ikipedia/helm.png`, the whole tall picture at half size, its white background made see-through with a multiply blend) instead of the general's portrait, and so does the Army view button.
 
 ### Fixed
+- Options > Town Order: the list of towns snapped back while you dragged. TNT's list reorderer no longer touches that editor (the towns still get their trade good picture) and does nothing while a mouse button is held down.
 - Header tooltips (Town Hall icon and others) no longer blink away when the mouse arrives from below: the box is non-interactive every time it is shown and is placed from the entry point at once.
 - Town Hall header icon tooltip no longer disappears when the mouse moves a few pixels up over the icon: the link around the icon now covers the whole picture (it was smaller, so the top of the icon was outside the hover area).
 
