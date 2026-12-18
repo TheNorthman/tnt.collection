@@ -82,6 +82,16 @@ export function fitShips({ total, freighters = 0, shipCap = 500, freighterCap = 
     return roundShips(Math.max(0, total - freighters * freighterCap) / (shipCap > 0 ? shipCap : 500), rounding);
 }
 
+// Freighters first: as many free freighters as the goods fill, merchant ships for the rest. Returns { S, F }.
+export function planFleet({ total, freeShips = 0, freeFreighters = 0, shipCap = 500, freighterCap = 50000, rounding = 'nearest' }) {
+    const t = Math.max(0, total);
+    const F = freighterCap > 0 ? Math.min(freeFreighters, Math.floor(t / freighterCap + 1e-9)) : 0;
+    let S = roundShips(Math.max(0, t - F * freighterCap) / (shipCap > 0 ? shipCap : 500), rounding);
+    let f = F;
+    if (S > freeShips && f < freeFreighters) { f++; S = roundShips(Math.max(0, t - f * freighterCap) / shipCap, rounding); }
+    return { S: Math.min(S, freeShips), F: f };
+}
+
 // What an order really carries. cargo: { key: typed amount }, facts: { key: { src, dst } } (src/dst as in planShipment).
 // Every amount is cut to what its town can spare after the reserve. Returns { items: [{ key, typed, amount, can, space, dstAfter, wasted }], total, capacity, room, over, tooManyShips }.
 export function checkCargo({ cargo, facts, reserves, ships = 0, freighters = 0, shipCap = 500, freighterCap = 50000, freeShips = 0, freeFreighters = 0 }) {

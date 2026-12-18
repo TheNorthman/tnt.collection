@@ -1,5 +1,5 @@
 import { tnt } from '../../core/tnt.js';
-import { planShipment, leavesTooLittle, reserveOf, checkCargo, fitShips, roundShips } from '../../shared/shipMath.js';
+import { planShipment, leavesTooLittle, reserveOf, checkCargo, fitShips, planFleet, roundShips } from '../../shared/shipMath.js';
 import { resourceFacts, RESOURCE_KEYS } from '../../shared/resourceInfo.js';
 import { warehouseSafe } from '../../shared/cityFacts.js';
 import { formatDuration } from '../../shared/resourceInfo.js';
@@ -159,7 +159,12 @@ async function loadRoute(D) {
         const fix = (v, max) => Math.min(Math.max(0, v), max);
         D.S = fix(D.S, freeS(D)); D.F = fix(D.F, freeF(D));
         // first look: one ship, full of the main good
-        if (!D.touched) { D.S = Math.min(1, freeS(D)); D.goods[D.res] = Math.min(canLeave(D, D.res), D.S * capS(D)); }
+        if (!D.touched) {
+            const can = canLeave(D, D.res), p = fleetFor(D, can, 'down');
+            D.S = p.S; D.F = p.F;
+            if (!D.S && !D.F) D.S = Math.min(1, freeS(D));
+            D.goods[D.res] = Math.min(can, D.S * capS(D) + D.F * capF(D));
+        }
     }
     drawFleet(D); drawGoods(D); update(D);
 }
@@ -211,8 +216,10 @@ function mainRoom(D) { // what the fleet can still carry of the main good once t
 }
 function setShipsFromGoods(D) {
     const c = checkCargo(cargoArgs(D));
-    D.S = Math.min(freeS(D), fitShips({ total: c.total, freighters: D.F, shipCap: capS(D), freighterCap: capF(D), rounding: prefs().rounding }));
+    const p = planFleet({ total: c.total, freeShips: freeS(D), freeFreighters: freeF(D), shipCap: capS(D), freighterCap: capF(D), rounding: prefs().rounding });
+    D.S = p.S; D.F = p.F;
 }
+const fleetFor = (D, total, rounding) => planFleet({ total, freeShips: freeS(D), freeFreighters: freeF(D), shipCap: capS(D), freighterCap: capF(D), rounding });
 function applyHelper(D, h) {
     const pf = prefs(), k = D.res, can = canLeave(D, k), cap = capS(D);
     D.touched = true;
@@ -220,9 +227,15 @@ function applyHelper(D, h) {
     if (h === 'fill') D.goods[k] = Math.min(can, Math.max(0, D.facts[k].dst.capacity - D.facts[k].dst.stock));
     else if (h === 'keep') D.goods[k] = Math.max(0, Math.min(can, D.facts[k].src.stock - D.keep));
     else {
-        const maxS = Math.max(0, Math.min(freeS(D), Math.floor((can + others) / cap)));
-        const n = h === 'all' ? maxS : h === 'last' ? Math.min(maxS, pf.last[`${D.res}|${D.srcId}|${D.dstId}`]?.ships || 0) : roundShips(maxS * Number(h) / 100, pf.rounding);
-        D.S = n; D.goods[k] = Math.max(0, Math.min(can, n * cap + D.F * capF(D) - others));
+        if (h === 'last') {
+            const maxS = Math.max(0, Math.min(freeS(D), Math.floor((can + others) / cap)));
+            const n = Math.min(maxS, pf.last[`${D.res}|${D.srcId}|${D.dstId}`]?.ships || 0);
+            D.S = n; D.F = 0; D.goods[k] = Math.max(0, Math.min(can, n * cap - others));
+            return;
+        }
+        const spare = can + others, want = h === 'all' ? spare : spare * Number(h) / 100;
+        const p = fleetFor(D, want, h === 'all' ? 'down' : pf.rounding);
+        D.S = p.S; D.F = p.F; D.goods[k] = Math.max(0, Math.min(can, p.S * cap + p.F * capF(D) - others));
         return;
     }
     setShipsFromGoods(D);

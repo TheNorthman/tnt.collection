@@ -83,3 +83,11 @@ test('checkCargo cuts each good to what its town can spare and compares with the
   assert.equal(c.total, 4400); assert.equal(c.capacity, 1500); assert.equal(c.over, 2900); assert.equal(c.items[0].wasted, 3100);
   assert.equal(checkCargo({ cargo: {}, facts, ships: 20, freeShips: 18 }).tooManyShips, true);
 });
+
+test('planFleet uses freighters first, ships for the rest', async () => {
+    const { planFleet } = await import('../../src/shared/shipMath.js');
+    const a = { freeShips: 232, freeFreighters: 7, shipCap: 620, freighterCap: 53000 };
+    assert.deepEqual(planFleet({ ...a, total: 120000, rounding: 'down' }), { S: 21, F: 2 });
+    assert.deepEqual(planFleet({ ...a, total: 620, rounding: 'nearest' }), { S: 1, F: 0 });
+    assert.deepEqual(planFleet({ ...a, total: 9e6, rounding: 'down' }).F, 7);
+});

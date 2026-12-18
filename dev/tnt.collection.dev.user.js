@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.57
+// @version      3.1.1-dev.58
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4840,8 +4840,16 @@
   function leavesTooLittle(srcAfter, usePerHour, hours = 1) {
     return usePerHour > 0 && srcAfter / usePerHour < hours;
   }
-  function fitShips({ total, freighters = 0, shipCap = 500, freighterCap = 5e4, rounding = "nearest" }) {
-    return roundShips(Math.max(0, total - freighters * freighterCap) / (shipCap > 0 ? shipCap : 500), rounding);
+  function planFleet({ total, freeShips = 0, freeFreighters = 0, shipCap = 500, freighterCap = 5e4, rounding = "nearest" }) {
+    const t = Math.max(0, total);
+    const F = freighterCap > 0 ? Math.min(freeFreighters, Math.floor(t / freighterCap + 1e-9)) : 0;
+    let S = roundShips(Math.max(0, t - F * freighterCap) / (shipCap > 0 ? shipCap : 500), rounding);
+    let f = F;
+    if (S > freeShips && f < freeFreighters) {
+      f++;
+      S = roundShips(Math.max(0, t - f * freighterCap) / shipCap, rounding);
+    }
+    return { S: Math.min(S, freeShips), F: f };
   }
   function checkCargo({ cargo, facts, reserves, ships = 0, freighters = 0, shipCap = 500, freighterCap = 5e4, freeShips = 0, freeFreighters = 0 }) {
     const items = [];
@@ -5126,8 +5134,11 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       D.S = fix(D.S, freeS(D));
       D.F = fix(D.F, freeF(D));
       if (!D.touched) {
-        D.S = Math.min(1, freeS(D));
-        D.goods[D.res] = Math.min(canLeave(D, D.res), D.S * capS(D));
+        const can = canLeave(D, D.res), p = fleetFor(D, can, "down");
+        D.S = p.S;
+        D.F = p.F;
+        if (!D.S && !D.F) D.S = Math.min(1, freeS(D));
+        D.goods[D.res] = Math.min(can, D.S * capS(D) + D.F * capF(D));
       }
     }
     drawFleet(D);
@@ -5179,8 +5190,11 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   }
   function setShipsFromGoods(D) {
     const c = checkCargo(cargoArgs(D));
-    D.S = Math.min(freeS(D), fitShips({ total: c.total, freighters: D.F, shipCap: capS(D), freighterCap: capF(D), rounding: prefs().rounding }));
+    const p = planFleet({ total: c.total, freeShips: freeS(D), freeFreighters: freeF(D), shipCap: capS(D), freighterCap: capF(D), rounding: prefs().rounding });
+    D.S = p.S;
+    D.F = p.F;
   }
+  var fleetFor = (D, total, rounding) => planFleet({ total, freeShips: freeS(D), freeFreighters: freeF(D), shipCap: capS(D), freighterCap: capF(D), rounding });
   function applyHelper(D, h) {
     const pf = prefs(), k = D.res, can = canLeave(D, k), cap = capS(D);
     D.touched = true;
@@ -5188,10 +5202,19 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     if (h === "fill") D.goods[k] = Math.min(can, Math.max(0, D.facts[k].dst.capacity - D.facts[k].dst.stock));
     else if (h === "keep") D.goods[k] = Math.max(0, Math.min(can, D.facts[k].src.stock - D.keep));
     else {
-      const maxS = Math.max(0, Math.min(freeS(D), Math.floor((can + others) / cap)));
-      const n = h === "all" ? maxS : h === "last" ? Math.min(maxS, pf.last[`${D.res}|${D.srcId}|${D.dstId}`]?.ships || 0) : roundShips(maxS * Number(h) / 100, pf.rounding);
-      D.S = n;
-      D.goods[k] = Math.max(0, Math.min(can, n * cap + D.F * capF(D) - others));
+      if (h === "last") {
+        const maxS = Math.max(0, Math.min(freeS(D), Math.floor((can + others) / cap)));
+        const n = Math.min(maxS, pf.last[`${D.res}|${D.srcId}|${D.dstId}`]?.ships || 0);
+        D.S = n;
+        D.F = 0;
+        D.goods[k] = Math.max(0, Math.min(can, n * cap - others));
+        return;
+      }
+      const spare = can + others, want = h === "all" ? spare : spare * Number(h) / 100;
+      const p = fleetFor(D, want, h === "all" ? "down" : pf.rounding);
+      D.S = p.S;
+      D.F = p.F;
+      D.goods[k] = Math.max(0, Math.min(can, p.S * cap + p.F * capF(D) - others));
       return;
     }
     setShipsFromGoods(D);
