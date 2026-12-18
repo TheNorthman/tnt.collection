@@ -3,6 +3,7 @@ import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_TOOLTIP_TEMPLATES } from './templates.js';
 import { placeTip } from '../../shared/tipPosition.js';
+import { icon } from '../../shared/icons.js';
 import { tip, chip, segBar, fmt, storageKind, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, groupProduction, resourceFacts } from '../../shared/resourceInfo.js';
 // Tooltip/Bubbletip Testing Module
@@ -140,7 +141,7 @@ tnt.tooltip = {
         else if (!f.produced) top.push(chip({ value: 'not produced here' }));
         else {
             top.push(chip({ label: 'prod', value: `+${fmt(f.perHour)}`, unit: '/h' }), chip({ label: '24h', value: fmt(f.per24h) }));
-            if (f.secondsToFull !== null) lines[0].push(f.secondsToFull <= 0 ? chip({ label: 'storage', value: 'full', kind: 'bad' }) : chip({ label: 'full in', value: `~${formatDuration(f.secondsToFull)}`, kind: 'est' }));
+            if (f.secondsToFull !== null) lines[0].push(f.secondsToFull <= 0 ? chip({ label: 'storage', value: 'full', kind: 'bad' }) : chip({ label: icon('time', 'full in'), value: `~${formatDuration(f.secondsToFull)}`, kind: 'est' }));
         }
         if (f.wineSpending) lines[0].push(chip({ label: 'wine used', value: `-${fmt(f.wineSpending)}`, unit: '/h', kind: 'bad' }));
         // an estimate that differs from the stock under the cursor is worth a chip
@@ -468,15 +469,15 @@ tnt.tooltip = {
                     const tot = split.reduce((a, x) => a + x[1], 0);
                     if (tot) thBars = [segBar({ segs: split.map(x => ({ n: x[1], color: x[2], title: `${x[0]}: ${fmt(x[1])}` })), label: split.map(x => `${x[0]} ${fmt(x[1])}`).join(' · '), right: fmt(tot) })];
                     thChips = [
-                        [ok(th.netGold) ? chip({ label: 'net gold', value: sg(th.netGold), unit: '/h', kind: th.netGold < 0 ? 'bad' : 'good' }) : null,
-                            ok(th.satisfaction) ? chip({ label: 'satisfaction', value: `${fmt(th.satisfaction)}${th.mood ? ' ' + th.mood : ''}` }) : null,
+                        [ok(th.netGold) ? chip({ label: icon('gold', 'net gold') + ' net', value: sg(th.netGold), unit: '/h', kind: th.netGold < 0 ? 'bad' : 'good' }) : null,
+                            ok(th.satisfaction) ? chip({ label: icon('happy', 'satisfaction'), value: `${fmt(th.satisfaction)}${th.mood ? ' ' + th.mood : ''}` }) : null,
                             ok(th.growth) ? chip({ label: 'growth', value: `${th.growth > 0 ? '+' : ''}${th.growth}`, unit: '/h', kind: th.growth < 0 ? 'bad' : undefined }) : null],
-                        [ok(th.scientists) ? chip({ label: 'scientists', value: fmt(th.scientists) }) : null,
-                            ok(th.research) ? chip({ label: 'research', value: sg(th.research), unit: '/h', kind: 'good' }) : null,
-                            ok(th.researchCost) ? chip({ label: 'their cost', value: sg(th.researchCost), unit: '/h', kind: 'bad' }) : null],
+                        [ok(th.scientists) ? chip({ label: icon('scientist', 'scientists'), value: fmt(th.scientists) }) : null,
+                            ok(th.research) ? chip({ label: icon('research', 'research points per hour'), value: sg(th.research), unit: '/h', kind: 'good' }) : null,
+                            ok(th.researchCost) ? chip({ label: icon('gold', 'what the scientists cost') + ' cost', value: sg(th.researchCost), unit: '/h', kind: 'bad' }) : null],
                         [ok(th.housing) ? chip({ label: 'housing', value: `${fmt(th.occupied ?? 0)} / ${fmt(th.housing)}` }) : null,
                             ok(th.corruption) ? chip({ label: 'corruption', value: `${th.corruption}%`, kind: th.corruption > 0 ? 'bad' : undefined }) : null,
-                            ok(th.actionPoints) ? chip({ label: 'action points', value: `${th.actionPoints}${ok(th.actionPointsMax) ? ' / ' + th.actionPointsMax : ''}` }) : null],
+                            ok(th.actionPoints) ? chip({ label: icon('actionPoints', 'action points'), value: `${th.actionPoints}${ok(th.actionPointsMax) ? ' / ' + th.actionPointsMax : ''}` }) : null],
                         [ok(th.garrisonLand) ? chip({ label: 'garrison limit', value: `${fmt(th.garrisonLand)} land${ok(th.garrisonSea) ? ' · ' + fmt(th.garrisonSea) + ' sea' : ''}` }) : null]
                     ].map(l => l.filter(Boolean)).filter(l => l.length);
                 }

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.44
+// @version      3.1.1-dev.45
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4786,6 +4786,31 @@
     return { left, top, side };
   }
 
+  // src/shared/icons.js
+  var BASE = "/cdn/all/both/";
+  var TNT_ICONS = {
+    gold: { src: `${BASE}resources/icon_gold.png`, text: "gold" },
+    upkeep: { src: `${BASE}resources/icon_upkeep.png`, text: "upkeep" },
+    ambrosia: { src: `${BASE}resources/icon_ambrosia_small.png`, text: "ambrosia" },
+    population: { src: `${BASE}resources/icon_population.png`, text: "pop" },
+    citizen: { src: `${BASE}resources/icon_citizen.png`, text: "free" },
+    scientist: { src: `${BASE}resources/icon_scientist.png`, text: "scientists" },
+    research: { src: `${BASE}resources/icon_research.png`, text: "research" },
+    actionPoints: { src: `${BASE}resources/icon_actionpoints.png`, text: "action points" },
+    time: { src: `${BASE}resources/icon_time.png`, text: "time" },
+    ship: { src: `${BASE}minimized/merchantNavy.png`, text: "transporters", h: 16 },
+    // no picture of the game known for satisfaction yet: a plain smiley character
+    happy: { char: "\u263A", text: "happy" }
+  };
+  var attr = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  function icon(name, title) {
+    const d = TNT_ICONS[name];
+    if (!d) return "";
+    const t = attr(title || d.text);
+    if (d.char) return `<span title="${t}" style="font-size:13px;line-height:1;vertical-align:middle;">${d.char}</span>`;
+    return `<img src="${d.src}" alt="${attr(d.text)}" title="${t}" style="height:${d.h || 14}px;width:auto;vertical-align:middle;" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
+  }
+
   // src/shared/tipFormat.js
   var TIP_COLORS = { ink: "#000", mute: "#6b5d3c", line: "#b9a36a", red: "#b3261e", green: "#2f7d32", amber: "#a86a00", blue: "#1f5f99" };
   var C = TIP_COLORS;
@@ -4997,7 +5022,7 @@
       else if (!f.produced) top.push(chip({ value: "not produced here" }));
       else {
         top.push(chip({ label: "prod", value: `+${fmt(f.perHour)}`, unit: "/h" }), chip({ label: "24h", value: fmt(f.per24h) }));
-        if (f.secondsToFull !== null) lines[0].push(f.secondsToFull <= 0 ? chip({ label: "storage", value: "full", kind: "bad" }) : chip({ label: "full in", value: `~${formatDuration(f.secondsToFull)}`, kind: "est" }));
+        if (f.secondsToFull !== null) lines[0].push(f.secondsToFull <= 0 ? chip({ label: "storage", value: "full", kind: "bad" }) : chip({ label: icon("time", "full in"), value: `~${formatDuration(f.secondsToFull)}`, kind: "est" }));
       }
       if (f.wineSpending) lines[0].push(chip({ label: "wine used", value: `-${fmt(f.wineSpending)}`, unit: "/h", kind: "bad" }));
       if (f.estimate !== null && f.seenAgo > 120) lines[0].push(chip({ label: "now", value: `~${fmt(Math.round(f.estimate))}`, kind: "est" }));
@@ -5284,19 +5309,19 @@
             if (tot) thBars = [segBar({ segs: split.map((x) => ({ n: x[1], color: x[2], title: `${x[0]}: ${fmt(x[1])}` })), label: split.map((x) => `${x[0]} ${fmt(x[1])}`).join(" \xB7 "), right: fmt(tot) })];
             thChips = [
               [
-                ok(th.netGold) ? chip({ label: "net gold", value: sg(th.netGold), unit: "/h", kind: th.netGold < 0 ? "bad" : "good" }) : null,
-                ok(th.satisfaction) ? chip({ label: "satisfaction", value: `${fmt(th.satisfaction)}${th.mood ? " " + th.mood : ""}` }) : null,
+                ok(th.netGold) ? chip({ label: icon("gold", "net gold") + " net", value: sg(th.netGold), unit: "/h", kind: th.netGold < 0 ? "bad" : "good" }) : null,
+                ok(th.satisfaction) ? chip({ label: icon("happy", "satisfaction"), value: `${fmt(th.satisfaction)}${th.mood ? " " + th.mood : ""}` }) : null,
                 ok(th.growth) ? chip({ label: "growth", value: `${th.growth > 0 ? "+" : ""}${th.growth}`, unit: "/h", kind: th.growth < 0 ? "bad" : void 0 }) : null
               ],
               [
-                ok(th.scientists) ? chip({ label: "scientists", value: fmt(th.scientists) }) : null,
-                ok(th.research) ? chip({ label: "research", value: sg(th.research), unit: "/h", kind: "good" }) : null,
-                ok(th.researchCost) ? chip({ label: "their cost", value: sg(th.researchCost), unit: "/h", kind: "bad" }) : null
+                ok(th.scientists) ? chip({ label: icon("scientist", "scientists"), value: fmt(th.scientists) }) : null,
+                ok(th.research) ? chip({ label: icon("research", "research points per hour"), value: sg(th.research), unit: "/h", kind: "good" }) : null,
+                ok(th.researchCost) ? chip({ label: icon("gold", "what the scientists cost") + " cost", value: sg(th.researchCost), unit: "/h", kind: "bad" }) : null
               ],
               [
                 ok(th.housing) ? chip({ label: "housing", value: `${fmt(th.occupied ?? 0)} / ${fmt(th.housing)}` }) : null,
                 ok(th.corruption) ? chip({ label: "corruption", value: `${th.corruption}%`, kind: th.corruption > 0 ? "bad" : void 0 }) : null,
-                ok(th.actionPoints) ? chip({ label: "action points", value: `${th.actionPoints}${ok(th.actionPointsMax) ? " / " + th.actionPointsMax : ""}` }) : null
+                ok(th.actionPoints) ? chip({ label: icon("actionPoints", "action points"), value: `${th.actionPoints}${ok(th.actionPointsMax) ? " / " + th.actionPointsMax : ""}` }) : null
               ],
               [ok(th.garrisonLand) ? chip({ label: "garrison limit", value: `${fmt(th.garrisonLand)} land${ok(th.garrisonSea) ? " \xB7 " + fmt(th.garrisonSea) + " sea" : ""}` }) : null]
             ].map((l) => l.filter(Boolean)).filter((l) => l.length);
@@ -5507,7 +5532,7 @@
   var ownCities2 = () => Object.entries(tnt.data.storage.city || {}).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => ({ id, c }));
   var color = (i, n) => `hsl(${Math.round(i * 360 / n + 200) % 360},55%,68%)`;
   var RES_LABEL = { wood: "wood", wine: "wine", marble: "marble", crystal: "crystal", sulfur: "sulphur" };
-  var GOLD_ICON = `<img class="tnt_resource_icon" alt="gold" title="gold" src="/cdn/all/both/resources/icon_gold.png" onerror="this.style.display='none'">`;
+  var GOLD_ICON = icon("gold");
   var resIcon = (k) => k in RES_INDEX ? ic(RES_INDEX[k]) : "";
   var costChips = (cost, prefix) => {
     const chips = Object.entries(cost || {}).filter(([, v]) => v > 0).map(([k, v]) => chip({ label: resIcon(k) || RES_LABEL[k] || k, value: fmt(v) }));
@@ -5522,7 +5547,7 @@
     return f === null ? raw : raw * f;
   };
   var upkeepUnit = (kind) => upkeepFactor(kind) === null ? "/h upkeep (before research)" : "/h upkeep";
-  var SHIP_ICON = `<img src="/cdn/all/both/minimized/merchantNavy.png" style="height:16px;vertical-align:middle;" onerror="this.style.display='none'">`;
+  var SHIP_ICON = icon("ship", "transport load");
   var totalChips = (t, kind) => [chip({ label: "hit points", value: fmt(t.hp) }), chip({ label: "max damage", value: fmt(t.damage) }), chip({ label: GOLD_ICON, value: fmt(Math.round(upkeepAfter(t.upkeep, kind))), unit: upkeepUnit(kind) }), chip({ label: ic("citizens"), value: fmt(t.citizens), unit: "inhabitants" }), ...t.load ? [chip({ label: SHIP_ICON, value: fmt(t.load), unit: "load" })] : []];
   var workshopLine = (code) => {
     const w = tnt.data.storage.workshop;
@@ -5544,7 +5569,7 @@
     const seen = ["wood", "tradegood"].map((k) => isl?.mines?.[k]?.towns?.[cityId]).filter((t) => t && Number.isFinite(t.income)).sort((a, b) => b.seenAt - a.seenAt)[0];
     return seen ? seen.income : null;
   }
-  var incomeChip = (v) => v === null ? null : chip({ label: "town income", value: `${v >= 0 ? "+" : "-"}${fmt(Math.abs(Math.round(v)))}`, unit: "/h", kind: v >= 0 ? "good" : "bad" });
+  var incomeChip = (v) => v === null ? null : chip({ label: icon("gold", "town income") + " town", value: `${v >= 0 ? "+" : "-"}${fmt(Math.abs(Math.round(v)))}`, unit: "/h", kind: v >= 0 ? "good" : "bad" });
   function mineWorkers(cityId) {
     const isl = tnt.dataCollector.islandOfCity(cityId);
     const one = (kind, level) => {
@@ -5697,15 +5722,15 @@
         if (best !== null) reqBars.push(bar({ pct: Math.min(100, best / st.req.level * 100), label: st.req.buildingName, right: `${best} / ${st.req.level}`, kind: best >= st.req.level ? "ok" : "bad" }));
         if (st.req.research) {
           const has = owned ? true : (tnt.data.storage.research || {})[st.req.research.id];
-          reqChips.push(chip({ label: "research", value: `${st.req.research.name}${has === true ? "" : has === false ? " - missing" : " - unknown"}`, kind: has === true ? "good" : has === false ? "bad" : "est" }));
+          reqChips.push(chip({ label: icon("research", "research needed"), value: `${st.req.research.name}${has === true ? "" : has === false ? " - missing" : " - unknown"}`, kind: has === true ? "good" : has === false ? "bad" : "est" }));
           if (has !== true) {
             const ri = tnt.data.storage.researchInfo || {};
             const plan = researchPlan(st.req.research.id, tnt.data.storage.research || {}, TNT_RESEARCH, ri.points || 0, ri.perHour || 0);
             if (has === false && plan.missing.length) {
               reqChips.push(chip({ label: "researches to go", value: String(plan.missing.length), kind: "bad" }));
-              reqChips.push(chip({ label: "points", value: plan.points ? fmt(plan.points) + (plan.unknownCost ? "+" : "") : "?", kind: plan.unknownCost ? "est" : void 0 }));
-              if (plan.hours !== null && plan.points) reqChips.push(chip({ label: "time", value: plan.hours <= 0 ? "enough points" : "~" + formatDuration(plan.hours * 3600), kind: "est" }));
-              if (plan.points && ri.points) reqBars.push(bar({ pct: Math.min(100, ri.points / plan.points * 100), label: "Research points", right: `${fmt(ri.points)} / ${fmt(plan.points)}`, kind: ri.points >= plan.points ? "ok" : "warn" }));
+              reqChips.push(chip({ label: icon("research", "research points needed"), value: plan.points ? fmt(plan.points) + (plan.unknownCost ? "+" : "") : "?", kind: plan.unknownCost ? "est" : void 0 }));
+              if (plan.hours !== null && plan.points) reqChips.push(chip({ label: icon("time", "time to the research"), value: plan.hours <= 0 ? "enough points" : "~" + formatDuration(plan.hours * 3600), kind: "est" }));
+              if (plan.points && ri.points) reqBars.push(bar({ pct: Math.min(100, ri.points / plan.points * 100), label: icon("research") + " Research points", right: `${fmt(ri.points)} / ${fmt(plan.points)}`, kind: ri.points >= plan.points ? "ok" : "warn" }));
             } else if (has === void 0) {
               reqChips.push(chip({ label: "tip", value: "open the Research Advisor to read your researches", kind: "est" }));
             }
@@ -5797,11 +5822,11 @@
     // Header icons Population / Citizens / Military / Navy: all own towns, one bar split per town and a table.
     groupTip(key) {
       const def = {
-        population: { title: "Population", val: (c) => Math.round(Number(c.population)), cols: ["Pop", "Free", "Free %", "Sci"], extra: (c, v) => {
+        population: { title: "Population", val: (c) => Math.round(Number(c.population)), cols: [icon("population", "inhabitants"), icon("citizen", "free citizens"), icon("citizen", "free citizens") + " %", icon("scientist", "scientists")], extra: (c, v) => {
           const f = Math.floor(Number(c.citizens)), sc = sciOf(c);
           return [bold(fmt(v)), fmt(f), `${v ? Math.round(f / v * 100) : 0}%`, sc !== null ? fmt(sc) : mute("?")];
         } },
-        citizens: { title: "Free citizens", val: (c) => Math.floor(Number(c.citizens)), cols: ["Free", "Pop", "Free %"], extra: (c, v) => {
+        citizens: { title: "Free citizens", val: (c) => Math.floor(Number(c.citizens)), cols: [icon("citizen", "free citizens"), icon("population", "inhabitants"), icon("citizen", "free citizens") + " %"], extra: (c, v) => {
           const p = Math.round(Number(c.population));
           return [bold(fmt(v)), fmt(p), `${p ? Math.round(v / p * 100) : 0}%`];
         } },
@@ -5865,7 +5890,7 @@
         tag: bold(Number.isFinite(f.gold) ? fmt(Math.round(f.gold)) : "", ""),
         bar: { pct: Math.min(100, pct2), kind: pct2 >= 100 ? "bad" : pct2 >= 85 ? "warn" : "ok", label: `Costs take ${pct2}% of income`, right: `Net ${sg(net)}/h` },
         lowerBars: costs ? [segBar({ segs: [{ n: upkeep, color: RED, title: `upkeep ${fmt(upkeep)}` }, { n: sci, color: YELLOW, title: `scientists ${fmt(sci)}` }], label: `Upkeep ${fmt(upkeep)}`, right: `Scientists ${fmt(sci)}` })] : [],
-        chipLines: [[tbl], [Number.isFinite(f.ambrosia) ? chip({ label: "ambrosia", value: fmt(f.ambrosia), kind: "gold" }) : null, Number.isFinite(f.gold) ? chip({ label: "gold in 24h", value: `~${fmt(Math.round(f.gold + net * 24))}`, kind: "est" }) : null]],
+        chipLines: [[tbl], [Number.isFinite(f.ambrosia) ? chip({ label: icon("ambrosia"), value: fmt(f.ambrosia), kind: "gold" }) : null, Number.isFinite(f.gold) ? chip({ label: icon("gold", "gold in 24h") + " in 24h", value: `~${fmt(Math.round(f.gold + net * 24))}`, kind: "est" }) : null]],
         notes: ["Whole player, per hour (unit assumed). Per town gold is not collected yet."]
       });
     },
@@ -5880,7 +5905,7 @@
       if (key === "wine") {
         const w = wineOutlook(city);
         if (w && w.net < 0 && w.hoursLeft !== null) {
-          const c = [chip({ label: "runs out in", value: `~${formatDuration(w.hoursLeft * 3600)}`, kind: w.hoursLeft < 24 ? "bad" : "est" })];
+          const c = [chip({ label: icon("time", "runs out in"), value: `~${formatDuration(w.hoursLeft * 3600)}`, kind: w.hoursLeft < 24 ? "bad" : "est" })];
           const short = Math.ceil(-w.net * 24 - w.stock);
           if (short > 0) c.push(chip({ label: "short for 24h", value: fmt(short), kind: "bad" }));
           chipLines.push(c);
@@ -5961,7 +5986,7 @@
       const sum = (k) => rows.reduce((a, r) => a + (Number.isFinite(r[k]) ? r[k] : 0), 0);
       const known = (k) => rows.some((r) => Number.isFinite(r[k]));
       const incKnown = known("inc"), incSum = sum("inc");
-      const tbl = rows.length ? tnt.tooltip.legendTable(["City", "Lvl", "Pop", "Free", "Gold /h", "Happy"], [
+      const tbl = rows.length ? tnt.tooltip.legendTable(["City", "Lvl", icon("population", "inhabitants"), icon("citizen", "free citizens"), icon("gold", "net gold per hour") + "/h", icon("happy", "satisfaction")], [
         ...rows.map((r, i) => ({ sw: color(i, rows.length), cells: [r.c.name || "?", r.lvl === null ? mute("?") : bold(`${r.lvl}${r.up ? " \u2191" : ""}`, r.up ? TIP_COLORS.blue : void 0), r.pop === null ? mute("?") : fmt(r.pop), r.free === null ? mute("?") : fmt(r.free), r.inc === null ? mute("?") : bold(sg(r.inc), r.inc < 0 ? TIP_COLORS.red : TIP_COLORS.green), r.sat === null ? mute("?") : fmt(r.sat)] })),
         { sw: "transparent", total: true, cells: [bold("Total"), "", bold(fmt(sum("pop"))), fmt(sum("free")), incKnown ? bold(sg(incSum), incSum < 0 ? TIP_COLORS.red : TIP_COLORS.green) : "", ""] }
       ]) : "";
@@ -5973,8 +5998,8 @@
         money = {
           tag: bold(Number.isFinite(f.gold) ? `${fmt(Math.round(f.gold))} gold` : ""),
           bar: { pct: Math.min(100, pct2), kind: pct2 >= 100 ? "bad" : pct2 >= 85 ? "warn" : "ok", label: `Costs take ${pct2}% of income`, right: `Net ${sg(net)}/h` },
-          chips: [chip({ label: "income", value: sg(f.income), unit: "/h", kind: "good" }), chip({ label: "upkeep", value: sg(-upkeep), unit: "/h", kind: upkeep ? "bad" : void 0 }), chip({ label: "scientists", value: sg(-sci), unit: "/h", kind: sci ? "bad" : void 0 }), chip({ label: "net", value: sg(net), unit: "/h", kind: net < 0 ? "bad" : "good" })],
-          chips2: [Number.isFinite(f.gold) ? chip({ label: "gold in 24h", value: `~${fmt(Math.round(f.gold + net * 24))}`, kind: "est" }) : null, Number.isFinite(f.ambrosia) ? chip({ label: "ambrosia", value: fmt(f.ambrosia), kind: "gold" }) : null]
+          chips: [chip({ label: icon("gold") + " income", value: sg(f.income), unit: "/h", kind: "good" }), chip({ label: icon("upkeep") + " upkeep", value: sg(-upkeep), unit: "/h", kind: upkeep ? "bad" : void 0 }), chip({ label: icon("scientist", "scientists") + " scientists", value: sg(-sci), unit: "/h", kind: sci ? "bad" : void 0 }), chip({ label: icon("gold") + " net", value: sg(net), unit: "/h", kind: net < 0 ? "bad" : "good" })],
+          chips2: [Number.isFinite(f.gold) ? chip({ label: icon("gold", "gold in 24h") + " in 24h", value: `~${fmt(Math.round(f.gold + net * 24))}`, kind: "est" }) : null, Number.isFinite(f.ambrosia) ? chip({ label: icon("ambrosia"), value: fmt(f.ambrosia), kind: "gold" }) : null]
         };
       }
       const tr = tnt.ikariam.get.military.transporters();
@@ -5985,7 +6010,7 @@
         tag: money.tag,
         bar: money.bar,
         extraBars: segs.length ? [segBar({ segs, label: `${fmt(sum("pop"))} inhabitants`, right: `${fmt(sum("free"))} free` })] : [],
-        chipLines: [money.chips || [], money.chips2 || [], [tbl], [tr && Number.isFinite(tr.max) ? chip({ label: "transporters free", value: `${fmt(tr.free)} / ${fmt(tr.max)}` }) : null]],
+        chipLines: [money.chips || [], money.chips2 || [], [tbl], [tr && Number.isFinite(tr.max) ? chip({ label: icon("ship", "transporters free"), value: `${fmt(tr.free)} / ${fmt(tr.max)}` }) : null]],
         notes: ["Gold figures are for the whole player, per hour (unit assumed). Gold /h = net gold of the town and Happy = its satisfaction, both from its Town Hall view (else the mine screen town income); ? = open that Town Hall once."],
         footer: oldest ? `oldest town reading ${formatDuration(oldest)} ago` : ""
       });

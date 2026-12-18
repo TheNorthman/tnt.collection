@@ -79,6 +79,9 @@ The script keeps its data in your browser only (localStorage). Nothing is sent a
 - Building costs are only known for buildings you have opened (or can be scaled from another city).
 - Military columns and the Army and Navy tables only show data after the game has shown the city's troops once (open the military advisor's troops tab in each city).
 
+## Icons in tooltips
+Tooltip column heads and chips use the game's own icons (gold, inhabitants, free citizens, scientists, research, action points, ambrosia, time, transporter ship) instead of words; hover an icon for the word. Icons that fail to load turn into the short word. Only places with a recognisable icon use it; ambiguous chips (income, net, upkeep, cost) keep a word next to the icon. Picture addresses: docs/icons.md.
+
 ## Tooltip placement
 Hover tooltips prefer to be placed above the cursor (the TNT table sits at the bottom of the page). They go below only when there is not enough room above, and are clamped inside the viewport. The chosen side is kept while the mouse moves over the same element and only changes when it no longer fits, so the tip does not jump. Logic: `src/shared/tipPosition.js`, test `test/unit/tipPosition.test.mjs`.
 
