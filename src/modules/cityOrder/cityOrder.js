@@ -40,6 +40,8 @@ const api = {
 function probeOf(el, cities) {
     const texts0 = [];
     const attrs = ['selectvalue', 'value', 'id', 'data-city-id', 'data-cityid'].map(a => el.getAttribute(a)).filter(v => v != null);
+    const picked = el.querySelector('select.js_citySelect');   // Gods' Shrine row: the town chosen in the row's drop-down
+    if (picked && picked.value && picked.value !== '0') attrs.unshift(picked.value);
     const hrefs = [...el.querySelectorAll('a[href]')].slice(0, 6).map(a => a.getAttribute('href'));
     // tiles (Trading Port transport list) can carry the city in an onclick or data attribute instead of a link
     for (const n of [el, ...el.querySelectorAll('[onclick], [data-city-id], [data-cityid], [data-destination]')].slice(0, 8)) {
@@ -62,7 +64,8 @@ const describe = (p) => `${p.tagName.toLowerCase()}${p.id ? '#' + p.id : ''}${p.
 function cityList(parent, cities) {
     const entries = [...parent.children].filter(e => e.matches(ENTRY_TAGS) && (e.tagName !== 'DIV' || e.querySelectorAll('*').length < TILE_CAP));
     if (entries.length < 2) return null;
-    if (entries.some(e => /\b\d{1,2}\.\d{1,2}\.\d{4}\b/.test(e.textContent))) return null;   // dated rows (Mayor town news, reports) are in time order, never city order
+    // (the Gods' Shrine worship list has a "worshipping since" date in every row but is a plain town list)
+    if (!parent.classList.contains('worshiping') && entries.some(e => /\b\d{1,2}\.\d{1,2}\.\d{4}\b/.test(e.textContent))) return null;   // dated rows (Mayor town news, reports) are in time order, never city order
     const ids = entries.map(e => matchCity(probeOf(e, cities), cities));
     if (ids.filter(i => i === null).length >= ids.filter(i => i !== null).length) return null;   // rows that come in pairs (a city row plus a detail row) are not a plain city list
     return { entries, ids };
@@ -99,7 +102,7 @@ function decorateParent(parent, cities) {
         const good = c && TRADEGOOD[c.tradegood];
         if (!good || entry.querySelector('.tntCityIcon')) return;
         const name = cleanName(c.name);
-        const leaves = [entry, ...entry.querySelectorAll('a, td, span, div, b, option')].filter(n => !n.firstElementChild && cleanName(n.textContent) === name);
+        const leaves = [entry, ...entry.querySelectorAll('a, td, span, div, b')].filter(n => !n.firstElementChild && cleanName(n.textContent) === name);
         const target = leaves[0];
         if (!target || target.tagName === 'OPTION') return;
         // "[31:5] Name": the coordinates stay in front, the picture goes between them and the name

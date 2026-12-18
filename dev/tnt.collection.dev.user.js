@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.78
+// @version      3.1.1-dev.79
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2881,20 +2881,19 @@
     expandObserver.observe(document.body, { childList: true, subtree: true });
   }
   var TRADEGOOD_ICON = { 1: "wine", 2: "marble", 3: "crystal", 4: "sulfur" };
-  var DEITY_ICON = { Dionysus: "wine", Tyche: "marble", Theia: "crystal", Hephaestus: "sulfur" };
+  var DEITY_ICON = { Pan: "wood", Dionysus: "wine", Tyche: "marble", Plutus: "gold", Theia: "crystal", Hephaestus: "sulfur" };
   var shrineObserver = null;
   function decorateShrine() {
-    const root = document.getElementById("mainview");
+    const root = document.getElementById("shrineOfOlympus") || document.getElementById("mainview");
     if (!root) return;
     const byName = {};
     (tnt.ikariam.get.city.list() || []).filter((c) => c.own).forEach((c) => {
       if (TRADEGOOD_ICON[c.tradegood]) byName[c.name] = TRADEGOOD_ICON[c.tradegood];
     });
     const mark = (a) => {
-      const name = (a.dataset.tntName || a.textContent).trim();
+      const name = a.textContent.trim();
       const good = byName[name] || DEITY_ICON[name];
       if (!good || a.querySelector(".tntCityIcon")) return;
-      a.dataset.tntName = name;
       const img = document.createElement("img");
       img.className = "tntCityIcon";
       img.src = `/cdn/all/both/resources/icon_${good}.png`;
@@ -2910,8 +2909,6 @@
   function watchShrine() {
     decorateShrine();
     if (shrineObserver || typeof MutationObserver === "undefined") return;
-    const root = document.getElementById("mainview");
-    if (!root) return;
     let timer = null;
     shrineObserver = new MutationObserver(() => {
       if (timer) return;
@@ -5487,6 +5484,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   function probeOf(el, cities) {
     const texts0 = [];
     const attrs = ["selectvalue", "value", "id", "data-city-id", "data-cityid"].map((a) => el.getAttribute(a)).filter((v) => v != null);
+    const picked = el.querySelector("select.js_citySelect");
+    if (picked && picked.value && picked.value !== "0") attrs.unshift(picked.value);
     const hrefs = [...el.querySelectorAll("a[href]")].slice(0, 6).map((a) => a.getAttribute("href"));
     for (const n of [el, ...el.querySelectorAll("[onclick], [data-city-id], [data-cityid], [data-destination]")].slice(0, 8)) {
       const oc = n.getAttribute("onclick");
@@ -5510,7 +5509,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   function cityList(parent, cities) {
     const entries = [...parent.children].filter((e) => e.matches(ENTRY_TAGS) && (e.tagName !== "DIV" || e.querySelectorAll("*").length < TILE_CAP));
     if (entries.length < 2) return null;
-    if (entries.some((e) => /\b\d{1,2}\.\d{1,2}\.\d{4}\b/.test(e.textContent))) return null;
+    if (!parent.classList.contains("worshiping") && entries.some((e) => /\b\d{1,2}\.\d{1,2}\.\d{4}\b/.test(e.textContent))) return null;
     const ids = entries.map((e) => matchCity(probeOf(e, cities), cities));
     if (ids.filter((i) => i === null).length >= ids.filter((i) => i !== null).length) return null;
     return { entries, ids };
@@ -5551,7 +5550,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const good = c && TRADEGOOD2[c.tradegood];
       if (!good || entry.querySelector(".tntCityIcon")) return;
       const name = cleanName(c.name);
-      const leaves = [entry, ...entry.querySelectorAll("a, td, span, div, b, option")].filter((n) => !n.firstElementChild && cleanName(n.textContent) === name);
+      const leaves = [entry, ...entry.querySelectorAll("a, td, span, div, b")].filter((n) => !n.firstElementChild && cleanName(n.textContent) === name);
       const target = leaves[0];
       if (!target || target.tagName === "OPTION") return;
       const text2 = [...target.childNodes].find((n) => n.nodeType === 3 && n.nodeValue.trim());

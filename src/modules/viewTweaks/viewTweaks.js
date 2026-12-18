@@ -36,18 +36,17 @@ function watchTradeFleet() {
 // box and in the opened list. The game redraws those boxes when a choice is made, so a MutationObserver repeats the (idempotent) pass.
 const TRADEGOOD_ICON = { 1: 'wine', 2: 'marble', 3: 'crystal', 4: 'sulfur' };
 // Each deity belongs to one trade good (seen on a real account: the town's god is the one of its own trade good)
-const DEITY_ICON = { Dionysus: 'wine', Tyche: 'marble', Theia: 'crystal', Hephaestus: 'sulfur' };
+const DEITY_ICON = { Pan: 'wood', Dionysus: 'wine', Tyche: 'marble', Plutus: 'gold', Theia: 'crystal', Hephaestus: 'sulfur' };
 let shrineObserver = null;
 function decorateShrine() {
-    const root = document.getElementById('mainview');
+    const root = document.getElementById('shrineOfOlympus') || document.getElementById('mainview');
     if (!root) return;
     const byName = {};
     (tnt.ikariam.get.city.list() || []).filter(c => c.own).forEach(c => { if (TRADEGOOD_ICON[c.tradegood]) byName[c.name] = TRADEGOOD_ICON[c.tradegood]; });
     const mark = (a) => {
-        const name = (a.dataset.tntName || a.textContent).trim();
+        const name = a.textContent.trim();
         const good = byName[name] || DEITY_ICON[name];
         if (!good || a.querySelector('.tntCityIcon')) return;
-        a.dataset.tntName = name;
         const img = document.createElement('img');
         img.className = 'tntCityIcon';
         img.src = `/cdn/all/both/resources/icon_${good}.png`;
@@ -63,8 +62,6 @@ function decorateShrine() {
 function watchShrine() {
     decorateShrine();
     if (shrineObserver || typeof MutationObserver === 'undefined') return;
-    const root = document.getElementById('mainview');
-    if (!root) return;
     let timer = null;
     shrineObserver = new MutationObserver(() => {
         if (timer) return;

@@ -36,3 +36,6 @@ test('planList reorders only the matched slots and leaves odd lists alone', () =
   assert.equal(planList([null, '554'], order), null);                  // fewer than two cities
   assert.equal(planList(['554', '554', '561'], order), null);          // the same city twice
 });
+test('matchCity reads a shrine row by the chosen town id', () => {
+  assert.equal(matchCity({ attrs: ['561'], texts: ['Tyche'] }, cities), '561');
+});
