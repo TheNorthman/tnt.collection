@@ -163,7 +163,7 @@ const EXTRA=[
  ['trip','Trip time and arrival clock',1],
  ['sum','Add reserves together instead of taking the biggest',0]
 ];
-const S={modes:{ships:1,fill:1,even:1,level:1,keep:1,hours:1,all:1,quick:1,round:1},resv:{fixed:1,pct:1,hours:1,queue:1,safe:1,nobuild:1,nowine:1},extra:{},rounding:'nearest'};
+const S={modes:{ships:1,fill:1,even:0,level:0,keep:1,hours:0,all:1,quick:1,round:1},resv:{fixed:1,pct:1,hours:1,queue:1,safe:1,nobuild:0,nowine:1},extra:{},rounding:'nearest'};
 EXTRA.forEach(e=>S.extra[e[0]]=e[2]);
 // per dialog values
 const P={ships:5,levelV:30000,levelU:'units',keepV:5000,hoursV:24,quickPct:50,fixedV:2000,fixedOn:true,pctV:10,rhoursV:6,roundMode:'nearest'};
@@ -285,37 +285,53 @@ ov.addEventListener('click',e=>{
  if(t.id==='close'||t.id==='cancel')return closeDlg();
  if(t.id==='send')return doSend(calc().n,false,true);
  if(t.id==='another')return doSend(calc().n,false,false);
- const tab=t.closest('.tab');if(tab){cur.mode=tab.dataset.m;if(S.extra.remember)LASTMODE[cur.res]=cur.mode;drawTabs();drawMode();update();return}
- if(t.dataset.step){P.ships=Math.max(0,P.ships+ +t.dataset.step);syncShips();update();return}
- if(t.dataset.q){P.quickPct=t.dataset.q==='last'?'last':+t.dataset.q;if(t.dataset.q==='max')P.quickPct=100;drawMode();update();return}
+ const tab=t.closest('.tab');if(tab){const g=GROUPS.find(x=>x[0]===tab.dataset.g);if(grpOf(cur.mode)!==g)cur.mode=groupModes(g)[0];if(S.extra.remember)LASTMODE[cur.res]=cur.mode;drawTabs();drawMode();update();return}
+ if(t.dataset.step){setShips();P.ships=Math.max(0,P.ships+ +t.dataset.step);syncShips();update();return}
+ if(t.dataset.q){if(t.dataset.q==='all')cur.mode='all';else{cur.mode='quick';P.quickPct=t.dataset.q==='last'?'last':+t.dataset.q}if(S.extra.remember)LASTMODE[cur.res]=cur.mode;drawMode();update();return}
  if(t.dataset.lu){P.levelU=t.dataset.lu;drawMode();update();return}
  if(t.dataset.rm){P.roundMode=t.dataset.rm;update();drawRoundBtns();return}
- if(t.dataset.fix){const c=calc();if(t.dataset.fix==='up'){cur.mode='ships';P.ships=Math.min(c.maxShips,Math.ceil(c.q));}else{cur.mode='ships';P.ships=Math.max(0,Math.floor(c.q))}drawTabs();drawMode();update();return}
+ if(t.dataset.fix){const c=calc();if(t.dataset.fix==='up'){setShips();P.ships=Math.min(c.maxShips,Math.ceil(c.q));}else{setShips();P.ships=Math.max(0,Math.floor(c.q))}drawTabs();drawMode();update();return}
  if(t.dataset.sw){cur={res:cur.res,src:cur.dst,dst:cur.src,mode:cur.mode};openDlg();return}
 });
 ov.addEventListener('input',e=>{
  const t=e.target;
- if(t.id==='rng'){P.ships=+t.value;syncShips();update();}
- else if(t.id==='numShips'){P.ships=Math.max(0,Math.floor(+t.value||0));update();document.getElementById('rng')&&(document.getElementById('rng').value=P.ships)}
+ if(t.id==='rng'){setShips();P.ships=+t.value;syncShips();update();}
+ else if(t.id==='numShips'){setShips();P.ships=Math.max(0,Math.floor(+t.value||0));update();document.getElementById('rng')&&(document.getElementById('rng').value=P.ships)}
+ else if(t.dataset.sub){cur.mode=t.dataset.sub;drawMode();update()}
  else if(t.dataset.p){P[t.dataset.p]=+t.value||0;update()}
  else if(t.dataset.rv){RESVON[t.dataset.rv]=t.checked;update()}
 });
+function setShips(){cur.mode='ships';document.querySelectorAll('[data-q]').forEach(b=>b.classList.remove('on'))}
 function syncShips(){const r=document.getElementById('rng'),n=document.getElementById('numShips');if(r)r.value=P.ships;if(n)n.value=P.ships}
+const GROUPS=[['ships','Ships',['ships','quick','all']],['goal','By goal',['fill','keep','even','level','hours']]];
+const grpOf=m=>GROUPS.find(g=>g[2].includes(m));
+const groupModes=g=>g[2].filter(k=>S.modes[k]);
 function drawTabs(){
- const ks=MODES.filter(m=>S.modes[m[0]]&&m[0]!=='round');
- tabsEl().innerHTML=ks.map(m=>`<span class="tab ${cur.mode===m[0]?'on':''}" data-m="${m[0]}" title="${m[2]}">${m[1]}</span>`).join('')||'<span class="m">No modes ticked on the left.</span>';
+ const gs=GROUPS.filter(g=>groupModes(g).length);
+ tabsEl().innerHTML=gs.map(g=>`<span class="tab ${grpOf(cur.mode)===g?'on':''}" data-g="${g[0]}">${g[1]}</span>`).join('')||'<span class="m">No modes ticked on the left.</span>';
 }
 const tabsEl=()=>document.getElementById('tabs');
 function drawMode(){
  const c=calc(),m=cur.mode,el=document.getElementById('modeBody');
- const info=MODES.find(x=>x[0]===m);
- let h=`<div class="why">${info?info[2]:''}</div>`;
- if(m==='ships')h+=`<div class="ctl"><button class="step" data-step="-10">−10</button><button class="step" data-step="-1">−</button><input type="number" id="numShips" min="0" value="${P.ships}"><button class="step" data-step="1">+</button><button class="step" data-step="10">+10</button><input type="range" id="rng" min="0" max="${Math.max(1,D.shipsFree)}" value="${P.ships}"><span class="small m">${D.shipsFree} free</span></div>`;
- if(m==='fill'||m==='even'||m==='all')h+=`<div class="small" id="dyn"></div>`;
- if(m==='level')h+=`<div class="ctl"><span>Target should reach</span><input type="number" data-p="levelV" value="${P.levelV}"><button data-lu="units" class="${P.levelU==='units'?'on':''}">units</button><button data-lu="pct" class="${P.levelU==='pct'?'on':''}">% of warehouse</button></div><div class="small m" id="dyn" style="margin-top:4px"></div>`;
- if(m==='keep')h+=`<div class="ctl"><span>Source keeps</span><input type="number" data-p="keepV" value="${P.keepV}"><span class="small m">of ${fmt(c.a.s)} in stock</span></div><div class="small m" id="dyn" style="margin-top:4px"></div>`;
- if(m==='hours')h+=`<div class="ctl"><span>Target should last</span><input type="number" data-p="hoursV" value="${P.hoursV}"><span>hours</span><button data-p2="1" onclick="" style="display:none"></button></div><div class="small m" id="dyn" style="margin-top:4px"></div>`;
- if(m==='quick'){const lastN=(LAST[cur.res+'|'+cur.src+'|'+cur.dst]||{}).ships;h+=`<div class="ctl">${[25,50,75].map(p=>`<button data-q="${p}" class="${P.quickPct===p?'on':''}">${p} %</button>`).join('')}<button data-q="max" class="${P.quickPct===100?'on':''}">Max</button><button data-q="last" class="${P.quickPct==='last'?'on':''}" ${lastN?'':'disabled'}>Last: ${lastN?lastN+' ships':'none yet'}</button></div><div class="small m" id="dyn" style="margin-top:4px"></div>`}
+ const g=grpOf(m);let h='';
+ if(g&&g[0]==='ships'){
+  const lastN=(LAST[cur.res+'|'+cur.src+'|'+cur.dst]||{}).ships;
+  if(S.modes.ships)h+=`<div class="ctl"><button class="step" data-step="-10">−10</button><button class="step" data-step="-1">−</button><input type="number" id="numShips" min="0" value="${P.ships}"><button class="step" data-step="1">+</button><button class="step" data-step="10">+10</button><input type="range" id="rng" min="0" max="${Math.max(1,D.shipsFree)}" value="${P.ships}"><span class="small m">${D.shipsFree} free</span></div>`;
+  if(S.modes.quick||S.modes.all){h+=`<div class="ctl" style="margin-top:6px">`;
+   if(S.modes.quick)h+=[25,50,75].map(p=>`<button data-q="${p}" class="${m==='quick'&&P.quickPct===p?'on':''}">${p} %</button>`).join('');
+   if(S.modes.all)h+=`<button data-q="all" class="${m==='all'?'on':''}" title="All free ships, or every ship the spare goods fill">Max (everything free)</button>`;
+   if(S.modes.quick)h+=`<button data-q="last" class="${m==='quick'&&P.quickPct==='last'?'on':''}" ${lastN?'':'disabled'}>Last: ${lastN?lastN+' ships':'none yet'}</button>`;
+   h+=`</div>`}
+  h+=`<div class="small m" id="dyn" style="margin-top:4px"></div>`;
+ }else{
+  const subs=g?groupModes(g):[];
+  if(subs.length>1)h+=`<div class="ctl" style="margin-bottom:6px">${subs.map(k=>`<label><input type="radio" name="sub" data-sub="${k}" ${m===k?'checked':''}> ${MODES.find(x=>x[0]===k)[1]}</label>`).join('&nbsp;&nbsp;')}</div>`;
+  if(m==='fill')h+=`<div class="small m">Enough ships to fill the target warehouse.</div>`;
+  if(m==='level')h+=`<div class="ctl"><span>Target should reach</span><input type="number" data-p="levelV" value="${P.levelV}"><button data-lu="units" class="${P.levelU==='units'?'on':''}">units</button><button data-lu="pct" class="${P.levelU==='pct'?'on':''}">% of warehouse</button></div>`;
+  if(m==='keep')h+=`<div class="ctl"><span>Source keeps</span><input type="number" data-p="keepV" value="${P.keepV}"><span class="small m">of ${fmt(c.a.s)} in stock</span></div>`;
+  if(m==='hours')h+=`<div class="ctl"><span>Target should last</span><input type="number" data-p="hoursV" value="${P.hoursV}"><span>hours</span></div>`;
+  h+=`<div class="small m" id="dyn" style="margin-top:4px"></div>`;
+ }
  el.innerHTML=h;
 }
 function drawRoundBtns(){document.querySelectorAll('[data-rm]').forEach(b=>b.classList.toggle('on',b.dataset.rm===P.roundMode))}
