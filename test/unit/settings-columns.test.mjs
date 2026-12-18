@@ -65,7 +65,7 @@ test('each unchecked option removes its column, header cell and total', () => {
 test('Gold column: net gold per town and in the totals row, switchable', () => {
   fresh();
   let html = tnt.tableBuilder.buildResourceTable();
-  assert.match(html, /<td class="tnt_gold"[^>]*>\+12<\/td>/);
+  assert.match(html, /<td class="tnt_gold[^"]*"[^>]*>\+12<\/td>/);
   assert.ok(html.includes('data-resource="gold"'));
   tnt.data.storage.settings.cityShowResourcesGold = false;
   html = tnt.tableBuilder.buildResourceTable();

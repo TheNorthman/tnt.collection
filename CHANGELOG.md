@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Gold column (City Info): tooltips in the header icon, the total row and every town's cell (net gold per hour with the Town Hall split, 24 h estimate, source and age; header and total: whole-player finances and a per-town table).
+
 ### Changed
 - **Town order:** TNT now uses the game's own town order (Options > Town Order, also Sort by Custom with Save Order) instead of its own. The Cities tab and TNT's own order setting are removed. The game applies its order only to its city dropdown, so the module (renamed Town order in game lists, always on) still puts the game's other lists of your towns (palace, finances, port, dockyard, shrine and similar) into the game's order. The Resources, Buildings, Army and Navy tables list towns in that order (they used to be sorted by trade good). A saved TNT order is ignored. The order is read from the game's live model (`tnt.ikariam.get.city.order()`), because the header data of a reply comes in id order.
 - The Units column header (Resources table) uses the game's helm picture (`ikipedia/helm.png`, the whole tall picture at half size, its white background made see-through with a multiply blend) instead of the general's portrait, and so does the Army view button.

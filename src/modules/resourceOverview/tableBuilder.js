@@ -103,7 +103,7 @@ tnt.tableBuilder = {
         }
         if (settings.showGold) {
             html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
-            html += '<span data-resource="gold">' + icon('gold', 'Net gold per hour of each town') + '</span></th>';
+            html += '<span class="tnt_tooltip_target" data-resource="gold" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="goldHeader" style="display:inline-block;">' + icon('gold', '') + '</span></th>';
         }
         });
         hp.resources = seg(() => {
@@ -197,7 +197,7 @@ tnt.tableBuilder = {
                 const g = tnt.dataCollector.cityNetGold(cityId);
                 const gTxt = g === null ? '?' : `${g < 0 ? '-' : '+'}${Math.abs(Math.round(g)).toLocaleString()}`;
                 const gCol = g === null ? '' : (g < 0 ? 'color:#b00;' : 'color:#060;');
-                html += `<td class="tnt_gold" title="Net gold per hour" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${gCol}">${gTxt}</td>`;
+                html += `<td class="tnt_gold tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="gold" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${gCol}">${gTxt}</td>`;
             }
             });
             p.resources = seg(() => {
@@ -267,7 +267,7 @@ tnt.tableBuilder = {
         }
         if (settings.showGold) {
             const tg = totals.netGold;
-            html += `<td class="tnt_total" title="Net gold per hour, towns seen so far" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${tg === null ? '?' : (tg < 0 ? '-' : '+') + Math.abs(Math.round(tg)).toLocaleString()}</td>`;
+            html += `<td class="tnt_total tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="total" data-cityinfo="goldHeader" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${tg === null ? '?' : (tg < 0 ? '-' : '+') + Math.abs(Math.round(tg)).toLocaleString()}</td>`;
         }
         });
         tp.resources = seg(() => {
