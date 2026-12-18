@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.64
+// @version      3.1.1-dev.65
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5056,6 +5056,16 @@
     for (const [k, v] of Object.entries(cargo || {})) if (typeof city[k] === "number" && v > 0) city[k] = Math.max(0, city[k] - Math.floor(v));
     try {
       tnt.core.storage.save();
+    } catch (e) {
+    }
+    try {
+      const $2 = typeof jQuery !== "undefined" ? jQuery : null;
+      if ($2 && $2("#tnt_info_resources").is(":visible")) {
+        $2("#tnt_info_resources_content").html(tnt.tableBuilder.buildTable("resources"));
+        $2("#tnt_info_buildings_content").html(tnt.tableBuilder.buildTable("buildings"));
+        tnt.tableBuilder.fillMilitaryTables();
+        tnt.tableBuilder.attachEventHandlers();
+      }
     } catch (e) {
     }
   }

@@ -60,6 +60,16 @@ function bookSent(r, srcId, cargo) {
     const city = tnt.data.storage.city?.[srcId]; if (!city) return;
     for (const [k, v] of Object.entries(cargo || {})) if (typeof city[k] === 'number' && v > 0) city[k] = Math.max(0, city[k] - Math.floor(v));
     try { tnt.core.storage.save(); } catch (e) { /* kept in memory */ }
+    // show it right away: redraw the tables from the stored numbers
+    try {
+        const $ = typeof jQuery !== 'undefined' ? jQuery : null;
+        if ($ && $('#tnt_info_resources').is(':visible')) {
+            $('#tnt_info_resources_content').html(tnt.tableBuilder.buildTable('resources'));
+            $('#tnt_info_buildings_content').html(tnt.tableBuilder.buildTable('buildings'));
+            tnt.tableBuilder.fillMilitaryTables();
+            tnt.tableBuilder.attachEventHandlers();
+        }
+    } catch (e) { /* the next normal redraw shows it */ }
 }
 
 // ---- the dialog ----
