@@ -304,6 +304,43 @@ export async function islandScenario(context, settleSeconds) {
     return checks;
 }
 
+// Where does the game keep the town order? Opens the game's Options page, saves its HTML, records the order the game
+// shows its own lists in, and logs every request for `watchSeconds` so a click on "Save order" in the browser is caught.
+export async function townOrderScenario(context, settleSeconds, watchSeconds = 60) {
+    const checks = [];
+    const add = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
+    let page = await gamePage(context);
+    const reqs = [];
+    const onReq = (r) => { if (r.method() === 'POST' || /action=|view=options|Order|sort/i.test(r.url())) reqs.push({ method: r.method(), url: r.url(), body: (r.postData() || '').slice(0, 2000) }); };
+    page.on('request', onReq);
+    const out = { orders: {}, requests: reqs };
+    const base = new URL(page.url());
+    base.search = '?view=options';
+    try { await page.goto(base.href, { waitUntil: 'domcontentloaded' }); } catch { /* reload while navigating */ }
+    await new Promise((r) => setTimeout(r, Math.max(settleSeconds, 8) * 1000));
+    page = (await waitForGame(context, 60)) || page;
+    page.on('request', onReq);
+    out.orders = await page.evaluate(() => {
+        const r = {};
+        try { r.relatedCityData = Object.keys(ikariam.model.relatedCityData).filter((k) => /^city_/.test(k)); } catch (e) { r.relatedCityData = String(e.message); }
+        try { r.dropdown = [...document.querySelectorAll('#js_citySelectContainer .dropbutton, #js_citySelectContainer li, #js_citySelectContainer option')].map((e) => (e.textContent || '').trim()); } catch (e) { r.dropdown = String(e.message); }
+        try { r.headerCities = Object.keys(ikariam.model.relatedCityData); } catch { /* none */ }
+        try { r.selectedCity = ikariam.model.relatedCityData.selectedCity; } catch { /* none */ }
+        r.optionsHtml = (document.querySelector('#mainview') || document.body).innerHTML;
+        return r;
+    }).catch((e) => ({ error: String(e.message) }));
+    add('town order: options page read', out.orders && !out.orders.error && out.orders.optionsHtml, out.orders.error || `${(out.orders.optionsHtml || '').length} chars`);
+    console.log(`Options page is open. Watching requests for ${watchSeconds}s: change the Town Order (Sort by Custom) and press Save order now.`);
+    await new Promise((r) => setTimeout(r, watchSeconds * 1000));
+    const after = await page.evaluate(() => { try { return Object.keys(ikariam.model.relatedCityData).filter((k) => /^city_/.test(k)); } catch (e) { return String(e.message); } }).catch(() => null);
+    out.relatedCityDataAfter = after;
+    await mkdir(path.join(captureDir, 'fixtures'), { recursive: true });
+    await writeFile(path.join(captureDir, 'fixtures', 'townorder.json'), JSON.stringify(out, null, 1));
+    add('town order: requests recorded', true, `${reqs.length} requests, ${JSON.stringify(reqs.filter((q) => q.method === 'POST').map((q) => q.url.slice(-80)))}`);
+    add('town order: saved to capture/fixtures/townorder.json', true, JSON.stringify({ model: out.orders.relatedCityData, dropdown: out.orders.dropdown }));
+    return checks;
+}
+
 async function main() {
     const terminal = createInterface({ input: process.stdin, output: process.stdout });
     const lines = terminal[Symbol.asyncIterator]();
@@ -345,6 +382,7 @@ async function main() {
             if (opts.workshop) checks.push(...(await workshopScenario(context, opts.settle)));
             if (opts.research) checks.push(...(await researchScenario(context, opts.settle)));
             if (opts.icons) checks.push(...(await iconsScenario(context, opts.settle)));
+            if (opts.townorder) checks.push(...(await townOrderScenario(context, opts.settle, opts.seconds || 60)));
             for (const c of checks) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.detail ? ' (' + c.detail + ')' : ''}`);
             const failed = checks.filter(c => !c.ok).length;
             console.log(failed ? `VERIFY FAILED: ${failed} of ${checks.length} checks` : `VERIFY OK: ${checks.length} checks`);
