@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.52
+// @version      3.1.1-dev.53
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2326,10 +2326,18 @@
   var FREIGHTER_CAPACITY = 5e4;
   var FREIGHTER_SLOWDOWN = 20;
   var num5 = (m) => m ? Number(m[1]) : null;
+  var cfgNum = (html, key) => num5(new RegExp(`'${key}'\\s*:\\s*(-?[\\d.]+)`).exec(html));
+  function journeySeconds(c, freighter = false) {
+    const need2 = ["distance", "fleetJourneyTime", "transporterSpeed", "worldBonus", "governmentBonus", "tritonInjectorLevel", "poseidonEffect", "marineChartArchiveBonus", "minimumJourneyDuration"];
+    if (!c || need2.some((k) => !Number.isFinite(c[k]))) return null;
+    const speed = Math.ceil(c.transporterSpeed * c.worldBonus * c.governmentBonus * (freighter ? 1 / FREIGHTER_SLOWDOWN : 1)) * (1 + c.tritonInjectorLevel + c.poseidonEffect);
+    return Math.max(Math.ceil(c.distance * c.fleetJourneyTime / speed * c.marineChartArchiveBonus), c.minimumJourneyDuration);
+  }
   function viewUrl({ srcId, dstId, token }) {
     const q = new URLSearchParams({ view: "transport", destinationCityId: String(dstId), position: "1", activeTab: "tabSendTransporter", backgroundView: "city", currentCityId: String(srcId), templateView: "port", actionRequest: String(token ?? ""), ajax: "1" });
     return `/?${q.toString()}`;
   }
+  var journeySeconds_ = (cfg, fallback) => journeySeconds(cfg, true) ?? fallback * FREIGHTER_SLOWDOWN;
   function parseTransportView(reply) {
     let tuples = reply;
     if (typeof tuples === "string") {
@@ -2343,12 +2351,17 @@
     const view = tuples.find((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && t[1][0] === "transport");
     const html = view && typeof view[1][1] === "string" ? view[1][1] : null;
     if (!html) return null;
-    const journeySeconds = num5(/'journeyDuration'\s*:\s*([\d.]+)/.exec(html));
-    if (!Number.isFinite(journeySeconds)) return null;
+    const journeySeconds2 = num5(/'journeyDuration'\s*:\s*([\d.]+)/.exec(html));
+    if (!Number.isFinite(journeySeconds2)) return null;
     const fields = {};
     for (const m of html.matchAll(/<input[^>]*\bname="(islandId|max_capacity|jetPropulsion)"[^>]*\bvalue="([^"]*)"/g)) fields[m[1]] = m[2];
+    const cfg = {};
+    ["distance", "fleetJourneyTime", "transporterSpeed", "worldBonus", "governmentBonus", "tritonInjectorLevel", "poseidonEffect", "marineChartArchiveBonus", "minimumJourneyDuration"].forEach((k) => {
+      cfg[k] = cfgNum(html, k);
+    });
     return {
-      journeySeconds,
+      journeySeconds: journeySeconds2,
+      freighterJourneySeconds: journeySeconds_(cfg, journeySeconds2),
       freeShips: num5(/'availableTransporters'\s*:\s*(\d+)/.exec(html)),
       shipCapacity: num5(/'maxCapacityPerTransport'\s*:\s*(\d+)/.exec(html)) || DEFAULT_SHIP_CAPACITY,
       loadingSpeed: num5(/'loadingSpeed'\s*:\s*([\d.]+)/.exec(html)),
@@ -5059,7 +5072,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   var unit = (D, n = 2) => (isFr(D) ? "freighter" : "ship") + (n === 1 ? "" : "s");
   var freeShips = (D) => isFr(D) ? D.info?.freeFreighters ?? 0 : D.info && Number.isFinite(D.info.freeShips) ? D.info.freeShips : tnt.ikariam.get.military.transporters()?.free ?? 0;
   var shipCap = (D) => isFr(D) ? D.info?.freighterCapacity || 5e4 : D.info?.shipCapacity || 500;
-  var tripSeconds = (D) => D.info ? D.info.journeySeconds * (isFr(D) ? FREIGHTER_SLOWDOWN : 1) : null;
+  var tripSeconds = (D) => D.info ? isFr(D) ? D.info.freighterJourneySeconds : D.info.journeySeconds : null;
   function plan(D) {
     const pf = prefs();
     return planShipment({ mode: D.mode, p: { ships: D.ships, quickPct: D.quickPct, lastShips: pf.last[`${D.res}|${D.srcId}|${D.dstId}`]?.ships, keep: D.keep }, rounding: pf.rounding, shipCap: shipCap(D), freeShips: freeShips(D), src: D.src, dst: D.dst, reserves: pf.reserves });
@@ -5141,7 +5154,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     if (D.infoError) w.push(["bad", `The route could not be read from the game (${esc2(D.infoError)}). Sending is off.`]);
     else if (!D.info) w.push(["inf", "Reading the route from the game\u2026"]);
     if (D.info && free <= 0) w.push(["bad", `No free ${unit(D)}.`]);
-    if (isFr(D)) w.push(["amb", `Freighters sail ${FREIGHTER_SLOWDOWN} times slower (the trip time below is that estimate). Sending with freighters is not possible yet: the request for it was never recorded.`]);
+    if (isFr(D)) w.push(["amb", `Freighters sail ${FREIGHTER_SLOWDOWN} times slower (trip time worked out with the game's own formula). Sending with freighters is not possible yet: the request for it was never recorded.`]);
     if (D.info && c.n === 0 && free > 0) w.push(["amb", c.maxShips === 0 ? "The reserve and the stock leave less than one shipload to send." : "The chosen amount is less than half a ship."]);
     if (c.cappedBy) w.push(["amb", `Wanted ${c.ratio.toFixed(1)} ${unit(D)}, capped at ${c.maxShips} by ${c.cappedBy}.`]);
     if (c.space <= 0) w.push(["bad", `${esc2(dst.name)} warehouse is already full: everything sent would be wasted.`]);
@@ -5150,10 +5163,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     if (src.use > 0 && c.goods > 0 && c.srcAfter / src.use < 12) w.push(["amb", `${esc2(src.name)} would hold only ${fmtH(c.srcAfter / src.use)} of its own use after sending.`]);
     if (wineBlock) w.push(["bad", `Rule: never send wine below ${pf.noWineBelowHours} h of own use (${esc2(src.name)} would have ${fmtH(c.srcAfter / src.use)}). Sending is off.`]);
     if (src.safe && c.srcAfter < src.safe && c.goods > 0) w.push(["inf", `${esc2(src.name)} drops below its safe amount (${fmt2(src.safe)}). That part can be looted.`]);
-    if (c.goods > 0 && D.info) w.push(["inf", `The goods are on the road for ${formatDuration(tripSeconds(D))}${isFr(D) ? " (estimate)" : ""} (loading time not counted).`]);
+    if (c.goods > 0 && D.info) w.push(["inf", `The goods are on the road for ${formatDuration(tripSeconds(D))} (loading time not counted).`]);
     $2("#tsWarn").innerHTML = w.map((x) => `<div class="warn ${x[0]}">${x[1]}</div>`).join("");
     const arr = D.info ? new Date(Date.now() + tripSeconds(D) * 1e3).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : null;
-    $2("#tsResult").innerHTML = `<div class="chips"><span class="chip good"><i>${unit(D)}</i><b>${c.n} of ${free} free</b></span><span class="chip"><i>goods</i><b>${fmt2(c.goods)}</b></span>${D.info ? `<span class="chip"><i>trip${isFr(D) ? " ~" : ""}</i><b>${formatDuration(tripSeconds(D))}</b></span><span class="chip"><i>arrives about</i><b>${arr}</b></span>` : ""}</div>`;
+    $2("#tsResult").innerHTML = `<div class="chips"><span class="chip good"><i>${unit(D)}</i><b>${c.n} of ${free} free</b></span><span class="chip"><i>goods</i><b>${fmt2(c.goods)}</b></span>${D.info ? `<span class="chip"><i>trip</i><b>${formatDuration(tripSeconds(D))}</b></span><span class="chip"><i>arrives about</i><b>${arr}</b></span>` : ""}</div>`;
     const ok = !!D.info && c.n > 0 && !wineBlock && !D.busy && !isFr(D);
     D.ov.querySelectorAll('[data-act="send"],[data-act="another"]').forEach((b) => {
       b.disabled = !ok;

@@ -147,3 +147,13 @@ test('a real send from the town on screen goes through the game\'s own handler, 
   assert.equal(r.ok, true); assert.equal(fed.length, 1); assert.equal(seen.length, 1);
   delete globalThis.ikariam;
 });
+
+test('journey formula reproduces the recorded 970 s and gives the freighter time', async () => {
+  const { journeySeconds } = await import('../../src/ikariam/transport.js');
+  const c = { distance: 1.4142135623730951, fleetJourneyTime: 72000, transporterSpeed: 60, worldBonus: 1.75, governmentBonus: 1, tritonInjectorLevel: 0, poseidonEffect: 0, marineChartArchiveBonus: 1, minimumJourneyDuration: 90 };
+  assert.equal(journeySeconds(c), 970);
+  assert.equal(journeySeconds(c, true), 16971);                       // ceil(60*1.75/20)=6 -> 101823.4/6 = 16970.6, rounded up
+  assert.equal(journeySeconds({ ...c, marineChartArchiveBonus: 0.5 }), 485);   // Sea Chart Archive halves it
+  assert.equal(journeySeconds({ ...c, distance: 0.0001 }), 90);       // never below the minimum
+  assert.equal(journeySeconds({ ...c, worldBonus: undefined }), null);
+});

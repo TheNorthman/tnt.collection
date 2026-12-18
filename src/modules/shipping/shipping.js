@@ -149,7 +149,7 @@ const isFr = (D) => D.kind === 'freighters';
 const unit = (D, n = 2) => (isFr(D) ? 'freighter' : 'ship') + (n === 1 ? '' : 's');
 const freeShips = (D) => (isFr(D) ? (D.info?.freeFreighters ?? 0) : (D.info && Number.isFinite(D.info.freeShips) ? D.info.freeShips : (tnt.ikariam.get.military.transporters()?.free ?? 0)));
 const shipCap = (D) => (isFr(D) ? (D.info?.freighterCapacity || 50000) : (D.info?.shipCapacity || 500));
-const tripSeconds = (D) => (D.info ? D.info.journeySeconds * (isFr(D) ? FREIGHTER_SLOWDOWN : 1) : null);
+const tripSeconds = (D) => (D.info ? (isFr(D) ? D.info.freighterJourneySeconds : D.info.journeySeconds) : null);
 
 function plan(D) {
     const pf = prefs();
@@ -238,7 +238,7 @@ function update(D) {
     if (D.infoError) w.push(['bad', `The route could not be read from the game (${esc(D.infoError)}). Sending is off.`]);
     else if (!D.info) w.push(['inf', 'Reading the route from the game…']);
     if (D.info && free <= 0) w.push(['bad', `No free ${unit(D)}.`]);
-    if (isFr(D)) w.push(['amb', `Freighters sail ${FREIGHTER_SLOWDOWN} times slower (the trip time below is that estimate). Sending with freighters is not possible yet: the request for it was never recorded.`]);
+    if (isFr(D)) w.push(['amb', `Freighters sail ${FREIGHTER_SLOWDOWN} times slower (trip time worked out with the game's own formula). Sending with freighters is not possible yet: the request for it was never recorded.`]);
     if (D.info && c.n === 0 && free > 0) w.push(['amb', c.maxShips === 0 ? 'The reserve and the stock leave less than one shipload to send.' : 'The chosen amount is less than half a ship.']);
     if (c.cappedBy) w.push(['amb', `Wanted ${c.ratio.toFixed(1)} ${unit(D)}, capped at ${c.maxShips} by ${c.cappedBy}.`]);
     if (c.space <= 0) w.push(['bad', `${esc(dst.name)} warehouse is already full: everything sent would be wasted.`]);
@@ -247,10 +247,10 @@ function update(D) {
     if (src.use > 0 && c.goods > 0 && c.srcAfter / src.use < 12) w.push(['amb', `${esc(src.name)} would hold only ${fmtH(c.srcAfter / src.use)} of its own use after sending.`]);
     if (wineBlock) w.push(['bad', `Rule: never send wine below ${pf.noWineBelowHours} h of own use (${esc(src.name)} would have ${fmtH(c.srcAfter / src.use)}). Sending is off.`]);
     if (src.safe && c.srcAfter < src.safe && c.goods > 0) w.push(['inf', `${esc(src.name)} drops below its safe amount (${fmt(src.safe)}). That part can be looted.`]);
-    if (c.goods > 0 && D.info) w.push(['inf', `The goods are on the road for ${formatDuration(tripSeconds(D))}${isFr(D) ? ' (estimate)' : ''} (loading time not counted).`]);
+    if (c.goods > 0 && D.info) w.push(['inf', `The goods are on the road for ${formatDuration(tripSeconds(D))} (loading time not counted).`]);
     $('#tsWarn').innerHTML = w.map(x => `<div class="warn ${x[0]}">${x[1]}</div>`).join('');
     const arr = D.info ? new Date(Date.now() + tripSeconds(D) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null;
-    $('#tsResult').innerHTML = `<div class="chips"><span class="chip good"><i>${unit(D)}</i><b>${c.n} of ${free} free</b></span><span class="chip"><i>goods</i><b>${fmt(c.goods)}</b></span>${D.info ? `<span class="chip"><i>trip${isFr(D) ? ' ~' : ''}</i><b>${formatDuration(tripSeconds(D))}</b></span><span class="chip"><i>arrives about</i><b>${arr}</b></span>` : ''}</div>`;
+    $('#tsResult').innerHTML = `<div class="chips"><span class="chip good"><i>${unit(D)}</i><b>${c.n} of ${free} free</b></span><span class="chip"><i>goods</i><b>${fmt(c.goods)}</b></span>${D.info ? `<span class="chip"><i>trip</i><b>${formatDuration(tripSeconds(D))}</b></span><span class="chip"><i>arrives about</i><b>${arr}</b></span>` : ''}</div>`;
     const ok = !!D.info && c.n > 0 && !wineBlock && !D.busy && !isFr(D);
     D.ov.querySelectorAll('[data-act="send"],[data-act="another"]').forEach(b => { b.disabled = !ok; });
     D.plan = c;

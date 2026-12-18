@@ -9,6 +9,17 @@ export const FREIGHTER_CAPACITY = 50000;
 export const FREIGHTER_SLOWDOWN = 20;   // freighters sail 20 times slower (the game's FREIGHTER_SHIP_BASE_SPEED_FACTOR)
 
 const num = (m) => (m ? Number(m[1]) : null);
+const cfgNum = (html, key) => num(new RegExp(`'${key}'\\s*:\\s*(-?[\\d.]+)`).exec(html));
+
+// The game's own journey formula (read from the transport page's script, game-mechanics.md): the fleet speed is the ship speed times the
+// world and government bonus (rounded up) times 1/20 for freighters, times 1 + Triton + Poseidon; the Sea Chart Archive bonus scales the
+// time; never below the minimum. Returns null when a number is missing.
+export function journeySeconds(c, freighter = false) {
+    const need = ['distance', 'fleetJourneyTime', 'transporterSpeed', 'worldBonus', 'governmentBonus', 'tritonInjectorLevel', 'poseidonEffect', 'marineChartArchiveBonus', 'minimumJourneyDuration'];
+    if (!c || need.some(k => !Number.isFinite(c[k]))) return null;
+    const speed = Math.ceil(c.transporterSpeed * c.worldBonus * c.governmentBonus * (freighter ? 1 / FREIGHTER_SLOWDOWN : 1)) * (1 + c.tritonInjectorLevel + c.poseidonEffect);
+    return Math.max(Math.ceil(c.distance * c.fleetJourneyTime / speed * c.marineChartArchiveBonus), c.minimumJourneyDuration);
+}
 
 // URL of the transport view of one route, as the game asks for it (GET, ajax). The reply is the usual array of [method, params].
 export function viewUrl({ srcId, dstId, token }) {
@@ -18,6 +29,8 @@ export function viewUrl({ srcId, dstId, token }) {
 
 // Read what the transport view says about a route: journey time, free ships, cargo per ship and the hidden form fields.
 // reply: the array of [method, params] tuples (or the JSON text). Returns null when it holds no transport view.
+const journeySeconds_ = (cfg, fallback) => journeySeconds(cfg, true) ?? fallback * FREIGHTER_SLOWDOWN;
+
 export function parseTransportView(reply) {
     let tuples = reply;
     if (typeof tuples === 'string') { try { tuples = JSON.parse(tuples); } catch { return null; } }
@@ -29,8 +42,11 @@ export function parseTransportView(reply) {
     if (!Number.isFinite(journeySeconds)) return null;
     const fields = {};
     for (const m of html.matchAll(/<input[^>]*\bname="(islandId|max_capacity|jetPropulsion)"[^>]*\bvalue="([^"]*)"/g)) fields[m[1]] = m[2];
+    const cfg = {};
+    ['distance', 'fleetJourneyTime', 'transporterSpeed', 'worldBonus', 'governmentBonus', 'tritonInjectorLevel', 'poseidonEffect', 'marineChartArchiveBonus', 'minimumJourneyDuration'].forEach(k => { cfg[k] = cfgNum(html, k); });
     return {
         journeySeconds,
+        freighterJourneySeconds: journeySeconds_(cfg, journeySeconds),
         freeShips: num(/'availableTransporters'\s*:\s*(\d+)/.exec(html)),
         shipCapacity: num(/'maxCapacityPerTransport'\s*:\s*(\d+)/.exec(html)) || DEFAULT_SHIP_CAPACITY,
         loadingSpeed: num(/'loadingSpeed'\s*:\s*([\d.]+)/.exec(html)),
