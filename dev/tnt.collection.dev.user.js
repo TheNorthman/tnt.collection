@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.72
+// @version      3.1.1-dev.75
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13,8 +13,8 @@
 // @grant        GM_setValue
 // @grant        GM_log
 // @grant        GM_xmlhttpRequest
-// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
-// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
+// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
+// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
 // @homepageURL  https://github.com/TheNorthman/tnt.collection
 // @supportURL   https://github.com/TheNorthman/tnt.collection/issues
 // ==/UserScript==
@@ -238,6 +238,7 @@
         showResources: this.get("cityShowResources", true),
         showPopulation: this.get("cityShowResourcesPorpulation", true),
         showCitizens: this.get("cityShowResourcesCitizens", true),
+        showGold: this.get("cityShowResourcesGold", true),
         showWood: this.get("cityShowResourcesWoods", true),
         showWine: this.get("cityShowResourcesWine", true),
         showMarble: this.get("cityShowResourcesMarble", true),
@@ -281,6 +282,7 @@
         "cityShowResources": true,
         "cityShowResourcesPorpulation": true,
         "cityShowResourcesCitizens": true,
+        "cityShowResourcesGold": true,
         "cityShowResourcesWoods": true,
         "cityShowResourcesWine": true,
         "cityShowResourcesMarble": true,
@@ -556,7 +558,7 @@
       if (!def || running.has(id)) return false;
       const unsubs = [];
       const base = getApi() || {};
-      const api2 = Object.freeze({
+      const api = Object.freeze({
         get: base.get,
         is: base.is,
         on: (name, fn) => {
@@ -574,7 +576,7 @@
         log: (m) => log(`[TNT plugin ${id}] ${m}`)
       });
       try {
-        def.init(api2);
+        def.init(api);
       } catch (err) {
         unsubs.splice(0).forEach((u) => u());
         bus.emit("core:plugin.failed", { id, phase: "init", message: String(err && err.message) }, "core");
@@ -731,6 +733,7 @@
         ["tntCityShowResources", resourceSettings.showResources, "Show resources", "The overview of all your cities"],
         ["tntCityShowResourcesPorpulation", resourceSettings.showPopulation, "Population", ""],
         ["tntCityShowResourcesCitizens", resourceSettings.showCitizens, "Citizens", ""],
+        ["tntCityShowResourcesGold", resourceSettings.showGold, "Gold per hour", "Net gold of each town"],
         ["tntCityShowResourcesWoods", resourceSettings.showWood, "Wood", ""],
         ["tntCityShowResourcesWine", resourceSettings.showWine, "Wine", ""],
         ["tntCityShowResourcesMarble", resourceSettings.showMarble, "Marble", ""],
@@ -746,7 +749,7 @@
       ])) + section("City view", rows([
         ["tntCityRemoveFlyingShop", settings.removeFlyingShop, "Remove flying shop", "Hide the flying shop in the city view"]
       ]))
-    ) + (tnt.cityOrder ? tnt.cityOrder.editorHtml() : section("City order", '<tr><td colspan="2">The "City order" module is switched off (Modules section on the General tab).</td></tr>'));
+    );
     const tabIsland = cols(section("Island view", rows([
       ["tntIslandShowCityLvl", settings.showCityLvl, "Town levels on islands", "Show the town hall level of each town on the island"]
     ])), "");
@@ -793,7 +796,6 @@
       $(`#tntOptionsView .tntPane[data-tnt-pane="${i}"]`).show();
       tnt.ikariam.do.window.refit();
     });
-    if (tnt.cityOrder) tnt.cityOrder.attachEditor();
     const settingHandlers = {
       "tntAllRemovePremiumOffers": "allRemovePremiumOffers",
       "tntAllRemoveFooterNavigation": "allRemoveFooterNavigation",
@@ -803,6 +805,7 @@
       "tntCityShowResources": "cityShowResources",
       "tntCityShowResourcesPorpulation": "cityShowResourcesPorpulation",
       "tntCityShowResourcesCitizens": "cityShowResourcesCitizens",
+      "tntCityShowResourcesGold": "cityShowResourcesGold",
       "tntCityShowResourcesWoods": "cityShowResourcesWoods",
       "tntCityShowResourcesWine": "cityShowResourcesWine",
       "tntCityShowResourcesMarble": "cityShowResourcesMarble",
@@ -835,7 +838,6 @@
         }
         tnt.settings.setLayoutPrefs(layoutPrefs);
       }
-      if (tnt.cityOrder) tnt.cityOrder.saveFromEditor();
       tnt.core.modules.list().forEach((m) => {
         const on = $(`#tntModule_${m.id}`).is(":checked");
         if (on !== m.enabled) tnt.core.modules.setEnabled(m.id, on);
@@ -1575,15 +1577,15 @@
     return t ? { ...garrison, army: t.army, fleet: t.fleet } : garrison;
   };
   function createObserver({ bus, now = () => Date.now() }) {
-    const state3 = { view: null, cityId: null, player: null, resources: null, capacity: null, production: null, transporters: null, cities: null, cityInfo: null, buildings: null, island: null };
+    const state2 = { view: null, cityId: null, player: null, resources: null, capacity: null, production: null, transporters: null, cities: null, cityInfo: null, buildings: null, island: null };
     const byCity = {};
     let ready = false;
     const observedAt = {};
     const emit = (name, payload) => bus.emit(`ikariam:${name}`, payload, "ikariam");
     function commit(domain, value) {
       observedAt[domain] = now();
-      if (same(state3[domain], value)) return false;
-      state3[domain] = clone(value);
+      if (same(state2[domain], value)) return false;
+      state2[domain] = clone(value);
       return true;
     }
     function pick(tuples) {
@@ -1651,7 +1653,7 @@
     function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = "reply", military = null, upgrade = null, mine = null, townHall = null }) {
       const changed = [];
       const failed = [];
-      const prev = { view: state3.view, cityId: state3.cityId };
+      const prev = { view: state2.view, cityId: state2.cityId };
       let header = null, background = null;
       if (headerRaw) {
         try {
@@ -1675,12 +1677,12 @@
           failed.push("background");
         }
       }
-      if (source === "bootstrap" && state3.view !== null) view = null;
-      const viewChanged = view !== null && view !== state3.view;
-      if (view !== null) state3.view = view;
-      const cityId = background?.city.id ?? header?.selectedCityId ?? state3.cityId;
-      const cityChanged = cityId !== null && cityId !== state3.cityId;
-      if (cityId !== null) state3.cityId = cityId;
+      if (source === "bootstrap" && state2.view !== null) view = null;
+      const viewChanged = view !== null && view !== state2.view;
+      if (view !== null) state2.view = view;
+      const cityId = background?.city.id ?? header?.selectedCityId ?? state2.cityId;
+      const cityChanged = cityId !== null && cityId !== state2.cityId;
+      if (cityId !== null) state2.cityId = cityId;
       if (header) {
         if (commit("player", header.player)) changed.push("player");
         const resChanged = commit("resources", header.resources);
@@ -1699,7 +1701,7 @@
       const islandChanged = island ? commit("island", island) : false;
       const t = now();
       const slotFor = (id2) => byCity[id2] || (byCity[id2] = { observedAt: {} });
-      const headerId = header ? header.selectedCityId ?? state3.cityId : null;
+      const headerId = header ? header.selectedCityId ?? state2.cityId : null;
       if (header && headerId !== null && header.isOwnCity !== false && (header.cities === null || header.cities === void 0 || isOwnId(headerId, header.cities) || header.selectedCityId === null)) {
         const slot = slotFor(headerId);
         for (const d of ["resources", "capacity", "production"]) {
@@ -1707,7 +1709,7 @@
           slot.observedAt[d] = t;
         }
       }
-      if (background && background.city.id !== null && isOwnId(background.city.id, state3.cities)) {
+      if (background && background.city.id !== null && isOwnId(background.city.id, state2.cities)) {
         const slot = slotFor(background.city.id);
         slot.buildings = clone(background.buildings);
         slot.cityInfo = clone(background.city);
@@ -1715,8 +1717,8 @@
       }
       let militaryCityId = null;
       if (military) {
-        const mid = header?.selectedCityId ?? state3.cityId;
-        if (mid !== null && mid !== void 0 && isOwnId(mid, state3.cities)) {
+        const mid = header?.selectedCityId ?? state2.cityId;
+        if (mid !== null && mid !== void 0 && isOwnId(mid, state2.cities)) {
           const slot = slotFor(mid);
           if (!same(slot.military, military)) {
             militaryCityId = mid;
@@ -1727,8 +1729,8 @@
       }
       let townHallCityId = null;
       if (townHall) {
-        const hid = header?.selectedCityId ?? state3.cityId;
-        if (hid !== null && hid !== void 0 && isOwnId(hid, state3.cities)) {
+        const hid = header?.selectedCityId ?? state2.cityId;
+        if (hid !== null && hid !== void 0 && isOwnId(hid, state2.cities)) {
           const slot = slotFor(hid);
           if (!same(slot.townHall, townHall)) townHallCityId = hid;
           slot.townHall = clone(townHall);
@@ -1738,7 +1740,7 @@
       let costCity = null, costPosition = null;
       if (upgrade) {
         const cost = parseUpgradeCost(upgrade.html);
-        if (cost && isOwnId(cost.cityId, state3.cities)) {
+        if (cost && isOwnId(cost.cityId, state2.cities)) {
           const slot = slotFor(cost.cityId);
           const { cityId: cid, position, ...rest } = cost;
           const entry = { type: upgrade.type, ...rest, reducers: reducerLevels((slot.buildings || []).map((b) => ({ type: b.type, level: b.level }))), seenAt: t };
@@ -1753,12 +1755,12 @@
         }
       }
       failed.forEach((domain) => emit("parse.failed", { domain }));
-      const firstReady = !ready && state3.player !== null && state3.cityInfo !== null && state3.resources !== null && failed.length === 0;
+      const firstReady = !ready && state2.player !== null && state2.cityInfo !== null && state2.resources !== null && failed.length === 0;
       const initial = source === "bootstrap";
-      if (viewChanged) emit("view.changed", { view: state3.view, previous: prev.view, ...initial ? { initial: true } : {} });
-      else if (viewRefreshed) emit("view.refreshed", { view: state3.view });
-      if (cityChanged) emit("city.changed", { cityId: state3.cityId, previous: prev.cityId });
-      const id = { cityId: state3.cityId };
+      if (viewChanged) emit("view.changed", { view: state2.view, previous: prev.view, ...initial ? { initial: true } : {} });
+      else if (viewRefreshed) emit("view.refreshed", { view: state2.view });
+      if (cityChanged) emit("city.changed", { cityId: state2.cityId, previous: prev.cityId });
+      const id = { cityId: state2.cityId };
       if (changed.includes("player")) emit("player.updated", {});
       if (changed.includes("cities")) emit("city.list.changed", {});
       if (changed.includes("resources")) emit("resources.updated", id);
@@ -1785,7 +1787,7 @@
       cityData: (id) => byCity[id] ? deepFreeze(clone(byCity[id])) : null,
       ownCityIds: () => Object.keys(byCity).map(Number),
       // Read-only copy of everything observed so far. The getter layer (step 4) is built on this.
-      snapshot: () => deepFreeze({ ...clone(state3), observedAt: { ...observedAt } })
+      snapshot: () => deepFreeze({ ...clone(state2), observedAt: { ...observedAt } })
     };
   }
 
@@ -3227,6 +3229,14 @@
       tnt.core.storage.save();
     },
     // Island record of a stored own city (its coordinates are "[x:y]"), or null.
+    // Net gold per hour of one town: from its Town Hall view, else the mine screen's town income; null = not seen yet
+    cityNetGold(cityId) {
+      const c = tnt.data.storage.city?.[cityId];
+      if (Number.isFinite(c?.townHall?.netGold)) return c.townHall.netGold;
+      const isl = this.islandOfCity(cityId);
+      const seen = ["wood", "tradegood"].map((k) => isl?.mines?.[k]?.towns?.[cityId]).filter((t) => t && Number.isFinite(t.income)).sort((a, b) => b.seenAt - a.seenAt)[0];
+      return seen ? seen.income : null;
+    },
     islandOfCity(cityId) {
       const m = /(\d+)\s*:\s*(\d+)/.exec(tnt.data.storage.city?.[cityId]?.cityIslandCoords || "");
       return m ? tnt.data.storage.island?.[`${m[1]}:${m[2]}`] ?? null : null;
@@ -3419,6 +3429,7 @@
         marble: 0,
         crystal: 0,
         sulfur: 0,
+        netGold: null,
         militaryUnits: null,
         navy: null,
         army: {},
@@ -3432,6 +3443,8 @@
         total.marble += cityData.marble || 0;
         total.crystal += cityData.crystal || 0;
         total.sulfur += cityData.sulfur || 0;
+        const ng = tnt.dataCollector.cityNetGold(cityID);
+        if (ng !== null) total.netGold = (total.netGold || 0) + ng;
         if (cityData.militaryUnits !== null && cityData.militaryUnits !== void 0) {
           if (total.militaryUnits === null) total.militaryUnits = 0;
           total.militaryUnits += cityData.militaryUnits;
@@ -3522,9 +3535,10 @@
           list[cityID] = value.producedTradegood;
         }
       });
-      var order = { 2: 0, 1: 1, 3: 2, 4: 3 };
-      const byTradegood = Object.keys(list).sort((a, b) => order[list[a]] - order[list[b]]);
-      return tnt.cityOrder ? tnt.cityOrder.sortIds(byTradegood) : byTradegood;
+      const gameOrder = (tnt.ikariam?.get?.city?.list?.() || []).filter((c) => c.own).map((c) => String(c.id));
+      const known = Object.keys(list);
+      const first = gameOrder.filter((id) => known.includes(id));
+      return first.concat(known.filter((id) => !first.includes(id)));
     },
     checkMinMax(city, resource) {
       if (!tnt.settings.getResourceDisplaySettings().showResources || !city || !city.max) return "";
@@ -3826,6 +3840,31 @@
     fleet("s220", "tender", "Tender", "tender", -288)
   ];
 
+  // src/shared/icons.js
+  var BASE = "/cdn/all/both/";
+  var TNT_ICONS = {
+    gold: { src: `${BASE}resources/icon_gold.png`, text: "gold" },
+    upkeep: { src: `${BASE}resources/icon_upkeep.png`, text: "upkeep" },
+    ambrosia: { src: `${BASE}resources/icon_ambrosia_small.png`, text: "ambrosia" },
+    population: { src: `${BASE}resources/icon_population.png`, text: "pop" },
+    citizen: { src: `${BASE}resources/icon_citizen.png`, text: "free" },
+    scientist: { src: `${BASE}resources/icon_scientist.png`, text: "scientists" },
+    research: { src: `${BASE}resources/icon_research.png`, text: "research" },
+    actionPoints: { src: `${BASE}resources/icon_actionpoints.png`, text: "action points" },
+    time: { src: `${BASE}resources/icon_time.png`, text: "time" },
+    ship: { src: `${BASE}minimized/merchantNavy.png`, text: "transporters", h: 16 },
+    // no picture of the game known for satisfaction yet: a plain smiley character
+    happy: { char: "\u263A", text: "happy" }
+  };
+  var attr = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  function icon(name, title) {
+    const d = TNT_ICONS[name];
+    if (!d) return "";
+    const t = attr(title || d.text);
+    if (d.char) return `<span title="${t}" style="font-size:13px;line-height:1;vertical-align:middle;">${d.char}</span>`;
+    return `<img src="${d.src}" alt="${attr(d.text)}" title="${t}" style="height:${d.h || 14}px;width:auto;vertical-align:middle;" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
+  }
+
   // src/modules/resourceOverview/groupOrder.js
   function applyGroupOrder(defaultKeys, saved) {
     const result = [];
@@ -3939,6 +3978,7 @@
       let cityColspan = 1;
       if (settings.showPopulation) cityColspan++;
       if (settings.showCitizens) cityColspan++;
+      if (settings.showGold) cityColspan++;
       let resourcesSpan = 0;
       if (settings.showWood) resourcesSpan++;
       if (settings.showWine) resourcesSpan++;
@@ -3988,6 +4028,10 @@
         if (settings.showCitizens) {
           html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
           html += '<span class="tnt_tooltip_target" data-resource="citizens">' + tnt.dataCollector.getIcon("citizens") + "</span></th>";
+        }
+        if (settings.showGold) {
+          html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
+          html += '<span data-resource="gold">' + icon("gold", "Net gold per hour of each town") + "</span></th>";
         }
       });
       hp.resources = seg(() => {
@@ -4063,6 +4107,12 @@
             const val2 = parseInt(Math.round(city.citizens)).toLocaleString();
             html += `<td class="tnt_citizens tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="citizens" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${val2}</td>`;
           }
+          if (settings.showGold) {
+            const g = tnt.dataCollector.cityNetGold(cityId);
+            const gTxt = g === null ? "?" : `${g < 0 ? "-" : "+"}${Math.abs(Math.round(g)).toLocaleString()}`;
+            const gCol = g === null ? "" : g < 0 ? "color:#b00;" : "color:#060;";
+            html += `<td class="tnt_gold" title="Net gold per hour" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${gCol}">${gTxt}</td>`;
+          }
         });
         p.resources = seg(() => {
           if (settings.showWood) {
@@ -4123,6 +4173,10 @@
         }
         if (settings.showCitizens) {
           html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totals.citizens.toLocaleString()}</td>`;
+        }
+        if (settings.showGold) {
+          const tg = totals.netGold;
+          html += `<td class="tnt_total" title="Net gold per hour, towns seen so far" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${tg === null ? "?" : (tg < 0 ? "-" : "+") + Math.abs(Math.round(tg)).toLocaleString()}</td>`;
         }
       });
       tp.resources = seg(() => {
@@ -4533,281 +4587,6 @@
     }
   };
 
-  // src/shared/cityOrder.js
-  function mergeOrder(saved, currentIds) {
-    const current = (currentIds || []).map(String);
-    const known = new Set(current);
-    const out = [];
-    for (const id of (Array.isArray(saved) ? saved : []).map(String)) if (known.has(id) && !out.includes(id)) out.push(id);
-    for (const id of current) if (!out.includes(id)) out.push(id);
-    return out;
-  }
-  function sortByOrder(items, order, key = (x) => x) {
-    const rank = new Map((order || []).map((id, i) => [String(id), i]));
-    const r = (x) => rank.has(String(key(x))) ? rank.get(String(key(x))) : Infinity;
-    return items.map((x, i) => [x, i]).sort((a, b) => r(a[0]) - r(b[0]) || a[1] - b[1] || 0).map((p) => p[0]);
-  }
-  function moveId(order, id, dir) {
-    const o = order.map(String), i = o.indexOf(String(id));
-    if (i < 0 || o.length < 2) return o;
-    const [x] = o.splice(i, 1);
-    const j = dir < 0 ? i === 0 ? o.length : i - 1 : i === o.length ? 0 : i + 1;
-    o.splice(j, 0, x);
-    return o;
-  }
-  var cleanName = (t) => String(t == null ? "" : t).replace(/\[\s*\d+\s*:\s*\d+\s*\]/g, "").replace(/\s+/g, " ").trim();
-  function matchCity(probe, cities) {
-    const ids = new Set(cities.map((c) => String(c.id)));
-    for (const a of probe.attrs || []) {
-      const m = /^(?:city[_-]?)?(\d+)$/i.exec(String(a).trim());
-      if (m && ids.has(m[1])) return m[1];
-    }
-    for (const h of probe.hrefs || []) {
-      const m = /(?:^|[?&'"(,\s])(?:cityId|currentCityId|destinationCityId|targetCityId)=(\d+)/i.exec(String(h));
-      if (m && ids.has(m[1])) return m[1];
-    }
-    const byName = /* @__PURE__ */ new Map();
-    for (const c of cities) {
-      const n = cleanName(c.name);
-      byName.set(n, byName.has(n) ? null : String(c.id));
-    }
-    for (const t of probe.texts || []) {
-      const n = cleanName(t);
-      if (n && byName.get(n)) return byName.get(n);
-    }
-    return null;
-  }
-  function planList(entryIds, order) {
-    const slots = [];
-    entryIds.forEach((id, i) => {
-      if (id !== null) slots.push(i);
-    });
-    if (slots.length < 2) return null;
-    const seen = new Set(slots.map((i) => entryIds[i]));
-    if (seen.size !== slots.length) return null;
-    const sorted = sortByOrder(slots, order, (i) => entryIds[i]);
-    return sorted.every((v, k) => v === slots[k]) ? null : { slots, sorted };
-  }
-
-  // src/modules/cityOrder/cityOrder.js
-  var SLOT_CLASSES = ["alt", "first-child", "last-child"];
-  var ENTRY_TAGS = "tr, li, option, div";
-  var TILE_CAP = 40;
-  var SKIP_LISTS = '[id^="tnt"], .tnt_info_panel, #tntOptionsView, #donationTableContainer, .donationTable, #mainview table.donation, #merchantNavy';
-  var state = { ctx: null, observer: null, timer: null, busy: false, found: /* @__PURE__ */ new Set() };
-  var playerKey = () => String(tnt.get.player.id() || "default");
-  function ownCities() {
-    const list = tnt.ikariam?.get?.city?.list?.();
-    if (list && list.length) return list.filter((c) => c.own).map((c) => ({ id: String(c.id), name: c.name, coords: c.coords }));
-    const all = tnt.get.player.list.cities() || {};
-    return Object.keys(all).map((id) => ({ id, name: all[id].name, coords: all[id].coordinates }));
-  }
-  var api = {
-    enabled: () => !!state.ctx && !!state.ctx.storage.get("enabled", false),
-    // The saved order merged with the cities that exist now (new ones last, removed ones gone)
-    order: () => mergeOrder((state.ctx?.storage.get("orders", {}) || {})[playerKey()], ownCities().map((c) => c.id)),
-    // Sort city ids; unchanged when the feature is off
-    sortIds: (ids) => api.enabled() ? sortByOrder(ids, api.order()) : ids,
-    cities: ownCities,
-    save(order, enabled) {
-      if (!state.ctx) return false;
-      const orders = state.ctx.storage.get("orders", {}) || {};
-      orders[playerKey()] = mergeOrder(order, ownCities().map((c) => c.id));
-      state.ctx.storage.set("orders", orders);
-      state.ctx.storage.set("enabled", !!enabled);
-      return true;
-    },
-    // Names of the lists that were reordered on this page (for the debug console)
-    found: () => [...state.found],
-    apply: (root) => applyTo(root || document),
-    // ---- the editor (Cities tab of the options dialog) ----
-    editorHtml() {
-      if (!state.ctx) return '<div class="content" style="padding:10px;">The "City order" module is switched off (Modules tab).</div>';
-      const byId = Object.fromEntries(ownCities().map((c) => [c.id, c]));
-      const btn = (cls, img) => `<button type="button" class="tntCityOrderBtn ${cls}" style="cursor:pointer;border:none;width:17px;height:17px;background:url(/cdn/all/both/friends/${img}) no-repeat center 0;"></button>`;
-      const rows = api.order().map((id, i) => `<tr class="${i % 2 ? "alt" : ""}" draggable="true" data-city-id="${id}" style="cursor:move;"><td style="width:50px;">${btn("up", "button17_up.png")}${btn("down", "button17_down.png")}</td><td>${byId[id]?.name ?? id}</td><td>${byId[id]?.coords ?? ""}</td></tr>`).join("");
-      return `
-            <div class="tntBox tntWide">
-                <h3>City order</h3>
-                <div class="content"><table class="table01"><tbody>
-                    <tr><td style="width:60px;"><input id="tntCityOrderEnabled" type="checkbox" class="notifications checkbox"${api.enabled() ? ' checked="checked"' : ""} /></td><td colspan="2">Use my city order in TNT's tables and in the game's city lists</td></tr>
-                    <tr><td colspan="3" style="font-size:11px;color:#666;">Use the arrows or drag a city to a new place, then press Save.</td></tr>
-                </tbody><tbody id="tntCityOrderList">${rows}</tbody></table></div>
-            </div>`;
-    },
-    attachEditor() {
-      const list = document.getElementById("tntCityOrderList");
-      if (!list) return;
-      const realt = () => [...list.children].forEach((tr, i) => tr.classList.toggle("alt", i % 2 === 1));
-      list.addEventListener("click", (ev) => {
-        const b = ev.target.closest("button.tntCityOrderBtn");
-        if (!b) return;
-        const tr = b.closest("tr");
-        const ids = [...list.children].map((r) => r.getAttribute("data-city-id"));
-        const next = moveId(ids, tr.getAttribute("data-city-id"), b.classList.contains("up") ? -1 : 1);
-        const rowsById = Object.fromEntries([...list.children].map((r) => [r.getAttribute("data-city-id"), r]));
-        next.forEach((id) => list.appendChild(rowsById[id]));
-        realt();
-      });
-      let dragged = null;
-      list.addEventListener("dragstart", (ev) => {
-        dragged = ev.target.closest("tr");
-        try {
-          ev.dataTransfer.setData("text/plain", "city");
-        } catch {
-        }
-      });
-      list.addEventListener("dragover", (ev) => {
-        if (dragged) ev.preventDefault();
-      });
-      list.addEventListener("drop", (ev) => {
-        const target = ev.target.closest("tr");
-        if (!dragged || !target || target === dragged) return;
-        ev.preventDefault();
-        const before = [...list.children].indexOf(dragged) > [...list.children].indexOf(target);
-        list.insertBefore(dragged, before ? target : target.nextSibling);
-        dragged = null;
-        realt();
-      });
-    },
-    // Called by the options Save button
-    saveFromEditor() {
-      const list = document.getElementById("tntCityOrderList");
-      if (!list || !state.ctx) return;
-      api.save([...list.children].map((r) => r.getAttribute("data-city-id")), document.getElementById("tntCityOrderEnabled").checked);
-    }
-  };
-  function probeOf(el, cities) {
-    const texts0 = [];
-    const attrs = ["selectvalue", "value", "id", "data-city-id", "data-cityid"].map((a) => el.getAttribute(a)).filter((v) => v != null);
-    const hrefs = [...el.querySelectorAll("a[href]")].slice(0, 6).map((a) => a.getAttribute("href"));
-    for (const n of [el, ...el.querySelectorAll("[onclick], [data-city-id], [data-cityid], [data-destination]")].slice(0, 8)) {
-      const oc = n.getAttribute("onclick");
-      if (oc) hrefs.push(oc);
-      for (const a of ["data-city-id", "data-cityid", "data-destination"]) {
-        const v = n.getAttribute(a);
-        if (v != null) attrs.push(v);
-      }
-    }
-    if (el.tagName === "DIV") {
-      const t = el.getAttribute("title");
-      if (t) texts0.push(t);
-    }
-    const texts = texts0;
-    if (el.tagName === "OPTION") texts.push(el.textContent);
-    for (const n of el.querySelectorAll("a, td, span, div, b")) if (!n.firstElementChild) texts.push(n.textContent);
-    if (!el.firstElementChild) texts.push(el.textContent);
-    return { attrs, hrefs, texts };
-  }
-  var describe = (p) => `${p.tagName.toLowerCase()}${p.id ? "#" + p.id : ""}${p.className && typeof p.className === "string" ? "." + p.className.trim().split(/\s+/).join(".") : ""}` + (p.closest("[id]") && p.closest("[id]") !== p ? " in #" + p.closest("[id]").id : "");
-  function reorderParent(parent, cities, order) {
-    const entries = [...parent.children].filter((e) => e.matches(ENTRY_TAGS) && (e.tagName !== "DIV" || e.querySelectorAll("*").length < TILE_CAP));
-    if (entries.length < 2) return false;
-    if (entries.some((e) => /\b\d{1,2}\.\d{1,2}\.\d{4}\b/.test(e.textContent))) return false;
-    const ids = entries.map((e) => matchCity(probeOf(e, cities), cities));
-    if (ids.filter((i) => i === null).length >= ids.filter((i) => i !== null).length) return false;
-    const plan = planList(ids, order);
-    if (!plan) return false;
-    const nodes = plan.slots.map((i) => entries[i]);
-    const classes = nodes.map((n) => SLOT_CLASSES.map((c) => n.classList.contains(c)));
-    const markers = nodes.map((n) => {
-      const m = document.createComment("tnt");
-      parent.insertBefore(m, n);
-      return m;
-    });
-    nodes.forEach((n) => parent.removeChild(n));
-    plan.sorted.forEach((srcIndex, k) => {
-      const node = entries[srcIndex];
-      SLOT_CLASSES.forEach((c, ci) => node.classList.toggle(c, classes[k][ci]));
-      parent.insertBefore(node, markers[k]);
-      parent.removeChild(markers[k]);
-    });
-    const d = describe(parent);
-    if (!state.found.has(d)) {
-      state.found.add(d);
-      tnt.core.debug.log(`[TNT] cityOrder: reordered list ${d}`, 2);
-    }
-    return true;
-  }
-  function applyTo(root) {
-    if (!api.enabled() || state.busy) return;
-    const cities = ownCities();
-    if (cities.length < 2) return;
-    const order = api.order();
-    const parents = /* @__PURE__ */ new Set();
-    const add = (el) => {
-      if (el.nodeType === 1 && el.matches(ENTRY_TAGS) && el.parentElement) parents.add(el.parentElement);
-    };
-    if (root === document) document.querySelectorAll(ENTRY_TAGS).forEach(add);
-    else if (root.nodeType === 1) {
-      add(root);
-      root.querySelectorAll(ENTRY_TAGS).forEach(add);
-    }
-    state.busy = true;
-    try {
-      for (const p of parents) {
-        if (p.closest(SKIP_LISTS) || p.querySelector(":scope > tr.avatar")) continue;
-        try {
-          reorderParent(p, cities, order);
-        } catch (e) {
-          tnt.core.debug.warn(`[TNT] cityOrder list failed: ${e.message}`, 1);
-        }
-      }
-    } finally {
-      state.busy = false;
-    }
-  }
-  function startObserver() {
-    const pending2 = /* @__PURE__ */ new Set();
-    state.observer = new MutationObserver((muts) => {
-      if (state.busy) return;
-      for (const m of muts) m.addedNodes.forEach((n) => {
-        if (n.nodeType === 1) pending2.add(n);
-      });
-      if (!pending2.size || state.timer) return;
-      state.timer = setTimeout(() => {
-        state.timer = null;
-        const nodes = [...pending2];
-        pending2.clear();
-        nodes.forEach((n) => {
-          if (document.contains(n)) applyTo(n);
-        });
-      }, 120);
-    });
-    state.observer.observe(document.body, { childList: true, subtree: true });
-  }
-  var cityOrderModule = {
-    id: "cityOrder",
-    name: "City order",
-    description: "Your own order of cities in TNT tables and game lists (set it in the Cities tab)",
-    init(ctx) {
-      state.ctx = ctx;
-      tnt.cityOrder = api;
-      const run = () => {
-        try {
-          applyTo(document);
-        } catch (e) {
-          tnt.core.debug.warn(`[TNT] cityOrder failed: ${e.message}`, 1);
-        }
-      };
-      if (typeof document !== "undefined" && document.body) startObserver();
-      ctx.bus.on("ikariam:view.changed", run);
-      ctx.bus.on("ikariam:view.refreshed", run);
-      ctx.bus.on("ikariam:city.refreshed", run);
-      setTimeout(run, 500);
-    },
-    destroy() {
-      if (state.observer) state.observer.disconnect();
-      state.observer = null;
-      clearTimeout(state.timer);
-      state.timer = null;
-      state.ctx = null;
-      state.found.clear();
-      delete tnt.cityOrder;
-    }
-  };
-  tnt.core.modules.register(cityOrderModule);
-
   // src/shared/shipMath.js
   function reserveOf(src, reserves) {
     const items = [];
@@ -5032,15 +4811,15 @@
   var esc2 = (t) => String(t ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   var fmt2 = (n) => Math.round(Number(n) || 0).toLocaleString("en-US");
   var fmtH = (h) => h >= 48 ? (h / 24).toFixed(1) + " d" : h.toFixed(1) + " h";
-  var state2 = { drag: null, prefs: null, dlg: null, handlers: [] };
+  var state = { drag: null, prefs: null, dlg: null, handlers: [] };
   var prefs = () => {
-    if (!state2.prefs) {
+    if (!state.prefs) {
       const saved = tnt.settings.get("shipping", null) || {};
-      state2.prefs = { ...DEFAULT_PREFS, ...saved, reserves: { ...DEFAULT_PREFS.reserves, ...saved.reserves || {} }, lastMode: saved.lastMode || {}, last: saved.last || {} };
+      state.prefs = { ...DEFAULT_PREFS, ...saved, reserves: { ...DEFAULT_PREFS.reserves, ...saved.reserves || {} }, lastMode: saved.lastMode || {}, last: saved.last || {} };
     }
-    return state2.prefs;
+    return state.prefs;
   };
-  var savePrefs = () => tnt.settings.set("shipping", state2.prefs);
+  var savePrefs = () => tnt.settings.set("shipping", state.prefs);
   var isDryRun = () => tnt.settings.get("shippingDryRun", true) !== false;
   function nextUpgradeCost(cityId, city, key) {
     let best = 0;
@@ -5172,7 +4951,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       }
     });
     D.goods[res] = Math.min(500, canLeave(D, res));
-    state2.dlg = D;
+    state.dlg = D;
     const ov = document.createElement("div");
     ov.id = "tntShipOv";
     D.ov = ov;
@@ -5192,7 +4971,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   function closeDialog() {
     document.getElementById("tntShipOv")?.remove();
     document.removeEventListener("keydown", escKey);
-    state2.dlg = null;
+    state.dlg = null;
   }
   async function loadRoute(D) {
     D.info = null;
@@ -5204,7 +4983,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       D.infoError = e.message || "route could not be read";
     }
     if (D.info && D.info.freeFreighters > 0) tnt.core.debug?.log?.(`[TNT] shipping: freighter inputs of the transport form: ${JSON.stringify(D.info.freighterInputs)}`, 2);
-    if (state2.dlg !== D) return;
+    if (state.dlg !== D) return;
     if (D.info) {
       const fix = (v, max) => Math.min(Math.max(0, v), max);
       D.S = fix(D.S, freeS(D));
@@ -5297,7 +5076,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   }
   var cargoArgs = (D) => ({ cargo: D.goods, facts: D.facts, reserves: prefs().reserves, ships: D.S, freighters: D.F, shipCap: capS(D), freighterCap: capF(D), freeShips: freeS(D), freeFreighters: freeF(D) });
   function update(D) {
-    if (state2.dlg !== D) return;
+    if (state.dlg !== D) return;
     const pf = prefs(), $2 = (s) => D.ov.querySelector(s), w = [];
     const c = checkCargo(cargoArgs(D)), free = freeS(D);
     const byKey = Object.fromEntries(c.items.map((i) => [i.key, i]));
@@ -5499,7 +5278,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   function bind() {
     const on = (name, fn) => {
       document.addEventListener(name, fn);
-      state2.handlers.push([name, fn]);
+      state.handlers.push([name, fn]);
     };
     const cellOf = (e) => e.target && e.target.closest ? e.target.closest(CELL2) : null;
     const clear = () => document.querySelectorAll("td.tnt_ship_ok,td.tnt_ship_no").forEach((td) => td.classList.remove("tnt_ship_ok", "tnt_ship_no"));
@@ -5510,7 +5289,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     on("dragstart", (e) => {
       const td = cellOf(e);
       if (!td) return;
-      state2.drag = { res: td.dataset.resource, cityId: Number(td.dataset.cityId) };
+      state.drag = { res: td.dataset.resource, cityId: Number(td.dataset.cityId) };
       try {
         e.dataTransfer.setData("text/plain", "tnt-ship");
         e.dataTransfer.effectAllowed = "move";
@@ -5518,21 +5297,21 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       }
     });
     on("dragover", (e) => {
-      if (!state2.drag) return;
+      if (!state.drag) return;
       const td = cellOf(e);
       if (!td) return;
       clear();
-      const ok = td.dataset.resource === state2.drag.res && Number(td.dataset.cityId) !== state2.drag.cityId;
+      const ok = td.dataset.resource === state.drag.res && Number(td.dataset.cityId) !== state.drag.cityId;
       td.classList.add(ok ? "tnt_ship_ok" : "tnt_ship_no");
       if (ok) e.preventDefault();
     });
     on("dragend", () => {
-      state2.drag = null;
+      state.drag = null;
       clear();
     });
     on("drop", (e) => {
-      const d = state2.drag;
-      state2.drag = null;
+      const d = state.drag;
+      state.drag = null;
       clear();
       const td = cellOf(e);
       if (!d || !td) return;
@@ -5556,8 +5335,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       bind();
     },
     destroy() {
-      state2.handlers.forEach(([n, f]) => document.removeEventListener(n, f));
-      state2.handlers = [];
+      state.handlers.forEach(([n, f]) => document.removeEventListener(n, f));
+      state.handlers = [];
       closeDialog();
     }
   };
@@ -5764,31 +5543,6 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     if (left + w - 20 > vw) left = x - w + 20;
     if (left < 20) left = 20;
     return { left, top, side };
-  }
-
-  // src/shared/icons.js
-  var BASE = "/cdn/all/both/";
-  var TNT_ICONS = {
-    gold: { src: `${BASE}resources/icon_gold.png`, text: "gold" },
-    upkeep: { src: `${BASE}resources/icon_upkeep.png`, text: "upkeep" },
-    ambrosia: { src: `${BASE}resources/icon_ambrosia_small.png`, text: "ambrosia" },
-    population: { src: `${BASE}resources/icon_population.png`, text: "pop" },
-    citizen: { src: `${BASE}resources/icon_citizen.png`, text: "free" },
-    scientist: { src: `${BASE}resources/icon_scientist.png`, text: "scientists" },
-    research: { src: `${BASE}resources/icon_research.png`, text: "research" },
-    actionPoints: { src: `${BASE}resources/icon_actionpoints.png`, text: "action points" },
-    time: { src: `${BASE}resources/icon_time.png`, text: "time" },
-    ship: { src: `${BASE}minimized/merchantNavy.png`, text: "transporters", h: 16 },
-    // no picture of the game known for satisfaction yet: a plain smiley character
-    happy: { char: "\u263A", text: "happy" }
-  };
-  var attr = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-  function icon(name, title) {
-    const d = TNT_ICONS[name];
-    if (!d) return "";
-    const t = attr(title || d.text);
-    if (d.char) return `<span title="${t}" style="font-size:13px;line-height:1;vertical-align:middle;">${d.char}</span>`;
-    return `<img src="${d.src}" alt="${attr(d.text)}" title="${t}" style="height:${d.h || 14}px;width:auto;vertical-align:middle;" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
   }
 
   // src/modules/tooltip/tooltip.js
@@ -6446,7 +6200,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     return Number.isFinite(v) && v !== null ? v : null;
   };
   var mute = (t) => `<span style="font-size:10px;color:${TIP_COLORS.mute};">${t}</span>`;
-  var ownCities2 = () => Object.entries(tnt.data.storage.city || {}).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => ({ id, c }));
+  var ownCities = () => Object.entries(tnt.data.storage.city || {}).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => ({ id, c }));
   var color = (i, n) => `hsl(${Math.round(i * 360 / n + 200) % 360},55%,68%)`;
   var RES_LABEL = { wood: "wood", wine: "wine", marble: "marble", crystal: "crystal", sulfur: "sulphur" };
   var GOLD_ICON = icon("gold");
@@ -6751,7 +6505,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         navy: { title: "Navy", val: (c) => c.navy, cols: ["Ships"], extra: (c, v) => [bold(fmt(v))] }
       }[key];
       if (!def) return null;
-      const rows = ownCities2().map(({ c }) => ({ c, v: def.val(c) })).filter((r) => Number.isFinite(r.v)).sort((a, b) => b.v - a.v);
+      const rows = ownCities().map(({ c }) => ({ c, v: def.val(c) })).filter((r) => Number.isFinite(r.v)).sort((a, b) => b.v - a.v);
       if (!rows.length) return tip({ title: `${def.title} - nothing seen yet` });
       const total = rows.reduce((a, r) => a + r.v, 0);
       const segs = rows.map((r, i) => ({ n: r.v, color: color(i, rows.length), title: `${r.c.name}: ${fmt(r.v)}` }));
@@ -6768,7 +6522,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     },
     // Total row cell of a resource: where the stock is, and how much of it a pillager could take.
     totalTip(key) {
-      const rows = ownCities2().map(({ c }) => ({ c, v: Number.isFinite(c[key]) ? c[key] : null })).filter((r) => r.v !== null).sort((a, b) => b.v - a.v);
+      const rows = ownCities().map(({ c }) => ({ c, v: Number.isFinite(c[key]) ? c[key] : null })).filter((r) => r.v !== null).sort((a, b) => b.v - a.v);
       if (!rows.length) return null;
       const total = rows.reduce((a, r) => a + r.v, 0);
       const segs = rows.map((r, i) => ({ n: r.v, color: color(i, rows.length), title: `${r.c.name}: ${fmt(r.v)}` }));
@@ -6828,7 +6582,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           chipLines.push(c);
         }
       } else if (!f.produced && f.perHour !== null) {
-        const prod = ownCities2().map(({ c }) => ({ c, f: resourceFacts(c, key) })).filter((x) => x.f.produced).sort((a, b) => (b.f.stock || 0) - (a.f.stock || 0));
+        const prod = ownCities().map(({ c }) => ({ c, f: resourceFacts(c, key) })).filter((x) => x.f.produced).sort((a, b) => (b.f.stock || 0) - (a.f.stock || 0));
         if (prod.length) chipLines.push([tnt.tooltip.legendTable(["Produced in", "Stock", "/h"], prod.slice(0, 5).map((x) => ({ sw: null, cells: [x.c.name || "?", bold(fmt(x.f.stock ?? 0)), bold(`+${fmt(x.f.perHour)}`)] })))]);
       }
       return { lowerBars, chipLines };
@@ -6839,7 +6593,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     minesHeaderTip(which) {
       const wood = which === "wood";
       const groups = /* @__PURE__ */ new Map();
-      ownCities2().forEach(({ id, c }) => {
+      ownCities().forEach(({ id, c }) => {
         const m = /(\d+)\s*:\s*(\d+)/.exec(c.cityIslandCoords || "");
         const isl = tnt.dataCollector.islandOfCity(id);
         if (!m || !isl) return;
@@ -6894,7 +6648,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const types = merged ? ["palace", "palaceColony"] : [key];
       const max = tnt.settings.getMaxedLvl(key);
       const now = Date.now();
-      const towns = ownCities2().map(({ id, c }) => {
+      const towns = ownCities().map(({ id, c }) => {
         const list = types.flatMap((t) => (c.buildings?.[t] || []).map((b) => ({ ...b, name: t })));
         const level = list.reduce((a, b) => a + (Number(b.level) || 0), 0);
         const up = list.filter((b) => b.underConstruction).map((b) => {
@@ -6946,7 +6700,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     // Everything is stored data: player finances from the header, town level/population/citizens from each town's last reading, town income from the mine screen.
     townHallHeaderTip() {
       const f = tnt.ikariam.get.player.finances();
-      const rows = ownCities2().map(({ id, c }) => {
+      const rows = ownCities().map(({ id, c }) => {
         const th = c.buildings?.townHall;
         const lvl = Array.isArray(th) && th.length ? th.reduce((a, b) => a + (parseInt(b.level) || 0), 0) : Number(c.cityLvl) || null;
         const pop = Number.isFinite(Number(c.population)) ? Math.round(Number(c.population)) : null;
@@ -7060,24 +6814,24 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     function levelToPriority(level) {
       return LEVELS[normalizeLevel(level)] || LEVELS.info;
     }
-    function buildCollapsedHtml(state3) {
-      const lastEntry = state3.entries[state3.entries.length - 1];
+    function buildCollapsedHtml(state2) {
+      const lastEntry = state2.entries[state2.entries.length - 1];
       const lastMessage = lastEntry ? `${lastEntry.emoji} ${lastEntry.message}` : "No logs yet";
       const truncated = lastMessage.length > 40 ? `${lastMessage.slice(0, 37)}...` : lastMessage;
       return `
             <span class="tnt_debug_summary">${tnt.debug.escapeHtml(truncated)}</span>
-            <span class="tnt_debug_counts">(${state3.entries.length}) \u274C:${state3.counts.error} \u26A0\uFE0F:${state3.counts.warn} \u2139\uFE0F:${state3.counts.info}</span>`;
+            <span class="tnt_debug_counts">(${state2.entries.length}) \u274C:${state2.counts.error} \u26A0\uFE0F:${state2.counts.warn} \u2139\uFE0F:${state2.counts.info}</span>`;
     }
-    function buildFilterButtons(state3) {
-      const total = state3.entries.length;
+    function buildFilterButtons(state2) {
+      const total = state2.entries.length;
       return ["all", "error", "warn", "info"].map((filterKey) => {
-        const active = state3.filter === filterKey ? " active" : "";
-        const count = filterKey === "all" ? total : state3.counts[filterKey];
+        const active = state2.filter === filterKey ? " active" : "";
+        const count = filterKey === "all" ? total : state2.counts[filterKey];
         return `<button class="tnt_debug_filter_btn${active}" data-filter="${filterKey}">${filterKey.toUpperCase()} (${count})</button>`;
       }).join("");
     }
-    function buildPanelHtml(state3) {
-      const items = state3.entries.filter((entry) => state3.filter === "all" || entry.level === state3.filter).map((entry) => {
+    function buildPanelHtml(state2) {
+      const items = state2.entries.filter((entry) => state2.filter === "all" || entry.level === state2.filter).map((entry) => {
         const cls = `tnt_debug_entry tnt_debug_entry_${entry.level}`;
         return `
                     <div class="${cls}" title="${tnt.debug.escapeHtml(entry.message)}" data-entry-id="${entry.id}">
@@ -7090,7 +6844,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
             <div class="tnt_debug_title">TNT Debug Log</div>
             <div id="tntDebugList" class="tnt_debug_list">${items}</div>
             <div class="tnt_debug_footer">
-                <div class="tnt_debug_filters">${buildFilterButtons(state3)}</div>
+                <div class="tnt_debug_filters">${buildFilterButtons(state2)}</div>
                 <div class="tnt_debug_panel_actions">
                     <button id="tntDebugClearPanel" class="tnt_debug_clear" title="Clear log">Clear</button>
                     <button id="tntDebugCopyPanel" class="tnt_debug_copy" title="Copy log">Copy</button>
