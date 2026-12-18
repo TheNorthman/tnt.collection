@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.45
+// @version      3.1.1-dev.46
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -753,6 +753,8 @@
     const tabWorld = cols(section("Navigation", rows([
       ["tntAllRemoveFooterNavigation", settings.removeFooterNavigation, "Remove footer navigation", "Hide the navigation bar at the bottom"],
       ["tntAllChangeNavigationCoord", settings.changeNavigationCoord, "Number coord input", "Make the footer coordinate fields number inputs"]
+    ])) + section("Trade Fleet", rows([
+      ["tntMerchantNavyExpandAll", tnt.settings.get("merchantNavyExpandAll", true), "Expand all rows", "Open the Trade Fleet view with every transport row expanded"]
     ])), "");
     const tabs = [["General", tabGeneral], ["City", tabCity], ["Island", tabIsland], ["World", tabWorld]];
     return `
@@ -809,7 +811,8 @@
       "tntCityShowFleet": "cityShowFleet",
       "tntCityShowMines": "cityShowMines",
       "tntNotificationAdvisors": "notificationAdvisors",
-      "tntNotificationSound": "notificationSound"
+      "tntNotificationSound": "notificationSound",
+      "tntMerchantNavyExpandAll": "merchantNavyExpandAll"
     };
     $("#tntOptionsClose").on("click", () => {
       Object.entries(settingHandlers).forEach(([elementId, settingKey]) => {
@@ -2638,6 +2641,24 @@
 
   // src/modules/viewTweaks/viewTweaks.js
   var debug = (msg, level) => tnt.core.debug.log(msg, level);
+  var expandTimer = null;
+  function expandTradeFleet() {
+    clearInterval(expandTimer);
+    let tries = 0;
+    expandTimer = setInterval(() => {
+      if (++tries > 25) return clearInterval(expandTimer);
+      if (!document.querySelector('#mainview .pulldown, #mainview a[onclick*="pulldownAll"]')) return;
+      clearInterval(expandTimer);
+      try {
+        if (typeof pulldownAll === "function") {
+          pulldownAll();
+          debug("merchantNavy: expanded all", 3);
+        }
+      } catch (e) {
+        debug(`merchantNavy expand failed: ${e && e.message}`, 1);
+      }
+    }, 200);
+  }
   function applyViewTweaks(view) {
     switch (view) {
       case "townHall":
@@ -2672,11 +2693,7 @@
         $("#sidebarWidget .indicator").eq(1).trigger("click");
         break;
       case "merchantNavy":
-        setTimeout(() => {
-          $(".pulldown .btn").trigger("click");
-          pulldownAll();
-          debug("btn");
-        }, 5e3);
+        if (tnt.settings.get("merchantNavyExpandAll", true)) expandTradeFleet();
         break;
       case "plunder":
       case "deployment":

@@ -11,6 +11,21 @@ import { tnt } from '../../core/tnt.js';
 
 const debug = (msg, level) => tnt.core.debug.log(msg, level);
 
+// Calls the page's pulldownAll() once the Trade Fleet rows exist (polls up to ~5 s); does nothing if the function is missing.
+let expandTimer = null;
+function expandTradeFleet() {
+    clearInterval(expandTimer);
+    let tries = 0;
+    expandTimer = setInterval(() => {
+        if (++tries > 25) return clearInterval(expandTimer);
+        if (!document.querySelector('#mainview .pulldown, #mainview a[onclick*="pulldownAll"]')) return;
+        clearInterval(expandTimer);
+        try {
+            if (typeof pulldownAll === 'function') { pulldownAll(); debug('merchantNavy: expanded all', 3); }
+        } catch (e) { debug(`merchantNavy expand failed: ${e && e.message}`, 1); }
+    }, 200);
+}
+
 // Per-view tweaks, keyed by the view the game switched to (ikariam.templateView.id in the old code).
 export function applyViewTweaks(view) {
     switch (view) {
@@ -35,11 +50,8 @@ export function applyViewTweaks(view) {
         case 'transport': $('#setPremiumJetPropulsion').hide().prev().hide(); break;
         case 'resource': $('#sidebarWidget .indicator').eq(1).trigger('click'); break;
         case 'merchantNavy':
-            setTimeout(() => {
-                $('.pulldown .btn').trigger('click');
-                pulldownAll();
-                debug('btn');
-            }, 5000);
+            // Trade Fleet: run the game's own "Expand all" (the arrow in the view header). The rows arrive with the view HTML, so wait until they are in the DOM.
+            if (tnt.settings.get('merchantNavyExpandAll', true)) expandTradeFleet();
             break;
         case 'plunder':
         case 'deployment':

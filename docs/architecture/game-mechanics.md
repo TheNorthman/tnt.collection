@@ -225,3 +225,6 @@ Every own town spends wine (the tavern's wine spending, stored as `wineSpending`
 - The percentages differ for troops and fleets. Fits the Future levels: 2% per level (Militaristic Future 7 levels = 14%, Seafaring Future 6 levels = 12%) plus 14% from another source (assumed, not proven).
 - Supply costs (a second box) use the same percentages; it is 0 here.
 - TNT reads the two percentages from the Finances view (observer: any changeView reply whose HTML has "Research (n%)" -> event finances.seen, first two matches = troops, fleets; stored in `storage.upkeepDiscount`; the dev.38 try via the view name `finances` did not fire on the real game) and the Army/Navy total Dmg tooltip shows the discounted total next to the game's.
+
+## Trade Fleet view (merchantNavy)
+View id `merchantNavy`. Transport rows are collapsed (`.pulldown`) until opened; the global page function `pulldownAll()` (header arrow "Expand all") opens all of them. Rows are in the DOM only after the view reply, so call it after the view HTML exists.

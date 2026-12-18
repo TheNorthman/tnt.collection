@@ -127,6 +127,8 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
         const tabWorld = cols(section('Navigation', rows([
             ['tntAllRemoveFooterNavigation', settings.removeFooterNavigation, 'Remove footer navigation', 'Hide the navigation bar at the bottom'],
             ['tntAllChangeNavigationCoord', settings.changeNavigationCoord, 'Number coord input', 'Make the footer coordinate fields number inputs']
+        ])) + section('Trade Fleet', rows([
+            ['tntMerchantNavyExpandAll', tnt.settings.get('merchantNavyExpandAll', true), 'Expand all rows', 'Open the Trade Fleet view with every transport row expanded']
         ])), '');
 
         const tabs = [['General', tabGeneral], ['City', tabCity], ['Island', tabIsland], ['World', tabWorld]];
@@ -192,7 +194,8 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntCityShowFleet': 'cityShowFleet',
             'tntCityShowMines': 'cityShowMines',
             'tntNotificationAdvisors': 'notificationAdvisors',
-            'tntNotificationSound': 'notificationSound'
+            'tntNotificationSound': 'notificationSound',
+            'tntMerchantNavyExpandAll': 'merchantNavyExpandAll'
         };
 
         // The game restyles checkboxes, so nothing listens for changes: Save reads every control and stores it.

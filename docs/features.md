@@ -89,3 +89,6 @@ Hover tooltips prefer to be placed above the cursor (the TNT table sits at the b
 
 ## Research tracking
 Open the Research Advisor and click through each area once. TNT stores which researches you have, scientists, points and points per hour. Unit tooltips (Army/Navy header icons) then show missing researches, their points, a points bar and an estimated time.
+
+## Trade Fleet auto-expand
+Opening the Trade Fleet (view id `merchantNavy`) runs the page function `pulldownAll()`, the game's "Expand all" arrow (`<a href="#" onclick="pulldownAll();return false;" title="Expand all">`) in the view header, so all goods-transport rows are open. Option on the World tab (`merchantNavyExpandAll`, default on). Code: `src/modules/viewTweaks/viewTweaks.js`.
