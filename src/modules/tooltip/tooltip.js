@@ -3,7 +3,7 @@ import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_TOOLTIP_TEMPLATES } from './templates.js';
 import { placeTip } from '../../shared/tipPosition.js';
-import { icon } from '../../shared/icons.js';
+import { icon, cityLabel } from '../../shared/icons.js';
 import { tip, chip, segBar, fmt, storageKind, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, groupProduction, resourceFacts } from '../../shared/resourceInfo.js';
 // Tooltip/Bubbletip Testing Module
@@ -86,7 +86,7 @@ tnt.tooltip = {
         const bold = (t) => `<b style="color:#000 !important;">${t}</b>`;
         const segs = prod.map(({ c, f }, i) => ({ n: f.perHour, color: color(i), title: `${c.name}: ${fmt(f.perHour)}/h` }));
         const tbl = tnt.tooltip.legendTable(['City', '/h', '/24h'], [
-            ...prod.map(({ c, f }, i) => ({ sw: color(i), cells: [c.name || '?', bold(fmt(f.perHour)), bold(fmt(f.per24h))] })),
+            ...prod.map(({ c, f }, i) => ({ sw: color(i), cells: [cityLabel(c), bold(fmt(f.perHour)), bold(fmt(f.per24h))] })),
             { sw: 'transparent', total: true, cells: [bold('Total'), bold(fmt(totalH)), bold(fmt(total24))] }]);
         return tip({ minWidth: 300, title: `${names[key]} - ${prod.length} ${prod.length === 1 ? 'city' : 'cities'}`, tag: `${bold(`+${fmt(totalH)}/h`)}`, extraBars: [segBar({ segs })], chipLines: [[tbl]] });
     },
@@ -124,7 +124,7 @@ tnt.tooltip = {
         const useBar = segBar({ segs: C >= P ? [{ n: 1, color: '#ea6b62', title: 'consumption' }] : [{ n: C, color: '#ea6b62', title: `consumed ${fmt(C)}/h` }, { n: P - C, color: '#7cc47c', title: `left ${fmt(P - C)}/h` }],
             label: `Used -${fmt(C)}/h`, right: `Net ${sgn(N)}/h` });
         const tbl = tnt.tooltip.legendTable(['City', 'prod /h', 'used /h', 'net /h', 'net /24h'], [
-            ...rows.map(r => ({ sw: producers.includes(r) ? color(producers.indexOf(r)) : 'rgba(120,120,120,.35)', cells: cells({ ...r, label: r.c.name || '?' }) })),
+            ...rows.map(r => ({ sw: producers.includes(r) ? color(producers.indexOf(r)) : 'rgba(120,120,120,.35)', cells: cells({ ...r, label: cityLabel(r.c) }) })),
             { sw: 'transparent', total: true, cells: cells({ prod: P, cons: C, net: N, label: 'Total' }, true) }]);
         return tip({ minWidth: 470, title: `${name} - ${rows.length} ${rows.length === 1 ? 'city' : 'cities'}`, tag: bold(`${sgn(N)}/h net`, netCol(N)), extraBars: [prodBar, useBar], chipLines: [[tbl]] });
     },
@@ -379,7 +379,7 @@ tnt.tooltip = {
             const storeCity = tnt.data.storage.city?.[cityId];
             const storeForeignCity = tnt.data.storage.foreign?.[cityId];
             const allCities = tnt.get.player.list.cities() || {};
-            const cityName = storeCity?.name || storeCity?.cityName || storeForeignCity?.name || allCities?.[cityId]?.name || allCities?.[cityId]?.cityName || `City ${cityId}`;
+            const cityName = cityLabel(storeCity || storeForeignCity || allCities?.[cityId] || {}, storeCity?.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`);
 
             const names = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Crystal Glass', sulfur: 'Sulfur' };
             let html;
@@ -427,7 +427,7 @@ tnt.tooltip = {
 
             const allCities = tnt.get.player.list.cities() || {};
             const city = tnt.data.storage.city?.[cityId] || tnt.data.storage.foreign?.[cityId] || {};
-            const cityName = city.name || city.cityName || allCities?.[cityId]?.name || allCities?.[cityId]?.cityName || `City ${cityId}`;
+            const cityName = cityLabel(city.name ? city : (allCities?.[cityId] || city), city.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`);
 
             let levelSum = 0;
             let levelText = '', levelNote = '', status = null, cellBlocks = [], thBars = [], thChips = [];
