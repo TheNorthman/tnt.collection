@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.61
+// @version      3.1.1-dev.62
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2581,6 +2581,22 @@
     if (!info) throw new Error("transport view not readable");
     return info;
   }
+  function closePortView() {
+    try {
+      const root = document.querySelector("#mainview, #js_mainview, #container") || document;
+      const cands = [...root.querySelectorAll("a, span, div, button, img")].filter((el) => {
+        const tag = `${el.id} ${typeof el.className === "string" ? el.className : ""} ${el.getAttribute("title") || ""} ${el.getAttribute("onclick") || ""}`;
+        return /close/i.test(tag) && !/closePopup|accloading/i.test(tag) && el.offsetParent !== null;
+      });
+      tnt.core.debug?.log?.(`[TNT] shipping: close candidates: ${cands.slice(0, 5).map((e) => e.outerHTML.slice(0, 160)).join(" | ") || "none"}`, 2);
+      if (cands[0]) {
+        cands[0].click();
+        return true;
+      }
+    } catch (e) {
+    }
+    return false;
+  }
   async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, dryRun = true }) {
     const s = Number(srcId), d = Number(dstId), n = Number(ships);
     const fr = freighters === void 0 ? void 0 : Number(freighters);
@@ -2601,7 +2617,8 @@
       const result = parseSendReply(text2);
       if (result.ok) {
         const onScreen = (tnt.ikariam.observer?.snapshot().cityId ?? null) === s;
-        if (!(onScreen && feedGame(text2))) {
+        if (onScreen && feedGame(text2)) setTimeout(closePortView, 600);
+        else {
           try {
             tnt.ikariam.observer.observe(text2);
           } catch (e) {

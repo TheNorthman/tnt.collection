@@ -176,6 +176,20 @@ async function prepareTransport(srcId, dstId) {
     if (!info) throw new Error('transport view not readable');
     return info;
 }
+// After the game handled our send it shows the Trading Port view; close it by clicking the game's own close control
+// (best effort: the game has no documented function for it, so look for a visible control named "close" in the building view).
+function closePortView() {
+    try {
+        const root = document.querySelector('#mainview, #js_mainview, #container') || document;
+        const cands = [...root.querySelectorAll('a, span, div, button, img')].filter(el => {
+            const tag = `${el.id} ${typeof el.className === 'string' ? el.className : ''} ${el.getAttribute('title') || ''} ${el.getAttribute('onclick') || ''}`;
+            return /close/i.test(tag) && !/closePopup|accloading/i.test(tag) && el.offsetParent !== null;
+        });
+        tnt.core.debug?.log?.(`[TNT] shipping: close candidates: ${cands.slice(0, 5).map(e => e.outerHTML.slice(0, 160)).join(' | ') || 'none'}`, 2);
+        if (cands[0]) { cands[0].click(); return true; }
+    } catch (e) { /* the view just stays open */ }
+    return false;
+}
 // The real order. Unless dryRun === false nothing is sent: the body that WOULD be sent is returned instead.
 async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, dryRun = true }) {
     const s = Number(srcId), d = Number(dstId), n = Number(ships);
@@ -197,7 +211,8 @@ async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, d
             // handles it exactly as after its own Send button (the port redraws and the ship is loaded in the animation); our
             // observer sees it through the parseResponse hook. For any other town only our own data is updated.
             const onScreen = (tnt.ikariam.observer?.snapshot().cityId ?? null) === s;
-            if (!(onScreen && feedGame(text))) { try { tnt.ikariam.observer.observe(text); } catch (e) { /* our own data catches up at the next reply */ } }
+            if (onScreen && feedGame(text)) setTimeout(closePortView, 600);
+            else { try { tnt.ikariam.observer.observe(text); } catch (e) { /* our own data catches up at the next reply */ } }
         }
         issue(result.ok ? 'issued' : 'failed', { command: 'transport.send', srcId: s, dstId: d, ships: n });
         return result;
