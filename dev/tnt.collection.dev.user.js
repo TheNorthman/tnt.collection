@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.92
+// @version      3.1.1-dev.93
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -260,6 +260,10 @@
         showCityLvl: this.get("islandShowCityLvl", true),
         removeFlyingShop: this.get("cityRemoveFlyingShop", true),
         removeBirds: this.get("cityRemoveBirds", true),
+        removeFlagAnimations: this.get("cityRemoveFlagAnimations", false),
+        removeWaterAnimations: this.get("cityRemoveWaterAnimations", false),
+        removeWalkers: this.get("cityRemoveWalkers", false),
+        removeSeaCreatures: this.get("cityRemoveSeaCreatures", false),
         notificationAdvisors: this.get("notificationAdvisors", true),
         notificationSound: this.get("notificationSound", true)
       };
@@ -281,6 +285,10 @@
         "islandShowCityLvl": true,
         "cityRemoveFlyingShop": true,
         "cityRemoveBirds": true,
+        "cityRemoveFlagAnimations": false,
+        "cityRemoveWaterAnimations": false,
+        "cityRemoveWalkers": false,
+        "cityRemoveSeaCreatures": false,
         "cityShowResources": true,
         "cityShowResourcesPorpulation": true,
         "cityShowResourcesCitizens": true,
@@ -750,7 +758,11 @@
         ["tntCityShowFleet", resourceSettings.showFleet, "Navy table", "Navy per ship type"]
       ])) + section("City view", rows([
         ["tntCityRemoveFlyingShop", settings.removeFlyingShop, "Remove flying shop", "Hide the flying shop in the city view"],
-        ["tntCityRemoveBirds", settings.removeBirds, "Remove bird animation", "Hide the flock of birds that flies across the city view"]
+        ["tntCityRemoveBirds", settings.removeBirds, "Remove bird animation", "Hide the flock of birds that flies across the city view"],
+        ["tntCityRemoveFlagAnimations", settings.removeFlagAnimations, "Remove flag and building animations", "Stop the waving flags and other small animations on the buildings"],
+        ["tntCityRemoveWaterAnimations", settings.removeWaterAnimations, "Remove water animation", "Hide the animated sea, river and well"],
+        ["tntCityRemoveWalkers", settings.removeWalkers, "Remove walking citizens", "Hide the citizens walking around and on the beach. Their speech tooltips go with them"],
+        ["tntCityRemoveSeaCreatures", settings.removeSeaCreatures, "Remove dolphins and sea monster", "Hide the dolphins and the sea monster in the city view"]
       ]))
     );
     const tabIsland = cols(section("Island view", rows([
@@ -806,6 +818,10 @@
       "tntIslandShowCityLvl": "islandShowCityLvl",
       "tntCityRemoveFlyingShop": "cityRemoveFlyingShop",
       "tntCityRemoveBirds": "cityRemoveBirds",
+      "tntCityRemoveFlagAnimations": "cityRemoveFlagAnimations",
+      "tntCityRemoveWaterAnimations": "cityRemoveWaterAnimations",
+      "tntCityRemoveWalkers": "cityRemoveWalkers",
+      "tntCityRemoveSeaCreatures": "cityRemoveSeaCreatures",
       "tntCityShowResources": "cityShowResources",
       "tntCityShowResourcesPorpulation": "cityShowResourcesPorpulation",
       "tntCityShowResourcesCitizens": "cityShowResourcesCitizens",
@@ -2799,15 +2815,24 @@
   // src/modules/uiTweaks/uiTweaks.js
   tnt.all = function() {
     const settings = this.settings.getFeatureSettings();
-    const birdStyle = document.getElementById("tntHideBirds");
-    if (settings.removeBirds && !birdStyle) {
-      const st = document.createElement("style");
-      st.id = "tntHideBirds";
-      st.textContent = "#walkers .bird { display: none !important; }";
-      document.head.appendChild(st);
-    } else if (!settings.removeBirds && birdStyle) {
-      birdStyle.remove();
-    }
+    const animationRules = [
+      ["tntHideBirds", settings.removeBirds, "#walkers .bird"],
+      ["tntHideFlagAnimations", settings.removeFlagAnimations, "#locations .buildingimg .animation"],
+      ["tntHideWaterAnimations", settings.removeWaterAnimations, "#worldmap .animatedWell, #worldmap .animatedRiverPart1, #worldmap .animatedRiverPart2, #worldmap .animatedRiverPart3, #worldmap .animatedSea1, #worldmap .animatedSea2"],
+      ["tntHideWalkers", settings.removeWalkers, "#walkers > div:not(.bird), #js_city_feature_beachboys .animation"],
+      ["tntHideSeaCreatures", settings.removeSeaCreatures, "#worldmap .dolphin, #seaMonster"]
+    ];
+    animationRules.forEach(([id, on, selector]) => {
+      const el = document.getElementById(id);
+      if (on && !el) {
+        const st = document.createElement("style");
+        st.id = id;
+        st.textContent = selector + " { display: none !important; }";
+        document.head.appendChild(st);
+      } else if (!on && el) {
+        el.remove();
+      }
+    });
     if (settings.removePremiumOffers) {
       $(".premiumOfferBox").hide();
       hidePremiumBanners(document);

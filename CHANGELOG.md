@@ -12,6 +12,7 @@
 - Town Hall header icon tooltip no longer disappears when the mouse moves a few pixels up over the icon: the link around the icon now covers the whole picture (it was smaller, so the top of the icon was outside the hover area).
 
 ### Added
+- More city view options (Options, City tab, City view), all off by default: **Remove flag and building animations**, **Remove water animation** (sea, river, well), **Remove walking citizens** (also the beach citizens; their speech tooltips go with them) and **Remove dolphins and sea monster**. Settings `cityRemoveFlagAnimations`, `cityRemoveWaterAnimations`, `cityRemoveWalkers`, `cityRemoveSeaCreatures`. Each is a style rule, so it also covers what the game adds later.
 - Option **Remove bird animation** (Options, City tab, City view, next to Remove flying shop; setting `cityRemoveBirds`, default on): hides the game's flock of birds (`#walkers .bird`, the game adds them as `div.animation_bird_12steps.bird.birdN` with ids bird27, bird28 ...) with a style rule.
 - In the game's lists of your towns the town on screen is bold, and a town name the game rewrites (the dropdown's current town) gets its trade good picture back.
 - Dockyard: the town rows (each with a "To the Trading Port" button) are compact so all your towns fit without scrolling.

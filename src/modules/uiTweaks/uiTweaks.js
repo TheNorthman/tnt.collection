@@ -7,16 +7,25 @@ tnt.all = function () {
         // Common functionality that runs on all pages
         const settings = this.settings.getFeatureSettings();
 
-        // Birds in the city view: div.bird inside #walkers (recorded markup, ids bird27..): a style rule so birds added later are hidden too
-        const birdStyle = document.getElementById('tntHideBirds');
-        if (settings.removeBirds && !birdStyle) {
-            const st = document.createElement('style');
-            st.id = 'tntHideBirds';
-            st.textContent = '#walkers .bird { display: none !important; }';
-            document.head.appendChild(st);
-        } else if (!settings.removeBirds && birdStyle) {
-            birdStyle.remove();
-        }
+        // City view animations: one style rule per option (rules also catch elements the game adds later)
+        const animationRules = [
+            ['tntHideBirds', settings.removeBirds, '#walkers .bird'],
+            ['tntHideFlagAnimations', settings.removeFlagAnimations, '#locations .buildingimg .animation'],
+            ['tntHideWaterAnimations', settings.removeWaterAnimations, '#worldmap .animatedWell, #worldmap .animatedRiverPart1, #worldmap .animatedRiverPart2, #worldmap .animatedRiverPart3, #worldmap .animatedSea1, #worldmap .animatedSea2'],
+            ['tntHideWalkers', settings.removeWalkers, '#walkers > div:not(.bird), #js_city_feature_beachboys .animation'],
+            ['tntHideSeaCreatures', settings.removeSeaCreatures, '#worldmap .dolphin, #seaMonster']
+        ];
+        animationRules.forEach(([id, on, selector]) => {
+            const el = document.getElementById(id);
+            if (on && !el) {
+                const st = document.createElement('style');
+                st.id = id;
+                st.textContent = selector + ' { display: none !important; }';
+                document.head.appendChild(st);
+            } else if (!on && el) {
+                el.remove();
+            }
+        });
 
         // Apply global UI modifications
         if (settings.removePremiumOffers) {

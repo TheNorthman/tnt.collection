@@ -118,7 +118,11 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             ])) +
             section('City view', rows([
                 ['tntCityRemoveFlyingShop', settings.removeFlyingShop, 'Remove flying shop', 'Hide the flying shop in the city view'],
-                ['tntCityRemoveBirds', settings.removeBirds, 'Remove bird animation', 'Hide the flock of birds that flies across the city view']
+                ['tntCityRemoveBirds', settings.removeBirds, 'Remove bird animation', 'Hide the flock of birds that flies across the city view'],
+                ['tntCityRemoveFlagAnimations', settings.removeFlagAnimations, 'Remove flag and building animations', 'Stop the waving flags and other small animations on the buildings'],
+                ['tntCityRemoveWaterAnimations', settings.removeWaterAnimations, 'Remove water animation', 'Hide the animated sea, river and well'],
+                ['tntCityRemoveWalkers', settings.removeWalkers, 'Remove walking citizens', 'Hide the citizens walking around and on the beach. Their speech tooltips go with them'],
+                ['tntCityRemoveSeaCreatures', settings.removeSeaCreatures, 'Remove dolphins and sea monster', 'Hide the dolphins and the sea monster in the city view']
             ])));
 
         const tabIsland = cols(section('Island view', rows([
@@ -184,6 +188,10 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntIslandShowCityLvl': 'islandShowCityLvl',
             'tntCityRemoveFlyingShop': 'cityRemoveFlyingShop',
             'tntCityRemoveBirds': 'cityRemoveBirds',
+            'tntCityRemoveFlagAnimations': 'cityRemoveFlagAnimations',
+            'tntCityRemoveWaterAnimations': 'cityRemoveWaterAnimations',
+            'tntCityRemoveWalkers': 'cityRemoveWalkers',
+            'tntCityRemoveSeaCreatures': 'cityRemoveSeaCreatures',
             'tntCityShowResources': 'cityShowResources',
             'tntCityShowResourcesPorpulation': 'cityShowResourcesPorpulation',
             'tntCityShowResourcesCitizens': 'cityShowResourcesCitizens',

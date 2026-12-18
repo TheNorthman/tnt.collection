@@ -199,6 +199,10 @@ tnt.settings = {
                 showCityLvl: this.get("islandShowCityLvl", true),
                 removeFlyingShop: this.get("cityRemoveFlyingShop", true),
                 removeBirds: this.get("cityRemoveBirds", true),
+                removeFlagAnimations: this.get("cityRemoveFlagAnimations", false),
+                removeWaterAnimations: this.get("cityRemoveWaterAnimations", false),
+                removeWalkers: this.get("cityRemoveWalkers", false),
+                removeSeaCreatures: this.get("cityRemoveSeaCreatures", false),
                 notificationAdvisors: this.get("notificationAdvisors", true),
                 notificationSound: this.get("notificationSound", true)
             };
@@ -223,6 +227,10 @@ tnt.settings = {
                 "islandShowCityLvl": true,
                 "cityRemoveFlyingShop": true,
                 "cityRemoveBirds": true,
+                "cityRemoveFlagAnimations": false,
+                "cityRemoveWaterAnimations": false,
+                "cityRemoveWalkers": false,
+                "cityRemoveSeaCreatures": false,
                 "cityShowResources": true,
                 "cityShowResourcesPorpulation": true,
                 "cityShowResourcesCitizens": true,
