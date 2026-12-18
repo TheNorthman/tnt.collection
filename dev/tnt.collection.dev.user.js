@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.71
+// @version      3.1.1-dev.72
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7664,7 +7664,7 @@ body[data-tnt] .tnt_view_buttons .tnt_view_btn:before {
 
 body[data-tnt] .tnt_view_buttons .tnt_view_resources:before { background-image: url(/cdn/all/both/resources/icon_wood.png); }
 body[data-tnt] .tnt_view_buttons .tnt_view_buildings:before { background-image: url(/cdn/all/both/img/city/townhall_l.png); }
-body[data-tnt] .tnt_view_buttons .tnt_view_army:before { background-image: url(/cdn/all/both/ikipedia/helm.png); background-size: contain; background-position: center; }
+body[data-tnt] .tnt_view_buttons .tnt_view_army:before { background-image: url(/cdn/all/both/ikipedia/helm.png); background-size: contain; background-position: center; mix-blend-mode: multiply; }
 body[data-tnt] .tnt_view_buttons .tnt_view_navy:before { background-image: url(/cdn/all/both/img/city/shipyard_l.png); }
 
 body[data-tnt] .tnt_view_buttons .tnt_view_btn.active {
@@ -7917,6 +7917,7 @@ body[data-tnt] .tnt_units_icon {
     height: 18px;
     background: url(/cdn/all/both/ikipedia/helm.png) no-repeat left top;
     background-size: 9px 18px;
+    mix-blend-mode: multiply; /* the picture has a white background: multiply makes the white see-through */
 }
 
 body[data-tnt] .tnt_building_icon {
