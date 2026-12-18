@@ -99,12 +99,14 @@ function decorateParent(parent, cities) {
     // Table rows with a button per town (Dockyard "To the Trading Port") are tall in the game: make them compact so all towns fit
     if (found.entries.every(e => e.tagName === 'TR' && e.querySelector('input.button, a.button, button'))) parent.classList.add('tntCompactRows');
     const byId = Object.fromEntries(cities.map(c => [c.id, c]));
+    const current = String(tnt.ikariam?.get?.city?.current?.()?.id ?? '');
     found.entries.forEach((entry, i) => {
         const c = byId[found.ids[i]];
+        if (c && entry.tagName !== 'OPTION') entry.classList.toggle('tntCurrentCity', c.id === current);   // the town on screen is bold in every list
         const good = c && TRADEGOOD[c.tradegood];
         if (!good || entry.querySelector('.tntCityIcon')) return;
         const name = cleanName(c.name);
-        const leaves = [entry, ...entry.querySelectorAll('a, td, span, div, b')].filter(n => !n.firstElementChild && cleanName(n.textContent) === name);
+        const leaves = [entry, ...entry.querySelectorAll('a, td, span, div, b, strong, p')].filter(n => !n.firstElementChild && cleanName(n.textContent) === name);
         const target = leaves[0];
         if (!target || target.tagName === 'OPTION') return;
         // "[31:5] Name": the coordinates stay in front, the picture goes between them and the name
@@ -125,7 +127,7 @@ function applyTo(root) {
     const parents = new Set();
     const add = (el) => { if (el.nodeType === 1 && el.matches(ENTRY_TAGS) && el.parentElement) parents.add(el.parentElement); };
     if (root === document) document.querySelectorAll(ENTRY_TAGS).forEach(add);
-    else if (root.nodeType === 1) { add(root); root.querySelectorAll(ENTRY_TAGS).forEach(add); }
+    else if (root.nodeType === 1) { const e = root.closest(ENTRY_TAGS); if (e) add(e); add(root); root.querySelectorAll(ENTRY_TAGS).forEach(add); }
     state.busy = true;
     try {
         for (const p of parents) {
@@ -139,7 +141,7 @@ function startObserver() {
     const pending = new Set();
     state.observer = new MutationObserver((muts) => {
         if (state.busy) return;
-        for (const m of muts) m.addedNodes.forEach(n => { if (n.nodeType === 1) pending.add(n); });
+        for (const m of muts) m.addedNodes.forEach(n => { if (n.nodeType === 1) pending.add(n); else if (n.nodeType === 3 && n.parentElement) pending.add(n.parentElement); });   // the game rewrites a name by replacing its text: look at the parent
         if (!pending.size || state.timer) return;
         state.timer = setTimeout(() => {
             state.timer = null;
@@ -159,7 +161,7 @@ export const cityOrderModule = {
         if (typeof document !== 'undefined' && !document.getElementById('tntCityListStyle')) {
             const st = document.createElement('style');
             st.id = 'tntCityListStyle';
-            st.textContent = '.tntCompactRows > tr > td { padding-top: 2px !important; padding-bottom: 2px !important; height: auto !important; line-height: 1.2; } .tntCompactRows .button { margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 1px !important; padding-bottom: 1px !important; }';
+            st.textContent = '.tntCurrentCity, .tntCurrentCity > a, .tntCurrentCity > td, .tntCurrentCity a { font-weight: bold !important; } .tntCompactRows > tr > td { padding-top: 2px !important; padding-bottom: 2px !important; height: auto !important; line-height: 1.2; } .tntCompactRows .button { margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 1px !important; padding-bottom: 1px !important; }';
             (document.head || document.documentElement).appendChild(st);
         }
         tnt.cityOrder = api;

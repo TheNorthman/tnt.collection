@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.80
+// @version      3.1.1-dev.81
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5546,12 +5546,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     if (!found) return;
     if (found.entries.every((e) => e.tagName === "TR" && e.querySelector("input.button, a.button, button"))) parent.classList.add("tntCompactRows");
     const byId = Object.fromEntries(cities.map((c) => [c.id, c]));
+    const current = String(tnt.ikariam?.get?.city?.current?.()?.id ?? "");
     found.entries.forEach((entry, i) => {
       const c = byId[found.ids[i]];
+      if (c && entry.tagName !== "OPTION") entry.classList.toggle("tntCurrentCity", c.id === current);
       const good = c && TRADEGOOD2[c.tradegood];
       if (!good || entry.querySelector(".tntCityIcon")) return;
       const name = cleanName(c.name);
-      const leaves = [entry, ...entry.querySelectorAll("a, td, span, div, b")].filter((n) => !n.firstElementChild && cleanName(n.textContent) === name);
+      const leaves = [entry, ...entry.querySelectorAll("a, td, span, div, b, strong, p")].filter((n) => !n.firstElementChild && cleanName(n.textContent) === name);
       const target = leaves[0];
       if (!target || target.tagName === "OPTION") return;
       const text2 = [...target.childNodes].find((n) => n.nodeType === 3 && n.nodeValue.trim());
@@ -5573,6 +5575,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     };
     if (root === document) document.querySelectorAll(ENTRY_TAGS).forEach(add);
     else if (root.nodeType === 1) {
+      const e = root.closest(ENTRY_TAGS);
+      if (e) add(e);
       add(root);
       root.querySelectorAll(ENTRY_TAGS).forEach(add);
     }
@@ -5597,6 +5601,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (state2.busy) return;
       for (const m of muts) m.addedNodes.forEach((n) => {
         if (n.nodeType === 1) pending2.add(n);
+        else if (n.nodeType === 3 && n.parentElement) pending2.add(n.parentElement);
       });
       if (!pending2.size || state2.timer) return;
       state2.timer = setTimeout(() => {
@@ -5619,7 +5624,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (typeof document !== "undefined" && !document.getElementById("tntCityListStyle")) {
         const st = document.createElement("style");
         st.id = "tntCityListStyle";
-        st.textContent = ".tntCompactRows > tr > td { padding-top: 2px !important; padding-bottom: 2px !important; height: auto !important; line-height: 1.2; } .tntCompactRows .button { margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 1px !important; padding-bottom: 1px !important; }";
+        st.textContent = ".tntCurrentCity, .tntCurrentCity > a, .tntCurrentCity > td, .tntCurrentCity a { font-weight: bold !important; } .tntCompactRows > tr > td { padding-top: 2px !important; padding-bottom: 2px !important; height: auto !important; line-height: 1.2; } .tntCompactRows .button { margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 1px !important; padding-bottom: 1px !important; }";
         (document.head || document.documentElement).appendChild(st);
       }
       tnt.cityOrder = api;
