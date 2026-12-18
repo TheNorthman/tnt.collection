@@ -38,6 +38,7 @@ import './modules/resourceOverview/utils.js';
 import './modules/resourceOverview/events.js';
 import './modules/resourceOverview/tableBuilder.js';
 import './modules/shipping/shipping.js';
+import './modules/cityOrder/cityOrder.js';
 import './modules/citySwitcher/citySwitcher.js';
 import './modules/tooltip/templates.js';
 import './modules/tooltip/tooltip.js';

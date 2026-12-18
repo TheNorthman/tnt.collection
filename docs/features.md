@@ -60,7 +60,7 @@ The tour switches through your cities with the game's own city-change request, w
 
 ## Other features
 
-- **Town order**: TNT has no order of its own. Its tables list your towns in the game's own order (Game options > Town Order; Sort by Custom with Save Order). Change it there and reload; the game's own lists (dropdown, palace, finances, port) already follow it.
+- **Town order**: TNT has no order of its own. Its tables and the game's lists of your towns (palace, finances, port, dockyard, shrine, ...) use the game's own order (Game options > Town Order; Sort by Custom with Save Order). The game's own dropdown follows it by itself; TNT reorders the other lists. Change it there and reload.
 - **Island view**: shows the town level next to every city on the island (option *Show Town Levels on Islands*).
 - **Layout keeper**: remembers the position of the main window, the sidebar and the city map and restores them after a reload (option *Auto-save and restore layout*, with *Capture current layout* and *Reset saved layout*).
 - **Cleanup**: remove premium offers, the flying shop and the footer navigation; make the footer coordinate fields numeric.
@@ -100,4 +100,4 @@ Drag a resource number of one town onto the same resource of another town in the
 **Dialog layout since dev.56:** like the game's own form. Ships: a slider and number for merchant ships and for freighters (shown when some are free). Goods: a row per resource with a plain number box, max and + room. Helper buttons (Fill target, Keep, 25/50/75 %, Max, Last) only fill the boxes in; Fit ships (≈ ▲ ▼) sets the merchant ships to hold the goods. Nothing is linked live. The Ships/By goal tabs of the mockup are gone; their helpers are the buttons.
 
 **Several goods in one transport (dev.55, same idea):** under the amount modes the dialog has a row per other resource (amount, max, + room). They share the ships: in Ships, Fill target and Keep in source the extras are added on top (the ship count rounds up to hold them and any room left is shown as a chip), in the quick buttons and Max the extras ride inside the fleet. An extra is cut to what its town can spare after the reserve. The game's order carries all five goods in one request.
-- **Gods' Shrine icons**: in the Worship tab each town drop-down shows the town's trade good (wine, marble, crystal, sulfur) before its name.
+- **Trade good icons on town names**: the game's lists of your towns show the town's trade good before the name. In the Gods' Shrine Worship tab the town drop-downs and the deity drop-downs have it too.

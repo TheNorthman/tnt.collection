@@ -207,7 +207,10 @@ Every own town spends wine (the tavern's wine spending, stored as `wineSpending`
 
 ## Town order (Options > Town Order, recorded 2026-12-18, test account)
 The game keeps one saved order per account. Options page: dropdown `citySortOrder` (values include `custom`, `coordinates`), dropdown `citySortOrderDirection`, and for `custom` a list with the button `#saveCityCustomOrder`. Each change is a request `?action=Options&function=changeAvatarOptions&category=<name>&value=<value>`: `category=citySortOrder&value=custom`, and Save Order sends `category=citySortCustomOrder&value=561,628,554,648` (own city ids, comma separated).
-The game applies the order itself to the client model: the keys of `ikariam.model.relatedCityData` (`city_<id>`, `headerData`) come in that order (test account: `city_561, city_628, city_554, city_648` while the ids were 554, 561, 628, 648), and the game's own lists (city dropdown, palace, finances, port) follow it. `tnt.ikariam.get.city.order()` reads the live model keys (the header data of an AJAX reply comes in id order, only the model is re-sorted), so TNT stores nothing. A change shows after the game's next reply or reload.
+The game applies the order itself to the client model: the keys of `ikariam.model.relatedCityData` (`city_<id>`, `headerData`) come in that order (test account: `city_561, city_628, city_554, city_648` while the ids were 554, 561, 628, 648), but only the game's city dropdown follows it. Observed 2026-12-18 with a custom order: the Governor's Residence (palace), Constructor's overview (finances), Dockyard, Trading Port tiles and Gods' Shrine lists all stay in the server's id order. TNT's `cityOrder` module therefore reorders those lists itself into the game's order. `tnt.ikariam.get.city.order()` reads the live model keys (the header data of an AJAX reply comes in id order, only the model is re-sorted), so TNT stores nothing and has no order of its own. A change shows after the game's next reply or reload.
+
+### Gods' Shrine deities and trade goods (seen 2026-12-18)
+On the Worship tab each town is paired with a deity, and the towns on the account had the deity of their own trade good: Dionysus = wine, Tyche = marble, Theia = crystal, Hephaestus = sulfur (other deities not seen yet). TNT shows that trade good's picture before the deity name.
 
 ## Research (Research Advisor)
 
