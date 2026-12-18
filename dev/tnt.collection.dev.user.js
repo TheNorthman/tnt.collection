@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.65
+// @version      3.1.1-dev.66
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2570,7 +2570,18 @@
   }
   function keepToken(text2) {
     const t = replyToken(text2);
-    if (t) ownToken = { token: t, seenModel: modelToken() };
+    if (!t) return;
+    try {
+      if (typeof ikariam !== "undefined" && ikariam.model) {
+        ikariam.model.actionRequest = t;
+        if (ikariam.model.actionRequest === t) {
+          ownToken = null;
+          return;
+        }
+      }
+    } catch (e) {
+    }
+    ownToken = { token: t, seenModel: modelToken() };
   }
   async function prepareTransport(srcId, dstId) {
     const token = currentToken();

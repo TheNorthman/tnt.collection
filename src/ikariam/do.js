@@ -166,7 +166,12 @@ function feedGame(text) {
 let ownToken = null; // { token, seenModel }
 const modelToken = () => (typeof ikariam !== 'undefined' ? ikariam.model?.actionRequest : null) ?? null;
 function currentToken() { return ownToken && ownToken.seenModel === modelToken() ? ownToken.token : modelToken(); }
-function keepToken(text) { const t = replyToken(text); if (t) ownToken = { token: t, seenModel: modelToken() }; }
+function keepToken(text) {
+    const t = replyToken(text); if (!t) return;
+    // Hand the newest token to the game too, or its next own request (switching town) is refused with WRONG_REQUEST_ID.
+    try { if (typeof ikariam !== 'undefined' && ikariam.model) { ikariam.model.actionRequest = t; if (ikariam.model.actionRequest === t) { ownToken = null; return; } } } catch (e) { /* fall back to remembering it */ }
+    ownToken = { token: t, seenModel: modelToken() };
+}
 async function prepareTransport(srcId, dstId) {
     const token = currentToken();
     const res = await fetch(viewUrl({ srcId, dstId, token }), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
