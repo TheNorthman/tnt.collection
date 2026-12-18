@@ -97,7 +97,6 @@ function decorateParent(parent, cities) {
     const found = cityList(parent, cities);
     if (!found) return;
     // Table rows with a button per town (Dockyard "To the Trading Port") are tall in the game: make them compact so all towns fit
-    parent.closest('.dropdownContainer')?.classList.add('tntCityDropdown');   // the game's town drop-down list is see-through: see the CSS below
     const mine = found.entries.filter((e, i) => found.ids[i] !== null);   // (the header row is no town)
     if (mine.every(e => e.tagName === 'TR' && e.querySelector('input.button, a.button, button'))) parent.classList.add('tntCompactRows');
     const byId = Object.fromEntries(cities.map(c => [c.id, c]));
@@ -182,7 +181,7 @@ export const cityOrderModule = {
         if (typeof document !== 'undefined' && !document.getElementById('tntCityListStyle')) {
             const st = document.createElement('style');
             st.id = 'tntCityListStyle';
-            st.textContent = '.tntCityDropdown, .tntCityDropdown .bg, .tntCityDropdown ul, .tntCityDropdown li:not(:hover) { background-color: #d9d3c3 !important; background-image: none !important; } .tntCityDropdown li:hover { background-color: #efe6c8 !important; } .tntCurrentCity, .tntCurrentCity > a:not(.button), .tntCurrentCity td:not(:has(.button)), .tntCurrentCity b { font-weight: bold !important; color: #3a2410 !important; } .tntCompactRows > tr > td { padding-top: 0 !important; padding-bottom: 0 !important; height: 32px !important; line-height: 1.1; } .tntCompactRows > tr > td * { margin-top: 0 !important; margin-bottom: 0 !important; } .tntCompactRows .button { padding-top: 1px !important; padding-bottom: 1px !important; }';
+            st.textContent = '.tntCurrentCity, .tntCurrentCity > td { background-color: rgba(110, 100, 80, 0.2) !important; } .tntCurrentCity, .tntCurrentCity > a:not(.button), .tntCurrentCity td:not(:has(.button)), .tntCurrentCity b { font-weight: bold !important; color: #3a2410 !important; } .tntCompactRows > tr > td { padding-top: 0 !important; padding-bottom: 0 !important; height: 32px !important; line-height: 1.1; } .tntCompactRows > tr > td * { margin-top: 0 !important; margin-bottom: 0 !important; } .tntCompactRows .button { padding-top: 1px !important; padding-bottom: 1px !important; }';
             (document.head || document.documentElement).appendChild(st);
         }
         tnt.cityOrder = api;
