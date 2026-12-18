@@ -482,6 +482,15 @@ body[data-tnt] .tnt_resource_icon {
     display: inline-block !important;
 }
 
+/* Units header icon: the game's helm sprite (17x34, two states stacked); the top half is shown */
+body[data-tnt] .tnt_units_icon {
+    display: inline-block;
+    vertical-align: middle;
+    width: 17px;
+    height: 17px;
+    background: url(/cdn/all/both/ikipedia/helm.png) no-repeat left top;
+}
+
 body[data-tnt] .tnt_building_icon {
     width: 36px !important;
     height: 32px !important;

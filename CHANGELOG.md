@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- The Units column header (Resources table) uses the game's helm picture (`ikipedia/helm.png`, top half of the sprite) instead of the general's portrait.
+
 ### Fixed
 - Header tooltips (Town Hall icon and others) no longer blink away when the mouse arrives from below: the box is non-interactive every time it is shown and is placed from the entry point at once.
 - Town Hall header icon tooltip no longer disappears when the mouse moves a few pixels up over the icon: the link around the icon now covers the whole picture (it was smaller, so the top of the icon was outside the hover area).
