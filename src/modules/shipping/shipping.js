@@ -12,7 +12,7 @@ import { TIP_COLORS as C } from '../../shared/tipFormat.js';
 const RES_NAME = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Crystal', sulfur: 'Sulphur' };
 const RES_INDEX = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
 const CELL = 'td[data-tooltip-section="resource"][data-tooltip-context="cell"][data-resource][data-city-id]';
-const DEFAULT_PREFS = { rounding: 'nearest', reserves: { fixed: { on: true, value: 2000 }, pct: { on: false, value: 10 }, hours: { on: true, value: 6 }, queue: { on: true }, safe: { on: false } }, noWineBelowHours: 1, lastMode: {}, last: {} };
+const DEFAULT_PREFS = { rounding: 'nearest', reserves: { fixed: { on: true, value: 2000 }, pct: { on: false, value: 10 }, hours: { on: true, value: 6 }, queue: { on: true }, safe: { on: false } }, noWineBelowHours: 1, lastMode: {}, last: {}, noWineOn: true };
 
 const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
@@ -48,7 +48,8 @@ function townFacts(cityId, key) {
     const city = tnt.data.storage.city?.[cityId];
     if (!city) return null;
     const f = resourceFacts(city, key);
-    const stock = f.estimate !== null ? f.estimate : (f.stock ?? 0);
+    // the stored number, the one the table shows (an estimate of the production since the last visit could promise goods that are not there)
+    const stock = f.stock ?? 0;
     return { id: cityId, name: city.name || `#${cityId}`, stock: Math.floor(stock), capacity: f.capacity ?? 0, use: key === 'wine' && Number.isFinite(f.wineSpending) ? f.wineSpending : 0, safe: warehouseSafe(city) ?? 0, queue: nextUpgradeCost(cityId, city, key), building: Object.values(city.buildings || {}).flat().some(b => b && b.underConstruction) };
 }
 
@@ -93,7 +94,7 @@ td.tnt_ship_no{outline:2px solid ${C.red};outline-offset:-2px;opacity:.6}
 .tsd .resv{display:grid;grid-template-columns:1fr auto;gap:3px 10px;align-items:center}.tsd .resv .v{text-align:right;font-weight:bold}.tsd .resv .bind{background:rgba(168,106,0,.15);border-radius:3px;padding:0 4px}
 .tsd .resv input[type=number]{width:64px}
 .tsd .fleet{display:grid;grid-template-columns:120px 1fr 70px 190px;gap:4px 8px;align-items:center}.tsd .fleet input[type=range]{width:100%;min-width:0}
-.tsd .goods{display:grid;grid-template-columns:95px 84px auto auto 1fr;gap:3px 6px;align-items:center}.tsd .goods input{width:84px}.tsd .goods .main{font-weight:bold}
+.tsd .goods{display:grid;grid-template-columns:95px 84px auto auto auto 1fr;gap:3px 6px;align-items:center}.tsd .goods input{width:84px}.tsd .goods .main{font-weight:bold}
 .tsd .goods button,.tsd .helpers button{padding:1px 7px}.tsd .helpers{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.tsd .rsv{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.tsd .rsv input[type=number]{width:60px}
 .tsd .bd{gap:6px}.tsd .sec{padding-top:3px}
 .tsd .ft{display:flex;gap:8px;padding:8px 10px;border-top:1px solid ${C.line};align-items:center;flex-wrap:wrap}.tsd .ft .sp{flex:1}
@@ -189,16 +190,18 @@ function drawFleet(D) {
     D.ov.querySelector('#tsFleet').innerHTML = rows.map(([k, lab, free, cap]) => `<span>${lab}</span><input type="range" data-fl="${k}" min="0" max="${Math.max(1, free)}" value="${D[k]}"><input type="number" min="0" data-fn="${k}" value="${val(D[k])}" placeholder="0" style="width:64px"><span class="small m" id="tsFl_${k}">${free} free · ${fmt(cap)} each</span>`).join('');
 }
 function drawGoods(D) {
-    D.ov.querySelector('#tsGoods').innerHTML = GOODS.filter(k => D.facts[k]).map(k => `<span class="${k === D.res ? 'main' : ''}">${tnt.dataCollector.getIcon(RES_INDEX[k])} ${RES_NAME[k]}</span><input type="number" min="0" data-g="${k}" value="${val(D.goods[k])}" placeholder="0"><button data-act="gmax" data-k="${k}" title="Everything this town can spare">max</button><button data-act="groom" data-k="${k}" title="Fill the room left in the ships">+ room</button><span class="small m" id="tsG_${k}"></span>`).join('');
+    const pf = prefs(), r = pf.reserves;
+    const wineRow = `<div class="wrule" style="grid-column:1/-1;margin:0 0 2px 20px;font-size:11.5px"><label><input type="checkbox" data-act="wr" ${pf.noWineOn !== false ? 'checked' : ''}> never send wine below <input type="number" min="0" data-wr="1" value="${pf.noWineBelowHours}" style="width:50px"> h of own use</label> &nbsp;·&nbsp; <label><input type="checkbox" data-act="rv" data-k="hours" ${r.hours.on ? 'checked' : ''}> also keep <input type="number" min="0" data-p="hours" value="${r.hours.value}" style="width:50px"> h as reserve</label></div>`;
+    D.ov.querySelector('#tsGoods').innerHTML = GOODS.filter(k => D.facts[k]).map(k => `<span class="${k === D.res ? 'main' : ''}">${tnt.dataCollector.getIcon(RES_INDEX[k])} ${RES_NAME[k]}</span><input type="number" min="0" data-g="${k}" value="${val(D.goods[k])}" placeholder="0"><button data-act="gmax" data-k="${k}" title="Everything this town can spare">max</button><button data-act="groom" data-k="${k}" title="Fill the room left in the ships">+ room</button><button data-act="gzero" data-k="${k}" title="Zero this amount">0</button><span class="small m" id="tsG_${k}"></span>${k === 'wine' ? wineRow : ''}`).join('');
 }
 function drawHelpers(D) {
     const pf = prefs(), last = pf.last[`${D.res}|${D.srcId}|${D.dstId}`]?.ships;
-    D.ov.querySelector('#tsHelpers').innerHTML = `<span class="small m">Fill in ${RES_NAME[D.res].toLowerCase()}:</span><button data-act="h" data-h="fill">Fill target</button><button data-act="h" data-h="keep">Keep</button><input type="number" min="0" id="tsKeep" value="${D.keep}" style="width:70px" title="what stays in the source"><button data-act="h" data-h="25">25 %</button><button data-act="h" data-h="50">50 %</button><button data-act="h" data-h="75">75 %</button><button data-act="h" data-h="all" title="All free ships, or every ship the spare goods fill">Max</button><button data-act="h" data-h="last" ${last ? '' : 'disabled'}>Last${last ? ': ' + last : ''}</button><span style="margin-left:auto" class="small m">Fit ships:</span>${['nearest', 'up', 'down'].map(r => `<button data-act="fit" data-r="${r}" class="${pf.rounding === r ? 'on' : ''}" title="Set the merchant ships to hold the goods, rounding ${r === 'nearest' ? 'to the nearest ship' : r === 'up' ? 'up' : 'down'}">${{ nearest: '≈', up: '▲', down: '▼' }[r]}</button>`).join('')}`;
+    D.ov.querySelector('#tsHelpers').innerHTML = `<span class="small m">Fill in ${RES_NAME[D.res].toLowerCase()}:</span><button data-act="h" data-h="fill">Fill target</button><button data-act="h" data-h="keep">Keep</button><input type="number" min="0" id="tsKeep" value="${D.keep}" style="width:70px" title="what stays in the source"><button data-act="h" data-h="25">25 %</button><button data-act="h" data-h="50">50 %</button><button data-act="h" data-h="75">75 %</button><button data-act="h" data-h="all" title="All free ships, or every ship the spare goods fill">Max</button><button data-act="h" data-h="last" ${last ? '' : 'disabled'}>Last${last ? ': ' + last : ''}</button><button data-act="gclear" title="Zero every amount and the ships">Clear all</button><span style="margin-left:auto" class="small m">Fit ships:</span>${['nearest', 'up', 'down'].map(r => `<button data-act="fit" data-r="${r}" class="${pf.rounding === r ? 'on' : ''}" title="Set the merchant ships to hold the goods, rounding ${r === 'nearest' ? 'to the nearest ship' : r === 'up' ? 'up' : 'down'}">${{ nearest: '≈', up: '▲', down: '▼' }[r]}</button>`).join('')}`;
 }
 function drawReserve(D) {
     const r = prefs().reserves;
     const box = (k, lab, inp) => `<label><input type="checkbox" data-act="rv" data-k="${k}" ${r[k].on ? 'checked' : ''}> ${lab} ${inp || ''}</label>`;
-    D.ov.querySelector('#tsRsv').innerHTML = box('fixed', 'Fixed', `<input type="number" data-p="fixed" min="0" value="${r.fixed.value}">`) + box('pct', '% of warehouse', `<input type="number" data-p="pct" min="0" max="100" value="${r.pct.value}">`) + box('hours', 'hours of use (wine)', `<input type="number" data-p="hours" min="0" value="${r.hours.value}">`) + box('queue', 'next upgrade') + box('safe', 'safe amount') + `<b id="tsRsvTot"></b>`;
+    D.ov.querySelector('#tsRsv').innerHTML = box('fixed', 'Fixed', `<input type="number" data-p="fixed" min="0" value="${r.fixed.value}">`) + box('pct', '% of warehouse', `<input type="number" data-p="pct" min="0" max="100" value="${r.pct.value}">`) + box('queue', 'next upgrade') + box('safe', 'safe amount') + `<b id="tsRsvTot"></b>`;
 }
 
 // helpers: put numbers into the controls (never live links)
@@ -260,7 +263,7 @@ function update(D) {
         else if (it.dstAfter > D.facts[it.key].dst.capacity * .9 && it.amount > 0) w.push(['amb', `${esc(dst.name)} will be ${(it.dstAfter / D.facts[it.key].dst.capacity * 100).toFixed(0)} % full of ${nm.toLowerCase()}.`]);
     });
     const wf = D.facts.wine, wc = byKey.wine?.amount || 0, wineAfter = wf ? wf.src.stock - wc : 0;
-    const wineBlock = !!wf && wc > 0 && leavesTooLittle(wineAfter, wf.src.use, pf.noWineBelowHours);
+    const wineBlock = pf.noWineOn !== false && !!wf && wc > 0 && leavesTooLittle(wineAfter, wf.src.use, pf.noWineBelowHours);
     if (wineBlock) w.push(['bad', `Rule: never send wine below ${pf.noWineBelowHours} h of own use (${esc(src.name)} would have ${fmtH(wineAfter / wf.src.use)}). Sending is off.`]);
     if (src.use > 0 && main.amount > 0 && srcAfter / src.use < 12) w.push(['amb', `${esc(src.name)} would hold only ${fmtH(srcAfter / src.use)} of its own use after sending.`]);
     if (src.safe && srcAfter < src.safe && main.amount > 0) w.push(['inf', `${esc(src.name)} drops below its safe amount (${fmt(src.safe)}). That part can be looted.`]);
@@ -280,6 +283,7 @@ function onInput(e, D) {
     else if (t.dataset.fn) { D[t.dataset.fn] = n; const r = D.ov.querySelector(`[data-fl="${t.dataset.fn}"]`); if (r) r.value = n; D.touched = true; }
     else if (t.dataset.g) { D.goods[t.dataset.g] = n; D.touched = true; }
     else if (t.id === 'tsKeep') D.keep = n;
+    else if (t.dataset.wr) { pf.noWineBelowHours = +t.value || 0; savePrefs(); }
     else if (t.dataset.p) { pf.reserves[t.dataset.p].value = n; savePrefs(); }
     else return;
     update(D);
@@ -290,11 +294,14 @@ function onClick(e, D) {
     const act = el.dataset.act, pf = prefs();
     if (act === 'close') return closeDialog();
     if (act === 'swap') return openDialog(D.res, D.dstId, D.srcId);
+    if (act === 'wr') { pf.noWineOn = el.checked; savePrefs(); return update(D); }
     if (act === 'rv') { pf.reserves[el.dataset.k].on = el.checked; savePrefs(); return update(D); }
     if (act === 'send') return doSend(D, true);
     if (act === 'another') return doSend(D, false);
     if (act === 'fit') { pf.rounding = el.dataset.r; savePrefs(); D.touched = true; setShipsFromGoods(D); drawHelpers(D); drawFleet(D); return update(D); }
     if (act === 'h') { applyHelper(D, el.dataset.h); }
+    else if (act === 'gzero') { D.goods[el.dataset.k] = 0; D.touched = true; }
+    else if (act === 'gclear') { GOODS.forEach(k => { D.goods[k] = 0; }); D.S = 0; D.F = 0; D.touched = true; }
     else if (act === 'gmax') { D.goods[el.dataset.k] = canLeave(D, el.dataset.k); D.touched = true; }
     else if (act === 'groom') { const k = el.dataset.k, c = checkCargo(cargoArgs(D)); D.goods[k] = Math.min(canLeave(D, k), (D.goods[k] || 0) + c.room); D.touched = true; }
     else return;
@@ -334,7 +341,7 @@ async function quickRepeat(res, srcId, dstId) {
     const pf = prefs(), cap = info.shipCapacity || 500;
     const p = planShipment({ mode: 'ships', p: { ships: last.ships }, shipCap: cap, freeShips: info.freeShips ?? 0, src, dst, reserves: pf.reserves });
     if (p.n <= 0) { toast('TNT: nothing to send now (no free ships or the reserve is in the way).'); return true; }
-    if (res === 'wine' && leavesTooLittle(p.srcAfter, src.use, pf.noWineBelowHours)) { toast(`TNT: wine rule stops this (would leave ${src.name} below ${pf.noWineBelowHours} h of own use).`); return true; }
+    if (res === 'wine' && pf.noWineOn !== false && leavesTooLittle(p.srcAfter, src.use, pf.noWineBelowHours)) { toast(`TNT: wine rule stops this (would leave ${src.name} below ${pf.noWineBelowHours} h of own use).`); return true; }
     const dry = isDryRun();
     const r = await tnt.ikariam.do.transport.send({ srcId, dstId, cargo: { [res]: p.goods }, ships: p.n, fields: info.fields, dryRun: dry });
     toast(r.ok ? `${dry ? 'TNT dry run: would send' : 'Sent'} ${p.n} ship${p.n > 1 ? 's' : ''} (${fmt(p.goods)} ${RES_NAME[res].toLowerCase()}) ${src.name} → ${dst.name}.${dry ? ' Nothing was sent.' : ''}` : `TNT: not sent. ${r.text}`);
