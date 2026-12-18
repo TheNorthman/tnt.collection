@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.79
+// @version      3.1.1-dev.80
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5544,6 +5544,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   function decorateParent(parent, cities) {
     const found = cityList(parent, cities);
     if (!found) return;
+    if (found.entries.every((e) => e.tagName === "TR" && e.querySelector("input.button, a.button, button"))) parent.classList.add("tntCompactRows");
     const byId = Object.fromEntries(cities.map((c) => [c.id, c]));
     found.entries.forEach((entry, i) => {
       const c = byId[found.ids[i]];
@@ -5615,6 +5616,12 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     description: "Puts the game's lists of your towns in your Town Order (Game options) and shows each town's trade good",
     init(ctx) {
       state2.ctx = ctx;
+      if (typeof document !== "undefined" && !document.getElementById("tntCityListStyle")) {
+        const st = document.createElement("style");
+        st.id = "tntCityListStyle";
+        st.textContent = ".tntCompactRows > tr > td { padding-top: 2px !important; padding-bottom: 2px !important; height: auto !important; line-height: 1.2; } .tntCompactRows .button { margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 1px !important; padding-bottom: 1px !important; }";
+        (document.head || document.documentElement).appendChild(st);
+      }
       tnt.cityOrder = api;
       const run = () => {
         try {
