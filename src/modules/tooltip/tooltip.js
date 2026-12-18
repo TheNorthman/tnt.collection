@@ -332,6 +332,12 @@ tnt.tooltip = {
             return;
         }
 
+        if (section === 'building' && context === 'header') {
+            const html = tnt.tooltip.buildingHeaderTip(key);
+            if (html) tnt.tooltip.bindToElement($el, html, true);
+            return;
+        }
+
         // Helpers
         const replaceAll = (template, replacements) => {
             let out = template;

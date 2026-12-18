@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.48
+// @version      3.1.1-dev.49
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5212,6 +5212,11 @@
         if (html) tnt.tooltip.bindToElement($el, html, true);
         return;
       }
+      if (section === "building" && context === "header") {
+        const html = tnt.tooltip.buildingHeaderTip(key);
+        if (html) tnt.tooltip.bindToElement($el, html, true);
+        return;
+      }
       const replaceAll = (template3, replacements) => {
         let out = template3;
         Object.entries(replacements).forEach(([k, v]) => {
@@ -5520,6 +5525,38 @@
     return { missing, points: total, unknownCost: costs.some((c) => c === null || c === void 0), unknown, hours: perHour > 0 ? remaining / perHour : null };
   }
 
+  // src/shared/buildingInfo.js
+  var RED = (r) => `Cuts the ${r} part of every building cost by 1% per level (max 50%).`;
+  var TNT_BUILDING_INFO = Object.freeze({
+    townHall: "Houses your citizens: its level sets how many inhabitants the town holds.",
+    palace: "Your capital (one per empire). The Governor's Residence does the same job in a colony.",
+    palaceColony: "The colony counterpart of the Palace (corruption control of a colony).",
+    embassy: "Diplomacy: needed for alliances; its level raises the alliance size.",
+    warehouse: "Raises storage capacity and protects part of the goods from plundering.",
+    dump: "Extra storage space for resources.",
+    port: "Harbour: trade ships load and unload faster.",
+    branchOffice: "Trading Post: buy and sell goods with other players.",
+    academy: "Holds scientists, who produce research points.",
+    museum: "Culture: cultural goods raise satisfaction in your towns.",
+    tavern: "Serves wine to the citizens: raises satisfaction.",
+    temple: "Priests of the temple raise satisfaction.",
+    carpentering: RED("wood"),
+    architect: RED("marble"),
+    vineyard: RED("wine"),
+    optician: RED("crystal glass"),
+    fireworker: RED("sulphur"),
+    forester: "Raises the wood production of the town.",
+    stonemason: "Raises the marble production of the town.",
+    winegrower: "Raises the wine production of the town.",
+    glassblowing: "Raises the crystal glass production of the town.",
+    alchemist: "Raises the sulphur production of the town.",
+    wall: "Defence of the town against attacks.",
+    barracks: "Trains land units; its level decides which units can be built.",
+    safehouse: "Hides spies and defends against enemy spies.",
+    workshop: "Upgrades the damage and armour of your units.",
+    shipyard: "Builds warships; its level decides which ships can be built."
+  });
+
   // src/shared/cityFacts.js
   function warehouseSafe(city) {
     const list = city?.buildings?.warehouse;
@@ -5539,7 +5576,7 @@
   var RES_INDEX = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
   var RES_NAME = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal Glass", sulfur: "Sulfur" };
   var GREEN = "#7cc47c";
-  var RED = "#ea6b62";
+  var RED2 = "#ea6b62";
   var YELLOW = "#f2c744";
   var BLUE = "#8fb8e0";
   var GREY = "rgba(120,120,120,.35)";
@@ -5910,7 +5947,7 @@
         title: "Finances",
         tag: bold(Number.isFinite(f.gold) ? fmt(Math.round(f.gold)) : "", ""),
         bar: { pct: Math.min(100, pct2), kind: pct2 >= 100 ? "bad" : pct2 >= 85 ? "warn" : "ok", label: `Costs take ${pct2}% of income`, right: `Net ${sg(net)}/h` },
-        lowerBars: costs ? [segBar({ segs: [{ n: upkeep, color: RED, title: `upkeep ${fmt(upkeep)}` }, { n: sci, color: YELLOW, title: `scientists ${fmt(sci)}` }], label: `Upkeep ${fmt(upkeep)}`, right: `Scientists ${fmt(sci)}` })] : [],
+        lowerBars: costs ? [segBar({ segs: [{ n: upkeep, color: RED2, title: `upkeep ${fmt(upkeep)}` }, { n: sci, color: YELLOW, title: `scientists ${fmt(sci)}` }], label: `Upkeep ${fmt(upkeep)}`, right: `Scientists ${fmt(sci)}` })] : [],
         chipLines: [[tbl], [Number.isFinite(f.ambrosia) ? chip({ label: icon("ambrosia"), value: fmt(f.ambrosia), kind: "gold" }) : null, Number.isFinite(f.gold) ? chip({ label: icon("gold", "gold in 24h") + " in 24h", value: `~${fmt(Math.round(f.gold + net * 24))}`, kind: "est" }) : null]],
         notes: ["Whole player, per hour (unit assumed). Per town gold is not collected yet."]
       });
@@ -5921,7 +5958,7 @@
       const safe = warehouseSafe(city);
       if (safe !== null && f.stock !== null) {
         const s = Math.min(f.stock, safe), loot = Math.max(0, f.stock - safe);
-        lowerBars.push(segBar({ segs: [{ n: s, color: GREEN, title: `safe ${fmt(s)}` }, { n: loot, color: RED, title: `lootable ${fmt(loot)}` }], label: `Safe ${fmt(safe)}`, right: `Lootable ${fmt(loot)}` }));
+        lowerBars.push(segBar({ segs: [{ n: s, color: GREEN, title: `safe ${fmt(s)}` }, { n: loot, color: RED2, title: `lootable ${fmt(loot)}` }], label: `Safe ${fmt(safe)}`, right: `Lootable ${fmt(loot)}` }));
       }
       if (key === "wine") {
         const w = wineOutlook(city);
@@ -5987,6 +6024,64 @@
       const notes = ["Workers: your workers on the island (+ = some town not seen yet). Next lvl: share of the building material donated. Bonus: production bonus of the mine. /h: your own production there."];
       const oldest = Math.max(0, ...rows.map((r) => r.isl.mines?.[wood ? "wood" : "tradegood"]?.seenAt ? (now - r.isl.mines[wood ? "wood" : "tradegood"].seenAt) / 1e3 : 0));
       return tip({ minWidth: 420, title: `${title} - ${rows.length} ${rows.length === 1 ? "island" : "islands"}`, tag: bold(`+${fmt(totalH)}/h`), extraBars: segs.length ? [segBar({ segs, label: "Own production per island", right: `+${fmt(totalH)}/h` })] : [], chipLines: [[tbl]], notes, footer: oldest ? `oldest mine screen ${formatDuration(oldest)} ago` : "" });
+    },
+    // Building column header icon: what the building does and how it stands in every own town. Levels per town (bar against the max level
+    // setting, which is for the number shown in one cell), towns without it, upgrades with time left, next-level cost of the lowest town.
+    // Stored data only; the Palace column merges Palace and Governor's Residence like the table does.
+    buildingHeaderTip(key) {
+      const merged = key === "palaceOrColony";
+      const def = TNT_BUILDING_DEFINITIONS.find((d) => d.key === key) || {};
+      const name = merged ? "Palace / Governor's Residence" : def.name || key;
+      const types = merged ? ["palace", "palaceColony"] : [key];
+      const max = tnt.settings.getMaxedLvl(key);
+      const now = Date.now();
+      const towns = ownCities2().map(({ id, c }) => {
+        const list = types.flatMap((t) => (c.buildings?.[t] || []).map((b) => ({ ...b, name: t })));
+        const level = list.reduce((a, b) => a + (Number(b.level) || 0), 0);
+        const up = list.filter((b) => b.underConstruction).map((b) => {
+          const end = Number.isFinite(b.completedAt) && b.completedAt > 0 ? b.completedAt > 1e12 ? b.completedAt : b.completedAt * 1e3 : 0;
+          return { to: (Number(b.level) || 0) + 1, left: end > now ? (end - now) / 1e3 : null };
+        });
+        return { id, c, list, level, up, seen: !!c.buildings };
+      });
+      const have = towns.filter((t) => t.list.length), missing = towns.filter((t) => t.seen && !t.list.length);
+      const unseen = towns.filter((t) => !t.seen);
+      const total = have.reduce((a, t) => a + t.level, 0);
+      const scale = max > 0 ? max : Math.max(1, ...have.map((t) => t.level));
+      const info = merged ? `${TNT_BUILDING_INFO.palace} ${TNT_BUILDING_INFO.palaceColony}` : TNT_BUILDING_INFO[key] || "";
+      const rows = have.slice().sort((a, b) => b.level - a.level).map((t) => {
+        const pct2 = Math.min(100, t.level / scale * 100);
+        const done = max > 0 && t.level >= max && !t.up.length;
+        const u = t.up.map((x) => bold(` \u25B8${x.to}`, TIP_COLORS.blue) + (x.left !== null ? mute(` ${formatDuration(x.left)}`) : "")).join("");
+        return `<tr><td style="padding:0 8px 0 0;white-space:nowrap;">${t.c.name || "?"}</td><td style="width:90px;padding:0;">${bar({ pct: pct2, thin: true, kind: done ? "ok" : "info" })}</td><td style="padding:0 0 0 8px;text-align:right;white-space:nowrap;">${bold(t.level, done ? TIP_COLORS.green : void 0)}${u}</td></tr>`;
+      }).join("");
+      const chips = [chip({ label: "towns", value: `${have.length}/${towns.length}`, kind: have.length === towns.length ? "good" : void 0 })];
+      if (have.length > 1) chips.push(chip({ label: "sum", value: fmt(total) }));
+      if (max > 0 && have.length) chips.push(chip({ label: "best", value: `${Math.max(...have.map((t) => t.level))} / ${max}` }));
+      const lines = [chips];
+      if (missing.length) lines.push([mute("missing in"), ...missing.map((t) => chip({ value: t.c.name || "?", kind: "bad" }))]);
+      const grow = have.filter((t) => !(max > 0 && t.level >= max) && !t.up.length).sort((a, b) => a.level - b.level)[0];
+      if (grow) {
+        const b = grow.list.slice().sort((x, y) => (Number(x.level) || 0) - (Number(y.level) || 0))[0];
+        const cost = tnt.tableBuilder.nextCostInfo(grow.id, b);
+        if (cost) {
+          const cc = {};
+          cost.items.forEach((i) => {
+            if (i.value) cc[i.resource] = i.value;
+          });
+          lines.push([mute(`${grow.c.name} next lvl ${cost.level}${cost.time ? " \xB7 " + cost.time : ""}${cost.approx ? " \xB7 ~" : ""}`)]);
+          lines.push(costChips(cc));
+        }
+      }
+      const notes = [info, max > 0 ? `Max level ${max} counts the number shown in one cell.` : "No max level set (double-click a level in the table to set one).", unseen.length ? `Not seen yet: ${unseen.map((t) => t.c.name || "?").join(", ")}.` : ""];
+      return tip({
+        minWidth: 250,
+        title: name,
+        tag: max > 0 ? `max ${max}` : "no max set",
+        lowerBars: rows ? [`<table style="border-collapse:collapse;font-size:12px;margin:2px 0 4px;">${rows}</table>`] : [],
+        chipLines: lines,
+        notes
+      });
     },
     // Town Hall header icon: the empire's money and the towns side by side (level, inhabitants, free citizens, town income).
     // Everything is stored data: player finances from the header, town level/population/citizens from each town's last reading, town income from the mine screen.

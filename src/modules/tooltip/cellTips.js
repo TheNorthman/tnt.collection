@@ -10,6 +10,7 @@ import { TNT_RESEARCH } from '../../ikariam/static/research.js';
 import { researchPlan } from '../../shared/researchPlan.js';
 import { TNT_UNIT_STATS } from '../../ikariam/static/unitStats.js';
 import { icon } from '../../shared/icons.js';
+import { TNT_BUILDING_INFO } from '../../shared/buildingInfo.js';
 import { tip, chip, bar, segBar, fmt, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, resourceFacts } from '../../shared/resourceInfo.js';
 import { warehouseSafe, wineOutlook } from '../../shared/cityFacts.js';
@@ -431,6 +432,61 @@ Object.assign(tnt.tooltip, {
         const notes = ['Workers: your workers on the island (+ = some town not seen yet). Next lvl: share of the building material donated. Bonus: production bonus of the mine. /h: your own production there.'];
         const oldest = Math.max(0, ...rows.map(r => r.isl.mines?.[wood ? 'wood' : 'tradegood']?.seenAt ? (now - r.isl.mines[wood ? 'wood' : 'tradegood'].seenAt) / 1000 : 0));
         return tip({ minWidth: 420, title: `${title} - ${rows.length} ${rows.length === 1 ? 'island' : 'islands'}`, tag: bold(`+${fmt(totalH)}/h`), extraBars: segs.length ? [segBar({ segs, label: 'Own production per island', right: `+${fmt(totalH)}/h` })] : [], chipLines: [[tbl]], notes, footer: oldest ? `oldest mine screen ${formatDuration(oldest)} ago` : '' });
+    },
+
+    // Building column header icon: what the building does and how it stands in every own town. Levels per town (bar against the max level
+    // setting, which is for the number shown in one cell), towns without it, upgrades with time left, next-level cost of the lowest town.
+    // Stored data only; the Palace column merges Palace and Governor's Residence like the table does.
+    buildingHeaderTip(key) {
+        const merged = key === 'palaceOrColony';
+        const def = TNT_BUILDING_DEFINITIONS.find(d => d.key === key) || {};
+        const name = merged ? "Palace / Governor's Residence" : (def.name || key);
+        const types = merged ? ['palace', 'palaceColony'] : [key];
+        const max = tnt.settings.getMaxedLvl(key);
+        const now = Date.now();
+        const towns = ownCities().map(({ id, c }) => {
+            const list = types.flatMap(t => (c.buildings?.[t] || []).map(b => ({ ...b, name: t })));
+            const level = list.reduce((a, b) => a + (Number(b.level) || 0), 0);
+            const up = list.filter(b => b.underConstruction).map(b => {
+                const end = Number.isFinite(b.completedAt) && b.completedAt > 0 ? (b.completedAt > 1e12 ? b.completedAt : b.completedAt * 1000) : 0;
+                return { to: (Number(b.level) || 0) + 1, left: end > now ? (end - now) / 1000 : null };
+            });
+            return { id, c, list, level, up, seen: !!c.buildings };
+        });
+        const have = towns.filter(t => t.list.length), missing = towns.filter(t => t.seen && !t.list.length);
+        const unseen = towns.filter(t => !t.seen);
+        const total = have.reduce((a, t) => a + t.level, 0);
+        const scale = max > 0 ? max : Math.max(1, ...have.map(t => t.level));
+        const info = merged ? `${TNT_BUILDING_INFO.palace} ${TNT_BUILDING_INFO.palaceColony}` : TNT_BUILDING_INFO[key] || '';
+        const rows = have.slice().sort((a, b) => b.level - a.level).map(t => {
+            const pct = Math.min(100, t.level / scale * 100);
+            const done = max > 0 && t.level >= max && !t.up.length;
+            const u = t.up.map(x => bold(` ▸${x.to}`, TIP_COLORS.blue) + (x.left !== null ? mute(` ${formatDuration(x.left)}`) : '')).join('');
+            return `<tr><td style="padding:0 8px 0 0;white-space:nowrap;">${t.c.name || '?'}</td><td style="width:90px;padding:0;">${bar({ pct, thin: true, kind: done ? 'ok' : 'info' })}</td><td style="padding:0 0 0 8px;text-align:right;white-space:nowrap;">${bold(t.level, done ? TIP_COLORS.green : undefined)}${u}</td></tr>`;
+        }).join('');
+        const chips = [chip({ label: 'towns', value: `${have.length}/${towns.length}`, kind: have.length === towns.length ? 'good' : undefined })];
+        if (have.length > 1) chips.push(chip({ label: 'sum', value: fmt(total) }));
+        if (max > 0 && have.length) chips.push(chip({ label: 'best', value: `${Math.max(...have.map(t => t.level))} / ${max}` }));
+        const lines = [chips];
+        if (missing.length) lines.push([mute('missing in'), ...missing.map(t => chip({ value: t.c.name || '?', kind: 'bad' }))]);
+        // next level of the lowest town that can still grow: one cost block, with the game's resource icons
+        const grow = have.filter(t => !(max > 0 && t.level >= max) && !t.up.length).sort((a, b) => a.level - b.level)[0];
+        if (grow) {
+            const b = grow.list.slice().sort((x, y) => (Number(x.level) || 0) - (Number(y.level) || 0))[0];
+            const cost = tnt.tableBuilder.nextCostInfo(grow.id, b);
+            if (cost) {
+                const cc = {};
+                cost.items.forEach(i => { if (i.value) cc[i.resource] = i.value; });
+                lines.push([mute(`${grow.c.name} next lvl ${cost.level}${cost.time ? ' · ' + cost.time : ''}${cost.approx ? ' · ~' : ''}`)]);
+                lines.push(costChips(cc));
+            }
+        }
+        const notes = [info, max > 0 ? `Max level ${max} counts the number shown in one cell.` : 'No max level set (double-click a level in the table to set one).', unseen.length ? `Not seen yet: ${unseen.map(t => t.c.name || '?').join(', ')}.` : ''];
+        return tip({
+            minWidth: 250, title: name, tag: max > 0 ? `max ${max}` : 'no max set',
+            lowerBars: rows ? [`<table style="border-collapse:collapse;font-size:12px;margin:2px 0 4px;">${rows}</table>`] : [],
+            chipLines: lines, notes
+        });
     },
 
     // Town Hall header icon: the empire's money and the towns side by side (level, inhabitants, free citizens, town income).
