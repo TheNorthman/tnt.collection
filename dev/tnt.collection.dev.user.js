@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.77
+// @version      3.1.1-dev.78
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5554,7 +5554,12 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const leaves = [entry, ...entry.querySelectorAll("a, td, span, div, b, option")].filter((n) => !n.firstElementChild && cleanName(n.textContent) === name);
       const target = leaves[0];
       if (!target || target.tagName === "OPTION") return;
-      target.insertBefore(cityIcon(good), target.firstChild);
+      const text2 = [...target.childNodes].find((n) => n.nodeType === 3 && n.nodeValue.trim());
+      const m = text2 && /^(\s*\[\s*\d+\s*:\s*\d+\s*\]\s*)([\s\S]*)$/.exec(text2.nodeValue);
+      if (m && m[2].trim()) {
+        text2.nodeValue = m[1];
+        text2.after(cityIcon(good), document.createTextNode(m[2]));
+      } else target.insertBefore(cityIcon(good), target.firstChild);
     });
   }
   function applyTo(root) {

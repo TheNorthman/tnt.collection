@@ -102,7 +102,13 @@ function decorateParent(parent, cities) {
         const leaves = [entry, ...entry.querySelectorAll('a, td, span, div, b, option')].filter(n => !n.firstElementChild && cleanName(n.textContent) === name);
         const target = leaves[0];
         if (!target || target.tagName === 'OPTION') return;
-        target.insertBefore(cityIcon(good), target.firstChild);
+        // "[31:5] Name": the coordinates stay in front, the picture goes between them and the name
+        const text = [...target.childNodes].find(n => n.nodeType === 3 && n.nodeValue.trim());
+        const m = text && /^(\s*\[\s*\d+\s*:\s*\d+\s*\]\s*)([\s\S]*)$/.exec(text.nodeValue);
+        if (m && m[2].trim()) {
+            text.nodeValue = m[1];
+            text.after(cityIcon(good), document.createTextNode(m[2]));
+        } else target.insertBefore(cityIcon(good), target.firstChild);
     });
 }
 
