@@ -26,11 +26,12 @@ tnt.ui.openOptions = function (tabIndex = 0) {
             // The corner badge hangs out of the content box: let the game's wrappers show it (they clip by default)
             const unclip = () => {
                 let el = document.getElementById('tntOptionsView');
-                for (let i = 0; el && i < 6 && el !== document.body; i++, el = el.parentElement) {
-                    if (el.id === 'mainview' || i > 0) el.style.overflow = 'visible';
+                for (let i = 0; el && i < 30 && el !== document.body; i++, el = el.parentElement) {
+                    if (i > 0 || el.id === 'mainview') { el.style.overflow = 'visible'; el.style.clipPath = 'none'; el.style.clip = 'auto'; }
                 }
             };
             unclip();
+            setTimeout(unclip, 300);
             hideBanner();
             setTimeout(hideBanner, 300);
             setTimeout(hideBanner, 1000);

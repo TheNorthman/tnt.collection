@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.3
+// @version      3.2.0-dev.4
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -681,11 +681,16 @@
       };
       const unclip = () => {
         let el = document.getElementById("tntOptionsView");
-        for (let i = 0; el && i < 6 && el !== document.body; i++, el = el.parentElement) {
-          if (el.id === "mainview" || i > 0) el.style.overflow = "visible";
+        for (let i = 0; el && i < 30 && el !== document.body; i++, el = el.parentElement) {
+          if (i > 0 || el.id === "mainview") {
+            el.style.overflow = "visible";
+            el.style.clipPath = "none";
+            el.style.clip = "auto";
+          }
         }
       };
       unclip();
+      setTimeout(unclip, 300);
       hideBanner();
       setTimeout(hideBanner, 300);
       setTimeout(hideBanner, 1e3);
