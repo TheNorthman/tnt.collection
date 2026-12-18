@@ -63,7 +63,7 @@ The tour switches through your cities with the game's own city-change request, w
 - **Town order**: TNT has no order of its own. Its tables and the game's lists of your towns (palace, finances, port, dockyard, shrine, ...) use the game's own order (Game options > Town Order; Sort by Custom with Save Order). The game's own dropdown follows it by itself; TNT reorders the other lists. Change it there and reload.
 - **Island view**: shows the town level next to every city on the island (option *Show Town Levels on Islands*).
 - **Layout keeper**: remembers the position of the main window, the sidebar and the city map and restores them after a reload (option *Auto-save and restore layout*, with *Capture current layout* and *Reset saved layout*).
-- **Cleanup**: remove premium offers, the flying shop, the bird animation (`.bird_swarm`) and the footer navigation; make the footer coordinate fields numeric.
+- **Cleanup**: remove premium offers, the flying shop, the bird animation (`#walkers .bird`) and the footer navigation; make the footer coordinate fields numeric.
 - **Advisor tweaks**: hides some of the clutter in the trade, military, research and diplomacy advisors, and the transport screen (for example the premium jet-propulsion option).
 - **Debug log**: optional log panel with four levels (errors only, important, warnings, verbose). It is hidden when debug is off.
 - **Modules**: the *Modules* section in the options lists the script's feature modules with an on/off checkbox each.

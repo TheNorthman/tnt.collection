@@ -12,7 +12,7 @@
 - Town Hall header icon tooltip no longer disappears when the mouse moves a few pixels up over the icon: the link around the icon now covers the whole picture (it was smaller, so the top of the icon was outside the hover area).
 
 ### Added
-- Option **Remove bird animation** (Options, City tab, City view, next to Remove flying shop; setting `cityRemoveBirds`, default on): hides the game's flock of birds (`.bird_swarm`) with a style rule. The selector comes from another Ikariam script and is not yet confirmed on the test account.
+- Option **Remove bird animation** (Options, City tab, City view, next to Remove flying shop; setting `cityRemoveBirds`, default on): hides the game's flock of birds (`#walkers .bird`, the game adds them as `div.animation_bird_12steps.bird.birdN` with ids bird27, bird28 ...) with a style rule.
 - In the game's lists of your towns the town on screen is bold, and a town name the game rewrites (the dropdown's current town) gets its trade good picture back.
 - Dockyard: the town rows (each with a "To the Trading Port" button) are compact so all your towns fit without scrolling.
 - The picture of the town's trade good is shown before the town name in the game's lists of your towns. In the Gods' Shrine (Worship tab) the town drop-downs have it, and each deity shows its trade good too (Dionysus wine, Tyche marble, Theia crystal, Hephaestus sulfur, Pan wood, Plutus gold), and the worship rows follow the game's town order.

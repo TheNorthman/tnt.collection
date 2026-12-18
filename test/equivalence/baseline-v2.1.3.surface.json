@@ -5,7 +5,7 @@
  "tnt": {
   "obj": {
    "all": {
-    "fn": "o = { f() {\n  const settings = this.settings.getFeatureSettings();\n  const birdStyle = document.getElementById(\"tntHideBirds\");\n  if (settings.removeBirds && !birdStyle) {\n    const st = document.createElement(\"style\");\n    st.id = \"tntHideBirds\";\n    st.textContent = \".bird_swarm { display: none !important; }\";\n    document.head.appendChild(st);\n  } else if (!settings.removeBirds && birdStyle) {\n    birdStyle.remove();\n  }\n  if (settings.removePremiumOffers) {\n    $(\".premiumOfferBox\").hide();\n    hidePremiumBanners(document);\n  }\n} };"
+    "fn": "o = { f() {\n  const settings = this.settings.getFeatureSettings();\n  const birdStyle = document.getElementById(\"tntHideBirds\");\n  if (settings.removeBirds && !birdStyle) {\n    const st = document.createElement(\"style\");\n    st.id = \"tntHideBirds\";\n    st.textContent = \"#walkers .bird { display: none !important; }\";\n    document.head.appendChild(st);\n  } else if (!settings.removeBirds && birdStyle) {\n    birdStyle.remove();\n  }\n  if (settings.removePremiumOffers) {\n    $(\".premiumOfferBox\").hide();\n    hidePremiumBanners(document);\n  }\n} };"
    },
    "city": {
     "fn": "o = { f() {\n  tnt.ui.applyUIModifications();\n  tnt.utils.applyLayoutDirectly();\n} };"

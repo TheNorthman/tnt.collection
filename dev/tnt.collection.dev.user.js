@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.91
+// @version      3.1.1-dev.92
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2803,7 +2803,7 @@
     if (settings.removeBirds && !birdStyle) {
       const st = document.createElement("style");
       st.id = "tntHideBirds";
-      st.textContent = ".bird_swarm { display: none !important; }";
+      st.textContent = "#walkers .bird { display: none !important; }";
       document.head.appendChild(st);
     } else if (!settings.removeBirds && birdStyle) {
       birdStyle.remove();
