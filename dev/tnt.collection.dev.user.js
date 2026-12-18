@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.53
+// @version      3.1.1-dev.54
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2368,11 +2368,12 @@
       // large slow freighters (50,000 goods each, 20 times slower, see game-mechanics.md); the form only has their inputs when some are free
       freeFreighters: num5(/'freeFreighters'\s*:\s*(\d+)/.exec(html)) ?? 0,
       freighterCapacity: num5(/'freighterCapacity'\s*:\s*(\d+)/.exec(html)) || FREIGHTER_CAPACITY,
+      hasFreighterInput: /name="usedFreightersShips"/.test(html),
       freighterInputs: [...html.matchAll(/<input[^>]*\b(?:name|id)="([^"]*[Ff]reighter[^"]*)"[^>]*>/g)].map((m) => m[0].replace(/\s+/g, " ")),
       fields
     };
   }
-  function buildTransportBody({ srcId, dstId, cargo, ships, token, fields = {} }) {
+  function buildTransportBody({ srcId, dstId, cargo, ships, freighters, token, fields = {} }) {
     const q = new URLSearchParams();
     const put = (k, v) => q.append(k, String(v));
     put("action", "transportOperations");
@@ -2383,6 +2384,7 @@
     put("transportDisplayPrice", 0);
     put("premiumTransporter", 0);
     put("normalTransportersMax", ships);
+    if (freighters !== void 0) put("usedFreightersShips", freighters);
     for (const [res, field] of Object.entries(CARGO_FIELD)) put(field, Math.max(0, Math.floor(Number(cargo?.[res]) || 0)));
     put("capacity", fields.max_capacity ?? 5);
     put("max_capacity", fields.max_capacity ?? 5);
@@ -2558,14 +2560,15 @@
     if (!info) throw new Error("transport view not readable");
     return info;
   }
-  async function sendTransport({ srcId, dstId, cargo, ships, fields, dryRun = true }) {
+  async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, dryRun = true }) {
     const s = Number(srcId), d = Number(dstId), n = Number(ships);
-    if (!Number.isInteger(s) || s <= 0 || !Number.isInteger(d) || d <= 0 || s === d || !Number.isInteger(n) || n <= 0) {
+    const fr = freighters === void 0 ? void 0 : Number(freighters);
+    if (!Number.isInteger(s) || s <= 0 || !Number.isInteger(d) || d <= 0 || s === d || !Number.isInteger(n) || n < 0 || fr !== void 0 && (!Number.isInteger(fr) || fr < 0) || n + (fr || 0) <= 0) {
       issue("rejected", { command: "transport.send", reason: "invalid-input" });
       return { ok: false, text: "invalid order" };
     }
     const token = typeof ikariam !== "undefined" ? ikariam.model?.actionRequest : null;
-    const body = buildTransportBody({ srcId: s, dstId: d, cargo, ships: n, token, fields });
+    const body = buildTransportBody({ srcId: s, dstId: d, cargo, ships: n, freighters: fr, token, fields });
     if (dryRun !== false) {
       issue("issued", { command: "transport.send", srcId: s, dstId: d, ships: n, dryRun: true });
       return { ok: true, dryRun: true, text: "dry run, nothing sent", body };
@@ -5154,7 +5157,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     if (D.infoError) w.push(["bad", `The route could not be read from the game (${esc2(D.infoError)}). Sending is off.`]);
     else if (!D.info) w.push(["inf", "Reading the route from the game\u2026"]);
     if (D.info && free <= 0) w.push(["bad", `No free ${unit(D)}.`]);
-    if (isFr(D)) w.push(["amb", `Freighters sail ${FREIGHTER_SLOWDOWN} times slower (trip time worked out with the game's own formula). Sending with freighters is not possible yet: the request for it was never recorded.`]);
+    if (isFr(D)) w.push(["amb", `Freighters sail ${FREIGHTER_SLOWDOWN} times slower (trip time worked out with the game's own formula). Only freighters are sent, no merchant ships are added.`]);
     if (D.info && c.n === 0 && free > 0) w.push(["amb", c.maxShips === 0 ? "The reserve and the stock leave less than one shipload to send." : "The chosen amount is less than half a ship."]);
     if (c.cappedBy) w.push(["amb", `Wanted ${c.ratio.toFixed(1)} ${unit(D)}, capped at ${c.maxShips} by ${c.cappedBy}.`]);
     if (c.space <= 0) w.push(["bad", `${esc2(dst.name)} warehouse is already full: everything sent would be wasted.`]);
@@ -5167,7 +5170,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     $2("#tsWarn").innerHTML = w.map((x) => `<div class="warn ${x[0]}">${x[1]}</div>`).join("");
     const arr = D.info ? new Date(Date.now() + tripSeconds(D) * 1e3).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : null;
     $2("#tsResult").innerHTML = `<div class="chips"><span class="chip good"><i>${unit(D)}</i><b>${c.n} of ${free} free</b></span><span class="chip"><i>goods</i><b>${fmt2(c.goods)}</b></span>${D.info ? `<span class="chip"><i>trip</i><b>${formatDuration(tripSeconds(D))}</b></span><span class="chip"><i>arrives about</i><b>${arr}</b></span>` : ""}</div>`;
-    const ok = !!D.info && c.n > 0 && !wineBlock && !D.busy && !isFr(D);
+    const ok = !!D.info && c.n > 0 && !wineBlock && !D.busy;
     D.ov.querySelectorAll('[data-act="send"],[data-act="another"]').forEach((b) => {
       b.disabled = !ok;
     });
@@ -5269,16 +5272,18 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     D.busy = true;
     update(D);
     const dry = isDryRun();
-    const r = await tnt.ikariam.do.transport.send({ srcId: D.srcId, dstId: D.dstId, cargo: { [D.res]: c.goods }, ships: c.n, fields: D.info.fields, dryRun: dry });
+    const r = await tnt.ikariam.do.transport.send({ srcId: D.srcId, dstId: D.dstId, cargo: { [D.res]: c.goods }, ships: isFr(D) ? 0 : c.n, freighters: D.info.hasFreighterInput ? isFr(D) ? c.n : 0 : void 0, fields: D.info.fields, dryRun: dry });
     D.busy = false;
     if (!r.ok) {
       toast(`TNT: not sent. ${r.text}`);
       return update(D);
     }
     const pf = prefs();
-    pf.last[`${D.res}|${D.srcId}|${D.dstId}`] = { mode: D.mode, ships: c.n };
-    savePrefs();
-    toast(dry ? `TNT dry run: would send ${c.n} ship${c.n > 1 ? "s" : ""} (${fmt2(c.goods)} ${RES_NAME[D.res].toLowerCase()}) ${D.src.name} \u2192 ${D.dst.name}. Nothing was sent.` : `Sent ${c.n} ship${c.n > 1 ? "s" : ""} (${fmt2(c.goods)} ${RES_NAME[D.res].toLowerCase()}) ${D.src.name} \u2192 ${D.dst.name}. ${r.text}`);
+    if (!isFr(D)) {
+      pf.last[`${D.res}|${D.srcId}|${D.dstId}`] = { mode: D.mode, ships: c.n };
+      savePrefs();
+    }
+    toast(dry ? `TNT dry run: would send ${c.n} ${unit(D, c.n)} (${fmt2(c.goods)} ${RES_NAME[D.res].toLowerCase()}) ${D.src.name} \u2192 ${D.dst.name}. Nothing was sent.` : `Sent ${c.n} ${unit(D, c.n)} (${fmt2(c.goods)} ${RES_NAME[D.res].toLowerCase()}) ${D.src.name} \u2192 ${D.dst.name}. ${r.text}`);
     if (dry) tnt.core.debug?.log?.(`[TNT] shipping dry-run body: ${r.body}`, 3);
     if (closeAfter) return closeDialog();
     if (!dry) {

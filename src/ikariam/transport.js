@@ -53,19 +53,22 @@ export function parseTransportView(reply) {
         // large slow freighters (50,000 goods each, 20 times slower, see game-mechanics.md); the form only has their inputs when some are free
         freeFreighters: num(/'freeFreighters'\s*:\s*(\d+)/.exec(html)) ?? 0,
         freighterCapacity: num(/'freighterCapacity'\s*:\s*(\d+)/.exec(html)) || FREIGHTER_CAPACITY,
+        hasFreighterInput: /name="usedFreightersShips"/.test(html),
         freighterInputs: [...html.matchAll(/<input[^>]*\b(?:name|id)="([^"]*[Ff]reighter[^"]*)"[^>]*>/g)].map(m => m[0].replace(/\s+/g, ' ')),
         fields
     };
 }
 
 // The POST body of one "send goods" order, in the order the game's own form sends it. cargo: { wood, wine, ... } goods per resource.
-export function buildTransportBody({ srcId, dstId, cargo, ships, token, fields = {} }) {
+// ships = merchant ships (`transporters`), freighters = large slow ships (`usedFreightersShips`, only in the form when freighters exist; pass undefined to leave it out).
+export function buildTransportBody({ srcId, dstId, cargo, ships, freighters, token, fields = {} }) {
     const q = new URLSearchParams();
     const put = (k, v) => q.append(k, String(v));
     put('action', 'transportOperations'); put('function', 'loadTransportersWithFreight');
     put('destinationCityId', dstId); put('islandId', fields.islandId ?? '');
     ['oldView', 'position', 'avatar2Name', 'city2Name', 'type', 'activeTab'].forEach(k => put(k, ''));
     put('transportDisplayPrice', 0); put('premiumTransporter', 0); put('normalTransportersMax', ships);
+    if (freighters !== undefined) put('usedFreightersShips', freighters);
     for (const [res, field] of Object.entries(CARGO_FIELD)) put(field, Math.max(0, Math.floor(Number(cargo?.[res]) || 0)));
     // "capacity" was the form's max_capacity value in the recorded order (meaning not fully understood, see the docs)
     put('capacity', fields.max_capacity ?? 5); put('max_capacity', fields.max_capacity ?? 5); put('jetPropulsion', fields.jetPropulsion ?? 0);

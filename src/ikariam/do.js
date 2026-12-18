@@ -169,14 +169,15 @@ async function prepareTransport(srcId, dstId) {
     return info;
 }
 // The real order. Unless dryRun === false nothing is sent: the body that WOULD be sent is returned instead.
-async function sendTransport({ srcId, dstId, cargo, ships, fields, dryRun = true }) {
+async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, dryRun = true }) {
     const s = Number(srcId), d = Number(dstId), n = Number(ships);
-    if (!Number.isInteger(s) || s <= 0 || !Number.isInteger(d) || d <= 0 || s === d || !Number.isInteger(n) || n <= 0) {
+    const fr = freighters === undefined ? undefined : Number(freighters);
+    if (!Number.isInteger(s) || s <= 0 || !Number.isInteger(d) || d <= 0 || s === d || !Number.isInteger(n) || n < 0 || (fr !== undefined && (!Number.isInteger(fr) || fr < 0)) || n + (fr || 0) <= 0) {
         issue('rejected', { command: 'transport.send', reason: 'invalid-input' });
         return { ok: false, text: 'invalid order' };
     }
     const token = typeof ikariam !== 'undefined' ? ikariam.model?.actionRequest : null;
-    const body = buildTransportBody({ srcId: s, dstId: d, cargo, ships: n, token, fields });
+    const body = buildTransportBody({ srcId: s, dstId: d, cargo, ships: n, freighters: fr, token, fields });
     if (dryRun !== false) { issue('issued', { command: 'transport.send', srcId: s, dstId: d, ships: n, dryRun: true }); return { ok: true, dryRun: true, text: 'dry run, nothing sent', body }; }
     try {
         const res = await fetch('/index.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, body });

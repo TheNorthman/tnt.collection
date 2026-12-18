@@ -238,7 +238,7 @@ function update(D) {
     if (D.infoError) w.push(['bad', `The route could not be read from the game (${esc(D.infoError)}). Sending is off.`]);
     else if (!D.info) w.push(['inf', 'Reading the route from the game…']);
     if (D.info && free <= 0) w.push(['bad', `No free ${unit(D)}.`]);
-    if (isFr(D)) w.push(['amb', `Freighters sail ${FREIGHTER_SLOWDOWN} times slower (trip time worked out with the game's own formula). Sending with freighters is not possible yet: the request for it was never recorded.`]);
+    if (isFr(D)) w.push(['amb', `Freighters sail ${FREIGHTER_SLOWDOWN} times slower (trip time worked out with the game's own formula). Only freighters are sent, no merchant ships are added.`]);
     if (D.info && c.n === 0 && free > 0) w.push(['amb', c.maxShips === 0 ? 'The reserve and the stock leave less than one shipload to send.' : 'The chosen amount is less than half a ship.']);
     if (c.cappedBy) w.push(['amb', `Wanted ${c.ratio.toFixed(1)} ${unit(D)}, capped at ${c.maxShips} by ${c.cappedBy}.`]);
     if (c.space <= 0) w.push(['bad', `${esc(dst.name)} warehouse is already full: everything sent would be wasted.`]);
@@ -251,7 +251,7 @@ function update(D) {
     $('#tsWarn').innerHTML = w.map(x => `<div class="warn ${x[0]}">${x[1]}</div>`).join('');
     const arr = D.info ? new Date(Date.now() + tripSeconds(D) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null;
     $('#tsResult').innerHTML = `<div class="chips"><span class="chip good"><i>${unit(D)}</i><b>${c.n} of ${free} free</b></span><span class="chip"><i>goods</i><b>${fmt(c.goods)}</b></span>${D.info ? `<span class="chip"><i>trip</i><b>${formatDuration(tripSeconds(D))}</b></span><span class="chip"><i>arrives about</i><b>${arr}</b></span>` : ''}</div>`;
-    const ok = !!D.info && c.n > 0 && !wineBlock && !D.busy && !isFr(D);
+    const ok = !!D.info && c.n > 0 && !wineBlock && !D.busy;
     D.ov.querySelectorAll('[data-act="send"],[data-act="another"]').forEach(b => { b.disabled = !ok; });
     D.plan = c;
 }
@@ -289,12 +289,12 @@ async function doSend(D, closeAfter) {
     const c = D.plan; if (!c || c.n <= 0 || !D.info || D.busy) return;
     D.busy = true; update(D);
     const dry = isDryRun();
-    const r = await tnt.ikariam.do.transport.send({ srcId: D.srcId, dstId: D.dstId, cargo: { [D.res]: c.goods }, ships: c.n, fields: D.info.fields, dryRun: dry });
+    const r = await tnt.ikariam.do.transport.send({ srcId: D.srcId, dstId: D.dstId, cargo: { [D.res]: c.goods }, ships: isFr(D) ? 0 : c.n, freighters: D.info.hasFreighterInput ? (isFr(D) ? c.n : 0) : undefined, fields: D.info.fields, dryRun: dry });
     D.busy = false;
     if (!r.ok) { toast(`TNT: not sent. ${r.text}`); return update(D); }
     const pf = prefs();
-    pf.last[`${D.res}|${D.srcId}|${D.dstId}`] = { mode: D.mode, ships: c.n }; savePrefs();
-    toast(dry ? `TNT dry run: would send ${c.n} ship${c.n > 1 ? 's' : ''} (${fmt(c.goods)} ${RES_NAME[D.res].toLowerCase()}) ${D.src.name} → ${D.dst.name}. Nothing was sent.` : `Sent ${c.n} ship${c.n > 1 ? 's' : ''} (${fmt(c.goods)} ${RES_NAME[D.res].toLowerCase()}) ${D.src.name} → ${D.dst.name}. ${r.text}`);
+    if (!isFr(D)) { pf.last[`${D.res}|${D.srcId}|${D.dstId}`] = { mode: D.mode, ships: c.n }; savePrefs(); }
+    toast(dry ? `TNT dry run: would send ${c.n} ${unit(D, c.n)} (${fmt(c.goods)} ${RES_NAME[D.res].toLowerCase()}) ${D.src.name} → ${D.dst.name}. Nothing was sent.` : `Sent ${c.n} ${unit(D, c.n)} (${fmt(c.goods)} ${RES_NAME[D.res].toLowerCase()}) ${D.src.name} → ${D.dst.name}. ${r.text}`);
     if (dry) tnt.core.debug?.log?.(`[TNT] shipping dry-run body: ${r.body}`, 3);
     if (closeAfter) return closeDialog();
     // send another: read the route and the town numbers again

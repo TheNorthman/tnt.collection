@@ -157,3 +157,15 @@ test('journey formula reproduces the recorded 970 s and gives the freighter time
   assert.equal(journeySeconds({ ...c, distance: 0.0001 }), 90);       // never below the minimum
   assert.equal(journeySeconds({ ...c, worldBonus: undefined }), null);
 });
+
+test('a freighter order carries usedFreightersShips after normalTransportersMax (recorded on a real account: 1 freighter + 1 merchant ship, 35,419 wood + 18,201 marble)', () => {
+  const body = buildTransportBody({ srcId: 13204, dstId: 13197, cargo: { wood: 35419, marble: 18201 }, ships: 1, freighters: 1, token: 't', fields: { islandId: '4136', max_capacity: '5' } });
+  assert.match(body, /normalTransportersMax=1&usedFreightersShips=1&cargo_resource=35419&cargo_tradegood1=0&cargo_tradegood2=18201&/);
+  assert.match(body, /&transporters=1&/);
+  assert.doesNotMatch(buildTransportBody({ srcId: 1, dstId: 2, cargo: {}, ships: 1, token: 't' }), /usedFreightersShips/);
+});
+test('a freighters-only order is accepted by the command, an empty one is not', async () => {
+  const a = await tnt.ikariam.do.transport.send({ srcId: 5, dstId: 6, cargo: { wood: 50000 }, ships: 0, freighters: 1 });
+  assert.equal(a.ok, true); assert.match(a.body, /transporters=0/);
+  assert.equal((await tnt.ikariam.do.transport.send({ srcId: 5, dstId: 6, cargo: {}, ships: 0, freighters: 0 })).ok, false);
+});
