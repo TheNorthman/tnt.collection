@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.68
+// @version      3.1.1-dev.69
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3570,7 +3570,7 @@
         case "citizens":
           return '<img class="tnt_resource_icon" src="/cdn/all/both/resources/icon_population.png">';
         case "militaryUnits":
-          return '<img class="tnt_resource_icon" src="/cdn/all/both/layout/advisors/general.png" style="height:15px;width:auto;">';
+          return '<span class="tnt_units_icon"></span>';
         case "navy":
           return '<img class="tnt_resource_icon" src="/cdn/all/both/img/city/shipyard_l.png" style="height:15px;width:auto;">';
         default:
@@ -7907,6 +7907,15 @@ body[data-tnt] .tnt_resource_icon {
     width: 18px !important;
     height: 16px !important;
     display: inline-block !important;
+}
+
+/* Units header icon: the game's helm sprite (17x34, two states stacked); the top half is shown */
+body[data-tnt] .tnt_units_icon {
+    display: inline-block;
+    vertical-align: middle;
+    width: 17px;
+    height: 17px;
+    background: url(/cdn/all/both/ikipedia/helm.png) no-repeat left top;
 }
 
 body[data-tnt] .tnt_building_icon {
