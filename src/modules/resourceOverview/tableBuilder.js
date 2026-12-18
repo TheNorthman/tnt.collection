@@ -5,6 +5,7 @@ import { unitStatus } from '../../shared/unitAvailability.js';
 import { TNT_UNIT_STATS } from '../../ikariam/static/unitStats.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { RESOURCES, reducerLevels, nextLevel, learnWorldDiscount, costFor } from '../../shared/buildingCosts.js';
+import { icon } from '../../shared/icons.js';
 import { applyGroupOrder, moveGroup, sortColumnsByGroup } from './groupOrder.js';
 import { orderTableColumns, moveColumn } from './columnOrder.js';
 
@@ -41,6 +42,7 @@ tnt.tableBuilder = {
         let cityColspan = 1; // We start with 1 for the city name column, which is always shown
         if (settings.showPopulation) cityColspan++;
         if (settings.showCitizens) cityColspan++;
+        if (settings.showGold) cityColspan++;
 
         let resourcesSpan = 0; // We start with 0 for the resources columns, which are all conditionally shown
         if (settings.showWood) resourcesSpan++;
@@ -98,6 +100,10 @@ tnt.tableBuilder = {
         if (settings.showCitizens) {
             html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
             html += '<span class="tnt_tooltip_target" data-resource="citizens">' + tnt.dataCollector.getIcon('citizens') + '</span></th>';
+        }
+        if (settings.showGold) {
+            html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
+            html += '<span data-resource="gold">' + icon('gold', 'Net gold per hour of each town') + '</span></th>';
         }
         });
         hp.resources = seg(() => {
@@ -187,6 +193,12 @@ tnt.tableBuilder = {
                 const val = parseInt(Math.round(city.citizens)).toLocaleString();
                 html += `<td class="tnt_citizens tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="citizens" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${val}</td>`;
             }
+            if (settings.showGold) {
+                const g = tnt.dataCollector.cityNetGold(cityId);
+                const gTxt = g === null ? '?' : `${g < 0 ? '-' : '+'}${Math.abs(Math.round(g)).toLocaleString()}`;
+                const gCol = g === null ? '' : (g < 0 ? 'color:#b00;' : 'color:#060;');
+                html += `<td class="tnt_gold" title="Net gold per hour" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${gCol}">${gTxt}</td>`;
+            }
             });
             p.resources = seg(() => {
             if (settings.showWood) {
@@ -252,6 +264,10 @@ tnt.tableBuilder = {
         if (settings.showCitizens) {
 
             html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totals.citizens.toLocaleString()}</td>`;
+        }
+        if (settings.showGold) {
+            const tg = totals.netGold;
+            html += `<td class="tnt_total" title="Net gold per hour, towns seen so far" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${tg === null ? '?' : (tg < 0 ? '-' : '+') + Math.abs(Math.round(tg)).toLocaleString()}</td>`;
         }
         });
         tp.resources = seg(() => {

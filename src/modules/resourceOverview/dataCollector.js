@@ -40,6 +40,15 @@ tnt.dataCollector = {
     },
 
     // Island record of a stored own city (its coordinates are "[x:y]"), or null.
+    // Net gold per hour of one town: from its Town Hall view, else the mine screen's town income; null = not seen yet
+    cityNetGold(cityId) {
+        const c = tnt.data.storage.city?.[cityId];
+        if (Number.isFinite(c?.townHall?.netGold)) return c.townHall.netGold;
+        const isl = this.islandOfCity(cityId);
+        const seen = ['wood', 'tradegood'].map(k => isl?.mines?.[k]?.towns?.[cityId]).filter(t => t && Number.isFinite(t.income)).sort((a, b) => b.seenAt - a.seenAt)[0];
+        return seen ? seen.income : null;
+    },
+
     islandOfCity(cityId) {
         const m = /(\d+)\s*:\s*(\d+)/.exec(tnt.data.storage.city?.[cityId]?.cityIslandCoords || '');
         return m ? (tnt.data.storage.island?.[`${m[1]}:${m[2]}`] ?? null) : null;
@@ -300,6 +309,7 @@ tnt.dataCollector = {
             marble: 0,
             crystal: 0,
             sulfur: 0,
+            netGold: null,
             militaryUnits: null,
             navy: null,
             army: {},
@@ -314,6 +324,8 @@ tnt.dataCollector = {
             total.marble += cityData.marble || 0;
             total.crystal += cityData.crystal || 0;
             total.sulfur += cityData.sulfur || 0;
+            const ng = tnt.dataCollector.cityNetGold(cityID);
+            if (ng !== null) total.netGold = (total.netGold || 0) + ng;
             if (cityData.militaryUnits !== null && cityData.militaryUnits !== undefined) {
                 if (total.militaryUnits === null) total.militaryUnits = 0;
                 total.militaryUnits += cityData.militaryUnits;
