@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.93
+// @version      3.1.1-dev.94
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2816,6 +2816,7 @@
   tnt.all = function() {
     const settings = this.settings.getFeatureSettings();
     const animationRules = [
+      ["tntHideFlyingShop", settings.removeFlyingShop, "#cityFlyingShopContainer"],
       ["tntHideBirds", settings.removeBirds, "#walkers .bird"],
       ["tntHideFlagAnimations", settings.removeFlagAnimations, "#locations .buildingimg .animation"],
       ["tntHideWaterAnimations", settings.removeWaterAnimations, "#worldmap .animatedWell, #worldmap .animatedRiverPart1, #worldmap .animatedRiverPart2, #worldmap .animatedRiverPart3, #worldmap .animatedSea1, #worldmap .animatedSea2"],

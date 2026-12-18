@@ -9,6 +9,7 @@ tnt.all = function () {
 
         // City view animations: one style rule per option (rules also catch elements the game adds later)
         const animationRules = [
+            ['tntHideFlyingShop', settings.removeFlyingShop, '#cityFlyingShopContainer'],
             ['tntHideBirds', settings.removeBirds, '#walkers .bird'],
             ['tntHideFlagAnimations', settings.removeFlagAnimations, '#locations .buildingimg .animation'],
             ['tntHideWaterAnimations', settings.removeWaterAnimations, '#worldmap .animatedWell, #worldmap .animatedRiverPart1, #worldmap .animatedRiverPart2, #worldmap .animatedRiverPart3, #worldmap .animatedSea1, #worldmap .animatedSea2'],
