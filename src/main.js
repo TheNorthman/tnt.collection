@@ -31,16 +31,19 @@ import './ikariam/legacy-commands.js';
 // modules
 import './modules/uiTweaks/uiTweaks.js';
 import './modules/viewTweaks/viewTweaks.js';
+import './modules/advisorAlerts/advisorAlerts.js';
 import './modules/islandInfo/islandInfo.js';
 import './modules/layoutKeeper/layoutKeeper.js';
 import './modules/resourceOverview/dataCollector.js';
 import './modules/resourceOverview/utils.js';
 import './modules/resourceOverview/events.js';
 import './modules/resourceOverview/tableBuilder.js';
+import './modules/shipping/shipping.js';
 import './modules/cityOrder/cityOrder.js';
 import './modules/citySwitcher/citySwitcher.js';
 import './modules/tooltip/templates.js';
 import './modules/tooltip/tooltip.js';
-// debug (always included, as in the old build) and start
+import './modules/tooltip/cellTips.js';
+// debug log (dev builds only: the file wraps itself in the __TNT_DEBUG__ flag) and start
 import './core/debug/debug.js';
 import './core/start/start.js';

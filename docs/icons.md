@@ -1,0 +1,19 @@
+# Game icons used in TNT tooltips
+
+One place in code: `src/shared/icons.js` (`icon(name, title)`). All addresses are relative to the game server and were checked to exist on 2026-12-18 (s32-dk). Hover shows the word; if the picture does not load, the short word replaces it.
+
+| name | address (under `/cdn/all/both/`) | used for |
+|---|---|---|
+| gold | resources/icon_gold.png | gold, income, net |
+| upkeep | resources/icon_upkeep.png | upkeep (gold + hourglass) |
+| ambrosia | resources/icon_ambrosia_small.png | ambrosia (7x10, tiny) |
+| population | resources/icon_population.png | inhabitants (three people) |
+| citizen | resources/icon_citizen.png | free citizens (one person) |
+| scientist | resources/icon_scientist.png | scientists |
+| research | resources/icon_research.png | research points (light bulb) |
+| actionPoints | resources/icon_actionpoints.png | action points |
+| time | resources/icon_time.png | time left / to full (hourglass) |
+| ship | minimized/merchantNavy.png | transporters (merchant ship, from Ronny) |
+| happy | none known | satisfaction: a plain smiley character |
+
+Resource icons (wood, wine, marble, crystal, sulphur) come from `dataCollector.getIcon`. Names that were probed and do not exist: icon_happy, icon_satisfaction, icon_corruption, icon_growth, icon_ambrosia, icon_scientists. Satisfaction/happiness needs the game's CSS to find its sprite.

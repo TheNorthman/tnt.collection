@@ -6,6 +6,8 @@
 import { normalizeHeader, normalizeBackground, normalizeIsland, isIslandBackground } from './normalize.js';
 import { parseUpgradeCost } from './upgradeCost.js';
 import { parseMineView } from './mineView.js';
+import { parseResearchAdvisor } from './researchView.js';
+import { parseAdvisors } from './advisorView.js';
 import { reducerLevels } from '../shared/buildingCosts.js';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -22,6 +24,47 @@ export function parseGarrison(t) {
     const units = num(t.js_GarrisonLand), ships = num(t.js_GarrisonSea);
     if (units === null || ships === null) return null;
     return { units, ships, unitsLimit: num(t.js_TownHallGarrisonLimitLand), shipsLimit: num(t.js_TownHallGarrisonLimitSea) };
+}
+
+// The Town Hall view (changeView "townHall") sends its figures as template data keyed js_TownHall*, as text with thousands commas
+// ("4,800", "+2,097", "-722"). Recorded 2026-12-17 on a real account (capital, 13 towns); meanings are the dialog's own labels.
+const numc = (v) => {
+    // Fields shown as text carry { text }; the worker/scientist boxes are input fields and may carry { value } instead.
+    const raw = typeof v === 'object' && v !== null ? (v.text ?? v.value ?? v.html ?? '') : v ?? '';
+    const s = String(raw).replace(/<[^>]*>/g, '').replace(/[,\s%]/g, '');
+    if (!/^[+-]?\d+(\.\d+)?$/.test(s)) return null;
+    return Number(s);
+};
+// Fallback for figures that the template data lacks: the Town Hall view's HTML holds them in elements (inputs carry value="241").
+function htmlNumber(html, re) {
+    if (typeof html !== 'string') return null;
+    for (const tag of html.match(/<input\b[^>]*>/gi) || []) {
+        if (!re.test(tag)) continue;
+        const m = /\bvalue="\s*([\d,.]+)\s*"/i.exec(tag);
+        if (m) return numc(m[1]);
+    }
+    return null;
+}
+export function parseTownHall(t, html) {
+    if (!t || typeof t !== 'object') return null;
+    const g = (k) => numc(t['js_TownHall' + k]);
+    const out = {
+        housing: g('MaxInhabitants'), occupied: g('OccupiedSpace'), garrisonLand: g('GarrisonLimitLand'), garrisonSea: g('GarrisonLimitSea'),
+        actionPoints: g('ActionPointsAvailable'), actionPointsMax: g('MaxActionPointsAvailable'),
+        growth: g('PopulationGrowthValue'), netGold: g('IncomeGoldValue'), corruption: g('Corruption'),
+        satisfaction: g('HappinessLargeValue'),
+        wood: g('PopulationGraphWoodProduction'), tradegood: g('PopulationGraphTradeGoodProduction'),
+        researchCost: g('PopulationGraphScientistsResearchCost'), research: g('PopulationGraphScientistsResearchProduction'),
+        priestsGold: g('PopulationGraphPriestsGoldProduction'), citizensGold: g('PopulationGraphCitizensGoldProduction'),
+        woodWorkers: g('PopulationGraphWoodWorkers'), specialWorkers: g('PopulationGraphSpecialWorkers'), scientists: g('PopulationGraphScientists'),
+        priests: g('PopulationGraphPriests'), citizens: g('PopulationGraphCitizens'),
+        bonus: { base: g('SatisfactionOverviewBaseBoniBaseBonusValue'), research: g('SatisfactionOverviewBaseBoniResearchBonusValue'), capital: g('SatisfactionOverviewBaseBoniCapitalBonusValue'), government: g('SatisfactionOverviewBaseBoniGovernmentBonusValue'), tavern: g('SatisfactionOverviewWineBoniTavernBonusValue'), wine: g('SatisfactionOverviewWineBoniServeBonusValue'), museum: g('SatisfactionOverviewCultureBoniMuseumBonusValue'), treaties: g('SatisfactionOverviewCultureBoniTreatyBonusValue') }
+    };
+    if (out.scientists === null) out.scientists = htmlNumber(html, /(id|name)="[^"]*cientists[^"]*"/);
+    if (out.scientists === null && t.js_TownHallPopulationGraphScientists !== undefined) out.scientistsRaw = JSON.stringify(t.js_TownHallPopulationGraphScientists).slice(0, 120);
+    if (out.netGold === null && out.housing === null) return null;
+    const label = t.js_TownHallHappinessLargeText; out.mood = label ? String(typeof label === 'object' ? label.text : label).trim() : null;
+    return out;
 }
 
 // The same reply carries the per-unit counts as HTML tables (not in the template data). Each tab's first box holds our own
@@ -72,7 +115,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
             if (method === 'updateGlobalData' && params && typeof params === 'object') found.global = params;
             else if (method === 'updateBackgroundData' && params && typeof params === 'object') found.background = params;
             else if (method === 'updateTemplateData' && params && typeof params === 'object') found.template = { ...(found.template || {}), ...params };
-            else if (method === 'changeView' && Array.isArray(params) && typeof params[0] === 'string') { found.view = params[0]; if (params[0] === 'cityMilitary') found.html = params[1]; if (params[0] === 'resource' || params[0] === 'tradegood') found.mineHtml = params[1]; if (typeof params[1] === 'string' && params[1].includes('id="buildingUpgrade"')) found.upgrade = { type: params[0], html: params[1] }; }
+            else if (method === 'changeView' && Array.isArray(params) && typeof params[0] === 'string') { found.view = params[0]; if (params[0] === 'cityMilitary') found.html = params[1]; if (params[0] === 'townHall' && typeof params[1] === 'string') found.thHtml = params[1]; if (params[0] === 'resource' || params[0] === 'tradegood') found.mineHtml = params[1]; if (typeof params[1] === 'string' && /Research \(\d+%\)/.test(params[1])) found.discount = [...params[1].matchAll(/Research \((\d+)%\)/g)].map(x => parseInt(x[1], 10)); if (typeof params[1] === 'string' && params[1].includes('id="buildingUpgrade"')) found.upgrade = { type: params[0], html: params[1] }; }
         }
         return found;
     }
@@ -86,7 +129,12 @@ export function createObserver({ bus, now = () => Date.now() }) {
         // updateGlobalData carries both; a bare updateBackgroundData carries only background
         const headerRaw = found.global?.headerData ?? null;
         const backgroundRaw = found.global?.backgroundData ?? found.background ?? null;
-        applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
+        const research = parseResearchAdvisor(found.template);   // the Research Advisor and its area switches carry the research state
+        if (research) emit('research.seen', research);
+        const advisors = parseAdvisors(headerRaw?.advisors);   // header buttons of the four advisors, alert state
+        if (advisors) emit('advisors.seen', advisors);
+        if (found.discount && found.discount.length >= 2) emit('finances.seen', { army: found.discount[0], fleet: found.discount[1] });   // Finances Basic Costs: troops then fleets
+        applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === 'townHall' ? parseTownHall(found.template, found.thHtml) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
     }
 
     // observeMineScreen: a mine dialog that was part of the page load (?view=island&dialog=resource|tradegood, what TNT's own mine
@@ -104,6 +152,8 @@ export function createObserver({ bus, now = () => Date.now() }) {
     // dropdown list must say ownCity); a foreign city page is ignored here.
     function bootstrap(model, { view = null, background = null } = {}) {
         if (!model || typeof model !== 'object') { emit('parse.failed', { domain: 'bootstrap' }); return; }
+        const advisors = parseAdvisors(model.headerData?.advisors);
+        if (advisors) emit('advisors.seen', advisors);
         applyData({ headerRaw: model.headerData ?? null, backgroundRaw: background && (isIslandBackground(background) || bootstrapCityOk(background, model.headerData)) ? background : null, view: typeof view === 'string' && view ? view : null, viewRefreshed: false, source: 'bootstrap' });
     }
 
@@ -113,7 +163,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
         try { return isOwnId(Number(bg.id), normalizeHeader(headerRaw).cities); } catch { return false; }
     }
 
-    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = 'reply', military = null, upgrade = null, mine = null }) {
+    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = 'reply', military = null, upgrade = null, mine = null, townHall = null }) {
         const changed = [];
         const failed = [];
         const prev = { view: state.view, cityId: state.cityId };
@@ -179,6 +229,17 @@ export function createObserver({ bus, now = () => Date.now() }) {
             }
         }
 
+        // Town Hall figures belong to the selected own city, like the garrison.
+        let townHallCityId = null;
+        if (townHall) {
+            const hid = header?.selectedCityId ?? state.cityId;
+            if (hid !== null && hid !== undefined && isOwnId(hid, state.cities)) {
+                const slot = slotFor(hid);
+                if (!same(slot.townHall, townHall)) townHallCityId = hid;
+                slot.townHall = clone(townHall); slot.observedAt.townHall = t;
+            }
+        }
+
         // The "Needed for level N" box of a building view: one cost per building (slot) of an own city, filed with the reducer
         // levels (Carpenter, ...) the city had, so it can be scaled to another city later (docs/architecture/game-mechanics.md).
         let costCity = null, costPosition = null;
@@ -211,6 +272,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
         if (changed.includes('buildings')) emit('buildings.updated', id);
         if (changed.includes('transporters')) emit('military.transporters.updated', {});
         if (militaryCityId !== null) emit('military.updated', { cityId: militaryCityId });
+        if (townHallCityId !== null) emit('townhall.updated', { cityId: townHallCityId });
         if (costCity !== null) emit('buildings.costs.updated', { cityId: costCity, position: costPosition });
         const cityParts = changed.filter(c => ['resources', 'production', 'buildings', 'cityInfo'].includes(c));
         if (cityParts.length) emit('city.updated', { ...id, changed: cityParts });

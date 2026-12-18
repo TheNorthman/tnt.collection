@@ -24,7 +24,7 @@ function gitBranch() {
   }
 }
 
-export function build({ mode = 'dev', outDir = process.env.OUT_DIR || path.join(root, 'dist'), updateCounter = true, quiet = false } = {}) {
+export function build({ mode = 'dev', outDir = process.env.OUT_DIR || path.join(root, 'dist'), updateCounter = true, quiet = false, debugLog = mode === 'dev' } = {}) {
   fs.mkdirSync(outDir, { recursive: true });
   const pkg = JSON.parse(fs.readFileSync(packageFile, 'utf8'));
   const versionFile = path.join(root, 'VERSION');
@@ -73,11 +73,16 @@ export function build({ mode = 'dev', outDir = process.env.OUT_DIR || path.join(
     '',
   ].join('\n');
 
+  let mainSource = fs.readFileSync(path.join(src, 'main.js'), 'utf8');
+  if (!debugLog) mainSource = mainSource.replace(/^import '\.\/core\/debug\/debug\.js';\r?\n/m, '');
   const result = buildSync({
-    entryPoints: [path.join(src, 'main.js')], bundle: true, format: 'iife', target: 'es2020',
+    // esbuild keeps `if (false)` bodies when not minifying, so release builds leave the debug log import out of the entry itself
+    stdin: { contents: mainSource, resolveDir: src, sourcefile: 'main.js' }, bundle: true, format: 'iife', target: 'es2020',
     legalComments: 'none', logLevel: 'warning', write: false,
+    // The TNT debug log (panel, bar, options) is a developer tool: compiled in for dev builds only, dropped from release builds
+    define: { __TNT_DEBUG__: String(debugLog) },
   });
-  const css = cssFiles(src).sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)))
+  const css = cssFiles(src).filter(file => debugLog || !file.includes(`${path.sep}debug${path.sep}`)).sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)))
     .map(file => '\n' + fs.readFileSync(file, 'utf8').replace(/\r\n?/g, '\n').replace(/\n+$/, ''))
     .join('').replace(/\n+$/, '').replace(/\\/g, '\\\\').replace(/`/g, '\\`');
   const outFile = path.join(outDir, 'tnt.collection.user.js');

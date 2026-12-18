@@ -50,7 +50,7 @@ export function readMineDialog(doc, search, observer, background) {
 tnt.ikariam.install = function () {
     const log = (m, l = 2) => tnt.core.debug?.log?.(m, l);
     try {
-        tnt.core.bus.on('ikariam:*', (e) => log(`[TNT] ${e.name} #${e.seq} ${JSON.stringify(e.payload)}`, 4));
+        tnt.core.bus.on('ikariam:*', (e) => tnt.debug?.trail?.(`${e.name} #${e.seq}`));   // dev builds only: names of the last events for the report
         const seen = new WeakSet();
         const onReply = (r) => tnt.ikariam.observer.observe(r);
         const a = typeof ajax !== 'undefined' && wrapParseResponse(ajax.Responder, onReply, seen);

@@ -1,0 +1,21 @@
+// cityFacts.js: pure facts about one stored own city, shared by the tooltips (no game access, unit tested).
+import { resourceFacts } from './resourceInfo.js';
+
+// Amount of every resource a pillager cannot take: the Town gives 100, every warehouse level 480 (proven, game-mechanics.md "Warehouse").
+// null when the city's warehouses were never seen.
+export function warehouseSafe(city) {
+    const list = city?.buildings?.warehouse;
+    if (!Array.isArray(list) || !list.length) return null;
+    return 100 + 480 * list.reduce((a, b) => a + (Number(b.level) || 0), 0);
+}
+
+// Wine: hourly production minus what the town uses (header wineSpendings, per hour is ASSUMED), and the hours until the stock is gone.
+// null when the use per hour was never seen. hoursLeft is null when the net is not negative or the stock is unknown.
+export function wineOutlook(city, now = Date.now()) {
+    const f = resourceFacts(city, 'wine', now);
+    if (!Number.isFinite(f.wineSpending) || f.wineSpending <= 0) return null;
+    const prod = f.produced ? f.perHour : 0;
+    const net = prod - f.wineSpending;
+    const stock = f.estimate !== null ? f.estimate : f.stock;
+    return { net, stock, hoursLeft: net < 0 && Number.isFinite(stock) ? Math.max(0, stock / -net) : null };
+}

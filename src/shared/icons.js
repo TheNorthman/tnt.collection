@@ -1,0 +1,37 @@
+// icons.js: the game's own icons for the TNT tooltips, one place for the picture addresses.
+// icon(name) gives a small <img> with the word as hover title; if the picture does not load, the img is replaced by the short text.
+// Addresses are relative to the game server (checked to exist 2026-12-18), listed in docs/icons.md.
+const BASE = '/cdn/all/both/';
+export const TNT_ICONS = {
+    gold: { src: `${BASE}resources/icon_gold.png`, text: 'gold' },
+    upkeep: { src: `${BASE}resources/icon_upkeep.png`, text: 'upkeep' },
+    ambrosia: { src: `${BASE}resources/icon_ambrosia_small.png`, text: 'ambrosia' },
+    population: { src: `${BASE}resources/icon_population.png`, text: 'pop' },
+    citizen: { src: `${BASE}resources/icon_citizen.png`, text: 'free' },
+    scientist: { src: `${BASE}resources/icon_scientist.png`, text: 'scientists' },
+    research: { src: `${BASE}resources/icon_research.png`, text: 'research' },
+    actionPoints: { src: `${BASE}resources/icon_actionpoints.png`, text: 'action points' },
+    time: { src: `${BASE}resources/icon_time.png`, text: 'time' },
+    ship: { src: `${BASE}minimized/merchantNavy.png`, text: 'transporters', h: 16 },
+    // no picture of the game known for satisfaction yet: a plain smiley character
+    happy: { char: '\u263A', text: 'happy' }
+};
+const attr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+// name: key of TNT_ICONS; title: hover text (default: the short text)
+export function icon(name, title) {
+    const d = TNT_ICONS[name];
+    if (!d) return '';
+    const t = attr(title || d.text);
+    if (d.char) return `<span title="${t}" style="font-size:13px;line-height:1;vertical-align:middle;">${d.char}</span>`;
+    return `<img src="${d.src}" alt="${attr(d.text)}" title="${t}" style="height:${d.h || 14}px;width:auto;vertical-align:middle;" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
+}
+
+// A town name for tooltips with the picture of the town's trade good in front (like the game lists), e.g. cityLabel(city).
+// city: a stored town ({ name, producedTradegood }); fallback: shown when the town has no name yet.
+const GOOD_FILE = { 1: 'wine', 2: 'marble', 3: 'crystal', 4: 'sulfur' };
+export function cityLabel(city, fallback = '?') {
+    const name = String((city && city.name) || fallback);
+    const good = GOOD_FILE[city && (city.producedTradegood ?? city.tradegood)];
+    if (!good) return name;
+    return `<img src="${BASE}resources/icon_${good}.png" alt="" style="height:14px;width:auto;vertical-align:middle;margin-right:4px;" onerror="this.remove()">${name}`;
+}

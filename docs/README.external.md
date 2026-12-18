@@ -31,12 +31,12 @@ Upgrading from 2.x: your old data is kept and migrated automatically.
 - **Resource table**: city level, population, citizens, wood, wine, marble, crystal, sulphur, military units and ships, wood and luxury mine levels, with totals; hover a number for production (1 h / 24 h), time until full and estimated stock, hover a mine level for upgrade need, donations and bonuses, click a mine to open it
 - **Building table**: the level of every building in every city, with construction in progress marked; the tooltip shows the cost and build time of the next level (red when a resource is lacking), and a click on a level opens that building's dialog
 - **Army and Navy tables**: land units and ships per city with the game's own icons, sums and totals
-- **City order**: arrange your own cities once; TNT's tables and the game's city lists (also the Trading Port tiles) follow it
+- **Town order**: TNT's tables and the game's lists of your towns use the game's own town order (Options > Town Order); each town name shows its trade good
 - **Quick view**: hover a table button to peek at that table; the last table you chose is remembered
 - **Refresh tour**: visits all your cities with the game's own city switch and returns to where you started
 - **Island view**: town level shown next to every city
 - **Layout keeper**: remembers the position of the main window, sidebar and city map
-- **Cleanup and tweaks**: premium offers, flying shop, footer navigation and some advisor clutter
+- **Cleanup and tweaks**: premium offers, flying shop, bird animation, footer navigation and some advisor clutter
 - **Modules and plugins**: switch feature modules on and off in the options; third-party plugins can read game data through a safe API
 
 See [docs/features.md](https://github.com/TheNorthman/tnt.collection/blob/main/docs/features.md) for the full description and [docs/plugins.md](https://github.com/TheNorthman/tnt.collection/blob/main/docs/plugins.md) for plugin authors. Developer notes are in [docs/developer-readme.md](https://github.com/TheNorthman/tnt.collection/blob/main/docs/developer-readme.md); the architecture is in [docs/architecture/](https://github.com/TheNorthman/tnt.collection/tree/main/docs/architecture).

@@ -1,99 +1,56 @@
 import { tnt } from '../../core/tnt.js';
-import { mergeOrder, sortByOrder, moveId, matchCity, planList } from '../../shared/cityOrder.js';
-// cityOrder: the user's own order of their cities, used by TNT's tables and applied to every game list that
-// shows only own cities (city dropdown, palace, finances, port, transport targets, ...).
-// Storage (tnt:mod:cityOrder): { enabled: bool, orders: { "<playerId>": ["554", ...] } }  (one order per account)
-
+import { mergeOrder, matchCity, planList, cleanName } from '../../shared/cityOrder.js';
+// cityOrder (game town order in the game's lists): the game applies the Town Order (Options > Town Order, Sort by Custom) only to
+// its city dropdown. Every other list that shows only own cities (palace, finances, port, dockyard, shrine, ...) comes in the
+// server's id order, so this module puts them in the game's order (tnt.ikariam.get.city.order()) and puts the picture of the
+// town's trade good in front of each town name. TNT keeps no order of its own.
 const SLOT_CLASSES = ['alt', 'first-child', 'last-child'];
 const ENTRY_TAGS = 'tr, li, option, div';
-const TILE_CAP = 40;       // a div only counts as a list entry when it is small (tiles, not page layout)
+const TILE_CAP = 80;       // a div only counts as a list entry when it is small (tiles, not page layout)
 // Lists that show own cities among other players' towns in the game's own order: left alone
 // (the mine/resource donation table keeps the player's rows together, own cities on top).
-const SKIP_LISTS = '[id^="tnt"], .tnt_info_panel, #tntOptionsView, #donationTableContainer, .donationTable, #mainview table.donation';
-const state = { ctx: null, observer: null, timer: null, busy: false, found: new Set() };
+const SKIP_LISTS = '[id^="tnt"], .tnt_info_panel, #tntOptionsView, #donationTableContainer, .donationTable, #mainview table.donation, #merchantNavy';   // the Trade Fleet table pairs every row with a cargo row: moving rows apart shifts the cargo bars
+// The Town Order editor in the game's Options (a drag-and-drop list, Save Order) must keep the order the player is building:
+// it is never reordered (icons are still added), and nothing is reordered while a mouse button is held down.
+function isOrderEditor(parent) {
+    if (parent.closest('.ui-sortable, [class*="sortable"], [id*="ustomOrder"], [id*="itySort"]')) return true;
+    const save = document.getElementById('saveCityCustomOrder');
+    if (!save) return false;
+    const box = save.closest('form, .contentBox01h, #mainview') || save.parentElement;
+    return !!box && box.contains(parent);
+}
+const state = { dragging: false, ctx: null, observer: null, timer: null, busy: false, found: new Set() };
 
-const playerKey = () => String(tnt.get.player.id() || 'default');
+export function cityIcon(good) {
+    const img = document.createElement('img');
+    img.className = 'tntCityIcon';
+    img.src = `/cdn/all/both/resources/icon_${good}.png`;
+    img.style.cssText = 'height:14px;width:auto;vertical-align:middle;margin-right:4px;';
+    return img;
+}
+const TRADEGOOD = { 1: 'wine', 2: 'marble', 3: 'crystal', 4: 'sulfur' };
 
-// Own cities as the game lists them now: [{ id, name, coords }]
+// Own cities as the game lists them now: [{ id, name, coords, tradegood }]
 function ownCities() {
-    const list = tnt.ikariam?.get?.city?.list?.();
-    if (list && list.length) return list.filter(c => c.own).map(c => ({ id: String(c.id), name: c.name, coords: c.coords }));
-    const all = tnt.get.player.list.cities() || {};
-    return Object.keys(all).map(id => ({ id, name: all[id].name, coords: all[id].coordinates }));
+    const list = tnt.ikariam?.get?.city?.list?.() || [];
+    return list.filter(c => c.own).map(c => ({ id: String(c.id), name: c.name, coords: c.coords, tradegood: c.tradegood }));
 }
 
 const api = {
-    enabled: () => !!state.ctx && !!state.ctx.storage.get('enabled', false),
-    // The saved order merged with the cities that exist now (new ones last, removed ones gone)
-    order: () => mergeOrder((state.ctx?.storage.get('orders', {}) || {})[playerKey()], ownCities().map(c => c.id)),
-    // Sort city ids; unchanged when the feature is off
-    sortIds: (ids) => (api.enabled() ? sortByOrder(ids, api.order()) : ids),
+    // The game's own order of the own cities now (new ones last)
+    order: () => mergeOrder(tnt.ikariam?.get?.city?.order?.() || [], ownCities().map(c => c.id)),
     cities: ownCities,
-    save(order, enabled) {
-        if (!state.ctx) return false;
-        const orders = state.ctx.storage.get('orders', {}) || {};
-        orders[playerKey()] = mergeOrder(order, ownCities().map(c => c.id));
-        state.ctx.storage.set('orders', orders);
-        state.ctx.storage.set('enabled', !!enabled);
-        return true;
-    },
     // Names of the lists that were reordered on this page (for the debug console)
     found: () => [...state.found],
-    apply: (root) => applyTo(root || document),
-
-    // ---- the editor (Cities tab of the options dialog) ----
-    editorHtml() {
-        if (!state.ctx) return '<div class="content" style="padding:10px;">The "City order" module is switched off (Modules tab).</div>';
-        const byId = Object.fromEntries(ownCities().map(c => [c.id, c]));
-        const btn = (cls, img) => `<button type="button" class="tntCityOrderBtn ${cls}" style="cursor:pointer;border:none;width:17px;height:17px;background:url(/cdn/all/both/friends/${img}) no-repeat center 0;"></button>`;
-        const rows = api.order().map((id, i) => `<tr class="${i % 2 ? 'alt' : ''}" draggable="true" data-city-id="${id}" style="cursor:move;"><td style="width:50px;">${btn('up', 'button17_up.png')}${btn('down', 'button17_down.png')}</td><td>${byId[id]?.name ?? id}</td><td>${byId[id]?.coords ?? ''}</td></tr>`).join('');
-        return `
-            <div class="tntBox tntWide">
-                <h3>City order</h3>
-                <div class="content"><table class="table01"><tbody>
-                    <tr><td style="width:60px;"><input id="tntCityOrderEnabled" type="checkbox" class="notifications checkbox"${api.enabled() ? ' checked="checked"' : ''} /></td><td colspan="2">Use my city order in TNT's tables and in the game's city lists</td></tr>
-                    <tr><td colspan="3" style="font-size:11px;color:#666;">Use the arrows or drag a city to a new place, then press Save.</td></tr>
-                </tbody><tbody id="tntCityOrderList">${rows}</tbody></table></div>
-            </div>`;
-    },
-    attachEditor() {
-        const list = document.getElementById('tntCityOrderList');
-        if (!list) return;
-        const realt = () => [...list.children].forEach((tr, i) => tr.classList.toggle('alt', i % 2 === 1));
-        list.addEventListener('click', (ev) => {
-            const b = ev.target.closest('button.tntCityOrderBtn');
-            if (!b) return;
-            const tr = b.closest('tr');
-            const ids = [...list.children].map(r => r.getAttribute('data-city-id'));
-            const next = moveId(ids, tr.getAttribute('data-city-id'), b.classList.contains('up') ? -1 : 1);
-            const rowsById = Object.fromEntries([...list.children].map(r => [r.getAttribute('data-city-id'), r]));
-            next.forEach(id => list.appendChild(rowsById[id]));
-            realt();
-        });
-        let dragged = null;
-        list.addEventListener('dragstart', (ev) => { dragged = ev.target.closest('tr'); try { ev.dataTransfer.setData('text/plain', 'city'); } catch { /* old browsers */ } });
-        list.addEventListener('dragover', (ev) => { if (dragged) ev.preventDefault(); });
-        list.addEventListener('drop', (ev) => {
-            const target = ev.target.closest('tr');
-            if (!dragged || !target || target === dragged) return;
-            ev.preventDefault();
-            const before = [...list.children].indexOf(dragged) > [...list.children].indexOf(target);
-            list.insertBefore(dragged, before ? target : target.nextSibling);
-            dragged = null; realt();
-        });
-    },
-    // Called by the options Save button
-    saveFromEditor() {
-        const list = document.getElementById('tntCityOrderList');
-        if (!list || !state.ctx) return;
-        api.save([...list.children].map(r => r.getAttribute('data-city-id')), document.getElementById('tntCityOrderEnabled').checked);
-    }
+    apply: (root) => applyTo(root || document)
 };
 
 // ---- game lists ----
 function probeOf(el, cities) {
     const texts0 = [];
     const attrs = ['selectvalue', 'value', 'id', 'data-city-id', 'data-cityid'].map(a => el.getAttribute(a)).filter(v => v != null);
+    const picked = el.querySelector('select.js_citySelect');   // Gods' Shrine row: the town chosen in the row's drop-down
+    if (picked && picked.value && picked.value !== '0') attrs.unshift(picked.value);
     const hrefs = [...el.querySelectorAll('a[href]')].slice(0, 6).map(a => a.getAttribute('href'));
     // tiles (Trading Port transport list) can carry the city in an onclick or data attribute instead of a link
     for (const n of [el, ...el.querySelectorAll('[onclick], [data-city-id], [data-cityid], [data-destination]')].slice(0, 8)) {
@@ -112,10 +69,21 @@ function probeOf(el, cities) {
 const describe = (p) => `${p.tagName.toLowerCase()}${p.id ? '#' + p.id : ''}${p.className && typeof p.className === 'string' ? '.' + p.className.trim().split(/\s+/).join('.') : ''}` +
     (p.closest('[id]') && p.closest('[id]') !== p ? ' in #' + p.closest('[id]').id : '');
 
-function reorderParent(parent, cities, order) {
+// The entries of a parent when it is a plain list of own cities, else null
+function cityList(parent, cities) {
     const entries = [...parent.children].filter(e => e.matches(ENTRY_TAGS) && (e.tagName !== 'DIV' || e.querySelectorAll('*').length < TILE_CAP));
-    if (entries.length < 2) return false;
+    if (entries.length < 2) return null;
+    // (the Gods' Shrine worship list has a "worshipping since" date in every row but is a plain town list)
+    if (!parent.classList.contains('worshiping') && entries.some(e => /\b\d{1,2}\.\d{1,2}\.\d{4}\b/.test(e.textContent))) return null;   // dated rows (Mayor town news, reports) are in time order, never city order
     const ids = entries.map(e => matchCity(probeOf(e, cities), cities));
+    if (ids.filter(i => i === null).length >= ids.filter(i => i !== null).length) return null;   // rows that come in pairs (a city row plus a detail row) are not a plain city list
+    return { entries, ids };
+}
+
+function reorderParent(parent, cities, order) {
+    const found = cityList(parent, cities);
+    if (!found) return false;
+    const { entries, ids } = found;
     const plan = planList(ids, order);
     if (!plan) return false;
     const nodes = plan.slots.map(i => entries[i]);
@@ -133,20 +101,68 @@ function reorderParent(parent, cities, order) {
     return true;
 }
 
+// The trade good picture before the town name of every entry (the leaf element whose text is the name, with or without [x:y])
+function decorateParent(parent, cities) {
+    const found = cityList(parent, cities);
+    if (!found) return;
+    // Table rows with a button per town (Dockyard "To the Trading Port") are tall in the game: make them compact so all towns fit
+    const mine = found.entries.filter((e, i) => found.ids[i] !== null);   // (the header row is no town)
+    if (mine.every(e => e.tagName === 'TR' && e.querySelector('input.button, a.button, button'))) parent.classList.add('tntCompactRows');
+    const byId = Object.fromEntries(cities.map(c => [c.id, c]));
+    const current = String(tnt.ikariam?.get?.city?.current?.()?.id ?? '');
+    found.entries.forEach((entry, i) => {
+        const c = byId[found.ids[i]];
+        // the town on screen is bold in every list; only an entry that shows the town's name counts (a tab or a fleet row can carry the current town id in a link without being a town row)
+        if (c && entry.tagName !== 'OPTION') entry.classList.toggle('tntCurrentCity', c.id === current && cleanName(entry.textContent).includes(cleanName(c.name)));
+        const good = c && TRADEGOOD[c.tradegood];
+        if (!good || entry.querySelector('.tntCityIcon')) return;
+        const name = cleanName(c.name);
+        const leaves = [entry, ...entry.querySelectorAll('a, td, span, div, b, strong, p')].filter(n => !n.firstElementChild && cleanName(n.textContent) === name);
+        const target = leaves[0];
+        if (!target || target.tagName === 'OPTION') return;
+        // "[31:5] Name": the coordinates stay in front, the picture goes between them and the name
+        const text = [...target.childNodes].find(n => n.nodeType === 3 && n.nodeValue.trim());
+        const m = text && /^(\s*\[\s*\d+\s*:\s*\d+\s*\]\s*)([\s\S]*)$/.exec(text.nodeValue);
+        if (m && m[2].trim()) {
+            text.nodeValue = m[1];
+            text.after(cityIcon(good), document.createTextNode(m[2]));
+        } else target.insertBefore(cityIcon(good), target.firstChild);
+    });
+}
+
+// The closed drop-down boxes ("[31:5] Korsør", the town selector in the header) are no list: give their name the picture too
+function decorateButtons(root, cities) {
+    const byName = new Map(cities.map(c => [cleanName(c.name), c]));
+    const scope = root === document ? root : (root.nodeType === 1 ? (root.closest('.select_container') || root) : null);
+    if (!scope) return;
+    scope.querySelectorAll('.dropDownButton a, .dropDownButton').forEach(a => {
+        if (a.firstElementChild && !a.firstElementChild.classList.contains('tntCityIcon')) return;
+        if (a.querySelector('.tntCityIcon') || a.closest('[id^="tnt"], #tntOptionsView')) return;
+        const c = byName.get(cleanName(a.textContent));
+        const good = c && TRADEGOOD[c.tradegood];
+        if (!good) return;
+        const text = [...a.childNodes].find(n => n.nodeType === 3 && n.nodeValue.trim());
+        const m = text && /^(\s*\[\s*\d+\s*:\s*\d+\s*\]\s*)([\s\S]*)$/.exec(text.nodeValue);
+        if (m && m[2].trim()) { text.nodeValue = m[1]; text.after(cityIcon(good), document.createTextNode(m[2])); }
+        else a.insertBefore(cityIcon(good), a.firstChild);
+    });
+}
+
 function applyTo(root) {
-    if (!api.enabled() || state.busy) return;
+    if (state.busy) return;
     const cities = ownCities();
     if (cities.length < 2) return;
     const order = api.order();
     const parents = new Set();
     const add = (el) => { if (el.nodeType === 1 && el.matches(ENTRY_TAGS) && el.parentElement) parents.add(el.parentElement); };
     if (root === document) document.querySelectorAll(ENTRY_TAGS).forEach(add);
-    else if (root.nodeType === 1) { add(root); root.querySelectorAll(ENTRY_TAGS).forEach(add); }
+    else if (root.nodeType === 1) { const e = root.closest(ENTRY_TAGS); if (e) add(e); add(root); root.querySelectorAll(ENTRY_TAGS).forEach(add); }
     state.busy = true;
     try {
+        try { decorateButtons(root, cities); } catch (e) { tnt.core.debug.warn(`[TNT] cityOrder buttons failed: ${e.message}`, 1); }
         for (const p of parents) {
             if (p.closest(SKIP_LISTS) || p.querySelector(':scope > tr.avatar')) continue;       // never TNT's own tables or dialog, nor the donation table
-            try { reorderParent(p, cities, order); } catch (e) { tnt.core.debug.warn(`[TNT] cityOrder list failed: ${e.message}`, 1); }
+            try { if (!state.dragging && !isOrderEditor(p)) reorderParent(p, cities, order); decorateParent(p, cities); } catch (e) { tnt.core.debug.warn(`[TNT] cityOrder list failed: ${e.message}`, 1); }
         }
     } finally { state.busy = false; }
 }
@@ -155,7 +171,7 @@ function startObserver() {
     const pending = new Set();
     state.observer = new MutationObserver((muts) => {
         if (state.busy) return;
-        for (const m of muts) m.addedNodes.forEach(n => { if (n.nodeType === 1) pending.add(n); });
+        for (const m of muts) m.addedNodes.forEach(n => { if (n.nodeType === 1) pending.add(n); else if (n.nodeType === 3 && n.parentElement) pending.add(n.parentElement); });   // the game rewrites a name by replacing its text: look at the parent
         if (!pending.size || state.timer) return;
         state.timer = setTimeout(() => {
             state.timer = null;
@@ -168,10 +184,20 @@ function startObserver() {
 
 export const cityOrderModule = {
     id: 'cityOrder',
-    name: 'City order',
-    description: 'Your own order of cities in TNT tables and game lists (set it in the Cities tab)',
+    name: 'Town order in game lists',
+    description: "Puts the game's lists of your towns in your Town Order (Game options) and shows each town's trade good",
     init(ctx) {
         state.ctx = ctx;
+        if (typeof document !== 'undefined' && !document.getElementById('tntCityListStyle')) {
+            const st = document.createElement('style');
+            st.id = 'tntCityListStyle';
+            st.textContent = '.tntCurrentCity:not(tr) { box-shadow: inset 0 0 0 100px rgba(90, 80, 60, 0.22); } .tntCurrentCity > td { box-shadow: inset 0 0 0 100px rgba(90, 80, 60, 0.22); } .tntCurrentCity, .tntCurrentCity > a:not(.button), .tntCurrentCity td:not(:has(.button)), .tntCurrentCity b { font-weight: bold !important; color: #3a2410 !important; } .tntCompactRows > tr > td { padding-top: 0 !important; padding-bottom: 0 !important; height: 32px !important; line-height: 1.1; } .tntCompactRows > tr > td * { margin-top: 0 !important; margin-bottom: 0 !important; } .tntCompactRows .button { padding-top: 1px !important; padding-bottom: 1px !important; }';
+            (document.head || document.documentElement).appendChild(st);
+        }
+        if (typeof document !== 'undefined') {
+            document.addEventListener('mousedown', () => { state.dragging = true; }, true);
+            document.addEventListener('mouseup', () => { state.dragging = false; }, true);
+        }
         tnt.cityOrder = api;
         const run = () => { try { applyTo(document); } catch (e) { tnt.core.debug.warn(`[TNT] cityOrder failed: ${e.message}`, 1); } };
         if (typeof document !== 'undefined' && document.body) startObserver();

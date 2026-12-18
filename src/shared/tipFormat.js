@@ -8,16 +8,17 @@
 // Colour means one thing: red = short / full / problem, green = ok / upgradable, amber = estimate (also marked ~), blue = time / progress.
 export const TIP_COLORS = { ink: '#000', mute: '#6b5d3c', line: '#b9a36a', red: '#b3261e', green: '#2f7d32', amber: '#a86a00', blue: '#1f5f99' };
 const C = TIP_COLORS;
-const KIND_COLOR = { good: C.green, bad: C.red, est: C.amber, info: C.blue };
+const KIND_COLOR = { good: C.green, bad: C.red, est: C.amber, info: C.blue, gold: '#7a4e00' };
 
 // Sizes are fixed, nothing wraps inside a chip.
 const chipStyle = (kind) => {
     const col = KIND_COLOR[kind];
+    if (kind === 'gold') return 'display:inline-block;margin:0 4px 3px 0;padding:0 6px;border:1px solid #c9971c;border-radius:10px;background:linear-gradient(#fff1b8,#f2c744);box-shadow:0 0 3px rgba(201,151,28,.8);white-space:nowrap;line-height:1.5;';
     const bg = kind === 'bad' ? 'rgba(179,38,30,.10)' : kind === 'good' ? 'rgba(47,125,50,.10)' : kind === 'info' ? 'rgba(31,95,153,.10)' : 'rgba(255,255,255,.35)';
     return `display:inline-block;margin:0 4px 3px 0;padding:0 6px;border:1px ${kind === 'est' ? 'dashed' : 'solid'} ${col || C.line};border-radius:10px;background:${bg};white-space:nowrap;line-height:1.5;`;
 };
 
-// chip: { label, value, unit (small grey, after the value), kind: 'good'|'bad'|'est'|'info' (colours the value) }
+// chip: { label, value, unit (small grey, after the value), kind: 'good'|'bad'|'est'|'info'|'gold' (colours the value; gold = golden box, used for ambrosia) }
 export function chip({ label, value, unit, kind } = {}) {
     const lab = label ? `<span style="font-size:10px;color:${C.mute};">${label}</span> ` : '';
     const val = `<b style="color:${KIND_COLOR[kind] || C.ink} !important;font-size:12px;">${value}</b>`;
@@ -27,7 +28,7 @@ export function chip({ label, value, unit, kind } = {}) {
 
 // Progress bar with text inside. pct 0..100; kind: 'ok' (green), 'warn' (amber), 'bad' (red), 'info' (blue); thin: no text, 7 px.
 export function bar({ pct, label = '', right = '', kind = 'ok', thin = false }) {
-    const fill = { ok: C.green, warn: C.amber, bad: C.red, info: C.blue }[kind] || C.green;
+    const fill = { ok: '#7cc47c', warn: '#f2c744', bad: '#ea6b62', info: '#8fb8e0' }[kind] || '#7cc47c'; // light fills like segBar, so the black text stays readable
     const p = Math.max(0, Math.min(100, Number.isFinite(pct) ? pct : 0));
     const text = thin ? '' : `<span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 5px;font-size:10.5px;font-weight:bold;line-height:${thin ? 7 : 14}px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">${label}</span><span style="float:right;">${right}</span></span>`;
     return `<div style="position:relative;height:${thin ? 7 : 15}px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;"><span style="position:absolute;left:0;top:0;bottom:0;width:${p}%;background:${fill};"></span>${text}</div>`;
@@ -45,14 +46,14 @@ export function segBar({ segs, label = '', right = '' }) {
 const esc = (s) => String(s ?? '');
 // spec: { title, tag, tagKind, bar: {..}, chipLines: [[chip,...],...], notes: [html,...], footer }
 // chipLines holds chip() strings; a falsy entry is skipped, an empty line is dropped.
-export function tip({ title, tag, tagKind, topLines = [], bar: b, extraBars = [], lowerBars = [], chipLines = [], notes = [], footer } = {}) {
+export function tip({ minWidth = 230, title, tag, tagKind, topLines = [], bar: b, extraBars = [], lowerBars = [], chipLines = [], notes = [], footer } = {}) {
     const head = `<div style="display:block;overflow:hidden;padding:3px 8px;background:rgba(120,90,30,.14);border-bottom:1px solid ${C.line};white-space:nowrap;"><b style="color:#000 !important;">${esc(title)}</b>${tag !== undefined && tag !== null && tag !== '' ? `<span style="float:right;margin-left:14px;font-size:11px;color:${KIND_COLOR[tagKind] || C.mute};${tagKind ? 'font-weight:bold;' : ''}">${tag}</span>` : ''}</div>`;
     const toLines = (ls) => ls.map(l => l.filter(Boolean).join('')).filter(Boolean).map(l => `<div style="font-size:12px;">${l}</div>`).join('');
     const top = toLines(topLines), lines = toLines(chipLines);
     const nts = notes.filter(Boolean).map(n => `<div style="font-size:10.5px;color:${C.mute};white-space:normal;max-width:300px;">${n}</div>`).join('');
     const body = top + extraBars.join('') + (b ? bar(b) : '') + lowerBars.join('') + lines + nts;
     const foot = footer ? `<div style="padding:0 8px 3px;font-size:10px;color:${C.mute};">${footer}</div>` : '';
-    return `<div class="tnt_tip_wide" style="min-width:230px;font-size:12px;line-height:1.35;">${head}<div style="padding:4px 8px 1px;">${body}</div>${foot}</div>`;
+    return `<div class="tnt_tip_wide" style="min-width:${minWidth}px;font-size:12px;line-height:1.35;">${head}<div style="padding:4px 8px 1px;">${body}</div>${foot}</div>`;
 }
 
 // number helpers shared by the tooltips

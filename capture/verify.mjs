@@ -19,7 +19,7 @@ export async function buildInjection({ jq: jqSource } = {}) {
     const jq = jqSource ?? await (await fetch(jqUrl)).text();
     const out = await build({
         entryPoints: [path.join(root, 'test/equivalence/entry.mjs')], bundle: true, format: 'iife', target: 'es2020',
-        write: false, legalComments: 'none', logLevel: 'warning'
+        write: false, legalComments: 'none', logLevel: 'warning', define: { __TNT_DEBUG__: 'true' }
     });
     const bundle = out.outputFiles[0].text;
     // jQuery gets its own closure and must not replace the page's own `$`; GM_* are small stand-ins for Tampermonkey.
@@ -118,6 +118,9 @@ export function digest(sum) {
             add('troops: Army and Navy tables are built', t.armyTable && t.navyTable);
         }
     }
+    // the header's advisor buttons: the detail shows the raw class of each so the reply shape is visible in the run output
+    const adv = (sum.events || []).map(String).filter(e => e.includes(' advisors.seen ')).pop();
+    add('advisor alert state read from the header', !!adv, adv ? adv.replace(/^\d+ advisors\.seen /, '').slice(0, 300) : 'no advisors.seen event (headerData.advisors missing or in another shape)');
     add('events seen', (sum.events || []).length > 0, `${(sum.events || []).length} events`);
     return checks;
 }
@@ -165,6 +168,124 @@ export async function troopsScenario(context, settleSeconds) {
     return checks;
 }
 
+// Records the game's help page of every land unit (301-319) and ship (210-220) into capture/fixtures/unit-help.json (--unithelp).
+// The pages are static game rules (no account data). Each is opened with the game's own ajaxHandlerCall; the reply is caught by
+// wrapping parseResponse. The saved HTML is what src/ikariam/unitHelp.js must learn to read (damage, hit points, armor, speed, size).
+export async function unitHelpScenario(context, settleSeconds) {
+    const checks = [];
+    const add = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
+    const page = (await waitForGame(context, 60)) || (await gamePage(context));
+    const wanted = [];
+    for (let n = 301; n <= 319; n++) wanted.push({ kind: 'army', n });
+    for (let n = 210; n <= 220; n++) wanted.push({ kind: 'fleet', n });
+    await page.evaluate(() => {
+        if (window.__tntHelpWrapped) return;
+        window.__tntHelpWrapped = true;
+        const wrap = (t) => { if (!t || typeof t.parseResponse !== 'function') return; const o = t.parseResponse; t.parseResponse = function (r) { try { window.__tntHelpLast = JSON.parse(JSON.stringify(r)); } catch (e) { window.__tntHelpLast = null; } return o.apply(this, arguments); }; };
+        wrap(ajax.Responder); try { wrap(ikariam.controller.ajaxResponder); } catch (e) { /* none yet */ }
+    }).catch(() => {});
+    const out = {};
+    for (const w of wanted) {
+        const url = `?view=unitdescription&${w.kind === 'army' ? 'unitId' : 'shipId'}=${w.n}&helpId=${w.kind === 'army' ? 9 : 10}`;
+        await page.evaluate((u) => { window.__tntHelpLast = null; ajaxHandlerCall(u); }, url).catch(() => {});
+        let reply = null;
+        for (let i = 0; i < 20 && !reply; i++) { await new Promise((r) => setTimeout(r, 500)); reply = await page.evaluate(() => window.__tntHelpLast).catch(() => null); }
+        out[`${w.kind}:${w.n}`] = { url, reply };
+        add(`unit help ${w.kind} ${w.n}`, reply, reply ? '' : 'no reply (unit may not exist)');
+    }
+    await mkdir(path.join(captureDir, 'fixtures'), { recursive: true });
+    await writeFile(path.join(captureDir, 'fixtures', 'unit-help.json'), JSON.stringify(out, null, 1));
+    return checks;
+}
+
+// Records the Workshop view (--workshop) of the current own city into capture/fixtures/workshop.json: the per unit and per ship
+// upgrade levels (Damage +5, Armour +5 ...) that change the real stats. Both tabs are asked for; the raw replies are saved.
+export async function workshopScenario(context, settleSeconds) {
+    const checks = [];
+    const add = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
+    const page = (await waitForGame(context, 60)) || (await gamePage(context));
+    await page.evaluate(() => {
+        if (window.__tntHelpWrapped) return;
+        window.__tntHelpWrapped = true;
+        const wrap = (t) => { if (!t || typeof t.parseResponse !== 'function') return; const o = t.parseResponse; t.parseResponse = function (r) { try { window.__tntHelpLast = JSON.parse(JSON.stringify(r)); } catch (e) { window.__tntHelpLast = null; } return o.apply(this, arguments); }; };
+        wrap(ajax.Responder); try { wrap(ikariam.controller.ajaxResponder); } catch (e) { /* none yet */ }
+    }).catch(() => {});
+    const info = await page.evaluate(() => { const id = tnt.get.city.id(); const w = (tnt.data.storage.city[id]?.buildings?.workshop || [])[0]; return { id, position: w ? w.position : null }; }).catch(() => ({}));
+    add('workshop: found in the current city', info.position !== null && info.position !== undefined, JSON.stringify(info));
+    if (info.position === null || info.position === undefined) return checks;
+    const out = {};
+    for (const tab of ['tabUnits', 'tabShips']) {
+        const url = `?view=workshop&cityId=${info.id}&position=${info.position}&activeTab=${tab}`;
+        await page.evaluate((u) => { window.__tntHelpLast = null; ajaxHandlerCall(u); }, url).catch(() => {});
+        let reply = null;
+        for (let i = 0; i < 20 && !reply; i++) { await new Promise((r) => setTimeout(r, 500)); reply = await page.evaluate(() => window.__tntHelpLast).catch(() => null); }
+        out[tab] = { url, reply };
+        add(`workshop reply ${tab}`, reply, reply ? '' : 'no reply');
+    }
+    await mkdir(path.join(captureDir, 'fixtures'), { recursive: true });
+    await writeFile(path.join(captureDir, 'fixtures', 'workshop.json'), JSON.stringify(out, null, 1));
+    return checks;
+}
+
+// Records the research views (--research) into capture/fixtures/research.json: the Research Advisor (default and per area) and the
+// detail page of every research id that may exist (areas 1xxx seafaring, 2xxx economy, 3xxx science, 4xxx military; ids look like
+// 1060, 4030). Pages that do not exist answer with an error text, which is saved too. The help pages are static game rules; the
+// advisor shows the player's own research state (test account only).
+export async function iconsScenario(context, settleSeconds) {
+    // finds the game header's transport-ship icon: elements whose text looks like "233 (233)" plus the background images / imgs around them
+    const checks = [];
+    const add = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
+    const page = (await waitForGame(context, 60)) || (await gamePage(context));
+    const found = await page.evaluate(() => {
+        const out = [];
+        const bg = (el) => { const b = getComputedStyle(el).backgroundImage; return b && b !== 'none' ? b : null; };
+        document.querySelectorAll('body *').forEach((el) => {
+            if (el.children.length) return;
+            if (!/^\s*\d[\d,.]*\s*\(\d[\d,.]*\)\s*$/.test(el.textContent || '')) return;
+            const chain = [];
+            let n = el;
+            for (let i = 0; i < 4 && n && n.parentElement; i++, n = n.parentElement) {
+                const kids = [n, ...n.parentElement.children].map((k) => ({ tag: k.tagName, id: k.id, cls: k.className && k.className.toString(), bg: bg(k), img: k.tagName === 'IMG' ? k.src : null }));
+                chain.push(kids);
+            }
+            out.push({ text: el.textContent.trim(), id: el.id, cls: el.className && el.className.toString(), chain });
+        });
+        return out;
+    }).catch(() => []);
+    add('icons: header elements found', found.length > 0, `${found.length} elements`);
+    await mkdir(path.join(captureDir, 'fixtures'), { recursive: true });
+    await writeFile(path.join(captureDir, 'fixtures', 'icons.json'), JSON.stringify(found, null, 1));
+    return checks;
+}
+
+export async function researchScenario(context, settleSeconds) {
+    const checks = [];
+    const add = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
+    const page = (await waitForGame(context, 60)) || (await gamePage(context));
+    await page.evaluate(() => {
+        if (window.__tntHelpWrapped) return;
+        window.__tntHelpWrapped = true;
+        const wrap = (t) => { if (!t || typeof t.parseResponse !== 'function') return; const o = t.parseResponse; t.parseResponse = function (r) { try { window.__tntHelpLast = JSON.parse(JSON.stringify(r)); } catch (e) { window.__tntHelpLast = null; } return o.apply(this, arguments); }; };
+        wrap(ajax.Responder); try { wrap(ikariam.controller.ajaxResponder); } catch (e) { /* none yet */ }
+    }).catch(() => {});
+    const urls = ['?view=researchAdvisor', '?view=researchAdvisor&oldView=city&researchType=seafaring', '?view=researchAdvisor&oldView=city&researchType=economy',
+        '?view=researchAdvisor&oldView=city&researchType=science', '?view=researchAdvisor&oldView=city&researchType=military'];
+    for (let area = 1; area <= 4; area++) for (let n = 1; n <= 25; n++) { const id = area * 1000 + n * 10; urls.push(`?view=researchDetail&researchId=${id}&helpId=17&subHelpId=${area}`); }
+    const out = {};
+    let got = 0;
+    for (const url of urls) {
+        await page.evaluate((u) => { window.__tntHelpLast = null; ajaxHandlerCall(u); }, url).catch(() => {});
+        let reply = null;
+        for (let i = 0; i < 12 && !reply; i++) { await new Promise((r) => setTimeout(r, 400)); reply = await page.evaluate(() => window.__tntHelpLast).catch(() => null); }
+        out[url] = reply;
+        if (reply) got++;
+    }
+    add('research: pages answered', got > 0, `${got} of ${urls.length}`);
+    await mkdir(path.join(captureDir, 'fixtures'), { recursive: true });
+    await writeFile(path.join(captureDir, 'fixtures', 'research.json'), JSON.stringify(out));
+    return checks;
+}
+
 // Regression: leaving city view for island view must not wipe the stored buildings of the city that was active.
 export async function islandScenario(context, settleSeconds) {
     const checks = [];
@@ -183,6 +304,43 @@ export async function islandScenario(context, settleSeconds) {
         await new Promise((r) => setTimeout(r, Math.max(settleSeconds, 8) * 1000));
         await read(`after ${view} view`);
     }
+    return checks;
+}
+
+// Where does the game keep the town order? Opens the game's Options page, saves its HTML, records the order the game
+// shows its own lists in, and logs every request for `watchSeconds` so a click on "Save order" in the browser is caught.
+export async function townOrderScenario(context, settleSeconds, watchSeconds = 60) {
+    const checks = [];
+    const add = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
+    let page = await gamePage(context);
+    const reqs = [];
+    const onReq = (r) => { if (r.method() === 'POST' || /action=|view=options|Order|sort/i.test(r.url())) reqs.push({ method: r.method(), url: r.url(), body: (r.postData() || '').slice(0, 2000) }); };
+    page.on('request', onReq);
+    const out = { orders: {}, requests: reqs };
+    const base = new URL(page.url());
+    base.search = '?view=options';
+    try { await page.goto(base.href, { waitUntil: 'domcontentloaded' }); } catch { /* reload while navigating */ }
+    await new Promise((r) => setTimeout(r, Math.max(settleSeconds, 8) * 1000));
+    page = (await waitForGame(context, 60)) || page;
+    page.on('request', onReq);
+    out.orders = await page.evaluate(() => {
+        const r = {};
+        try { r.relatedCityData = Object.keys(ikariam.model.relatedCityData).filter((k) => /^city_/.test(k)); } catch (e) { r.relatedCityData = String(e.message); }
+        try { r.dropdown = [...document.querySelectorAll('#js_citySelectContainer .dropbutton, #js_citySelectContainer li, #js_citySelectContainer option')].map((e) => (e.textContent || '').trim()); } catch (e) { r.dropdown = String(e.message); }
+        try { r.headerCities = Object.keys(ikariam.model.relatedCityData); } catch { /* none */ }
+        try { r.selectedCity = ikariam.model.relatedCityData.selectedCity; } catch { /* none */ }
+        r.optionsHtml = (document.querySelector('#mainview') || document.body).innerHTML;
+        return r;
+    }).catch((e) => ({ error: String(e.message) }));
+    add('town order: options page read', out.orders && !out.orders.error && out.orders.optionsHtml, out.orders.error || `${(out.orders.optionsHtml || '').length} chars`);
+    console.log(`Options page is open. Watching requests for ${watchSeconds}s: change the Town Order (Sort by Custom) and press Save order now.`);
+    await new Promise((r) => setTimeout(r, watchSeconds * 1000));
+    const after = await page.evaluate(() => { try { return Object.keys(ikariam.model.relatedCityData).filter((k) => /^city_/.test(k)); } catch (e) { return String(e.message); } }).catch(() => null);
+    out.relatedCityDataAfter = after;
+    await mkdir(path.join(captureDir, 'fixtures'), { recursive: true });
+    await writeFile(path.join(captureDir, 'fixtures', 'townorder.json'), JSON.stringify(out, null, 1));
+    add('town order: requests recorded', true, `${reqs.length} requests, ${JSON.stringify(reqs.filter((q) => q.method === 'POST').map((q) => q.url.slice(-80)))}`);
+    add('town order: saved to capture/fixtures/townorder.json', true, JSON.stringify({ model: out.orders.relatedCityData, dropdown: out.orders.dropdown }));
     return checks;
 }
 
@@ -223,6 +381,11 @@ async function main() {
             const checks = digest(sum);
             if (opts.island) checks.push(...await islandScenario(context, opts.settle));
             if (opts.troops) checks.push(...(await troopsScenario(context, opts.settle)));
+            if (opts.unithelp) checks.push(...(await unitHelpScenario(context, opts.settle)));
+            if (opts.workshop) checks.push(...(await workshopScenario(context, opts.settle)));
+            if (opts.research) checks.push(...(await researchScenario(context, opts.settle)));
+            if (opts.icons) checks.push(...(await iconsScenario(context, opts.settle)));
+            if (opts.townorder) checks.push(...(await townOrderScenario(context, opts.settle, opts.seconds || 60)));
             for (const c of checks) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.detail ? ' (' + c.detail + ')' : ''}`);
             const failed = checks.filter(c => !c.ok).length;
             console.log(failed ? `VERIFY FAILED: ${failed} of ${checks.length} checks` : `VERIFY OK: ${checks.length} checks`);

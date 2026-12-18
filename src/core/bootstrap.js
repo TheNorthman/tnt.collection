@@ -15,9 +15,11 @@ tnt.core.init = function () {
 
             // Settings are available now: apply the saved debug on/off and level (debug.init ran before storage was loaded)
             if (tnt.debug && typeof tnt.debug.applySettings === 'function') tnt.debug.applySettings();
+            // Dev report: live module state (probes are run when the report is copied; dev builds only)
+            tnt.debug?.probe?.('modules', () => tnt.core.modules.list().map(m => `${m.id}: ${m.enabled ? 'on' : 'off'}`).join('\n'));
 
             // Log the initialization
-            tnt.core.debug.log(`TNT Collection v${tnt.version} - Init...`, 1);
+            tnt.core.debug.log(`TNT Collection v${tnt.version} - Init...`, 3);
 
             // We run events.init() first to overwrite the default Ikariam events as early as possible
             tnt.core.events.init();

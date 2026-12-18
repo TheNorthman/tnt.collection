@@ -12,7 +12,7 @@ const baseline = path.join(root, 'test', 'equivalence', 'baseline-v2.1.3.surface
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tnt-equivalence-'));
 
 try {
-  const bundle = build({ mode: 'prod', outDir: tmp, updateCounter: false, quiet: true });
+  const bundle = build({ mode: 'prod', debugLog: true, outDir: tmp, updateCounter: false, quiet: true });
   const code = fs.readFileSync(bundle, 'utf8');
   const cssStart = code.search(/^GM_addStyle\(/m);
   if (cssStart < 0) throw new Error('Built bundle has no GM_addStyle entry');
@@ -20,6 +20,7 @@ try {
   const result = buildSync({
     entryPoints: [path.join(root, 'test', 'equivalence', 'entry.mjs')],
     bundle: true, format: 'iife', target: 'es2020', legalComments: 'none', logLevel: 'warning', write: false,
+    define: { __TNT_DEBUG__: 'true' },
   });
   fs.writeFileSync(inspect, result.outputFiles[0].text + code.slice(cssStart));
   const surface = execFileSync(process.execPath, [path.join(root, 'test', 'equivalence', 'surface.mjs'), inspect], {

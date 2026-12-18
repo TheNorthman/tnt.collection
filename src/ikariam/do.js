@@ -1,4 +1,5 @@
 import { tnt } from '../core/tnt.js';
+import { viewUrl, parseTransportView, buildTransportBody, parseSendReply, replyToken } from './transport.js';
 // do.js: the commands layer (restructure step 7). The only place that makes the game DO something
 // (switch city, ...). Modules call tnt.ikariam.do.*; nothing else may talk to the game's own functions.
 // Each command validates its input, returns true/false (never throws) and says what it did on the bus.
@@ -147,6 +148,86 @@ tnt.core.bus.on('ikariam:ready', () => {
     setTimeout(() => showBuilding(p.cityId, p.position, p.view, 0, true), 600);
 });
 
+
+// ---- sending goods (Transport) ----
+// Give a reply to the game's own response handler, as if the game had asked for it. Returns true when it was handed over.
+function feedGame(text) {
+    try {
+        const responder = (ikariam.controller && ikariam.controller.ajaxResponder) || ikariam.getClass(ajax.Responder);
+        responder.parseResponse(text);
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+// Read-only: the transport view of one route (journey time, free ships, hidden form fields). Never changes anything in the game.
+// Our own requests get a fresh token in their reply that the game never sees; the next order must use it (WRONG_REQUEST_ID otherwise).
+// Used only while the game's own token has not moved on since (any later game request carries a newer one).
+let ownToken = null; // { token, seenModel }
+const modelToken = () => (typeof ikariam !== 'undefined' ? ikariam.model?.actionRequest : null) ?? null;
+function currentToken() { return ownToken && ownToken.seenModel === modelToken() ? ownToken.token : modelToken(); }
+function keepToken(text) {
+    const t = replyToken(text); if (!t) return;
+    // Hand the newest token to the game too, or its next own request (switching town) is refused with WRONG_REQUEST_ID.
+    try { if (typeof ikariam !== 'undefined' && ikariam.model) { ikariam.model.actionRequest = t; if (ikariam.model.actionRequest === t) { ownToken = null; return; } } } catch (e) { /* fall back to remembering it */ }
+    ownToken = { token: t, seenModel: modelToken() };
+}
+async function prepareTransport(srcId, dstId) {
+    const token = currentToken();
+    const res = await fetch(viewUrl({ srcId, dstId, token }), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+    const rtext = await res.text();
+    keepToken(rtext);
+    const info = parseTransportView(rtext);
+    if (!info) throw new Error('transport view not readable');
+    return info;
+}
+// After the game handled our send it shows the Trading Port view; close it by clicking the game's own close control
+// (best effort: the game has no documented function for it, so look for a visible control named "close" in the building view).
+function closePortView() {
+    try {
+        const root = document.querySelector('#mainview, #js_mainview, #container') || document;
+        const cands = [...root.querySelectorAll('a, span, div, button, img')].filter(el => {
+            const tag = `${el.id} ${typeof el.className === 'string' ? el.className : ''} ${el.getAttribute('title') || ''} ${el.getAttribute('onclick') || ''}`;
+            return /close/i.test(tag) && !/closePopup|accloading/i.test(tag) && el.offsetParent !== null;
+        });
+        tnt.core.debug?.log?.(`[TNT] shipping: close candidates: ${cands.slice(0, 5).map(e => e.outerHTML.slice(0, 160)).join(' | ') || 'none'}`, 2);
+        if (cands[0]) { cands[0].click(); return true; }
+    } catch (e) { /* the view just stays open */ }
+    return false;
+}
+// The real order. Unless dryRun === false nothing is sent: the body that WOULD be sent is returned instead.
+async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, dryRun = true }) {
+    const s = Number(srcId), d = Number(dstId), n = Number(ships);
+    const fr = freighters === undefined ? undefined : Number(freighters);
+    if (!Number.isInteger(s) || s <= 0 || !Number.isInteger(d) || d <= 0 || s === d || !Number.isInteger(n) || n < 0 || (fr !== undefined && (!Number.isInteger(fr) || fr < 0)) || n + (fr || 0) <= 0) {
+        issue('rejected', { command: 'transport.send', reason: 'invalid-input' });
+        return { ok: false, text: 'invalid order' };
+    }
+    const token = currentToken();
+    const body = buildTransportBody({ srcId: s, dstId: d, cargo, ships: n, freighters: fr, token, fields });
+    if (dryRun !== false) { issue('issued', { command: 'transport.send', srcId: s, dstId: d, ships: n, dryRun: true }); return { ok: true, dryRun: true, text: 'dry run, nothing sent', body }; }
+    try {
+        const res = await fetch('/index.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, body });
+        const text = await res.text();
+        keepToken(text);
+        const result = parseSendReply(text);
+        if (result.ok) {
+            // The reply holds the port view and the new header numbers. When the sending town is the one on screen, the game
+            // handles it exactly as after its own Send button (the port redraws and the ship is loaded in the animation); our
+            // observer sees it through the parseResponse hook. For any other town only our own data is updated.
+            const onScreen = (tnt.ikariam.observer?.snapshot().cityId ?? null) === s;
+            // Never observe the reply of another town: its header numbers belong to the town on screen and would be stored under the sender.
+            if (onScreen) { if (feedGame(text)) setTimeout(closePortView, 600); else { try { tnt.ikariam.observer.observe(text); } catch (e) { /* our own data catches up at the next reply */ } } }
+            result.onScreen = onScreen;
+        }
+        issue(result.ok ? 'issued' : 'failed', { command: 'transport.send', srcId: s, dstId: d, ships: n });
+        return result;
+    } catch (e) {
+        issue('failed', { command: 'transport.send', srcId: s, dstId: d, ships: n });
+        return { ok: false, text: 'request failed' };
+    }
+}
+
 tnt.ikariam = tnt.ikariam || {};
 // Open (or refresh) one of the game's own floating windows with our HTML (the way IkaTweaks does).
 // `id` becomes the window id (#<id>_c); `html` is the mainview content. Returns true when it was shown.
@@ -170,6 +251,7 @@ function skinGameControls() {
 }
 
 tnt.ikariam.do = {
+    transport: { prepare: prepareTransport, send: sendTransport },
     window: {
         // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
         // Ask the game to resize its windows to their content (call after folding sections or switching tabs).

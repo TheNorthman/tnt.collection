@@ -29,7 +29,7 @@ tnt.dataCollector = {
             const same = old && old.level === m.level;
             const maxes = [m.maxWorkers, same ? old.maxWorkers : null].filter(Number.isFinite);
             const towns = { ...(same ? old.towns : null) };
-            if (m.cityId && Number.isFinite(m.workers)) towns[m.cityId] = { workers: m.workers, seenAt: Date.now() };
+            if (m.cityId && Number.isFinite(m.workers)) towns[m.cityId] = { workers: m.workers, income: Number.isFinite(m.income) ? m.income : (same ? old.towns?.[m.cityId]?.income ?? null : null), seenAt: Date.now() };
             return { ...m, maxWorkers: maxes.length ? Math.max(...maxes) : null, towns, seenAt: Date.now() };
         };
         const mines = isl.mine ? { ...(prev.mines || {}), [isl.mine.kind]: mergeMine(isl.mine) } : prev.mines;
@@ -40,6 +40,15 @@ tnt.dataCollector = {
     },
 
     // Island record of a stored own city (its coordinates are "[x:y]"), or null.
+    // Net gold per hour of one town: from its Town Hall view, else the mine screen's town income; null = not seen yet
+    cityNetGold(cityId) {
+        const c = tnt.data.storage.city?.[cityId];
+        if (Number.isFinite(c?.townHall?.netGold)) return c.townHall.netGold;
+        const isl = this.islandOfCity(cityId);
+        const seen = ['wood', 'tradegood'].map(k => isl?.mines?.[k]?.towns?.[cityId]).filter(t => t && Number.isFinite(t.income)).sort((a, b) => b.seenAt - a.seenAt)[0];
+        return seen ? seen.income : null;
+    },
+
     islandOfCity(cityId) {
         const m = /(\d+)\s*:\s*(\d+)/.exec(tnt.data.storage.city?.[cityId]?.cityIslandCoords || '');
         return m ? (tnt.data.storage.island?.[`${m[1]}:${m[2]}`] ?? null) : null;
@@ -85,6 +94,7 @@ tnt.dataCollector = {
         // Per unit type counts ({ s303: 4, ... }, from the same reply); an older stored record or an unseen city stays as it was.
         const army = garrison?.army ?? null;
         const fleet = garrison?.fleet ?? null;
+        const townHall = tnt.ikariam.get.city.townHall(currentCityId);
 
         // Step 5a: resources, production and the name come from the Ikariam module's getters (verified equal to the old
         // live reads in a real game). Each value falls back to the old read when the getter has nothing (null).
@@ -115,6 +125,8 @@ tnt.dataCollector = {
             marble: pick(res?.marble, () => tnt.get.city.resources.marble()),
             crystal: pick(res?.crystal, () => tnt.get.city.resources.crystal()),
             sulfur: pick(res?.sulfur, () => tnt.get.city.resources.sulfur()),
+            // Town Hall figures (net gold, growth, satisfaction, ...) from the Town Hall view; stays until that view is seen again
+            townHall: townHall ? (({ observedAt, stale, ...th }) => ({ ...th, seenAt: observedAt }))(townHall) : (prev.townHall ?? undefined),
             hasConstruction: false,
             // City level = Town Hall level. The old read of the page's level label was empty in a real game.
             cityLvl: pick(fresh(tnt.ikariam.get.city.buildings(currentCityId))?.byType?.townHall?.[0]?.level, () => (prev.cityLvl ? prev.cityLvl : tnt.get.city.level())),
@@ -297,6 +309,7 @@ tnt.dataCollector = {
             marble: 0,
             crystal: 0,
             sulfur: 0,
+            netGold: null,
             militaryUnits: null,
             navy: null,
             army: {},
@@ -311,6 +324,8 @@ tnt.dataCollector = {
             total.marble += cityData.marble || 0;
             total.crystal += cityData.crystal || 0;
             total.sulfur += cityData.sulfur || 0;
+            const ng = tnt.dataCollector.cityNetGold(cityID);
+            if (ng !== null) total.netGold = (total.netGold || 0) + ng;
             if (cityData.militaryUnits !== null && cityData.militaryUnits !== undefined) {
                 if (total.militaryUnits === null) total.militaryUnits = 0;
                 total.militaryUnits += cityData.militaryUnits;
@@ -418,10 +433,12 @@ tnt.dataCollector = {
                 list[cityID] = value.producedTradegood;
             }
         });
-        var order = { 2: 0, 1: 1, 3: 2, 4: 3 };
-        const byTradegood = Object.keys(list).sort((a, b) => order[list[a]] - order[list[b]]);
-        // The user's own city order (cityOrder module) wins when it is switched on
-        return tnt.cityOrder ? tnt.cityOrder.sortIds(byTradegood) : byTradegood;
+        // The game's own town order (Options > Town Order, also Sort by Custom): the game lists the own towns in that
+        // order in its header data, so the same order is used here. Towns the game does not list (yet) go last.
+        const gameOrder = tnt.ikariam?.get?.city?.order?.() || [];
+        const known = Object.keys(list);
+        const first = gameOrder.filter(id => known.includes(id));
+        return first.concat(known.filter(id => !first.includes(id)));
     },
 
     checkMinMax(city, resource) {
@@ -446,7 +463,7 @@ tnt.dataCollector = {
             case 4: return '<img class="tnt_resource_icon" src="/cdn/all/both/resources/icon_sulfur.png">';
             case 'population': return '<img class="tnt_resource_icon tnt_icon_po" src="//gf3.geo.gfsrv.net/cdn2f/6d077d68d9ae22f9095515f282a112.png" style="width: 10px !important;">';
             case 'citizens': return '<img class="tnt_resource_icon" src="/cdn/all/both/resources/icon_population.png">';
-            case 'militaryUnits': return '<img class="tnt_resource_icon" src="/cdn/all/both/layout/advisors/general.png" style="height:15px;width:auto;">';
+            case 'militaryUnits': return '<span class="tnt_units_icon"></span>';
             case 'navy': return '<img class="tnt_resource_icon" src="/cdn/all/both/img/city/shipyard_l.png" style="height:15px;width:auto;">';
             default: return '';
         }

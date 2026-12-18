@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TNT resource shipping dialog mockup</title>
+<meta name="claude:search" content="Clickable mockup of the dialog that opens when a resource cell is dragged onto another city's cell of the same resource in an Ikariam userscript. Many ways to choose the amount (ships, fill target, even out, target level, keep in source, cover hours, everything free, quick buttons, rounding helper) and reserve options, each switchable on or off, with live before and after preview of both towns, trip time and warnings.">
+<style>
+:root{--ink:#000;--mute:#6b5d3c;--red:#b3261e;--green:#2f7d32;--amber:#a86a00;--blue:#1f5f99;--paper:rgba(250,235,190,.97);--line:#b9a36a;--band:rgba(120,90,30,.14)}
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.35 Arial,Helvetica,sans-serif;background:#7aa5b8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Crect width='40' height='40' fill='%2378a3b6'/%3E%3Cpath d='M0 20q10-8 20 0t20 0' stroke='%2395bccd' fill='none'/%3E%3C/svg%3E");color:#222}
+header{position:sticky;top:0;z-index:5;background:#2b2418;color:#f3e6bd;padding:10px 16px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+header h1{font-size:15px;margin:0}
+header button,header select{font:inherit;padding:4px 10px;border:1px solid #8a7a4a;background:#3b3220;color:#f3e6bd;border-radius:4px;cursor:pointer}
+.small{font-size:10.5px}.m{color:var(--mute)}.red{color:var(--red)}.green{color:var(--green)}.amber{color:var(--amber)}
+.wrap{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:18px;max-width:1250px;margin:auto;padding:16px}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+.panel{background:rgba(255,255,255,.93);border-radius:6px;padding:12px 14px;margin-bottom:14px}
+.panel h2{margin:0 0 6px;font-size:14px}.panel h3{margin:10px 0 3px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.panel label.opt{display:flex;gap:7px;align-items:flex-start;padding:3px 0;cursor:pointer}
+.panel label.opt span.d{display:block;color:var(--mute);font-size:11px}
+.panel textarea{width:100%;height:150px;font:11.5px/1.35 monospace}
+.panel button{font:inherit;padding:4px 10px;border:1px solid var(--line);background:#f3e6bd;border-radius:4px;cursor:pointer}
+/* demo table */
+table.res{border-collapse:collapse;width:100%;background:var(--paper);border:1px solid var(--line)}
+table.res th,table.res td{padding:5px 8px;border:1px solid var(--line);text-align:right;white-space:nowrap}
+table.res th:first-child,table.res td:first-child{text-align:left;font-weight:bold}
+table.res td.cell{cursor:grab;user-select:none}
+table.res td.cell:hover{background:rgba(120,90,30,.15)}
+td.cell.dragging{opacity:.4}td.cell.ok{outline:2px solid var(--green);outline-offset:-2px;background:rgba(47,125,50,.15)}td.cell.no{outline:2px solid var(--red);outline-offset:-2px;opacity:.55}
+td.cell .full{color:var(--red);font-weight:bold}
+.ico{height:15px;width:15px;vertical-align:-3px;margin-right:3px;border-radius:3px}
+.fb{display:inline-block;width:15px;height:15px;border-radius:3px;vertical-align:-3px;margin-right:3px;color:#fff;font:bold 10px/15px Arial;text-align:center}
+.status{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0;color:#fff;text-shadow:0 1px 2px #000;font-weight:bold}
+.status button{font:inherit;padding:2px 8px;border-radius:4px;border:1px solid #fff;background:rgba(0,0,0,.35);color:#fff;cursor:pointer}
+/* overlay + dialog (Layout B) */
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:20px;z-index:20}
+#ov.on{display:flex}
+.dlg{background:var(--paper);border:1px solid var(--line);border-radius:4px;box-shadow:0 6px 24px rgba(0,0,0,.5);width:660px;max-width:100%;color:#000}
+.hd{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--band);border-bottom:1px solid var(--line)}
+.hd .ti{font-weight:bold;font-size:14px}.hd .big{margin-left:auto;font-size:16px;font-weight:bold;white-space:nowrap}
+.hd .x{margin-left:10px;cursor:pointer;color:var(--mute);font-size:16px}
+.bd{padding:8px 10px;display:flex;flex-direction:column;gap:8px}
+.sec{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);border-top:1px dotted var(--line);padding-top:5px}
+.towns{display:grid;grid-template-columns:1fr 26px 1fr;gap:6px;align-items:stretch}
+.town{border:1px solid var(--line);border-radius:3px;padding:5px 7px;background:rgba(255,255,255,.3)}
+.town .n{font-weight:bold;display:flex;justify-content:space-between;gap:6px}
+.arrow{display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--mute)}
+.pb{position:relative;height:16px;border-radius:3px;background:rgba(0,0,0,.14);border:1px solid rgba(0,0,0,.35);overflow:hidden;margin:4px 0 2px}
+.pb>.f{position:absolute;inset:0 auto 0 0;background:var(--green)}
+.pb>.g{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(45deg,rgba(31,95,153,.85),rgba(31,95,153,.85) 4px,rgba(31,95,153,.6) 4px,rgba(31,95,153,.6) 8px)}
+.pb>.r{position:absolute;top:0;bottom:0;width:2px;background:#000}
+.pb.warn>.f{background:var(--amber)}.pb.bad>.f{background:var(--red)}
+.pb>em{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 5px;font-style:normal;font-size:10.5px;font-weight:bold;text-shadow:0 0 2px #fff,0 0 2px #fff}
+.rowf{display:flex;justify-content:space-between;gap:8px;font-size:11.5px}
+.tabs{display:flex;gap:2px;margin-bottom:-9px;position:relative;z-index:1;padding-left:6px}
+.tab{padding:6px 18px 5px;border:1px solid var(--line);border-bottom:none;border-radius:7px 7px 0 0;background:rgba(120,90,30,.22);cursor:pointer;white-space:nowrap;color:var(--mute);font-weight:bold;position:relative;top:1px}
+.tab:hover{background:rgba(120,90,30,.32)}
+.tab.on{background:#fbf3d4;color:#000;top:1px;padding-top:8px;border-bottom:1px solid #fbf3d4;box-shadow:0 -2px 0 #2f7d32 inset}
+.mode{border:1px solid var(--line);border-radius:0 3px 3px 3px;padding:9px 10px;background:#fbf3d4;min-height:62px;position:relative}
+.mode .why{color:var(--mute);font-size:11px;margin-bottom:5px}
+.ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ctl button,.btn{font:inherit;padding:3px 10px;border:1px solid var(--line);background:#f3e6bd;border-radius:4px;cursor:pointer}
+.ctl button.on{background:#2b2418;color:#f3e6bd}
+.ctl input[type=number]{width:84px;font:inherit;padding:2px 4px}
+.ctl input[type=range]{flex:1;min-width:160px}
+.step{width:26px;padding:3px 0!important;font-weight:bold}
+.chip{display:inline-flex;gap:4px;align-items:baseline;padding:1px 7px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.35);white-space:nowrap}
+.chip i{font-style:normal;font-size:10px;color:var(--mute)}
+.chip.bad{border-color:var(--red);background:rgba(179,38,30,.1)}.chip.good{border-color:var(--green);background:rgba(47,125,50,.1)}.chip.est{border-style:dashed}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.warn{padding:3px 8px;border-radius:3px;border:1px solid;font-size:11.5px}
+.warn.bad{border-color:var(--red);background:rgba(179,38,30,.1);color:var(--red)}
+.warn.amb{border-color:var(--amber);background:rgba(168,106,0,.1);color:var(--amber)}
+.warn.inf{border-color:var(--blue);background:rgba(31,95,153,.08);color:var(--blue)}
+.resv{display:grid;grid-template-columns:auto 1fr auto;gap:3px 10px;align-items:center}
+.resv .v{text-align:right;font-weight:bold}.resv .bind{background:rgba(168,106,0,.15);border-radius:3px;padding:0 4px}
+.resv input[type=number]{width:70px;font:inherit;padding:1px 3px}
+.ft{display:flex;gap:8px;padding:8px 10px;border-top:1px solid var(--line);align-items:center;flex-wrap:wrap}
+.ft .sp{flex:1}
+.btn.pri{background:#2f7d32;color:#fff;border-color:#1f5a22;font-weight:bold}.btn.pri[disabled]{opacity:.45;cursor:not-allowed}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#2b2418;color:#f3e6bd;padding:8px 14px;border-radius:6px;display:none;z-index:30}
+</style></head><body>
+<header><h1>TNT shipping dialog mockup</h1>
+<span class="small" style="opacity:.85">Sample numbers only. Drag a cell onto another town's cell of the same resource, or use the buttons. Nothing is sent for real.</span>
+<span style="margin-left:auto"></span><button id="reset">Reset sample data</button></header>
+<div class="wrap">
+<aside>
+ <div class="panel"><h2>1 · Amount modes: keep what you like</h2>
+  <div class="small m">Untick the ones you do not want. The dialog only shows ticked modes.</div>
+  <div id="optModes"></div>
+  <h3>Rounding (always whole ships)</h3><div id="optRound"></div>
+ </div>
+ <div class="panel"><h2>2 · Reserve options</h2>
+  <div class="small m">Reserve = what stays in the source town. Ticked ones show in the dialog; the kept ones later move to the options page.</div>
+  <div id="optReserve"></div>
+ </div>
+ <div class="panel"><h2>3 · Dialog extras</h2><div id="optExtra"></div></div>
+ <div class="panel"><h2>Your picks</h2><button id="copyPicks">Update list</button>
+  <textarea id="picks" readonly style="margin-top:6px"></textarea>
+  <div class="small m">Copy this text into the chat when you are done choosing.</div></div>
+</aside>
+<main>
+ <div class="status" id="status"></div>
+ <table class="res" id="tbl"></table>
+ <div class="panel" style="margin-top:12px"><h2>Try it</h2>
+  <div class="ctl">
+   <span>Resource</span><select id="selRes"></select>
+   <span>From</span><select id="selSrc"></select><span>to</span><select id="selDst"></select>
+   <button id="openBtn" class="btn">Open dialog</button><button id="demoBtn" class="btn" style="background:#2f7d32;color:#fff">▶ Watch demo</button></div>
+  <div class="small m" style="margin-top:6px">Drag and drop works on the table above (green outline = same resource, red = not allowed). Hold Shift when dropping to skip the dialog and repeat the last amount (needs "Shift-drop" ticked).</div>
+ </div>
+</main></div>
+<div id="ov"></div><div id="toast"></div>
+<script>
+(()=>{
+'use strict';
+const CAP=500; // goods per trading ship (assumed)
+const IMG='https://s32-dk.ikariam.gameforge.com/cdn/all/both/resources/';
+const RES={wood:{n:'Wood',img:'icon_wood.png',c:'#8a5a2b'},wine:{n:'Wine',img:'icon_wine.png',c:'#8e2a52'},marble:{n:'Marble',img:'icon_marble.png',c:'#8d8d8d'},glass:{n:'Crystal',img:'icon_glass.png',c:'#3d8fb3'},sulfur:{n:'Sulphur',img:'icon_sulfur.png',c:'#b9a21a'}};
+const RK=Object.keys(RES);
+function ico(k){const r=RES[k];return `<img class="ico" src="${IMG}${r.img}" alt="" onerror="this.outerHTML='<span class=\\'fb\\' style=\\'background:${r.c}\\'>${r.n[0]}</span>'">`}
+function ship(){return `<img class="ico" style="width:auto" src="https://s32-dk.ikariam.gameforge.com/cdn/all/both/minimized/merchantNavy.png" alt="" onerror="this.outerHTML='⛵'">`}
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const fmtT=m=>{m=Math.round(m);return m>=60?Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m':m+' min'};
+const fmtH=h=>h>=48?(h/24).toFixed(1)+' d':h.toFixed(1)+' h';
+
+function baseData(){return {
+ shipsTotal:30,shipsFree:18,
+ cities:[
+  {n:'Bangkok',safe:1800,building:true,queue:{wood:12400,marble:6200},r:{wood:{s:41200,c:58000,p:1850,u:640},wine:{s:9300,c:58000,p:0,u:310},marble:{s:23800,c:58000,p:990,u:410},glass:{s:5100,c:58000,p:0,u:90},sulfur:{s:14600,c:58000,p:420,u:260}}},
+  {n:'Chonburi',safe:1500,building:false,queue:{},r:{wood:{s:8400,c:42000,p:620,u:540},wine:{s:1900,c:42000,p:760,u:480},marble:{s:3100,c:42000,p:0,u:300},glass:{s:2200,c:42000,p:0,u:70},sulfur:{s:900,c:42000,p:0,u:150}}},
+  {n:'Bang Saen',safe:1200,building:false,queue:{wood:5400},r:{wood:{s:19900,c:34000,p:410,u:380},wine:{s:30500,c:34000,p:1100,u:350},marble:{s:30100,c:34000,p:700,u:200},glass:{s:11000,c:34000,p:640,u:40},sulfur:{s:4100,c:34000,p:0,u:120}}},
+  {n:'Chiang Mai',safe:900,building:false,queue:{},r:{wood:{s:33500,c:34000,p:900,u:300},wine:{s:700,c:34000,p:0,u:330},marble:{s:12200,c:34000,p:0,u:150},glass:{s:600,c:34000,p:0,u:35},sulfur:{s:7700,c:34000,p:380,u:90}}}
+ ],
+ dist:[[0,24,36,48],[24,0,18,30],[36,18,0,12],[48,30,12,0]]
+}}
+let D=baseData();
+
+/* ---------- options (what is visible) ---------- */
+const MODES=[
+ ['ships','Ships','Stepper and slider for the ship count; goods shown live.'],
+ ['fill','Fill target','Enough ships to fill the target warehouse.'],
+ ['even','Even out','Move goods until both towns hold the same share of their warehouse.'],
+ ['level','Target level','Type the number or percent the target should reach.'],
+ ['keep','Keep in source','Type what the source keeps, send the rest.'],
+ ['hours','Cover X hours','Target lasts X hours at its own use (wine especially).'],
+ ['all','Everything free','All free ships, or every ship the spare goods fill.'],
+ ['quick','Quick buttons','25 %, 50 %, 75 %, Max and the last amount for this pair.'],
+ ['round','Rounding helper','Shows wanted vs sent goods and the leftover on the last ship; round up, down or nearest.']
+];
+const RESV=[
+ ['fixed','Fixed number','A number of goods that stays in the source, per resource.'],
+ ['pct','Percent of warehouse','Keep e.g. 10 % of the source warehouse.'],
+ ['hours','Hours of own use','Keep what the source town uses in X hours (wine, building needs).'],
+ ['queue','Queued upgrades','Keep the cost of upgrades queued in that town (sample numbers).'],
+ ['safe','Safe amount (can not be looted)','Keep at least the amount the warehouse protects. Assumed values.'],
+ ['nobuild','Never send from a town that is building','Blocks or warns when the source is mid-construction.'],
+ ['nowine','Never send wine below 1 h of own use','Stops wine shipments that would leave the source dry.']
+];
+const EXTRA=[
+ ['preview','Live preview of both towns after the trip',1],
+ ['warn','Warnings (target full, source low, no ships, loot risk)',1],
+ ['remember','Remember last mode per resource',1],
+ ['another','"Send another" button (keeps dialog open)',1],
+ ['shift','Shift-drop skips dialog and repeats last amount',1],
+ ['trip','Trip time and arrival clock',1],
+ ['sum','Add reserves together instead of taking the biggest',0]
+];
+const S={modes:{ships:1,fill:1,even:0,level:0,keep:1,hours:0,all:1,quick:1,round:1},resv:{fixed:1,pct:1,hours:1,queue:1,safe:1,nobuild:0,nowine:1},extra:{},rounding:'nearest'};
+EXTRA.forEach(e=>S.extra[e[0]]=e[2]);
+// per dialog values
+const P={ships:5,levelV:30000,levelU:'units',keepV:5000,hoursV:24,quickPct:50,fixedV:2000,fixedOn:true,pctV:10,rhoursV:6,roundMode:'nearest'};
+const RESVON={fixed:true,pct:false,hours:true,queue:true,safe:false,nobuild:true,nowine:true};
+const LAST={};      // key res|src|dst -> {mode,ships}
+const LASTMODE={};  // res -> mode
+let cur={res:'wood',src:0,dst:1,mode:'ships'};
+
+function checkRow(id,lab,desc,on,grp,key){return `<label class="opt"><input type="checkbox" data-g="${grp}" data-k="${key}" ${on?'checked':''}><span><b>${lab}</b>${desc?`<span class="d">${desc}</span>`:''}</span></label>`}
+function buildOptions(){
+ optModes.innerHTML=MODES.map(m=>checkRow(0,m[1],m[2],S.modes[m[0]],'modes',m[0])).join('');
+ optReserve.innerHTML=RESV.map(m=>checkRow(0,m[1],m[2],S.resv[m[0]],'resv',m[0])).join('');
+ optExtra.innerHTML=EXTRA.map(m=>checkRow(0,m[1],'',S.extra[m[0]],'extra',m[0])).join('');
+ optRound.innerHTML=['nearest','up','down'].map(r=>`<label class="opt"><input type="radio" name="rnd" value="${r}" ${S.rounding===r?'checked':''}><span><b>${{nearest:'Round to nearest ship',up:'Round up (send a bit more)',down:'Round down (never more than asked)'}[r]}</b></span></label>`).join('')+'<div class="small m">Default rounding. With the helper ticked you can change it inside the dialog.</div>';
+}
+document.addEventListener('change',e=>{
+ const t=e.target;
+ if(t.dataset&&t.dataset.g){S[t.dataset.g][t.dataset.k]=t.checked?1:0;if(t.dataset.g==='modes'&&!S.modes[cur.mode])cur.mode=firstMode();if(ov.classList.contains('on'))openDlg(true);picks()}
+ else if(t.name==='rnd'){S.rounding=t.value;P.roundMode=t.value;if(ov.classList.contains('on'))update();picks()}
+});
+const firstMode=()=>MODES.map(m=>m[0]).find(k=>S.modes[k]&&k!=='round')||'ships';
+function picks(){
+ const kept=MODES.filter(m=>S.modes[m[0]]).map(m=>m[1]);
+ const dropped=MODES.filter(m=>!S.modes[m[0]]).map(m=>m[1]);
+ const rk=RESV.filter(m=>S.resv[m[0]]).map(m=>m[1]);
+ const rd=RESV.filter(m=>!S.resv[m[0]]).map(m=>m[1]);
+ const ek=EXTRA.filter(m=>S.extra[m[0]]).map(m=>m[1]);
+ const ed=EXTRA.filter(m=>!S.extra[m[0]]).map(m=>m[1]);
+ document.getElementById('picks').value=`KEEP modes: ${kept.join(', ')||'-'}\nDROP modes: ${dropped.join(', ')||'-'}\nDefault rounding: ${S.rounding}\n\nKEEP reserve: ${rk.join(', ')||'-'}\nDROP reserve: ${rd.join(', ')||'-'}\n\nKEEP extras: ${ek.join('; ')||'-'}\nDROP extras: ${ed.join('; ')||'-'}`;
+}
+
+/* ---------- demo table ---------- */
+function drawTable(){
+ let h=`<tr><th>Town</th>${RK.map(k=>`<th>${ico(k)}${RES[k].n}</th>`).join('')}</tr>`;
+ D.cities.forEach((c,i)=>{h+=`<tr><td>${c.n}${c.building?' <span class="small m">(building)</span>':''}</td>${RK.map(k=>{const r=c.r[k],full=r.s>=r.c*0.97;return `<td class="cell" draggable="true" data-i="${i}" data-k="${k}">${full?'<span class="full">'+fmt(r.s)+'</span>':fmt(r.s)}<div class="small m">${fmt(r.c)} max</div></td>`}).join('')}</tr>`});
+ tbl.innerHTML=h;
+ document.getElementById("status").innerHTML=`<span>${ship()}Free ships: ${D.shipsFree} / ${D.shipsTotal}</span><span>Ship load: ${CAP} goods</span>`;
+}
+let drag=null;
+tbl.addEventListener('dragstart',e=>{const td=e.target.closest('td.cell');if(!td)return;drag={i:+td.dataset.i,k:td.dataset.k};td.classList.add('dragging');e.dataTransfer.setData('text/plain','x');e.dataTransfer.effectAllowed='move'});
+tbl.addEventListener('dragend',()=>{drag=null;tbl.querySelectorAll('.cell').forEach(c=>c.classList.remove('dragging','ok','no'))});
+tbl.addEventListener('dragover',e=>{const td=e.target.closest('td.cell');if(!td||!drag)return;tbl.querySelectorAll('.cell.ok,.cell.no').forEach(c=>c.classList.remove('ok','no'));const ok=td.dataset.k===drag.k&&+td.dataset.i!==drag.i;td.classList.add(ok?'ok':'no');if(ok)e.preventDefault()});
+tbl.addEventListener('drop',e=>{e.preventDefault();const td=e.target.closest('td.cell');if(!td||!drag)return;if(td.dataset.k!==drag.k||+td.dataset.i===drag.i){drag=null;return}
+ const c={res:drag.k,src:drag.i,dst:+td.dataset.i,mode:LASTMODE[drag.k]&&S.extra.remember&&S.modes[LASTMODE[drag.k]]?LASTMODE[drag.k]:firstMode()};
+ drag=null;tbl.querySelectorAll('.cell').forEach(x=>x.classList.remove('dragging','ok','no'));
+ const key=c.res+'|'+c.src+'|'+c.dst;
+ if(e.shiftKey&&S.extra.shift){if(LAST[key]){cur=c;doSend(LAST[key].ships,true);return}toast('Shift-drop: no earlier amount for this pair yet, opening the dialog.')}
+ cur=c;openDlg();
+});
+
+/* ---------- maths ---------- */
+function calc(){
+ const so=D.cities[cur.src],ta=D.cities[cur.dst],k=cur.res,a=so.r[k],b=ta.r[k];
+ // reserves
+ const items=[];
+ if(S.resv.fixed&&RESVON.fixed)items.push({k:'fixed',lab:'Fixed number',v:P.fixedV});
+ if(S.resv.pct&&RESVON.pct)items.push({k:'pct',lab:'% of warehouse',v:a.c*P.pctV/100});
+ if(S.resv.hours&&RESVON.hours)items.push({k:'hours',lab:'Hours of own use',v:a.u*P.rhoursV});
+ if(S.resv.queue&&RESVON.queue)items.push({k:'queue',lab:'Queued upgrades',v:so.queue[k]||0});
+ if(S.resv.safe&&RESVON.safe)items.push({k:'safe',lab:'Safe amount',v:so.safe});
+ let reserve=0,bindK=null;
+ if(S.extra.sum)reserve=items.reduce((s,x)=>s+x.v,0);else items.forEach(x=>{if(x.v>reserve){reserve=x.v;bindK=x.k}});
+ reserve=Math.min(reserve,a.s);
+ const avail=Math.max(0,a.s-reserve);
+ const maxByGoods=Math.floor(avail/CAP),maxShips=Math.min(D.shipsFree,maxByGoods);
+ const space=Math.max(0,b.c-b.s);
+ // wanted goods by mode
+ let want=0,desc='';
+ const m=cur.mode;
+ if(m==='ships'){want=P.ships*CAP;desc='You picked the ship count.'}
+ else if(m==='fill'){want=space;desc=`Target has ${fmt(space)} free space.`}
+ else if(m==='even'){want=Math.max(0,(a.s*b.c-b.s*a.c)/(a.c+b.c));desc=`Both end at about ${((a.s-want)/a.c*100).toFixed(0)} % / ${((b.s+want)/b.c*100).toFixed(0)} % full.`}
+ else if(m==='level'){const lvl=P.levelU==='pct'?b.c*P.levelV/100:P.levelV;want=Math.max(0,lvl-b.s);desc=`Target should reach ${fmt(lvl)} (${(lvl/b.c*100).toFixed(0)} %).`}
+ else if(m==='keep'){want=Math.max(0,a.s-P.keepV);desc=`Source keeps ${fmt(P.keepV)}.`}
+ else if(m==='hours'){want=Math.max(0,P.hoursV*b.u-b.s);desc=`Target uses ${fmt(b.u)}/h: ${P.hoursV} h needs ${fmt(P.hoursV*b.u)}, it holds ${fmt(b.s)} (${fmtH(b.s/b.u)}).`}
+ else if(m==='all'){want=maxShips*CAP;desc=D.shipsFree<=maxByGoods?'Limited by free ships.':'Limited by goods in the source after reserve.'}
+ else if(m==='quick'){want=P.quickPct==='last'?((LAST[k+'|'+cur.src+'|'+cur.dst]||{ships:0}).ships*CAP):maxShips*CAP*P.quickPct/100;desc=P.quickPct==='last'?'Last amount sent on this route.':`${P.quickPct} % of the most you can send now.`}
+ // rounding
+ const rm=S.modes.round?P.roundMode:S.rounding;
+ const q=want/CAP;let n=rm==='up'?Math.ceil(q-1e-9):rm==='down'?Math.floor(q+1e-9):Math.round(q);
+ if(m==='ships')n=P.ships;
+ let cappedBy=null;
+ if(n>maxShips){cappedBy=D.shipsFree<maxByGoods?'free ships':'reserve / stock';n=maxShips}
+ n=Math.max(0,n);
+ const goods=n*CAP;
+ return {so,ta,k,a,b,items,reserve,bindK,avail,maxByGoods,maxShips,space,want,desc,n,goods,cappedBy,rm,q};
+}
+
+/* ---------- dialog ---------- */
+function bar(s,c,after,cls,reserve){
+ const p=v=>Math.max(0,Math.min(100,v/c*100));
+ const lo=Math.min(s,after),hi=Math.max(s,after);
+ return `<div class="pb ${cls||''}"><span class="f" style="width:${p(after<s?after:s)}%"></span>${after>s?`<span class="g" style="left:${p(s)}%;width:${p(after)-p(s)}%"></span>`:''}${reserve!=null?`<span class="r" style="left:${p(reserve)}%" title="reserve"></span>`:''}<em><span>${fmt(after)}</span><span>${(after/c*100).toFixed(0)} %</span></em></div>`;
+}
+function openDlg(keep){
+ ov.classList.add('on');
+ if(!S.modes[cur.mode]||cur.mode==='round')cur.mode=firstMode();
+ const r=RES[cur.res];
+ ov.innerHTML=`<div class="dlg" role="dialog" aria-label="Send goods">
+  <div class="hd">${ico(cur.res)}<span class="ti">Send ${r.n}: ${D.cities[cur.src].n} → ${D.cities[cur.dst].n}</span><span class="big" id="big"></span><span class="x" id="close" title="Close">✕</span></div>
+  <div class="bd">
+   <div class="towns" id="towns"></div>
+   <div class="sec">How many?</div>
+   <div class="tabs" id="tabs"></div>
+   <div class="mode" id="modeBody"></div>
+   <div id="roundBox"></div>
+   <div id="resBox"></div>
+   <div id="warnBox" style="display:flex;flex-direction:column;gap:4px"></div>
+   <div id="result"></div>
+  </div>
+  <div class="ft"><span class="small m" id="ftnote"></span><span class="sp"></span><button class="btn" id="cancel">Cancel</button>${S.extra.another?'<button class="btn pri" id="another">Send, then another</button>':''}<button class="btn pri" id="send">Send</button></div>
+ </div>`;
+ drawTabs();drawMode();drawReserveBox();update();
+}
+function closeDlg(){ov.classList.remove('on');ov.innerHTML=''}
+ov.addEventListener('mousedown',e=>{if(e.target===ov)closeDlg()});
+ov.addEventListener('click',e=>{
+ const t=e.target;
+ if(t.id==='close'||t.id==='cancel')return closeDlg();
+ if(t.id==='send')return doSend(calc().n,false,true);
+ if(t.id==='another')return doSend(calc().n,false,false);
+ const tab=t.closest('.tab');if(tab){const g=GROUPS.find(x=>x[0]===tab.dataset.g);if(grpOf(cur.mode)!==g)cur.mode=groupModes(g)[0];if(S.extra.remember)LASTMODE[cur.res]=cur.mode;drawTabs();drawMode();update();return}
+ if(t.dataset.step){setShips();P.ships=Math.max(0,P.ships+ +t.dataset.step);syncShips();update();return}
+ if(t.dataset.q){if(t.dataset.q==='all')cur.mode='all';else{cur.mode='quick';P.quickPct=t.dataset.q==='last'?'last':+t.dataset.q}if(S.extra.remember)LASTMODE[cur.res]=cur.mode;drawMode();update();return}
+ if(t.dataset.lu){P.levelU=t.dataset.lu;drawMode();update();return}
+ if(t.dataset.rm){P.roundMode=t.dataset.rm;update();drawRoundBtns();return}
+ if(t.dataset.fix){const c=calc();if(t.dataset.fix==='up'){setShips();P.ships=Math.min(c.maxShips,Math.ceil(c.q));}else{setShips();P.ships=Math.max(0,Math.floor(c.q))}drawTabs();drawMode();update();return}
+ if(t.dataset.sw){cur={res:cur.res,src:cur.dst,dst:cur.src,mode:cur.mode};openDlg();return}
+});
+ov.addEventListener('input',e=>{
+ const t=e.target;
+ if(t.id==='rng'){setShips();P.ships=+t.value;syncShips();update();}
+ else if(t.id==='numShips'){setShips();P.ships=Math.max(0,Math.floor(+t.value||0));update();document.getElementById('rng')&&(document.getElementById('rng').value=P.ships)}
+ else if(t.dataset.sub){cur.mode=t.dataset.sub;drawMode();update()}
+ else if(t.dataset.p){P[t.dataset.p]=+t.value||0;update()}
+ else if(t.dataset.rv){RESVON[t.dataset.rv]=t.checked;update()}
+});
+function setShips(){cur.mode='ships';document.querySelectorAll('[data-q]').forEach(b=>b.classList.remove('on'))}
+function syncShips(){const r=document.getElementById('rng'),n=document.getElementById('numShips');if(r)r.value=P.ships;if(n)n.value=P.ships}
+const GROUPS=[['ships','Ships',['ships','quick','all']],['goal','By goal',['fill','keep','even','level','hours']]];
+const grpOf=m=>GROUPS.find(g=>g[2].includes(m));
+const groupModes=g=>g[2].filter(k=>S.modes[k]);
+function drawTabs(){
+ const gs=GROUPS.filter(g=>groupModes(g).length);
+ tabsEl().innerHTML=gs.map(g=>`<span class="tab ${grpOf(cur.mode)===g?'on':''}" data-g="${g[0]}">${g[1]}</span>`).join('')||'<span class="m">No modes ticked on the left.</span>';
+}
+const tabsEl=()=>document.getElementById('tabs');
+function drawMode(){
+ const c=calc(),m=cur.mode,el=document.getElementById('modeBody');
+ const g=grpOf(m);let h='';
+ if(g&&g[0]==='ships'){
+  const lastN=(LAST[cur.res+'|'+cur.src+'|'+cur.dst]||{}).ships;
+  if(S.modes.ships)h+=`<div class="ctl"><button class="step" data-step="-10">−10</button><button class="step" data-step="-1">−</button><input type="number" id="numShips" min="0" value="${P.ships}"><button class="step" data-step="1">+</button><button class="step" data-step="10">+10</button><input type="range" id="rng" min="0" max="${Math.max(1,D.shipsFree)}" value="${P.ships}"><span class="small m">${D.shipsFree} free</span></div>`;
+  if(S.modes.quick||S.modes.all){h+=`<div class="ctl" style="margin-top:6px">`;
+   if(S.modes.quick)h+=[25,50,75].map(p=>`<button data-q="${p}" class="${m==='quick'&&P.quickPct===p?'on':''}">${p} %</button>`).join('');
+   if(S.modes.all)h+=`<button data-q="all" class="${m==='all'?'on':''}" title="All free ships, or every ship the spare goods fill">Max (everything free)</button>`;
+   if(S.modes.quick)h+=`<button data-q="last" class="${m==='quick'&&P.quickPct==='last'?'on':''}" ${lastN?'':'disabled'}>Last: ${lastN?lastN+' ships':'none yet'}</button>`;
+   h+=`</div>`}
+  h+=`<div class="small m" id="dyn" style="margin-top:4px"></div>`;
+ }else{
+  const subs=g?groupModes(g):[];
+  if(subs.length>1)h+=`<div class="ctl" style="margin-bottom:6px">${subs.map(k=>`<label><input type="radio" name="sub" data-sub="${k}" ${m===k?'checked':''}> ${MODES.find(x=>x[0]===k)[1]}</label>`).join('&nbsp;&nbsp;')}</div>`;
+  if(m==='fill')h+=`<div class="small m">Enough ships to fill the target warehouse.</div>`;
+  if(m==='level')h+=`<div class="ctl"><span>Target should reach</span><input type="number" data-p="levelV" value="${P.levelV}"><button data-lu="units" class="${P.levelU==='units'?'on':''}">units</button><button data-lu="pct" class="${P.levelU==='pct'?'on':''}">% of warehouse</button></div>`;
+  if(m==='keep')h+=`<div class="ctl"><span>Source keeps</span><input type="number" data-p="keepV" value="${P.keepV}"><span class="small m">of ${fmt(c.a.s)} in stock</span></div>`;
+  if(m==='hours')h+=`<div class="ctl"><span>Target should last</span><input type="number" data-p="hoursV" value="${P.hoursV}"><span>hours</span></div>`;
+  h+=`<div class="small m" id="dyn" style="margin-top:4px"></div>`;
+ }
+ el.innerHTML=h;
+}
+function drawRoundBtns(){document.querySelectorAll('[data-rm]').forEach(b=>b.classList.toggle('on',b.dataset.rm===P.roundMode))}
+function drawReserveBox(){
+ const el=document.getElementById('resBox');
+ const anyOn=RESV.some(r=>S.resv[r[0]]&&!['nobuild','nowine'].includes(r[0]));
+ if(!anyOn){el.innerHTML='';return}
+ const c=calc(),rows=[];
+ const row=(k,lab,inp,val)=>S.resv[k]?`<label><input type="checkbox" data-rv="${k}" ${RESVON[k]?'checked':''}> ${lab} ${inp||''}</label><span class="small m"></span><span class="v" data-rvv="${k}">${val}</span>`:'';
+ el.innerHTML=`<div class="sec">Keep in ${D.cities[cur.src].n} <span style="text-transform:none;letter-spacing:0">(${S.extra.sum?'all ticked reserves added':'the biggest ticked reserve counts'})</span></div><div class="resv" id="resv">
+  ${row('fixed','Fixed',`<input type="number" data-p="fixedV" value="${P.fixedV}">`,'')}
+  ${row('pct','Percent of warehouse',`<input type="number" data-p="pctV" value="${P.pctV}"> %`,'')}
+  ${row('hours','Hours of own use',`<input type="number" data-p="rhoursV" value="${P.rhoursV}"> h`,'')}
+  ${row('queue','Queued upgrades','','')}
+  ${row('safe','Safe amount','','')}
+  <span><b>Reserve kept</b></span><span class="small m" id="rvwhy"></span><span class="v" id="rvtot"></span>
+ </div>`;
+}
+function update(){
+ if(!ov.classList.contains('on'))return;
+ const c=calc(),{so,ta,a,b}=c;
+ const g=id=>document.getElementById(id);
+ g('big').textContent=`${c.n} ship${c.n===1?'':'s'} · ${fmt(c.goods)}`;
+ // towns
+ const aA=a.s-c.goods,bA=b.s+c.goods;
+ const hrs=(s,u)=>u>0?fmtH(s/u):'—';
+ const tw=(city,r,after,isSrc)=>`<div class="town"><div class="n"><span>${city.n}</span><span class="small m">${isSrc?'source':'target'}</span></div>${S.extra.preview?bar(r.s,r.c,after,isSrc?(after<r.c*.1?'bad':''):(after>r.c?'bad':after>r.c*.9?'warn':''),isSrc&&c.reserve>0?c.reserve:null):`<div class="rowf"><span class="m">Stock</span><b>${fmt(r.s)} / ${fmt(r.c)}</b></div>`}
+  <div class="rowf"><span class="m">Now</span><b>${fmt(r.s)}</b></div>
+  <div class="rowf"><span class="m">After trip</span><b class="${isSrc?'':'green'}">${fmt(after)}</b></div>
+  <div class="rowf"><span class="m">Own use</span><span>${fmt(r.u)}/h · lasts ${hrs(after,r.u)}</span></div></div>`;
+ g('towns').innerHTML=tw(so,a,aA,true)+`<div class="arrow" title="Swap direction"><span data-sw="1" style="cursor:pointer">⇄</span></div>`+tw(ta,b,bA,false);
+ // mode dyn
+ const dyn=g('dyn');if(dyn)dyn.textContent=c.desc;
+ else if(cur.mode==='ships'){}
+ // reserve
+ const rv=g('resv');
+ if(rv){c.items.forEach(x=>{});['fixed','pct','hours','queue','safe'].forEach(k=>{const el=rv.querySelector(`[data-rvv="${k}"]`);if(!el)return;const x=c.items.find(i=>i.k===k);let v=0;if(k==='fixed')v=P.fixedV;if(k==='pct')v=a.c*P.pctV/100;if(k==='hours')v=a.u*P.rhoursV;if(k==='queue')v=so.queue[c.k]||0;if(k==='safe')v=so.safe;el.textContent=fmt(v);el.classList.toggle('bind',!S.extra.sum&&c.bindK===k)});
+  g('rvtot').textContent=fmt(c.reserve);g('rvwhy').textContent=`${fmt(c.avail)} can leave · ${c.maxByGoods} ships of goods`}
+ // rounding box
+ const rb=g('roundBox');
+ if(S.modes.round&&cur.mode!=='ships'){
+  const diff=c.goods-c.want,lastLoad=c.goods>0?CAP:0;
+  rb.innerHTML=`<div class="sec">Rounding to whole ships</div><div class="ctl"><span class="chip"><i>wanted</i><b>${fmt(c.want)}</b></span><span>→</span><span class="chip"><i>sent</i><b>${c.n} × ${CAP} = ${fmt(c.goods)}</b></span><span class="chip ${diff>0?'est':''}"><i>${diff>=0?'extra':'short'}</i><b>${fmt(Math.abs(diff))}</b></span>
+   <span style="margin-left:auto" class="ctl">${['nearest','up','down'].map(r=>`<button data-rm="${r}" class="${P.roundMode===r?'on':''}">${{nearest:'Nearest',up:'Up ▲',down:'Down ▼'}[r]}</button>`).join('')}</span></div>
+   <div class="small m">Exact amount would need ${c.q.toFixed(2)} ships: the ${c.q-Math.floor(c.q)>0?'last ship would be '+Math.round((c.q-Math.floor(c.q))*100)+' % full':'ships fill exactly'}.${c.cappedBy?' Capped by '+c.cappedBy+'.':''}</div>`;
+ }else rb.innerHTML='';
+ // warnings
+ const w=[];
+ if(S.extra.warn){
+  if(D.shipsFree<=0)w.push(['bad','No free ships. Nothing can be sent now.']);
+  if(c.n===0&&D.shipsFree>0)w.push(['amb',c.maxShips===0?'Reserve and stock leave less than one shipload to send.':'The chosen mode asks for less than half a ship.']);
+  if(c.cappedBy)w.push(['amb',`Wanted ${c.q.toFixed(1)} ships, capped at ${c.maxShips} by ${c.cappedBy}.`]);
+  if(c.space<=0)w.push(['bad',`${ta.n} warehouse is already full: everything sent would be wasted.`]);
+  else if(c.goods>c.space)w.push(['bad',`${fmt(c.goods-c.space)} would not fit in ${ta.n} and is lost.`]);
+  else if(bA>b.c*.9)w.push(['amb',`${ta.n} will be ${(bA/b.c*100).toFixed(0)} % full after arrival.`]);
+  if(a.u>0&&aA/a.u<12&&c.goods>0)w.push(['amb',`${so.n} would hold only ${fmtH(aA/a.u)} of its own use after sending.`]);
+  if(c.k==='wine'&&S.resv.nowine&&a.u>0&&aA/a.u<1&&c.goods>0)w.push(['bad',`Rule: never send wine below 1 h of own use (${so.n} would have ${fmtH(aA/a.u)}).`]);
+  if(S.resv.nobuild&&so.building&&c.goods>0)w.push(['amb',`${so.n} is building. Its upgrade may need this ${RES[c.k].n.toLowerCase()}.`]);
+  if(S.resv.safe&&aA<so.safe&&c.goods>0)w.push(['inf',`${so.n} drops below its safe amount (${fmt(so.safe)}). Can be looted.`]);
+  if(c.goods>0)w.push(['inf',`Goods on the road are not safe from pirates or looting for ${fmtT(D.dist[cur.src][cur.dst])} (assumed).`]);
+ }
+ g('warnBox').innerHTML=w.map(x=>`<div class="warn ${x[0]}">${x[1]}</div>`).join('');
+ // result chips
+ const t=D.dist[cur.src][cur.dst],arr=new Date(Date.now()+t*60000);
+ g('result').innerHTML=`<div class="chips"><span class="chip good"><i>ships</i><b>${c.n} of ${D.shipsFree} free</b></span><span class="chip"><i>goods</i><b>${fmt(c.goods)}</b></span>${S.extra.trip?`<span class="chip"><i>trip</i><b>${fmtT(t)}</b></span><span class="chip"><i>arrives</i><b>${arr.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</b></span>`:''}<span class="chip est"><i>ships busy until back</i><b>${fmtT(t*2)}</b></span></div>`;
+ const blocked=c.n<=0||(c.k==='wine'&&S.resv.nowine&&a.u>0&&aA/a.u<1)||false;
+ const s=g('send');s.disabled=c.n<=0;const an=g('another');if(an)an.disabled=c.n<=0;
+ g('ftnote').textContent=S.extra.remember?'Mode is remembered per resource.':'';
+ const dn=g('dyn');
+ if(cur.mode==='quick'&&dn)dn.textContent=c.desc;
+}
+function doSend(n,quiet,close){
+ const c=calc();const k=cur.res;
+ if(quiet){n=Math.min(n,D.shipsFree,Math.floor(c.a.s/CAP))}
+ if(n<=0){toast('Nothing to send.');return}
+ const goods=n*CAP;
+ c.a.s-=goods;c.b.s=Math.min(c.b.c,c.b.s+goods);D.shipsFree-=n;
+ LAST[k+'|'+cur.src+'|'+cur.dst]={mode:cur.mode,ships:n};
+ if(S.extra.remember)LASTMODE[k]=cur.mode;
+ drawTable();
+ toast(`${quiet?'Shift-drop: sent ':'Sent '}${n} ship${n>1?'s':''} (${fmt(goods)} ${RES[k].n.toLowerCase()}) ${D.cities[cur.src].n} → ${D.cities[cur.dst].n}, arrives in ${fmtT(D.dist[cur.src][cur.dst])}.`);
+ if(quiet||close!==false){closeDlg();return}
+ // send another: stay open, refresh
+ drawTabs();drawMode();drawReserveBox();update();
+}
+let tt;function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',4200)}
+
+/* selects + wiring */
+selRes.innerHTML=RK.map(k=>`<option value="${k}">${RES[k].n}</option>`).join('');
+const cityOpts=()=>D.cities.map((c,i)=>`<option value="${i}">${c.n}</option>`).join('');
+selSrc.innerHTML=cityOpts();selDst.innerHTML=cityOpts();selDst.value=1;
+openBtn.onclick=()=>{let s=+selSrc.value,d=+selDst.value;if(s===d){toast('Pick two different towns.');return}cur={res:selRes.value,src:s,dst:d,mode:LASTMODE[selRes.value]&&S.extra.remember&&S.modes[LASTMODE[selRes.value]]?LASTMODE[selRes.value]:firstMode()};openDlg()};
+reset.onclick=()=>{D=baseData();drawTable();toast('Sample data reset.')};
+copyPicks.onclick=()=>{picks()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDlg()});
+// resv changes re-render
+ov.addEventListener('change',e=>{if(e.target.dataset.rv){update()}});
+
+demoBtn.onclick=async()=>{
+ const sl=ms=>new Promise(r=>setTimeout(r,ms));
+ closeDlg();document.querySelectorAll('.cell').forEach(c=>c.classList.remove('ok','no','dragging'));
+ const from=tbl.querySelector('td.cell[data-i="0"][data-k="wood"]'),to=tbl.querySelector('td.cell[data-i="1"][data-k="wood"]'),bad=tbl.querySelector('td.cell[data-i="1"][data-k="wine"]');
+ toast('Demo: dragging Bangkok wood onto Chonburi wine (not allowed)…');from.classList.add('dragging');await sl(900);bad.classList.add('no');await sl(1200);bad.classList.remove('no');
+ toast('…now onto Chonburi wood (allowed)');to.classList.add('ok');await sl(1200);to.classList.remove('ok');from.classList.remove('dragging');
+ cur={res:'wood',src:0,dst:1,mode:firstMode()};openDlg();await sl(1800);
+ toast('Quick buttons: 50 %');ov.querySelector('[data-q="50"]').click();await sl(1600);
+ toast('Tab: By goal');ov.querySelector('.tab[data-g=goal]').click();await sl(1500);
+ toast('Fill target');const f=ov.querySelector('[data-sub=fill]');if(f){f.checked=true;f.dispatchEvent(new Event('input',{bubbles:true}))}await sl(2000);
+ toast('Keep in source: change the number');const k=ov.querySelector('[data-sub=keep]');if(k){k.checked=true;k.dispatchEvent(new Event('input',{bubbles:true}))}await sl(2200);
+ toast('Demo done. The dialog is yours to play with.');
+};
+buildOptions();drawTable();picks();
+})();
+</script></body></html>

@@ -18,8 +18,9 @@ tnt.get = { city: { id: () => 1, name: () => 'One' } };
 tnt.utils = { calculateProduction: () => ({ wood: 0, wine: 0, marble: 0, crystal: 0, sulfur: 0 }) };
 tnt.dataCollector = {
   sortCities: () => ['1'], getIcon: () => '<i></i>', checkMinMax: () => '',
+  cityNetGold: () => 12,
   islandOfCity: () => ({ woodLevel: 5, tradegoodLevel: 6, tradegoodType: 2 }),
-  calculateTotals: () => ({ population: 1, citizens: 1, wood: 1, wine: 1, marble: 1, crystal: 1, sulfur: 1, militaryUnits: null, navy: null, army: {}, fleet: {} }),
+  calculateTotals: () => ({ population: 1, citizens: 1, wood: 1, wine: 1, marble: 1, crystal: 1, sulfur: 1, netGold: 12, militaryUnits: null, navy: null, army: {}, fleet: {} }),
   getIcon: () => '<i></i>'
 };
 const city = { population: 10, citizens: 5, wood: 1, wine: 2, marble: 3, crystal: 4, sulfur: 5, producedTradegood: 1, buildings: {} };
@@ -46,19 +47,29 @@ test('all on: every group and column is rendered', () => {
   fresh();
   const html = tnt.tableBuilder.buildResourceTable();
   assert.deepEqual(headers(html), ['City Info', 'Resources', 'Military', 'Mines']);
-  assert.equal(rowCells(html), 1 + 1 + 2 + 5 + 2 + 2);
+  assert.equal(rowCells(html), 1 + 1 + 3 + 5 + 2 + 2);
 });
 
 test('each unchecked option removes its column, header cell and total', () => {
   fresh();
   Object.assign(tnt.data.storage.settings, { cityShowResourcesWoods: false, cityShowResourcesWine: false, cityShowResourcesMarble: false,
-    cityShowResourcesCrystal: false, cityShowResourcesSulfur: false, cityShowMilitaryUnits: false, cityShowNavy: false, cityShowMines: false });
+    cityShowResourcesCrystal: false, cityShowResourcesSulfur: false, cityShowResourcesGold: false, cityShowMilitaryUnits: false, cityShowNavy: false, cityShowMines: false });
   const html = tnt.tableBuilder.buildResourceTable();
   assert.deepEqual(headers(html), ['City Info']);              // Resources, Military, Mines groups gone
   assert.equal(rowCells(html), 1 + 1 + 2);                     // name, town hall, population, citizens
   assert.equal(html.includes('tnt_mine_wood'), false);
-  const total = html.match(/<td class="tnt_total"[^>]*>Total[\s\S]*<\/tr>/)[0];
+  const total = html.match(/<td class="tnt_total[^"]*"[^>]*>Total[\s\S]*<\/tr>/)[0];
   assert.equal((total.match(/<td/g) || []).length, 1 + 1 + 2); // totals row has the same number of cells
+});
+
+test('Gold column: net gold per town and in the totals row, switchable', () => {
+  fresh();
+  let html = tnt.tableBuilder.buildResourceTable();
+  assert.match(html, /<td class="tnt_gold[^"]*"[^>]*>\+12<\/td>/);
+  assert.ok(html.includes('data-resource="gold"'));
+  tnt.data.storage.settings.cityShowResourcesGold = false;
+  html = tnt.tableBuilder.buildResourceTable();
+  assert.equal(html.includes('tnt_gold'), false);
 });
 
 test('only the mines group can be switched off on its own', () => {
@@ -96,7 +107,7 @@ test('resource table follows the saved group order (header and every row)', () =
   assert.ok(row.indexOf('tnt_mine_wood') < row.indexOf('tnt_military_units'));
   assert.ok(row.indexOf('tnt_military_units') < row.indexOf('tnt_wood'));
   assert.ok(row.indexOf('tnt_wood') < row.indexOf('tnt_population'));
-  assert.equal(rowCells(html), 1 + 1 + 2 + 5 + 2 + 2);
+  assert.equal(rowCells(html), 1 + 1 + 3 + 5 + 2 + 2);
 });
 
 test('building table groups follow the saved order', async () => {
@@ -128,9 +139,10 @@ test('army and navy tables: one icon column per unit type, counts per city, a su
   const army = tnt.tableBuilder.buildTable('army');
   assert.ok(army.includes('id="tnt_army_table"'));
   assert.equal((army.match(/class="tnt_unit_sprite"/g) || []).length, 15);      // 15 types, all drawn from the sprite strip
-  assert.ok(army.includes('class="tnt_unit_sprite" title="Spartan"') && army.includes('-612px -36px'));
+  assert.ok(army.includes('class="tnt_unit_sprite"') && army.includes('data-cityinfo="unit:s319"') && army.includes('-612px -36px'));
   assert.match(army, /tnt_army_spearman[^>]*>4</);
-  assert.match(army, /tnt_army_hoplite[^>]*>-</);
+  assert.match(army, /tnt_army_hoplite[^>]*><\/td>/);   // none stationed: empty cell
+  assert.match(army, /tnt_army_spearman[^>]*data-cityinfo="unitcell:s315"/);
   assert.match(army, /tnt_army_sum[^>]*>4</);
   const navy = tnt.tableBuilder.buildTable('navy');
   assert.equal((navy.match(/class="tnt_unit_sprite"/g) || []).length, 11);
@@ -140,4 +152,18 @@ test('army and navy tables: one icon column per unit type, counts per city, a su
   assert.equal(tnt.tableBuilder.buildTable('army'), '');
   assert.equal(tnt.tableBuilder.buildTable('navy'), '');
   tnt.dataCollector.calculateTotals = tot;
+});
+
+test('army table: a saved column order moves unit columns (cells and header together), sum and Dmg stay last', () => {
+  fresh();
+  tnt.settings.set('columnOrder', { tnt_army_table: { units: ['unit:s315', 'unit:s302'] } });
+  tnt.dataCollector.calculateTotals = () => ({ army: { s315: 4, s302: 2 }, fleet: {} });
+  tnt.data.storage.city[1].army = { s315: 4, s302: 2 };
+  const army = tnt.tableBuilder.buildTable('army');
+  const keys = [...army.matchAll(/data-col-key="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(keys.slice(0, 2), ['unit:s315', 'unit:s302']);
+  assert.equal(keys.length, 15);
+  const tr = army.slice(army.indexOf('<tr data-city-id="1"'));
+  const row = tr.slice(0, tr.indexOf('</tr>')).match(/<td[^>]*>[\s\S]*?<\/td>/g).map(c => c.replace(/<[^>]*>/g, ''));
+  assert.deepEqual(row.slice(1, 3), ['4', '2']);   // Spearman 4, Swordsman 2 now first
 });

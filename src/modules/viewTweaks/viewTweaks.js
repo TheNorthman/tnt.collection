@@ -5,18 +5,91 @@
 //   city.refreshed (background)     <- the old updateBackgroundData override (city UI tweaks, army selection helpers)
 // One difference on purpose: handlers run after the whole reply has been processed, not in the middle of it.
 // Presentation DOM is allowed here (rule 7.x); game state is read through tnt.ikariam.get only.
+import { parseWorkshop } from '../../shared/workshop.js';
+import { parseResearchFlags } from '../../shared/unitAvailability.js';
 import { tnt } from '../../core/tnt.js';
 
 const debug = (msg, level) => tnt.core.debug.log(msg, level);
 
+// Trade Fleet: the game's "Expand all" arrow (<a onclick="pulldownAll()">) sits in the view header. Independent of events and of the view's
+// name, a MutationObserver sees the arrow arrive in the page and clicks it once per element (marked on the link). The click runs the page's
+// own inline handler, which also works when the userscript sandbox cannot see the page's pulldownAll global.
+let expandObserver = null;
+function expandIfPresent() {
+    const link = document.querySelector('a[onclick*="pulldownAll"]');
+    if (!link || link.dataset.tntExpanded) return;
+    link.dataset.tntExpanded = '1';
+    setTimeout(() => {
+        try {
+            link.click();
+            debug(`Trade Fleet: Expand all clicked (page pulldownAll visible: ${typeof pulldownAll === 'function'}, rows: ${document.querySelectorAll('.pulldown').length})`, 1);
+        } catch (e) { debug(`Trade Fleet expand failed: ${e && e.message}`, 1); }
+    }, 300);
+}
+function watchTradeFleet() {
+    if (expandObserver || typeof MutationObserver === 'undefined' || typeof document === 'undefined') return;
+    expandObserver = new MutationObserver(() => { if (tnt.settings.get('merchantNavyExpandAll', true)) expandIfPresent(); });
+    expandObserver.observe(document.body, { childList: true, subtree: true });
+}
+
+// Gods' Shrine (Worship tab): every town drop-down gets the picture of the town's trade good in front of the name, in the closed
+// box and in the opened list. The game redraws those boxes when a choice is made, so a MutationObserver repeats the (idempotent) pass.
+const TRADEGOOD_ICON = { 1: 'wine', 2: 'marble', 3: 'crystal', 4: 'sulfur' };
+// Each deity belongs to one trade good (seen on a real account: the town's god is the one of its own trade good)
+const DEITY_ICON = { Pan: 'wood', Dionysus: 'wine', Tyche: 'marble', Plutus: 'gold', Theia: 'crystal', Hephaestus: 'sulfur' };
+let shrineObserver = null;
+function decorateShrine() {
+    const root = document.getElementById('shrineOfOlympus') || document.getElementById('mainview');
+    if (!root) return;
+    const byName = {};
+    (tnt.ikariam.get.city.list() || []).filter(c => c.own).forEach(c => { if (TRADEGOOD_ICON[c.tradegood]) byName[c.name] = TRADEGOOD_ICON[c.tradegood]; });
+    const mark = (a) => {
+        const name = a.textContent.trim();
+        const good = byName[name] || DEITY_ICON[name];
+        if (!good || a.querySelector('.tntCityIcon')) return;
+        const img = document.createElement('img');
+        img.className = 'tntCityIcon';
+        img.src = `/cdn/all/both/resources/icon_${good}.png`;
+        img.style.cssText = 'height:14px;width:auto;vertical-align:middle;margin-right:4px;';
+        a.insertBefore(img, a.firstChild);
+    };
+    root.querySelectorAll('.select_container').forEach(box => {
+        box.querySelectorAll('.dropDownButton a').forEach(mark);
+        const list = box.id ? document.getElementById(`dropDown_${box.id}`) : null;
+        if (list) list.querySelectorAll('li a').forEach(mark);
+    });
+}
+function watchShrine() {
+    decorateShrine();
+    if (shrineObserver || typeof MutationObserver === 'undefined') return;
+    let timer = null;
+    shrineObserver = new MutationObserver(() => {
+        if (timer) return;
+        timer = setTimeout(() => { timer = null; try { decorateShrine(); } catch (e) { debug(`shrine icons failed: ${e.message}`, 1); } }, 80);
+    });
+    shrineObserver.observe(document.body, { childList: true, subtree: true });
+}
+function unwatchShrine() { if (shrineObserver) { shrineObserver.disconnect(); shrineObserver = null; } }
+
 // Per-view tweaks, keyed by the view the game switched to (ikariam.templateView.id in the old code).
 export function applyViewTweaks(view) {
+    debug(`view tweaks for ${view}`, 3);
+    if (view === 'shrineOfOlympus') watchShrine(); else unwatchShrine();
     switch (view) {
         case 'townHall':
             if (tnt.ikariam.get.city.core()?.isCapital === false && $('#sidebarWidget .indicator').length > 1) {
                 $('#sidebarWidget .indicator').last().trigger('click');
             }
             break;
+        case 'finances': {
+            // Basic Costs box: "- Research (28%)" under Troops, then "- Research (26%)" under Fleets (supply costs repeat the pair).
+            const m = [...(document.getElementById('mainview')?.textContent || '').matchAll(/Research \((\d+)%\)/g)].map(x => parseInt(x[1], 10));
+            if (m.length >= 2) {
+                tnt.data.storage.upkeepDiscount = { army: m[0], fleet: m[1], seenAt: Date.now() };
+                tnt.core.storage.save();
+            }
+            break;
+        }
         case 'tradeAdvisor': $('#tradeAdvisor').children('div.contentBox01h').eq(1).hide(); break;
         case 'militaryAdvisor': $('#militaryAdvisor').find('div.contentBox01h').eq(0).hide(); break;
         case 'researchAdvisor': $('#researchAdvisor').find('div.contentBox01h').eq(1).hide(); break;
@@ -24,11 +97,7 @@ export function applyViewTweaks(view) {
         case 'transport': $('#setPremiumJetPropulsion').hide().prev().hide(); break;
         case 'resource': $('#sidebarWidget .indicator').eq(1).trigger('click'); break;
         case 'merchantNavy':
-            setTimeout(() => {
-                $('.pulldown .btn').trigger('click');
-                pulldownAll();
-                debug('btn');
-            }, 5000);
+            // Trade Fleet: run the game's own "Expand all" (the arrow in the view header). The rows arrive with the view HTML, so wait until they are in the DOM.
             break;
         case 'plunder':
         case 'deployment':
@@ -65,6 +134,27 @@ export function applyBackgroundTweaks(view) {
                 $('#extraTransporter').val(freeTransporters);
             }, 1500);
             break;
+        case 'unitdescription': {
+            // A unit help page says which researches the player has (available / notAvailable); keep it for the Army and Navy tables.
+            const flags = parseResearchFlags(document.querySelector('.infoBoxContent')?.innerHTML);
+            if (Object.keys(flags).length) {
+                const st = (tnt.data.storage.research ||= {});
+                Object.entries(flags).forEach(([id, has]) => { st[id] = has; });
+                tnt.core.storage.save();
+                tnt.dataCollector.show();     // the tables dim or undim at once
+            }
+            break;
+        }
+        case 'workshop': {
+            // Remember the upgrade levels the Workshop shows (player-wide); a tab only updates the units it lists.
+            const w = parseWorkshop(document.getElementById('mainview')?.innerHTML);
+            if (w) {
+                const st = (tnt.data.storage.workshop ||= { damage: {}, armor: {} });
+                Object.assign(st.damage, w.damage); Object.assign(st.armor, w.armor); st.seenAt = Date.now();
+                tnt.core.storage.save();
+            }
+            break;
+        }
         case 'tradeAdvisor': debug('tradeAdvisor', 3); break;
     }
 }
@@ -73,6 +163,7 @@ export const viewTweaksModule = {
     id: 'viewTweaks',
     name: 'View tweaks',
     init(ctx) {
+        watchTradeFleet();
         const guard = (what, fn) => { try { fn(); } catch (e) { tnt.core.debug.warn(`[TNT] viewTweaks ${what} failed: ${e && e.message}`, 1); } };
         // A reply that switched or refreshed the view (the old changeView override)
         const onView = (e) => {
@@ -84,6 +175,24 @@ export const viewTweaksModule = {
             guard('tnt.all', () => tnt.all());
             ctx.bus.emit('viewTweaks:applied', { view: e.payload.view });
         };
+        // Research Advisor: which researches are done (flags for the unit tables), points, rate, and the next research of every area with its ETA.
+        ctx.bus.on('ikariam:finances.seen', (e) => {
+            const d = e && e.payload;
+            if (!d || !Number.isFinite(d.army) || !Number.isFinite(d.fleet)) return;
+            tnt.data.storage.upkeepDiscount = { army: d.army, fleet: d.fleet, seenAt: Date.now() };
+            tnt.core.storage.save();
+        });
+        ctx.bus.on('ikariam:research.seen', (e) => guard('research', () => {
+            const r = e.payload, now = Date.now();
+            const flags = (tnt.data.storage.research ||= {});
+            r.list.forEach(x => { flags[x.id] = x.state === 'done'; });
+            const info = (tnt.data.storage.researchInfo ||= { areas: {} });
+            Object.assign(info, { points: r.points, perHour: r.perHour, scientists: r.scientists, seenAt: now });
+            // endsAt = when the next research of an area is affordable (the game's progress bar end date, unix seconds)
+            r.areas.forEach(a => { info.areas[a.type] = { next: a.next, cost: a.cost, endsAt: a.end ? a.end * 1000 : null, seenAt: now }; });
+            tnt.core.storage.save();
+            tnt.dataCollector.show();
+        }));
         ctx.bus.on('ikariam:view.changed', onView);
         ctx.bus.on('ikariam:view.refreshed', onView);
         // An island snapshot without a header (the mine dialog read from a page load) is stored right away.

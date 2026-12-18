@@ -71,15 +71,14 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
         const cols = (left, right) => `<div class="tntMulti">${left}${right}</div>`;
         const rows = (list) => list.map(r => row(r[0], r[1], r[2], r[3])).join('');
 
+        const hasDebug = __TNT_DEBUG__;
         const aboutSection = (() => {
-            const lvl = (n, t) => `<option value="${n}"${dbg.level === n ? ' selected' : ''}>${n} - ${t}</option>`;
-            return section('About &amp; debug', `
+            return section(hasDebug ? 'About &amp; dev tools' : 'About', `
                     <tr><td colspan="2" class="tntOpt">TNT Collection ${tnt.version}</td></tr>
                     <tr><td colspan="2" class="tntOpt" id="tntUpdateLine">
                         <a id="tntColUpgradeLink" href="" style="display:none;color:blue;">Version <span id="tntColVersion"></span> is available. Click here to update now!</a>
                     </td></tr>
-                    ${row('tntDebugEnable', dbg.enable ?? true, 'Debug logging', 'Show the TNT debug log bar and panel on the page')}
-                    <tr><td></td><td class="tntOpt">Log level <select id="tntDebugLevel">${lvl(1, 'Errors only')}${lvl(2, 'Important')}${lvl(3, 'Warnings')}${lvl(4, 'Verbose')}</select></td></tr>`, false);
+                    ${hasDebug ? row('tntDebugEnable', dbg.enable ?? true, 'Dev report bar', 'Show the bar that copies a diagnostic report for Claude (dev builds only)') : ''}`, false);
         })();
         const tabGeneral = cols(
             section('Interface', rows([
@@ -102,6 +101,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                 ['tntCityShowResources', resourceSettings.showResources, 'Show resources', 'The overview of all your cities'],
                 ['tntCityShowResourcesPorpulation', resourceSettings.showPopulation, 'Population', ''],
                 ['tntCityShowResourcesCitizens', resourceSettings.showCitizens, 'Citizens', ''],
+                ['tntCityShowResourcesGold', resourceSettings.showGold, 'Gold per hour', 'Net gold of each town'],
                 ['tntCityShowResourcesWoods', resourceSettings.showWood, 'Wood', ''],
                 ['tntCityShowResourcesWine', resourceSettings.showWine, 'Wine', ''],
                 ['tntCityShowResourcesMarble', resourceSettings.showMarble, 'Marble', ''],
@@ -116,9 +116,13 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                 ['tntCityShowFleet', resourceSettings.showFleet, 'Navy table', 'Navy per ship type']
             ])) +
             section('City view', rows([
-                ['tntCityRemoveFlyingShop', settings.removeFlyingShop, 'Remove flying shop', 'Hide the flying shop in the city view']
-            ]))) +
-            (tnt.cityOrder ? tnt.cityOrder.editorHtml() : section('City order', '<tr><td colspan="2">The "City order" module is switched off (Modules section on the General tab).</td></tr>'));
+                ['tntCityRemoveFlyingShop', settings.removeFlyingShop, 'Remove flying shop', 'Hide the flying shop in the city view'],
+                ['tntCityRemoveBirds', settings.removeBirds, 'Remove bird animation', 'Hide the flock of birds that flies across the city view'],
+                ['tntCityRemoveFlagAnimations', settings.removeFlagAnimations, 'Remove flag and building animations', 'Stop the waving flags and other small animations on the buildings'],
+                ['tntCityRemoveWaterAnimations', settings.removeWaterAnimations, 'Remove water animation', 'Hide the animated sea, river and well'],
+                ['tntCityRemoveWalkers', settings.removeWalkers, 'Remove walking citizens', 'Hide the citizens walking around and on the beach. Their speech tooltips go with them'],
+                ['tntCityRemoveSeaCreatures', settings.removeSeaCreatures, 'Remove dolphins and sea monster', 'Hide the dolphins and the sea monster in the city view']
+            ])));
 
         const tabIsland = cols(section('Island view', rows([
             ['tntIslandShowCityLvl', settings.showCityLvl, 'Town levels on islands', 'Show the town hall level of each town on the island']
@@ -127,6 +131,11 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
         const tabWorld = cols(section('Navigation', rows([
             ['tntAllRemoveFooterNavigation', settings.removeFooterNavigation, 'Remove footer navigation', 'Hide the navigation bar at the bottom'],
             ['tntAllChangeNavigationCoord', settings.changeNavigationCoord, 'Number coord input', 'Make the footer coordinate fields number inputs']
+        ])) + section('Trade Fleet', rows([
+            ['tntMerchantNavyExpandAll', tnt.settings.get('merchantNavyExpandAll', true), 'Expand all rows', 'Open the Trade Fleet view with every transport row expanded']
+        ])) + section('Shipping (drag a resource number onto the same resource of another town)', rows([
+            ['tntShippingDryRun', tnt.settings.get('shippingDryRun', true) !== false, 'Dry run', 'Show everything but do not really send ships. Switch off to send for real.'],
+            ['tntShippingShiftDrop', tnt.settings.get('shippingShiftDrop', true) !== false, 'Shift-drop repeats the last amount', 'Hold Shift while dropping to send the last amount of that route without the dialog']
         ])), '');
 
         const tabs = [['General', tabGeneral], ['City', tabCity], ['Island', tabIsland], ['World', tabWorld]];
@@ -170,7 +179,6 @@ tnt.events.attachOptionsEventHandlers = function () {
             tnt.ikariam.do.window.refit();
         });
 
-        if (tnt.cityOrder) tnt.cityOrder.attachEditor();
 
         const settingHandlers = {
             'tntAllRemovePremiumOffers': 'allRemovePremiumOffers',
@@ -178,9 +186,15 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntAllChangeNavigationCoord': 'allChangeNavigationCoord',
             'tntIslandShowCityLvl': 'islandShowCityLvl',
             'tntCityRemoveFlyingShop': 'cityRemoveFlyingShop',
+            'tntCityRemoveBirds': 'cityRemoveBirds',
+            'tntCityRemoveFlagAnimations': 'cityRemoveFlagAnimations',
+            'tntCityRemoveWaterAnimations': 'cityRemoveWaterAnimations',
+            'tntCityRemoveWalkers': 'cityRemoveWalkers',
+            'tntCityRemoveSeaCreatures': 'cityRemoveSeaCreatures',
             'tntCityShowResources': 'cityShowResources',
             'tntCityShowResourcesPorpulation': 'cityShowResourcesPorpulation',
             'tntCityShowResourcesCitizens': 'cityShowResourcesCitizens',
+            'tntCityShowResourcesGold': 'cityShowResourcesGold',
             'tntCityShowResourcesWoods': 'cityShowResourcesWoods',
             'tntCityShowResourcesWine': 'cityShowResourcesWine',
             'tntCityShowResourcesMarble': 'cityShowResourcesMarble',
@@ -192,7 +206,10 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntCityShowFleet': 'cityShowFleet',
             'tntCityShowMines': 'cityShowMines',
             'tntNotificationAdvisors': 'notificationAdvisors',
-            'tntNotificationSound': 'notificationSound'
+            'tntNotificationSound': 'notificationSound',
+            'tntMerchantNavyExpandAll': 'merchantNavyExpandAll',
+            'tntShippingDryRun': 'shippingDryRun',
+            'tntShippingShiftDrop': 'shippingShiftDrop'
         };
 
         // The game restyles checkboxes, so nothing listens for changes: Save reads every control and stores it.
@@ -215,9 +232,6 @@ tnt.events.attachOptionsEventHandlers = function () {
                 tnt.settings.setLayoutPrefs(layoutPrefs);
             }
 
-            // City order (before the modules, so the order is kept even if the module is switched off now)
-            if (tnt.cityOrder) tnt.cityOrder.saveFromEditor();
-
             // Modules on/off
             tnt.core.modules.list().forEach(m => {
                 const on = $(`#tntModule_${m.id}`).is(':checked');
@@ -225,10 +239,9 @@ tnt.events.attachOptionsEventHandlers = function () {
             });
 
             // Debug
-            const debug = tnt.settings.get('debug', { enable: true, level: 3 });
-            debug.enable = $('#tntDebugEnable').is(':checked');
-            debug.level = parseInt($('#tntDebugLevel').val(), 10) || debug.level;
-            tnt.settings.set('debug', debug);
+            if ($('#tntDebugEnable').length) {
+                tnt.settings.set('debug', { enable: $('#tntDebugEnable').is(':checked') });
+            }
 
             location.reload();
         });

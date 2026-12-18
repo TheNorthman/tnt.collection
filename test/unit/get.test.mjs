@@ -123,3 +123,15 @@ test('garrison data without both totals is ignored', () => {
   obs.observe([['updateGlobalData', { headerData: header(1, 300) }], ['updateTemplateData', { js_GarrisonLand: { text: 5 } }]]);
   assert.equal(api.get.military.city(1), null);
 });
+
+// Town Hall view: values recorded from a real account (text with thousands commas and signs), 2026-12-17.
+const townHallTpl = { js_TownHallMaxInhabitants: { text: '4,800' }, js_TownHallOccupiedSpace: { text: '4,800' }, js_TownHallGarrisonLimitLand: { text: '3,750' }, js_TownHallActionPointsAvailable: { text: '12' }, js_TownHallPopulationGrowthValue: { text: '0.00' }, js_TownHallIncomeGoldValue: { text: '7,569' }, js_TownHallCorruption: { text: '0%' }, js_TownHallHappinessLargeValue: { text: '29' }, js_TownHallHappinessLargeText: { text: 'neutral' }, js_TownHallPopulationGraphScientistsResearchCost: { text: '-722' }, js_TownHallPopulationGraphCitizensGoldProduction: { text: '+8,293' }, js_TownHallSatisfactionOverviewWineBoniServeBonusValue: { text: '+2,328' } };
+
+test('Town Hall view is filed under the selected own city (net gold, satisfaction, bonuses)', () => {
+  const { obs, api } = rig(); obs.observe(reply(1, 300, 'One'));
+  assert.equal(api.get.city.townHall(1), null);
+  obs.observe([['updateGlobalData', { headerData: header(1, 300) }], ['changeView', ['townHall', '<div/>', []]], ['updateTemplateData', townHallTpl]]);
+  const t = api.get.city.townHall(1);
+  assert.deepEqual([t.housing, t.netGold, t.satisfaction, t.mood, t.corruption, t.researchCost, t.citizensGold, t.bonus.wine, t.growth], [4800, 7569, 29, 'neutral', 0, -722, 8293, 2328, 0]);
+  assert.equal(api.get.city.townHall(2), null);
+});

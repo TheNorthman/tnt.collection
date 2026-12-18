@@ -1,6 +1,6 @@
 # TNT Collection
 
-Current version: **3.1.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **3.2.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 TNT Collection is a user-friendly toolkit for Ikariam players who want better city management, faster planning, and fewer manual clicks.
 
@@ -17,7 +17,10 @@ TNT Collection is a user-friendly toolkit for Ikariam players who want better ci
 
 ## 🎯 What it does for you
 
-- One overview of all your cities: resources, population, military, mines and buildings, with the next upgrade cost of every building
+- One overview of all your cities: resources, gold, population, military, mines and buildings, with the next upgrade cost of every building
+- Send goods between your towns by dragging a number onto another town (merchant ships and freighters, several goods in one transport)
+- Tooltips with bars and the game's own icons: production, storage, mines, finances, units and research
+- A notice when an advisor turns to alert
 - One-click city switching and a refresh tour that updates every city
 - Colour-coded status: warehouses nearly full, low stock, construction in progress
 - Reorderable column groups, saved between sessions
@@ -38,15 +41,17 @@ Upgrading from 2.x: your old data is kept and migrated automatically.
 
 ## 🧰 Main features
 
-- **Resource table**: city level, population, citizens, wood, wine, marble, crystal, sulphur, military units and ships, wood and luxury mine levels, with totals; hover a number for production (1 h / 24 h), time until full and estimated stock, hover a mine level for upgrade need, workers, donations, pool and bonus bars, click a mine to open it
+- **Resource table**: city level, population, citizens, gold per hour, wood, wine, marble, crystal, sulphur, military units and ships, wood and luxury mine levels, with totals; hover a number for production (1 h / 24 h), time until full and estimated stock, hover a mine level for upgrade need, workers, donations, pool and bonus bars, click a mine to open it
 - **Building table**: the level of every building in every city, with construction in progress marked; the tooltip shows the cost and build time of the next level (red when a resource is lacking), and a click on a level opens that building's dialog
 - **Army and Navy tables**: land units and ships per city with the game's own icons, sums and totals
-- **City order**: arrange your own cities once; TNT's tables and the game's city lists (also the Trading Port tiles) follow it
+- **Town order**: TNT's tables and the game's lists of your towns use the game's own town order (Options > Town Order); each town name shows its trade good
+- **Shipping**: drag a resource number onto the same resource of another town; the dialog works out ships and amounts, with reserve rules for what stays behind. Dry run is on by default (nothing is sent until you switch it off in Options > World)
+- **Advisor alerts**: toast, desktop notification and a short beep when an advisor button turns to alert
 - **Quick view**: hover a table button to peek at that table; the last table you chose is remembered
 - **Refresh tour**: visits all your cities with the game's own city switch and returns to where you started
 - **Island view**: town level shown next to every city
 - **Layout keeper**: remembers the position of the main window, sidebar and city map
-- **Cleanup and tweaks**: premium offers, flying shop, footer navigation and some advisor clutter
+- **Cleanup and tweaks**: premium offers, flying shop, birds, optional removal of other city view animations, footer navigation, some advisor clutter; the Trade Fleet opens with every row expanded
 - **Modules and plugins**: switch feature modules on and off in the options; third-party plugins can read game data through a safe API
 
 See [docs/features.md](docs/features.md) for the full description and [docs/plugins.md](docs/plugins.md) for plugin authors. Developer notes are in [docs/developer-readme.md](docs/developer-readme.md); the architecture is in [docs/architecture/](docs/architecture/).

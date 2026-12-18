@@ -102,3 +102,77 @@ test('mine.open loads the island view with the mine dialog (layout kept) in the 
   for (const bad of [[0, 'wood'], [5, 'x']]) assert.equal(tnt.ikariam.do.mine.open(...bad), false);
   delete globalThis.window; delete globalThis.ikariam; delete tnt.ikariam.observer;
 });
+
+// ---- sending goods ----
+const { buildTransportBody, parseTransportView, parseSendReply, viewUrl } = await import('../../src/ikariam/transport.js');
+
+test('the send body matches the recorded order (test account, 2 ships, 1000 wood)', () => {
+  const body = buildTransportBody({ srcId: 554, dstId: 561, cargo: { wood: 1000 }, ships: 2, token: 'tok', fields: { islandId: '5694', max_capacity: '5' } });
+  assert.equal(body, 'action=transportOperations&function=loadTransportersWithFreight&destinationCityId=561&islandId=5694&oldView=&position=&avatar2Name=&city2Name=&type=&activeTab=&transportDisplayPrice=0&premiumTransporter=0&normalTransportersMax=2&cargo_resource=1000&cargo_tradegood1=0&cargo_tradegood2=0&cargo_tradegood3=0&cargo_tradegood4=0&capacity=5&max_capacity=5&jetPropulsion=0&transporters=2&backgroundView=city&currentCityId=554&templateView=transport&currentTab=tabSendTransporter&actionRequest=tok&ajax=1');
+});
+test('luxury goods go into their own cargo fields', () => {
+  const body = buildTransportBody({ srcId: 1, dstId: 2, cargo: { wine: 500, sulfur: 1500 }, ships: 4, token: 't' });
+  assert.match(body, /cargo_tradegood1=500/); assert.match(body, /cargo_tradegood4=1500/); assert.match(body, /cargo_resource=0/);
+});
+test('the transport view gives journey time, free ships and hidden fields', () => {
+  const html = `<input type="hidden" name="islandId" value="5694"/><input id="max_capacity" type="hidden" name="max_capacity" value="5"/><script>transportConfig = { 'journeyDuration': 970, 'transporterSpeed': 60, 'availableTransporters': 18, 'maxCapacityPerTransport': 500, 'loadingSpeed': 2.8, 'freeFreighters' : 2, 'freighterCapacity': 50000 }</script><input id="selectedFreightersInput" name="freightersMax" value="0"/>`;
+  const v = parseTransportView([['changeView', ['transport', html]]]);
+  assert.deepEqual([v.journeySeconds, v.freeShips, v.shipCapacity, v.fields.islandId, v.fields.max_capacity], [970, 18, 500, '5694', '5']);
+  assert.deepEqual([v.freeFreighters, v.freighterCapacity, v.freighterInputs.length], [2, 50000, 1]);
+  assert.equal(parseTransportView([['changeView', ['port', html]]]), null);
+  assert.equal(parseTransportView('nope'), null);
+});
+test('the answer: type 10 is success, anything else a refusal', () => {
+  assert.equal(parseSendReply([['provideFeedback', [{ text: 'Your order has been carried out.', type: 10 }]]]).ok, true);
+  assert.equal(parseSendReply([['provideFeedback', [{ text: 'Not enough.', type: 11 }]]]).ok, false);
+  assert.equal(parseSendReply([]).ok, false);
+});
+test('without dryRun:false the order is not sent', async () => {
+  let fetched = 0; globalThis.fetch = async () => { fetched++; return { text: async () => '[]' }; };
+  const r = await tnt.ikariam.do.transport.send({ srcId: 554, dstId: 561, cargo: { wood: 500 }, ships: 1 });
+  assert.equal(r.dryRun, true); assert.equal(fetched, 0);
+  assert.equal((await tnt.ikariam.do.transport.send({ srcId: 554, dstId: 554, cargo: {}, ships: 1 })).ok, false);
+  assert.equal(viewUrl({ srcId: 1, dstId: 2, token: 'a b' }).includes('actionRequest=a+b'), true);
+});
+
+test('a real send from the town on screen goes through the game\'s own handler, from another town to neither (its header numbers belong to the town on screen)', async () => {
+  const okReply = JSON.stringify([['provideFeedback', [{ text: 'Your order has been carried out.', type: 10 }]], ['changeView', ['port', '<div/>']]]);
+  globalThis.fetch = async () => ({ text: async () => okReply });
+  const fed = [], seen = [];
+  globalThis.ikariam = { model: { actionRequest: 'tok' }, controller: { ajaxResponder: { parseResponse: (t) => fed.push(t) } } };
+  tnt.ikariam.observer = { snapshot: () => ({ cityId: 554 }), observe: (t) => seen.push(t) };
+  let r = await tnt.ikariam.do.transport.send({ srcId: 554, dstId: 561, cargo: { wood: 500 }, ships: 1, dryRun: false });
+  assert.equal(r.ok, true); assert.equal(fed.length, 1); assert.equal(seen.length, 0);
+  r = await tnt.ikariam.do.transport.send({ srcId: 628, dstId: 561, cargo: { wood: 500 }, ships: 1, dryRun: false });
+  assert.equal(r.ok, true); assert.equal(r.onScreen, false); assert.equal(fed.length, 1); assert.equal(seen.length, 0);
+  delete globalThis.ikariam;
+});
+
+test('journey formula reproduces the recorded 970 s and gives the freighter time', async () => {
+  const { journeySeconds } = await import('../../src/ikariam/transport.js');
+  const c = { distance: 1.4142135623730951, fleetJourneyTime: 72000, transporterSpeed: 60, worldBonus: 1.75, governmentBonus: 1, tritonInjectorLevel: 0, poseidonEffect: 0, marineChartArchiveBonus: 1, minimumJourneyDuration: 90 };
+  assert.equal(journeySeconds(c), 970);
+  assert.equal(journeySeconds(c, true), 16971);                       // ceil(60*1.75/20)=6 -> 101823.4/6 = 16970.6, rounded up
+  assert.equal(journeySeconds({ ...c, marineChartArchiveBonus: 0.5 }), 485);   // Sea Chart Archive halves it
+  assert.equal(journeySeconds({ ...c, distance: 0.0001 }), 90);       // never below the minimum
+  assert.equal(journeySeconds({ ...c, worldBonus: undefined }), null);
+});
+
+test('a freighter order carries usedFreightersShips after normalTransportersMax (recorded on a real account: 1 freighter + 1 merchant ship, 35,419 wood + 18,201 marble)', () => {
+  const body = buildTransportBody({ srcId: 13204, dstId: 13197, cargo: { wood: 35419, marble: 18201 }, ships: 1, freighters: 1, token: 't', fields: { islandId: '4136', max_capacity: '5' } });
+  assert.match(body, /normalTransportersMax=1&usedFreightersShips=1&cargo_resource=35419&cargo_tradegood1=0&cargo_tradegood2=18201&/);
+  assert.match(body, /&transporters=1&/);
+  assert.doesNotMatch(buildTransportBody({ srcId: 1, dstId: 2, cargo: {}, ships: 1, token: 't' }), /usedFreightersShips/);
+});
+test('a freighters-only order is accepted by the command, an empty one is not', async () => {
+  const a = await tnt.ikariam.do.transport.send({ srcId: 5, dstId: 6, cargo: { wood: 50000 }, ships: 0, freighters: 1 });
+  assert.equal(a.ok, true); assert.match(a.body, /transporters=0/);
+  assert.equal((await tnt.ikariam.do.transport.send({ srcId: 5, dstId: 6, cargo: {}, ships: 0, freighters: 0 })).ok, false);
+});
+
+test('replyToken reads the next actionRequest from updateGlobalData', async () => {
+  const { replyToken } = await import('../../src/ikariam/transport.js');
+  assert.equal(replyToken(JSON.stringify([['changeView', ['x', '']], ['updateGlobalData', { actionRequest: 'abc123' }]])), 'abc123');
+  assert.equal(replyToken('not json'), null);
+  assert.equal(replyToken('[["updateGlobalData",{}]]'), null);
+});

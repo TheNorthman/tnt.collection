@@ -2,7 +2,9 @@ import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_TOOLTIP_TEMPLATES } from './templates.js';
-import { tip, chip, segBar, fmt, storageKind } from '../../shared/tipFormat.js';
+import { placeTip } from '../../shared/tipPosition.js';
+import { icon, cityLabel } from '../../shared/icons.js';
+import { tip, chip, segBar, fmt, storageKind, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, groupProduction, resourceFacts } from '../../shared/resourceInfo.js';
 // Tooltip/Bubbletip Testing Module
 tnt.tooltip = {
@@ -21,7 +23,7 @@ tnt.tooltip = {
         $(BubbleTips.bubbleNode).css('pointer-events', 'none');
         $(BubbleTips.infoNode).css('pointer-events', 'none');
 
-        // Patch BubbleTips hover tooltip position to auto-flip above cursor when near viewport bottom
+        // Patch BubbleTips hover tooltip position to prefer above the cursor, below only when there is no room above
         if (!BubbleTips._tntTooltipAutoFlip) {
             const originalBindBubbleTip = BubbleTips.bindBubbleTip.bind(BubbleTips);
             BubbleTips.bindBubbleTip = function (location, type, html, n, target, minSize) {
@@ -34,42 +36,21 @@ tnt.tooltip = {
                     $target.off('mousemove');
                     $target.off('mousemove.tnt_tooltip_auto_flip');
 
+                    let prevSide = null;
+                    $target.on('mouseenter.tnt_tooltip_auto_flip', () => { prevSide = null; });
                     $target.on('mousemove.tnt_tooltip_auto_flip', function (event) {
                         if (!BubbleTips.infotip || !BubbleTips.infoNode) return;
-
                         const $tip = $(BubbleTips.infotip);
-                        const tooltipWidth = $tip.outerWidth();
-                        const tooltipHeight = $tip.outerHeight();
                         const scrollLeft = $(document).scrollLeft();
                         const scrollTop = $(window).scrollTop();
-                        const winWidth = $(window).width();
-                        const winHeight = $(window).height();
-
-                        const pageX = event.pageX || event.clientX + scrollLeft;
-                        const pageY = event.pageY || event.clientY + scrollTop;
-
-                        const xOffset = Number(BubbleTips.offsetLeft || 0);
-                        const yOffset = Number(BubbleTips.offsetTop || 0) + (window.isIE ? 10 : 0);
-                        const aboveGap = 15; // keep a small gap when flipped above cursor
-
-                        let left = pageX + xOffset;
-                        let top = pageY + yOffset;
-
-                        if (left + tooltipWidth - 20 > winWidth + scrollLeft) {
-                            left = pageX - tooltipWidth + 20;
-                        }
-                        if (left < scrollLeft + 20) {
-                            left = scrollLeft + 20;
-                        }
-
-                        if (top + tooltipHeight + 10 > winHeight + scrollTop) {
-                            top = pageY - tooltipHeight - aboveGap;
-                        }
-                        if (top < scrollTop + 10) {
-                            top = scrollTop + 10;
-                        }
-
-                        $(BubbleTips.infoNode).css({ top: top + 'px', left: left + 'px' });
+                        const pos = placeTip({
+                            x: event.clientX, y: event.clientY,
+                            w: $tip.outerWidth(), h: $tip.outerHeight(),
+                            vw: $(window).width(), vh: $(window).height(),
+                            prev: prevSide
+                        });
+                        prevSide = pos.side;
+                        $(BubbleTips.infoNode).css({ top: (pos.top + scrollTop) + 'px', left: (pos.left + scrollLeft) + 'px' });
                     });
                 }
 
@@ -91,6 +72,63 @@ tnt.tooltip = {
     // numbers and units in the TNT tooltips: bold black
     bold(text) { return `<b style="color:#000 !important;">${text}</b>`; },
 
+    // Header tooltip of a resource icon: what all own towns produce of it. One bar split into one colour per town,
+    // and a legend (colour, town, per hour, per 24 h) in the same colours. No help text.
+    productionTip(key) {
+        const names = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Crystal Glass', sulfur: 'Sulfur' };
+        const prod = Object.values(tnt.data.storage.city || {}).filter(c => c && c.isOwn !== false)
+            .map(c => ({ c, f: resourceFacts(c, key) })).filter(x => x.f.perHour !== null && x.f.produced)
+            .sort((a, b) => b.f.perHour - a.f.perHour);
+        if (key === 'wine') return tnt.tooltip.wineTip(names[key]);
+        if (!prod.length) return tip({ title: `${names[key]} - no production seen yet` });
+        const totalH = prod.reduce((a, x) => a + x.f.perHour, 0), total24 = prod.reduce((a, x) => a + x.f.per24h, 0);
+        const color = (i) => `hsl(${Math.round(i * 360 / prod.length + 200) % 360},55%,68%)`;
+        const bold = (t) => `<b style="color:#000 !important;">${t}</b>`;
+        const segs = prod.map(({ c, f }, i) => ({ n: f.perHour, color: color(i), title: `${c.name}: ${fmt(f.perHour)}/h` }));
+        const tbl = tnt.tooltip.legendTable(['City', '/h', '/24h'], [
+            ...prod.map(({ c, f }, i) => ({ sw: color(i), cells: [cityLabel(c), bold(fmt(f.perHour)), bold(fmt(f.per24h))] })),
+            { sw: 'transparent', total: true, cells: [bold('Total'), bold(fmt(totalH)), bold(fmt(total24))] }]);
+        return tip({ minWidth: 300, title: `${names[key]} - ${prod.length} ${prod.length === 1 ? 'city' : 'cities'}`, tag: `${bold(`+${fmt(totalH)}/h`)}`, extraBars: [segBar({ segs })], chipLines: [[tbl]] });
+    },
+
+    // Legend table of the production tooltips: first column left (swatch + name), the number columns right aligned so the figures line up.
+    // head: column titles; rows: [{ cells: [html,...], sw: colour, total: bool }]
+    legendTable(head, rows) {
+        const td = (h, i) => `<td style="padding:1px 0 1px ${i ? 14 : 0}px;text-align:${i ? 'right' : 'left'};white-space:nowrap;font-variant-numeric:tabular-nums;">${h}</td>`;
+        const th = head.map((h, i) => `<td style="padding:0 0 1px ${i ? 14 : 0}px;text-align:${i ? 'right' : 'left'};font-size:10px;color:${TIP_COLORS.mute};white-space:nowrap;">${h}</td>`).join('');
+        const sw = (c) => `<span style="display:inline-block;width:10px;height:10px;margin-right:6px;border:1px solid rgba(0,0,0,.4);border-radius:2px;vertical-align:-1px;background:${c};"></span>`;
+        const body = rows.map(r => `<tr${r.total ? ` style="border-top:1px solid ${TIP_COLORS.line};"` : ''}>${r.cells.map((c, i) => td(i ? c : (r.sw === null ? '' : sw(r.sw)) + c, i)).join('')}</tr>`).join('');
+        return `<table style="border-collapse:collapse;width:100%;margin-top:2px;"><tr>${th}</tr>${body}</table>`;
+    },
+
+    // Wine header tooltip: production AND consumption (tavern wine spending, every own town uses wine whether it makes any or not).
+    // Bar 1: production per town (colours), bar 2: what is consumed of it (red) and what is left (green); a deficit fills the bar red.
+    // Rows: production, consumption (red), net per hour and per 24 h.
+    wineTip(name) {
+        const rows = Object.values(tnt.data.storage.city || {}).filter(c => c && c.isOwn !== false).map(c => {
+            const f = resourceFacts(c, 'wine');
+            const prod = f.produced ? f.perHour : 0, cons = Number.isFinite(f.wineSpending) ? f.wineSpending : 0;
+            return { c, prod, cons, net: prod - cons };
+        }).filter(r => r.prod > 0 || r.cons > 0).sort((a, b) => b.prod - a.prod || b.cons - a.cons);
+        if (!rows.length) return tip({ title: `${name} - nothing seen yet` });
+        const bold = (t, col) => `<b style="color:${col || '#000'} !important;">${t}</b>`;
+        const sgn = (v) => (v < 0 ? '-' : '+') + fmt(Math.abs(v));
+        const netCol = (v) => (v < 0 ? TIP_COLORS.red : TIP_COLORS.green);
+        const producers = rows.filter(r => r.prod > 0);
+        const color = (i) => `hsl(${Math.round(i * 360 / producers.length + 200) % 360},55%,68%)`;
+        const sum = (k) => rows.reduce((a, r) => a + r[k], 0);
+        const P = sum('prod'), C = sum('cons'), N = P - C;
+        const u = (t) => `<span style="font-size:10px;color:${TIP_COLORS.mute};">${t}</span>`;
+        const cells = (r, strong) => [strong ? bold(r.label) : r.label, r.prod ? bold('+' + fmt(r.prod)) : u('-'), r.cons ? bold('-' + fmt(r.cons), TIP_COLORS.red) : u('0'), bold(sgn(r.net), netCol(r.net)), bold(sgn(r.net * 24), netCol(r.net))];
+        const prodBar = segBar({ segs: producers.map((r, i) => ({ n: r.prod, color: color(i), title: `${r.c.name}: ${fmt(r.prod)}/h` })), label: 'Production', right: `+${fmt(P)}/h` });
+        const useBar = segBar({ segs: C >= P ? [{ n: 1, color: '#ea6b62', title: 'consumption' }] : [{ n: C, color: '#ea6b62', title: `consumed ${fmt(C)}/h` }, { n: P - C, color: '#7cc47c', title: `left ${fmt(P - C)}/h` }],
+            label: `Used -${fmt(C)}/h`, right: `Net ${sgn(N)}/h` });
+        const tbl = tnt.tooltip.legendTable(['City', 'prod /h', 'used /h', 'net /h', 'net /24h'], [
+            ...rows.map(r => ({ sw: producers.includes(r) ? color(producers.indexOf(r)) : 'rgba(120,120,120,.35)', cells: cells({ ...r, label: cityLabel(r.c) }) })),
+            { sw: 'transparent', total: true, cells: cells({ prod: P, cons: C, net: N, label: 'Total' }, true) }]);
+        return tip({ minWidth: 470, title: `${name} - ${rows.length} ${rows.length === 1 ? 'city' : 'cities'}`, tag: bold(`${sgn(N)}/h net`, netCol(N)), extraBars: [prodBar, useBar], chipLines: [[tbl]] });
+    },
+
     // Tooltip of one resource number (one own city, one resource): stock against capacity as a bar, production, time to full.
     // The stock is what was seen last; "est" adds the production since then.
     resourceTip(city, key, cityName, resName) {
@@ -103,19 +141,39 @@ tnt.tooltip = {
         else if (!f.produced) top.push(chip({ value: 'not produced here' }));
         else {
             top.push(chip({ label: 'prod', value: `+${fmt(f.perHour)}`, unit: '/h' }), chip({ label: '24h', value: fmt(f.per24h) }));
-            if (f.secondsToFull !== null) lines[0].push(f.secondsToFull <= 0 ? chip({ label: 'storage', value: 'full', kind: 'bad' }) : chip({ label: 'full in', value: `~${formatDuration(f.secondsToFull)}`, kind: 'est' }));
+            if (f.secondsToFull !== null) lines[0].push(f.secondsToFull <= 0 ? chip({ label: 'storage', value: 'full', kind: 'bad' }) : chip({ label: icon('time', 'full in'), value: `~${formatDuration(f.secondsToFull)}`, kind: 'est' }));
         }
         if (f.wineSpending) lines[0].push(chip({ label: 'wine used', value: `-${fmt(f.wineSpending)}`, unit: '/h', kind: 'bad' }));
         // an estimate that differs from the stock under the cursor is worth a chip
         if (f.estimate !== null && f.seenAgo > 120) lines[0].push(chip({ label: 'now', value: `~${fmt(Math.round(f.estimate))}`, kind: 'est' }));
+        const ex = tnt.tooltip.resourceExtras(city, key, f);
         return tip({
             title: `${resName} · ${cityName}`,
             tag: f.stock !== null && pct === null ? fmt(f.stock) : '',
             topLines: [top],
             bar: pct !== null ? { pct: Math.max(pct, 0), kind: storageKind(pct), label: `Warehouse ${pct}% full`, right: `${fmt(f.stock)} / ${fmt(f.capacity)}` } : null,
-            chipLines: lines,
+            lowerBars: ex.lowerBars,
+            chipLines: [...lines, ...ex.chipLines],
             footer: f.seenAgo !== null ? `seen ${formatDuration(f.seenAgo)} ago` : ''
         });
+    },
+
+    // The mine's capacity (places). The slider maximum is lower than it when people are short (203 inhabitants -> 203). With overload allowed
+    // it is 1.5 x the capacity (Pak Chong saw mill: slider 1,498, capacity 999) and other players may run 1,498 workers there, so the
+    // players' maximum is no proof of capacity. Overload shows when slider / 1.5 equals what players on the island work; else the
+    // larger of the slider and the players' maximum.
+    mineMax(mine) {
+        const counts = (mine.players || []).map(p => (Number.isFinite(p.workers) ? Math.round(p.workers) : 0));
+        const playersMax = Math.max(0, ...counts);
+        const slider = mine.maxWorkers;
+        const base = Math.round(slider / 1.5);
+        const near = (c, v) => c > 0 && Math.abs(c - v) <= 1;
+        // 1) slider is 1.5 x capacity and players work the capacity; 2) a player runs 1.5 x the slider (overloading the capacity = slider);
+        // 3) otherwise the larger of the slider and the players' maximum
+        return !Number.isFinite(slider) ? playersMax
+            : counts.some(c => near(c, base)) ? base
+            : counts.some(c => near(c, Math.round(slider * 1.5))) ? slider
+            : Math.max(slider, playersMax);
     },
 
     // Tooltip of a mine cell: the island's mine of this city (levels and upgrade end are island data seen in island view).
@@ -142,7 +200,7 @@ tnt.tooltip = {
         if (cur && mine.required !== null && mine.required !== undefined && mine.required > 0) {
             const have = Number.isFinite(mine.available) ? mine.available : 0;
             const pct = Math.min(100, Math.round(have / mine.required * 100));
-            barSpec = { pct, kind: 'info', label: `Pool for next level ${pct}%`, right: `${fmt(have)} / ${fmt(mine.required)}` };
+            barSpec = { pct, kind: 'info', label: `Next lvl ${pct}%`, right: `${fmt(have)} / ${fmt(mine.required)}` };
         }
         const extraBars = [], lowerBars = [];
         // The mine's maximum belongs to the mine (shared by every town on the island). Workers and free citizens belong to this town:
@@ -159,21 +217,7 @@ tnt.tooltip = {
             // all inhabitants that can work: employed here (green at the mine's maximum, red below it), open places up to the maximum
             // that free citizens could fill (yellow), the other free citizens (grey)
             const emp = workersHere, free = freeHere;
-            // The mine's capacity. The slider maximum is lower than it when people are short (203 inhabitants -> 203). With overload allowed
-            // it is 1.5 x the capacity (Pak Chong saw mill: slider 1,498, capacity 999) and other players may run 1,498 workers there, so the
-            // players' maximum is no proof of capacity. Overload shows when slider / 1.5 equals what players on the island work; else the
-            // larger of the slider and the players' maximum.
-            const counts = (mine.players || []).map(p => (Number.isFinite(p.workers) ? Math.round(p.workers) : 0));
-            const playersMax = Math.max(0, ...counts);
-            const slider = mine.maxWorkers;
-            const base = Math.round(slider / 1.5);
-            const near = (c, v) => c > 0 && Math.abs(c - v) <= 1;
-            // 1) slider is 1.5 x capacity and players work the capacity; 2) a player runs 1.5 x the slider (overloading the capacity = slider);
-            // 3) otherwise the larger of the slider and the players' maximum
-            const max = !Number.isFinite(slider) ? playersMax
-                : counts.some(c => near(c, base)) ? base
-                : counts.some(c => near(c, Math.round(slider * 1.5))) ? slider
-                : Math.max(slider, playersMax);
+            const max = tnt.tooltip.mineMax(mine);
             const open = Math.max(0, Math.min(free, max - emp));
             // the bar is the whole mine (max places), or all our people when there are more than places (the surplus is grey). Employed: green when the mine is full, yellow when all our people work (none free),
             // red when free people are left; the free people that could fill places are yellow; the places nobody can fill are grey.
@@ -206,18 +250,6 @@ tnt.tooltip = {
             if (Number.isFinite(mine.seenAt)) footer = `mine screen seen ${formatDuration((Date.now() - mine.seenAt) / 1000)} ago`
             if (!extraBars.length) footer += ` · workers bar needs: ${!sameCity ? 'the screen of this city' : missing.join(', ')}`;
         } else if (lvlKnown) footer = 'mine screen not seen at this level yet';
-        // what the player's own cities on this island make from this mine
-        if (resKey) {
-            const key = `${(/(\d+)\s*:\s*(\d+)/.exec(city.cityIslandCoords || '') || []).slice(1).join(':')}`;
-            const prod = Object.values(tnt.data.storage.city || {}).filter(c => c && c.isOwn !== false && (/(\d+)\s*:\s*(\d+)/.exec(c.cityIslandCoords || '') || []).slice(1).join(':') === key)
-                .map(c => ({ c, f: resourceFacts(c, resKey) })).filter(x => x.f.perHour !== null && (wood || x.f.produced));
-            if (prod.length) {
-                const grouped = groupProduction(prod.map(({ c, f }) => ({ name: c.name, perHour: f.perHour, per24h: f.per24h })));
-                const pc = (label, h, d) => chip({ label, value: `${fmt(h)}`, unit: `/h · ${fmt(d)}/24h` });
-                lines.push(grouped.rows.map(r => pc(r.label, r.perHour, r.per24h)));
-                if (grouped.total) lines.push([pc('total', grouped.total.perHour, grouped.total.per24h)]);
-            }
-        }
         return {
             html: tip({
                 title: `${names[resKey] || (wood ? 'Saw mill' : 'Luxury mine')} · ${lvlKnown ? `Lv ${level}` : 'level ?'}`,
@@ -234,14 +266,21 @@ tnt.tooltip = {
 
         $el.off('mouseover.tnt mouseout.tnt');
 
-        const showTooltip = (element) => {
+        const showTooltip = (element, ev) => {
             try {
                 BubbleTips.clear?.();
                 BubbleTips.init?.();
-                $(BubbleTips.infoNode).css({ 'z-index': '100000001', 'display': 'block' });
+                $(BubbleTips.infoNode).css({ 'z-index': '100000001', 'display': 'block', 'pointer-events': 'none' });
+                $(BubbleTips.bubbleNode).css('pointer-events', 'none');
                 // undo an earlier widening, then (wide) let the box and every wrapper around our content size to the content
                 $('.tnt_wide_fix').css({ 'max-width': '', 'width': '', 'min-width': '' }).removeClass('tnt_wide_fix');
                 BubbleTips.bindBubbleTip(6, 13, html, null, element, false);
+                // place the box at once from the entry point, so it never sits under the cursor before the first mouse move
+                if (ev && BubbleTips.infotip && BubbleTips.infoNode) {
+                    const $tip = $(BubbleTips.infotip);
+                    const pos = placeTip({ x: ev.clientX, y: ev.clientY, w: $tip.outerWidth(), h: $tip.outerHeight(), vw: $(window).width(), vh: $(window).height(), prev: null });
+                    $(BubbleTips.infoNode).css({ top: (pos.top + $(window).scrollTop()) + 'px', left: (pos.left + $(document).scrollLeft()) + 'px' });
+                }
                 if (wide) {
                     const widen = () => {
                         const $w = $(BubbleTips.infoNode).find('.tnt_tip_wide');
@@ -261,7 +300,7 @@ tnt.tooltip = {
         $el.on('mouseover.tnt', function (event) {
             const related = event.relatedTarget;
             if (related && $(related).closest($el).length) return;
-            showTooltip(this);
+            showTooltip(this, event);
         });
 
         $el.on('mouseout.tnt', function (event) {
@@ -274,6 +313,30 @@ tnt.tooltip = {
     // Bind a template tooltip to an element, filling in calculated values for resources/buildings
     bindTemplateTooltip($el, section, key, context = 'header') {
         if (!$el || $el.length === 0) return;
+
+        // Cells without a text template (city, population, citizens, army, navy, total row) and the group header icons
+        if (section === 'cityinfo') {
+            const html = tnt.tooltip.cityInfoTip($el);
+            if (html) tnt.tooltip.bindToElement($el, html, true);
+            return;
+        }
+        if (section === 'resource' && context === 'header' && ['population', 'citizens', 'militaryUnits', 'navy'].includes(key)) {
+            const html = tnt.tooltip.groupTip(key);
+            if (html) tnt.tooltip.bindToElement($el, html, true);
+            return;
+        }
+
+        if (section === 'mine' && context === 'header') {
+            const html = tnt.tooltip.minesHeaderTip(key);
+            if (html) tnt.tooltip.bindToElement($el, html, true);
+            return;
+        }
+
+        if (section === 'building' && context === 'header') {
+            const html = tnt.tooltip.buildingHeaderTip(key);
+            if (html) tnt.tooltip.bindToElement($el, html, true);
+            return;
+        }
 
         // Helpers
         const replaceAll = (template, replacements) => {
@@ -302,6 +365,12 @@ tnt.tooltip = {
             return { title: titleText, body: bodyText };
         };
 
+        if (section === 'resource' && context === 'header' && RESOURCE_KEYS.includes(key)) {
+            const html = tnt.tooltip.productionTip(key);
+            if (html) tnt.tooltip.bindToElement($el, html, true);
+            return;
+        }
+
         if (section === 'resource') {
             const $row = $el.closest('tr');
             const cityId = $el.data('city-id') || ($row.length ? $row.data('city-id') : null);
@@ -310,7 +379,7 @@ tnt.tooltip = {
             const storeCity = tnt.data.storage.city?.[cityId];
             const storeForeignCity = tnt.data.storage.foreign?.[cityId];
             const allCities = tnt.get.player.list.cities() || {};
-            const cityName = storeCity?.name || storeCity?.cityName || storeForeignCity?.name || allCities?.[cityId]?.name || allCities?.[cityId]?.cityName || `City ${cityId}`;
+            const cityName = cityLabel(storeCity || storeForeignCity || allCities?.[cityId] || {}, storeCity?.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`);
 
             const names = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Crystal Glass', sulfur: 'Sulfur' };
             let html;
@@ -358,10 +427,10 @@ tnt.tooltip = {
 
             const allCities = tnt.get.player.list.cities() || {};
             const city = tnt.data.storage.city?.[cityId] || tnt.data.storage.foreign?.[cityId] || {};
-            const cityName = city.name || city.cityName || allCities?.[cityId]?.name || allCities?.[cityId]?.cityName || `City ${cityId}`;
+            const cityName = cityLabel(city.name ? city : (allCities?.[cityId] || city), city.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`);
 
             let levelSum = 0;
-            let levelText = '', levelNote = '', status = null, cellBlocks = [];
+            let levelText = '', levelNote = '', status = null, cellBlocks = [], thBars = [], thChips = [];
             if (context === 'cell') {
                 let levels = [];
                 if (key === 'palaceOrColony') {
@@ -397,6 +466,27 @@ tnt.tooltip = {
                     [...groups.entries()].sort((x, y) => x[0] - y[0]).forEach(([, list]) => blocks.push(list.map(costBlock).find(Boolean) || null));
                 }
                 cellBlocks = blocks.filter(Boolean);
+                // Town Hall cell: what the Town Hall view told us about this town (needs that view opened once).
+                const th = key === 'townHall' ? city.townHall : null;
+                if (th) {
+                    const sg = (v) => `${v < 0 ? '-' : '+'}${fmt(Math.abs(Math.round(v)))}`;
+                    const ok = (v) => Number.isFinite(v);
+                    const split = [['wood workers', th.woodWorkers, '#7cc47c'], ['mine workers', th.specialWorkers, '#f2c744'], ['scientists', th.scientists, '#8fb8e0'], ['priests', th.priests, '#c9a0dc'], ['free citizens', th.citizens, '#d9d0b8']].filter(x => ok(x[1]) && x[1] > 0);
+                    const tot = split.reduce((a, x) => a + x[1], 0);
+                    if (tot) thBars = [segBar({ segs: split.map(x => ({ n: x[1], color: x[2], title: `${x[0]}: ${fmt(x[1])}` })), label: split.map(x => `${x[0]} ${fmt(x[1])}`).join(' · '), right: fmt(tot) })];
+                    thChips = [
+                        [ok(th.netGold) ? chip({ label: icon('gold', 'net gold') + ' net', value: sg(th.netGold), unit: '/h', kind: th.netGold < 0 ? 'bad' : 'good' }) : null,
+                            ok(th.satisfaction) ? chip({ label: icon('happy', 'satisfaction'), value: `${fmt(th.satisfaction)}${th.mood ? ' ' + th.mood : ''}` }) : null,
+                            ok(th.growth) ? chip({ label: 'growth', value: `${th.growth > 0 ? '+' : ''}${th.growth}`, unit: '/h', kind: th.growth < 0 ? 'bad' : undefined }) : null],
+                        [ok(th.scientists) ? chip({ label: icon('scientist', 'scientists'), value: fmt(th.scientists) }) : null,
+                            ok(th.research) ? chip({ label: icon('research', 'research points per hour'), value: sg(th.research), unit: '/h', kind: 'good' }) : null,
+                            ok(th.researchCost) ? chip({ label: icon('gold', 'what the scientists cost') + ' cost', value: sg(th.researchCost), unit: '/h', kind: 'bad' }) : null],
+                        [ok(th.housing) ? chip({ label: 'housing', value: `${fmt(th.occupied ?? 0)} / ${fmt(th.housing)}` }) : null,
+                            ok(th.corruption) ? chip({ label: 'corruption', value: `${th.corruption}%`, kind: th.corruption > 0 ? 'bad' : undefined }) : null,
+                            ok(th.actionPoints) ? chip({ label: icon('actionPoints', 'action points'), value: `${th.actionPoints}${ok(th.actionPointsMax) ? ' / ' + th.actionPointsMax : ''}` }) : null],
+                        [ok(th.garrisonLand) ? chip({ label: 'garrison limit', value: `${fmt(th.garrisonLand)} land${ok(th.garrisonSea) ? ' · ' + fmt(th.garrisonSea) + ' sea' : ''}` }) : null]
+                    ].map(l => l.filter(Boolean)).filter(l => l.length);
+                }
                 const upgr = levels.find(b => b.underConstruction);
                 status = upgr ? { text: levels.length === 1 ? `upgrading to ${lvlOf(upgr) + 1}` : 'under construction', kind: 'bad' } : levels.some(b => b.upgradable) ? { text: 'upgradable', kind: 'good' } : null;
             }
@@ -416,7 +506,8 @@ tnt.tooltip = {
                 const html = tip({
                     title: `${replacements.buildingName}${levelText}`, tag: status ? status.text : '', tagKind: status ? status.kind : undefined,
                     notes: [levelNote],
-                    chipLines: cellBlocks.flatMap(bl => [[`<div style="font-size:10.5px;color:#6b5d3c;margin-top:2px;">${bl.note}</div>`], bl.chips])
+                    extraBars: thBars,
+                    chipLines: [...cellBlocks.flatMap(bl => [[`<div style="font-size:10.5px;color:#6b5d3c;margin-top:2px;">${bl.note}</div>`], bl.chips]), ...thChips]
                 });
                 tnt.tooltip.bindToElement($el, html, true);
                 return;
@@ -450,12 +541,12 @@ tnt.tooltip = {
             const $container = $(this);
             const section = $container.data('tooltip-section') || ($container.data('resource') ? 'resource' : ($container.data('building-type') ? 'building' : null));
             const context = $container.data('tooltip-context') || 'header';
-            const key = $container.data('resource') || $container.data('building-type') || $container.data('mine');
+            const key = $container.data('resource') || $container.data('building-type') || $container.data('mine') || $container.data('cityinfo');
             if (!section || !key) return;
 
             // For building header cells, also bind tooltip to inner link/image nodes so hovering them triggers the same tooltip.
             // Resource and mine cells: icons inside the cell must not catch the mouse themselves, so the whole cell (icon and number) is one hover area.
-            const isCell = section === 'resource' || section === 'mine';
+            const isCell = section === 'resource' || section === 'mine' || section === 'cityinfo';
             if (isCell) $container.find('img').css('pointer-events', 'none');
             const $bindTargets = isCell ? $container : $container.add($container.find('a, img'));
             tnt.tooltip.bindTemplateTooltip($bindTargets, section, key, context);
