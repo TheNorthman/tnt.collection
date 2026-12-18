@@ -129,6 +129,9 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             ['tntAllChangeNavigationCoord', settings.changeNavigationCoord, 'Number coord input', 'Make the footer coordinate fields number inputs']
         ])) + section('Trade Fleet', rows([
             ['tntMerchantNavyExpandAll', tnt.settings.get('merchantNavyExpandAll', true), 'Expand all rows', 'Open the Trade Fleet view with every transport row expanded']
+        ])) + section('Shipping (drag a resource number onto the same resource of another town)', rows([
+            ['tntShippingDryRun', tnt.settings.get('shippingDryRun', true) !== false, 'Dry run', 'Show everything but do not really send ships. Switch off to send for real.'],
+            ['tntShippingShiftDrop', tnt.settings.get('shippingShiftDrop', true) !== false, 'Shift-drop repeats the last amount', 'Hold Shift while dropping to send the last amount of that route without the dialog']
         ])), '');
 
         const tabs = [['General', tabGeneral], ['City', tabCity], ['Island', tabIsland], ['World', tabWorld]];
@@ -195,7 +198,9 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntCityShowMines': 'cityShowMines',
             'tntNotificationAdvisors': 'notificationAdvisors',
             'tntNotificationSound': 'notificationSound',
-            'tntMerchantNavyExpandAll': 'merchantNavyExpandAll'
+            'tntMerchantNavyExpandAll': 'merchantNavyExpandAll',
+            'tntShippingDryRun': 'shippingDryRun',
+            'tntShippingShiftDrop': 'shippingShiftDrop'
         };
 
         // The game restyles checkboxes, so nothing listens for changes: Save reads every control and stores it.

@@ -102,3 +102,34 @@ test('mine.open loads the island view with the mine dialog (layout kept) in the 
   for (const bad of [[0, 'wood'], [5, 'x']]) assert.equal(tnt.ikariam.do.mine.open(...bad), false);
   delete globalThis.window; delete globalThis.ikariam; delete tnt.ikariam.observer;
 });
+
+// ---- sending goods ----
+const { buildTransportBody, parseTransportView, parseSendReply, viewUrl } = await import('../../src/ikariam/transport.js');
+
+test('the send body matches the recorded order (test account, 2 ships, 1000 wood)', () => {
+  const body = buildTransportBody({ srcId: 554, dstId: 561, cargo: { wood: 1000 }, ships: 2, token: 'tok', fields: { islandId: '5694', max_capacity: '5' } });
+  assert.equal(body, 'action=transportOperations&function=loadTransportersWithFreight&destinationCityId=561&islandId=5694&oldView=&position=&avatar2Name=&city2Name=&type=&activeTab=&transportDisplayPrice=0&premiumTransporter=0&normalTransportersMax=2&cargo_resource=1000&cargo_tradegood1=0&cargo_tradegood2=0&cargo_tradegood3=0&cargo_tradegood4=0&capacity=5&max_capacity=5&jetPropulsion=0&transporters=2&backgroundView=city&currentCityId=554&templateView=transport&currentTab=tabSendTransporter&actionRequest=tok&ajax=1');
+});
+test('luxury goods go into their own cargo fields', () => {
+  const body = buildTransportBody({ srcId: 1, dstId: 2, cargo: { wine: 500, sulfur: 1500 }, ships: 4, token: 't' });
+  assert.match(body, /cargo_tradegood1=500/); assert.match(body, /cargo_tradegood4=1500/); assert.match(body, /cargo_resource=0/);
+});
+test('the transport view gives journey time, free ships and hidden fields', () => {
+  const html = `<input type="hidden" name="islandId" value="5694"/><input id="max_capacity" type="hidden" name="max_capacity" value="5"/><script>transportConfig = { 'journeyDuration': 970, 'transporterSpeed': 60, 'availableTransporters': 18, 'maxCapacityPerTransport': 500, 'loadingSpeed': 2.8 }</script>`;
+  const v = parseTransportView([['changeView', ['transport', html]]]);
+  assert.deepEqual([v.journeySeconds, v.freeShips, v.shipCapacity, v.fields.islandId, v.fields.max_capacity], [970, 18, 500, '5694', '5']);
+  assert.equal(parseTransportView([['changeView', ['port', html]]]), null);
+  assert.equal(parseTransportView('nope'), null);
+});
+test('the answer: type 10 is success, anything else a refusal', () => {
+  assert.equal(parseSendReply([['provideFeedback', [{ text: 'Your order has been carried out.', type: 10 }]]]).ok, true);
+  assert.equal(parseSendReply([['provideFeedback', [{ text: 'Not enough.', type: 11 }]]]).ok, false);
+  assert.equal(parseSendReply([]).ok, false);
+});
+test('without dryRun:false the order is not sent', async () => {
+  let fetched = 0; globalThis.fetch = async () => { fetched++; return { text: async () => '[]' }; };
+  const r = await tnt.ikariam.do.transport.send({ srcId: 554, dstId: 561, cargo: { wood: 500 }, ships: 1 });
+  assert.equal(r.dryRun, true); assert.equal(fetched, 0);
+  assert.equal((await tnt.ikariam.do.transport.send({ srcId: 554, dstId: 554, cargo: {}, ships: 1 })).ok, false);
+  assert.equal(viewUrl({ srcId: 1, dstId: 2, token: 'a b' }).includes('actionRequest=a+b'), true);
+});

@@ -1,0 +1,64 @@
+// transport.js: pure helpers for sending goods between two own towns (no game access, unit tested).
+// The request shape was recorded on the test account (capture label "transport-send", 2026-12-18) and is described in
+// docs/architecture/game-mechanics.md, section "Sending goods (Transport)".
+
+// cargo_* form field of each resource (wood is called cargo_resource, the luxury goods cargo_tradegood1-4)
+export const CARGO_FIELD = { wood: 'cargo_resource', wine: 'cargo_tradegood1', marble: 'cargo_tradegood2', crystal: 'cargo_tradegood3', sulfur: 'cargo_tradegood4' };
+export const DEFAULT_SHIP_CAPACITY = 500;
+
+const num = (m) => (m ? Number(m[1]) : null);
+
+// URL of the transport view of one route, as the game asks for it (GET, ajax). The reply is the usual array of [method, params].
+export function viewUrl({ srcId, dstId, token }) {
+    const q = new URLSearchParams({ view: 'transport', destinationCityId: String(dstId), position: '1', activeTab: 'tabSendTransporter', backgroundView: 'city', currentCityId: String(srcId), templateView: 'port', actionRequest: String(token ?? ''), ajax: '1' });
+    return `/?${q.toString()}`;
+}
+
+// Read what the transport view says about a route: journey time, free ships, cargo per ship and the hidden form fields.
+// reply: the array of [method, params] tuples (or the JSON text). Returns null when it holds no transport view.
+export function parseTransportView(reply) {
+    let tuples = reply;
+    if (typeof tuples === 'string') { try { tuples = JSON.parse(tuples); } catch { return null; } }
+    if (!Array.isArray(tuples)) return null;
+    const view = tuples.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && t[1][0] === 'transport');
+    const html = view && typeof view[1][1] === 'string' ? view[1][1] : null;
+    if (!html) return null;
+    const journeySeconds = num(/'journeyDuration'\s*:\s*([\d.]+)/.exec(html));
+    if (!Number.isFinite(journeySeconds)) return null;
+    const fields = {};
+    for (const m of html.matchAll(/<input[^>]*\bname="(islandId|max_capacity|jetPropulsion)"[^>]*\bvalue="([^"]*)"/g)) fields[m[1]] = m[2];
+    return {
+        journeySeconds,
+        freeShips: num(/'availableTransporters'\s*:\s*(\d+)/.exec(html)),
+        shipCapacity: num(/'maxCapacityPerTransport'\s*:\s*(\d+)/.exec(html)) || DEFAULT_SHIP_CAPACITY,
+        loadingSpeed: num(/'loadingSpeed'\s*:\s*([\d.]+)/.exec(html)),
+        fields
+    };
+}
+
+// The POST body of one "send goods" order, in the order the game's own form sends it. cargo: { wood, wine, ... } goods per resource.
+export function buildTransportBody({ srcId, dstId, cargo, ships, token, fields = {} }) {
+    const q = new URLSearchParams();
+    const put = (k, v) => q.append(k, String(v));
+    put('action', 'transportOperations'); put('function', 'loadTransportersWithFreight');
+    put('destinationCityId', dstId); put('islandId', fields.islandId ?? '');
+    ['oldView', 'position', 'avatar2Name', 'city2Name', 'type', 'activeTab'].forEach(k => put(k, ''));
+    put('transportDisplayPrice', 0); put('premiumTransporter', 0); put('normalTransportersMax', ships);
+    for (const [res, field] of Object.entries(CARGO_FIELD)) put(field, Math.max(0, Math.floor(Number(cargo?.[res]) || 0)));
+    // "capacity" was the form's max_capacity value in the recorded order (meaning not fully understood, see the docs)
+    put('capacity', fields.max_capacity ?? 5); put('max_capacity', fields.max_capacity ?? 5); put('jetPropulsion', fields.jetPropulsion ?? 0);
+    put('transporters', ships); put('backgroundView', 'city'); put('currentCityId', srcId); put('templateView', 'transport');
+    put('currentTab', 'tabSendTransporter'); put('actionRequest', token ?? ''); put('ajax', 1);
+    return q.toString();
+}
+
+// Read the answer of a send: the game says "provideFeedback" with type 10 for success; anything else is a refusal.
+export function parseSendReply(reply) {
+    let tuples = reply;
+    if (typeof tuples === 'string') { try { tuples = JSON.parse(tuples); } catch { return { ok: false, text: 'unreadable reply' }; } }
+    if (!Array.isArray(tuples)) return { ok: false, text: 'unreadable reply' };
+    const fb = tuples.find(t => Array.isArray(t) && t[0] === 'provideFeedback');
+    const list = fb && Array.isArray(fb[1]) ? fb[1] : [];
+    const text = list.map(x => x && x.text).filter(Boolean).join(' ');
+    return { ok: list.length > 0 && list.every(x => x && x.type === 10), text: text || 'no answer from the game' };
+}

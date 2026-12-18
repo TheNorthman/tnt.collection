@@ -1,4 +1,5 @@
 import { tnt } from '../core/tnt.js';
+import { viewUrl, parseTransportView, buildTransportBody, parseSendReply } from './transport.js';
 // do.js: the commands layer (restructure step 7). The only place that makes the game DO something
 // (switch city, ...). Modules call tnt.ikariam.do.*; nothing else may talk to the game's own functions.
 // Each command validates its input, returns true/false (never throws) and says what it did on the bus.
@@ -147,6 +148,39 @@ tnt.core.bus.on('ikariam:ready', () => {
     setTimeout(() => showBuilding(p.cityId, p.position, p.view, 0, true), 600);
 });
 
+
+// ---- sending goods (Transport) ----
+// Read-only: the transport view of one route (journey time, free ships, hidden form fields). Never changes anything in the game.
+async function prepareTransport(srcId, dstId) {
+    const token = typeof ikariam !== 'undefined' ? ikariam.model?.actionRequest : null;
+    const res = await fetch(viewUrl({ srcId, dstId, token }), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+    const info = parseTransportView(await res.text());
+    if (!info) throw new Error('transport view not readable');
+    return info;
+}
+// The real order. Unless dryRun === false nothing is sent: the body that WOULD be sent is returned instead.
+async function sendTransport({ srcId, dstId, cargo, ships, fields, dryRun = true }) {
+    const s = Number(srcId), d = Number(dstId), n = Number(ships);
+    if (!Number.isInteger(s) || s <= 0 || !Number.isInteger(d) || d <= 0 || s === d || !Number.isInteger(n) || n <= 0) {
+        issue('rejected', { command: 'transport.send', reason: 'invalid-input' });
+        return { ok: false, text: 'invalid order' };
+    }
+    const token = typeof ikariam !== 'undefined' ? ikariam.model?.actionRequest : null;
+    const body = buildTransportBody({ srcId: s, dstId: d, cargo, ships: n, token, fields });
+    if (dryRun !== false) { issue('issued', { command: 'transport.send', srcId: s, dstId: d, ships: n, dryRun: true }); return { ok: true, dryRun: true, text: 'dry run, nothing sent', body }; }
+    try {
+        const res = await fetch('/index.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, body });
+        const text = await res.text();
+        const result = parseSendReply(text);
+        if (result.ok) { try { tnt.ikariam.observer.observe(text); } catch (e) { /* our own data catches up at the next reply */ } }
+        issue(result.ok ? 'issued' : 'failed', { command: 'transport.send', srcId: s, dstId: d, ships: n });
+        return result;
+    } catch (e) {
+        issue('failed', { command: 'transport.send', srcId: s, dstId: d, ships: n });
+        return { ok: false, text: 'request failed' };
+    }
+}
+
 tnt.ikariam = tnt.ikariam || {};
 // Open (or refresh) one of the game's own floating windows with our HTML (the way IkaTweaks does).
 // `id` becomes the window id (#<id>_c); `html` is the mainview content. Returns true when it was shown.
@@ -170,6 +204,7 @@ function skinGameControls() {
 }
 
 tnt.ikariam.do = {
+    transport: { prepare: prepareTransport, send: sendTransport },
     window: {
         // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
         // Ask the game to resize its windows to their content (call after folding sections or switching tabs).
