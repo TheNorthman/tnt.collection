@@ -150,6 +150,16 @@ tnt.core.bus.on('ikariam:ready', () => {
 
 
 // ---- sending goods (Transport) ----
+// Give a reply to the game's own response handler, as if the game had asked for it. Returns true when it was handed over.
+function feedGame(text) {
+    try {
+        const responder = (ikariam.controller && ikariam.controller.ajaxResponder) || ikariam.getClass(ajax.Responder);
+        responder.parseResponse(text);
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
 // Read-only: the transport view of one route (journey time, free ships, hidden form fields). Never changes anything in the game.
 async function prepareTransport(srcId, dstId) {
     const token = typeof ikariam !== 'undefined' ? ikariam.model?.actionRequest : null;
@@ -172,7 +182,13 @@ async function sendTransport({ srcId, dstId, cargo, ships, fields, dryRun = true
         const res = await fetch('/index.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, body });
         const text = await res.text();
         const result = parseSendReply(text);
-        if (result.ok) { try { tnt.ikariam.observer.observe(text); } catch (e) { /* our own data catches up at the next reply */ } }
+        if (result.ok) {
+            // The reply holds the port view and the new header numbers. When the sending town is the one on screen, the game
+            // handles it exactly as after its own Send button (the port redraws and the ship is loaded in the animation); our
+            // observer sees it through the parseResponse hook. For any other town only our own data is updated.
+            const onScreen = (tnt.ikariam.observer?.snapshot().cityId ?? null) === s;
+            if (!(onScreen && feedGame(text))) { try { tnt.ikariam.observer.observe(text); } catch (e) { /* our own data catches up at the next reply */ } }
+        }
         issue(result.ok ? 'issued' : 'failed', { command: 'transport.send', srcId: s, dstId: d, ships: n });
         return result;
     } catch (e) {

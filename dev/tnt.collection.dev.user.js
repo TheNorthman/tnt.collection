@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.50
+// @version      3.1.1-dev.51
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2523,6 +2523,15 @@
     }
     setTimeout(() => showBuilding(p.cityId, p.position, p.view, 0, true), 600);
   });
+  function feedGame(text2) {
+    try {
+      const responder = ikariam.controller && ikariam.controller.ajaxResponder || ikariam.getClass(ajax.Responder);
+      responder.parseResponse(text2);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
   async function prepareTransport(srcId, dstId) {
     const token = typeof ikariam !== "undefined" ? ikariam.model?.actionRequest : null;
     const res = await fetch(viewUrl({ srcId, dstId, token }), { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" } });
@@ -2547,9 +2556,12 @@
       const text2 = await res.text();
       const result = parseSendReply(text2);
       if (result.ok) {
-        try {
-          tnt.ikariam.observer.observe(text2);
-        } catch (e) {
+        const onScreen = (tnt.ikariam.observer?.snapshot().cityId ?? null) === s;
+        if (!(onScreen && feedGame(text2))) {
+          try {
+            tnt.ikariam.observer.observe(text2);
+          } catch (e) {
+          }
         }
       }
       issue(result.ok ? "issued" : "failed", { command: "transport.send", srcId: s, dstId: d, ships: n });

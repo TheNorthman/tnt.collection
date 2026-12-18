@@ -237,4 +237,4 @@ Recorded with `npm run capture:timed -- --label transport-send`: Bangkok (554) s
 - **Not understood:** `capacity` (5, equal to `max_capacity`; the form field starts at 0 and the page sets it). TNT copies the form's `max_capacity` into it. Loading time (`loadingSpeed`) is not computed; the dialog shows the journey time only.
 - **Assumed (not proven):** that the route view and the send work for any of your own towns as `currentCityId` without switching to that town first (TNT does not switch). First real send is still to be tested.
 - **TNT:** `src/ikariam/transport.js` (pure), `tnt.ikariam.do.transport.prepare/send` (send is a dry run unless `dryRun:false`), dialog in `src/modules/shipping/shipping.js`.
-
+- **After a send from the town on screen (dev.51):** the reply is handed to the game's own `parseResponse`, so the port redraws and shows the ship being loaded (Ronny asked for it). From any other town only TNT's own data is updated, because the reply's port view would replace the wrong town's screen.
