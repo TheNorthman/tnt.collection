@@ -162,7 +162,7 @@ async function loadRoute(D) {
         if (!D.touched) {
             const can = canLeave(D, D.res), p = fleetFor(D, can, 'down');
             D.S = p.S; D.F = p.F;
-            if (!D.S && !D.F) D.S = Math.min(1, freeS(D));
+            if (!D.S && !D.F && can > 0) D.S = Math.min(1, freeS(D));
             D.goods[D.res] = Math.min(can, D.S * capS(D) + D.F * capF(D));
         }
     }
