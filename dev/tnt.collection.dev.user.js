@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.66
+// @version      3.1.1-dev.67
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4593,7 +4593,7 @@
   var SLOT_CLASSES = ["alt", "first-child", "last-child"];
   var ENTRY_TAGS = "tr, li, option, div";
   var TILE_CAP = 40;
-  var SKIP_LISTS = '[id^="tnt"], .tnt_info_panel, #tntOptionsView, #donationTableContainer, .donationTable, #mainview table.donation';
+  var SKIP_LISTS = '[id^="tnt"], .tnt_info_panel, #tntOptionsView, #donationTableContainer, .donationTable, #mainview table.donation, #merchantNavy';
   var state = { ctx: null, observer: null, timer: null, busy: false, found: /* @__PURE__ */ new Set() };
   var playerKey = () => String(tnt.get.player.id() || "default");
   function ownCities() {
@@ -4704,6 +4704,7 @@
     const entries = [...parent.children].filter((e) => e.matches(ENTRY_TAGS) && (e.tagName !== "DIV" || e.querySelectorAll("*").length < TILE_CAP));
     if (entries.length < 2) return false;
     const ids = entries.map((e) => matchCity(probeOf(e, cities), cities));
+    if (ids.filter((i) => i === null).length >= ids.filter((i) => i !== null).length) return false;
     const plan = planList(ids, order);
     if (!plan) return false;
     const nodes = plan.slots.map((i) => entries[i]);

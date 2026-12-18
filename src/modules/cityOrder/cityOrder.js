@@ -9,7 +9,7 @@ const ENTRY_TAGS = 'tr, li, option, div';
 const TILE_CAP = 40;       // a div only counts as a list entry when it is small (tiles, not page layout)
 // Lists that show own cities among other players' towns in the game's own order: left alone
 // (the mine/resource donation table keeps the player's rows together, own cities on top).
-const SKIP_LISTS = '[id^="tnt"], .tnt_info_panel, #tntOptionsView, #donationTableContainer, .donationTable, #mainview table.donation';
+const SKIP_LISTS = '[id^="tnt"], .tnt_info_panel, #tntOptionsView, #donationTableContainer, .donationTable, #mainview table.donation, #merchantNavy';   // the Trade Fleet table pairs every row with a cargo row: moving rows apart shifts the cargo bars
 const state = { ctx: null, observer: null, timer: null, busy: false, found: new Set() };
 
 const playerKey = () => String(tnt.get.player.id() || 'default');
@@ -116,6 +116,7 @@ function reorderParent(parent, cities, order) {
     const entries = [...parent.children].filter(e => e.matches(ENTRY_TAGS) && (e.tagName !== 'DIV' || e.querySelectorAll('*').length < TILE_CAP));
     if (entries.length < 2) return false;
     const ids = entries.map(e => matchCity(probeOf(e, cities), cities));
+    if (ids.filter(i => i === null).length >= ids.filter(i => i !== null).length) return false;   // rows that come in pairs (a city row plus a detail row) are not a plain city list
     const plan = planList(ids, order);
     if (!plan) return false;
     const nodes = plan.slots.map(i => entries[i]);
