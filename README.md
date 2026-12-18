@@ -6,11 +6,11 @@ TNT Collection is a user-friendly toolkit for Ikariam players who want better ci
 
 ## 🖼️ Screenshots
 
-<a href="docs/screenshots/ResourceOverview.png" target="_blank">
-  <img src="docs/screenshots/ResourceOverview.png" width="25%" alt="Resource overview screenshot">
+<a href="https://raw.githubusercontent.com/TheNorthman/tnt.collection/main/docs/screenshots/ResourceOverview.png" target="_blank">
+  <img src="https://raw.githubusercontent.com/TheNorthman/tnt.collection/main/docs/screenshots/ResourceOverview.png" width="25%" alt="Resource overview screenshot">
 </a>
-<a href="docs/screenshots/BuildingOverview.png" target="_blank">
-  <img src="docs/screenshots/BuildingOverview.png" width="25%" alt="Building overview screenshot">
+<a href="https://raw.githubusercontent.com/TheNorthman/tnt.collection/main/docs/screenshots/BuildingOverview.png" target="_blank">
+  <img src="https://raw.githubusercontent.com/TheNorthman/tnt.collection/main/docs/screenshots/BuildingOverview.png" width="25%" alt="Building overview screenshot">
 </a>
 
 *Click an image to view full size.*
