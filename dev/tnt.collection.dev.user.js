@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.70
+// @version      3.1.1-dev.71
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7664,7 +7664,7 @@ body[data-tnt] .tnt_view_buttons .tnt_view_btn:before {
 
 body[data-tnt] .tnt_view_buttons .tnt_view_resources:before { background-image: url(/cdn/all/both/resources/icon_wood.png); }
 body[data-tnt] .tnt_view_buttons .tnt_view_buildings:before { background-image: url(/cdn/all/both/img/city/townhall_l.png); }
-body[data-tnt] .tnt_view_buttons .tnt_view_army:before { background-image: url(/cdn/all/both/ikipedia/helm.png); background-size: 14px 28px; background-position: center top; }
+body[data-tnt] .tnt_view_buttons .tnt_view_army:before { background-image: url(/cdn/all/both/ikipedia/helm.png); background-size: contain; background-position: center; }
 body[data-tnt] .tnt_view_buttons .tnt_view_navy:before { background-image: url(/cdn/all/both/img/city/shipyard_l.png); }
 
 body[data-tnt] .tnt_view_buttons .tnt_view_btn.active {
@@ -7909,14 +7909,14 @@ body[data-tnt] .tnt_resource_icon {
     display: inline-block !important;
 }
 
-/* Units header icon: the game's helm sprite (17x34, two states stacked); the top half is shown, scaled down to 12px */
+/* Units header icon: the game's helm picture (17x34, a tall single image), shown whole at half size */
 body[data-tnt] .tnt_units_icon {
     display: inline-block;
     vertical-align: middle;
-    width: 12px;
-    height: 12px;
+    width: 9px;
+    height: 18px;
     background: url(/cdn/all/both/ikipedia/helm.png) no-repeat left top;
-    background-size: 12px 24px;
+    background-size: 9px 18px;
 }
 
 body[data-tnt] .tnt_building_icon {
