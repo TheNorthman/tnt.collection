@@ -1,5 +1,5 @@
 import { tnt } from '../../core/tnt.js';
-import { planShipment, leavesTooLittle, reserveOf } from '../../shared/shipMath.js';
+import { planShipment, leavesTooLittle, reserveOf, checkCargo, fitShips, roundShips } from '../../shared/shipMath.js';
 import { resourceFacts, RESOURCE_KEYS } from '../../shared/resourceInfo.js';
 import { warehouseSafe } from '../../shared/cityFacts.js';
 import { formatDuration } from '../../shared/resourceInfo.js';
@@ -53,9 +53,6 @@ function townFacts(cityId, key) {
 }
 
 // ---- the dialog ----
-const MODE_GROUPS = [['ships', 'Ships', ['ships', 'quick', 'all']], ['goal', 'By goal', ['fill', 'keep']]];
-const grpOf = (m) => MODE_GROUPS.find(g => g[2].includes(m));
-
 function css() {
     if (document.getElementById('tntShipCss')) return;
     const s = document.createElement('style');
@@ -95,7 +92,10 @@ td.tnt_ship_no{outline:2px solid ${C.red};outline-offset:-2px;opacity:.6}
 .tsd .warn.bad{border-color:${C.red};background:rgba(179,38,30,.1);color:${C.red}}.tsd .warn.amb{border-color:${C.amber};background:rgba(168,106,0,.1);color:${C.amber}}.tsd .warn.inf{border-color:${C.blue};background:rgba(31,95,153,.08);color:${C.blue}}
 .tsd .resv{display:grid;grid-template-columns:1fr auto;gap:3px 10px;align-items:center}.tsd .resv .v{text-align:right;font-weight:bold}.tsd .resv .bind{background:rgba(168,106,0,.15);border-radius:3px;padding:0 4px}
 .tsd .resv input[type=number]{width:64px}
-.tsd .xrow{display:flex;align-items:center;gap:8px;margin:2px 0}.tsd .xrow .xn{width:90px}.tsd .xrow input{width:80px}.tsd .xrow button{padding:1px 8px}
+.tsd .fleet{display:grid;grid-template-columns:120px 1fr 70px 190px;gap:4px 8px;align-items:center}.tsd .fleet input[type=range]{width:100%;min-width:0}
+.tsd .goods{display:grid;grid-template-columns:95px 84px auto auto 1fr;gap:3px 6px;align-items:center}.tsd .goods input{width:84px}.tsd .goods .main{font-weight:bold}
+.tsd .goods button,.tsd .helpers button{padding:1px 7px}.tsd .helpers{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.tsd .rsv{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.tsd .rsv input[type=number]{width:60px}
+.tsd .bd{gap:6px}.tsd .sec{padding-top:3px}
 .tsd .ft{display:flex;gap:8px;padding:8px 10px;border-top:1px solid ${C.line};align-items:center;flex-wrap:wrap}.tsd .ft .sp{flex:1}
 .tsd .pri{background:${C.green};color:#fff;border-color:#1f5a22;font-weight:bold}
 #tntShipToast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#2b2418;color:#f3e6bd;padding:8px 14px;border-radius:6px;z-index:100001;font:13px Arial,sans-serif;max-width:80vw}`;
@@ -114,15 +114,23 @@ const bar = (s, c, after, cls, reserve) => {
 };
 
 
+
+const isFr = (D) => D.F > 0;
+const freeS = (D) => (D.info && Number.isFinite(D.info.freeShips) ? D.info.freeShips : (tnt.ikariam.get.military.transporters()?.free ?? 0));
+const freeF = (D) => D.info?.freeFreighters ?? 0;
+const capS = (D) => D.info?.shipCapacity || 500;
+const capF = (D) => D.info?.freighterCapacity || 50000;
+const tripSeconds = (D) => (D.info ? (D.F > 0 ? (D.info.freighterJourneySeconds ?? D.info.journeySeconds * 20) : D.info.journeySeconds) : null);
+const canLeave = (D, k) => Math.floor(Math.max(0, D.facts[k].src.stock - reserveOf(D.facts[k].src, prefs().reserves).reserve));
+const GOODS = ['wood', 'wine', 'marble', 'crystal', 'sulfur'];
+
 function openDialog(res, srcId, dstId) {
     const src = townFacts(srcId, res), dst = townFacts(dstId, res);
     if (!src || !dst) { toast('TNT: no data for these towns yet. Visit them once so the table has numbers.'); return; }
     css(); closeDialog();
-    const pf = prefs();
-    const lastMode = pf.lastMode[res];
-    const D = { res, srcId, dstId, src, dst, info: null, infoError: null, mode: ['ships', 'quick', 'all', 'fill', 'keep'].includes(lastMode) ? lastMode : 'ships', ships: 1, quickPct: 50, keep: 5000, busy: false, kind: 'ships', extra: {} };
-    D.facts = {};
-    RESOURCE_KEYS.forEach(k => { const a = k === res ? src : townFacts(srcId, k), b = k === res ? dst : townFacts(dstId, k); if (a && b) D.facts[k] = { src: a, dst: b }; if (k !== res) D.extra[k] = 0; });
+    const D = { res, srcId, dstId, src, dst, info: null, infoError: null, S: 1, F: 0, goods: {}, keep: 5000, busy: false, facts: {} };
+    GOODS.forEach(k => { const a = k === res ? src : townFacts(srcId, k), b = k === res ? dst : townFacts(dstId, k); if (a && b) { D.facts[k] = { src: a, dst: b }; D.goods[k] = 0; } });
+    D.goods[res] = Math.min(500, canLeave(D, res));
     state.dlg = D;
     const ov = document.createElement('div');
     ov.id = 'tntShipOv'; D.ov = ov;
@@ -145,192 +153,175 @@ async function loadRoute(D) {
     try { D.info = await tnt.ikariam.do.transport.prepare(D.srcId, D.dstId); }
     catch (e) { D.infoError = e.message || 'route could not be read'; }
     if (D.info && D.info.freeFreighters > 0) tnt.core.debug?.log?.(`[TNT] shipping: freighter inputs of the transport form: ${JSON.stringify(D.info.freighterInputs)}`, 2);
-    if (state.dlg === D) { if (D.info && Number.isFinite(D.info.freeShips)) D.ships = Math.min(Math.max(D.ships, 0), freeShips(D)); drawKind(D); update(D); drawMode(D); }
-}
-
-const isFr = (D) => D.kind === 'freighters';
-const unit = (D, n = 2) => (isFr(D) ? 'freighter' : 'ship') + (n === 1 ? '' : 's');
-const freeShips = (D) => (isFr(D) ? (D.info?.freeFreighters ?? 0) : (D.info && Number.isFinite(D.info.freeShips) ? D.info.freeShips : (tnt.ikariam.get.military.transporters()?.free ?? 0)));
-const shipCap = (D) => (isFr(D) ? (D.info?.freighterCapacity || 50000) : (D.info?.shipCapacity || 500));
-const tripSeconds = (D) => (D.info ? (isFr(D) ? D.info.freighterJourneySeconds : D.info.journeySeconds) : null);
-
-function plan(D) {
-    const pf = prefs();
-    const extras = Object.keys(D.extra).filter(k => D.facts[k]).map(k => ({ key: k, amount: D.extra[k], src: D.facts[k].src }));
-    return planShipment({ mode: D.mode, p: { ships: D.ships, quickPct: D.quickPct, lastShips: pf.last[`${D.res}|${D.srcId}|${D.dstId}`]?.ships, keep: D.keep }, rounding: pf.rounding, shipCap: shipCap(D), freeShips: freeShips(D), src: D.src, dst: D.dst, reserves: pf.reserves, extras });
+    if (state.dlg !== D) return;
+    if (D.info) {
+        const fix = (v, max) => Math.min(Math.max(0, v), max);
+        D.S = fix(D.S, freeS(D)); D.F = fix(D.F, freeF(D));
+        // first look: one ship, full of the main good
+        if (!D.touched) { D.S = Math.min(1, freeS(D)); D.goods[D.res] = Math.min(canLeave(D, D.res), D.S * capS(D)); }
+    }
+    drawFleet(D); drawGoods(D); update(D);
 }
 
 function render(D) {
-    const pf = prefs(), dry = isDryRun();
+    const dry = isDryRun();
     D.ov.innerHTML = `<div class="tsd" role="dialog" aria-label="Send goods">
       <div class="hd">${tnt.dataCollector.getIcon(RES_INDEX[D.res])}<span class="ti">Send ${RES_NAME[D.res]}: ${esc(D.src.name)} → ${esc(D.dst.name)}</span><span class="big" id="tsBig"></span><span class="x" data-act="close" title="Close">✕</span></div>
       <div class="bd">
         <div class="towns" id="tsTowns"></div>
-        <div class="sec">How many?</div>
-        <div class="ctl" id="tsKind"></div>
-        <div class="tabs" id="tsTabs"></div>
-        <div class="mode" id="tsMode"></div>
-        <div id="tsRound"></div>
-        <div class="sec">Also send in the same transport <span style="text-transform:none;letter-spacing:0">(shares the ships; whole ships, any room left is shown)</span></div>
-        <div class="xrows" id="tsExtras"></div>
+        <div class="sec">Ships</div>
+        <div class="fleet" id="tsFleet"></div>
+        <div class="sec">Goods <span style="text-transform:none;letter-spacing:0">(amounts are yours to type; the buttons only fill them in)</span></div>
+        <div class="goods" id="tsGoods"></div>
+        <div class="helpers" id="tsHelpers"></div>
         <div class="sec">Keep in ${esc(D.src.name)} <span style="text-transform:none;letter-spacing:0">(the biggest ticked reserve counts)</span></div>
-        <div class="resv" id="tsResv"></div>
+        <div class="rsv" id="tsRsv"></div>
         <div id="tsWarn"></div>
         <div id="tsResult"></div>
       </div>
       <div class="ft"><span class="small m" id="tsNote">${dry ? 'Dry run is on (Options, World tab): nothing is really sent.' : ''}</span><span class="sp"></span><button data-act="close">Cancel</button><button class="pri" data-act="another">${dry ? 'Dry run, then another' : 'Send, then another'}</button><button class="pri" data-act="send">${dry ? 'Dry run' : 'Send'}</button></div></div>`;
-    drawTabs(D); drawMode(D); drawReserve(D); drawExtras(D); update(D);
+    drawFleet(D); drawGoods(D); drawHelpers(D); drawReserve(D); update(D);
 }
-function drawKind(D) {
-    const el = D.ov.querySelector('#tsKind');
-    const fr = D.info && D.info.maxFreighters !== 0 && D.info.freeFreighters > 0;
-    el.style.display = fr ? '' : 'none';
-    el.innerHTML = fr ? `<span class="small m">Ship type</span><button data-act="kind" data-k="ships" class="${D.kind === 'ships' ? 'on' : ''}">Merchant ships (${D.info.shipCapacity} each)</button><button data-act="kind" data-k="freighters" class="${D.kind === 'freighters' ? 'on' : ''}">Freighters (${fmt(D.info.freighterCapacity)} each, ${FREIGHTER_SLOWDOWN}× slower)</button>` : '';
+const val = (n) => (n ? String(n) : '');
+function drawFleet(D) {
+    const rows = [['S', 'Merchant ships', freeS(D), capS(D)]];
+    if (D.info && D.info.freeFreighters > 0) rows.push(['F', 'Freighters', freeF(D), capF(D)]);
+    D.ov.querySelector('#tsFleet').innerHTML = rows.map(([k, lab, free, cap]) => `<span>${lab}</span><input type="range" data-fl="${k}" min="0" max="${Math.max(1, free)}" value="${D[k]}"><input type="number" min="0" data-fn="${k}" value="${val(D[k])}" placeholder="0" style="width:64px"><span class="small m" id="tsFl_${k}">${free} free · ${fmt(cap)} each</span>`).join('');
 }
-function drawTabs(D) {
-    D.ov.querySelector('#tsTabs').innerHTML = MODE_GROUPS.map(g => `<span class="tab ${grpOf(D.mode) === g ? 'on' : ''}" data-act="tab" data-g="${g[0]}">${g[1]}</span>`).join('');
+function drawGoods(D) {
+    D.ov.querySelector('#tsGoods').innerHTML = GOODS.filter(k => D.facts[k]).map(k => `<span class="${k === D.res ? 'main' : ''}">${tnt.dataCollector.getIcon(RES_INDEX[k])} ${RES_NAME[k]}</span><input type="number" min="0" data-g="${k}" value="${val(D.goods[k])}" placeholder="0"><button data-act="gmax" data-k="${k}" title="Everything this town can spare">max</button><button data-act="groom" data-k="${k}" title="Fill the room left in the ships">+ room</button><span class="small m" id="tsG_${k}"></span>`).join('');
 }
-function drawMode(D) {
-    const pf = prefs(), m = D.mode, el = D.ov.querySelector('#tsMode'), g = grpOf(m);
-    const lastN = pf.last[`${D.res}|${D.srcId}|${D.dstId}`]?.ships;
-    let h = '';
-    if (g[0] === 'ships') {
-        h += `<div class="ctl"><button class="step" data-act="step" data-n="-10">−10</button><button class="step" data-act="step" data-n="-1">−</button><input type="number" id="tsShips" min="0" value="${D.ships}"><button class="step" data-act="step" data-n="1">+</button><button class="step" data-act="step" data-n="10">+10</button><input type="range" id="tsRange" min="0" max="${Math.max(1, freeShips(D))}" value="${D.ships}"><span class="small m">${freeShips(D)} free</span></div>`;
-        h += `<div class="ctl" style="margin-top:6px">${[25, 50, 75].map(p => `<button data-act="quick" data-q="${p}" class="${m === 'quick' && D.quickPct === p ? 'on' : ''}">${p} %</button>`).join('')}<button data-act="all" class="${m === 'all' ? 'on' : ''}" title="All free ships, or every ship the spare goods fill">Max (everything free)</button><button data-act="quick" data-q="last" class="${m === 'quick' && D.quickPct === 'last' ? 'on' : ''}" ${lastN && !isFr(D) ? '' : 'disabled'}>Last: ${lastN ? lastN + ' ships' : 'none yet'}</button></div>`;
-    } else {
-        h += `<div class="ctl" style="margin-bottom:6px"><label><input type="radio" name="tsSub" data-act="sub" data-m="fill" ${m === 'fill' ? 'checked' : ''}> Fill target</label>&nbsp;&nbsp;<label><input type="radio" name="tsSub" data-act="sub" data-m="keep" ${m === 'keep' ? 'checked' : ''}> Keep in source</label></div>`;
-        if (m === 'keep') h += `<div class="ctl"><span>Source keeps</span><input type="number" id="tsKeep" min="0" value="${D.keep}"><span class="small m">of ${fmt(D.src.stock)} in stock</span></div>`;
-        else h += `<div class="small m">Enough ships to fill the target warehouse.</div>`;
-    }
-    h += `<div class="small m" id="tsDesc" style="margin-top:4px"></div>`;
-    el.innerHTML = h;
-}
-function drawExtras(D) {
-    D.ov.querySelector('#tsExtras').innerHTML = Object.keys(D.extra).map(k => D.facts[k] ? `<div class="xrow"><span class="xn">${tnt.dataCollector.getIcon(RES_INDEX[k])} ${RES_NAME[k]}</span><input type="number" min="0" data-x="${k}" value="${D.extra[k] || ''}" placeholder="0"><button data-act="xmax" data-k="${k}" title="Everything this town can spare">max</button><button data-act="xroom" data-k="${k}" title="Fill the room left in the ships">+ room</button><span class="small m" id="tsX_${k}"></span></div>` : '').join('');
+function drawHelpers(D) {
+    const pf = prefs(), last = pf.last[`${D.res}|${D.srcId}|${D.dstId}`]?.ships;
+    D.ov.querySelector('#tsHelpers').innerHTML = `<span class="small m">Fill in ${RES_NAME[D.res].toLowerCase()}:</span><button data-act="h" data-h="fill">Fill target</button><button data-act="h" data-h="keep">Keep</button><input type="number" min="0" id="tsKeep" value="${D.keep}" style="width:70px" title="what stays in the source"><button data-act="h" data-h="25">25 %</button><button data-act="h" data-h="50">50 %</button><button data-act="h" data-h="75">75 %</button><button data-act="h" data-h="all" title="All free ships, or every ship the spare goods fill">Max</button><button data-act="h" data-h="last" ${last ? '' : 'disabled'}>Last${last ? ': ' + last : ''}</button><span style="margin-left:auto" class="small m">Fit ships:</span>${['nearest', 'up', 'down'].map(r => `<button data-act="fit" data-r="${r}" class="${pf.rounding === r ? 'on' : ''}" title="Set the merchant ships to hold the goods, rounding ${r === 'nearest' ? 'to the nearest ship' : r === 'up' ? 'up' : 'down'}">${{ nearest: '≈', up: '▲', down: '▼' }[r]}</button>`).join('')}`;
 }
 function drawReserve(D) {
     const r = prefs().reserves;
-    const row = (k, lab, inp) => `<label><input type="checkbox" data-act="rv" data-k="${k}" ${r[k].on ? 'checked' : ''}> ${lab} ${inp || ''}</label><span class="v" data-rvv="${k}"></span>`;
-    D.ov.querySelector('#tsResv').innerHTML =
-        row('fixed', 'Fixed', `<input type="number" data-p="fixed" min="0" value="${r.fixed.value}">`) +
-        row('pct', 'Percent of warehouse', `<input type="number" data-p="pct" min="0" max="100" value="${r.pct.value}"> %`) +
-        row('hours', 'Hours of own use', `<input type="number" data-p="hours" min="0" value="${r.hours.value}"> h <span class="small m">(wine only, other goods are not tracked)</span>`) +
-        row('queue', 'Next upgrade', '<span class="small m">(cheapest next level that needs this)</span>') +
-        row('safe', 'Safe amount (can not be looted)', '') +
-        `<b>Reserve kept</b><span class="v" id="tsRvTot"></span>`;
+    const box = (k, lab, inp) => `<label><input type="checkbox" data-act="rv" data-k="${k}" ${r[k].on ? 'checked' : ''}> ${lab} ${inp || ''}</label>`;
+    D.ov.querySelector('#tsRsv').innerHTML = box('fixed', 'Fixed', `<input type="number" data-p="fixed" min="0" value="${r.fixed.value}">`) + box('pct', '% of warehouse', `<input type="number" data-p="pct" min="0" max="100" value="${r.pct.value}">`) + box('hours', 'hours of use (wine)', `<input type="number" data-p="hours" min="0" value="${r.hours.value}">`) + box('queue', 'next upgrade') + box('safe', 'safe amount') + `<b id="tsRsvTot"></b>`;
 }
+
+// helpers: put numbers into the controls (never live links)
+function mainRoom(D) { // what the fleet can still carry of the main good once the other goods are counted
+    const others = GOODS.reduce((a, k) => a + (k === D.res ? 0 : Math.min(Math.floor(D.goods[k] || 0), D.facts[k] ? canLeave(D, k) : 0)), 0);
+    return Math.max(0, D.S * capS(D) + D.F * capF(D) - others);
+}
+function setShipsFromGoods(D) {
+    const c = checkCargo(cargoArgs(D));
+    D.S = Math.min(freeS(D), fitShips({ total: c.total, freighters: D.F, shipCap: capS(D), freighterCap: capF(D), rounding: prefs().rounding }));
+}
+function applyHelper(D, h) {
+    const pf = prefs(), k = D.res, can = canLeave(D, k), cap = capS(D);
+    D.touched = true;
+    const others = GOODS.reduce((a, g) => a + (g === k ? 0 : Math.min(Math.floor(D.goods[g] || 0), D.facts[g] ? canLeave(D, g) : 0)), 0);
+    if (h === 'fill') D.goods[k] = Math.min(can, Math.max(0, D.facts[k].dst.capacity - D.facts[k].dst.stock));
+    else if (h === 'keep') D.goods[k] = Math.max(0, Math.min(can, D.facts[k].src.stock - D.keep));
+    else {
+        const maxS = Math.max(0, Math.min(freeS(D), Math.floor((can + others) / cap)));
+        const n = h === 'all' ? maxS : h === 'last' ? Math.min(maxS, pf.last[`${D.res}|${D.srcId}|${D.dstId}`]?.ships || 0) : roundShips(maxS * Number(h) / 100, pf.rounding);
+        D.S = n; D.goods[k] = Math.max(0, Math.min(can, n * cap + D.F * capF(D) - others));
+        return;
+    }
+    setShipsFromGoods(D);
+}
+const cargoArgs = (D) => ({ cargo: D.goods, facts: D.facts, reserves: prefs().reserves, ships: D.S, freighters: D.F, shipCap: capS(D), freighterCap: capF(D), freeShips: freeS(D), freeFreighters: freeF(D) });
 
 function update(D) {
     if (state.dlg !== D) return;
-    const pf = prefs(), $ = (s) => D.ov.querySelector(s);
-    const w = [];
-    const c = plan(D), { src, dst } = D;
-    const free = freeShips(D);
-    $('#tsBig').textContent = `${c.n} ${unit(D, c.n)} · ${fmt(c.goods)}`;
-    const town = (t, after, isSrc) => `<div class="town"><div class="n"><span>${esc(t.name)}</span><span class="small m">${isSrc ? 'source' : 'target'}</span></div>${bar(t.stock, t.capacity, after, isSrc ? (after < t.capacity * .1 ? 'bad' : '') : (after > t.capacity ? 'bad' : after > t.capacity * .9 ? 'warn' : ''), isSrc ? c.reserve : 0)}<div class="rowf"><span class="m">Now</span><b>${fmt(t.stock)}</b></div><div class="rowf"><span class="m">After trip</span><b>${fmt(after)}</b></div>${t.use > 0 ? `<div class="rowf"><span class="m">Own use</span><span>${fmt(t.use)}/h · lasts ${fmtH(after / t.use)}</span></div>` : ''}</div>`;
-    $('#tsTowns').innerHTML = town(src, c.srcAfter, true) + `<div class="arrow" data-act="swap" title="Swap direction">⇄</div>` + town(dst, c.dstAfter, false);
-    const desc = $('#tsDesc');
-    if (desc) desc.textContent = D.mode === 'fill' ? `Target has ${fmt(c.space)} free space.` : D.mode === 'keep' ? `Source keeps ${fmt(D.keep)}.` : D.mode === 'quick' ? (D.quickPct === 'last' ? 'Last amount sent on this route.' : `${D.quickPct} % of the most you can send now.`) : D.mode === 'all' ? (free <= c.maxByGoods ? 'Limited by free ships.' : 'Limited by the goods after the reserve.') : '';
-    // reserve
-    c.items.forEach(() => {});
-    D.ov.querySelectorAll('[data-rvv]').forEach(el => {
-        const k = el.dataset.rvv, item = c.items.find(i => i.key === k);
-        const v = item ? item.value : (k === 'safe' ? src.safe : k === 'queue' ? src.queue : k === 'fixed' ? pf.reserves.fixed.value : k === 'pct' ? src.capacity * pf.reserves.pct.value / 100 : src.use * pf.reserves.hours.value);
-        el.textContent = fmt(v); el.className = 'v' + (c.bindKey === k ? ' bind' : '');
+    const pf = prefs(), $ = (s) => D.ov.querySelector(s), w = [];
+    const c = checkCargo(cargoArgs(D)), free = freeS(D);
+    const byKey = Object.fromEntries(c.items.map(i => [i.key, i]));
+    const main = byKey[D.res] || { amount: 0 };
+    const { src, dst } = D, srcAfter = src.stock - main.amount, dstAfter = dst.stock + main.amount;
+    $('#tsBig').textContent = `${D.S ? D.S + ' ship' + (D.S === 1 ? '' : 's') : ''}${D.S && D.F ? ' + ' : ''}${D.F ? D.F + ' freighter' + (D.F === 1 ? '' : 's') : ''}${D.S || D.F ? ' · ' : ''}${fmt(c.total)}`;
+    const resv = reserveOf(src, pf.reserves);
+    const town = (t, after, isSrc) => `<div class="town"><div class="n"><span>${esc(t.name)}</span><span class="small m">${isSrc ? 'source' : 'target'}</span></div>${bar(t.stock, t.capacity, after, isSrc ? (after < t.capacity * .1 ? 'bad' : '') : (after > t.capacity ? 'bad' : after > t.capacity * .9 ? 'warn' : ''), isSrc ? resv.reserve : 0)}<div class="rowf"><span class="m">Now → after</span><b>${fmt(t.stock)} → ${fmt(after)}</b></div>${t.use > 0 ? `<div class="rowf"><span class="m">Own use</span><span>${fmt(t.use)}/h · lasts ${fmtH(after / t.use)}</span></div>` : ''}</div>`;
+    $('#tsTowns').innerHTML = town(src, srcAfter, true) + `<div class="arrow" data-act="swap" title="Swap direction">⇄</div>` + town(dst, dstAfter, false);
+    // fleet labels and goods rows
+    ['S', 'F'].forEach(k => { const el = $(`#tsFl_${k}`); if (el) el.textContent = `${k === 'S' ? free : freeF(D)} free · ${fmt(k === 'S' ? capS(D) : capF(D))} each = ${fmt(D[k] * (k === 'S' ? capS(D) : capF(D)))}`; });
+    GOODS.forEach(k => {
+        const f = D.facts[k], el = $(`#tsG_${k}`); if (!f || !el) return;
+        const it = byKey[k], can = canLeave(D, k);
+        el.textContent = `${it && it.amount < it.typed ? `sends ${fmt(it.amount)} · ` : ''}can leave ${fmt(can)}${it && it.amount ? ` · ${f.dst.stock ? fmt(f.dst.stock) + ' → ' : ''}${fmt(it.dstAfter)}/${fmt(f.dst.capacity)}` : ''}`;
     });
-    $('#tsRvTot').textContent = `${fmt(c.reserve)}  (${fmt(c.avail)} can leave · ${c.maxByGoods} ${unit(D)} of goods)`;
-    // rounding
-    const diff = c.leftover;
-    $('#tsRound').innerHTML = D.mode === 'ships' ? '' : `<div class="sec">Rounding to whole ships</div><div class="ctl"><span class="chip"><i>wanted</i><b>${fmt(c.wantTotal)}</b></span>→<span class="chip"><i>sent</i><b>${c.n} × ${shipCap(D)} = ${fmt(c.goods)}</b></span><span class="chip ${diff > 0 ? 'est' : ''}"><i>${diff >= 0 ? 'extra' : 'short'}</i><b>${fmt(Math.abs(diff))}</b></span><span style="margin-left:auto" class="ctl">${['nearest', 'up', 'down'].map(r => `<button data-act="round" data-r="${r}" class="${pf.rounding === r ? 'on' : ''}">${{ nearest: 'Nearest', up: 'Up ▲', down: 'Down ▼' }[r]}</button>`).join('')}</span></div><div class="small m">Exact amount would need ${c.ratio.toFixed(2)} ${unit(D)}.${c.cappedBy ? ' Capped by ' + c.cappedBy + '.' : ''}</div>`;
+    // reserve numbers
+    $('#tsRsvTot').textContent = `keeping ${fmt(resv.reserve)}${resv.bindKey ? ' (' + { fixed: 'fixed', pct: '%', hours: 'hours', queue: 'next upgrade', safe: 'safe' }[resv.bindKey] + ')' : ''}`;
     // warnings
-    const cargoOf = (k) => (k === D.res ? c.mainGoods : (c.extraGoods[k] || 0));
-    const wf = D.facts.wine, wineAfter = wf ? wf.src.stock - cargoOf('wine') : 0;
-    const wineBlock = !!wf && cargoOf('wine') > 0 && leavesTooLittle(wineAfter, wf.src.use, pf.noWineBelowHours);
-    // the other goods of the transport: what the town can spare, and where they would land
-    Object.keys(D.extra).forEach(k => {
-        const f = D.facts[k], el = $(`#tsX_${k}`); if (!f || !el) return;
-        const can = Math.max(0, f.src.stock - reserveOf(f.src, pf.reserves).reserve), amt = c.extraGoods[k] || 0;
-        el.textContent = `can leave ${fmt(can)}${amt ? ` · ${esc(dst.name)} gets ${fmt(f.dst.stock)} → ${fmt(f.dst.stock + amt)} of ${fmt(f.dst.capacity)}` : ''}`;
-        if (amt > 0 && f.dst.stock + amt > f.dst.capacity) w.push(['bad', `${fmt(f.dst.stock + amt - f.dst.capacity)} ${RES_NAME[k].toLowerCase()} would not fit in ${esc(dst.name)}.`]);
-        if (amt > 0 && D.extra[k] > can) w.push(['amb', `${RES_NAME[k]}: only ${fmt(can)} can leave ${esc(src.name)} (after the reserve), so that is what is sent.`]);
-    });
     if (D.infoError) w.push(['bad', `The route could not be read from the game (${esc(D.infoError)}). Sending is off.`]);
     else if (!D.info) w.push(['inf', 'Reading the route from the game…']);
-    if (D.info && free <= 0) w.push(['bad', `No free ${unit(D)}.`]);
-    if (isFr(D)) w.push(['amb', `Freighters sail ${FREIGHTER_SLOWDOWN} times slower (trip time worked out with the game's own formula). Only freighters are sent, no merchant ships are added.`]);
-    if (D.info && c.n === 0 && free > 0) w.push(['amb', c.maxShips === 0 ? 'The reserve and the stock leave less than one shipload to send.' : 'The chosen amount is less than half a ship.']);
-    if (c.cappedBy) w.push(['amb', `Wanted ${c.ratio.toFixed(1)} ${unit(D)}, capped at ${c.maxShips} by ${c.cappedBy}.`]);
-    if (c.space <= 0) w.push(['bad', `${esc(dst.name)} warehouse is already full: everything sent would be wasted.`]);
-    else if (c.wasted > 0) w.push(['bad', `${fmt(c.wasted)} would not fit in ${esc(dst.name)} and is lost.`]);
-    else if (dst.capacity && c.dstAfter > dst.capacity * .9) w.push(['amb', `${esc(dst.name)} will be ${(c.dstAfter / dst.capacity * 100).toFixed(0)} % full after arrival.`]);
-    if (src.use > 0 && c.mainGoods > 0 && c.srcAfter / src.use < 12) w.push(['amb', `${esc(src.name)} would hold only ${fmtH(c.srcAfter / src.use)} of its own use after sending.`]);
+    if (D.info && free <= 0 && freeF(D) <= 0) w.push(['bad', 'No free ships.']);
+    if (c.tooManyShips) w.push(['bad', 'More ships chosen than are free.']);
+    if (c.over > 0) w.push(['bad', `The goods (${fmt(c.total)}) are ${fmt(c.over)} more than the ships carry (${fmt(c.capacity)}). Add ships, or press "Fit ships".`]);
+    else if (c.room > 0 && c.total > 0) w.push(['amb', `${fmt(c.room)} of room left in the ships (that is ${(c.room / (D.F ? capF(D) : capS(D)) * 100).toFixed(0)} % of ${D.F ? 'a freighter' : 'a ship'}). Fill it with another good, or lower the ships.`]);
+    c.items.forEach(it => {
+        const nm = RES_NAME[it.key];
+        if (it.amount < it.typed) w.push(['amb', `${nm}: only ${fmt(it.can)} can leave ${esc(src.name)} (after the reserve), so that is what is sent.`]);
+        if (it.wasted > 0) w.push(['bad', `${fmt(it.wasted)} ${nm.toLowerCase()} would not fit in ${esc(dst.name)} and is lost.`]);
+        else if (it.dstAfter > D.facts[it.key].dst.capacity * .9 && it.amount > 0) w.push(['amb', `${esc(dst.name)} will be ${(it.dstAfter / D.facts[it.key].dst.capacity * 100).toFixed(0)} % full of ${nm.toLowerCase()}.`]);
+    });
+    const wf = D.facts.wine, wc = byKey.wine?.amount || 0, wineAfter = wf ? wf.src.stock - wc : 0;
+    const wineBlock = !!wf && wc > 0 && leavesTooLittle(wineAfter, wf.src.use, pf.noWineBelowHours);
     if (wineBlock) w.push(['bad', `Rule: never send wine below ${pf.noWineBelowHours} h of own use (${esc(src.name)} would have ${fmtH(wineAfter / wf.src.use)}). Sending is off.`]);
-    if (!c.fits) w.push(['bad', 'The extra goods need more ships than are free. Lower an amount or free some ships.']);
-    if (src.safe && c.srcAfter < src.safe && c.mainGoods > 0) w.push(['inf', `${esc(src.name)} drops below its safe amount (${fmt(src.safe)}). That part can be looted.`]);
-    if (c.goods > 0 && D.info) w.push(['inf', `The goods are on the road for ${formatDuration(tripSeconds(D))} (loading time not counted).`]);
+    if (src.use > 0 && main.amount > 0 && srcAfter / src.use < 12) w.push(['amb', `${esc(src.name)} would hold only ${fmtH(srcAfter / src.use)} of its own use after sending.`]);
+    if (src.safe && srcAfter < src.safe && main.amount > 0) w.push(['inf', `${esc(src.name)} drops below its safe amount (${fmt(src.safe)}). That part can be looted.`]);
+    if (c.total > 0 && D.info) w.push(['inf', `On the road for ${formatDuration(tripSeconds(D))}${D.F ? ' (a freighter slows the whole fleet)' : ''}, loading time not counted.`]);
     $('#tsWarn').innerHTML = w.map(x => `<div class="warn ${x[0]}">${x[1]}</div>`).join('');
+    const goodsText = c.items.filter(i => i.amount > 0).map(i => `${fmt(i.amount)} ${RES_NAME[i.key].toLowerCase()}`).join(' + ') || 'nothing';
     const arr = D.info ? new Date(Date.now() + tripSeconds(D) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null;
-    $('#tsResult').innerHTML = `<div class="chips"><span class="chip good"><i>${unit(D)}</i><b>${c.n} of ${free} free</b></span><span class="chip"><i>goods</i><b>${[`${fmt(c.mainGoods)} ${RES_NAME[D.res].toLowerCase()}`, ...Object.entries(c.extraGoods).map(([k, v]) => `${fmt(v)} ${RES_NAME[k].toLowerCase()}`)].join(' + ')}</b></span>${c.room > 0 && c.n > 0 ? `<span class="chip est"><i>room left</i><b>${fmt(c.room)}</b></span>` : ''}${D.info ? `<span class="chip"><i>trip</i><b>${formatDuration(tripSeconds(D))}</b></span><span class="chip"><i>arrives about</i><b>${arr}</b></span>` : ''}</div>`;
-    const ok = !!D.info && c.n > 0 && !wineBlock && !D.busy && c.fits;
+    $('#tsResult').innerHTML = `<div class="chips"><span class="chip ${c.over > 0 ? '' : 'good'}"><i>cargo</i><b>${fmt(c.total)} of ${fmt(c.capacity)}</b></span><span class="chip"><i>goods</i><b>${goodsText}</b></span>${D.info ? `<span class="chip"><i>trip</i><b>${formatDuration(tripSeconds(D))}</b></span><span class="chip"><i>arrives about</i><b>${arr}</b></span>` : ''}</div>`;
+    const ok = !!D.info && c.total > 0 && c.over === 0 && !c.tooManyShips && (D.S + D.F) > 0 && !wineBlock && !D.busy;
     D.ov.querySelectorAll('[data-act="send"],[data-act="another"]').forEach(b => { b.disabled = !ok; });
     D.plan = c;
 }
 
 function onInput(e, D) {
-    const t = e.target, pf = prefs();
-    if (t.id === 'tsShips') { D.mode = 'ships'; D.ships = Math.max(0, Math.floor(+t.value || 0)); const r = D.ov.querySelector('#tsRange'); if (r) r.value = D.ships; clearQuick(D); }
-    else if (t.id === 'tsRange') { D.mode = 'ships'; D.ships = +t.value; const n = D.ov.querySelector('#tsShips'); if (n) n.value = D.ships; clearQuick(D); }
-    else if (t.dataset && t.dataset.x) { D.extra[t.dataset.x] = Math.max(0, Math.floor(+t.value || 0)); }
-    else if (t.id === 'tsKeep') D.keep = Math.max(0, +t.value || 0);
-    else if (t.dataset && t.dataset.p) { pf.reserves[t.dataset.p].value = Math.max(0, +t.value || 0); savePrefs(); }
+    const t = e.target, pf = prefs(), n = Math.max(0, Math.floor(+t.value || 0));
+    if (t.dataset.fl) { D[t.dataset.fl] = n; const i = D.ov.querySelector(`[data-fn="${t.dataset.fl}"]`); if (i) i.value = val(n); D.touched = true; }
+    else if (t.dataset.fn) { D[t.dataset.fn] = n; const r = D.ov.querySelector(`[data-fl="${t.dataset.fn}"]`); if (r) r.value = n; D.touched = true; }
+    else if (t.dataset.g) { D.goods[t.dataset.g] = n; D.touched = true; }
+    else if (t.id === 'tsKeep') D.keep = n;
+    else if (t.dataset.p) { pf.reserves[t.dataset.p].value = n; savePrefs(); }
     else return;
     update(D);
 }
-const clearQuick = (D) => D.ov.querySelectorAll('[data-act="quick"],[data-act="all"]').forEach(b => b.classList.remove('on'));
-
+function setField(D, sel, v) { const el = D.ov.querySelector(sel); if (el) el.value = val(v); }
 function onClick(e, D) {
     const el = e.target.closest('[data-act]'); if (!el) return;
     const act = el.dataset.act, pf = prefs();
     if (act === 'close') return closeDialog();
-    if (act === 'tab') { const g = MODE_GROUPS.find(x => x[0] === el.dataset.g); if (grpOf(D.mode) !== g) D.mode = g[2][0] === 'quick' ? 'ships' : g[2][0]; remember(D); drawTabs(D); drawMode(D); return update(D); }
-    if (act === 'step') { D.mode = 'ships'; D.ships = Math.max(0, D.ships + +el.dataset.n); const a = D.ov.querySelector('#tsShips'), r = D.ov.querySelector('#tsRange'); if (a) a.value = D.ships; if (r) r.value = D.ships; clearQuick(D); remember(D); return update(D); }
-    if (act === 'quick') { D.mode = 'quick'; D.quickPct = el.dataset.q === 'last' ? 'last' : +el.dataset.q; remember(D); drawMode(D); return update(D); }
-    if (act === 'all') { D.mode = 'all'; remember(D); drawMode(D); return update(D); }
-    if (act === 'sub') { D.mode = el.dataset.m; remember(D); drawMode(D); return update(D); }
-    if (act === 'round') { pf.rounding = el.dataset.r; savePrefs(); return update(D); }
-    if (act === 'rv') { pf.reserves[el.dataset.k].on = el.checked; savePrefs(); return update(D); }
-    if (act === 'kind') { D.kind = el.dataset.k; D.ships = Math.min(D.ships, freeShips(D)); drawKind(D); drawMode(D); return update(D); }
-    if (act === 'xmax' || act === 'xroom') {
-        const k = el.dataset.k, f = D.facts[k], can = Math.floor(Math.max(0, f.src.stock - reserveOf(f.src, pf.reserves).reserve));
-        const c0 = plan(D);
-        D.extra[k] = act === 'xmax' ? can : Math.min(can, (D.extra[k] || 0) + c0.room);
-        const inp = D.ov.querySelector(`[data-x="${k}"]`); if (inp) inp.value = D.extra[k] || '';
-        return update(D);
-    }
     if (act === 'swap') return openDialog(D.res, D.dstId, D.srcId);
+    if (act === 'rv') { pf.reserves[el.dataset.k].on = el.checked; savePrefs(); return update(D); }
     if (act === 'send') return doSend(D, true);
     if (act === 'another') return doSend(D, false);
+    if (act === 'fit') { pf.rounding = el.dataset.r; savePrefs(); D.touched = true; setShipsFromGoods(D); drawHelpers(D); drawFleet(D); return update(D); }
+    if (act === 'h') { applyHelper(D, el.dataset.h); }
+    else if (act === 'gmax') { D.goods[el.dataset.k] = canLeave(D, el.dataset.k); D.touched = true; }
+    else if (act === 'groom') { const k = el.dataset.k, c = checkCargo(cargoArgs(D)); D.goods[k] = Math.min(canLeave(D, k), (D.goods[k] || 0) + c.room); D.touched = true; }
+    else return;
+    GOODS.forEach(k => setField(D, `[data-g="${k}"]`, D.goods[k]));
+    drawFleet(D); update(D);
 }
-function remember(D) { const pf = prefs(); pf.lastMode[D.res] = D.mode; savePrefs(); }
 
-const cargoText = (D, c) => [`${fmt(c.mainGoods)} ${RES_NAME[D.res].toLowerCase()}`, ...Object.entries(c.extraGoods).map(([k, v]) => `${fmt(v)} ${RES_NAME[k].toLowerCase()}`)].join(' + ');
 async function doSend(D, closeAfter) {
-    const c = D.plan; if (!c || c.n <= 0 || !D.info || D.busy) return;
+    const c = D.plan; if (!c || c.total <= 0 || !D.info || D.busy) return;
     D.busy = true; update(D);
     const dry = isDryRun();
-    const r = await tnt.ikariam.do.transport.send({ srcId: D.srcId, dstId: D.dstId, cargo: { [D.res]: c.mainGoods, ...c.extraGoods }, ships: isFr(D) ? 0 : c.n, freighters: D.info.hasFreighterInput ? (isFr(D) ? c.n : 0) : undefined, fields: D.info.fields, dryRun: dry });
+    const cargo = Object.fromEntries(c.items.filter(i => i.amount > 0).map(i => [i.key, i.amount]));
+    const r = await tnt.ikariam.do.transport.send({ srcId: D.srcId, dstId: D.dstId, cargo, ships: D.S, freighters: D.info.hasFreighterInput ? D.F : undefined, fields: D.info.fields, dryRun: dry });
     D.busy = false;
     if (!r.ok) { toast(`TNT: not sent. ${r.text}`); return update(D); }
-    const pf = prefs();
-    if (!isFr(D)) { pf.last[`${D.res}|${D.srcId}|${D.dstId}`] = { mode: D.mode, ships: c.n }; savePrefs(); }
-    toast(dry ? `TNT dry run: would send ${c.n} ${unit(D, c.n)} (${cargoText(D, c)}) ${D.src.name} → ${D.dst.name}. Nothing was sent.` : `Sent ${c.n} ${unit(D, c.n)} (${cargoText(D, c)}) ${D.src.name} → ${D.dst.name}. ${r.text}`);
+    const pf = prefs(), text = c.items.filter(i => i.amount > 0).map(i => `${fmt(i.amount)} ${RES_NAME[i.key].toLowerCase()}`).join(' + ');
+    const fleet = `${D.S ? D.S + ' ship' + (D.S > 1 ? 's' : '') : ''}${D.S && D.F ? ' + ' : ''}${D.F ? D.F + ' freighter' + (D.F > 1 ? 's' : '') : ''}`;
+    if (!D.F && D.S) { pf.last[`${D.res}|${D.srcId}|${D.dstId}`] = { ships: D.S }; savePrefs(); }
+    toast(dry ? `TNT dry run: would send ${fleet} (${text}) ${D.src.name} → ${D.dst.name}. Nothing was sent.` : `Sent ${fleet} (${text}) ${D.src.name} → ${D.dst.name}. ${r.text}`);
     if (dry) tnt.core.debug?.log?.(`[TNT] shipping dry-run body: ${r.body}`, 3);
     if (closeAfter) return closeDialog();
     // send another: read the route and the town numbers again
-    if (!dry) { D.src = townFacts(D.srcId, D.res) || D.src; D.dst = townFacts(D.dstId, D.res) || D.dst; }
-    Object.keys(D.extra).forEach(k => { D.extra[k] = 0; }); D.facts = {}; ['wood', 'wine', 'marble', 'crystal', 'sulfur'].forEach(k => { const a = townFacts(D.srcId, k), b = townFacts(D.dstId, k); if (a && b) D.facts[k] = { src: a, dst: b }; }); if (D.facts[D.res]) { D.src = D.facts[D.res].src; D.dst = D.facts[D.res].dst; }
-    drawExtras(D);
-    await loadRoute(D);
+    D.touched = false;
+    GOODS.forEach(k => { const a = townFacts(D.srcId, k), b = townFacts(D.dstId, k); if (a && b) { D.facts[k] = { src: a, dst: b }; D.goods[k] = 0; } });
+    if (D.facts[D.res]) { D.src = D.facts[D.res].src; D.dst = D.facts[D.res].dst; }
+    D.goods[D.res] = Math.min(500, canLeave(D, D.res)); D.S = 1; D.F = 0;
+    drawGoods(D); drawHelpers(D); await loadRoute(D);
 }
 
 // Shift-drop: repeat the last amount of this route without the dialog

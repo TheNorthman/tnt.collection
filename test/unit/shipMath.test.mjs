@@ -68,3 +68,18 @@ test('quick and all: the extras ride inside the fleet', () => {
   const p = planShipment({ ...base, mode: 'all', extras: [{ key: 'wine', amount: 1700, src: wine }] });
   assert.equal(p.n, 18); assert.equal(p.mainGoods, 9000 - 1700); assert.equal(p.goods, 9000);
 });
+
+import { fitShips, checkCargo } from '../../src/shared/shipMath.js';
+test('fitShips: merchant ships for what the freighters do not carry', () => {
+  assert.equal(fitShips({ total: 53620, freighters: 1, shipCap: 620, freighterCap: 53000 }), 1);
+  assert.equal(fitShips({ total: 1000, shipCap: 500, rounding: 'up' }), 2);
+  assert.equal(fitShips({ total: 1100, shipCap: 500, rounding: 'down' }), 2);
+  assert.equal(fitShips({ total: 100, freighters: 1, freighterCap: 50000 }), 0);
+});
+test('checkCargo cuts each good to what its town can spare and compares with the capacity', () => {
+  const facts = { wood: { src: { stock: 5000, capacity: 9e4, use: 0, safe: 0, queue: 0 }, dst: { stock: 100, capacity: 1000 } }, wine: { src: { stock: 900, capacity: 9e4, use: 0, safe: 0, queue: 0 }, dst: { stock: 0, capacity: 9e4 } } };
+  const c = checkCargo({ cargo: { wood: 4000, wine: 5000 }, facts, reserves: { fixed: { on: true, value: 500 } }, ships: 3, shipCap: 500, freeShips: 18 });
+  assert.deepEqual(c.items.map(i => [i.key, i.amount]), [['wood', 4000], ['wine', 400]]);
+  assert.equal(c.total, 4400); assert.equal(c.capacity, 1500); assert.equal(c.over, 2900); assert.equal(c.items[0].wasted, 3100);
+  assert.equal(checkCargo({ cargo: {}, facts, ships: 20, freeShips: 18 }).tooManyShips, true);
+});

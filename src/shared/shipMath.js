@@ -75,3 +75,27 @@ export function planShipment({ mode, p = {}, rounding = 'nearest', shipCap = 500
 export function leavesTooLittle(srcAfter, usePerHour, hours = 1) {
     return usePerHour > 0 && srcAfter / usePerHour < hours;
 }
+
+// ---- the dialog's own model: ships and goods are separate numbers, helpers only fill them in ----
+// Ships needed for a cargo: merchant ships for what the freighters (kept as chosen) do not carry. rounding: nearest|up|down.
+export function fitShips({ total, freighters = 0, shipCap = 500, freighterCap = 50000, rounding = 'nearest' }) {
+    return roundShips(Math.max(0, total - freighters * freighterCap) / (shipCap > 0 ? shipCap : 500), rounding);
+}
+
+// What an order really carries. cargo: { key: typed amount }, facts: { key: { src, dst } } (src/dst as in planShipment).
+// Every amount is cut to what its town can spare after the reserve. Returns { items: [{ key, typed, amount, can, space, dstAfter, wasted }], total, capacity, room, over, tooManyShips }.
+export function checkCargo({ cargo, facts, reserves, ships = 0, freighters = 0, shipCap = 500, freighterCap = 50000, freeShips = 0, freeFreighters = 0 }) {
+    const items = [];
+    let total = 0;
+    for (const [key, typedRaw] of Object.entries(cargo || {})) {
+        const f = facts[key]; if (!f) continue;
+        const typed = Math.max(0, Math.floor(Number(typedRaw) || 0));
+        const can = Math.max(0, Math.floor((Number(f.src.stock) || 0) - reserveOf(f.src, reserves).reserve));
+        const amount = Math.min(typed, can);
+        const space = Math.max(0, (Number(f.dst.capacity) || 0) - (Number(f.dst.stock) || 0));
+        items.push({ key, typed, amount, can, space, dstAfter: (Number(f.dst.stock) || 0) + amount, wasted: Math.max(0, amount - space) });
+        total += amount;
+    }
+    const capacity = ships * shipCap + freighters * freighterCap;
+    return { items, total, capacity, room: Math.max(0, capacity - total), over: Math.max(0, total - capacity), tooManyShips: ships > freeShips || freighters > freeFreighters };
+}
