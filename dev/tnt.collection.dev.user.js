@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.5
+// @version      3.2.0-dev.6
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -694,6 +694,21 @@
         const view = document.getElementById("tntOptionsView");
         if (!badge || !view || !document.elementsFromPoint) return;
         const r = badge.getBoundingClientRect();
+        if (tnt.debug) {
+          const d = (el) => {
+            const b = el.getBoundingClientRect();
+            return `${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}${el.className && el.className.baseVal === void 0 ? "." + String(el.className).trim().replace(/\s+/g, ".") : ""} ${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}x${Math.round(b.height)}`;
+          };
+          tnt.debug.report("options corner", {
+            badge: d(badge),
+            displayAtCenter: document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).slice(0, 12).map(d),
+            ancestors: (() => {
+              const a = [];
+              for (let e = badge.parentElement; e && a.length < 14; e = e.parentElement) a.push(d(e) + " ov=" + getComputedStyle(e).overflow);
+              return a;
+            })()
+          });
+        }
         const native = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).find((el) => {
           if (view.contains(el) || el === document.body || el === document.documentElement) return false;
           const b = el.getBoundingClientRect();
