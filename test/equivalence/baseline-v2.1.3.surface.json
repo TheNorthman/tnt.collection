@@ -331,7 +331,7 @@
       "fn": "o = { f() {\n  if (tnt.settings.getResourceDisplaySettings().showResources && $(\"body\").attr(\"id\") == \"city\" && tnt.is.ownCity()) {\n    if ($(\"#tnt_info_resources\").length === 0) {\n      $(\"body\").append(tnt.template.resources);\n    }\n    const resourceTable = tnt.tableBuilder.buildTable(\"resources\");\n    $(\"#tnt_info_resources_content\").html(resourceTable);\n    const buildingTable = tnt.tableBuilder.buildTable(\"buildings\");\n    $(\"#tnt_info_buildings_content\").html(buildingTable);\n    tnt.tableBuilder.fillMilitaryTables();\n    this.createExternalControls();\n    tnt.tableBuilder.attachEventHandlers();\n  }\n} };"
      },
      "sortCities": {
-      "fn": "o = { f() {\n  var list = {};\n  var cities = tnt.data.storage.city || {};\n  $.each(cities, (cityID, value) => {\n    if (value && typeof value.producedTradegood !== \"undefined\") {\n      list[cityID] = value.producedTradegood;\n    }\n  });\n  const gameOrder = (tnt.ikariam?.get?.city?.list?.() || []).filter((c) => c.own).map((c) => String(c.id));\n  const known = Object.keys(list);\n  const first = gameOrder.filter((id) => known.includes(id));\n  return first.concat(known.filter((id) => !first.includes(id)));\n} };"
+      "fn": "o = { f() {\n  var list = {};\n  var cities = tnt.data.storage.city || {};\n  $.each(cities, (cityID, value) => {\n    if (value && typeof value.producedTradegood !== \"undefined\") {\n      list[cityID] = value.producedTradegood;\n    }\n  });\n  const gameOrder = tnt.ikariam?.get?.city?.order?.() || [];\n  const known = Object.keys(list);\n  const first = gameOrder.filter((id) => known.includes(id));\n  return first.concat(known.filter((id) => !first.includes(id)));\n} };"
      },
      "syncCityList": {
       "fn": "o = { f() {\n  const list = tnt.ikariam.get.city.list() || [];\n  let changed = false;\n  for (const c of list) {\n    if (!c.own) continue;\n    const rec = tnt.data.storage.city[c.id];\n    if (!rec) continue;\n    const next = {\n      name: c.name ?? rec.name,\n      cityIslandCoords: c.coords ? c.coords.trim() : rec.cityIslandCoords,\n      producedTradegood: c.tradegood !== null && c.tradegood !== void 0 ? c.tradegood : rec.producedTradegood\n    };\n    for (const k of Object.keys(next)) if (rec[k] !== next[k]) {\n      rec[k] = next[k];\n      changed = true;\n    }\n  }\n  if (changed) tnt.core.storage.save();\n} };"
@@ -705,6 +705,9 @@
          },
          "list": {
           "fn": "o = () => {\n  const c = observer.snapshot().cities;\n  return c ? freeze(c.map((x) => ({ id: x.id, name: x.name, coords: x.coords, tradegood: x.tradegood, own: x.relationship === \"ownCity\" }))) : null;\n};"
+         },
+         "order": {
+          "fn": "o = () => {\n  try {\n    const m = typeof ikariam !== \"undefined\" ? ikariam.model?.relatedCityData : null;\n    if (m && typeof m === \"object\") {\n      const ids = Object.keys(m).filter((k) => /^city_\\d+$/.test(k) && m[k] && m[k].relationship === \"ownCity\").map((k) => k.slice(5));\n      if (ids.length) return ids;\n    }\n  } catch (e) {\n  }\n  const c = observer.snapshot().cities;\n  return c ? c.filter((x) => x.relationship === \"ownCity\").map((x) => String(x.id)) : null;\n};"
          },
          "production": {
           "fn": "o = (id) => {\n  id = resolve(id);\n  return withMeta(id, \"production\", (c) => ({\n    wood: c.production.wood,\n    tradegood: c.production.tradegood,\n    tradegoodType: TRADEGOOD[c.production.tradegoodType] ?? null,\n    wineSpending: c.production.wineSpendings\n  }));\n};"

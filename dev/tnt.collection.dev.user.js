@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.75
+// @version      3.1.1-dev.76
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1946,6 +1946,20 @@
             const c = observer.snapshot().cities;
             return c ? freeze(c.map((x) => ({ id: x.id, name: x.name, coords: x.coords, tradegood: x.tradegood, own: x.relationship === "ownCity" }))) : null;
           },
+          // Own city ids in the order the game shows them (Options > Town Order). The model is re-sorted by the game
+          // itself, while the header data of a reply comes in id order, so the live model is read here.
+          order: () => {
+            try {
+              const m = typeof ikariam !== "undefined" ? ikariam.model?.relatedCityData : null;
+              if (m && typeof m === "object") {
+                const ids = Object.keys(m).filter((k) => /^city_\d+$/.test(k) && m[k] && m[k].relationship === "ownCity").map((k) => k.slice(5));
+                if (ids.length) return ids;
+              }
+            } catch (e) {
+            }
+            const c = observer.snapshot().cities;
+            return c ? c.filter((x) => x.relationship === "ownCity").map((x) => String(x.id)) : null;
+          },
           townHall: (id) => {
             id = resolve(id);
             return withMeta(id, "townHall", (c) => c.townHall);
@@ -2866,8 +2880,61 @@
     });
     expandObserver.observe(document.body, { childList: true, subtree: true });
   }
+  var TRADEGOOD_ICON = { 1: "wine", 2: "marble", 3: "crystal", 4: "sulfur" };
+  var shrineObserver = null;
+  function decorateShrine() {
+    const root = document.getElementById("mainview");
+    if (!root) return;
+    const byName = {};
+    (tnt.ikariam.get.city.list() || []).filter((c) => c.own).forEach((c) => {
+      if (TRADEGOOD_ICON[c.tradegood]) byName[c.name] = TRADEGOOD_ICON[c.tradegood];
+    });
+    const mark = (a) => {
+      const name = (a.dataset.tntName || a.textContent).trim();
+      const good = byName[name];
+      if (!good || a.querySelector(".tntShrineIcon")) return;
+      a.dataset.tntName = name;
+      const img = document.createElement("img");
+      img.className = "tntShrineIcon";
+      img.src = `/cdn/all/both/resources/icon_${good}.png`;
+      img.style.cssText = "height:14px;width:auto;vertical-align:middle;margin-right:4px;";
+      a.insertBefore(img, a.firstChild);
+    };
+    root.querySelectorAll(".select_container").forEach((box) => {
+      box.querySelectorAll(".dropDownButton a").forEach(mark);
+      const list = box.id ? document.getElementById(`dropDown_${box.id}`) : null;
+      if (list) list.querySelectorAll("li a").forEach(mark);
+    });
+  }
+  function watchShrine() {
+    decorateShrine();
+    if (shrineObserver || typeof MutationObserver === "undefined") return;
+    const root = document.getElementById("mainview");
+    if (!root) return;
+    let timer = null;
+    shrineObserver = new MutationObserver(() => {
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = null;
+        try {
+          decorateShrine();
+        } catch (e) {
+          debug(`shrine icons failed: ${e.message}`, 1);
+        }
+      }, 80);
+    });
+    shrineObserver.observe(document.body, { childList: true, subtree: true });
+  }
+  function unwatchShrine() {
+    if (shrineObserver) {
+      shrineObserver.disconnect();
+      shrineObserver = null;
+    }
+  }
   function applyViewTweaks(view) {
     debug(`view tweaks for ${view}`, 3);
+    if (view === "shrineOfOlympus") watchShrine();
+    else unwatchShrine();
     switch (view) {
       case "townHall":
         if (tnt.ikariam.get.city.core()?.isCapital === false && $("#sidebarWidget .indicator").length > 1) {
@@ -3535,7 +3602,7 @@
           list[cityID] = value.producedTradegood;
         }
       });
-      const gameOrder = (tnt.ikariam?.get?.city?.list?.() || []).filter((c) => c.own).map((c) => String(c.id));
+      const gameOrder = tnt.ikariam?.get?.city?.order?.() || [];
       const known = Object.keys(list);
       const first = gameOrder.filter((id) => known.includes(id));
       return first.concat(known.filter((id) => !first.includes(id)));

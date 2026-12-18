@@ -435,7 +435,7 @@ tnt.dataCollector = {
         });
         // The game's own town order (Options > Town Order, also Sort by Custom): the game lists the own towns in that
         // order in its header data, so the same order is used here. Towns the game does not list (yet) go last.
-        const gameOrder = (tnt.ikariam?.get?.city?.list?.() || []).filter(c => c.own).map(c => String(c.id));
+        const gameOrder = tnt.ikariam?.get?.city?.order?.() || [];
         const known = Object.keys(list);
         const first = gameOrder.filter(id => known.includes(id));
         return first.concat(known.filter(id => !first.includes(id)));

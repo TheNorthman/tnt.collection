@@ -34,6 +34,19 @@ export function createGetters(observer, live = {}) {
             city: {
                 current: () => { const id = cur(); return id === null ? null : freeze({ id, own: observer.cityData(id) !== null }); },
                 list: () => { const c = observer.snapshot().cities; return c ? freeze(c.map(x => ({ id: x.id, name: x.name, coords: x.coords, tradegood: x.tradegood, own: x.relationship === 'ownCity' }))) : null; },
+                // Own city ids in the order the game shows them (Options > Town Order). The model is re-sorted by the game
+                // itself, while the header data of a reply comes in id order, so the live model is read here.
+                order: () => {
+                    try {
+                        const m = typeof ikariam !== 'undefined' ? ikariam.model?.relatedCityData : null;
+                        if (m && typeof m === 'object') {
+                            const ids = Object.keys(m).filter(k => /^city_\d+$/.test(k) && m[k] && m[k].relationship === 'ownCity').map(k => k.slice(5));
+                            if (ids.length) return ids;
+                        }
+                    } catch (e) { /* fall back to the observed list */ }
+                    const c = observer.snapshot().cities;
+                    return c ? c.filter(x => x.relationship === 'ownCity').map(x => String(x.id)) : null;
+                },
                 townHall: (id) => { id = resolve(id); return withMeta(id, 'townHall', (c) => c.townHall); },
                 core: (id) => { id = resolve(id); return withMeta(id, 'cityInfo', (c) => c.cityInfo); },
                 resources: (id) => {

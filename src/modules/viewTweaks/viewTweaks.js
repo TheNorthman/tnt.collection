@@ -32,9 +32,50 @@ function watchTradeFleet() {
     expandObserver.observe(document.body, { childList: true, subtree: true });
 }
 
+// Gods' Shrine (Worship tab): every town drop-down gets the picture of the town's trade good in front of the name, in the closed
+// box and in the opened list. The game redraws those boxes when a choice is made, so a MutationObserver repeats the (idempotent) pass.
+const TRADEGOOD_ICON = { 1: 'wine', 2: 'marble', 3: 'crystal', 4: 'sulfur' };
+let shrineObserver = null;
+function decorateShrine() {
+    const root = document.getElementById('mainview');
+    if (!root) return;
+    const byName = {};
+    (tnt.ikariam.get.city.list() || []).filter(c => c.own).forEach(c => { if (TRADEGOOD_ICON[c.tradegood]) byName[c.name] = TRADEGOOD_ICON[c.tradegood]; });
+    const mark = (a) => {
+        const name = (a.dataset.tntName || a.textContent).trim();
+        const good = byName[name];
+        if (!good || a.querySelector('.tntShrineIcon')) return;
+        a.dataset.tntName = name;
+        const img = document.createElement('img');
+        img.className = 'tntShrineIcon';
+        img.src = `/cdn/all/both/resources/icon_${good}.png`;
+        img.style.cssText = 'height:14px;width:auto;vertical-align:middle;margin-right:4px;';
+        a.insertBefore(img, a.firstChild);
+    };
+    root.querySelectorAll('.select_container').forEach(box => {
+        box.querySelectorAll('.dropDownButton a').forEach(mark);
+        const list = box.id ? document.getElementById(`dropDown_${box.id}`) : null;
+        if (list) list.querySelectorAll('li a').forEach(mark);
+    });
+}
+function watchShrine() {
+    decorateShrine();
+    if (shrineObserver || typeof MutationObserver === 'undefined') return;
+    const root = document.getElementById('mainview');
+    if (!root) return;
+    let timer = null;
+    shrineObserver = new MutationObserver(() => {
+        if (timer) return;
+        timer = setTimeout(() => { timer = null; try { decorateShrine(); } catch (e) { debug(`shrine icons failed: ${e.message}`, 1); } }, 80);
+    });
+    shrineObserver.observe(document.body, { childList: true, subtree: true });
+}
+function unwatchShrine() { if (shrineObserver) { shrineObserver.disconnect(); shrineObserver = null; } }
+
 // Per-view tweaks, keyed by the view the game switched to (ikariam.templateView.id in the old code).
 export function applyViewTweaks(view) {
     debug(`view tweaks for ${view}`, 3);
+    if (view === 'shrineOfOlympus') watchShrine(); else unwatchShrine();
     switch (view) {
         case 'townHall':
             if (tnt.ikariam.get.city.core()?.isCapital === false && $('#sidebarWidget .indicator').length > 1) {
