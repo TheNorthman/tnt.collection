@@ -152,7 +152,7 @@ const RESV=[
  ['queue','Queued upgrades','Keep the cost of upgrades queued in that town (sample numbers).'],
  ['safe','Safe amount (can not be looted)','Keep at least the amount the warehouse protects. Assumed values.'],
  ['nobuild','Never send from a town that is building','Blocks or warns when the source is mid-construction.'],
- ['nowine','Never send wine below 24 h of own use','Stops wine shipments that would leave the source dry.']
+ ['nowine','Never send wine below 1 h of own use','Stops wine shipments that would leave the source dry.']
 ];
 const EXTRA=[
  ['preview','Live preview of both towns after the trip',1],
@@ -372,7 +372,7 @@ function update(){
   else if(c.goods>c.space)w.push(['bad',`${fmt(c.goods-c.space)} would not fit in ${ta.n} and is lost.`]);
   else if(bA>b.c*.9)w.push(['amb',`${ta.n} will be ${(bA/b.c*100).toFixed(0)} % full after arrival.`]);
   if(a.u>0&&aA/a.u<12&&c.goods>0)w.push(['amb',`${so.n} would hold only ${fmtH(aA/a.u)} of its own use after sending.`]);
-  if(c.k==='wine'&&S.resv.nowine&&a.u>0&&aA/a.u<24&&c.goods>0)w.push(['bad',`Rule: never send wine below 24 h of own use (${so.n} would have ${fmtH(aA/a.u)}).`]);
+  if(c.k==='wine'&&S.resv.nowine&&a.u>0&&aA/a.u<1&&c.goods>0)w.push(['bad',`Rule: never send wine below 1 h of own use (${so.n} would have ${fmtH(aA/a.u)}).`]);
   if(S.resv.nobuild&&so.building&&c.goods>0)w.push(['amb',`${so.n} is building. Its upgrade may need this ${RES[c.k].n.toLowerCase()}.`]);
   if(S.resv.safe&&aA<so.safe&&c.goods>0)w.push(['inf',`${so.n} drops below its safe amount (${fmt(so.safe)}). Can be looted.`]);
   if(c.goods>0)w.push(['inf',`Goods on the road are not safe from pirates or looting for ${fmtT(D.dist[cur.src][cur.dst])} (assumed).`]);
@@ -381,7 +381,7 @@ function update(){
  // result chips
  const t=D.dist[cur.src][cur.dst],arr=new Date(Date.now()+t*60000);
  g('result').innerHTML=`<div class="chips"><span class="chip good"><i>ships</i><b>${c.n} of ${D.shipsFree} free</b></span><span class="chip"><i>goods</i><b>${fmt(c.goods)}</b></span>${S.extra.trip?`<span class="chip"><i>trip</i><b>${fmtT(t)}</b></span><span class="chip"><i>arrives</i><b>${arr.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</b></span>`:''}<span class="chip est"><i>ships busy until back</i><b>${fmtT(t*2)}</b></span></div>`;
- const blocked=c.n<=0||(c.k==='wine'&&S.resv.nowine&&a.u>0&&aA/a.u<24)||false;
+ const blocked=c.n<=0||(c.k==='wine'&&S.resv.nowine&&a.u>0&&aA/a.u<1)||false;
  const s=g('send');s.disabled=c.n<=0;const an=g('another');if(an)an.disabled=c.n<=0;
  g('ftnote').textContent=S.extra.remember?'Mode is remembered per resource.':'';
  const dn=g('dyn');
