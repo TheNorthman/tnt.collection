@@ -135,7 +135,7 @@ test('without dryRun:false the order is not sent', async () => {
   assert.equal(viewUrl({ srcId: 1, dstId: 2, token: 'a b' }).includes('actionRequest=a+b'), true);
 });
 
-test('a real send from the town on screen goes through the game\'s own handler, from another town only to our observer', async () => {
+test('a real send from the town on screen goes through the game\'s own handler, from another town to neither (its header numbers belong to the town on screen)', async () => {
   const okReply = JSON.stringify([['provideFeedback', [{ text: 'Your order has been carried out.', type: 10 }]], ['changeView', ['port', '<div/>']]]);
   globalThis.fetch = async () => ({ text: async () => okReply });
   const fed = [], seen = [];
@@ -144,7 +144,7 @@ test('a real send from the town on screen goes through the game\'s own handler, 
   let r = await tnt.ikariam.do.transport.send({ srcId: 554, dstId: 561, cargo: { wood: 500 }, ships: 1, dryRun: false });
   assert.equal(r.ok, true); assert.equal(fed.length, 1); assert.equal(seen.length, 0);
   r = await tnt.ikariam.do.transport.send({ srcId: 628, dstId: 561, cargo: { wood: 500 }, ships: 1, dryRun: false });
-  assert.equal(r.ok, true); assert.equal(fed.length, 1); assert.equal(seen.length, 1);
+  assert.equal(r.ok, true); assert.equal(r.onScreen, false); assert.equal(fed.length, 1); assert.equal(seen.length, 0);
   delete globalThis.ikariam;
 });
 
