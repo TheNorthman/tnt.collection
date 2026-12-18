@@ -50,10 +50,11 @@ td.cell .full{color:var(--red);font-weight:bold}
 .pb.warn>.f{background:var(--amber)}.pb.bad>.f{background:var(--red)}
 .pb>em{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 5px;font-style:normal;font-size:10.5px;font-weight:bold;text-shadow:0 0 2px #fff,0 0 2px #fff}
 .rowf{display:flex;justify-content:space-between;gap:8px;font-size:11.5px}
-.tabs{display:flex;flex-wrap:wrap;gap:4px}
-.tab{padding:2px 9px;border:1px solid var(--line);border-radius:11px;background:rgba(255,255,255,.35);cursor:pointer;white-space:nowrap}
-.tab.on{background:#2b2418;color:#f3e6bd;border-color:#2b2418;font-weight:bold}
-.mode{border:1px solid var(--line);border-radius:3px;padding:7px 9px;background:rgba(255,255,255,.3);min-height:62px}
+.tabs{display:flex;gap:2px;margin-bottom:-9px;position:relative;z-index:1;padding-left:6px}
+.tab{padding:6px 18px 5px;border:1px solid var(--line);border-bottom:none;border-radius:7px 7px 0 0;background:rgba(120,90,30,.22);cursor:pointer;white-space:nowrap;color:var(--mute);font-weight:bold;position:relative;top:1px}
+.tab:hover{background:rgba(120,90,30,.32)}
+.tab.on{background:#fbf3d4;color:#000;top:1px;padding-top:8px;border-bottom:1px solid #fbf3d4;box-shadow:0 -2px 0 #2f7d32 inset}
+.mode{border:1px solid var(--line);border-radius:0 3px 3px 3px;padding:9px 10px;background:#fbf3d4;min-height:62px;position:relative}
 .mode .why{color:var(--mute);font-size:11px;margin-bottom:5px}
 .ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ctl button,.btn{font:inherit;padding:3px 10px;border:1px solid var(--line);background:#f3e6bd;border-radius:4px;cursor:pointer}
@@ -103,7 +104,7 @@ td.cell .full{color:var(--red);font-weight:bold}
   <div class="ctl">
    <span>Resource</span><select id="selRes"></select>
    <span>From</span><select id="selSrc"></select><span>to</span><select id="selDst"></select>
-   <button id="openBtn" class="btn">Open dialog</button></div>
+   <button id="openBtn" class="btn">Open dialog</button><button id="demoBtn" class="btn" style="background:#2f7d32;color:#fff">▶ Watch demo</button></div>
   <div class="small m" style="margin-top:6px">Drag and drop works on the table above (green outline = same resource, red = not allowed). Hold Shift when dropping to skip the dialog and repeat the last amount (needs "Shift-drop" ticked).</div>
  </div>
 </main></div>
@@ -429,6 +430,20 @@ copyPicks.onclick=()=>{picks()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDlg()});
 // resv changes re-render
 ov.addEventListener('change',e=>{if(e.target.dataset.rv){update()}});
+
+demoBtn.onclick=async()=>{
+ const sl=ms=>new Promise(r=>setTimeout(r,ms));
+ closeDlg();document.querySelectorAll('.cell').forEach(c=>c.classList.remove('ok','no','dragging'));
+ const from=tbl.querySelector('td.cell[data-i="0"][data-k="wood"]'),to=tbl.querySelector('td.cell[data-i="1"][data-k="wood"]'),bad=tbl.querySelector('td.cell[data-i="1"][data-k="wine"]');
+ toast('Demo: dragging Bangkok wood onto Chonburi wine (not allowed)…');from.classList.add('dragging');await sl(900);bad.classList.add('no');await sl(1200);bad.classList.remove('no');
+ toast('…now onto Chonburi wood (allowed)');to.classList.add('ok');await sl(1200);to.classList.remove('ok');from.classList.remove('dragging');
+ cur={res:'wood',src:0,dst:1,mode:firstMode()};openDlg();await sl(1800);
+ toast('Quick buttons: 50 %');ov.querySelector('[data-q="50"]').click();await sl(1600);
+ toast('Tab: By goal');ov.querySelector('.tab[data-g=goal]').click();await sl(1500);
+ toast('Fill target');const f=ov.querySelector('[data-sub=fill]');if(f){f.checked=true;f.dispatchEvent(new Event('input',{bubbles:true}))}await sl(2000);
+ toast('Keep in source: change the number');const k=ov.querySelector('[data-sub=keep]');if(k){k.checked=true;k.dispatchEvent(new Event('input',{bubbles:true}))}await sl(2200);
+ toast('Demo done. The dialog is yours to play with.');
+};
 buildOptions();drawTable();picks();
 })();
 </script></body></html>
