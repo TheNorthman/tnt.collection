@@ -1,5 +1,5 @@
 import { tnt } from '../core/tnt.js';
-import { viewUrl, parseTransportView, buildTransportBody, parseSendReply } from './transport.js';
+import { viewUrl, parseTransportView, buildTransportBody, parseSendReply, replyToken } from './transport.js';
 // do.js: the commands layer (restructure step 7). The only place that makes the game DO something
 // (switch city, ...). Modules call tnt.ikariam.do.*; nothing else may talk to the game's own functions.
 // Each command validates its input, returns true/false (never throws) and says what it did on the bus.
@@ -161,10 +161,18 @@ function feedGame(text) {
     }
 }
 // Read-only: the transport view of one route (journey time, free ships, hidden form fields). Never changes anything in the game.
+// Our own requests get a fresh token in their reply that the game never sees; the next order must use it (WRONG_REQUEST_ID otherwise).
+// Used only while the game's own token has not moved on since (any later game request carries a newer one).
+let ownToken = null; // { token, seenModel }
+const modelToken = () => (typeof ikariam !== 'undefined' ? ikariam.model?.actionRequest : null) ?? null;
+function currentToken() { return ownToken && ownToken.seenModel === modelToken() ? ownToken.token : modelToken(); }
+function keepToken(text) { const t = replyToken(text); if (t) ownToken = { token: t, seenModel: modelToken() }; }
 async function prepareTransport(srcId, dstId) {
-    const token = typeof ikariam !== 'undefined' ? ikariam.model?.actionRequest : null;
+    const token = currentToken();
     const res = await fetch(viewUrl({ srcId, dstId, token }), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-    const info = parseTransportView(await res.text());
+    const rtext = await res.text();
+    keepToken(rtext);
+    const info = parseTransportView(rtext);
     if (!info) throw new Error('transport view not readable');
     return info;
 }
@@ -176,12 +184,13 @@ async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, d
         issue('rejected', { command: 'transport.send', reason: 'invalid-input' });
         return { ok: false, text: 'invalid order' };
     }
-    const token = typeof ikariam !== 'undefined' ? ikariam.model?.actionRequest : null;
+    const token = currentToken();
     const body = buildTransportBody({ srcId: s, dstId: d, cargo, ships: n, freighters: fr, token, fields });
     if (dryRun !== false) { issue('issued', { command: 'transport.send', srcId: s, dstId: d, ships: n, dryRun: true }); return { ok: true, dryRun: true, text: 'dry run, nothing sent', body }; }
     try {
         const res = await fetch('/index.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, body });
         const text = await res.text();
+        keepToken(text);
         const result = parseSendReply(text);
         if (result.ok) {
             // The reply holds the port view and the new header numbers. When the sending town is the one on screen, the game

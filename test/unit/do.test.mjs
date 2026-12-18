@@ -169,3 +169,10 @@ test('a freighters-only order is accepted by the command, an empty one is not', 
   assert.equal(a.ok, true); assert.match(a.body, /transporters=0/);
   assert.equal((await tnt.ikariam.do.transport.send({ srcId: 5, dstId: 6, cargo: {}, ships: 0, freighters: 0 })).ok, false);
 });
+
+test('replyToken reads the next actionRequest from updateGlobalData', async () => {
+  const { replyToken } = await import('../../src/ikariam/transport.js');
+  assert.equal(replyToken(JSON.stringify([['changeView', ['x', '']], ['updateGlobalData', { actionRequest: 'abc123' }]])), 'abc123');
+  assert.equal(replyToken('not json'), null);
+  assert.equal(replyToken('[["updateGlobalData",{}]]'), null);
+});

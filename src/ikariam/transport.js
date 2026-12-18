@@ -87,3 +87,13 @@ export function parseSendReply(reply) {
     const text = list.map(x => x && x.text).filter(Boolean).join(' ');
     return { ok: list.length > 0 && list.every(x => x && x.type === 10), text: text || 'no answer from the game' };
 }
+
+// Every reply carries the next actionRequest token in updateGlobalData (the server wants the newest one).
+export function replyToken(text) {
+    try {
+        const a = JSON.parse(text);
+        const g = Array.isArray(a) && a.find(x => Array.isArray(x) && x[0] === 'updateGlobalData');
+        const t = g && g[1] && g[1].actionRequest;
+        return typeof t === 'string' && t ? t : null;
+    } catch (e) { return null; }
+}

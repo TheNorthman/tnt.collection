@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.60
+// @version      3.1.1-dev.61
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2413,6 +2413,16 @@
     const text2 = list.map((x) => x && x.text).filter(Boolean).join(" ");
     return { ok: list.length > 0 && list.every((x) => x && x.type === 10), text: text2 || "no answer from the game" };
   }
+  function replyToken(text2) {
+    try {
+      const a = JSON.parse(text2);
+      const g = Array.isArray(a) && a.find((x) => Array.isArray(x) && x[0] === "updateGlobalData");
+      const t = g && g[1] && g[1].actionRequest;
+      return typeof t === "string" && t ? t : null;
+    } catch (e) {
+      return null;
+    }
+  }
 
   // src/ikariam/do.js
   function switchToCity(cityId) {
@@ -2553,10 +2563,21 @@
       return false;
     }
   }
+  var ownToken = null;
+  var modelToken = () => (typeof ikariam !== "undefined" ? ikariam.model?.actionRequest : null) ?? null;
+  function currentToken() {
+    return ownToken && ownToken.seenModel === modelToken() ? ownToken.token : modelToken();
+  }
+  function keepToken(text2) {
+    const t = replyToken(text2);
+    if (t) ownToken = { token: t, seenModel: modelToken() };
+  }
   async function prepareTransport(srcId, dstId) {
-    const token = typeof ikariam !== "undefined" ? ikariam.model?.actionRequest : null;
+    const token = currentToken();
     const res = await fetch(viewUrl({ srcId, dstId, token }), { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" } });
-    const info = parseTransportView(await res.text());
+    const rtext = await res.text();
+    keepToken(rtext);
+    const info = parseTransportView(rtext);
     if (!info) throw new Error("transport view not readable");
     return info;
   }
@@ -2567,7 +2588,7 @@
       issue("rejected", { command: "transport.send", reason: "invalid-input" });
       return { ok: false, text: "invalid order" };
     }
-    const token = typeof ikariam !== "undefined" ? ikariam.model?.actionRequest : null;
+    const token = currentToken();
     const body = buildTransportBody({ srcId: s, dstId: d, cargo, ships: n, freighters: fr, token, fields });
     if (dryRun !== false) {
       issue("issued", { command: "transport.send", srcId: s, dstId: d, ships: n, dryRun: true });
@@ -2576,6 +2597,7 @@
     try {
       const res = await fetch("/index.php", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest" }, body });
       const text2 = await res.text();
+      keepToken(text2);
       const result = parseSendReply(text2);
       if (result.ok) {
         const onScreen = (tnt.ikariam.observer?.snapshot().cityId ?? null) === s;
