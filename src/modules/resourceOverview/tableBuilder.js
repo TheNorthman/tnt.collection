@@ -203,7 +203,7 @@ tnt.tableBuilder = {
             p.resources = seg(() => {
             if (settings.showWood) {
                 const cssClass = tnt.dataCollector.checkMinMax(city, 0);
-                html += `<td class="tnt_wood${cssClass} tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="wood" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${city.wood.toLocaleString()}</td>`;
+                html += `<td class="tnt_wood${cssClass} tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="wood" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;color:black;">${city.wood.toLocaleString()}</td>`;
             }
             if (settings.showWine) {
                 const cssClass = tnt.dataCollector.checkMinMax(city, 1);
