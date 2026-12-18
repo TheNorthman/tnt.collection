@@ -2,24 +2,13 @@
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-18
+
+Includes everything built in dev builds 3.1.1-dev.1 to dev.101. The main new things: the shipping dialog (drag and drop, several goods, merchant ships and freighters), tooltips with the game's icons everywhere, a Gold column, the game's own town order in TNT tables and lists, more city view options and advisor alerts.
+
 ### Added
+- **Advisor alerts:** the options *Advisor notifications* and *Notification sound* now do something (they had no code behind them before, also in the old script). When an advisor button in the game header turns to alert, TNT shows a toast on the page, a desktop notification when the browser allows it, and a short beep. The last seen state is stored, so a page reload does not repeat an alert. New module `advisorAlerts` (listed under Modules in the options). The real shape of `headerData.advisors` is not yet confirmed in the game; the parser accepts a class string such as `normalalert` or an object with a class.
 - Gold column (City Info): tooltips in the header icon, the total row and every town's cell (net gold per hour with the Town Hall split, 24 h estimate, source and age; header and total: whole-player finances and a per-town table).
-
-### Changed
-- **Debug log replaced by a dev report (dev builds only):** the old log trail (bar, panel with level filters, one line per game event) is gone. A small bar at the bottom right (*Copy report for Claude*) copies one compact text report: version, URL, live probes (module state), named snapshots, problems (warnings, errors, uncaught page errors) and the last 40 event names. Code adds to it with `tnt.debug.report(topic, data)`, `tnt.debug.probe(topic, fn)` and `tnt.debug.trail(text)`; the old `tnt.core.debug.*` calls only keep errors and warnings. It is compiled only into dev builds (build flag `__TNT_DEBUG__`, on for `dev`, off for `prod`); release builds drop it with its styles and the *Dev report bar* option, and the calls are safe no-ops there. `test/unit/release-build.test.mjs` checks both builds.
-- **Town order:** TNT now uses the game's own town order (Options > Town Order, also Sort by Custom with Save Order) instead of its own. The Cities tab and TNT's own order setting are removed. The game applies its order only to its city dropdown, so the module (renamed Town order in game lists, always on) still puts the game's other lists of your towns (palace, finances, port, dockyard, shrine and similar) into the game's order. The Resources, Buildings, Army and Navy tables list towns in that order (they used to be sorted by trade good). A saved TNT order is ignored. The order is read from the game's live model (`tnt.ikariam.get.city.order()`), because the header data of a reply comes in id order.
-- The Units column header (Resources table) uses the game's helm picture (`ikipedia/helm.png`, the whole tall picture at half size, its white background made see-through with a multiply blend) instead of the general's portrait, and so does the Army view button.
-- All TNT tooltips: every town name (headers, city tables, chips, bars) has the picture of the town's trade good in front, like the game lists (`cityLabel()` in `src/shared/icons.js`).
-- Mine tooltips: the island names in the Saw mills tooltip also have the island's luxury icon in front (the Luxury mines tooltip already had it).
-
-### Fixed
-- The gray current-town tint and bold text also hit the Trading Port Transport tab and the "Fleets Being Loaded" rows (they carry the current town id in a link). The tint now only goes on an entry that shows the town's name.
-- Remove flying shop did nothing in the city view: the shop is `#cityFlyingShopContainer` (the old code only hid the premium offer box and the left menu shop slots). It is now hidden with a style rule.
-- Options > Town Order: the list of towns snapped back while you dragged. TNT's list reorderer no longer touches that editor (the towns still get their trade good picture) and does nothing while a mouse button is held down.
-- Header tooltips (Town Hall icon and others) no longer blink away when the mouse arrives from below: the box is non-interactive every time it is shown and is placed from the entry point at once.
-- Town Hall header icon tooltip no longer disappears when the mouse moves a few pixels up over the icon: the link around the icon now covers the whole picture (it was smaller, so the top of the icon was outside the hover area).
-
-### Added
 - More city view options (Options, City tab, City view), all off by default: **Remove flag and building animations**, **Remove water animation** (sea, river, well), **Remove walking citizens** (also the beach citizens; their speech tooltips go with them) and **Remove dolphins and sea monster**. Settings `cityRemoveFlagAnimations`, `cityRemoveWaterAnimations`, `cityRemoveWalkers`, `cityRemoveSeaCreatures`. Each is a style rule, so it also covers what the game adds later.
 - Option **Remove bird animation** (Options, City tab, City view, next to Remove flying shop; setting `cityRemoveBirds`, default on): hides the game's flock of birds (`#walkers .bird`, the game adds them as `div.animation_bird_12steps.bird.birdN` with ids bird27, bird28 ...) with a style rule.
 - In the game's lists of your towns the town on screen is bold, and a town name the game rewrites (the dropdown's current town) gets its trade good picture back.
@@ -36,13 +25,6 @@
 - Column order: drag a column header onto another one **of the same group** to reorder the columns inside it, in the Resources, Buildings, Army and Navy tables (City Info, Resources, Military, Mines, each building category, the unit columns). Columns never leave their group; the Army/Navy sum and Dmg columns stay last. The order is remembered after reloads (setting `columnOrder`, shape `{tableId: {group: [keys]}}`).
 - Army and Navy tables: a **Dmg** column after the sum with the max damage per town and in the Total row (count x the strongest weapon of each unit type, base values from the game's help pages; accuracy, armor and research are not included). Hover a Dmg cell for the split per unit type. Unit header icons show the unit's stats (hit points, armour, speed, size, weapons), and filled count cells, the sum and the Total row have tooltips. All unit and ship stats are in `src/ikariam/static/unitStats.js` and docs/architecture/game-mechanics.md.
 - `npm run verify:once -- --unithelp` records the help page of every unit and ship.
-
-### Changed
-- Army and Navy tooltips show the Workshop upgrade levels (damage / armour, e.g. +5) once the Workshop was opened. They are shown as the game shows them and not added into the Dmg numbers, because it is not proven whether "+5" means points or percent.
-- Army and Navy tables: a unit type none is stationed of shows an empty cell instead of "-"; "?" means the troops of that town were not seen yet.
-- Buildings table: cells where the city has no building of that type no longer show a tooltip (it only held the building name).
-
-### Added
 - Army and Navy tables: clicking a unit or ship icon in the header opens that unit's help page in the game (`?view=unitdescription&unitId=<n>&helpId=9` for units, `shipId=<n>&helpId=10` for ships, same idea as the building icons in the Buildings table).
 - The Town Hall cell tooltip in the Buildings table now also shows the town's Town Hall view data: population split bar (workers, scientists, priests, citizens), net gold, satisfaction, growth, scientists with research and their cost, housing, corruption, action points and garrison limits (after that town's Town Hall was opened once).
 - Population header tooltip has a Scientists column per town (from the stored Town Hall view; "?" until that town's Town Hall was opened once) with a total.
@@ -56,10 +38,25 @@
 - Town income per town is kept with the mine screen record.
 
 ### Changed
+- **Debug log replaced by a dev report (dev builds only):** the old log trail (bar, panel with level filters, one line per game event) is gone. A small bar at the bottom right (*Copy report for Claude*) copies one compact text report: version, URL, live probes (module state), named snapshots, problems (warnings, errors, uncaught page errors) and the last 40 event names. Code adds to it with `tnt.debug.report(topic, data)`, `tnt.debug.probe(topic, fn)` and `tnt.debug.trail(text)`; the old `tnt.core.debug.*` calls only keep errors and warnings. It is compiled only into dev builds (build flag `__TNT_DEBUG__`, on for `dev`, off for `prod`); release builds drop it with its styles and the *Dev report bar* option, and the calls are safe no-ops there. `test/unit/release-build.test.mjs` checks both builds.
+- **Town order:** TNT now uses the game's own town order (Options > Town Order, also Sort by Custom with Save Order) instead of its own. The Cities tab and TNT's own order setting are removed. The game applies its order only to its city dropdown, so the module (renamed Town order in game lists, always on) still puts the game's other lists of your towns (palace, finances, port, dockyard, shrine and similar) into the game's order. The Resources, Buildings, Army and Navy tables list towns in that order (they used to be sorted by trade good). A saved TNT order is ignored. The order is read from the game's live model (`tnt.ikariam.get.city.order()`), because the header data of a reply comes in id order.
+- The Units column header (Resources table) uses the game's helm picture (`ikipedia/helm.png`, the whole tall picture at half size, its white background made see-through with a multiply blend) instead of the general's portrait, and so does the Army view button.
+- All TNT tooltips: every town name (headers, city tables, chips, bars) has the picture of the town's trade good in front, like the game lists (`cityLabel()` in `src/shared/icons.js`).
+- Mine tooltips: the island names in the Saw mills tooltip also have the island's luxury icon in front (the Luxury mines tooltip already had it).
+- Army and Navy tooltips show the Workshop upgrade levels (damage / armour, e.g. +5) once the Workshop was opened. They are shown as the game shows them and not added into the Dmg numbers, because it is not proven whether "+5" means points or percent.
+- Army and Navy tables: a unit type none is stationed of shows an empty cell instead of "-"; "?" means the troops of that town were not seen yet.
+- Buildings table: cells where the city has no building of that type no longer show a tooltip (it only held the building name).
 - Mine tooltip pool bar label shortened to "Next lvl #%" so there is room for the figures.
 - Tooltip bars (pool for next level, storage, construction, population) use light fills so the black text in the bar is readable; the dark blue is now a light blue.
 - Own production per town (per hour and per 24 h) moved from the mine tooltip to a new tooltip on the resource icons in the table header, with one bar split per town and a legend.
 - Tooltips now prefer to sit above the cursor and go below only when there is no room above; the side is kept while the mouse moves so the tip no longer jumps (src/shared/tipPosition.js).
+
+### Fixed
+- The gray current-town tint and bold text also hit the Trading Port Transport tab and the "Fleets Being Loaded" rows (they carry the current town id in a link). The tint now only goes on an entry that shows the town's name.
+- Remove flying shop did nothing in the city view: the shop is `#cityFlyingShopContainer` (the old code only hid the premium offer box and the left menu shop slots). It is now hidden with a style rule.
+- Options > Town Order: the list of towns snapped back while you dragged. TNT's list reorderer no longer touches that editor (the towns still get their trade good picture) and does nothing while a mouse button is held down.
+- Header tooltips (Town Hall icon and others) no longer blink away when the mouse arrives from below: the box is non-interactive every time it is shown and is placed from the entry point at once.
+- Town Hall header icon tooltip no longer disappears when the mouse moves a few pixels up over the icon: the link around the icon now covers the whole picture (it was smaller, so the top of the icon was outside the hover area).
 
 ## [3.1.0] - 2026-12-15
 

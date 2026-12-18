@@ -9,9 +9,9 @@ End-user documentation is in `README.md`. The architecture and the restructure p
 | Folder | Layer | Contents |
 |---|---|---|
 | `src/core/` | Core | event bus, namespaced store, module lifecycle, plugin host (`plugins.js`), settings, data, bootstrap (`init`), storage, debug wrapper, options dialog, templates; `core/debug/` is the dev report bar that copies a diagnostic report for Claude (`tnt.debug.report/probe/trail`; dev builds only: `build.mjs` defines `__TNT_DEBUG__`, true for `build:dev`, false for `build:prod`; any other esbuild bundle of `src/` must define it too; release builds leave the file out and `tnt.core.debug.*` calls do nothing); `core/start/` holds the final `$(document).ready` call |
-| `src/shared/` | Shared helpers | `safeGet` |
+| `src/shared/` | Shared helpers | pure helpers, mostly unit-tested: tip layout (`tipFormat`, `tipPosition`), game icons (`icons`), `shipMath`, `cityOrder`, `damage`, `buildingCosts`, `researchPlan`, `unitAvailability`, `advisorAlerts`, `safeGet` |
 | `src/ikariam/` | Ikariam module | observer and hook (the only place that wraps the game's ajax), normalizers, `get` (read-only getters), `do` (commands such as `city.switchTo`), game constants; `legacy-*` files hold the old `tnt.get/is/has` reads still used as fallback |
-| `src/modules/*` | Modules | `resourceOverview`, `citySwitcher`, `tooltip`, `uiTweaks`, `viewTweaks`, `islandInfo`, `layoutKeeper` |
+| `src/modules/*` | Modules | `resourceOverview`, `citySwitcher`, `tooltip`, `uiTweaks`, `viewTweaks`, `islandInfo`, `layoutKeeper`, `cityOrder` (reorders the game's town lists, always on), `shipping` (drag-and-drop transport dialog), `advisorAlerts` (toast / notification / beep) |
 | `scratch/` | not built | experiments |
 | `test/` | not built | build-equivalence check |
 
@@ -30,7 +30,7 @@ Files with `legacy-` in the name are scheduled for removal once every reader use
 
 ## Versioning and release
 
-Release pipeline: update `CHANGELOG.md`, bump `package.json`, rebuild `dist/` with `BRANCH=main npm run build:prod`, merge to `main`, tag. Greasy Fork is the main release channel and syncs from GitHub (see "Update links" below). The userscript namespace in `package.json` must stay constant between releases so that userscript managers treat a new build as an update.
+Release pipeline: update `CHANGELOG.md`, bump `package.json`, rebuild `dist/` with `BRANCH=main npm run build:prod`, merge to `main` (PR from `claude.ai`, only with Ronny's go; no tag has been made so far). `npm test` includes `test/unit/release-build.test.mjs`, which checks that the prod build has no debug UI and the dev build has. Greasy Fork is the main release channel and syncs from GitHub (see "Update links" below). The userscript namespace in `package.json` must stay constant between releases so that userscript managers treat a new build as an update.
 
 ## Capture tooling (recording game fixtures)
 

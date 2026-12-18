@@ -1,4 +1,4 @@
-# TNT Collection 3.1.0: features
+# TNT Collection 3.2.0: features
 
 TNT Collection adds an overview of all your cities to Ikariam and removes some clutter. Everything is switched on or off in **TNT Options** (the link in the top bar, next to the server time). **Close and refresh** applies the changes.
 
@@ -75,7 +75,9 @@ The script keeps its data in your browser only (localStorage). Nothing is sent a
 
 - Foreign cities are not collected yet (the game only shows them when you have a spy in the city).
 - The trade advisor tweak currently finds nothing to hide.
-- Mine tooltips and the Next level / Donated lines need a mine screen seen once; other players' rows are not shown. A "Lootable" line (warehouse safe amount) is documented but not built.
+- Mine tooltips and the Next level / Donated lines need a mine screen seen once; other players' rows are not shown.
+- Shipping: Dry run is on by default; a real send follows the request recorded on the test account (`docs/architecture/game-mechanics.md`).
+- Advisor alerts: the header data shape is not yet confirmed in the game (see above).
 - Building costs are only known for buildings you have opened (or can be scaled from another city).
 - Military columns and the Army and Navy tables only show data after the game has shown the city's troops once (open the military advisor's troops tab in each city).
 
@@ -88,6 +90,12 @@ Hover tooltips prefer to be placed above the cursor (the TNT table sits at the b
 **Gold column tooltips (Resources table, City Info):** the *header icon* shows the whole player's finances (bar: costs as a share of income, chips income / upkeep / scientists) and a table of every town: net gold per hour and the scientists' cost, with a total. The *total row* number shows the same tooltip. A *town's cell* shows its net gold per hour with the split from its Town Hall view (citizens, priests, scientists' cost), an estimate for 24 h, the source (Town Hall view or mine screen) and the age of the reading; "?" cells say to open the Town Hall once. The net is the game's own figure (`IncomeGoldValue`); the split lines are shown as given and not assumed to add up to it. Whole-player unit upkeep is not split by town. Code: `tnt.tooltip.goldTip` / `goldHeaderTip` (cellTips.js).
 
 **Town Hall cell (Buildings table):** besides the next-level cost it shows the stored Town Hall view of that town: population split bar, net gold, satisfaction, growth, scientists (research and cost), housing, corruption, action points, garrison limits. Needs that town's Town Hall opened once.
+
+## Advisor alerts
+When an advisor button in the game header turns to alert (new messages, military or research attention), TNT shows a toast at the bottom right of the page (click or wait 15 s to close), a desktop notification if the browser has granted permission, and a short beep. Options *Advisor notifications* and *Notification sound* (Options dialog) switch them; the module *Advisor alerts* can be switched off under Modules. The last seen state is stored, so reloading the page does not repeat an alert. Not yet confirmed in the real game: the exact shape of `headerData.advisors`; if an alert never shows, the dev report (below) records the raw values. Code: `src/modules/advisorAlerts`, `src/ikariam/advisorView.js`.
+
+## Dev report (dev builds only)
+Dev builds (not the release) show a small bar *Copy report for Claude* at the bottom right. It copies a compact text report: version, URL, probes of module state, problems (warnings, errors, page errors) and the last 40 event names. Release builds contain none of it.
 
 ## Research tracking
 Open the Research Advisor and click through each area once. TNT stores which researches you have, scientists, points and points per hour. Unit tooltips (Army/Navy header icons) then show missing researches, their points, a points bar and an estimated time.
