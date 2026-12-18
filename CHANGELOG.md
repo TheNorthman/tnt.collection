@@ -9,6 +9,7 @@
 - Mine tooltips: the island names in the Saw mills tooltip also have the island's luxury icon in front (the Luxury mines tooltip already had it).
 
 ### Fixed
+- The gray current-town tint and bold text also hit the Trading Port Transport tab and the "Fleets Being Loaded" rows (they carry the current town id in a link). The tint now only goes on an entry that shows the town's name.
 - Remove flying shop did nothing in the city view: the shop is `#cityFlyingShopContainer` (the old code only hid the premium offer box and the left menu shop slots). It is now hidden with a style rule.
 - Options > Town Order: the list of towns snapped back while you dragged. TNT's list reorderer no longer touches that editor (the towns still get their trade good picture) and does nothing while a mouse button is held down.
 - Header tooltips (Town Hall icon and others) no longer blink away when the mouse arrives from below: the box is non-interactive every time it is shown and is placed from the entry point at once.

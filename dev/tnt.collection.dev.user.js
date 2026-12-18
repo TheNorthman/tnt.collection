@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.96
+// @version      3.1.1-dev.97
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5603,7 +5603,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const current = String(tnt.ikariam?.get?.city?.current?.()?.id ?? "");
     found.entries.forEach((entry, i) => {
       const c = byId[found.ids[i]];
-      if (c && entry.tagName !== "OPTION") entry.classList.toggle("tntCurrentCity", c.id === current);
+      if (c && entry.tagName !== "OPTION") entry.classList.toggle("tntCurrentCity", c.id === current && cleanName(entry.textContent).includes(cleanName(c.name)));
       const good = c && TRADEGOOD2[c.tradegood];
       if (!good || entry.querySelector(".tntCityIcon")) return;
       const name = cleanName(c.name);

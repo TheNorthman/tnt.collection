@@ -112,7 +112,8 @@ function decorateParent(parent, cities) {
     const current = String(tnt.ikariam?.get?.city?.current?.()?.id ?? '');
     found.entries.forEach((entry, i) => {
         const c = byId[found.ids[i]];
-        if (c && entry.tagName !== 'OPTION') entry.classList.toggle('tntCurrentCity', c.id === current);   // the town on screen is bold in every list
+        // the town on screen is bold in every list; only an entry that shows the town's name counts (a tab or a fleet row can carry the current town id in a link without being a town row)
+        if (c && entry.tagName !== 'OPTION') entry.classList.toggle('tntCurrentCity', c.id === current && cleanName(entry.textContent).includes(cleanName(c.name)));
         const good = c && TRADEGOOD[c.tradegood];
         if (!good || entry.querySelector('.tntCityIcon')) return;
         const name = cleanName(c.name);
