@@ -182,7 +182,7 @@ export const cityOrderModule = {
         if (typeof document !== 'undefined' && !document.getElementById('tntCityListStyle')) {
             const st = document.createElement('style');
             st.id = 'tntCityListStyle';
-            st.textContent = '.tntCityDropdown, .tntCityDropdown > .bg { background-color: rgba(244, 231, 196, 0.93) !important; } .tntCurrentCity, .tntCurrentCity > a:not(.button), .tntCurrentCity td:not(:has(.button)), .tntCurrentCity b { font-weight: bold !important; color: #3a2410 !important; } .tntCompactRows > tr > td { padding-top: 0 !important; padding-bottom: 0 !important; height: 32px !important; line-height: 1.1; } .tntCompactRows > tr > td * { margin-top: 0 !important; margin-bottom: 0 !important; } .tntCompactRows .button { padding-top: 1px !important; padding-bottom: 1px !important; }';
+            st.textContent = '.tntCityDropdown, .tntCityDropdown .bg, .tntCityDropdown ul, .tntCityDropdown li:not(:hover) { background-color: #d9d3c3 !important; background-image: none !important; } .tntCityDropdown li:hover { background-color: #efe6c8 !important; } .tntCurrentCity, .tntCurrentCity > a:not(.button), .tntCurrentCity td:not(:has(.button)), .tntCurrentCity b { font-weight: bold !important; color: #3a2410 !important; } .tntCompactRows > tr > td { padding-top: 0 !important; padding-bottom: 0 !important; height: 32px !important; line-height: 1.1; } .tntCompactRows > tr > td * { margin-top: 0 !important; margin-bottom: 0 !important; } .tntCompactRows .button { padding-top: 1px !important; padding-bottom: 1px !important; }';
             (document.head || document.documentElement).appendChild(st);
         }
         tnt.cityOrder = api;
