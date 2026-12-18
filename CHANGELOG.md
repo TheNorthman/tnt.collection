@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Changed
-- The Units column header (Resources table) uses the game's helm picture (`ikipedia/helm.png`, top half of the sprite) instead of the general's portrait.
+- The Units column header (Resources table) uses the game's helm picture (`ikipedia/helm.png`, top half of the sprite) instead of the general's portrait, and so does the Army view button.
 
 ### Fixed
 - Header tooltips (Town Hall icon and others) no longer blink away when the mouse arrives from below: the box is non-interactive every time it is shown and is placed from the entry point at once.
