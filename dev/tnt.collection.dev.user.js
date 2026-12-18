@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.47
+// @version      3.1.1-dev.48
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2641,29 +2641,29 @@
 
   // src/modules/viewTweaks/viewTweaks.js
   var debug = (msg, level) => tnt.core.debug.log(msg, level);
-  var expandTimer = null;
-  function expandTradeFleet() {
-    clearInterval(expandTimer);
-    let tries = 0;
-    expandTimer = setInterval(() => {
-      if (++tries > 25) return clearInterval(expandTimer);
-      const link = document.querySelector('a[onclick*="pulldownAll"]');
-      if (!link) return;
-      clearInterval(expandTimer);
-      if (link.dataset.tntExpanded) return;
-      link.dataset.tntExpanded = "1";
+  var expandObserver = null;
+  function expandIfPresent() {
+    const link = document.querySelector('a[onclick*="pulldownAll"]');
+    if (!link || link.dataset.tntExpanded) return;
+    link.dataset.tntExpanded = "1";
+    setTimeout(() => {
       try {
-        if (typeof pulldownAll === "function") pulldownAll();
-        else link.click();
-        debug("Trade Fleet: expanded all", 3);
+        link.click();
+        debug(`Trade Fleet: Expand all clicked (page pulldownAll visible: ${typeof pulldownAll === "function"}, rows: ${document.querySelectorAll(".pulldown").length})`, 1);
       } catch (e) {
         debug(`Trade Fleet expand failed: ${e && e.message}`, 1);
       }
-    }, 200);
+    }, 300);
+  }
+  function watchTradeFleet() {
+    if (expandObserver || typeof MutationObserver === "undefined" || typeof document === "undefined") return;
+    expandObserver = new MutationObserver(() => {
+      if (tnt.settings.get("merchantNavyExpandAll", true)) expandIfPresent();
+    });
+    expandObserver.observe(document.body, { childList: true, subtree: true });
   }
   function applyViewTweaks(view) {
     debug(`view tweaks for ${view}`, 3);
-    if (typeof document !== "undefined" && tnt.settings.get("merchantNavyExpandAll", true)) expandTradeFleet();
     switch (view) {
       case "townHall":
         if (tnt.ikariam.get.city.core()?.isCapital === false && $("#sidebarWidget .indicator").length > 1) {
@@ -2762,6 +2762,7 @@
     id: "viewTweaks",
     name: "View tweaks",
     init(ctx) {
+      watchTradeFleet();
       const guard = (what, fn) => {
         try {
           fn();

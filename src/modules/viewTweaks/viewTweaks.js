@@ -11,30 +11,30 @@ import { tnt } from '../../core/tnt.js';
 
 const debug = (msg, level) => tnt.core.debug.log(msg, level);
 
-// Trade Fleet: the view header has the game's "Expand all" arrow (<a onclick="pulldownAll()">). Whatever the view is called, when that
-// arrow is in the page, call pulldownAll() once for it (marked on the link). Polls up to ~5 s because the HTML lands after the reply.
-let expandTimer = null;
-function expandTradeFleet() {
-    clearInterval(expandTimer);
-    let tries = 0;
-    expandTimer = setInterval(() => {
-        if (++tries > 25) return clearInterval(expandTimer);
-        const link = document.querySelector('a[onclick*="pulldownAll"]');
-        if (!link) return;
-        clearInterval(expandTimer);
-        if (link.dataset.tntExpanded) return;
-        link.dataset.tntExpanded = '1';
+// Trade Fleet: the game's "Expand all" arrow (<a onclick="pulldownAll()">) sits in the view header. Independent of events and of the view's
+// name, a MutationObserver sees the arrow arrive in the page and clicks it once per element (marked on the link). The click runs the page's
+// own inline handler, which also works when the userscript sandbox cannot see the page's pulldownAll global.
+let expandObserver = null;
+function expandIfPresent() {
+    const link = document.querySelector('a[onclick*="pulldownAll"]');
+    if (!link || link.dataset.tntExpanded) return;
+    link.dataset.tntExpanded = '1';
+    setTimeout(() => {
         try {
-            if (typeof pulldownAll === 'function') pulldownAll(); else link.click();
-            debug('Trade Fleet: expanded all', 3);
+            link.click();
+            debug(`Trade Fleet: Expand all clicked (page pulldownAll visible: ${typeof pulldownAll === 'function'}, rows: ${document.querySelectorAll('.pulldown').length})`, 1);
         } catch (e) { debug(`Trade Fleet expand failed: ${e && e.message}`, 1); }
-    }, 200);
+    }, 300);
+}
+function watchTradeFleet() {
+    if (expandObserver || typeof MutationObserver === 'undefined' || typeof document === 'undefined') return;
+    expandObserver = new MutationObserver(() => { if (tnt.settings.get('merchantNavyExpandAll', true)) expandIfPresent(); });
+    expandObserver.observe(document.body, { childList: true, subtree: true });
 }
 
 // Per-view tweaks, keyed by the view the game switched to (ikariam.templateView.id in the old code).
 export function applyViewTweaks(view) {
     debug(`view tweaks for ${view}`, 3);
-    if (typeof document !== 'undefined' && tnt.settings.get('merchantNavyExpandAll', true)) expandTradeFleet();
     switch (view) {
         case 'townHall':
             if (tnt.ikariam.get.city.core()?.isCapital === false && $('#sidebarWidget .indicator').length > 1) {
@@ -123,6 +123,7 @@ export const viewTweaksModule = {
     id: 'viewTweaks',
     name: 'View tweaks',
     init(ctx) {
+        watchTradeFleet();
         const guard = (what, fn) => { try { fn(); } catch (e) { tnt.core.debug.warn(`[TNT] viewTweaks ${what} failed: ${e && e.message}`, 1); } };
         // A reply that switched or refreshed the view (the old changeView override)
         const onView = (e) => {
