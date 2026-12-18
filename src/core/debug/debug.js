@@ -1,6 +1,6 @@
 import { tnt } from '../tnt.js';
-// TNT debug system - separate module, no console output by default
-(function () {
+// TNT debug system - a developer tool: only compiled into dev builds (build.mjs defines __TNT_DEBUG__; release builds drop this whole block)
+if (__TNT_DEBUG__) (function () {
     const LEVELS = {
         error: 1,
         warn: 2,

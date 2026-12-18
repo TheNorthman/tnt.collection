@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.1.1-dev.99
+// @version      3.1.1-dev.100
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -714,15 +714,16 @@
             </div>`;
     const cols = (left, right) => `<div class="tntMulti">${left}${right}</div>`;
     const rows = (list) => list.map((r) => row(r[0], r[1], r[2], r[3])).join("");
+    const hasDebug = true;
     const aboutSection = (() => {
       const lvl = (n, t) => `<option value="${n}"${dbg.level === n ? " selected" : ""}>${n} - ${t}</option>`;
-      return section("About &amp; debug", `
+      return section(hasDebug ? "About &amp; debug" : "About", `
                     <tr><td colspan="2" class="tntOpt">TNT Collection ${tnt.version}</td></tr>
                     <tr><td colspan="2" class="tntOpt" id="tntUpdateLine">
                         <a id="tntColUpgradeLink" href="" style="display:none;color:blue;">Version <span id="tntColVersion"></span> is available. Click here to update now!</a>
                     </td></tr>
-                    ${row("tntDebugEnable", dbg.enable ?? true, "Debug logging", "Show the TNT debug log bar and panel on the page")}
-                    <tr><td></td><td class="tntOpt">Log level <select id="tntDebugLevel">${lvl(1, "Errors only")}${lvl(2, "Important")}${lvl(3, "Warnings")}${lvl(4, "Verbose")}</select></td></tr>`, false);
+                    ${hasDebug ? row("tntDebugEnable", dbg.enable ?? true, "Debug logging", "Show the TNT debug log bar and panel on the page (dev builds only)") + `
+                    <tr><td></td><td class="tntOpt">Log level <select id="tntDebugLevel">${lvl(1, "Errors only")}${lvl(2, "Important")}${lvl(3, "Warnings")}${lvl(4, "Verbose")}</select></td></tr>` : ""}`, false);
     })();
     const tabGeneral = cols(
       section("Interface", rows([
@@ -862,10 +863,12 @@
         const on = $(`#tntModule_${m.id}`).is(":checked");
         if (on !== m.enabled) tnt.core.modules.setEnabled(m.id, on);
       });
-      const debug2 = tnt.settings.get("debug", { enable: true, level: 3 });
-      debug2.enable = $("#tntDebugEnable").is(":checked");
-      debug2.level = parseInt($("#tntDebugLevel").val(), 10) || debug2.level;
-      tnt.settings.set("debug", debug2);
+      if ($("#tntDebugEnable").length) {
+        const debug2 = tnt.settings.get("debug", { enable: true, level: 3 });
+        debug2.enable = $("#tntDebugEnable").is(":checked");
+        debug2.level = parseInt($("#tntDebugLevel").val(), 10) || debug2.level;
+        tnt.settings.set("debug", debug2);
+      }
       location.reload();
     });
     $("#tntLayoutCapture").on("click", () => {
@@ -7319,7 +7322,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   });
 
   // src/core/debug/debug.js
-  (function() {
+  if (true) (function() {
     const LEVELS = {
       error: 1,
       warn: 2,

@@ -44,6 +44,6 @@ import './modules/citySwitcher/citySwitcher.js';
 import './modules/tooltip/templates.js';
 import './modules/tooltip/tooltip.js';
 import './modules/tooltip/cellTips.js';
-// debug (always included, as in the old build) and start
+// debug log (dev builds only: the file wraps itself in the __TNT_DEBUG__ flag) and start
 import './core/debug/debug.js';
 import './core/start/start.js';

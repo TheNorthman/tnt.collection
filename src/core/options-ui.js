@@ -71,15 +71,16 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
         const cols = (left, right) => `<div class="tntMulti">${left}${right}</div>`;
         const rows = (list) => list.map(r => row(r[0], r[1], r[2], r[3])).join('');
 
+        const hasDebug = __TNT_DEBUG__;
         const aboutSection = (() => {
             const lvl = (n, t) => `<option value="${n}"${dbg.level === n ? ' selected' : ''}>${n} - ${t}</option>`;
-            return section('About &amp; debug', `
+            return section(hasDebug ? 'About &amp; debug' : 'About', `
                     <tr><td colspan="2" class="tntOpt">TNT Collection ${tnt.version}</td></tr>
                     <tr><td colspan="2" class="tntOpt" id="tntUpdateLine">
                         <a id="tntColUpgradeLink" href="" style="display:none;color:blue;">Version <span id="tntColVersion"></span> is available. Click here to update now!</a>
                     </td></tr>
-                    ${row('tntDebugEnable', dbg.enable ?? true, 'Debug logging', 'Show the TNT debug log bar and panel on the page')}
-                    <tr><td></td><td class="tntOpt">Log level <select id="tntDebugLevel">${lvl(1, 'Errors only')}${lvl(2, 'Important')}${lvl(3, 'Warnings')}${lvl(4, 'Verbose')}</select></td></tr>`, false);
+                    ${hasDebug ? row('tntDebugEnable', dbg.enable ?? true, 'Debug logging', 'Show the TNT debug log bar and panel on the page (dev builds only)') + `
+                    <tr><td></td><td class="tntOpt">Log level <select id="tntDebugLevel">${lvl(1, 'Errors only')}${lvl(2, 'Important')}${lvl(3, 'Warnings')}${lvl(4, 'Verbose')}</select></td></tr>` : ''}`, false);
         })();
         const tabGeneral = cols(
             section('Interface', rows([
@@ -240,10 +241,12 @@ tnt.events.attachOptionsEventHandlers = function () {
             });
 
             // Debug
-            const debug = tnt.settings.get('debug', { enable: true, level: 3 });
-            debug.enable = $('#tntDebugEnable').is(':checked');
-            debug.level = parseInt($('#tntDebugLevel').val(), 10) || debug.level;
-            tnt.settings.set('debug', debug);
+            if ($('#tntDebugEnable').length) {
+                const debug = tnt.settings.get('debug', { enable: true, level: 3 });
+                debug.enable = $('#tntDebugEnable').is(':checked');
+                debug.level = parseInt($('#tntDebugLevel').val(), 10) || debug.level;
+                tnt.settings.set('debug', debug);
+            }
 
             location.reload();
         });

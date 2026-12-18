@@ -19,7 +19,7 @@ export async function buildInjection({ jq: jqSource } = {}) {
     const jq = jqSource ?? await (await fetch(jqUrl)).text();
     const out = await build({
         entryPoints: [path.join(root, 'test/equivalence/entry.mjs')], bundle: true, format: 'iife', target: 'es2020',
-        write: false, legalComments: 'none', logLevel: 'warning'
+        write: false, legalComments: 'none', logLevel: 'warning', define: { __TNT_DEBUG__: 'true' }
     });
     const bundle = out.outputFiles[0].text;
     // jQuery gets its own closure and must not replace the page's own `$`; GM_* are small stand-ins for Tampermonkey.

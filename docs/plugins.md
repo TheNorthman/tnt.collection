@@ -22,7 +22,7 @@ window.tnt.registerPlugin({
 | `api.get` | read-only getters: `get.city.resources(id)`, `get.city.production(id)`, `get.city.buildings(id)`, `get.city.core(id)`, `get.city.list()`, `get.city.current()`, `get.island.current()`, `get.player.finances()`, `get.military.transporters()`, `get.view.current()` |
 | `api.is.ready()` | true when the first complete picture of the game has been read |
 | `api.on(name, fn)` | subscribe to `ikariam:*` events only; removed automatically when the plugin stops |
-| `api.log(msg)` | write to the TNT debug log |
+| `api.log(msg)` | write to the TNT debug log (dev builds only; does nothing in a release build) |
 
 Getter results are frozen copies. Leaving out the city id means the current city. Values the game has not shown yet are `null` (never 0), and results carry `observedAt` and `stale`.
 

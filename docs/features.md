@@ -65,7 +65,6 @@ The tour switches through your cities with the game's own city-change request, w
 - **Layout keeper**: remembers the position of the main window, the sidebar and the city map and restores them after a reload (option *Auto-save and restore layout*, with *Capture current layout* and *Reset saved layout*).
 - **Cleanup**: remove premium offers, the flying shop, the bird animation (`#walkers .bird`, on by default), optional removal of the other city view animations (flags, water, walking citizens, dolphins and sea monster; off by default) and the footer navigation; make the footer coordinate fields numeric.
 - **Advisor tweaks**: hides some of the clutter in the trade, military, research and diplomacy advisors, and the transport screen (for example the premium jet-propulsion option).
-- **Debug log**: optional log panel with four levels (errors only, important, warnings, verbose). It is hidden when debug is off.
 - **Modules**: the *Modules* section in the options lists the script's feature modules with an on/off checkbox each.
 
 ## Your data
