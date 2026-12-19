@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Added
-- **Tooltips: age strip**: "seen ... ago" text replaced by a 2 px strip at the bottom of the tooltip (full width = 1 hour, red gradient part = age of the data). The town tooltip shows island and coordinates after the town name in the header
+- **Tooltips: age strip**: "seen ... ago" text replaced by a 2 px strip at the bottom of the tooltip (the whole strip fades from clear to red over the first hour of age). The town tooltip shows island and coordinates after the town name in the header
 - **Resource tooltip estimate bar**: the "now" chip is a bar (green = last known, orange = extra since, red = used since, text known / now); "full in" is hidden when more than 14 days away
 - **Wine runway bar**: counts the wine use only (production ignored), so towns that make wine show it too. the wine header tooltip has a "lasts" column per town. also in the town (city name) tooltip. the wine tooltip of a town shows how long the wine lasts as a bar (full = 14 days): red under 1 day, orange 1 to 7 days, green over 7 days, with "runs out in" on the left and the use per hour on the right. Estimated, as the wine spending per hour is assumed
 - **Incoming transports in tooltips**: the town (city name) tooltip lists goods on their way to the town (goods, from which town, arrival time) and each resource tooltip lists the shipments of that resource with the stock after arrival. TNT reads the Trade Fleet view in the background every few minutes (option "Read transports in the background" in the Trade Fleet section of Options, on by default) or when you open it

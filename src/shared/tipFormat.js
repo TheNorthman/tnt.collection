@@ -69,8 +69,8 @@ export function tip({ minWidth = 230, title, tag, tagKind, topLines = [], bar: b
     const nts = notes.filter(Boolean).map(n => `<div style="font-size:10.5px;color:${C.mute};white-space:normal;max-width:300px;">${n}</div>`).join('');
     const body = top + extraBars.join('') + (b ? bar(b) : '') + lowerBars.join('') + lines + nts;
     const foot = footer ? `<div style="padding:0 8px 3px;font-size:10px;color:${C.mute};">${footer}</div>` : '';
-    // age strip: 2 px along the bottom, the full width is 1 hour; the red part (fading in from the left) is how old the data is
-    const strip = Number.isFinite(age) ? `<div title="data age" style="height:2px;background:rgba(0,0,0,.06);"><div style="height:100%;width:${Math.min(100, Math.max(0, age / 3600 * 100)).toFixed(1)}%;background:linear-gradient(to right,rgba(179,38,30,0),${C.red});"></div></div>` : '';
+    // age strip: 2 px along the whole bottom edge; its red fades in with the age of the data (clear when fresh, full red at 1 hour or more)
+    const strip = Number.isFinite(age) ? `<div title="data age" style="height:2px;background:rgba(179,38,30,${Math.min(1, Math.max(0, age / 3600)).toFixed(2)});"></div>` : '';
     return `<div class="tnt_tip_wide" style="min-width:${minWidth}px;font-size:12px;line-height:1.35;">${head}<div style="padding:4px 8px 1px;">${body}</div>${foot}${strip}</div>`;
 }
 
