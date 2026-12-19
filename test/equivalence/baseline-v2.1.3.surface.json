@@ -582,6 +582,13 @@
          }
         }
        },
+       "header": {
+        "obj": {
+         "setFreeShips": {
+          "fn": "o = { f({ ships = null, freighters = null } = {}) {\n  const put = (suffix, v) => {\n    if (!Number.isFinite(v)) return false;\n    const el = document.querySelector(`[id^=\"js_GlobalMenu_\"][id$=\"${suffix}\"]`);\n    if (!el) return false;\n    el.textContent = String(Math.max(0, Math.floor(v)));\n    return true;\n  };\n  return { ships: put(\"freeTransporters\", ships), freighters: put(\"freeFreighters\", freighters) };\n} };"
+         }
+        }
+       },
        "mine": {
         "obj": {
          "open": {
