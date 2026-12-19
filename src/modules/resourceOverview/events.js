@@ -112,6 +112,8 @@ tnt.events.syncViewButtons = function () {
     let current = views.find(v => $(`#tnt_info_${v}_content`).css('display') !== 'none') || 'resources';
     if ($(`#tnt_info_${current}_content`).html() === '' && filled.length) { current = filled[0]; tnt.events.showViewQuiet(current); }
     if (tnt.events._preview) current = saved; // the button mark follows the chosen table, not the quick view
+    // quick jump list only (all tables off): no view buttons at all, there is nothing to switch between
+    $('#tnt_info_resources').toggleClass('tnt_jumponly', $('#tnt_jump_table').length > 0);
     views.forEach(v => {
         const empty = $(`#tnt_info_${v}_content`).html() === '';
         $(`.tnt_view_${v}`).show().toggleClass('tnt_view_off', empty).toggleClass('active', v === current && !empty);

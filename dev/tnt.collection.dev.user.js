@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.37
+// @version      3.2.0-dev.38
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4146,6 +4146,7 @@
       tnt.events.showViewQuiet(current);
     }
     if (tnt.events._preview) current = saved;
+    $("#tnt_info_resources").toggleClass("tnt_jumponly", $("#tnt_jump_table").length > 0);
     views.forEach((v) => {
       const empty = $(`#tnt_info_${v}_content`).html() === "";
       $(`.tnt_view_${v}`).show().toggleClass("tnt_view_off", empty).toggleClass("active", v === current && !empty);
@@ -8984,6 +8985,7 @@ body[data-tnt] #tnt_info_resources tr.tnt_cfg_sel td:last-child, body[data-tnt] 
 body[data-tnt] #tnt_info_resources td.tnt_config_footer, body[data-tnt] #tnt_info_buildings_content td.tnt_config_footer { border: 1px solid #000 !important; }
 #tntOptionsView tr.tntOvHead td { background: #F2DFA6; font-weight: bold; cursor: move; border-top: 1px solid #D9A55B; }
 #tntOptionsView tr.tntOvItem { cursor: move; }
+body[data-tnt] #tnt_info_resources.tnt_jumponly .tnt_view_buttons { display: none !important; }
 /* TNT dev report bar (dev builds only) */
 body[data-tnt] .tnt_debug_bar {
     position: fixed !important;
