@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Added
-- **Wine runway bar**: also in the town (city name) tooltip. the wine tooltip of a town shows how long the wine lasts as a bar (full = 14 days): red under 1 day, orange 1 to 7 days, green over 7 days, with "runs out in" on the left and the use per hour on the right. Estimated, as the wine spending per hour is assumed
+- **Wine runway bar**: the wine header tooltip has a "lasts" column per town. also in the town (city name) tooltip. the wine tooltip of a town shows how long the wine lasts as a bar (full = 14 days): red under 1 day, orange 1 to 7 days, green over 7 days, with "runs out in" on the left and the use per hour on the right. Estimated, as the wine spending per hour is assumed
 - **Incoming transports in tooltips**: the town (city name) tooltip lists goods on their way to the town (goods, from which town, arrival time) and each resource tooltip lists the shipments of that resource with the stock after arrival. TNT reads the Trade Fleet view in the background every few minutes (option "Read transports in the background" in the Trade Fleet section of Options, on by default) or when you open it
 - **Dev report: transport movements probe** (dev builds only, groundwork for "incoming transports" in the town and resource tooltips): the report now includes the Trade Fleet view HTML and every movement-looking key seen in replies or in the live model, so the real data shape can be read before a parser is written
 - **Tables options**: the Military tables section is now "Tables" with an option for each of the four tables (new: Resources table, Buildings table). All off = the panel shows only a quick jump list of your towns.

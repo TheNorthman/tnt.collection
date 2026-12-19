@@ -109,7 +109,8 @@ tnt.tooltip = {
         const rows = Object.values(tnt.data.storage.city || {}).filter(c => c && c.isOwn !== false).map(c => {
             const f = resourceFacts(c, 'wine');
             const prod = f.produced ? f.perHour : 0, cons = Number.isFinite(f.wineSpending) ? f.wineSpending : 0;
-            return { c, prod, cons, net: prod - cons };
+            const w = wineOutlook(c);
+            return { c, prod, cons, net: prod - cons, hours: w && w.net < 0 ? w.hoursLeft : null };
         }).filter(r => r.prod > 0 || r.cons > 0).sort((a, b) => b.prod - a.prod || b.cons - a.cons);
         if (!rows.length) return tip({ title: `${name} - nothing seen yet` });
         const bold = (t, col) => `<b style="color:${col || '#000'} !important;">${t}</b>`;
@@ -120,11 +121,13 @@ tnt.tooltip = {
         const sum = (k) => rows.reduce((a, r) => a + r[k], 0);
         const P = sum('prod'), C = sum('cons'), N = P - C;
         const u = (t) => `<span style="font-size:10px;color:${TIP_COLORS.mute};">${t}</span>`;
-        const cells = (r, strong) => [strong ? bold(r.label) : r.label, r.prod ? bold('+' + fmt(r.prod)) : u('-'), r.cons ? bold('-' + fmt(r.cons), TIP_COLORS.red) : u('0'), bold(sgn(r.net), netCol(r.net)), bold(sgn(r.net * 24), netCol(r.net))];
+        // how long the stock lasts: red under 1 day, orange to 7 days, green over 7 days (same zones as the runway bar); "-" when production covers the use
+        const lasts = (r) => r.hours === undefined ? '' : r.hours === null ? u('-') : bold(`~${formatDuration(r.hours * 3600)}`, r.hours < 24 ? TIP_COLORS.red : r.hours <= 168 ? TIP_COLORS.amber : TIP_COLORS.green);
+        const cells = (r, strong) => [strong ? bold(r.label) : r.label, r.prod ? bold('+' + fmt(r.prod)) : u('-'), r.cons ? bold('-' + fmt(r.cons), TIP_COLORS.red) : u('0'), bold(sgn(r.net), netCol(r.net)), bold(sgn(r.net * 24), netCol(r.net)), lasts(r)];
         const prodBar = segBar({ segs: producers.map((r, i) => ({ n: r.prod, color: color(i), title: `${r.c.name}: ${fmt(r.prod)}/h` })), label: 'Production', right: `+${fmt(P)}/h` });
         const useBar = segBar({ segs: C >= P ? [{ n: 1, color: '#ea6b62', title: 'consumption' }] : [{ n: C, color: '#ea6b62', title: `consumed ${fmt(C)}/h` }, { n: P - C, color: '#7cc47c', title: `left ${fmt(P - C)}/h` }],
             label: `Used -${fmt(C)}/h`, right: `Net ${sgn(N)}/h` });
-        const tbl = tnt.tooltip.legendTable(['City', 'prod /h', 'used /h', 'net /h', 'net /24h'], [
+        const tbl = tnt.tooltip.legendTable(['City', 'prod /h', 'used /h', 'net /h', 'net /24h', 'lasts'], [
             ...rows.map(r => ({ sw: producers.includes(r) ? color(producers.indexOf(r)) : 'rgba(120,120,120,.35)', cells: cells({ ...r, label: cityLabel(r.c) }) })),
             { sw: 'transparent', total: true, cells: cells({ prod: P, cons: C, net: N, label: 'Total' }, true) }]);
         return tip({ minWidth: 470, title: `${name} - ${rows.length} ${rows.length === 1 ? 'city' : 'cities'}`, tag: bold(`${sgn(N)}/h net`, netCol(N)), extraBars: [prodBar, useBar], chipLines: [[tbl]] });
