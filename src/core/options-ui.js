@@ -149,11 +149,11 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                 ['tntCityShowResourcesMarble', resourceSettings.showMarble, 'Marble', ''],
                 ['tntCityShowResourcesCrystal', resourceSettings.showCrystal, 'Crystal', ''],
                 ['tntCityShowResourcesSulfur', resourceSettings.showSulfur, 'Sulfur', ''],
-                ['tntCityShowMines', resourceSettings.showMines, 'Mines', 'Show mines']
-            ])),
-            section('Military', rows([
                 ['tntCityShowMilitaryUnits', resourceSettings.showMilitaryUnits, 'Military units', 'Show military units'],
                 ['tntCityShowNavy', resourceSettings.showNavy, 'Navy', 'Show navy'],
+                ['tntCityShowMines', resourceSettings.showMines, 'Mines', 'Show mines']
+            ])),
+            section('Military tables', rows([
                 ['tntCityShowArmy', resourceSettings.showArmy, 'Army table', 'Army per unit type'],
                 ['tntCityShowFleet', resourceSettings.showFleet, 'Navy table', 'Navy per ship type']
             ])) +

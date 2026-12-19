@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.34
+// @version      3.2.0-dev.35
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -817,11 +817,11 @@
         ["tntCityShowResourcesMarble", resourceSettings.showMarble, "Marble", ""],
         ["tntCityShowResourcesCrystal", resourceSettings.showCrystal, "Crystal", ""],
         ["tntCityShowResourcesSulfur", resourceSettings.showSulfur, "Sulfur", ""],
-        ["tntCityShowMines", resourceSettings.showMines, "Mines", "Show mines"]
-      ])),
-      section("Military", rows([
         ["tntCityShowMilitaryUnits", resourceSettings.showMilitaryUnits, "Military units", "Show military units"],
         ["tntCityShowNavy", resourceSettings.showNavy, "Navy", "Show navy"],
+        ["tntCityShowMines", resourceSettings.showMines, "Mines", "Show mines"]
+      ])),
+      section("Military tables", rows([
         ["tntCityShowArmy", resourceSettings.showArmy, "Army table", "Army per unit type"],
         ["tntCityShowFleet", resourceSettings.showFleet, "Navy table", "Navy per ship type"]
       ])) + section("City view", rows([
