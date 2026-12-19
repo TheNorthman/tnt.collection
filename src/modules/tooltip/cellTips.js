@@ -17,7 +17,7 @@ import { warehouseSafe, wineOutlook } from '../../shared/cityFacts.js';
 import { incomingTo, cargoTotals } from '../../shared/incoming.js';
 
 // Wine runway bar (full = 14 days; red under 1 day, orange 1 to 7, green over 7), shared by the resource and the town tooltip
-const wineRunwayBar = (w) => zoneBar({ pct: w.hoursLeft / 24 / 14 * 100, zones: [{ to: 100 / 14, color: '#ea6b62' }, { to: 50, color: '#f2a23c' }, { to: 100, color: '#7cc47c' }], label: `${icon('time', 'runs out in')} ~${formatDuration(w.hoursLeft * 3600)}`, right: `-${fmt(Math.round(-w.net))} /h` });
+const wineRunwayBar = (w) => zoneBar({ pct: w.coverHours / 24 / 14 * 100, zones: [{ to: 100 / 14, color: '#ea6b62' }, { to: 50, color: '#f2a23c' }, { to: 100, color: '#7cc47c' }], label: `${icon('time', 'wine lasts')} ~${formatDuration(w.coverHours * 3600)}`, right: `use -${fmt(Math.round(w.use))} /h` });
 const RES_INDEX = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
 const RES_NAME = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Crystal Glass', sulfur: 'Sulfur' };
 const GREEN = '#7cc47c', RED = '#ea6b62', YELLOW = '#f2c744', BLUE = '#8fb8e0', GREY = 'rgba(120,120,120,.35)';
@@ -122,7 +122,7 @@ Object.assign(tnt.tooltip, {
             }
         });
         const w = wineOutlook(city);
-        const wineBar = w && w.net < 0 && w.hoursLeft !== null ? wineRunwayBar(w) : '';
+        const wineBar = w && w.coverHours !== null ? wineRunwayBar(w) : '';
         events.sort((a, b) => a.sec - b.sec);
         const shown = events.filter(e => e.sec < 14 * 86400).slice(0, 5);   // a warehouse that fills in months is no news
         const tbl = shown.length ? tnt.tooltip.legendTable(['Next', 'In'], shown.map(e => ({ sw: null, cells: [e.label, bold(e.sec <= 0 ? 'now' : `~${formatDuration(e.sec)}`, kindColor(e.kind) || TIP_COLORS.mute)] }))) : '';
@@ -398,8 +398,8 @@ Object.assign(tnt.tooltip, {
         }
         if (key === 'wine') {
             const w = wineOutlook(city);
-            if (w && w.net < 0 && w.hoursLeft !== null) {
-                lowerBars.unshift(wineRunwayBar(w));
+            if (w && w.coverHours !== null) lowerBars.unshift(wineRunwayBar(w));
+            if (w && w.net < 0) {
                 const short = Math.ceil(-w.net * 24 - w.stock);
                 if (short > 0) chipLines.push([chip({ label: 'short for 24h', value: fmt(short), kind: 'bad' })]);
             }

@@ -17,5 +17,6 @@ export function wineOutlook(city, now = Date.now()) {
     const prod = f.produced ? f.perHour : 0;
     const net = prod - f.wineSpending;
     const stock = f.estimate !== null ? f.estimate : f.stock;
-    return { net, stock, hoursLeft: net < 0 && Number.isFinite(stock) ? Math.max(0, stock / -net) : null };
+    // coverHours: how long the stock lasts at the wine use alone (production ignored), the figure the runway bar shows
+    return { net, stock, use: f.wineSpending, coverHours: Number.isFinite(stock) ? Math.max(0, stock / f.wineSpending) : null, hoursLeft: net < 0 && Number.isFinite(stock) ? Math.max(0, stock / -net) : null };
 }

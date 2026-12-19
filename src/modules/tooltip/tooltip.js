@@ -110,7 +110,7 @@ tnt.tooltip = {
             const f = resourceFacts(c, 'wine');
             const prod = f.produced ? f.perHour : 0, cons = Number.isFinite(f.wineSpending) ? f.wineSpending : 0;
             const w = wineOutlook(c);
-            return { c, prod, cons, net: prod - cons, hours: w && w.net < 0 ? w.hoursLeft : null };
+            return { c, prod, cons, net: prod - cons, hours: w ? w.coverHours : null };
         }).filter(r => r.prod > 0 || r.cons > 0).sort((a, b) => b.prod - a.prod || b.cons - a.cons);
         if (!rows.length) return tip({ title: `${name} - nothing seen yet` });
         const bold = (t, col) => `<b style="color:${col || '#000'} !important;">${t}</b>`;
@@ -147,7 +147,7 @@ tnt.tooltip = {
             top.push(chip({ label: 'prod', value: `+${fmt(f.perHour)}`, unit: '/h' }), chip({ label: '24h', value: fmt(f.per24h) }));
             if (f.secondsToFull !== null) lines[0].push(f.secondsToFull <= 0 ? chip({ label: 'storage', value: 'full', kind: 'bad' }) : chip({ label: icon('time', 'full in'), value: `~${formatDuration(f.secondsToFull)}`, kind: 'est' }));
         }
-        if (f.wineSpending && !(key === 'wine' && cityId && wineOutlook(city)?.hoursLeft != null)) lines[0].push(chip({ label: 'wine used', value: `-${fmt(f.wineSpending)}`, unit: '/h', kind: 'bad' }));
+        if (f.wineSpending && !(key === 'wine' && cityId && wineOutlook(city)?.coverHours != null)) lines[0].push(chip({ label: 'wine used', value: `-${fmt(f.wineSpending)}`, unit: '/h', kind: 'bad' }));
         // an estimate that differs from the stock under the cursor is worth a chip
         if (f.estimate !== null && f.seenAgo > 120) lines[0].push(chip({ label: 'now', value: `~${fmt(Math.round(f.estimate))}`, kind: 'est' }));
         const ex = tnt.tooltip.resourceExtras(city, key, f, cityId);
