@@ -34,3 +34,17 @@ test('no table gives null, an empty fleet gives an empty list', () => {
     assert.equal(parseFleetView('<div>nothing</div>'), null);
     assert.deepEqual(parseFleetView('<div id="mainview"><h1>Trade Fleet</h1></div>'), { fleets: [] });
 });
+
+import { textSeconds } from '../../src/ikariam/fleetView.js';
+test('arrival text is the fallback when the page script has no countdown', () => {
+    assert.equal(textSeconds('2h 11m'), 7860);
+    assert.equal(textSeconds('6m 14s'), 374);
+    assert.equal(textSeconds('1d 3h'), 97200);
+    assert.equal(textSeconds(''), null);
+    const h = html.replace(/getCountdown[^;]*;/g, '');
+    assert.equal(parseFleetView(h).fleets[1].endsIn, 374);
+});
+test('countdown call is read whatever the spacing', () => {
+    const h = html.replace(/getCountdown\(\{ enddate: '1797700215', currentdate: '1797699983', el: "eta1" \}\)/, 'getCountdown(\n{ el:"eta1",\n currentdate:"1797699983", enddate:"1797700215"})');
+    assert.equal(parseFleetView(h).fleets[0].endsIn, 232);
+});

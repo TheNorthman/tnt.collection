@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.42
+// @version      3.2.0-dev.43
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1475,10 +1475,22 @@
     const m = new RegExp(`<td class="${cls}">[\\s\\S]*?cityId=(\\d+)[^>]*>([^<]*)</a>`).exec(html);
     return m ? { id: Number(m[1]), name: decode(m[2]) } : null;
   };
+  function textSeconds(text2) {
+    if (!text2) return null;
+    let sec = 0, found = false;
+    for (const m of String(text2).matchAll(/(\d+)\s*([dhms])/g)) {
+      found = true;
+      sec += Number(m[1]) * { d: 86400, h: 3600, m: 60, s: 1 }[m[2]];
+    }
+    return found ? sec : null;
+  }
   function parseFleetView(html) {
     if (typeof html !== "string" || !/class="eventRow"/.test(html)) return html && /id="mainview"/.test(html) && /Trade Fleet|merchantNavy|table01/.test(html) ? { fleets: [] } : null;
     const countdowns = {};
-    for (const m of html.matchAll(/getCountdown\(\{\s*enddate:\s*'?(\d+)'?,\s*currentdate:\s*'?(\d+)'?,\s*el:\s*["'](eta\d+)["']/g)) countdowns[m[3]] = Number(m[1]) - Number(m[2]);
+    for (const call of html.matchAll(/getCountdown\s*\(([^)]*)\)/g)) {
+      const end = /enddate["']?\s*:\s*["']?(\d+)/.exec(call[1]), cur = /currentdate["']?\s*:\s*["']?(\d+)/.exec(call[1]), el = /\bel["']?\s*:\s*["']?(eta\d+)/.exec(call[1]);
+      if (end && cur && el) countdowns[el[1]] = Number(end[1]) - Number(cur[1]);
+    }
     const fleets = [];
     for (const chunk of html.split(/<tr class="eventRow">/).slice(1)) {
       const ships = {};
@@ -1510,7 +1522,7 @@
         to: returning ? from : target,
         other: returning ? target : from,
         owner: owner ? decode(owner[2]) : null,
-        endsIn: etaId in countdowns ? countdowns[etaId] : null,
+        endsIn: etaId in countdowns ? countdowns[etaId] : textSeconds((new RegExp(`<span id="${etaId}">([^<]*)</span>`).exec(chunk) || [])[1]),
         cargo,
         unknownGoods
       });

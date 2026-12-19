@@ -11,13 +11,25 @@ const cityOf = (html, cls) => {
     return m ? { id: Number(m[1]), name: decode(m[2]) } : null;
 };
 
+// "2h 11m", "6m 14s", "1d 3h": the arrival text of the view (minute or second resolution), used when the page script has no countdown
+export function textSeconds(text) {
+    if (!text) return null;
+    let sec = 0, found = false;
+    for (const m of String(text).matchAll(/(\d+)\s*([dhms])/g)) { found = true; sec += Number(m[1]) * { d: 86400, h: 3600, m: 60, s: 1 }[m[2]]; }
+    return found ? sec : null;
+}
+
 // Returns { fleets: [...] } or null when the HTML has no Trade Fleet table. Each fleet:
 // { eventId, mission, missionTitle, returning, loading, ships: {transport, premium, freighter}, from, to, owner, endsIn (seconds from the reply), cargo: {wood: n, ...}, unknownGoods }
 // `to` is where the cargo ends up: the start town while the ships return home (a bought load), else the target.
 export function parseFleetView(html) {
     if (typeof html !== 'string' || !/class="eventRow"/.test(html)) return html && /id="mainview"/.test(html) && /Trade Fleet|merchantNavy|table01/.test(html) ? { fleets: [] } : null;
     const countdowns = {};
-    for (const m of html.matchAll(/getCountdown\(\{\s*enddate:\s*'?(\d+)'?,\s*currentdate:\s*'?(\d+)'?,\s*el:\s*["'](eta\d+)["']/g)) countdowns[m[3]] = Number(m[1]) - Number(m[2]);
+    // every getCountdown({...}) call, read field by field so spacing, quotes and field order do not matter
+    for (const call of html.matchAll(/getCountdown\s*\(([^)]*)\)/g)) {
+        const end = /enddate["']?\s*:\s*["']?(\d+)/.exec(call[1]), cur = /currentdate["']?\s*:\s*["']?(\d+)/.exec(call[1]), el = /\bel["']?\s*:\s*["']?(eta\d+)/.exec(call[1]);
+        if (end && cur && el) countdowns[el[1]] = Number(end[1]) - Number(cur[1]);
+    }
     const fleets = [];
     for (const chunk of html.split(/<tr class="eventRow">/).slice(1)) {
         const ships = {};
@@ -42,7 +54,7 @@ export function parseFleetView(html) {
             returning, loading: /\(loading\)/i.test(chunk) || /loading/i.test(mission ? mission[2] : ''),
             ships: { transport: ships.transport || 0, premium: ships.premium || 0, freighter: ships.freighter || 0 },
             from, to: returning ? from : target, other: returning ? target : from, owner: owner ? decode(owner[2]) : null,
-            endsIn: etaId in countdowns ? countdowns[etaId] : null, cargo, unknownGoods
+            endsIn: etaId in countdowns ? countdowns[etaId] : textSeconds((new RegExp(`<span id="${etaId}">([^<]*)</span>`).exec(chunk) || [])[1]), cargo, unknownGoods
         });
     }
     return { fleets };
