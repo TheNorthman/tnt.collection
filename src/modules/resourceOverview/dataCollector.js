@@ -162,6 +162,7 @@ tnt.dataCollector = {
             if (known(info.underConstruction)) {
                 const building = info.underConstruction >= 0 && known(info.upgradeEnd) && info.upgradeEnd > 0;
                 cityData.constructionEnd = building ? info.upgradeEnd * 1000 : null;
+                cityData.constructionStart = building && known(info.upgradeStart) && info.upgradeStart > 0 ? info.upgradeStart * 1000 : null;
             }
         }
 

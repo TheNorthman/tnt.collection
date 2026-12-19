@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.18
+// @version      3.2.0-dev.20
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3610,6 +3610,7 @@
         if (known(info.underConstruction)) {
           const building = info.underConstruction >= 0 && known(info.upgradeEnd) && info.upgradeEnd > 0;
           cityData.constructionEnd = building ? info.upgradeEnd * 1e3 : null;
+          cityData.constructionStart = building && known(info.upgradeStart) && info.upgradeStart > 0 ? info.upgradeStart * 1e3 : null;
         }
       }
       const costs = tnt.ikariam.get.city.upgradeCosts(currentCityId)?.costs;
@@ -6902,7 +6903,9 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const up = types.flatMap(([type, arr]) => (arr || []).filter((b) => b.underConstruction).map((b) => ({ type, b }))).find(Boolean);
       if (up && Number.isFinite(city.constructionEnd) && city.constructionEnd > now) {
         const name = TNT_BUILDING_DEFINITIONS.find((d) => d.key === up.type)?.name || up.type;
-        bar3 = { pct: 100, kind: "info", label: `Building ${name} \u2192 ${(up.b.level || 0) + 1}`, right: formatDuration((city.constructionEnd - now) / 1e3) };
+        const total = Number.isFinite(city.constructionStart) ? city.constructionEnd - city.constructionStart : NaN;
+        const pct2 = Number.isFinite(total) && total > 0 ? Math.max(0, Math.min(100, (now - city.constructionStart) / total * 100)) : 100;
+        bar3 = { pct: pct2, kind: "info", label: `Building ${name} \u2192 ${(up.b.level || 0) + 1}`, right: formatDuration((city.constructionEnd - now) / 1e3) };
       }
       const events = [];
       RESOURCE_KEYS.forEach((key) => {

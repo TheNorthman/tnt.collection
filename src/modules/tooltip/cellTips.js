@@ -93,7 +93,10 @@ Object.assign(tnt.tooltip, {
         const up = types.flatMap(([type, arr]) => (arr || []).filter(b => b.underConstruction).map(b => ({ type, b }))).find(Boolean);
         if (up && Number.isFinite(city.constructionEnd) && city.constructionEnd > now) {
             const name = TNT_BUILDING_DEFINITIONS.find(d => d.key === up.type)?.name || up.type;
-            bar = { pct: 100, kind: 'info', label: `Building ${name} → ${(up.b.level || 0) + 1}`, right: formatDuration((city.constructionEnd - now) / 1000) };
+            // Bar = elapsed / total build time (start and end times come from the city reply); full only when the start is unknown.
+            const total = Number.isFinite(city.constructionStart) ? city.constructionEnd - city.constructionStart : NaN;
+            const pct = Number.isFinite(total) && total > 0 ? Math.max(0, Math.min(100, (now - city.constructionStart) / total * 100)) : 100;
+            bar = { pct, kind: 'info', label: `Building ${name} → ${(up.b.level || 0) + 1}`, right: formatDuration((city.constructionEnd - now) / 1000) };
         }
         const events = [];
         RESOURCE_KEYS.forEach(key => {

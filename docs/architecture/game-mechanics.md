@@ -264,3 +264,5 @@ The five advisor buttons in the header (Mayor `cities`, General `military`, Scie
 
 ## Cinema (YouTube videos)
 Unconfirmed assumption (2026-12-19): the Cinema plays YouTube through an `<iframe>` with a `youtube.com/embed/<id>` address. YouTube embeds take URL parameters; `mute=1` starts the player muted (autoplay with sound is often blocked by browsers anyway). TNT adds it, see docs/features.md "Mute Cinema videos". If the Cinema uses another player, copy the element from F12 and record the real selector here.
+
+**Construction progress.** The city reply carries `startUpgradeTime` and `endUpgradeTime` (seconds) for the one building under construction. Elapsed / total = (now - start) / (end - start). TNT stores both per town (`constructionStart`, `constructionEnd`); the City tooltip bar fills with that fraction. Towns last seen before this was stored show a full bar until their next city reply.

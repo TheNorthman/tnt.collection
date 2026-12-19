@@ -6,6 +6,9 @@
 - **Mute Cinema videos** (Options, General tab, Interface; on by default, setting `allMuteCinema`): YouTube players in the Cinema start muted. TNT adds `mute=1` to the `youtube.com/embed/...` iframe address (code: `src/shared/youtubeMute.js`, started from `tnt.all`). The speaker button in the player still unmutes. The Cinema markup is not yet recorded, so this matches any YouTube embed iframe on the page.
 - Options window: a dynamite bundle icon (inline SVG) in the top-left corner badge, picked from twelve candidates. Position is a first guess; adjust `left`/`top` of `.tntCornerIcon` if it is off.
 
+### Fixed
+- City tooltip: the "Building X" progress bar showed full; it now fills with elapsed time of the total build time (start and end time from the city reply)
+
 ## [3.2.0] - 2026-12-18
 
 Includes everything built in dev builds 3.1.1-dev.1 to dev.101. The main new things: the shipping dialog (drag and drop, several goods, merchant ships and freighters), tooltips with the game's icons everywhere, a Gold column, the game's own town order in TNT tables and lists, more city view options and advisor alerts.
