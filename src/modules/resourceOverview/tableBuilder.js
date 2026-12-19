@@ -8,59 +8,15 @@ import { RESOURCES, reducerLevels, nextLevel, learnWorldDiscount, costFor } from
 import { icon } from '../../shared/icons.js';
 import { applyGroupOrder, moveGroup, sortColumnsByGroup } from './groupOrder.js';
 import { orderTableColumns, moveColumn } from './columnOrder.js';
+import { applyConfigMode } from './configMode.js';
 
 const RESOURCE_GROUPS = ['cityInfo', 'resources', 'military', 'mines'];
 const GROUP_TH_STYLE = 'background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;';
 const groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
 // Table builder - Complete implementation matching working HTML structure
 tnt.tableBuilder = {
-    // Config mode per table (gear button in the City header): the first row shows the limit inputs, the other cells are blank
+    // Config mode per table (gear button in the City header), see configMode.js
     configMode: { resources: false, buildings: false },
-
-    configCellStyle: 'padding:4px;text-align:center;border:1px solid #fdf7dd;background-color:#fdf7dd;',
-
-    // First column of a config row: says what the row sets
-    configLabelCell(text) {
-        return `<td class="tnt_config_label tnt_left" style="padding:4px;text-align:left;border:1px solid #fdf7dd;background-color:#fdf7dd;font-weight:bold;white-space:nowrap;">${text}</td>`;
-    },
-
-    // Config mode keeps only the cells that hold an input; every other cell of the row is blanked
-    // Hide the cells of a row in config mode but keep their content invisible (visibility:hidden), so every row and column keeps
-    // exactly its normal size. keepConfig: leave the label and input cells; otherwise hide the whole row.
-    blankNonConfigCells(rowHtml, keepConfig = true) {
-        return rowHtml.replace(/<td\b[^>]*>([\s\S]*?)<\/td>/g, (td, inner) => keepConfig && (td.includes('tnt_config_cell') || td.includes('tnt_config_label')) ? td
-            : `<td class="tnt_config_cell" style="padding:4px;border:1px solid #fdf7dd;background-color:#fdf7dd;"><span style="visibility:hidden">${inner}</span></td>`);
-    },
-
-    // Put the option label right next to its boxes: the empty cells in front of the first input are merged into one right-aligned
-    // label cell (when there are none, the label stays in the first column)
-    placeLabel(rowHtml) {
-        const tds = rowHtml.match(/<td\b[^>]*>[\s\S]*?<\/td>/g) || [];
-        const first = tds.findIndex(td => td.includes('<input'));
-        if (first < 2) return rowHtml;
-        const label = (tds[0].match(/>([^<]*)<\/td>/) || [])[1] || '';
-        const merged = `<td class="tnt_config_label" colspan="${first - 1}" style="padding:4px;text-align:right;border:1px solid #fdf7dd;background-color:#fdf7dd;font-weight:bold;white-space:nowrap;">${label}</td>`;
-        const blank = '<td class="tnt_config_cell" style="padding:4px;border:1px solid #fdf7dd;background-color:#fdf7dd;">&nbsp;</td>';
-        return blank + merged + tds.slice(first).join('');
-    },
-
-    // The Total row becomes a footer in config mode: one cell over the full width with a line above and a hint, no numbers
-    configFooter(rowHtml) {
-        const n = (rowHtml.match(/<td\b/g) || []).length;
-        return `<td class="tnt_config_label tnt_left" colspan="${n}" style="padding:4px;border:1px solid #fdf7dd;border-top:1px solid #8B4513;background-color:#faeac6;font-size:12px;color:#542C0F;">Click &#9881; to leave config mode</td>`;
-    },
-
-    // Red-background limit for one resource (stored; empty field = default)
-    configResCell(resKey, withInput) {
-        if (!withInput) return `<td class="tnt_config_cell" style="padding:4px;border:1px solid #fdf7dd;background-color:#fdf7dd;">&nbsp;</td>`;
-        return `<td class="tnt_config_cell" style="${this.configCellStyle}"><div class="tnt_cfg_wrap"><input type="text" class="tnt_limit_input tnt_cfg_input" data-limit-res="${resKey}" value="${tnt.settings.getMinLimit(resKey)}" title="Red background when below this amount (empty = default ${tnt.settings.defaultMinLimit(resKey).toLocaleString()})"></div></td>`;
-    },
-
-    // Max level for the combined number of one building column (stored; empty = default)
-    configBuildingCell(buildingKey, withInput) {
-        if (!withInput) return `<td class="tnt_config_cell" style="padding:4px;border:1px solid #fdf7dd;background-color:#fdf7dd;">&nbsp;</td>`;
-        return `<td class="tnt_config_cell" style="${this.configCellStyle}"><div class="tnt_cfg_wrap"><input type="text" class="tnt_maxedlvl_input tnt_cfg_input" data-limit-building="${buildingKey}" value="${tnt.settings.getMaxedLvl(buildingKey) || ''}" title="Max level for the combined number shown in this column (empty = default)"></div></td>`;
-    },
 
     buildTable(type) {
         let html = '';
@@ -71,10 +27,15 @@ tnt.tableBuilder = {
         const saved = tnt.settings.get('columnOrder') || {};
         const id = { resources: 'tnt_resources_table', buildings: 'tnt_buildings_table', army: 'tnt_army_table', navy: 'tnt_navy_table' }[type];
         const ordered = id ? orderTableColumns(html, saved[id] || {}) : html;
-        // config mode (after the column order is applied): label next to its boxes, footer over the full width
-        return ordered
-            .replace(/(<tr [^>]*data-cfg-first="1"[^>]*>)([\s\S]*?)(<\/tr>)/, (m, a, rest, z) => a + this.placeLabel(rest) + z)
-            .replace(/(<tr data-cfg-footer="1">)([\s\S]*?)(<\/tr>)/, (m, a, rest, z) => a + this.configFooter(rest) + z);
+        if (type !== 'resources' && type !== 'buildings') return ordered;
+        return applyConfigMode(ordered, {
+            tableId: id,
+            config: !!this.configMode[type],
+            hidden: (tnt.settings.get('hiddenColumns') || {})[id] || [],
+            maxOf: (b) => tnt.settings.getMaxedLvl(b),
+            minOf: (r) => tnt.settings.getMinLimit(r),
+            defaultMin: (r) => tnt.settings.defaultMinLimit(r)
+        });
     },
 
     // Build the buildings table
@@ -132,7 +93,7 @@ tnt.tableBuilder = {
         html += '<tr class="tnt_subcategory_header">';
         html += '<th class="tnt_center tnt_bold" style="position:relative;text-align:center;padding:4px;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
         html += '<div style="position:relative; min-width:120px; text-align:center;">';
-html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? ' tnt_gear_on' : '') + '" data-config-table="resources" title="Configure limits (click again to leave)">&#9881;</span>';
+        html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? ' tnt_gear_on' : '') + '" data-config-table="resources" title="Configure the table (click again to leave)">&#9881;</span>';
         html += '<span style="display:inline-block; text-align:center; min-width:60px;">City</span>';
         html += '</div></th>';
 
@@ -199,7 +160,7 @@ html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? ' tnt
         html += '</tr>';
 
         // Data rows
-        sortedCityIds.forEach((cityId, rowIdx) => {
+        sortedCityIds.forEach(cityId => {
             const city = cities[cityId];
             if (!city) return;
 
@@ -207,24 +168,20 @@ html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? ' tnt
             const hasConstruction = city.hasConstruction;
             const isVisited = tnt.citySwitcher.isActive && tnt.citySwitcher.visitedCities.includes(cityId);
             const progressClass = this.getProgressClass(cityId, isCurrentCity, hasConstruction, isVisited);
-            const cfgRes = tnt.tableBuilder.configMode.resources;
-            const rowClass = isCurrentCity ? (cfgRes ? ' class="tnt_cfg_sel"' : ' class="tnt_selected"') : '';
-            const rowStart = html.length;
+            const rowClass = isCurrentCity ? ' class="tnt_selected"' : '';
 
             // DEBUG: Simple state logging
             if (tnt.citySwitcher.isActive) {
                 // console.log(`[TNT] City ${cityId}: Current=${isCurrentCity}, Visited=${isVisited}, Class="${progressClass}"`);
             }
 
-            html += `<tr data-city-id="${cityId}"${rowClass}${cfgRes && rowIdx === 0 ? ' data-cfg-first="1"' : ''}>`;
+            html += `<tr data-city-id="${cityId}"${rowClass}>`;
 
             // City name cell with progress styling
-            if (cfgRes && rowIdx === 0) html += tnt.tableBuilder.configLabelCell('Low warning'); else {
             html += `<td class="tnt_city tnt_left${progressClass} tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="city" data-city-id="${cityId}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;">`;
             html += `<a href="#" class="tnt_city_link" data-city-id="${cityId}">`;
             html += tnt.dataCollector.getIcon(city.producedTradegood) + ' ' + tnt.get.city.name(cityId);
             html += '</a></td>';
-            }
 
             const p = {};
             p.cityInfo = seg(() => {
@@ -239,7 +196,12 @@ html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? ' tnt
             // A click opens the Town Hall in its city (same as the Buildings table cells, see attachEventHandlers)
             const thFirst = city.buildings && Array.isArray(city.buildings['townHall']) ? city.buildings['townHall'][0] : null;
             const thOpen = thFirst && thFirst.position !== undefined ? ` data-open-view="townHall" data-open-position="${thFirst.position}"` : '';
-            html += `<td class="tnt_building_level${townHallGreen ? ' green' : ''} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="townHall" data-city-id="${cityId}"${thOpen} style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;${thOpen ? 'cursor:pointer;' : ''}">${townHallLevel}</td>`;
+            // Same colours as the Buildings table: brown while upgrading (wins), green when the (shared) max level is reached
+            const thBuilding = city.buildings && Array.isArray(city.buildings['townHall']) ? city.buildings['townHall'] : [];
+            const thBuilding_cons = thBuilding.some(b => b.underConstruction);
+            const thMax = tnt.settings.getMaxedLvl('townHall');
+            const thMaxed = thMax && !thBuilding_cons && typeof townHallLevel === 'number' && townHallLevel >= thMax;
+            html += `<td class="tnt_building_level${townHallGreen ? ' green' : ''}${thMaxed ? ' tnt_building_maxed' : ''} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="townHall" data-city-id="${cityId}"${thOpen} style="padding:4px;text-align:center;border:1px solid #000;background-color:${thBuilding_cons ? '#80404050' : '#fdf7dd'};${thOpen ? 'cursor:pointer;' : ''}">${townHallLevel}</td>`;
 
             // Optional data columns
             if (settings.showPopulation) {
@@ -258,36 +220,26 @@ html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? ' tnt
             }
             });
             p.resources = seg(() => {
-            if (settings.showWood && tnt.tableBuilder.configMode.resources) {
-                html += tnt.tableBuilder.configResCell('wood', rowIdx === 0);
-            } else if (settings.showWood) {
+            if (settings.showWood) {
                 const cssClass = tnt.dataCollector.checkMinMax(city, 0);
                 html += `<td class="tnt_wood${cssClass} tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="wood" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;color:black;">${city.wood.toLocaleString()}</td>`;
             }
-            if (settings.showWine && tnt.tableBuilder.configMode.resources) {
-                html += tnt.tableBuilder.configResCell('wine', rowIdx === 0);
-            } else if (settings.showWine) {
+            if (settings.showWine) {
                 const cssClass = tnt.dataCollector.checkMinMax(city, 1);
                 const fontWeight = city.producedTradegood == 1 ? 'font-weight:bold;color:black;' : '';
                 html += `<td class="tnt_wine${cssClass} tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="wine" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}">${city.wine.toLocaleString()}</td>`;
             }
-            if (settings.showMarble && tnt.tableBuilder.configMode.resources) {
-                html += tnt.tableBuilder.configResCell('marble', rowIdx === 0);
-            } else if (settings.showMarble) {
+            if (settings.showMarble) {
                 const cssClass = tnt.dataCollector.checkMinMax(city, 2);
                 const fontWeight = city.producedTradegood == 2 ? 'font-weight:bold;color:black;' : '';
                 html += `<td class="tnt_marble${cssClass} tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="marble" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}">${city.marble.toLocaleString()}</td>`;
             }
-            if (settings.showCrystal && tnt.tableBuilder.configMode.resources) {
-                html += tnt.tableBuilder.configResCell('crystal', rowIdx === 0);
-            } else if (settings.showCrystal) {
+            if (settings.showCrystal) {
                 const cssClass = tnt.dataCollector.checkMinMax(city, 3);
                 const fontWeight = city.producedTradegood == 3 ? 'font-weight:bold;color:black;' : '';
                 html += `<td class="tnt_crystal${cssClass} tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="crystal" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}">${city.crystal.toLocaleString()}</td>`;
             }
-            if (settings.showSulfur && tnt.tableBuilder.configMode.resources) {
-                html += tnt.tableBuilder.configResCell('sulfur', rowIdx === 0);
-            } else if (settings.showSulfur) {
+            if (settings.showSulfur) {
                 const cssClass = tnt.dataCollector.checkMinMax(city, 4);
                 const fontWeight = city.producedTradegood == 4 ? 'font-weight:bold;color:black;' : '';
                 html += `<td class="tnt_sulfur${cssClass} tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="sulfur" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}">${city.sulfur.toLocaleString()}</td>`;
@@ -314,13 +266,11 @@ html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? ' tnt
 
             });
             html += join(p);
-            if (cfgRes) html = html.slice(0, rowStart) + tnt.tableBuilder.blankNonConfigCells(html.slice(rowStart), rowIdx === 0);
             html += '</tr>';
         });
 
         // Totals row
         const totals = tnt.dataCollector.calculateTotals();
-        const footStart = html.length;
         html += '<tr>';
         html += '<td class="tnt_total tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="total" data-cityinfo="finances" style="padding:4px;text-align:left;border:1px solid #000;background-color:#faeac6;font-weight:bold;">Total</td>';
         const tp = {};
@@ -372,7 +322,6 @@ html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? ' tnt
         }
         });
         html += join(tp);
-        if (tnt.tableBuilder.configMode.resources) html = html.slice(0, footStart) + '<tr data-cfg-footer="1">' + html.slice(footStart + 4);
         html += '</tr>';
 
         html += '</tbody></table>';
@@ -495,7 +444,7 @@ html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? ' tnt
         html += `<tr class="tnt_subcategory_header">`;
         html += `<th class="tnt_center tnt_bold" style="position:relative;text-align:center;padding:4px;font-weight:bold;border:1px solid #000;background-color:#faeac6;">`;
         html += `<div style="position:relative; min-width:120px; text-align:center;">`;
-        html += `<span class="tnt_gear${tnt.tableBuilder.configMode.buildings ? ' tnt_gear_on' : ''}" data-config-table="buildings" title="Configure max levels (click again to leave)">&#9881;</span>`;
+        html += `<span class="tnt_gear${tnt.tableBuilder.configMode.buildings ? ' tnt_gear_on' : ''}" data-config-table="buildings" title="Configure the table (click again to leave)">&#9881;</span>`;
         html += `<span style="display:inline-block; text-align:center; min-width:60px;">City</span>`;
         html += `</div></th>`;
 
@@ -520,7 +469,7 @@ html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? ' tnt
         html += `</tr>`;
 
         // Data rows
-        sortedCityIds.forEach((cityId, rowIdx) => {
+        sortedCityIds.forEach(cityId => {
             const city = cities[cityId];
             if (!city) return;
 
@@ -529,28 +478,19 @@ html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? ' tnt
             const hasConstruction = city.hasConstruction;
             const isVisited = tnt.citySwitcher.isActive && tnt.citySwitcher.visitedCities.includes(cityId);
             const progressClass = this.getProgressClass(cityId, isCurrentCity, hasConstruction, isVisited);
-            const cfgB = tnt.tableBuilder.configMode.buildings;
-            const rowClass = isCurrentCity ? (cfgB ? ' class="tnt_cfg_sel"' : ' class="tnt_selected"') : '';
+            const rowClass = isCurrentCity ? ' class="tnt_selected"' : '';
 
-            html += `<tr data-city-id="${cityId}"${rowClass}${cfgB && rowIdx === 0 ? ' data-cfg-first="1"' : ''}>`;
+            html += `<tr data-city-id="${cityId}"${rowClass}>`;
 
             // City name cell with progress styling
-            if (cfgB && rowIdx === 0) {
-                html += tnt.tableBuilder.configLabelCell('Max level');
-            } else {
             html += `<td class="tnt_city tnt_left${progressClass}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;">`;
             html += `<a href="#" class="tnt_city_link" data-city-id="${cityId}">`;
             html += tnt.dataCollector.getIcon(city.producedTradegood) + ' ' + tnt.get.city.name(cityId);
             html += '</a></td>';
-            }
 
             // Add building level cells for each merged column
             mergedColumns.forEach(building => {
                 const buildingArray = city.buildings?.[building.key] || [];
-                if (tnt.tableBuilder.configMode.buildings) {
-                    html += tnt.tableBuilder.configBuildingCell(building.key, rowIdx === 0);
-                    return;
-                }
 
                 // Special merge handling for palace + palaceColony
                 if (building.key === 'palaceOrColony') {
@@ -567,7 +507,6 @@ html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? ' tnt
         });
 
         // Total row with building level totals
-        const footStartB = html.length;
         html += '<tr>';
         html += '<td class="tnt_total" style="padding:4px;text-align:left;border:1px solid #000;background-color:#faeac6;font-weight:bold;">Total</td>';
         const buildingTotals = tnt.dataCollector.calculateBuildingTotals(mergedColumns);
@@ -575,7 +514,6 @@ html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? ' tnt
             const total = buildingTotals[col.key] || '';
             html += `<td class="tnt_building_level" style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${total}</td>`;
         });
-        if (tnt.tableBuilder.configMode.buildings) html = html.slice(0, footStartB) + '<tr data-cfg-footer="1">' + html.slice(footStartB + 4);
         html += '</tr>';
 
         html += '</tbody></table>';
@@ -760,16 +698,24 @@ html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? ' tnt
         });
 
         // Config inputs store their value when they lose focus (no redraw, so Tab moves on to the next field)
-        $(document).off('blur.tntCfg change.tntCfg keydown.tntCfg').on('change.tntCfg', 'input.tnt_cfg_input', function () {
+        $(document).off('.tntCfg').on('change.tntCfg', 'input.tnt_cfg_input', function () {
             const v = $(this).val().trim();
-            if (v !== '' && !/^\d+$/.test(v)) { $(this).val(this.getAttribute('data-limit-res') ? tnt.settings.getMinLimit(this.getAttribute('data-limit-res')) : (tnt.settings.getMaxedLvl(this.getAttribute('data-limit-building')) || '')); return; }
-            const res = this.getAttribute('data-limit-res');
+            const res = this.getAttribute('data-limit-res'), bld = this.getAttribute('data-limit-building');
+            if (v !== '' && !/^\d+$/.test(v)) { $(this).val(res ? tnt.settings.getMinLimit(res) : (tnt.settings.getMaxedLvl(bld) || '')); return; }
             if (res) tnt.settings.setMinLimit(res, v);
-            else tnt.settings.setMaxedLvl(this.getAttribute('data-limit-building'), v);
+            else tnt.settings.setMaxedLvl(bld, v);
         }).on('blur.tntCfg', 'input.tnt_cfg_input', function () {
             $(this).trigger('change');
         }).on('keydown.tntCfg', 'input.tnt_cfg_input', function (e) {
             if (e.key === 'Enter') this.blur();
+        }).on('change.tntCfg', 'input.tnt_cfg_hide', function () {
+            // hidden columns are stored per table; the checkbox column stays visible in config mode
+            const tableId = $(this).closest('table').attr('id');
+            const all = tnt.settings.get('hiddenColumns') || {};
+            const list = (all[tableId] || []).filter(k => k !== this.getAttribute('data-hide-col'));
+            if (this.checked) list.push(this.getAttribute('data-hide-col'));
+            tnt.settings.set('hiddenColumns', { ...all, [tableId]: list });
+            tnt.dataCollector.show();
         });
 
         // Add tooltips to resource icons

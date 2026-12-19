@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.30
+// @version      3.2.0-dev.31
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -761,8 +761,8 @@
     }
     const dbg = tnt.settings.get("debug") || {};
     const cb = (id, checked) => `<input id="${id}" type="checkbox" class="notifications checkbox"${checked ? ' checked="checked"' : ""} />`;
-    const esc3 = (t) => String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-    const help = (info) => info ? ` <span class="tntHelp" data-tip="${esc3(info)}">?</span>` : "";
+    const esc4 = (t) => String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    const help = (info) => info ? ` <span class="tntHelp" data-tip="${esc4(info)}">?</span>` : "";
     const row = (id, checked, name, info) => `<tr><td style="width:40px;">${cb(id, checked)}</td><td class="tntOpt">${name}${help(info)}</td></tr>`;
     const section = (title, rowsHtml, open = true) => `
             <div class="tntBox">
@@ -4276,50 +4276,124 @@
     return next.concat(previouslySaved.filter((k) => !next.includes(k)));
   }
 
+  // src/modules/resourceOverview/configMode.js
+  var ROW2 = /<tr\b[^>]*>[\s\S]*?<\/tr>/g;
+  var CELL2 = /<(td|th)\b[^>]*>[\s\S]*?<\/\1>/g;
+  var BG = "#fdf7dd";
+  var INVIS = `border:1px solid ${BG};background-color:${BG};`;
+  var RESOURCES2 = ["wood", "wine", "marble", "crystal", "sulfur"];
+  var esc = (v) => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  var blankCell = `<td class="tnt_config_cell" style="padding:4px;${INVIS}">&nbsp;</td>`;
+  var hiddenCell = (cell) => `<td class="tnt_config_cell" style="padding:4px;${INVIS}"><span style="visibility:hidden">${/<td\b[^>]*>([\s\S]*)<\/td>/.exec(cell)?.[1] ?? ""}</span></td>`;
+  var inputCell = (inner) => `<td class="tnt_config_cell" style="padding:4px;${INVIS}text-align:center;"><div class="tnt_cfg_wrap">${inner}</div></td>`;
+  var textInput = (attr2, value, title) => inputCell(`<input type="text" class="tnt_cfg_input" ${attr2} value="${esc(value)}" title="${esc(title)}">`);
+  function optionLines(tableId, o) {
+    const hide = {
+      label: "Hide column",
+      cell: (key) => inputCell(`<input type="checkbox" class="tnt_cfg_hide" data-hide-col="${esc(key)}"${o.hidden.includes(key) ? " checked" : ""} title="Hide this column (it stays visible here so it can be shown again)">`)
+    };
+    const maxLevel = {
+      label: "Max level",
+      cell: (key) => {
+        const b = tableId === "tnt_buildings_table" ? key : key === "townHallHeader" ? "townHall" : null;
+        if (!b) return null;
+        const v = o.maxOf(b);
+        return textInput(`data-limit-building="${esc(b)}"`, v || "", "Max level for the combined number shown in this column (empty = default)");
+      }
+    };
+    const low = {
+      label: "Low warning",
+      cell: (key) => RESOURCES2.includes(key) ? textInput(`data-limit-res="${key}"`, o.minOf(key), `Red background when below this amount (empty = default ${o.defaultMin(key).toLocaleString()})`) : null
+    };
+    return tableId === "tnt_resources_table" ? [hide, maxLevel, low] : [hide, maxLevel];
+  }
+  function optionRow(open, def, keys) {
+    const cells = keys.map((k, i) => i === 0 || !k ? null : def.cell(k));
+    const first = cells.findIndex((c, i) => i > 0 && c);
+    const labelCss = `padding:4px;font-weight:bold;white-space:nowrap;${INVIS}`;
+    let html;
+    if (first < 0) html = `<td class="tnt_config_label tnt_left" style="${labelCss}text-align:left;">${def.label}</td>`;
+    else if (first === 1) html = `<td class="tnt_config_label tnt_left" style="${labelCss}text-align:left;">${def.label}</td>`;
+    else html = blankCell + `<td class="tnt_config_label" colspan="${first - 1}" style="${labelCss}text-align:right;">${def.label}</td>`;
+    const from = first < 2 ? 1 : first;
+    for (let i = from; i < keys.length; i++) html += cells[i] || blankCell;
+    return open + html + "</tr>";
+  }
+  function groupOfColumns(row0Cells) {
+    const map = [];
+    row0Cells.slice(1).forEach((c, gi) => {
+      const span = parseInt((/colspan="(\d+)"/.exec(c) || [])[1], 10) || 1;
+      for (let i = 0; i < span; i++) map.push(gi);
+    });
+    return map;
+  }
+  function applyConfigMode(html, o) {
+    if (typeof html !== "string" || !html.includes("tnt_subcategory_header")) return html;
+    const rows = [...html.matchAll(ROW2)].map((m) => ({ start: m.index, end: m.index + m[0].length, html: m[0] }));
+    if (rows.length < 3) return html;
+    const cellsOf = rows.map((r) => r.html.match(CELL2) || []);
+    const n = cellsOf[1].length;
+    if (cellsOf.some((c) => c.length !== n && c !== cellsOf[0])) return html;
+    const keys = cellsOf[1].map((c, i) => i === 0 ? null : columnKey(c));
+    const open = rows.map((r) => /^<tr\b[^>]*>/.exec(r.html)[0]);
+    const hiddenIdx = new Set(keys.map((k, i) => k && o.hidden.includes(k) ? i : -1).filter((i) => i > 0));
+    if (!o.config) {
+      if (!hiddenIdx.size) return html;
+      const groups = groupOfColumns(cellsOf[0]);
+      const keep = (i) => !hiddenIdx.has(i);
+      const spanLeft = {};
+      groups.forEach((g, ci) => {
+        if (keep(ci + 1)) spanLeft[g] = (spanLeft[g] || 0) + 1;
+      });
+      let out2 = "", pos2 = 0;
+      rows.forEach((r, ri) => {
+        out2 += html.slice(pos2, r.start);
+        pos2 = r.end;
+        let cells;
+        if (ri === 0) {
+          cells = cellsOf[0].map((c, ci) => ci === 0 ? c : spanLeft[ci - 1] ? c.replace(/colspan="\d+"/, `colspan="${spanLeft[ci - 1]}"`) : "");
+        } else cells = cellsOf[ri].filter((c, i) => i === 0 || keep(i));
+        out2 += open[ri] + cells.join("") + "</tr>";
+      });
+      return out2 + html.slice(pos2);
+    }
+    const lines = optionLines(o.tableId, o);
+    const last = rows.length - 1;
+    let out = "", pos = 0;
+    rows.forEach((r, ri) => {
+      out += html.slice(pos, r.start);
+      pos = r.end;
+      if (ri === 0) {
+        out += r.html;
+        return;
+      }
+      if (ri === 1) {
+        const cells = cellsOf[1].map((c, i) => hiddenIdx.has(i) ? c.replace(/^<th\b/, '<th style="opacity:.35"') : c);
+        out += open[1] + cells.join("") + "</tr>";
+        return;
+      }
+      if (ri === last) {
+        out += `<tr>${`<td class="tnt_config_footer tnt_left" colspan="${n}" style="padding:4px;border:1px solid #000;background-color:#faeac6;font-size:12px;color:#542C0F;">Click &#9881; to leave config mode</td>`}</tr>`;
+        return;
+      }
+      const line = ri - 2;
+      const tr = open[ri].replace("tnt_selected", "tnt_cfg_sel");
+      if (line < lines.length) {
+        out += optionRow(tr, lines[line], keys);
+        return;
+      }
+      out += tr + cellsOf[ri].map(hiddenCell).join("") + "</tr>";
+    });
+    return out + html.slice(pos);
+  }
+
   // src/modules/resourceOverview/tableBuilder.js
   var RESOURCE_GROUPS = ["cityInfo", "resources", "military", "mines"];
   var GROUP_TH_STYLE = "background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;";
   var groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
   tnt.tableBuilder = {
-    // Config mode per table (gear button in the City header): the first row shows the limit inputs, the other cells are blank
+    // Config mode per table (gear button in the City header), see configMode.js
     configMode: { resources: false, buildings: false },
-    configCellStyle: "padding:4px;text-align:center;border:1px solid #fdf7dd;background-color:#fdf7dd;",
-    // First column of a config row: says what the row sets
-    configLabelCell(text2) {
-      return `<td class="tnt_config_label tnt_left" style="padding:4px;text-align:left;border:1px solid #fdf7dd;background-color:#fdf7dd;font-weight:bold;white-space:nowrap;">${text2}</td>`;
-    },
-    // Config mode keeps only the cells that hold an input; every other cell of the row is blanked
-    // Hide the cells of a row in config mode but keep their content invisible (visibility:hidden), so every row and column keeps
-    // exactly its normal size. keepConfig: leave the label and input cells; otherwise hide the whole row.
-    blankNonConfigCells(rowHtml, keepConfig = true) {
-      return rowHtml.replace(/<td\b[^>]*>([\s\S]*?)<\/td>/g, (td, inner) => keepConfig && (td.includes("tnt_config_cell") || td.includes("tnt_config_label")) ? td : `<td class="tnt_config_cell" style="padding:4px;border:1px solid #fdf7dd;background-color:#fdf7dd;"><span style="visibility:hidden">${inner}</span></td>`);
-    },
-    // Put the option label right next to its boxes: the empty cells in front of the first input are merged into one right-aligned
-    // label cell (when there are none, the label stays in the first column)
-    placeLabel(rowHtml) {
-      const tds = rowHtml.match(/<td\b[^>]*>[\s\S]*?<\/td>/g) || [];
-      const first = tds.findIndex((td) => td.includes("<input"));
-      if (first < 2) return rowHtml;
-      const label = (tds[0].match(/>([^<]*)<\/td>/) || [])[1] || "";
-      const merged = `<td class="tnt_config_label" colspan="${first - 1}" style="padding:4px;text-align:right;border:1px solid #fdf7dd;background-color:#fdf7dd;font-weight:bold;white-space:nowrap;">${label}</td>`;
-      const blank = '<td class="tnt_config_cell" style="padding:4px;border:1px solid #fdf7dd;background-color:#fdf7dd;">&nbsp;</td>';
-      return blank + merged + tds.slice(first).join("");
-    },
-    // The Total row becomes a footer in config mode: one cell over the full width with a line above and a hint, no numbers
-    configFooter(rowHtml) {
-      const n = (rowHtml.match(/<td\b/g) || []).length;
-      return `<td class="tnt_config_label tnt_left" colspan="${n}" style="padding:4px;border:1px solid #fdf7dd;border-top:1px solid #8B4513;background-color:#faeac6;font-size:12px;color:#542C0F;">Click &#9881; to leave config mode</td>`;
-    },
-    // Red-background limit for one resource (stored; empty field = default)
-    configResCell(resKey, withInput) {
-      if (!withInput) return `<td class="tnt_config_cell" style="padding:4px;border:1px solid #fdf7dd;background-color:#fdf7dd;">&nbsp;</td>`;
-      return `<td class="tnt_config_cell" style="${this.configCellStyle}"><div class="tnt_cfg_wrap"><input type="text" class="tnt_limit_input tnt_cfg_input" data-limit-res="${resKey}" value="${tnt.settings.getMinLimit(resKey)}" title="Red background when below this amount (empty = default ${tnt.settings.defaultMinLimit(resKey).toLocaleString()})"></div></td>`;
-    },
-    // Max level for the combined number of one building column (stored; empty = default)
-    configBuildingCell(buildingKey, withInput) {
-      if (!withInput) return `<td class="tnt_config_cell" style="padding:4px;border:1px solid #fdf7dd;background-color:#fdf7dd;">&nbsp;</td>`;
-      return `<td class="tnt_config_cell" style="${this.configCellStyle}"><div class="tnt_cfg_wrap"><input type="text" class="tnt_maxedlvl_input tnt_cfg_input" data-limit-building="${buildingKey}" value="${tnt.settings.getMaxedLvl(buildingKey) || ""}" title="Max level for the combined number shown in this column (empty = default)"></div></td>`;
-    },
     buildTable(type) {
       let html = "";
       if (type === "resources") html = this.buildResourceTable();
@@ -4328,7 +4402,15 @@
       const saved = tnt.settings.get("columnOrder") || {};
       const id = { resources: "tnt_resources_table", buildings: "tnt_buildings_table", army: "tnt_army_table", navy: "tnt_navy_table" }[type];
       const ordered = id ? orderTableColumns(html, saved[id] || {}) : html;
-      return ordered.replace(/(<tr [^>]*data-cfg-first="1"[^>]*>)([\s\S]*?)(<\/tr>)/, (m, a, rest, z) => a + this.placeLabel(rest) + z).replace(/(<tr data-cfg-footer="1">)([\s\S]*?)(<\/tr>)/, (m, a, rest, z) => a + this.configFooter(rest) + z);
+      if (type !== "resources" && type !== "buildings") return ordered;
+      return applyConfigMode(ordered, {
+        tableId: id,
+        config: !!this.configMode[type],
+        hidden: (tnt.settings.get("hiddenColumns") || {})[id] || [],
+        maxOf: (b) => tnt.settings.getMaxedLvl(b),
+        minOf: (r) => tnt.settings.getMinLimit(r),
+        defaultMin: (r) => tnt.settings.defaultMinLimit(r)
+      });
     },
     // Build the buildings table
     buildResourceTable() {
@@ -4376,7 +4458,7 @@
       html += '<tr class="tnt_subcategory_header">';
       html += '<th class="tnt_center tnt_bold" style="position:relative;text-align:center;padding:4px;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
       html += '<div style="position:relative; min-width:120px; text-align:center;">';
-      html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? " tnt_gear_on" : "") + '" data-config-table="resources" title="Configure limits (click again to leave)">&#9881;</span>';
+      html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? " tnt_gear_on" : "") + '" data-config-table="resources" title="Configure the table (click again to leave)">&#9881;</span>';
       html += '<span style="display:inline-block; text-align:center; min-width:60px;">City</span>';
       html += "</div></th>";
       const hp = {};
@@ -4437,26 +4519,21 @@
       });
       html += join(hp);
       html += "</tr>";
-      sortedCityIds.forEach((cityId, rowIdx) => {
+      sortedCityIds.forEach((cityId) => {
         const city = cities[cityId];
         if (!city) return;
         const isCurrentCity = cityId == currentCityId;
         const hasConstruction = city.hasConstruction;
         const isVisited = tnt.citySwitcher.isActive && tnt.citySwitcher.visitedCities.includes(cityId);
         const progressClass = this.getProgressClass(cityId, isCurrentCity, hasConstruction, isVisited);
-        const cfgRes = tnt.tableBuilder.configMode.resources;
-        const rowClass = isCurrentCity ? cfgRes ? ' class="tnt_cfg_sel"' : ' class="tnt_selected"' : "";
-        const rowStart = html.length;
+        const rowClass = isCurrentCity ? ' class="tnt_selected"' : "";
         if (tnt.citySwitcher.isActive) {
         }
-        html += `<tr data-city-id="${cityId}"${rowClass}${cfgRes && rowIdx === 0 ? ' data-cfg-first="1"' : ""}>`;
-        if (cfgRes && rowIdx === 0) html += tnt.tableBuilder.configLabelCell("Low warning");
-        else {
-          html += `<td class="tnt_city tnt_left${progressClass} tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="city" data-city-id="${cityId}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;">`;
-          html += `<a href="#" class="tnt_city_link" data-city-id="${cityId}">`;
-          html += tnt.dataCollector.getIcon(city.producedTradegood) + " " + tnt.get.city.name(cityId);
-          html += "</a></td>";
-        }
+        html += `<tr data-city-id="${cityId}"${rowClass}>`;
+        html += `<td class="tnt_city tnt_left${progressClass} tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="city" data-city-id="${cityId}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;">`;
+        html += `<a href="#" class="tnt_city_link" data-city-id="${cityId}">`;
+        html += tnt.dataCollector.getIcon(city.producedTradegood) + " " + tnt.get.city.name(cityId);
+        html += "</a></td>";
         const p = {};
         p.cityInfo = seg(() => {
           let townHallLevel = "-";
@@ -4468,7 +4545,11 @@
           }
           const thFirst = city.buildings && Array.isArray(city.buildings["townHall"]) ? city.buildings["townHall"][0] : null;
           const thOpen = thFirst && thFirst.position !== void 0 ? ` data-open-view="townHall" data-open-position="${thFirst.position}"` : "";
-          html += `<td class="tnt_building_level${townHallGreen ? " green" : ""} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="townHall" data-city-id="${cityId}"${thOpen} style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;${thOpen ? "cursor:pointer;" : ""}">${townHallLevel}</td>`;
+          const thBuilding = city.buildings && Array.isArray(city.buildings["townHall"]) ? city.buildings["townHall"] : [];
+          const thBuilding_cons = thBuilding.some((b) => b.underConstruction);
+          const thMax = tnt.settings.getMaxedLvl("townHall");
+          const thMaxed = thMax && !thBuilding_cons && typeof townHallLevel === "number" && townHallLevel >= thMax;
+          html += `<td class="tnt_building_level${townHallGreen ? " green" : ""}${thMaxed ? " tnt_building_maxed" : ""} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="townHall" data-city-id="${cityId}"${thOpen} style="padding:4px;text-align:center;border:1px solid #000;background-color:${thBuilding_cons ? "#80404050" : "#fdf7dd"};${thOpen ? "cursor:pointer;" : ""}">${townHallLevel}</td>`;
           if (settings.showPopulation) {
             const val2 = parseInt(Math.round(city.population)).toLocaleString();
             html += `<td class="tnt_population tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="population" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${val2}</td>`;
@@ -4485,36 +4566,26 @@
           }
         });
         p.resources = seg(() => {
-          if (settings.showWood && tnt.tableBuilder.configMode.resources) {
-            html += tnt.tableBuilder.configResCell("wood", rowIdx === 0);
-          } else if (settings.showWood) {
+          if (settings.showWood) {
             const cssClass = tnt.dataCollector.checkMinMax(city, 0);
             html += `<td class="tnt_wood${cssClass} tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="wood" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;color:black;">${city.wood.toLocaleString()}</td>`;
           }
-          if (settings.showWine && tnt.tableBuilder.configMode.resources) {
-            html += tnt.tableBuilder.configResCell("wine", rowIdx === 0);
-          } else if (settings.showWine) {
+          if (settings.showWine) {
             const cssClass = tnt.dataCollector.checkMinMax(city, 1);
             const fontWeight = city.producedTradegood == 1 ? "font-weight:bold;color:black;" : "";
             html += `<td class="tnt_wine${cssClass} tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="wine" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}">${city.wine.toLocaleString()}</td>`;
           }
-          if (settings.showMarble && tnt.tableBuilder.configMode.resources) {
-            html += tnt.tableBuilder.configResCell("marble", rowIdx === 0);
-          } else if (settings.showMarble) {
+          if (settings.showMarble) {
             const cssClass = tnt.dataCollector.checkMinMax(city, 2);
             const fontWeight = city.producedTradegood == 2 ? "font-weight:bold;color:black;" : "";
             html += `<td class="tnt_marble${cssClass} tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="marble" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}">${city.marble.toLocaleString()}</td>`;
           }
-          if (settings.showCrystal && tnt.tableBuilder.configMode.resources) {
-            html += tnt.tableBuilder.configResCell("crystal", rowIdx === 0);
-          } else if (settings.showCrystal) {
+          if (settings.showCrystal) {
             const cssClass = tnt.dataCollector.checkMinMax(city, 3);
             const fontWeight = city.producedTradegood == 3 ? "font-weight:bold;color:black;" : "";
             html += `<td class="tnt_crystal${cssClass} tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="crystal" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}">${city.crystal.toLocaleString()}</td>`;
           }
-          if (settings.showSulfur && tnt.tableBuilder.configMode.resources) {
-            html += tnt.tableBuilder.configResCell("sulfur", rowIdx === 0);
-          } else if (settings.showSulfur) {
+          if (settings.showSulfur) {
             const cssClass = tnt.dataCollector.checkMinMax(city, 4);
             const fontWeight = city.producedTradegood == 4 ? "font-weight:bold;color:black;" : "";
             html += `<td class="tnt_sulfur${cssClass} tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="sulfur" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}">${city.sulfur.toLocaleString()}</td>`;
@@ -4540,11 +4611,9 @@
           }
         });
         html += join(p);
-        if (cfgRes) html = html.slice(0, rowStart) + tnt.tableBuilder.blankNonConfigCells(html.slice(rowStart), rowIdx === 0);
         html += "</tr>";
       });
       const totals = tnt.dataCollector.calculateTotals();
-      const footStart = html.length;
       html += "<tr>";
       html += '<td class="tnt_total tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="total" data-cityinfo="finances" style="padding:4px;text-align:left;border:1px solid #000;background-color:#faeac6;font-weight:bold;">Total</td>';
       const tp = {};
@@ -4594,7 +4663,6 @@
         }
       });
       html += join(tp);
-      if (tnt.tableBuilder.configMode.resources) html = html.slice(0, footStart) + '<tr data-cfg-footer="1">' + html.slice(footStart + 4);
       html += "</tr>";
       html += "</tbody></table>";
       return html;
@@ -4703,7 +4771,7 @@
       html += `<tr class="tnt_subcategory_header">`;
       html += `<th class="tnt_center tnt_bold" style="position:relative;text-align:center;padding:4px;font-weight:bold;border:1px solid #000;background-color:#faeac6;">`;
       html += `<div style="position:relative; min-width:120px; text-align:center;">`;
-      html += `<span class="tnt_gear${tnt.tableBuilder.configMode.buildings ? " tnt_gear_on" : ""}" data-config-table="buildings" title="Configure max levels (click again to leave)">&#9881;</span>`;
+      html += `<span class="tnt_gear${tnt.tableBuilder.configMode.buildings ? " tnt_gear_on" : ""}" data-config-table="buildings" title="Configure the table (click again to leave)">&#9881;</span>`;
       html += `<span style="display:inline-block; text-align:center; min-width:60px;">City</span>`;
       html += `</div></th>`;
       mergedColumns.forEach((building) => {
@@ -4724,30 +4792,21 @@
         }
       });
       html += `</tr>`;
-      sortedCityIds.forEach((cityId, rowIdx) => {
+      sortedCityIds.forEach((cityId) => {
         const city = cities[cityId];
         if (!city) return;
         const isCurrentCity = cityId == currentCityId;
         const hasConstruction = city.hasConstruction;
         const isVisited = tnt.citySwitcher.isActive && tnt.citySwitcher.visitedCities.includes(cityId);
         const progressClass = this.getProgressClass(cityId, isCurrentCity, hasConstruction, isVisited);
-        const cfgB = tnt.tableBuilder.configMode.buildings;
-        const rowClass = isCurrentCity ? cfgB ? ' class="tnt_cfg_sel"' : ' class="tnt_selected"' : "";
-        html += `<tr data-city-id="${cityId}"${rowClass}${cfgB && rowIdx === 0 ? ' data-cfg-first="1"' : ""}>`;
-        if (cfgB && rowIdx === 0) {
-          html += tnt.tableBuilder.configLabelCell("Max level");
-        } else {
-          html += `<td class="tnt_city tnt_left${progressClass}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;">`;
-          html += `<a href="#" class="tnt_city_link" data-city-id="${cityId}">`;
-          html += tnt.dataCollector.getIcon(city.producedTradegood) + " " + tnt.get.city.name(cityId);
-          html += "</a></td>";
-        }
+        const rowClass = isCurrentCity ? ' class="tnt_selected"' : "";
+        html += `<tr data-city-id="${cityId}"${rowClass}>`;
+        html += `<td class="tnt_city tnt_left${progressClass}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;">`;
+        html += `<a href="#" class="tnt_city_link" data-city-id="${cityId}">`;
+        html += tnt.dataCollector.getIcon(city.producedTradegood) + " " + tnt.get.city.name(cityId);
+        html += "</a></td>";
         mergedColumns.forEach((building) => {
           const buildingArray = city.buildings?.[building.key] || [];
-          if (tnt.tableBuilder.configMode.buildings) {
-            html += tnt.tableBuilder.configBuildingCell(building.key, rowIdx === 0);
-            return;
-          }
           if (building.key === "palaceOrColony") {
             const palace = city.buildings?.palace || [];
             const colony = city.buildings?.palaceColony || [];
@@ -4759,7 +4818,6 @@
         });
         html += "</tr>";
       });
-      const footStartB = html.length;
       html += "<tr>";
       html += '<td class="tnt_total" style="padding:4px;text-align:left;border:1px solid #000;background-color:#faeac6;font-weight:bold;">Total</td>';
       const buildingTotals = tnt.dataCollector.calculateBuildingTotals(mergedColumns);
@@ -4767,7 +4825,6 @@
         const total = buildingTotals[col.key] || "";
         html += `<td class="tnt_building_level" style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${total}</td>`;
       });
-      if (tnt.tableBuilder.configMode.buildings) html = html.slice(0, footStartB) + '<tr data-cfg-footer="1">' + html.slice(footStartB + 4);
       html += "</tr>";
       html += "</tbody></table>";
       return html;
@@ -4928,19 +4985,26 @@
         tnt.tableBuilder.configMode[t] = !tnt.tableBuilder.configMode[t];
         tnt.dataCollector.show();
       });
-      $(document).off("blur.tntCfg change.tntCfg keydown.tntCfg").on("change.tntCfg", "input.tnt_cfg_input", function() {
+      $(document).off(".tntCfg").on("change.tntCfg", "input.tnt_cfg_input", function() {
         const v = $(this).val().trim();
+        const res = this.getAttribute("data-limit-res"), bld = this.getAttribute("data-limit-building");
         if (v !== "" && !/^\d+$/.test(v)) {
-          $(this).val(this.getAttribute("data-limit-res") ? tnt.settings.getMinLimit(this.getAttribute("data-limit-res")) : tnt.settings.getMaxedLvl(this.getAttribute("data-limit-building")) || "");
+          $(this).val(res ? tnt.settings.getMinLimit(res) : tnt.settings.getMaxedLvl(bld) || "");
           return;
         }
-        const res = this.getAttribute("data-limit-res");
         if (res) tnt.settings.setMinLimit(res, v);
-        else tnt.settings.setMaxedLvl(this.getAttribute("data-limit-building"), v);
+        else tnt.settings.setMaxedLvl(bld, v);
       }).on("blur.tntCfg", "input.tnt_cfg_input", function() {
         $(this).trigger("change");
       }).on("keydown.tntCfg", "input.tnt_cfg_input", function(e) {
         if (e.key === "Enter") this.blur();
+      }).on("change.tntCfg", "input.tnt_cfg_hide", function() {
+        const tableId = $(this).closest("table").attr("id");
+        const all = tnt.settings.get("hiddenColumns") || {};
+        const list = (all[tableId] || []).filter((k) => k !== this.getAttribute("data-hide-col"));
+        if (this.checked) list.push(this.getAttribute("data-hide-col"));
+        tnt.settings.set("hiddenColumns", { ...all, [tableId]: list });
+        tnt.dataCollector.show();
       });
       tnt.tooltip.attachTooltips();
     }
@@ -5155,9 +5219,9 @@
     const text2 = `<span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 5px;font-size:10.5px;font-weight:bold;line-height:14px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">${label}</span><span style="float:right;">${right}</span></span>`;
     return `<div style="position:relative;height:15px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;">${parts}${text2}</div>`;
   }
-  var esc = (s) => String(s ?? "");
+  var esc2 = (s) => String(s ?? "");
   function tip({ minWidth = 230, title, tag, tagKind, topLines = [], bar: b, extraBars = [], lowerBars = [], chipLines = [], notes = [], footer } = {}) {
-    const head = `<div style="display:block;overflow:hidden;padding:3px 8px;background:rgba(120,90,30,.14);border-bottom:1px solid ${C.line};white-space:nowrap;"><b style="color:#000 !important;">${esc(title)}</b>${tag !== void 0 && tag !== null && tag !== "" ? `<span style="float:right;margin-left:14px;font-size:11px;color:${KIND_COLOR[tagKind] || C.mute};${tagKind ? "font-weight:bold;" : ""}">${tag}</span>` : ""}</div>`;
+    const head = `<div style="display:block;overflow:hidden;padding:3px 8px;background:rgba(120,90,30,.14);border-bottom:1px solid ${C.line};white-space:nowrap;"><b style="color:#000 !important;">${esc2(title)}</b>${tag !== void 0 && tag !== null && tag !== "" ? `<span style="float:right;margin-left:14px;font-size:11px;color:${KIND_COLOR[tagKind] || C.mute};${tagKind ? "font-weight:bold;" : ""}">${tag}</span>` : ""}</div>`;
     const toLines = (ls) => ls.map((l) => l.filter(Boolean).join("")).filter(Boolean).map((l) => `<div style="font-size:12px;">${l}</div>`).join("");
     const top = toLines(topLines), lines = toLines(chipLines);
     const nts = notes.filter(Boolean).map((n) => `<div style="font-size:10.5px;color:${C.mute};white-space:normal;max-width:300px;">${n}</div>`).join("");
@@ -5171,9 +5235,9 @@
   // src/modules/shipping/shipping.js
   var RES_NAME = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal", sulfur: "Sulphur" };
   var RES_INDEX = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
-  var CELL2 = 'td[data-tooltip-section="resource"][data-tooltip-context="cell"][data-resource][data-city-id]';
+  var CELL3 = 'td[data-tooltip-section="resource"][data-tooltip-context="cell"][data-resource][data-city-id]';
   var DEFAULT_PREFS = { rounding: "nearest", reserves: { fixed: { on: true, value: 2e3 }, pct: { on: false, value: 10 }, hours: { on: true, value: 6 }, queue: { on: true }, safe: { on: false } }, noWineBelowHours: 1, lastMode: {}, last: {}, noWineOn: true };
-  var esc2 = (t) => String(t ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  var esc3 = (t) => String(t ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   var fmt2 = (n) => Math.round(Number(n) || 0).toLocaleString("en-US");
   var fmtH = (h) => h >= 48 ? (h / 24).toFixed(1) + " d" : h.toFixed(1) + " h";
   var state = { drag: null, prefs: null, dlg: null, handlers: [] };
@@ -5428,7 +5492,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   function render(D) {
     const dry = isDryRun();
     D.ov.innerHTML = `<div class="tsd" role="dialog" aria-label="Send goods">
-      <div class="hd">${tnt.dataCollector.getIcon(RES_INDEX[D.res])}<span class="ti">Send ${RES_NAME[D.res]}: ${esc2(D.src.name)} \u2192 ${esc2(D.dst.name)}</span><span class="big" id="tsBig"></span><span class="x" data-act="close" title="Close">\u2715</span></div>
+      <div class="hd">${tnt.dataCollector.getIcon(RES_INDEX[D.res])}<span class="ti">Send ${RES_NAME[D.res]}: ${esc3(D.src.name)} \u2192 ${esc3(D.dst.name)}</span><span class="big" id="tsBig"></span><span class="x" data-act="close" title="Close">\u2715</span></div>
       <div class="bd">
         <div class="towns" id="tsTowns"></div>
         <div class="sec">Ships</div>
@@ -5436,7 +5500,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         <div class="sec">Goods <span style="text-transform:none;letter-spacing:0">(amounts are yours to type; the buttons only fill them in)</span></div>
         <div class="goods" id="tsGoods"></div>
         <div class="helpers" id="tsHelpers"></div>
-        <div class="sec">Keep in ${esc2(D.src.name)} <span style="text-transform:none;letter-spacing:0">(the biggest ticked reserve counts)</span></div>
+        <div class="sec">Keep in ${esc3(D.src.name)} <span style="text-transform:none;letter-spacing:0">(the biggest ticked reserve counts)</span></div>
         <div class="rsv" id="tsRsv"></div>
         <div id="tsWarn"></div>
         <div id="tsResult"></div>
@@ -5509,7 +5573,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const { src, dst } = D, srcAfter = src.stock - main.amount, dstAfter = dst.stock + main.amount;
     $2("#tsBig").textContent = `${D.S ? D.S + " ship" + (D.S === 1 ? "" : "s") : ""}${D.S && D.F ? " + " : ""}${D.F ? D.F + " freighter" + (D.F === 1 ? "" : "s") : ""}${D.S || D.F ? " \xB7 " : ""}${fmt2(c.total)}`;
     const resv = reserveOf(src, pf.reserves);
-    const town = (t, after, isSrc) => `<div class="town"><div class="n"><span>${esc2(t.name)}</span><span class="small m">${isSrc ? "source" : "target"}</span></div>${bar2(t.stock, t.capacity, after, isSrc ? after < t.capacity * 0.1 ? "bad" : "" : after > t.capacity ? "bad" : after > t.capacity * 0.9 ? "warn" : "", isSrc ? resv.reserve : 0)}<div class="rowf"><span class="m">Now \u2192 after</span><b>${fmt2(t.stock)} \u2192 ${fmt2(after)}</b></div>${t.use > 0 ? `<div class="rowf"><span class="m">Own use</span><span>${fmt2(t.use)}/h \xB7 lasts ${fmtH(after / t.use)}</span></div>` : ""}</div>`;
+    const town = (t, after, isSrc) => `<div class="town"><div class="n"><span>${esc3(t.name)}</span><span class="small m">${isSrc ? "source" : "target"}</span></div>${bar2(t.stock, t.capacity, after, isSrc ? after < t.capacity * 0.1 ? "bad" : "" : after > t.capacity ? "bad" : after > t.capacity * 0.9 ? "warn" : "", isSrc ? resv.reserve : 0)}<div class="rowf"><span class="m">Now \u2192 after</span><b>${fmt2(t.stock)} \u2192 ${fmt2(after)}</b></div>${t.use > 0 ? `<div class="rowf"><span class="m">Own use</span><span>${fmt2(t.use)}/h \xB7 lasts ${fmtH(after / t.use)}</span></div>` : ""}</div>`;
     $2("#tsTowns").innerHTML = town(src, srcAfter, true) + `<div class="arrow" data-act="swap" title="Swap direction">\u21C4</div>` + town(dst, dstAfter, false);
     ["S", "F"].forEach((k) => {
       const el = $2(`#tsFl_${k}`);
@@ -5522,7 +5586,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       el.textContent = `${it && it.amount < it.typed ? `sends ${fmt2(it.amount)} \xB7 ` : ""}can leave ${fmt2(can)}${it && it.amount ? ` \xB7 ${f.dst.stock ? fmt2(f.dst.stock) + " \u2192 " : ""}${fmt2(it.dstAfter)}/${fmt2(f.dst.capacity)}` : ""}`;
     });
     $2("#tsRsvTot").textContent = `keeping ${fmt2(resv.reserve)}${resv.bindKey ? " (" + { fixed: "fixed", pct: "%", hours: "hours", queue: "next upgrade", safe: "safe" }[resv.bindKey] + ")" : ""}`;
-    if (D.infoError) w.push(["bad", `The route could not be read from the game (${esc2(D.infoError)}). Sending is off.`]);
+    if (D.infoError) w.push(["bad", `The route could not be read from the game (${esc3(D.infoError)}). Sending is off.`]);
     else if (!D.info) w.push(["inf", "Reading the route from the game\u2026"]);
     if (D.info && free <= 0 && freeF(D) <= 0) w.push(["bad", "No free ships."]);
     if (c.tooManyShips) w.push(["bad", "More ships chosen than are free."]);
@@ -5530,15 +5594,15 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     else if (c.room > 0 && c.total > 0) w.push(["amb", `${fmt2(c.room)} of room left in the ships (that is ${(c.room / (D.F ? capF(D) : capS(D)) * 100).toFixed(0)} % of ${D.F ? "a freighter" : "a ship"}). Fill it with another good, or lower the ships.`]);
     c.items.forEach((it) => {
       const nm = RES_NAME[it.key];
-      if (it.amount < it.typed) w.push(["amb", `${nm}: only ${fmt2(it.can)} can leave ${esc2(src.name)} (after the reserve), so that is what is sent.`]);
-      if (it.wasted > 0) w.push(["bad", `${fmt2(it.wasted)} ${nm.toLowerCase()} would not fit in ${esc2(dst.name)} and is lost.`]);
-      else if (it.dstAfter > D.facts[it.key].dst.capacity * 0.9 && it.amount > 0) w.push(["amb", `${esc2(dst.name)} will be ${(it.dstAfter / D.facts[it.key].dst.capacity * 100).toFixed(0)} % full of ${nm.toLowerCase()}.`]);
+      if (it.amount < it.typed) w.push(["amb", `${nm}: only ${fmt2(it.can)} can leave ${esc3(src.name)} (after the reserve), so that is what is sent.`]);
+      if (it.wasted > 0) w.push(["bad", `${fmt2(it.wasted)} ${nm.toLowerCase()} would not fit in ${esc3(dst.name)} and is lost.`]);
+      else if (it.dstAfter > D.facts[it.key].dst.capacity * 0.9 && it.amount > 0) w.push(["amb", `${esc3(dst.name)} will be ${(it.dstAfter / D.facts[it.key].dst.capacity * 100).toFixed(0)} % full of ${nm.toLowerCase()}.`]);
     });
     const wf = D.facts.wine, wc = byKey.wine?.amount || 0, wineAfter = wf ? wf.src.stock - wc : 0;
     const wineBlock = pf.noWineOn !== false && !!wf && wc > 0 && leavesTooLittle(wineAfter, wf.src.use, pf.noWineBelowHours);
-    if (wineBlock) w.push(["bad", `Rule: never send wine below ${pf.noWineBelowHours} h of own use (${esc2(src.name)} would have ${fmtH(wineAfter / wf.src.use)}). Sending is off.`]);
-    if (src.use > 0 && main.amount > 0 && srcAfter / src.use < 12) w.push(["amb", `${esc2(src.name)} would hold only ${fmtH(srcAfter / src.use)} of its own use after sending.`]);
-    if (src.safe && srcAfter < src.safe && main.amount > 0) w.push(["inf", `${esc2(src.name)} drops below its safe amount (${fmt2(src.safe)}). That part can be looted.`]);
+    if (wineBlock) w.push(["bad", `Rule: never send wine below ${pf.noWineBelowHours} h of own use (${esc3(src.name)} would have ${fmtH(wineAfter / wf.src.use)}). Sending is off.`]);
+    if (src.use > 0 && main.amount > 0 && srcAfter / src.use < 12) w.push(["amb", `${esc3(src.name)} would hold only ${fmtH(srcAfter / src.use)} of its own use after sending.`]);
+    if (src.safe && srcAfter < src.safe && main.amount > 0) w.push(["inf", `${esc3(src.name)} drops below its safe amount (${fmt2(src.safe)}). That part can be looted.`]);
     if (c.total > 0 && D.info) w.push(["inf", `On the road for ${formatDuration(tripSeconds(D))}${D.F ? " (a freighter slows the whole fleet)" : ""}${D.info.loadingSpeed > 0 ? `, plus ${formatDuration(loadSeconds(D, c.total))} loading at the Trading Port (${D.info.loadingSpeed} goods/s).` : ", loading time not counted (the game gave no loading speed)."}`]);
     $2("#tsWarn").innerHTML = w.map((x) => `<div class="warn ${x[0]}">${x[1]}</div>`).join("");
     const goodsText = c.items.filter((i) => i.amount > 0).map((i) => `${fmt2(i.amount)} ${RES_NAME[i.key].toLowerCase()}`).join(" + ") || "nothing";
@@ -5718,7 +5782,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       document.addEventListener(name, fn);
       state.handlers.push([name, fn]);
     };
-    const cellOf = (e) => e.target && e.target.closest ? e.target.closest(CELL2) : null;
+    const cellOf = (e) => e.target && e.target.closest ? e.target.closest(CELL3) : null;
     const clear = () => document.querySelectorAll("td.tnt_ship_ok,td.tnt_ship_no").forEach((td) => td.classList.remove("tnt_ship_ok", "tnt_ship_no"));
     on("mouseover", (e) => {
       const td = cellOf(e);

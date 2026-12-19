@@ -1,0 +1,118 @@
+// configMode.js: hidden columns and the gear "config mode" of the Resources and Buildings tables (pure string work, no DOM, no game access).
+// Runs on a finished table string after the column order was applied (see tnt.tableBuilder.buildTable).
+//  - Normal mode: columns whose key is in `hidden` are removed (group header colspans shrink, empty groups go).
+//  - Config mode: no numbers. The first data rows become option lines (label + one cell per column, an input where the option
+//    applies), every other city row is kept but invisible (so the table keeps its exact size) and the Total row becomes a footer.
+import { columnKey } from './columnOrder.js';
+
+const ROW = /<tr\b[^>]*>[\s\S]*?<\/tr>/g;
+const CELL = /<(td|th)\b[^>]*>[\s\S]*?<\/\1>/g;
+const BG = '#fdf7dd';
+const INVIS = `border:1px solid ${BG};background-color:${BG};`;
+const RESOURCES = ['wood', 'wine', 'marble', 'crystal', 'sulfur'];
+
+const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+const blankCell = `<td class="tnt_config_cell" style="padding:4px;${INVIS}">&nbsp;</td>`;
+const hiddenCell = (cell) => `<td class="tnt_config_cell" style="padding:4px;${INVIS}"><span style="visibility:hidden">${/<td\b[^>]*>([\s\S]*)<\/td>/.exec(cell)?.[1] ?? ''}</span></td>`;
+const inputCell = (inner) => `<td class="tnt_config_cell" style="padding:4px;${INVIS}text-align:center;"><div class="tnt_cfg_wrap">${inner}</div></td>`;
+const textInput = (attr, value, title) => inputCell(`<input type="text" class="tnt_cfg_input" ${attr} value="${esc(value)}" title="${esc(title)}">`);
+
+// The option lines of a table. cell(key) returns the cell for one column or null (blank).
+function optionLines(tableId, o) {
+    const hide = {
+        label: 'Hide column',
+        cell: (key) => inputCell(`<input type="checkbox" class="tnt_cfg_hide" data-hide-col="${esc(key)}"${o.hidden.includes(key) ? ' checked' : ''} title="Hide this column (it stays visible here so it can be shown again)">`)
+    };
+    const maxLevel = {
+        label: 'Max level',
+        cell: (key) => {
+            const b = tableId === 'tnt_buildings_table' ? key : key === 'townHallHeader' ? 'townHall' : null;
+            if (!b) return null;
+            const v = o.maxOf(b);
+            return textInput(`data-limit-building="${esc(b)}"`, v || '', 'Max level for the combined number shown in this column (empty = default)');
+        }
+    };
+    const low = {
+        label: 'Low warning',
+        cell: (key) => RESOURCES.includes(key) ? textInput(`data-limit-res="${key}"`, o.minOf(key), `Red background when below this amount (empty = default ${o.defaultMin(key).toLocaleString()})`) : null
+    };
+    return tableId === 'tnt_resources_table' ? [hide, maxLevel, low] : [hide, maxLevel];
+}
+
+// Build one option line from the column keys (index 0 of `keys` is the City column and has no key).
+function optionRow(open, def, keys) {
+    const cells = keys.map((k, i) => (i === 0 || !k ? null : def.cell(k)));
+    const first = cells.findIndex((c, i) => i > 0 && c);
+    const labelCss = `padding:4px;font-weight:bold;white-space:nowrap;${INVIS}`;
+    let html;
+    if (first < 0) html = `<td class="tnt_config_label tnt_left" style="${labelCss}text-align:left;">${def.label}</td>`;
+    else if (first === 1) html = `<td class="tnt_config_label tnt_left" style="${labelCss}text-align:left;">${def.label}</td>`;
+    else html = blankCell + `<td class="tnt_config_label" colspan="${first - 1}" style="${labelCss}text-align:right;">${def.label}</td>`;
+    const from = first < 2 ? 1 : first;
+    for (let i = from; i < keys.length; i++) html += cells[i] || blankCell;
+    return open + html + '</tr>';
+}
+
+// Group header cells of row 0 -> for every column after City, the index of its group cell.
+function groupOfColumns(row0Cells) {
+    const map = [];
+    row0Cells.slice(1).forEach((c, gi) => {
+        const span = parseInt((/colspan="(\d+)"/.exec(c) || [])[1], 10) || 1;
+        for (let i = 0; i < span; i++) map.push(gi);
+    });
+    return map;
+}
+
+// html: one finished table; o: { tableId, config, hidden, maxOf(buildingKey), minOf(res), defaultMin(res) }
+export function applyConfigMode(html, o) {
+    if (typeof html !== 'string' || !html.includes('tnt_subcategory_header')) return html;
+    const rows = [...html.matchAll(ROW)].map(m => ({ start: m.index, end: m.index + m[0].length, html: m[0] }));
+    if (rows.length < 3) return html;
+    const cellsOf = rows.map(r => r.html.match(CELL) || []);
+    const n = cellsOf[1].length;
+    if (cellsOf.some(c => c.length !== n && c !== cellsOf[0]) ) return html;   // unexpected shape (e.g. a colspan row): leave alone
+    const keys = cellsOf[1].map((c, i) => (i === 0 ? null : columnKey(c)));
+    const open = rows.map(r => /^<tr\b[^>]*>/.exec(r.html)[0]);
+    const hiddenIdx = new Set(keys.map((k, i) => (k && o.hidden.includes(k) ? i : -1)).filter(i => i > 0));
+
+    if (!o.config) {
+        if (!hiddenIdx.size) return html;
+        const groups = groupOfColumns(cellsOf[0]);
+        const keep = (i) => !hiddenIdx.has(i);
+        const spanLeft = {};
+        groups.forEach((g, ci) => { if (keep(ci + 1)) spanLeft[g] = (spanLeft[g] || 0) + 1; });
+        let out = '', pos = 0;
+        rows.forEach((r, ri) => {
+            out += html.slice(pos, r.start); pos = r.end;
+            let cells;
+            if (ri === 0) {
+                cells = cellsOf[0].map((c, ci) => (ci === 0 ? c : spanLeft[ci - 1] ? c.replace(/colspan="\d+"/, `colspan="${spanLeft[ci - 1]}"`) : ''));
+            } else cells = cellsOf[ri].filter((c, i) => i === 0 || keep(i));
+            out += open[ri] + cells.join('') + '</tr>';
+        });
+        return out + html.slice(pos);
+    }
+
+    // config mode
+    const lines = optionLines(o.tableId, o);
+    const last = rows.length - 1;
+    let out = '', pos = 0;
+    rows.forEach((r, ri) => {
+        out += html.slice(pos, r.start); pos = r.end;
+        if (ri === 0) { out += r.html; return; }
+        if (ri === 1) {
+            const cells = cellsOf[1].map((c, i) => (hiddenIdx.has(i) ? c.replace(/^<th\b/, '<th style="opacity:.35"') : c));
+            out += open[1] + cells.join('') + '</tr>';
+            return;
+        }
+        if (ri === last) {
+            out += `<tr>${`<td class="tnt_config_footer tnt_left" colspan="${n}" style="padding:4px;border:1px solid #000;background-color:#faeac6;font-size:12px;color:#542C0F;">Click &#9881; to leave config mode</td>`}</tr>`;
+            return;
+        }
+        const line = ri - 2;
+        const tr = open[ri].replace('tnt_selected', 'tnt_cfg_sel');
+        if (line < lines.length) { out += optionRow(tr, lines[line], keys); return; }
+        out += tr + cellsOf[ri].map(hiddenCell).join('') + '</tr>';
+    });
+    return out + html.slice(pos);
+}
