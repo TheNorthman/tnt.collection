@@ -72,6 +72,29 @@ function bookSent(r, srcId, cargo) {
     } catch (e) { /* the next normal redraw shows it */ }
 }
 
+// Free ships after our own orders. The route of a town that is not on screen can still report the old free numbers right after a send
+// (seen on Ronny's account 2026-12-19: the counts did not go down), so remember what is left and never trust a higher number for a while.
+const ledger = { S: null, F: null, at: 0 };
+const LEDGER_MS = 5 * 60 * 1000;
+function noteShipsSent(info, S, F, r) {
+    if (!info || !r || !r.ok || r.dryRun) return;
+    const fresh = Date.now() - ledger.at < LEDGER_MS;
+    const baseS = fresh && ledger.S !== null ? Math.min(ledger.S, info.freeShips ?? Infinity) : (info.freeShips ?? null);
+    const baseF = fresh && ledger.F !== null ? Math.min(ledger.F, info.freeFreighters ?? Infinity) : (info.freeFreighters ?? null);
+    ledger.S = baseS === null ? null : Math.max(0, baseS - (S || 0));
+    ledger.F = baseF === null ? null : Math.max(0, baseF - (F || 0));
+    ledger.at = Date.now();
+}
+function applyLedger(info) {
+    if (!info) return info;
+    if (Date.now() - ledger.at >= LEDGER_MS) { ledger.at = 0; return info; }
+    let caught = true;
+    if (ledger.S !== null && Number.isFinite(info.freeShips)) { if (info.freeShips > ledger.S) { info.freeShips = ledger.S; caught = false; } }
+    if (ledger.F !== null && info.freeFreighters > ledger.F) { info.freeFreighters = ledger.F; caught = false; }
+    if (caught) ledger.at = 0;   // the game's own numbers went down by themselves: trust them again
+    return info;
+}
+
 // ---- the dialog ----
 function css() {
     if (document.getElementById('tntShipCss')) return;
@@ -170,7 +193,7 @@ function closeDialog() {
 }
 async function loadRoute(D) {
     D.info = null; D.infoError = null; update(D);
-    try { D.info = await tnt.ikariam.do.transport.prepare(D.srcId, D.dstId); }
+    try { D.info = applyLedger(await tnt.ikariam.do.transport.prepare(D.srcId, D.dstId)); }
     catch (e) { D.infoError = e.message || 'route could not be read'; }
     if (D.info && D.info.freeFreighters > 0) tnt.core.debug?.log?.(`[TNT] shipping: freighter inputs of the transport form: ${JSON.stringify(D.info.freighterInputs)}`, 2);
     if (state.dlg !== D) return;
@@ -348,6 +371,7 @@ async function doSend(D, closeAfter) {
     const cargo = Object.fromEntries(c.items.filter(i => i.amount > 0).map(i => [i.key, i.amount]));
     const r = await tnt.ikariam.do.transport.send({ srcId: D.srcId, dstId: D.dstId, cargo, ships: D.S, freighters: D.info.hasFreighterInput ? D.F : undefined, fields: D.info.fields, dryRun: dry });
     D.busy = false;
+    noteShipsSent(D.info, D.S, D.F, r);
     bookSent(r, D.srcId, cargo);
     if (!r.ok) { toast(`TNT: not sent. ${r.text}`); return update(D); }
     const pf = prefs(), text = c.items.filter(i => i.amount > 0).map(i => `${fmt(i.amount)} ${RES_NAME[i.key].toLowerCase()}`).join(' + ');
@@ -370,13 +394,14 @@ async function quickRepeat(res, srcId, dstId) {
     if (!last) return false;
     const src = townFacts(srcId, res), dst = townFacts(dstId, res);
     if (!src || !dst) return false;
-    let info; try { info = await tnt.ikariam.do.transport.prepare(srcId, dstId); } catch (e) { toast('TNT: the route could not be read.'); return true; }
+    let info; try { info = applyLedger(await tnt.ikariam.do.transport.prepare(srcId, dstId)); } catch (e) { toast('TNT: the route could not be read.'); return true; }
     const pf = prefs(), cap = info.shipCapacity || 500;
     const p = planShipment({ mode: 'ships', p: { ships: last.ships }, shipCap: cap, freeShips: info.freeShips ?? 0, src, dst, reserves: pf.reserves });
     if (p.n <= 0) { toast('TNT: nothing to send now (no free ships or the reserve is in the way).'); return true; }
     if (res === 'wine' && pf.noWineOn !== false && leavesTooLittle(p.srcAfter, src.use, pf.noWineBelowHours)) { toast(`TNT: wine rule stops this (would leave ${src.name} below ${pf.noWineBelowHours} h of own use).`); return true; }
     const dry = isDryRun();
     const r = await tnt.ikariam.do.transport.send({ srcId, dstId, cargo: { [res]: p.goods }, ships: p.n, fields: info.fields, dryRun: dry });
+    noteShipsSent(info, p.n, 0, r);
     bookSent(r, srcId, { [res]: p.goods });
     toast(r.ok ? `${dry ? 'TNT dry run: would send' : 'Sent'} ${p.n} ship${p.n > 1 ? 's' : ''} (${fmt(p.goods)} ${RES_NAME[res].toLowerCase()}) ${src.name} → ${dst.name}.${dry ? ' Nothing was sent.' : ''}` : `TNT: not sent. ${r.text}`);
     return true;
