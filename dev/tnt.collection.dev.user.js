@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.48
+// @version      3.2.0-dev.49
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7351,6 +7351,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   });
 
   // src/modules/tooltip/cellTips.js
+  var wineRunwayBar = (w) => zoneBar({ pct: w.hoursLeft / 24 / 14 * 100, zones: [{ to: 100 / 14, color: "#ea6b62" }, { to: 50, color: "#f2a23c" }, { to: 100, color: "#7cc47c" }], label: `${icon("time", "runs out in")} ~${formatDuration(w.hoursLeft * 3600)}`, right: `-${fmt(Math.round(-w.net))} /h` });
   var RES_INDEX2 = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
   var RES_NAME2 = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal Glass", sulfur: "Sulfur" };
   var GREEN = "#7cc47c";
@@ -7449,7 +7450,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         }
       });
       const w = wineOutlook(city);
-      if (w && w.net < 0 && w.hoursLeft !== null) events.push({ sec: w.hoursLeft * 3600, label: `${ic(1)} runs out`, kind: w.hoursLeft < 24 ? "bad" : "est" });
+      const wineBar = w && w.net < 0 && w.hoursLeft !== null ? wineRunwayBar(w) : "";
       events.sort((a, b) => a.sec - b.sec);
       const shown = events.filter((e) => e.sec < 14 * 86400).slice(0, 5);
       const tbl = shown.length ? tnt.tooltip.legendTable(["Next", "In"], shown.map((e) => ({ sw: null, cells: [e.label, bold(e.sec <= 0 ? "now" : `~${formatDuration(e.sec)}`, kindColor(e.kind) || TIP_COLORS.mute)] }))) : "";
@@ -7462,9 +7463,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         title: cityLabel(city, `City ${cityId}`),
         tag: Number.isFinite(city.cityLvl) ? `Town Hall ${city.cityLvl}` : "",
         bar: bar3,
+        lowerBars: wineBar ? [`${ic(1)} ` + wineBar] : [],
         notes: [`${place}${tg ? ` \xB7 ${tg}` : ""}`],
         chipLines: [[inc ? inc.html : ""], [tbl]],
-        footer: [!bar3 && !shown.length && !inc ? "nothing pending" : "", ageFooter(city), inc ? `transports seen ${formatDuration(inc.seenAgo)} ago` : ""].filter(Boolean).join(" \xB7 ")
+        footer: [!bar3 && !shown.length && !inc && !wineBar ? "nothing pending" : "", ageFooter(city), inc ? `transports seen ${formatDuration(inc.seenAgo)} ago` : ""].filter(Boolean).join(" \xB7 ")
       });
     },
     // Population cell: where the inhabitants are (mine workers, free citizens, the rest) and the town income.
@@ -7759,8 +7761,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (key === "wine") {
         const w = wineOutlook(city);
         if (w && w.net < 0 && w.hoursLeft !== null) {
-          const days = w.hoursLeft / 24;
-          lowerBars.unshift(zoneBar({ pct: days / 14 * 100, zones: [{ to: 100 / 14, color: "#ea6b62" }, { to: 50, color: "#f2a23c" }, { to: 100, color: "#7cc47c" }], label: `${icon("time", "runs out in")} ~${formatDuration(w.hoursLeft * 3600)}`, right: `-${fmt(Math.round(-w.net))} /h` }));
+          lowerBars.unshift(wineRunwayBar(w));
           const short = Math.ceil(-w.net * 24 - w.stock);
           if (short > 0) chipLines.push([chip({ label: "short for 24h", value: fmt(short), kind: "bad" })]);
         }
