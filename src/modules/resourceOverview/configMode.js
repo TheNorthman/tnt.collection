@@ -12,16 +12,17 @@ const INVIS = `border:1px solid ${BG};background-color:${BG};`;
 const RESOURCES = ['wood', 'wine', 'marble', 'crystal', 'sulfur'];
 
 const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-const blankCell = `<td class="tnt_config_cell" style="padding:4px;${INVIS}">&nbsp;</td>`;
-const hiddenCell = (cell) => `<td class="tnt_config_cell" style="padding:4px;${INVIS}"><span style="visibility:hidden">${/<td\b[^>]*>([\s\S]*)<\/td>/.exec(cell)?.[1] ?? ''}</span></td>`;
-const inputCell = (inner) => `<td class="tnt_config_cell" style="padding:4px;${INVIS}text-align:center;"><div class="tnt_cfg_wrap">${inner}</div></td>`;
-const textInput = (attr, value, title) => inputCell(`<input type="text" class="tnt_cfg_input" ${attr} value="${esc(value)}" title="${esc(title)}">`);
+const innerOf = (cell) => /<t[dh]\b[^>]*>([\s\S]*)<\/t[dh]>/.exec(cell)?.[1] ?? '';
+// Every config cell is built ON TOP of the original cell of the same row and column: the original content stays in it, invisible,
+// so the cell gets exactly its normal size (the table cannot change size when switching mode). The option content floats over it.
+const cfgCell = (orig, over, extra = '') => `<td class="tnt_config_cell" style="padding:4px;${INVIS}${extra}"><div class="tnt_cfg_rel"><span style="visibility:hidden">${innerOf(orig)}</span>${over ? `<div class="tnt_cfg_over">${over}</div>` : ''}</div></td>`;
+const textInput = (attr, value, title) => `<input type="text" class="tnt_cfg_input" ${attr} value="${esc(value)}" title="${esc(title)}">`;
 
 // The option lines of a table. cell(key) returns the cell for one column or null (blank).
 function optionLines(tableId, o) {
     const hide = {
         label: 'Hide column',
-        cell: (key) => inputCell(`<input type="checkbox" class="tnt_cfg_hide" data-hide-col="${esc(key)}"${o.hidden.includes(key) ? ' checked' : ''} title="Hide this column (it stays visible here so it can be shown again)">`)
+        cell: (key) => (`<input type="checkbox" class="tnt_cfg_hide" data-hide-col="${esc(key)}"${o.hidden.includes(key) ? ' checked' : ''} title="Hide this column (it stays visible here so it can be shown again)">`)
     };
     const maxLevel = {
         label: 'Max level',
@@ -39,17 +40,22 @@ function optionLines(tableId, o) {
     return tableId === 'tnt_resources_table' ? [hide, maxLevel, low] : [hide, maxLevel];
 }
 
-// Build one option line from the column keys (index 0 of `keys` is the City column and has no key).
-function optionRow(open, def, keys) {
+// Build one option line from the column keys (index 0 of `keys` is the City column and has no key); orig = the cells of the
+// city row this line replaces.
+function optionRow(open, def, keys, orig) {
     const cells = keys.map((k, i) => (i === 0 || !k ? null : def.cell(k)));
     const first = cells.findIndex((c, i) => i > 0 && c);
-    const labelCss = `padding:4px;font-weight:bold;white-space:nowrap;${INVIS}`;
+    const labelCss = 'font-weight:bold;white-space:nowrap;';
+    const label = (text, align) => `<span style="${labelCss}width:100%;text-align:${align};">${text}</span>`;
     let html;
-    if (first < 0) html = `<td class="tnt_config_label tnt_left" style="${labelCss}text-align:left;">${def.label}</td>`;
-    else if (first === 1) html = `<td class="tnt_config_label tnt_left" style="${labelCss}text-align:left;">${def.label}</td>`;
-    else html = blankCell + `<td class="tnt_config_label" colspan="${first - 1}" style="${labelCss}text-align:right;">${def.label}</td>`;
+    if (first < 2) html = cfgCell(orig[0], label(def.label, 'left'), 'text-align:left;');
+    else {
+        html = cfgCell(orig[0], '');
+        // the empty cells in front of the first box are merged into one right-aligned label next to the boxes
+        html += `<td class="tnt_config_label" colspan="${first - 1}" style="padding:4px;${INVIS}text-align:right;${labelCss}">${def.label}</td>`;
+    }
     const from = first < 2 ? 1 : first;
-    for (let i = from; i < keys.length; i++) html += cells[i] || blankCell;
+    for (let i = from; i < keys.length; i++) html += cfgCell(orig[i], cells[i]);
     return open + html + '</tr>';
 }
 
@@ -111,8 +117,8 @@ export function applyConfigMode(html, o) {
         }
         const line = ri - 2;
         const tr = open[ri].replace('tnt_selected', 'tnt_cfg_sel');
-        if (line < lines.length) { out += optionRow(tr, lines[line], keys); return; }
-        out += tr + cellsOf[ri].map(hiddenCell).join('') + '</tr>';
+        if (line < lines.length) { out += optionRow(tr, lines[line], keys, cellsOf[ri]); return; }
+        out += tr + cellsOf[ri].map(c => cfgCell(c, '')).join('') + '</tr>';
     });
     return out + html.slice(pos);
 }

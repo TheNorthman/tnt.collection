@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.31
+// @version      3.2.0-dev.32
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4283,14 +4283,13 @@
   var INVIS = `border:1px solid ${BG};background-color:${BG};`;
   var RESOURCES2 = ["wood", "wine", "marble", "crystal", "sulfur"];
   var esc = (v) => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-  var blankCell = `<td class="tnt_config_cell" style="padding:4px;${INVIS}">&nbsp;</td>`;
-  var hiddenCell = (cell) => `<td class="tnt_config_cell" style="padding:4px;${INVIS}"><span style="visibility:hidden">${/<td\b[^>]*>([\s\S]*)<\/td>/.exec(cell)?.[1] ?? ""}</span></td>`;
-  var inputCell = (inner) => `<td class="tnt_config_cell" style="padding:4px;${INVIS}text-align:center;"><div class="tnt_cfg_wrap">${inner}</div></td>`;
-  var textInput = (attr2, value, title) => inputCell(`<input type="text" class="tnt_cfg_input" ${attr2} value="${esc(value)}" title="${esc(title)}">`);
+  var innerOf = (cell) => /<t[dh]\b[^>]*>([\s\S]*)<\/t[dh]>/.exec(cell)?.[1] ?? "";
+  var cfgCell = (orig, over, extra = "") => `<td class="tnt_config_cell" style="padding:4px;${INVIS}${extra}"><div class="tnt_cfg_rel"><span style="visibility:hidden">${innerOf(orig)}</span>${over ? `<div class="tnt_cfg_over">${over}</div>` : ""}</div></td>`;
+  var textInput = (attr2, value, title) => `<input type="text" class="tnt_cfg_input" ${attr2} value="${esc(value)}" title="${esc(title)}">`;
   function optionLines(tableId, o) {
     const hide = {
       label: "Hide column",
-      cell: (key) => inputCell(`<input type="checkbox" class="tnt_cfg_hide" data-hide-col="${esc(key)}"${o.hidden.includes(key) ? " checked" : ""} title="Hide this column (it stays visible here so it can be shown again)">`)
+      cell: (key) => `<input type="checkbox" class="tnt_cfg_hide" data-hide-col="${esc(key)}"${o.hidden.includes(key) ? " checked" : ""} title="Hide this column (it stays visible here so it can be shown again)">`
     };
     const maxLevel = {
       label: "Max level",
@@ -4307,16 +4306,19 @@
     };
     return tableId === "tnt_resources_table" ? [hide, maxLevel, low] : [hide, maxLevel];
   }
-  function optionRow(open, def, keys) {
+  function optionRow(open, def, keys, orig) {
     const cells = keys.map((k, i) => i === 0 || !k ? null : def.cell(k));
     const first = cells.findIndex((c, i) => i > 0 && c);
-    const labelCss = `padding:4px;font-weight:bold;white-space:nowrap;${INVIS}`;
+    const labelCss = "font-weight:bold;white-space:nowrap;";
+    const label = (text2, align) => `<span style="${labelCss}width:100%;text-align:${align};">${text2}</span>`;
     let html;
-    if (first < 0) html = `<td class="tnt_config_label tnt_left" style="${labelCss}text-align:left;">${def.label}</td>`;
-    else if (first === 1) html = `<td class="tnt_config_label tnt_left" style="${labelCss}text-align:left;">${def.label}</td>`;
-    else html = blankCell + `<td class="tnt_config_label" colspan="${first - 1}" style="${labelCss}text-align:right;">${def.label}</td>`;
+    if (first < 2) html = cfgCell(orig[0], label(def.label, "left"), "text-align:left;");
+    else {
+      html = cfgCell(orig[0], "");
+      html += `<td class="tnt_config_label" colspan="${first - 1}" style="padding:4px;${INVIS}text-align:right;${labelCss}">${def.label}</td>`;
+    }
     const from = first < 2 ? 1 : first;
-    for (let i = from; i < keys.length; i++) html += cells[i] || blankCell;
+    for (let i = from; i < keys.length; i++) html += cfgCell(orig[i], cells[i]);
     return open + html + "</tr>";
   }
   function groupOfColumns(row0Cells) {
@@ -4379,10 +4381,10 @@
       const line = ri - 2;
       const tr = open[ri].replace("tnt_selected", "tnt_cfg_sel");
       if (line < lines.length) {
-        out += optionRow(tr, lines[line], keys);
+        out += optionRow(tr, lines[line], keys, cellsOf[ri]);
         return;
       }
-      out += tr + cellsOf[ri].map(hiddenCell).join("") + "</tr>";
+      out += tr + cellsOf[ri].map((c) => cfgCell(c, "")).join("") + "</tr>";
     });
     return out + html.slice(pos);
   }
@@ -8804,16 +8806,18 @@ body[data-tnt] #tnt_info_resources th[data-col-key] {
 /* Config mode (gear button in the City header of the resource and buildings tables) */
 body[data-tnt] .tnt_gear { cursor: pointer; margin-right: 4px; opacity: .6; font-size: 14px; }
 body[data-tnt] .tnt_gear:hover, body[data-tnt] .tnt_gear.tnt_gear_on { opacity: 1; color: #b05000; }
-body[data-tnt] .tnt_cfg_wrap { position: relative; height: 18px; min-width: 40px; }
-body[data-tnt] .tnt_cfg_input { position: absolute; left: 0; top: 0; width: 100%; height: 18px; box-sizing: border-box; margin: 0; padding: 0 2px; border: 1px solid #999; font-size: 11px; line-height: 16px; text-align: center; }
+body[data-tnt] .tnt_cfg_rel { position: relative; }
+body[data-tnt] .tnt_cfg_over { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; }
+body[data-tnt] .tnt_cfg_input { width: 100%; height: 16px; box-sizing: border-box; margin: 0; padding: 0 2px; border: 1px solid #999; font-size: 11px; line-height: 14px; text-align: center; }
 /* While typing the box grows past the cell so long numbers stay readable */
-body[data-tnt] .tnt_cfg_input:focus { left: 50%; width: 100px; margin-left: -50px; z-index: 1000; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
-body[data-tnt] #tnt_info_resources td.tnt_config_cell, body[data-tnt] #tnt_info_resources td.tnt_config_label,
-body[data-tnt] #tnt_info_buildings_content td.tnt_config_cell, body[data-tnt] #tnt_info_buildings_content td.tnt_config_label { border: 1px solid #fdf7dd !important; }
+body[data-tnt] .tnt_cfg_input:focus { position: absolute; left: 50%; width: 100px; margin-left: -50px; z-index: 1000; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+body[data-tnt] .tnt_cfg_hide { margin: 0; }
 /* Config mode: borders are kept in the background colour (and the current town's 2px frame too) so the table size does not change */
-body[data-tnt] tr.tnt_cfg_sel td { border-top: 2px solid #fdf7dd !important; border-bottom: 2px solid #fdf7dd !important; }
-body[data-tnt] tr.tnt_cfg_sel td:first-child { border-left: 2px solid #fdf7dd !important; }
-body[data-tnt] tr.tnt_cfg_sel td:last-child { border-right: 2px solid #fdf7dd !important; }
+body[data-tnt] #tnt_info_resources tr.tnt_cfg_sel td, body[data-tnt] #tnt_info_buildings_content tr.tnt_cfg_sel td { border-top: 2px solid #fdf7dd !important; border-bottom: 2px solid #fdf7dd !important; }
+body[data-tnt] #tnt_info_resources tr.tnt_cfg_sel td:first-child, body[data-tnt] #tnt_info_buildings_content tr.tnt_cfg_sel td:first-child { border-left: 2px solid #fdf7dd !important; }
+body[data-tnt] #tnt_info_resources tr.tnt_cfg_sel td:last-child, body[data-tnt] #tnt_info_buildings_content tr.tnt_cfg_sel td:last-child { border-right: 2px solid #fdf7dd !important; }
+/* the footer keeps the normal black border */
+body[data-tnt] #tnt_info_resources td.tnt_config_footer, body[data-tnt] #tnt_info_buildings_content td.tnt_config_footer { border: 1px solid #000 !important; }
 /* TNT dev report bar (dev builds only) */
 body[data-tnt] .tnt_debug_bar {
     position: fixed !important;

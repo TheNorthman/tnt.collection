@@ -1035,13 +1035,15 @@ body[data-tnt] #tnt_info_resources th[data-col-key] {
 /* Config mode (gear button in the City header of the resource and buildings tables) */
 body[data-tnt] .tnt_gear { cursor: pointer; margin-right: 4px; opacity: .6; font-size: 14px; }
 body[data-tnt] .tnt_gear:hover, body[data-tnt] .tnt_gear.tnt_gear_on { opacity: 1; color: #b05000; }
-body[data-tnt] .tnt_cfg_wrap { position: relative; height: 18px; min-width: 40px; }
-body[data-tnt] .tnt_cfg_input { position: absolute; left: 0; top: 0; width: 100%; height: 18px; box-sizing: border-box; margin: 0; padding: 0 2px; border: 1px solid #999; font-size: 11px; line-height: 16px; text-align: center; }
+body[data-tnt] .tnt_cfg_rel { position: relative; }
+body[data-tnt] .tnt_cfg_over { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; }
+body[data-tnt] .tnt_cfg_input { width: 100%; height: 16px; box-sizing: border-box; margin: 0; padding: 0 2px; border: 1px solid #999; font-size: 11px; line-height: 14px; text-align: center; }
 /* While typing the box grows past the cell so long numbers stay readable */
-body[data-tnt] .tnt_cfg_input:focus { left: 50%; width: 100px; margin-left: -50px; z-index: 1000; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
-body[data-tnt] #tnt_info_resources td.tnt_config_cell, body[data-tnt] #tnt_info_resources td.tnt_config_label,
-body[data-tnt] #tnt_info_buildings_content td.tnt_config_cell, body[data-tnt] #tnt_info_buildings_content td.tnt_config_label { border: 1px solid #fdf7dd !important; }
+body[data-tnt] .tnt_cfg_input:focus { position: absolute; left: 50%; width: 100px; margin-left: -50px; z-index: 1000; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+body[data-tnt] .tnt_cfg_hide { margin: 0; }
 /* Config mode: borders are kept in the background colour (and the current town's 2px frame too) so the table size does not change */
-body[data-tnt] tr.tnt_cfg_sel td { border-top: 2px solid #fdf7dd !important; border-bottom: 2px solid #fdf7dd !important; }
-body[data-tnt] tr.tnt_cfg_sel td:first-child { border-left: 2px solid #fdf7dd !important; }
-body[data-tnt] tr.tnt_cfg_sel td:last-child { border-right: 2px solid #fdf7dd !important; }
+body[data-tnt] #tnt_info_resources tr.tnt_cfg_sel td, body[data-tnt] #tnt_info_buildings_content tr.tnt_cfg_sel td { border-top: 2px solid #fdf7dd !important; border-bottom: 2px solid #fdf7dd !important; }
+body[data-tnt] #tnt_info_resources tr.tnt_cfg_sel td:first-child, body[data-tnt] #tnt_info_buildings_content tr.tnt_cfg_sel td:first-child { border-left: 2px solid #fdf7dd !important; }
+body[data-tnt] #tnt_info_resources tr.tnt_cfg_sel td:last-child, body[data-tnt] #tnt_info_buildings_content tr.tnt_cfg_sel td:last-child { border-right: 2px solid #fdf7dd !important; }
+/* the footer keeps the normal black border */
+body[data-tnt] #tnt_info_resources td.tnt_config_footer, body[data-tnt] #tnt_info_buildings_content td.tnt_config_footer { border: 1px solid #000 !important; }
