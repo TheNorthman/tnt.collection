@@ -59,6 +59,14 @@ function bookSent(r, srcId, cargo) {
     if (!r || !r.ok || r.dryRun || r.onScreen) return;
     const city = tnt.data.storage.city?.[srcId]; if (!city) return;
     for (const [k, v] of Object.entries(cargo || {})) if (typeof city[k] === 'number' && v > 0) city[k] = Math.max(0, city[k] - Math.floor(v));
+    // the "can be upgraded" (green) flag was stored when the town was last seen: clear it where the goods that are left no longer pay the next level
+    try {
+        Object.values(city.buildings || {}).flat().forEach(b => {
+            if (!b || !b.upgradable || b.underConstruction) return;
+            const c = tnt.tableBuilder.nextCostInfo(srcId, b);
+            if (c && c.items.some(i => Number.isFinite(i.value) && typeof city[i.resource] === 'number' && i.value > city[i.resource])) b.upgradable = false;
+        });
+    } catch (e) { /* no cost data seen yet: the flag stays until the next visit */ }
     try { tnt.core.storage.save(); } catch (e) { /* kept in memory */ }
     // show it right away: redraw the tables from the stored numbers
     try {

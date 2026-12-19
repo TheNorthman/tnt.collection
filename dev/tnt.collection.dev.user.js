@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.12
+// @version      3.2.0-dev.13
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5095,6 +5095,14 @@
     const city = tnt.data.storage.city?.[srcId];
     if (!city) return;
     for (const [k, v] of Object.entries(cargo || {})) if (typeof city[k] === "number" && v > 0) city[k] = Math.max(0, city[k] - Math.floor(v));
+    try {
+      Object.values(city.buildings || {}).flat().forEach((b) => {
+        if (!b || !b.upgradable || b.underConstruction) return;
+        const c = tnt.tableBuilder.nextCostInfo(srcId, b);
+        if (c && c.items.some((i) => Number.isFinite(i.value) && typeof city[i.resource] === "number" && i.value > city[i.resource])) b.upgradable = false;
+      });
+    } catch (e) {
+    }
     try {
       tnt.core.storage.save();
     } catch (e) {
