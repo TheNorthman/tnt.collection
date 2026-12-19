@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.16
+// @version      3.2.0-dev.17
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2978,7 +2978,7 @@
     setTimeout(() => {
       try {
         link.click();
-        debug(`Trade Fleet: Expand all clicked (page pulldownAll visible: ${typeof pulldownAll === "function"}, rows: ${document.querySelectorAll(".pulldown").length})`, 1);
+        debug(`Trade Fleet: Expand all clicked (page pulldownAll visible: ${typeof pulldownAll === "function"}, rows: ${document.querySelectorAll(".pulldown").length})`, 3);
       } catch (e) {
         debug(`Trade Fleet expand failed: ${e && e.message}`, 1);
       }
