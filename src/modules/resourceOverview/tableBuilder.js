@@ -32,14 +32,22 @@ tnt.tableBuilder = {
             : `<td class="tnt_config_cell" style="padding:4px;border:1px solid #fdf7dd;background-color:#fdf7dd;"><span style="visibility:hidden">${inner}</span></td>`);
     },
 
-    // The Total row becomes a footer in config mode: numbers hidden, a hint in the first cell
+    // Put the option label right next to its boxes: the empty cells in front of the first input are merged into one right-aligned
+    // label cell (when there are none, the label stays in the first column)
+    placeLabel(rowHtml) {
+        const tds = rowHtml.match(/<td\b[^>]*>[\s\S]*?<\/td>/g) || [];
+        const first = tds.findIndex(td => td.includes('<input'));
+        if (first < 2) return rowHtml;
+        const label = (tds[0].match(/>([^<]*)<\/td>/) || [])[1] || '';
+        const merged = `<td class="tnt_config_label" colspan="${first - 1}" style="padding:4px;text-align:right;border:1px solid #fdf7dd;background-color:#fdf7dd;font-weight:bold;white-space:nowrap;">${label}</td>`;
+        const blank = '<td class="tnt_config_cell" style="padding:4px;border:1px solid #fdf7dd;background-color:#fdf7dd;">&nbsp;</td>';
+        return blank + merged + tds.slice(first).join('');
+    },
+
+    // The Total row becomes a footer in config mode: one cell over the full width with a line above and a hint, no numbers
     configFooter(rowHtml) {
-        let first = true;
-        return this.blankNonConfigCells(rowHtml, false).replace(/<td class="tnt_config_cell"([^>]*)><span style="visibility:hidden">([\s\S]*?)<\/span><\/td>/g, (m, a, inner) => {
-            if (!first) return m;
-            first = false;
-            return `<td class="tnt_config_label tnt_left"${a.replace('background-color:#fdf7dd', 'background-color:#faeac6')}><span style="font-size:10px;font-weight:normal;color:#542C0F;white-space:nowrap;">Click &#9881; to leave</span></td>`;
-        });
+        const n = (rowHtml.match(/<td\b/g) || []).length;
+        return `<td class="tnt_config_label tnt_left" colspan="${n}" style="padding:4px;border:1px solid #fdf7dd;border-top:1px solid #8B4513;background-color:#faeac6;font-size:12px;color:#542C0F;">Click &#9881; to leave config mode</td>`;
     },
 
     // Red-background limit for one resource (stored; empty field = default)
@@ -62,7 +70,11 @@ tnt.tableBuilder = {
         // the user's own column order inside each group (columnOrder setting, see columnOrder.js)
         const saved = tnt.settings.get('columnOrder') || {};
         const id = { resources: 'tnt_resources_table', buildings: 'tnt_buildings_table', army: 'tnt_army_table', navy: 'tnt_navy_table' }[type];
-        return id ? orderTableColumns(html, saved[id] || {}) : html;
+        const ordered = id ? orderTableColumns(html, saved[id] || {}) : html;
+        // config mode (after the column order is applied): label next to its boxes, footer over the full width
+        return ordered
+            .replace(/(<tr [^>]*data-cfg-first="1"[^>]*>)([\s\S]*?)(<\/tr>)/, (m, a, rest, z) => a + this.placeLabel(rest) + z)
+            .replace(/(<tr data-cfg-footer="1">)([\s\S]*?)(<\/tr>)/, (m, a, rest, z) => a + this.configFooter(rest) + z);
     },
 
     // Build the buildings table
@@ -204,7 +216,7 @@ html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? ' tnt
                 // console.log(`[TNT] City ${cityId}: Current=${isCurrentCity}, Visited=${isVisited}, Class="${progressClass}"`);
             }
 
-            html += `<tr data-city-id="${cityId}"${rowClass}>`;
+            html += `<tr data-city-id="${cityId}"${rowClass}${cfgRes && rowIdx === 0 ? ' data-cfg-first="1"' : ''}>`;
 
             // City name cell with progress styling
             if (cfgRes && rowIdx === 0) html += tnt.tableBuilder.configLabelCell('Low warning'); else {
@@ -360,7 +372,7 @@ html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? ' tnt
         }
         });
         html += join(tp);
-        if (tnt.tableBuilder.configMode.resources) html = html.slice(0, footStart) + '<tr>' + tnt.tableBuilder.configFooter(html.slice(footStart + 4));
+        if (tnt.tableBuilder.configMode.resources) html = html.slice(0, footStart) + '<tr data-cfg-footer="1">' + html.slice(footStart + 4);
         html += '</tr>';
 
         html += '</tbody></table>';
@@ -520,7 +532,7 @@ html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? ' tnt
             const cfgB = tnt.tableBuilder.configMode.buildings;
             const rowClass = isCurrentCity ? (cfgB ? ' class="tnt_cfg_sel"' : ' class="tnt_selected"') : '';
 
-            html += `<tr data-city-id="${cityId}"${rowClass}>`;
+            html += `<tr data-city-id="${cityId}"${rowClass}${cfgB && rowIdx === 0 ? ' data-cfg-first="1"' : ''}>`;
 
             // City name cell with progress styling
             if (cfgB && rowIdx === 0) {
@@ -563,7 +575,7 @@ html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? ' tnt
             const total = buildingTotals[col.key] || '';
             html += `<td class="tnt_building_level" style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${total}</td>`;
         });
-        if (tnt.tableBuilder.configMode.buildings) html = html.slice(0, footStartB) + '<tr>' + tnt.tableBuilder.configFooter(html.slice(footStartB + 4));
+        if (tnt.tableBuilder.configMode.buildings) html = html.slice(0, footStartB) + '<tr data-cfg-footer="1">' + html.slice(footStartB + 4);
         html += '</tr>';
 
         html += '</tbody></table>';
