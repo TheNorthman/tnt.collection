@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.22
+// @version      3.2.0-dev.24
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13,8 +13,8 @@
 // @grant        GM_setValue
 // @grant        GM_log
 // @grant        GM_xmlhttpRequest
-// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
-// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
+// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
+// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
 // @homepageURL  https://github.com/TheNorthman/tnt.collection
 // @supportURL   https://github.com/TheNorthman/tnt.collection/issues
 // ==/UserScript==
@@ -136,6 +136,23 @@
       }
       const def = TNT_BUILDING_DEFINITIONS.find((b) => b.key === buildingType);
       return def && def.maxedLvl ? def.maxedLvl : 0;
+    },
+    // Red-background limit per resource (wood, wine, marble, crystal, sulfur): the cell turns red below this amount.
+    defaultMinLimit(res) {
+      return res === "wood" || res === "wine" ? 1e5 : 5e4;
+    },
+    getMinLimit(res) {
+      const v = parseInt(tnt.data.storage.settings?.minLimits?.[res], 10);
+      return !isNaN(v) && v >= 0 ? v : this.defaultMinLimit(res);
+    },
+    // empty or default value removes the override
+    setMinLimit(res, value) {
+      if (!tnt.data.storage.settings) tnt.data.storage.settings = {};
+      const limits = tnt.data.storage.settings.minLimits || (tnt.data.storage.settings.minLimits = {});
+      const parsed = parseInt(value, 10);
+      if (value === "" || isNaN(parsed) || parsed < 0 || parsed === this.defaultMinLimit(res)) delete limits[res];
+      else limits[res] = parsed;
+      tnt.core.storage.save();
     },
     resetMaxedLvl(buildingType) {
       if (!tnt.data.storage.settings || !tnt.data.storage.settings.maxedLvl) return;
@@ -3846,23 +3863,23 @@
       switch (resource) {
         case 0:
           if (city.wood > max * 0.8) txt += " tnt_storage_danger";
-          if (city.wood < 1e5) txt += " tnt_storage_min";
+          if (city.wood < tnt.settings.getMinLimit("wood")) txt += " tnt_storage_min";
           break;
         case 1:
           if (city.wine > max * 0.8) txt += " tnt_storage_danger";
-          if (city.wine < 1e5) txt += " tnt_storage_min";
+          if (city.wine < tnt.settings.getMinLimit("wine")) txt += " tnt_storage_min";
           break;
         case 2:
           if (city.marble > max * 0.8) txt += " tnt_storage_danger";
-          if (city.marble < 5e4) txt += " tnt_storage_min";
+          if (city.marble < tnt.settings.getMinLimit("marble")) txt += " tnt_storage_min";
           break;
         case 3:
           if (city.crystal > max * 0.8) txt += " tnt_storage_danger";
-          if (city.crystal < 5e4) txt += " tnt_storage_min";
+          if (city.crystal < tnt.settings.getMinLimit("crystal")) txt += " tnt_storage_min";
           break;
         case 4:
           if (city.sulfur > max * 0.8) txt += " tnt_storage_danger";
-          if (city.sulfur < 5e4) txt += " tnt_storage_min";
+          if (city.sulfur < tnt.settings.getMinLimit("sulfur")) txt += " tnt_storage_min";
           break;
       }
       return txt;
@@ -4264,6 +4281,19 @@
   var GROUP_TH_STYLE = "background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;";
   var groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
   tnt.tableBuilder = {
+    // Config mode per table (gear button in the City header): the first row shows the limit inputs, the other cells are blank
+    configMode: { resources: false, buildings: false },
+    configCellStyle: "padding:2px;text-align:center;border:1px solid #000;background-color:#fdf7dd;",
+    // Red-background limit for one resource (stored; empty field = default)
+    configResCell(resKey, withInput) {
+      if (!withInput) return `<td class="tnt_config_cell" style="${this.configCellStyle}"></td>`;
+      return `<td class="tnt_config_cell" style="${this.configCellStyle}"><input type="text" class="tnt_limit_input tnt_cfg_input" data-limit-res="${resKey}" value="${tnt.settings.getMinLimit(resKey)}" title="Red background when below this amount (empty = default ${tnt.settings.defaultMinLimit(resKey).toLocaleString()})"></td>`;
+    },
+    // Max level for the combined number of one building column (stored; empty = default)
+    configBuildingCell(buildingKey, withInput) {
+      if (!withInput) return `<td class="tnt_config_cell" style="${this.configCellStyle}"></td>`;
+      return `<td class="tnt_config_cell" style="${this.configCellStyle}"><input type="text" class="tnt_maxedlvl_input tnt_cfg_input" data-limit-building="${buildingKey}" value="${tnt.settings.getMaxedLvl(buildingKey) || ""}" title="Max level for the combined number shown in this column (empty = default)"></td>`;
+    },
     buildTable(type) {
       let html = "";
       if (type === "resources") html = this.buildResourceTable();
@@ -4319,6 +4349,7 @@
       html += '<tr class="tnt_subcategory_header">';
       html += '<th class="tnt_center tnt_bold" style="position:relative;text-align:center;padding:4px;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
       html += '<div style="position:relative; min-width:120px; text-align:center;">';
+      html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? " tnt_gear_on" : "") + '" data-config-table="resources" title="Configure limits (click again to leave)">&#9881;</span>';
       html += '<span style="display:inline-block; text-align:center; min-width:60px;">City</span>';
       html += "</div></th>";
       const hp = {};
@@ -4379,7 +4410,7 @@
       });
       html += join(hp);
       html += "</tr>";
-      sortedCityIds.forEach((cityId) => {
+      sortedCityIds.forEach((cityId, rowIdx) => {
         const city = cities[cityId];
         if (!city) return;
         const isCurrentCity = cityId == currentCityId;
@@ -4422,26 +4453,36 @@
           }
         });
         p.resources = seg(() => {
-          if (settings.showWood) {
+          if (settings.showWood && tnt.tableBuilder.configMode.resources) {
+            html += tnt.tableBuilder.configResCell("wood", rowIdx === 0);
+          } else if (settings.showWood) {
             const cssClass = tnt.dataCollector.checkMinMax(city, 0);
             html += `<td class="tnt_wood${cssClass} tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="wood" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;color:black;">${city.wood.toLocaleString()}</td>`;
           }
-          if (settings.showWine) {
+          if (settings.showWine && tnt.tableBuilder.configMode.resources) {
+            html += tnt.tableBuilder.configResCell("wine", rowIdx === 0);
+          } else if (settings.showWine) {
             const cssClass = tnt.dataCollector.checkMinMax(city, 1);
             const fontWeight = city.producedTradegood == 1 ? "font-weight:bold;color:black;" : "";
             html += `<td class="tnt_wine${cssClass} tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="wine" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}">${city.wine.toLocaleString()}</td>`;
           }
-          if (settings.showMarble) {
+          if (settings.showMarble && tnt.tableBuilder.configMode.resources) {
+            html += tnt.tableBuilder.configResCell("marble", rowIdx === 0);
+          } else if (settings.showMarble) {
             const cssClass = tnt.dataCollector.checkMinMax(city, 2);
             const fontWeight = city.producedTradegood == 2 ? "font-weight:bold;color:black;" : "";
             html += `<td class="tnt_marble${cssClass} tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="marble" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}">${city.marble.toLocaleString()}</td>`;
           }
-          if (settings.showCrystal) {
+          if (settings.showCrystal && tnt.tableBuilder.configMode.resources) {
+            html += tnt.tableBuilder.configResCell("crystal", rowIdx === 0);
+          } else if (settings.showCrystal) {
             const cssClass = tnt.dataCollector.checkMinMax(city, 3);
             const fontWeight = city.producedTradegood == 3 ? "font-weight:bold;color:black;" : "";
             html += `<td class="tnt_crystal${cssClass} tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="crystal" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}">${city.crystal.toLocaleString()}</td>`;
           }
-          if (settings.showSulfur) {
+          if (settings.showSulfur && tnt.tableBuilder.configMode.resources) {
+            html += tnt.tableBuilder.configResCell("sulfur", rowIdx === 0);
+          } else if (settings.showSulfur) {
             const cssClass = tnt.dataCollector.checkMinMax(city, 4);
             const fontWeight = city.producedTradegood == 4 ? "font-weight:bold;color:black;" : "";
             html += `<td class="tnt_sulfur${cssClass} tnt_tooltip_target" data-tooltip-section="resource" data-tooltip-context="cell" data-resource="sulfur" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fontWeight}">${city.sulfur.toLocaleString()}</td>`;
@@ -4627,6 +4668,7 @@
       html += `<tr class="tnt_subcategory_header">`;
       html += `<th class="tnt_center tnt_bold" style="position:relative;text-align:center;padding:4px;font-weight:bold;border:1px solid #000;background-color:#faeac6;">`;
       html += `<div style="position:relative; min-width:120px; text-align:center;">`;
+      html += `<span class="tnt_gear${tnt.tableBuilder.configMode.buildings ? " tnt_gear_on" : ""}" data-config-table="buildings" title="Configure max levels (click again to leave)">&#9881;</span>`;
       html += `<span style="display:inline-block; text-align:center; min-width:60px;">City</span>`;
       html += `</div></th>`;
       mergedColumns.forEach((building) => {
@@ -4647,7 +4689,7 @@
         }
       });
       html += `</tr>`;
-      sortedCityIds.forEach((cityId) => {
+      sortedCityIds.forEach((cityId, rowIdx) => {
         const city = cities[cityId];
         if (!city) return;
         const isCurrentCity = cityId == currentCityId;
@@ -4662,6 +4704,10 @@
         html += "</a></td>";
         mergedColumns.forEach((building) => {
           const buildingArray = city.buildings?.[building.key] || [];
+          if (tnt.tableBuilder.configMode.buildings) {
+            html += tnt.tableBuilder.configBuildingCell(building.key, rowIdx === 0);
+            return;
+          }
           if (building.key === "palaceOrColony") {
             const palace = city.buildings?.palace || [];
             const colony = city.buildings?.palaceColony || [];
@@ -4833,62 +4879,26 @@
         const $cell = $(this);
         tnt.ikariam.do.mine.open($cell.attr("data-city-id"), $cell.attr("data-mine"));
       });
-      $(document).off("dblclick", "#tnt_buildings_table td.tnt_building_level").on("dblclick", "#tnt_buildings_table td.tnt_building_level", function() {
-        const $cell = $(this);
-        clearTimeout($cell.data("tntOpenTimer"));
-        if ($cell.find("input").length > 0) return;
-        const buildingType = $cell.data("building-type");
-        if (!buildingType) return;
-        const originalValue = $cell.text().trim();
-        const initialValue = tnt.settings.getMaxedLvl(buildingType) || "";
-        const input = $('<input type="text" class="tnt_maxedlvl_input" />').val(initialValue).attr("title", "Max level for the combined number shown in this cell").css({
-          width: "30px",
-          boxSizing: "border-box",
-          margin: 0,
-          padding: "0 2px",
-          border: "1px solid #999",
-          lineHeight: "1.2em",
-          fontSize: "11px",
-          textAlign: "center"
-        });
-        $cell.empty().css({ overflow: "hidden", padding: "0 2px" }).append(input);
-        input.focus().select();
-        let saved = false;
-        const finish = () => {
-          if (!saved) {
-            $cell.text(originalValue);
-          }
-        };
-        input.on("keydown", (e) => {
-          if (e.key === "Enter") {
-            const entered = input.val().trim();
-            if (entered === "") {
-              if (buildingType === "palaceOrColony") {
-                tnt.settings.resetMaxedLvl("palace");
-                tnt.settings.resetMaxedLvl("palaceColony");
-                tnt.settings.resetMaxedLvl("palaceOrColony");
-              } else {
-                tnt.settings.resetMaxedLvl(buildingType);
-              }
-              saved = true;
-              tnt.dataCollector.show();
-              return;
-            }
-            const newValue = parseInt(entered, 10);
-            if (isNaN(newValue) || newValue < 0) {
-              alert("Please enter a positive integer for maxed level.");
-              input.focus().select();
-              return;
-            }
-            tnt.settings.setMaxedLvl(buildingType, newValue);
-            saved = true;
-            tnt.dataCollector.show();
-          } else if (e.key === "Escape") {
-            saved = false;
-            finish();
-          }
-        });
-        input.on("blur", finish);
+      $(document).off("click.tntGear").on("click.tntGear", ".tnt_gear", function(event) {
+        event.preventDefault();
+        event.stopPropagation();
+        const t = this.getAttribute("data-config-table");
+        tnt.tableBuilder.configMode[t] = !tnt.tableBuilder.configMode[t];
+        tnt.dataCollector.show();
+      });
+      $(document).off("blur.tntCfg change.tntCfg keydown.tntCfg").on("change.tntCfg", "input.tnt_cfg_input", function() {
+        const v = $(this).val().trim();
+        if (v !== "" && !/^\d+$/.test(v)) {
+          $(this).val(this.getAttribute("data-limit-res") ? tnt.settings.getMinLimit(this.getAttribute("data-limit-res")) : tnt.settings.getMaxedLvl(this.getAttribute("data-limit-building")) || "");
+          return;
+        }
+        const res = this.getAttribute("data-limit-res");
+        if (res) tnt.settings.setMinLimit(res, v);
+        else tnt.settings.setMaxedLvl(this.getAttribute("data-limit-building"), v);
+      }).on("blur.tntCfg", "input.tnt_cfg_input", function() {
+        $(this).trigger("change");
+      }).on("keydown.tntCfg", "input.tnt_cfg_input", function(e) {
+        if (e.key === "Enter") this.blur();
       });
       tnt.tooltip.attachTooltips();
     }
@@ -8684,6 +8694,11 @@ body[data-tnt] #tnt_info_resources .tnt_building_maxed {
 body[data-tnt] #tnt_info_resources th[data-col-key] {
     cursor: move;
 }
+
+/* Config mode (gear button in the City header of the resource and buildings tables) */
+body[data-tnt] .tnt_gear { cursor: pointer; margin-right: 4px; opacity: .6; font-size: 14px; }
+body[data-tnt] .tnt_gear:hover, body[data-tnt] .tnt_gear.tnt_gear_on { opacity: 1; color: #b05000; }
+body[data-tnt] .tnt_cfg_input { width: 54px; box-sizing: border-box; margin: 0; padding: 0 2px; border: 1px solid #999; font-size: 11px; line-height: 1.2em; text-align: center; }
 /* TNT dev report bar (dev builds only) */
 body[data-tnt] .tnt_debug_bar {
     position: fixed !important;

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **Config mode (gear button)** in the Resources and Buildings tables: a gear in front of the City label toggles a mode where the first row shows an input under each column (no numbers shown). Resources: the red-background limit per resource, now adjustable and stored (setting `minLimits`; defaults 100,000 wood/wine, 50,000 marble/crystal/sulfur as before). Buildings: the max level per column, replacing the double-click editor (stored `maxedLvl` carries over). Values are saved when the field loses focus. Code: `tnt.tableBuilder.configMode` in `tableBuilder.js`, `getMinLimit/setMinLimit` in `settings.js`.
 - **Dim uninhabited islands** (Options, World tab, World map; on by default, setting `worldDimUninhabited`): islands without towns are shown at half brightness on the world map. This was already done by the code but had no option. Code: `tnt.world` in `src/modules/islandInfo/islandInfo.js`.
 
 ### Changed

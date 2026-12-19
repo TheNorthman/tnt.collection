@@ -1031,3 +1031,8 @@ body[data-tnt] #tnt_info_resources .tnt_building_maxed {
 body[data-tnt] #tnt_info_resources th[data-col-key] {
     cursor: move;
 }
+
+/* Config mode (gear button in the City header of the resource and buildings tables) */
+body[data-tnt] .tnt_gear { cursor: pointer; margin-right: 4px; opacity: .6; font-size: 14px; }
+body[data-tnt] .tnt_gear:hover, body[data-tnt] .tnt_gear.tnt_gear_on { opacity: 1; color: #b05000; }
+body[data-tnt] .tnt_cfg_input { width: 54px; box-sizing: border-box; margin: 0; padding: 0 2px; border: 1px solid #999; font-size: 11px; line-height: 1.2em; text-align: center; }

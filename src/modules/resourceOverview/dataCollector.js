@@ -446,11 +446,11 @@ tnt.dataCollector = {
         if (!tnt.settings.getResourceDisplaySettings().showResources || !city || !city.max) return '';
         var max = city.max, txt = '';
         switch (resource) {
-            case 0: if (city.wood > max * .8) txt += ' tnt_storage_danger'; if (city.wood < 100000) txt += ' tnt_storage_min'; break;
-            case 1: if (city.wine > max * .8) txt += ' tnt_storage_danger'; if (city.wine < 100000) txt += ' tnt_storage_min'; break;
-            case 2: if (city.marble > max * .8) txt += ' tnt_storage_danger'; if (city.marble < 50000) txt += ' tnt_storage_min'; break;
-            case 3: if (city.crystal > max * .8) txt += ' tnt_storage_danger'; if (city.crystal < 50000) txt += ' tnt_storage_min'; break;
-            case 4: if (city.sulfur > max * .8) txt += ' tnt_storage_danger'; if (city.sulfur < 50000) txt += ' tnt_storage_min'; break;
+            case 0: if (city.wood > max * .8) txt += ' tnt_storage_danger'; if (city.wood < tnt.settings.getMinLimit('wood')) txt += ' tnt_storage_min'; break;
+            case 1: if (city.wine > max * .8) txt += ' tnt_storage_danger'; if (city.wine < tnt.settings.getMinLimit('wine')) txt += ' tnt_storage_min'; break;
+            case 2: if (city.marble > max * .8) txt += ' tnt_storage_danger'; if (city.marble < tnt.settings.getMinLimit('marble')) txt += ' tnt_storage_min'; break;
+            case 3: if (city.crystal > max * .8) txt += ' tnt_storage_danger'; if (city.crystal < tnt.settings.getMinLimit('crystal')) txt += ' tnt_storage_min'; break;
+            case 4: if (city.sulfur > max * .8) txt += ' tnt_storage_danger'; if (city.sulfur < tnt.settings.getMinLimit('sulfur')) txt += ' tnt_storage_min'; break;
         }
         return txt;
     },

@@ -55,6 +55,26 @@ tnt.settings = {
             return def && def.maxedLvl ? def.maxedLvl : 0;
         },
 
+        // Red-background limit per resource (wood, wine, marble, crystal, sulfur): the cell turns red below this amount.
+        defaultMinLimit(res) {
+            return res === 'wood' || res === 'wine' ? 100000 : 50000;
+        },
+
+        getMinLimit(res) {
+            const v = parseInt(tnt.data.storage.settings?.minLimits?.[res], 10);
+            return !isNaN(v) && v >= 0 ? v : this.defaultMinLimit(res);
+        },
+
+        // empty or default value removes the override
+        setMinLimit(res, value) {
+            if (!tnt.data.storage.settings) tnt.data.storage.settings = {};
+            const limits = tnt.data.storage.settings.minLimits || (tnt.data.storage.settings.minLimits = {});
+            const parsed = parseInt(value, 10);
+            if (value === '' || isNaN(parsed) || parsed < 0 || parsed === this.defaultMinLimit(res)) delete limits[res];
+            else limits[res] = parsed;
+            tnt.core.storage.save();
+        },
+
         resetMaxedLvl(buildingType) {
             if (!tnt.data.storage.settings || !tnt.data.storage.settings.maxedLvl) return;
             const maxed = tnt.data.storage.settings.maxedLvl;
