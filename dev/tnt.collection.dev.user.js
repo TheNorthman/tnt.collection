@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.28
+// @version      3.2.0-dev.29
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4283,17 +4283,25 @@
   tnt.tableBuilder = {
     // Config mode per table (gear button in the City header): the first row shows the limit inputs, the other cells are blank
     configMode: { resources: false, buildings: false },
-    configCellStyle: "padding:3px 2px;text-align:center;border:1px solid #fdf7dd;background-color:#fdf7dd;",
+    configCellStyle: "padding:4px;text-align:center;border:1px solid #fdf7dd;background-color:#fdf7dd;",
     // First column of a config row: says what the row sets
     configLabelCell(text2) {
       return `<td class="tnt_config_label tnt_left" style="padding:4px;text-align:left;border:1px solid #fdf7dd;background-color:#fdf7dd;font-weight:bold;white-space:nowrap;">${text2}</td>`;
     },
     // Config mode keeps only the cells that hold an input; every other cell of the row is blanked
-    // Blank cells keep a text line (&nbsp;) so config mode has the same row height as the normal table.
-    // keepConfig: leave the label and input cells, blank the rest; otherwise blank the whole row.
+    // Hide the cells of a row in config mode but keep their content invisible (visibility:hidden), so every row and column keeps
+    // exactly its normal size. keepConfig: leave the label and input cells; otherwise hide the whole row.
     blankNonConfigCells(rowHtml, keepConfig = true) {
-      const blank = `<td class="tnt_config_cell" style="padding:4px;border:1px solid #fdf7dd;background-color:#fdf7dd;">&nbsp;</td>`;
-      return rowHtml.replace(/<td\b[^>]*>[\s\S]*?<\/td>/g, (td) => keepConfig && (td.includes("tnt_config_cell") || td.includes("tnt_config_label")) ? td : blank);
+      return rowHtml.replace(/<td\b[^>]*>([\s\S]*?)<\/td>/g, (td, inner) => keepConfig && (td.includes("tnt_config_cell") || td.includes("tnt_config_label")) ? td : `<td class="tnt_config_cell" style="padding:4px;border:1px solid #fdf7dd;background-color:#fdf7dd;"><span style="visibility:hidden">${inner}</span></td>`);
+    },
+    // The Total row becomes a footer in config mode: numbers hidden, a hint in the first cell
+    configFooter(rowHtml) {
+      let first = true;
+      return this.blankNonConfigCells(rowHtml, false).replace(/<td class="tnt_config_cell"([^>]*)><span style="visibility:hidden">([\s\S]*?)<\/span><\/td>/g, (m, a, inner) => {
+        if (!first) return m;
+        first = false;
+        return `<td class="tnt_config_label tnt_left"${a.replace("background-color:#fdf7dd", "background-color:#faeac6")}><span style="font-size:10px;font-weight:normal;color:#542C0F;white-space:nowrap;">Click &#9881; to leave</span></td>`;
+      });
     },
     // Red-background limit for one resource (stored; empty field = default)
     configResCell(resKey, withInput) {
@@ -4528,6 +4536,7 @@
         html += "</tr>";
       });
       const totals = tnt.dataCollector.calculateTotals();
+      const footStart = html.length;
       html += "<tr>";
       html += '<td class="tnt_total tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="total" data-cityinfo="finances" style="padding:4px;text-align:left;border:1px solid #000;background-color:#faeac6;font-weight:bold;">Total</td>';
       const tp = {};
@@ -4577,6 +4586,7 @@
         }
       });
       html += join(tp);
+      if (tnt.tableBuilder.configMode.resources) html = html.slice(0, footStart) + "<tr>" + tnt.tableBuilder.configFooter(html.slice(footStart + 4));
       html += "</tr>";
       html += "</tbody></table>";
       return html;
@@ -4741,6 +4751,7 @@
         });
         html += "</tr>";
       });
+      const footStartB = html.length;
       html += "<tr>";
       html += '<td class="tnt_total" style="padding:4px;text-align:left;border:1px solid #000;background-color:#faeac6;font-weight:bold;">Total</td>';
       const buildingTotals = tnt.dataCollector.calculateBuildingTotals(mergedColumns);
@@ -4748,6 +4759,7 @@
         const total = buildingTotals[col.key] || "";
         html += `<td class="tnt_building_level" style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${total}</td>`;
       });
+      if (tnt.tableBuilder.configMode.buildings) html = html.slice(0, footStartB) + "<tr>" + tnt.tableBuilder.configFooter(html.slice(footStartB + 4));
       html += "</tr>";
       html += "</tbody></table>";
       return html;
