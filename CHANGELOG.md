@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **Mute Cinema videos** (Options, General tab, Interface; on by default, setting `allMuteCinema`): YouTube players in the Cinema start muted. TNT adds `mute=1` to the `youtube.com/embed/...` iframe address (code: `src/shared/youtubeMute.js`, started from `tnt.all`). The speaker button in the player still unmutes. The Cinema markup is not yet recorded, so this matches any YouTube embed iframe on the page.
 - Options window: a dynamite bundle icon (inline SVG) in the top-left corner badge, picked from twelve candidates. Position is a first guess; adjust `left`/`top` of `.tntCornerIcon` if it is off.
 
 ## [3.2.0] - 2026-12-18

@@ -110,3 +110,6 @@ Drag a resource number of one town onto the same resource of another town in the
 
 **Several goods in one transport (dev.55, same idea):** under the amount modes the dialog has a row per other resource (amount, max, + room). They share the ships: in Ships, Fill target and Keep in source the extras are added on top (the ship count rounds up to hold them and any room left is shown as a chip), in the quick buttons and Max the extras ride inside the fleet. An extra is cut to what its town can spare after the reserve. The game's order carries all five goods in one request.
 - **Trade good icons on town names**: the game's lists of your towns show the town's trade good before the name. In the Gods' Shrine Worship tab the town drop-downs and the deity drop-downs have it too.
+
+## Mute Cinema videos
+Option *Mute Cinema videos* (General tab, Interface; setting `allMuteCinema`, default on). A MutationObserver (`src/shared/youtubeMute.js`) finds iframes whose `src` is a `youtube.com/embed/` or `youtube-nocookie.com/embed/` address and adds `mute=1`; the iframe reloads once, muted. The player's speaker button unmutes. Not yet seen in the real game: the Cinema's markup (iframe vs. other player) is unconfirmed, see docs/architecture/game-mechanics.md "Cinema".

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.17
+// @version      3.2.0-dev.18
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -264,6 +264,7 @@
         removeWaterAnimations: this.get("cityRemoveWaterAnimations", false),
         removeWalkers: this.get("cityRemoveWalkers", false),
         removeSeaCreatures: this.get("cityRemoveSeaCreatures", false),
+        muteCinema: this.get("allMuteCinema", true),
         notificationAdvisors: this.get("notificationAdvisors", true),
         notificationSound: this.get("notificationSound", true)
       };
@@ -282,6 +283,7 @@
         "allRemovePremiumOffers": true,
         "allRemoveFooterNavigation": true,
         "allChangeNavigationCoord": true,
+        "allMuteCinema": true,
         "islandShowCityLvl": true,
         "cityRemoveFlyingShop": true,
         "cityRemoveBirds": true,
@@ -765,7 +767,8 @@
       section("Interface", rows([
         ["tntAllRemovePremiumOffers", settings.removePremiumOffers, "Remove premium offers", "Hide the premium advertising banners"],
         ["tntNotificationAdvisors", settings.notificationAdvisors, "Advisor notifications", "Show notifications from your advisors"],
-        ["tntNotificationSound", settings.notificationSound, "Notification sound", "Play a sound with advisor notifications"]
+        ["tntNotificationSound", settings.notificationSound, "Notification sound", "Play a sound with advisor notifications"],
+        ["tntAllMuteCinema", settings.muteCinema, "Mute Cinema videos", "Start YouTube videos in the Cinema muted. Click the speaker in the player to hear them"]
       ])) + section("Modules", tnt.core.modules.list().map((m) => row("tntModule_" + m.id, m.enabled, m.name, m.description || "")).join(""), false),
       section("Layout", `
                 ${row("tntLayoutMaintain", layoutPrefs.maintainLayout, "Keep my layout", "Auto-save and restore the page layout")}
@@ -853,6 +856,7 @@
       "tntAllRemovePremiumOffers": "allRemovePremiumOffers",
       "tntAllRemoveFooterNavigation": "allRemoveFooterNavigation",
       "tntAllChangeNavigationCoord": "allChangeNavigationCoord",
+      "tntAllMuteCinema": "allMuteCinema",
       "tntIslandShowCityLvl": "islandShowCityLvl",
       "tntCityRemoveFlyingShop": "cityRemoveFlyingShop",
       "tntCityRemoveBirds": "cityRemoveBirds",
@@ -1895,7 +1899,7 @@
   var state_view_from_body = () => typeof document !== "undefined" && document.body && document.body.id || null;
   tnt.ikariam = tnt.ikariam || {};
   tnt.ikariam.observer = createObserver({ bus: tnt.core.bus });
-  function readMineDialog(doc, search, observer, background) {
+  function readMineDialog(doc, search, observer2, background) {
     const kind = (/[?&]dialog=(resource|tradegood)\b/.exec(search || "") || [])[1];
     if (!kind || !doc) return false;
     if (!doc.querySelector(".building_level") || !doc.querySelector("table.breakdown_table")) return false;
@@ -1930,7 +1934,7 @@
       })() } },
       donationTableContainer: doc.querySelector("tr.avatar")?.closest("table")?.outerHTML || ""
     };
-    return observer.observeMineScreen(kind, html, template2, background);
+    return observer2.observeMineScreen(kind, html, template2, background);
   }
   tnt.ikariam.install = function() {
     const log = (m, l = 2) => tnt.core.debug?.log?.(m, l);
@@ -1995,36 +1999,36 @@
     }
     return o;
   };
-  function createGetters(observer, live = {}) {
-    const cur = () => observer.snapshot().cityId;
+  function createGetters(observer2, live = {}) {
+    const cur = () => observer2.snapshot().cityId;
     const resolve = (id) => id === void 0 || id === null ? cur() : Number(id);
     const stale = (id, snap) => id !== snap.cityId;
     const withMeta = (id, domain, value) => {
-      const snap = observer.snapshot();
-      const city = observer.cityData(id);
+      const snap = observer2.snapshot();
+      const city = observer2.cityData(id);
       if (!city || !city[domain]) return null;
       return freeze({ ...JSON.parse(JSON.stringify(value(city, snap))), observedAt: city.observedAt[domain] ?? null, stale: stale(id, snap) });
     };
     return {
-      is: { ready: () => observer.isReady() },
+      is: { ready: () => observer2.isReady() },
       get: {
         view: { current: () => {
-          const v = observer.snapshot().view;
+          const v = observer2.snapshot().view;
           return v === null ? null : freeze({ view: v });
         } },
         player: {
           finances: () => {
-            const p = observer.snapshot().player;
-            return p ? freeze({ ...p, observedAt: observer.snapshot().observedAt.player }) : null;
+            const p = observer2.snapshot().player;
+            return p ? freeze({ ...p, observedAt: observer2.snapshot().observedAt.player }) : null;
           }
         },
         city: {
           current: () => {
             const id = cur();
-            return id === null ? null : freeze({ id, own: observer.cityData(id) !== null });
+            return id === null ? null : freeze({ id, own: observer2.cityData(id) !== null });
           },
           list: () => {
-            const c = observer.snapshot().cities;
+            const c = observer2.snapshot().cities;
             return c ? freeze(c.map((x) => ({ id: x.id, name: x.name, coords: x.coords, tradegood: x.tradegood, own: x.relationship === "ownCity" }))) : null;
           },
           // Own city ids in the order the game shows them (Options > Town Order). The model is re-sorted by the game
@@ -2038,7 +2042,7 @@
               }
             } catch (e) {
             }
-            const c = observer.snapshot().cities;
+            const c = observer2.snapshot().cities;
             return c ? c.filter((x) => x.relationship === "ownCity").map((x) => String(x.id)) : null;
           },
           townHall: (id) => {
@@ -2084,15 +2088,15 @@
           }
         },
         island: { current: () => {
-          const sn = observer.snapshot();
+          const sn = observer2.snapshot();
           return sn.island ? freeze({ ...JSON.parse(JSON.stringify(sn.island)), observedAt: sn.observedAt.island }) : null;
         } },
         military: { city: (id) => {
           id = resolve(id);
           return withMeta(id, "military", (c) => c.military);
         }, transporters: () => {
-          const t = observer.snapshot().transporters;
-          return t ? freeze({ free: t.free, max: t.max, observedAt: observer.snapshot().observedAt.transporters }) : null;
+          const t = observer2.snapshot().transporters;
+          return t ? freeze({ free: t.free, max: t.max, observedAt: observer2.snapshot().observedAt.transporters }) : null;
         } }
       }
     };
@@ -2884,6 +2888,43 @@
     return tnt.ikariam.do.city.switchTo(cityId);
   };
 
+  // src/shared/youtubeMute.js
+  var YT = /^https?:\/\/(www\.)?youtube(-nocookie)?\.com\/embed\//i;
+  function mutedEmbedUrl(src) {
+    if (!src || !YT.test(src)) return null;
+    let u;
+    try {
+      u = new URL(src);
+    } catch (e) {
+      return null;
+    }
+    if (u.searchParams.get("mute") === "1") return null;
+    u.searchParams.set("mute", "1");
+    return u.toString();
+  }
+  function muteYoutubeEmbeds(root) {
+    let n = 0;
+    for (const f of root.querySelectorAll('iframe[src*="youtube"]')) {
+      const next = mutedEmbedUrl(f.getAttribute("src"));
+      if (next) {
+        f.setAttribute("src", next);
+        n++;
+      }
+    }
+    return n;
+  }
+  var observer = null;
+  function watchYoutubeEmbeds(on) {
+    if (on && !observer) {
+      observer = new MutationObserver(() => muteYoutubeEmbeds(document));
+      observer.observe(document.documentElement, { childList: true, subtree: true });
+      muteYoutubeEmbeds(document);
+    } else if (!on && observer) {
+      observer.disconnect();
+      observer = null;
+    }
+  }
+
   // src/modules/uiTweaks/uiTweaks.js
   tnt.all = function() {
     const settings = this.settings.getFeatureSettings();
@@ -2906,6 +2947,7 @@
         el.remove();
       }
     });
+    watchYoutubeEmbeds(settings.muteCinema);
     if (settings.removePremiumOffers) {
       $(".premiumOfferBox").hide();
       hidePremiumBanners(document);

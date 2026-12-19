@@ -261,3 +261,6 @@ Recorded with `npm run capture:timed -- --label transport-send`: Bangkok (554) s
 
 ## Advisor buttons (header), alerts
 The five advisor buttons in the header (Mayor `cities`, General `military`, Scientist `research`, Diplomat `diplomacy`, Governor) change their picture when something needs attention; the state comes with `headerData.advisors` of `updateGlobalData`. Class names are of the form `normal` / `normalalert` (an `alert` suffix means attention). **Not proven:** the exact shape of `headerData.advisors` (TNT's parser, `src/ikariam/advisorView.js`, accepts a class string or an object with a class). TNT alerts only when an advisor goes from not-alert to alert; the state is stored so a page reload (the game reloads on island/world/city switches) does not repeat it. Option settings: `notificationAdvisors`, `notificationSound` (these options existed in the old script without any code behind them).
+
+## Cinema (YouTube videos)
+Unconfirmed assumption (2026-12-19): the Cinema plays YouTube through an `<iframe>` with a `youtube.com/embed/<id>` address. YouTube embeds take URL parameters; `mute=1` starts the player muted (autoplay with sound is often blocked by browsers anyway). TNT adds it, see docs/features.md "Mute Cinema videos". If the Cinema uses another player, copy the element from F12 and record the real selector here.

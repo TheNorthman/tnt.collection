@@ -112,7 +112,8 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             section('Interface', rows([
                 ['tntAllRemovePremiumOffers', settings.removePremiumOffers, 'Remove premium offers', 'Hide the premium advertising banners'],
                 ['tntNotificationAdvisors', settings.notificationAdvisors, 'Advisor notifications', 'Show notifications from your advisors'],
-                ['tntNotificationSound', settings.notificationSound, 'Notification sound', 'Play a sound with advisor notifications']
+                ['tntNotificationSound', settings.notificationSound, 'Notification sound', 'Play a sound with advisor notifications'],
+                ['tntAllMuteCinema', settings.muteCinema, 'Mute Cinema videos', 'Start YouTube videos in the Cinema muted. Click the speaker in the player to hear them']
             ])) +
             section('Modules', tnt.core.modules.list().map(m =>
                 row('tntModule_' + m.id, m.enabled, m.name, m.description || '')).join(''), false),
@@ -213,6 +214,7 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntAllRemovePremiumOffers': 'allRemovePremiumOffers',
             'tntAllRemoveFooterNavigation': 'allRemoveFooterNavigation',
             'tntAllChangeNavigationCoord': 'allChangeNavigationCoord',
+            'tntAllMuteCinema': 'allMuteCinema',
             'tntIslandShowCityLvl': 'islandShowCityLvl',
             'tntCityRemoveFlyingShop': 'cityRemoveFlyingShop',
             'tntCityRemoveBirds': 'cityRemoveBirds',

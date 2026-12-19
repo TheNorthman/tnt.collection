@@ -203,6 +203,7 @@ tnt.settings = {
                 removeWaterAnimations: this.get("cityRemoveWaterAnimations", false),
                 removeWalkers: this.get("cityRemoveWalkers", false),
                 removeSeaCreatures: this.get("cityRemoveSeaCreatures", false),
+                muteCinema: this.get("allMuteCinema", true),
                 notificationAdvisors: this.get("notificationAdvisors", true),
                 notificationSound: this.get("notificationSound", true)
             };
@@ -224,6 +225,7 @@ tnt.settings = {
                 "allRemovePremiumOffers": true,
                 "allRemoveFooterNavigation": true,
                 "allChangeNavigationCoord": true,
+                "allMuteCinema": true,
                 "islandShowCityLvl": true,
                 "cityRemoveFlyingShop": true,
                 "cityRemoveBirds": true,

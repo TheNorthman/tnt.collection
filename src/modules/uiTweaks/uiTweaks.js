@@ -1,5 +1,6 @@
 import { tnt } from '../../core/tnt.js';
 import { hidePremiumBanners } from '../../shared/premiumBanner.js';
+import { watchYoutubeEmbeds } from '../../shared/youtubeMute.js';
 // uiTweaks.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
 // IMPORTANT: Common functionality that runs on all pages
@@ -27,6 +28,9 @@ tnt.all = function () {
                 el.remove();
             }
         });
+
+        // Cinema: start YouTube videos muted
+        watchYoutubeEmbeds(settings.muteCinema);
 
         // Apply global UI modifications
         if (settings.removePremiumOffers) {
