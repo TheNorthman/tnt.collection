@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.33
+// @version      3.2.0-dev.34
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4298,7 +4298,13 @@
   var RESOURCES2 = ["wood", "wine", "marble", "crystal", "sulfur"];
   var esc = (v) => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   var innerOf = (cell) => /<t[dh]\b[^>]*>([\s\S]*)<\/t[dh]>/.exec(cell)?.[1] ?? "";
-  var cfgCell = (orig, over, extra = "") => `<td class="tnt_config_cell" style="padding:4px;${INVIS}${extra}"><div class="tnt_cfg_rel"><span style="visibility:hidden">${innerOf(orig)}</span>${over ? `<div class="tnt_cfg_over">${over}</div>` : ""}</div></td>`;
+  var DROP_CLASS = /^(tnt_storage_min|tnt_storage_danger|green|tnt_building_maxed|tnt_construction|tnt_tooltip_target|tnt_progress_visited)$/;
+  var cfgCell = (orig, over, extra = "") => {
+    const open = /^<t[dh]\b([^>]*)>/.exec(orig)?.[1] || "";
+    const cls = ((/class="([^"]*)"/.exec(open) || [])[1] || "").split(/\s+/).filter((c) => c && !DROP_CLASS.test(c)).concat("tnt_config_cell").join(" ");
+    const style = ((/style="([^"]*)"/.exec(open) || [])[1] || "padding:4px;").replace(/(^|;)\s*(background-color|border|color)\s*:[^;]*/g, "$1");
+    return `<td class="${cls}" style="${style};border:1px solid ${BG} !important;background-color:${BG} !important;${extra}"><div class="tnt_cfg_rel"><span style="visibility:hidden">${innerOf(orig)}</span>${over ? `<div class="tnt_cfg_over">${over}</div>` : ""}</div></td>`;
+  };
   var textInput = (attr2, value, title) => `<input type="text" class="tnt_cfg_input" ${attr2} value="${esc(value)}" title="${esc(title)}">`;
   var qkGroup = (qk) => qk.split(":")[0];
   function optionLines(tableId, o) {

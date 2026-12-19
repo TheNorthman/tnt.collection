@@ -23,7 +23,15 @@ const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').repl
 const innerOf = (cell) => /<t[dh]\b[^>]*>([\s\S]*)<\/t[dh]>/.exec(cell)?.[1] ?? '';
 // Every config cell is built ON TOP of the original cell of the same row and column: the original content stays in it, invisible,
 // so the cell gets exactly its normal size (the table cannot change size when switching mode). The option content floats over it.
-const cfgCell = (orig, over, extra = '') => `<td class="tnt_config_cell" style="padding:4px;${INVIS}${extra}"><div class="tnt_cfg_rel"><span style="visibility:hidden">${innerOf(orig)}</span>${over ? `<div class="tnt_cfg_over">${over}</div>` : ''}</div></td>`;
+const DROP_CLASS = /^(tnt_storage_min|tnt_storage_danger|green|tnt_building_maxed|tnt_construction|tnt_tooltip_target|tnt_progress_visited)$/;
+// The config cell keeps the ORIGINAL cell's tag (class and inline style: padding, font, alignment), only colours are neutralised
+// (class-based red/green/brown backgrounds dropped, the inline background and border forced to the page colour).
+const cfgCell = (orig, over, extra = '') => {
+    const open = /^<t[dh]\b([^>]*)>/.exec(orig)?.[1] || '';
+    const cls = ((/class="([^"]*)"/.exec(open) || [])[1] || '').split(/\s+/).filter(c => c && !DROP_CLASS.test(c)).concat('tnt_config_cell').join(' ');
+    const style = ((/style="([^"]*)"/.exec(open) || [])[1] || 'padding:4px;').replace(/(^|;)\s*(background-color|border|color)\s*:[^;]*/g, '$1');
+    return `<td class="${cls}" style="${style};border:1px solid ${BG} !important;background-color:${BG} !important;${extra}"><div class="tnt_cfg_rel"><span style="visibility:hidden">${innerOf(orig)}</span>${over ? `<div class="tnt_cfg_over">${over}</div>` : ''}</div></td>`;
+};
 const textInput = (attr, value, title) => `<input type="text" class="tnt_cfg_input" ${attr} value="${esc(value)}" title="${esc(title)}">`;
 
 const qkGroup = (qk) => qk.split(':')[0];
