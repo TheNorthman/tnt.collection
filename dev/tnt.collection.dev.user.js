@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.32
+// @version      3.2.0-dev.33
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4281,20 +4281,35 @@
   var CELL2 = /<(td|th)\b[^>]*>[\s\S]*?<\/\1>/g;
   var BG = "#fdf7dd";
   var INVIS = `border:1px solid ${BG};background-color:${BG};`;
+  var HIDE_OPTION = {
+    "cityInfo:population": "cityShowResourcesPorpulation",
+    "cityInfo:citizens": "cityShowResourcesCitizens",
+    "cityInfo:gold": "cityShowResourcesGold",
+    "resources:wood": "cityShowResourcesWoods",
+    "resources:wine": "cityShowResourcesWine",
+    "resources:marble": "cityShowResourcesMarble",
+    "resources:crystal": "cityShowResourcesCrystal",
+    "resources:sulfur": "cityShowResourcesSulfur",
+    "military:militaryUnits": "cityShowMilitaryUnits",
+    "military:navy": "cityShowNavy",
+    "mines:wood": "cityShowMines",
+    "mines:luxury": "cityShowMines"
+  };
   var RESOURCES2 = ["wood", "wine", "marble", "crystal", "sulfur"];
   var esc = (v) => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   var innerOf = (cell) => /<t[dh]\b[^>]*>([\s\S]*)<\/t[dh]>/.exec(cell)?.[1] ?? "";
   var cfgCell = (orig, over, extra = "") => `<td class="tnt_config_cell" style="padding:4px;${INVIS}${extra}"><div class="tnt_cfg_rel"><span style="visibility:hidden">${innerOf(orig)}</span>${over ? `<div class="tnt_cfg_over">${over}</div>` : ""}</div></td>`;
   var textInput = (attr2, value, title) => `<input type="text" class="tnt_cfg_input" ${attr2} value="${esc(value)}" title="${esc(title)}">`;
+  var qkGroup = (qk) => qk.split(":")[0];
   function optionLines(tableId, o) {
     const hide = {
       label: "Hide column",
-      cell: (key) => `<input type="checkbox" class="tnt_cfg_hide" data-hide-col="${esc(key)}"${o.hidden.includes(key) ? " checked" : ""} title="Hide this column (it stays visible here so it can be shown again)">`
+      cell: (key, qk) => `<input type="checkbox" class="tnt_cfg_hide" data-hide-col="${esc(qk)}"${o.hidden.includes(qk) ? " checked" : ""} title="Hide this column (it stays visible here so it can be shown again)${HIDE_OPTION[qk] ? ". Same setting as in the Options window." : ""}">`
     };
     const maxLevel = {
       label: "Max level",
-      cell: (key) => {
-        const b = tableId === "tnt_buildings_table" ? key : key === "townHallHeader" ? "townHall" : null;
+      cell: (key, qk) => {
+        const b = tableId === "tnt_buildings_table" ? key : key === "townHallHeader" && qkGroup(qk) === "cityInfo" ? "townHall" : null;
         if (!b) return null;
         const v = o.maxOf(b);
         return textInput(`data-limit-building="${esc(b)}"`, v || "", "Max level for the combined number shown in this column (empty = default)");
@@ -4302,12 +4317,12 @@
     };
     const low = {
       label: "Low warning",
-      cell: (key) => RESOURCES2.includes(key) ? textInput(`data-limit-res="${key}"`, o.minOf(key), `Red background when below this amount (empty = default ${o.defaultMin(key).toLocaleString()})`) : null
+      cell: (key, qk) => qkGroup(qk) === "resources" && RESOURCES2.includes(key) ? textInput(`data-limit-res="${key}"`, o.minOf(key), `Red background when below this amount (empty = default ${o.defaultMin(key).toLocaleString()})`) : null
     };
     return tableId === "tnt_resources_table" ? [hide, maxLevel, low] : [hide, maxLevel];
   }
-  function optionRow(open, def, keys, orig) {
-    const cells = keys.map((k, i) => i === 0 || !k ? null : def.cell(k));
+  function optionRow(open, def, keys, qkeys, orig) {
+    const cells = keys.map((k, i) => i === 0 || !k ? null : def.cell(k, qkeys[i]));
     const first = cells.findIndex((c, i) => i > 0 && c);
     const labelCss = "font-weight:bold;white-space:nowrap;";
     const label = (text2, align) => `<span style="${labelCss}width:100%;text-align:${align};">${text2}</span>`;
@@ -4338,7 +4353,9 @@
     if (cellsOf.some((c) => c.length !== n && c !== cellsOf[0])) return html;
     const keys = cellsOf[1].map((c, i) => i === 0 ? null : columnKey(c));
     const open = rows.map((r) => /^<tr\b[^>]*>/.exec(r.html)[0]);
-    const hiddenIdx = new Set(keys.map((k, i) => k && o.hidden.includes(k) ? i : -1).filter((i) => i > 0));
+    const colGroup = [null, ...groupOfColumns(cellsOf[0]).map((gi) => (/data-group="([^"]+)"/.exec(cellsOf[0][gi + 1]) || [])[1] || "units")];
+    const qkeys = keys.map((k, i) => k ? `${colGroup[i]}:${k}` : null);
+    const hiddenIdx = new Set(qkeys.map((k, i) => k && o.hidden.includes(k) ? i : -1).filter((i) => i > 0));
     if (!o.config) {
       if (!hiddenIdx.size) return html;
       const groups = groupOfColumns(cellsOf[0]);
@@ -4381,7 +4398,7 @@
       const line = ri - 2;
       const tr = open[ri].replace("tnt_selected", "tnt_cfg_sel");
       if (line < lines.length) {
-        out += optionRow(tr, lines[line], keys, cellsOf[ri]);
+        out += optionRow(tr, lines[line], keys, qkeys, cellsOf[ri]);
         return;
       }
       out += tr + cellsOf[ri].map((c) => cfgCell(c, "")).join("") + "</tr>";
@@ -4396,6 +4413,22 @@
   tnt.tableBuilder = {
     // Config mode per table (gear button in the City header), see configMode.js
     configMode: { resources: false, buildings: false },
+    // Hidden columns of a table as 'group:key'. In config mode the columns switched off by an Options setting are included (they are
+    // drawn, dimmed, so they can be switched on again).
+    hiddenColumnsFor(tableId, type) {
+      const list = ((tnt.settings.get("hiddenColumns") || {})[tableId] || []).slice();
+      if (type === "resources" && this.configMode.resources) {
+        const real = this.realDisplaySettings();
+        Object.entries(HIDE_OPTION).forEach(([qk, opt]) => {
+          if (!tnt.settings.get(opt, true) || qk.startsWith("resources:") && !real.showResources) list.push(qk);
+        });
+      }
+      return list;
+    },
+    // The display settings the way the Options window has them; the Resources table in config mode shows every column.
+    realDisplaySettings() {
+      return tnt.settings.getResourceDisplaySettings();
+    },
     buildTable(type) {
       let html = "";
       if (type === "resources") html = this.buildResourceTable();
@@ -4408,7 +4441,7 @@
       return applyConfigMode(ordered, {
         tableId: id,
         config: !!this.configMode[type],
-        hidden: (tnt.settings.get("hiddenColumns") || {})[id] || [],
+        hidden: this.hiddenColumnsFor(id, type),
         maxOf: (b) => tnt.settings.getMaxedLvl(b),
         minOf: (r) => tnt.settings.getMinLimit(r),
         defaultMin: (r) => tnt.settings.defaultMinLimit(r)
@@ -4419,6 +4452,9 @@
       const cities = tnt.data.storage.city || {};
       const sortedCityIds = tnt.dataCollector.sortCities();
       const settings = tnt.settings.getResourceDisplaySettings();
+      if (this.configMode.resources) {
+        for (const k of Object.keys(settings)) if (k.startsWith("show")) settings[k] = true;
+      }
       const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
       if (sortedCityIds.length === 0) {
         return "<div>No city data available</div>";
@@ -5002,10 +5038,15 @@
         if (e.key === "Enter") this.blur();
       }).on("change.tntCfg", "input.tnt_cfg_hide", function() {
         const tableId = $(this).closest("table").attr("id");
-        const all = tnt.settings.get("hiddenColumns") || {};
-        const list = (all[tableId] || []).filter((k) => k !== this.getAttribute("data-hide-col"));
-        if (this.checked) list.push(this.getAttribute("data-hide-col"));
-        tnt.settings.set("hiddenColumns", { ...all, [tableId]: list });
+        const col = this.getAttribute("data-hide-col");
+        if (HIDE_OPTION[col]) {
+          tnt.settings.set(HIDE_OPTION[col], !this.checked);
+        } else {
+          const all = tnt.settings.get("hiddenColumns") || {};
+          const list = (all[tableId] || []).filter((k) => k !== col);
+          if (this.checked) list.push(col);
+          tnt.settings.set("hiddenColumns", { ...all, [tableId]: list });
+        }
         tnt.dataCollector.show();
       });
       tnt.tooltip.attachTooltips();

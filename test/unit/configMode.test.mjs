@@ -18,30 +18,31 @@ test('normal mode without hidden columns leaves the table alone', () => {
     assert.equal(applyConfigMode(table, o), table);
 });
 test('hidden column is removed and the group colspan shrinks', () => {
-    const out = applyConfigMode(table, { ...o, hidden: ['y'] });
+    const out = applyConfigMode(table, { ...o, hidden: ['a:y'] });
     assert.ok(!out.includes('>y<') && !out.includes('>5<'));
     assert.ok(out.includes('colspan="1" data-group="a"'));
 });
 test('a group with all columns hidden disappears', () => {
-    const out = applyConfigMode(table, { ...o, hidden: ['z'] });
+    const out = applyConfigMode(table, { ...o, hidden: ['b:z'] });
     assert.ok(!out.includes('data-group="b"'));
 });
 test('config mode: option lines, hidden city rows, footer, same row count', () => {
-    const out = applyConfigMode(table, { ...o, config: true, hidden: ['y'] });
+    const out = applyConfigMode(table, { ...o, config: true, hidden: ['a:y'] });
     assert.equal((out.match(/<tr/g) || []).length, (table.match(/<tr/g) || []).length);
     assert.ok(out.includes('Hide column') && out.includes('Max level'));
-    assert.ok(out.includes('data-hide-col="y" checked'));
+    assert.ok(out.includes('data-hide-col="a:y" checked'));
     assert.ok(out.includes('data-limit-building="x"'));
     assert.ok(out.includes('Click &#9881; to leave'));
     assert.ok(out.includes('visibility:hidden">Three'));   // later city rows stay (invisible) so the size is kept
     assert.ok(out.includes('tnt_cfg_sel') && !out.includes('tnt_selected'));
 });
 test('resources table: Max level only for the Town Hall column, Low warning only for resources', () => {
-    const rt = table.replace('tnt_buildings_table', 'tnt_resources_table')
-        .replace(th('x'), '<th data-cityinfo="townHallHeader">T</th>').replace(th('y'), '<th data-resource="wood">w</th>');
+    const rt = table.replace('tnt_buildings_table', 'tnt_resources_table').replace('data-group="a"', 'data-group="cityInfo"').replace('data-group="b"', 'data-group="resources"')
+        .replace(th('x'), '<th data-cityinfo="townHallHeader">T</th>').replace(th('y'), '<th data-resource="wood">w</th>').replace(th('z'), '<th data-resource="wine">v</th>');
     const out = applyConfigMode(rt, { ...o, tableId: 'tnt_resources_table', config: true });
     assert.ok(out.includes('data-limit-building="townHall"'));
-    assert.ok(out.includes('data-limit-res="wood"'));
+    assert.ok(!out.includes('data-limit-res="wood"'));   // wood sits in the City Info group here, only the Resources group gets Low warning
+    assert.ok(out.includes('data-limit-res="wine"'));
     assert.ok(!out.includes('data-limit-building="z"'));
     assert.ok(out.includes('Low warning'));
 });

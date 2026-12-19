@@ -8,7 +8,7 @@ import { RESOURCES, reducerLevels, nextLevel, learnWorldDiscount, costFor } from
 import { icon } from '../../shared/icons.js';
 import { applyGroupOrder, moveGroup, sortColumnsByGroup } from './groupOrder.js';
 import { orderTableColumns, moveColumn } from './columnOrder.js';
-import { applyConfigMode } from './configMode.js';
+import { applyConfigMode, HIDE_OPTION } from './configMode.js';
 
 const RESOURCE_GROUPS = ['cityInfo', 'resources', 'military', 'mines'];
 const GROUP_TH_STYLE = 'background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;';
@@ -17,6 +17,20 @@ const groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_catego
 tnt.tableBuilder = {
     // Config mode per table (gear button in the City header), see configMode.js
     configMode: { resources: false, buildings: false },
+
+    // Hidden columns of a table as 'group:key'. In config mode the columns switched off by an Options setting are included (they are
+    // drawn, dimmed, so they can be switched on again).
+    hiddenColumnsFor(tableId, type) {
+        const list = ((tnt.settings.get('hiddenColumns') || {})[tableId] || []).slice();
+        if (type === 'resources' && this.configMode.resources) {
+            const real = this.realDisplaySettings();
+            Object.entries(HIDE_OPTION).forEach(([qk, opt]) => { if (!tnt.settings.get(opt, true) || (qk.startsWith('resources:') && !real.showResources)) list.push(qk); });
+        }
+        return list;
+    },
+
+    // The display settings the way the Options window has them; the Resources table in config mode shows every column.
+    realDisplaySettings() { return tnt.settings.getResourceDisplaySettings(); },
 
     buildTable(type) {
         let html = '';
@@ -31,7 +45,7 @@ tnt.tableBuilder = {
         return applyConfigMode(ordered, {
             tableId: id,
             config: !!this.configMode[type],
-            hidden: (tnt.settings.get('hiddenColumns') || {})[id] || [],
+            hidden: this.hiddenColumnsFor(id, type),
             maxOf: (b) => tnt.settings.getMaxedLvl(b),
             minOf: (r) => tnt.settings.getMinLimit(r),
             defaultMin: (r) => tnt.settings.defaultMinLimit(r)
@@ -44,6 +58,7 @@ tnt.tableBuilder = {
         const cities = tnt.data.storage.city || {};
         const sortedCityIds = tnt.dataCollector.sortCities();
         const settings = tnt.settings.getResourceDisplaySettings();
+        if (this.configMode.resources) for (const k of Object.keys(settings)) if (k.startsWith('show')) settings[k] = true;   // config mode draws every column
         const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
 
         // If no cities or no resources to display, return empty table
@@ -711,10 +726,16 @@ tnt.tableBuilder = {
         }).on('change.tntCfg', 'input.tnt_cfg_hide', function () {
             // hidden columns are stored per table; the checkbox column stays visible in config mode
             const tableId = $(this).closest('table').attr('id');
-            const all = tnt.settings.get('hiddenColumns') || {};
-            const list = (all[tableId] || []).filter(k => k !== this.getAttribute('data-hide-col'));
-            if (this.checked) list.push(this.getAttribute('data-hide-col'));
-            tnt.settings.set('hiddenColumns', { ...all, [tableId]: list });
+            const col = this.getAttribute('data-hide-col');
+            if (HIDE_OPTION[col]) {
+                // same setting as the Options window (it has no table, so a stored hide would never be shown)
+                tnt.settings.set(HIDE_OPTION[col], !this.checked);
+            } else {
+                const all = tnt.settings.get('hiddenColumns') || {};
+                const list = (all[tableId] || []).filter(k => k !== col);
+                if (this.checked) list.push(col);
+                tnt.settings.set('hiddenColumns', { ...all, [tableId]: list });
+            }
             tnt.dataCollector.show();
         });
 

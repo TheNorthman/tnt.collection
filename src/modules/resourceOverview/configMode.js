@@ -9,6 +9,14 @@ const ROW = /<tr\b[^>]*>[\s\S]*?<\/tr>/g;
 const CELL = /<(td|th)\b[^>]*>[\s\S]*?<\/\1>/g;
 const BG = '#fdf7dd';
 const INVIS = `border:1px solid ${BG};background-color:${BG};`;
+// Columns that already have a show/hide option in the Options window: the Hide column box and that option are the same setting.
+export const HIDE_OPTION = {
+    'cityInfo:population': 'cityShowResourcesPorpulation', 'cityInfo:citizens': 'cityShowResourcesCitizens', 'cityInfo:gold': 'cityShowResourcesGold',
+    'resources:wood': 'cityShowResourcesWoods', 'resources:wine': 'cityShowResourcesWine', 'resources:marble': 'cityShowResourcesMarble',
+    'resources:crystal': 'cityShowResourcesCrystal', 'resources:sulfur': 'cityShowResourcesSulfur',
+    'military:militaryUnits': 'cityShowMilitaryUnits', 'military:navy': 'cityShowNavy',
+    'mines:wood': 'cityShowMines', 'mines:luxury': 'cityShowMines'
+};
 const RESOURCES = ['wood', 'wine', 'marble', 'crystal', 'sulfur'];
 
 const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -18,16 +26,18 @@ const innerOf = (cell) => /<t[dh]\b[^>]*>([\s\S]*)<\/t[dh]>/.exec(cell)?.[1] ?? 
 const cfgCell = (orig, over, extra = '') => `<td class="tnt_config_cell" style="padding:4px;${INVIS}${extra}"><div class="tnt_cfg_rel"><span style="visibility:hidden">${innerOf(orig)}</span>${over ? `<div class="tnt_cfg_over">${over}</div>` : ''}</div></td>`;
 const textInput = (attr, value, title) => `<input type="text" class="tnt_cfg_input" ${attr} value="${esc(value)}" title="${esc(title)}">`;
 
+const qkGroup = (qk) => qk.split(':')[0];
+
 // The option lines of a table. cell(key) returns the cell for one column or null (blank).
 function optionLines(tableId, o) {
     const hide = {
         label: 'Hide column',
-        cell: (key) => (`<input type="checkbox" class="tnt_cfg_hide" data-hide-col="${esc(key)}"${o.hidden.includes(key) ? ' checked' : ''} title="Hide this column (it stays visible here so it can be shown again)">`)
+        cell: (key, qk) => (`<input type="checkbox" class="tnt_cfg_hide" data-hide-col="${esc(qk)}"${o.hidden.includes(qk) ? ' checked' : ''} title="Hide this column (it stays visible here so it can be shown again)${HIDE_OPTION[qk] ? '. Same setting as in the Options window.' : ''}">`)
     };
     const maxLevel = {
         label: 'Max level',
-        cell: (key) => {
-            const b = tableId === 'tnt_buildings_table' ? key : key === 'townHallHeader' ? 'townHall' : null;
+        cell: (key, qk) => {
+            const b = tableId === 'tnt_buildings_table' ? key : (key === 'townHallHeader' && qkGroup(qk) === 'cityInfo') ? 'townHall' : null;
             if (!b) return null;
             const v = o.maxOf(b);
             return textInput(`data-limit-building="${esc(b)}"`, v || '', 'Max level for the combined number shown in this column (empty = default)');
@@ -35,15 +45,15 @@ function optionLines(tableId, o) {
     };
     const low = {
         label: 'Low warning',
-        cell: (key) => RESOURCES.includes(key) ? textInput(`data-limit-res="${key}"`, o.minOf(key), `Red background when below this amount (empty = default ${o.defaultMin(key).toLocaleString()})`) : null
+        cell: (key, qk) => (qkGroup(qk) === 'resources' && RESOURCES.includes(key)) ? textInput(`data-limit-res="${key}"`, o.minOf(key), `Red background when below this amount (empty = default ${o.defaultMin(key).toLocaleString()})`) : null
     };
     return tableId === 'tnt_resources_table' ? [hide, maxLevel, low] : [hide, maxLevel];
 }
 
 // Build one option line from the column keys (index 0 of `keys` is the City column and has no key); orig = the cells of the
 // city row this line replaces.
-function optionRow(open, def, keys, orig) {
-    const cells = keys.map((k, i) => (i === 0 || !k ? null : def.cell(k)));
+function optionRow(open, def, keys, qkeys, orig) {
+    const cells = keys.map((k, i) => (i === 0 || !k ? null : def.cell(k, qkeys[i])));
     const first = cells.findIndex((c, i) => i > 0 && c);
     const labelCss = 'font-weight:bold;white-space:nowrap;';
     const label = (text, align) => `<span style="${labelCss}width:100%;text-align:${align};">${text}</span>`;
@@ -79,7 +89,10 @@ export function applyConfigMode(html, o) {
     if (cellsOf.some(c => c.length !== n && c !== cellsOf[0]) ) return html;   // unexpected shape (e.g. a colspan row): leave alone
     const keys = cellsOf[1].map((c, i) => (i === 0 ? null : columnKey(c)));
     const open = rows.map(r => /^<tr\b[^>]*>/.exec(r.html)[0]);
-    const hiddenIdx = new Set(keys.map((k, i) => (k && o.hidden.includes(k) ? i : -1)).filter(i => i > 0));
+    // column key qualified with its group (mine "wood" and resource "wood" are different columns)
+    const colGroup = [null, ...groupOfColumns(cellsOf[0]).map(gi => (/data-group="([^"]+)"/.exec(cellsOf[0][gi + 1]) || [])[1] || 'units')];
+    const qkeys = keys.map((k, i) => (k ? `${colGroup[i]}:${k}` : null));
+    const hiddenIdx = new Set(qkeys.map((k, i) => (k && o.hidden.includes(k) ? i : -1)).filter(i => i > 0));
 
     if (!o.config) {
         if (!hiddenIdx.size) return html;
@@ -117,7 +130,7 @@ export function applyConfigMode(html, o) {
         }
         const line = ri - 2;
         const tr = open[ri].replace('tnt_selected', 'tnt_cfg_sel');
-        if (line < lines.length) { out += optionRow(tr, lines[line], keys, cellsOf[ri]); return; }
+        if (line < lines.length) { out += optionRow(tr, lines[line], keys, qkeys, cellsOf[ri]); return; }
         out += tr + cellsOf[ri].map(c => cfgCell(c, '')).join('') + '</tr>';
     });
     return out + html.slice(pos);
