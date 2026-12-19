@@ -174,8 +174,14 @@ function keepToken(text) {
 }
 async function prepareTransport(srcId, dstId) {
     const token = currentToken();
-    const res = await fetch(viewUrl({ srcId, dstId, token }), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-    const rtext = await res.text();
+    // a route read that never answers must not leave the dialog waiting for ever
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    let rtext;
+    try {
+        const res = await fetch(viewUrl({ srcId, dstId, token }), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal });
+        rtext = await res.text();
+    } catch (e) { throw new Error(e && e.name === 'AbortError' ? 'the game did not answer in 12 seconds' : (e.message || 'request failed')); }
+    finally { clearTimeout(timer); }
     keepToken(rtext);
     const info = parseTransportView(rtext);
     if (!info) throw new Error('transport view not readable');

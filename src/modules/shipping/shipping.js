@@ -95,6 +95,7 @@ function noteShipsSent(info, S, F, r) {
     // the header numbers of the game ("233 (233)", "3 (12)") count down too
     try { const h = tnt.ikariam.do.header.setFreeShips({ ships: ledger.S, freighters: ledger.F }); tnt.core.debug?.log?.(`[TNT] shipping: header ship numbers set ${JSON.stringify(h)}`, 2); } catch (e) { /* the header keeps the game's number */ }
 }
+function ledgerOf(k) { return Date.now() - ledger.at < LEDGER_MS && ledger[k] !== null ? ledger[k] : undefined; }
 function applyLedger(info) {
     if (!info) return info;
     if (Date.now() - ledger.at >= LEDGER_MS) { ledger.at = 0; return info; }
@@ -169,8 +170,14 @@ const bar = (s, c, after, cls, reserve) => {
 
 
 const isFr = (D) => D.F > 0;
-const freeS = (D) => (D.info && Number.isFinite(D.info.freeShips) ? D.info.freeShips : (tnt.ikariam.get.military.transporters()?.free ?? 0));
-const freeF = (D) => D.info?.freeFreighters ?? 0;
+// Free ships per type. Merchant ships and freighters are two separate pools for the whole account; the game's header ("0 (216)", "1 (13)")
+// is updated by every reply, the route read is the figure for this very order. Both are read and the LOWER one counts (a stale number is
+// always the higher one), then the ledger of our own orders caps it. Unknown counts as 0, never as "some".
+const lowest = (...v) => { const n = v.filter(Number.isFinite); return n.length ? Math.max(0, Math.min(...n)) : 0; };
+const headerShips = () => tnt.ikariam.get.military.transporters();
+const freeS = (D) => lowest(D.info?.freeShips, headerShips()?.free, ledgerOf('S'));
+const freeF = (D) => lowest(D.info?.freeFreighters, headerShips()?.freeFreighters, ledgerOf('F'));
+const hasFreighters = (D) => freeF(D) > 0 || (D.info?.freeFreighters ?? 0) > 0 || (headerShips()?.maxFreighters ?? 0) > 0;
 const capS = (D) => D.info?.shipCapacity || 500;
 const capF = (D) => D.info?.freighterCapacity || 50000;
 const loadSeconds = (D, total) => loadingSeconds(total, D.info?.loadingSpeed);
@@ -182,10 +189,10 @@ function openDialog(res, srcId, dstId) {
     const src = townFacts(srcId, res), dst = townFacts(dstId, res);
     if (!src || !dst) { toast('TNT: no data for these towns yet. Visit them once so the table has numbers.'); return; }
     css(); closeDialog();
-    const D = { res, srcId, dstId, src, dst, info: null, infoError: null, S: 1, F: 0, goods: {}, keep: 5000, busy: false, facts: {} };
+    const D = { res, srcId, dstId, src, dst, info: null, infoError: null, S: 0, F: 0, goods: {}, keep: 5000, busy: false, facts: {} };
     GOODS.forEach(k => { const a = k === res ? src : townFacts(srcId, k), b = k === res ? dst : townFacts(dstId, k); if (a && b) { D.facts[k] = { src: a, dst: b }; D.goods[k] = 0; } });
-    D.goods[res] = Math.min(500, canLeave(D, res));
     state.dlg = D;
+    firstLook(D, false);
     const ov = document.createElement('div');
     ov.id = 'tntShipOv'; D.ov = ov;
     document.body.appendChild(ov);
@@ -204,22 +211,27 @@ function closeDialog() {
 }
 async function loadRoute(D) {
     D.info = null; D.infoError = null; update(D);
-    try { D.info = applyLedger(await tnt.ikariam.do.transport.prepare(D.srcId, D.dstId)); }
-    catch (e) { D.infoError = e.message || 'route could not be read'; }
-    if (D.info && D.info.freeFreighters > 0) tnt.core.debug?.log?.(`[TNT] shipping: freighter inputs of the transport form: ${JSON.stringify(D.info.freighterInputs)}`, 2);
-    if (state.dlg !== D) return;
-    if (D.info) {
-        const fix = (v, max) => Math.min(Math.max(0, v), max);
-        D.S = fix(D.S, freeS(D)); D.F = fix(D.F, freeF(D));
-        // first look: one ship, full of the main good
-        if (!D.touched) {
-            const can = canLeave(D, D.res), p = fleetFor(D, can, 'down');
-            D.S = p.S; D.F = p.F;
-            if (!D.S && !D.F && can > 0) D.S = Math.min(1, freeS(D));
-            D.goods[D.res] = Math.min(can, D.S * capS(D) + D.F * capF(D));
-        }
+    for (let tries = 0; tries < 2 && !D.info; tries++) {
+        try { D.info = applyLedger(await tnt.ikariam.do.transport.prepare(D.srcId, D.dstId)); D.infoError = null; }
+        catch (e) { D.infoError = e.message || 'route could not be read'; }
+        if (state.dlg !== D) return;
     }
-    drawFleet(D); drawGoods(D); update(D);
+    if (D.info && D.info.freeFreighters > 0) tnt.core.debug?.log?.(`[TNT] shipping: freighter inputs of the transport form: ${JSON.stringify(D.info.freighterInputs)}`, 2);
+    firstLook(D);
+}
+// Ships and the main good before the person has touched anything: freighters if one is free, else merchant ships; every count is clamped to
+// what is free NOW (header + route + ledger). Runs when the dialog opens (header numbers only, so no ship the game does not have is ever
+// shown) and again when the route has been read.
+function firstLook(D, draw = true) {
+    const fix = (v, max) => Math.min(Math.max(0, v), max);
+    D.S = fix(D.S, freeS(D)); D.F = fix(D.F, freeF(D));
+    if (!D.touched) {
+        const can = canLeave(D, D.res), p = fleetFor(D, can, 'down');
+        D.S = p.S; D.F = p.F;
+        if (!D.S && !D.F && can > 0) D.S = Math.min(1, freeS(D));
+        D.goods[D.res] = Math.min(can, D.S * capS(D) + D.F * capF(D));
+    }
+    if (draw) { drawFleet(D); drawGoods(D); update(D); }
 }
 
 function render(D) {
@@ -244,8 +256,8 @@ function render(D) {
 const val = (n) => (n ? String(n) : '');
 function drawFleet(D) {
     const rows = [['S', 'Merchant ships', freeS(D), capS(D)]];
-    if (D.info && D.info.freeFreighters > 0) rows.push(['F', 'Freighters', freeF(D), capF(D)]);
-    D.ov.querySelector('#tsFleet').innerHTML = rows.map(([k, lab, free, cap]) => `<span>${lab}</span><input type="range" data-fl="${k}" min="0" max="${Math.max(1, free)}" value="${D[k]}"><input type="number" min="0" data-fn="${k}" value="${val(D[k])}" placeholder="0" style="width:64px"><span class="small m" id="tsFl_${k}">${free} free · ${fmt(cap)} each</span>`).join('');
+    if (hasFreighters(D)) rows.push(['F', 'Freighters', freeF(D), capF(D)]);
+    D.ov.querySelector('#tsFleet').innerHTML = rows.map(([k, lab, free, cap]) => `<span>${lab}</span><input type="range" data-fl="${k}" min="0" max="${Math.max(1, free)}" value="${D[k]}" ${free > 0 ? '' : 'disabled'}><input type="number" min="0" data-fn="${k}" value="${val(D[k])}" placeholder="0" style="width:64px"><span class="small m" id="tsFl_${k}">${free} free · ${fmt(cap)} each</span>`).join('');
 }
 function drawGoods(D) {
     const pf = prefs(), r = pf.reserves;

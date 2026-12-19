@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.21
+// @version      3.2.0-dev.22
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13,8 +13,8 @@
 // @grant        GM_setValue
 // @grant        GM_log
 // @grant        GM_xmlhttpRequest
-// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
-// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
+// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
+// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
 // @homepageURL  https://github.com/TheNorthman/tnt.collection
 // @supportURL   https://github.com/TheNorthman/tnt.collection/issues
 // ==/UserScript==
@@ -2102,7 +2102,7 @@
           return withMeta(id, "military", (c) => c.military);
         }, transporters: () => {
           const t = observer2.snapshot().transporters;
-          return t ? freeze({ free: t.free, max: t.max, observedAt: observer2.snapshot().observedAt.transporters }) : null;
+          return t ? freeze({ free: t.free, max: t.max, freeFreighters: t.freeFreighters, maxFreighters: t.maxFreighters, observedAt: observer2.snapshot().observedAt.transporters }) : null;
         } }
       }
     };
@@ -2692,8 +2692,16 @@
   }
   async function prepareTransport(srcId, dstId) {
     const token = currentToken();
-    const res = await fetch(viewUrl({ srcId, dstId, token }), { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" } });
-    const rtext = await res.text();
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12e3);
+    let rtext;
+    try {
+      const res = await fetch(viewUrl({ srcId, dstId, token }), { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" }, signal: ctl.signal });
+      rtext = await res.text();
+    } catch (e) {
+      throw new Error(e && e.name === "AbortError" ? "the game did not answer in 12 seconds" : e.message || "request failed");
+    } finally {
+      clearTimeout(timer);
+    }
     keepToken(rtext);
     const info = parseTransportView(rtext);
     if (!info) throw new Error("transport view not readable");
@@ -5190,6 +5198,9 @@
     } catch (e) {
     }
   }
+  function ledgerOf(k) {
+    return Date.now() - ledger.at < LEDGER_MS && ledger[k] !== null ? ledger[k] : void 0;
+  }
   function applyLedger(info) {
     if (!info) return info;
     if (Date.now() - ledger.at >= LEDGER_MS) {
@@ -5276,8 +5287,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const p = (v) => Math.max(0, Math.min(100, c > 0 ? v / c * 100 : 0));
     return `<div class="pb ${cls || ""}"><span class="f" style="width:${p(Math.min(s, after))}%"></span>${after > s ? `<span class="g" style="left:${p(s)}%;width:${p(after) - p(s)}%"></span>` : ""}${reserve ? `<span class="r" style="left:${p(reserve)}%" title="reserve"></span>` : ""}<em><span>${fmt2(after)}</span><span>${c > 0 ? (after / c * 100).toFixed(0) : 0} %</span></em></div>`;
   };
-  var freeS = (D) => D.info && Number.isFinite(D.info.freeShips) ? D.info.freeShips : tnt.ikariam.get.military.transporters()?.free ?? 0;
-  var freeF = (D) => D.info?.freeFreighters ?? 0;
+  var lowest = (...v) => {
+    const n = v.filter(Number.isFinite);
+    return n.length ? Math.max(0, Math.min(...n)) : 0;
+  };
+  var headerShips = () => tnt.ikariam.get.military.transporters();
+  var freeS = (D) => lowest(D.info?.freeShips, headerShips()?.free, ledgerOf("S"));
+  var freeF = (D) => lowest(D.info?.freeFreighters, headerShips()?.freeFreighters, ledgerOf("F"));
+  var hasFreighters = (D) => freeF(D) > 0 || (D.info?.freeFreighters ?? 0) > 0 || (headerShips()?.maxFreighters ?? 0) > 0;
   var capS = (D) => D.info?.shipCapacity || 500;
   var capF = (D) => D.info?.freighterCapacity || 5e4;
   var loadSeconds = (D, total) => loadingSeconds(total, D.info?.loadingSpeed);
@@ -5292,7 +5309,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     }
     css();
     closeDialog();
-    const D = { res, srcId, dstId, src, dst, info: null, infoError: null, S: 1, F: 0, goods: {}, keep: 5e3, busy: false, facts: {} };
+    const D = { res, srcId, dstId, src, dst, info: null, infoError: null, S: 0, F: 0, goods: {}, keep: 5e3, busy: false, facts: {} };
     GOODS.forEach((k) => {
       const a = k === res ? src : townFacts(srcId, k), b = k === res ? dst : townFacts(dstId, k);
       if (a && b) {
@@ -5300,8 +5317,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         D.goods[k] = 0;
       }
     });
-    D.goods[res] = Math.min(500, canLeave(D, res));
     state.dlg = D;
+    firstLook(D, false);
     const ov = document.createElement("div");
     ov.id = "tntShipOv";
     D.ov = ov;
@@ -5327,28 +5344,34 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     D.info = null;
     D.infoError = null;
     update(D);
-    try {
-      D.info = applyLedger(await tnt.ikariam.do.transport.prepare(D.srcId, D.dstId));
-    } catch (e) {
-      D.infoError = e.message || "route could not be read";
+    for (let tries = 0; tries < 2 && !D.info; tries++) {
+      try {
+        D.info = applyLedger(await tnt.ikariam.do.transport.prepare(D.srcId, D.dstId));
+        D.infoError = null;
+      } catch (e) {
+        D.infoError = e.message || "route could not be read";
+      }
+      if (state.dlg !== D) return;
     }
     if (D.info && D.info.freeFreighters > 0) tnt.core.debug?.log?.(`[TNT] shipping: freighter inputs of the transport form: ${JSON.stringify(D.info.freighterInputs)}`, 2);
-    if (state.dlg !== D) return;
-    if (D.info) {
-      const fix = (v, max) => Math.min(Math.max(0, v), max);
-      D.S = fix(D.S, freeS(D));
-      D.F = fix(D.F, freeF(D));
-      if (!D.touched) {
-        const can = canLeave(D, D.res), p = fleetFor(D, can, "down");
-        D.S = p.S;
-        D.F = p.F;
-        if (!D.S && !D.F && can > 0) D.S = Math.min(1, freeS(D));
-        D.goods[D.res] = Math.min(can, D.S * capS(D) + D.F * capF(D));
-      }
+    firstLook(D);
+  }
+  function firstLook(D, draw = true) {
+    const fix = (v, max) => Math.min(Math.max(0, v), max);
+    D.S = fix(D.S, freeS(D));
+    D.F = fix(D.F, freeF(D));
+    if (!D.touched) {
+      const can = canLeave(D, D.res), p = fleetFor(D, can, "down");
+      D.S = p.S;
+      D.F = p.F;
+      if (!D.S && !D.F && can > 0) D.S = Math.min(1, freeS(D));
+      D.goods[D.res] = Math.min(can, D.S * capS(D) + D.F * capF(D));
     }
-    drawFleet(D);
-    drawGoods(D);
-    update(D);
+    if (draw) {
+      drawFleet(D);
+      drawGoods(D);
+      update(D);
+    }
   }
   function render(D) {
     const dry = isDryRun();
@@ -5376,8 +5399,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   var val = (n) => n ? String(n) : "";
   function drawFleet(D) {
     const rows = [["S", "Merchant ships", freeS(D), capS(D)]];
-    if (D.info && D.info.freeFreighters > 0) rows.push(["F", "Freighters", freeF(D), capF(D)]);
-    D.ov.querySelector("#tsFleet").innerHTML = rows.map(([k, lab, free, cap]) => `<span>${lab}</span><input type="range" data-fl="${k}" min="0" max="${Math.max(1, free)}" value="${D[k]}"><input type="number" min="0" data-fn="${k}" value="${val(D[k])}" placeholder="0" style="width:64px"><span class="small m" id="tsFl_${k}">${free} free \xB7 ${fmt2(cap)} each</span>`).join("");
+    if (hasFreighters(D)) rows.push(["F", "Freighters", freeF(D), capF(D)]);
+    D.ov.querySelector("#tsFleet").innerHTML = rows.map(([k, lab, free, cap]) => `<span>${lab}</span><input type="range" data-fl="${k}" min="0" max="${Math.max(1, free)}" value="${D[k]}" ${free > 0 ? "" : "disabled"}><input type="number" min="0" data-fn="${k}" value="${val(D[k])}" placeholder="0" style="width:64px"><span class="small m" id="tsFl_${k}">${free} free \xB7 ${fmt2(cap)} each</span>`).join("");
   }
   function drawGoods(D) {
     const pf = prefs(), r = pf.reserves;
