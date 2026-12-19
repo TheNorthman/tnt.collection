@@ -38,7 +38,7 @@ export function parseFleetView(html) {
         const from = cityOf(chunk, 'source'), target = cityOf(chunk, 'target');
         if (!from || !target) continue;
         const owner = /<td class="target">[\s\S]*?receiverId=(\d+)[^>]*>\(([^)]*)\)/.exec(chunk);
-        const etaId = (/<span id="(eta\d+)">/.exec(chunk) || [])[1];
+        const etaId = (/\bid\s*=\s*["'](eta\d+)["']/.exec(chunk) || [])[1];
         const returning = /<td class="returning">/.test(chunk);
         const cargo = {}, seen = new Set(); let unknownGoods = 0;
         const payload = /<div class="payload">([\s\S]*?)<\/div>/.exec(chunk);
@@ -54,8 +54,9 @@ export function parseFleetView(html) {
             returning, loading: /\(loading\)/i.test(chunk) || /loading/i.test(mission ? mission[2] : ''),
             ships: { transport: ships.transport || 0, premium: ships.premium || 0, freighter: ships.freighter || 0 },
             from, to: returning ? from : target, other: returning ? target : from, owner: owner ? decode(owner[2]) : null,
-            endsIn: etaId in countdowns ? countdowns[etaId] : textSeconds((new RegExp(`<span id="${etaId}">([^<]*)</span>`).exec(chunk) || [])[1]), cargo, unknownGoods
+            endsIn: etaId in countdowns ? countdowns[etaId] : textSeconds((new RegExp(`id\\s*=\\s*["']${etaId}["'][^>]*>([^<]*)<`).exec(chunk) || [])[1]), cargo, unknownGoods
         });
+        if (fleets[fleets.length - 1].endsIn === null) { const i = chunk.indexOf('eta'); fleets[fleets.length - 1].etaRaw = JSON.stringify(chunk.slice(Math.max(0, i - 60), i + 240)); }   // diagnostics for the dev report: the markup around the arrival cell
     }
     return { fleets };
 }

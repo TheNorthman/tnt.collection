@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.44
+// @version      3.2.0-dev.45
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1499,7 +1499,7 @@
       const from = cityOf(chunk, "source"), target = cityOf(chunk, "target");
       if (!from || !target) continue;
       const owner = /<td class="target">[\s\S]*?receiverId=(\d+)[^>]*>\(([^)]*)\)/.exec(chunk);
-      const etaId = (/<span id="(eta\d+)">/.exec(chunk) || [])[1];
+      const etaId = (/\bid\s*=\s*["'](eta\d+)["']/.exec(chunk) || [])[1];
       const returning = /<td class="returning">/.test(chunk);
       const cargo = {}, seen = /* @__PURE__ */ new Set();
       let unknownGoods = 0;
@@ -1522,10 +1522,14 @@
         to: returning ? from : target,
         other: returning ? target : from,
         owner: owner ? decode(owner[2]) : null,
-        endsIn: etaId in countdowns ? countdowns[etaId] : textSeconds((new RegExp(`<span id="${etaId}">([^<]*)</span>`).exec(chunk) || [])[1]),
+        endsIn: etaId in countdowns ? countdowns[etaId] : textSeconds((new RegExp(`id\\s*=\\s*["']${etaId}["'][^>]*>([^<]*)<`).exec(chunk) || [])[1]),
         cargo,
         unknownGoods
       });
+      if (fleets[fleets.length - 1].endsIn === null) {
+        const i = chunk.indexOf("eta");
+        fleets[fleets.length - 1].etaRaw = JSON.stringify(chunk.slice(Math.max(0, i - 60), i + 240));
+      }
     }
     return { fleets };
   }

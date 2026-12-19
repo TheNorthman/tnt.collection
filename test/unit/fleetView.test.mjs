@@ -48,3 +48,8 @@ test('countdown call is read whatever the spacing', () => {
     const h = html.replace(/getCountdown\(\{ enddate: '1797700215', currentdate: '1797699983', el: "eta1" \}\)/, 'getCountdown(\n{ el:"eta1",\n currentdate:"1797699983", enddate:"1797700215"})');
     assert.equal(parseFleetView(h).fleets[0].endsIn, 232);
 });
+
+test('arrival span is found whatever the markup spacing', () => {
+    const h = html.replace('<span id="eta1">3m 52s</span>', '<span\n\tclass="x"  id = "eta1" >3m 52s</span>').replace(/getCountdown[^;]*;/g, '');
+    assert.equal(parseFleetView(h).fleets[0].endsIn, 232);
+});
