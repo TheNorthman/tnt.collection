@@ -34,6 +34,22 @@ export function bar({ pct, label = '', right = '', kind = 'ok', thin = false }) 
     return `<div style="position:relative;height:${thin ? 7 : 15}px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;"><span style="position:absolute;left:0;top:0;bottom:0;width:${p}%;background:${fill};"></span>${text}</div>`;
 }
 
+// Zone bar: the scale is split into coloured zones (zones = [{ to, color }] with `to` as a share 0..100 of the scale, ascending); the part up to `pct`
+// is drawn in full colour, the rest of each zone stays pale, so every zone is visible whatever the value (wine runway: red, orange, green).
+export function zoneBar({ pct, zones, label = '', right = '' }) {
+    const p = Math.max(0, Math.min(100, Number.isFinite(pct) ? pct : 0));
+    let from = 0;
+    const parts = zones.map(z => {
+        const w = z.to - from, filled = Math.max(0, Math.min(w, p - from));
+        const html = `<span style="position:absolute;left:${from}%;width:${w}%;top:0;bottom:0;background:${z.color};opacity:.28;"></span><span style="position:absolute;left:${from}%;width:${filled}%;top:0;bottom:0;background:${z.color};"></span>`;
+        from = z.to;
+        return html;
+    }).join('');
+    const marker = `<span style="position:absolute;left:${p}%;top:0;bottom:0;width:2px;margin-left:-1px;background:#000;opacity:.7;"></span>`;
+    const text = `<span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 5px;font-size:10.5px;font-weight:bold;line-height:14px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">${label}</span><span style="float:right;">${right}</span></span>`;
+    return `<div style="position:relative;height:15px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;">${parts}${marker}${text}</div>`;
+}
+
 // Segmented bar: segs = [{ n, color }] drawn left to right, each as a share of the sum; label/right as in bar().
 export function segBar({ segs, label = '', right = '' }) {
     const total = segs.reduce((a, g) => a + (g.n > 0 ? g.n : 0), 0) || 1;

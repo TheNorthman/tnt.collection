@@ -11,7 +11,7 @@ import { researchPlan } from '../../shared/researchPlan.js';
 import { TNT_UNIT_STATS } from '../../ikariam/static/unitStats.js';
 import { icon, cityLabel } from '../../shared/icons.js';
 import { TNT_BUILDING_INFO } from '../../shared/buildingInfo.js';
-import { tip, chip, bar, segBar, fmt, TIP_COLORS } from '../../shared/tipFormat.js';
+import { tip, chip, bar, zoneBar, segBar, fmt, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, resourceFacts } from '../../shared/resourceInfo.js';
 import { warehouseSafe, wineOutlook } from '../../shared/cityFacts.js';
 import { incomingTo, cargoTotals } from '../../shared/incoming.js';
@@ -399,8 +399,7 @@ Object.assign(tnt.tooltip, {
             if (w && w.net < 0 && w.hoursLeft !== null) {
                 // runway bar: full at 14 days; red under 1 day, orange 1 to 7 days, green over 7 days (Ronny, 2026-12-19)
                 const days = w.hoursLeft / 24;
-                const kind = days < 1 ? 'bad' : days <= 7 ? 'warn' : 'ok';
-                lowerBars.unshift(bar({ pct: days / 14 * 100, kind, label: `${icon('time', 'runs out in')} ~${formatDuration(w.hoursLeft * 3600)}`, right: `-${fmt(Math.round(-w.net))} /h` }));
+                lowerBars.unshift(zoneBar({ pct: days / 14 * 100, zones: [{ to: 100 / 14, color: '#ea6b62' }, { to: 50, color: '#f2a23c' }, { to: 100, color: '#7cc47c' }], label: `${icon('time', 'runs out in')} ~${formatDuration(w.hoursLeft * 3600)}`, right: `-${fmt(Math.round(-w.net))} /h` }));
                 const short = Math.ceil(-w.net * 24 - w.stock);
                 if (short > 0) chipLines.push([chip({ label: 'short for 24h', value: fmt(short), kind: 'bad' })]);
             }
