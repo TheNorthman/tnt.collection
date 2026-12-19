@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.9
+// @version      3.2.0-dev.11
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13,8 +13,8 @@
 // @grant        GM_setValue
 // @grant        GM_log
 // @grant        GM_xmlhttpRequest
-// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
-// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
+// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
+// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
 // @homepageURL  https://github.com/TheNorthman/tnt.collection
 // @supportURL   https://github.com/TheNorthman/tnt.collection/issues
 // ==/UserScript==
@@ -5099,6 +5099,37 @@
     } catch (e) {
     }
   }
+  var ledger = { S: null, F: null, at: 0 };
+  var LEDGER_MS = 5 * 60 * 1e3;
+  function noteShipsSent(info, S, F, r) {
+    if (!info || !r || !r.ok || r.dryRun) return;
+    const fresh = Date.now() - ledger.at < LEDGER_MS;
+    const baseS = fresh && ledger.S !== null ? Math.min(ledger.S, info.freeShips ?? Infinity) : info.freeShips ?? null;
+    const baseF = fresh && ledger.F !== null ? Math.min(ledger.F, info.freeFreighters ?? Infinity) : info.freeFreighters ?? null;
+    ledger.S = baseS === null ? null : Math.max(0, baseS - (S || 0));
+    ledger.F = baseF === null ? null : Math.max(0, baseF - (F || 0));
+    ledger.at = Date.now();
+  }
+  function applyLedger(info) {
+    if (!info) return info;
+    if (Date.now() - ledger.at >= LEDGER_MS) {
+      ledger.at = 0;
+      return info;
+    }
+    let caught = true;
+    if (ledger.S !== null && Number.isFinite(info.freeShips)) {
+      if (info.freeShips > ledger.S) {
+        info.freeShips = ledger.S;
+        caught = false;
+      }
+    }
+    if (ledger.F !== null && info.freeFreighters > ledger.F) {
+      info.freeFreighters = ledger.F;
+      caught = false;
+    }
+    if (caught) ledger.at = 0;
+    return info;
+  }
   function css() {
     if (document.getElementById("tntShipCss")) return;
     const s = document.createElement("style");
@@ -5216,7 +5247,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     D.infoError = null;
     update(D);
     try {
-      D.info = await tnt.ikariam.do.transport.prepare(D.srcId, D.dstId);
+      D.info = applyLedger(await tnt.ikariam.do.transport.prepare(D.srcId, D.dstId));
     } catch (e) {
       D.infoError = e.message || "route could not be read";
     }
@@ -5452,6 +5483,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const cargo = Object.fromEntries(c.items.filter((i) => i.amount > 0).map((i) => [i.key, i.amount]));
     const r = await tnt.ikariam.do.transport.send({ srcId: D.srcId, dstId: D.dstId, cargo, ships: D.S, freighters: D.info.hasFreighterInput ? D.F : void 0, fields: D.info.fields, dryRun: dry });
     D.busy = false;
+    noteShipsSent(D.info, D.S, D.F, r);
     bookSent(r, D.srcId, cargo);
     if (!r.ok) {
       toast2(`TNT: not sent. ${r.text}`);
@@ -5492,7 +5524,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     if (!src || !dst) return false;
     let info;
     try {
-      info = await tnt.ikariam.do.transport.prepare(srcId, dstId);
+      info = applyLedger(await tnt.ikariam.do.transport.prepare(srcId, dstId));
     } catch (e) {
       toast2("TNT: the route could not be read.");
       return true;
@@ -5509,6 +5541,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     }
     const dry = isDryRun();
     const r = await tnt.ikariam.do.transport.send({ srcId, dstId, cargo: { [res]: p.goods }, ships: p.n, fields: info.fields, dryRun: dry });
+    noteShipsSent(info, p.n, 0, r);
     bookSent(r, srcId, { [res]: p.goods });
     toast2(r.ok ? `${dry ? "TNT dry run: would send" : "Sent"} ${p.n} ship${p.n > 1 ? "s" : ""} (${fmt2(p.goods)} ${RES_NAME[res].toLowerCase()}) ${src.name} \u2192 ${dst.name}.${dry ? " Nothing was sent." : ""}` : `TNT: not sent. ${r.text}`);
     return true;
