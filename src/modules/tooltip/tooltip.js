@@ -145,18 +145,22 @@ tnt.tooltip = {
         else if (!f.produced) { /* no text: the producer towns are listed lower in the tooltip */ }
         else {
             top.push(chip({ label: 'prod', value: `+${fmt(f.perHour)}`, unit: '/h' }), chip({ label: '24h', value: fmt(f.per24h) }));
-            if (f.secondsToFull !== null) lines[0].push(f.secondsToFull <= 0 ? chip({ label: 'storage', value: 'full', kind: 'bad' }) : chip({ label: icon('time', 'full in'), value: `~${formatDuration(f.secondsToFull)}`, kind: 'est' }));
+            if (f.secondsToFull !== null && f.secondsToFull < 14 * 86400) lines[0].push(f.secondsToFull <= 0 ? chip({ label: 'storage', value: 'full', kind: 'bad' }) : chip({ label: icon('time', 'full in'), value: `~${formatDuration(f.secondsToFull)}`, kind: 'est' }));
         }
         if (f.wineSpending && !(key === 'wine' && cityId && wineOutlook(city)?.coverHours != null)) lines[0].push(chip({ label: 'wine used', value: `-${fmt(f.wineSpending)}`, unit: '/h', kind: 'bad' }));
-        // an estimate that differs from the stock under the cursor is worth a chip
-        if (f.estimate !== null && f.seenAgo > 120) lines[0].push(chip({ label: 'now', value: `~${fmt(Math.round(f.estimate))}`, kind: 'est' }));
+        // an estimate that differs from the stock under the cursor gets a bar: green = last known, orange = extra since then (red = used since then)
+        let nowBar = '';
+        if (f.estimate !== null && f.stock !== null && f.seenAgo > 120) {
+            const known = f.stock, est = Math.round(f.estimate), up = est >= known;
+            nowBar = segBar({ segs: [{ n: Math.min(known, est), color: '#7cc47c', title: `last known ${fmt(known)}` }, { n: Math.abs(est - known), color: up ? '#f2a23c' : '#ea6b62', title: up ? `made since: +${fmt(est - known)}` : `used since: ${fmt(est - known)}` }], label: 'Known / now (est.)', right: `${fmt(known)} / ~${fmt(est)}` });
+        }
         const ex = tnt.tooltip.resourceExtras(city, key, f, cityId);
         return tip({
             title: `${resName} · ${cityName}`,
             tag: f.stock !== null && pct === null ? fmt(f.stock) : '',
             topLines: [top],
             bar: pct !== null ? { pct: Math.max(pct, 0), kind: storageKind(pct), label: `Warehouse ${pct}% full`, right: `${fmt(f.stock)} / ${fmt(f.capacity)}` } : null,
-            lowerBars: ex.lowerBars,
+            lowerBars: [...ex.lowerBars, nowBar].filter(Boolean),
             chipLines: [...lines, ...ex.chipLines],
             footer: f.seenAgo !== null ? `seen ${formatDuration(f.seenAgo)} ago` : ''
         });
