@@ -6,7 +6,7 @@
 // One difference on purpose: handlers run after the whole reply has been processed, not in the middle of it.
 // Presentation DOM is allowed here (rule 7.x); game state is read through tnt.ikariam.get only.
 import { parseWorkshop } from '../../shared/workshop.js';
-import { toMovements, incomingTo } from '../../shared/incoming.js';
+import { toMovements, incomingTo, MOVEMENTS_VERSION } from '../../shared/incoming.js';
 import { parseResearchFlags } from '../../shared/unitAvailability.js';
 import { tnt } from '../../core/tnt.js';
 
@@ -197,7 +197,7 @@ export const viewTweaksModule = {
         // keep the list fresh without the player opening the Trade Fleet: at most every 4 minutes, after a city refresh, when the option is on
         let fleetBusy = false;
         const refreshFleet = () => {
-            const seen = tnt.data?.storage?.movements?.seenAt || 0;
+            const mvs = tnt.data?.storage?.movements, seen = mvs && mvs.v === MOVEMENTS_VERSION ? mvs.seenAt || 0 : 0;
             if (!tnt.ikariam?.do?.fleet || fleetBusy || Date.now() - seen < 4 * 60 * 1000 || tnt.settings.get('fleetAutoRefresh', true) === false) return;
             fleetBusy = true;
             Promise.resolve(tnt.ikariam.do.fleet.refresh()).catch(() => false).finally(() => { fleetBusy = false; });

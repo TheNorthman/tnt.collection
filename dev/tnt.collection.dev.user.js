@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.43
+// @version      3.2.0-dev.44
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3276,9 +3276,10 @@
   }
 
   // src/shared/incoming.js
+  var MOVEMENTS_VERSION = 2;
   var MOVEMENT_MAX_AGE = 6 * 3600 * 1e3;
   function incomingTo(movements, cityId, now = Date.now(), key = null) {
-    if (!movements || !Array.isArray(movements.fleets)) return [];
+    if (!movements || movements.v !== MOVEMENTS_VERSION || !Array.isArray(movements.fleets)) return [];
     return movements.fleets.filter((f) => Number(f.to?.id) === Number(cityId) && Number.isFinite(f.arriveAt) && f.arriveAt > now && Object.values(f.cargo || {}).some((n) => n > 0) && (!key || f.cargo[key] > 0)).sort((a, b) => a.arriveAt - b.arriveAt);
   }
   function cargoTotals(fleets) {
@@ -3289,7 +3290,7 @@
     return t;
   }
   function toMovements(parsed, now = Date.now()) {
-    return { seenAt: now, fleets: parsed.fleets.map(({ endsIn, ...f }) => ({ ...f, arriveAt: Number.isFinite(endsIn) ? now + endsIn * 1e3 : null })) };
+    return { v: MOVEMENTS_VERSION, seenAt: now, fleets: parsed.fleets.map(({ endsIn, ...f }) => ({ ...f, arriveAt: Number.isFinite(endsIn) ? now + endsIn * 1e3 : null })) };
   }
 
   // src/shared/unitAvailability.js
@@ -3530,7 +3531,7 @@
       });
       let fleetBusy = false;
       const refreshFleet2 = () => {
-        const seen = tnt.data?.storage?.movements?.seenAt || 0;
+        const mvs = tnt.data?.storage?.movements, seen = mvs && mvs.v === MOVEMENTS_VERSION ? mvs.seenAt || 0 : 0;
         if (!tnt.ikariam?.do?.fleet || fleetBusy || Date.now() - seen < 4 * 60 * 1e3 || tnt.settings.get("fleetAutoRefresh", true) === false) return;
         fleetBusy = true;
         Promise.resolve(tnt.ikariam.do.fleet.refresh()).catch(() => false).finally(() => {
