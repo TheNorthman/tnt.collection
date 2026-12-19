@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.41
+// @version      3.2.0-dev.42
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1893,14 +1893,14 @@
       if (advisors) emit("advisors.seen", advisors);
       if (found.navyHtml) {
         const fleet2 = parseFleetView(found.navyHtml);
-        if (fleet2) emit("fleet.seen", fleet2);
+        if (fleet2) emit("fleet.seen", { ...fleet2, source: "view" });
       }
       if (found.discount && found.discount.length >= 2) emit("finances.seen", { army: found.discount[0], fleet: found.discount[1] });
       applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === "townHall" ? parseTownHall(found.template, found.thHtml) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
     }
     function observeFleet(html) {
       const fleet2 = parseFleetView(html);
-      if (fleet2) emit("fleet.seen", fleet2);
+      if (fleet2) emit("fleet.seen", { ...fleet2, source: "refresh" });
       return !!fleet2;
     }
     function observeMineScreen(kind, html, template2, background) {
@@ -3506,7 +3506,16 @@
       ctx.bus.on("ikariam:fleet.seen", (e) => guard("fleet", () => {
         tnt.data.storage.movements = toMovements(e.payload);
         tnt.core.storage.save();
+        tnt.debug?.report?.("movements: last fleet.seen", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), source: e.payload.source, fleets: e.payload.fleets.length, first: e.payload.fleets[0] || null });
       }));
+      tnt.debug?.probe?.("movements: stored and per own town", () => {
+        const mv = tnt.data.storage.movements, now = Date.now();
+        return {
+          seenAgoSec: mv ? Math.round((now - mv.seenAt) / 1e3) : null,
+          fleets: (mv?.fleets || []).map((f) => ({ to: f.to?.id, other: f.other?.name, returning: f.returning, inSec: Math.round((f.arriveAt - now) / 1e3), cargo: f.cargo })),
+          incoming: Object.keys(tnt.data.storage.city || {}).map((id) => [id, incomingTo(mv, id, now).length]).filter((x) => x[1])
+        };
+      });
       let fleetBusy = false;
       const refreshFleet2 = () => {
         const seen = tnt.data?.storage?.movements?.seenAt || 0;

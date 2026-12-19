@@ -134,13 +134,13 @@ export function createObserver({ bus, now = () => Date.now() }) {
         if (research) emit('research.seen', research);
         const advisors = parseAdvisors(headerRaw?.advisors);   // header buttons of the four advisors, alert state
         if (advisors) emit('advisors.seen', advisors);
-        if (found.navyHtml) { const fleet = parseFleetView(found.navyHtml); if (fleet) emit('fleet.seen', fleet); }   // Trade Fleet view: transports on their way
+        if (found.navyHtml) { const fleet = parseFleetView(found.navyHtml); if (fleet) emit('fleet.seen', { ...fleet, source: 'view' }); }   // Trade Fleet view: transports on their way
         if (found.discount && found.discount.length >= 2) emit('finances.seen', { army: found.discount[0], fleet: found.discount[1] });   // Finances Basic Costs: troops then fleets
         applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === 'townHall' ? parseTownHall(found.template, found.thHtml) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
     }
 
     // observeFleet: the Trade Fleet view HTML read by TNT itself (do.fleet.refresh); same event as a reply of the view
-    function observeFleet(html) { const fleet = parseFleetView(html); if (fleet) emit('fleet.seen', fleet); return !!fleet; }
+    function observeFleet(html) { const fleet = parseFleetView(html); if (fleet) emit('fleet.seen', { ...fleet, source: 'refresh' }); return !!fleet; }
 
     // observeMineScreen: a mine dialog that was part of the page load (?view=island&dialog=resource|tradegood, what TNT's own mine
     // click uses) never passes through the responder, so the hook reads it from the page and hands it over here with the island

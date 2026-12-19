@@ -6,7 +6,7 @@
 // One difference on purpose: handlers run after the whole reply has been processed, not in the middle of it.
 // Presentation DOM is allowed here (rule 7.x); game state is read through tnt.ikariam.get only.
 import { parseWorkshop } from '../../shared/workshop.js';
-import { toMovements } from '../../shared/incoming.js';
+import { toMovements, incomingTo } from '../../shared/incoming.js';
 import { parseResearchFlags } from '../../shared/unitAvailability.js';
 import { tnt } from '../../core/tnt.js';
 
@@ -187,7 +187,13 @@ export const viewTweaksModule = {
         ctx.bus.on('ikariam:fleet.seen', (e) => guard('fleet', () => {
             tnt.data.storage.movements = toMovements(e.payload);
             tnt.core.storage.save();
+            tnt.debug?.report?.('movements: last fleet.seen', { at: new Date().toTimeString().slice(0, 8), source: e.payload.source, fleets: e.payload.fleets.length, first: e.payload.fleets[0] || null });
         }));
+        tnt.debug?.probe?.('movements: stored and per own town', () => {
+            const mv = tnt.data.storage.movements, now = Date.now();
+            return { seenAgoSec: mv ? Math.round((now - mv.seenAt) / 1000) : null, fleets: (mv?.fleets || []).map(f => ({ to: f.to?.id, other: f.other?.name, returning: f.returning, inSec: Math.round((f.arriveAt - now) / 1000), cargo: f.cargo })),
+                incoming: Object.keys(tnt.data.storage.city || {}).map(id => [id, incomingTo(mv, id, now).length]).filter(x => x[1]) };
+        });
         // keep the list fresh without the player opening the Trade Fleet: at most every 4 minutes, after a city refresh, when the option is on
         let fleetBusy = false;
         const refreshFleet = () => {
