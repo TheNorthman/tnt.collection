@@ -138,7 +138,7 @@ tnt.tooltip = {
         const top = [];
         const lines = [[]];
         if (f.perHour === null) top.push(chip({ value: 'production not seen yet', kind: 'est' }));
-        else if (!f.produced) top.push(chip({ value: 'not produced here' }));
+        else if (!f.produced) { /* no text: the producer towns are listed lower in the tooltip */ }
         else {
             top.push(chip({ label: 'prod', value: `+${fmt(f.perHour)}`, unit: '/h' }), chip({ label: '24h', value: fmt(f.per24h) }));
             if (f.secondsToFull !== null) lines[0].push(f.secondsToFull <= 0 ? chip({ label: 'storage', value: 'full', kind: 'bad' }) : chip({ label: icon('time', 'full in'), value: `~${formatDuration(f.secondsToFull)}`, kind: 'est' }));

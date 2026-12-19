@@ -11,6 +11,7 @@
 - **Dim uninhabited islands** (Options, World tab, World map; on by default, setting `worldDimUninhabited`): islands without towns are shown at half brightness on the world map. This was already done by the code but had no option. Code: `tnt.world` in `src/modules/islandInfo/islandInfo.js`.
 
 ### Changed
+- Resource tooltip: the "not produced here" text is gone for towns that do not produce the resource (the producer towns list stays).
 - Options: Navigation and Trade Fleet moved from the World tab to the General tab, Shipping to the City tab (setting keys unchanged). The World tab now holds the world map option.
 
 ### Added (other)
