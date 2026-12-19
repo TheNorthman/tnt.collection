@@ -162,7 +162,7 @@ tnt.tooltip = {
             bar: pct !== null ? { pct: Math.max(pct, 0), kind: storageKind(pct), label: `Warehouse ${pct}% full`, right: `${fmt(f.stock)} / ${fmt(f.capacity)}` } : null,
             lowerBars: [...ex.lowerBars, nowBar].filter(Boolean),
             chipLines: [...lines, ...ex.chipLines],
-            footer: f.seenAgo !== null ? `seen ${formatDuration(f.seenAgo)} ago` : ''
+            age: f.seenAgo !== null ? f.seenAgo : undefined
         });
     },
 
@@ -197,7 +197,7 @@ tnt.tooltip = {
         const end = wood ? isl.woodUpgradeEnd : isl.tradegoodUpgradeEnd;
         const lvlKnown = Number.isFinite(level);
         const lines = [];
-        let barSpec = null, footer = '';
+        let barSpec = null, footer = '', age;
         // end of an upgrade in progress (island data); the game sends seconds since 1970, 0 or -1 when nothing is being upgraded
         const endMs = Number.isFinite(end) && end > 0 ? (end > 1e12 ? end : end * 1000) : 0;
         const upgrading = endMs > Date.now() && lvlKnown;
@@ -255,14 +255,14 @@ tnt.tooltip = {
                 lowerBars.push(segBar({ segs: parts.map((b, i) => ({ n: b.pct, color: pal[i % pal.length], title: `${b.label} +${r2(b.pct)}%` })),
                     label: 'Bonus' , right: Number.isFinite(mine.ratio) ? `+${r2((mine.ratio - 1) * 100)}%` : '' }));
             }
-            if (Number.isFinite(mine.seenAt)) footer = `mine screen seen ${formatDuration((Date.now() - mine.seenAt) / 1000)} ago`
-            if (!extraBars.length) footer += ` · workers bar needs: ${!sameCity ? 'the screen of this city' : missing.join(', ')}`;
+            if (Number.isFinite(mine.seenAt)) age = (Date.now() - mine.seenAt) / 1000;
+            if (!extraBars.length) footer += `${footer ? ' · ' : ''}workers bar needs: ${!sameCity ? 'the screen of this city' : missing.join(', ')}`;
         } else if (lvlKnown) footer = 'mine screen not seen at this level yet';
         return {
             html: tip({
                 title: `${names[resKey] || (wood ? 'Saw mill' : 'Luxury mine')} · ${lvlKnown ? `Lv ${level}` : 'level ?'}`,
                 tag: `${isl.name || '?'} ${city.cityIslandCoords ? city.cityIslandCoords.trim() : ''}`,
-                bar: barSpec, extraBars, lowerBars, chipLines: lines, footer
+                bar: barSpec, extraBars, lowerBars, chipLines: lines, footer, age
             })
         };
     },

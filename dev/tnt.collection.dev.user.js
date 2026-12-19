@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.52
+// @version      3.2.0-dev.53
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5598,14 +5598,15 @@
     return `<div style="position:relative;height:15px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;">${parts}${text2}</div>`;
   }
   var esc2 = (s) => String(s ?? "");
-  function tip({ minWidth = 230, title, tag, tagKind, topLines = [], bar: b, extraBars = [], lowerBars = [], chipLines = [], notes = [], footer } = {}) {
-    const head = `<div style="display:block;overflow:hidden;padding:3px 8px;background:rgba(120,90,30,.14);border-bottom:1px solid ${C.line};white-space:nowrap;"><b style="color:#000 !important;">${esc2(title)}</b>${tag !== void 0 && tag !== null && tag !== "" ? `<span style="float:right;margin-left:14px;font-size:11px;color:${KIND_COLOR[tagKind] || C.mute};${tagKind ? "font-weight:bold;" : ""}">${tag}</span>` : ""}</div>`;
+  function tip({ minWidth = 230, title, tag, tagKind, topLines = [], bar: b, extraBars = [], lowerBars = [], chipLines = [], notes = [], footer, titleSub, age } = {}) {
+    const head = `<div style="display:block;overflow:hidden;padding:3px 8px;background:rgba(120,90,30,.14);border-bottom:1px solid ${C.line};white-space:nowrap;"><b style="color:#000 !important;">${esc2(title)}</b>${titleSub ? `<span style="font-size:10.5px;color:${C.mute};margin-left:6px;">${titleSub}</span>` : ""}${tag !== void 0 && tag !== null && tag !== "" ? `<span style="float:right;margin-left:14px;font-size:11px;color:${KIND_COLOR[tagKind] || C.mute};${tagKind ? "font-weight:bold;" : ""}">${tag}</span>` : ""}</div>`;
     const toLines = (ls) => ls.map((l) => l.filter(Boolean).join("")).filter(Boolean).map((l) => `<div style="font-size:12px;">${l}</div>`).join("");
     const top = toLines(topLines), lines = toLines(chipLines);
     const nts = notes.filter(Boolean).map((n) => `<div style="font-size:10.5px;color:${C.mute};white-space:normal;max-width:300px;">${n}</div>`).join("");
     const body = top + extraBars.join("") + (b ? bar(b) : "") + lowerBars.join("") + lines + nts;
     const foot = footer ? `<div style="padding:0 8px 3px;font-size:10px;color:${C.mute};">${footer}</div>` : "";
-    return `<div class="tnt_tip_wide" style="min-width:${minWidth}px;font-size:12px;line-height:1.35;">${head}<div style="padding:4px 8px 1px;">${body}</div>${foot}</div>`;
+    const strip = Number.isFinite(age) ? `<div title="data age" style="height:2px;background:rgba(0,0,0,.06);"><div style="height:100%;width:${Math.min(100, Math.max(0, age / 3600 * 100)).toFixed(1)}%;background:linear-gradient(to right,rgba(179,38,30,0),${C.red});"></div></div>` : "";
+    return `<div class="tnt_tip_wide" style="min-width:${minWidth}px;font-size:12px;line-height:1.35;">${head}<div style="padding:4px 8px 1px;">${body}</div>${foot}${strip}</div>`;
   }
   var fmt = (v) => Number(v).toLocaleString("en-US");
   var storageKind = (pct2) => pct2 >= 90 ? "bad" : pct2 >= 70 ? "warn" : "ok";
@@ -6854,7 +6855,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         bar: pct2 !== null ? { pct: Math.max(pct2, 0), kind: storageKind(pct2), label: `Warehouse ${pct2}% full`, right: `${fmt(f.stock)} / ${fmt(f.capacity)}` } : null,
         lowerBars: [...ex.lowerBars, nowBar].filter(Boolean),
         chipLines: [...lines, ...ex.chipLines],
-        footer: f.seenAgo !== null ? `seen ${formatDuration(f.seenAgo)} ago` : ""
+        age: f.seenAgo !== null ? f.seenAgo : void 0
       });
     },
     // The mine's capacity (places). The slider maximum is lower than it when people are short (203 inhabitants -> 203). With overload allowed
@@ -6882,7 +6883,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const end = wood ? isl.woodUpgradeEnd : isl.tradegoodUpgradeEnd;
       const lvlKnown = Number.isFinite(level);
       const lines = [];
-      let barSpec = null, footer = "";
+      let barSpec = null, footer = "", age;
       const endMs = Number.isFinite(end) && end > 0 ? end > 1e12 ? end : end * 1e3 : 0;
       const upgrading = endMs > Date.now() && lvlKnown;
       if (upgrading) lines.push([chip({ label: `upgrading to ${level + 1}`, value: formatDuration((endMs - Date.now()) / 1e3), unit: "left", kind: "info" })]);
@@ -6935,8 +6936,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
             right: Number.isFinite(mine.ratio) ? `+${r2((mine.ratio - 1) * 100)}%` : ""
           }));
         }
-        if (Number.isFinite(mine.seenAt)) footer = `mine screen seen ${formatDuration((Date.now() - mine.seenAt) / 1e3)} ago`;
-        if (!extraBars.length) footer += ` \xB7 workers bar needs: ${!sameCity ? "the screen of this city" : missing.join(", ")}`;
+        if (Number.isFinite(mine.seenAt)) age = (Date.now() - mine.seenAt) / 1e3;
+        if (!extraBars.length) footer += `${footer ? " \xB7 " : ""}workers bar needs: ${!sameCity ? "the screen of this city" : missing.join(", ")}`;
       } else if (lvlKnown) footer = "mine screen not seen at this level yet";
       return {
         html: tip({
@@ -6946,7 +6947,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           extraBars,
           lowerBars,
           chipLines: lines,
-          footer
+          footer,
+          age
         })
       };
     },
@@ -7406,7 +7408,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const s = h / u.sprite.h, w = Math.round(u.sprite.w * s);
     return `<span title="${u.name}" style="display:inline-block;width:${w}px;height:${h}px;overflow:hidden;vertical-align:middle;margin-right:5px;"><span style="display:block;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;transform:scale(${s});transform-origin:0 0;"></span></span>`;
   }
-  var ageFooter = (city) => Number.isFinite(city?.lastUpdate) ? `seen ${formatDuration((Date.now() - city.lastUpdate) / 1e3)} ago` : "";
+  var ageSec = (city) => Number.isFinite(city?.lastUpdate) ? (Date.now() - city.lastUpdate) / 1e3 : void 0;
   function townIncome(cityId) {
     const isl = tnt.dataCollector.islandOfCity(cityId);
     const seen = ["wood", "tradegood"].map((k) => isl?.mines?.[k]?.towns?.[cityId]).filter((t) => t && Number.isFinite(t.income)).sort((a, b) => b.seenAt - a.seenAt)[0];
@@ -7467,12 +7469,13 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       return tip({
         minWidth: 260,
         title: cityLabel(city, `City ${cityId}`),
+        titleSub: `${place}${tg ? ` \xB7 ${tg}` : ""}`,
         tag: Number.isFinite(city.cityLvl) ? `Town Hall ${city.cityLvl}` : "",
         bar: bar3,
         lowerBars: wineBar ? [`${ic(1)} ` + wineBar] : [],
-        notes: [`${place}${tg ? ` \xB7 ${tg}` : ""}`],
         chipLines: [[inc ? inc.html : ""], [tbl]],
-        footer: [!bar3 && !shown.length && !inc && !wineBar ? "nothing pending" : "", ageFooter(city), inc ? `transports seen ${formatDuration(inc.seenAgo)} ago` : ""].filter(Boolean).join(" \xB7 ")
+        footer: !bar3 && !shown.length && !inc && !wineBar ? "nothing pending" : "",
+        age: ageSec(city)
       });
     },
     // Population cell: where the inhabitants are (mine workers, free citizens, the rest) and the town income.
@@ -7500,7 +7503,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         extraBars: [segBar({ segs, label: `${fmt(ww + lw)} mines \xB7 ${fmt(free)} free \xB7 ${fmt(other)} other` })],
         chipLines: [[tnt.tooltip.legendTable(["", "Citizens", "Share"], rows)], [incomeChip(townIncome(cityId))]],
         notes: [!wood && !lux ? "Mine workers show after the mine screen was seen once." : "Other: scientists, priests and whoever the game does not split out."],
-        footer: ageFooter(city)
+        age: ageSec(city)
       });
     },
     // Citizens cell: free citizens against the inhabitants, open places of the mines.
@@ -7525,7 +7528,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         bar: pop ? { pct: free / pop * 100, kind: "info", label: `${fmt(free)} of ${fmt(pop)}`, right: `${Math.round(free / pop * 100)}%` } : null,
         chipLines: [rows.length ? [tnt.tooltip.legendTable(["Mine", "Workers", "Open"], rows)] : [], [rows.length ? chip({ label: "could fill", value: fmt(Math.min(free, open)), kind: Math.min(free, open) > 0 ? "good" : void 0 }) : null, incomeChip(townIncome(cityId))]],
         notes: [rows.length ? "" : "Mine places show after the mine screen was seen once."],
-        footer: ageFooter(city)
+        age: ageSec(city)
       });
     },
     // Army / navy cell: the units of this town, the game's own tile in front of each.
@@ -7703,7 +7706,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         { sw: "transparent", total: true, cells: [bold("Total"), ...tot] }
       ]);
       const oldest = Math.max(...rows.map((r) => Number.isFinite(r.c.lastUpdate) ? (Date.now() - r.c.lastUpdate) / 1e3 : 0));
-      return tip({ minWidth: 300, title: `${def.title} - ${rows.length} ${rows.length === 1 ? "city" : "cities"}`, tag: bold(fmt(total)), extraBars: [segBar({ segs })], chipLines: [[tbl]], footer: (oldest ? `oldest reading ${formatDuration(oldest)} ago` : "") + (key === "population" && sciKnown.length < rows.length ? `${oldest ? " \xB7 " : ""}? = open that town's Town Hall once` : "") });
+      return tip({ minWidth: 300, title: `${def.title} - ${rows.length} ${rows.length === 1 ? "city" : "cities"}`, tag: bold(fmt(total)), extraBars: [segBar({ segs })], chipLines: [[tbl]], footer: key === "population" && sciKnown.length < rows.length ? "? = open that town's Town Hall once" : "", age: oldest || void 0 });
     },
     // Total row cell of a resource: where the stock is, and how much of it a pillager could take.
     totalTip(key) {
@@ -7723,7 +7726,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       });
       lines.push({ sw: "transparent", total: true, cells: [bold("Total"), bold(fmt(total)), "", known ? bold(fmt(looted), looted > 0 ? TIP_COLORS.red : void 0) : ""] });
       const oldest = Math.max(...rows.map((r) => Number.isFinite(r.c.lastUpdate) ? (Date.now() - r.c.lastUpdate) / 1e3 : 0));
-      return tip({ minWidth: 320, title: `${RES_NAME2[key]} - total stock`, tag: bold(fmt(total)), extraBars: [segBar({ segs })], chipLines: [[tnt.tooltip.legendTable(["City", "Stock", "Full", "Lootable"], lines)]], footer: oldest ? `oldest reading ${formatDuration(oldest)} ago` : "" });
+      return tip({ minWidth: 320, title: `${RES_NAME2[key]} - total stock`, tag: bold(fmt(total)), extraBars: [segBar({ segs })], chipLines: [[tnt.tooltip.legendTable(["City", "Stock", "Full", "Lootable"], lines)]], age: oldest || void 0 });
     },
     // Total row label: the player's gold (the header gives the whole player only; per town gold is not collected yet).
     financesTip() {
@@ -7826,7 +7829,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const segs = rows.filter((r) => r.perHour > 0).map((r) => ({ n: r.perHour, color: sw(rows.indexOf(r)), title: `${r.isl.name}: ${fmt(r.perHour)}/h` }));
       const notes = ["Workers: your workers on the island (+ = some town not seen yet). Next lvl: share of the building material donated. Bonus: production bonus of the mine. /h: your own production there."];
       const oldest = Math.max(0, ...rows.map((r) => r.isl.mines?.[wood ? "wood" : "tradegood"]?.seenAt ? (now - r.isl.mines[wood ? "wood" : "tradegood"].seenAt) / 1e3 : 0));
-      return tip({ minWidth: 420, title: `${title} - ${rows.length} ${rows.length === 1 ? "island" : "islands"}`, tag: bold(`+${fmt(totalH)}/h`), extraBars: segs.length ? [segBar({ segs, label: "Own production per island", right: `+${fmt(totalH)}/h` })] : [], chipLines: [[tbl]], notes, footer: oldest ? `oldest mine screen ${formatDuration(oldest)} ago` : "" });
+      return tip({ minWidth: 420, title: `${title} - ${rows.length} ${rows.length === 1 ? "island" : "islands"}`, tag: bold(`+${fmt(totalH)}/h`), extraBars: segs.length ? [segBar({ segs, label: "Own production per island", right: `+${fmt(totalH)}/h` })] : [], chipLines: [[tbl]], notes, age: oldest || void 0 });
     },
     // Building column header icon: what the building does and how it stands in every own town. Levels per town (bar against the max level
     // setting, which is for the number shown in one cell), towns without it, upgrades with time left, next-level cost of the lowest town.
@@ -7931,7 +7934,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         extraBars: segs.length ? [segBar({ segs, label: `${fmt(sum("pop"))} inhabitants`, right: `${fmt(sum("free"))} free` })] : [],
         chipLines: [money.chips || [], money.chips2 || [], [tbl], [tr && Number.isFinite(tr.max) ? chip({ label: icon("ship", "transporters free"), value: `${fmt(tr.free)} / ${fmt(tr.max)}` }) : null]],
         notes: ["Gold figures are for the whole player, per hour (unit assumed). Gold /h = net gold of the town and Happy = its satisfaction, both from its Town Hall view (else the mine screen town income); ? = open that Town Hall once."],
-        footer: oldest ? `oldest town reading ${formatDuration(oldest)} ago` : ""
+        age: oldest || void 0
       });
     },
     // Gold column cell: one town's net gold per hour with the split the Town Hall view gives (citizens, priests, scientists).
@@ -7956,7 +7959,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         tag: bold(`${sg(net)}/h`, net < 0 ? TIP_COLORS.red : TIP_COLORS.green),
         chipLines: [[tnt.tooltip.legendTable(["", "/h"], rows)], [chip({ label: icon("gold", "net gold") + " in 24h", value: sg(net * 24), kind: "est" }), Number.isFinite(f?.income) && all ? chip({ label: "of all towns", value: `${fmt(Math.round(all))}`, unit: "/h" }) : null]],
         notes: [fromHall ? "From the town's Town Hall view. Unit assumed per hour. The player-wide upkeep for units is not split by town." : "From the mine screen (town income), no Town Hall view seen yet: open the Town Hall for the split."],
-        footer: `${fromHall ? "Town Hall" : "mine screen"}${ageFooter(city) ? " \xB7 " + ageFooter(city) : ""}`
+        footer: fromHall ? "Town Hall" : "mine screen",
+        age: ageSec(city)
       });
     },
     // Gold column header: whole-player finances next to every town's net gold.
@@ -7983,7 +7987,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         bar: bar3,
         chipLines: [chips, [tnt.tooltip.legendTable(["City", icon("gold", "net gold") + "/h", icon("scientist", "scientists cost") + "/h"], lines)]],
         notes: ["Net gold of each town as its Town Hall view shows it (else the mine screen town income); ? = open that Town Hall once. The bar is the whole player (header numbers), the town nets may not add up to it because unit upkeep is not split by town. Unit assumed per hour."],
-        footer: oldest ? `oldest town reading ${formatDuration(oldest)} ago` : ""
+        age: oldest || void 0
       });
     },
     // Dispatcher for the cells marked data-tooltip-section="cityinfo".
