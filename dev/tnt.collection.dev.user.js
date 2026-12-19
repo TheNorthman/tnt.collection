@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.20
+// @version      3.2.0-dev.21
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13,8 +13,8 @@
 // @grant        GM_setValue
 // @grant        GM_log
 // @grant        GM_xmlhttpRequest
-// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
-// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
+// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
+// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
 // @homepageURL  https://github.com/TheNorthman/tnt.collection
 // @supportURL   https://github.com/TheNorthman/tnt.collection/issues
 // ==/UserScript==
@@ -763,13 +763,24 @@
                     </td></tr>
                     ${hasDebug ? row("tntDebugEnable", dbg.enable ?? true, "Dev report bar", "Show the bar that copies a diagnostic report for Claude (dev builds only)") : ""}`, false);
     })();
+    const secNav = section("Navigation", rows([
+      ["tntAllRemoveFooterNavigation", settings.removeFooterNavigation, "Remove footer navigation", "Hide the navigation bar at the bottom"],
+      ["tntAllChangeNavigationCoord", settings.changeNavigationCoord, "Number coord input", "Make the footer coordinate fields number inputs"]
+    ]));
+    const secFleet = section("Trade Fleet", rows([
+      ["tntMerchantNavyExpandAll", tnt.settings.get("merchantNavyExpandAll", true), "Expand all rows", "Open the Trade Fleet view with every transport row expanded"]
+    ]));
+    const secShip = section("Shipping (drag a resource number onto the same resource of another town)", rows([
+      ["tntShippingDryRun", tnt.settings.get("shippingDryRun", true) !== false, "Dry run", "Show everything but do not really send ships. Switch off to send for real."],
+      ["tntShippingShiftDrop", tnt.settings.get("shippingShiftDrop", true) !== false, "Shift-drop repeats the last amount", "Hold Shift while dropping to send the last amount of that route without the dialog"]
+    ]));
     const tabGeneral = cols(
       section("Interface", rows([
         ["tntAllRemovePremiumOffers", settings.removePremiumOffers, "Remove premium offers", "Hide the premium advertising banners"],
         ["tntNotificationAdvisors", settings.notificationAdvisors, "Advisor notifications", "Show notifications from your advisors"],
         ["tntNotificationSound", settings.notificationSound, "Notification sound", "Play a sound with advisor notifications"],
         ["tntAllMuteCinema", settings.muteCinema, "Mute Cinema videos", "Start YouTube videos in the Cinema muted. Click the speaker in the player to hear them"]
-      ])) + section("Modules", tnt.core.modules.list().map((m) => row("tntModule_" + m.id, m.enabled, m.name, m.description || "")).join(""), false),
+      ])) + secNav + secFleet + section("Modules", tnt.core.modules.list().map((m) => row("tntModule_" + m.id, m.enabled, m.name, m.description || "")).join(""), false),
       section("Layout", `
                 ${row("tntLayoutMaintain", layoutPrefs.maintainLayout, "Keep my layout", "Auto-save and restore the page layout")}
                 <tr><td colspan="2"><div id="tntLayoutControls">
@@ -803,19 +814,13 @@
         ["tntCityRemoveWaterAnimations", settings.removeWaterAnimations, "Remove water animation", "Hide the animated sea, river and well"],
         ["tntCityRemoveWalkers", settings.removeWalkers, "Remove walking citizens", "Hide the citizens walking around and on the beach. Their speech tooltips go with them"],
         ["tntCityRemoveSeaCreatures", settings.removeSeaCreatures, "Remove dolphins and sea monster", "Hide the dolphins and the sea monster in the city view"]
-      ]))
+      ])) + secShip
     );
     const tabIsland = cols(section("Island view", rows([
       ["tntIslandShowCityLvl", settings.showCityLvl, "Town levels on islands", "Show the town hall level of each town on the island"]
     ])), "");
-    const tabWorld = cols(section("Navigation", rows([
-      ["tntAllRemoveFooterNavigation", settings.removeFooterNavigation, "Remove footer navigation", "Hide the navigation bar at the bottom"],
-      ["tntAllChangeNavigationCoord", settings.changeNavigationCoord, "Number coord input", "Make the footer coordinate fields number inputs"]
-    ])) + section("Trade Fleet", rows([
-      ["tntMerchantNavyExpandAll", tnt.settings.get("merchantNavyExpandAll", true), "Expand all rows", "Open the Trade Fleet view with every transport row expanded"]
-    ])) + section("Shipping (drag a resource number onto the same resource of another town)", rows([
-      ["tntShippingDryRun", tnt.settings.get("shippingDryRun", true) !== false, "Dry run", "Show everything but do not really send ships. Switch off to send for real."],
-      ["tntShippingShiftDrop", tnt.settings.get("shippingShiftDrop", true) !== false, "Shift-drop repeats the last amount", "Hold Shift while dropping to send the last amount of that route without the dialog"]
+    const tabWorld = cols(section("World map", rows([
+      ["tntWorldDimUninhabited", tnt.settings.get("worldDimUninhabited", true) !== false, "Dim uninhabited islands", "Show islands without any towns at half brightness on the world map"]
     ])), "");
     const tabs = [["General", tabGeneral], ["City", tabCity], ["Island", tabIsland], ["World", tabWorld]];
     return `
@@ -881,6 +886,7 @@
       "tntNotificationAdvisors": "notificationAdvisors",
       "tntNotificationSound": "notificationSound",
       "tntMerchantNavyExpandAll": "merchantNavyExpandAll",
+      "tntWorldDimUninhabited": "worldDimUninhabited",
       "tntShippingDryRun": "shippingDryRun",
       "tntShippingShiftDrop": "shippingShiftDrop"
     };
@@ -3327,8 +3333,9 @@
   };
   tnt.world = function() {
     tnt.core.debug.log("[TNT] World map loaded");
+    const dim = tnt.settings.get("worldDimUninhabited", true) !== false;
     $(".cities").each(function() {
-      if (this.innerText === "0") {
+      if (dim && this.innerText === "0") {
         $(this).parent().css("opacity", 0.5);
       } else {
         $(this).parent().css("opacity", 1);

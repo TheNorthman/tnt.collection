@@ -108,6 +108,18 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                     </td></tr>
                     ${hasDebug ? row('tntDebugEnable', dbg.enable ?? true, 'Dev report bar', 'Show the bar that copies a diagnostic report for Claude (dev builds only)') : ''}`, false);
         })();
+        const secNav = section('Navigation', rows([
+            ['tntAllRemoveFooterNavigation', settings.removeFooterNavigation, 'Remove footer navigation', 'Hide the navigation bar at the bottom'],
+            ['tntAllChangeNavigationCoord', settings.changeNavigationCoord, 'Number coord input', 'Make the footer coordinate fields number inputs']
+        ]));
+        const secFleet = section('Trade Fleet', rows([
+            ['tntMerchantNavyExpandAll', tnt.settings.get('merchantNavyExpandAll', true), 'Expand all rows', 'Open the Trade Fleet view with every transport row expanded']
+        ]));
+        const secShip = section('Shipping (drag a resource number onto the same resource of another town)', rows([
+            ['tntShippingDryRun', tnt.settings.get('shippingDryRun', true) !== false, 'Dry run', 'Show everything but do not really send ships. Switch off to send for real.'],
+            ['tntShippingShiftDrop', tnt.settings.get('shippingShiftDrop', true) !== false, 'Shift-drop repeats the last amount', 'Hold Shift while dropping to send the last amount of that route without the dialog']
+        ]));
+
         const tabGeneral = cols(
             section('Interface', rows([
                 ['tntAllRemovePremiumOffers', settings.removePremiumOffers, 'Remove premium offers', 'Hide the premium advertising banners'],
@@ -115,6 +127,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                 ['tntNotificationSound', settings.notificationSound, 'Notification sound', 'Play a sound with advisor notifications'],
                 ['tntAllMuteCinema', settings.muteCinema, 'Mute Cinema videos', 'Start YouTube videos in the Cinema muted. Click the speaker in the player to hear them']
             ])) +
+            secNav + secFleet +
             section('Modules', tnt.core.modules.list().map(m =>
                 row('tntModule_' + m.id, m.enabled, m.name, m.description || '')).join(''), false),
             section('Layout', `
@@ -151,20 +164,14 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                 ['tntCityRemoveWaterAnimations', settings.removeWaterAnimations, 'Remove water animation', 'Hide the animated sea, river and well'],
                 ['tntCityRemoveWalkers', settings.removeWalkers, 'Remove walking citizens', 'Hide the citizens walking around and on the beach. Their speech tooltips go with them'],
                 ['tntCityRemoveSeaCreatures', settings.removeSeaCreatures, 'Remove dolphins and sea monster', 'Hide the dolphins and the sea monster in the city view']
-            ])));
+            ])) + secShip);
 
         const tabIsland = cols(section('Island view', rows([
             ['tntIslandShowCityLvl', settings.showCityLvl, 'Town levels on islands', 'Show the town hall level of each town on the island']
         ])), '');
 
-        const tabWorld = cols(section('Navigation', rows([
-            ['tntAllRemoveFooterNavigation', settings.removeFooterNavigation, 'Remove footer navigation', 'Hide the navigation bar at the bottom'],
-            ['tntAllChangeNavigationCoord', settings.changeNavigationCoord, 'Number coord input', 'Make the footer coordinate fields number inputs']
-        ])) + section('Trade Fleet', rows([
-            ['tntMerchantNavyExpandAll', tnt.settings.get('merchantNavyExpandAll', true), 'Expand all rows', 'Open the Trade Fleet view with every transport row expanded']
-        ])) + section('Shipping (drag a resource number onto the same resource of another town)', rows([
-            ['tntShippingDryRun', tnt.settings.get('shippingDryRun', true) !== false, 'Dry run', 'Show everything but do not really send ships. Switch off to send for real.'],
-            ['tntShippingShiftDrop', tnt.settings.get('shippingShiftDrop', true) !== false, 'Shift-drop repeats the last amount', 'Hold Shift while dropping to send the last amount of that route without the dialog']
+        const tabWorld = cols(section('World map', rows([
+            ['tntWorldDimUninhabited', tnt.settings.get('worldDimUninhabited', true) !== false, 'Dim uninhabited islands', 'Show islands without any towns at half brightness on the world map']
         ])), '');
 
         const tabs = [['General', tabGeneral], ['City', tabCity], ['Island', tabIsland], ['World', tabWorld]];
@@ -239,6 +246,7 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntNotificationAdvisors': 'notificationAdvisors',
             'tntNotificationSound': 'notificationSound',
             'tntMerchantNavyExpandAll': 'merchantNavyExpandAll',
+            'tntWorldDimUninhabited': 'worldDimUninhabited',
             'tntShippingDryRun': 'shippingDryRun',
             'tntShippingShiftDrop': 'shippingShiftDrop'
         };
