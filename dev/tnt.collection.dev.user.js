@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.13
+// @version      3.2.0-dev.15
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4951,6 +4951,12 @@
     const capacity = ships * shipCap + freighters * freighterCap;
     return { items, total, capacity, room: Math.max(0, capacity - total), over: Math.max(0, total - capacity), tooManyShips: ships > freeShips || freighters > freeFreighters };
   }
+  function loadingSeconds(total, speed) {
+    return speed > 0 && total > 0 ? Math.ceil(total / speed - 1e-6) : 0;
+  }
+  function trimMainToFleet({ main, others = 0, capacity }) {
+    return Math.max(0, Math.min(main, capacity - others));
+  }
 
   // src/shared/resourceInfo.js
   var RESOURCE_KEYS = ["wood", "wine", "marble", "crystal", "sulfur"];
@@ -5224,6 +5230,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   var freeF = (D) => D.info?.freeFreighters ?? 0;
   var capS = (D) => D.info?.shipCapacity || 500;
   var capF = (D) => D.info?.freighterCapacity || 5e4;
+  var loadSeconds = (D, total) => loadingSeconds(total, D.info?.loadingSpeed);
   var tripSeconds = (D) => D.info ? D.F > 0 ? D.info.freighterJourneySeconds ?? D.info.journeySeconds * 20 : D.info.journeySeconds : null;
   var canLeave = (D, k) => Math.floor(Math.max(0, D.facts[k].src.stock - reserveOf(D.facts[k].src, prefs().reserves).reserve));
   var GOODS = ["wood", "wine", "marble", "crystal", "sulfur"];
@@ -5407,11 +5414,11 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     if (wineBlock) w.push(["bad", `Rule: never send wine below ${pf.noWineBelowHours} h of own use (${esc2(src.name)} would have ${fmtH(wineAfter / wf.src.use)}). Sending is off.`]);
     if (src.use > 0 && main.amount > 0 && srcAfter / src.use < 12) w.push(["amb", `${esc2(src.name)} would hold only ${fmtH(srcAfter / src.use)} of its own use after sending.`]);
     if (src.safe && srcAfter < src.safe && main.amount > 0) w.push(["inf", `${esc2(src.name)} drops below its safe amount (${fmt2(src.safe)}). That part can be looted.`]);
-    if (c.total > 0 && D.info) w.push(["inf", `On the road for ${formatDuration(tripSeconds(D))}${D.F ? " (a freighter slows the whole fleet)" : ""}, loading time not counted.`]);
+    if (c.total > 0 && D.info) w.push(["inf", `On the road for ${formatDuration(tripSeconds(D))}${D.F ? " (a freighter slows the whole fleet)" : ""}${D.info.loadingSpeed > 0 ? `, plus ${formatDuration(loadSeconds(D, c.total))} loading at the Trading Port (${D.info.loadingSpeed} goods/s).` : ", loading time not counted (the game gave no loading speed)."}`]);
     $2("#tsWarn").innerHTML = w.map((x) => `<div class="warn ${x[0]}">${x[1]}</div>`).join("");
     const goodsText = c.items.filter((i) => i.amount > 0).map((i) => `${fmt2(i.amount)} ${RES_NAME[i.key].toLowerCase()}`).join(" + ") || "nothing";
-    const arr = D.info ? new Date(Date.now() + tripSeconds(D) * 1e3).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : null;
-    $2("#tsResult").innerHTML = `<div class="chips"><span class="chip ${c.over > 0 ? "" : "good"}"><i>cargo</i><b>${fmt2(c.total)} of ${fmt2(c.capacity)}</b></span><span class="chip"><i>goods</i><b>${goodsText}</b></span>${D.info ? `<span class="chip"><i>trip</i><b>${formatDuration(tripSeconds(D))}</b></span><span class="chip"><i>arrives about</i><b>${arr}</b></span>` : ""}</div>`;
+    const arr = D.info ? new Date(Date.now() + (tripSeconds(D) + loadSeconds(D, c.total)) * 1e3).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : null;
+    $2("#tsResult").innerHTML = `<div class="chips"><span class="chip ${c.over > 0 ? "" : "good"}"><i>cargo</i><b>${fmt2(c.total)} of ${fmt2(c.capacity)}</b></span><span class="chip"><i>goods</i><b>${goodsText}</b></span>${D.info ? `${D.info.loadingSpeed > 0 && c.total > 0 ? `<span class="chip"><i>loading</i><b>${formatDuration(loadSeconds(D, c.total))}</b></span>` : ""}<span class="chip"><i>trip</i><b>${formatDuration(tripSeconds(D))}</b></span><span class="chip"><i>arrives about</i><b>${arr}</b></span>` : ""}</div>`;
     const ok = !!D.info && c.total > 0 && c.over === 0 && !c.tooManyShips && D.S + D.F > 0 && !wineBlock && !D.busy;
     D.ov.querySelectorAll('[data-act="send"],[data-act="another"]').forEach((b) => {
       b.disabled = !ok;
@@ -5425,11 +5432,13 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const i = D.ov.querySelector(`[data-fn="${t.dataset.fl}"]`);
       if (i) i.value = val(n);
       D.touched = true;
+      trimToShips(D);
     } else if (t.dataset.fn) {
       D[t.dataset.fn] = n;
       const r = D.ov.querySelector(`[data-fl="${t.dataset.fn}"]`);
       if (r) r.value = n;
       D.touched = true;
+      trimToShips(D);
     } else if (t.dataset.g) {
       D.goods[t.dataset.g] = n;
       D.touched = true;
@@ -5442,6 +5451,15 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       savePrefs();
     } else return;
     update(D);
+  }
+  function trimToShips(D) {
+    const k = D.res, now = Math.floor(D.goods[k] || 0);
+    const others = GOODS.reduce((a, g) => a + (g === k ? 0 : Math.min(Math.floor(D.goods[g] || 0), D.facts[g] ? canLeave(D, g) : 0)), 0);
+    const next = trimMainToFleet({ main: now, others, capacity: D.S * capS(D) + D.F * capF(D) });
+    if (next !== now) {
+      D.goods[k] = next;
+      setField(D, `[data-g="${k}"]`, next);
+    }
   }
   function setField(D, sel, v) {
     const el = D.ov.querySelector(sel);

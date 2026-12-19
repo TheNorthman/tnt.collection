@@ -99,3 +99,15 @@ test('planFleet onlyFull sends whole freighters alone', async () => {
     assert.deepEqual(planFleet({ ...a, total: 49806 }), { S: 0, F: 1 });
     assert.deepEqual(planFleet({ ...a, total: 5000, freeFreighters: 0 }), { S: 8, F: 0 });
 });
+
+import { loadingSeconds, trimMainToFleet } from '../../src/shared/shipMath.js';
+test('lowering ships trims the main good to the fleet', () => {
+    assert.equal(trimMainToFleet({ main: 6500, others: 0, capacity: 1000 }), 1000);
+    assert.equal(trimMainToFleet({ main: 600, others: 0, capacity: 1000 }), 600);
+    assert.equal(trimMainToFleet({ main: 900, others: 300, capacity: 1000 }), 700);
+    assert.equal(trimMainToFleet({ main: 900, others: 1500, capacity: 1000 }), 0);
+});
+test('loading seconds = goods / speed', () => {
+    assert.equal(loadingSeconds(2800, 2.8), 1000);
+    assert.equal(loadingSeconds(100, 0), 0);
+});
