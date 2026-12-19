@@ -129,10 +129,9 @@ Object.assign(tnt.tooltip, {
         const inc = incomingBlock(cityId);
         const isl = tnt.dataCollector.islandOfCity(cityId);
         const place = [isl?.name, city.cityIslandCoords ? city.cityIslandCoords.trim() : ''].filter(Boolean).join(' ');
-        const tg = city.producedTradegood >= 1 && city.producedTradegood <= 4 ? ic(city.producedTradegood) : '';
         return tip({
-            minWidth: 260, title: cityLabel(city, `City ${cityId}`), titleSub: `${place}${tg ? ` · ${tg}` : ''}`, tag: Number.isFinite(city.cityLvl) ? `Town Hall ${city.cityLvl}` : '',
-            bar, lowerBars: wineBar ? [`${ic(1)} ` + wineBar] : [], chipLines: [[inc ? inc.html : ''], [tbl]],
+            minWidth: 260, title: cityLabel(city, `City ${cityId}`), titleSub: place, tag: Number.isFinite(city.cityLvl) ? `Town Hall ${city.cityLvl}` : '',
+            bar, lowerBars: wineBar ? [wineBar] : [], chipLines: [[inc ? inc.html : ''], [tbl]],
             footer: !bar && !shown.length && !inc && !wineBar ? 'nothing pending' : '', age: ageSec(city)
         });
     },

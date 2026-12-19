@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.54
+// @version      3.2.0-dev.55
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7465,14 +7465,13 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const inc = incomingBlock(cityId);
       const isl = tnt.dataCollector.islandOfCity(cityId);
       const place = [isl?.name, city.cityIslandCoords ? city.cityIslandCoords.trim() : ""].filter(Boolean).join(" ");
-      const tg = city.producedTradegood >= 1 && city.producedTradegood <= 4 ? ic(city.producedTradegood) : "";
       return tip({
         minWidth: 260,
         title: cityLabel(city, `City ${cityId}`),
-        titleSub: `${place}${tg ? ` \xB7 ${tg}` : ""}`,
+        titleSub: place,
         tag: Number.isFinite(city.cityLvl) ? `Town Hall ${city.cityLvl}` : "",
         bar: bar3,
-        lowerBars: wineBar ? [`${ic(1)} ` + wineBar] : [],
+        lowerBars: wineBar ? [wineBar] : [],
         chipLines: [[inc ? inc.html : ""], [tbl]],
         footer: !bar3 && !shown.length && !inc && !wineBar ? "nothing pending" : "",
         age: ageSec(city)
