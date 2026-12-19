@@ -17,30 +17,30 @@ tnt.tableBuilder = {
     // Config mode per table (gear button in the City header): the first row shows the limit inputs, the other cells are blank
     configMode: { resources: false, buildings: false },
 
-    configCellStyle: 'padding:3px 2px;text-align:center;border:0;background-color:#fdf7dd;',
+    configCellStyle: 'padding:3px 2px;text-align:center;border:1px solid #fdf7dd;background-color:#fdf7dd;',
 
     // First column of a config row: says what the row sets
     configLabelCell(text) {
-        return `<td class="tnt_config_label tnt_left" style="padding:4px;text-align:left;border:0;background-color:#fdf7dd;font-weight:bold;white-space:nowrap;">${text}</td>`;
+        return `<td class="tnt_config_label tnt_left" style="padding:4px;text-align:left;border:1px solid #fdf7dd;background-color:#fdf7dd;font-weight:bold;white-space:nowrap;">${text}</td>`;
     },
 
     // Config mode keeps only the cells that hold an input; every other cell of the row is blanked
     // Blank cells keep a text line (&nbsp;) so config mode has the same row height as the normal table.
     // keepConfig: leave the label and input cells, blank the rest; otherwise blank the whole row.
     blankNonConfigCells(rowHtml, keepConfig = true) {
-        const blank = `<td class="tnt_config_cell" style="padding:4px;border:0;background-color:#fdf7dd;">&nbsp;</td>`;
+        const blank = `<td class="tnt_config_cell" style="padding:4px;border:1px solid #fdf7dd;background-color:#fdf7dd;">&nbsp;</td>`;
         return rowHtml.replace(/<td\b[^>]*>[\s\S]*?<\/td>/g, (td) => keepConfig && (td.includes('tnt_config_cell') || td.includes('tnt_config_label')) ? td : blank);
     },
 
     // Red-background limit for one resource (stored; empty field = default)
     configResCell(resKey, withInput) {
-        if (!withInput) return `<td class="tnt_config_cell" style="padding:4px;border:0;background-color:#fdf7dd;">&nbsp;</td>`;
+        if (!withInput) return `<td class="tnt_config_cell" style="padding:4px;border:1px solid #fdf7dd;background-color:#fdf7dd;">&nbsp;</td>`;
         return `<td class="tnt_config_cell" style="${this.configCellStyle}"><div class="tnt_cfg_wrap"><input type="text" class="tnt_limit_input tnt_cfg_input" data-limit-res="${resKey}" value="${tnt.settings.getMinLimit(resKey)}" title="Red background when below this amount (empty = default ${tnt.settings.defaultMinLimit(resKey).toLocaleString()})"></div></td>`;
     },
 
     // Max level for the combined number of one building column (stored; empty = default)
     configBuildingCell(buildingKey, withInput) {
-        if (!withInput) return `<td class="tnt_config_cell" style="padding:4px;border:0;background-color:#fdf7dd;">&nbsp;</td>`;
+        if (!withInput) return `<td class="tnt_config_cell" style="padding:4px;border:1px solid #fdf7dd;background-color:#fdf7dd;">&nbsp;</td>`;
         return `<td class="tnt_config_cell" style="${this.configCellStyle}"><div class="tnt_cfg_wrap"><input type="text" class="tnt_maxedlvl_input tnt_cfg_input" data-limit-building="${buildingKey}" value="${tnt.settings.getMaxedLvl(buildingKey) || ''}" title="Max level for the combined number shown in this column (empty = default)"></div></td>`;
     },
 
@@ -186,7 +186,7 @@ html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? ' tnt
             const isVisited = tnt.citySwitcher.isActive && tnt.citySwitcher.visitedCities.includes(cityId);
             const progressClass = this.getProgressClass(cityId, isCurrentCity, hasConstruction, isVisited);
             const cfgRes = tnt.tableBuilder.configMode.resources;
-            const rowClass = isCurrentCity && !cfgRes ? ' class="tnt_selected"' : '';
+            const rowClass = isCurrentCity ? (cfgRes ? ' class="tnt_cfg_sel"' : ' class="tnt_selected"') : '';
             const rowStart = html.length;
 
             // DEBUG: Simple state logging
@@ -506,7 +506,7 @@ html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? ' tnt
             const isVisited = tnt.citySwitcher.isActive && tnt.citySwitcher.visitedCities.includes(cityId);
             const progressClass = this.getProgressClass(cityId, isCurrentCity, hasConstruction, isVisited);
             const cfgB = tnt.tableBuilder.configMode.buildings;
-            const rowClass = isCurrentCity && !cfgB ? ' class="tnt_selected"' : '';
+            const rowClass = isCurrentCity ? (cfgB ? ' class="tnt_cfg_sel"' : ' class="tnt_selected"') : '';
 
             html += `<tr data-city-id="${cityId}"${rowClass}>`;
 

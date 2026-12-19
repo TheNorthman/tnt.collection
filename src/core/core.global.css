@@ -1040,4 +1040,8 @@ body[data-tnt] .tnt_cfg_input { position: absolute; left: 0; top: 0; width: 100%
 /* While typing the box grows past the cell so long numbers stay readable */
 body[data-tnt] .tnt_cfg_input:focus { left: 50%; width: 100px; margin-left: -50px; z-index: 1000; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
 body[data-tnt] #tnt_info_resources td.tnt_config_cell, body[data-tnt] #tnt_info_resources td.tnt_config_label,
-body[data-tnt] #tnt_info_buildings_content td.tnt_config_cell, body[data-tnt] #tnt_info_buildings_content td.tnt_config_label { border: 0 !important; }
+body[data-tnt] #tnt_info_buildings_content td.tnt_config_cell, body[data-tnt] #tnt_info_buildings_content td.tnt_config_label { border: 1px solid #fdf7dd !important; }
+/* Config mode: borders are kept in the background colour (and the current town's 2px frame too) so the table size does not change */
+body[data-tnt] tr.tnt_cfg_sel td { border-top: 2px solid #fdf7dd !important; border-bottom: 2px solid #fdf7dd !important; }
+body[data-tnt] tr.tnt_cfg_sel td:first-child { border-left: 2px solid #fdf7dd !important; }
+body[data-tnt] tr.tnt_cfg_sel td:last-child { border-right: 2px solid #fdf7dd !important; }

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.27
+// @version      3.2.0-dev.28
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4283,26 +4283,26 @@
   tnt.tableBuilder = {
     // Config mode per table (gear button in the City header): the first row shows the limit inputs, the other cells are blank
     configMode: { resources: false, buildings: false },
-    configCellStyle: "padding:3px 2px;text-align:center;border:0;background-color:#fdf7dd;",
+    configCellStyle: "padding:3px 2px;text-align:center;border:1px solid #fdf7dd;background-color:#fdf7dd;",
     // First column of a config row: says what the row sets
     configLabelCell(text2) {
-      return `<td class="tnt_config_label tnt_left" style="padding:4px;text-align:left;border:0;background-color:#fdf7dd;font-weight:bold;white-space:nowrap;">${text2}</td>`;
+      return `<td class="tnt_config_label tnt_left" style="padding:4px;text-align:left;border:1px solid #fdf7dd;background-color:#fdf7dd;font-weight:bold;white-space:nowrap;">${text2}</td>`;
     },
     // Config mode keeps only the cells that hold an input; every other cell of the row is blanked
     // Blank cells keep a text line (&nbsp;) so config mode has the same row height as the normal table.
     // keepConfig: leave the label and input cells, blank the rest; otherwise blank the whole row.
     blankNonConfigCells(rowHtml, keepConfig = true) {
-      const blank = `<td class="tnt_config_cell" style="padding:4px;border:0;background-color:#fdf7dd;">&nbsp;</td>`;
+      const blank = `<td class="tnt_config_cell" style="padding:4px;border:1px solid #fdf7dd;background-color:#fdf7dd;">&nbsp;</td>`;
       return rowHtml.replace(/<td\b[^>]*>[\s\S]*?<\/td>/g, (td) => keepConfig && (td.includes("tnt_config_cell") || td.includes("tnt_config_label")) ? td : blank);
     },
     // Red-background limit for one resource (stored; empty field = default)
     configResCell(resKey, withInput) {
-      if (!withInput) return `<td class="tnt_config_cell" style="padding:4px;border:0;background-color:#fdf7dd;">&nbsp;</td>`;
+      if (!withInput) return `<td class="tnt_config_cell" style="padding:4px;border:1px solid #fdf7dd;background-color:#fdf7dd;">&nbsp;</td>`;
       return `<td class="tnt_config_cell" style="${this.configCellStyle}"><div class="tnt_cfg_wrap"><input type="text" class="tnt_limit_input tnt_cfg_input" data-limit-res="${resKey}" value="${tnt.settings.getMinLimit(resKey)}" title="Red background when below this amount (empty = default ${tnt.settings.defaultMinLimit(resKey).toLocaleString()})"></div></td>`;
     },
     // Max level for the combined number of one building column (stored; empty = default)
     configBuildingCell(buildingKey, withInput) {
-      if (!withInput) return `<td class="tnt_config_cell" style="padding:4px;border:0;background-color:#fdf7dd;">&nbsp;</td>`;
+      if (!withInput) return `<td class="tnt_config_cell" style="padding:4px;border:1px solid #fdf7dd;background-color:#fdf7dd;">&nbsp;</td>`;
       return `<td class="tnt_config_cell" style="${this.configCellStyle}"><div class="tnt_cfg_wrap"><input type="text" class="tnt_maxedlvl_input tnt_cfg_input" data-limit-building="${buildingKey}" value="${tnt.settings.getMaxedLvl(buildingKey) || ""}" title="Max level for the combined number shown in this column (empty = default)"></div></td>`;
     },
     buildTable(type) {
@@ -4429,7 +4429,7 @@
         const isVisited = tnt.citySwitcher.isActive && tnt.citySwitcher.visitedCities.includes(cityId);
         const progressClass = this.getProgressClass(cityId, isCurrentCity, hasConstruction, isVisited);
         const cfgRes = tnt.tableBuilder.configMode.resources;
-        const rowClass = isCurrentCity && !cfgRes ? ' class="tnt_selected"' : "";
+        const rowClass = isCurrentCity ? cfgRes ? ' class="tnt_cfg_sel"' : ' class="tnt_selected"' : "";
         const rowStart = html.length;
         if (tnt.citySwitcher.isActive) {
         }
@@ -4714,7 +4714,7 @@
         const isVisited = tnt.citySwitcher.isActive && tnt.citySwitcher.visitedCities.includes(cityId);
         const progressClass = this.getProgressClass(cityId, isCurrentCity, hasConstruction, isVisited);
         const cfgB = tnt.tableBuilder.configMode.buildings;
-        const rowClass = isCurrentCity && !cfgB ? ' class="tnt_selected"' : "";
+        const rowClass = isCurrentCity ? cfgB ? ' class="tnt_cfg_sel"' : ' class="tnt_selected"' : "";
         html += `<tr data-city-id="${cityId}"${rowClass}>`;
         if (cfgB && rowIdx === 0) {
           html += tnt.tableBuilder.configLabelCell("Max level");
@@ -8725,7 +8725,11 @@ body[data-tnt] .tnt_cfg_input { position: absolute; left: 0; top: 0; width: 100%
 /* While typing the box grows past the cell so long numbers stay readable */
 body[data-tnt] .tnt_cfg_input:focus { left: 50%; width: 100px; margin-left: -50px; z-index: 1000; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
 body[data-tnt] #tnt_info_resources td.tnt_config_cell, body[data-tnt] #tnt_info_resources td.tnt_config_label,
-body[data-tnt] #tnt_info_buildings_content td.tnt_config_cell, body[data-tnt] #tnt_info_buildings_content td.tnt_config_label { border: 0 !important; }
+body[data-tnt] #tnt_info_buildings_content td.tnt_config_cell, body[data-tnt] #tnt_info_buildings_content td.tnt_config_label { border: 1px solid #fdf7dd !important; }
+/* Config mode: borders are kept in the background colour (and the current town's 2px frame too) so the table size does not change */
+body[data-tnt] tr.tnt_cfg_sel td { border-top: 2px solid #fdf7dd !important; border-bottom: 2px solid #fdf7dd !important; }
+body[data-tnt] tr.tnt_cfg_sel td:first-child { border-left: 2px solid #fdf7dd !important; }
+body[data-tnt] tr.tnt_cfg_sel td:last-child { border-right: 2px solid #fdf7dd !important; }
 /* TNT dev report bar (dev builds only) */
 body[data-tnt] .tnt_debug_bar {
     position: fixed !important;
