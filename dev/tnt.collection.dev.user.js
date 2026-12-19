@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.11
+// @version      3.2.0-dev.12
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2761,7 +2761,18 @@
     } catch (e) {
     }
   }
+  function setHeaderFreeShips({ ships = null, freighters = null } = {}) {
+    const put = (suffix, v) => {
+      if (!Number.isFinite(v)) return false;
+      const el = document.querySelector(`[id^="js_GlobalMenu_"][id$="${suffix}"]`);
+      if (!el) return false;
+      el.textContent = String(Math.max(0, Math.floor(v)));
+      return true;
+    };
+    return { ships: put("freeTransporters", ships), freighters: put("freeFreighters", freighters) };
+  }
   tnt.ikariam.do = {
+    header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: prepareTransport, send: sendTransport },
     window: {
       // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
@@ -5109,6 +5120,11 @@
     ledger.S = baseS === null ? null : Math.max(0, baseS - (S || 0));
     ledger.F = baseF === null ? null : Math.max(0, baseF - (F || 0));
     ledger.at = Date.now();
+    try {
+      const h = tnt.ikariam.do.header.setFreeShips({ ships: ledger.S, freighters: ledger.F });
+      tnt.core.debug?.log?.(`[TNT] shipping: header ship numbers set ${JSON.stringify(h)}`, 2);
+    } catch (e) {
+    }
   }
   function applyLedger(info) {
     if (!info) return info;

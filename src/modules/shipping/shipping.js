@@ -84,6 +84,8 @@ function noteShipsSent(info, S, F, r) {
     ledger.S = baseS === null ? null : Math.max(0, baseS - (S || 0));
     ledger.F = baseF === null ? null : Math.max(0, baseF - (F || 0));
     ledger.at = Date.now();
+    // the header numbers of the game ("233 (233)", "3 (12)") count down too
+    try { const h = tnt.ikariam.do.header.setFreeShips({ ships: ledger.S, freighters: ledger.F }); tnt.core.debug?.log?.(`[TNT] shipping: header ship numbers set ${JSON.stringify(h)}`, 2); } catch (e) { /* the header keeps the game's number */ }
 }
 function applyLedger(info) {
     if (!info) return info;

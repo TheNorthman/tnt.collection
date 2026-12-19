@@ -250,7 +250,21 @@ function skinGameControls() {
     } catch (e) { /* plain controls still work */ }
 }
 
+// Show new free-ship numbers in the game's header (the "233 (233)" and "3 (12)" lines of the Shop box). The element ids are the game's
+// js_GlobalMenu_freeTransporters / js_GlobalMenu_freeFreighters (looked up by their ending, not proven on every skin); null leaves a number alone.
+function setHeaderFreeShips({ ships = null, freighters = null } = {}) {
+    const put = (suffix, v) => {
+        if (!Number.isFinite(v)) return false;
+        const el = document.querySelector(`[id^="js_GlobalMenu_"][id$="${suffix}"]`);
+        if (!el) return false;
+        el.textContent = String(Math.max(0, Math.floor(v)));
+        return true;
+    };
+    return { ships: put('freeTransporters', ships), freighters: put('freeFreighters', freighters) };
+}
+
 tnt.ikariam.do = {
+    header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: prepareTransport, send: sendTransport },
     window: {
         // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
