@@ -20,7 +20,7 @@ import { incomingTo, cargoTotals } from '../../shared/incoming.js';
 const wineRunwayBar = (w) => zoneBar({ pct: w.coverHours / 24 / 14 * 100, zones: [{ to: 100 / 14, color: '#ea6b62' }, { to: 50, color: '#f2a23c' }, { to: 100, color: '#7cc47c' }], label: `${icon('time', 'wine lasts')} ~${formatDuration(w.coverHours * 3600)}`, right: `use -${fmt(Math.round(w.use))} /h` });
 const RES_INDEX = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
 const RES_NAME = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Crystal Glass', sulfur: 'Sulfur' };
-const GREEN = '#7cc47c', RED = '#ea6b62', YELLOW = '#f2c744', BLUE = '#8fb8e0', GREY = 'rgba(120,120,120,.35)';
+const GREEN = '#7cc47c', RED = '#ea6b62', YELLOW = '#f2c744', BLUE = '#8fb8e0', PURPLE = '#b79ad6', ORANGE = '#f0a35e', GREY = 'rgba(120,120,120,.35)';
 const bold = (t, col) => `<b style="color:${col || '#000'} !important;">${t}</b>`;
 const ic = (i) => tnt.dataCollector.getIcon(i);
 const sciOf = (c) => { const v = c.townHall?.scientists; return Number.isFinite(v) && v !== null ? v : null; };
@@ -144,20 +144,24 @@ Object.assign(tnt.tooltip, {
         const free = Number.isFinite(Number(city.citizens)) ? Math.floor(Number(city.citizens)) : 0;
         const { isl, wood, lux } = mineWorkers(cityId);
         const ww = wood ? wood.workers : 0, lw = lux ? lux.workers : 0;
-        const other = Math.max(0, pop - ww - lw - free);
+        const th = city.townHall, num = (v) => (Number.isFinite(v) && v !== null ? v : null);
+        const sci = num(th?.scientists), pri = num(th?.priests);   // from the town's Town Hall view; null until it was opened once
+        const other = Math.max(0, pop - ww - lw - free - (sci || 0) - (pri || 0));
         const share = (n) => `${pop ? Math.round(n / pop * 100) : 0}%`;
         const luxIdx = isl && isl.tradegoodType >= 1 && isl.tradegoodType <= 4 ? isl.tradegoodType : null;
         const rows = [
             { sw: null, cells: [`${ic(0)} mine`, bold(fmt(ww)), share(ww)] },
             ...(luxIdx ? [{ sw: null, cells: [`${ic(luxIdx)} mine`, bold(fmt(lw)), share(lw)] }] : []),
             { sw: null, cells: ['Free citizens', bold(fmt(free)), share(free)] },
-            { sw: null, cells: ['Other (not split)', bold(fmt(other)), share(other)] }];
-        const segs = [{ n: ww, color: GREEN, title: `wood mine ${fmt(ww)}` }, { n: lw, color: BLUE, title: `luxury mine ${fmt(lw)}` }, { n: free, color: YELLOW, title: `free ${fmt(free)}` }, { n: other, color: GREY, title: `other ${fmt(other)}` }];
+            ...(sci !== null ? [{ sw: null, cells: [`${icon('scientist', 'scientists')} Scientists`, bold(fmt(sci)), share(sci)] }] : []),
+            ...(pri !== null ? [{ sw: null, cells: ['Priests', bold(fmt(pri)), share(pri)] }] : []),
+            ...(sci === null || other > 0 ? [{ sw: null, cells: [sci === null ? 'Scientists, priests, other' : 'Other', bold(fmt(other)), share(other)] }] : [])];
+        const segs = [{ n: ww, color: GREEN, title: `wood mine ${fmt(ww)}` }, { n: lw, color: BLUE, title: `luxury mine ${fmt(lw)}` }, { n: free, color: YELLOW, title: `free ${fmt(free)}` }, { n: sci || 0, color: PURPLE, title: `scientists ${fmt(sci || 0)}` }, { n: pri || 0, color: ORANGE, title: `priests ${fmt(pri || 0)}` }, { n: other, color: GREY, title: `other ${fmt(other)}` }];
         return tip({
             minWidth: 270, title: `Population · ${cityLabel(city, cityId)}`, tag: fmt(pop),
-            extraBars: [segBar({ segs, label: `${fmt(ww + lw)} mines · ${fmt(free)} free · ${fmt(other)} other` })],
+            extraBars: [segBar({ segs, label: `${fmt(ww + lw)} mines · ${fmt(free)} free · ${fmt((sci || 0) + (pri || 0) + other)} ${sci === null ? 'rest' : 'sci/priests/other'}` })],
             chipLines: [[tnt.tooltip.legendTable(['', 'Citizens', 'Share'], rows)], [incomeChip(townIncome(cityId))]],
-            notes: [!wood && !lux ? 'Mine workers show after the mine screen was seen once.' : 'Other: scientists, priests and whoever the game does not split out.'],
+            notes: [!wood && !lux ? 'Mine workers show after the mine screen was seen once.' : (sci === null ? 'Scientists and priests show after this town\'s Town Hall was opened once; until then they sit in the last row.' : (other > 0 ? 'Other: inhabitants not counted as mine workers, free citizens, scientists or priests (old mine data or rounding).' : ''))].filter(Boolean),
             age: ageSec(city)
         });
     },

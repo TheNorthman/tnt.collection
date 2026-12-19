@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.55
+// @version      3.2.0-dev.56
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7366,6 +7366,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   var RED2 = "#ea6b62";
   var YELLOW = "#f2c744";
   var BLUE = "#8fb8e0";
+  var PURPLE = "#b79ad6";
+  var ORANGE = "#f0a35e";
   var GREY = "rgba(120,120,120,.35)";
   var bold = (t, col) => `<b style="color:${col || "#000"} !important;">${t}</b>`;
   var ic = (i) => tnt.dataCollector.getIcon(i);
@@ -7485,23 +7487,27 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const free = Number.isFinite(Number(city.citizens)) ? Math.floor(Number(city.citizens)) : 0;
       const { isl, wood, lux } = mineWorkers(cityId);
       const ww = wood ? wood.workers : 0, lw = lux ? lux.workers : 0;
-      const other = Math.max(0, pop - ww - lw - free);
+      const th = city.townHall, num6 = (v) => Number.isFinite(v) && v !== null ? v : null;
+      const sci = num6(th?.scientists), pri = num6(th?.priests);
+      const other = Math.max(0, pop - ww - lw - free - (sci || 0) - (pri || 0));
       const share = (n) => `${pop ? Math.round(n / pop * 100) : 0}%`;
       const luxIdx = isl && isl.tradegoodType >= 1 && isl.tradegoodType <= 4 ? isl.tradegoodType : null;
       const rows = [
         { sw: null, cells: [`${ic(0)} mine`, bold(fmt(ww)), share(ww)] },
         ...luxIdx ? [{ sw: null, cells: [`${ic(luxIdx)} mine`, bold(fmt(lw)), share(lw)] }] : [],
         { sw: null, cells: ["Free citizens", bold(fmt(free)), share(free)] },
-        { sw: null, cells: ["Other (not split)", bold(fmt(other)), share(other)] }
+        ...sci !== null ? [{ sw: null, cells: [`${icon("scientist", "scientists")} Scientists`, bold(fmt(sci)), share(sci)] }] : [],
+        ...pri !== null ? [{ sw: null, cells: ["Priests", bold(fmt(pri)), share(pri)] }] : [],
+        ...sci === null || other > 0 ? [{ sw: null, cells: [sci === null ? "Scientists, priests, other" : "Other", bold(fmt(other)), share(other)] }] : []
       ];
-      const segs = [{ n: ww, color: GREEN, title: `wood mine ${fmt(ww)}` }, { n: lw, color: BLUE, title: `luxury mine ${fmt(lw)}` }, { n: free, color: YELLOW, title: `free ${fmt(free)}` }, { n: other, color: GREY, title: `other ${fmt(other)}` }];
+      const segs = [{ n: ww, color: GREEN, title: `wood mine ${fmt(ww)}` }, { n: lw, color: BLUE, title: `luxury mine ${fmt(lw)}` }, { n: free, color: YELLOW, title: `free ${fmt(free)}` }, { n: sci || 0, color: PURPLE, title: `scientists ${fmt(sci || 0)}` }, { n: pri || 0, color: ORANGE, title: `priests ${fmt(pri || 0)}` }, { n: other, color: GREY, title: `other ${fmt(other)}` }];
       return tip({
         minWidth: 270,
         title: `Population \xB7 ${cityLabel(city, cityId)}`,
         tag: fmt(pop),
-        extraBars: [segBar({ segs, label: `${fmt(ww + lw)} mines \xB7 ${fmt(free)} free \xB7 ${fmt(other)} other` })],
+        extraBars: [segBar({ segs, label: `${fmt(ww + lw)} mines \xB7 ${fmt(free)} free \xB7 ${fmt((sci || 0) + (pri || 0) + other)} ${sci === null ? "rest" : "sci/priests/other"}` })],
         chipLines: [[tnt.tooltip.legendTable(["", "Citizens", "Share"], rows)], [incomeChip(townIncome(cityId))]],
-        notes: [!wood && !lux ? "Mine workers show after the mine screen was seen once." : "Other: scientists, priests and whoever the game does not split out."],
+        notes: [!wood && !lux ? "Mine workers show after the mine screen was seen once." : sci === null ? "Scientists and priests show after this town's Town Hall was opened once; until then they sit in the last row." : other > 0 ? "Other: inhabitants not counted as mine workers, free citizens, scientists or priests (old mine data or rounding)." : ""].filter(Boolean),
         age: ageSec(city)
       });
     },

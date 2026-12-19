@@ -22,6 +22,7 @@
 - Options window: a dynamite bundle icon (inline SVG) in the top-left corner badge, picked from twelve candidates. Position is a first guess; adjust `left`/`top` of `.tntCornerIcon` if it is off.
 
 ### Fixed
+- Population tooltip: scientists and priests (from the town's Town Hall view) are now their own rows; the wrong "Other (not split)" row and note are gone, "Other" only shows a real remainder.
 - **Shipping: free ships rethought** (dev.22). The dialog no longer opens with 1 merchant ship "0 free" and a stuck "Reading the route". Free merchant ships and freighters are now counted per type as the LOWER of the game's header number, the route read and our ledger of own orders; unknown counts as 0. The dialog starts at 0 ships, picks from the header numbers at once (a freighter if one is free), and refines when the route has been read. The Freighters row is shown whenever the account owns freighters (slider off when none are free). The route read has a 12 second timeout and one retry instead of waiting for ever.
 - City tooltip: the "Building X" progress bar showed full; it now fills with elapsed time of the total build time (start and end time from the city reply)
 
