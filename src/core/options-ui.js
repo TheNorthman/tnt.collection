@@ -1,5 +1,6 @@
 import { tnt } from './tnt.js';
 import { hidePremiumBanners } from '../shared/premiumBanner.js';
+import { applyGroupOrder } from '../modules/resourceOverview/groupOrder.js';
 // options-ui.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
 // UI module - handle all DOM manipulation and event binding
@@ -138,22 +139,52 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                     ${layoutDataHtml}
                 </div></td></tr>`) + aboutSection);
 
+        // The Overview panel list: master switch, then the column groups in the order the table shows them, each with its columns in
+        // the table's order. Rows can be dragged (a column inside its group, a whole group by its header); Save stores the order.
+        const overviewRows = () => {
+            const items = {
+                cityInfo: [
+                    ['townHallHeader', 'tntCityShowTownHall', resourceSettings.showTownHall, 'Town Hall', 'Town Hall level of each town'],
+                    ['palaceOrColony', 'tntCityShowPalace', resourceSettings.showPalace, 'Palace / Governor', "Palace or Governor's Residence level of each town"],
+                    ['population', 'tntCityShowResourcesPorpulation', resourceSettings.showPopulation, 'Population', ''],
+                    ['citizens', 'tntCityShowResourcesCitizens', resourceSettings.showCitizens, 'Citizens', ''],
+                    ['gold', 'tntCityShowResourcesGold', resourceSettings.showGold, 'Gold per hour', 'Net gold of each town']
+                ],
+                resources: [
+                    ['wood', 'tntCityShowResourcesWoods', resourceSettings.showWood, 'Wood', ''],
+                    ['wine', 'tntCityShowResourcesWine', resourceSettings.showWine, 'Wine', ''],
+                    ['marble', 'tntCityShowResourcesMarble', resourceSettings.showMarble, 'Marble', ''],
+                    ['crystal', 'tntCityShowResourcesCrystal', resourceSettings.showCrystal, 'Crystal', ''],
+                    ['sulfur', 'tntCityShowResourcesSulfur', resourceSettings.showSulfur, 'Sulfur', '']
+                ],
+                military: [
+                    ['militaryUnits', 'tntCityShowMilitaryUnits', resourceSettings.showMilitaryUnits, 'Military units', 'Show military units'],
+                    ['navy', 'tntCityShowNavy', resourceSettings.showNavy, 'Navy', 'Show navy']
+                ],
+                mines: [
+                    ['mines', 'tntCityShowMines', resourceSettings.showMines, 'Mines', 'Show the wood and luxury mine levels']
+                ]
+            };
+            const labels = { cityInfo: 'City info', resources: 'Resources', military: 'Military', mines: 'Mines' };
+            const savedCols = (tnt.settings.get('columnOrder') || {}).tnt_resources_table || {};
+            const groups = applyGroupOrder(['cityInfo', 'resources', 'military', 'mines'], tnt.settings.get('resourceGroupOrder'));
+            let html = row('tntCityShowResources', resourceSettings.showResources, 'Show TNT overview', 'Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it');
+            groups.forEach(g => {
+                html += `<tr class="tntOvHead" draggable="true" data-group="${g}"><td colspan="2" class="tntOpt">&#8942;&#8942; ${labels[g]}</td></tr>`;
+                const byKey = Object.fromEntries(items[g].map(i => [i[0], i]));
+                applyGroupOrder(items[g].map(i => i[0]), savedCols[g]).forEach(k => {
+                    const i = byKey[k];
+                    html += row(i[1], i[2], i[3], i[4]).replace('<tr>', `<tr class="tntOvItem" draggable="true" data-group="${g}" data-col-key="${k}">`);
+                });
+            });
+            return html;
+        };
+
         const tabCity = cols(
-            section('Overview panel', rows([
-                ['tntCityShowResources', resourceSettings.showResources, 'Show resources', 'The overview of all your cities'],
-                ['tntCityShowResourcesPorpulation', resourceSettings.showPopulation, 'Population', ''],
-                ['tntCityShowResourcesCitizens', resourceSettings.showCitizens, 'Citizens', ''],
-                ['tntCityShowResourcesGold', resourceSettings.showGold, 'Gold per hour', 'Net gold of each town'],
-                ['tntCityShowResourcesWoods', resourceSettings.showWood, 'Wood', ''],
-                ['tntCityShowResourcesWine', resourceSettings.showWine, 'Wine', ''],
-                ['tntCityShowResourcesMarble', resourceSettings.showMarble, 'Marble', ''],
-                ['tntCityShowResourcesCrystal', resourceSettings.showCrystal, 'Crystal', ''],
-                ['tntCityShowResourcesSulfur', resourceSettings.showSulfur, 'Sulfur', ''],
-                ['tntCityShowMilitaryUnits', resourceSettings.showMilitaryUnits, 'Military units', 'Show military units'],
-                ['tntCityShowNavy', resourceSettings.showNavy, 'Navy', 'Show navy'],
-                ['tntCityShowMines', resourceSettings.showMines, 'Mines', 'Show mines']
-            ])),
-            section('Military tables', rows([
+            section('Overview panel (drag the rows to reorder the columns)', overviewRows()),
+            section('Tables (all off = a quick list of your towns)', rows([
+                ['tntCityShowResourcesTable', resourceSettings.showResourcesTable, 'Resources table', 'The resource and city overview'],
+                ['tntCityShowBuildingsTable', resourceSettings.showBuildingsTable, 'Buildings table', 'Building levels per town'],
                 ['tntCityShowArmy', resourceSettings.showArmy, 'Army table', 'Army per unit type'],
                 ['tntCityShowFleet', resourceSettings.showFleet, 'Navy table', 'Navy per ship type']
             ])) +
@@ -217,6 +248,40 @@ tnt.events.attachOptionsEventHandlers = function () {
         });
 
 
+        // Overview panel: drag a column row inside its group, or a group header to move the whole group (stored on Save)
+        let ovDrag = null;
+        const ovRows = (g) => $(`#tntOptionsView tr.tntOvItem[data-group="${g}"]`);
+        $('#tntOptionsView').off('.tntOv')
+            .on('dragstart.tntOv', 'tr.tntOvItem, tr.tntOvHead', function (e) {
+                ovDrag = this;
+                const dt = e.originalEvent && e.originalEvent.dataTransfer;
+                if (dt) { dt.effectAllowed = 'move'; dt.setData('text/plain', 'tnt'); }
+            })
+            .on('dragover.tntOv', 'tr.tntOvItem, tr.tntOvHead', function (e) {
+                if (!ovDrag || ovDrag === this) return;
+                const sameKind = $(ovDrag).hasClass('tntOvHead') ? $(this).hasClass('tntOvHead') : ($(this).hasClass('tntOvItem') && this.getAttribute('data-group') === ovDrag.getAttribute('data-group'));
+                if (sameKind) e.preventDefault();
+            })
+            .on('drop.tntOv', 'tr.tntOvItem, tr.tntOvHead', function (e) {
+                e.preventDefault();
+                const from = ovDrag; ovDrag = null;
+                if (!from || from === this) return;
+                const after = ($(from).index() < $(this).index());
+                if ($(from).hasClass('tntOvHead')) {
+                    const block = $(from).add(ovRows(from.getAttribute('data-group')));
+                    const target = $(this).add(ovRows(this.getAttribute('data-group')));
+                    if (after) target.last().after(block); else $(this).before(block);
+                } else if (after) $(this).after(from); else $(this).before(from);
+            })
+            .on('dragend.tntOv', function () { ovDrag = null; });
+
+        // order shown now, to store it on Save only when it was changed
+        const ovOrder = () => ({
+            groups: $('#tntOptionsView tr.tntOvHead').map(function () { return this.getAttribute('data-group'); }).get(),
+            cols: Object.fromEntries(['cityInfo', 'resources', 'military'].map(g => [g, ovRows(g).map(function () { return this.getAttribute('data-col-key'); }).get()]))
+        });
+        const ovInitial = JSON.stringify(ovOrder());
+
         const settingHandlers = {
             'tntAllRemovePremiumOffers': 'allRemovePremiumOffers',
             'tntAllRemoveFooterNavigation': 'allRemoveFooterNavigation',
@@ -230,6 +295,8 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntCityRemoveWalkers': 'cityRemoveWalkers',
             'tntCityRemoveSeaCreatures': 'cityRemoveSeaCreatures',
             'tntCityShowResources': 'cityShowResources',
+            'tntCityShowTownHall': 'cityShowTownHall',
+            'tntCityShowPalace': 'cityShowPalace',
             'tntCityShowResourcesPorpulation': 'cityShowResourcesPorpulation',
             'tntCityShowResourcesCitizens': 'cityShowResourcesCitizens',
             'tntCityShowResourcesGold': 'cityShowResourcesGold',
@@ -240,6 +307,8 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntCityShowResourcesSulfur': 'cityShowResourcesSulfur',
             'tntCityShowMilitaryUnits': 'cityShowMilitaryUnits',
             'tntCityShowNavy': 'cityShowNavy',
+            'tntCityShowResourcesTable': 'cityShowResourcesTable',
+            'tntCityShowBuildingsTable': 'cityShowBuildingsTable',
             'tntCityShowArmy': 'cityShowArmy',
             'tntCityShowFleet': 'cityShowFleet',
             'tntCityShowMines': 'cityShowMines',
@@ -256,6 +325,14 @@ tnt.events.attachOptionsEventHandlers = function () {
             Object.entries(settingHandlers).forEach(([elementId, settingKey]) => {
                 tnt.settings.set(settingKey, $(`#${elementId}`).is(':checked'));
             });
+
+            // Overview panel order (only when it was dragged)
+            const ovNow = ovOrder();
+            if (JSON.stringify(ovNow) !== ovInitial) {
+                tnt.settings.set('resourceGroupOrder', ovNow.groups);
+                const all = tnt.settings.get('columnOrder') || {};
+                tnt.settings.set('columnOrder', { ...all, tnt_resources_table: { ...(all.tnt_resources_table || {}), ...ovNow.cols } });
+            }
 
             // Layout keeping: same on/off logic as before
             const layoutPrefs = tnt.settings.getLayoutPrefs();

@@ -11,6 +11,7 @@ const BG = '#fdf7dd';
 const INVIS = `border:1px solid ${BG};background-color:${BG};`;
 // Columns that already have a show/hide option in the Options window: the Hide column box and that option are the same setting.
 export const HIDE_OPTION = {
+    'cityInfo:townHallHeader': 'cityShowTownHall', 'cityInfo:palaceOrColony': 'cityShowPalace',
     'cityInfo:population': 'cityShowResourcesPorpulation', 'cityInfo:citizens': 'cityShowResourcesCitizens', 'cityInfo:gold': 'cityShowResourcesGold',
     'resources:wood': 'cityShowResourcesWoods', 'resources:wine': 'cityShowResourcesWine', 'resources:marble': 'cityShowResourcesMarble',
     'resources:crystal': 'cityShowResourcesCrystal', 'resources:sulfur': 'cityShowResourcesSulfur',
@@ -45,7 +46,7 @@ function optionLines(tableId, o) {
     const maxLevel = {
         label: 'Max level',
         cell: (key, qk) => {
-            const b = tableId === 'tnt_buildings_table' ? key : (key === 'townHallHeader' && qkGroup(qk) === 'cityInfo') ? 'townHall' : null;
+            const b = tableId === 'tnt_buildings_table' ? key : (qkGroup(qk) === 'cityInfo' && key === 'townHallHeader') ? 'townHall' : (qkGroup(qk) === 'cityInfo' && key === 'palaceOrColony') ? 'palaceOrColony' : null;
             if (!b) return null;
             const v = o.maxOf(b);
             return textInput(`data-limit-building="${esc(b)}"`, v || '', 'Max level for the combined number shown in this column (empty = default)');

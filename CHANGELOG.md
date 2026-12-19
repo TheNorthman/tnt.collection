@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+- **Tables options**: the Military tables section is now "Tables" with an option for each of the four tables (new: Resources table, Buildings table). All off = the panel shows only a quick jump list of your towns.
+- **Overview panel options**: the column list in Options > City is in the table's order and can be reordered by drag and drop (columns inside a group, or whole groups); "Show resources" is renamed "Show TNT overview". New options **Town Hall** (on) and **Palace / Governor** (off, new merged column in the Resources table).
 - **Config mode (gear button)** in the Resources and Buildings tables: a gear in front of the City label toggles a mode where the first row shows an input under each column (no numbers shown). Resources: the red-background limit per resource, now adjustable and stored (setting `minLimits`; defaults 100,000 wood/wine, 50,000 marble/crystal/sulfur as before). Buildings: the max level per column, replacing the double-click editor (stored `maxedLvl` carries over). Values are saved when the field loses focus. Also: a **Hide column** option per column (setting `hiddenColumns`), Max level for the Town Hall column of the Resources table (shared with the Buildings table), and the Town Hall cell in the Resources table now shows an upgrade in progress (brown) and max level (green). Code: `tnt.tableBuilder.configMode` in `tableBuilder.js`, `getMinLimit/setMinLimit` in `settings.js`.
 - **Dim uninhabited islands** (Options, World tab, World map; on by default, setting `worldDimUninhabited`): islands without towns are shown at half brightness on the world map. This was already done by the code but had no option. Code: `tnt.world` in `src/modules/islandInfo/islandInfo.js`.
 

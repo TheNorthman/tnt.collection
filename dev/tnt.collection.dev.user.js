@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.35
+// @version      3.2.0-dev.37
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -253,6 +253,8 @@
     getResourceDisplaySettings() {
       return {
         showResources: this.get("cityShowResources", true),
+        showTownHall: this.get("cityShowTownHall", true),
+        showPalace: this.get("cityShowPalace", false),
         showPopulation: this.get("cityShowResourcesPorpulation", true),
         showCitizens: this.get("cityShowResourcesCitizens", true),
         showGold: this.get("cityShowResourcesGold", true),
@@ -263,6 +265,8 @@
         showSulfur: this.get("cityShowResourcesSulfur", true),
         showMilitaryUnits: this.get("cityShowMilitaryUnits", true),
         showNavy: this.get("cityShowNavy", true),
+        showResourcesTable: this.get("cityShowResourcesTable", true),
+        showBuildingsTable: this.get("cityShowBuildingsTable", true),
         showArmy: this.get("cityShowArmy", true),
         showFleet: this.get("cityShowFleet", true),
         showMines: this.get("cityShowMines", true)
@@ -678,6 +682,32 @@
     return els.length;
   }
 
+  // src/modules/resourceOverview/groupOrder.js
+  function applyGroupOrder(defaultKeys, saved) {
+    const result = [];
+    if (Array.isArray(saved)) {
+      for (const k of saved) if (defaultKeys.includes(k) && !result.includes(k)) result.push(k);
+    }
+    for (const k of defaultKeys) if (!result.includes(k)) result.push(k);
+    return result;
+  }
+  function moveGroup(order, dragged, target) {
+    const from = order.indexOf(dragged);
+    const to = order.indexOf(target);
+    if (from < 0 || to < 0 || from === to) return order.slice();
+    const next = order.slice();
+    next.splice(from, 1);
+    next.splice(to, 0, dragged);
+    return next;
+  }
+  function sortColumnsByGroup(columns, order, groupOf) {
+    const rank = (c) => {
+      const i = order.indexOf(groupOf(c));
+      return i < 0 ? order.length : i;
+    };
+    return columns.map((c, i) => [c, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0]);
+  }
+
   // src/core/options-ui.js
   tnt.ui.showOptionsDialog = function() {
     if ($("#tntOptionsLink").length === 0) {
@@ -806,22 +836,49 @@
                     ${layoutDataHtml}
                 </div></td></tr>`) + aboutSection
     );
+    const overviewRows = () => {
+      const items = {
+        cityInfo: [
+          ["townHallHeader", "tntCityShowTownHall", resourceSettings.showTownHall, "Town Hall", "Town Hall level of each town"],
+          ["palaceOrColony", "tntCityShowPalace", resourceSettings.showPalace, "Palace / Governor", "Palace or Governor's Residence level of each town"],
+          ["population", "tntCityShowResourcesPorpulation", resourceSettings.showPopulation, "Population", ""],
+          ["citizens", "tntCityShowResourcesCitizens", resourceSettings.showCitizens, "Citizens", ""],
+          ["gold", "tntCityShowResourcesGold", resourceSettings.showGold, "Gold per hour", "Net gold of each town"]
+        ],
+        resources: [
+          ["wood", "tntCityShowResourcesWoods", resourceSettings.showWood, "Wood", ""],
+          ["wine", "tntCityShowResourcesWine", resourceSettings.showWine, "Wine", ""],
+          ["marble", "tntCityShowResourcesMarble", resourceSettings.showMarble, "Marble", ""],
+          ["crystal", "tntCityShowResourcesCrystal", resourceSettings.showCrystal, "Crystal", ""],
+          ["sulfur", "tntCityShowResourcesSulfur", resourceSettings.showSulfur, "Sulfur", ""]
+        ],
+        military: [
+          ["militaryUnits", "tntCityShowMilitaryUnits", resourceSettings.showMilitaryUnits, "Military units", "Show military units"],
+          ["navy", "tntCityShowNavy", resourceSettings.showNavy, "Navy", "Show navy"]
+        ],
+        mines: [
+          ["mines", "tntCityShowMines", resourceSettings.showMines, "Mines", "Show the wood and luxury mine levels"]
+        ]
+      };
+      const labels = { cityInfo: "City info", resources: "Resources", military: "Military", mines: "Mines" };
+      const savedCols = (tnt.settings.get("columnOrder") || {}).tnt_resources_table || {};
+      const groups = applyGroupOrder(["cityInfo", "resources", "military", "mines"], tnt.settings.get("resourceGroupOrder"));
+      let html = row("tntCityShowResources", resourceSettings.showResources, "Show TNT overview", "Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it");
+      groups.forEach((g) => {
+        html += `<tr class="tntOvHead" draggable="true" data-group="${g}"><td colspan="2" class="tntOpt">&#8942;&#8942; ${labels[g]}</td></tr>`;
+        const byKey = Object.fromEntries(items[g].map((i) => [i[0], i]));
+        applyGroupOrder(items[g].map((i) => i[0]), savedCols[g]).forEach((k) => {
+          const i = byKey[k];
+          html += row(i[1], i[2], i[3], i[4]).replace("<tr>", `<tr class="tntOvItem" draggable="true" data-group="${g}" data-col-key="${k}">`);
+        });
+      });
+      return html;
+    };
     const tabCity = cols(
-      section("Overview panel", rows([
-        ["tntCityShowResources", resourceSettings.showResources, "Show resources", "The overview of all your cities"],
-        ["tntCityShowResourcesPorpulation", resourceSettings.showPopulation, "Population", ""],
-        ["tntCityShowResourcesCitizens", resourceSettings.showCitizens, "Citizens", ""],
-        ["tntCityShowResourcesGold", resourceSettings.showGold, "Gold per hour", "Net gold of each town"],
-        ["tntCityShowResourcesWoods", resourceSettings.showWood, "Wood", ""],
-        ["tntCityShowResourcesWine", resourceSettings.showWine, "Wine", ""],
-        ["tntCityShowResourcesMarble", resourceSettings.showMarble, "Marble", ""],
-        ["tntCityShowResourcesCrystal", resourceSettings.showCrystal, "Crystal", ""],
-        ["tntCityShowResourcesSulfur", resourceSettings.showSulfur, "Sulfur", ""],
-        ["tntCityShowMilitaryUnits", resourceSettings.showMilitaryUnits, "Military units", "Show military units"],
-        ["tntCityShowNavy", resourceSettings.showNavy, "Navy", "Show navy"],
-        ["tntCityShowMines", resourceSettings.showMines, "Mines", "Show mines"]
-      ])),
-      section("Military tables", rows([
+      section("Overview panel (drag the rows to reorder the columns)", overviewRows()),
+      section("Tables (all off = a quick list of your towns)", rows([
+        ["tntCityShowResourcesTable", resourceSettings.showResourcesTable, "Resources table", "The resource and city overview"],
+        ["tntCityShowBuildingsTable", resourceSettings.showBuildingsTable, "Buildings table", "Building levels per town"],
         ["tntCityShowArmy", resourceSettings.showArmy, "Army table", "Army per unit type"],
         ["tntCityShowFleet", resourceSettings.showFleet, "Navy table", "Navy per ship type"]
       ])) + section("City view", rows([
@@ -874,6 +931,44 @@
       $(`#tntOptionsView .tntPane[data-tnt-pane="${i}"]`).show();
       tnt.ikariam.do.window.refit();
     });
+    let ovDrag = null;
+    const ovRows = (g) => $(`#tntOptionsView tr.tntOvItem[data-group="${g}"]`);
+    $("#tntOptionsView").off(".tntOv").on("dragstart.tntOv", "tr.tntOvItem, tr.tntOvHead", function(e) {
+      ovDrag = this;
+      const dt = e.originalEvent && e.originalEvent.dataTransfer;
+      if (dt) {
+        dt.effectAllowed = "move";
+        dt.setData("text/plain", "tnt");
+      }
+    }).on("dragover.tntOv", "tr.tntOvItem, tr.tntOvHead", function(e) {
+      if (!ovDrag || ovDrag === this) return;
+      const sameKind = $(ovDrag).hasClass("tntOvHead") ? $(this).hasClass("tntOvHead") : $(this).hasClass("tntOvItem") && this.getAttribute("data-group") === ovDrag.getAttribute("data-group");
+      if (sameKind) e.preventDefault();
+    }).on("drop.tntOv", "tr.tntOvItem, tr.tntOvHead", function(e) {
+      e.preventDefault();
+      const from = ovDrag;
+      ovDrag = null;
+      if (!from || from === this) return;
+      const after = $(from).index() < $(this).index();
+      if ($(from).hasClass("tntOvHead")) {
+        const block = $(from).add(ovRows(from.getAttribute("data-group")));
+        const target = $(this).add(ovRows(this.getAttribute("data-group")));
+        if (after) target.last().after(block);
+        else $(this).before(block);
+      } else if (after) $(this).after(from);
+      else $(this).before(from);
+    }).on("dragend.tntOv", function() {
+      ovDrag = null;
+    });
+    const ovOrder = () => ({
+      groups: $("#tntOptionsView tr.tntOvHead").map(function() {
+        return this.getAttribute("data-group");
+      }).get(),
+      cols: Object.fromEntries(["cityInfo", "resources", "military"].map((g) => [g, ovRows(g).map(function() {
+        return this.getAttribute("data-col-key");
+      }).get()]))
+    });
+    const ovInitial = JSON.stringify(ovOrder());
     const settingHandlers = {
       "tntAllRemovePremiumOffers": "allRemovePremiumOffers",
       "tntAllRemoveFooterNavigation": "allRemoveFooterNavigation",
@@ -887,6 +982,8 @@
       "tntCityRemoveWalkers": "cityRemoveWalkers",
       "tntCityRemoveSeaCreatures": "cityRemoveSeaCreatures",
       "tntCityShowResources": "cityShowResources",
+      "tntCityShowTownHall": "cityShowTownHall",
+      "tntCityShowPalace": "cityShowPalace",
       "tntCityShowResourcesPorpulation": "cityShowResourcesPorpulation",
       "tntCityShowResourcesCitizens": "cityShowResourcesCitizens",
       "tntCityShowResourcesGold": "cityShowResourcesGold",
@@ -897,6 +994,8 @@
       "tntCityShowResourcesSulfur": "cityShowResourcesSulfur",
       "tntCityShowMilitaryUnits": "cityShowMilitaryUnits",
       "tntCityShowNavy": "cityShowNavy",
+      "tntCityShowResourcesTable": "cityShowResourcesTable",
+      "tntCityShowBuildingsTable": "cityShowBuildingsTable",
       "tntCityShowArmy": "cityShowArmy",
       "tntCityShowFleet": "cityShowFleet",
       "tntCityShowMines": "cityShowMines",
@@ -911,6 +1010,12 @@
       Object.entries(settingHandlers).forEach(([elementId, settingKey]) => {
         tnt.settings.set(settingKey, $(`#${elementId}`).is(":checked"));
       });
+      const ovNow = ovOrder();
+      if (JSON.stringify(ovNow) !== ovInitial) {
+        tnt.settings.set("resourceGroupOrder", ovNow.groups);
+        const all = tnt.settings.get("columnOrder") || {};
+        tnt.settings.set("columnOrder", { ...all, tnt_resources_table: { ...all.tnt_resources_table || {}, ...ovNow.cols } });
+      }
       const layoutPrefs = tnt.settings.getLayoutPrefs();
       const wantLayout = $("#tntLayoutMaintain").is(":checked");
       if (wantLayout !== !!layoutPrefs.maintainLayout) {
@@ -4034,14 +4139,15 @@
     if (!tnt.events._preview && views.includes(saved) && $(`#tnt_info_${saved}_content`).html() !== "" && $(`#tnt_info_${saved}_content`).css("display") === "none") {
       tnt.events.showViewQuiet(saved);
     }
+    const filled = views.filter((v) => $(`#tnt_info_${v}_content`).html() !== "");
     let current = views.find((v) => $(`#tnt_info_${v}_content`).css("display") !== "none") || "resources";
-    if ($(`#tnt_info_${current}_content`).html() === "") {
-      current = "resources";
+    if ($(`#tnt_info_${current}_content`).html() === "" && filled.length) {
+      current = filled[0];
       tnt.events.showViewQuiet(current);
     }
     if (tnt.events._preview) current = saved;
     views.forEach((v) => {
-      const empty = v !== "resources" && $(`#tnt_info_${v}_content`).html() === "";
+      const empty = $(`#tnt_info_${v}_content`).html() === "";
       $(`.tnt_view_${v}`).show().toggleClass("tnt_view_off", empty).toggleClass("active", v === current && !empty);
     });
     tnt.events.alignControls();
@@ -4189,32 +4295,6 @@
     return `<img src="${BASE}resources/icon_${good}.png" alt="" style="height:14px;width:auto;vertical-align:middle;margin-right:4px;" onerror="this.remove()">${name}`;
   }
 
-  // src/modules/resourceOverview/groupOrder.js
-  function applyGroupOrder(defaultKeys, saved) {
-    const result = [];
-    if (Array.isArray(saved)) {
-      for (const k of saved) if (defaultKeys.includes(k) && !result.includes(k)) result.push(k);
-    }
-    for (const k of defaultKeys) if (!result.includes(k)) result.push(k);
-    return result;
-  }
-  function moveGroup(order, dragged, target) {
-    const from = order.indexOf(dragged);
-    const to = order.indexOf(target);
-    if (from < 0 || to < 0 || from === to) return order.slice();
-    const next = order.slice();
-    next.splice(from, 1);
-    next.splice(to, 0, dragged);
-    return next;
-  }
-  function sortColumnsByGroup(columns, order, groupOf) {
-    const rank = (c) => {
-      const i = order.indexOf(groupOf(c));
-      return i < 0 ? order.length : i;
-    };
-    return columns.map((c, i) => [c, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0]);
-  }
-
   // src/modules/resourceOverview/columnOrder.js
   var ROW = /<tr\b[^>]*>[\s\S]*?<\/tr>/g;
   var CELL = /<(td|th)\b[^>]*>[\s\S]*?<\/\1>/g;
@@ -4282,6 +4362,8 @@
   var BG = "#fdf7dd";
   var INVIS = `border:1px solid ${BG};background-color:${BG};`;
   var HIDE_OPTION = {
+    "cityInfo:townHallHeader": "cityShowTownHall",
+    "cityInfo:palaceOrColony": "cityShowPalace",
     "cityInfo:population": "cityShowResourcesPorpulation",
     "cityInfo:citizens": "cityShowResourcesCitizens",
     "cityInfo:gold": "cityShowResourcesGold",
@@ -4315,7 +4397,7 @@
     const maxLevel = {
       label: "Max level",
       cell: (key, qk) => {
-        const b = tableId === "tnt_buildings_table" ? key : key === "townHallHeader" && qkGroup(qk) === "cityInfo" ? "townHall" : null;
+        const b = tableId === "tnt_buildings_table" ? key : qkGroup(qk) === "cityInfo" && key === "townHallHeader" ? "townHall" : qkGroup(qk) === "cityInfo" && key === "palaceOrColony" ? "palaceOrColony" : null;
         if (!b) return null;
         const v = o.maxOf(b);
         return textInput(`data-limit-building="${esc(b)}"`, v || "", "Max level for the combined number shown in this column (empty = default)");
@@ -4435,7 +4517,28 @@
     realDisplaySettings() {
       return tnt.settings.getResourceDisplaySettings();
     },
+    // Quick jump list: with all four tables switched off the panel only keeps a list of the towns (click = go to that town)
+    buildJumpList() {
+      const cities = tnt.data.storage.city || {};
+      const ids = tnt.dataCollector.sortCities();
+      if (!ids.length) return "";
+      const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+      const th = "padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;";
+      let html = '<table id="tnt_jump_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>';
+      html += '<tr class="tnt_category_header"><th class="tnt_category_header" style="background-color:#DBBE8C;border:1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th></tr>';
+      html += `<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="position:relative;${th}"><div style="position:relative; min-width:120px; text-align:center;"><span style="display:inline-block; text-align:center; min-width:60px;">City</span></div></th></tr>`;
+      ids.forEach((cityId) => {
+        const city = cities[cityId];
+        if (!city) return;
+        const sel = cityId == currentCityId ? ' class="tnt_selected"' : "";
+        html += `<tr data-city-id="${cityId}"${sel}><td class="tnt_city tnt_left" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${tnt.dataCollector.getIcon(city.producedTradegood)} ${tnt.get.city.name(cityId)}</a></td></tr>`;
+      });
+      return html + "</tbody></table>";
+    },
     buildTable(type) {
+      const shown = tnt.settings.getResourceDisplaySettings();
+      if (type === "resources" && !shown.showResourcesTable) return !shown.showBuildingsTable && !shown.showArmy && !shown.showFleet ? this.buildJumpList() : "";
+      if (type === "buildings" && !shown.showBuildingsTable) return "";
       let html = "";
       if (type === "resources") html = this.buildResourceTable();
       else if (type === "buildings") html = this.buildBuildingTable();
@@ -4465,7 +4568,9 @@
       if (sortedCityIds.length === 0) {
         return "<div>No city data available</div>";
       }
-      let cityColspan = 1;
+      let cityColspan = 0;
+      if (settings.showTownHall) cityColspan++;
+      if (settings.showPalace) cityColspan++;
       if (settings.showPopulation) cityColspan++;
       if (settings.showCitizens) cityColspan++;
       if (settings.showGold) cityColspan++;
@@ -4493,7 +4598,7 @@
       html += '<tr class="tnt_category_header">';
       html += '<th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th>';
       html += join({
-        cityInfo: groupTh("cityInfo", cityColspan, "City Info"),
+        cityInfo: cityColspan > 0 ? groupTh("cityInfo", cityColspan, "City Info") : "",
         resources: resourcesSpan > 0 ? groupTh("resources", resourcesSpan, "Resources") : "",
         military: militarySpan > 0 ? groupTh("military", militarySpan, "Military") : "",
         mines: minesSpan > 0 ? groupTh("mines", minesSpan, "Mines") : ""
@@ -4507,11 +4612,18 @@
       html += "</div></th>";
       const hp = {};
       hp.cityInfo = seg(() => {
-        html += '<th class="tnt_center tnt_bold" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
-        html += '<span class="tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="townHallHeader" style="display:inline-block;line-height:0;">';
-        html += `<a href="#" style="display:inline-block;line-height:0;" onclick="ajaxHandlerCall('?view=buildingDetail&buildingId=0&helpId=1');return false;">`;
-        html += '<img class="tnt_resource_icon tnt_building_icon" src="/cdn/all/both/img/city/townhall_l.png">';
-        html += "</a></span></th>";
+        if (settings.showTownHall) {
+          html += '<th class="tnt_center tnt_bold" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
+          html += '<span class="tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="townHallHeader" style="display:inline-block;line-height:0;">';
+          html += `<a href="#" style="display:inline-block;line-height:0;" onclick="ajaxHandlerCall('?view=buildingDetail&buildingId=0&helpId=1');return false;">`;
+          html += '<img class="tnt_resource_icon tnt_building_icon" src="/cdn/all/both/img/city/townhall_l.png">';
+          html += "</a></span></th>";
+        }
+        if (settings.showPalace) {
+          html += '<th class="tnt_center tnt_bold tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="header" data-building-type="palaceOrColony" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
+          html += `<a href="#" onclick="ajaxHandlerCall('?view=buildingDetail&buildingId=11&helpId=1');return false;"><img class="tnt_resource_icon tnt_building_icon tnt_tooltip_target" src="/cdn/all/both/img/city/palace_l.png" alt="Palace" data-tooltip-section="building" data-tooltip-context="header" data-building-type="palaceOrColony"></a>`;
+          html += `<a href="#" onclick="ajaxHandlerCall('?view=buildingDetail&buildingId=17&helpId=1');return false;"><img class="tnt_resource_icon tnt_building_icon tnt_tooltip_target" src="/cdn/all/both/img/city/palaceColony_l.png" alt="Governor's Residence" data-tooltip-section="building" data-tooltip-context="header" data-building-type="palaceOrColony"></a></th>`;
+        }
         if (settings.showPopulation) {
           html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
           html += '<span class="tnt_tooltip_target" data-resource="population">' + tnt.dataCollector.getIcon("population") + "</span></th>";
@@ -4593,7 +4705,11 @@
           const thBuilding_cons = thBuilding.some((b) => b.underConstruction);
           const thMax = tnt.settings.getMaxedLvl("townHall");
           const thMaxed = thMax && !thBuilding_cons && typeof townHallLevel === "number" && townHallLevel >= thMax;
-          html += `<td class="tnt_building_level${townHallGreen ? " green" : ""}${thMaxed ? " tnt_building_maxed" : ""} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="townHall" data-city-id="${cityId}"${thOpen} style="padding:4px;text-align:center;border:1px solid #000;background-color:${thBuilding_cons ? "#80404050" : "#fdf7dd"};${thOpen ? "cursor:pointer;" : ""}">${townHallLevel}</td>`;
+          if (settings.showTownHall) html += `<td class="tnt_building_level${townHallGreen ? " green" : ""}${thMaxed ? " tnt_building_maxed" : ""} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="townHall" data-city-id="${cityId}"${thOpen} style="padding:4px;text-align:center;border:1px solid #000;background-color:${thBuilding_cons ? "#80404050" : "#fdf7dd"};${thOpen ? "cursor:pointer;" : ""}">${townHallLevel}</td>`;
+          if (settings.showPalace) {
+            const merged = (city.buildings?.palace || []).concat(city.buildings?.palaceColony || []);
+            html += tnt.tableBuilder.renderBuildingLevelCell(merged, "palaceOrColony", cityId);
+          }
           if (settings.showPopulation) {
             const val2 = parseInt(Math.round(city.population)).toLocaleString();
             html += `<td class="tnt_population tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="population" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${val2}</td>`;
@@ -4662,7 +4778,8 @@
       html += '<td class="tnt_total tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="total" data-cityinfo="finances" style="padding:4px;text-align:left;border:1px solid #000;background-color:#faeac6;font-weight:bold;">Total</td>';
       const tp = {};
       tp.cityInfo = seg(() => {
-        html += '<td style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;"></td>';
+        if (settings.showTownHall) html += '<td style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;"></td>';
+        if (settings.showPalace) html += `<td class="tnt_building_level" style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${tnt.dataCollector.calculateBuildingTotals([{ key: "palaceOrColony" }]).palaceOrColony || ""}</td>`;
         if (settings.showPopulation) {
           html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totals.population.toLocaleString()}</td>`;
         }
@@ -8865,6 +8982,8 @@ body[data-tnt] #tnt_info_resources tr.tnt_cfg_sel td:first-child, body[data-tnt]
 body[data-tnt] #tnt_info_resources tr.tnt_cfg_sel td:last-child, body[data-tnt] #tnt_info_buildings_content tr.tnt_cfg_sel td:last-child { border-right: 2px solid #fdf7dd !important; }
 /* the footer keeps the normal black border */
 body[data-tnt] #tnt_info_resources td.tnt_config_footer, body[data-tnt] #tnt_info_buildings_content td.tnt_config_footer { border: 1px solid #000 !important; }
+#tntOptionsView tr.tntOvHead td { background: #F2DFA6; font-weight: bold; cursor: move; border-top: 1px solid #D9A55B; }
+#tntOptionsView tr.tntOvItem { cursor: move; }
 /* TNT dev report bar (dev builds only) */
 body[data-tnt] .tnt_debug_bar {
     position: fixed !important;

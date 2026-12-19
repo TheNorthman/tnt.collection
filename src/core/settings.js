@@ -194,6 +194,8 @@ tnt.settings = {
         getResourceDisplaySettings() {
             return {
                 showResources: this.get("cityShowResources", true),
+                showTownHall: this.get("cityShowTownHall", true),
+                showPalace: this.get("cityShowPalace", false),
                 showPopulation: this.get("cityShowResourcesPorpulation", true),
                 showCitizens: this.get("cityShowResourcesCitizens", true),
                 showGold: this.get("cityShowResourcesGold", true),
@@ -204,6 +206,8 @@ tnt.settings = {
                 showSulfur: this.get("cityShowResourcesSulfur", true),
                 showMilitaryUnits: this.get("cityShowMilitaryUnits", true),
                 showNavy: this.get("cityShowNavy", true),
+                showResourcesTable: this.get("cityShowResourcesTable", true),
+                showBuildingsTable: this.get("cityShowBuildingsTable", true),
                 showArmy: this.get("cityShowArmy", true),
                 showFleet: this.get("cityShowFleet", true),
                 showMines: this.get("cityShowMines", true)

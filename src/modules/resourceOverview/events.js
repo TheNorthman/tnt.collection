@@ -108,11 +108,12 @@ tnt.events.syncViewButtons = function () {
         tnt.events.showViewQuiet(saved);
     }
     // own display value, not :visible: a minimized panel hides every table but the chosen one must stay chosen
+    const filled = views.filter(v => $(`#tnt_info_${v}_content`).html() !== '');
     let current = views.find(v => $(`#tnt_info_${v}_content`).css('display') !== 'none') || 'resources';
-    if ($(`#tnt_info_${current}_content`).html() === '') { current = 'resources'; tnt.events.showViewQuiet(current); }
+    if ($(`#tnt_info_${current}_content`).html() === '' && filled.length) { current = filled[0]; tnt.events.showViewQuiet(current); }
     if (tnt.events._preview) current = saved; // the button mark follows the chosen table, not the quick view
     views.forEach(v => {
-        const empty = v !== 'resources' && $(`#tnt_info_${v}_content`).html() === '';
+        const empty = $(`#tnt_info_${v}_content`).html() === '';
         $(`.tnt_view_${v}`).show().toggleClass('tnt_view_off', empty).toggleClass('active', v === current && !empty);
     });
     tnt.events.alignControls();
