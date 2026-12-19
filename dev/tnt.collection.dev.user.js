@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.24
+// @version      3.2.0-dev.25
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4287,12 +4287,12 @@
     // Red-background limit for one resource (stored; empty field = default)
     configResCell(resKey, withInput) {
       if (!withInput) return `<td class="tnt_config_cell" style="${this.configCellStyle}"></td>`;
-      return `<td class="tnt_config_cell" style="${this.configCellStyle}"><input type="text" class="tnt_limit_input tnt_cfg_input" data-limit-res="${resKey}" value="${tnt.settings.getMinLimit(resKey)}" title="Red background when below this amount (empty = default ${tnt.settings.defaultMinLimit(resKey).toLocaleString()})"></td>`;
+      return `<td class="tnt_config_cell" style="${this.configCellStyle}"><div class="tnt_cfg_wrap"><input type="text" class="tnt_limit_input tnt_cfg_input" data-limit-res="${resKey}" value="${tnt.settings.getMinLimit(resKey)}" title="Red background when below this amount (empty = default ${tnt.settings.defaultMinLimit(resKey).toLocaleString()})"></div></td>`;
     },
     // Max level for the combined number of one building column (stored; empty = default)
     configBuildingCell(buildingKey, withInput) {
       if (!withInput) return `<td class="tnt_config_cell" style="${this.configCellStyle}"></td>`;
-      return `<td class="tnt_config_cell" style="${this.configCellStyle}"><input type="text" class="tnt_maxedlvl_input tnt_cfg_input" data-limit-building="${buildingKey}" value="${tnt.settings.getMaxedLvl(buildingKey) || ""}" title="Max level for the combined number shown in this column (empty = default)"></td>`;
+      return `<td class="tnt_config_cell" style="${this.configCellStyle}"><div class="tnt_cfg_wrap"><input type="text" class="tnt_maxedlvl_input tnt_cfg_input" data-limit-building="${buildingKey}" value="${tnt.settings.getMaxedLvl(buildingKey) || ""}" title="Max level for the combined number shown in this column (empty = default)"></div></td>`;
     },
     buildTable(type) {
       let html = "";
@@ -8698,7 +8698,10 @@ body[data-tnt] #tnt_info_resources th[data-col-key] {
 /* Config mode (gear button in the City header of the resource and buildings tables) */
 body[data-tnt] .tnt_gear { cursor: pointer; margin-right: 4px; opacity: .6; font-size: 14px; }
 body[data-tnt] .tnt_gear:hover, body[data-tnt] .tnt_gear.tnt_gear_on { opacity: 1; color: #b05000; }
-body[data-tnt] .tnt_cfg_input { width: 54px; box-sizing: border-box; margin: 0; padding: 0 2px; border: 1px solid #999; font-size: 11px; line-height: 1.2em; text-align: center; }
+body[data-tnt] .tnt_cfg_wrap { position: relative; height: 18px; min-width: 40px; }
+body[data-tnt] .tnt_cfg_input { position: absolute; left: 0; top: 0; width: 100%; height: 18px; box-sizing: border-box; margin: 0; padding: 0 2px; border: 1px solid #999; font-size: 11px; line-height: 16px; text-align: center; }
+/* While typing the box grows past the cell so long numbers stay readable */
+body[data-tnt] .tnt_cfg_input:focus { left: 50%; width: 100px; margin-left: -50px; z-index: 1000; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
 /* TNT dev report bar (dev builds only) */
 body[data-tnt] .tnt_debug_bar {
     position: fixed !important;

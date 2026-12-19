@@ -22,13 +22,13 @@ tnt.tableBuilder = {
     // Red-background limit for one resource (stored; empty field = default)
     configResCell(resKey, withInput) {
         if (!withInput) return `<td class="tnt_config_cell" style="${this.configCellStyle}"></td>`;
-        return `<td class="tnt_config_cell" style="${this.configCellStyle}"><input type="text" class="tnt_limit_input tnt_cfg_input" data-limit-res="${resKey}" value="${tnt.settings.getMinLimit(resKey)}" title="Red background when below this amount (empty = default ${tnt.settings.defaultMinLimit(resKey).toLocaleString()})"></td>`;
+        return `<td class="tnt_config_cell" style="${this.configCellStyle}"><div class="tnt_cfg_wrap"><input type="text" class="tnt_limit_input tnt_cfg_input" data-limit-res="${resKey}" value="${tnt.settings.getMinLimit(resKey)}" title="Red background when below this amount (empty = default ${tnt.settings.defaultMinLimit(resKey).toLocaleString()})"></div></td>`;
     },
 
     // Max level for the combined number of one building column (stored; empty = default)
     configBuildingCell(buildingKey, withInput) {
         if (!withInput) return `<td class="tnt_config_cell" style="${this.configCellStyle}"></td>`;
-        return `<td class="tnt_config_cell" style="${this.configCellStyle}"><input type="text" class="tnt_maxedlvl_input tnt_cfg_input" data-limit-building="${buildingKey}" value="${tnt.settings.getMaxedLvl(buildingKey) || ''}" title="Max level for the combined number shown in this column (empty = default)"></td>`;
+        return `<td class="tnt_config_cell" style="${this.configCellStyle}"><div class="tnt_cfg_wrap"><input type="text" class="tnt_maxedlvl_input tnt_cfg_input" data-limit-building="${buildingKey}" value="${tnt.settings.getMaxedLvl(buildingKey) || ''}" title="Max level for the combined number shown in this column (empty = default)"></div></td>`;
     },
 
     buildTable(type) {
