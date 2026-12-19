@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.38
+// @version      3.2.0-dev.39
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13,8 +13,8 @@
 // @grant        GM_setValue
 // @grant        GM_log
 // @grant        GM_xmlhttpRequest
-// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
-// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
+// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
+// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
 // @homepageURL  https://github.com/TheNorthman/tnt.collection
 // @supportURL   https://github.com/TheNorthman/tnt.collection/issues
 // ==/UserScript==
@@ -2004,6 +2004,47 @@
     };
   }
 
+  // src/ikariam/movementProbe.js
+  var KEY = /transport|movement|fleet|merchant|cargo|arriv|journey|shipping|trade(?!r)/i;
+  function scanKeys(root, { maxDepth = 7, max = 600, limit = 40 } = {}) {
+    const out = [], seen = /* @__PURE__ */ new WeakSet();
+    const walk = (o, path, depth) => {
+      if (!o || typeof o !== "object" || out.length >= limit || depth > maxDepth || seen.has(o)) return;
+      seen.add(o);
+      for (const k of Object.keys(o)) {
+        let v;
+        try {
+          v = o[k];
+        } catch {
+          continue;
+        }
+        if (typeof v === "function") continue;
+        if (KEY.test(k)) {
+          let s;
+          try {
+            s = typeof v === "string" ? v : JSON.stringify(v);
+          } catch {
+            s = String(v);
+          }
+          out.push({ path: `${path}.${k}`, value: String(s).replace(/\s+/g, " ").slice(0, max) });
+          if (out.length >= limit) return;
+        } else walk(v, `${path}.${k}`, depth + 1);
+      }
+    };
+    walk(root, "", 0);
+    return out;
+  }
+  function probeReply(tuples, htmlMax = 2e4) {
+    const found = { navyHtml: null, keys: [] };
+    for (const t of Array.isArray(tuples) ? tuples : []) {
+      if (!Array.isArray(t)) continue;
+      const [method, params] = t;
+      if (method === "changeView" && Array.isArray(params) && params[0] === "merchantNavy" && typeof params[1] === "string") found.navyHtml = params[1].replace(/\s+/g, " ").slice(0, htmlMax);
+      else if ((method === "updateGlobalData" || method === "updateBackgroundData" || method === "updateTemplateData") && params && typeof params === "object") found.keys.push(...scanKeys(params).map((k) => ({ method, ...k })));
+    }
+    return found;
+  }
+
   // src/ikariam/hook-observe.js
   function wrapParseResponse(target, onReply, seen = /* @__PURE__ */ new WeakSet()) {
     if (!target || typeof target.parseResponse !== "function" || target.parseResponse.__tntObserved) return false;
@@ -2069,7 +2110,18 @@
     try {
       tnt.core.bus.on("ikariam:*", (e) => tnt.debug?.trail?.(`${e.name} #${e.seq}`));
       const seen = /* @__PURE__ */ new WeakSet();
-      const onReply = (r) => tnt.ikariam.observer.observe(r);
+      const onReply = (r) => {
+        tnt.ikariam.observer.observe(r);
+        if (tnt.debug?.report) {
+          try {
+            const p = probeReply(typeof r === "string" ? JSON.parse(r) : r);
+            if (p.navyHtml) tnt.debug.report("movements: Trade Fleet view html", p.navyHtml);
+            if (p.keys.length) tnt.debug.report("movements: keys in last replies", p.keys.slice(0, 25));
+          } catch {
+          }
+        }
+      };
+      tnt.debug?.probe?.("movements: live model keys", () => ({ model: scanKeys(typeof ikariam !== "undefined" ? ikariam.model : null), background: scanKeys(typeof ikariam !== "undefined" ? ikariam.backgroundView?.screen?.data : null) }));
       const a = typeof ajax !== "undefined" && wrapParseResponse(ajax.Responder, onReply, seen);
       const b = typeof ikariam !== "undefined" && wrapParseResponse(ikariam.controller?.ajaxResponder, onReply, seen);
       log(`[TNT] Ikariam observer installed (ajax.Responder: ${a}, controller responder: ${b})`, 2);
@@ -4299,9 +4351,9 @@
   // src/modules/resourceOverview/columnOrder.js
   var ROW = /<tr\b[^>]*>[\s\S]*?<\/tr>/g;
   var CELL = /<(td|th)\b[^>]*>[\s\S]*?<\/\1>/g;
-  var KEY = /data-(?:building-type|resource|mine)="([^"]+)"|data-cityinfo="(unit:[^"]+|townHallHeader)"/;
+  var KEY2 = /data-(?:building-type|resource|mine)="([^"]+)"|data-cityinfo="(unit:[^"]+|townHallHeader)"/;
   function columnKey(cellHtml) {
-    const m = KEY.exec(cellHtml);
+    const m = KEY2.exec(cellHtml);
     return m ? m[1] || m[2] : null;
   }
   function columnGroups(categoryRow, count) {
