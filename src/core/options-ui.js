@@ -114,7 +114,8 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             ['tntAllChangeNavigationCoord', settings.changeNavigationCoord, 'Number coord input', 'Make the footer coordinate fields number inputs']
         ]));
         const secFleet = section('Trade Fleet', rows([
-            ['tntMerchantNavyExpandAll', tnt.settings.get('merchantNavyExpandAll', true), 'Expand all rows', 'Open the Trade Fleet view with every transport row expanded']
+            ['tntMerchantNavyExpandAll', tnt.settings.get('merchantNavyExpandAll', true), 'Expand all rows', 'Open the Trade Fleet view with every transport row expanded'],
+            ['tntFleetAutoRefresh', tnt.settings.get('fleetAutoRefresh', true) !== false, 'Read transports in the background', 'Read the Trade Fleet every few minutes (the same request the game makes when you open it) so the town and resource tooltips show goods on their way']
         ]));
         const secShip = section('Shipping (drag a resource number onto the same resource of another town)', rows([
             ['tntShippingDryRun', tnt.settings.get('shippingDryRun', true) !== false, 'Dry run', 'Show everything but do not really send ships. Switch off to send for real.'],
@@ -315,6 +316,7 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntNotificationAdvisors': 'notificationAdvisors',
             'tntNotificationSound': 'notificationSound',
             'tntMerchantNavyExpandAll': 'merchantNavyExpandAll',
+            'tntFleetAutoRefresh': 'fleetAutoRefresh',
             'tntWorldDimUninhabited': 'worldDimUninhabited',
             'tntShippingDryRun': 'shippingDryRun',
             'tntShippingShiftDrop': 'shippingShiftDrop'

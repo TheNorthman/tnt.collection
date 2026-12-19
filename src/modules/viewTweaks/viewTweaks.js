@@ -6,6 +6,7 @@
 // One difference on purpose: handlers run after the whole reply has been processed, not in the middle of it.
 // Presentation DOM is allowed here (rule 7.x); game state is read through tnt.ikariam.get only.
 import { parseWorkshop } from '../../shared/workshop.js';
+import { toMovements } from '../../shared/incoming.js';
 import { parseResearchFlags } from '../../shared/unitAvailability.js';
 import { tnt } from '../../core/tnt.js';
 
@@ -182,6 +183,20 @@ export const viewTweaksModule = {
             tnt.data.storage.upkeepDiscount = { army: d.army, fleet: d.fleet, seenAt: Date.now() };
             tnt.core.storage.save();
         });
+        // Trade Fleet: transports on their way (read from the view the player opened, or by TNT itself, see refreshFleet below)
+        ctx.bus.on('ikariam:fleet.seen', (e) => guard('fleet', () => {
+            tnt.data.storage.movements = toMovements(e.payload);
+            tnt.core.storage.save();
+        }));
+        // keep the list fresh without the player opening the Trade Fleet: at most every 4 minutes, after a city refresh, when the option is on
+        let fleetBusy = false;
+        const refreshFleet = () => {
+            const seen = tnt.data?.storage?.movements?.seenAt || 0;
+            if (!tnt.ikariam?.do?.fleet || fleetBusy || Date.now() - seen < 4 * 60 * 1000 || tnt.settings.get('fleetAutoRefresh', true) === false) return;
+            fleetBusy = true;
+            Promise.resolve(tnt.ikariam.do.fleet.refresh()).catch(() => false).finally(() => { fleetBusy = false; });
+        };
+        ctx.bus.on('ikariam:city.refreshed', () => guard('fleet refresh', () => setTimeout(refreshFleet, 1500)));
         ctx.bus.on('ikariam:research.seen', (e) => guard('research', () => {
             const r = e.payload, now = Date.now();
             const flags = (tnt.data.storage.research ||= {});

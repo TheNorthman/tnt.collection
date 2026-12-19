@@ -100,6 +100,9 @@ Dev builds (not the release) show a small bar *Copy report for Claude* at the bo
 ## Research tracking
 Open the Research Advisor and click through each area once. TNT stores which researches you have, scientists, points and points per hour. Unit tooltips (Army/Navy header icons) then show missing researches, their points, a points bar and an estimated time.
 
+## Incoming transports in tooltips
+The town name tooltip and each resource tooltip of the Resources table show goods that are on their way to that town (from the Trade Fleet view, see game-mechanics.md "Trade Fleet view"): goods, from which town, time to arrival. The resource tooltip also gives the stock after arrival. TNT reads the Trade Fleet itself every few minutes (option `fleetAutoRefresh`, default on). Code: `src/ikariam/fleetView.js`, `src/shared/incoming.js`, `incomingBlock` in `src/modules/tooltip/cellTips.js`.
+
 ## Trade Fleet auto-expand
 Opening the Trade Fleet (view id `merchantNavy`) runs the page function `pulldownAll()`, the game's "Expand all" arrow (`<a href="#" onclick="pulldownAll();return false;" title="Expand all">`) in the view header, so all goods-transport rows are open. Option on the General tab (`merchantNavyExpandAll`, default on). Code: `src/modules/viewTweaks/viewTweaks.js`.
 

@@ -131,7 +131,7 @@ tnt.tooltip = {
 
     // Tooltip of one resource number (one own city, one resource): stock against capacity as a bar, production, time to full.
     // The stock is what was seen last; "est" adds the production since then.
-    resourceTip(city, key, cityName, resName) {
+    resourceTip(city, key, cityName, resName, cityId) {
         const f = resourceFacts(city, key);
         const pct = f.stock !== null && f.capacity ? Math.round(f.stock / f.capacity * 100) : null;
         // production is the figure that matters most: its own line above the bar
@@ -146,7 +146,7 @@ tnt.tooltip = {
         if (f.wineSpending) lines[0].push(chip({ label: 'wine used', value: `-${fmt(f.wineSpending)}`, unit: '/h', kind: 'bad' }));
         // an estimate that differs from the stock under the cursor is worth a chip
         if (f.estimate !== null && f.seenAgo > 120) lines[0].push(chip({ label: 'now', value: `~${fmt(Math.round(f.estimate))}`, kind: 'est' }));
-        const ex = tnt.tooltip.resourceExtras(city, key, f);
+        const ex = tnt.tooltip.resourceExtras(city, key, f, cityId);
         return tip({
             title: `${resName} · ${cityName}`,
             tag: f.stock !== null && pct === null ? fmt(f.stock) : '',
@@ -384,7 +384,7 @@ tnt.tooltip = {
             const names = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Crystal Glass', sulfur: 'Sulfur' };
             let html;
             if (context === 'cell' && RESOURCE_KEYS.includes(key) && storeCity) {
-                html = tnt.tooltip.resourceTip(storeCity, key, cityName, names[key]);
+                html = tnt.tooltip.resourceTip(storeCity, key, cityName, names[key], cityId);
             } else if (RESOURCE_KEYS.includes(key)) {
                 // header icon: this city's production and what the resource is for
                 const p1 = tnt.utils.calculateProduction(cityId, 1)[key], p24 = tnt.utils.calculateProduction(cityId, 24)[key];

@@ -187,6 +187,22 @@ async function prepareTransport(srcId, dstId) {
     if (!info) throw new Error('transport view not readable');
     return info;
 }
+// Read-only: the Trade Fleet view (transports on their way), fetched like the game's own request but never shown. The reply goes to the
+// observer as a "fleet.seen" event; nothing else of the reply is used. Returns true when a fleet table was read.
+async function refreshFleet() {
+    const cityId = tnt.ikariam.observer.snapshot().cityId;
+    if (!cityId) return false;
+    const q = new URLSearchParams({ view: 'merchantNavy', backgroundView: 'city', currentCityId: String(cityId), templateView: 'merchantNavy', actionRequest: String(currentToken() ?? ''), ajax: '1' });
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    let text;
+    try { const res = await fetch(`/?${q.toString()}`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); text = await res.text(); }
+    catch (e) { return false; }
+    finally { clearTimeout(timer); }
+    keepToken(text);
+    let tuples; try { tuples = JSON.parse(text); } catch (e) { return false; }
+    const view = Array.isArray(tuples) && tuples.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && t[1][0] === 'merchantNavy');
+    return view && typeof view[1][1] === 'string' ? tnt.ikariam.observer.observeFleet(view[1][1]) : false;
+}
 // After the game handled our send it shows the Trading Port view; close it by clicking the game's own close control
 // (best effort: the game has no documented function for it, so look for a visible control named "close" in the building view).
 function closePortView() {
@@ -272,6 +288,7 @@ function setHeaderFreeShips({ ships = null, freighters = null } = {}) {
 tnt.ikariam.do = {
     header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: prepareTransport, send: sendTransport },
+    fleet: { refresh: refreshFleet },
     window: {
         // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
         // Ask the game to resize its windows to their content (call after folding sections or switching tabs).

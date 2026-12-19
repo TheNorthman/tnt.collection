@@ -4,6 +4,7 @@
 //  commit before emit, fixed emit order, diff-based *.updated, *.refreshed always, a failed parse keeps old snapshots.
 // Event payloads carry ids only, never game values: subscribers read values with getters.
 import { normalizeHeader, normalizeBackground, normalizeIsland, isIslandBackground } from './normalize.js';
+import { parseFleetView } from './fleetView.js';
 import { parseUpgradeCost } from './upgradeCost.js';
 import { parseMineView } from './mineView.js';
 import { parseResearchAdvisor } from './researchView.js';
@@ -115,7 +116,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
             if (method === 'updateGlobalData' && params && typeof params === 'object') found.global = params;
             else if (method === 'updateBackgroundData' && params && typeof params === 'object') found.background = params;
             else if (method === 'updateTemplateData' && params && typeof params === 'object') found.template = { ...(found.template || {}), ...params };
-            else if (method === 'changeView' && Array.isArray(params) && typeof params[0] === 'string') { found.view = params[0]; if (params[0] === 'cityMilitary') found.html = params[1]; if (params[0] === 'townHall' && typeof params[1] === 'string') found.thHtml = params[1]; if (params[0] === 'resource' || params[0] === 'tradegood') found.mineHtml = params[1]; if (typeof params[1] === 'string' && /Research \(\d+%\)/.test(params[1])) found.discount = [...params[1].matchAll(/Research \((\d+)%\)/g)].map(x => parseInt(x[1], 10)); if (typeof params[1] === 'string' && params[1].includes('id="buildingUpgrade"')) found.upgrade = { type: params[0], html: params[1] }; }
+            else if (method === 'changeView' && Array.isArray(params) && typeof params[0] === 'string') { found.view = params[0]; if (params[0] === 'merchantNavy' && typeof params[1] === 'string') found.navyHtml = params[1]; if (params[0] === 'cityMilitary') found.html = params[1]; if (params[0] === 'townHall' && typeof params[1] === 'string') found.thHtml = params[1]; if (params[0] === 'resource' || params[0] === 'tradegood') found.mineHtml = params[1]; if (typeof params[1] === 'string' && /Research \(\d+%\)/.test(params[1])) found.discount = [...params[1].matchAll(/Research \((\d+)%\)/g)].map(x => parseInt(x[1], 10)); if (typeof params[1] === 'string' && params[1].includes('id="buildingUpgrade"')) found.upgrade = { type: params[0], html: params[1] }; }
         }
         return found;
     }
@@ -133,9 +134,13 @@ export function createObserver({ bus, now = () => Date.now() }) {
         if (research) emit('research.seen', research);
         const advisors = parseAdvisors(headerRaw?.advisors);   // header buttons of the four advisors, alert state
         if (advisors) emit('advisors.seen', advisors);
+        if (found.navyHtml) { const fleet = parseFleetView(found.navyHtml); if (fleet) emit('fleet.seen', fleet); }   // Trade Fleet view: transports on their way
         if (found.discount && found.discount.length >= 2) emit('finances.seen', { army: found.discount[0], fleet: found.discount[1] });   // Finances Basic Costs: troops then fleets
         applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === 'townHall' ? parseTownHall(found.template, found.thHtml) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
     }
+
+    // observeFleet: the Trade Fleet view HTML read by TNT itself (do.fleet.refresh); same event as a reply of the view
+    function observeFleet(html) { const fleet = parseFleetView(html); if (fleet) emit('fleet.seen', fleet); return !!fleet; }
 
     // observeMineScreen: a mine dialog that was part of the page load (?view=island&dialog=resource|tradegood, what TNT's own mine
     // click uses) never passes through the responder, so the hook reads it from the page and hands it over here with the island
@@ -282,7 +287,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
     }
 
     return {
-        observe, bootstrap, observeMineScreen,
+        observe, bootstrap, observeMineScreen, observeFleet,
         isReady: () => ready,
         cityData: (id) => (byCity[id] ? deepFreeze(clone(byCity[id])) : null),
         ownCityIds: () => Object.keys(byCity).map(Number),

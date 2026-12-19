@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **Incoming transports in tooltips**: the town (city name) tooltip lists goods on their way to the town (goods, from which town, arrival time) and each resource tooltip lists the shipments of that resource with the stock after arrival. TNT reads the Trade Fleet view in the background every few minutes (option "Read transports in the background" in the Trade Fleet section of Options, on by default) or when you open it
 - **Dev report: transport movements probe** (dev builds only, groundwork for "incoming transports" in the town and resource tooltips): the report now includes the Trade Fleet view HTML and every movement-looking key seen in replies or in the live model, so the real data shape can be read before a parser is written
 - **Tables options**: the Military tables section is now "Tables" with an option for each of the four tables (new: Resources table, Buildings table). All off = the panel shows only a quick jump list of your towns.
 - **Overview panel options**: the column list in Options > City is in the table's order and can be reordered by drag and drop (columns inside a group, or whole groups); "Show resources" is renamed "Show TNT overview". New options **Town Hall** (on) and **Palace / Governor** (off, new merged column in the Resources table).

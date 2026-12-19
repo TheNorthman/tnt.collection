@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.39
+// @version      3.2.0-dev.41
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -815,7 +815,8 @@
       ["tntAllChangeNavigationCoord", settings.changeNavigationCoord, "Number coord input", "Make the footer coordinate fields number inputs"]
     ]));
     const secFleet = section("Trade Fleet", rows([
-      ["tntMerchantNavyExpandAll", tnt.settings.get("merchantNavyExpandAll", true), "Expand all rows", "Open the Trade Fleet view with every transport row expanded"]
+      ["tntMerchantNavyExpandAll", tnt.settings.get("merchantNavyExpandAll", true), "Expand all rows", "Open the Trade Fleet view with every transport row expanded"],
+      ["tntFleetAutoRefresh", tnt.settings.get("fleetAutoRefresh", true) !== false, "Read transports in the background", "Read the Trade Fleet every few minutes (the same request the game makes when you open it) so the town and resource tooltips show goods on their way"]
     ]));
     const secShip = section("Shipping (drag a resource number onto the same resource of another town)", rows([
       ["tntShippingDryRun", tnt.settings.get("shippingDryRun", true) !== false, "Dry run", "Show everything but do not really send ships. Switch off to send for real."],
@@ -1002,6 +1003,7 @@
       "tntNotificationAdvisors": "notificationAdvisors",
       "tntNotificationSound": "notificationSound",
       "tntMerchantNavyExpandAll": "merchantNavyExpandAll",
+      "tntFleetAutoRefresh": "fleetAutoRefresh",
       "tntWorldDimUninhabited": "worldDimUninhabited",
       "tntShippingDryRun": "shippingDryRun",
       "tntShippingShiftDrop": "shippingShiftDrop"
@@ -1465,6 +1467,57 @@
     };
   }
 
+  // src/ikariam/fleetView.js
+  var GOODS = [["wood", /wood|building|timber|material/i], ["wine", /wine/i], ["marble", /marble/i], ["crystal", /crystal|glass/i], ["sulfur", /sul(?:f|ph)ur/i]];
+  var goodKey = (name) => (GOODS.find(([, re]) => re.test(name)) || [null])[0];
+  var decode = (s) => String(s ?? "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;|&#34;/g, '"').replace(/&#0?39;/g, "'").trim();
+  var cityOf = (html, cls) => {
+    const m = new RegExp(`<td class="${cls}">[\\s\\S]*?cityId=(\\d+)[^>]*>([^<]*)</a>`).exec(html);
+    return m ? { id: Number(m[1]), name: decode(m[2]) } : null;
+  };
+  function parseFleetView(html) {
+    if (typeof html !== "string" || !/class="eventRow"/.test(html)) return html && /id="mainview"/.test(html) && /Trade Fleet|merchantNavy|table01/.test(html) ? { fleets: [] } : null;
+    const countdowns = {};
+    for (const m of html.matchAll(/getCountdown\(\{\s*enddate:\s*'?(\d+)'?,\s*currentdate:\s*'?(\d+)'?,\s*el:\s*["'](eta\d+)["']/g)) countdowns[m[3]] = Number(m[1]) - Number(m[2]);
+    const fleets = [];
+    for (const chunk of html.split(/<tr class="eventRow">/).slice(1)) {
+      const ships = {};
+      for (const m of chunk.matchAll(/ship_(transport|premium_transport|freighter) icon40"><\/span><\/td>\s*<td>(\d+)<\/td>/g)) ships[m[1] === "premium_transport" ? "premium" : m[1]] = Number(m[2]);
+      const mission = /mission_icon (\w+)"\s*title="([^"]*)"/.exec(chunk);
+      const from = cityOf(chunk, "source"), target = cityOf(chunk, "target");
+      if (!from || !target) continue;
+      const owner = /<td class="target">[\s\S]*?receiverId=(\d+)[^>]*>\(([^)]*)\)/.exec(chunk);
+      const etaId = (/<span id="(eta\d+)">/.exec(chunk) || [])[1];
+      const returning = /<td class="returning">/.test(chunk);
+      const cargo = {}, seen = /* @__PURE__ */ new Set();
+      let unknownGoods = 0;
+      const payload = /<div class="payload">([\s\S]*?)<\/div>/.exec(chunk);
+      if (payload) for (const m of payload[1].matchAll(/title="([\d.,]+) ([^"]+)"/g)) {
+        if (seen.has(m[0])) continue;
+        seen.add(m[0]);
+        const key = goodKey(decode(m[2])), n = Number(m[1].replace(/[.,]/g, ""));
+        if (key) cargo[key] = (cargo[key] || 0) + n;
+        else unknownGoods += n;
+      }
+      fleets.push({
+        eventId: Number((/eventId=(\d+)/.exec(chunk) || [])[1] || (etaId || "").replace("eta", "")) || null,
+        mission: mission ? mission[1] : null,
+        missionTitle: mission ? decode(mission[2]) : "",
+        returning,
+        loading: /\(loading\)/i.test(chunk) || /loading/i.test(mission ? mission[2] : ""),
+        ships: { transport: ships.transport || 0, premium: ships.premium || 0, freighter: ships.freighter || 0 },
+        from,
+        to: returning ? from : target,
+        other: returning ? target : from,
+        owner: owner ? decode(owner[2]) : null,
+        endsIn: etaId in countdowns ? countdowns[etaId] : null,
+        cargo,
+        unknownGoods
+      });
+    }
+    return { fleets };
+  }
+
   // src/ikariam/upgradeCost.js
   var digits = (s) => {
     const d = String(s ?? "").replace(/\D/g, "");
@@ -1807,6 +1860,7 @@
         else if (method === "updateTemplateData" && params && typeof params === "object") found.template = { ...found.template || {}, ...params };
         else if (method === "changeView" && Array.isArray(params) && typeof params[0] === "string") {
           found.view = params[0];
+          if (params[0] === "merchantNavy" && typeof params[1] === "string") found.navyHtml = params[1];
           if (params[0] === "cityMilitary") found.html = params[1];
           if (params[0] === "townHall" && typeof params[1] === "string") found.thHtml = params[1];
           if (params[0] === "resource" || params[0] === "tradegood") found.mineHtml = params[1];
@@ -1837,8 +1891,17 @@
       if (research) emit("research.seen", research);
       const advisors = parseAdvisors(headerRaw?.advisors);
       if (advisors) emit("advisors.seen", advisors);
+      if (found.navyHtml) {
+        const fleet2 = parseFleetView(found.navyHtml);
+        if (fleet2) emit("fleet.seen", fleet2);
+      }
       if (found.discount && found.discount.length >= 2) emit("finances.seen", { army: found.discount[0], fleet: found.discount[1] });
       applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === "townHall" ? parseTownHall(found.template, found.thHtml) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
+    }
+    function observeFleet(html) {
+      const fleet2 = parseFleetView(html);
+      if (fleet2) emit("fleet.seen", fleet2);
+      return !!fleet2;
     }
     function observeMineScreen(kind, html, template2, background) {
       const mine = parseMineView(kind, html, template2);
@@ -1996,6 +2059,7 @@
       observe,
       bootstrap,
       observeMineScreen,
+      observeFleet,
       isReady: () => ready,
       cityData: (id) => byCity[id] ? deepFreeze(clone(byCity[id])) : null,
       ownCityIds: () => Object.keys(byCity).map(Number),
@@ -2881,6 +2945,30 @@
     if (!info) throw new Error("transport view not readable");
     return info;
   }
+  async function refreshFleet() {
+    const cityId = tnt.ikariam.observer.snapshot().cityId;
+    if (!cityId) return false;
+    const q = new URLSearchParams({ view: "merchantNavy", backgroundView: "city", currentCityId: String(cityId), templateView: "merchantNavy", actionRequest: String(currentToken() ?? ""), ajax: "1" });
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12e3);
+    let text2;
+    try {
+      const res = await fetch(`/?${q.toString()}`, { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" }, signal: ctl.signal });
+      text2 = await res.text();
+    } catch (e) {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+    keepToken(text2);
+    let tuples;
+    try {
+      tuples = JSON.parse(text2);
+    } catch (e) {
+      return false;
+    }
+    const view = Array.isArray(tuples) && tuples.find((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && t[1][0] === "merchantNavy");
+    return view && typeof view[1][1] === "string" ? tnt.ikariam.observer.observeFleet(view[1][1]) : false;
+  }
   function closePortView() {
     try {
       const root = document.querySelector("#mainview, #js_mainview, #container") || document;
@@ -2966,6 +3054,7 @@
   tnt.ikariam.do = {
     header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: prepareTransport, send: sendTransport },
+    fleet: { refresh: refreshFleet },
     window: {
       // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
       // Ask the game to resize its windows to their content (call after folding sections or switching tabs).
@@ -3172,6 +3261,23 @@
       out[link[3] === "offensive" ? "damage" : "armor"]["s" + link[2]] = parseInt(lvl[1], 10);
     }
     return Object.keys(out.damage).length || Object.keys(out.armor).length ? out : null;
+  }
+
+  // src/shared/incoming.js
+  var MOVEMENT_MAX_AGE = 6 * 3600 * 1e3;
+  function incomingTo(movements, cityId, now = Date.now(), key = null) {
+    if (!movements || !Array.isArray(movements.fleets)) return [];
+    return movements.fleets.filter((f) => Number(f.to?.id) === Number(cityId) && Number.isFinite(f.arriveAt) && f.arriveAt > now && Object.values(f.cargo || {}).some((n) => n > 0) && (!key || f.cargo[key] > 0)).sort((a, b) => a.arriveAt - b.arriveAt);
+  }
+  function cargoTotals(fleets) {
+    const t = {};
+    fleets.forEach((f) => Object.entries(f.cargo || {}).forEach(([k, n]) => {
+      t[k] = (t[k] || 0) + n;
+    }));
+    return t;
+  }
+  function toMovements(parsed, now = Date.now()) {
+    return { seenAt: now, fleets: parsed.fleets.map(({ endsIn, ...f }) => ({ ...f, arriveAt: Number.isFinite(endsIn) ? now + endsIn * 1e3 : null })) };
   }
 
   // src/shared/unitAvailability.js
@@ -3397,6 +3503,20 @@
         tnt.data.storage.upkeepDiscount = { army: d.army, fleet: d.fleet, seenAt: Date.now() };
         tnt.core.storage.save();
       });
+      ctx.bus.on("ikariam:fleet.seen", (e) => guard("fleet", () => {
+        tnt.data.storage.movements = toMovements(e.payload);
+        tnt.core.storage.save();
+      }));
+      let fleetBusy = false;
+      const refreshFleet2 = () => {
+        const seen = tnt.data?.storage?.movements?.seenAt || 0;
+        if (!tnt.ikariam?.do?.fleet || fleetBusy || Date.now() - seen < 4 * 60 * 1e3 || tnt.settings.get("fleetAutoRefresh", true) === false) return;
+        fleetBusy = true;
+        Promise.resolve(tnt.ikariam.do.fleet.refresh()).catch(() => false).finally(() => {
+          fleetBusy = false;
+        });
+      };
+      ctx.bus.on("ikariam:city.refreshed", () => guard("fleet refresh", () => setTimeout(refreshFleet2, 1500)));
       ctx.bus.on("ikariam:research.seen", (e) => guard("research", () => {
         var _a, _b;
         const r = e.payload, now = Date.now();
@@ -5635,7 +5755,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   var loadSeconds = (D, total) => loadingSeconds(total, D.info?.loadingSpeed);
   var tripSeconds = (D) => D.info ? D.F > 0 ? D.info.freighterJourneySeconds ?? D.info.journeySeconds * 20 : D.info.journeySeconds : null;
   var canLeave = (D, k) => Math.floor(Math.max(0, D.facts[k].src.stock - reserveOf(D.facts[k].src, prefs().reserves).reserve));
-  var GOODS = ["wood", "wine", "marble", "crystal", "sulfur"];
+  var GOODS2 = ["wood", "wine", "marble", "crystal", "sulfur"];
   function openDialog(res, srcId, dstId) {
     const src = townFacts(srcId, res), dst = townFacts(dstId, res);
     if (!src || !dst) {
@@ -5645,7 +5765,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     css();
     closeDialog();
     const D = { res, srcId, dstId, src, dst, info: null, infoError: null, S: 0, F: 0, goods: {}, keep: 5e3, busy: false, facts: {} };
-    GOODS.forEach((k) => {
+    GOODS2.forEach((k) => {
       const a = k === res ? src : townFacts(srcId, k), b = k === res ? dst : townFacts(dstId, k);
       if (a && b) {
         D.facts[k] = { src: a, dst: b };
@@ -5740,7 +5860,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   function drawGoods(D) {
     const pf = prefs(), r = pf.reserves;
     const wineRow = `<div class="wrule" style="grid-column:1/-1;margin:0 0 2px 20px;font-size:11.5px"><label><input type="checkbox" data-act="wr" ${pf.noWineOn !== false ? "checked" : ""}> never send wine below <input type="number" min="0" data-wr="1" value="${pf.noWineBelowHours}" style="width:50px"> h of own use</label> &nbsp;\xB7&nbsp; <label><input type="checkbox" data-act="rv" data-k="hours" ${r.hours.on ? "checked" : ""}> also keep <input type="number" min="0" data-p="hours" value="${r.hours.value}" style="width:50px"> h as reserve</label></div>`;
-    D.ov.querySelector("#tsGoods").innerHTML = GOODS.filter((k) => D.facts[k]).map((k) => `<span class="${k === D.res ? "main" : ""}">${tnt.dataCollector.getIcon(RES_INDEX[k])} ${RES_NAME[k]}</span><input type="number" min="0" data-g="${k}" value="${val(D.goods[k])}" placeholder="0"><button data-act="gmax" data-k="${k}" title="Everything this town can spare">max</button><button data-act="groom" data-k="${k}" title="Fill the room left in the ships">+ room</button><button data-act="gzero" data-k="${k}" title="Zero this amount">0</button><span class="small m" id="tsG_${k}"></span>${k === "wine" ? wineRow : ""}`).join("");
+    D.ov.querySelector("#tsGoods").innerHTML = GOODS2.filter((k) => D.facts[k]).map((k) => `<span class="${k === D.res ? "main" : ""}">${tnt.dataCollector.getIcon(RES_INDEX[k])} ${RES_NAME[k]}</span><input type="number" min="0" data-g="${k}" value="${val(D.goods[k])}" placeholder="0"><button data-act="gmax" data-k="${k}" title="Everything this town can spare">max</button><button data-act="groom" data-k="${k}" title="Fill the room left in the ships">+ room</button><button data-act="gzero" data-k="${k}" title="Zero this amount">0</button><span class="small m" id="tsG_${k}"></span>${k === "wine" ? wineRow : ""}`).join("");
   }
   function drawHelpers(D) {
     const pf = prefs(), last = pf.last[`${D.res}|${D.srcId}|${D.dstId}`]?.ships;
@@ -5761,7 +5881,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   function applyHelper(D, h) {
     const pf = prefs(), k = D.res, can = canLeave(D, k), cap = capS(D);
     D.touched = true;
-    const others = GOODS.reduce((a, g) => a + (g === k ? 0 : Math.min(Math.floor(D.goods[g] || 0), D.facts[g] ? canLeave(D, g) : 0)), 0);
+    const others = GOODS2.reduce((a, g) => a + (g === k ? 0 : Math.min(Math.floor(D.goods[g] || 0), D.facts[g] ? canLeave(D, g) : 0)), 0);
     if (h === "fill") D.goods[k] = Math.min(can, Math.max(0, D.facts[k].dst.capacity - D.facts[k].dst.stock));
     else if (h === "keep") D.goods[k] = Math.max(0, Math.min(can, D.facts[k].src.stock - D.keep));
     else {
@@ -5798,7 +5918,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const el = $2(`#tsFl_${k}`);
       if (el) el.textContent = `${k === "S" ? free : freeF(D)} free \xB7 ${fmt2(k === "S" ? capS(D) : capF(D))} each = ${fmt2(D[k] * (k === "S" ? capS(D) : capF(D)))}`;
     });
-    GOODS.forEach((k) => {
+    GOODS2.forEach((k) => {
       const f = D.facts[k], el = $2(`#tsG_${k}`);
       if (!f || !el) return;
       const it = byKey[k], can = canLeave(D, k);
@@ -5862,7 +5982,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   }
   function trimToShips(D) {
     const k = D.res, now = Math.floor(D.goods[k] || 0);
-    const others = GOODS.reduce((a, g) => a + (g === k ? 0 : Math.min(Math.floor(D.goods[g] || 0), D.facts[g] ? canLeave(D, g) : 0)), 0);
+    const others = GOODS2.reduce((a, g) => a + (g === k ? 0 : Math.min(Math.floor(D.goods[g] || 0), D.facts[g] ? canLeave(D, g) : 0)), 0);
     const next = trimMainToFleet({ main: canLeave(D, k), others, capacity: D.S * capS(D) + D.F * capF(D) });
     if (next !== now) {
       D.goods[k] = next;
@@ -5906,7 +6026,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       D.goods[el.dataset.k] = 0;
       D.touched = true;
     } else if (act === "gclear") {
-      GOODS.forEach((k) => {
+      GOODS2.forEach((k) => {
         D.goods[k] = 0;
       });
       D.S = 0;
@@ -5920,7 +6040,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       D.goods[k] = Math.min(canLeave(D, k), (D.goods[k] || 0) + c.room);
       D.touched = true;
     } else return;
-    GOODS.forEach((k) => setField(D, `[data-g="${k}"]`, D.goods[k]));
+    GOODS2.forEach((k) => setField(D, `[data-g="${k}"]`, D.goods[k]));
     drawFleet(D);
     update(D);
   }
@@ -5949,7 +6069,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     if (dry) tnt.core.debug?.log?.(`[TNT] shipping dry-run body: ${r.body}`, 3);
     if (closeAfter) return closeDialog();
     D.touched = false;
-    GOODS.forEach((k) => {
+    GOODS2.forEach((k) => {
       const a = townFacts(D.srcId, k), b = townFacts(D.dstId, k);
       if (a && b) {
         D.facts[k] = { src: a, dst: b };
@@ -6668,7 +6788,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     },
     // Tooltip of one resource number (one own city, one resource): stock against capacity as a bar, production, time to full.
     // The stock is what was seen last; "est" adds the production since then.
-    resourceTip(city, key, cityName, resName) {
+    resourceTip(city, key, cityName, resName, cityId) {
       const f = resourceFacts(city, key);
       const pct2 = f.stock !== null && f.capacity ? Math.round(f.stock / f.capacity * 100) : null;
       const top = [];
@@ -6681,7 +6801,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       }
       if (f.wineSpending) lines[0].push(chip({ label: "wine used", value: `-${fmt(f.wineSpending)}`, unit: "/h", kind: "bad" }));
       if (f.estimate !== null && f.seenAgo > 120) lines[0].push(chip({ label: "now", value: `~${fmt(Math.round(f.estimate))}`, kind: "est" }));
-      const ex = tnt.tooltip.resourceExtras(city, key, f);
+      const ex = tnt.tooltip.resourceExtras(city, key, f, cityId);
       return tip({
         title: `${resName} \xB7 ${cityName}`,
         tag: f.stock !== null && pct2 === null ? fmt(f.stock) : "",
@@ -6884,7 +7004,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         const names = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal Glass", sulfur: "Sulfur" };
         let html;
         if (context === "cell" && RESOURCE_KEYS.includes(key) && storeCity) {
-          html = tnt.tooltip.resourceTip(storeCity, key, cityName, names[key]);
+          html = tnt.tooltip.resourceTip(storeCity, key, cityName, names[key], cityId);
         } else if (RESOURCE_KEYS.includes(key)) {
           const p1 = tnt.utils.calculateProduction(cityId, 1)[key], p24 = tnt.utils.calculateProduction(cityId, 24)[key];
           html = tip({ title: `${names[key]} \xB7 ${cityName}`, chipLines: [[chip({ label: "prod", value: `+${p1}`, unit: "/h" }), chip({ label: "24h", value: p24 })]], notes: [template2.body] });
@@ -7257,6 +7377,15 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     };
     return { isl, wood: one("wood", isl?.woodLevel), lux: one("tradegood", isl?.tradegoodLevel) };
   }
+  function incomingBlock(cityId, key = null) {
+    const mv = tnt.data.storage.movements, now = Date.now();
+    const fleets = incomingTo(mv, cityId, now, key);
+    if (!fleets.length) return null;
+    const goods = (cargo) => (key ? [key] : RESOURCE_KEYS).filter((k) => cargo[k] > 0).map((k) => `${resIcon(k)}${bold(fmt(cargo[k]))}`).join(" ");
+    const rows = fleets.slice(0, 5).map((f) => ({ sw: null, cells: [goods(f.cargo), mute(`${f.returning ? "\u2190 " : ""}${f.other?.name || "?"}`), bold(`${f.loading ? "after loading " : ""}~${formatDuration((f.arriveAt - now) / 1e3)}`, TIP_COLORS.blue)] }));
+    if (fleets.length > rows.length) rows.push({ sw: null, cells: [mute(`+${fleets.length - rows.length} more`), "", ""] });
+    return { html: tnt.tooltip.legendTable([key ? "Incoming" : "Incoming goods", "From", "In"], rows), total: cargoTotals(fleets), fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1e3) };
+  }
   Object.assign(tnt.tooltip, {
     // City name cell: what is about to happen in this town, soonest first.
     cityTip(cityId) {
@@ -7285,6 +7414,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       events.sort((a, b) => a.sec - b.sec);
       const shown = events.filter((e) => e.sec < 14 * 86400).slice(0, 5);
       const tbl = shown.length ? tnt.tooltip.legendTable(["Next", "In"], shown.map((e) => ({ sw: null, cells: [e.label, bold(e.sec <= 0 ? "now" : `~${formatDuration(e.sec)}`, kindColor(e.kind) || TIP_COLORS.mute)] }))) : "";
+      const inc = incomingBlock(cityId);
       const isl = tnt.dataCollector.islandOfCity(cityId);
       const place = [isl?.name, city.cityIslandCoords ? city.cityIslandCoords.trim() : ""].filter(Boolean).join(" ");
       const tg = city.producedTradegood >= 1 && city.producedTradegood <= 4 ? ic(city.producedTradegood) : "";
@@ -7294,8 +7424,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         tag: Number.isFinite(city.cityLvl) ? `Town Hall ${city.cityLvl}` : "",
         bar: bar3,
         notes: [`${place}${tg ? ` \xB7 ${tg}` : ""}`],
-        chipLines: [[tbl]],
-        footer: [!bar3 && !shown.length ? "nothing pending" : "", ageFooter(city)].filter(Boolean).join(" \xB7 ")
+        chipLines: [[inc ? inc.html : ""], [tbl]],
+        footer: [!bar3 && !shown.length && !inc ? "nothing pending" : "", ageFooter(city), inc ? `transports seen ${formatDuration(inc.seenAgo)} ago` : ""].filter(Boolean).join(" \xB7 ")
       });
     },
     // Population cell: where the inhabitants are (mine workers, free citizens, the rest) and the town income.
@@ -7574,8 +7704,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       });
     },
     // Extras of the resource cell tooltip (called from resourceTip): { lowerBars, chipLines }.
-    resourceExtras(city, key, f) {
+    resourceExtras(city, key, f, cityId) {
       const lowerBars = [], chipLines = [];
+      const inc = cityId ? incomingBlock(cityId, key) : null;
+      if (inc) {
+        const sum = inc.total[key] || 0;
+        const after = f.stock !== null ? f.stock + sum : null;
+        chipLines.push([chip({ label: "incoming", value: `+${fmt(sum)}`, kind: "good" }), after !== null ? chip({ label: "stock after", value: fmt(after), kind: f.capacity && after > f.capacity ? "bad" : void 0 }) : null], [inc.html]);
+      }
       const safe = warehouseSafe(city);
       if (safe !== null && f.stock !== null) {
         const s = Math.min(f.stock, safe), loot = Math.max(0, f.stock - safe);

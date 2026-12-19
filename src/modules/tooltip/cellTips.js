@@ -14,6 +14,7 @@ import { TNT_BUILDING_INFO } from '../../shared/buildingInfo.js';
 import { tip, chip, bar, segBar, fmt, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, resourceFacts } from '../../shared/resourceInfo.js';
 import { warehouseSafe, wineOutlook } from '../../shared/cityFacts.js';
+import { incomingTo, cargoTotals } from '../../shared/incoming.js';
 
 const RES_INDEX = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
 const RES_NAME = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Crystal Glass', sulfur: 'Sulfur' };
@@ -82,6 +83,18 @@ function mineWorkers(cityId) {
     return { isl, wood: one('wood', isl?.woodLevel), lux: one('tradegood', isl?.tradegoodLevel) };
 }
 
+// Goods on their way to a town (Trade Fleet view, see game-mechanics.md): a table of shipments, soonest first, and their totals.
+// key: only that resource. Returns { html, total, fleets, seenAgo } or null when nothing is coming.
+function incomingBlock(cityId, key = null) {
+    const mv = tnt.data.storage.movements, now = Date.now();
+    const fleets = incomingTo(mv, cityId, now, key);
+    if (!fleets.length) return null;
+    const goods = (cargo) => (key ? [key] : RESOURCE_KEYS).filter(k => cargo[k] > 0).map(k => `${resIcon(k)}${bold(fmt(cargo[k]))}`).join(' ');
+    const rows = fleets.slice(0, 5).map(f => ({ sw: null, cells: [goods(f.cargo), mute(`${f.returning ? '← ' : ''}${f.other?.name || '?'}`), bold(`${f.loading ? 'after loading ' : ''}~${formatDuration((f.arriveAt - now) / 1000)}`, TIP_COLORS.blue)] }));
+    if (fleets.length > rows.length) rows.push({ sw: null, cells: [mute(`+${fleets.length - rows.length} more`), '', ''] });
+    return { html: tnt.tooltip.legendTable([key ? 'Incoming' : 'Incoming goods', 'From', 'In'], rows), total: cargoTotals(fleets), fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1000) };
+}
+
 Object.assign(tnt.tooltip, {
     // City name cell: what is about to happen in this town, soonest first.
     cityTip(cityId) {
@@ -111,13 +124,14 @@ Object.assign(tnt.tooltip, {
         events.sort((a, b) => a.sec - b.sec);
         const shown = events.filter(e => e.sec < 14 * 86400).slice(0, 5);   // a warehouse that fills in months is no news
         const tbl = shown.length ? tnt.tooltip.legendTable(['Next', 'In'], shown.map(e => ({ sw: null, cells: [e.label, bold(e.sec <= 0 ? 'now' : `~${formatDuration(e.sec)}`, kindColor(e.kind) || TIP_COLORS.mute)] }))) : '';
+        const inc = incomingBlock(cityId);
         const isl = tnt.dataCollector.islandOfCity(cityId);
         const place = [isl?.name, city.cityIslandCoords ? city.cityIslandCoords.trim() : ''].filter(Boolean).join(' ');
         const tg = city.producedTradegood >= 1 && city.producedTradegood <= 4 ? ic(city.producedTradegood) : '';
         return tip({
             minWidth: 260, title: cityLabel(city, `City ${cityId}`), tag: Number.isFinite(city.cityLvl) ? `Town Hall ${city.cityLvl}` : '',
-            bar, notes: [`${place}${tg ? ` · ${tg}` : ''}`], chipLines: [[tbl]],
-            footer: [!bar && !shown.length ? 'nothing pending' : '', ageFooter(city)].filter(Boolean).join(' · ')
+            bar, notes: [`${place}${tg ? ` · ${tg}` : ''}`], chipLines: [[inc ? inc.html : ''], [tbl]],
+            footer: [!bar && !shown.length && !inc ? 'nothing pending' : '', ageFooter(city), inc ? `transports seen ${formatDuration(inc.seenAgo)} ago` : ''].filter(Boolean).join(' · ')
         });
     },
 
@@ -367,8 +381,14 @@ Object.assign(tnt.tooltip, {
     },
 
     // Extras of the resource cell tooltip (called from resourceTip): { lowerBars, chipLines }.
-    resourceExtras(city, key, f) {
+    resourceExtras(city, key, f, cityId) {
         const lowerBars = [], chipLines = [];
+        const inc = cityId ? incomingBlock(cityId, key) : null;
+        if (inc) {
+            const sum = inc.total[key] || 0;
+            const after = f.stock !== null ? f.stock + sum : null;
+            chipLines.push([chip({ label: 'incoming', value: `+${fmt(sum)}`, kind: 'good' }), after !== null ? chip({ label: 'stock after', value: fmt(after), kind: f.capacity && after > f.capacity ? 'bad' : undefined }) : null], [inc.html]);
+        }
         const safe = warehouseSafe(city);
         if (safe !== null && f.stock !== null) {
             const s = Math.min(f.stock, safe), loot = Math.max(0, f.stock - safe);
