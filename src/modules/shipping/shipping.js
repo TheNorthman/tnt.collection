@@ -354,11 +354,12 @@ function onInput(e, D) {
     else return;
     update(D);
 }
-// Lowering the ships lowers the main good to what the fleet carries (the other goods stay as typed). Typing goods by hand is never trimmed.
+// Changing the ships sets the main good to what the fleet carries (or all the town can spare); other goods stay as typed. Typing goods by hand is never changed.
 function trimToShips(D) {
     const k = D.res, now = Math.floor(D.goods[k] || 0);
     const others = GOODS.reduce((a, g) => a + (g === k ? 0 : Math.min(Math.floor(D.goods[g] || 0), D.facts[g] ? canLeave(D, g) : 0)), 0);
-    const next = trimMainToFleet({ main: now, others, capacity: D.S * capS(D) + D.F * capF(D) });
+    // the ships fill with the main good (up to what the town can spare), so more ships raise it and fewer ships lower it
+    const next = trimMainToFleet({ main: canLeave(D, k), others, capacity: D.S * capS(D) + D.F * capF(D) });
     if (next !== now) { D.goods[k] = next; setField(D, `[data-g="${k}"]`, next); }
 }
 function setField(D, sel, v) { const el = D.ov.querySelector(sel); if (el) el.value = val(v); }

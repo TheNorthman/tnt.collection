@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.15
+// @version      3.2.0-dev.16
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5455,7 +5455,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   function trimToShips(D) {
     const k = D.res, now = Math.floor(D.goods[k] || 0);
     const others = GOODS.reduce((a, g) => a + (g === k ? 0 : Math.min(Math.floor(D.goods[g] || 0), D.facts[g] ? canLeave(D, g) : 0)), 0);
-    const next = trimMainToFleet({ main: now, others, capacity: D.S * capS(D) + D.F * capF(D) });
+    const next = trimMainToFleet({ main: canLeave(D, k), others, capacity: D.S * capS(D) + D.F * capF(D) });
     if (next !== now) {
       D.goods[k] = next;
       setField(D, `[data-g="${k}"]`, next);
