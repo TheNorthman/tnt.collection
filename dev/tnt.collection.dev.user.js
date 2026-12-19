@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.45
+// @version      3.2.0-dev.47
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6820,12 +6820,12 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const top = [];
       const lines = [[]];
       if (f.perHour === null) top.push(chip({ value: "production not seen yet", kind: "est" }));
-      else if (!f.produced) top.push(chip({ value: "not produced here" }));
-      else {
+      else if (!f.produced) {
+      } else {
         top.push(chip({ label: "prod", value: `+${fmt(f.perHour)}`, unit: "/h" }), chip({ label: "24h", value: fmt(f.per24h) }));
         if (f.secondsToFull !== null) lines[0].push(f.secondsToFull <= 0 ? chip({ label: "storage", value: "full", kind: "bad" }) : chip({ label: icon("time", "full in"), value: `~${formatDuration(f.secondsToFull)}`, kind: "est" }));
       }
-      if (f.wineSpending) lines[0].push(chip({ label: "wine used", value: `-${fmt(f.wineSpending)}`, unit: "/h", kind: "bad" }));
+      if (f.wineSpending && !(key === "wine" && cityId && wineOutlook(city)?.hoursLeft != null)) lines[0].push(chip({ label: "wine used", value: `-${fmt(f.wineSpending)}`, unit: "/h", kind: "bad" }));
       if (f.estimate !== null && f.seenAgo > 120) lines[0].push(chip({ label: "now", value: `~${fmt(Math.round(f.estimate))}`, kind: "est" }));
       const ex = tnt.tooltip.resourceExtras(city, key, f, cityId);
       return tip({
@@ -7746,10 +7746,11 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (key === "wine") {
         const w = wineOutlook(city);
         if (w && w.net < 0 && w.hoursLeft !== null) {
-          const c = [chip({ label: icon("time", "runs out in"), value: `~${formatDuration(w.hoursLeft * 3600)}`, kind: w.hoursLeft < 24 ? "bad" : "est" })];
+          const days = w.hoursLeft / 24;
+          const kind = days < 1 ? "bad" : days <= 7 ? "warn" : "ok";
+          lowerBars.unshift(bar({ pct: days / 14 * 100, kind, label: `${icon("time", "runs out in")} ~${formatDuration(w.hoursLeft * 3600)}`, right: `-${fmt(Math.round(-w.net))} /h` }));
           const short = Math.ceil(-w.net * 24 - w.stock);
-          if (short > 0) c.push(chip({ label: "short for 24h", value: fmt(short), kind: "bad" }));
-          chipLines.push(c);
+          if (short > 0) chipLines.push([chip({ label: "short for 24h", value: fmt(short), kind: "bad" })]);
         }
       } else if (!f.produced && f.perHour !== null) {
         const prod = ownCities2().map(({ c }) => ({ c, f: resourceFacts(c, key) })).filter((x) => x.f.produced).sort((a, b) => (b.f.stock || 0) - (a.f.stock || 0));

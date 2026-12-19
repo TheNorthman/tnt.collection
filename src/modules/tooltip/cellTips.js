@@ -397,10 +397,12 @@ Object.assign(tnt.tooltip, {
         if (key === 'wine') {
             const w = wineOutlook(city);
             if (w && w.net < 0 && w.hoursLeft !== null) {
-                const c = [chip({ label: icon('time', 'runs out in'), value: `~${formatDuration(w.hoursLeft * 3600)}`, kind: w.hoursLeft < 24 ? 'bad' : 'est' })];
+                // runway bar: full at 14 days; red under 1 day, orange 1 to 7 days, green over 7 days (Ronny, 2026-12-19)
+                const days = w.hoursLeft / 24;
+                const kind = days < 1 ? 'bad' : days <= 7 ? 'warn' : 'ok';
+                lowerBars.unshift(bar({ pct: days / 14 * 100, kind, label: `${icon('time', 'runs out in')} ~${formatDuration(w.hoursLeft * 3600)}`, right: `-${fmt(Math.round(-w.net))} /h` }));
                 const short = Math.ceil(-w.net * 24 - w.stock);
-                if (short > 0) c.push(chip({ label: 'short for 24h', value: fmt(short), kind: 'bad' }));
-                chipLines.push(c);
+                if (short > 0) chipLines.push([chip({ label: 'short for 24h', value: fmt(short), kind: 'bad' })]);
             }
         } else if (!f.produced && f.perHour !== null) {
             const prod = ownCities().map(({ c }) => ({ c, f: resourceFacts(c, key) })).filter(x => x.f.produced).sort((a, b) => (b.f.stock || 0) - (a.f.stock || 0));

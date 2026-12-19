@@ -4,6 +4,7 @@ import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_TOOLTIP_TEMPLATES } from './templates.js';
 import { placeTip } from '../../shared/tipPosition.js';
 import { icon, cityLabel } from '../../shared/icons.js';
+import { wineOutlook } from '../../shared/cityFacts.js';
 import { tip, chip, segBar, fmt, storageKind, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, groupProduction, resourceFacts } from '../../shared/resourceInfo.js';
 // Tooltip/Bubbletip Testing Module
@@ -143,7 +144,7 @@ tnt.tooltip = {
             top.push(chip({ label: 'prod', value: `+${fmt(f.perHour)}`, unit: '/h' }), chip({ label: '24h', value: fmt(f.per24h) }));
             if (f.secondsToFull !== null) lines[0].push(f.secondsToFull <= 0 ? chip({ label: 'storage', value: 'full', kind: 'bad' }) : chip({ label: icon('time', 'full in'), value: `~${formatDuration(f.secondsToFull)}`, kind: 'est' }));
         }
-        if (f.wineSpending) lines[0].push(chip({ label: 'wine used', value: `-${fmt(f.wineSpending)}`, unit: '/h', kind: 'bad' }));
+        if (f.wineSpending && !(key === 'wine' && cityId && wineOutlook(city)?.hoursLeft != null)) lines[0].push(chip({ label: 'wine used', value: `-${fmt(f.wineSpending)}`, unit: '/h', kind: 'bad' }));
         // an estimate that differs from the stock under the cursor is worth a chip
         if (f.estimate !== null && f.seenAgo > 120) lines[0].push(chip({ label: 'now', value: `~${fmt(Math.round(f.estimate))}`, kind: 'est' }));
         const ex = tnt.tooltip.resourceExtras(city, key, f, cityId);
