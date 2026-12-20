@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.109
+// @version      3.2.0-dev.110
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4979,7 +4979,7 @@
         }
         if (settings.showHappiness) {
           html += '<th class="tnt_center" title="Happiness (satisfaction) of each town" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
-          html += '<span data-resource="happiness">' + icon("happy", "happiness") + "</span></th>";
+          html += '<span data-resource="happiness"><img class="tnt_resource_icon" src="/cdn/all/both/smilies/happy.png" alt="Happiness"></span></th>';
         }
         if (settings.showSpecialty) {
           html += '<th class="tnt_center" title="Specialty: the building in position 10 of each town" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
@@ -5077,7 +5077,9 @@
             const th = city.townHall;
             const sat = Number.isFinite(th?.satisfaction) ? th.satisfaction : null;
             const mood = th?.mood ? ` title="${String(th.mood).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")}"` : "";
-            html += `<td class="tnt_happiness"${mood} data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${sat !== null && sat < 0 ? "color:#b00;" : ""}">${sat === null ? "?" : Math.round(sat).toLocaleString()}</td>`;
+            const state3 = (String(th?.mood || "").toLowerCase().match(/outraged|sad|neutral|happy|ecstatic/) || [])[0];
+            const face = state3 ? `<img class="tnt_resource_icon" src="/cdn/all/both/smilies/${state3}.png" alt="${state3}"> ` : "";
+            html += `<td class="tnt_happiness"${mood} data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${sat !== null && sat < 0 ? "color:#b00;" : ""}">${face}${sat === null ? "?" : Math.round(sat).toLocaleString()}</td>`;
           }
           if (settings.showSpecialty) {
             let spec = null;

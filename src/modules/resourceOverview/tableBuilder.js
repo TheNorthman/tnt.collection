@@ -170,7 +170,7 @@ tnt.tableBuilder = {
         }
         if (settings.showHappiness) {
             html += '<th class="tnt_center" title="Happiness (satisfaction) of each town" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
-            html += '<span data-resource="happiness">' + icon('happy', 'happiness') + '</span></th>';
+            html += '<span data-resource="happiness">' + '<img class="tnt_resource_icon" src="/cdn/all/both/smilies/happy.png" alt="Happiness">' + '</span></th>';
         }
         if (settings.showSpecialty) {
             html += '<th class="tnt_center" title="Specialty: the building in position 10 of each town" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
@@ -283,7 +283,11 @@ tnt.tableBuilder = {
                 const th = city.townHall;
                 const sat = Number.isFinite(th?.satisfaction) ? th.satisfaction : null;
                 const mood = th?.mood ? ` title="${String(th.mood).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}"` : '';
-                html += `<td class="tnt_happiness"${mood} data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${sat !== null && sat < 0 ? 'color:#b00;' : ''}">${sat === null ? '?' : Math.round(sat).toLocaleString()}</td>`;
+                // The game's own smilies (tavern CSS: outraged, sad, neutral, happy, ecstatic). The state comes from the mood text of the
+                // Town Hall view (English wording); no icon when it is not one of the five.
+                const state = (String(th?.mood || '').toLowerCase().match(/outraged|sad|neutral|happy|ecstatic/) || [])[0];
+                const face = state ? `<img class="tnt_resource_icon" src="/cdn/all/both/smilies/${state}.png" alt="${state}"> ` : '';
+                html += `<td class="tnt_happiness"${mood} data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${sat !== null && sat < 0 ? 'color:#b00;' : ''}">${face}${sat === null ? '?' : Math.round(sat).toLocaleString()}</td>`;
             }
             if (settings.showSpecialty) {
                 // The building in position 10 (its slot index in the city view). Click: switch to the town and open it.
