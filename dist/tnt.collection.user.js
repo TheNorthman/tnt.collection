@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.118
+// @version      3.2.0-dev.119
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7719,6 +7719,16 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     return seen ? seen.income : null;
   }
   var incomeChip = (v) => v === null ? null : chip({ label: icon("gold", "town income") + " town", value: `${v >= 0 ? "+" : "-"}${fmt(Math.abs(Math.round(v)))}`, unit: "/h", kind: v >= 0 ? "good" : "bad" });
+  function goldShareBar(cityId) {
+    const ok = Number.isFinite;
+    const net = tnt.dataCollector.cityNetGold(cityId);
+    if (!ok(net) || net <= 0) return null;
+    const nets = ownCities2().map(({ id }) => tnt.dataCollector.cityNetGold(id)).filter(ok);
+    const all = nets.reduce((a, v) => a + v, 0);
+    if (nets.length < 2 || all <= 0) return null;
+    const sg = (v) => `${v < 0 ? "-" : "+"}${fmt(Math.abs(Math.round(v)))}`;
+    return iconBar(icon("gold", "gold"), segBar({ segs: [{ n: net, color: "#f2c744", title: `this town ${sg(net)}` }, { n: Math.max(0, all - net), color: "rgba(0,0,0,0)" }], label: "Share of all towns", right: `${sg(net)} of ${sg(all)} (${Math.round(net / all * 100)}%)` }));
+  }
   function mineWorkers(cityId) {
     const isl = tnt.dataCollector.islandOfCity(cityId);
     const one = (kind, level) => {
@@ -7845,12 +7855,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const ord = (i) => `${i}${["th", "st", "nd", "rd"][i % 100 > 10 && i % 100 < 14 ? 0 : Math.min(i % 10, 4) % 4] || "th"}`;
       const cmp = n > 1 && me >= 0 ? `<div style="font-weight:bold;color:${diff < 0 ? TIP_COLORS.red : diff > 0 ? TIP_COLORS.green : TIP_COLORS.mute};">${diff > 0 ? "+" : ""}${diff}% vs average</div><div>${ord(me + 1)} of ${n}</div>` : "";
       const figures = `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div style="font-size:15px;font-weight:bold;color:#000;white-space:nowrap;">${fmt(pop)}<span style="font-size:10px;color:${TIP_COLORS.mute};"> inhabitants</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};text-align:right;white-space:nowrap;line-height:1.3;">${cmp}</div></div>`;
+      const goldBar = goldShareBar(cityId);
+      if (goldBar) bars.push(goldBar);
       return tip({
         minWidth: 310,
         title: `Population \xB7 ${cityLabel(city, cityId)}`,
         topLines: [[frame("Jobs", tnt.tooltip.legendTable(["", "", "Citizens", "Share"], rows))]],
         extraBars: bars,
-        chipLines: [[incomeChip(townIncome(cityId))]],
+        chipLines: goldBar ? [] : [[incomeChip(townIncome(cityId))]],
         notes: [unknown.length > 1 ? "Open this town's Town Hall (and its mine screens) once to split the grey part." : ""].filter(Boolean),
         footer: figures,
         age: ageSec(city)
@@ -7882,12 +7894,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const ord = (i) => `${i}${["th", "st", "nd", "rd"][i % 100 > 10 && i % 100 < 14 ? 0 : Math.min(i % 10, 4) % 4] || "th"}`;
       const cmp = n > 1 && me >= 0 ? `<div style="font-weight:bold;color:${diff < 0 ? TIP_COLORS.red : diff > 0 ? TIP_COLORS.green : TIP_COLORS.mute};">${diff > 0 ? "+" : ""}${diff}% vs average</div><div>${ord(me + 1)} of ${n}</div>` : "";
       const figures = `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div style="font-size:15px;font-weight:bold;color:#000;white-space:nowrap;">${fmt(free)}<span style="font-size:10px;color:${TIP_COLORS.mute};"> free citizens</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};text-align:right;white-space:nowrap;line-height:1.3;">${cmp}</div></div>`;
+      const goldBar = goldShareBar(cityId);
+      if (goldBar) bars.push(goldBar);
       return tip({
         minWidth: 300,
         title: `Free citizens \xB7 ${cityLabel(city, cityId)}`,
         topLines: tops,
         extraBars: bars,
-        chipLines: [[incomeChip(townIncome(cityId))]],
+        chipLines: goldBar ? [] : [[incomeChip(townIncome(cityId))]],
         notes: [rows.length ? "" : "Mine places show after the mine screen was seen once."],
         footer: figures,
         age: ageSec(city)
