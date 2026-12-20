@@ -95,7 +95,7 @@ function incomingBlock(cityId, key = null) {
     const rows = fleets.slice(0, 5).map(f => ({ sw: null, cells: [goods(f.cargo), mute(`${f.returning ? '← ' : ''}${f.other?.name || '?'}`), bold(`${f.loading ? 'after loading ' : ''}~${formatDuration((f.arriveAt - now) / 1000)}`, TIP_COLORS.blue)] }));
     if (fleets.length > rows.length) rows.push({ sw: null, cells: [mute(`+${fleets.length - rows.length} more`), '', ''] });
     const total = cargoTotals(fleets);
-    if (fleets.length > 1) rows.push({ sw: null, total: true, cells: [goods(total), bold('Total'), mute(`${fleets.length} shipments`)] });
+    if (fleets.length > 1) rows.push({ sw: '#b98a50', total: true, cells: [goods(total), bold('Total'), mute(`${fleets.length} shipments`)] });
     return { html: tnt.tooltip.legendTable([key ? 'Incoming' : 'Incoming goods', 'From', 'In'], rows, ['left', 'left', 'right']), total, fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1000) };
 }
 
