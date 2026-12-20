@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.124
+// @version      3.2.0-dev.125
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7458,7 +7458,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
             const rows = [
               ok(th.netGold) ? row(icon("gold", "net gold") + " Net gold", col(th.netGold < 0 ? TIP_COLORS.red : "#2a7a2a", sg(th.netGold) + " /h")) : "",
               ok(th.scientists) ? row(icon("scientist", "scientists") + " Scientists", fmt(th.scientists) + (ok(th.research) ? " \xB7 " + icon("research", "research points per hour") + " " + col("#2a7a2a", sg(th.research) + " /h") : "")) : "",
-              ok(th.researchCost) ? row(icon("gold", "gold") + " Scientists cost", col(TIP_COLORS.red, sg(th.researchCost) + " /h")) : "",
+              ok(th.researchCost) ? row('<span style="display:inline-block;width:18px;"></span>Cost of scientists', col(TIP_COLORS.red, sg(th.researchCost) + " /h")) : "",
               ok(th.actionPoints) ? row(icon("actionPoints", "action points") + " Action points", `${th.actionPoints}${ok(th.actionPointsMax) ? " / " + th.actionPointsMax : ""}`) : "",
               ok(th.garrisonLand) ? row("Garrison limit", `${icon("garrisonLand", "land garrison limit")} ${fmt(th.garrisonLand)}${ok(th.garrisonSea) ? " \xB7 " + icon("garrisonSea", "sea garrison limit") + " " + fmt(th.garrisonSea) : ""}`) : ""
             ].filter(Boolean).join("");
