@@ -11,6 +11,7 @@ import { researchPlan } from '../../shared/researchPlan.js';
 import { TNT_UNIT_STATS } from '../../ikariam/static/unitStats.js';
 import { icon, cityLabel } from '../../shared/icons.js';
 import { TNT_BUILDING_INFO } from '../../shared/buildingInfo.js';
+import { moodFace, empireMood, faceImg, MOOD_FACES } from '../../shared/mood.js';
 import { tip, chip, bar, zoneBar, segBar, iconBar, frame, fmt, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, resourceFacts } from '../../shared/resourceInfo.js';
 import { warehouseSafe, wineOutlook } from '../../shared/cityFacts.js';
@@ -722,6 +723,54 @@ Object.assign(tnt.tooltip, {
         });
     },
 
+    // Happiness cell: the town's satisfaction with the parts the Town Hall view lists, the mood, and how it compares with the other towns.
+    happinessTip(cityId) {
+        const city = tnt.data.storage.city?.[cityId];
+        if (!city) return null;
+        const th = city.townHall, ok = Number.isFinite;
+        const sat = ok(th?.satisfaction) ? th.satisfaction : null;
+        if (sat === null) return tip({ minWidth: 240, title: `Happiness · ${cityLabel(city, cityId)}`, notes: ['Not seen yet. Open this town\'s Town Hall once and its satisfaction shows here.'] });
+        const sg = (v) => `${v < 0 ? '-' : '+'}${fmt(Math.abs(Math.round(v)))}`;
+        const face = moodFace(th.mood);
+        const faceHtml = face ? faceImg(face) + ' ' : '';
+        const parts = [['Base', th.bonus?.base], ['Research', th.bonus?.research], ['Capital', th.bonus?.capital], ['Government', th.bonus?.government],
+            ['Tavern', th.bonus?.tavern], ['Wine', th.bonus?.wine], ['Museum', th.bonus?.museum], ['Cultural treaties', th.bonus?.treaties]].filter(([, v]) => ok(v));
+        const rows = parts.map(([label, v]) => ({ sw: null, cells: [label, bold(sg(v), v < 0 ? TIP_COLORS.red : v > 0 ? TIP_COLORS.green : TIP_COLORS.mute)] }));
+        rows.push({ sw: null, total: true, cells: [bold('Satisfaction'), bold(fmt(Math.round(sat)), sat < 0 ? TIP_COLORS.red : '#000')] });
+        const tops = parts.length ? [[frame('Satisfaction', tnt.tooltip.legendTable(['', 'Points'], rows))]] : [];
+        const list = ownCities().map(({ id, c }) => ({ id: String(id), v: c.townHall?.satisfaction })).filter(x => ok(x.v)).sort((a, b) => b.v - a.v);
+        const n = list.length, avg = n ? list.reduce((a, x) => a + x.v, 0) / n : 0, me = list.findIndex(x => x.id === String(cityId));
+        const diff = avg ? Math.round((sat - avg) / Math.abs(avg) * 100) : 0;
+        const ord = (i) => `${i}${['th', 'st', 'nd', 'rd'][(i % 100 > 10 && i % 100 < 14) ? 0 : Math.min(i % 10, 4) % 4] || 'th'}`;
+        const cmp = n > 1 && me >= 0 ? `<div style="font-weight:bold;color:${diff < 0 ? TIP_COLORS.red : diff > 0 ? TIP_COLORS.green : TIP_COLORS.mute};">${diff > 0 ? '+' : ''}${diff}% vs average</div><div>${ord(me + 1)} of ${n}</div>` : '';
+        const figures = `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div style="font-size:15px;font-weight:bold;color:#000;white-space:nowrap;">${faceHtml}${fmt(Math.round(sat))}<span style="font-size:10px;color:${TIP_COLORS.mute};"> ${th.mood ? String(th.mood).replace(/</g, '&lt;') : 'satisfaction'}</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};text-align:right;white-space:nowrap;line-height:1.3;">${cmp}</div></div>`;
+        return tip({
+            minWidth: 280, title: `Happiness · ${cityLabel(city, cityId)}`,
+            topLines: tops,
+            notes: [parts.length ? '' : 'The split into parts shows after this town\'s Town Hall was opened again.'],
+            footer: figures, age: ageSec(city)
+        });
+    },
+
+    // Happiness header: the empire's mood (average of the towns) and every town's satisfaction.
+    happinessHeaderTip() {
+        const ok = Number.isFinite;
+        const rows = ownCities().map(({ id, c }) => ({ id, c, sat: ok(c.townHall?.satisfaction) ? c.townHall.satisfaction : null, face: moodFace(c.townHall?.mood), mood: c.townHall?.mood || '' }))
+            .sort((a, b) => (b.sat ?? -Infinity) - (a.sat ?? -Infinity));
+        const emp = empireMood(rows.map(r => r.mood));
+        const known = rows.filter(r => r.sat !== null), avg = known.length ? known.reduce((a, r) => a + r.sat, 0) / known.length : null;
+        const lines = rows.map((r, i) => ({ sw: color(i, rows.length), cells: [cityLabel(r.c), r.sat === null ? mute('?') : bold(fmt(Math.round(r.sat)), r.sat < 0 ? TIP_COLORS.red : '#000'), r.face ? faceImg(r.face) + ' ' + String(r.mood).replace(/</g, '&lt;') : mute('?')] }));
+        if (avg !== null) lines.push({ sw: 'transparent', total: true, cells: [bold('Average'), bold(fmt(Math.round(avg))), emp.face ? faceImg(emp.face) + ' ' + emp.face : ''] });
+        const counts = MOOD_FACES.filter(f => emp.counts[f]).map(f => `${emp.counts[f]} ${f}`).join(', ');
+        const oldest = Math.max(0, ...rows.map(r => (ok(r.c.lastUpdate) ? (Date.now() - r.c.lastUpdate) / 1000 : 0)));
+        return tip({
+            minWidth: 300, title: 'Happiness', tag: emp.face ? faceImg(emp.face) + ' ' + bold(emp.face) : '',
+            chipLines: [[tnt.tooltip.legendTable(['City', 'Satisfaction', 'Mood'], lines)]],
+            notes: [emp.n ? `The header face is the average mood of ${emp.n} town${emp.n > 1 ? 's' : ''}: ${counts}. ? = open that town's Town Hall once.` : 'Open a Town Hall to see its mood. ? = not seen yet.'],
+            age: oldest || undefined
+        });
+    },
+
     // Dispatcher for the cells marked data-tooltip-section="cityinfo".
     cityInfoTip($el) {
         const what = $el.data('cityinfo'), cityId = $el.data('city-id') || $el.closest('tr').data('city-id');
@@ -736,6 +785,8 @@ Object.assign(tnt.tooltip, {
             case 'total': return tnt.tooltip.totalTip($el.data('total-res'));
             case 'gold': return tnt.tooltip.goldTip(cityId);
             case 'goldHeader': return tnt.tooltip.goldHeaderTip();
+            case 'happiness': return tnt.tooltip.happinessTip(cityId);
+            case 'happinessHeader': return tnt.tooltip.happinessHeaderTip();
             case 'finances': return tnt.tooltip.financesTip();
             case 'townHallHeader': return tnt.tooltip.townHallHeaderTip();
             default:

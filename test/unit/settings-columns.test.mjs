@@ -89,12 +89,12 @@ test('Specialty column: icon of the building in position 10, click data, switcha
 test('Happiness column: satisfaction from the Town Hall view, ? when unseen, switchable', () => {
   fresh();
   let html = tnt.tableBuilder.buildResourceTable();
-  assert.match(html, /<td class="tnt_happiness"[^>]*>\?<\/td>/);
+  assert.match(html, /<td class="tnt_happiness[^"]*"[^>]*>\?<\/td>/);
   tnt.data.storage.city[1].townHall = { satisfaction: 4210, mood: 'euphoric' };
   html = tnt.tableBuilder.buildResourceTable();
-  assert.match(html, /<td class="tnt_happiness"[^>]*euphoric[^>]*>(?:<img[^>]*ecstatic\.png[^>]*> )4,?210<\/td>/);
+  assert.match(html, /<td class="tnt_happiness[^"]*"[^>]*data-cityinfo="happiness"[^>]*>(?:<img[^>]*ecstatic\.png[^>]*> )4,?210<\/td>/);
   assert.ok(html.includes('data-resource="happiness"'));
-  assert.match(html, /<th[^>]*whole empire: ecstatic[^>]*>\s*<span data-resource="happiness"><img[^>]*ecstatic\.png/);
+  assert.match(html, /<span[^>]*data-cityinfo="happinessHeader"[^>]*><img[^>]*ecstatic\.png/);
   tnt.data.storage.settings.cityShowHappiness = false;
   assert.equal(tnt.tableBuilder.buildResourceTable().includes('tnt_happiness'), false);
 });

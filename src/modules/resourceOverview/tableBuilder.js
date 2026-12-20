@@ -9,12 +9,7 @@ import { icon } from '../../shared/icons.js';
 import { applyGroupOrder, moveGroup, sortColumnsByGroup } from './groupOrder.js';
 import { orderTableColumns, moveColumn } from './columnOrder.js';
 import { applyConfigMode, HIDE_OPTION } from './configMode.js';
-
-// The game's word for a town's mood (Town Hall "euphoric", tavern CSS "ecstatic") -> the smiley picture name; null when unknown.
-const moodFace = (mood) => {
-    const m = String(mood || '').toLowerCase().match(/outraged|sad|neutral|happy|ecstatic|euphoric/);
-    return m ? (m[0] === 'euphoric' ? 'ecstatic' : m[0]) : null;
-};
+import { moodFace, empireMood } from '../../shared/mood.js';
 
 const RESOURCE_GROUPS = ['cityInfo', 'resources', 'military', 'mines'];
 const GROUP_TH_STYLE = 'background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;';
@@ -176,18 +171,10 @@ tnt.tableBuilder = {
             html += '<span class="tnt_tooltip_target" data-resource="gold" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="goldHeader" style="display:inline-block;">' + icon('gold', '') + '</span></th>';
         }
         if (settings.showHappiness) {
-            // The header face is the state of the whole empire: the average of the towns' moods (outraged 0 .. ecstatic 4), rounded
-            const faces = ['outraged', 'sad', 'neutral', 'happy', 'ecstatic'];
-            const counts = {};
-            let sum = 0, n = 0;
-            for (const id of sortedCityIds) {
-                const m = moodFace(cities[id]?.townHall?.mood);
-                if (m) { sum += faces.indexOf(m); n++; counts[m] = (counts[m] || 0) + 1; }
-            }
-            const empire = n ? faces[Math.round(sum / n)] : 'happy';
-            const tip = n ? `Happiness of the whole empire: ${empire} (average of ${n} town${n > 1 ? 's' : ''}: ${faces.filter(f => counts[f]).map(f => counts[f] + ' ' + f).join(', ')})` : 'Happiness of each town (open a Town Hall to see its mood)';
-            html += `<th class="tnt_center" title="${tip}" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">`;
-            html += `<span data-resource="happiness"><img class="tnt_resource_icon" src="/cdn/all/both/smilies/${empire}.png" alt="Happiness"></span></th>`;
+            // The header face is the state of the whole empire (average of the towns' moods); the tooltip tells the rest
+            html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
+            const empire = empireMood(sortedCityIds.map(id => cities[id]?.townHall?.mood)).face || 'happy';
+            html += `<span class="tnt_tooltip_target" data-resource="happiness" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="happinessHeader" style="display:inline-block;line-height:0;"><img class="tnt_resource_icon" src="/cdn/all/both/smilies/${empire}.png" alt="Happiness"></span></th>`;
         }
         if (settings.showSpecialty) {
             html += '<th class="tnt_center" title="Specialty: the building in position 10 of each town" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
@@ -299,12 +286,11 @@ tnt.tableBuilder = {
             if (settings.showHappiness) {
                 const th = city.townHall;
                 const sat = Number.isFinite(th?.satisfaction) ? th.satisfaction : null;
-                const mood = th?.mood ? ` title="${String(th.mood).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}"` : '';
                 // The game's own smilies (tavern CSS: outraged, sad, neutral, happy, ecstatic). The state comes from the mood text of the
                 // Town Hall view (English wording); no icon when it is not one of the five.
                 const state = moodFace(th?.mood);
                 const face = state ? `<img class="tnt_resource_icon" src="/cdn/all/both/smilies/${state}.png" alt="${state}"> ` : '';
-                html += `<td class="tnt_happiness"${mood} data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${sat !== null && sat < 0 ? 'color:#b00;' : ''}">${face}${sat === null ? '?' : Math.round(sat).toLocaleString()}</td>`;
+                html += `<td class="tnt_happiness tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="happiness" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${sat !== null && sat < 0 ? 'color:#b00;' : ''}">${face}${sat === null ? '?' : Math.round(sat).toLocaleString()}</td>`;
             }
             if (settings.showSpecialty) {
                 // The building in position 10 (its slot index in the city view). Click: switch to the town and open it.
