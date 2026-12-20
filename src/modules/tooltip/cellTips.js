@@ -420,7 +420,7 @@ Object.assign(tnt.tooltip, {
             }
         } else if (!f.produced && f.perHour !== null) {
             const prod = ownCities().map(({ c }) => ({ c, f: resourceFacts(c, key) })).filter(x => x.f.produced).sort((a, b) => (b.f.stock || 0) - (a.f.stock || 0));
-            if (prod.length) chipLines.push([tnt.tooltip.legendTable(['Produced in', 'Stock', '/h'], prod.slice(0, 5).map(x => ({ sw: null, cells: [cityLabel(x.c), bold(fmt(x.f.stock ?? 0)), bold(`+${fmt(x.f.perHour)}`)] })))]);
+            if (prod.length) chipLines.push([tnt.tooltip.legendTable(['Produced in', 'Stock', '/h'], prod.map(x => ({ sw: null, cells: [cityLabel(x.c), bold(fmt(x.f.stock ?? 0)), bold(`+${fmt(x.f.perHour)}`)] })))]);
         }
         return { lowerBars, chipLines };
     },
