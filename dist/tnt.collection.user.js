@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.79
+// @version      3.2.0-dev.80
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7462,7 +7462,6 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   });
 
   // src/modules/tooltip/cellTips.js
-  var wineRunwayBar = (w) => iconBar(icon("time", "wine lasts"), zoneBar({ pct: w.coverHours / 24 / 14 * 100, zones: [{ to: 100 / 14, color: "#ea6b62" }, { to: 50, color: "#f2a23c" }, { to: 100, color: "#7cc47c" }], label: `~${formatDuration(w.coverHours * 3600)}`, right: `use -${fmt(Math.round(w.use))} /h` }));
   var RES_INDEX2 = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
   var RES_NAME2 = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal Glass", sulfur: "Sulfur" };
   var GREEN = "#7cc47c";
@@ -7474,6 +7473,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   var GREY = "rgba(120,120,120,.35)";
   var bold = (t, col) => `<b style="color:${col || "#000"} !important;">${t}</b>`;
   var ic = (i) => tnt.dataCollector.getIcon(i);
+  var wineRunwayBar = (w) => iconBar(ic(1), zoneBar({ pct: w.coverHours / 24 / 14 * 100, zones: [{ to: 100 / 14, color: "#ea6b62" }, { to: 50, color: "#f2a23c" }, { to: 100, color: "#7cc47c" }], label: `~${formatDuration(w.coverHours * 3600)}`, right: `use -${fmt(Math.round(w.use))} /h` }));
   var sciOf = (c) => {
     const v = c.townHall?.scientists;
     return Number.isFinite(v) && v !== null ? v : null;
