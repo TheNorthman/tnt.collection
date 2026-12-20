@@ -11,6 +11,7 @@ export const TNT_ICONS = {
     scientist: { src: `${BASE}resources/icon_scientist.png`, text: 'scientists' },
     priest: { src: `${BASE}characters/templer.png`, text: 'priests', h: 18 },   // portrait from the game's temple CSS (.priests)
     warehouse: { src: `${BASE}buildings/y100/warehouse.png`, text: 'warehouse', h: 18 },   // building picture, small
+    safe: { src: '//gf2.geo.gfsrv.net/cdnd8/4ff1b6cc9c251b3b07385d7dba64bc.png', text: 'safe', h: 18 },   // "theft security" picture from the game (Ronny, 2026-12-20); a CDN path, not under /cdn/all/both/
     research: { src: `${BASE}resources/icon_research.png`, text: 'research' },
     actionPoints: { src: `${BASE}resources/icon_actionpoints.png`, text: 'action points' },
     time: { src: `${BASE}resources/icon_time.png`, text: 'time' },

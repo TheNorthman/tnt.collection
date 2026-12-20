@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.73
+// @version      3.2.0-dev.74
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4552,6 +4552,8 @@
     // portrait from the game's temple CSS (.priests)
     warehouse: { src: `${BASE}buildings/y100/warehouse.png`, text: "warehouse", h: 18 },
     // building picture, small
+    safe: { src: "//gf2.geo.gfsrv.net/cdnd8/4ff1b6cc9c251b3b07385d7dba64bc.png", text: "safe", h: 18 },
+    // "theft security" picture from the game (Ronny, 2026-12-20); a CDN path, not under /cdn/all/both/
     research: { src: `${BASE}resources/icon_research.png`, text: "research" },
     actionPoints: { src: `${BASE}resources/icon_actionpoints.png`, text: "action points" },
     time: { src: `${BASE}resources/icon_time.png`, text: "time" },
@@ -7879,7 +7881,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const safe = warehouseSafe(city);
       if (safe !== null && f.stock !== null) {
         const s = Math.min(f.stock, safe), loot = Math.max(0, f.stock - safe);
-        lowerBars.push(segBar({ segs: [{ n: s, color: GREEN, title: `safe ${fmt(s)}` }, { n: loot, color: RED2, title: `lootable ${fmt(loot)}` }], label: `Safe ${fmt(safe)}`, right: `Lootable ${fmt(loot)}` }));
+        const sb = segBar({ segs: [{ n: s, color: GREEN, title: `safe ${fmt(s)}` }, { n: loot, color: RED2, title: `lootable ${fmt(loot)}` }], label: `Safe ${fmt(safe)}`, right: `Lootable ${fmt(loot)}` });
+        lowerBars.push(`<div style="display:flex;align-items:center;gap:5px;"><span style="flex:none;">${icon("safe", "theft security")}</span><div style="flex:1;min-width:0;">${sb}</div></div>`);
       }
       if (key === "wine") {
         const w = wineOutlook(city);

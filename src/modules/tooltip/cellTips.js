@@ -413,7 +413,8 @@ Object.assign(tnt.tooltip, {
         const safe = warehouseSafe(city);
         if (safe !== null && f.stock !== null) {
             const s = Math.min(f.stock, safe), loot = Math.max(0, f.stock - safe);
-            lowerBars.push(segBar({ segs: [{ n: s, color: GREEN, title: `safe ${fmt(s)}` }, { n: loot, color: RED, title: `lootable ${fmt(loot)}` }], label: `Safe ${fmt(safe)}`, right: `Lootable ${fmt(loot)}` }));
+            const sb = segBar({ segs: [{ n: s, color: GREEN, title: `safe ${fmt(s)}` }, { n: loot, color: RED, title: `lootable ${fmt(loot)}` }], label: `Safe ${fmt(safe)}`, right: `Lootable ${fmt(loot)}` });
+            lowerBars.push(`<div style="display:flex;align-items:center;gap:5px;"><span style="flex:none;">${icon('safe', 'theft security')}</span><div style="flex:1;min-width:0;">${sb}</div></div>`);
         }
         if (key === 'wine') {
             const w = wineOutlook(city);

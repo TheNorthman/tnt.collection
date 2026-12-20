@@ -13,6 +13,7 @@ One place in code: `src/shared/icons.js` (`icon(name, title)`). All addresses ar
 | priest | characters/templer.png (from the temple CSS .priests, shown 18px high) | priests |
 | warehouse | buildings/y100/warehouse.png (building picture, 18px high) | warehouse bar of the resource tooltip |
 | research | resources/icon_research.png | research points (light bulb) |
+| safe | //gf2.geo.gfsrv.net/cdnd8/4ff1b6cc9c251b3b07385d7dba64bc.png (game CDN, not under /cdn/all/both/; from Ronny, title "100% increased theft security") | Safe/Lootable bar |
 | actionPoints | resources/icon_actionpoints.png | action points |
 | time | resources/icon_time.png | time left / to full (hourglass) |
 | ship | minimized/merchantNavy.png | transporters (merchant ship, from Ronny) |
