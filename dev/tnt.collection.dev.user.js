@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.6
+// @version      3.3.0-dev.7
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7477,15 +7477,13 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
               if (need2 === null || have === null) missCell = `<span style="color:${mute2};">?</span>`;
               else if (miss > 0) {
                 const ps = productionPerSecond(city, i.resource);
-                missCell = `<span style="color:${red};">-${fmt(miss)}</span>`;
+                const coming = cargoTotals(incomingTo(tnt.data.storage.movements, cityId, Date.now(), i.resource))[i.resource] || 0;
+                missCell = coming > 0 ? `<span title="${fmt(coming)} on its way of ${fmt(miss)} missing" style="position:relative;display:inline-block;width:96px;height:16px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:#ea6b62;overflow:hidden;vertical-align:middle;"><span style="position:absolute;left:0;top:0;bottom:0;width:${Math.min(100, Math.round(coming / miss * 100))}%;background:#7cc47c;"></span><span style="position:absolute;left:0;right:4px;top:0;line-height:15px;text-align:right;font-weight:bold;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;">-${fmt(miss)}</span></span>` : `<span style="color:${red};">-${fmt(miss)}</span>`;
                 if (ps > 0) {
                   const w = miss / ps;
                   maxWait = Math.max(maxWait, w);
                   waitCell = formatDuration(w);
-                } else {
-                  needsMove = true;
-                  waitCell = `<span style="color:${red};">send</span>`;
-                }
+                } else if (coming < miss) needsMove = true;
                 missingKnown.push(i.resource);
               }
               return `<tr><td style="padding:0;width:20px;">${tnt.dataCollector.getIcon(icons[i.resource])}</td>${td(need2 === null ? "?" : fmt(need2), "font-weight:bold;")}${td(have === null ? "" : fmt(have), `color:${mute2};`)}${td(missCell)}${td(waitCell, `color:${mute2};`)}</tr>`;

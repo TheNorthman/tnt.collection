@@ -169,3 +169,4 @@ The **Tables** section of the Options (formerly "Military tables") has one optio
 - Dev builds now time TNT's own `setTimeout` callbacks; anything over 40 ms is listed under "slow TNT timers" in the "Copy report for Claude" report with the line that created the timer.
 - Result (dev report, 2026-12-20): the three slow timers (60, 89, 116 ms) were all cityOrder (120 ms observer debounce and the 500 ms start run), which scanned every div/li/tr of the page and re-tested lists node by node. Since 3.3.0-dev.2 it collects parents once per batch, drops parents with fewer than two entries, remembers full-page non-lists until their children change, and works in slices of about 12 ms.
 - Town Hall and Palace building tooltips show the Transport frame (goods on their way to the town).
+- Cost table (building tooltip): Missing cell is a progress bar when transports are on the way (green = covered by goods in transit, summed over all fleets to the town); no 'send' text.
