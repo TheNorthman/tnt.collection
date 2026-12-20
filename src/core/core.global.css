@@ -239,6 +239,9 @@ body[data-tnt] .tnt_view_buttons .tnt_view_resources:before { background-image: 
 body[data-tnt] .tnt_view_buttons .tnt_view_buildings:before { background-image: url(/cdn/all/both/img/city/townhall_l.png); }
 body[data-tnt] .tnt_view_buttons .tnt_view_army:before { background-image: url(/cdn/all/both/ikipedia/helm.png); background-size: contain; background-position: center; mix-blend-mode: multiply; }
 body[data-tnt] .tnt_view_buttons .tnt_view_navy:before { background-image: url(/cdn/all/both/img/city/shipyard_l.png); }
+/* The two building pictures are pale and mostly transparent at this size (saturation 0.4 against 0.7 for the wood icon): boost them so they match the others */
+body[data-tnt] .tnt_view_buttons .tnt_view_buildings:before,
+body[data-tnt] .tnt_view_buttons .tnt_view_navy:before { filter: saturate(1.7) contrast(1.25) brightness(0.92); }
 
 body[data-tnt] .tnt_view_buttons .tnt_view_btn.active {
     border-color: #006600 !important;
