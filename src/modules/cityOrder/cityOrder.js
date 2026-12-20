@@ -9,7 +9,8 @@ const ENTRY_TAGS = 'tr, li, option, div';
 const TILE_CAP = 80;       // a div only counts as a list entry when it is small (tiles, not page layout)
 // Lists that show own cities among other players' towns in the game's own order: left alone
 // (the mine/resource donation table keeps the player's rows together, own cities on top).
-const SKIP_LISTS = '[id^="tnt"], .tnt_info_panel, #tntOptionsView, #donationTableContainer, .donationTable, #mainview table.donation, #merchantNavy, #culturalPossessions_assign, #culturalPossessions_assign *, body#culturalPossessions_assign #mainview';   // the Trade Fleet table pairs every row with a cargo row: moving rows apart shifts the cargo bars
+const SKIP_LISTS = '[id^="tnt"], .tnt_info_panel, #tntOptionsView, #donationTableContainer, .donationTable, #mainview table.donation, #merchantNavy';
+const NO_ICONS = '#culturalPossessions_assign, body#culturalPossessions_assign #mainview';   // Museum > Distribute cultural goods: sorted like the others, but the game's own building icons stay (no trade good picture)   // the Trade Fleet table pairs every row with a cargo row: moving rows apart shifts the cargo bars
 // The Town Order editor in the game's Options (a drag-and-drop list, Save Order) must keep the order the player is building:
 // it is never reordered (icons are still added), and nothing is reordered while a mouse button is held down.
 function isOrderEditor(parent) {
@@ -115,7 +116,7 @@ function decorateParent(parent, cities) {
         // the town on screen is bold in every list; only an entry that shows the town's name counts (a tab or a fleet row can carry the current town id in a link without being a town row)
         if (c && entry.tagName !== 'OPTION') entry.classList.toggle('tntCurrentCity', c.id === current && cleanName(entry.textContent).includes(cleanName(c.name)));
         const good = c && TRADEGOOD[c.tradegood];
-        if (!good || entry.querySelector('.tntCityIcon')) return;
+        if (!good || entry.querySelector('.tntCityIcon') || entry.closest(NO_ICONS)) return;
         const name = cleanName(c.name);
         const leaves = [entry, ...entry.querySelectorAll('a, td, span, div, b, strong, p')].filter(n => !n.firstElementChild && cleanName(n.textContent) === name);
         const target = leaves[0];

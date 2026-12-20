@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
-- Museum > Distribute cultural goods keeps the game's own look: TNT no longer adds trade good icons (or reorders) in that list.
+- Museum > Distribute cultural goods keeps the game's own look: TNT no longer adds trade good icons in that list; it is still sorted in the game's town order.
 
 ## [3.3.0] - 2026-12-20
 
