@@ -161,8 +161,10 @@ tnt.tooltip = {
         let storeBar = null, plainBar = pct !== null ? { pct: Math.max(pct, 0), kind: storageKind(pct), label: `Warehouse ${pct}% full`, right: `${fmt(f.stock)} / ${fmt(f.capacity)}` } : null;
         if (plainBar && incSum > 0 && f.capacity) {
             const fill = { ok: '#7cc47c', warn: '#f2c744', bad: '#ea6b62', info: '#8fb8e0' }[plainBar.kind] || '#7cc47c';
-            const room = Math.max(0, f.capacity - f.stock), inc = Math.min(incSum, room);
-            storeBar = segBar({ segs: [{ n: Math.min(f.stock, f.capacity), color: fill, title: `in stock ${fmt(f.stock)}` }, { n: inc, color: '#d2b48c', title: `on its way ${fmt(incSum)}` }, { n: room - inc, color: 'rgba(0,0,0,0)' }], label: plainBar.label, right: `${fmt(f.stock)} + ${fmt(incSum)} / ${fmt(f.capacity)}` });
+            // a part below 2% of the scale would be invisible (a mine town's 3% of a huge warehouse), so each part is drawn at least 2% wide
+            const minW = f.capacity * 0.02, room = Math.max(0, f.capacity - f.stock), inc = Math.min(incSum, room);
+            const stockW = Math.max(Math.min(f.stock, f.capacity), minW), incW = Math.max(inc, inc > 0 ? minW : 0);
+            storeBar = segBar({ segs: [{ n: stockW, color: fill, title: `in stock ${fmt(f.stock)}` }, { n: incW, color: '#c8a063', title: `on its way ${fmt(incSum)}` }, { n: Math.max(0, f.capacity - stockW - incW), color: 'rgba(0,0,0,0)' }], label: plainBar.label, right: plainBar.right });
             plainBar = null;
         }
         return tip({

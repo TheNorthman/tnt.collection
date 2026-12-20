@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.65
+// @version      3.2.0-dev.66
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6928,8 +6928,9 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       let storeBar = null, plainBar = pct2 !== null ? { pct: Math.max(pct2, 0), kind: storageKind(pct2), label: `Warehouse ${pct2}% full`, right: `${fmt(f.stock)} / ${fmt(f.capacity)}` } : null;
       if (plainBar && incSum > 0 && f.capacity) {
         const fill = { ok: "#7cc47c", warn: "#f2c744", bad: "#ea6b62", info: "#8fb8e0" }[plainBar.kind] || "#7cc47c";
-        const room = Math.max(0, f.capacity - f.stock), inc = Math.min(incSum, room);
-        storeBar = segBar({ segs: [{ n: Math.min(f.stock, f.capacity), color: fill, title: `in stock ${fmt(f.stock)}` }, { n: inc, color: "#d2b48c", title: `on its way ${fmt(incSum)}` }, { n: room - inc, color: "rgba(0,0,0,0)" }], label: plainBar.label, right: `${fmt(f.stock)} + ${fmt(incSum)} / ${fmt(f.capacity)}` });
+        const minW = f.capacity * 0.02, room = Math.max(0, f.capacity - f.stock), inc = Math.min(incSum, room);
+        const stockW = Math.max(Math.min(f.stock, f.capacity), minW), incW = Math.max(inc, inc > 0 ? minW : 0);
+        storeBar = segBar({ segs: [{ n: stockW, color: fill, title: `in stock ${fmt(f.stock)}` }, { n: incW, color: "#c8a063", title: `on its way ${fmt(incSum)}` }, { n: Math.max(0, f.capacity - stockW - incW), color: "rgba(0,0,0,0)" }], label: plainBar.label, right: plainBar.right });
         plainBar = null;
       }
       return tip({
