@@ -170,6 +170,7 @@ tnt.tooltip = {
             storeBar = `<div style="display:flex;align-items:center;gap:5px;"><span style="flex:none;">${icon('warehouse', 'warehouse')}</span><div style="flex:1;min-width:0;">${sb}</div></div>`;
         }
         return tip({
+            minWidth: 340,   // the warehouse bar text holds three numbers
             title: `${resName} · ${cityName}`,
             tag: f.stock !== null && pct === null ? fmt(f.stock) : '',
             topLines: [top],

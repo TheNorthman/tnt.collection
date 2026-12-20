@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.67
+// @version      3.2.0-dev.68
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6937,6 +6937,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         storeBar = `<div style="display:flex;align-items:center;gap:5px;"><span style="flex:none;">${icon("warehouse", "warehouse")}</span><div style="flex:1;min-width:0;">${sb}</div></div>`;
       }
       return tip({
+        minWidth: 340,
+        // the warehouse bar text holds three numbers
         title: `${resName} \xB7 ${cityName}`,
         tag: f.stock !== null && pct2 === null ? fmt(f.stock) : "",
         topLines: [top],
