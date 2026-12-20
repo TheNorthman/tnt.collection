@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.103
+// @version      3.2.0-dev.104
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7684,7 +7684,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const known = Object.values(job).reduce((a, v) => a + (v || 0), 0);
       const rest = Math.max(0, pop - known);
       if (unknown.length === 1) job[unknown[0]] = rest;
-      const share = (n) => `${pop ? Math.round(n / pop * 100) : 0}%`;
+      const share = (n2) => `${pop ? Math.round(n2 / pop * 100) : 0}%`;
       const luxIdx = isl && isl.tradegoodType >= 1 && isl.tradegoodType <= 4 ? isl.tradegoodType : null;
       const defs = [
         { k: "wood", name: "Wood workers", ico: ic(0), color: GREEN },
@@ -7693,18 +7693,30 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         { k: "pri", name: "Priests", ico: icon("priest", "priests"), color: ORANGE },
         { k: "free", name: "Free citizens", ico: icon("population", "free citizens"), color: YELLOW }
       ];
-      const rows = defs.filter((d) => job[d.k] !== null).map((d) => ({ sw: null, cells: [d.name, d.ico, bold(fmt(job[d.k])), share(job[d.k])] }));
+      const have = defs.filter((d) => job[d.k] !== null);
       const unsplit = unknown.length > 1 ? rest : 0;
-      if (unknown.length > 1) rows.push({ sw: null, cells: [`Not split yet (${unknown.map((k) => defs.find((d) => d.k === k).name.toLowerCase()).join(", ")})`, "", bold(fmt(unsplit)), share(unsplit)] });
+      const big = Math.max(1, unsplit, ...have.map((d) => job[d.k]));
+      const nbar = (n2, color2) => `<span style="position:relative;display:inline-block;width:100px;text-align:right;"><span style="position:absolute;left:0;top:1px;bottom:1px;width:${n2 > 0 ? Math.max(3, Math.round(n2 / big * 100)) : 0}%;background:${color2};border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${bold(fmt(n2))}</span></span>`;
+      const rows = have.map((d) => ({ sw: null, cells: [d.name, d.ico, nbar(job[d.k], d.color), share(job[d.k])] }));
+      if (unknown.length > 1) rows.push({ sw: null, cells: [`Not split yet (${unknown.map((k) => defs.find((d) => d.k === k).name.toLowerCase()).join(", ")})`, "", nbar(unsplit, GREY), share(unsplit)] });
       const segs = [...defs.map((d) => ({ n: job[d.k] || 0, color: d.color, title: `${d.name} ${fmt(job[d.k] || 0)}` })), { n: unsplit, color: GREY, title: `not split yet ${fmt(unsplit)}` }];
       const workers = (job.wood || 0) + (job.lux || 0);
+      const bars = [iconBar(icon("population", "inhabitants"), segBar({ segs, label: `${fmt(workers)} workers \xB7 ${fmt((job.sci || 0) + (job.pri || 0))} sci/priests \xB7 ${fmt(free)} free${unsplit ? ` \xB7 ${fmt(unsplit)} ?` : ""}` }))];
+      const list = ownCities2().map(({ id, c }) => ({ id: String(id), v: Math.round(Number(c.population)) })).filter((x) => Number.isFinite(x.v)).sort((a, b) => b.v - a.v);
+      const n = list.length, avg = n ? list.reduce((a, x) => a + x.v, 0) / n : 0, me = list.findIndex((x) => x.id === String(cityId));
+      const diff = avg ? Math.round((pop / avg - 1) * 100) : 0;
+      const ord = (i) => `${i}${["th", "st", "nd", "rd"][i % 100 > 10 && i % 100 < 14 ? 0 : Math.min(i % 10, 4) % 4] || "th"}`;
+      const housing = num6(th?.housing);
+      const cmp = [housing ? `<span style="font-weight:bold;">${Math.round(pop / housing * 100)}%</span> of the housing space (${fmt(housing)})` : "", n > 1 && me >= 0 ? `<span style="color:${diff < 0 ? TIP_COLORS.red : diff > 0 ? TIP_COLORS.green : TIP_COLORS.mute};font-weight:bold;">${diff > 0 ? "+" : ""}${diff}% vs average</span> \xB7 ${ord(me + 1)} of ${n}` : ""].filter(Boolean).join(" \xB7 ");
+      const figures = `<div style="border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div style="font-size:15px;font-weight:bold;color:#000;white-space:nowrap;">${fmt(pop)}<span style="font-size:10px;color:${TIP_COLORS.mute};"> inhabitants</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};white-space:nowrap;">${cmp}</div></div>`;
       return tip({
-        minWidth: 270,
+        minWidth: 310,
         title: `Population \xB7 ${cityLabel(city, cityId)}`,
-        tag: fmt(pop),
-        extraBars: [segBar({ segs, label: `${fmt(workers)} workers \xB7 ${fmt((job.sci || 0) + (job.pri || 0))} sci/priests \xB7 ${fmt(free)} free${unsplit ? ` \xB7 ${fmt(unsplit)} ?` : ""}` })],
-        chipLines: [[tnt.tooltip.legendTable(["", "", "Citizens", "Share"], rows)], [incomeChip(townIncome(cityId))]],
+        topLines: [[frame("Jobs", tnt.tooltip.legendTable(["", "", "Citizens", "Share"], rows))]],
+        extraBars: bars,
+        chipLines: [[incomeChip(townIncome(cityId))]],
         notes: [unknown.length > 1 ? "Open this town's Town Hall (and its mine screens) once to split the grey part." : ""].filter(Boolean),
+        footer: figures,
         age: ageSec(city)
       });
     },
