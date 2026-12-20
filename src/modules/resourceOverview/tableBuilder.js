@@ -283,7 +283,7 @@ tnt.tableBuilder = {
                 }
                 const def = spec ? TNT_BUILDING_DEFINITIONS.find(d => d.key === spec.type) : null;
                 if (spec && def) {
-                    html += `<td class="tnt_specialty" data-city-id="${cityId}" data-open-view="${def.viewName || def.key}" data-open-position="10" title="${def.name}${spec.level ? ' (level ' + spec.level + ')' : ''}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;cursor:pointer;"><img class="tnt_resource_icon tnt_building_icon" src="${def.icon}" alt="${def.name}"></td>`;
+                    html += `<td class="tnt_specialty" data-city-id="${cityId}" data-open-view="${def.viewName || def.key}" data-open-position="10" title="${def.name}${spec.level ? ' (level ' + spec.level + ')' : ''}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;cursor:pointer;"><img class="tnt_resource_icon" src="${def.icon}" alt="${def.name}"></td>`;
                 } else {
                     html += `<td class="tnt_specialty" data-city-id="${cityId}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;"></td>`;
                 }
