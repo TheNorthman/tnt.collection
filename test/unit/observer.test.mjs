@@ -270,3 +270,9 @@ test('readMineDialog stores the mine screen of a page-load dialog on the island'
   assert.deepEqual(m.players.map(p => [p.town, p.workers, p.donated, p.own]), [['Bang Saen', 97, 6485, true]]);
   assert.equal(readMineDialog(doc, '?view=island', obs, isl), false);   // no dialog in the URL: nothing to read
 });
+
+import { parseTavern as _parseTavern } from '../../src/ikariam/observer.js';
+test('parseTavern reads the growth per hour from the tavern view text', () => {
+  assert.deepEqual(_parseTavern('<div class="growth"><span>Growth:</span> <b>17.27</b><br>per Hour</div>', null), { growth: 17.27 });
+  assert.equal(_parseTavern('<p>nothing</p>', null), null);
+});

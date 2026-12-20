@@ -475,7 +475,7 @@ tnt.tooltip = {
                 }
                 cellBlocks = blocks.filter(Boolean);
                 // Town Hall cell: what the Town Hall view told us about this town (needs that view opened once).
-                const th = key === 'townHall' ? city.townHall : null;
+                const th = key === 'townHall' ? (city.townHall || (Number.isFinite(city.tavern?.growth) ? {} : null)) : null;
                 if (th) {
                     const sg = (v) => `${v < 0 ? '-' : '+'}${fmt(Math.abs(Math.round(v)))}`;
                     const ok = (v) => Number.isFinite(v);
@@ -485,7 +485,7 @@ tnt.tooltip = {
                     thChips = [
                         [ok(th.netGold) ? chip({ label: icon('gold', 'net gold') + ' net', value: sg(th.netGold), unit: '/h', kind: th.netGold < 0 ? 'bad' : 'good' }) : null,
                             ok(th.satisfaction) ? chip({ label: icon('happy', 'satisfaction'), value: `${fmt(th.satisfaction)}${th.mood ? ' ' + th.mood : ''}` }) : null,
-                            ok(th.growth) ? chip({ label: 'growth', value: `${th.growth > 0 ? '+' : ''}${th.growth}`, unit: '/h', kind: th.growth < 0 ? 'bad' : undefined }) : null],
+                            (() => { const gv = ok(city.tavern?.growth) ? city.tavern.growth : th.growth; return ok(gv) ? chip({ label: 'growth', value: `${gv > 0 ? '+' : ''}${gv}`, unit: '/h', kind: gv < 0 ? 'bad' : undefined }) : null; })()],
                         [ok(th.scientists) ? chip({ label: icon('scientist', 'scientists'), value: fmt(th.scientists) }) : null,
                             ok(th.research) ? chip({ label: icon('research', 'research points per hour'), value: sg(th.research), unit: '/h', kind: 'good' }) : null,
                             ok(th.researchCost) ? chip({ label: icon('gold', 'what the scientists cost') + ' cost', value: sg(th.researchCost), unit: '/h', kind: 'bad' }) : null],
