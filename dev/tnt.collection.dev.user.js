@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.23
+// @version      3.3.0-dev.24
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3435,18 +3435,19 @@
 
   // src/shared/shrine.js
   var clean = (t) => String(t || "").replace(/\s+/g, " ").trim();
+  var chosen = (li, sel) => {
+    const s = li.querySelector(sel);
+    if (!s || String(s.value) === "0" || !s.selectedOptions || !s.selectedOptions[0]) return "";
+    return clean(s.selectedOptions[0].textContent);
+  };
   function parseShrine(root) {
     if (!root || !root.querySelectorAll) return [];
     const rows = [];
     root.querySelectorAll("ul.gods.worshiping > li[data-number], #tabWorship ul.gods li[data-number]").forEach((li) => {
-      const n = li.getAttribute("data-number");
-      const pick = (id) => clean(li.querySelector(`#${id} .dropDownButton a`)?.textContent);
-      const city = pick(`js_worshipCities${n}Container`), god = pick(`js_worshipGods${n}Container`);
-      if (!city && !god) return;
-      let detail = clean(li.textContent);
-      if (city) detail = detail.replace(city, "");
-      if (god) detail = detail.replace(god, "");
-      rows.push({ city, god, detail: clean(detail).slice(0, 240) });
+      const city = chosen(li, "select.js_citySelect"), god = chosen(li, "select.js_godSelect");
+      if (!city) return;
+      const m = /Worshipping since:\s*([0-9.:\- ]{6,20})/i.exec(clean(li.textContent));
+      rows.push({ city, god, since: m ? clean(m[1]) : "" });
     });
     return rows;
   }
@@ -3568,16 +3569,18 @@
     });
   }
   function readShrine() {
-    const root = document.getElementById("shrineOfOlympus") || document.getElementById("mainview") || document.body;
+    if (shrineReadAt && Date.now() - shrineReadAt < 1500) return;
+    shrineReadAt = Date.now();
+    const root = document.getElementById("shrineOfOlympus") || document.getElementById("mainview");
     const rows = parseShrine(root);
     if (!rows.length) return;
-    tnt.debug?.report?.("shrine: first row", { rows: rows.length, first: rows[0], html: (root.querySelector("li[data-number]")?.outerHTML || "").slice(0, 1800) });
     const prev = tnt.data.storage.shrine;
     if (prev && JSON.stringify(prev.rows) === JSON.stringify(rows)) return;
     tnt.data.storage.shrine = { rows, seenAt: Date.now() };
     tnt.core.storage.save();
     tnt.dataCollector.show();
   }
+  var shrineReadAt = 0;
   function watchShrine() {
     decorateShrine();
     setTimeout(() => {
@@ -7982,7 +7985,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const esc4 = (t) => String(t).replace(/</g, "&lt;");
       const rows = sh.rows.map((r) => {
         const me = r.city === name;
-        return `<tr style="${me ? "font-weight:bold;" : ""}"><td style="padding:0 10px 0 0;white-space:nowrap;">${esc4(r.city)}</td><td style="white-space:nowrap;">${img(r.god)}${esc4(r.god)}</td></tr>`;
+        return `<tr style="${me ? "font-weight:bold;" : ""}"><td style="padding:0 10px 0 0;white-space:nowrap;">${esc4(r.city)}</td><td style="white-space:nowrap;">${img(r.god)}${esc4(r.god || "?")}</td><td style="text-align:right;padding-left:12px;white-space:nowrap;color:#6b5d3c;">${esc4(r.since || "")}</td></tr>`;
       }).join("");
       const counts = {};
       sh.rows.forEach((r) => {
@@ -7990,7 +7993,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       });
       const sum = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([g, n]) => `${img(g)}${esc4(g)} \xD7${n}`).join(" \xB7 ");
       const mine = sh.rows.find((r) => r.city === name);
-      return frame("Worship", `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table><div style="font-size:11px;margin-top:3px;">${sum}</div>${mine?.detail ? `<div style="font-size:10.5px;color:#6b5d3c;margin-top:2px;max-width:300px;white-space:normal;">${esc4(mine.detail)}</div>` : ""}`);
+      return frame("Worship", `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table><div style="font-size:11px;margin-top:3px;">${sum}</div>`);
     },
     // Workshop upgrades of the player (storage.workshop, read when the Workshop view was shown): one row per unit with damage and armour level.
     workshopHtml() {

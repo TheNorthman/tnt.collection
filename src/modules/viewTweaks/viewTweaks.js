@@ -63,16 +63,18 @@ function decorateShrine() {
 }
 // Remember who worships which deity (storage.shrine) for the Gods' Shrine tooltip; saves and redraws only when something changed.
 function readShrine() {
-    const root = document.getElementById('shrineOfOlympus') || document.getElementById('mainview') || document.body;
+    if (shrineReadAt && Date.now() - shrineReadAt < 1500) return;   // the page changes a lot while the tab is open: read at most every 1.5 s
+    shrineReadAt = Date.now();
+    const root = document.getElementById('shrineOfOlympus') || document.getElementById('mainview');
     const rows = parseShrine(root);
     if (!rows.length) return;
-    tnt.debug?.report?.('shrine: first row', { rows: rows.length, first: rows[0], html: (root.querySelector('li[data-number]')?.outerHTML || '').slice(0, 1800) });
     const prev = tnt.data.storage.shrine;
     if (prev && JSON.stringify(prev.rows) === JSON.stringify(rows)) return;
     tnt.data.storage.shrine = { rows, seenAt: Date.now() };
     tnt.core.storage.save();
     tnt.dataCollector.show();
 }
+let shrineReadAt = 0;
 function watchShrine() {
     decorateShrine();
     setTimeout(() => { try { readShrine(); } catch (e) { debug(`shrine read failed: ${e.message}`, 1); } }, 500);

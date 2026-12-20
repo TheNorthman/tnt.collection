@@ -1,19 +1,21 @@
 // shrine.js: reads the Worship tab of the Gods' Shrine (see game-mechanics.md "Gods' Shrine deities"): one row per worship slot with the
-// town and the deity chosen in the game's two drop-downs, plus the text of the row's hidden detail block (worshipping since, blessing).
-// root: the element that holds the tab (document or the view). Returns [{ city, god, detail }] or [] when the tab is not there.
+// town and the deity chosen in the game's two drop-downs, and the "Worshipping since" date of the row's detail block.
+// The chosen town/deity are read from the <select> elements (value 0 = nothing chosen), never from the row text, which also lists every option.
+// root: the element that holds the tab. Returns [{ city, god, since }] for the rows with a chosen town, or [] when the tab is not there.
 const clean = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+const chosen = (li, sel) => {
+    const s = li.querySelector(sel);
+    if (!s || String(s.value) === '0' || !s.selectedOptions || !s.selectedOptions[0]) return '';
+    return clean(s.selectedOptions[0].textContent);
+};
 export function parseShrine(root) {
     if (!root || !root.querySelectorAll) return [];
     const rows = [];
     root.querySelectorAll('ul.gods.worshiping > li[data-number], #tabWorship ul.gods li[data-number]').forEach(li => {
-        const n = li.getAttribute('data-number');
-        const pick = (id) => clean(li.querySelector(`#${id} .dropDownButton a`)?.textContent);
-        const city = pick(`js_worshipCities${n}Container`), god = pick(`js_worshipGods${n}Container`);
-        if (!city && !god) return;
-        let detail = clean(li.textContent);
-        if (city) detail = detail.replace(city, '');
-        if (god) detail = detail.replace(god, '');
-        rows.push({ city, god, detail: clean(detail).slice(0, 240) });
+        const city = chosen(li, 'select.js_citySelect'), god = chosen(li, 'select.js_godSelect');
+        if (!city) return;
+        const m = /Worshipping since:\s*([0-9.:\- ]{6,20})/i.exec(clean(li.textContent));
+        rows.push({ city, god, since: m ? clean(m[1]) : '' });
     });
     return rows;
 }

@@ -205,11 +205,11 @@ Object.assign(tnt.tooltip, {
         const GOOD = { Pan: 'wood', Dionysus: 'wine', Tyche: 'marble', Plutus: 'gold', Theia: 'crystal', Hephaestus: 'sulfur' };
         const img = (g) => (GOOD[g] ? `<img src="/cdn/all/both/resources/icon_${GOOD[g]}.png" alt="" style="height:14px;width:auto;vertical-align:middle;margin-right:4px;" onerror="this.remove()">` : '');
         const esc = (t) => String(t).replace(/</g, '&lt;');
-        const rows = sh.rows.map(r => { const me = r.city === name; return `<tr style="${me ? 'font-weight:bold;' : ''}"><td style="padding:0 10px 0 0;white-space:nowrap;">${esc(r.city)}</td><td style="white-space:nowrap;">${img(r.god)}${esc(r.god)}</td></tr>`; }).join('');
+        const rows = sh.rows.map(r => { const me = r.city === name; return `<tr style="${me ? 'font-weight:bold;' : ''}"><td style="padding:0 10px 0 0;white-space:nowrap;">${esc(r.city)}</td><td style="white-space:nowrap;">${img(r.god)}${esc(r.god || '?')}</td><td style="text-align:right;padding-left:12px;white-space:nowrap;color:#6b5d3c;">${esc(r.since || '')}</td></tr>`; }).join('');
         const counts = {}; sh.rows.forEach(r => { if (r.god) counts[r.god] = (counts[r.god] || 0) + 1; });
         const sum = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([g, n]) => `${img(g)}${esc(g)} ×${n}`).join(' · ');
         const mine = sh.rows.find(r => r.city === name);
-        return frame('Worship', `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table><div style="font-size:11px;margin-top:3px;">${sum}</div>${mine?.detail ? `<div style="font-size:10.5px;color:#6b5d3c;margin-top:2px;max-width:300px;white-space:normal;">${esc(mine.detail)}</div>` : ''}`);
+        return frame('Worship', `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table><div style="font-size:11px;margin-top:3px;">${sum}</div>`);
     },
 
     // Workshop upgrades of the player (storage.workshop, read when the Workshop view was shown): one row per unit with damage and armour level.
