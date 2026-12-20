@@ -136,4 +136,4 @@ The list shows the columns in the order the Resources table shows them now: firs
 The **Tables** section of the Options (formerly "Military tables") has one option per table: Resources table, Buildings table, Army table, Navy table. With all four off, the panel is only a **quick jump list**: a single City column with the towns, click one to go to it. The four view buttons are hidden then (nothing to switch between).
 
 - Resource tooltip of a town that does not produce the good lists every own town that does ("Produced in", stock and /h), not only the top five (dev.64).
-- Resource tooltip warehouse bar: goods on their way to the town (Trade Fleet view) are added as a light brown part after the stock, limited to the free room, so the end result shows (dev.65).
+- Resource tooltip warehouse bar: goods on their way to the town (Trade Fleet view) are added as a brown part after the stock (warehouse icon in front, text "Full xx%", right "stock → stock with incoming / capacity"), limited to the free room, so the end result shows (dev.65).

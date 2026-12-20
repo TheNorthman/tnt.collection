@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.66
+// @version      3.2.0-dev.67
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4550,6 +4550,8 @@
     scientist: { src: `${BASE}resources/icon_scientist.png`, text: "scientists" },
     priest: { src: `${BASE}characters/templer.png`, text: "priests", h: 18 },
     // portrait from the game's temple CSS (.priests)
+    warehouse: { src: `${BASE}buildings/y100/warehouse.png`, text: "warehouse", h: 18 },
+    // building picture, small
     research: { src: `${BASE}resources/icon_research.png`, text: "research" },
     actionPoints: { src: `${BASE}resources/icon_actionpoints.png`, text: "action points" },
     time: { src: `${BASE}resources/icon_time.png`, text: "time" },
@@ -6925,19 +6927,19 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       }
       const ex = tnt.tooltip.resourceExtras(city, key, f, cityId);
       const incSum = cityId ? cargoTotals(incomingTo(tnt.data.storage.movements, cityId, Date.now(), key))[key] || 0 : 0;
-      let storeBar = null, plainBar = pct2 !== null ? { pct: Math.max(pct2, 0), kind: storageKind(pct2), label: `Warehouse ${pct2}% full`, right: `${fmt(f.stock)} / ${fmt(f.capacity)}` } : null;
-      if (plainBar && incSum > 0 && f.capacity) {
-        const fill = { ok: "#7cc47c", warn: "#f2c744", bad: "#ea6b62", info: "#8fb8e0" }[plainBar.kind] || "#7cc47c";
+      let storeBar = null;
+      if (pct2 !== null) {
+        const fill = { ok: "#7cc47c", warn: "#f2c744", bad: "#ea6b62", info: "#8fb8e0" }[storageKind(pct2)] || "#7cc47c";
         const minW = f.capacity * 0.02, room = Math.max(0, f.capacity - f.stock), inc = Math.min(incSum, room);
         const stockW = Math.max(Math.min(f.stock, f.capacity), minW), incW = Math.max(inc, inc > 0 ? minW : 0);
-        storeBar = segBar({ segs: [{ n: stockW, color: fill, title: `in stock ${fmt(f.stock)}` }, { n: incW, color: "#c8a063", title: `on its way ${fmt(incSum)}` }, { n: Math.max(0, f.capacity - stockW - incW), color: "rgba(0,0,0,0)" }], label: plainBar.label, right: plainBar.right });
-        plainBar = null;
+        const right = incSum > 0 ? `${fmt(f.stock)} \u2192 ${fmt(f.stock + incSum)} / ${fmt(f.capacity)}` : `${fmt(f.stock)} / ${fmt(f.capacity)}`;
+        const sb = segBar({ segs: [{ n: stockW, color: fill, title: `in stock ${fmt(f.stock)}` }, { n: incW, color: "#b98a50", title: `on its way ${fmt(incSum)}` }, { n: Math.max(0, f.capacity - stockW - incW), color: "rgba(0,0,0,0)" }], label: `Full ${pct2}%`, right });
+        storeBar = `<div style="display:flex;align-items:center;gap:5px;"><span style="flex:none;">${icon("warehouse", "warehouse")}</span><div style="flex:1;min-width:0;">${sb}</div></div>`;
       }
       return tip({
         title: `${resName} \xB7 ${cityName}`,
         tag: f.stock !== null && pct2 === null ? fmt(f.stock) : "",
         topLines: [top],
-        bar: plainBar,
         extraBars: storeBar ? [storeBar] : [],
         lowerBars: [...ex.lowerBars, nowBar].filter(Boolean),
         chipLines: [...lines, ...ex.chipLines],

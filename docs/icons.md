@@ -11,6 +11,7 @@ One place in code: `src/shared/icons.js` (`icon(name, title)`). All addresses ar
 | citizen | resources/icon_citizen.png | free citizens (one person) |
 | scientist | resources/icon_scientist.png | scientists |
 | priest | characters/templer.png (from the temple CSS .priests, shown 18px high) | priests |
+| warehouse | buildings/y100/warehouse.png (building picture, 18px high) | warehouse bar of the resource tooltip |
 | research | resources/icon_research.png | research points (light bulb) |
 | actionPoints | resources/icon_actionpoints.png | action points |
 | time | resources/icon_time.png | time left / to full (hourglass) |

@@ -158,20 +158,22 @@ tnt.tooltip = {
         const ex = tnt.tooltip.resourceExtras(city, key, f, cityId);
         // goods on their way (Trade Fleet view) are added to the warehouse bar in light brown, so the end result is visible
         const incSum = cityId ? (cargoTotals(incomingTo(tnt.data.storage.movements, cityId, Date.now(), key))[key] || 0) : 0;
-        let storeBar = null, plainBar = pct !== null ? { pct: Math.max(pct, 0), kind: storageKind(pct), label: `Warehouse ${pct}% full`, right: `${fmt(f.stock)} / ${fmt(f.capacity)}` } : null;
-        if (plainBar && incSum > 0 && f.capacity) {
-            const fill = { ok: '#7cc47c', warn: '#f2c744', bad: '#ea6b62', info: '#8fb8e0' }[plainBar.kind] || '#7cc47c';
+        // warehouse picture in front of the bar; text "Full xx%", right: stock -> stock with goods on the way / capacity
+        let storeBar = null;
+        if (pct !== null) {
+            const fill = { ok: '#7cc47c', warn: '#f2c744', bad: '#ea6b62', info: '#8fb8e0' }[storageKind(pct)] || '#7cc47c';
             // a part below 2% of the scale would be invisible (a mine town's 3% of a huge warehouse), so each part is drawn at least 2% wide
             const minW = f.capacity * 0.02, room = Math.max(0, f.capacity - f.stock), inc = Math.min(incSum, room);
             const stockW = Math.max(Math.min(f.stock, f.capacity), minW), incW = Math.max(inc, inc > 0 ? minW : 0);
-            storeBar = segBar({ segs: [{ n: stockW, color: fill, title: `in stock ${fmt(f.stock)}` }, { n: incW, color: '#c8a063', title: `on its way ${fmt(incSum)}` }, { n: Math.max(0, f.capacity - stockW - incW), color: 'rgba(0,0,0,0)' }], label: plainBar.label, right: plainBar.right });
-            plainBar = null;
+            const right = incSum > 0 ? `${fmt(f.stock)} → ${fmt(f.stock + incSum)} / ${fmt(f.capacity)}` : `${fmt(f.stock)} / ${fmt(f.capacity)}`;
+            const sb = segBar({ segs: [{ n: stockW, color: fill, title: `in stock ${fmt(f.stock)}` }, { n: incW, color: '#b98a50', title: `on its way ${fmt(incSum)}` }, { n: Math.max(0, f.capacity - stockW - incW), color: 'rgba(0,0,0,0)' }], label: `Full ${pct}%`, right });
+            storeBar = `<div style="display:flex;align-items:center;gap:5px;"><span style="flex:none;">${icon('warehouse', 'warehouse')}</span><div style="flex:1;min-width:0;">${sb}</div></div>`;
         }
         return tip({
             title: `${resName} · ${cityName}`,
             tag: f.stock !== null && pct === null ? fmt(f.stock) : '',
             topLines: [top],
-            bar: plainBar, extraBars: storeBar ? [storeBar] : [],
+            extraBars: storeBar ? [storeBar] : [],
             lowerBars: [...ex.lowerBars, nowBar].filter(Boolean),
             chipLines: [...lines, ...ex.chipLines],
             age: f.seenAgo !== null ? f.seenAgo : undefined
