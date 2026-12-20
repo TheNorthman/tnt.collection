@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.18
+// @version      3.3.0-dev.19
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7818,6 +7818,21 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const s = h / u.sprite.h, w = Math.round(u.sprite.w * s);
     return `<span title="${u.name}" style="display:inline-block;width:${w}px;height:${h}px;overflow:hidden;vertical-align:middle;margin-right:5px;"><span style="display:block;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;transform:scale(${s});transform-origin:0 0;"></span></span>`;
   }
+  function transportIcon(freighter) {
+    const box = (inner) => `<span style="display:inline-block;width:22px;margin-right:5px;vertical-align:middle;text-align:center;">${inner}</span>`;
+    if (!freighter) return box('<img src="/cdn/all/both/characters/fleet/60x60/ship_transport_faceright.png" alt="" style="height:16px;width:auto;vertical-align:middle;" onerror="this.remove()">');
+    try {
+      let el = document.querySelector('[id$="freeFreighters"]');
+      for (let i = 0; el && i < 4; i++, el = el.parentElement) {
+        for (const n of [el, el.previousElementSibling]) {
+          const bg = n && getComputedStyle(n).backgroundImage;
+          if (bg && bg !== "none") return box(`<span style="display:inline-block;width:18px;height:16px;background:${bg} center/contain no-repeat;vertical-align:middle;"></span>`);
+        }
+      }
+    } catch (e) {
+    }
+    return box("");
+  }
   var ageSec = (city) => Number.isFinite(city?.lastUpdate) ? (Date.now() - city.lastUpdate) / 1e3 : void 0;
   function townIncome(cityId) {
     const isl = tnt.dataCollector.islandOfCity(cityId);
@@ -7946,7 +7961,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         return `<tr><td colspan="3" style="padding:3px 0 1px;font-size:10px;font-weight:bold;letter-spacing:.5px;text-transform:uppercase;color:#6b5d3c;border-top:1px solid rgba(120,90,30,.5);">${label}</td></tr>` + list.map(({ c, u }) => `<tr><td style="padding:0 10px 0 0;white-space:nowrap;">${u.sprite ? spriteIcon(u, 18) : ""}${u.name}</td><td style="text-align:right;padding-left:12px;white-space:nowrap;">${lv(w.damage?.[c])}</td><td style="text-align:right;padding-left:12px;white-space:nowrap;">${lv(w.armor?.[c])}</td></tr>`).join("");
       };
       const th = (t) => `<td style="text-align:right;padding-left:12px;font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:#6b5d3c;">${t}</td>`;
-      const rows = `<tr><td></td>${th("Damage")}${th("Armour")}</tr>` + group("Units", "army") + group("Ships", "fleet") + (cargo.length ? `<tr><td colspan="3" style="padding:3px 0 1px 8px;font-size:10px;font-weight:bold;letter-spacing:.5px;text-transform:uppercase;color:#6b5d3c;">Transport ships</td></tr>` + cargo.map(([c, v]) => `<tr><td style="padding:0 10px 0 8px;white-space:nowrap;">${v < 1e3 ? "Merchant ship" : "Freighter"}</td><td colspan="2" style="text-align:right;white-space:nowrap;padding-left:12px;"><span style="color:#6b5d3c;">cargo space</span> <b>+${fmt(v)}</b></td></tr>`).join("") : "");
+      const rows = `<tr><td></td>${th("Damage")}${th("Armour")}</tr>` + group("Units", "army") + group("Ships", "fleet") + (cargo.length ? `<tr><td style="padding:3px 0 1px;font-size:10px;font-weight:bold;letter-spacing:.5px;text-transform:uppercase;color:#6b5d3c;">Transport ships</td><td colspan="2" style="text-align:right;padding-left:12px;font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:#6b5d3c;">Cargo space</td></tr>` + cargo.map(([c, v]) => {
+        const big = v >= 1e3;
+        return `<tr><td style="padding:0 10px 0 0;white-space:nowrap;">${transportIcon(big)}${big ? "Freighter" : "Merchant ship"}</td><td colspan="2" style="text-align:right;white-space:nowrap;padding-left:12px;"><b>+${fmt(v)}</b></td></tr>`;
+      }).join("") : "");
       return frame("Upgrades (account-wide)", `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`);
     },
     // Transport frame alone (goods on their way to the town), used by the Town Hall and Palace building tooltips; '' when nothing is coming.

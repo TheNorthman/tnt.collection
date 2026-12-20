@@ -66,6 +66,23 @@ function spriteIcon(u, h = 20) {
     return `<span title="${u.name}" style="display:inline-block;width:${w}px;height:${h}px;overflow:hidden;vertical-align:middle;margin-right:5px;"><span style="display:block;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;transform:scale(${s});transform-origin:0 0;"></span></span>`;
 }
 
+// Picture of the merchant ship / freighter: the merchant ship has a known game picture; the freighter picture is taken from the game's own header
+// (the "free freighters" icon, found by its element id ending), nothing is shown when it cannot be found.
+function transportIcon(freighter) {
+    const box = (inner) => `<span style="display:inline-block;width:22px;margin-right:5px;vertical-align:middle;text-align:center;">${inner}</span>`;
+    if (!freighter) return box('<img src="/cdn/all/both/characters/fleet/60x60/ship_transport_faceright.png" alt="" style="height:16px;width:auto;vertical-align:middle;" onerror="this.remove()">');
+    try {
+        let el = document.querySelector('[id$="freeFreighters"]');
+        for (let i = 0; el && i < 4; i++, el = el.parentElement) {
+            for (const n of [el, el.previousElementSibling]) {
+                const bg = n && getComputedStyle(n).backgroundImage;
+                if (bg && bg !== 'none') return box(`<span style="display:inline-block;width:18px;height:16px;background:${bg} center/contain no-repeat;vertical-align:middle;"></span>`);
+            }
+        }
+    } catch (e) { /* no picture */ }
+    return box('');
+}
+
 const ageSec = (city) => (Number.isFinite(city?.lastUpdate) ? (Date.now() - city.lastUpdate) / 1000 : undefined);
 
 // Town income as the mine screen showed it last (assumed per hour; the sign is the game's own).
@@ -208,8 +225,8 @@ Object.assign(tnt.tooltip, {
         };
         const th = (t) => `<td style="text-align:right;padding-left:12px;font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:#6b5d3c;">${t}</td>`;
         const rows = `<tr><td></td>${th('Damage')}${th('Armour')}</tr>` + group('Units', 'army') + group('Ships', 'fleet')
-            + (cargo.length ? `<tr><td colspan="3" style="padding:3px 0 1px 8px;font-size:10px;font-weight:bold;letter-spacing:.5px;text-transform:uppercase;color:#6b5d3c;">Transport ships</td></tr>`
-                + cargo.map(([c, v]) => `<tr><td style="padding:0 10px 0 8px;white-space:nowrap;">${v < 1000 ? 'Merchant ship' : 'Freighter'}</td><td colspan="2" style="text-align:right;white-space:nowrap;padding-left:12px;"><span style="color:#6b5d3c;">cargo space</span> <b>+${fmt(v)}</b></td></tr>`).join('') : '');
+            + (cargo.length ? `<tr><td style="padding:3px 0 1px;font-size:10px;font-weight:bold;letter-spacing:.5px;text-transform:uppercase;color:#6b5d3c;">Transport ships</td><td colspan="2" style="text-align:right;padding-left:12px;font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:#6b5d3c;">Cargo space</td></tr>`
+                + cargo.map(([c, v]) => { const big = v >= 1000; return `<tr><td style="padding:0 10px 0 0;white-space:nowrap;">${transportIcon(big)}${big ? 'Freighter' : 'Merchant ship'}</td><td colspan="2" style="text-align:right;white-space:nowrap;padding-left:12px;"><b>+${fmt(v)}</b></td></tr>`; }).join('') : '');
         return frame('Upgrades (account-wide)', `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`);
     },
 
