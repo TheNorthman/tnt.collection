@@ -169,8 +169,18 @@ tnt.tableBuilder = {
             html += '<span class="tnt_tooltip_target" data-resource="gold" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="goldHeader" style="display:inline-block;">' + icon('gold', '') + '</span></th>';
         }
         if (settings.showHappiness) {
-            html += '<th class="tnt_center" title="Happiness (satisfaction) of each town" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
-            html += '<span data-resource="happiness">' + '<img class="tnt_resource_icon" src="/cdn/all/both/smilies/happy.png" alt="Happiness">' + '</span></th>';
+            // The header face is the state of the whole empire: the average of the towns' moods (outraged 0 .. ecstatic 4), rounded
+            const faces = ['outraged', 'sad', 'neutral', 'happy', 'ecstatic'];
+            const counts = {};
+            let sum = 0, n = 0;
+            for (const id of sortedCityIds) {
+                const m = String(cities[id]?.townHall?.mood || '').toLowerCase().match(/outraged|sad|neutral|happy|ecstatic/);
+                if (m) { sum += faces.indexOf(m[0]); n++; counts[m[0]] = (counts[m[0]] || 0) + 1; }
+            }
+            const empire = n ? faces[Math.round(sum / n)] : 'happy';
+            const tip = n ? `Happiness of the whole empire: ${empire} (average of ${n} town${n > 1 ? 's' : ''}: ${faces.filter(f => counts[f]).map(f => counts[f] + ' ' + f).join(', ')})` : 'Happiness of each town (open a Town Hall to see its mood)';
+            html += `<th class="tnt_center" title="${tip}" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">`;
+            html += `<span data-resource="happiness"><img class="tnt_resource_icon" src="/cdn/all/both/smilies/${empire}.png" alt="Happiness"></span></th>`;
         }
         if (settings.showSpecialty) {
             html += '<th class="tnt_center" title="Specialty: the building in position 10 of each town" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
