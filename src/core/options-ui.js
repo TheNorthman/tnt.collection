@@ -69,18 +69,12 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             // Helper to flatten and format an object as key1:val1, key2:val2
             function fmt(obj) {
                 if (!obj || typeof obj !== 'object') return '';
-                return Object.entries(obj)
-                    .map(([k, v]) => `${k}:${v}`)
-                    .join(', ');
+                return Object.entries(obj).map(([k, v]) => `${k} <b>${v}</b>`).join(' &middot; ');
             }
-            const citymap = fmt(layoutPrefs.layout.citymap);
-            const mainbox = fmt(layoutPrefs.layout.mainbox);
-            const sidebar = fmt(layoutPrefs.layout.sidebar);
-            layoutDataHtml = `<div id="tntLayoutCurrentData" style="margin-top:5px;font-size:10px;color:#666;word-break:break-all;line-height:1.4;">
-                <span><b>citymap</b>: ${citymap || '-'}</span><br/>
-                <span><b>mainbox</b>: ${mainbox || '-'}</span><br/>
-                <span><b>sidebar</b>: ${sidebar || '-'}</span>
-            </div>`;
+            const line = (name, obj) => `<tr><td class="tntLayoutName">${name}</td><td>${fmt(obj) || '-'}</td></tr>`;
+            layoutDataHtml = `<table id="tntLayoutCurrentData"><tbody>
+                ${line('City map', layoutPrefs.layout.citymap)}${line('Main box', layoutPrefs.layout.mainbox)}${line('Sidebar', layoutPrefs.layout.sidebar)}
+            </tbody></table>`;
         }
 
         const dbg = tnt.settings.get('debug') || {};
@@ -137,9 +131,11 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             section('Layout', `
                 ${row('tntLayoutMaintain', layoutPrefs.maintainLayout, 'Keep my layout', 'Auto-save and restore the page layout')}
                 <tr><td colspan="2"><div id="tntLayoutControls">
-                    <input id="tntLayoutCapture" type="button" class="button" value="Capture current layout" />
-                    <input id="tntLayoutReset" type="button" class="button" value="Reset saved layout" />
-                    ${layoutDataHtml}
+                    <div class="tntLayoutButtons">
+                        <input id="tntLayoutCapture" type="button" class="button" value="Capture current layout" />
+                        <input id="tntLayoutReset" type="button" class="button" value="Reset saved layout" />
+                    </div>
+                    ${layoutDataHtml ? `<div class="tntLayoutSaved"><div class="tntLayoutTitle">Saved layout</div>${layoutDataHtml}</div>` : ''}
                 </div></td></tr>`) + aboutSection);
 
         // The Overview panel list: master switch, then the column groups in the order the table shows them, each with its columns in

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.84
+// @version      3.2.0-dev.86
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -778,16 +778,12 @@
     if (layoutPrefs.layout) {
       let fmt3 = function(obj) {
         if (!obj || typeof obj !== "object") return "";
-        return Object.entries(obj).map(([k, v]) => `${k}:${v}`).join(", ");
+        return Object.entries(obj).map(([k, v]) => `${k} <b>${v}</b>`).join(" &middot; ");
       };
-      const citymap = fmt3(layoutPrefs.layout.citymap);
-      const mainbox = fmt3(layoutPrefs.layout.mainbox);
-      const sidebar = fmt3(layoutPrefs.layout.sidebar);
-      layoutDataHtml = `<div id="tntLayoutCurrentData" style="margin-top:5px;font-size:10px;color:#666;word-break:break-all;line-height:1.4;">
-                <span><b>citymap</b>: ${citymap || "-"}</span><br/>
-                <span><b>mainbox</b>: ${mainbox || "-"}</span><br/>
-                <span><b>sidebar</b>: ${sidebar || "-"}</span>
-            </div>`;
+      const line = (name, obj) => `<tr><td class="tntLayoutName">${name}</td><td>${fmt3(obj) || "-"}</td></tr>`;
+      layoutDataHtml = `<table id="tntLayoutCurrentData"><tbody>
+                ${line("City map", layoutPrefs.layout.citymap)}${line("Main box", layoutPrefs.layout.mainbox)}${line("Sidebar", layoutPrefs.layout.sidebar)}
+            </tbody></table>`;
     }
     const dbg = tnt.settings.get("debug") || {};
     const cb = (id, checked) => `<input id="${id}" type="checkbox" class="notifications checkbox"${checked ? ' checked="checked"' : ""} />`;
@@ -836,9 +832,11 @@
       section("Layout", `
                 ${row("tntLayoutMaintain", layoutPrefs.maintainLayout, "Keep my layout", "Auto-save and restore the page layout")}
                 <tr><td colspan="2"><div id="tntLayoutControls">
-                    <input id="tntLayoutCapture" type="button" class="button" value="Capture current layout" />
-                    <input id="tntLayoutReset" type="button" class="button" value="Reset saved layout" />
-                    ${layoutDataHtml}
+                    <div class="tntLayoutButtons">
+                        <input id="tntLayoutCapture" type="button" class="button" value="Capture current layout" />
+                        <input id="tntLayoutReset" type="button" class="button" value="Reset saved layout" />
+                    </div>
+                    ${layoutDataHtml ? `<div class="tntLayoutSaved"><div class="tntLayoutTitle">Saved layout</div>${layoutDataHtml}</div>` : ""}
                 </div></td></tr>`) + aboutSection
     );
     const overviewRows = () => {
@@ -8924,7 +8922,14 @@ body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
 #tntOptionsView .tntPane { margin: 0 15px 0 3px; }
 #tntOptionsView .tntMulti > .tntBox { break-inside: avoid; }
 #tntOptionsView .tntWide { column-span: all; }
-#tntOptionsView #tntLayoutControls input.button { display: block; margin: 2px 0; }
+#tntOptionsView #tntLayoutControls { padding: 2px 4px 4px; }
+#tntOptionsView #tntLayoutControls .tntLayoutButtons { text-align: center; }
+#tntOptionsView #tntLayoutControls .tntLayoutButtons input.button { display: inline-block; margin: 2px 3px; }
+#tntOptionsView #tntLayoutControls .tntLayoutSaved { margin: 4px 2px 0; padding: 3px 6px; border: 1px solid #E4C98F; border-radius: 3px; background: rgba(255,255,255,.45); }
+#tntOptionsView #tntLayoutControls .tntLayoutTitle { font-size: 10px; font-weight: bold; text-transform: uppercase; letter-spacing: .5px; color: #8b6b2d; margin-bottom: 1px; }
+#tntOptionsView #tntLayoutCurrentData { width: 100%; border-collapse: collapse; font-size: 10px; color: #666; line-height: 1.5; }
+#tntOptionsView #tntLayoutCurrentData td { padding: 0 3px 0 0; text-align: left; vertical-align: top; }
+#tntOptionsView #tntLayoutCurrentData td.tntLayoutName { white-space: nowrap; font-weight: bold; color: #542c0f; width: 1%; }
 #tntOptionsView td.tntOpt { text-align: left; }
 #tntOptionsView .tntBox { margin: 0 0 4px 0; border: 1px solid #D9A55B; background: #FDF7DD; }
 #tntOptionsView .tntBox > h3 {
