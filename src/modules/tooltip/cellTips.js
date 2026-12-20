@@ -95,11 +95,13 @@ function incomingBlock(cityId, key = null) {
     const goods = (cargo) => (key ? [key] : RESOURCE_KEYS).filter(k => cargo[k] > 0).map(k => `${resIcon(k)}${bold(fmt(cargo[k]))}`).join(' ');
     // the arrival time sits on a bar that shows how far the transport has come (when the journey time of its route is known)
     const routes = tnt.data.storage.fleetRoutes?.routes;
+    // loading = full orange bar; travelling = a bar as long as the way done, red (just left) through yellow to green (nearly there)
     const eta = (f, t) => {
         const text = bold(`${f.loading ? 'after loading ' : ''}~${formatDuration((f.arriveAt - t) / 1000)}`, TIP_COLORS.blue);
         const p = journeyProgress(f, routes, t);
-        if (p === null) return text;
-        return `<span title="${Math.round(p * 100)}% of the way" style="position:relative;display:inline-block;width:84px;text-align:right;"><span style="position:absolute;left:0;top:1px;bottom:1px;width:${Math.max(4, Math.round(p * 100))}%;background:hsl(32,45%,72%);border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${text}</span></span>`;
+        if (!f.loading && p === null) return text;
+        const w = f.loading ? 100 : Math.max(4, Math.round(p * 100)), color = f.loading ? 'hsl(32,90%,62%)' : `hsl(${Math.round(p * 120)},60%,62%)`;
+        return `<span title="${f.loading ? 'loading' : Math.round(p * 100) + '% of the way'}" style="position:relative;display:inline-block;width:110px;text-align:right;"><span style="position:absolute;left:0;top:1px;bottom:1px;width:${w}%;background:${color};border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${text}</span></span>`;
     };
     const rows = fleets.slice(0, 5).map(f => ({ sw: null, cells: [goods(f.cargo), mute(`${f.returning ? '← ' : ''}${f.other?.name || '?'}`), eta(f, now)] }));
     if (fleets.length > rows.length) rows.push({ sw: null, cells: [mute(`+${fleets.length - rows.length} more`), '', ''] });
