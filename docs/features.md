@@ -162,3 +162,8 @@ The **Tables** section of the Options (formerly "Military tables") has one optio
 - Town Hall cell tooltip (dev.123): Town table frame (net gold, scientists, research, cost, action points, garrison), housing bar, jobs bar when 3+ jobs known, footer with mood face + satisfaction and right-aligned growth/corruption.
 - Building cell tooltip (dev.127): Next level frame with cost table (need / have / missing with time to afford from production, or 'send' when the town does not produce it) and an Affordable now / in ~x / needs goods summary.
 - Mine tooltip (dev.129): Next level frame (upgrade countdown, pool bar, donate hint), icon bars for workers/donations/bonus, big production bonus figure at the bottom.
+
+## Console warnings: "unload not allowed" and slow setTimeout (2026-12-20)
+- Chrome's `[Violation] 'setTimeout' handler took N ms` lines are performance hints, not a ban on timeouts. They name any script on the page (the game, other extensions such as content.js), not only TNT.
+- `Permissions policy violation: unload is not allowed` comes from a page registering an `unload` listener. TNT never registered one. It did register `beforeunload` (pointer position save); that is removed, `pagehide` alone is enough. The unload error most likely comes from the game or an extension.
+- Dev builds now time TNT's own `setTimeout` callbacks; anything over 40 ms is listed under "slow TNT timers" in the "Copy report for Claude" report with the line that created the timer.

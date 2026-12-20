@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         TNT Collection
-// @version      3.3.0
-// @namespace    https://github.com/TheNorthman/tnt.collection
+// @name         TNT Collection (dev)
+// @version      3.3.0-dev.1
+// @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
 // @license      MIT
@@ -13,8 +13,8 @@
 // @grant        GM_setValue
 // @grant        GM_log
 // @grant        GM_xmlhttpRequest
-// @downloadURL  https://update.greasyfork.org/scripts/454625/TNT%20Collection.user.js
-// @updateURL    https://update.greasyfork.org/scripts/454625/TNT%20Collection.meta.js
+// @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
+// @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
 // @homepageURL  https://github.com/TheNorthman/tnt.collection
 // @supportURL   https://github.com/TheNorthman/tnt.collection/issues
 // ==/UserScript==
@@ -796,7 +796,7 @@
         const badge = document.querySelector("#tntOptionsView .tntCornerIcon");
         const box = document.getElementById("TNTCollection");
         if (badge && box) box.appendChild(badge);
-        if (false) {
+        if (tnt.debug && badge) {
           const d = (el) => {
             const b = el.getBoundingClientRect();
             const cs = getComputedStyle(el);
@@ -855,7 +855,7 @@
     };
     const cols = (left, right) => `<div class="tntMulti">${left}${right}</div>`;
     const rows = (list) => list.map((r) => row(r[0], r[1], r[2], r[3])).join("");
-    const hasDebug = false;
+    const hasDebug = true;
     const aboutSection = (() => {
       return section(hasDebug ? "About &amp; dev tools" : "About", `
                     <tr><td colspan="2" class="tntOpt">TNT Collection ${tnt.version}</td></tr>
@@ -4475,7 +4475,7 @@
       $(document).on("mousemove.tntPointer", function(ev) {
         tnt.events._pointer = { x: ev.clientX, y: ev.clientY };
       });
-      $(window).on("pagehide.tntPointer beforeunload.tntPointer", savePos);
+      $(window).on("pagehide.tntPointer", savePos);
     }
     tnt.events.expandIfPointerOver = function() {
       if (!isMin() || !$("#tnt_info_resources").hasClass("minimized")) return;
@@ -8537,6 +8537,172 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     }
   });
 
+  // src/core/debug/debug.js
+  if (true) (function() {
+    const MAX_PROBLEMS = 60;
+    const MAX_TRAIL = 40;
+    const reports = /* @__PURE__ */ new Map();
+    const probes = /* @__PURE__ */ new Map();
+    const problems = [];
+    const trail = [];
+    let bar3 = null;
+    const ts = () => (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8);
+    const text2 = (v) => {
+      if (typeof v === "string") return v;
+      try {
+        return JSON.stringify(v, null, 1);
+      } catch (e) {
+        return String(v);
+      }
+    };
+    function addProblem(kind, msg) {
+      problems.push(`${ts()} ${kind} ${msg}`);
+      if (problems.length > MAX_PROBLEMS) problems.shift();
+      render2();
+    }
+    function build() {
+      const out = [`TNT report ${(/* @__PURE__ */ new Date()).toISOString()}`, `version ${tnt.version}`, `url ${location.href}`];
+      probes.forEach((fn, topic) => {
+        try {
+          out.push(`
+## ${topic}
+${text2(fn())}`);
+        } catch (e) {
+          out.push(`
+## ${topic}
+probe failed: ${e && e.message}`);
+        }
+      });
+      reports.forEach((data, topic) => out.push(`
+## ${topic}
+${text2(data)}`));
+      out.push(`
+## slow TNT timers over 40 ms (${slow.length})
+${slow.join("\n") || "none"}`);
+      out.push(`
+## problems (${problems.length})
+${problems.join("\n") || "none"}`);
+      out.push(`
+## recent events (${trail.length})
+${trail.join("\n") || "none"}`);
+      return out.join("\n");
+    }
+    function copy() {
+      const report = build();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(report).catch(() => fallbackCopy(report));
+      } else {
+        fallbackCopy(report);
+      }
+      if (bar3) {
+        bar3.classList.add("tnt_debug_flash");
+        setTimeout(() => bar3 && bar3.classList.remove("tnt_debug_flash"), 400);
+      }
+    }
+    function fallbackCopy(report) {
+      const el = $('<textarea style="position:absolute;left:-9999px;top:0;"></textarea>');
+      $("body").append(el);
+      el.val(report).select();
+      document.execCommand("copy");
+      el.remove();
+    }
+    function render2() {
+      if (!bar3) return;
+      const enabled = tnt.debug.state.enabled;
+      bar3.style.display = enabled ? "flex" : "none";
+      bar3.classList.toggle("tnt_debug_bad", problems.length > 0);
+      bar3.querySelector(".tnt_debug_label").textContent = problems.length ? `Copy report (${problems.length} problems)` : "Copy report for Claude";
+    }
+    const slow = [];
+    (function() {
+      const orig = window.setTimeout;
+      window.setTimeout = function(fn, ms, ...rest) {
+        if (typeof fn !== "function") return orig.call(window, fn, ms, ...rest);
+        const where = ((new Error().stack || "").split("\n")[2] || "").trim().replace(/^at /, "").slice(-90);
+        return orig.call(window, function() {
+          const t0 = performance.now();
+          try {
+            return fn.apply(this, arguments);
+          } finally {
+            const d = performance.now() - t0;
+            if (d > 40) {
+              slow.push(`${ts()} ${Math.round(d)} ms, created at ${where}`);
+              if (slow.length > 30) slow.shift();
+            }
+          }
+        }, ms, ...rest);
+      };
+    })();
+    tnt.debug = {
+      state: { enabled: true },
+      init() {
+        if (!document.getElementById("tntDebugBar")) {
+          $("body").append('<div id="tntDebugBar" class="tnt_debug_bar"><span class="tnt_debug_label"></span><button class="tnt_debug_clear" title="Clear the collected problems and events">Clear</button></div>');
+        }
+        bar3 = document.getElementById("tntDebugBar");
+        bar3.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (e.target.closest(".tnt_debug_clear")) {
+            problems.length = 0;
+            trail.length = 0;
+            render2();
+            return;
+          }
+          copy();
+        });
+        window.addEventListener("error", (e) => addProblem("uncaught", `${e.message} (${(e.filename || "").split("/").pop()}:${e.lineno})`));
+        window.addEventListener("unhandledrejection", (e) => addProblem("rejection", String(e.reason && e.reason.stack || e.reason)));
+        render2();
+        return this;
+      },
+      // init runs before storage is loaded: re-read the saved on/off setting afterwards
+      applySettings() {
+        const raw = tnt.settings.get("debug", { enable: true });
+        this.state.enabled = raw.enable === void 0 ? true : !!raw.enable;
+        render2();
+      },
+      setEnabled(enabled) {
+        this.state.enabled = !!enabled;
+        tnt.settings.set("debug", { enable: this.state.enabled });
+        render2();
+      },
+      report(topic, data) {
+        reports.set(String(topic), data);
+      },
+      probe(topic, fn) {
+        probes.set(String(topic), fn);
+      },
+      trail(msg) {
+        trail.push(`${ts()} ${msg}`);
+        if (trail.length > MAX_TRAIL) trail.shift();
+      },
+      build,
+      copy,
+      slowTimers: () => slow.slice(),
+      // the old logging calls: only real problems are kept
+      warn(msg) {
+        addProblem("warn", text2(msg));
+      },
+      error(msg) {
+        addProblem("error", text2(msg));
+      },
+      info() {
+      },
+      dir() {
+      },
+      clear() {
+        problems.length = 0;
+        trail.length = 0;
+        render2();
+      },
+      log(msg, level) {
+        const l = typeof level === "string" ? level.toLowerCase() : level;
+        if (l === "error" || l === 1) this.error(msg);
+        else if (l === "warn") this.warn(msg);
+      }
+    };
+  })();
+
   // src/core/start/start.js
   $(document).ready(() => tnt.core.init());
 })();
@@ -9604,4 +9770,29 @@ body[data-tnt] #tnt_info_resources td.tnt_config_footer, body[data-tnt] #tnt_inf
 #tntOptionsView tr.tntOvHead td { background: #F2DFA6; font-weight: bold; cursor: move; border-top: 1px solid #D9A55B; }
 #tntOptionsView tr.tntOvItem { cursor: move; }
 body[data-tnt] #tnt_info_resources.tnt_jumponly .tnt_view_buttons { display: none !important; }
-#tntOptionsView select.tntSelect { margin-left: 6px; font-size: 11px; }`);
+#tntOptionsView select.tntSelect { margin-left: 6px; font-size: 11px; }
+/* TNT dev report bar (dev builds only) */
+body[data-tnt] .tnt_debug_bar {
+    position: fixed !important;
+    bottom: 8px;
+    right: 8px;
+    z-index: 1100 !important;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px;
+    font: 11px Arial, Helvetica, sans-serif;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.75);
+    border: 1px solid #8B4513;
+    border-radius: 4px;
+    cursor: pointer;
+    user-select: none;
+}
+body[data-tnt] .tnt_debug_bar.tnt_debug_bad { background: rgba(120, 0, 0, 0.85); }
+body[data-tnt] .tnt_debug_bar.tnt_debug_flash { background: rgba(0, 110, 0, 0.9); }
+body[data-tnt] .tnt_debug_bar .tnt_debug_clear {
+    font-size: 10px;
+    padding: 1px 6px;
+    cursor: pointer;
+}`);
