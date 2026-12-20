@@ -5,8 +5,9 @@ import { TNT_TOOLTIP_TEMPLATES } from './templates.js';
 import { placeTip } from '../../shared/tipPosition.js';
 import { icon, cityLabel } from '../../shared/icons.js';
 import { incomingTo, cargoTotals } from '../../shared/incoming.js';
+import { moodFace, faceImg } from '../../shared/mood.js';
 import { wineOutlook } from '../../shared/cityFacts.js';
-import { tip, chip, segBar, iconBar, fmt, storageKind, TIP_COLORS } from '../../shared/tipFormat.js';
+import { tip, chip, segBar, iconBar, frame, housingBar, fmt, storageKind, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, groupProduction, resourceFacts } from '../../shared/resourceInfo.js';
 // Tooltip/Bubbletip Testing Module
 tnt.tooltip = {
@@ -479,7 +480,7 @@ tnt.tooltip = {
             const cityName = cityLabel(city.name ? city : (allCities?.[cityId] || city), city.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`);
 
             let levelSum = 0;
-            let levelText = '', levelNote = '', status = null, cellBlocks = [], thBars = [], thChips = [];
+            let levelText = '', levelNote = '', status = null, cellBlocks = [], thBars = [], thTop = [], thFoot = '';
             if (context === 'cell') {
                 let levels = [];
                 if (key === 'palaceOrColony') {
@@ -522,19 +523,22 @@ tnt.tooltip = {
                     const ok = (v) => Number.isFinite(v);
                     const split = [['wood workers', th.woodWorkers, '#7cc47c'], ['mine workers', th.specialWorkers, '#f2c744'], ['scientists', th.scientists, '#8fb8e0'], ['priests', th.priests, '#c9a0dc'], ['free citizens', th.citizens, '#d9d0b8']].filter(x => ok(x[1]) && x[1] > 0);
                     const tot = split.reduce((a, x) => a + x[1], 0);
-                    if (tot) thBars = [segBar({ segs: split.map(x => ({ n: x[1], color: x[2], title: `${x[0]}: ${fmt(x[1])}` })), label: split.map(x => `${x[0]} ${fmt(x[1])}`).join(' · '), right: fmt(tot) })];
-                    thChips = [
-                        [ok(th.netGold) ? chip({ label: icon('gold', 'net gold') + ' net', value: sg(th.netGold), unit: '/h', kind: th.netGold < 0 ? 'bad' : 'good' }) : null,
-                            ok(th.satisfaction) ? chip({ label: icon('happy', 'satisfaction'), value: `${fmt(th.satisfaction)}${th.mood ? ' ' + th.mood : ''}` }) : null,
-                            (() => { const gv = ok(city.tavern?.growth) ? city.tavern.growth : th.growth; return ok(gv) ? chip({ label: 'growth', value: `${gv > 0 ? '+' : ''}${gv}`, unit: '/h', kind: gv < 0 ? 'bad' : undefined }) : null; })()],
-                        [ok(th.scientists) ? chip({ label: icon('scientist', 'scientists'), value: fmt(th.scientists) }) : null,
-                            ok(th.research) ? chip({ label: icon('research', 'research points per hour'), value: sg(th.research), unit: '/h', kind: 'good' }) : null,
-                            ok(th.researchCost) ? chip({ label: icon('gold', 'what the scientists cost') + ' cost', value: sg(th.researchCost), unit: '/h', kind: 'bad' }) : null],
-                        [ok(th.housing) ? chip({ label: 'housing', value: `${fmt(th.occupied ?? 0)} / ${fmt(th.housing)}` }) : null,
-                            ok(th.corruption) ? chip({ label: 'corruption', value: `${th.corruption}%`, kind: th.corruption > 0 ? 'bad' : undefined }) : null,
-                            ok(th.actionPoints) ? chip({ label: icon('actionPoints', 'action points'), value: `${th.actionPoints}${ok(th.actionPointsMax) ? ' / ' + th.actionPointsMax : ''}` }) : null],
-                        [ok(th.garrisonLand) ? chip({ label: 'garrison limit', value: `${fmt(th.garrisonLand)} land${ok(th.garrisonSea) ? ' · ' + fmt(th.garrisonSea) + ' sea' : ''}` }) : null]
-                    ].map(l => l.filter(Boolean)).filter(l => l.length);
+                    if (ok(th.housing) && th.housing > 0) thBars.push(housingBar(th.occupied ?? 0, th.housing, icon('population', 'inhabitants')));
+                    if (split.length >= 3 && tot) thBars.push(iconBar('', segBar({ segs: split.map(x => ({ n: x[1], color: x[2], title: `${x[0]}: ${fmt(x[1])}` })), label: split.map(x => `${x[0]} ${fmt(x[1])}`).join(' · '), right: fmt(tot) })));
+                    const row = (l, v) => `<tr><td style="padding:0 10px 0 0;color:#6b5d3c;white-space:nowrap;">${l}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
+                    const col = (c, t) => `<span style="color:${c};">${t}</span>`;
+                    const rows = [
+                        ok(th.netGold) ? row(icon('gold', 'net gold') + ' Net gold', col(th.netGold < 0 ? TIP_COLORS.red : '#2a7a2a', sg(th.netGold) + ' /h')) : '',
+                        ok(th.scientists) ? row(icon('scientist', 'scientists') + ' Scientists', fmt(th.scientists) + (ok(th.research) ? ' · ' + icon('research', 'research points per hour') + ' ' + col('#2a7a2a', sg(th.research) + ' /h') : '')) : '',
+                        ok(th.researchCost) ? row('Scientists cost', col(TIP_COLORS.red, sg(th.researchCost) + ' /h')) : '',
+                        ok(th.actionPoints) ? row(icon('actionPoints', 'action points') + ' Action points', `${th.actionPoints}${ok(th.actionPointsMax) ? ' / ' + th.actionPointsMax : ''}`) : '',
+                        ok(th.garrisonLand) ? row('Garrison limit', `${fmt(th.garrisonLand)} land${ok(th.garrisonSea) ? ' · ' + fmt(th.garrisonSea) + ' sea' : ''}`) : ''
+                    ].filter(Boolean).join('');
+                    if (rows) thTop.push([frame('Town', `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`)]);
+                    const gv = ok(city.tavern?.growth) ? city.tavern.growth : th.growth;
+                    const face = moodFace(th.mood);
+                    const right = [ok(gv) ? col(gv < 0 ? TIP_COLORS.red : '#000', `growth ${gv > 0 ? '+' : ''}${gv} /h`) : '', ok(th.corruption) ? col(th.corruption > 0 ? TIP_COLORS.red : '#000', `corruption ${th.corruption}%`) : ''].filter(Boolean);
+                    if (face || ok(th.satisfaction) || right.length) thFoot = `<div style="overflow:hidden;color:#000;">${right.length ? `<div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${right.join('<br>')}</div>` : ''}<div style="font-size:17px;font-weight:bold;line-height:26px;">${face ? faceImg(face).replace('<img ', '<img style="height:24px;vertical-align:middle;" ') + ' ' : ''}${ok(th.satisfaction) ? fmt(th.satisfaction) : ''}<span style="font-size:11px;font-weight:normal;"> ${th.mood || ''}</span></div></div>`;
                 }
                 const upgr = levels.find(b => b.underConstruction);
                 status = upgr ? { text: levels.length === 1 ? `upgrading to ${lvlOf(upgr) + 1}` : 'under construction', kind: 'bad' } : levels.some(b => b.upgradable) ? { text: 'upgradable', kind: 'good' } : null;
@@ -555,8 +559,8 @@ tnt.tooltip = {
                 const html = tip({
                     title: `${replacements.buildingName}${levelText}`, tag: status ? status.text : '', tagKind: status ? status.kind : undefined,
                     notes: [levelNote],
-                    extraBars: thBars,
-                    chipLines: [...cellBlocks.flatMap(bl => [[`<div style="font-size:10.5px;color:#6b5d3c;margin-top:2px;">${bl.note}</div>`], bl.chips]), ...thChips]
+                    topLines: thTop, extraBars: thBars, footer: thFoot, minWidth: thTop.length ? 280 : 230,
+                    chipLines: cellBlocks.flatMap(bl => [[`<div style="font-size:10.5px;color:#6b5d3c;margin-top:2px;">${bl.note}</div>`], bl.chips])
                 });
                 tnt.tooltip.bindToElement($el, html, true);
                 return;
