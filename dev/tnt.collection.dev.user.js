@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.14
+// @version      3.3.0-dev.15
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3587,6 +3587,7 @@
   }
   function applyViewTweaks(view) {
     debug(`view tweaks for ${view}`, 3);
+    tnt.debug?.report?.("views: last view tweaks", { view, at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8) });
     if (view === "shrineOfOlympus") watchShrine();
     else unwatchShrine();
     switch (view) {
@@ -3679,6 +3680,7 @@
         break;
     }
   }
+  tnt.debug?.probe?.("workshop: stored", () => ({ stored: tnt.data.storage.workshop || null, mainviewHasLinks: !!document.getElementById("mainview")?.innerHTML.includes("StartWorkshopUpgrade") }));
   var viewTweaksModule = {
     id: "viewTweaks",
     name: "View tweaks",

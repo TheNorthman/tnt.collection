@@ -88,6 +88,7 @@ function readWorkshop() {
 
 export function applyViewTweaks(view) {
     debug(`view tweaks for ${view}`, 3);
+    tnt.debug?.report?.('views: last view tweaks', { view, at: new Date().toTimeString().slice(0, 8) });
     if (view === 'shrineOfOlympus') watchShrine(); else unwatchShrine();
     switch (view) {
         case 'workshop': setTimeout(readWorkshop, 400); break;   // opened as a dialog: the view HTML is in the page a moment after the event
@@ -164,6 +165,8 @@ export function applyBackgroundTweaks(view) {
         case 'tradeAdvisor': debug('tradeAdvisor', 3); break;
     }
 }
+
+tnt.debug?.probe?.('workshop: stored', () => ({ stored: tnt.data.storage.workshop || null, mainviewHasLinks: !!document.getElementById('mainview')?.innerHTML.includes('StartWorkshopUpgrade') }));
 
 export const viewTweaksModule = {
     id: 'viewTweaks',
