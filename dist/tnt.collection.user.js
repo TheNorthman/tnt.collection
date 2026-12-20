@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.71
+// @version      3.2.0-dev.72
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7530,7 +7530,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const rows = fleets.slice(0, 5).map((f) => ({ sw: null, cells: [goods(f.cargo), mute(`${f.returning ? "\u2190 " : ""}${f.other?.name || "?"}`), bold(`${f.loading ? "after loading " : ""}~${formatDuration((f.arriveAt - now) / 1e3)}`, TIP_COLORS.blue)] }));
     if (fleets.length > rows.length) rows.push({ sw: null, cells: [mute(`+${fleets.length - rows.length} more`), "", ""] });
     const total = cargoTotals(fleets);
-    if (fleets.length > 1) rows.push({ sw: "transparent", total: true, cells: [goods(total), bold("Total"), mute(`${fleets.length} shipments`)] });
+    if (fleets.length > 1) rows.push({ sw: null, total: true, cells: [goods(total), bold("Total"), mute(`${fleets.length} shipments`)] });
     return { html: tnt.tooltip.legendTable([key ? "Incoming" : "Incoming goods", "From", "In"], rows, ["left", "left", "right"]), total, fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1e3) };
   }
   Object.assign(tnt.tooltip, {
@@ -7890,7 +7890,11 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         }
       } else if (!f.produced && f.perHour !== null) {
         const prod = ownCities2().map(({ c }) => ({ c, f: resourceFacts(c, key) })).filter((x) => x.f.produced).sort((a, b) => (b.f.stock || 0) - (a.f.stock || 0));
-        if (prod.length) chipLines.push([tnt.tooltip.legendTable(["Produced in", "Stock", "/h"], prod.map((x) => ({ sw: null, cells: [cityLabel(x.c), bold(fmt(x.f.stock ?? 0)), bold(`+${fmt(x.f.perHour)}`)] })))]);
+        if (prod.length) {
+          const rowsP = prod.map((x) => ({ sw: null, cells: [cityLabel(x.c), bold(fmt(x.f.stock ?? 0)), bold(`+${fmt(x.f.perHour)}`)] }));
+          rowsP.push({ sw: null, total: true, cells: [bold("Total"), bold(fmt(prod.reduce((a, x) => a + (x.f.stock || 0), 0))), bold(`+${fmt(prod.reduce((a, x) => a + (x.f.perHour || 0), 0))}`)] });
+          chipLines.push([tnt.tooltip.legendTable(["Produced in", "Stock", "/h"], rowsP)]);
+        }
       }
       return { lowerBars, chipLines };
     },
