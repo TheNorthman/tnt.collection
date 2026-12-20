@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **Mine tooltip: wood enough**: when the town's wood (estimated to now) covers what is still missing for the next mine level, the Next lvl bar glows green, reads "wood enough" and a chip shows how much wood to donate.
 - **Max level dropdown** in config mode: per column *Highest building level* (the highest combined level any of your towns has, default) or *Custom* (own number).
 - **Happiness column** in City Info (Resources table): the satisfaction of each town as read from its Town Hall view (hover shows the game's mood text, "?" until that Town Hall was opened once). Option *Happiness* (`cityShowHappiness`, on by default) and a Hide column box in config mode.
 - **Specialty column** in City Info (Resources table): the icon of the building in position 10 of each town (what the town is special about); click switches to the town and opens that building. Option *Specialty* (`cityShowSpecialty`, on by default) and a Hide column box in config mode.

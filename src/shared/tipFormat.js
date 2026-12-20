@@ -27,11 +27,11 @@ export function chip({ label, value, unit, kind } = {}) {
 }
 
 // Progress bar with text inside. pct 0..100; kind: 'ok' (green), 'warn' (amber), 'bad' (red), 'info' (blue); thin: no text, 7 px.
-export function bar({ pct, label = '', right = '', kind = 'ok', thin = false }) {
+export function bar({ pct, label = '', right = '', kind = 'ok', thin = false, glow = false }) {
     const fill = { ok: '#7cc47c', warn: '#f2c744', bad: '#ea6b62', info: '#8fb8e0' }[kind] || '#7cc47c'; // light fills like segBar, so the black text stays readable
     const p = Math.max(0, Math.min(100, Number.isFinite(pct) ? pct : 0));
     const text = thin ? '' : `<span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 5px;font-size:10.5px;font-weight:bold;line-height:${thin ? 7 : 14}px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">${label}</span><span style="float:right;">${right}</span></span>`;
-    return `<div style="position:relative;height:${thin ? 7 : 15}px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;"><span style="position:absolute;left:0;top:0;bottom:0;width:${p}%;background:${fill};"></span>${text}</div>`;
+    return `<div style="position:relative;height:${thin ? 7 : 15}px;border:1px solid ${glow ? '#2e8b2e' : 'rgba(0,0,0,.35)'};border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;${glow ? 'box-shadow:0 0 0 1px #2e8b2e,0 0 6px 2px rgba(60,200,60,.75);' : ''}"><span style="position:absolute;left:0;top:0;bottom:0;width:${p}%;background:${fill};"></span>${text}</div>`;
 }
 
 // Zone bar: the scale is split into coloured zones (zones = [{ to, color }] with `to` as a share 0..100 of the scale, ascending); the part up to `pct`

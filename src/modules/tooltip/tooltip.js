@@ -242,6 +242,14 @@ tnt.tooltip = {
             const have = Number.isFinite(mine.available) ? mine.available : 0;
             const pct = Math.min(100, Math.round(have / mine.required * 100));
             barSpec = { pct, kind: 'info', label: `Next lvl ${pct}%`, right: `${fmt(have)} / ${fmt(mine.required)}` };
+            // this town's wood (estimate when the stock is old) covers what is still missing: the bar glows green and says so
+            const missingMat = mine.required - have;
+            const wf = resourceFacts(city, 'wood');
+            const woodNow = wf.estimate !== null && wf.seenAgo > 120 ? Math.round(wf.estimate) : wf.stock;
+            if (missingMat > 0 && Number.isFinite(woodNow) && woodNow >= missingMat) {
+                barSpec = { ...barSpec, kind: 'ok', glow: true, label: `Next lvl ${pct}% · wood enough` };
+                lines.push([chip({ label: 'donate to finish', value: fmt(missingMat), unit: `of ${fmt(woodNow)} wood`, kind: 'good' })]);
+            }
         }
         const extraBars = [], lowerBars = [];
         // The mine's maximum belongs to the mine (shared by every town on the island). Workers and free citizens belong to this town:
