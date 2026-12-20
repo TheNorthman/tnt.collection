@@ -196,6 +196,9 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                 ['tntCityRemoveWaterAnimations', settings.removeWaterAnimations, 'Remove water animation', 'Hide the animated sea, river and well'],
                 ['tntCityRemoveWalkers', settings.removeWalkers, 'Remove walking citizens', 'Hide the citizens walking around and on the beach. Their speech tooltips go with them'],
                 ['tntCityRemoveSeaCreatures', settings.removeSeaCreatures, 'Remove dolphins and sea monster', 'Hide the dolphins and the sea monster in the city view']
+            ])) +
+            section('Tooltips', rows([
+                ['tntTooltipFrames', tnt.settings.get('tooltipFrames', true) !== false, 'Frames around Transport and Production', 'Draw a titled frame around the transport list and the production list in the resource tooltips']
             ])) + secShip);
 
         const tabIsland = cols(section('Island view', rows([
@@ -317,6 +320,7 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntNotificationSound': 'notificationSound',
             'tntMerchantNavyExpandAll': 'merchantNavyExpandAll',
             'tntFleetAutoRefresh': 'fleetAutoRefresh',
+            'tntTooltipFrames': 'tooltipFrames',
             'tntWorldDimUninhabited': 'worldDimUninhabited',
             'tntShippingDryRun': 'shippingDryRun',
             'tntShippingShiftDrop': 'shippingShiftDrop'
