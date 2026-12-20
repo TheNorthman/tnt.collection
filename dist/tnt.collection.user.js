@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.61
+// @version      3.2.0-dev.62
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7584,7 +7584,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         { k: "lux", label: `${luxIdx ? ic(luxIdx) + " " : ""}Luxury workers`, color: BLUE },
         { k: "sci", label: `${icon("scientist", "scientists")} Scientists`, color: PURPLE },
         { k: "pri", label: `${icon("priest", "priests")} Priests`, color: ORANGE },
-        { k: "free", label: "Free citizens", color: YELLOW }
+        { k: "free", label: `${icon("population", "free citizens")} Free citizens`, color: YELLOW }
       ];
       const rows = defs.filter((d) => job[d.k] !== null).map((d) => ({ sw: null, cells: [d.label, bold(fmt(job[d.k])), share(job[d.k])] }));
       const unsplit = unknown.length > 1 ? rest : 0;

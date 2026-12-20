@@ -162,7 +162,7 @@ Object.assign(tnt.tooltip, {
             { k: 'lux', label: `${luxIdx ? ic(luxIdx) + ' ' : ''}Luxury workers`, color: BLUE },
             { k: 'sci', label: `${icon('scientist', 'scientists')} Scientists`, color: PURPLE },
             { k: 'pri', label: `${icon('priest', 'priests')} Priests`, color: ORANGE },
-            { k: 'free', label: 'Free citizens', color: YELLOW }];
+            { k: 'free', label: `${icon('population', 'free citizens')} Free citizens`, color: YELLOW }];
         const rows = defs.filter(d => job[d.k] !== null).map(d => ({ sw: null, cells: [d.label, bold(fmt(job[d.k])), share(job[d.k])] }));
         const unsplit = unknown.length > 1 ? rest : 0;
         if (unsplit > 0 || unknown.length > 1) rows.push({ sw: null, cells: [`Not split yet (${unknown.map(k => defs.find(d => d.k === k).label.replace(/^<[^>]*> ?/, '').toLowerCase()).join(', ')})`, bold(fmt(unsplit)), share(unsplit)] });
