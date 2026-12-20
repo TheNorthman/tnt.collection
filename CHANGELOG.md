@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **Specialty column** in City Info (Resources table): the icon of the building in position 10 of each town (what the town is special about); click switches to the town and opens that building. Option *Specialty* (`cityShowSpecialty`, on by default) and a Hide column box in config mode.
 - **Transports registered right after sending**: after a send from TNT's shipping dialog or the game's own transport dialog, TNT reads the Trade Fleet at once in the background, so the new shipment shows in the tooltips without opening the Merchant Fleet (same option as the background read)
 - **Tooltips: age strip**: "seen ... ago" text replaced by a 2 px strip at the bottom of the tooltip (the whole strip fades from clear to red over the first hour of age). The town tooltip shows island and coordinates after the town name in the header
 - **Resource tooltip estimate bar**: the "now" chip is a bar (green = last known, orange = extra since, red = used since, text known / now); "full in" is hidden when more than 14 days away

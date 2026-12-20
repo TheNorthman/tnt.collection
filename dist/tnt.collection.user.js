@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.106
+// @version      3.2.0-dev.107
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -258,6 +258,7 @@
         showPopulation: this.get("cityShowResourcesPorpulation", true),
         showCitizens: this.get("cityShowResourcesCitizens", true),
         showGold: this.get("cityShowResourcesGold", true),
+        showSpecialty: this.get("cityShowSpecialty", true),
         showWood: this.get("cityShowResourcesWoods", true),
         showWine: this.get("cityShowResourcesWine", true),
         showMarble: this.get("cityShowResourcesMarble", true),
@@ -316,6 +317,7 @@
         "cityShowResourcesPorpulation": true,
         "cityShowResourcesCitizens": true,
         "cityShowResourcesGold": true,
+        "cityShowSpecialty": true,
         "cityShowResourcesWoods": true,
         "cityShowResourcesWine": true,
         "cityShowResourcesMarble": true,
@@ -846,7 +848,8 @@
           ["palaceOrColony", "tntCityShowPalace", resourceSettings.showPalace, "Palace / Governor", "Palace or Governor's Residence level of each town"],
           ["population", "tntCityShowResourcesPorpulation", resourceSettings.showPopulation, "Population", ""],
           ["citizens", "tntCityShowResourcesCitizens", resourceSettings.showCitizens, "Citizens", ""],
-          ["gold", "tntCityShowResourcesGold", resourceSettings.showGold, "Gold per hour", "Net gold of each town"]
+          ["gold", "tntCityShowResourcesGold", resourceSettings.showGold, "Gold per hour", "Net gold of each town"],
+          ["specialty", "tntCityShowSpecialty", resourceSettings.showSpecialty, "Specialty", "The building in position 10 of each town (click opens it)"]
         ],
         resources: [
           ["wood", "tntCityShowResourcesWoods", resourceSettings.showWood, "Wood", ""],
@@ -997,6 +1000,7 @@
       "tntCityShowResourcesPorpulation": "cityShowResourcesPorpulation",
       "tntCityShowResourcesCitizens": "cityShowResourcesCitizens",
       "tntCityShowResourcesGold": "cityShowResourcesGold",
+      "tntCityShowSpecialty": "cityShowSpecialty",
       "tntCityShowResourcesWoods": "cityShowResourcesWoods",
       "tntCityShowResourcesWine": "cityShowResourcesWine",
       "tntCityShowResourcesMarble": "cityShowResourcesMarble",
@@ -4696,6 +4700,7 @@
     "cityInfo:population": "cityShowResourcesPorpulation",
     "cityInfo:citizens": "cityShowResourcesCitizens",
     "cityInfo:gold": "cityShowResourcesGold",
+    "cityInfo:specialty": "cityShowSpecialty",
     "resources:wood": "cityShowResourcesWoods",
     "resources:wine": "cityShowResourcesWine",
     "resources:marble": "cityShowResourcesMarble",
@@ -4903,6 +4908,7 @@
       if (settings.showPopulation) cityColspan++;
       if (settings.showCitizens) cityColspan++;
       if (settings.showGold) cityColspan++;
+      if (settings.showSpecialty) cityColspan++;
       let resourcesSpan = 0;
       if (settings.showWood) resourcesSpan++;
       if (settings.showWine) resourcesSpan++;
@@ -4964,6 +4970,10 @@
         if (settings.showGold) {
           html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
           html += '<span class="tnt_tooltip_target" data-resource="gold" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="goldHeader" style="display:inline-block;">' + icon("gold", "") + "</span></th>";
+        }
+        if (settings.showSpecialty) {
+          html += '<th class="tnt_center" title="Specialty: the building in position 10 of each town" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
+          html += '<span data-resource="specialty" style="font-size:15px;line-height:15px;">&#9733;</span></th>';
         }
       });
       hp.resources = seg(() => {
@@ -5053,6 +5063,22 @@
             const gCol = g === null ? "" : g < 0 ? "color:#b00;" : "color:#060;";
             html += `<td class="tnt_gold tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="gold" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${gCol}">${gTxt}</td>`;
           }
+          if (settings.showSpecialty) {
+            let spec = null;
+            for (const [type, list] of Object.entries(city.buildings || {})) {
+              const hit = Array.isArray(list) ? list.find((b) => String(b.position) === "10") : null;
+              if (hit) {
+                spec = { type, level: hit.level };
+                break;
+              }
+            }
+            const def = spec ? TNT_BUILDING_DEFINITIONS.find((d) => d.key === spec.type) : null;
+            if (spec && def) {
+              html += `<td class="tnt_specialty" data-city-id="${cityId}" data-open-view="${def.viewName || def.key}" data-open-position="10" title="${def.name}${spec.level ? " (level " + spec.level + ")" : ""}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;cursor:pointer;"><img class="tnt_resource_icon tnt_building_icon" src="${def.icon}" alt="${def.name}"></td>`;
+            } else {
+              html += `<td class="tnt_specialty" data-city-id="${cityId}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;"></td>`;
+            }
+          }
         });
         p.resources = seg(() => {
           if (settings.showWood) {
@@ -5125,6 +5151,7 @@
           const tg = totals.netGold;
           html += `<td class="tnt_total tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="total" data-cityinfo="goldHeader" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${tg === null ? "?" : (tg < 0 ? "-" : "+") + Math.abs(Math.round(tg)).toLocaleString()}</td>`;
         }
+        if (settings.showSpecialty) html += '<td style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;"></td>';
       });
       tp.resources = seg(() => {
         if (settings.showWood) {
@@ -5459,7 +5486,7 @@
         tnt.ikariam.do.city.switchTo($(this).data("city-id"));
         return false;
       });
-      $(document).off("click.tntOpen").on("click.tntOpen", "#tnt_buildings_table td.tnt_building_level[data-open-position], #tnt_resources_table td.tnt_building_level[data-open-position]", function(event) {
+      $(document).off("click.tntOpen").on("click.tntOpen", "#tnt_buildings_table td.tnt_building_level[data-open-position], #tnt_resources_table td.tnt_building_level[data-open-position], #tnt_resources_table td.tnt_specialty[data-open-position]", function(event) {
         if ($(event.target).is("input")) return;
         const $cell = $(this);
         clearTimeout($cell.data("tntOpenTimer"));

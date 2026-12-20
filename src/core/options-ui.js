@@ -147,7 +147,8 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                     ['palaceOrColony', 'tntCityShowPalace', resourceSettings.showPalace, 'Palace / Governor', "Palace or Governor's Residence level of each town"],
                     ['population', 'tntCityShowResourcesPorpulation', resourceSettings.showPopulation, 'Population', ''],
                     ['citizens', 'tntCityShowResourcesCitizens', resourceSettings.showCitizens, 'Citizens', ''],
-                    ['gold', 'tntCityShowResourcesGold', resourceSettings.showGold, 'Gold per hour', 'Net gold of each town']
+                    ['gold', 'tntCityShowResourcesGold', resourceSettings.showGold, 'Gold per hour', 'Net gold of each town'],
+                    ['specialty', 'tntCityShowSpecialty', resourceSettings.showSpecialty, 'Specialty', 'The building in position 10 of each town (click opens it)']
                 ],
                 resources: [
                     ['wood', 'tntCityShowResourcesWoods', resourceSettings.showWood, 'Wood', ''],
@@ -307,6 +308,7 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntCityShowResourcesPorpulation': 'cityShowResourcesPorpulation',
             'tntCityShowResourcesCitizens': 'cityShowResourcesCitizens',
             'tntCityShowResourcesGold': 'cityShowResourcesGold',
+            'tntCityShowSpecialty': 'cityShowSpecialty',
             'tntCityShowResourcesWoods': 'cityShowResourcesWoods',
             'tntCityShowResourcesWine': 'cityShowResourcesWine',
             'tntCityShowResourcesMarble': 'cityShowResourcesMarble',

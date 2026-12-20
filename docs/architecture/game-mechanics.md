@@ -44,6 +44,12 @@ Confirmed in the real game by Ronny, 2026-12-14 (dev.13). Status: **proven**.
 3. In place (dialog was open): on `ikariam:city.changed` for that city, drop the saved request and click the link as soon as it shows in the page and does not name another city (waits up to 10 s).
 4. After a reload: on `ikariam:ready`, if a saved request is under 30 s old and the page is in that city, click the link the same way. A request is used once; an old one is dropped.
 
+## Position 10: the town's specialty building (Ronny, 2026-12-20)
+
+Rule from Ronny: the building in **position 10** of a town is what that town is special about. Position means the slot index in `backgroundData.position[]` of the city view, the same number as in the link `#js_CityPosition10Link` and in `?view=<type>&cityId=<id>&position=10`. Status: **Ronny's rule, not proven by a recording**; whether "position 10" counts from 0 (as the game's slot index does) was assumed, not checked against a city view. Nothing in the game forces the building type at that slot, so TNT reads whatever building stands there (stored `city.buildings[type][].position == "10"`).
+
+TNT shows it as the *Specialty* column in City Info (Resources table): the building's own icon, hover shows the name and level, click switches to the town and opens the building (same path as `tnt.ikariam.do.building.open`, see above). Empty cell when the town has nothing built at position 10 or the buildings of that town were not seen yet. Option *Specialty* in Options > City and a Hide column box in config mode (same setting, `cityShowSpecialty`).
+
 ## Opening a mine screen from the Mines table
 
 Status: **proven** (dev.21, Ronny confirmed 2026-12-14: complete dialog, in the saved layout, for both Saw Mill and luxury mine). A mine screen is a dialog **over the island view**, not over the city view. Clicking the Saw Mill on the island view gives the page URL `?view=island&dialog=resource&oldBackgroundView=island&mainbox_x=...` (luxury mine: `dialog=tradegood`, proven by the same click). The plain ajax call `?view=resource&type=resource&islandId=..` also opens the window, but over the city view, and its Assign Workers area comes out garbled (overlapping labels, no worker pictures): it needs the island view around it.
