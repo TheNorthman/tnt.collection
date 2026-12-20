@@ -30,15 +30,22 @@ export const routeKey = (f) => {
     const a = Number(f.from?.id), b = Number(f.returning ? f.other?.id : f.to?.id);
     return Number.isFinite(a) && Number.isFinite(b) ? `${Math.min(a, b)}-${Math.max(a, b)}` : null;
 };
-// parsed: the fleet list of the view just read; justSent: a send happened a moment ago. Returns the updated store (pure).
-export function learnRoutes(store, fleets, justSent) {
+// Two ways to catch a whole trip. (1) A transport first seen right after a send and not loading: its time left is the whole trip.
+// (2) A transport that was loading in the previous read (prevFleets, stored with arriveAt = when loading ends) and now travels: read within
+// 45 s of the end of loading, its time left plus the seconds since loading ended is the whole trip (the game counts the loading phase
+// as its own countdown). Returns the updated store (pure).
+export function learnRoutes(store, fleets, justSent, prevFleets = [], now = Date.now()) {
     const routes = { ...(store && store.routes) }, known = new Set((store && store.known) || []);
+    const prev = new Map((prevFleets || []).filter(f => f.eventId).map(f => [f.eventId, f]));
     for (const f of fleets || []) {
-        if (!f.eventId) continue;
-        if (!known.has(f.eventId) && justSent && !f.loading && Number.isFinite(f.endsIn) && f.endsIn > 0) {
-            const k = routeKey(f);
-            if (k) routes[k] = Math.round(f.endsIn) + 1;
-        }
+        if (!f.eventId || f.loading || !(Number(f.endsIn) > 0)) continue;
+        const k = routeKey(f);
+        if (!k) continue;
+        const before = prev.get(f.eventId);
+        if (before && before.loading && Number.isFinite(before.arriveAt)) {
+            const late = now - before.arriveAt;
+            if (late >= -3000 && late <= 45000) routes[k] = Math.round(f.endsIn + Math.max(0, late) / 1000);
+        } else if (!known.has(f.eventId) && justSent) routes[k] = Math.round(f.endsIn) + 1;
     }
     return { routes, known: (fleets || []).map(f => f.eventId).filter(Boolean) };
 }

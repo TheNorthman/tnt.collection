@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.96
+// @version      3.2.0-dev.97
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3063,14 +3063,10 @@
       if (tnt.settings?.get("fleetAutoRefresh", true) === false) return false;
     } catch (e) {
     }
-    setTimeout(() => {
-      Promise.resolve(refreshFleet()).then((ok) => {
-        if (!ok) setTimeout(() => {
-          refreshFleet();
-        }, 6e3);
-      }).catch(() => {
+    [delayMs, 5e3, 15e3].forEach((t) => setTimeout(() => {
+      Promise.resolve(refreshFleet()).catch(() => {
       });
-    }, delayMs);
+    }, t));
     return true;
   }
   function closePortView() {
@@ -3389,14 +3385,18 @@
     const a = Number(f.from?.id), b = Number(f.returning ? f.other?.id : f.to?.id);
     return Number.isFinite(a) && Number.isFinite(b) ? `${Math.min(a, b)}-${Math.max(a, b)}` : null;
   };
-  function learnRoutes(store, fleets, justSent) {
+  function learnRoutes(store, fleets, justSent, prevFleets = [], now = Date.now()) {
     const routes = { ...store && store.routes }, known = new Set(store && store.known || []);
+    const prev = new Map((prevFleets || []).filter((f) => f.eventId).map((f) => [f.eventId, f]));
     for (const f of fleets || []) {
-      if (!f.eventId) continue;
-      if (!known.has(f.eventId) && justSent && !f.loading && Number.isFinite(f.endsIn) && f.endsIn > 0) {
-        const k = routeKey(f);
-        if (k) routes[k] = Math.round(f.endsIn) + 1;
-      }
+      if (!f.eventId || f.loading || !(Number(f.endsIn) > 0)) continue;
+      const k = routeKey(f);
+      if (!k) continue;
+      const before = prev.get(f.eventId);
+      if (before && before.loading && Number.isFinite(before.arriveAt)) {
+        const late = now - before.arriveAt;
+        if (late >= -3e3 && late <= 45e3) routes[k] = Math.round(f.endsIn + Math.max(0, late) / 1e3);
+      } else if (!known.has(f.eventId) && justSent) routes[k] = Math.round(f.endsIn) + 1;
     }
     return { routes, known: (fleets || []).map((f) => f.eventId).filter(Boolean) };
   }
@@ -3630,8 +3630,17 @@
         tnt.data.storage.upkeepDiscount = { army: d.army, fleet: d.fleet, seenAt: Date.now() };
         tnt.core.storage.save();
       });
+      const loadEndReads = /* @__PURE__ */ new Set();
       ctx.bus.on("ikariam:fleet.seen", (e) => guard("fleet", () => {
-        tnt.data.storage.fleetRoutes = learnRoutes(tnt.data.storage.fleetRoutes, e.payload.fleets, Date.now() - (tnt.ikariam?.lastSendAt || 0) < 2e4);
+        const prevMv = tnt.data.storage.movements;
+        tnt.data.storage.fleetRoutes = learnRoutes(tnt.data.storage.fleetRoutes, e.payload.fleets, Date.now() - (tnt.ikariam?.lastSendAt || 0) < 2e4, prevMv && prevMv.v === MOVEMENTS_VERSION ? prevMv.fleets : []);
+        e.payload.fleets.forEach((f) => {
+          if (!f.loading || !f.eventId || !(f.endsIn > 0) || f.endsIn > 3600 || loadEndReads.has(f.eventId)) return;
+          loadEndReads.add(f.eventId);
+          setTimeout(() => {
+            Promise.resolve(tnt.ikariam?.do?.fleet?.refresh?.()).catch(() => false);
+          }, (f.endsIn + 3) * 1e3);
+        });
         tnt.data.storage.movements = toMovements(e.payload);
         tnt.core.storage.save();
         tnt.debug?.report?.("movements: last fleet.seen", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), source: e.payload.source, fleets: e.payload.fleets.length, first: e.payload.fleets[0] || null });

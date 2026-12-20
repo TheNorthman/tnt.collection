@@ -15,6 +15,15 @@ test('a fleet first seen right after a send teaches the journey time of its rout
     assert.deepEqual(st.known, [1]);
 });
 
+test('a fleet that was loading and now travels teaches the whole trip (time left + time since loading ended)', () => {
+    const now = 1_000_000;
+    const prev = [{ ...fleet(), loading: true, arriveAt: now - 5000 }];
+    const st = learnRoutes(null, [fleet({ endsIn: 1200 })], false, prev, now);
+    assert.equal(st.routes['5-9'], 1205);
+    // read long after loading ended: unknown how long the trip has been going
+    assert.deepEqual(learnRoutes(null, [fleet({ endsIn: 1200 })], false, [{ ...fleet(), loading: true, arriveAt: now - 300000 }], now).routes, {});
+});
+
 test('a fleet seen without a send, still loading, or already known teaches nothing', () => {
     assert.deepEqual(learnRoutes(null, [fleet()], false).routes, {});
     assert.deepEqual(learnRoutes(null, [fleet({ loading: true })], true).routes, {});

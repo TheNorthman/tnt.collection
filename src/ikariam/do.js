@@ -209,7 +209,8 @@ async function refreshFleet() {
 function afterSend(delayMs = 800) {
     try { tnt.ikariam.lastSendAt = Date.now(); } catch (e) { /* only a hint for the journey time learning */ }
     try { if (tnt.settings?.get('fleetAutoRefresh', true) === false) return false; } catch (e) { /* option unreadable: default on */ }
-    setTimeout(() => { Promise.resolve(refreshFleet()).then(ok => { if (!ok) setTimeout(() => { refreshFleet(); }, 6000); }).catch(() => {}); }, delayMs);
+    // the first read may come before the game lists the order: read again after 5 s and 15 s whatever the first read said
+    [delayMs, 5000, 15000].forEach(t => setTimeout(() => { Promise.resolve(refreshFleet()).catch(() => {}); }, t));
     return true;
 }
 // After the game handled our send it shows the Trading Port view; close it by clicking the game's own close control

@@ -184,9 +184,17 @@ export const viewTweaksModule = {
             tnt.core.storage.save();
         });
         // Trade Fleet: transports on their way (read from the view the player opened, or by TNT itself, see refreshFleet below)
+        const loadEndReads = new Set();   // transports whose end of loading is already scheduled for a read
         ctx.bus.on('ikariam:fleet.seen', (e) => guard('fleet', () => {
             // journey times of routes: learned from a transport first seen right after a send (a fleet sent from elsewhere is not timed)
-            tnt.data.storage.fleetRoutes = learnRoutes(tnt.data.storage.fleetRoutes, e.payload.fleets, Date.now() - (tnt.ikariam?.lastSendAt || 0) < 20000);
+            const prevMv = tnt.data.storage.movements;
+            tnt.data.storage.fleetRoutes = learnRoutes(tnt.data.storage.fleetRoutes, e.payload.fleets, Date.now() - (tnt.ikariam?.lastSendAt || 0) < 20000, prevMv && prevMv.v === MOVEMENTS_VERSION ? prevMv.fleets : []);
+            // a transport that is loading starts its trip when loading ends: read the Trade Fleet again just after that, so the trip is timed
+            e.payload.fleets.forEach(f => {
+                if (!f.loading || !f.eventId || !(f.endsIn > 0) || f.endsIn > 3600 || loadEndReads.has(f.eventId)) return;
+                loadEndReads.add(f.eventId);
+                setTimeout(() => { Promise.resolve(tnt.ikariam?.do?.fleet?.refresh?.()).catch(() => false); }, (f.endsIn + 3) * 1000);
+            });
             tnt.data.storage.movements = toMovements(e.payload);
             tnt.core.storage.save();
             tnt.debug?.report?.('movements: last fleet.seen', { at: new Date().toTimeString().slice(0, 8), source: e.payload.source, fleets: e.payload.fleets.length, first: e.payload.fleets[0] || null });
