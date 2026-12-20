@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Museum > Distribute cultural goods keeps the game's own look: TNT no longer adds trade good icons (or reorders) in that list.
+
 ## [3.3.0] - 2026-12-20
 
 Includes everything built in dev builds 3.2.0-dev.1 to dev.129. The main new things: a common tooltip redesign (resource, town, Population, Free citizens, Gold, Town Hall, Building, Mine) with incoming transports, wine runway and age strip; new Specialty and Happiness columns; config mode (gear) for the limits; shipping fixes; new options.

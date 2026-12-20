@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.2
+// @version      3.3.0-dev.4
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6557,7 +6557,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   var SLOT_CLASSES = ["alt", "first-child", "last-child"];
   var ENTRY_TAGS = "tr, li, option, div";
   var TILE_CAP = 80;
-  var SKIP_LISTS = '[id^="tnt"], .tnt_info_panel, #tntOptionsView, #donationTableContainer, .donationTable, #mainview table.donation, #merchantNavy';
+  var SKIP_LISTS = '[id^="tnt"], .tnt_info_panel, #tntOptionsView, #donationTableContainer, .donationTable, #mainview table.donation, #merchantNavy, #culturalPossessions_assign, #culturalPossessions_assign *, body#culturalPossessions_assign #mainview';
   function isOrderEditor(parent) {
     if (parent.closest('.ui-sortable, [class*="sortable"], [id*="ustomOrder"], [id*="itySort"]')) return true;
     const save = document.getElementById("saveCityCustomOrder");
@@ -7887,9 +7887,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         title: cityLabel(city, `City ${cityId}`),
         titleSub: place,
         tag: Number.isFinite(city.cityLvl) ? `Town Hall ${city.cityLvl}` : "",
+        topLines: inc ? [[inc.html]] : [],
         bar: bar3,
         lowerBars: wineBar ? [wineBar] : [],
-        chipLines: [[inc ? inc.html : ""], [tbl]],
+        chipLines: [[tbl]],
         footer: !bar3 && !shown.length && !inc && !wineBar ? "nothing pending" : "",
         age: ageSec(city)
       });
