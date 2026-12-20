@@ -83,3 +83,8 @@ export const storageKind = (pct) => (pct >= 90 ? 'bad' : pct >= 70 ? 'warn' : 'o
 export function iconBar(iconHtml, barHtml) {
     return `<div style="display:flex;align-items:center;gap:4px;"><span style="flex:none;display:block;width:24px;text-align:center;line-height:0;">${iconHtml}</span><div style="flex:1;min-width:0;">${barHtml}</div></div>`;
 }
+
+// A framed block with its name as a small title (a bordered box with a small caps title): used for the transport and production tables of the resource tooltips.
+export function frame(label, innerHtml) {
+    return `<div style="margin:5px 0 4px;padding:2px 6px 2px;border:1px solid ${C.line};border-radius:4px;background:rgba(255,255,255,.18);"><div style="font-size:10px;font-weight:bold;letter-spacing:.5px;text-transform:uppercase;color:${C.mute};">${label}</div>${innerHtml}</div>`;
+}

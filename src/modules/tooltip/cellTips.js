@@ -11,7 +11,7 @@ import { researchPlan } from '../../shared/researchPlan.js';
 import { TNT_UNIT_STATS } from '../../ikariam/static/unitStats.js';
 import { icon, cityLabel } from '../../shared/icons.js';
 import { TNT_BUILDING_INFO } from '../../shared/buildingInfo.js';
-import { tip, chip, bar, zoneBar, segBar, iconBar, fmt, TIP_COLORS } from '../../shared/tipFormat.js';
+import { tip, chip, bar, zoneBar, segBar, iconBar, frame, fmt, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, resourceFacts } from '../../shared/resourceInfo.js';
 import { warehouseSafe, wineOutlook } from '../../shared/cityFacts.js';
 import { incomingTo, cargoTotals } from '../../shared/incoming.js';
@@ -96,7 +96,7 @@ function incomingBlock(cityId, key = null) {
     if (fleets.length > rows.length) rows.push({ sw: null, cells: [mute(`+${fleets.length - rows.length} more`), '', ''] });
     const total = cargoTotals(fleets);
     if (fleets.length > 1) rows.push({ sw: '#b98a50', total: true, cells: [goods(total), bold('Total'), mute(`${fleets.length} shipments`)] });
-    return { html: tnt.tooltip.legendTable([key ? 'Incoming' : 'Incoming goods', 'From', 'In'], rows, ['left', 'left', 'right']), total, fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1000) };
+    return { html: frame('Transport', tnt.tooltip.legendTable(['', 'From', 'In'], rows, ['left', 'left', 'right'])), total, fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1000) };
 }
 
 Object.assign(tnt.tooltip, {
@@ -428,7 +428,7 @@ Object.assign(tnt.tooltip, {
             if (prod.length) {
                 const rowsP = prod.map(x => ({ sw: null, cells: [cityLabel(x.c), bold(fmt(x.f.stock ?? 0)), bold(`+${fmt(x.f.perHour)}`)] }));
                 rowsP.push({ sw: null, total: true, cells: [bold('Total'), bold(fmt(prod.reduce((a, x) => a + (x.f.stock || 0), 0))), bold(`+${fmt(prod.reduce((a, x) => a + (x.f.perHour || 0), 0))}`)] });
-                chipLines.push([tnt.tooltip.legendTable(['Produced in', 'Stock', '/h'], rowsP)]);
+                chipLines.push([frame('Production', tnt.tooltip.legendTable(['Produced in', 'Stock', '/h'], rowsP))]);
             }
         }
         return { lowerBars, chipLines };
