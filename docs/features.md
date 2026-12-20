@@ -138,3 +138,4 @@ The **Tables** section of the Options (formerly "Military tables") has one optio
 - Resource tooltip of a town that does not produce the good lists every own town that does ("Produced in", stock and /h), not only the top five (dev.64).
 - Resource tooltip warehouse bar: goods on their way to the town (Trade Fleet view) are added as a brown part after the stock (warehouse icon in front, text "Full xx%", right "stock → stock with incoming / capacity"), limited to the free room, so the end result shows (dev.65).
 - Safe bar of the resource tooltip: 100% is the safe amount of the warehouse; green = protected stock, empty = room left; stock above it grows the scale and shows as a red "Lootable x" part (dev.79).
+- Resource tooltip: the old Known/now bar is merged into the warehouse bar (green = last known, orange = made since, red = used since, brown = incoming; dev.81).

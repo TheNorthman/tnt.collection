@@ -151,25 +151,27 @@ tnt.tooltip = {
             if (f.secondsToFull !== null && f.secondsToFull < 14 * 86400) lines[0].push(f.secondsToFull <= 0 ? chip({ label: 'storage', value: 'full', kind: 'bad' }) : chip({ label: icon('time', 'full in'), value: `~${formatDuration(f.secondsToFull)}`, kind: 'est' }));
         }
         if (f.wineSpending && !(key === 'wine' && cityId && wineOutlook(city)?.coverHours != null)) lines[0].push(chip({ label: 'wine used', value: `-${fmt(f.wineSpending)}`, unit: '/h', kind: 'bad' }));
-        // an estimate that differs from the stock under the cursor gets a bar: green = last known, orange = extra since then (red = used since then)
-        let nowBar = '';
-        if (f.estimate !== null && f.stock !== null && f.seenAgo > 120) {
-            const known = f.stock, est = Math.round(f.estimate), up = est >= known;
-            nowBar = segBar({ segs: [{ n: Math.min(known, est), color: '#7cc47c', title: `last known ${fmt(known)}` }, { n: Math.abs(est - known), color: up ? '#f2a23c' : '#ea6b62', title: up ? `made since: +${fmt(est - known)}` : `used since: ${fmt(est - known)}` }], label: 'Known / now (est.)', right: `${fmt(known)} / ~${fmt(est)}` });
-        }
         const ex = tnt.tooltip.resourceExtras(city, key, f, cityId);
         // goods on their way (Trade Fleet view) are added to the warehouse bar in light brown, so the end result is visible
         const incSum = cityId ? (cargoTotals(incomingTo(tnt.data.storage.movements, cityId, Date.now(), key))[key] || 0) : 0;
-        // warehouse picture in front of the bar; text "Full xx%", right: stock -> stock with goods on the way / capacity
+        // warehouse picture in front of the bar. Parts: last known stock (green/amber/red by fullness), made since then (orange, red when
+        // used) when the estimate differs, goods on the way (brown). Text "Full xx%"; right: (~now) -> with incoming / capacity
         let storeBar = null;
         if (pct !== null) {
             const fill = { ok: '#7cc47c', warn: '#f2c744', bad: '#ea6b62', info: '#8fb8e0' }[storageKind(pct)] || '#7cc47c';
+            const known = f.stock, est = f.estimate !== null && f.seenAgo > 120 ? Math.round(f.estimate) : null;
+            const base = est !== null ? est : known, tilde = est !== null ? '~' : '';
+            const since = est !== null ? est - known : 0;
             // a part below 2% of the scale would be invisible (a mine town's 3% of a huge warehouse), so each part is drawn at least 2% wide
-            const minW = f.capacity * 0.02, room = Math.max(0, f.capacity - f.stock), inc = Math.min(incSum, room);
-            const stockW = Math.max(Math.min(f.stock, f.capacity), minW), incW = Math.max(inc, inc > 0 ? minW : 0);
-            const right = incSum > 0 ? `${fmt(f.stock)} → ${fmt(f.stock + incSum)} / ${fmt(f.capacity)}` : `${fmt(f.stock)} / ${fmt(f.capacity)}`;
-            const sb = segBar({ segs: [{ n: stockW, color: fill, title: `in stock ${fmt(f.stock)}` }, { n: incW, color: '#b98a50', title: `on its way ${fmt(incSum)}` }, { n: Math.max(0, f.capacity - stockW - incW), color: 'rgba(0,0,0,0)' }], label: `Full ${pct}%`, right });
-            storeBar = iconBar(icon('warehouse', 'warehouse'), sb);
+            const minW = f.capacity * 0.02, w = (n) => (n > 0 ? Math.max(n, minW) : 0);
+            const room = Math.max(0, f.capacity - Math.max(base, known)), inc = Math.min(incSum, room);
+            const parts = [{ n: w(Math.min(known, base, f.capacity)), color: fill, title: `last known ${fmt(known)}` }];
+            if (since !== 0) parts.push({ n: w(Math.abs(since)), color: since > 0 ? '#f2a23c' : '#ea6b62', title: since > 0 ? `made since: +${fmt(since)}` : `used since: ${fmt(since)}` });
+            if (inc > 0) parts.push({ n: w(inc), color: '#b98a50', title: `on its way ${fmt(incSum)}` });
+            const used = parts.reduce((a, g) => a + g.n, 0);
+            parts.push({ n: Math.max(0, f.capacity - used), color: 'rgba(0,0,0,0)' });
+            const right = incSum > 0 ? `${tilde}${fmt(base)} → ${fmt(base + incSum)} / ${fmt(f.capacity)}` : `${tilde}${fmt(base)} / ${fmt(f.capacity)}`;
+            storeBar = iconBar(icon('warehouse', 'warehouse'), segBar({ segs: parts, label: `Full ${pct}%`, right }));
         }
         return tip({
             minWidth: 340,   // the warehouse bar text holds three numbers
@@ -177,7 +179,7 @@ tnt.tooltip = {
             tag: f.stock !== null && pct === null ? fmt(f.stock) : '',
             topLines: [top],
             extraBars: storeBar ? [storeBar] : [],
-            lowerBars: [...ex.lowerBars, nowBar].filter(Boolean),
+            lowerBars: ex.lowerBars.filter(Boolean),
             chipLines: [...lines, ...ex.chipLines],
             age: f.seenAgo !== null ? f.seenAgo : undefined
         });
