@@ -525,12 +525,12 @@ tnt.tooltip = {
                     const tot = split.reduce((a, x) => a + x[1], 0);
                     if (ok(th.housing) && th.housing > 0) thBars.push(housingBar(th.occupied ?? 0, th.housing, icon('population', 'inhabitants')));
                     if (split.length >= 3 && tot) thBars.push(iconBar('', segBar({ segs: split.map(x => ({ n: x[1], color: x[2], title: `${x[0]}: ${fmt(x[1])}` })), label: split.map(x => `${x[0]} ${fmt(x[1])}`).join(' · '), right: fmt(tot) })));
-                    const row = (l, v) => `<tr><td style="padding:0 10px 0 0;color:#6b5d3c;white-space:nowrap;">${l}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
+                    const row = (l, v, ico) => `<tr>${ico === undefined ? '' : ico}<td${ico === undefined ? ' colspan="2"' : ''} style="padding:0 10px 0 0;color:#6b5d3c;white-space:nowrap;">${l}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
                     const col = (c, t) => `<span style="color:${c};">${t}</span>`;
                     const rows = [
                         ok(th.netGold) ? row(icon('gold', 'net gold') + ' Net gold', col(th.netGold < 0 ? TIP_COLORS.red : '#2a7a2a', sg(th.netGold) + ' /h')) : '',
-                        ok(th.scientists) ? row(icon('scientist', 'scientists') + ' Scientists', fmt(th.scientists) + (ok(th.research) ? ' · ' + icon('research', 'research points per hour') + ' ' + col('#2a7a2a', sg(th.research) + ' /h') : '')) : '',
-                        ok(th.researchCost) ? row('<span style="display:inline-block;width:18px;"></span>Cost of scientists', col(TIP_COLORS.red, sg(th.researchCost) + ' /h')) : '',
+                        ok(th.scientists) ? row('Scientists', fmt(th.scientists) + (ok(th.research) ? ' · ' + icon('research', 'research points per hour') + ' ' + col('#2a7a2a', sg(th.research) + ' /h') : ''), ok(th.researchCost) ? `<td rowspan="2" style="padding:0 4px 0 0;vertical-align:middle;">${icon('scientist', 'scientists')}</td>` : `<td style="padding:0 4px 0 0;">${icon('scientist', 'scientists')}</td>`) : '',
+                        ok(th.researchCost) ? row('Cost of scientists', col(TIP_COLORS.red, sg(th.researchCost) + ' /h'), ok(th.scientists) ? '' : `<td style="padding:0 4px 0 0;">${icon('scientist', 'scientists')}</td>`) : '',
                         ok(th.actionPoints) ? row(icon('actionPoints', 'action points') + ' Action points', `${th.actionPoints}${ok(th.actionPointsMax) ? ' / ' + th.actionPointsMax : ''}`) : '',
                         ok(th.garrisonLand) ? row('Garrison limit', `${icon('garrisonLand', 'land garrison limit')} ${fmt(th.garrisonLand)}${ok(th.garrisonSea) ? ' · ' + icon('garrisonSea', 'sea garrison limit') + ' ' + fmt(th.garrisonSea) : ''}`) : ''
                     ].filter(Boolean).join('');
