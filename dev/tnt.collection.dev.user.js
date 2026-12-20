@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.16
+// @version      3.3.0-dev.17
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7935,12 +7935,15 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const w = tnt.data.storage.workshop;
       const codes = [.../* @__PURE__ */ new Set([...Object.keys(w?.damage || {}), ...Object.keys(w?.armor || {})])];
       if (!codes.length) return frame("Upgrades", `<div style="font-size:11px;color:#6b5d3c;">not seen yet: open the Workshop once</div>`);
-      const units = [...TNT_ARMY_UNITS, ...TNT_FLEET_UNITS];
-      const rows = codes.sort().map((c) => {
-        const u = units.find((x) => x.code === c) || { name: c };
-        const d = w.damage?.[c], a = w.armor?.[c];
-        return `<tr><td style="padding:0 10px 0 0;white-space:nowrap;">${u.sprite ? spriteIcon(u, 18) : ""}${u.name}</td><td style="text-align:right;white-space:nowrap;padding-right:10px;">${d === void 0 ? "" : `damage <b>+${d}</b>`}</td><td style="text-align:right;white-space:nowrap;">${a === void 0 ? "" : `armour <b>+${a}</b>`}</td></tr>`;
-      }).join("");
+      const all = [...TNT_ARMY_UNITS, ...TNT_FLEET_UNITS];
+      const lv = (v) => v === void 0 ? "" : `<b>+${v}</b>`;
+      const group = (label, kind) => {
+        const list = codes.map((c) => ({ c, u: all.find((x) => x.code === c) || { name: c, kind: c.startsWith("s2") ? "fleet" : "army" } })).filter((x) => x.u.kind === kind).sort((x, y) => (w.damage?.[y.c] || 0) + (w.armor?.[y.c] || 0) - ((w.damage?.[x.c] || 0) + (w.armor?.[x.c] || 0)));
+        if (!list.length) return "";
+        return `<tr><td colspan="3" style="padding:3px 0 1px;font-size:10px;font-weight:bold;letter-spacing:.5px;text-transform:uppercase;color:#6b5d3c;border-top:1px solid rgba(120,90,30,.5);">${label}</td></tr>` + list.map(({ c, u }) => `<tr><td style="padding:0 10px 0 0;white-space:nowrap;">${u.sprite ? spriteIcon(u, 18) : ""}${u.name}</td><td style="text-align:right;padding-left:12px;white-space:nowrap;">${lv(w.damage?.[c])}</td><td style="text-align:right;padding-left:12px;white-space:nowrap;">${lv(w.armor?.[c])}</td></tr>`).join("");
+      };
+      const th = (t) => `<td style="text-align:right;padding-left:12px;font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:#6b5d3c;">${t}</td>`;
+      const rows = `<tr><td></td>${th("Damage")}${th("Armour")}</tr>` + group("Units", "army") + group("Ships", "fleet");
       return frame("Upgrades (account-wide)", `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`);
     },
     // Transport frame alone (goods on their way to the town), used by the Town Hall and Palace building tooltips; '' when nothing is coming.
