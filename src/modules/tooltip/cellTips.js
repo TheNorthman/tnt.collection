@@ -226,7 +226,7 @@ Object.assign(tnt.tooltip, {
         return tip({
             minWidth: 300, title: `Free citizens · ${cityLabel(city, cityId)}`,
             topLines: tops, extraBars: bars,
-            chipLines: [[rows.length ? chip({ label: 'could fill', value: fmt(Math.min(free, open)), kind: Math.min(free, open) > 0 ? 'good' : undefined }) : null, incomeChip(townIncome(cityId))]],
+            chipLines: [[Math.min(free, open) > 0 ? chip({ label: 'could fill', value: fmt(Math.min(free, open)), kind: 'good' }) : null, incomeChip(townIncome(cityId))]],
             notes: [rows.length ? '' : 'Mine places show after the mine screen was seen once.'],
             footer: figures, age: ageSec(city)
         });

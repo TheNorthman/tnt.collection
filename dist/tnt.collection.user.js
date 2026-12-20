@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.101
+// @version      3.2.0-dev.102
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7739,7 +7739,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         title: `Free citizens \xB7 ${cityLabel(city, cityId)}`,
         topLines: tops,
         extraBars: bars,
-        chipLines: [[rows.length ? chip({ label: "could fill", value: fmt(Math.min(free, open)), kind: Math.min(free, open) > 0 ? "good" : void 0 }) : null, incomeChip(townIncome(cityId))]],
+        chipLines: [[Math.min(free, open) > 0 ? chip({ label: "could fill", value: fmt(Math.min(free, open)), kind: "good" }) : null, incomeChip(townIncome(cityId))]],
         notes: [rows.length ? "" : "Mine places show after the mine screen was seen once."],
         footer: figures,
         age: ageSec(city)
