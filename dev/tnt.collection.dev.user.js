@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.21
+// @version      3.3.0-dev.22
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7951,8 +7951,13 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       };
       const th = (t) => `<td style="text-align:right;padding-left:12px;font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:#6b5d3c;">${t}</td>`;
       const rows = `<tr><td></td>${th("Damage")}${th("Armour")}</tr>` + group("Units", "army") + group("Ships", "fleet") + (cargo.length ? `<tr><td style="padding:3px 0 1px;font-size:10px;font-weight:bold;letter-spacing:.5px;text-transform:uppercase;color:#6b5d3c;">Transport ships</td><td colspan="2" style="text-align:right;padding-left:12px;font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:#6b5d3c;">Cargo space</td></tr>` + cargo.map(([c, v]) => {
-        const big = v >= 1e3;
-        return `<tr><td style="padding:0 10px 0 0;white-space:nowrap;">${transportIcon(big)}${big ? "Freighter" : "Merchant ship"}</td><td colspan="2" style="text-align:right;white-space:nowrap;padding-left:12px;"><b>+${fmt(v)}</b></td></tr>`;
+        const big = v >= 1e3, base = big ? 5e4 : 500, one = base + v, ships = (tnt.ikariam?.get?.military?.transporters?.() || {})[big ? "maxFreighters" : "max"];
+        const bar3 = segBar({
+          segs: [{ n: base, color: "rgba(120,120,120,.45)", title: `base ${fmt(base)}` }, { n: v, color: "#7cc47c", title: `Workshop +${fmt(v)}` }],
+          label: `${fmt(one)} per ship`,
+          right: Number.isFinite(ships) && ships > 0 ? `${fmt(ships)} ships \xB7 ${fmt(ships * one)}` : ""
+        });
+        return `<tr><td style="padding:2px 10px 0 0;white-space:nowrap;">${transportIcon(big)}${big ? "Freighter" : "Merchant ship"}</td><td colspan="2" style="text-align:right;white-space:nowrap;padding-left:12px;"><b>+${fmt(v)}</b></td></tr><tr><td colspan="3" style="padding:0 0 2px;">${bar3}</td></tr>`;
       }).join("") : "");
       return frame("Upgrades (account-wide)", `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`);
     },

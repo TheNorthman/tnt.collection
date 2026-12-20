@@ -174,3 +174,4 @@ The **Tables** section of the Options (formerly "Military tables") has one optio
 - Specialty column cells have the building tooltip (level, next-level cost table, transports for Town Hall/Palace); Workshop shows the account's damage/armour upgrades per unit.
 - Workshop upgrades are now read when the Workshop opens as a dialog (before: only on a page load of the Workshop view), which feeds the Workshop Specialty tooltip.
 - Workshop upgrades also store the two transport cargo upgrades (merchant ship, freighter), shown under Ships in the Workshop tooltip.
+- Workshop tooltip: transport ships show capacity per ship (base 500 / 50,000 plus Workshop cargo upgrade) as a grey+green bar with the fleet total (ships owned x capacity).
