@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-20
+
+Includes everything built in dev builds 3.2.0-dev.1 to dev.129. The main new things: a common tooltip redesign (resource, town, Population, Free citizens, Gold, Town Hall, Building, Mine) with incoming transports, wine runway and age strip; new Specialty and Happiness columns; config mode (gear) for the limits; shipping fixes; new options.
+
+### Changed (tooltip redesign, dev.41 to dev.129)
+- **Resource tooltip** turned around: lists on top (Transport, Production), bars and big figures at the bottom. Warehouse bar with the incoming goods as a light brown part and a Safe bar (safe amount is 100 %); the old Known/now bar is part of the warehouse bar. Production and Transport frames can be turned off in Options > City > Tooltips (*Show Production*, *Show Transports*). Production columns are coloured red to green by rank, with a comparison against the other producers.
+- **Transport list** shows a journey progress race-track bar per shipment (orange while loading, then red to green). The journey time is learned when a loading ends.
+- **Population, Free citizens and Gold tooltips** are rebuilt in the same layout (header, framed table with colour bars, share bars, big figures, a two-line "vs average" comparison). Population is a job table (wood, luxury, scientists, priests, free). The Gold tooltip has an Income frame (option *Show Income*).
+- **Town Hall cell tooltip** redesigned: Town table, housing bar, mood footer, scientist portrait with its cost row, garrison limit icons. The growth figure comes from the Tavern when known.
+- **Building cell tooltip** has a *Next level* frame with a cost table (need, have, missing, time to afford).
+- **Mine tooltip** restyled like the others; the Next lvl bar glows green when the town's wood covers what is missing (entry above). Mine cells are brown while the mine is upgraded.
+- View buttons: the pale building and shipyard pictures are boosted so they are readable.
+
+### Docs
+- `docs/features.md`, `docs/architecture/game-mechanics.md` (Tavern growth, transport registration, happiness, specialty, upgrade cost) and the developer readme were updated along the way; README and version text now say 3.3.0.
+
 ### Added
 - **Mine tooltip: wood enough**: when the town's wood (estimated to now) covers what is still missing for the next mine level, the Next lvl bar glows green, reads "wood enough" and a chip shows how much wood to donate.
 - **Max level dropdown** in config mode: per column *Highest building level* (the highest combined level any of your towns has, default) or *Custom* (own number).
