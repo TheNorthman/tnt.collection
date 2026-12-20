@@ -75,7 +75,12 @@ function unwatchShrine() { if (shrineObserver) { shrineObserver.disconnect(); sh
 // Per-view tweaks, keyed by the view the game switched to (ikariam.templateView.id in the old code).
 // Remember the upgrade levels the Workshop shows (player-wide); a tab only updates the units it lists.
 function readWorkshop() {
-            const html = document.getElementById('mainview')?.innerHTML;
+            // opened as a dialog the view is not in #mainview: take the box that holds the Improve links, else the whole page
+            let html = document.getElementById('mainview')?.innerHTML;
+            if (!html || !html.includes('StartWorkshopUpgrade')) {
+                const link = document.querySelector('a[href*="StartWorkshopUpgrade"]');
+                html = (link ? (link.closest('.contentBox01h')?.parentElement || link.closest('[id]') || document.body) : document.body).innerHTML;
+            }
             const w = parseWorkshop(html);
             tnt.debug?.report?.('workshop: view read', { mainview: !!html, hasUpgradeLinks: !!html && html.includes('StartWorkshopUpgrade'), parsed: w ? { damage: Object.keys(w.damage).length, armor: Object.keys(w.armor).length } : null, sample: html ? html.slice(html.indexOf('highlightbox'), html.indexOf('highlightbox') + 700) : null });
             if (w) {

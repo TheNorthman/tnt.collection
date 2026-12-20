@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.15
+// @version      3.3.0-dev.16
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3573,7 +3573,11 @@
   }
   function readWorkshop() {
     var _a;
-    const html = document.getElementById("mainview")?.innerHTML;
+    let html = document.getElementById("mainview")?.innerHTML;
+    if (!html || !html.includes("StartWorkshopUpgrade")) {
+      const link = document.querySelector('a[href*="StartWorkshopUpgrade"]');
+      html = (link ? link.closest(".contentBox01h")?.parentElement || link.closest("[id]") || document.body : document.body).innerHTML;
+    }
     const w = parseWorkshop(html);
     tnt.debug?.report?.("workshop: view read", { mainview: !!html, hasUpgradeLinks: !!html && html.includes("StartWorkshopUpgrade"), parsed: w ? { damage: Object.keys(w.damage).length, armor: Object.keys(w.armor).length } : null, sample: html ? html.slice(html.indexOf("highlightbox"), html.indexOf("highlightbox") + 700) : null });
     if (w) {
