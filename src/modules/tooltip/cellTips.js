@@ -12,7 +12,7 @@ import { TNT_UNIT_STATS } from '../../ikariam/static/unitStats.js';
 import { icon, cityLabel } from '../../shared/icons.js';
 import { TNT_BUILDING_INFO } from '../../shared/buildingInfo.js';
 import { moodFace, empireMood, faceImg, MOOD_FACES } from '../../shared/mood.js';
-import { tip, chip, bar, zoneBar, segBar, iconBar, frame, fmt, TIP_COLORS } from '../../shared/tipFormat.js';
+import { tip, chip, bar, zoneBar, segBar, iconBar, frame, housingBar, fmt, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, resourceFacts } from '../../shared/resourceInfo.js';
 import { warehouseSafe, wineOutlook } from '../../shared/cityFacts.js';
 import { incomingTo, cargoTotals, journeyProgress } from '../../shared/incoming.js';
@@ -161,10 +161,34 @@ Object.assign(tnt.tooltip, {
         const inc = incomingBlock(cityId);
         const isl = tnt.dataCollector.islandOfCity(cityId);
         const place = [isl?.name, city.cityIslandCoords ? city.cityIslandCoords.trim() : ''].filter(Boolean).join(' ');
+        // Town summary from the City Info data: people, jobs, housing, income and mood (Town Hall data when that view was opened once)
+        const th = city.townHall || {}, okN = (v) => Number.isFinite(v) && v !== null;
+        const popN = Number(city.population), freeN = Number(city.citizens);
+        const sg = (v) => `${v < 0 ? '-' : '+'}${fmt(Math.abs(Math.round(v)))}`;
+        const col = (c, t) => `<span style="color:${c};">${t}</span>`;
+        const row = (l, v) => `<tr><td style="padding:0 10px 0 0;color:#6b5d3c;white-space:nowrap;">${l}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
+        const rows = [
+            Number.isFinite(popN) ? row(`${icon('population', 'inhabitants')} Population`, fmt(Math.round(popN))) : '',
+            Number.isFinite(freeN) ? row(`${icon('citizen', 'free citizens')} Free citizens`, `${fmt(Math.floor(freeN))}${popN ? ` · ${Math.round(Math.floor(freeN) / popN * 100)}%` : ''}`) : '',
+            okN(th.scientists) ? row(`${icon('scientist', 'scientists')} Scientists`, fmt(th.scientists) + (okN(th.research) ? ` · ${icon('research', 'research points per hour')} ${col('#2a7a2a', sg(th.research) + ' /h')}` : '')) : '',
+            okN(th.priests) && th.priests > 0 ? row(`${icon('priest', 'priests')} Priests`, fmt(th.priests)) : '',
+            okN(th.actionPoints) ? row(`${icon('actionPoints', 'action points')} Action points`, `${th.actionPoints}${okN(th.actionPointsMax) ? ' / ' + th.actionPointsMax : ''}`) : ''
+        ].filter(Boolean).join('');
+        const topL = [];
+        if (inc) topL.push([inc.html]);
+        if (rows) topL.push([frame('Town', `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`)]);
+        const bars = [];
+        if (okN(th.housing) && th.housing > 0) bars.push(housingBar(th.occupied ?? popN, th.housing, icon('population', 'inhabitants')));
+        if (wineBar) bars.push(wineBar);
+        const face = moodFace(th.mood), gv = Number.isFinite(city.tavern?.growth) ? city.tavern.growth : th.growth;
+        const right = [okN(th.netGold) ? col(th.netGold < 0 ? TIP_COLORS.red : '#2a7a2a', `${icon('gold', 'net gold')} ${sg(th.netGold)} /h`) : '', okN(gv) ? col(gv < 0 ? TIP_COLORS.red : '#000', `growth ${gv > 0 ? '+' : ''}${gv} /h`) : ''].filter(Boolean);
+        const foot = face || okN(th.satisfaction) || right.length
+            ? `<div style="overflow:hidden;color:#000;">${right.length ? `<div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${right.join('<br>')}</div>` : ''}<div style="font-size:17px;font-weight:bold;line-height:26px;">${face ? faceImg(face).replace('<img ', '<img style="height:24px;vertical-align:middle;" ') + ' ' : ''}${okN(th.satisfaction) ? fmt(th.satisfaction) : ''}<span style="font-size:11px;font-weight:normal;"> ${th.mood || ''}</span></div></div>`
+            : (!bar && !shown.length && !inc && !wineBar ? 'nothing pending' : '');
         return tip({
-            minWidth: 260, title: cityLabel(city, `City ${cityId}`), titleSub: place, tag: Number.isFinite(city.cityLvl) ? `Town Hall ${city.cityLvl}` : '',
-            topLines: inc ? [[inc.html]] : [], bar, lowerBars: wineBar ? [wineBar] : [], chipLines: [[tbl]],
-            footer: !bar && !shown.length && !inc && !wineBar ? 'nothing pending' : '', age: ageSec(city)
+            minWidth: 300, title: cityLabel(city, `City ${cityId}`), titleSub: place, tag: Number.isFinite(city.cityLvl) ? `Town Hall ${city.cityLvl}` : '',
+            topLines: topL, bar, lowerBars: bars, chipLines: [[tbl]],
+            footer: foot, age: ageSec(city)
         });
     },
 
