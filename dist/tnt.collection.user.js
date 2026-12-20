@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.1
+// @version      3.3.0-dev.2
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6648,7 +6648,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   }
   function decorateParent(parent, cities) {
     const found = cityList(parent, cities);
-    if (!found) return;
+    if (!found) return false;
     const mine = found.entries.filter((e, i) => found.ids[i] !== null);
     if (mine.every((e) => e.tagName === "TR" && e.querySelector("input.button, a.button, button"))) parent.classList.add("tntCompactRows");
     const byId = Object.fromEntries(cities.map((c) => [c.id, c]));
@@ -6669,6 +6669,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         text2.after(cityIcon(good), document.createTextNode(m[2]));
       } else target.insertBefore(cityIcon(good), target.firstChild);
     });
+    return true;
   }
   function decorateButtons(root, cities) {
     const byName = new Map(cities.map((c) => [cleanName(c.name), c]));
@@ -6688,40 +6689,80 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       } else a.insertBefore(cityIcon(good), a.firstChild);
     });
   }
-  function applyTo(root) {
-    if (state2.busy) return;
-    const cities = ownCities();
-    if (cities.length < 2) return;
-    const order = api.order();
+  var SLICE_MS = 12;
+  var notList = /* @__PURE__ */ new WeakMap();
+  var queue = [];
+  var pumping = false;
+  function collectParents(roots) {
     const parents = /* @__PURE__ */ new Set();
     const add = (el) => {
       if (el.nodeType === 1 && el.matches(ENTRY_TAGS) && el.parentElement) parents.add(el.parentElement);
     };
-    if (root === document) document.querySelectorAll(ENTRY_TAGS).forEach(add);
-    else if (root.nodeType === 1) {
-      const e = root.closest(ENTRY_TAGS);
-      if (e) add(e);
-      add(root);
-      root.querySelectorAll(ENTRY_TAGS).forEach(add);
+    for (const root of roots) {
+      if (root === document) document.querySelectorAll(ENTRY_TAGS).forEach(add);
+      else if (root.nodeType === 1) {
+        const e = root.closest(ENTRY_TAGS);
+        if (e) add(e);
+        add(root);
+        root.querySelectorAll(ENTRY_TAGS).forEach(add);
+      }
     }
+    return [...parents].filter((p) => p.childElementCount >= 2);
+  }
+  function processParents(list, cities, order, fullScan) {
     state2.busy = true;
     try {
-      try {
-        decorateButtons(root, cities);
-      } catch (e) {
-        tnt.core.debug.warn(`[TNT] cityOrder buttons failed: ${e.message}`, 1);
-      }
-      for (const p of parents) {
+      for (const p of list) {
+        if (!document.contains(p)) continue;
         if (p.closest(SKIP_LISTS) || p.querySelector(":scope > tr.avatar")) continue;
+        if (fullScan && notList.get(p) === p.childElementCount) continue;
         try {
           if (!state2.dragging && !isOrderEditor(p)) reorderParent(p, cities, order);
-          decorateParent(p, cities);
+          if (!decorateParent(p, cities) && fullScan) notList.set(p, p.childElementCount);
         } catch (e) {
           tnt.core.debug.warn(`[TNT] cityOrder list failed: ${e.message}`, 1);
         }
       }
     } finally {
       state2.busy = false;
+    }
+  }
+  function pump() {
+    pumping = false;
+    if (state2.busy || !queue.length) return;
+    const cities = ownCities();
+    if (cities.length < 2) {
+      queue = [];
+      return;
+    }
+    const order = api.order();
+    const t0 = performance.now();
+    while (queue.length && performance.now() - t0 < SLICE_MS) {
+      const job = queue[0];
+      const chunk = job.list.splice(0, 5);
+      if (chunk.length) processParents(chunk, cities, order, job.fullScan);
+      if (!job.list.length) queue.shift();
+    }
+    if (queue.length) {
+      pumping = true;
+      setTimeout(pump, 0);
+    }
+  }
+  function applyTo(roots) {
+    if (state2.busy) return;
+    roots = Array.isArray(roots) ? roots : [roots];
+    const cities = ownCities();
+    if (cities.length < 2) return;
+    try {
+      roots.forEach((r) => decorateButtons(r, cities));
+    } catch (e) {
+      tnt.core.debug.warn(`[TNT] cityOrder buttons failed: ${e.message}`, 1);
+    }
+    const fullScan = roots.includes(document);
+    queue.push({ list: collectParents(roots), fullScan });
+    if (!pumping) {
+      pumping = true;
+      setTimeout(pump, 0);
     }
   }
   function startObserver() {
@@ -6735,11 +6776,9 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (!pending2.size || state2.timer) return;
       state2.timer = setTimeout(() => {
         state2.timer = null;
-        const nodes = [...pending2];
+        const nodes = [...pending2].filter((n) => document.contains(n));
         pending2.clear();
-        nodes.forEach((n) => {
-          if (document.contains(n)) applyTo(n);
-        });
+        if (nodes.length) applyTo(nodes);
       }, 120);
     });
     state2.observer.observe(document.body, { childList: true, subtree: true });
