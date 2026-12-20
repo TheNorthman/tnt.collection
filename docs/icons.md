@@ -22,3 +22,4 @@ One place in code: `src/shared/icons.js` (`icon(name, title)`). All addresses ar
 
 Resource icons (wood, wine, marble, crystal, sulphur) come from `dataCollector.getIcon`. Names that were probed and do not exist: icon_happy, icon_satisfaction, icon_corruption, icon_growth, icon_ambrosia, icon_scientists. Satisfaction/happiness needs the game's CSS to find its sprite.
 | freighter (Workshop tooltip) | layout/btn_freighters.png (sprite 111x87, ship at left of the top 29 px state) | freighter |
+| merchant ship (Workshop tooltip) | layout/btn_ship2.jpg (same sprite layout as btn_freighters.png) | merchant ship |

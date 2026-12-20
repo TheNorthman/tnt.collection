@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.20
+// @version      3.3.0-dev.21
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7820,8 +7820,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   }
   function transportIcon(freighter) {
     const box = (inner) => `<span style="display:inline-block;width:28px;margin-right:5px;vertical-align:middle;text-align:center;">${inner}</span>`;
-    if (!freighter) return box('<img src="/cdn/all/both/characters/fleet/60x60/ship_transport_faceright.png" alt="" style="height:16px;width:auto;vertical-align:middle;" onerror="this.remove()">');
-    return box('<span style="display:inline-block;width:26px;height:20px;background:url(/cdn/all/both/layout/btn_freighters.png) no-repeat 0 0;background-size:78px 61px;vertical-align:middle;"></span>');
+    return box(`<span style="display:inline-block;width:26px;height:20px;background:url(/cdn/all/both/layout/${freighter ? "btn_freighters.png" : "btn_ship2.jpg"}) no-repeat 0 0;background-size:78px 61px;vertical-align:middle;"></span>`);
   }
   var ageSec = (city) => Number.isFinite(city?.lastUpdate) ? (Date.now() - city.lastUpdate) / 1e3 : void 0;
   function townIncome(cityId) {
