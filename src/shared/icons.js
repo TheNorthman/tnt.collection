@@ -8,7 +8,9 @@ export const TNT_ICONS = {
     ambrosia: { src: `${BASE}resources/icon_ambrosia_small.png`, text: 'ambrosia' },
     population: { src: `${BASE}resources/icon_population.png`, text: 'pop' },
     citizen: { src: `${BASE}resources/icon_citizen.png`, text: 'free' },
-    scientist: { src: `${BASE}resources/icon_scientist.png`, text: 'scientists' },
+    scientist: { src: `${BASE}characters/scientist.png`, text: 'scientists', h: 18 },   // portrait like the priest (resources/icon_scientist.png exists but shows nothing useful)
+    garrisonLand: { src: `${BASE}advisors/military/bang_soldier.png`, text: 'land garrison', h: 18 },   // from the game's CSS .garrisonLimit
+    garrisonSea: { src: `${BASE}advisors/military/bang_ship.png`, text: 'sea garrison', h: 18 },   // .garrisonLimitSea
     priest: { src: `${BASE}characters/templer.png`, text: 'priests', h: 18 },   // portrait from the game's temple CSS (.priests)
     warehouse: { src: `${BASE}buildings/y100/warehouse.png`, text: 'warehouse', h: 16 },   // building picture, small
     safe: { src: '//gf2.geo.gfsrv.net/cdnd8/4ff1b6cc9c251b3b07385d7dba64bc.png', text: 'safe', h: 16 },   // "theft security" picture from the game (Ronny, 2026-12-20); a CDN path, not under /cdn/all/both/

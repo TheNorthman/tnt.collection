@@ -530,9 +530,9 @@ tnt.tooltip = {
                     const rows = [
                         ok(th.netGold) ? row(icon('gold', 'net gold') + ' Net gold', col(th.netGold < 0 ? TIP_COLORS.red : '#2a7a2a', sg(th.netGold) + ' /h')) : '',
                         ok(th.scientists) ? row(icon('scientist', 'scientists') + ' Scientists', fmt(th.scientists) + (ok(th.research) ? ' · ' + icon('research', 'research points per hour') + ' ' + col('#2a7a2a', sg(th.research) + ' /h') : '')) : '',
-                        ok(th.researchCost) ? row('Scientists cost', col(TIP_COLORS.red, sg(th.researchCost) + ' /h')) : '',
+                        ok(th.researchCost) ? row(icon('gold', 'gold') + ' Scientists cost', col(TIP_COLORS.red, sg(th.researchCost) + ' /h')) : '',
                         ok(th.actionPoints) ? row(icon('actionPoints', 'action points') + ' Action points', `${th.actionPoints}${ok(th.actionPointsMax) ? ' / ' + th.actionPointsMax : ''}`) : '',
-                        ok(th.garrisonLand) ? row('Garrison limit', `${fmt(th.garrisonLand)} land${ok(th.garrisonSea) ? ' · ' + fmt(th.garrisonSea) + ' sea' : ''}`) : ''
+                        ok(th.garrisonLand) ? row('Garrison limit', `${icon('garrisonLand', 'land garrison limit')} ${fmt(th.garrisonLand)}${ok(th.garrisonSea) ? ' · ' + icon('garrisonSea', 'sea garrison limit') + ' ' + fmt(th.garrisonSea) : ''}`) : ''
                     ].filter(Boolean).join('');
                     if (rows) thTop.push([frame('Town', `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`)]);
                     const gv = ok(city.tavern?.growth) ? city.tavern.growth : th.growth;
