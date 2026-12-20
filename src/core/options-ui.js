@@ -91,11 +91,13 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
         const row = (id, checked, name, info) =>
             `<tr><td style="width:40px;">${cb(id, checked)}</td><td class="tntOpt">${name}${help(info)}</td></tr>`;
         // Collapsible section: click the header bar to fold it
-        const section = (title, rowsHtml, open = true) => `
+        // The fold state is remembered per section title (setting optionsSections: { title: true|false }), stored at once on click
+        const foldState = tnt.settings.get('optionsSections', {}) || {};
+        const section = (title, rowsHtml, defaultOpen = true) => { const open = typeof foldState[title] === 'boolean' ? foldState[title] : defaultOpen; return `
             <div class="tntBox">
-                <h3${open ? '' : ' class="tntCollapsed"'}>${title}</h3>
+                <h3${open ? '' : ' class="tntCollapsed"'} data-tnt-fold="${esc(title)}">${title}</h3>
                 <div class="content"${open ? '' : ' style="display:none;"'}><table class="table01"><tbody>${rowsHtml}</tbody></table></div>
-            </div>`;
+            </div>`; };
         // Two columns side by side (each argument is the HTML of one or more sections)
         const cols = (left, right) => `<div class="tntMulti">${left}${right}</div>`;
         const rows = (list) => list.map(r => row(r[0], r[1], r[2], r[3])).join('');
@@ -239,6 +241,9 @@ tnt.events.attachOptionsEventHandlers = function () {
         // Collapsible sections: click a header bar to fold or unfold it
         $("#tntOptionsView .tntBox > h3").on("click", function () {
             $(this).toggleClass('tntCollapsed').next('.content').toggle();
+            const state = Object.assign({}, tnt.settings.get('optionsSections', {}) || {});
+            state[$(this).attr('data-tnt-fold')] = !$(this).hasClass('tntCollapsed');
+            tnt.settings.set('optionsSections', state);
             tnt.ikariam.do.window.refit();
         });
 

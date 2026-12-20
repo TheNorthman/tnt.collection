@@ -140,3 +140,4 @@ The **Tables** section of the Options (formerly "Military tables") has one optio
 - Safe bar of the resource tooltip: 100% is the safe amount of the warehouse; green = protected stock, empty = room left; stock above it grows the scale and shows as a red "Lootable x" part (dev.79).
 - Resource tooltip: the old Known/now bar is merged into the warehouse bar (green = last known, orange = made since, red = used since, brown = incoming; dev.81).
 - Options City > Tooltips: "Show Transports" and "Show Production" (settings tooltipShowTransports / tooltipShowProduction, both default on) hide the framed Transport list (town and resource tooltips) and the framed Production list (resource tooltip) to save space (dev.83).
+- The TNT options dialog remembers which boxes are folded (setting optionsSections, per box title, stored when a header is clicked; dev.84).

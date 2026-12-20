@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.83
+// @version      3.2.0-dev.84
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -794,11 +794,15 @@
     const esc4 = (t) => String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
     const help = (info) => info ? ` <span class="tntHelp" data-tip="${esc4(info)}">?</span>` : "";
     const row = (id, checked, name, info) => `<tr><td style="width:40px;">${cb(id, checked)}</td><td class="tntOpt">${name}${help(info)}</td></tr>`;
-    const section = (title, rowsHtml, open = true) => `
+    const foldState = tnt.settings.get("optionsSections", {}) || {};
+    const section = (title, rowsHtml, defaultOpen = true) => {
+      const open = typeof foldState[title] === "boolean" ? foldState[title] : defaultOpen;
+      return `
             <div class="tntBox">
-                <h3${open ? "" : ' class="tntCollapsed"'}>${title}</h3>
+                <h3${open ? "" : ' class="tntCollapsed"'} data-tnt-fold="${esc4(title)}">${title}</h3>
                 <div class="content"${open ? "" : ' style="display:none;"'}><table class="table01"><tbody>${rowsHtml}</tbody></table></div>
             </div>`;
+    };
     const cols = (left, right) => `<div class="tntMulti">${left}${right}</div>`;
     const rows = (list) => list.map((r) => row(r[0], r[1], r[2], r[3])).join("");
     const hasDebug = true;
@@ -925,6 +929,9 @@
   tnt.events.attachOptionsEventHandlers = function() {
     $("#tntOptionsView .tntBox > h3").on("click", function() {
       $(this).toggleClass("tntCollapsed").next(".content").toggle();
+      const state3 = Object.assign({}, tnt.settings.get("optionsSections", {}) || {});
+      state3[$(this).attr("data-tnt-fold")] = !$(this).hasClass("tntCollapsed");
+      tnt.settings.set("optionsSections", state3);
       tnt.ikariam.do.window.refit();
     });
     $("#tntOptionsView .tabmenu .tab").on("click", function() {
