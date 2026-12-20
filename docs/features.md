@@ -176,3 +176,4 @@ The **Tables** section of the Options (formerly "Military tables") has one optio
 - Workshop upgrades also store the two transport cargo upgrades (merchant ship, freighter), shown under Ships in the Workshop tooltip.
 - Workshop tooltip: transport ships show capacity per ship (base 500 / 50,000 plus Workshop cargo upgrade) as a grey+green bar with the fleet total (ships owned x capacity).
 - Gods' Shrine tooltip (Specialty cell): Worship frame with every town's deity (read from the Shrine's Worship tab, storage.shrine), this town bold, deities in use counted, the row's detail text when present.
+- Temple, Black Market, Trading Post and Embassy tooltips (Specialty and Buildings cells): figures read from each building's view (faith and conversion, tax and offer slots, storage capacity, diplomacy points), stored per town in city.viewFacts. Recorded page text in game-mechanics.md.

@@ -7,6 +7,7 @@
 // Presentation DOM is allowed here (rule 7.x); game state is read through tnt.ikariam.get only.
 import { parseWorkshop } from '../../shared/workshop.js';
 import { parseShrine } from '../../shared/shrine.js';
+import { parseBuildingText } from '../../shared/buildingFacts.js';
 import { toMovements, incomingTo, learnRoutes, MOVEMENTS_VERSION } from '../../shared/incoming.js';
 import { parseResearchFlags } from '../../shared/unitAvailability.js';
 import { tnt } from '../../core/tnt.js';
@@ -112,6 +113,19 @@ export function applyViewTweaks(view) {
     debug(`view tweaks for ${view}`, 3);
     tnt.debug?.report?.('views: last view tweaks', { view, at: new Date().toTimeString().slice(0, 8) });
     // dev report only: what the views of the Specialty buildings look like (their tooltips are built from this), see PROBE_VIEWS
+    if (['temple', 'blackMarket', 'branchOffice', 'embassy'].includes(view)) setTimeout(() => {   // figures for the Specialty tooltips
+        try {
+            const f = parseBuildingText(view, document.body?.innerText);
+            const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+            const city = id && tnt.data.storage.city?.[id];
+            if (!f || !city) return;
+            const vf = (city.viewFacts ||= {});
+            if (JSON.stringify({ ...vf[view], seenAt: 0 }) === JSON.stringify({ ...f, seenAt: 0 })) return;
+            vf[view] = { ...f, seenAt: Date.now() };
+            tnt.core.storage.save();
+            tnt.dataCollector.show();
+        } catch (e) { debug(`building view read failed: ${e.message}`, 1); }
+    }, 700);
     if (tnt.debug?.report && PROBE_VIEWS.includes(view)) setTimeout(() => {
         const box = document.getElementById('mainview') || document.querySelector('.dialog, #container');
         const text = (box?.innerText || '').replace(/\s+/g, ' ').trim();

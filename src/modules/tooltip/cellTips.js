@@ -198,6 +198,21 @@ Object.assign(tnt.tooltip, {
         });
     },
 
+    // Facts read from the building's own view (city.viewFacts, see shared/buildingFacts.js): temple, Black Market, Trading Post, Embassy.
+    factsHtml(cityId, key) {
+        const f = tnt.data.storage.city?.[cityId]?.viewFacts?.[key];
+        const none = frame('This town', `<div style="font-size:11px;color:#6b5d3c;">not seen yet: open this building in this town once</div>`);
+        if (!f) return none;
+        const row = (l, v) => `<tr><td style="padding:0 10px 0 0;color:#6b5d3c;white-space:nowrap;">${l}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
+        const tbl = (rows) => `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`;
+        const pctBar = (pct, label, kind) => bar({ pct: Math.max(0, Math.min(100, pct)), kind, label, right: `${pct}%` });
+        if (key === 'temple') return frame('Faith', (Number.isFinite(f.islandFaith) ? pctBar(f.islandFaith, 'Island faith', f.islandFaith >= 90 ? 'ok' : f.islandFaith >= 50 ? 'warn' : 'bad') : '') + (Number.isFinite(f.conversion) ? pctBar(f.conversion, 'Population converted', f.conversion >= 90 ? 'ok' : f.conversion >= 50 ? 'warn' : 'bad') : '') + (Number.isFinite(f.barometer) ? tbl(row('Faith barometer', f.barometer)) : ''));
+        if (key === 'blackMarket') return frame('Black Market', (Number.isFinite(f.offerSlots) ? bar({ pct: f.offerSlots ? f.offers / f.offerSlots * 100 : 0, kind: 'info', label: 'Offers in use', right: `${f.offers} / ${f.offerSlots}` }) : '') + (Number.isFinite(f.tax) ? tbl(row('Tax on sales', `${f.tax}%`)) : ''));
+        if (key === 'branchOffice') return frame('Trading Post', tbl(Number.isFinite(f.storage) ? row('Storage capacity', fmt(f.storage)) : ''));
+        if (key === 'embassy') return frame('Embassy', tbl(Number.isFinite(f.diplomacyPoints) ? row('Diplomacy points', fmt(f.diplomacyPoints)) : ''));
+        return none;
+    },
+
     // Gods' Shrine: who worships which deity (storage.shrine, read when the Worship tab was shown). This town's row is bold; the deities in use are counted.
     shrineHtml(cityId) {
         const sh = tnt.data.storage.shrine, name = tnt.data.storage.city?.[cityId]?.name;
