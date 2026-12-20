@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.100
+// @version      3.2.0-dev.101
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7708,7 +7708,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         age: ageSec(city)
       });
     },
-    // Citizens cell: free citizens against the inhabitants, open places of the mines.
+    // Citizens cell. From the top: header, Mines frame (workers against places, bars), the bar free citizens against the inhabitants (population
+    // icon in front), the chips, and at the bottom the big figure with how this town compares with the others.
     citizensTip(cityId) {
       const city = tnt.data.storage.city?.[cityId];
       if (!city || !Number.isFinite(Number(city.citizens))) return null;
@@ -7717,19 +7718,30 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const luxIdx = isl && isl.tradegoodType >= 1 && isl.tradegoodType <= 4 ? isl.tradegoodType : null;
       const rows = [];
       let open = 0;
-      [[wood, 0], [lux, luxIdx]].forEach(([m, idx]) => {
+      [[wood, 0, "Wood"], [lux, luxIdx, "Luxury"]].forEach(([m, idx, name]) => {
         if (!m || idx === null) return;
-        const o = Math.max(0, m.max - m.workers);
+        const o = Math.max(0, m.max - m.workers), fill = m.max ? Math.min(100, Math.round(m.workers / m.max * 100)) : 0;
         open += o;
-        rows.push({ sw: null, cells: [`${ic(idx)} mine`, `${bold(fmt(m.workers))} / ${fmt(m.max)}`, bold(fmt(o), o > 0 ? TIP_COLORS.green : void 0)] });
+        const bar3 = `<span title="${fill}% of the places are worked" style="position:relative;display:inline-block;width:110px;text-align:right;"><span style="position:absolute;left:0;right:0;top:1px;bottom:1px;background:rgba(0,0,0,.12);border-radius:2px;"></span><span style="position:absolute;left:0;width:${fill}%;top:1px;bottom:1px;background:${o > 0 ? "#f2a23c" : "#7cc47c"};border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${bold(fmt(m.workers))} / ${fmt(m.max)}</span></span>`;
+        rows.push({ sw: null, cells: [`${ic(idx)} ${name} mine`, bar3, bold(fmt(o), o > 0 ? TIP_COLORS.green : void 0)] });
       });
+      const tops = rows.length ? [[frame("Mines", tnt.tooltip.legendTable(["", "Workers", "Open"], rows))]] : [];
+      const bars = [];
+      if (pop) bars.push(iconBar(icon("population", "inhabitants"), segBar({ segs: [{ n: free, color: BLUE, title: `free ${fmt(free)}` }, { n: Math.max(0, pop - free), color: "rgba(0,0,0,0)" }], label: `Free ${Math.round(free / pop * 100)}%`, right: `${fmt(free)} of ${fmt(pop)}` })));
+      const list = ownCities2().map(({ id, c }) => ({ id: String(id), v: Math.floor(Number(c.citizens)) })).filter((x) => Number.isFinite(x.v)).sort((a, b) => b.v - a.v);
+      const n = list.length, avg = n ? list.reduce((a, x) => a + x.v, 0) / n : 0, me = list.findIndex((x) => x.id === String(cityId));
+      const diff = avg ? Math.round((free / avg - 1) * 100) : 0;
+      const ord = (i) => `${i}${["th", "st", "nd", "rd"][i % 100 > 10 && i % 100 < 14 ? 0 : Math.min(i % 10, 4) % 4] || "th"}`;
+      const cmp = n > 1 && me >= 0 ? `<span style="color:${diff < 0 ? TIP_COLORS.red : diff > 0 ? TIP_COLORS.green : TIP_COLORS.mute};font-weight:bold;">${diff > 0 ? "+" : ""}${diff}% vs average</span> \xB7 ${ord(me + 1)} of ${n}` : "";
+      const figures = `<div style="border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div style="font-size:15px;font-weight:bold;color:#000;white-space:nowrap;">${fmt(free)}<span style="font-size:10px;color:${TIP_COLORS.mute};"> free citizens</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};white-space:nowrap;">${cmp}</div></div>`;
       return tip({
-        minWidth: 270,
+        minWidth: 300,
         title: `Free citizens \xB7 ${cityLabel(city, cityId)}`,
-        tag: fmt(free),
-        bar: pop ? { pct: free / pop * 100, kind: "info", label: `${fmt(free)} of ${fmt(pop)}`, right: `${Math.round(free / pop * 100)}%` } : null,
-        chipLines: [rows.length ? [tnt.tooltip.legendTable(["Mine", "Workers", "Open"], rows)] : [], [rows.length ? chip({ label: "could fill", value: fmt(Math.min(free, open)), kind: Math.min(free, open) > 0 ? "good" : void 0 }) : null, incomeChip(townIncome(cityId))]],
+        topLines: tops,
+        extraBars: bars,
+        chipLines: [[rows.length ? chip({ label: "could fill", value: fmt(Math.min(free, open)), kind: Math.min(free, open) > 0 ? "good" : void 0 }) : null, incomeChip(townIncome(cityId))]],
         notes: [rows.length ? "" : "Mine places show after the mine screen was seen once."],
+        footer: figures,
         age: ageSec(city)
       });
     },
