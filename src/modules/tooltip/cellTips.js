@@ -422,7 +422,7 @@ Object.assign(tnt.tooltip, {
             const after = f.stock !== null ? f.stock + sum : null;
             // the bar and the table's total line show the incoming goods; only a delivery that does not fit the warehouse is worth a chip
             if (after !== null && f.capacity && after > f.capacity) chipLines.push([chip({ label: 'over capacity by', value: fmt(after - f.capacity), kind: 'bad' })]);
-            frames.push([inc.html]);
+            frames.unshift([inc.html]);   // Transport above Production
         }
         const safe = warehouseSafe(city);
         if (safe !== null && f.stock !== null) {

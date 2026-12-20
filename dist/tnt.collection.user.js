@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.94
+// @version      3.2.0-dev.95
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6973,7 +6973,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         // the warehouse bar text holds three numbers
         title: `${resName} \xB7 ${cityName}`,
         tag: f.stock !== null && pct2 === null ? fmt(f.stock) : "",
-        // from the top: header, Production, Transport, bars, chips, the town's own production figures, age strip. The tooltip opens above the
+        // from the top: header, Transport, Production, bars, chips, the town's own production figures, age strip. The tooltip opens above the
         // cursor, so what matters most (bars, figures) sits at the bottom, next to the number being hovered.
         topLines: [...ex.frames, top],
         extraBars: storeBar ? [storeBar] : [],
@@ -7925,7 +7925,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         const sum = inc.total[key] || 0;
         const after = f.stock !== null ? f.stock + sum : null;
         if (after !== null && f.capacity && after > f.capacity) chipLines.push([chip({ label: "over capacity by", value: fmt(after - f.capacity), kind: "bad" })]);
-        frames.push([inc.html]);
+        frames.unshift([inc.html]);
       }
       const safe = warehouseSafe(city);
       if (safe !== null && f.stock !== null) {

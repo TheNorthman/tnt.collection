@@ -188,7 +188,7 @@ tnt.tooltip = {
             minWidth: 340,   // the warehouse bar text holds three numbers
             title: `${resName} · ${cityName}`,
             tag: f.stock !== null && pct === null ? fmt(f.stock) : '',
-            // from the top: header, Production, Transport, bars, chips, the town's own production figures, age strip. The tooltip opens above the
+            // from the top: header, Transport, Production, bars, chips, the town's own production figures, age strip. The tooltip opens above the
             // cursor, so what matters most (bars, figures) sits at the bottom, next to the number being hovered.
             topLines: [...ex.frames, top],
             extraBars: storeBar ? [storeBar] : [],
