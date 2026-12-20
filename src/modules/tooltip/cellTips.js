@@ -161,7 +161,7 @@ Object.assign(tnt.tooltip, {
             { k: 'wood', label: `${ic(0)} Wood workers`, color: GREEN },
             { k: 'lux', label: `${luxIdx ? ic(luxIdx) + ' ' : ''}Luxury workers`, color: BLUE },
             { k: 'sci', label: `${icon('scientist', 'scientists')} Scientists`, color: PURPLE },
-            { k: 'pri', label: 'Priests', color: ORANGE },
+            { k: 'pri', label: `${icon('priest', 'priests')} Priests`, color: ORANGE },
             { k: 'free', label: 'Free citizens', color: YELLOW }];
         const rows = defs.filter(d => job[d.k] !== null).map(d => ({ sw: null, cells: [d.label, bold(fmt(job[d.k])), share(job[d.k])] }));
         const unsplit = unknown.length > 1 ? rest : 0;

@@ -9,6 +9,7 @@ export const TNT_ICONS = {
     population: { src: `${BASE}resources/icon_population.png`, text: 'pop' },
     citizen: { src: `${BASE}resources/icon_citizen.png`, text: 'free' },
     scientist: { src: `${BASE}resources/icon_scientist.png`, text: 'scientists' },
+    priest: { src: `${BASE}characters/templer.png`, text: 'priests', h: 18 },   // portrait from the game's temple CSS (.priests)
     research: { src: `${BASE}resources/icon_research.png`, text: 'research' },
     actionPoints: { src: `${BASE}resources/icon_actionpoints.png`, text: 'action points' },
     time: { src: `${BASE}resources/icon_time.png`, text: 'time' },

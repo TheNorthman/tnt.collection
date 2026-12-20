@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.60
+// @version      3.2.0-dev.61
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4548,6 +4548,8 @@
     population: { src: `${BASE}resources/icon_population.png`, text: "pop" },
     citizen: { src: `${BASE}resources/icon_citizen.png`, text: "free" },
     scientist: { src: `${BASE}resources/icon_scientist.png`, text: "scientists" },
+    priest: { src: `${BASE}characters/templer.png`, text: "priests", h: 18 },
+    // portrait from the game's temple CSS (.priests)
     research: { src: `${BASE}resources/icon_research.png`, text: "research" },
     actionPoints: { src: `${BASE}resources/icon_actionpoints.png`, text: "action points" },
     time: { src: `${BASE}resources/icon_time.png`, text: "time" },
@@ -7581,7 +7583,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         { k: "wood", label: `${ic(0)} Wood workers`, color: GREEN },
         { k: "lux", label: `${luxIdx ? ic(luxIdx) + " " : ""}Luxury workers`, color: BLUE },
         { k: "sci", label: `${icon("scientist", "scientists")} Scientists`, color: PURPLE },
-        { k: "pri", label: "Priests", color: ORANGE },
+        { k: "pri", label: `${icon("priest", "priests")} Priests`, color: ORANGE },
         { k: "free", label: "Free citizens", color: YELLOW }
       ];
       const rows = defs.filter((d) => job[d.k] !== null).map((d) => ({ sw: null, cells: [d.label, bold(fmt(job[d.k])), share(job[d.k])] }));
