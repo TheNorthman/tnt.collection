@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Added
-- **Max level dropdown** in config mode: per column *Highest building level* (the game's highest level, default) or *Custom* (own number).
+- **Max level dropdown** in config mode: per column *Highest building level* (the highest combined level any of your towns has, default) or *Custom* (own number).
 - **Happiness column** in City Info (Resources table): the satisfaction of each town as read from its Town Hall view (hover shows the game's mood text, "?" until that Town Hall was opened once). Option *Happiness* (`cityShowHappiness`, on by default) and a Hide column box in config mode.
 - **Specialty column** in City Info (Resources table): the icon of the building in position 10 of each town (what the town is special about); click switches to the town and opens that building. Option *Specialty* (`cityShowSpecialty`, on by default) and a Hide column box in config mode.
 - **Transports registered right after sending**: after a send from TNT's shipping dialog or the game's own transport dialog, TNT reads the Trade Fleet at once in the background, so the new shipment shows in the tooltips without opening the Merchant Fleet (same option as the background read)

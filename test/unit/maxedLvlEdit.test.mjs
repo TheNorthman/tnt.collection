@@ -73,3 +73,20 @@ test('max level mode: Highest building level = no override, Custom stays on even
   tnt.settings.setMaxMode('palaceOrColony', 'highest');
   assert.equal(tnt.settings.isMaxCustom('palaceOrColony'), false);
 });
+
+test('Highest building level = highest combined level over the stored towns; Custom keeps its own number', () => {
+  fresh();
+  tnt.data.storage.city = {
+    1: { buildings: { port: [{ level: 30 }], palace: [{ level: 5 }] } },
+    2: { buildings: { port: [{ level: 35 }, { level: 0 }], palaceColony: [{ level: 7 }] } }
+  };
+  assert.equal(tnt.settings.getMaxedLvl('port'), 35);
+  assert.equal(tnt.settings.getMaxedLvl('palaceOrColony'), 7);
+  tnt.settings.setMaxMode('port', 'custom');          // starts at the number in use
+  assert.equal(tnt.settings.getMaxedLvl('port'), 35);
+  tnt.settings.setMaxedLvl('port', 40);
+  assert.equal(tnt.settings.getMaxedLvl('port'), 40);
+  tnt.settings.setMaxMode('port', 'highest');
+  assert.equal(tnt.settings.getMaxedLvl('port'), 35);
+  tnt.data.storage.city = {};
+});

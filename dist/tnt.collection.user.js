@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.113
+// @version      3.2.0-dev.114
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -126,6 +126,7 @@
       if (!tnt.data.storage.settings) return 0;
       const maxed = tnt.data.storage.settings.maxedLvl || {};
       if (buildingType === "palaceOrColony") {
+        if (!this.isMaxCustom("palaceOrColony")) return this.highestBuildingLevel(["palace", "palaceColony"]) || Math.max(this.getMaxedLvl("palace"), this.getMaxedLvl("palaceColony"));
         const p = this.getMaxedLvl("palace");
         const c = this.getMaxedLvl("palaceColony");
         return Math.max(p, c);
@@ -134,8 +135,24 @@
         const parsed = parseInt(maxed[buildingType], 10);
         if (!isNaN(parsed) && parsed >= 0) return parsed;
       }
+      if (!this.isMaxCustom(buildingType)) {
+        const seen = this.highestBuildingLevel([buildingType]);
+        if (seen > 0) return seen;
+      }
       const def = TNT_BUILDING_DEFINITIONS.find((b) => b.key === buildingType);
       return def && def.maxedLvl ? def.maxedLvl : 0;
+    },
+    // Highest combined level (sum over the listed building types in one town) over all stored towns; 0 when none has it.
+    highestBuildingLevel(types) {
+      let best = 0;
+      for (const c of Object.values(tnt.data.storage.city || {})) {
+        const b = c && c.buildings;
+        if (!b) continue;
+        let sum = 0;
+        for (const t of types) for (const x of Array.isArray(b[t]) ? b[t] : []) sum += parseInt(x.level, 10) || 0;
+        if (sum > best) best = sum;
+      }
+      return best;
     },
     // Red-background limit per resource (wood, wine, marble, crystal, sulfur): the cell turns red below this amount.
     defaultMinLimit(res) {
@@ -154,7 +171,7 @@
       else limits[res] = parsed;
       tnt.core.storage.save();
     },
-    // Config mode shows "Highest building level" (the game's highest level, no override) or "Custom" (own number) per column.
+    // Config mode shows "Highest building level" (highest combined level of any town, no override) or "Custom" (own number) per column.
     // Custom is on while an override is stored, or while the user picked it (flag in maxedMode, so a custom value equal to the
     // default, which is stored as no override, still shows as Custom).
     isMaxCustom(buildingType) {
@@ -168,8 +185,11 @@
       const keys = buildingType === "palaceOrColony" ? ["palace", "palaceColony"] : [buildingType];
       st.maxedMode = st.maxedMode || {};
       if (mode === "custom") {
+        const now = this.getMaxedLvl(buildingType);
+        st.maxedLvl = st.maxedLvl || {};
         keys.forEach((k) => {
           st.maxedMode[k] = "custom";
+          if (now > 0 && st.maxedLvl[k] === void 0) st.maxedLvl[k] = now;
         });
         tnt.core.storage.save();
         return;
@@ -4766,7 +4786,7 @@
         const v = o.maxOf(b);
         if (typeof o.maxCustom === "function") {
           const custom = o.maxCustom(b);
-          const sel = `<select class="tnt_cfg_select" data-limit-mode="${esc(b)}" title="Highest building level = the game's highest level for this building${v ? " (" + v + ")" : ""}. Custom = your own number."><option value="highest"${custom ? "" : " selected"}>Highest building level</option><option value="custom"${custom ? " selected" : ""}>Custom</option></select>`;
+          const sel = `<select class="tnt_cfg_select" data-limit-mode="${esc(b)}" title="Highest building level = the highest combined level any of your towns has${v ? " (now " + v + ")" : ""}. Custom = your own number."><option value="highest"${custom ? "" : " selected"}>Highest building level</option><option value="custom"${custom ? " selected" : ""}>Custom</option></select>`;
           return custom ? sel + textInput(`data-limit-building="${esc(b)}"`, v || "", "Max level for the combined number shown in this column") : sel;
         }
         return textInput(`data-limit-building="${esc(b)}"`, v || "", "Max level for the combined number shown in this column (empty = default)");

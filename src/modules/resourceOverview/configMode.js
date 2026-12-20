@@ -51,7 +51,7 @@ function optionLines(tableId, o) {
             const v = o.maxOf(b);
             if (typeof o.maxCustom === 'function') {
                 const custom = o.maxCustom(b);
-                const sel = `<select class="tnt_cfg_select" data-limit-mode="${esc(b)}" title="Highest building level = the game's highest level for this building${v ? ' (' + v + ')' : ''}. Custom = your own number."><option value="highest"${custom ? '' : ' selected'}>Highest building level</option><option value="custom"${custom ? ' selected' : ''}>Custom</option></select>`;
+                const sel = `<select class="tnt_cfg_select" data-limit-mode="${esc(b)}" title="Highest building level = the highest combined level any of your towns has${v ? ' (now ' + v + ')' : ''}. Custom = your own number."><option value="highest"${custom ? '' : ' selected'}>Highest building level</option><option value="custom"${custom ? ' selected' : ''}>Custom</option></select>`;
                 return custom ? sel + textInput(`data-limit-building="${esc(b)}"`, v || '', 'Max level for the combined number shown in this column') : sel;
             }
             return textInput(`data-limit-building="${esc(b)}"`, v || '', 'Max level for the combined number shown in this column (empty = default)');

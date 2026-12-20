@@ -41,6 +41,7 @@ tnt.settings = {
             const maxed = tnt.data.storage.settings.maxedLvl || {};
             if (buildingType === 'palaceOrColony') {
                 // derived from the two real buildings (an old stored palaceOrColony value is ignored)
+                if (!this.isMaxCustom('palaceOrColony')) return this.highestBuildingLevel(['palace', 'palaceColony']) || Math.max(this.getMaxedLvl('palace'), this.getMaxedLvl('palaceColony'));
                 const p = this.getMaxedLvl('palace');
                 const c = this.getMaxedLvl('palaceColony');
                 return Math.max(p, c);
@@ -51,8 +52,27 @@ tnt.settings = {
                 if (!isNaN(parsed) && parsed >= 0) return parsed;
             }
 
+            // No own number: "Highest building level" = the highest combined level any of the towns has reached (what a town of this
+            // account can be brought to); the game's own highest level only while no town has been seen with the building.
+            if (!this.isMaxCustom(buildingType)) {
+                const seen = this.highestBuildingLevel([buildingType]);
+                if (seen > 0) return seen;
+            }
             const def = TNT_BUILDING_DEFINITIONS.find(b => b.key === buildingType);
             return def && def.maxedLvl ? def.maxedLvl : 0;
+        },
+
+        // Highest combined level (sum over the listed building types in one town) over all stored towns; 0 when none has it.
+        highestBuildingLevel(types) {
+            let best = 0;
+            for (const c of Object.values(tnt.data.storage.city || {})) {
+                const b = c && c.buildings;
+                if (!b) continue;
+                let sum = 0;
+                for (const t of types) for (const x of (Array.isArray(b[t]) ? b[t] : [])) sum += parseInt(x.level, 10) || 0;
+                if (sum > best) best = sum;
+            }
+            return best;
         },
 
         // Red-background limit per resource (wood, wine, marble, crystal, sulfur): the cell turns red below this amount.
@@ -75,7 +95,7 @@ tnt.settings = {
             tnt.core.storage.save();
         },
 
-        // Config mode shows "Highest building level" (the game's highest level, no override) or "Custom" (own number) per column.
+        // Config mode shows "Highest building level" (highest combined level of any town, no override) or "Custom" (own number) per column.
         // Custom is on while an override is stored, or while the user picked it (flag in maxedMode, so a custom value equal to the
         // default, which is stored as no override, still shows as Custom).
         isMaxCustom(buildingType) {
@@ -88,7 +108,14 @@ tnt.settings = {
             const st = tnt.data.storage.settings;
             const keys = buildingType === 'palaceOrColony' ? ['palace', 'palaceColony'] : [buildingType];
             st.maxedMode = st.maxedMode || {};
-            if (mode === 'custom') { keys.forEach(k => { st.maxedMode[k] = 'custom'; }); tnt.core.storage.save(); return; }
+            if (mode === 'custom') {
+                // start from the number the column uses now, stored even when it equals the game's own level
+                const now = this.getMaxedLvl(buildingType);
+                st.maxedLvl = st.maxedLvl || {};
+                keys.forEach(k => { st.maxedMode[k] = 'custom'; if (now > 0 && st.maxedLvl[k] === undefined) st.maxedLvl[k] = now; });
+                tnt.core.storage.save();
+                return;
+            }
             keys.forEach(k => { delete st.maxedMode[k]; });
             this.resetMaxedLvl(buildingType);   // saves
         },
