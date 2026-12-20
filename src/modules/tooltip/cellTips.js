@@ -195,7 +195,8 @@ Object.assign(tnt.tooltip, {
     workshopHtml() {
         const w = tnt.data.storage.workshop;
         const codes = [...new Set([...Object.keys(w?.damage || {}), ...Object.keys(w?.armor || {})])];
-        if (!codes.length) return frame('Upgrades', `<div style="font-size:11px;color:#6b5d3c;">not seen yet: open the Workshop once</div>`);
+        const cargo = Object.entries(w?.cargo || {}).sort((x, y) => x[1] - y[1]);
+        if (!codes.length && !cargo.length) return frame('Upgrades', `<div style="font-size:11px;color:#6b5d3c;">not seen yet: open the Workshop once</div>`);
         const all = [...TNT_ARMY_UNITS, ...TNT_FLEET_UNITS];
         const lv = (v) => (v === undefined ? '' : `<b>+${v}</b>`);
         const group = (label, kind) => {
@@ -206,7 +207,9 @@ Object.assign(tnt.tooltip, {
                 + list.map(({ c, u }) => `<tr><td style="padding:0 10px 0 0;white-space:nowrap;">${u.sprite ? spriteIcon(u, 18) : ''}${u.name}</td><td style="text-align:right;padding-left:12px;white-space:nowrap;">${lv(w.damage?.[c])}</td><td style="text-align:right;padding-left:12px;white-space:nowrap;">${lv(w.armor?.[c])}</td></tr>`).join('');
         };
         const th = (t) => `<td style="text-align:right;padding-left:12px;font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:#6b5d3c;">${t}</td>`;
-        const rows = `<tr><td></td>${th('Damage')}${th('Armour')}</tr>` + group('Units', 'army') + group('Ships', 'fleet');
+        const rows = `<tr><td></td>${th('Damage')}${th('Armour')}</tr>` + group('Units', 'army') + group('Ships', 'fleet')
+            + (cargo.length ? `<tr><td colspan="3" style="padding:3px 0 1px 8px;font-size:10px;font-weight:bold;letter-spacing:.5px;text-transform:uppercase;color:#6b5d3c;">Transport ships</td></tr>`
+                + cargo.map(([c, v]) => `<tr><td style="padding:0 10px 0 8px;white-space:nowrap;">${v < 1000 ? 'Merchant ship' : 'Freighter'}</td><td colspan="2" style="text-align:right;white-space:nowrap;padding-left:12px;"><span style="color:#6b5d3c;">cargo space</span> <b>+${fmt(v)}</b></td></tr>`).join('') : '');
         return frame('Upgrades (account-wide)', `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`);
     },
 

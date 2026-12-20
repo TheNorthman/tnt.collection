@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.17
+// @version      3.3.0-dev.18
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3424,12 +3424,13 @@
     if (typeof html !== "string" || !html.includes("StartWorkshopUpgrade")) return null;
     const out = { damage: {}, armor: {} };
     for (const box of html.split('class="highlightbox').slice(1)) {
-      const link = /(unitId|shipId)=(\d+)&(?:amp;)?upgradeType=(offensive|defensive)/.exec(box);
-      const lvl = /(?:Damage|Armour|Armor)[\s\S]{0,60}?\+\s*(\d+)/.exec(box.replace(/<[^>]*>/g, " "));
+      const link = /(unitId|shipId)=(\d+)&(?:amp;)?upgradeType=(offensive|defensive|cargo)/.exec(box);
+      const lvl = /(?:Damage|Armour|Armor|Cargo space)[\s\S]{0,60}?\+\s*(\d+)/.exec(box.replace(/<[^>]*>/g, " "));
       if (!link || !lvl) continue;
-      out[link[3] === "offensive" ? "damage" : "armor"]["s" + link[2]] = parseInt(lvl[1], 10);
+      if (link[3] === "cargo") (out.cargo || (out.cargo = {}))["s" + link[2]] = parseInt(lvl[1], 10);
+      else out[link[3] === "offensive" ? "damage" : "armor"]["s" + link[2]] = parseInt(lvl[1], 10);
     }
-    return Object.keys(out.damage).length || Object.keys(out.armor).length ? out : null;
+    return Object.keys(out.damage).length || Object.keys(out.armor).length || out.cargo ? out : null;
   }
 
   // src/shared/incoming.js
@@ -3584,6 +3585,7 @@
       const st = (_a = tnt.data.storage).workshop || (_a.workshop = { damage: {}, armor: {} });
       Object.assign(st.damage, w.damage);
       Object.assign(st.armor, w.armor);
+      if (w.cargo) Object.assign(st.cargo || (st.cargo = {}), w.cargo);
       st.seenAt = Date.now();
       tnt.core.storage.save();
       tnt.dataCollector.show();
@@ -7934,7 +7936,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     workshopHtml() {
       const w = tnt.data.storage.workshop;
       const codes = [.../* @__PURE__ */ new Set([...Object.keys(w?.damage || {}), ...Object.keys(w?.armor || {})])];
-      if (!codes.length) return frame("Upgrades", `<div style="font-size:11px;color:#6b5d3c;">not seen yet: open the Workshop once</div>`);
+      const cargo = Object.entries(w?.cargo || {}).sort((x, y) => x[1] - y[1]);
+      if (!codes.length && !cargo.length) return frame("Upgrades", `<div style="font-size:11px;color:#6b5d3c;">not seen yet: open the Workshop once</div>`);
       const all = [...TNT_ARMY_UNITS, ...TNT_FLEET_UNITS];
       const lv = (v) => v === void 0 ? "" : `<b>+${v}</b>`;
       const group = (label, kind) => {
@@ -7943,7 +7946,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         return `<tr><td colspan="3" style="padding:3px 0 1px;font-size:10px;font-weight:bold;letter-spacing:.5px;text-transform:uppercase;color:#6b5d3c;border-top:1px solid rgba(120,90,30,.5);">${label}</td></tr>` + list.map(({ c, u }) => `<tr><td style="padding:0 10px 0 0;white-space:nowrap;">${u.sprite ? spriteIcon(u, 18) : ""}${u.name}</td><td style="text-align:right;padding-left:12px;white-space:nowrap;">${lv(w.damage?.[c])}</td><td style="text-align:right;padding-left:12px;white-space:nowrap;">${lv(w.armor?.[c])}</td></tr>`).join("");
       };
       const th = (t) => `<td style="text-align:right;padding-left:12px;font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:#6b5d3c;">${t}</td>`;
-      const rows = `<tr><td></td>${th("Damage")}${th("Armour")}</tr>` + group("Units", "army") + group("Ships", "fleet");
+      const rows = `<tr><td></td>${th("Damage")}${th("Armour")}</tr>` + group("Units", "army") + group("Ships", "fleet") + (cargo.length ? `<tr><td colspan="3" style="padding:3px 0 1px 8px;font-size:10px;font-weight:bold;letter-spacing:.5px;text-transform:uppercase;color:#6b5d3c;">Transport ships</td></tr>` + cargo.map(([c, v]) => `<tr><td style="padding:0 10px 0 8px;white-space:nowrap;">${v < 1e3 ? "Merchant ship" : "Freighter"}</td><td colspan="2" style="text-align:right;white-space:nowrap;padding-left:12px;"><span style="color:#6b5d3c;">cargo space</span> <b>+${fmt(v)}</b></td></tr>`).join("") : "");
       return frame("Upgrades (account-wide)", `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`);
     },
     // Transport frame alone (goods on their way to the town), used by the Town Hall and Palace building tooltips; '' when nothing is coming.
