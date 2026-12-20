@@ -143,25 +143,36 @@ Object.assign(tnt.tooltip, {
         const pop = Math.round(Number(city.population));
         const free = Number.isFinite(Number(city.citizens)) ? Math.floor(Number(city.citizens)) : 0;
         const { isl, wood, lux } = mineWorkers(cityId);
-        const ww = wood ? wood.workers : 0, lw = lux ? lux.workers : 0;
         const th = city.townHall, num = (v) => (Number.isFinite(v) && v !== null ? v : null);
-        const sci = num(th?.scientists), pri = num(th?.priests);   // from the town's Town Hall view; null until it was opened once
-        const other = Math.max(0, pop - ww - lw - free - (sci || 0) - (pri || 0));
+        // Every job comes from the town's Town Hall view when it was opened (that split adds up to the population); the mine
+        // screens are the fallback for the two mine jobs. null = not known yet.
+        const job = {
+            wood: num(th?.woodWorkers) ?? (wood ? wood.workers : null),
+            lux: num(th?.specialWorkers) ?? (lux ? lux.workers : null),
+            sci: num(th?.scientists), pri: num(th?.priests), free
+        };
+        const unknown = Object.keys(job).filter(k => job[k] === null);
+        const known = Object.values(job).reduce((a, v) => a + (v || 0), 0);
+        const rest = Math.max(0, pop - known);
+        if (unknown.length === 1) job[unknown[0]] = rest;   // one missing job: the remainder is exactly that job
         const share = (n) => `${pop ? Math.round(n / pop * 100) : 0}%`;
         const luxIdx = isl && isl.tradegoodType >= 1 && isl.tradegoodType <= 4 ? isl.tradegoodType : null;
-        const rows = [
-            { sw: null, cells: [`${ic(0)} mine`, bold(fmt(ww)), share(ww)] },
-            ...(luxIdx ? [{ sw: null, cells: [`${ic(luxIdx)} mine`, bold(fmt(lw)), share(lw)] }] : []),
-            { sw: null, cells: ['Free citizens', bold(fmt(free)), share(free)] },
-            ...(sci !== null ? [{ sw: null, cells: [`${icon('scientist', 'scientists')} Scientists`, bold(fmt(sci)), share(sci)] }] : []),
-            ...(pri !== null ? [{ sw: null, cells: ['Priests', bold(fmt(pri)), share(pri)] }] : []),
-            ...(sci === null || other > 0 ? [{ sw: null, cells: [sci === null ? 'Scientists, priests, other' : 'Other', bold(fmt(other)), share(other)] }] : [])];
-        const segs = [{ n: ww, color: GREEN, title: `wood mine ${fmt(ww)}` }, { n: lw, color: BLUE, title: `luxury mine ${fmt(lw)}` }, { n: free, color: YELLOW, title: `free ${fmt(free)}` }, { n: sci || 0, color: PURPLE, title: `scientists ${fmt(sci || 0)}` }, { n: pri || 0, color: ORANGE, title: `priests ${fmt(pri || 0)}` }, { n: other, color: GREY, title: `other ${fmt(other)}` }];
+        const defs = [
+            { k: 'wood', label: `${ic(0)} Wood workers`, color: GREEN },
+            { k: 'lux', label: `${luxIdx ? ic(luxIdx) + ' ' : ''}Luxury workers`, color: BLUE },
+            { k: 'sci', label: `${icon('scientist', 'scientists')} Scientists`, color: PURPLE },
+            { k: 'pri', label: 'Priests', color: ORANGE },
+            { k: 'free', label: 'Free citizens', color: YELLOW }];
+        const rows = defs.filter(d => job[d.k] !== null).map(d => ({ sw: null, cells: [d.label, bold(fmt(job[d.k])), share(job[d.k])] }));
+        const unsplit = unknown.length > 1 ? rest : 0;
+        if (unsplit > 0 || unknown.length > 1) rows.push({ sw: null, cells: [`Not split yet (${unknown.map(k => defs.find(d => d.k === k).label.replace(/^<[^>]*> ?/, '').toLowerCase()).join(', ')})`, bold(fmt(unsplit)), share(unsplit)] });
+        const segs = [...defs.map(d => ({ n: job[d.k] || 0, color: d.color, title: `${d.label.replace(/<[^>]*>/g, '').trim()} ${fmt(job[d.k] || 0)}` })), { n: unsplit, color: GREY, title: `not split yet ${fmt(unsplit)}` }];
+        const workers = (job.wood || 0) + (job.lux || 0);
         return tip({
             minWidth: 270, title: `Population · ${cityLabel(city, cityId)}`, tag: fmt(pop),
-            extraBars: [segBar({ segs, label: `${fmt(ww + lw)} mines · ${fmt(free)} free · ${fmt((sci || 0) + (pri || 0) + other)} ${sci === null ? 'rest' : 'sci/priests/other'}` })],
+            extraBars: [segBar({ segs, label: `${fmt(workers)} workers · ${fmt((job.sci || 0) + (job.pri || 0))} sci/priests · ${fmt(free)} free${unsplit ? ` · ${fmt(unsplit)} ?` : ''}` })],
             chipLines: [[tnt.tooltip.legendTable(['', 'Citizens', 'Share'], rows)], [incomeChip(townIncome(cityId))]],
-            notes: [!wood && !lux ? 'Mine workers show after the mine screen was seen once.' : (sci === null ? 'Scientists and priests show after this town\'s Town Hall was opened once; until then they sit in the last row.' : (other > 0 ? 'Other: inhabitants not counted as mine workers, free citizens, scientists or priests (old mine data or rounding).' : ''))].filter(Boolean),
+            notes: [unknown.length > 1 ? 'Open this town\'s Town Hall (and its mine screens) once to split the grey part.' : ''].filter(Boolean),
             age: ageSec(city)
         });
     },

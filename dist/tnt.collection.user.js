@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.59
+// @version      3.2.0-dev.60
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1837,6 +1837,7 @@
       bonus: { base: g("SatisfactionOverviewBaseBoniBaseBonusValue"), research: g("SatisfactionOverviewBaseBoniResearchBonusValue"), capital: g("SatisfactionOverviewBaseBoniCapitalBonusValue"), government: g("SatisfactionOverviewBaseBoniGovernmentBonusValue"), tavern: g("SatisfactionOverviewWineBoniTavernBonusValue"), wine: g("SatisfactionOverviewWineBoniServeBonusValue"), museum: g("SatisfactionOverviewCultureBoniMuseumBonusValue"), treaties: g("SatisfactionOverviewCultureBoniTreatyBonusValue") }
     };
     if (out.scientists === null) out.scientists = htmlNumber(html, /(id|name)="[^"]*cientists[^"]*"/);
+    if (out.priests === null) out.priests = htmlNumber(html, /(id|name)="[^"]*riests[^"]*"/);
     if (out.scientists === null && t.js_TownHallPopulationGraphScientists !== void 0) out.scientistsRaw = JSON.stringify(t.js_TownHallPopulationGraphScientists).slice(0, 120);
     if (out.netGold === null && out.housing === null) return null;
     const label = t.js_TownHallHappinessLargeText;
@@ -7562,28 +7563,39 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const pop = Math.round(Number(city.population));
       const free = Number.isFinite(Number(city.citizens)) ? Math.floor(Number(city.citizens)) : 0;
       const { isl, wood, lux } = mineWorkers(cityId);
-      const ww = wood ? wood.workers : 0, lw = lux ? lux.workers : 0;
       const th = city.townHall, num6 = (v) => Number.isFinite(v) && v !== null ? v : null;
-      const sci = num6(th?.scientists), pri = num6(th?.priests);
-      const other = Math.max(0, pop - ww - lw - free - (sci || 0) - (pri || 0));
+      const job = {
+        wood: num6(th?.woodWorkers) ?? (wood ? wood.workers : null),
+        lux: num6(th?.specialWorkers) ?? (lux ? lux.workers : null),
+        sci: num6(th?.scientists),
+        pri: num6(th?.priests),
+        free
+      };
+      const unknown = Object.keys(job).filter((k) => job[k] === null);
+      const known = Object.values(job).reduce((a, v) => a + (v || 0), 0);
+      const rest = Math.max(0, pop - known);
+      if (unknown.length === 1) job[unknown[0]] = rest;
       const share = (n) => `${pop ? Math.round(n / pop * 100) : 0}%`;
       const luxIdx = isl && isl.tradegoodType >= 1 && isl.tradegoodType <= 4 ? isl.tradegoodType : null;
-      const rows = [
-        { sw: null, cells: [`${ic(0)} mine`, bold(fmt(ww)), share(ww)] },
-        ...luxIdx ? [{ sw: null, cells: [`${ic(luxIdx)} mine`, bold(fmt(lw)), share(lw)] }] : [],
-        { sw: null, cells: ["Free citizens", bold(fmt(free)), share(free)] },
-        ...sci !== null ? [{ sw: null, cells: [`${icon("scientist", "scientists")} Scientists`, bold(fmt(sci)), share(sci)] }] : [],
-        ...pri !== null ? [{ sw: null, cells: ["Priests", bold(fmt(pri)), share(pri)] }] : [],
-        ...sci === null || other > 0 ? [{ sw: null, cells: [sci === null ? "Scientists, priests, other" : "Other", bold(fmt(other)), share(other)] }] : []
+      const defs = [
+        { k: "wood", label: `${ic(0)} Wood workers`, color: GREEN },
+        { k: "lux", label: `${luxIdx ? ic(luxIdx) + " " : ""}Luxury workers`, color: BLUE },
+        { k: "sci", label: `${icon("scientist", "scientists")} Scientists`, color: PURPLE },
+        { k: "pri", label: "Priests", color: ORANGE },
+        { k: "free", label: "Free citizens", color: YELLOW }
       ];
-      const segs = [{ n: ww, color: GREEN, title: `wood mine ${fmt(ww)}` }, { n: lw, color: BLUE, title: `luxury mine ${fmt(lw)}` }, { n: free, color: YELLOW, title: `free ${fmt(free)}` }, { n: sci || 0, color: PURPLE, title: `scientists ${fmt(sci || 0)}` }, { n: pri || 0, color: ORANGE, title: `priests ${fmt(pri || 0)}` }, { n: other, color: GREY, title: `other ${fmt(other)}` }];
+      const rows = defs.filter((d) => job[d.k] !== null).map((d) => ({ sw: null, cells: [d.label, bold(fmt(job[d.k])), share(job[d.k])] }));
+      const unsplit = unknown.length > 1 ? rest : 0;
+      if (unsplit > 0 || unknown.length > 1) rows.push({ sw: null, cells: [`Not split yet (${unknown.map((k) => defs.find((d) => d.k === k).label.replace(/^<[^>]*> ?/, "").toLowerCase()).join(", ")})`, bold(fmt(unsplit)), share(unsplit)] });
+      const segs = [...defs.map((d) => ({ n: job[d.k] || 0, color: d.color, title: `${d.label.replace(/<[^>]*>/g, "").trim()} ${fmt(job[d.k] || 0)}` })), { n: unsplit, color: GREY, title: `not split yet ${fmt(unsplit)}` }];
+      const workers = (job.wood || 0) + (job.lux || 0);
       return tip({
         minWidth: 270,
         title: `Population \xB7 ${cityLabel(city, cityId)}`,
         tag: fmt(pop),
-        extraBars: [segBar({ segs, label: `${fmt(ww + lw)} mines \xB7 ${fmt(free)} free \xB7 ${fmt((sci || 0) + (pri || 0) + other)} ${sci === null ? "rest" : "sci/priests/other"}` })],
+        extraBars: [segBar({ segs, label: `${fmt(workers)} workers \xB7 ${fmt((job.sci || 0) + (job.pri || 0))} sci/priests \xB7 ${fmt(free)} free${unsplit ? ` \xB7 ${fmt(unsplit)} ?` : ""}` })],
         chipLines: [[tnt.tooltip.legendTable(["", "Citizens", "Share"], rows)], [incomeChip(townIncome(cityId))]],
-        notes: [!wood && !lux ? "Mine workers show after the mine screen was seen once." : sci === null ? "Scientists and priests show after this town's Town Hall was opened once; until then they sit in the last row." : other > 0 ? "Other: inhabitants not counted as mine workers, free citizens, scientists or priests (old mine data or rounding)." : ""].filter(Boolean),
+        notes: [unknown.length > 1 ? "Open this town's Town Hall (and its mine screens) once to split the grey part." : ""].filter(Boolean),
         age: ageSec(city)
       });
     },

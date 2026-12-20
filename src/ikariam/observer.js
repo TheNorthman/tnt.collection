@@ -77,6 +77,7 @@ export function parseTownHall(t, html) {
         bonus: { base: g('SatisfactionOverviewBaseBoniBaseBonusValue'), research: g('SatisfactionOverviewBaseBoniResearchBonusValue'), capital: g('SatisfactionOverviewBaseBoniCapitalBonusValue'), government: g('SatisfactionOverviewBaseBoniGovernmentBonusValue'), tavern: g('SatisfactionOverviewWineBoniTavernBonusValue'), wine: g('SatisfactionOverviewWineBoniServeBonusValue'), museum: g('SatisfactionOverviewCultureBoniMuseumBonusValue'), treaties: g('SatisfactionOverviewCultureBoniTreatyBonusValue') }
     };
     if (out.scientists === null) out.scientists = htmlNumber(html, /(id|name)="[^"]*cientists[^"]*"/);
+    if (out.priests === null) out.priests = htmlNumber(html, /(id|name)="[^"]*riests[^"]*"/);
     if (out.scientists === null && t.js_TownHallPopulationGraphScientists !== undefined) out.scientistsRaw = JSON.stringify(t.js_TownHallPopulationGraphScientists).slice(0, 120);
     if (out.netGold === null && out.housing === null) return null;
     const label = t.js_TownHallHappinessLargeText; out.mood = label ? String(typeof label === 'object' ? label.text : label).trim() : null;
