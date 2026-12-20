@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.86
+// @version      3.2.0-dev.88
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7917,14 +7917,13 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           const short = Math.ceil(-w.net * 24 - w.stock);
           if (short > 0) chipLines.push([chip({ label: "short for 24h", value: fmt(short), kind: "bad" })]);
         }
-      } else if (!f.produced && f.perHour !== null) {
-        const prod = ownCities2().map(({ c }) => ({ c, f: resourceFacts(c, key) })).filter((x) => x.f.produced).sort((a, b) => (b.f.stock || 0) - (a.f.stock || 0));
-        if (prod.length && optOn("tooltipShowProduction")) {
-          const rowsP = prod.map((x) => ({ sw: null, cells: [cityLabel(x.c), bold(fmt(x.f.stock ?? 0)), bold(`+${fmt(x.f.perHour)}`)] }));
-          rowsP.push({ sw: null, total: true, cells: [bold("Total"), bold(fmt(prod.reduce((a, x) => a + (x.f.stock || 0), 0))), bold(`+${fmt(prod.reduce((a, x) => a + (x.f.perHour || 0), 0))}`)] });
-          const tableP = tnt.tooltip.legendTable(["Produced in", "Stock", "/h"], rowsP);
-          chipLines.push([frame("Production", tableP)]);
-        }
+      }
+      const prod = ownCities2().map(({ c }) => ({ c, f: resourceFacts(c, key) })).filter((x) => x.f.produced).sort((a, b) => (b.f.stock || 0) - (a.f.stock || 0));
+      if (prod.length && optOn("tooltipShowProduction")) {
+        const rowsP = prod.map((x) => ({ sw: null, cells: [cityLabel(x.c), bold(fmt(x.f.stock ?? 0)), bold(`+${fmt(x.f.perHour)}`)] }));
+        rowsP.push({ sw: null, total: true, cells: [bold("Total"), bold(fmt(prod.reduce((a, x) => a + (x.f.stock || 0), 0))), bold(`+${fmt(prod.reduce((a, x) => a + (x.f.perHour || 0), 0))}`)] });
+        const tableP = tnt.tooltip.legendTable(["Produced in", "Stock", "/h"], rowsP);
+        chipLines.push([frame("Production", tableP)]);
       }
       return { lowerBars, chipLines };
     },

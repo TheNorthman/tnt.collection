@@ -427,14 +427,14 @@ Object.assign(tnt.tooltip, {
                 const short = Math.ceil(-w.net * 24 - w.stock);
                 if (short > 0) chipLines.push([chip({ label: 'short for 24h', value: fmt(short), kind: 'bad' })]);
             }
-        } else if (!f.produced && f.perHour !== null) {
-            const prod = ownCities().map(({ c }) => ({ c, f: resourceFacts(c, key) })).filter(x => x.f.produced).sort((a, b) => (b.f.stock || 0) - (a.f.stock || 0));
-            if (prod.length && optOn('tooltipShowProduction')) {
-                const rowsP = prod.map(x => ({ sw: null, cells: [cityLabel(x.c), bold(fmt(x.f.stock ?? 0)), bold(`+${fmt(x.f.perHour)}`)] }));
-                rowsP.push({ sw: null, total: true, cells: [bold('Total'), bold(fmt(prod.reduce((a, x) => a + (x.f.stock || 0), 0))), bold(`+${fmt(prod.reduce((a, x) => a + (x.f.perHour || 0), 0))}`)] });
-                const tableP = tnt.tooltip.legendTable(['Produced in', 'Stock', '/h'], rowsP);
-                chipLines.push([frame('Production', tableP)]);
-            }
+        }
+        // every town that produces this resource, also when this town does (option Show Production)
+        const prod = ownCities().map(({ c }) => ({ c, f: resourceFacts(c, key) })).filter(x => x.f.produced).sort((a, b) => (b.f.stock || 0) - (a.f.stock || 0));
+        if (prod.length && optOn('tooltipShowProduction')) {
+            const rowsP = prod.map(x => ({ sw: null, cells: [cityLabel(x.c), bold(fmt(x.f.stock ?? 0)), bold(`+${fmt(x.f.perHour)}`)] }));
+            rowsP.push({ sw: null, total: true, cells: [bold('Total'), bold(fmt(prod.reduce((a, x) => a + (x.f.stock || 0), 0))), bold(`+${fmt(prod.reduce((a, x) => a + (x.f.perHour || 0), 0))}`)] });
+            const tableP = tnt.tooltip.legendTable(['Produced in', 'Stock', '/h'], rowsP);
+            chipLines.push([frame('Production', tableP)]);
         }
         return { lowerBars, chipLines };
     },

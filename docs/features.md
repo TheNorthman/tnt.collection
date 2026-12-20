@@ -141,3 +141,4 @@ The **Tables** section of the Options (formerly "Military tables") has one optio
 - Resource tooltip: the old Known/now bar is merged into the warehouse bar (green = last known, orange = made since, red = used since, brown = incoming; dev.81).
 - Options City > Tooltips: "Show Transports" and "Show Production" (settings tooltipShowTransports / tooltipShowProduction, both default on) hide the framed Transport list (town and resource tooltips) and the framed Production list (resource tooltip) to save space (dev.83).
 - The TNT options dialog remembers which boxes are folded (setting optionsSections, per box title, stored when a header is clicked; dev.84).
+- The Production frame of the resource tooltip is shown for every resource and town, also when that town produces the resource itself (dev.87).
