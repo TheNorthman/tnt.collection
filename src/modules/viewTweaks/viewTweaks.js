@@ -7,7 +7,7 @@
 // Presentation DOM is allowed here (rule 7.x); game state is read through tnt.ikariam.get only.
 import { parseWorkshop } from '../../shared/workshop.js';
 import { parseShrine } from '../../shared/shrine.js';
-import { parseBuildingText } from '../../shared/buildingFacts.js';
+import { parseBuildingText, parseOffers } from '../../shared/buildingFacts.js';
 import { toMovements, incomingTo, learnRoutes, MOVEMENTS_VERSION } from '../../shared/incoming.js';
 import { parseResearchFlags } from '../../shared/unitAvailability.js';
 import { tnt } from '../../core/tnt.js';
@@ -108,20 +108,22 @@ function readWorkshop() {
             }
 }
 
-const PROBE_VIEWS = ['tradingPost', 'branchOffice', 'temple', 'blackMarket', 'embassy'];
+const PROBE_VIEWS = ['tradingPost', 'branchOffice', 'branchOfficeOwnOffers', 'temple', 'blackMarket', 'embassy'];
 export function applyViewTweaks(view) {
     debug(`view tweaks for ${view}`, 3);
     tnt.debug?.report?.('views: last view tweaks', { view, at: new Date().toTimeString().slice(0, 8) });
     // dev report only: what the views of the Specialty buildings look like (their tooltips are built from this), see PROBE_VIEWS
-    if (['temple', 'blackMarket', 'branchOffice', 'embassy'].includes(view)) setTimeout(() => {   // figures for the Specialty tooltips
+    if (['temple', 'blackMarket', 'branchOffice', 'embassy', 'branchOfficeOwnOffers'].includes(view)) setTimeout(() => {   // figures for the Specialty tooltips
         try {
-            const f = parseBuildingText(view, document.body?.innerText);
+            const own = view === 'branchOfficeOwnOffers';   // the Trading Post's Own Offers tab belongs to the same building
+            const f = own ? parseOffers(document, document.body?.innerText) : parseBuildingText(view, document.body?.innerText);
+            if (own) view = 'branchOffice';
             const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
             const city = id && tnt.data.storage.city?.[id];
             if (!f || !city) return;
             const vf = (city.viewFacts ||= {});
-            if (JSON.stringify({ ...vf[view], seenAt: 0 }) === JSON.stringify({ ...f, seenAt: 0 })) return;
-            vf[view] = { ...f, seenAt: Date.now() };
+            if (JSON.stringify({ ...vf[view], seenAt: 0 }) === JSON.stringify({ ...vf[view], ...f, seenAt: 0 })) return;
+            vf[view] = { ...vf[view], ...f, seenAt: Date.now() };
             tnt.core.storage.save();
             tnt.dataCollector.show();
         } catch (e) { debug(`building view read failed: ${e.message}`, 1); }

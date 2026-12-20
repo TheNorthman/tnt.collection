@@ -208,7 +208,28 @@ Object.assign(tnt.tooltip, {
         const pctBar = (pct, label, kind) => bar({ pct: Math.max(0, Math.min(100, pct)), kind, label, right: `${pct}%` });
         if (key === 'temple') return frame('Faith', (Number.isFinite(f.islandFaith) ? pctBar(f.islandFaith, 'Island faith', f.islandFaith >= 90 ? 'ok' : f.islandFaith >= 50 ? 'warn' : 'bad') : '') + (Number.isFinite(f.conversion) ? pctBar(f.conversion, 'Population converted', f.conversion >= 90 ? 'ok' : f.conversion >= 50 ? 'warn' : 'bad') : '') + (Number.isFinite(f.barometer) ? tbl(row('Faith barometer', f.barometer)) : ''));
         if (key === 'blackMarket') return frame('Black Market', (Number.isFinite(f.offerSlots) ? bar({ pct: f.offerSlots ? f.offers / f.offerSlots * 100 : 0, kind: 'info', label: 'Offers in use', right: `${f.offers} / ${f.offerSlots}` }) : '') + (Number.isFinite(f.tax) ? tbl(row('Tax on sales', `${f.tax}%`)) : ''));
-        if (key === 'branchOffice') return frame('Trading Post', tbl(Number.isFinite(f.storage) ? row('Storage capacity', fmt(f.storage)) : ''));
+        if (key === 'branchOffice') {
+            const own = Array.isArray(f.offers) && f.offers.length ? (() => {
+                const GOODS = { wood: 'wood', wine: 'wine', marble: 'marble', crystal: 'crystal', glass: 'crystal', sulphur: 'sulfur', sulfur: 'sulfur' };
+                const th = (t, al) => `<td style="text-align:${al || 'right'};padding-left:10px;font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:#6b5d3c;">${t}</td>`;
+                const rows = f.offers.map(o => {
+                    const g = GOODS[o.resource] || o.resource, buy = /buy/i.test(o.type || ''), total = (o.amount || 0) * (o.price || 0);
+                    const inRange = Number.isFinite(o.min) && Number.isFinite(o.max) ? `${o.min}-${o.max}` : '';
+                    return `<tr><td style="padding:0 6px 0 0;white-space:nowrap;"><img src="/cdn/all/both/resources/icon_${g}.png" alt="" style="height:16px;width:auto;vertical-align:middle;" onerror="this.remove()"></td>`
+                        + `<td style="white-space:nowrap;font-weight:bold;color:${buy ? '#2e7d32' : '#a33'};">${buy ? 'Buy' : 'Sell'}</td>`
+                        + `<td style="text-align:right;padding-left:10px;white-space:nowrap;">${fmt(o.amount || 0)}</td>`
+                        + `<td style="text-align:right;padding-left:10px;white-space:nowrap;"><b>${fmt(o.price || 0)}</b></td>`
+                        + `<td style="text-align:right;padding-left:10px;white-space:nowrap;color:#6b5d3c;">${inRange}</td>`
+                        + `<td style="text-align:right;padding-left:10px;white-space:nowrap;">${fmt(total)}</td></tr>`;
+                }).join('');
+                const head = `<tr><td></td>${th('Offer', 'left')}${th('Amount')}${th('Price')}${th('Limits')}${th('Gold')}</tr>`;
+                const sumBuy = f.offers.filter(o => /buy/i.test(o.type || '')).reduce((a, o) => a + (o.amount || 0) * (o.price || 0), 0);
+                const reserved = Number.isFinite(f.reservedGold) ? f.reservedGold : sumBuy;
+                return frame('Own offers', `<table style="border-collapse:collapse;font-size:12px;width:100%;">${head}${rows}</table>`
+                    + `<div style="margin-top:4px;font-size:12px;display:flex;justify-content:space-between;"><span style="color:#6b5d3c;">Reserved gold for acquisitions</span><b>${fmt(reserved)}</b></div>`);
+            })() : frame('Own offers', `<div style="font-size:11px;color:#6b5d3c;">not seen yet: open the Own Offers tab once</div>`);
+            return frame('Trading Post', tbl(Number.isFinite(f.storage) ? row('Storage capacity', fmt(f.storage)) : '')) + own;
+        }
         if (key === 'embassy') return frame('Embassy', tbl(Number.isFinite(f.diplomacyPoints) ? row('Diplomacy points', fmt(f.diplomacyPoints)) : ''));
         return none;
     },

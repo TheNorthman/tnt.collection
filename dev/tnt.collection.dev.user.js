@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.28
+// @version      3.3.0-dev.29
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3482,6 +3482,24 @@
     }
     return Object.keys(out).length ? out : null;
   }
+  var ORDER = ["wood", "wine", "marble", "crystal", "sulfur"];
+  function parseOffers(root, text2) {
+    if (!root || !root.querySelectorAll) return null;
+    const offers = [];
+    root.querySelectorAll("tr").forEach((tr) => {
+      const sel = tr.querySelector("select"), ins = tr.querySelectorAll("input");
+      if (!sel || !ins || ins.length < 2) return;
+      const img = tr.querySelector("img");
+      const key = /(wood|wine|marble|crystal|glass|sulphur|sulfur)/i.exec(img?.getAttribute?.("src") || img?.src || tr.innerHTML?.slice(0, 600) || "");
+      const resource = key ? /glass/i.test(key[1]) ? "crystal" : /sulphur/i.test(key[1]) ? "sulfur" : key[1].toLowerCase() : ORDER[offers.length];
+      const range = /(\d+)\s*-\s*(\d+)\s*$/.exec(String(tr.textContent || "").replace(/\s+/g, " ").trim());
+      const type = String(sel.selectedOptions?.[0]?.textContent || sel.value || "").trim();
+      offers.push({ resource, type, amount: num6(ins[0].value), price: num6(ins[1].value), min: range ? num6(range[1]) : null, max: range ? num6(range[2]) : null });
+    });
+    if (!offers.length) return null;
+    const g = /Reserved gold for acquisitions:\s*([\d,]+)/.exec(String(text2 || "").replace(/\s+/g, " "));
+    return { offers, reservedGold: g ? num6(g[1]) : null };
+  }
 
   // src/shared/incoming.js
   var MOVEMENTS_VERSION = 2;
@@ -3662,19 +3680,21 @@
       tnt.dataCollector.show();
     }
   }
-  var PROBE_VIEWS = ["tradingPost", "branchOffice", "temple", "blackMarket", "embassy"];
+  var PROBE_VIEWS = ["tradingPost", "branchOffice", "branchOfficeOwnOffers", "temple", "blackMarket", "embassy"];
   function applyViewTweaks(view) {
     debug(`view tweaks for ${view}`, 3);
     tnt.debug?.report?.("views: last view tweaks", { view, at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8) });
-    if (["temple", "blackMarket", "branchOffice", "embassy"].includes(view)) setTimeout(() => {
+    if (["temple", "blackMarket", "branchOffice", "embassy", "branchOfficeOwnOffers"].includes(view)) setTimeout(() => {
       try {
-        const f = parseBuildingText(view, document.body?.innerText);
+        const own = view === "branchOfficeOwnOffers";
+        const f = own ? parseOffers(document, document.body?.innerText) : parseBuildingText(view, document.body?.innerText);
+        if (own) view = "branchOffice";
         const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
         const city = id && tnt.data.storage.city?.[id];
         if (!f || !city) return;
         const vf = city.viewFacts || (city.viewFacts = {});
-        if (JSON.stringify({ ...vf[view], seenAt: 0 }) === JSON.stringify({ ...f, seenAt: 0 })) return;
-        vf[view] = { ...f, seenAt: Date.now() };
+        if (JSON.stringify({ ...vf[view], seenAt: 0 }) === JSON.stringify({ ...vf[view], ...f, seenAt: 0 })) return;
+        vf[view] = { ...vf[view], ...f, seenAt: Date.now() };
         tnt.core.storage.save();
         tnt.dataCollector.show();
       } catch (e) {
@@ -8038,7 +8058,22 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const pctBar = (pct2, label, kind) => bar({ pct: Math.max(0, Math.min(100, pct2)), kind, label, right: `${pct2}%` });
       if (key === "temple") return frame("Faith", (Number.isFinite(f.islandFaith) ? pctBar(f.islandFaith, "Island faith", f.islandFaith >= 90 ? "ok" : f.islandFaith >= 50 ? "warn" : "bad") : "") + (Number.isFinite(f.conversion) ? pctBar(f.conversion, "Population converted", f.conversion >= 90 ? "ok" : f.conversion >= 50 ? "warn" : "bad") : "") + (Number.isFinite(f.barometer) ? tbl(row("Faith barometer", f.barometer)) : ""));
       if (key === "blackMarket") return frame("Black Market", (Number.isFinite(f.offerSlots) ? bar({ pct: f.offerSlots ? f.offers / f.offerSlots * 100 : 0, kind: "info", label: "Offers in use", right: `${f.offers} / ${f.offerSlots}` }) : "") + (Number.isFinite(f.tax) ? tbl(row("Tax on sales", `${f.tax}%`)) : ""));
-      if (key === "branchOffice") return frame("Trading Post", tbl(Number.isFinite(f.storage) ? row("Storage capacity", fmt(f.storage)) : ""));
+      if (key === "branchOffice") {
+        const own = Array.isArray(f.offers) && f.offers.length ? (() => {
+          const GOODS3 = { wood: "wood", wine: "wine", marble: "marble", crystal: "crystal", glass: "crystal", sulphur: "sulfur", sulfur: "sulfur" };
+          const th = (t, al) => `<td style="text-align:${al || "right"};padding-left:10px;font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:#6b5d3c;">${t}</td>`;
+          const rows = f.offers.map((o) => {
+            const g = GOODS3[o.resource] || o.resource, buy = /buy/i.test(o.type || ""), total = (o.amount || 0) * (o.price || 0);
+            const inRange = Number.isFinite(o.min) && Number.isFinite(o.max) ? `${o.min}-${o.max}` : "";
+            return `<tr><td style="padding:0 6px 0 0;white-space:nowrap;"><img src="/cdn/all/both/resources/icon_${g}.png" alt="" style="height:16px;width:auto;vertical-align:middle;" onerror="this.remove()"></td><td style="white-space:nowrap;font-weight:bold;color:${buy ? "#2e7d32" : "#a33"};">${buy ? "Buy" : "Sell"}</td><td style="text-align:right;padding-left:10px;white-space:nowrap;">${fmt(o.amount || 0)}</td><td style="text-align:right;padding-left:10px;white-space:nowrap;"><b>${fmt(o.price || 0)}</b></td><td style="text-align:right;padding-left:10px;white-space:nowrap;color:#6b5d3c;">${inRange}</td><td style="text-align:right;padding-left:10px;white-space:nowrap;">${fmt(total)}</td></tr>`;
+          }).join("");
+          const head = `<tr><td></td>${th("Offer", "left")}${th("Amount")}${th("Price")}${th("Limits")}${th("Gold")}</tr>`;
+          const sumBuy = f.offers.filter((o) => /buy/i.test(o.type || "")).reduce((a, o) => a + (o.amount || 0) * (o.price || 0), 0);
+          const reserved = Number.isFinite(f.reservedGold) ? f.reservedGold : sumBuy;
+          return frame("Own offers", `<table style="border-collapse:collapse;font-size:12px;width:100%;">${head}${rows}</table><div style="margin-top:4px;font-size:12px;display:flex;justify-content:space-between;"><span style="color:#6b5d3c;">Reserved gold for acquisitions</span><b>${fmt(reserved)}</b></div>`);
+        })() : frame("Own offers", `<div style="font-size:11px;color:#6b5d3c;">not seen yet: open the Own Offers tab once</div>`);
+        return frame("Trading Post", tbl(Number.isFinite(f.storage) ? row("Storage capacity", fmt(f.storage)) : "")) + own;
+      }
       if (key === "embassy") return frame("Embassy", tbl(Number.isFinite(f.diplomacyPoints) ? row("Diplomacy points", fmt(f.diplomacyPoints)) : ""));
       return none;
     },

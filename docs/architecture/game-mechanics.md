@@ -296,3 +296,5 @@ Visible text of the views (the game names them `temple`, `blackMarket`, `branchO
 - Trading Post: "Current storage capacity : 270,400"; range and capacity grow with every second expansion; tabs Goods Trade and Soldier Exchange.
 - Embassy: "Diplomacy Points : 1" (each expansion level adds diplomacy points), alliance member list and alliance search.
 TNT reads these figures from the page text (`src/shared/buildingFacts.js`) after the view opens and keeps them per town in `city.viewFacts`. Unknown: the meaning of the two numbers after "Assign priests", and how Island conversion reads.
+
+Trading Post, Own Offers tab (`branchOfficeOwnOffers`, 2026-12-20, from a screenshot): one row per good with Type of offer (Buy/Sell dropdown), Amount, Price per piece and Limits (allowed price range, e.g. 4-11), plus "Reserved gold for acquisitions". The reserved gold equals the sum of amount x price over the Buy offers (1,000,000x5 + 4 x 500,000 at 5/6/8/6 = 17,500,000).
