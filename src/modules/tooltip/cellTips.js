@@ -191,15 +191,21 @@ Object.assign(tnt.tooltip, {
         if (unknown.length > 1) rows.push({ sw: null, cells: [`Not split yet (${unknown.map(k => defs.find(d => d.k === k).name.toLowerCase()).join(', ')})`, '', nbar(unsplit, GREY), share(unsplit)] });
         const segs = [...defs.map(d => ({ n: job[d.k] || 0, color: d.color, title: `${d.name} ${fmt(job[d.k] || 0)}` })), { n: unsplit, color: GREY, title: `not split yet ${fmt(unsplit)}` }];
         const workers = (job.wood || 0) + (job.lux || 0);
-        const bars = [iconBar(icon('population', 'inhabitants'), segBar({ segs, label: `${fmt(workers)} workers · ${fmt((job.sci || 0) + (job.pri || 0))} sci/priests · ${fmt(free)} free${unsplit ? ` · ${fmt(unsplit)} ?` : ''}` }))];
-        // the other towns: rank and the difference to the average, and how full the housing is
+        // housing: unused housing space is lost gold (the town only grows while there is room), so it is the focus bar
+        const housing = num(th?.housing);
+        const bars = [];
+        if (housing) {
+            const hp = Math.min(100, Math.round(pop / housing * 100)), hue = Math.max(0, Math.min(120, Math.round((hp - 80) / 20 * 120)));
+            bars.push(iconBar(icon('population', 'inhabitants'), `<div title="Unused housing space means lost growth and gold"><div style="position:relative;height:17px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;"><span style="position:absolute;left:0;top:0;bottom:0;width:${hp}%;background:hsl(${hue},62%,58%);"></span><span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 6px;font-size:12px;font-weight:bold;line-height:16px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">Housing ${hp}% full</span><span style="float:right;">${fmt(pop)} / ${fmt(housing)}</span></span></div></div>`));
+        }
+        bars.push(iconBar('', segBar({ segs, label: `${fmt(workers)} workers · ${fmt((job.sci || 0) + (job.pri || 0))} sci/priests · ${fmt(free)} free${unsplit ? ` · ${fmt(unsplit)} ?` : ''}` })));
+        // the other towns: rank and the difference to the average
         const list = ownCities().map(({ id, c }) => ({ id: String(id), v: Math.round(Number(c.population)) })).filter(x => Number.isFinite(x.v)).sort((a, b) => b.v - a.v);
         const n = list.length, avg = n ? list.reduce((a, x) => a + x.v, 0) / n : 0, me = list.findIndex(x => x.id === String(cityId));
         const diff = avg ? Math.round((pop / avg - 1) * 100) : 0;
         const ord = (i) => `${i}${['th', 'st', 'nd', 'rd'][(i % 100 > 10 && i % 100 < 14) ? 0 : Math.min(i % 10, 4) % 4] || 'th'}`;
-        const housing = num(th?.housing);
-        const cmp = [housing ? `<span style="font-weight:bold;">${Math.round(pop / housing * 100)}%</span> of the housing space (${fmt(housing)})` : '', n > 1 && me >= 0 ? `<span style="color:${diff < 0 ? TIP_COLORS.red : diff > 0 ? TIP_COLORS.green : TIP_COLORS.mute};font-weight:bold;">${diff > 0 ? '+' : ''}${diff}% vs average</span> · ${ord(me + 1)} of ${n}` : ''].filter(Boolean).join(' · ');
-        const figures = `<div style="border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div style="font-size:15px;font-weight:bold;color:#000;white-space:nowrap;">${fmt(pop)}<span style="font-size:10px;color:${TIP_COLORS.mute};"> inhabitants</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};white-space:nowrap;">${cmp}</div></div>`;
+        const cmp = n > 1 && me >= 0 ? `<div style="font-weight:bold;color:${diff < 0 ? TIP_COLORS.red : diff > 0 ? TIP_COLORS.green : TIP_COLORS.mute};">${diff > 0 ? '+' : ''}${diff}% vs average</div><div>${ord(me + 1)} of ${n}</div>` : '';
+        const figures = `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div style="font-size:15px;font-weight:bold;color:#000;white-space:nowrap;">${fmt(pop)}<span style="font-size:10px;color:${TIP_COLORS.mute};"> inhabitants</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};text-align:right;white-space:nowrap;line-height:1.3;">${cmp}</div></div>`;
         return tip({
             minWidth: 310, title: `Population · ${cityLabel(city, cityId)}`,
             topLines: [[frame('Jobs', tnt.tooltip.legendTable(['', '', 'Citizens', 'Share'], rows))]], extraBars: bars,
