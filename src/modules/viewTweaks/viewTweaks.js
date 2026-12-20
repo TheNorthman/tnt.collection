@@ -73,10 +73,24 @@ function watchShrine() {
 function unwatchShrine() { if (shrineObserver) { shrineObserver.disconnect(); shrineObserver = null; } }
 
 // Per-view tweaks, keyed by the view the game switched to (ikariam.templateView.id in the old code).
+// Remember the upgrade levels the Workshop shows (player-wide); a tab only updates the units it lists.
+function readWorkshop() {
+            const html = document.getElementById('mainview')?.innerHTML;
+            const w = parseWorkshop(html);
+            tnt.debug?.report?.('workshop: view read', { mainview: !!html, hasUpgradeLinks: !!html && html.includes('StartWorkshopUpgrade'), parsed: w ? { damage: Object.keys(w.damage).length, armor: Object.keys(w.armor).length } : null, sample: html ? html.slice(html.indexOf('highlightbox'), html.indexOf('highlightbox') + 700) : null });
+            if (w) {
+                const st = (tnt.data.storage.workshop ||= { damage: {}, armor: {} });
+                Object.assign(st.damage, w.damage); Object.assign(st.armor, w.armor); st.seenAt = Date.now();
+                tnt.core.storage.save();
+                tnt.dataCollector.show();     // tooltips are built with the table: redraw so the Workshop tooltip sees the new levels
+            }
+}
+
 export function applyViewTweaks(view) {
     debug(`view tweaks for ${view}`, 3);
     if (view === 'shrineOfOlympus') watchShrine(); else unwatchShrine();
     switch (view) {
+        case 'workshop': setTimeout(readWorkshop, 400); break;   // opened as a dialog: the view HTML is in the page a moment after the event
         case 'townHall':
             if (tnt.ikariam.get.city.core()?.isCapital === false && $('#sidebarWidget .indicator').length > 1) {
                 $('#sidebarWidget .indicator').last().trigger('click');
@@ -146,19 +160,7 @@ export function applyBackgroundTweaks(view) {
             }
             break;
         }
-        case 'workshop': {
-            // Remember the upgrade levels the Workshop shows (player-wide); a tab only updates the units it lists.
-            const html = document.getElementById('mainview')?.innerHTML;
-            const w = parseWorkshop(html);
-            tnt.debug?.report?.('workshop: view read', { mainview: !!html, hasUpgradeLinks: !!html && html.includes('StartWorkshopUpgrade'), parsed: w ? { damage: Object.keys(w.damage).length, armor: Object.keys(w.armor).length } : null, sample: html ? html.slice(html.indexOf('highlightbox'), html.indexOf('highlightbox') + 700) : null });
-            if (w) {
-                const st = (tnt.data.storage.workshop ||= { damage: {}, armor: {} });
-                Object.assign(st.damage, w.damage); Object.assign(st.armor, w.armor); st.seenAt = Date.now();
-                tnt.core.storage.save();
-                tnt.dataCollector.show();     // tooltips are built with the table: redraw so the Workshop tooltip sees the new levels
-            }
-            break;
-        }
+        case 'workshop': readWorkshop(); break;
         case 'tradeAdvisor': debug('tradeAdvisor', 3); break;
     }
 }
