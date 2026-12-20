@@ -1046,6 +1046,7 @@ body[data-tnt] .tnt_cfg_rel { position: relative; }
 body[data-tnt] .tnt_cfg_over { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; }
 body[data-tnt] .tnt_cfg_input { width: 100%; height: 16px; box-sizing: border-box; margin: 0; padding: 0 2px; border: 1px solid #999; font-size: 11px; line-height: 14px; text-align: center; }
 /* While typing the box grows past the cell so long numbers stay readable */
+body[data-tnt] .tnt_cfg_select { width: 100%; height: 16px; box-sizing: border-box; margin: 0 0 1px 0; padding: 0; border: 1px solid #999; font-size: 10px; line-height: 14px; }
 body[data-tnt] .tnt_cfg_input:focus { position: absolute; left: 50%; width: 100px; margin-left: -50px; z-index: 1000; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
 body[data-tnt] .tnt_cfg_hide { margin: 0; }
 /* Config mode: borders are kept in the background colour (and the current town's 2px frame too) so the table size does not change */

@@ -55,3 +55,21 @@ test('several buildings of one type: the max is for the combined level shown in 
   assert.match(at, /tnt_building_maxed/);
   assert.doesNotMatch(below, /tnt_building_maxed/);
 });
+
+test('max level mode: Highest building level = no override, Custom stays on even when the value equals the default', () => {
+  fresh();
+  assert.equal(tnt.settings.isMaxCustom('academy'), false);
+  tnt.settings.setMaxMode('academy', 'custom');
+  assert.equal(tnt.settings.isMaxCustom('academy'), true);
+  const builtIn = TNT_BUILDING_DEFINITIONS.find(b => b.key === 'academy').maxedLvl;
+  assert.equal(tnt.settings.getMaxedLvl('academy'), builtIn);        // no value typed yet: still the default
+  tnt.settings.setMaxedLvl('academy', 7);
+  assert.equal(tnt.settings.getMaxedLvl('academy'), 7);
+  tnt.settings.setMaxMode('academy', 'highest');                     // back: override and flag gone
+  assert.equal(tnt.settings.isMaxCustom('academy'), false);
+  assert.equal(tnt.settings.getMaxedLvl('academy'), builtIn);
+  tnt.settings.setMaxedLvl('palaceOrColony', 9);                     // merged column: both real buildings
+  assert.equal(tnt.settings.isMaxCustom('palaceOrColony'), true);
+  tnt.settings.setMaxMode('palaceOrColony', 'highest');
+  assert.equal(tnt.settings.isMaxCustom('palaceOrColony'), false);
+});

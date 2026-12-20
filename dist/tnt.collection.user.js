@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.112
+// @version      3.2.0-dev.113
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -153,6 +153,31 @@
       if (value === "" || isNaN(parsed) || parsed < 0 || parsed === this.defaultMinLimit(res)) delete limits[res];
       else limits[res] = parsed;
       tnt.core.storage.save();
+    },
+    // Config mode shows "Highest building level" (the game's highest level, no override) or "Custom" (own number) per column.
+    // Custom is on while an override is stored, or while the user picked it (flag in maxedMode, so a custom value equal to the
+    // default, which is stored as no override, still shows as Custom).
+    isMaxCustom(buildingType) {
+      const st = tnt.data.storage.settings || {};
+      const keys = buildingType === "palaceOrColony" ? ["palace", "palaceColony"] : [buildingType];
+      return keys.some((k) => (st.maxedMode || {})[k] === "custom" || (st.maxedLvl || {})[k] !== void 0);
+    },
+    setMaxMode(buildingType, mode) {
+      if (!tnt.data.storage.settings) tnt.data.storage.settings = {};
+      const st = tnt.data.storage.settings;
+      const keys = buildingType === "palaceOrColony" ? ["palace", "palaceColony"] : [buildingType];
+      st.maxedMode = st.maxedMode || {};
+      if (mode === "custom") {
+        keys.forEach((k) => {
+          st.maxedMode[k] = "custom";
+        });
+        tnt.core.storage.save();
+        return;
+      }
+      keys.forEach((k) => {
+        delete st.maxedMode[k];
+      });
+      this.resetMaxedLvl(buildingType);
     },
     resetMaxedLvl(buildingType) {
       if (!tnt.data.storage.settings || !tnt.data.storage.settings.maxedLvl) return;
@@ -4739,6 +4764,11 @@
         const b = tableId === "tnt_buildings_table" ? key : qkGroup(qk) === "cityInfo" && key === "townHallHeader" ? "townHall" : qkGroup(qk) === "cityInfo" && key === "palaceOrColony" ? "palaceOrColony" : null;
         if (!b) return null;
         const v = o.maxOf(b);
+        if (typeof o.maxCustom === "function") {
+          const custom = o.maxCustom(b);
+          const sel = `<select class="tnt_cfg_select" data-limit-mode="${esc(b)}" title="Highest building level = the game's highest level for this building${v ? " (" + v + ")" : ""}. Custom = your own number."><option value="highest"${custom ? "" : " selected"}>Highest building level</option><option value="custom"${custom ? " selected" : ""}>Custom</option></select>`;
+          return custom ? sel + textInput(`data-limit-building="${esc(b)}"`, v || "", "Max level for the combined number shown in this column") : sel;
+        }
         return textInput(`data-limit-building="${esc(b)}"`, v || "", "Max level for the combined number shown in this column (empty = default)");
       }
     };
@@ -4895,6 +4925,7 @@
         config: !!this.configMode[type],
         hidden: this.hiddenColumnsFor(id, type),
         maxOf: (b) => tnt.settings.getMaxedLvl(b),
+        maxCustom: (b) => tnt.settings.isMaxCustom(b),
         minOf: (r) => tnt.settings.getMinLimit(r),
         defaultMin: (r) => tnt.settings.defaultMinLimit(r)
       });
@@ -5550,6 +5581,9 @@
         }
         if (res) tnt.settings.setMinLimit(res, v);
         else tnt.settings.setMaxedLvl(bld, v);
+      }).on("change.tntCfg", "select.tnt_cfg_select", function() {
+        tnt.settings.setMaxMode(this.getAttribute("data-limit-mode"), this.value);
+        tnt.dataCollector.show();
       }).on("blur.tntCfg", "input.tnt_cfg_input", function() {
         $(this).trigger("change");
       }).on("keydown.tntCfg", "input.tnt_cfg_input", function(e) {
@@ -9544,6 +9578,7 @@ body[data-tnt] .tnt_cfg_rel { position: relative; }
 body[data-tnt] .tnt_cfg_over { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; }
 body[data-tnt] .tnt_cfg_input { width: 100%; height: 16px; box-sizing: border-box; margin: 0; padding: 0 2px; border: 1px solid #999; font-size: 11px; line-height: 14px; text-align: center; }
 /* While typing the box grows past the cell so long numbers stay readable */
+body[data-tnt] .tnt_cfg_select { width: 100%; height: 16px; box-sizing: border-box; margin: 0 0 1px 0; padding: 0; border: 1px solid #999; font-size: 10px; line-height: 14px; }
 body[data-tnt] .tnt_cfg_input:focus { position: absolute; left: 50%; width: 100px; margin-left: -50px; z-index: 1000; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
 body[data-tnt] .tnt_cfg_hide { margin: 0; }
 /* Config mode: borders are kept in the background colour (and the current town's 2px frame too) so the table size does not change */

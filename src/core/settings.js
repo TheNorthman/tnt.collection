@@ -75,6 +75,24 @@ tnt.settings = {
             tnt.core.storage.save();
         },
 
+        // Config mode shows "Highest building level" (the game's highest level, no override) or "Custom" (own number) per column.
+        // Custom is on while an override is stored, or while the user picked it (flag in maxedMode, so a custom value equal to the
+        // default, which is stored as no override, still shows as Custom).
+        isMaxCustom(buildingType) {
+            const st = tnt.data.storage.settings || {};
+            const keys = buildingType === 'palaceOrColony' ? ['palace', 'palaceColony'] : [buildingType];
+            return keys.some(k => (st.maxedMode || {})[k] === 'custom' || (st.maxedLvl || {})[k] !== undefined);
+        },
+        setMaxMode(buildingType, mode) {
+            if (!tnt.data.storage.settings) tnt.data.storage.settings = {};
+            const st = tnt.data.storage.settings;
+            const keys = buildingType === 'palaceOrColony' ? ['palace', 'palaceColony'] : [buildingType];
+            st.maxedMode = st.maxedMode || {};
+            if (mode === 'custom') { keys.forEach(k => { st.maxedMode[k] = 'custom'; }); tnt.core.storage.save(); return; }
+            keys.forEach(k => { delete st.maxedMode[k]; });
+            this.resetMaxedLvl(buildingType);   // saves
+        },
+
         resetMaxedLvl(buildingType) {
             if (!tnt.data.storage.settings || !tnt.data.storage.settings.maxedLvl) return;
             const maxed = tnt.data.storage.settings.maxedLvl;

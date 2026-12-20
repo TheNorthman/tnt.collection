@@ -75,6 +75,7 @@ tnt.tableBuilder = {
             config: !!this.configMode[type],
             hidden: this.hiddenColumnsFor(id, type),
             maxOf: (b) => tnt.settings.getMaxedLvl(b),
+            maxCustom: (b) => tnt.settings.isMaxCustom(b),
             minOf: (r) => tnt.settings.getMinLimit(r),
             defaultMin: (r) => tnt.settings.defaultMinLimit(r)
         });
@@ -809,6 +810,9 @@ tnt.tableBuilder = {
             if (v !== '' && !/^\d+$/.test(v)) { $(this).val(res ? tnt.settings.getMinLimit(res) : (tnt.settings.getMaxedLvl(bld) || '')); return; }
             if (res) tnt.settings.setMinLimit(res, v);
             else tnt.settings.setMaxedLvl(bld, v);
+        }).on('change.tntCfg', 'select.tnt_cfg_select', function () {
+            tnt.settings.setMaxMode(this.getAttribute('data-limit-mode'), this.value);
+            tnt.dataCollector.show();
         }).on('blur.tntCfg', 'input.tnt_cfg_input', function () {
             $(this).trigger('change');
         }).on('keydown.tntCfg', 'input.tnt_cfg_input', function (e) {

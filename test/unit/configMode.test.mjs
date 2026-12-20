@@ -46,3 +46,11 @@ test('resources table: Max level only for the Town Hall column, Low warning only
     assert.ok(!out.includes('data-limit-building="z"'));
     assert.ok(out.includes('Low warning'));
 });
+
+test('Max level cell: dropdown Highest building level / Custom, number box only for Custom', () => {
+    for (const custom of [false, true]) {
+        const out = applyConfigMode(table, { ...o, config: true, maxCustom: () => custom });
+        assert.ok(out.includes('data-limit-mode="x"') && out.includes('Highest building level'));
+        assert.equal(out.includes('data-limit-building="x"'), custom);
+    }
+});
