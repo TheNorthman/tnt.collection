@@ -498,24 +498,28 @@ tnt.tooltip = {
                     if (!c) return null;
                     const mute = '#6b5d3c', red = TIP_COLORS.red;
                     let missingKnown = [], needsMove = false, maxWait = 0;
+                    const td = (v, st = '') => `<td style="text-align:right;white-space:nowrap;padding:0 0 0 12px;${st}">${v}</td>`;
+                    const th2 = (v) => `<td style="text-align:right;white-space:nowrap;padding:0 0 1px 12px;font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:${mute};">${v}</td>`;
                     const rows = c.items.map(i => {
                         const have = Number.isFinite(city[i.resource]) ? city[i.resource] : null;
                         const need = i.value;
                         const miss = need !== null && have !== null ? Math.max(0, need - have) : 0;
-                        let st = '<span style="color:#2a7a2a;">ok</span>';
-                        if (need === null || have === null) st = `<span style="color:${mute};">?</span>`;
+                        let missCell = `<span style="color:#2a7a2a;">ok</span>`, waitCell = '';
+                        if (need === null || have === null) missCell = `<span style="color:${mute};">?</span>`;
                         else if (miss > 0) {
                             const ps = productionPerSecond(city, i.resource);
-                            if (ps > 0) { const w = miss / ps; maxWait = Math.max(maxWait, w); st = `<span style="color:${red};">-${fmt(miss)}</span> <span style="color:${mute};">in ${formatDuration(w)}</span>`; }
-                            else { needsMove = true; st = `<span style="color:${red};">-${fmt(miss)}</span> <span style="color:${mute};">send</span>`; }
+                            missCell = `<span style="color:${red};">-${fmt(miss)}</span>`;
+                            if (ps > 0) { const w = miss / ps; maxWait = Math.max(maxWait, w); waitCell = formatDuration(w); }
+                            else { needsMove = true; waitCell = `<span style="color:${red};">send</span>`; }
                             missingKnown.push(i.resource);
                         }
-                        return `<tr><td style="padding:0 4px 0 0;">${tnt.dataCollector.getIcon(icons[i.resource])}</td><td style="text-align:right;font-weight:bold;padding-right:8px;">${need === null ? '?' : fmt(need)}</td><td style="text-align:right;color:${mute};padding-right:8px;">${have === null ? '' : 'have ' + fmt(have)}</td><td style="text-align:right;white-space:nowrap;">${st}</td></tr>`;
+                        return `<tr><td style="padding:0;width:20px;">${tnt.dataCollector.getIcon(icons[i.resource])}</td>${td(need === null ? '?' : fmt(need), 'font-weight:bold;')}${td(have === null ? '' : fmt(have), `color:${mute};`)}${td(missCell)}${td(waitCell, `color:${mute};`)}</tr>`;
                     }).join('');
+                    const head = `<tr><td></td>${th2('Cost')}${th2('Have')}${th2('Missing')}${th2('Wait')}</tr>`;
                     const sum = !missingKnown.length ? `<span style="color:#2a7a2a;font-weight:bold;">Affordable now</span>`
                         : needsMove ? `<span style="color:${red};font-weight:bold;">Needs goods from other towns</span>`
                         : `<span style="color:#b06a00;font-weight:bold;">Affordable in ~${formatDuration(maxWait)}</span>`;
-                    const html = frame(`Next level ${c.level}${c.time ? ` · ${c.time}` : ''}`, `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table><div style="font-size:11px;margin-top:2px;">${sum}${c.approx ? `<span style="color:${mute};"> · ~ cost scaled from another city</span>` : ''}</div>`);
+                    const html = frame(`Next level ${c.level}${c.time ? ` · ${c.time}` : ''}`, `<table style="border-collapse:collapse;font-size:12px;width:100%;">${head}${rows}</table><div style="font-size:11px;margin-top:3px;">${sum}${c.approx ? `<span style="color:${mute};"> · ~ cost scaled from another city</span>` : ''}</div>`);
                     return { html };
                 };
                 const lvlOf = (b) => (typeof b.level === 'number' ? b.level : 0);
