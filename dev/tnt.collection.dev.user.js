@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.11
+// @version      3.3.0-dev.12
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3654,13 +3654,16 @@
         break;
       }
       case "workshop": {
-        const w = parseWorkshop(document.getElementById("mainview")?.innerHTML);
+        const html = document.getElementById("mainview")?.innerHTML;
+        const w = parseWorkshop(html);
+        tnt.debug?.report?.("workshop: view read", { mainview: !!html, hasUpgradeLinks: !!html && html.includes("StartWorkshopUpgrade"), parsed: w ? { damage: Object.keys(w.damage).length, armor: Object.keys(w.armor).length } : null, sample: html ? html.slice(html.indexOf("highlightbox"), html.indexOf("highlightbox") + 700) : null });
         if (w) {
           const st = (_b = tnt.data.storage).workshop || (_b.workshop = { damage: {}, armor: {} });
           Object.assign(st.damage, w.damage);
           Object.assign(st.armor, w.armor);
           st.seenAt = Date.now();
           tnt.core.storage.save();
+          tnt.dataCollector.show();
         }
         break;
       }

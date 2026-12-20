@@ -148,11 +148,14 @@ export function applyBackgroundTweaks(view) {
         }
         case 'workshop': {
             // Remember the upgrade levels the Workshop shows (player-wide); a tab only updates the units it lists.
-            const w = parseWorkshop(document.getElementById('mainview')?.innerHTML);
+            const html = document.getElementById('mainview')?.innerHTML;
+            const w = parseWorkshop(html);
+            tnt.debug?.report?.('workshop: view read', { mainview: !!html, hasUpgradeLinks: !!html && html.includes('StartWorkshopUpgrade'), parsed: w ? { damage: Object.keys(w.damage).length, armor: Object.keys(w.armor).length } : null, sample: html ? html.slice(html.indexOf('highlightbox'), html.indexOf('highlightbox') + 700) : null });
             if (w) {
                 const st = (tnt.data.storage.workshop ||= { damage: {}, armor: {} });
                 Object.assign(st.damage, w.damage); Object.assign(st.armor, w.armor); st.seenAt = Date.now();
                 tnt.core.storage.save();
+                tnt.dataCollector.show();     // tooltips are built with the table: redraw so the Workshop tooltip sees the new levels
             }
             break;
         }
