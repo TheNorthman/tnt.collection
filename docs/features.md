@@ -171,3 +171,4 @@ The **Tables** section of the Options (formerly "Military tables") has one optio
 - Town Hall and Palace building tooltips show the Transport frame (goods on their way to the town).
 - Cost table (building tooltip): Missing cell is a progress bar when transports are on the way (green = covered by goods in transit, summed over all fleets to the town); no 'send' text.
 - Town name tooltip (dev.8): city summary (Transport, Town frame with population/free citizens/scientists/priests/action points, housing and wine bars, mood face + satisfaction, net gold and growth in the footer).
+- Specialty column cells have the building tooltip (level, next-level cost table, transports for Town Hall/Palace); Workshop shows the account's damage/armour upgrades per unit.

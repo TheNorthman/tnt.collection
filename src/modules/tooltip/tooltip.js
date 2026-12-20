@@ -586,7 +586,7 @@ tnt.tooltip = {
                 const html = tip({
                     title: `${replacements.buildingName}${levelText}`, tag: status ? status.text : '', tagKind: status ? status.kind : undefined,
                     notes: [levelNote],
-                    topLines: [...(key === 'townHall' || key === 'palaceOrColony' ? [[tnt.tooltip.incomingHtml(cityId)]] : []), ...cellBlocks.map(bl => [bl.html]), ...thTop], extraBars: thBars, footer: thFoot, minWidth: thTop.length || cellBlocks.length ? 300 : 230,
+                    topLines: [...(key === 'workshop' ? [[tnt.tooltip.workshopHtml()]] : []), ...(key === 'townHall' || key === 'palaceOrColony' ? [[tnt.tooltip.incomingHtml(cityId)]] : []), ...cellBlocks.map(bl => [bl.html]), ...thTop], extraBars: thBars, footer: thFoot, minWidth: thTop.length || cellBlocks.length ? 300 : 230,
                     chipLines: []
                 });
                 tnt.tooltip.bindToElement($el, html, true);

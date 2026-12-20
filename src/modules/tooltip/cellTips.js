@@ -191,6 +191,17 @@ Object.assign(tnt.tooltip, {
         });
     },
 
+    // Workshop upgrades of the player (storage.workshop, read when the Workshop view was shown): one row per unit with damage and armour level.
+    workshopHtml() {
+        const w = tnt.data.storage.workshop;
+        const codes = [...new Set([...Object.keys(w?.damage || {}), ...Object.keys(w?.armor || {})])];
+        if (!codes.length) return frame('Upgrades', `<div style="font-size:11px;color:#6b5d3c;">not seen yet: open the Workshop once</div>`);
+        const units = [...TNT_ARMY_UNITS, ...TNT_FLEET_UNITS];
+        const rows = codes.sort().map(c => { const u = units.find(x => x.code === c) || { name: c }; const d = w.damage?.[c], a = w.armor?.[c];
+            return `<tr><td style="padding:0 10px 0 0;white-space:nowrap;">${u.sprite ? spriteIcon(u, 18) : ''}${u.name}</td><td style="text-align:right;white-space:nowrap;padding-right:10px;">${d === undefined ? '' : `damage <b>+${d}</b>`}</td><td style="text-align:right;white-space:nowrap;">${a === undefined ? '' : `armour <b>+${a}</b>`}</td></tr>`; }).join('');
+        return frame('Upgrades (account-wide)', `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`);
+    },
+
     // Transport frame alone (goods on their way to the town), used by the Town Hall and Palace building tooltips; '' when nothing is coming.
     incomingHtml(cityId) {
         const inc = cityId ? incomingBlock(cityId) : null;

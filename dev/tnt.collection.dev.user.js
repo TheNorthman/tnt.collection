@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.9
+// @version      3.3.0-dev.11
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5182,7 +5182,7 @@
             }
             const def = spec ? TNT_BUILDING_DEFINITIONS.find((d) => d.key === spec.type) : null;
             if (spec && def) {
-              html += `<td class="tnt_specialty" data-city-id="${cityId}" data-open-view="${def.viewName || def.key}" data-open-position="${settings.specialtyPosition}" title="${def.name}${spec.level ? " (level " + spec.level + ")" : ""}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;cursor:pointer;"><img class="tnt_resource_icon" src="${def.icon}" alt="${def.name}"></td>`;
+              html += `<td class="tnt_specialty tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${spec.type}" data-city-id="${cityId}" data-open-view="${def.viewName || def.key}" data-open-position="${settings.specialtyPosition}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;cursor:pointer;"><img class="tnt_resource_icon" src="${def.icon}" alt="${def.name}"></td>`;
             } else {
               html += `<td class="tnt_specialty" data-city-id="${cityId}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;"></td>`;
             }
@@ -7552,7 +7552,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
             tag: status ? status.text : "",
             tagKind: status ? status.kind : void 0,
             notes: [levelNote],
-            topLines: [...key === "townHall" || key === "palaceOrColony" ? [[tnt.tooltip.incomingHtml(cityId)]] : [], ...cellBlocks.map((bl) => [bl.html]), ...thTop],
+            topLines: [...key === "workshop" ? [[tnt.tooltip.workshopHtml()]] : [], ...key === "townHall" || key === "palaceOrColony" ? [[tnt.tooltip.incomingHtml(cityId)]] : [], ...cellBlocks.map((bl) => [bl.html]), ...thTop],
             extraBars: thBars,
             footer: thFoot,
             minWidth: thTop.length || cellBlocks.length ? 300 : 230,
@@ -7913,6 +7913,19 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         footer: foot,
         age: ageSec(city)
       });
+    },
+    // Workshop upgrades of the player (storage.workshop, read when the Workshop view was shown): one row per unit with damage and armour level.
+    workshopHtml() {
+      const w = tnt.data.storage.workshop;
+      const codes = [.../* @__PURE__ */ new Set([...Object.keys(w?.damage || {}), ...Object.keys(w?.armor || {})])];
+      if (!codes.length) return frame("Upgrades", `<div style="font-size:11px;color:#6b5d3c;">not seen yet: open the Workshop once</div>`);
+      const units = [...TNT_ARMY_UNITS, ...TNT_FLEET_UNITS];
+      const rows = codes.sort().map((c) => {
+        const u = units.find((x) => x.code === c) || { name: c };
+        const d = w.damage?.[c], a = w.armor?.[c];
+        return `<tr><td style="padding:0 10px 0 0;white-space:nowrap;">${u.sprite ? spriteIcon(u, 18) : ""}${u.name}</td><td style="text-align:right;white-space:nowrap;padding-right:10px;">${d === void 0 ? "" : `damage <b>+${d}</b>`}</td><td style="text-align:right;white-space:nowrap;">${a === void 0 ? "" : `armour <b>+${a}</b>`}</td></tr>`;
+      }).join("");
+      return frame("Upgrades (account-wide)", `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`);
     },
     // Transport frame alone (goods on their way to the town), used by the Town Hall and Palace building tooltips; '' when nothing is coming.
     incomingHtml(cityId) {
