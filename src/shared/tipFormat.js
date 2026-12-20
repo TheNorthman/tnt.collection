@@ -78,3 +78,8 @@ export function tip({ minWidth = 230, title, tag, tagKind, topLines = [], bar: b
 export const fmt = (v) => Number(v).toLocaleString('en-US');
 // donation / storage percentage kind: fills up = amber from 70 %, red from 90 % (storage); donation pools use fillKind 'progress'
 export const storageKind = (pct) => (pct >= 90 ? 'bad' : pct >= 70 ? 'warn' : 'ok');
+
+// A progress bar with a picture in front: the picture sits in a fixed 24px box, so every such bar in a tooltip starts and ends at the same place.
+export function iconBar(iconHtml, barHtml) {
+    return `<div style="display:flex;align-items:center;gap:4px;"><span style="flex:none;display:block;width:24px;text-align:center;line-height:0;">${iconHtml}</span><div style="flex:1;min-width:0;">${barHtml}</div></div>`;
+}

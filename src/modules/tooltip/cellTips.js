@@ -11,7 +11,7 @@ import { researchPlan } from '../../shared/researchPlan.js';
 import { TNT_UNIT_STATS } from '../../ikariam/static/unitStats.js';
 import { icon, cityLabel } from '../../shared/icons.js';
 import { TNT_BUILDING_INFO } from '../../shared/buildingInfo.js';
-import { tip, chip, bar, zoneBar, segBar, fmt, TIP_COLORS } from '../../shared/tipFormat.js';
+import { tip, chip, bar, zoneBar, segBar, iconBar, fmt, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, resourceFacts } from '../../shared/resourceInfo.js';
 import { warehouseSafe, wineOutlook } from '../../shared/cityFacts.js';
 import { incomingTo, cargoTotals } from '../../shared/incoming.js';
@@ -414,7 +414,7 @@ Object.assign(tnt.tooltip, {
         if (safe !== null && f.stock !== null) {
             const s = Math.min(f.stock, safe), loot = Math.max(0, f.stock - safe);
             const sb = segBar({ segs: [{ n: s, color: GREEN, title: `safe ${fmt(s)}` }, { n: loot, color: RED, title: `lootable ${fmt(loot)}` }], label: `Safe ${fmt(safe)}`, right: `Lootable ${fmt(loot)}` });
-            lowerBars.push(`<div style="display:flex;align-items:center;gap:5px;"><span style="flex:none;">${icon('safe', 'theft security')}</span><div style="flex:1;min-width:0;">${sb}</div></div>`);
+            lowerBars.push(iconBar(icon('safe', 'theft security'), sb));
         }
         if (key === 'wine') {
             const w = wineOutlook(city);

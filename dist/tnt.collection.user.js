@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.74
+// @version      3.2.0-dev.75
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4550,9 +4550,9 @@
     scientist: { src: `${BASE}resources/icon_scientist.png`, text: "scientists" },
     priest: { src: `${BASE}characters/templer.png`, text: "priests", h: 18 },
     // portrait from the game's temple CSS (.priests)
-    warehouse: { src: `${BASE}buildings/y100/warehouse.png`, text: "warehouse", h: 18 },
+    warehouse: { src: `${BASE}buildings/y100/warehouse.png`, text: "warehouse", h: 16 },
     // building picture, small
-    safe: { src: "//gf2.geo.gfsrv.net/cdnd8/4ff1b6cc9c251b3b07385d7dba64bc.png", text: "safe", h: 18 },
+    safe: { src: "//gf2.geo.gfsrv.net/cdnd8/4ff1b6cc9c251b3b07385d7dba64bc.png", text: "safe", h: 16 },
     // "theft security" picture from the game (Ronny, 2026-12-20); a CDN path, not under /cdn/all/both/
     research: { src: `${BASE}resources/icon_research.png`, text: "research" },
     actionPoints: { src: `${BASE}resources/icon_actionpoints.png`, text: "action points" },
@@ -4567,7 +4567,7 @@
     if (!d) return "";
     const t = attr(title || d.text);
     if (d.char) return `<span title="${t}" style="font-size:13px;line-height:1;vertical-align:middle;">${d.char}</span>`;
-    return `<img src="${d.src}" alt="${attr(d.text)}" title="${t}" style="height:${d.h || 14}px;width:auto;vertical-align:middle;" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
+    return `<img src="${d.src}" alt="${attr(d.text)}" title="${t}" style="height:${d.h || 14}px;width:auto;max-width:100%;object-fit:contain;vertical-align:middle;" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
   }
   var GOOD_FILE = { 1: "wine", 2: "marble", 3: "crystal", 4: "sulfur" };
   function cityLabel(city, fallback = "?") {
@@ -5690,6 +5690,9 @@
   }
   var fmt = (v) => Number(v).toLocaleString("en-US");
   var storageKind = (pct2) => pct2 >= 90 ? "bad" : pct2 >= 70 ? "warn" : "ok";
+  function iconBar(iconHtml, barHtml) {
+    return `<div style="display:flex;align-items:center;gap:4px;"><span style="flex:none;display:block;width:24px;text-align:center;line-height:0;">${iconHtml}</span><div style="flex:1;min-width:0;">${barHtml}</div></div>`;
+  }
 
   // src/modules/shipping/shipping.js
   var RES_NAME = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal", sulfur: "Sulphur" };
@@ -6938,7 +6941,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         const stockW = Math.max(Math.min(f.stock, f.capacity), minW), incW = Math.max(inc, inc > 0 ? minW : 0);
         const right = incSum > 0 ? `${fmt(f.stock)} \u2192 ${fmt(f.stock + incSum)} / ${fmt(f.capacity)}` : `${fmt(f.stock)} / ${fmt(f.capacity)}`;
         const sb = segBar({ segs: [{ n: stockW, color: fill, title: `in stock ${fmt(f.stock)}` }, { n: incW, color: "#b98a50", title: `on its way ${fmt(incSum)}` }, { n: Math.max(0, f.capacity - stockW - incW), color: "rgba(0,0,0,0)" }], label: `Full ${pct2}%`, right });
-        storeBar = `<div style="display:flex;align-items:center;gap:5px;"><span style="flex:none;">${icon("warehouse", "warehouse")}</span><div style="flex:1;min-width:0;">${sb}</div></div>`;
+        storeBar = iconBar(icon("warehouse", "warehouse"), sb);
       }
       return tip({
         minWidth: 340,
@@ -7882,7 +7885,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (safe !== null && f.stock !== null) {
         const s = Math.min(f.stock, safe), loot = Math.max(0, f.stock - safe);
         const sb = segBar({ segs: [{ n: s, color: GREEN, title: `safe ${fmt(s)}` }, { n: loot, color: RED2, title: `lootable ${fmt(loot)}` }], label: `Safe ${fmt(safe)}`, right: `Lootable ${fmt(loot)}` });
-        lowerBars.push(`<div style="display:flex;align-items:center;gap:5px;"><span style="flex:none;">${icon("safe", "theft security")}</span><div style="flex:1;min-width:0;">${sb}</div></div>`);
+        lowerBars.push(iconBar(icon("safe", "theft security"), sb));
       }
       if (key === "wine") {
         const w = wineOutlook(city);

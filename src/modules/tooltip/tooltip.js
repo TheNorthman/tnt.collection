@@ -6,7 +6,7 @@ import { placeTip } from '../../shared/tipPosition.js';
 import { icon, cityLabel } from '../../shared/icons.js';
 import { incomingTo, cargoTotals } from '../../shared/incoming.js';
 import { wineOutlook } from '../../shared/cityFacts.js';
-import { tip, chip, segBar, fmt, storageKind, TIP_COLORS } from '../../shared/tipFormat.js';
+import { tip, chip, segBar, iconBar, fmt, storageKind, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, groupProduction, resourceFacts } from '../../shared/resourceInfo.js';
 // Tooltip/Bubbletip Testing Module
 tnt.tooltip = {
@@ -169,7 +169,7 @@ tnt.tooltip = {
             const stockW = Math.max(Math.min(f.stock, f.capacity), minW), incW = Math.max(inc, inc > 0 ? minW : 0);
             const right = incSum > 0 ? `${fmt(f.stock)} → ${fmt(f.stock + incSum)} / ${fmt(f.capacity)}` : `${fmt(f.stock)} / ${fmt(f.capacity)}`;
             const sb = segBar({ segs: [{ n: stockW, color: fill, title: `in stock ${fmt(f.stock)}` }, { n: incW, color: '#b98a50', title: `on its way ${fmt(incSum)}` }, { n: Math.max(0, f.capacity - stockW - incW), color: 'rgba(0,0,0,0)' }], label: `Full ${pct}%`, right });
-            storeBar = `<div style="display:flex;align-items:center;gap:5px;"><span style="flex:none;">${icon('warehouse', 'warehouse')}</span><div style="flex:1;min-width:0;">${sb}</div></div>`;
+            storeBar = iconBar(icon('warehouse', 'warehouse'), sb);
         }
         return tip({
             minWidth: 340,   // the warehouse bar text holds three numbers
