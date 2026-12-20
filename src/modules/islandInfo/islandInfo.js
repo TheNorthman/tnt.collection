@@ -18,8 +18,9 @@ tnt.world = function () {
         tnt.core.debug.log('[TNT] World map loaded');
 
         // Apply UI modifications for world map - Found in Ikariam Map Enhancer
+        const dim = tnt.settings.get('worldDimUninhabited', true) !== false;
         $('.cities').each(function () {
-            if (this.innerText === "0") {
+            if (dim && this.innerText === "0") {
                 $(this).parent().css('opacity', 0.5);
             } else {
                 $(this).parent().css('opacity', 1);

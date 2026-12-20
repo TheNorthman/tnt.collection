@@ -47,13 +47,13 @@ test('all on: every group and column is rendered', () => {
   fresh();
   const html = tnt.tableBuilder.buildResourceTable();
   assert.deepEqual(headers(html), ['City Info', 'Resources', 'Military', 'Mines']);
-  assert.equal(rowCells(html), 1 + 1 + 3 + 5 + 2 + 2);
+  assert.equal(rowCells(html), 1 + 1 + 5 + 5 + 2 + 2);
 });
 
 test('each unchecked option removes its column, header cell and total', () => {
   fresh();
   Object.assign(tnt.data.storage.settings, { cityShowResourcesWoods: false, cityShowResourcesWine: false, cityShowResourcesMarble: false,
-    cityShowResourcesCrystal: false, cityShowResourcesSulfur: false, cityShowResourcesGold: false, cityShowMilitaryUnits: false, cityShowNavy: false, cityShowMines: false });
+    cityShowResourcesCrystal: false, cityShowResourcesSulfur: false, cityShowResourcesGold: false, cityShowSpecialty: false, cityShowHappiness: false, cityShowMilitaryUnits: false, cityShowNavy: false, cityShowMines: false });
   const html = tnt.tableBuilder.buildResourceTable();
   assert.deepEqual(headers(html), ['City Info']);              // Resources, Military, Mines groups gone
   assert.equal(rowCells(html), 1 + 1 + 2);                     // name, town hall, population, citizens
@@ -70,6 +70,33 @@ test('Gold column: net gold per town and in the totals row, switchable', () => {
   tnt.data.storage.settings.cityShowResourcesGold = false;
   html = tnt.tableBuilder.buildResourceTable();
   assert.equal(html.includes('tnt_gold'), false);
+});
+
+test('Specialty column: icon of the building in position 10, click data, switchable', () => {
+  fresh();
+  tnt.data.storage.city[1].buildings = { temple: [{ position: '10', level: 7, name: 'temple' }], warehouse: [{ position: '3', level: 2, name: 'warehouse' }] };
+  let html = tnt.tableBuilder.buildResourceTable();
+  const cell = html.match(/<td class="tnt_specialty"[^>]*>[\s\S]*?<\/td>/)[0];
+  assert.match(cell, /data-open-position="10"/);
+  assert.match(cell, /data-open-view="temple"/);
+  assert.match(cell, /temple_l\.png/);
+  assert.ok(html.includes('data-resource="specialty"'));
+  tnt.data.storage.settings.cityShowSpecialty = false;
+  html = tnt.tableBuilder.buildResourceTable();
+  assert.equal(html.includes('tnt_specialty'), false);
+});
+
+test('Happiness column: satisfaction from the Town Hall view, ? when unseen, switchable', () => {
+  fresh();
+  let html = tnt.tableBuilder.buildResourceTable();
+  assert.match(html, /<td class="tnt_happiness[^"]*"[^>]*>\?<\/td>/);
+  tnt.data.storage.city[1].townHall = { satisfaction: 4210, mood: 'euphoric' };
+  html = tnt.tableBuilder.buildResourceTable();
+  assert.match(html, /<td class="tnt_happiness[^"]*"[^>]*data-cityinfo="happiness"[^>]*>(?:<img[^>]*ecstatic\.png[^>]*> )4,?210<\/td>/);
+  assert.ok(html.includes('data-resource="happiness"'));
+  assert.match(html, /<span[^>]*data-cityinfo="happinessHeader"[^>]*><img[^>]*ecstatic\.png/);
+  tnt.data.storage.settings.cityShowHappiness = false;
+  assert.equal(tnt.tableBuilder.buildResourceTable().includes('tnt_happiness'), false);
 });
 
 test('only the mines group can be switched off on its own', () => {
@@ -107,7 +134,7 @@ test('resource table follows the saved group order (header and every row)', () =
   assert.ok(row.indexOf('tnt_mine_wood') < row.indexOf('tnt_military_units'));
   assert.ok(row.indexOf('tnt_military_units') < row.indexOf('tnt_wood'));
   assert.ok(row.indexOf('tnt_wood') < row.indexOf('tnt_population'));
-  assert.equal(rowCells(html), 1 + 1 + 3 + 5 + 2 + 2);
+  assert.equal(rowCells(html), 1 + 1 + 5 + 5 + 2 + 2);
 });
 
 test('building table groups follow the saved order', async () => {

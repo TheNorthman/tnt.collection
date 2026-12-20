@@ -4,6 +4,22 @@
 // inside try/catch and can never change what the game does. Nothing consumes the events yet except the debug log.
 import { tnt } from '../core/tnt.js';
 import { createObserver } from './observer.js';
+import { probeReply, scanKeys } from './movementProbe.js';
+import { parseSendReply } from './transport.js';
+
+// The game's own transport dialog: a click while its form is on screen arms the detector for 20 s; the next reply that says
+// "order carried out" in that time is a send, and the Trade Fleet is read at once (do.fleet.afterSend). A false alarm only costs one read.
+const SEND_ARM_MS = 20000;
+let sendArmedAt = 0;
+export const transportFormOpen = (doc) => !!(doc && doc.querySelector('input[name="cargo_resource"], input[name="transporters"], #transportForm'));
+export function armSendDetector(doc, now = Date.now()) { if (transportFormOpen(doc)) sendArmedAt = now; return sendArmedAt; }
+export function takeSendReply(reply, now = Date.now()) {
+    if (!sendArmedAt || now - sendArmedAt > SEND_ARM_MS) return false;
+    let r = reply; if (typeof r === 'string') { try { r = JSON.parse(r); } catch (e) { return false; } }
+    if (!parseSendReply(r).ok) return false;
+    sendArmedAt = 0;
+    return true;
+}
 
 export function wrapParseResponse(target, onReply, seen = new WeakSet()) {
     if (!target || typeof target.parseResponse !== 'function' || target.parseResponse.__tntObserved) return false;
@@ -52,7 +68,15 @@ tnt.ikariam.install = function () {
     try {
         tnt.core.bus.on('ikariam:*', (e) => tnt.debug?.trail?.(`${e.name} #${e.seq}`));   // dev builds only: names of the last events for the report
         const seen = new WeakSet();
-        const onReply = (r) => tnt.ikariam.observer.observe(r);
+        const onReply = (r) => {
+            tnt.ikariam.observer.observe(r);
+            try { if (takeSendReply(r)) tnt.ikariam.do?.fleet?.afterSend?.(); } catch (e) { /* never break the game */ }
+            if (tnt.debug?.report) {   // dev builds only: remember the Trade Fleet view and any movement-looking keys, for the report
+                try { const p = probeReply(typeof r === 'string' ? JSON.parse(r) : r); if (p.navyHtml) tnt.debug.report('movements: Trade Fleet view html', p.navyHtml); if (p.keys.length) tnt.debug.report('movements: keys in last replies', p.keys.slice(0, 25)); } catch { /* diagnostics only */ }
+            }
+        };
+        try { document.addEventListener('click', () => armSendDetector(document), true); } catch (e) { /* no document */ }
+        tnt.debug?.probe?.('movements: live model keys', () => ({ model: scanKeys(typeof ikariam !== 'undefined' ? ikariam.model : null), background: scanKeys(typeof ikariam !== 'undefined' ? ikariam.backgroundView?.screen?.data : null) }));
         const a = typeof ajax !== 'undefined' && wrapParseResponse(ajax.Responder, onReply, seen);
         const b = typeof ikariam !== 'undefined' && wrapParseResponse(ikariam.controller?.ajaxResponder, onReply, seen);
         log(`[TNT] Ikariam observer installed (ajax.Responder: ${a}, controller responder: ${b})`, 2);

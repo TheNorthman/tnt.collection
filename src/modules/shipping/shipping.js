@@ -1,5 +1,5 @@
 import { tnt } from '../../core/tnt.js';
-import { planShipment, leavesTooLittle, reserveOf, checkCargo, fitShips, planFleet, roundShips } from '../../shared/shipMath.js';
+import { planShipment, leavesTooLittle, reserveOf, checkCargo, fitShips, planFleet, roundShips, loadingSeconds, trimMainToFleet } from '../../shared/shipMath.js';
 import { resourceFacts, RESOURCE_KEYS } from '../../shared/resourceInfo.js';
 import { warehouseSafe } from '../../shared/cityFacts.js';
 import { formatDuration } from '../../shared/resourceInfo.js';
@@ -59,6 +59,14 @@ function bookSent(r, srcId, cargo) {
     if (!r || !r.ok || r.dryRun || r.onScreen) return;
     const city = tnt.data.storage.city?.[srcId]; if (!city) return;
     for (const [k, v] of Object.entries(cargo || {})) if (typeof city[k] === 'number' && v > 0) city[k] = Math.max(0, city[k] - Math.floor(v));
+    // the "can be upgraded" (green) flag was stored when the town was last seen: clear it where the goods that are left no longer pay the next level
+    try {
+        Object.values(city.buildings || {}).flat().forEach(b => {
+            if (!b || !b.upgradable || b.underConstruction) return;
+            const c = tnt.tableBuilder.nextCostInfo(srcId, b);
+            if (c && c.items.some(i => Number.isFinite(i.value) && typeof city[i.resource] === 'number' && i.value > city[i.resource])) b.upgradable = false;
+        });
+    } catch (e) { /* no cost data seen yet: the flag stays until the next visit */ }
     try { tnt.core.storage.save(); } catch (e) { /* kept in memory */ }
     // show it right away: redraw the tables from the stored numbers
     try {
@@ -70,6 +78,32 @@ function bookSent(r, srcId, cargo) {
             tnt.tableBuilder.attachEventHandlers();
         }
     } catch (e) { /* the next normal redraw shows it */ }
+}
+
+// Free ships after our own orders. The route of a town that is not on screen can still report the old free numbers right after a send
+// (seen on Ronny's account 2026-12-19: the counts did not go down), so remember what is left and never trust a higher number for a while.
+const ledger = { S: null, F: null, at: 0 };
+const LEDGER_MS = 5 * 60 * 1000;
+function noteShipsSent(info, S, F, r) {
+    if (!info || !r || !r.ok || r.dryRun) return;
+    const fresh = Date.now() - ledger.at < LEDGER_MS;
+    const baseS = fresh && ledger.S !== null ? Math.min(ledger.S, info.freeShips ?? Infinity) : (info.freeShips ?? null);
+    const baseF = fresh && ledger.F !== null ? Math.min(ledger.F, info.freeFreighters ?? Infinity) : (info.freeFreighters ?? null);
+    ledger.S = baseS === null ? null : Math.max(0, baseS - (S || 0));
+    ledger.F = baseF === null ? null : Math.max(0, baseF - (F || 0));
+    ledger.at = Date.now();
+    // the header numbers of the game ("233 (233)", "3 (12)") count down too
+    try { const h = tnt.ikariam.do.header.setFreeShips({ ships: ledger.S, freighters: ledger.F }); tnt.core.debug?.log?.(`[TNT] shipping: header ship numbers set ${JSON.stringify(h)}`, 2); } catch (e) { /* the header keeps the game's number */ }
+}
+function ledgerOf(k) { return Date.now() - ledger.at < LEDGER_MS && ledger[k] !== null ? ledger[k] : undefined; }
+function applyLedger(info) {
+    if (!info) return info;
+    if (Date.now() - ledger.at >= LEDGER_MS) { ledger.at = 0; return info; }
+    let caught = true;
+    if (ledger.S !== null && Number.isFinite(info.freeShips)) { if (info.freeShips > ledger.S) { info.freeShips = ledger.S; caught = false; } }
+    if (ledger.F !== null && info.freeFreighters > ledger.F) { info.freeFreighters = ledger.F; caught = false; }
+    if (caught) ledger.at = 0;   // the game's own numbers went down by themselves: trust them again
+    return info;
 }
 
 // ---- the dialog ----
@@ -136,10 +170,17 @@ const bar = (s, c, after, cls, reserve) => {
 
 
 const isFr = (D) => D.F > 0;
-const freeS = (D) => (D.info && Number.isFinite(D.info.freeShips) ? D.info.freeShips : (tnt.ikariam.get.military.transporters()?.free ?? 0));
-const freeF = (D) => D.info?.freeFreighters ?? 0;
+// Free ships per type. Merchant ships and freighters are two separate pools for the whole account; the game's header ("0 (216)", "1 (13)")
+// is updated by every reply, the route read is the figure for this very order. Both are read and the LOWER one counts (a stale number is
+// always the higher one), then the ledger of our own orders caps it. Unknown counts as 0, never as "some".
+const lowest = (...v) => { const n = v.filter(Number.isFinite); return n.length ? Math.max(0, Math.min(...n)) : 0; };
+const headerShips = () => tnt.ikariam.get.military.transporters();
+const freeS = (D) => lowest(D.info?.freeShips, headerShips()?.free, ledgerOf('S'));
+const freeF = (D) => lowest(D.info?.freeFreighters, headerShips()?.freeFreighters, ledgerOf('F'));
+const hasFreighters = (D) => freeF(D) > 0 || (D.info?.freeFreighters ?? 0) > 0 || (headerShips()?.maxFreighters ?? 0) > 0;
 const capS = (D) => D.info?.shipCapacity || 500;
 const capF = (D) => D.info?.freighterCapacity || 50000;
+const loadSeconds = (D, total) => loadingSeconds(total, D.info?.loadingSpeed);
 const tripSeconds = (D) => (D.info ? (D.F > 0 ? (D.info.freighterJourneySeconds ?? D.info.journeySeconds * 20) : D.info.journeySeconds) : null);
 const canLeave = (D, k) => Math.floor(Math.max(0, D.facts[k].src.stock - reserveOf(D.facts[k].src, prefs().reserves).reserve));
 const GOODS = ['wood', 'wine', 'marble', 'crystal', 'sulfur'];
@@ -148,10 +189,10 @@ function openDialog(res, srcId, dstId) {
     const src = townFacts(srcId, res), dst = townFacts(dstId, res);
     if (!src || !dst) { toast('TNT: no data for these towns yet. Visit them once so the table has numbers.'); return; }
     css(); closeDialog();
-    const D = { res, srcId, dstId, src, dst, info: null, infoError: null, S: 1, F: 0, goods: {}, keep: 5000, busy: false, facts: {} };
+    const D = { res, srcId, dstId, src, dst, info: null, infoError: null, S: 0, F: 0, goods: {}, keep: 5000, busy: false, facts: {} };
     GOODS.forEach(k => { const a = k === res ? src : townFacts(srcId, k), b = k === res ? dst : townFacts(dstId, k); if (a && b) { D.facts[k] = { src: a, dst: b }; D.goods[k] = 0; } });
-    D.goods[res] = Math.min(500, canLeave(D, res));
     state.dlg = D;
+    firstLook(D, false);
     const ov = document.createElement('div');
     ov.id = 'tntShipOv'; D.ov = ov;
     document.body.appendChild(ov);
@@ -170,22 +211,27 @@ function closeDialog() {
 }
 async function loadRoute(D) {
     D.info = null; D.infoError = null; update(D);
-    try { D.info = await tnt.ikariam.do.transport.prepare(D.srcId, D.dstId); }
-    catch (e) { D.infoError = e.message || 'route could not be read'; }
-    if (D.info && D.info.freeFreighters > 0) tnt.core.debug?.log?.(`[TNT] shipping: freighter inputs of the transport form: ${JSON.stringify(D.info.freighterInputs)}`, 2);
-    if (state.dlg !== D) return;
-    if (D.info) {
-        const fix = (v, max) => Math.min(Math.max(0, v), max);
-        D.S = fix(D.S, freeS(D)); D.F = fix(D.F, freeF(D));
-        // first look: one ship, full of the main good
-        if (!D.touched) {
-            const can = canLeave(D, D.res), p = fleetFor(D, can, 'down');
-            D.S = p.S; D.F = p.F;
-            if (!D.S && !D.F && can > 0) D.S = Math.min(1, freeS(D));
-            D.goods[D.res] = Math.min(can, D.S * capS(D) + D.F * capF(D));
-        }
+    for (let tries = 0; tries < 2 && !D.info; tries++) {
+        try { D.info = applyLedger(await tnt.ikariam.do.transport.prepare(D.srcId, D.dstId)); D.infoError = null; }
+        catch (e) { D.infoError = e.message || 'route could not be read'; }
+        if (state.dlg !== D) return;
     }
-    drawFleet(D); drawGoods(D); update(D);
+    if (D.info && D.info.freeFreighters > 0) tnt.core.debug?.log?.(`[TNT] shipping: freighter inputs of the transport form: ${JSON.stringify(D.info.freighterInputs)}`, 2);
+    firstLook(D);
+}
+// Ships and the main good before the person has touched anything: freighters if one is free, else merchant ships; every count is clamped to
+// what is free NOW (header + route + ledger). Runs when the dialog opens (header numbers only, so no ship the game does not have is ever
+// shown) and again when the route has been read.
+function firstLook(D, draw = true) {
+    const fix = (v, max) => Math.min(Math.max(0, v), max);
+    D.S = fix(D.S, freeS(D)); D.F = fix(D.F, freeF(D));
+    if (!D.touched) {
+        const can = canLeave(D, D.res), p = fleetFor(D, can, 'down');
+        D.S = p.S; D.F = p.F;
+        if (!D.S && !D.F && can > 0) D.S = Math.min(1, freeS(D));
+        D.goods[D.res] = Math.min(can, D.S * capS(D) + D.F * capF(D));
+    }
+    if (draw) { drawFleet(D); drawGoods(D); update(D); }
 }
 
 function render(D) {
@@ -210,8 +256,8 @@ function render(D) {
 const val = (n) => (n ? String(n) : '');
 function drawFleet(D) {
     const rows = [['S', 'Merchant ships', freeS(D), capS(D)]];
-    if (D.info && D.info.freeFreighters > 0) rows.push(['F', 'Freighters', freeF(D), capF(D)]);
-    D.ov.querySelector('#tsFleet').innerHTML = rows.map(([k, lab, free, cap]) => `<span>${lab}</span><input type="range" data-fl="${k}" min="0" max="${Math.max(1, free)}" value="${D[k]}"><input type="number" min="0" data-fn="${k}" value="${val(D[k])}" placeholder="0" style="width:64px"><span class="small m" id="tsFl_${k}">${free} free · ${fmt(cap)} each</span>`).join('');
+    if (hasFreighters(D)) rows.push(['F', 'Freighters', freeF(D), capF(D)]);
+    D.ov.querySelector('#tsFleet').innerHTML = rows.map(([k, lab, free, cap]) => `<span>${lab}</span><input type="range" data-fl="${k}" min="0" max="${Math.max(1, free)}" value="${D[k]}" ${free > 0 ? '' : 'disabled'}><input type="number" min="0" data-fn="${k}" value="${val(D[k])}" placeholder="0" style="width:64px"><span class="small m" id="tsFl_${k}">${free} free · ${fmt(cap)} each</span>`).join('');
 }
 function drawGoods(D) {
     const pf = prefs(), r = pf.reserves;
@@ -299,11 +345,11 @@ function update(D) {
     if (wineBlock) w.push(['bad', `Rule: never send wine below ${pf.noWineBelowHours} h of own use (${esc(src.name)} would have ${fmtH(wineAfter / wf.src.use)}). Sending is off.`]);
     if (src.use > 0 && main.amount > 0 && srcAfter / src.use < 12) w.push(['amb', `${esc(src.name)} would hold only ${fmtH(srcAfter / src.use)} of its own use after sending.`]);
     if (src.safe && srcAfter < src.safe && main.amount > 0) w.push(['inf', `${esc(src.name)} drops below its safe amount (${fmt(src.safe)}). That part can be looted.`]);
-    if (c.total > 0 && D.info) w.push(['inf', `On the road for ${formatDuration(tripSeconds(D))}${D.F ? ' (a freighter slows the whole fleet)' : ''}, loading time not counted.`]);
+    if (c.total > 0 && D.info) w.push(['inf', `On the road for ${formatDuration(tripSeconds(D))}${D.F ? ' (a freighter slows the whole fleet)' : ''}${D.info.loadingSpeed > 0 ? `, plus ${formatDuration(loadSeconds(D, c.total))} loading at the Trading Port (${D.info.loadingSpeed} goods/s).` : ', loading time not counted (the game gave no loading speed).'}`]);
     $('#tsWarn').innerHTML = w.map(x => `<div class="warn ${x[0]}">${x[1]}</div>`).join('');
     const goodsText = c.items.filter(i => i.amount > 0).map(i => `${fmt(i.amount)} ${RES_NAME[i.key].toLowerCase()}`).join(' + ') || 'nothing';
-    const arr = D.info ? new Date(Date.now() + tripSeconds(D) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null;
-    $('#tsResult').innerHTML = `<div class="chips"><span class="chip ${c.over > 0 ? '' : 'good'}"><i>cargo</i><b>${fmt(c.total)} of ${fmt(c.capacity)}</b></span><span class="chip"><i>goods</i><b>${goodsText}</b></span>${D.info ? `<span class="chip"><i>trip</i><b>${formatDuration(tripSeconds(D))}</b></span><span class="chip"><i>arrives about</i><b>${arr}</b></span>` : ''}</div>`;
+    const arr = D.info ? new Date(Date.now() + (tripSeconds(D) + loadSeconds(D, c.total)) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null;
+    $('#tsResult').innerHTML = `<div class="chips"><span class="chip ${c.over > 0 ? '' : 'good'}"><i>cargo</i><b>${fmt(c.total)} of ${fmt(c.capacity)}</b></span><span class="chip"><i>goods</i><b>${goodsText}</b></span>${D.info ? `${D.info.loadingSpeed > 0 && c.total > 0 ? `<span class="chip"><i>loading</i><b>${formatDuration(loadSeconds(D, c.total))}</b></span>` : ''}<span class="chip"><i>trip</i><b>${formatDuration(tripSeconds(D))}</b></span><span class="chip"><i>arrives about</i><b>${arr}</b></span>` : ''}</div>`;
     const ok = !!D.info && c.total > 0 && c.over === 0 && !c.tooManyShips && (D.S + D.F) > 0 && !wineBlock && !D.busy;
     D.ov.querySelectorAll('[data-act="send"],[data-act="another"]').forEach(b => { b.disabled = !ok; });
     D.plan = c;
@@ -311,14 +357,22 @@ function update(D) {
 
 function onInput(e, D) {
     const t = e.target, pf = prefs(), n = Math.max(0, Math.floor(+t.value || 0));
-    if (t.dataset.fl) { D[t.dataset.fl] = n; const i = D.ov.querySelector(`[data-fn="${t.dataset.fl}"]`); if (i) i.value = val(n); D.touched = true; }
-    else if (t.dataset.fn) { D[t.dataset.fn] = n; const r = D.ov.querySelector(`[data-fl="${t.dataset.fn}"]`); if (r) r.value = n; D.touched = true; }
+    if (t.dataset.fl) { D[t.dataset.fl] = n; const i = D.ov.querySelector(`[data-fn="${t.dataset.fl}"]`); if (i) i.value = val(n); D.touched = true; trimToShips(D); }
+    else if (t.dataset.fn) { D[t.dataset.fn] = n; const r = D.ov.querySelector(`[data-fl="${t.dataset.fn}"]`); if (r) r.value = n; D.touched = true; trimToShips(D); }
     else if (t.dataset.g) { D.goods[t.dataset.g] = n; D.touched = true; }
     else if (t.id === 'tsKeep') D.keep = n;
     else if (t.dataset.wr) { pf.noWineBelowHours = +t.value || 0; savePrefs(); }
     else if (t.dataset.p) { pf.reserves[t.dataset.p].value = n; savePrefs(); }
     else return;
     update(D);
+}
+// Changing the ships sets the main good to what the fleet carries (or all the town can spare); other goods stay as typed. Typing goods by hand is never changed.
+function trimToShips(D) {
+    const k = D.res, now = Math.floor(D.goods[k] || 0);
+    const others = GOODS.reduce((a, g) => a + (g === k ? 0 : Math.min(Math.floor(D.goods[g] || 0), D.facts[g] ? canLeave(D, g) : 0)), 0);
+    // the ships fill with the main good (up to what the town can spare), so more ships raise it and fewer ships lower it
+    const next = trimMainToFleet({ main: canLeave(D, k), others, capacity: D.S * capS(D) + D.F * capF(D) });
+    if (next !== now) { D.goods[k] = next; setField(D, `[data-g="${k}"]`, next); }
 }
 function setField(D, sel, v) { const el = D.ov.querySelector(sel); if (el) el.value = val(v); }
 function onClick(e, D) {
@@ -348,6 +402,7 @@ async function doSend(D, closeAfter) {
     const cargo = Object.fromEntries(c.items.filter(i => i.amount > 0).map(i => [i.key, i.amount]));
     const r = await tnt.ikariam.do.transport.send({ srcId: D.srcId, dstId: D.dstId, cargo, ships: D.S, freighters: D.info.hasFreighterInput ? D.F : undefined, fields: D.info.fields, dryRun: dry });
     D.busy = false;
+    noteShipsSent(D.info, D.S, D.F, r);
     bookSent(r, D.srcId, cargo);
     if (!r.ok) { toast(`TNT: not sent. ${r.text}`); return update(D); }
     const pf = prefs(), text = c.items.filter(i => i.amount > 0).map(i => `${fmt(i.amount)} ${RES_NAME[i.key].toLowerCase()}`).join(' + ');
@@ -370,13 +425,14 @@ async function quickRepeat(res, srcId, dstId) {
     if (!last) return false;
     const src = townFacts(srcId, res), dst = townFacts(dstId, res);
     if (!src || !dst) return false;
-    let info; try { info = await tnt.ikariam.do.transport.prepare(srcId, dstId); } catch (e) { toast('TNT: the route could not be read.'); return true; }
+    let info; try { info = applyLedger(await tnt.ikariam.do.transport.prepare(srcId, dstId)); } catch (e) { toast('TNT: the route could not be read.'); return true; }
     const pf = prefs(), cap = info.shipCapacity || 500;
     const p = planShipment({ mode: 'ships', p: { ships: last.ships }, shipCap: cap, freeShips: info.freeShips ?? 0, src, dst, reserves: pf.reserves });
     if (p.n <= 0) { toast('TNT: nothing to send now (no free ships or the reserve is in the way).'); return true; }
     if (res === 'wine' && pf.noWineOn !== false && leavesTooLittle(p.srcAfter, src.use, pf.noWineBelowHours)) { toast(`TNT: wine rule stops this (would leave ${src.name} below ${pf.noWineBelowHours} h of own use).`); return true; }
     const dry = isDryRun();
     const r = await tnt.ikariam.do.transport.send({ srcId, dstId, cargo: { [res]: p.goods }, ships: p.n, fields: info.fields, dryRun: dry });
+    noteShipsSent(info, p.n, 0, r);
     bookSent(r, srcId, { [res]: p.goods });
     toast(r.ok ? `${dry ? 'TNT dry run: would send' : 'Sent'} ${p.n} ship${p.n > 1 ? 's' : ''} (${fmt(p.goods)} ${RES_NAME[res].toLowerCase()}) ${src.name} → ${dst.name}.${dry ? ' Nothing was sent.' : ''}` : `TNT: not sent. ${r.text}`);
     return true;

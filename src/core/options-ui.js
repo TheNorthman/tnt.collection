@@ -1,5 +1,6 @@
 import { tnt } from './tnt.js';
 import { hidePremiumBanners } from '../shared/premiumBanner.js';
+import { applyGroupOrder } from '../modules/resourceOverview/groupOrder.js';
 // options-ui.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
 // UI module - handle all DOM manipulation and event binding
@@ -23,6 +24,34 @@ tnt.ui.openOptions = function (tabIndex = 0) {
             $('#tntOptionsView table.table01 tr').not(':even').addClass('alt');
             // The game puts its premium banner into every window; hide it here too
             const hideBanner = () => { hidePremiumBanners(document); tnt.ikariam.do.window.refit(); };
+            // The corner badge hangs out of the content box: let the game's wrappers show it (they clip by default)
+            const unclip = () => {
+                let el = document.getElementById('tntOptionsView');
+                for (let i = 0; el && i < 30 && el !== document.body; i++, el = el.parentElement) {
+                    if (i > 0 || el.id === 'mainview') { el.style.overflow = 'visible'; el.style.clipPath = 'none'; el.style.clip = 'auto'; }
+                }
+            };
+            // The game paints its blank corner square above anything inside the content, so the badge is moved up to the window box itself
+            const placeCorner = () => {
+                const badge = document.querySelector('#tntOptionsView .tntCornerIcon');
+                const box = document.getElementById('TNTCollection');
+                if (badge && box) box.appendChild(badge);
+                if (__TNT_DEBUG__ && tnt.debug && badge) {
+                    const d = (el) => { const b = el.getBoundingClientRect(); const cs = getComputedStyle(el); return `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${typeof el.className === 'string' && el.className ? '.' + el.className.trim().replace(/\\s+/g, '.') : ''} ${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}x${Math.round(b.height)} pos=${cs.position} z=${cs.zIndex}`; };
+                    const pseudo = (el, w) => { const cs = getComputedStyle(el, w); return cs.content !== 'none' ? `${w} ${cs.width}x${cs.height} pos=${cs.position} z=${cs.zIndex} bg=${cs.backgroundImage.slice(0, 80)}` : null; };
+                    setTimeout(() => {
+                        const r = badge.getBoundingClientRect();
+                        badge.style.pointerEvents = 'auto';
+                        const at = (x, y) => document.elementsFromPoint(x, y).slice(0, 10).map(d);
+                        const rep = { badge: d(badge), atBadgeCenter: at(r.left + 30, r.top + 30), atBadgeTopLeft: at(r.left + 6, r.top + 6), atLeftOfBadge: at(r.left - 10, r.top + 30), boxPseudo: [pseudo(box, '::before'), pseudo(box, '::after')], cPseudo: [pseudo(box.parentElement, '::before'), pseudo(box.parentElement, '::after')] };
+                        badge.style.pointerEvents = 'none';
+                        tnt.debug.report('options corner', rep);
+                    }, 600);
+                }
+            };
+            unclip();
+            setTimeout(unclip, 300);
+            placeCorner();
             hideBanner();
             setTimeout(hideBanner, 300);
             setTimeout(hideBanner, 1000);
@@ -40,18 +69,12 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             // Helper to flatten and format an object as key1:val1, key2:val2
             function fmt(obj) {
                 if (!obj || typeof obj !== 'object') return '';
-                return Object.entries(obj)
-                    .map(([k, v]) => `${k}:${v}`)
-                    .join(', ');
+                return Object.entries(obj).map(([k, v]) => `${k} <b>${v}</b>`).join(' &middot; ');
             }
-            const citymap = fmt(layoutPrefs.layout.citymap);
-            const mainbox = fmt(layoutPrefs.layout.mainbox);
-            const sidebar = fmt(layoutPrefs.layout.sidebar);
-            layoutDataHtml = `<div id="tntLayoutCurrentData" style="margin-top:5px;font-size:10px;color:#666;word-break:break-all;line-height:1.4;">
-                <span><b>citymap</b>: ${citymap || '-'}</span><br/>
-                <span><b>mainbox</b>: ${mainbox || '-'}</span><br/>
-                <span><b>sidebar</b>: ${sidebar || '-'}</span>
-            </div>`;
+            const line = (name, obj) => `<tr><td class="tntLayoutName">${name}</td><td>${fmt(obj) || '-'}</td></tr>`;
+            layoutDataHtml = `<table id="tntLayoutCurrentData"><tbody>
+                ${line('City map', layoutPrefs.layout.citymap)}${line('Main box', layoutPrefs.layout.mainbox)}${line('Sidebar', layoutPrefs.layout.sidebar)}
+            </tbody></table>`;
         }
 
         const dbg = tnt.settings.get('debug') || {};
@@ -62,11 +85,13 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
         const row = (id, checked, name, info) =>
             `<tr><td style="width:40px;">${cb(id, checked)}</td><td class="tntOpt">${name}${help(info)}</td></tr>`;
         // Collapsible section: click the header bar to fold it
-        const section = (title, rowsHtml, open = true) => `
+        // The fold state is remembered per section title (setting optionsSections: { title: true|false }), stored at once on click
+        const foldState = tnt.settings.get('optionsSections', {}) || {};
+        const section = (title, rowsHtml, defaultOpen = true) => { const open = typeof foldState[title] === 'boolean' ? foldState[title] : defaultOpen; return `
             <div class="tntBox">
-                <h3${open ? '' : ' class="tntCollapsed"'}>${title}</h3>
+                <h3${open ? '' : ' class="tntCollapsed"'} data-tnt-fold="${esc(title)}">${title}</h3>
                 <div class="content"${open ? '' : ' style="display:none;"'}><table class="table01"><tbody>${rowsHtml}</tbody></table></div>
-            </div>`;
+            </div>`; };
         // Two columns side by side (each argument is the HTML of one or more sections)
         const cols = (left, right) => `<div class="tntMulti">${left}${right}</div>`;
         const rows = (list) => list.map(r => row(r[0], r[1], r[2], r[3])).join('');
@@ -80,38 +105,93 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                     </td></tr>
                     ${hasDebug ? row('tntDebugEnable', dbg.enable ?? true, 'Dev report bar', 'Show the bar that copies a diagnostic report for Claude (dev builds only)') : ''}`, false);
         })();
+        const secNav = section('Navigation', rows([
+            ['tntAllRemoveFooterNavigation', settings.removeFooterNavigation, 'Remove footer navigation', 'Hide the navigation bar at the bottom'],
+            ['tntAllChangeNavigationCoord', settings.changeNavigationCoord, 'Number coord input', 'Make the footer coordinate fields number inputs']
+        ]));
+        const secFleet = section('Trade Fleet', rows([
+            ['tntMerchantNavyExpandAll', tnt.settings.get('merchantNavyExpandAll', true), 'Expand all rows', 'Open the Trade Fleet view with every transport row expanded'],
+            ['tntFleetAutoRefresh', tnt.settings.get('fleetAutoRefresh', true) !== false, 'Read transports in the background', 'Read the Trade Fleet every few minutes (the same request the game makes when you open it) so the town and resource tooltips show goods on their way']
+        ]));
+        const secShip = section('Shipping (drag a resource number onto the same resource of another town)', rows([
+            ['tntShippingDryRun', tnt.settings.get('shippingDryRun', true) !== false, 'Dry run', 'Show everything but do not really send ships. Switch off to send for real.'],
+            ['tntShippingShiftDrop', tnt.settings.get('shippingShiftDrop', true) !== false, 'Shift-drop repeats the last amount', 'Hold Shift while dropping to send the last amount of that route without the dialog']
+        ]));
+
         const tabGeneral = cols(
             section('Interface', rows([
                 ['tntAllRemovePremiumOffers', settings.removePremiumOffers, 'Remove premium offers', 'Hide the premium advertising banners'],
                 ['tntNotificationAdvisors', settings.notificationAdvisors, 'Advisor notifications', 'Show notifications from your advisors'],
-                ['tntNotificationSound', settings.notificationSound, 'Notification sound', 'Play a sound with advisor notifications']
+                ['tntNotificationSound', settings.notificationSound, 'Notification sound', 'Play a sound with advisor notifications'],
+                ['tntAllMuteCinema', settings.muteCinema, 'Mute Cinema videos', 'Start YouTube videos in the Cinema muted. Click the speaker in the player to hear them']
             ])) +
+            secNav + secFleet +
             section('Modules', tnt.core.modules.list().map(m =>
                 row('tntModule_' + m.id, m.enabled, m.name, m.description || '')).join(''), false),
             section('Layout', `
                 ${row('tntLayoutMaintain', layoutPrefs.maintainLayout, 'Keep my layout', 'Auto-save and restore the page layout')}
                 <tr><td colspan="2"><div id="tntLayoutControls">
-                    <input id="tntLayoutCapture" type="button" class="button" value="Capture current layout" />
-                    <input id="tntLayoutReset" type="button" class="button" value="Reset saved layout" />
-                    ${layoutDataHtml}
+                    <div class="tntLayoutButtons">
+                        <input id="tntLayoutCapture" type="button" class="button" value="Capture current layout" />
+                        <input id="tntLayoutReset" type="button" class="button" value="Reset saved layout" />
+                    </div>
+                    ${layoutDataHtml ? `<div class="tntLayoutSaved"><div class="tntLayoutTitle">Saved layout</div>${layoutDataHtml}</div>` : ''}
                 </div></td></tr>`) + aboutSection);
 
+        // The Overview panel list: master switch, then the column groups in the order the table shows them, each with its columns in
+        // the table's order. Rows can be dragged (a column inside its group, a whole group by its header); Save stores the order.
+        const overviewRows = () => {
+            const items = {
+                cityInfo: [
+                    ['townHallHeader', 'tntCityShowTownHall', resourceSettings.showTownHall, 'Town Hall', 'Town Hall level of each town'],
+                    ['palaceOrColony', 'tntCityShowPalace', resourceSettings.showPalace, 'Palace / Governor', "Palace or Governor's Residence level of each town"],
+                    ['population', 'tntCityShowResourcesPorpulation', resourceSettings.showPopulation, 'Population', ''],
+                    ['citizens', 'tntCityShowResourcesCitizens', resourceSettings.showCitizens, 'Citizens', ''],
+                    ['gold', 'tntCityShowResourcesGold', resourceSettings.showGold, 'Gold per hour', 'Net gold of each town'],
+                    ['happiness', 'tntCityShowHappiness', resourceSettings.showHappiness, 'Happiness', 'Satisfaction of each town (from its Town Hall view)'],
+                    ['specialty', 'tntCityShowSpecialty', resourceSettings.showSpecialty, 'Specialty', 'The building in the chosen position of each town (click opens it). Default is position 10']
+                ],
+                resources: [
+                    ['wood', 'tntCityShowResourcesWoods', resourceSettings.showWood, 'Wood', ''],
+                    ['wine', 'tntCityShowResourcesWine', resourceSettings.showWine, 'Wine', ''],
+                    ['marble', 'tntCityShowResourcesMarble', resourceSettings.showMarble, 'Marble', ''],
+                    ['crystal', 'tntCityShowResourcesCrystal', resourceSettings.showCrystal, 'Crystal', ''],
+                    ['sulfur', 'tntCityShowResourcesSulfur', resourceSettings.showSulfur, 'Sulfur', '']
+                ],
+                military: [
+                    ['militaryUnits', 'tntCityShowMilitaryUnits', resourceSettings.showMilitaryUnits, 'Military units', 'Show military units'],
+                    ['navy', 'tntCityShowNavy', resourceSettings.showNavy, 'Navy', 'Show navy']
+                ],
+                mines: [
+                    ['mines', 'tntCityShowMines', resourceSettings.showMines, 'Mines', 'Show the wood and luxury mine levels']
+                ]
+            };
+            const labels = { cityInfo: 'City info', resources: 'Resources', military: 'Military', mines: 'Mines' };
+            const savedCols = (tnt.settings.get('columnOrder') || {}).tnt_resources_table || {};
+            const groups = applyGroupOrder(['cityInfo', 'resources', 'military', 'mines'], tnt.settings.get('resourceGroupOrder'));
+            let html = row('tntCityShowResources', resourceSettings.showResources, 'Show TNT overview', 'Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it');
+            groups.forEach(g => {
+                html += `<tr class="tntOvHead" draggable="true" data-group="${g}"><td colspan="2" class="tntOpt">&#8942;&#8942; ${labels[g]}</td></tr>`;
+                const byKey = Object.fromEntries(items[g].map(i => [i[0], i]));
+                applyGroupOrder(items[g].map(i => i[0]), savedCols[g]).forEach(k => {
+                    const i = byKey[k];
+                    let r = row(i[1], i[2], i[3], i[4]).replace('<tr>', `<tr class="tntOvItem" draggable="true" data-group="${g}" data-col-key="${k}">`);
+                    if (k === 'specialty') {
+                        const cur = resourceSettings.specialtyPosition;
+                        const opts = Array.from({ length: 17 }, (_, n) => `<option value="${n}"${n === cur ? ' selected="selected"' : ''}>${n}</option>`).join('');
+                        r = r.replace('</td></tr>', ` <select id="tntSpecialtyPosition" class="tntSelect" title="Building position (slot) shown in the column">${opts}</select></td></tr>`);
+                    }
+                    html += r;
+                });
+            });
+            return html;
+        };
+
         const tabCity = cols(
-            section('Overview panel', rows([
-                ['tntCityShowResources', resourceSettings.showResources, 'Show resources', 'The overview of all your cities'],
-                ['tntCityShowResourcesPorpulation', resourceSettings.showPopulation, 'Population', ''],
-                ['tntCityShowResourcesCitizens', resourceSettings.showCitizens, 'Citizens', ''],
-                ['tntCityShowResourcesGold', resourceSettings.showGold, 'Gold per hour', 'Net gold of each town'],
-                ['tntCityShowResourcesWoods', resourceSettings.showWood, 'Wood', ''],
-                ['tntCityShowResourcesWine', resourceSettings.showWine, 'Wine', ''],
-                ['tntCityShowResourcesMarble', resourceSettings.showMarble, 'Marble', ''],
-                ['tntCityShowResourcesCrystal', resourceSettings.showCrystal, 'Crystal', ''],
-                ['tntCityShowResourcesSulfur', resourceSettings.showSulfur, 'Sulfur', ''],
-                ['tntCityShowMines', resourceSettings.showMines, 'Mines', 'Show mines']
-            ])),
-            section('Military', rows([
-                ['tntCityShowMilitaryUnits', resourceSettings.showMilitaryUnits, 'Military units', 'Show military units'],
-                ['tntCityShowNavy', resourceSettings.showNavy, 'Navy', 'Show navy'],
+            section('Overview panel (drag the rows to reorder the columns)', overviewRows()),
+            section('Tables (all off = a quick list of your towns)', rows([
+                ['tntCityShowResourcesTable', resourceSettings.showResourcesTable, 'Resources table', 'The resource and city overview'],
+                ['tntCityShowBuildingsTable', resourceSettings.showBuildingsTable, 'Buildings table', 'Building levels per town'],
                 ['tntCityShowArmy', resourceSettings.showArmy, 'Army table', 'Army per unit type'],
                 ['tntCityShowFleet', resourceSettings.showFleet, 'Navy table', 'Navy per ship type']
             ])) +
@@ -122,20 +202,19 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                 ['tntCityRemoveWaterAnimations', settings.removeWaterAnimations, 'Remove water animation', 'Hide the animated sea, river and well'],
                 ['tntCityRemoveWalkers', settings.removeWalkers, 'Remove walking citizens', 'Hide the citizens walking around and on the beach. Their speech tooltips go with them'],
                 ['tntCityRemoveSeaCreatures', settings.removeSeaCreatures, 'Remove dolphins and sea monster', 'Hide the dolphins and the sea monster in the city view']
-            ])));
+            ])) +
+            section('Tooltips', rows([
+                ['tntTooltipShowProduction', tnt.settings.get('tooltipShowProduction', true) !== false, 'Show Production', 'List the producing towns in the tooltip of a resource the town does not produce itself'],
+                ['tntTooltipShowIncome', tnt.settings.get('tooltipShowIncome', true) !== false, 'Show Income', 'List citizens, priests and scientists income in the Gold tooltip of a town'],
+                ['tntTooltipShowTransports', tnt.settings.get('tooltipShowTransports', true) !== false, 'Show Transports', 'List the goods on their way in the town and resource tooltips (the brown part of the warehouse bar stays)']
+            ])) + secShip);
 
         const tabIsland = cols(section('Island view', rows([
             ['tntIslandShowCityLvl', settings.showCityLvl, 'Town levels on islands', 'Show the town hall level of each town on the island']
         ])), '');
 
-        const tabWorld = cols(section('Navigation', rows([
-            ['tntAllRemoveFooterNavigation', settings.removeFooterNavigation, 'Remove footer navigation', 'Hide the navigation bar at the bottom'],
-            ['tntAllChangeNavigationCoord', settings.changeNavigationCoord, 'Number coord input', 'Make the footer coordinate fields number inputs']
-        ])) + section('Trade Fleet', rows([
-            ['tntMerchantNavyExpandAll', tnt.settings.get('merchantNavyExpandAll', true), 'Expand all rows', 'Open the Trade Fleet view with every transport row expanded']
-        ])) + section('Shipping (drag a resource number onto the same resource of another town)', rows([
-            ['tntShippingDryRun', tnt.settings.get('shippingDryRun', true) !== false, 'Dry run', 'Show everything but do not really send ships. Switch off to send for real.'],
-            ['tntShippingShiftDrop', tnt.settings.get('shippingShiftDrop', true) !== false, 'Shift-drop repeats the last amount', 'Hold Shift while dropping to send the last amount of that route without the dialog']
+        const tabWorld = cols(section('World map', rows([
+            ['tntWorldDimUninhabited', tnt.settings.get('worldDimUninhabited', true) !== false, 'Dim uninhabited islands', 'Show islands without any towns at half brightness on the world map']
         ])), '');
 
         const tabs = [['General', tabGeneral], ['City', tabCity], ['Island', tabIsland], ['World', tabWorld]];
@@ -143,6 +222,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             <div id="mainview">
               <div id="tntOptionsView">
                 <div class="buildingDescription"><h1>TNT Collection Menu</h1></div>
+                <div class="tntCornerIcon" title="TNT Collection"></div>
                 <ul class="tabmenu">
                     ${tabs.map((t, i) => `<li class="tab${i === activeTab ? ' selected' : ''}" data-tnt-tab="${i}"><b>${t[0]}</b></li>`).join('')}
                 </ul>
@@ -166,6 +246,9 @@ tnt.events.attachOptionsEventHandlers = function () {
         // Collapsible sections: click a header bar to fold or unfold it
         $("#tntOptionsView .tntBox > h3").on("click", function () {
             $(this).toggleClass('tntCollapsed').next('.content').toggle();
+            const state = Object.assign({}, tnt.settings.get('optionsSections', {}) || {});
+            state[$(this).attr('data-tnt-fold')] = !$(this).hasClass('tntCollapsed');
+            tnt.settings.set('optionsSections', state);
             tnt.ikariam.do.window.refit();
         });
 
@@ -180,10 +263,45 @@ tnt.events.attachOptionsEventHandlers = function () {
         });
 
 
+        // Overview panel: drag a column row inside its group, or a group header to move the whole group (stored on Save)
+        let ovDrag = null;
+        const ovRows = (g) => $(`#tntOptionsView tr.tntOvItem[data-group="${g}"]`);
+        $('#tntOptionsView').off('.tntOv')
+            .on('dragstart.tntOv', 'tr.tntOvItem, tr.tntOvHead', function (e) {
+                ovDrag = this;
+                const dt = e.originalEvent && e.originalEvent.dataTransfer;
+                if (dt) { dt.effectAllowed = 'move'; dt.setData('text/plain', 'tnt'); }
+            })
+            .on('dragover.tntOv', 'tr.tntOvItem, tr.tntOvHead', function (e) {
+                if (!ovDrag || ovDrag === this) return;
+                const sameKind = $(ovDrag).hasClass('tntOvHead') ? $(this).hasClass('tntOvHead') : ($(this).hasClass('tntOvItem') && this.getAttribute('data-group') === ovDrag.getAttribute('data-group'));
+                if (sameKind) e.preventDefault();
+            })
+            .on('drop.tntOv', 'tr.tntOvItem, tr.tntOvHead', function (e) {
+                e.preventDefault();
+                const from = ovDrag; ovDrag = null;
+                if (!from || from === this) return;
+                const after = ($(from).index() < $(this).index());
+                if ($(from).hasClass('tntOvHead')) {
+                    const block = $(from).add(ovRows(from.getAttribute('data-group')));
+                    const target = $(this).add(ovRows(this.getAttribute('data-group')));
+                    if (after) target.last().after(block); else $(this).before(block);
+                } else if (after) $(this).after(from); else $(this).before(from);
+            })
+            .on('dragend.tntOv', function () { ovDrag = null; });
+
+        // order shown now, to store it on Save only when it was changed
+        const ovOrder = () => ({
+            groups: $('#tntOptionsView tr.tntOvHead').map(function () { return this.getAttribute('data-group'); }).get(),
+            cols: Object.fromEntries(['cityInfo', 'resources', 'military'].map(g => [g, ovRows(g).map(function () { return this.getAttribute('data-col-key'); }).get()]))
+        });
+        const ovInitial = JSON.stringify(ovOrder());
+
         const settingHandlers = {
             'tntAllRemovePremiumOffers': 'allRemovePremiumOffers',
             'tntAllRemoveFooterNavigation': 'allRemoveFooterNavigation',
             'tntAllChangeNavigationCoord': 'allChangeNavigationCoord',
+            'tntAllMuteCinema': 'allMuteCinema',
             'tntIslandShowCityLvl': 'islandShowCityLvl',
             'tntCityRemoveFlyingShop': 'cityRemoveFlyingShop',
             'tntCityRemoveBirds': 'cityRemoveBirds',
@@ -192,9 +310,13 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntCityRemoveWalkers': 'cityRemoveWalkers',
             'tntCityRemoveSeaCreatures': 'cityRemoveSeaCreatures',
             'tntCityShowResources': 'cityShowResources',
+            'tntCityShowTownHall': 'cityShowTownHall',
+            'tntCityShowPalace': 'cityShowPalace',
             'tntCityShowResourcesPorpulation': 'cityShowResourcesPorpulation',
             'tntCityShowResourcesCitizens': 'cityShowResourcesCitizens',
             'tntCityShowResourcesGold': 'cityShowResourcesGold',
+            'tntCityShowHappiness': 'cityShowHappiness',
+            'tntCityShowSpecialty': 'cityShowSpecialty',
             'tntCityShowResourcesWoods': 'cityShowResourcesWoods',
             'tntCityShowResourcesWine': 'cityShowResourcesWine',
             'tntCityShowResourcesMarble': 'cityShowResourcesMarble',
@@ -202,12 +324,19 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntCityShowResourcesSulfur': 'cityShowResourcesSulfur',
             'tntCityShowMilitaryUnits': 'cityShowMilitaryUnits',
             'tntCityShowNavy': 'cityShowNavy',
+            'tntCityShowResourcesTable': 'cityShowResourcesTable',
+            'tntCityShowBuildingsTable': 'cityShowBuildingsTable',
             'tntCityShowArmy': 'cityShowArmy',
             'tntCityShowFleet': 'cityShowFleet',
             'tntCityShowMines': 'cityShowMines',
             'tntNotificationAdvisors': 'notificationAdvisors',
             'tntNotificationSound': 'notificationSound',
             'tntMerchantNavyExpandAll': 'merchantNavyExpandAll',
+            'tntFleetAutoRefresh': 'fleetAutoRefresh',
+            'tntTooltipShowIncome': 'tooltipShowIncome',
+            'tntTooltipShowTransports': 'tooltipShowTransports',
+            'tntTooltipShowProduction': 'tooltipShowProduction',
+            'tntWorldDimUninhabited': 'worldDimUninhabited',
             'tntShippingDryRun': 'shippingDryRun',
             'tntShippingShiftDrop': 'shippingShiftDrop'
         };
@@ -217,6 +346,18 @@ tnt.events.attachOptionsEventHandlers = function () {
             Object.entries(settingHandlers).forEach(([elementId, settingKey]) => {
                 tnt.settings.set(settingKey, $(`#${elementId}`).is(':checked'));
             });
+
+            // Specialty column: which building position it shows
+            const specPos = parseInt($('#tntSpecialtyPosition').val(), 10);
+            if (Number.isInteger(specPos) && specPos >= 0 && specPos <= 16) tnt.settings.set('cityShowSpecialtyPosition', specPos);
+
+            // Overview panel order (only when it was dragged)
+            const ovNow = ovOrder();
+            if (JSON.stringify(ovNow) !== ovInitial) {
+                tnt.settings.set('resourceGroupOrder', ovNow.groups);
+                const all = tnt.settings.get('columnOrder') || {};
+                tnt.settings.set('columnOrder', { ...all, tnt_resources_table: { ...(all.tnt_resources_table || {}), ...ovNow.cols } });
+            }
 
             // Layout keeping: same on/off logic as before
             const layoutPrefs = tnt.settings.getLayoutPrefs();

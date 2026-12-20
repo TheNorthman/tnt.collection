@@ -41,6 +41,7 @@ tnt.settings = {
             const maxed = tnt.data.storage.settings.maxedLvl || {};
             if (buildingType === 'palaceOrColony') {
                 // derived from the two real buildings (an old stored palaceOrColony value is ignored)
+                if (!this.isMaxCustom('palaceOrColony')) return this.highestBuildingLevel(['palace', 'palaceColony']) || Math.max(this.getMaxedLvl('palace'), this.getMaxedLvl('palaceColony'));
                 const p = this.getMaxedLvl('palace');
                 const c = this.getMaxedLvl('palaceColony');
                 return Math.max(p, c);
@@ -51,8 +52,72 @@ tnt.settings = {
                 if (!isNaN(parsed) && parsed >= 0) return parsed;
             }
 
+            // No own number: "Highest building level" = the highest combined level any of the towns has reached (what a town of this
+            // account can be brought to); the game's own highest level only while no town has been seen with the building.
+            if (!this.isMaxCustom(buildingType)) {
+                const seen = this.highestBuildingLevel([buildingType]);
+                if (seen > 0) return seen;
+            }
             const def = TNT_BUILDING_DEFINITIONS.find(b => b.key === buildingType);
             return def && def.maxedLvl ? def.maxedLvl : 0;
+        },
+
+        // Highest combined level (sum over the listed building types in one town) over all stored towns; 0 when none has it.
+        highestBuildingLevel(types) {
+            let best = 0;
+            for (const c of Object.values(tnt.data.storage.city || {})) {
+                const b = c && c.buildings;
+                if (!b) continue;
+                let sum = 0;
+                for (const t of types) for (const x of (Array.isArray(b[t]) ? b[t] : [])) sum += parseInt(x.level, 10) || 0;
+                if (sum > best) best = sum;
+            }
+            return best;
+        },
+
+        // Red-background limit per resource (wood, wine, marble, crystal, sulfur): the cell turns red below this amount.
+        defaultMinLimit(res) {
+            return res === 'wood' || res === 'wine' ? 100000 : 50000;
+        },
+
+        getMinLimit(res) {
+            const v = parseInt(tnt.data.storage.settings?.minLimits?.[res], 10);
+            return !isNaN(v) && v >= 0 ? v : this.defaultMinLimit(res);
+        },
+
+        // empty or default value removes the override
+        setMinLimit(res, value) {
+            if (!tnt.data.storage.settings) tnt.data.storage.settings = {};
+            const limits = tnt.data.storage.settings.minLimits || (tnt.data.storage.settings.minLimits = {});
+            const parsed = parseInt(value, 10);
+            if (value === '' || isNaN(parsed) || parsed < 0 || parsed === this.defaultMinLimit(res)) delete limits[res];
+            else limits[res] = parsed;
+            tnt.core.storage.save();
+        },
+
+        // Config mode shows "Highest building level" (highest combined level of any town, no override) or "Custom" (own number) per column.
+        // Custom is on while an override is stored, or while the user picked it (flag in maxedMode, so a custom value equal to the
+        // default, which is stored as no override, still shows as Custom).
+        isMaxCustom(buildingType) {
+            const st = tnt.data.storage.settings || {};
+            const keys = buildingType === 'palaceOrColony' ? ['palace', 'palaceColony'] : [buildingType];
+            return keys.some(k => (st.maxedMode || {})[k] === 'custom' || (st.maxedLvl || {})[k] !== undefined);
+        },
+        setMaxMode(buildingType, mode) {
+            if (!tnt.data.storage.settings) tnt.data.storage.settings = {};
+            const st = tnt.data.storage.settings;
+            const keys = buildingType === 'palaceOrColony' ? ['palace', 'palaceColony'] : [buildingType];
+            st.maxedMode = st.maxedMode || {};
+            if (mode === 'custom') {
+                // start from the number the column uses now, stored even when it equals the game's own level
+                const now = this.getMaxedLvl(buildingType);
+                st.maxedLvl = st.maxedLvl || {};
+                keys.forEach(k => { st.maxedMode[k] = 'custom'; if (now > 0 && st.maxedLvl[k] === undefined) st.maxedLvl[k] = now; });
+                tnt.core.storage.save();
+                return;
+            }
+            keys.forEach(k => { delete st.maxedMode[k]; });
+            this.resetMaxedLvl(buildingType);   // saves
         },
 
         resetMaxedLvl(buildingType) {
@@ -174,9 +239,14 @@ tnt.settings = {
         getResourceDisplaySettings() {
             return {
                 showResources: this.get("cityShowResources", true),
+                showTownHall: this.get("cityShowTownHall", true),
+                showPalace: this.get("cityShowPalace", false),
                 showPopulation: this.get("cityShowResourcesPorpulation", true),
                 showCitizens: this.get("cityShowResourcesCitizens", true),
                 showGold: this.get("cityShowResourcesGold", true),
+                showHappiness: this.get("cityShowHappiness", true),
+                showSpecialty: this.get("cityShowSpecialty", true),
+                specialtyPosition: (() => { const p = parseInt(this.get("cityShowSpecialtyPosition", 10), 10); return Number.isInteger(p) && p >= 0 && p <= 16 ? p : 10; })(),
                 showWood: this.get("cityShowResourcesWoods", true),
                 showWine: this.get("cityShowResourcesWine", true),
                 showMarble: this.get("cityShowResourcesMarble", true),
@@ -184,6 +254,8 @@ tnt.settings = {
                 showSulfur: this.get("cityShowResourcesSulfur", true),
                 showMilitaryUnits: this.get("cityShowMilitaryUnits", true),
                 showNavy: this.get("cityShowNavy", true),
+                showResourcesTable: this.get("cityShowResourcesTable", true),
+                showBuildingsTable: this.get("cityShowBuildingsTable", true),
                 showArmy: this.get("cityShowArmy", true),
                 showFleet: this.get("cityShowFleet", true),
                 showMines: this.get("cityShowMines", true)
@@ -203,6 +275,7 @@ tnt.settings = {
                 removeWaterAnimations: this.get("cityRemoveWaterAnimations", false),
                 removeWalkers: this.get("cityRemoveWalkers", false),
                 removeSeaCreatures: this.get("cityRemoveSeaCreatures", false),
+                muteCinema: this.get("allMuteCinema", true),
                 notificationAdvisors: this.get("notificationAdvisors", true),
                 notificationSound: this.get("notificationSound", true)
             };
@@ -224,6 +297,7 @@ tnt.settings = {
                 "allRemovePremiumOffers": true,
                 "allRemoveFooterNavigation": true,
                 "allChangeNavigationCoord": true,
+                "allMuteCinema": true,
                 "islandShowCityLvl": true,
                 "cityRemoveFlyingShop": true,
                 "cityRemoveBirds": true,
@@ -235,6 +309,9 @@ tnt.settings = {
                 "cityShowResourcesPorpulation": true,
                 "cityShowResourcesCitizens": true,
                 "cityShowResourcesGold": true,
+                "cityShowHappiness": true,
+                "cityShowSpecialty": true,
+                "cityShowSpecialtyPosition": 10,
                 "cityShowResourcesWoods": true,
                 "cityShowResourcesWine": true,
                 "cityShowResourcesMarble": true,

@@ -6,6 +6,7 @@
 // One difference on purpose: handlers run after the whole reply has been processed, not in the middle of it.
 // Presentation DOM is allowed here (rule 7.x); game state is read through tnt.ikariam.get only.
 import { parseWorkshop } from '../../shared/workshop.js';
+import { toMovements, incomingTo, learnRoutes, MOVEMENTS_VERSION } from '../../shared/incoming.js';
 import { parseResearchFlags } from '../../shared/unitAvailability.js';
 import { tnt } from '../../core/tnt.js';
 
@@ -22,7 +23,7 @@ function expandIfPresent() {
     setTimeout(() => {
         try {
             link.click();
-            debug(`Trade Fleet: Expand all clicked (page pulldownAll visible: ${typeof pulldownAll === 'function'}, rows: ${document.querySelectorAll('.pulldown').length})`, 1);
+            debug(`Trade Fleet: Expand all clicked (page pulldownAll visible: ${typeof pulldownAll === 'function'}, rows: ${document.querySelectorAll('.pulldown').length})`, 3);
         } catch (e) { debug(`Trade Fleet expand failed: ${e && e.message}`, 1); }
     }, 300);
 }
@@ -182,6 +183,36 @@ export const viewTweaksModule = {
             tnt.data.storage.upkeepDiscount = { army: d.army, fleet: d.fleet, seenAt: Date.now() };
             tnt.core.storage.save();
         });
+        // Trade Fleet: transports on their way (read from the view the player opened, or by TNT itself, see refreshFleet below)
+        const loadEndReads = new Set();   // transports whose end of loading is already scheduled for a read
+        ctx.bus.on('ikariam:fleet.seen', (e) => guard('fleet', () => {
+            // journey times of routes: learned from a transport first seen right after a send (a fleet sent from elsewhere is not timed)
+            const prevMv = tnt.data.storage.movements;
+            tnt.data.storage.fleetRoutes = learnRoutes(tnt.data.storage.fleetRoutes, e.payload.fleets, Date.now() - (tnt.ikariam?.lastSendAt || 0) < 20000, prevMv && prevMv.v === MOVEMENTS_VERSION ? prevMv.fleets : []);
+            // a transport that is loading starts its trip when loading ends: read the Trade Fleet again just after that, so the trip is timed
+            e.payload.fleets.forEach(f => {
+                if (!f.loading || !f.eventId || !(f.endsIn > 0) || f.endsIn > 3600 || loadEndReads.has(f.eventId)) return;
+                loadEndReads.add(f.eventId);
+                setTimeout(() => { Promise.resolve(tnt.ikariam?.do?.fleet?.refresh?.()).catch(() => false); }, (f.endsIn + 3) * 1000);
+            });
+            tnt.data.storage.movements = toMovements(e.payload);
+            tnt.core.storage.save();
+            tnt.debug?.report?.('movements: last fleet.seen', { at: new Date().toTimeString().slice(0, 8), source: e.payload.source, fleets: e.payload.fleets.length, first: e.payload.fleets[0] || null });
+        }));
+        tnt.debug?.probe?.('movements: stored and per own town', () => {
+            const mv = tnt.data.storage.movements, now = Date.now();
+            return { seenAgoSec: mv ? Math.round((now - mv.seenAt) / 1000) : null, fleets: (mv?.fleets || []).map(f => ({ to: f.to?.id, other: f.other?.name, returning: f.returning, inSec: Math.round((f.arriveAt - now) / 1000), cargo: f.cargo })),
+                incoming: Object.keys(tnt.data.storage.city || {}).map(id => [id, incomingTo(mv, id, now).length]).filter(x => x[1]) };
+        });
+        // keep the list fresh without the player opening the Trade Fleet: at most every 4 minutes, after a city refresh, when the option is on
+        let fleetBusy = false;
+        const refreshFleet = () => {
+            const mvs = tnt.data?.storage?.movements, seen = mvs && mvs.v === MOVEMENTS_VERSION ? mvs.seenAt || 0 : 0;
+            if (!tnt.ikariam?.do?.fleet || fleetBusy || Date.now() - seen < 4 * 60 * 1000 || tnt.settings.get('fleetAutoRefresh', true) === false) return;
+            fleetBusy = true;
+            Promise.resolve(tnt.ikariam.do.fleet.refresh()).catch(() => false).finally(() => { fleetBusy = false; });
+        };
+        ctx.bus.on('ikariam:city.refreshed', () => guard('fleet refresh', () => setTimeout(refreshFleet, 1500)));
         ctx.bus.on('ikariam:research.seen', (e) => guard('research', () => {
             const r = e.payload, now = Date.now();
             const flags = (tnt.data.storage.research ||= {});

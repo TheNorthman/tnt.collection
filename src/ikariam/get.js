@@ -48,6 +48,7 @@ export function createGetters(observer, live = {}) {
                     return c ? c.filter(x => x.relationship === 'ownCity').map(x => String(x.id)) : null;
                 },
                 townHall: (id) => { id = resolve(id); return withMeta(id, 'townHall', (c) => c.townHall); },
+                tavern: (id) => { id = resolve(id); return withMeta(id, 'tavern', (c) => c.tavern); },
                 core: (id) => { id = resolve(id); return withMeta(id, 'cityInfo', (c) => c.cityInfo); },
                 resources: (id) => {
                     id = resolve(id);
@@ -81,7 +82,7 @@ export function createGetters(observer, live = {}) {
                 }
             },
             island: { current: () => { const sn = observer.snapshot(); return sn.island ? freeze({ ...JSON.parse(JSON.stringify(sn.island)), observedAt: sn.observedAt.island }) : null; } },
-            military: { city: (id) => { id = resolve(id); return withMeta(id, 'military', (c) => c.military); }, transporters: () => { const t = observer.snapshot().transporters; return t ? freeze({ free: t.free, max: t.max, observedAt: observer.snapshot().observedAt.transporters }) : null; } }
+            military: { city: (id) => { id = resolve(id); return withMeta(id, 'military', (c) => c.military); }, transporters: () => { const t = observer.snapshot().transporters; return t ? freeze({ free: t.free, max: t.max, freeFreighters: t.freeFreighters, maxFreighters: t.maxFreighters, observedAt: observer.snapshot().observedAt.transporters }) : null; } }
         }
     };
 }

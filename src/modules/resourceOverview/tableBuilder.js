@@ -8,13 +8,54 @@ import { RESOURCES, reducerLevels, nextLevel, learnWorldDiscount, costFor } from
 import { icon } from '../../shared/icons.js';
 import { applyGroupOrder, moveGroup, sortColumnsByGroup } from './groupOrder.js';
 import { orderTableColumns, moveColumn } from './columnOrder.js';
+import { applyConfigMode, HIDE_OPTION } from './configMode.js';
+import { moodFace, empireMood } from '../../shared/mood.js';
 
 const RESOURCE_GROUPS = ['cityInfo', 'resources', 'military', 'mines'];
 const GROUP_TH_STYLE = 'background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;';
 const groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
 // Table builder - Complete implementation matching working HTML structure
 tnt.tableBuilder = {
+    // Config mode per table (gear button in the City header), see configMode.js
+    configMode: { resources: false, buildings: false },
+
+    // Hidden columns of a table as 'group:key'. In config mode the columns switched off by an Options setting are included (they are
+    // drawn, dimmed, so they can be switched on again).
+    hiddenColumnsFor(tableId, type) {
+        const list = ((tnt.settings.get('hiddenColumns') || {})[tableId] || []).slice();
+        if (type === 'resources' && this.configMode.resources) {
+            const real = this.realDisplaySettings();
+            Object.entries(HIDE_OPTION).forEach(([qk, opt]) => { if (!tnt.settings.get(opt, true) || (qk.startsWith('resources:') && !real.showResources)) list.push(qk); });
+        }
+        return list;
+    },
+
+    // The display settings the way the Options window has them; the Resources table in config mode shows every column.
+    realDisplaySettings() { return tnt.settings.getResourceDisplaySettings(); },
+
+    // Quick jump list: with all four tables switched off the panel only keeps a list of the towns (click = go to that town)
+    buildJumpList() {
+        const cities = tnt.data.storage.city || {};
+        const ids = tnt.dataCollector.sortCities();
+        if (!ids.length) return '';
+        const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+        const th = 'padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;';
+        let html = '<table id="tnt_jump_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>';
+        html += '<tr class="tnt_category_header"><th class="tnt_category_header" style="background-color:#DBBE8C;border:1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th></tr>';
+        html += `<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="position:relative;${th}"><div style="position:relative; min-width:120px; text-align:center;"><span style="display:inline-block; text-align:center; min-width:60px;">City</span></div></th></tr>`;
+        ids.forEach(cityId => {
+            const city = cities[cityId];
+            if (!city) return;
+            const sel = cityId == currentCityId ? ' class="tnt_selected"' : '';
+            html += `<tr data-city-id="${cityId}"${sel}><td class="tnt_city tnt_left" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${tnt.dataCollector.getIcon(city.producedTradegood)} ${tnt.get.city.name(cityId)}</a></td></tr>`;
+        });
+        return html + '</tbody></table>';
+    },
+
     buildTable(type) {
+        const shown = tnt.settings.getResourceDisplaySettings();
+        if (type === 'resources' && !shown.showResourcesTable) return (!shown.showBuildingsTable && !shown.showArmy && !shown.showFleet) ? this.buildJumpList() : '';
+        if (type === 'buildings' && !shown.showBuildingsTable) return '';
         let html = '';
         if (type === 'resources') html = this.buildResourceTable();
         else if (type === 'buildings') html = this.buildBuildingTable();
@@ -22,7 +63,17 @@ tnt.tableBuilder = {
         // the user's own column order inside each group (columnOrder setting, see columnOrder.js)
         const saved = tnt.settings.get('columnOrder') || {};
         const id = { resources: 'tnt_resources_table', buildings: 'tnt_buildings_table', army: 'tnt_army_table', navy: 'tnt_navy_table' }[type];
-        return id ? orderTableColumns(html, saved[id] || {}) : html;
+        const ordered = id ? orderTableColumns(html, saved[id] || {}) : html;
+        if (type !== 'resources' && type !== 'buildings') return ordered;
+        return applyConfigMode(ordered, {
+            tableId: id,
+            config: !!this.configMode[type],
+            hidden: this.hiddenColumnsFor(id, type),
+            maxOf: (b) => tnt.settings.getMaxedLvl(b),
+            maxCustom: (b) => tnt.settings.isMaxCustom(b),
+            minOf: (r) => tnt.settings.getMinLimit(r),
+            defaultMin: (r) => tnt.settings.defaultMinLimit(r)
+        });
     },
 
     // Build the buildings table
@@ -31,6 +82,7 @@ tnt.tableBuilder = {
         const cities = tnt.data.storage.city || {};
         const sortedCityIds = tnt.dataCollector.sortCities();
         const settings = tnt.settings.getResourceDisplaySettings();
+        if (this.configMode.resources) for (const k of Object.keys(settings)) if (k.startsWith('show')) settings[k] = true;   // config mode draws every column
         const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
 
         // If no cities or no resources to display, return empty table
@@ -39,10 +91,14 @@ tnt.tableBuilder = {
         }
 
         // Calculate colspan for City and Resources columns, based on enabled settings
-        let cityColspan = 1; // We start with 1 for the city name column, which is always shown
+        let cityColspan = 0; // Town Hall, Palace / Governor and the optional city info columns (the City name column is not counted)
+        if (settings.showTownHall) cityColspan++;
+        if (settings.showPalace) cityColspan++;
         if (settings.showPopulation) cityColspan++;
         if (settings.showCitizens) cityColspan++;
         if (settings.showGold) cityColspan++;
+        if (settings.showHappiness) cityColspan++;
+        if (settings.showSpecialty) cityColspan++;
 
         let resourcesSpan = 0; // We start with 0 for the resources columns, which are all conditionally shown
         if (settings.showWood) resourcesSpan++;
@@ -69,7 +125,7 @@ tnt.tableBuilder = {
         html += '<tr class="tnt_category_header">';
         html += '<th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th>';
         html += join({
-            cityInfo: groupTh('cityInfo', cityColspan, 'City Info'),
+            cityInfo: cityColspan > 0 ? groupTh('cityInfo', cityColspan, 'City Info') : '',
             resources: resourcesSpan > 0 ? groupTh('resources', resourcesSpan, 'Resources') : '',
             military: militarySpan > 0 ? groupTh('military', militarySpan, 'Military') : '',
             mines: minesSpan > 0 ? groupTh('mines', minesSpan, 'Mines') : ''
@@ -80,17 +136,26 @@ tnt.tableBuilder = {
         html += '<tr class="tnt_subcategory_header">';
         html += '<th class="tnt_center tnt_bold" style="position:relative;text-align:center;padding:4px;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
         html += '<div style="position:relative; min-width:120px; text-align:center;">';
+        html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? ' tnt_gear_on' : '') + '" data-config-table="resources" title="Configure the table (click again to leave)">&#9881;</span>';
         html += '<span style="display:inline-block; text-align:center; min-width:60px;">City</span>';
         html += '</div></th>';
 
         const hp = {};
         hp.cityInfo = seg(() => {
         // Town Hall header
+        if (settings.showTownHall) {
         html += '<th class="tnt_center tnt_bold" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
         html += '<span class="tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="townHallHeader" style="display:inline-block;line-height:0;">';
         html += `<a href="#" style="display:inline-block;line-height:0;" onclick="ajaxHandlerCall('?view=buildingDetail&buildingId=0&helpId=1');return false;">`;
         html += '<img class="tnt_resource_icon tnt_building_icon" src="/cdn/all/both/img/city/townhall_l.png">';
         html += '</a></span></th>';
+        }
+        // Palace / Governor's Residence (merged, like the Buildings table; off by default)
+        if (settings.showPalace) {
+            html += '<th class="tnt_center tnt_bold tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="header" data-building-type="palaceOrColony" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
+            html += `<a href="#" onclick="ajaxHandlerCall('?view=buildingDetail&buildingId=11&helpId=1');return false;"><img class="tnt_resource_icon tnt_building_icon tnt_tooltip_target" src="/cdn/all/both/img/city/palace_l.png" alt="Palace" data-tooltip-section="building" data-tooltip-context="header" data-building-type="palaceOrColony"></a>`;
+            html += '</th>';   // palace icon only; the cell and tooltip still cover the Governor\'s Residence too
+        }
 
         // Optional columns
         if (settings.showPopulation) {
@@ -104,6 +169,16 @@ tnt.tableBuilder = {
         if (settings.showGold) {
             html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
             html += '<span class="tnt_tooltip_target" data-resource="gold" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="goldHeader" style="display:inline-block;">' + icon('gold', '') + '</span></th>';
+        }
+        if (settings.showHappiness) {
+            // The header face is the state of the whole empire (average of the towns' moods); the tooltip tells the rest
+            html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
+            const empire = empireMood(sortedCityIds.map(id => cities[id]?.townHall?.mood)).face || 'happy';
+            html += `<span class="tnt_tooltip_target" data-resource="happiness" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="happinessHeader" style="display:inline-block;line-height:0;"><img class="tnt_resource_icon" src="/cdn/all/both/smilies/${empire}.png" alt="Happiness"></span></th>`;
+        }
+        if (settings.showSpecialty) {
+            html += `<th class="tnt_center" title="Specialty: the building in position ${settings.specialtyPosition} of each town" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">`;
+            html += '<span data-resource="specialty" style="font-size:15px;line-height:15px;">&#9733;</span></th>';
         }
         });
         hp.resources = seg(() => {
@@ -182,7 +257,16 @@ tnt.tableBuilder = {
             // A click opens the Town Hall in its city (same as the Buildings table cells, see attachEventHandlers)
             const thFirst = city.buildings && Array.isArray(city.buildings['townHall']) ? city.buildings['townHall'][0] : null;
             const thOpen = thFirst && thFirst.position !== undefined ? ` data-open-view="townHall" data-open-position="${thFirst.position}"` : '';
-            html += `<td class="tnt_building_level${townHallGreen ? ' green' : ''} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="townHall" data-city-id="${cityId}"${thOpen} style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;${thOpen ? 'cursor:pointer;' : ''}">${townHallLevel}</td>`;
+            // Same colours as the Buildings table: brown while upgrading (wins), green when the (shared) max level is reached
+            const thBuilding = city.buildings && Array.isArray(city.buildings['townHall']) ? city.buildings['townHall'] : [];
+            const thBuilding_cons = thBuilding.some(b => b.underConstruction);
+            const thMax = tnt.settings.getMaxedLvl('townHall');
+            const thMaxed = thMax && !thBuilding_cons && typeof townHallLevel === 'number' && townHallLevel >= thMax;
+            if (settings.showTownHall) html += `<td class="tnt_building_level${townHallGreen ? ' green' : ''}${thMaxed ? ' tnt_building_maxed' : ''} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="townHall" data-city-id="${cityId}"${thOpen} style="padding:4px;text-align:center;border:1px solid #000;background-color:${thBuilding_cons ? '#80404050' : '#fdf7dd'};${thOpen ? 'cursor:pointer;' : ''}">${townHallLevel}</td>`;
+            if (settings.showPalace) {
+                const merged = (city.buildings?.palace || []).concat(city.buildings?.palaceColony || []);
+                html += tnt.tableBuilder.renderBuildingLevelCell(merged, 'palaceOrColony', cityId);
+            }
 
             // Optional data columns
             if (settings.showPopulation) {
@@ -198,6 +282,29 @@ tnt.tableBuilder = {
                 const gTxt = g === null ? '?' : `${g < 0 ? '-' : '+'}${Math.abs(Math.round(g)).toLocaleString()}`;
                 const gCol = g === null ? '' : (g < 0 ? 'color:#b00;' : 'color:#060;');
                 html += `<td class="tnt_gold tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="gold" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${gCol}">${gTxt}</td>`;
+            }
+            if (settings.showHappiness) {
+                const th = city.townHall;
+                const sat = Number.isFinite(th?.satisfaction) ? th.satisfaction : null;
+                // The game's own smilies (tavern CSS: outraged, sad, neutral, happy, ecstatic). The state comes from the mood text of the
+                // Town Hall view (English wording); no icon when it is not one of the five.
+                const state = moodFace(th?.mood);
+                const face = state ? `<img class="tnt_resource_icon" src="/cdn/all/both/smilies/${state}.png" alt="${state}"> ` : '';
+                html += `<td class="tnt_happiness tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="happiness" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${sat !== null && sat < 0 ? 'color:#b00;' : ''}">${face}${sat === null ? '?' : Math.round(sat).toLocaleString()}</td>`;
+            }
+            if (settings.showSpecialty) {
+                // The building in the chosen position, default 10 (its slot index in the city view). Click: switch to the town and open it.
+                let spec = null;
+                for (const [type, list] of Object.entries(city.buildings || {})) {
+                    const hit = Array.isArray(list) ? list.find(b => String(b.position) === String(settings.specialtyPosition)) : null;
+                    if (hit) { spec = { type, level: hit.level }; break; }
+                }
+                const def = spec ? TNT_BUILDING_DEFINITIONS.find(d => d.key === spec.type) : null;
+                if (spec && def) {
+                    html += `<td class="tnt_specialty" data-city-id="${cityId}" data-open-view="${def.viewName || def.key}" data-open-position="${settings.specialtyPosition}" title="${def.name}${spec.level ? ' (level ' + spec.level + ')' : ''}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;cursor:pointer;"><img class="tnt_resource_icon" src="${def.icon}" alt="${def.name}"></td>`;
+                } else {
+                    html += `<td class="tnt_specialty" data-city-id="${cityId}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;"></td>`;
+                }
             }
             });
             p.resources = seg(() => {
@@ -240,9 +347,13 @@ tnt.tableBuilder = {
             if (settings.showMines) {
                 const isl = tnt.dataCollector.islandOfCity(cityId);
                 const lvl = (v) => (v !== null && v !== undefined ? v : '-');
+                // brown background (as in the Buildings table) while that mine is being upgraded; the game sends the end as seconds since 1970, 0 or -1 for none
+                const upgrading = (end, level) => { const ms = Number.isFinite(end) && end > 0 ? (end > 1e12 ? end : end * 1000) : 0; return ms > Date.now() && Number.isFinite(level); };
+                const woodBg = upgrading(isl?.woodUpgradeEnd, isl?.woodLevel) ? '#80404050' : '#fdf7dd';
+                const luxBg = upgrading(isl?.tradegoodUpgradeEnd, isl?.tradegoodLevel) ? '#80404050' : '#fdf7dd';
                 const luxIcon = isl && isl.tradegoodType >= 1 && isl.tradegoodType <= 4 ? tnt.dataCollector.getIcon(isl.tradegoodType) : '';
-                html += `<td class="tnt_mine_wood tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="cell" data-mine="wood" data-city-id="${cityId}" style="cursor:pointer;padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${lvl(isl?.woodLevel)}</td>`;
-                html += `<td class="tnt_mine_luxury tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="cell" data-mine="luxury" data-city-id="${cityId}" style="cursor:pointer;padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;">${luxIcon}${lvl(isl?.tradegoodLevel)}</td>`;
+                html += `<td class="tnt_mine_wood tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="cell" data-mine="wood" data-city-id="${cityId}" style="cursor:pointer;padding:4px;text-align:center;border:1px solid #000;background-color:${woodBg};">${lvl(isl?.woodLevel)}</td>`;
+                html += `<td class="tnt_mine_luxury tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="cell" data-mine="luxury" data-city-id="${cityId}" style="cursor:pointer;padding:4px;text-align:center;border:1px solid #000;background-color:${luxBg};">${luxIcon}${lvl(isl?.tradegoodLevel)}</td>`;
             }
 
             });
@@ -256,7 +367,8 @@ tnt.tableBuilder = {
         html += '<td class="tnt_total tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="total" data-cityinfo="finances" style="padding:4px;text-align:left;border:1px solid #000;background-color:#faeac6;font-weight:bold;">Total</td>';
         const tp = {};
         tp.cityInfo = seg(() => {
-        html += '<td style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;"></td>';
+        if (settings.showTownHall) html += '<td style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;"></td>';
+        if (settings.showPalace) html += `<td class="tnt_building_level" style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${tnt.dataCollector.calculateBuildingTotals([{ key: 'palaceOrColony' }]).palaceOrColony || ''}</td>`;
 
         if (settings.showPopulation) {
             html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totals.population.toLocaleString()}</td>`;
@@ -269,6 +381,8 @@ tnt.tableBuilder = {
             const tg = totals.netGold;
             html += `<td class="tnt_total tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="total" data-cityinfo="goldHeader" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${tg === null ? '?' : (tg < 0 ? '-' : '+') + Math.abs(Math.round(tg)).toLocaleString()}</td>`;
         }
+        if (settings.showHappiness) html += '<td style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;"></td>';
+        if (settings.showSpecialty) html += '<td style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;"></td>';
         });
         tp.resources = seg(() => {
         if (settings.showWood) {
@@ -425,6 +539,7 @@ tnt.tableBuilder = {
         html += `<tr class="tnt_subcategory_header">`;
         html += `<th class="tnt_center tnt_bold" style="position:relative;text-align:center;padding:4px;font-weight:bold;border:1px solid #000;background-color:#faeac6;">`;
         html += `<div style="position:relative; min-width:120px; text-align:center;">`;
+        html += `<span class="tnt_gear${tnt.tableBuilder.configMode.buildings ? ' tnt_gear_on' : ''}" data-config-table="buildings" title="Configure the table (click again to leave)">&#9881;</span>`;
         html += `<span style="display:inline-block; text-align:center; min-width:60px;">City</span>`;
         html += `</div></th>`;
 
@@ -435,10 +550,7 @@ tnt.tableBuilder = {
                 html += `<th ${thAttrs} style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">`;
                 html += `<a href="#" onclick="ajaxHandlerCall('?view=buildingDetail&buildingId=11&helpId=1');return false;">`;
                 html += `<img class="tnt_resource_icon tnt_building_icon tnt_tooltip_target" src="${building.icon}" alt="Palace" data-tooltip-section="building" data-tooltip-context="header" data-building-type="${building.key}">`;
-                html += `</a>`;
-                html += `<a href="#" onclick="ajaxHandlerCall('?view=buildingDetail&buildingId=17&helpId=1');return false;">`;
-                html += `<img class="tnt_resource_icon tnt_building_icon tnt_tooltip_target" src="${building.icon2}" alt="Governor's Residence" data-tooltip-section="building" data-tooltip-context="header" data-building-type="${building.key}">`;
-                html += `</a></th>`;
+                html += `</a></th>`;   // palace icon only
             } else {
                 html += `<th ${thAttrs} style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">`;
                 html += `<a href="#" onclick="ajaxHandlerCall('?view=buildingDetail&buildingId=${building.buildingId}&helpId=${building.helpId}');return false;">`;
@@ -653,7 +765,7 @@ tnt.tableBuilder = {
 
         // Click on a level: go to that city and open the building's dialog. Delayed a moment so a double click (edit the maxed
         // level, below) does not open anything.
-        $(document).off('click.tntOpen').on('click.tntOpen', '#tnt_buildings_table td.tnt_building_level[data-open-position], #tnt_resources_table td.tnt_building_level[data-open-position]', function (event) {
+        $(document).off('click.tntOpen').on('click.tntOpen', '#tnt_buildings_table td.tnt_building_level[data-open-position], #tnt_resources_table td.tnt_building_level[data-open-position], #tnt_resources_table td.tnt_specialty[data-open-position]', function (event) {
             if ($(event.target).is('input')) return;
             const $cell = $(this);
             clearTimeout($cell.data('tntOpenTimer'));
@@ -668,71 +780,43 @@ tnt.tableBuilder = {
             tnt.ikariam.do.mine.open($cell.attr('data-city-id'), $cell.attr('data-mine'));
         });
 
-        // Double-click to edit global maxed level per building type in the table
-        $(document).off('dblclick', '#tnt_buildings_table td.tnt_building_level').on('dblclick', '#tnt_buildings_table td.tnt_building_level', function () {
-            const $cell = $(this);
-            clearTimeout($cell.data('tntOpenTimer'));
-            if ($cell.find('input').length > 0) return;
+        // Gear button in the City header: toggle config mode of that table
+        $(document).off('click.tntGear').on('click.tntGear', '.tnt_gear', function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            const t = this.getAttribute('data-config-table');
+            tnt.tableBuilder.configMode[t] = !tnt.tableBuilder.configMode[t];
+            tnt.dataCollector.show();
+        });
 
-            const buildingType = $cell.data('building-type');
-            if (!buildingType) return;
-
-            const originalValue = $cell.text().trim();
-            // The cell shows the combined level of all buildings of the type; the edited value is the max for that combined number
-            const initialValue = tnt.settings.getMaxedLvl(buildingType) || '';
-            const input = $('<input type="text" class="tnt_maxedlvl_input" />').val(initialValue).attr('title', 'Max level for the combined number shown in this cell').css({
-                width: '30px',
-                boxSizing: 'border-box',
-                margin: 0,
-                padding: '0 2px',
-                border: '1px solid #999',
-                lineHeight: '1.2em',
-                fontSize: '11px',
-                textAlign: 'center'
-            });
-            $cell.empty().css({overflow: 'hidden', padding: '0 2px'}).append(input);
-            input.focus().select();
-
-            let saved = false;
-
-            const finish = () => {
-                if (!saved) {
-                    $cell.text(originalValue);
-                }
-            };
-
-            input.on('keydown', (e) => {
-                if (e.key === 'Enter') {
-                    const entered = input.val().trim();
-                    if (entered === '') {
-                        if (buildingType === 'palaceOrColony') {
-                            tnt.settings.resetMaxedLvl('palace');
-                            tnt.settings.resetMaxedLvl('palaceColony');
-                            tnt.settings.resetMaxedLvl('palaceOrColony');
-                        } else {
-                            tnt.settings.resetMaxedLvl(buildingType);
-                        }
-                        saved = true;
-                        tnt.dataCollector.show();
-                        return;
-                    }
-
-                    const newValue = parseInt(entered, 10);
-                    if (isNaN(newValue) || newValue < 0) {
-                        alert('Please enter a positive integer for maxed level.');
-                        input.focus().select();
-                        return;
-                    }
-                    tnt.settings.setMaxedLvl(buildingType, newValue);
-                    saved = true;
-                    tnt.dataCollector.show();
-                } else if (e.key === 'Escape') {
-                    saved = false;
-                    finish();
-                }
-            });
-
-            input.on('blur', finish);
+        // Config inputs store their value when they lose focus (no redraw, so Tab moves on to the next field)
+        $(document).off('.tntCfg').on('change.tntCfg', 'input.tnt_cfg_input', function () {
+            const v = $(this).val().trim();
+            const res = this.getAttribute('data-limit-res'), bld = this.getAttribute('data-limit-building');
+            if (v !== '' && !/^\d+$/.test(v)) { $(this).val(res ? tnt.settings.getMinLimit(res) : (tnt.settings.getMaxedLvl(bld) || '')); return; }
+            if (res) tnt.settings.setMinLimit(res, v);
+            else tnt.settings.setMaxedLvl(bld, v);
+        }).on('change.tntCfg', 'select.tnt_cfg_select', function () {
+            tnt.settings.setMaxMode(this.getAttribute('data-limit-mode'), this.value);
+            tnt.dataCollector.show();
+        }).on('blur.tntCfg', 'input.tnt_cfg_input', function () {
+            $(this).trigger('change');
+        }).on('keydown.tntCfg', 'input.tnt_cfg_input', function (e) {
+            if (e.key === 'Enter') this.blur();
+        }).on('change.tntCfg', 'input.tnt_cfg_hide', function () {
+            // hidden columns are stored per table; the checkbox column stays visible in config mode
+            const tableId = $(this).closest('table').attr('id');
+            const col = this.getAttribute('data-hide-col');
+            if (HIDE_OPTION[col]) {
+                // same setting as the Options window (it has no table, so a stored hide would never be shown)
+                tnt.settings.set(HIDE_OPTION[col], !this.checked);
+            } else {
+                const all = tnt.settings.get('hiddenColumns') || {};
+                const list = (all[tableId] || []).filter(k => k !== col);
+                if (this.checked) list.push(col);
+                tnt.settings.set('hiddenColumns', { ...all, [tableId]: list });
+            }
+            tnt.dataCollector.show();
         });
 
         // Add tooltips to resource icons

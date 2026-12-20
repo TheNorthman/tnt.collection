@@ -4,6 +4,7 @@
 //  commit before emit, fixed emit order, diff-based *.updated, *.refreshed always, a failed parse keeps old snapshots.
 // Event payloads carry ids only, never game values: subscribers read values with getters.
 import { normalizeHeader, normalizeBackground, normalizeIsland, isIslandBackground } from './normalize.js';
+import { parseFleetView } from './fleetView.js';
 import { parseUpgradeCost } from './upgradeCost.js';
 import { parseMineView } from './mineView.js';
 import { parseResearchAdvisor } from './researchView.js';
@@ -45,6 +46,21 @@ function htmlNumber(html, re) {
     }
     return null;
 }
+// The Tavern view (changeView "tavern") shows "Growth: 17.27 per Hour" next to the smiley (seen 2026-12-20, screenshot); the number
+// carries decimals, unlike the Town Hall's. Its exact markup is not recorded yet: read the number after the word Growth from the
+// text of the view's HTML, with a fallback to template keys that contain "rowth". Returns { growth } or null.
+export function parseTavern(html, t) {
+    let growth = null;
+    if (typeof html === 'string') {
+        const text = html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
+        const m = /Growth\s*:?\s*([+-]?\d[\d,]*(?:\.\d+)?)/i.exec(text);
+        if (m) growth = numc(m[1]);
+    }
+    if (growth === null && t && typeof t === 'object') {
+        for (const k of Object.keys(t)) if (/rowth/.test(k) && numc(t[k]) !== null) { growth = numc(t[k]); break; }
+    }
+    return growth === null ? null : { growth };
+}
 export function parseTownHall(t, html) {
     if (!t || typeof t !== 'object') return null;
     const g = (k) => numc(t['js_TownHall' + k]);
@@ -61,6 +77,7 @@ export function parseTownHall(t, html) {
         bonus: { base: g('SatisfactionOverviewBaseBoniBaseBonusValue'), research: g('SatisfactionOverviewBaseBoniResearchBonusValue'), capital: g('SatisfactionOverviewBaseBoniCapitalBonusValue'), government: g('SatisfactionOverviewBaseBoniGovernmentBonusValue'), tavern: g('SatisfactionOverviewWineBoniTavernBonusValue'), wine: g('SatisfactionOverviewWineBoniServeBonusValue'), museum: g('SatisfactionOverviewCultureBoniMuseumBonusValue'), treaties: g('SatisfactionOverviewCultureBoniTreatyBonusValue') }
     };
     if (out.scientists === null) out.scientists = htmlNumber(html, /(id|name)="[^"]*cientists[^"]*"/);
+    if (out.priests === null) out.priests = htmlNumber(html, /(id|name)="[^"]*riests[^"]*"/);
     if (out.scientists === null && t.js_TownHallPopulationGraphScientists !== undefined) out.scientistsRaw = JSON.stringify(t.js_TownHallPopulationGraphScientists).slice(0, 120);
     if (out.netGold === null && out.housing === null) return null;
     const label = t.js_TownHallHappinessLargeText; out.mood = label ? String(typeof label === 'object' ? label.text : label).trim() : null;
@@ -115,7 +132,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
             if (method === 'updateGlobalData' && params && typeof params === 'object') found.global = params;
             else if (method === 'updateBackgroundData' && params && typeof params === 'object') found.background = params;
             else if (method === 'updateTemplateData' && params && typeof params === 'object') found.template = { ...(found.template || {}), ...params };
-            else if (method === 'changeView' && Array.isArray(params) && typeof params[0] === 'string') { found.view = params[0]; if (params[0] === 'cityMilitary') found.html = params[1]; if (params[0] === 'townHall' && typeof params[1] === 'string') found.thHtml = params[1]; if (params[0] === 'resource' || params[0] === 'tradegood') found.mineHtml = params[1]; if (typeof params[1] === 'string' && /Research \(\d+%\)/.test(params[1])) found.discount = [...params[1].matchAll(/Research \((\d+)%\)/g)].map(x => parseInt(x[1], 10)); if (typeof params[1] === 'string' && params[1].includes('id="buildingUpgrade"')) found.upgrade = { type: params[0], html: params[1] }; }
+            else if (method === 'changeView' && Array.isArray(params) && typeof params[0] === 'string') { found.view = params[0]; if (params[0] === 'merchantNavy' && typeof params[1] === 'string') found.navyHtml = params[1]; if (params[0] === 'cityMilitary') found.html = params[1]; if (params[0] === 'townHall' && typeof params[1] === 'string') found.thHtml = params[1]; if (params[0] === 'tavern') found.tavernHtml = typeof params[1] === 'string' ? params[1] : ''; if (params[0] === 'resource' || params[0] === 'tradegood') found.mineHtml = params[1]; if (typeof params[1] === 'string' && /Research \(\d+%\)/.test(params[1])) found.discount = [...params[1].matchAll(/Research \((\d+)%\)/g)].map(x => parseInt(x[1], 10)); if (typeof params[1] === 'string' && params[1].includes('id="buildingUpgrade"')) found.upgrade = { type: params[0], html: params[1] }; }
         }
         return found;
     }
@@ -133,9 +150,13 @@ export function createObserver({ bus, now = () => Date.now() }) {
         if (research) emit('research.seen', research);
         const advisors = parseAdvisors(headerRaw?.advisors);   // header buttons of the four advisors, alert state
         if (advisors) emit('advisors.seen', advisors);
+        if (found.navyHtml) { const fleet = parseFleetView(found.navyHtml); if (fleet) emit('fleet.seen', { ...fleet, source: 'view' }); }   // Trade Fleet view: transports on their way
         if (found.discount && found.discount.length >= 2) emit('finances.seen', { army: found.discount[0], fleet: found.discount[1] });   // Finances Basic Costs: troops then fleets
-        applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === 'townHall' ? parseTownHall(found.template, found.thHtml) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
+        applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === 'townHall' ? parseTownHall(found.template, found.thHtml) : null, tavern: found.view === 'tavern' ? parseTavern(found.tavernHtml, found.template) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
     }
+
+    // observeFleet: the Trade Fleet view HTML read by TNT itself (do.fleet.refresh); same event as a reply of the view
+    function observeFleet(html) { const fleet = parseFleetView(html); if (fleet) emit('fleet.seen', { ...fleet, source: 'refresh' }); return !!fleet; }
 
     // observeMineScreen: a mine dialog that was part of the page load (?view=island&dialog=resource|tradegood, what TNT's own mine
     // click uses) never passes through the responder, so the hook reads it from the page and hands it over here with the island
@@ -163,7 +184,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
         try { return isOwnId(Number(bg.id), normalizeHeader(headerRaw).cities); } catch { return false; }
     }
 
-    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = 'reply', military = null, upgrade = null, mine = null, townHall = null }) {
+    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = 'reply', military = null, upgrade = null, mine = null, townHall = null, tavern = null }) {
         const changed = [];
         const failed = [];
         const prev = { view: state.view, cityId: state.cityId };
@@ -240,6 +261,16 @@ export function createObserver({ bus, now = () => Date.now() }) {
             }
         }
 
+        // Tavern growth (population per hour, with decimals) belongs to the selected own city too.
+        if (tavern) {
+            const vid = header?.selectedCityId ?? state.cityId;
+            if (vid !== null && vid !== undefined && isOwnId(vid, state.cities)) {
+                const slot = slotFor(vid);
+                slot.tavern = clone(tavern); slot.observedAt.tavern = t;
+                emit('tavern.updated', { cityId: vid });
+            }
+        }
+
         // The "Needed for level N" box of a building view: one cost per building (slot) of an own city, filed with the reducer
         // levels (Carpenter, ...) the city had, so it can be scaled to another city later (docs/architecture/game-mechanics.md).
         let costCity = null, costPosition = null;
@@ -282,7 +313,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
     }
 
     return {
-        observe, bootstrap, observeMineScreen,
+        observe, bootstrap, observeMineScreen, observeFleet,
         isReady: () => ready,
         cityData: (id) => (byCity[id] ? deepFreeze(clone(byCity[id])) : null),
         ownCityIds: () => Object.keys(byCity).map(Number),

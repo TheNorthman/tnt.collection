@@ -111,3 +111,13 @@ export function checkCargo({ cargo, facts, reserves, ships = 0, freighters = 0, 
     const capacity = ships * shipCap + freighters * freighterCap;
     return { items, total, capacity, room: Math.max(0, capacity - total), over: Math.max(0, total - capacity), tooManyShips: ships > freeShips || freighters > freeFreighters };
 }
+
+// Loading at the Trading Port: seconds = goods / loadingSpeed (goods per second, from the route's transportConfig; see game-mechanics.md, assumed unit).
+export function loadingSeconds(total, speed) {
+    return speed > 0 && total > 0 ? Math.ceil(total / speed - 1e-6) : 0;
+}
+
+// After the ships were lowered: the main good drops to what the fleet carries beside the other goods. Never raised, never below 0.
+export function trimMainToFleet({ main, others = 0, capacity }) {
+    return Math.max(0, Math.min(main, capacity - others));
+}

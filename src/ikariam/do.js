@@ -174,12 +174,44 @@ function keepToken(text) {
 }
 async function prepareTransport(srcId, dstId) {
     const token = currentToken();
-    const res = await fetch(viewUrl({ srcId, dstId, token }), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-    const rtext = await res.text();
+    // a route read that never answers must not leave the dialog waiting for ever
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    let rtext;
+    try {
+        const res = await fetch(viewUrl({ srcId, dstId, token }), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal });
+        rtext = await res.text();
+    } catch (e) { throw new Error(e && e.name === 'AbortError' ? 'the game did not answer in 12 seconds' : (e.message || 'request failed')); }
+    finally { clearTimeout(timer); }
     keepToken(rtext);
     const info = parseTransportView(rtext);
     if (!info) throw new Error('transport view not readable');
     return info;
+}
+// Read-only: the Trade Fleet view (transports on their way), fetched like the game's own request but never shown. The reply goes to the
+// observer as a "fleet.seen" event; nothing else of the reply is used. Returns true when a fleet table was read.
+async function refreshFleet() {
+    const cityId = tnt.ikariam.observer.snapshot().cityId;
+    if (!cityId) return false;
+    const q = new URLSearchParams({ view: 'merchantNavy', backgroundView: 'city', currentCityId: String(cityId), templateView: 'merchantNavy', actionRequest: String(currentToken() ?? ''), ajax: '1' });
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    let text;
+    try { const res = await fetch(`/?${q.toString()}`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); text = await res.text(); }
+    catch (e) { return false; }
+    finally { clearTimeout(timer); }
+    keepToken(text);
+    let tuples; try { tuples = JSON.parse(text); } catch (e) { return false; }
+    const view = Array.isArray(tuples) && tuples.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && t[1][0] === 'merchantNavy');
+    return view && typeof view[1][1] === 'string' ? tnt.ikariam.observer.observeFleet(view[1][1]) : false;
+}
+// Register a transport right after it was sent (ours or the game's own dialog): read the Trade Fleet again at once, so the incoming
+// goods show in the tooltips without the player opening the Merchant Fleet. The fleet is in the view as soon as the order is accepted
+// (loading phase). Needs the option "fleetAutoRefresh" (default on); one retry when the first read fails.
+function afterSend(delayMs = 800) {
+    try { tnt.ikariam.lastSendAt = Date.now(); } catch (e) { /* only a hint for the journey time learning */ }
+    try { if (tnt.settings?.get('fleetAutoRefresh', true) === false) return false; } catch (e) { /* option unreadable: default on */ }
+    // the first read may come before the game lists the order: read again after 5 s and 15 s whatever the first read said
+    [delayMs, 5000, 15000].forEach(t => setTimeout(() => { Promise.resolve(refreshFleet()).catch(() => {}); }, t));
+    return true;
 }
 // After the game handled our send it shows the Trading Port view; close it by clicking the game's own close control
 // (best effort: the game has no documented function for it, so look for a visible control named "close" in the building view).
@@ -221,6 +253,7 @@ async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, d
             result.onScreen = onScreen;
         }
         issue(result.ok ? 'issued' : 'failed', { command: 'transport.send', srcId: s, dstId: d, ships: n });
+        if (result.ok) afterSend();
         return result;
     } catch (e) {
         issue('failed', { command: 'transport.send', srcId: s, dstId: d, ships: n });
@@ -250,8 +283,23 @@ function skinGameControls() {
     } catch (e) { /* plain controls still work */ }
 }
 
+// Show new free-ship numbers in the game's header (the "233 (233)" and "3 (12)" lines of the Shop box). The element ids are the game's
+// js_GlobalMenu_freeTransporters / js_GlobalMenu_freeFreighters (looked up by their ending, not proven on every skin); null leaves a number alone.
+function setHeaderFreeShips({ ships = null, freighters = null } = {}) {
+    const put = (suffix, v) => {
+        if (!Number.isFinite(v)) return false;
+        const el = document.querySelector(`[id^="js_GlobalMenu_"][id$="${suffix}"]`);
+        if (!el) return false;
+        el.textContent = String(Math.max(0, Math.floor(v)));
+        return true;
+    };
+    return { ships: put('freeTransporters', ships), freighters: put('freeFreighters', freighters) };
+}
+
 tnt.ikariam.do = {
+    header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: prepareTransport, send: sendTransport },
+    fleet: { refresh: refreshFleet, afterSend },
     window: {
         // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
         // Ask the game to resize its windows to their content (call after folding sections or switching tabs).

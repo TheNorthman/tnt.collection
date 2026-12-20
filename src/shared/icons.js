@@ -8,7 +8,12 @@ export const TNT_ICONS = {
     ambrosia: { src: `${BASE}resources/icon_ambrosia_small.png`, text: 'ambrosia' },
     population: { src: `${BASE}resources/icon_population.png`, text: 'pop' },
     citizen: { src: `${BASE}resources/icon_citizen.png`, text: 'free' },
-    scientist: { src: `${BASE}resources/icon_scientist.png`, text: 'scientists' },
+    scientist: { src: `${BASE}characters/scientist.png`, text: 'scientists', h: 18 },   // portrait like the priest (resources/icon_scientist.png exists but shows nothing useful)
+    garrisonLand: { src: `${BASE}advisors/military/bang_soldier.png`, text: 'land garrison', h: 18 },   // from the game's CSS .garrisonLimit
+    garrisonSea: { src: `${BASE}advisors/military/bang_ship.png`, text: 'sea garrison', h: 18 },   // .garrisonLimitSea
+    priest: { src: `${BASE}characters/templer.png`, text: 'priests', h: 18 },   // portrait from the game's temple CSS (.priests)
+    warehouse: { src: `${BASE}buildings/y100/warehouse.png`, text: 'warehouse', h: 16 },   // building picture, small
+    safe: { src: '//gf2.geo.gfsrv.net/cdnd8/4ff1b6cc9c251b3b07385d7dba64bc.png', text: 'safe', h: 16 },   // "theft security" picture from the game (Ronny, 2026-12-20); a CDN path, not under /cdn/all/both/
     research: { src: `${BASE}resources/icon_research.png`, text: 'research' },
     actionPoints: { src: `${BASE}resources/icon_actionpoints.png`, text: 'action points' },
     time: { src: `${BASE}resources/icon_time.png`, text: 'time' },
@@ -23,7 +28,7 @@ export function icon(name, title) {
     if (!d) return '';
     const t = attr(title || d.text);
     if (d.char) return `<span title="${t}" style="font-size:13px;line-height:1;vertical-align:middle;">${d.char}</span>`;
-    return `<img src="${d.src}" alt="${attr(d.text)}" title="${t}" style="height:${d.h || 14}px;width:auto;vertical-align:middle;" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
+    return `<img src="${d.src}" alt="${attr(d.text)}" title="${t}" style="height:${d.h || 14}px;width:auto;max-width:100%;object-fit:contain;vertical-align:middle;" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
 }
 
 // A town name for tooltips with the picture of the town's trade good in front (like the game lists), e.g. cityLabel(city).

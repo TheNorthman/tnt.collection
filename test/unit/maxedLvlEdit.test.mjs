@@ -55,3 +55,38 @@ test('several buildings of one type: the max is for the combined level shown in 
   assert.match(at, /tnt_building_maxed/);
   assert.doesNotMatch(below, /tnt_building_maxed/);
 });
+
+test('max level mode: Highest building level = no override, Custom stays on even when the value equals the default', () => {
+  fresh();
+  assert.equal(tnt.settings.isMaxCustom('academy'), false);
+  tnt.settings.setMaxMode('academy', 'custom');
+  assert.equal(tnt.settings.isMaxCustom('academy'), true);
+  const builtIn = TNT_BUILDING_DEFINITIONS.find(b => b.key === 'academy').maxedLvl;
+  assert.equal(tnt.settings.getMaxedLvl('academy'), builtIn);        // no value typed yet: still the default
+  tnt.settings.setMaxedLvl('academy', 7);
+  assert.equal(tnt.settings.getMaxedLvl('academy'), 7);
+  tnt.settings.setMaxMode('academy', 'highest');                     // back: override and flag gone
+  assert.equal(tnt.settings.isMaxCustom('academy'), false);
+  assert.equal(tnt.settings.getMaxedLvl('academy'), builtIn);
+  tnt.settings.setMaxedLvl('palaceOrColony', 9);                     // merged column: both real buildings
+  assert.equal(tnt.settings.isMaxCustom('palaceOrColony'), true);
+  tnt.settings.setMaxMode('palaceOrColony', 'highest');
+  assert.equal(tnt.settings.isMaxCustom('palaceOrColony'), false);
+});
+
+test('Highest building level = highest combined level over the stored towns; Custom keeps its own number', () => {
+  fresh();
+  tnt.data.storage.city = {
+    1: { buildings: { port: [{ level: 30 }], palace: [{ level: 5 }] } },
+    2: { buildings: { port: [{ level: 35 }, { level: 0 }], palaceColony: [{ level: 7 }] } }
+  };
+  assert.equal(tnt.settings.getMaxedLvl('port'), 35);
+  assert.equal(tnt.settings.getMaxedLvl('palaceOrColony'), 7);
+  tnt.settings.setMaxMode('port', 'custom');          // starts at the number in use
+  assert.equal(tnt.settings.getMaxedLvl('port'), 35);
+  tnt.settings.setMaxedLvl('port', 40);
+  assert.equal(tnt.settings.getMaxedLvl('port'), 40);
+  tnt.settings.setMaxMode('port', 'highest');
+  assert.equal(tnt.settings.getMaxedLvl('port'), 35);
+  tnt.data.storage.city = {};
+});

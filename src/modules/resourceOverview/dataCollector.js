@@ -95,6 +95,7 @@ tnt.dataCollector = {
         const army = garrison?.army ?? null;
         const fleet = garrison?.fleet ?? null;
         const townHall = tnt.ikariam.get.city.townHall(currentCityId);
+        const tavern = tnt.ikariam.get.city.tavern?.(currentCityId);
 
         // Step 5a: resources, production and the name come from the Ikariam module's getters (verified equal to the old
         // live reads in a real game). Each value falls back to the old read when the getter has nothing (null).
@@ -127,6 +128,7 @@ tnt.dataCollector = {
             sulfur: pick(res?.sulfur, () => tnt.get.city.resources.sulfur()),
             // Town Hall figures (net gold, growth, satisfaction, ...) from the Town Hall view; stays until that view is seen again
             townHall: townHall ? (({ observedAt, stale, ...th }) => ({ ...th, seenAt: observedAt }))(townHall) : (prev.townHall ?? undefined),
+            tavern: tavern ? (({ observedAt, stale, ...tv }) => ({ ...tv, seenAt: observedAt }))(tavern) : (prev.tavern ?? undefined),
             hasConstruction: false,
             // City level = Town Hall level. The old read of the page's level label was empty in a real game.
             cityLvl: pick(fresh(tnt.ikariam.get.city.buildings(currentCityId))?.byType?.townHall?.[0]?.level, () => (prev.cityLvl ? prev.cityLvl : tnt.get.city.level())),
@@ -162,6 +164,7 @@ tnt.dataCollector = {
             if (known(info.underConstruction)) {
                 const building = info.underConstruction >= 0 && known(info.upgradeEnd) && info.upgradeEnd > 0;
                 cityData.constructionEnd = building ? info.upgradeEnd * 1000 : null;
+                cityData.constructionStart = building && known(info.upgradeStart) && info.upgradeStart > 0 ? info.upgradeStart * 1000 : null;
             }
         }
 
@@ -445,11 +448,11 @@ tnt.dataCollector = {
         if (!tnt.settings.getResourceDisplaySettings().showResources || !city || !city.max) return '';
         var max = city.max, txt = '';
         switch (resource) {
-            case 0: if (city.wood > max * .8) txt += ' tnt_storage_danger'; if (city.wood < 100000) txt += ' tnt_storage_min'; break;
-            case 1: if (city.wine > max * .8) txt += ' tnt_storage_danger'; if (city.wine < 100000) txt += ' tnt_storage_min'; break;
-            case 2: if (city.marble > max * .8) txt += ' tnt_storage_danger'; if (city.marble < 50000) txt += ' tnt_storage_min'; break;
-            case 3: if (city.crystal > max * .8) txt += ' tnt_storage_danger'; if (city.crystal < 50000) txt += ' tnt_storage_min'; break;
-            case 4: if (city.sulfur > max * .8) txt += ' tnt_storage_danger'; if (city.sulfur < 50000) txt += ' tnt_storage_min'; break;
+            case 0: if (city.wood > max * .8) txt += ' tnt_storage_danger'; if (city.wood < tnt.settings.getMinLimit('wood')) txt += ' tnt_storage_min'; break;
+            case 1: if (city.wine > max * .8) txt += ' tnt_storage_danger'; if (city.wine < tnt.settings.getMinLimit('wine')) txt += ' tnt_storage_min'; break;
+            case 2: if (city.marble > max * .8) txt += ' tnt_storage_danger'; if (city.marble < tnt.settings.getMinLimit('marble')) txt += ' tnt_storage_min'; break;
+            case 3: if (city.crystal > max * .8) txt += ' tnt_storage_danger'; if (city.crystal < tnt.settings.getMinLimit('crystal')) txt += ' tnt_storage_min'; break;
+            case 4: if (city.sulfur > max * .8) txt += ' tnt_storage_danger'; if (city.sulfur < tnt.settings.getMinLimit('sulfur')) txt += ' tnt_storage_min'; break;
         }
         return txt;
     },
