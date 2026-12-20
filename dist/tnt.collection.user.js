@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.91
+// @version      3.2.0-dev.92
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6965,10 +6965,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         const diff = avg ? Math.round((f.perHour / avg - 1) * 100) : 0;
         const max = Math.max(1, ...peers.map((x) => x.h.perHour));
         const ord = (i) => `${i}${["th", "st", "nd", "rd"][i % 100 > 10 && i % 100 < 14 ? 0 : Math.min(i % 10, 4) % 4] || "th"}`;
-        const lo = Math.min(...peers.map((x) => x.h.perHour)), hue = (v) => max > lo ? Math.round((v - lo) / (max - lo) * 120) : 120;
-        const pips = peers.map((x, i) => `<span title="${fmt(x.h.perHour)}/h" style="display:inline-block;width:7px;margin-right:2px;height:${Math.max(3, Math.round(x.h.perHour / max * 18))}px;vertical-align:bottom;background:hsl(${hue(x.h.perHour)},${i === me ? 65 : 42}%,${i === me ? 48 : 70}%);${i === me ? "outline:1px solid #000;" : ""}"></span>`).join("");
         const cmp = n > 1 && me >= 0 ? `<span style="color:${diff < 0 ? TIP_COLORS.red : diff > 0 ? TIP_COLORS.green : TIP_COLORS.mute};font-weight:bold;">${diff > 0 ? "+" : ""}${diff}% vs average</span> \xB7 ${ord(me + 1)} of ${n}` : "";
-        prodFoot = `<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div><div style="font-size:15px;font-weight:bold;color:#000;white-space:nowrap;">+${fmt(f.perHour)}<span style="font-size:10px;color:${TIP_COLORS.mute};"> /h</span> &nbsp;<span style="font-size:13px;">${fmt(f.per24h)}</span><span style="font-size:10px;color:${TIP_COLORS.mute};"> /24h</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};white-space:nowrap;">${cmp}</div></div><div style="flex:none;height:20px;line-height:0;">${n > 1 ? pips : ""}</div></div>`;
+        prodFoot = `<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div><div style="font-size:15px;font-weight:bold;color:#000;white-space:nowrap;">+${fmt(f.perHour)}<span style="font-size:10px;color:${TIP_COLORS.mute};"> /h</span> &nbsp;<span style="font-size:13px;">${fmt(f.per24h)}</span><span style="font-size:10px;color:${TIP_COLORS.mute};"> /24h</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};white-space:nowrap;">${cmp}</div></div></div>`;
       }
       return tip({
         minWidth: 340,
@@ -7912,7 +7910,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const lowerBars = [], chipLines = [];
       const prod = ownCities2().map(({ c }) => ({ c, f: resourceFacts(c, key) })).filter((x) => x.f.produced).sort((a, b) => (b.f.stock || 0) - (a.f.stock || 0));
       if (prod.length && optOn("tooltipShowProduction")) {
-        const rowsP = prod.map((x) => ({ sw: null, cells: [cityLabel(x.c), bold(fmt(x.f.stock ?? 0)), bold(`+${fmt(x.f.perHour)}`)] }));
+        const hi = Math.max(1, ...prod.map((x) => x.f.perHour || 0)), lo = Math.min(...prod.map((x) => x.f.perHour || 0));
+        const hueOf = (v) => hi > lo ? Math.round((v - lo) / (hi - lo) * 120) : 120;
+        const perHourCell = (v) => `<span style="position:relative;display:inline-block;width:84px;text-align:right;"><span style="position:absolute;left:0;top:1px;bottom:1px;width:${Math.max(4, Math.round(v / hi * 100))}%;background:hsl(${hueOf(v)},55%,66%);border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${bold(`+${fmt(v)}`)}</span></span>`;
+        const rowsP = prod.map((x) => ({ sw: null, cells: [cityLabel(x.c), bold(fmt(x.f.stock ?? 0)), perHourCell(x.f.perHour || 0)] }));
         rowsP.push({ sw: null, total: true, cells: [bold("Total"), bold(fmt(prod.reduce((a, x) => a + (x.f.stock || 0), 0))), bold(`+${fmt(prod.reduce((a, x) => a + (x.f.perHour || 0), 0))}`)] });
         const tableP = tnt.tooltip.legendTable(["Produced in", "Stock", "/h"], rowsP);
         chipLines.push([frame("Production", tableP)]);

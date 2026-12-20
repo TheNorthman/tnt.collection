@@ -407,7 +407,11 @@ Object.assign(tnt.tooltip, {
         // every town that produces this resource, also when this town does (option Show Production)
         const prod = ownCities().map(({ c }) => ({ c, f: resourceFacts(c, key) })).filter(x => x.f.produced).sort((a, b) => (b.f.stock || 0) - (a.f.stock || 0));
         if (prod.length && optOn('tooltipShowProduction')) {
-            const rowsP = prod.map(x => ({ sw: null, cells: [cityLabel(x.c), bold(fmt(x.f.stock ?? 0)), bold(`+${fmt(x.f.perHour)}`)] }));
+            // the /h cell carries a data bar (length = share of the best producer, colour red -> green by how the town does)
+            const hi = Math.max(1, ...prod.map(x => x.f.perHour || 0)), lo = Math.min(...prod.map(x => x.f.perHour || 0));
+            const hueOf = (v) => (hi > lo ? Math.round((v - lo) / (hi - lo) * 120) : 120);
+            const perHourCell = (v) => `<span style="position:relative;display:inline-block;width:84px;text-align:right;"><span style="position:absolute;left:0;top:1px;bottom:1px;width:${Math.max(4, Math.round(v / hi * 100))}%;background:hsl(${hueOf(v)},55%,66%);border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${bold(`+${fmt(v)}`)}</span></span>`;
+            const rowsP = prod.map(x => ({ sw: null, cells: [cityLabel(x.c), bold(fmt(x.f.stock ?? 0)), perHourCell(x.f.perHour || 0)] }));
             rowsP.push({ sw: null, total: true, cells: [bold('Total'), bold(fmt(prod.reduce((a, x) => a + (x.f.stock || 0), 0))), bold(`+${fmt(prod.reduce((a, x) => a + (x.f.perHour || 0), 0))}`)] });
             const tableP = tnt.tooltip.legendTable(['Produced in', 'Stock', '/h'], rowsP);
             chipLines.push([frame('Production', tableP)]);

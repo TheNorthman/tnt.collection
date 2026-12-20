@@ -181,12 +181,8 @@ tnt.tooltip = {
             const diff = avg ? Math.round((f.perHour / avg - 1) * 100) : 0;
             const max = Math.max(1, ...peers.map(x => x.h.perHour));
             const ord = (i) => `${i}${['th', 'st', 'nd', 'rd'][(i % 100 > 10 && i % 100 < 14) ? 0 : Math.min(i % 10, 4) % 4] || 'th'}`;
-            // one small column per producing town, tallest = best; this town's column is dark with an outline
-            // colour = how the town does: red (weakest producer) through yellow to green (strongest); this town is solid with an outline
-            const lo = Math.min(...peers.map(x => x.h.perHour)), hue = (v) => (max > lo ? Math.round((v - lo) / (max - lo) * 120) : 120);
-            const pips = peers.map((x, i) => `<span title="${fmt(x.h.perHour)}/h" style="display:inline-block;width:7px;margin-right:2px;height:${Math.max(3, Math.round(x.h.perHour / max * 18))}px;vertical-align:bottom;background:hsl(${hue(x.h.perHour)},${i === me ? 65 : 42}%,${i === me ? 48 : 70}%);${i === me ? 'outline:1px solid #000;' : ''}"></span>`).join('');
             const cmp = n > 1 && me >= 0 ? `<span style="color:${diff < 0 ? TIP_COLORS.red : diff > 0 ? TIP_COLORS.green : TIP_COLORS.mute};font-weight:bold;">${diff > 0 ? '+' : ''}${diff}% vs average</span> · ${ord(me + 1)} of ${n}` : '';
-            prodFoot = `<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div><div style="font-size:15px;font-weight:bold;color:#000;white-space:nowrap;">+${fmt(f.perHour)}<span style="font-size:10px;color:${TIP_COLORS.mute};"> /h</span> &nbsp;<span style="font-size:13px;">${fmt(f.per24h)}</span><span style="font-size:10px;color:${TIP_COLORS.mute};"> /24h</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};white-space:nowrap;">${cmp}</div></div><div style="flex:none;height:20px;line-height:0;">${n > 1 ? pips : ''}</div></div>`;
+            prodFoot = `<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div><div style="font-size:15px;font-weight:bold;color:#000;white-space:nowrap;">+${fmt(f.perHour)}<span style="font-size:10px;color:${TIP_COLORS.mute};"> /h</span> &nbsp;<span style="font-size:13px;">${fmt(f.per24h)}</span><span style="font-size:10px;color:${TIP_COLORS.mute};"> /24h</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};white-space:nowrap;">${cmp}</div></div></div>`;
         }
         return tip({
             minWidth: 340,   // the warehouse bar text holds three numbers
