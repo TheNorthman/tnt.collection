@@ -207,6 +207,7 @@ async function refreshFleet() {
 // goods show in the tooltips without the player opening the Merchant Fleet. The fleet is in the view as soon as the order is accepted
 // (loading phase). Needs the option "fleetAutoRefresh" (default on); one retry when the first read fails.
 function afterSend(delayMs = 800) {
+    try { tnt.ikariam.lastSendAt = Date.now(); } catch (e) { /* only a hint for the journey time learning */ }
     try { if (tnt.settings?.get('fleetAutoRefresh', true) === false) return false; } catch (e) { /* option unreadable: default on */ }
     setTimeout(() => { Promise.resolve(refreshFleet()).then(ok => { if (!ok) setTimeout(() => { refreshFleet(); }, 6000); }).catch(() => {}); }, delayMs);
     return true;

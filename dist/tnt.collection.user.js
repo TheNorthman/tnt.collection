@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.95
+// @version      3.2.0-dev.96
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3056,6 +3056,10 @@
   }
   function afterSend(delayMs = 800) {
     try {
+      tnt.ikariam.lastSendAt = Date.now();
+    } catch (e) {
+    }
+    try {
       if (tnt.settings?.get("fleetAutoRefresh", true) === false) return false;
     } catch (e) {
     }
@@ -3381,6 +3385,27 @@
   function toMovements(parsed, now = Date.now()) {
     return { v: MOVEMENTS_VERSION, seenAt: now, fleets: parsed.fleets.map(({ endsIn, ...f }) => ({ ...f, arriveAt: Number.isFinite(endsIn) ? now + endsIn * 1e3 : null })) };
   }
+  var routeKey = (f) => {
+    const a = Number(f.from?.id), b = Number(f.returning ? f.other?.id : f.to?.id);
+    return Number.isFinite(a) && Number.isFinite(b) ? `${Math.min(a, b)}-${Math.max(a, b)}` : null;
+  };
+  function learnRoutes(store, fleets, justSent) {
+    const routes = { ...store && store.routes }, known = new Set(store && store.known || []);
+    for (const f of fleets || []) {
+      if (!f.eventId) continue;
+      if (!known.has(f.eventId) && justSent && !f.loading && Number.isFinite(f.endsIn) && f.endsIn > 0) {
+        const k = routeKey(f);
+        if (k) routes[k] = Math.round(f.endsIn) + 1;
+      }
+    }
+    return { routes, known: (fleets || []).map((f) => f.eventId).filter(Boolean) };
+  }
+  function journeyProgress(f, routes, now = Date.now()) {
+    if (f.loading || !Number.isFinite(f.arriveAt)) return null;
+    const total = routes && routes[routeKey(f)];
+    if (!total) return null;
+    return Math.max(0, Math.min(1, 1 - (f.arriveAt - now) / 1e3 / total));
+  }
 
   // src/shared/unitAvailability.js
   function parseResearchFlags(html) {
@@ -3606,6 +3631,7 @@
         tnt.core.storage.save();
       });
       ctx.bus.on("ikariam:fleet.seen", (e) => guard("fleet", () => {
+        tnt.data.storage.fleetRoutes = learnRoutes(tnt.data.storage.fleetRoutes, e.payload.fleets, Date.now() - (tnt.ikariam?.lastSendAt || 0) < 2e4);
         tnt.data.storage.movements = toMovements(e.payload);
         tnt.core.storage.save();
         tnt.debug?.report?.("movements: last fleet.seen", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), source: e.payload.source, fleets: e.payload.fleets.length, first: e.payload.fleets[0] || null });
@@ -7567,7 +7593,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const fleets = incomingTo(mv, cityId, now, key);
     if (!fleets.length) return null;
     const goods = (cargo) => (key ? [key] : RESOURCE_KEYS).filter((k) => cargo[k] > 0).map((k) => `${resIcon(k)}${bold(fmt(cargo[k]))}`).join(" ");
-    const rows = fleets.slice(0, 5).map((f) => ({ sw: null, cells: [goods(f.cargo), mute(`${f.returning ? "\u2190 " : ""}${f.other?.name || "?"}`), bold(`${f.loading ? "after loading " : ""}~${formatDuration((f.arriveAt - now) / 1e3)}`, TIP_COLORS.blue)] }));
+    const routes = tnt.data.storage.fleetRoutes?.routes;
+    const eta = (f, t) => {
+      const text2 = bold(`${f.loading ? "after loading " : ""}~${formatDuration((f.arriveAt - t) / 1e3)}`, TIP_COLORS.blue);
+      const p = journeyProgress(f, routes, t);
+      if (p === null) return text2;
+      return `<span title="${Math.round(p * 100)}% of the way" style="position:relative;display:inline-block;width:84px;text-align:right;"><span style="position:absolute;left:0;top:1px;bottom:1px;width:${Math.max(4, Math.round(p * 100))}%;background:hsl(32,45%,72%);border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${text2}</span></span>`;
+    };
+    const rows = fleets.slice(0, 5).map((f) => ({ sw: null, cells: [goods(f.cargo), mute(`${f.returning ? "\u2190 " : ""}${f.other?.name || "?"}`), eta(f, now)] }));
     if (fleets.length > rows.length) rows.push({ sw: null, cells: [mute(`+${fleets.length - rows.length} more`), "", ""] });
     const total = cargoTotals(fleets);
     if (fleets.length > 1) rows.push({ sw: "#b98a50", total: true, cells: [goods(total), bold("Total"), mute(`${fleets.length} shipments`)] });

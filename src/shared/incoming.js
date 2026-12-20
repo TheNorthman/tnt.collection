@@ -23,3 +23,29 @@ export function cargoTotals(fleets) {
 export function toMovements(parsed, now = Date.now()) {
     return { v: MOVEMENTS_VERSION, seenAt: now, fleets: parsed.fleets.map(({ endsIn, ...f }) => ({ ...f, arriveAt: Number.isFinite(endsIn) ? now + endsIn * 1000 : null })) };
 }
+
+// Journey time of a route, learned when TNT sees a transport right after it was sent: the remaining time is then the whole trip.
+// The route is the pair of towns (either direction, the way is the same). store = { routes: { "a-b": seconds }, known: [eventId] }.
+export const routeKey = (f) => {
+    const a = Number(f.from?.id), b = Number(f.returning ? f.other?.id : f.to?.id);
+    return Number.isFinite(a) && Number.isFinite(b) ? `${Math.min(a, b)}-${Math.max(a, b)}` : null;
+};
+// parsed: the fleet list of the view just read; justSent: a send happened a moment ago. Returns the updated store (pure).
+export function learnRoutes(store, fleets, justSent) {
+    const routes = { ...(store && store.routes) }, known = new Set((store && store.known) || []);
+    for (const f of fleets || []) {
+        if (!f.eventId) continue;
+        if (!known.has(f.eventId) && justSent && !f.loading && Number.isFinite(f.endsIn) && f.endsIn > 0) {
+            const k = routeKey(f);
+            if (k) routes[k] = Math.round(f.endsIn) + 1;
+        }
+    }
+    return { routes, known: (fleets || []).map(f => f.eventId).filter(Boolean) };
+}
+// How far a transport has come, 0..1, or null when the route's journey time is not known (or it is still loading)
+export function journeyProgress(f, routes, now = Date.now()) {
+    if (f.loading || !Number.isFinite(f.arriveAt)) return null;
+    const total = routes && routes[routeKey(f)];
+    if (!total) return null;
+    return Math.max(0, Math.min(1, 1 - ((f.arriveAt - now) / 1000) / total));
+}

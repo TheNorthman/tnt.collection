@@ -14,7 +14,7 @@ import { TNT_BUILDING_INFO } from '../../shared/buildingInfo.js';
 import { tip, chip, bar, zoneBar, segBar, iconBar, frame, fmt, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, resourceFacts } from '../../shared/resourceInfo.js';
 import { warehouseSafe, wineOutlook } from '../../shared/cityFacts.js';
-import { incomingTo, cargoTotals } from '../../shared/incoming.js';
+import { incomingTo, cargoTotals, journeyProgress } from '../../shared/incoming.js';
 
 // Wine runway bar (full = 14 days; red under 1 day, orange 1 to 7, green over 7), shared by the resource and the town tooltip
 const RES_INDEX = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
@@ -93,7 +93,15 @@ function incomingBlock(cityId, key = null) {
     const fleets = incomingTo(mv, cityId, now, key);
     if (!fleets.length) return null;
     const goods = (cargo) => (key ? [key] : RESOURCE_KEYS).filter(k => cargo[k] > 0).map(k => `${resIcon(k)}${bold(fmt(cargo[k]))}`).join(' ');
-    const rows = fleets.slice(0, 5).map(f => ({ sw: null, cells: [goods(f.cargo), mute(`${f.returning ? '← ' : ''}${f.other?.name || '?'}`), bold(`${f.loading ? 'after loading ' : ''}~${formatDuration((f.arriveAt - now) / 1000)}`, TIP_COLORS.blue)] }));
+    // the arrival time sits on a bar that shows how far the transport has come (when the journey time of its route is known)
+    const routes = tnt.data.storage.fleetRoutes?.routes;
+    const eta = (f, t) => {
+        const text = bold(`${f.loading ? 'after loading ' : ''}~${formatDuration((f.arriveAt - t) / 1000)}`, TIP_COLORS.blue);
+        const p = journeyProgress(f, routes, t);
+        if (p === null) return text;
+        return `<span title="${Math.round(p * 100)}% of the way" style="position:relative;display:inline-block;width:84px;text-align:right;"><span style="position:absolute;left:0;top:1px;bottom:1px;width:${Math.max(4, Math.round(p * 100))}%;background:hsl(32,45%,72%);border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${text}</span></span>`;
+    };
+    const rows = fleets.slice(0, 5).map(f => ({ sw: null, cells: [goods(f.cargo), mute(`${f.returning ? '← ' : ''}${f.other?.name || '?'}`), eta(f, now)] }));
     if (fleets.length > rows.length) rows.push({ sw: null, cells: [mute(`+${fleets.length - rows.length} more`), '', ''] });
     const total = cargoTotals(fleets);
     if (fleets.length > 1) rows.push({ sw: '#b98a50', total: true, cells: [goods(total), bold('Total'), mute(`${fleets.length} shipments`)] });

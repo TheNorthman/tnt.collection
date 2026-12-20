@@ -6,7 +6,7 @@
 // One difference on purpose: handlers run after the whole reply has been processed, not in the middle of it.
 // Presentation DOM is allowed here (rule 7.x); game state is read through tnt.ikariam.get only.
 import { parseWorkshop } from '../../shared/workshop.js';
-import { toMovements, incomingTo, MOVEMENTS_VERSION } from '../../shared/incoming.js';
+import { toMovements, incomingTo, learnRoutes, MOVEMENTS_VERSION } from '../../shared/incoming.js';
 import { parseResearchFlags } from '../../shared/unitAvailability.js';
 import { tnt } from '../../core/tnt.js';
 
@@ -185,6 +185,8 @@ export const viewTweaksModule = {
         });
         // Trade Fleet: transports on their way (read from the view the player opened, or by TNT itself, see refreshFleet below)
         ctx.bus.on('ikariam:fleet.seen', (e) => guard('fleet', () => {
+            // journey times of routes: learned from a transport first seen right after a send (a fleet sent from elsewhere is not timed)
+            tnt.data.storage.fleetRoutes = learnRoutes(tnt.data.storage.fleetRoutes, e.payload.fleets, Date.now() - (tnt.ikariam?.lastSendAt || 0) < 20000);
             tnt.data.storage.movements = toMovements(e.payload);
             tnt.core.storage.save();
             tnt.debug?.report?.('movements: last fleet.seen', { at: new Date().toTimeString().slice(0, 8), source: e.payload.source, fleets: e.payload.fleets.length, first: e.payload.fleets[0] || null });
