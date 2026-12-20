@@ -66,21 +66,13 @@ function spriteIcon(u, h = 20) {
     return `<span title="${u.name}" style="display:inline-block;width:${w}px;height:${h}px;overflow:hidden;vertical-align:middle;margin-right:5px;"><span style="display:block;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;transform:scale(${s});transform-origin:0 0;"></span></span>`;
 }
 
-// Picture of the merchant ship / freighter: the merchant ship has a known game picture; the freighter picture is taken from the game's own header
-// (the "free freighters" icon, found by its element id ending), nothing is shown when it cannot be found.
+// Picture of the merchant ship / freighter: the merchant ship has a known game picture; the freighter picture is the ship part of the game's header button
+// (layout/btn_freighters.png, address from Ronny, 2026-12-20).
 function transportIcon(freighter) {
-    const box = (inner) => `<span style="display:inline-block;width:22px;margin-right:5px;vertical-align:middle;text-align:center;">${inner}</span>`;
+    const box = (inner) => `<span style="display:inline-block;width:28px;margin-right:5px;vertical-align:middle;text-align:center;">${inner}</span>`;
     if (!freighter) return box('<img src="/cdn/all/both/characters/fleet/60x60/ship_transport_faceright.png" alt="" style="height:16px;width:auto;vertical-align:middle;" onerror="this.remove()">');
-    try {
-        let el = document.querySelector('[id$="freeFreighters"]');
-        for (let i = 0; el && i < 4; i++, el = el.parentElement) {
-            for (const n of [el, el.previousElementSibling]) {
-                const bg = n && getComputedStyle(n).backgroundImage;
-                if (bg && bg !== 'none') return box(`<span style="display:inline-block;width:18px;height:16px;background:${bg} center/contain no-repeat;vertical-align:middle;"></span>`);
-            }
-        }
-    } catch (e) { /* no picture */ }
-    return box('');
+    // the game's header button sprite (111x87, three states of 29 px): the ship sits in the left part of the top state, shown here at 70%
+    return box('<span style="display:inline-block;width:26px;height:20px;background:url(/cdn/all/both/layout/btn_freighters.png) no-repeat 0 0;background-size:78px 61px;vertical-align:middle;"></span>');
 }
 
 const ageSec = (city) => (Number.isFinite(city?.lastUpdate) ? (Date.now() - city.lastUpdate) / 1000 : undefined);

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.19
+// @version      3.3.0-dev.20
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7819,19 +7819,9 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     return `<span title="${u.name}" style="display:inline-block;width:${w}px;height:${h}px;overflow:hidden;vertical-align:middle;margin-right:5px;"><span style="display:block;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;transform:scale(${s});transform-origin:0 0;"></span></span>`;
   }
   function transportIcon(freighter) {
-    const box = (inner) => `<span style="display:inline-block;width:22px;margin-right:5px;vertical-align:middle;text-align:center;">${inner}</span>`;
+    const box = (inner) => `<span style="display:inline-block;width:28px;margin-right:5px;vertical-align:middle;text-align:center;">${inner}</span>`;
     if (!freighter) return box('<img src="/cdn/all/both/characters/fleet/60x60/ship_transport_faceright.png" alt="" style="height:16px;width:auto;vertical-align:middle;" onerror="this.remove()">');
-    try {
-      let el = document.querySelector('[id$="freeFreighters"]');
-      for (let i = 0; el && i < 4; i++, el = el.parentElement) {
-        for (const n of [el, el.previousElementSibling]) {
-          const bg = n && getComputedStyle(n).backgroundImage;
-          if (bg && bg !== "none") return box(`<span style="display:inline-block;width:18px;height:16px;background:${bg} center/contain no-repeat;vertical-align:middle;"></span>`);
-        }
-      }
-    } catch (e) {
-    }
-    return box("");
+    return box('<span style="display:inline-block;width:26px;height:20px;background:url(/cdn/all/both/layout/btn_freighters.png) no-repeat 0 0;background-size:78px 61px;vertical-align:middle;"></span>');
   }
   var ageSec = (city) => Number.isFinite(city?.lastUpdate) ? (Date.now() - city.lastUpdate) / 1e3 : void 0;
   function townIncome(cityId) {
