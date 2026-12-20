@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.98
+// @version      3.2.0-dev.99
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7603,12 +7603,15 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     if (!fleets.length) return null;
     const goods = (cargo) => (key ? [key] : RESOURCE_KEYS).filter((k) => cargo[k] > 0).map((k) => `${resIcon(k)}${bold(fmt(cargo[k]))}`).join(" ");
     const routes = tnt.data.storage.fleetRoutes?.routes;
+    const TRACK_W = 110, GRAD = "linear-gradient(90deg,#f2a23c,#7cc47c)";
     const eta = (f, t) => {
       const text2 = bold(`${f.loading ? "after loading " : ""}~${formatDuration((f.arriveAt - t) / 1e3)}`, TIP_COLORS.blue);
       const p = journeyProgress(f, routes, t);
       if (!f.loading && p === null) return text2;
-      const w = f.loading ? 100 : Math.max(4, Math.round(p * 100)), color2 = f.loading ? "hsl(32,90%,62%)" : `hsl(${Math.round(p * 120)},60%,62%)`;
-      return `<span title="${f.loading ? "loading" : Math.round(p * 100) + "% of the way"}" style="position:relative;display:inline-block;width:110px;text-align:right;"><span style="position:absolute;left:0;top:1px;bottom:1px;width:${w}%;background:${color2};border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${text2}</span></span>`;
+      const box = (inner, title) => `<span title="${title}" style="position:relative;display:inline-block;width:${TRACK_W}px;text-align:right;">${inner}<span style="position:relative;padding-right:3px;">${text2}</span></span>`;
+      if (f.loading) return box('<span style="position:absolute;left:0;right:0;top:1px;bottom:1px;background:#ea6b62;border-radius:2px;"></span>', "loading");
+      const pct2 = Math.round(p * 100);
+      return box(`<span style="position:absolute;left:0;right:0;top:1px;bottom:1px;background:${GRAD};background-size:${TRACK_W}px 100%;opacity:.3;border-radius:2px;"></span><span style="position:absolute;left:0;width:${pct2}%;top:1px;bottom:1px;background:${GRAD};background-size:${TRACK_W}px 100%;border-radius:2px;"></span><span style="position:absolute;left:${pct2}%;top:0;bottom:0;width:2px;margin-left:-1px;background:#000;opacity:.7;"></span>`, `${pct2}% of the way`);
     };
     const rows = fleets.slice(0, 5).map((f) => ({ sw: null, cells: [goods(f.cargo), mute(`${f.returning ? "\u2190 " : ""}${f.other?.name || "?"}`), eta(f, now)] }));
     if (fleets.length > rows.length) rows.push({ sw: null, cells: [mute(`+${fleets.length - rows.length} more`), "", ""] });

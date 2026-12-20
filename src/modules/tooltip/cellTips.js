@@ -95,13 +95,17 @@ function incomingBlock(cityId, key = null) {
     const goods = (cargo) => (key ? [key] : RESOURCE_KEYS).filter(k => cargo[k] > 0).map(k => `${resIcon(k)}${bold(fmt(cargo[k]))}`).join(' ');
     // the arrival time sits on a bar that shows how far the transport has come (when the journey time of its route is known)
     const routes = tnt.data.storage.fleetRoutes?.routes;
-    // loading = full orange bar; travelling = a bar as long as the way done, red (just left) through yellow to green (nearly there)
+    // race track (like the wine runway): loading = the whole track red; travelling = an orange -> green track, filled up to the way
+    // done (the rest pale) with a black marker where the transport is now
+    const TRACK_W = 110, GRAD = 'linear-gradient(90deg,#f2a23c,#7cc47c)';
     const eta = (f, t) => {
         const text = bold(`${f.loading ? 'after loading ' : ''}~${formatDuration((f.arriveAt - t) / 1000)}`, TIP_COLORS.blue);
         const p = journeyProgress(f, routes, t);
         if (!f.loading && p === null) return text;
-        const w = f.loading ? 100 : Math.max(4, Math.round(p * 100)), color = f.loading ? 'hsl(32,90%,62%)' : `hsl(${Math.round(p * 120)},60%,62%)`;
-        return `<span title="${f.loading ? 'loading' : Math.round(p * 100) + '% of the way'}" style="position:relative;display:inline-block;width:110px;text-align:right;"><span style="position:absolute;left:0;top:1px;bottom:1px;width:${w}%;background:${color};border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${text}</span></span>`;
+        const box = (inner, title) => `<span title="${title}" style="position:relative;display:inline-block;width:${TRACK_W}px;text-align:right;">${inner}<span style="position:relative;padding-right:3px;">${text}</span></span>`;
+        if (f.loading) return box('<span style="position:absolute;left:0;right:0;top:1px;bottom:1px;background:#ea6b62;border-radius:2px;"></span>', 'loading');
+        const pct = Math.round(p * 100);
+        return box(`<span style="position:absolute;left:0;right:0;top:1px;bottom:1px;background:${GRAD};background-size:${TRACK_W}px 100%;opacity:.3;border-radius:2px;"></span><span style="position:absolute;left:0;width:${pct}%;top:1px;bottom:1px;background:${GRAD};background-size:${TRACK_W}px 100%;border-radius:2px;"></span><span style="position:absolute;left:${pct}%;top:0;bottom:0;width:2px;margin-left:-1px;background:#000;opacity:.7;"></span>`, `${pct}% of the way`);
     };
     const rows = fleets.slice(0, 5).map(f => ({ sw: null, cells: [goods(f.cargo), mute(`${f.returning ? '← ' : ''}${f.other?.name || '?'}`), eta(f, now)] }));
     if (fleets.length > rows.length) rows.push({ sw: null, cells: [mute(`+${fleets.length - rows.length} more`), '', ''] });
