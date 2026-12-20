@@ -4,6 +4,7 @@ import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_TOOLTIP_TEMPLATES } from './templates.js';
 import { placeTip } from '../../shared/tipPosition.js';
 import { icon, cityLabel } from '../../shared/icons.js';
+import { incomingTo, cargoTotals } from '../../shared/incoming.js';
 import { wineOutlook } from '../../shared/cityFacts.js';
 import { tip, chip, segBar, fmt, storageKind, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, groupProduction, resourceFacts } from '../../shared/resourceInfo.js';
@@ -155,11 +156,20 @@ tnt.tooltip = {
             nowBar = segBar({ segs: [{ n: Math.min(known, est), color: '#7cc47c', title: `last known ${fmt(known)}` }, { n: Math.abs(est - known), color: up ? '#f2a23c' : '#ea6b62', title: up ? `made since: +${fmt(est - known)}` : `used since: ${fmt(est - known)}` }], label: 'Known / now (est.)', right: `${fmt(known)} / ~${fmt(est)}` });
         }
         const ex = tnt.tooltip.resourceExtras(city, key, f, cityId);
+        // goods on their way (Trade Fleet view) are added to the warehouse bar in light brown, so the end result is visible
+        const incSum = cityId ? (cargoTotals(incomingTo(tnt.data.storage.movements, cityId, Date.now(), key))[key] || 0) : 0;
+        let storeBar = null, plainBar = pct !== null ? { pct: Math.max(pct, 0), kind: storageKind(pct), label: `Warehouse ${pct}% full`, right: `${fmt(f.stock)} / ${fmt(f.capacity)}` } : null;
+        if (plainBar && incSum > 0 && f.capacity) {
+            const fill = { ok: '#7cc47c', warn: '#f2c744', bad: '#ea6b62', info: '#8fb8e0' }[plainBar.kind] || '#7cc47c';
+            const room = Math.max(0, f.capacity - f.stock), inc = Math.min(incSum, room);
+            storeBar = segBar({ segs: [{ n: Math.min(f.stock, f.capacity), color: fill, title: `in stock ${fmt(f.stock)}` }, { n: inc, color: '#d2b48c', title: `on its way ${fmt(incSum)}` }, { n: room - inc, color: 'rgba(0,0,0,0)' }], label: plainBar.label, right: `${fmt(f.stock)} + ${fmt(incSum)} / ${fmt(f.capacity)}` });
+            plainBar = null;
+        }
         return tip({
             title: `${resName} · ${cityName}`,
             tag: f.stock !== null && pct === null ? fmt(f.stock) : '',
             topLines: [top],
-            bar: pct !== null ? { pct: Math.max(pct, 0), kind: storageKind(pct), label: `Warehouse ${pct}% full`, right: `${fmt(f.stock)} / ${fmt(f.capacity)}` } : null,
+            bar: plainBar, extraBars: storeBar ? [storeBar] : [],
             lowerBars: [...ex.lowerBars, nowBar].filter(Boolean),
             chipLines: [...lines, ...ex.chipLines],
             age: f.seenAgo !== null ? f.seenAgo : undefined

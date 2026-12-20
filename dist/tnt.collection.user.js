@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.64
+// @version      3.2.0-dev.65
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6924,11 +6924,20 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         nowBar = segBar({ segs: [{ n: Math.min(known, est), color: "#7cc47c", title: `last known ${fmt(known)}` }, { n: Math.abs(est - known), color: up ? "#f2a23c" : "#ea6b62", title: up ? `made since: +${fmt(est - known)}` : `used since: ${fmt(est - known)}` }], label: "Known / now (est.)", right: `${fmt(known)} / ~${fmt(est)}` });
       }
       const ex = tnt.tooltip.resourceExtras(city, key, f, cityId);
+      const incSum = cityId ? cargoTotals(incomingTo(tnt.data.storage.movements, cityId, Date.now(), key))[key] || 0 : 0;
+      let storeBar = null, plainBar = pct2 !== null ? { pct: Math.max(pct2, 0), kind: storageKind(pct2), label: `Warehouse ${pct2}% full`, right: `${fmt(f.stock)} / ${fmt(f.capacity)}` } : null;
+      if (plainBar && incSum > 0 && f.capacity) {
+        const fill = { ok: "#7cc47c", warn: "#f2c744", bad: "#ea6b62", info: "#8fb8e0" }[plainBar.kind] || "#7cc47c";
+        const room = Math.max(0, f.capacity - f.stock), inc = Math.min(incSum, room);
+        storeBar = segBar({ segs: [{ n: Math.min(f.stock, f.capacity), color: fill, title: `in stock ${fmt(f.stock)}` }, { n: inc, color: "#d2b48c", title: `on its way ${fmt(incSum)}` }, { n: room - inc, color: "rgba(0,0,0,0)" }], label: plainBar.label, right: `${fmt(f.stock)} + ${fmt(incSum)} / ${fmt(f.capacity)}` });
+        plainBar = null;
+      }
       return tip({
         title: `${resName} \xB7 ${cityName}`,
         tag: f.stock !== null && pct2 === null ? fmt(f.stock) : "",
         topLines: [top],
-        bar: pct2 !== null ? { pct: Math.max(pct2, 0), kind: storageKind(pct2), label: `Warehouse ${pct2}% full`, right: `${fmt(f.stock)} / ${fmt(f.capacity)}` } : null,
+        bar: plainBar,
+        extraBars: storeBar ? [storeBar] : [],
         lowerBars: [...ex.lowerBars, nowBar].filter(Boolean),
         chipLines: [...lines, ...ex.chipLines],
         age: f.seenAgo !== null ? f.seenAgo : void 0
