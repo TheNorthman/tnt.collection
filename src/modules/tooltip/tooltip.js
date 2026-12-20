@@ -8,7 +8,7 @@ import { incomingTo, cargoTotals } from '../../shared/incoming.js';
 import { moodFace, faceImg } from '../../shared/mood.js';
 import { wineOutlook } from '../../shared/cityFacts.js';
 import { tip, chip, segBar, iconBar, frame, housingBar, fmt, storageKind, TIP_COLORS } from '../../shared/tipFormat.js';
-import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, groupProduction, resourceFacts } from '../../shared/resourceInfo.js';
+import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, productionPerSecond, groupProduction, resourceFacts } from '../../shared/resourceInfo.js';
 // Tooltip/Bubbletip Testing Module
 tnt.tooltip = {
     // Initialize the tooltip system (ensure BubbleTips is ready)
@@ -496,11 +496,27 @@ tnt.tooltip = {
                 const costBlock = (b) => {
                     const c = tnt.tableBuilder.nextCostInfo(cityId, b);
                     if (!c) return null;
-                    const chips = c.items.map(i => {
-                        const short = i.value !== null && Number.isFinite(city[i.resource]) && city[i.resource] < i.value;
-                        return chip({ value: `${tnt.dataCollector.getIcon(icons[i.resource])}\u00a0${i.value === null ? '?' : fmt(i.value)}`, unit: short ? `-${fmt(i.value - city[i.resource])}` : '', kind: short ? 'bad' : undefined });
-                    });
-                    return { note: `Next lvl ${c.level}${c.time ? ` · ${c.time}` : ''}${c.approx ? ' · ~ scaled from another city' : ''}`, chips };
+                    const mute = '#6b5d3c', red = TIP_COLORS.red;
+                    let missingKnown = [], needsMove = false, maxWait = 0;
+                    const rows = c.items.map(i => {
+                        const have = Number.isFinite(city[i.resource]) ? city[i.resource] : null;
+                        const need = i.value;
+                        const miss = need !== null && have !== null ? Math.max(0, need - have) : 0;
+                        let st = '<span style="color:#2a7a2a;">ok</span>';
+                        if (need === null || have === null) st = `<span style="color:${mute};">?</span>`;
+                        else if (miss > 0) {
+                            const ps = productionPerSecond(city, i.resource);
+                            if (ps > 0) { const w = miss / ps; maxWait = Math.max(maxWait, w); st = `<span style="color:${red};">-${fmt(miss)}</span> <span style="color:${mute};">in ${formatDuration(w)}</span>`; }
+                            else { needsMove = true; st = `<span style="color:${red};">-${fmt(miss)}</span> <span style="color:${mute};">send</span>`; }
+                            missingKnown.push(i.resource);
+                        }
+                        return `<tr><td style="padding:0 4px 0 0;">${tnt.dataCollector.getIcon(icons[i.resource])}</td><td style="text-align:right;font-weight:bold;padding-right:8px;">${need === null ? '?' : fmt(need)}</td><td style="text-align:right;color:${mute};padding-right:8px;">${have === null ? '' : 'have ' + fmt(have)}</td><td style="text-align:right;white-space:nowrap;">${st}</td></tr>`;
+                    }).join('');
+                    const sum = !missingKnown.length ? `<span style="color:#2a7a2a;font-weight:bold;">Affordable now</span>`
+                        : needsMove ? `<span style="color:${red};font-weight:bold;">Needs goods from other towns</span>`
+                        : `<span style="color:#b06a00;font-weight:bold;">Affordable in ~${formatDuration(maxWait)}</span>`;
+                    const html = frame(`Next level ${c.level}${c.time ? ` · ${c.time}` : ''}`, `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table><div style="font-size:11px;margin-top:2px;">${sum}${c.approx ? `<span style="color:${mute};"> · ~ cost scaled from another city</span>` : ''}</div>`);
+                    return { html };
                 };
                 const lvlOf = (b) => (typeof b.level === 'number' ? b.level : 0);
                 const blocks = [];
@@ -559,8 +575,8 @@ tnt.tooltip = {
                 const html = tip({
                     title: `${replacements.buildingName}${levelText}`, tag: status ? status.text : '', tagKind: status ? status.kind : undefined,
                     notes: [levelNote],
-                    topLines: thTop, extraBars: thBars, footer: thFoot, minWidth: thTop.length ? 280 : 230,
-                    chipLines: cellBlocks.flatMap(bl => [[`<div style="font-size:10.5px;color:#6b5d3c;margin-top:2px;">${bl.note}</div>`], bl.chips])
+                    topLines: [...cellBlocks.map(bl => [bl.html]), ...thTop], extraBars: thBars, footer: thFoot, minWidth: thTop.length || cellBlocks.length ? 280 : 230,
+                    chipLines: []
                 });
                 tnt.tooltip.bindToElement($el, html, true);
                 return;
