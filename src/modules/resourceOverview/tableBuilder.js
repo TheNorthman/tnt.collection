@@ -10,6 +10,12 @@ import { applyGroupOrder, moveGroup, sortColumnsByGroup } from './groupOrder.js'
 import { orderTableColumns, moveColumn } from './columnOrder.js';
 import { applyConfigMode, HIDE_OPTION } from './configMode.js';
 
+// The game's word for a town's mood (Town Hall "euphoric", tavern CSS "ecstatic") -> the smiley picture name; null when unknown.
+const moodFace = (mood) => {
+    const m = String(mood || '').toLowerCase().match(/outraged|sad|neutral|happy|ecstatic|euphoric/);
+    return m ? (m[0] === 'euphoric' ? 'ecstatic' : m[0]) : null;
+};
+
 const RESOURCE_GROUPS = ['cityInfo', 'resources', 'military', 'mines'];
 const GROUP_TH_STYLE = 'background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;';
 const groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
@@ -174,8 +180,8 @@ tnt.tableBuilder = {
             const counts = {};
             let sum = 0, n = 0;
             for (const id of sortedCityIds) {
-                const m = String(cities[id]?.townHall?.mood || '').toLowerCase().match(/outraged|sad|neutral|happy|ecstatic/);
-                if (m) { sum += faces.indexOf(m[0]); n++; counts[m[0]] = (counts[m[0]] || 0) + 1; }
+                const m = moodFace(cities[id]?.townHall?.mood);
+                if (m) { sum += faces.indexOf(m); n++; counts[m] = (counts[m] || 0) + 1; }
             }
             const empire = n ? faces[Math.round(sum / n)] : 'happy';
             const tip = n ? `Happiness of the whole empire: ${empire} (average of ${n} town${n > 1 ? 's' : ''}: ${faces.filter(f => counts[f]).map(f => counts[f] + ' ' + f).join(', ')})` : 'Happiness of each town (open a Town Hall to see its mood)';
@@ -295,7 +301,7 @@ tnt.tableBuilder = {
                 const mood = th?.mood ? ` title="${String(th.mood).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}"` : '';
                 // The game's own smilies (tavern CSS: outraged, sad, neutral, happy, ecstatic). The state comes from the mood text of the
                 // Town Hall view (English wording); no icon when it is not one of the five.
-                const state = (String(th?.mood || '').toLowerCase().match(/outraged|sad|neutral|happy|ecstatic/) || [])[0];
+                const state = moodFace(th?.mood);
                 const face = state ? `<img class="tnt_resource_icon" src="/cdn/all/both/smilies/${state}.png" alt="${state}"> ` : '';
                 html += `<td class="tnt_happiness"${mood} data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${sat !== null && sat < 0 ? 'color:#b00;' : ''}">${face}${sat === null ? '?' : Math.round(sat).toLocaleString()}</td>`;
             }

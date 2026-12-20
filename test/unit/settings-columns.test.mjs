@@ -90,9 +90,9 @@ test('Happiness column: satisfaction from the Town Hall view, ? when unseen, swi
   fresh();
   let html = tnt.tableBuilder.buildResourceTable();
   assert.match(html, /<td class="tnt_happiness"[^>]*>\?<\/td>/);
-  tnt.data.storage.city[1].townHall = { satisfaction: 4210, mood: 'ecstatic' };
+  tnt.data.storage.city[1].townHall = { satisfaction: 4210, mood: 'euphoric' };
   html = tnt.tableBuilder.buildResourceTable();
-  assert.match(html, /<td class="tnt_happiness"[^>]*ecstatic[^>]*>(?:<img[^>]*ecstatic\.png[^>]*> )4,?210<\/td>/);
+  assert.match(html, /<td class="tnt_happiness"[^>]*euphoric[^>]*>(?:<img[^>]*ecstatic\.png[^>]*> )4,?210<\/td>/);
   assert.ok(html.includes('data-resource="happiness"'));
   assert.match(html, /<th[^>]*whole empire: ecstatic[^>]*>\s*<span data-resource="happiness"><img[^>]*ecstatic\.png/);
   tnt.data.storage.settings.cityShowHappiness = false;

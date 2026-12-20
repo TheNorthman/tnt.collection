@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.111
+// @version      3.2.0-dev.112
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4834,6 +4834,10 @@
   }
 
   // src/modules/resourceOverview/tableBuilder.js
+  var moodFace = (mood) => {
+    const m = String(mood || "").toLowerCase().match(/outraged|sad|neutral|happy|ecstatic|euphoric/);
+    return m ? m[0] === "euphoric" ? "ecstatic" : m[0] : null;
+  };
   var RESOURCE_GROUPS = ["cityInfo", "resources", "military", "mines"];
   var GROUP_TH_STYLE = "background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;";
   var groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
@@ -4982,11 +4986,11 @@
           const counts = {};
           let sum = 0, n = 0;
           for (const id of sortedCityIds) {
-            const m = String(cities[id]?.townHall?.mood || "").toLowerCase().match(/outraged|sad|neutral|happy|ecstatic/);
+            const m = moodFace(cities[id]?.townHall?.mood);
             if (m) {
-              sum += faces.indexOf(m[0]);
+              sum += faces.indexOf(m);
               n++;
-              counts[m[0]] = (counts[m[0]] || 0) + 1;
+              counts[m] = (counts[m] || 0) + 1;
             }
           }
           const empire = n ? faces[Math.round(sum / n)] : "happy";
@@ -5090,7 +5094,7 @@
             const th = city.townHall;
             const sat = Number.isFinite(th?.satisfaction) ? th.satisfaction : null;
             const mood = th?.mood ? ` title="${String(th.mood).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")}"` : "";
-            const state3 = (String(th?.mood || "").toLowerCase().match(/outraged|sad|neutral|happy|ecstatic/) || [])[0];
+            const state3 = moodFace(th?.mood);
             const face = state3 ? `<img class="tnt_resource_icon" src="/cdn/all/both/smilies/${state3}.png" alt="${state3}"> ` : "";
             html += `<td class="tnt_happiness"${mood} data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${sat !== null && sat < 0 ? "color:#b00;" : ""}">${face}${sat === null ? "?" : Math.round(sat).toLocaleString()}</td>`;
           }
