@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.128
+// @version      3.2.0-dev.129
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7197,7 +7197,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       let barSpec = null, footer = "", age;
       const endMs = Number.isFinite(end) && end > 0 ? end > 1e12 ? end : end * 1e3 : 0;
       const upgrading = endMs > Date.now() && lvlKnown;
-      if (upgrading) lines.push([chip({ label: `upgrading to ${level + 1}`, value: formatDuration((endMs - Date.now()) / 1e3), unit: "left", kind: "info" })]);
+      const upFrame = [];
+      if (upgrading) upFrame.push(`<div style="font-size:12px;margin:2px 0;"><b>Upgrading to ${level + 1}</b> <span style="color:#6b5d3c;">\xB7 ${formatDuration((endMs - Date.now()) / 1e3)} left</span></div>`);
       const mine = isl.mines?.[wood ? "wood" : "tradegood"];
       const cur = mine && mine.level === level;
       if (cur && mine.required !== null && mine.required !== void 0 && mine.required > 0) {
@@ -7209,7 +7210,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         const woodNow = wf.estimate !== null && wf.seenAgo > 120 ? Math.round(wf.estimate) : wf.stock;
         if (missingMat > 0 && Number.isFinite(woodNow) && woodNow >= missingMat) {
           barSpec = { ...barSpec, kind: "ok", glow: true, label: `Next lvl ${pct2}% \xB7 wood enough` };
-          lines.push([chip({ label: "donate to finish", value: fmt(missingMat), unit: `of ${fmt(woodNow)} wood`, kind: "good" })]);
+          upFrame.push(`<div style="font-size:12px;margin:2px 0;color:#2a7a2a;font-weight:bold;">Donate ${fmt(missingMat)} of your ${fmt(woodNow)} wood to finish</div>`);
         }
       }
       const extraBars = [], lowerBars = [];
@@ -7224,11 +7225,11 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         const max = tnt.tooltip.mineMax(mine);
         const open = Math.max(0, Math.min(free, max - emp));
         const empColor = emp >= max - 1 ? "#7cc47c" : free <= 0 ? "#f2c744" : "#ea6b62";
-        extraBars.push(segBar({
+        extraBars.push(iconBar(icon("citizen", "workers"), segBar({
           segs: [{ n: emp, color: empColor }, { n: open, color: "#f2c744" }, { n: Math.max(max, emp + free) - emp - open, color: "rgba(120,120,120,.35)" }],
           label: `Workers ${fmt(emp)} / max ${fmt(max)}`,
           right: `${fmt(free)} free${max > emp + free ? ` \xB7 ${fmt(max - emp - free)} short` : ""}`
-        }));
+        })));
       }
       if (cur) {
         const r2 = (v) => Math.round(v * 100) / 100;
@@ -7239,20 +7240,21 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           const rank = donors.findIndex((p) => p.own) + 1, share = Math.round(mineDon / total * 100);
           const reds = ["#ea6b62", "#f2a09a"];
           const ordered = [...donors.filter((p) => p.own), ...donors.filter((p) => !p.own)];
-          extraBars.push(segBar({
+          extraBars.push(iconBar(icon("gold", "donated building material"), segBar({
             segs: ordered.map((p, i) => ({ n: p.donated, color: p.own ? "#7cc47c" : reds[(i - 1 + 2) % 2], title: `${p.name}: ${fmt(p.donated)}` })),
             label: `Donations: ${share}% of the island \xB7 #${rank} of ${donors.length}`,
             right: `${fmt(mineDon)} / ${fmt(total)}`
-          }));
+          })));
         }
         const parts = (mine.bonuses || []).filter((b) => b.pct > 0);
         if (parts.length) {
           const pal = ["#8fb8e0", "#e0b77a", "#a6d49a", "#d9a0c8", "#e6d27a", "#9ed0cf"];
-          lowerBars.push(segBar({
+          lowerBars.push(iconBar("", segBar({
             segs: parts.map((b, i) => ({ n: b.pct, color: pal[i % pal.length], title: `${b.label} +${r2(b.pct)}%` })),
             label: "Bonus",
             right: Number.isFinite(mine.ratio) ? `+${r2((mine.ratio - 1) * 100)}%` : ""
-          }));
+          })));
+          if (Number.isFinite(mine.ratio)) footer = `<div style="overflow:hidden;color:#000;"><div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${parts.map((b) => `${b.label} +${r2(b.pct)}%`).join("<br>")}</div><div style="font-size:17px;font-weight:bold;line-height:26px;color:${mine.ratio >= 1.5 ? "#2a7a2a" : "#000"};">+${r2((mine.ratio - 1) * 100)}%<span style="font-size:11px;font-weight:normal;"> production bonus</span></div></div>`;
         }
         if (Number.isFinite(mine.seenAt)) age = (Date.now() - mine.seenAt) / 1e3;
         if (!extraBars.length) footer += `${footer ? " \xB7 " : ""}workers bar needs: ${!sameCity ? "the screen of this city" : missing.join(", ")}`;
@@ -7261,12 +7263,13 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         html: tip({
           title: `${names[resKey] || (wood ? "Saw mill" : "Luxury mine")} \xB7 ${lvlKnown ? `Lv ${level}` : "level ?"}`,
           tag: `${isl.name || "?"} ${city.cityIslandCoords ? city.cityIslandCoords.trim() : ""}`,
-          bar: barSpec,
+          topLines: barSpec || upFrame.length ? [[frame(`Next level${Number.isFinite(level) ? " " + (level + 1) : ""}`, upFrame.join("") + (barSpec ? bar(barSpec) : ""))]] : [],
           extraBars,
           lowerBars,
           chipLines: lines,
           footer,
-          age
+          age,
+          minWidth: 300
         })
       };
     },
