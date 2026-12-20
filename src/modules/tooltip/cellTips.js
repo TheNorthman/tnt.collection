@@ -17,7 +17,7 @@ import { warehouseSafe, wineOutlook } from '../../shared/cityFacts.js';
 import { incomingTo, cargoTotals } from '../../shared/incoming.js';
 
 // Wine runway bar (full = 14 days; red under 1 day, orange 1 to 7, green over 7), shared by the resource and the town tooltip
-const wineRunwayBar = (w) => zoneBar({ pct: w.coverHours / 24 / 14 * 100, zones: [{ to: 100 / 14, color: '#ea6b62' }, { to: 50, color: '#f2a23c' }, { to: 100, color: '#7cc47c' }], label: `${icon('time', 'wine lasts')} ~${formatDuration(w.coverHours * 3600)}`, right: `use -${fmt(Math.round(w.use))} /h` });
+const wineRunwayBar = (w) => iconBar(icon('time', 'wine lasts'), zoneBar({ pct: w.coverHours / 24 / 14 * 100, zones: [{ to: 100 / 14, color: '#ea6b62' }, { to: 50, color: '#f2a23c' }, { to: 100, color: '#7cc47c' }], label: `~${formatDuration(w.coverHours * 3600)}`, right: `use -${fmt(Math.round(w.use))} /h` }));
 const RES_INDEX = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
 const RES_NAME = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Crystal Glass', sulfur: 'Sulfur' };
 const GREEN = '#7cc47c', RED = '#ea6b62', YELLOW = '#f2c744', BLUE = '#8fb8e0', PURPLE = '#b79ad6', ORANGE = '#f0a35e', GREY = 'rgba(120,120,120,.35)';
@@ -418,7 +418,7 @@ Object.assign(tnt.tooltip, {
         }
         if (key === 'wine') {
             const w = wineOutlook(city);
-            if (w && w.coverHours !== null) lowerBars.unshift(wineRunwayBar(w));
+            if (w && w.coverHours !== null) lowerBars.push(wineRunwayBar(w));
             if (w && w.net < 0) {
                 const short = Math.ceil(-w.net * 24 - w.stock);
                 if (short > 0) chipLines.push([chip({ label: 'short for 24h', value: fmt(short), kind: 'bad' })]);

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.75
+// @version      3.2.0-dev.76
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7459,7 +7459,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   });
 
   // src/modules/tooltip/cellTips.js
-  var wineRunwayBar = (w) => zoneBar({ pct: w.coverHours / 24 / 14 * 100, zones: [{ to: 100 / 14, color: "#ea6b62" }, { to: 50, color: "#f2a23c" }, { to: 100, color: "#7cc47c" }], label: `${icon("time", "wine lasts")} ~${formatDuration(w.coverHours * 3600)}`, right: `use -${fmt(Math.round(w.use))} /h` });
+  var wineRunwayBar = (w) => iconBar(icon("time", "wine lasts"), zoneBar({ pct: w.coverHours / 24 / 14 * 100, zones: [{ to: 100 / 14, color: "#ea6b62" }, { to: 50, color: "#f2a23c" }, { to: 100, color: "#7cc47c" }], label: `~${formatDuration(w.coverHours * 3600)}`, right: `use -${fmt(Math.round(w.use))} /h` }));
   var RES_INDEX2 = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
   var RES_NAME2 = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal Glass", sulfur: "Sulfur" };
   var GREEN = "#7cc47c";
@@ -7889,7 +7889,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       }
       if (key === "wine") {
         const w = wineOutlook(city);
-        if (w && w.coverHours !== null) lowerBars.unshift(wineRunwayBar(w));
+        if (w && w.coverHours !== null) lowerBars.push(wineRunwayBar(w));
         if (w && w.net < 0) {
           const short = Math.ceil(-w.net * 24 - w.stock);
           if (short > 0) chipLines.push([chip({ label: "short for 24h", value: fmt(short), kind: "bad" })]);
