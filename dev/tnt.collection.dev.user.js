@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.12
+// @version      3.3.0-dev.13
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5185,7 +5185,7 @@
             }
             const def = spec ? TNT_BUILDING_DEFINITIONS.find((d) => d.key === spec.type) : null;
             if (spec && def) {
-              html += `<td class="tnt_specialty tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${spec.type}" data-city-id="${cityId}" data-open-view="${def.viewName || def.key}" data-open-position="${settings.specialtyPosition}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;cursor:pointer;"><img class="tnt_resource_icon" src="${def.icon}" alt="${def.name}"></td>`;
+              html += `<td class="tnt_specialty tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${spec.type}" data-city-id="${cityId}" data-open-view="${def.viewName || def.key}" data-open-position="${settings.specialtyPosition}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;cursor:pointer;"><img class="tnt_resource_icon" src="${def.icon}" alt="${def.name}" style="pointer-events:none;"></td>`;
             } else {
               html += `<td class="tnt_specialty" data-city-id="${cityId}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;"></td>`;
             }
