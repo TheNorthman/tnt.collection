@@ -240,8 +240,8 @@ Object.assign(tnt.tooltip, {
         const n = list.length, avg = n ? list.reduce((a, x) => a + x.v, 0) / n : 0, me = list.findIndex(x => x.id === String(cityId));
         const diff = avg ? Math.round((free / avg - 1) * 100) : 0;
         const ord = (i) => `${i}${['th', 'st', 'nd', 'rd'][(i % 100 > 10 && i % 100 < 14) ? 0 : Math.min(i % 10, 4) % 4] || 'th'}`;
-        const cmp = n > 1 && me >= 0 ? `<span style="color:${diff < 0 ? TIP_COLORS.red : diff > 0 ? TIP_COLORS.green : TIP_COLORS.mute};font-weight:bold;">${diff > 0 ? '+' : ''}${diff}% vs average</span> · ${ord(me + 1)} of ${n}` : '';
-        const figures = `<div style="border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div style="font-size:15px;font-weight:bold;color:#000;white-space:nowrap;">${fmt(free)}<span style="font-size:10px;color:${TIP_COLORS.mute};"> free citizens</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};white-space:nowrap;">${cmp}</div></div>`;
+        const cmp = n > 1 && me >= 0 ? `<div style="font-weight:bold;color:${diff < 0 ? TIP_COLORS.red : diff > 0 ? TIP_COLORS.green : TIP_COLORS.mute};">${diff > 0 ? '+' : ''}${diff}% vs average</div><div>${ord(me + 1)} of ${n}</div>` : '';
+        const figures = `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div style="font-size:15px;font-weight:bold;color:#000;white-space:nowrap;">${fmt(free)}<span style="font-size:10px;color:${TIP_COLORS.mute};"> free citizens</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};text-align:right;white-space:nowrap;line-height:1.3;">${cmp}</div></div>`;
         return tip({
             minWidth: 300, title: `Free citizens · ${cityLabel(city, cityId)}`,
             topLines: tops, extraBars: bars,
@@ -667,8 +667,8 @@ Object.assign(tnt.tooltip, {
         }
         const diff = avg ? Math.round((net - avg) / Math.abs(avg) * 100) : 0;
         const ord = (i) => `${i}${['th', 'st', 'nd', 'rd'][(i % 100 > 10 && i % 100 < 14) ? 0 : Math.min(i % 10, 4) % 4] || 'th'}`;
-        const cmp = n > 1 && me >= 0 ? `<span style="color:${diff < 0 ? TIP_COLORS.red : diff > 0 ? TIP_COLORS.green : TIP_COLORS.mute};font-weight:bold;">${diff > 0 ? '+' : ''}${diff}% vs average</span> · ${ord(me + 1)} of ${n}` : '';
-        const figures = `<div title="${fromHall ? 'From the town\'s Town Hall view' : 'From the mine screen (town income)'}; unit assumed per hour" style="border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div style="font-size:15px;font-weight:bold;color:${net < 0 ? TIP_COLORS.red : '#000'};white-space:nowrap;">${sg(net)}<span style="font-size:10px;color:${TIP_COLORS.mute};"> /h</span> &nbsp;<span style="font-size:13px;">${sg(net * 24)}</span><span style="font-size:10px;color:${TIP_COLORS.mute};"> /24h</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};white-space:nowrap;">${cmp}</div></div>`;
+        const cmp = n > 1 && me >= 0 ? `<div style="font-weight:bold;color:${diff < 0 ? TIP_COLORS.red : diff > 0 ? TIP_COLORS.green : TIP_COLORS.mute};">${diff > 0 ? '+' : ''}${diff}% vs average</div><div>${ord(me + 1)} of ${n}</div>` : '';
+        const figures = `<div title="${fromHall ? 'From the town\'s Town Hall view' : 'From the mine screen (town income)'}; unit assumed per hour" style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div style="font-size:15px;font-weight:bold;color:${net < 0 ? TIP_COLORS.red : '#000'};white-space:nowrap;">${sg(net)}<span style="font-size:10px;color:${TIP_COLORS.mute};"> /h</span> &nbsp;<span style="font-size:13px;">${sg(net * 24)}</span><span style="font-size:10px;color:${TIP_COLORS.mute};"> /24h</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};text-align:right;white-space:nowrap;line-height:1.3;">${cmp}</div></div>`;
         return tip({
             minWidth: 300, title: `Gold · ${cityLabel(city, cityId)}`,
             topLines: tops, extraBars: bars,
