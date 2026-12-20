@@ -197,6 +197,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             ])) +
             section('Tooltips', rows([
                 ['tntTooltipShowProduction', tnt.settings.get('tooltipShowProduction', true) !== false, 'Show Production', 'List the producing towns in the tooltip of a resource the town does not produce itself'],
+                ['tntTooltipShowIncome', tnt.settings.get('tooltipShowIncome', true) !== false, 'Show Income', 'List citizens, priests and scientists income in the Gold tooltip of a town'],
                 ['tntTooltipShowTransports', tnt.settings.get('tooltipShowTransports', true) !== false, 'Show Transports', 'List the goods on their way in the town and resource tooltips (the brown part of the warehouse bar stays)']
             ])) + secShip);
 
@@ -322,6 +323,7 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntNotificationSound': 'notificationSound',
             'tntMerchantNavyExpandAll': 'merchantNavyExpandAll',
             'tntFleetAutoRefresh': 'fleetAutoRefresh',
+            'tntTooltipShowIncome': 'tooltipShowIncome',
             'tntTooltipShowTransports': 'tooltipShowTransports',
             'tntTooltipShowProduction': 'tooltipShowProduction',
             'tntWorldDimUninhabited': 'worldDimUninhabited',

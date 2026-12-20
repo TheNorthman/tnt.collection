@@ -612,20 +612,37 @@ Object.assign(tnt.tooltip, {
         const th = city.townHall, ok = Number.isFinite;
         const net = tnt.dataCollector.cityNetGold(cityId);
         const sg = (v) => `${v < 0 ? '-' : '+'}${fmt(Math.abs(Math.round(v)))}`;
+        const col = (v) => (v < 0 ? TIP_COLORS.red : TIP_COLORS.green);
         const fromHall = ok(th?.netGold);
         if (net === null) return tip({ minWidth: 240, title: `Gold · ${cityLabel(city, cityId)}`, notes: ['Not seen yet. Open this town\'s Town Hall once (or its mine screen) and the net gold per hour shows here.'] });
-        const rows = [];
-        if (ok(th?.citizensGold)) rows.push({ sw: null, cells: [`${icon('citizen', 'citizens')} Citizens`, bold(sg(th.citizensGold), TIP_COLORS.green)] });
-        if (ok(th?.priestsGold)) rows.push({ sw: null, cells: ['Priests', bold(sg(th.priestsGold), TIP_COLORS.green)] });
-        if (ok(th?.researchCost)) rows.push({ sw: null, cells: [`${icon('scientist', 'scientists')} Scientists cost`, bold(sg(-Math.abs(th.researchCost)), TIP_COLORS.red)] });
-        rows.push({ sw: null, total: true, cells: [bold('Net (game)'), bold(sg(net), net < 0 ? TIP_COLORS.red : TIP_COLORS.green)] });
-        const f = tnt.ikariam.get.player.finances();
-        const all = ownCities().map(({ id }) => tnt.dataCollector.cityNetGold(id)).filter(ok).reduce((a, b) => a + b, 0);
+        // layout from the top: header, Income frame (data bars), share of all towns, then the big figures and the comparison
+        const items = [];
+        if (ok(th?.citizensGold)) items.push([`${icon('citizen', 'citizens')} Citizens`, th.citizensGold]);
+        if (ok(th?.priestsGold)) items.push([`${icon('priest', 'priests')} Priests`, th.priestsGold]);
+        if (ok(th?.researchCost)) items.push([`${icon('scientist', 'scientists')} Scientists cost`, -Math.abs(th.researchCost)]);
+        const big = Math.max(1, Math.abs(net), ...items.map(i => Math.abs(i[1])));
+        const bar = (v, strong) => `<span style="position:relative;display:inline-block;width:100px;text-align:right;"><span style="position:absolute;left:0;top:${strong ? 0 : 1}px;bottom:${strong ? 0 : 1}px;width:${Math.max(3, Math.round(Math.abs(v) / big * 100))}%;background:${v < 0 ? '#ea6b62' : '#7cc47c'};border-radius:2px;opacity:${strong ? 1 : .8};"></span><span style="position:relative;padding-right:3px;">${bold(sg(v), col(v))}</span></span>`;
+        const rows = items.map(([label, v]) => ({ sw: null, cells: [label, bar(v)] }));
+        rows.push({ sw: null, total: true, cells: [bold('Net (game)'), bar(net, true)] });
+        const tops = [];
+        if (optOn('tooltipShowIncome') && items.length) tops.push([frame('Income', tnt.tooltip.legendTable(['', '/h'], rows))]);
+        // the other towns: share of the total, rank and the difference to the average
+        const nets = ownCities().map(({ id }) => ({ id: String(id), v: tnt.dataCollector.cityNetGold(id) })).filter(x => ok(x.v)).sort((a, b) => b.v - a.v);
+        const n = nets.length, all = nets.reduce((a, x) => a + x.v, 0), avg = n ? all / n : 0, me = nets.findIndex(x => x.id === String(cityId));
+        const bars = [];
+        if (net > 0 && all > 0 && n > 1) {
+            const pct = Math.round(net / all * 100);
+            bars.push(iconBar(icon('gold', 'gold'), segBar({ segs: [{ n: net, color: '#f2c744', title: `this town ${sg(net)}` }, { n: Math.max(0, all - net), color: 'rgba(0,0,0,0)' }], label: 'Share of all towns', right: `${sg(net)} of ${sg(all)} (${pct}%)` })));
+        }
+        const diff = avg ? Math.round((net - avg) / Math.abs(avg) * 100) : 0;
+        const ord = (i) => `${i}${['th', 'st', 'nd', 'rd'][(i % 100 > 10 && i % 100 < 14) ? 0 : Math.min(i % 10, 4) % 4] || 'th'}`;
+        const cmp = n > 1 && me >= 0 ? `<span style="color:${diff < 0 ? TIP_COLORS.red : diff > 0 ? TIP_COLORS.green : TIP_COLORS.mute};font-weight:bold;">${diff > 0 ? '+' : ''}${diff}% vs average</span> · ${ord(me + 1)} of ${n}` : '';
+        const figures = `<div title="${fromHall ? 'From the town\'s Town Hall view' : 'From the mine screen (town income)'}; unit assumed per hour" style="border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div style="font-size:15px;font-weight:bold;color:${net < 0 ? TIP_COLORS.red : '#000'};white-space:nowrap;">${sg(net)}<span style="font-size:10px;color:${TIP_COLORS.mute};"> /h</span> &nbsp;<span style="font-size:13px;">${sg(net * 24)}</span><span style="font-size:10px;color:${TIP_COLORS.mute};"> /24h</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};white-space:nowrap;">${cmp}</div></div>`;
         return tip({
-            minWidth: 250, title: `Gold · ${cityLabel(city, cityId)}`, tag: bold(`${sg(net)}/h`, net < 0 ? TIP_COLORS.red : TIP_COLORS.green),
-            chipLines: [[tnt.tooltip.legendTable(['', '/h'], rows)], [chip({ label: icon('gold', 'net gold') + ' in 24h', value: sg(net * 24), kind: 'est' }), Number.isFinite(f?.income) && all ? chip({ label: 'of all towns', value: `${fmt(Math.round(all))}`, unit: '/h' }) : null]],
-            notes: [fromHall ? 'From the town\'s Town Hall view. Unit assumed per hour. The player-wide upkeep for units is not split by town.' : 'From the mine screen (town income), no Town Hall view seen yet: open the Town Hall for the split.'],
-            footer: fromHall ? 'Town Hall' : 'mine screen', age: ageSec(city)
+            minWidth: 300, title: `Gold · ${cityLabel(city, cityId)}`,
+            topLines: tops, extraBars: bars,
+            notes: fromHall ? [] : ['From the mine screen (town income). Open this town\'s Town Hall once for the split into citizens, priests and scientists.'],
+            footer: figures, age: ageSec(city)
         });
     },
 
