@@ -107,9 +107,16 @@ function readWorkshop() {
             }
 }
 
+const PROBE_VIEWS = ['tradingPost', 'branchOffice', 'temple', 'blackMarket', 'embassy'];
 export function applyViewTweaks(view) {
     debug(`view tweaks for ${view}`, 3);
     tnt.debug?.report?.('views: last view tweaks', { view, at: new Date().toTimeString().slice(0, 8) });
+    // dev report only: what the views of the Specialty buildings look like (their tooltips are built from this), see PROBE_VIEWS
+    if (tnt.debug?.report && PROBE_VIEWS.includes(view)) setTimeout(() => {
+        const box = document.getElementById('mainview') || document.querySelector('.dialog, #container');
+        const text = (box?.innerText || '').replace(/\s+/g, ' ').trim();
+        tnt.debug.report(`view: ${view}`, { text: text.slice(0, 1500), html: (box?.innerHTML || '').replace(/\s+/g, ' ').slice(0, 2500) });
+    }, 600);
     if (view === 'shrineOfOlympus') watchShrine(); else unwatchShrine();
     switch (view) {
         case 'workshop': setTimeout(readWorkshop, 400); break;   // opened as a dialog: the view HTML is in the page a moment after the event

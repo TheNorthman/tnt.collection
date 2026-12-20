@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.26
+// @version      3.3.0-dev.27
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3631,9 +3631,15 @@
       tnt.dataCollector.show();
     }
   }
+  var PROBE_VIEWS = ["tradingPost", "branchOffice", "temple", "blackMarket", "embassy"];
   function applyViewTweaks(view) {
     debug(`view tweaks for ${view}`, 3);
     tnt.debug?.report?.("views: last view tweaks", { view, at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8) });
+    if (tnt.debug?.report && PROBE_VIEWS.includes(view)) setTimeout(() => {
+      const box = document.getElementById("mainview") || document.querySelector(".dialog, #container");
+      const text2 = (box?.innerText || "").replace(/\s+/g, " ").trim();
+      tnt.debug.report(`view: ${view}`, { text: text2.slice(0, 1500), html: (box?.innerHTML || "").replace(/\s+/g, " ").slice(0, 2500) });
+    }, 600);
     if (view === "shrineOfOlympus") watchShrine();
     else unwatchShrine();
     switch (view) {
