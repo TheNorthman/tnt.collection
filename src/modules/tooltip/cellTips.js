@@ -414,7 +414,7 @@ Object.assign(tnt.tooltip, {
             const rowsP = prod.map(x => ({ sw: null, cells: [cityLabel(x.c), bold(fmt(x.f.stock ?? 0)), perHourCell(x.f.perHour || 0)] }));
             rowsP.push({ sw: null, total: true, cells: [bold('Total'), bold(fmt(prod.reduce((a, x) => a + (x.f.stock || 0), 0))), bold(`+${fmt(prod.reduce((a, x) => a + (x.f.perHour || 0), 0))}`)] });
             const tableP = tnt.tooltip.legendTable(['Produced in', 'Stock', '/h'], rowsP);
-            chipLines.push([frame('Production', tableP)]);
+            frames.push([frame('Production', tableP)]);
         }
         const inc = cityId ? incomingBlock(cityId, key) : null;
         if (inc) {
@@ -422,7 +422,7 @@ Object.assign(tnt.tooltip, {
             const after = f.stock !== null ? f.stock + sum : null;
             // the bar and the table's total line show the incoming goods; only a delivery that does not fit the warehouse is worth a chip
             if (after !== null && f.capacity && after > f.capacity) chipLines.push([chip({ label: 'over capacity by', value: fmt(after - f.capacity), kind: 'bad' })]);
-            chipLines.push([inc.html]);
+            frames.push([inc.html]);
         }
         const safe = warehouseSafe(city);
         if (safe !== null && f.stock !== null) {
@@ -440,7 +440,7 @@ Object.assign(tnt.tooltip, {
                 if (short > 0) chipLines.push([chip({ label: 'short for 24h', value: fmt(short), kind: 'bad' })]);
             }
         }
-        return { lowerBars, chipLines };
+        return { lowerBars, chipLines, frames };
     },
 
     // Header icons of the Mines group: every mine of the player, one row per island (towns on one island share the mines), so the

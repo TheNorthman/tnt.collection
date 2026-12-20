@@ -143,3 +143,4 @@ The **Tables** section of the Options (formerly "Military tables") has one optio
 - The TNT options dialog remembers which boxes are folded (setting optionsSections, per box title, stored when a header is clicked; dev.84).
 - The Production frame of the resource tooltip is shown for every resource and town, also when that town produces the resource itself (dev.87).
 - Resource tooltip, own production: the /h and /24h figures moved from chips at the top to the last line (bigger), with the share against the other producing towns: "+x% vs average", rank "2nd of 7" (dev.90). The per-hour cells of the Production list carry a data bar, red to green by how the town does (dev.92).
+- Resource tooltip layout (top to bottom): header, Production list, Transport list, warehouse / safe / wine bars, chips, the town's own production figures, age strip. The tooltip opens above the cursor, so the most important parts sit next to the hovered number (dev.93).
