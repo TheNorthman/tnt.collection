@@ -47,13 +47,13 @@ test('all on: every group and column is rendered', () => {
   fresh();
   const html = tnt.tableBuilder.buildResourceTable();
   assert.deepEqual(headers(html), ['City Info', 'Resources', 'Military', 'Mines']);
-  assert.equal(rowCells(html), 1 + 1 + 4 + 5 + 2 + 2);
+  assert.equal(rowCells(html), 1 + 1 + 5 + 5 + 2 + 2);
 });
 
 test('each unchecked option removes its column, header cell and total', () => {
   fresh();
   Object.assign(tnt.data.storage.settings, { cityShowResourcesWoods: false, cityShowResourcesWine: false, cityShowResourcesMarble: false,
-    cityShowResourcesCrystal: false, cityShowResourcesSulfur: false, cityShowResourcesGold: false, cityShowSpecialty: false, cityShowMilitaryUnits: false, cityShowNavy: false, cityShowMines: false });
+    cityShowResourcesCrystal: false, cityShowResourcesSulfur: false, cityShowResourcesGold: false, cityShowSpecialty: false, cityShowHappiness: false, cityShowMilitaryUnits: false, cityShowNavy: false, cityShowMines: false });
   const html = tnt.tableBuilder.buildResourceTable();
   assert.deepEqual(headers(html), ['City Info']);              // Resources, Military, Mines groups gone
   assert.equal(rowCells(html), 1 + 1 + 2);                     // name, town hall, population, citizens
@@ -84,6 +84,18 @@ test('Specialty column: icon of the building in position 10, click data, switcha
   tnt.data.storage.settings.cityShowSpecialty = false;
   html = tnt.tableBuilder.buildResourceTable();
   assert.equal(html.includes('tnt_specialty'), false);
+});
+
+test('Happiness column: satisfaction from the Town Hall view, ? when unseen, switchable', () => {
+  fresh();
+  let html = tnt.tableBuilder.buildResourceTable();
+  assert.match(html, /<td class="tnt_happiness"[^>]*>\?<\/td>/);
+  tnt.data.storage.city[1].townHall = { satisfaction: 4210, mood: 'Euphoric' };
+  html = tnt.tableBuilder.buildResourceTable();
+  assert.match(html, /<td class="tnt_happiness"[^>]*Euphoric[^>]*>4,?210<\/td>/);
+  assert.ok(html.includes('data-resource="happiness"'));
+  tnt.data.storage.settings.cityShowHappiness = false;
+  assert.equal(tnt.tableBuilder.buildResourceTable().includes('tnt_happiness'), false);
 });
 
 test('only the mines group can be switched off on its own', () => {
@@ -121,7 +133,7 @@ test('resource table follows the saved group order (header and every row)', () =
   assert.ok(row.indexOf('tnt_mine_wood') < row.indexOf('tnt_military_units'));
   assert.ok(row.indexOf('tnt_military_units') < row.indexOf('tnt_wood'));
   assert.ok(row.indexOf('tnt_wood') < row.indexOf('tnt_population'));
-  assert.equal(rowCells(html), 1 + 1 + 4 + 5 + 2 + 2);
+  assert.equal(rowCells(html), 1 + 1 + 5 + 5 + 2 + 2);
 });
 
 test('building table groups follow the saved order', async () => {

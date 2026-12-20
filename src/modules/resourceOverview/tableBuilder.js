@@ -95,6 +95,7 @@ tnt.tableBuilder = {
         if (settings.showPopulation) cityColspan++;
         if (settings.showCitizens) cityColspan++;
         if (settings.showGold) cityColspan++;
+        if (settings.showHappiness) cityColspan++;
         if (settings.showSpecialty) cityColspan++;
 
         let resourcesSpan = 0; // We start with 0 for the resources columns, which are all conditionally shown
@@ -166,6 +167,10 @@ tnt.tableBuilder = {
         if (settings.showGold) {
             html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
             html += '<span class="tnt_tooltip_target" data-resource="gold" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="goldHeader" style="display:inline-block;">' + icon('gold', '') + '</span></th>';
+        }
+        if (settings.showHappiness) {
+            html += '<th class="tnt_center" title="Happiness (satisfaction) of each town" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
+            html += '<span data-resource="happiness">' + icon('happy', 'happiness') + '</span></th>';
         }
         if (settings.showSpecialty) {
             html += '<th class="tnt_center" title="Specialty: the building in position 10 of each town" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
@@ -274,6 +279,12 @@ tnt.tableBuilder = {
                 const gCol = g === null ? '' : (g < 0 ? 'color:#b00;' : 'color:#060;');
                 html += `<td class="tnt_gold tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="gold" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${gCol}">${gTxt}</td>`;
             }
+            if (settings.showHappiness) {
+                const th = city.townHall;
+                const sat = Number.isFinite(th?.satisfaction) ? th.satisfaction : null;
+                const mood = th?.mood ? ` title="${String(th.mood).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}"` : '';
+                html += `<td class="tnt_happiness"${mood} data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${sat !== null && sat < 0 ? 'color:#b00;' : ''}">${sat === null ? '?' : Math.round(sat).toLocaleString()}</td>`;
+            }
             if (settings.showSpecialty) {
                 // The building in position 10 (its slot index in the city view). Click: switch to the town and open it.
                 let spec = null;
@@ -363,6 +374,7 @@ tnt.tableBuilder = {
             const tg = totals.netGold;
             html += `<td class="tnt_total tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="total" data-cityinfo="goldHeader" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${tg === null ? '?' : (tg < 0 ? '-' : '+') + Math.abs(Math.round(tg)).toLocaleString()}</td>`;
         }
+        if (settings.showHappiness) html += '<td style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;"></td>';
         if (settings.showSpecialty) html += '<td style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;"></td>';
         });
         tp.resources = seg(() => {
