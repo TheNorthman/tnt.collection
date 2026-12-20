@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.69
+// @version      3.2.0-dev.71
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7529,7 +7529,9 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const goods = (cargo) => (key ? [key] : RESOURCE_KEYS).filter((k) => cargo[k] > 0).map((k) => `${resIcon(k)}${bold(fmt(cargo[k]))}`).join(" ");
     const rows = fleets.slice(0, 5).map((f) => ({ sw: null, cells: [goods(f.cargo), mute(`${f.returning ? "\u2190 " : ""}${f.other?.name || "?"}`), bold(`${f.loading ? "after loading " : ""}~${formatDuration((f.arriveAt - now) / 1e3)}`, TIP_COLORS.blue)] }));
     if (fleets.length > rows.length) rows.push({ sw: null, cells: [mute(`+${fleets.length - rows.length} more`), "", ""] });
-    return { html: tnt.tooltip.legendTable([key ? "Incoming" : "Incoming goods", "From", "In"], rows, ["left", "left", "right"]), total: cargoTotals(fleets), fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1e3) };
+    const total = cargoTotals(fleets);
+    if (fleets.length > 1) rows.push({ sw: "transparent", total: true, cells: [goods(total), bold("Total"), mute(`${fleets.length} shipments`)] });
+    return { html: tnt.tooltip.legendTable([key ? "Incoming" : "Incoming goods", "From", "In"], rows, ["left", "left", "right"]), total, fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1e3) };
   }
   Object.assign(tnt.tooltip, {
     // City name cell: what is about to happen in this town, soonest first.
@@ -7871,7 +7873,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (inc) {
         const sum = inc.total[key] || 0;
         const after = f.stock !== null ? f.stock + sum : null;
-        chipLines.push([chip({ label: "incoming", value: `+${fmt(sum)}`, kind: "good" }), after !== null ? chip({ label: "stock after", value: fmt(after), kind: f.capacity && after > f.capacity ? "bad" : void 0 }) : null], [inc.html]);
+        if (after !== null && f.capacity && after > f.capacity) chipLines.push([chip({ label: "over capacity by", value: fmt(after - f.capacity), kind: "bad" })]);
+        chipLines.push([inc.html]);
       }
       const safe = warehouseSafe(city);
       if (safe !== null && f.stock !== null) {

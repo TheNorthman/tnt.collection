@@ -94,7 +94,9 @@ function incomingBlock(cityId, key = null) {
     const goods = (cargo) => (key ? [key] : RESOURCE_KEYS).filter(k => cargo[k] > 0).map(k => `${resIcon(k)}${bold(fmt(cargo[k]))}`).join(' ');
     const rows = fleets.slice(0, 5).map(f => ({ sw: null, cells: [goods(f.cargo), mute(`${f.returning ? '← ' : ''}${f.other?.name || '?'}`), bold(`${f.loading ? 'after loading ' : ''}~${formatDuration((f.arriveAt - now) / 1000)}`, TIP_COLORS.blue)] }));
     if (fleets.length > rows.length) rows.push({ sw: null, cells: [mute(`+${fleets.length - rows.length} more`), '', ''] });
-    return { html: tnt.tooltip.legendTable([key ? 'Incoming' : 'Incoming goods', 'From', 'In'], rows, ['left', 'left', 'right']), total: cargoTotals(fleets), fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1000) };
+    const total = cargoTotals(fleets);
+    if (fleets.length > 1) rows.push({ sw: 'transparent', total: true, cells: [goods(total), bold('Total'), mute(`${fleets.length} shipments`)] });
+    return { html: tnt.tooltip.legendTable([key ? 'Incoming' : 'Incoming goods', 'From', 'In'], rows, ['left', 'left', 'right']), total, fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1000) };
 }
 
 Object.assign(tnt.tooltip, {
@@ -404,7 +406,9 @@ Object.assign(tnt.tooltip, {
         if (inc) {
             const sum = inc.total[key] || 0;
             const after = f.stock !== null ? f.stock + sum : null;
-            chipLines.push([chip({ label: 'incoming', value: `+${fmt(sum)}`, kind: 'good' }), after !== null ? chip({ label: 'stock after', value: fmt(after), kind: f.capacity && after > f.capacity ? 'bad' : undefined }) : null], [inc.html]);
+            // the bar and the table's total line show the incoming goods; only a delivery that does not fit the warehouse is worth a chip
+            if (after !== null && f.capacity && after > f.capacity) chipLines.push([chip({ label: 'over capacity by', value: fmt(after - f.capacity), kind: 'bad' })]);
+            chipLines.push([inc.html]);
         }
         const safe = warehouseSafe(city);
         if (safe !== null && f.stock !== null) {
