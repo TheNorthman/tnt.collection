@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.25
+// @version      3.3.0-dev.26
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7983,16 +7983,16 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const GOOD = { Pan: "wood", Dionysus: "wine", Tyche: "marble", Plutus: "gold", Theia: "crystal", Hephaestus: "sulfur" };
       const img = (g) => GOOD[g] ? `<img src="/cdn/all/both/resources/icon_${GOOD[g]}.png" alt="" style="height:14px;width:auto;vertical-align:middle;margin-right:4px;" onerror="this.remove()">` : "";
       const esc4 = (t) => String(t).replace(/</g, "&lt;");
-      const rows = sh.rows.map((r) => {
-        const me = r.city === name;
-        return `<tr style="${me ? "font-weight:bold;" : ""}"><td style="padding:0 10px 0 0;white-space:nowrap;">${esc4(r.city)}</td><td style="white-space:nowrap;">${img(r.god)}${esc4(r.god || "?")}</td><td style="text-align:right;padding-left:12px;white-space:nowrap;color:#6b5d3c;">${esc4(sinceShort(r.since))}</td></tr>`;
-      }).join("");
       const sinceShort = (t) => {
         const m = /(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(t || "");
         if (!m) return String(t || "").split(" ")[0];
         const d = Math.floor((Date.now() - new Date(+m[3], +m[2] - 1, +m[1]).getTime()) / 864e5);
         return d >= 0 ? `${d}d` : "";
       };
+      const rows = sh.rows.map((r) => {
+        const me = r.city === name;
+        return `<tr style="${me ? "font-weight:bold;" : ""}"><td style="padding:0 10px 0 0;white-space:nowrap;">${esc4(r.city)}</td><td style="white-space:nowrap;">${img(r.god)}${esc4(r.god || "?")}</td><td style="text-align:right;padding-left:12px;white-space:nowrap;color:#6b5d3c;">${esc4(sinceShort(r.since))}</td></tr>`;
+      }).join("");
       const counts = {};
       sh.rows.forEach((r) => {
         if (r.god) counts[r.god] = (counts[r.god] || 0) + 1;
