@@ -168,6 +168,12 @@ Object.assign(tnt.tooltip, {
         });
     },
 
+    // Transport frame alone (goods on their way to the town), used by the Town Hall and Palace building tooltips; '' when nothing is coming.
+    incomingHtml(cityId) {
+        const inc = cityId ? incomingBlock(cityId) : null;
+        return inc ? inc.html : '';
+    },
+
     // Population cell: where the inhabitants are (mine workers, free citizens, the rest) and the town income.
     populationTip(cityId) {
         const city = tnt.data.storage.city?.[cityId];

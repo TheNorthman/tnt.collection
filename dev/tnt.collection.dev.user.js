@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.3
+// @version      3.3.0-dev.4
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7553,10 +7553,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
             tag: status ? status.text : "",
             tagKind: status ? status.kind : void 0,
             notes: [levelNote],
-            topLines: [...cellBlocks.map((bl) => [bl.html]), ...thTop],
+            topLines: [...key === "townHall" || key === "palaceOrColony" ? [[tnt.tooltip.incomingHtml(cityId)]] : [], ...cellBlocks.map((bl) => [bl.html]), ...thTop],
             extraBars: thBars,
             footer: thFoot,
-            minWidth: thTop.length || cellBlocks.length ? 280 : 230,
+            minWidth: thTop.length || cellBlocks.length ? 300 : 230,
             chipLines: []
           });
           tnt.tooltip.bindToElement($el, html, true);
@@ -7894,6 +7894,11 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         footer: !bar3 && !shown.length && !inc && !wineBar ? "nothing pending" : "",
         age: ageSec(city)
       });
+    },
+    // Transport frame alone (goods on their way to the town), used by the Town Hall and Palace building tooltips; '' when nothing is coming.
+    incomingHtml(cityId) {
+      const inc = cityId ? incomingBlock(cityId) : null;
+      return inc ? inc.html : "";
     },
     // Population cell: where the inhabitants are (mine workers, free citizens, the rest) and the town income.
     populationTip(cityId) {
