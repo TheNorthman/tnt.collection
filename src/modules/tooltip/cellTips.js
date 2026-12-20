@@ -94,7 +94,7 @@ function incomingBlock(cityId, key = null) {
     const goods = (cargo) => (key ? [key] : RESOURCE_KEYS).filter(k => cargo[k] > 0).map(k => `${resIcon(k)}${bold(fmt(cargo[k]))}`).join(' ');
     const rows = fleets.slice(0, 5).map(f => ({ sw: null, cells: [goods(f.cargo), mute(`${f.returning ? '← ' : ''}${f.other?.name || '?'}`), bold(`${f.loading ? 'after loading ' : ''}~${formatDuration((f.arriveAt - now) / 1000)}`, TIP_COLORS.blue)] }));
     if (fleets.length > rows.length) rows.push({ sw: null, cells: [mute(`+${fleets.length - rows.length} more`), '', ''] });
-    return { html: tnt.tooltip.legendTable([key ? 'Incoming' : 'Incoming goods', 'From', 'In'], rows), total: cargoTotals(fleets), fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1000) };
+    return { html: tnt.tooltip.legendTable([key ? 'Incoming' : 'Incoming goods', 'From', 'In'], rows, ['left', 'left', 'right']), total: cargoTotals(fleets), fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1000) };
 }
 
 Object.assign(tnt.tooltip, {
