@@ -6,6 +6,7 @@
 // One difference on purpose: handlers run after the whole reply has been processed, not in the middle of it.
 // Presentation DOM is allowed here (rule 7.x); game state is read through tnt.ikariam.get only.
 import { parseWorkshop } from '../../shared/workshop.js';
+import { parseShrine } from '../../shared/shrine.js';
 import { toMovements, incomingTo, learnRoutes, MOVEMENTS_VERSION } from '../../shared/incoming.js';
 import { parseResearchFlags } from '../../shared/unitAvailability.js';
 import { tnt } from '../../core/tnt.js';
@@ -60,13 +61,26 @@ function decorateShrine() {
         if (list) list.querySelectorAll('li a').forEach(mark);
     });
 }
+// Remember who worships which deity (storage.shrine) for the Gods' Shrine tooltip; saves and redraws only when something changed.
+function readShrine() {
+    const root = document.getElementById('shrineOfOlympus') || document.getElementById('mainview') || document.body;
+    const rows = parseShrine(root);
+    if (!rows.length) return;
+    tnt.debug?.report?.('shrine: first row', { rows: rows.length, first: rows[0], html: (root.querySelector('li[data-number]')?.outerHTML || '').slice(0, 1800) });
+    const prev = tnt.data.storage.shrine;
+    if (prev && JSON.stringify(prev.rows) === JSON.stringify(rows)) return;
+    tnt.data.storage.shrine = { rows, seenAt: Date.now() };
+    tnt.core.storage.save();
+    tnt.dataCollector.show();
+}
 function watchShrine() {
     decorateShrine();
+    setTimeout(() => { try { readShrine(); } catch (e) { debug(`shrine read failed: ${e.message}`, 1); } }, 500);
     if (shrineObserver || typeof MutationObserver === 'undefined') return;
     let timer = null;
     shrineObserver = new MutationObserver(() => {
         if (timer) return;
-        timer = setTimeout(() => { timer = null; try { decorateShrine(); } catch (e) { debug(`shrine icons failed: ${e.message}`, 1); } }, 80);
+        timer = setTimeout(() => { timer = null; try { decorateShrine(); readShrine(); } catch (e) { debug(`shrine icons failed: ${e.message}`, 1); } }, 80);
     });
     shrineObserver.observe(document.body, { childList: true, subtree: true });
 }

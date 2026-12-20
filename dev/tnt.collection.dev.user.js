@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.22
+// @version      3.3.0-dev.23
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3433,6 +3433,24 @@
     return Object.keys(out.damage).length || Object.keys(out.armor).length || out.cargo ? out : null;
   }
 
+  // src/shared/shrine.js
+  var clean = (t) => String(t || "").replace(/\s+/g, " ").trim();
+  function parseShrine(root) {
+    if (!root || !root.querySelectorAll) return [];
+    const rows = [];
+    root.querySelectorAll("ul.gods.worshiping > li[data-number], #tabWorship ul.gods li[data-number]").forEach((li) => {
+      const n = li.getAttribute("data-number");
+      const pick = (id) => clean(li.querySelector(`#${id} .dropDownButton a`)?.textContent);
+      const city = pick(`js_worshipCities${n}Container`), god = pick(`js_worshipGods${n}Container`);
+      if (!city && !god) return;
+      let detail = clean(li.textContent);
+      if (city) detail = detail.replace(city, "");
+      if (god) detail = detail.replace(god, "");
+      rows.push({ city, god, detail: clean(detail).slice(0, 240) });
+    });
+    return rows;
+  }
+
   // src/shared/incoming.js
   var MOVEMENTS_VERSION = 2;
   var MOVEMENT_MAX_AGE = 6 * 3600 * 1e3;
@@ -3549,8 +3567,26 @@
       if (list) list.querySelectorAll("li a").forEach(mark);
     });
   }
+  function readShrine() {
+    const root = document.getElementById("shrineOfOlympus") || document.getElementById("mainview") || document.body;
+    const rows = parseShrine(root);
+    if (!rows.length) return;
+    tnt.debug?.report?.("shrine: first row", { rows: rows.length, first: rows[0], html: (root.querySelector("li[data-number]")?.outerHTML || "").slice(0, 1800) });
+    const prev = tnt.data.storage.shrine;
+    if (prev && JSON.stringify(prev.rows) === JSON.stringify(rows)) return;
+    tnt.data.storage.shrine = { rows, seenAt: Date.now() };
+    tnt.core.storage.save();
+    tnt.dataCollector.show();
+  }
   function watchShrine() {
     decorateShrine();
+    setTimeout(() => {
+      try {
+        readShrine();
+      } catch (e) {
+        debug(`shrine read failed: ${e.message}`, 1);
+      }
+    }, 500);
     if (shrineObserver || typeof MutationObserver === "undefined") return;
     let timer = null;
     shrineObserver = new MutationObserver(() => {
@@ -3559,6 +3595,7 @@
         timer = null;
         try {
           decorateShrine();
+          readShrine();
         } catch (e) {
           debug(`shrine icons failed: ${e.message}`, 1);
         }
@@ -7570,7 +7607,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
             tag: status ? status.text : "",
             tagKind: status ? status.kind : void 0,
             notes: [levelNote],
-            topLines: [...key === "workshop" ? [[tnt.tooltip.workshopHtml()]] : [], ...key === "townHall" || key === "palaceOrColony" ? [[tnt.tooltip.incomingHtml(cityId)]] : [], ...cellBlocks.map((bl) => [bl.html]), ...thTop],
+            topLines: [...key === "shrineOfOlympus" ? [[tnt.tooltip.shrineHtml(cityId)]] : [], ...key === "workshop" ? [[tnt.tooltip.workshopHtml()]] : [], ...key === "townHall" || key === "palaceOrColony" ? [[tnt.tooltip.incomingHtml(cityId)]] : [], ...cellBlocks.map((bl) => [bl.html]), ...thTop],
             extraBars: thBars,
             footer: thFoot,
             minWidth: thTop.length || cellBlocks.length ? 300 : 230,
@@ -7935,6 +7972,25 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         footer: foot,
         age: ageSec(city)
       });
+    },
+    // Gods' Shrine: who worships which deity (storage.shrine, read when the Worship tab was shown). This town's row is bold; the deities in use are counted.
+    shrineHtml(cityId) {
+      const sh = tnt.data.storage.shrine, name = tnt.data.storage.city?.[cityId]?.name;
+      if (!sh || !sh.rows?.length) return frame("Worship", `<div style="font-size:11px;color:#6b5d3c;">not seen yet: open the Gods' Shrine once</div>`);
+      const GOOD = { Pan: "wood", Dionysus: "wine", Tyche: "marble", Plutus: "gold", Theia: "crystal", Hephaestus: "sulfur" };
+      const img = (g) => GOOD[g] ? `<img src="/cdn/all/both/resources/icon_${GOOD[g]}.png" alt="" style="height:14px;width:auto;vertical-align:middle;margin-right:4px;" onerror="this.remove()">` : "";
+      const esc4 = (t) => String(t).replace(/</g, "&lt;");
+      const rows = sh.rows.map((r) => {
+        const me = r.city === name;
+        return `<tr style="${me ? "font-weight:bold;" : ""}"><td style="padding:0 10px 0 0;white-space:nowrap;">${esc4(r.city)}</td><td style="white-space:nowrap;">${img(r.god)}${esc4(r.god)}</td></tr>`;
+      }).join("");
+      const counts = {};
+      sh.rows.forEach((r) => {
+        if (r.god) counts[r.god] = (counts[r.god] || 0) + 1;
+      });
+      const sum = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([g, n]) => `${img(g)}${esc4(g)} \xD7${n}`).join(" \xB7 ");
+      const mine = sh.rows.find((r) => r.city === name);
+      return frame("Worship", `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table><div style="font-size:11px;margin-top:3px;">${sum}</div>${mine?.detail ? `<div style="font-size:10.5px;color:#6b5d3c;margin-top:2px;max-width:300px;white-space:normal;">${esc4(mine.detail)}</div>` : ""}`);
     },
     // Workshop upgrades of the player (storage.workshop, read when the Workshop view was shown): one row per unit with damage and armour level.
     workshopHtml() {
