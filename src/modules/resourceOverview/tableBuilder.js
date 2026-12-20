@@ -150,7 +150,7 @@ tnt.tableBuilder = {
         if (settings.showPalace) {
             html += '<th class="tnt_center tnt_bold tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="header" data-building-type="palaceOrColony" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
             html += `<a href="#" onclick="ajaxHandlerCall('?view=buildingDetail&buildingId=11&helpId=1');return false;"><img class="tnt_resource_icon tnt_building_icon tnt_tooltip_target" src="/cdn/all/both/img/city/palace_l.png" alt="Palace" data-tooltip-section="building" data-tooltip-context="header" data-building-type="palaceOrColony"></a>`;
-            html += `<a href="#" onclick="ajaxHandlerCall('?view=buildingDetail&buildingId=17&helpId=1');return false;"><img class="tnt_resource_icon tnt_building_icon tnt_tooltip_target" src="/cdn/all/both/img/city/palaceColony_l.png" alt="Governor's Residence" data-tooltip-section="building" data-tooltip-context="header" data-building-type="palaceOrColony"></a></th>`;
+            html += '</th>';   // palace icon only; the cell and tooltip still cover the Governor\'s Residence too
         }
 
         // Optional columns
@@ -507,10 +507,7 @@ tnt.tableBuilder = {
                 html += `<th ${thAttrs} style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">`;
                 html += `<a href="#" onclick="ajaxHandlerCall('?view=buildingDetail&buildingId=11&helpId=1');return false;">`;
                 html += `<img class="tnt_resource_icon tnt_building_icon tnt_tooltip_target" src="${building.icon}" alt="Palace" data-tooltip-section="building" data-tooltip-context="header" data-building-type="${building.key}">`;
-                html += `</a>`;
-                html += `<a href="#" onclick="ajaxHandlerCall('?view=buildingDetail&buildingId=17&helpId=1');return false;">`;
-                html += `<img class="tnt_resource_icon tnt_building_icon tnt_tooltip_target" src="${building.icon2}" alt="Governor's Residence" data-tooltip-section="building" data-tooltip-context="header" data-building-type="${building.key}">`;
-                html += `</a></th>`;
+                html += `</a></th>`;   // palace icon only
             } else {
                 html += `<th ${thAttrs} style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">`;
                 html += `<a href="#" onclick="ajaxHandlerCall('?view=buildingDetail&buildingId=${building.buildingId}&helpId=${building.helpId}');return false;">`;
