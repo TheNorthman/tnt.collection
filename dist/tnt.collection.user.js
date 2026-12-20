@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.89
+// @version      3.2.0-dev.90
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6936,7 +6936,6 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (f.perHour === null) top.push(chip({ value: "production not seen yet", kind: "est" }));
       else if (!f.produced) {
       } else {
-        top.push(chip({ label: "prod", value: `+${fmt(f.perHour)}`, unit: "/h" }), chip({ label: "24h", value: fmt(f.per24h) }));
         if (f.secondsToFull !== null && f.secondsToFull < 14 * 86400) lines[0].push(f.secondsToFull <= 0 ? chip({ label: "storage", value: "full", kind: "bad" }) : chip({ label: icon("time", "full in"), value: `~${formatDuration(f.secondsToFull)}`, kind: "est" }));
       }
       if (f.wineSpending && !(key === "wine" && cityId && wineOutlook(city)?.coverHours != null)) lines[0].push(chip({ label: "wine used", value: `-${fmt(f.wineSpending)}`, unit: "/h", kind: "bad" }));
@@ -6958,6 +6957,18 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         const right = incSum > 0 ? `${tilde}${fmt(base)} \u2192 ${fmt(base + incSum)} / ${fmt(f.capacity)}` : `${tilde}${fmt(base)} / ${fmt(f.capacity)}`;
         storeBar = iconBar(icon("warehouse", "warehouse"), segBar({ segs: parts, label: `Full ${pct2}%`, right }));
       }
+      let prodFoot = "";
+      if (f.produced && f.perHour !== null) {
+        const peers = Object.entries(tnt.data.storage.city || {}).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => ({ id: String(id), h: resourceFacts(c, key) })).filter((x) => x.h.produced && x.h.perHour !== null).sort((a, b) => b.h.perHour - a.h.perHour);
+        const n = peers.length, me = peers.findIndex((x) => x.id === String(cityId));
+        const sum = peers.reduce((a, x) => a + x.h.perHour, 0), avg = n ? sum / n : 0;
+        const diff = avg ? Math.round((f.perHour / avg - 1) * 100) : 0;
+        const max = Math.max(1, ...peers.map((x) => x.h.perHour));
+        const ord = (i) => `${i}${["th", "st", "nd", "rd"][i % 100 > 10 && i % 100 < 14 ? 0 : Math.min(i % 10, 4) % 4] || "th"}`;
+        const pips = peers.map((x, i) => `<span title="${fmt(x.h.perHour)}/h" style="display:inline-block;width:7px;margin-right:2px;height:${Math.max(3, Math.round(x.h.perHour / max * 18))}px;vertical-align:bottom;background:${i === me ? "#2f7d32" : "rgba(120,90,30,.35)"};${i === me ? "outline:1px solid #000;" : ""}"></span>`).join("");
+        const cmp = n > 1 && me >= 0 ? `<span style="color:${diff < 0 ? TIP_COLORS.red : diff > 0 ? TIP_COLORS.green : TIP_COLORS.mute};font-weight:bold;">${diff > 0 ? "+" : ""}${diff}% vs average</span> \xB7 ${ord(me + 1)} of ${n}` : "";
+        prodFoot = `<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div><div style="font-size:15px;font-weight:bold;color:#000;white-space:nowrap;">+${fmt(f.perHour)}<span style="font-size:10px;color:${TIP_COLORS.mute};"> /h</span> &nbsp;<span style="font-size:13px;">${fmt(f.per24h)}</span><span style="font-size:10px;color:${TIP_COLORS.mute};"> /24h</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};white-space:nowrap;">${cmp}</div></div><div style="flex:none;height:20px;line-height:0;">${n > 1 ? pips : ""}</div></div>`;
+      }
       return tip({
         minWidth: 340,
         // the warehouse bar text holds three numbers
@@ -6967,6 +6978,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         extraBars: storeBar ? [storeBar] : [],
         lowerBars: ex.lowerBars.filter(Boolean),
         chipLines: [...lines, ...ex.chipLines],
+        footer: prodFoot,
         age: f.seenAgo !== null ? f.seenAgo : void 0
       });
     },
