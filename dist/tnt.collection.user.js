@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.93
+// @version      3.2.0-dev.94
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7909,7 +7909,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     },
     // Extras of the resource cell tooltip (called from resourceTip): { lowerBars, chipLines }.
     resourceExtras(city, key, f, cityId) {
-      const lowerBars = [], chipLines = [];
+      const lowerBars = [], chipLines = [], frames = [];
       const prod = ownCities2().map(({ c }) => ({ c, f: resourceFacts(c, key) })).filter((x) => x.f.produced).sort((a, b) => (b.f.stock || 0) - (a.f.stock || 0));
       if (prod.length && optOn("tooltipShowProduction")) {
         const hi = Math.max(1, ...prod.map((x) => x.f.perHour || 0)), lo = Math.min(...prod.map((x) => x.f.perHour || 0));

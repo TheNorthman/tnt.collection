@@ -403,7 +403,7 @@ Object.assign(tnt.tooltip, {
 
     // Extras of the resource cell tooltip (called from resourceTip): { lowerBars, chipLines }.
     resourceExtras(city, key, f, cityId) {
-        const lowerBars = [], chipLines = [];
+        const lowerBars = [], chipLines = [], frames = [];   // frames: the Production and Transport boxes, drawn at the top of the tooltip
         // every town that produces this resource, also when this town does (option Show Production)
         const prod = ownCities().map(({ c }) => ({ c, f: resourceFacts(c, key) })).filter(x => x.f.produced).sort((a, b) => (b.f.stock || 0) - (a.f.stock || 0));
         if (prod.length && optOn('tooltipShowProduction')) {
