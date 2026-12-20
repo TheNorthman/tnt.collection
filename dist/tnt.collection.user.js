@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.62
+// @version      3.2.0-dev.63
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7580,23 +7580,23 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const share = (n) => `${pop ? Math.round(n / pop * 100) : 0}%`;
       const luxIdx = isl && isl.tradegoodType >= 1 && isl.tradegoodType <= 4 ? isl.tradegoodType : null;
       const defs = [
-        { k: "wood", label: `${ic(0)} Wood workers`, color: GREEN },
-        { k: "lux", label: `${luxIdx ? ic(luxIdx) + " " : ""}Luxury workers`, color: BLUE },
-        { k: "sci", label: `${icon("scientist", "scientists")} Scientists`, color: PURPLE },
-        { k: "pri", label: `${icon("priest", "priests")} Priests`, color: ORANGE },
-        { k: "free", label: `${icon("population", "free citizens")} Free citizens`, color: YELLOW }
+        { k: "wood", name: "Wood workers", ico: ic(0), color: GREEN },
+        { k: "lux", name: "Luxury workers", ico: luxIdx ? ic(luxIdx) : "", color: BLUE },
+        { k: "sci", name: "Scientists", ico: icon("scientist", "scientists"), color: PURPLE },
+        { k: "pri", name: "Priests", ico: icon("priest", "priests"), color: ORANGE },
+        { k: "free", name: "Free citizens", ico: icon("population", "free citizens"), color: YELLOW }
       ];
-      const rows = defs.filter((d) => job[d.k] !== null).map((d) => ({ sw: null, cells: [d.label, bold(fmt(job[d.k])), share(job[d.k])] }));
+      const rows = defs.filter((d) => job[d.k] !== null).map((d) => ({ sw: null, cells: [d.name, d.ico, bold(fmt(job[d.k])), share(job[d.k])] }));
       const unsplit = unknown.length > 1 ? rest : 0;
-      if (unsplit > 0 || unknown.length > 1) rows.push({ sw: null, cells: [`Not split yet (${unknown.map((k) => defs.find((d) => d.k === k).label.replace(/^<[^>]*> ?/, "").toLowerCase()).join(", ")})`, bold(fmt(unsplit)), share(unsplit)] });
-      const segs = [...defs.map((d) => ({ n: job[d.k] || 0, color: d.color, title: `${d.label.replace(/<[^>]*>/g, "").trim()} ${fmt(job[d.k] || 0)}` })), { n: unsplit, color: GREY, title: `not split yet ${fmt(unsplit)}` }];
+      if (unknown.length > 1) rows.push({ sw: null, cells: [`Not split yet (${unknown.map((k) => defs.find((d) => d.k === k).name.toLowerCase()).join(", ")})`, "", bold(fmt(unsplit)), share(unsplit)] });
+      const segs = [...defs.map((d) => ({ n: job[d.k] || 0, color: d.color, title: `${d.name} ${fmt(job[d.k] || 0)}` })), { n: unsplit, color: GREY, title: `not split yet ${fmt(unsplit)}` }];
       const workers = (job.wood || 0) + (job.lux || 0);
       return tip({
         minWidth: 270,
         title: `Population \xB7 ${cityLabel(city, cityId)}`,
         tag: fmt(pop),
         extraBars: [segBar({ segs, label: `${fmt(workers)} workers \xB7 ${fmt((job.sci || 0) + (job.pri || 0))} sci/priests \xB7 ${fmt(free)} free${unsplit ? ` \xB7 ${fmt(unsplit)} ?` : ""}` })],
-        chipLines: [[tnt.tooltip.legendTable(["", "Citizens", "Share"], rows)], [incomeChip(townIncome(cityId))]],
+        chipLines: [[tnt.tooltip.legendTable(["", "", "Citizens", "Share"], rows)], [incomeChip(townIncome(cityId))]],
         notes: [unknown.length > 1 ? "Open this town's Town Hall (and its mine screens) once to split the grey part." : ""].filter(Boolean),
         age: ageSec(city)
       });
