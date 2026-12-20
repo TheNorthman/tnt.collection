@@ -149,7 +149,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                     ['citizens', 'tntCityShowResourcesCitizens', resourceSettings.showCitizens, 'Citizens', ''],
                     ['gold', 'tntCityShowResourcesGold', resourceSettings.showGold, 'Gold per hour', 'Net gold of each town'],
                     ['happiness', 'tntCityShowHappiness', resourceSettings.showHappiness, 'Happiness', 'Satisfaction of each town (from its Town Hall view)'],
-                    ['specialty', 'tntCityShowSpecialty', resourceSettings.showSpecialty, 'Specialty', 'The building in position 10 of each town (click opens it)']
+                    ['specialty', 'tntCityShowSpecialty', resourceSettings.showSpecialty, 'Specialty', 'The building in the chosen position of each town (click opens it). Default is position 10']
                 ],
                 resources: [
                     ['wood', 'tntCityShowResourcesWoods', resourceSettings.showWood, 'Wood', ''],
@@ -175,7 +175,13 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                 const byKey = Object.fromEntries(items[g].map(i => [i[0], i]));
                 applyGroupOrder(items[g].map(i => i[0]), savedCols[g]).forEach(k => {
                     const i = byKey[k];
-                    html += row(i[1], i[2], i[3], i[4]).replace('<tr>', `<tr class="tntOvItem" draggable="true" data-group="${g}" data-col-key="${k}">`);
+                    let r = row(i[1], i[2], i[3], i[4]).replace('<tr>', `<tr class="tntOvItem" draggable="true" data-group="${g}" data-col-key="${k}">`);
+                    if (k === 'specialty') {
+                        const cur = resourceSettings.specialtyPosition;
+                        const opts = Array.from({ length: 17 }, (_, n) => `<option value="${n}"${n === cur ? ' selected="selected"' : ''}>${n}</option>`).join('');
+                        r = r.replace('</td></tr>', ` <select id="tntSpecialtyPosition" class="tntSelect" title="Building position (slot) shown in the column">${opts}</select></td></tr>`);
+                    }
+                    html += r;
                 });
             });
             return html;
@@ -340,6 +346,10 @@ tnt.events.attachOptionsEventHandlers = function () {
             Object.entries(settingHandlers).forEach(([elementId, settingKey]) => {
                 tnt.settings.set(settingKey, $(`#${elementId}`).is(':checked'));
             });
+
+            // Specialty column: which building position it shows
+            const specPos = parseInt($('#tntSpecialtyPosition').val(), 10);
+            if (Number.isInteger(specPos) && specPos >= 0 && specPos <= 16) tnt.settings.set('cityShowSpecialtyPosition', specPos);
 
             // Overview panel order (only when it was dragged)
             const ovNow = ovOrder();

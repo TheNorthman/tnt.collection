@@ -48,7 +48,7 @@ Confirmed in the real game by Ronny, 2026-12-14 (dev.13). Status: **proven**.
 
 Rule from Ronny: the building in **position 10** of a town is what that town is special about. Position means the slot index in `backgroundData.position[]` of the city view, the same number as in the link `#js_CityPosition10Link` and in `?view=<type>&cityId=<id>&position=10`. Status: **Ronny's rule, not proven by a recording**; whether "position 10" counts from 0 (as the game's slot index does) was assumed, not checked against a city view. Nothing in the game forces the building type at that slot, so TNT reads whatever building stands there (stored `city.buildings[type][].position == "10"`).
 
-TNT shows it as the *Specialty* column in City Info (Resources table): the building's own icon, hover shows the name and level, click switches to the town and opens the building (same path as `tnt.ikariam.do.building.open`, see above). Empty cell when the town has nothing built at position 10 or the buildings of that town were not seen yet. Option *Specialty* in Options > City and a Hide column box in config mode (same setting, `cityShowSpecialty`).
+TNT shows it as the *Specialty* column in City Info (Resources table): the building's own icon, hover shows the name and level, click switches to the town and opens the building (same path as `tnt.ikariam.do.building.open`, see above). Empty cell when the town has nothing built at position 10 or the buildings of that town were not seen yet. Option *Specialty* in Options > City (with a dropdown to pick another position than 10, setting `cityShowSpecialtyPosition`) and a Hide column box in config mode (same setting, `cityShowSpecialty`).
 
 ## Opening a mine screen from the Mines table
 

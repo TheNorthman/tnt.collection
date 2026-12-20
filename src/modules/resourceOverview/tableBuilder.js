@@ -177,7 +177,7 @@ tnt.tableBuilder = {
             html += `<span class="tnt_tooltip_target" data-resource="happiness" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="happinessHeader" style="display:inline-block;line-height:0;"><img class="tnt_resource_icon" src="/cdn/all/both/smilies/${empire}.png" alt="Happiness"></span></th>`;
         }
         if (settings.showSpecialty) {
-            html += '<th class="tnt_center" title="Specialty: the building in position 10 of each town" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
+            html += `<th class="tnt_center" title="Specialty: the building in position ${settings.specialtyPosition} of each town" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">`;
             html += '<span data-resource="specialty" style="font-size:15px;line-height:15px;">&#9733;</span></th>';
         }
         });
@@ -293,15 +293,15 @@ tnt.tableBuilder = {
                 html += `<td class="tnt_happiness tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="happiness" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${sat !== null && sat < 0 ? 'color:#b00;' : ''}">${face}${sat === null ? '?' : Math.round(sat).toLocaleString()}</td>`;
             }
             if (settings.showSpecialty) {
-                // The building in position 10 (its slot index in the city view). Click: switch to the town and open it.
+                // The building in the chosen position, default 10 (its slot index in the city view). Click: switch to the town and open it.
                 let spec = null;
                 for (const [type, list] of Object.entries(city.buildings || {})) {
-                    const hit = Array.isArray(list) ? list.find(b => String(b.position) === '10') : null;
+                    const hit = Array.isArray(list) ? list.find(b => String(b.position) === String(settings.specialtyPosition)) : null;
                     if (hit) { spec = { type, level: hit.level }; break; }
                 }
                 const def = spec ? TNT_BUILDING_DEFINITIONS.find(d => d.key === spec.type) : null;
                 if (spec && def) {
-                    html += `<td class="tnt_specialty" data-city-id="${cityId}" data-open-view="${def.viewName || def.key}" data-open-position="10" title="${def.name}${spec.level ? ' (level ' + spec.level + ')' : ''}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;cursor:pointer;"><img class="tnt_resource_icon" src="${def.icon}" alt="${def.name}"></td>`;
+                    html += `<td class="tnt_specialty" data-city-id="${cityId}" data-open-view="${def.viewName || def.key}" data-open-position="${settings.specialtyPosition}" title="${def.name}${spec.level ? ' (level ' + spec.level + ')' : ''}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;cursor:pointer;"><img class="tnt_resource_icon" src="${def.icon}" alt="${def.name}"></td>`;
                 } else {
                     html += `<td class="tnt_specialty" data-city-id="${cityId}" style="padding:4px;text-align:center;border:1px solid #000;background-color:#fdf7dd;"></td>`;
                 }
