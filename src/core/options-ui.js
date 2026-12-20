@@ -198,7 +198,8 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                 ['tntCityRemoveSeaCreatures', settings.removeSeaCreatures, 'Remove dolphins and sea monster', 'Hide the dolphins and the sea monster in the city view']
             ])) +
             section('Tooltips', rows([
-                ['tntTooltipFrames', tnt.settings.get('tooltipFrames', true) !== false, 'Frames around Transport and Production', 'Draw a titled frame around the transport list and the production list in the resource tooltips']
+                ['tntTooltipShowTransports', tnt.settings.get('tooltipShowTransports', true) !== false, 'Show Transports', 'List the goods on their way in the town and resource tooltips (the brown part of the warehouse bar stays)'],
+                ['tntTooltipShowProduction', tnt.settings.get('tooltipShowProduction', true) !== false, 'Show Production', 'List the producing towns in the tooltip of a resource the town does not produce itself']
             ])) + secShip);
 
         const tabIsland = cols(section('Island view', rows([
@@ -320,7 +321,8 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntNotificationSound': 'notificationSound',
             'tntMerchantNavyExpandAll': 'merchantNavyExpandAll',
             'tntFleetAutoRefresh': 'fleetAutoRefresh',
-            'tntTooltipFrames': 'tooltipFrames',
+            'tntTooltipShowTransports': 'tooltipShowTransports',
+            'tntTooltipShowProduction': 'tooltipShowProduction',
             'tntWorldDimUninhabited': 'worldDimUninhabited',
             'tntShippingDryRun': 'shippingDryRun',
             'tntShippingShiftDrop': 'shippingShiftDrop'

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.82
+// @version      3.2.0-dev.83
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -890,7 +890,8 @@
         ["tntCityRemoveWalkers", settings.removeWalkers, "Remove walking citizens", "Hide the citizens walking around and on the beach. Their speech tooltips go with them"],
         ["tntCityRemoveSeaCreatures", settings.removeSeaCreatures, "Remove dolphins and sea monster", "Hide the dolphins and the sea monster in the city view"]
       ])) + section("Tooltips", rows([
-        ["tntTooltipFrames", tnt.settings.get("tooltipFrames", true) !== false, "Frames around Transport and Production", "Draw a titled frame around the transport list and the production list in the resource tooltips"]
+        ["tntTooltipShowTransports", tnt.settings.get("tooltipShowTransports", true) !== false, "Show Transports", "List the goods on their way in the town and resource tooltips (the brown part of the warehouse bar stays)"],
+        ["tntTooltipShowProduction", tnt.settings.get("tooltipShowProduction", true) !== false, "Show Production", "List the producing towns in the tooltip of a resource the town does not produce itself"]
       ])) + secShip
     );
     const tabIsland = cols(section("Island view", rows([
@@ -1006,7 +1007,8 @@
       "tntNotificationSound": "notificationSound",
       "tntMerchantNavyExpandAll": "merchantNavyExpandAll",
       "tntFleetAutoRefresh": "fleetAutoRefresh",
-      "tntTooltipFrames": "tooltipFrames",
+      "tntTooltipShowTransports": "tooltipShowTransports",
+      "tntTooltipShowProduction": "tooltipShowProduction",
       "tntWorldDimUninhabited": "worldDimUninhabited",
       "tntShippingDryRun": "shippingDryRun",
       "tntShippingShiftDrop": "shippingShiftDrop"
@@ -7483,9 +7485,9 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const v = c.townHall?.scientists;
     return Number.isFinite(v) && v !== null ? v : null;
   };
-  var framesOn = () => {
+  var optOn = (key) => {
     try {
-      return tnt.settings.get("tooltipFrames", true) !== false;
+      return tnt.settings.get(key, true) !== false;
     } catch (e) {
       return true;
     }
@@ -7551,8 +7553,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     if (fleets.length > rows.length) rows.push({ sw: null, cells: [mute(`+${fleets.length - rows.length} more`), "", ""] });
     const total = cargoTotals(fleets);
     if (fleets.length > 1) rows.push({ sw: "#b98a50", total: true, cells: [goods(total), bold("Total"), mute(`${fleets.length} shipments`)] });
-    const table = tnt.tooltip.legendTable([framesOn() ? "" : "Transport", "From", "In"], rows, ["left", "left", "right"]);
-    return { html: framesOn() ? frame("Transport", table) : table, total, fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1e3) };
+    const table = tnt.tooltip.legendTable(["", "From", "In"], rows, ["left", "left", "right"]);
+    return { html: optOn("tooltipShowTransports") ? frame("Transport", table) : "", total, fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1e3) };
   }
   Object.assign(tnt.tooltip, {
     // City name cell: what is about to happen in this town, soonest first.
@@ -7912,11 +7914,11 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         }
       } else if (!f.produced && f.perHour !== null) {
         const prod = ownCities2().map(({ c }) => ({ c, f: resourceFacts(c, key) })).filter((x) => x.f.produced).sort((a, b) => (b.f.stock || 0) - (a.f.stock || 0));
-        if (prod.length) {
+        if (prod.length && optOn("tooltipShowProduction")) {
           const rowsP = prod.map((x) => ({ sw: null, cells: [cityLabel(x.c), bold(fmt(x.f.stock ?? 0)), bold(`+${fmt(x.f.perHour)}`)] }));
           rowsP.push({ sw: null, total: true, cells: [bold("Total"), bold(fmt(prod.reduce((a, x) => a + (x.f.stock || 0), 0))), bold(`+${fmt(prod.reduce((a, x) => a + (x.f.perHour || 0), 0))}`)] });
           const tableP = tnt.tooltip.legendTable(["Produced in", "Stock", "/h"], rowsP);
-          chipLines.push([framesOn() ? frame("Production", tableP) : tableP]);
+          chipLines.push([frame("Production", tableP)]);
         }
       }
       return { lowerBars, chipLines };

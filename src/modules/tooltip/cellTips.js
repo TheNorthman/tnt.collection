@@ -24,7 +24,7 @@ const bold = (t, col) => `<b style="color:${col || '#000'} !important;">${t}</b>
 const ic = (i) => tnt.dataCollector.getIcon(i);
 const wineRunwayBar = (w) => iconBar(ic(1), zoneBar({ pct: w.coverHours / 24 / 14 * 100, zones: [{ to: 100 / 14, color: '#ea6b62' }, { to: 50, color: '#f2a23c' }, { to: 100, color: '#7cc47c' }], label: `~${formatDuration(w.coverHours * 3600)}`, right: `use -${fmt(Math.round(w.use))} /h` }));
 const sciOf = (c) => { const v = c.townHall?.scientists; return Number.isFinite(v) && v !== null ? v : null; };
-const framesOn = () => { try { return tnt.settings.get('tooltipFrames', true) !== false; } catch (e) { return true; } };   // option: frames around the Transport / Production lists
+const optOn = (key) => { try { return tnt.settings.get(key, true) !== false; } catch (e) { return true; } };   // tooltip options, default on: tooltipShowTransports, tooltipShowProduction
 const mute = (t) => `<span style="font-size:10px;color:${TIP_COLORS.mute};">${t}</span>`;
 const ownCities = () => Object.entries(tnt.data.storage.city || {}).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => ({ id, c }));
 const color = (i, n) => `hsl(${Math.round(i * 360 / n + 200) % 360},55%,68%)`;
@@ -97,8 +97,8 @@ function incomingBlock(cityId, key = null) {
     if (fleets.length > rows.length) rows.push({ sw: null, cells: [mute(`+${fleets.length - rows.length} more`), '', ''] });
     const total = cargoTotals(fleets);
     if (fleets.length > 1) rows.push({ sw: '#b98a50', total: true, cells: [goods(total), bold('Total'), mute(`${fleets.length} shipments`)] });
-    const table = tnt.tooltip.legendTable([framesOn() ? '' : 'Transport', 'From', 'In'], rows, ['left', 'left', 'right']);
-    return { html: framesOn() ? frame('Transport', table) : table, total, fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1000) };
+    const table = tnt.tooltip.legendTable(['', 'From', 'In'], rows, ['left', 'left', 'right']);
+    return { html: optOn('tooltipShowTransports') ? frame('Transport', table) : '', total, fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1000) };
 }
 
 Object.assign(tnt.tooltip, {
@@ -429,11 +429,11 @@ Object.assign(tnt.tooltip, {
             }
         } else if (!f.produced && f.perHour !== null) {
             const prod = ownCities().map(({ c }) => ({ c, f: resourceFacts(c, key) })).filter(x => x.f.produced).sort((a, b) => (b.f.stock || 0) - (a.f.stock || 0));
-            if (prod.length) {
+            if (prod.length && optOn('tooltipShowProduction')) {
                 const rowsP = prod.map(x => ({ sw: null, cells: [cityLabel(x.c), bold(fmt(x.f.stock ?? 0)), bold(`+${fmt(x.f.perHour)}`)] }));
                 rowsP.push({ sw: null, total: true, cells: [bold('Total'), bold(fmt(prod.reduce((a, x) => a + (x.f.stock || 0), 0))), bold(`+${fmt(prod.reduce((a, x) => a + (x.f.perHour || 0), 0))}`)] });
                 const tableP = tnt.tooltip.legendTable(['Produced in', 'Stock', '/h'], rowsP);
-                chipLines.push([framesOn() ? frame('Production', tableP) : tableP]);
+                chipLines.push([frame('Production', tableP)]);
             }
         }
         return { lowerBars, chipLines };
