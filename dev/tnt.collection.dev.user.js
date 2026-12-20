@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.2.0-dev.57
+// @version      3.2.0-dev.58
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2125,7 +2125,132 @@
     return found;
   }
 
+  // src/ikariam/transport.js
+  var CARGO_FIELD = { wood: "cargo_resource", wine: "cargo_tradegood1", marble: "cargo_tradegood2", crystal: "cargo_tradegood3", sulfur: "cargo_tradegood4" };
+  var DEFAULT_SHIP_CAPACITY = 500;
+  var FREIGHTER_CAPACITY = 5e4;
+  var FREIGHTER_SLOWDOWN = 20;
+  var num4 = (m) => m ? Number(m[1]) : null;
+  var cfgNum = (html, key) => num4(new RegExp(`'${key}'\\s*:\\s*(-?[\\d.]+)`).exec(html));
+  function journeySeconds(c, freighter = false) {
+    const need2 = ["distance", "fleetJourneyTime", "transporterSpeed", "worldBonus", "governmentBonus", "tritonInjectorLevel", "poseidonEffect", "marineChartArchiveBonus", "minimumJourneyDuration"];
+    if (!c || need2.some((k) => !Number.isFinite(c[k]))) return null;
+    const speed = Math.ceil(c.transporterSpeed * c.worldBonus * c.governmentBonus * (freighter ? 1 / FREIGHTER_SLOWDOWN : 1)) * (1 + c.tritonInjectorLevel + c.poseidonEffect);
+    return Math.max(Math.ceil(c.distance * c.fleetJourneyTime / speed * c.marineChartArchiveBonus), c.minimumJourneyDuration);
+  }
+  function viewUrl({ srcId, dstId, token }) {
+    const q = new URLSearchParams({ view: "transport", destinationCityId: String(dstId), position: "1", activeTab: "tabSendTransporter", backgroundView: "city", currentCityId: String(srcId), templateView: "port", actionRequest: String(token ?? ""), ajax: "1" });
+    return `/?${q.toString()}`;
+  }
+  var journeySeconds_ = (cfg, fallback) => journeySeconds(cfg, true) ?? fallback * FREIGHTER_SLOWDOWN;
+  function parseTransportView(reply) {
+    let tuples = reply;
+    if (typeof tuples === "string") {
+      try {
+        tuples = JSON.parse(tuples);
+      } catch {
+        return null;
+      }
+    }
+    if (!Array.isArray(tuples)) return null;
+    const view = tuples.find((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && t[1][0] === "transport");
+    const html = view && typeof view[1][1] === "string" ? view[1][1] : null;
+    if (!html) return null;
+    const journeySeconds2 = num4(/'journeyDuration'\s*:\s*([\d.]+)/.exec(html));
+    if (!Number.isFinite(journeySeconds2)) return null;
+    const fields = {};
+    for (const m of html.matchAll(/<input[^>]*\bname="(islandId|max_capacity|jetPropulsion)"[^>]*\bvalue="([^"]*)"/g)) fields[m[1]] = m[2];
+    const cfg = {};
+    ["distance", "fleetJourneyTime", "transporterSpeed", "worldBonus", "governmentBonus", "tritonInjectorLevel", "poseidonEffect", "marineChartArchiveBonus", "minimumJourneyDuration"].forEach((k) => {
+      cfg[k] = cfgNum(html, k);
+    });
+    return {
+      journeySeconds: journeySeconds2,
+      freighterJourneySeconds: journeySeconds_(cfg, journeySeconds2),
+      freeShips: num4(/'availableTransporters'\s*:\s*(\d+)/.exec(html)),
+      shipCapacity: num4(/'maxCapacityPerTransport'\s*:\s*(\d+)/.exec(html)) || DEFAULT_SHIP_CAPACITY,
+      loadingSpeed: num4(/'loadingSpeed'\s*:\s*([\d.]+)/.exec(html)),
+      // large slow freighters (50,000 goods each, 20 times slower, see game-mechanics.md); the form only has their inputs when some are free
+      freeFreighters: num4(/'freeFreighters'\s*:\s*(\d+)/.exec(html)) ?? 0,
+      freighterCapacity: num4(/'freighterCapacity'\s*:\s*(\d+)/.exec(html)) || FREIGHTER_CAPACITY,
+      hasFreighterInput: /name="usedFreightersShips"/.test(html),
+      freighterInputs: [...html.matchAll(/<input[^>]*\b(?:name|id)="([^"]*[Ff]reighter[^"]*)"[^>]*>/g)].map((m) => m[0].replace(/\s+/g, " ")),
+      fields
+    };
+  }
+  function buildTransportBody({ srcId, dstId, cargo, ships, freighters, token, fields = {} }) {
+    const q = new URLSearchParams();
+    const put = (k, v) => q.append(k, String(v));
+    put("action", "transportOperations");
+    put("function", "loadTransportersWithFreight");
+    put("destinationCityId", dstId);
+    put("islandId", fields.islandId ?? "");
+    ["oldView", "position", "avatar2Name", "city2Name", "type", "activeTab"].forEach((k) => put(k, ""));
+    put("transportDisplayPrice", 0);
+    put("premiumTransporter", 0);
+    put("normalTransportersMax", ships);
+    if (freighters !== void 0) put("usedFreightersShips", freighters);
+    for (const [res, field] of Object.entries(CARGO_FIELD)) put(field, Math.max(0, Math.floor(Number(cargo?.[res]) || 0)));
+    put("capacity", fields.max_capacity ?? 5);
+    put("max_capacity", fields.max_capacity ?? 5);
+    put("jetPropulsion", fields.jetPropulsion ?? 0);
+    put("transporters", ships);
+    put("backgroundView", "city");
+    put("currentCityId", srcId);
+    put("templateView", "transport");
+    put("currentTab", "tabSendTransporter");
+    put("actionRequest", token ?? "");
+    put("ajax", 1);
+    return q.toString();
+  }
+  function parseSendReply(reply) {
+    let tuples = reply;
+    if (typeof tuples === "string") {
+      try {
+        tuples = JSON.parse(tuples);
+      } catch {
+        return { ok: false, text: "unreadable reply" };
+      }
+    }
+    if (!Array.isArray(tuples)) return { ok: false, text: "unreadable reply" };
+    const fb = tuples.find((t) => Array.isArray(t) && t[0] === "provideFeedback");
+    const list = fb && Array.isArray(fb[1]) ? fb[1] : [];
+    const text2 = list.map((x) => x && x.text).filter(Boolean).join(" ");
+    return { ok: list.length > 0 && list.every((x) => x && x.type === 10), text: text2 || "no answer from the game" };
+  }
+  function replyToken(text2) {
+    try {
+      const a = JSON.parse(text2);
+      const g = Array.isArray(a) && a.find((x) => Array.isArray(x) && x[0] === "updateGlobalData");
+      const t = g && g[1] && g[1].actionRequest;
+      return typeof t === "string" && t ? t : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
   // src/ikariam/hook-observe.js
+  var SEND_ARM_MS = 2e4;
+  var sendArmedAt = 0;
+  var transportFormOpen = (doc) => !!(doc && doc.querySelector('input[name="cargo_resource"], input[name="transporters"], #transportForm'));
+  function armSendDetector(doc, now = Date.now()) {
+    if (transportFormOpen(doc)) sendArmedAt = now;
+    return sendArmedAt;
+  }
+  function takeSendReply(reply, now = Date.now()) {
+    if (!sendArmedAt || now - sendArmedAt > SEND_ARM_MS) return false;
+    let r = reply;
+    if (typeof r === "string") {
+      try {
+        r = JSON.parse(r);
+      } catch (e) {
+        return false;
+      }
+    }
+    if (!parseSendReply(r).ok) return false;
+    sendArmedAt = 0;
+    return true;
+  }
   function wrapParseResponse(target, onReply, seen = /* @__PURE__ */ new WeakSet()) {
     if (!target || typeof target.parseResponse !== "function" || target.parseResponse.__tntObserved) return false;
     const original = target.parseResponse;
@@ -2192,6 +2317,10 @@
       const seen = /* @__PURE__ */ new WeakSet();
       const onReply = (r) => {
         tnt.ikariam.observer.observe(r);
+        try {
+          if (takeSendReply(r)) tnt.ikariam.do?.fleet?.afterSend?.();
+        } catch (e) {
+        }
         if (tnt.debug?.report) {
           try {
             const p = probeReply(typeof r === "string" ? JSON.parse(r) : r);
@@ -2201,6 +2330,10 @@
           }
         }
       };
+      try {
+        document.addEventListener("click", () => armSendDetector(document), true);
+      } catch (e) {
+      }
       tnt.debug?.probe?.("movements: live model keys", () => ({ model: scanKeys(typeof ikariam !== "undefined" ? ikariam.model : null), background: scanKeys(typeof ikariam !== "undefined" ? ikariam.backgroundView?.screen?.data : null) }));
       const a = typeof ajax !== "undefined" && wrapParseResponse(ajax.Responder, onReply, seen);
       const b = typeof ikariam !== "undefined" && wrapParseResponse(ikariam.controller?.ajaxResponder, onReply, seen);
@@ -2362,14 +2495,14 @@
     };
   }
   tnt.ikariam = tnt.ikariam || {};
-  var num4 = (v) => {
+  var num5 = (v) => {
     const n = Number(v);
     return v === null || v === void 0 || v === "" || !Number.isFinite(n) ? null : n;
   };
   var liveResources = () => {
     const r = typeof ikariam !== "undefined" ? ikariam.model?.currentResources : null;
     if (!r) return null;
-    const out = { wood: num4(r.resource), wine: num4(r[1]), marble: num4(r[2]), crystal: num4(r[3]), sulfur: num4(r[4]), population: num4(r.population), citizens: num4(r.citizens) };
+    const out = { wood: num5(r.resource), wine: num5(r[1]), marble: num5(r[2]), crystal: num5(r[3]), sulfur: num5(r[4]), population: num5(r.population), citizens: num5(r.citizens) };
     return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== null));
   };
   Object.assign(tnt.ikariam, createGetters(tnt.ikariam.observer || (tnt.ikariam.observer = createObserver({ bus: tnt.core.bus })), { resources: liveResources }));
@@ -2681,110 +2814,6 @@
     return { buildings, hasConstruction: r.hasConstruction };
   };
 
-  // src/ikariam/transport.js
-  var CARGO_FIELD = { wood: "cargo_resource", wine: "cargo_tradegood1", marble: "cargo_tradegood2", crystal: "cargo_tradegood3", sulfur: "cargo_tradegood4" };
-  var DEFAULT_SHIP_CAPACITY = 500;
-  var FREIGHTER_CAPACITY = 5e4;
-  var FREIGHTER_SLOWDOWN = 20;
-  var num5 = (m) => m ? Number(m[1]) : null;
-  var cfgNum = (html, key) => num5(new RegExp(`'${key}'\\s*:\\s*(-?[\\d.]+)`).exec(html));
-  function journeySeconds(c, freighter = false) {
-    const need2 = ["distance", "fleetJourneyTime", "transporterSpeed", "worldBonus", "governmentBonus", "tritonInjectorLevel", "poseidonEffect", "marineChartArchiveBonus", "minimumJourneyDuration"];
-    if (!c || need2.some((k) => !Number.isFinite(c[k]))) return null;
-    const speed = Math.ceil(c.transporterSpeed * c.worldBonus * c.governmentBonus * (freighter ? 1 / FREIGHTER_SLOWDOWN : 1)) * (1 + c.tritonInjectorLevel + c.poseidonEffect);
-    return Math.max(Math.ceil(c.distance * c.fleetJourneyTime / speed * c.marineChartArchiveBonus), c.minimumJourneyDuration);
-  }
-  function viewUrl({ srcId, dstId, token }) {
-    const q = new URLSearchParams({ view: "transport", destinationCityId: String(dstId), position: "1", activeTab: "tabSendTransporter", backgroundView: "city", currentCityId: String(srcId), templateView: "port", actionRequest: String(token ?? ""), ajax: "1" });
-    return `/?${q.toString()}`;
-  }
-  var journeySeconds_ = (cfg, fallback) => journeySeconds(cfg, true) ?? fallback * FREIGHTER_SLOWDOWN;
-  function parseTransportView(reply) {
-    let tuples = reply;
-    if (typeof tuples === "string") {
-      try {
-        tuples = JSON.parse(tuples);
-      } catch {
-        return null;
-      }
-    }
-    if (!Array.isArray(tuples)) return null;
-    const view = tuples.find((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && t[1][0] === "transport");
-    const html = view && typeof view[1][1] === "string" ? view[1][1] : null;
-    if (!html) return null;
-    const journeySeconds2 = num5(/'journeyDuration'\s*:\s*([\d.]+)/.exec(html));
-    if (!Number.isFinite(journeySeconds2)) return null;
-    const fields = {};
-    for (const m of html.matchAll(/<input[^>]*\bname="(islandId|max_capacity|jetPropulsion)"[^>]*\bvalue="([^"]*)"/g)) fields[m[1]] = m[2];
-    const cfg = {};
-    ["distance", "fleetJourneyTime", "transporterSpeed", "worldBonus", "governmentBonus", "tritonInjectorLevel", "poseidonEffect", "marineChartArchiveBonus", "minimumJourneyDuration"].forEach((k) => {
-      cfg[k] = cfgNum(html, k);
-    });
-    return {
-      journeySeconds: journeySeconds2,
-      freighterJourneySeconds: journeySeconds_(cfg, journeySeconds2),
-      freeShips: num5(/'availableTransporters'\s*:\s*(\d+)/.exec(html)),
-      shipCapacity: num5(/'maxCapacityPerTransport'\s*:\s*(\d+)/.exec(html)) || DEFAULT_SHIP_CAPACITY,
-      loadingSpeed: num5(/'loadingSpeed'\s*:\s*([\d.]+)/.exec(html)),
-      // large slow freighters (50,000 goods each, 20 times slower, see game-mechanics.md); the form only has their inputs when some are free
-      freeFreighters: num5(/'freeFreighters'\s*:\s*(\d+)/.exec(html)) ?? 0,
-      freighterCapacity: num5(/'freighterCapacity'\s*:\s*(\d+)/.exec(html)) || FREIGHTER_CAPACITY,
-      hasFreighterInput: /name="usedFreightersShips"/.test(html),
-      freighterInputs: [...html.matchAll(/<input[^>]*\b(?:name|id)="([^"]*[Ff]reighter[^"]*)"[^>]*>/g)].map((m) => m[0].replace(/\s+/g, " ")),
-      fields
-    };
-  }
-  function buildTransportBody({ srcId, dstId, cargo, ships, freighters, token, fields = {} }) {
-    const q = new URLSearchParams();
-    const put = (k, v) => q.append(k, String(v));
-    put("action", "transportOperations");
-    put("function", "loadTransportersWithFreight");
-    put("destinationCityId", dstId);
-    put("islandId", fields.islandId ?? "");
-    ["oldView", "position", "avatar2Name", "city2Name", "type", "activeTab"].forEach((k) => put(k, ""));
-    put("transportDisplayPrice", 0);
-    put("premiumTransporter", 0);
-    put("normalTransportersMax", ships);
-    if (freighters !== void 0) put("usedFreightersShips", freighters);
-    for (const [res, field] of Object.entries(CARGO_FIELD)) put(field, Math.max(0, Math.floor(Number(cargo?.[res]) || 0)));
-    put("capacity", fields.max_capacity ?? 5);
-    put("max_capacity", fields.max_capacity ?? 5);
-    put("jetPropulsion", fields.jetPropulsion ?? 0);
-    put("transporters", ships);
-    put("backgroundView", "city");
-    put("currentCityId", srcId);
-    put("templateView", "transport");
-    put("currentTab", "tabSendTransporter");
-    put("actionRequest", token ?? "");
-    put("ajax", 1);
-    return q.toString();
-  }
-  function parseSendReply(reply) {
-    let tuples = reply;
-    if (typeof tuples === "string") {
-      try {
-        tuples = JSON.parse(tuples);
-      } catch {
-        return { ok: false, text: "unreadable reply" };
-      }
-    }
-    if (!Array.isArray(tuples)) return { ok: false, text: "unreadable reply" };
-    const fb = tuples.find((t) => Array.isArray(t) && t[0] === "provideFeedback");
-    const list = fb && Array.isArray(fb[1]) ? fb[1] : [];
-    const text2 = list.map((x) => x && x.text).filter(Boolean).join(" ");
-    return { ok: list.length > 0 && list.every((x) => x && x.type === 10), text: text2 || "no answer from the game" };
-  }
-  function replyToken(text2) {
-    try {
-      const a = JSON.parse(text2);
-      const g = Array.isArray(a) && a.find((x) => Array.isArray(x) && x[0] === "updateGlobalData");
-      const t = g && g[1] && g[1].actionRequest;
-      return typeof t === "string" && t ? t : null;
-    } catch (e) {
-      return null;
-    }
-  }
-
   // src/ikariam/do.js
   function switchToCity(cityId) {
     let switchSuccess = false;
@@ -2985,6 +3014,21 @@
     const view = Array.isArray(tuples) && tuples.find((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && t[1][0] === "merchantNavy");
     return view && typeof view[1][1] === "string" ? tnt.ikariam.observer.observeFleet(view[1][1]) : false;
   }
+  function afterSend(delayMs = 800) {
+    try {
+      if (tnt.settings?.get("fleetAutoRefresh", true) === false) return false;
+    } catch (e) {
+    }
+    setTimeout(() => {
+      Promise.resolve(refreshFleet()).then((ok) => {
+        if (!ok) setTimeout(() => {
+          refreshFleet();
+        }, 6e3);
+      }).catch(() => {
+      });
+    }, delayMs);
+    return true;
+  }
   function closePortView() {
     try {
       const root = document.querySelector("#mainview, #js_mainview, #container") || document;
@@ -3033,6 +3077,7 @@
         result.onScreen = onScreen;
       }
       issue(result.ok ? "issued" : "failed", { command: "transport.send", srcId: s, dstId: d, ships: n });
+      if (result.ok) afterSend();
       return result;
     } catch (e) {
       issue("failed", { command: "transport.send", srcId: s, dstId: d, ships: n });
@@ -3070,7 +3115,7 @@
   tnt.ikariam.do = {
     header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: prepareTransport, send: sendTransport },
-    fleet: { refresh: refreshFleet },
+    fleet: { refresh: refreshFleet, afterSend },
     window: {
       // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
       // Ask the game to resize its windows to their content (call after folding sections or switching tabs).

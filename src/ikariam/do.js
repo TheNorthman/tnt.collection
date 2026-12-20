@@ -203,6 +203,14 @@ async function refreshFleet() {
     const view = Array.isArray(tuples) && tuples.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && t[1][0] === 'merchantNavy');
     return view && typeof view[1][1] === 'string' ? tnt.ikariam.observer.observeFleet(view[1][1]) : false;
 }
+// Register a transport right after it was sent (ours or the game's own dialog): read the Trade Fleet again at once, so the incoming
+// goods show in the tooltips without the player opening the Merchant Fleet. The fleet is in the view as soon as the order is accepted
+// (loading phase). Needs the option "fleetAutoRefresh" (default on); one retry when the first read fails.
+function afterSend(delayMs = 800) {
+    try { if (tnt.settings?.get('fleetAutoRefresh', true) === false) return false; } catch (e) { /* option unreadable: default on */ }
+    setTimeout(() => { Promise.resolve(refreshFleet()).then(ok => { if (!ok) setTimeout(() => { refreshFleet(); }, 6000); }).catch(() => {}); }, delayMs);
+    return true;
+}
 // After the game handled our send it shows the Trading Port view; close it by clicking the game's own close control
 // (best effort: the game has no documented function for it, so look for a visible control named "close" in the building view).
 function closePortView() {
@@ -243,6 +251,7 @@ async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, d
             result.onScreen = onScreen;
         }
         issue(result.ok ? 'issued' : 'failed', { command: 'transport.send', srcId: s, dstId: d, ships: n });
+        if (result.ok) afterSend();
         return result;
     } catch (e) {
         issue('failed', { command: 'transport.send', srcId: s, dstId: d, ships: n });
@@ -288,7 +297,7 @@ function setHeaderFreeShips({ ships = null, freighters = null } = {}) {
 tnt.ikariam.do = {
     header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: prepareTransport, send: sendTransport },
-    fleet: { refresh: refreshFleet },
+    fleet: { refresh: refreshFleet, afterSend },
     window: {
         // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
         // Ask the game to resize its windows to their content (call after folding sections or switching tabs).

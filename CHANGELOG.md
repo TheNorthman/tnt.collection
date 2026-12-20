@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- **Transports registered right after sending**: after a send from TNT's shipping dialog or the game's own transport dialog, TNT reads the Trade Fleet at once in the background, so the new shipment shows in the tooltips without opening the Merchant Fleet (same option as the background read)
 - **Tooltips: age strip**: "seen ... ago" text replaced by a 2 px strip at the bottom of the tooltip (the whole strip fades from clear to red over the first hour of age). The town tooltip shows island and coordinates after the town name in the header
 - **Resource tooltip estimate bar**: the "now" chip is a bar (green = last known, orange = extra since, red = used since, text known / now); "full in" is hidden when more than 14 days away
 - **Wine runway bar**: counts the wine use only (production ignored), so towns that make wine show it too. the wine header tooltip has a "lasts" column per town. also in the town (city name) tooltip. the wine tooltip of a town shows how long the wine lasts as a bar (full = 14 days): red under 1 day, orange 1 to 7 days, green over 7 days, with "runs out in" on the left and the use per hour on the right. Estimated, as the wine spending per hour is assumed
