@@ -163,7 +163,7 @@ Object.assign(tnt.tooltip, {
         const place = [isl?.name, city.cityIslandCoords ? city.cityIslandCoords.trim() : ''].filter(Boolean).join(' ');
         return tip({
             minWidth: 260, title: cityLabel(city, `City ${cityId}`), titleSub: place, tag: Number.isFinite(city.cityLvl) ? `Town Hall ${city.cityLvl}` : '',
-            bar, lowerBars: wineBar ? [wineBar] : [], chipLines: [[inc ? inc.html : ''], [tbl]],
+            topLines: inc ? [[inc.html]] : [], bar, lowerBars: wineBar ? [wineBar] : [], chipLines: [[tbl]],
             footer: !bar && !shown.length && !inc && !wineBar ? 'nothing pending' : '', age: ageSec(city)
         });
     },
