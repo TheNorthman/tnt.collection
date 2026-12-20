@@ -413,7 +413,8 @@ Object.assign(tnt.tooltip, {
         const safe = warehouseSafe(city);
         if (safe !== null && f.stock !== null) {
             const s = Math.min(f.stock, safe), loot = Math.max(0, f.stock - safe);
-            const sb = segBar({ segs: [{ n: s, color: GREEN, title: `safe ${fmt(s)}` }, { n: loot, color: RED, title: `lootable ${fmt(loot)}` }], label: `Safe ${fmt(safe)}`, right: `Lootable ${fmt(loot)}` });
+            // the scale is the safe amount (100%): the green part is what is protected, the empty part is the room left; stock above it is lootable
+            const sb = segBar({ segs: [{ n: s, color: GREEN, title: `safe ${fmt(s)}` }, { n: Math.max(0, safe - s), color: 'rgba(0,0,0,0)', title: `room left ${fmt(safe - s)}` }], label: `Safe ${fmt(s)} / ${fmt(safe)}`, right: loot > 0 ? `Lootable ${fmt(loot)}` : `Room left ${fmt(safe - s)}` });
             lowerBars.push(iconBar(icon('safe', 'theft security'), sb));
         }
         if (key === 'wine') {
