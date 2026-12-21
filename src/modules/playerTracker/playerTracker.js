@@ -1,6 +1,6 @@
 import { tnt } from '../../core/tnt.js';
 import { hidePremiumBanners } from '../../shared/premiumBanner.js';
-import { newRecord, observeIsland, observeMine, donationPerDay, totalDonated, townList, describe } from '../../shared/playerTrack.js';
+import { newRecord, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, describe } from '../../shared/playerTrack.js';
 // playerTracker: follow other players and see how they change over time (a leech who barely donates, a rival growing).
 //  - pick: a star next to the player's name in the mine dialog's "Other players on this island" table
 //  - record: passive. Every time an island view or mine dialog comes through (no extra game requests) the tracked player's towns on that
@@ -66,20 +66,21 @@ function box(rec) {
     const towns = townList(rec);
     const days = donationPerDay(rec).slice(-7).reverse();
     const log = rec.log.slice(-40).reverse();
-    return `<div class="tntBox" data-tnt-player="${esc(rec.name)}">
+    return `<div class="tntBox" style="width:100%;box-sizing:border-box" data-tnt-player="${esc(rec.name)}">
       <h3 data-tnt-fold="player-${esc(rec.name)}">${esc(rec.name)}</h3>
       <div class="content" style="padding:4px 8px;">
         <div>Tracked since ${when(rec.since)}. Towns known: ${towns.length}. Donated in total: ${fmt(totalDonated(rec))}.
           <input type="button" class="button tntPtCopy" value="Copy as text" /> <input type="button" class="button tntPtRemove" value="Stop tracking" /></div>
         ${towns.length ? `<table class="table01" style="margin-top:4px"><tr><th>Town</th><th>Level</th><th>Island</th><th>Status</th><th>Seen</th></tr>${towns.map(t => `<tr><td>${esc(t.name)}</td><td>${fmt(t.level)}</td><td>${esc(t.islandName)} ${t.x != null ? `[${t.x}:${t.y}]` : ''}</td><td>${esc(t.state || '')}</td><td>${when(t.seen)}</td></tr>`).join('')}</table>` : '<div>No town seen yet. Visit the island the player lives on.</div>'}
+        ${donationList(rec).length ? `<table class="table01" style="margin-top:6px"><tr><th>Mine</th><th>Island</th><th>Mine level</th><th>Workers</th><th>Donated</th><th>Seen</th></tr>${donationList(rec).map(d => `<tr><td>${esc(mineName(d))}</td><td>${esc(d.islandName)} ${d.x != null ? `[${d.x}:${d.y}]` : ''}</td><td>${fmt(d.level)}</td><td>${fmt(d.workers)}</td><td style="text-align:right">${fmt(d.amount)}</td><td>${when(d.seen)}</td></tr>`).join('')}<tr><td colspan="4"><b>Total</b></td><td style="text-align:right"><b>${fmt(totalDonated(rec))}</b></td><td></td></tr></table>` : ''}
         ${days.length ? `<div style="margin-top:4px"><b>Donated per day</b>: ${days.map(d => `${d.day} +${fmt(d.delta)}`).join(', ')}</div>` : ''}
         <div style="margin-top:4px"><b>Changes</b> (newest first)</div>
-        <div style="max-height:180px;overflow:auto;">${log.length ? log.map(e => `<div>${when(e.t)} ${esc(describe(e))}</div>`).join('') : 'Nothing yet.'}</div>
+        <div style="max-height:260px;overflow:auto;">${log.length ? log.map(e => `<div>${when(e.t)} ${esc(describe(e))}</div>`).join('') : 'Nothing yet.'}</div>
       </div></div>`;
 }
 export function panelHtml() {
     const recs = Object.values(db());
-    return `<div class="tntMulti">${recs.length ? recs.map(box).join('') : '<div class="tntBox"><div class="content" style="padding:6px 8px;">No player is tracked yet. Open a mine dialog (Saw Mill or luxury mine) and click the star next to a player in the list of other players on the island.</div></div>'}</div>`;
+    return `<div class="tntPlayers" style="width:100%">${recs.length ? recs.map(box).join('') : '<div class="tntBox"><div class="content" style="padding:6px 8px;">No player is tracked yet. Open a mine dialog (Saw Mill or luxury mine) and click the star next to a player in the list of other players on the island.</div></div>'}</div>`;
 }
 export function asText(rec) {
     const lines = [`${rec.name}: tracked since ${when(rec.since)}, donated in total ${fmt(totalDonated(rec))}`];

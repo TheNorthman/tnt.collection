@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.42
+// @version      3.3.0-dev.43
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4584,7 +4584,7 @@ ${line}
     const row = rows[0];
     const key2 = `${island?.id ?? 0}:${mine.kind}`;
     const old = rec.donations[key2];
-    const cur = { amount: row.donated, workers: row.workers ?? null, level: mine.level ?? null, islandId: island?.id ?? null, islandName: island?.name || "", kind: mine.kind, seen: now };
+    const cur = { amount: row.donated, workers: row.workers ?? null, level: mine.level ?? null, islandId: island?.id ?? null, islandName: island?.name || "", x: island?.x ?? null, y: island?.y ?? null, good: island?.tradegoodType ?? null, kind: mine.kind, seen: now };
     let n = 0;
     if (!old || old.amount !== cur.amount) {
       push(rec, { t: now, type: "donation", kind: mine.kind, islandId: cur.islandId, islandName: cur.islandName, from: old ? old.amount : null, to: cur.amount, ...old ? {} : { baseline: true } });
@@ -4601,6 +4601,12 @@ ${line}
       days.set(day, (days.get(day) || 0) + (e.to - e.from));
     }
     return [...days].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([day, delta]) => ({ day, delta }));
+  }
+  function mineName(d) {
+    return d.kind === "wood" ? "Saw Mill" : { 1: "Vineyard (wine)", 2: "Quarry (marble)", 3: "Crystal mine", 4: "Sulphur pit" }[d.good] || "Luxury mine";
+  }
+  function donationList(rec) {
+    return Object.values(rec.donations).sort((a, b) => (b.amount || 0) - (a.amount || 0));
   }
   function totalDonated(rec) {
     return Object.values(rec.donations).reduce((a, d) => a + (d.amount || 0), 0);
@@ -4695,20 +4701,21 @@ ${line}
     const towns = townList(rec);
     const days = donationPerDay(rec).slice(-7).reverse();
     const log = rec.log.slice(-40).reverse();
-    return `<div class="tntBox" data-tnt-player="${esc2(rec.name)}">
+    return `<div class="tntBox" style="width:100%;box-sizing:border-box" data-tnt-player="${esc2(rec.name)}">
       <h3 data-tnt-fold="player-${esc2(rec.name)}">${esc2(rec.name)}</h3>
       <div class="content" style="padding:4px 8px;">
         <div>Tracked since ${when(rec.since)}. Towns known: ${towns.length}. Donated in total: ${fmt2(totalDonated(rec))}.
           <input type="button" class="button tntPtCopy" value="Copy as text" /> <input type="button" class="button tntPtRemove" value="Stop tracking" /></div>
         ${towns.length ? `<table class="table01" style="margin-top:4px"><tr><th>Town</th><th>Level</th><th>Island</th><th>Status</th><th>Seen</th></tr>${towns.map((t) => `<tr><td>${esc2(t.name)}</td><td>${fmt2(t.level)}</td><td>${esc2(t.islandName)} ${t.x != null ? `[${t.x}:${t.y}]` : ""}</td><td>${esc2(t.state || "")}</td><td>${when(t.seen)}</td></tr>`).join("")}</table>` : "<div>No town seen yet. Visit the island the player lives on.</div>"}
+        ${donationList(rec).length ? `<table class="table01" style="margin-top:6px"><tr><th>Mine</th><th>Island</th><th>Mine level</th><th>Workers</th><th>Donated</th><th>Seen</th></tr>${donationList(rec).map((d) => `<tr><td>${esc2(mineName(d))}</td><td>${esc2(d.islandName)} ${d.x != null ? `[${d.x}:${d.y}]` : ""}</td><td>${fmt2(d.level)}</td><td>${fmt2(d.workers)}</td><td style="text-align:right">${fmt2(d.amount)}</td><td>${when(d.seen)}</td></tr>`).join("")}<tr><td colspan="4"><b>Total</b></td><td style="text-align:right"><b>${fmt2(totalDonated(rec))}</b></td><td></td></tr></table>` : ""}
         ${days.length ? `<div style="margin-top:4px"><b>Donated per day</b>: ${days.map((d) => `${d.day} +${fmt2(d.delta)}`).join(", ")}</div>` : ""}
         <div style="margin-top:4px"><b>Changes</b> (newest first)</div>
-        <div style="max-height:180px;overflow:auto;">${log.length ? log.map((e) => `<div>${when(e.t)} ${esc2(describe(e))}</div>`).join("") : "Nothing yet."}</div>
+        <div style="max-height:260px;overflow:auto;">${log.length ? log.map((e) => `<div>${when(e.t)} ${esc2(describe(e))}</div>`).join("") : "Nothing yet."}</div>
       </div></div>`;
   }
   function panelHtml() {
     const recs = Object.values(db());
-    return `<div class="tntMulti">${recs.length ? recs.map(box).join("") : '<div class="tntBox"><div class="content" style="padding:6px 8px;">No player is tracked yet. Open a mine dialog (Saw Mill or luxury mine) and click the star next to a player in the list of other players on the island.</div></div>'}</div>`;
+    return `<div class="tntPlayers" style="width:100%">${recs.length ? recs.map(box).join("") : '<div class="tntBox"><div class="content" style="padding:6px 8px;">No player is tracked yet. Open a mine dialog (Saw Mill or luxury mine) and click the star next to a player in the list of other players on the island.</div></div>'}</div>`;
   }
   function asText(rec) {
     const lines = [`${rec.name}: tracked since ${when(rec.since)}, donated in total ${fmt2(totalDonated(rec))}`];

@@ -46,3 +46,10 @@ test('log is capped', () => {
   for (let i = 0; i < LOG_MAX + 20; i++) observeMine(r, { kind: 'wood', players: [{ name: 'Leech', donated: i }] }, { id: 1 }, T + i);
   assert.equal(r.log.length, LOG_MAX);
 });
+import { donationList, mineName } from '../../src/shared/playerTrack.js';
+test('donations per mine kept with island and good', () => {
+  const r = newRecord('Leech', T);
+  observeMine(r, { kind: 'wood', level: 7, players: [{ name: 'Leech', donated: 10 }] }, { id: 1, name: 'A', x: 1, y: 2 }, T);
+  observeMine(r, { kind: 'tradegood', level: 3, players: [{ name: 'Leech', donated: 99 }] }, { id: 1, name: 'A', x: 1, y: 2, tradegoodType: 3 }, T);
+  assert.deepEqual(donationList(r).map(mineName), ['Crystal mine', 'Saw Mill']);
+});

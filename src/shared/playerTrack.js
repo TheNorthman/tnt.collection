@@ -54,7 +54,7 @@ export function observeMine(rec, mine, island, now = Date.now()) {
     const row = rows[0];
     const key = `${island?.id ?? 0}:${mine.kind}`;
     const old = rec.donations[key];
-    const cur = { amount: row.donated, workers: row.workers ?? null, level: mine.level ?? null, islandId: island?.id ?? null, islandName: island?.name || '', kind: mine.kind, seen: now };
+    const cur = { amount: row.donated, workers: row.workers ?? null, level: mine.level ?? null, islandId: island?.id ?? null, islandName: island?.name || '', x: island?.x ?? null, y: island?.y ?? null, good: island?.tradegoodType ?? null, kind: mine.kind, seen: now };
     let n = 0;
     if (!old || old.amount !== cur.amount) {
         push(rec, { t: now, type: 'donation', kind: mine.kind, islandId: cur.islandId, islandName: cur.islandName, from: old ? old.amount : null, to: cur.amount, ...(old ? {} : { baseline: true }) });
@@ -75,6 +75,9 @@ export function donationPerDay(rec) {
     return [...days].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([day, delta]) => ({ day, delta }));
 }
 
+// name of a mine: the Saw Mill, or the luxury good of the island (tradegood type 1 wine, 2 marble, 3 crystal, 4 sulphur)
+export function mineName(d) { return d.kind === 'wood' ? 'Saw Mill' : ({ 1: 'Vineyard (wine)', 2: 'Quarry (marble)', 3: 'Crystal mine', 4: 'Sulphur pit' }[d.good] || 'Luxury mine'); }
+export function donationList(rec) { return Object.values(rec.donations).sort((a, b) => (b.amount || 0) - (a.amount || 0)); }
 export function totalDonated(rec) { return Object.values(rec.donations).reduce((a, d) => a + (d.amount || 0), 0); }
 export function townList(rec) { return Object.entries(rec.towns).map(([id, t]) => ({ id: Number(id), ...t })).sort((a, b) => (b.level || 0) - (a.level || 0)); }
 
