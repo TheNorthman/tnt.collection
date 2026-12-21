@@ -640,14 +640,16 @@ function battleDetail(k) {
     const b = bstore().battles[k], own = ownTownNames();
     if (!b) return battlesView();
     const sd = (s) => (s ? `${playerLinkName(s.name)}${s.tag ? ` [${esc(s.tag)}]` : ''}${s.town ? ` from ${esc(s.town)}` : ''}` : '?');
-    const out = (b.outcome || []).map(o => `<tr><td>Round ${o.round}</td><td>${esc(o.name)}</td><td>${o.units.map(fmt).join(' / ')}</td><td>${o.lost.length ? '-' + o.lost.map(fmt).join(' / -') : ''}</td></tr>`).join('');
+    const rounds = [...new Set((b.outcome || []).map(o => o.round))];
+    const out = rounds.map(rd => { const rows = b.outcome.filter(o => o.round === rd); const types = rows.reduce((m, o) => ((o.cells || []).forEach((c, i) => { if (c && !m[i]) m[i] = c.type; }), m), []);
+        return `<h4>Outcome of round ${rd} <span style="font-weight:normal;color:${COLOR.dim}">(units, lost in brackets)</span></h4><table><tr><th>Side</th>${types.map(t => `<th class="r">${esc(t || '')}</th>`).join('')}</tr>${rows.map(o => `<tr><td>${esc(o.name)}</td>${types.map((_, i) => { const c = (o.cells || [])[i]; return `<td class="r">${c ? `${fmt(c.units)} <span style="color:${c.lost ? '#b52a2a' : COLOR.dim}">(-${fmt(c.lost)})</span>` : '-'}</td>`; }).join('')}</tr>`).join('')}</table>`; }).join('');
     return `${crumbs('<a class="tntPtGo" data-go-battles="1" style="color:#542C0F">Battles</a>', esc(b.title || `Battle at ${b.town}`))}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>${esc(b.title || 'Battle at ' + b.town)}</h3><div class="content" style="padding:4px 8px;">
       <div>${outChip(b)} &nbsp; ${esc(b.date)} ${b.rounds ? `&middot; ${b.rounds} round${b.rounds === 1 ? '' : 's'}` : ''} ${b.kind ? `&middot; ${esc(b.kind)} battle` : ''} &middot; ${esc(b.town)}${b.x != null ? ` [${b.x}:${b.y}]` : ''}</div>
       ${b.missing ? '<div style="color:#b52a2a;margin-top:4px">Your troops have been reported missing. The game gives no detail.</div>' : ''}
       ${b.attacker || b.defender ? `<div style="margin-top:4px">Attacker: ${sd(b.attacker)}<br>Defender: ${sd(b.defender)}</div>` : ''}
       ${b.winners || b.losers ? `<div style="margin-top:4px"><b style="color:#1d7a1d">Winners:</b> ${esc(b.winners)} &nbsp; <b style="color:#b52a2a">Losers:</b> ${esc(b.losers)}</div>` : ''}
       ${(b.result || []).length ? `<div style="margin-top:4px;color:${COLOR.dim}">${b.result.map(esc).join('<br>')}</div>` : ''}
-      ${out ? `<h4>Outcome per round <span style="font-weight:normal;color:${COLOR.dim}">(units / lost per type, in the order of the report's icons)</span></h4><table><tr><th>Round</th><th>Side</th><th>Units</th><th>Lost</th></tr>${out}</table>` : ''}
+      ${out}
       ${!b.detailSeen && !b.missing ? `<div style="margin-top:4px;color:${COLOR.dim}">Only the list row is stored. Open this report in the Military window to store its details.</div>` : ''}
     </div></div>`;
 }

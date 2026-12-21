@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.108
+// @version      3.3.0-dev.109
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2321,7 +2321,7 @@
 
   // src/ikariam/battleView.js
   var NL = "";
-  var toText = (html) => String(html ?? "").replace(/<(br|\/p|\/div|\/tr|\/h\d|\/li|\/table|\/ul)\b[^>]*>/gi, NL).replace(/<\/t[dh]>/gi, " ").replace(/<[^>]*>/g, " ").replace(/&nbsp;|&bull;/g, " ").replace(/&amp;/g, "&").replace(/&#0?39;|&apos;/g, "'").replace(/[ \t\r\f\v]+/g, " ");
+  var toText = (html) => String(html ?? "").replace(/<script\b[\s\S]*?<\/script>/gi, " ").replace(/<(br|\/p|\/div|\/tr|\/h\d|\/li|\/table|\/ul)\b[^>]*>/gi, NL).replace(/<\/t[dh]>/gi, " ").replace(/<[^>]*>/g, " ").replace(/&nbsp;|&bull;/g, " ").replace(/&amp;/g, "&").replace(/&#0?39;|&apos;/g, "'").replace(/[ \t\r\f\v]+/g, " ");
   var lines = (html) => toText(html).split(NL).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
   var DATE = /(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})/;
   var parseGameDate = (s) => {
@@ -2339,11 +2339,6 @@
   var townFromTitle = (t) => {
     const m = /\b(?:near|for|at|in|of)\s+(.+?)\s*(?:\(|$)/i.exec(t);
     return m ? m[1].trim() : "";
-  };
-  var tokens = (cells) => {
-    const units = [], lost = [];
-    for (const c of cells) for (const m of String(c).matchAll(/(-)?\s*(\d[\d,.]*)/g)) (m[1] ? lost : units).push(Number(m[2].replace(/[,.]/g, "")));
-    return { units, lost };
   };
   function parseCombatList(html) {
     const rows = [];
@@ -2387,16 +2382,31 @@
       const m = /Round\s*(\d+)\s*(?:\/\s*(\d+))?/i.exec(l);
       if (m && /outcome|round/i.test(l)) rep.rounds = Math.max(rep.rounds, +(m[2] || m[1]));
     }
+    rep.id = (/(?:detailedCombatId|combatId)=(\d+)/.exec(html) || [])[1] || "";
     let round = 0;
     for (const t of String(html).split(/(?=Outcome of the Battle)/i).slice(1)) {
       round = +((/Round\s*(\d+)/i.exec(t) || [])[1] || round + 1);
-      for (const r of t.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
-        const cells = [...r[1].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) => lines(c[1]).join(" "));
-        const nm = cells.find((c) => /[A-Za-z]/.test(c));
-        const nums = cells.filter((c) => /^\(?-?\s*\d/.test(c) || c === "-");
-        if (!nm || !/\d/.test(nums.join(""))) continue;
-        const tk = tokens(nums);
-        rep.outcome.push({ round, name: nm, units: tk.units, lost: tk.lost });
+      const tbl = (/<table\b[\s\S]*?<\/table>/i.exec(t) || [""])[0];
+      const types = [...tbl.matchAll(/<div class="(?:fleet|army|unit)[^"]*"[^>]*>\s*<div class="tooltip">([\s\S]*?)<\/div>/gi)].map((m) => lines(m[1]).join(" "));
+      for (const r of tbl.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
+        const first = /<td\b[^>]*class="[^"]*firstCol([^"]*)"[^>]*>([\s\S]*?)<\/td>/i.exec(r[1]);
+        if (!first) continue;
+        const cells = [];
+        let cur = null;
+        for (const c of r[1].matchAll(/<td\b[^>]*class="([^"]*)"[^>]*>([\s\S]*?)<\/td>/gi)) {
+          const cls = c[1], txt2 = lines(c[2]).join(" ");
+          if (/\bfirstCol\b/.test(cls)) continue;
+          if (/\bnumbers2\b/.test(cls)) {
+            if (cur) {
+              cur.lost = Number((/(\d[\d,.]*)/.exec(txt2) || [0, 0])[1].toString().replace(/[,.]/g, ""));
+              cur = null;
+            }
+          } else if (/\bnumbers\b/.test(cls)) {
+            cur = { units: Number(txt2.replace(/[^\d]/g, "")) || 0, lost: 0 };
+            cells.push(cur);
+          } else if (/\bcenter\b/.test(cls)) cells.push(null);
+        }
+        rep.outcome.push({ round, side: /attackerLine/.test(first[1]) ? "attacker" : /defenderLine/.test(first[1]) ? "defender" : "", name: lines(first[2]).join(" "), cells: cells.map((c, i) => c ? { type: types[i] || `type ${i + 1}`, ...c } : null) });
       }
     }
     if (!rep.rounds && rep.outcome.length) rep.rounds = Math.max(...rep.outcome.map((o) => o.round));
@@ -5071,8 +5081,8 @@ ${line}
     return added;
   }
   function mergeReport(store2, rep, now = Date.now()) {
-    const old = findByWhen(store2, rep) || store2.battles[battleKey(rep)], k = old ? old.key : battleKey(rep);
-    store2.battles[k] = { ...old || { key: k, firstSeen: now }, key: k, at: rep.at, date: rep.date, town: rep.town || old?.town || "", kind: rep.kind || old?.kind || "", title: rep.title, missing: rep.missing, attacker: rep.attacker || old?.attacker || null, defender: rep.defender || old?.defender || null, winners: rep.winners || old?.winners || "", losers: rep.losers || old?.losers || "", result: rep.result?.length ? rep.result : old?.result || [], rounds: rep.rounds || old?.rounds || 0, outcome: rep.outcome?.length ? rep.outcome : old?.outcome || [], detailSeen: now };
+    const old = rep.id && store2.battles[`id${rep.id}`] || findByWhen(store2, rep) || store2.battles[battleKey(rep)], k = old ? old.key : rep.id ? `id${rep.id}` : battleKey(rep);
+    store2.battles[k] = { ...old || { key: k, firstSeen: now }, key: k, at: rep.at, date: rep.date, town: rep.town || old?.town || "", id: rep.id || old?.id || "", kind: rep.kind || old?.kind || "", title: rep.title, missing: rep.missing, attacker: rep.attacker || old?.attacker || null, defender: rep.defender || old?.defender || null, winners: rep.winners || old?.winners || "", losers: rep.losers || old?.losers || "", result: rep.result?.length ? rep.result : old?.result || [], rounds: rep.rounds || old?.rounds || 0, outcome: rep.outcome?.length ? rep.outcome : old?.outcome || [], detailSeen: now };
     return !old;
   }
   function mySide(b, ownTowns = []) {
@@ -6174,14 +6184,24 @@ ${line}
     const b = bstore().battles[k], own = ownTownNames();
     if (!b) return battlesView();
     const sd = (s) => s ? `${playerLinkName(s.name)}${s.tag ? ` [${esc2(s.tag)}]` : ""}${s.town ? ` from ${esc2(s.town)}` : ""}` : "?";
-    const out = (b.outcome || []).map((o) => `<tr><td>Round ${o.round}</td><td>${esc2(o.name)}</td><td>${o.units.map(fmt2).join(" / ")}</td><td>${o.lost.length ? "-" + o.lost.map(fmt2).join(" / -") : ""}</td></tr>`).join("");
+    const rounds = [...new Set((b.outcome || []).map((o) => o.round))];
+    const out = rounds.map((rd) => {
+      const rows = b.outcome.filter((o) => o.round === rd);
+      const types = rows.reduce((m, o) => ((o.cells || []).forEach((c, i) => {
+        if (c && !m[i]) m[i] = c.type;
+      }), m), []);
+      return `<h4>Outcome of round ${rd} <span style="font-weight:normal;color:${COLOR.dim}">(units, lost in brackets)</span></h4><table><tr><th>Side</th>${types.map((t) => `<th class="r">${esc2(t || "")}</th>`).join("")}</tr>${rows.map((o) => `<tr><td>${esc2(o.name)}</td>${types.map((_, i) => {
+        const c = (o.cells || [])[i];
+        return `<td class="r">${c ? `${fmt2(c.units)} <span style="color:${c.lost ? "#b52a2a" : COLOR.dim}">(-${fmt2(c.lost)})</span>` : "-"}</td>`;
+      }).join("")}</tr>`).join("")}</table>`;
+    }).join("");
     return `${crumbs('<a class="tntPtGo" data-go-battles="1" style="color:#542C0F">Battles</a>', esc2(b.title || `Battle at ${b.town}`))}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>${esc2(b.title || "Battle at " + b.town)}</h3><div class="content" style="padding:4px 8px;">
       <div>${outChip(b)} &nbsp; ${esc2(b.date)} ${b.rounds ? `&middot; ${b.rounds} round${b.rounds === 1 ? "" : "s"}` : ""} ${b.kind ? `&middot; ${esc2(b.kind)} battle` : ""} &middot; ${esc2(b.town)}${b.x != null ? ` [${b.x}:${b.y}]` : ""}</div>
       ${b.missing ? '<div style="color:#b52a2a;margin-top:4px">Your troops have been reported missing. The game gives no detail.</div>' : ""}
       ${b.attacker || b.defender ? `<div style="margin-top:4px">Attacker: ${sd(b.attacker)}<br>Defender: ${sd(b.defender)}</div>` : ""}
       ${b.winners || b.losers ? `<div style="margin-top:4px"><b style="color:#1d7a1d">Winners:</b> ${esc2(b.winners)} &nbsp; <b style="color:#b52a2a">Losers:</b> ${esc2(b.losers)}</div>` : ""}
       ${(b.result || []).length ? `<div style="margin-top:4px;color:${COLOR.dim}">${b.result.map(esc2).join("<br>")}</div>` : ""}
-      ${out ? `<h4>Outcome per round <span style="font-weight:normal;color:${COLOR.dim}">(units / lost per type, in the order of the report's icons)</span></h4><table><tr><th>Round</th><th>Side</th><th>Units</th><th>Lost</th></tr>${out}</table>` : ""}
+      ${out}
       ${!b.detailSeen && !b.missing ? `<div style="margin-top:4px;color:${COLOR.dim}">Only the list row is stored. Open this report in the Military window to store its details.</div>` : ""}
     </div></div>`;
   }

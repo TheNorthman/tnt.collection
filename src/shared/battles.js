@@ -16,8 +16,8 @@ export function mergeList(store, rows, now = Date.now()) {
     return added;
 }
 export function mergeReport(store, rep, now = Date.now()) {
-    const old = findByWhen(store, rep) || store.battles[battleKey(rep)], k = old ? old.key : battleKey(rep);
-    store.battles[k] = { ...(old || { key: k, firstSeen: now }), key: k, at: rep.at, date: rep.date, town: rep.town || old?.town || '', kind: rep.kind || old?.kind || '', title: rep.title, missing: rep.missing, attacker: rep.attacker || old?.attacker || null, defender: rep.defender || old?.defender || null, winners: rep.winners || old?.winners || '', losers: rep.losers || old?.losers || '', result: rep.result?.length ? rep.result : (old?.result || []), rounds: rep.rounds || old?.rounds || 0, outcome: rep.outcome?.length ? rep.outcome : (old?.outcome || []), detailSeen: now };
+    const old = (rep.id && store.battles[`id${rep.id}`]) || findByWhen(store, rep) || store.battles[battleKey(rep)], k = old ? old.key : (rep.id ? `id${rep.id}` : battleKey(rep));
+    store.battles[k] = { ...(old || { key: k, firstSeen: now }), key: k, at: rep.at, date: rep.date, town: rep.town || old?.town || '', id: rep.id || old?.id || '', kind: rep.kind || old?.kind || '', title: rep.title, missing: rep.missing, attacker: rep.attacker || old?.attacker || null, defender: rep.defender || old?.defender || null, winners: rep.winners || old?.winners || '', losers: rep.losers || old?.losers || '', result: rep.result?.length ? rep.result : (old?.result || []), rounds: rep.rounds || old?.rounds || 0, outcome: rep.outcome?.length ? rep.outcome : (old?.outcome || []), detailSeen: now };
     return !old;
 }
 // which side are we: the side whose town is one of our towns (names given), else the winners/losers name, else null

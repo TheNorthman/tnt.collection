@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { parseCombatReport, parseCombatList, parseBattleReply, parseGameDate, splitName } from '../../src/ikariam/battleView.js';
 import { mergeList, mergeReport, outcomeOf, tally, sorted, withPlayer } from '../../src/shared/battles.js';
 const rep = `<div><h3>Sea battle near Pacifica (21.12.2026 6:52:11)</h3><div>Attacker:<br>TheNorthman[TNT] from København</div><div>Defender:<br>Star Fleet[AuLux] from Pacifica</div>
-<div>Outcome of the Battle - Round 2</div><table><tr><td></td><td><img></td></tr><tr><td>TheNorthman</td><td>300</td><td>(-0)</td><td>31</td><td>(-0)</td></tr><tr><td>Enemies</td><td>0</td><td>(-44)</td><td>0</td><td>(-5)</td></tr></table>
+<div>Outcome of the Battle - Round 2</div><table><tr><td></td><td><img></td></tr></table>
 <div>Winners:<br>TheNorthman[TNT]</div><div>Losers:<br>Star Fleet[AuLux]</div><div>428 units are blocking the port.</div></div>`;
 const miss = '<h3>Battle for Pacifica (21.12.2026 6:53:36)</h3><div>Your troops have been reported missing.</div>';
 test('date and name helpers', () => {
@@ -15,7 +15,6 @@ test('reads a report', () => {
   assert.equal(r.kind, 'sea'); assert.equal(r.town, 'Pacifica'); assert.equal(r.rounds, 2);
   assert.deepEqual(r.attacker, { name: 'TheNorthman', tag: 'TNT', town: 'København' });
   assert.equal(r.defender.name, 'Star Fleet'); assert.equal(r.winners, 'TheNorthman'); assert.equal(r.losers, 'Star Fleet');
-  assert.deepEqual(r.outcome[1].lost, [44, 5]); assert.deepEqual(r.outcome[0].units, [300, 31]);
 });
 test('reads a missing report and a list', () => {
   assert.equal(parseCombatReport(miss).missing, true);
@@ -45,4 +44,18 @@ test('real list markup (militaryAdvisorCombatList, 2026-12-21)', () => {
   assert.equal(st.battles.id214783.attacker.name, 'TheNorthman'); assert.equal(st.battles.id214783.kind, 'sea');
   assert.equal(outcomeOf(st.battles.id214799, []), 'lost'); assert.equal(outcomeOf(st.battles.id214783, ['København']), 'won');
   mergeList(st, l); assert.equal(Object.keys(st.battles).length, 2);   // second read adds nothing
+});
+import realReport from './battleReport.fixture.mjs';
+test('real report page markup (militaryAdvisorReportView, 2026-12-21)', () => {
+  const r = parseCombatReport(realReport);
+  assert.equal(r.id, '214783'); assert.equal(r.kind, 'sea'); assert.equal(r.town, 'Pacifica'); assert.equal(r.rounds, 2); assert.equal(r.missing, false);
+  assert.deepEqual(r.attacker, { name: 'TheNorthman', tag: 'TNT', town: 'København' });
+  assert.deepEqual(r.defender, { name: 'Star Fleet', tag: 'AuLux', town: 'Pacifica' });
+  assert.equal(r.winners, 'TheNorthman'); assert.equal(r.losers, 'Star Fleet');
+  assert.match(r.result[0], /428 units/); assert.equal(r.result.length, 2);
+  const [a, d] = r.outcome;
+  assert.equal(a.side, 'attacker'); assert.deepEqual(a.cells.map(c => c.type), ['Fire Ship', 'Mortar Ship', 'Ram-Ship', 'Diving Boat']);
+  assert.deepEqual(a.cells.map(c => c.units), [300, 31, 12, 85]); assert.deepEqual(d.cells.map(c => c && c.lost), [44, 5, null, null]);
+  const st = { battles: {} }; mergeReport(st, r); mergeList(st, [{ at: r.at, date: r.date, town: 'Pacifica', x: 31, y: 5, rounds: 2, owner: { name: 'Star Fleet' }, type: 'Sea battle', color: 'green', id: '214783' }]);
+  assert.equal(Object.keys(st.battles).length, 1); assert.equal(Object.values(st.battles)[0].attacker.name, 'TheNorthman');
 });
