@@ -650,13 +650,13 @@ export function openDialog() {
 
 // Opening the highscore: first the game's own menu link is clicked (the game then opens the window over the current view, nothing reloads);
 // only when no such link is found the page is loaded the old way. The highscore categories are then read one by one for that player.
-let hsOpenUntil = 0, hsScanWanted = false, hsWaiter = null;
+let hsOpenUntil = 0, hsScanWanted = false, hsWaiter = null, hsBackTo = null;
 const hsLink = () => [...document.querySelectorAll('a[href*="view=highscore"], a[onclick*="highscore"]')].find(a => !a.closest('#TNTPlayers, #tntOptionsView') && !/option|player|ally/i.test(a.getAttribute('href') || '')) || null;
 function openHighscoreFor(name) {
     try { sessionStorage.setItem('tntHighscoreName', name); } catch (err) { /* no storage */ }
     const link = hsLink();
     if (!link) { tnt.ikariam.do.page.open('highscore'); return; }
-    hsOpenUntil = Date.now() + 15000; hsScanWanted = true;
+    hsOpenUntil = Date.now() + 15000; hsScanWanted = true; hsBackTo = name;
     link.click();
     setTimeout(() => { try { fillHighscore(); } catch (e) { /* ignore */ } }, 600);
 }
@@ -678,6 +678,8 @@ async function scanCategories() {
     hsWaiter = null;
     await pick(start);
     hsWaiter = null;
+    // done: back to the Intelligence Center, on that player (its window replaces the highscore window)
+    if (hsBackTo) { const n = hsBackTo; hsBackTo = null; await new Promise(r => setTimeout(r, 600)); if (db()[key(n)]) nav = { v: 'player', name: n }; else nav = { v: 'dash' }; openDialog(); }
 }
 // The highscore page was opened from a player name: put the name into its search field (markup not recorded yet: the field is found by shape)
 function fillHighscore() {

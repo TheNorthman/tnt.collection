@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.94
+// @version      3.3.0-dev.95
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5945,6 +5945,7 @@ ${line}
   var hsOpenUntil = 0;
   var hsScanWanted = false;
   var hsWaiter = null;
+  var hsBackTo = null;
   var hsLink = () => [...document.querySelectorAll('a[href*="view=highscore"], a[onclick*="highscore"]')].find((a) => !a.closest("#TNTPlayers, #tntOptionsView") && !/option|player|ally/i.test(a.getAttribute("href") || "")) || null;
   function openHighscoreFor(name) {
     try {
@@ -5958,6 +5959,7 @@ ${line}
     }
     hsOpenUntil = Date.now() + 15e3;
     hsScanWanted = true;
+    hsBackTo = name;
     link.click();
     setTimeout(() => {
       try {
@@ -5990,6 +5992,14 @@ ${line}
     hsWaiter = null;
     await pick(start);
     hsWaiter = null;
+    if (hsBackTo) {
+      const n = hsBackTo;
+      hsBackTo = null;
+      await new Promise((r) => setTimeout(r, 600));
+      if (db()[key(n)]) nav = { v: "player", name: n };
+      else nav = { v: "dash" };
+      openDialog();
+    }
   }
   function fillHighscore() {
     let name = null;
