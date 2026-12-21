@@ -1,3 +1,4 @@
+import { liveGodBonus } from '../../shared/godBonus.js';
 import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
@@ -293,10 +294,11 @@ tnt.tooltip = {
             }
             // the bonus parts side by side
             // The mine screen's bonus list is as old as the last visit of the screen. The god bonus of this town is in the header of every reply
-            // (city.productionBonus), so a newer live value replaces the screen's one (and the ratio follows); screen time stays the fallback.
-            const liveGod = city.productionBonus?.[wood ? 'wood' : 'tradegood']?.god;
+            // (city.productionBonus; towns on the same god share it, see shared/godBonus.js), so a newer live value replaces the screen's one (and the ratio follows); screen time stays the fallback.
+            const live = liveGodBonus(tnt.data.storage.city, tnt.data.storage.shrine, cityId, wood ? 'wood' : 'tradegood');
+            const liveGod = live?.pct;
             let bonusList = (mine.bonuses || []).map(b => ({ ...b })), ratio = mine.ratio;
-            if (Number.isFinite(liveGod) && Number.isFinite(city.productionBonus?.seenAt) && (city.productionBonus.seenAt > (mine.seenAt || 0) || String(mine.cityId) !== String(cityId))) {
+            if (Number.isFinite(liveGod) && (live.seenAt > (mine.seenAt || 0) || String(mine.cityId) !== String(cityId))) {
                 const g = bonusList.find(b => b.key === 'god' || /^gods?\b/i.test(b.label));
                 const old = g ? g.pct : 0;
                 if (g) g.pct = liveGod; else if (liveGod > 0) bonusList.push({ label: 'Gods', pct: liveGod, key: 'god' });

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.63
+// @version      3.3.0-dev.64
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -8566,6 +8566,25 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     }
   };
 
+  // src/shared/godBonus.js
+  function liveGodBonus(cities, shrine, cityId, kind) {
+    const own = cities?.[cityId];
+    if (!own) return null;
+    const read = (c) => Number.isFinite(c?.productionBonus?.[kind]?.god) && Number.isFinite(c?.productionBonus?.seenAt) ? { pct: c.productionBonus[kind].god, seenAt: c.productionBonus.seenAt } : null;
+    const mine = read(own);
+    const godOf = (c) => (shrine?.rows || []).find((r) => r.city === c.name)?.god || null;
+    const god = godOf(own);
+    let best = mine ? { ...mine, own: true } : null;
+    if (god) {
+      for (const [id, c] of Object.entries(cities)) {
+        if (String(id) === String(cityId) || !c || godOf(c) !== god) continue;
+        const r = read(c);
+        if (r && (!best || r.seenAt > best.seenAt)) best = { ...r, own: false };
+      }
+    }
+    return best;
+  }
+
   // src/shared/tipPosition.js
   function placeTip({ x, y, w, h, vw, vh, prev = null, gap = 15, margin = 10 }) {
     const fitsAbove = y - gap - h >= margin;
@@ -8837,9 +8856,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
             right: `${fmt(mineDon)} / ${fmt(total)}`
           })));
         }
-        const liveGod = city.productionBonus?.[wood ? "wood" : "tradegood"]?.god;
+        const live = liveGodBonus(tnt.data.storage.city, tnt.data.storage.shrine, cityId, wood ? "wood" : "tradegood");
+        const liveGod = live?.pct;
         let bonusList = (mine.bonuses || []).map((b) => ({ ...b })), ratio = mine.ratio;
-        if (Number.isFinite(liveGod) && Number.isFinite(city.productionBonus?.seenAt) && (city.productionBonus.seenAt > (mine.seenAt || 0) || String(mine.cityId) !== String(cityId))) {
+        if (Number.isFinite(liveGod) && (live.seenAt > (mine.seenAt || 0) || String(mine.cityId) !== String(cityId))) {
           const g = bonusList.find((b) => b.key === "god" || /^gods?\b/i.test(b.label));
           const old = g ? g.pct : 0;
           if (g) g.pct = liveGod;
