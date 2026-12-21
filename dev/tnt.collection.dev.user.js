@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.117
+// @version      3.3.0-dev.118
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5765,7 +5765,7 @@ ${line}
     const weakest = rated.slice(0, 5);
     return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>Intelligence Center</h3><div class="content" style="padding:4px 8px;">
       <div class="tntStats">
-        ${statTile('<img src="/cdn/all/both/layout/btn_island.jpg" alt="" style="height:30px;width:auto;border-radius:4px">', islands.length, `island${islands.length === 1 ? "" : "s"} of yours`, `${islands.length * 2} mines, ${seenMines} seen`)}
+        ${statTile('<span style="display:inline-block;height:30px;overflow:hidden;border-radius:4px;line-height:0"><img src="/cdn/all/both/layout/btn_island.jpg" alt="" style="height:90px;width:auto;display:block"></span>', islands.length, `island${islands.length === 1 ? "" : "s"} of yours`, `${islands.length * 2} mines, ${seenMines} seen`)}
         ${statTile(RES_ICON("wood"), fmt2(allTotal), "donated by everyone", "in the mines we have seen")}
         ${statTile(RES_ICON("wood"), `<span style="color:${COLOR.up}">${fmt2(myTotal)}</span>`, "donated by you", `${pctText(pct2(myTotal, allTotal))} of all`)}
         ${statTile(RES_ICON("population"), recs.length, `player${recs.length === 1 ? "" : "s"} followed`, `${weakest.length} rated`)}

@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.96 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: island tile image (dev.118)
+- The "islands of yours" tile shows only the top third of the game button sprite.
+
 ### Changed: navigation box status (dev.117)
 - The navigation box shows what the automatic readers do: highscore players read in 24 h, last one, minutes to the next, battles stored and when they were read. An empty Combat reports list now counts as a successful read.
 
