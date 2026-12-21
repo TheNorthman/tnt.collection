@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.65
+// @version      3.3.0-dev.66
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5275,6 +5275,7 @@ ${line}
     return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>Intelligence Center</h3><div class="content" style="padding:4px 8px;">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div>${islands.length} island${islands.length === 1 ? "" : "s"} of yours, ${islands.length * 2} mines, ${seenMines} seen. All donations seen <b>${fmt2(allTotal)}</b>, yours <b style="color:${COLOR.up}">${fmt2(myTotal)}</b> (${pctText(pct2(myTotal, allTotal))}). ${recs.length} players followed.</div>
         <input type="button" class="button tntPtCopyAll" value="Copy all as text" /></div>
+      <div class="tntIcGrid" style="margin-top:4px"><div class="tntIcFrame" data-go-messages="1" style="padding:4px 8px"><b>Diplomacy messages</b> <span style="color:${COLOR.dim}">${savedMsgs().length} saved from the Diplomatic Advisor (Save to TNT). Click to read, copy or delete.</span></div></div>
       <h4>Islands <span style="font-weight:normal;color:${COLOR.dim}">(click a frame for the island dashboard)</span></h4>
       <div class="tntIcGrid">${islands.map((i) => islandFrame(i, recs)).join("") || "<div>No island of yours is known yet.</div>"}</div>
       ${weakest.length ? `<h4>Weakest donors <span style="font-weight:normal;color:${COLOR.dim}">(his donations against the share his workers ask for; 1.0x = fair)</span></h4><div class="tntIcGrid tntIcWide">${weakest.map((x) => `<div class="tntIcFrame" data-go-player="${esc2(x.r.name)}" style="padding:3px 6px"><div style="display:flex;justify-content:space-between"><b>${esc2(x.r.name)}</b>${stateChip(x.r)}</div>${gauge(x.rt, false)}</div>`).join("")}</div>` : ""}
@@ -5311,6 +5312,73 @@ ${line}
       ${players.map((r) => `<tr><td><a class="tntPtGo" data-go-player="${esc2(r.name)}">${esc2(r.name)}</a></td><td>${allyLink(r)}</td><td>${stateChip(r)}</td><td style="white-space:normal">${Object.values(r.towns).filter((t) => t.islandId === id).map((t) => `${esc2(t.name)} <span style="color:${COLOR.dim}">L${fmt2(t.level)}${t.state ? " " + esc2(t.state) : ""}${t.plague ? " plague" : ""}</span>`).join(", ")}</td><td>${gauge(donorRating(r, /* @__PURE__ */ new Set([id])), true)}</td></tr>`).join("") || '<tr><td colspan="5" style="color:' + COLOR.dim + '">No other player seen here.</td></tr>'}
       </table></div></div>`;
   }
+  var savedMsgs = () => tnt.data.storage.savedMessages || [];
+  var msgPicked = /* @__PURE__ */ new Set();
+  var msgOpen = /* @__PURE__ */ new Set();
+  var msgText = null;
+  var msgArmed = false;
+  function messagesView() {
+    const all = savedMsgs().slice().reverse();
+    for (const k of [...msgPicked]) if (!all.some((m) => m.key === k)) msgPicked.delete(k);
+    const rows = all.map((m) => `<div class="tntMsgRow" style="border-bottom:1px solid #d9c98f;padding:3px 0"><div class="tntMsgLine" data-msg-open="${esc2(m.key)}" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" class="tntMsgTick" data-msg-key="${esc2(m.key)}" ${msgPicked.has(m.key) ? "checked" : ""} style="margin:0;width:18px" /><span style="width:110px;font-weight:bold">${esc2(m.sender || "-")}</span><span style="flex:1">${esc2(m.subject || "-")}</span><span style="width:130px">${esc2(m.town || "-")}</span><span style="width:120px;color:${COLOR.dim}">${esc2(m.date || "-")}</span></div>${msgOpen.has(m.key) ? `<div style="white-space:pre-wrap;margin:4px 0 2px 28px;padding:6px 8px;background:#fff9;border-radius:3px">${esc2(m.body || "(no text saved)")}</div>` : ""}</div>`).join("");
+    return `${crumbs("Diplomacy messages")}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>Saved diplomacy messages (${all.length})</h3><div class="content" style="padding:4px 8px;">
+      <div style="margin:4px 0"><input type="button" class="button tntMsgAll" value="Select all" /> <input type="button" class="button tntMsgNone" value="Select none" /> <input type="button" class="button tntMsgGen" value="Generate text" /> <input type="button" class="button tntMsgDel" value="${msgArmed ? "Click again to delete " + msgPicked.size : "Delete selected"}" /></div>
+      ${all.length ? rows : "Nothing saved yet. Tick messages in the Diplomatic Advisor inbox and press Save to TNT."}
+      ${msgText != null ? `<div style="margin-top:8px"><b>Text</b> <input type="button" class="button tntMsgCopy" value="Copy text" /> <input type="button" class="button tntMsgClose" value="Close text" /><textarea readonly class="tntMsgTa" style="width:98%;height:220px;font:12px monospace;box-sizing:border-box;display:block;margin-top:4px">${esc2(msgText)}</textarea></div>` : ""}
+    </div></div>`;
+  }
+  function onMsgClick(t) {
+    const chosen2 = () => savedMsgs().filter((m) => msgPicked.has(m.key));
+    if (t.closest(".tntMsgAll")) savedMsgs().forEach((m) => msgPicked.add(m.key));
+    else if (t.closest(".tntMsgNone")) msgPicked.clear();
+    else if (t.closest(".tntMsgGen")) {
+      const sel = chosen2();
+      msgText = sel.length ? formatMessages(sel) : "Tick messages first.";
+    } else if (t.closest(".tntMsgClose")) msgText = null;
+    else if (t.closest(".tntMsgCopy")) {
+      const ta = document.querySelector(".tntMsgTa");
+      if (ta && navigator.clipboard) navigator.clipboard.writeText(ta.value).then(() => {
+        t.value = "Copied";
+      }, () => {
+        t.value = "Press Ctrl+C";
+      });
+      return true;
+    } else if (t.closest(".tntMsgDel")) {
+      const sel = chosen2();
+      if (!sel.length) return true;
+      if (!msgArmed) {
+        msgArmed = true;
+        setTimeout(() => {
+          if (msgArmed) {
+            msgArmed = false;
+            rerender();
+          }
+        }, 3e3);
+      } else {
+        msgArmed = false;
+        let l = savedMsgs();
+        sel.forEach((m) => {
+          l = removeSaved(l, m.key);
+          msgPicked.delete(m.key);
+        });
+        tnt.data.storage.savedMessages = l;
+        save();
+      }
+    } else if (t.closest(".tntMsgTick")) {
+      const k = t.closest(".tntMsgTick").getAttribute("data-msg-key");
+      if (msgPicked.has(k)) msgPicked.delete(k);
+      else msgPicked.add(k);
+      return true;
+    } else {
+      const line = t.closest("[data-msg-open]");
+      if (!line) return false;
+      const k = line.getAttribute("data-msg-open");
+      if (msgOpen.has(k)) msgOpen.delete(k);
+      else msgOpen.add(k);
+    }
+    rerender();
+    return true;
+  }
   function playerDetail(rec) {
     const rt = donorRating(rec), st = stateOf(rec);
     const stateBtns = ["?", "friend", "neutral", "enemy"].map((k) => `<input type="button" class="button tntIcSetState" data-set-state="${k}" data-state-name="${esc2(rec.name)}" value="${STATE_STYLE[k].t}" style="${st === k ? `outline:2px solid ${STATE_STYLE[k].c}` : ""}" />`).join(" ");
@@ -5326,6 +5394,7 @@ ${line}
   }
   function panelHtml() {
     const recs = Object.values(db());
+    if (nav.v === "messages") return `${STYLE}${messagesView()}`;
     if (nav.v === "island") return `${STYLE}${islandDashboard(recs, nav.id)}`;
     if (nav.v === "player") {
       const rec = db()[key(nav.name)];
@@ -5621,6 +5690,12 @@ ${line}
       openDialog();
       return;
     }
+    if (t.closest("[data-go-messages]")) {
+      nav = { v: "messages" };
+      if (!rerender()) openDialog();
+      return;
+    }
+    if (nav.v === "messages" && onMsgClick(t)) return;
     const goH = t.closest("[data-go-highscore]"), goA = t.closest("[data-go-ally]");
     if (goA) {
       e.preventDefault();

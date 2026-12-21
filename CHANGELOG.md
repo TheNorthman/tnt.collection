@@ -1,6 +1,8 @@
 # Changelog - All notable changes to TNT Collection will be documented in this file.
 
 ## [Unreleased]
+
+- Intelligence Center: saved Diplomatic Advisor messages (Save to TNT) can be read, ticked, copied as text and deleted from a new "Diplomacy messages" frame on the dashboard (dev.66).
 - Mine tooltip: towns that worship the same god share the god bonus seen in any of them (dev.64).
 - Mine tooltip: the god bonus (and the total bonus) now follows the live header of every reply (`activeResourceBonuses` / `activeTradegoodBonuses`) instead of the last visit of the mine screen, so a Gods' Shrine upgrade shows at once (dev.63).
 - The new merchantNavy advertising banner is hidden with the other premium banners (dev.55).

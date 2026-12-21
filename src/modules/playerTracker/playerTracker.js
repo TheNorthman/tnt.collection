@@ -2,6 +2,7 @@ import { tnt } from '../../core/tnt.js';
 import { parseHighscoreHtml } from '../../ikariam/highscoreView.js';
 import { bar, segBar, zoneBar } from '../../shared/tipFormat.js';
 import { donorRating, islandSummary, mineRating, ratingLabel, nextState } from '../../shared/intel.js';
+import { removeSaved, formatMessages } from '../../shared/savedMessages.js';
 import { hidePremiumBanners } from '../../shared/premiumBanner.js';
 import { newRecord, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, describe, islandPlayers, observeScores, SCORE_FIELDS, observeHighscore } from '../../shared/playerTrack.js';
 // playerTracker: follow other players and see how they change over time (a leech who barely donates, a rival growing).
@@ -174,7 +175,7 @@ function box(rec) {
       </div></div>`;
 }
 // ---- Intelligence Center: dashboard of island frames and player frames, island dashboard, player detail ----
-let nav = { v: 'dash' };   // { v: 'dash' } | { v: 'island', id } | { v: 'player', name }
+let nav = { v: 'dash' };   // { v: 'dash' } | { v: 'messages' } | { v: 'island', id } | { v: 'player', name }
 const ownIslandIds = () => new Set(Object.values(tnt.data.storage.city || {}).map(c => c && c.islandId).filter(Boolean));
 const PALETTE = ['#8fb8e0', '#f2c744', '#c79ee0', '#ea9b6b', '#7fd0cf', '#e0a0b8', '#b5c97a', '#a5a5d8'];
 const STATE_STYLE = { '?': { c: '#8a7a5a', bg: '#EFE6CC', t: '?' }, friend: { c: '#1d7a1d', bg: '#DDF0D0', t: 'friend' }, neutral: { c: '#5d6670', bg: '#E4E7EA', t: 'neutral' }, enemy: { c: '#b52a2a', bg: '#F6D6D2', t: 'enemy' } };
@@ -253,6 +254,7 @@ function dashboard(recs) {
     return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>Intelligence Center</h3><div class="content" style="padding:4px 8px;">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div>${islands.length} island${islands.length === 1 ? '' : 's'} of yours, ${islands.length * 2} mines, ${seenMines} seen. All donations seen <b>${fmt(allTotal)}</b>, yours <b style="color:${COLOR.up}">${fmt(myTotal)}</b> (${pctText(pct(myTotal, allTotal))}). ${recs.length} players followed.</div>
         <input type="button" class="button tntPtCopyAll" value="Copy all as text" /></div>
+      <div class="tntIcGrid" style="margin-top:4px"><div class="tntIcFrame" data-go-messages="1" style="padding:4px 8px"><b>Diplomacy messages</b> <span style="color:${COLOR.dim}">${savedMsgs().length} saved from the Diplomatic Advisor (Save to TNT). Click to read, copy or delete.</span></div></div>
       <h4>Islands <span style="font-weight:normal;color:${COLOR.dim}">(click a frame for the island dashboard)</span></h4>
       <div class="tntIcGrid">${islands.map(i => islandFrame(i, recs)).join('') || '<div>No island of yours is known yet.</div>'}</div>
       ${weakest.length ? `<h4>Weakest donors <span style="font-weight:normal;color:${COLOR.dim}">(his donations against the share his workers ask for; 1.0x = fair)</span></h4><div class="tntIcGrid tntIcWide">${weakest.map(x => `<div class="tntIcFrame" data-go-player="${esc(x.r.name)}" style="padding:3px 6px"><div style="display:flex;justify-content:space-between"><b>${esc(x.r.name)}</b>${stateChip(x.r)}</div>${gauge(x.rt, false)}</div>`).join('')}</div>` : ''}
@@ -288,6 +290,44 @@ function islandDashboard(recs, id) {
       </table></div></div>`;
 }
 
+// Saved Diplomatic Advisor messages (made by the diplomacyInbox module, kept in tnt.data.storage.savedMessages).
+const savedMsgs = () => tnt.data.storage.savedMessages || [];
+const msgPicked = new Set(), msgOpen = new Set();
+let msgText = null, msgArmed = false;
+function messagesView() {
+    const all = savedMsgs().slice().reverse();
+    for (const k of [...msgPicked]) if (!all.some(m => m.key === k)) msgPicked.delete(k);
+    const rows = all.map(m => `<div class="tntMsgRow" style="border-bottom:1px solid #d9c98f;padding:3px 0"><div class="tntMsgLine" data-msg-open="${esc(m.key)}" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" class="tntMsgTick" data-msg-key="${esc(m.key)}" ${msgPicked.has(m.key) ? 'checked' : ''} style="margin:0;width:18px" /><span style="width:110px;font-weight:bold">${esc(m.sender || '-')}</span><span style="flex:1">${esc(m.subject || '-')}</span><span style="width:130px">${esc(m.town || '-')}</span><span style="width:120px;color:${COLOR.dim}">${esc(m.date || '-')}</span></div>${msgOpen.has(m.key) ? `<div style="white-space:pre-wrap;margin:4px 0 2px 28px;padding:6px 8px;background:#fff9;border-radius:3px">${esc(m.body || '(no text saved)')}</div>` : ''}</div>`).join('');
+    return `${crumbs('Diplomacy messages')}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>Saved diplomacy messages (${all.length})</h3><div class="content" style="padding:4px 8px;">
+      <div style="margin:4px 0"><input type="button" class="button tntMsgAll" value="Select all" /> <input type="button" class="button tntMsgNone" value="Select none" /> <input type="button" class="button tntMsgGen" value="Generate text" /> <input type="button" class="button tntMsgDel" value="${msgArmed ? 'Click again to delete ' + msgPicked.size : 'Delete selected'}" /></div>
+      ${all.length ? rows : 'Nothing saved yet. Tick messages in the Diplomatic Advisor inbox and press Save to TNT.'}
+      ${msgText != null ? `<div style="margin-top:8px"><b>Text</b> <input type="button" class="button tntMsgCopy" value="Copy text" /> <input type="button" class="button tntMsgClose" value="Close text" /><textarea readonly class="tntMsgTa" style="width:98%;height:220px;font:12px monospace;box-sizing:border-box;display:block;margin-top:4px">${esc(msgText)}</textarea></div>` : ''}
+    </div></div>`;
+}
+function onMsgClick(t) {
+    const chosen = () => savedMsgs().filter(m => msgPicked.has(m.key));
+    if (t.closest('.tntMsgAll')) savedMsgs().forEach(m => msgPicked.add(m.key));
+    else if (t.closest('.tntMsgNone')) msgPicked.clear();
+    else if (t.closest('.tntMsgGen')) { const sel = chosen(); msgText = sel.length ? formatMessages(sel) : 'Tick messages first.'; }
+    else if (t.closest('.tntMsgClose')) msgText = null;
+    else if (t.closest('.tntMsgCopy')) {
+        const ta = document.querySelector('.tntMsgTa');
+        if (ta && navigator.clipboard) navigator.clipboard.writeText(ta.value).then(() => { t.value = 'Copied'; }, () => { t.value = 'Press Ctrl+C'; });
+        return true;
+    } else if (t.closest('.tntMsgDel')) {
+        const sel = chosen();
+        if (!sel.length) return true;
+        if (!msgArmed) { msgArmed = true; setTimeout(() => { if (msgArmed) { msgArmed = false; rerender(); } }, 3000); }
+        else { msgArmed = false; let l = savedMsgs(); sel.forEach(m => { l = removeSaved(l, m.key); msgPicked.delete(m.key); }); tnt.data.storage.savedMessages = l; save(); }
+    } else if (t.closest('.tntMsgTick')) {
+        const k = t.closest('.tntMsgTick').getAttribute('data-msg-key');
+        if (msgPicked.has(k)) msgPicked.delete(k); else msgPicked.add(k);
+        return true;
+    } else { const line = t.closest('[data-msg-open]'); if (!line) return false; const k = line.getAttribute('data-msg-open'); if (msgOpen.has(k)) msgOpen.delete(k); else msgOpen.add(k); }
+    rerender();
+    return true;
+}
+
 function playerDetail(rec) {
     const rt = donorRating(rec), st = stateOf(rec);
     const stateBtns = ['?', 'friend', 'neutral', 'enemy'].map(k => `<input type="button" class="button tntIcSetState" data-set-state="${k}" data-state-name="${esc(rec.name)}" value="${STATE_STYLE[k].t}" style="${st === k ? `outline:2px solid ${STATE_STYLE[k].c}` : ''}" />`).join(' ');
@@ -301,6 +341,7 @@ function playerDetail(rec) {
 
 export function panelHtml() {
     const recs = Object.values(db());
+    if (nav.v === 'messages') return `${STYLE}${messagesView()}`;
     if (nav.v === 'island') return `${STYLE}${islandDashboard(recs, nav.id)}`;
     if (nav.v === 'player') { const rec = db()[key(nav.name)]; if (rec) return `${STYLE}<div class="tntPlayers" style="width:100%">${playerDetail(rec)}</div>`; nav = { v: 'dash' }; }
     return `${STYLE}${dashboard(recs)}`;
@@ -479,6 +520,8 @@ function onClick(e) {
     const t = e.target;
     if (!t || !t.closest) return;
     if (t.closest('.tnt_spy_btn') || t.closest('[data-open-ic]')) { e.preventDefault(); nav = { v: 'dash' }; openDialog(); return; }
+    if (t.closest('[data-go-messages]')) { nav = { v: 'messages' }; if (!rerender()) openDialog(); return; }
+    if (nav.v === 'messages' && onMsgClick(t)) return;
     const goH = t.closest('[data-go-highscore]'), goA = t.closest('[data-go-ally]');
     if (goA) { e.preventDefault(); e.stopPropagation(); tnt.ikariam.do.page.open('allyPage', { allyId: Number(goA.getAttribute('data-go-ally')) }); return; }
     if (goH) { e.preventDefault(); e.stopPropagation(); try { sessionStorage.setItem('tntHighscoreName', goH.getAttribute('data-go-highscore')); } catch (err) { /* no storage */ } tnt.ikariam.do.page.open('highscore'); return; }
