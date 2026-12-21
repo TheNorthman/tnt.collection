@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.96 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: you are a followed player (dev.121)
+- You get a normal player frame (chip "me"), your towns and donations are tracked like the others; the graph still draws you as the dashed black line. You are left out of the weakest donors list.
+
 ### Changed: own player (dev.120)
 - Our name is also read from the own row of the mine table, the ika-map read starts at once when it is first found, and the report shows it.
 

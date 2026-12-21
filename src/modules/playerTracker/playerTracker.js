@@ -36,7 +36,14 @@ function observeNow() {
         const mine = (island.cities || []).find(c => c && c.ownerName && ownIds.includes(String(c.id)));
         const ownRow = island.mine && (island.mine.players || []).find(p => p && p.own && p.name);   // the mine table marks our own row
         const myName = mine ? mine.ownerName : (ownRow ? ownRow.name : null);
-        if (myName) { const pt = tnt.data.storage.playerTracker; if (!pt.me || pt.me.name !== myName) { pt.me = { name: myName }; pt.ikaAutoTry = 0; save(); setTimeout(() => { ikaAuto().catch(() => { /* ignore */ }); }, 3000); } }
+        if (myName) {
+            // we are followed like any other player (flag self), so there is something to compare with
+            const pt = tnt.data.storage.playerTracker, k = key(myName);
+            Object.values(db()).forEach(r => { if (r.self && key(r.name) !== k) delete r.self; });
+            if (!db()[k]) { db()[k] = Object.assign(newRecord(myName), { auto: true, self: true, state: 'friend' }); pt.ikaAutoTry = 0; save(); setTimeout(() => { ikaAuto().catch(() => { /* ignore */ }); }, 3000); }
+            else if (!db()[k].self) { db()[k].self = true; save(); }
+            if (pt.me) { if (pt.me.ikaMap && !db()[k].ikaMap) db()[k].ikaMap = pt.me.ikaMap; delete pt.me; save(); }
+        }
     } catch (e) { /* ignore */ }
     // every other player on an island where the viewer has a town is followed automatically (stopping a player puts the name on the ignore list)
     if (ownIslandIds().has(island.id)) {
@@ -198,7 +205,8 @@ const ownIslandIds = () => new Set(Object.values(tnt.data.storage.city || {}).ma
 const PALETTE = ['#8fb8e0', '#f2c744', '#c79ee0', '#ea9b6b', '#7fd0cf', '#e0a0b8', '#b5c97a', '#a5a5d8'];
 const STATE_STYLE = { '?': { c: '#8a7a5a', bg: '#EFE6CC', t: '?' }, friend: { c: '#1d7a1d', bg: '#DDF0D0', t: 'friend' }, neutral: { c: '#5d6670', bg: '#E4E7EA', t: 'neutral' }, enemy: { c: '#b52a2a', bg: '#F6D6D2', t: 'enemy' } };
 const stateOf = (rec) => (STATE_STYLE[rec.state] ? rec.state : '?');
-const stateChip = (rec) => { const st = STATE_STYLE[stateOf(rec)]; return `<span class="tntIcState" data-state-name="${esc(rec.name)}" title="Click to change: ? / friend / neutral / enemy" style="color:${st.c};background:${st.bg};border-color:${st.c}">${st.t}</span>`; };
+const stateChip = (rec) => { if (rec.self) return `<span class="tntIcState" title="This is you" style="color:#1d7a1d;background:#DDF0D0;border-color:#1d7a1d">me</span>`;
+    const st = STATE_STYLE[stateOf(rec)]; return `<span class="tntIcState" data-state-name="${esc(rec.name)}" title="Click to change: ? / friend / neutral / enemy" style="color:${st.c};background:${st.bg};border-color:${st.c}">${st.t}</span>`; };
 const KIND_COLOR = { bad: '#ea6b62', warn: '#f2c744', ok: '#7cc47c', great: '#4aa3df', none: '#c8c0a8' };
 // the donor gauge: the scale runs 0..2x of the fair share, zones: poor, low, fair, generous
 const gauge = (rt, compact) => {
@@ -275,13 +283,13 @@ const graphHidden = new Set();
 function donationGraph(recs) {
     if (!ikaOn()) return '';
     const now = Date.now(), from = now - 30 * 86400000;
-    const all = recs.map(r => {
+    const all = recs.filter(r => !r.self).map(r => {
         const pts = ((r.ikaMap && r.ikaMap.donate) || []).map(([t, p]) => ({ t, p })).filter(x => x.t >= from);
         return pts.length >= 2 ? { name: r.name, pts, gain: pts[pts.length - 1].p - pts[0].p, pct: pts[0].p > 0 ? (pts[pts.length - 1].p - pts[0].p) / pts[0].p * 100 : 0 } : null;
     }).filter(Boolean).sort((a, b) => a.gain - b.gain).slice(0, 8);
     if (all.length < 2) return '';
     // our own player is always in the graph, last, in black, so the others can be compared with us
-    const me = tnt.data.storage.playerTracker.me;
+    const me = recs.find(r => r.self);
     const mePts = me && me.ikaMap && (me.ikaMap.donate || []).map(([t, p]) => ({ t, p })).filter(x => x.t >= from);
     if (mePts && mePts.length >= 2) all.push({ name: me.name, me: true, pts: mePts, gain: mePts[mePts.length - 1].p - mePts[0].p, pct: mePts[0].p > 0 ? (mePts[mePts.length - 1].p - mePts[0].p) / mePts[0].p * 100 : 0 });
     const colorOf = (l) => (l.me ? '#222' : GRAPH_COLORS[all.indexOf(l)]);
@@ -304,7 +312,7 @@ function dashboard(recs) {
     const own = ownIslandIds(), islands = ownIslandList(recs);
     let allTotal = 0, myTotal = 0, seenMines = 0;
     islands.forEach(i => ['wood', 'tradegood'].forEach(k => { const m = i.sum.mines[k]; if (m && m.d.total != null) { allTotal += m.d.total; myTotal += m.d.own || 0; seenMines++; } }));
-    const rated = recs.map(r => ({ r, rt: donorRating(r) })).filter(x => x.rt.ratio != null).sort((a, b) => a.rt.ratio - b.rt.ratio);
+    const rated = recs.filter(r => !r.self).map(r => ({ r, rt: donorRating(r) })).filter(x => x.rt.ratio != null).sort((a, b) => a.rt.ratio - b.rt.ratio);
     const weakest = rated.slice(0, 5);
     return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>Intelligence Center</h3><div class="content" style="padding:4px 8px;">
       <div class="tntStats">
@@ -435,7 +443,6 @@ async function ikaAuto() {
     // a day after the last good run everybody is updated; in between only players that were never read (new players)
     const dayDue = !pt.ikaAutoOk || Date.now() - pt.ikaAutoOk >= IKA_DAY;
     const recs = dayDue ? all : all.filter(r => !r.ikaMap);
-    if (pt.me && pt.me.name && (dayDue || !pt.me.ikaMap)) recs.push(pt.me);   // we are asked for as well, to be drawn in the graph
     if (!recs.length || Date.now() - (pt.ikaAutoTry || 0) < 10 * 60 * 1000) return;   // a failed run is tried again after 10 minutes
     const ctx = await ikaCtx(); if (ctx.error) { pt.ikaAutoErr = ctx.error; return; }
     ikaAutoBusy = true; pt.ikaAutoTry = Date.now(); pt.ikaAutoErr = null;
@@ -963,7 +970,7 @@ export const playerTrackerModule = {
         ['mousedown', 'mousemove', 'mouseup'].forEach(n => document.addEventListener(n, onMapMouse, true));
         document.addEventListener('dragstart', onDrag, true); document.addEventListener('dragover', onDrag, true); document.addEventListener('drop', onDrag, true); document.addEventListener('dragend', onDrag, true);
         try { fillHighscore(); } catch (e) { /* ignore */ }
-        tnt.debug?.probe?.('me: own player in the graph', () => { const pt = tnt.data.storage.playerTracker || {}; return { name: pt.me ? pt.me.name : null, ikaPoints: pt.me && pt.me.ikaMap ? (pt.me.ikaMap.donate || []).length : null, ikaAt: pt.me && pt.me.ikaMap ? Math.round((Date.now() - pt.me.ikaMap.at) / 60000) + ' min ago' : null }; });
+        tnt.debug?.probe?.('me: own player', () => { const me = Object.values(db()).find(r => r.self); return me ? { name: me.name, towns: Object.keys(me.towns || {}).length, ikaPoints: me.ikaMap ? (me.ikaMap.donate || []).length : null } : null; });
         tnt.debug?.probe?.('ika-map: state', () => { const pt = tnt.data.storage.playerTracker || {}, t = (x) => (x ? `${Math.round((Date.now() - x) / 60000)} min ago` : null); return { host: location.hostname, listRead: t(pt.ikaLists && pt.ikaLists.at), listTried: t(pt.ikaListsTry), supported: ikaOn(), players: Object.keys(db()).length, autoDone: t(pt.ikaAutoOk), autoTried: t(pt.ikaAutoTry), autoError: pt.ikaAutoErr || null, highscoreAuto: { lists: pt.hsAutoN || 0, error: pt.hsAutoErr || null, tried: t(pt.hsAutoTry), playersDone: Object.values(db()).filter(r => r.hsScanAt && Date.now() - r.hsScanAt < IKA_DAY).length, log: pt.hsAutoLog || [] }, worldLoaded: t(pt.world && pt.world.at), withIkaData: Object.values(db()).filter(r => r.ikaMap).length }; });
         tnt.debug?.probe?.('highscore: menu link', () => { const a = hsLink(); return a ? a.outerHTML.slice(0, 500) : 'no link found'; });
         tnt.debug?.probe?.('highscore: inputs and forms', () => (/[?&]view=highscore\b/.test(window.location.search) ? { bodyId: document.body.id, windows: [...document.querySelectorAll('[id$="_c"], .mainContentBox')].map(e => e.id || e.className).slice(0, 12), pending: (() => { try { return sessionStorage.getItem('tntHighscoreName'); } catch (e) { return null; } })(), inputs: [...document.querySelectorAll('input[type="text"], form')].slice(0, 12).map(e => e.outerHTML.slice(0, 400)) } : 'not on the highscore page'));

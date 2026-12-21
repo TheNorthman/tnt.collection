@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.120
+// @version      3.3.0-dev.121
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5439,15 +5439,26 @@ ${line}
       const ownRow = island.mine && (island.mine.players || []).find((p) => p && p.own && p.name);
       const myName = mine ? mine.ownerName : ownRow ? ownRow.name : null;
       if (myName) {
-        const pt = tnt.data.storage.playerTracker;
-        if (!pt.me || pt.me.name !== myName) {
-          pt.me = { name: myName };
+        const pt = tnt.data.storage.playerTracker, k = key(myName);
+        Object.values(db()).forEach((r) => {
+          if (r.self && key(r.name) !== k) delete r.self;
+        });
+        if (!db()[k]) {
+          db()[k] = Object.assign(newRecord(myName), { auto: true, self: true, state: "friend" });
           pt.ikaAutoTry = 0;
           save();
           setTimeout(() => {
             ikaAuto().catch(() => {
             });
           }, 3e3);
+        } else if (!db()[k].self) {
+          db()[k].self = true;
+          save();
+        }
+        if (pt.me) {
+          if (pt.me.ikaMap && !db()[k].ikaMap) db()[k].ikaMap = pt.me.ikaMap;
+          delete pt.me;
+          save();
         }
       }
     } catch (e) {
@@ -5654,6 +5665,7 @@ ${line}
   var STATE_STYLE = { "?": { c: "#8a7a5a", bg: "#EFE6CC", t: "?" }, friend: { c: "#1d7a1d", bg: "#DDF0D0", t: "friend" }, neutral: { c: "#5d6670", bg: "#E4E7EA", t: "neutral" }, enemy: { c: "#b52a2a", bg: "#F6D6D2", t: "enemy" } };
   var stateOf = (rec) => STATE_STYLE[rec.state] ? rec.state : "?";
   var stateChip = (rec) => {
+    if (rec.self) return `<span class="tntIcState" title="This is you" style="color:#1d7a1d;background:#DDF0D0;border-color:#1d7a1d">me</span>`;
     const st = STATE_STYLE[stateOf(rec)];
     return `<span class="tntIcState" data-state-name="${esc2(rec.name)}" title="Click to change: ? / friend / neutral / enemy" style="color:${st.c};background:${st.bg};border-color:${st.c}">${st.t}</span>`;
   };
@@ -5742,12 +5754,12 @@ ${line}
   function donationGraph(recs) {
     if (!ikaOn()) return "";
     const now = Date.now(), from = now - 30 * 864e5;
-    const all = recs.map((r) => {
+    const all = recs.filter((r) => !r.self).map((r) => {
       const pts = (r.ikaMap && r.ikaMap.donate || []).map(([t, p]) => ({ t, p })).filter((x) => x.t >= from);
       return pts.length >= 2 ? { name: r.name, pts, gain: pts[pts.length - 1].p - pts[0].p, pct: pts[0].p > 0 ? (pts[pts.length - 1].p - pts[0].p) / pts[0].p * 100 : 0 } : null;
     }).filter(Boolean).sort((a, b) => a.gain - b.gain).slice(0, 8);
     if (all.length < 2) return "";
-    const me = tnt.data.storage.playerTracker.me;
+    const me = recs.find((r) => r.self);
     const mePts = me && me.ikaMap && (me.ikaMap.donate || []).map(([t, p]) => ({ t, p })).filter((x) => x.t >= from);
     if (mePts && mePts.length >= 2) all.push({ name: me.name, me: true, pts: mePts, gain: mePts[mePts.length - 1].p - mePts[0].p, pct: mePts[0].p > 0 ? (mePts[mePts.length - 1].p - mePts[0].p) / mePts[0].p * 100 : 0 });
     const colorOf = (l) => l.me ? "#222" : GRAPH_COLORS[all.indexOf(l)];
@@ -5783,7 +5795,7 @@ ${line}
         seenMines++;
       }
     }));
-    const rated = recs.map((r) => ({ r, rt: donorRating(r) })).filter((x) => x.rt.ratio != null).sort((a, b) => a.rt.ratio - b.rt.ratio);
+    const rated = recs.filter((r) => !r.self).map((r) => ({ r, rt: donorRating(r) })).filter((x) => x.rt.ratio != null).sort((a, b) => a.rt.ratio - b.rt.ratio);
     const weakest = rated.slice(0, 5);
     return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>Intelligence Center</h3><div class="content" style="padding:4px 8px;">
       <div class="tntStats">
@@ -5977,7 +5989,6 @@ ${line}
     const all = Object.values(db());
     const dayDue = !pt.ikaAutoOk || Date.now() - pt.ikaAutoOk >= IKA_DAY;
     const recs = dayDue ? all : all.filter((r) => !r.ikaMap);
-    if (pt.me && pt.me.name && (dayDue || !pt.me.ikaMap)) recs.push(pt.me);
     if (!recs.length || Date.now() - (pt.ikaAutoTry || 0) < 10 * 60 * 1e3) return;
     const ctx = await ikaCtx();
     if (ctx.error) {
@@ -6782,9 +6793,9 @@ ${line}
         fillHighscore();
       } catch (e) {
       }
-      tnt.debug?.probe?.("me: own player in the graph", () => {
-        const pt = tnt.data.storage.playerTracker || {};
-        return { name: pt.me ? pt.me.name : null, ikaPoints: pt.me && pt.me.ikaMap ? (pt.me.ikaMap.donate || []).length : null, ikaAt: pt.me && pt.me.ikaMap ? Math.round((Date.now() - pt.me.ikaMap.at) / 6e4) + " min ago" : null };
+      tnt.debug?.probe?.("me: own player", () => {
+        const me = Object.values(db()).find((r) => r.self);
+        return me ? { name: me.name, towns: Object.keys(me.towns || {}).length, ikaPoints: me.ikaMap ? (me.ikaMap.donate || []).length : null } : null;
       });
       tnt.debug?.probe?.("ika-map: state", () => {
         const pt = tnt.data.storage.playerTracker || {}, t = (x) => x ? `${Math.round((Date.now() - x) / 6e4)} min ago` : null;
