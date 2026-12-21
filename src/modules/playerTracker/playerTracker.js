@@ -11,6 +11,9 @@ import { newRecord, observeIsland, observeMine, donationPerDay, donationList, mi
 // Only public in-game values are stored, per player in tnt.data.storage.playerTracker = { players: { <lowercase name>: record } }.
 const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const key = (name) => String(name || '').trim().toLowerCase();
+// snapshots made before dev.61 could pair a new category with the old table: dropped once
+const HS_VERSION = 2;
+function hsReset() { const root = (tnt.data.storage.playerTracker ||= { players: {} }); if (root.hsVersion === HS_VERSION) return; Object.values(root.players || {}).forEach(r => { delete r.highscore; delete r.hsLabels; }); root.hsVersion = HS_VERSION; save(); }
 const db = () => (tnt.data.storage.playerTracker ||= { players: {} }).players ||= {};
 const save = () => tnt.core.storage.save();
 const fmt = (n) => (n == null ? '?' : Number(n).toLocaleString('en-US'));
@@ -119,11 +122,11 @@ const shareBars = (d) => d.total == null ? '<span title="Open this mine again to
 function highscoreTable(rec) {
     const cats = Object.entries(rec.highscore || {}).filter(([, l]) => l.length);
     if (!cats.length) return '<h4>Highscore positions</h4><div style="color:' + COLOR.dim + '">Not read yet: search for him in the highscore (click his name above) in the categories you want.</div>';
-    return `<h4>Highscore positions</h4><table><colgroup><col style="width:26%"><col style="width:14%"><col style="width:17%"><col style="width:17%"><col style="width:13%"><col style="width:13%"></colgroup>
+    const chg = (v, plain) => `<span style="color:${v > 0 ? COLOR.up : v < 0 ? COLOR.down : COLOR.dim}">${v > 0 ? '+' : ''}${plain ? v : fmt(v)}</span>`;
+    return `<h4>Highscore positions <span style="font-weight:normal;color:${COLOR.dim}">(changes count from the first read of each category)</span></h4><table><colgroup><col style="width:26%"><col style="width:12%"><col style="width:17%"><col style="width:17%"><col style="width:12%"><col style="width:16%"></colgroup>
       <tr><th>Category</th><th class="r">Position</th><th class="r">Points</th><th class="r">Points change</th><th class="r">Places</th><th>Read</th></tr>
-      ${cats.map(([k, l]) => { const last = l[l.length - 1], prev = l[l.length - 2], first = l[0];
-        const dp = prev ? last.points - prev.points : null, dpos = prev ? prev.pos - last.pos : null;
-        return `<tr><td>${esc((rec.hsLabels || {})[k] || k)}</td><td class="r">${fmt(last.pos)}</td><td class="r">${fmt(last.points)}</td><td class="r" style="color:${dp > 0 ? COLOR.up : dp < 0 ? COLOR.down : COLOR.dim}">${dp == null ? '-' : (dp > 0 ? '+' : '') + fmt(dp)}</td><td class="r" style="color:${dpos > 0 ? COLOR.up : dpos < 0 ? COLOR.down : COLOR.dim}">${dpos == null ? '-' : (dpos > 0 ? '+' : '') + dpos}</td><td title="${when(last.t)}">${ago(last.t)} ago</td></tr>`; }).join('')}</table>`;
+      ${cats.map(([k, l]) => { const last = l[l.length - 1], first = l[0];
+        return `<tr><td>${esc((rec.hsLabels || {})[k] || k)}</td><td class="r">${fmt(last.pos)}</td><td class="r">${fmt(last.points)}</td><td class="r">${chg(last.points - first.points)}</td><td class="r">${chg(first.pos - last.pos, true)}</td><td title="${when(last.t)}">${ago(last.t)} ago</td></tr>`; }).join('')}</table>`;
 }
 function scoreTable(rec) {
     const list = rec.scores || [];
@@ -133,7 +136,7 @@ function scoreTable(rec) {
     return `<h4>Points and scores <span style="font-weight:normal;color:${COLOR.dim}">(read ${ago(last.t)} ago, ${list.length} snapshot${list.length === 1 ? '' : 's'})</span></h4>
       <table><colgroup><col style="width:28%"><col style="width:18%"><col style="width:27%"><col style="width:27%"></colgroup>
       <tr><th>Figure</th><th class="r">Now</th><th class="r">Since previous read</th><th class="r">Since first read (${ago(first.t)} ago)</th></tr>
-      ${SCORE_FIELDS.map(([k, label]) => `<tr><td>${label}</td><td class="r">${fmt(last[k])}</td><td class="r">${prev ? delta(prev[k], last[k]) : '-'}</td><td class="r">${list.length > 1 ? delta(first[k], last[k]) : '-'}</td></tr>`).join('')}</table>`;
+      ${SCORE_FIELDS.map(([k, label]) => `<tr><td>${label}</td><td class="r">${fmt(last[k])}</td><td class="r">${delta((prev || last)[k], last[k])}</td><td class="r">${delta(first[k], last[k])}</td></tr>`).join('')}</table>`;
 }
 function box(rec) {
     const towns = townList(rec);
@@ -272,7 +275,10 @@ function fillHighscore() {
 }
 // the highscore window as it is on screen (page load, search, category change): its selected category and result rows
 let hsKey = '';
+let hsDomDone = false, hsReplySeen = false;
 function scanHighscoreDom() {
+    // only the list the page was loaded with has no reply; later the select can change before the table does (a mismatch), so replies are used then
+    if (hsDomDone || hsReplySeen) return;
     const sel = [...document.querySelectorAll('select')].find(x => !x.closest('#tntOptionsView') && /Total|score|builder|Donate/i.test(x.textContent) && x.options.length >= 5 && x.closest('form, .content, .contentBox01h'));
     if (!sel) return;
     const box = sel.closest('.mainContentScroll, .mainContent, #mainview, .contentBox01h') || sel.closest('form');
@@ -283,7 +289,7 @@ function scanHighscoreDom() {
     if (!d) return;
     const k = `${d.category}|${d.rows.length}|${d.rows[0].name}|${d.rows[0].points}`;
     if (k === hsKey) return;
-    hsKey = k;
+    hsKey = k; hsDomDone = true;
     tnt.core.bus.emit('ikariam:highscore.seen', d, 'playerTracker');
 }
 let observer = null, timer = null;
@@ -292,6 +298,7 @@ export const playerTrackerModule = {
     name: 'Player tracker',
     description: 'Follow other players: their towns, levels and mine donations over time',
     init(ctx) {
+        try { hsReset(); } catch (e) { /* ignore */ }
         ctx.bus.on('ikariam:island.refreshed', () => { try { observeNow(); } catch (e) { tnt.core.debug.warn(`[TNT] playerTracker failed: ${e && e.message}`, 1); } });
         ctx.bus.on('ikariam:player.details.seen', (e) => {
             try { const rec = db()[key(e.payload.ownerName)]; if (rec && observeScores(rec, e.payload)) { save(); tnt.core.bus.emit('playerTracker:changed', { events: 1 }, 'playerTracker'); } }
@@ -301,7 +308,7 @@ export const playerTrackerModule = {
             try { let n = 0; for (const rec of Object.values(db())) n += observeHighscore(rec, d); if (n) { save(); tnt.core.bus.emit('playerTracker:changed', { events: n }, 'playerTracker'); } }
             catch (err) { tnt.core.debug.warn(`[TNT] playerTracker highscore failed: ${err && err.message}`, 1); }
         };
-        ctx.bus.on('ikariam:highscore.seen', (e) => takeHighscore(e.payload));
+        ctx.bus.on('ikariam:highscore.seen', (e) => { if (e.source === 'ikariam') hsReplySeen = true; takeHighscore(e.payload); });
         document.addEventListener('click', onClick, true);
         try { fillHighscore(); } catch (e) { /* ignore */ }
         tnt.debug?.probe?.('highscore: inputs and forms', () => (/[?&]view=highscore\b/.test(window.location.search) ? { bodyId: document.body.id, windows: [...document.querySelectorAll('[id$="_c"], .mainContentBox')].map(e => e.id || e.className).slice(0, 12), pending: (() => { try { return sessionStorage.getItem('tntHighscoreName'); } catch (e) { return null; } })(), inputs: [...document.querySelectorAll('input[type="text"], form')].slice(0, 12).map(e => e.outerHTML.slice(0, 400)) } : 'not on the highscore page'));
