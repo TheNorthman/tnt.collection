@@ -15,7 +15,7 @@ TNT Collection is a user-friendly toolkit for Ikariam players who want better ci
 - Reorderable column groups, saved between sessions
 - Town levels on the island view
 - Saved window layout, and optional cleanup of premium offers and other clutter
-- Everything stays in your browser; nothing is sent anywhere
+- Everything stays in your browser; nothing is sent anywhere unless you press an ika-map button in the Intelligence Center (then a player's public name goes to api.ika-map.com)
 
 ## 🚀 Quick start (end-user)
 

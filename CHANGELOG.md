@@ -2,26 +2,49 @@
 
 ## [Unreleased]
 
-- Intelligence Center: clicking a player opens the Highscore by clicking the game's own menu link (window over the current view, no reload; old page load only as fallback), searches the name and reads every category in turn. Menu link markup unconfirmed: dev report probe "highscore: menu link".
-- ika-map: everything ika-map related (fetch button, ika-map box, World view) is hidden unless ika-map's own list says this server and world are supported; the list is read once when players are followed and refreshed after 7 days (failed tries wait 3 hours).
-- ika-map: the supported servers and worlds are no longer hard-coded only. TNT reads ika-map's own site script (it has no list endpoint), caches the list and refreshes it when stale (24 h) or when the current world is not on it (at most every 3 h, only inside a manual ika-map action). Unsupported servers or worlds get a clear message without any data call.
-- Intelligence Center: a Navigation side box (game side list) with section toggles (Islands, Players, Bad donors) and links to World view and Diplomacy messages; ika-map fetches limited to once per 3 hours (dev.88).
+Dev builds 3.3.0-dev.5 to dev.96 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
-- Intelligence Center: "World map" frame draws the world (islands with players, your towns, followed players' towns coloured friend/neutral/enemy) from ika-map world data, loaded by button only.
+### Added: Intelligence Center and player tracking
+- **Player tracker** (dev.40 to dev.62): every other player on an island where you have a town is followed automatically (no extra game requests: it reads the island view and the mine dialog that come through anyway). A **Track** star next to a player's name in the mine dialog follows players on other islands; stopping a player puts the name on an ignore list. Towns, levels, alliance, plague state, donations per day, points and a change log are stored per player (`storage.playerTracker`). Island Info box figures (points, master builders, scientists, military, gold stock) are stored when you click one of the player's towns (`ikariam:player.details.seen`).
+- **Intelligence Center** (dev.63 and dev.65; the Spy button next to Refresh, a window `TNTPlayers`): stat tiles with icons (your islands, donated by everyone, donated by you, players followed), **island frames** (click for the island dashboard with both mines, the donors and their ratings, and the players living there), **player frames** (towns, levels, points, donor gauge, donations of the last 7 days, sparkline, last change; drag to reorder, saved), **Weakest donors**, and a player detail with the full history, mines seen (also those without workers) and the exact numbers. A player's name opens the game's Highscore with the name filled in.
+- **Friend / neutral / enemy** status per player (click the tag to cycle `?`, friend, neutral, enemy); it colours the player frames, tables and the world map.
+- **Donor rating** (our own measure, `src/shared/intel.js`): a player's donations to a mine against the share his workers would ask for. Poor below 0.35x, Low below 0.8x, Fair up to 1.2x, Generous above; nothing given with workers present is a Freeloader.
+- **Navigation side box** (dev.88 and dev.89): a real game side box beside the window with toggles for the dashboard sections (Islands, Players, Bad donors), the World view, Diplomacy messages and **Copy all as text**. The same window-plus-side-box technique carries the world map's island panel (see Docs).
+- **Highscore scan** (dev.58 to dev.96): clicking a player's name opens the game's Highscore by clicking the game's own menu link (no reload; the old page load is only the fallback), searches the name, reads every category in turn (positions and points per category are stored when they change), returns to the player's page. The category scan runs at most once an hour per player (the game's highscore refreshes hourly; assumed); the window still opens and searches inside that hour.
+- **Diplomacy messages frame** (dev.66): the messages saved with Save to TNT can be read, ticked, copied as text and deleted from the dashboard.
+- **Copy as text**: the whole overview or one player as plain text (dev.62).
 
-- Intelligence Center: player detail has an "ika-map" box (button only, never automatic): towns with levels and mine levels, alliance history and the Donate score history with 7/30 day gains, read from api.ika-map.com (third party). New userscript header `@connect api.ika-map.com`.
+### Added: ika-map (third party, buttons only)
+- Player detail has an **ika-map box** (button only, never automatic): all towns with levels and mine levels, alliance history, and the Donate score history with 7 and 30 day gains, read from `api.ika-map.com`. New userscript header `@connect api.ika-map.com` (and `www.ika-map.com` for the list below).
+- **World map** frame: draws the world (islands with players, your towns, followed players' towns coloured friend / neutral / enemy) from ika-map's world data (about 2 MB, loaded by button only and kept in storage as occupied islands and followed towns). Wheel and Ctrl+wheel zoom, buttons, drag, axis numbers, a legend with the player list, and an island panel with the players and towns of a clicked island (dev.87 to dev.90).
+- ika-map is called at most once per 3 hours per action (dev.88). Which servers and worlds it supports is learned from its own site script (`globalFunctions.js`, it has no list endpoint), cached 7 days (failed tries wait 3 hours) and re-read inside a manual ika-map action when the current world is not on the cached list (dev.91 and dev.92). On unsupported servers or worlds (for example the test server s32-dk) every ika-map feature is hidden and no data call is made.
+- This is the first feature that sends anything out of the browser: player names (public in-game names) to ika-map, only when you press a button.
 
-- Intelligence Center: saved Diplomatic Advisor messages (Save to TNT) can be read, ticked, copied as text and deleted from a new "Diplomacy messages" frame on the dashboard (dev.66).
-- Mine tooltip: towns that worship the same god share the god bonus seen in any of them (dev.64).
-- Mine tooltip: the god bonus (and the total bonus) now follows the live header of every reply (`activeResourceBonuses` / `activeTradegoodBonuses`) instead of the last visit of the mine screen, so a Gods' Shrine upgrade shows at once (dev.63).
-- The new merchantNavy advertising banner is hidden with the other premium banners (dev.55).
-- Intelligence Center (dev.65): island frames, island dashboards, player frames with friend/enemy/neutral state, donor rating. Before: Player tracker (follows every other player on the islands where you have a town automatically; Track button for players elsewhere): star a player in the mine dialog list; the Players tab in TNT Options shows their towns, levels, donations per day and a change log (dev.40), Spy button next to Refresh opens the same list in a dialog (dev.41).
+### Added: Diplomacy inbox
+- **Save to TNT** in the Diplomatic Advisor inbox (dev.33 to dev.39): a button after the bulk Delete saves the ticked, not yet saved messages (sender, subject, town, date, text; newest last, at most 500, text cut at 5000 characters) into `storage.savedMessages`. A star inside the Action cell marks saved rows. The inbox has its own saved-messages view with select, delete and generate text.
 
-### Added
-- Mine dialog (Sulfur Pit, Sawmill, ...): the "Other players on this island" table shows a bar under each player's Donated number (as wide as the number, not the resource picture) with the player's share of all donations on the island (your own row green, others blue).
+### Added: tooltips and tables
+- **Specialty column tooltips** (dev.5 to dev.29): Workshop (damage/armour upgrades per unit, the two transport cargo upgrades, ship capacity bars and fleet totals with the game's own ship pictures), Gods' Shrine (every town's deity from the Worship tab, this town bold, deities in use counted), Temple, Black Market, Trading Post (with the Own offers frame from the Own Offers tab) and Embassy (figures read from each building's view into `city.viewFacts`). Building cells show the same tooltips; Town Hall and Palace tooltips show the Transport frame.
+- **Town name tooltip**: city summary from the City Info data (dev.8); the cost table's Missing cell is a coverage bar for goods in transit.
+- **Troop transports** (dev.32): the Trade Fleet's "Troop transports" section is parsed (ships, soldiers on board / room) and listed in the Transport frame of the town tooltip with the helm icon; all shipments are listed (dev.7). The real troop markup is not recorded yet (parser is tolerant, see game-mechanics.md).
+- **Donation share bar** (dev.30 and dev.31): in the mine dialog's "Other players on this island" table a bar under each player's Donated number (as wide as the number) shows his share of all donations (your own row green, others blue).
+- Mine tooltip: the god bonus and the total bonus follow the **live header of every reply** (`activeResourceBonuses`, `activeTradegoodBonuses`, dev.63) instead of the last visit of the mine screen; towns on the same god share the value seen in any of them (dev.64); the Premium production bonus (`activePremiumResourceBonus`, `activePremiumTradegoodBonus`, +20 % while a 24 h Steam Saw / Sulfur paddle wheel is active) is counted too. The Cinetheatre bonus (`activeAdVideo*Bonus`) comes from the same header.
+
+### Changed
+- The Players tab of TNT Options is now the **Intelligence** tab and only points to the Intelligence Center.
+- The merchantNavy advertising banner is hidden with the other premium banners (dev.55).
+- Island dashboard and player detail: mines without workers show the plain donated amount instead of "not enough data" (dev.66 follow-ups).
 
 ### Fixed
 - Museum > Distribute cultural goods keeps the game's own look: TNT no longer adds trade good icons in that list; it is still sorted in the game's town order.
+- `cityOrder` scans are sliced and deduplicated (no more 60 to 116 ms timer callbacks); the `beforeunload` listener is gone.
+- Gods' Shrine tooltip crash (`sinceShort` used before it was defined, dev.26).
+- Highscore jump keeps the background and window position; no snapshots are taken from a half-changed window; after a category change the select is looked up again, because the game replaces the whole window after every reply (dev.58 to dev.94).
+
+### Docs
+- `docs/features.md`, `docs/architecture/game-mechanics.md`, the developer readme, the restructure plan and the event vocabulary were brought up to date for everything above (2026-12-21).
+- New in game-mechanics.md: how the game builds windows and side boxes (`changeHTML`: the main box plus every `div.dynamic` in the same HTML becomes a left side box), production bonus fields of the header, the ika-map service, the Highscore window, island data of other players, the Diplomatic Advisor markup.
+- Dev report probes (dev builds only) added for: island view and mine table rows of other players, the last 8 replies, production bonuses, the Highscore menu link, the game's view routing and side boxes, Workshop and building views, slow TNT timers.
 
 ## [3.3.0] - 2026-12-20
 
