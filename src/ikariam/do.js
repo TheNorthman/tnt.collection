@@ -212,10 +212,13 @@ async function searchHighscore(name, type) {
     const q = new URLSearchParams({ view: 'highscore', highscoreType: type, offset: '-1', searchUser: name, backgroundView: 'city', currentCityId: String(cityId), templateView: 'highscore', actionRequest: String(currentToken() ?? ''), ajax: '1' });
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
     let text;
-    try { const res = await fetch(`/?${q.toString()}`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); text = await res.text(); }
-    catch (e) { return null; }
+    let status = 0;
+    try { const res = await fetch(`/?${q.toString()}`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); status = res.status; text = await res.text(); }
+    catch (e) { searchHighscore.last = { error: e && e.message }; return null; }
     finally { clearTimeout(timer); }
     keepToken(text);
+    // short term debugging: what the game answered (status, length, start of the text), kept for the report
+    searchHighscore.last = { status, length: text.length, head: text.slice(0, 160) };
     let tuples; try { tuples = JSON.parse(text); } catch (e) { return null; }
     const view = Array.isArray(tuples) && tuples.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && t[1][0] === 'highscore');
     return view && typeof view[1][1] === 'string' ? parseHighscoreHtml(view[1][1]) : null;
@@ -317,7 +320,7 @@ tnt.ikariam.do = {
     header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: prepareTransport, send: sendTransport },
     fleet: { refresh: refreshFleet, afterSend },
-    highscore: { search: searchHighscore },
+    highscore: { search: searchHighscore, last: () => searchHighscore.last || null },
     window: {
         // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
         // Ask the game to resize its windows to their content (call after folding sections or switching tabs).

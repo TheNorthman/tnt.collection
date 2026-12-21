@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.105
+// @version      3.3.0-dev.106
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3331,15 +3331,19 @@
     const q = new URLSearchParams({ view: "highscore", highscoreType: type, offset: "-1", searchUser: name, backgroundView: "city", currentCityId: String(cityId), templateView: "highscore", actionRequest: String(currentToken() ?? ""), ajax: "1" });
     const ctl = new AbortController(), timer2 = setTimeout(() => ctl.abort(), 12e3);
     let text2;
+    let status = 0;
     try {
       const res = await fetch(`/?${q.toString()}`, { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" }, signal: ctl.signal });
+      status = res.status;
       text2 = await res.text();
     } catch (e) {
+      searchHighscore.last = { error: e && e.message };
       return null;
     } finally {
       clearTimeout(timer2);
     }
     keepToken(text2);
+    searchHighscore.last = { status, length: text2.length, head: text2.slice(0, 160) };
     let tuples;
     try {
       tuples = JSON.parse(text2);
@@ -3451,7 +3455,7 @@
     header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: prepareTransport, send: sendTransport },
     fleet: { refresh: refreshFleet, afterSend },
-    highscore: { search: searchHighscore },
+    highscore: { search: searchHighscore, last: () => searchHighscore.last || null },
     window: {
       // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
       // Ask the game to resize its windows to their content (call after folding sections or switching tabs).
@@ -5724,38 +5728,54 @@ ${line}
   }
   var HS_TYPES = ["score", "building_score_main", "building_score_secondary", "research_score_main", "research_score_secondary", "army_score_main", "trader_score_secondary", "offense", "defense", "trade", "resources", "donations", "pillaging"];
   var hsAutoBusy = false;
+  var hsAutoTimer = null;
+  var HS_GAP = 10 * 60 * 1e3;
+  var hsLog = (pt, text2) => {
+    (pt.hsAutoLog || (pt.hsAutoLog = [])).push(`${(/* @__PURE__ */ new Date()).toTimeString().slice(0, 8)} ${text2}`);
+    if (pt.hsAutoLog.length > 30) pt.hsAutoLog.splice(0, pt.hsAutoLog.length - 30);
+  };
   async function hsAuto() {
     const pt = tnt.data.storage.playerTracker;
     if (!pt || hsAutoBusy || typeof tnt.ikariam?.do?.highscore?.search !== "function" || !tnt.ikariam.observer.snapshot().cityId) return;
-    const due = Object.values(db()).filter((r) => !r.hsScanAt || Date.now() - r.hsScanAt >= IKA_DAY);
-    if (!due.length || Date.now() - (pt.hsAutoTry || 0) < 30 * 60 * 1e3) return;
+    const rec = Object.values(db()).find((r) => (!r.hsScanAt || Date.now() - r.hsScanAt >= IKA_DAY) && (!r.hsTryAt || Date.now() - r.hsTryAt >= 3600 * 1e3));
+    if (!rec || Date.now() - (pt.hsAutoTry || 0) < HS_GAP - 5e3) return;
     hsAutoBusy = true;
     pt.hsAutoTry = Date.now();
     pt.hsAutoErr = null;
-    pt.hsAutoN = 0;
+    rec.hsTryAt = Date.now();
+    let ok = 0, bad = 0;
     try {
-      let bad = 0;
-      for (const rec of due) {
-        for (const type of HS_TYPES) {
-          const d = await tnt.ikariam.do.highscore.search(rec.name, type);
-          if (d) {
-            bad = 0;
-            pt.hsAutoN++;
-            tnt.core.bus.emit("ikariam:highscore.seen", d, "playerTracker");
-          } else if (++bad >= 4) throw new Error("the game did not return a highscore list (4 in a row)");
-          await new Promise((r) => setTimeout(r, 1500));
+      for (const type of HS_TYPES) {
+        const d = await tnt.ikariam.do.highscore.search(rec.name, type);
+        if (d) {
+          ok++;
+          bad = 0;
+          pt.hsAutoN = (pt.hsAutoN || 0) + 1;
+          tnt.core.bus.emit("ikariam:highscore.seen", d, "playerTracker");
+        } else {
+          bad++;
+          hsLog(pt, `${rec.name} ${type}: no list ${JSON.stringify(tnt.ikariam.do.highscore.last())}`);
+          if (bad >= 3) throw new Error("the game did not return a highscore list (3 in a row)");
         }
-        rec.hsScanAt = Date.now();
-        save();
+        await new Promise((r) => setTimeout(r, 3e3));
       }
+      rec.hsScanAt = Date.now();
+      hsLog(pt, `${rec.name}: ${ok} of ${HS_TYPES.length} lists`);
     } catch (e) {
       pt.hsAutoErr = e && e.message;
+      hsLog(pt, `${rec.name}: stopped, ${pt.hsAutoErr}`);
     }
+    save();
     hsAutoBusy = false;
     try {
       rerender();
     } catch (e) {
     }
+    clearTimeout(hsAutoTimer);
+    hsAutoTimer = setTimeout(() => {
+      hsAuto().catch(() => {
+      });
+    }, HS_GAP);
   }
   var ikaBusy = null;
   var ikaMsg = "";
@@ -6321,7 +6341,7 @@ ${line}
       }
       tnt.debug?.probe?.("ika-map: state", () => {
         const pt = tnt.data.storage.playerTracker || {}, t = (x) => x ? `${Math.round((Date.now() - x) / 6e4)} min ago` : null;
-        return { host: location.hostname, listRead: t(pt.ikaLists && pt.ikaLists.at), listTried: t(pt.ikaListsTry), supported: ikaOn(), players: Object.keys(db()).length, autoDone: t(pt.ikaAutoOk), autoTried: t(pt.ikaAutoTry), autoError: pt.ikaAutoErr || null, highscoreAuto: { lists: pt.hsAutoN || 0, error: pt.hsAutoErr || null, tried: t(pt.hsAutoTry) }, worldLoaded: t(pt.world && pt.world.at), withIkaData: Object.values(db()).filter((r) => r.ikaMap).length };
+        return { host: location.hostname, listRead: t(pt.ikaLists && pt.ikaLists.at), listTried: t(pt.ikaListsTry), supported: ikaOn(), players: Object.keys(db()).length, autoDone: t(pt.ikaAutoOk), autoTried: t(pt.ikaAutoTry), autoError: pt.ikaAutoErr || null, highscoreAuto: { lists: pt.hsAutoN || 0, error: pt.hsAutoErr || null, tried: t(pt.hsAutoTry), playersDone: Object.values(db()).filter((r) => r.hsScanAt && Date.now() - r.hsScanAt < IKA_DAY).length, log: pt.hsAutoLog || [] }, worldLoaded: t(pt.world && pt.world.at), withIkaData: Object.values(db()).filter((r) => r.ikaMap).length };
       });
       tnt.debug?.probe?.("highscore: menu link", () => {
         const a = hsLink();

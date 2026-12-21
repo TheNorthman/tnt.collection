@@ -432,25 +432,29 @@ async function ikaAuto() {
 }
 // Once a day every followed player is searched in each highscore category, in the background (the game's own request, never shown).
 const HS_TYPES = ['score', 'building_score_main', 'building_score_secondary', 'research_score_main', 'research_score_secondary', 'army_score_main', 'trader_score_secondary', 'offense', 'defense', 'trade', 'resources', 'donations', 'pillaging'];
-let hsAutoBusy = false;
+let hsAutoBusy = false, hsAutoTimer = null;
+const HS_GAP = 10 * 60 * 1000;   // one player (13 searches, 3 s apart) every 10 minutes: far from any rate limit
+const hsLog = (pt, text) => { (pt.hsAutoLog ||= []).push(`${new Date().toTimeString().slice(0, 8)} ${text}`); if (pt.hsAutoLog.length > 30) pt.hsAutoLog.splice(0, pt.hsAutoLog.length - 30); };
 async function hsAuto() {
     const pt = tnt.data.storage.playerTracker;
     if (!pt || hsAutoBusy || typeof tnt.ikariam?.do?.highscore?.search !== 'function' || !tnt.ikariam.observer.snapshot().cityId) return;
-    const due = Object.values(db()).filter(r => !r.hsScanAt || Date.now() - r.hsScanAt >= IKA_DAY);
-    if (!due.length || Date.now() - (pt.hsAutoTry || 0) < 30 * 60 * 1000) return;
-    hsAutoBusy = true; pt.hsAutoTry = Date.now(); pt.hsAutoErr = null; pt.hsAutoN = 0;
+    const rec = Object.values(db()).find(r => (!r.hsScanAt || Date.now() - r.hsScanAt >= IKA_DAY) && (!r.hsTryAt || Date.now() - r.hsTryAt >= 3600 * 1000));
+    if (!rec || Date.now() - (pt.hsAutoTry || 0) < HS_GAP - 5000) return;
+    hsAutoBusy = true; pt.hsAutoTry = Date.now(); pt.hsAutoErr = null; rec.hsTryAt = Date.now();   // a player that fails is tried again after an hour, the next one goes first
+    let ok = 0, bad = 0;
     try {
-        let bad = 0;
-        for (const rec of due) {
-            for (const type of HS_TYPES) {
-                const d = await tnt.ikariam.do.highscore.search(rec.name, type);
-                if (d) { bad = 0; pt.hsAutoN++; tnt.core.bus.emit('ikariam:highscore.seen', d, 'playerTracker'); } else if (++bad >= 4) throw new Error('the game did not return a highscore list (4 in a row)');
-                await new Promise(r => setTimeout(r, 1500));
-            }
-            rec.hsScanAt = Date.now(); save();
+        for (const type of HS_TYPES) {
+            const d = await tnt.ikariam.do.highscore.search(rec.name, type);
+            if (d) { ok++; bad = 0; pt.hsAutoN = (pt.hsAutoN || 0) + 1; tnt.core.bus.emit('ikariam:highscore.seen', d, 'playerTracker'); }
+            else { bad++; hsLog(pt, `${rec.name} ${type}: no list ${JSON.stringify(tnt.ikariam.do.highscore.last())}`); if (bad >= 3) throw new Error('the game did not return a highscore list (3 in a row)'); }
+            await new Promise(r => setTimeout(r, 3000));
         }
-    } catch (e) { pt.hsAutoErr = e && e.message; }
+        rec.hsScanAt = Date.now(); hsLog(pt, `${rec.name}: ${ok} of ${HS_TYPES.length} lists`);
+    } catch (e) { pt.hsAutoErr = e && e.message; hsLog(pt, `${rec.name}: stopped, ${pt.hsAutoErr}`); }
+    save();
     hsAutoBusy = false; try { rerender(); } catch (e) { /* ignore */ }
+    // the next player in 10 minutes (a failed run waits as long, then tries again)
+    clearTimeout(hsAutoTimer); hsAutoTimer = setTimeout(() => { hsAuto().catch(() => { /* ignore */ }); }, HS_GAP);
 }
 let ikaBusy = null, ikaMsg = '';
 const IKA_WAIT = 3 * 3600 * 1000;   // ika-map is a third party: no refresh more often than every 3 hours
@@ -832,7 +836,7 @@ export const playerTrackerModule = {
         ['mousedown', 'mousemove', 'mouseup'].forEach(n => document.addEventListener(n, onMapMouse, true));
         document.addEventListener('dragstart', onDrag, true); document.addEventListener('dragover', onDrag, true); document.addEventListener('drop', onDrag, true); document.addEventListener('dragend', onDrag, true);
         try { fillHighscore(); } catch (e) { /* ignore */ }
-        tnt.debug?.probe?.('ika-map: state', () => { const pt = tnt.data.storage.playerTracker || {}, t = (x) => (x ? `${Math.round((Date.now() - x) / 60000)} min ago` : null); return { host: location.hostname, listRead: t(pt.ikaLists && pt.ikaLists.at), listTried: t(pt.ikaListsTry), supported: ikaOn(), players: Object.keys(db()).length, autoDone: t(pt.ikaAutoOk), autoTried: t(pt.ikaAutoTry), autoError: pt.ikaAutoErr || null, highscoreAuto: { lists: pt.hsAutoN || 0, error: pt.hsAutoErr || null, tried: t(pt.hsAutoTry) }, worldLoaded: t(pt.world && pt.world.at), withIkaData: Object.values(db()).filter(r => r.ikaMap).length }; });
+        tnt.debug?.probe?.('ika-map: state', () => { const pt = tnt.data.storage.playerTracker || {}, t = (x) => (x ? `${Math.round((Date.now() - x) / 60000)} min ago` : null); return { host: location.hostname, listRead: t(pt.ikaLists && pt.ikaLists.at), listTried: t(pt.ikaListsTry), supported: ikaOn(), players: Object.keys(db()).length, autoDone: t(pt.ikaAutoOk), autoTried: t(pt.ikaAutoTry), autoError: pt.ikaAutoErr || null, highscoreAuto: { lists: pt.hsAutoN || 0, error: pt.hsAutoErr || null, tried: t(pt.hsAutoTry), playersDone: Object.values(db()).filter(r => r.hsScanAt && Date.now() - r.hsScanAt < IKA_DAY).length, log: pt.hsAutoLog || [] }, worldLoaded: t(pt.world && pt.world.at), withIkaData: Object.values(db()).filter(r => r.ikaMap).length }; });
         tnt.debug?.probe?.('highscore: menu link', () => { const a = hsLink(); return a ? a.outerHTML.slice(0, 500) : 'no link found'; });
         tnt.debug?.probe?.('highscore: inputs and forms', () => (/[?&]view=highscore\b/.test(window.location.search) ? { bodyId: document.body.id, windows: [...document.querySelectorAll('[id$="_c"], .mainContentBox')].map(e => e.id || e.className).slice(0, 12), pending: (() => { try { return sessionStorage.getItem('tntHighscoreName'); } catch (e) { return null; } })(), inputs: [...document.querySelectorAll('input[type="text"], form')].slice(0, 12).map(e => e.outerHTML.slice(0, 400)) } : 'not on the highscore page'));
         if (typeof MutationObserver !== 'undefined') {
