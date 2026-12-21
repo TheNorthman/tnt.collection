@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.96 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Fixed: graph with falling values (dev.130)
+- The graph scale now covers negative values (a dashed zero line is drawn); lines that fall below their start are no longer cut off, in all three views.
+
 ### Added: Graphs page (dev.129)
 - A "Graphs" button in the navigation box (and a link in the dashboard graph) opens a big graph page: metric, period (7/14/30/90 days/all), view, Show presets (all, biggest 5, smallest 5, only me, none), axes with values and dates, up to 60 players, click a name to hide or show it.
 

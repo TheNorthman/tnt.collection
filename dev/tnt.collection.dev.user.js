@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.129
+// @version      3.3.0-dev.130
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5871,21 +5871,24 @@ ${line}
     const colorOf = (l) => l.me ? "#222" : lineColor(all.indexOf(l));
     const lines2 = all.filter((l) => !graphHidden.has(l.name));
     const val2 = (l, x) => graphMode === "pct" ? l.pts[0].p > 0 ? (x.p - l.pts[0].p) / l.pts[0].p * 100 : 0 : x.p - l.pts[0].p;
-    const top = (l) => Math.max(1e-9, ...l.pts.map((x) => val2(l, x)));
+    const shape = graphMode === "shape";
+    const peak = (l) => Math.max(1e-9, ...l.pts.map((x) => Math.abs(val2(l, x))));
+    const norm2 = (l, x) => shape ? val2(l, x) / peak(l) : val2(l, x);
     const W = 600, H = full ? 300 : 120;
     let svg = `<div style="color:${COLOR.dim};padding:8px">All lines are hidden. Click a name below to show it.</div>`;
     if (lines2.length) {
-      const shape = graphMode === "shape";
-      const hi2 = shape ? 1 : Math.max(1e-9, ...lines2.map(top));
-      const lo = shape ? 0 : Math.min(0, ...lines2.flatMap((l) => l.pts.map((x) => val2(l, x))));
+      const allV = lines2.flatMap((l) => l.pts.map((x) => norm2(l, x)));
+      const lo = Math.min(0, ...allV);
+      let hi2 = Math.max(0, ...allV);
+      if (hi2 - lo < 1e-9) hi2 = lo + 1;
       const t0 = Math.min(...lines2.map((l) => l.pts[0].t)), t1 = Math.max(...lines2.map((l) => l.pts[l.pts.length - 1].t));
       const X = (t) => 4 + (t - t0) / Math.max(1, t1 - t0) * (W - 8), Y = (v) => H - 6 - (v - lo) / Math.max(1e-9, hi2 - lo) * (H - 14);
       const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => lo + (hi2 - lo) * f);
       const yText = (v) => shape ? `${Math.round(v * 100)}%` : graphMode === "pct" ? `${v.toFixed(v < 10 ? 1 : 0)}%` : fmtShort(v);
       const grid = full ? ticks.map((v) => `<line x1="4" x2="${W - 4}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#e5d9ab" vector-effect="non-scaling-stroke"/>`).join("") : `<line x1="4" x2="${W - 4}" y1="${H - 6}" y2="${H - 6}" stroke="#bbb"/>`;
-      const poly = lines2.map((l) => {
-        const m = shape ? top(l) : 1;
-        return `<polyline fill="none" stroke="${colorOf(l)}" stroke-width="${l.me ? 3 : 2}" ${l.me ? 'stroke-dasharray="6 3" ' : ""}vector-effect="non-scaling-stroke" points="${l.pts.map((x) => `${X(x.t).toFixed(1)},${Y(val2(l, x) / m).toFixed(1)}`).join(" ")}"><title>${esc2(l.me ? "Me" : l.name)}</title></polyline>`;
+      const zero = lo < 0 ? `<line x1="4" x2="${W - 4}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="#8a7a5a" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>` : "";
+      const poly = zero + lines2.map((l) => {
+        return `<polyline fill="none" stroke="${colorOf(l)}" stroke-width="${l.me ? 3 : 2}" ${l.me ? 'stroke-dasharray="6 3" ' : ""}vector-effect="non-scaling-stroke" points="${l.pts.map((x) => `${X(x.t).toFixed(1)},${Y(norm2(l, x)).toFixed(1)}`).join(" ")}"><title>${esc2(l.me ? "Me" : l.name)}</title></polyline>`;
       }).join("");
       const chart = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${H}px;display:block;background:#fbf4dc;border:1px solid #d9c98f">${grid}${poly}</svg>`;
       if (full) {
