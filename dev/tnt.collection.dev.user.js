@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.92
+// @version      3.3.0-dev.93
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5942,13 +5942,57 @@ ${line}
     }
     return false;
   }
+  var hsOpenUntil = 0;
+  var hsScanWanted = false;
+  var hsWaiter = null;
+  var hsLink = () => [...document.querySelectorAll('a[href*="view=highscore"], a[onclick*="highscore"]')].find((a) => !a.closest("#TNTPlayers, #tntOptionsView") && !/option|player|ally/i.test(a.getAttribute("href") || "")) || null;
+  function openHighscoreFor(name) {
+    try {
+      sessionStorage.setItem("tntHighscoreName", name);
+    } catch (err) {
+    }
+    const link = hsLink();
+    if (!link) {
+      tnt.ikariam.do.page.open("highscore");
+      return;
+    }
+    hsOpenUntil = Date.now() + 15e3;
+    hsScanWanted = true;
+    link.click();
+    setTimeout(() => {
+      try {
+        fillHighscore();
+      } catch (e) {
+      }
+    }, 600);
+  }
+  async function scanCategories() {
+    const sel = [...document.querySelectorAll("select")].find((x) => !x.closest("#tntOptionsView, #TNTPlayers") && /Total|score|builder|Donate/i.test(x.textContent) && x.options.length >= 5);
+    if (!sel) return;
+    const start = sel.selectedIndex;
+    for (let i = 0; i < sel.options.length; i++) {
+      if (i === start || !sel.isConnected) continue;
+      sel.selectedIndex = i;
+      await new Promise((res) => {
+        hsWaiter = res;
+        setTimeout(res, 4e3);
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    hsWaiter = null;
+    if (sel.isConnected) {
+      sel.selectedIndex = start;
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
   function fillHighscore() {
     let name = null;
     try {
       name = sessionStorage.getItem("tntHighscoreName");
     } catch (e) {
     }
-    if (!name || !/[?&]view=highscore\b/.test(window.location.search)) return;
+    if (!name || !(/[?&]view=highscore\b/.test(window.location.search) || hsOpenUntil > Date.now())) return;
     let tries = 0;
     const attempt = () => {
       const input = [...document.querySelectorAll('input[type="text"], input:not([type])')].find((i) => !i.closest("#tntOptionsView, #chatWindow, #GF_toolbar") && i.closest("form, .content, .contentBox01h") && i.closest("form, .content, .contentBox01h").querySelector("select"));
@@ -5963,6 +6007,13 @@ ${line}
         const scope = input.closest("form") || input.closest(".content") || input.closest(".contentBox01h");
         const go = scope && (scope.querySelector('input[type="submit"]') || scope.querySelector("input.button, button"));
         if (go) go.click();
+        if (hsScanWanted) {
+          hsScanWanted = false;
+          setTimeout(() => {
+            scanCategories().catch(() => {
+            });
+          }, 2500);
+        }
         return;
       }
       if (++tries < 40) setTimeout(attempt, 300);
@@ -6040,7 +6091,14 @@ ${line}
         }
       };
       ctx.bus.on("ikariam:highscore.seen", (e) => {
-        if (e.source === "ikariam") hsReplySeen = true;
+        if (e.source === "ikariam") {
+          hsReplySeen = true;
+          if (hsWaiter) {
+            const w = hsWaiter;
+            hsWaiter = null;
+            w();
+          }
+        }
         takeHighscore(e.payload);
       });
       document.addEventListener("click", onClick, true);
@@ -6054,6 +6112,10 @@ ${line}
         fillHighscore();
       } catch (e) {
       }
+      tnt.debug?.probe?.("highscore: menu link", () => {
+        const a = hsLink();
+        return a ? a.outerHTML.slice(0, 500) : "no link found";
+      });
       tnt.debug?.probe?.("highscore: inputs and forms", () => /[?&]view=highscore\b/.test(window.location.search) ? { bodyId: document.body.id, windows: [...document.querySelectorAll('[id$="_c"], .mainContentBox')].map((e) => e.id || e.className).slice(0, 12), pending: (() => {
         try {
           return sessionStorage.getItem("tntHighscoreName");
@@ -6201,11 +6263,7 @@ ${line}
     if (goH) {
       e.preventDefault();
       e.stopPropagation();
-      try {
-        sessionStorage.setItem("tntHighscoreName", goH.getAttribute("data-go-highscore"));
-      } catch (err) {
-      }
-      tnt.ikariam.do.page.open("highscore");
+      openHighscoreFor(goH.getAttribute("data-go-highscore"));
       return;
     }
     const chip2 = t.closest(".tntIcState"), setBtn = t.closest(".tntIcSetState");

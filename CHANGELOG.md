@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Intelligence Center: clicking a player opens the Highscore by clicking the game's own menu link (window over the current view, no reload; old page load only as fallback), searches the name and reads every category in turn. Menu link markup unconfirmed: dev report probe "highscore: menu link".
 - ika-map: everything ika-map related (fetch button, ika-map box, World view) is hidden unless ika-map's own list says this server and world are supported; the list is read once when players are followed and refreshed after 7 days (failed tries wait 3 hours).
 - ika-map: the supported servers and worlds are no longer hard-coded only. TNT reads ika-map's own site script (it has no list endpoint), caches the list and refreshes it when stale (24 h) or when the current world is not on it (at most every 3 h, only inside a manual ika-map action). Unsupported servers or worlds get a clear message without any data call.
 - Intelligence Center: a Navigation side box (game side list) with section toggles (Islands, Players, Bad donors) and links to World view and Diplomacy messages; ika-map fetches limited to once per 3 hours (dev.88).

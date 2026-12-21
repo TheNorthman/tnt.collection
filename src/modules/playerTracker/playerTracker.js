@@ -648,12 +648,38 @@ export function openDialog() {
     return false;
 }
 
+// Opening the highscore: first the game's own menu link is clicked (the game then opens the window over the current view, nothing reloads);
+// only when no such link is found the page is loaded the old way. The highscore categories are then read one by one for that player.
+let hsOpenUntil = 0, hsScanWanted = false, hsWaiter = null;
+const hsLink = () => [...document.querySelectorAll('a[href*="view=highscore"], a[onclick*="highscore"]')].find(a => !a.closest('#TNTPlayers, #tntOptionsView') && !/option|player|ally/i.test(a.getAttribute('href') || '')) || null;
+function openHighscoreFor(name) {
+    try { sessionStorage.setItem('tntHighscoreName', name); } catch (err) { /* no storage */ }
+    const link = hsLink();
+    if (!link) { tnt.ikariam.do.page.open('highscore'); return; }
+    hsOpenUntil = Date.now() + 15000; hsScanWanted = true;
+    link.click();
+    setTimeout(() => { try { fillHighscore(); } catch (e) { /* ignore */ } }, 600);
+}
+// every category of the highscore select, one request each (we wait for each reply), then the first one again
+async function scanCategories() {
+    const sel = [...document.querySelectorAll('select')].find(x => !x.closest('#tntOptionsView, #TNTPlayers') && /Total|score|builder|Donate/i.test(x.textContent) && x.options.length >= 5);
+    if (!sel) return;
+    const start = sel.selectedIndex;
+    for (let i = 0; i < sel.options.length; i++) {
+        if (i === start || !sel.isConnected) continue;
+        sel.selectedIndex = i;
+        await new Promise((res) => { hsWaiter = res; setTimeout(res, 4000); sel.dispatchEvent(new Event('change', { bubbles: true })); });
+        await new Promise(r => setTimeout(r, 400));
+    }
+    hsWaiter = null;
+    if (sel.isConnected) { sel.selectedIndex = start; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+}
 // The highscore page was opened from a player name: put the name into its search field (markup not recorded yet: the field is found by shape)
 function fillHighscore() {
     let name = null;
     try { name = sessionStorage.getItem('tntHighscoreName'); } catch (e) { /* no storage */ }
     // the highscore is a window over the map: body id is the map's, so the address says what was asked for
-    if (!name || !/[?&]view=highscore\b/.test(window.location.search)) return;
+    if (!name || !(/[?&]view=highscore\b/.test(window.location.search) || hsOpenUntil > Date.now())) return;
     let tries = 0;
     const attempt = () => {
         // the search form: a text input in the main window next to the score selects and a Submit button
@@ -666,6 +692,7 @@ function fillHighscore() {
             const scope = input.closest('form') || input.closest('.content') || input.closest('.contentBox01h');
             const go = scope && (scope.querySelector('input[type="submit"]') || scope.querySelector('input.button, button'));
             if (go) go.click();
+            if (hsScanWanted) { hsScanWanted = false; setTimeout(() => { scanCategories().catch(() => { /* ignore */ }); }, 2500); }
             return;
         }
         if (++tries < 40) setTimeout(attempt, 300);
@@ -708,12 +735,13 @@ export const playerTrackerModule = {
             try { let n = 0; for (const rec of Object.values(db())) n += observeHighscore(rec, d); if (n) { save(); tnt.core.bus.emit('playerTracker:changed', { events: n }, 'playerTracker'); } }
             catch (err) { tnt.core.debug.warn(`[TNT] playerTracker highscore failed: ${err && err.message}`, 1); }
         };
-        ctx.bus.on('ikariam:highscore.seen', (e) => { if (e.source === 'ikariam') hsReplySeen = true; takeHighscore(e.payload); });
+        ctx.bus.on('ikariam:highscore.seen', (e) => { if (e.source === 'ikariam') { hsReplySeen = true; if (hsWaiter) { const w = hsWaiter; hsWaiter = null; w(); } } takeHighscore(e.payload); });
         document.addEventListener('click', onClick, true);
         document.addEventListener('wheel', onMapWheel, { capture: true, passive: false });
         ['mousedown', 'mousemove', 'mouseup'].forEach(n => document.addEventListener(n, onMapMouse, true));
         document.addEventListener('dragstart', onDrag, true); document.addEventListener('dragover', onDrag, true); document.addEventListener('drop', onDrag, true); document.addEventListener('dragend', onDrag, true);
         try { fillHighscore(); } catch (e) { /* ignore */ }
+        tnt.debug?.probe?.('highscore: menu link', () => { const a = hsLink(); return a ? a.outerHTML.slice(0, 500) : 'no link found'; });
         tnt.debug?.probe?.('highscore: inputs and forms', () => (/[?&]view=highscore\b/.test(window.location.search) ? { bodyId: document.body.id, windows: [...document.querySelectorAll('[id$="_c"], .mainContentBox')].map(e => e.id || e.className).slice(0, 12), pending: (() => { try { return sessionStorage.getItem('tntHighscoreName'); } catch (e) { return null; } })(), inputs: [...document.querySelectorAll('input[type="text"], form')].slice(0, 12).map(e => e.outerHTML.slice(0, 400)) } : 'not on the highscore page'));
         if (typeof MutationObserver !== 'undefined') {
             observer = new MutationObserver(() => { if (timer) return; timer = setTimeout(() => { timer = null; try { decorateStars(); } catch (e) { /* ignore */ } try { scanHighscoreDom(); } catch (e) { /* ignore */ } }, 100); });
@@ -766,7 +794,7 @@ function onClick(e) {
     if (nav.v === 'messages' && onMsgClick(t)) return;
     const goH = t.closest('[data-go-highscore]'), goA = t.closest('[data-go-ally]');
     if (goA) { e.preventDefault(); e.stopPropagation(); tnt.ikariam.do.page.open('allyPage', { allyId: Number(goA.getAttribute('data-go-ally')) }); return; }
-    if (goH) { e.preventDefault(); e.stopPropagation(); try { sessionStorage.setItem('tntHighscoreName', goH.getAttribute('data-go-highscore')); } catch (err) { /* no storage */ } tnt.ikariam.do.page.open('highscore'); return; }
+    if (goH) { e.preventDefault(); e.stopPropagation(); openHighscoreFor(goH.getAttribute('data-go-highscore')); return; }
     const chip = t.closest('.tntIcState'), setBtn = t.closest('.tntIcSetState');
     if (chip || setBtn) {
         e.preventDefault(); e.stopPropagation();
