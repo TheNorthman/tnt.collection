@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.30
+// @version      3.3.0-dev.31
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3651,7 +3651,17 @@
     const rows = cells.map((td) => ({ td, donated: Number(String(td.firstChild?.textContent ?? td.textContent).replace(/\D/g, "")) || 0, own: /\bown\b/.test(td.parentElement.className) }));
     const shares = donationShares(rows);
     rows.forEach((r, i) => {
-      const key = `${r.donated}/${shares[i].toFixed(2)}`;
+      let num7 = r.td.querySelector(".tntDonationNum");
+      if (!num7 && r.td.firstChild?.nodeType === 3) {
+        num7 = document.createElement("span");
+        num7.className = "tntDonationNum";
+        num7.textContent = r.td.firstChild.textContent.trim();
+        r.td.replaceChild(num7, r.td.firstChild);
+        r.td.insertBefore(document.createTextNode(" "), r.td.querySelector("img"));
+      }
+      const img = r.td.querySelector("img");
+      const w = Math.max(num7?.offsetWidth || 0, 40) || 60, gap = img ? (img.offsetWidth || 25) + 4 : 0;
+      const key = `${r.donated}/${shares[i].toFixed(2)}/${w}/${gap}`;
       let box = r.td.querySelector(".tntDonationShare");
       if (box && box.dataset.key === key) return;
       if (!box) {
@@ -3660,7 +3670,7 @@
         r.td.appendChild(box);
       }
       box.dataset.key = key;
-      box.style.cssText = "width:96px;margin:2px 0 0 auto;";
+      box.style.cssText = `width:${w}px;margin:2px ${gap}px 0 auto;`;
       box.title = `${formatShare(shares[i])} of all donations on this island`;
       box.innerHTML = bar({ pct: shares[i], label: formatShare(shares[i]), kind: r.own ? "ok" : "info" });
     });

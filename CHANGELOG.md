@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Added
-- Mine dialog (Sulfur Pit, Sawmill, ...): the "Other players on this island" table shows a bar under each player's Donated number with the player's share of all donations on the island (your own row green, others blue).
+- Mine dialog (Sulfur Pit, Sawmill, ...): the "Other players on this island" table shows a bar under each player's Donated number (as wide as the number, not the resource picture) with the player's share of all donations on the island (your own row green, others blue).
 
 ### Fixed
 - Museum > Distribute cultural goods keeps the game's own look: TNT no longer adds trade good icons in that list; it is still sorted in the game's town order.

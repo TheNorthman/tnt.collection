@@ -12,12 +12,17 @@ export function decorateDonations(root = document) {
     const rows = cells.map(td => ({ td, donated: Number(String(td.firstChild?.textContent ?? td.textContent).replace(/\D/g, '')) || 0, own: /\bown\b/.test(td.parentElement.className) }));
     const shares = donationShares(rows);
     rows.forEach((r, i) => {
-        const key = `${r.donated}/${shares[i].toFixed(2)}`;
+        // the bar spans the number only, not the resource picture after it: the number text gets its own span to measure
+        let num = r.td.querySelector('.tntDonationNum');
+        if (!num && r.td.firstChild?.nodeType === 3) { num = document.createElement('span'); num.className = 'tntDonationNum'; num.textContent = r.td.firstChild.textContent.trim(); r.td.replaceChild(num, r.td.firstChild); r.td.insertBefore(document.createTextNode(' '), r.td.querySelector('img')); }
+        const img = r.td.querySelector('img');
+        const w = Math.max(num?.offsetWidth || 0, 40) || 60, gap = img ? (img.offsetWidth || 25) + 4 : 0;
+        const key = `${r.donated}/${shares[i].toFixed(2)}/${w}/${gap}`;
         let box = r.td.querySelector('.tntDonationShare');
         if (box && box.dataset.key === key) return;
         if (!box) { box = document.createElement('div'); box.className = 'tntDonationShare'; r.td.appendChild(box); }
         box.dataset.key = key;
-        box.style.cssText = 'width:96px;margin:2px 0 0 auto;';
+        box.style.cssText = `width:${w}px;margin:2px ${gap}px 0 auto;`;
         box.title = `${formatShare(shares[i])} of all donations on this island`;
         box.innerHTML = bar({ pct: shares[i], label: formatShare(shares[i]), kind: r.own ? 'ok' : 'info' });
     });
