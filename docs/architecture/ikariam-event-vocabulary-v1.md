@@ -325,3 +325,12 @@ Island data, world map, military units/fleets, research, diplomacy, trade moveme
 13. **Payload vs model, and a recorder.** I propose payload-first with the model as fallback (5.0). Can you capture a few real responses (or allow a debug-only recorder in the next code step) so we can see which `headerData` keys arrive on which action? That decides the per-field `changed` lists.
 14. **Hook timing.** When does the userscript run relative to the first AJAX reply (`@run-at`)? If it can run after it, we must wrap `ikariam.controller.ajaxResponder` and not only `ajax.Responder`.
 15. **Fix the two property-name bugs now?** `wineSpendings` and `scientistsUpkeep` are one-word fixes in the current script, independent of this redesign. I have not changed any code.
+
+## Addendum (2026-12-21): events and commands added after this draft
+| Event | Payload | Source |
+|---|---|---|
+| `ikariam:player.details.seen` | the Info box figures of a selected foreign town: owner, alliance, Score, ScoreBuildings, ScoreResearch, ScoreArmy, ScoreGold, ... (`src/ikariam/cityDetails.js`) | `changeView cityDetails` plus `updateTemplateData` in an island view reply |
+| `ikariam:highscore.seen` | `{ category, label, rows: [{ pos, name, ally, points, pointsRaw }] }` (`src/ikariam/highscoreView.js`, tolerant: real markup not recorded) | a highscore `changeView` reply, or the window on screen |
+| `playerTracker:changed` | `{ events }` (module event, not a game event) | player tracker, when a followed player changed |
+Commands added to `tnt.ikariam.do`: `island.open(islandId)`, `page.open(view, params)` (`highscore`, `allyPage` only), `window.show(id, html)` (window plus side boxes via `changeHTML`), `window.refit()`. Getter used by the tracker: `tnt.ikariam.get.island.current()`.
+
