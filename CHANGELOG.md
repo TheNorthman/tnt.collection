@@ -4,7 +4,7 @@
 - Mine tooltip: towns that worship the same god share the god bonus seen in any of them (dev.64).
 - Mine tooltip: the god bonus (and the total bonus) now follows the live header of every reply (`activeResourceBonuses` / `activeTradegoodBonuses`) instead of the last visit of the mine screen, so a Gods' Shrine upgrade shows at once (dev.63).
 - The new merchantNavy advertising banner is hidden with the other premium banners (dev.55).
-- Intelligence Center (dev.63): island frames, island dashboards, player frames with friend/enemy/neutral state, donor rating. Before: Player tracker (follows every other player on the islands where you have a town automatically; Track button for players elsewhere): star a player in the mine dialog list; the Players tab in TNT Options shows their towns, levels, donations per day and a change log (dev.40), Spy button next to Refresh opens the same list in a dialog (dev.41).
+- Intelligence Center (dev.65): island frames, island dashboards, player frames with friend/enemy/neutral state, donor rating. Before: Player tracker (follows every other player on the islands where you have a town automatically; Track button for players elsewhere): star a player in the mine dialog list; the Players tab in TNT Options shows their towns, levels, donations per day and a change log (dev.40), Spy button next to Refresh opens the same list in a dialog (dev.41).
 
 ### Added
 - Mine dialog (Sulfur Pit, Sawmill, ...): the "Other players on this island" table shows a bar under each player's Donated number (as wide as the number, not the resource picture) with the player's share of all donations on the island (your own row green, others blue).
