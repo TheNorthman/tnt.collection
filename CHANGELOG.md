@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.96 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: graph legend and toggle buttons (dev.125)
+- The graph legend wraps and shows "Me"; the sort and graph view buttons are small toggle chips (the chosen one is filled).
+
 ### Changed: frames can be moved (dev.124)
 - Drag a frame by its title bar to put the dashboard areas in the order you like; the order is remembered with the fold state.
 

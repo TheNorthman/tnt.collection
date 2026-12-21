@@ -146,6 +146,7 @@ const STYLE = `<style>
 .tntIcWide{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
 .tntIcFrame{border:1px solid #D9A55B;border-radius:4px;background:#FBF3D5;padding:5px 7px;cursor:pointer;box-shadow:0 1px 2px #0003;min-width:0}
 .tntIcFrame:hover{background:#FFF8DC;border-color:#B8860B}
+.tntToggle{display:inline-block;font-size:10.5px;line-height:15px;padding:0 7px;margin:0 2px 2px 0;border:1px solid #b8860b;border-radius:9px;background:#F5EBC8;color:#542C0F;cursor:pointer;user-select:none}.tntToggle:hover{background:#EBD99A}.tntToggle.on{background:#b8860b;color:#fff;font-weight:bold}
 .tntIcFrame.tntDragOver,.tntFold.tntDragOver{outline:2px dashed #b8860b}
 .tntIcMine{font-size:11px;white-space:nowrap}
 .tntIcState{display:inline-block;padding:0 5px;border:1px solid;border-radius:8px;font-size:10px;line-height:14px;cursor:pointer;white-space:nowrap}
@@ -279,7 +280,7 @@ function orderedPlayers(recs) {
     return recs.slice().sort((a, b) => (idx(a) - idx(b)) || (donated(b) - donated(a)));
 }
 const SORTS = [['custom', 'Custom'], ['donation', 'Donated'], ['week', 'Last 7 days'], ['rating', 'Donor rating'], ['size', 'Points'], ['levels', 'Levels'], ['towns', 'Towns'], ['activity', 'Latest change'], ['state', 'Friend / enemy'], ['name', 'Name']];
-const sortBar = () => { const cur = (tnt.data.storage.playerTracker || {}).sortMode || 'custom'; return `<div style="margin:2px 0">Sort: ${SORTS.map(([k, l]) => `<input type="button" class="button tntSortBtn" data-sort-mode="${k}" value="${l}" style="${cur === k ? 'outline:2px solid #b8860b' : ''}" />`).join(' ')}</div>`; };
+const sortBar = () => { const cur = (tnt.data.storage.playerTracker || {}).sortMode || 'custom'; return `<div style="margin:2px 0"><span style="font-size:10.5px">Sort:</span> ${SORTS.map(([k, l]) => `<span class="tntToggle${cur === k ? ' on' : ''}" data-sort-mode="${k}">${l}</span>`).join(' ')}</div>`; };
 function playerFrame(rec, own) {
     const towns = townList(rec), rt = donorRating(rec), pts = (rec.scores || []).slice(-1)[0]?.score ?? null;
     const dons = donationList(rec).filter(d => own.has(d.islandId)), him = dons.reduce((a, d) => a + (d.amount || 0), 0);
@@ -327,9 +328,9 @@ function donationGraph(recs) {
         const X = (t) => 4 + (t - t0) / Math.max(1, t1 - t0) * (W - 8), Y = (v) => H - 6 - v / hi * (H - 14);
         svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:120px;display:block;background:#fbf4dc;border:1px solid #d9c98f"><line x1="4" x2="${W - 4}" y1="${H - 6}" y2="${H - 6}" stroke="#bbb"/>${lines.map(l => { const m = graphMode === 'shape' ? top(l) : 1; return `<polyline fill="none" stroke="${colorOf(l)}" stroke-width="${l.me ? 3 : 2}" ${l.me ? 'stroke-dasharray="6 3" ' : ''}vector-effect="non-scaling-stroke" points="${l.pts.map(x => `${X(x.t).toFixed(1)},${Y(val(l, x) / m).toFixed(1)}`).join(' ')}"><title>${esc(l.name)}</title></polyline>`; }).join('')}</svg>`;
     }
-    const modeBtn = (k, label) => `<input type="button" class="button tntGraphMode" data-graph-mode="${k}" value="${label}" style="${graphMode === k ? 'outline:2px solid #b8860b' : ''}" />`;
+    const modeBtn = (k, label) => `<span class="tntToggle${graphMode === k ? ' on' : ''}" data-graph-mode="${k}">${label}</span>`;
     const note = { abs: 'points gained per player', pct: 'growth in % of each player\'s own score', shape: 'each line scaled to its own highest value' }[graphMode];
-    return foldBox('graph', 'Donations, last 30 days', `(ika-map Donate score, ${note}, weakest first)`, `<div style="margin:2px 0">${modeBtn('abs', 'Points')} ${modeBtn('pct', '% growth')} ${modeBtn('shape', 'Shape only')}</div>${svg}<div style="font-size:11px;margin-top:2px">${all.map(l => { const off = graphHidden.has(l.name); return `<a class="tntPtGo" data-graph-hide="${esc(l.name)}" title="Click to ${off ? 'show' : 'hide'} this line" style="margin-right:10px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;${off ? 'opacity:.4;text-decoration:line-through' : ''}"><b style="color:${colorOf(l)}">\u25A0</b> ${l.me ? 'Me (' + esc(l.name) + ')' : esc(l.name)} ${l.gain > 0 ? '+' : ''}${fmt(l.gain)}${l.pct ? ` (${l.pct > 0 ? '+' : ''}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%)` : ''}</a>`; }).join('')}</div>`);
+    return foldBox('graph', 'Donations, last 30 days', `(ika-map Donate score, ${note}, weakest first)`, `<div style="margin:2px 0">${modeBtn('abs', 'Points')} ${modeBtn('pct', '% growth')} ${modeBtn('shape', 'Shape only')}</div>${svg}<div style="font-size:10.5px;margin-top:2px;display:flex;flex-wrap:wrap;gap:1px 10px">${all.map(l => { const off = graphHidden.has(l.name); return `<a class="tntPtGo" data-graph-hide="${esc(l.name)}" title="Click to ${off ? 'show' : 'hide'} this line" style="margin-right:10px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;${off ? 'opacity:.4;text-decoration:line-through' : ''}"><b style="color:${colorOf(l)}">\u25A0</b> ${l.me ? 'Me' : esc(l.name)} ${l.gain > 0 ? '+' : ''}${fmt(l.gain)}${l.pct ? ` (${l.pct > 0 ? '+' : ''}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%)` : ''}</a>`; }).join('')}</div>`);
 }
 function dashboard(recs) {
     const own = ownIslandIds(), islands = ownIslandList(recs);
