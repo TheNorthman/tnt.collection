@@ -76,6 +76,15 @@ tnt.ikariam.install = function () {
             }
         };
         try { document.addEventListener('click', () => armSendDetector(document), true); } catch (e) { /* no document */ }
+        // dev report: what the island view really knows about other players (all keys of two foreign town entries, the Info box of the selected town, a mine table row)
+        tnt.debug?.probe?.('island: raw town entries of other players', () => {
+            const cities = (typeof ikariam !== 'undefined' && ikariam.backgroundView?.screen?.data?.cities) || [];
+            const mine = new Set(Object.keys(tnt.data?.storage?.city || {}).map(Number));
+            const foreign = cities.filter(c => c && Number(c.id) > 0 && !mine.has(Number(c.id)));
+            return { ownIdsKnown: mine.size, total: cities.length, sample: foreign.slice(0, 2), allKeys: [...new Set(cities.flatMap(c => (c ? Object.keys(c) : [])))] };
+        });
+        tnt.debug?.probe?.('island: Info box of the selected town (html)', () => (typeof document !== 'undefined' ? (document.querySelector('#infocontainer')?.innerHTML || 'not on screen: click a foreign town on the island view first').slice(0, 6000) : null));
+        tnt.debug?.probe?.('mine: players table row (html)', () => (typeof document !== 'undefined' ? [...document.querySelectorAll('tr.avatar')].filter(r => !/\bown\b/.test(r.className)).slice(0, 2).map(r => r.outerHTML.slice(0, 3000)) : null));
         tnt.debug?.probe?.('movements: live model keys', () => ({ model: scanKeys(typeof ikariam !== 'undefined' ? ikariam.model : null), background: scanKeys(typeof ikariam !== 'undefined' ? ikariam.backgroundView?.screen?.data : null) }));
         const a = typeof ajax !== 'undefined' && wrapParseResponse(ajax.Responder, onReply, seen);
         const b = typeof ikariam !== 'undefined' && wrapParseResponse(ikariam.controller?.ajaxResponder, onReply, seen);
