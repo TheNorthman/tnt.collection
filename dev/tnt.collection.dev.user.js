@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.101
+// @version      3.3.0-dev.102
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7501,6 +7501,7 @@ ${line}
   }
 
   // src/modules/resourceOverview/tableBuilder.js
+  var capitalMark = (city) => city && city.isCapital ? '<img class="tnt_capital" src="//gf1.geo.gfsrv.net/cdn6c/25dc11c13d58746265b98c96fed611.png" alt="Capital" title="Capital" style="float:right;height:16px;width:auto;margin-left:4px">' : "";
   var RESOURCE_GROUPS = ["cityInfo", "resources", "military", "mines"];
   var GROUP_TH_STYLE = "background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;";
   var groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
@@ -7537,7 +7538,7 @@ ${line}
         const city = cities[cityId];
         if (!city) return;
         const sel = cityId == currentCityId ? ' class="tnt_selected"' : "";
-        html += `<tr data-city-id="${cityId}"${sel}><td class="tnt_city tnt_left" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${tnt.dataCollector.getIcon(city.producedTradegood)} ${tnt.get.city.name(cityId)}</a></td></tr>`;
+        html += `<tr data-city-id="${cityId}"${sel}><td class="tnt_city tnt_left" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood)} ${tnt.get.city.name(cityId)}</a></td></tr>`;
       });
       return html + "</tbody></table>";
     },
@@ -7706,7 +7707,7 @@ ${line}
         html += `<tr data-city-id="${cityId}"${rowClass}>`;
         html += `<td class="tnt_city tnt_left${progressClass} tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="city" data-city-id="${cityId}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;">`;
         html += `<a href="#" class="tnt_city_link" data-city-id="${cityId}">`;
-        html += tnt.dataCollector.getIcon(city.producedTradegood) + " " + tnt.get.city.name(cityId);
+        html += capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood) + " " + tnt.get.city.name(cityId);
         html += "</a></td>";
         const p = {};
         p.cityInfo = seg(() => {
@@ -7919,7 +7920,7 @@ ${line}
         const isCurrentCity = cityId == currentCityId;
         const progressClass = this.getProgressClass(cityId, isCurrentCity, city.hasConstruction, tnt.citySwitcher.isActive && tnt.citySwitcher.visitedCities.includes(cityId));
         html += `<tr data-city-id="${cityId}"${isCurrentCity ? ' class="tnt_selected"' : ""}>`;
-        html += `<td class="tnt_city tnt_left${progressClass}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${tnt.dataCollector.getIcon(city.producedTradegood)} ${tnt.get.city.name(cityId)}</a></td>`;
+        html += `<td class="tnt_city tnt_left${progressClass}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood)} ${tnt.get.city.name(cityId)}</a></td>`;
         const known = city[kind] !== null && city[kind] !== void 0;
         let sum = 0;
         defs.forEach((u) => {
@@ -8010,7 +8011,7 @@ ${line}
         html += `<tr data-city-id="${cityId}"${rowClass}>`;
         html += `<td class="tnt_city tnt_left${progressClass}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;">`;
         html += `<a href="#" class="tnt_city_link" data-city-id="${cityId}">`;
-        html += tnt.dataCollector.getIcon(city.producedTradegood) + " " + tnt.get.city.name(cityId);
+        html += capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood) + " " + tnt.get.city.name(cityId);
         html += "</a></td>";
         mergedColumns.forEach((building) => {
           const buildingArray = city.buildings?.[building.key] || [];
