@@ -110,6 +110,7 @@ tnt.ikariam.install = function () {
             Object.keys(h).filter(k => /bonus|premium|boost|motivat|plus/i.test(k)).forEach(k => { pick[k] = h[k]; });
             return { activeResourceBonuses: h.activeResourceBonuses, activeTradegoodBonuses: h.activeTradegoodBonuses, other: pick };
         });
+        tnt.debug?.probe?.('sidebar boxes (html)', () => (typeof document !== 'undefined' ? [...document.querySelectorAll('.dynamic')].filter(el => !el.closest('#mainview')).slice(0, 3).map(el => ({ parent: el.parentElement && (el.parentElement.id || el.parentElement.className), html: el.outerHTML.slice(0, 1200) })) : null));
         tnt.debug?.probe?.('movements: live model keys', () => ({ model: scanKeys(typeof ikariam !== 'undefined' ? ikariam.model : null), background: scanKeys(typeof ikariam !== 'undefined' ? ikariam.backgroundView?.screen?.data : null) }));
         const a = typeof ajax !== 'undefined' && wrapParseResponse(ajax.Responder, onReply, seen);
         const b = typeof ikariam !== 'undefined' && wrapParseResponse(ikariam.controller?.ajaxResponder, onReply, seen);
