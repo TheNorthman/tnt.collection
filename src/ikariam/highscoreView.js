@@ -30,7 +30,7 @@ export function parseHighscoreHtml(html) {
     }
     const rows = [];
     for (const r of html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
-        const cells = [...r[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(c => strip(c[1]));
+        const cells = [...r[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(c => strip(c[1].replace(/<i\b[^>]*>[\s\S]*?<\/i>/gi, '')));   // a player title is shown in italics in front of the name ("Point Hunter Piraten"): not part of the name
         if (cells.length < 3 || !/^\d[\d,.]*$/.test(cells[0])) continue;
         const rest = cells.slice(1).filter(Boolean);
         if (rest.length < 2) continue;
