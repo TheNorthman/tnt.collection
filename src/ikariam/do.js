@@ -364,6 +364,22 @@ tnt.ikariam.do = {
             return true;
         }
     },
+    island: {
+        // Load an island view by island id (the game's own link form, works from any page; the page reloads). Returns true when started.
+        open(islandId) {
+            const id = Number(islandId);
+            if (!Number.isInteger(id) || id <= 0) { issue('rejected', { command: 'island.open', reason: 'invalid-id' }); return false; }
+            try {
+                const url = new URL(window.location.href);
+                url.search = '';
+                url.searchParams.set('view', 'island');
+                url.searchParams.set('islandId', id);
+                issue('issued', { command: 'island.open', islandId: id });
+                window.location.href = url.toString();
+                return true;
+            } catch (e) { issue('failed', { command: 'island.open', islandId: id }); return false; }
+        }
+    },
     city: {
         // Switch the game to one of the player's cities. Returns true when a switch was started.
         switchTo(cityId) {

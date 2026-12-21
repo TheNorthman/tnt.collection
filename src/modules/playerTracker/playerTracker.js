@@ -63,6 +63,31 @@ function decorateStars(root = document) {
 }
 
 // ---- the Players tab ----
+const GOODS = { 1: 'wine', 2: 'marble', 3: 'crystal', 4: 'sulfur' };
+const goodIcon = (d) => { const f = d.kind === 'wood' ? 'wood' : GOODS[d.good]; return f ? `<img src="/cdn/all/both/resources/icon_${f}.png" alt="" style="height:16px;width:auto;vertical-align:middle;margin-right:4px;" onerror="this.remove()">` : ''; };
+const ago = (t, now = Date.now()) => { const m = Math.max(0, Math.round((now - t) / 60000)); if (m < 60) return `${m}m`; const h = Math.round(m / 60); if (h < 48) return `${h}h`; const d = Math.round(h / 24); if (d < 14) return `${d}d`; return `${Math.round(d / 7)}w`; };
+// own town on an island (stored cities carry islandId): the mine dialog and the island view only open from there
+const ownCityOn = (islandId) => { const c = tnt.data.storage.city || {}; const id = Object.keys(c).find(k => c[k] && c[k].islandId === islandId); return id ? Number(id) : null; };
+const islandLink = (name, d) => d.islandId ? `<a class="tntPtGo" data-go-island="${d.islandId}" title="Open this island">${esc(name)}</a>` : esc(name);
+const mineLink = (d) => { const own = d.islandId ? ownCityOn(d.islandId) : null; const label = `${goodIcon(d)}${esc(mineName(d))}`; return own ? `<a class="tntPtGo" data-go-mine="${own}:${d.kind === 'wood' ? 'wood' : 'luxury'}" title="Open this mine (from your town on the island)">${label}</a>` : `<span title="Needs one of your own towns on this island">${label}</span>`; };
+// a log line with the important parts in colour, the age first
+const COLOR = { up: '#1d7a1d', down: '#b52a2a', info: '#1f5f99', warn: '#b8650b', dim: '#8a7a5a' };
+const hi = (t, c) => `<b style="color:${COLOR[c]}">${t}</b>`;
+function logLine(e) {
+    const age = `<span style="display:inline-block;width:34px;color:${COLOR.dim}" title="${when(e.t)}">${ago(e.t)}</span>`;
+    const isl = e.islandId ? ` <span style="color:${COLOR.dim}">${esc(e.islandName || 'island ' + e.islandId)}</span>` : '';
+    const kind = e.kind === 'wood' ? 'sawmill' : 'luxury mine';
+    let body;
+    switch (e.type) {
+        case 'donation': body = e.baseline || e.from == null ? `${hi(fmt(e.to), 'info')} donated to the ${kind}, first seen${isl}` : `${hi('+' + fmt(e.to - e.from), 'up')} donated to the ${kind} (total ${fmt(e.to)})${isl}`; break;
+        case 'town-new': body = `${e.baseline ? 'Known town' : hi('New town', 'info')} ${hi(esc(e.town), 'info')} level ${hi(fmt(e.level), 'info')}${isl}`; break;
+        case 'town-lost': body = `${hi('Town gone', 'down')} ${hi(esc(e.town), 'down')} (level ${fmt(e.level)})`; break;
+        case 'town-level': body = `${esc(e.town)} level ${fmt(e.from)} ${hi('\u2192 ' + fmt(e.to), (e.to || 0) >= (e.from || 0) ? 'up' : 'down')}`; break;
+        case 'town-state': body = `${esc(e.town)} status ${esc(e.from || 'normal')} ${hi('\u2192 ' + esc(e.to || 'normal'), 'warn')}`; break;
+        default: body = esc(describe(e));
+    }
+    return `<div style="${e.baseline ? 'opacity:.7;' : ''}">${age}${body}</div>`;
+}
 const pct = (n, t) => (t > 0 ? Math.min(100, (n / t) * 100) : 0);
 const pctText = (v) => (v > 0 ? (v < 10 ? v.toFixed(1) : String(Math.round(v))) + '%' : '0%');
 const STYLE = `<style>
@@ -72,10 +97,11 @@ const STYLE = `<style>
 .tntPt .r{text-align:right}
 .tntPt tr.tot td{background:#F5E6B8;font-weight:bold}
 .tntPt h4{margin:8px 0 2px;font-size:12px;color:#542C0F}
+.tntPt a.tntPtGo{cursor:pointer;color:#1f5f99;text-decoration:underline}.tntPt a.tntPtGo:hover{color:#b52a2a}
 .tntPt .legend span{display:inline-block;width:10px;height:10px;border:1px solid #0005;margin:0 3px 0 10px;vertical-align:middle}
 </style>`;
 // him and me as two bars, each as the share of everything donated to that mine on the island
-const shareBars = (d) => d.total == null ? '<span title="Open this mine again to compare">open the mine again</span>' : bar({ pct: pct(d.amount, d.total), label: `him ${pctText(pct(d.amount, d.total))}`, kind: 'info' }) + bar({ pct: pct(d.own, d.total), label: `me ${pctText(pct(d.own, d.total))}`, kind: 'ok' });
+const shareBars = (d) => d.total == null ? '<span title="Open this mine again to compare">open the mine again</span>' : bar({ pct: pct(d.amount, d.total), label: `him ${pctText(pct(d.amount, d.total))}`, right: fmt(d.amount), kind: 'info' }) + bar({ pct: pct(d.own, d.total), label: `me ${pctText(pct(d.own, d.total))}`, right: fmt(d.own), kind: 'ok' });
 function box(rec) {
     const towns = townList(rec);
     const days = donationPerDay(rec).slice(-7).reverse();
@@ -90,15 +116,15 @@ function box(rec) {
           <input type="button" class="button tntPtCopy" value="Copy as text" /> <input type="button" class="button tntPtRemove" value="Stop tracking" /></div>
         ${dons.length ? `<h4>Donations in the ${dons.length} mine${dons.length === 1 ? '' : 's'} seen <span class="legend"><span style="background:#8fb8e0"></span>${esc(rec.name)}<span style="background:#7cc47c"></span>me</span></h4>
           ${bar({ pct: pct(mineTotal, top), label: `${esc(rec.name)}: ${fmt(mineTotal)}${rel}`, kind: 'info' })}${bar({ pct: pct(ownTotal, top), label: `Me (same mines): ${fmt(ownTotal)}`, kind: 'ok' })}
-          <table><colgroup><col style="width:15%"><col style="width:17%"><col style="width:7%"><col style="width:8%"><col style="width:13%"><col style="width:22%"><col style="width:18%"></colgroup>
-          <tr><th>Mine</th><th>Island</th><th class="r">Level</th><th class="r">Workers</th><th class="r">Donated</th><th>Share of island (him / me)</th><th>Seen</th></tr>
-          ${dons.map(d => `<tr><td>${esc(mineName(d))}</td><td>${esc(d.islandName)}${d.x != null ? ` [${d.x}:${d.y}]` : ''}</td><td class="r">${fmt(d.level)}</td><td class="r">${fmt(d.workers)}</td><td class="r">${fmt(d.amount)}</td><td>${shareBars(d)}</td><td>${when(d.seen)}</td></tr>`).join('')}
-          <tr class="tot"><td colspan="4">Total</td><td class="r">${fmt(mineTotal)}</td><td colspan="2">Me: ${fmt(ownTotal)}</td></tr></table>` : ''}
+          <table><colgroup><col style="width:15%"><col style="width:16%"><col style="width:6%"><col style="width:8%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:12%"><col style="width:10%"></colgroup>
+          <tr><th>Mine</th><th>Island</th><th class="r">Level</th><th class="r">Workers</th><th class="r">Him</th><th class="r">Me</th><th class="r">Island total</th><th>Share (him / me)</th><th>Seen</th></tr>
+          ${dons.map(d => `<tr><td>${mineLink(d)}</td><td>${islandLink(d.islandName || 'island ' + d.islandId, d)}${d.x != null ? ` [${d.x}:${d.y}]` : ''}</td><td class="r">${fmt(d.level)}</td><td class="r">${fmt(d.workers)}</td><td class="r">${fmt(d.amount)}</td><td class="r">${d.total == null ? '?' : fmt(d.own)}</td><td class="r">${d.total == null ? '?' : fmt(d.total)}</td><td>${shareBars(d)}</td><td title="${when(d.seen)}">${ago(d.seen)} ago</td></tr>`).join('')}
+          <tr class="tot"><td colspan="4">Total</td><td class="r">${fmt(mineTotal)}</td><td class="r">${fmt(ownTotal)}</td><td class="r">${fmt(dons.reduce((a, d) => a + (d.total || 0), 0))}</td><td colspan="2"></td></tr></table>` : ''}
         <h4>Towns</h4>
-        ${towns.length ? `<table><colgroup><col style="width:25%"><col style="width:10%"><col style="width:30%"><col style="width:15%"><col style="width:20%"></colgroup><tr><th>Town</th><th class="r">Level</th><th>Island</th><th>Status</th><th>Seen</th></tr>${towns.map(t => `<tr><td>${esc(t.name)}</td><td class="r">${fmt(t.level)}</td><td>${esc(t.islandName)}${t.x != null ? ` [${t.x}:${t.y}]` : ''}</td><td>${esc(t.state || 'normal')}</td><td>${when(t.seen)}</td></tr>`).join('')}</table>` : '<div>No town seen yet. Visit the island the player lives on.</div>'}
+        ${towns.length ? `<table><colgroup><col style="width:25%"><col style="width:10%"><col style="width:30%"><col style="width:15%"><col style="width:20%"></colgroup><tr><th>Town</th><th class="r">Level</th><th>Island</th><th>Status</th><th>Seen</th></tr>${towns.map(t => `<tr><td>${esc(t.name)}</td><td class="r">${fmt(t.level)}</td><td>${islandLink(t.islandName || 'island ' + t.islandId, t)}${t.x != null ? ` [${t.x}:${t.y}]` : ''}</td><td>${esc(t.state || 'normal')}</td><td title="${when(t.seen)}">${ago(t.seen)} ago</td></tr>`).join('')}</table>` : '<div>No town seen yet. Visit the island the player lives on.</div>'}
         ${days.length ? `<h4>Donated per day</h4><div>${days.map(d => `${d.day} +${fmt(d.delta)}`).join(', ')}</div>` : ''}
-        <h4>Changes (newest first)</h4>
-        <div style="max-height:260px;overflow:auto;">${log.length ? log.map(e => `<div>${when(e.t)} ${esc(describe(e))}</div>`).join('') : 'Nothing yet.'}</div>
+        <h4>Changes (newest first, age: m minutes, h hours, d days, w weeks)</h4>
+        <div style="max-height:260px;overflow:auto;">${log.length ? log.map(logLine).join('') : 'Nothing yet.'}</div>
       </div></div>`;
 }
 export function panelHtml() {
@@ -140,6 +166,9 @@ function onClick(e) {
     const t = e.target;
     if (!t || !t.closest) return;
     if (t.closest('.tnt_spy_btn')) { e.preventDefault(); openDialog(); return; }
+    const goI = t.closest('[data-go-island]'), goM = t.closest('[data-go-mine]');
+    if (goM) { e.preventDefault(); const [c, k] = goM.getAttribute('data-go-mine').split(':'); tnt.ikariam.do.mine.open(Number(c), k); return; }
+    if (goI) { e.preventDefault(); tnt.ikariam.do.island.open(Number(goI.getAttribute('data-go-island'))); return; }
     const star = t.closest('.tntTrackStar');
     if (star) { e.preventDefault(); e.stopPropagation(); const n = star.dataset.tntPlayer; isTracked(n) ? untrack(n) : track(n); decorateStars(); return; }
     const boxEl = t.closest('[data-tnt-player]');
