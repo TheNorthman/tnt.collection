@@ -336,7 +336,7 @@ function playerDetail(rec) {
     const none = rt.unrated.map(m => {
         const amt = m.d.amount || 0;
         const bar = m.d.workers ? `<span style="color:${COLOR.dim}">not rated yet (open the mine again)</span>`
-            : zoneBar({ pct: amt > 0 ? 100 : 0, zones: [{ to: 100, color: amt > 0 ? KIND_COLOR.great : KIND_COLOR.none }], label: amt > 0 ? 'Gave without workers' : 'No workers 0.00x', right: `${fmt(amt)} of 0` });
+            : zoneBar({ pct: m.d.total > 0 ? Math.min(100, amt / m.d.total * 100) : 0, zones: [{ to: 100, color: amt > 0 ? KIND_COLOR.great : KIND_COLOR.none }], label: `Donated ${fmt(amt)}`, right: `of ${fmt(m.d.total || 0)} on the island` });
         return `<div style="display:flex;gap:6px;align-items:center"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:150px;white-space:nowrap">${esc(m.d.islandName || 'island ' + m.d.islandId)}</span><span style="flex:1">${bar}</span></div>`;
     }).join('');
     return `${crumbs(esc(rec.name))}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>Status and donor rating</h3><div class="content" style="padding:4px 8px;">
