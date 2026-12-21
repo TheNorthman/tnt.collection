@@ -3,6 +3,7 @@ import { parseHighscoreHtml } from '../../ikariam/highscoreView.js';
 import { bar, segBar, zoneBar } from '../../shared/tipFormat.js';
 import { donorRating, islandSummary, mineRating, ratingLabel, nextState } from '../../shared/intel.js';
 import { growthMultiUrl, citiesMultiUrl, parseGrowthMulti, parseCitiesMulti, MULTI_MAX, lookupHost, parseSiteLists, DEFAULT_LISTS, LISTS_URL, infoUrl, donateUrl, worldUrl, parseWorld, parseInfo, parseGrowth, trend } from '../../shared/ikaMap.js';
+import { mergeList, mergeReport, outcomeOf, opponent, sorted as sortedBattles, withPlayer, tally } from '../../shared/battles.js';
 import { removeSaved, formatMessages } from '../../shared/savedMessages.js';
 import { hidePremiumBanners } from '../../shared/premiumBanner.js';
 import { newRecord, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, describe, islandPlayers, observeScores, SCORE_FIELDS, observeHighscore } from '../../shared/playerTrack.js';
@@ -184,7 +185,7 @@ function box(rec) {
       </div></div>`;
 }
 // ---- Intelligence Center: dashboard of island frames and player frames, island dashboard, player detail ----
-let nav = { v: 'dash' };   // { v: 'dash' } | { v: 'messages' } | { v: 'island', id } | { v: 'player', name }
+let nav = { v: 'dash' };   // { v: 'dash' } | { v: 'messages' } | { v: 'island', id } | { v: 'player', name } | { v: 'battles' } | { v: 'battle', key }
 const ownIslandIds = () => new Set(Object.values(tnt.data.storage.city || {}).map(c => c && c.islandId).filter(Boolean));
 const PALETTE = ['#8fb8e0', '#f2c744', '#c79ee0', '#ea9b6b', '#7fd0cf', '#e0a0b8', '#b5c97a', '#a5a5d8'];
 const STATE_STYLE = { '?': { c: '#8a7a5a', bg: '#EFE6CC', t: '?' }, friend: { c: '#1d7a1d', bg: '#DDF0D0', t: 'friend' }, neutral: { c: '#5d6670', bg: '#E4E7EA', t: 'neutral' }, enemy: { c: '#b52a2a', bg: '#F6D6D2', t: 'enemy' } };
@@ -289,6 +290,7 @@ function dashboard(recs) {
       ${showSec('islands') ? `<h4>Islands <span style="font-weight:normal;color:${COLOR.dim}">(click a frame for the island dashboard)</span></h4>
       <div class="tntIcGrid">${islands.map(i => islandFrame(i, recs)).join('') || '<div>No island of yours is known yet.</div>'}</div>` : ''}
       ${showSec('bad') && weakest.length ? `<h4>Weakest donors <span style="font-weight:normal;color:${COLOR.dim}">(his donations against the share his workers ask for; 1.0x = fair)</span></h4><div class="tntIcGrid tntIcWide">${weakest.map(x => `<div class="tntIcFrame" data-go-player="${esc(x.r.name)}" style="padding:3px 6px"><div style="display:flex;justify-content:space-between"><b>${esc(x.r.name)}</b>${stateChip(x.r)}</div>${gauge(x.rt, false)}</div>`).join('')}</div>` : ''}
+      ${dashBattles()}
       ${showSec('players') ? donationGraph(recs) : ''}
       ${showSec('players') ? `<h4>Players <span style="font-weight:normal;color:${COLOR.dim}">(drag to rearrange, click for the details, click the tag to set friend / neutral / enemy)</span></h4>
       <div class="tntIcGrid" id="tntIcPlayers">${orderedPlayers(recs).map(r => playerFrame(r, own)).join('') || '<div>No players yet. Visit your islands and open the mines.</div>'}</div>` : ''}
@@ -610,13 +612,54 @@ function playerDetail(rec) {
       <div>Status: ${stateBtns}</div>
       <h4>Donor rating <span style="font-weight:normal;color:${COLOR.dim}">(donated against the share his workers ask for)</span></h4>${gauge(rt, false)}${why}${none}
       <div style="font-size:10.5px;color:${COLOR.dim}">Each mine's donations are shared out by workers: a player with 20% of the workers is expected to give about 20% of what is donated. The rating is what he gave divided by that, over all mines seen. Below 0.35x is poor, below 0.8x low, up to 1.2x fair, above that generous. Worker numbers are the ones shown when we last saw the mine.</div>
-    </div></div>${ikaBox(rec)}${box(rec)}`;
+    </div></div>${battleBoxFor(withPlayer(bstore(), rec.name, ownTownNames()), 'Battles with this player')}${ikaBox(rec)}${box(rec)}`;
 }
+
+
+// ---- Battles: combat reports stored from the Military window (list and report pages are read when the game shows them) ----
+const bstore = () => { const r = (tnt.data.storage.battles ||= { battles: {} }); r.battles ||= {}; return r; };
+const ownTownNames = () => Object.values(tnt.data.storage.city || {}).map(c => c && c.name).filter(Boolean);
+const OUT_STYLE = { won: ['Won', '#1d7a1d'], lost: ['Lost', '#b52a2a'], draw: ['Draw', '#5d6670'], missing: ['Missing', '#b52a2a'], '?': ['?', '#8a7a5a'] };
+const outChip = (b) => { const o = OUT_STYLE[outcomeOf(b, ownTownNames())]; return `<b style="color:${o[1]}">${o[0]}</b>`; };
+const playerLinkName = (name) => (name && db()[key(name)] ? `<a class="tntPtGo" data-go-player="${esc(name)}" style="color:#542C0F;font-weight:bold">${esc(name)}</a>` : esc(name || '?'));
+const battleRow = (b) => `<tr class="tntBtRow" data-go-battle="${esc(b.key)}" style="cursor:pointer"><td title="${when(b.at)}">${esc(b.date || '')}</td><td>${esc(b.kind || b.listType || '')}</td><td>${esc(b.town)}${b.x != null ? ` [${b.x}:${b.y}]` : ''}</td><td>${playerLinkName(opponent(b, ownTownNames()))}</td><td class="r">${b.rounds || ''}</td><td>${outChip(b)}</td></tr>`;
+const battleTable = (list) => `<table><colgroup><col style="width:20%"><col style="width:9%"><col style="width:23%"><col style="width:24%"><col style="width:8%"><col style="width:16%"></colgroup><tr><th>Date</th><th>Type</th><th>Town</th><th>Against</th><th class="r">Rounds</th><th>Result</th></tr>${list.map(battleRow).join('')}</table>`;
+const tallyText = (t) => `<b style="color:#1d7a1d">Won ${t.won}</b> &nbsp; <b style="color:#b52a2a">Lost ${t.lost}</b> &nbsp; <b style="color:#5d6670">Draw ${t.draw}</b> &nbsp; <b style="color:#b52a2a">Missing ${t.missing}</b>${t['?'] ? ` &nbsp; <span style="color:${COLOR.dim}">${t['?']} not yet read in detail</span>` : ''}`;
+let battleFilter = 'all';
+function battlesView() {
+    const all = sortedBattles(bstore()), own = ownTownNames();
+    const list = battleFilter === 'all' ? all : all.filter(b => outcomeOf(b, own) === battleFilter);
+    const chips = ['all', 'won', 'lost', 'draw', 'missing'].map(f => `<input type="button" class="button tntBtFilter" data-bt-filter="${f}" value="${f === 'all' ? 'All' : OUT_STYLE[f][0]}" style="${battleFilter === f ? 'outline:2px solid #b8860b' : ''}" />`).join(' ');
+    return `${crumbs('Battles')}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>Battles</h3><div class="content" style="padding:4px 8px;">
+      <div>${tallyText(tally(all, own))}</div><div style="margin:4px 0">${chips}</div>
+      ${list.length ? `<div style="max-height:420px;overflow:auto">${battleTable(list)}</div>` : '<div>No battle stored yet. Open the Military window (Combat reports tab) and the list is stored. Open a report to store its details.</div>'}
+      <div style="font-size:10.5px;color:${COLOR.dim};margin-top:4px">Stored when the game shows the Combat reports list or a report: no extra requests. The game keeps only a limited number of reports, TNT keeps ours.</div>
+    </div></div>`;
+}
+function battleDetail(k) {
+    const b = bstore().battles[k], own = ownTownNames();
+    if (!b) return battlesView();
+    const sd = (s) => (s ? `${playerLinkName(s.name)}${s.tag ? ` [${esc(s.tag)}]` : ''}${s.town ? ` from ${esc(s.town)}` : ''}` : '?');
+    const out = (b.outcome || []).map(o => `<tr><td>Round ${o.round}</td><td>${esc(o.name)}</td><td>${o.units.map(fmt).join(' / ')}</td><td>${o.lost.length ? '-' + o.lost.map(fmt).join(' / -') : ''}</td></tr>`).join('');
+    return `${crumbs('<a class="tntPtGo" data-go-battles="1" style="color:#542C0F">Battles</a>', esc(b.title || `Battle at ${b.town}`))}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>${esc(b.title || 'Battle at ' + b.town)}</h3><div class="content" style="padding:4px 8px;">
+      <div>${outChip(b)} &nbsp; ${esc(b.date)} ${b.rounds ? `&middot; ${b.rounds} round${b.rounds === 1 ? '' : 's'}` : ''} ${b.kind ? `&middot; ${esc(b.kind)} battle` : ''} &middot; ${esc(b.town)}${b.x != null ? ` [${b.x}:${b.y}]` : ''}</div>
+      ${b.missing ? '<div style="color:#b52a2a;margin-top:4px">Your troops have been reported missing. The game gives no detail.</div>' : ''}
+      ${b.attacker || b.defender ? `<div style="margin-top:4px">Attacker: ${sd(b.attacker)}<br>Defender: ${sd(b.defender)}</div>` : ''}
+      ${b.winners || b.losers ? `<div style="margin-top:4px"><b style="color:#1d7a1d">Winners:</b> ${esc(b.winners)} &nbsp; <b style="color:#b52a2a">Losers:</b> ${esc(b.losers)}</div>` : ''}
+      ${(b.result || []).length ? `<div style="margin-top:4px;color:${COLOR.dim}">${b.result.map(esc).join('<br>')}</div>` : ''}
+      ${out ? `<h4>Outcome per round <span style="font-weight:normal;color:${COLOR.dim}">(units / lost per type, in the order of the report's icons)</span></h4><table><tr><th>Round</th><th>Side</th><th>Units</th><th>Lost</th></tr>${out}</table>` : ''}
+      ${!b.detailSeen && !b.missing ? `<div style="margin-top:4px;color:${COLOR.dim}">Only the list row is stored. Open this report in the Military window to store its details.</div>` : ''}
+    </div></div>`;
+}
+const battleBoxFor = (list, title) => (list.length ? `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>${title}</h3><div class="content" style="padding:4px 8px;"><div>${tallyText(tally(list, ownTownNames()))}</div><div style="max-height:200px;overflow:auto">${battleTable(list.slice(0, 20))}</div></div></div>` : '');
+const dashBattles = () => { const all = sortedBattles(bstore()); return all.length ? `<h4>Latest battles <span style="font-weight:normal;color:${COLOR.dim}">(click a row for the report, <a class="tntPtGo" data-go-battles="1" style="color:#542C0F">all battles</a>)</span></h4><div>${tallyText(tally(all, ownTownNames()))}</div>${battleTable(all.slice(0, 5))}` : ''; };
 
 export function panelHtml() {
     const recs = Object.values(db());
     if (nav.v === 'map' && ikaOn()) return `${STYLE}${mapView()}`;
     if (nav.v === 'messages') return `${STYLE}${messagesView()}`;
+    if (nav.v === 'battles') return `${STYLE}${battlesView()}`;
+    if (nav.v === 'battle') return `${STYLE}${battleDetail(nav.key)}`;
     if (nav.v === 'island') return `${STYLE}${islandDashboard(recs, nav.id)}`;
     if (nav.v === 'player') { const rec = db()[key(nav.name)]; if (rec) return `${STYLE}<div class="tntPlayers" style="width:100%">${playerDetail(rec)}</div>`; nav = { v: 'dash' }; }
     return `${STYLE}${dashboard(recs)}`;
@@ -641,7 +684,7 @@ function navInner() {
       <div style="color:#542C0F;margin:2px 0 3px">Show on the dashboard</div>
       ${chk('islands', 'Islands')}${chk('players', 'Players')}${chk('bad', 'Bad donors')}
       <hr style="border:0;border-top:1px solid #d9c98f;margin:6px 0">
-      ${ikaOn() ? btn('data-go-map="1"', 'World view') : ''}${btn('data-go-messages="1"', `Diplomacy messages (${savedMsgs().length})`)}${btn('data-copy-all="1"', 'Copy all as text')}`;
+      ${ikaOn() ? btn('data-go-map="1"', 'World view') : ''}${btn('data-go-battles="1"', `Battles (${Object.keys(bstore().battles).length})`)}${btn('data-go-messages="1"', `Diplomacy messages (${savedMsgs().length})`)}${btn('data-copy-all="1"', 'Copy all as text')}`;
 }
 const sideInner = () => { const w = (tnt.data.storage.playerTracker || {}).world; return `${STYLE}<div class="tntPt" style="font-size:11px;text-align:left;white-space:normal">${sideKind() === 'map' ? (mapSel != null ? mapIsland(mapSel, w, mapOwn(), db()) : mapLegend(w, mapOwn(), db())) : navInner()}</div>`; };
 const sideHtml = () => (sideWanted() ? `<div class="dynamic" id="tntMapSide" data-kind="${sideKind()}"><h3 class="header">${sideKind() === 'map' ? 'World map' : 'Navigation'}</h3><div class="content">${sideInner()}</div><div class="footer"></div></div>` : '');
@@ -830,6 +873,16 @@ export const playerTrackerModule = {
             try { let n = 0; for (const rec of Object.values(db())) n += observeHighscore(rec, d); if (n) { save(); tnt.core.bus.emit('playerTracker:changed', { events: n }, 'playerTracker'); } }
             catch (err) { tnt.core.debug.warn(`[TNT] playerTracker highscore failed: ${err && err.message}`, 1); }
         };
+        ctx.bus.on('ikariam:battle.seen', (e) => {   // Military window: list rows and report pages are stored as the game shows them
+            try {
+                const bt = e.payload, st = bstore();
+                let n = 0;
+                if (bt.report) n += mergeReport(st, bt.report) ? 1 : 0;
+                if (bt.list && bt.list.length) n += mergeList(st, bt.list);
+                save();
+                if (document.querySelector('#TNTPlayers .tntPane') && (nav.v === 'battles' || nav.v === 'battle' || nav.v === 'dash' || nav.v === 'player')) rerender();
+            } catch (err) { tnt.core.debug.warn(`[TNT] battles failed: ${err && err.message}`, 1); }
+        });
         ctx.bus.on('ikariam:highscore.seen', (e) => { if (e.source === 'ikariam') { hsReplySeen = true; if (hsWaiter) { const w = hsWaiter; hsWaiter = null; w(); } } takeHighscore(e.payload); });
         document.addEventListener('click', onClick, true);
         document.addEventListener('wheel', onMapWheel, { capture: true, passive: false });
@@ -886,6 +939,11 @@ function onClick(e) {
     if (zoomBtn) { e.preventDefault(); const sv = document.querySelector('.tntMapSvg'); if (sv) { const f = Number(zoomBtn.getAttribute('data-zoom')); if (f) mapZoomAt(sv, f); else mapSetView(sv, -4, -4, MAP_FULL); } return; }
     const mapBtn = t.closest('.tntMapLoad');
     if (mapBtn) { e.preventDefault(); if (!mapBusy) loadWorldMap(); return; }
+    if (t.closest('[data-go-battles]')) { nav = { v: 'battles' }; if (!rerender()) openDialog(); return; }
+    const goB = t.closest('[data-go-battle]');
+    if (goB && !t.closest('[data-go-player]')) { nav = { v: 'battle', key: goB.getAttribute('data-go-battle') }; if (!rerender()) openDialog(); return; }
+    const bf = t.closest('[data-bt-filter]');
+    if (bf) { battleFilter = bf.getAttribute('data-bt-filter'); rerender(); return; }
     if (t.closest('[data-go-messages]')) { nav = { v: 'messages' }; if (!rerender()) openDialog(); return; }
     if (nav.v === 'messages' && onMsgClick(t)) return;
     const goH = t.closest('[data-go-highscore]'), goA = t.closest('[data-go-ally]');

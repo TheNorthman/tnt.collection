@@ -4,6 +4,7 @@
 // inside try/catch and can never change what the game does. Nothing consumes the events yet except the debug log.
 import { parseCityDetails } from './cityDetails.js';
 import { parseHighscore } from './highscoreView.js';
+import { parseBattleReply } from './battleView.js';
 import { tnt } from '../core/tnt.js';
 import { createObserver } from './observer.js';
 import { probeReply, scanKeys } from './movementProbe.js';
@@ -78,6 +79,9 @@ tnt.ikariam.install = function () {
                 if (det) tnt.core.bus.emit('ikariam:player.details.seen', det, 'ikariam');
                 const hs = parseHighscore(arr);
                 if (hs) tnt.core.bus.emit('ikariam:highscore.seen', hs, 'ikariam');
+                const bt = parseBattleReply(arr);   // Military window: combat reports list, one report, "reported missing"
+                if (bt) tnt.core.bus.emit('ikariam:battle.seen', bt, 'ikariam');
+                if (tnt.debug?.report && Array.isArray(arr)) { const m = arr.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /military|combat|battle/i.test(String(t[1][0]))); if (m) tnt.debug.report(`battles: reply html (${m[1][0]})`, String(m[1][1]).replace(/\s+/g, ' ').slice(0, 15000)); }
                 if (tnt.debug?.report && Array.isArray(arr)) { const h = arr.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /highscore/i.test(String(t[1][0]))); if (h) tnt.debug.report('highscore: reply html', String(h[1][1]).replace(/\s+/g, ' ').slice(0, 15000)); }
             } catch { /* never break the game */ }
             if (tnt.debug?.probe) {   // dev builds only: the shape of the last replies (what a click on a town in the island view loads)
