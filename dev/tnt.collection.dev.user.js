@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.132
+// @version      3.3.0-dev.133
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5863,7 +5863,7 @@ ${line}
     const all = recs.filter((r) => !r.self).map((r) => {
       const pts = seriesOf(r, mk2).map(([t, p]) => ({ t, p })).filter((x) => x.t >= from);
       return pts.length >= 2 ? { name: r.name, pts, gain: pts[pts.length - 1].p - pts[0].p, pct: pts[0].p > 0 ? (pts[pts.length - 1].p - pts[0].p) / pts[0].p * 100 : 0 } : null;
-    }).filter(Boolean).sort((a, b) => a.gain - b.gain).slice(0, full ? 60 : 8);
+    }).filter(Boolean).sort((a, b) => a.gain - b.gain).slice(0, 60);
     const chip2 = (attr2, k, label, on) => `<span class="tntToggle${on ? " on" : ""}" ${attr2}="${k}">${label}</span>`;
     const metricBar = `<div style="margin:2px 0">${METRICS.map(([k, l]) => chip2("data-graph-metric", k, l, mk2 === k)).join("")}</div>`;
     const rangeBar = full ? `<div style="margin:2px 0"><span style="font-size:10.5px">Period:</span> ${RANGES.map(([d, l]) => chip2("data-graph-range", d, l, days === d)).join("")}</div>` : "";
@@ -5910,7 +5910,8 @@ ${line}
     const modeBtn = (k, label) => chip2("data-graph-mode", k, label, graphMode === k);
     const presets = full ? `<div style="margin:2px 0"><span style="font-size:10.5px">Show:</span> ${chip2("data-graph-sel", "all", "All", false)}${chip2("data-graph-sel", "top5", "Biggest 5", false)}${chip2("data-graph-sel", "small5", "Smallest 5", false)}${chip2("data-graph-sel", "me", "Only me", false)}${chip2("data-graph-sel", "none", "None", false)}</div>` : "";
     const note = { abs: "points gained per player", pct: "growth in % of each player's own score", shape: "each line scaled to its own highest value" }[graphMode];
-    const legend = `<div style="font-size:10.5px;margin-top:2px;display:flex;flex-wrap:wrap;gap:1px 10px">${all.map((l) => {
+    const shown = full ? all : all.slice(-12);
+    const legend = `<div style="font-size:10.5px;margin-top:2px;display:flex;flex-wrap:wrap;gap:1px 10px">${shown.length < all.length ? `<span style="color:${COLOR.dim}">${all.length - shown.length} smaller not listed, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">see all</a></span>` : ""}${shown.map((l) => {
       const off = graphHidden.has(l.name);
       return `<a class="tntPtGo" data-graph-hide="${esc2(l.name)}" title="Click to ${off ? "show" : "hide"} this line" style="white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;${off ? "opacity:.4;text-decoration:line-through" : ""}"><b style="color:${colorOf(l)}">\u25A0</b> ${l.me ? "Me" : esc2(l.name)} ${l.gain > 0 ? "+" : ""}${fmt2(l.gain)}${l.pct ? ` (${l.pct > 0 ? "+" : ""}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%)` : ""}</a>`;
     }).join("")}</div>`;
