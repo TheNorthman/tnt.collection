@@ -2,7 +2,6 @@
 // Player cell, the column is renamed Share and holds a bar with the player's share of all donations of the island (own row green, others blue).
 // The game redraws the dialog when it opens or is reloaded, so a MutationObserver repeats the (idempotent) pass. Presentation DOM only, no game globals.
 import { tnt } from '../../core/tnt.js';
-import { bar } from '../../shared/tipFormat.js';
 import { donationShares, formatShare } from '../../shared/donationShare.js';
 
 let observer = null;
@@ -18,16 +17,25 @@ export function decorateDonations(root = document) {
         if (!act) return;
         const nameTd = (tr.querySelector('.avatarName') || {}).closest ? tr.querySelector('.avatarName').closest('td') : null;
         const msg = act.querySelector('a');
-        if (msg && nameTd && nameTd !== act) { msg.classList.add('tntMsgMoved'); msg.style.cssText += ';display:inline-block;vertical-align:middle;margin-right:5px;'; nameTd.insertBefore(msg, nameTd.firstChild); }
+        if (nameTd && nameTd !== act && !nameTd.querySelector('.tntMsgSlot')) {
+            // a fixed slot for the message icon (empty on our own row) and one for the flag, so all names start at the same place
+            const slot = document.createElement('span'); slot.className = 'tntMsgSlot'; slot.style.cssText = 'display:inline-block;width:24px;vertical-align:middle;text-align:center;';
+            if (msg) { msg.classList.add('tntMsgMoved'); msg.style.cssText += ';display:inline-block;vertical-align:middle;'; slot.appendChild(msg); }
+            nameTd.insertBefore(slot, nameTd.firstChild);
+            const flag = [...nameTd.querySelectorAll('img')].find(im => !im.closest('.tntMsgSlot'));
+            if (!flag) { const sp = document.createElement('span'); sp.style.cssText = 'display:inline-block;width:22px;'; slot.after(sp); }
+        }
         const old = r.td.querySelector('.tntDonationShare'); if (old) old.remove();   // an older version drew the bar under the number
         const key = `${r.donated}/${shares[i].toFixed(2)}`;
         let box = act.querySelector('.tntDonationShare');
         if (box && box.dataset.key === key) return;
         if (!box) { box = document.createElement('div'); box.className = 'tntDonationShare'; act.appendChild(box); }
         box.dataset.key = key;
-        box.style.cssText = 'width:88%;margin:2px auto 0;';
+        // a small bar that fits the narrow column: the fill is the share, the figure sits on top
+        const pc = Math.max(0, Math.min(100, shares[i])), col = r.own ? '#7cc47c' : '#8fb8e0';
+        box.style.cssText = `width:100%;box-sizing:border-box;height:15px;line-height:13px;margin:2px 0 0;border:1px solid #8B6B3D;border-radius:2px;font-size:10px;text-align:center;color:#2b1d0e;overflow:hidden;white-space:nowrap;background:linear-gradient(90deg,${col} ${pc}%,#f3ead0 ${pc}%);`;
         box.title = `${formatShare(shares[i])} of all donations on this island`;
-        box.innerHTML = bar({ pct: shares[i], label: formatShare(shares[i]), kind: r.own ? 'ok' : 'info' });
+        box.textContent = formatShare(shares[i]);
     });
     // the column header says Share instead of Actions
     [...new Set(rows.map(r => r.td.closest('table')).filter(Boolean))].forEach(table => {

@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.96 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Fixed: mine table share column (dev.136)
+- The share bar fits the narrow column (own small bar), and every name starts at the same place: the message icon has a fixed slot, rows without icon or flag get a blank one.
+
 ### Changed: mine table Actions column (dev.135)
 - The message icon moves in front of the flag in the Player cell; the Actions column is renamed Share and holds the share bar (the bar no longer sits under the Donated number). Column guess: the last cell of the first row of a player; report has "mine: players table header".
 
