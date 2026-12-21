@@ -34,3 +34,15 @@ test('stores and rates battles', () => {
   assert.equal(outcomeOf(sorted(st)[1], ['Somewhere']), '?');
   assert.equal(withPlayer(st, 'Star Fleet', ['København']).length, 1);
 });
+test('real list markup (militaryAdvisorCombatList, 2026-12-21)', () => {
+  const row = (cls, id, type, date, rounds, town, owner) => `<tr class="${cls}" style="cursor:pointer;"><td><input type="checkbox" name="combatId[${id}]" value="1"/></td><td onclick="ajaxHandlerCall('?view=militaryAdvisorReportView&amp;combatId=${id}&amp;activeTab=combatReports');return false;" class="left"> <img title="${type}" src="//x/a.png"> </td><td class="date"> ${date} </td><td class="right">${rounds}</td><td class="left"> <a class="${cls}" href="?view=island&amp;cityId=26471"> ${town} </a> </td><td class="left"> <a class="${cls}" href="?view=avatarProfile&amp;avatarId=102807"> ${owner} </a> </td><td class="subject"> <a class="watchBattle" href="?view=militaryAdvisorReportView&amp;combatId=${id}&amp;activeTab=combatReports"> </a> </td></tr>`;
+  const html = `<table class="table01 dotted" id="combatList"><thead><tr><th colspan="2">Type</th><th>Last round</th></tr></thead><tbody>${row('red', 214799, 'Sea battle', '21.12.2026 7:46:11', 1, 'Andoria [32:6]', 'Star Fleet')}${row('green', 214783, 'Sea battle', '21.12.2026 6:52:11', 2, 'Pacifica [31:5]', 'Star Fleet')}</tbody></table>`;
+  const l = parseCombatList(html);
+  assert.equal(l.length, 2); assert.equal(l[0].id, '214799'); assert.equal(l[0].color, 'red'); assert.equal(l[0].type, 'Sea battle'); assert.equal(l[0].town, 'Andoria'); assert.equal(l[1].rounds, 2);
+  const st = { battles: {} };
+  mergeList(st, l); mergeReport(st, parseCombatReport(rep));
+  assert.equal(Object.keys(st.battles).length, 2);   // report merged into the list row of the same date and town
+  assert.equal(st.battles.id214783.attacker.name, 'TheNorthman'); assert.equal(st.battles.id214783.kind, 'sea');
+  assert.equal(outcomeOf(st.battles.id214799, []), 'lost'); assert.equal(outcomeOf(st.battles.id214783, ['København']), 'won');
+  mergeList(st, l); assert.equal(Object.keys(st.battles).length, 2);   // second read adds nothing
+});

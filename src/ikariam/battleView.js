@@ -27,7 +27,7 @@ export function parseCombatList(html) {
         const m = /^(.*?)\s*\[\s*(\d+)\s*:\s*(\d+)\s*\]/.exec(town);
         const owner = cells.slice(ti >= 0 ? ti + 1 : di + 1).find(c => c && !/^\d+$/.test(c)) || '';
         const icon = (/<img\b[^>]*\b(?:title|alt)="([^"]*)"/i.exec(r[2]) || [])[1] || '';
-        rows.push({ date, at, rounds, town: m ? m[1].trim() : town, x: m ? +m[2] : null, y: m ? +m[3] : null, owner: splitName(owner), type: icon, mine: /\b(?:own|green|self)\b/i.test(r[1]), id: (/combatId=(\d+)/.exec(r[0]) || [])[1] || '' });
+        rows.push({ date, at, rounds, town: m ? m[1].trim() : town, x: m ? +m[2] : null, y: m ? +m[3] : null, owner: splitName(owner), type: icon, color: (/\b(green|red)\b/i.exec(r[1]) || [])[1]?.toLowerCase() || '', id: (/combatId=(\d+)/.exec(r[0]) || [])[1] || '' });
     }
     return rows;
 }

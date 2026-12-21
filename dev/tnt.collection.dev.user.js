@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.107
+// @version      3.3.0-dev.108
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2358,7 +2358,7 @@
       const m = /^(.*?)\s*\[\s*(\d+)\s*:\s*(\d+)\s*\]/.exec(town);
       const owner = cells.slice(ti >= 0 ? ti + 1 : di + 1).find((c) => c && !/^\d+$/.test(c)) || "";
       const icon2 = (/<img\b[^>]*\b(?:title|alt)="([^"]*)"/i.exec(r[2]) || [])[1] || "";
-      rows.push({ date, at, rounds, town: m ? m[1].trim() : town, x: m ? +m[2] : null, y: m ? +m[3] : null, owner: splitName(owner), type: icon2, mine: /\b(?:own|green|self)\b/i.test(r[1]), id: (/combatId=(\d+)/.exec(r[0]) || [])[1] || "" });
+      rows.push({ date, at, rounds, town: m ? m[1].trim() : town, x: m ? +m[2] : null, y: m ? +m[3] : null, owner: splitName(owner), type: icon2, color: (/\b(green|red)\b/i.exec(r[1]) || [])[1]?.toLowerCase() || "", id: (/combatId=(\d+)/.exec(r[0]) || [])[1] || "" });
     }
     return rows;
   }
@@ -5057,18 +5057,21 @@ ${line}
   // src/shared/battles.js
   var norm = (s) => String(s ?? "").trim().toLowerCase();
   var battleKey = (b) => `${b.at ?? b.date}|${norm(b.town)}`;
+  var findByWhen = (store2, r) => Object.values(store2.battles).find((b) => b.at === r.at && norm(b.town) === norm(r.town));
   function mergeList(store2, rows, now = Date.now()) {
     let added = 0;
     for (const r of rows) {
-      const k = battleKey(r), old = store2.battles[k];
-      const rec = { ...old || { key: k, firstSeen: now }, key: k, at: r.at, date: r.date, town: r.town || old?.town || "", x: r.x ?? old?.x ?? null, y: r.y ?? old?.y ?? null, rounds: r.rounds ?? old?.rounds ?? 0, owner: r.owner?.name ? r.owner : old?.owner, listType: r.type || old?.listType || "", id: r.id || old?.id || "", listSeen: now };
-      if (!old) added++;
-      store2.battles[k] = rec;
+      const k = battleKey(r), old = store2.battles[k] || findByWhen(store2, r);
+      const id = r.id || "", k2 = id ? `id${id}` : k, old2 = store2.battles[k2] || old;
+      const rec = { ...old2 || { key: k2, firstSeen: now }, key: k2, color: r.color || old2?.color || "", at: r.at, date: r.date, town: r.town || old?.town || "", x: r.x ?? old?.x ?? null, y: r.y ?? old?.y ?? null, rounds: r.rounds ?? old?.rounds ?? 0, owner: r.owner?.name ? r.owner : old?.owner, listType: r.type || old2?.listType || "", kind: old2?.kind || (/sea/i.test(r.type) ? "sea" : /ground|land/i.test(r.type) ? "land" : ""), id: id || old2?.id || "", listSeen: now };
+      if (!old2) added++;
+      if (old && old.key !== k2) delete store2.battles[old.key];
+      store2.battles[k2] = rec;
     }
     return added;
   }
   function mergeReport(store2, rep, now = Date.now()) {
-    const k = battleKey(rep), old = store2.battles[k];
+    const old = findByWhen(store2, rep) || store2.battles[battleKey(rep)], k = old ? old.key : battleKey(rep);
     store2.battles[k] = { ...old || { key: k, firstSeen: now }, key: k, at: rep.at, date: rep.date, town: rep.town || old?.town || "", kind: rep.kind || old?.kind || "", title: rep.title, missing: rep.missing, attacker: rep.attacker || old?.attacker || null, defender: rep.defender || old?.defender || null, winners: rep.winners || old?.winners || "", losers: rep.losers || old?.losers || "", result: rep.result?.length ? rep.result : old?.result || [], rounds: rep.rounds || old?.rounds || 0, outcome: rep.outcome?.length ? rep.outcome : old?.outcome || [], detailSeen: now };
     return !old;
   }
@@ -5080,13 +5083,13 @@ ${line}
   }
   function outcomeOf(b, ownTowns = []) {
     if (b.missing) return "missing";
-    const me = mySide(b, ownTowns);
-    if (!b.winners && !b.losers) return "?";
-    if (!me) return "?";
+    const me = mySide(b, ownTowns), byColor = b.color === "green" ? "won" : b.color === "red" ? "lost" : "?";
+    if (!b.winners && !b.losers) return byColor;
+    if (!me) return byColor;
     const name = norm((me === "attacker" ? b.attacker : b.defender)?.name);
     if (b.winners && norm(b.winners) === name) return "won";
     if (b.losers && norm(b.losers) === name) return "lost";
-    return "?";
+    return byColor;
   }
   var opponent = (b, ownTowns = []) => {
     const me = mySide(b, ownTowns);
