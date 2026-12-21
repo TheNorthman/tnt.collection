@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.125
+// @version      3.3.0-dev.126
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5644,7 +5644,7 @@ ${line}
       <h3 data-tnt-fold="player-${esc2(rec.name)}">${esc2(rec.name)}</h3>
       <div class="content" style="padding:4px 8px;">
         <div>Tracked since ${when(rec.since)}. Towns known: ${towns.length}.${rec.allyTag ? ` Alliance: ${allyLink(rec)}.` : ""} ${nameLink(rec.name)} in the highscore.
-          <input type="button" class="button tntPtCopy" value="Copy as text" /> <input type="button" class="button tntPtRemove" value="Stop tracking" /></div>
+          </div>
         ${dons.length ? `<h4>Donations in the ${dons.length} mine${dons.length === 1 ? "" : "s"} seen <span class="legend"><span style="background:#8fb8e0"></span>${esc2(rec.name)}<span style="background:#7cc47c"></span>me</span></h4>
           ${bar({ pct: pct2(mineTotal, top), label: `${esc2(rec.name)}: ${fmt2(mineTotal)}${rel}`, kind: "info" })}${bar({ pct: pct2(ownTotal, top), label: `Me (same mines): ${fmt2(ownTotal)}`, kind: "ok" })}
           <table><colgroup><col style="width:15%"><col style="width:16%"><col style="width:6%"><col style="width:8%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:12%"><col style="width:10%"></colgroup>
@@ -6551,6 +6551,54 @@ ${line}
     rec.log.slice().reverse().forEach((e) => L.push(`  ${padL(ago(e.t, now), 4)}  ${when(e.t)}  ${describe(e)}`));
     return L.join("\n");
   }
+  function domText(root) {
+    const out = [];
+    let line = "";
+    const flush = () => {
+      const l = line.replace(/[ \t\u00a0]+/g, " ").trim();
+      if (l) out.push(l);
+      line = "";
+    };
+    const walk = (n) => {
+      if (n.nodeType === 3) {
+        line += n.nodeValue;
+        return;
+      }
+      if (n.nodeType !== 1) return;
+      const tag = n.tagName.toLowerCase();
+      if (["script", "style", "svg", "input", "select", "textarea", "img"].includes(tag) || n.classList.contains("button") || n.classList.contains("tntToggle")) return;
+      if (tag === "tr") {
+        flush();
+        const cells = [...n.children].map((c) => c.textContent.replace(/\s+/g, " ").trim());
+        const t = cells.join(" | ").replace(/^[ |]+$/, "");
+        if (t) out.push(t);
+        return;
+      }
+      const head = /^h[1-6]$/.test(tag);
+      const block = head || ["div", "p", "ul", "ol", "li", "table", "section", "br"].includes(tag);
+      if (head) {
+        flush();
+        out.push("");
+      } else if (block) flush();
+      [...n.childNodes].forEach(walk);
+      if (block) flush();
+    };
+    walk(root);
+    return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  }
+  function copyTextForView(now = Date.now()) {
+    if (nav.v === "dash") return overviewText(now);
+    if (nav.v === "player") {
+      const rec = db()[key(nav.name)];
+      if (rec) return asText(rec, now);
+    }
+    const first = typeof document !== "undefined" && document.querySelector(".tntPt");
+    const root = first && first.parentElement;
+    const name = { map: "World view", messages: "Diplomacy messages", battles: "Battles", battle: "Battle", island: "Island dashboard" }[nav.v] || nav.v;
+    return `TNT ${name}, ${when(now)}
+
+${root ? domText(root) : "(nothing on screen)"}`;
+  }
   function overviewText(now = Date.now()) {
     const recs = Object.values(db()), L = [];
     const city = tnt.data.storage.city || {}, own = ownIslandIds();
@@ -7137,7 +7185,7 @@ ${line}
     const allBtn = t.closest(".tntPtCopyAll, [data-copy-all]");
     if (allBtn) {
       e.preventDefault();
-      if (navigator.clipboard) navigator.clipboard.writeText(overviewText()).then(() => {
+      if (navigator.clipboard) navigator.clipboard.writeText(copyTextForView()).then(() => {
         allBtn.value = "Copied";
         allBtn.textContent = "Copied";
       }, () => {
