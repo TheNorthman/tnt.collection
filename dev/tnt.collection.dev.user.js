@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.75
+// @version      3.3.0-dev.76
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4829,6 +4829,27 @@ ${line}
     }
     return { last: last.p, d7: gain(7), d30: gain(30), flatDays: Math.round((last.t - flatFrom) / DAY), days: Math.round((last.t - points[0].t) / DAY) };
   }
+  var worldUrl = (ctx) => `https://api.ika-map.com/v2/world/coords/?server=${ctx.server}&world=${ctx.world}`;
+  function parseWorld(json, names) {
+    const data = json && json.ok !== false ? json.data : null;
+    if (!data || typeof data !== "object") return null;
+    const occupied = [], towns = [];
+    for (const [k, isl] of Object.entries(data)) {
+      const m = /^(\d+):(\d+)$/.exec(k);
+      if (!m || !isl || !Array.isArray(isl.d) || !isl.d.length) continue;
+      const x = Number(m[1]), y = Number(m[2]);
+      occupied.push(x * 100 + y);
+      const seen = /* @__PURE__ */ new Set();
+      for (const t of isl.d) {
+        const pn = String(t.pN || "").toLowerCase();
+        const id = `${pn}|${t.cN}|${t.l}`;
+        if (!names.has(pn) || seen.has(id)) continue;
+        seen.add(id);
+        towns.push({ pn, x, y, cn: String(t.cN || ""), l: num7(t.l), a: String(t.a || "") });
+      }
+    }
+    return { occupied, towns };
+  }
 
   // src/shared/playerTrack.js
   var LOG_MAX = 300;
@@ -5337,7 +5358,7 @@ ${line}
     return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>Intelligence Center</h3><div class="content" style="padding:4px 8px;">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div>${islands.length} island${islands.length === 1 ? "" : "s"} of yours, ${islands.length * 2} mines, ${seenMines} seen. All donations seen <b>${fmt2(allTotal)}</b>, yours <b style="color:${COLOR.up}">${fmt2(myTotal)}</b> (${pctText(pct2(myTotal, allTotal))}). ${recs.length} players followed.</div>
         <input type="button" class="button tntPtCopyAll" value="Copy all as text" /></div>
-      <div class="tntIcGrid" style="margin-top:4px"><div class="tntIcFrame" data-go-messages="1" style="padding:4px 8px"><b>Diplomacy messages</b> <span style="color:${COLOR.dim}">${savedMsgs().length} saved from the Diplomatic Advisor (Save to TNT). Click to read, copy or delete.</span></div></div>
+      <div class="tntIcGrid" style="margin-top:4px"><div class="tntIcFrame" data-go-map="1" style="padding:4px 8px"><b>World map</b> <span style="color:${COLOR.dim}">your towns and the followed players' towns on the world, drawn from ika-map data.</span></div><div class="tntIcFrame" data-go-messages="1" style="padding:4px 8px"><b>Diplomacy messages</b> <span style="color:${COLOR.dim}">${savedMsgs().length} saved from the Diplomatic Advisor (Save to TNT). Click to read, copy or delete.</span></div></div>
       <h4>Islands <span style="font-weight:normal;color:${COLOR.dim}">(click a frame for the island dashboard)</span></h4>
       <div class="tntIcGrid">${islands.map((i) => islandFrame(i, recs)).join("") || "<div>No island of yours is known yet.</div>"}</div>
       ${weakest.length ? `<h4>Weakest donors <span style="font-weight:normal;color:${COLOR.dim}">(his donations against the share his workers ask for; 1.0x = fair)</span></h4><div class="tntIcGrid tntIcWide">${weakest.map((x) => `<div class="tntIcFrame" data-go-player="${esc2(x.r.name)}" style="padding:3px 6px"><div style="display:flex;justify-content:space-between"><b>${esc2(x.r.name)}</b>${stateChip(x.r)}</div>${gauge(x.rt, false)}</div>`).join("")}</div>` : ""}
@@ -5504,6 +5525,58 @@ ${line}
       <div>${btn} <span style="color:${COLOR.dim};font-size:10.5px">Asks api.ika-map.com about this player when pressed. Nothing is sent automatically.</span></div>${ikaMsg ? `<div style="color:#c0392b">${esc2(ikaMsg)}</div>` : ""}${body}
     </div></div>`;
   }
+  var mapBusy = false;
+  var mapMsg = "";
+  async function loadWorldMap() {
+    var _a;
+    const ctx = ikaCtx();
+    if (!ctx) {
+      mapMsg = "This game server is not known to ika-map.";
+      rerender();
+      return;
+    }
+    mapBusy = true;
+    mapMsg = "";
+    rerender();
+    try {
+      const names = new Set(Object.values(db()).map((r) => r.name.toLowerCase()));
+      const w = parseWorld(await ikaGet(worldUrl(ctx)), names);
+      if (!w) mapMsg = "ika-map returned no world data.";
+      else {
+        const root = (_a = tnt.data.storage).playerTracker || (_a.playerTracker = { players: {} });
+        root.world = { at: Date.now(), occupied: w.occupied, towns: w.towns };
+        save();
+      }
+    } catch (e) {
+      mapMsg = `ika-map failed: ${e && e.message}`;
+    }
+    mapBusy = false;
+    rerender();
+  }
+  function mapView() {
+    const root = tnt.data.storage.playerTracker || {}, w = root.world, recs = db();
+    const own = [];
+    Object.values(tnt.data.storage.city || {}).forEach((c) => {
+      const m = c && /(\d+)\s*:\s*(\d+)/.exec(String(c.cityIslandCoords || ""));
+      if (m) own.push({ x: +m[1], y: +m[2], name: c.name || "" });
+    });
+    const C2 = 7;
+    let svg = "";
+    if (w) {
+      const occ = w.occupied.map((n) => `<rect x="${Math.floor(n / 100) * C2}" y="${n % 100 * C2}" width="${C2 - 1}" height="${C2 - 1}" fill="#bcd9f2"/>`).join("");
+      const col = (r) => r ? STATE_STYLE[stateOf(r)].c : "#888";
+      const dots = w.towns.map((t) => {
+        const r = recs[key(t.pn)];
+        return `<rect x="${t.x * C2 - 1}" y="${t.y * C2 - 1}" width="${C2 + 1}" height="${C2 + 1}" fill="${col(r)}" stroke="#000" stroke-width=".6"><title>${esc2(r ? r.name : t.pn)}: ${esc2(t.cn)} L${t.l ?? "?"} [${t.x}:${t.y}]${t.a ? " " + esc2(t.a) : ""}</title></rect>`;
+      }).join("");
+      const mine = own.map((o) => `<circle cx="${o.x * C2 + C2 / 2}" cy="${o.y * C2 + C2 / 2}" r="${C2}" fill="none" stroke="#1b8f1b" stroke-width="1.6"><title>Your town ${esc2(o.name)} [${o.x}:${o.y}]</title></circle>`).join("");
+      svg = `<svg viewBox="-4 -4 ${100 * C2 + 8} ${100 * C2 + 8}" style="width:100%;max-width:720px;background:#f3ead0;border:1px solid #d9c98f;display:block;margin:4px auto">${occ}${mine}${dots}</svg>
+          <div style="font-size:10.5px;color:${COLOR.dim}">Blue squares: islands with players. Green rings: your towns. Squares: followed players' towns, coloured by status (${["?", "friend", "neutral", "enemy"].map((k) => `<b style="color:${STATE_STYLE[k].c}">${STATE_STYLE[k].t}</b>`).join(" ")}). Loaded ${ago(w.at)} ago, ${w.towns.length} towns of ${Object.keys(recs).length} followed players. Hover a square for details.</div>`;
+    }
+    return `${crumbs("World map")}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>World map (from ika-map)</h3><div class="content" style="padding:4px 8px;">
+      <div><input type="button" class="button tntMapLoad" value="${mapBusy ? "Loading..." : w ? "Reload world data" : "Load world data"}" /> <span style="color:${COLOR.dim};font-size:10.5px">Asks api.ika-map.com once for the whole world (about 2 MB) when pressed. Nothing is sent automatically.</span></div>
+      ${mapMsg ? `<div style="color:#c0392b">${esc2(mapMsg)}</div>` : ""}${svg}</div></div>`;
+  }
   function playerDetail(rec) {
     const rt = donorRating(rec), st = stateOf(rec);
     const stateBtns = ["?", "friend", "neutral", "enemy"].map((k) => `<input type="button" class="button tntIcSetState" data-set-state="${k}" data-state-name="${esc2(rec.name)}" value="${STATE_STYLE[k].t}" style="${st === k ? `outline:2px solid ${STATE_STYLE[k].c}` : ""}" />`).join(" ");
@@ -5524,6 +5597,7 @@ ${line}
   }
   function panelHtml() {
     const recs = Object.values(db());
+    if (nav.v === "map") return `${STYLE}${mapView()}`;
     if (nav.v === "messages") return `${STYLE}${messagesView()}`;
     if (nav.v === "island") return `${STYLE}${islandDashboard(recs, nav.id)}`;
     if (nav.v === "player") {
@@ -5818,6 +5892,17 @@ ${line}
       e.preventDefault();
       nav = { v: "dash" };
       openDialog();
+      return;
+    }
+    if (t.closest("[data-go-map]")) {
+      nav = { v: "map" };
+      if (!rerender()) openDialog();
+      return;
+    }
+    const mapBtn = t.closest(".tntMapLoad");
+    if (mapBtn) {
+      e.preventDefault();
+      if (!mapBusy) loadWorldMap();
       return;
     }
     if (t.closest("[data-go-messages]")) {

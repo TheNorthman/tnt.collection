@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Intelligence Center: "World map" frame draws the world (islands with players, your towns, followed players' towns coloured friend/neutral/enemy) from ika-map world data, loaded by button only.
+
 - Intelligence Center: player detail has an "ika-map" box (button only, never automatic): towns with levels and mine levels, alliance history and the Donate score history with 7/30 day gains, read from api.ika-map.com (third party). New userscript header `@connect api.ika-map.com`.
 
 - Intelligence Center: saved Diplomatic Advisor messages (Save to TNT) can be read, ticked, copied as text and deleted from a new "Diplomacy messages" frame on the dashboard (dev.66).

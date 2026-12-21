@@ -26,3 +26,12 @@ test('parseGrowth and trend', () => {
   assert.equal(trend([]), null);
   assert.equal(trend(pts.slice(2)).d30, null);
 });
+import { parseWorld } from '../../src/shared/ikaMap.js';
+test('parseWorld keeps occupied islands and the wanted players towns once', () => {
+  const j = { ok: true, data: { '31:5': { c: '31:5', d: [{ pN: 'star fleet', cN: 'Pacifica', l: 26, a: 'AuLux' }, { pN: 'star fleet', cN: 'Pacifica', l: 26, a: 'AuLux' }, { pN: 'other', cN: 'X', l: 5, a: '' }] }, '1:1': { c: '1:1', d: [] } } };
+  const w = parseWorld(j, new Set(['star fleet']));
+  assert.deepEqual(w.occupied, [3105]);
+  assert.equal(w.towns.length, 1);
+  assert.deepEqual(w.towns[0], { pn: 'star fleet', x: 31, y: 5, cn: 'Pacifica', l: 26, a: 'AuLux' });
+  assert.equal(parseWorld({ ok: false }, new Set()), null);
+});
