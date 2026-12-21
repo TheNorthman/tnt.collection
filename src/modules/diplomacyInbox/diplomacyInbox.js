@@ -2,7 +2,7 @@ import { tnt } from '../../core/tnt.js';
 import { addSaved, removeSaved, savedKeys, normalizeMessage } from '../../shared/savedMessages.js';
 // diplomacyInbox: "Save to TNT" in the Diplomatic Advisor inbox.
 //  - a button after the bulk "Delete" under the list saves the ticked messages (those not saved yet) into TNT's own storage (tnt.data.storage.savedMessages)
-//  - a first column in the inbox table marks the saved messages
+//  - a star in front of the checkbox (first column) marks the saved messages
 //  - a second button "TNT saved (n)" opens a list of the saved messages (read, copy, delete)
 // The inbox markup has not been recorded yet, so everything is found by shape (rows with a checkbox, header row with "Sender"), never by class names.
 // The dev report probe "diplomacy inbox markup" records the real markup. Messages come from other players: only text is stored and shown (textContent).
@@ -29,25 +29,24 @@ function inbox() {
 const bodyRowOf = (row) => { const n = row.nextElementSibling; return n && !n.querySelector('input[type="checkbox"]') && txt(n).length > 0 ? n : null; };
 
 function readRow(ib, row) {
-    const c = [...row.children].filter(x => !x.classList.contains('tntSavedCell')), b = bodyRowOf(row), cell = (k) => txt(c[ib.idx[k]]);
+    const c = [...row.children], b = bodyRowOf(row), cell = (k) => txt(c[ib.idx[k]]);
     return { sender: cell('sender'), subject: cell('subject'), town: cell('town'), date: cell('date'), body: b ? b.innerText || b.textContent : '' };
 }
+// The saved marker is a star in front of the checkbox in the game's first column (Action): an extra table column upset the game's column widths.
 function markColumn(ib) {
     const keys = savedKeys(saved());
-    if (ib.header && !ib.header.querySelector('.tntSavedHead')) {
-        const h = document.createElement(ib.header.children[0] ? ib.header.children[0].tagName.toLowerCase() : 'th');
-        h.className = 'tntSavedHead'; h.textContent = 'TNT'; h.title = 'Saved to TNT'; h.style.cssText = 'width:1%;white-space:nowrap;padding-left:2px;padding-right:2px;font-size:10px;';
-        const cg = ib.table.querySelector('colgroup'); if (cg && !cg.querySelector('.tntSavedCol')) { const c = document.createElement('col'); c.className = 'tntSavedCol'; c.style.width = '1%'; cg.insertBefore(c, cg.firstChild); }
-        ib.header.insertBefore(h, ib.header.firstChild);
-    }
     ib.entries.forEach(row => {
-        let cell = row.querySelector(':scope > .tntSavedCell');
-        if (!cell) { cell = document.createElement('td'); cell.className = 'tntSavedCell'; cell.style.cssText = 'text-align:center;width:1%;white-space:nowrap;padding-left:2px;padding-right:2px;'; row.insertBefore(cell, row.firstChild); }
-        const m = normalizeMessage(readRow(ib, row));
-        const on = keys.has(m.key), want = on ? '\u2605' : '';
-        if (cell.textContent !== want) { cell.textContent = want; cell.title = on ? 'Saved to TNT' : ''; cell.style.color = '#b8860b'; }
-        const b = bodyRowOf(row);
-        if (b && !b.dataset.tntSpan) { b.dataset.tntSpan = '1'; const td = b.children[0]; if (td && b.children.length === 1) td.setAttribute('colspan', String((parseInt(td.getAttribute('colspan'), 10) || 1) + 1)); }
+        const first = row.children[0];
+        if (!first) return;
+        let star = first.querySelector(':scope > .tntSavedStar');
+        if (!star) {
+            star = document.createElement('span');
+            star.className = 'tntSavedStar';
+            star.style.cssText = 'display:inline-block;width:12px;margin-right:2px;color:#b8860b;text-align:center;';
+            first.insertBefore(star, first.firstChild);
+        }
+        const on = keys.has(normalizeMessage(readRow(ib, row)).key), want = on ? '\u2605' : '';
+        if (star.textContent !== want) { star.textContent = want; star.title = on ? 'Saved to TNT' : ''; }
     });
 }
 
@@ -72,7 +71,7 @@ function makeButton(from, label, onClick) {
     if (b.tagName === 'INPUT') b.type = 'button';
     b.classList.add('tntSaveBtn');
     setLabel(b, label);
-    b.style.marginRight = "4px";
+    b.style.marginLeft = '8px';
     b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); onClick(b); });
     return b;
 }
