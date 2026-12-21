@@ -53,3 +53,9 @@ test('donations per mine kept with island and good', () => {
   observeMine(r, { kind: 'tradegood', level: 3, players: [{ name: 'Leech', donated: 99 }] }, { id: 1, name: 'A', x: 1, y: 2, tradegoodType: 3 }, T);
   assert.deepEqual(donationList(r).map(mineName), ['Crystal mine', 'Saw Mill']);
 });
+test('own donation and island total are kept for comparison', () => {
+  const r = newRecord('Leech', T);
+  observeMine(r, { kind: 'wood', players: [{ name: 'Me', donated: 30, own: true }, { name: 'Leech', donated: 10 }, { name: 'X', donated: 60 }] }, { id: 1 }, T);
+  const d = Object.values(r.donations)[0];
+  assert.equal(d.own, 30); assert.equal(d.total, 100);
+});
