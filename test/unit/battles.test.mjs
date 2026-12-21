@@ -69,3 +69,8 @@ test('detailed round page is a detail, not a battle', () => {
   assert.equal(mergeDetail(st, rep.detail), true); assert.equal(st.battles.id214783.detail[2].morale, 80);
   assert.equal(cleanup(st), 1); assert.equal(Object.keys(st.battles).length, 1);
 });
+test('a table row with only a date (round navigation) is not a battle', () => {
+  assert.equal(parseCombatList('<table><tr><td>Sea battle near Pacifica Round 2 / 2 (21.12.2026 6:52:11)</td></tr></table>').length, 0);
+  const st = { battles: { x: { key: 'x', listSeen: 1, town: '' }, y: { key: 'y', town: 'Pacifica' } } };
+  assert.equal(cleanup(st), 1);
+});

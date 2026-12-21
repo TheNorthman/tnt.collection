@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.111
+// @version      3.3.0-dev.112
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2348,6 +2348,7 @@
       if (di < 0) continue;
       const date = DATE.exec(cells[di])[0], at = parseGameDate(date);
       const ti = cells.findIndex((c) => /\[\s*\d+\s*:\s*\d+\s*\]/.test(c));
+      if (ti < 0) continue;
       const rounds = cells.slice(di + 1).map((c) => /^\d+$/.test(c) ? Number(c) : null).find((n) => n != null) ?? null;
       const town = ti >= 0 ? cells[ti] : "";
       const m = /^(.*?)\s*\[\s*(\d+)\s*:\s*(\d+)\s*\]/.exec(town);
@@ -5138,7 +5139,7 @@ ${line}
   }
   function cleanup(store2) {
     let n = 0;
-    for (const [k, b] of Object.entries(store2.battles)) if (!b.town && !b.listSeen) {
+    for (const [k, b] of Object.entries(store2.battles)) if (!b.town) {
       delete store2.battles[k];
       n++;
     }

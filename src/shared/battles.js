@@ -51,5 +51,5 @@ export function mergeDetail(store, d) {
     b.rounds = Math.max(b.rounds || 0, d.rounds || 0);
     return true;
 }
-// records without a town and never seen in the list are junk of an older build (a detail page read as a report)
-export function cleanup(store) { let n = 0; for (const [k, b] of Object.entries(store.battles)) if (!b.town && !b.listSeen) { delete store.battles[k]; n++; } return n; }
+// records without a town are junk of an older build (a detail page read as a report or as a list row)
+export function cleanup(store) { let n = 0; for (const [k, b] of Object.entries(store.battles)) if (!b.town) { delete store.battles[k]; n++; } return n; }

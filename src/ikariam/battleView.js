@@ -21,6 +21,7 @@ export function parseCombatList(html) {
         if (di < 0) continue;
         const date = DATE.exec(cells[di])[0], at = parseGameDate(date);
         const ti = cells.findIndex(c => /\[\s*\d+\s*:\s*\d+\s*\]/.test(c));
+        if (ti < 0) continue;   // a row without a town [x:y] is not a combat report row
         const rounds = cells.slice(di + 1).map(c => /^\d+$/.test(c) ? Number(c) : null).find(n => n != null) ?? null;
         const town = ti >= 0 ? cells[ti] : '';
         const m = /^(.*?)\s*\[\s*(\d+)\s*:\s*(\d+)\s*\]/.exec(town);
