@@ -656,7 +656,10 @@ function openHighscoreFor(name) {
     try { sessionStorage.setItem('tntHighscoreName', name); } catch (err) { /* no storage */ }
     const link = hsLink();
     if (!link) { tnt.ikariam.do.page.open('highscore'); return; }
-    hsOpenUntil = Date.now() + 15000; hsScanWanted = true; hsBackTo = name;
+    // the game's highscore changes once an hour: the category scan for a player is not repeated within an hour (the window still opens and searches)
+    const rec = db()[key(name)], fresh = rec && rec.hsScanAt && Date.now() - rec.hsScanAt < 3600 * 1000;
+    hsOpenUntil = Date.now() + 15000; hsScanWanted = !fresh; hsBackTo = fresh ? null : name;
+    if (!fresh && rec) { rec.hsScanAt = Date.now(); save(); }
     link.click();
     setTimeout(() => { try { fillHighscore(); } catch (e) { /* ignore */ } }, 600);
 }
