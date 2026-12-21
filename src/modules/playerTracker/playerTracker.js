@@ -373,6 +373,9 @@ function ikaBox(rec) {
 
 // World map (own drawing from the ika-map world list): occupied islands, our towns and the followed players' towns by status. Loaded by button (about 2 MB).
 let mapBusy = false, mapMsg = '';
+const MAP_FULL = 100 * 7 + 8;
+let mapVb = { x: -4, y: -4, w: MAP_FULL };   // visible part of the map (svg viewBox), kept between redraws
+const mapVbText = () => `${mapVb.x} ${mapVb.y} ${mapVb.w} ${mapVb.w}`;
 async function loadWorldMap() {
     const ctx = ikaCtx();
     if (!ctx) { mapMsg = 'This game server is not known to ika-map.'; rerender(); return; }
@@ -385,6 +388,52 @@ async function loadWorldMap() {
     } catch (e) { mapMsg = `ika-map failed: ${e && e.message}`; }
     mapBusy = false; rerender();
 }
+// zoom and pan the world map by changing the svg viewBox (no redraw)
+function mapSetView(svg, nx, ny, nw) {
+    nw = Math.max(40, Math.min(MAP_FULL, nw));
+    nx = Math.max(-4, Math.min(-4 + MAP_FULL - nw, nx)); ny = Math.max(-4, Math.min(-4 + MAP_FULL - nw, ny));
+    mapVb = { x: nx, y: ny, w: nw };
+    svg.setAttribute('viewBox', mapVbText());
+}
+function mapZoomAt(svg, factor, fx = 0.5, fy = 0.5) {
+    const nw = Math.max(40, Math.min(MAP_FULL, mapVb.w / factor));
+    mapSetView(svg, mapVb.x + (mapVb.w - nw) * fx, mapVb.y + (mapVb.w - nw) * fy, nw);
+}
+let mapDrag = null;
+function onMapWheel(e) {
+    const svg = e.target && e.target.closest && e.target.closest('.tntMapSvg');
+    if (!svg) return;
+    e.preventDefault();
+    const r = svg.getBoundingClientRect();
+    mapZoomAt(svg, e.deltaY < 0 ? 1.25 : 0.8, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+}
+function onMapMouse(e) {
+    if (e.type === 'mousedown') {
+        const svg = e.target && e.target.closest && e.target.closest('.tntMapSvg');
+        if (!svg || e.button !== 0) return;
+        e.preventDefault();
+        mapDrag = { svg, x: e.clientX, y: e.clientY, vb: { ...mapVb } };
+    } else if (e.type === 'mousemove' && mapDrag) {
+        const r = mapDrag.svg.getBoundingClientRect(), k = mapDrag.vb.w / r.width;
+        mapSetView(mapDrag.svg, mapDrag.vb.x - (e.clientX - mapDrag.x) * k, mapDrag.vb.y - (e.clientY - mapDrag.y) * k, mapDrag.vb.w);
+    } else if (e.type === 'mouseup') mapDrag = null;
+}
+
+function mapLegend(w, own, recs) {
+    const sw = (css, text, extra = '') => `<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px;white-space:nowrap"><span style="display:inline-block;width:11px;height:11px;box-sizing:border-box;${css}"></span>${text}${extra}</span>`;
+    const byState = {};
+    w.towns.forEach(t => { const r = recs[key(t.pn)], st = r ? stateOf(r) : '?'; byState[st] = (byState[st] || 0) + 1; });
+    const keys = ['friend', 'neutral', 'enemy', '?'];
+    const rows = Object.values(recs).map(r => ({ r, n: w.towns.filter(t => t.pn === r.name.toLowerCase()).length })).filter(x => x.n).sort((a, b) => b.n - a.n);
+    return `<div style="margin-top:6px;padding:6px 8px;border:1px solid #d9c98f;background:#fff9;font-size:11px">
+      <div style="font-weight:bold;margin-bottom:3px">Legend</div>
+      <div>${sw('background:#bcd9f2', 'Island with players')}${sw('border:2px solid #1b8f1b;border-radius:50%', `Your towns (${own.length})`)}</div>
+      <div style="margin-top:3px">Followed players' towns: ${keys.map(k => sw(`background:${STATE_STYLE[k].c};border:1px solid #000`, STATE_STYLE[k].t === '?' ? 'status not set' : STATE_STYLE[k].t, ` <span style="color:${COLOR.dim}">${byState[k] || 0}</span>`)).join('')}</div>
+      ${rows.length ? `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:2px 14px">${rows.map(({ r, n }) => sw(`background:${STATE_STYLE[stateOf(r)].c};border:1px solid #000`, `<a class="tntPtGo" data-go-player="${esc(r.name)}">${esc(r.name)}</a>${r.allyTag ? ` <span style="color:${COLOR.dim}">[${esc(r.allyTag)}]</span>` : ''}`, ` <span style="color:${COLOR.dim}">${n} town${n === 1 ? '' : 's'}</span>`)).join('')}</div>` : ''}
+      <div style="margin-top:3px;color:${COLOR.dim}">Loaded ${ago(w.at)} ago from ika-map (it may lag the game). Hover a square for player, town, level and alliance. Set a player's status in the player view to change the colour.</div>
+    </div>`;
+}
+
 function mapView() {
     const root = tnt.data.storage.playerTracker || {}, w = root.world, recs = db();
     const own = [];
@@ -393,11 +442,12 @@ function mapView() {
     let svg = '';
     if (w) {
         const occ = w.occupied.map(n => `<rect x="${Math.floor(n / 100) * C}" y="${(n % 100) * C}" width="${C - 1}" height="${C - 1}" fill="#bcd9f2"/>`).join('');
+        const axis = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map(n => `<text x="${n * C}" y="-1" font-size="6" fill="#8a7a5a" text-anchor="middle">${n}</text><text x="-1" y="${n * C + 2}" font-size="6" fill="#8a7a5a" text-anchor="end">${n}</text>`).join('');
         const col = (r) => (r ? STATE_STYLE[stateOf(r)].c : '#888');
         const dots = w.towns.map(t => { const r = recs[key(t.pn)]; return `<rect x="${t.x * C - 1}" y="${t.y * C - 1}" width="${C + 1}" height="${C + 1}" fill="${col(r)}" stroke="#000" stroke-width=".6"><title>${esc(r ? r.name : t.pn)}: ${esc(t.cn)} L${t.l ?? '?'} [${t.x}:${t.y}]${t.a ? ' ' + esc(t.a) : ''}</title></rect>`; }).join('');
         const mine = own.map(o => `<circle cx="${o.x * C + C / 2}" cy="${o.y * C + C / 2}" r="${C}" fill="none" stroke="#1b8f1b" stroke-width="1.6"><title>Your town ${esc(o.name)} [${o.x}:${o.y}]</title></circle>`).join('');
-        svg = `<svg viewBox="-4 -4 ${100 * C + 8} ${100 * C + 8}" style="width:100%;max-width:720px;background:#f3ead0;border:1px solid #d9c98f;display:block;margin:4px auto">${occ}${mine}${dots}</svg>
-          <div style="font-size:10.5px;color:${COLOR.dim}">Blue squares: islands with players. Green rings: your towns. Squares: followed players' towns, coloured by status (${['?', 'friend', 'neutral', 'enemy'].map(k => `<b style="color:${STATE_STYLE[k].c}">${STATE_STYLE[k].t}</b>`).join(' ')}). Loaded ${ago(w.at)} ago, ${w.towns.length} towns of ${Object.keys(recs).length} followed players. Hover a square for details.</div>`;
+        svg = `<div style="text-align:center"><input type="button" class="button tntMapZoom" data-zoom="1.6" value="+" /> <input type="button" class="button tntMapZoom" data-zoom="0.625" value="-" /> <input type="button" class="button tntMapZoom" data-zoom="0" value="Reset" /> <span style="color:${COLOR.dim};font-size:10.5px">Mouse wheel zooms at the cursor, drag moves the map.</span></div><svg class="tntMapSvg" viewBox="${mapVbText()}" style="width:100%;max-width:720px;background:#f3ead0;border:1px solid #d9c98f;display:block;margin:4px auto;cursor:grab;touch-action:none">${occ}${axis}${mine}${dots}</svg>
+          ${mapLegend(w, own, recs)}`;
     }
     return `${crumbs('World map')}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>World map (from ika-map)</h3><div class="content" style="padding:4px 8px;">
       <div><input type="button" class="button tntMapLoad" value="${mapBusy ? 'Loading...' : w ? 'Reload world data' : 'Load world data'}" /> <span style="color:${COLOR.dim};font-size:10.5px">Asks api.ika-map.com once for the whole world (about 2 MB) when pressed. Nothing is sent automatically.</span></div>
@@ -571,6 +621,8 @@ export const playerTrackerModule = {
         };
         ctx.bus.on('ikariam:highscore.seen', (e) => { if (e.source === 'ikariam') hsReplySeen = true; takeHighscore(e.payload); });
         document.addEventListener('click', onClick, true);
+        document.addEventListener('wheel', onMapWheel, { capture: true, passive: false });
+        ['mousedown', 'mousemove', 'mouseup'].forEach(n => document.addEventListener(n, onMapMouse, true));
         document.addEventListener('dragstart', onDrag, true); document.addEventListener('dragover', onDrag, true); document.addEventListener('drop', onDrag, true); document.addEventListener('dragend', onDrag, true);
         try { fillHighscore(); } catch (e) { /* ignore */ }
         tnt.debug?.probe?.('highscore: inputs and forms', () => (/[?&]view=highscore\b/.test(window.location.search) ? { bodyId: document.body.id, windows: [...document.querySelectorAll('[id$="_c"], .mainContentBox')].map(e => e.id || e.className).slice(0, 12), pending: (() => { try { return sessionStorage.getItem('tntHighscoreName'); } catch (e) { return null; } })(), inputs: [...document.querySelectorAll('input[type="text"], form')].slice(0, 12).map(e => e.outerHTML.slice(0, 400)) } : 'not on the highscore page'));
@@ -604,6 +656,8 @@ function onClick(e) {
     if (!t || !t.closest) return;
     if (t.closest('.tnt_spy_btn') || t.closest('[data-open-ic]')) { e.preventDefault(); nav = { v: 'dash' }; openDialog(); return; }
     if (t.closest('[data-go-map]')) { nav = { v: 'map' }; if (!rerender()) openDialog(); return; }
+    const zoomBtn = t.closest('.tntMapZoom');
+    if (zoomBtn) { e.preventDefault(); const sv = document.querySelector('.tntMapSvg'); if (sv) { const f = Number(zoomBtn.getAttribute('data-zoom')); if (f) mapZoomAt(sv, f); else mapSetView(sv, -4, -4, MAP_FULL); } return; }
     const mapBtn = t.closest('.tntMapLoad');
     if (mapBtn) { e.preventDefault(); if (!mapBusy) loadWorldMap(); return; }
     if (t.closest('[data-go-messages]')) { nav = { v: 'messages' }; if (!rerender()) openDialog(); return; }
