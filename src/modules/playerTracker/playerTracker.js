@@ -208,7 +208,7 @@ function overview(recs) {
     }).sort((x, y) => y.him - x.him);
     const topHim = Math.max(1, ...rows.map(r => r.him));
     const lastText = (e) => (e ? `<span style="color:${COLOR.dim}">${ago(e.t)}</span> ${esc(describe(e))}` : `<span style="color:${COLOR.dim}">no change yet</span>`);
-    return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>Your islands (${ownIslands.size})</h3><div class="content" style="padding:4px 8px;">
+    return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>Your islands (${ownIslands.size})</h3><div class="content" style="padding:4px 8px;"><div style="text-align:right"><input type="button" class="button tntPtCopyAll" value="Copy all as text" /></div>
       <div>${ownIslands.size * 2} mines on your islands, ${seenMines} seen. All donations seen: <b>${fmt(allTotal)}</b>, yours <b style="color:${COLOR.up}">${fmt(myTotal)}</b> (${pctText(pct(myTotal, allTotal))}).
         <span class="legend"><span style="background:#7cc47c"></span>me<span style="background:#8fb8e0"></span>other players (by size)<span style="background:#d8cfb4"></span>not seen</span></div>
       ${islandCards || '<div>No island of yours is known yet.</div>'}
@@ -231,11 +231,65 @@ function rerender() {
     if (root) { root.innerHTML = panelHtml(); tnt.ikariam.do.window.refit(); return true; }
     return false;
 }
-export function asText(rec) {
-    const lines = [`${rec.name}: tracked since ${when(rec.since)}, donated in total ${fmt(totalDonated(rec))}`];
-    townList(rec).forEach(t => lines.push(`  town ${t.name} level ${fmt(t.level)} on ${t.islandName}`));
-    rec.log.forEach(e => lines.push(`${when(e.t)} ${describe(e)}`));
-    return lines.join('\n');
+// The detail view as plain text (to paste into a chat or a note): everything the screen shows, aligned in columns
+const padR = (v, n) => String(v ?? '').padEnd(n);
+const padL = (v, n) => String(v ?? '').padStart(n);
+const pc = (n, t) => pctText(pct(n, t));
+const signed = (v) => (v > 0 ? '+' : '') + fmt(v);
+export function asText(rec, now = Date.now()) {
+    const L = [];
+    const towns = townList(rec), dons = donationList(rec);
+    L.push(`${rec.name}${rec.allyTag ? ` [${rec.allyTag}]` : ''}${rec.allyName ? ` (${rec.allyName})` : ''}`);
+    L.push(`Tracked since ${when(rec.since)}, report ${when(now)}${rec.ownerId ? `, player id ${rec.ownerId}` : ''}`);
+    L.push('', `TOWNS (${towns.length}, levels together ${fmt(towns.reduce((a, t) => a + (t.level || 0), 0))})`);
+    towns.forEach(t => L.push(`  ${padR(t.name, 18)} level ${padL(fmt(t.level), 3)}  ${padR(t.islandName + (t.x != null ? ` [${t.x}:${t.y}]` : ''), 22)} ${t.state || 'normal'}${t.plague ? ' PLAGUE' : ''}  seen ${ago(t.seen, now)} ago`));
+    if (dons.length) {
+        const him = dons.reduce((a, d) => a + (d.amount || 0), 0), me = dons.reduce((a, d) => a + (d.own || 0), 0), all = dons.reduce((a, d) => a + (d.total || 0), 0);
+        L.push('', `DONATIONS (${dons.length} mines seen): him ${fmt(him)}, me in the same mines ${fmt(me)}, all donated there ${fmt(all)}`);
+        L.push(`  ${padR('Mine', 14)} ${padR('Island', 22)} ${padL('Level', 5)} ${padL('Workers', 8)} ${padL('Him', 12)} ${padL('Me', 12)} ${padL('Island total', 13)} ${padL('Him %', 7)} ${padL('Me %', 7)}  Seen`);
+        dons.forEach(d => L.push(`  ${padR(mineName(d), 14)} ${padR((d.islandName || 'island ' + d.islandId) + (d.x != null ? ` [${d.x}:${d.y}]` : ''), 22)} ${padL(fmt(d.level), 5)} ${padL(fmt(d.workers), 8)} ${padL(fmt(d.amount), 12)} ${padL(d.total == null ? '?' : fmt(d.own), 12)} ${padL(d.total == null ? '?' : fmt(d.total), 13)} ${padL(d.total == null ? '?' : pc(d.amount, d.total), 7)} ${padL(d.total == null ? '?' : pc(d.own, d.total), 7)}  ${ago(d.seen, now)} ago`));
+        const days = donationPerDay(rec).slice(-7).reverse();
+        if (days.length) L.push(`  Donated per day: ${days.map(d => `${d.day} ${signed(d.delta)}`).join(', ')}`);
+    }
+    const sc = rec.scores || [];
+    if (sc.length) {
+        const first = sc[0], last = sc[sc.length - 1];
+        L.push('', `POINTS AND SCORES (read ${ago(last.t, now)} ago, ${sc.length} snapshot${sc.length === 1 ? '' : 's'}; change counts from the first read ${ago(first.t, now)} ago)`);
+        SCORE_FIELDS.forEach(([k, label]) => L.push(`  ${padR(label, 16)} ${padL(fmt(last[k]), 14)}  ${padL(last[k] == null || first[k] == null ? '' : signed(last[k] - first[k]), 12)}`));
+    }
+    const hs = Object.entries(rec.highscore || {}).filter(([, l]) => l.length);
+    if (hs.length) {
+        L.push('', 'HIGHSCORE (change counts from the first read of each category)');
+        L.push(`  ${padR('Category', 26)} ${padL('Position', 8)} ${padL('Points', 12)} ${padL('Change', 10)} ${padL('Places', 7)}  Read`);
+        hs.forEach(([k, l]) => { const last = l[l.length - 1], first = l[0]; L.push(`  ${padR((rec.hsLabels || {})[k] || k, 26)} ${padL(fmt(last.pos), 8)} ${padL(fmt(last.points), 12)} ${padL(signed(last.points - first.points), 10)} ${padL(signed(first.pos - last.pos), 7)}  ${ago(last.t, now)} ago`); });
+    }
+    L.push('', `CHANGES (newest first, ${rec.log.length} logged)`);
+    rec.log.slice().reverse().forEach(e => L.push(`  ${padL(ago(e.t, now), 4)}  ${when(e.t)}  ${describe(e)}`));
+    return L.join('\n');
+}
+// the overview as plain text: your islands and mines, then the players
+export function overviewText(now = Date.now()) {
+    const recs = Object.values(db()), L = [];
+    const city = tnt.data.storage.city || {}, own = ownIslandIds();
+    L.push(`TNT player overview, ${when(now)}`, '', `YOUR ISLANDS (${own.size})`);
+    for (const id of own) {
+        const mines = ['wood', 'tradegood'].map(kind => { for (const r of recs) { const d = r.donations[`${id}:${kind}`]; if (d) return d; } return null; });
+        const meta = mines.find(Boolean);
+        L.push(`  ${meta ? (meta.islandName || 'island ' + id) + (meta.x != null ? ` [${meta.x}:${meta.y}]` : '') : 'island ' + id}: ${Object.values(city).filter(c => c && c.islandId === id).map(c => c.name).join(', ')}`);
+        mines.forEach((d, i) => {
+            if (!d) { L.push(`    ${i ? 'Luxury mine' : 'Saw Mill'}: not seen yet`); return; }
+            const donors = recs.map(r => ({ n: r.name, a: (r.donations[`${id}:${d.kind}`] || {}).amount || 0 })).filter(x => x.a > 0).sort((x, y) => y.a - x.a).slice(0, 4);
+            L.push(`    ${padR(mineName(d), 14)} level ${padL(fmt(d.level), 3)}  all ${padL(d.total == null ? '?' : fmt(d.total), 12)}  me ${padL(d.total == null ? '?' : fmt(d.own) + ' (' + pc(d.own, d.total) + ')', 22)}  top: ${donors.map(x => `${x.n} ${d.total ? pc(x.a, d.total) : fmt(x.a)}`).join(', ')}`);
+        });
+    }
+    L.push('', `PLAYERS (${recs.length})`, `  ${padR('Player', 20)} ${padR('Ally', 8)} ${padL('Towns', 5)} ${padL('Levels', 6)} ${padL('Points', 12)} ${padL('Donated here', 13)} ${padL('7 days', 9)}  Last change`);
+    const week = now - 7 * 86400000;
+    recs.map(rec => ({ rec, him: donationList(rec).filter(d => own.has(d.islandId)).reduce((a, d) => a + (d.amount || 0), 0) })).sort((x, y) => y.him - x.him).forEach(({ rec, him }) => {
+        const towns = townList(rec), last = rec.log.filter(e => !e.baseline).slice(-1)[0];
+        const wk = rec.log.filter(e => e.type === 'donation' && !e.baseline && e.from != null && e.t >= week).reduce((a, e) => a + (e.to - e.from), 0);
+        L.push(`  ${padR(rec.name, 20)} ${padR(rec.allyTag || '-', 8)} ${padL(towns.length, 5)} ${padL(fmt(towns.reduce((a, t) => a + (t.level || 0), 0)), 6)} ${padL(((rec.scores || []).slice(-1)[0] || {}).score == null ? '?' : fmt(rec.scores[rec.scores.length - 1].score), 12)} ${padL(fmt(him), 13)} ${padL(wk > 0 ? '+' + fmt(wk) : '0', 9)}  ${last ? `${ago(last.t, now)} ago: ${describe(last)}` : 'no change yet'}`);
+    });
+    return L.join('\n');
 }
 
 // the dialog opened by the Spy button next to the refresh button of the overview panel
@@ -335,6 +389,8 @@ function onClick(e) {
     if (goI) { e.preventDefault(); tnt.ikariam.do.island.open(Number(goI.getAttribute('data-go-island'))); return; }
     const star = t.closest('.tntTrackStar');
     if (star) { e.preventDefault(); e.stopPropagation(); const n = star.dataset.tntPlayer; isTracked(n) ? untrack(n) : track(n); decorateStars(); return; }
+    const allBtn = t.closest('.tntPtCopyAll');
+    if (allBtn) { e.preventDefault(); if (navigator.clipboard) navigator.clipboard.writeText(overviewText()).then(() => { allBtn.value = 'Copied'; }, () => { allBtn.value = 'Copy failed'; }); return; }
     const boxEl = t.closest('[data-tnt-player]');
     if (!boxEl) return;
     const name = boxEl.getAttribute('data-tnt-player');
