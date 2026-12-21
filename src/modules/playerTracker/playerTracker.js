@@ -184,7 +184,8 @@ const stateChip = (rec) => { const st = STATE_STYLE[stateOf(rec)]; return `<span
 const KIND_COLOR = { bad: '#ea6b62', warn: '#f2c744', ok: '#7cc47c', great: '#4aa3df', none: '#c8c0a8' };
 // the donor gauge: the scale runs 0..2x of the fair share, zones: poor, low, fair, generous
 const gauge = (rt, compact) => {
-    if (rt.ratio == null) return `<div style="color:${COLOR.dim};font-size:10.5px">${rt.seen ? 'no workers in the mines seen: nothing expected yet' : 'donor rating: not enough data (open his mines)'}</div>`;
+    if (rt.ratio == null && rt.seen) return zoneBar({ pct: 0, zones: [{ to: 100, color: KIND_COLOR.none }], label: 'No workers 0.00x', right: compact ? '' : '0 of 0' });
+    if (rt.ratio == null) return `<div style="color:${COLOR.dim};font-size:10.5px">donor rating: not enough data (open his mines)</div>`;
     return zoneBar({ pct: Math.min(100, rt.ratio / 2 * 100), zones: [{ to: 17.5, color: KIND_COLOR.bad }, { to: 40, color: KIND_COLOR.warn }, { to: 60, color: KIND_COLOR.ok }, { to: 100, color: KIND_COLOR.great }], label: `${rt.label} ${rt.ratio.toFixed(rt.ratio < 1 ? 2 : 1)}x`, right: compact ? '' : `${fmt(Math.round(rt.actual))} of ${fmt(Math.round(rt.expected))}` });
 };
 // cumulative donations over time as a tiny line (from the logged changes)
