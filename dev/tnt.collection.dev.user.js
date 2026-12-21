@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.46
+// @version      3.3.0-dev.47
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4824,9 +4824,40 @@ ${line}
         <div style="max-height:260px;overflow:auto;">${log.length ? log.map(logLine).join("") : "Nothing yet."}</div>
       </div></div>`;
   }
+  var selected = null;
+  var ownIslandIds = () => new Set(Object.values(tnt.data.storage.city || {}).map((c) => c && c.islandId).filter(Boolean));
+  function overview(recs) {
+    const own = ownIslandIds(), mineSlots = own.size * 2;
+    const rows = recs.map((rec) => {
+      const dons = donationList(rec), him = dons.reduce((a, d) => a + (d.amount || 0), 0), me = dons.reduce((a, d) => a + (d.own || 0), 0), all = dons.reduce((a, d) => a + (d.total || 0), 0);
+      const seenOwn = dons.filter((d) => own.has(d.islandId)).length, last = rec.log.filter((e) => !e.baseline).slice(-1)[0];
+      const towns = townList(rec);
+      return { rec, towns, levels: towns.reduce((a, t) => a + (t.level || 0), 0), him, me, all, seenOwn, last, hasTotals: dons.length && dons.every((d) => d.total != null) };
+    }).sort((x, y) => y.him - x.him);
+    const lastText = (e) => e ? `<span style="color:${COLOR.dim}">${ago(e.t)} ago</span> ${esc2(describe(e)).slice(0, 60)}` : `<span style="color:${COLOR.dim}">no change yet</span>`;
+    return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>Tracked players (${recs.length})</h3><div class="content" style="padding:4px 8px;">
+      <div>Your empire covers ${own.size} island${own.size === 1 ? "" : "s"}, so ${mineSlots} mines. Click a player for the details.</div>
+      <table><colgroup><col style="width:16%"><col style="width:7%"><col style="width:8%"><col style="width:9%"><col style="width:11%"><col style="width:11%"><col style="width:17%"><col style="width:21%"></colgroup>
+      <tr><th>Player</th><th class="r">Towns</th><th class="r">Town levels</th><th class="r">Mines seen</th><th class="r">Donated</th><th class="r">Me (same mines)</th><th>Him / me of all donated</th><th>Last change</th></tr>
+      ${rows.map((r) => `<tr style="cursor:pointer" data-go-player="${esc2(r.rec.name)}" title="Show the details"><td><a class="tntPtGo">${esc2(r.rec.name)}</a></td><td class="r">${r.towns.length}</td><td class="r">${fmt2(r.levels)}</td><td class="r" title="Mines seen on your own islands of ${mineSlots}">${r.seenOwn}${mineSlots ? ` / ${mineSlots}` : ""}</td><td class="r">${fmt2(r.him)}</td><td class="r">${r.hasTotals ? fmt2(r.me) : "?"}</td><td>${r.hasTotals ? bar({ pct: pct2(r.him, r.all), label: `him ${pctText(pct2(r.him, r.all))}`, kind: "info" }) + bar({ pct: pct2(r.me, r.all), label: `me ${pctText(pct2(r.me, r.all))}`, kind: "ok" }) : '<span title="Open the mines again">open the mines again</span>'}</td><td style="white-space:normal">${lastText(r.last)}</td></tr>`).join("")}
+      </table></div></div>`;
+  }
   function panelHtml() {
     const recs = Object.values(db());
-    return `${STYLE}<div class="tntPlayers" style="width:100%">${recs.length ? recs.map(box).join("") : '<div class="tntBox"><div class="content" style="padding:6px 8px;">No player is tracked yet. Open a mine dialog (Saw Mill or luxury mine) and click the star next to a player in the list of other players on the island.</div></div>'}</div>`;
+    if (!recs.length) return `${STYLE}<div class="tntBox"><div class="content" style="padding:6px 8px;">No player is tracked yet. Open a mine dialog (Saw Mill or luxury mine) and click Track next to a player in the list of other players on the island.</div></div>`;
+    const rec = selected && db()[key(selected)];
+    if (rec) return `${STYLE}<div class="tntPt" style="margin-bottom:4px"><input type="button" class="button tntPtBack" value="\u25C0 All tracked players" /></div><div class="tntPlayers" style="width:100%">${box(rec)}</div>`;
+    selected = null;
+    return `${STYLE}<div class="tntPlayers" style="width:100%">${overview(recs)}</div>`;
+  }
+  function rerender() {
+    const root = document.querySelector("#TNTPlayers .tntPane");
+    if (root) {
+      root.innerHTML = panelHtml();
+      tnt.ikariam.do.window.refit();
+      return true;
+    }
+    return false;
   }
   function asText(rec) {
     const lines = [`${rec.name}: tracked since ${when(rec.since)}, donated in total ${fmt2(totalDonated(rec))}`];
@@ -4889,7 +4920,19 @@ ${line}
     if (!t || !t.closest) return;
     if (t.closest(".tnt_spy_btn")) {
       e.preventDefault();
+      selected = null;
       openDialog();
+      return;
+    }
+    const goP = t.closest("[data-go-player]");
+    if (goP && !t.closest("[data-go-island],[data-go-mine]")) {
+      selected = goP.getAttribute("data-go-player");
+      if (!rerender()) openDialog();
+      return;
+    }
+    if (t.closest(".tntPtBack")) {
+      selected = null;
+      if (!rerender()) openDialog();
       return;
     }
     const goI = t.closest("[data-go-island]"), goM = t.closest("[data-go-mine]");
@@ -4918,7 +4961,8 @@ ${line}
     const name = boxEl.getAttribute("data-tnt-player");
     if (t.closest(".tntPtRemove")) {
       untrack(name);
-      boxEl.remove();
+      selected = null;
+      rerender();
     } else if (t.closest(".tntPtCopy")) {
       const rec = db()[key(name)];
       if (rec && navigator.clipboard) navigator.clipboard.writeText(asText(rec)).then(() => {
