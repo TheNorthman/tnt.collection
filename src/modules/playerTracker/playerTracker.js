@@ -499,21 +499,25 @@ export function setNav(n) { nav = n; }
 export function optionsHtml() {
     return `<div class="tntBox"><div class="content" style="padding:6px 8px;">The player tracker, spy and donation data are in the <a class="tntPtGo" data-open-ic="1">Intelligence Center</a> (the eye button next to Refresh in the TNT panel).</div></div>`;
 }
-// The map's side panel lives in the game's own left side boxes (like "Constructor's overview"). The box markup is assumed
-// (div.dynamic > h3.header + div.content + div.footer); the dev report probe "sidebar boxes" records the real one. No box found = panel stays inside the dialog.
-const sideBoxAnchor = () => [...document.querySelectorAll('.dynamic')].find(el => !el.closest('#TNTPlayers, #mainview, #tntMapSidebox') && el.querySelector(':scope > h3, :scope > .header')) || null;
+// The map's side panel lives in the game's own left side boxes (ul#sidebarWidget > li.accordionItem > a.accordionTitle + div.accordionContent > div.dynamic,
+// recorded from the real game 2026-12-21). No sidebar list on the page = the panel stays inside the dialog.
+const sideBoxAnchor = () => document.getElementById('sidebarWidget');
+let sideOpen = true;
 function syncSidebox() {
     const old = document.getElementById('tntMapSidebox');
     const w = (tnt.data.storage.playerTracker || {}).world;
-    const anchor = nav.v === 'map' && w && document.getElementById('TNTPlayers') ? sideBoxAnchor() : null;
-    if (!anchor) { if (old) old.remove(); return; }
+    const list = nav.v === 'map' && w && document.getElementById('TNTPlayers') ? sideBoxAnchor() : null;
+    if (!list) { if (old) old.remove(); return; }
     const own = [];
     Object.values(tnt.data.storage.city || {}).forEach(c => { const m = c && /(\d+)\s*:\s*(\d+)/.exec(String(c.cityIslandCoords || '')); if (m) own.push({ x: +m[1], y: +m[2], name: c.name || '' }); });
-    const html = `<h3 class="header">${mapSel != null ? 'Island' : 'World map'}</h3><div class="content tntPt" style="padding:4px 8px;font-size:11px;text-align:left">${mapSel != null ? mapIsland(mapSel, w, own, db()) : mapLegend(w, own, db())}</div><div class="footer"></div>`;
-    let box = old;
-    if (!box) { box = document.createElement('div'); box.id = 'tntMapSidebox'; box.className = 'dynamic'; }
-    if (box.previousElementSibling !== anchor) anchor.after(box);
-    if (box.getAttribute('data-sig') !== `${html.length}:${mapSel}`) { box.innerHTML = `${STYLE}${html}`; box.setAttribute('data-sig', `${html.length}:${mapSel}`); }
+    const sig = `${mapSel}:${w.at}:${Object.values(db()).map(r => r.name + (r.state || "")).join()}:${sideOpen}`;
+    if (old && old.parentElement === list && old.getAttribute('data-sig') === sig) return;
+    const title = mapSel != null ? 'Island' : 'World map';
+    const body = `<div class="tntPt" style="padding:4px 6px;font-size:11px;text-align:left;white-space:normal">${mapSel != null ? mapIsland(mapSel, w, own, db()) : mapLegend(w, own, db())}</div>`;
+    const box = old || document.createElement('li');
+    box.id = 'tntMapSidebox'; box.className = 'accordionItem'; box.setAttribute('data-sig', sig);
+    box.innerHTML = `${STYLE}<a class="accordionTitle tntSideTitle${sideOpen ? ' active' : ''}">${title}<span class="indicator"></span></a><div class="accordionContent sidebar_tntMap" style="display:${sideOpen ? 'block' : 'none'}"><div class="dynamic">${body}</div></div>`;
+    if (box.parentElement !== list) list.appendChild(box);
 }
 
 function rerender() {
@@ -700,6 +704,7 @@ function onClick(e) {
         return;
     }
     if (t.closest('.tntMapClear')) { e.preventDefault(); mapSel = null; rerender(); return; }
+    if (t.closest('.tntSideTitle')) { e.preventDefault(); e.stopPropagation(); sideOpen = !sideOpen; syncSidebox(); return; }
     const zoomBtn = t.closest('.tntMapZoom');
     if (zoomBtn) { e.preventDefault(); const sv = document.querySelector('.tntMapSvg'); if (sv) { const f = Number(zoomBtn.getAttribute('data-zoom')); if (f) mapZoomAt(sv, f); else mapSetView(sv, -4, -4, MAP_FULL); } return; }
     const mapBtn = t.closest('.tntMapLoad');

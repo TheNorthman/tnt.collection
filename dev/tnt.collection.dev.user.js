@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.82
+// @version      3.3.0-dev.84
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5705,12 +5705,13 @@ ${line}
   function optionsHtml() {
     return `<div class="tntBox"><div class="content" style="padding:6px 8px;">The player tracker, spy and donation data are in the <a class="tntPtGo" data-open-ic="1">Intelligence Center</a> (the eye button next to Refresh in the TNT panel).</div></div>`;
   }
-  var sideBoxAnchor = () => [...document.querySelectorAll(".dynamic")].find((el) => !el.closest("#TNTPlayers, #mainview, #tntMapSidebox") && el.querySelector(":scope > h3, :scope > .header")) || null;
+  var sideBoxAnchor = () => document.getElementById("sidebarWidget");
+  var sideOpen = true;
   function syncSidebox() {
     const old = document.getElementById("tntMapSidebox");
     const w = (tnt.data.storage.playerTracker || {}).world;
-    const anchor = nav.v === "map" && w && document.getElementById("TNTPlayers") ? sideBoxAnchor() : null;
-    if (!anchor) {
+    const list = nav.v === "map" && w && document.getElementById("TNTPlayers") ? sideBoxAnchor() : null;
+    if (!list) {
       if (old) old.remove();
       return;
     }
@@ -5719,18 +5720,16 @@ ${line}
       const m = c && /(\d+)\s*:\s*(\d+)/.exec(String(c.cityIslandCoords || ""));
       if (m) own.push({ x: +m[1], y: +m[2], name: c.name || "" });
     });
-    const html = `<h3 class="header">${mapSel != null ? "Island" : "World map"}</h3><div class="content tntPt" style="padding:4px 8px;font-size:11px;text-align:left">${mapSel != null ? mapIsland(mapSel, w, own, db()) : mapLegend(w, own, db())}</div><div class="footer"></div>`;
-    let box2 = old;
-    if (!box2) {
-      box2 = document.createElement("div");
-      box2.id = "tntMapSidebox";
-      box2.className = "dynamic";
-    }
-    if (box2.previousElementSibling !== anchor) anchor.after(box2);
-    if (box2.getAttribute("data-sig") !== `${html.length}:${mapSel}`) {
-      box2.innerHTML = `${STYLE}${html}`;
-      box2.setAttribute("data-sig", `${html.length}:${mapSel}`);
-    }
+    const sig = `${mapSel}:${w.at}:${Object.values(db()).map((r) => r.name + (r.state || "")).join()}:${sideOpen}`;
+    if (old && old.parentElement === list && old.getAttribute("data-sig") === sig) return;
+    const title = mapSel != null ? "Island" : "World map";
+    const body = `<div class="tntPt" style="padding:4px 6px;font-size:11px;text-align:left;white-space:normal">${mapSel != null ? mapIsland(mapSel, w, own, db()) : mapLegend(w, own, db())}</div>`;
+    const box2 = old || document.createElement("li");
+    box2.id = "tntMapSidebox";
+    box2.className = "accordionItem";
+    box2.setAttribute("data-sig", sig);
+    box2.innerHTML = `${STYLE}<a class="accordionTitle tntSideTitle${sideOpen ? " active" : ""}">${title}<span class="indicator"></span></a><div class="accordionContent sidebar_tntMap" style="display:${sideOpen ? "block" : "none"}"><div class="dynamic">${body}</div></div>`;
+    if (box2.parentElement !== list) list.appendChild(box2);
   }
   function rerender() {
     const root = document.querySelector("#TNTPlayers .tntPane");
@@ -6042,6 +6041,13 @@ ${line}
       e.preventDefault();
       mapSel = null;
       rerender();
+      return;
+    }
+    if (t.closest(".tntSideTitle")) {
+      e.preventDefault();
+      e.stopPropagation();
+      sideOpen = !sideOpen;
+      syncSidebox();
       return;
     }
     const zoomBtn = t.closest(".tntMapZoom");
