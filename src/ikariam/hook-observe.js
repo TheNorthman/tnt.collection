@@ -122,6 +122,18 @@ tnt.ikariam.install = function () {
             }
             return out;
         });
+        tnt.debug?.probe?.('game code: how views pick main box or sidebar', () => {   // reads the game's own source text, to learn how a view is routed to the main box or the sidebar
+            if (typeof ikariam === 'undefined') return null;
+            const r = (ikariam.controller && ikariam.controller.ajaxResponder) || (typeof ajax !== 'undefined' && ikariam.getClass(ajax.Responder));
+            const src = (f) => { try { return String(f).slice(0, 3500); } catch (e) { return String(e); } };
+            return {
+                responderKeys: r ? Object.keys(Object.getPrototypeOf(r) || {}).concat(Object.keys(r)).filter(k => /change|view|html|sidebar|main/i.test(k)).slice(0, 40) : null,
+                changeHTML: r && src(r.changeHTML), changeView: r && src(r.changeView),
+                templateViewKeys: ikariam.templateView ? Object.keys(ikariam.templateView).slice(0, 40) : null,
+                sidebarKeys: ikariam.templateView && ikariam.templateView.sidebar ? Object.keys(ikariam.templateView.sidebar).slice(0, 40) : null,
+                viewTypes: ikariam.viewTypes || ikariam.controller && ikariam.controller.viewTypes || null
+            };
+        });
         tnt.debug?.probe?.('movements: live model keys', () => ({ model: scanKeys(typeof ikariam !== 'undefined' ? ikariam.model : null), background: scanKeys(typeof ikariam !== 'undefined' ? ikariam.backgroundView?.screen?.data : null) }));
         const a = typeof ajax !== 'undefined' && wrapParseResponse(ajax.Responder, onReply, seen);
         const b = typeof ikariam !== 'undefined' && wrapParseResponse(ikariam.controller?.ajaxResponder, onReply, seen);
