@@ -38,6 +38,12 @@ export const serverFromHost = (host, lists) => { const r = lookupHost(host, list
 export const infoUrl = (name, ctx) => `${API}/players/${encodeURIComponent(name)}/info?server=${ctx.server}&world=${ctx.world}`;
 export const donateUrl = (name, ctx) => `${API}/players/growth-multiple?server=${ctx.server}&world=${ctx.world}&name=${encodeURIComponent(name)}&scoreType=donations`;
 
+// up to 5 names per call (repeat name=): one call for the donation history, one for the towns
+export const MULTI_MAX = 5;
+const names = (list) => list.map(n => `&name=${encodeURIComponent(n)}`).join('');
+export const growthMultiUrl = (list, ctx) => `${API}/players/growth-multiple?server=${ctx.server}&world=${ctx.world}${names(list)}&scoreType=donations`;
+export const citiesMultiUrl = (list, ctx) => `${API}/players/cities-multiple?server=${ctx.server}&world=${ctx.world}${names(list)}`;
+
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
 
 // info reply -> { towns:[{name, coords, level, wood, lux, good, islandId}], alliances:[], nicknames:[] } or null
@@ -96,4 +102,23 @@ export function parseWorld(json, names) {
         }
     }
     return { occupied, towns, islands };
+}
+
+// growth-multiple reply -> { lowerName: [{t,p}] }
+export function parseGrowthMulti(json) {
+    const out = {};
+    for (const row of (json && json.ok !== false && Array.isArray(json.data) ? json.data : [])) {
+        if (!row || !Array.isArray(row.playerScore)) continue;
+        out[String(row.playerName || '').toLowerCase()] = row.playerScore.map(s => ({ t: pointTime(s), p: num(s.p) })).filter(s => s.p != null && Number.isFinite(s.t)).sort((a, b) => a.t - b.t);
+    }
+    return out;
+}
+// cities-multiple reply -> { lowerName: [town] } (same town shape as parseInfo)
+export function parseCitiesMulti(json) {
+    const out = {};
+    for (const row of (json && json.ok !== false && Array.isArray(json.data) ? json.data : [])) {
+        if (!row || !Array.isArray(row.cities)) continue;
+        out[String(row.playerName || '').toLowerCase()] = row.cities.map(c => ({ name: String(c.cityName || ''), coords: String(c.coords || ''), level: num(c.level), wood: num(c.resourceLevel), lux: num(c.tradegoodLevel), good: num(c.tradegood), islandId: num(c.islandID) }));
+    }
+    return out;
 }

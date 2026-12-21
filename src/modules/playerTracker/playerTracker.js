@@ -2,7 +2,7 @@ import { tnt } from '../../core/tnt.js';
 import { parseHighscoreHtml } from '../../ikariam/highscoreView.js';
 import { bar, segBar, zoneBar } from '../../shared/tipFormat.js';
 import { donorRating, islandSummary, mineRating, ratingLabel, nextState } from '../../shared/intel.js';
-import { lookupHost, parseSiteLists, DEFAULT_LISTS, LISTS_URL, infoUrl, donateUrl, worldUrl, parseWorld, parseInfo, parseGrowth, trend } from '../../shared/ikaMap.js';
+import { growthMultiUrl, citiesMultiUrl, parseGrowthMulti, parseCitiesMulti, MULTI_MAX, lookupHost, parseSiteLists, DEFAULT_LISTS, LISTS_URL, infoUrl, donateUrl, worldUrl, parseWorld, parseInfo, parseGrowth, trend } from '../../shared/ikaMap.js';
 import { removeSaved, formatMessages } from '../../shared/savedMessages.js';
 import { hidePremiumBanners } from '../../shared/premiumBanner.js';
 import { newRecord, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, describe, islandPlayers, observeScores, SCORE_FIELDS, observeHighscore } from '../../shared/playerTrack.js';
@@ -256,6 +256,22 @@ function playerFrame(rec, own) {
 
 const RES_ICON = (f) => `<img src="/cdn/all/both/resources/icon_${f}.png" alt="" style="height:26px;width:auto" onerror="this.remove()">`;
 const statTile = (icon, big, label, sub) => `<div class="tntStat"><div class="tntStatIcon">${icon}</div><div><div class="tntStatBig">${big}</div><div class="tntStatLabel">${label}</div><div class="tntStatSub">${sub}</div></div></div>`;
+// donation score gained over the last 30 days for several players in one graph (ika-map history), weakest first
+const GRAPH_COLORS = ['#c0392b', '#2e86c1', '#27ae60', '#d68910', '#8e44ad', '#16a085', '#7f8c8d', '#e91e63'];
+function donationGraph(recs) {
+    if (!ikaOn()) return '';
+    const now = Date.now(), from = now - 30 * 86400000;
+    const lines = recs.map(r => {
+        const pts = ((r.ikaMap && r.ikaMap.donate) || []).map(([t, p]) => ({ t, p })).filter(x => x.t >= from);
+        return pts.length >= 2 ? { name: r.name, pts, gain: pts[pts.length - 1].p - pts[0].p } : null;
+    }).filter(Boolean).sort((a, b) => a.gain - b.gain).slice(0, 8);
+    if (lines.length < 2) return '';
+    const hi = Math.max(1, ...lines.map(l => l.gain)), W = 600, H = 120;
+    const t0 = Math.min(...lines.map(l => l.pts[0].t)), t1 = Math.max(...lines.map(l => l.pts[l.pts.length - 1].t));
+    const X = (t) => 4 + (t - t0) / Math.max(1, t1 - t0) * (W - 8), Y = (v) => H - 6 - v / hi * (H - 14);
+    const svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:120px;display:block;background:#fbf4dc;border:1px solid #d9c98f"><line x1="4" x2="${W - 4}" y1="${H - 6}" y2="${H - 6}" stroke="#bbb"/>${lines.map((l, i) => `<polyline fill="none" stroke="${GRAPH_COLORS[i]}" stroke-width="2" vector-effect="non-scaling-stroke" points="${l.pts.map(x => `${X(x.t).toFixed(1)},${Y(x.p - l.pts[0].p).toFixed(1)}`).join(' ')}"><title>${esc(l.name)}</title></polyline>`).join('')}</svg>`;
+    return `<h4>Donations, last 30 days <span style="font-weight:normal;color:${COLOR.dim}">(ika-map Donate score gained per player, weakest first)</span></h4>${svg}<div style="font-size:11px;margin-top:2px">${lines.map((l, i) => `<span style="margin-right:10px;white-space:nowrap"><b style="color:${GRAPH_COLORS[i]}">\u25A0</b> ${esc(l.name)} ${l.gain > 0 ? '+' : ''}${fmt(l.gain)}</span>`).join('')}</div>`;
+}
 function dashboard(recs) {
     const own = ownIslandIds(), islands = ownIslandList(recs);
     let allTotal = 0, myTotal = 0, seenMines = 0;
@@ -272,6 +288,7 @@ function dashboard(recs) {
       ${showSec('islands') ? `<h4>Islands <span style="font-weight:normal;color:${COLOR.dim}">(click a frame for the island dashboard)</span></h4>
       <div class="tntIcGrid">${islands.map(i => islandFrame(i, recs)).join('') || '<div>No island of yours is known yet.</div>'}</div>` : ''}
       ${showSec('bad') && weakest.length ? `<h4>Weakest donors <span style="font-weight:normal;color:${COLOR.dim}">(his donations against the share his workers ask for; 1.0x = fair)</span></h4><div class="tntIcGrid tntIcWide">${weakest.map(x => `<div class="tntIcFrame" data-go-player="${esc(x.r.name)}" style="padding:3px 6px"><div style="display:flex;justify-content:space-between"><b>${esc(x.r.name)}</b>${stateChip(x.r)}</div>${gauge(x.rt, false)}</div>`).join('')}</div>` : ''}
+      ${showSec('players') ? donationGraph(recs) : ''}
       ${showSec('players') ? `<h4>Players <span style="font-weight:normal;color:${COLOR.dim}">(drag to rearrange, click for the details, click the tag to set friend / neutral / enemy)</span></h4>
       <div class="tntIcGrid" id="tntIcPlayers">${orderedPlayers(recs).map(r => playerFrame(r, own)).join('') || '<div>No players yet. Visit your islands and open the mines.</div>'}</div>` : ''}
     </div></div>`;
@@ -361,16 +378,44 @@ let ikaListsBusy = false;
 function ensureIkaLists() {
     const pt = tnt.data.storage.playerTracker; if (!pt || ikaListsBusy || typeof location === 'undefined' || lookupHost(location.hostname, DEFAULT_LISTS).why === 'host') return;
     const age = Date.now() - ((pt.ikaLists && pt.ikaLists.at) || 0);
-    if (pt.ikaLists && age < IKA_LISTS_STALE) return;
+    if (pt.ikaLists && age < IKA_LISTS_STALE) { ikaAuto(); return; }
     if (Date.now() - (pt.ikaListsTry || 0) < IKA_LISTS_RETRY) return;
     ikaListsBusy = true;
-    refreshIkaLists().finally(() => { ikaListsBusy = false; try { rerender(); } catch (e) { /* ignore */ } });
+    refreshIkaLists().finally(() => { ikaListsBusy = false; try { rerender(); } catch (e) { /* ignore */ } ikaAuto(); });
 }
 // ika-map features are shown only when its own list says this server and world are supported (nothing shown while the list is unknown).
 const ikaOn = () => { const pt = tnt.data.storage.playerTracker || {}; return !!pt.ikaLists && !lookupHost(typeof location !== 'undefined' ? location.hostname : '', pt.ikaLists).why; };
 async function ikaCtx() {
     const r = lookupHost(typeof location !== 'undefined' ? location.hostname : '', (tnt.data.storage.playerTracker || {}).ikaLists);
     return r.why ? { error: 'ika-map does not support this world.' } : r;
+}
+// Once a day, on supported servers, ika-map is asked for all followed players, 5 names per call, and the world map is reloaded with it.
+const IKA_DAY = 24 * 3600 * 1000;
+let ikaAutoBusy = false;
+async function ikaAuto() {
+    const pt = tnt.data.storage.playerTracker;
+    if (!pt || ikaAutoBusy || !ikaOn()) return;
+    const recs = Object.values(db());
+    if (!recs.length || (pt.ikaAutoAt && Date.now() - pt.ikaAutoAt < IKA_DAY) || Date.now() - (pt.ikaAutoTry || 0) < IKA_LISTS_RETRY) return;
+    const ctx = await ikaCtx(); if (ctx.error) return;
+    ikaAutoBusy = true; pt.ikaAutoTry = Date.now();
+    try {
+        for (let i = 0; i < recs.length; i += MULTI_MAX) {
+            const part = recs.slice(i, i + MULTI_MAX), list = part.map(r => r.name);
+            const hist = parseGrowthMulti(await ikaGet(growthMultiUrl(list, ctx)));
+            const towns = parseCitiesMulti(await ikaGet(citiesMultiUrl(list, ctx)));
+            for (const r of part) {
+                const k = r.name.toLowerCase(), h = hist[k], t = towns[k];
+                if (!h && !t) continue;
+                r.ikaMap = { ...(r.ikaMap || {}), at: Date.now(), ...(t ? { towns: t } : {}), ...(h ? { donate: h.map(x => [x.t, x.p]).slice(-120) } : {}) };
+            }
+            save();
+            await new Promise(res => setTimeout(res, 1500));
+        }
+        pt.ikaAutoAt = Date.now(); save();
+        try { if (!pt.world || Date.now() - pt.world.at > IKA_WAIT) await loadWorldMap(); } catch (e) { /* ignore */ }
+    } catch (e) { /* retried after 3 hours */ }
+    ikaAutoBusy = false; try { rerender(); } catch (e) { /* ignore */ }
 }
 let ikaBusy = null, ikaMsg = '';
 const IKA_WAIT = 3 * 3600 * 1000;   // ika-map is a third party: no refresh more often than every 3 hours
@@ -407,7 +452,7 @@ function ikaBox(rec) {
         body = `${donate}${towns}<div style="font-size:10.5px;color:${COLOR.dim}">Fetched ${ago(m.at)} ago from ika-map.com (a third party site, data may lag the game).</div>`;
     }
     return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>ika-map (third party)</h3><div class="content" style="padding:4px 8px;">
-      <div>${btn} <span style="color:${COLOR.dim};font-size:10.5px">Asks api.ika-map.com about this player when pressed. Nothing is sent automatically.</span></div>${ikaMsg ? `<div style="color:#c0392b">${esc(ikaMsg)}</div>` : ''}${body}
+      <div>${btn} <span style="color:${COLOR.dim};font-size:10.5px">Asks api.ika-map.com about this player. All followed players are also updated once a day automatically, 5 names per call.</span></div>${ikaMsg ? `<div style="color:#c0392b">${esc(ikaMsg)}</div>` : ''}${body}
     </div></div>`;
 }
 

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.98
+// @version      3.3.0-dev.99
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4844,6 +4844,10 @@ ${line}
   }
   var infoUrl = (name, ctx) => `${API}/players/${encodeURIComponent(name)}/info?server=${ctx.server}&world=${ctx.world}`;
   var donateUrl = (name, ctx) => `${API}/players/growth-multiple?server=${ctx.server}&world=${ctx.world}&name=${encodeURIComponent(name)}&scoreType=donations`;
+  var MULTI_MAX = 5;
+  var names = (list) => list.map((n) => `&name=${encodeURIComponent(n)}`).join("");
+  var growthMultiUrl = (list, ctx) => `${API}/players/growth-multiple?server=${ctx.server}&world=${ctx.world}${names(list)}&scoreType=donations`;
+  var citiesMultiUrl = (list, ctx) => `${API}/players/cities-multiple?server=${ctx.server}&world=${ctx.world}${names(list)}`;
   var num7 = (v) => Number.isFinite(Number(v)) ? Number(v) : null;
   function parseInfo(json) {
     const d = json && json.ok !== false ? json.data : null;
@@ -4883,7 +4887,7 @@ ${line}
     return { last: last.p, d7: gain(7), d30: gain(30), flatDays: Math.round((last.t - flatFrom) / DAY), days: Math.round((last.t - points[0].t) / DAY) };
   }
   var worldUrl = (ctx) => `https://api.ika-map.com/v2/world/coords/?server=${ctx.server}&world=${ctx.world}`;
-  function parseWorld(json, names) {
+  function parseWorld(json, names2) {
     const data = json && json.ok !== false ? json.data : null;
     if (!data || typeof data !== "object") return null;
     const occupied = [], towns = [], islands = {};
@@ -4897,12 +4901,28 @@ ${line}
       for (const t of isl.d) {
         const pn = String(t.pN || "").toLowerCase();
         const id = `${pn}|${t.cN}|${t.l}`;
-        if (!names.has(pn) || seen.has(id)) continue;
+        if (!names2.has(pn) || seen.has(id)) continue;
         seen.add(id);
         towns.push({ pn, x, y, cn: String(t.cN || ""), l: num7(t.l), a: String(t.a || "") });
       }
     }
     return { occupied, towns, islands };
+  }
+  function parseGrowthMulti(json) {
+    const out = {};
+    for (const row of json && json.ok !== false && Array.isArray(json.data) ? json.data : []) {
+      if (!row || !Array.isArray(row.playerScore)) continue;
+      out[String(row.playerName || "").toLowerCase()] = row.playerScore.map((s) => ({ t: pointTime(s), p: num7(s.p) })).filter((s) => s.p != null && Number.isFinite(s.t)).sort((a, b) => a.t - b.t);
+    }
+    return out;
+  }
+  function parseCitiesMulti(json) {
+    const out = {};
+    for (const row of json && json.ok !== false && Array.isArray(json.data) ? json.data : []) {
+      if (!row || !Array.isArray(row.cities)) continue;
+      out[String(row.playerName || "").toLowerCase()] = row.cities.map((c) => ({ name: String(c.cityName || ""), coords: String(c.coords || ""), level: num7(c.level), wood: num7(c.resourceLevel), lux: num7(c.tradegoodLevel), good: num7(c.tradegood), islandId: num7(c.islandID) }));
+    }
+    return out;
   }
 
   // src/shared/playerTrack.js
@@ -5405,6 +5425,21 @@ ${line}
   }
   var RES_ICON = (f) => `<img src="/cdn/all/both/resources/icon_${f}.png" alt="" style="height:26px;width:auto" onerror="this.remove()">`;
   var statTile = (icon2, big, label, sub) => `<div class="tntStat"><div class="tntStatIcon">${icon2}</div><div><div class="tntStatBig">${big}</div><div class="tntStatLabel">${label}</div><div class="tntStatSub">${sub}</div></div></div>`;
+  var GRAPH_COLORS = ["#c0392b", "#2e86c1", "#27ae60", "#d68910", "#8e44ad", "#16a085", "#7f8c8d", "#e91e63"];
+  function donationGraph(recs) {
+    if (!ikaOn()) return "";
+    const now = Date.now(), from = now - 30 * 864e5;
+    const lines = recs.map((r) => {
+      const pts = (r.ikaMap && r.ikaMap.donate || []).map(([t, p]) => ({ t, p })).filter((x) => x.t >= from);
+      return pts.length >= 2 ? { name: r.name, pts, gain: pts[pts.length - 1].p - pts[0].p } : null;
+    }).filter(Boolean).sort((a, b) => a.gain - b.gain).slice(0, 8);
+    if (lines.length < 2) return "";
+    const hi2 = Math.max(1, ...lines.map((l) => l.gain)), W = 600, H = 120;
+    const t0 = Math.min(...lines.map((l) => l.pts[0].t)), t1 = Math.max(...lines.map((l) => l.pts[l.pts.length - 1].t));
+    const X = (t) => 4 + (t - t0) / Math.max(1, t1 - t0) * (W - 8), Y = (v) => H - 6 - v / hi2 * (H - 14);
+    const svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:120px;display:block;background:#fbf4dc;border:1px solid #d9c98f"><line x1="4" x2="${W - 4}" y1="${H - 6}" y2="${H - 6}" stroke="#bbb"/>${lines.map((l, i) => `<polyline fill="none" stroke="${GRAPH_COLORS[i]}" stroke-width="2" vector-effect="non-scaling-stroke" points="${l.pts.map((x) => `${X(x.t).toFixed(1)},${Y(x.p - l.pts[0].p).toFixed(1)}`).join(" ")}"><title>${esc2(l.name)}</title></polyline>`).join("")}</svg>`;
+    return `<h4>Donations, last 30 days <span style="font-weight:normal;color:${COLOR.dim}">(ika-map Donate score gained per player, weakest first)</span></h4>${svg}<div style="font-size:11px;margin-top:2px">${lines.map((l, i) => `<span style="margin-right:10px;white-space:nowrap"><b style="color:${GRAPH_COLORS[i]}">\u25A0</b> ${esc2(l.name)} ${l.gain > 0 ? "+" : ""}${fmt2(l.gain)}</span>`).join("")}</div>`;
+  }
   function dashboard(recs) {
     const own = ownIslandIds(), islands = ownIslandList(recs);
     let allTotal = 0, myTotal = 0, seenMines = 0;
@@ -5428,6 +5463,7 @@ ${line}
       ${showSec("islands") ? `<h4>Islands <span style="font-weight:normal;color:${COLOR.dim}">(click a frame for the island dashboard)</span></h4>
       <div class="tntIcGrid">${islands.map((i) => islandFrame(i, recs)).join("") || "<div>No island of yours is known yet.</div>"}</div>` : ""}
       ${showSec("bad") && weakest.length ? `<h4>Weakest donors <span style="font-weight:normal;color:${COLOR.dim}">(his donations against the share his workers ask for; 1.0x = fair)</span></h4><div class="tntIcGrid tntIcWide">${weakest.map((x) => `<div class="tntIcFrame" data-go-player="${esc2(x.r.name)}" style="padding:3px 6px"><div style="display:flex;justify-content:space-between"><b>${esc2(x.r.name)}</b>${stateChip(x.r)}</div>${gauge(x.rt, false)}</div>`).join("")}</div>` : ""}
+      ${showSec("players") ? donationGraph(recs) : ""}
       ${showSec("players") ? `<h4>Players <span style="font-weight:normal;color:${COLOR.dim}">(drag to rearrange, click for the details, click the tag to set friend / neutral / enemy)</span></h4>
       <div class="tntIcGrid" id="tntIcPlayers">${orderedPlayers(recs).map((r) => playerFrame(r, own)).join("") || "<div>No players yet. Visit your islands and open the mines.</div>"}</div>` : ""}
     </div></div>`;
@@ -5555,7 +5591,10 @@ ${line}
     const pt = tnt.data.storage.playerTracker;
     if (!pt || ikaListsBusy || typeof location === "undefined" || lookupHost(location.hostname, DEFAULT_LISTS).why === "host") return;
     const age = Date.now() - (pt.ikaLists && pt.ikaLists.at || 0);
-    if (pt.ikaLists && age < IKA_LISTS_STALE) return;
+    if (pt.ikaLists && age < IKA_LISTS_STALE) {
+      ikaAuto();
+      return;
+    }
     if (Date.now() - (pt.ikaListsTry || 0) < IKA_LISTS_RETRY) return;
     ikaListsBusy = true;
     refreshIkaLists().finally(() => {
@@ -5564,6 +5603,7 @@ ${line}
         rerender();
       } catch (e) {
       }
+      ikaAuto();
     });
   }
   var ikaOn = () => {
@@ -5573,6 +5613,44 @@ ${line}
   async function ikaCtx() {
     const r = lookupHost(typeof location !== "undefined" ? location.hostname : "", (tnt.data.storage.playerTracker || {}).ikaLists);
     return r.why ? { error: "ika-map does not support this world." } : r;
+  }
+  var IKA_DAY = 24 * 3600 * 1e3;
+  var ikaAutoBusy = false;
+  async function ikaAuto() {
+    const pt = tnt.data.storage.playerTracker;
+    if (!pt || ikaAutoBusy || !ikaOn()) return;
+    const recs = Object.values(db());
+    if (!recs.length || pt.ikaAutoAt && Date.now() - pt.ikaAutoAt < IKA_DAY || Date.now() - (pt.ikaAutoTry || 0) < IKA_LISTS_RETRY) return;
+    const ctx = await ikaCtx();
+    if (ctx.error) return;
+    ikaAutoBusy = true;
+    pt.ikaAutoTry = Date.now();
+    try {
+      for (let i = 0; i < recs.length; i += MULTI_MAX) {
+        const part = recs.slice(i, i + MULTI_MAX), list = part.map((r) => r.name);
+        const hist = parseGrowthMulti(await ikaGet(growthMultiUrl(list, ctx)));
+        const towns = parseCitiesMulti(await ikaGet(citiesMultiUrl(list, ctx)));
+        for (const r of part) {
+          const k = r.name.toLowerCase(), h = hist[k], t = towns[k];
+          if (!h && !t) continue;
+          r.ikaMap = { ...r.ikaMap || {}, at: Date.now(), ...t ? { towns: t } : {}, ...h ? { donate: h.map((x) => [x.t, x.p]).slice(-120) } : {} };
+        }
+        save();
+        await new Promise((res) => setTimeout(res, 1500));
+      }
+      pt.ikaAutoAt = Date.now();
+      save();
+      try {
+        if (!pt.world || Date.now() - pt.world.at > IKA_WAIT) await loadWorldMap();
+      } catch (e) {
+      }
+    } catch (e) {
+    }
+    ikaAutoBusy = false;
+    try {
+      rerender();
+    } catch (e) {
+    }
   }
   var ikaBusy = null;
   var ikaMsg = "";
@@ -5631,7 +5709,7 @@ ${line}
       body = `${donate}${towns}<div style="font-size:10.5px;color:${COLOR.dim}">Fetched ${ago(m.at)} ago from ika-map.com (a third party site, data may lag the game).</div>`;
     }
     return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>ika-map (third party)</h3><div class="content" style="padding:4px 8px;">
-      <div>${btn} <span style="color:${COLOR.dim};font-size:10.5px">Asks api.ika-map.com about this player when pressed. Nothing is sent automatically.</span></div>${ikaMsg ? `<div style="color:#c0392b">${esc2(ikaMsg)}</div>` : ""}${body}
+      <div>${btn} <span style="color:${COLOR.dim};font-size:10.5px">Asks api.ika-map.com about this player. All followed players are also updated once a day automatically, 5 names per call.</span></div>${ikaMsg ? `<div style="color:#c0392b">${esc2(ikaMsg)}</div>` : ""}${body}
     </div></div>`;
   }
   var mapBusy = false;
@@ -5660,8 +5738,8 @@ ${line}
     mapMsg = "";
     rerender();
     try {
-      const names = new Set(Object.values(db()).map((r) => r.name.toLowerCase()));
-      const w = parseWorld(await ikaGet(worldUrl(ctx)), names);
+      const names2 = new Set(Object.values(db()).map((r) => r.name.toLowerCase()));
+      const w = parseWorld(await ikaGet(worldUrl(ctx)), names2);
       if (!w) mapMsg = "ika-map returned no world data.";
       else {
         mapIslands = w.islands;
@@ -9530,10 +9608,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     // Header tooltip of a resource icon: what all own towns produce of it. One bar split into one colour per town,
     // and a legend (colour, town, per hour, per 24 h) in the same colours. No help text.
     productionTip(key2) {
-      const names = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal Glass", sulfur: "Sulfur" };
+      const names2 = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal Glass", sulfur: "Sulfur" };
       const prod = Object.values(tnt.data.storage.city || {}).filter((c) => c && c.isOwn !== false).map((c) => ({ c, f: resourceFacts(c, key2) })).filter((x) => x.f.perHour !== null && x.f.produced).sort((a, b) => b.f.perHour - a.f.perHour);
-      if (key2 === "wine") return tnt.tooltip.wineTip(names[key2]);
-      if (!prod.length) return tip({ title: `${names[key2]} - no production seen yet` });
+      if (key2 === "wine") return tnt.tooltip.wineTip(names2[key2]);
+      if (!prod.length) return tip({ title: `${names2[key2]} - no production seen yet` });
       const totalH = prod.reduce((a, x) => a + x.f.perHour, 0), total24 = prod.reduce((a, x) => a + x.f.per24h, 0);
       const color2 = (i) => `hsl(${Math.round(i * 360 / prod.length + 200) % 360},55%,68%)`;
       const bold2 = (t) => `<b style="color:#000 !important;">${t}</b>`;
@@ -9542,7 +9620,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         ...prod.map(({ c, f }, i) => ({ sw: color2(i), cells: [cityLabel(c), bold2(fmt(f.perHour)), bold2(fmt(f.per24h))] })),
         { sw: "transparent", total: true, cells: [bold2("Total"), bold2(fmt(totalH)), bold2(fmt(total24))] }
       ]);
-      return tip({ minWidth: 300, title: `${names[key2]} - ${prod.length} ${prod.length === 1 ? "city" : "cities"}`, tag: `${bold2(`+${fmt(totalH)}/h`)}`, extraBars: [segBar({ segs })], chipLines: [[tbl]] });
+      return tip({ minWidth: 300, title: `${names2[key2]} - ${prod.length} ${prod.length === 1 ? "city" : "cities"}`, tag: `${bold2(`+${fmt(totalH)}/h`)}`, extraBars: [segBar({ segs })], chipLines: [[tbl]] });
     },
     // Legend table of the production tooltips: first column left (swatch + name), the number columns right aligned so the figures line up.
     // head: column titles; rows: [{ cells: [html,...], sw: colour, total: bool }]
@@ -9665,7 +9743,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (!city || !isl) return null;
       const wood = which === "wood";
       const resKey = wood ? "wood" : TRADEGOOD_KEYS[isl.tradegoodType];
-      const names = { wood: "Saw mill", wine: "Vineyard", marble: "Quarry", crystal: "Crystal mine", sulfur: "Sulfur pit" };
+      const names2 = { wood: "Saw mill", wine: "Vineyard", marble: "Quarry", crystal: "Crystal mine", sulfur: "Sulfur pit" };
       const level = wood ? isl.woodLevel : isl.tradegoodLevel;
       const end = wood ? isl.woodUpgradeEnd : isl.tradegoodUpgradeEnd;
       const lvlKnown = Number.isFinite(level);
@@ -9759,7 +9837,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       } else if (lvlKnown) footer = "mine screen not seen at this level yet";
       return {
         html: tip({
-          title: `${names[resKey] || (wood ? "Saw mill" : "Luxury mine")} \xB7 ${lvlKnown ? `Lv ${level}` : "level ?"}`,
+          title: `${names2[resKey] || (wood ? "Saw mill" : "Luxury mine")} \xB7 ${lvlKnown ? `Lv ${level}` : "level ?"}`,
           tag: `${isl.name || "?"} ${city.cityIslandCoords ? city.cityIslandCoords.trim() : ""}`,
           topLines: barSpec || upFrame.length ? [[frame(`Next level${Number.isFinite(level) ? " " + (level + 1) : ""}`, upFrame.join("") + (barSpec ? bar(barSpec) : ""))]] : [],
           extraBars,
@@ -9867,13 +9945,13 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         const storeForeignCity = tnt.data.storage.foreign?.[cityId];
         const allCities = tnt.get.player.list.cities() || {};
         const cityName = cityLabel(storeCity || storeForeignCity || allCities?.[cityId] || {}, storeCity?.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`);
-        const names = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal Glass", sulfur: "Sulfur" };
+        const names2 = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal Glass", sulfur: "Sulfur" };
         let html;
         if (context === "cell" && RESOURCE_KEYS.includes(key2) && storeCity) {
-          html = tnt.tooltip.resourceTip(storeCity, key2, cityName, names[key2], cityId);
+          html = tnt.tooltip.resourceTip(storeCity, key2, cityName, names2[key2], cityId);
         } else if (RESOURCE_KEYS.includes(key2)) {
           const p1 = tnt.utils.calculateProduction(cityId, 1)[key2], p24 = tnt.utils.calculateProduction(cityId, 24)[key2];
-          html = tip({ title: `${names[key2]} \xB7 ${cityName}`, chipLines: [[chip({ label: "prod", value: `+${p1}`, unit: "/h" }), chip({ label: "24h", value: p24 })]], notes: [template2.body] });
+          html = tip({ title: `${names2[key2]} \xB7 ${cityName}`, chipLines: [[chip({ label: "prod", value: `+${p1}`, unit: "/h" }), chip({ label: "24h", value: p24 })]], notes: [template2.body] });
         } else {
           const value = storeCity?.[key2] ?? storeForeignCity?.[key2];
           html = tip({ title: `${template2.title ? replaceAll(template2.title, {}) : key2}${context === "cell" ? ` \xB7 ${cityName}` : ""}`, tag: context === "cell" && value !== void 0 ? fmt(value) : "", notes: context === "cell" ? [] : [template2.body] });

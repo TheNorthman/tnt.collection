@@ -52,3 +52,12 @@ test('site lists are parsed and used for lookups', () => {
   assert.equal(lookupHost('example.com', l).why, 'host');
   assert.equal(parseSiteLists('<html>nope</html>'), null);
 });
+
+test('multi replies are keyed by lower-case name', async () => {
+  const { parseGrowthMulti, parseCitiesMulti, growthMultiUrl } = await import('../../src/shared/ikaMap.js');
+  const g = parseGrowthMulti({ ok: true, data: [{ playerName: 'Star Fleet', playerScore: [{ p: 5, d: { t: '08:00', d: '2', m: '1', y: '2026' } }] }] });
+  assert.equal(g['star fleet'][0].p, 5);
+  const c = parseCitiesMulti({ ok: true, data: [{ playerName: 'A', cities: [{ cityName: 'X', coords: '1:2', level: 3, resourceLevel: 4, tradegood: 1, tradegoodLevel: 5 }] }] });
+  assert.equal(c.a[0].name, 'X');
+  assert.equal(growthMultiUrl(['a b', 'c'], { server: 42, world: 62 }), 'https://api.ika-map.com/v1/players/growth-multiple?server=42&world=62&name=a%20b&name=c&scoreType=donations');
+});
