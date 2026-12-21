@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addSaved, removeSaved, messageKey, normalizeMessage, savedKeys } from '../../src/shared/savedMessages.js';
+import { formatMessages, addSaved, removeSaved, messageKey, normalizeMessage, savedKeys } from '../../src/shared/savedMessages.js';
 
 const m = { sender: 'Star Fleet', subject: 'Message', town: 'Earth [33:6]', date: '16.12.2026 23:23:15', body: 'I had started\n\n\n\nsetting up' };
 
@@ -24,4 +24,10 @@ test('empty messages are skipped, remove works', () => {
 });
 test('long text is cut', () => {
     assert.equal(normalizeMessage({ ...m, body: 'x'.repeat(9000) }).body.length, 5000);
+});
+test('formatMessages gives one readable block per message', () => {
+    const txt = formatMessages([normalizeMessage(m), normalizeMessage({ ...m, sender: 'POTUS', body: '' })]);
+    assert.match(txt, /From:\s+Star Fleet\nSubject: Message\nTown:\s+Earth \[33:6\]\nDate:\s+16.12.2026 23:23:15\n\nI had started/);
+    assert.match(txt, /-{20,}\n\nFrom:\s+POTUS[\s\S]*\(no text\)$/);
+    assert.equal(formatMessages([]), '');
 });

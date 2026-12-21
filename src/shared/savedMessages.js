@@ -36,3 +36,16 @@ export function addSaved(list, msgs, now = Date.now()) {
 
 export const removeSaved = (list, key) => (Array.isArray(list) ? list : []).filter(x => x.key !== key);
 export const savedKeys = (list) => new Set((Array.isArray(list) ? list : []).map(x => x.key));
+
+// A readable text of the given messages (for sending to other players or keeping): one block per message, plain text only.
+export function formatMessages(list) {
+    const line = '------------------------------------------------------------';
+    return (Array.isArray(list) ? list : []).map(m => [
+        `From:    ${m.sender || '-'}`,
+        `Subject: ${m.subject || '-'}`,
+        `Town:    ${m.town || '-'}`,
+        `Date:    ${m.date || '-'}`,
+        '',
+        m.body || '(no text)'
+    ].join('\n')).join(`\n\n${line}\n\n`);
+}

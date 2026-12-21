@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.38
+// @version      3.3.0-dev.39
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4154,6 +4154,21 @@
   }
   var removeSaved = (list, key) => (Array.isArray(list) ? list : []).filter((x) => x.key !== key);
   var savedKeys = (list) => new Set((Array.isArray(list) ? list : []).map((x) => x.key));
+  function formatMessages(list) {
+    const line = "------------------------------------------------------------";
+    return (Array.isArray(list) ? list : []).map((m) => [
+      `From:    ${m.sender || "-"}`,
+      `Subject: ${m.subject || "-"}`,
+      `Town:    ${m.town || "-"}`,
+      `Date:    ${m.date || "-"}`,
+      "",
+      m.body || "(no text)"
+    ].join("\n")).join(`
+
+${line}
+
+`);
+  }
 
   // src/modules/diplomacyInbox/diplomacyInbox.js
   var ROOT = "#tab_diplomacyAdvisor, #diplomacyAdvisor, #mainview";
@@ -4264,91 +4279,158 @@
     refresh();
     flash(btn, r.added ? `Saved ${r.added}` : "Already saved", "Save to TNT");
   }
-  function closePanel() {
-    const p = document.getElementById("tntSavedMessages");
-    if (p) p.remove();
+  var VIEW = "tntSavedMessages";
+  var hostOf = (ib) => document.getElementById("tab_diplomacyAdvisor") || (ib.table.closest(".contentBox01h") || ib.table).parentElement || ib.root;
+  function hideOthers(host) {
+    [...host.children].forEach((el) => {
+      if (el.id !== VIEW && el.dataset.tntHid == null) {
+        el.dataset.tntHid = el.style.display || "";
+        el.style.display = "none";
+      }
+    });
   }
-  function openPanel() {
-    closePanel();
-    const p = document.createElement("div");
-    p.id = "tntSavedMessages";
-    p.style.cssText = "position:fixed;z-index:100001;top:8vh;left:50%;transform:translateX(-50%);width:640px;max-width:94vw;max-height:80vh;overflow:auto;background:#fdf7dd;border:2px solid #b8860b;border-radius:6px;box-shadow:0 4px 18px #000a;font:13px sans-serif;color:#542c0f;padding:10px 12px";
-    const head = document.createElement("div");
-    head.style.cssText = "display:flex;justify-content:space-between;align-items:center;font-weight:bold;font-size:15px;margin-bottom:8px";
-    const title = document.createElement("span");
-    head.appendChild(title);
-    const x = document.createElement("a");
-    x.textContent = "\u2715";
-    x.style.cssText = "cursor:pointer;padding:0 6px";
-    x.addEventListener("click", closePanel);
-    head.appendChild(x);
-    p.appendChild(head);
-    const list = document.createElement("div");
-    p.appendChild(list);
+  function closeView() {
+    const v = document.getElementById(VIEW);
+    if (!v) return;
+    const host = v.parentElement;
+    v.remove();
+    if (host) [...host.children].forEach((el) => {
+      if (el.dataset.tntHid != null) {
+        el.style.display = el.dataset.tntHid;
+        delete el.dataset.tntHid;
+      }
+    });
+  }
+  var mk = (tag, css2, text2) => {
+    const e = document.createElement(tag);
+    if (css2) e.style.cssText = css2;
+    if (text2 != null) e.textContent = text2;
+    return e;
+  };
+  function gameButton(label, onClick2) {
+    const b = mk("a", "margin-right:6px;cursor:pointer;", label);
+    b.className = "button";
+    b.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      onClick2(b);
+    });
+    return b;
+  }
+  function openView() {
+    const ib = inbox();
+    if (!ib) return;
+    closeView();
+    const host = hostOf(ib);
+    const v = mk("div", "padding:10px 12px;background:#fdf7dd;border:1px solid #d9c98f;color:#542c0f;font:13px sans-serif;");
+    v.id = VIEW;
+    const top = mk("div", "display:flex;justify-content:space-between;align-items:center;margin-bottom:8px");
+    const title = mk("b", "font-size:15px");
+    top.append(title, gameButton("Back to Diplomatic Advisor", closeView));
+    const bar3 = mk("div", "margin:6px 0;display:flex;flex-wrap:wrap;gap:4px 0;align-items:center");
+    const list = mk("div");
+    const out = mk("div", "display:none;margin-top:8px");
+    v.append(top, bar3, list, out);
+    host.appendChild(v);
+    hideOthers(host);
+    const picked = /* @__PURE__ */ new Set();
+    const items = () => saved().slice().reverse();
     const draw = () => {
-      const items = saved().slice().reverse();
-      title.textContent = `TNT saved messages (${items.length})`;
+      const all = items();
+      for (const k of [...picked]) if (!all.some((m) => m.key === k)) picked.delete(k);
+      title.textContent = `TNT saved messages (${all.length})`;
       list.textContent = "";
-      if (!items.length) {
-        list.textContent = "Nothing saved yet. Open a message in the Diplomatic Advisor and press Save to TNT.";
+      if (!all.length) {
+        list.textContent = "Nothing saved yet. Tick messages in the inbox and press Save to TNT.";
         return;
       }
-      items.forEach((m) => {
-        const box = document.createElement("div");
-        box.style.cssText = "border-top:1px solid #d9c98f;padding:6px 0";
-        const line = document.createElement("div");
-        line.style.cssText = "cursor:pointer;display:flex;gap:10px;flex-wrap:wrap";
-        [[m.sender, "bold"], [m.subject, ""], [m.town, ""], [m.date, "opacity:.7"]].forEach(([t, css2]) => {
-          const s = document.createElement("span");
-          s.textContent = t || "-";
-          if (css2 === "bold") s.style.fontWeight = "bold";
-          else if (css2) s.style.cssText = css2;
-          line.appendChild(s);
+      const head = mk("div", "display:flex;gap:10px;font-weight:bold;padding:4px 0;border-bottom:1px solid #b8860b");
+      head.append(mk("span", "width:18px"), mk("span", "width:110px", "Sender"), mk("span", "flex:1", "Subject"), mk("span", "width:140px", "Town"), mk("span", "width:130px", "Date"));
+      list.appendChild(head);
+      all.forEach((m) => {
+        const box = mk("div", "border-bottom:1px solid #d9c98f;padding:4px 0");
+        const line = mk("div", "display:flex;gap:10px;align-items:center;cursor:pointer");
+        const cb = mk("input");
+        cb.type = "checkbox";
+        cb.checked = picked.has(m.key);
+        cb.style.cssText = "margin:0;width:18px";
+        cb.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (cb.checked) picked.add(m.key);
+          else picked.delete(m.key);
         });
-        const body = document.createElement("div");
-        body.style.cssText = "white-space:pre-wrap;margin:6px 0 4px;padding:6px 8px;background:#fff9;border-radius:3px;";
-        body.textContent = m.body || "(no text saved: open the message in the inbox and press Save to TNT again)";
-        const bar3 = document.createElement("div");
-        bar3.style.cssText = "text-align:right";
-        const del = document.createElement("a");
-        del.textContent = "Delete";
-        del.style.cssText = "cursor:pointer;color:#a00;margin-left:12px";
-        del.addEventListener("click", () => {
-          store(removeSaved(saved(), m.key));
-          draw();
-          refresh();
-        });
-        const cp = document.createElement("a");
-        cp.textContent = "Copy";
-        cp.style.cssText = "cursor:pointer;color:#036";
-        cp.addEventListener("click", () => {
-          try {
-            navigator.clipboard.writeText(`${m.sender} | ${m.subject} | ${m.town} | ${m.date}
-
-${m.body}`);
-            cp.textContent = "Copied";
-          } catch (e) {
-            cp.textContent = "Copy failed";
-          }
-        });
-        bar3.append(cp, del);
-        body.style.display = "none";
-        bar3.style.display = "none";
+        line.append(cb, mk("span", "width:110px;font-weight:bold", m.sender || "-"), mk("span", "flex:1", m.subject || "-"), mk("span", "width:140px", m.town || "-"), mk("span", "width:130px;opacity:.75", m.date || "-"));
+        const body = mk("div", "display:none;white-space:pre-wrap;margin:6px 0 2px 28px;padding:6px 8px;background:#fff9;border-radius:3px", m.body || "(no text saved)");
         line.addEventListener("click", () => {
-          const on = body.style.display === "none";
-          body.style.display = on ? "" : "none";
-          bar3.style.display = on ? "" : "none";
+          body.style.display = body.style.display === "none" ? "" : "none";
         });
-        box.append(line, body, bar3);
+        box.append(line, body);
         list.appendChild(box);
       });
     };
+    const chosen2 = () => items().filter((m) => picked.has(m.key));
+    const setAll = (on) => {
+      items().forEach((m) => on ? picked.add(m.key) : picked.delete(m.key));
+      draw();
+    };
+    let armed = null;
+    bar3.append(
+      gameButton("Select all", () => setAll(true)),
+      gameButton("Select none", () => setAll(false)),
+      gameButton("Generate text", (b) => {
+        const sel = chosen2();
+        if (!sel.length) return flash(b, "Tick messages first", "Generate text");
+        out.textContent = "";
+        const ta = mk("textarea", "width:98%;height:240px;font:12px monospace;box-sizing:border-box;");
+        ta.readOnly = true;
+        ta.value = formatMessages(sel);
+        const row = mk("div", "margin-top:4px");
+        row.append(
+          gameButton("Copy text", (c) => {
+            ta.select();
+            try {
+              navigator.clipboard.writeText(ta.value);
+              flash(c, "Copied", "Copy text");
+            } catch (e) {
+              flash(c, "Press Ctrl+C", "Copy text");
+            }
+          }),
+          gameButton("Close text", () => {
+            out.style.display = "none";
+            out.textContent = "";
+          })
+        );
+        out.append(mk("b", "", `Text of ${sel.length} message${sel.length > 1 ? "s" : ""}`), mk("br"), ta, row);
+        out.style.display = "";
+      }),
+      gameButton("Delete selected", (b) => {
+        const sel = chosen2();
+        if (!sel.length) return flash(b, "Tick messages first", "Delete selected");
+        if (armed !== b) {
+          armed = b;
+          setLabel(b, `Click again: delete ${sel.length}`);
+          setTimeout(() => {
+            if (armed === b) {
+              armed = null;
+              setLabel(b, "Delete selected");
+            }
+          }, 3e3);
+          return;
+        }
+        armed = null;
+        setLabel(b, "Delete selected");
+        sel.forEach((m) => store(removeSaved(saved(), m.key)));
+        draw();
+        refresh();
+      })
+    );
     draw();
-    document.body.appendChild(p);
   }
   function refresh() {
     const ib = inbox();
     if (!ib) return;
+    const open = document.getElementById(VIEW);
+    if (open) hideOthers(open.parentElement);
     if (saved().some((m) => !m.sender)) store(saved().filter((m) => m.sender));
     markColumn(ib);
     const anchor = bulkAnchor(ib.root, ib.table);
@@ -4359,7 +4441,7 @@ ${m.body}`);
     if (!save || !save.classList.contains("tntSaveBtn")) {
       const proto = anchor.kind === "table" ? Object.assign(document.createElement("a"), { className: "button" }) : del;
       save = makeButton(proto, "Save to TNT", (b) => saveSelected(inbox() || ib, b));
-      const list = makeButton(proto, `TNT saved (${n})`, openPanel);
+      const list = makeButton(proto, `TNT saved (${n})`, openView);
       list.classList.add("tntSavedListBtn");
       del.after(save);
       save.after(list);
@@ -4383,9 +4465,6 @@ ${m.body}`);
         }, 150);
       };
       if (typeof MutationObserver !== "undefined") new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
-      document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") closePanel();
-      });
       tnt.debug?.probe?.("diplomacy inbox markup", () => {
         const ib = inbox();
         return ib ? { rows: ib.entries.length, idx: ib.idx, hasHeader: !!ib.header, anchor: (() => {
@@ -6057,8 +6136,8 @@ ${m.body}`);
       if (upgradable) tdClass += " green";
       if (hasConstruction) bgColor = "#80404050";
       const first = buildingArray[0];
-      const openView = TNT_BUILDING_DEFINITIONS.find((def) => def.key === first.name)?.viewName || first.name;
-      const openAttrs = first.name && first.position !== void 0 ? ` data-open-view="${openView}" data-open-position="${first.position}"` : "";
+      const openView2 = TNT_BUILDING_DEFINITIONS.find((def) => def.key === first.name)?.viewName || first.name;
+      const openAttrs = first.name && first.position !== void 0 ? ` data-open-view="${openView2}" data-open-position="${first.position}"` : "";
       return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}"${openAttrs} style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};${openAttrs ? "cursor:pointer;" : ""}">${levelSum > 0 ? levelSum : "0"}</td>`;
     },
     // Visual progress class determination
