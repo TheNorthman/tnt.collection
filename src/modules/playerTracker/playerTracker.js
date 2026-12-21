@@ -360,6 +360,11 @@ function onMsgClick(t) {
 }
 
 // ika-map.com (third party): towns and the Donate score history of a player. Only on the button, never by itself; the result is kept on the record.
+async function ikaGet(url) {
+    try { const r = await fetch(url, { credentials: 'omit' }); if (r.ok) return await r.json(); } catch (e) { /* CORS or page rules: try the userscript request below */ }
+    if (typeof GM_xmlhttpRequest !== 'function') throw new Error('ika-map not reachable');
+    return new Promise((res, rej) => GM_xmlhttpRequest({ method: 'GET', url, timeout: 20000, onload: (r) => { try { res(JSON.parse(r.responseText)); } catch (e) { rej(e); } }, onerror: () => rej(new Error('request failed')), ontimeout: () => rej(new Error('timeout')) }));
+}
 async function ikaGetText(url) {
     try { const r = await fetch(url, { credentials: 'omit' }); if (r.ok) return await r.text(); } catch (e) { /* CORS or page rules: try the userscript request below */ }
     if (typeof GM_xmlhttpRequest !== 'function') throw new Error('ika-map not reachable');

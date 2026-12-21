@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.102
+// @version      3.3.0-dev.103
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5563,6 +5563,21 @@ ${line}
     }
     rerender();
     return true;
+  }
+  async function ikaGet(url) {
+    try {
+      const r = await fetch(url, { credentials: "omit" });
+      if (r.ok) return await r.json();
+    } catch (e) {
+    }
+    if (typeof GM_xmlhttpRequest !== "function") throw new Error("ika-map not reachable");
+    return new Promise((res, rej) => GM_xmlhttpRequest({ method: "GET", url, timeout: 2e4, onload: (r) => {
+      try {
+        res(JSON.parse(r.responseText));
+      } catch (e) {
+        rej(e);
+      }
+    }, onerror: () => rej(new Error("request failed")), ontimeout: () => rej(new Error("timeout")) }));
   }
   async function ikaGetText(url) {
     try {
