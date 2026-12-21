@@ -2,6 +2,7 @@ import { tnt } from '../../core/tnt.js';
 import { parseHighscoreHtml } from '../../ikariam/highscoreView.js';
 import { bar, segBar, zoneBar } from '../../shared/tipFormat.js';
 import { donorRating, islandSummary, mineRating, ratingLabel, nextState } from '../../shared/intel.js';
+import { serverFromHost, infoUrl, donateUrl, parseInfo, parseGrowth, trend } from '../../shared/ikaMap.js';
 import { removeSaved, formatMessages } from '../../shared/savedMessages.js';
 import { hidePremiumBanners } from '../../shared/premiumBanner.js';
 import { newRecord, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, describe, islandPlayers, observeScores, SCORE_FIELDS, observeHighscore } from '../../shared/playerTrack.js';
@@ -329,6 +330,46 @@ function onMsgClick(t) {
     return true;
 }
 
+// ika-map.com (third party): towns and the Donate score history of a player. Only on the button, never by itself; the result is kept on the record.
+const ikaCtx = () => serverFromHost(typeof location !== 'undefined' ? location.hostname : '');
+async function ikaGet(url) {
+    try { const r = await fetch(url, { credentials: 'omit' }); if (r.ok) return await r.json(); } catch (e) { /* CORS or page rules: try the userscript request below */ }
+    if (typeof GM_xmlhttpRequest !== 'function') throw new Error('ika-map not reachable');
+    return new Promise((res, rej) => GM_xmlhttpRequest({ method: 'GET', url, timeout: 20000, onload: (r) => { try { res(JSON.parse(r.responseText)); } catch (e) { rej(e); } }, onerror: () => rej(new Error('request failed')), ontimeout: () => rej(new Error('timeout')) }));
+}
+let ikaBusy = null, ikaMsg = '';
+async function fetchIkaMap(rec) {
+    const ctx = ikaCtx();
+    if (!ctx) { ikaMsg = 'This game server is not known to ika-map.'; return; }
+    ikaBusy = rec.name; ikaMsg = ''; rerender();
+    try {
+        const info = parseInfo(await ikaGet(infoUrl(rec.name, ctx)));
+        const hist = parseGrowth(await ikaGet(donateUrl(rec.name, ctx)));
+        if (!info && !hist) ikaMsg = 'ika-map has no data for this name.';
+        else { rec.ikaMap = { at: Date.now(), ...(info || {}), donate: (hist || []).map(x => [x.t, x.p]).slice(-120) }; save(); }
+    } catch (e) { ikaMsg = `ika-map failed: ${e && e.message}`; }
+    ikaBusy = null; rerender();
+}
+function ikaBox(rec) {
+    const m = rec.ikaMap, busy = ikaBusy === rec.name;
+    const btn = `<input type="button" class="button tntIkaFetch" data-ika-name="${esc(rec.name)}" value="${busy ? 'Fetching...' : m ? 'Fetch again' : 'Fetch from ika-map'}" />`;
+    let body = '';
+    if (m) {
+        const pts = (m.donate || []).map(([t, p]) => ({ t, p })), tr = trend(pts);
+        const gain = (v) => (v == null ? '?' : (v > 0 ? '+' : '') + fmt(v));
+        let svg = '';
+        if (pts.length > 1) { const t0 = pts[0].t, t1 = pts[pts.length - 1].t, lo = Math.min(...pts.map(x => x.p)), hi = Math.max(...pts.map(x => x.p)); svg = `<svg viewBox="0 0 100 20" preserveAspectRatio="none" style="width:100%;height:28px;display:block" title="Donate score, ${tr ? tr.days : '?'} days"><polyline points="${pts.map(x => `${((x.t - t0) / Math.max(1, t1 - t0) * 100).toFixed(1)},${(18 - (x.p - lo) / Math.max(1, hi - lo) * 16).toFixed(1)}`).join(' ')}" fill="none" stroke="#4a8f3a" stroke-width="1.6"/></svg>`; }
+        const donate = tr ? `<h4>Donate score (ika-map) <span style="font-weight:normal;color:${COLOR.dim}">the game's own highscore for donations</span></h4>${svg}
+          <div>Now <b>${fmt(tr.last)}</b>. Last 7 days <b style="color:${tr.d7 > 0 ? COLOR.up : '#c0392b'}">${gain(tr.d7)}</b>, last 30 days <b style="color:${tr.d30 > 0 ? COLOR.up : '#c0392b'}">${gain(tr.d30)}</b>.${tr.flatDays >= 3 ? ` <b style="color:#c0392b">No increase for ${tr.flatDays} days.</b>` : ''}</div>` : '';
+        const towns = (m.towns || []).length ? `<h4>Towns (ika-map): ${m.towns.length}</h4><table><tr><th>Town</th><th>Coords</th><th>Level</th><th>Wood</th><th>Luxury</th></tr>${m.towns.map(t => `<tr><td>${esc(t.name)}</td><td>${esc(t.coords)}</td><td>${fmt(t.level)}</td><td>${fmt(t.wood)}</td><td>${GOODS[t.good] ? `<img src="/cdn/all/both/resources/icon_${GOODS[t.good]}.png" alt="" style="height:14px;vertical-align:middle" onerror="this.remove()"> ` : ''}${fmt(t.lux)}</td></tr>`).join('')}</table>
+          <div>Total town levels <b>${fmt(m.towns.reduce((a, t) => a + (t.level || 0), 0))}</b>${(m.alliances || []).length ? `. Alliance history: ${m.alliances.map(esc).join(', ')}` : ''}</div>` : '';
+        body = `${donate}${towns}<div style="font-size:10.5px;color:${COLOR.dim}">Fetched ${ago(m.at)} ago from ika-map.com (a third party site, data may lag the game).</div>`;
+    }
+    return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>ika-map (third party)</h3><div class="content" style="padding:4px 8px;">
+      <div>${btn} <span style="color:${COLOR.dim};font-size:10.5px">Asks api.ika-map.com about this player when pressed. Nothing is sent automatically.</span></div>${ikaMsg ? `<div style="color:#c0392b">${esc(ikaMsg)}</div>` : ''}${body}
+    </div></div>`;
+}
+
 function playerDetail(rec) {
     const rt = donorRating(rec), st = stateOf(rec);
     const stateBtns = ['?', 'friend', 'neutral', 'enemy'].map(k => `<input type="button" class="button tntIcSetState" data-set-state="${k}" data-state-name="${esc(rec.name)}" value="${STATE_STYLE[k].t}" style="${st === k ? `outline:2px solid ${STATE_STYLE[k].c}` : ''}" />`).join(' ');
@@ -343,7 +384,7 @@ function playerDetail(rec) {
       <div>Status: ${stateBtns}</div>
       <h4>Donor rating <span style="font-weight:normal;color:${COLOR.dim}">(donated against the share his workers ask for)</span></h4>${gauge(rt, false)}${why}${none}
       <div style="font-size:10.5px;color:${COLOR.dim}">Each mine's donations are shared out by workers: a player with 20% of the workers is expected to give about 20% of what is donated. The rating is what he gave divided by that, over all mines seen. Below 0.35x is poor, below 0.8x low, up to 1.2x fair, above that generous. Worker numbers are the ones shown when we last saw the mine.</div>
-    </div></div>${box(rec)}`;
+    </div></div>${ikaBox(rec)}${box(rec)}`;
 }
 
 export function panelHtml() {
@@ -546,6 +587,8 @@ function onClick(e) {
     const goI = t.closest('[data-go-island]'), goM = t.closest('[data-go-mine]');
     if (goM) { e.preventDefault(); const [c, k] = goM.getAttribute('data-go-mine').split(':'); tnt.ikariam.do.mine.open(Number(c), k); return; }
     if (goI) { e.preventDefault(); tnt.ikariam.do.island.open(Number(goI.getAttribute('data-go-island'))); return; }
+    const ikaBtn = t.closest('.tntIkaFetch');
+    if (ikaBtn) { e.preventDefault(); const r = db()[key(ikaBtn.getAttribute('data-ika-name'))]; if (r && !ikaBusy) fetchIkaMap(r); return; }
     const star = t.closest('.tntTrackStar');
     if (star) { e.preventDefault(); e.stopPropagation(); const n = star.dataset.tntPlayer; isTracked(n) ? untrack(n) : track(n); decorateStars(); return; }
     const allBtn = t.closest('.tntPtCopyAll');

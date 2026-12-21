@@ -1,0 +1,51 @@
+// ikaMap.js: reading the public ika-map.com service (api.ika-map.com). Pure helpers, no DOM and no game globals.
+// Used only when the player presses "Fetch from ika-map" in the Intelligence Center: nothing here runs by itself.
+// Endpoints (found in the site's own scripts, no key needed, CORS allows the game origin):
+//   /v1/players/<name>/info?server=<n>&world=<n>            -> data { nicknames, alliances, states, playerID, cities[] }
+//   /v1/players/growth-multiple?server&world&name=..&scoreType=donations -> data [{ playerName, playerID, playerScore:[{p, d:{t,d,m,y}}] }]
+const SERVER = { cz: 11, en: 2, us: 42, pl: 31, gr: 16, fr: 15, hu: 18, ae: 41, tr: 40, es: 37, bg: 8 };
+export const API = 'https://api.ika-map.com/v1';
+
+// s62-us.ikariam.gameforge.com -> { server: 42, world: 62 }; null when the server code is not one ika-map knows.
+export function serverFromHost(host) {
+    const m = /^s(\d+)-([a-z]+)\.ikariam\./i.exec(String(host || ''));
+    if (!m) return null;
+    const server = SERVER[m[2].toLowerCase()];
+    return server ? { server, world: Number(m[1]) } : null;
+}
+export const infoUrl = (name, ctx) => `${API}/players/${encodeURIComponent(name)}/info?server=${ctx.server}&world=${ctx.world}`;
+export const donateUrl = (name, ctx) => `${API}/players/growth-multiple?server=${ctx.server}&world=${ctx.world}&name=${encodeURIComponent(name)}&scoreType=donations`;
+
+const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
+
+// info reply -> { towns:[{name, coords, level, wood, lux, good, islandId}], alliances:[], nicknames:[] } or null
+export function parseInfo(json) {
+    const d = json && json.ok !== false ? json.data : null;
+    if (!d || !Array.isArray(d.cities)) return null;
+    return {
+        towns: d.cities.map(c => ({ name: String(c.cityName || ''), coords: String(c.coords || ''), level: num(c.level), wood: num(c.resourceLevel), lux: num(c.tradegoodLevel), good: num(c.tradegood), islandId: num(c.islandID) })),
+        alliances: (Array.isArray(d.alliances) ? d.alliances : []).map(String),
+        nicknames: (Array.isArray(d.nicknames) ? d.nicknames : []).map(String)
+    };
+}
+
+// {t:'08:33', d:'15', m:'11', y:'2026'} -> ms (read as UTC: only differences between points are used)
+export const pointTime = (p) => { const [h, mi] = String(p.d?.t || '0:0').split(':'); return Date.UTC(Number(p.d?.y), Number(p.d?.m) - 1, Number(p.d?.d), Number(h) || 0, Number(mi) || 0); };
+
+// growth reply -> [{ t, p }] oldest first, for the first player in the reply
+export function parseGrowth(json) {
+    const row = json && json.ok !== false && Array.isArray(json.data) ? json.data[0] : null;
+    if (!row || !Array.isArray(row.playerScore)) return null;
+    return row.playerScore.map(s => ({ t: pointTime(s), p: num(s.p) })).filter(s => s.p != null && Number.isFinite(s.t)).sort((a, b) => a.t - b.t);
+}
+
+// points -> { last, d7, d30, flatDays }: score now, gain over the last 7 / 30 days (null when the history is shorter) and days since the score last rose
+export function trend(points) {
+    if (!points || !points.length) return null;
+    const DAY = 864e5, last = points[points.length - 1];
+    const at = (days) => { const t0 = last.t - days * DAY; const old = points.filter(s => s.t <= t0 + DAY / 2); return old.length && points[0].t <= t0 + DAY / 2 ? old[old.length - 1] : null; };
+    const gain = (days) => { const o = at(days); return o ? last.p - o.p : null; };
+    let flatFrom = last.t;
+    for (let i = points.length - 1; i > 0; i--) { if (points[i].p === points[i - 1].p) flatFrom = points[i - 1].t; else break; }
+    return { last: last.p, d7: gain(7), d30: gain(30), flatDays: Math.round((last.t - flatFrom) / DAY), days: Math.round((last.t - points[0].t) / DAY) };
+}

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Intelligence Center: player detail has an "ika-map" box (button only, never automatic): towns with levels and mine levels, alliance history and the Donate score history with 7/30 day gains, read from api.ika-map.com (third party). New userscript header `@connect api.ika-map.com`.
+
 - Intelligence Center: saved Diplomatic Advisor messages (Save to TNT) can be read, ticked, copied as text and deleted from a new "Diplomacy messages" frame on the dashboard (dev.66).
 - Mine tooltip: towns that worship the same god share the god bonus seen in any of them (dev.64).
 - Mine tooltip: the god bonus (and the total bonus) now follows the live header of every reply (`activeResourceBonuses` / `activeTradegoodBonuses`) instead of the last visit of the mine screen, so a Gods' Shrine upgrade shows at once (dev.63).
