@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.48
+// @version      3.3.0-dev.49
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4861,11 +4861,11 @@ ${line}
       return { rec, towns, levels: towns.reduce((a, t) => a + (t.level || 0), 0), him, me, all, seenOwn, last, wk };
     }).sort((x, y) => y.him - x.him);
     const lastText = (e) => e ? `<span style="color:${COLOR.dim}">${ago(e.t)}</span> ${esc2(describe(e))}` : `<span style="color:${COLOR.dim}">no change yet</span>`;
-    const dual = (him, me, all) => all > 0 ? segBar({ segs: [{ n: him, color: "#8fb8e0", title: "him" }, { n: me, color: "#7cc47c", title: "me" }, { n: Math.max(0, all - him - me), color: "#d8cfb4", title: "others" }], label: pctText(pct2(him, all)), right: `me ${pctText(pct2(me, all))}` }) : '<span style="color:' + COLOR.dim + '">open the mines again</span>';
+    const dual = (him, me, all) => all > 0 ? segBar({ segs: [{ n: me, color: "#7cc47c", title: "me" }, { n: him, color: "#8fb8e0", title: "player" }, { n: Math.max(0, all - him - me), color: "#d8cfb4", title: "others" }], label: pctText(pct2(me, all)), right: him > 0 ? pctText(pct2(him, all)) : "" }) : '<span style="color:' + COLOR.dim + '">open the mines again</span>';
     const myTowns = Object.keys(tnt.data.storage.city || {}).length;
     return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>Players on your islands (${recs.length})</h3><div class="content" style="padding:4px 8px;">
       <div>${own.size} island${own.size === 1 ? "" : "s"} of yours, ${mineSlots} mines, ${mines.size} seen. All donations seen: <b>${fmt2(allTotal)}</b>, yours: <b style="color:${COLOR.up}">${fmt2(myTotal)}</b> (${pctText(pct2(myTotal, allTotal))}). Click a player for the details.
-        <span class="legend"><span style="background:#8fb8e0"></span>player<span style="background:#7cc47c"></span>me<span style="background:#d8cfb4"></span>others</span></div>
+        <span class="legend"><span style="background:#7cc47c"></span>me (left number)<span style="background:#8fb8e0"></span>player (right number)<span style="background:#d8cfb4"></span>others</span></div>
       <table><colgroup><col style="width:17%"><col style="width:6%"><col style="width:7%"><col style="width:7%"><col style="width:12%"><col style="width:22%"><col style="width:10%"><col style="width:19%"></colgroup>
       <tr><th>Player</th><th class="r">Towns</th><th class="r">Levels</th><th class="r">Mines</th><th class="r">Donated</th><th>Share of the mines he is in</th><th class="r">7 days</th><th>Last change</th></tr>
       <tr class="tot" style="background:#E3F1D6"><td>Me</td><td class="r">${myTowns}</td><td class="r"></td><td class="r">${mines.size}</td><td class="r">${fmt2(myTotal)}</td><td>${dual(0, myTotal, allTotal)}</td><td class="r"></td><td></td></tr>
