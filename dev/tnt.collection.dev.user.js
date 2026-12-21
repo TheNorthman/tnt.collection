@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.103
+// @version      3.3.0-dev.104
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5634,8 +5634,10 @@ ${line}
   async function ikaAuto() {
     const pt = tnt.data.storage.playerTracker;
     if (!pt || ikaAutoBusy || !ikaOn()) return;
-    const recs = Object.values(db());
-    if (!recs.length || pt.ikaAutoAt && Date.now() - pt.ikaAutoAt < IKA_DAY || Date.now() - (pt.ikaAutoTry || 0) < 10 * 60 * 1e3) return;
+    const all = Object.values(db());
+    const dayDue = !pt.ikaAutoOk || Date.now() - pt.ikaAutoOk >= IKA_DAY;
+    const recs = dayDue ? all : all.filter((r) => !r.ikaMap);
+    if (!recs.length || Date.now() - (pt.ikaAutoTry || 0) < 10 * 60 * 1e3) return;
     const ctx = await ikaCtx();
     if (ctx.error) {
       pt.ikaAutoErr = ctx.error;
@@ -5644,6 +5646,7 @@ ${line}
     ikaAutoBusy = true;
     pt.ikaAutoTry = Date.now();
     pt.ikaAutoErr = null;
+    let saved2 = 0;
     try {
       for (let i = 0; i < recs.length; i += MULTI_MAX) {
         const part = recs.slice(i, i + MULTI_MAX), list = part.map((r) => r.name);
@@ -5660,16 +5663,22 @@ ${line}
         }
         for (const r of part) {
           const k = r.name.toLowerCase(), h = hist[k], t = towns[k];
-          if (!h && !t) continue;
+          if (!h && !t) {
+            r.ikaMap = r.ikaMap || { at: Date.now(), towns: [], donate: [] };
+            continue;
+          }
           r.ikaMap = { ...r.ikaMap || {}, at: Date.now(), ...t ? { towns: t } : {}, ...h ? { donate: h.map((x) => [x.t, x.p]).slice(-120) } : {} };
+          saved2++;
         }
         save();
         await new Promise((res) => setTimeout(res, 1500));
       }
-      pt.ikaAutoAt = Date.now();
-      save();
+      if (!pt.ikaAutoErr) {
+        if (dayDue) pt.ikaAutoOk = Date.now();
+        save();
+      }
       try {
-        if (!pt.world || Date.now() - pt.world.at > IKA_WAIT) await loadWorldMap();
+        if (dayDue && !pt.ikaAutoErr && (!pt.world || Date.now() - pt.world.at > IKA_WAIT)) await loadWorldMap();
       } catch (e) {
       }
     } catch (e) {
@@ -6241,7 +6250,7 @@ ${line}
       }
       tnt.debug?.probe?.("ika-map: state", () => {
         const pt = tnt.data.storage.playerTracker || {}, t = (x) => x ? `${Math.round((Date.now() - x) / 6e4)} min ago` : null;
-        return { host: location.hostname, listRead: t(pt.ikaLists && pt.ikaLists.at), listTried: t(pt.ikaListsTry), supported: ikaOn(), players: Object.keys(db()).length, autoDone: t(pt.ikaAutoAt), autoTried: t(pt.ikaAutoTry), autoError: pt.ikaAutoErr || null, worldLoaded: t(pt.world && pt.world.at), withIkaData: Object.values(db()).filter((r) => r.ikaMap).length };
+        return { host: location.hostname, listRead: t(pt.ikaLists && pt.ikaLists.at), listTried: t(pt.ikaListsTry), supported: ikaOn(), players: Object.keys(db()).length, autoDone: t(pt.ikaAutoOk), autoTried: t(pt.ikaAutoTry), autoError: pt.ikaAutoErr || null, worldLoaded: t(pt.world && pt.world.at), withIkaData: Object.values(db()).filter((r) => r.ikaMap).length };
       });
       tnt.debug?.probe?.("highscore: menu link", () => {
         const a = hsLink();
