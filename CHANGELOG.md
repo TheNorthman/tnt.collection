@@ -1,7 +1,7 @@
 # Changelog - All notable changes to TNT Collection will be documented in this file.
 
 ## [Unreleased]
-- Player tracker: star a player in the mine dialog list; the Players tab in TNT Options shows their towns, levels, donations per day and a change log (dev.40).
+- Player tracker: star a player in the mine dialog list; the Players tab in TNT Options shows their towns, levels, donations per day and a change log (dev.40), Spy button next to Refresh opens the same list in a dialog (dev.41).
 
 ### Added
 - Mine dialog (Sulfur Pit, Sawmill, ...): the "Other players on this island" table shows a bar under each player's Donated number (as wide as the number, not the resource picture) with the player's share of all donations on the island (your own row green, others blue).

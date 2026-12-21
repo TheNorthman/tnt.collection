@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.40
+// @version      3.3.0-dev.41
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4677,13 +4677,14 @@ ${line}
       if (!star) {
         star = document.createElement("span");
         star.className = "tntTrackStar";
-        star.style.cssText = "cursor:pointer;margin-right:4px;font-size:14px;";
+        star.style.cssText = "cursor:pointer;margin-right:5px;padding:0 4px;font-size:11px;line-height:16px;display:inline-block;border:1px solid #8B6B3D;border-radius:3px;background:#F8E7B3;white-space:nowrap;";
         nameEl.parentNode.insertBefore(star, nameEl);
       }
-      const on = isTracked(name), want = on ? "\u2605" : "\u2606";
+      const on = isTracked(name), want = on ? "\u2605 Tracked" : "\u2606 Track";
       if (star.textContent !== want) {
         star.textContent = want;
-        star.style.color = on ? "#b8860b" : "#8a7a5a";
+        star.style.color = on ? "#8a5a00" : "#542C0F";
+        star.style.background = on ? "#F3D27A" : "#F8E7B3";
       }
       star.title = on ? "Tracked by TNT (click to stop, history in TNT options > Players)" : "Track this player with TNT";
       star.dataset.tntPlayer = name;
@@ -4714,6 +4715,19 @@ ${line}
     rec.log.forEach((e) => lines.push(`${when(e.t)} ${describe(e)}`));
     return lines.join("\n");
   }
+  function openDialog() {
+    const html = `<div id="mainview"><div id="tntOptionsView"><div class="buildingDescription"><h1>Tracked players</h1></div>
+        <div class="tntPane" style="margin:6px 15px 6px 3px;">${panelHtml()}</div></div></div>`;
+    if (tnt.ikariam.do.window.show("TNTPlayers", html)) {
+      try {
+        hidePremiumBanners(document);
+      } catch (e) {
+      }
+      tnt.ikariam.do.window.refit();
+      return true;
+    }
+    return false;
+  }
   var observer3 = null;
   var timer = null;
   var playerTrackerModule = {
@@ -4742,7 +4756,7 @@ ${line}
         });
         observer3.observe(document.body, { childList: true, subtree: true });
       }
-      tnt.playerTracker = { track, untrack, isTracked, panelHtml };
+      tnt.playerTracker = { track, untrack, isTracked, panelHtml, openDialog };
     },
     destroy() {
       document.removeEventListener("click", onClick, true);
@@ -4754,6 +4768,11 @@ ${line}
   function onClick(e) {
     const t = e.target;
     if (!t || !t.closest) return;
+    if (t.closest(".tnt_spy_btn")) {
+      e.preventDefault();
+      openDialog();
+      return;
+    }
     const star = t.closest(".tntTrackStar");
     if (star) {
       e.preventDefault();
@@ -4763,7 +4782,7 @@ ${line}
       decorateStars();
       return;
     }
-    const boxEl = t.closest("#tntOptionsView [data-tnt-player]");
+    const boxEl = t.closest("[data-tnt-player]");
     if (!boxEl) return;
     const name = boxEl.getAttribute("data-tnt-player");
     if (t.closest(".tntPtRemove")) {
@@ -5102,6 +5121,7 @@ ${line}
         $leftButtons.append('<span class="tnt_panel_minimize_btn tnt_back" title="Minimize/Maximize panel"></span>');
         const $rightButtons = $('<div class="tnt_right_buttons"></div>');
         $rightButtons.append('<span class="tnt_refresh_btn" title="Refresh all cities"></span>');
+        $rightButtons.append('<span class="tnt_spy_btn" title="Tracked players (history of their towns and donations)"></span>');
         const $viewButtons = $('<div class="tnt_view_buttons"></div>');
         [["resources", "Show resources"], ["buildings", "Show buildings"], ["army", "Show army"], ["navy", "Show navy"]].forEach(([view, title]) => {
           $viewButtons.append(`<span class="tnt_view_btn tnt_view_${view}" data-view="${view}" title="${title}"></span>`);
@@ -6900,7 +6920,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   var tripSeconds = (D) => D.info ? D.F > 0 ? D.info.freighterJourneySeconds ?? D.info.journeySeconds * 20 : D.info.journeySeconds : null;
   var canLeave = (D, k) => Math.floor(Math.max(0, D.facts[k].src.stock - reserveOf(D.facts[k].src, prefs().reserves).reserve));
   var GOODS2 = ["wood", "wine", "marble", "crystal", "sulfur"];
-  function openDialog(res, srcId, dstId) {
+  function openDialog2(res, srcId, dstId) {
     const src = townFacts(srcId, res), dst = townFacts(dstId, res);
     if (!src || !dst) {
       toast2("TNT: no data for these towns yet. Visit them once so the table has numbers.");
@@ -7142,7 +7162,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     if (!el) return;
     const act = el.dataset.act, pf = prefs();
     if (act === "close") return closeDialog();
-    if (act === "swap") return openDialog(D.res, D.dstId, D.srcId);
+    if (act === "swap") return openDialog2(D.res, D.dstId, D.srcId);
     if (act === "wr") {
       pf.noWineOn = el.checked;
       savePrefs();
@@ -7305,11 +7325,11 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       e.preventDefault();
       if (e.shiftKey && tnt.settings.get("shippingShiftDrop", true) !== false) {
         quickRepeat(res, d.cityId, dstId).then((done) => {
-          if (!done) openDialog(res, d.cityId, dstId);
+          if (!done) openDialog2(res, d.cityId, dstId);
         });
         return;
       }
-      openDialog(res, d.cityId, dstId);
+      openDialog2(res, d.cityId, dstId);
     });
   }
   var shippingModule = {
@@ -10743,6 +10763,12 @@ body[data-tnt] #tnt_info_resources td.tnt_config_footer, body[data-tnt] #tnt_inf
 #tntOptionsView tr.tntOvItem { cursor: move; }
 body[data-tnt] #tnt_info_resources.tnt_jumponly .tnt_view_buttons { display: none !important; }
 #tntOptionsView select.tntSelect { margin-left: 6px; font-size: 11px; }
+
+/* Spy button: opens the tracked players dialog (a small hooded eye, drawn inline) */
+body[data-tnt] .tnt_right_buttons .tnt_spy_btn:before {
+    content: ""; position: absolute; top: 2px; left: 2px; right: 2px; bottom: 2px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M1 12 C5 5 19 5 23 12 C19 19 5 19 1 12Z' fill='%23fff8dc' stroke='%23333' stroke-width='1.6'/%3E%3Ccircle cx='12' cy='12' r='4.2' fill='%23542c0f'/%3E%3Ccircle cx='12' cy='12' r='1.6' fill='%23000'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 /* TNT dev report bar (dev builds only) */
 body[data-tnt] .tnt_debug_bar {
     position: fixed !important;

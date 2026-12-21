@@ -279,6 +279,7 @@ tnt.dataCollector = {
             // Right side buttons (Refresh = city switcher)
             const $rightButtons = $('<div class="tnt_right_buttons"></div>');
             $rightButtons.append('<span class="tnt_refresh_btn" title="Refresh all cities"></span>');
+            $rightButtons.append('<span class="tnt_spy_btn" title="Tracked players (history of their towns and donations)"></span>');
 
             // One button per table, in this order: resources, buildings (first line), army, navy (second line).
             // They sit in the table's "City" cell (placed by tnt.events.alignControls), not in the corner with the other two.

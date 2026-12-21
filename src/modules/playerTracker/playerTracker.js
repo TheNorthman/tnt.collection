@@ -1,4 +1,5 @@
 import { tnt } from '../../core/tnt.js';
+import { hidePremiumBanners } from '../../shared/premiumBanner.js';
 import { newRecord, observeIsland, observeMine, donationPerDay, totalDonated, townList, describe } from '../../shared/playerTrack.js';
 // playerTracker: follow other players and see how they change over time (a leech who barely donates, a rival growing).
 //  - pick: a star next to the player's name in the mine dialog's "Other players on this island" table
@@ -49,11 +50,11 @@ function decorateStars(root = document) {
         if (!star) {
             star = document.createElement('span');
             star.className = 'tntTrackStar';
-            star.style.cssText = 'cursor:pointer;margin-right:4px;font-size:14px;';
+            star.style.cssText = 'cursor:pointer;margin-right:5px;padding:0 4px;font-size:11px;line-height:16px;display:inline-block;border:1px solid #8B6B3D;border-radius:3px;background:#F8E7B3;white-space:nowrap;';
             nameEl.parentNode.insertBefore(star, nameEl);
         }
-        const on = isTracked(name), want = on ? '\u2605' : '\u2606';
-        if (star.textContent !== want) { star.textContent = want; star.style.color = on ? '#b8860b' : '#8a7a5a'; }
+        const on = isTracked(name), want = on ? '\u2605 Tracked' : '\u2606 Track';
+        if (star.textContent !== want) { star.textContent = want; star.style.color = on ? '#8a5a00' : '#542C0F'; star.style.background = on ? '#F3D27A' : '#F8E7B3'; }
         star.title = on ? 'Tracked by TNT (click to stop, history in TNT options > Players)' : 'Track this player with TNT';
         star.dataset.tntPlayer = name;
     });
@@ -86,6 +87,14 @@ export function asText(rec) {
     return lines.join('\n');
 }
 
+// the dialog opened by the Spy button next to the refresh button of the overview panel
+export function openDialog() {
+    const html = `<div id="mainview"><div id="tntOptionsView"><div class="buildingDescription"><h1>Tracked players</h1></div>
+        <div class="tntPane" style="margin:6px 15px 6px 3px;">${panelHtml()}</div></div></div>`;
+    if (tnt.ikariam.do.window.show('TNTPlayers', html)) { try { hidePremiumBanners(document); } catch (e) { /* ignore */ } tnt.ikariam.do.window.refit(); return true; }
+    return false;
+}
+
 let observer = null, timer = null;
 export const playerTrackerModule = {
     id: 'playerTracker',
@@ -98,16 +107,17 @@ export const playerTrackerModule = {
             observer = new MutationObserver(() => { if (timer) return; timer = setTimeout(() => { timer = null; try { decorateStars(); } catch (e) { /* ignore */ } }, 100); });
             observer.observe(document.body, { childList: true, subtree: true });
         }
-        tnt.playerTracker = { track, untrack, isTracked, panelHtml };
+        tnt.playerTracker = { track, untrack, isTracked, panelHtml, openDialog };
     },
     destroy() { document.removeEventListener('click', onClick, true); if (observer) observer.disconnect(); observer = null; delete tnt.playerTracker; }
 };
 function onClick(e) {
     const t = e.target;
     if (!t || !t.closest) return;
+    if (t.closest('.tnt_spy_btn')) { e.preventDefault(); openDialog(); return; }
     const star = t.closest('.tntTrackStar');
     if (star) { e.preventDefault(); e.stopPropagation(); const n = star.dataset.tntPlayer; isTracked(n) ? untrack(n) : track(n); decorateStars(); return; }
-    const boxEl = t.closest('#tntOptionsView [data-tnt-player]');
+    const boxEl = t.closest('[data-tnt-player]');
     if (!boxEl) return;
     const name = boxEl.getAttribute('data-tnt-player');
     if (t.closest('.tntPtRemove')) { untrack(name); boxEl.remove(); }
