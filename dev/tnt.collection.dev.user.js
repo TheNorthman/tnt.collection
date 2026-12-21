@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.130
+// @version      3.3.0-dev.131
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5847,7 +5847,10 @@ ${line}
     return a >= 1e9 ? (v / 1e9).toFixed(1) + "G" : a >= 1e6 ? (v / 1e6).toFixed(1) + "M" : a >= 1e3 ? (v / 1e3).toFixed(a >= 1e4 ? 0 : 1) + "k" : String(Math.round(v));
   };
   function donationGraph(recs, full = false) {
-    if (!ikaOn()) return full ? '<div style="padding:8px">ika-map does not support this world, so there is no history to draw.</div>' : "";
+    if (!ikaOn()) {
+      const msg = `<div style="padding:4px 2px;color:${COLOR.dim}">No graph on this world: the histories come from ika-map, and it does not cover ${esc2(typeof location !== "undefined" ? location.hostname.split(".")[0] : "this world")}.</div>`;
+      return full ? msg : foldBox("graph", "Graphs", "(not available here)", msg);
+    }
     const now = Date.now(), days = full ? graphDays() : 30, from = days ? now - days * 864e5 : 0;
     const dayText = days ? `last ${days} days` : "all we have";
     const mk2 = graphMetric(), mDef = METRICS.find((m) => m[0] === mk2);
@@ -6576,7 +6579,7 @@ ${line}
     const btn = (attrs, label) => `<a class="button" ${attrs} style="cursor:pointer;display:block;box-sizing:border-box;width:100%;margin:3px 0;text-align:center">${label}</a>`;
     return `${nav.v !== "dash" ? btn('data-back-dash="1"', "\u25C0 Dashboard") : ""}
       ${autoStatus()}
-      ${ikaOn() ? btn('data-go-map="1"', "World view") + btn('data-go-graphs="1"', "Graphs") : ""}${btn('data-go-battles="1"', `Battles (${Object.keys(bstore().battles).length})`)}${btn('data-go-messages="1"', `Diplomacy messages (${savedMsgs().length})`)}${btn('data-copy-all="1"', "Copy all as text")}`;
+      ${ikaOn() ? btn('data-go-map="1"', "World view") : ""}${btn('data-go-graphs="1"', "Graphs")}${btn('data-go-battles="1"', `Battles (${Object.keys(bstore().battles).length})`)}${btn('data-go-messages="1"', `Diplomacy messages (${savedMsgs().length})`)}${btn('data-copy-all="1"', "Copy all as text")}`;
   }
   function autoStatus() {
     const pt = tnt.data.storage.playerTracker || {}, recs = Object.values(db()), now = Date.now();
