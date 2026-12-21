@@ -61,9 +61,17 @@ export function observeMine(rec, mine, island, now = Date.now()) {
     if (!rows.length) return 0;
     const row = rows[0];
     if (row.avatarId) rec.avatarId = row.avatarId;
+    // workers: a player's further towns are rows without a name under his first row, so they are added to the player above
+    let who = null, totalWorkers = 0, workers = 0;
+    for (const p of mine.players) {
+        if (String(p.name || '').trim()) who = p.name;
+        const w = Number.isFinite(p.workers) ? p.workers : 0;
+        totalWorkers += w;
+        if (who && same(who, rec.name)) workers += w;
+    }
     const key = `${island?.id ?? 0}:${mine.kind}`;
     const old = rec.donations[key];
-    const cur = { amount: row.donated, workers: row.workers ?? null, level: mine.level ?? null, islandId: island?.id ?? null, islandName: island?.name || '', x: island?.x ?? null, y: island?.y ?? null, good: island?.tradegoodType ?? null, kind: mine.kind, seen: now,
+    const cur = { amount: row.donated, workers: workers || (row.workers ?? null), totalWorkers: totalWorkers || null, level: mine.level ?? null, islandId: island?.id ?? null, islandName: island?.name || '', x: island?.x ?? null, y: island?.y ?? null, good: island?.tradegoodType ?? null, kind: mine.kind, seen: now,
         // what the whole island put in, and what the viewing account itself donated: to compare (not logged as changes)
         total: mine.players.reduce((a, p) => a + (Number.isFinite(p.donated) ? p.donated : 0), 0), own: mine.players.filter(p => p.own).reduce((a, p) => a + (Number.isFinite(p.donated) ? p.donated : 0), 0) };
     let n = 0;
