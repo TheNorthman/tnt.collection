@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.93
+// @version      3.3.0-dev.94
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5967,24 +5967,29 @@ ${line}
     }, 600);
   }
   async function scanCategories() {
-    const sel = [...document.querySelectorAll("select")].find((x) => !x.closest("#tntOptionsView, #TNTPlayers") && /Total|score|builder|Donate/i.test(x.textContent) && x.options.length >= 5);
-    if (!sel) return;
-    const start = sel.selectedIndex;
-    for (let i = 0; i < sel.options.length; i++) {
-      if (i === start || !sel.isConnected) continue;
-      sel.selectedIndex = i;
+    const find = () => document.getElementById("js_highscoreType") || document.querySelector('select[name="highscoreType"]');
+    const first = find();
+    if (!first) return;
+    const values = [...first.options].map((o) => o.value), start = first.value;
+    const pick = async (v) => {
+      const sel = find();
+      if (!sel) return false;
+      sel.value = v;
       await new Promise((res) => {
         hsWaiter = res;
         setTimeout(res, 4e3);
         sel.dispatchEvent(new Event("change", { bubbles: true }));
       });
-      await new Promise((r) => setTimeout(r, 400));
+      await new Promise((r) => setTimeout(r, 500));
+      return true;
+    };
+    for (const v of values) {
+      if (v === start) continue;
+      if (!await pick(v)) break;
     }
     hsWaiter = null;
-    if (sel.isConnected) {
-      sel.selectedIndex = start;
-      sel.dispatchEvent(new Event("change", { bubbles: true }));
-    }
+    await pick(start);
+    hsWaiter = null;
   }
   function fillHighscore() {
     let name = null;
