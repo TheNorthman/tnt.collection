@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.87
+// @version      3.3.0-dev.88
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5392,12 +5392,11 @@ ${line}
     return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>Intelligence Center</h3><div class="content" style="padding:4px 8px;">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div>${islands.length} island${islands.length === 1 ? "" : "s"} of yours, ${islands.length * 2} mines, ${seenMines} seen. All donations seen <b>${fmt2(allTotal)}</b>, yours <b style="color:${COLOR.up}">${fmt2(myTotal)}</b> (${pctText(pct2(myTotal, allTotal))}). ${recs.length} players followed.</div>
         <span><input type="button" class="button" data-go-map="1" value="World map" /> <input type="button" class="button tntPtCopyAll" value="Copy all as text" /></span></div>
-      <div class="tntIcGrid" style="margin-top:4px"><div class="tntIcFrame" data-go-map="1" style="padding:4px 8px"><b>World map</b> <span style="color:${COLOR.dim}">your towns and the followed players' towns on the world, drawn from ika-map data.</span></div><div class="tntIcFrame" data-go-messages="1" style="padding:4px 8px"><b>Diplomacy messages</b> <span style="color:${COLOR.dim}">${savedMsgs().length} saved from the Diplomatic Advisor (Save to TNT). Click to read, copy or delete.</span></div></div>
-      <h4>Islands <span style="font-weight:normal;color:${COLOR.dim}">(click a frame for the island dashboard)</span></h4>
-      <div class="tntIcGrid">${islands.map((i) => islandFrame(i, recs)).join("") || "<div>No island of yours is known yet.</div>"}</div>
-      ${weakest.length ? `<h4>Weakest donors <span style="font-weight:normal;color:${COLOR.dim}">(his donations against the share his workers ask for; 1.0x = fair)</span></h4><div class="tntIcGrid tntIcWide">${weakest.map((x) => `<div class="tntIcFrame" data-go-player="${esc2(x.r.name)}" style="padding:3px 6px"><div style="display:flex;justify-content:space-between"><b>${esc2(x.r.name)}</b>${stateChip(x.r)}</div>${gauge(x.rt, false)}</div>`).join("")}</div>` : ""}
-      <h4>Players <span style="font-weight:normal;color:${COLOR.dim}">(drag to rearrange, click for the details, click the tag to set friend / neutral / enemy)</span></h4>
-      <div class="tntIcGrid" id="tntIcPlayers">${orderedPlayers(recs).map((r) => playerFrame(r, own)).join("") || "<div>No players yet. Visit your islands and open the mines.</div>"}</div>
+      ${showSec("islands") ? `<h4>Islands <span style="font-weight:normal;color:${COLOR.dim}">(click a frame for the island dashboard)</span></h4>
+      <div class="tntIcGrid">${islands.map((i) => islandFrame(i, recs)).join("") || "<div>No island of yours is known yet.</div>"}</div>` : ""}
+      ${showSec("bad") && weakest.length ? `<h4>Weakest donors <span style="font-weight:normal;color:${COLOR.dim}">(his donations against the share his workers ask for; 1.0x = fair)</span></h4><div class="tntIcGrid tntIcWide">${weakest.map((x) => `<div class="tntIcFrame" data-go-player="${esc2(x.r.name)}" style="padding:3px 6px"><div style="display:flex;justify-content:space-between"><b>${esc2(x.r.name)}</b>${stateChip(x.r)}</div>${gauge(x.rt, false)}</div>`).join("")}</div>` : ""}
+      ${showSec("players") ? `<h4>Players <span style="font-weight:normal;color:${COLOR.dim}">(drag to rearrange, click for the details, click the tag to set friend / neutral / enemy)</span></h4>
+      <div class="tntIcGrid" id="tntIcPlayers">${orderedPlayers(recs).map((r) => playerFrame(r, own)).join("") || "<div>No players yet. Visit your islands and open the mines.</div>"}</div>` : ""}
     </div></div>`;
   }
   function islandDashboard(recs, id) {
@@ -5514,10 +5513,21 @@ ${line}
   }
   var ikaBusy = null;
   var ikaMsg = "";
+  var IKA_WAIT = 3 * 3600 * 1e3;
+  var waitText = (ms) => {
+    const m = Math.ceil(ms / 6e4);
+    return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
+  };
   async function fetchIkaMap(rec) {
     const ctx = ikaCtx();
     if (!ctx) {
       ikaMsg = "This game server is not known to ika-map.";
+      return;
+    }
+    const left = rec.ikaMap ? IKA_WAIT - (Date.now() - rec.ikaMap.at) : 0;
+    if (left > 0) {
+      ikaMsg = `ika-map data was fetched ${ago(rec.ikaMap.at)} ago: next update in ${waitText(left)}.`;
+      rerender();
       return;
     }
     ikaBusy = rec.name;
@@ -5540,7 +5550,7 @@ ${line}
   function ikaBox(rec) {
     const m = rec.ikaMap, busy = ikaBusy === rec.name;
     const mapBtn = `<input type="button" class="button" data-go-map="1" value="World map" />`;
-    const btn = `<input type="button" class="button tntIkaFetch" data-ika-name="${esc2(rec.name)}" value="${busy ? "Fetching..." : m ? "Fetch again" : "Fetch from ika-map"}" />`;
+    const btn = `<input type="button" class="button tntIkaFetch" data-ika-name="${esc2(rec.name)}" value="${busy ? "Fetching..." : m ? Date.now() - m.at < IKA_WAIT ? `Fetched (again in ${waitText(IKA_WAIT - (Date.now() - m.at))})` : "Fetch again" : "Fetch from ika-map"}" />`;
     let body = "";
     if (m) {
       const pts = (m.donate || []).map(([t, p]) => ({ t, p })), tr = trend(pts);
@@ -5573,6 +5583,12 @@ ${line}
     const ctx = ikaCtx();
     if (!ctx) {
       mapMsg = "This game server is not known to ika-map.";
+      rerender();
+      return;
+    }
+    const wl = (tnt.data.storage.playerTracker || {}).world;
+    if (wl && Date.now() - wl.at < IKA_WAIT) {
+      mapMsg = `World data was loaded ${ago(wl.at)} ago: next update in ${waitText(IKA_WAIT - (Date.now() - wl.at))}.`;
       rerender();
       return;
     }
@@ -5688,7 +5704,7 @@ ${line}
           `;
     }
     return `${crumbs("World map")}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>World map (from ika-map)</h3><div class="content" style="padding:4px 8px;">
-      <div><input type="button" class="button tntMapLoad" value="${mapBusy ? "Loading..." : w ? "Reload world data" : "Load world data"}" /> <span style="color:${COLOR.dim};font-size:10.5px">Asks api.ika-map.com once for the whole world (about 2 MB) when pressed. Nothing is sent automatically.</span></div>
+      <div><input type="button" class="button tntMapLoad" value="${mapBusy ? "Loading..." : w ? Date.now() - w.at < IKA_WAIT ? `Loaded (reload in ${waitText(IKA_WAIT - (Date.now() - w.at))})` : "Reload world data" : "Load world data"}" /> <span style="color:${COLOR.dim};font-size:10.5px">Asks api.ika-map.com once for the whole world (about 2 MB) when pressed. Nothing is sent automatically.</span></div>
       ${mapMsg ? `<div style="color:#c0392b">${esc2(mapMsg)}</div>` : ""}${w && !sideBroken ? svg : w ? `<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${svg}</div><div style="width:240px;flex:none;box-sizing:border-box;font-size:11px;padding:6px 8px;border:1px solid #d9c98f;background:#fff9">${mapSel != null ? mapIsland(mapSel, w, own, recs) : mapLegend(w, own, recs)}</div></div>` : ""}</div></div>`;
   }
   function playerDetail(rec) {
@@ -5733,12 +5749,22 @@ ${line}
     });
     return own;
   };
-  var sideWanted = () => nav.v === "map" && !!(tnt.data.storage.playerTracker || {}).world && !sideBroken;
+  var sideKind = () => nav.v === "map" && !!(tnt.data.storage.playerTracker || {}).world ? "map" : "nav";
+  var sideWanted = () => !sideBroken;
+  var showSec = (k) => ((tnt.data.storage.playerTracker || {}).show || {})[k] !== false;
+  function navInner() {
+    const chk = (k, label) => `<div><a class="tntPtGo" data-nav-toggle="${k}" style="text-decoration:none">${showSec(k) ? "\u2611" : "\u2610"} ${label}</a></div>`;
+    return `${nav.v !== "dash" ? '<div style="margin-bottom:4px"><a class="tntPtGo tntPtBack">\u25C0 Dashboard</a></div>' : ""}
+      ${chk("islands", "Islands")}${chk("players", "Players")}${chk("bad", "Bad donors")}
+      <hr style="border:0;border-top:1px solid #d9c98f;margin:6px 0">
+      <div><a class="tntPtGo" data-go-map="1"${nav.v === "map" ? ' style="font-weight:bold"' : ""}>World view</a></div>
+      <div><a class="tntPtGo" data-go-messages="1"${nav.v === "messages" ? ' style="font-weight:bold"' : ""}>Diplomacy messages</a> <span style="color:${COLOR.dim}">${savedMsgs().length}</span></div>`;
+  }
   var sideInner = () => {
     const w = (tnt.data.storage.playerTracker || {}).world;
-    return `${STYLE}<div class="tntPt" style="font-size:11px;text-align:left;white-space:normal">${mapSel != null ? mapIsland(mapSel, w, mapOwn(), db()) : mapLegend(w, mapOwn(), db())}</div>`;
+    return `${STYLE}<div class="tntPt" style="font-size:11px;text-align:left;white-space:normal">${sideKind() === "map" ? mapSel != null ? mapIsland(mapSel, w, mapOwn(), db()) : mapLegend(w, mapOwn(), db()) : navInner()}</div>`;
   };
-  var sideHtml = () => sideWanted() ? `<div class="dynamic" id="tntMapSide"><h3 class="header">World map</h3><div class="content">${sideInner()}</div><div class="footer"></div></div>` : "";
+  var sideHtml = () => sideWanted() ? `<div class="dynamic" id="tntMapSide" data-kind="${sideKind()}"><h3 class="header">${sideKind() === "map" ? "World map" : "Navigation"}</h3><div class="content">${sideInner()}</div><div class="footer"></div></div>` : "";
   function updateSide() {
     const box2 = document.getElementById("tntMapSide");
     const c = box2 && box2.querySelector(".content");
@@ -5747,7 +5773,10 @@ ${line}
   function rerender() {
     const root = document.querySelector("#TNTPlayers .tntPane");
     if (root) {
-      if (!!document.getElementById("tntMapSide") !== sideWanted()) return openDialog();
+      {
+        const sb = document.getElementById("tntMapSide");
+        if (sideWanted() && (!sb || sb.getAttribute("data-kind") !== sideKind())) return openDialog();
+      }
       root.innerHTML = panelHtml();
       updateSide();
       tnt.ikariam.do.window.refit();
@@ -6029,12 +6058,24 @@ ${line}
     }
   }
   function onClick(e) {
+    var _a;
     const t = e.target;
     if (!t || !t.closest) return;
     if (t.closest(".tnt_spy_btn") || t.closest("[data-open-ic]")) {
       e.preventDefault();
       nav = { v: "dash" };
       openDialog();
+      return;
+    }
+    const navTog = t.closest("[data-nav-toggle]");
+    if (navTog) {
+      e.preventDefault();
+      const root = (_a = tnt.data.storage).playerTracker || (_a.playerTracker = { players: {} });
+      const k = navTog.getAttribute("data-nav-toggle");
+      root.show = { ...root.show || {}, [k]: !showSec(k) };
+      save();
+      if (nav.v !== "dash") nav = { v: "dash" };
+      rerender();
       return;
     }
     if (t.closest("[data-go-map]")) {

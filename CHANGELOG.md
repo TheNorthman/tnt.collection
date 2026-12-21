@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Intelligence Center: a Navigation side box (game side list) with section toggles (Islands, Players, Bad donors) and links to World view and Diplomacy messages; ika-map fetches limited to once per 3 hours (dev.88).
+
 - Intelligence Center: "World map" frame draws the world (islands with players, your towns, followed players' towns coloured friend/neutral/enemy) from ika-map world data, loaded by button only.
 
 - Intelligence Center: player detail has an "ika-map" box (button only, never automatic): towns with levels and mine levels, alliance history and the Donate score history with 7/30 day gains, read from api.ika-map.com (third party). New userscript header `@connect api.ika-map.com`.
