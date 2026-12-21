@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.109
+// @version      3.3.0-dev.110
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2412,12 +2412,27 @@
     if (!rep.rounds && rep.outcome.length) rep.rounds = Math.max(...rep.outcome.map((o) => o.round));
     return rep;
   }
+  function parseDetailedRound(html) {
+    const h = String(html ?? "");
+    const id = (/detailedCombatId=(\d+)/.exec(h) || [])[1];
+    const rd = /Round\s*(?:<br\s*\/?>)?\s*(\d+)\s*\/\s*(\d+)/i.exec(h);
+    if (!id || !rd) return null;
+    const un = /class="militarySize"[^>]*>\s*(\d[\d,.]*)\s*\(\s*-?\s*(\d[\d,.]*)\s*\)/i.exec(h), mo = /class="morale[^"]*"[^>]*>\s*(\d+)\s*%/i.exec(h);
+    const num8 = (x) => Number(String(x).replace(/[,.]/g, ""));
+    return { id, round: +rd[1], rounds: +rd[2], at: parseGameDate((/\((\d{1,2}\.\d{1,2}\.\d{4}[^)]*)\)/.exec(toText(h)) || [])[1]), units: un ? num8(un[1]) : null, lost: un ? num8(un[2]) : null, morale: mo ? +mo[1] : null };
+  }
   function parseBattleReply(tuples) {
     if (!Array.isArray(tuples)) return null;
     let out = null;
     for (const t of tuples) {
       if (!(Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && /military|combat|battle/i.test(String(t[1][0])) && typeof t[1][1] === "string")) continue;
-      const html = t[1][1], rep = parseCombatReport(html), list = parseCombatList(html);
+      const html = t[1][1];
+      if (/DetailedReport/i.test(String(t[1][0]))) {
+        const d = parseDetailedRound(html);
+        if (d) out = { view: String(t[1][0]), report: null, list: [], detail: d };
+        continue;
+      }
+      const rep = parseCombatReport(html), list = parseCombatList(html);
       if (rep || list.length) out = { view: String(t[1][0]), report: rep, list: rep ? [] : list };
     }
     return out;
@@ -5113,6 +5128,21 @@ ${line}
     for (const b of list) t[outcomeOf(b, ownTowns)]++;
     return t;
   }
+  function mergeDetail(store2, d) {
+    const b = store2.battles[`id${d.id}`] || Object.values(store2.battles).find((x) => x.id === d.id);
+    if (!b) return false;
+    b.detail = { ...b.detail || {}, [d.round]: { at: d.at, units: d.units, lost: d.lost, morale: d.morale } };
+    b.rounds = Math.max(b.rounds || 0, d.rounds || 0);
+    return true;
+  }
+  function cleanup(store2) {
+    let n = 0;
+    for (const [k, b] of Object.entries(store2.battles)) if (!b.town && !b.listSeen) {
+      delete store2.battles[k];
+      n++;
+    }
+    return n;
+  }
 
   // src/shared/playerTrack.js
   var LOG_MAX = 300;
@@ -6157,6 +6187,10 @@ ${line}
     var _a;
     const r = (_a = tnt.data.storage).battles || (_a.battles = { battles: {} });
     r.battles || (r.battles = {});
+    if (!r.cleaned) {
+      r.cleaned = 1;
+      if (cleanup(r)) save();
+    }
     return r;
   };
   var ownTownNames = () => Object.values(tnt.data.storage.city || {}).map((c) => c && c.name).filter(Boolean);
@@ -6202,6 +6236,7 @@ ${line}
       ${b.winners || b.losers ? `<div style="margin-top:4px"><b style="color:#1d7a1d">Winners:</b> ${esc2(b.winners)} &nbsp; <b style="color:#b52a2a">Losers:</b> ${esc2(b.losers)}</div>` : ""}
       ${(b.result || []).length ? `<div style="margin-top:4px;color:${COLOR.dim}">${b.result.map(esc2).join("<br>")}</div>` : ""}
       ${out}
+      ${b.detail ? `<h4>Rounds <span style="font-weight:normal;color:${COLOR.dim}">(attacker units, losses and morale, from the detailed report)</span></h4>${Object.entries(b.detail).map(([r, d]) => `<div>Round ${r}${d.at ? ` (${esc2(new Date(d.at).toLocaleTimeString("en-GB"))})` : ""}: ${d.units != null ? `${fmt2(d.units)} units (-${fmt2(d.lost)})` : ""}${d.morale != null ? `, morale ${d.morale}%` : ""}</div>`).join("")}` : ""}
       ${!b.detailSeen && !b.missing ? `<div style="margin-top:4px;color:${COLOR.dim}">Only the list row is stored. Open this report in the Military window to store its details.</div>` : ""}
     </div></div>`;
   }
@@ -6542,6 +6577,7 @@ ${line}
           const bt = e.payload, st = bstore();
           let n = 0;
           if (bt.report) n += mergeReport(st, bt.report) ? 1 : 0;
+          if (bt.detail) mergeDetail(st, bt.detail);
           if (bt.list && bt.list.length) n += mergeList(st, bt.list);
           save();
           if (document.querySelector("#TNTPlayers .tntPane") && (nav.v === "battles" || nav.v === "battle" || nav.v === "dash" || nav.v === "player")) rerender();

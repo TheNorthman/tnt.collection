@@ -3,7 +3,7 @@ import { parseHighscoreHtml } from '../../ikariam/highscoreView.js';
 import { bar, segBar, zoneBar } from '../../shared/tipFormat.js';
 import { donorRating, islandSummary, mineRating, ratingLabel, nextState } from '../../shared/intel.js';
 import { growthMultiUrl, citiesMultiUrl, parseGrowthMulti, parseCitiesMulti, MULTI_MAX, lookupHost, parseSiteLists, DEFAULT_LISTS, LISTS_URL, infoUrl, donateUrl, worldUrl, parseWorld, parseInfo, parseGrowth, trend } from '../../shared/ikaMap.js';
-import { mergeList, mergeReport, outcomeOf, opponent, sorted as sortedBattles, withPlayer, tally } from '../../shared/battles.js';
+import { mergeList, mergeReport, mergeDetail, cleanup as cleanBattles, outcomeOf, opponent, sorted as sortedBattles, withPlayer, tally } from '../../shared/battles.js';
 import { removeSaved, formatMessages } from '../../shared/savedMessages.js';
 import { hidePremiumBanners } from '../../shared/premiumBanner.js';
 import { newRecord, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, describe, islandPlayers, observeScores, SCORE_FIELDS, observeHighscore } from '../../shared/playerTrack.js';
@@ -617,7 +617,7 @@ function playerDetail(rec) {
 
 
 // ---- Battles: combat reports stored from the Military window (list and report pages are read when the game shows them) ----
-const bstore = () => { const r = (tnt.data.storage.battles ||= { battles: {} }); r.battles ||= {}; return r; };
+const bstore = () => { const r = (tnt.data.storage.battles ||= { battles: {} }); r.battles ||= {}; if (!r.cleaned) { r.cleaned = 1; if (cleanBattles(r)) save(); } return r; };
 const ownTownNames = () => Object.values(tnt.data.storage.city || {}).map(c => c && c.name).filter(Boolean);
 const OUT_STYLE = { won: ['Won', '#1d7a1d'], lost: ['Lost', '#b52a2a'], draw: ['Draw', '#5d6670'], missing: ['Missing', '#b52a2a'], '?': ['?', '#8a7a5a'] };
 const outChip = (b) => { const o = OUT_STYLE[outcomeOf(b, ownTownNames())]; return `<b style="color:${o[1]}">${o[0]}</b>`; };
@@ -650,6 +650,7 @@ function battleDetail(k) {
       ${b.winners || b.losers ? `<div style="margin-top:4px"><b style="color:#1d7a1d">Winners:</b> ${esc(b.winners)} &nbsp; <b style="color:#b52a2a">Losers:</b> ${esc(b.losers)}</div>` : ''}
       ${(b.result || []).length ? `<div style="margin-top:4px;color:${COLOR.dim}">${b.result.map(esc).join('<br>')}</div>` : ''}
       ${out}
+      ${b.detail ? `<h4>Rounds <span style="font-weight:normal;color:${COLOR.dim}">(attacker units, losses and morale, from the detailed report)</span></h4>${Object.entries(b.detail).map(([r, d]) => `<div>Round ${r}${d.at ? ` (${esc(new Date(d.at).toLocaleTimeString('en-GB'))})` : ''}: ${d.units != null ? `${fmt(d.units)} units (-${fmt(d.lost)})` : ''}${d.morale != null ? `, morale ${d.morale}%` : ''}</div>`).join('')}` : ''}
       ${!b.detailSeen && !b.missing ? `<div style="margin-top:4px;color:${COLOR.dim}">Only the list row is stored. Open this report in the Military window to store its details.</div>` : ''}
     </div></div>`;
 }
@@ -880,6 +881,7 @@ export const playerTrackerModule = {
                 const bt = e.payload, st = bstore();
                 let n = 0;
                 if (bt.report) n += mergeReport(st, bt.report) ? 1 : 0;
+                if (bt.detail) mergeDetail(st, bt.detail);
                 if (bt.list && bt.list.length) n += mergeList(st, bt.list);
                 save();
                 if (document.querySelector('#TNTPlayers .tntPane') && (nav.v === 'battles' || nav.v === 'battle' || nav.v === 'dash' || nav.v === 'player')) rerender();

@@ -43,3 +43,13 @@ export const sorted = (store) => Object.values(store.battles).sort((a, b) => (b.
 export const withPlayer = (store, name, ownTowns = []) => sorted(store).filter(b => norm(opponent(b, ownTowns)) === norm(name) || norm(b.attacker?.name) === norm(name) || norm(b.defender?.name) === norm(name) || norm(b.owner?.name) === norm(name));
 export const withIsland = (store, x, y) => sorted(store).filter(b => b.x === x && b.y === y);
 export function tally(list, ownTowns = []) { const t = { won: 0, lost: 0, draw: 0, missing: 0, '?': 0 }; for (const b of list) t[outcomeOf(b, ownTowns)]++; return t; }
+
+export function mergeDetail(store, d) {
+    const b = store.battles[`id${d.id}`] || Object.values(store.battles).find(x => x.id === d.id);
+    if (!b) return false;
+    b.detail = { ...(b.detail || {}), [d.round]: { at: d.at, units: d.units, lost: d.lost, morale: d.morale } };
+    b.rounds = Math.max(b.rounds || 0, d.rounds || 0);
+    return true;
+}
+// records without a town and never seen in the list are junk of an older build (a detail page read as a report)
+export function cleanup(store) { let n = 0; for (const [k, b] of Object.entries(store.battles)) if (!b.town && !b.listSeen) { delete store.battles[k]; n++; } return n; }

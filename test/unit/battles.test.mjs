@@ -59,3 +59,13 @@ test('real report page markup (militaryAdvisorReportView, 2026-12-21)', () => {
   const st = { battles: {} }; mergeReport(st, r); mergeList(st, [{ at: r.at, date: r.date, town: 'Pacifica', x: 31, y: 5, rounds: 2, owner: { name: 'Star Fleet' }, type: 'Sea battle', color: 'green', id: '214783' }]);
   assert.equal(Object.keys(st.battles).length, 1); assert.equal(Object.values(st.battles)[0].attacker.name, 'TheNorthman');
 });
+import { parseDetailedRound } from '../../src/ikariam/battleView.js';
+import { mergeDetail, cleanup } from '../../src/shared/battles.js';
+test('detailed round page is a detail, not a battle', () => {
+  const html = `<div id="militaryAdvisorDetailedReportView"><table class="round_nav"><tr><td style="text-align:center"><span class="headline_big bold">Sea battle near Pacifica Round<br />2 / 2</span><br /> (21.12.2026 6:52:11)</td><td><a href="?detailedCombatId=214783&amp;view=militaryAdvisorDetailedReportView&amp;combatRound=1">x</a></td></tr></table><table><tr><td class="avatarName">TheNorthman[TNT]</td><td class="militarySize">428 (-0) </td><td class="morale left">80 % </td></tr></table></div>`;
+  const rep = parseBattleReply([['changeView', ['militaryAdvisorDetailedReportView', html, []]]]);
+  assert.equal(rep.report, null); assert.deepEqual([rep.detail.id, rep.detail.round, rep.detail.rounds, rep.detail.units, rep.detail.lost, rep.detail.morale], ['214783', 2, 2, 428, 0, 80]);
+  const st = { battles: { id214783: { key: 'id214783', id: '214783', town: 'Pacifica' }, junk: { key: 'junk', detailSeen: 1 } } };
+  assert.equal(mergeDetail(st, rep.detail), true); assert.equal(st.battles.id214783.detail[2].morale, 80);
+  assert.equal(cleanup(st), 1); assert.equal(Object.keys(st.battles).length, 1);
+});

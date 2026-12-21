@@ -75,13 +75,25 @@ export function parseCombatReport(html) {
     return rep;
 }
 
+// the "Detailed battle report" page of one round (view militaryAdvisorDetailedReportView): only the totals are kept (units, losses, morale of the attacker)
+export function parseDetailedRound(html) {
+    const h = String(html ?? '');
+    const id = (/detailedCombatId=(\d+)/.exec(h) || [])[1];
+    const rd = /Round\s*(?:<br\s*\/?>)?\s*(\d+)\s*\/\s*(\d+)/i.exec(h);
+    if (!id || !rd) return null;
+    const un = /class="militarySize"[^>]*>\s*(\d[\d,.]*)\s*\(\s*-?\s*(\d[\d,.]*)\s*\)/i.exec(h), mo = /class="morale[^"]*"[^>]*>\s*(\d+)\s*%/i.exec(h);
+    const num = (x) => Number(String(x).replace(/[,.]/g, ''));
+    return { id, round: +rd[1], rounds: +rd[2], at: parseGameDate((/\((\d{1,2}\.\d{1,2}\.\d{4}[^)]*)\)/.exec(toText(h)) || [])[1]), units: un ? num(un[1]) : null, lost: un ? num(un[2]) : null, morale: mo ? +mo[1] : null };
+}
 // a reply: changeView tuples of the military views. Returns { list, report } (either may be empty/null)
 export function parseBattleReply(tuples) {
     if (!Array.isArray(tuples)) return null;
     let out = null;
     for (const t of tuples) {
         if (!(Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /military|combat|battle/i.test(String(t[1][0])) && typeof t[1][1] === 'string')) continue;
-        const html = t[1][1], rep = parseCombatReport(html), list = parseCombatList(html);
+        const html = t[1][1];
+        if (/DetailedReport/i.test(String(t[1][0]))) { const d = parseDetailedRound(html); if (d) out = { view: String(t[1][0]), report: null, list: [], detail: d }; continue; }
+        const rep = parseCombatReport(html), list = parseCombatList(html);
         if (rep || list.length) out = { view: String(t[1][0]), report: rep, list: rep ? [] : list };
     }
     return out;
