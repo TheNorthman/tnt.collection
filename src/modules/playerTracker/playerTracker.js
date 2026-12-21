@@ -3,7 +3,7 @@ import { parseHighscoreHtml } from '../../ikariam/highscoreView.js';
 import { bar, segBar, zoneBar } from '../../shared/tipFormat.js';
 import { donorRating, islandSummary, mineRating, ratingLabel, nextState } from '../../shared/intel.js';
 import { growthMultiUrl, citiesMultiUrl, parseGrowthMulti, parseCitiesMulti, MULTI_MAX, lookupHost, parseSiteLists, DEFAULT_LISTS, LISTS_URL, infoUrl, donateUrl, worldUrl, parseWorld, parseInfo, parseGrowth, trend } from '../../shared/ikaMap.js';
-import { mergeList, mergeReport, mergeDetail, cleanup as cleanBattles, outcomeOf, opponent, sorted as sortedBattles, withPlayer, tally } from '../../shared/battles.js';
+import { mergeList, mergeReport, mergeDetail, cleanup as cleanBattles, outcomeOf, opponent, lootTotal, sorted as sortedBattles, withPlayer, tally } from '../../shared/battles.js';
 import { removeSaved, formatMessages } from '../../shared/savedMessages.js';
 import { hidePremiumBanners } from '../../shared/premiumBanner.js';
 import { newRecord, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, describe, islandPlayers, observeScores, SCORE_FIELDS, observeHighscore } from '../../shared/playerTrack.js';
@@ -622,8 +622,8 @@ const ownTownNames = () => Object.values(tnt.data.storage.city || {}).map(c => c
 const OUT_STYLE = { won: ['Won', '#1d7a1d'], lost: ['Lost', '#b52a2a'], draw: ['Draw', '#5d6670'], missing: ['Missing', '#b52a2a'], '?': ['?', '#8a7a5a'] };
 const outChip = (b) => { const o = OUT_STYLE[outcomeOf(b, ownTownNames())]; return `<b style="color:${o[1]}">${o[0]}</b>`; };
 const playerLinkName = (name) => (name && db()[key(name)] ? `<a class="tntPtGo" data-go-player="${esc(name)}" style="color:#542C0F;font-weight:bold">${esc(name)}</a>` : esc(name || '?'));
-const battleRow = (b) => `<tr class="tntBtRow" data-go-battle="${esc(b.key)}" style="cursor:pointer"><td title="${when(b.at)}">${esc(b.date || '')}</td><td>${esc(b.kind || b.listType || '')}</td><td>${esc(b.town)}${b.x != null ? ` [${b.x}:${b.y}]` : ''}</td><td>${playerLinkName(opponent(b, ownTownNames()))}</td><td class="r">${b.rounds || ''}</td><td>${outChip(b)}</td></tr>`;
-const battleTable = (list) => `<table><colgroup><col style="width:20%"><col style="width:9%"><col style="width:23%"><col style="width:24%"><col style="width:8%"><col style="width:16%"></colgroup><tr><th>Date</th><th>Type</th><th>Town</th><th>Against</th><th class="r">Rounds</th><th>Result</th></tr>${list.map(battleRow).join('')}</table>`;
+const battleRow = (b) => `<tr class="tntBtRow" data-go-battle="${esc(b.key)}" style="cursor:pointer"><td title="${when(b.at)}">${esc(b.date || '')}</td><td>${esc(b.kind || b.listType || '')}</td><td>${esc(b.town)}${b.x != null ? ` [${b.x}:${b.y}]` : ''}</td><td>${playerLinkName(opponent(b, ownTownNames()))}</td><td class="r">${b.rounds || ''}</td><td>${outChip(b)}</td><td class="r">${lootTotal(b) ? fmt(lootTotal(b)) : ''}</td></tr>`;
+const battleTable = (list) => `<table><colgroup><col style="width:20%"><col style="width:9%"><col style="width:20%"><col style="width:20%"><col style="width:8%"><col style="width:13%"><col style="width:10%"></colgroup><tr><th>Date</th><th>Type</th><th>Town</th><th>Against</th><th class="r">Rounds</th><th>Result</th><th class="r">Loot</th></tr>${list.map(battleRow).join('')}</table>`;
 const tallyText = (t) => `<b style="color:#1d7a1d">Won ${t.won}</b> &nbsp; <b style="color:#b52a2a">Lost ${t.lost}</b> &nbsp; <b style="color:#5d6670">Draw ${t.draw}</b> &nbsp; <b style="color:#b52a2a">Missing ${t.missing}</b>${t['?'] ? ` &nbsp; <span style="color:${COLOR.dim}">${t['?']} not yet read in detail</span>` : ''}`;
 let battleFilter = 'all';
 function battlesView() {
@@ -641,8 +641,9 @@ function battleDetail(k) {
     if (!b) return battlesView();
     const sd = (s) => (s ? `${playerLinkName(s.name)}${s.tag ? ` [${esc(s.tag)}]` : ''}${s.town ? ` from ${esc(s.town)}` : ''}` : '?');
     const rounds = [...new Set((b.outcome || []).map(o => o.round))];
-    const out = rounds.map(rd => { const rows = b.outcome.filter(o => o.round === rd); const types = rows.reduce((m, o) => ((o.cells || []).forEach((c, i) => { if (c && !m[i]) m[i] = c.type; }), m), []);
-        return `<h4>Outcome of round ${rd} <span style="font-weight:normal;color:${COLOR.dim}">(units, lost in brackets)</span></h4><table><tr><th>Side</th>${types.map(t => `<th class="r">${esc(t || '')}</th>`).join('')}</tr>${rows.map(o => `<tr><td>${esc(o.name)}</td>${types.map((_, i) => { const c = (o.cells || [])[i]; return `<td class="r">${c ? `${fmt(c.units)} <span style="color:${c.lost ? '#b52a2a' : COLOR.dim}">(-${fmt(c.lost)})</span>` : '-'}</td>`; }).join('')}</tr>`).join('')}</table>`; }).join('');
+    const out = rounds.map(rd => [...new Set(b.outcome.filter(o => o.round === rd).map(o => o.group || 0))].map((g, gi) => { const rows = b.outcome.filter(o => o.round === rd && (o.group || 0) === g); const types = rows.reduce((m, o) => ((o.cells || []).forEach((c, i) => { if (c && !m[i]) m[i] = c.type; }), m), []);
+        return `${gi === 0 ? `<h4>Outcome of round ${rd} <span style="font-weight:normal;color:${COLOR.dim}">(units, lost in brackets)</span></h4>` : ''}<table><tr><th>Side</th>${types.map(t => `<th class="r">${esc(t || '')}</th>`).join('')}</tr>${rows.map(o => `<tr><td>${esc(o.name)}</td>${types.map((_, i) => { const c = (o.cells || [])[i]; return `<td class="r">${c ? `${fmt(c.units)} <span style="color:${c.lost ? '#b52a2a' : COLOR.dim}">(-${fmt(c.lost)})</span>` : '-'}</td>`; }).join('')}</tr>`).join('')}</table>`; }).join('')).join('');
+    const loot = (b.loot || []).length ? `<h4>Loot</h4><div>${b.loot.map(l => `<b>${fmt(l.amount)}</b> ${esc(l.res || '(resource not recognised)')}`).join(' &nbsp; ')}</div>` : '';
     return `${crumbs('<a class="tntPtGo" data-go-battles="1" style="color:#542C0F">Battles</a>', esc(b.title || `Battle at ${b.town}`))}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>${esc(b.title || 'Battle at ' + b.town)}</h3><div class="content" style="padding:4px 8px;">
       <div>${outChip(b)} &nbsp; ${esc(b.date)} ${b.rounds ? `&middot; ${b.rounds} round${b.rounds === 1 ? '' : 's'}` : ''} ${b.kind ? `&middot; ${esc(b.kind)} battle` : ''} &middot; ${esc(b.town)}${b.x != null ? ` [${b.x}:${b.y}]` : ''}</div>
       ${b.missing ? '<div style="color:#b52a2a;margin-top:4px">Your troops have been reported missing. The game gives no detail.</div>' : ''}
@@ -650,6 +651,7 @@ function battleDetail(k) {
       ${b.winners || b.losers ? `<div style="margin-top:4px"><b style="color:#1d7a1d">Winners:</b> ${esc(b.winners)} &nbsp; <b style="color:#b52a2a">Losers:</b> ${esc(b.losers)}</div>` : ''}
       ${(b.result || []).length ? `<div style="margin-top:4px;color:${COLOR.dim}">${b.result.map(esc).join('<br>')}</div>` : ''}
       ${out}
+      ${loot}
       ${b.detail ? `<h4>Rounds <span style="font-weight:normal;color:${COLOR.dim}">(attacker units, losses and morale, from the detailed report)</span></h4>${Object.entries(b.detail).map(([r, d]) => `<div>Round ${r}${d.at ? ` (${esc(new Date(d.at).toLocaleTimeString('en-GB'))})` : ''}: ${d.units != null ? `${fmt(d.units)} units (-${fmt(d.lost)})` : ''}${d.morale != null ? `, morale ${d.morale}%` : ''}</div>`).join('')}` : ''}
       ${!b.detailSeen && !b.missing ? `<div style="margin-top:4px;color:${COLOR.dim}">Only the list row is stored. Open this report in the Military window to store its details.</div>` : ''}
     </div></div>`;

@@ -56,9 +56,11 @@ export function parseCombatReport(html) {
     let round = 0;
     for (const t of String(html).split(/(?=Outcome of the Battle)/i).slice(1)) {
         round = +((/Round\s*(\d+)/i.exec(t) || [])[1] || round + 1);
-        const tbl = (/<table\b[\s\S]*?<\/table>/i.exec(t) || [''])[0];
-        const types = [...tbl.matchAll(/<div class="(?:fleet|army|unit)[^"]*"[^>]*>\s*<div class="tooltip">([\s\S]*?)<\/div>/gi)].map(m => lines(m[1]).join(' '));
-        for (const r of tbl.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
+        const body = t.split(/<div class="(?:clearfix|result)"/)[0];   // every table of the round (a land battle has one block per unit group), up to the buttons
+        let types = [], group = 0;
+        for (const r of body.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
+            const hd = [...r[1].matchAll(/<div class="(?:fleet|army|unit)[^"]*"[^>]*>\s*<div class="tooltip">([\s\S]*?)<\/div>/gi)].map(m => lines(m[1]).join(' '));
+            if (hd.length) { types = hd; group++; continue; }
             const first = /<td\b[^>]*class="[^"]*firstCol([^"]*)"[^>]*>([\s\S]*?)<\/td>/i.exec(r[1]);
             if (!first) continue;
             const cells = [];
@@ -70,7 +72,19 @@ export function parseCombatReport(html) {
                 else if (/\bnumbers\b/.test(cls)) { cur = { units: Number(txt.replace(/[^\d]/g, '')) || 0, lost: 0 }; cells.push(cur); }
                 else if (/\bcenter\b/.test(cls)) cells.push(null);
             }
-            rep.outcome.push({ round, side: /attackerLine/.test(first[1]) ? 'attacker' : /defenderLine/.test(first[1]) ? 'defender' : '', name: lines(first[2]).join(' '), cells: cells.map((c, i) => (c ? { type: types[i] || `type ${i + 1}`, ...c } : null)) });
+            rep.outcome.push({ round, group, side: /attackerLine/.test(first[1]) ? 'attacker' : /defenderLine/.test(first[1]) ? 'defender' : '', name: lines(first[2]).join(' '), cells: cells.map((c, i) => (c ? { type: types[i] || `type ${i + 1}`, ...c } : null)) });
+        }
+    }
+    // loot of a pillage: "The following resources have been stolen:" then amounts with a resource icon each (icon markup not recorded: the resource is guessed from the tag text after the amount, else kept as a hint)
+    const res = (/<div class="result"[\s\S]*?(?=<div class="footer")/i.exec(html) || [''])[0];
+    const si = res.search(/stolen|plunder|pillag|loot/i);
+    rep.loot = [];
+    if (si >= 0) {
+        const rest = res.slice(si);
+        for (const m of rest.matchAll(/(\d[\d,.]{2,}|\d{1,3})\s*((?:<[^>]+>\s*){0,4})/g)) {
+            const tags = m[2], hit = /(wood|marble|wine|crystal|glass|sulfur|sulphur|gold)/i.exec(tags) || /(wood|marble|wine|crystal|glass|sulfur|sulphur|gold)/i.exec(rest.slice(m.index + m[0].length, m.index + m[0].length + 60));
+            const amount = Number(m[1].replace(/[,.]/g, ''));
+            if (amount > 0 && /<(?:img|span|div|a|i)\b/i.test(tags + rest.slice(m.index + m[0].length, m.index + m[0].length + 30))) rep.loot.push({ amount, res: hit ? hit[1].toLowerCase().replace('glass', 'crystal').replace('sulphur', 'sulfur') : '', hint: tags.replace(/\s+/g, ' ').slice(0, 120) });
         }
     }
     if (!rep.rounds && rep.outcome.length) rep.rounds = Math.max(...rep.outcome.map(o => o.round));

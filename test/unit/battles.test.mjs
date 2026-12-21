@@ -74,3 +74,12 @@ test('a table row with only a date (round navigation) is not a battle', () => {
   const st = { battles: { x: { key: 'x', listSeen: 1, town: '' }, y: { key: 'y', town: 'Pacifica' } } };
   assert.equal(cleanup(st), 1);
 });
+test('land battle with two unit groups and loot', () => {
+  const hd = (cls, names) => `<tr><td class="col1"></td>${names.map(n => `<td colspan="2"><div class="${cls}"><div class="tooltip">${n}</div></div></td>`).join('')}</tr>`;
+  const row = (c, n, cells) => `<tr><td class="firstCol ${c}Line">${n}</td>${cells.map(x => x === '-' ? '<td class="center" colspan="2">-</td>' : `<td class="numbers">${x[0]}</td><td class="numbers2">(-${x[1]})</td>`).join('')}</tr>`;
+  const html = `<h3 class="header">Battle for Tellar Prime <span class="date">(15.12.2026 2:49:14)</span></h3><div class="attacker"><label>Attacker:</label><span>TheNorthman[TNT] from <b>Herning</b></span></div><div class="defender"><label>Defender:</label><span>Star Fleet[AuLux] from <b>Tellar Prime</b></span></div><h5>Outcome of the Battle - Round 1</h5><table>${hd('army s303', ['Hoplite', 'Archer'])}${row('attacker', 'TheNorthman', [[162, 0], [165, 0]])}${row('defender', 'Enemies', ['-', '-'])}${hd('army s307', ['Ram'])}${row('attacker', 'TheNorthman', [[50, 0]])}${row('defender', 'Enemies', [[0, 7]])}</table><div class="clearfix"></div><div class="result"><div class="winners">Winners: <br />TheNorthman[TNT]</div><div class="losers">Losers: <br />Star Fleet[AuLux]</div><div>The town Tellar Prime has been pillaged by TheNorthman[TNT]. The following resources have been stolen:</div><ul><li>59,442 <img class="wood" src="x"></li><li>11,749 <span class="icon marble"></span></li></ul></div><div class="footer"></div>`;
+  const r = parseCombatReport(html);
+  assert.equal(r.kind, ''); assert.equal(r.town, 'Tellar Prime');
+  assert.deepEqual(r.outcome.map(o => [o.group, o.name, o.cells.map(c => c && c.type)]), [[1, 'TheNorthman', ['Hoplite', 'Archer']], [1, 'Enemies', [null, null]], [2, 'TheNorthman', ['Ram']], [2, 'Enemies', ['Ram']]]);
+  assert.deepEqual(r.loot.map(l => [l.amount, l.res]), [[59442, 'wood'], [11749, 'marble']]);
+});
