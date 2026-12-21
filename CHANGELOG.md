@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.96 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: mine table widths (dev.137)
+- The message icon is smaller (narrower slot) and the Share column is wider.
+
 ### Fixed: mine table share column (dev.136)
 - The share bar fits the narrow column (own small bar), and every name starts at the same place: the message icon has a fixed slot, rows without icon or flag get a blank one.
 

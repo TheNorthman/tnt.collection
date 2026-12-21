@@ -19,12 +19,13 @@ export function decorateDonations(root = document) {
         const msg = act.querySelector('a');
         if (nameTd && nameTd !== act && !nameTd.querySelector('.tntMsgSlot')) {
             // a fixed slot for the message icon (empty on our own row) and one for the flag, so all names start at the same place
-            const slot = document.createElement('span'); slot.className = 'tntMsgSlot'; slot.style.cssText = 'display:inline-block;width:24px;vertical-align:middle;text-align:center;';
-            if (msg) { msg.classList.add('tntMsgMoved'); msg.style.cssText += ';display:inline-block;vertical-align:middle;'; slot.appendChild(msg); }
+            const slot = document.createElement('span'); slot.className = 'tntMsgSlot'; slot.style.cssText = 'display:inline-block;width:17px;vertical-align:middle;text-align:center;';
+            if (msg) { msg.classList.add('tntMsgMoved'); msg.style.cssText += ';display:inline-block;vertical-align:middle;zoom:0.65;'; slot.appendChild(msg); }
             nameTd.insertBefore(slot, nameTd.firstChild);
             const flag = [...nameTd.querySelectorAll('img')].find(im => !im.closest('.tntMsgSlot'));
             if (!flag) { const sp = document.createElement('span'); sp.style.cssText = 'display:inline-block;width:22px;'; slot.after(sp); }
         }
+        act.style.width = '68px';   // the Share column takes the room the message icon gave up
         const old = r.td.querySelector('.tntDonationShare'); if (old) old.remove();   // an older version drew the bar under the number
         const key = `${r.donated}/${shares[i].toFixed(2)}`;
         let box = act.querySelector('.tntDonationShare');
@@ -40,7 +41,7 @@ export function decorateDonations(root = document) {
     // the column header says Share instead of Actions
     [...new Set(rows.map(r => r.td.closest('table')).filter(Boolean))].forEach(table => {
         const th = [...table.querySelectorAll('th')].find(h => /action/i.test(h.textContent));
-        if (th && !th.dataset.tntRenamed) { th.dataset.tntRenamed = '1'; th.textContent = 'Share'; th.title = 'Share of all donations on this island (TNT)'; }
+        if (th && !th.dataset.tntRenamed) { th.dataset.tntRenamed = '1'; th.textContent = 'Share'; th.title = 'Share of all donations on this island (TNT)'; th.style.width = '68px'; }
     });
 }
 export function watchDonations() {

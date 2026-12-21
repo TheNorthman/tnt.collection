@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.136
+// @version      3.3.0-dev.137
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4068,10 +4068,10 @@
       if (nameTd && nameTd !== act && !nameTd.querySelector(".tntMsgSlot")) {
         const slot = document.createElement("span");
         slot.className = "tntMsgSlot";
-        slot.style.cssText = "display:inline-block;width:24px;vertical-align:middle;text-align:center;";
+        slot.style.cssText = "display:inline-block;width:17px;vertical-align:middle;text-align:center;";
         if (msg) {
           msg.classList.add("tntMsgMoved");
-          msg.style.cssText += ";display:inline-block;vertical-align:middle;";
+          msg.style.cssText += ";display:inline-block;vertical-align:middle;zoom:0.65;";
           slot.appendChild(msg);
         }
         nameTd.insertBefore(slot, nameTd.firstChild);
@@ -4082,6 +4082,7 @@
           slot.after(sp);
         }
       }
+      act.style.width = "68px";
       const old = r.td.querySelector(".tntDonationShare");
       if (old) old.remove();
       const key2 = `${r.donated}/${shares[i].toFixed(2)}`;
@@ -4104,6 +4105,7 @@
         th.dataset.tntRenamed = "1";
         th.textContent = "Share";
         th.title = "Share of all donations on this island (TNT)";
+        th.style.width = "68px";
       }
     });
   }
