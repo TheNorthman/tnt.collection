@@ -380,6 +380,22 @@ tnt.ikariam.do = {
             } catch (e) { issue('failed', { command: 'island.open', islandId: id }); return false; }
         }
     },
+    page: {
+        // Load one of a small set of game pages by URL (the page reloads): the alliance page or the highscore. Returns true when started.
+        open(view, params = {}) {
+            const allowed = { allyPage: ['allyId'], highscore: [] };
+            if (!Object.prototype.hasOwnProperty.call(allowed, view)) { issue('rejected', { command: 'page.open', reason: 'unknown-view' }); return false; }
+            try {
+                const url = new URL(window.location.href);
+                url.search = '';
+                url.searchParams.set('view', view);
+                for (const k of allowed[view]) { const v = Number(params[k]); if (!Number.isInteger(v) || v <= 0) { issue('rejected', { command: 'page.open', reason: 'invalid-' + k }); return false; } url.searchParams.set(k, v); }
+                issue('issued', { command: 'page.open', view });
+                window.location.href = url.toString();
+                return true;
+            } catch (e) { issue('failed', { command: 'page.open', view }); return false; }
+        }
+    },
     city: {
         // Switch the game to one of the player's cities. Returns true when a switch was started.
         switchTo(cityId) {

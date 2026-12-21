@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.53
+// @version      3.3.0-dev.54
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3428,6 +3428,35 @@
         }
       }
     },
+    page: {
+      // Load one of a small set of game pages by URL (the page reloads): the alliance page or the highscore. Returns true when started.
+      open(view, params = {}) {
+        const allowed = { allyPage: ["allyId"], highscore: [] };
+        if (!Object.prototype.hasOwnProperty.call(allowed, view)) {
+          issue("rejected", { command: "page.open", reason: "unknown-view" });
+          return false;
+        }
+        try {
+          const url = new URL(window.location.href);
+          url.search = "";
+          url.searchParams.set("view", view);
+          for (const k of allowed[view]) {
+            const v = Number(params[k]);
+            if (!Number.isInteger(v) || v <= 0) {
+              issue("rejected", { command: "page.open", reason: "invalid-" + k });
+              return false;
+            }
+            url.searchParams.set(k, v);
+          }
+          issue("issued", { command: "page.open", view });
+          window.location.href = url.toString();
+          return true;
+        } catch (e) {
+          issue("failed", { command: "page.open", view });
+          return false;
+        }
+      }
+    },
     city: {
       // Switch the game to one of the player's cities. Returns true when a switch was started.
       switchTo(cityId) {
@@ -4880,11 +4909,13 @@ ${line}
     const id = Object.keys(c).find((k) => c[k] && c[k].islandId === islandId);
     return id ? Number(id) : null;
   };
+  var allyLink = (rec) => rec.allyTag ? rec.allyId ? `<a class="tntPtGo" data-go-ally="${rec.allyId}" title="Open the alliance page">${esc2(rec.allyTag)}</a>` : esc2(rec.allyTag) : `<span style="color:${COLOR.dim}">-</span>`;
+  var nameLink = (name) => `<a class="tntPtGo" data-go-highscore="${esc2(name)}" title="Find ${esc2(name)} in the highscore">${esc2(name)}</a>`;
   var islandLink = (name, d) => d.islandId ? `<a class="tntPtGo" data-go-island="${d.islandId}" title="Open this island">${esc2(name)}</a>` : esc2(name);
   var mineLink = (d) => {
     const own = d.islandId ? ownCityOn(d.islandId) : null;
-    const label = `${goodIcon(d)}${esc2(mineName(d))}`;
-    return own ? `<a class="tntPtGo" data-go-mine="${own}:${d.kind === "wood" ? "wood" : "luxury"}" title="Open this mine (from your town on the island)">${label}</a>` : `<span title="Needs one of your own towns on this island">${label}</span>`;
+    const label = goodIcon(d) || esc2(mineName(d));
+    return own ? `<a class="tntPtGo" data-go-mine="${own}:${d.kind === "wood" ? "wood" : "luxury"}" title="${esc2(mineName(d))}: open this mine (from your town on the island)">${label}</a>` : `<span title="${esc2(mineName(d))} (needs one of your own towns on this island to open)">${label}</span>`;
   };
   var COLOR = { up: "#1d7a1d", down: "#b52a2a", info: "#1f5f99", warn: "#b8650b", dim: "#8a7a5a" };
   var hi = (t, c) => `<b style="color:${COLOR[c]}">${t}</b>`;
@@ -4927,7 +4958,7 @@ ${line}
   var pctText = (v) => v > 0 ? (v < 10 ? v.toFixed(1) : String(Math.round(v))) + "%" : "0%";
   var STYLE = `<style>
 .tntPt table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:6px}
-.tntPt th{background:#E7BF7B;color:#542C0F;font-weight:bold;padding:3px 6px;border:1px solid #D9A55B;text-align:left;white-space:normal;font-size:11px;vertical-align:bottom}
+.tntPt th{background:#E7BF7B;color:#542C0F;font-weight:bold;padding:3px 4px;border:1px solid #D9A55B;text-align:left;white-space:normal;font-size:11px;vertical-align:bottom}
 .tntPt td{padding:3px 6px;border:1px solid #E8CF9C;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tntPt .r{text-align:right}
 .tntPt tr.tot td{background:#F5E6B8;font-weight:bold}
@@ -4956,7 +4987,7 @@ ${line}
     return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box" data-tnt-player="${esc2(rec.name)}">
       <h3 data-tnt-fold="player-${esc2(rec.name)}">${esc2(rec.name)}</h3>
       <div class="content" style="padding:4px 8px;">
-        <div>Tracked since ${when(rec.since)}. Towns known: ${towns.length}.${rec.allyTag ? ` Alliance: <b>${esc2(rec.allyTag)}</b>.` : ""}
+        <div>Tracked since ${when(rec.since)}. Towns known: ${towns.length}.${rec.allyTag ? ` Alliance: ${allyLink(rec)}.` : ""} ${nameLink(rec.name)} in the highscore.
           <input type="button" class="button tntPtCopy" value="Copy as text" /> <input type="button" class="button tntPtRemove" value="Stop tracking" /></div>
         ${dons.length ? `<h4>Donations in the ${dons.length} mine${dons.length === 1 ? "" : "s"} seen <span class="legend"><span style="background:#8fb8e0"></span>${esc2(rec.name)}<span style="background:#7cc47c"></span>me</span></h4>
           ${bar({ pct: pct2(mineTotal, top), label: `${esc2(rec.name)}: ${fmt2(mineTotal)}${rel}`, kind: "info" })}${bar({ pct: pct2(ownTotal, top), label: `Me (same mines): ${fmt2(ownTotal)}`, kind: "ok" })}
@@ -5035,9 +5066,9 @@ ${line}
         <span class="legend"><span style="background:#7cc47c"></span>me<span style="background:#8fb8e0"></span>other players (by size)<span style="background:#d8cfb4"></span>not seen</span></div>
       ${islandCards || "<div>No island of yours is known yet.</div>"}
       <h4 style="margin-top:10px">Players (${recs.length}), click for details</h4>
-      <table style="font-size:11px"><colgroup><col style="width:17%"><col style="width:5%"><col style="width:7%"><col style="width:10%"><col style="width:11%"><col style="width:17%"><col style="width:8%"><col style="width:25%"></colgroup>
-      <tr><th>Player</th><th class="r">Towns</th><th class="r">Levels</th><th class="r">Points</th><th class="r">Donated here</th><th>Share of all donated</th><th class="r">7 days</th><th>Last change</th></tr>
-      ${rows.map((r) => `<tr style="cursor:pointer" data-go-player="${esc2(r.rec.name)}" title="Show the details"><td><a class="tntPtGo">${esc2(r.rec.name)}</a>${r.rec.allyTag ? ` <span style="color:${COLOR.dim}">[${esc2(r.rec.allyTag)}]</span>` : ""}</td><td class="r">${r.towns.length}</td><td class="r">${fmt2(r.levels)}</td><td class="r">${r.pts == null ? "?" : fmt2(r.pts)}</td><td class="r">${fmt2(r.him)}</td><td>${bar({ pct: pct2(r.him, topHim), label: pctText(pct2(r.him, allTotal)), kind: "info" })}</td><td class="r" style="color:${r.wk > 0 ? COLOR.up : COLOR.dim}">${r.wk > 0 ? "+" + fmt2(r.wk) : "0"}</td><td style="white-space:normal">${lastText(r.last)}</td></tr>`).join("")}
+      <table style="font-size:11px"><colgroup><col style="width:15%"><col style="width:8%"><col style="width:7%"><col style="width:8%"><col style="width:11%"><col style="width:11%"><col style="width:14%"><col style="width:7%"><col style="width:19%"></colgroup>
+      <tr><th>Player</th><th>Alliance</th><th class="r">Towns</th><th class="r">Levels</th><th class="r">Points</th><th class="r">Donated here</th><th>Share of all</th><th class="r">7 days</th><th>Last change</th></tr>
+      ${rows.map((r) => `<tr style="cursor:pointer" data-go-player="${esc2(r.rec.name)}" title="Show the details"><td>${nameLink(r.rec.name)}</td><td>${allyLink(r.rec)}</td><td class="r">${r.towns.length}</td><td class="r">${fmt2(r.levels)}</td><td class="r">${r.pts == null ? "?" : fmt2(r.pts)}</td><td class="r">${fmt2(r.him)}</td><td>${bar({ pct: pct2(r.him, topHim), label: pctText(pct2(r.him, allTotal)), kind: "info" })}</td><td class="r" style="color:${r.wk > 0 ? COLOR.up : COLOR.dim}">${r.wk > 0 ? "+" + fmt2(r.wk) : "0"}</td><td style="white-space:normal">${lastText(r.last)}</td></tr>`).join("")}
       </table></div></div>`;
   }
   function panelHtml() {
@@ -5076,6 +5107,34 @@ ${line}
     }
     return false;
   }
+  function fillHighscore() {
+    let name = null;
+    try {
+      name = sessionStorage.getItem("tntHighscoreName");
+    } catch (e) {
+    }
+    if (!name || document.body.id !== "highscore") return;
+    let tries = 0;
+    const attempt = () => {
+      const inputs = [...document.querySelectorAll('#mainview input[type="text"], #mainview input:not([type])')].filter((i) => !i.closest("#tntOptionsView"));
+      const input = inputs.find((i) => /search|name|player/i.test(`${i.id} ${i.name} ${i.className}`)) || inputs[0];
+      if (input) {
+        input.value = name;
+        ["input", "change"].forEach((ev) => input.dispatchEvent(new Event(ev, { bubbles: true })));
+        const form = input.closest("form");
+        const go = form && form.querySelector('input[type="submit"], button[type="submit"], .button');
+        try {
+          sessionStorage.removeItem("tntHighscoreName");
+        } catch (e) {
+        }
+        if (go) go.click();
+        else input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 13, bubbles: true }));
+        return;
+      }
+      if (++tries < 20) setTimeout(attempt, 300);
+    };
+    attempt();
+  }
   var observer3 = null;
   var timer = null;
   var playerTrackerModule = {
@@ -5102,6 +5161,11 @@ ${line}
         }
       });
       document.addEventListener("click", onClick, true);
+      try {
+        fillHighscore();
+      } catch (e) {
+      }
+      tnt.debug?.probe?.("highscore: inputs and forms", () => document.body.id === "highscore" ? [...document.querySelectorAll("#mainview form, #mainview input")].slice(0, 12).map((e) => e.outerHTML.slice(0, 400)) : "not on the highscore page");
       if (typeof MutationObserver !== "undefined") {
         observer3 = new MutationObserver(() => {
           if (timer) return;
@@ -5133,8 +5197,25 @@ ${line}
       openDialog();
       return;
     }
+    const goH = t.closest("[data-go-highscore]"), goA = t.closest("[data-go-ally]");
+    if (goA) {
+      e.preventDefault();
+      e.stopPropagation();
+      tnt.ikariam.do.page.open("allyPage", { allyId: Number(goA.getAttribute("data-go-ally")) });
+      return;
+    }
+    if (goH) {
+      e.preventDefault();
+      e.stopPropagation();
+      try {
+        sessionStorage.setItem("tntHighscoreName", goH.getAttribute("data-go-highscore"));
+      } catch (err) {
+      }
+      tnt.ikariam.do.page.open("highscore");
+      return;
+    }
     const goP = t.closest("[data-go-player]");
-    if (goP && !t.closest("[data-go-island],[data-go-mine]")) {
+    if (goP && !t.closest("[data-go-island],[data-go-mine],[data-go-ally],[data-go-highscore]")) {
       selected = goP.getAttribute("data-go-player");
       if (!rerender()) openDialog();
       return;
