@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.72
+// @version      3.3.0-dev.73
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5397,7 +5397,11 @@ ${line}
       const l = ratingLabel(m.ratio, m.actual);
       return `<div style="display:flex;gap:6px;align-items:center"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:150px;white-space:nowrap">${esc2(m.d.islandName || "island " + m.d.islandId)}</span><span style="flex:1">${gauge({ ratio: m.ratio, actual: m.actual, expected: m.expected, ...l }, false)}</span></div>`;
     }).join("") : "";
-    const none = rt.unrated.map((m) => `<div style="display:flex;gap:6px;align-items:center;color:${COLOR.dim}"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:150px;white-space:nowrap">${esc2(m.d.islandName || "island " + m.d.islandId)}</span><span style="flex:1">${m.d.workers ? "not rated yet (open the mine again)" : `no workers there, donated ${fmt2(m.d.amount || 0)}`}</span></div>`).join("");
+    const none = rt.unrated.map((m) => {
+      const amt = m.d.amount || 0;
+      const bar3 = m.d.workers ? `<span style="color:${COLOR.dim}">not rated yet (open the mine again)</span>` : zoneBar({ pct: amt > 0 ? 100 : 0, zones: [{ to: 100, color: amt > 0 ? KIND_COLOR2.great : KIND_COLOR2.none }], label: amt > 0 ? "Gave without workers" : "No workers 0.00x", right: `${fmt2(amt)} of 0` });
+      return `<div style="display:flex;gap:6px;align-items:center"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:150px;white-space:nowrap">${esc2(m.d.islandName || "island " + m.d.islandId)}</span><span style="flex:1">${bar3}</span></div>`;
+    }).join("");
     return `${crumbs(esc2(rec.name))}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>Status and donor rating</h3><div class="content" style="padding:4px 8px;">
       <div>Status: ${stateBtns}</div>
       <h4>Donor rating <span style="font-weight:normal;color:${COLOR.dim}">(donated against the share his workers ask for)</span></h4>${gauge(rt, false)}${why}${none}

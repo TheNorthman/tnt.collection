@@ -333,7 +333,12 @@ function playerDetail(rec) {
     const rt = donorRating(rec), st = stateOf(rec);
     const stateBtns = ['?', 'friend', 'neutral', 'enemy'].map(k => `<input type="button" class="button tntIcSetState" data-set-state="${k}" data-state-name="${esc(rec.name)}" value="${STATE_STYLE[k].t}" style="${st === k ? `outline:2px solid ${STATE_STYLE[k].c}` : ''}" />`).join(' ');
     const why = rt.mines.length ? rt.mines.map(m => { const l = ratingLabel(m.ratio, m.actual); return `<div style="display:flex;gap:6px;align-items:center"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:150px;white-space:nowrap">${esc(m.d.islandName || 'island ' + m.d.islandId)}</span><span style="flex:1">${gauge({ ratio: m.ratio, actual: m.actual, expected: m.expected, ...l }, false)}</span></div>`; }).join('') : '';
-    const none = rt.unrated.map(m => `<div style="display:flex;gap:6px;align-items:center;color:${COLOR.dim}"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:150px;white-space:nowrap">${esc(m.d.islandName || 'island ' + m.d.islandId)}</span><span style="flex:1">${m.d.workers ? 'not rated yet (open the mine again)' : `no workers there, donated ${fmt(m.d.amount || 0)}`}</span></div>`).join('');
+    const none = rt.unrated.map(m => {
+        const amt = m.d.amount || 0;
+        const bar = m.d.workers ? `<span style="color:${COLOR.dim}">not rated yet (open the mine again)</span>`
+            : zoneBar({ pct: amt > 0 ? 100 : 0, zones: [{ to: 100, color: amt > 0 ? KIND_COLOR.great : KIND_COLOR.none }], label: amt > 0 ? 'Gave without workers' : 'No workers 0.00x', right: `${fmt(amt)} of 0` });
+        return `<div style="display:flex;gap:6px;align-items:center"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:150px;white-space:nowrap">${esc(m.d.islandName || 'island ' + m.d.islandId)}</span><span style="flex:1">${bar}</span></div>`;
+    }).join('');
     return `${crumbs(esc(rec.name))}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>Status and donor rating</h3><div class="content" style="padding:4px 8px;">
       <div>Status: ${stateBtns}</div>
       <h4>Donor rating <span style="font-weight:normal;color:${COLOR.dim}">(donated against the share his workers ask for)</span></h4>${gauge(rt, false)}${why}${none}
