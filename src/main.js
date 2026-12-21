@@ -32,6 +32,7 @@ import './ikariam/legacy-commands.js';
 import './modules/uiTweaks/uiTweaks.js';
 import './modules/viewTweaks/viewTweaks.js';
 import './modules/advisorAlerts/advisorAlerts.js';
+import './modules/diplomacyInbox/diplomacyInbox.js';
 import './modules/islandInfo/islandInfo.js';
 import './modules/layoutKeeper/layoutKeeper.js';
 import './modules/resourceOverview/dataCollector.js';

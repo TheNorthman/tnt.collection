@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.32
+// @version      3.3.0-dev.33
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -737,10 +737,10 @@
   }
 
   // src/modules/resourceOverview/groupOrder.js
-  function applyGroupOrder(defaultKeys, saved) {
+  function applyGroupOrder(defaultKeys, saved2) {
     const result = [];
-    if (Array.isArray(saved)) {
-      for (const k of saved) if (defaultKeys.includes(k) && !result.includes(k)) result.push(k);
+    if (Array.isArray(saved2)) {
+      for (const k of saved2) if (defaultKeys.includes(k) && !result.includes(k)) result.push(k);
     }
     for (const k of defaultKeys) if (!result.includes(k)) result.push(k);
     return result;
@@ -1297,7 +1297,7 @@
   });
 
   // src/core/modules.js
-  function createModuleManager({ bus, store, debug: debug2 = {} }) {
+  function createModuleManager({ bus, store: store2, debug: debug2 = {} }) {
     const log = (level, msg) => {
       try {
         (debug2[level] || debug2.log)?.call(debug2, msg, 1);
@@ -1306,8 +1306,8 @@
     };
     const defs = /* @__PURE__ */ new Map();
     const running = /* @__PURE__ */ new Map();
-    const core = () => store.ns("core");
-    const settingsNs = () => store.ns("settings");
+    const core = () => store2.ns("core");
+    const settingsNs = () => store2.ns("settings");
     function isEnabled(id) {
       const flags = core().get("enabled", {});
       if (id in flags) return !!flags[id];
@@ -1315,9 +1315,9 @@
     }
     function optionsOf(id) {
       const def = defs.get(id);
-      const saved = settingsNs().get("modules", {})[id] || {};
+      const saved2 = settingsNs().get("modules", {})[id] || {};
       const out = {};
-      for (const [k, spec] of Object.entries(def?.options || {})) out[k] = k in saved ? saved[k] : spec.default;
+      for (const [k, spec] of Object.entries(def?.options || {})) out[k] = k in saved2 ? saved2[k] : spec.default;
       return out;
     }
     function makeCtx(id) {
@@ -1345,7 +1345,7 @@
           return settingsNs().set("modules", all);
         }
       };
-      return { ctx: { id, bus: scopedBus, settings, storage: store.ns(`mod:${id}`), debug: debug2 }, unsubs };
+      return { ctx: { id, bus: scopedBus, settings, storage: store2.ns(`mod:${id}`), debug: debug2 }, unsubs };
     }
     function start(id) {
       const def = defs.get(id);
@@ -2406,7 +2406,7 @@
     if (!kind || !doc) return false;
     if (!doc.querySelector(".building_level") || !doc.querySelector("table.breakdown_table")) return false;
     const html = doc.body ? doc.body.innerHTML : [...doc.querySelectorAll(".resUpgrade, .building_level, table.breakdown_table, form")].map((e) => e.outerHTML).join("\n");
-    const txt = (id) => doc.getElementById(id)?.textContent?.trim() ?? null;
+    const txt2 = (id) => doc.getElementById(id)?.textContent?.trim() ?? null;
     const template2 = {
       cityIdFromUrl: (/[?&]cityId=(\d+)/.exec(search || "") || [])[1] ?? null,
       valueWorkers: (() => {
@@ -2419,12 +2419,12 @@
           sl = Object.entries(ikariam.controller.sliders || {}).find(([k]) => /^slider_/.test(k))?.[1] ?? null;
         } catch {
         }
-        return num7(txt("valueWorkers")) ?? num7(sl?.actualValue) ?? num7(doc.getElementById("inputWorkers")?.value) ?? num7(doc.querySelector(".sliderinput")?.parentElement?.querySelector("input[type=text]")?.value);
+        return num7(txt2("valueWorkers")) ?? num7(sl?.actualValue) ?? num7(doc.getElementById("inputWorkers")?.value) ?? num7(doc.querySelector(".sliderinput")?.parentElement?.querySelector("input[type=text]")?.value);
       })(),
-      valueCitizens: txt("valueCitizens"),
-      valueWorkCosts: txt("valueWorkCosts"),
-      js_resource_tooltip_basic_production: { text: txt("js_resource_tooltip_basic_production") },
-      js_resource_tooltip_total_production: { text: txt("js_resource_tooltip_total_production") },
+      valueCitizens: txt2("valueCitizens"),
+      valueWorkCosts: txt2("valueWorkCosts"),
+      js_resource_tooltip_basic_production: { text: txt2("js_resource_tooltip_basic_production") },
+      js_resource_tooltip_total_production: { text: txt2("js_resource_tooltip_total_production") },
       // the slider object of the mine: maxValue = the most workers this mine takes at its level (ikariam.controller.sliders['slider_<mineId>'])
       js_ResourceSlider: { slider: { max_value: (() => {
         try {
@@ -2783,9 +2783,9 @@
     if (typeof position !== "undefined") {
       const $levelSpan = $("#js_CityPosition" + position + "Level");
       if ($levelSpan.length) {
-        const txt = $levelSpan.text().trim();
-        if (/^\d+$/.test(txt)) {
-          level = parseInt(txt, 10);
+        const txt2 = $levelSpan.text().trim();
+        if (/^\d+$/.test(txt2)) {
+          level = parseInt(txt2, 10);
           usedDirectLevel = true;
         }
       }
@@ -2869,8 +2869,8 @@
         } else {
           const $levelSpan = $("#js_CityPosition0Level");
           if ($levelSpan.length) {
-            const txt = $levelSpan.text().trim();
-            if (/^\d+$/.test(txt)) level = parseInt(txt, 10);
+            const txt2 = $levelSpan.text().trim();
+            if (/^\d+$/.test(txt2)) level = parseInt(txt2, 10);
           }
           const $scrollName = $("#js_CityPosition0ScrollName");
           if ($scrollName.length && $scrollName.hasClass("green")) upgradable = true;
@@ -3546,8 +3546,8 @@
     const a = Number(f.from?.id), b = Number(f.returning ? f.other?.id : f.to?.id);
     return Number.isFinite(a) && Number.isFinite(b) ? `${Math.min(a, b)}-${Math.max(a, b)}` : null;
   };
-  function learnRoutes(store, fleets, justSent, prevFleets = [], now = Date.now()) {
-    const routes = { ...store && store.routes }, known = new Set(store && store.known || []);
+  function learnRoutes(store2, fleets, justSent, prevFleets = [], now = Date.now()) {
+    const routes = { ...store2 && store2.routes }, known = new Set(store2 && store2.known || []);
     const prev = new Map((prevFleets || []).filter((f) => f.eventId).map((f) => [f.eventId, f]));
     for (const f of fleets || []) {
       if (!f.eventId || f.loading || !(Number(f.endsIn) > 0)) continue;
@@ -4094,10 +4094,10 @@
         var _a;
         try {
           const next = e.payload;
-          const store = (_a = tnt.data.storage).advisors || (_a.advisors = {});
-          const fresh = newAlerts(store.state || null, next);
-          store.state = Object.fromEntries(Object.keys(next).map((k) => [k, next[k].state]));
-          store.seenAt = Date.now();
+          const store2 = (_a = tnt.data.storage).advisors || (_a.advisors = {});
+          const fresh = newAlerts(store2.state || null, next);
+          store2.state = Object.fromEntries(Object.keys(next).map((k) => [k, next[k].state]));
+          store2.seenAt = Date.now();
           tnt.core.storage.save();
           if (!fresh.length || !tnt.settings.get("notificationAdvisors", true)) return;
           fresh.forEach((k) => {
@@ -4118,6 +4118,270 @@
     }
   };
   tnt.core.modules.register(advisorAlertsModule);
+
+  // src/shared/savedMessages.js
+  var MAX_BODY = 5e3;
+  var MAX_FIELD = 300;
+  var MAX_ITEMS = 500;
+  var clean2 = (v, max) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max);
+  function messageKey(m) {
+    const s = [m.sender, m.subject, m.town, m.date].map((v) => clean2(v, MAX_FIELD).toLowerCase()).join("|");
+    let h = 5381;
+    for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0;
+    return h.toString(36);
+  }
+  function normalizeMessage(m) {
+    const body = String(m.body == null ? "" : m.body).replace(/\r/g, "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, MAX_BODY);
+    const out = { sender: clean2(m.sender, MAX_FIELD), subject: clean2(m.subject, MAX_FIELD), town: clean2(m.town, MAX_FIELD), date: clean2(m.date, MAX_FIELD), body };
+    out.key = messageKey(out);
+    return out;
+  }
+  function addSaved(list, msgs, now = Date.now()) {
+    const out = Array.isArray(list) ? list.slice() : [];
+    let added = 0;
+    msgs.forEach((raw) => {
+      const m = normalizeMessage(raw);
+      if (!m.sender && !m.subject && !m.date) return;
+      const i = out.findIndex((x) => x.key === m.key);
+      if (i >= 0) {
+        if (!out[i].body && m.body) out[i] = { ...out[i], body: m.body };
+        return;
+      }
+      out.push({ ...m, savedAt: now });
+      added++;
+    });
+    return { list: out.slice(-MAX_ITEMS), added };
+  }
+  var removeSaved = (list, key) => (Array.isArray(list) ? list : []).filter((x) => x.key !== key);
+  var savedKeys = (list) => new Set((Array.isArray(list) ? list : []).map((x) => x.key));
+
+  // src/modules/diplomacyInbox/diplomacyInbox.js
+  var ROOT = "#tab_diplomacyAdvisor, #diplomacyAdvisor, #mainview";
+  var COLS = { sender: /^sender$/i, subject: /^subject$/i, town: /^town$/i, date: /^date$/i };
+  var txt = (el) => el ? el.textContent.replace(/\s+/g, " ").trim() : "";
+  var saved = () => tnt.data.storage.savedMessages || [];
+  var store = (list) => {
+    tnt.data.storage.savedMessages = list;
+    tnt.core.storage.save();
+  };
+  function inbox() {
+    const root = document.querySelector(ROOT);
+    if (!root) return null;
+    const rows = [...root.querySelectorAll("tr")];
+    const entries = rows.filter((r) => r.querySelector('input[type="checkbox"]') && r.children.length >= 4 && !r.closest("#tntSavedMessages"));
+    if (!entries.length) return null;
+    const table = entries[0].closest("table");
+    const header = [...table.querySelectorAll("tr")].find((r) => r !== entries[0] && /sender/i.test(txt(r)) && /subject/i.test(txt(r)));
+    const idx = { sender: 1, subject: 2, town: 3, date: 4 };
+    if (header) [...header.children].filter((c) => !c.classList.contains("tntSavedHead")).forEach((c, i) => {
+      for (const k in COLS) if (COLS[k].test(txt(c))) idx[k] = i;
+    });
+    return { root, table, header, entries, idx };
+  }
+  var bodyRowOf = (row) => {
+    const n = row.nextElementSibling;
+    return n && !n.querySelector('input[type="checkbox"]') && txt(n).length > 0 ? n : null;
+  };
+  function readRow(ib, row) {
+    const c = [...row.children].filter((x) => !x.classList.contains("tntSavedCell")), b = bodyRowOf(row), cell = (k) => txt(c[ib.idx[k]]);
+    return { sender: cell("sender"), subject: cell("subject"), town: cell("town"), date: cell("date"), body: b ? b.innerText || b.textContent : "" };
+  }
+  function markColumn(ib) {
+    const keys = savedKeys(saved());
+    if (ib.header && !ib.header.querySelector(".tntSavedHead")) {
+      const h = document.createElement(ib.header.children[0] ? ib.header.children[0].tagName.toLowerCase() : "th");
+      h.className = "tntSavedHead";
+      h.textContent = "TNT";
+      h.title = "Saved to TNT";
+      ib.header.insertBefore(h, ib.header.firstChild);
+    }
+    ib.entries.forEach((row) => {
+      let cell = row.querySelector(":scope > .tntSavedCell");
+      if (!cell) {
+        cell = document.createElement("td");
+        cell.className = "tntSavedCell";
+        cell.style.cssText = "text-align:center;width:24px;";
+        row.insertBefore(cell, row.firstChild);
+      }
+      const m = normalizeMessage(readRow(ib, row));
+      const on = keys.has(m.key), want = on ? "\u2605" : "";
+      if (cell.textContent !== want) {
+        cell.textContent = want;
+        cell.title = on ? "Saved to TNT" : "";
+        cell.style.color = "#b8860b";
+      }
+      const b = bodyRowOf(row);
+      if (b && !b.dataset.tntSpan) {
+        b.dataset.tntSpan = "1";
+        const td = b.children[0];
+        if (td && b.children.length === 1) td.setAttribute("colspan", String((parseInt(td.getAttribute("colspan"), 10) || 1) + 1));
+      }
+    });
+  }
+  function ignoreButton(root) {
+    return [...root.querySelectorAll('a, button, input[type="button"], input[type="submit"]')].find((e) => /^ignore$/i.test(e.tagName === "INPUT" ? e.value : txt(e)));
+  }
+  var setLabel = (el, t) => {
+    if (el.tagName === "INPUT") el.value = t;
+    else el.textContent = t;
+  };
+  function makeButton(from, label, onClick2) {
+    const b = from.cloneNode(true);
+    ["id", "onclick", "href", "name", "target", "title"].forEach((a) => b.removeAttribute(a));
+    if (b.tagName === "INPUT") b.type = "button";
+    b.classList.add("tntSaveBtn");
+    setLabel(b, label);
+    b.style.marginLeft = "4px";
+    b.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      onClick2(b);
+    });
+    return b;
+  }
+  function flash(btn, text2, back) {
+    setLabel(btn, text2);
+    setTimeout(() => setLabel(btn, back), 2500);
+  }
+  function saveSelected(ib, btn) {
+    const picked = ib.entries.filter((r2) => r2.querySelector('input[type="checkbox"]:checked'));
+    const rows = picked.length ? picked : ib.entries.filter((r2) => bodyRowOf(r2));
+    if (!rows.length) return flash(btn, "Open or tick a message", "Save to TNT");
+    const r = addSaved(saved(), rows.map((row) => readRow(ib, row)));
+    store(r.list);
+    refresh();
+    flash(btn, r.added ? `Saved ${r.added}` : "Already saved", "Save to TNT");
+  }
+  function closePanel() {
+    const p = document.getElementById("tntSavedMessages");
+    if (p) p.remove();
+  }
+  function openPanel() {
+    closePanel();
+    const p = document.createElement("div");
+    p.id = "tntSavedMessages";
+    p.style.cssText = "position:fixed;z-index:100001;top:8vh;left:50%;transform:translateX(-50%);width:640px;max-width:94vw;max-height:80vh;overflow:auto;background:#fdf7dd;border:2px solid #b8860b;border-radius:6px;box-shadow:0 4px 18px #000a;font:13px sans-serif;color:#542c0f;padding:10px 12px";
+    const head = document.createElement("div");
+    head.style.cssText = "display:flex;justify-content:space-between;align-items:center;font-weight:bold;font-size:15px;margin-bottom:8px";
+    const title = document.createElement("span");
+    head.appendChild(title);
+    const x = document.createElement("a");
+    x.textContent = "\u2715";
+    x.style.cssText = "cursor:pointer;padding:0 6px";
+    x.addEventListener("click", closePanel);
+    head.appendChild(x);
+    p.appendChild(head);
+    const list = document.createElement("div");
+    p.appendChild(list);
+    const draw = () => {
+      const items = saved().slice().reverse();
+      title.textContent = `TNT saved messages (${items.length})`;
+      list.textContent = "";
+      if (!items.length) {
+        list.textContent = "Nothing saved yet. Open a message in the Diplomatic Advisor and press Save to TNT.";
+        return;
+      }
+      items.forEach((m) => {
+        const box = document.createElement("div");
+        box.style.cssText = "border-top:1px solid #d9c98f;padding:6px 0";
+        const line = document.createElement("div");
+        line.style.cssText = "cursor:pointer;display:flex;gap:10px;flex-wrap:wrap";
+        [[m.sender, "bold"], [m.subject, ""], [m.town, ""], [m.date, "opacity:.7"]].forEach(([t, css2]) => {
+          const s = document.createElement("span");
+          s.textContent = t || "-";
+          if (css2 === "bold") s.style.fontWeight = "bold";
+          else if (css2) s.style.cssText = css2;
+          line.appendChild(s);
+        });
+        const body = document.createElement("div");
+        body.style.cssText = "white-space:pre-wrap;margin:6px 0 4px;padding:6px 8px;background:#fff9;border-radius:3px;";
+        body.textContent = m.body || "(no text saved: open the message in the inbox and press Save to TNT again)";
+        const bar3 = document.createElement("div");
+        bar3.style.cssText = "text-align:right";
+        const del = document.createElement("a");
+        del.textContent = "Delete";
+        del.style.cssText = "cursor:pointer;color:#a00;margin-left:12px";
+        del.addEventListener("click", () => {
+          store(removeSaved(saved(), m.key));
+          draw();
+          refresh();
+        });
+        const cp = document.createElement("a");
+        cp.textContent = "Copy";
+        cp.style.cssText = "cursor:pointer;color:#036";
+        cp.addEventListener("click", () => {
+          try {
+            navigator.clipboard.writeText(`${m.sender} | ${m.subject} | ${m.town} | ${m.date}
+
+${m.body}`);
+            cp.textContent = "Copied";
+          } catch (e) {
+            cp.textContent = "Copy failed";
+          }
+        });
+        bar3.append(cp, del);
+        body.style.display = "none";
+        bar3.style.display = "none";
+        line.addEventListener("click", () => {
+          const on = body.style.display === "none";
+          body.style.display = on ? "" : "none";
+          bar3.style.display = on ? "" : "none";
+        });
+        box.append(line, body, bar3);
+        list.appendChild(box);
+      });
+    };
+    draw();
+    document.body.appendChild(p);
+  }
+  function refresh() {
+    const ib = inbox();
+    if (!ib) return;
+    markColumn(ib);
+    const ign = ignoreButton(ib.root);
+    if (!ign) return;
+    const n = saved().length;
+    let save = ign.nextElementSibling;
+    if (!save || !save.classList.contains("tntSaveBtn")) {
+      save = makeButton(ign, "Save to TNT", (b) => saveSelected(inbox() || ib, b));
+      ign.after(save);
+      const list = makeButton(ign, `TNT saved (${n})`, openPanel);
+      list.classList.add("tntSavedListBtn");
+      save.after(list);
+    }
+    const lb = save.nextElementSibling;
+    if (lb && lb.classList.contains("tntSavedListBtn")) {
+      const want = `TNT saved (${n})`, cur = lb.tagName === "INPUT" ? lb.value : lb.textContent;
+      if (cur !== want) setLabel(lb, want);
+    }
+  }
+  var diplomacyInboxModule = {
+    id: "diplomacyInbox",
+    name: "Diplomacy inbox: Save to TNT",
+    init() {
+      let timer = null;
+      const later = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          try {
+            refresh();
+          } catch (e) {
+            tnt.core.debug.warn(`[TNT] diplomacyInbox failed: ${e && e.message}`, 1);
+          }
+        }, 150);
+      };
+      if (typeof MutationObserver !== "undefined") new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closePanel();
+      });
+      tnt.debug?.probe?.("diplomacy inbox markup", () => {
+        const ib = inbox();
+        return ib ? { rows: ib.entries.length, idx: ib.idx, hasHeader: !!ib.header, ignoreTag: ignoreButton(ib.root)?.outerHTML?.slice(0, 300), tableHtml: ib.table.outerHTML.slice(0, 4e3) } : "inbox not open";
+      });
+      later();
+    }
+  };
+  tnt.core.modules.register(diplomacyInboxModule);
 
   // src/modules/islandInfo/islandInfo.js
   tnt.island = function() {
@@ -4285,9 +4549,9 @@
       var _a;
       const isl = tnt.ikariam.get.island.current();
       if (!isl || isl.x === null || isl.x === void 0 || isl.y === null || isl.y === void 0) return;
-      const store = (_a = tnt.data.storage).island || (_a.island = {});
+      const store2 = (_a = tnt.data.storage).island || (_a.island = {});
       const key = `${isl.x}:${isl.y}`;
-      const prev = store[key] || {};
+      const prev = store2[key] || {};
       const keep = (v, old) => v !== null && v !== void 0 ? v : old ?? null;
       const next = {
         islandId: keep(isl.id, prev.islandId),
@@ -4311,7 +4575,7 @@
       const mines = isl.mine ? { ...prev.mines || {}, [isl.mine.kind]: mergeMine(isl.mine) } : prev.mines;
       if (mines) next.mines = mines;
       if (JSON.stringify(next) === JSON.stringify({ ...prev, lastUpdate: void 0 })) return;
-      store[key] = { ...next, lastUpdate: Date.now() };
+      store2[key] = { ...next, lastUpdate: Date.now() };
       tnt.core.storage.save();
     },
     // Island record of a stored own city (its coordinates are "[x:y]"), or null.
@@ -4631,30 +4895,30 @@
     },
     checkMinMax(city, resource) {
       if (!tnt.settings.getResourceDisplaySettings().showResources || !city || !city.max) return "";
-      var max = city.max, txt = "";
+      var max = city.max, txt2 = "";
       switch (resource) {
         case 0:
-          if (city.wood > max * 0.8) txt += " tnt_storage_danger";
-          if (city.wood < tnt.settings.getMinLimit("wood")) txt += " tnt_storage_min";
+          if (city.wood > max * 0.8) txt2 += " tnt_storage_danger";
+          if (city.wood < tnt.settings.getMinLimit("wood")) txt2 += " tnt_storage_min";
           break;
         case 1:
-          if (city.wine > max * 0.8) txt += " tnt_storage_danger";
-          if (city.wine < tnt.settings.getMinLimit("wine")) txt += " tnt_storage_min";
+          if (city.wine > max * 0.8) txt2 += " tnt_storage_danger";
+          if (city.wine < tnt.settings.getMinLimit("wine")) txt2 += " tnt_storage_min";
           break;
         case 2:
-          if (city.marble > max * 0.8) txt += " tnt_storage_danger";
-          if (city.marble < tnt.settings.getMinLimit("marble")) txt += " tnt_storage_min";
+          if (city.marble > max * 0.8) txt2 += " tnt_storage_danger";
+          if (city.marble < tnt.settings.getMinLimit("marble")) txt2 += " tnt_storage_min";
           break;
         case 3:
-          if (city.crystal > max * 0.8) txt += " tnt_storage_danger";
-          if (city.crystal < tnt.settings.getMinLimit("crystal")) txt += " tnt_storage_min";
+          if (city.crystal > max * 0.8) txt2 += " tnt_storage_danger";
+          if (city.crystal < tnt.settings.getMinLimit("crystal")) txt2 += " tnt_storage_min";
           break;
         case 4:
-          if (city.sulfur > max * 0.8) txt += " tnt_storage_danger";
-          if (city.sulfur < tnt.settings.getMinLimit("sulfur")) txt += " tnt_storage_min";
+          if (city.sulfur > max * 0.8) txt2 += " tnt_storage_danger";
+          if (city.sulfur < tnt.settings.getMinLimit("sulfur")) txt2 += " tnt_storage_min";
           break;
       }
-      return txt;
+      return txt2;
     },
     getIcon(resource) {
       switch (resource) {
@@ -4802,9 +5066,9 @@
   };
   tnt.events.syncViewButtons = function() {
     const views = ["resources", "buildings", "army", "navy"];
-    const saved = tnt.settings.get("activeView", "resources");
-    if (!tnt.events._preview && views.includes(saved) && $(`#tnt_info_${saved}_content`).html() !== "" && $(`#tnt_info_${saved}_content`).css("display") === "none") {
-      tnt.events.showViewQuiet(saved);
+    const saved2 = tnt.settings.get("activeView", "resources");
+    if (!tnt.events._preview && views.includes(saved2) && $(`#tnt_info_${saved2}_content`).html() !== "" && $(`#tnt_info_${saved2}_content`).css("display") === "none") {
+      tnt.events.showViewQuiet(saved2);
     }
     const filled = views.filter((v) => $(`#tnt_info_${v}_content`).html() !== "");
     let current = views.find((v) => $(`#tnt_info_${v}_content`).css("display") !== "none") || "resources";
@@ -4812,7 +5076,7 @@
       current = filled[0];
       tnt.events.showViewQuiet(current);
     }
-    if (tnt.events._preview) current = saved;
+    if (tnt.events._preview) current = saved2;
     $("#tnt_info_resources").toggleClass("tnt_jumponly", $("#tnt_jump_table").length > 0);
     views.forEach((v) => {
       const empty = $(`#tnt_info_${v}_content`).html() === "";
@@ -4991,7 +5255,7 @@
     });
     return groups.length === count ? groups : null;
   }
-  function orderTableColumns(html, saved = {}) {
+  function orderTableColumns(html, saved2 = {}) {
     if (typeof html !== "string" || !html.includes("tnt_subcategory_header")) return html;
     const rows = [...html.matchAll(ROW)].map((m) => ({ start: m.index, end: m.index + m[0].length, html: m[0] }));
     if (rows.length < 3) return html;
@@ -5008,7 +5272,7 @@
     });
     const target = /* @__PURE__ */ new Map();
     for (const [g, cols] of Object.entries(byGroup)) {
-      const desired = applyGroupOrder(cols.map((c) => c.key), saved[g]);
+      const desired = applyGroupOrder(cols.map((c) => c.key), saved2[g]);
       desired.forEach((key, i) => target.set(cols[i].col, cols.find((c) => c.key === key).col));
     }
     const colGroup = (col) => groups[col - 1];
@@ -5250,9 +5514,9 @@
       if (type === "resources") html = this.buildResourceTable();
       else if (type === "buildings") html = this.buildBuildingTable();
       else if (type === "army" || type === "navy") html = this.buildMilitaryTable(type);
-      const saved = tnt.settings.get("columnOrder") || {};
+      const saved2 = tnt.settings.get("columnOrder") || {};
       const id = { resources: "tnt_resources_table", buildings: "tnt_buildings_table", army: "tnt_army_table", navy: "tnt_navy_table" }[type];
-      const ordered = id ? orderTableColumns(html, saved[id] || {}) : html;
+      const ordered = id ? orderTableColumns(html, saved2[id] || {}) : html;
       if (type !== "resources" && type !== "buildings") return ordered;
       return applyConfigMode(ordered, {
         tableId: id,
@@ -5296,11 +5560,11 @@
       const minesSpan = settings.showMines ? 2 : 0;
       let html = '<table id="tnt_resources_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>';
       const seg = (fn) => {
-        const saved = html;
+        const saved2 = html;
         html = "";
         fn();
         const out = html;
-        html = saved;
+        html = saved2;
         return out;
       };
       const order = applyGroupOrder(RESOURCE_GROUPS, tnt.settings.get("resourceGroupOrder"));
@@ -6118,8 +6382,8 @@
   var state = { drag: null, prefs: null, dlg: null, handlers: [] };
   var prefs = () => {
     if (!state.prefs) {
-      const saved = tnt.settings.get("shipping", null) || {};
-      state.prefs = { ...DEFAULT_PREFS, ...saved, reserves: { ...DEFAULT_PREFS.reserves, ...saved.reserves || {} }, lastMode: saved.lastMode || {}, last: saved.last || {} };
+      const saved2 = tnt.settings.get("shipping", null) || {};
+      state.prefs = { ...DEFAULT_PREFS, ...saved2, reserves: { ...DEFAULT_PREFS.reserves, ...saved2.reserves || {} }, lastMode: saved2.lastMode || {}, last: saved2.last || {} };
     }
     return state.prefs;
   };
@@ -6720,11 +6984,11 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   tnt.core.modules.register(shippingModule);
 
   // src/shared/cityOrder.js
-  function mergeOrder(saved, currentIds) {
+  function mergeOrder(saved2, currentIds) {
     const current = (currentIds || []).map(String);
     const known = new Set(current);
     const out = [];
-    for (const id of (Array.isArray(saved) ? saved : []).map(String)) if (known.has(id) && !out.includes(id)) out.push(id);
+    for (const id of (Array.isArray(saved2) ? saved2 : []).map(String)) if (known.has(id) && !out.includes(id)) out.push(id);
     for (const id of current) if (!out.includes(id)) out.push(id);
     return out;
   }
