@@ -467,7 +467,7 @@ function mapView() {
     }
     return `${crumbs('World map')}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>World map (from ika-map)</h3><div class="content" style="padding:4px 8px;">
       <div><input type="button" class="button tntMapLoad" value="${mapBusy ? 'Loading...' : w ? 'Reload world data' : 'Load world data'}" /> <span style="color:${COLOR.dim};font-size:10.5px">Asks api.ika-map.com once for the whole world (about 2 MB) when pressed. Nothing is sent automatically.</span></div>
-      ${mapMsg ? `<div style="color:#c0392b">${esc(mapMsg)}</div>` : ''}${w && sideBoxAnchor() ? svg : w ? `<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${svg}</div><div style="width:240px;flex:none;box-sizing:border-box;font-size:11px;padding:6px 8px;border:1px solid #d9c98f;background:#fff9">${mapSel != null ? mapIsland(mapSel, w, own, recs) : mapLegend(w, own, recs)}</div></div>` : ''}</div></div>`;
+      ${mapMsg ? `<div style="color:#c0392b">${esc(mapMsg)}</div>` : ''}${w && !sideBroken ? svg : w ? `<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${svg}</div><div style="width:240px;flex:none;box-sizing:border-box;font-size:11px;padding:6px 8px;border:1px solid #d9c98f;background:#fff9">${mapSel != null ? mapIsland(mapSel, w, own, recs) : mapLegend(w, own, recs)}</div></div>` : ''}</div></div>`;
 }
 
 function playerDetail(rec) {
@@ -499,33 +499,26 @@ export function setNav(n) { nav = n; }
 export function optionsHtml() {
     return `<div class="tntBox"><div class="content" style="padding:6px 8px;">The player tracker, spy and donation data are in the <a class="tntPtGo" data-open-ic="1">Intelligence Center</a> (the eye button next to Refresh in the TNT panel).</div></div>`;
 }
-// The map's side panel (legend, island details) is our own box next to the dialog, on its left, so it never takes room from the map.
-// (The game's left side boxes only exist while the game itself has a sidebar view open, so TNT cannot count on them.)
-const sideBoxAnchor = () => true;
-let sideOpen = true;
-function syncSidebox() {
-    const old = document.getElementById('tntMapSidebox');
-    const w = (tnt.data.storage.playerTracker || {}).world;
-    const dlg = document.getElementById('TNTPlayers');
-    if (!(nav.v === 'map' && w && dlg)) { if (old) old.remove(); return; }
-    const own = [];
-    Object.values(tnt.data.storage.city || {}).forEach(c => { const m = c && /(\d+)\s*:\s*(\d+)/.exec(String(c.cityIslandCoords || '')); if (m) own.push({ x: +m[1], y: +m[2], name: c.name || '' }); });
-    const r = dlg.getBoundingClientRect();
-    const width = 240, left = Math.max(4, Math.round(r.left - width - 6)), top = Math.max(4, Math.round(r.top));
-    const sig = `${mapSel}:${w.at}:${Object.values(db()).map(r2 => r2.name + (r2.state || '')).join()}:${sideOpen}:${left}:${top}`;
-    if (old && old.getAttribute('data-sig') === sig) return;
-    const title = mapSel != null ? 'Island' : 'World map';
-    const body = mapSel != null ? mapIsland(mapSel, w, own, db()) : mapLegend(w, own, db());
-    const box = old || document.createElement('div');
-    box.id = 'tntMapSidebox'; box.setAttribute('data-sig', sig);
-    box.style.cssText = `position:fixed;z-index:${(Number(dlg.style.zIndex) || 65000) + 1};left:${left}px;top:${top}px;width:${width}px;max-height:${Math.max(200, window.innerHeight - top - 12)}px;overflow:auto;`;
-    box.innerHTML = `${STYLE}<div class="tntBox tntPt" style="margin:0"><h3 class="tntSideTitle" style="cursor:pointer">${title}${sideOpen ? '' : ' (closed)'}</h3>${sideOpen ? `<div class="content" style="padding:4px 8px;font-size:11px;text-align:left;white-space:normal">${body}</div>` : ''}</div>`;
-    if (box.parentElement !== document.body) document.body.appendChild(box);
+// The map's side panel (legend, island details) is a real game side box. The game's own handler (changeHTML, see the report "game code") turns every
+// div.dynamic in the HTML of a view into a box of the left side list, titled by its h3.header, next to the #mainview of the same view. So the dialog's HTML
+// carries a div.dynamic#tntMapSide; later changes (an island click) only rewrite that box's content in place.
+let sideBroken = false;   // set when the game did not make the box: the panel then stays inside the window
+const mapOwn = () => { const own = []; Object.values(tnt.data.storage.city || {}).forEach(c => { const m = c && /(\d+)\s*:\s*(\d+)/.exec(String(c.cityIslandCoords || '')); if (m) own.push({ x: +m[1], y: +m[2], name: c.name || '' }); }); return own; };
+const sideWanted = () => nav.v === 'map' && !!(tnt.data.storage.playerTracker || {}).world && !sideBroken;
+const sideInner = () => { const w = (tnt.data.storage.playerTracker || {}).world; return `${STYLE}<div class="tntPt" style="font-size:11px;text-align:left;white-space:normal">${mapSel != null ? mapIsland(mapSel, w, mapOwn(), db()) : mapLegend(w, mapOwn(), db())}</div>`; };
+const sideHtml = () => (sideWanted() ? `<div class="dynamic" id="tntMapSide"><h3 class="header">World map</h3><div class="content">${sideInner()}</div><div class="footer"></div></div>` : '');
+function updateSide() {
+    const box = document.getElementById('tntMapSide');
+    const c = box && box.querySelector('.content');
+    if (c) c.innerHTML = sideInner();
 }
 
 function rerender() {
     const root = document.querySelector('#TNTPlayers .tntPane');
-    if (root) { root.innerHTML = panelHtml(); syncSidebox(); tnt.ikariam.do.window.refit(); return true; }
+    if (root) {
+        if (!!document.getElementById('tntMapSide') !== sideWanted()) return openDialog();   // the side box must appear or go: the game builds it from the view's HTML
+        root.innerHTML = panelHtml(); updateSide(); tnt.ikariam.do.window.refit(); return true;
+    }
     return false;
 }
 // The detail view as plain text (to paste into a chat or a note): everything the screen shows, aligned in columns
@@ -592,8 +585,9 @@ export function overviewText(now = Date.now()) {
 // the dialog opened by the Spy button next to the refresh button of the overview panel
 export function openDialog() {
     const html = `<div id="mainview"><div id="tntOptionsView"><div class="buildingDescription"><h1>Intelligence Center</h1></div><div class="tntCornerIcon tntSpyCorner"></div>
-        <div class="tntPane" style="margin:6px 15px 6px 3px;">${panelHtml()}</div></div></div>`;
+        <div class="tntPane" style="margin:6px 15px 6px 3px;">${panelHtml()}</div></div></div>${sideHtml()}`;
     if (tnt.ikariam.do.window.show('TNTPlayers', html)) {
+        if (sideWanted() && !document.getElementById('tntMapSide')) { sideBroken = true; const pane = document.querySelector('#TNTPlayers .tntPane'); if (pane) pane.innerHTML = panelHtml(); }
         try { hidePremiumBanners(document); } catch (e) { /* ignore */ }
         // the game paints its blank corner square above anything inside the content: the badge moves up to the window box (like the options badge)
         try { const badge = document.querySelector('#tntOptionsView .tntSpyCorner'), box = document.getElementById('TNTPlayers'); if (badge && box) box.appendChild(badge); } catch (e) { /* ignore */ } tnt.ikariam.do.window.refit(); return true; }
@@ -667,7 +661,7 @@ export const playerTrackerModule = {
         try { fillHighscore(); } catch (e) { /* ignore */ }
         tnt.debug?.probe?.('highscore: inputs and forms', () => (/[?&]view=highscore\b/.test(window.location.search) ? { bodyId: document.body.id, windows: [...document.querySelectorAll('[id$="_c"], .mainContentBox')].map(e => e.id || e.className).slice(0, 12), pending: (() => { try { return sessionStorage.getItem('tntHighscoreName'); } catch (e) { return null; } })(), inputs: [...document.querySelectorAll('input[type="text"], form')].slice(0, 12).map(e => e.outerHTML.slice(0, 400)) } : 'not on the highscore page'));
         if (typeof MutationObserver !== 'undefined') {
-            observer = new MutationObserver(() => { if (timer) return; timer = setTimeout(() => { timer = null; try { decorateStars(); } catch (e) { /* ignore */ } try { syncSidebox(); } catch (e) { /* ignore */ } try { scanHighscoreDom(); } catch (e) { /* ignore */ } }, 100); });
+            observer = new MutationObserver(() => { if (timer) return; timer = setTimeout(() => { timer = null; try { decorateStars(); } catch (e) { /* ignore */ } try { scanHighscoreDom(); } catch (e) { /* ignore */ } }, 100); });
             observer.observe(document.body, { childList: true, subtree: true });
         }
         tnt.playerTracker = { track, untrack, isTracked, panelHtml, optionsHtml, openDialog };
@@ -707,7 +701,6 @@ function onClick(e) {
         return;
     }
     if (t.closest('.tntMapClear')) { e.preventDefault(); mapSel = null; rerender(); return; }
-    if (t.closest('.tntSideTitle')) { e.preventDefault(); e.stopPropagation(); sideOpen = !sideOpen; syncSidebox(); return; }
     const zoomBtn = t.closest('.tntMapZoom');
     if (zoomBtn) { e.preventDefault(); const sv = document.querySelector('.tntMapSvg'); if (sv) { const f = Number(zoomBtn.getAttribute('data-zoom')); if (f) mapZoomAt(sv, f); else mapSetView(sv, -4, -4, MAP_FULL); } return; }
     const mapBtn = t.closest('.tntMapLoad');

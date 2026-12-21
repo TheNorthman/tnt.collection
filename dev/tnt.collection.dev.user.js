@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.86
+// @version      3.3.0-dev.87
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5689,7 +5689,7 @@ ${line}
     }
     return `${crumbs("World map")}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>World map (from ika-map)</h3><div class="content" style="padding:4px 8px;">
       <div><input type="button" class="button tntMapLoad" value="${mapBusy ? "Loading..." : w ? "Reload world data" : "Load world data"}" /> <span style="color:${COLOR.dim};font-size:10.5px">Asks api.ika-map.com once for the whole world (about 2 MB) when pressed. Nothing is sent automatically.</span></div>
-      ${mapMsg ? `<div style="color:#c0392b">${esc2(mapMsg)}</div>` : ""}${w && sideBoxAnchor() ? svg : w ? `<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${svg}</div><div style="width:240px;flex:none;box-sizing:border-box;font-size:11px;padding:6px 8px;border:1px solid #d9c98f;background:#fff9">${mapSel != null ? mapIsland(mapSel, w, own, recs) : mapLegend(w, own, recs)}</div></div>` : ""}</div></div>`;
+      ${mapMsg ? `<div style="color:#c0392b">${esc2(mapMsg)}</div>` : ""}${w && !sideBroken ? svg : w ? `<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${svg}</div><div style="width:240px;flex:none;box-sizing:border-box;font-size:11px;padding:6px 8px;border:1px solid #d9c98f;background:#fff9">${mapSel != null ? mapIsland(mapSel, w, own, recs) : mapLegend(w, own, recs)}</div></div>` : ""}</div></div>`;
   }
   function playerDetail(rec) {
     const rt = donorRating(rec), st = stateOf(rec);
@@ -5724,39 +5724,32 @@ ${line}
   function optionsHtml() {
     return `<div class="tntBox"><div class="content" style="padding:6px 8px;">The player tracker, spy and donation data are in the <a class="tntPtGo" data-open-ic="1">Intelligence Center</a> (the eye button next to Refresh in the TNT panel).</div></div>`;
   }
-  var sideBoxAnchor = () => true;
-  var sideOpen = true;
-  function syncSidebox() {
-    const old = document.getElementById("tntMapSidebox");
-    const w = (tnt.data.storage.playerTracker || {}).world;
-    const dlg = document.getElementById("TNTPlayers");
-    if (!(nav.v === "map" && w && dlg)) {
-      if (old) old.remove();
-      return;
-    }
+  var sideBroken = false;
+  var mapOwn = () => {
     const own = [];
     Object.values(tnt.data.storage.city || {}).forEach((c) => {
       const m = c && /(\d+)\s*:\s*(\d+)/.exec(String(c.cityIslandCoords || ""));
       if (m) own.push({ x: +m[1], y: +m[2], name: c.name || "" });
     });
-    const r = dlg.getBoundingClientRect();
-    const width = 240, left = Math.max(4, Math.round(r.left - width - 6)), top = Math.max(4, Math.round(r.top));
-    const sig = `${mapSel}:${w.at}:${Object.values(db()).map((r2) => r2.name + (r2.state || "")).join()}:${sideOpen}:${left}:${top}`;
-    if (old && old.getAttribute("data-sig") === sig) return;
-    const title = mapSel != null ? "Island" : "World map";
-    const body = mapSel != null ? mapIsland(mapSel, w, own, db()) : mapLegend(w, own, db());
-    const box2 = old || document.createElement("div");
-    box2.id = "tntMapSidebox";
-    box2.setAttribute("data-sig", sig);
-    box2.style.cssText = `position:fixed;z-index:${(Number(dlg.style.zIndex) || 65e3) + 1};left:${left}px;top:${top}px;width:${width}px;max-height:${Math.max(200, window.innerHeight - top - 12)}px;overflow:auto;`;
-    box2.innerHTML = `${STYLE}<div class="tntBox tntPt" style="margin:0"><h3 class="tntSideTitle" style="cursor:pointer">${title}${sideOpen ? "" : " (closed)"}</h3>${sideOpen ? `<div class="content" style="padding:4px 8px;font-size:11px;text-align:left;white-space:normal">${body}</div>` : ""}</div>`;
-    if (box2.parentElement !== document.body) document.body.appendChild(box2);
+    return own;
+  };
+  var sideWanted = () => nav.v === "map" && !!(tnt.data.storage.playerTracker || {}).world && !sideBroken;
+  var sideInner = () => {
+    const w = (tnt.data.storage.playerTracker || {}).world;
+    return `${STYLE}<div class="tntPt" style="font-size:11px;text-align:left;white-space:normal">${mapSel != null ? mapIsland(mapSel, w, mapOwn(), db()) : mapLegend(w, mapOwn(), db())}</div>`;
+  };
+  var sideHtml = () => sideWanted() ? `<div class="dynamic" id="tntMapSide"><h3 class="header">World map</h3><div class="content">${sideInner()}</div><div class="footer"></div></div>` : "";
+  function updateSide() {
+    const box2 = document.getElementById("tntMapSide");
+    const c = box2 && box2.querySelector(".content");
+    if (c) c.innerHTML = sideInner();
   }
   function rerender() {
     const root = document.querySelector("#TNTPlayers .tntPane");
     if (root) {
+      if (!!document.getElementById("tntMapSide") !== sideWanted()) return openDialog();
       root.innerHTML = panelHtml();
-      syncSidebox();
+      updateSide();
       tnt.ikariam.do.window.refit();
       return true;
     }
@@ -5834,8 +5827,13 @@ ${line}
   }
   function openDialog() {
     const html = `<div id="mainview"><div id="tntOptionsView"><div class="buildingDescription"><h1>Intelligence Center</h1></div><div class="tntCornerIcon tntSpyCorner"></div>
-        <div class="tntPane" style="margin:6px 15px 6px 3px;">${panelHtml()}</div></div></div>`;
+        <div class="tntPane" style="margin:6px 15px 6px 3px;">${panelHtml()}</div></div></div>${sideHtml()}`;
     if (tnt.ikariam.do.window.show("TNTPlayers", html)) {
+      if (sideWanted() && !document.getElementById("tntMapSide")) {
+        sideBroken = true;
+        const pane = document.querySelector("#TNTPlayers .tntPane");
+        if (pane) pane.innerHTML = panelHtml();
+      }
       try {
         hidePremiumBanners(document);
       } catch (e) {
@@ -5975,10 +5973,6 @@ ${line}
             } catch (e) {
             }
             try {
-              syncSidebox();
-            } catch (e) {
-            }
-            try {
               scanHighscoreDom();
             } catch (e) {
             }
@@ -6062,13 +6056,6 @@ ${line}
       e.preventDefault();
       mapSel = null;
       rerender();
-      return;
-    }
-    if (t.closest(".tntSideTitle")) {
-      e.preventDefault();
-      e.stopPropagation();
-      sideOpen = !sideOpen;
-      syncSidebox();
       return;
     }
     const zoomBtn = t.closest(".tntMapZoom");
