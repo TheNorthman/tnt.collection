@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.100
+// @version      3.3.0-dev.101
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5620,16 +5620,29 @@ ${line}
     const pt = tnt.data.storage.playerTracker;
     if (!pt || ikaAutoBusy || !ikaOn()) return;
     const recs = Object.values(db());
-    if (!recs.length || pt.ikaAutoAt && Date.now() - pt.ikaAutoAt < IKA_DAY || Date.now() - (pt.ikaAutoTry || 0) < IKA_LISTS_RETRY) return;
+    if (!recs.length || pt.ikaAutoAt && Date.now() - pt.ikaAutoAt < IKA_DAY || Date.now() - (pt.ikaAutoTry || 0) < 10 * 60 * 1e3) return;
     const ctx = await ikaCtx();
-    if (ctx.error) return;
+    if (ctx.error) {
+      pt.ikaAutoErr = ctx.error;
+      return;
+    }
     ikaAutoBusy = true;
     pt.ikaAutoTry = Date.now();
+    pt.ikaAutoErr = null;
     try {
       for (let i = 0; i < recs.length; i += MULTI_MAX) {
         const part = recs.slice(i, i + MULTI_MAX), list = part.map((r) => r.name);
-        const hist = parseGrowthMulti(await ikaGet(growthMultiUrl(list, ctx)));
-        const towns = parseCitiesMulti(await ikaGet(citiesMultiUrl(list, ctx)));
+        let hist = {}, towns = {};
+        try {
+          hist = parseGrowthMulti(await ikaGet(growthMultiUrl(list, ctx)));
+        } catch (e) {
+          pt.ikaAutoErr = `growth: ${e && e.message}`;
+        }
+        try {
+          towns = parseCitiesMulti(await ikaGet(citiesMultiUrl(list, ctx)));
+        } catch (e) {
+          pt.ikaAutoErr = `cities: ${e && e.message}`;
+        }
         for (const r of part) {
           const k = r.name.toLowerCase(), h = hist[k], t = towns[k];
           if (!h && !t) continue;
@@ -5645,6 +5658,7 @@ ${line}
       } catch (e) {
       }
     } catch (e) {
+      pt.ikaAutoErr = `run: ${e && e.message}`;
     }
     ikaAutoBusy = false;
     try {
@@ -6212,7 +6226,7 @@ ${line}
       }
       tnt.debug?.probe?.("ika-map: state", () => {
         const pt = tnt.data.storage.playerTracker || {}, t = (x) => x ? `${Math.round((Date.now() - x) / 6e4)} min ago` : null;
-        return { host: location.hostname, listRead: t(pt.ikaLists && pt.ikaLists.at), listTried: t(pt.ikaListsTry), supported: ikaOn(), players: Object.keys(db()).length, autoDone: t(pt.ikaAutoAt), autoTried: t(pt.ikaAutoTry), worldLoaded: t(pt.world && pt.world.at), withIkaData: Object.values(db()).filter((r) => r.ikaMap).length };
+        return { host: location.hostname, listRead: t(pt.ikaLists && pt.ikaLists.at), listTried: t(pt.ikaListsTry), supported: ikaOn(), players: Object.keys(db()).length, autoDone: t(pt.ikaAutoAt), autoTried: t(pt.ikaAutoTry), autoError: pt.ikaAutoErr || null, worldLoaded: t(pt.world && pt.world.at), withIkaData: Object.values(db()).filter((r) => r.ikaMap).length };
       });
       tnt.debug?.probe?.("highscore: menu link", () => {
         const a = hsLink();

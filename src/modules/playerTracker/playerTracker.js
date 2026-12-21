@@ -396,14 +396,15 @@ async function ikaAuto() {
     const pt = tnt.data.storage.playerTracker;
     if (!pt || ikaAutoBusy || !ikaOn()) return;
     const recs = Object.values(db());
-    if (!recs.length || (pt.ikaAutoAt && Date.now() - pt.ikaAutoAt < IKA_DAY) || Date.now() - (pt.ikaAutoTry || 0) < IKA_LISTS_RETRY) return;
-    const ctx = await ikaCtx(); if (ctx.error) return;
-    ikaAutoBusy = true; pt.ikaAutoTry = Date.now();
+    if (!recs.length || (pt.ikaAutoAt && Date.now() - pt.ikaAutoAt < IKA_DAY) || Date.now() - (pt.ikaAutoTry || 0) < 10 * 60 * 1000) return;   // a failed run is tried again after 10 minutes
+    const ctx = await ikaCtx(); if (ctx.error) { pt.ikaAutoErr = ctx.error; return; }
+    ikaAutoBusy = true; pt.ikaAutoTry = Date.now(); pt.ikaAutoErr = null;
     try {
         for (let i = 0; i < recs.length; i += MULTI_MAX) {
             const part = recs.slice(i, i + MULTI_MAX), list = part.map(r => r.name);
-            const hist = parseGrowthMulti(await ikaGet(growthMultiUrl(list, ctx)));
-            const towns = parseCitiesMulti(await ikaGet(citiesMultiUrl(list, ctx)));
+            let hist = {}, towns = {};
+            try { hist = parseGrowthMulti(await ikaGet(growthMultiUrl(list, ctx))); } catch (e) { pt.ikaAutoErr = `growth: ${e && e.message}`; }
+            try { towns = parseCitiesMulti(await ikaGet(citiesMultiUrl(list, ctx))); } catch (e) { pt.ikaAutoErr = `cities: ${e && e.message}`; }
             for (const r of part) {
                 const k = r.name.toLowerCase(), h = hist[k], t = towns[k];
                 if (!h && !t) continue;
@@ -414,7 +415,7 @@ async function ikaAuto() {
         }
         pt.ikaAutoAt = Date.now(); save();
         try { if (!pt.world || Date.now() - pt.world.at > IKA_WAIT) await loadWorldMap(); } catch (e) { /* ignore */ }
-    } catch (e) { /* retried after 3 hours */ }
+    } catch (e) { pt.ikaAutoErr = `run: ${e && e.message}`; }
     ikaAutoBusy = false; try { rerender(); } catch (e) { /* ignore */ }
 }
 let ikaBusy = null, ikaMsg = '';
@@ -796,7 +797,7 @@ export const playerTrackerModule = {
         ['mousedown', 'mousemove', 'mouseup'].forEach(n => document.addEventListener(n, onMapMouse, true));
         document.addEventListener('dragstart', onDrag, true); document.addEventListener('dragover', onDrag, true); document.addEventListener('drop', onDrag, true); document.addEventListener('dragend', onDrag, true);
         try { fillHighscore(); } catch (e) { /* ignore */ }
-        tnt.debug?.probe?.('ika-map: state', () => { const pt = tnt.data.storage.playerTracker || {}, t = (x) => (x ? `${Math.round((Date.now() - x) / 60000)} min ago` : null); return { host: location.hostname, listRead: t(pt.ikaLists && pt.ikaLists.at), listTried: t(pt.ikaListsTry), supported: ikaOn(), players: Object.keys(db()).length, autoDone: t(pt.ikaAutoAt), autoTried: t(pt.ikaAutoTry), worldLoaded: t(pt.world && pt.world.at), withIkaData: Object.values(db()).filter(r => r.ikaMap).length }; });
+        tnt.debug?.probe?.('ika-map: state', () => { const pt = tnt.data.storage.playerTracker || {}, t = (x) => (x ? `${Math.round((Date.now() - x) / 60000)} min ago` : null); return { host: location.hostname, listRead: t(pt.ikaLists && pt.ikaLists.at), listTried: t(pt.ikaListsTry), supported: ikaOn(), players: Object.keys(db()).length, autoDone: t(pt.ikaAutoAt), autoTried: t(pt.ikaAutoTry), autoError: pt.ikaAutoErr || null, worldLoaded: t(pt.world && pt.world.at), withIkaData: Object.values(db()).filter(r => r.ikaMap).length }; });
         tnt.debug?.probe?.('highscore: menu link', () => { const a = hsLink(); return a ? a.outerHTML.slice(0, 500) : 'no link found'; });
         tnt.debug?.probe?.('highscore: inputs and forms', () => (/[?&]view=highscore\b/.test(window.location.search) ? { bodyId: document.body.id, windows: [...document.querySelectorAll('[id$="_c"], .mainContentBox')].map(e => e.id || e.className).slice(0, 12), pending: (() => { try { return sessionStorage.getItem('tntHighscoreName'); } catch (e) { return null; } })(), inputs: [...document.querySelectorAll('input[type="text"], form')].slice(0, 12).map(e => e.outerHTML.slice(0, 400)) } : 'not on the highscore page'));
         if (typeof MutationObserver !== 'undefined') {
