@@ -617,7 +617,7 @@ function playerDetail(rec) {
 
 
 // ---- Battles: combat reports stored from the Military window (list and report pages are read when the game shows them) ----
-const bstore = () => { const r = (tnt.data.storage.battles ||= { battles: {} }); r.battles ||= {}; if (!r.cleaned) { r.cleaned = 1; if (cleanBattles(r)) save(); } return r; };
+const bstore = () => { const r = (tnt.data.storage.battles ||= { battles: {} }); r.battles ||= {}; if (cleanBattles(r)) save(); return r; };
 const ownTownNames = () => Object.values(tnt.data.storage.city || {}).map(c => c && c.name).filter(Boolean);
 const OUT_STYLE = { won: ['Won', '#1d7a1d'], lost: ['Lost', '#b52a2a'], draw: ['Draw', '#5d6670'], missing: ['Missing', '#b52a2a'], '?': ['?', '#8a7a5a'] };
 const outChip = (b) => { const o = OUT_STYLE[outcomeOf(b, ownTownNames())]; return `<b style="color:${o[1]}">${o[0]}</b>`; };

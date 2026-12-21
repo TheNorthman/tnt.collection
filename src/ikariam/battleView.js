@@ -36,6 +36,7 @@ export function parseCombatReport(html) {
     if (!ls.length) return null;
     const ti = ls.findIndex(l => DATE.test(l) && /\b(battle|combat|fight|blockade|siege|attack)\b/i.test(l));
     if (ti < 0) return null;
+    if (!townFromTitle(ls[ti])) return null;   // a page without a town in its title is not a battle report
     const title = ls[ti].replace(DATE, '').replace(/[()]/g, '').replace(/\s+/g, ' ').trim();
     const date = DATE.exec(ls[ti])[0];
     const rep = { date, at: parseGameDate(date), title, town: townFromTitle(ls[ti]), kind: /\bsea\b/i.test(title) ? 'sea' : /\bland\b/i.test(title) ? 'land' : '', missing: ls.some(l => /reported missing/i.test(l)), attacker: null, defender: null, winners: '', losers: '', result: [], rounds: 0, outcome: [] };
