@@ -1,4 +1,5 @@
 import { tnt } from '../core/tnt.js';
+import { parseBattleReply } from './battleView.js';
 import { parseHighscoreHtml } from './highscoreView.js';
 import { viewUrl, parseTransportView, buildTransportBody, parseSendReply, replyToken } from './transport.js';
 // do.js: the commands layer (restructure step 7). The only place that makes the game DO something
@@ -204,6 +205,28 @@ async function refreshFleet() {
     const view = Array.isArray(tuples) && tuples.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && t[1][0] === 'merchantNavy');
     return view && typeof view[1][1] === 'string' ? tnt.ikariam.observer.observeFleet(view[1][1]) : false;
 }
+// Read-only: the Military window's Combat reports list, or one report page, fetched like the game's own request but never shown. The reply is
+// handed to the observers as a "battle.seen" event (the same one the game's own replies make). Returns true when the page was read.
+async function fetchBattle(kind, id) {
+    const cityId = tnt.ikariam.observer.snapshot().cityId;
+    if (!cityId) return false;
+    const list = kind === 'list';
+    if (!list && !/^\d+$/.test(String(id))) return false;
+    const view = list ? 'militaryAdvisorCombatList' : 'militaryAdvisorReportView';
+    const q = new URLSearchParams(list ? { view, activeTab: 'combatReports' } : { view, combatId: String(id), activeTab: 'combatReports' });
+    q.set('backgroundView', 'city'); q.set('currentCityId', String(cityId)); q.set('templateView', view); q.set('actionRequest', String(currentToken() ?? '')); q.set('ajax', '1');
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    let text;
+    try { const res = await fetch(`/?${q.toString()}`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); text = await res.text(); }
+    catch (e) { return false; }
+    finally { clearTimeout(timer); }
+    keepToken(text);
+    let tuples; try { tuples = JSON.parse(text); } catch (e) { return false; }
+    const bt = parseBattleReply(tuples);
+    if (!bt) return false;
+    tnt.core.bus.emit('ikariam:battle.seen', bt, 'ikariam');
+    return true;
+}
 // Read-only: one highscore search (a player name in one category), fetched like the game's own request but never shown. Returns the parsed
 // list ({ category, label, rows }) or null. The window and the view the player is on are untouched.
 async function searchHighscore(name, type) {
@@ -320,6 +343,7 @@ tnt.ikariam.do = {
     header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: prepareTransport, send: sendTransport },
     fleet: { refresh: refreshFleet, afterSend },
+    battles: { list: () => fetchBattle('list'), report: (id) => fetchBattle('report', id) },
     highscore: { search: searchHighscore, last: () => searchHighscore.last || null },
     window: {
         // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.

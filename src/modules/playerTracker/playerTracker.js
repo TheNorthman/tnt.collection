@@ -656,6 +656,29 @@ function battleDetail(k) {
       ${!b.detailSeen && !b.missing ? `<div style="margin-top:4px;color:${COLOR.dim}">Only the list row is stored. Open this report in the Military window to store its details.</div>` : ''}
     </div></div>`;
 }
+
+// Automatic battle reading: when the General (military advisor) turns to alert (a new report, an attack) or once a day, the Combat reports list is read
+// in the background and every stored report without detail is opened, one every 15 s, at most 12 per run. Nothing is shown in the game.
+let battleBusy = false, lastMilitary = null;
+const BT_GAP = 15000, BT_MAX = 12, BT_MIN_RUN = 5 * 60000, BT_DAY = 24 * 3600000;
+async function battleAuto(why) {
+    const st = bstore();
+    if (battleBusy || Date.now() - (st.autoAt || 0) < BT_MIN_RUN) return;
+    const api = tnt.ikariam.do && tnt.ikariam.do.battles;
+    if (!api) return;
+    battleBusy = true; st.autoAt = Date.now();
+    const log = (m) => { (st.autoLog ||= []).push(`${new Date().toTimeString().slice(0, 8)} ${m}`); if (st.autoLog.length > 12) st.autoLog.shift(); };
+    try {
+        const ok = await api.list();
+        const todo = sortedBattles(st).filter(b => b.id && !b.detailSeen).slice(0, BT_MAX);
+        log(`${why}: list ${ok ? 'read' : 'FAILED'}, ${todo.length} report${todo.length === 1 ? '' : 's'} to read`);
+        let n = 0;
+        for (const b of todo) { await new Promise(r => setTimeout(r, BT_GAP)); if (await api.report(b.id)) n++; }
+        if (todo.length) log(`read ${n} of ${todo.length}`);
+        st.autoOkAt = Date.now();
+    } catch (e) { log(`error ${e && e.message}`); }
+    finally { battleBusy = false; save(); }
+}
 const battleBoxFor = (list, title) => (list.length ? `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>${title}</h3><div class="content" style="padding:4px 8px;"><div>${tallyText(tally(list, ownTownNames()))}</div><div style="max-height:200px;overflow:auto">${battleTable(list.slice(0, 20))}</div></div></div>` : '');
 const dashBattles = () => { const all = sortedBattles(bstore()); return all.length ? `<h4>Latest battles <span style="font-weight:normal;color:${COLOR.dim}">(click a row for the report, <a class="tntPtGo" data-go-battles="1" style="color:#542C0F">all battles</a>)</span></h4><div>${tallyText(tally(all, ownTownNames()))}</div>${battleTable(all.slice(0, 5))}` : ''; };
 
@@ -878,6 +901,12 @@ export const playerTrackerModule = {
             try { let n = 0; for (const rec of Object.values(db())) n += observeHighscore(rec, d); if (n) { save(); tnt.core.bus.emit('playerTracker:changed', { events: n }, 'playerTracker'); } }
             catch (err) { tnt.core.debug.warn(`[TNT] playerTracker highscore failed: ${err && err.message}`, 1); }
         };
+        ctx.bus.on('ikariam:advisors.seen', (e) => {   // the General turned to alert: new report or an attack
+            try { const m = e.payload && e.payload.military && e.payload.military.state; if (m === 'alert' && lastMilitary !== 'alert') setTimeout(() => battleAuto('General alert').catch(() => { /* ignore */ }), 4000); lastMilitary = m || lastMilitary; }
+            catch (err) { /* never break the game */ }
+        });
+        setTimeout(() => { try { if (Date.now() - (bstore().autoOkAt || 0) > BT_DAY) battleAuto('daily').catch(() => { /* ignore */ }); } catch (err) { /* ignore */ } }, 75000);
+        tnt.debug?.probe?.('battles: auto reader', () => ({ stored: Object.keys(bstore().battles).length, withDetail: Object.values(bstore().battles).filter(b => b.detailSeen).length, lastRun: bstore().autoAt ? `${Math.round((Date.now() - bstore().autoAt) / 60000)} min ago` : null, log: bstore().autoLog || [] }));
         ctx.bus.on('ikariam:battle.seen', (e) => {   // Military window: list rows and report pages are stored as the game shows them
             try {
                 const bt = e.payload, st = bstore();

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.113
+// @version      3.3.0-dev.114
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2358,6 +2358,7 @@
     }
     return rows;
   }
+  var LOOT_NAMES = { "building material": "wood", wood: "wood", wine: "wine", marble: "marble", "crystal glass": "crystal", crystal: "crystal", glass: "crystal", sulfur: "sulfur", sulphur: "sulfur", gold: "gold" };
   function parseCombatReport(html) {
     const ls = lines(html);
     if (!ls.length) return null;
@@ -2418,15 +2419,11 @@
       }
     }
     const res = (/<div class="result"[\s\S]*?(?=<div class="footer")/i.exec(html) || [""])[0];
-    const si = res.search(/stolen|plunder|pillag|loot/i);
     rep.loot = [];
-    if (si >= 0) {
-      const rest = res.slice(si);
-      for (const m of rest.matchAll(/(\d[\d,.]{2,}|\d{1,3})\s*((?:<[^>]+>\s*){0,4})/g)) {
-        const tags = m[2], hit = /(wood|marble|wine|crystal|glass|sulfur|sulphur|gold)/i.exec(tags) || /(wood|marble|wine|crystal|glass|sulfur|sulphur|gold)/i.exec(rest.slice(m.index + m[0].length, m.index + m[0].length + 60));
-        const amount = Number(m[1].replace(/[,.]/g, ""));
-        if (amount > 0 && /<(?:img|span|div|a|i)\b/i.test(tags + rest.slice(m.index + m[0].length, m.index + m[0].length + 30))) rep.loot.push({ amount, res: hit ? hit[1].toLowerCase().replace("glass", "crystal").replace("sulphur", "sulfur") : "", hint: tags.replace(/\s+/g, " ").slice(0, 120) });
-      }
+    for (const m of res.matchAll(/<li\b[^>]*class="[^"]*value[^"]*"[^>]*>([\s\S]*?)<\/li>/gi)) {
+      const amount = Number(((/(\d[\d,.]*)/.exec(lines(m[1]).join(" ")) || [])[1] || "0").replace(/[,.]/g, ""));
+      const name = ((/<img\b[^>]*\b(?:title|alt)="([^"]*)"/i.exec(m[1]) || [])[1] || "").trim();
+      if (amount > 0) rep.loot.push({ amount, res: LOOT_NAMES[name.toLowerCase()] || name.toLowerCase(), hint: name });
     }
     if (!rep.rounds && rep.outcome.length) rep.rounds = Math.max(...rep.outcome.map((o) => o.round));
     return rep;
@@ -3473,6 +3470,40 @@
     const view = Array.isArray(tuples) && tuples.find((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && t[1][0] === "merchantNavy");
     return view && typeof view[1][1] === "string" ? tnt.ikariam.observer.observeFleet(view[1][1]) : false;
   }
+  async function fetchBattle(kind, id) {
+    const cityId = tnt.ikariam.observer.snapshot().cityId;
+    if (!cityId) return false;
+    const list = kind === "list";
+    if (!list && !/^\d+$/.test(String(id))) return false;
+    const view = list ? "militaryAdvisorCombatList" : "militaryAdvisorReportView";
+    const q = new URLSearchParams(list ? { view, activeTab: "combatReports" } : { view, combatId: String(id), activeTab: "combatReports" });
+    q.set("backgroundView", "city");
+    q.set("currentCityId", String(cityId));
+    q.set("templateView", view);
+    q.set("actionRequest", String(currentToken() ?? ""));
+    q.set("ajax", "1");
+    const ctl = new AbortController(), timer2 = setTimeout(() => ctl.abort(), 12e3);
+    let text2;
+    try {
+      const res = await fetch(`/?${q.toString()}`, { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" }, signal: ctl.signal });
+      text2 = await res.text();
+    } catch (e) {
+      return false;
+    } finally {
+      clearTimeout(timer2);
+    }
+    keepToken(text2);
+    let tuples;
+    try {
+      tuples = JSON.parse(text2);
+    } catch (e) {
+      return false;
+    }
+    const bt = parseBattleReply(tuples);
+    if (!bt) return false;
+    tnt.core.bus.emit("ikariam:battle.seen", bt, "ikariam");
+    return true;
+  }
   async function searchHighscore(name, type) {
     const cityId = tnt.ikariam.observer.snapshot().cityId;
     if (!cityId || typeof name !== "string" || !/^[\w-]+$/.test(String(type))) return null;
@@ -3603,6 +3634,7 @@
     header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: prepareTransport, send: sendTransport },
     fleet: { refresh: refreshFleet, afterSend },
+    battles: { list: () => fetchBattle("list"), report: (id) => fetchBattle("report", id) },
     highscore: { search: searchHighscore, last: () => searchHighscore.last || null },
     window: {
       // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
@@ -6263,6 +6295,41 @@ ${line}
       ${!b.detailSeen && !b.missing ? `<div style="margin-top:4px;color:${COLOR.dim}">Only the list row is stored. Open this report in the Military window to store its details.</div>` : ""}
     </div></div>`;
   }
+  var battleBusy = false;
+  var lastMilitary = null;
+  var BT_GAP = 15e3;
+  var BT_MAX = 12;
+  var BT_MIN_RUN = 5 * 6e4;
+  var BT_DAY = 24 * 36e5;
+  async function battleAuto(why) {
+    const st = bstore();
+    if (battleBusy || Date.now() - (st.autoAt || 0) < BT_MIN_RUN) return;
+    const api2 = tnt.ikariam.do && tnt.ikariam.do.battles;
+    if (!api2) return;
+    battleBusy = true;
+    st.autoAt = Date.now();
+    const log = (m) => {
+      (st.autoLog || (st.autoLog = [])).push(`${(/* @__PURE__ */ new Date()).toTimeString().slice(0, 8)} ${m}`);
+      if (st.autoLog.length > 12) st.autoLog.shift();
+    };
+    try {
+      const ok = await api2.list();
+      const todo = sorted(st).filter((b) => b.id && !b.detailSeen).slice(0, BT_MAX);
+      log(`${why}: list ${ok ? "read" : "FAILED"}, ${todo.length} report${todo.length === 1 ? "" : "s"} to read`);
+      let n = 0;
+      for (const b of todo) {
+        await new Promise((r) => setTimeout(r, BT_GAP));
+        if (await api2.report(b.id)) n++;
+      }
+      if (todo.length) log(`read ${n} of ${todo.length}`);
+      st.autoOkAt = Date.now();
+    } catch (e) {
+      log(`error ${e && e.message}`);
+    } finally {
+      battleBusy = false;
+      save();
+    }
+  }
   var battleBoxFor = (list, title) => list.length ? `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>${title}</h3><div class="content" style="padding:4px 8px;"><div>${tallyText(tally(list, ownTownNames()))}</div><div style="max-height:200px;overflow:auto">${battleTable(list.slice(0, 20))}</div></div></div>` : "";
   var dashBattles = () => {
     const all = sorted(bstore());
@@ -6595,6 +6662,23 @@ ${line}
           tnt.core.debug.warn(`[TNT] playerTracker highscore failed: ${err && err.message}`, 1);
         }
       };
+      ctx.bus.on("ikariam:advisors.seen", (e) => {
+        try {
+          const m = e.payload && e.payload.military && e.payload.military.state;
+          if (m === "alert" && lastMilitary !== "alert") setTimeout(() => battleAuto("General alert").catch(() => {
+          }), 4e3);
+          lastMilitary = m || lastMilitary;
+        } catch (err) {
+        }
+      });
+      setTimeout(() => {
+        try {
+          if (Date.now() - (bstore().autoOkAt || 0) > BT_DAY) battleAuto("daily").catch(() => {
+          });
+        } catch (err) {
+        }
+      }, 75e3);
+      tnt.debug?.probe?.("battles: auto reader", () => ({ stored: Object.keys(bstore().battles).length, withDetail: Object.values(bstore().battles).filter((b) => b.detailSeen).length, lastRun: bstore().autoAt ? `${Math.round((Date.now() - bstore().autoAt) / 6e4)} min ago` : null, log: bstore().autoLog || [] }));
       ctx.bus.on("ikariam:battle.seen", (e) => {
         try {
           const bt = e.payload, st = bstore();

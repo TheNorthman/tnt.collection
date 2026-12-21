@@ -32,6 +32,7 @@ export function parseCombatList(html) {
     return rows;
 }
 
+const LOOT_NAMES = { 'building material': 'wood', wood: 'wood', wine: 'wine', marble: 'marble', 'crystal glass': 'crystal', crystal: 'crystal', glass: 'crystal', sulfur: 'sulfur', sulphur: 'sulfur', gold: 'gold' };
 export function parseCombatReport(html) {
     const ls = lines(html);
     if (!ls.length) return null;
@@ -76,16 +77,13 @@ export function parseCombatReport(html) {
         }
     }
     // loot of a pillage: "The following resources have been stolen:" then amounts with a resource icon each (icon markup not recorded: the resource is guessed from the tag text after the amount, else kept as a hint)
+    // real markup: <ul class="resources"><li class="value">59,442 <img title="Building material" alt="Building material"></li>...
     const res = (/<div class="result"[\s\S]*?(?=<div class="footer")/i.exec(html) || [''])[0];
-    const si = res.search(/stolen|plunder|pillag|loot/i);
     rep.loot = [];
-    if (si >= 0) {
-        const rest = res.slice(si);
-        for (const m of rest.matchAll(/(\d[\d,.]{2,}|\d{1,3})\s*((?:<[^>]+>\s*){0,4})/g)) {
-            const tags = m[2], hit = /(wood|marble|wine|crystal|glass|sulfur|sulphur|gold)/i.exec(tags) || /(wood|marble|wine|crystal|glass|sulfur|sulphur|gold)/i.exec(rest.slice(m.index + m[0].length, m.index + m[0].length + 60));
-            const amount = Number(m[1].replace(/[,.]/g, ''));
-            if (amount > 0 && /<(?:img|span|div|a|i)\b/i.test(tags + rest.slice(m.index + m[0].length, m.index + m[0].length + 30))) rep.loot.push({ amount, res: hit ? hit[1].toLowerCase().replace('glass', 'crystal').replace('sulphur', 'sulfur') : '', hint: tags.replace(/\s+/g, ' ').slice(0, 120) });
-        }
+    for (const m of res.matchAll(/<li\b[^>]*class="[^"]*value[^"]*"[^>]*>([\s\S]*?)<\/li>/gi)) {
+        const amount = Number(((/(\d[\d,.]*)/.exec(lines(m[1]).join(' ')) || [])[1] || '0').replace(/[,.]/g, ''));
+        const name = ((/<img\b[^>]*\b(?:title|alt)="([^"]*)"/i.exec(m[1]) || [])[1] || '').trim();
+        if (amount > 0) rep.loot.push({ amount, res: LOOT_NAMES[name.toLowerCase()] || name.toLowerCase(), hint: name });
     }
     if (!rep.rounds && rep.outcome.length) rep.rounds = Math.max(...rep.outcome.map(o => o.round));
     return rep;
