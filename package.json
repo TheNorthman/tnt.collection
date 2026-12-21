@@ -1,7 +1,7 @@
 {
   "name": "tnt.collection",
   "version": "3.3.0",
-  "devCounter": 90,
+  "devCounter": 91,
   "description": "TNT Collection Tools for Ikariam",
   "private": true,
   "author": "Ronny Jespersen",
@@ -50,7 +50,8 @@
       "https://code.jquery.com/jquery-1.12.4.min.js"
     ],
     "connect": [
-      "api.ika-map.com"
+      "api.ika-map.com",
+      "www.ika-map.com"
     ],
     "grant": [
       "GM_addStyle",

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- ika-map: the supported servers and worlds are no longer hard-coded only. TNT reads ika-map's own site script (it has no list endpoint), caches the list and refreshes it when stale (24 h) or when the current world is not on it (at most every 3 h, only inside a manual ika-map action). Unsupported servers or worlds get a clear message without any data call.
 - Intelligence Center: a Navigation side box (game side list) with section toggles (Islands, Players, Bad donors) and links to World view and Diplomacy messages; ika-map fetches limited to once per 3 hours (dev.88).
 
 - Intelligence Center: "World map" frame draws the world (islands with players, your towns, followed players' towns coloured friend/neutral/enemy) from ika-map world data, loaded by button only.

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.90
+// @version      3.3.0-dev.91
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -14,6 +14,7 @@
 // @grant        GM_log
 // @grant        GM_xmlhttpRequest
 // @connect      api.ika-map.com
+// @connect      www.ika-map.com
 // @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
 // @updateURL    https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dist/tnt.collection.user.js
 // @homepageURL  https://github.com/TheNorthman/tnt.collection
@@ -4814,13 +4815,32 @@ ${line}
   }
 
   // src/shared/ikaMap.js
-  var SERVER = { cz: 11, en: 2, us: 42, pl: 31, gr: 16, fr: 15, hu: 18, ae: 41, tr: 40, es: 37, bg: 8 };
+  var DEFAULT_LISTS = {
+    servers: { cz: 11, en: 2, us: 42, pl: 31, gr: 16, fr: 15, hu: 18, ae: 41, tr: 40, es: 37, bg: 8 },
+    worlds: { cz: [53, 54, 55, 56, 57, 58], en: [68, 69, 70, 71, 72, 73, 74, 75, 301, 302, 303, 304, 305, 401, 402], us: [62, 63], pl: [], gr: [68, 70], fr: [], hu: [], ae: [68], tr: [73, 74, 75, 76], bg: [31, 32], es: [72] }
+  };
   var API = "https://api.ika-map.com/v1";
-  function serverFromHost(host) {
+  var LISTS_URL = "https://www.ika-map.com/globalFunctions.js";
+  function parseSiteLists(text2) {
+    const grab = (name) => {
+      const m = new RegExp("export\\s+const\\s+" + name + "\\s*=\\s*\\{([^}]*)\\}").exec(String(text2 || ""));
+      return m ? m[1] : null;
+    };
+    const sv = grab("server"), ww = grab("serverWorlds");
+    if (sv == null || ww == null) return null;
+    const servers = {}, worlds = {};
+    for (const m of sv.matchAll(/['"]?([A-Za-z]+)['"]?\s*:\s*(\d+)/g)) servers[m[1].toLowerCase()] = Number(m[2]);
+    for (const m of ww.matchAll(/['"]?([A-Za-z]+)['"]?\s*:\s*\[([^\]]*)\]/g)) worlds[m[1].toLowerCase()] = (m[2].match(/\d+/g) || []).map(Number);
+    return Object.keys(servers).length ? { servers, worlds } : null;
+  }
+  function lookupHost(host, lists) {
+    const L = lists || DEFAULT_LISTS;
     const m = /^s(\d+)-([a-z]+)\.ikariam\./i.exec(String(host || ""));
-    if (!m) return null;
-    const server = SERVER[m[2].toLowerCase()];
-    return server ? { server, world: Number(m[1]) } : null;
+    if (!m) return { why: "host" };
+    const code = m[2].toLowerCase(), world = Number(m[1]), server = L.servers[code];
+    if (!server) return { why: "server", code, world };
+    if (!(L.worlds[code] || []).includes(world)) return { why: "world", code, world };
+    return { server, world };
   }
   var infoUrl = (name, ctx) => `${API}/players/${encodeURIComponent(name)}/info?server=${ctx.server}&world=${ctx.world}`;
   var donateUrl = (name, ctx) => `${API}/players/growth-multiple?server=${ctx.server}&world=${ctx.world}&name=${encodeURIComponent(name)}&scoreType=donations`;
@@ -5507,21 +5527,43 @@ ${line}
     rerender();
     return true;
   }
-  var ikaCtx = () => serverFromHost(typeof location !== "undefined" ? location.hostname : "");
-  async function ikaGet(url) {
+  async function ikaGetText(url) {
     try {
       const r = await fetch(url, { credentials: "omit" });
-      if (r.ok) return await r.json();
+      if (r.ok) return await r.text();
     } catch (e) {
     }
     if (typeof GM_xmlhttpRequest !== "function") throw new Error("ika-map not reachable");
-    return new Promise((res, rej) => GM_xmlhttpRequest({ method: "GET", url, timeout: 2e4, onload: (r) => {
-      try {
-        res(JSON.parse(r.responseText));
-      } catch (e) {
-        rej(e);
+    return new Promise((res, rej) => GM_xmlhttpRequest({ method: "GET", url, timeout: 2e4, onload: (r) => res(r.responseText), onerror: () => rej(new Error("request failed")), ontimeout: () => rej(new Error("timeout")) }));
+  }
+  var IKA_LISTS_STALE = 24 * 3600 * 1e3;
+  var IKA_LISTS_RETRY = 3 * 3600 * 1e3;
+  async function refreshIkaLists() {
+    const pt = tnt.data.storage.playerTracker;
+    if (!pt) return;
+    pt.ikaListsTry = Date.now();
+    try {
+      const l = parseSiteLists(await ikaGetText(LISTS_URL));
+      if (l) {
+        pt.ikaLists = { at: Date.now(), servers: l.servers, worlds: l.worlds };
       }
-    }, onerror: () => rej(new Error("request failed")), ontimeout: () => rej(new Error("timeout")) }));
+    } catch (e) {
+    }
+    tnt.core.storage.save();
+  }
+  async function ikaCtx() {
+    const pt = tnt.data.storage.playerTracker || {};
+    const host = typeof location !== "undefined" ? location.hostname : "";
+    const lists = () => pt.ikaLists || DEFAULT_LISTS;
+    let r = lookupHost(host, lists());
+    const age = Date.now() - (pt.ikaLists && pt.ikaLists.at || 0), tried = Date.now() - (pt.ikaListsTry || 0);
+    if (r.why && r.why !== "host" && age > IKA_LISTS_RETRY && tried > IKA_LISTS_RETRY || !r.why && age > IKA_LISTS_STALE && tried > IKA_LISTS_RETRY) {
+      await refreshIkaLists();
+      r = lookupHost(host, lists());
+    }
+    if (!r.why) return r;
+    const ago2 = pt.ikaLists ? ` (list from ika-map read ${ago(pt.ikaLists.at)} ago)` : "";
+    return { error: r.why === "world" ? `ika-map does not follow world ${r.world} on server "${r.code}"${ago2}.` : r.why === "server" ? `ika-map does not support game server "${r.code}"${ago2}.` : "This is not an Ikariam game page." };
   }
   var ikaBusy = null;
   var ikaMsg = "";
@@ -5531,9 +5573,10 @@ ${line}
     return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
   };
   async function fetchIkaMap(rec) {
-    const ctx = ikaCtx();
-    if (!ctx) {
-      ikaMsg = "This game server is not known to ika-map.";
+    const ctx = await ikaCtx();
+    if (ctx.error) {
+      ikaMsg = ctx.error;
+      rerender();
       return;
     }
     const left = rec.ikaMap ? IKA_WAIT - (Date.now() - rec.ikaMap.at) : 0;
@@ -5591,9 +5634,9 @@ ${line}
   var mapVbText = () => `${mapVb.x} ${mapVb.y} ${mapVb.w} ${mapVb.w}`;
   async function loadWorldMap() {
     var _a;
-    const ctx = ikaCtx();
-    if (!ctx) {
-      mapMsg = "This game server is not known to ika-map.";
+    const ctx = await ikaCtx();
+    if (ctx.error) {
+      mapMsg = ctx.error;
       rerender();
       return;
     }

@@ -3,16 +3,38 @@
 // Endpoints (found in the site's own scripts, no key needed, CORS allows the game origin):
 //   /v1/players/<name>/info?server=<n>&world=<n>            -> data { nicknames, alliances, states, playerID, cities[] }
 //   /v1/players/growth-multiple?server&world&name=..&scoreType=donations -> data [{ playerName, playerID, playerScore:[{p, d:{t,d,m,y}}] }]
-const SERVER = { cz: 11, en: 2, us: 42, pl: 31, gr: 16, fr: 15, hu: 18, ae: 41, tr: 40, es: 37, bg: 8 };
+// Built-in copy of ika-map's own server and world tables (from its site script). Replaced by the cached copy TNT reads from ika-map itself.
+export const DEFAULT_LISTS = {
+    servers: { cz: 11, en: 2, us: 42, pl: 31, gr: 16, fr: 15, hu: 18, ae: 41, tr: 40, es: 37, bg: 8 },
+    worlds: { cz: [53, 54, 55, 56, 57, 58], en: [68, 69, 70, 71, 72, 73, 74, 75, 301, 302, 303, 304, 305, 401, 402], us: [62, 63], pl: [], gr: [68, 70], fr: [], hu: [], ae: [68], tr: [73, 74, 75, 76], bg: [31, 32], es: [72] }
+};
 export const API = 'https://api.ika-map.com/v1';
+export const LISTS_URL = 'https://www.ika-map.com/globalFunctions.js';
 
-// s62-us.ikariam.gameforge.com -> { server: 42, world: 62 }; null when the server code is not one ika-map knows.
-export function serverFromHost(host) {
-    const m = /^s(\d+)-([a-z]+)\.ikariam\./i.exec(String(host || ''));
-    if (!m) return null;
-    const server = SERVER[m[2].toLowerCase()];
-    return server ? { server, world: Number(m[1]) } : null;
+// The site script holds `export const serverWorlds = {'CZ': [53, ...], ...}` and `export const server = {'CZ': 11, ...}`; ika-map has no list endpoint.
+// Returns { servers, worlds } (lower-case codes) or null when the text does not look like it.
+export function parseSiteLists(text) {
+    const grab = (name) => { const m = new RegExp('export\\s+const\\s+' + name + '\\s*=\\s*\\{([^}]*)\\}').exec(String(text || '')); return m ? m[1] : null; };
+    const sv = grab('server'), ww = grab('serverWorlds');
+    if (sv == null || ww == null) return null;
+    const servers = {}, worlds = {};
+    for (const m of sv.matchAll(/['"]?([A-Za-z]+)['"]?\s*:\s*(\d+)/g)) servers[m[1].toLowerCase()] = Number(m[2]);
+    for (const m of ww.matchAll(/['"]?([A-Za-z]+)['"]?\s*:\s*\[([^\]]*)\]/g)) worlds[m[1].toLowerCase()] = (m[2].match(/\d+/g) || []).map(Number);
+    return Object.keys(servers).length ? { servers, worlds } : null;
 }
+
+// s62-us.ikariam.gameforge.com -> { server: 42, world: 62 }. Otherwise { why }: 'host' (not a game host), 'server' (country code unknown to ika-map),
+// 'world' (known server, but ika-map does not follow that world). `lists` is the cached copy or DEFAULT_LISTS.
+export function lookupHost(host, lists) {
+    const L = lists || DEFAULT_LISTS;
+    const m = /^s(\d+)-([a-z]+)\.ikariam\./i.exec(String(host || ''));
+    if (!m) return { why: 'host' };
+    const code = m[2].toLowerCase(), world = Number(m[1]), server = L.servers[code];
+    if (!server) return { why: 'server', code, world };
+    if (!(L.worlds[code] || []).includes(world)) return { why: 'world', code, world };
+    return { server, world };
+}
+export const serverFromHost = (host, lists) => { const r = lookupHost(host, lists); return r.why ? null : r; };
 export const infoUrl = (name, ctx) => `${API}/players/${encodeURIComponent(name)}/info?server=${ctx.server}&world=${ctx.world}`;
 export const donateUrl = (name, ctx) => `${API}/players/growth-multiple?server=${ctx.server}&world=${ctx.world}&name=${encodeURIComponent(name)}&scoreType=donations`;
 

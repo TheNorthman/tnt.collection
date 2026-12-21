@@ -2,7 +2,7 @@ import { tnt } from '../../core/tnt.js';
 import { parseHighscoreHtml } from '../../ikariam/highscoreView.js';
 import { bar, segBar, zoneBar } from '../../shared/tipFormat.js';
 import { donorRating, islandSummary, mineRating, ratingLabel, nextState } from '../../shared/intel.js';
-import { serverFromHost, infoUrl, donateUrl, worldUrl, parseWorld, parseInfo, parseGrowth, trend } from '../../shared/ikaMap.js';
+import { lookupHost, parseSiteLists, DEFAULT_LISTS, LISTS_URL, infoUrl, donateUrl, worldUrl, parseWorld, parseInfo, parseGrowth, trend } from '../../shared/ikaMap.js';
 import { removeSaved, formatMessages } from '../../shared/savedMessages.js';
 import { hidePremiumBanners } from '../../shared/premiumBanner.js';
 import { newRecord, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, describe, islandPlayers, observeScores, SCORE_FIELDS, observeHighscore } from '../../shared/playerTrack.js';
@@ -342,18 +342,37 @@ function onMsgClick(t) {
 }
 
 // ika-map.com (third party): towns and the Donate score history of a player. Only on the button, never by itself; the result is kept on the record.
-const ikaCtx = () => serverFromHost(typeof location !== 'undefined' ? location.hostname : '');
-async function ikaGet(url) {
-    try { const r = await fetch(url, { credentials: 'omit' }); if (r.ok) return await r.json(); } catch (e) { /* CORS or page rules: try the userscript request below */ }
+async function ikaGetText(url) {
+    try { const r = await fetch(url, { credentials: 'omit' }); if (r.ok) return await r.text(); } catch (e) { /* CORS or page rules: try the userscript request below */ }
     if (typeof GM_xmlhttpRequest !== 'function') throw new Error('ika-map not reachable');
-    return new Promise((res, rej) => GM_xmlhttpRequest({ method: 'GET', url, timeout: 20000, onload: (r) => { try { res(JSON.parse(r.responseText)); } catch (e) { rej(e); } }, onerror: () => rej(new Error('request failed')), ontimeout: () => rej(new Error('timeout')) }));
+    return new Promise((res, rej) => GM_xmlhttpRequest({ method: 'GET', url, timeout: 20000, onload: (r) => res(r.responseText), onerror: () => rej(new Error('request failed')), ontimeout: () => rej(new Error('timeout')) }));
+}
+const IKA_LISTS_STALE = 24 * 3600 * 1000, IKA_LISTS_RETRY = 3 * 3600 * 1000;
+// Which servers and worlds ika-map follows is read from ika-map's own site script (no list endpoint exists) and cached; the built-in copy is the fallback.
+async function refreshIkaLists() {
+    const pt = tnt.data.storage.playerTracker; if (!pt) return;
+    pt.ikaListsTry = Date.now();
+    try { const l = parseSiteLists(await ikaGetText(LISTS_URL)); if (l) { pt.ikaLists = { at: Date.now(), servers: l.servers, worlds: l.worlds }; } } catch (e) { /* keep what we have */ }
+    tnt.core.storage.save();
+}
+// Resolves { server, world } for this game server, or { error } without any data call. A stale list is refreshed first (only inside a manual ika-map action).
+async function ikaCtx() {
+    const pt = tnt.data.storage.playerTracker || {};
+    const host = typeof location !== 'undefined' ? location.hostname : '';
+    const lists = () => pt.ikaLists || DEFAULT_LISTS;
+    let r = lookupHost(host, lists());
+    const age = Date.now() - ((pt.ikaLists && pt.ikaLists.at) || 0), tried = Date.now() - (pt.ikaListsTry || 0);
+    if ((r.why && r.why !== 'host' && age > IKA_LISTS_RETRY && tried > IKA_LISTS_RETRY) || (!r.why && age > IKA_LISTS_STALE && tried > IKA_LISTS_RETRY)) { await refreshIkaLists(); r = lookupHost(host, lists()); }
+    if (!r.why) return r;
+    const ago2 = pt.ikaLists ? ` (list from ika-map read ${ago(pt.ikaLists.at)} ago)` : '';
+    return { error: r.why === 'world' ? `ika-map does not follow world ${r.world} on server "${r.code}"${ago2}.` : r.why === 'server' ? `ika-map does not support game server "${r.code}"${ago2}.` : 'This is not an Ikariam game page.' };
 }
 let ikaBusy = null, ikaMsg = '';
 const IKA_WAIT = 3 * 3600 * 1000;   // ika-map is a third party: no refresh more often than every 3 hours
 const waitText = (ms) => { const m = Math.ceil(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
 async function fetchIkaMap(rec) {
-    const ctx = ikaCtx();
-    if (!ctx) { ikaMsg = 'This game server is not known to ika-map.'; return; }
+    const ctx = await ikaCtx();
+    if (ctx.error) { ikaMsg = ctx.error; rerender(); return; }
     const left = rec.ikaMap ? IKA_WAIT - (Date.now() - rec.ikaMap.at) : 0;
     if (left > 0) { ikaMsg = `ika-map data was fetched ${ago(rec.ikaMap.at)} ago: next update in ${waitText(left)}.`; rerender(); return; }
     ikaBusy = rec.name; ikaMsg = ''; rerender();
@@ -393,8 +412,8 @@ const MAP_FULL = 100 * 7 + 8;
 let mapVb = { x: -4, y: -4, w: MAP_FULL };   // visible part of the map (svg viewBox), kept between redraws
 const mapVbText = () => `${mapVb.x} ${mapVb.y} ${mapVb.w} ${mapVb.w}`;
 async function loadWorldMap() {
-    const ctx = ikaCtx();
-    if (!ctx) { mapMsg = 'This game server is not known to ika-map.'; rerender(); return; }
+    const ctx = await ikaCtx();
+    if (ctx.error) { mapMsg = ctx.error; rerender(); return; }
     const wl = (tnt.data.storage.playerTracker || {}).world;
     if (wl && Date.now() - wl.at < IKA_WAIT) { mapMsg = `World data was loaded ${ago(wl.at)} ago: next update in ${waitText(IKA_WAIT - (Date.now() - wl.at))}.`; rerender(); return; }
     mapBusy = true; mapMsg = ''; rerender();

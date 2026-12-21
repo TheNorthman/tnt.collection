@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { serverFromHost, parseInfo, parseGrowth, trend, infoUrl } from '../../src/shared/ikaMap.js';
+import { lookupHost, parseSiteLists, DEFAULT_LISTS, serverFromHost, parseInfo, parseGrowth, trend, infoUrl } from '../../src/shared/ikaMap.js';
 
 test('serverFromHost maps game hosts to ika-map ids', () => {
   assert.deepEqual(serverFromHost('s62-us.ikariam.gameforge.com'), { server: 42, world: 62 });
   assert.equal(serverFromHost('s32-dk.ikariam.gameforge.com'), null);
+  assert.equal(serverFromHost('s99-us.ikariam.gameforge.com'), null);
   assert.equal(serverFromHost('example.com'), null);
 });
 test('infoUrl encodes the name', () => {
@@ -38,4 +39,16 @@ test('parseWorld keeps occupied islands and the wanted players towns once', () =
 test('parseWorld keeps every town per island for the side panel', () => {
   const w = parseWorld({ ok: true, data: { '31:5': { c: '31:5', d: [{ pN: 'a', cN: 'T1', l: 10, a: 'X', s: '' }, { pN: 'b', cN: 'T2', l: 12, a: '', s: 'i' }] } } }, new Set());
   assert.deepEqual(w.islands[3105], [['a', 'T1', 10, 'X', ''], ['b', 'T2', 12, '', 'i']]);
+});
+
+test('site lists are parsed and used for lookups', () => {
+  const js = "export const serverWorlds = {\n 'CZ': [53, 54],\n 'DK': [32],\n 'PL': []\n}\nexport const server = {\n 'CZ': 11,\n 'DK': 77,\n 'PL': 31\n}\nexport function x(){}";
+  const l = parseSiteLists(js);
+  assert.deepEqual(l.servers, { cz: 11, dk: 77, pl: 31 });
+  assert.deepEqual(l.worlds.dk, [32]);
+  assert.deepEqual(lookupHost('s32-dk.ikariam.gameforge.com', l), { server: 77, world: 32 });
+  assert.equal(lookupHost('s32-dk.ikariam.gameforge.com', DEFAULT_LISTS).why, 'server');
+  assert.equal(lookupHost('s9-cz.ikariam.gameforge.com', l).why, 'world');
+  assert.equal(lookupHost('example.com', l).why, 'host');
+  assert.equal(parseSiteLists('<html>nope</html>'), null);
 });
