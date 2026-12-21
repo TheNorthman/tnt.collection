@@ -35,3 +35,7 @@ test('parseWorld keeps occupied islands and the wanted players towns once', () =
   assert.deepEqual(w.towns[0], { pn: 'star fleet', x: 31, y: 5, cn: 'Pacifica', l: 26, a: 'AuLux' });
   assert.equal(parseWorld({ ok: false }, new Set()), null);
 });
+test('parseWorld keeps every town per island for the side panel', () => {
+  const w = parseWorld({ ok: true, data: { '31:5': { c: '31:5', d: [{ pN: 'a', cN: 'T1', l: 10, a: 'X', s: '' }, { pN: 'b', cN: 'T2', l: 12, a: '', s: 'i' }] } } }, new Set());
+  assert.deepEqual(w.islands[3105], [['a', 'T1', 10, 'X', ''], ['b', 'T2', 12, '', 'i']]);
+});

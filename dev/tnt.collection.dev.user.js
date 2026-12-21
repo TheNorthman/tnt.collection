@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.79
+// @version      3.3.0-dev.80
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4833,12 +4833,13 @@ ${line}
   function parseWorld(json, names) {
     const data = json && json.ok !== false ? json.data : null;
     if (!data || typeof data !== "object") return null;
-    const occupied = [], towns = [];
+    const occupied = [], towns = [], islands = {};
     for (const [k, isl] of Object.entries(data)) {
       const m = /^(\d+):(\d+)$/.exec(k);
       if (!m || !isl || !Array.isArray(isl.d) || !isl.d.length) continue;
       const x = Number(m[1]), y = Number(m[2]);
       occupied.push(x * 100 + y);
+      islands[x * 100 + y] = isl.d.map((t) => [String(t.pN || ""), String(t.cN || ""), num7(t.l), String(t.a || ""), String(t.s || "")]);
       const seen = /* @__PURE__ */ new Set();
       for (const t of isl.d) {
         const pn = String(t.pN || "").toLowerCase();
@@ -4848,7 +4849,7 @@ ${line}
         towns.push({ pn, x, y, cn: String(t.cN || ""), l: num7(t.l), a: String(t.a || "") });
       }
     }
-    return { occupied, towns };
+    return { occupied, towns, islands };
   }
 
   // src/shared/playerTrack.js
@@ -5528,6 +5529,9 @@ ${line}
   }
   var mapBusy = false;
   var mapMsg = "";
+  var mapIslands = null;
+  var mapSel = null;
+  var mapDownAt = null;
   var MAP_FULL = 100 * 7 + 8;
   var mapVb = { x: -4, y: -4, w: MAP_FULL };
   var mapVbText = () => `${mapVb.x} ${mapVb.y} ${mapVb.w} ${mapVb.w}`;
@@ -5547,6 +5551,7 @@ ${line}
       const w = parseWorld(await ikaGet(worldUrl(ctx)), names);
       if (!w) mapMsg = "ika-map returned no world data.";
       else {
+        mapIslands = w.islands;
         const root = (_a = tnt.data.storage).playerTracker || (_a.playerTracker = { players: {} });
         root.world = { at: Date.now(), occupied: w.occupied, towns: w.towns };
         save();
@@ -5571,7 +5576,7 @@ ${line}
   var mapDrag = null;
   function onMapWheel(e) {
     const svg = e.target && e.target.closest && e.target.closest(".tntMapSvg");
-    if (!svg) return;
+    if (!svg || !e.ctrlKey) return;
     e.preventDefault();
     const r = svg.getBoundingClientRect();
     mapZoomAt(svg, e.deltaY < 0 ? 1.25 : 0.8, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
@@ -5582,27 +5587,50 @@ ${line}
       if (!svg || e.button !== 0) return;
       e.preventDefault();
       mapDrag = { svg, x: e.clientX, y: e.clientY, vb: { ...mapVb } };
+      mapDownAt = { x: e.clientX, y: e.clientY };
     } else if (e.type === "mousemove" && mapDrag) {
       const r = mapDrag.svg.getBoundingClientRect(), k = mapDrag.vb.w / r.width;
       mapSetView(mapDrag.svg, mapDrag.vb.x - (e.clientX - mapDrag.x) * k, mapDrag.vb.y - (e.clientY - mapDrag.y) * k, mapDrag.vb.w);
     } else if (e.type === "mouseup") mapDrag = null;
   }
   function mapLegend(w, own, recs) {
-    const sw = (css2, text2, extra = "") => `<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px;white-space:nowrap"><span style="display:inline-block;width:11px;height:11px;box-sizing:border-box;${css2}"></span>${text2}${extra}</span>`;
+    const sw = (css2, text2, extra = "") => `<div style="display:flex;align-items:center;gap:6px;margin:2px 0"><span style="display:inline-block;flex:none;width:11px;height:11px;box-sizing:border-box;${css2}"></span><span>${text2}${extra}</span></div>`;
     const byState = {};
     w.towns.forEach((t) => {
       const r = recs[key(t.pn)], st = r ? stateOf(r) : "?";
       byState[st] = (byState[st] || 0) + 1;
     });
-    const keys = ["friend", "neutral", "enemy", "?"];
     const rows = Object.values(recs).map((r) => ({ r, n: w.towns.filter((t) => t.pn === r.name.toLowerCase()).length })).filter((x) => x.n).sort((a, b) => b.n - a.n);
-    return `<div style="margin-top:6px;padding:6px 8px;border:1px solid #d9c98f;background:#fff9;font-size:11px">
-      <div style="font-weight:bold;margin-bottom:3px">Legend</div>
-      <div>${sw("background:#bcd9f2", "Island with players")}${sw("border:2px solid #1b8f1b;border-radius:50%", `Your towns (${own.length})`)}</div>
-      <div style="margin-top:3px">Followed players' towns: ${keys.map((k) => sw(`background:${STATE_STYLE[k].c};border:1px solid #000`, STATE_STYLE[k].t === "?" ? "status not set" : STATE_STYLE[k].t, ` <span style="color:${COLOR.dim}">${byState[k] || 0}</span>`)).join("")}</div>
-      ${rows.length ? `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:2px 14px">${rows.map(({ r, n }) => sw(`background:${STATE_STYLE[stateOf(r)].c};border:1px solid #000`, `<a class="tntPtGo" data-go-player="${esc2(r.name)}">${esc2(r.name)}</a>${r.allyTag ? ` <span style="color:${COLOR.dim}">[${esc2(r.allyTag)}]</span>` : ""}`, ` <span style="color:${COLOR.dim}">${n} town${n === 1 ? "" : "s"}</span>`)).join("")}</div>` : ""}
-      <div style="margin-top:3px;color:${COLOR.dim}">Loaded ${ago(w.at)} ago from ika-map (it may lag the game). Hover a square for player, town, level and alliance. Set a player's status in the player view to change the colour.</div>
-    </div>`;
+    return `<b>Legend</b>
+      ${sw("background:#bcd9f2", "Island with players")}${sw("border:2px solid #1b8f1b;border-radius:50%", `Your towns (${own.length})`)}
+      <div style="margin-top:4px;color:${COLOR.dim}">Followed players' towns</div>
+      ${["friend", "neutral", "enemy", "?"].map((k) => sw(`background:${STATE_STYLE[k].c};border:1px solid #000`, k === "?" ? "status not set" : STATE_STYLE[k].t, ` <span style="color:${COLOR.dim}">${byState[k] || 0}</span>`)).join("")}
+      ${rows.length ? `<div style="margin-top:4px;color:${COLOR.dim}">Players on the map</div>${rows.map(({ r, n }) => sw(`background:${STATE_STYLE[stateOf(r)].c};border:1px solid #000`, `<a class="tntPtGo" data-go-player="${esc2(r.name)}">${esc2(r.name)}</a>${r.allyTag ? ` <span style="color:${COLOR.dim}">[${esc2(r.allyTag)}]</span>` : ""}`, ` <span style="color:${COLOR.dim}">${n}</span>`)).join("")}` : ""}
+      <div style="margin-top:6px;color:${COLOR.dim}">Loaded ${ago(w.at)} ago from ika-map (may lag the game). Click an island for its players. Change a player's status in the player view to recolour.</div>`;
+  }
+  function mapIsland(n, w, own, recs) {
+    const x = Math.floor(n / 100), y = n % 100;
+    const mine = own.filter((o) => o.x === x && o.y === y);
+    const full = mapIslands && mapIslands[n];
+    const fromSaved = w.towns.filter((t) => t.x === x && t.y === y).map((t) => [t.pn, t.cn, t.l, t.a, ""]);
+    const list = full || fromSaved;
+    const byPlayer = /* @__PURE__ */ new Map();
+    list.forEach(([pn, cn, l, a, st]) => {
+      const k = pn.toLowerCase();
+      const o = byPlayer.get(k) || { pn, a, towns: [] };
+      o.towns.push({ cn, l });
+      byPlayer.set(k, o);
+    });
+    const ownCity = Object.values(tnt.data.storage.city || {}).find((c) => c && c.islandId && mine.length && new RegExp(`\\[?${x}\\s*:\\s*${y}\\]?`).test(String(c.cityIslandCoords || "")));
+    const players = [...byPlayer.values()].sort((a, b) => b.towns.length - a.towns.length);
+    return `<div style="display:flex;justify-content:space-between;align-items:center"><b>Island [${x}:${y}]</b><input type="button" class="button tntMapClear" value="Legend" /></div>
+      ${mine.length ? `<div style="color:#1b8f1b">Your towns here: ${mine.map((o) => esc2(o.name)).join(", ")}${ownCity ? ` <a class="tntPtGo" data-go-idash="${ownCity.islandId}">island dashboard</a>` : ""}</div>` : ""}
+      ${!full && w ? `<div style="color:${COLOR.dim};margin:2px 0">${mapIslands ? "" : 'Only followed players shown: press "Reload world data" to see everyone on the island.'}</div>` : ""}
+      ${players.length ? players.map((p) => {
+      const r = recs[key(p.pn)];
+      const c = r ? STATE_STYLE[stateOf(r)].c : "#999";
+      return `<div style="margin:3px 0;padding-left:6px;border-left:4px solid ${c}"><b>${r ? `<a class="tntPtGo" data-go-player="${esc2(r.name)}">${esc2(r.name)}</a>` : esc2(p.pn)}</b>${p.a ? ` <span style="color:${COLOR.dim}">[${esc2(p.a)}]</span>` : ""}${r ? ` <span style="color:${c}">${STATE_STYLE[stateOf(r)].t}</span>` : ""}<div style="color:${COLOR.dim}">${p.towns.map((t) => `${esc2(t.cn)} L${t.l ?? "?"}`).join(", ")}</div></div>`;
+    }).join("") : '<div style="color:' + COLOR.dim + '">Nobody known on this island.</div>'}`;
   }
   function mapView() {
     const root = tnt.data.storage.playerTracker || {}, w = root.world, recs = db();
@@ -5616,18 +5644,19 @@ ${line}
     if (w) {
       const occ = w.occupied.map((n) => `<rect x="${Math.floor(n / 100) * C2}" y="${n % 100 * C2}" width="${C2 - 1}" height="${C2 - 1}" fill="#bcd9f2"/>`).join("");
       const axis = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((n) => `<text x="${n * C2}" y="-1" font-size="6" fill="#8a7a5a" text-anchor="middle">${n}</text><text x="-1" y="${n * C2 + 2}" font-size="6" fill="#8a7a5a" text-anchor="end">${n}</text>`).join("");
+      const sel = mapSel != null ? `<rect x="${Math.floor(mapSel / 100) * C2 - 1.5}" y="${mapSel % 100 * C2 - 1.5}" width="${C2 + 2}" height="${C2 + 2}" fill="none" stroke="#e08a00" stroke-width="1.6"/>` : "";
       const col = (r) => r ? STATE_STYLE[stateOf(r)].c : "#888";
       const dots = w.towns.map((t) => {
         const r = recs[key(t.pn)];
         return `<rect x="${t.x * C2 - 1}" y="${t.y * C2 - 1}" width="${C2 + 1}" height="${C2 + 1}" fill="${col(r)}" stroke="#000" stroke-width=".6"><title>${esc2(r ? r.name : t.pn)}: ${esc2(t.cn)} L${t.l ?? "?"} [${t.x}:${t.y}]${t.a ? " " + esc2(t.a) : ""}</title></rect>`;
       }).join("");
       const mine = own.map((o) => `<circle cx="${o.x * C2 + C2 / 2}" cy="${o.y * C2 + C2 / 2}" r="${C2}" fill="none" stroke="#1b8f1b" stroke-width="1.6"><title>Your town ${esc2(o.name)} [${o.x}:${o.y}]</title></circle>`).join("");
-      svg = `<div style="text-align:center"><input type="button" class="button tntMapZoom" data-zoom="1.6" value="+" /> <input type="button" class="button tntMapZoom" data-zoom="0.625" value="-" /> <input type="button" class="button tntMapZoom" data-zoom="0" value="Reset" /> <span style="color:${COLOR.dim};font-size:10.5px">Mouse wheel zooms at the cursor, drag moves the map.</span></div><svg class="tntMapSvg" viewBox="${mapVbText()}" style="width:100%;max-width:720px;background:#f3ead0;border:1px solid #d9c98f;display:block;margin:4px auto;cursor:grab;touch-action:none">${occ}${axis}${mine}${dots}</svg>
-          ${mapLegend(w, own, recs)}`;
+      svg = `<div style="text-align:center"><input type="button" class="button tntMapZoom" data-zoom="1.6" value="+" /> <input type="button" class="button tntMapZoom" data-zoom="0.625" value="-" /> <input type="button" class="button tntMapZoom" data-zoom="0" value="Reset" /> <span style="color:${COLOR.dim};font-size:10.5px">Ctrl + mouse wheel zooms at the cursor, drag moves the map, click an island for details.</span></div><svg class="tntMapSvg" viewBox="${mapVbText()}" style="width:100%;max-width:720px;background:#f3ead0;border:1px solid #d9c98f;display:block;margin:4px auto;cursor:grab;touch-action:none">${occ}${axis}${sel}${mine}${dots}</svg>
+          `;
     }
     return `${crumbs("World map")}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>World map (from ika-map)</h3><div class="content" style="padding:4px 8px;">
       <div><input type="button" class="button tntMapLoad" value="${mapBusy ? "Loading..." : w ? "Reload world data" : "Load world data"}" /> <span style="color:${COLOR.dim};font-size:10.5px">Asks api.ika-map.com once for the whole world (about 2 MB) when pressed. Nothing is sent automatically.</span></div>
-      ${mapMsg ? `<div style="color:#c0392b">${esc2(mapMsg)}</div>` : ""}${svg}</div></div>`;
+      ${mapMsg ? `<div style="color:#c0392b">${esc2(mapMsg)}</div>` : ""}${w ? `<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${svg}</div><div style="width:240px;flex:none;box-sizing:border-box;font-size:11px;padding:6px 8px;border:1px solid #d9c98f;background:#fff9">${mapSel != null ? mapIsland(mapSel, w, own, recs) : mapLegend(w, own, recs)}</div></div>` : ""}</div></div>`;
   }
   function playerDetail(rec) {
     const rt = donorRating(rec), st = stateOf(rec);
@@ -5951,6 +5980,22 @@ ${line}
     if (t.closest("[data-go-map]")) {
       nav = { v: "map" };
       if (!rerender()) openDialog();
+      return;
+    }
+    const mapSvg = t.closest(".tntMapSvg");
+    if (mapSvg) {
+      e.preventDefault();
+      if (mapDownAt && Math.abs(e.clientX - mapDownAt.x) + Math.abs(e.clientY - mapDownAt.y) > 5) return;
+      const r = mapSvg.getBoundingClientRect();
+      const gx = Math.floor((mapVb.x + (e.clientX - r.left) / r.width * mapVb.w) / 7), gy = Math.floor((mapVb.y + (e.clientY - r.top) / r.height * mapVb.w) / 7);
+      mapSel = gx >= 0 && gy >= 0 && gx <= 100 && gy <= 100 ? gx * 100 + gy : null;
+      rerender();
+      return;
+    }
+    if (t.closest(".tntMapClear")) {
+      e.preventDefault();
+      mapSel = null;
+      rerender();
       return;
     }
     const zoomBtn = t.closest(".tntMapZoom");

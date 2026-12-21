@@ -52,16 +52,18 @@ export function trend(points) {
 
 // World map: one reply holds every island of the world ({ "x:y": { c, d: [{ pN player, cN town, pID, l level, s state, a alliance tag }] } }, about 2 MB).
 export const worldUrl = (ctx) => `https://api.ika-map.com/v2/world/coords/?server=${ctx.server}&world=${ctx.world}`;
-// -> { occupied: [x*100+y, ...], towns: [{ pn, x, y, cn, l, a }] } where towns are only those of the given lowercase player names (a Set)
+// -> { occupied: [x*100+y, ...], islands: { x*100+y: [[player, town, level, alliance, state], ...] }, towns: [{ pn, x, y, cn, l, a }] } where towns are only those of the given lowercase player names (a Set)
 export function parseWorld(json, names) {
     const data = json && json.ok !== false ? json.data : null;
     if (!data || typeof data !== 'object') return null;
-    const occupied = [], towns = [];
+    const occupied = [], towns = [], islands = {};
     for (const [k, isl] of Object.entries(data)) {
         const m = /^(\d+):(\d+)$/.exec(k);
         if (!m || !isl || !Array.isArray(isl.d) || !isl.d.length) continue;
         const x = Number(m[1]), y = Number(m[2]);
         occupied.push(x * 100 + y);
+        // every town of the island (kept in memory only by the caller, it is big): player, town, level, alliance, state
+        islands[x * 100 + y] = isl.d.map(t => [String(t.pN || ''), String(t.cN || ''), num(t.l), String(t.a || ''), String(t.s || '')]);
         const seen = new Set();
         for (const t of isl.d) {
             const pn = String(t.pN || '').toLowerCase();
@@ -71,5 +73,5 @@ export function parseWorld(json, names) {
             towns.push({ pn, x, y, cn: String(t.cN || ''), l: num(t.l), a: String(t.a || '') });
         }
     }
-    return { occupied, towns };
+    return { occupied, towns, islands };
 }
