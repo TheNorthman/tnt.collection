@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.33
+// @version      3.3.0-dev.34
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4193,6 +4193,14 @@
       h.className = "tntSavedHead";
       h.textContent = "TNT";
       h.title = "Saved to TNT";
+      h.style.cssText = "width:1%;white-space:nowrap;padding-left:2px;padding-right:2px;font-size:10px;";
+      const cg = ib.table.querySelector("colgroup");
+      if (cg && !cg.querySelector(".tntSavedCol")) {
+        const c = document.createElement("col");
+        c.className = "tntSavedCol";
+        c.style.width = "1%";
+        cg.insertBefore(c, cg.firstChild);
+      }
       ib.header.insertBefore(h, ib.header.firstChild);
     }
     ib.entries.forEach((row) => {
@@ -4200,7 +4208,7 @@
       if (!cell) {
         cell = document.createElement("td");
         cell.className = "tntSavedCell";
-        cell.style.cssText = "text-align:center;width:24px;";
+        cell.style.cssText = "text-align:center;width:1%;white-space:nowrap;padding-left:2px;padding-right:2px;";
         row.insertBefore(cell, row.firstChild);
       }
       const m = normalizeMessage(readRow(ib, row));
@@ -4231,7 +4239,7 @@
     if (b.tagName === "INPUT") b.type = "button";
     b.classList.add("tntSaveBtn");
     setLabel(b, label);
-    b.style.marginLeft = "4px";
+    b.style.marginRight = "4px";
     b.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -4341,19 +4349,20 @@ ${m.body}`);
     const ign = ignoreButton(ib.root);
     if (!ign) return;
     const n = saved().length;
-    let save = ign.nextElementSibling;
-    if (!save || !save.classList.contains("tntSaveBtn")) {
-      save = makeButton(ign, "Save to TNT", (b) => saveSelected(inbox() || ib, b));
-      ign.after(save);
+    const host = ign.parentElement;
+    let bar3 = host.parentElement.querySelector(":scope > .tntSaveBar");
+    if (!bar3) {
+      bar3 = document.createElement("div");
+      bar3.className = "tntSaveBar";
+      bar3.style.cssText = "clear:both;margin:6px 0 0 0;white-space:nowrap;";
+      bar3.append(makeButton(ign, "Save to TNT", (b) => saveSelected(inbox() || ib, b)));
       const list = makeButton(ign, `TNT saved (${n})`, openPanel);
       list.classList.add("tntSavedListBtn");
-      save.after(list);
+      bar3.append(list);
+      host.after(bar3);
     }
-    const lb = save.nextElementSibling;
-    if (lb && lb.classList.contains("tntSavedListBtn")) {
-      const want = `TNT saved (${n})`, cur = lb.tagName === "INPUT" ? lb.value : lb.textContent;
-      if (cur !== want) setLabel(lb, want);
-    }
+    const lb = bar3.querySelector(".tntSavedListBtn"), want = `TNT saved (${n})`;
+    if ((lb.tagName === "INPUT" ? lb.value : lb.textContent) !== want) setLabel(lb, want);
   }
   var diplomacyInboxModule = {
     id: "diplomacyInbox",

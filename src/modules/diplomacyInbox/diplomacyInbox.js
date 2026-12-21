@@ -36,12 +36,13 @@ function markColumn(ib) {
     const keys = savedKeys(saved());
     if (ib.header && !ib.header.querySelector('.tntSavedHead')) {
         const h = document.createElement(ib.header.children[0] ? ib.header.children[0].tagName.toLowerCase() : 'th');
-        h.className = 'tntSavedHead'; h.textContent = 'TNT'; h.title = 'Saved to TNT';
+        h.className = 'tntSavedHead'; h.textContent = 'TNT'; h.title = 'Saved to TNT'; h.style.cssText = 'width:1%;white-space:nowrap;padding-left:2px;padding-right:2px;font-size:10px;';
+        const cg = ib.table.querySelector('colgroup'); if (cg && !cg.querySelector('.tntSavedCol')) { const c = document.createElement('col'); c.className = 'tntSavedCol'; c.style.width = '1%'; cg.insertBefore(c, cg.firstChild); }
         ib.header.insertBefore(h, ib.header.firstChild);
     }
     ib.entries.forEach(row => {
         let cell = row.querySelector(':scope > .tntSavedCell');
-        if (!cell) { cell = document.createElement('td'); cell.className = 'tntSavedCell'; cell.style.cssText = 'text-align:center;width:24px;'; row.insertBefore(cell, row.firstChild); }
+        if (!cell) { cell = document.createElement('td'); cell.className = 'tntSavedCell'; cell.style.cssText = 'text-align:center;width:1%;white-space:nowrap;padding-left:2px;padding-right:2px;'; row.insertBefore(cell, row.firstChild); }
         const m = normalizeMessage(readRow(ib, row));
         const on = keys.has(m.key), want = on ? '\u2605' : '';
         if (cell.textContent !== want) { cell.textContent = want; cell.title = on ? 'Saved to TNT' : ''; cell.style.color = '#b8860b'; }
@@ -60,7 +61,7 @@ function makeButton(from, label, onClick) {
     if (b.tagName === 'INPUT') b.type = 'button';
     b.classList.add('tntSaveBtn');
     setLabel(b, label);
-    b.style.marginLeft = '4px';
+    b.style.marginRight = "4px";
     b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); onClick(b); });
     return b;
 }
@@ -126,19 +127,21 @@ function refresh() {
     const ign = ignoreButton(ib.root);
     if (!ign) return;
     const n = saved().length;
-    let save = ign.nextElementSibling;
-    if (!save || !save.classList.contains('tntSaveBtn')) {
-        save = makeButton(ign, 'Save to TNT', (b) => saveSelected(inbox() || ib, b));
-        ign.after(save);
+    // Own line under the game's buttons (the game's button row has no room for more buttons: they would wrap and push the item boxes around)
+    const host = ign.parentElement;
+    let bar = host.parentElement.querySelector(':scope > .tntSaveBar');
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.className = 'tntSaveBar';
+        bar.style.cssText = 'clear:both;margin:6px 0 0 0;white-space:nowrap;';
+        bar.append(makeButton(ign, 'Save to TNT', (b) => saveSelected(inbox() || ib, b)));
         const list = makeButton(ign, `TNT saved (${n})`, openPanel);
         list.classList.add('tntSavedListBtn');
-        save.after(list);
+        bar.append(list);
+        host.after(bar);
     }
-    const lb = save.nextElementSibling;
-    if (lb && lb.classList.contains('tntSavedListBtn')) {
-        const want = `TNT saved (${n})`, cur = lb.tagName === 'INPUT' ? lb.value : lb.textContent;
-        if (cur !== want) setLabel(lb, want);
-    }
+    const lb = bar.querySelector('.tntSavedListBtn'), want = `TNT saved (${n})`;
+    if ((lb.tagName === 'INPUT' ? lb.value : lb.textContent) !== want) setLabel(lb, want);
 }
 
 export const diplomacyInboxModule = {
