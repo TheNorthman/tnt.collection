@@ -33,7 +33,8 @@ export function parseMineView(view, html, template) {
         const cell = (c) => (new RegExp(`<td class="${c}[^"]*">([\\s\\S]*?)</td>`).exec(r[2]) || [])[1];
         players.push({
             name: text((/<span class=['"]avatarName['"]>([^<]*)<\/span>/.exec(r[2]) || [])[1]), town: text(cell('cityName')), level: firstInt(text(cell('cityLevel'))),
-            workers: firstInt(text(cell('cityWorkers'))), donated: firstInt(text(cell('ownerDonation'))), own: /\bown\b/.test(r[1])
+            workers: firstInt(text(cell('cityWorkers'))), donated: firstInt(text(cell('ownerDonation'))), own: /\bown\b/.test(r[1]),
+            avatarId: digits((/avatarId=(\d+)/.exec(r[2]) || [])[1])   // the player's id from the profile link
         });
     }
     const num = (v) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : null);

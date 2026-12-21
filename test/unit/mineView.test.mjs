@@ -36,7 +36,7 @@ test('parseMineView reads level, donation pool, workers, bonuses and players', (
     assert.equal(m.total, 104);
     assert.deepEqual(m.bonuses.map(b => [b.label, b.pct]), [['Cinetheatre', 10], ['Gods (Pan)', 11], ['Corruption', 0]]);
     assert.equal(m.motivationEnd, 1797211847);
-    assert.deepEqual(m.players[0], { name: 'Me', town: 'Town A', level: 8, workers: 79, donated: 5134, own: true });
+    assert.deepEqual(m.players[0], { name: 'Me', town: 'Town A', level: 8, workers: 79, donated: 5134, own: true, avatarId: null });
     assert.equal(m.players.length, 2);
 });
 

@@ -70,6 +70,13 @@ tnt.ikariam.install = function () {
         const seen = new WeakSet();
         const onReply = (r) => {
             tnt.ikariam.observer.observe(r);
+            if (tnt.debug?.probe) {   // dev builds only: the shape of the last replies (what a click on a town in the island view loads)
+                try {
+                    const arr = typeof r === 'string' ? JSON.parse(r) : r;
+                    (onReply.ring ||= []).push((Array.isArray(arr) ? arr : []).map(t => Array.isArray(t) ? [t[0], Array.isArray(t[1]) ? t[1].map(x => (typeof x === 'string' ? x.replace(/\s+/g, ' ').slice(0, 400) : x && typeof x === 'object' ? Object.keys(x).slice(0, 25) : x)) : (t[1] && typeof t[1] === 'object' ? Object.keys(t[1]).slice(0, 25) : t[1])] : t));
+                    if (onReply.ring.length > 8) onReply.ring.shift();
+                } catch { /* diagnostics only */ }
+            }
             try { if (takeSendReply(r)) tnt.ikariam.do?.fleet?.afterSend?.(); } catch (e) { /* never break the game */ }
             if (tnt.debug?.report) {   // dev builds only: remember the Trade Fleet view and any movement-looking keys, for the report
                 try { const p = probeReply(typeof r === 'string' ? JSON.parse(r) : r); if (p.navyHtml) tnt.debug.report('movements: Trade Fleet view html', p.navyHtml); if (p.keys.length) tnt.debug.report('movements: keys in last replies', p.keys.slice(0, 25)); } catch { /* diagnostics only */ }
@@ -83,6 +90,7 @@ tnt.ikariam.install = function () {
             const foreign = cities.filter(c => c && Number(c.id) > 0 && !mine.has(Number(c.id)));
             return { ownIdsKnown: mine.size, total: cities.length, sample: foreign.slice(0, 2), allKeys: [...new Set(cities.flatMap(c => (c ? Object.keys(c) : [])))] };
         });
+        tnt.debug?.probe?.('replies: last 8 (what a click loads)', () => onReply.ring || []);
         tnt.debug?.probe?.('island: Info box of the selected town (html)', () => (typeof document !== 'undefined' ? (document.querySelector('#infocontainer')?.innerHTML || 'not on screen: click a foreign town on the island view first').slice(0, 6000) : null));
         tnt.debug?.probe?.('mine: players table row (html)', () => (typeof document !== 'undefined' ? [...document.querySelectorAll('tr.avatar')].filter(r => !/\bown\b/.test(r.className)).slice(0, 2).map(r => r.outerHTML.slice(0, 3000)) : null));
         tnt.debug?.probe?.('movements: live model keys', () => ({ model: scanKeys(typeof ikariam !== 'undefined' ? ikariam.model : null), background: scanKeys(typeof ikariam !== 'undefined' ? ikariam.backgroundView?.screen?.data : null) }));

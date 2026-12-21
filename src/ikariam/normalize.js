@@ -72,7 +72,9 @@ export function normalizeIsland(background) {
         // free building plots arrive as entries with id -1 ("Building ground"); they are not cities
         cities: (Array.isArray(b.cities) ? b.cities : []).filter(c => c && num(c.id) !== null && num(c.id) > 0).map(c => ({
             id: num(c?.id), name: str(c?.name), ownerId: num(c?.ownerId), ownerName: str(c?.ownerName),
-            level: num(c?.level), state: str(c?.state)
+            level: num(c?.level), state: str(c?.state),
+            // the owner's alliance as the island view sends it (id 0 = none, tag only present with an alliance) and the plague flag
+            ownerAllyId: num(c?.ownerAllyId), ownerAllyTag: str(c?.ownerAllyTag), plague: c?.infestedByPlague === true
         }))
     };
 }

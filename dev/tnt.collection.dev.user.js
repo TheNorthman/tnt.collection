@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.50
+// @version      3.3.0-dev.51
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1504,7 +1504,11 @@
         ownerId: num(c?.ownerId),
         ownerName: str(c?.ownerName),
         level: num(c?.level),
-        state: str(c?.state)
+        state: str(c?.state),
+        // the owner's alliance as the island view sends it (id 0 = none, tag only present with an alliance) and the plague flag
+        ownerAllyId: num(c?.ownerAllyId),
+        ownerAllyTag: str(c?.ownerAllyTag),
+        plague: c?.infestedByPlague === true
       }))
     };
   }
@@ -1707,7 +1711,9 @@
         level: firstInt(text(cell("cityLevel"))),
         workers: firstInt(text(cell("cityWorkers"))),
         donated: firstInt(text(cell("ownerDonation"))),
-        own: /\bown\b/.test(r[1])
+        own: /\bown\b/.test(r[1]),
+        avatarId: digits2((/avatarId=(\d+)/.exec(r[2]) || [])[1])
+        // the player's id from the profile link
       });
     }
     const num7 = (v) => Number.isFinite(Number(v)) && v !== null && v !== "" ? Number(v) : null;
@@ -2446,6 +2452,14 @@
       const seen = /* @__PURE__ */ new WeakSet();
       const onReply = (r) => {
         tnt.ikariam.observer.observe(r);
+        if (tnt.debug?.probe) {
+          try {
+            const arr = typeof r === "string" ? JSON.parse(r) : r;
+            (onReply.ring || (onReply.ring = [])).push((Array.isArray(arr) ? arr : []).map((t) => Array.isArray(t) ? [t[0], Array.isArray(t[1]) ? t[1].map((x) => typeof x === "string" ? x.replace(/\s+/g, " ").slice(0, 400) : x && typeof x === "object" ? Object.keys(x).slice(0, 25) : x) : t[1] && typeof t[1] === "object" ? Object.keys(t[1]).slice(0, 25) : t[1]] : t));
+            if (onReply.ring.length > 8) onReply.ring.shift();
+          } catch {
+          }
+        }
         try {
           if (takeSendReply(r)) tnt.ikariam.do?.fleet?.afterSend?.();
         } catch (e) {
@@ -2469,6 +2483,7 @@
         const foreign = cities.filter((c) => c && Number(c.id) > 0 && !mine.has(Number(c.id)));
         return { ownIdsKnown: mine.size, total: cities.length, sample: foreign.slice(0, 2), allKeys: [...new Set(cities.flatMap((c) => c ? Object.keys(c) : []))] };
       });
+      tnt.debug?.probe?.("replies: last 8 (what a click loads)", () => onReply.ring || []);
       tnt.debug?.probe?.("island: Info box of the selected town (html)", () => typeof document !== "undefined" ? (document.querySelector("#infocontainer")?.innerHTML || "not on screen: click a foreign town on the island view first").slice(0, 6e3) : null);
       tnt.debug?.probe?.("mine: players table row (html)", () => typeof document !== "undefined" ? [...document.querySelectorAll("tr.avatar")].filter((r) => !/\bown\b/.test(r.className)).slice(0, 2).map((r) => r.outerHTML.slice(0, 3e3)) : null);
       tnt.debug?.probe?.("movements: live model keys", () => ({ model: scanKeys(typeof ikariam !== "undefined" ? ikariam.model : null), background: scanKeys(typeof ikariam !== "undefined" ? ikariam.backgroundView?.screen?.data : null) }));
@@ -4576,19 +4591,31 @@ ${line}
     const mine = island.cities.filter((c) => rec.ownerId != null && c.ownerId === rec.ownerId || rec.ownerId == null && same2(c.ownerName, rec.name));
     if (rec.ownerId == null && mine.length && mine[0].ownerId != null) rec.ownerId = mine[0].ownerId;
     const baseline = !Object.keys(rec.towns).length && !rec.log.length;
+    if (mine.length && (mine[0].ownerAllyTag !== void 0 || mine[0].ownerAllyId !== void 0)) {
+      const tag = mine[0].ownerAllyTag || "", id = mine[0].ownerAllyId ?? 0;
+      if (rec.allyId !== void 0 && (rec.allyTag || "") !== tag) {
+        push(rec, { t: now, type: "ally", from: rec.allyTag || "", to: tag });
+      } else if (rec.allyId === void 0 && tag) push(rec, { t: now, type: "ally", from: null, to: tag, baseline: true });
+      rec.allyTag = tag;
+      rec.allyId = id;
+    }
     let n = 0;
     const b = (ev) => baseline ? { ...ev, baseline: true } : ev;
     const seen = /* @__PURE__ */ new Set();
     for (const c of mine) {
       seen.add(String(c.id));
       const old = rec.towns[c.id];
-      const cur = { name: c.name, level: c.level, state: c.state || "", islandId: island.id, islandName: island.name || "", x: island.x ?? null, y: island.y ?? null, seen: now };
+      const cur = { name: c.name, level: c.level, state: c.state || "", plague: !!c.plague, islandId: island.id, islandName: island.name || "", x: island.x ?? null, y: island.y ?? null, seen: now };
       if (!old) {
         push(rec, b({ t: now, type: "town-new", cityId: c.id, town: c.name, level: c.level, islandId: island.id, islandName: cur.islandName }));
         n++;
       } else {
         if (old.level !== cur.level) {
           push(rec, { t: now, type: "town-level", cityId: c.id, town: c.name, from: old.level, to: cur.level });
+          n++;
+        }
+        if (!!old.plague !== cur.plague) {
+          push(rec, { t: now, type: "town-plague", cityId: c.id, town: c.name, to: cur.plague });
           n++;
         }
         if ((old.state || "") !== cur.state) {
@@ -4612,6 +4639,7 @@ ${line}
     const rows = mine.players.filter((p) => same2(p.name, rec.name) && Number.isFinite(p.donated));
     if (!rows.length) return 0;
     const row = rows[0];
+    if (row.avatarId) rec.avatarId = row.avatarId;
     const key2 = `${island?.id ?? 0}:${mine.kind}`;
     const old = rec.donations[key2];
     const cur = {
@@ -4671,6 +4699,10 @@ ${line}
         return `${e.town}: status ${e.from || "normal"} to ${e.to || "normal"}`;
       case "donation":
         return e.baseline || e.from == null ? `Donated ${num7(e.to)} to the ${e.kind === "wood" ? "sawmill" : "luxury mine"} (first seen)` : `Donated +${num7(e.to - e.from)} to the ${e.kind === "wood" ? "sawmill" : "luxury mine"} (total ${num7(e.to)})`;
+      case "ally":
+        return e.from == null ? `Alliance ${e.to}` : `Alliance ${e.from || "none"} to ${e.to || "none"}`;
+      case "town-plague":
+        return `${e.town}: plague ${e.to ? "broke out" : "is over"}`;
       default:
         return e.type;
     }
@@ -4809,6 +4841,12 @@ ${line}
       case "town-state":
         body = `${esc2(e.town)} status ${esc2(e.from || "normal")} ${hi("\u2192 " + esc2(e.to || "normal"), "warn")}`;
         break;
+      case "ally":
+        body = `Alliance ${e.from == null ? "" : hi(esc2(e.from || "none"), "dim") + " \u2192 "}${hi(esc2(e.to || "none"), "warn")}`;
+        break;
+      case "town-plague":
+        body = `${esc2(e.town)}: ${hi(e.to ? "plague" : "plague over", e.to ? "down" : "up")}`;
+        break;
       default:
         body = esc2(describe(e));
     }
@@ -4837,7 +4875,7 @@ ${line}
     return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box" data-tnt-player="${esc2(rec.name)}">
       <h3 data-tnt-fold="player-${esc2(rec.name)}">${esc2(rec.name)}</h3>
       <div class="content" style="padding:4px 8px;">
-        <div>Tracked since ${when(rec.since)}. Towns known: ${towns.length}.
+        <div>Tracked since ${when(rec.since)}. Towns known: ${towns.length}.${rec.allyTag ? ` Alliance: <b>${esc2(rec.allyTag)}</b>.` : ""}
           <input type="button" class="button tntPtCopy" value="Copy as text" /> <input type="button" class="button tntPtRemove" value="Stop tracking" /></div>
         ${dons.length ? `<h4>Donations in the ${dons.length} mine${dons.length === 1 ? "" : "s"} seen <span class="legend"><span style="background:#8fb8e0"></span>${esc2(rec.name)}<span style="background:#7cc47c"></span>me</span></h4>
           ${bar({ pct: pct2(mineTotal, top), label: `${esc2(rec.name)}: ${fmt2(mineTotal)}${rel}`, kind: "info" })}${bar({ pct: pct2(ownTotal, top), label: `Me (same mines): ${fmt2(ownTotal)}`, kind: "ok" })}
@@ -4877,7 +4915,7 @@ ${line}
       <table><colgroup><col style="width:17%"><col style="width:6%"><col style="width:7%"><col style="width:7%"><col style="width:12%"><col style="width:22%"><col style="width:10%"><col style="width:19%"></colgroup>
       <tr><th>Player</th><th class="r">Towns</th><th class="r">Levels</th><th class="r">Mines</th><th class="r">Donated</th><th>Share of the mines he is in</th><th class="r">7 days</th><th>Last change</th></tr>
       <tr class="tot" style="background:#E3F1D6"><td>Me</td><td class="r">${myTowns}</td><td class="r"></td><td class="r">${mines.size}</td><td class="r">${fmt2(myTotal)}</td><td>${dual(0, myTotal, allTotal)}</td><td class="r"></td><td></td></tr>
-      ${rows.map((r) => `<tr style="cursor:pointer" data-go-player="${esc2(r.rec.name)}" title="Show the details"><td><a class="tntPtGo">${esc2(r.rec.name)}</a></td><td class="r">${r.towns.length}</td><td class="r">${fmt2(r.levels)}</td><td class="r" title="Mines seen on your own islands of ${mineSlots}">${r.seenOwn || Object.keys(r.rec.donations).length}</td><td class="r">${fmt2(r.him)}</td><td>${dual(r.him, r.me, r.all)}</td><td class="r" style="color:${r.wk > 0 ? COLOR.up : COLOR.dim}">${r.wk > 0 ? "+" + fmt2(r.wk) : "0"}</td><td style="white-space:normal">${lastText(r.last)}</td></tr>`).join("")}
+      ${rows.map((r) => `<tr style="cursor:pointer" data-go-player="${esc2(r.rec.name)}" title="Show the details"><td><a class="tntPtGo">${esc2(r.rec.name)}</a>${r.rec.allyTag ? ` <span style="color:${COLOR.dim}">[${esc2(r.rec.allyTag)}]</span>` : ""}</td><td class="r">${r.towns.length}</td><td class="r">${fmt2(r.levels)}</td><td class="r" title="Mines seen on your own islands of ${mineSlots}">${r.seenOwn || Object.keys(r.rec.donations).length}</td><td class="r">${fmt2(r.him)}</td><td>${dual(r.him, r.me, r.all)}</td><td class="r" style="color:${r.wk > 0 ? COLOR.up : COLOR.dim}">${r.wk > 0 ? "+" + fmt2(r.wk) : "0"}</td><td style="white-space:normal">${lastText(r.last)}</td></tr>`).join("")}
       </table></div></div>`;
   }
   function panelHtml() {

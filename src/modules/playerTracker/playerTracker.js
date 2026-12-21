@@ -92,6 +92,8 @@ function logLine(e) {
         case 'town-lost': body = `${hi('Town gone', 'down')} ${hi(esc(e.town), 'down')} (level ${fmt(e.level)})`; break;
         case 'town-level': body = `${esc(e.town)} level ${fmt(e.from)} ${hi('\u2192 ' + fmt(e.to), (e.to || 0) >= (e.from || 0) ? 'up' : 'down')}`; break;
         case 'town-state': body = `${esc(e.town)} status ${esc(e.from || 'normal')} ${hi('\u2192 ' + esc(e.to || 'normal'), 'warn')}`; break;
+        case 'ally': body = `Alliance ${e.from == null ? '' : hi(esc(e.from || 'none'), 'dim') + ' \u2192 '}${hi(esc(e.to || 'none'), 'warn')}`; break;
+        case 'town-plague': body = `${esc(e.town)}: ${hi(e.to ? 'plague' : 'plague over', e.to ? 'down' : 'up')}`; break;
         default: body = esc(describe(e));
     }
     return `<div style="${e.baseline ? 'opacity:.7;' : ''}">${age}${body}</div>`;
@@ -120,7 +122,7 @@ function box(rec) {
     return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box" data-tnt-player="${esc(rec.name)}">
       <h3 data-tnt-fold="player-${esc(rec.name)}">${esc(rec.name)}</h3>
       <div class="content" style="padding:4px 8px;">
-        <div>Tracked since ${when(rec.since)}. Towns known: ${towns.length}.
+        <div>Tracked since ${when(rec.since)}. Towns known: ${towns.length}.${rec.allyTag ? ` Alliance: <b>${esc(rec.allyTag)}</b>.` : ''}
           <input type="button" class="button tntPtCopy" value="Copy as text" /> <input type="button" class="button tntPtRemove" value="Stop tracking" /></div>
         ${dons.length ? `<h4>Donations in the ${dons.length} mine${dons.length === 1 ? '' : 's'} seen <span class="legend"><span style="background:#8fb8e0"></span>${esc(rec.name)}<span style="background:#7cc47c"></span>me</span></h4>
           ${bar({ pct: pct(mineTotal, top), label: `${esc(rec.name)}: ${fmt(mineTotal)}${rel}`, kind: 'info' })}${bar({ pct: pct(ownTotal, top), label: `Me (same mines): ${fmt(ownTotal)}`, kind: 'ok' })}
@@ -160,7 +162,7 @@ function overview(recs) {
       <table><colgroup><col style="width:17%"><col style="width:6%"><col style="width:7%"><col style="width:7%"><col style="width:12%"><col style="width:22%"><col style="width:10%"><col style="width:19%"></colgroup>
       <tr><th>Player</th><th class="r">Towns</th><th class="r">Levels</th><th class="r">Mines</th><th class="r">Donated</th><th>Share of the mines he is in</th><th class="r">7 days</th><th>Last change</th></tr>
       <tr class="tot" style="background:#E3F1D6"><td>Me</td><td class="r">${myTowns}</td><td class="r"></td><td class="r">${mines.size}</td><td class="r">${fmt(myTotal)}</td><td>${dual(0, myTotal, allTotal)}</td><td class="r"></td><td></td></tr>
-      ${rows.map(r => `<tr style="cursor:pointer" data-go-player="${esc(r.rec.name)}" title="Show the details"><td><a class="tntPtGo">${esc(r.rec.name)}</a></td><td class="r">${r.towns.length}</td><td class="r">${fmt(r.levels)}</td><td class="r" title="Mines seen on your own islands of ${mineSlots}">${r.seenOwn || Object.keys(r.rec.donations).length}</td><td class="r">${fmt(r.him)}</td><td>${dual(r.him, r.me, r.all)}</td><td class="r" style="color:${r.wk > 0 ? COLOR.up : COLOR.dim}">${r.wk > 0 ? '+' + fmt(r.wk) : '0'}</td><td style="white-space:normal">${lastText(r.last)}</td></tr>`).join('')}
+      ${rows.map(r => `<tr style="cursor:pointer" data-go-player="${esc(r.rec.name)}" title="Show the details"><td><a class="tntPtGo">${esc(r.rec.name)}</a>${r.rec.allyTag ? ` <span style="color:${COLOR.dim}">[${esc(r.rec.allyTag)}]</span>` : ''}</td><td class="r">${r.towns.length}</td><td class="r">${fmt(r.levels)}</td><td class="r" title="Mines seen on your own islands of ${mineSlots}">${r.seenOwn || Object.keys(r.rec.donations).length}</td><td class="r">${fmt(r.him)}</td><td>${dual(r.him, r.me, r.all)}</td><td class="r" style="color:${r.wk > 0 ? COLOR.up : COLOR.dim}">${r.wk > 0 ? '+' + fmt(r.wk) : '0'}</td><td style="white-space:normal">${lastText(r.last)}</td></tr>`).join('')}
       </table></div></div>`;
 }
 export function panelHtml() {

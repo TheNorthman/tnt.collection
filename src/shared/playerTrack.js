@@ -21,16 +21,24 @@ export function observeIsland(rec, island, now = Date.now()) {
     const mine = island.cities.filter(c => (rec.ownerId != null && c.ownerId === rec.ownerId) || (rec.ownerId == null && same(c.ownerName, rec.name)));
     if (rec.ownerId == null && mine.length && mine[0].ownerId != null) rec.ownerId = mine[0].ownerId;
     const baseline = !Object.keys(rec.towns).length && !rec.log.length;
+    // the alliance is the same on all of a player's towns: read it from the first one
+    if (mine.length && (mine[0].ownerAllyTag !== undefined || mine[0].ownerAllyId !== undefined)) {
+        const tag = mine[0].ownerAllyTag || '', id = mine[0].ownerAllyId ?? 0;
+        if (rec.allyId !== undefined && (rec.allyTag || '') !== tag) { push(rec, { t: now, type: 'ally', from: rec.allyTag || '', to: tag }); }
+        else if (rec.allyId === undefined && tag) push(rec, { t: now, type: 'ally', from: null, to: tag, baseline: true });
+        rec.allyTag = tag; rec.allyId = id;
+    }
     let n = 0;
     const b = (ev) => (baseline ? { ...ev, baseline: true } : ev);
     const seen = new Set();
     for (const c of mine) {
         seen.add(String(c.id));
         const old = rec.towns[c.id];
-        const cur = { name: c.name, level: c.level, state: c.state || '', islandId: island.id, islandName: island.name || '', x: island.x ?? null, y: island.y ?? null, seen: now };
+        const cur = { name: c.name, level: c.level, state: c.state || '', plague: !!c.plague, islandId: island.id, islandName: island.name || '', x: island.x ?? null, y: island.y ?? null, seen: now };
         if (!old) { push(rec, b({ t: now, type: 'town-new', cityId: c.id, town: c.name, level: c.level, islandId: island.id, islandName: cur.islandName })); n++; }
         else {
             if (old.level !== cur.level) { push(rec, { t: now, type: 'town-level', cityId: c.id, town: c.name, from: old.level, to: cur.level }); n++; }
+            if (!!old.plague !== cur.plague) { push(rec, { t: now, type: 'town-plague', cityId: c.id, town: c.name, to: cur.plague }); n++; }
             if ((old.state || '') !== cur.state) { push(rec, { t: now, type: 'town-state', cityId: c.id, town: c.name, from: old.state || '', to: cur.state }); n++; }
         }
         rec.towns[c.id] = cur;
@@ -52,6 +60,7 @@ export function observeMine(rec, mine, island, now = Date.now()) {
     const rows = mine.players.filter(p => same(p.name, rec.name) && Number.isFinite(p.donated));
     if (!rows.length) return 0;
     const row = rows[0];
+    if (row.avatarId) rec.avatarId = row.avatarId;
     const key = `${island?.id ?? 0}:${mine.kind}`;
     const old = rec.donations[key];
     const cur = { amount: row.donated, workers: row.workers ?? null, level: mine.level ?? null, islandId: island?.id ?? null, islandName: island?.name || '', x: island?.x ?? null, y: island?.y ?? null, good: island?.tradegoodType ?? null, kind: mine.kind, seen: now,
@@ -92,6 +101,8 @@ export function describe(e) {
         case 'town-level': return `${e.town}: level ${e.from ?? '?'} to ${e.to ?? '?'}`;
         case 'town-state': return `${e.town}: status ${e.from || 'normal'} to ${e.to || 'normal'}`;
         case 'donation': return e.baseline || e.from == null ? `Donated ${num(e.to)} to the ${e.kind === 'wood' ? 'sawmill' : 'luxury mine'} (first seen)` : `Donated +${num(e.to - e.from)} to the ${e.kind === 'wood' ? 'sawmill' : 'luxury mine'} (total ${num(e.to)})`;
+        case 'ally': return e.from == null ? `Alliance ${e.to}` : `Alliance ${e.from || 'none'} to ${e.to || 'none'}`;
+        case 'town-plague': return `${e.town}: plague ${e.to ? 'broke out' : 'is over'}`;
         default: return e.type;
     }
 }

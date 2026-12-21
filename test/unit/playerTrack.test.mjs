@@ -64,3 +64,11 @@ test('islandPlayers lists the other players, not the viewer', () => {
   const names = islandPlayers({ cities: [{ id: 1, ownerName: 'Me' }, { id: 2, ownerName: 'Bob' }], mine: { players: [{ name: 'Me', own: true }, { name: 'Bob' }, { name: 'Cy' }] } }, [1]);
   assert.deepEqual(names.sort(), ['Bob', 'Cy']);
 });
+test('alliance and plague changes are logged, avatar id kept', () => {
+  const r = newRecord('Leech', T);
+  observeIsland(r, isl([c(1, 10, { ownerAllyTag: 'VIP', ownerAllyId: 2 })]), T);
+  observeIsland(r, isl([c(1, 10, { ownerAllyTag: 'XYZ', ownerAllyId: 3, plague: true })]), T + D);
+  assert.deepEqual(r.log.filter(e => e.type === 'ally' || e.type === 'town-plague').map(e => e.type + (e.to === true ? ':on' : ':' + e.to)), ['ally:VIP', 'ally:XYZ', 'town-plague:on']);
+  observeMine(r, { kind: 'wood', players: [{ name: 'Leech', donated: 1, avatarId: 99 }] }, { id: 1 }, T + D);
+  assert.equal(r.avatarId, 99);
+});
