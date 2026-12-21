@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.37
+// @version      3.3.0-dev.38
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4172,19 +4172,38 @@
     if (!entries.length) return null;
     const table = entries[0].closest("table");
     const header = [...table.querySelectorAll("tr")].find((r) => r !== entries[0] && /sender/i.test(txt(r)) && /subject/i.test(txt(r)));
-    const idx = { sender: 1, subject: 2, town: 3, date: 4 };
-    if (header) [...header.children].filter((c) => !c.classList.contains("tntSavedHead")).forEach((c, i) => {
-      for (const k in COLS) if (COLS[k].test(txt(c))) idx[k] = i;
-    });
+    const idx = { sender: 2, subject: 3, town: 4, date: 5 };
+    if (header) {
+      let at = 0;
+      [...header.children].forEach((c) => {
+        for (const k in COLS) if (COLS[k].test(txt(c))) idx[k] = at;
+        at += parseInt(c.getAttribute("colspan"), 10) || 1;
+      });
+    }
     return { root, table, header, entries, idx };
   }
   var bodyRowOf = (row) => {
     const n = row.nextElementSibling;
-    return n && !n.querySelector('input[type="checkbox"]') && txt(n).length > 0 ? n : null;
+    return n && n.classList.contains("text") && n.querySelector(".msgText") ? n : null;
   };
+  function bodyText(row) {
+    const td = row && row.querySelector(".msgText");
+    if (!td) return "";
+    const c = td.cloneNode(true);
+    c.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
+    return c.textContent;
+  }
+  function cellAt(row, col) {
+    let at = 0;
+    for (const c of row.children) {
+      if (at === col) return c;
+      at += parseInt(c.getAttribute("colspan"), 10) || 1;
+    }
+    return null;
+  }
   function readRow(ib, row) {
-    const c = [...row.children], b = bodyRowOf(row), cell = (k) => txt(c[ib.idx[k]]);
-    return { sender: cell("sender"), subject: cell("subject"), town: cell("town"), date: cell("date"), body: b ? b.innerText || b.textContent : "" };
+    const cell = (k) => txt(cellAt(row, ib.idx[k]));
+    return { sender: cell("sender"), subject: cell("subject"), town: cell("town"), date: cell("date"), body: bodyText(bodyRowOf(row)) };
   }
   function markColumn(ib) {
     const keys = savedKeys(saved());
@@ -4330,6 +4349,7 @@ ${m.body}`);
   function refresh() {
     const ib = inbox();
     if (!ib) return;
+    if (saved().some((m) => !m.sender)) store(saved().filter((m) => m.sender));
     markColumn(ib);
     const anchor = bulkAnchor(ib.root, ib.table);
     if (!anchor) return;
@@ -7866,8 +7886,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       }
       const fillTemplate = (tpl, replacements = {}) => {
         const titleText = tpl.title ? replaceAll(tpl.title, replacements) : "";
-        const bodyText = tpl.body ? replaceAll(tpl.body, replacements) : "";
-        return { title: titleText, body: bodyText };
+        const bodyText2 = tpl.body ? replaceAll(tpl.body, replacements) : "";
+        return { title: titleText, body: bodyText2 };
       };
       if (section === "resource" && context === "header" && RESOURCE_KEYS.includes(key)) {
         const html = tnt.tooltip.productionTip(key);

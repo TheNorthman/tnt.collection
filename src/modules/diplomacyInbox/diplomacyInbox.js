@@ -20,17 +20,27 @@ function inbox() {
     if (!entries.length) return null;
     const table = entries[0].closest('table');
     const header = [...table.querySelectorAll('tr')].find(r => r !== entries[0] && /sender/i.test(txt(r)) && /subject/i.test(txt(r)));
-    const idx = { sender: 1, subject: 2, town: 3, date: 4 };
-    if (header) [...header.children].filter(c => !c.classList.contains('tntSavedHead')).forEach((c, i) => { for (const k in COLS) if (COLS[k].test(txt(c))) idx[k] = i; });
+    // Column positions count colspans: the real header is "Action" (colspan 2: checkbox + arrow), Sender, Subject, Town, Date over six cells per row.
+    const idx = { sender: 2, subject: 3, town: 4, date: 5 };
+    if (header) { let at = 0; [...header.children].forEach(c => { for (const k in COLS) if (COLS[k].test(txt(c))) idx[k] = at; at += parseInt(c.getAttribute('colspan'), 10) || 1; }); }
     return { root, table, header, entries, idx };
 }
 
-// The text row the game opens under a message row: the next row that is not an entry
-const bodyRowOf = (row) => { const n = row.nextElementSibling; return n && !n.querySelector('input[type="checkbox"]') && txt(n).length > 0 ? n : null; };
+// The message text row under a message row (real markup: <tr class="text ..."><td class="msgText">, hidden until the message is opened)
+const bodyRowOf = (row) => { const n = row.nextElementSibling; return n && n.classList.contains('text') && n.querySelector('.msgText') ? n : null; };
+// text of the message with line breaks kept (textContent does not see <br>, innerText does not read hidden rows)
+function bodyText(row) {
+    const td = row && row.querySelector('.msgText');
+    if (!td) return '';
+    const c = td.cloneNode(true);
+    c.querySelectorAll('br').forEach(br => br.replaceWith('\n'));
+    return c.textContent;
+}
+function cellAt(row, col) { let at = 0; for (const c of row.children) { if (at === col) return c; at += parseInt(c.getAttribute('colspan'), 10) || 1; } return null; }
 
 function readRow(ib, row) {
-    const c = [...row.children], b = bodyRowOf(row), cell = (k) => txt(c[ib.idx[k]]);
-    return { sender: cell('sender'), subject: cell('subject'), town: cell('town'), date: cell('date'), body: b ? b.innerText || b.textContent : '' };
+    const cell = (k) => txt(cellAt(row, ib.idx[k]));
+    return { sender: cell('sender'), subject: cell('subject'), town: cell('town'), date: cell('date'), body: bodyText(bodyRowOf(row)) };
 }
 // The saved marker is a star in front of the checkbox in the game's first column (Action): an extra table column upset the game's column widths.
 function markColumn(ib) {
@@ -132,6 +142,8 @@ function openPanel() {
 function refresh() {
     const ib = inbox();
     if (!ib) return;
+    // dev.33-37 read the columns one cell off (sender empty): those entries are dropped, they can be saved again
+    if (saved().some(m => !m.sender)) store(saved().filter(m => m.sender));
     markColumn(ib);
     const anchor = bulkAnchor(ib.root, ib.table);
     if (!anchor) return;

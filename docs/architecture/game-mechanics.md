@@ -302,3 +302,8 @@ Trading Post, Own Offers tab (`branchOfficeOwnOffers`, 2026-12-20, from a screen
 
 ### Donation table of a mine (island view, 2026-12-21)
 The "Other players on this island" table has one `tr.avatar` row per player carrying the player's total in `td.ownerDonation` (the same total for all of the player's towns on the island). A player's further towns are extra rows without that cell, so a player counts once. TNT shows share = player's donated / sum of all players' donated (src/shared/donationShare.js). Seen on a real account: sulfur pit lvl 27, the table lists 11,158,531 / 2,917,489 / 0 donated. Whether the game's table includes every player on the island or only those with a town at the mine is unconfirmed.
+
+## Diplomatic Advisor inbox (markup seen 2026-12-21, server s62-us)
+- Table `table01` in the Inbox box. Header row: `th` Action (`colspan=2`), Sender, Subject, Town, Date. So a message row has six cells: checkbox (`td.smallright`, `input name=deleteId[<id>]`, `global_deleteId[<id>]` for Ikariam's own messages), arrow (`td.smallleft`, toggles the text), sender, subject (`td.subject`), town, date. Column positions must count `colspan`.
+- Message row: `tr.entry#message<id>` (`#gmessage<id>` for global messages). Directly under it `tr.text#tbl_mail<id>` (`#tbl_gmail<id>`) with `td.msgText` (text with `<br>`), hidden by class `invisible` until opened, then `tr#tbl_reply<id>` with the per message buttons (Answer, Delete, report, Ignore as `a.button` in `span.button_bar`).
+- Bulk buttons under the list: `td.selection` with `input type=submit value="marked as read" class=button` and `a.button onclick=createDeletePopup()` "Delete".
