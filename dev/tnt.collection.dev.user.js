@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.126
+// @version      3.3.0-dev.127
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6477,7 +6477,7 @@ ${line}
   var folded = (k) => !!((tnt.data.storage.playerTracker || {}).fold || {})[k];
   var foldBox = (k, title, hint, body) => `<div class="tntFold" data-sec="${k}" style="border:1px solid #d9c98f;margin:6px 0;background:#fffdf5"><div data-fold="${k}" draggable="true" title="Click to ${folded(k) ? "open" : "fold"}, drag to move this frame" style="cursor:pointer;padding:3px 6px;background:#F0E3B8;font-weight:bold;color:#542C0F;user-select:none">${folded(k) ? "\u25B8" : "\u25BE"} ${title}${hint ? ` <span style="font-weight:normal;color:${COLOR.dim}">${hint}</span>` : ""}</div>${folded(k) ? "" : `<div style="padding:2px 6px 6px">${body}</div>`}</div>`;
   function navInner() {
-    const btn = (attrs, label) => `<div class="centerButton" style="margin:4px 0;text-align:center"><a class="button" ${attrs} style="cursor:pointer">${label}</a></div>`;
+    const btn = (attrs, label) => `<a class="button" ${attrs} style="cursor:pointer;display:block;box-sizing:border-box;width:100%;margin:3px 0;text-align:center">${label}</a>`;
     return `${nav.v !== "dash" ? btn('data-back-dash="1"', "\u25C0 Dashboard") : ""}
       ${autoStatus()}
       ${ikaOn() ? btn('data-go-map="1"', "World view") : ""}${btn('data-go-battles="1"', `Battles (${Object.keys(bstore().battles).length})`)}${btn('data-go-messages="1"', `Diplomacy messages (${savedMsgs().length})`)}${btn('data-copy-all="1"', "Copy all as text")}`;
@@ -6487,7 +6487,12 @@ ${line}
     const done = recs.filter((r) => r.hsScanAt && now - r.hsScanAt < IKA_DAY), last = done.sort((a, b) => b.hsScanAt - a.hsScanAt)[0];
     const next = Math.max(0, Math.round(((pt.hsAutoTry || 0) + HS_GAP - now) / 6e4));
     const bs = bstore();
-    return `<div style="margin:4px 0;font-size:10.5px;color:#542C0F"><b>Highscore:</b> ${done.length} of ${recs.length} players read in 24 h${last ? `, last ${esc2(last.name)} ${ago(last.hsScanAt)} ago` : ""}${done.length < recs.length ? `, next in about ${next} min` : ", all up to date"}.<br><b>Battles:</b> ${Object.keys(bs.battles).length} stored${bs.autoOkAt ? `, read ${ago(bs.autoOkAt)} ago` : ""}.</div>`;
+    const upToDate = done.length >= recs.length;
+    const row = (label, big, dot, sub) => `<div style="display:flex;align-items:center;gap:6px;padding:3px 4px;border-bottom:1px solid #e2d6a8"><span style="width:8px;height:8px;border-radius:50%;background:${dot};flex:none"></span><div style="min-width:0;flex:1"><div style="display:flex;justify-content:space-between;gap:6px"><b>${label}</b><span>${big}</span></div><div style="font-size:10px;color:${COLOR.dim};line-height:12px">${sub}</div></div></div>`;
+    return `<div style="margin:2px 0 6px;font-size:11px;color:#542C0F;background:#fbf4dc;border:1px solid #d9c98f;border-radius:3px">
+      ${row("Highscore", `${done.length} / ${recs.length}`, upToDate ? "#4aa84a" : "#e0a020", `${last ? `last ${esc2(last.name)}, ${ago(last.hsScanAt)} ago` : "nothing read yet"}<br>${upToDate ? "all up to date" : `next in about ${next} min`}`)}
+      ${row("Battles", Object.keys(bs.battles).length, bs.autoOkAt ? "#4aa84a" : "#b0a888", bs.autoOkAt ? `read ${ago(bs.autoOkAt)} ago` : "not read yet")}
+    </div>`;
   }
   var sideInner = () => {
     const w = (tnt.data.storage.playerTracker || {}).world;

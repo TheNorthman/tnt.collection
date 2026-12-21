@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.96 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: navigation box look (dev.127)
+- Status as two small rows with a green/amber dot (Highscore n / m, Battles), full-width equal buttons.
+
 ### Changed: copy as text (dev.126)
 - The player page lost its "Copy as text" and "Stop tracking" buttons. "Copy all as text" in the navigation box now copies the view that is open: dashboard and player as before, every other view (island, battles, one battle, messages, world view) as text read from the screen.
 
