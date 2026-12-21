@@ -307,3 +307,9 @@ The "Other players on this island" table has one `tr.avatar` row per player carr
 - Table `table01` in the Inbox box. Header row: `th` Action (`colspan=2`), Sender, Subject, Town, Date. So a message row has six cells: checkbox (`td.smallright`, `input name=deleteId[<id>]`, `global_deleteId[<id>]` for Ikariam's own messages), arrow (`td.smallleft`, toggles the text), sender, subject (`td.subject`), town, date. Column positions must count `colspan`.
 - Message row: `tr.entry#message<id>` (`#gmessage<id>` for global messages). Directly under it `tr.text#tbl_mail<id>` (`#tbl_gmail<id>`) with `td.msgText` (text with `<br>`), hidden by class `invisible` until opened, then `tr#tbl_reply<id>` with the per message buttons (Answer, Delete, report, Ignore as `a.button` in `span.button_bar`).
 - Bulk buttons under the list: `td.selection` with `input type=submit value="marked as read" class=button` and `a.button onclick=createDeletePopup()` "Delete".
+
+## What the game shows about another player (player tracker, dev.40)
+- The island view lists every town on the island with owner id, owner name, town level and a state (inactive/vacation markers as the game sends them). So a player's towns and levels are only visible for islands we open; nothing about a player's other islands comes with it.
+- The mine dialog (Saw Mill or luxury mine) lists the players on the island with their town, level, workers and the total they donated to that mine. Donations are per player and per mine, so a player with towns on several islands shows one number per island and mine. That table carries no player id, so the tracker matches by name.
+- A player's second and further towns on an island have no donation cell.
+- Not verified: how the game marks a town of a player on vacation or inactive in the island data (the tracker stores the state string as sent and logs changes).
