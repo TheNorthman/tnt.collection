@@ -25,15 +25,15 @@ export function ratingLabel(ratio, actual) {
 // Over all mines seen for a record (optionally only those on the given island ids): the sum of what he gave against the sum of what
 // his worker shares asked for. { ratio, expected, actual, mines: [{key, ratio, expected, actual}], label, kind }
 export function donorRating(rec, islandIds = null) {
-    const mines = [];
+    const mines = [], unrated = [];
     for (const [key, d] of Object.entries(rec.donations || {})) {
         if (islandIds && !islandIds.has(d.islandId)) continue;
         const r = mineRating(d);
-        if (r) mines.push({ key, d, ...r });
+        if (r) mines.push({ key, d, ...r }); else unrated.push({ key, d });
     }
     const expected = mines.reduce((a, m) => a + m.expected, 0), actual = mines.reduce((a, m) => a + m.actual, 0);
     const ratio = expected > 0 ? actual / expected : null;
-    return { ratio, expected, actual, mines, seen: Object.keys(rec.donations || {}).length, ...ratingLabel(ratio, actual) };
+    return { ratio, expected, actual, mines, unrated, seen: Object.keys(rec.donations || {}).length, ...ratingLabel(ratio, actual) };
 }
 
 // Everything about one island from the stored records: its mines with the donors of each, and the players with towns there.

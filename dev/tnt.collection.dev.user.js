@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.71
+// @version      3.3.0-dev.72
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4749,15 +4749,16 @@ ${line}
     return { label: "Generous", kind: "great" };
   }
   function donorRating(rec, islandIds = null) {
-    const mines = [];
+    const mines = [], unrated = [];
     for (const [key2, d] of Object.entries(rec.donations || {})) {
       if (islandIds && !islandIds.has(d.islandId)) continue;
       const r = mineRating(d);
       if (r) mines.push({ key: key2, d, ...r });
+      else unrated.push({ key: key2, d });
     }
     const expected = mines.reduce((a, m) => a + m.expected, 0), actual = mines.reduce((a, m) => a + m.actual, 0);
     const ratio = expected > 0 ? actual / expected : null;
-    return { ratio, expected, actual, mines, seen: Object.keys(rec.donations || {}).length, ...ratingLabel(ratio, actual) };
+    return { ratio, expected, actual, mines, unrated, seen: Object.keys(rec.donations || {}).length, ...ratingLabel(ratio, actual) };
   }
   function islandSummary(recs, islandId) {
     const mines = {};
@@ -5396,9 +5397,10 @@ ${line}
       const l = ratingLabel(m.ratio, m.actual);
       return `<div style="display:flex;gap:6px;align-items:center"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:150px;white-space:nowrap">${esc2(m.d.islandName || "island " + m.d.islandId)}</span><span style="flex:1">${gauge({ ratio: m.ratio, actual: m.actual, expected: m.expected, ...l }, false)}</span></div>`;
     }).join("") : "";
+    const none = rt.unrated.map((m) => `<div style="display:flex;gap:6px;align-items:center;color:${COLOR.dim}"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:150px;white-space:nowrap">${esc2(m.d.islandName || "island " + m.d.islandId)}</span><span style="flex:1">${m.d.workers ? "not rated yet (open the mine again)" : `no workers there, donated ${fmt2(m.d.amount || 0)}`}</span></div>`).join("");
     return `${crumbs(esc2(rec.name))}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>Status and donor rating</h3><div class="content" style="padding:4px 8px;">
       <div>Status: ${stateBtns}</div>
-      <h4>Donor rating <span style="font-weight:normal;color:${COLOR.dim}">(donated against the share his workers ask for)</span></h4>${gauge(rt, false)}${why}
+      <h4>Donor rating <span style="font-weight:normal;color:${COLOR.dim}">(donated against the share his workers ask for)</span></h4>${gauge(rt, false)}${why}${none}
       <div style="font-size:10.5px;color:${COLOR.dim}">Each mine's donations are shared out by workers: a player with 20% of the workers is expected to give about 20% of what is donated. The rating is what he gave divided by that, over all mines seen. Below 0.35x is poor, below 0.8x low, up to 1.2x fair, above that generous. Worker numbers are the ones shown when we last saw the mine.</div>
     </div></div>${box(rec)}`;
   }
