@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.81
+// @version      3.3.0-dev.82
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2606,7 +2606,20 @@
         });
         return { activeResourceBonuses: h.activeResourceBonuses, activeTradegoodBonuses: h.activeTradegoodBonuses, other: pick };
       });
-      tnt.debug?.probe?.("sidebar boxes (html)", () => typeof document !== "undefined" ? [...document.querySelectorAll(".dynamic")].filter((el) => !el.closest("#mainview")).slice(0, 3).map((el) => ({ parent: el.parentElement && (el.parentElement.id || el.parentElement.className), html: el.outerHTML.slice(0, 1200) })) : null);
+      tnt.debug?.probe?.("sidebar boxes (html)", () => {
+        if (typeof document === "undefined") return null;
+        const out = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let n = w.nextNode(); n && out.length < 3; n = w.nextNode()) {
+          if (!/overview|construction list|^\s*vineyard|sawmill|saw mill|mine\s*$/i.test(n.nodeValue) || n.parentElement.closest("#TNTPlayers, #tntMapSidebox, script, style")) continue;
+          const chain = [];
+          let el = n.parentElement;
+          for (let k = 0; el && k < 7; k++, el = el.parentElement) chain.push(`${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}${el.className && typeof el.className === "string" ? "." + el.className.trim().split(/\s+/).join(".") : ""}`);
+          let box2 = n.parentElement;
+          for (let k = 0; box2.parentElement && k < 3; k++) box2 = box2.parentElement;
+          out.push({ text: n.nodeValue.trim().slice(0, 40), chain, boxHtml: box2.outerHTML.slice(0, 1500) });
+        }
+        return out;
+      });
       tnt.debug?.probe?.("movements: live model keys", () => ({ model: scanKeys(typeof ikariam !== "undefined" ? ikariam.model : null), background: scanKeys(typeof ikariam !== "undefined" ? ikariam.backgroundView?.screen?.data : null) }));
       const a = typeof ajax !== "undefined" && wrapParseResponse(ajax.Responder, onReply, seen);
       const b = typeof ikariam !== "undefined" && wrapParseResponse(ikariam.controller?.ajaxResponder, onReply, seen);
