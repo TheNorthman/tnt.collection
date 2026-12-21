@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.62
+// @version      3.3.0-dev.63
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1460,7 +1460,13 @@
         wood: num(h.resourceProduction),
         tradegood: num(h.tradegoodProduction),
         tradegoodType: num(h.producedTradegood),
-        wineSpendings: num(h.wineSpendings)
+        wineSpendings: num(h.wineSpendings),
+        // production bonuses of the CURRENT town, sent with every reply (headerData.activeResourceBonuses / activeTradegoodBonuses):
+        // god = the town's worshipped god's bonus in %, adVideo = Cinetheatre bonus in %. null = the reply did not carry them.
+        bonus: {
+          wood: { god: num(h.activeResourceBonuses?.activeGodBonus), adVideo: num(h.activeResourceBonuses?.activeAdVideoResourceBonus) },
+          tradegood: { god: num(h.activeTradegoodBonuses?.activeGodBonus), adVideo: num(h.activeTradegoodBonuses?.activeAdVideoTradegoodBonus) }
+        }
       },
       transporters: { free: num(h.freeTransporters), max: num(h.maxTransporters), freeFreighters: num(h.freeFreighters), maxFreighters: num(h.maxFreighters) },
       // city list as the dropdown reports it
@@ -1703,9 +1709,10 @@
     const bonuses = [];
     const table = /<table class="breakdown_table">([\s\S]*?)<\/table>/.exec(html);
     if (table) {
-      for (const r of table[1].matchAll(/<tr>\s*<td[^>]*>([^<]*)<\/td>\s*<td[^>]*>([^<]*)<\/td>\s*<\/tr>/g)) {
-        const pct3 = signed(r[2]);
-        if (pct3 !== null) bonuses.push({ label: text(r[1]).replace(/:$/, "").trim(), pct: pct3 });
+      for (const r of table[1].matchAll(/<tr>\s*<td[^>]*>([^<]*)<\/td>\s*<td([^>]*)>([^<]*)<\/td>\s*<\/tr>/g)) {
+        const pct3 = signed(r[3]);
+        const id = (/id="js_resource_tooltip_([a-zA-Z_]+?)(?:_production)?_bonus"/.exec(r[2]) || [])[1];
+        if (pct3 !== null) bonuses.push({ label: text(r[1]).replace(/:$/, "").trim(), pct: pct3, ...id ? { key: { god: "god", adVideo: "adVideo", helios_tower: "helios", premium: "premium", server: "server" }[id] || id } : {} });
       }
     }
     const cd = tpl.videoOfferCountdown?.countdown;
@@ -2718,7 +2725,8 @@
               wood: c.production.wood,
               tradegood: c.production.tradegood,
               tradegoodType: TRADEGOOD[c.production.tradegoodType] ?? null,
-              wineSpending: c.production.wineSpendings
+              wineSpending: c.production.wineSpendings,
+              bonus: c.production.bonus ?? null
             }));
           },
           // One seen upgrade cost per building slot of an own city: { costs: { position: { type, level, wood.., time, reducers, seenAt } } }
@@ -5713,6 +5721,8 @@ ${line}
         hasConstruction: false,
         // City level = Town Hall level. The old read of the page's level label was empty in a real game.
         cityLvl: pick(fresh(tnt.ikariam.get.city.buildings(currentCityId))?.byType?.townHall?.[0]?.level, () => prev.cityLvl ? prev.cityLvl : tnt.get.city.level()),
+        // live production bonuses of this town (header of every reply), so a Shrine upgrade shows without opening a mine screen
+        productionBonus: prod?.bonus && [prod.bonus.wood?.god, prod.bonus.tradegood?.god].some(Number.isFinite) ? { ...prod.bonus, seenAt: Date.now() } : prev.productionBonus ?? void 0,
         resourceProduction: pick(prod?.wood, () => tnt.get.city.production.resource()),
         tradegoodProduction: pick(prod?.tradegood, () => tnt.get.city.production.tradegood()),
         militaryUnits: militaryUnits !== null ? militaryUnits : prev.militaryUnits ?? null,
@@ -8827,15 +8837,24 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
             right: `${fmt(mineDon)} / ${fmt(total)}`
           })));
         }
-        const parts = (mine.bonuses || []).filter((b) => b.pct > 0);
+        const liveGod = city.productionBonus?.[wood ? "wood" : "tradegood"]?.god;
+        let bonusList = (mine.bonuses || []).map((b) => ({ ...b })), ratio = mine.ratio;
+        if (Number.isFinite(liveGod) && Number.isFinite(city.productionBonus?.seenAt) && (city.productionBonus.seenAt > (mine.seenAt || 0) || String(mine.cityId) !== String(cityId))) {
+          const g = bonusList.find((b) => b.key === "god" || /^gods?\b/i.test(b.label));
+          const old = g ? g.pct : 0;
+          if (g) g.pct = liveGod;
+          else if (liveGod > 0) bonusList.push({ label: "Gods", pct: liveGod, key: "god" });
+          if (Number.isFinite(ratio)) ratio += (liveGod - old) / 100;
+        }
+        const parts = bonusList.filter((b) => b.pct > 0);
         if (parts.length) {
           const pal = ["#8fb8e0", "#e0b77a", "#a6d49a", "#d9a0c8", "#e6d27a", "#9ed0cf"];
           lowerBars.push(iconBar("", segBar({
             segs: parts.map((b, i) => ({ n: b.pct, color: pal[i % pal.length], title: `${b.label} +${r2(b.pct)}%` })),
             label: "Bonus",
-            right: Number.isFinite(mine.ratio) ? `+${r2((mine.ratio - 1) * 100)}%` : ""
+            right: Number.isFinite(ratio) ? `+${r2((ratio - 1) * 100)}%` : ""
           })));
-          if (Number.isFinite(mine.ratio)) footer = `<div style="overflow:hidden;color:#000;"><div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${parts.map((b) => `${b.label} +${r2(b.pct)}%`).join("<br>")}</div><div style="font-size:17px;font-weight:bold;line-height:26px;color:${mine.ratio >= 1.5 ? "#2a7a2a" : "#000"};">+${r2((mine.ratio - 1) * 100)}%<span style="font-size:11px;font-weight:normal;"> production bonus</span></div></div>`;
+          if (Number.isFinite(ratio)) footer = `<div style="overflow:hidden;color:#000;"><div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${parts.map((b) => `${b.label} +${r2(b.pct)}%`).join("<br>")}</div><div style="font-size:17px;font-weight:bold;line-height:26px;color:${ratio >= 1.5 ? "#2a7a2a" : "#000"};">+${r2((ratio - 1) * 100)}%<span style="font-size:11px;font-weight:normal;"> production bonus</span></div></div>`;
         }
         if (Number.isFinite(mine.seenAt)) age = (Date.now() - mine.seenAt) / 1e3;
         if (!extraBars.length) footer += `${footer ? " \xB7 " : ""}workers bar needs: ${!sameCity ? "the screen of this city" : missing.join(", ")}`;

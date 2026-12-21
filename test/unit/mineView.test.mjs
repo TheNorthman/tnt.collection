@@ -67,3 +67,9 @@ test('mine view: a cityId of 0 in the HTML is not a city', () => {
     const html = '<input name="cityId" value="0"><div class="center building_level"><p class="headline_huge bold">4</p></div>';
     assert.equal(parseMineView('tradegood', html, { cityIdFromUrl: '628' }).cityId, 628);
 });
+
+test('parseMineView keys bonus rows by the value cell id (recorded 2026-12-21: js_resource_tooltip_god_bonus)', () => {
+    const h = html.replace('<tr><td>Gods (Pan):</td><td class="value" >', '<tr><td>Gods (Pan):</td><td id="js_resource_tooltip_god_bonus" class="value" >').replace('<td id="x"', '<td id="js_resource_tooltip_adVideo_production_bonus"');
+    const m = parseMineView('resource', h, tpl);
+    assert.deepEqual(m.bonuses.map(b => b.key), ['adVideo', 'god', undefined]);
+});

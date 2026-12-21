@@ -22,9 +22,11 @@ export function parseMineView(view, html, template) {
     const bonuses = [];
     const table = /<table class="breakdown_table">([\s\S]*?)<\/table>/.exec(html);
     if (table) {
-        for (const r of table[1].matchAll(/<tr>\s*<td[^>]*>([^<]*)<\/td>\s*<td[^>]*>([^<]*)<\/td>\s*<\/tr>/g)) {
-            const pct = signed(r[2]);
-            if (pct !== null) bonuses.push({ label: text(r[1]).replace(/:$/, '').trim(), pct });
+        for (const r of table[1].matchAll(/<tr>\s*<td[^>]*>([^<]*)<\/td>\s*<td([^>]*)>([^<]*)<\/td>\s*<\/tr>/g)) {
+            const pct = signed(r[3]);
+            // key from the value cell's id (language independent): js_resource_tooltip_god_bonus -> 'god', ..._adVideo_production_bonus -> 'adVideo'
+            const id = (/id="js_resource_tooltip_([a-zA-Z_]+?)(?:_production)?_bonus"/.exec(r[2]) || [])[1];
+            if (pct !== null) bonuses.push({ label: text(r[1]).replace(/:$/, '').trim(), pct, ...(id ? { key: { god: 'god', adVideo: 'adVideo', helios_tower: 'helios', premium: 'premium', server: 'server' }[id] || id } : {}) });
         }
     }
     const cd = tpl.videoOfferCountdown?.countdown;

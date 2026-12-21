@@ -34,7 +34,7 @@ test('current city getters: canonical names, stale false, frozen, numbers as num
   assert.ok(Object.isFrozen(r) && Object.isFrozen(r.max));
   assert.throws(() => { 'use strict'; r.wood = 1; }, TypeError);
   assert.equal(api.get.player.finances().gold, 100);
-  assert.deepEqual(api.get.city.production(), { wood: 0.5, tradegood: 0.1, tradegoodType: 'crystal', wineSpending: 7, observedAt: api.get.city.production().observedAt, stale: false });
+  assert.deepEqual(api.get.city.production(), { wood: 0.5, tradegood: 0.1, tradegoodType: 'crystal', wineSpending: 7, bonus: { wood: { god: null, adVideo: null }, tradegood: { god: null, adVideo: null } }, observedAt: api.get.city.production().observedAt, stale: false });
   assert.deepEqual(api.get.city.current(), { id: 1, own: true });
   assert.deepEqual(api.get.city.list().map(c => [c.id, c.name, c.coords, c.own]), [[1, 'One', '[1:1] ', true], [2, 'Two', '[2:2] ', true]]);
   assert.deepEqual(api.get.military.transporters().free, 1);

@@ -132,6 +132,8 @@ tnt.dataCollector = {
             hasConstruction: false,
             // City level = Town Hall level. The old read of the page's level label was empty in a real game.
             cityLvl: pick(fresh(tnt.ikariam.get.city.buildings(currentCityId))?.byType?.townHall?.[0]?.level, () => (prev.cityLvl ? prev.cityLvl : tnt.get.city.level())),
+            // live production bonuses of this town (header of every reply), so a Shrine upgrade shows without opening a mine screen
+            productionBonus: prod?.bonus && [prod.bonus.wood?.god, prod.bonus.tradegood?.god].some(Number.isFinite) ? { ...prod.bonus, seenAt: Date.now() } : (prev.productionBonus ?? undefined),
             resourceProduction: pick(prod?.wood, () => tnt.get.city.production.resource()),
             tradegoodProduction: pick(prod?.tradegood, () => tnt.get.city.production.tradegood()),
             militaryUnits: militaryUnits !== null ? militaryUnits : (prev.militaryUnits ?? null),

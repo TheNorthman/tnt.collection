@@ -292,12 +292,22 @@ tnt.tooltip = {
                     label: `Donations: ${share}% of the island · #${rank} of ${donors.length}`, right: `${fmt(mineDon)} / ${fmt(total)}` })));
             }
             // the bonus parts side by side
-            const parts = (mine.bonuses || []).filter(b => b.pct > 0);
+            // The mine screen's bonus list is as old as the last visit of the screen. The god bonus of this town is in the header of every reply
+            // (city.productionBonus), so a newer live value replaces the screen's one (and the ratio follows); screen time stays the fallback.
+            const liveGod = city.productionBonus?.[wood ? 'wood' : 'tradegood']?.god;
+            let bonusList = (mine.bonuses || []).map(b => ({ ...b })), ratio = mine.ratio;
+            if (Number.isFinite(liveGod) && Number.isFinite(city.productionBonus?.seenAt) && (city.productionBonus.seenAt > (mine.seenAt || 0) || String(mine.cityId) !== String(cityId))) {
+                const g = bonusList.find(b => b.key === 'god' || /^gods?\b/i.test(b.label));
+                const old = g ? g.pct : 0;
+                if (g) g.pct = liveGod; else if (liveGod > 0) bonusList.push({ label: 'Gods', pct: liveGod, key: 'god' });
+                if (Number.isFinite(ratio)) ratio += (liveGod - old) / 100;
+            }
+            const parts = bonusList.filter(b => b.pct > 0);
             if (parts.length) {
                 const pal = ['#8fb8e0', '#e0b77a', '#a6d49a', '#d9a0c8', '#e6d27a', '#9ed0cf'];
                 lowerBars.push(iconBar('', segBar({ segs: parts.map((b, i) => ({ n: b.pct, color: pal[i % pal.length], title: `${b.label} +${r2(b.pct)}%` })),
-                    label: 'Bonus' , right: Number.isFinite(mine.ratio) ? `+${r2((mine.ratio - 1) * 100)}%` : '' })));
-                if (Number.isFinite(mine.ratio)) footer = `<div style="overflow:hidden;color:#000;"><div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${parts.map(b => `${b.label} +${r2(b.pct)}%`).join('<br>')}</div><div style="font-size:17px;font-weight:bold;line-height:26px;color:${mine.ratio >= 1.5 ? '#2a7a2a' : '#000'};">+${r2((mine.ratio - 1) * 100)}%<span style="font-size:11px;font-weight:normal;"> production bonus</span></div></div>`;
+                    label: 'Bonus' , right: Number.isFinite(ratio) ? `+${r2((ratio - 1) * 100)}%` : '' })));
+                if (Number.isFinite(ratio)) footer = `<div style="overflow:hidden;color:#000;"><div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${parts.map(b => `${b.label} +${r2(b.pct)}%`).join('<br>')}</div><div style="font-size:17px;font-weight:bold;line-height:26px;color:${ratio >= 1.5 ? '#2a7a2a' : '#000'};">+${r2((ratio - 1) * 100)}%<span style="font-size:11px;font-weight:normal;"> production bonus</span></div></div>`;
             }
             if (Number.isFinite(mine.seenAt)) age = (Date.now() - mine.seenAt) / 1000;
             if (!extraBars.length) footer += `${footer ? ' · ' : ''}workers bar needs: ${!sameCity ? 'the screen of this city' : missing.join(', ')}`;
