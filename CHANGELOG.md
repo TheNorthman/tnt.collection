@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.96 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: no tracking marker in the mine table (dev.134)
+- The "Tracked / Track" tag next to player names in the mine table is gone (all players on your islands are followed); the table keeps the game's own layout.
+
 ### Fixed: dashboard graph showed only 8 players (dev.133)
 - The compact graph now draws the same lines as the Graphs page (the old limit of the 8 smallest left the big ones out). Its legend lists the 12 biggest.
 

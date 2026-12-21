@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.133
+// @version      3.3.0-dev.134
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5498,28 +5498,7 @@ ${line}
     return had;
   }
   function decorateStars(root = document) {
-    root.querySelectorAll("tr.avatar").forEach((tr) => {
-      if (/\bown\b/.test(tr.className)) return;
-      const nameEl = tr.querySelector(".avatarName");
-      const name = nameEl && nameEl.textContent.trim();
-      if (!name) return;
-      let star = tr.querySelector(".tntTrackStar");
-      if (!star) {
-        star = document.createElement("span");
-        star.className = "tntTrackStar";
-        star.style.cssText = "cursor:pointer;margin-left:6px;padding:0 4px;vertical-align:middle;font-size:11px;line-height:16px;display:inline-block;border:1px solid #8B6B3D;border-radius:3px;background:#F8E7B3;white-space:nowrap;";
-        const anchor = nameEl.closest("a") || nameEl;
-        anchor.parentNode.insertBefore(star, anchor.nextSibling);
-      }
-      const on = isTracked(name), want = on ? "\u2605 Tracked" : "\u2606 Track";
-      if (star.textContent !== want) {
-        star.textContent = want;
-        star.style.color = on ? "#8a5a00" : "#542C0F";
-        star.style.background = on ? "#F3D27A" : "#F8E7B3";
-      }
-      star.title = on ? "Tracked by TNT (click to stop, history in TNT options > Players)" : "Track this player with TNT";
-      star.dataset.tntPlayer = name;
-    });
+    root.querySelectorAll(".tntTrackStar").forEach((x) => x.remove());
   }
   var GOODS2 = { 1: "wine", 2: "marble", 3: "crystal", 4: "sulfur" };
   var goodIcon = (d) => {
