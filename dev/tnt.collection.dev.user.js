@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.69
+// @version      3.3.0-dev.70
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4757,7 +4757,7 @@ ${line}
     }
     const expected = mines.reduce((a, m) => a + m.expected, 0), actual = mines.reduce((a, m) => a + m.actual, 0);
     const ratio = expected > 0 ? actual / expected : null;
-    return { ratio, expected, actual, mines, ...ratingLabel(ratio, actual) };
+    return { ratio, expected, actual, mines, seen: Object.keys(rec.donations || {}).length, ...ratingLabel(ratio, actual) };
   }
   function islandSummary(recs, islandId) {
     const mines = {};
@@ -5194,7 +5194,7 @@ ${line}
   };
   var KIND_COLOR2 = { bad: "#ea6b62", warn: "#f2c744", ok: "#7cc47c", great: "#4aa3df", none: "#c8c0a8" };
   var gauge = (rt, compact) => {
-    if (rt.ratio == null) return `<div style="color:${COLOR.dim};font-size:10.5px">donor rating: not enough data (open his mines)</div>`;
+    if (rt.ratio == null) return `<div style="color:${COLOR.dim};font-size:10.5px">${rt.seen ? "no workers in the mines seen: nothing expected yet" : "donor rating: not enough data (open his mines)"}</div>`;
     return zoneBar({ pct: Math.min(100, rt.ratio / 2 * 100), zones: [{ to: 17.5, color: KIND_COLOR2.bad }, { to: 40, color: KIND_COLOR2.warn }, { to: 60, color: KIND_COLOR2.ok }, { to: 100, color: KIND_COLOR2.great }], label: `${rt.label} ${rt.ratio.toFixed(rt.ratio < 1 ? 2 : 1)}x`, right: compact ? "" : `${fmt2(Math.round(rt.actual))} of ${fmt2(Math.round(rt.expected))}` });
   };
   function spark(rec) {

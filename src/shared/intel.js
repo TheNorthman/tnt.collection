@@ -33,7 +33,7 @@ export function donorRating(rec, islandIds = null) {
     }
     const expected = mines.reduce((a, m) => a + m.expected, 0), actual = mines.reduce((a, m) => a + m.actual, 0);
     const ratio = expected > 0 ? actual / expected : null;
-    return { ratio, expected, actual, mines, ...ratingLabel(ratio, actual) };
+    return { ratio, expected, actual, mines, seen: Object.keys(rec.donations || {}).length, ...ratingLabel(ratio, actual) };
 }
 
 // Everything about one island from the stored records: its mines with the donors of each, and the players with towns there.
