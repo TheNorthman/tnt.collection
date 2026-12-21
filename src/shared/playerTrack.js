@@ -4,7 +4,7 @@
 //   record: { name, ownerId, since, towns: { [cityId]: {name, level, state, islandId, islandName, x, y, seen} },
 //             donations: { 'islandId:kind': {amount, workers, level, islandId, islandName, kind, seen} }, log: [event] }
 //   event:  { t, type: 'town-new'|'town-lost'|'town-level'|'town-state'|'donation', ... , baseline?: true }
-export const LOG_MAX = 600;
+export const LOG_MAX = 300;
 
 const same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
 
@@ -94,4 +94,15 @@ export function describe(e) {
         case 'donation': return e.baseline || e.from == null ? `Donated ${num(e.to)} to the ${e.kind === 'wood' ? 'sawmill' : 'luxury mine'} (first seen)` : `Donated +${num(e.to - e.from)} to the ${e.kind === 'wood' ? 'sawmill' : 'luxury mine'} (total ${num(e.to)})`;
         default: return e.type;
     }
+}
+
+// Names of the other players seen on an island: from the mine dialog's player table (own rows skipped) and from the island's town list
+// (towns that are not in ownCityIds). Used to follow everybody on the islands the viewer lives on.
+export function islandPlayers(island, ownCityIds = []) {
+    const own = new Set(ownCityIds.map(Number)), out = new Map();
+    const add = (n) => { const name = String(n || '').trim(); if (name) out.set(name.toLowerCase(), name); };
+    for (const c of island?.cities || []) if (!own.has(Number(c.id))) add(c.ownerName);
+    for (const p of island?.mine?.players || []) if (!p.own) add(p.name);
+    // the viewer's own players can show up with their own name in the mine table; the own flag already removed them
+    return [...out.values()];
 }

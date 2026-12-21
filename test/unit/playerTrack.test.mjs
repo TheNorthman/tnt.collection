@@ -59,3 +59,8 @@ test('own donation and island total are kept for comparison', () => {
   const d = Object.values(r.donations)[0];
   assert.equal(d.own, 30); assert.equal(d.total, 100);
 });
+import { islandPlayers } from '../../src/shared/playerTrack.js';
+test('islandPlayers lists the other players, not the viewer', () => {
+  const names = islandPlayers({ cities: [{ id: 1, ownerName: 'Me' }, { id: 2, ownerName: 'Bob' }], mine: { players: [{ name: 'Me', own: true }, { name: 'Bob' }, { name: 'Cy' }] } }, [1]);
+  assert.deepEqual(names.sort(), ['Bob', 'Cy']);
+});
