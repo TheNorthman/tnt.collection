@@ -104,7 +104,7 @@ tnt.ikariam.install = function () {
         tnt.debug?.probe?.('island: Info box of the selected town (html)', () => (typeof document !== 'undefined' ? (document.querySelector('#infocontainer')?.innerHTML || 'not on screen: click a foreign town on the island view first').slice(0, 6000) : null));
         tnt.debug?.probe?.('mine: players table row (html)', () => (typeof document !== 'undefined' ? [...document.querySelectorAll('tr.avatar')].filter(r => !/\bown\b/.test(r.className)).slice(0, 2).map(r => r.outerHTML.slice(0, 3000)) : null));
         tnt.debug?.probe?.('production bonuses: header (live, current town)', () => {
-            const h = typeof ikariam !== 'undefined' ? ikariam.model : null;
+            const h = typeof ikariam !== 'undefined' ? ikariam.model?.headerData : null;
             if (!h) return null;
             const pick = {};
             Object.keys(h).filter(k => /bonus|premium|boost|motivat|plus/i.test(k)).forEach(k => { pick[k] = h[k]; });
