@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.115
+// @version      3.3.0-dev.116
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5714,19 +5714,37 @@ ${line}
   var RES_ICON = (f) => `<img src="/cdn/all/both/resources/icon_${f}.png" alt="" style="height:26px;width:auto" onerror="this.remove()">`;
   var statTile = (icon2, big, label, sub) => `<div class="tntStat"><div class="tntStatIcon">${icon2}</div><div><div class="tntStatBig">${big}</div><div class="tntStatLabel">${label}</div><div class="tntStatSub">${sub}</div></div></div>`;
   var GRAPH_COLORS = ["#c0392b", "#2e86c1", "#27ae60", "#d68910", "#8e44ad", "#16a085", "#7f8c8d", "#e91e63"];
+  var graphMode = "abs";
+  var graphHidden = /* @__PURE__ */ new Set();
   function donationGraph(recs) {
     if (!ikaOn()) return "";
     const now = Date.now(), from = now - 30 * 864e5;
-    const lines2 = recs.map((r) => {
+    const all = recs.map((r) => {
       const pts = (r.ikaMap && r.ikaMap.donate || []).map(([t, p]) => ({ t, p })).filter((x) => x.t >= from);
-      return pts.length >= 2 ? { name: r.name, pts, gain: pts[pts.length - 1].p - pts[0].p } : null;
+      return pts.length >= 2 ? { name: r.name, pts, gain: pts[pts.length - 1].p - pts[0].p, pct: pts[0].p > 0 ? (pts[pts.length - 1].p - pts[0].p) / pts[0].p * 100 : 0 } : null;
     }).filter(Boolean).sort((a, b) => a.gain - b.gain).slice(0, 8);
-    if (lines2.length < 2) return "";
-    const hi2 = Math.max(1, ...lines2.map((l) => l.gain)), W = 600, H = 120;
-    const t0 = Math.min(...lines2.map((l) => l.pts[0].t)), t1 = Math.max(...lines2.map((l) => l.pts[l.pts.length - 1].t));
-    const X = (t) => 4 + (t - t0) / Math.max(1, t1 - t0) * (W - 8), Y = (v) => H - 6 - v / hi2 * (H - 14);
-    const svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:120px;display:block;background:#fbf4dc;border:1px solid #d9c98f"><line x1="4" x2="${W - 4}" y1="${H - 6}" y2="${H - 6}" stroke="#bbb"/>${lines2.map((l, i) => `<polyline fill="none" stroke="${GRAPH_COLORS[i]}" stroke-width="2" vector-effect="non-scaling-stroke" points="${l.pts.map((x) => `${X(x.t).toFixed(1)},${Y(x.p - l.pts[0].p).toFixed(1)}`).join(" ")}"><title>${esc2(l.name)}</title></polyline>`).join("")}</svg>`;
-    return `<h4>Donations, last 30 days <span style="font-weight:normal;color:${COLOR.dim}">(ika-map Donate score gained per player, weakest first)</span></h4>${svg}<div style="font-size:11px;margin-top:2px">${lines2.map((l, i) => `<span style="margin-right:10px;white-space:nowrap"><b style="color:${GRAPH_COLORS[i]}">\u25A0</b> ${esc2(l.name)} ${l.gain > 0 ? "+" : ""}${fmt2(l.gain)}</span>`).join("")}</div>`;
+    if (all.length < 2) return "";
+    const colorOf = (l) => GRAPH_COLORS[all.indexOf(l)];
+    const lines2 = all.filter((l) => !graphHidden.has(l.name));
+    const val2 = (l, x) => graphMode === "pct" ? l.pts[0].p > 0 ? (x.p - l.pts[0].p) / l.pts[0].p * 100 : 0 : x.p - l.pts[0].p;
+    const top = (l) => Math.max(1e-9, ...l.pts.map((x) => val2(l, x)));
+    const W = 600, H = 120;
+    let svg = `<div style="color:${COLOR.dim};padding:8px">All lines are hidden. Click a name below to show it.</div>`;
+    if (lines2.length) {
+      const hi2 = graphMode === "shape" ? 1 : Math.max(1e-9, ...lines2.map(top));
+      const t0 = Math.min(...lines2.map((l) => l.pts[0].t)), t1 = Math.max(...lines2.map((l) => l.pts[l.pts.length - 1].t));
+      const X = (t) => 4 + (t - t0) / Math.max(1, t1 - t0) * (W - 8), Y = (v) => H - 6 - v / hi2 * (H - 14);
+      svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:120px;display:block;background:#fbf4dc;border:1px solid #d9c98f"><line x1="4" x2="${W - 4}" y1="${H - 6}" y2="${H - 6}" stroke="#bbb"/>${lines2.map((l) => {
+        const m = graphMode === "shape" ? top(l) : 1;
+        return `<polyline fill="none" stroke="${colorOf(l)}" stroke-width="2" vector-effect="non-scaling-stroke" points="${l.pts.map((x) => `${X(x.t).toFixed(1)},${Y(val2(l, x) / m).toFixed(1)}`).join(" ")}"><title>${esc2(l.name)}</title></polyline>`;
+      }).join("")}</svg>`;
+    }
+    const modeBtn = (k, label) => `<input type="button" class="button tntGraphMode" data-graph-mode="${k}" value="${label}" style="${graphMode === k ? "outline:2px solid #b8860b" : ""}" />`;
+    const note = { abs: "points gained per player", pct: "growth in % of each player's own score", shape: "each line scaled to its own highest value" }[graphMode];
+    return `<h4>Donations, last 30 days <span style="font-weight:normal;color:${COLOR.dim}">(ika-map Donate score, ${note}, weakest first)</span></h4><div style="margin:2px 0">${modeBtn("abs", "Points")} ${modeBtn("pct", "% growth")} ${modeBtn("shape", "Shape only")}</div>${svg}<div style="font-size:11px;margin-top:2px">${all.map((l) => {
+      const off = graphHidden.has(l.name);
+      return `<a class="tntPtGo" data-graph-hide="${esc2(l.name)}" title="Click to ${off ? "show" : "hide"} this line" style="margin-right:10px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;${off ? "opacity:.4;text-decoration:line-through" : ""}"><b style="color:${colorOf(l)}">\u25A0</b> ${esc2(l.name)} ${l.gain > 0 ? "+" : ""}${fmt2(l.gain)}${l.pct ? ` (${l.pct > 0 ? "+" : ""}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%)` : ""}</a>`;
+    }).join("")}</div>`;
   }
   function dashboard(recs) {
     const own = ownIslandIds(), islands = ownIslandList(recs);
@@ -6866,6 +6884,20 @@ ${line}
     if (mapBtn) {
       e.preventDefault();
       if (!mapBusy) loadWorldMap();
+      return;
+    }
+    const gm = t.closest("[data-graph-mode]");
+    if (gm) {
+      graphMode = gm.getAttribute("data-graph-mode");
+      rerender();
+      return;
+    }
+    const gh = t.closest("[data-graph-hide]");
+    if (gh) {
+      const n = gh.getAttribute("data-graph-hide");
+      if (graphHidden.has(n)) graphHidden.delete(n);
+      else graphHidden.add(n);
+      rerender();
       return;
     }
     if (t.closest("[data-go-battles]")) {

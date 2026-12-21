@@ -260,19 +260,33 @@ const RES_ICON = (f) => `<img src="/cdn/all/both/resources/icon_${f}.png" alt=""
 const statTile = (icon, big, label, sub) => `<div class="tntStat"><div class="tntStatIcon">${icon}</div><div><div class="tntStatBig">${big}</div><div class="tntStatLabel">${label}</div><div class="tntStatSub">${sub}</div></div></div>`;
 // donation score gained over the last 30 days for several players in one graph (ika-map history), weakest first
 const GRAPH_COLORS = ['#c0392b', '#2e86c1', '#27ae60', '#d68910', '#8e44ad', '#16a085', '#7f8c8d', '#e91e63'];
+// graph views: 'abs' = points gained, 'pct' = growth in % of the player's own start score (a small player is as visible as a big one),
+// 'shape' = every line scaled to its own highest value. A click on a name in the legend hides that line (the others then fill the graph).
+let graphMode = 'abs';
+const graphHidden = new Set();
 function donationGraph(recs) {
     if (!ikaOn()) return '';
     const now = Date.now(), from = now - 30 * 86400000;
-    const lines = recs.map(r => {
+    const all = recs.map(r => {
         const pts = ((r.ikaMap && r.ikaMap.donate) || []).map(([t, p]) => ({ t, p })).filter(x => x.t >= from);
-        return pts.length >= 2 ? { name: r.name, pts, gain: pts[pts.length - 1].p - pts[0].p } : null;
+        return pts.length >= 2 ? { name: r.name, pts, gain: pts[pts.length - 1].p - pts[0].p, pct: pts[0].p > 0 ? (pts[pts.length - 1].p - pts[0].p) / pts[0].p * 100 : 0 } : null;
     }).filter(Boolean).sort((a, b) => a.gain - b.gain).slice(0, 8);
-    if (lines.length < 2) return '';
-    const hi = Math.max(1, ...lines.map(l => l.gain)), W = 600, H = 120;
-    const t0 = Math.min(...lines.map(l => l.pts[0].t)), t1 = Math.max(...lines.map(l => l.pts[l.pts.length - 1].t));
-    const X = (t) => 4 + (t - t0) / Math.max(1, t1 - t0) * (W - 8), Y = (v) => H - 6 - v / hi * (H - 14);
-    const svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:120px;display:block;background:#fbf4dc;border:1px solid #d9c98f"><line x1="4" x2="${W - 4}" y1="${H - 6}" y2="${H - 6}" stroke="#bbb"/>${lines.map((l, i) => `<polyline fill="none" stroke="${GRAPH_COLORS[i]}" stroke-width="2" vector-effect="non-scaling-stroke" points="${l.pts.map(x => `${X(x.t).toFixed(1)},${Y(x.p - l.pts[0].p).toFixed(1)}`).join(' ')}"><title>${esc(l.name)}</title></polyline>`).join('')}</svg>`;
-    return `<h4>Donations, last 30 days <span style="font-weight:normal;color:${COLOR.dim}">(ika-map Donate score gained per player, weakest first)</span></h4>${svg}<div style="font-size:11px;margin-top:2px">${lines.map((l, i) => `<span style="margin-right:10px;white-space:nowrap"><b style="color:${GRAPH_COLORS[i]}">\u25A0</b> ${esc(l.name)} ${l.gain > 0 ? '+' : ''}${fmt(l.gain)}</span>`).join('')}</div>`;
+    if (all.length < 2) return '';
+    const colorOf = (l) => GRAPH_COLORS[all.indexOf(l)];
+    const lines = all.filter(l => !graphHidden.has(l.name));
+    const val = (l, x) => (graphMode === 'pct' ? (l.pts[0].p > 0 ? (x.p - l.pts[0].p) / l.pts[0].p * 100 : 0) : x.p - l.pts[0].p);
+    const top = (l) => Math.max(1e-9, ...l.pts.map(x => val(l, x)));
+    const W = 600, H = 120;
+    let svg = `<div style="color:${COLOR.dim};padding:8px">All lines are hidden. Click a name below to show it.</div>`;
+    if (lines.length) {
+        const hi = graphMode === 'shape' ? 1 : Math.max(1e-9, ...lines.map(top));
+        const t0 = Math.min(...lines.map(l => l.pts[0].t)), t1 = Math.max(...lines.map(l => l.pts[l.pts.length - 1].t));
+        const X = (t) => 4 + (t - t0) / Math.max(1, t1 - t0) * (W - 8), Y = (v) => H - 6 - v / hi * (H - 14);
+        svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:120px;display:block;background:#fbf4dc;border:1px solid #d9c98f"><line x1="4" x2="${W - 4}" y1="${H - 6}" y2="${H - 6}" stroke="#bbb"/>${lines.map(l => { const m = graphMode === 'shape' ? top(l) : 1; return `<polyline fill="none" stroke="${colorOf(l)}" stroke-width="2" vector-effect="non-scaling-stroke" points="${l.pts.map(x => `${X(x.t).toFixed(1)},${Y(val(l, x) / m).toFixed(1)}`).join(' ')}"><title>${esc(l.name)}</title></polyline>`; }).join('')}</svg>`;
+    }
+    const modeBtn = (k, label) => `<input type="button" class="button tntGraphMode" data-graph-mode="${k}" value="${label}" style="${graphMode === k ? 'outline:2px solid #b8860b' : ''}" />`;
+    const note = { abs: 'points gained per player', pct: 'growth in % of each player\'s own score', shape: 'each line scaled to its own highest value' }[graphMode];
+    return `<h4>Donations, last 30 days <span style="font-weight:normal;color:${COLOR.dim}">(ika-map Donate score, ${note}, weakest first)</span></h4><div style="margin:2px 0">${modeBtn('abs', 'Points')} ${modeBtn('pct', '% growth')} ${modeBtn('shape', 'Shape only')}</div>${svg}<div style="font-size:11px;margin-top:2px">${all.map(l => { const off = graphHidden.has(l.name); return `<a class="tntPtGo" data-graph-hide="${esc(l.name)}" title="Click to ${off ? 'show' : 'hide'} this line" style="margin-right:10px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;${off ? 'opacity:.4;text-decoration:line-through' : ''}"><b style="color:${colorOf(l)}">\u25A0</b> ${esc(l.name)} ${l.gain > 0 ? '+' : ''}${fmt(l.gain)}${l.pct ? ` (${l.pct > 0 ? '+' : ''}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%)` : ''}</a>`; }).join('')}</div>`;
 }
 function dashboard(recs) {
     const own = ownIslandIds(), islands = ownIslandList(recs);
@@ -977,6 +991,10 @@ function onClick(e) {
     if (zoomBtn) { e.preventDefault(); const sv = document.querySelector('.tntMapSvg'); if (sv) { const f = Number(zoomBtn.getAttribute('data-zoom')); if (f) mapZoomAt(sv, f); else mapSetView(sv, -4, -4, MAP_FULL); } return; }
     const mapBtn = t.closest('.tntMapLoad');
     if (mapBtn) { e.preventDefault(); if (!mapBusy) loadWorldMap(); return; }
+    const gm = t.closest('[data-graph-mode]');
+    if (gm) { graphMode = gm.getAttribute('data-graph-mode'); rerender(); return; }
+    const gh = t.closest('[data-graph-hide]');
+    if (gh) { const n = gh.getAttribute('data-graph-hide'); if (graphHidden.has(n)) graphHidden.delete(n); else graphHidden.add(n); rerender(); return; }
     if (t.closest('[data-go-battles]')) { nav = { v: 'battles' }; if (!rerender()) openDialog(); return; }
     const goB = t.closest('[data-go-battle]');
     if (goB && !t.closest('[data-go-player]')) { nav = { v: 'battle', key: goB.getAttribute('data-go-battle') }; if (!rerender()) openDialog(); return; }

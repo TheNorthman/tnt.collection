@@ -4,7 +4,10 @@
 
 Dev builds 3.3.0-dev.5 to dev.96 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
-### Added: Battles (dev.107-115)
+### Changed: donation graph (dev.116)
+- The "Donations, last 30 days" graph has three views (Points, % growth, Shape only) so one big player no longer flattens the others, and a click on a name in the legend hides or shows that line.
+
+### Added: Battles (dev.107-116)
 - Battle records in the Intelligence Center: the Military window's Combat reports list and every report page the game shows are stored (no extra requests). New "Battles" button in the navigation box, a Battles screen with filter Won/Lost/Draw/Missing, one-battle page (attacker, defender, winners, outcome per round), "Battles with this player" on the player page and a Latest battles block on the dashboard. Reports of lost fleets ("Your troops have been reported missing") are stored as "Missing". The list markup is real (green/red row colour = won/lost, report id, sea or ground type); the report page markup is real too (unit names per type, units and losses per round). The Detailed battle report page only adds attacker units, losses and morale per round to the battle (dev.110); junk rows of dev.109 are removed on first load. Pillage loot ("The following resources have been stolen") is read when the report is opened, land battles with several unit groups get one table per group (dev.113); loot icons are named by their title (Building material = wood, Wine, Sulfur ...). Resource totals of the loot (looted / lost to them, with icons) on the Battles screen, the dashboard and "Battles with this player" (dev.115). Automatic reading (dev.114): when the General turns to alert, or once a day, the Combat reports list is read in the background and up to 12 unread reports are opened, one every 15 s; the report has a "battles: auto reader" entry.
 
 ### Added: Intelligence Center and player tracking
