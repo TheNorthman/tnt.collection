@@ -2,6 +2,7 @@
 // Wraps parseResponse on ajax.Responder and, when it exists, on ikariam.controller.ajaxResponder (the game copies the
 // Responder on the first reply, so both must be covered). The game's own code always runs first; ours runs after it
 // inside try/catch and can never change what the game does. Nothing consumes the events yet except the debug log.
+import { parseCityDetails } from './cityDetails.js';
 import { tnt } from '../core/tnt.js';
 import { createObserver } from './observer.js';
 import { probeReply, scanKeys } from './movementProbe.js';
@@ -70,6 +71,11 @@ tnt.ikariam.install = function () {
         const seen = new WeakSet();
         const onReply = (r) => {
             tnt.ikariam.observer.observe(r);
+            try {   // a town selected on the island view: the Info box figures of its owner
+                const arr = typeof r === 'string' ? JSON.parse(r) : r;
+                const det = parseCityDetails(arr);
+                if (det) tnt.core.bus.emit('ikariam:player.details.seen', det, 'ikariam');
+            } catch { /* never break the game */ }
             if (tnt.debug?.probe) {   // dev builds only: the shape of the last replies (what a click on a town in the island view loads)
                 try {
                     const arr = typeof r === 'string' ? JSON.parse(r) : r;

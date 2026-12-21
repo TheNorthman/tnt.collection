@@ -1,7 +1,7 @@
 import { tnt } from '../../core/tnt.js';
 import { bar, segBar } from '../../shared/tipFormat.js';
 import { hidePremiumBanners } from '../../shared/premiumBanner.js';
-import { newRecord, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, describe, islandPlayers } from '../../shared/playerTrack.js';
+import { newRecord, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, describe, islandPlayers, observeScores, SCORE_FIELDS } from '../../shared/playerTrack.js';
 // playerTracker: follow other players and see how they change over time (a leech who barely donates, a rival growing).
 //  - pick: a star next to the player's name in the mine dialog's "Other players on this island" table
 //  - record: passive. Every time an island view or mine dialog comes through (no extra game requests) the tracked player's towns on that
@@ -92,6 +92,7 @@ function logLine(e) {
         case 'town-lost': body = `${hi('Town gone', 'down')} ${hi(esc(e.town), 'down')} (level ${fmt(e.level)})`; break;
         case 'town-level': body = `${esc(e.town)} level ${fmt(e.from)} ${hi('\u2192 ' + fmt(e.to), (e.to || 0) >= (e.from || 0) ? 'up' : 'down')}`; break;
         case 'town-state': body = `${esc(e.town)} status ${esc(e.from || 'normal')} ${hi('\u2192 ' + esc(e.to || 'normal'), 'warn')}`; break;
+        case 'score': body = e.baseline || e.from == null ? `${hi(fmt(e.to), 'info')} points, first seen` : `${hi((e.to >= e.from ? '+' : '') + fmt(e.to - e.from), e.to >= e.from ? 'up' : 'down')} points (now ${fmt(e.to)})`; break;
         case 'ally': body = `Alliance ${e.from == null ? '' : hi(esc(e.from || 'none'), 'dim') + ' \u2192 '}${hi(esc(e.to || 'none'), 'warn')}`; break;
         case 'town-plague': body = `${esc(e.town)}: ${hi(e.to ? 'plague' : 'plague over', e.to ? 'down' : 'up')}`; break;
         default: body = esc(describe(e));
@@ -112,6 +113,16 @@ const STYLE = `<style>
 </style>`;
 // him and me as two bars, each as the share of everything donated to that mine on the island
 const shareBars = (d) => d.total == null ? '<span title="Open this mine again to compare">open the mine again</span>' : bar({ pct: pct(d.amount, d.total), label: `him ${pctText(pct(d.amount, d.total))}`, right: fmt(d.amount), kind: 'info' }) + bar({ pct: pct(d.own, d.total), label: `me ${pctText(pct(d.own, d.total))}`, right: fmt(d.own), kind: 'ok' });
+function scoreTable(rec) {
+    const list = rec.scores || [];
+    if (!list.length) return '<h4>Points and scores</h4><div style="color:' + COLOR.dim + '">Not read yet: click one of his towns on the island view and the figures are stored.</div>';
+    const first = list[0], last = list[list.length - 1], prev = list[list.length - 2] || null;
+    const delta = (a, b) => (a == null || b == null || a === b ? `<span style="color:${COLOR.dim}">0</span>` : `<span style="color:${b > a ? COLOR.up : COLOR.down}">${b > a ? '+' : ''}${fmt(b - a)}</span>`);
+    return `<h4>Points and scores <span style="font-weight:normal;color:${COLOR.dim}">(read ${ago(last.t)} ago, ${list.length} snapshot${list.length === 1 ? '' : 's'})</span></h4>
+      <table><colgroup><col style="width:28%"><col style="width:18%"><col style="width:27%"><col style="width:27%"></colgroup>
+      <tr><th>Figure</th><th class="r">Now</th><th class="r">Since previous read</th><th class="r">Since first read (${ago(first.t)} ago)</th></tr>
+      ${SCORE_FIELDS.map(([k, label]) => `<tr><td>${label}</td><td class="r">${fmt(last[k])}</td><td class="r">${prev ? delta(prev[k], last[k]) : '-'}</td><td class="r">${list.length > 1 ? delta(first[k], last[k]) : '-'}</td></tr>`).join('')}</table>`;
+}
 function box(rec) {
     const towns = townList(rec);
     const days = donationPerDay(rec).slice(-7).reverse();
@@ -130,6 +141,7 @@ function box(rec) {
           <tr><th>Mine</th><th>Island</th><th class="r">Level</th><th class="r">Workers</th><th class="r">Him</th><th class="r">Me</th><th class="r">Island total</th><th>Share (him / me)</th><th>Seen</th></tr>
           ${dons.map(d => `<tr><td>${mineLink(d)}</td><td>${islandLink(d.islandName || 'island ' + d.islandId, d)}${d.x != null ? ` [${d.x}:${d.y}]` : ''}</td><td class="r">${fmt(d.level)}</td><td class="r">${fmt(d.workers)}</td><td class="r">${fmt(d.amount)}</td><td class="r">${d.total == null ? '?' : fmt(d.own)}</td><td class="r">${d.total == null ? '?' : fmt(d.total)}</td><td>${shareBars(d)}</td><td title="${when(d.seen)}">${ago(d.seen)} ago</td></tr>`).join('')}
           <tr class="tot"><td colspan="4">Total</td><td class="r">${fmt(mineTotal)}</td><td class="r">${fmt(ownTotal)}</td><td class="r">${fmt(dons.reduce((a, d) => a + (d.total || 0), 0))}</td><td colspan="2"></td></tr></table>` : ''}
+        ${scoreTable(rec)}
         <h4>Towns</h4>
         ${towns.length ? `<table><colgroup><col style="width:25%"><col style="width:10%"><col style="width:30%"><col style="width:15%"><col style="width:20%"></colgroup><tr><th>Town</th><th class="r">Level</th><th>Island</th><th>Status</th><th>Seen</th></tr>${towns.map(t => `<tr><td>${esc(t.name)}</td><td class="r">${fmt(t.level)}</td><td>${islandLink(t.islandName || 'island ' + t.islandId, t)}${t.x != null ? ` [${t.x}:${t.y}]` : ''}</td><td>${esc(t.state || 'normal')}</td><td title="${when(t.seen)}">${ago(t.seen)} ago</td></tr>`).join('')}</table>` : '<div>No town seen yet. Visit the island the player lives on.</div>'}
         ${days.length ? `<h4>Donated per day</h4><div>${days.map(d => `${d.day} +${fmt(d.delta)}`).join(', ')}</div>` : ''}
@@ -150,7 +162,8 @@ function overview(recs) {
         const dons = donationList(rec), him = dons.reduce((a, d) => a + (d.amount || 0), 0), me = dons.reduce((a, d) => a + (d.own || 0), 0), all = dons.reduce((a, d) => a + (d.total || 0), 0);
         const towns = townList(rec), seenOwn = dons.filter(d => own.has(d.islandId)).length, last = rec.log.filter(e => !e.baseline).slice(-1)[0];
         const wk = rec.log.filter(e => e.type === 'donation' && !e.baseline && e.from != null && e.t >= week).reduce((a, e) => a + (e.to - e.from), 0);
-        return { rec, towns, levels: towns.reduce((a, t) => a + (t.level || 0), 0), him, me, all, seenOwn, last, wk };
+        const pts = (rec.scores || []).slice(-1)[0]?.score ?? null;
+        return { rec, pts, towns, levels: towns.reduce((a, t) => a + (t.level || 0), 0), him, me, all, seenOwn, last, wk };
     }).sort((x, y) => y.him - x.him);
     const lastText = (e) => (e ? `<span style="color:${COLOR.dim}">${ago(e.t)}</span> ${esc(describe(e))}` : `<span style="color:${COLOR.dim}">no change yet</span>`);
     // one bar per player: his share of everything donated in the mines we saw him in, my share of the same mines, the rest of the island in grey
@@ -159,10 +172,10 @@ function overview(recs) {
     return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>Players on your islands (${recs.length})</h3><div class="content" style="padding:4px 8px;">
       <div>${own.size} island${own.size === 1 ? '' : 's'} of yours, ${mineSlots} mines, ${mines.size} seen. All donations seen: <b>${fmt(allTotal)}</b>, yours: <b style="color:${COLOR.up}">${fmt(myTotal)}</b> (${pctText(pct(myTotal, allTotal))}). Click a player for the details.
         <span class="legend"><span style="background:#7cc47c"></span>me (left number)<span style="background:#8fb8e0"></span>player (right number)<span style="background:#d8cfb4"></span>others</span></div>
-      <table><colgroup><col style="width:17%"><col style="width:6%"><col style="width:7%"><col style="width:7%"><col style="width:12%"><col style="width:22%"><col style="width:10%"><col style="width:19%"></colgroup>
-      <tr><th>Player</th><th class="r">Towns</th><th class="r">Levels</th><th class="r">Mines</th><th class="r">Donated</th><th>Share of the mines he is in</th><th class="r">7 days</th><th>Last change</th></tr>
-      <tr class="tot" style="background:#E3F1D6"><td>Me</td><td class="r">${myTowns}</td><td class="r"></td><td class="r">${mines.size}</td><td class="r">${fmt(myTotal)}</td><td>${dual(0, myTotal, allTotal)}</td><td class="r"></td><td></td></tr>
-      ${rows.map(r => `<tr style="cursor:pointer" data-go-player="${esc(r.rec.name)}" title="Show the details"><td><a class="tntPtGo">${esc(r.rec.name)}</a>${r.rec.allyTag ? ` <span style="color:${COLOR.dim}">[${esc(r.rec.allyTag)}]</span>` : ''}</td><td class="r">${r.towns.length}</td><td class="r">${fmt(r.levels)}</td><td class="r" title="Mines seen on your own islands of ${mineSlots}">${r.seenOwn || Object.keys(r.rec.donations).length}</td><td class="r">${fmt(r.him)}</td><td>${dual(r.him, r.me, r.all)}</td><td class="r" style="color:${r.wk > 0 ? COLOR.up : COLOR.dim}">${r.wk > 0 ? '+' + fmt(r.wk) : '0'}</td><td style="white-space:normal">${lastText(r.last)}</td></tr>`).join('')}
+      <table><colgroup><col style="width:15%"><col style="width:5%"><col style="width:6%"><col style="width:6%"><col style="width:10%"><col style="width:11%"><col style="width:19%"><col style="width:9%"><col style="width:19%"></colgroup>
+      <tr><th>Player</th><th class="r">Towns</th><th class="r">Levels</th><th class="r">Mines</th><th class="r">Donated</th><th class="r">Points</th><th>Share of the mines he is in</th><th class="r">7 days</th><th>Last change</th></tr>
+      <tr class="tot" style="background:#E3F1D6"><td>Me</td><td class="r">${myTowns}</td><td class="r"></td><td class="r">${mines.size}</td><td class="r">${fmt(myTotal)}</td><td class="r"></td><td>${dual(0, myTotal, allTotal)}</td><td class="r"></td><td></td></tr>
+      ${rows.map(r => `<tr style="cursor:pointer" data-go-player="${esc(r.rec.name)}" title="Show the details"><td><a class="tntPtGo">${esc(r.rec.name)}</a>${r.rec.allyTag ? ` <span style="color:${COLOR.dim}">[${esc(r.rec.allyTag)}]</span>` : ''}</td><td class="r">${r.towns.length}</td><td class="r">${fmt(r.levels)}</td><td class="r" title="Mines seen on your own islands of ${mineSlots}">${r.seenOwn || Object.keys(r.rec.donations).length}</td><td class="r">${fmt(r.him)}</td><td class="r">${r.pts == null ? '?' : fmt(r.pts)}</td><td>${dual(r.him, r.me, r.all)}</td><td class="r" style="color:${r.wk > 0 ? COLOR.up : COLOR.dim}">${r.wk > 0 ? '+' + fmt(r.wk) : '0'}</td><td style="white-space:normal">${lastText(r.last)}</td></tr>`).join('')}
       </table></div></div>`;
 }
 export function panelHtml() {
@@ -200,6 +213,10 @@ export const playerTrackerModule = {
     description: 'Follow other players: their towns, levels and mine donations over time',
     init(ctx) {
         ctx.bus.on('ikariam:island.refreshed', () => { try { observeNow(); } catch (e) { tnt.core.debug.warn(`[TNT] playerTracker failed: ${e && e.message}`, 1); } });
+        ctx.bus.on('ikariam:player.details.seen', (e) => {
+            try { const rec = db()[key(e.payload.ownerName)]; if (rec && observeScores(rec, e.payload)) { save(); tnt.core.bus.emit('playerTracker:changed', { events: 1 }, 'playerTracker'); } }
+            catch (err) { tnt.core.debug.warn(`[TNT] playerTracker scores failed: ${err && err.message}`, 1); }
+        });
         document.addEventListener('click', onClick, true);
         if (typeof MutationObserver !== 'undefined') {
             observer = new MutationObserver(() => { if (timer) return; timer = setTimeout(() => { timer = null; try { decorateStars(); } catch (e) { /* ignore */ } }, 100); });

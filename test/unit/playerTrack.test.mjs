@@ -72,3 +72,12 @@ test('alliance and plague changes are logged, avatar id kept', () => {
   observeMine(r, { kind: 'wood', players: [{ name: 'Leech', donated: 1, avatarId: 99 }] }, { id: 1 }, T + D);
   assert.equal(r.avatarId, 99);
 });
+import { observeScores } from '../../src/shared/playerTrack.js';
+test('score snapshots are kept only when a figure changes', () => {
+  const r = newRecord('Leech', T);
+  assert.equal(observeScores(r, { score: 100, builders: 60, research: 20, army: 10, gold: 5 }, T), 1);
+  assert.equal(observeScores(r, { score: 100, builders: 60, research: 20, army: 10, gold: 5 }, T + 1000), 0);
+  assert.equal(observeScores(r, { score: 130, builders: 60, research: 40, army: 10, gold: 5 }, T + D), 1);
+  assert.equal(r.scores.length, 2);
+  assert.match(describe(r.log[r.log.length - 1]), /\+30/);
+});

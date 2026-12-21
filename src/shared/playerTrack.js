@@ -101,6 +101,7 @@ export function describe(e) {
         case 'town-level': return `${e.town}: level ${e.from ?? '?'} to ${e.to ?? '?'}`;
         case 'town-state': return `${e.town}: status ${e.from || 'normal'} to ${e.to || 'normal'}`;
         case 'donation': return e.baseline || e.from == null ? `Donated ${num(e.to)} to the ${e.kind === 'wood' ? 'sawmill' : 'luxury mine'} (first seen)` : `Donated +${num(e.to - e.from)} to the ${e.kind === 'wood' ? 'sawmill' : 'luxury mine'} (total ${num(e.to)})`;
+        case 'score': return e.baseline || e.from == null ? `Points ${num(e.to)} (first seen)` : `Points ${e.to >= e.from ? '+' : ''}${num(e.to - e.from)} (now ${num(e.to)})`;
         case 'ally': return e.from == null ? `Alliance ${e.to}` : `Alliance ${e.from || 'none'} to ${e.to || 'none'}`;
         case 'town-plague': return `${e.town}: plague ${e.to ? 'broke out' : 'is over'}`;
         default: return e.type;
@@ -117,3 +118,20 @@ export function islandPlayers(island, ownCityIds = []) {
     // the viewer's own players can show up with their own name in the mine table; the own flag already removed them
     return [...out.values()];
 }
+
+// The Info box figures of a town (points and the four score lists), read when a town of the player is selected on the island view.
+// d: { score, builders, research, army, gold, allyName }. A snapshot is kept only when a figure changed.
+export const SCORE_MAX = 120;
+export function observeScores(rec, d, now = Date.now()) {
+    if (!rec || !d || ![d.score, d.builders, d.research, d.army, d.gold].some(v => Number.isFinite(v))) return 0;
+    const cur = { t: now, score: d.score ?? null, builders: d.builders ?? null, research: d.research ?? null, army: d.army ?? null, gold: d.gold ?? null };
+    const list = (rec.scores ||= []);
+    const last = list[list.length - 1];
+    if (d.allyName != null) rec.allyName = d.allyName;
+    if (last && ['score', 'builders', 'research', 'army', 'gold'].every(k => last[k] === cur[k])) { last.seen = now; return 0; }
+    list.push(cur);
+    if (list.length > SCORE_MAX) list.splice(0, list.length - SCORE_MAX);
+    push(rec, { t: now, type: 'score', from: last ? last.score : null, to: cur.score, ...(last ? {} : { baseline: true }) });
+    return 1;
+}
+export const SCORE_FIELDS = [['score', 'Points'], ['builders', 'Master builders'], ['research', 'Scientists'], ['army', 'Military'], ['gold', 'Gold stock']];
