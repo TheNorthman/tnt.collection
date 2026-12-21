@@ -106,6 +106,7 @@ tnt.ikariam.install = function () {
         });
         tnt.debug?.probe?.('replies: last 8 (what a click loads)', () => onReply.ring || []);
         tnt.debug?.probe?.('island: Info box of the selected town (html)', () => (typeof document !== 'undefined' ? (document.querySelector('#infocontainer')?.innerHTML || 'not on screen: click a foreign town on the island view first').slice(0, 6000) : null));
+        tnt.debug?.probe?.('mine: players table header (html)', () => (typeof document !== 'undefined' ? [...document.querySelectorAll('tr.avatar')].slice(0, 1).map(r => (r.closest('table').querySelector('tr') || {}).outerHTML) : null));
         tnt.debug?.probe?.('mine: players table row (html)', () => (typeof document !== 'undefined' ? [...document.querySelectorAll('tr.avatar')].filter(r => !/\bown\b/.test(r.className)).slice(0, 2).map(r => r.outerHTML.slice(0, 3000)) : null));
         tnt.debug?.probe?.('production bonuses: header (live, current town)', () => {
             const h = typeof ikariam !== 'undefined' ? ikariam.model?.headerData : null;

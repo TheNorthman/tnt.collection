@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.134
+// @version      3.3.0-dev.135
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2742,6 +2742,7 @@
       });
       tnt.debug?.probe?.("replies: last 8 (what a click loads)", () => onReply.ring || []);
       tnt.debug?.probe?.("island: Info box of the selected town (html)", () => typeof document !== "undefined" ? (document.querySelector("#infocontainer")?.innerHTML || "not on screen: click a foreign town on the island view first").slice(0, 6e3) : null);
+      tnt.debug?.probe?.("mine: players table header (html)", () => typeof document !== "undefined" ? [...document.querySelectorAll("tr.avatar")].slice(0, 1).map((r) => (r.closest("table").querySelector("tr") || {}).outerHTML) : null);
       tnt.debug?.probe?.("mine: players table row (html)", () => typeof document !== "undefined" ? [...document.querySelectorAll("tr.avatar")].filter((r) => !/\bown\b/.test(r.className)).slice(0, 2).map((r) => r.outerHTML.slice(0, 3e3)) : null);
       tnt.debug?.probe?.("production bonuses: header (live, current town)", () => {
         const h = typeof ikariam !== "undefined" ? ikariam.model?.headerData : null;
@@ -4124,28 +4125,38 @@
     const rows = cells.map((td) => ({ td, donated: Number(String(td.firstChild?.textContent ?? td.textContent).replace(/\D/g, "")) || 0, own: /\bown\b/.test(td.parentElement.className) }));
     const shares = donationShares(rows);
     rows.forEach((r, i) => {
-      let num8 = r.td.querySelector(".tntDonationNum");
-      if (!num8 && r.td.firstChild?.nodeType === 3) {
-        num8 = document.createElement("span");
-        num8.className = "tntDonationNum";
-        num8.textContent = r.td.firstChild.textContent.trim();
-        r.td.replaceChild(num8, r.td.firstChild);
-        r.td.insertBefore(document.createTextNode(" "), r.td.querySelector("img"));
+      const tr = r.td.parentElement, tds = [...tr.children].filter((c) => c.tagName === "TD");
+      const act = tds.length >= 5 && tds[tds.length - 1] !== r.td ? tds[tds.length - 1] : null;
+      if (!act) return;
+      const nameTd = (tr.querySelector(".avatarName") || {}).closest ? tr.querySelector(".avatarName").closest("td") : null;
+      const msg = act.querySelector("a");
+      if (msg && nameTd && nameTd !== act) {
+        msg.classList.add("tntMsgMoved");
+        msg.style.cssText += ";display:inline-block;vertical-align:middle;margin-right:5px;";
+        nameTd.insertBefore(msg, nameTd.firstChild);
       }
-      const img = r.td.querySelector("img");
-      const w = Math.max(num8?.offsetWidth || 0, 40) || 60, gap = img ? (img.offsetWidth || 25) + 4 : 0;
-      const key2 = `${r.donated}/${shares[i].toFixed(2)}/${w}/${gap}`;
-      let box2 = r.td.querySelector(".tntDonationShare");
+      const old = r.td.querySelector(".tntDonationShare");
+      if (old) old.remove();
+      const key2 = `${r.donated}/${shares[i].toFixed(2)}`;
+      let box2 = act.querySelector(".tntDonationShare");
       if (box2 && box2.dataset.key === key2) return;
       if (!box2) {
         box2 = document.createElement("div");
         box2.className = "tntDonationShare";
-        r.td.appendChild(box2);
+        act.appendChild(box2);
       }
       box2.dataset.key = key2;
-      box2.style.cssText = `width:${w}px;margin:2px ${gap}px 0 auto;`;
+      box2.style.cssText = "width:88%;margin:2px auto 0;";
       box2.title = `${formatShare(shares[i])} of all donations on this island`;
       box2.innerHTML = bar({ pct: shares[i], label: formatShare(shares[i]), kind: r.own ? "ok" : "info" });
+    });
+    [...new Set(rows.map((r) => r.td.closest("table")).filter(Boolean))].forEach((table) => {
+      const th = [...table.querySelectorAll("th")].find((h) => /action/i.test(h.textContent));
+      if (th && !th.dataset.tntRenamed) {
+        th.dataset.tntRenamed = "1";
+        th.textContent = "Share";
+        th.title = "Share of all donations on this island (TNT)";
+      }
     });
   }
   function watchDonations() {
