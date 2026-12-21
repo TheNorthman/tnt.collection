@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.128
+// @version      3.3.0-dev.129
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5836,9 +5836,20 @@ ${line}
       }
     }
   }
-  function donationGraph(recs) {
-    if (!ikaOn()) return "";
-    const now = Date.now(), from = now - 30 * 864e5;
+  var RANGES = [[7, "7 days"], [14, "14 days"], [30, "30 days"], [90, "90 days"], [0, "All"]];
+  var graphDays = () => {
+    const d = (tnt.data.storage.playerTracker || {}).graphRange;
+    return RANGES.some((r) => r[0] === d) ? d : 30;
+  };
+  var lineColor = (i) => i < GRAPH_COLORS.length ? GRAPH_COLORS[i] : `hsl(${i * 47 % 360},55%,40%)`;
+  var fmtShort = (v) => {
+    const a = Math.abs(v);
+    return a >= 1e9 ? (v / 1e9).toFixed(1) + "G" : a >= 1e6 ? (v / 1e6).toFixed(1) + "M" : a >= 1e3 ? (v / 1e3).toFixed(a >= 1e4 ? 0 : 1) + "k" : String(Math.round(v));
+  };
+  function donationGraph(recs, full = false) {
+    if (!ikaOn()) return full ? '<div style="padding:8px">ika-map does not support this world, so there is no history to draw.</div>' : "";
+    const now = Date.now(), days = full ? graphDays() : 30, from = days ? now - days * 864e5 : 0;
+    const dayText = days ? `last ${days} days` : "all we have";
     const mk2 = graphMetric(), mDef = METRICS.find((m) => m[0] === mk2);
     if (mk2 !== "donations" && !metricBusy) setTimeout(() => {
       ensureMetric(mk2).catch(() => {
@@ -5847,33 +5858,53 @@ ${line}
     const all = recs.filter((r) => !r.self).map((r) => {
       const pts = seriesOf(r, mk2).map(([t, p]) => ({ t, p })).filter((x) => x.t >= from);
       return pts.length >= 2 ? { name: r.name, pts, gain: pts[pts.length - 1].p - pts[0].p, pct: pts[0].p > 0 ? (pts[pts.length - 1].p - pts[0].p) / pts[0].p * 100 : 0 } : null;
-    }).filter(Boolean).sort((a, b) => a.gain - b.gain).slice(0, 8);
-    const metricBar = `<div style="margin:2px 0">${METRICS.map(([k, l]) => `<span class="tntToggle${mk2 === k ? " on" : ""}" data-graph-metric="${k}">${l}</span>`).join("")}</div>`;
-    if (all.length < 2) return mk2 === "donations" ? "" : foldBox("graph", `${mDef[1]}, last 30 days`, "(ika-map)", `${metricBar}<div style="color:${COLOR.dim};padding:4px 2px">${metricBusy === mk2 ? "Loading from ika-map ..." : "No history yet for this. It is fetched once a day for the players you follow."}</div>`);
+    }).filter(Boolean).sort((a, b) => a.gain - b.gain).slice(0, full ? 60 : 8);
+    const chip2 = (attr2, k, label, on) => `<span class="tntToggle${on ? " on" : ""}" ${attr2}="${k}">${label}</span>`;
+    const metricBar = `<div style="margin:2px 0">${METRICS.map(([k, l]) => chip2("data-graph-metric", k, l, mk2 === k)).join("")}</div>`;
+    const rangeBar = full ? `<div style="margin:2px 0"><span style="font-size:10.5px">Period:</span> ${RANGES.map(([d, l]) => chip2("data-graph-range", d, l, days === d)).join("")}</div>` : "";
+    const title = `${mDef[1]}, ${dayText}`;
+    const wrap = (body) => full ? `${metricBar}${rangeBar}${body}` : foldBox("graph", title, `(ika-map ${mDef[1]}, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">open the graph page</a>)`, `${metricBar}${body}`);
+    if (all.length < 2) return mk2 === "donations" && !full ? "" : wrap(`<div style="color:${COLOR.dim};padding:4px 2px">${metricBusy === mk2 ? "Loading from ika-map ..." : "No history yet for this. It is fetched once a day for the players you follow."}</div>`);
     const me = recs.find((r) => r.self);
     const mePts = me && me.ikaMap && seriesOf(me, mk2).map(([t, p]) => ({ t, p })).filter((x) => x.t >= from);
     if (mePts && mePts.length >= 2) all.push({ name: me.name, me: true, pts: mePts, gain: mePts[mePts.length - 1].p - mePts[0].p, pct: mePts[0].p > 0 ? (mePts[mePts.length - 1].p - mePts[0].p) / mePts[0].p * 100 : 0 });
-    const colorOf = (l) => l.me ? "#222" : GRAPH_COLORS[all.indexOf(l)];
+    const colorOf = (l) => l.me ? "#222" : lineColor(all.indexOf(l));
     const lines2 = all.filter((l) => !graphHidden.has(l.name));
     const val2 = (l, x) => graphMode === "pct" ? l.pts[0].p > 0 ? (x.p - l.pts[0].p) / l.pts[0].p * 100 : 0 : x.p - l.pts[0].p;
     const top = (l) => Math.max(1e-9, ...l.pts.map((x) => val2(l, x)));
-    const W = 600, H = 120;
+    const W = 600, H = full ? 300 : 120;
     let svg = `<div style="color:${COLOR.dim};padding:8px">All lines are hidden. Click a name below to show it.</div>`;
     if (lines2.length) {
-      const hi2 = graphMode === "shape" ? 1 : Math.max(1e-9, ...lines2.map(top));
+      const shape = graphMode === "shape";
+      const hi2 = shape ? 1 : Math.max(1e-9, ...lines2.map(top));
+      const lo = shape ? 0 : Math.min(0, ...lines2.flatMap((l) => l.pts.map((x) => val2(l, x))));
       const t0 = Math.min(...lines2.map((l) => l.pts[0].t)), t1 = Math.max(...lines2.map((l) => l.pts[l.pts.length - 1].t));
-      const X = (t) => 4 + (t - t0) / Math.max(1, t1 - t0) * (W - 8), Y = (v) => H - 6 - v / hi2 * (H - 14);
-      svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:120px;display:block;background:#fbf4dc;border:1px solid #d9c98f"><line x1="4" x2="${W - 4}" y1="${H - 6}" y2="${H - 6}" stroke="#bbb"/>${lines2.map((l) => {
-        const m = graphMode === "shape" ? top(l) : 1;
-        return `<polyline fill="none" stroke="${colorOf(l)}" stroke-width="${l.me ? 3 : 2}" ${l.me ? 'stroke-dasharray="6 3" ' : ""}vector-effect="non-scaling-stroke" points="${l.pts.map((x) => `${X(x.t).toFixed(1)},${Y(val2(l, x) / m).toFixed(1)}`).join(" ")}"><title>${esc2(l.name)}</title></polyline>`;
-      }).join("")}</svg>`;
+      const X = (t) => 4 + (t - t0) / Math.max(1, t1 - t0) * (W - 8), Y = (v) => H - 6 - (v - lo) / Math.max(1e-9, hi2 - lo) * (H - 14);
+      const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => lo + (hi2 - lo) * f);
+      const yText = (v) => shape ? `${Math.round(v * 100)}%` : graphMode === "pct" ? `${v.toFixed(v < 10 ? 1 : 0)}%` : fmtShort(v);
+      const grid = full ? ticks.map((v) => `<line x1="4" x2="${W - 4}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#e5d9ab" vector-effect="non-scaling-stroke"/>`).join("") : `<line x1="4" x2="${W - 4}" y1="${H - 6}" y2="${H - 6}" stroke="#bbb"/>`;
+      const poly = lines2.map((l) => {
+        const m = shape ? top(l) : 1;
+        return `<polyline fill="none" stroke="${colorOf(l)}" stroke-width="${l.me ? 3 : 2}" ${l.me ? 'stroke-dasharray="6 3" ' : ""}vector-effect="non-scaling-stroke" points="${l.pts.map((x) => `${X(x.t).toFixed(1)},${Y(val2(l, x) / m).toFixed(1)}`).join(" ")}"><title>${esc2(l.me ? "Me" : l.name)}</title></polyline>`;
+      }).join("");
+      const chart = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${H}px;display:block;background:#fbf4dc;border:1px solid #d9c98f">${grid}${poly}</svg>`;
+      if (full) {
+        const dts = [0, 0.25, 0.5, 0.75, 1].map((f) => new Date(t0 + (t1 - t0) * f)).map((d) => `${d.getUTCDate()}.${d.getUTCMonth() + 1}.`);
+        svg = `<div style="display:flex;gap:4px"><div style="position:relative;width:46px;height:${H}px;font-size:10px;color:${COLOR.dim};flex:none">${ticks.map((v) => `<div style="position:absolute;right:2px;top:${(Y(v) / H * 100).toFixed(1)}%;transform:translateY(-50%)">${yText(v)}</div>`).join("")}</div><div style="flex:1;min-width:0">${chart}<div style="display:flex;justify-content:space-between;font-size:10px;color:${COLOR.dim}">${dts.map((d) => `<span>${d}</span>`).join("")}</div></div></div>`;
+      } else svg = chart;
     }
-    const modeBtn = (k, label) => `<span class="tntToggle${graphMode === k ? " on" : ""}" data-graph-mode="${k}">${label}</span>`;
+    const modeBtn = (k, label) => chip2("data-graph-mode", k, label, graphMode === k);
+    const presets = full ? `<div style="margin:2px 0"><span style="font-size:10.5px">Show:</span> ${chip2("data-graph-sel", "all", "All", false)}${chip2("data-graph-sel", "top5", "Biggest 5", false)}${chip2("data-graph-sel", "small5", "Smallest 5", false)}${chip2("data-graph-sel", "me", "Only me", false)}${chip2("data-graph-sel", "none", "None", false)}</div>` : "";
     const note = { abs: "points gained per player", pct: "growth in % of each player's own score", shape: "each line scaled to its own highest value" }[graphMode];
-    return foldBox("graph", `${mDef[1]}, last 30 days`, `(ika-map ${mDef[1]}, ${note}, smallest first${metricBusy === mk2 ? ", loading more ..." : ""})`, `${metricBar}<div style="margin:2px 0">${modeBtn("abs", "Points")} ${modeBtn("pct", "% growth")} ${modeBtn("shape", "Shape only")}</div>${svg}<div style="font-size:10.5px;margin-top:2px;display:flex;flex-wrap:wrap;gap:1px 10px">${all.map((l) => {
+    const legend = `<div style="font-size:10.5px;margin-top:2px;display:flex;flex-wrap:wrap;gap:1px 10px">${all.map((l) => {
       const off = graphHidden.has(l.name);
-      return `<a class="tntPtGo" data-graph-hide="${esc2(l.name)}" title="Click to ${off ? "show" : "hide"} this line" style="margin-right:10px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;${off ? "opacity:.4;text-decoration:line-through" : ""}"><b style="color:${colorOf(l)}">\u25A0</b> ${l.me ? "Me" : esc2(l.name)} ${l.gain > 0 ? "+" : ""}${fmt2(l.gain)}${l.pct ? ` (${l.pct > 0 ? "+" : ""}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%)` : ""}</a>`;
-    }).join("")}</div>`);
+      return `<a class="tntPtGo" data-graph-hide="${esc2(l.name)}" title="Click to ${off ? "show" : "hide"} this line" style="white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;${off ? "opacity:.4;text-decoration:line-through" : ""}"><b style="color:${colorOf(l)}">\u25A0</b> ${l.me ? "Me" : esc2(l.name)} ${l.gain > 0 ? "+" : ""}${fmt2(l.gain)}${l.pct ? ` (${l.pct > 0 ? "+" : ""}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%)` : ""}</a>`;
+    }).join("")}</div>`;
+    return wrap(`<div style="margin:2px 0"><span style="font-size:10.5px">View:</span> ${modeBtn("abs", "Points")}${modeBtn("pct", "% growth")}${modeBtn("shape", "Shape only")} <span style="font-size:10.5px;color:${COLOR.dim}">${note}, smallest first${metricBusy === mk2 ? ", loading more ..." : ""}</span></div>${presets}${svg}${legend}`);
+  }
+  function graphsView() {
+    const recs = Object.values(db());
+    return `${crumbs("Graphs")}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>Graphs</h3><div class="content" style="padding:4px 8px;">${donationGraph(recs, true)}</div></div>`;
   }
   function dashboard(recs) {
     const own = ownIslandIds(), islands = ownIslandList(recs);
@@ -6501,6 +6532,7 @@ ${line}
     const recs = Object.values(db());
     if (nav.v === "map" && ikaOn()) return `${STYLE}${mapView()}`;
     if (nav.v === "messages") return `${STYLE}${messagesView()}`;
+    if (nav.v === "graphs") return `${STYLE}${graphsView()}`;
     if (nav.v === "battles") return `${STYLE}${battlesView()}`;
     if (nav.v === "battle") return `${STYLE}${battleDetail(nav.key)}`;
     if (nav.v === "island") return `${STYLE}${islandDashboard(recs, nav.id)}`;
@@ -6541,7 +6573,7 @@ ${line}
     const btn = (attrs, label) => `<a class="button" ${attrs} style="cursor:pointer;display:block;box-sizing:border-box;width:100%;margin:3px 0;text-align:center">${label}</a>`;
     return `${nav.v !== "dash" ? btn('data-back-dash="1"', "\u25C0 Dashboard") : ""}
       ${autoStatus()}
-      ${ikaOn() ? btn('data-go-map="1"', "World view") : ""}${btn('data-go-battles="1"', `Battles (${Object.keys(bstore().battles).length})`)}${btn('data-go-messages="1"', `Diplomacy messages (${savedMsgs().length})`)}${btn('data-copy-all="1"', "Copy all as text")}`;
+      ${ikaOn() ? btn('data-go-map="1"', "World view") + btn('data-go-graphs="1"', "Graphs") : ""}${btn('data-go-battles="1"', `Battles (${Object.keys(bstore().battles).length})`)}${btn('data-go-messages="1"', `Diplomacy messages (${savedMsgs().length})`)}${btn('data-copy-all="1"', "Copy all as text")}`;
   }
   function autoStatus() {
     const pt = tnt.data.storage.playerTracker || {}, recs = Object.values(db()), now = Date.now();
@@ -6660,7 +6692,7 @@ ${line}
     }
     const first = typeof document !== "undefined" && document.querySelector(".tntPt");
     const root = first && first.parentElement;
-    const name = { map: "World view", messages: "Diplomacy messages", battles: "Battles", battle: "Battle", island: "Island dashboard" }[nav.v] || nav.v;
+    const name = { map: "World view", graphs: "Graphs", messages: "Diplomacy messages", battles: "Battles", battle: "Battle", island: "Island dashboard" }[nav.v] || nav.v;
     return `TNT ${name}, ${when(now)}
 
 ${root ? domText(root) : "(nothing on screen)"}`;
@@ -7080,7 +7112,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     }
   }
   function onClick(e) {
-    var _a, _b, _c;
+    var _a, _b, _c, _d;
     const t = e.target;
     if (!t || !t.closest) return;
     if (t.closest(".tnt_spy_btn") || t.closest("[data-open-ic]")) {
@@ -7160,6 +7192,32 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const n = gh.getAttribute("data-graph-hide");
       if (graphHidden.has(n)) graphHidden.delete(n);
       else graphHidden.add(n);
+      rerender();
+      return;
+    }
+    if (t.closest("[data-go-graphs]")) {
+      e.preventDefault();
+      nav = { v: "graphs" };
+      if (!rerender()) openDialog();
+      return;
+    }
+    const grg = t.closest("[data-graph-range]");
+    if (grg) {
+      ((_d = tnt.data.storage).playerTracker || (_d.playerTracker = { players: {} })).graphRange = Number(grg.getAttribute("data-graph-range"));
+      save();
+      rerender();
+      return;
+    }
+    const gsel = t.closest("[data-graph-sel]");
+    if (gsel) {
+      const names2 = [...document.querySelectorAll("[data-graph-hide]")].map((x) => x.getAttribute("data-graph-hide"));
+      const meName = (Object.values(db()).find((r) => r.self) || {}).name;
+      const k = gsel.getAttribute("data-graph-sel"), others = names2.filter((n) => n !== meName);
+      graphHidden.clear();
+      const keep = k === "all" ? names2 : k === "none" ? [] : k === "me" ? [meName] : k === "top5" ? [...others.slice(-5), meName] : [...others.slice(0, 5), meName];
+      names2.forEach((n) => {
+        if (!keep.includes(n)) graphHidden.add(n);
+      });
       rerender();
       return;
     }
