@@ -108,7 +108,7 @@ export function parseBattleReply(tuples) {
         const html = t[1][1];
         if (/DetailedReport/i.test(String(t[1][0]))) { const d = parseDetailedRound(html); if (d) out = { view: String(t[1][0]), report: null, list: [], detail: d }; continue; }
         const rep = parseCombatReport(html), list = parseCombatList(html);
-        if (rep || list.length) out = { view: String(t[1][0]), report: rep, list: rep ? [] : list };
+        if (rep || list.length || /CombatList$/i.test(String(t[1][0]))) out = { view: String(t[1][0]), report: rep, list: rep ? [] : list };
     }
     return out;
 }

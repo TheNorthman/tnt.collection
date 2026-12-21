@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.116
+// @version      3.3.0-dev.117
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2449,7 +2449,7 @@
         continue;
       }
       const rep = parseCombatReport(html), list = parseCombatList(html);
-      if (rep || list.length) out = { view: String(t[1][0]), report: rep, list: rep ? [] : list };
+      if (rep || list.length || /CombatList$/i.test(String(t[1][0]))) out = { view: String(t[1][0]), report: rep, list: rep ? [] : list };
     }
     return out;
   }
@@ -3484,15 +3484,19 @@
     q.set("ajax", "1");
     const ctl = new AbortController(), timer2 = setTimeout(() => ctl.abort(), 12e3);
     let text2;
+    let status = 0;
     try {
       const res = await fetch(`/?${q.toString()}`, { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" }, signal: ctl.signal });
+      status = res.status;
       text2 = await res.text();
     } catch (e) {
+      fetchBattle.last = { kind, error: e && e.message };
       return false;
     } finally {
       clearTimeout(timer2);
     }
     keepToken(text2);
+    fetchBattle.last = { kind, status, length: text2.length, head: text2.slice(0, 160) };
     let tuples;
     try {
       tuples = JSON.parse(text2);
@@ -3634,7 +3638,7 @@
     header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: prepareTransport, send: sendTransport },
     fleet: { refresh: refreshFleet, afterSend },
-    battles: { list: () => fetchBattle("list"), report: (id) => fetchBattle("report", id) },
+    battles: { list: () => fetchBattle("list"), report: (id) => fetchBattle("report", id), last: () => fetchBattle.last || null },
     highscore: { search: searchHighscore, last: () => searchHighscore.last || null },
     window: {
       // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
@@ -6404,7 +6408,15 @@ ${line}
       <div style="color:#542C0F;margin:2px 0 3px">Show on the dashboard</div>
       ${chk("islands", "Islands")}${chk("players", "Players")}${chk("bad", "Bad donors")}
       <hr style="border:0;border-top:1px solid #d9c98f;margin:6px 0">
+      ${autoStatus()}
       ${ikaOn() ? btn('data-go-map="1"', "World view") : ""}${btn('data-go-battles="1"', `Battles (${Object.keys(bstore().battles).length})`)}${btn('data-go-messages="1"', `Diplomacy messages (${savedMsgs().length})`)}${btn('data-copy-all="1"', "Copy all as text")}`;
+  }
+  function autoStatus() {
+    const pt = tnt.data.storage.playerTracker || {}, recs = Object.values(db()), now = Date.now();
+    const done = recs.filter((r) => r.hsScanAt && now - r.hsScanAt < IKA_DAY), last = done.sort((a, b) => b.hsScanAt - a.hsScanAt)[0];
+    const next = Math.max(0, Math.round(((pt.hsAutoTry || 0) + HS_GAP - now) / 6e4));
+    const bs = bstore();
+    return `<div style="margin:4px 0;font-size:10.5px;color:#542C0F"><b>Highscore:</b> ${done.length} of ${recs.length} players read in 24 h${last ? `, last ${esc2(last.name)} ${ago(last.hsScanAt)} ago` : ""}${done.length < recs.length ? `, next in about ${next} min` : ", all up to date"}.<br><b>Battles:</b> ${Object.keys(bs.battles).length} stored${bs.autoOkAt ? `, read ${ago(bs.autoOkAt)} ago` : ""}.</div>`;
   }
   var sideInner = () => {
     const w = (tnt.data.storage.playerTracker || {}).world;
@@ -6711,7 +6723,7 @@ ${line}
         } catch (err) {
         }
       }, 75e3);
-      tnt.debug?.probe?.("battles: auto reader", () => ({ stored: Object.keys(bstore().battles).length, withDetail: Object.values(bstore().battles).filter((b) => b.detailSeen).length, lastRun: bstore().autoAt ? `${Math.round((Date.now() - bstore().autoAt) / 6e4)} min ago` : null, log: bstore().autoLog || [] }));
+      tnt.debug?.probe?.("battles: auto reader", () => ({ stored: Object.keys(bstore().battles).length, withDetail: Object.values(bstore().battles).filter((b) => b.detailSeen).length, lastRun: bstore().autoAt ? `${Math.round((Date.now() - bstore().autoAt) / 6e4)} min ago` : null, log: bstore().autoLog || [], lastFetch: tnt.ikariam.do?.battles?.last?.() || null }));
       ctx.bus.on("ikariam:battle.seen", (e) => {
         try {
           const bt = e.payload, st = bstore();

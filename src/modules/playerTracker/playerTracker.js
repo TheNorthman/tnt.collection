@@ -729,7 +729,16 @@ function navInner() {
       <div style="color:#542C0F;margin:2px 0 3px">Show on the dashboard</div>
       ${chk('islands', 'Islands')}${chk('players', 'Players')}${chk('bad', 'Bad donors')}
       <hr style="border:0;border-top:1px solid #d9c98f;margin:6px 0">
+      ${autoStatus()}
       ${ikaOn() ? btn('data-go-map="1"', 'World view') : ''}${btn('data-go-battles="1"', `Battles (${Object.keys(bstore().battles).length})`)}${btn('data-go-messages="1"', `Diplomacy messages (${savedMsgs().length})`)}${btn('data-copy-all="1"', 'Copy all as text')}`;
+}
+// what the automatic readers are doing, so "nothing happens" can be seen at a glance
+function autoStatus() {
+    const pt = tnt.data.storage.playerTracker || {}, recs = Object.values(db()), now = Date.now();
+    const done = recs.filter(r => r.hsScanAt && now - r.hsScanAt < IKA_DAY), last = done.sort((a, b) => b.hsScanAt - a.hsScanAt)[0];
+    const next = Math.max(0, Math.round(((pt.hsAutoTry || 0) + HS_GAP - now) / 60000));
+    const bs = bstore();
+    return `<div style="margin:4px 0;font-size:10.5px;color:#542C0F"><b>Highscore:</b> ${done.length} of ${recs.length} players read in 24 h${last ? `, last ${esc(last.name)} ${ago(last.hsScanAt)} ago` : ''}${done.length < recs.length ? `, next in about ${next} min` : ', all up to date'}.<br><b>Battles:</b> ${Object.keys(bs.battles).length} stored${bs.autoOkAt ? `, read ${ago(bs.autoOkAt)} ago` : ''}.</div>`;
 }
 const sideInner = () => { const w = (tnt.data.storage.playerTracker || {}).world; return `${STYLE}<div class="tntPt" style="font-size:11px;text-align:left;white-space:normal">${sideKind() === 'map' ? (mapSel != null ? mapIsland(mapSel, w, mapOwn(), db()) : mapLegend(w, mapOwn(), db())) : navInner()}</div>`; };
 const sideHtml = () => (sideWanted() ? `<div class="dynamic" id="tntMapSide" data-kind="${sideKind()}"><h3 class="header">${sideKind() === 'map' ? 'World map' : 'Navigation'}</h3><div class="content">${sideInner()}</div><div class="footer"></div></div>` : '');
@@ -923,7 +932,7 @@ export const playerTrackerModule = {
             catch (err) { /* never break the game */ }
         });
         setTimeout(() => { try { if (Date.now() - (bstore().autoOkAt || 0) > BT_DAY) battleAuto('daily').catch(() => { /* ignore */ }); } catch (err) { /* ignore */ } }, 75000);
-        tnt.debug?.probe?.('battles: auto reader', () => ({ stored: Object.keys(bstore().battles).length, withDetail: Object.values(bstore().battles).filter(b => b.detailSeen).length, lastRun: bstore().autoAt ? `${Math.round((Date.now() - bstore().autoAt) / 60000)} min ago` : null, log: bstore().autoLog || [] }));
+        tnt.debug?.probe?.('battles: auto reader', () => ({ stored: Object.keys(bstore().battles).length, withDetail: Object.values(bstore().battles).filter(b => b.detailSeen).length, lastRun: bstore().autoAt ? `${Math.round((Date.now() - bstore().autoAt) / 60000)} min ago` : null, log: bstore().autoLog || [], lastFetch: tnt.ikariam.do?.battles?.last?.() || null }));
         ctx.bus.on('ikariam:battle.seen', (e) => {   // Military window: list rows and report pages are stored as the game shows them
             try {
                 const bt = e.payload, st = bstore();

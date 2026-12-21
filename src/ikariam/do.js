@@ -217,10 +217,12 @@ async function fetchBattle(kind, id) {
     q.set('backgroundView', 'city'); q.set('currentCityId', String(cityId)); q.set('templateView', view); q.set('actionRequest', String(currentToken() ?? '')); q.set('ajax', '1');
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
     let text;
-    try { const res = await fetch(`/?${q.toString()}`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); text = await res.text(); }
-    catch (e) { return false; }
+    let status = 0;
+    try { const res = await fetch(`/?${q.toString()}`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); status = res.status; text = await res.text(); }
+    catch (e) { fetchBattle.last = { kind, error: e && e.message }; return false; }
     finally { clearTimeout(timer); }
     keepToken(text);
+    fetchBattle.last = { kind, status, length: text.length, head: text.slice(0, 160) };   // short term debugging for the report
     let tuples; try { tuples = JSON.parse(text); } catch (e) { return false; }
     const bt = parseBattleReply(tuples);
     if (!bt) return false;
@@ -343,7 +345,7 @@ tnt.ikariam.do = {
     header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: prepareTransport, send: sendTransport },
     fleet: { refresh: refreshFleet, afterSend },
-    battles: { list: () => fetchBattle('list'), report: (id) => fetchBattle('report', id) },
+    battles: { list: () => fetchBattle('list'), report: (id) => fetchBattle('report', id), last: () => fetchBattle.last || null },
     highscore: { search: searchHighscore, last: () => searchHighscore.last || null },
     window: {
         // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
