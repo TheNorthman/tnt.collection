@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.52
+// @version      3.3.0-dev.53
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4974,31 +4974,70 @@ ${line}
   }
   var selected = null;
   var ownIslandIds = () => new Set(Object.values(tnt.data.storage.city || {}).map((c) => c && c.islandId).filter(Boolean));
+  var PALETTE = ["#8fb8e0", "#f2c744", "#c79ee0", "#ea9b6b", "#7fd0cf", "#e0a0b8", "#b5c97a", "#a5a5d8"];
   function overview(recs) {
-    const own = ownIslandIds(), mineSlots = own.size * 2;
-    const mines = /* @__PURE__ */ new Map();
-    recs.forEach((r) => Object.entries(r.donations).forEach(([k, d]) => {
-      if (d.total != null && !mines.has(k)) mines.set(k, d);
-    }));
-    const allTotal = [...mines.values()].reduce((a, d) => a + d.total, 0), myTotal = [...mines.values()].reduce((a, d) => a + (d.own || 0), 0);
+    const city = tnt.data.storage.city || {};
+    const ownIslands = /* @__PURE__ */ new Map();
+    Object.values(city).forEach((c) => {
+      if (c && c.islandId) {
+        const o = ownIslands.get(c.islandId) || { id: c.islandId, towns: [] };
+        o.towns.push(c.name || "");
+        ownIslands.set(c.islandId, o);
+      }
+    });
+    const mineRecord = (islandId, kind) => {
+      for (const r of recs) {
+        const d = r.donations[`${islandId}:${kind}`];
+        if (d) return d;
+      }
+      return null;
+    };
+    const playersOn = (islandId) => recs.filter((r) => Object.values(r.towns).some((t) => t.islandId === islandId));
     const week = Date.now() - 7 * 864e5;
+    let allTotal = 0, myTotal = 0, seenMines = 0;
+    const islandCards = [...ownIslands.values()].map((isl) => {
+      const mines = ["wood", "tradegood"].map((kind) => {
+        const d = mineRecord(isl.id, kind);
+        if (!d) return { kind, d: null };
+        const donors = recs.map((r) => ({ name: r.name, amount: (r.donations[`${isl.id}:${kind}`] || {}).amount || 0 })).filter((x) => x.amount > 0).sort((x, y) => y.amount - x.amount);
+        if (d.total != null) {
+          allTotal += d.total;
+          myTotal += d.own || 0;
+          seenMines++;
+        }
+        return { kind, d, donors };
+      });
+      const meta = mines.find((m) => m.d)?.d;
+      const players = playersOn(isl.id);
+      const mineRow = (m) => {
+        if (!m.d) return `<tr><td colspan="6" style="color:${COLOR.dim}">${m.kind === "wood" ? "Saw Mill" : "Luxury mine"}: not seen yet. Open the mine once.</td></tr>`;
+        const d = m.d, total = d.total;
+        const segs = total != null ? [{ n: d.own || 0, color: "#7cc47c", title: "me" }, ...m.donors.map((x, i) => ({ n: x.amount, color: PALETTE[i % PALETTE.length], title: x.name })), { n: Math.max(0, total - (d.own || 0) - m.donors.reduce((a, x) => a + x.amount, 0)), color: "#d8cfb4", title: "other players" }] : [];
+        const chips = m.donors.slice(0, 4).map((x, i) => `<span style="white-space:nowrap"><span style="display:inline-block;width:9px;height:9px;background:${PALETTE[i % PALETTE.length]};border:1px solid #0005;margin-right:3px"></span>${esc2(x.name)} ${pctText(pct2(x.amount, total))}</span>`).join(" &nbsp; ");
+        return `<tr><td>${mineLink(d)}</td><td class="r">${fmt2(d.level)}</td><td class="r">${total == null ? "?" : fmt2(total)}</td><td class="r" style="color:${COLOR.up}">${total == null ? "?" : fmt2(d.own)}</td><td>${total == null ? '<span title="Open the mine again">open again</span>' : segBar({ segs, label: pctText(pct2(d.own || 0, total)), right: "" })}</td><td style="white-space:normal">${chips || '<span style="color:' + COLOR.dim + '">no donors</span>'}</td></tr>`;
+      };
+      const title = meta ? `${islandLink(meta.islandName || "island " + isl.id, meta)}${meta.x != null ? ` [${meta.x}:${meta.y}]` : ""}` : `island ${isl.id}`;
+      return `<div style="margin-top:8px"><div style="font-weight:bold;color:#542C0F">${title} <span style="font-weight:normal;color:${COLOR.dim}">${isl.towns.length} of your towns (${esc2(isl.towns.join(", "))}), ${players.length} other player${players.length === 1 ? "" : "s"} with towns seen</span></div>
+          <table><colgroup><col style="width:17%"><col style="width:7%"><col style="width:13%"><col style="width:13%"><col style="width:20%"><col style="width:30%"></colgroup>
+          <tr><th>Mine</th><th class="r">Level</th><th class="r">All donated</th><th class="r">Me</th><th>My share</th><th>Biggest donors</th></tr>${mines.map(mineRow).join("")}</table></div>`;
+    }).join("");
     const rows = recs.map((rec) => {
-      const dons = donationList(rec), him = dons.reduce((a, d) => a + (d.amount || 0), 0), me = dons.reduce((a, d) => a + (d.own || 0), 0), all = dons.reduce((a, d) => a + (d.total || 0), 0);
-      const towns = townList(rec), seenOwn = dons.filter((d) => own.has(d.islandId)).length, last = rec.log.filter((e) => !e.baseline).slice(-1)[0];
+      const dons = donationList(rec).filter((d) => ownIslands.has(d.islandId)), him = dons.reduce((a, d) => a + (d.amount || 0), 0);
+      const towns = townList(rec), last = rec.log.filter((e) => !e.baseline).slice(-1)[0];
       const wk = rec.log.filter((e) => e.type === "donation" && !e.baseline && e.from != null && e.t >= week).reduce((a, e) => a + (e.to - e.from), 0);
       const pts = (rec.scores || []).slice(-1)[0]?.score ?? null;
-      return { rec, pts, towns, levels: towns.reduce((a, t) => a + (t.level || 0), 0), him, me, all, seenOwn, last, wk };
+      return { rec, towns, pts, levels: towns.reduce((a, t) => a + (t.level || 0), 0), him, wk, last };
     }).sort((x, y) => y.him - x.him);
+    const topHim = Math.max(1, ...rows.map((r) => r.him));
     const lastText = (e) => e ? `<span style="color:${COLOR.dim}">${ago(e.t)}</span> ${esc2(describe(e))}` : `<span style="color:${COLOR.dim}">no change yet</span>`;
-    const dual = (him, me, all) => all > 0 ? segBar({ segs: [{ n: me, color: "#7cc47c", title: "me" }, { n: him, color: "#8fb8e0", title: "player" }, { n: Math.max(0, all - him - me), color: "#d8cfb4", title: "others" }], label: pctText(pct2(me, all)), right: him > 0 ? pctText(pct2(him, all)) : "" }) : '<span style="color:' + COLOR.dim + '">open the mines again</span>';
-    const myTowns = Object.keys(tnt.data.storage.city || {}).length;
-    return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>Players on your islands (${recs.length})</h3><div class="content" style="padding:4px 8px;">
-      <div>${own.size} island${own.size === 1 ? "" : "s"} of yours, ${mineSlots} mines, ${mines.size} seen. All donations seen: <b>${fmt2(allTotal)}</b>, yours: <b style="color:${COLOR.up}">${fmt2(myTotal)}</b> (${pctText(pct2(myTotal, allTotal))}). Click a player for the details.
-        <span class="legend"><span style="background:#7cc47c"></span>me (left number)<span style="background:#8fb8e0"></span>player (right number)<span style="background:#d8cfb4"></span>others</span></div>
-      <table><colgroup><col style="width:15%"><col style="width:5%"><col style="width:6%"><col style="width:6%"><col style="width:10%"><col style="width:11%"><col style="width:19%"><col style="width:9%"><col style="width:19%"></colgroup>
-      <tr><th>Player</th><th class="r">Towns</th><th class="r">Levels</th><th class="r">Mines</th><th class="r">Donated</th><th class="r">Points</th><th>Share of the mines he is in</th><th class="r">7 days</th><th>Last change</th></tr>
-      <tr class="tot" style="background:#E3F1D6"><td>Me</td><td class="r">${myTowns}</td><td class="r"></td><td class="r">${mines.size}</td><td class="r">${fmt2(myTotal)}</td><td class="r"></td><td>${dual(0, myTotal, allTotal)}</td><td class="r"></td><td></td></tr>
-      ${rows.map((r) => `<tr style="cursor:pointer" data-go-player="${esc2(r.rec.name)}" title="Show the details"><td><a class="tntPtGo">${esc2(r.rec.name)}</a>${r.rec.allyTag ? ` <span style="color:${COLOR.dim}">[${esc2(r.rec.allyTag)}]</span>` : ""}</td><td class="r">${r.towns.length}</td><td class="r">${fmt2(r.levels)}</td><td class="r" title="Mines seen on your own islands of ${mineSlots}">${r.seenOwn || Object.keys(r.rec.donations).length}</td><td class="r">${fmt2(r.him)}</td><td class="r">${r.pts == null ? "?" : fmt2(r.pts)}</td><td>${dual(r.him, r.me, r.all)}</td><td class="r" style="color:${r.wk > 0 ? COLOR.up : COLOR.dim}">${r.wk > 0 ? "+" + fmt2(r.wk) : "0"}</td><td style="white-space:normal">${lastText(r.last)}</td></tr>`).join("")}
+    return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>Your islands (${ownIslands.size})</h3><div class="content" style="padding:4px 8px;">
+      <div>${ownIslands.size * 2} mines on your islands, ${seenMines} seen. All donations seen: <b>${fmt2(allTotal)}</b>, yours <b style="color:${COLOR.up}">${fmt2(myTotal)}</b> (${pctText(pct2(myTotal, allTotal))}).
+        <span class="legend"><span style="background:#7cc47c"></span>me<span style="background:#8fb8e0"></span>other players (by size)<span style="background:#d8cfb4"></span>not seen</span></div>
+      ${islandCards || "<div>No island of yours is known yet.</div>"}
+      <h4 style="margin-top:10px">Players (${recs.length}), click for details</h4>
+      <table style="font-size:11px"><colgroup><col style="width:17%"><col style="width:5%"><col style="width:7%"><col style="width:10%"><col style="width:11%"><col style="width:17%"><col style="width:8%"><col style="width:25%"></colgroup>
+      <tr><th>Player</th><th class="r">Towns</th><th class="r">Levels</th><th class="r">Points</th><th class="r">Donated here</th><th>Share of all donated</th><th class="r">7 days</th><th>Last change</th></tr>
+      ${rows.map((r) => `<tr style="cursor:pointer" data-go-player="${esc2(r.rec.name)}" title="Show the details"><td><a class="tntPtGo">${esc2(r.rec.name)}</a>${r.rec.allyTag ? ` <span style="color:${COLOR.dim}">[${esc2(r.rec.allyTag)}]</span>` : ""}</td><td class="r">${r.towns.length}</td><td class="r">${fmt2(r.levels)}</td><td class="r">${r.pts == null ? "?" : fmt2(r.pts)}</td><td class="r">${fmt2(r.him)}</td><td>${bar({ pct: pct2(r.him, topHim), label: pctText(pct2(r.him, allTotal)), kind: "info" })}</td><td class="r" style="color:${r.wk > 0 ? COLOR.up : COLOR.dim}">${r.wk > 0 ? "+" + fmt2(r.wk) : "0"}</td><td style="white-space:normal">${lastText(r.last)}</td></tr>`).join("")}
       </table></div></div>`;
   }
   function panelHtml() {
