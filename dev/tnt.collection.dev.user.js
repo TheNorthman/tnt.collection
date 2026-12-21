@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.41
+// @version      3.3.0-dev.42
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4677,8 +4677,9 @@ ${line}
       if (!star) {
         star = document.createElement("span");
         star.className = "tntTrackStar";
-        star.style.cssText = "cursor:pointer;margin-right:5px;padding:0 4px;font-size:11px;line-height:16px;display:inline-block;border:1px solid #8B6B3D;border-radius:3px;background:#F8E7B3;white-space:nowrap;";
-        nameEl.parentNode.insertBefore(star, nameEl);
+        star.style.cssText = "cursor:pointer;margin-left:6px;padding:0 4px;vertical-align:middle;font-size:11px;line-height:16px;display:inline-block;border:1px solid #8B6B3D;border-radius:3px;background:#F8E7B3;white-space:nowrap;";
+        const anchor = nameEl.closest("a") || nameEl;
+        anchor.parentNode.insertBefore(star, anchor.nextSibling);
       }
       const on = isTracked(name), want = on ? "\u2605 Tracked" : "\u2606 Track";
       if (star.textContent !== want) {

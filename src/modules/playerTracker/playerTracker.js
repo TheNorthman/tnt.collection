@@ -50,8 +50,9 @@ function decorateStars(root = document) {
         if (!star) {
             star = document.createElement('span');
             star.className = 'tntTrackStar';
-            star.style.cssText = 'cursor:pointer;margin-right:5px;padding:0 4px;font-size:11px;line-height:16px;display:inline-block;border:1px solid #8B6B3D;border-radius:3px;background:#F8E7B3;white-space:nowrap;';
-            nameEl.parentNode.insertBefore(star, nameEl);
+            star.style.cssText = 'cursor:pointer;margin-left:6px;padding:0 4px;vertical-align:middle;font-size:11px;line-height:16px;display:inline-block;border:1px solid #8B6B3D;border-radius:3px;background:#F8E7B3;white-space:nowrap;';
+            const anchor = nameEl.closest('a') || nameEl;   // after the name, the game's flag sits in front of it
+            anchor.parentNode.insertBefore(star, anchor.nextSibling);
         }
         const on = isTracked(name), want = on ? '\u2605 Tracked' : '\u2606 Track';
         if (star.textContent !== want) { star.textContent = want; star.style.color = on ? '#8a5a00' : '#542C0F'; star.style.background = on ? '#F3D27A' : '#F8E7B3'; }
