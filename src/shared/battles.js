@@ -54,3 +54,13 @@ export function mergeDetail(store, d) {
 // records without a town are junk of an older build (a detail page read as a report or as a list row)
 export function cleanup(store) { let n = 0; for (const [k, b] of Object.entries(store.battles)) if (!b.town) { delete store.battles[k]; n++; } return n; }
 export const lootTotal = (b) => (b.loot || []).reduce((n, l) => n + (l.amount || 0), 0);
+// resource totals of the loot: gained when we attacked (or the side is unknown and we won), lost when we were the defender
+export function lootSplit(list, ownTowns = []) {
+    const out = { gained: {}, lost: {} };
+    for (const b of list) {
+        if (!(b.loot || []).length) continue;
+        const side = mySide(b, ownTowns), to = side === 'defender' ? out.lost : out.gained;
+        for (const l of b.loot) to[l.res || '?'] = (to[l.res || '?'] || 0) + l.amount;
+    }
+    return out;
+}

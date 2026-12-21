@@ -3,7 +3,7 @@ import { parseHighscoreHtml } from '../../ikariam/highscoreView.js';
 import { bar, segBar, zoneBar } from '../../shared/tipFormat.js';
 import { donorRating, islandSummary, mineRating, ratingLabel, nextState } from '../../shared/intel.js';
 import { growthMultiUrl, citiesMultiUrl, parseGrowthMulti, parseCitiesMulti, MULTI_MAX, lookupHost, parseSiteLists, DEFAULT_LISTS, LISTS_URL, infoUrl, donateUrl, worldUrl, parseWorld, parseInfo, parseGrowth, trend } from '../../shared/ikaMap.js';
-import { mergeList, mergeReport, mergeDetail, cleanup as cleanBattles, outcomeOf, opponent, lootTotal, sorted as sortedBattles, withPlayer, tally } from '../../shared/battles.js';
+import { mergeList, mergeReport, mergeDetail, cleanup as cleanBattles, outcomeOf, opponent, lootTotal, lootSplit, sorted as sortedBattles, withPlayer, tally } from '../../shared/battles.js';
 import { removeSaved, formatMessages } from '../../shared/savedMessages.js';
 import { hidePremiumBanners } from '../../shared/premiumBanner.js';
 import { newRecord, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, describe, islandPlayers, observeScores, SCORE_FIELDS, observeHighscore } from '../../shared/playerTrack.js';
@@ -631,7 +631,7 @@ function battlesView() {
     const list = battleFilter === 'all' ? all : all.filter(b => outcomeOf(b, own) === battleFilter);
     const chips = ['all', 'won', 'lost', 'draw', 'missing'].map(f => `<input type="button" class="button tntBtFilter" data-bt-filter="${f}" value="${f === 'all' ? 'All' : OUT_STYLE[f][0]}" style="${battleFilter === f ? 'outline:2px solid #b8860b' : ''}" />`).join(' ');
     return `${crumbs('Battles')}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>Battles</h3><div class="content" style="padding:4px 8px;">
-      <div>${tallyText(tally(all, own))}</div><div style="margin:4px 0">${chips}</div>
+      <div>${tallyText(tally(all, own))}</div>${lootLine(all)}<div style="margin:4px 0">${chips}</div>
       ${list.length ? `<div style="max-height:420px;overflow:auto">${battleTable(list)}</div>` : '<div>No battle stored yet. Open the Military window (Combat reports tab) and the list is stored. Open a report to store its details.</div>'}
       <div style="font-size:10.5px;color:${COLOR.dim};margin-top:4px">Stored when the game shows the Combat reports list or a report: no extra requests. The game keeps only a limited number of reports, TNT keeps ours.</div>
     </div></div>`;
@@ -679,8 +679,11 @@ async function battleAuto(why) {
     } catch (e) { log(`error ${e && e.message}`); }
     finally { battleBusy = false; save(); }
 }
-const battleBoxFor = (list, title) => (list.length ? `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>${title}</h3><div class="content" style="padding:4px 8px;"><div>${tallyText(tally(list, ownTownNames()))}</div><div style="max-height:200px;overflow:auto">${battleTable(list.slice(0, 20))}</div></div></div>` : '');
-const dashBattles = () => { const all = sortedBattles(bstore()); return all.length ? `<h4>Latest battles <span style="font-weight:normal;color:${COLOR.dim}">(click a row for the report, <a class="tntPtGo" data-go-battles="1" style="color:#542C0F">all battles</a>)</span></h4><div>${tallyText(tally(all, ownTownNames()))}</div>${battleTable(all.slice(0, 5))}` : ''; };
+const LOOT_ICON = { wood: 'wood', wine: 'wine', marble: 'marble', crystal: 'glass', sulfur: 'sulfur', gold: 'gold' };
+const lootChips = (m) => Object.entries(m).map(([r, n]) => `<span style="white-space:nowrap;margin-right:8px"><img src="/cdn/all/both/resources/icon_${LOOT_ICON[r] || r}.png" alt="" title="${esc(r)}" style="height:16px;vertical-align:middle" onerror="this.remove()"> <b>${fmt(n)}</b> ${esc(r)}</span>`).join('');
+const lootLine = (list) => { const t = lootSplit(list, ownTownNames()), g = Object.keys(t.gained).length, l = Object.keys(t.lost).length; return g || l ? `<div style="margin:3px 0">${g ? `<b style="color:#1d7a1d">Looted:</b> ${lootChips(t.gained)}` : ''}${l ? ` &nbsp; <b style="color:#b52a2a">Lost to them:</b> ${lootChips(t.lost)}` : ''}</div>` : ''; };
+const battleBoxFor = (list, title) => (list.length ? `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>${title}</h3><div class="content" style="padding:4px 8px;"><div>${tallyText(tally(list, ownTownNames()))}</div>${lootLine(list)}<div style="max-height:200px;overflow:auto">${battleTable(list.slice(0, 20))}</div></div></div>` : '');
+const dashBattles = () => { const all = sortedBattles(bstore()); return all.length ? `<h4>Latest battles <span style="font-weight:normal;color:${COLOR.dim}">(click a row for the report, <a class="tntPtGo" data-go-battles="1" style="color:#542C0F">all battles</a>)</span></h4><div>${tallyText(tally(all, ownTownNames()))}</div>${lootLine(all)}${battleTable(all.slice(0, 5))}` : ''; };
 
 export function panelHtml() {
     const recs = Object.values(db());

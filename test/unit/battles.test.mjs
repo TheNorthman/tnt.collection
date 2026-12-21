@@ -83,3 +83,8 @@ test('land battle with two unit groups and loot', () => {
   assert.deepEqual(r.outcome.map(o => [o.group, o.name, o.cells.map(c => c && c.type)]), [[1, 'TheNorthman', ['Hoplite', 'Archer']], [1, 'Enemies', [null, null]], [2, 'TheNorthman', ['Ram']], [2, 'Enemies', ['Ram']]]);
   assert.deepEqual(r.loot.map(l => [l.amount, l.res]), [[59442, 'wood'], [11749, 'wine'], [73267, 'sulfur']]);
 });
+import { lootSplit } from '../../src/shared/battles.js';
+test('loot totals split by gained and lost', () => {
+  const a = { attacker: { town: 'Herning' }, loot: [{ amount: 100, res: 'wood' }, { amount: 5, res: 'wine' }] }, b = { attacker: { town: 'Herning' }, loot: [{ amount: 50, res: 'wood' }] }, c = { defender: { town: 'Herning' }, loot: [{ amount: 7, res: 'wood' }] };
+  assert.deepEqual(lootSplit([a, b, c], ['Herning']), { gained: { wood: 150, wine: 5 }, lost: { wood: 7 } });
+});
