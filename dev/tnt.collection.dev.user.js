@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.131
+// @version      3.3.0-dev.132
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5788,6 +5788,7 @@ ${line}
   };
   var seriesOf = (r, k) => (k === "donations" ? r.ikaMap && r.ikaMap.donate : (((r.ikaMap || {}).series || {})[k] || {}).pts) || [];
   var metricBusy = null;
+  var graphCtl = "";
   async function ensureMetric(k) {
     var _a;
     const pt = tnt.data.storage.playerTracker;
@@ -5847,6 +5848,7 @@ ${line}
     return a >= 1e9 ? (v / 1e9).toFixed(1) + "G" : a >= 1e6 ? (v / 1e6).toFixed(1) + "M" : a >= 1e3 ? (v / 1e3).toFixed(a >= 1e4 ? 0 : 1) + "k" : String(Math.round(v));
   };
   function donationGraph(recs, full = false) {
+    if (full) graphCtl = "";
     if (!ikaOn()) {
       const msg = `<div style="padding:4px 2px;color:${COLOR.dim}">No graph on this world: the histories come from ika-map, and it does not cover ${esc2(typeof location !== "undefined" ? location.hostname.split(".")[0] : "this world")}.</div>`;
       return full ? msg : foldBox("graph", "Graphs", "(not available here)", msg);
@@ -5866,7 +5868,13 @@ ${line}
     const metricBar = `<div style="margin:2px 0">${METRICS.map(([k, l]) => chip2("data-graph-metric", k, l, mk2 === k)).join("")}</div>`;
     const rangeBar = full ? `<div style="margin:2px 0"><span style="font-size:10.5px">Period:</span> ${RANGES.map(([d, l]) => chip2("data-graph-range", d, l, days === d)).join("")}</div>` : "";
     const title = `${mDef[1]}, ${dayText}`;
-    const wrap = (body) => full ? `${metricBar}${rangeBar}${body}` : foldBox("graph", title, `(ika-map ${mDef[1]}, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">open the graph page</a>)`, `${metricBar}${body}`);
+    const wrap = (body, extra = "") => {
+      if (full) {
+        graphCtl = `${metricBar}${rangeBar}${extra}`;
+        return body;
+      }
+      return foldBox("graph", title, `(ika-map ${mDef[1]}, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">open the graph page</a>)`, `${metricBar}${extra}${body}`);
+    };
     if (all.length < 2) return mk2 === "donations" && !full ? "" : wrap(`<div style="color:${COLOR.dim};padding:4px 2px">${metricBusy === mk2 ? "Loading from ika-map ..." : "No history yet for this. It is fetched once a day for the players you follow."}</div>`);
     const me = recs.find((r) => r.self);
     const mePts = me && me.ikaMap && seriesOf(me, mk2).map(([t, p]) => ({ t, p })).filter((x) => x.t >= from);
@@ -5906,7 +5914,7 @@ ${line}
       const off = graphHidden.has(l.name);
       return `<a class="tntPtGo" data-graph-hide="${esc2(l.name)}" title="Click to ${off ? "show" : "hide"} this line" style="white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;${off ? "opacity:.4;text-decoration:line-through" : ""}"><b style="color:${colorOf(l)}">\u25A0</b> ${l.me ? "Me" : esc2(l.name)} ${l.gain > 0 ? "+" : ""}${fmt2(l.gain)}${l.pct ? ` (${l.pct > 0 ? "+" : ""}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%)` : ""}</a>`;
     }).join("")}</div>`;
-    return wrap(`<div style="margin:2px 0"><span style="font-size:10.5px">View:</span> ${modeBtn("abs", "Points")}${modeBtn("pct", "% growth")}${modeBtn("shape", "Shape only")} <span style="font-size:10.5px;color:${COLOR.dim}">${note}, smallest first${metricBusy === mk2 ? ", loading more ..." : ""}</span></div>${presets}${svg}${legend}`);
+    return wrap(`${svg}${legend}`, `<div style="margin:2px 0"><span style="font-size:10.5px">View:</span> ${modeBtn("abs", "Points")}${modeBtn("pct", "% growth")}${modeBtn("shape", "Shape only")} <span style="font-size:10.5px;color:${COLOR.dim}">${note}, smallest first${metricBusy === mk2 ? ", loading more ..." : ""}</span></div>${presets}`);
   }
   function graphsView() {
     const recs = Object.values(db());
@@ -6561,7 +6569,7 @@ ${line}
     });
     return own;
   };
-  var sideKind = () => nav.v === "map" && !!(tnt.data.storage.playerTracker || {}).world ? "map" : "nav";
+  var sideKind = () => nav.v === "map" && !!(tnt.data.storage.playerTracker || {}).world ? "map" : nav.v === "graphs" ? "graphs" : "nav";
   var sideWanted = () => !sideBroken;
   var SEC_KEYS = ["islands", "bad", "battles", "graph", "players"];
   function orderSecs(list) {
@@ -6575,10 +6583,9 @@ ${line}
   }
   var folded = (k) => !!((tnt.data.storage.playerTracker || {}).fold || {})[k];
   var foldBox = (k, title, hint, body) => `<div class="tntFold" data-sec="${k}" style="border:1px solid #d9c98f;margin:6px 0;background:#fffdf5"><div data-fold="${k}" draggable="true" title="Click to ${folded(k) ? "open" : "fold"}, drag to move this frame" style="cursor:pointer;padding:3px 6px;background:#F0E3B8;font-weight:bold;color:#542C0F;user-select:none">${folded(k) ? "\u25B8" : "\u25BE"} ${title}${hint ? ` <span style="font-weight:normal;color:${COLOR.dim}">${hint}</span>` : ""}</div>${folded(k) ? "" : `<div style="padding:2px 6px 6px">${body}</div>`}</div>`;
-  function navInner() {
+  function navButtons() {
     const btn = (attrs, label) => `<a class="button" ${attrs} style="cursor:pointer;display:block;box-sizing:border-box;width:100%;margin:3px 0;text-align:center">${label}</a>`;
     return `${nav.v !== "dash" ? btn('data-back-dash="1"', "\u25C0 Dashboard") : ""}
-      ${autoStatus()}
       ${ikaOn() ? btn('data-go-map="1"', "World view") : ""}${btn('data-go-graphs="1"', "Graphs")}${btn('data-go-battles="1"', `Battles (${Object.keys(bstore().battles).length})`)}${btn('data-go-messages="1"', `Diplomacy messages (${savedMsgs().length})`)}${btn('data-copy-all="1"', "Copy all as text")}`;
   }
   function autoStatus() {
@@ -6593,15 +6600,22 @@ ${line}
       ${row("Battles", Object.keys(bs.battles).length, bs.autoOkAt ? "#4aa84a" : "#b0a888", bs.autoOkAt ? `read ${ago(bs.autoOkAt)} ago` : "not read yet")}
     </div>`;
   }
-  var sideInner = () => {
-    const w = (tnt.data.storage.playerTracker || {}).world;
-    return `${STYLE}<div class="tntPt" style="font-size:11px;text-align:left;white-space:normal">${sideKind() === "map" ? mapSel != null ? mapIsland(mapSel, w, mapOwn(), db()) : mapLegend(w, mapOwn(), db()) : navInner()}</div>`;
-  };
-  var sideHtml = () => sideWanted() ? `<div class="dynamic" id="tntMapSide" data-kind="${sideKind()}"><h3 class="header">${sideKind() === "map" ? "World map" : "Navigation"}</h3><div class="content">${sideInner()}</div><div class="footer"></div></div>` : "";
+  function sideBoxes() {
+    const k = sideKind(), w = (tnt.data.storage.playerTracker || {}).world;
+    const nav1 = { title: "Navigation", html: navButtons() };
+    const status = { title: "Status", html: autoStatus() };
+    if (k === "map") return [{ title: "World map", html: mapSel != null ? mapIsland(mapSel, w, mapOwn(), db()) : mapLegend(w, mapOwn(), db()) }, nav1];
+    if (k === "graphs") return [nav1, { title: "Graph settings", html: graphCtl || '<div style="color:#8a7a5a">Nothing to set here.</div>' }, status];
+    return [nav1, status];
+  }
+  var boxInner = (b) => `${STYLE}<div class="tntPt" style="font-size:11px;text-align:left;white-space:normal">${b.html}</div>`;
+  var sideHtml = () => sideWanted() ? sideBoxes().map((b, n) => `<div class="dynamic" id="${n ? "tntSide" + n : "tntMapSide"}" data-kind="${sideKind()}"><h3 class="header">${b.title}</h3><div class="content">${boxInner(b)}</div><div class="footer"></div></div>`).join("") : "";
   function updateSide() {
-    const box2 = document.getElementById("tntMapSide");
-    const c = box2 && box2.querySelector(".content");
-    if (c) c.innerHTML = sideInner();
+    sideBoxes().forEach((b, n) => {
+      const box2 = document.getElementById(n ? "tntSide" + n : "tntMapSide");
+      const c = box2 && box2.querySelector(".content");
+      if (c) c.innerHTML = boxInner(b);
+    });
   }
   function rerender() {
     const root = document.querySelector("#TNTPlayers .tntPane");

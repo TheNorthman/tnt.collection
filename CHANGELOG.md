@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.96 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: stacked side boxes (dev.132)
+- The left column now stacks game boxes: Navigation (buttons) and Status; on the Graphs page a third box "Graph settings" holds the metric, period, view and show choices, so the page is all chart; the world map keeps its own box above Navigation.
+
 ### Changed: graph on worlds ika-map does not cover (dev.131)
 - A short note instead of nothing, and the Graphs button is always there.
 
