@@ -329,7 +329,7 @@ function donationGraph(recs) {
     }
     const modeBtn = (k, label) => `<input type="button" class="button tntGraphMode" data-graph-mode="${k}" value="${label}" style="${graphMode === k ? 'outline:2px solid #b8860b' : ''}" />`;
     const note = { abs: 'points gained per player', pct: 'growth in % of each player\'s own score', shape: 'each line scaled to its own highest value' }[graphMode];
-    return `<h4>Donations, last 30 days <span style="font-weight:normal;color:${COLOR.dim}">(ika-map Donate score, ${note}, weakest first)</span></h4><div style="margin:2px 0">${modeBtn('abs', 'Points')} ${modeBtn('pct', '% growth')} ${modeBtn('shape', 'Shape only')}</div>${svg}<div style="font-size:11px;margin-top:2px">${all.map(l => { const off = graphHidden.has(l.name); return `<a class="tntPtGo" data-graph-hide="${esc(l.name)}" title="Click to ${off ? 'show' : 'hide'} this line" style="margin-right:10px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;${off ? 'opacity:.4;text-decoration:line-through' : ''}"><b style="color:${colorOf(l)}">\u25A0</b> ${l.me ? 'Me (' + esc(l.name) + ')' : esc(l.name)} ${l.gain > 0 ? '+' : ''}${fmt(l.gain)}${l.pct ? ` (${l.pct > 0 ? '+' : ''}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%)` : ''}</a>`; }).join('')}</div>`;
+    return foldBox('graph', 'Donations, last 30 days', `(ika-map Donate score, ${note}, weakest first)`, `<div style="margin:2px 0">${modeBtn('abs', 'Points')} ${modeBtn('pct', '% growth')} ${modeBtn('shape', 'Shape only')}</div>${svg}<div style="font-size:11px;margin-top:2px">${all.map(l => { const off = graphHidden.has(l.name); return `<a class="tntPtGo" data-graph-hide="${esc(l.name)}" title="Click to ${off ? 'show' : 'hide'} this line" style="margin-right:10px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;${off ? 'opacity:.4;text-decoration:line-through' : ''}"><b style="color:${colorOf(l)}">\u25A0</b> ${l.me ? 'Me (' + esc(l.name) + ')' : esc(l.name)} ${l.gain > 0 ? '+' : ''}${fmt(l.gain)}${l.pct ? ` (${l.pct > 0 ? '+' : ''}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%)` : ''}</a>`; }).join('')}</div>`);
 }
 function dashboard(recs) {
     const own = ownIslandIds(), islands = ownIslandList(recs);
@@ -344,13 +344,11 @@ function dashboard(recs) {
         ${statTile(RES_ICON('wood'), `<span style="color:${COLOR.up}">${fmt(myTotal)}</span>`, 'donated by you', `${pctText(pct(myTotal, allTotal))} of all`)}
         ${statTile(RES_ICON('population'), recs.length, `player${recs.length === 1 ? '' : 's'} followed`, `${weakest.length} rated`)}
       </div>
-      ${showSec('islands') ? `<h4>Islands <span style="font-weight:normal;color:${COLOR.dim}">(click a frame for the island dashboard)</span></h4>
-      <div class="tntIcGrid">${islands.map(i => islandFrame(i, recs)).join('') || '<div>No island of yours is known yet.</div>'}</div>` : ''}
-      ${showSec('bad') && weakest.length ? `<h4>Weakest donors <span style="font-weight:normal;color:${COLOR.dim}">(his donations against the share his workers ask for; 1.0x = fair)</span></h4><div class="tntIcGrid tntIcWide">${weakest.map(x => `<div class="tntIcFrame" data-go-player="${esc(x.r.name)}" style="padding:3px 6px"><div style="display:flex;justify-content:space-between"><b>${esc(x.r.name)}</b>${stateChip(x.r)}</div>${gauge(x.rt, false)}</div>`).join('')}</div>` : ''}
+      ${foldBox('islands', 'Islands', '(click a frame for the island dashboard)', `<div class="tntIcGrid">${islands.map(i => islandFrame(i, recs)).join('') || '<div>No island of yours is known yet.</div>'}</div>`)}
+      ${weakest.length ? foldBox('bad', 'Weakest donors', '(his donations against the share his workers ask for; 1.0x = fair)', `<div class="tntIcGrid tntIcWide">${weakest.map(x => `<div class="tntIcFrame" data-go-player="${esc(x.r.name)}" style="padding:3px 6px"><div style="display:flex;justify-content:space-between"><b>${esc(x.r.name)}</b>${stateChip(x.r)}</div>${gauge(x.rt, false)}</div>`).join('')}</div>`) : ''}
       ${dashBattles()}
-      ${showSec('players') ? donationGraph(recs) : ''}
-      ${showSec('players') ? `<h4>Players <span style="font-weight:normal;color:${COLOR.dim}">(drag to rearrange, click for the details, click the tag to set friend / neutral / enemy)</span></h4>
-      ${sortBar()}<div class="tntIcGrid" id="tntIcPlayers">${orderedPlayers(recs).map(r => playerFrame(r, own)).join('') || '<div>No players yet. Visit your islands and open the mines.</div>'}</div>` : ''}
+      ${donationGraph(recs)}
+      ${foldBox('players', 'Players', '(drag to rearrange, click for the details, click the tag to set friend / neutral / enemy)', `${sortBar()}<div class="tntIcGrid" id="tntIcPlayers">${orderedPlayers(recs).map(r => playerFrame(r, own)).join('') || '<div>No players yet. Visit your islands and open the mines.</div>'}</div>`)}
     </div></div>`;
 }
 
@@ -740,7 +738,7 @@ const LOOT_ICON = { wood: 'wood', wine: 'wine', marble: 'marble', crystal: 'glas
 const lootChips = (m) => Object.entries(m).map(([r, n]) => `<span style="white-space:nowrap;margin-right:8px"><img src="/cdn/all/both/resources/icon_${LOOT_ICON[r] || r}.png" alt="" title="${esc(r)}" style="height:16px;vertical-align:middle" onerror="this.remove()"> <b>${fmt(n)}</b> ${esc(r)}</span>`).join('');
 const lootLine = (list) => { const t = lootSplit(list, ownTownNames()), g = Object.keys(t.gained).length, l = Object.keys(t.lost).length; return g || l ? `<div style="margin:3px 0">${g ? `<b style="color:#1d7a1d">Looted:</b> ${lootChips(t.gained)}` : ''}${l ? ` &nbsp; <b style="color:#b52a2a">Lost to them:</b> ${lootChips(t.lost)}` : ''}</div>` : ''; };
 const battleBoxFor = (list, title) => (list.length ? `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>${title}</h3><div class="content" style="padding:4px 8px;"><div>${tallyText(tally(list, ownTownNames()))}</div>${lootLine(list)}<div style="max-height:200px;overflow:auto">${battleTable(list.slice(0, 20))}</div></div></div>` : '');
-const dashBattles = () => { const all = sortedBattles(bstore()); return all.length ? `<h4>Latest battles <span style="font-weight:normal;color:${COLOR.dim}">(click a row for the report, <a class="tntPtGo" data-go-battles="1" style="color:#542C0F">all battles</a>)</span></h4><div>${tallyText(tally(all, ownTownNames()))}</div>${lootLine(all)}${battleTable(all.slice(0, 5))}` : ''; };
+const dashBattles = () => { const all = sortedBattles(bstore()); return all.length ? foldBox('battles', 'Latest battles', '(click a row for the report, <a class="tntPtGo" data-go-battles="1" style="color:#542C0F">all battles</a>)', `<div>${tallyText(tally(all, ownTownNames()))}</div>${lootLine(all)}${battleTable(all.slice(0, 5))}`) : ''; };
 
 export function panelHtml() {
     const recs = Object.values(db());
@@ -763,15 +761,13 @@ let sideBroken = false;   // set when the game did not make the box: the panel t
 const mapOwn = () => { const own = []; Object.values(tnt.data.storage.city || {}).forEach(c => { const m = c && /(\d+)\s*:\s*(\d+)/.exec(String(c.cityIslandCoords || '')); if (m) own.push({ x: +m[1], y: +m[2], name: c.name || '' }); }); return own; };
 const sideKind = () => (nav.v === 'map' && !!(tnt.data.storage.playerTracker || {}).world ? 'map' : 'nav');
 const sideWanted = () => !sideBroken;
-const showSec = (k) => ((tnt.data.storage.playerTracker || {}).show || {})[k] !== false;
+// a dashboard area in its own frame that folds in and out; the state is remembered (storage playerTracker.fold)
+const folded = (k) => !!((tnt.data.storage.playerTracker || {}).fold || {})[k];
+const foldBox = (k, title, hint, body) => `<div class="tntFold" style="border:1px solid #d9c98f;margin:6px 0;background:#fffdf5"><div data-fold="${k}" title="Click to ${folded(k) ? 'open' : 'fold'}" style="cursor:pointer;padding:3px 6px;background:#F0E3B8;font-weight:bold;color:#542C0F;user-select:none">${folded(k) ? '\u25B8' : '\u25BE'} ${title}${hint ? ` <span style="font-weight:normal;color:${COLOR.dim}">${hint}</span>` : ''}</div>${folded(k) ? '' : `<div style="padding:2px 6px 6px">${body}</div>`}</div>`;
 // the navigation box: which dashboard sections to show, and the other views
 function navInner() {
-    const chk = (k, label) => `<div style="margin:1px 0"><a class="tntPtGo" data-nav-toggle="${k}" style="text-decoration:none;color:#542C0F;font-weight:bold">${showSec(k) ? '\u2611' : '\u2610'} ${label}</a></div>`;
     const btn = (attrs, label) => `<div class="centerButton" style="margin:4px 0;text-align:center"><a class="button" ${attrs} style="cursor:pointer">${label}</a></div>`;
     return `${nav.v !== 'dash' ? btn('data-back-dash="1"', '\u25C0 Dashboard') : ''}
-      <div style="color:#542C0F;margin:2px 0 3px">Show on the dashboard</div>
-      ${chk('islands', 'Islands')}${chk('players', 'Players')}${chk('bad', 'Bad donors')}
-      <hr style="border:0;border-top:1px solid #d9c98f;margin:6px 0">
       ${autoStatus()}
       ${ikaOn() ? btn('data-go-map="1"', 'World view') : ''}${btn('data-go-battles="1"', `Battles (${Object.keys(bstore().battles).length})`)}${btn('data-go-messages="1"', `Diplomacy messages (${savedMsgs().length})`)}${btn('data-copy-all="1"', 'Copy all as text')}`;
 }
@@ -1029,8 +1025,8 @@ function onClick(e) {
     const t = e.target;
     if (!t || !t.closest) return;
     if (t.closest('.tnt_spy_btn') || t.closest('[data-open-ic]')) { e.preventDefault(); nav = { v: 'dash' }; openDialog(); return; }
-    const navTog = t.closest('[data-nav-toggle]');
-    if (navTog) { e.preventDefault(); const root = (tnt.data.storage.playerTracker ||= { players: {} }); const k = navTog.getAttribute('data-nav-toggle'); root.show = { ...(root.show || {}), [k]: !showSec(k) }; save(); if (nav.v !== 'dash') nav = { v: 'dash' }; rerender(); return; }
+    const fd = t.closest('[data-fold]');
+    if (fd && !t.closest('a')) { const root = (tnt.data.storage.playerTracker ||= { players: {} }), k = fd.getAttribute('data-fold'); root.fold = { ...(root.fold || {}), [k]: !folded(k) }; save(); rerender(); return; }
     if (t.closest('[data-go-map]')) { nav = { v: 'map' }; if (!rerender()) openDialog(); return; }
     const mapSvg = t.closest('.tntMapSvg');
     if (mapSvg) {
