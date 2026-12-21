@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.99
+// @version      3.3.0-dev.100
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6210,6 +6210,10 @@ ${line}
         fillHighscore();
       } catch (e) {
       }
+      tnt.debug?.probe?.("ika-map: state", () => {
+        const pt = tnt.data.storage.playerTracker || {}, t = (x) => x ? `${Math.round((Date.now() - x) / 6e4)} min ago` : null;
+        return { host: location.hostname, listRead: t(pt.ikaLists && pt.ikaLists.at), listTried: t(pt.ikaListsTry), supported: ikaOn(), players: Object.keys(db()).length, autoDone: t(pt.ikaAutoAt), autoTried: t(pt.ikaAutoTry), worldLoaded: t(pt.world && pt.world.at), withIkaData: Object.values(db()).filter((r) => r.ikaMap).length };
+      });
       tnt.debug?.probe?.("highscore: menu link", () => {
         const a = hsLink();
         return a ? a.outerHTML.slice(0, 500) : "no link found";
