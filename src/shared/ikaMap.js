@@ -41,7 +41,8 @@ export const donateUrl = (name, ctx) => `${API}/players/growth-multiple?server=$
 // up to 5 names per call (repeat name=): one call for the donation history, one for the towns
 export const MULTI_MAX = 5;
 const names = (list) => list.map(n => `&name=${encodeURIComponent(n)}`).join('');
-export const growthMultiUrl = (list, ctx) => `${API}/players/growth-multiple?server=${ctx.server}&world=${ctx.world}${names(list)}&scoreType=donations`;
+// scoreType: donations (default), score, army_score_main, resources, trade, trader_score_secondary, pillaging, offense, defense (others answer "Invalid score type", checked 2026-12-21)
+export const growthMultiUrl = (list, ctx, type = 'donations') => `${API}/players/growth-multiple?server=${ctx.server}&world=${ctx.world}${names(list)}&scoreType=${type}`;
 export const citiesMultiUrl = (list, ctx) => `${API}/players/cities-multiple?server=${ctx.server}&world=${ctx.world}${names(list)}`;
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);

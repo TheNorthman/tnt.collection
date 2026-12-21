@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.96 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: general graph (dev.128)
+- The donation graph can show other ika-map histories on a 30-day timeline: Donations, Total score, Military, Resources, Trade, Trade ships, Pillaging, Offense, Defense. The picked one is fetched when chosen (5 players per call, once a day per player) and the choice is remembered.
+
 ### Changed: navigation box look (dev.127)
 - Status as two small rows with a green/amber dot (Highscore n / m, Battles), full-width equal buttons.
 

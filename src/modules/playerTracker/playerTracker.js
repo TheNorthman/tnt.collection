@@ -304,17 +304,45 @@ const GRAPH_COLORS = ['#c0392b', '#2e86c1', '#27ae60', '#d68910', '#8e44ad', '#1
 // 'shape' = every line scaled to its own highest value. A click on a name in the legend hides that line (the others then fill the graph).
 let graphMode = 'abs';
 const graphHidden = new Set();
+// what the graph draws: [key, label, ika-map scoreType]. Donations come with the daily update, the others are fetched when picked (once a day per player).
+const METRICS = [['donations', 'Donations', 'donations'], ['score', 'Total score', 'score'], ['army', 'Military', 'army_score_main'], ['resources', 'Resources', 'resources'], ['trade', 'Trade', 'trade'], ['ships', 'Trade ships', 'trader_score_secondary'], ['pillaging', 'Pillaging', 'pillaging'], ['offense', 'Offense', 'offense'], ['defense', 'Defense', 'defense']];
+const graphMetric = () => { const k = (tnt.data.storage.playerTracker || {}).graphMetric; return METRICS.some(m => m[0] === k) ? k : 'donations'; };
+const seriesOf = (r, k) => (k === 'donations' ? (r.ikaMap && r.ikaMap.donate) : (((r.ikaMap || {}).series || {})[k] || {}).pts) || [];
+let metricBusy = null;
+async function ensureMetric(k) {
+    const pt = tnt.data.storage.playerTracker;
+    const m = METRICS.find(x => x[0] === k);
+    if (!pt || !m || k === 'donations' || metricBusy || !ikaOn()) return;
+    const recs = Object.values(db()).filter(r => { const x = ((r.ikaMap || {}).series || {})[k]; return !x || Date.now() - x.at > IKA_DAY; });
+    if (!recs.length || Date.now() - ((pt.metricTry || {})[k] || 0) < 10 * 60 * 1000) return;
+    pt.metricTry = { ...(pt.metricTry || {}), [k]: Date.now() };
+    const ctx = await ikaCtx(); if (ctx.error) return;
+    metricBusy = k; try { rerender(); } catch (e) { /* ignore */ }
+    try {
+        for (let i = 0; i < recs.length; i += MULTI_MAX) {
+            const part = recs.slice(i, i + MULTI_MAX);
+            let hist = {};
+            try { hist = parseGrowthMulti(await ikaGet(growthMultiUrl(part.map(r => r.name), ctx, m[2]))); } catch (e) { pt.ikaAutoErr = `${k}: ${e && e.message}`; break; }
+            for (const r of part) { const h = hist[r.name.toLowerCase()]; r.ikaMap = r.ikaMap || { at: Date.now(), towns: [], donate: [] }; (r.ikaMap.series ||= {})[k] = { at: Date.now(), pts: (h || []).map(x => [x.t, x.p]).slice(-120) }; }
+            save(); try { rerender(); } catch (e) { /* ignore */ }
+            await new Promise(res => setTimeout(res, 1200));
+        }
+    } finally { metricBusy = null; try { rerender(); } catch (e) { /* ignore */ } }
+}
 function donationGraph(recs) {
     if (!ikaOn()) return '';
     const now = Date.now(), from = now - 30 * 86400000;
+    const mk = graphMetric(), mDef = METRICS.find(m => m[0] === mk);
+    if (mk !== 'donations' && !metricBusy) setTimeout(() => { ensureMetric(mk).catch(() => { /* ignore */ }); }, 50);
     const all = recs.filter(r => !r.self).map(r => {
-        const pts = ((r.ikaMap && r.ikaMap.donate) || []).map(([t, p]) => ({ t, p })).filter(x => x.t >= from);
+        const pts = seriesOf(r, mk).map(([t, p]) => ({ t, p })).filter(x => x.t >= from);
         return pts.length >= 2 ? { name: r.name, pts, gain: pts[pts.length - 1].p - pts[0].p, pct: pts[0].p > 0 ? (pts[pts.length - 1].p - pts[0].p) / pts[0].p * 100 : 0 } : null;
     }).filter(Boolean).sort((a, b) => a.gain - b.gain).slice(0, 8);
-    if (all.length < 2) return '';
+    const metricBar = `<div style="margin:2px 0">${METRICS.map(([k, l]) => `<span class="tntToggle${mk === k ? ' on' : ''}" data-graph-metric="${k}">${l}</span>`).join('')}</div>`;
+    if (all.length < 2) return mk === 'donations' ? '' : foldBox('graph', `${mDef[1]}, last 30 days`, '(ika-map)', `${metricBar}<div style="color:${COLOR.dim};padding:4px 2px">${metricBusy === mk ? 'Loading from ika-map ...' : 'No history yet for this. It is fetched once a day for the players you follow.'}</div>`);
     // our own player is always in the graph, last, in black, so the others can be compared with us
     const me = recs.find(r => r.self);
-    const mePts = me && me.ikaMap && (me.ikaMap.donate || []).map(([t, p]) => ({ t, p })).filter(x => x.t >= from);
+    const mePts = me && me.ikaMap && seriesOf(me, mk).map(([t, p]) => ({ t, p })).filter(x => x.t >= from);
     if (mePts && mePts.length >= 2) all.push({ name: me.name, me: true, pts: mePts, gain: mePts[mePts.length - 1].p - mePts[0].p, pct: mePts[0].p > 0 ? (mePts[mePts.length - 1].p - mePts[0].p) / mePts[0].p * 100 : 0 });
     const colorOf = (l) => (l.me ? '#222' : GRAPH_COLORS[all.indexOf(l)]);
     const lines = all.filter(l => !graphHidden.has(l.name));
@@ -330,7 +358,7 @@ function donationGraph(recs) {
     }
     const modeBtn = (k, label) => `<span class="tntToggle${graphMode === k ? ' on' : ''}" data-graph-mode="${k}">${label}</span>`;
     const note = { abs: 'points gained per player', pct: 'growth in % of each player\'s own score', shape: 'each line scaled to its own highest value' }[graphMode];
-    return foldBox('graph', 'Donations, last 30 days', `(ika-map Donate score, ${note}, weakest first)`, `<div style="margin:2px 0">${modeBtn('abs', 'Points')} ${modeBtn('pct', '% growth')} ${modeBtn('shape', 'Shape only')}</div>${svg}<div style="font-size:10.5px;margin-top:2px;display:flex;flex-wrap:wrap;gap:1px 10px">${all.map(l => { const off = graphHidden.has(l.name); return `<a class="tntPtGo" data-graph-hide="${esc(l.name)}" title="Click to ${off ? 'show' : 'hide'} this line" style="margin-right:10px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;${off ? 'opacity:.4;text-decoration:line-through' : ''}"><b style="color:${colorOf(l)}">\u25A0</b> ${l.me ? 'Me' : esc(l.name)} ${l.gain > 0 ? '+' : ''}${fmt(l.gain)}${l.pct ? ` (${l.pct > 0 ? '+' : ''}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%)` : ''}</a>`; }).join('')}</div>`);
+    return foldBox('graph', `${mDef[1]}, last 30 days`, `(ika-map ${mDef[1]}, ${note}, smallest first${metricBusy === mk ? ', loading more ...' : ''})`, `${metricBar}<div style="margin:2px 0">${modeBtn('abs', 'Points')} ${modeBtn('pct', '% growth')} ${modeBtn('shape', 'Shape only')}</div>${svg}<div style="font-size:10.5px;margin-top:2px;display:flex;flex-wrap:wrap;gap:1px 10px">${all.map(l => { const off = graphHidden.has(l.name); return `<a class="tntPtGo" data-graph-hide="${esc(l.name)}" title="Click to ${off ? 'show' : 'hide'} this line" style="margin-right:10px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;${off ? 'opacity:.4;text-decoration:line-through' : ''}"><b style="color:${colorOf(l)}">\u25A0</b> ${l.me ? 'Me' : esc(l.name)} ${l.gain > 0 ? '+' : ''}${fmt(l.gain)}${l.pct ? ` (${l.pct > 0 ? '+' : ''}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%)` : ''}</a>`; }).join('')}</div>`);
 }
 function dashboard(recs) {
     const own = ownIslandIds(), islands = ownIslandList(recs);
@@ -1112,6 +1140,8 @@ function onClick(e) {
     if (mapBtn) { e.preventDefault(); if (!mapBusy) loadWorldMap(); return; }
     const sm = t.closest('[data-sort-mode]');
     if (sm) { (tnt.data.storage.playerTracker ||= { players: {} }).sortMode = sm.getAttribute('data-sort-mode'); save(); rerender(); return; }
+    const gme = t.closest('[data-graph-metric]');
+    if (gme) { (tnt.data.storage.playerTracker ||= { players: {} }).graphMetric = gme.getAttribute('data-graph-metric'); save(); rerender(); return; }
     const gm = t.closest('[data-graph-mode]');
     if (gm) { graphMode = gm.getAttribute('data-graph-mode'); rerender(); return; }
     const gh = t.closest('[data-graph-hide]');
