@@ -499,25 +499,28 @@ export function setNav(n) { nav = n; }
 export function optionsHtml() {
     return `<div class="tntBox"><div class="content" style="padding:6px 8px;">The player tracker, spy and donation data are in the <a class="tntPtGo" data-open-ic="1">Intelligence Center</a> (the eye button next to Refresh in the TNT panel).</div></div>`;
 }
-// The map's side panel lives in the game's own left side boxes (ul#sidebarWidget > li.accordionItem > a.accordionTitle + div.accordionContent > div.dynamic,
-// recorded from the real game 2026-12-21). No sidebar list on the page = the panel stays inside the dialog.
-const sideBoxAnchor = () => document.getElementById('sidebarWidget');
+// The map's side panel (legend, island details) is our own box next to the dialog, on its left, so it never takes room from the map.
+// (The game's left side boxes only exist while the game itself has a sidebar view open, so TNT cannot count on them.)
+const sideBoxAnchor = () => true;
 let sideOpen = true;
 function syncSidebox() {
     const old = document.getElementById('tntMapSidebox');
     const w = (tnt.data.storage.playerTracker || {}).world;
-    const list = nav.v === 'map' && w && document.getElementById('TNTPlayers') ? sideBoxAnchor() : null;
-    if (!list) { if (old) old.remove(); return; }
+    const dlg = document.getElementById('TNTPlayers');
+    if (!(nav.v === 'map' && w && dlg)) { if (old) old.remove(); return; }
     const own = [];
     Object.values(tnt.data.storage.city || {}).forEach(c => { const m = c && /(\d+)\s*:\s*(\d+)/.exec(String(c.cityIslandCoords || '')); if (m) own.push({ x: +m[1], y: +m[2], name: c.name || '' }); });
-    const sig = `${mapSel}:${w.at}:${Object.values(db()).map(r => r.name + (r.state || "")).join()}:${sideOpen}`;
-    if (old && old.parentElement === list && old.getAttribute('data-sig') === sig) return;
+    const r = dlg.getBoundingClientRect();
+    const width = 240, left = Math.max(4, Math.round(r.left - width - 6)), top = Math.max(4, Math.round(r.top));
+    const sig = `${mapSel}:${w.at}:${Object.values(db()).map(r2 => r2.name + (r2.state || '')).join()}:${sideOpen}:${left}:${top}`;
+    if (old && old.getAttribute('data-sig') === sig) return;
     const title = mapSel != null ? 'Island' : 'World map';
-    const body = `<div class="tntPt" style="padding:4px 6px;font-size:11px;text-align:left;white-space:normal">${mapSel != null ? mapIsland(mapSel, w, own, db()) : mapLegend(w, own, db())}</div>`;
-    const box = old || document.createElement('li');
-    box.id = 'tntMapSidebox'; box.className = 'accordionItem'; box.setAttribute('data-sig', sig);
-    box.innerHTML = `${STYLE}<a class="accordionTitle tntSideTitle${sideOpen ? ' active' : ''}">${title}<span class="indicator"></span></a><div class="accordionContent sidebar_tntMap" style="display:${sideOpen ? 'block' : 'none'}"><div class="dynamic">${body}</div></div>`;
-    if (box.parentElement !== list) list.appendChild(box);
+    const body = mapSel != null ? mapIsland(mapSel, w, own, db()) : mapLegend(w, own, db());
+    const box = old || document.createElement('div');
+    box.id = 'tntMapSidebox'; box.setAttribute('data-sig', sig);
+    box.style.cssText = `position:fixed;z-index:${(Number(dlg.style.zIndex) || 65000) + 1};left:${left}px;top:${top}px;width:${width}px;max-height:${Math.max(200, window.innerHeight - top - 12)}px;overflow:auto;`;
+    box.innerHTML = `${STYLE}<div class="tntBox tntPt" style="margin:0"><h3 class="tntSideTitle" style="cursor:pointer">${title}${sideOpen ? '' : ' (closed)'}</h3>${sideOpen ? `<div class="content" style="padding:4px 8px;font-size:11px;text-align:left;white-space:normal">${body}</div>` : ''}</div>`;
+    if (box.parentElement !== document.body) document.body.appendChild(box);
 }
 
 function rerender() {

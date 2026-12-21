@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.84
+// @version      3.3.0-dev.85
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5705,13 +5705,13 @@ ${line}
   function optionsHtml() {
     return `<div class="tntBox"><div class="content" style="padding:6px 8px;">The player tracker, spy and donation data are in the <a class="tntPtGo" data-open-ic="1">Intelligence Center</a> (the eye button next to Refresh in the TNT panel).</div></div>`;
   }
-  var sideBoxAnchor = () => document.getElementById("sidebarWidget");
+  var sideBoxAnchor = () => true;
   var sideOpen = true;
   function syncSidebox() {
     const old = document.getElementById("tntMapSidebox");
     const w = (tnt.data.storage.playerTracker || {}).world;
-    const list = nav.v === "map" && w && document.getElementById("TNTPlayers") ? sideBoxAnchor() : null;
-    if (!list) {
+    const dlg = document.getElementById("TNTPlayers");
+    if (!(nav.v === "map" && w && dlg)) {
       if (old) old.remove();
       return;
     }
@@ -5720,16 +5720,18 @@ ${line}
       const m = c && /(\d+)\s*:\s*(\d+)/.exec(String(c.cityIslandCoords || ""));
       if (m) own.push({ x: +m[1], y: +m[2], name: c.name || "" });
     });
-    const sig = `${mapSel}:${w.at}:${Object.values(db()).map((r) => r.name + (r.state || "")).join()}:${sideOpen}`;
-    if (old && old.parentElement === list && old.getAttribute("data-sig") === sig) return;
+    const r = dlg.getBoundingClientRect();
+    const width = 240, left = Math.max(4, Math.round(r.left - width - 6)), top = Math.max(4, Math.round(r.top));
+    const sig = `${mapSel}:${w.at}:${Object.values(db()).map((r2) => r2.name + (r2.state || "")).join()}:${sideOpen}:${left}:${top}`;
+    if (old && old.getAttribute("data-sig") === sig) return;
     const title = mapSel != null ? "Island" : "World map";
-    const body = `<div class="tntPt" style="padding:4px 6px;font-size:11px;text-align:left;white-space:normal">${mapSel != null ? mapIsland(mapSel, w, own, db()) : mapLegend(w, own, db())}</div>`;
-    const box2 = old || document.createElement("li");
+    const body = mapSel != null ? mapIsland(mapSel, w, own, db()) : mapLegend(w, own, db());
+    const box2 = old || document.createElement("div");
     box2.id = "tntMapSidebox";
-    box2.className = "accordionItem";
     box2.setAttribute("data-sig", sig);
-    box2.innerHTML = `${STYLE}<a class="accordionTitle tntSideTitle${sideOpen ? " active" : ""}">${title}<span class="indicator"></span></a><div class="accordionContent sidebar_tntMap" style="display:${sideOpen ? "block" : "none"}"><div class="dynamic">${body}</div></div>`;
-    if (box2.parentElement !== list) list.appendChild(box2);
+    box2.style.cssText = `position:fixed;z-index:${(Number(dlg.style.zIndex) || 65e3) + 1};left:${left}px;top:${top}px;width:${width}px;max-height:${Math.max(200, window.innerHeight - top - 12)}px;overflow:auto;`;
+    box2.innerHTML = `${STYLE}<div class="tntBox tntPt" style="margin:0"><h3 class="tntSideTitle" style="cursor:pointer">${title}${sideOpen ? "" : " (closed)"}</h3>${sideOpen ? `<div class="content" style="padding:4px 8px;font-size:11px;text-align:left;white-space:normal">${body}</div>` : ""}</div>`;
+    if (box2.parentElement !== document.body) document.body.appendChild(box2);
   }
   function rerender() {
     const root = document.querySelector("#TNTPlayers .tntPane");
