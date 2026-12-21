@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { newRecord, observeIsland, observeMine, donationPerDay, totalDonated, townList, describe, LOG_MAX } from '../../src/shared/playerTrack.js';
+const T = Date.UTC(2026, 11, 20, 12), D = 86400000;
+const isl = (cities, id = 7) => ({ id, name: 'Alpha', x: 3, y: 4, cities });
+const c = (id, level, extra = {}) => ({ id, name: 'T' + id, ownerId: 99, ownerName: 'Leech', level, state: '', ...extra });
+test('first island sighting is a baseline, finds ownerId by name', () => {
+  const r = newRecord('leech', T);
+  assert.equal(observeIsland(r, isl([c(1, 10), c(2, 5, { ownerId: 5, ownerName: 'Other' })]), T), 1);
+  assert.equal(r.ownerId, 99); assert.equal(r.log[0].baseline, true); assert.equal(townList(r).length, 1);
+});
+test('only changes are logged', () => {
+  const r = newRecord('Leech', T);
+  observeIsland(r, isl([c(1, 10)]), T);
+  assert.equal(observeIsland(r, isl([c(1, 10)]), T + D), 0);
+  assert.equal(observeIsland(r, isl([c(1, 11), c(3, 4)]), T + 2 * D), 2);
+  assert.deepEqual(r.log.slice(1).map(e => e.type), ['town-level', 'town-new']);
+  assert.equal(r.log[2].baseline, undefined);
+});
+test('state change and lost town', () => {
+  const r = newRecord('Leech', T);
+  observeIsland(r, isl([c(1, 10), c(2, 3)]), T);
+  observeIsland(r, isl([c(1, 10, { state: 'vacation' })]), T + D);
+  assert.deepEqual(r.log.slice(2).map(e => e.type), ['town-state', 'town-lost']);
+  assert.equal(townList(r).length, 1);
+});
+test('a town on another island is not lost when a different island is seen', () => {
+  const r = newRecord('Leech', T);
+  observeIsland(r, isl([c(1, 10)], 7), T);
+  observeIsland(r, isl([c(9, 4)], 8), T + D);
+  assert.equal(townList(r).length, 2);
+});
+test('mine donations: baseline, then deltas, per day', () => {
+  const r = newRecord('Leech', T);
+  const mine = (d) => ({ kind: 'wood', level: 20, players: [{ name: 'Me', donated: 5 }, { name: 'Leech', donated: d, workers: 30 }, { name: 'Leech', donated: NaN }] });
+  assert.equal(observeMine(r, mine(1000), { id: 7, name: 'Alpha' }, T), 1);
+  assert.equal(observeMine(r, mine(1000), { id: 7, name: 'Alpha' }, T + 1000), 0);
+  observeMine(r, mine(1500), { id: 7, name: 'Alpha' }, T + D);
+  observeMine(r, mine(1800), { id: 7, name: 'Alpha' }, T + D + 1000);
+  assert.deepEqual(donationPerDay(r), [{ day: '2026-12-21', delta: 800 }]);
+  assert.equal(totalDonated(r), 1800);
+  assert.match(describe(r.log[1]), /\+500/);
+});
+test('log is capped', () => {
+  const r = newRecord('Leech', T);
+  for (let i = 0; i < LOG_MAX + 20; i++) observeMine(r, { kind: 'wood', players: [{ name: 'Leech', donated: i }] }, { id: 1 }, T + i);
+  assert.equal(r.log.length, LOG_MAX);
+});

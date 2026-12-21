@@ -34,6 +34,7 @@ import './modules/viewTweaks/viewTweaks.js';
 import './modules/advisorAlerts/advisorAlerts.js';
 import './modules/diplomacyInbox/diplomacyInbox.js';
 import './modules/islandInfo/islandInfo.js';
+import './modules/playerTracker/playerTracker.js';
 import './modules/layoutKeeper/layoutKeeper.js';
 import './modules/resourceOverview/dataCollector.js';
 import './modules/resourceOverview/utils.js';

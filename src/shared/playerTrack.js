@@ -1,0 +1,92 @@
+// playerTrack.js: history of a tracked player, pure helpers (the DOM and bus part lives in modules/playerTracker).
+// Only values the game already shows everybody are kept: the player's towns on the islands we see (name, level, state) and the
+// donations in the island mine dialog. A snapshot is stored only when a value differs from the last one, so the log is a list of changes.
+//   record: { name, ownerId, since, towns: { [cityId]: {name, level, state, islandId, islandName, x, y, seen} },
+//             donations: { 'islandId:kind': {amount, workers, level, islandId, islandName, kind, seen} }, log: [event] }
+//   event:  { t, type: 'town-new'|'town-lost'|'town-level'|'town-state'|'donation', ... , baseline?: true }
+export const LOG_MAX = 600;
+
+const same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+
+export function newRecord(name, now = Date.now(), ownerId = null) {
+    return { name: String(name), ownerId, since: now, towns: {}, donations: {}, log: [] };
+}
+
+function push(rec, ev) { rec.log.push(ev); if (rec.log.length > LOG_MAX) rec.log.splice(0, rec.log.length - LOG_MAX); }
+
+// island: { id, name, x, y, cities: [{id, name, ownerId, ownerName, level, state}] } (normalizeIsland shape); sees the island's town list.
+// Returns the number of events logged.
+export function observeIsland(rec, island, now = Date.now()) {
+    if (!rec || !island || !Array.isArray(island.cities)) return 0;
+    const mine = island.cities.filter(c => (rec.ownerId != null && c.ownerId === rec.ownerId) || (rec.ownerId == null && same(c.ownerName, rec.name)));
+    if (rec.ownerId == null && mine.length && mine[0].ownerId != null) rec.ownerId = mine[0].ownerId;
+    const baseline = !Object.keys(rec.towns).length && !rec.log.length;
+    let n = 0;
+    const b = (ev) => (baseline ? { ...ev, baseline: true } : ev);
+    const seen = new Set();
+    for (const c of mine) {
+        seen.add(String(c.id));
+        const old = rec.towns[c.id];
+        const cur = { name: c.name, level: c.level, state: c.state || '', islandId: island.id, islandName: island.name || '', x: island.x ?? null, y: island.y ?? null, seen: now };
+        if (!old) { push(rec, b({ t: now, type: 'town-new', cityId: c.id, town: c.name, level: c.level, islandId: island.id, islandName: cur.islandName })); n++; }
+        else {
+            if (old.level !== cur.level) { push(rec, { t: now, type: 'town-level', cityId: c.id, town: c.name, from: old.level, to: cur.level }); n++; }
+            if ((old.state || '') !== cur.state) { push(rec, { t: now, type: 'town-state', cityId: c.id, town: c.name, from: old.state || '', to: cur.state }); n++; }
+        }
+        rec.towns[c.id] = cur;
+    }
+    // a town we knew on this island that is not in the list any more was abandoned, conquered or the player moved
+    for (const [id, t] of Object.entries(rec.towns)) {
+        if (t.islandId === island.id && !seen.has(id) && !t.lost) {
+            push(rec, { t: now, type: 'town-lost', cityId: Number(id), town: t.name, level: t.level, islandId: island.id });
+            delete rec.towns[id]; n++;
+        }
+    }
+    return n;
+}
+
+// mine: { kind: 'wood'|'tradegood', level, players: [{name, town, level, workers, donated}] } seen on island {id, name}
+// A player's extra towns have no donation cell, so only a row with a number counts.
+export function observeMine(rec, mine, island, now = Date.now()) {
+    if (!rec || !mine || !Array.isArray(mine.players)) return 0;
+    const rows = mine.players.filter(p => same(p.name, rec.name) && Number.isFinite(p.donated));
+    if (!rows.length) return 0;
+    const row = rows[0];
+    const key = `${island?.id ?? 0}:${mine.kind}`;
+    const old = rec.donations[key];
+    const cur = { amount: row.donated, workers: row.workers ?? null, level: mine.level ?? null, islandId: island?.id ?? null, islandName: island?.name || '', kind: mine.kind, seen: now };
+    let n = 0;
+    if (!old || old.amount !== cur.amount) {
+        push(rec, { t: now, type: 'donation', kind: mine.kind, islandId: cur.islandId, islandName: cur.islandName, from: old ? old.amount : null, to: cur.amount, ...(old ? {} : { baseline: true }) });
+        n++;
+    }
+    rec.donations[key] = cur;
+    return n;
+}
+
+// donation change per day: [{day: 'YYYY-MM-DD', delta}] over all mines, from the logged changes (the first sighting is a baseline, not a gift)
+export function donationPerDay(rec) {
+    const days = new Map();
+    for (const e of rec.log) {
+        if (e.type !== 'donation' || e.baseline || e.from == null) continue;
+        const day = new Date(e.t).toISOString().slice(0, 10);
+        days.set(day, (days.get(day) || 0) + (e.to - e.from));
+    }
+    return [...days].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([day, delta]) => ({ day, delta }));
+}
+
+export function totalDonated(rec) { return Object.values(rec.donations).reduce((a, d) => a + (d.amount || 0), 0); }
+export function townList(rec) { return Object.entries(rec.towns).map(([id, t]) => ({ id: Number(id), ...t })).sort((a, b) => (b.level || 0) - (a.level || 0)); }
+
+// one readable line for a log event
+export function describe(e) {
+    const num = (v) => (v == null ? '?' : Number(v).toLocaleString('en-US'));
+    switch (e.type) {
+        case 'town-new': return `${e.baseline ? 'Known town' : 'New town'} ${e.town} (level ${e.level ?? '?'}) on ${e.islandName || 'island ' + e.islandId}`;
+        case 'town-lost': return `Town ${e.town} (level ${e.level ?? '?'}) is gone from ${'island ' + e.islandId}`;
+        case 'town-level': return `${e.town}: level ${e.from ?? '?'} to ${e.to ?? '?'}`;
+        case 'town-state': return `${e.town}: status ${e.from || 'normal'} to ${e.to || 'normal'}`;
+        case 'donation': return e.baseline || e.from == null ? `Donated ${num(e.to)} to the ${e.kind === 'wood' ? 'sawmill' : 'luxury mine'} (first seen)` : `Donated +${num(e.to - e.from)} to the ${e.kind === 'wood' ? 'sawmill' : 'luxury mine'} (total ${num(e.to)})`;
+        default: return e.type;
+    }
+}
