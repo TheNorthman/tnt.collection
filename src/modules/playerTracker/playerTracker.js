@@ -226,9 +226,12 @@ export function asText(rec) {
 
 // the dialog opened by the Spy button next to the refresh button of the overview panel
 export function openDialog() {
-    const html = `<div id="mainview"><div id="tntOptionsView"><div class="buildingDescription"><h1>Tracked players</h1></div>
+    const html = `<div id="mainview"><div id="tntOptionsView"><div class="buildingDescription"><h1>Tracked players</h1></div><div class="tntCornerIcon tntSpyCorner"></div>
         <div class="tntPane" style="margin:6px 15px 6px 3px;">${panelHtml()}</div></div></div>`;
-    if (tnt.ikariam.do.window.show('TNTPlayers', html)) { try { hidePremiumBanners(document); } catch (e) { /* ignore */ } tnt.ikariam.do.window.refit(); return true; }
+    if (tnt.ikariam.do.window.show('TNTPlayers', html)) {
+        try { hidePremiumBanners(document); } catch (e) { /* ignore */ }
+        // the game paints its blank corner square above anything inside the content: the badge moves up to the window box (like the options badge)
+        try { const badge = document.querySelector('#tntOptionsView .tntSpyCorner'), box = document.getElementById('TNTPlayers'); if (badge && box) box.appendChild(badge); } catch (e) { /* ignore */ } tnt.ikariam.do.window.refit(); return true; }
     return false;
 }
 

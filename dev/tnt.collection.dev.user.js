@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.55
+// @version      3.3.0-dev.56
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5102,11 +5102,16 @@ ${line}
     return lines.join("\n");
   }
   function openDialog() {
-    const html = `<div id="mainview"><div id="tntOptionsView"><div class="buildingDescription"><h1>Tracked players</h1></div>
+    const html = `<div id="mainview"><div id="tntOptionsView"><div class="buildingDescription"><h1>Tracked players</h1></div><div class="tntCornerIcon tntSpyCorner"></div>
         <div class="tntPane" style="margin:6px 15px 6px 3px;">${panelHtml()}</div></div></div>`;
     if (tnt.ikariam.do.window.show("TNTPlayers", html)) {
       try {
         hidePremiumBanners(document);
+      } catch (e) {
+      }
+      try {
+        const badge = document.querySelector("#tntOptionsView .tntSpyCorner"), box2 = document.getElementById("TNTPlayers");
+        if (badge && box2) box2.appendChild(badge);
       } catch (e) {
       }
       tnt.ikariam.do.window.refit();
@@ -11236,10 +11241,18 @@ body[data-tnt] #tnt_info_resources td.tnt_config_footer, body[data-tnt] #tnt_inf
 body[data-tnt] #tnt_info_resources.tnt_jumponly .tnt_view_buttons { display: none !important; }
 #tntOptionsView select.tntSelect { margin-left: 6px; font-size: 11px; }
 
-/* Spy button: opens the tracked players dialog (a small hooded eye, drawn inline) */
+/* Spy button: opens the tracked players dialog (the game's own spy picture, from .spy_stats of the Hideout) */
 body[data-tnt] .tnt_right_buttons .tnt_spy_btn:before {
-    content: ""; position: absolute; top: 2px; left: 2px; right: 2px; bottom: 2px;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M1 12 C5 5 19 5 23 12 C19 19 5 19 1 12Z' fill='%23fff8dc' stroke='%23333' stroke-width='1.6'/%3E%3Ccircle cx='12' cy='12' r='4.2' fill='%23542c0f'/%3E%3Ccircle cx='12' cy='12' r='1.6' fill='%23000'/%3E%3C/svg%3E") center / contain no-repeat;
+    content: ""; position: absolute; top: 1px; left: 1px; right: 1px; bottom: 1px;
+    background: url(/cdn/all/both/characters/spy_espionage.png) center top / contain no-repeat;
+}
+/* Corner badge of the tracked players window: the spy picture on the game's empty corner square (same placement as the options badge) */
+#TNTPlayers { position: relative; }
+#TNTPlayers_c::after { display: none !important; }
+#TNTPlayers > .tntCornerIcon, #tntOptionsView .tntSpyCorner {
+    position: absolute; left: 10px; top: -16px; width: 50px; height: 50px; box-sizing: border-box; z-index: 100; pointer-events: none;
+    background: url(/cdn/all/both/characters/spy_espionage.png) center 2px / auto 44px no-repeat, linear-gradient(#FBEEC2, #E9CF8A);
+    border: 2px solid #C9A35A; box-shadow: 1px 1px 2px rgba(0,0,0,.35);
 }
 /* TNT dev report bar (dev builds only) */
 body[data-tnt] .tnt_debug_bar {
