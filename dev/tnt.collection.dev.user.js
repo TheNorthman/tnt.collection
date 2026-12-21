@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.29
+// @version      3.3.0-dev.30
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2377,7 +2377,7 @@
   var state_view_from_body = () => typeof document !== "undefined" && document.body && document.body.id || null;
   tnt.ikariam = tnt.ikariam || {};
   tnt.ikariam.observer = createObserver({ bus: tnt.core.bus });
-  function readMineDialog(doc, search, observer2, background) {
+  function readMineDialog(doc, search, observer3, background) {
     const kind = (/[?&]dialog=(resource|tradegood)\b/.exec(search || "") || [])[1];
     if (!kind || !doc) return false;
     if (!doc.querySelector(".building_level") || !doc.querySelector("table.breakdown_table")) return false;
@@ -2412,7 +2412,7 @@
       })() } },
       donationTableContainer: doc.querySelector("tr.avatar")?.closest("table")?.outerHTML || ""
     };
-    return observer2.observeMineScreen(kind, html, template2, background);
+    return observer3.observeMineScreen(kind, html, template2, background);
   }
   tnt.ikariam.install = function() {
     const log = (m, l = 2) => tnt.core.debug?.log?.(m, l);
@@ -2496,36 +2496,36 @@
     }
     return o;
   };
-  function createGetters(observer2, live = {}) {
-    const cur = () => observer2.snapshot().cityId;
+  function createGetters(observer3, live = {}) {
+    const cur = () => observer3.snapshot().cityId;
     const resolve = (id) => id === void 0 || id === null ? cur() : Number(id);
     const stale = (id, snap) => id !== snap.cityId;
     const withMeta = (id, domain, value) => {
-      const snap = observer2.snapshot();
-      const city = observer2.cityData(id);
+      const snap = observer3.snapshot();
+      const city = observer3.cityData(id);
       if (!city || !city[domain]) return null;
       return freeze({ ...JSON.parse(JSON.stringify(value(city, snap))), observedAt: city.observedAt[domain] ?? null, stale: stale(id, snap) });
     };
     return {
-      is: { ready: () => observer2.isReady() },
+      is: { ready: () => observer3.isReady() },
       get: {
         view: { current: () => {
-          const v = observer2.snapshot().view;
+          const v = observer3.snapshot().view;
           return v === null ? null : freeze({ view: v });
         } },
         player: {
           finances: () => {
-            const p = observer2.snapshot().player;
-            return p ? freeze({ ...p, observedAt: observer2.snapshot().observedAt.player }) : null;
+            const p = observer3.snapshot().player;
+            return p ? freeze({ ...p, observedAt: observer3.snapshot().observedAt.player }) : null;
           }
         },
         city: {
           current: () => {
             const id = cur();
-            return id === null ? null : freeze({ id, own: observer2.cityData(id) !== null });
+            return id === null ? null : freeze({ id, own: observer3.cityData(id) !== null });
           },
           list: () => {
-            const c = observer2.snapshot().cities;
+            const c = observer3.snapshot().cities;
             return c ? freeze(c.map((x) => ({ id: x.id, name: x.name, coords: x.coords, tradegood: x.tradegood, own: x.relationship === "ownCity" }))) : null;
           },
           // Own city ids in the order the game shows them (Options > Town Order). The model is re-sorted by the game
@@ -2539,7 +2539,7 @@
               }
             } catch (e) {
             }
-            const c = observer2.snapshot().cities;
+            const c = observer3.snapshot().cities;
             return c ? c.filter((x) => x.relationship === "ownCity").map((x) => String(x.id)) : null;
           },
           townHall: (id) => {
@@ -2589,15 +2589,15 @@
           }
         },
         island: { current: () => {
-          const sn = observer2.snapshot();
+          const sn = observer3.snapshot();
           return sn.island ? freeze({ ...JSON.parse(JSON.stringify(sn.island)), observedAt: sn.observedAt.island }) : null;
         } },
         military: { city: (id) => {
           id = resolve(id);
           return withMeta(id, "military", (c) => c.military);
         }, transporters: () => {
-          const t = observer2.snapshot().transporters;
-          return t ? freeze({ free: t.free, max: t.max, freeFreighters: t.freeFreighters, maxFreighters: t.maxFreighters, observedAt: observer2.snapshot().observedAt.transporters }) : null;
+          const t = observer3.snapshot().transporters;
+          return t ? freeze({ free: t.free, max: t.max, freeFreighters: t.freeFreighters, maxFreighters: t.maxFreighters, observedAt: observer3.snapshot().observedAt.transporters }) : null;
         } }
       }
     };
@@ -3568,6 +3568,120 @@
     return { building: b, research: r, ok: missing ? false : unknown ? null : true };
   }
 
+  // src/shared/tipFormat.js
+  var TIP_COLORS = { ink: "#000", mute: "#6b5d3c", line: "#b9a36a", red: "#b3261e", green: "#2f7d32", amber: "#a86a00", blue: "#1f5f99" };
+  var C = TIP_COLORS;
+  var KIND_COLOR = { good: C.green, bad: C.red, est: C.amber, info: C.blue, gold: "#7a4e00" };
+  var chipStyle = (kind) => {
+    const col = KIND_COLOR[kind];
+    if (kind === "gold") return "display:inline-block;margin:0 4px 3px 0;padding:0 6px;border:1px solid #c9971c;border-radius:10px;background:linear-gradient(#fff1b8,#f2c744);box-shadow:0 0 3px rgba(201,151,28,.8);white-space:nowrap;line-height:1.5;";
+    const bg = kind === "bad" ? "rgba(179,38,30,.10)" : kind === "good" ? "rgba(47,125,50,.10)" : kind === "info" ? "rgba(31,95,153,.10)" : "rgba(255,255,255,.35)";
+    return `display:inline-block;margin:0 4px 3px 0;padding:0 6px;border:1px ${kind === "est" ? "dashed" : "solid"} ${col || C.line};border-radius:10px;background:${bg};white-space:nowrap;line-height:1.5;`;
+  };
+  function chip({ label, value, unit, kind } = {}) {
+    const lab = label ? `<span style="font-size:10px;color:${C.mute};">${label}</span> ` : "";
+    const val2 = `<b style="color:${KIND_COLOR[kind] || C.ink} !important;font-size:12px;">${value}</b>`;
+    const un = unit ? ` <span style="font-size:10px;color:${C.mute};">${unit}</span>` : "";
+    return `<span style="${chipStyle(kind)}">${lab}${val2}${un}</span>`;
+  }
+  function bar({ pct: pct2, label = "", right = "", kind = "ok", thin = false, glow = false }) {
+    const fill = { ok: "#7cc47c", warn: "#f2c744", bad: "#ea6b62", info: "#8fb8e0" }[kind] || "#7cc47c";
+    const p = Math.max(0, Math.min(100, Number.isFinite(pct2) ? pct2 : 0));
+    const text2 = thin ? "" : `<span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 5px;font-size:10.5px;font-weight:bold;line-height:${thin ? 7 : 14}px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">${label}</span><span style="float:right;">${right}</span></span>`;
+    return `<div style="position:relative;height:${thin ? 7 : 15}px;border:1px solid ${glow ? "#2e8b2e" : "rgba(0,0,0,.35)"};border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;${glow ? "box-shadow:0 0 0 1px #2e8b2e,0 0 6px 2px rgba(60,200,60,.75);" : ""}"><span style="position:absolute;left:0;top:0;bottom:0;width:${p}%;background:${fill};"></span>${text2}</div>`;
+  }
+  function zoneBar({ pct: pct2, zones, label = "", right = "" }) {
+    const p = Math.max(0, Math.min(100, Number.isFinite(pct2) ? pct2 : 0));
+    let from = 0;
+    const parts = zones.map((z) => {
+      const w = z.to - from, filled = Math.max(0, Math.min(w, p - from));
+      const html = `<span style="position:absolute;left:${from}%;width:${w}%;top:0;bottom:0;background:${z.color};opacity:.28;"></span><span style="position:absolute;left:${from}%;width:${filled}%;top:0;bottom:0;background:${z.color};"></span>`;
+      from = z.to;
+      return html;
+    }).join("");
+    const marker = `<span style="position:absolute;left:${p}%;top:0;bottom:0;width:2px;margin-left:-1px;background:#000;opacity:.7;"></span>`;
+    const text2 = `<span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 5px;font-size:10.5px;font-weight:bold;line-height:14px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">${label}</span><span style="float:right;">${right}</span></span>`;
+    return `<div style="position:relative;height:15px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;">${parts}${marker}${text2}</div>`;
+  }
+  function segBar({ segs, label = "", right = "" }) {
+    const total = segs.reduce((a, g) => a + (g.n > 0 ? g.n : 0), 0) || 1;
+    const parts = segs.filter((g) => g.n > 0).map((g) => `<span title="${String(g.title || "").replace(/"/g, "&quot;")}" style="display:block;float:left;height:100%;width:${(g.n / total * 100).toFixed(2)}%;background:${g.strip ? "rgba(120,120,120,.55)" : g.color};${g.strip ? `box-shadow:inset 0 -4px 0 ${g.color};` : ""}"></span>`).join("");
+    const text2 = `<span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 5px;font-size:10.5px;font-weight:bold;line-height:14px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">${label}</span><span style="float:right;">${right}</span></span>`;
+    return `<div style="position:relative;height:15px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;">${parts}${text2}</div>`;
+  }
+  var esc = (s) => String(s ?? "");
+  function tip({ minWidth = 230, title, tag, tagKind, topLines = [], bar: b, extraBars = [], lowerBars = [], chipLines = [], notes = [], footer, titleSub, age } = {}) {
+    const head = `<div style="display:block;overflow:hidden;padding:3px 8px;background:rgba(120,90,30,.14);border-bottom:1px solid ${C.line};white-space:nowrap;"><b style="color:#000 !important;">${esc(title)}</b>${titleSub ? `<span style="font-size:10.5px;color:${C.mute};margin-left:6px;">${titleSub}</span>` : ""}${tag !== void 0 && tag !== null && tag !== "" ? `<span style="float:right;margin-left:14px;font-size:11px;color:${KIND_COLOR[tagKind] || C.mute};${tagKind ? "font-weight:bold;" : ""}">${tag}</span>` : ""}</div>`;
+    const toLines = (ls) => ls.map((l) => l.filter(Boolean).join("")).filter(Boolean).map((l) => `<div style="font-size:12px;">${l}</div>`).join("");
+    const top = toLines(topLines), lines = toLines(chipLines);
+    const nts = notes.filter(Boolean).map((n) => `<div style="font-size:10.5px;color:${C.mute};white-space:normal;max-width:300px;">${n}</div>`).join("");
+    const body = top + extraBars.join("") + (b ? bar(b) : "") + lowerBars.join("") + lines + nts;
+    const foot = footer ? `<div style="padding:0 8px 3px;font-size:10px;color:${C.mute};">${footer}</div>` : "";
+    const strip = Number.isFinite(age) ? `<div title="data age" style="height:2px;background:rgba(179,38,30,${Math.min(1, Math.max(0, age / 3600)).toFixed(2)});"></div>` : "";
+    return `<div class="tnt_tip_wide" style="min-width:${minWidth}px;font-size:12px;line-height:1.35;">${head}<div style="padding:4px 8px 1px;">${body}</div>${foot}${strip}</div>`;
+  }
+  var fmt = (v) => Number(v).toLocaleString("en-US");
+  var storageKind = (pct2) => pct2 >= 90 ? "bad" : pct2 >= 70 ? "warn" : "ok";
+  function iconBar(iconHtml, barHtml) {
+    return `<div style="display:flex;align-items:center;gap:4px;"><span style="flex:none;display:block;width:24px;text-align:center;line-height:0;">${iconHtml}</span><div style="flex:1;min-width:0;">${barHtml}</div></div>`;
+  }
+  function frame(label, innerHtml) {
+    return `<div style="margin:5px 0 4px;padding:2px 6px 2px;border:1px solid ${C.line};border-radius:4px;background:rgba(255,255,255,.18);"><div style="font-size:10px;font-weight:bold;letter-spacing:.5px;text-transform:uppercase;color:${C.mute};">${label}</div>${innerHtml}</div>`;
+  }
+  function housingBar(used, max, iconHtml) {
+    const hp = Math.min(100, Math.round(used / max * 100)), hue = Math.max(0, Math.min(120, Math.round((hp - 80) / 20 * 120)));
+    return iconBar(iconHtml, `<div title="Unused housing space means lost growth and gold"><div style="position:relative;height:17px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;"><span style="position:absolute;left:0;top:0;bottom:0;width:${hp}%;background:hsl(${hue},62%,58%);"></span><span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 6px;font-size:12px;font-weight:bold;line-height:16px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">Housing ${hp}% full</span><span style="float:right;">${Number(used).toLocaleString("en-US")} / ${Number(max).toLocaleString("en-US")}</span></span></div></div>`);
+  }
+
+  // src/shared/donationShare.js
+  function donationShares(rows) {
+    const total = rows.reduce((a, r) => a + (Number.isFinite(r.donated) && r.donated > 0 ? r.donated : 0), 0);
+    return rows.map((r) => total > 0 && r.donated > 0 ? r.donated / total * 100 : 0);
+  }
+  function formatShare(pct2) {
+    if (!(pct2 > 0)) return "0%";
+    return pct2 < 10 ? `${pct2.toFixed(1)}%` : `${Math.round(pct2)}%`;
+  }
+
+  // src/modules/viewTweaks/donationBars.js
+  var observer2 = null;
+  function decorateDonations(root = document) {
+    const cells = [...root.querySelectorAll("tr.avatar td.ownerDonation")];
+    if (!cells.length) return;
+    const rows = cells.map((td) => ({ td, donated: Number(String(td.firstChild?.textContent ?? td.textContent).replace(/\D/g, "")) || 0, own: /\bown\b/.test(td.parentElement.className) }));
+    const shares = donationShares(rows);
+    rows.forEach((r, i) => {
+      const key = `${r.donated}/${shares[i].toFixed(2)}`;
+      let box = r.td.querySelector(".tntDonationShare");
+      if (box && box.dataset.key === key) return;
+      if (!box) {
+        box = document.createElement("div");
+        box.className = "tntDonationShare";
+        r.td.appendChild(box);
+      }
+      box.dataset.key = key;
+      box.style.cssText = "width:96px;margin:2px 0 0 auto;";
+      box.title = `${formatShare(shares[i])} of all donations on this island`;
+      box.innerHTML = bar({ pct: shares[i], label: formatShare(shares[i]), kind: r.own ? "ok" : "info" });
+    });
+  }
+  function watchDonations() {
+    if (observer2 || typeof MutationObserver === "undefined" || typeof document === "undefined") return;
+    let timer = null;
+    observer2 = new MutationObserver(() => {
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = null;
+        try {
+          decorateDonations();
+        } catch (e) {
+          tnt.core.debug.warn(`[TNT] donation bars failed: ${e.message}`, 1);
+        }
+      }, 80);
+    });
+    observer2.observe(document.body, { childList: true, subtree: true });
+  }
+
   // src/modules/viewTweaks/viewTweaks.js
   var debug = (msg, level) => tnt.core.debug.log(msg, level);
   var expandObserver = null;
@@ -3804,6 +3918,7 @@
     name: "View tweaks",
     init(ctx) {
       watchTradeFleet();
+      watchDonations();
       const guard = (what, fn) => {
         try {
           fn();
@@ -4910,7 +5025,7 @@
     "mines:luxury": "cityShowMines"
   };
   var RESOURCES2 = ["wood", "wine", "marble", "crystal", "sulfur"];
-  var esc = (v) => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  var esc2 = (v) => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   var innerOf = (cell) => /<t[dh]\b[^>]*>([\s\S]*)<\/t[dh]>/.exec(cell)?.[1] ?? "";
   var DROP_CLASS = /^(tnt_storage_min|tnt_storage_danger|green|tnt_building_maxed|tnt_construction|tnt_tooltip_target|tnt_progress_visited)$/;
   var cfgCell = (orig, over, extra = "") => {
@@ -4919,12 +5034,12 @@
     const style = ((/style="([^"]*)"/.exec(open) || [])[1] || "padding:4px;").replace(/(^|;)\s*(background-color|border|color)\s*:[^;]*/g, "$1");
     return `<td class="${cls}" style="${style};border:1px solid ${BG} !important;background-color:${BG} !important;${extra}"><div class="tnt_cfg_rel"><span style="visibility:hidden">${innerOf(orig)}</span>${over ? `<div class="tnt_cfg_over">${over}</div>` : ""}</div></td>`;
   };
-  var textInput = (attr2, value, title) => `<input type="text" class="tnt_cfg_input" ${attr2} value="${esc(value)}" title="${esc(title)}">`;
+  var textInput = (attr2, value, title) => `<input type="text" class="tnt_cfg_input" ${attr2} value="${esc2(value)}" title="${esc2(title)}">`;
   var qkGroup = (qk) => qk.split(":")[0];
   function optionLines(tableId, o) {
     const hide = {
       label: "Hide column",
-      cell: (key, qk) => `<input type="checkbox" class="tnt_cfg_hide" data-hide-col="${esc(qk)}"${o.hidden.includes(qk) ? " checked" : ""} title="Hide this column (it stays visible here so it can be shown again)${HIDE_OPTION[qk] ? ". Same setting as in the Options window." : ""}">`
+      cell: (key, qk) => `<input type="checkbox" class="tnt_cfg_hide" data-hide-col="${esc2(qk)}"${o.hidden.includes(qk) ? " checked" : ""} title="Hide this column (it stays visible here so it can be shown again)${HIDE_OPTION[qk] ? ". Same setting as in the Options window." : ""}">`
     };
     const maxLevel = {
       label: "Max level",
@@ -4934,10 +5049,10 @@
         const v = o.maxOf(b);
         if (typeof o.maxCustom === "function") {
           const custom = o.maxCustom(b);
-          const sel = `<select class="tnt_cfg_select" data-limit-mode="${esc(b)}" title="Highest building level = the highest combined level any of your towns has${v ? " (now " + v + ")" : ""}. Custom = your own number."><option value="highest"${custom ? "" : " selected"}>Highest building level</option><option value="custom"${custom ? " selected" : ""}>Custom</option></select>`;
-          return custom ? sel + textInput(`data-limit-building="${esc(b)}"`, v || "", "Max level for the combined number shown in this column") : sel;
+          const sel = `<select class="tnt_cfg_select" data-limit-mode="${esc2(b)}" title="Highest building level = the highest combined level any of your towns has${v ? " (now " + v + ")" : ""}. Custom = your own number."><option value="highest"${custom ? "" : " selected"}>Highest building level</option><option value="custom"${custom ? " selected" : ""}>Custom</option></select>`;
+          return custom ? sel + textInput(`data-limit-building="${esc2(b)}"`, v || "", "Max level for the combined number shown in this column") : sel;
         }
-        return textInput(`data-limit-building="${esc(b)}"`, v || "", "Max level for the combined number shown in this column (empty = default)");
+        return textInput(`data-limit-building="${esc2(b)}"`, v || "", "Max level for the combined number shown in this column (empty = default)");
       }
     };
     const low = {
@@ -5956,71 +6071,6 @@
     const net = prod - f.wineSpending;
     const stock = f.estimate !== null ? f.estimate : f.stock;
     return { net, stock, use: f.wineSpending, coverHours: Number.isFinite(stock) ? Math.max(0, stock / f.wineSpending) : null, hoursLeft: net < 0 && Number.isFinite(stock) ? Math.max(0, stock / -net) : null };
-  }
-
-  // src/shared/tipFormat.js
-  var TIP_COLORS = { ink: "#000", mute: "#6b5d3c", line: "#b9a36a", red: "#b3261e", green: "#2f7d32", amber: "#a86a00", blue: "#1f5f99" };
-  var C = TIP_COLORS;
-  var KIND_COLOR = { good: C.green, bad: C.red, est: C.amber, info: C.blue, gold: "#7a4e00" };
-  var chipStyle = (kind) => {
-    const col = KIND_COLOR[kind];
-    if (kind === "gold") return "display:inline-block;margin:0 4px 3px 0;padding:0 6px;border:1px solid #c9971c;border-radius:10px;background:linear-gradient(#fff1b8,#f2c744);box-shadow:0 0 3px rgba(201,151,28,.8);white-space:nowrap;line-height:1.5;";
-    const bg = kind === "bad" ? "rgba(179,38,30,.10)" : kind === "good" ? "rgba(47,125,50,.10)" : kind === "info" ? "rgba(31,95,153,.10)" : "rgba(255,255,255,.35)";
-    return `display:inline-block;margin:0 4px 3px 0;padding:0 6px;border:1px ${kind === "est" ? "dashed" : "solid"} ${col || C.line};border-radius:10px;background:${bg};white-space:nowrap;line-height:1.5;`;
-  };
-  function chip({ label, value, unit, kind } = {}) {
-    const lab = label ? `<span style="font-size:10px;color:${C.mute};">${label}</span> ` : "";
-    const val2 = `<b style="color:${KIND_COLOR[kind] || C.ink} !important;font-size:12px;">${value}</b>`;
-    const un = unit ? ` <span style="font-size:10px;color:${C.mute};">${unit}</span>` : "";
-    return `<span style="${chipStyle(kind)}">${lab}${val2}${un}</span>`;
-  }
-  function bar({ pct: pct2, label = "", right = "", kind = "ok", thin = false, glow = false }) {
-    const fill = { ok: "#7cc47c", warn: "#f2c744", bad: "#ea6b62", info: "#8fb8e0" }[kind] || "#7cc47c";
-    const p = Math.max(0, Math.min(100, Number.isFinite(pct2) ? pct2 : 0));
-    const text2 = thin ? "" : `<span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 5px;font-size:10.5px;font-weight:bold;line-height:${thin ? 7 : 14}px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">${label}</span><span style="float:right;">${right}</span></span>`;
-    return `<div style="position:relative;height:${thin ? 7 : 15}px;border:1px solid ${glow ? "#2e8b2e" : "rgba(0,0,0,.35)"};border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;${glow ? "box-shadow:0 0 0 1px #2e8b2e,0 0 6px 2px rgba(60,200,60,.75);" : ""}"><span style="position:absolute;left:0;top:0;bottom:0;width:${p}%;background:${fill};"></span>${text2}</div>`;
-  }
-  function zoneBar({ pct: pct2, zones, label = "", right = "" }) {
-    const p = Math.max(0, Math.min(100, Number.isFinite(pct2) ? pct2 : 0));
-    let from = 0;
-    const parts = zones.map((z) => {
-      const w = z.to - from, filled = Math.max(0, Math.min(w, p - from));
-      const html = `<span style="position:absolute;left:${from}%;width:${w}%;top:0;bottom:0;background:${z.color};opacity:.28;"></span><span style="position:absolute;left:${from}%;width:${filled}%;top:0;bottom:0;background:${z.color};"></span>`;
-      from = z.to;
-      return html;
-    }).join("");
-    const marker = `<span style="position:absolute;left:${p}%;top:0;bottom:0;width:2px;margin-left:-1px;background:#000;opacity:.7;"></span>`;
-    const text2 = `<span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 5px;font-size:10.5px;font-weight:bold;line-height:14px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">${label}</span><span style="float:right;">${right}</span></span>`;
-    return `<div style="position:relative;height:15px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;">${parts}${marker}${text2}</div>`;
-  }
-  function segBar({ segs, label = "", right = "" }) {
-    const total = segs.reduce((a, g) => a + (g.n > 0 ? g.n : 0), 0) || 1;
-    const parts = segs.filter((g) => g.n > 0).map((g) => `<span title="${String(g.title || "").replace(/"/g, "&quot;")}" style="display:block;float:left;height:100%;width:${(g.n / total * 100).toFixed(2)}%;background:${g.strip ? "rgba(120,120,120,.55)" : g.color};${g.strip ? `box-shadow:inset 0 -4px 0 ${g.color};` : ""}"></span>`).join("");
-    const text2 = `<span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 5px;font-size:10.5px;font-weight:bold;line-height:14px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">${label}</span><span style="float:right;">${right}</span></span>`;
-    return `<div style="position:relative;height:15px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;">${parts}${text2}</div>`;
-  }
-  var esc2 = (s) => String(s ?? "");
-  function tip({ minWidth = 230, title, tag, tagKind, topLines = [], bar: b, extraBars = [], lowerBars = [], chipLines = [], notes = [], footer, titleSub, age } = {}) {
-    const head = `<div style="display:block;overflow:hidden;padding:3px 8px;background:rgba(120,90,30,.14);border-bottom:1px solid ${C.line};white-space:nowrap;"><b style="color:#000 !important;">${esc2(title)}</b>${titleSub ? `<span style="font-size:10.5px;color:${C.mute};margin-left:6px;">${titleSub}</span>` : ""}${tag !== void 0 && tag !== null && tag !== "" ? `<span style="float:right;margin-left:14px;font-size:11px;color:${KIND_COLOR[tagKind] || C.mute};${tagKind ? "font-weight:bold;" : ""}">${tag}</span>` : ""}</div>`;
-    const toLines = (ls) => ls.map((l) => l.filter(Boolean).join("")).filter(Boolean).map((l) => `<div style="font-size:12px;">${l}</div>`).join("");
-    const top = toLines(topLines), lines = toLines(chipLines);
-    const nts = notes.filter(Boolean).map((n) => `<div style="font-size:10.5px;color:${C.mute};white-space:normal;max-width:300px;">${n}</div>`).join("");
-    const body = top + extraBars.join("") + (b ? bar(b) : "") + lowerBars.join("") + lines + nts;
-    const foot = footer ? `<div style="padding:0 8px 3px;font-size:10px;color:${C.mute};">${footer}</div>` : "";
-    const strip = Number.isFinite(age) ? `<div title="data age" style="height:2px;background:rgba(179,38,30,${Math.min(1, Math.max(0, age / 3600)).toFixed(2)});"></div>` : "";
-    return `<div class="tnt_tip_wide" style="min-width:${minWidth}px;font-size:12px;line-height:1.35;">${head}<div style="padding:4px 8px 1px;">${body}</div>${foot}${strip}</div>`;
-  }
-  var fmt = (v) => Number(v).toLocaleString("en-US");
-  var storageKind = (pct2) => pct2 >= 90 ? "bad" : pct2 >= 70 ? "warn" : "ok";
-  function iconBar(iconHtml, barHtml) {
-    return `<div style="display:flex;align-items:center;gap:4px;"><span style="flex:none;display:block;width:24px;text-align:center;line-height:0;">${iconHtml}</span><div style="flex:1;min-width:0;">${barHtml}</div></div>`;
-  }
-  function frame(label, innerHtml) {
-    return `<div style="margin:5px 0 4px;padding:2px 6px 2px;border:1px solid ${C.line};border-radius:4px;background:rgba(255,255,255,.18);"><div style="font-size:10px;font-weight:bold;letter-spacing:.5px;text-transform:uppercase;color:${C.mute};">${label}</div>${innerHtml}</div>`;
-  }
-  function housingBar(used, max, iconHtml) {
-    const hp = Math.min(100, Math.round(used / max * 100)), hue = Math.max(0, Math.min(120, Math.round((hp - 80) / 20 * 120)));
-    return iconBar(iconHtml, `<div title="Unused housing space means lost growth and gold"><div style="position:relative;height:17px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;"><span style="position:absolute;left:0;top:0;bottom:0;width:${hp}%;background:hsl(${hue},62%,58%);"></span><span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 6px;font-size:12px;font-weight:bold;line-height:16px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">Housing ${hp}% full</span><span style="float:right;">${Number(used).toLocaleString("en-US")} / ${Number(max).toLocaleString("en-US")}</span></span></div></div>`);
   }
 
   // src/modules/shipping/shipping.js

@@ -11,6 +11,7 @@ import { parseBuildingText, parseOffers } from '../../shared/buildingFacts.js';
 import { toMovements, incomingTo, learnRoutes, MOVEMENTS_VERSION } from '../../shared/incoming.js';
 import { parseResearchFlags } from '../../shared/unitAvailability.js';
 import { tnt } from '../../core/tnt.js';
+import { watchDonations } from './donationBars.js';
 
 const debug = (msg, level) => tnt.core.debug.log(msg, level);
 
@@ -217,6 +218,7 @@ export const viewTweaksModule = {
     name: 'View tweaks',
     init(ctx) {
         watchTradeFleet();
+        watchDonations();
         const guard = (what, fn) => { try { fn(); } catch (e) { tnt.core.debug.warn(`[TNT] viewTweaks ${what} failed: ${e && e.message}`, 1); } };
         // A reply that switched or refreshed the view (the old changeView override)
         const onView = (e) => {

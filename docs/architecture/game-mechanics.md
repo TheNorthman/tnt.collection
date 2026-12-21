@@ -298,3 +298,6 @@ Visible text of the views (the game names them `temple`, `blackMarket`, `branchO
 TNT reads these figures from the page text (`src/shared/buildingFacts.js`) after the view opens and keeps them per town in `city.viewFacts`. Unknown: the meaning of the two numbers after "Assign priests", and how Island conversion reads.
 
 Trading Post, Own Offers tab (`branchOfficeOwnOffers`, 2026-12-20, from a screenshot): one row per good with Type of offer (Buy/Sell dropdown), Amount, Price per piece and Limits (allowed price range, e.g. 4-11), plus "Reserved gold for acquisitions". The reserved gold equals the sum of amount x price over the Buy offers (1,000,000x5 + 4 x 500,000 at 5/6/8/6 = 17,500,000).
+
+### Donation table of a mine (island view, 2026-12-21)
+The "Other players on this island" table has one `tr.avatar` row per player carrying the player's total in `td.ownerDonation` (the same total for all of the player's towns on the island). A player's further towns are extra rows without that cell, so a player counts once. TNT shows share = player's donated / sum of all players' donated (src/shared/donationShare.js). Seen on a real account: sulfur pit lvl 27, the table lists 11,158,531 / 2,917,489 / 0 donated. Whether the game's table includes every player on the island or only those with a town at the mine is unconfirmed.
