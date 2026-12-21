@@ -1,7 +1,7 @@
 import { tnt } from '../../core/tnt.js';
 import { addSaved, removeSaved, savedKeys, normalizeMessage } from '../../shared/savedMessages.js';
 // diplomacyInbox: "Save to TNT" in the Diplomatic Advisor inbox.
-//  - a button after "Ignore" saves the ticked messages (or, when none is ticked, the opened one) into TNT's own storage (tnt.data.storage.savedMessages)
+//  - a button after the bulk "Delete" under the list saves the ticked messages (those not saved yet) into TNT's own storage (tnt.data.storage.savedMessages)
 //  - a first column in the inbox table marks the saved messages
 //  - a second button "TNT saved (n)" opens a list of the saved messages (read, copy, delete)
 // The inbox markup has not been recorded yet, so everything is found by shape (rows with a checkbox, header row with "Sender"), never by class names.
@@ -51,8 +51,13 @@ function markColumn(ib) {
     });
 }
 
-function ignoreButton(root) {
-    return [...root.querySelectorAll('a, button, input[type="button"], input[type="submit"]')].find(e => /^ignore$/i.test(e.tagName === 'INPUT' ? e.value : txt(e)));
+const buttons = (root) => [...root.querySelectorAll('a, button, input[type="button"], input[type="submit"]')].filter(e => !e.closest('#tntSavedMessages, .tntSaveBar'));
+const labelOf = (e) => (e.tagName === 'INPUT' ? e.value : txt(e));
+// The bulk "Delete" under the list (next to "marked as read"): the Delete that is not in the row with Answer / report / Ignore
+function bulkDeleteButton(root) {
+    const ign = buttons(root).find(e => /^ignore$/i.test(labelOf(e)));
+    const dels = buttons(root).filter(e => /^delete$/i.test(labelOf(e)));
+    return dels.find(d => !ign || !d.parentElement.contains(ign)) || null;
 }
 const setLabel = (el, t) => { if (el.tagName === 'INPUT') el.value = t; else el.textContent = t; };
 function makeButton(from, label, onClick) {
@@ -68,10 +73,9 @@ function makeButton(from, label, onClick) {
 function flash(btn, text, back) { setLabel(btn, text); setTimeout(() => setLabel(btn, back), 2500); }
 
 function saveSelected(ib, btn) {
-    // fresh read: the table may have changed since the last pass
-    const picked = ib.entries.filter(r => r.querySelector('input[type="checkbox"]:checked'));
-    const rows = picked.length ? picked : ib.entries.filter(r => bodyRowOf(r));
-    if (!rows.length) return flash(btn, 'Open or tick a message', 'Save to TNT');
+    // only the ticked messages; a message that is already saved is skipped (addSaved)
+    const rows = ib.entries.filter(r => r.querySelector('input[type="checkbox"]:checked'));
+    if (!rows.length) return flash(btn, 'Tick messages first', 'Save to TNT');
     const r = addSaved(saved(), rows.map(row => readRow(ib, row)));
     store(r.list);
     refresh();
@@ -124,24 +128,19 @@ function refresh() {
     const ib = inbox();
     if (!ib) return;
     markColumn(ib);
-    const ign = ignoreButton(ib.root);
-    if (!ign) return;
+    const del = bulkDeleteButton(ib.root);
+    if (!del) return;
     const n = saved().length;
-    // Own line under the game's buttons (the game's button row has no room for more buttons: they would wrap and push the item boxes around)
-    const host = ign.parentElement;
-    let bar = host.parentElement.querySelector(':scope > .tntSaveBar');
-    if (!bar) {
-        bar = document.createElement('div');
-        bar.className = 'tntSaveBar';
-        bar.style.cssText = 'clear:both;margin:6px 0 0 0;white-space:nowrap;';
-        bar.append(makeButton(ign, 'Save to TNT', (b) => saveSelected(inbox() || ib, b)));
-        const list = makeButton(ign, `TNT saved (${n})`, openPanel);
+    // Inline after the bulk Delete under the list: the row with the per message buttons (Answer, Delete, report, Ignore) is left alone
+    let save = del.nextElementSibling;
+    if (!save || !save.classList.contains('tntSaveBtn')) {
+        save = makeButton(del, 'Save to TNT', (b) => saveSelected(inbox() || ib, b));
+        const list = makeButton(del, `TNT saved (${n})`, openPanel);
         list.classList.add('tntSavedListBtn');
-        bar.append(list);
-        host.after(bar);
+        del.after(save); save.after(list);
     }
-    const lb = bar.querySelector('.tntSavedListBtn'), want = `TNT saved (${n})`;
-    if ((lb.tagName === 'INPUT' ? lb.value : lb.textContent) !== want) setLabel(lb, want);
+    const lb = save.nextElementSibling, want = `TNT saved (${n})`;
+    if (lb && lb.classList.contains('tntSavedListBtn') && labelOf(lb) !== want) setLabel(lb, want);
 }
 
 export const diplomacyInboxModule = {
@@ -154,7 +153,7 @@ export const diplomacyInboxModule = {
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePanel(); });
         tnt.debug?.probe?.('diplomacy inbox markup', () => {
             const ib = inbox();
-            return ib ? { rows: ib.entries.length, idx: ib.idx, hasHeader: !!ib.header, ignoreTag: ignoreButton(ib.root)?.outerHTML?.slice(0, 300), tableHtml: ib.table.outerHTML.slice(0, 4000) } : 'inbox not open';
+            return ib ? { rows: ib.entries.length, idx: ib.idx, hasHeader: !!ib.header, deleteTag: bulkDeleteButton(ib.root)?.outerHTML?.slice(0, 300), tableHtml: ib.table.outerHTML.slice(0, 4000) } : 'inbox not open';
         });
         later();
     }

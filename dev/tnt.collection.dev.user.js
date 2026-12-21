@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.34
+// @version      3.3.0-dev.35
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4226,8 +4226,12 @@
       }
     });
   }
-  function ignoreButton(root) {
-    return [...root.querySelectorAll('a, button, input[type="button"], input[type="submit"]')].find((e) => /^ignore$/i.test(e.tagName === "INPUT" ? e.value : txt(e)));
+  var buttons = (root) => [...root.querySelectorAll('a, button, input[type="button"], input[type="submit"]')].filter((e) => !e.closest("#tntSavedMessages, .tntSaveBar"));
+  var labelOf = (e) => e.tagName === "INPUT" ? e.value : txt(e);
+  function bulkDeleteButton(root) {
+    const ign = buttons(root).find((e) => /^ignore$/i.test(labelOf(e)));
+    const dels = buttons(root).filter((e) => /^delete$/i.test(labelOf(e)));
+    return dels.find((d) => !ign || !d.parentElement.contains(ign)) || null;
   }
   var setLabel = (el, t) => {
     if (el.tagName === "INPUT") el.value = t;
@@ -4252,9 +4256,8 @@
     setTimeout(() => setLabel(btn, back), 2500);
   }
   function saveSelected(ib, btn) {
-    const picked = ib.entries.filter((r2) => r2.querySelector('input[type="checkbox"]:checked'));
-    const rows = picked.length ? picked : ib.entries.filter((r2) => bodyRowOf(r2));
-    if (!rows.length) return flash(btn, "Open or tick a message", "Save to TNT");
+    const rows = ib.entries.filter((r2) => r2.querySelector('input[type="checkbox"]:checked'));
+    if (!rows.length) return flash(btn, "Tick messages first", "Save to TNT");
     const r = addSaved(saved(), rows.map((row) => readRow(ib, row)));
     store(r.list);
     refresh();
@@ -4346,23 +4349,19 @@ ${m.body}`);
     const ib = inbox();
     if (!ib) return;
     markColumn(ib);
-    const ign = ignoreButton(ib.root);
-    if (!ign) return;
+    const del = bulkDeleteButton(ib.root);
+    if (!del) return;
     const n = saved().length;
-    const host = ign.parentElement;
-    let bar3 = host.parentElement.querySelector(":scope > .tntSaveBar");
-    if (!bar3) {
-      bar3 = document.createElement("div");
-      bar3.className = "tntSaveBar";
-      bar3.style.cssText = "clear:both;margin:6px 0 0 0;white-space:nowrap;";
-      bar3.append(makeButton(ign, "Save to TNT", (b) => saveSelected(inbox() || ib, b)));
-      const list = makeButton(ign, `TNT saved (${n})`, openPanel);
+    let save = del.nextElementSibling;
+    if (!save || !save.classList.contains("tntSaveBtn")) {
+      save = makeButton(del, "Save to TNT", (b) => saveSelected(inbox() || ib, b));
+      const list = makeButton(del, `TNT saved (${n})`, openPanel);
       list.classList.add("tntSavedListBtn");
-      bar3.append(list);
-      host.after(bar3);
+      del.after(save);
+      save.after(list);
     }
-    const lb = bar3.querySelector(".tntSavedListBtn"), want = `TNT saved (${n})`;
-    if ((lb.tagName === "INPUT" ? lb.value : lb.textContent) !== want) setLabel(lb, want);
+    const lb = save.nextElementSibling, want = `TNT saved (${n})`;
+    if (lb && lb.classList.contains("tntSavedListBtn") && labelOf(lb) !== want) setLabel(lb, want);
   }
   var diplomacyInboxModule = {
     id: "diplomacyInbox",
@@ -4385,7 +4384,7 @@ ${m.body}`);
       });
       tnt.debug?.probe?.("diplomacy inbox markup", () => {
         const ib = inbox();
-        return ib ? { rows: ib.entries.length, idx: ib.idx, hasHeader: !!ib.header, ignoreTag: ignoreButton(ib.root)?.outerHTML?.slice(0, 300), tableHtml: ib.table.outerHTML.slice(0, 4e3) } : "inbox not open";
+        return ib ? { rows: ib.entries.length, idx: ib.idx, hasHeader: !!ib.header, deleteTag: bulkDeleteButton(ib.root)?.outerHTML?.slice(0, 300), tableHtml: ib.table.outerHTML.slice(0, 4e3) } : "inbox not open";
       });
       later();
     }
