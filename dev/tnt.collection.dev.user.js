@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.35
+// @version      3.3.0-dev.36
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4226,12 +4226,15 @@
       }
     });
   }
-  var buttons = (root) => [...root.querySelectorAll('a, button, input[type="button"], input[type="submit"]')].filter((e) => !e.closest("#tntSavedMessages, .tntSaveBar"));
-  var labelOf = (e) => e.tagName === "INPUT" ? e.value : txt(e);
-  function bulkDeleteButton(root) {
-    const ign = buttons(root).find((e) => /^ignore$/i.test(labelOf(e)));
-    const dels = buttons(root).filter((e) => /^delete$/i.test(labelOf(e)));
-    return dels.find((d) => !ign || !d.parentElement.contains(ign)) || null;
+  var buttons = (root) => [...root.querySelectorAll('a, button, input[type="button"], input[type="submit"], .button, [role="button"], span, div, td')].filter((e) => !e.closest("#tntSavedMessages, .tntSaveBar") && !e.querySelector("a, button, input, div, td, tr"));
+  var labelOf = (e) => (e.tagName === "INPUT" ? e.value : txt(e)) || "";
+  function bulkAnchor(root, table) {
+    const all = buttons(root), last = (re) => all.filter((e) => re.test(labelOf(e).trim())).pop() || null;
+    const del = last(/^delete$/i);
+    if (del) return { el: del, kind: "delete" };
+    const read = last(/^marked as read$/i);
+    if (read) return { el: read, kind: "read" };
+    return table ? { el: table, kind: "table" } : null;
   }
   var setLabel = (el, t) => {
     if (el.tagName === "INPUT") el.value = t;
@@ -4349,13 +4352,15 @@ ${m.body}`);
     const ib = inbox();
     if (!ib) return;
     markColumn(ib);
-    const del = bulkDeleteButton(ib.root);
-    if (!del) return;
+    const anchor = bulkAnchor(ib.root, ib.table);
+    if (!anchor) return;
+    const del = anchor.el;
     const n = saved().length;
     let save = del.nextElementSibling;
     if (!save || !save.classList.contains("tntSaveBtn")) {
-      save = makeButton(del, "Save to TNT", (b) => saveSelected(inbox() || ib, b));
-      const list = makeButton(del, `TNT saved (${n})`, openPanel);
+      const proto = anchor.kind === "table" ? Object.assign(document.createElement("a"), { className: "button" }) : del;
+      save = makeButton(proto, "Save to TNT", (b) => saveSelected(inbox() || ib, b));
+      const list = makeButton(proto, `TNT saved (${n})`, openPanel);
       list.classList.add("tntSavedListBtn");
       del.after(save);
       save.after(list);
@@ -4384,7 +4389,10 @@ ${m.body}`);
       });
       tnt.debug?.probe?.("diplomacy inbox markup", () => {
         const ib = inbox();
-        return ib ? { rows: ib.entries.length, idx: ib.idx, hasHeader: !!ib.header, deleteTag: bulkDeleteButton(ib.root)?.outerHTML?.slice(0, 300), tableHtml: ib.table.outerHTML.slice(0, 4e3) } : "inbox not open";
+        return ib ? { rows: ib.entries.length, idx: ib.idx, hasHeader: !!ib.header, anchor: (() => {
+          const a = bulkAnchor(ib.root, ib.table);
+          return a ? { kind: a.kind, html: a.el.outerHTML.slice(0, 300), parent: a.el.parentElement?.outerHTML?.slice(0, 600) } : null;
+        })(), tableHtml: ib.table.outerHTML.slice(0, 4e3) } : "inbox not open";
       });
       later();
     }

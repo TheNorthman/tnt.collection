@@ -51,13 +51,19 @@ function markColumn(ib) {
     });
 }
 
-const buttons = (root) => [...root.querySelectorAll('a, button, input[type="button"], input[type="submit"]')].filter(e => !e.closest('#tntSavedMessages, .tntSaveBar'));
-const labelOf = (e) => (e.tagName === 'INPUT' ? e.value : txt(e));
-// The bulk "Delete" under the list (next to "marked as read"): the Delete that is not in the row with Answer / report / Ignore
-function bulkDeleteButton(root) {
-    const ign = buttons(root).find(e => /^ignore$/i.test(labelOf(e)));
-    const dels = buttons(root).filter(e => /^delete$/i.test(labelOf(e)));
-    return dels.find(d => !ign || !d.parentElement.contains(ign)) || null;
+// Anything that looks like a button: links, buttons, inputs, and plain elements whose only content is the label (the game styles several kinds as buttons)
+const buttons = (root) => [...root.querySelectorAll('a, button, input[type="button"], input[type="submit"], .button, [role="button"], span, div, td')]
+    .filter(e => !e.closest('#tntSavedMessages, .tntSaveBar') && !e.querySelector('a, button, input, div, td, tr'));
+const labelOf = (e) => (e.tagName === 'INPUT' ? e.value : txt(e)) || '';
+// The bulk "Delete" under the list (next to "marked as read"): the last "Delete" on the page part (the per message Delete in the Answer/report/Ignore row is above it).
+// Fallbacks: the "marked as read" button, then the end of the inbox table.
+function bulkAnchor(root, table) {
+    const all = buttons(root), last = (re) => all.filter(e => re.test(labelOf(e).trim())).pop() || null;
+    const del = last(/^delete$/i);
+    if (del) return { el: del, kind: 'delete' };
+    const read = last(/^marked as read$/i);
+    if (read) return { el: read, kind: 'read' };
+    return table ? { el: table, kind: 'table' } : null;
 }
 const setLabel = (el, t) => { if (el.tagName === 'INPUT') el.value = t; else el.textContent = t; };
 function makeButton(from, label, onClick) {
@@ -128,14 +134,16 @@ function refresh() {
     const ib = inbox();
     if (!ib) return;
     markColumn(ib);
-    const del = bulkDeleteButton(ib.root);
-    if (!del) return;
+    const anchor = bulkAnchor(ib.root, ib.table);
+    if (!anchor) return;
+    const del = anchor.el;
     const n = saved().length;
     // Inline after the bulk Delete under the list: the row with the per message buttons (Answer, Delete, report, Ignore) is left alone
     let save = del.nextElementSibling;
     if (!save || !save.classList.contains('tntSaveBtn')) {
-        save = makeButton(del, 'Save to TNT', (b) => saveSelected(inbox() || ib, b));
-        const list = makeButton(del, `TNT saved (${n})`, openPanel);
+        const proto = anchor.kind === 'table' ? Object.assign(document.createElement('a'), { className: 'button' }) : del;
+        save = makeButton(proto, 'Save to TNT', (b) => saveSelected(inbox() || ib, b));
+        const list = makeButton(proto, `TNT saved (${n})`, openPanel);
         list.classList.add('tntSavedListBtn');
         del.after(save); save.after(list);
     }
@@ -153,7 +161,7 @@ export const diplomacyInboxModule = {
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePanel(); });
         tnt.debug?.probe?.('diplomacy inbox markup', () => {
             const ib = inbox();
-            return ib ? { rows: ib.entries.length, idx: ib.idx, hasHeader: !!ib.header, deleteTag: bulkDeleteButton(ib.root)?.outerHTML?.slice(0, 300), tableHtml: ib.table.outerHTML.slice(0, 4000) } : 'inbox not open';
+            return ib ? { rows: ib.entries.length, idx: ib.idx, hasHeader: !!ib.header, anchor: (() => { const a = bulkAnchor(ib.root, ib.table); return a ? { kind: a.kind, html: a.el.outerHTML.slice(0, 300), parent: a.el.parentElement?.outerHTML?.slice(0, 600) } : null; })(), tableHtml: ib.table.outerHTML.slice(0, 4000) } : 'inbox not open';
         });
         later();
     }
