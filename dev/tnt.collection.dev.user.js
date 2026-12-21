@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.76
+// @version      3.3.0-dev.77
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5357,7 +5357,7 @@ ${line}
     const weakest = rated.slice(0, 5);
     return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>Intelligence Center</h3><div class="content" style="padding:4px 8px;">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div>${islands.length} island${islands.length === 1 ? "" : "s"} of yours, ${islands.length * 2} mines, ${seenMines} seen. All donations seen <b>${fmt2(allTotal)}</b>, yours <b style="color:${COLOR.up}">${fmt2(myTotal)}</b> (${pctText(pct2(myTotal, allTotal))}). ${recs.length} players followed.</div>
-        <input type="button" class="button tntPtCopyAll" value="Copy all as text" /></div>
+        <span><input type="button" class="button" data-go-map="1" value="World map" /> <input type="button" class="button tntPtCopyAll" value="Copy all as text" /></span></div>
       <div class="tntIcGrid" style="margin-top:4px"><div class="tntIcFrame" data-go-map="1" style="padding:4px 8px"><b>World map</b> <span style="color:${COLOR.dim}">your towns and the followed players' towns on the world, drawn from ika-map data.</span></div><div class="tntIcFrame" data-go-messages="1" style="padding:4px 8px"><b>Diplomacy messages</b> <span style="color:${COLOR.dim}">${savedMsgs().length} saved from the Diplomatic Advisor (Save to TNT). Click to read, copy or delete.</span></div></div>
       <h4>Islands <span style="font-weight:normal;color:${COLOR.dim}">(click a frame for the island dashboard)</span></h4>
       <div class="tntIcGrid">${islands.map((i) => islandFrame(i, recs)).join("") || "<div>No island of yours is known yet.</div>"}</div>
@@ -5505,6 +5505,7 @@ ${line}
   }
   function ikaBox(rec) {
     const m = rec.ikaMap, busy = ikaBusy === rec.name;
+    const mapBtn = `<input type="button" class="button" data-go-map="1" value="World map" />`;
     const btn = `<input type="button" class="button tntIkaFetch" data-ika-name="${esc2(rec.name)}" value="${busy ? "Fetching..." : m ? "Fetch again" : "Fetch from ika-map"}" />`;
     let body = "";
     if (m) {
@@ -5522,7 +5523,7 @@ ${line}
       body = `${donate}${towns}<div style="font-size:10.5px;color:${COLOR.dim}">Fetched ${ago(m.at)} ago from ika-map.com (a third party site, data may lag the game).</div>`;
     }
     return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>ika-map (third party)</h3><div class="content" style="padding:4px 8px;">
-      <div>${btn} <span style="color:${COLOR.dim};font-size:10.5px">Asks api.ika-map.com about this player when pressed. Nothing is sent automatically.</span></div>${ikaMsg ? `<div style="color:#c0392b">${esc2(ikaMsg)}</div>` : ""}${body}
+      <div>${btn} ${mapBtn} <span style="color:${COLOR.dim};font-size:10.5px">Asks api.ika-map.com about this player when pressed. Nothing is sent automatically.</span></div>${ikaMsg ? `<div style="color:#c0392b">${esc2(ikaMsg)}</div>` : ""}${body}
     </div></div>`;
   }
   var mapBusy = false;
