@@ -146,7 +146,7 @@ const STYLE = `<style>
 .tntIcWide{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
 .tntIcFrame{border:1px solid #D9A55B;border-radius:4px;background:#FBF3D5;padding:5px 7px;cursor:pointer;box-shadow:0 1px 2px #0003;min-width:0}
 .tntIcFrame:hover{background:#FFF8DC;border-color:#B8860B}
-.tntIcFrame.tntDragOver{outline:2px dashed #b8860b}
+.tntIcFrame.tntDragOver,.tntFold.tntDragOver{outline:2px dashed #b8860b}
 .tntIcMine{font-size:11px;white-space:nowrap}
 .tntIcState{display:inline-block;padding:0 5px;border:1px solid;border-radius:8px;font-size:10px;line-height:14px;cursor:pointer;white-space:nowrap}
 .tntPt .legend span{display:inline-block;width:10px;height:10px;border:1px solid #0005;margin:0 3px 0 10px;vertical-align:middle}
@@ -344,11 +344,11 @@ function dashboard(recs) {
         ${statTile(RES_ICON('wood'), `<span style="color:${COLOR.up}">${fmt(myTotal)}</span>`, 'donated by you', `${pctText(pct(myTotal, allTotal))} of all`)}
         ${statTile(RES_ICON('population'), recs.length, `player${recs.length === 1 ? '' : 's'} followed`, `${weakest.length} rated`)}
       </div>
-      ${foldBox('islands', 'Islands', '(click a frame for the island dashboard)', `<div class="tntIcGrid">${islands.map(i => islandFrame(i, recs)).join('') || '<div>No island of yours is known yet.</div>'}</div>`)}
-      ${weakest.length ? foldBox('bad', 'Weakest donors', '(his donations against the share his workers ask for; 1.0x = fair)', `<div class="tntIcGrid tntIcWide">${weakest.map(x => `<div class="tntIcFrame" data-go-player="${esc(x.r.name)}" style="padding:3px 6px"><div style="display:flex;justify-content:space-between"><b>${esc(x.r.name)}</b>${stateChip(x.r)}</div>${gauge(x.rt, false)}</div>`).join('')}</div>`) : ''}
-      ${dashBattles()}
-      ${donationGraph(recs)}
-      ${foldBox('players', 'Players', '(drag to rearrange, click for the details, click the tag to set friend / neutral / enemy)', `${sortBar()}<div class="tntIcGrid" id="tntIcPlayers">${orderedPlayers(recs).map(r => playerFrame(r, own)).join('') || '<div>No players yet. Visit your islands and open the mines.</div>'}</div>`)}
+      ${orderSecs([foldBox('islands', 'Islands', '(click a frame for the island dashboard)', `<div class="tntIcGrid">${islands.map(i => islandFrame(i, recs)).join('') || '<div>No island of yours is known yet.</div>'}</div>`),
+        weakest.length ? foldBox('bad', 'Weakest donors', '(his donations against the share his workers ask for; 1.0x = fair)', `<div class="tntIcGrid tntIcWide">${weakest.map(x => `<div class="tntIcFrame" data-go-player="${esc(x.r.name)}" style="padding:3px 6px"><div style="display:flex;justify-content:space-between"><b>${esc(x.r.name)}</b>${stateChip(x.r)}</div>${gauge(x.rt, false)}</div>`).join('')}</div>`) : '',
+        dashBattles(),
+        donationGraph(recs),
+        foldBox('players', 'Players', '(drag to rearrange, click for the details, click the tag to set friend / neutral / enemy)', `${sortBar()}<div class="tntIcGrid" id="tntIcPlayers">${orderedPlayers(recs).map(r => playerFrame(r, own)).join('') || '<div>No players yet. Visit your islands and open the mines.</div>'}</div>`)])}
     </div></div>`;
 }
 
@@ -762,8 +762,16 @@ const mapOwn = () => { const own = []; Object.values(tnt.data.storage.city || {}
 const sideKind = () => (nav.v === 'map' && !!(tnt.data.storage.playerTracker || {}).world ? 'map' : 'nav');
 const sideWanted = () => !sideBroken;
 // a dashboard area in its own frame that folds in and out; the state is remembered (storage playerTracker.fold)
+// the dashboard frames in the order the user dragged them (storage playerTracker.secOrder); a frame without a name goes last
+const SEC_KEYS = ['islands', 'bad', 'battles', 'graph', 'players'];
+function orderSecs(list) {
+    const order = (tnt.data.storage.playerTracker || {}).secOrder || SEC_KEYS;
+    const keyOf = (h) => ((/data-sec="([^"]+)"/.exec(h) || [])[1]);
+    const rank = (h) => { const i = order.indexOf(keyOf(h)); return i < 0 ? 99 : i; };
+    return `<div id="tntSecs">${list.filter(Boolean).map((h, n) => ({ h, n })).sort((a, b) => (rank(a.h) - rank(b.h)) || (a.n - b.n)).map(x => x.h).join('')}</div>`;
+}
 const folded = (k) => !!((tnt.data.storage.playerTracker || {}).fold || {})[k];
-const foldBox = (k, title, hint, body) => `<div class="tntFold" style="border:1px solid #d9c98f;margin:6px 0;background:#fffdf5"><div data-fold="${k}" title="Click to ${folded(k) ? 'open' : 'fold'}" style="cursor:pointer;padding:3px 6px;background:#F0E3B8;font-weight:bold;color:#542C0F;user-select:none">${folded(k) ? '\u25B8' : '\u25BE'} ${title}${hint ? ` <span style="font-weight:normal;color:${COLOR.dim}">${hint}</span>` : ''}</div>${folded(k) ? '' : `<div style="padding:2px 6px 6px">${body}</div>`}</div>`;
+const foldBox = (k, title, hint, body) => `<div class="tntFold" data-sec="${k}" style="border:1px solid #d9c98f;margin:6px 0;background:#fffdf5"><div data-fold="${k}" draggable="true" title="Click to ${folded(k) ? 'open' : 'fold'}, drag to move this frame" style="cursor:pointer;padding:3px 6px;background:#F0E3B8;font-weight:bold;color:#542C0F;user-select:none">${folded(k) ? '\u25B8' : '\u25BE'} ${title}${hint ? ` <span style="font-weight:normal;color:${COLOR.dim}">${hint}</span>` : ''}</div>${folded(k) ? '' : `<div style="padding:2px 6px 6px">${body}</div>`}</div>`;
 // the navigation box: which dashboard sections to show, and the other views
 function navInner() {
     const btn = (attrs, label) => `<div class="centerButton" style="margin:4px 0;text-align:center"><a class="button" ${attrs} style="cursor:pointer">${label}</a></div>`;
@@ -1003,7 +1011,30 @@ export const playerTrackerModule = {
 };
 // rearranging the player frames: the order is kept in storage (lowercase names)
 let dragEl = null;
+let dragSec = null;
+function onDragSec(e) {
+    const t = e.target && e.target.closest ? e.target : null;
+    if (!t) return false;
+    const sec = t.closest('.tntFold');
+    if (e.type === 'dragstart') { const h = t.closest('[data-fold]'); if (!h || !sec) return false; dragSec = sec; try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', sec.getAttribute('data-sec')); } catch (err) { /* ignore */ } return true; }
+    if (!dragSec) return false;
+    if (e.type === 'dragover') { if (sec && sec !== dragSec) { e.preventDefault(); document.querySelectorAll('.tntFold.tntDragOver').forEach(x => x.classList.remove('tntDragOver')); sec.classList.add('tntDragOver'); } return true; }
+    if (e.type === 'dragend') { document.querySelectorAll('.tntFold.tntDragOver').forEach(x => x.classList.remove('tntDragOver')); dragSec = null; return true; }
+    if (e.type === 'drop') {
+        if (sec && sec !== dragSec && sec.parentElement === dragSec.parentElement) {
+            e.preventDefault();
+            const kids = [...sec.parentElement.children];
+            if (kids.indexOf(dragSec) < kids.indexOf(sec)) sec.after(dragSec); else sec.before(dragSec);
+            const root = (tnt.data.storage.playerTracker ||= { players: {} });
+            root.secOrder = [...sec.parentElement.querySelectorAll(':scope > .tntFold')].map(x => x.getAttribute('data-sec'));
+            save();
+        }
+        document.querySelectorAll('.tntFold.tntDragOver').forEach(x => x.classList.remove('tntDragOver')); dragSec = null; return true;
+    }
+    return false;
+}
 function onDrag(e) {
+    if (onDragSec(e)) return;
     const fr = e.target && e.target.closest && e.target.closest('.tntIcPlayer');
     if (e.type === 'dragstart') { if (!fr) return; dragEl = fr; try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', fr.getAttribute('data-order-name')); } catch (err) { /* ignore */ } return; }
     if (!dragEl) return;

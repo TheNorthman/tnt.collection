@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.96 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: frames can be moved (dev.124)
+- Drag a frame by its title bar to put the dashboard areas in the order you like; the order is remembered with the fold state.
+
 ### Changed: folding areas (dev.123)
 - Islands, weakest donors, latest battles, donations graph and players each sit in their own frame; click its title bar to fold it. The state is remembered. The checkboxes in the navigation box are gone.
 
