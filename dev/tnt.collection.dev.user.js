@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.44
+// @version      3.3.0-dev.45
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4722,7 +4722,7 @@ ${line}
 .tntPt h4{margin:8px 0 2px;font-size:12px;color:#542C0F}
 .tntPt .legend span{display:inline-block;width:10px;height:10px;border:1px solid #0005;margin:0 3px 0 10px;vertical-align:middle}
 </style>`;
-  var shareBars = (d) => bar({ pct: pct2(d.amount, d.total), label: `him ${pctText(pct2(d.amount, d.total))}`, kind: "info" }) + (d.total != null ? bar({ pct: pct2(d.own, d.total), label: `me ${pctText(pct2(d.own, d.total))}`, kind: "ok" }) : "");
+  var shareBars = (d) => d.total == null ? '<span title="Open this mine again to compare">open the mine again</span>' : bar({ pct: pct2(d.amount, d.total), label: `him ${pctText(pct2(d.amount, d.total))}`, kind: "info" }) + bar({ pct: pct2(d.own, d.total), label: `me ${pctText(pct2(d.own, d.total))}`, kind: "ok" });
   function box(rec) {
     const towns = townList(rec);
     const days = donationPerDay(rec).slice(-7).reverse();

@@ -75,7 +75,7 @@ const STYLE = `<style>
 .tntPt .legend span{display:inline-block;width:10px;height:10px;border:1px solid #0005;margin:0 3px 0 10px;vertical-align:middle}
 </style>`;
 // him and me as two bars, each as the share of everything donated to that mine on the island
-const shareBars = (d) => bar({ pct: pct(d.amount, d.total), label: `him ${pctText(pct(d.amount, d.total))}`, kind: 'info' }) + (d.total != null ? bar({ pct: pct(d.own, d.total), label: `me ${pctText(pct(d.own, d.total))}`, kind: 'ok' }) : '');
+const shareBars = (d) => d.total == null ? '<span title="Open this mine again to compare">open the mine again</span>' : bar({ pct: pct(d.amount, d.total), label: `him ${pctText(pct(d.amount, d.total))}`, kind: 'info' }) + bar({ pct: pct(d.own, d.total), label: `me ${pctText(pct(d.own, d.total))}`, kind: 'ok' });
 function box(rec) {
     const towns = townList(rec);
     const days = donationPerDay(rec).slice(-7).reverse();
