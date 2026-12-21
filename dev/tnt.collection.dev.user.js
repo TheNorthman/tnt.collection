@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.67
+// @version      3.3.0-dev.68
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1462,10 +1462,10 @@
         tradegoodType: num(h.producedTradegood),
         wineSpendings: num(h.wineSpendings),
         // production bonuses of the CURRENT town, sent with every reply (headerData.activeResourceBonuses / activeTradegoodBonuses):
-        // god = the town's worshipped god's bonus in %, adVideo = Cinetheatre bonus in %. null = the reply did not carry them.
+        // god = the town's worshipped god's bonus in %, adVideo = Cinetheatre bonus in %, premium = Premium bonus (e.g. the 24h paddle wheel, +20) in %. null = the reply did not carry them.
         bonus: {
-          wood: { god: num(h.activeResourceBonuses?.activeGodBonus), adVideo: num(h.activeResourceBonuses?.activeAdVideoResourceBonus) },
-          tradegood: { god: num(h.activeTradegoodBonuses?.activeGodBonus), adVideo: num(h.activeTradegoodBonuses?.activeAdVideoTradegoodBonus) }
+          wood: { god: num(h.activeResourceBonuses?.activeGodBonus), adVideo: num(h.activeResourceBonuses?.activeAdVideoResourceBonus), premium: num(h.activeResourceBonuses?.activePremiumResourceBonus) },
+          tradegood: { god: num(h.activeTradegoodBonuses?.activeGodBonus), adVideo: num(h.activeTradegoodBonuses?.activeAdVideoTradegoodBonus), premium: num(h.activeTradegoodBonuses?.activePremiumTradegoodBonus) }
         }
       },
       transporters: { free: num(h.freeTransporters), max: num(h.maxTransporters), freeFreighters: num(h.freeFreighters), maxFreighters: num(h.maxFreighters) },
@@ -9158,6 +9158,18 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           if (g) g.pct = liveGod;
           else if (liveGod > 0) bonusList.push({ label: "Gods", pct: liveGod, key: "god" });
           if (Number.isFinite(ratio)) ratio += (liveGod - old) / 100;
+        }
+        const rec = tnt.data.storage.city?.[cityId], pb = rec?.productionBonus;
+        if (pb && Number.isFinite(pb.seenAt) && (pb.seenAt > (mine.seenAt || 0) || String(mine.cityId) !== String(cityId))) {
+          [["premium", "Premium Bonus"], ["adVideo", "Cinetheater"]].forEach(([k, label]) => {
+            const v = pb[wood ? "wood" : "tradegood"]?.[k];
+            if (!Number.isFinite(v)) return;
+            const b = bonusList.find((x) => x.key === k);
+            const old = b ? b.pct : 0;
+            if (b) b.pct = v;
+            else if (v > 0) bonusList.push({ label, pct: v, key: k });
+            if (Number.isFinite(ratio)) ratio += (v - old) / 100;
+          });
         }
         const parts = bonusList.filter((b) => b.pct > 0);
         if (parts.length) {

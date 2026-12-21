@@ -304,6 +304,18 @@ tnt.tooltip = {
                 if (g) g.pct = liveGod; else if (liveGod > 0) bonusList.push({ label: 'Gods', pct: liveGod, key: 'god' });
                 if (Number.isFinite(ratio)) ratio += (liveGod - old) / 100;
             }
+            // Premium and Cinetheatre bonus of this town from the live header too (a 24h Premium bonus started after the last mine visit)
+            const rec = tnt.data.storage.city?.[cityId], pb = rec?.productionBonus;
+            if (pb && Number.isFinite(pb.seenAt) && (pb.seenAt > (mine.seenAt || 0) || String(mine.cityId) !== String(cityId))) {
+                [['premium', 'Premium Bonus'], ['adVideo', 'Cinetheater']].forEach(([k, label]) => {
+                    const v = pb[wood ? 'wood' : 'tradegood']?.[k];
+                    if (!Number.isFinite(v)) return;
+                    const b = bonusList.find(x => x.key === k);
+                    const old = b ? b.pct : 0;
+                    if (b) b.pct = v; else if (v > 0) bonusList.push({ label, pct: v, key: k });
+                    if (Number.isFinite(ratio)) ratio += (v - old) / 100;
+                });
+            }
             const parts = bonusList.filter(b => b.pct > 0);
             if (parts.length) {
                 const pal = ['#8fb8e0', '#e0b77a', '#a6d49a', '#d9a0c8', '#e6d27a', '#9ed0cf'];
