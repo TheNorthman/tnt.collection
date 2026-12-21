@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.96 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Added: own player in the donation graph (dev.119)
+- Your own player (found from your towns on an island) is read from ika-map with the others and drawn as a thick dashed black line, labelled "Me", so you can compare.
+
 ### Changed: island tile image (dev.118)
 - The "islands of yours" tile shows only the top third of the game button sprite.
 

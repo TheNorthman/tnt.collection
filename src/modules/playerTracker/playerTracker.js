@@ -30,6 +30,12 @@ function observeNow() {
     setTimeout(() => { hsAuto().catch(() => { /* ignore */ }); }, 20000);
     const island = tnt.ikariam.get.island.current();
     if (!island) return;
+    // our own player name: the owner of one of our towns on the island on screen (used to draw ourselves in the graph)
+    try {
+        const ownIds = Object.keys(tnt.data.storage.city || {});
+        const mine = (island.cities || []).find(c => c && c.ownerName && ownIds.includes(String(c.id)));
+        if (mine) { const pt = tnt.data.storage.playerTracker; if (!pt.me || pt.me.name !== mine.ownerName) { pt.me = { name: mine.ownerName }; save(); } }
+    } catch (e) { /* ignore */ }
     // every other player on an island where the viewer has a town is followed automatically (stopping a player puts the name on the ignore list)
     if (ownIslandIds().has(island.id)) {
         const ignored = (tnt.data.storage.playerTracker.ignored ||= {});
@@ -272,7 +278,11 @@ function donationGraph(recs) {
         return pts.length >= 2 ? { name: r.name, pts, gain: pts[pts.length - 1].p - pts[0].p, pct: pts[0].p > 0 ? (pts[pts.length - 1].p - pts[0].p) / pts[0].p * 100 : 0 } : null;
     }).filter(Boolean).sort((a, b) => a.gain - b.gain).slice(0, 8);
     if (all.length < 2) return '';
-    const colorOf = (l) => GRAPH_COLORS[all.indexOf(l)];
+    // our own player is always in the graph, last, in black, so the others can be compared with us
+    const me = tnt.data.storage.playerTracker.me;
+    const mePts = me && me.ikaMap && (me.ikaMap.donate || []).map(([t, p]) => ({ t, p })).filter(x => x.t >= from);
+    if (mePts && mePts.length >= 2) all.push({ name: me.name, me: true, pts: mePts, gain: mePts[mePts.length - 1].p - mePts[0].p, pct: mePts[0].p > 0 ? (mePts[mePts.length - 1].p - mePts[0].p) / mePts[0].p * 100 : 0 });
+    const colorOf = (l) => (l.me ? '#222' : GRAPH_COLORS[all.indexOf(l)]);
     const lines = all.filter(l => !graphHidden.has(l.name));
     const val = (l, x) => (graphMode === 'pct' ? (l.pts[0].p > 0 ? (x.p - l.pts[0].p) / l.pts[0].p * 100 : 0) : x.p - l.pts[0].p);
     const top = (l) => Math.max(1e-9, ...l.pts.map(x => val(l, x)));
@@ -282,11 +292,11 @@ function donationGraph(recs) {
         const hi = graphMode === 'shape' ? 1 : Math.max(1e-9, ...lines.map(top));
         const t0 = Math.min(...lines.map(l => l.pts[0].t)), t1 = Math.max(...lines.map(l => l.pts[l.pts.length - 1].t));
         const X = (t) => 4 + (t - t0) / Math.max(1, t1 - t0) * (W - 8), Y = (v) => H - 6 - v / hi * (H - 14);
-        svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:120px;display:block;background:#fbf4dc;border:1px solid #d9c98f"><line x1="4" x2="${W - 4}" y1="${H - 6}" y2="${H - 6}" stroke="#bbb"/>${lines.map(l => { const m = graphMode === 'shape' ? top(l) : 1; return `<polyline fill="none" stroke="${colorOf(l)}" stroke-width="2" vector-effect="non-scaling-stroke" points="${l.pts.map(x => `${X(x.t).toFixed(1)},${Y(val(l, x) / m).toFixed(1)}`).join(' ')}"><title>${esc(l.name)}</title></polyline>`; }).join('')}</svg>`;
+        svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:120px;display:block;background:#fbf4dc;border:1px solid #d9c98f"><line x1="4" x2="${W - 4}" y1="${H - 6}" y2="${H - 6}" stroke="#bbb"/>${lines.map(l => { const m = graphMode === 'shape' ? top(l) : 1; return `<polyline fill="none" stroke="${colorOf(l)}" stroke-width="${l.me ? 3 : 2}" ${l.me ? 'stroke-dasharray="6 3" ' : ''}vector-effect="non-scaling-stroke" points="${l.pts.map(x => `${X(x.t).toFixed(1)},${Y(val(l, x) / m).toFixed(1)}`).join(' ')}"><title>${esc(l.name)}</title></polyline>`; }).join('')}</svg>`;
     }
     const modeBtn = (k, label) => `<input type="button" class="button tntGraphMode" data-graph-mode="${k}" value="${label}" style="${graphMode === k ? 'outline:2px solid #b8860b' : ''}" />`;
     const note = { abs: 'points gained per player', pct: 'growth in % of each player\'s own score', shape: 'each line scaled to its own highest value' }[graphMode];
-    return `<h4>Donations, last 30 days <span style="font-weight:normal;color:${COLOR.dim}">(ika-map Donate score, ${note}, weakest first)</span></h4><div style="margin:2px 0">${modeBtn('abs', 'Points')} ${modeBtn('pct', '% growth')} ${modeBtn('shape', 'Shape only')}</div>${svg}<div style="font-size:11px;margin-top:2px">${all.map(l => { const off = graphHidden.has(l.name); return `<a class="tntPtGo" data-graph-hide="${esc(l.name)}" title="Click to ${off ? 'show' : 'hide'} this line" style="margin-right:10px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;${off ? 'opacity:.4;text-decoration:line-through' : ''}"><b style="color:${colorOf(l)}">\u25A0</b> ${esc(l.name)} ${l.gain > 0 ? '+' : ''}${fmt(l.gain)}${l.pct ? ` (${l.pct > 0 ? '+' : ''}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%)` : ''}</a>`; }).join('')}</div>`;
+    return `<h4>Donations, last 30 days <span style="font-weight:normal;color:${COLOR.dim}">(ika-map Donate score, ${note}, weakest first)</span></h4><div style="margin:2px 0">${modeBtn('abs', 'Points')} ${modeBtn('pct', '% growth')} ${modeBtn('shape', 'Shape only')}</div>${svg}<div style="font-size:11px;margin-top:2px">${all.map(l => { const off = graphHidden.has(l.name); return `<a class="tntPtGo" data-graph-hide="${esc(l.name)}" title="Click to ${off ? 'show' : 'hide'} this line" style="margin-right:10px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;${off ? 'opacity:.4;text-decoration:line-through' : ''}"><b style="color:${colorOf(l)}">\u25A0</b> ${l.me ? 'Me (' + esc(l.name) + ')' : esc(l.name)} ${l.gain > 0 ? '+' : ''}${fmt(l.gain)}${l.pct ? ` (${l.pct > 0 ? '+' : ''}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%)` : ''}</a>`; }).join('')}</div>`;
 }
 function dashboard(recs) {
     const own = ownIslandIds(), islands = ownIslandList(recs);
@@ -423,6 +433,7 @@ async function ikaAuto() {
     // a day after the last good run everybody is updated; in between only players that were never read (new players)
     const dayDue = !pt.ikaAutoOk || Date.now() - pt.ikaAutoOk >= IKA_DAY;
     const recs = dayDue ? all : all.filter(r => !r.ikaMap);
+    if (pt.me && pt.me.name && (dayDue || !pt.me.ikaMap)) recs.push(pt.me);   // we are asked for as well, to be drawn in the graph
     if (!recs.length || Date.now() - (pt.ikaAutoTry || 0) < 10 * 60 * 1000) return;   // a failed run is tried again after 10 minutes
     const ctx = await ikaCtx(); if (ctx.error) { pt.ikaAutoErr = ctx.error; return; }
     ikaAutoBusy = true; pt.ikaAutoTry = Date.now(); pt.ikaAutoErr = null;
