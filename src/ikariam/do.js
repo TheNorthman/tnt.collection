@@ -1,4 +1,5 @@
 import { tnt } from '../core/tnt.js';
+import { parseHighscoreHtml } from './highscoreView.js';
 import { viewUrl, parseTransportView, buildTransportBody, parseSendReply, replyToken } from './transport.js';
 // do.js: the commands layer (restructure step 7). The only place that makes the game DO something
 // (switch city, ...). Modules call tnt.ikariam.do.*; nothing else may talk to the game's own functions.
@@ -203,6 +204,22 @@ async function refreshFleet() {
     const view = Array.isArray(tuples) && tuples.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && t[1][0] === 'merchantNavy');
     return view && typeof view[1][1] === 'string' ? tnt.ikariam.observer.observeFleet(view[1][1]) : false;
 }
+// Read-only: one highscore search (a player name in one category), fetched like the game's own request but never shown. Returns the parsed
+// list ({ category, label, rows }) or null. The window and the view the player is on are untouched.
+async function searchHighscore(name, type) {
+    const cityId = tnt.ikariam.observer.snapshot().cityId;
+    if (!cityId || typeof name !== 'string' || !/^[\w-]+$/.test(String(type))) return null;
+    const q = new URLSearchParams({ view: 'highscore', highscoreType: type, offset: '-1', searchUser: name, backgroundView: 'city', currentCityId: String(cityId), templateView: 'highscore', actionRequest: String(currentToken() ?? ''), ajax: '1' });
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    let text;
+    try { const res = await fetch(`/?${q.toString()}`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); text = await res.text(); }
+    catch (e) { return null; }
+    finally { clearTimeout(timer); }
+    keepToken(text);
+    let tuples; try { tuples = JSON.parse(text); } catch (e) { return null; }
+    const view = Array.isArray(tuples) && tuples.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && t[1][0] === 'highscore');
+    return view && typeof view[1][1] === 'string' ? parseHighscoreHtml(view[1][1]) : null;
+}
 // Register a transport right after it was sent (ours or the game's own dialog): read the Trade Fleet again at once, so the incoming
 // goods show in the tooltips without the player opening the Merchant Fleet. The fleet is in the view as soon as the order is accepted
 // (loading phase). Needs the option "fleetAutoRefresh" (default on); one retry when the first read fails.
@@ -300,6 +317,7 @@ tnt.ikariam.do = {
     header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: prepareTransport, send: sendTransport },
     fleet: { refresh: refreshFleet, afterSend },
+    highscore: { search: searchHighscore },
     window: {
         // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
         // Ask the game to resize its windows to their content (call after folding sections or switching tabs).

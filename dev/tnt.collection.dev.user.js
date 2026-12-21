@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.104
+// @version      3.3.0-dev.105
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3325,6 +3325,30 @@
     const view = Array.isArray(tuples) && tuples.find((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && t[1][0] === "merchantNavy");
     return view && typeof view[1][1] === "string" ? tnt.ikariam.observer.observeFleet(view[1][1]) : false;
   }
+  async function searchHighscore(name, type) {
+    const cityId = tnt.ikariam.observer.snapshot().cityId;
+    if (!cityId || typeof name !== "string" || !/^[\w-]+$/.test(String(type))) return null;
+    const q = new URLSearchParams({ view: "highscore", highscoreType: type, offset: "-1", searchUser: name, backgroundView: "city", currentCityId: String(cityId), templateView: "highscore", actionRequest: String(currentToken() ?? ""), ajax: "1" });
+    const ctl = new AbortController(), timer2 = setTimeout(() => ctl.abort(), 12e3);
+    let text2;
+    try {
+      const res = await fetch(`/?${q.toString()}`, { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" }, signal: ctl.signal });
+      text2 = await res.text();
+    } catch (e) {
+      return null;
+    } finally {
+      clearTimeout(timer2);
+    }
+    keepToken(text2);
+    let tuples;
+    try {
+      tuples = JSON.parse(text2);
+    } catch (e) {
+      return null;
+    }
+    const view = Array.isArray(tuples) && tuples.find((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && t[1][0] === "highscore");
+    return view && typeof view[1][1] === "string" ? parseHighscoreHtml(view[1][1]) : null;
+  }
   function afterSend(delayMs = 800) {
     try {
       tnt.ikariam.lastSendAt = Date.now();
@@ -3427,6 +3451,7 @@
     header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: prepareTransport, send: sendTransport },
     fleet: { refresh: refreshFleet, afterSend },
+    highscore: { search: searchHighscore },
     window: {
       // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
       // Ask the game to resize its windows to their content (call after folding sections or switching tabs).
@@ -5139,6 +5164,10 @@ ${line}
   function observeNow() {
     var _a;
     ensureIkaLists();
+    setTimeout(() => {
+      hsAuto().catch(() => {
+      });
+    }, 2e4);
     const island = tnt.ikariam.get.island.current();
     if (!island) return;
     if (ownIslandIds().has(island.id)) {
@@ -5634,6 +5663,13 @@ ${line}
   async function ikaAuto() {
     const pt = tnt.data.storage.playerTracker;
     if (!pt || ikaAutoBusy || !ikaOn()) return;
+    if ((!pt.world || Date.now() - pt.world.at >= IKA_DAY) && Date.now() - (pt.ikaWorldTry || 0) >= 10 * 60 * 1e3) {
+      pt.ikaWorldTry = Date.now();
+      try {
+        await loadWorldMap();
+      } catch (e) {
+      }
+    }
     const all = Object.values(db());
     const dayDue = !pt.ikaAutoOk || Date.now() - pt.ikaAutoOk >= IKA_DAY;
     const recs = dayDue ? all : all.filter((r) => !r.ikaMap);
@@ -5677,14 +5713,45 @@ ${line}
         if (dayDue) pt.ikaAutoOk = Date.now();
         save();
       }
-      try {
-        if (dayDue && !pt.ikaAutoErr && (!pt.world || Date.now() - pt.world.at > IKA_WAIT)) await loadWorldMap();
-      } catch (e) {
-      }
     } catch (e) {
       pt.ikaAutoErr = `run: ${e && e.message}`;
     }
     ikaAutoBusy = false;
+    try {
+      rerender();
+    } catch (e) {
+    }
+  }
+  var HS_TYPES = ["score", "building_score_main", "building_score_secondary", "research_score_main", "research_score_secondary", "army_score_main", "trader_score_secondary", "offense", "defense", "trade", "resources", "donations", "pillaging"];
+  var hsAutoBusy = false;
+  async function hsAuto() {
+    const pt = tnt.data.storage.playerTracker;
+    if (!pt || hsAutoBusy || typeof tnt.ikariam?.do?.highscore?.search !== "function" || !tnt.ikariam.observer.snapshot().cityId) return;
+    const due = Object.values(db()).filter((r) => !r.hsScanAt || Date.now() - r.hsScanAt >= IKA_DAY);
+    if (!due.length || Date.now() - (pt.hsAutoTry || 0) < 30 * 60 * 1e3) return;
+    hsAutoBusy = true;
+    pt.hsAutoTry = Date.now();
+    pt.hsAutoErr = null;
+    pt.hsAutoN = 0;
+    try {
+      let bad = 0;
+      for (const rec of due) {
+        for (const type of HS_TYPES) {
+          const d = await tnt.ikariam.do.highscore.search(rec.name, type);
+          if (d) {
+            bad = 0;
+            pt.hsAutoN++;
+            tnt.core.bus.emit("ikariam:highscore.seen", d, "playerTracker");
+          } else if (++bad >= 4) throw new Error("the game did not return a highscore list (4 in a row)");
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+        rec.hsScanAt = Date.now();
+        save();
+      }
+    } catch (e) {
+      pt.hsAutoErr = e && e.message;
+    }
+    hsAutoBusy = false;
     try {
       rerender();
     } catch (e) {
@@ -5730,7 +5797,7 @@ ${line}
   function ikaBox(rec) {
     if (!ikaOn()) return "";
     const m = rec.ikaMap, busy = ikaBusy === rec.name;
-    const btn = `<input type="button" class="button tntIkaFetch" data-ika-name="${esc2(rec.name)}" value="${busy ? "Fetching..." : m ? Date.now() - m.at < IKA_WAIT ? `Fetched (again in ${waitText(IKA_WAIT - (Date.now() - m.at))})` : "Fetch again" : "Fetch from ika-map"}" />`;
+    const btn = `<span style="color:${COLOR.dim}">${busy ? "Updating from ika-map..." : m && m.at ? `ika-map data read ${ago(m.at)} ago` : "Not read from ika-map yet"}</span>`;
     let body = "";
     if (m) {
       const pts = (m.donate || []).map(([t, p]) => ({ t, p })), tr = trend(pts);
@@ -5747,7 +5814,7 @@ ${line}
       body = `${donate}${towns}<div style="font-size:10.5px;color:${COLOR.dim}">Fetched ${ago(m.at)} ago from ika-map.com (a third party site, data may lag the game).</div>`;
     }
     return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>ika-map (third party)</h3><div class="content" style="padding:4px 8px;">
-      <div>${btn} <span style="color:${COLOR.dim};font-size:10.5px">Asks api.ika-map.com about this player. All followed players are also updated once a day automatically, 5 names per call.</span></div>${ikaMsg ? `<div style="color:#c0392b">${esc2(ikaMsg)}</div>` : ""}${body}
+      <div>${btn} <span style="color:${COLOR.dim};font-size:10.5px">Updated automatically once a day (5 players per call).</span></div>${ikaMsg ? `<div style="color:#c0392b">${esc2(ikaMsg)}</div>` : ""}${body}
     </div></div>`;
   }
   var mapBusy = false;
@@ -5884,7 +5951,7 @@ ${line}
           `;
     }
     const wait = w && Date.now() - w.at < IKA_WAIT;
-    const tools = `<input type="button" class="button tntMapLoad" title="Asks api.ika-map.com once for the whole world (about 2 MB), only when pressed. Allowed every 3 hours." value="${mapBusy ? "Loading..." : w ? wait ? `Loaded (reload in ${waitText(IKA_WAIT - (Date.now() - w.at))})` : "Reload world data" : "Load world data"}" />${w ? ` <input type="button" class="button tntMapZoom" data-zoom="1.6" value="+" title="Zoom in (or Ctrl + mouse wheel)" /> <input type="button" class="button tntMapZoom" data-zoom="0.625" value="-" title="Zoom out" /> <input type="button" class="button tntMapZoom" data-zoom="0" value="Reset" /> <span style="color:${COLOR.dim};font-size:10.5px" title="Ctrl + wheel zooms at the cursor, drag moves the map, click an island for its players">Ctrl+wheel zoom, drag, click island</span>` : ""}`;
+    const tools = `<span style="color:${COLOR.dim};font-size:10.5px">${mapBusy ? "Loading world data from ika-map..." : w ? `World data from ika-map, ${ago(w.at)} ago (updated automatically once a day)` : "World data has not been read yet: it is loaded automatically."}</span>${w ? ` <input type="button" class="button tntMapZoom" data-zoom="1.6" value="+" title="Zoom in (or Ctrl + mouse wheel)" /> <input type="button" class="button tntMapZoom" data-zoom="0.625" value="-" title="Zoom out" /> <input type="button" class="button tntMapZoom" data-zoom="0" value="Reset" /> <span style="color:${COLOR.dim};font-size:10.5px" title="Ctrl + wheel zooms at the cursor, drag moves the map, click an island for its players">Ctrl+wheel zoom, drag, click island</span>` : ""}`;
     return `<div class="tntPt" style="margin:0 0 3px;display:flex;flex-wrap:nowrap;gap:6px;align-items:center"><input type="button" class="button tntPtBack" value="\u25C0 Intelligence Center" />${tools}</div>${mapMsg ? `<div style="color:#c0392b">${esc2(mapMsg)}</div>` : ""}${w && !sideBroken ? svg : w ? `<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${svg}</div><div style="width:240px;flex:none;box-sizing:border-box;font-size:11px;padding:6px 8px;border:1px solid #d9c98f;background:#fff9">${mapSel != null ? mapIsland(mapSel, w, own, recs) : mapLegend(w, own, recs)}</div></div>` : ""}`;
   }
   function playerDetail(rec) {
@@ -6196,6 +6263,10 @@ ${line}
         ensureIkaLists();
       } catch (e) {
       }
+      setTimeout(() => {
+        hsAuto().catch(() => {
+        });
+      }, 4e4);
       ctx.bus.on("ikariam:island.refreshed", () => {
         try {
           observeNow();
@@ -6250,7 +6321,7 @@ ${line}
       }
       tnt.debug?.probe?.("ika-map: state", () => {
         const pt = tnt.data.storage.playerTracker || {}, t = (x) => x ? `${Math.round((Date.now() - x) / 6e4)} min ago` : null;
-        return { host: location.hostname, listRead: t(pt.ikaLists && pt.ikaLists.at), listTried: t(pt.ikaListsTry), supported: ikaOn(), players: Object.keys(db()).length, autoDone: t(pt.ikaAutoOk), autoTried: t(pt.ikaAutoTry), autoError: pt.ikaAutoErr || null, worldLoaded: t(pt.world && pt.world.at), withIkaData: Object.values(db()).filter((r) => r.ikaMap).length };
+        return { host: location.hostname, listRead: t(pt.ikaLists && pt.ikaLists.at), listTried: t(pt.ikaListsTry), supported: ikaOn(), players: Object.keys(db()).length, autoDone: t(pt.ikaAutoOk), autoTried: t(pt.ikaAutoTry), autoError: pt.ikaAutoErr || null, highscoreAuto: { lists: pt.hsAutoN || 0, error: pt.hsAutoErr || null, tried: t(pt.hsAutoTry) }, worldLoaded: t(pt.world && pt.world.at), withIkaData: Object.values(db()).filter((r) => r.ikaMap).length };
       });
       tnt.debug?.probe?.("highscore: menu link", () => {
         const a = hsLink();

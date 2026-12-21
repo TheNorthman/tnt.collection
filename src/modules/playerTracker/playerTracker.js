@@ -26,6 +26,7 @@ export function isTracked(name) { return !!db()[key(name)]; }
 
 function observeNow() {
     ensureIkaLists();
+    setTimeout(() => { hsAuto().catch(() => { /* ignore */ }); }, 20000);
     const island = tnt.ikariam.get.island.current();
     if (!island) return;
     // every other player on an island where the viewer has a town is followed automatically (stopping a player puts the name on the ignore list)
@@ -400,6 +401,8 @@ let ikaAutoBusy = false;
 async function ikaAuto() {
     const pt = tnt.data.storage.playerTracker;
     if (!pt || ikaAutoBusy || !ikaOn()) return;
+    // the world map is loaded the first time and then once a day
+    if ((!pt.world || Date.now() - pt.world.at >= IKA_DAY) && Date.now() - (pt.ikaWorldTry || 0) >= 10 * 60 * 1000) { pt.ikaWorldTry = Date.now(); try { await loadWorldMap(); } catch (e) { /* ignore */ } }
     const all = Object.values(db());
     // a day after the last good run everybody is updated; in between only players that were never read (new players)
     const dayDue = !pt.ikaAutoOk || Date.now() - pt.ikaAutoOk >= IKA_DAY;
@@ -424,9 +427,30 @@ async function ikaAuto() {
             await new Promise(res => setTimeout(res, 1500));
         }
         if (!pt.ikaAutoErr) { if (dayDue) pt.ikaAutoOk = Date.now(); save(); }
-        try { if (dayDue && !pt.ikaAutoErr && (!pt.world || Date.now() - pt.world.at > IKA_WAIT)) await loadWorldMap(); } catch (e) { /* ignore */ }
     } catch (e) { pt.ikaAutoErr = `run: ${e && e.message}`; }
     ikaAutoBusy = false; try { rerender(); } catch (e) { /* ignore */ }
+}
+// Once a day every followed player is searched in each highscore category, in the background (the game's own request, never shown).
+const HS_TYPES = ['score', 'building_score_main', 'building_score_secondary', 'research_score_main', 'research_score_secondary', 'army_score_main', 'trader_score_secondary', 'offense', 'defense', 'trade', 'resources', 'donations', 'pillaging'];
+let hsAutoBusy = false;
+async function hsAuto() {
+    const pt = tnt.data.storage.playerTracker;
+    if (!pt || hsAutoBusy || typeof tnt.ikariam?.do?.highscore?.search !== 'function' || !tnt.ikariam.observer.snapshot().cityId) return;
+    const due = Object.values(db()).filter(r => !r.hsScanAt || Date.now() - r.hsScanAt >= IKA_DAY);
+    if (!due.length || Date.now() - (pt.hsAutoTry || 0) < 30 * 60 * 1000) return;
+    hsAutoBusy = true; pt.hsAutoTry = Date.now(); pt.hsAutoErr = null; pt.hsAutoN = 0;
+    try {
+        let bad = 0;
+        for (const rec of due) {
+            for (const type of HS_TYPES) {
+                const d = await tnt.ikariam.do.highscore.search(rec.name, type);
+                if (d) { bad = 0; pt.hsAutoN++; tnt.core.bus.emit('ikariam:highscore.seen', d, 'playerTracker'); } else if (++bad >= 4) throw new Error('the game did not return a highscore list (4 in a row)');
+                await new Promise(r => setTimeout(r, 1500));
+            }
+            rec.hsScanAt = Date.now(); save();
+        }
+    } catch (e) { pt.hsAutoErr = e && e.message; }
+    hsAutoBusy = false; try { rerender(); } catch (e) { /* ignore */ }
 }
 let ikaBusy = null, ikaMsg = '';
 const IKA_WAIT = 3 * 3600 * 1000;   // ika-map is a third party: no refresh more often than every 3 hours
@@ -449,7 +473,7 @@ function ikaBox(rec) {
     if (!ikaOn()) return '';
     const m = rec.ikaMap, busy = ikaBusy === rec.name;
 
-    const btn = `<input type="button" class="button tntIkaFetch" data-ika-name="${esc(rec.name)}" value="${busy ? 'Fetching...' : m ? (Date.now() - m.at < IKA_WAIT ? `Fetched (again in ${waitText(IKA_WAIT - (Date.now() - m.at))})` : 'Fetch again') : 'Fetch from ika-map'}" />`;
+    const btn = `<span style="color:${COLOR.dim}">${busy ? 'Updating from ika-map...' : m && m.at ? `ika-map data read ${ago(m.at)} ago` : 'Not read from ika-map yet'}</span>`;
     let body = '';
     if (m) {
         const pts = (m.donate || []).map(([t, p]) => ({ t, p })), tr = trend(pts);
@@ -463,7 +487,7 @@ function ikaBox(rec) {
         body = `${donate}${towns}<div style="font-size:10.5px;color:${COLOR.dim}">Fetched ${ago(m.at)} ago from ika-map.com (a third party site, data may lag the game).</div>`;
     }
     return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>ika-map (third party)</h3><div class="content" style="padding:4px 8px;">
-      <div>${btn} <span style="color:${COLOR.dim};font-size:10.5px">Asks api.ika-map.com about this player. All followed players are also updated once a day automatically, 5 names per call.</span></div>${ikaMsg ? `<div style="color:#c0392b">${esc(ikaMsg)}</div>` : ''}${body}
+      <div>${btn} <span style="color:${COLOR.dim};font-size:10.5px">Updated automatically once a day (5 players per call).</span></div>${ikaMsg ? `<div style="color:#c0392b">${esc(ikaMsg)}</div>` : ''}${body}
     </div></div>`;
 }
 
@@ -564,7 +588,7 @@ function mapView() {
           `;
     }
     const wait = w && Date.now() - w.at < IKA_WAIT;
-    const tools = `<input type="button" class="button tntMapLoad" title="Asks api.ika-map.com once for the whole world (about 2 MB), only when pressed. Allowed every 3 hours." value="${mapBusy ? 'Loading...' : w ? (wait ? `Loaded (reload in ${waitText(IKA_WAIT - (Date.now() - w.at))})` : 'Reload world data') : 'Load world data'}" />${w ? ` <input type="button" class="button tntMapZoom" data-zoom="1.6" value="+" title="Zoom in (or Ctrl + mouse wheel)" /> <input type="button" class="button tntMapZoom" data-zoom="0.625" value="-" title="Zoom out" /> <input type="button" class="button tntMapZoom" data-zoom="0" value="Reset" /> <span style="color:${COLOR.dim};font-size:10.5px" title="Ctrl + wheel zooms at the cursor, drag moves the map, click an island for its players">Ctrl+wheel zoom, drag, click island</span>` : ''}`;
+    const tools = `<span style="color:${COLOR.dim};font-size:10.5px">${mapBusy ? 'Loading world data from ika-map...' : w ? `World data from ika-map, ${ago(w.at)} ago (updated automatically once a day)` : 'World data has not been read yet: it is loaded automatically.'}</span>${w ? ` <input type="button" class="button tntMapZoom" data-zoom="1.6" value="+" title="Zoom in (or Ctrl + mouse wheel)" /> <input type="button" class="button tntMapZoom" data-zoom="0.625" value="-" title="Zoom out" /> <input type="button" class="button tntMapZoom" data-zoom="0" value="Reset" /> <span style="color:${COLOR.dim};font-size:10.5px" title="Ctrl + wheel zooms at the cursor, drag moves the map, click an island for its players">Ctrl+wheel zoom, drag, click island</span>` : ''}`;
     return `<div class="tntPt" style="margin:0 0 3px;display:flex;flex-wrap:nowrap;gap:6px;align-items:center"><input type="button" class="button tntPtBack" value="\u25C0 Intelligence Center" />${tools}</div>${mapMsg ? `<div style="color:#c0392b">${esc(mapMsg)}</div>` : ''}${w && !sideBroken ? svg : w ? `<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${svg}</div><div style="width:240px;flex:none;box-sizing:border-box;font-size:11px;padding:6px 8px;border:1px solid #d9c98f;background:#fff9">${mapSel != null ? mapIsland(mapSel, w, own, recs) : mapLegend(w, own, recs)}</div></div>` : ''}`;
 }
 
@@ -792,6 +816,7 @@ export const playerTrackerModule = {
     init(ctx) {
         try { hsReset(); } catch (e) { /* ignore */ }
         try { ensureIkaLists(); } catch (e) { /* ignore */ }
+        setTimeout(() => { hsAuto().catch(() => { /* ignore */ }); }, 40000);
         ctx.bus.on('ikariam:island.refreshed', () => { try { observeNow(); } catch (e) { tnt.core.debug.warn(`[TNT] playerTracker failed: ${e && e.message}`, 1); } });
         ctx.bus.on('ikariam:player.details.seen', (e) => {
             try { const rec = db()[key(e.payload.ownerName)]; if (rec && observeScores(rec, e.payload)) { save(); tnt.core.bus.emit('playerTracker:changed', { events: 1 }, 'playerTracker'); } }
@@ -807,7 +832,7 @@ export const playerTrackerModule = {
         ['mousedown', 'mousemove', 'mouseup'].forEach(n => document.addEventListener(n, onMapMouse, true));
         document.addEventListener('dragstart', onDrag, true); document.addEventListener('dragover', onDrag, true); document.addEventListener('drop', onDrag, true); document.addEventListener('dragend', onDrag, true);
         try { fillHighscore(); } catch (e) { /* ignore */ }
-        tnt.debug?.probe?.('ika-map: state', () => { const pt = tnt.data.storage.playerTracker || {}, t = (x) => (x ? `${Math.round((Date.now() - x) / 60000)} min ago` : null); return { host: location.hostname, listRead: t(pt.ikaLists && pt.ikaLists.at), listTried: t(pt.ikaListsTry), supported: ikaOn(), players: Object.keys(db()).length, autoDone: t(pt.ikaAutoOk), autoTried: t(pt.ikaAutoTry), autoError: pt.ikaAutoErr || null, worldLoaded: t(pt.world && pt.world.at), withIkaData: Object.values(db()).filter(r => r.ikaMap).length }; });
+        tnt.debug?.probe?.('ika-map: state', () => { const pt = tnt.data.storage.playerTracker || {}, t = (x) => (x ? `${Math.round((Date.now() - x) / 60000)} min ago` : null); return { host: location.hostname, listRead: t(pt.ikaLists && pt.ikaLists.at), listTried: t(pt.ikaListsTry), supported: ikaOn(), players: Object.keys(db()).length, autoDone: t(pt.ikaAutoOk), autoTried: t(pt.ikaAutoTry), autoError: pt.ikaAutoErr || null, highscoreAuto: { lists: pt.hsAutoN || 0, error: pt.hsAutoErr || null, tried: t(pt.hsAutoTry) }, worldLoaded: t(pt.world && pt.world.at), withIkaData: Object.values(db()).filter(r => r.ikaMap).length }; });
         tnt.debug?.probe?.('highscore: menu link', () => { const a = hsLink(); return a ? a.outerHTML.slice(0, 500) : 'no link found'; });
         tnt.debug?.probe?.('highscore: inputs and forms', () => (/[?&]view=highscore\b/.test(window.location.search) ? { bodyId: document.body.id, windows: [...document.querySelectorAll('[id$="_c"], .mainContentBox')].map(e => e.id || e.className).slice(0, 12), pending: (() => { try { return sessionStorage.getItem('tntHighscoreName'); } catch (e) { return null; } })(), inputs: [...document.querySelectorAll('input[type="text"], form')].slice(0, 12).map(e => e.outerHTML.slice(0, 400)) } : 'not on the highscore page'));
         if (typeof MutationObserver !== 'undefined') {
