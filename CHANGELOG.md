@@ -1,6 +1,7 @@
 # Changelog - All notable changes to TNT Collection will be documented in this file.
 
 ## [Unreleased]
+- The new merchantNavy advertising banner is hidden with the other premium banners (dev.55).
 - Player tracker (follows every other player on the islands where you have a town automatically; Track button for players elsewhere): star a player in the mine dialog list; the Players tab in TNT Options shows their towns, levels, donations per day and a change log (dev.40), Spy button next to Refresh opens the same list in a dialog (dev.41).
 
 ### Added

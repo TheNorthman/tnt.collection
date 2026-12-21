@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.54
+// @version      3.3.0-dev.55
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -727,6 +727,13 @@
       const onlyChild = wrap && wrap.children.length === 1;
       const centered = wrap && wrap.classList && wrap.classList.contains("center");
       out.push(onlyChild && centered ? wrap : a);
+    }
+    for (const a of root.querySelectorAll('div.center > a[onclick*="view=merchantNavy"]')) {
+      const wrap = a.parentElement;
+      const img = a.children && a.children.length === 1 ? a.children[0] : null;
+      const tall = wrap && /height:\s*60px/.test(wrap.getAttribute && wrap.getAttribute("style") || wrap.style && wrap.style.cssText || "");
+      const clickable = img && img.classList && img.classList.contains("clickable");
+      if (wrap && wrap.children.length === 1 && tall && clickable && !out.includes(wrap)) out.push(wrap);
     }
     return out;
   }
