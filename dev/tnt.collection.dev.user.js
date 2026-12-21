@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.88
+// @version      3.3.0-dev.89
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5232,6 +5232,12 @@ ${line}
 .tntPt tr.tot td{background:#F5E6B8;font-weight:bold}
 .tntPt h4{margin:8px 0 2px;font-size:12px;color:#542C0F}
 .tntPt a.tntPtGo{cursor:pointer;color:#1f5f99;text-decoration:underline}.tntPt a.tntPtGo:hover{color:#b52a2a}
+.tntStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:2px 0 4px}
+.tntStat{display:flex;gap:8px;align-items:center;padding:5px 8px;border:1px solid #D9C98F;border-radius:4px;background:linear-gradient(#FFF9E0,#F4E7B8)}
+.tntStatIcon{flex:none;min-width:30px;text-align:center}
+.tntStatBig{font-size:19px;font-weight:bold;color:#542C0F;line-height:1.1}
+.tntStatLabel{font-size:11px;color:#542C0F}
+.tntStatSub{font-size:10px;color:#8a7a5a}
 .tntIcGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;margin-top:4px}
 .tntIcWide{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
 .tntIcFrame{border:1px solid #D9A55B;border-radius:4px;background:#FBF3D5;padding:5px 7px;cursor:pointer;box-shadow:0 1px 2px #0003;min-width:0}
@@ -5376,6 +5382,8 @@ ${line}
       <div style="font-size:10px;color:${COLOR.dim};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${last ? `${ago(last.t)} ago: ${esc2(describe(last))}` : "no change yet"}</div>
     </div>`;
   }
+  var RES_ICON = (f) => `<img src="/cdn/all/both/resources/icon_${f}.png" alt="" style="height:26px;width:auto" onerror="this.remove()">`;
+  var statTile = (icon2, big, label, sub) => `<div class="tntStat"><div class="tntStatIcon">${icon2}</div><div><div class="tntStatBig">${big}</div><div class="tntStatLabel">${label}</div><div class="tntStatSub">${sub}</div></div></div>`;
   function dashboard(recs) {
     const own = ownIslandIds(), islands = ownIslandList(recs);
     let allTotal = 0, myTotal = 0, seenMines = 0;
@@ -5390,8 +5398,12 @@ ${line}
     const rated = recs.map((r) => ({ r, rt: donorRating(r) })).filter((x) => x.rt.ratio != null).sort((a, b) => a.rt.ratio - b.rt.ratio);
     const weakest = rated.slice(0, 5);
     return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>Intelligence Center</h3><div class="content" style="padding:4px 8px;">
-      <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div>${islands.length} island${islands.length === 1 ? "" : "s"} of yours, ${islands.length * 2} mines, ${seenMines} seen. All donations seen <b>${fmt2(allTotal)}</b>, yours <b style="color:${COLOR.up}">${fmt2(myTotal)}</b> (${pctText(pct2(myTotal, allTotal))}). ${recs.length} players followed.</div>
-        <span><input type="button" class="button" data-go-map="1" value="World map" /> <input type="button" class="button tntPtCopyAll" value="Copy all as text" /></span></div>
+      <div class="tntStats">
+        ${statTile('<img src="/cdn/all/both/layout/btn_island.jpg" alt="" style="height:30px;width:auto;border-radius:4px">', islands.length, `island${islands.length === 1 ? "" : "s"} of yours`, `${islands.length * 2} mines, ${seenMines} seen`)}
+        ${statTile(RES_ICON("wood"), fmt2(allTotal), "donated by everyone", "in the mines we have seen")}
+        ${statTile(RES_ICON("wood"), `<span style="color:${COLOR.up}">${fmt2(myTotal)}</span>`, "donated by you", `${pctText(pct2(myTotal, allTotal))} of all`)}
+        ${statTile(RES_ICON("population"), recs.length, `player${recs.length === 1 ? "" : "s"} followed`, `${weakest.length} rated`)}
+      </div>
       ${showSec("islands") ? `<h4>Islands <span style="font-weight:normal;color:${COLOR.dim}">(click a frame for the island dashboard)</span></h4>
       <div class="tntIcGrid">${islands.map((i) => islandFrame(i, recs)).join("") || "<div>No island of yours is known yet.</div>"}</div>` : ""}
       ${showSec("bad") && weakest.length ? `<h4>Weakest donors <span style="font-weight:normal;color:${COLOR.dim}">(his donations against the share his workers ask for; 1.0x = fair)</span></h4><div class="tntIcGrid tntIcWide">${weakest.map((x) => `<div class="tntIcFrame" data-go-player="${esc2(x.r.name)}" style="padding:3px 6px"><div style="display:flex;justify-content:space-between"><b>${esc2(x.r.name)}</b>${stateChip(x.r)}</div>${gauge(x.rt, false)}</div>`).join("")}</div>` : ""}
@@ -5549,7 +5561,6 @@ ${line}
   }
   function ikaBox(rec) {
     const m = rec.ikaMap, busy = ikaBusy === rec.name;
-    const mapBtn = `<input type="button" class="button" data-go-map="1" value="World map" />`;
     const btn = `<input type="button" class="button tntIkaFetch" data-ika-name="${esc2(rec.name)}" value="${busy ? "Fetching..." : m ? Date.now() - m.at < IKA_WAIT ? `Fetched (again in ${waitText(IKA_WAIT - (Date.now() - m.at))})` : "Fetch again" : "Fetch from ika-map"}" />`;
     let body = "";
     if (m) {
@@ -5567,7 +5578,7 @@ ${line}
       body = `${donate}${towns}<div style="font-size:10.5px;color:${COLOR.dim}">Fetched ${ago(m.at)} ago from ika-map.com (a third party site, data may lag the game).</div>`;
     }
     return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>ika-map (third party)</h3><div class="content" style="padding:4px 8px;">
-      <div>${btn} ${mapBtn} <span style="color:${COLOR.dim};font-size:10.5px">Asks api.ika-map.com about this player when pressed. Nothing is sent automatically.</span></div>${ikaMsg ? `<div style="color:#c0392b">${esc2(ikaMsg)}</div>` : ""}${body}
+      <div>${btn} <span style="color:${COLOR.dim};font-size:10.5px">Asks api.ika-map.com about this player when pressed. Nothing is sent automatically.</span></div>${ikaMsg ? `<div style="color:#c0392b">${esc2(ikaMsg)}</div>` : ""}${body}
     </div></div>`;
   }
   var mapBusy = false;
@@ -5753,12 +5764,13 @@ ${line}
   var sideWanted = () => !sideBroken;
   var showSec = (k) => ((tnt.data.storage.playerTracker || {}).show || {})[k] !== false;
   function navInner() {
-    const chk = (k, label) => `<div><a class="tntPtGo" data-nav-toggle="${k}" style="text-decoration:none">${showSec(k) ? "\u2611" : "\u2610"} ${label}</a></div>`;
-    return `${nav.v !== "dash" ? '<div style="margin-bottom:4px"><a class="tntPtGo tntPtBack">\u25C0 Dashboard</a></div>' : ""}
+    const chk = (k, label) => `<div style="margin:1px 0"><a class="tntPtGo" data-nav-toggle="${k}" style="text-decoration:none;color:#542C0F;font-weight:bold">${showSec(k) ? "\u2611" : "\u2610"} ${label}</a></div>`;
+    const btn = (attrs, label) => `<div class="centerButton" style="margin:4px 0;text-align:center"><a class="button" ${attrs} style="cursor:pointer">${label}</a></div>`;
+    return `${nav.v !== "dash" ? btn('data-back-dash="1"', "\u25C0 Dashboard") : ""}
+      <div style="color:#542C0F;margin:2px 0 3px">Show on the dashboard</div>
       ${chk("islands", "Islands")}${chk("players", "Players")}${chk("bad", "Bad donors")}
       <hr style="border:0;border-top:1px solid #d9c98f;margin:6px 0">
-      <div><a class="tntPtGo" data-go-map="1"${nav.v === "map" ? ' style="font-weight:bold"' : ""}>World view</a></div>
-      <div><a class="tntPtGo" data-go-messages="1"${nav.v === "messages" ? ' style="font-weight:bold"' : ""}>Diplomacy messages</a> <span style="color:${COLOR.dim}">${savedMsgs().length}</span></div>`;
+      ${btn('data-go-map="1"', "World view")}${btn('data-go-messages="1"', `Diplomacy messages (${savedMsgs().length})`)}${btn('data-copy-all="1"', "Copy all as text")}`;
   }
   var sideInner = () => {
     const w = (tnt.data.storage.playerTracker || {}).world;
@@ -6162,7 +6174,7 @@ ${line}
       if (!rerender()) openDialog();
       return;
     }
-    if (t.closest(".tntPtBack")) {
+    if (t.closest(".tntPtBack") || t.closest("[data-back-dash]")) {
       nav = { v: "dash" };
       if (!rerender()) openDialog();
       return;
@@ -6195,13 +6207,15 @@ ${line}
       decorateStars();
       return;
     }
-    const allBtn = t.closest(".tntPtCopyAll");
+    const allBtn = t.closest(".tntPtCopyAll, [data-copy-all]");
     if (allBtn) {
       e.preventDefault();
       if (navigator.clipboard) navigator.clipboard.writeText(overviewText()).then(() => {
         allBtn.value = "Copied";
+        allBtn.textContent = "Copied";
       }, () => {
         allBtn.value = "Copy failed";
+        allBtn.textContent = "Copy failed";
       });
       return;
     }
