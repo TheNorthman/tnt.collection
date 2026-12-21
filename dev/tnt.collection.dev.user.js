@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.57
+// @version      3.3.0-dev.58
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3445,8 +3445,14 @@
         }
         try {
           const url = new URL(window.location.href);
+          const from = url.searchParams.get("view") || document.body && document.body.id || "city";
           url.search = "";
           url.searchParams.set("view", view);
+          url.searchParams.set("oldBackgroundView", from);
+          for (const k of ["mainbox_x", "mainbox_y", "mainbox_z", "sidebar_x", "sidebar_y", "sidebar_z"]) {
+            const v = typeof ikariam !== "undefined" ? ikariam[k] : void 0;
+            if (Number.isFinite(v)) url.searchParams.set(k, v);
+          }
           for (const k of allowed[view]) {
             const v = Number(params[k]);
             if (!Number.isInteger(v) || v <= 0) {
@@ -5125,25 +5131,24 @@ ${line}
       name = sessionStorage.getItem("tntHighscoreName");
     } catch (e) {
     }
-    if (!name || document.body.id !== "highscore") return;
+    if (!name || !/[?&]view=highscore\b/.test(window.location.search)) return;
     let tries = 0;
     const attempt = () => {
-      const inputs = [...document.querySelectorAll('#mainview input[type="text"], #mainview input:not([type])')].filter((i) => !i.closest("#tntOptionsView"));
-      const input = inputs.find((i) => /search|name|player/i.test(`${i.id} ${i.name} ${i.className}`)) || inputs[0];
+      const input = [...document.querySelectorAll('#mainview input[type="text"], #mainview input:not([type])')].find((i) => i.closest("form, .content, .contentBox01h") && i.closest("form, .content, .contentBox01h").querySelector("select"));
       if (input) {
-        input.value = name;
-        ["input", "change"].forEach((ev) => input.dispatchEvent(new Event(ev, { bubbles: true })));
-        const form = input.closest("form");
-        const go = form && form.querySelector('input[type="submit"], button[type="submit"], .button');
         try {
           sessionStorage.removeItem("tntHighscoreName");
         } catch (e) {
         }
+        input.focus();
+        input.value = name;
+        ["input", "change"].forEach((ev) => input.dispatchEvent(new Event(ev, { bubbles: true })));
+        const scope = input.closest("form") || input.closest(".content") || input.closest(".contentBox01h");
+        const go = scope && (scope.querySelector('input[type="submit"]') || scope.querySelector("input.button, button"));
         if (go) go.click();
-        else input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 13, bubbles: true }));
         return;
       }
-      if (++tries < 20) setTimeout(attempt, 300);
+      if (++tries < 40) setTimeout(attempt, 300);
     };
     attempt();
   }
@@ -5177,7 +5182,7 @@ ${line}
         fillHighscore();
       } catch (e) {
       }
-      tnt.debug?.probe?.("highscore: inputs and forms", () => document.body.id === "highscore" ? [...document.querySelectorAll("#mainview form, #mainview input")].slice(0, 12).map((e) => e.outerHTML.slice(0, 400)) : "not on the highscore page");
+      tnt.debug?.probe?.("highscore: inputs and forms", () => /[?&]view=highscore\b/.test(window.location.search) ? [...document.querySelectorAll("#mainview form, #mainview input")].slice(0, 12).map((e) => e.outerHTML.slice(0, 400)) : "not on the highscore page");
       if (typeof MutationObserver !== "undefined") {
         observer3 = new MutationObserver(() => {
           if (timer) return;

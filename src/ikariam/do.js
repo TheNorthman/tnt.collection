@@ -387,8 +387,15 @@ tnt.ikariam.do = {
             if (!Object.prototype.hasOwnProperty.call(allowed, view)) { issue('rejected', { command: 'page.open', reason: 'unknown-view' }); return false; }
             try {
                 const url = new URL(window.location.href);
+                const from = url.searchParams.get('view') || (document.body && document.body.id) || 'city';
                 url.search = '';
                 url.searchParams.set('view', view);
+                // keep the current background and the window positions, like the mine link does: else the game shows the world map and puts the window in a default place
+                url.searchParams.set('oldBackgroundView', from);
+                for (const k of ['mainbox_x', 'mainbox_y', 'mainbox_z', 'sidebar_x', 'sidebar_y', 'sidebar_z']) {
+                    const v = typeof ikariam !== 'undefined' ? ikariam[k] : undefined;
+                    if (Number.isFinite(v)) url.searchParams.set(k, v);
+                }
                 for (const k of allowed[view]) { const v = Number(params[k]); if (!Number.isInteger(v) || v <= 0) { issue('rejected', { command: 'page.open', reason: 'invalid-' + k }); return false; } url.searchParams.set(k, v); }
                 issue('issued', { command: 'page.open', view });
                 window.location.href = url.toString();

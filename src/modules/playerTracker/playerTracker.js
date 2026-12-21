@@ -239,21 +239,23 @@ export function openDialog() {
 function fillHighscore() {
     let name = null;
     try { name = sessionStorage.getItem('tntHighscoreName'); } catch (e) { /* no storage */ }
-    if (!name || document.body.id !== 'highscore') return;
+    // the highscore is a window over the map: body id is the map's, so the address says what was asked for
+    if (!name || !/[?&]view=highscore\b/.test(window.location.search)) return;
     let tries = 0;
     const attempt = () => {
-        const inputs = [...document.querySelectorAll('#mainview input[type="text"], #mainview input:not([type])')].filter(i => !i.closest('#tntOptionsView'));
-        const input = inputs.find(i => /search|name|player/i.test(`${i.id} ${i.name} ${i.className}`)) || inputs[0];
+        // the search form: a text input in the main window next to the score selects and a Submit button
+        const input = [...document.querySelectorAll('#mainview input[type="text"], #mainview input:not([type])')].find(i => i.closest('form, .content, .contentBox01h') && i.closest('form, .content, .contentBox01h').querySelector('select'));
         if (input) {
+            try { sessionStorage.removeItem('tntHighscoreName'); } catch (e) { /* ignore */ }
+            input.focus();
             input.value = name;
             ['input', 'change'].forEach(ev => input.dispatchEvent(new Event(ev, { bubbles: true })));
-            const form = input.closest('form');
-            const go = form && form.querySelector('input[type="submit"], button[type="submit"], .button');
-            try { sessionStorage.removeItem('tntHighscoreName'); } catch (e) { /* ignore */ }
-            if (go) go.click(); else input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true }));
+            const scope = input.closest('form') || input.closest('.content') || input.closest('.contentBox01h');
+            const go = scope && (scope.querySelector('input[type="submit"]') || scope.querySelector('input.button, button'));
+            if (go) go.click();
             return;
         }
-        if (++tries < 20) setTimeout(attempt, 300);
+        if (++tries < 40) setTimeout(attempt, 300);
     };
     attempt();
 }
@@ -270,7 +272,7 @@ export const playerTrackerModule = {
         });
         document.addEventListener('click', onClick, true);
         try { fillHighscore(); } catch (e) { /* ignore */ }
-        tnt.debug?.probe?.('highscore: inputs and forms', () => (document.body.id === 'highscore' ? [...document.querySelectorAll('#mainview form, #mainview input')].slice(0, 12).map(e => e.outerHTML.slice(0, 400)) : 'not on the highscore page'));
+        tnt.debug?.probe?.('highscore: inputs and forms', () => (/[?&]view=highscore\b/.test(window.location.search) ? [...document.querySelectorAll('#mainview form, #mainview input')].slice(0, 12).map(e => e.outerHTML.slice(0, 400)) : 'not on the highscore page'));
         if (typeof MutationObserver !== 'undefined') {
             observer = new MutationObserver(() => { if (timer) return; timer = setTimeout(() => { timer = null; try { decorateStars(); } catch (e) { /* ignore */ } }, 100); });
             observer.observe(document.body, { childList: true, subtree: true });
