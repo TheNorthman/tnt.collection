@@ -25,6 +25,7 @@ const when = (t) => new Date(t).toISOString().slice(0, 16).replace('T', ' ');
 export function isTracked(name) { return !!db()[key(name)]; }
 
 function observeNow() {
+    ensureIkaLists();
     const island = tnt.ikariam.get.island.current();
     if (!island) return;
     // every other player on an island where the viewer has a town is followed automatically (stopping a player puts the name on the ignore list)
@@ -347,25 +348,29 @@ async function ikaGetText(url) {
     if (typeof GM_xmlhttpRequest !== 'function') throw new Error('ika-map not reachable');
     return new Promise((res, rej) => GM_xmlhttpRequest({ method: 'GET', url, timeout: 20000, onload: (r) => res(r.responseText), onerror: () => rej(new Error('request failed')), ontimeout: () => rej(new Error('timeout')) }));
 }
-const IKA_LISTS_STALE = 24 * 3600 * 1000, IKA_LISTS_RETRY = 3 * 3600 * 1000;
-// Which servers and worlds ika-map follows is read from ika-map's own site script (no list endpoint exists) and cached; the built-in copy is the fallback.
+const IKA_LISTS_STALE = 7 * 24 * 3600 * 1000, IKA_LISTS_RETRY = 3 * 3600 * 1000;
+// Which servers and worlds ika-map follows is read from ika-map's own site script (no list endpoint exists) and cached for 7 days.
 async function refreshIkaLists() {
     const pt = tnt.data.storage.playerTracker; if (!pt) return;
     pt.ikaListsTry = Date.now();
-    try { const l = parseSiteLists(await ikaGetText(LISTS_URL)); if (l) { pt.ikaLists = { at: Date.now(), servers: l.servers, worlds: l.worlds }; } } catch (e) { /* keep what we have */ }
+    try { const l = parseSiteLists(await ikaGetText(LISTS_URL)); if (l) pt.ikaLists = { at: Date.now(), servers: l.servers, worlds: l.worlds }; } catch (e) { /* keep what we have */ }
     tnt.core.storage.save();
 }
-// Resolves { server, world } for this game server, or { error } without any data call. A stale list is refreshed first (only inside a manual ika-map action).
+// Called when players are followed: asks ika-map for the list when we have none or it is 7 days old (failed tries wait 3 hours), then redraws.
+let ikaListsBusy = false;
+function ensureIkaLists() {
+    const pt = tnt.data.storage.playerTracker; if (!pt || ikaListsBusy || typeof location === 'undefined' || lookupHost(location.hostname, DEFAULT_LISTS).why === 'host') return;
+    const age = Date.now() - ((pt.ikaLists && pt.ikaLists.at) || 0);
+    if (pt.ikaLists && age < IKA_LISTS_STALE) return;
+    if (Date.now() - (pt.ikaListsTry || 0) < IKA_LISTS_RETRY) return;
+    ikaListsBusy = true;
+    refreshIkaLists().finally(() => { ikaListsBusy = false; try { rerender(); } catch (e) { /* ignore */ } });
+}
+// ika-map features are shown only when its own list says this server and world are supported (nothing shown while the list is unknown).
+const ikaOn = () => { const pt = tnt.data.storage.playerTracker || {}; return !!pt.ikaLists && !lookupHost(typeof location !== 'undefined' ? location.hostname : '', pt.ikaLists).why; };
 async function ikaCtx() {
-    const pt = tnt.data.storage.playerTracker || {};
-    const host = typeof location !== 'undefined' ? location.hostname : '';
-    const lists = () => pt.ikaLists || DEFAULT_LISTS;
-    let r = lookupHost(host, lists());
-    const age = Date.now() - ((pt.ikaLists && pt.ikaLists.at) || 0), tried = Date.now() - (pt.ikaListsTry || 0);
-    if ((r.why && r.why !== 'host' && age > IKA_LISTS_RETRY && tried > IKA_LISTS_RETRY) || (!r.why && age > IKA_LISTS_STALE && tried > IKA_LISTS_RETRY)) { await refreshIkaLists(); r = lookupHost(host, lists()); }
-    if (!r.why) return r;
-    const ago2 = pt.ikaLists ? ` (list from ika-map read ${ago(pt.ikaLists.at)} ago)` : '';
-    return { error: r.why === 'world' ? `ika-map does not follow world ${r.world} on server "${r.code}"${ago2}.` : r.why === 'server' ? `ika-map does not support game server "${r.code}"${ago2}.` : 'This is not an Ikariam game page.' };
+    const r = lookupHost(typeof location !== 'undefined' ? location.hostname : '', (tnt.data.storage.playerTracker || {}).ikaLists);
+    return r.why ? { error: 'ika-map does not support this world.' } : r;
 }
 let ikaBusy = null, ikaMsg = '';
 const IKA_WAIT = 3 * 3600 * 1000;   // ika-map is a third party: no refresh more often than every 3 hours
@@ -385,6 +390,7 @@ async function fetchIkaMap(rec) {
     ikaBusy = null; rerender();
 }
 function ikaBox(rec) {
+    if (!ikaOn()) return '';
     const m = rec.ikaMap, busy = ikaBusy === rec.name;
 
     const btn = `<input type="button" class="button tntIkaFetch" data-ika-name="${esc(rec.name)}" value="${busy ? 'Fetching...' : m ? (Date.now() - m.at < IKA_WAIT ? `Fetched (again in ${waitText(IKA_WAIT - (Date.now() - m.at))})` : 'Fetch again') : 'Fetch from ika-map'}" />`;
@@ -525,7 +531,7 @@ function playerDetail(rec) {
 
 export function panelHtml() {
     const recs = Object.values(db());
-    if (nav.v === 'map') return `${STYLE}${mapView()}`;
+    if (nav.v === 'map' && ikaOn()) return `${STYLE}${mapView()}`;
     if (nav.v === 'messages') return `${STYLE}${messagesView()}`;
     if (nav.v === 'island') return `${STYLE}${islandDashboard(recs, nav.id)}`;
     if (nav.v === 'player') { const rec = db()[key(nav.name)]; if (rec) return `${STYLE}<div class="tntPlayers" style="width:100%">${playerDetail(rec)}</div>`; nav = { v: 'dash' }; }
@@ -551,7 +557,7 @@ function navInner() {
       <div style="color:#542C0F;margin:2px 0 3px">Show on the dashboard</div>
       ${chk('islands', 'Islands')}${chk('players', 'Players')}${chk('bad', 'Bad donors')}
       <hr style="border:0;border-top:1px solid #d9c98f;margin:6px 0">
-      ${btn('data-go-map="1"', 'World view')}${btn('data-go-messages="1"', `Diplomacy messages (${savedMsgs().length})`)}${btn('data-copy-all="1"', 'Copy all as text')}`;
+      ${ikaOn() ? btn('data-go-map="1"', 'World view') : ''}${btn('data-go-messages="1"', `Diplomacy messages (${savedMsgs().length})`)}${btn('data-copy-all="1"', 'Copy all as text')}`;
 }
 const sideInner = () => { const w = (tnt.data.storage.playerTracker || {}).world; return `${STYLE}<div class="tntPt" style="font-size:11px;text-align:left;white-space:normal">${sideKind() === 'map' ? (mapSel != null ? mapIsland(mapSel, w, mapOwn(), db()) : mapLegend(w, mapOwn(), db())) : navInner()}</div>`; };
 const sideHtml = () => (sideWanted() ? `<div class="dynamic" id="tntMapSide" data-kind="${sideKind()}"><h3 class="header">${sideKind() === 'map' ? 'World map' : 'Navigation'}</h3><div class="content">${sideInner()}</div><div class="footer"></div></div>` : '');
@@ -692,6 +698,7 @@ export const playerTrackerModule = {
     description: 'Islands, players, donations and spies in one place: who gives, who does not, how things change',
     init(ctx) {
         try { hsReset(); } catch (e) { /* ignore */ }
+        try { ensureIkaLists(); } catch (e) { /* ignore */ }
         ctx.bus.on('ikariam:island.refreshed', () => { try { observeNow(); } catch (e) { tnt.core.debug.warn(`[TNT] playerTracker failed: ${e && e.message}`, 1); } });
         ctx.bus.on('ikariam:player.details.seen', (e) => {
             try { const rec = db()[key(e.payload.ownerName)]; if (rec && observeScores(rec, e.payload)) { save(); tnt.core.bus.emit('playerTracker:changed', { events: 1 }, 'playerTracker'); } }

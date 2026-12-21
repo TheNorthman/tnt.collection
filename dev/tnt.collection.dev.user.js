@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.91
+// @version      3.3.0-dev.92
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5118,6 +5118,7 @@ ${line}
   }
   function observeNow() {
     var _a;
+    ensureIkaLists();
     const island = tnt.ikariam.get.island.current();
     if (!island) return;
     if (ownIslandIds().has(island.id)) {
@@ -5536,7 +5537,7 @@ ${line}
     if (typeof GM_xmlhttpRequest !== "function") throw new Error("ika-map not reachable");
     return new Promise((res, rej) => GM_xmlhttpRequest({ method: "GET", url, timeout: 2e4, onload: (r) => res(r.responseText), onerror: () => rej(new Error("request failed")), ontimeout: () => rej(new Error("timeout")) }));
   }
-  var IKA_LISTS_STALE = 24 * 3600 * 1e3;
+  var IKA_LISTS_STALE = 7 * 24 * 3600 * 1e3;
   var IKA_LISTS_RETRY = 3 * 3600 * 1e3;
   async function refreshIkaLists() {
     const pt = tnt.data.storage.playerTracker;
@@ -5544,26 +5545,34 @@ ${line}
     pt.ikaListsTry = Date.now();
     try {
       const l = parseSiteLists(await ikaGetText(LISTS_URL));
-      if (l) {
-        pt.ikaLists = { at: Date.now(), servers: l.servers, worlds: l.worlds };
-      }
+      if (l) pt.ikaLists = { at: Date.now(), servers: l.servers, worlds: l.worlds };
     } catch (e) {
     }
     tnt.core.storage.save();
   }
-  async function ikaCtx() {
+  var ikaListsBusy = false;
+  function ensureIkaLists() {
+    const pt = tnt.data.storage.playerTracker;
+    if (!pt || ikaListsBusy || typeof location === "undefined" || lookupHost(location.hostname, DEFAULT_LISTS).why === "host") return;
+    const age = Date.now() - (pt.ikaLists && pt.ikaLists.at || 0);
+    if (pt.ikaLists && age < IKA_LISTS_STALE) return;
+    if (Date.now() - (pt.ikaListsTry || 0) < IKA_LISTS_RETRY) return;
+    ikaListsBusy = true;
+    refreshIkaLists().finally(() => {
+      ikaListsBusy = false;
+      try {
+        rerender();
+      } catch (e) {
+      }
+    });
+  }
+  var ikaOn = () => {
     const pt = tnt.data.storage.playerTracker || {};
-    const host = typeof location !== "undefined" ? location.hostname : "";
-    const lists = () => pt.ikaLists || DEFAULT_LISTS;
-    let r = lookupHost(host, lists());
-    const age = Date.now() - (pt.ikaLists && pt.ikaLists.at || 0), tried = Date.now() - (pt.ikaListsTry || 0);
-    if (r.why && r.why !== "host" && age > IKA_LISTS_RETRY && tried > IKA_LISTS_RETRY || !r.why && age > IKA_LISTS_STALE && tried > IKA_LISTS_RETRY) {
-      await refreshIkaLists();
-      r = lookupHost(host, lists());
-    }
-    if (!r.why) return r;
-    const ago2 = pt.ikaLists ? ` (list from ika-map read ${ago(pt.ikaLists.at)} ago)` : "";
-    return { error: r.why === "world" ? `ika-map does not follow world ${r.world} on server "${r.code}"${ago2}.` : r.why === "server" ? `ika-map does not support game server "${r.code}"${ago2}.` : "This is not an Ikariam game page." };
+    return !!pt.ikaLists && !lookupHost(typeof location !== "undefined" ? location.hostname : "", pt.ikaLists).why;
+  };
+  async function ikaCtx() {
+    const r = lookupHost(typeof location !== "undefined" ? location.hostname : "", (tnt.data.storage.playerTracker || {}).ikaLists);
+    return r.why ? { error: "ika-map does not support this world." } : r;
   }
   var ikaBusy = null;
   var ikaMsg = "";
@@ -5603,6 +5612,7 @@ ${line}
     rerender();
   }
   function ikaBox(rec) {
+    if (!ikaOn()) return "";
     const m = rec.ikaMap, busy = ikaBusy === rec.name;
     const btn = `<input type="button" class="button tntIkaFetch" data-ika-name="${esc2(rec.name)}" value="${busy ? "Fetching..." : m ? Date.now() - m.at < IKA_WAIT ? `Fetched (again in ${waitText(IKA_WAIT - (Date.now() - m.at))})` : "Fetch again" : "Fetch from ika-map"}" />`;
     let body = "";
@@ -5781,7 +5791,7 @@ ${line}
   }
   function panelHtml() {
     const recs = Object.values(db());
-    if (nav.v === "map") return `${STYLE}${mapView()}`;
+    if (nav.v === "map" && ikaOn()) return `${STYLE}${mapView()}`;
     if (nav.v === "messages") return `${STYLE}${messagesView()}`;
     if (nav.v === "island") return `${STYLE}${islandDashboard(recs, nav.id)}`;
     if (nav.v === "player") {
@@ -5813,7 +5823,7 @@ ${line}
       <div style="color:#542C0F;margin:2px 0 3px">Show on the dashboard</div>
       ${chk("islands", "Islands")}${chk("players", "Players")}${chk("bad", "Bad donors")}
       <hr style="border:0;border-top:1px solid #d9c98f;margin:6px 0">
-      ${btn('data-go-map="1"', "World view")}${btn('data-go-messages="1"', `Diplomacy messages (${savedMsgs().length})`)}${btn('data-copy-all="1"', "Copy all as text")}`;
+      ${ikaOn() ? btn('data-go-map="1"', "World view") : ""}${btn('data-go-messages="1"', `Diplomacy messages (${savedMsgs().length})`)}${btn('data-copy-all="1"', "Copy all as text")}`;
   }
   var sideInner = () => {
     const w = (tnt.data.storage.playerTracker || {}).world;
@@ -5993,6 +6003,10 @@ ${line}
     init(ctx) {
       try {
         hsReset();
+      } catch (e) {
+      }
+      try {
+        ensureIkaLists();
       } catch (e) {
       }
       ctx.bus.on("ikariam:island.refreshed", () => {
