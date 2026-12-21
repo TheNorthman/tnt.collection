@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.58
+// @version      3.3.0-dev.59
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5134,7 +5134,7 @@ ${line}
     if (!name || !/[?&]view=highscore\b/.test(window.location.search)) return;
     let tries = 0;
     const attempt = () => {
-      const input = [...document.querySelectorAll('#mainview input[type="text"], #mainview input:not([type])')].find((i) => i.closest("form, .content, .contentBox01h") && i.closest("form, .content, .contentBox01h").querySelector("select"));
+      const input = [...document.querySelectorAll('input[type="text"], input:not([type])')].find((i) => !i.closest("#tntOptionsView, #chatWindow, #GF_toolbar") && i.closest("form, .content, .contentBox01h") && i.closest("form, .content, .contentBox01h").querySelector("select"));
       if (input) {
         try {
           sessionStorage.removeItem("tntHighscoreName");
@@ -5182,7 +5182,13 @@ ${line}
         fillHighscore();
       } catch (e) {
       }
-      tnt.debug?.probe?.("highscore: inputs and forms", () => /[?&]view=highscore\b/.test(window.location.search) ? [...document.querySelectorAll("#mainview form, #mainview input")].slice(0, 12).map((e) => e.outerHTML.slice(0, 400)) : "not on the highscore page");
+      tnt.debug?.probe?.("highscore: inputs and forms", () => /[?&]view=highscore\b/.test(window.location.search) ? { bodyId: document.body.id, windows: [...document.querySelectorAll('[id$="_c"], .mainContentBox')].map((e) => e.id || e.className).slice(0, 12), pending: (() => {
+        try {
+          return sessionStorage.getItem("tntHighscoreName");
+        } catch (e) {
+          return null;
+        }
+      })(), inputs: [...document.querySelectorAll('input[type="text"], form')].slice(0, 12).map((e) => e.outerHTML.slice(0, 400)) } : "not on the highscore page");
       if (typeof MutationObserver !== "undefined") {
         observer3 = new MutationObserver(() => {
           if (timer) return;

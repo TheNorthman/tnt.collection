@@ -244,7 +244,7 @@ function fillHighscore() {
     let tries = 0;
     const attempt = () => {
         // the search form: a text input in the main window next to the score selects and a Submit button
-        const input = [...document.querySelectorAll('#mainview input[type="text"], #mainview input:not([type])')].find(i => i.closest('form, .content, .contentBox01h') && i.closest('form, .content, .contentBox01h').querySelector('select'));
+        const input = [...document.querySelectorAll('input[type="text"], input:not([type])')].find(i => !i.closest('#tntOptionsView, #chatWindow, #GF_toolbar') && i.closest('form, .content, .contentBox01h') && i.closest('form, .content, .contentBox01h').querySelector('select'));
         if (input) {
             try { sessionStorage.removeItem('tntHighscoreName'); } catch (e) { /* ignore */ }
             input.focus();
@@ -272,7 +272,7 @@ export const playerTrackerModule = {
         });
         document.addEventListener('click', onClick, true);
         try { fillHighscore(); } catch (e) { /* ignore */ }
-        tnt.debug?.probe?.('highscore: inputs and forms', () => (/[?&]view=highscore\b/.test(window.location.search) ? [...document.querySelectorAll('#mainview form, #mainview input')].slice(0, 12).map(e => e.outerHTML.slice(0, 400)) : 'not on the highscore page'));
+        tnt.debug?.probe?.('highscore: inputs and forms', () => (/[?&]view=highscore\b/.test(window.location.search) ? { bodyId: document.body.id, windows: [...document.querySelectorAll('[id$="_c"], .mainContentBox')].map(e => e.id || e.className).slice(0, 12), pending: (() => { try { return sessionStorage.getItem('tntHighscoreName'); } catch (e) { return null; } })(), inputs: [...document.querySelectorAll('input[type="text"], form')].slice(0, 12).map(e => e.outerHTML.slice(0, 400)) } : 'not on the highscore page'));
         if (typeof MutationObserver !== 'undefined') {
             observer = new MutationObserver(() => { if (timer) return; timer = setTimeout(() => { timer = null; try { decorateStars(); } catch (e) { /* ignore */ } }, 100); });
             observer.observe(document.body, { childList: true, subtree: true });
