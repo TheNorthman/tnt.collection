@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.119
+// @version      3.3.0-dev.120
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5436,11 +5436,18 @@ ${line}
     try {
       const ownIds = Object.keys(tnt.data.storage.city || {});
       const mine = (island.cities || []).find((c) => c && c.ownerName && ownIds.includes(String(c.id)));
-      if (mine) {
+      const ownRow = island.mine && (island.mine.players || []).find((p) => p && p.own && p.name);
+      const myName = mine ? mine.ownerName : ownRow ? ownRow.name : null;
+      if (myName) {
         const pt = tnt.data.storage.playerTracker;
-        if (!pt.me || pt.me.name !== mine.ownerName) {
-          pt.me = { name: mine.ownerName };
+        if (!pt.me || pt.me.name !== myName) {
+          pt.me = { name: myName };
+          pt.ikaAutoTry = 0;
           save();
+          setTimeout(() => {
+            ikaAuto().catch(() => {
+            });
+          }, 3e3);
         }
       }
     } catch (e) {
@@ -6775,6 +6782,10 @@ ${line}
         fillHighscore();
       } catch (e) {
       }
+      tnt.debug?.probe?.("me: own player in the graph", () => {
+        const pt = tnt.data.storage.playerTracker || {};
+        return { name: pt.me ? pt.me.name : null, ikaPoints: pt.me && pt.me.ikaMap ? (pt.me.ikaMap.donate || []).length : null, ikaAt: pt.me && pt.me.ikaMap ? Math.round((Date.now() - pt.me.ikaMap.at) / 6e4) + " min ago" : null };
+      });
       tnt.debug?.probe?.("ika-map: state", () => {
         const pt = tnt.data.storage.playerTracker || {}, t = (x) => x ? `${Math.round((Date.now() - x) / 6e4)} min ago` : null;
         return { host: location.hostname, listRead: t(pt.ikaLists && pt.ikaLists.at), listTried: t(pt.ikaListsTry), supported: ikaOn(), players: Object.keys(db()).length, autoDone: t(pt.ikaAutoOk), autoTried: t(pt.ikaAutoTry), autoError: pt.ikaAutoErr || null, highscoreAuto: { lists: pt.hsAutoN || 0, error: pt.hsAutoErr || null, tried: t(pt.hsAutoTry), playersDone: Object.values(db()).filter((r) => r.hsScanAt && Date.now() - r.hsScanAt < IKA_DAY).length, log: pt.hsAutoLog || [] }, worldLoaded: t(pt.world && pt.world.at), withIkaData: Object.values(db()).filter((r) => r.ikaMap).length };
