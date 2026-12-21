@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.31
+// @version      3.3.0-dev.32
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1553,6 +1553,11 @@
     const m = new RegExp(`<td class="${cls}">[\\s\\S]*?cityId=(\\d+)[^>]*>([^<]*)</a>`).exec(html);
     return m ? { id: Number(m[1]), name: decode(m[2]) } : null;
   };
+  var nameOf = (html, cls) => {
+    const m = new RegExp(`<td class="${cls}">([\\s\\S]*?)</td>`).exec(html);
+    const t = m ? decode(m[1].replace(/<[^>]*>/g, " ").replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ")) : "";
+    return t ? { id: null, name: t } : null;
+  };
   function textSeconds(text2) {
     if (!text2) return null;
     let sec = 0, found = false;
@@ -1570,18 +1575,34 @@
       if (end && cur && el) countdowns[el[1]] = Number(end[1]) - Number(cur[1]);
     }
     const fleets = [];
+    const headings = [...html.matchAll(/Troop transports|Goods transports/gi)].map((m) => ({ at: m.index, troops: /^troop/i.test(m[0]) }));
+    let pos = 0;
     for (const chunk of html.split(/<tr class="eventRow">/).slice(1)) {
+      pos = html.indexOf(chunk, pos);
+      const before = headings.filter((h) => h.at < pos).pop();
+      pos += 1;
+      const troops = !!(before && before.troops);
       const ships = {};
       for (const m of chunk.matchAll(/ship_(transport|premium_transport|freighter) icon40"><\/span><\/td>\s*<td>(\d+)<\/td>/g)) ships[m[1] === "premium_transport" ? "premium" : m[1]] = Number(m[2]);
       const mission = /mission_icon (\w+)"\s*title="([^"]*)"/.exec(chunk);
-      const from = cityOf(chunk, "source"), target = cityOf(chunk, "target");
+      const from = cityOf(chunk, "source") || (troops ? nameOf(chunk, "source") : null), target = cityOf(chunk, "target") || (troops ? nameOf(chunk, "target") : null);
       if (!from || !target) continue;
       const owner = /<td class="target">[\s\S]*?receiverId=(\d+)[^>]*>\(([^)]*)\)/.exec(chunk);
       const etaId = (/\bid\s*=\s*["'](eta\d+)["']/.exec(chunk) || [])[1];
       const returning = /<td class="returning">/.test(chunk);
       const cargo = {}, seen = /* @__PURE__ */ new Set();
       let unknownGoods = 0;
-      const payload = /<div class="payload">([\s\S]*?)<\/div>/.exec(chunk);
+      let units = null;
+      if (troops) {
+        const load = /([\d.,]+)\s*\/\s*([\d.,]+)/.exec(chunk.replace(/<[^>]*>/g, " "));
+        const byUnit = {};
+        for (const m of chunk.matchAll(/title="([\d.,]+) ([^"]+)"/g)) byUnit[decode(m[2])] = Number(m[1].replace(/[.,]/g, ""));
+        const num7 = (x) => Number(String(x).replace(/[.,]/g, ""));
+        units = { count: load ? num7(load[1]) : Object.values(byUnit).reduce((a, b) => a + b, 0), capacity: load ? num7(load[2]) : null, byUnit };
+        const n = /<td[^>]*>\s*(\d+)\s*(?:<|\s)/.exec(chunk);
+        if (n && !ships.transport && !ships.freighter && !ships.premium) ships.transport = Number(n[1]);
+      }
+      const payload = troops ? null : /<div class="payload">([\s\S]*?)<\/div>/.exec(chunk);
       if (payload) for (const m of payload[1].matchAll(/title="([\d.,]+) ([^"]+)"/g)) {
         if (seen.has(m[0])) continue;
         seen.add(m[0]);
@@ -1593,6 +1614,8 @@
         eventId: Number((/eventId=(\d+)/.exec(chunk) || [])[1] || (etaId || "").replace("eta", "")) || null,
         mission: mission ? mission[1] : null,
         missionTitle: mission ? decode(mission[2]) : "",
+        troops,
+        units,
         returning,
         loading: /\(loading\)/i.test(chunk) || /loading/i.test(mission ? mission[2] : ""),
         ships: { transport: ships.transport || 0, premium: ships.premium || 0, freighter: ships.freighter || 0 },
@@ -1604,6 +1627,7 @@
         cargo,
         unknownGoods
       });
+      if (troops) fleets[fleets.length - 1].raw = chunk.replace(/\s+/g, " ").slice(0, 900);
       if (fleets[fleets.length - 1].endsIn === null) {
         const i = chunk.indexOf("eta");
         fleets[fleets.length - 1].etaRaw = JSON.stringify(chunk.slice(Math.max(0, i - 60), i + 240));
@@ -3504,9 +3528,9 @@
   // src/shared/incoming.js
   var MOVEMENTS_VERSION = 2;
   var MOVEMENT_MAX_AGE = 6 * 3600 * 1e3;
-  function incomingTo(movements, cityId, now = Date.now(), key = null) {
+  function incomingTo(movements, cityId, now = Date.now(), key = null, cityName = null) {
     if (!movements || movements.v !== MOVEMENTS_VERSION || !Array.isArray(movements.fleets)) return [];
-    return movements.fleets.filter((f) => Number(f.to?.id) === Number(cityId) && Number.isFinite(f.arriveAt) && f.arriveAt > now && Object.values(f.cargo || {}).some((n) => n > 0) && (!key || f.cargo[key] > 0)).sort((a, b) => a.arriveAt - b.arriveAt);
+    return movements.fleets.filter((f) => (Number(f.to?.id) === Number(cityId) || f.to?.id == null && cityName && f.to?.name === cityName) && Number.isFinite(f.arriveAt) && f.arriveAt > now && (f.troops ? !key && f.units?.count > 0 : Object.values(f.cargo || {}).some((n) => n > 0) && (!key || f.cargo[key] > 0))).sort((a, b) => a.arriveAt - b.arriveAt);
   }
   function cargoTotals(fleets) {
     const t = {};
@@ -3966,7 +3990,7 @@
         });
         tnt.data.storage.movements = toMovements(e.payload);
         tnt.core.storage.save();
-        tnt.debug?.report?.("movements: last fleet.seen", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), source: e.payload.source, fleets: e.payload.fleets.length, first: e.payload.fleets[0] || null });
+        tnt.debug?.report?.("movements: last fleet.seen", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), source: e.payload.source, fleets: e.payload.fleets.length, first: e.payload.fleets[0] || null, troopSample: e.payload.fleets.find((f) => f.troops) || null });
       }));
       tnt.debug?.probe?.("movements: stored and per own town", () => {
         const mv = tnt.data.storage.movements, now = Date.now();
@@ -8023,8 +8047,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   }
   function incomingBlock(cityId, key = null) {
     const mv = tnt.data.storage.movements, now = Date.now();
-    const fleets = incomingTo(mv, cityId, now, key);
+    const fleets = incomingTo(mv, cityId, now, key, tnt.data.storage.city?.[cityId]?.cityName || tnt.data.storage.city?.[cityId]?.name || null);
     if (!fleets.length) return null;
+    const HELM = '<span style="display:inline-block;width:9px;height:17px;vertical-align:middle;margin-right:2px;background:url(/cdn/all/both/ikipedia/helm.png) no-repeat left top;background-size:contain;mix-blend-mode:multiply;"></span>';
+    const cargoOf = (f) => f.troops ? `${HELM}${bold(fmt(f.units?.count || 0))}` : goods(f.cargo);
     const goods = (cargo) => (key ? [key] : RESOURCE_KEYS).filter((k) => cargo[k] > 0).map((k) => `${resIcon(k)}${bold(fmt(cargo[k]))}`).join(" ");
     const routes = tnt.data.storage.fleetRoutes?.routes;
     const TRACK_W = 110, GRAD = "linear-gradient(90deg,#f2a23c,#7cc47c)";
@@ -8037,9 +8063,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const pct2 = Math.round(p * 100);
       return box(`<span style="position:absolute;left:0;right:0;top:1px;bottom:1px;background:${GRAD};background-size:${TRACK_W}px 100%;opacity:.3;border-radius:2px;"></span><span style="position:absolute;left:0;width:${pct2}%;top:1px;bottom:1px;background:${GRAD};background-size:${TRACK_W}px 100%;border-radius:2px;"></span><span style="position:absolute;left:${pct2}%;top:0;bottom:0;width:2px;margin-left:-1px;background:#000;opacity:.7;"></span>`, `${pct2}% of the way`);
     };
-    const rows = fleets.map((f) => ({ sw: null, cells: [goods(f.cargo), mute(`${f.returning ? "\u2190 " : ""}${f.other?.name || "?"}`), eta(f, now)] }));
-    const total = cargoTotals(fleets);
-    if (fleets.length > 1) rows.push({ sw: "#b98a50", total: true, cells: [goods(total), bold("Total"), mute(`${fleets.length} shipments`)] });
+    const rows = fleets.map((f) => ({ sw: null, cells: [cargoOf(f), mute(`${f.returning ? "\u2190 " : ""}${f.other?.name || "?"}`), eta(f, now)] }));
+    const goodsFleets = fleets.filter((f) => !f.troops), troopFleets = fleets.filter((f) => f.troops);
+    const total = cargoTotals(goodsFleets);
+    if (fleets.length > 1) rows.push({ sw: "#b98a50", total: true, cells: [[goodsFleets.length ? goods(total) : "", troopFleets.length ? `${HELM}${bold(fmt(troopFleets.reduce((a, f) => a + (f.units?.count || 0), 0)))}` : ""].filter(Boolean).join(" "), bold("Total"), mute(`${fleets.length} shipments`)] });
     const table = tnt.tooltip.legendTable(["", "From", "In"], rows, ["left", "left", "right"]);
     return { html: optOn("tooltipShowTransports") ? frame("Transport", table) : "", total, fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1e3) };
   }
@@ -8413,10 +8440,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const { total, rows } = groupMaxDamage(counts);
       const tot = groupTotals(counts);
       if (!rows.length) return tip({ title, notes: ["No units seen in the troops view yet (or none stationed)."] });
-      const nameOf = (code) => defs.find((u) => u.code === code);
-      const segs = rows.map((r, i) => ({ n: r.sum, color: color(i, rows.length), title: `${nameOf(r.code)?.name || r.code} ${fmt(r.sum)}` }));
+      const nameOf2 = (code) => defs.find((u) => u.code === code);
+      const segs = rows.map((r, i) => ({ n: r.sum, color: color(i, rows.length), title: `${nameOf2(r.code)?.name || r.code} ${fmt(r.sum)}` }));
       const tbl = tnt.tooltip.legendTable(["", "Count", "Dmg each", "Sum", "Hit points"], rows.map((r) => {
-        const u = nameOf(r.code);
+        const u = nameOf2(r.code);
         const w = TNT_UNIT_STATS[r.code]?.weapons || [];
         return { sw: null, cells: [`${u ? spriteIcon(u) : ""}${u?.name || r.code}`, fmt(r.n), `${fmt(r.each)}`, bold(fmt(r.sum)), fmt(r.n * (TNT_UNIT_STATS[r.code]?.hp || 0))], title: w.map((x) => `${x[0]} ${x[1]}`).join(" / ") };
       }));

@@ -5,10 +5,12 @@ export const MOVEMENTS_VERSION = 2;
 export const MOVEMENT_MAX_AGE = 6 * 3600 * 1000;
 
 // Fleets carrying goods to town `cityId` that have not arrived yet, soonest first. key: only fleets with that resource.
-export function incomingTo(movements, cityId, now = Date.now(), key = null) {
+// Troop transports (soldiers, no goods) are listed for the town too, but never for a single resource. cityName matches troop rows without a town id.
+export function incomingTo(movements, cityId, now = Date.now(), key = null, cityName = null) {
     if (!movements || movements.v !== MOVEMENTS_VERSION || !Array.isArray(movements.fleets)) return [];
     return movements.fleets
-        .filter(f => Number(f.to?.id) === Number(cityId) && Number.isFinite(f.arriveAt) && f.arriveAt > now && Object.values(f.cargo || {}).some(n => n > 0) && (!key || f.cargo[key] > 0))
+        .filter(f => (Number(f.to?.id) === Number(cityId) || (f.to?.id == null && cityName && f.to?.name === cityName)) && Number.isFinite(f.arriveAt) && f.arriveAt > now
+            && (f.troops ? !key && f.units?.count > 0 : Object.values(f.cargo || {}).some(n => n > 0) && (!key || f.cargo[key] > 0)))
         .sort((a, b) => a.arriveAt - b.arriveAt);
 }
 

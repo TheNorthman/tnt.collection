@@ -111,8 +111,11 @@ function mineWorkers(cityId) {
 // key: only that resource. Returns { html, total, fleets, seenAgo } or null when nothing is coming.
 function incomingBlock(cityId, key = null) {
     const mv = tnt.data.storage.movements, now = Date.now();
-    const fleets = incomingTo(mv, cityId, now, key);
+    const fleets = incomingTo(mv, cityId, now, key, tnt.data.storage.city?.[cityId]?.cityName || tnt.data.storage.city?.[cityId]?.name || null);
     if (!fleets.length) return null;
+    // troop transports: the game's helm picture and the number of soldiers on board
+    const HELM = '<span style="display:inline-block;width:9px;height:17px;vertical-align:middle;margin-right:2px;background:url(/cdn/all/both/ikipedia/helm.png) no-repeat left top;background-size:contain;mix-blend-mode:multiply;"></span>';
+    const cargoOf = (f) => (f.troops ? `${HELM}${bold(fmt(f.units?.count || 0))}` : goods(f.cargo));
     const goods = (cargo) => (key ? [key] : RESOURCE_KEYS).filter(k => cargo[k] > 0).map(k => `${resIcon(k)}${bold(fmt(cargo[k]))}`).join(' ');
     // the arrival time sits on a bar that shows how far the transport has come (when the journey time of its route is known)
     const routes = tnt.data.storage.fleetRoutes?.routes;
@@ -128,9 +131,10 @@ function incomingBlock(cityId, key = null) {
         const pct = Math.round(p * 100);
         return box(`<span style="position:absolute;left:0;right:0;top:1px;bottom:1px;background:${GRAD};background-size:${TRACK_W}px 100%;opacity:.3;border-radius:2px;"></span><span style="position:absolute;left:0;width:${pct}%;top:1px;bottom:1px;background:${GRAD};background-size:${TRACK_W}px 100%;border-radius:2px;"></span><span style="position:absolute;left:${pct}%;top:0;bottom:0;width:2px;margin-left:-1px;background:#000;opacity:.7;"></span>`, `${pct}% of the way`);
     };
-    const rows = fleets.map(f => ({ sw: null, cells: [goods(f.cargo), mute(`${f.returning ? '← ' : ''}${f.other?.name || '?'}`), eta(f, now)] }));
-    const total = cargoTotals(fleets);
-    if (fleets.length > 1) rows.push({ sw: '#b98a50', total: true, cells: [goods(total), bold('Total'), mute(`${fleets.length} shipments`)] });
+    const rows = fleets.map(f => ({ sw: null, cells: [cargoOf(f), mute(`${f.returning ? '← ' : ''}${f.other?.name || '?'}`), eta(f, now)] }));
+    const goodsFleets = fleets.filter(f => !f.troops), troopFleets = fleets.filter(f => f.troops);
+    const total = cargoTotals(goodsFleets);
+    if (fleets.length > 1) rows.push({ sw: '#b98a50', total: true, cells: [[goodsFleets.length ? goods(total) : '', troopFleets.length ? `${HELM}${bold(fmt(troopFleets.reduce((a, f) => a + (f.units?.count || 0), 0)))}` : ''].filter(Boolean).join(' '), bold('Total'), mute(`${fleets.length} shipments`)] });
     const table = tnt.tooltip.legendTable(['', 'From', 'In'], rows, ['left', 'left', 'right']);
     return { html: optOn('tooltipShowTransports') ? frame('Transport', table) : '', total, fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1000) };
 }

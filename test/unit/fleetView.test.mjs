@@ -53,3 +53,16 @@ test('arrival span is found whatever the markup spacing', () => {
     const h = html.replace('<span id="eta1">3m 52s</span>', '<span\n\tclass="x"  id = "eta1" >3m 52s</span>').replace(/getCountdown[^;]*;/g, '');
     assert.equal(parseFleetView(h).fleets[0].endsIn, 232);
 });
+
+test('troop transports (section "Troop transports") are read as soldiers, not goods', () => {
+    const h = `<script>getCountdown({ enddate: '1000814', currentdate: '1000000', el: "eta9" });</script><div id="mainview"><h3>Troop transports</h3><table class="table01"><tr class="eventRow"><td>16</td><td><div class="mission_icon deployarmy" title="Deploy troops"></div></td><td class="source"><a href="?view=island&cityId=5">Herning</a></td><td class="gotoforeign"> </td><td class="target"><a href="?view=island&cityId=7">København</a> <a href="?view=sendIKMessage&receiverId=1">(TheNorthman )</a></td><td class="eta"><span id="eta9">13m 34s</span></td></tr><tr class="alt"><td><div class="payload">Cargo : 9385 / 9920</div></td></tr></table><h3>Goods transports</h3><table class="table01"></table></div>`;
+    const r = parseFleetView(h), f = r.fleets[0];
+    assert.equal(f.troops, true);
+    assert.equal(f.units.count, 9385);
+    assert.equal(f.units.capacity, 9920);
+    assert.equal(f.endsIn, 814);
+    assert.equal(f.to.id, 7);
+    const mv = toMovements(r, 0);
+    assert.equal(incomingTo(mv, 7, 1000).length, 1);
+    assert.equal(incomingTo(mv, 7, 1000, 'wood').length, 0);
+});
