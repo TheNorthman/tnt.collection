@@ -1,7 +1,8 @@
 import { tnt } from '../../core/tnt.js';
+import { parseHighscoreHtml } from '../../ikariam/highscoreView.js';
 import { bar, segBar } from '../../shared/tipFormat.js';
 import { hidePremiumBanners } from '../../shared/premiumBanner.js';
-import { newRecord, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, describe, islandPlayers, observeScores, SCORE_FIELDS } from '../../shared/playerTrack.js';
+import { newRecord, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, describe, islandPlayers, observeScores, SCORE_FIELDS, observeHighscore } from '../../shared/playerTrack.js';
 // playerTracker: follow other players and see how they change over time (a leech who barely donates, a rival growing).
 //  - pick: a star next to the player's name in the mine dialog's "Other players on this island" table
 //  - record: passive. Every time an island view or mine dialog comes through (no extra game requests) the tracked player's towns on that
@@ -115,6 +116,15 @@ const STYLE = `<style>
 </style>`;
 // him and me as two bars, each as the share of everything donated to that mine on the island
 const shareBars = (d) => d.total == null ? '<span title="Open this mine again to compare">open the mine again</span>' : bar({ pct: pct(d.amount, d.total), label: `him ${pctText(pct(d.amount, d.total))}`, right: fmt(d.amount), kind: 'info' }) + bar({ pct: pct(d.own, d.total), label: `me ${pctText(pct(d.own, d.total))}`, right: fmt(d.own), kind: 'ok' });
+function highscoreTable(rec) {
+    const cats = Object.entries(rec.highscore || {}).filter(([, l]) => l.length);
+    if (!cats.length) return '<h4>Highscore positions</h4><div style="color:' + COLOR.dim + '">Not read yet: search for him in the highscore (click his name above) in the categories you want.</div>';
+    return `<h4>Highscore positions</h4><table><colgroup><col style="width:26%"><col style="width:14%"><col style="width:17%"><col style="width:17%"><col style="width:13%"><col style="width:13%"></colgroup>
+      <tr><th>Category</th><th class="r">Position</th><th class="r">Points</th><th class="r">Points change</th><th class="r">Places</th><th>Read</th></tr>
+      ${cats.map(([k, l]) => { const last = l[l.length - 1], prev = l[l.length - 2], first = l[0];
+        const dp = prev ? last.points - prev.points : null, dpos = prev ? prev.pos - last.pos : null;
+        return `<tr><td>${esc((rec.hsLabels || {})[k] || k)}</td><td class="r">${fmt(last.pos)}</td><td class="r">${fmt(last.points)}</td><td class="r" style="color:${dp > 0 ? COLOR.up : dp < 0 ? COLOR.down : COLOR.dim}">${dp == null ? '-' : (dp > 0 ? '+' : '') + fmt(dp)}</td><td class="r" style="color:${dpos > 0 ? COLOR.up : dpos < 0 ? COLOR.down : COLOR.dim}">${dpos == null ? '-' : (dpos > 0 ? '+' : '') + dpos}</td><td title="${when(last.t)}">${ago(last.t)} ago</td></tr>`; }).join('')}</table>`;
+}
 function scoreTable(rec) {
     const list = rec.scores || [];
     if (!list.length) return '<h4>Points and scores</h4><div style="color:' + COLOR.dim + '">Not read yet: click one of his towns on the island view and the figures are stored.</div>';
@@ -144,6 +154,7 @@ function box(rec) {
           ${dons.map(d => `<tr><td>${mineLink(d)}</td><td>${islandLink(d.islandName || 'island ' + d.islandId, d)}${d.x != null ? ` [${d.x}:${d.y}]` : ''}</td><td class="r">${fmt(d.level)}</td><td class="r">${fmt(d.workers)}</td><td class="r">${fmt(d.amount)}</td><td class="r">${d.total == null ? '?' : fmt(d.own)}</td><td class="r">${d.total == null ? '?' : fmt(d.total)}</td><td>${shareBars(d)}</td><td title="${when(d.seen)}">${ago(d.seen)} ago</td></tr>`).join('')}
           <tr class="tot"><td colspan="4">Total</td><td class="r">${fmt(mineTotal)}</td><td class="r">${fmt(ownTotal)}</td><td class="r">${fmt(dons.reduce((a, d) => a + (d.total || 0), 0))}</td><td colspan="2"></td></tr></table>` : ''}
         ${scoreTable(rec)}
+        ${highscoreTable(rec)}
         <h4>Towns</h4>
         ${towns.length ? `<table><colgroup><col style="width:25%"><col style="width:10%"><col style="width:30%"><col style="width:15%"><col style="width:20%"></colgroup><tr><th>Town</th><th class="r">Level</th><th>Island</th><th>Status</th><th>Seen</th></tr>${towns.map(t => `<tr><td>${esc(t.name)}</td><td class="r">${fmt(t.level)}</td><td>${islandLink(t.islandName || 'island ' + t.islandId, t)}${t.x != null ? ` [${t.x}:${t.y}]` : ''}</td><td>${esc(t.state || 'normal')}</td><td title="${when(t.seen)}">${ago(t.seen)} ago</td></tr>`).join('')}</table>` : '<div>No town seen yet. Visit the island the player lives on.</div>'}
         ${days.length ? `<h4>Donated per day</h4><div>${days.map(d => `${d.day} +${fmt(d.delta)}`).join(', ')}</div>` : ''}
@@ -259,6 +270,22 @@ function fillHighscore() {
     };
     attempt();
 }
+// the highscore window as it is on screen (page load, search, category change): its selected category and result rows
+let hsKey = '';
+function scanHighscoreDom() {
+    const sel = [...document.querySelectorAll('select')].find(x => !x.closest('#tntOptionsView') && /Total|score|builder|Donate/i.test(x.textContent) && x.options.length >= 5 && x.closest('form, .content, .contentBox01h'));
+    if (!sel) return;
+    const box = sel.closest('.mainContentScroll, .mainContent, #mainview, .contentBox01h') || sel.closest('form');
+    if (!box) return;
+    const clone = box.cloneNode(true);
+    clone.querySelectorAll('select').forEach((cs, i) => { const live = box.querySelectorAll('select')[i]; [...cs.options].forEach((o, j) => { if (live.options[j] && live.options[j].selected) o.setAttribute('selected', 'selected'); else o.removeAttribute('selected'); }); });
+    const d = parseHighscoreHtml(`<div>${clone.innerHTML}</div>`);
+    if (!d) return;
+    const k = `${d.category}|${d.rows.length}|${d.rows[0].name}|${d.rows[0].points}`;
+    if (k === hsKey) return;
+    hsKey = k;
+    tnt.core.bus.emit('ikariam:highscore.seen', d, 'playerTracker');
+}
 let observer = null, timer = null;
 export const playerTrackerModule = {
     id: 'playerTracker',
@@ -270,11 +297,16 @@ export const playerTrackerModule = {
             try { const rec = db()[key(e.payload.ownerName)]; if (rec && observeScores(rec, e.payload)) { save(); tnt.core.bus.emit('playerTracker:changed', { events: 1 }, 'playerTracker'); } }
             catch (err) { tnt.core.debug.warn(`[TNT] playerTracker scores failed: ${err && err.message}`, 1); }
         });
+        const takeHighscore = (d) => {
+            try { let n = 0; for (const rec of Object.values(db())) n += observeHighscore(rec, d); if (n) { save(); tnt.core.bus.emit('playerTracker:changed', { events: n }, 'playerTracker'); } }
+            catch (err) { tnt.core.debug.warn(`[TNT] playerTracker highscore failed: ${err && err.message}`, 1); }
+        };
+        ctx.bus.on('ikariam:highscore.seen', (e) => takeHighscore(e.payload));
         document.addEventListener('click', onClick, true);
         try { fillHighscore(); } catch (e) { /* ignore */ }
         tnt.debug?.probe?.('highscore: inputs and forms', () => (/[?&]view=highscore\b/.test(window.location.search) ? { bodyId: document.body.id, windows: [...document.querySelectorAll('[id$="_c"], .mainContentBox')].map(e => e.id || e.className).slice(0, 12), pending: (() => { try { return sessionStorage.getItem('tntHighscoreName'); } catch (e) { return null; } })(), inputs: [...document.querySelectorAll('input[type="text"], form')].slice(0, 12).map(e => e.outerHTML.slice(0, 400)) } : 'not on the highscore page'));
         if (typeof MutationObserver !== 'undefined') {
-            observer = new MutationObserver(() => { if (timer) return; timer = setTimeout(() => { timer = null; try { decorateStars(); } catch (e) { /* ignore */ } }, 100); });
+            observer = new MutationObserver(() => { if (timer) return; timer = setTimeout(() => { timer = null; try { decorateStars(); } catch (e) { /* ignore */ } try { scanHighscoreDom(); } catch (e) { /* ignore */ } }, 100); });
             observer.observe(document.body, { childList: true, subtree: true });
         }
         tnt.playerTracker = { track, untrack, isTracked, panelHtml, openDialog };

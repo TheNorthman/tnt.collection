@@ -3,6 +3,7 @@
 // Responder on the first reply, so both must be covered). The game's own code always runs first; ours runs after it
 // inside try/catch and can never change what the game does. Nothing consumes the events yet except the debug log.
 import { parseCityDetails } from './cityDetails.js';
+import { parseHighscore } from './highscoreView.js';
 import { tnt } from '../core/tnt.js';
 import { createObserver } from './observer.js';
 import { probeReply, scanKeys } from './movementProbe.js';
@@ -75,6 +76,9 @@ tnt.ikariam.install = function () {
                 const arr = typeof r === 'string' ? JSON.parse(r) : r;
                 const det = parseCityDetails(arr);
                 if (det) tnt.core.bus.emit('ikariam:player.details.seen', det, 'ikariam');
+                const hs = parseHighscore(arr);
+                if (hs) tnt.core.bus.emit('ikariam:highscore.seen', hs, 'ikariam');
+                if (tnt.debug?.report && Array.isArray(arr)) { const h = arr.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /highscore/i.test(String(t[1][0]))); if (h) tnt.debug.report('highscore: reply html', String(h[1][1]).replace(/\s+/g, ' ').slice(0, 15000)); }
             } catch { /* never break the game */ }
             if (tnt.debug?.probe) {   // dev builds only: the shape of the last replies (what a click on a town in the island view loads)
                 try {

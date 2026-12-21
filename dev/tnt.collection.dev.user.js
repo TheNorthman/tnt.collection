@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.59
+// @version      3.3.0-dev.60
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2179,8 +2179,8 @@
           const { cityId: cid, position, ...rest } = cost;
           const entry = { type: upgrade.type, ...rest, reducers: reducerLevels((slot.buildings || []).map((b) => ({ type: b.type, level: b.level }))), seenAt: t };
           slot.upgradeCosts = { ...slot.upgradeCosts || {} };
-          const strip2 = (e) => e && { ...e, seenAt: void 0 };
-          if (!same(strip2(slot.upgradeCosts[position]), strip2(entry))) {
+          const strip3 = (e) => e && { ...e, seenAt: void 0 };
+          if (!same(strip3(slot.upgradeCosts[position]), strip3(entry))) {
             costCity = cid;
             costPosition = position;
           }
@@ -2267,6 +2267,47 @@
       spies: digits3(g("js_selectedCityActiveSpies"))
     };
     return out.ownerName ? out : null;
+  }
+
+  // src/ikariam/highscoreView.js
+  var strip2 = (s) => String(s ?? "").replace(/<[^>]*>/g, " ").replace(/&nbsp;|&bull;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+  function parsePoints(text2) {
+    const m = /^\s*([\d][\d,.\s]*?)\s*([kKmMbB])?\s*$/.exec(String(text2 ?? ""));
+    if (!m) return null;
+    const mult = { k: 1e3, m: 1e6, b: 1e9 }[(m[2] || "").toLowerCase()] || 1;
+    const n = m[2] ? Number(m[1].replace(/,/g, "")) : Number(m[1].replace(/[,.\s]/g, ""));
+    return Number.isFinite(n) ? Math.round(n * mult) : null;
+  }
+  function parseHighscore(tuples) {
+    if (!Array.isArray(tuples)) return null;
+    let html = null;
+    for (const t of tuples) if (Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && /highscore/i.test(String(t[1][0])) && typeof t[1][1] === "string") html = t[1][1];
+    return html === null ? null : parseHighscoreHtml(html);
+  }
+  function parseHighscoreHtml(html) {
+    let category = null, label = null;
+    const sel = [...html.matchAll(/<select\b[^>]*>([\s\S]*?)<\/select>/gi)].map((m) => m[1]);
+    for (const body of sel) {
+      const opt = /<option\b[^>]*\bselected\b[^>]*>([\s\S]*?)<\/option>/i.exec(body);
+      const full = /<option\b([^>]*\bselected\b[^>]*)>/i.exec(body);
+      if (opt && full && /Total|score|point|builder|scien|military|gold|trader|resource|donat|pillag|capture|offens|defen|research|building/i.test(strip2(body))) {
+        label = strip2(opt[1]);
+        category = (/value="([^"]*)"/i.exec(full[1]) || [])[1] ?? label;
+        break;
+      }
+    }
+    const rows = [];
+    for (const r of html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
+      const cells = [...r[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((c) => strip2(c[1]));
+      if (cells.length < 3 || !/^\d[\d,.]*$/.test(cells[0])) continue;
+      const rest = cells.slice(1).filter(Boolean);
+      if (rest.length < 2) continue;
+      const pointsRaw = rest[rest.length - 1];
+      const points = parsePoints(pointsRaw);
+      if (points === null) continue;
+      rows.push({ pos: Number(cells[0].replace(/\D/g, "")), name: rest[0], ally: rest.length >= 3 ? rest[1] : "", points, pointsRaw });
+    }
+    return rows.length ? { category: category || "unknown", label: label || category || "unknown", rows } : null;
   }
 
   // src/ikariam/movementProbe.js
@@ -2506,6 +2547,12 @@
           const arr = typeof r === "string" ? JSON.parse(r) : r;
           const det = parseCityDetails(arr);
           if (det) tnt.core.bus.emit("ikariam:player.details.seen", det, "ikariam");
+          const hs = parseHighscore(arr);
+          if (hs) tnt.core.bus.emit("ikariam:highscore.seen", hs, "ikariam");
+          if (tnt.debug?.report && Array.isArray(arr)) {
+            const h = arr.find((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && /highscore/i.test(String(t[1][0])));
+            if (h) tnt.debug.report("highscore: reply html", String(h[1][1]).replace(/\s+/g, " ").slice(0, 15e3));
+          }
         } catch {
         }
         if (tnt.debug?.probe) {
@@ -3778,8 +3825,8 @@
     const nts = notes.filter(Boolean).map((n) => `<div style="font-size:10.5px;color:${C.mute};white-space:normal;max-width:300px;">${n}</div>`).join("");
     const body = top + extraBars.join("") + (b ? bar(b) : "") + lowerBars.join("") + lines + nts;
     const foot = footer ? `<div style="padding:0 8px 3px;font-size:10px;color:${C.mute};">${footer}</div>` : "";
-    const strip2 = Number.isFinite(age) ? `<div title="data age" style="height:2px;background:rgba(179,38,30,${Math.min(1, Math.max(0, age / 3600)).toFixed(2)});"></div>` : "";
-    return `<div class="tnt_tip_wide" style="min-width:${minWidth}px;font-size:12px;line-height:1.35;">${head}<div style="padding:4px 8px 1px;">${body}</div>${foot}${strip2}</div>`;
+    const strip3 = Number.isFinite(age) ? `<div title="data age" style="height:2px;background:rgba(179,38,30,${Math.min(1, Math.max(0, age / 3600)).toFixed(2)});"></div>` : "";
+    return `<div class="tnt_tip_wide" style="min-width:${minWidth}px;font-size:12px;line-height:1.35;">${head}<div style="padding:4px 8px 1px;">${body}</div>${foot}${strip3}</div>`;
   }
   var fmt = (v) => Number(v).toLocaleString("en-US");
   var storageKind = (pct3) => pct3 >= 90 ? "bad" : pct3 >= 70 ? "warn" : "ok";
@@ -4827,6 +4874,26 @@ ${line}
     return 1;
   }
   var SCORE_FIELDS = [["score", "Points"], ["builders", "Master builders"], ["research", "Scientists"], ["army", "Military"], ["gold", "Gold stock"]];
+  var HS_MAX = 60;
+  function observeHighscore(rec, d, now = Date.now()) {
+    var _a, _b;
+    if (!rec || !d || !Array.isArray(d.rows)) return 0;
+    const row = d.rows.find((r) => same2(r.name, rec.name));
+    if (!row) return 0;
+    rec.highscore || (rec.highscore = {});
+    rec.hsLabels || (rec.hsLabels = {});
+    rec.hsLabels[d.category] = d.label;
+    const list = (_a = rec.highscore)[_b = d.category] || (_a[_b] = []);
+    const last = list[list.length - 1];
+    if (row.ally && row.ally !== rec.allyTag && rec.allyId === void 0) rec.allyTag = rec.allyTag || row.ally;
+    if (last && last.pos === row.pos && last.points === row.points) {
+      last.seen = now;
+      return 0;
+    }
+    list.push({ t: now, pos: row.pos, points: row.points });
+    if (list.length > HS_MAX) list.splice(0, list.length - HS_MAX);
+    return 1;
+  }
 
   // src/modules/playerTracker/playerTracker.js
   var esc2 = (t) => String(t ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
@@ -4980,6 +5047,17 @@ ${line}
 .tntPt .legend span{display:inline-block;width:10px;height:10px;border:1px solid #0005;margin:0 3px 0 10px;vertical-align:middle}
 </style>`;
   var shareBars = (d) => d.total == null ? '<span title="Open this mine again to compare">open the mine again</span>' : bar({ pct: pct2(d.amount, d.total), label: `him ${pctText(pct2(d.amount, d.total))}`, right: fmt2(d.amount), kind: "info" }) + bar({ pct: pct2(d.own, d.total), label: `me ${pctText(pct2(d.own, d.total))}`, right: fmt2(d.own), kind: "ok" });
+  function highscoreTable(rec) {
+    const cats = Object.entries(rec.highscore || {}).filter(([, l]) => l.length);
+    if (!cats.length) return '<h4>Highscore positions</h4><div style="color:' + COLOR.dim + '">Not read yet: search for him in the highscore (click his name above) in the categories you want.</div>';
+    return `<h4>Highscore positions</h4><table><colgroup><col style="width:26%"><col style="width:14%"><col style="width:17%"><col style="width:17%"><col style="width:13%"><col style="width:13%"></colgroup>
+      <tr><th>Category</th><th class="r">Position</th><th class="r">Points</th><th class="r">Points change</th><th class="r">Places</th><th>Read</th></tr>
+      ${cats.map(([k, l]) => {
+      const last = l[l.length - 1], prev = l[l.length - 2], first = l[0];
+      const dp = prev ? last.points - prev.points : null, dpos = prev ? prev.pos - last.pos : null;
+      return `<tr><td>${esc2((rec.hsLabels || {})[k] || k)}</td><td class="r">${fmt2(last.pos)}</td><td class="r">${fmt2(last.points)}</td><td class="r" style="color:${dp > 0 ? COLOR.up : dp < 0 ? COLOR.down : COLOR.dim}">${dp == null ? "-" : (dp > 0 ? "+" : "") + fmt2(dp)}</td><td class="r" style="color:${dpos > 0 ? COLOR.up : dpos < 0 ? COLOR.down : COLOR.dim}">${dpos == null ? "-" : (dpos > 0 ? "+" : "") + dpos}</td><td title="${when(last.t)}">${ago(last.t)} ago</td></tr>`;
+    }).join("")}</table>`;
+  }
   function scoreTable(rec) {
     const list = rec.scores || [];
     if (!list.length) return '<h4>Points and scores</h4><div style="color:' + COLOR.dim + '">Not read yet: click one of his towns on the island view and the figures are stored.</div>';
@@ -5009,6 +5087,7 @@ ${line}
           ${dons.map((d) => `<tr><td>${mineLink(d)}</td><td>${islandLink(d.islandName || "island " + d.islandId, d)}${d.x != null ? ` [${d.x}:${d.y}]` : ""}</td><td class="r">${fmt2(d.level)}</td><td class="r">${fmt2(d.workers)}</td><td class="r">${fmt2(d.amount)}</td><td class="r">${d.total == null ? "?" : fmt2(d.own)}</td><td class="r">${d.total == null ? "?" : fmt2(d.total)}</td><td>${shareBars(d)}</td><td title="${when(d.seen)}">${ago(d.seen)} ago</td></tr>`).join("")}
           <tr class="tot"><td colspan="4">Total</td><td class="r">${fmt2(mineTotal)}</td><td class="r">${fmt2(ownTotal)}</td><td class="r">${fmt2(dons.reduce((a, d) => a + (d.total || 0), 0))}</td><td colspan="2"></td></tr></table>` : ""}
         ${scoreTable(rec)}
+        ${highscoreTable(rec)}
         <h4>Towns</h4>
         ${towns.length ? `<table><colgroup><col style="width:25%"><col style="width:10%"><col style="width:30%"><col style="width:15%"><col style="width:20%"></colgroup><tr><th>Town</th><th class="r">Level</th><th>Island</th><th>Status</th><th>Seen</th></tr>${towns.map((t) => `<tr><td>${esc2(t.name)}</td><td class="r">${fmt2(t.level)}</td><td>${islandLink(t.islandName || "island " + t.islandId, t)}${t.x != null ? ` [${t.x}:${t.y}]` : ""}</td><td>${esc2(t.state || "normal")}</td><td title="${when(t.seen)}">${ago(t.seen)} ago</td></tr>`).join("")}</table>` : "<div>No town seen yet. Visit the island the player lives on.</div>"}
         ${days.length ? `<h4>Donated per day</h4><div>${days.map((d) => `${d.day} +${fmt2(d.delta)}`).join(", ")}</div>` : ""}
@@ -5152,6 +5231,27 @@ ${line}
     };
     attempt();
   }
+  var hsKey = "";
+  function scanHighscoreDom() {
+    const sel = [...document.querySelectorAll("select")].find((x) => !x.closest("#tntOptionsView") && /Total|score|builder|Donate/i.test(x.textContent) && x.options.length >= 5 && x.closest("form, .content, .contentBox01h"));
+    if (!sel) return;
+    const box2 = sel.closest(".mainContentScroll, .mainContent, #mainview, .contentBox01h") || sel.closest("form");
+    if (!box2) return;
+    const clone2 = box2.cloneNode(true);
+    clone2.querySelectorAll("select").forEach((cs, i) => {
+      const live = box2.querySelectorAll("select")[i];
+      [...cs.options].forEach((o, j) => {
+        if (live.options[j] && live.options[j].selected) o.setAttribute("selected", "selected");
+        else o.removeAttribute("selected");
+      });
+    });
+    const d = parseHighscoreHtml(`<div>${clone2.innerHTML}</div>`);
+    if (!d) return;
+    const k = `${d.category}|${d.rows.length}|${d.rows[0].name}|${d.rows[0].points}`;
+    if (k === hsKey) return;
+    hsKey = k;
+    tnt.core.bus.emit("ikariam:highscore.seen", d, "playerTracker");
+  }
   var observer3 = null;
   var timer = null;
   var playerTrackerModule = {
@@ -5177,6 +5277,19 @@ ${line}
           tnt.core.debug.warn(`[TNT] playerTracker scores failed: ${err && err.message}`, 1);
         }
       });
+      const takeHighscore = (d) => {
+        try {
+          let n = 0;
+          for (const rec of Object.values(db())) n += observeHighscore(rec, d);
+          if (n) {
+            save();
+            tnt.core.bus.emit("playerTracker:changed", { events: n }, "playerTracker");
+          }
+        } catch (err) {
+          tnt.core.debug.warn(`[TNT] playerTracker highscore failed: ${err && err.message}`, 1);
+        }
+      };
+      ctx.bus.on("ikariam:highscore.seen", (e) => takeHighscore(e.payload));
       document.addEventListener("click", onClick, true);
       try {
         fillHighscore();
@@ -5196,6 +5309,10 @@ ${line}
             timer = null;
             try {
               decorateStars();
+            } catch (e) {
+            }
+            try {
+              scanHighscoreDom();
             } catch (e) {
             }
           }, 100);

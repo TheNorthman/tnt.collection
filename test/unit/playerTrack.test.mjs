@@ -81,3 +81,13 @@ test('score snapshots are kept only when a figure changes', () => {
   assert.equal(r.scores.length, 2);
   assert.match(describe(r.log[r.log.length - 1]), /\+30/);
 });
+import { observeHighscore } from '../../src/shared/playerTrack.js';
+test('highscore snapshots per category, only on change', () => {
+  const r = newRecord('Star Fleet', T);
+  const d = (pos, points) => ({ category: 'donate', label: 'Donate', rows: [{ pos: 1, name: 'X', points: 9 }, { pos, name: 'star fleet', ally: 'AuLux', points }] });
+  assert.equal(observeHighscore(r, d(1232, 217306), T), 1);
+  assert.equal(observeHighscore(r, d(1232, 217306), T + 1000), 0);
+  assert.equal(observeHighscore(r, d(1200, 230000), T + D), 1);
+  assert.equal(r.highscore.donate.length, 2); assert.equal(r.hsLabels.donate, 'Donate');
+  assert.equal(observeHighscore(r, { category: 'x', label: 'x', rows: [{ pos: 1, name: 'Other', points: 1 }] }, T), 0);
+});

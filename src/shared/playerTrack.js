@@ -135,3 +135,22 @@ export function observeScores(rec, d, now = Date.now()) {
     return 1;
 }
 export const SCORE_FIELDS = [['score', 'Points'], ['builders', 'Master builders'], ['research', 'Scientists'], ['army', 'Military'], ['gold', 'Gold stock']];
+
+// Highscore positions and points per category (Total score, Master builders, ..., Donate), read from any highscore list or search result.
+// d: { category, label, rows: [{pos, name, ally, points}] }. A snapshot is stored per category only when position or points changed.
+export const HS_MAX = 60;
+export function observeHighscore(rec, d, now = Date.now()) {
+    if (!rec || !d || !Array.isArray(d.rows)) return 0;
+    const row = d.rows.find(r => same(r.name, rec.name));
+    if (!row) return 0;
+    rec.highscore ||= {};
+    rec.hsLabels ||= {};
+    rec.hsLabels[d.category] = d.label;
+    const list = (rec.highscore[d.category] ||= []);
+    const last = list[list.length - 1];
+    if (row.ally && row.ally !== rec.allyTag && rec.allyId === undefined) rec.allyTag = rec.allyTag || row.ally;
+    if (last && last.pos === row.pos && last.points === row.points) { last.seen = now; return 0; }
+    list.push({ t: now, pos: row.pos, points: row.points });
+    if (list.length > HS_MAX) list.splice(0, list.length - HS_MAX);
+    return 1;
+}
