@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.97
+// @version      3.3.0-dev.98
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5957,7 +5957,7 @@ ${line}
       tnt.ikariam.do.page.open("highscore");
       return;
     }
-    const rec = db()[key(name)], fresh = rec && rec.hsScanAt && Date.now() - rec.hsScanAt < 3600 * 1e3;
+    const rec = db()[key(name)], fresh = rec && rec.hsScanAt && Date.now() - rec.hsScanAt < 3600 * 1e3 && Object.keys(rec.highscore || {}).length >= 4;
     hsOpenUntil = Date.now() + 15e3;
     hsScanWanted = !fresh;
     hsBackTo = fresh ? null : name;

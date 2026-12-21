@@ -657,7 +657,7 @@ function openHighscoreFor(name) {
     const link = hsLink();
     if (!link) { tnt.ikariam.do.page.open('highscore'); return; }
     // the game's highscore changes once an hour: the category scan for a player is not repeated within an hour (the window still opens and searches)
-    const rec = db()[key(name)], fresh = rec && rec.hsScanAt && Date.now() - rec.hsScanAt < 3600 * 1000;
+    const rec = db()[key(name)], fresh = rec && rec.hsScanAt && Date.now() - rec.hsScanAt < 3600 * 1000 && Object.keys(rec.highscore || {}).length >= 4;   // a scan that saved nothing does not count
     hsOpenUntil = Date.now() + 15000; hsScanWanted = !fresh; hsBackTo = fresh ? null : name;
     if (!fresh && rec) { rec.hsScanAt = Date.now(); save(); }
     link.click();
