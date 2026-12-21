@@ -255,8 +255,31 @@ function orderedPlayers(recs) {
     const order = root.order || [], idx = (r) => { const i = order.indexOf(key(r.name)); return i < 0 ? 1e6 : i; };
     const own = ownIslandIds();
     const donated = (r) => donationList(r).filter(d => own.has(d.islandId)).reduce((a, d) => a + (d.amount || 0), 0);
+    const mode = root.sortMode || 'custom';
+    const byName = (a, b) => a.name.localeCompare(b.name);
+    const size = (r) => (r.scores || []).slice(-1)[0]?.score ?? -1;
+    const lvl = (r) => townList(r).reduce((a, t) => a + (t.level || 0), 0);
+    const week = Date.now() - 7 * 86400000;
+    const wk = (r) => r.log.filter(e => e.type === 'donation' && !e.baseline && e.from != null && e.t >= week).reduce((a, e) => a + (e.to - e.from), 0);
+    const ratio = (r) => { const x = donorRating(r).ratio; return x == null ? 1e9 : x; };
+    const lastAt = (r) => (r.log.filter(e => !e.baseline).slice(-1)[0] || {}).t || 0;
+    const STATE_RANK = { enemy: 0, '?': 1, neutral: 2, friend: 3 };
+    const cmp = {
+        donation: (a, b) => donated(b) - donated(a),
+        week: (a, b) => wk(b) - wk(a),
+        size: (a, b) => size(b) - size(a),
+        levels: (a, b) => lvl(b) - lvl(a),
+        towns: (a, b) => townList(b).length - townList(a).length,
+        rating: (a, b) => ratio(a) - ratio(b),
+        activity: (a, b) => lastAt(b) - lastAt(a),
+        state: (a, b) => STATE_RANK[stateOf(a)] - STATE_RANK[stateOf(b)],
+        name: byName
+    }[mode];
+    if (cmp) return recs.slice().sort((a, b) => cmp(a, b) || byName(a, b));
     return recs.slice().sort((a, b) => (idx(a) - idx(b)) || (donated(b) - donated(a)));
 }
+const SORTS = [['custom', 'Custom'], ['donation', 'Donated'], ['week', 'Last 7 days'], ['rating', 'Donor rating'], ['size', 'Points'], ['levels', 'Levels'], ['towns', 'Towns'], ['activity', 'Latest change'], ['state', 'Friend / enemy'], ['name', 'Name']];
+const sortBar = () => { const cur = (tnt.data.storage.playerTracker || {}).sortMode || 'custom'; return `<div style="margin:2px 0">Sort: ${SORTS.map(([k, l]) => `<input type="button" class="button tntSortBtn" data-sort-mode="${k}" value="${l}" style="${cur === k ? 'outline:2px solid #b8860b' : ''}" />`).join(' ')}</div>`; };
 function playerFrame(rec, own) {
     const towns = townList(rec), rt = donorRating(rec), pts = (rec.scores || []).slice(-1)[0]?.score ?? null;
     const dons = donationList(rec).filter(d => own.has(d.islandId)), him = dons.reduce((a, d) => a + (d.amount || 0), 0);
@@ -327,7 +350,7 @@ function dashboard(recs) {
       ${dashBattles()}
       ${showSec('players') ? donationGraph(recs) : ''}
       ${showSec('players') ? `<h4>Players <span style="font-weight:normal;color:${COLOR.dim}">(drag to rearrange, click for the details, click the tag to set friend / neutral / enemy)</span></h4>
-      <div class="tntIcGrid" id="tntIcPlayers">${orderedPlayers(recs).map(r => playerFrame(r, own)).join('') || '<div>No players yet. Visit your islands and open the mines.</div>'}</div>` : ''}
+      ${sortBar()}<div class="tntIcGrid" id="tntIcPlayers">${orderedPlayers(recs).map(r => playerFrame(r, own)).join('') || '<div>No players yet. Visit your islands and open the mines.</div>'}</div>` : ''}
     </div></div>`;
 }
 
@@ -996,7 +1019,10 @@ function onDrag(e) {
         if (from < to) fr.after(dragEl); else fr.before(dragEl);
         const root = (tnt.data.storage.playerTracker ||= { players: {} });
         root.order = [...fr.parentElement.querySelectorAll('.tntIcPlayer')].map(x => x.getAttribute('data-order-name'));
+        const wasSorted = root.sortMode && root.sortMode !== 'custom';
+        root.sortMode = 'custom';
         save(); dragEl = null;
+        if (wasSorted) rerender();
     }
 }
 function onClick(e) {
@@ -1021,6 +1047,8 @@ function onClick(e) {
     if (zoomBtn) { e.preventDefault(); const sv = document.querySelector('.tntMapSvg'); if (sv) { const f = Number(zoomBtn.getAttribute('data-zoom')); if (f) mapZoomAt(sv, f); else mapSetView(sv, -4, -4, MAP_FULL); } return; }
     const mapBtn = t.closest('.tntMapLoad');
     if (mapBtn) { e.preventDefault(); if (!mapBusy) loadWorldMap(); return; }
+    const sm = t.closest('[data-sort-mode]');
+    if (sm) { (tnt.data.storage.playerTracker ||= { players: {} }).sortMode = sm.getAttribute('data-sort-mode'); save(); rerender(); return; }
     const gm = t.closest('[data-graph-mode]');
     if (gm) { graphMode = gm.getAttribute('data-graph-mode'); rerender(); return; }
     const gh = t.closest('[data-graph-hide]');
