@@ -368,7 +368,7 @@ function donationGraph(recs, full = false) {
     const title = `${mDef[1]}, ${dayText}`;
     // on the graph page the controls go to a side box (graphCtl), the page itself only holds the chart
     const wrap = (body, extra = '') => { if (full) { graphCtl = `${metricBar}${rangeBar}${extra}`; return body; } return foldBox('graph', title, `(<a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">open the graph page</a>)`, `${metricBar}${extra}${body}`); };
-    if (all.length < 2) return mk === 'donations' && !full && ikaOn() ? '' : wrap(`<div style="color:${COLOR.dim};padding:4px 2px">${metricBusy === mk ? 'Loading ...' : ikaOn() && mDef[2] ? 'No history yet for this. It is fetched once a day for the players you follow.' : 'No history yet. TNT reads the highscore of every followed player about once a day; a line needs two readings, so it appears after the second day.'}</div>`);
+    if (all.length < 2) return mk === 'donations' && !full && ikaOn() ? '' : wrap(`<div style="color:${COLOR.dim};padding:4px 2px">${metricBusy === mk ? 'Loading ...' : ikaOn() && mDef[2] ? 'No history yet for this. It is fetched once a day for the players you follow.' : 'No history yet. TNT reads the highscore of every followed player about once a day; a line needs two readings, so it appears after the second day.'}</div>${full ? `<div style="font-size:10.5px;color:${COLOR.dim};padding:2px">Tracked: ${recs.filter(r => !r.self).map(r => esc(r.name)).join(', ') || 'nobody yet'}</div>` : ''}`);
     // our own player is always in the graph, last, in black, so the others can be compared with us
     const me = recs.find(r => r.self);
     const mePts = me && me.ikaMap && seriesOf(me, mk).map(([t, p]) => ({ t, p })).filter(x => x.t >= from);
@@ -415,13 +415,15 @@ function donationGraph(recs, full = false) {
     const legHead = `<div style="display:flex;gap:5px;padding:1px 3px;border-bottom:1px solid ${COLOR.dim};font-weight:bold;color:#542C0F"><span style="flex:none;width:12px"></span><span style="flex:1">Player</span><span style="flex:none;width:76px;text-align:right">Gain</span><span style="flex:none;width:46px;text-align:right">%</span></div>`;
     const dFmt = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
     const dStart = Math.min(...all.map(l => l.pts[0].t)), dEnd = Math.max(...all.map(l => l.pts[l.pts.length - 1].t));
-    // players that have fewer than two readings for this statistic cannot have a line yet: say so
-    const lacking = recs.filter(r => !r.self).filter(r => seriesOf(r, mk).filter(x => x[0] >= from).length < 2).length;
-    const lackNote = lacking ? `<div style="font-size:10.5px;color:${COLOR.dim};margin-top:2px">${lacking} more player${lacking === 1 ? '' : 's'} ${lacking === 1 ? 'has' : 'have'} fewer than two readings for ${esc(mDef[1])} in this period; ${lacking === 1 ? 'it joins' : 'they join'} the graph when the daily highscore read has been round again.</div>` : '';
+    // tracked players without a line yet (fewer than two readings in the period) are listed too, last, so nobody tracked is missing
+    const waiting = recs.filter(r => !r.self).map(r => ({ name: r.name, n: seriesOf(r, mk).filter(x => x[0] >= from).length })).filter(x => x.n < 2).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+    const waitItem = (w) => `<div title="A line needs two readings; the next daily highscore read adds it" style="display:flex;align-items:center;gap:5px;white-space:nowrap;color:${COLOR.dim};padding:1px 3px;border-bottom:1px dotted #e2d6a8"><b style="flex:none;width:12px;text-align:center;color:#c8c0a8">\u25A1</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(w.name)}</span><span style="flex:none;text-align:right;font-style:italic">${w.n ? '1 reading' : 'no reading yet'}</span></div>`;
+    const lackNote = '';
     const dateLine = Number.isFinite(dStart) && Number.isFinite(dEnd) ? `<div style="font-size:10.5px;color:${COLOR.dim};margin-top:4px">From <b>${dFmt(dStart)}</b> to <b>${dFmt(dEnd)}</b> (${Math.max(1, Math.round((dEnd - dStart) / 86400000))} days). Gain = change over this period.</div>${lackNote}` : lackNote;
-    const half = Math.ceil(shown.length / 2);
+    const rowsAll = full ? [...shown.map(legItem), ...waiting.map(waitItem)] : [];
+    const half = Math.ceil(rowsAll.length / 2);
     const legend = full
-        ? `${dateLine}<div style="font-size:10.5px;margin-top:3px;display:grid;grid-template-columns:1fr 1fr;gap:0 14px"><div>${legHead}${shown.slice(0, half).map(legItem).join('')}</div><div>${shown.length > 1 ? legHead : ''}${shown.slice(half).map(legItem).join('')}</div></div>`
+        ? `${dateLine}<div style="font-size:10.5px;margin-top:3px;display:grid;grid-template-columns:1fr 1fr;gap:0 14px"><div>${legHead}${rowsAll.slice(0, half).join('')}</div><div>${rowsAll.length > 1 ? legHead : ''}${rowsAll.slice(half).join('')}</div></div>`
         : `<div style="font-size:10.5px;margin-top:4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:1px 14px">${shown.length < all.length ? `<div style="grid-column:1/-1;color:${COLOR.dim}">${all.length - shown.length} more not listed, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">see all</a></div>` : ''}${shown.map(legItem).join('')}</div>`;
     return wrap(`${svg}${legend}`, `${full ? ctlHead('Scale') : ''}<div style="margin:2px 0">${full ? '' : '<span style="font-size:10.5px">View:</span> '}${modeBtn('abs', 'Points')}${modeBtn('pct', '% growth')}${modeBtn('shape', 'Shape only')}<div style="font-size:10.5px;color:${COLOR.dim};margin-top:2px">${note}, biggest first${metricBusy === mk ? ', loading more ...' : ''}</div></div>${presets}`);
 }

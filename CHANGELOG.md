@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: graph legend (dev.161)
+- Tracked players without a line yet (fewer than two readings) are listed in the legend as "1 reading" / "no reading yet" instead of being hidden with a note.
+
 ### Changed: graph page (dev.160)
 - When some players have fewer than two readings for the chosen statistic, the graph page says how many and why they are missing.
 
