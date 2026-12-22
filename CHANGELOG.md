@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.96 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: building tooltip (dev.143)
+- The "missing in" line (towns without the building) is gone from the building tooltip.
+
 ### Changed: navigation icons and graph legend (dev.142)
 - Small line icons in front of the navigation buttons. The graph legend is a table-like grid: colour, name, gain and % in aligned columns, several per row.
 

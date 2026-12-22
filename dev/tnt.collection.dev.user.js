@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.142
+// @version      3.3.0-dev.143
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -11916,7 +11916,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         });
         return { id, c, list, level, up, seen: !!c.buildings };
       });
-      const have = towns.filter((t) => t.list.length), missing = towns.filter((t) => t.seen && !t.list.length);
+      const have = towns.filter((t) => t.list.length);
       const unseen = towns.filter((t) => !t.seen);
       const total = have.reduce((a, t) => a + t.level, 0);
       const scale = max > 0 ? max : Math.max(1, ...have.map((t) => t.level));
@@ -11931,7 +11931,6 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (have.length > 1) chips.push(chip({ label: "sum", value: fmt(total) }));
       if (max > 0 && have.length) chips.push(chip({ label: "best", value: `${Math.max(...have.map((t) => t.level))} / ${max}` }));
       const lines2 = [chips];
-      if (missing.length) lines2.push([mute("missing in"), ...missing.map((t) => chip({ value: cityLabel(t.c), kind: "bad" }))]);
       const grow = have.filter((t) => !(max > 0 && t.level >= max) && !t.up.length).sort((a, b) => a.level - b.level)[0];
       if (grow) {
         const b = grow.list.slice().sort((x, y) => (Number(x.level) || 0) - (Number(y.level) || 0))[0];

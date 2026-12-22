@@ -695,7 +695,7 @@ Object.assign(tnt.tooltip, {
             });
             return { id, c, list, level, up, seen: !!c.buildings };
         });
-        const have = towns.filter(t => t.list.length), missing = towns.filter(t => t.seen && !t.list.length);
+        const have = towns.filter(t => t.list.length);
         const unseen = towns.filter(t => !t.seen);
         const total = have.reduce((a, t) => a + t.level, 0);
         const scale = max > 0 ? max : Math.max(1, ...have.map(t => t.level));
@@ -710,7 +710,6 @@ Object.assign(tnt.tooltip, {
         if (have.length > 1) chips.push(chip({ label: 'sum', value: fmt(total) }));
         if (max > 0 && have.length) chips.push(chip({ label: 'best', value: `${Math.max(...have.map(t => t.level))} / ${max}` }));
         const lines = [chips];
-        if (missing.length) lines.push([mute('missing in'), ...missing.map(t => chip({ value: cityLabel(t.c), kind: 'bad' }))]);
         // next level of the lowest town that can still grow: one cost block, with the game's resource icons
         const grow = have.filter(t => !(max > 0 && t.level >= max) && !t.up.length).sort((a, b) => a.level - b.level)[0];
         if (grow) {
