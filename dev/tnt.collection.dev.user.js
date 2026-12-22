@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.147
+// @version      3.3.0-dev.148
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5733,13 +5733,20 @@ ${line}
     if (!seen.length) return "";
     return `<h4>Inside the towns <span style="font-weight:normal;color:${COLOR.dim}">(buildings, seen when you looked at the town)</span></h4>${seen.map((t) => `<div style="margin:3px 0"><b>${esc2(t.name)}</b> <span style="color:${COLOR.dim}">seen ${ago(t.bseen)} ago</span><div style="font-size:10.5px">${Object.values(t.buildings).sort((a, b) => b.level - a.level || a.name.localeCompare(b.name)).map((b) => `<span style="display:inline-block;margin:1px 8px 1px 0;white-space:nowrap">${esc2(b.name)} <b>${b.level}</b></span>`).join("")}</div></div>`).join("")}`;
   }
+  var SPARK_BY_SORT = { donation: "donations", week: "donations", rating: "donations", size: "score", levels: "buildings" };
+  function sparkMetric() {
+    const sm = (tnt.data.storage.playerTracker || {}).sortMode;
+    return SPARK_BY_SORT[sm] || graphMetric();
+  }
   function spark(rec) {
-    const from = Date.now() - 30 * 864e5, hist = seriesOf(rec, "donations").filter((x) => x[0] >= from);
+    const mk2 = sparkMetric(), mDef = METRICS.find((m) => m[0] === mk2) || METRICS[0];
+    const from = Date.now() - 30 * 864e5, hist = seriesOf(rec, mk2).filter((x) => x[0] >= from);
     if (hist.length >= 2) {
-      const t02 = hist[0][0], t12 = hist[hist.length - 1][0], base = hist[0][1], top = Math.max(1, ...hist.map((x) => x[1] - base));
-      const d2 = hist.map(([t, v]) => `${((t - t02) / Math.max(1, t12 - t02) * 100).toFixed(1)},${(18 - (v - base) / top * 16).toFixed(1)}`).join(" ");
-      return `<svg viewBox="0 0 100 20" preserveAspectRatio="none" style="width:100%;height:20px;display:block" title="donation score, last 30 days"><polyline points="${d2}" fill="none" stroke="#4a8f3a" stroke-width="1.6"/></svg>`;
+      const t02 = hist[0][0], t12 = hist[hist.length - 1][0], base = hist[0][1], span = Math.max(1, ...hist.map((x) => Math.abs(x[1] - base)));
+      const d2 = hist.map(([t, v]) => `${((t - t02) / Math.max(1, t12 - t02) * 100).toFixed(1)},${(18 - (v - base) / span * 16).toFixed(1)}`).join(" ");
+      return `<svg viewBox="0 0 100 20" preserveAspectRatio="none" style="width:100%;height:20px;display:block" title="${esc2(mDef[1])}, last 30 days"><polyline points="${d2}" fill="none" stroke="#4a8f3a" stroke-width="1.6"/></svg>`;
     }
+    if (mk2 !== "donations") return "";
     const ev = rec.log.filter((e) => e.type === "donation" && !e.baseline && e.from != null);
     if (ev.length < 2) return "";
     let acc = 0;

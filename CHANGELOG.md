@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.96 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: player frames (dev.148)
+- The small graph in each player frame shows the selected sort (Donated, Points, Levels) or else the metric picked for the big graph.
+
 ### Fixed: mine max workers (dev.147)
 - The mine tooltip no longer takes another player's worker count as the capacity; the slider is the capacity when it is below workers plus free citizens (other players can overload after research).
 
