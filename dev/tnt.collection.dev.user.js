@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.219
+// @version      3.3.0-dev.220
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6179,6 +6179,14 @@ ${line}
     const rt = donorRating(r, /* @__PURE__ */ new Set([id]));
     return rt.kind === "bad";
   });
+  function orderedIslands(list) {
+    const order = ((tnt.data.storage.playerTracker || {}).islandOrder || []).map(String);
+    const rank = (i) => {
+      const k = order.indexOf(String(i.id));
+      return k < 0 ? 9999 : k;
+    };
+    return list.map((i, n2) => ({ i, n: n2 })).sort((a, b) => rank(a.i) - rank(b.i) || a.n - b.n).map((x) => x.i);
+  }
   function islandFrame(isl, recs) {
     const mines = ["wood", "tradegood"].map((kind) => {
       const m = isl.sum.mines[kind];
@@ -6188,7 +6196,7 @@ ${line}
       return `<div class="tntIcMine"><span style="width:20px;display:inline-block">${goodIcon(d)}</span><span style="width:34px;display:inline-block;color:#542C0F">Lv ${fmt2(d.level)}</span><span style="display:inline-block;width:calc(100% - 58px);vertical-align:middle">${total == null ? '<span style="color:' + COLOR.dim + '">open again</span>' : segBar({ segs, label: `me ${pctText(pct2(d.own || 0, total))}`, right: fmt2(total) })}</span></div>`;
     }).join("");
     const weak = weakOn(recs, isl.id);
-    return `<div class="tntIcFrame" data-go-idash="${isl.id}" title="Open the island dashboard">
+    return `<div class="tntIcFrame" data-go-idash="${isl.id}" data-isl-order="${isl.id}" draggable="true" title="Open the island dashboard (drag to move this frame)">
       <div style="font-weight:bold;color:#542C0F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${islandTitle(isl)} <a class="tntPtGo" data-go-island="${isl.id}" title="Open this island in the game">&#8599;</a></div>
       <div style="color:${COLOR.dim};font-size:10.5px">${isl.towns.length} own town${isl.towns.length === 1 ? "" : "s"} &middot; ${isl.sum.players.length} players</div>
       ${mines}
@@ -6481,7 +6489,7 @@ ${line}
         ${statTile(RES_ICON("population"), recs.length, `player${recs.length === 1 ? "" : "s"} followed`, `${weakest.length} rated`)}
       </div>
       ${orderSecs([
-      foldBox("islands", "Islands", "(click a frame for the island dashboard)", `<div class="tntIcGrid">${islands.map((i) => islandFrame(i, recs)).join("") || "<div>No island of yours is known yet.</div>"}</div>`),
+      foldBox("islands", "Islands", "(click a frame for the island dashboard)", `<div class="tntIcGrid">${orderedIslands(islands).map((i) => islandFrame(i, recs)).join("") || "<div>No island of yours is known yet.</div>"}</div>`),
       weakest.length ? foldBox("bad", "Weakest donors", "(his donations against the share his workers ask for; 1.0x = fair)", `<div class="tntIcGrid tntIcWide">${weakest.map((x) => `<div class="tntIcFrame" data-go-player="${esc2(x.r.name)}" style="padding:3px 6px"><div style="display:flex;justify-content:space-between"><b>${esc2(x.r.name)}</b>${stateChip(x.r)}</div>${gauge(x.rt, false)}</div>`).join("")}</div>`) : "",
       dashBattles(),
       dashSpies(),
@@ -7828,9 +7836,57 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     }
     return false;
   }
+  var dragIsl = null;
+  function onDragIsland(e) {
+    var _a;
+    const t = e.target && e.target.closest ? e.target : null;
+    if (!t) return false;
+    const fr = t.closest("[data-isl-order]");
+    if (e.type === "dragstart") {
+      if (!fr) return false;
+      dragIsl = fr;
+      try {
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", fr.getAttribute("data-isl-order"));
+      } catch (err) {
+      }
+      return true;
+    }
+    if (!dragIsl) return false;
+    const clear = () => document.querySelectorAll("[data-isl-order].tntDragOver").forEach((x) => x.classList.remove("tntDragOver"));
+    if (e.type === "dragover") {
+      if (fr && fr !== dragIsl && fr.parentElement === dragIsl.parentElement) {
+        e.preventDefault();
+        clear();
+        fr.classList.add("tntDragOver");
+      }
+      return true;
+    }
+    if (e.type === "dragend") {
+      clear();
+      dragIsl = null;
+      return true;
+    }
+    if (e.type === "drop") {
+      if (fr && fr !== dragIsl && fr.parentElement === dragIsl.parentElement) {
+        e.preventDefault();
+        const kids = [...fr.parentElement.children];
+        if (kids.indexOf(dragIsl) < kids.indexOf(fr)) fr.after(dragIsl);
+        else fr.before(dragIsl);
+        const root = (_a = tnt.data.storage).playerTracker || (_a.playerTracker = { players: {} });
+        root.islandOrder = [...fr.parentElement.querySelectorAll(":scope > [data-isl-order]")].map((x) => x.getAttribute("data-isl-order"));
+        save();
+      }
+      clear();
+      dragIsl = null;
+      return true;
+    }
+    return false;
+  }
   function onDrag(e) {
     var _a;
     if (onDragSec(e)) return;
+    if (onDragIsland(e)) return;
     const fr = e.target && e.target.closest && e.target.closest(".tntIcPlayer");
     if (e.type === "dragstart") {
       if (!fr) return;
@@ -7879,6 +7935,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const root = (_a = tnt.data.storage).playerTracker || (_a.playerTracker = { players: {} });
       delete root.fold;
       delete root.secOrder;
+      delete root.islandOrder;
       save();
       t.closest("[data-ic-reset-layout]").textContent = "Layout reset";
       return;

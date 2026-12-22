@@ -287,6 +287,12 @@ function ownIslandList(recs) {
 const islandTitle = (isl) => (isl.meta ? `${esc(isl.meta.islandName || 'island ' + isl.id)}${isl.meta.x != null ? ` [${isl.meta.x}:${isl.meta.y}]` : ''}` : `island ${isl.id}`);
 const weakOn = (recs, id) => recs.filter(r => { const rt = donorRating(r, new Set([id])); return rt.kind === 'bad'; });
 
+// the island frames in the order the user dragged them (storage playerTracker.islandOrder, island ids); new islands go last
+function orderedIslands(list) {
+    const order = ((tnt.data.storage.playerTracker || {}).islandOrder || []).map(String);
+    const rank = (i) => { const k = order.indexOf(String(i.id)); return k < 0 ? 9999 : k; };
+    return list.map((i, n) => ({ i, n })).sort((a, b) => (rank(a.i) - rank(b.i)) || (a.n - b.n)).map(x => x.i);
+}
 function islandFrame(isl, recs) {
     const mines = ['wood', 'tradegood'].map(kind => {
         const m = isl.sum.mines[kind];
@@ -296,7 +302,7 @@ function islandFrame(isl, recs) {
         return `<div class="tntIcMine"><span style="width:20px;display:inline-block">${goodIcon(d)}</span><span style="width:34px;display:inline-block;color:#542C0F">Lv ${fmt(d.level)}</span><span style="display:inline-block;width:calc(100% - 58px);vertical-align:middle">${total == null ? '<span style="color:' + COLOR.dim + '">open again</span>' : segBar({ segs, label: `me ${pctText(pct(d.own || 0, total))}`, right: fmt(total) })}</span></div>`;
     }).join('');
     const weak = weakOn(recs, isl.id);
-    return `<div class="tntIcFrame" data-go-idash="${isl.id}" title="Open the island dashboard">
+    return `<div class="tntIcFrame" data-go-idash="${isl.id}" data-isl-order="${isl.id}" draggable="true" title="Open the island dashboard (drag to move this frame)">
       <div style="font-weight:bold;color:#542C0F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${islandTitle(isl)} <a class="tntPtGo" data-go-island="${isl.id}" title="Open this island in the game">&#8599;</a></div>
       <div style="color:${COLOR.dim};font-size:10.5px">${isl.towns.length} own town${isl.towns.length === 1 ? '' : 's'} &middot; ${isl.sum.players.length} players</div>
       ${mines}
@@ -515,7 +521,7 @@ function dashboard(recs) {
         ${statTile(RES_ICON('wood'), `<span style="color:${COLOR.up}">${fmt(myTotal)}</span>`, 'donated by you', `${pctText(pct(myTotal, allTotal))} of all`)}
         ${statTile(RES_ICON('population'), recs.length, `player${recs.length === 1 ? '' : 's'} followed`, `${weakest.length} rated`)}
       </div>
-      ${orderSecs([foldBox('islands', 'Islands', '(click a frame for the island dashboard)', `<div class="tntIcGrid">${islands.map(i => islandFrame(i, recs)).join('') || '<div>No island of yours is known yet.</div>'}</div>`),
+      ${orderSecs([foldBox('islands', 'Islands', '(click a frame for the island dashboard)', `<div class="tntIcGrid">${orderedIslands(islands).map(i => islandFrame(i, recs)).join('') || '<div>No island of yours is known yet.</div>'}</div>`),
         weakest.length ? foldBox('bad', 'Weakest donors', '(his donations against the share his workers ask for; 1.0x = fair)', `<div class="tntIcGrid tntIcWide">${weakest.map(x => `<div class="tntIcFrame" data-go-player="${esc(x.r.name)}" style="padding:3px 6px"><div style="display:flex;justify-content:space-between"><b>${esc(x.r.name)}</b>${stateChip(x.r)}</div>${gauge(x.rt, false)}</div>`).join('')}</div>`) : '',
         dashBattles(),
         dashSpies(),
@@ -1359,8 +1365,32 @@ function onDragSec(e) {
     }
     return false;
 }
+let dragIsl = null;
+function onDragIsland(e) {
+    const t = e.target && e.target.closest ? e.target : null;
+    if (!t) return false;
+    const fr = t.closest('[data-isl-order]');
+    if (e.type === 'dragstart') { if (!fr) return false; dragIsl = fr; try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', fr.getAttribute('data-isl-order')); } catch (err) { /* ignore */ } return true; }
+    if (!dragIsl) return false;
+    const clear = () => document.querySelectorAll('[data-isl-order].tntDragOver').forEach(x => x.classList.remove('tntDragOver'));
+    if (e.type === 'dragover') { if (fr && fr !== dragIsl && fr.parentElement === dragIsl.parentElement) { e.preventDefault(); clear(); fr.classList.add('tntDragOver'); } return true; }
+    if (e.type === 'dragend') { clear(); dragIsl = null; return true; }
+    if (e.type === 'drop') {
+        if (fr && fr !== dragIsl && fr.parentElement === dragIsl.parentElement) {
+            e.preventDefault();
+            const kids = [...fr.parentElement.children];
+            if (kids.indexOf(dragIsl) < kids.indexOf(fr)) fr.after(dragIsl); else fr.before(dragIsl);
+            const root = (tnt.data.storage.playerTracker ||= { players: {} });
+            root.islandOrder = [...fr.parentElement.querySelectorAll(':scope > [data-isl-order]')].map(x => x.getAttribute('data-isl-order'));
+            save();
+        }
+        clear(); dragIsl = null; return true;
+    }
+    return false;
+}
 function onDrag(e) {
     if (onDragSec(e)) return;
+    if (onDragIsland(e)) return;
     const fr = e.target && e.target.closest && e.target.closest('.tntIcPlayer');
     if (e.type === 'dragstart') { if (!fr) return; dragEl = fr; try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', fr.getAttribute('data-order-name')); } catch (err) { /* ignore */ } return; }
     if (!dragEl) return;
@@ -1381,7 +1411,7 @@ function onDrag(e) {
 function onClick(e) {
     const t = e.target;
     if (!t || !t.closest) return;
-    if (t.closest('[data-ic-reset-layout]')) { e.preventDefault(); const root = (tnt.data.storage.playerTracker ||= { players: {} }); delete root.fold; delete root.secOrder; save(); t.closest('[data-ic-reset-layout]').textContent = 'Layout reset'; return; }
+    if (t.closest('[data-ic-reset-layout]')) { e.preventDefault(); const root = (tnt.data.storage.playerTracker ||= { players: {} }); delete root.fold; delete root.secOrder; delete root.islandOrder; save(); t.closest('[data-ic-reset-layout]').textContent = 'Layout reset'; return; }
     if (t.closest('.tnt_spy_btn') || t.closest('[data-open-ic]')) { e.preventDefault(); nav = { v: 'dash' }; openDialog(); return; }
     const fd = t.closest('[data-fold]');
     if (fd && !t.closest('a')) { const root = (tnt.data.storage.playerTracker ||= { players: {} }), k = fd.getAttribute('data-fold'); root.fold = { ...(root.fold || {}), [k]: !folded(k) }; save(); rerender(); return; }
