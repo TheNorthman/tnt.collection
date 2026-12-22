@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.191
+// @version      3.3.0-dev.192
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -990,12 +990,25 @@
     const gameIcon = (label) => {
       try {
         const el = [...document.querySelectorAll("#header *, #cityNav *, #js_viewCityMenu *, body *")].find((e) => !e.closest("#tntOptNav, #TNTCollection, #TNTPlayers") && e.children.length === 0 && e.textContent.trim() === label);
-        for (let up = el, n2 = 0; up && n2 < 4; up = up.parentElement, n2++) {
+        if (tnt.debug && !el) tnt.debug.report(`options: game button "${label}"`, "label not found");
+        if (tnt.debug && el) {
+          let c = el;
+          for (let k = 0; k < 3 && c.parentElement; k++) c = c.parentElement;
+          tnt.debug.report(`options: game button "${label}"`, c.outerHTML.slice(0, 1500));
+        }
+        const draw = (w, h, css2) => `<span class="tntOptPic"><span style="display:block;width:${w}px;height:${h}px;${css2}background-repeat:no-repeat;transform:scale(${(28 / Math.max(w, h)).toFixed(3)});transform-origin:0 0;"></span></span>`;
+        for (let up = el, n2 = 0; up && n2 < 5; up = up.parentElement, n2++) {
           for (const c of [up, ...up.querySelectorAll("*")]) {
-            const cs = getComputedStyle(c);
-            const w = parseFloat(cs.width), h = parseFloat(cs.height);
-            if (/url\(/.test(cs.backgroundImage) && w >= 20 && w <= 100 && h >= 20 && h <= 100)
-              return `<span class="tntOptPic"><span style="display:block;width:${w}px;height:${h}px;background-image:${cs.backgroundImage};background-position:${cs.backgroundPosition};background-size:${cs.backgroundSize};background-repeat:no-repeat;transform:scale(${(28 / Math.max(w, h)).toFixed(3)});transform-origin:0 0;"></span></span>`;
+            if (c.tagName === "IMG" && c.currentSrc) {
+              const w = c.naturalWidth || c.width, h = c.naturalHeight || c.height;
+              if (w >= 20 && h >= 20) return draw(w, h, `background-image:url(${c.currentSrc});background-size:100% 100%;`);
+            }
+            for (const ps of [null, "::before", "::after"]) {
+              const cs = getComputedStyle(c, ps);
+              const w = parseFloat(cs.width), h = parseFloat(cs.height);
+              if (/url\(/.test(cs.backgroundImage) && w >= 20 && w <= 100 && h >= 20 && h <= 100)
+                return draw(w, h, `background-image:${cs.backgroundImage};background-position:${cs.backgroundPosition};background-size:${cs.backgroundSize};`);
+            }
           }
         }
       } catch (e) {
@@ -13582,7 +13595,7 @@ body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
 #tntOptionsView .tntBox .table01 .checkbox, #tntOptionsView .tntBox .table01 .checkbox + * { vertical-align: middle; }
 #tntOptionsView .buildingDescription { display: none; }
 /* Corner badge of the options window (dynamite bundle, picked by Ronny 2026-12-18); sits over the game's empty corner square */
-#tntOptionsView, #TNTCollection { --tntCorner: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2064%2064%22%3E%3Crect%20x=%2213%22%20y=%2226%22%20width=%2212%22%20height=%2230%22%20rx=%222%22%20fill=%22%23b83a22%22%20stroke=%22%234a2e12%22%20stroke-width=%221.6%22/%3E%3Crect%20x=%2226%22%20y=%2226%22%20width=%2212%22%20height=%2230%22%20rx=%222%22%20fill=%22%23b83a22%22%20stroke=%22%234a2e12%22%20stroke-width=%221.6%22/%3E%3Crect%20x=%2239%22%20y=%2226%22%20width=%2212%22%20height=%2230%22%20rx=%222%22%20fill=%22%23b83a22%22%20stroke=%22%234a2e12%22%20stroke-width=%221.6%22/%3E%3Crect%20x=%2210%22%20y=%2236%22%20width=%2244%22%20height=%2211%22%20fill=%22%23fbf0c9%22%20stroke=%22%234a2e12%22%20stroke-width=%221.6%22/%3E%3Ctext%20x=%2232%22%20y=%2245%22%20text-anchor=%22middle%22%20font-family=%22Georgia,serif%22%20font-weight=%22bold%22%20font-size=%2210%22%20fill=%22%234a2e12%22%3ETNT%3C/text%3E%3Cpath%20d=%22M32%2026%20q-3%20-8%204%20-13%22%20fill=%22none%22%20stroke=%22%234a2e12%22%20stroke-width=%222.4%22%20stroke-linecap=%22round%22/%3E%3Cpolygon%20points=%2237.0,3.0%2038.5,7.4%2043.1,6.5%2040.0,10.0%2043.1,13.5%2038.5,12.6%2037.0,17.0%2035.5,12.6%2030.9,13.5%2034.0,10.0%2030.9,6.5%2035.5,7.4%22%20fill=%22%23ffe27a%22%20stroke=%22%23b83a22%22%20stroke-width=%221%22/%3E%3C/svg%3E"); }
+#tntOptionsView, #TNTCollection, #tntOptNav { --tntCorner: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2064%2064%22%3E%3Crect%20x=%2213%22%20y=%2226%22%20width=%2212%22%20height=%2230%22%20rx=%222%22%20fill=%22%23b83a22%22%20stroke=%22%234a2e12%22%20stroke-width=%221.6%22/%3E%3Crect%20x=%2226%22%20y=%2226%22%20width=%2212%22%20height=%2230%22%20rx=%222%22%20fill=%22%23b83a22%22%20stroke=%22%234a2e12%22%20stroke-width=%221.6%22/%3E%3Crect%20x=%2239%22%20y=%2226%22%20width=%2212%22%20height=%2230%22%20rx=%222%22%20fill=%22%23b83a22%22%20stroke=%22%234a2e12%22%20stroke-width=%221.6%22/%3E%3Crect%20x=%2210%22%20y=%2236%22%20width=%2244%22%20height=%2211%22%20fill=%22%23fbf0c9%22%20stroke=%22%234a2e12%22%20stroke-width=%221.6%22/%3E%3Ctext%20x=%2232%22%20y=%2245%22%20text-anchor=%22middle%22%20font-family=%22Georgia,serif%22%20font-weight=%22bold%22%20font-size=%2210%22%20fill=%22%234a2e12%22%3ETNT%3C/text%3E%3Cpath%20d=%22M32%2026%20q-3%20-8%204%20-13%22%20fill=%22none%22%20stroke=%22%234a2e12%22%20stroke-width=%222.4%22%20stroke-linecap=%22round%22/%3E%3Cpolygon%20points=%2237.0,3.0%2038.5,7.4%2043.1,6.5%2040.0,10.0%2043.1,13.5%2038.5,12.6%2037.0,17.0%2035.5,12.6%2030.9,13.5%2034.0,10.0%2030.9,6.5%2035.5,7.4%22%20fill=%22%23ffe27a%22%20stroke=%22%23b83a22%22%20stroke-width=%221%22/%3E%3C/svg%3E"); }
 #TNTCollection { position: relative; }
 /* The game draws a blank 50x50 corner square as ::after of the window; ours replaces it */
 #TNTCollection_c::after { display: none !important; }

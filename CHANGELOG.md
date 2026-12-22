@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Fixed: Options navigation icons (dev.192)
+- The TNT badge shows on General, and the game's button pictures are also found when they are image tags or drawn by the button's ::before / ::after. The dev report lists the game buttons' markup.
+
 ### Changed: Options navigation uses the game's own pictures (dev.191)
 - General shows the TNT badge, City / Island / World the pictures of the game's Show Town / Show Island / Show World buttons, Intelligence Center the spy.
 
