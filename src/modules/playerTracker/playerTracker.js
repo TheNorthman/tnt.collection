@@ -270,7 +270,25 @@ const sortBar = () => {
     const has = (k) => k === 'donations' || recs.some(r => seriesOf(r, k).length > 0);
     return `<div style="margin:2px 0"><span style="font-size:10.5px">Show:</span> ${METRICS.filter(m => has(m[0]) || m[0] === cur).map(([k, l]) => `<span class="tntToggle${cur === k ? ' on' : ''}" data-sort-mode="${k}">${l}</span>`).join(' ')}</div>`;
 };
+// the frame of a player for a highscore category other than donations: only that category's figures
+function metricFrame(rec, mk) {
+    const m = METRICS.find(x => x[0] === mk) || METRICS[0], st = STATE_STYLE[stateOf(rec)];
+    const sr = seriesOf(rec, mk), last = sr[sr.length - 1], pos = (((rec.highscore || {})[m[3]] || []).slice(-1)[0] || {}).pos;
+    const delta = (days) => { if (!last) return null; const from = Date.now() - days * 86400000; const base = sr.filter(x => x[0] <= from).slice(-1)[0] || sr[0]; return sr.length >= 2 ? last[1] - base[1] : null; };
+    const chg = (d, l) => d === null ? `<span style="color:${COLOR.dim}">${l} ?</span>` : `<span style="color:${d > 0 ? COLOR.up : COLOR.dim}">${l} ${d > 0 ? '+' : ''}${fmt(d)}</span>`;
+    const lastChange = [...sr].reverse().find((x, i, arr) => arr[i + 1] && arr[i + 1][1] !== x[1]);
+    const lastStep = lastChange ? (() => { const i = sr.indexOf(lastChange); return `${ago(lastChange[0])} ago: ${m[1]} ${lastChange[1] - sr[i - 1][1] > 0 ? '+' : ''}${fmt(lastChange[1] - sr[i - 1][1])}`; })() : 'no change yet';
+    return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc(rec.name)}" data-order-name="${esc(key(rec.name))}" style="border-left:4px solid ${st.c}" title="Click for the details">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:#542C0F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc(rec.allyTag)}]</span>` : ''}</b>${stateChip(rec)}</div>
+      <div style="font-size:10.5px;color:${COLOR.dim}">${esc(m[1])}${pos ? ` &middot; place ${fmt(pos)}` : ''}</div>
+      <div style="font-size:15px;font-weight:bold;color:#542C0F;line-height:1.3">${last ? fmt(last[1]) : '?'}</div>
+      <div style="font-size:10.5px">${chg(delta(7), '7 days')} &middot; ${chg(delta(30), '30 days')}</div>
+      ${spark(rec)}
+      <div style="font-size:10px;color:${COLOR.dim};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${lastStep}</div>
+    </div>`;
+}
 function playerFrame(rec, own) {
+    if (sortKey() !== 'donations') return metricFrame(rec, sortKey());
     const towns = townList(rec), rt = donorRating(rec), pts = (rec.scores || []).slice(-1)[0]?.score ?? null;
     const dons = donationList(rec).filter(d => own.has(d.islandId)), him = dons.reduce((a, d) => a + (d.amount || 0), 0);
     const week = Date.now() - 7 * 86400000, wk = rec.log.filter(e => e.type === 'donation' && !e.baseline && e.from != null && e.t >= week).reduce((a, e) => a + (e.to - e.from), 0);
