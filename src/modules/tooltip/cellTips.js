@@ -607,7 +607,7 @@ Object.assign(tnt.tooltip, {
             const hi = Math.max(1, ...prod.map(x => x.f.perHour || 0)), lo = Math.min(...prod.map(x => x.f.perHour || 0));
             const hueOf = (v) => (hi > lo ? Math.round((v - lo) / (hi - lo) * 120) : 120);
             const perHourCell = (v) => `<span style="position:relative;display:inline-block;width:84px;text-align:right;"><span style="position:absolute;left:0;top:1px;bottom:1px;width:${Math.max(4, Math.round(v / hi * 100))}%;background:hsl(${hueOf(v)},55%,66%);border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${bold(`+${fmt(v)}`)}</span></span>`;
-            const rowsP = prod.map(x => ({ sw: null, cells: [cityLabel(x.c), bold(fmt(x.f.stock ?? 0)), perHourCell(x.f.perHour || 0)] }));
+            const rowsP = prod.map(x => ({ sw: null, cells: [cityLabel(x.c, '?', key === 'wood'), bold(fmt(x.f.stock ?? 0)), perHourCell(x.f.perHour || 0)] }));
             rowsP.push({ sw: null, total: true, cells: [bold('Total'), bold(fmt(prod.reduce((a, x) => a + (x.f.stock || 0), 0))), bold(`+${fmt(prod.reduce((a, x) => a + (x.f.perHour || 0), 0))}`)] });
             const tableP = tnt.tooltip.legendTable(['Produced in', 'Stock', '/h'], rowsP);
             frames.push([frame('Production', tableP)]);

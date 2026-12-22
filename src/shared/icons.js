@@ -35,9 +35,9 @@ export function icon(name, title) {
 // A town name for tooltips with the picture of the town's trade good in front (like the game lists), e.g. cityLabel(city).
 // city: a stored town ({ name, producedTradegood }); fallback: shown when the town has no name yet.
 const GOOD_FILE = { 1: 'wine', 2: 'marble', 3: 'crystal', 4: 'sulfur' };
-export function cityLabel(city, fallback = '?') {
+export function cityLabel(city, fallback = '?', plain = false) {   // plain: the name only (wood tooltips: a luxury good picture there would mislead)
     const name = String((city && city.name) || fallback);
     const good = GOOD_FILE[city && (city.producedTradegood ?? city.tradegood)];
-    if (!good) return name;
+    if (!good || plain) return name;
     return `<img src="${BASE}resources/icon_${good}.png" alt="" style="height:14px;width:auto;vertical-align:middle;margin-right:4px;" onerror="this.remove()">${name}`;
 }
