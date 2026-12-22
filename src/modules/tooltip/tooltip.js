@@ -513,7 +513,7 @@ tnt.tooltip = {
             const names = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Crystal Glass', sulfur: 'Sulfur' };
             let html;
             if (context === 'cell' && RESOURCE_KEYS.includes(key) && storeCity) {
-                html = tnt.tooltip.resourceTip(storeCity, key, key === 'wood' ? cityLabel(storeCity || {}, storeCity?.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`, true) : cityName, names[key], cityId);
+                html = tnt.tooltip.resourceTip(storeCity, key, key === 'wood' ? tnt.dataCollector.getIcon(0) + ' ' + cityLabel(storeCity || {}, storeCity?.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`, true) : cityName, names[key], cityId);
             } else if (RESOURCE_KEYS.includes(key)) {
                 // header icon: this city's production and what the resource is for
                 const p1 = tnt.utils.calculateProduction(cityId, 1)[key], p24 = tnt.utils.calculateProduction(cityId, 24)[key];

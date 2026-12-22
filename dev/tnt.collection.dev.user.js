@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.215
+// @version      3.3.0-dev.216
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -11612,7 +11612,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         const names2 = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal Glass", sulfur: "Sulfur" };
         let html;
         if (context === "cell" && RESOURCE_KEYS.includes(key2) && storeCity) {
-          html = tnt.tooltip.resourceTip(storeCity, key2, key2 === "wood" ? cityLabel(storeCity || {}, storeCity?.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`, true) : cityName, names2[key2], cityId);
+          html = tnt.tooltip.resourceTip(storeCity, key2, key2 === "wood" ? tnt.dataCollector.getIcon(0) + " " + cityLabel(storeCity || {}, storeCity?.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`, true) : cityName, names2[key2], cityId);
         } else if (RESOURCE_KEYS.includes(key2)) {
           const p1 = tnt.utils.calculateProduction(cityId, 1)[key2], p24 = tnt.utils.calculateProduction(cityId, 24)[key2];
           html = tip({ title: `${names2[key2]} \xB7 ${cityName}`, chipLines: [[chip({ label: "prod", value: `+${p1}`, unit: "/h" }), chip({ label: "24h", value: p24 })]], notes: [template2.body] });
@@ -12497,7 +12497,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         const hi2 = Math.max(1, ...prod.map((x) => x.f.perHour || 0)), lo = Math.min(...prod.map((x) => x.f.perHour || 0));
         const hueOf = (v) => hi2 > lo ? Math.round((v - lo) / (hi2 - lo) * 120) : 120;
         const perHourCell = (v) => `<span style="position:relative;display:inline-block;width:84px;text-align:right;"><span style="position:absolute;left:0;top:1px;bottom:1px;width:${Math.max(4, Math.round(v / hi2 * 100))}%;background:hsl(${hueOf(v)},55%,66%);border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${bold(`+${fmt(v)}`)}</span></span>`;
-        const rowsP = prod.map((x) => ({ sw: null, cells: [cityLabel(x.c, "?", key2 === "wood"), bold(fmt(x.f.stock ?? 0)), perHourCell(x.f.perHour || 0)] }));
+        const rowsP = prod.map((x) => ({ sw: null, cells: [key2 === "wood" ? ic(0) + " " + cityLabel(x.c, "?", true) : cityLabel(x.c), bold(fmt(x.f.stock ?? 0)), perHourCell(x.f.perHour || 0)] }));
         rowsP.push({ sw: null, total: true, cells: [bold("Total"), bold(fmt(prod.reduce((a, x) => a + (x.f.stock || 0), 0))), bold(`+${fmt(prod.reduce((a, x) => a + (x.f.perHour || 0), 0))}`)] });
         const tableP = tnt.tooltip.legendTable(["Produced in", "Stock", "/h"], rowsP);
         frames.push([frame("Production", key2 === "wood" ? `<div class="tntNoCityOrder">${tableP}</div>` : tableP)]);
