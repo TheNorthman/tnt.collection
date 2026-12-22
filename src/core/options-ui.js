@@ -230,12 +230,12 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                 if (__TNT_DEBUG__ && tnt.debug && !el) tnt.debug.report(`options: game button "${label}"`, 'label not found');
                 if (__TNT_DEBUG__ && tnt.debug && el) { let c = el; for (let k = 0; k < 3 && c.parentElement; k++) c = c.parentElement; tnt.debug.report(`options: game button "${label}"`, c.outerHTML.slice(0, 1500)); }
                 const draw = (w, h, css, target = 28) => { const k = target / Math.max(w, h); return `<span class="tntOptPic" style="width:${Math.round(w * k)}px;height:${Math.round(h * k)}px;"><span style="display:block;width:${w}px;height:${h}px;${css}background-repeat:no-repeat;transform:scale(${k.toFixed(3)});transform-origin:0 0;"></span></span>`; };
-                // the game's header button (div.city_nav_button) carries its picture as its own background: copy that
-                const btn = el && el.closest('.city_nav_button');
-                if (btn) {
-                    const cs = getComputedStyle(btn), w = parseFloat(cs.width), h = parseFloat(cs.height);
-                    if (__TNT_DEBUG__ && tnt.debug) tnt.debug.report(`options: game button style "${label}"`, { w, h, bg: cs.backgroundImage.slice(0, 160), pos: cs.backgroundPosition, size: cs.backgroundSize });
-                    if (/url\(/.test(cs.backgroundImage) && w > 0 && h > 0) return draw(w, h, `background-image:${cs.backgroundImage};background-position:${cs.backgroundPosition};background-size:${cs.backgroundSize};`, 36);
+                // the game's header button: its picture is the background of the link inside div.city_nav_button (84 x 58, the label text sits on its lower part)
+                const link = el && (el.closest('a') || el);
+                if (link) {
+                    const cs = getComputedStyle(link), w = parseFloat(cs.width), h = parseFloat(cs.height);
+                    if (__TNT_DEBUG__ && tnt.debug) tnt.debug.report(`options: game button link "${label}"`, { w, h, bg: cs.backgroundImage.slice(0, 160), pos: cs.backgroundPosition, size: cs.backgroundSize });
+                    if (/url\(/.test(cs.backgroundImage) && w > 0 && h > 0) return draw(w, h, `background-image:${cs.backgroundImage};background-position:${cs.backgroundPosition};background-size:${cs.backgroundSize};`, 42);
                 }
                 for (let up = el, n = 0; up && n < 5; up = up.parentElement, n++) {
                     for (const c of [up, ...up.querySelectorAll('*')]) {

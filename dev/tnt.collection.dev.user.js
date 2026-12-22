@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.193
+// @version      3.3.0-dev.194
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1000,11 +1000,11 @@
           const k = target / Math.max(w, h);
           return `<span class="tntOptPic" style="width:${Math.round(w * k)}px;height:${Math.round(h * k)}px;"><span style="display:block;width:${w}px;height:${h}px;${css2}background-repeat:no-repeat;transform:scale(${k.toFixed(3)});transform-origin:0 0;"></span></span>`;
         };
-        const btn = el && el.closest(".city_nav_button");
-        if (btn) {
-          const cs = getComputedStyle(btn), w = parseFloat(cs.width), h = parseFloat(cs.height);
-          if (tnt.debug) tnt.debug.report(`options: game button style "${label}"`, { w, h, bg: cs.backgroundImage.slice(0, 160), pos: cs.backgroundPosition, size: cs.backgroundSize });
-          if (/url\(/.test(cs.backgroundImage) && w > 0 && h > 0) return draw(w, h, `background-image:${cs.backgroundImage};background-position:${cs.backgroundPosition};background-size:${cs.backgroundSize};`, 36);
+        const link = el && (el.closest("a") || el);
+        if (link) {
+          const cs = getComputedStyle(link), w = parseFloat(cs.width), h = parseFloat(cs.height);
+          if (tnt.debug) tnt.debug.report(`options: game button link "${label}"`, { w, h, bg: cs.backgroundImage.slice(0, 160), pos: cs.backgroundPosition, size: cs.backgroundSize });
+          if (/url\(/.test(cs.backgroundImage) && w > 0 && h > 0) return draw(w, h, `background-image:${cs.backgroundImage};background-position:${cs.backgroundPosition};background-size:${cs.backgroundSize};`, 42);
         }
         for (let up = el, n2 = 0; up && n2 < 5; up = up.parentElement, n2++) {
           for (const c of [up, ...up.querySelectorAll("*")]) {
