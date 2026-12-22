@@ -73,13 +73,14 @@ The tour switches through your cities with the game's own city-change request, w
 
 ## Your data
 
-The script keeps its data in your browser only (localStorage). Nothing is sent anywhere, with one exception: the ika-map buttons of the Intelligence Center send a player's in-game name to api.ika-map.com when you press them (and read ika-map's world list), see below. Version 3.0.0 and later store settings and city data under separate keys (`tnt:core`, `tnt:settings`, `tnt:ikariam`). Your old `tnt_storage` data is left untouched (and copied to `tnt_storage.bak`), so downgrading to 2.x still works.
+The script keeps its data in your browser only (localStorage). Nothing is sent anywhere, with one exception: on worlds ika-map.com covers, the Intelligence Center sends public in-game player names to api.ika-map.com once a day and reads its world list and world data (automatic, see below). Version 3.0.0 and later store settings and city data under separate keys (`tnt:core`, `tnt:settings`, `tnt:ikariam`). Your old `tnt_storage` data is left untouched (and copied to `tnt_storage.bak`), so downgrading to 2.x still works.
 
 ## Known limitations
 
 - Foreign cities are not collected yet (the game only shows them when you have a spy in the city).
 - The trade advisor tweak currently finds nothing to hide.
 - Mine tooltips and the Next level / Donated lines need a mine screen seen once. Other players are followed in the Intelligence Center (below).
+- Intelligence Center: the first read of every highscore category is a baseline, graphs from own readings need two days, and the automatic battle reader is unconfirmed after a real General alert.
 - Shipping: Dry run is on by default; a real send follows the request recorded on the test account (`docs/architecture/game-mechanics.md`).
 - Advisor alerts: the header data shape is not yet confirmed in the game (see above).
 - Building costs are only known for buildings you have opened (or can be scaled from another city).
@@ -184,27 +185,53 @@ In the Diplomatic Advisor inbox a button **Save to TNT** follows the bulk *Delet
 
 Markup seen in a real report (dev.36) is documented in game-mechanics.md (Diplomatic Advisor inbox). Not confirmed: that the star inside the Action cell looks right on every server.
 
-## Intelligence Center (dev builds after 3.3.0, unreleased)
+## Intelligence Center (dev builds after 3.3.0, unreleased; state at dev.147)
 
-Opened with the Spy button (eye picture) next to Refresh in the TNT panel. It is a game-style window (`TNTPlayers`, built with the technique in game-mechanics.md "Windows and side boxes") with a **Navigation** side box on the left. Module: `src/modules/playerTracker/playerTracker.js`; pure helpers in `src/shared/playerTrack.js`, `intel.js`, `ikaMap.js`; stored under `storage.playerTracker`. Nothing in it makes a game request of its own except the Highscore scan (below).
+Opened with the Spy button (eye picture) next to Refresh in the TNT panel. It is a game-style window (`TNTPlayers`, built with the technique in game-mechanics.md "Windows and side boxes") with stacked game side boxes on the left. Module: `src/modules/playerTracker/playerTracker.js`; pure helpers in `src/shared/playerTrack.js`, `intel.js`, `ikaMap.js`, `battles.js`; stored under `storage.playerTracker` and `storage.battles`. Almost everything is read from replies the game sends anyway. The only requests of TNT's own are the background readers below.
 
-- **Dashboard**: four stat tiles (your islands, donated by everyone, donated by you, players followed), then three sections that can be switched on and off in the Navigation box (Islands, Players, Bad donors; kept in `playerTracker.show`).
-- **Island frames and island dashboard**: one frame per island where you have a town (mines seen, total donated, your share). Click one for the island dashboard: both mines with level, workers, all donated and a table per donor (workers, donated, share bar, donor rating), plus the players with towns on the island and a link that opens the island in the game.
-- **Player frames**: name and alliance tag, status chip, towns and level sum, points, donor gauge, donated by him / last 7 days, a sparkline of his donations, the last change. Click for the player detail, drag to reorder (order saved in `playerTracker.order`).
-- **Player detail**: towns, mines seen (also those without workers), donations per day, scores per category, the change log with age, exact numbers, **Copy as text**, and the ika-map box (below).
-- **Status**: click the chip to cycle `?`, friend, neutral, enemy. Colours: green, grey, red.
-- **Donor rating** = what he donated to a mine / what his share of the workers would ask for (island donations x his workers / all workers). Gauge labels: Freeloader (gave nothing while having workers), Poor (< 0.35x), Low (< 0.8x), Fair (to 1.2x), Generous. Based on the worker numbers shown when the mine was last opened. It is a player convention, not a game rule (game-mechanics.md).
-- **Who is followed**: every other player on an island where you have a town, automatically (island view and mine dialog that come through anyway, no extra requests); other players with the Track star in the mine list. "Stop" puts a player on the ignore list. Only public in-game values are stored.
-- **Highscore from a player**: clicking the name clicks the game's own Highscore menu link (the window opens over the current view, no reload; a page load is the fallback), fills the name in the search field, then switches through every category and stores position and points per category (`HS_MAX` 60 snapshots). The category scan is skipped when that player was scanned less than an hour ago. Afterwards the Intelligence Center returns to the player. The first read of a category is a baseline (changes count from zero).
-- **Navigation box**: section toggles, World view (only where ika-map supports the world), Diplomacy messages (count), Copy all as text, and a Dashboard button when not on the dashboard.
-- **Diplomacy messages**: the saved Diplomatic Advisor messages (see "Diplomacy inbox") listed with tick boxes, copy as text and delete.
-- **Intelligence tab** in TNT Options only holds a link to the Intelligence Center.
+### Left side boxes
+- **Navigation**: buttons with small line icons (Dashboard, Graphs, Battles, Diplomacy messages, World view where ika-map covers the world, Copy all as text). Full-width, equal size.
+- **Status** (two rows with a green / amber dot): Highscore (players read in 24 h of the followed, last one, minutes to the next) and Battles (stored, last read).
+- **Graph settings** (only on the Graphs page): metric, period, view and Show choices, so the page itself is all chart.
+- **World map box** above Navigation while the world view is open (island panel).
+- *Copy all as text* copies the view that is open: dashboard and player as structured text, every other view (island, battles, one battle, messages, world) as the text on screen.
 
-### ika-map (third party)
-Only on buttons, never automatic, and only on servers and worlds that ika-map itself lists (the test server s32-dk is not on it, so nothing shows there). The list is read from ika-map's site script and cached 7 days (3 hours between failed tries). Per-action limit: 3 hours.
-- **ika-map box in the player detail**: all towns with levels and mine levels, alliance history, the Donate score history (7 and 30 day gains, flat days). The Donate score is the game's Donate highscore, not the mine amounts.
-- **World map** frame (World view in the Navigation box): islands with players, your towns and followed players' towns coloured by status, wheel / Ctrl+wheel / button zoom, drag, axis numbers, legend with the player list, island side box with players and towns. Data is one 2 MB reply per load.
-- Needs the userscript header `@connect api.ika-map.com` and `www.ika-map.com`; Tampermonkey asks once.
+### Dashboard
+Four stat tiles (your islands, donated by everyone, donated by you, players followed) and five **frames**: Islands, Weakest donors, Latest battles, Donations graph, Players. Click a frame's title bar to fold it, drag it by the title bar to move it; fold state and order are saved (`playerTracker.fold`, `playerTracker.secOrder`).
+- **Island frames and island dashboard**: one frame per island where you have a town (mines seen, total donated, your share). Click for the island dashboard: both mines with level, workers, all donated and a table per donor (workers, donated, share bar, donor rating), the players with towns on the island, and a link that opens the island in the game. The "islands of yours" tile shows the top third of the game button sprite.
+- **Player frames**: name and alliance tag, status chip, towns and level sum, points, donor gauge, donated by him / last 7 days, a **mini graph** of his 30 day donation history (from the graph data or TNT's own highscore readings, dev.140), last change. Click for the player detail, drag to reorder. **Sort buttons** (toggle chips): Custom (drag), Donated, Last 7 days, Donor rating, Points, Levels, Towns, Latest change, Friend / enemy, Name; dragging switches back to Custom.
+- **You are a followed player** (chip "me", dev.121): found from your towns on an island or the own row of the mine table (dev.119/120). Your towns and donations are tracked like the others, you are drawn as a thick dashed black line on top in the graphs and are left out of Weakest donors.
+- **Weakest donors**: the lowest donor ratings.
+- **Friend / neutral / enemy** per player: click the chip to cycle `?`, friend, neutral, enemy (green, grey, red); colours the frames, tables and the world map.
+
+### Player detail
+Towns (levels, state), **Inside the towns** (buildings of foreign towns, below), mines seen (also without workers), donations per day, scores per highscore category, the change log with age, exact numbers, Battles with this player (loot totals), and the ika-map data (all his towns with levels and mine levels, alliance history, Donate history; read automatically). The name opens the game's Highscore with the name filled in. The detail has no buttons for Copy as text or Stop tracking any more (use Copy all as text in the Navigation box).
+- **Inside the towns** (dev.144): when a foreign town is shown in the city view (an occupied port, a blockade, a town of an ally; the game must send its building list) its buildings and levels are stored per town and later level changes go to the change log. No extra request. The dev report entry "foreign city view: last seen" tells whether the game sent it. The building tooltip no longer has a "missing in" line (dev.143).
+
+### Who is followed and what is read
+- **Everybody on your islands**: every other player on an island where you have a town, automatically, from the island view and the mine dialog that come through anyway. Only public in-game values are stored. (The Track star in the mine dialog is gone, dev.134; a player can still be put on the ignore list.)
+- **Highscore, background** (dev.105/106): each followed player is searched in the 13 categories (score, building levels main/secondary = Master builders / Building levels, research main/secondary = Levels of research / Scientists, military, trader score, offense, defense, trade, resources, donations, pillaging) once a day, one player per 10 minutes, 3 s between searches, by the game's own search request. Retry after an hour on failure. Clicking a player's name still opens the Highscore window and scans the categories at once (not more than hourly).
+- **ika-map, automatic** (third party, dev.99-105): once a day on supported worlds, 5 names per call, new players at once; the world map once a day. Needs the userscript header `@connect api.ika-map.com` / `www.ika-map.com`. Which worlds are supported is read from ika-map's site script (cache 7 days). The test world s32-dk is not supported: no graphs there and no call is made. This is the only data that leaves the browser: public player names, to api.ika-map.com.
+- **Battles** (below).
+
+### Graphs
+A compact graph on the dashboard (same lines as the page, legend of the 12 biggest) and a **Graphs page** (dev.129): metric chips, period (7 / 14 / 30 / 90 days / all), view chips (Points, % growth, Shape only), Show presets (all, biggest 5, smallest 5, only me, none), axes with values and dates, up to 60 players, click a name in the legend to hide or show a line. The scale covers negative values with a dashed zero line (dev.130).
+- Metrics from ika-map (30 day timeline): Donations, Total score, Military, Resources, Trade, Trade ships, Pillaging, Offense, Defense.
+- Metrics from **TNT's own daily highscore readings** (dev.138; the only source on worlds ika-map does not cover): the same ones plus Master builders, Building levels, Scientists, Research levels. A line needs two readings, so it starts after the second day. Up to 200 changes are kept per category (`HS_MAX`).
+- Colours (dev.141): the nine biggest lines get strong separated colours (biggest red, then blue, green, orange ...), all others thin grey, you dashed black. Legend (dev.142): aligned grid of colour, name, gain and %, you first, then biggest gain first.
+
+### Battles (dev.107-117)
+The Military window's Combat reports list and every report page the game shows are stored; the game deletes reports after about 14 days. **Automatic reader** (dev.114): when the General (military advisor) turns to alert, or once a day, the list is read in the background and up to 12 unread reports are opened, one every 15 s, at most one run per 5 minutes. Screens: **Battles** (filter Won / Lost / Draw / Missing, loot totals per resource), **one battle** (attacker, defender, winners, outcome per round), "Battles with this player" on the player detail, "Latest battles" on the dashboard. Fleets lost completely ("reported missing") are stored as Missing. Pillage loot is counted per resource (looted / lost). Not confirmed in a real alert: the automatic run after a real General alert, land unit names, marble / crystal glass / gold loot titles (assumed).
+
+### Donor rating
+Donations to a mine against the share his workers would ask for: Freeloader (gave nothing while having workers), Poor (< 0.35x), Low (< 0.8x), Fair (to 1.2x), Generous. Based on the worker numbers shown when the mine was last opened. A player convention, not a game rule.
+
+### World map
+Frame opened from the Navigation box: islands with players, your towns and followed players' towns coloured by status, wheel / Ctrl+wheel / button zoom, drag, axis numbers, legend with the player list, island side box with players and towns. Data is one 2 MB reply per load, once a day (automatic).
+
+### Mine dialog (island view)
+- **Share column** (dev.135-137): the game's Actions column is renamed Share and holds a small bar with the player's share of all donations on the island; the message icon sits in a fixed slot in front of the flag so all names start at the same place; your own row green, others blue. The "Tracked" marker is gone.
+- **Mine tooltip max workers** (dev.147): the capacity is not taken from another player's worker count (research can let others exceed the mine). If the game slider is below workers plus free citizens, the slider is the capacity; otherwise it is only a lower bound. Rule and evidence in game-mechanics.md "Mine capacity vs other players".
 
 ## Diplomacy inbox: saved messages view (dev.39 and dev.66)
 Besides Save to TNT (above), the Diplomatic Advisor has an own list of the saved messages with select, delete and generate text; the same list is the "Diplomacy messages" frame in the Intelligence Center.
