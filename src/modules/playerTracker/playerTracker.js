@@ -361,8 +361,9 @@ function donationGraph(recs, full = false) {
         return pts.length >= 2 ? { name: r.name, pts, gain: pts[pts.length - 1].p - pts[0].p, pct: pts[0].p > 0 ? (pts[pts.length - 1].p - pts[0].p) / pts[0].p * 100 : 0 } : null;
     }).filter(Boolean).sort((a, b) => a.gain - b.gain).slice(0, 60);   // the dashboard draws the same lines as the graph page
     const chip = (attr, k, label, on) => `<span class="tntToggle${on ? ' on' : ''}" ${attr}="${k}">${label}</span>`;
-    const metricBar = `<div style="margin:2px 0">${METRICS.map(([k, l]) => chip('data-graph-metric', k, l, mk === k)).join('')}</div>`;
-    const rangeBar = full ? `<div style="margin:2px 0"><span style="font-size:10.5px">Period:</span> ${RANGES.map(([d, l]) => chip('data-graph-range', d, l, days === d)).join('')}</div>` : '';
+    const ctlHead = (t) => `<div style="margin:7px 0 2px;padding-top:4px;border-top:1px solid ${COLOR.dim};font-size:10.5px;font-weight:bold;letter-spacing:.4px;text-transform:uppercase;color:#542C0F">${t}</div>`;
+    const metricBar = `${full ? ctlHead('Statistic').replace('margin:7px 0 2px;padding-top:4px;border-top:1px solid ' + COLOR.dim + ';', 'margin:0 0 2px;') : ''}<div style="margin:2px 0">${METRICS.map(([k, l]) => chip('data-graph-metric', k, l, mk === k)).join('')}</div>`;
+    const rangeBar = full ? `${ctlHead('Period')}<div style="margin:2px 0">${RANGES.map(([d, l]) => chip('data-graph-range', d, l, days === d)).join('')}</div>` : '';
     const title = `${mDef[1]}, ${dayText}`;
     // on the graph page the controls go to a side box (graphCtl), the page itself only holds the chart
     const wrap = (body, extra = '') => { if (full) { graphCtl = `${metricBar}${rangeBar}${extra}`; return body; } return foldBox('graph', title, `(<a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">open the graph page</a>)`, `${metricBar}${extra}${body}`); };
@@ -400,12 +401,12 @@ function donationGraph(recs, full = false) {
         } else svg = chart;
     }
     const modeBtn = (k, label) => chip('data-graph-mode', k, label, graphMode === k);
-    const presets = full ? `<div style="margin:2px 0"><span style="font-size:10.5px">Show:</span> ${chip('data-graph-sel', 'all', 'All', false)}${chip('data-graph-sel', 'top5', 'Biggest 5', false)}${chip('data-graph-sel', 'small5', 'Smallest 5', false)}${chip('data-graph-sel', 'me', 'Only me', false)}${chip('data-graph-sel', 'none', 'None', false)}</div>` : '';
+    const presets = full ? `${ctlHead('Players shown')}<div style="margin:2px 0">${chip('data-graph-sel', 'all', 'All', false)}${chip('data-graph-sel', 'top5', 'Biggest 5', false)}${chip('data-graph-sel', 'small5', 'Smallest 5', false)}${chip('data-graph-sel', 'me', 'Only me', false)}${chip('data-graph-sel', 'none', 'None', false)}</div>` : '';
     const note = { abs: 'points gained per player', pct: 'growth in % of each player\'s own score', shape: 'each line scaled to its own highest value' }[graphMode];
     const byBig = all.slice().sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0) || b.gain - a.gain);   // you first, then the biggest gain
     const shown = full ? byBig : byBig.slice(0, 12);   // the compact graph lists only you and the biggest in its legend, the page lists everybody
     const legend = `<div style="font-size:10.5px;margin-top:4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:1px 14px">${shown.length < all.length ? `<div style="grid-column:1/-1;color:${COLOR.dim}">${all.length - shown.length} more not listed, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">see all</a></div>` : ''}${shown.map(l => { const off = graphHidden.has(l.name); return `<a class="tntPtGo" data-graph-hide="${esc(l.name)}" title="Click to ${off ? 'show' : 'hide'} this line" style="display:flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;padding:1px 3px;border-bottom:1px dotted #e2d6a8;${off ? 'opacity:.4;text-decoration:line-through' : ''}"><b style="color:${colorOf(l)};flex:none;width:12px;text-align:center">${l.me ? '\u2509' : '\u25A0'}</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;${l.me ? 'font-weight:bold' : ''}">${l.me ? 'Me' : esc(l.name)}</span><span style="flex:none;width:76px;text-align:right;font-variant-numeric:tabular-nums">${l.gain > 0 ? '+' : ''}${fmt(l.gain)}</span><span style="flex:none;width:46px;text-align:right;color:${COLOR.dim};font-variant-numeric:tabular-nums">${l.pct ? `${l.pct > 0 ? '+' : ''}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%` : ''}</span></a>`; }).join('')}</div>`;
-    return wrap(`${svg}${legend}`, `<div style="margin:2px 0"><span style="font-size:10.5px">View:</span> ${modeBtn('abs', 'Points')}${modeBtn('pct', '% growth')}${modeBtn('shape', 'Shape only')} <span style="font-size:10.5px;color:${COLOR.dim}">${note}, biggest first${metricBusy === mk ? ', loading more ...' : ''}</span></div>${presets}`);
+    return wrap(`${svg}${legend}`, `${full ? ctlHead('Scale') : ''}<div style="margin:2px 0">${full ? '' : '<span style="font-size:10.5px">View:</span> '}${modeBtn('abs', 'Points')}${modeBtn('pct', '% growth')}${modeBtn('shape', 'Shape only')}<div style="font-size:10.5px;color:${COLOR.dim};margin-top:2px">${note}, biggest first${metricBusy === mk ? ', loading more ...' : ''}</div></div>${presets}`);
 }
 function graphsView() {
     const recs = Object.values(db());
@@ -736,16 +737,16 @@ function mapView() {
 function playerDetail(rec) {
     const rt = donorRating(rec), st = stateOf(rec);
     const stateBtns = ['?', 'friend', 'neutral', 'enemy'].map(k => `<input type="button" class="button tntIcSetState" data-set-state="${k}" data-state-name="${esc(rec.name)}" value="${STATE_STYLE[k].t}" style="${st === k ? `outline:2px solid ${STATE_STYLE[k].c}` : ''}" />`).join(' ');
-    const why = rt.mines.length ? rt.mines.map(m => { const l = ratingLabel(m.ratio, m.actual); return `<div style="display:flex;gap:6px;align-items:center"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:150px;white-space:nowrap">${esc(m.d.islandName || 'island ' + m.d.islandId)}</span><span style="flex:1">${gauge({ ratio: m.ratio, actual: m.actual, expected: m.expected, ...l }, false)}</span></div>`; }).join('') : '';
+    const why = rt.mines.length ? rt.mines.map(m => { const l = ratingLabel(m.ratio, m.actual); return `<div style="display:flex;gap:6px;align-items:center"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:150px;white-space:nowrap">${m.d.islandId ? `<a class="tntPtGo" data-go-idash="${m.d.islandId}" title="Open the island page">${esc(m.d.islandName || 'island ' + m.d.islandId)}</a>` : esc(m.d.islandName || 'island ' + m.d.islandId)}</span><span style="flex:1">${gauge({ ratio: m.ratio, actual: m.actual, expected: m.expected, ...l }, false)}</span></div>`; }).join('') : '';
     const none = rt.unrated.map(m => {
         const amt = m.d.amount || 0;
         const bar = m.d.workers ? `<span style="color:${COLOR.dim}">not rated yet (open the mine again)</span>`
             : zoneBar({ pct: m.d.total > 0 ? Math.min(100, amt / m.d.total * 100) : 0, zones: [{ to: 100, color: amt > 0 ? KIND_COLOR.great : KIND_COLOR.none }], label: `Donated ${fmt(amt)}`, right: `of ${fmt(m.d.total || 0)} on the island` });
-        return `<div style="display:flex;gap:6px;align-items:center"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:150px;white-space:nowrap">${esc(m.d.islandName || 'island ' + m.d.islandId)}</span><span style="flex:1">${bar}</span></div>`;
+        return `<div style="display:flex;gap:6px;align-items:center"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:150px;white-space:nowrap">${m.d.islandId ? `<a class="tntPtGo" data-go-idash="${m.d.islandId}" title="Open the island page">${esc(m.d.islandName || 'island ' + m.d.islandId)}</a>` : esc(m.d.islandName || 'island ' + m.d.islandId)}</span><span style="flex:1">${bar}</span></div>`;
     }).join('');
     return `${crumbs(esc(rec.name))}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>Status and donor rating</h3><div class="content" style="padding:4px 8px;">
       <div>Status: ${stateBtns}</div>
-      <h4>Donor rating <span style="font-weight:normal;color:${COLOR.dim}">(donated against the share his workers ask for)</span></h4>${gauge(rt, false)}${why}${none}
+      <h4>Donor rating <span style="font-weight:normal;color:${COLOR.dim}">(donated against the share his workers ask for)</span></h4>${why}${none}${rt.mines.length > 1 ? `<div style="border-top:1px solid ${COLOR.dim};margin:5px 0 3px;padding-top:3px"><div style="font-size:10.5px;font-weight:bold;color:#542C0F">Total, all islands</div>${gauge(rt, false)}</div>` : gauge(rt, false)}
       <div style="font-size:10.5px;color:${COLOR.dim}">Each mine's donations are shared out by workers: a player with 20% of the workers is expected to give about 20% of what is donated. The rating is what he gave divided by that, over all mines seen. Below 0.35x is poor, below 0.8x low, up to 1.2x fair, above that generous. Worker numbers are the ones shown when we last saw the mine.</div>
     </div></div>${battleBoxFor(withPlayer(bstore(), rec.name, ownTownNames()), 'Battles with this player')}${ikaBox(rec)}${box(rec)}`;
 }

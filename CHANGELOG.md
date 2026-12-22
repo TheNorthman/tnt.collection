@@ -4,6 +4,10 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: Intelligence Center (dev.154)
+- Player page: the donor rating bar at the top is now the "Total, all islands" bar below the per island bars, with a line above; island names are links to the island page.
+- Graph settings are grouped under headings: Statistic, Period, Scale, Players shown.
+
 ### Changed: happiness tooltip (dev.152)
 - The happiness tooltip shows the town growth per hour.
 
