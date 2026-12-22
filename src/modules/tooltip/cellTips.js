@@ -851,7 +851,7 @@ Object.assign(tnt.tooltip, {
         const sat = ok(th?.satisfaction) ? th.satisfaction : null;
         if (sat === null) return tip({ minWidth: 240, title: `Happiness · ${cityLabel(city, cityId)}`, notes: ['Not seen yet. Open this town\'s Town Hall once and its satisfaction shows here.'] });
         const sg = (v) => `${v < 0 ? '-' : '+'}${fmt(Math.abs(Math.round(v)))}`;
-        const face = moodFace(th.mood);
+        const face = moodFace(th.mood), gv = Number.isFinite(city.tavern?.growth) ? city.tavern.growth : th.growth;
         const faceHtml = face ? faceImg(face) + ' ' : '';
         const parts = [['Base', th.bonus?.base], ['Research', th.bonus?.research], ['Capital', th.bonus?.capital], ['Government', th.bonus?.government],
             ['Tavern', th.bonus?.tavern], ['Wine', th.bonus?.wine], ['Museum', th.bonus?.museum], ['Cultural treaties', th.bonus?.treaties]].filter(([, v]) => ok(v));
@@ -867,6 +867,7 @@ Object.assign(tnt.tooltip, {
         return tip({
             minWidth: 280, title: `Happiness · ${cityLabel(city, cityId)}`,
             topLines: tops,
+            chipLines: ok(gv) ? [[`<span style="font-size:10px;color:${TIP_COLORS.mute};">growth</span> ` + col(gv < 0 ? TIP_COLORS.red : gv > 0 ? TIP_COLORS.green : '#000', `<b>${gv > 0 ? '+' : ''}${Math.round(gv * 100) / 100}</b> /h`)]] : [],
             notes: [parts.length ? '' : 'The split into parts shows after this town\'s Town Hall was opened again.'],
             footer: figures, age: ageSec(city)
         });

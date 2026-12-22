@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.151
+// @version      3.3.0-dev.152
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4117,8 +4117,8 @@
         act.appendChild(box2);
       }
       box2.dataset.key = key2;
-      const pc2 = Math.max(0, Math.min(100, shares[i])), col = r.own ? "#7cc47c" : "#8fb8e0";
-      box2.style.cssText = `width:100%;box-sizing:border-box;height:15px;line-height:13px;margin:2px 0 0;border:1px solid #8B6B3D;border-radius:2px;font-size:10px;text-align:center;color:#2b1d0e;overflow:hidden;white-space:nowrap;background:linear-gradient(90deg,${col} ${pc2}%,#f3ead0 ${pc2}%);`;
+      const pc2 = Math.max(0, Math.min(100, shares[i])), col2 = r.own ? "#7cc47c" : "#8fb8e0";
+      box2.style.cssText = `width:100%;box-sizing:border-box;height:15px;line-height:13px;margin:2px 0 0;border:1px solid #8B6B3D;border-radius:2px;font-size:10px;text-align:center;color:#2b1d0e;overflow:hidden;white-space:nowrap;background:linear-gradient(90deg,${col2} ${pc2}%,#f3ead0 ${pc2}%);`;
       box2.title = `${formatShare(shares[i])} of all donations on this island`;
       box2.textContent = formatShare(shares[i]);
     });
@@ -4641,10 +4641,10 @@ ${line}
     c.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
     return c.textContent;
   }
-  function cellAt(row, col) {
+  function cellAt(row, col2) {
     let at = 0;
     for (const c of row.children) {
-      if (at === col) return c;
+      if (at === col2) return c;
       at += parseInt(c.getAttribute("colspan"), 10) || 1;
     }
     return null;
@@ -4968,10 +4968,10 @@ ${line}
   var C = TIP_COLORS;
   var KIND_COLOR = { good: C.green, bad: C.red, est: C.amber, info: C.blue, gold: "#7a4e00" };
   var chipStyle = (kind) => {
-    const col = KIND_COLOR[kind];
+    const col2 = KIND_COLOR[kind];
     if (kind === "gold") return "display:inline-block;margin:0 4px 3px 0;padding:0 6px;border:1px solid #c9971c;border-radius:10px;background:linear-gradient(#fff1b8,#f2c744);box-shadow:0 0 3px rgba(201,151,28,.8);white-space:nowrap;line-height:1.5;";
     const bg = kind === "bad" ? "rgba(179,38,30,.10)" : kind === "good" ? "rgba(47,125,50,.10)" : kind === "info" ? "rgba(31,95,153,.10)" : "rgba(255,255,255,.35)";
-    return `display:inline-block;margin:0 4px 3px 0;padding:0 6px;border:1px ${kind === "est" ? "dashed" : "solid"} ${col || C.line};border-radius:10px;background:${bg};white-space:nowrap;line-height:1.5;`;
+    return `display:inline-block;margin:0 4px 3px 0;padding:0 6px;border:1px ${kind === "est" ? "dashed" : "solid"} ${col2 || C.line};border-radius:10px;background:${bg};white-space:nowrap;line-height:1.5;`;
   };
   function chip({ label, value, unit, kind } = {}) {
     const lab = label ? `<span style="font-size:10px;color:${C.mute};">${label}</span> ` : "";
@@ -6501,10 +6501,10 @@ ${line}
       const occ = w.occupied.map((n) => `<rect x="${Math.floor(n / 100) * C2}" y="${n % 100 * C2}" width="${C2 - 1}" height="${C2 - 1}" fill="#bcd9f2"/>`).join("");
       const axis = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((n) => `<text x="${n * C2}" y="-1" font-size="6" fill="#8a7a5a" text-anchor="middle">${n}</text><text x="-1" y="${n * C2 + 2}" font-size="6" fill="#8a7a5a" text-anchor="end">${n}</text>`).join("");
       const sel = mapSel != null ? `<rect x="${Math.floor(mapSel / 100) * C2 - 1.5}" y="${mapSel % 100 * C2 - 1.5}" width="${C2 + 2}" height="${C2 + 2}" fill="none" stroke="#e08a00" stroke-width="1.6"/>` : "";
-      const col = (r) => r ? STATE_STYLE[stateOf(r)].c : "#888";
+      const col2 = (r) => r ? STATE_STYLE[stateOf(r)].c : "#888";
       const dots = w.towns.map((t) => {
         const r = recs[key(t.pn)];
-        return `<rect x="${t.x * C2 - 1}" y="${t.y * C2 - 1}" width="${C2 + 1}" height="${C2 + 1}" fill="${col(r)}" stroke="#000" stroke-width=".6"><title>${esc2(r ? r.name : t.pn)}: ${esc2(t.cn)} L${t.l ?? "?"} [${t.x}:${t.y}]${t.a ? " " + esc2(t.a) : ""}</title></rect>`;
+        return `<rect x="${t.x * C2 - 1}" y="${t.y * C2 - 1}" width="${C2 + 1}" height="${C2 + 1}" fill="${col2(r)}" stroke="#000" stroke-width=".6"><title>${esc2(r ? r.name : t.pn)}: ${esc2(t.cn)} L${t.l ?? "?"} [${t.x}:${t.y}]${t.a ? " " + esc2(t.a) : ""}</title></rect>`;
       }).join("");
       const mine = own.map((o) => `<circle cx="${o.x * C2 + C2 / 2}" cy="${o.y * C2 + C2 / 2}" r="${C2}" fill="none" stroke="#1b8f1b" stroke-width="1.6"><title>Your town ${esc2(o.name)} [${o.x}:${o.y}]</title></circle>`).join("");
       svg = `<svg class="tntMapSvg" viewBox="${mapVbText()}" style="width:min(100%,calc(100vh - 215px));aspect-ratio:1/1;background:#f3ead0;border:1px solid #d9c98f;display:block;margin:2px auto;cursor:grab;touch-action:none">${occ}${axis}${sel}${mine}${dots}</svg>
@@ -7862,19 +7862,19 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       return total;
     },
     getMergedBuildingColumns(buildingColumns) {
-      const usedColumns = buildingColumns.filter(function(col) {
+      const usedColumns = buildingColumns.filter(function(col2) {
         const cities = Object.values(tnt.data.storage.city);
-        if (col.key === "palace" || col.key === "palaceColony") {
+        if (col2.key === "palace" || col2.key === "palaceColony") {
           return cities.some(
             (city) => city.buildings?.["palace"]?.length > 0 || city.buildings?.["palaceColony"]?.length > 0
           );
         }
-        return cities.some((city) => city.buildings?.[col.key]?.length > 0);
+        return cities.some((city) => city.buildings?.[col2.key]?.length > 0);
       });
       const mergedColumns = [];
       let seenPalace = false;
-      usedColumns.forEach(function(col) {
-        if ((col.key === "palace" || col.key === "palaceColony") && !seenPalace) {
+      usedColumns.forEach(function(col2) {
+        if ((col2.key === "palace" || col2.key === "palaceColony") && !seenPalace) {
           mergedColumns.push({
             key: "palaceOrColony",
             name: "Palace / Governor's Residence",
@@ -7884,8 +7884,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
             helpId: 1
           });
           seenPalace = true;
-        } else if (col.key !== "palace" && col.key !== "palaceColony") {
-          mergedColumns.push(col);
+        } else if (col2.key !== "palace" && col2.key !== "palaceColony") {
+          mergedColumns.push(col2);
         }
       });
       return mergedColumns;
@@ -7897,9 +7897,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         return acc;
       }, {});
       const categorySpans = {};
-      mergedColumns.forEach((col) => {
+      mergedColumns.forEach((col2) => {
         for (let [category, buildings] of Object.entries(buildingCategories)) {
-          if (buildings.includes(col.key) || col.key === "palaceOrColony" && (buildings.includes("palace") || buildings.includes("palaceColony"))) {
+          if (buildings.includes(col2.key) || col2.key === "palaceOrColony" && (buildings.includes("palace") || buildings.includes("palaceColony"))) {
             categorySpans[category] = (categorySpans[category] || 0) + 1;
           }
         }
@@ -7909,21 +7909,21 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     // PHASE 1: Add calculateBuildingTotals helper
     calculateBuildingTotals(mergedColumns) {
       const totals = {};
-      mergedColumns.forEach((col) => {
+      mergedColumns.forEach((col2) => {
         let total = 0;
         Object.values(tnt.data.storage.city || {}).forEach((city) => {
           if (!city.buildings) return;
-          if (col.key === "palaceOrColony") {
+          if (col2.key === "palaceOrColony") {
             const palace = city.buildings.palace || [];
             const colony = city.buildings.palaceColony || [];
             total += palace.reduce((sum, b) => sum + (b.level || 0), 0);
             total += colony.reduce((sum, b) => sum + (b.level || 0), 0);
           } else {
-            const arr = city.buildings[col.key] || [];
+            const arr = city.buildings[col2.key] || [];
             total += arr.reduce((sum, b) => sum + (b.level || 0), 0);
           }
         });
-        totals[col.key] = total;
+        totals[col2.key] = total;
       });
       return totals;
     },
@@ -8322,7 +8322,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const desired = applyGroupOrder(cols.map((c) => c.key), saved2[g]);
       desired.forEach((key2, i) => target.set(cols[i].col, cols.find((c) => c.key === key2).col));
     }
-    const colGroup = (col) => groups[col - 1];
+    const colGroup = (col2) => groups[col2 - 1];
     let out = "", pos = 0;
     rows.forEach((r, ri) => {
       out += html.slice(pos, r.start);
@@ -8332,10 +8332,10 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         return;
       }
       const cells = cellsOf[ri].slice();
-      const moved = cells.map((c, col) => col > 0 && target.has(col) ? cellsOf[ri][target.get(col)] : c);
-      if (ri === 1) moved.forEach((c, col) => {
-        const k = col > 0 ? columnKey(c) : null;
-        if (k) moved[col] = c.replace(/^<th\b/, `<th draggable="true" data-col-key="${k}" data-col-group="${colGroup(col)}"`);
+      const moved = cells.map((c, col2) => col2 > 0 && target.has(col2) ? cellsOf[ri][target.get(col2)] : c);
+      if (ri === 1) moved.forEach((c, col2) => {
+        const k = col2 > 0 ? columnKey(c) : null;
+        if (k) moved[col2] = c.replace(/^<th\b/, `<th draggable="true" data-col-key="${k}" data-col-group="${colGroup(col2)}"`);
       });
       out += open[ri] + moved.join("") + "</tr>";
     });
@@ -8969,13 +8969,13 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
       const buildingDefs = TNT_BUILDING_DEFINITIONS;
       const defaultColumns = tnt.dataCollector.getMergedBuildingColumns(buildingDefs);
-      const categoryOf = (col) => (buildingDefs.find((d) => d.key === col.key) || buildingDefs.find((d) => d.key === "palace" || d.key === "palaceColony") || {}).category;
+      const categoryOf = (col2) => (buildingDefs.find((d) => d.key === col2.key) || buildingDefs.find((d) => d.key === "palace" || d.key === "palaceColony") || {}).category;
       const defaultCategories = [...new Set(defaultColumns.map(categoryOf))];
       const categoryOrder = applyGroupOrder(defaultCategories, tnt.settings.get("buildingGroupOrder"));
       const mergedColumns = sortColumnsByGroup(defaultColumns, categoryOrder, categoryOf);
       const categorySpans = {};
       categoryOrder.forEach((c) => {
-        const n = mergedColumns.filter((col) => categoryOf(col) === c).length;
+        const n = mergedColumns.filter((col2) => categoryOf(col2) === c).length;
         if (n > 0) categorySpans[c] = n;
       });
       if (sortedCityIds.length === 0) {
@@ -9041,8 +9041,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       html += "<tr>";
       html += '<td class="tnt_total" style="padding:4px;text-align:left;border:1px solid #000;background-color:#faeac6;font-weight:bold;">Total</td>';
       const buildingTotals = tnt.dataCollector.calculateBuildingTotals(mergedColumns);
-      mergedColumns.forEach((col) => {
-        const total = buildingTotals[col.key] || "";
+      mergedColumns.forEach((col2) => {
+        const total = buildingTotals[col2.key] || "";
         html += `<td class="tnt_building_level" style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${total}</td>`;
       });
       html += "</tr>";
@@ -9223,13 +9223,13 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         if (e.key === "Enter") this.blur();
       }).on("change.tntCfg", "input.tnt_cfg_hide", function() {
         const tableId = $(this).closest("table").attr("id");
-        const col = this.getAttribute("data-hide-col");
-        if (HIDE_OPTION[col]) {
-          tnt.settings.set(HIDE_OPTION[col], !this.checked);
+        const col2 = this.getAttribute("data-hide-col");
+        if (HIDE_OPTION[col2]) {
+          tnt.settings.set(HIDE_OPTION[col2], !this.checked);
         } else {
           const all = tnt.settings.get("hiddenColumns") || {};
-          const list = (all[tableId] || []).filter((k) => k !== col);
-          if (this.checked) list.push(col);
+          const list = (all[tableId] || []).filter((k) => k !== col2);
+          if (this.checked) list.push(col2);
           tnt.settings.set("hiddenColumns", { ...all, [tableId]: list });
         }
         tnt.dataCollector.show();
@@ -10675,7 +10675,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         return { c, prod, cons, net: prod - cons, hours: w ? w.coverHours : null };
       }).filter((r) => r.prod > 0 || r.cons > 0).sort((a, b) => b.prod - a.prod || b.cons - a.cons);
       if (!rows.length) return tip({ title: `${name} - nothing seen yet` });
-      const bold2 = (t, col) => `<b style="color:${col || "#000"} !important;">${t}</b>`;
+      const bold2 = (t, col2) => `<b style="color:${col2 || "#000"} !important;">${t}</b>`;
       const sgn = (v) => (v < 0 ? "-" : "+") + fmt(Math.abs(v));
       const netCol = (v) => v < 0 ? TIP_COLORS.red : TIP_COLORS.green;
       const producers = rows.filter((r) => r.prod > 0);
@@ -11088,18 +11088,18 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
             if (ok(th.housing) && th.housing > 0) thBars.push(housingBar(th.occupied ?? 0, th.housing, icon("population", "inhabitants")));
             if (split.length >= 3 && tot) thBars.push(iconBar("", segBar({ segs: split.map((x) => ({ n: x[1], color: x[2], title: `${x[0]}: ${fmt(x[1])}` })), label: split.map((x) => `${x[0]} ${fmt(x[1])}`).join(" \xB7 "), right: fmt(tot) })));
             const row = (l, v, ico) => `<tr>${ico === void 0 ? "" : ico}<td${ico === void 0 ? ' colspan="2"' : ""} style="padding:0 10px 0 0;color:#6b5d3c;white-space:nowrap;">${l}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
-            const col = (c, t) => `<span style="color:${c};">${t}</span>`;
+            const col2 = (c, t) => `<span style="color:${c};">${t}</span>`;
             const rows = [
-              ok(th.netGold) ? row(icon("gold", "net gold") + " Net gold", col(th.netGold < 0 ? TIP_COLORS.red : "#2a7a2a", sg(th.netGold) + " /h")) : "",
-              ok(th.scientists) ? row("Scientists", fmt(th.scientists) + (ok(th.research) ? " \xB7 " + icon("research", "research points per hour") + " " + col("#2a7a2a", sg(th.research) + " /h") : ""), ok(th.researchCost) ? `<td rowspan="2" style="padding:0 4px 0 0;vertical-align:middle;">${icon("scientist", "scientists")}</td>` : `<td style="padding:0 4px 0 0;">${icon("scientist", "scientists")}</td>`) : "",
-              ok(th.researchCost) ? row("Cost of scientists", col(TIP_COLORS.red, sg(th.researchCost) + " /h"), ok(th.scientists) ? "" : `<td style="padding:0 4px 0 0;">${icon("scientist", "scientists")}</td>`) : "",
+              ok(th.netGold) ? row(icon("gold", "net gold") + " Net gold", col2(th.netGold < 0 ? TIP_COLORS.red : "#2a7a2a", sg(th.netGold) + " /h")) : "",
+              ok(th.scientists) ? row("Scientists", fmt(th.scientists) + (ok(th.research) ? " \xB7 " + icon("research", "research points per hour") + " " + col2("#2a7a2a", sg(th.research) + " /h") : ""), ok(th.researchCost) ? `<td rowspan="2" style="padding:0 4px 0 0;vertical-align:middle;">${icon("scientist", "scientists")}</td>` : `<td style="padding:0 4px 0 0;">${icon("scientist", "scientists")}</td>`) : "",
+              ok(th.researchCost) ? row("Cost of scientists", col2(TIP_COLORS.red, sg(th.researchCost) + " /h"), ok(th.scientists) ? "" : `<td style="padding:0 4px 0 0;">${icon("scientist", "scientists")}</td>`) : "",
               ok(th.actionPoints) ? row(icon("actionPoints", "action points") + " Action points", `${th.actionPoints}${ok(th.actionPointsMax) ? " / " + th.actionPointsMax : ""}`) : "",
               ok(th.garrisonLand) ? row("Garrison limit", `${icon("garrisonLand", "land garrison limit")} ${fmt(th.garrisonLand)}${ok(th.garrisonSea) ? " \xB7 " + icon("garrisonSea", "sea garrison limit") + " " + fmt(th.garrisonSea) : ""}`) : ""
             ].filter(Boolean).join("");
             if (rows) thTop.push([frame("Town", `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`)]);
             const gv = ok(city.tavern?.growth) ? city.tavern.growth : th.growth;
             const face = moodFace(th.mood);
-            const right = [ok(gv) ? col(gv < 0 ? TIP_COLORS.red : "#000", `growth ${gv > 0 ? "+" : ""}${gv} /h`) : "", ok(th.corruption) ? col(th.corruption > 0 ? TIP_COLORS.red : "#000", `corruption ${th.corruption}%`) : ""].filter(Boolean);
+            const right = [ok(gv) ? col2(gv < 0 ? TIP_COLORS.red : "#000", `growth ${gv > 0 ? "+" : ""}${gv} /h`) : "", ok(th.corruption) ? col2(th.corruption > 0 ? TIP_COLORS.red : "#000", `corruption ${th.corruption}%`) : ""].filter(Boolean);
             if (face || ok(th.satisfaction) || right.length) thFoot = `<div style="overflow:hidden;color:#000;">${right.length ? `<div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${right.join("<br>")}</div>` : ""}<div style="font-size:17px;font-weight:bold;line-height:26px;">${face ? faceImg(face).replace("<img ", '<img style="height:24px;vertical-align:middle;" ') + " " : ""}${ok(th.satisfaction) ? fmt(th.satisfaction) : ""}<span style="font-size:11px;font-weight:normal;"> ${th.mood || ""}</span></div></div>`;
           }
           const upgr = levels.find((b) => b.underConstruction);
@@ -11320,7 +11320,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   var PURPLE = "#b79ad6";
   var ORANGE = "#f0a35e";
   var GREY = "rgba(120,120,120,.35)";
-  var bold = (t, col) => `<b style="color:${col || "#000"} !important;">${t}</b>`;
+  var bold = (t, col2) => `<b style="color:${col2 || "#000"} !important;">${t}</b>`;
   var ic = (i) => tnt.dataCollector.getIcon(i);
   var wineRunwayBar = (w) => iconBar(ic(1), zoneBar({ pct: w.coverHours / 24 / 14 * 100, zones: [{ to: 100 / 14, color: "#ea6b62" }, { to: 50, color: "#f2a23c" }, { to: 100, color: "#7cc47c" }], label: `~${formatDuration(w.coverHours * 3600)}`, right: `use -${fmt(Math.round(w.use))} /h` }));
   var sciOf = (c) => {
@@ -11465,12 +11465,12 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const th = city.townHall || {}, okN = (v) => Number.isFinite(v) && v !== null;
       const popN = Number(city.population), freeN = Number(city.citizens);
       const sg = (v) => `${v < 0 ? "-" : "+"}${fmt(Math.abs(Math.round(v)))}`;
-      const col = (c, t) => `<span style="color:${c};">${t}</span>`;
+      const col2 = (c, t) => `<span style="color:${c};">${t}</span>`;
       const row = (l, v) => `<tr><td style="padding:0 10px 0 0;color:#6b5d3c;white-space:nowrap;">${l}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
       const rows = [
         Number.isFinite(popN) ? row(`${icon("population", "inhabitants")} Population`, fmt(Math.round(popN))) : "",
         Number.isFinite(freeN) ? row(`${icon("citizen", "free citizens")} Free citizens`, `${fmt(Math.floor(freeN))}${popN ? ` \xB7 ${Math.round(Math.floor(freeN) / popN * 100)}%` : ""}`) : "",
-        okN(th.scientists) ? row(`${icon("scientist", "scientists")} Scientists`, fmt(th.scientists) + (okN(th.research) ? ` \xB7 ${icon("research", "research points per hour")} ${col("#2a7a2a", sg(th.research) + " /h")}` : "")) : "",
+        okN(th.scientists) ? row(`${icon("scientist", "scientists")} Scientists`, fmt(th.scientists) + (okN(th.research) ? ` \xB7 ${icon("research", "research points per hour")} ${col2("#2a7a2a", sg(th.research) + " /h")}` : "")) : "",
         okN(th.priests) && th.priests > 0 ? row(`${icon("priest", "priests")} Priests`, fmt(th.priests)) : "",
         okN(th.actionPoints) ? row(`${icon("actionPoints", "action points")} Action points`, `${th.actionPoints}${okN(th.actionPointsMax) ? " / " + th.actionPointsMax : ""}`) : ""
       ].filter(Boolean).join("");
@@ -11481,7 +11481,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (okN(th.housing) && th.housing > 0) bars.push(housingBar(th.occupied ?? popN, th.housing, icon("population", "inhabitants")));
       if (wineBar) bars.push(wineBar);
       const face = moodFace(th.mood), gv = Number.isFinite(city.tavern?.growth) ? city.tavern.growth : th.growth;
-      const right = [okN(th.netGold) ? col(th.netGold < 0 ? TIP_COLORS.red : "#2a7a2a", `${icon("gold", "net gold")} ${sg(th.netGold)} /h`) : "", okN(gv) ? col(gv < 0 ? TIP_COLORS.red : "#000", `growth ${gv > 0 ? "+" : ""}${gv} /h`) : ""].filter(Boolean);
+      const right = [okN(th.netGold) ? col2(th.netGold < 0 ? TIP_COLORS.red : "#2a7a2a", `${icon("gold", "net gold")} ${sg(th.netGold)} /h`) : "", okN(gv) ? col2(gv < 0 ? TIP_COLORS.red : "#000", `growth ${gv > 0 ? "+" : ""}${gv} /h`) : ""].filter(Boolean);
       const foot = face || okN(th.satisfaction) || right.length ? `<div style="overflow:hidden;color:#000;">${right.length ? `<div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${right.join("<br>")}</div>` : ""}<div style="font-size:17px;font-weight:bold;line-height:26px;">${face ? faceImg(face).replace("<img ", '<img style="height:24px;vertical-align:middle;" ') + " " : ""}${okN(th.satisfaction) ? fmt(th.satisfaction) : ""}<span style="font-size:11px;font-weight:normal;"> ${th.mood || ""}</span></div></div>` : !bar3 && !shown.length && !inc && !wineBar ? "nothing pending" : "";
       return tip({
         minWidth: 300,
@@ -11887,7 +11887,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const pct3 = income > 0 ? Math.round(costs / income * 100) : 100;
       const sg = (v) => `${v < 0 ? "-" : "+"}${fmt(Math.abs(Math.round(v)))}`;
       const nc = net < 0 ? TIP_COLORS.red : TIP_COLORS.green;
-      const row = (label, v, col) => ({ sw: null, cells: [label, bold(sg(v), col), sg(v * 24)] });
+      const row = (label, v, col2) => ({ sw: null, cells: [label, bold(sg(v), col2), sg(v * 24)] });
       const tbl = tnt.tooltip.legendTable(["", "/h", "/24h"], [
         row("Income", income, TIP_COLORS.green),
         row("Upkeep", -upkeep, upkeep ? TIP_COLORS.red : void 0),
@@ -12103,7 +12103,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const th = city.townHall, ok = Number.isFinite;
       const net = tnt.dataCollector.cityNetGold(cityId);
       const sg = (v) => `${v < 0 ? "-" : "+"}${fmt(Math.abs(Math.round(v)))}`;
-      const col = (v) => v < 0 ? TIP_COLORS.red : TIP_COLORS.green;
+      const col2 = (v) => v < 0 ? TIP_COLORS.red : TIP_COLORS.green;
       const fromHall = ok(th?.netGold);
       if (net === null) return tip({ minWidth: 240, title: `Gold \xB7 ${cityLabel(city, cityId)}`, notes: ["Not seen yet. Open this town's Town Hall once (or its mine screen) and the net gold per hour shows here."] });
       const items = [];
@@ -12111,7 +12111,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (ok(th?.priestsGold)) items.push([`${icon("priest", "priests")} Priests`, th.priestsGold]);
       if (ok(th?.researchCost)) items.push([`${icon("scientist", "scientists")} Scientists cost`, -Math.abs(th.researchCost)]);
       const big = Math.max(1, Math.abs(net), ...items.map((i) => Math.abs(i[1])));
-      const bar3 = (v, strong) => `<span style="position:relative;display:inline-block;width:100px;text-align:right;"><span style="position:absolute;left:0;top:${strong ? 0 : 1}px;bottom:${strong ? 0 : 1}px;width:${Math.max(3, Math.round(Math.abs(v) / big * 100))}%;background:${v < 0 ? "#ea6b62" : "#7cc47c"};border-radius:2px;opacity:${strong ? 1 : 0.8};"></span><span style="position:relative;padding-right:3px;">${bold(sg(v), col(v))}</span></span>`;
+      const bar3 = (v, strong) => `<span style="position:relative;display:inline-block;width:100px;text-align:right;"><span style="position:absolute;left:0;top:${strong ? 0 : 1}px;bottom:${strong ? 0 : 1}px;width:${Math.max(3, Math.round(Math.abs(v) / big * 100))}%;background:${v < 0 ? "#ea6b62" : "#7cc47c"};border-radius:2px;opacity:${strong ? 1 : 0.8};"></span><span style="position:relative;padding-right:3px;">${bold(sg(v), col2(v))}</span></span>`;
       const rows = items.map(([label, v]) => ({ sw: null, cells: [label, bar3(v)] }));
       rows.push({ sw: null, total: true, cells: [bold("Net (game)"), bar3(net, true)] });
       const tops = [];
@@ -12172,7 +12172,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const sat = ok(th?.satisfaction) ? th.satisfaction : null;
       if (sat === null) return tip({ minWidth: 240, title: `Happiness \xB7 ${cityLabel(city, cityId)}`, notes: ["Not seen yet. Open this town's Town Hall once and its satisfaction shows here."] });
       const sg = (v) => `${v < 0 ? "-" : "+"}${fmt(Math.abs(Math.round(v)))}`;
-      const face = moodFace(th.mood);
+      const face = moodFace(th.mood), gv = Number.isFinite(city.tavern?.growth) ? city.tavern.growth : th.growth;
       const faceHtml = face ? faceImg(face) + " " : "";
       const parts = [
         ["Base", th.bonus?.base],
@@ -12197,6 +12197,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         minWidth: 280,
         title: `Happiness \xB7 ${cityLabel(city, cityId)}`,
         topLines: tops,
+        chipLines: ok(gv) ? [[`<span style="font-size:10px;color:${TIP_COLORS.mute};">growth</span> ` + col(gv < 0 ? TIP_COLORS.red : gv > 0 ? TIP_COLORS.green : "#000", `<b>${gv > 0 ? "+" : ""}${Math.round(gv * 100) / 100}</b> /h`)]] : [],
         notes: [parts.length ? "" : "The split into parts shows after this town's Town Hall was opened again."],
         footer: figures,
         age: ageSec(city)
