@@ -20,7 +20,7 @@ export const TNT_ICONS = {
     ship: { src: 'https://gf3.geo.gfsrv.net/cdne6/dae19f5400587672a3198c7094c05f.png', text: 'transporters', h: 18 },   // the game's own transporter picture (Ronny, 2026-12-22)
     freighter: { src: 'https://gf3.geo.gfsrv.net/cdn81/01887ed2afbd67b07de9561b5e202d.png', text: 'freighters', h: 18 },
     // no picture of the game known for satisfaction yet: a plain smiley character
-    happy: { char: '\u263A', text: 'happy' }
+    happy: { src: `${BASE}smilies/happy.png`, text: 'satisfaction', h: 16 }   // the game's own smiley (same pictures as the Happiness column)
 };
 const attr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 // name: key of TNT_ICONS; title: hover text (default: the short text)

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.206
+// @version      3.3.0-dev.207
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -8805,7 +8805,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     // the game's own transporter picture (Ronny, 2026-12-22)
     freighter: { src: "https://gf3.geo.gfsrv.net/cdn81/01887ed2afbd67b07de9561b5e202d.png", text: "freighters", h: 18 },
     // no picture of the game known for satisfaction yet: a plain smiley character
-    happy: { char: "\u263A", text: "happy" }
+    happy: { src: `${BASE}smilies/happy.png`, text: "satisfaction", h: 16 }
+    // the game's own smiley (same pictures as the Happiness column)
   };
   var attr = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   function icon(name, title) {
