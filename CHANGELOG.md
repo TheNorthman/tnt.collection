@@ -25,6 +25,8 @@ Dev builds 3.3.0-dev.5 to dev.210 (branch `claude.ai`). The big new thing is the
 ### Fixed: Town lists in tooltips follow the chosen town order (dev.203)
 - Towns with the same level (Palace, building and other tooltips) are listed in the game's town order instead of the stored order.
 
+### Changed: Dev report names the failed part of a parse.failed event (dev.212)
+
 ### Added: More Intelligence Center options (dev.211)
 - Highscore pace and re-read age, battle reports per run, follow players on my islands, which dashboard frames show, the Status box, and the graph defaults (statistic, period, number of lines).
 
