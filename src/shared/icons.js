@@ -17,7 +17,8 @@ export const TNT_ICONS = {
     research: { src: `${BASE}resources/icon_research.png`, text: 'research' },
     actionPoints: { src: `${BASE}resources/icon_actionpoints.png`, text: 'action points' },
     time: { src: `${BASE}resources/icon_time.png`, text: 'time' },
-    ship: { src: `${BASE}minimized/merchantNavy.png`, text: 'transporters', h: 16 },
+    ship: { src: 'https://gf3.geo.gfsrv.net/cdne6/dae19f5400587672a3198c7094c05f.png', text: 'transporters', h: 18 },   // the game's own transporter picture (Ronny, 2026-12-22)
+    freighter: { src: 'https://gf3.geo.gfsrv.net/cdn81/01887ed2afbd67b07de9561b5e202d.png', text: 'freighters', h: 18 },
     // no picture of the game known for satisfaction yet: a plain smiley character
     happy: { char: '\u263A', text: 'happy' }
 };

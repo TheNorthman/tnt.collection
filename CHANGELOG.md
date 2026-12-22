@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: Transporter and freighter pictures (dev.205)
+- Tooltips use the game's own transporter and freighter pictures everywhere (Town Hall, Workshop/transport tooltips).
+
 ### Added: Freighters in the Town Hall tooltip (dev.204)
 - The ship line shows free / total freighters next to the transporters.
 

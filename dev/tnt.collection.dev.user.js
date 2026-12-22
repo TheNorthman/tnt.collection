@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.204
+// @version      3.3.0-dev.205
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -8801,7 +8801,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     research: { src: `${BASE}resources/icon_research.png`, text: "research" },
     actionPoints: { src: `${BASE}resources/icon_actionpoints.png`, text: "action points" },
     time: { src: `${BASE}resources/icon_time.png`, text: "time" },
-    ship: { src: `${BASE}minimized/merchantNavy.png`, text: "transporters", h: 16 },
+    ship: { src: "https://gf3.geo.gfsrv.net/cdne6/dae19f5400587672a3198c7094c05f.png", text: "transporters", h: 18 },
+    // the game's own transporter picture (Ronny, 2026-12-22)
+    freighter: { src: "https://gf3.geo.gfsrv.net/cdn81/01887ed2afbd67b07de9561b5e202d.png", text: "freighters", h: 18 },
     // no picture of the game known for satisfaction yet: a plain smiley character
     happy: { char: "\u263A", text: "happy" }
   };
@@ -11895,8 +11897,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     return `<span title="${u.name}" style="display:inline-block;width:${w}px;height:${h}px;overflow:hidden;vertical-align:middle;margin-right:5px;"><span style="display:block;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;transform:scale(${s});transform-origin:0 0;"></span></span>`;
   }
   function transportIcon(freighter) {
-    const box2 = (inner) => `<span style="display:inline-block;width:28px;margin-right:5px;vertical-align:middle;text-align:center;">${inner}</span>`;
-    return box2(`<span style="display:inline-block;width:26px;height:20px;background:url(/cdn/all/both/layout/${freighter ? "btn_freighters.png" : "btn_ship2.jpg"}) no-repeat 0 0;background-size:78px 61px;vertical-align:middle;"></span>`);
+    return `<span style="display:inline-block;width:28px;margin-right:5px;vertical-align:middle;text-align:center;">${icon(freighter ? "freighter" : "ship", freighter ? "freighter" : "merchant ship")}</span>`;
   }
   var ageSec = (city) => Number.isFinite(city?.lastUpdate) ? (Date.now() - city.lastUpdate) / 1e3 : void 0;
   function townIncome(cityId) {
@@ -12645,7 +12646,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         tag: money.tag,
         bar: money.bar,
         extraBars: segs.length ? [segBar({ segs, label: `${fmt(sum("pop"))} inhabitants`, right: `${fmt(sum("free"))} free` })] : [],
-        chipLines: [money.chips || [], money.chips2 || [], [tbl], [tr && Number.isFinite(tr.max) ? chip({ label: icon("ship", "transporters free"), value: `${fmt(tr.free)} / ${fmt(tr.max)}` }) : null, tr && Number.isFinite(tr.maxFreighters) && tr.maxFreighters > 0 ? chip({ label: transportIcon(true) + " freighters free", value: `${fmt(tr.freeFreighters)} / ${fmt(tr.maxFreighters)}` }) : null]],
+        chipLines: [money.chips || [], money.chips2 || [], [tbl], [tr && Number.isFinite(tr.max) ? chip({ label: icon("ship", "transporters free") + " transporters free", value: `${fmt(tr.free)} / ${fmt(tr.max)}` }) : null, tr && Number.isFinite(tr.maxFreighters) && tr.maxFreighters > 0 ? chip({ label: icon("freighter", "freighters free") + " freighters free", value: `${fmt(tr.freeFreighters)} / ${fmt(tr.maxFreighters)}` }) : null]],
         notes: ["Gold figures are for the whole player, per hour (unit assumed). Gold /h = net gold of the town and Happy = its satisfaction, both from its Town Hall view (else the mine screen town income); ? = open that Town Hall once."],
         age: oldest || void 0
       });

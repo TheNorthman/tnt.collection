@@ -74,11 +74,9 @@ function spriteIcon(u, h = 20) {
     return `<span title="${u.name}" style="display:inline-block;width:${w}px;height:${h}px;overflow:hidden;vertical-align:middle;margin-right:5px;"><span style="display:block;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;transform:scale(${s});transform-origin:0 0;"></span></span>`;
 }
 
-// Picture of the merchant ship / freighter: the ship part of the game's header buttons (layout/btn_ship2.jpg and btn_freighters.png, from Ronny's CSS, 2026-12-20).
+// Picture of the merchant ship (transporter) / freighter: the game's own pictures, see shared/icons.js
 function transportIcon(freighter) {
-    const box = (inner) => `<span style="display:inline-block;width:28px;margin-right:5px;vertical-align:middle;text-align:center;">${inner}</span>`;
-    // the game's header button sprite (111x87, three states of 29 px): the ship sits in the left part of the top state, shown here at 70%
-    return box(`<span style="display:inline-block;width:26px;height:20px;background:url(/cdn/all/both/layout/${freighter ? 'btn_freighters.png' : 'btn_ship2.jpg'}) no-repeat 0 0;background-size:78px 61px;vertical-align:middle;"></span>`);
+    return `<span style="display:inline-block;width:28px;margin-right:5px;vertical-align:middle;text-align:center;">${icon(freighter ? 'freighter' : 'ship', freighter ? 'freighter' : 'merchant ship')}</span>`;
 }
 
 const ageSec = (city) => (Number.isFinite(city?.lastUpdate) ? (Date.now() - city.lastUpdate) / 1000 : undefined);
@@ -798,7 +796,7 @@ Object.assign(tnt.tooltip, {
         return tip({
             minWidth: 340, title: `Town Hall - ${rows.length} ${rows.length === 1 ? 'city' : 'cities'}`, tag: money.tag,
             bar: money.bar, extraBars: segs.length ? [segBar({ segs, label: `${fmt(sum('pop'))} inhabitants`, right: `${fmt(sum('free'))} free` })] : [],
-            chipLines: [money.chips || [], money.chips2 || [], [tbl], [tr && Number.isFinite(tr.max) ? chip({ label: icon('ship', 'transporters free'), value: `${fmt(tr.free)} / ${fmt(tr.max)}` }) : null, tr && Number.isFinite(tr.maxFreighters) && tr.maxFreighters > 0 ? chip({ label: transportIcon(true) + ' freighters free', value: `${fmt(tr.freeFreighters)} / ${fmt(tr.maxFreighters)}` }) : null]],
+            chipLines: [money.chips || [], money.chips2 || [], [tbl], [tr && Number.isFinite(tr.max) ? chip({ label: icon('ship', 'transporters free') + ' transporters free', value: `${fmt(tr.free)} / ${fmt(tr.max)}` }) : null, tr && Number.isFinite(tr.maxFreighters) && tr.maxFreighters > 0 ? chip({ label: icon('freighter', 'freighters free') + ' freighters free', value: `${fmt(tr.freeFreighters)} / ${fmt(tr.maxFreighters)}` }) : null]],
             notes: ['Gold figures are for the whole player, per hour (unit assumed). Gold /h = net gold of the town and Happy = its satisfaction, both from its Town Hall view (else the mine screen town income); ? = open that Town Hall once.'],
             age: oldest || undefined
         });
