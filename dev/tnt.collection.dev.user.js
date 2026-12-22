@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.173
+// @version      3.3.0-dev.174
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5805,24 +5805,24 @@ ${line}
       const rows = Object.entries(t.buildings).map(([type, b]) => ({ type, name: b.name, lv: b.level, my: mine[type] ? mine[type].sum / mine[type].n : null })).sort((x, y) => y.lv - x.lv || x.name.localeCompare(y.name));
       const cmp = rows.filter((r) => r.my != null), his = cmp.reduce((a, r) => a + r.lv, 0) / (cmp.length || 1), me = cmp.reduce((a, r) => a + r.my, 0) / (cmp.length || 1);
       const dif = (d) => d == null ? `<span style="color:${COLOR.dim}">-</span>` : `<span style="color:${d > 0.05 ? "#b52a2a" : d < -0.05 ? COLOR.up : COLOR.dim}">${d > 0.05 ? "+" : ""}${Math.abs(d) < 0.05 ? "0" : d.toFixed(1)}</span>`;
-      const tip2 = (r) => {
+      const tipData = (r) => {
         let max = 0;
         try {
           max = tnt.settings.getMaxedLvl(r.type) || 0;
         } catch (e) {
         }
-        const m = mine[r.type], info = TNT_BUILDING_INFO[r.type] || "";
-        return [`${r.name}${max ? ` (max level ${max})` : ""}`, `His level: ${r.lv}`, m ? `My towns with it: ${m.n}, average ${(m.sum / m.n).toFixed(1)}, best ${m.best}` : "I have no such building in my stored towns", m ? `Difference: ${r.lv - m.sum / m.n > 0 ? "+" : ""}${(r.lv - m.sum / m.n).toFixed(1)} against my average` : "", max ? `He is at ${Math.round(r.lv / max * 100)}% of the maximum` : "", info].filter(Boolean).join("\n");
+        const m = mine[r.type];
+        return encodeURIComponent(JSON.stringify({ type: r.type, name: r.name, lv: r.lv, max, myN: m ? m.n : 0, myAvg: m ? m.sum / m.n : 0, myBest: m ? m.best : 0 }));
       };
-      const hd = (r) => `<th style="${cell};text-align:center" title="${esc2(tip2(r))}">${defOf(r.type).icon ? `<img src="${defOf(r.type).icon}" alt="${esc2(r.name)}" style="width:26px;height:22px;object-fit:contain;vertical-align:middle" onerror="this.replaceWith(document.createTextNode('${esc2(r.name).replace(/'/g, "")}'))">` : esc2(r.name)}</th>`;
-      const td = (r, h) => `<td style="${cell};text-align:center" title="${esc2(tip2(r))}">${h}</td>`;
+      const hd = (r) => `<th style="${cell};text-align:center" data-btip="${tipData(r)}">${defOf(r.type).icon ? `<img src="${defOf(r.type).icon}" alt="${esc2(r.name)}" style="width:26px;height:22px;object-fit:contain;vertical-align:middle" onerror="this.replaceWith(document.createTextNode('${esc2(r.name).replace(/'/g, "")}'))">` : esc2(r.name)}</th>`;
+      const td = (r, h) => `<td style="${cell};text-align:center" data-btip="${tipData(r)}">${h}</td>`;
       return `<div style="margin:4px 0"><b>${esc2(t.name)}</b> <span style="color:${COLOR.dim}">seen ${ago(t.bseen)} ago</span>
           <table style="font-size:10.5px;border-collapse:collapse;margin-top:2px"><tr><th style="${cell}"></th>${rows.map(hd).join("")}${noMine ? "" : `<th style="${cell};color:${COLOR.dim}" title="Average over the buildings you both have (${cmp.length})">Avg</th>`}</tr>
           <tr><td style="${cell};color:${COLOR.dim}">His</td>${rows.map((r) => td(r, `<b>${r.lv}</b>`)).join("")}${noMine ? "" : `<td style="${cell};text-align:center"><b>${his.toFixed(1)}</b></td>`}</tr>
           <tr><td style="${cell};color:${COLOR.dim}">My avg</td>${rows.map((r) => td(r, `<span style="color:${COLOR.dim}">${r.my == null ? "-" : r.my.toFixed(1)}</span>`)).join("")}${noMine ? "" : `<td style="${cell};text-align:center;color:${COLOR.dim}">${me.toFixed(1)}</td>`}</tr>
           <tr style="border-top:1px solid #c8a96a"><td style="${cell};color:${COLOR.dim}">Diff</td>${rows.map((r) => td(r, dif(r.my == null ? null : r.lv - r.my))).join("")}${noMine ? "" : `<td style="${cell};text-align:center">${dif(his - me)}</td>`}</tr></table></div>`;
     };
-    return `<h4>Inside the towns <span style="font-weight:normal;color:${COLOR.dim}">(hover a building for details; "My avg" = my towns that have it; red = he is ahead of me, green = I am ahead)</span></h4>${seen.map(tbl).join("")}`;
+    return `<h4>Inside the towns <span style="font-weight:normal;color:${COLOR.dim}">(hover a building; "My avg" = my towns that have it; red = he is ahead of me, green = I am ahead)</span></h4>${seen.map(tbl).join("")}`;
   }
   var sparkMetric = () => sortKey();
   function spark(rec) {
@@ -7284,6 +7284,14 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         takeHighscore(e.payload);
       });
       document.addEventListener("click", onClick, true);
+      document.addEventListener("mouseover", (e) => {
+        const el = e.target && e.target.closest && e.target.closest("[data-btip]");
+        if (!el) return;
+        try {
+          tnt.tooltip.showFor(el, tnt.tooltip.foreignBuildingTip(JSON.parse(decodeURIComponent(el.getAttribute("data-btip")))), e);
+        } catch (err) {
+        }
+      }, true);
       document.addEventListener("wheel", onMapWheel, { capture: true, passive: false });
       ["mousedown", "mousemove", "mouseup"].forEach((n) => document.addEventListener(n, onMapMouse, true));
       document.addEventListener("dragstart", onDrag, true);
@@ -11073,6 +11081,15 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         })
       };
     },
+    // Show a tooltip for an element at once (for markup that is redrawn often): bind it, then fire the mouse entry the user just made
+    showFor(el, html, ev) {
+      if (!el || !html) return;
+      const $el = $(el);
+      if (el.__tntTipHtml === html) return;
+      el.__tntTipHtml = html;
+      tnt.tooltip.bindToElement($el, html, true);
+      $el.trigger($.Event("mouseover", { clientX: ev && ev.clientX, clientY: ev && ev.clientY }));
+    },
     // Bind a tooltip HTML to an element
     // wide: no line breaking inside the lines (resource and mine tooltips)
     bindToElement($el, html, wide = false) {
@@ -12205,6 +12222,29 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         lowerBars: rows ? [`<table style="border-collapse:collapse;font-size:12px;margin:2px 0 4px;">${rows}</table>`] : [],
         chipLines: lines2,
         notes
+      });
+    },
+    // A building of a foreign town in the Intelligence Center: his level against my own towns (p: type, name, lv, max, myN, myAvg, myBest, info)
+    foreignBuildingTip(p) {
+      const def = TNT_BUILDING_DEFINITIONS.find((d) => d.key === p.type) || {};
+      const max = Number(p.max) || 0, haveMine = p.myN > 0;
+      const diff = haveMine ? p.lv - p.myAvg : null;
+      const dk = diff == null ? void 0 : diff > 0.05 ? "bad" : diff < -0.05 ? "good" : void 0;
+      const chips = [chip({ label: "his level", value: p.lv, kind: max && p.lv >= max ? "good" : void 0 })];
+      if (haveMine) {
+        chips.push(chip({ label: "my avg", value: p.myAvg.toFixed(1), unit: `${p.myN} town${p.myN === 1 ? "" : "s"}` }));
+        chips.push(chip({ label: "my best", value: p.myBest }));
+        chips.push(chip({ label: "diff", value: `${diff > 0.05 ? "+" : ""}${Math.abs(diff) < 0.05 ? "0" : diff.toFixed(1)}`, kind: dk }));
+      }
+      const notes = [p.info || TNT_BUILDING_INFO[p.type] || "", haveMine ? "" : "None of my stored towns has this building."].filter(Boolean);
+      return tip({
+        minWidth: 230,
+        title: p.name || def.name || p.type,
+        tag: max ? `max ${max}` : void 0,
+        bar: max ? { pct: p.lv / max * 100, label: `${p.lv} / ${max}`, right: `${Math.round(p.lv / max * 100)}%`, kind: p.lv >= max ? "ok" : "info" } : void 0,
+        chipLines: [chips],
+        notes,
+        ...def.icon ? {} : {}
       });
     },
     // Town Hall header icon: the empire's money and the towns side by side (level, inhabitants, free citizens, town income).

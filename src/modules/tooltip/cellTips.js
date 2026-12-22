@@ -731,6 +731,22 @@ Object.assign(tnt.tooltip, {
         });
     },
 
+    // A building of a foreign town in the Intelligence Center: his level against my own towns (p: type, name, lv, max, myN, myAvg, myBest, info)
+    foreignBuildingTip(p) {
+        const def = TNT_BUILDING_DEFINITIONS.find(d => d.key === p.type) || {};
+        const max = Number(p.max) || 0, haveMine = p.myN > 0;
+        const diff = haveMine ? p.lv - p.myAvg : null;
+        const dk = diff == null ? undefined : diff > 0.05 ? 'bad' : diff < -0.05 ? 'good' : undefined;
+        const chips = [chip({ label: 'his level', value: p.lv, kind: max && p.lv >= max ? 'good' : undefined })];
+        if (haveMine) { chips.push(chip({ label: 'my avg', value: p.myAvg.toFixed(1), unit: `${p.myN} town${p.myN === 1 ? '' : 's'}` })); chips.push(chip({ label: 'my best', value: p.myBest })); chips.push(chip({ label: 'diff', value: `${diff > 0.05 ? '+' : ''}${Math.abs(diff) < 0.05 ? '0' : diff.toFixed(1)}`, kind: dk })); }
+        const notes = [p.info || TNT_BUILDING_INFO[p.type] || '', haveMine ? '' : 'None of my stored towns has this building.'].filter(Boolean);
+        return tip({
+            minWidth: 230, title: p.name || def.name || p.type, tag: max ? `max ${max}` : undefined,
+            bar: max ? { pct: p.lv / max * 100, label: `${p.lv} / ${max}`, right: `${Math.round(p.lv / max * 100)}%`, kind: p.lv >= max ? 'ok' : 'info' } : undefined,
+            chipLines: [chips], notes, ...(def.icon ? { } : {})
+        });
+    },
+
     // Town Hall header icon: the empire's money and the towns side by side (level, inhabitants, free citizens, town income).
     // Everything is stored data: player finances from the header, town level/population/citizens from each town's last reading, town income from the mine screen.
     townHallHeaderTip() {

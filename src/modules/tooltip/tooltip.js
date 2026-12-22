@@ -341,6 +341,16 @@ tnt.tooltip = {
         };
     },
 
+    // Show a tooltip for an element at once (for markup that is redrawn often): bind it, then fire the mouse entry the user just made
+    showFor(el, html, ev) {
+        if (!el || !html) return;
+        const $el = $(el);
+        if (el.__tntTipHtml === html) return;
+        el.__tntTipHtml = html;
+        tnt.tooltip.bindToElement($el, html, true);
+        $el.trigger($.Event('mouseover', { clientX: ev && ev.clientX, clientY: ev && ev.clientY }));
+    },
+
     // Bind a tooltip HTML to an element
     // wide: no line breaking inside the lines (resource and mine tooltips)
     bindToElement($el, html, wide = false) {
