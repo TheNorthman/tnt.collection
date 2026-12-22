@@ -867,7 +867,7 @@ Object.assign(tnt.tooltip, {
         return tip({
             minWidth: 280, title: `Happiness · ${cityLabel(city, cityId)}`,
             topLines: tops,
-            chipLines: ok(gv) ? [[`<span style="font-size:10px;color:${TIP_COLORS.mute};">growth</span> ` + col(gv < 0 ? TIP_COLORS.red : gv > 0 ? TIP_COLORS.green : '#000', `<b>${gv > 0 ? '+' : ''}${Math.round(gv * 100) / 100}</b> /h`)]] : [],
+            chipLines: ok(gv) ? [[`<span style="font-size:10px;color:${TIP_COLORS.mute};">growth</span> ` + `<span style="color:${gv < 0 ? TIP_COLORS.red : gv > 0 ? TIP_COLORS.green : '#000'};"><b>${gv > 0 ? '+' : ''}${Math.round(gv * 100) / 100}</b> /h</span>`]] : [],
             notes: [parts.length ? '' : 'The split into parts shows after this town\'s Town Hall was opened again.'],
             footer: figures, age: ageSec(city)
         });
