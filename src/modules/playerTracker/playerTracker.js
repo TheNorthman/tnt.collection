@@ -268,7 +268,7 @@ function spark(rec) {
         // scaled between the lowest and the highest value, so a fall below the starting value stays inside the picture
         const t0 = hist[0][0], t1 = hist[hist.length - 1][0], lo = Math.min(...hist.map(x => x[1])), hi = Math.max(...hist.map(x => x[1])), span = hi - lo;
         const d = hist.map(([t, v]) => `${((t - t0) / Math.max(1, t1 - t0) * 100).toFixed(1)},${(span > 0 ? 18 - (v - lo) / span * 16 : 18).toFixed(1)}`).join(' ');
-        return `<svg viewBox="0 0 100 20" preserveAspectRatio="none" style="width:100%;height:20px;display:block" title="${esc(mDef[1])}, last 30 days"><polyline points="${d}" fill="none" stroke="#4a8f3a" stroke-width="1.6"/></svg>`;
+        return `<svg viewBox="0 0 100 20" preserveAspectRatio="none" style="width:100%;height:20px;display:block" title="${esc(mDef[1])}, last 30 days"><polyline points="${d}" fill="none" stroke="${hist[hist.length - 1][1] < hist[0][1] ? COLOR.down : '#4a8f3a'}" stroke-width="1.6"/></svg>`;   // red when the line ends below where it started
     }
     if (mk !== 'donations') return '';
     const ev = rec.log.filter(e => e.type === 'donation' && !e.baseline && e.from != null);
@@ -338,9 +338,9 @@ function metricFrame(rec, mk) {
     const m = METRICS.find(x => x[0] === mk) || METRICS[0], st = STATE_STYLE[stateOf(rec)];
     const sr = seriesOf(rec, mk), last = sr[sr.length - 1], pos = (((rec.highscore || {})[m[3]] || []).slice(-1)[0] || {}).pos;
     const delta = (days) => { if (!last) return null; const from = Date.now() - days * 86400000; const base = sr.filter(x => x[0] <= from).slice(-1)[0] || sr[0]; return sr.length >= 2 ? last[1] - base[1] : null; };
-    const chg = (d, l) => d === null ? `<span style="color:${COLOR.dim}">${l} ?</span>` : `<span style="color:${d > 0 ? COLOR.up : COLOR.dim}">${l} ${d > 0 ? '+' : ''}${fmt(d)}</span>`;
+    const chg = (d, l) => d === null ? `<span style="color:${COLOR.dim}">${l} ?</span>` : `<span style="color:${d > 0 ? COLOR.up : d < 0 ? COLOR.down : COLOR.dim}">${l} ${d > 0 ? '+' : ''}${fmt(d)}</span>`;
     const lastChange = [...sr].reverse().find((x, i, arr) => arr[i + 1] && arr[i + 1][1] !== x[1]);
-    const lastStep = lastChange ? (() => { const i = sr.indexOf(lastChange); return `${ago(lastChange[0])} ago: ${m[1]} ${lastChange[1] - sr[i - 1][1] > 0 ? '+' : ''}${fmt(lastChange[1] - sr[i - 1][1])}`; })() : 'no change yet';
+    const lastStep = lastChange ? (() => { const i = sr.indexOf(lastChange); const dv = lastChange[1] - sr[i - 1][1]; return `${ago(lastChange[0])} ago: ${m[1]} <span style="color:${dv < 0 ? COLOR.down : COLOR.dim}">${dv > 0 ? '+' : ''}${fmt(dv)}</span>`; })() : 'no change yet';
     return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc(rec.name)}" data-order-name="${esc(key(rec.name))}" style="border-left:4px solid ${st.c}" title="Click for the details">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:#542C0F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc(rec.allyTag)}]</span>` : ''} ${refreshIcon(rec)}</b>${stateChip(rec)}</div>
       <div style="font-size:10.5px;color:${COLOR.dim}">${esc(m[1])}${pos ? ` &middot; place ${fmt(pos)}` : ''}</div>

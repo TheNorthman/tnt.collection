@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.225
+// @version      3.3.0-dev.226
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6125,7 +6125,7 @@ ${line}
     if (hist.length >= 2) {
       const t02 = hist[0][0], t12 = hist[hist.length - 1][0], lo = Math.min(...hist.map((x) => x[1])), hi2 = Math.max(...hist.map((x) => x[1])), span = hi2 - lo;
       const d2 = hist.map(([t, v]) => `${((t - t02) / Math.max(1, t12 - t02) * 100).toFixed(1)},${(span > 0 ? 18 - (v - lo) / span * 16 : 18).toFixed(1)}`).join(" ");
-      return `<svg viewBox="0 0 100 20" preserveAspectRatio="none" style="width:100%;height:20px;display:block" title="${esc2(mDef[1])}, last 30 days"><polyline points="${d2}" fill="none" stroke="#4a8f3a" stroke-width="1.6"/></svg>`;
+      return `<svg viewBox="0 0 100 20" preserveAspectRatio="none" style="width:100%;height:20px;display:block" title="${esc2(mDef[1])}, last 30 days"><polyline points="${d2}" fill="none" stroke="${hist[hist.length - 1][1] < hist[0][1] ? COLOR.down : "#4a8f3a"}" stroke-width="1.6"/></svg>`;
     }
     if (mk2 !== "donations") return "";
     const ev = rec.log.filter((e) => e.type === "donation" && !e.baseline && e.from != null);
@@ -6223,11 +6223,12 @@ ${line}
       const base = sr.filter((x) => x[0] <= from).slice(-1)[0] || sr[0];
       return sr.length >= 2 ? last[1] - base[1] : null;
     };
-    const chg = (d, l) => d === null ? `<span style="color:${COLOR.dim}">${l} ?</span>` : `<span style="color:${d > 0 ? COLOR.up : COLOR.dim}">${l} ${d > 0 ? "+" : ""}${fmt2(d)}</span>`;
+    const chg = (d, l) => d === null ? `<span style="color:${COLOR.dim}">${l} ?</span>` : `<span style="color:${d > 0 ? COLOR.up : d < 0 ? COLOR.down : COLOR.dim}">${l} ${d > 0 ? "+" : ""}${fmt2(d)}</span>`;
     const lastChange = [...sr].reverse().find((x, i, arr) => arr[i + 1] && arr[i + 1][1] !== x[1]);
     const lastStep = lastChange ? (() => {
       const i = sr.indexOf(lastChange);
-      return `${ago(lastChange[0])} ago: ${m[1]} ${lastChange[1] - sr[i - 1][1] > 0 ? "+" : ""}${fmt2(lastChange[1] - sr[i - 1][1])}`;
+      const dv = lastChange[1] - sr[i - 1][1];
+      return `${ago(lastChange[0])} ago: ${m[1]} <span style="color:${dv < 0 ? COLOR.down : COLOR.dim}">${dv > 0 ? "+" : ""}${fmt2(dv)}</span>`;
     })() : "no change yet";
     return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc2(rec.name)}" data-order-name="${esc2(key(rec.name))}" style="border-left:4px solid ${st.c}" title="Click for the details">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:#542C0F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc2(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc2(rec.allyTag)}]</span>` : ""} ${refreshIcon(rec)}</b>${stateChip(rec)}</div>
