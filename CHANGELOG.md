@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: Intelligence Center header (dev.167)
+- The name in the header bar of the detail pages is bigger and centred in the bar, both ways.
+
 ### Changed: highscore reader retry (dev.166)
 - A player whose read fails is tried once more after a minute, and only after a second failure waits an hour (the next player goes first).
 

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.166
+// @version      3.3.0-dev.167
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5751,7 +5751,7 @@ ${line}
     const d = pts.map(([t, v]) => `${((t - t0) / Math.max(1, t1 - t0) * 100).toFixed(1)},${(18 - v / max * 16).toFixed(1)}`).join(" ");
     return `<svg viewBox="0 0 100 20" preserveAspectRatio="none" style="width:100%;height:20px;display:block" title="donations since tracking started"><polyline points="${d}" fill="none" stroke="#4a8f3a" stroke-width="1.6"/></svg>`;
   }
-  var crumbs = (...parts) => `<div class="tntPt" style="margin:0 0 4px"><input type="button" class="button tntPtBack" value="\u25C0 Intelligence Center" />${parts.length ? ` <b style="color:#542C0F">${parts.join(" &rsaquo; ")}</b>` : ""}</div>`;
+  var crumbs = (...parts) => `<div class="tntPt" style="margin:0 0 4px;position:relative;display:flex;align-items:center;min-height:28px"><input type="button" class="button tntPtBack" style="position:relative;z-index:1" value="\u25C0 Intelligence Center" />${parts.length ? `<b style="position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:15px;color:#542C0F;pointer-events:none">${parts.join(" &rsaquo; ")}</b>` : ""}</div>`;
   function ownIslandList(recs) {
     const city = tnt.data.storage.city || {}, map = /* @__PURE__ */ new Map();
     Object.values(city).forEach((c) => {
