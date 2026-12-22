@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: Intelligence Center navigation icons (dev.210)
+- World view, Graphs, Battles and Diplomacy messages use the game's own pictures (World button, highscore medal, general's helmet, diplomacy quill).
+
 ### Changed: Building header tooltip uses the Next level frame (dev.208)
 - The Buildings table header tooltip shows the same Next level frame (cost, have, missing, wait) as the building cells, for the lowest town that can still grow. The frame is one shared function (tnt.tooltip.nextCostFrame).
 

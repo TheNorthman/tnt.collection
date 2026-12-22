@@ -1002,12 +1002,14 @@ const foldBox = (k, title, hint, body) => `<div class="tntFold" data-sec="${k}" 
 // the navigation box: which dashboard sections to show, and the other views
 function navButtons() {
     const I = (d) => `<svg viewBox="0 0 16 16" width="14" height="14" style="vertical-align:-2px;margin-right:6px" fill="none" stroke="#542C0F" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+    const gameImg = (n) => `<img src="/cdn/all/both/minimized/${n}.png" alt="" style="height:24px;width:24px;vertical-align:middle;margin:-4px 5px -4px -2px" onerror="this.remove()">`;
     const ICON = {
         back: I('<path d="M10 3 5 8l5 5"/>'),
-        world: I('<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2.5 2 2.5 10 0 12M8 2c-2.5 2-2.5 10 0 12"/>'),
-        graphs: I('<path d="M2 2v12h12"/><path d="M4 11l3-4 3 2 4-6"/>'),
-        battles: I('<path d="M3 3l10 10M13 3 3 13"/><path d="M2 5l3-3M14 5l-3-3"/>'),
-        mail: I('<rect x="2" y="3.5" width="12" height="9" rx="1"/><path d="m2.5 4.5 5.5 4.5 5.5-4.5"/>'),
+        // the game's own pictures: the World button of the header (top state of its strip), the advisor and highscore icons of the minimized boxes
+        world: '<span style="display:inline-block;width:34px;height:22px;margin:-4px 5px -4px -4px;vertical-align:middle;background:url(/cdn/all/both/layout/btn_world.jpg) 0 0 / 34px auto no-repeat"></span>',
+        graphs: gameImg('highscore'),
+        battles: gameImg('militaryAdvisor'),
+        mail: gameImg('diplomacy'),
         copy: I('<rect x="5" y="2" width="9" height="11" rx="1"/><path d="M3 5v9h8"/>')
     };
     const btn = (attrs, label, icon) => `<a class="button" ${attrs} style="cursor:pointer;display:block;box-sizing:border-box;width:100%;margin:3px 0;text-align:left;padding-left:12px">${ICON[icon] || ''}${label}</a>`;
