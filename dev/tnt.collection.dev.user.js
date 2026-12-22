@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.195
+// @version      3.3.0-dev.196
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -14033,6 +14033,8 @@ body[data-tnt] .tnt_right_buttons .tnt_spy_btn:before {
 #tntOptNav .tntOptNavItem:hover .tntPicCity { background-position: 0 -29px; }
 #tntOptNav .tntOptNavItem.tntActive .tntPicWorld, #tntOptNav .tntOptNavItem.tntActive .tntPicIsland { background-position: 0 -54px; }
 #tntOptNav .tntOptNavItem.tntActive .tntPicCity { background-position: 0 -58px; }
+/* blend the cream box of the game's button strips into the nav button, like the TNT badge and the spy */
+#tntOptNav .tntPicWorld, #tntOptNav .tntPicIsland, #tntOptNav .tntPicCity { mix-blend-mode: multiply; }
 /* TNT dev report bar (dev builds only) */
 body[data-tnt] .tnt_debug_bar {
     position: fixed !important;
