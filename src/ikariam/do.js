@@ -1,5 +1,6 @@
 import { tnt } from '../core/tnt.js';
 import { parseBattleReply } from './battleView.js';
+import { parseTroopMovements } from './troopView.js';
 import { parseHighscoreHtml } from './highscoreView.js';
 import { viewUrl, parseTransportView, buildTransportBody, parseSendReply, replyToken } from './transport.js';
 // do.js: the commands layer (restructure step 7). The only place that makes the game DO something
@@ -260,6 +261,25 @@ async function searchHighscore(name, type) {
     }
     return null;
 }
+// Read-only: the General's Troop movements (soldiers and war ships on their way), fetched like the game's own request but never shown.
+// The reply goes to the observer ("troops.seen"). Used after an accepted Deploy / Defend order and when the list is old.
+async function refreshTroops() {
+    const cityId = tnt.ikariam.observer.snapshot().cityId;
+    if (!cityId) return false;
+    const q = new URLSearchParams({ view: 'militaryAdvisor', backgroundView: 'city', currentCityId: String(cityId), templateView: 'militaryAdvisor', actionRequest: String(currentToken() ?? ''), ajax: '1' });
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    let text;
+    try { const res = await fetch(`/?${q.toString()}`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); text = await res.text(); }
+    catch (e) { return false; }
+    finally { clearTimeout(timer); }
+    keepToken(text);
+    let arr; try { arr = JSON.parse(text); } catch (e) { return false; }
+    const tm = parseTroopMovements(arr);
+    if (!tm) return false;
+    tnt.core.bus.emit('ikariam:troops.seen', tm, 'ikariam');
+    return true;
+}
+function afterOrder() { [800, 5000].forEach(t => setTimeout(() => { Promise.resolve(refreshTroops()).catch(() => {}); }, t)); return true; }
 // Register a transport right after it was sent (ours or the game's own dialog): read the Trade Fleet again at once, so the incoming
 // goods show in the tooltips without the player opening the Merchant Fleet. The fleet is in the view as soon as the order is accepted
 // (loading phase). Needs the option "fleetAutoRefresh" (default on); one retry when the first read fails.
@@ -357,6 +377,7 @@ tnt.ikariam.do = {
     header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: prepareTransport, send: sendTransport },
     fleet: { refresh: refreshFleet, afterSend },
+    troops: { refresh: refreshTroops, afterOrder },
     battles: { list: () => fetchBattle('list'), report: (id) => fetchBattle('report', id), last: () => fetchBattle.last || null },
     highscore: { search: searchHighscore, last: () => searchHighscore.last || null },
     window: {

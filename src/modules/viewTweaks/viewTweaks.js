@@ -253,6 +253,12 @@ export const viewTweaksModule = {
             tnt.core.storage.save();
             tnt.debug?.report?.('movements: last fleet.seen', { at: new Date().toTimeString().slice(0, 8), source: e.payload.source, fleets: e.payload.fleets.length, first: e.payload.fleets[0] || null, troopSample: e.payload.fleets.find(f => f.troops) || null });
         }));
+        // General's Troop movements: own soldiers and war ships on their way (deployments, defend orders, coming home)
+        ctx.bus.on('ikariam:troops.seen', (e) => guard('troops', () => {
+            const now = Date.now();
+            tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map(ev => ({ ...ev, arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1000 : null })) };
+            tnt.core.storage.save();
+        }));
         tnt.debug?.probe?.('movements: stored and per own town', () => {
             const mv = tnt.data.storage.movements, now = Date.now();
             return { seenAgoSec: mv ? Math.round((now - mv.seenAt) / 1000) : null, fleets: (mv?.fleets || []).map(f => ({ to: f.to?.id, other: f.other?.name, returning: f.returning, inSec: Math.round((f.arriveAt - now) / 1000), cargo: f.cargo })),

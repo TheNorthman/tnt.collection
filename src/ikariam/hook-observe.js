@@ -6,6 +6,7 @@ import { parseCityDetails } from './cityDetails.js';
 import { parseHighscore } from './highscoreView.js';
 import { parseBattleReply } from './battleView.js';
 import { parseSpyReply } from './spyView.js';
+import { parseTroopMovements } from './troopView.js';
 import { tnt } from '../core/tnt.js';
 import { createObserver } from './observer.js';
 import { probeReply, scanKeys } from './movementProbe.js';
@@ -17,6 +18,7 @@ const SEND_ARM_MS = 20000;
 let sendArmedAt = 0;
 export const transportFormOpen = (doc) => !!(doc && doc.querySelector('input[name="cargo_resource"], input[name="transporters"], #transportForm'));
 export function armSendDetector(doc, now = Date.now()) { if (transportFormOpen(doc)) sendArmedAt = now; return sendArmedAt; }
+const ORDER_VIEWS = /^(deployment|deploymentFleet|defendCity|defendPort)$/i;
 export function takeSendReply(reply, now = Date.now()) {
     if (!sendArmedAt || now - sendArmedAt > SEND_ARM_MS) return false;
     let r = reply; if (typeof r === 'string') { try { r = JSON.parse(r); } catch (e) { return false; } }
@@ -82,6 +84,13 @@ tnt.ikariam.install = function () {
                 if (hs) tnt.core.bus.emit('ikariam:highscore.seen', hs, 'ikariam');
                 const bt = parseBattleReply(arr);   // Military window: combat reports list, one report, "reported missing"
                 if (bt) tnt.core.bus.emit('ikariam:battle.seen', bt, 'ikariam');
+                const tm = parseTroopMovements(arr);   // General's Troop movements list: soldiers and ships on their way
+                if (tm) tnt.core.bus.emit('ikariam:troops.seen', tm, 'ikariam');
+                // an order of the Deploy / Defend dialogs was accepted: read the list at once (the reply itself holds no unit numbers)
+                const views = arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1])).map(t => String(t[1][0]));
+                if (views.some(v => ORDER_VIEWS.test(v))) onReply.orderOpen = Date.now();
+                else if (views.some(v => v !== 'cityDetails')) onReply.orderOpen = 0;
+                if (onReply.orderOpen && Date.now() - onReply.orderOpen < 20 * 60 * 1000 && arr.some(t => Array.isArray(t) && t[0] === 'provideFeedback' && /TXT_ACTION_SUCCESSFUL/.test(JSON.stringify(t[1])))) { onReply.orderOpen = 0; tnt.ikariam.do?.troops?.afterOrder?.(); }
                 const sp = parseSpyReply(arr);   // Hideout and spy mission window: where the spies are
                 if (sp) tnt.core.bus.emit('ikariam:spies.seen', sp, 'ikariam');
                 if (tnt.debug?.report && Array.isArray(arr)) { const m = arr.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /military|combat|battle/i.test(String(t[1][0]))); if (m) { tnt.debug.report(`battles: reply html (${m[1][0]})`, String(m[1][1]).replace(/\s+/g, ' ').slice(0, 15000)); const rs = /<div class="result"[\s\S]*?<div class="footer"/.exec(String(m[1][1])); if (rs) tnt.debug.report('battles: result block (winners, loot)', rs[0].replace(/\s+/g, ' ')); } }

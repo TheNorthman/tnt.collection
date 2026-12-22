@@ -16,6 +16,7 @@ import { tip, chip, bar, zoneBar, segBar, iconBar, frame, housingBar, fmt, TIP_C
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, resourceFacts } from '../../shared/resourceInfo.js';
 import { warehouseSafe, wineOutlook } from '../../shared/cityFacts.js';
 import { incomingTo, cargoTotals, journeyProgress } from '../../shared/incoming.js';
+import { troopsTo } from '../../ikariam/troopView.js';
 
 // Wine runway bar (full = 14 days; red under 1 day, orange 1 to 7, green over 7), shared by the resource and the town tooltip
 const RES_INDEX = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
@@ -111,7 +112,10 @@ function mineWorkers(cityId) {
 // key: only that resource. Returns { html, total, fleets, seenAgo } or null when nothing is coming.
 function incomingBlock(cityId, key = null) {
     const mv = tnt.data.storage.movements, now = Date.now();
-    const fleets = incomingTo(mv, cityId, now, key, tnt.data.storage.city?.[cityId]?.cityName || tnt.data.storage.city?.[cityId]?.name || null);
+    const own = incomingTo(mv, cityId, now, key, tnt.data.storage.city?.[cityId]?.cityName || tnt.data.storage.city?.[cityId]?.name || null);
+    // soldiers and war ships from the General's Troop movements (deployments are not in the Trade Fleet); not for a single resource
+    const have = new Set(own.map(f => f.eventId).filter(Boolean));
+    const fleets = own.concat(key ? [] : troopsTo(tnt.data.storage.troopMoves, cityId, now).filter(f => !have.has(f.eventId))).sort((a, b) => a.arriveAt - b.arriveAt);
     if (!fleets.length) return null;
     // troop transports: the game's helm picture and the number of soldiers on board
     const HELM = '<span style="display:inline-block;width:9px;height:17px;vertical-align:middle;margin-right:2px;background:url(/cdn/all/both/ikipedia/helm.png) no-repeat left top;background-size:contain;mix-blend-mode:multiply;"></span>';
