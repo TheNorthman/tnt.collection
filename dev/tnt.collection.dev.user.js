@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.168
+// @version      3.3.0-dev.169
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3506,31 +3506,38 @@
     q.set("templateView", view);
     q.set("actionRequest", String(currentToken() ?? ""));
     q.set("ajax", "1");
-    const ctl = new AbortController(), timer2 = setTimeout(() => ctl.abort(), 12e3);
-    let text2;
-    let status = 0;
-    try {
-      const res = await fetch(`/?${q.toString()}`, { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" }, signal: ctl.signal });
-      status = res.status;
-      text2 = await res.text();
-    } catch (e) {
-      fetchBattle.last = { kind, error: e && e.message };
-      return false;
-    } finally {
-      clearTimeout(timer2);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      q.set("actionRequest", String(currentToken() ?? ""));
+      const ctl = new AbortController(), timer2 = setTimeout(() => ctl.abort(), 12e3);
+      let text2;
+      let status = 0;
+      try {
+        const res = await fetch(`/?${q.toString()}`, { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" }, signal: ctl.signal });
+        status = res.status;
+        text2 = await res.text();
+      } catch (e) {
+        fetchBattle.last = { kind, error: e && e.message };
+        return false;
+      } finally {
+        clearTimeout(timer2);
+      }
+      keepToken(text2);
+      let tuples;
+      try {
+        tuples = JSON.parse(text2);
+      } catch (e) {
+        fetchBattle.last = { kind, status, length: text2.length, head: text2.slice(0, 160), attempt };
+        return false;
+      }
+      fetchBattle.last = { kind, status, length: text2.length, head: text2.slice(0, 160), attempt, views: Array.isArray(tuples) ? tuples.map((t) => Array.isArray(t) ? `${t[0]}${t[0] === "changeView" && Array.isArray(t[1]) ? ":" + t[1][0] : ""}` : "?") : [] };
+      const bt = parseBattleReply(tuples);
+      if (bt) {
+        tnt.core.bus.emit("ikariam:battle.seen", bt, "ikariam");
+        return true;
+      }
+      await new Promise((r) => setTimeout(r, 400));
     }
-    keepToken(text2);
-    fetchBattle.last = { kind, status, length: text2.length, head: text2.slice(0, 160) };
-    let tuples;
-    try {
-      tuples = JSON.parse(text2);
-    } catch (e) {
-      return false;
-    }
-    const bt = parseBattleReply(tuples);
-    if (!bt) return false;
-    tnt.core.bus.emit("ikariam:battle.seen", bt, "ikariam");
-    return true;
+    return false;
   }
   async function searchHighscore(name, type) {
     const cityId = tnt.ikariam.observer.snapshot().cityId;
@@ -3552,6 +3559,10 @@
       }
       keepToken(text2);
       searchHighscore.last = { status, length: text2.length, head: text2.slice(0, 160), attempt };
+      try {
+        searchHighscore.last.views = JSON.parse(text2).map((t) => Array.isArray(t) ? `${t[0]}${t[0] === "changeView" && Array.isArray(t[1]) ? ":" + t[1][0] : ""}` : "?");
+      } catch (e) {
+      }
       let tuples;
       try {
         tuples = JSON.parse(text2);

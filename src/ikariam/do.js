@@ -215,19 +215,23 @@ async function fetchBattle(kind, id) {
     const view = list ? 'militaryAdvisorCombatList' : 'militaryAdvisorReportView';
     const q = new URLSearchParams(list ? { view, activeTab: 'combatReports' } : { view, combatId: String(id), activeTab: 'combatReports' });
     q.set('backgroundView', 'city'); q.set('currentCityId', String(cityId)); q.set('templateView', view); q.set('actionRequest', String(currentToken() ?? '')); q.set('ajax', '1');
-    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
-    let text;
-    let status = 0;
-    try { const res = await fetch(`/?${q.toString()}`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); status = res.status; text = await res.text(); }
-    catch (e) { fetchBattle.last = { kind, error: e && e.message }; return false; }
-    finally { clearTimeout(timer); }
-    keepToken(text);
-    fetchBattle.last = { kind, status, length: text.length, head: text.slice(0, 160) };   // short term debugging for the report
-    let tuples; try { tuples = JSON.parse(text); } catch (e) { return false; }
-    const bt = parseBattleReply(tuples);
-    if (!bt) return false;
-    tnt.core.bus.emit('ikariam:battle.seen', bt, 'ikariam');
-    return true;
+    // A request token that was replaced by another request meanwhile gets a bare updateGlobalData back: try once more with the fresh token.
+    for (let attempt = 0; attempt < 2; attempt++) {
+        q.set('actionRequest', String(currentToken() ?? ''));
+        const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+        let text;
+        let status = 0;
+        try { const res = await fetch(`/?${q.toString()}`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); status = res.status; text = await res.text(); }
+        catch (e) { fetchBattle.last = { kind, error: e && e.message }; return false; }
+        finally { clearTimeout(timer); }
+        keepToken(text);
+        let tuples; try { tuples = JSON.parse(text); } catch (e) { fetchBattle.last = { kind, status, length: text.length, head: text.slice(0, 160), attempt }; return false; }
+        fetchBattle.last = { kind, status, length: text.length, head: text.slice(0, 160), attempt, views: Array.isArray(tuples) ? tuples.map(t => Array.isArray(t) ? `${t[0]}${t[0] === 'changeView' && Array.isArray(t[1]) ? ':' + t[1][0] : ''}` : '?') : [] };   // short term debugging for the report
+        const bt = parseBattleReply(tuples);
+        if (bt) { tnt.core.bus.emit('ikariam:battle.seen', bt, 'ikariam'); return true; }
+        await new Promise(r => setTimeout(r, 400));
+    }
+    return false;
 }
 // Read-only: one highscore search (a player name in one category), fetched like the game's own request but never shown. Returns the parsed
 // list ({ category, label, rows }) or null. The window and the view the player is on are untouched.
@@ -248,6 +252,7 @@ async function searchHighscore(name, type) {
         keepToken(text);
         // short term debugging: what the game answered (status, length, start of the text), kept for the report
         searchHighscore.last = { status, length: text.length, head: text.slice(0, 160), attempt };
+        try { searchHighscore.last.views = JSON.parse(text).map(t => Array.isArray(t) ? `${t[0]}${t[0] === 'changeView' && Array.isArray(t[1]) ? ':' + t[1][0] : ''}` : '?'); } catch (e) { /* not JSON */ }
         let tuples; try { tuples = JSON.parse(text); } catch (e) { return null; }
         const view = Array.isArray(tuples) && tuples.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && t[1][0] === 'highscore');
         if (view && typeof view[1][1] === 'string') return parseHighscoreHtml(view[1][1]);

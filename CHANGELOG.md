@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Fixed: battle list read and diagnostics (dev.169)
+- The automatic battle reader had the same token weakness as the highscore reader ("list FAILED" on a quiet account): a miss is now tried once more with the fresh token. Both readers now keep the names of the views a reply held, so a report shows why a list was missing.
+
 ### Fixed: highscore reader and your own clicks (dev.168)
 - The game's request token changes with every request, also the ones you make yourself, so a background highscore search sent at the same moment as one of your clicks could come back empty. A miss is now tried once more at once with the fresh token.
 
