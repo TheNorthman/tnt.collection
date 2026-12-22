@@ -217,8 +217,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             ['tntWorldDimUninhabited', tnt.settings.get('worldDimUninhabited', true) !== false, 'Dim uninhabited islands', 'Show islands without any towns at half brightness on the world map']
         ])), '');
 
-        const tabPlayers = (tnt.playerTracker && tnt.playerTracker.optionsHtml()) || '<div class="tntBox"><div class="content" style="padding:6px 8px;">Player tracker is off (General tab, modules).</div></div>';
-        const tabs = [['General', tabGeneral], ['City', tabCity], ['Island', tabIsland], ['World', tabWorld], ['Intelligence', tabPlayers]];
+        const tabs = [['General', tabGeneral], ['City', tabCity], ['Island', tabIsland], ['World', tabWorld]];
         return `
             <div id="mainview">
               <div id="tntOptionsView">
