@@ -328,8 +328,7 @@ const lineColor = (i) => (i < GRAPH_COLORS.length ? GRAPH_COLORS[i] : `hsl(${(i 
 const fmtShort = (v) => { const a = Math.abs(v); return a >= 1e9 ? (v / 1e9).toFixed(1) + 'G' : a >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : a >= 1e3 ? (v / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'k' : String(Math.round(v)); };
 function donationGraph(recs, full = false) {
     if (full) graphCtl = '';
-    const src = ikaOn() ? 'ika-map' : 'TNT highscore';
-    const now = Date.now(), days = full ? graphDays() : 30, from = days ? now - days * 86400000 : 0;
+        const now = Date.now(), days = full ? graphDays() : 30, from = days ? now - days * 86400000 : 0;
     const dayText = days ? `last ${days} days` : 'all we have';
     const mk = graphMetric(), mDef = METRICS.find(m => m[0] === mk);
     if (mDef[2] && mk !== 'donations' && !metricBusy) setTimeout(() => { ensureMetric(mk).catch(() => { /* ignore */ }); }, 50);
@@ -342,8 +341,8 @@ function donationGraph(recs, full = false) {
     const rangeBar = full ? `<div style="margin:2px 0"><span style="font-size:10.5px">Period:</span> ${RANGES.map(([d, l]) => chip('data-graph-range', d, l, days === d)).join('')}</div>` : '';
     const title = `${mDef[1]}, ${dayText}`;
     // on the graph page the controls go to a side box (graphCtl), the page itself only holds the chart
-    const wrap = (body, extra = '') => { if (full) { graphCtl = `${metricBar}${rangeBar}${extra}`; return body; } return foldBox('graph', title, `(${src} ${mDef[1]}, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">open the graph page</a>)`, `${metricBar}${extra}${body}`); };
-    if (all.length < 2) return mk === 'donations' && !full && ikaOn() ? '' : wrap(`<div style="color:${COLOR.dim};padding:4px 2px">${metricBusy === mk ? 'Loading from ika-map ...' : ikaOn() && mDef[2] ? 'No history yet for this. It is fetched once a day for the players you follow.' : 'No history yet. TNT reads the highscore of every followed player about once a day; a line needs two readings, so it appears after the second day.'}</div>`);
+    const wrap = (body, extra = '') => { if (full) { graphCtl = `${metricBar}${rangeBar}${extra}`; return body; } return foldBox('graph', title, `(<a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">open the graph page</a>)`, `${metricBar}${extra}${body}`); };
+    if (all.length < 2) return mk === 'donations' && !full && ikaOn() ? '' : wrap(`<div style="color:${COLOR.dim};padding:4px 2px">${metricBusy === mk ? 'Loading ...' : ikaOn() && mDef[2] ? 'No history yet for this. It is fetched once a day for the players you follow.' : 'No history yet. TNT reads the highscore of every followed player about once a day; a line needs two readings, so it appears after the second day.'}</div>`);
     // our own player is always in the graph, last, in black, so the others can be compared with us
     const me = recs.find(r => r.self);
     const mePts = me && me.ikaMap && seriesOf(me, mk).map(([t, p]) => ({ t, p })).filter(x => x.t >= from);
@@ -667,7 +666,7 @@ function mapLegend(w, own, recs) {
       <div style="margin-top:4px;color:${COLOR.dim}">Followed players' towns</div>
       ${['friend', 'neutral', 'enemy', '?'].map(k => sw(`background:${STATE_STYLE[k].c};border:1px solid #000`, k === '?' ? 'status not set' : STATE_STYLE[k].t, ` <span style="color:${COLOR.dim}">${byState[k] || 0}</span>`)).join('')}
       ${rows.length ? `<div style="margin-top:4px;color:${COLOR.dim}">Players on the map</div>${rows.map(({ r, n }) => sw(`background:${STATE_STYLE[stateOf(r)].c};border:1px solid #000`, `<a class="tntPtGo" data-go-player="${esc(r.name)}">${esc(r.name)}</a>${r.allyTag ? ` <span style="color:${COLOR.dim}">[${esc(r.allyTag)}]</span>` : ''}`, ` <span style="color:${COLOR.dim}">${n}</span>`)).join('')}` : ''}
-      <div style="margin-top:6px;color:${COLOR.dim}">Loaded ${ago(w.at)} ago from ika-map (may lag the game). Click an island for its players. Change a player's status in the player view to recolour.</div>`;
+      <div style="margin-top:6px;color:${COLOR.dim}">World data loaded ${ago(w.at)} ago (may lag the game). Click an island for its players. Change a player's status in the player view to recolour.</div>`;
 }
 // the side panel for a clicked island: every player and town there (from the world data kept in memory), ours and followed players marked
 function mapIsland(n, w, own, recs) {
@@ -703,7 +702,7 @@ function mapView() {
           `;
     }
     const wait = w && Date.now() - w.at < IKA_WAIT;
-    const tools = `<span style="color:${COLOR.dim};font-size:10.5px">${mapBusy ? 'Loading world data from ika-map...' : w ? `World data from ika-map, ${ago(w.at)} ago (updated automatically once a day)` : 'World data has not been read yet: it is loaded automatically.'}</span>${w ? ` <input type="button" class="button tntMapZoom" data-zoom="1.6" value="+" title="Zoom in (or Ctrl + mouse wheel)" /> <input type="button" class="button tntMapZoom" data-zoom="0.625" value="-" title="Zoom out" /> <input type="button" class="button tntMapZoom" data-zoom="0" value="Reset" /> <span style="color:${COLOR.dim};font-size:10.5px" title="Ctrl + wheel zooms at the cursor, drag moves the map, click an island for its players">Ctrl+wheel zoom, drag, click island</span>` : ''}`;
+    const tools = `<span style="color:${COLOR.dim};font-size:10.5px">${mapBusy ? 'Loading world data...' : w ? `World data ${ago(w.at)} old (updated automatically once a day)` : 'World data has not been read yet: it is loaded automatically.'}</span>${w ? ` <input type="button" class="button tntMapZoom" data-zoom="1.6" value="+" title="Zoom in (or Ctrl + mouse wheel)" /> <input type="button" class="button tntMapZoom" data-zoom="0.625" value="-" title="Zoom out" /> <input type="button" class="button tntMapZoom" data-zoom="0" value="Reset" /> <span style="color:${COLOR.dim};font-size:10.5px" title="Ctrl + wheel zooms at the cursor, drag moves the map, click an island for its players">Ctrl+wheel zoom, drag, click island</span>` : ''}`;
     return `<div class="tntPt" style="margin:0 0 3px;display:flex;flex-wrap:nowrap;gap:6px;align-items:center"><input type="button" class="button tntPtBack" value="\u25C0 Intelligence Center" />${tools}</div>${mapMsg ? `<div style="color:#c0392b">${esc(mapMsg)}</div>` : ''}${w && !sideBroken ? svg : w ? `<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${svg}</div><div style="width:240px;flex:none;box-sizing:border-box;font-size:11px;padding:6px 8px;border:1px solid #d9c98f;background:#fff9">${mapSel != null ? mapIsland(mapSel, w, own, recs) : mapLegend(w, own, recs)}</div></div>` : ''}`;
 }
 
