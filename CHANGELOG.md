@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.96 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: mini graph in the player frames (dev.140)
+- Every player with a donation history (30 days, from the graph data or our own highscore readings) gets the mini graph, not only players whose donations we saw change twice.
+
 ### Changed: no ika-map wording in the graphs and the world map (dev.139)
 - The graph title, hints and loading text and the world map captions no longer name the data source. The player page box that fetches data from the third party site keeps its name and notice.
 

@@ -201,6 +201,13 @@ const gauge = (rt, compact) => {
 };
 // cumulative donations over time as a tiny line (from the logged changes)
 function spark(rec) {
+    // the donation history of the last 30 days (graph data) when there is one, otherwise the donations TNT saw since tracking started
+    const from = Date.now() - 30 * 86400000, hist = seriesOf(rec, 'donations').filter(x => x[0] >= from);
+    if (hist.length >= 2) {
+        const t0 = hist[0][0], t1 = hist[hist.length - 1][0], base = hist[0][1], top = Math.max(1, ...hist.map(x => x[1] - base));
+        const d = hist.map(([t, v]) => `${((t - t0) / Math.max(1, t1 - t0) * 100).toFixed(1)},${(18 - (v - base) / top * 16).toFixed(1)}`).join(' ');
+        return `<svg viewBox="0 0 100 20" preserveAspectRatio="none" style="width:100%;height:20px;display:block" title="donation score, last 30 days"><polyline points="${d}" fill="none" stroke="#4a8f3a" stroke-width="1.6"/></svg>`;
+    }
     const ev = rec.log.filter(e => e.type === 'donation' && !e.baseline && e.from != null);
     if (ev.length < 2) return '';
     let acc = 0; const pts = [[rec.since, 0], ...ev.map(e => [e.t, (acc += e.to - e.from)])];

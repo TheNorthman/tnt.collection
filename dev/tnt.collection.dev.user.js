@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.139
+// @version      3.3.0-dev.140
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5682,6 +5682,12 @@ ${line}
     return zoneBar({ pct: Math.min(100, rt.ratio / 2 * 100), zones: [{ to: 17.5, color: KIND_COLOR2.bad }, { to: 40, color: KIND_COLOR2.warn }, { to: 60, color: KIND_COLOR2.ok }, { to: 100, color: KIND_COLOR2.great }], label: `${rt.label} ${rt.ratio.toFixed(rt.ratio < 1 ? 2 : 1)}x`, right: compact ? "" : `${fmt2(Math.round(rt.actual))} of ${fmt2(Math.round(rt.expected))}` });
   };
   function spark(rec) {
+    const from = Date.now() - 30 * 864e5, hist = seriesOf(rec, "donations").filter((x) => x[0] >= from);
+    if (hist.length >= 2) {
+      const t02 = hist[0][0], t12 = hist[hist.length - 1][0], base = hist[0][1], top = Math.max(1, ...hist.map((x) => x[1] - base));
+      const d2 = hist.map(([t, v]) => `${((t - t02) / Math.max(1, t12 - t02) * 100).toFixed(1)},${(18 - (v - base) / top * 16).toFixed(1)}`).join(" ");
+      return `<svg viewBox="0 0 100 20" preserveAspectRatio="none" style="width:100%;height:20px;display:block" title="donation score, last 30 days"><polyline points="${d2}" fill="none" stroke="#4a8f3a" stroke-width="1.6"/></svg>`;
+    }
     const ev = rec.log.filter((e) => e.type === "donation" && !e.baseline && e.from != null);
     if (ev.length < 2) return "";
     let acc = 0;
