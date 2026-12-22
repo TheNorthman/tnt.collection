@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.210
+// @version      3.3.0-dev.211
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -985,13 +985,25 @@
     const tabWorld = cols(section("World map", rows([
       ["tntWorldDimUninhabited", tnt.settings.get("worldDimUninhabited", true) !== false, "Dim uninhabited islands", "Show islands without any towns at half brightness on the world map"]
     ])), "");
+    const icCh = tnt.playerTracker?.optionChoices?.() || { metrics: [], ranges: [], secs: [] };
+    const selRow = (id, label, info, choices, cur) => `<tr><td style="width:40px;"></td><td class="tntOpt">${label}${help(info)} <select id="${id}" class="tntSelect">${choices.map(([v, t]) => `<option value="${v}"${String(v) === String(cur) ? ' selected="selected"' : ""}>${t}</option>`).join("")}</select></td></tr>`;
+    const pick = (key2, d, list) => {
+      const v = tnt.settings.get(key2, d);
+      return list.some((c) => String(c[0]) === String(v)) ? v : d;
+    };
+    const HS_GAPS = [[1, "1 minute"], [3, "3 minutes"], [5, "5 minutes"], [10, "10 minutes"], [30, "30 minutes"]];
+    const HS_REREADS = [[3, "3 hours"], [6, "6 hours"], [12, "12 hours"], [24, "24 hours"]];
+    const BT_MAXES = [[6, "6"], [12, "12"], [24, "24"], [48, "48"]];
+    const LINES = [[10, "10"], [20, "20"], [40, "40"], [60, "60"]];
     const tabIC = cols(
       section("Background reading (the game's own pages, a few requests, never shown)", rows([
-        ["tntIcAutoHighscore", tnt.settings.get("icAutoHighscore", true) !== false, "Read highscores", "Look up each followed player in the highscore lists, one player every 3 minutes. This feeds the graphs"],
+        ["tntIcAutoHighscore", tnt.settings.get("icAutoHighscore", true) !== false, "Read highscores", "Look up each followed player in the highscore lists. This feeds the graphs"],
         ["tntIcAutoBattles", tnt.settings.get("icAutoBattles", true) !== false, "Read battle reports", "Store new combat reports after the General shows an alert (the game deletes reports after about 14 days)"],
         ["tntIcOnlineData", tnt.settings.get("icOnlineData", true) !== false, "Online player data", "Fetch town lists and score history of followed players from a public data service (only the player names are sent). Off keeps everything local"]
-      ])),
-      tnt.playerTracker?.optionsHtml?.() || ""
+      ]) + selRow("tntIcHsGapMin", "One player every", "Time between two highscore players (13 lookups, 3 seconds apart, per player)", HS_GAPS, pick("icHsGapMin", 3, HS_GAPS)) + selRow("tntIcHsRereadH", "Read a player again after", "How old a highscore reading must be before the player is read again. A graph line needs several readings", HS_REREADS, pick("icHsRereadH", 6, HS_REREADS)) + selRow("tntIcBattleMax", "Battle reports per run", "Most reports read in one automatic run (15 seconds apart)", BT_MAXES, pick("icBattleMax", 12, BT_MAXES))) + section("Players", rows([
+        ["tntIcAutoFollow", tnt.settings.get("icAutoFollow", true) !== false, "Follow players on my islands", "Follow every other player on an island where you have a town. Off: only players you pick yourself"]
+      ])) + section("Graph defaults", selRow("tntIcGraphMetric", "Statistic", "The statistic the graph opens with", icCh.metrics, pick("icGraphMetric", "donations", icCh.metrics)) + selRow("tntIcGraphDays", "Period", "The period the graph opens with (a choice made in the graph is kept as before)", icCh.ranges, pick("icGraphDays", 30, icCh.ranges)) + selRow("tntIcGraphLines", "Lines in the dashboard graph", "Most players drawn in the graph (the biggest changes first)", LINES, pick("icGraphLines", 60, LINES))),
+      (tnt.playerTracker?.optionsHtml?.() || "") + section("Dashboard frames", rows(icCh.secs.map(([k, l]) => ["tntIcShow_" + k, tnt.settings.get("icShow_" + k, true) !== false, l, "Show the " + l.toLowerCase() + " frame on the dashboard. Order and folding stay as dragged"])) + rows([["tntIcShowStatus", tnt.settings.get("icShowStatus", true) !== false, "Status box", "The Status box under Navigation (last highscore and battle reads)"]]))
     );
     const I = (d) => `<svg viewBox="0 0 16 16" width="16" height="16" style="vertical-align:-3px;margin-right:7px" fill="none" stroke="#542C0F" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
     const pic = (bg) => `<span class="tntOptPic tntPicBack" style="background:${bg} center / auto 72% no-repeat, linear-gradient(#f9f5ee, #f5ebde 23%, #f2e5d5 34%, #f3e0c6 45%, #f1dbb8 57%, #ecd1a6 68%, #e8c897 79%, #e9c794);"></span>`;
@@ -1120,12 +1132,21 @@
       "tntIcAutoHighscore": "icAutoHighscore",
       "tntIcAutoBattles": "icAutoBattles",
       "tntIcOnlineData": "icOnlineData",
+      "tntIcAutoFollow": "icAutoFollow",
+      "tntIcShowStatus": "icShowStatus",
       "tntShippingDryRun": "shippingDryRun",
       "tntShippingShiftDrop": "shippingShiftDrop"
     };
     $("#tntOptionsClose").on("click", () => {
       Object.entries(settingHandlers).forEach(([elementId, settingKey]) => {
         tnt.settings.set(settingKey, $(`#${elementId}`).is(":checked"));
+      });
+      $('[id^="tntIcShow_"]').each(function() {
+        tnt.settings.set("icShow_" + this.id.slice("tntIcShow_".length), $(this).is(":checked"));
+      });
+      [["tntIcHsGapMin", "icHsGapMin", 1], ["tntIcHsRereadH", "icHsRereadH", 1], ["tntIcBattleMax", "icBattleMax", 1], ["tntIcGraphDays", "icGraphDays", 1], ["tntIcGraphLines", "icGraphLines", 1], ["tntIcGraphMetric", "icGraphMetric", 0]].forEach(([id, k, num9]) => {
+        const v = $(`#${id}`).val();
+        if (v != null && v !== "") tnt.settings.set(k, num9 ? Number(v) : v);
       });
       const specPos = parseInt($("#tntSpecialtyPosition").val(), 10);
       if (Number.isInteger(specPos) && specPos >= 0 && specPos <= 16) tnt.settings.set("cityShowSpecialtyPosition", specPos);
@@ -2336,10 +2357,10 @@
     let category = null, label = null;
     const sel = [...html.matchAll(/<select\b[^>]*>([\s\S]*?)<\/select>/gi)].map((m) => m[1]);
     for (const body of sel) {
-      const opt = /<option\b[^>]*\bselected\b[^>]*>([\s\S]*?)<\/option>/i.exec(body);
+      const opt2 = /<option\b[^>]*\bselected\b[^>]*>([\s\S]*?)<\/option>/i.exec(body);
       const full = /<option\b([^>]*\bselected\b[^>]*)>/i.exec(body);
-      if (opt && full && /Total|score|point|builder|scien|military|gold|trader|resource|donat|pillag|capture|offens|defen|research|building/i.test(strip2(body))) {
-        label = strip2(opt[1]);
+      if (opt2 && full && /Total|score|point|builder|scien|military|gold|trader|resource|donat|pillag|capture|offens|defen|research|building/i.test(strip2(body))) {
+        label = strip2(opt2[1]);
         category = (/value="([^"]*)"/i.exec(full[1]) || [])[1] ?? label;
         break;
       }
@@ -5800,6 +5821,10 @@ ${line}
     root.hsVersion = HS_VERSION;
     save();
   }
+  var opt = (k, d) => {
+    const v = tnt.settings.get(k, d);
+    return v == null ? d : v;
+  };
   var db = () => {
     var _a, _b;
     return (_b = (_a = tnt.data.storage).playerTracker || (_a.playerTracker = { players: {} })).players || (_b.players = {});
@@ -5849,7 +5874,7 @@ ${line}
       }
     } catch (e) {
     }
-    if (ownIslandIds().has(island.id)) {
+    if (opt("icAutoFollow", true) !== false && ownIslandIds().has(island.id)) {
       const ignored = (_a = tnt.data.storage.playerTracker).ignored || (_a.ignored = {});
       for (const name of islandPlayers(island, Object.keys(tnt.data.storage.city || {}))) {
         if (!db()[key(name)] && !ignored[key(name)]) db()[key(name)] = Object.assign(newRecord(name), { auto: true });
@@ -6193,7 +6218,9 @@ ${line}
   }
   var sortKey = () => {
     const k = (tnt.data.storage.playerTracker || {}).sortMode;
-    return METRICS.some((m) => m[0] === k) ? k : "donations";
+    if (METRICS.some((m) => m[0] === k)) return k;
+    const d = opt("icGraphMetric", "donations");
+    return METRICS.some((m) => m[0] === d) ? d : "donations";
   };
   var sortBar = () => {
     const cur = sortKey(), recs = Object.values(db());
@@ -6317,7 +6344,9 @@ ${line}
   var RANGES = [[7, "7 days"], [14, "14 days"], [30, "30 days"], [90, "90 days"], [0, "All"]];
   var graphDays = () => {
     const d = (tnt.data.storage.playerTracker || {}).graphRange;
-    return RANGES.some((r) => r[0] === d) ? d : 30;
+    if (RANGES.some((r) => r[0] === d)) return d;
+    const dd = Number(opt("icGraphDays", 30));
+    return RANGES.some((r) => r[0] === dd) ? dd : 30;
   };
   var fmtShort = (v) => {
     const a = Math.abs(v);
@@ -6341,7 +6370,7 @@ ${line}
     const all = recs.filter((r) => !r.self).map((r) => {
       const pts = seriesOf(r, mk2).map(([t, p]) => ({ t, p })).filter((x) => x.t >= from);
       return pts.length >= 2 ? { name: r.name, pts, gain: pts[pts.length - 1].p - pts[0].p, pct: pts[0].p > 0 ? (pts[pts.length - 1].p - pts[0].p) / pts[0].p * 100 : 0 } : null;
-    }).filter(Boolean).sort((a, b) => a.gain - b.gain).slice(0, 60);
+    }).filter(Boolean).sort((a, b) => a.gain - b.gain).slice(0, Math.max(5, Number(opt("icGraphLines", 60)) || 60));
     const chip2 = (attr2, k, label, on) => `<span class="tntToggle${on ? " on" : ""}" ${attr2}="${k}">${label}</span>`;
     const ctlHead = (t) => `<div style="margin:7px 0 2px;padding-top:4px;border-top:1px solid ${COLOR.dim};font-size:10.5px;font-weight:bold;letter-spacing:.4px;text-transform:uppercase;color:#542C0F">${t}</div>`;
     const metricBar = `${full ? ctlHead("Statistic").replace("margin:7px 0 2px;padding-top:4px;border-top:1px solid " + COLOR.dim + ";", "margin:0 0 2px;") : ""}<div style="margin:2px 0">${METRICS.map(([k, l]) => chip2("data-graph-metric", k, l, mk2 === k)).join("")}</div>`;
@@ -6675,8 +6704,8 @@ ${line}
   var HS_TYPES = ["score", "building_score_main", "building_score_secondary", "research_score_main", "research_score_secondary", "army_score_main", "trader_score_secondary", "offense", "defense", "trade", "resources", "donations", "pillaging"];
   var hsAutoBusy = false;
   var hsAutoTimer = null;
-  var HS_REREAD = 6 * 3600 * 1e3;
-  var HS_GAP = 3 * 60 * 1e3;
+  var hsGap = () => Math.max(1, Number(opt("icHsGapMin", 3)) || 3) * 60 * 1e3;
+  var hsReread = () => Math.max(1, Number(opt("icHsRereadH", 6)) || 6) * 3600 * 1e3;
   var hsLog = (pt, text2) => {
     (pt.hsAutoLog || (pt.hsAutoLog = [])).push(`${(/* @__PURE__ */ new Date()).toTimeString().slice(0, 8)} ${text2}`);
     if (pt.hsAutoLog.length > 30) pt.hsAutoLog.splice(0, pt.hsAutoLog.length - 30);
@@ -6694,11 +6723,11 @@ ${line}
       }, 2e4);
       return;
     }
-    const dueOf = (r) => HS_TYPES.filter((t) => now - ((r.hsCat || {})[t] ?? r.hsScanAt ?? 0) >= HS_REREAD);
+    const dueOf = (r) => HS_TYPES.filter((t) => now - ((r.hsCat || {})[t] ?? r.hsScanAt ?? 0) >= hsReread());
     let rec = stale ? db()[key(pt.hsRun.name)] : null;
     if (rec && !dueOf(rec).length) rec = null;
     if (!rec) rec = Object.values(db()).find((r) => dueOf(r).length && (!r.hsTryAt || now - r.hsTryAt >= 3600 * 1e3));
-    if (!rec || !stale && now - (pt.hsAutoTry || 0) < HS_GAP - 5e3) return;
+    if (!rec || !stale && now - (pt.hsAutoTry || 0) < hsGap() - 5e3) return;
     hsAutoBusy = true;
     pt.hsAutoTry = now;
     pt.hsAutoErr = null;
@@ -6747,7 +6776,7 @@ ${line}
       if (retryNow) pt.hsAutoTry = 0;
       hsAuto().catch(() => {
       });
-    }, retryNow ? 6e4 : HS_GAP);
+    }, retryNow ? 6e4 : hsGap());
   }
   async function hsScanNow(name) {
     const pt = tnt.data.storage.playerTracker, rec = pt && db()[key(name)];
@@ -7064,7 +7093,6 @@ ${line}
   var battleBusy = false;
   var lastMilitary = null;
   var BT_GAP = 15e3;
-  var BT_MAX = 12;
   var BT_MIN_RUN = 5 * 6e4;
   var BT_DAY = 24 * 36e5;
   async function battleAuto(why) {
@@ -7080,7 +7108,7 @@ ${line}
     };
     try {
       const ok = await api2.list();
-      const todo = sorted(st).filter((b) => b.id && !b.detailSeen).slice(0, BT_MAX);
+      const todo = sorted(st).filter((b) => b.id && !b.detailSeen).slice(0, Math.max(1, Number(opt("icBattleMax", 12)) || 12));
       log(`${why}: list ${ok ? "read" : "FAILED"}, ${todo.length} report${todo.length === 1 ? "" : "s"} to read`);
       let n2 = 0;
       for (const b of todo) {
@@ -7168,6 +7196,7 @@ ${line}
     }
     return `${STYLE}${dashboard(recs)}`;
   }
+  var optionChoices = () => ({ metrics: METRICS.map((m) => [m[0], m[1]]), ranges: RANGES, secs: [["islands", "Islands"], ["bad", "Weak donors"], ["battles", "Latest battles"], ["spies", "Spies"], ["graph", "Graph"], ["players", "Players"]] });
   function optionsHtml() {
     const pt = tnt.data.storage.playerTracker || {}, recs = Object.values(pt.players || {});
     const ago2 = (t) => {
@@ -7204,6 +7233,7 @@ ${line}
   function orderSecs(list) {
     const order = (tnt.data.storage.playerTracker || {}).secOrder || SEC_KEYS;
     const keyOf = (h) => (/data-sec="([^"]+)"/.exec(h) || [])[1];
+    list = list.filter((h) => !h || opt("icShow_" + keyOf(h), true) !== false);
     const rank = (h) => {
       const i = order.indexOf(keyOf(h));
       return i < 0 ? 99 : i;
@@ -7230,8 +7260,8 @@ ${line}
   }
   function autoStatus() {
     const pt = tnt.data.storage.playerTracker || {}, recs = Object.values(db()), now = Date.now();
-    const done = recs.filter((r) => r.hsScanAt && now - r.hsScanAt < HS_REREAD), last = done.sort((a, b) => b.hsScanAt - a.hsScanAt)[0];
-    const next = Math.max(0, Math.round(((pt.hsAutoTry || 0) + HS_GAP - now) / 6e4));
+    const done = recs.filter((r) => r.hsScanAt && now - r.hsScanAt < hsReread()), last = done.sort((a, b) => b.hsScanAt - a.hsScanAt)[0];
+    const next = Math.max(0, Math.round(((pt.hsAutoTry || 0) + hsGap() - now) / 6e4));
     const bs = bstore();
     const upToDate = done.length >= recs.length;
     const row = (label, big, dot, sub) => `<div style="display:flex;align-items:center;gap:6px;padding:3px 4px;border-bottom:1px solid #e2d6a8"><span style="width:8px;height:8px;border-radius:50%;background:${dot};flex:none"></span><div style="min-width:0;flex:1"><div style="display:flex;justify-content:space-between;gap:6px"><b>${label}</b><span>${big}</span></div><div style="font-size:10px;color:${COLOR.dim};line-height:12px">${sub}</div></div></div>`;
@@ -7245,8 +7275,8 @@ ${line}
     const nav1 = { title: "Navigation", html: navButtons() };
     const status = { title: "Status", html: autoStatus() };
     if (k === "map") return [{ title: "World map", html: mapSel != null ? mapIsland(mapSel, w, mapOwn(), db()) : mapLegend(w, mapOwn(), db()) }, nav1];
-    if (k === "graphs") return [nav1, { title: "Graph settings", html: graphCtl || '<div style="color:#8a7a5a">Nothing to set here.</div>' }, status];
-    return [nav1, status];
+    if (k === "graphs") return [nav1, { title: "Graph settings", html: graphCtl || '<div style="color:#8a7a5a">Nothing to set here.</div>' }, ...opt("icShowStatus", true) === false ? [] : [status]];
+    return opt("icShowStatus", true) === false ? [nav1] : [nav1, status];
   }
   var boxInner = (b) => `${STYLE}<div class="tntPt" style="font-size:11px;text-align:left;white-space:normal">${b.html}</div>`;
   var sideHtml = () => sideWanted() ? sideBoxes().map((b, n2) => `<div class="dynamic" id="${n2 ? "tntSide" + n2 : "tntMapSide"}" data-kind="${sideKind()}"><h3 class="header">${b.title}</h3><div class="content">${boxInner(b)}</div><div class="footer"></div></div>`).join("") : "";
@@ -7678,8 +7708,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           ownCityIds: ownIds,
           mineRows: island && island.mine ? (island.mine.players || []).map((p) => ({ name: p.name, own: !!p.own })).slice(0, 12) : null,
           selfRecords: recs.filter((r) => r.self).map((r) => r.name),
-          followed: recs.map((r) => r.name),
-          tntTopName: (document.querySelector("#js_GlobalMenu_avatarName, .avatarName, #GF_toolbar .avatar, #js_GlobalMenu_playerName") || {}).textContent || null
+          followed: recs.map((r) => r.name)
         };
       });
       tnt.debug?.probe?.("me: own player", () => {
@@ -7718,7 +7747,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         });
         observer3.observe(document.body, { childList: true, subtree: true });
       }
-      tnt.playerTracker = { track, untrack, isTracked, panelHtml, optionsHtml, openDialog };
+      tnt.playerTracker = { track, untrack, isTracked, panelHtml, optionsHtml, optionChoices, openDialog };
     },
     destroy() {
       document.removeEventListener("click", onClick, true);
@@ -9079,8 +9108,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const list = ((tnt.settings.get("hiddenColumns") || {})[tableId] || []).slice();
       if (type === "resources" && this.configMode.resources) {
         const real = this.realDisplaySettings();
-        Object.entries(HIDE_OPTION).forEach(([qk, opt]) => {
-          if (!tnt.settings.get(opt, true) || qk.startsWith("resources:") && !real.showResources) list.push(qk);
+        Object.entries(HIDE_OPTION).forEach(([qk, opt2]) => {
+          if (!tnt.settings.get(opt2, true) || qk.startsWith("resources:") && !real.showResources) list.push(qk);
         });
       }
       return list;

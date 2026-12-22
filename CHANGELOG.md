@@ -25,6 +25,9 @@ Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the
 ### Fixed: Town lists in tooltips follow the chosen town order (dev.203)
 - Towns with the same level (Palace, building and other tooltips) are listed in the game's town order instead of the stored order.
 
+### Added: More Intelligence Center options (dev.211)
+- Highscore pace and re-read age, battle reports per run, follow players on my islands, which dashboard frames show, the Status box, and the graph defaults (statistic, period, number of lines).
+
 ### Added: Intelligence Center options (dev.202)
 - New area with three switches (read highscores, read battle reports, online player data), a status box (followed players, last reads, stored battles) and buttons to open the Intelligence Center and reset its layout.
 

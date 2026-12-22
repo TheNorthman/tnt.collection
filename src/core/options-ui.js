@@ -219,12 +219,31 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             ['tntWorldDimUninhabited', tnt.settings.get('worldDimUninhabited', true) !== false, 'Dim uninhabited islands', 'Show islands without any towns at half brightness on the world map']
         ])), '');
 
+        // Intelligence Center: switches, a few numbers, what the dashboard shows and the graph defaults (read by the playerTracker module)
+        const icCh = tnt.playerTracker?.optionChoices?.() || { metrics: [], ranges: [], secs: [] };
+        const selRow = (id, label, info, choices, cur) => `<tr><td style="width:40px;"></td><td class="tntOpt">${label}${help(info)} <select id="${id}" class="tntSelect">${choices.map(([v, t]) => `<option value="${v}"${String(v) === String(cur) ? ' selected="selected"' : ''}>${t}</option>`).join('')}</select></td></tr>`;
+        const pick = (key, d, list) => { const v = tnt.settings.get(key, d); return list.some(c => String(c[0]) === String(v)) ? v : d; };
+        const HS_GAPS = [[1, '1 minute'], [3, '3 minutes'], [5, '5 minutes'], [10, '10 minutes'], [30, '30 minutes']];
+        const HS_REREADS = [[3, '3 hours'], [6, '6 hours'], [12, '12 hours'], [24, '24 hours']];
+        const BT_MAXES = [[6, '6'], [12, '12'], [24, '24'], [48, '48']];
+        const LINES = [[10, '10'], [20, '20'], [40, '40'], [60, '60']];
         const tabIC = cols(
             section('Background reading (the game\'s own pages, a few requests, never shown)', rows([
-                ['tntIcAutoHighscore', tnt.settings.get('icAutoHighscore', true) !== false, 'Read highscores', 'Look up each followed player in the highscore lists, one player every 3 minutes. This feeds the graphs'],
+                ['tntIcAutoHighscore', tnt.settings.get('icAutoHighscore', true) !== false, 'Read highscores', 'Look up each followed player in the highscore lists. This feeds the graphs'],
                 ['tntIcAutoBattles', tnt.settings.get('icAutoBattles', true) !== false, 'Read battle reports', 'Store new combat reports after the General shows an alert (the game deletes reports after about 14 days)'],
                 ['tntIcOnlineData', tnt.settings.get('icOnlineData', true) !== false, 'Online player data', 'Fetch town lists and score history of followed players from a public data service (only the player names are sent). Off keeps everything local']
-            ])), tnt.playerTracker?.optionsHtml?.() || '');
+            ]) + selRow('tntIcHsGapMin', 'One player every', 'Time between two highscore players (13 lookups, 3 seconds apart, per player)', HS_GAPS, pick('icHsGapMin', 3, HS_GAPS))
+              + selRow('tntIcHsRereadH', 'Read a player again after', 'How old a highscore reading must be before the player is read again. A graph line needs several readings', HS_REREADS, pick('icHsRereadH', 6, HS_REREADS))
+              + selRow('tntIcBattleMax', 'Battle reports per run', 'Most reports read in one automatic run (15 seconds apart)', BT_MAXES, pick('icBattleMax', 12, BT_MAXES))) +
+            section('Players', rows([
+                ['tntIcAutoFollow', tnt.settings.get('icAutoFollow', true) !== false, 'Follow players on my islands', 'Follow every other player on an island where you have a town. Off: only players you pick yourself']
+            ])) +
+            section('Graph defaults', selRow('tntIcGraphMetric', 'Statistic', 'The statistic the graph opens with', icCh.metrics, pick('icGraphMetric', 'donations', icCh.metrics))
+              + selRow('tntIcGraphDays', 'Period', 'The period the graph opens with (a choice made in the graph is kept as before)', icCh.ranges, pick('icGraphDays', 30, icCh.ranges))
+              + selRow('tntIcGraphLines', 'Lines in the dashboard graph', 'Most players drawn in the graph (the biggest changes first)', LINES, pick('icGraphLines', 60, LINES))),
+            (tnt.playerTracker?.optionsHtml?.() || '') +
+            section('Dashboard frames', rows(icCh.secs.map(([k, l]) => ['tntIcShow_' + k, tnt.settings.get('icShow_' + k, true) !== false, l, 'Show the ' + l.toLowerCase() + ' frame on the dashboard. Order and folding stay as dragged'])) +
+              rows([['tntIcShowStatus', tnt.settings.get('icShowStatus', true) !== false, 'Status box', 'The Status box under Navigation (last highscore and battle reads)']])));
         // [label, pane, icon]: the navigation is a game side box (the changeHTML trick, see playerTracker): the mainbox holds the content of the chosen area
         const I = (d) => `<svg viewBox="0 0 16 16" width="16" height="16" style="vertical-align:-3px;margin-right:7px" fill="none" stroke="#542C0F" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
         // The pictures are the game's own header button strips (btn_world.jpg, btn_island.jpg, btn_city.png: three states under each other, normal / hover / pressed,
@@ -359,6 +378,8 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntIcAutoHighscore': 'icAutoHighscore',
             'tntIcAutoBattles': 'icAutoBattles',
             'tntIcOnlineData': 'icOnlineData',
+            'tntIcAutoFollow': 'icAutoFollow',
+            'tntIcShowStatus': 'icShowStatus',
             'tntShippingDryRun': 'shippingDryRun',
             'tntShippingShiftDrop': 'shippingShiftDrop'
         };
@@ -367,6 +388,13 @@ tnt.events.attachOptionsEventHandlers = function () {
         $("#tntOptionsClose").on("click", () => {
             Object.entries(settingHandlers).forEach(([elementId, settingKey]) => {
                 tnt.settings.set(settingKey, $(`#${elementId}`).is(':checked'));
+            });
+
+            // Intelligence Center: the dashboard frames and the drop-downs
+            $('[id^="tntIcShow_"]').each(function () { tnt.settings.set('icShow_' + this.id.slice('tntIcShow_'.length), $(this).is(':checked')); });
+            [['tntIcHsGapMin', 'icHsGapMin', 1], ['tntIcHsRereadH', 'icHsRereadH', 1], ['tntIcBattleMax', 'icBattleMax', 1], ['tntIcGraphDays', 'icGraphDays', 1], ['tntIcGraphLines', 'icGraphLines', 1], ['tntIcGraphMetric', 'icGraphMetric', 0]].forEach(([id, k, num]) => {
+                const v = $(`#${id}`).val();
+                if (v != null && v !== '') tnt.settings.set(k, num ? Number(v) : v);
             });
 
             // Specialty column: which building position it shows

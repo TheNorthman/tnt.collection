@@ -21,6 +21,7 @@ const key = (name) => String(name || '').trim().toLowerCase();
 // snapshots made before dev.61 could pair a new category with the old table: dropped once
 const HS_VERSION = 2;
 function hsReset() { const root = (tnt.data.storage.playerTracker ||= { players: {} }); if (root.hsVersion === HS_VERSION) return; Object.values(root.players || {}).forEach(r => { delete r.highscore; delete r.hsLabels; }); root.hsVersion = HS_VERSION; save(); }
+const opt = (k, d) => { const v = tnt.settings.get(k, d); return v == null ? d : v; };
 const db = () => (tnt.data.storage.playerTracker ||= { players: {} }).players ||= {};
 const save = () => tnt.core.storage.save();
 const fmt = (n) => (n == null ? '?' : Number(n).toLocaleString('en-US'));
@@ -49,7 +50,7 @@ function observeNow() {
         }
     } catch (e) { /* ignore */ }
     // every other player on an island where the viewer has a town is followed automatically (stopping a player puts the name on the ignore list)
-    if (ownIslandIds().has(island.id)) {
+    if (opt('icAutoFollow', true) !== false && ownIslandIds().has(island.id)) {
         const ignored = (tnt.data.storage.playerTracker.ignored ||= {});
         for (const name of islandPlayers(island, Object.keys(tnt.data.storage.city || {}))) {
             if (!db()[key(name)] && !ignored[key(name)]) db()[key(name)] = Object.assign(newRecord(name), { auto: true });
@@ -314,7 +315,7 @@ function orderedPlayers(recs) {
     return recs.slice().sort((a, b) => (val(b) - val(a)) || byName(a, b));
 }
 // the sort chips are the highscore categories we hold data for; the chosen one also drives the small graphs
-const sortKey = () => { const k = (tnt.data.storage.playerTracker || {}).sortMode; return METRICS.some(m => m[0] === k) ? k : 'donations'; };
+const sortKey = () => { const k = (tnt.data.storage.playerTracker || {}).sortMode; if (METRICS.some(m => m[0] === k)) return k; const d = opt('icGraphMetric', 'donations'); return METRICS.some(m => m[0] === d) ? d : 'donations'; };
 const sortBar = () => {
     const cur = sortKey(), recs = Object.values(db());
     const has = (k) => k === 'donations' || recs.some(r => seriesOf(r, k).length > 0);
@@ -403,7 +404,7 @@ async function ensureMetric(k) {
 }
 // graph time range in days (0 = everything we have); the dashboard graph always shows 30 days
 const RANGES = [[7, '7 days'], [14, '14 days'], [30, '30 days'], [90, '90 days'], [0, 'All']];
-const graphDays = () => { const d = (tnt.data.storage.playerTracker || {}).graphRange; return RANGES.some(r => r[0] === d) ? d : 30; };
+const graphDays = () => { const d = (tnt.data.storage.playerTracker || {}).graphRange; if (RANGES.some(r => r[0] === d)) return d; const dd = Number(opt('icGraphDays', 30)); return RANGES.some(r => r[0] === dd) ? dd : 30; };
 const fmtShort = (v) => { const a = Math.abs(v); return a >= 1e9 ? (v / 1e9).toFixed(1) + 'G' : a >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : a >= 1e3 ? (v / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'k' : String(Math.round(v)); };
 function donationGraph(recs, full = false) {
     if (full) graphCtl = '';
@@ -415,7 +416,7 @@ function donationGraph(recs, full = false) {
     const all = recs.filter(r => !r.self).map(r => {
         const pts = seriesOf(r, mk).map(([t, p]) => ({ t, p })).filter(x => x.t >= from);
         return pts.length >= 2 ? { name: r.name, pts, gain: pts[pts.length - 1].p - pts[0].p, pct: pts[0].p > 0 ? (pts[pts.length - 1].p - pts[0].p) / pts[0].p * 100 : 0 } : null;
-    }).filter(Boolean).sort((a, b) => a.gain - b.gain).slice(0, 60);   // the dashboard draws the same lines as the graph page
+    }).filter(Boolean).sort((a, b) => a.gain - b.gain).slice(0, Math.max(5, Number(opt('icGraphLines', 60)) || 60));   // the dashboard draws the same lines as the graph page
     const chip = (attr, k, label, on) => `<span class="tntToggle${on ? ' on' : ''}" ${attr}="${k}">${label}</span>`;
     const ctlHead = (t) => `<div style="margin:7px 0 2px;padding-top:4px;border-top:1px solid ${COLOR.dim};font-size:10.5px;font-weight:bold;letter-spacing:.4px;text-transform:uppercase;color:#542C0F">${t}</div>`;
     const metricBar = `${full ? ctlHead('Statistic').replace('margin:7px 0 2px;padding-top:4px;border-top:1px solid ' + COLOR.dim + ';', 'margin:0 0 2px;') : ''}<div style="margin:2px 0">${METRICS.map(([k, l]) => chip('data-graph-metric', k, l, mk === k)).join('')}</div>`;
@@ -646,8 +647,9 @@ async function ikaAuto() {
 // Every 6 hours (or when the list is long, as fast as the gap allows) every followed player is searched in each highscore category, in the background (the game's own request, never shown).
 const HS_TYPES = ['score', 'building_score_main', 'building_score_secondary', 'research_score_main', 'research_score_secondary', 'army_score_main', 'trader_score_secondary', 'offense', 'defense', 'trade', 'resources', 'donations', 'pillaging'];
 let hsAutoBusy = false, hsAutoTimer = null;
-const HS_REREAD = 6 * 3600 * 1000;   // a player is read again after this long: a graph line needs several readings
-const HS_GAP = 3 * 60 * 1000;   // one player (13 searches, 3 s apart) every 3 minutes
+// one player (13 searches, 3 s apart) every N minutes (default 3); a player is read again after N hours (default 6): a graph line needs several readings
+const hsGap = () => Math.max(1, Number(opt('icHsGapMin', 3)) || 3) * 60 * 1000;      // Options > Intelligence Center
+const hsReread = () => Math.max(1, Number(opt('icHsRereadH', 6)) || 6) * 3600 * 1000;   // one player (13 searches, 3 s apart) every 3 minutes
 const hsLog = (pt, text) => { (pt.hsAutoLog ||= []).push(`${new Date().toTimeString().slice(0, 8)} ${text}`); if (pt.hsAutoLog.length > 30) pt.hsAutoLog.splice(0, pt.hsAutoLog.length - 30); };
 // The scan is resumable: every category read is stamped on the player (hsCat), so a page reload in the middle (the game reloads the whole page on
 // many clicks) only costs the lists not yet read. A run that never ended (pt.hsRun older than 15 s) is picked up again at once.
@@ -657,11 +659,11 @@ async function hsAuto() {
     const now = Date.now();
     const stale = !!(pt.hsRun && now - pt.hsRun.at > 15000);   // a run stamps itself every few seconds; this page is not running one (hsAutoBusy), so an older stamp is a dead run
     if (pt.hsRun && !stale) { clearTimeout(hsAutoTimer); hsAutoTimer = setTimeout(() => { hsAuto().catch(() => { /* ignore */ }); }, 20000); return; }
-    const dueOf = (r) => HS_TYPES.filter(t => now - ((r.hsCat || {})[t] ?? r.hsScanAt ?? 0) >= HS_REREAD);
+    const dueOf = (r) => HS_TYPES.filter(t => now - ((r.hsCat || {})[t] ?? r.hsScanAt ?? 0) >= hsReread());
     let rec = stale ? db()[key(pt.hsRun.name)] : null;
     if (rec && !dueOf(rec).length) rec = null;
     if (!rec) rec = Object.values(db()).find(r => dueOf(r).length && (!r.hsTryAt || now - r.hsTryAt >= 3600 * 1000));
-    if (!rec || (!stale && now - (pt.hsAutoTry || 0) < HS_GAP - 5000)) return;
+    if (!rec || (!stale && now - (pt.hsAutoTry || 0) < hsGap() - 5000)) return;
     hsAutoBusy = true; pt.hsAutoTry = now; pt.hsAutoErr = null; pt.hsRun = { name: rec.name, at: now };
     let ok = 0, bad = 0, retryNow = false;
     try {
@@ -682,7 +684,7 @@ async function hsAuto() {
     pt.hsRun = null; save();
     hsAutoBusy = false; try { rerender(); } catch (e) { /* ignore */ }
     // the next player in 3 minutes; after a first failure the same player again in one minute
-    clearTimeout(hsAutoTimer); hsAutoTimer = setTimeout(() => { if (retryNow) pt.hsAutoTry = 0; hsAuto().catch(() => { /* ignore */ }); }, retryNow ? 60000 : HS_GAP);
+    clearTimeout(hsAutoTimer); hsAutoTimer = setTimeout(() => { if (retryNow) pt.hsAutoTry = 0; hsAuto().catch(() => { /* ignore */ }); }, retryNow ? 60000 : hsGap());
 }
 // the refresh icon: read every highscore category of one player now (all 13, 3 s apart), whatever their age
 async function hsScanNow(name) {
@@ -903,7 +905,7 @@ function battleDetail(k) {
 // Automatic battle reading: when the General (military advisor) turns to alert (a new report, an attack) or once a day, the Combat reports list is read
 // in the background and every stored report without detail is opened, one every 15 s, at most 12 per run. Nothing is shown in the game.
 let battleBusy = false, lastMilitary = null;
-const BT_GAP = 15000, BT_MAX = 12, BT_MIN_RUN = 5 * 60000, BT_DAY = 24 * 3600000;
+const BT_GAP = 15000, BT_MIN_RUN = 5 * 60000, BT_DAY = 24 * 3600000;
 async function battleAuto(why) {
     const st = bstore();
     if (battleBusy || tnt.settings.get('icAutoBattles', true) === false || Date.now() - (st.autoAt || 0) < BT_MIN_RUN) return;
@@ -913,7 +915,7 @@ async function battleAuto(why) {
     const log = (m) => { (st.autoLog ||= []).push(`${new Date().toTimeString().slice(0, 8)} ${m}`); if (st.autoLog.length > 12) st.autoLog.shift(); };
     try {
         const ok = await api.list();
-        const todo = sortedBattles(st).filter(b => b.id && !b.detailSeen).slice(0, BT_MAX);
+        const todo = sortedBattles(st).filter(b => b.id && !b.detailSeen).slice(0, Math.max(1, Number(opt('icBattleMax', 12)) || 12));
         log(`${why}: list ${ok ? 'read' : 'FAILED'}, ${todo.length} report${todo.length === 1 ? '' : 's'} to read`);
         let n = 0;
         for (const b of todo) { await new Promise(r => setTimeout(r, BT_GAP)); if (await api.report(b.id)) n++; }
@@ -964,6 +966,7 @@ export function panelHtml() {
     return `${STYLE}${dashboard(recs)}`;
 }
 export function setNav(n) { nav = n; }
+export const optionChoices = () => ({ metrics: METRICS.map(m => [m[0], m[1]]), ranges: RANGES, secs: [['islands', 'Islands'], ['bad', 'Weak donors'], ['battles', 'Latest battles'], ['spies', 'Spies'], ['graph', 'Graph'], ['players', 'Players']] });
 export function optionsHtml() {
     const pt = tnt.data.storage.playerTracker || {}, recs = Object.values(pt.players || {});
     const ago = (t) => { if (!t) return 'never'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 90 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
@@ -994,6 +997,7 @@ const SEC_KEYS = ['islands', 'bad', 'battles', 'spies', 'graph', 'players'];
 function orderSecs(list) {
     const order = (tnt.data.storage.playerTracker || {}).secOrder || SEC_KEYS;
     const keyOf = (h) => ((/data-sec="([^"]+)"/.exec(h) || [])[1]);
+    list = list.filter(h => !h || opt('icShow_' + keyOf(h), true) !== false);
     const rank = (h) => { const i = order.indexOf(keyOf(h)); return i < 0 ? 99 : i; };
     return `<div id="tntSecs">${list.filter(Boolean).map((h, n) => ({ h, n })).sort((a, b) => (rank(a.h) - rank(b.h)) || (a.n - b.n)).map(x => x.h).join('')}</div>`;
 }
@@ -1019,8 +1023,8 @@ function navButtons() {
 // what the automatic readers are doing, so "nothing happens" can be seen at a glance
 function autoStatus() {
     const pt = tnt.data.storage.playerTracker || {}, recs = Object.values(db()), now = Date.now();
-    const done = recs.filter(r => r.hsScanAt && now - r.hsScanAt < HS_REREAD), last = done.sort((a, b) => b.hsScanAt - a.hsScanAt)[0];
-    const next = Math.max(0, Math.round(((pt.hsAutoTry || 0) + HS_GAP - now) / 60000));
+    const done = recs.filter(r => r.hsScanAt && now - r.hsScanAt < hsReread()), last = done.sort((a, b) => b.hsScanAt - a.hsScanAt)[0];
+    const next = Math.max(0, Math.round(((pt.hsAutoTry || 0) + hsGap() - now) / 60000));
     const bs = bstore();
     const upToDate = done.length >= recs.length;
     const row = (label, big, dot, sub) => `<div style="display:flex;align-items:center;gap:6px;padding:3px 4px;border-bottom:1px solid #e2d6a8"><span style="width:8px;height:8px;border-radius:50%;background:${dot};flex:none"></span><div style="min-width:0;flex:1"><div style="display:flex;justify-content:space-between;gap:6px"><b>${label}</b><span>${big}</span></div><div style="font-size:10px;color:${COLOR.dim};line-height:12px">${sub}</div></div></div>`;
@@ -1035,8 +1039,8 @@ function sideBoxes() {
     const nav1 = { title: 'Navigation', html: navButtons() };
     const status = { title: 'Status', html: autoStatus() };
     if (k === 'map') return [{ title: 'World map', html: mapSel != null ? mapIsland(mapSel, w, mapOwn(), db()) : mapLegend(w, mapOwn(), db()) }, nav1];
-    if (k === 'graphs') return [nav1, { title: 'Graph settings', html: graphCtl || '<div style="color:#8a7a5a">Nothing to set here.</div>' }, status];
-    return [nav1, status];
+    if (k === 'graphs') return [nav1, { title: 'Graph settings', html: graphCtl || '<div style="color:#8a7a5a">Nothing to set here.</div>' }, ...(opt('icShowStatus', true) === false ? [] : [status])];
+    return opt('icShowStatus', true) === false ? [nav1] : [nav1, status];
 }
 const boxInner = (b) => `${STYLE}<div class="tntPt" style="font-size:11px;text-align:left;white-space:normal">${b.html}</div>`;
 const sideHtml = () => (sideWanted() ? sideBoxes().map((b, n) => `<div class="dynamic" id="${n ? 'tntSide' + n : 'tntMapSide'}" data-kind="${sideKind()}"><h3 class="header">${b.title}</h3><div class="content">${boxInner(b)}</div><div class="footer"></div></div>`).join('') : '');
@@ -1299,8 +1303,7 @@ export const playerTrackerModule = {
                 island: island ? { id: island.id, name: island.name, cities: (island.cities || []).map(c => ({ id: c.id, name: c.name, owner: c.ownerName, own: ownIds.includes(String(c.id)) })) } : null,
                 ownCityIds: ownIds,
                 mineRows: island && island.mine ? (island.mine.players || []).map(p => ({ name: p.name, own: !!p.own })).slice(0, 12) : null,
-                selfRecords: recs.filter(r => r.self).map(r => r.name), followed: recs.map(r => r.name),
-                tntTopName: (document.querySelector('#js_GlobalMenu_avatarName, .avatarName, #GF_toolbar .avatar, #js_GlobalMenu_playerName') || {}).textContent || null
+                selfRecords: recs.filter(r => r.self).map(r => r.name), followed: recs.map(r => r.name)
             };
         });
         tnt.debug?.probe?.('me: own player', () => { const me = Object.values(db()).find(r => r.self); return me ? { name: me.name, towns: Object.keys(me.towns || {}).length, ikaPoints: me.ikaMap ? (me.ikaMap.donate || []).length : null } : null; });
@@ -1311,7 +1314,7 @@ export const playerTrackerModule = {
             observer = new MutationObserver(() => { if (timer) return; timer = setTimeout(() => { timer = null; try { decorateStars(); } catch (e) { /* ignore */ } try { scanHighscoreDom(); } catch (e) { /* ignore */ } }, 100); });
             observer.observe(document.body, { childList: true, subtree: true });
         }
-        tnt.playerTracker = { track, untrack, isTracked, panelHtml, optionsHtml, openDialog };
+        tnt.playerTracker = { track, untrack, isTracked, panelHtml, optionsHtml, optionChoices, openDialog };
     },
     destroy() { document.removeEventListener('click', onClick, true); if (observer) observer.disconnect(); observer = null; delete tnt.playerTracker; }
 };
