@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.146
+// @version      3.3.0-dev.147
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -10746,7 +10746,9 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const slider = mine.maxWorkers;
       const base = Math.round(slider / 1.5);
       const near = (c, v) => c > 0 && Math.abs(c - v) <= 1;
-      return !Number.isFinite(slider) ? playersMax : counts.some((c) => near(c, base)) ? base : counts.some((c) => near(c, Math.round(slider * 1.5))) ? slider : Math.max(slider, playersMax);
+      const own = Number.isFinite(mine.workers) && Number.isFinite(mine.citizens) ? mine.workers + mine.citizens : null;
+      const capped = own !== null && slider < own - 2;
+      return !Number.isFinite(slider) ? playersMax : capped ? slider : counts.some((c) => near(c, base)) ? base : slider;
     },
     // Tooltip of a mine cell: the island's mine of this city (levels and upgrade end are island data seen in island view).
     // Returns { html } or null.

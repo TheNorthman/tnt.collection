@@ -213,10 +213,15 @@ tnt.tooltip = {
         const near = (c, v) => c > 0 && Math.abs(c - v) <= 1;
         // 1) slider is 1.5 x capacity and players work the capacity; 2) a player runs 1.5 x the slider (overloading the capacity = slider);
         // 3) otherwise the larger of the slider and the players' maximum
+        // Ronny 2026-12-22 (test account, saw mill 16: slider 313 = 313 workers + 17 free, Piraten shows 324): other players may overload
+        // after research, so their counts prove nothing. When the slider is below workers + free citizens it is cut by the mine itself
+        // and is the capacity; when it equals workers + free citizens it is only cut by the people (a lower bound).
+        const own = Number.isFinite(mine.workers) && Number.isFinite(mine.citizens) ? mine.workers + mine.citizens : null;
+        const capped = own !== null && slider < own - 2;
         return !Number.isFinite(slider) ? playersMax
+            : capped ? slider
             : counts.some(c => near(c, base)) ? base
-            : counts.some(c => near(c, Math.round(slider * 1.5))) ? slider
-            : Math.max(slider, playersMax);
+            : slider;
     },
 
     // Tooltip of a mine cell: the island's mine of this city (levels and upgrade end are island data seen in island view).
