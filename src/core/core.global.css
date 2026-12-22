@@ -1084,3 +1084,4 @@ body[data-tnt] .tnt_right_buttons .tnt_spy_btn:before {
 #tntOptNav.tntOptNavBar .tntOptNavItem { width: auto; margin: 0; }
 #tntOptNav .tntOptPic { display: inline-block; width: 28px; height: 28px; vertical-align: middle; margin: -4px 8px -4px -4px; overflow: hidden; position: relative; }
 #tntOptNav .tntOptNavItem { padding-top: 4px; padding-bottom: 4px; }
+#tntOptNav .tntOptNavItem .tntOptPic { min-width: 28px; }

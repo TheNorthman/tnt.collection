@@ -229,16 +229,17 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                 const el = [...document.querySelectorAll('#header *, #cityNav *, #js_viewCityMenu *, body *')].find(e => !e.closest('#tntOptNav, #TNTCollection, #TNTPlayers') && e.children.length === 0 && e.textContent.trim() === label);
                 if (__TNT_DEBUG__ && tnt.debug && !el) tnt.debug.report(`options: game button "${label}"`, 'label not found');
                 if (__TNT_DEBUG__ && tnt.debug && el) { let c = el; for (let k = 0; k < 3 && c.parentElement; k++) c = c.parentElement; tnt.debug.report(`options: game button "${label}"`, c.outerHTML.slice(0, 1500)); }
-                const draw = (w, h, css) => `<span class="tntOptPic"><span style="display:block;width:${w}px;height:${h}px;${css}background-repeat:no-repeat;transform:scale(${(28 / Math.max(w, h)).toFixed(3)});transform-origin:0 0;"></span></span>`;
+                const draw = (w, h, css, target = 28) => { const k = target / Math.max(w, h); return `<span class="tntOptPic" style="width:${Math.round(w * k)}px;height:${Math.round(h * k)}px;"><span style="display:block;width:${w}px;height:${h}px;${css}background-repeat:no-repeat;transform:scale(${k.toFixed(3)});transform-origin:0 0;"></span></span>`; };
+                // the game's header button (div.city_nav_button) carries its picture as its own background: copy that
+                const btn = el && el.closest('.city_nav_button');
+                if (btn) {
+                    const cs = getComputedStyle(btn), w = parseFloat(cs.width), h = parseFloat(cs.height);
+                    if (__TNT_DEBUG__ && tnt.debug) tnt.debug.report(`options: game button style "${label}"`, { w, h, bg: cs.backgroundImage.slice(0, 160), pos: cs.backgroundPosition, size: cs.backgroundSize });
+                    if (/url\(/.test(cs.backgroundImage) && w > 0 && h > 0) return draw(w, h, `background-image:${cs.backgroundImage};background-position:${cs.backgroundPosition};background-size:${cs.backgroundSize};`, 36);
+                }
                 for (let up = el, n = 0; up && n < 5; up = up.parentElement, n++) {
                     for (const c of [up, ...up.querySelectorAll('*')]) {
                         if (c.tagName === 'IMG' && c.currentSrc) { const w = c.naturalWidth || c.width, h = c.naturalHeight || c.height; if (w >= 20 && h >= 20) return draw(w, h, `background-image:url(${c.currentSrc});background-size:100% 100%;`); }
-                        for (const ps of [null, '::before', '::after']) {
-                            const cs = getComputedStyle(c, ps);
-                            const w = parseFloat(cs.width), h = parseFloat(cs.height);
-                            if (/url\(/.test(cs.backgroundImage) && w >= 20 && w <= 100 && h >= 20 && h <= 100)
-                                return draw(w, h, `background-image:${cs.backgroundImage};background-position:${cs.backgroundPosition};background-size:${cs.backgroundSize};`);
-                        }
                     }
                 }
             } catch (e) { /* the line drawing below is used */ }

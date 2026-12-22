@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.192
+// @version      3.3.0-dev.193
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -996,18 +996,21 @@
           for (let k = 0; k < 3 && c.parentElement; k++) c = c.parentElement;
           tnt.debug.report(`options: game button "${label}"`, c.outerHTML.slice(0, 1500));
         }
-        const draw = (w, h, css2) => `<span class="tntOptPic"><span style="display:block;width:${w}px;height:${h}px;${css2}background-repeat:no-repeat;transform:scale(${(28 / Math.max(w, h)).toFixed(3)});transform-origin:0 0;"></span></span>`;
+        const draw = (w, h, css2, target = 28) => {
+          const k = target / Math.max(w, h);
+          return `<span class="tntOptPic" style="width:${Math.round(w * k)}px;height:${Math.round(h * k)}px;"><span style="display:block;width:${w}px;height:${h}px;${css2}background-repeat:no-repeat;transform:scale(${k.toFixed(3)});transform-origin:0 0;"></span></span>`;
+        };
+        const btn = el && el.closest(".city_nav_button");
+        if (btn) {
+          const cs = getComputedStyle(btn), w = parseFloat(cs.width), h = parseFloat(cs.height);
+          if (tnt.debug) tnt.debug.report(`options: game button style "${label}"`, { w, h, bg: cs.backgroundImage.slice(0, 160), pos: cs.backgroundPosition, size: cs.backgroundSize });
+          if (/url\(/.test(cs.backgroundImage) && w > 0 && h > 0) return draw(w, h, `background-image:${cs.backgroundImage};background-position:${cs.backgroundPosition};background-size:${cs.backgroundSize};`, 36);
+        }
         for (let up = el, n2 = 0; up && n2 < 5; up = up.parentElement, n2++) {
           for (const c of [up, ...up.querySelectorAll("*")]) {
             if (c.tagName === "IMG" && c.currentSrc) {
               const w = c.naturalWidth || c.width, h = c.naturalHeight || c.height;
               if (w >= 20 && h >= 20) return draw(w, h, `background-image:url(${c.currentSrc});background-size:100% 100%;`);
-            }
-            for (const ps of [null, "::before", "::after"]) {
-              const cs = getComputedStyle(c, ps);
-              const w = parseFloat(cs.width), h = parseFloat(cs.height);
-              if (/url\(/.test(cs.backgroundImage) && w >= 20 && w <= 100 && h >= 20 && h <= 100)
-                return draw(w, h, `background-image:${cs.backgroundImage};background-position:${cs.backgroundPosition};background-size:${cs.backgroundSize};`);
             }
           }
         }
@@ -14051,6 +14054,7 @@ body[data-tnt] .tnt_right_buttons .tnt_spy_btn:before {
 #tntOptNav.tntOptNavBar .tntOptNavItem { width: auto; margin: 0; }
 #tntOptNav .tntOptPic { display: inline-block; width: 28px; height: 28px; vertical-align: middle; margin: -4px 8px -4px -4px; overflow: hidden; position: relative; }
 #tntOptNav .tntOptNavItem { padding-top: 4px; padding-bottom: 4px; }
+#tntOptNav .tntOptNavItem .tntOptPic { min-width: 28px; }
 /* TNT dev report bar (dev builds only) */
 body[data-tnt] .tnt_debug_bar {
     position: fixed !important;
