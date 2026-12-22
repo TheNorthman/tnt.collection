@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.141
+// @version      3.3.0-dev.142
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5932,9 +5932,9 @@ ${line}
     const note = { abs: "points gained per player", pct: "growth in % of each player's own score", shape: "each line scaled to its own highest value" }[graphMode];
     const byBig = all.slice().sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0) || b.gain - a.gain);
     const shown = full ? byBig : byBig.slice(0, 12);
-    const legend = `<div style="font-size:10.5px;margin-top:2px;display:flex;flex-wrap:wrap;gap:1px 10px">${shown.length < all.length ? `<span style="color:${COLOR.dim}">${all.length - shown.length} more not listed, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">see all</a></span>` : ""}${shown.map((l) => {
+    const legend = `<div style="font-size:10.5px;margin-top:4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:1px 14px">${shown.length < all.length ? `<div style="grid-column:1/-1;color:${COLOR.dim}">${all.length - shown.length} more not listed, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">see all</a></div>` : ""}${shown.map((l) => {
       const off = graphHidden.has(l.name);
-      return `<a class="tntPtGo" data-graph-hide="${esc2(l.name)}" title="Click to ${off ? "show" : "hide"} this line" style="white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;${off ? "opacity:.4;text-decoration:line-through" : ""}"><b style="color:${colorOf(l)}">${l.me ? "\u2509" : "\u25A0"}</b> ${l.me ? "<b>Me</b>" : esc2(l.name)} ${l.gain > 0 ? "+" : ""}${fmt2(l.gain)}${l.pct ? ` (${l.pct > 0 ? "+" : ""}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%)` : ""}</a>`;
+      return `<a class="tntPtGo" data-graph-hide="${esc2(l.name)}" title="Click to ${off ? "show" : "hide"} this line" style="display:flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;padding:1px 3px;border-bottom:1px dotted #e2d6a8;${off ? "opacity:.4;text-decoration:line-through" : ""}"><b style="color:${colorOf(l)};flex:none;width:12px;text-align:center">${l.me ? "\u2509" : "\u25A0"}</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;${l.me ? "font-weight:bold" : ""}">${l.me ? "Me" : esc2(l.name)}</span><span style="flex:none;width:76px;text-align:right;font-variant-numeric:tabular-nums">${l.gain > 0 ? "+" : ""}${fmt2(l.gain)}</span><span style="flex:none;width:46px;text-align:right;color:${COLOR.dim};font-variant-numeric:tabular-nums">${l.pct ? `${l.pct > 0 ? "+" : ""}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%` : ""}</span></a>`;
     }).join("")}</div>`;
     return wrap(`${svg}${legend}`, `<div style="margin:2px 0"><span style="font-size:10.5px">View:</span> ${modeBtn("abs", "Points")}${modeBtn("pct", "% growth")}${modeBtn("shape", "Shape only")} <span style="font-size:10.5px;color:${COLOR.dim}">${note}, biggest first${metricBusy === mk2 ? ", loading more ..." : ""}</span></div>${presets}`);
   }
@@ -6606,9 +6606,18 @@ ${line}
   var folded = (k) => !!((tnt.data.storage.playerTracker || {}).fold || {})[k];
   var foldBox = (k, title, hint, body) => `<div class="tntFold" data-sec="${k}" style="border:1px solid #d9c98f;margin:6px 0;background:#fffdf5"><div data-fold="${k}" draggable="true" title="Click to ${folded(k) ? "open" : "fold"}, drag to move this frame" style="cursor:pointer;padding:3px 6px;background:#F0E3B8;font-weight:bold;color:#542C0F;user-select:none">${folded(k) ? "\u25B8" : "\u25BE"} ${title}${hint ? ` <span style="font-weight:normal;color:${COLOR.dim}">${hint}</span>` : ""}</div>${folded(k) ? "" : `<div style="padding:2px 6px 6px">${body}</div>`}</div>`;
   function navButtons() {
-    const btn = (attrs, label) => `<a class="button" ${attrs} style="cursor:pointer;display:block;box-sizing:border-box;width:100%;margin:3px 0;text-align:center">${label}</a>`;
-    return `${nav.v !== "dash" ? btn('data-back-dash="1"', "\u25C0 Dashboard") : ""}
-      ${ikaOn() ? btn('data-go-map="1"', "World view") : ""}${btn('data-go-graphs="1"', "Graphs")}${btn('data-go-battles="1"', `Battles (${Object.keys(bstore().battles).length})`)}${btn('data-go-messages="1"', `Diplomacy messages (${savedMsgs().length})`)}${btn('data-copy-all="1"', "Copy all as text")}`;
+    const I = (d) => `<svg viewBox="0 0 16 16" width="14" height="14" style="vertical-align:-2px;margin-right:6px" fill="none" stroke="#542C0F" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+    const ICON = {
+      back: I('<path d="M10 3 5 8l5 5"/>'),
+      world: I('<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2.5 2 2.5 10 0 12M8 2c-2.5 2-2.5 10 0 12"/>'),
+      graphs: I('<path d="M2 2v12h12"/><path d="M4 11l3-4 3 2 4-6"/>'),
+      battles: I('<path d="M3 3l10 10M13 3 3 13"/><path d="M2 5l3-3M14 5l-3-3"/>'),
+      mail: I('<rect x="2" y="3.5" width="12" height="9" rx="1"/><path d="m2.5 4.5 5.5 4.5 5.5-4.5"/>'),
+      copy: I('<rect x="5" y="2" width="9" height="11" rx="1"/><path d="M3 5v9h8"/>')
+    };
+    const btn = (attrs, label, icon2) => `<a class="button" ${attrs} style="cursor:pointer;display:block;box-sizing:border-box;width:100%;margin:3px 0;text-align:left;padding-left:12px">${ICON[icon2] || ""}${label}</a>`;
+    return `${nav.v !== "dash" ? btn('data-back-dash="1"', "Dashboard", "back") : ""}
+      ${ikaOn() ? btn('data-go-map="1"', "World view", "world") : ""}${btn('data-go-graphs="1"', "Graphs", "graphs")}${btn('data-go-battles="1"', `Battles (${Object.keys(bstore().battles).length})`, "battles")}${btn('data-go-messages="1"', `Diplomacy messages (${savedMsgs().length})`, "mail")}${btn('data-copy-all="1"', "Copy all as text", "copy")}`;
   }
   function autoStatus() {
     const pt = tnt.data.storage.playerTracker || {}, recs = Object.values(db()), now = Date.now();
