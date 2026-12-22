@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.155
+// @version      3.3.0-dev.156
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5999,7 +5999,7 @@ ${line}
       } else svg = chart;
     }
     const modeBtn = (k, label) => chip2("data-graph-mode", k, label, graphMode === k);
-    const presets = full ? `${ctlHead("Players shown")}<div style="margin:2px 0">${chip2("data-graph-sel", "all", "All", false)}${chip2("data-graph-sel", "top5", "Biggest 5", false)}${chip2("data-graph-sel", "small5", "Smallest 5", false)}${chip2("data-graph-sel", "me", "Only me", false)}${chip2("data-graph-sel", "none", "None", false)}</div>` : "";
+    const presets = full ? `${ctlHead("Players shown")}<div style="margin:2px 0">${chip2("data-graph-sel", "all", "All", false)}${chip2("data-graph-sel", "top5", "Biggest 5", false)}${chip2("data-graph-sel", "small5", "Smallest 5", false)}${chip2("data-graph-sel", "me", "Only me", false)}</div>` : "";
     const note = { abs: "points gained per player", pct: "growth in % of each player's own score", shape: "each line scaled to its own highest value" }[graphMode];
     const byBig = all.slice().sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0) || b.gain - a.gain);
     const shown = full ? byBig : byBig.slice(0, 12);

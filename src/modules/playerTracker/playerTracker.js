@@ -401,7 +401,7 @@ function donationGraph(recs, full = false) {
         } else svg = chart;
     }
     const modeBtn = (k, label) => chip('data-graph-mode', k, label, graphMode === k);
-    const presets = full ? `${ctlHead('Players shown')}<div style="margin:2px 0">${chip('data-graph-sel', 'all', 'All', false)}${chip('data-graph-sel', 'top5', 'Biggest 5', false)}${chip('data-graph-sel', 'small5', 'Smallest 5', false)}${chip('data-graph-sel', 'me', 'Only me', false)}${chip('data-graph-sel', 'none', 'None', false)}</div>` : '';
+    const presets = full ? `${ctlHead('Players shown')}<div style="margin:2px 0">${chip('data-graph-sel', 'all', 'All', false)}${chip('data-graph-sel', 'top5', 'Biggest 5', false)}${chip('data-graph-sel', 'small5', 'Smallest 5', false)}${chip('data-graph-sel', 'me', 'Only me', false)}</div>` : '';
     const note = { abs: 'points gained per player', pct: 'growth in % of each player\'s own score', shape: 'each line scaled to its own highest value' }[graphMode];
     const byBig = all.slice().sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0) || b.gain - a.gain);   // you first, then the biggest gain
     const shown = full ? byBig : byBig.slice(0, 12);   // the compact graph lists only you and the biggest in its legend, the page lists everybody
