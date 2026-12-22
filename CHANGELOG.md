@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Fixed: highscore reader and your own clicks (dev.168)
+- The game's request token changes with every request, also the ones you make yourself, so a background highscore search sent at the same moment as one of your clicks could come back empty. A miss is now tried once more at once with the fresh token.
+
 ### Changed: Intelligence Center header (dev.167)
 - The name in the header bar of the detail pages is bigger and centred in the bar, both ways.
 

@@ -234,19 +234,26 @@ async function fetchBattle(kind, id) {
 async function searchHighscore(name, type) {
     const cityId = tnt.ikariam.observer.snapshot().cityId;
     if (!cityId || typeof name !== 'string' || !/^[\w-]+$/.test(String(type))) return null;
-    const q = new URLSearchParams({ view: 'highscore', highscoreType: type, offset: '-1', searchUser: name, backgroundView: 'city', currentCityId: String(cityId), templateView: 'highscore', actionRequest: String(currentToken() ?? ''), ajax: '1' });
-    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
-    let text;
-    let status = 0;
-    try { const res = await fetch(`/?${q.toString()}`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); status = res.status; text = await res.text(); }
-    catch (e) { searchHighscore.last = { error: e && e.message }; return null; }
-    finally { clearTimeout(timer); }
-    keepToken(text);
-    // short term debugging: what the game answered (status, length, start of the text), kept for the report
-    searchHighscore.last = { status, length: text.length, head: text.slice(0, 160) };
-    let tuples; try { tuples = JSON.parse(text); } catch (e) { return null; }
-    const view = Array.isArray(tuples) && tuples.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && t[1][0] === 'highscore');
-    return view && typeof view[1][1] === 'string' ? parseHighscoreHtml(view[1][1]) : null;
+    // The game's request token changes with every request, also the ones the player makes meanwhile (own highscore searches, clicks): a search
+    // sent with a token that has just been replaced is answered with a bare updateGlobalData carrying the new token. So a miss is tried
+    // once more at once with the token that came back.
+    for (let attempt = 0; attempt < 2; attempt++) {
+        const q = new URLSearchParams({ view: 'highscore', highscoreType: type, offset: '-1', searchUser: name, backgroundView: 'city', currentCityId: String(cityId), templateView: 'highscore', actionRequest: String(currentToken() ?? ''), ajax: '1' });
+        const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+        let text;
+        let status = 0;
+        try { const res = await fetch(`/?${q.toString()}`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); status = res.status; text = await res.text(); }
+        catch (e) { searchHighscore.last = { error: e && e.message }; return null; }
+        finally { clearTimeout(timer); }
+        keepToken(text);
+        // short term debugging: what the game answered (status, length, start of the text), kept for the report
+        searchHighscore.last = { status, length: text.length, head: text.slice(0, 160), attempt };
+        let tuples; try { tuples = JSON.parse(text); } catch (e) { return null; }
+        const view = Array.isArray(tuples) && tuples.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && t[1][0] === 'highscore');
+        if (view && typeof view[1][1] === 'string') return parseHighscoreHtml(view[1][1]);
+        await new Promise(r => setTimeout(r, 400));
+    }
+    return null;
 }
 // Register a transport right after it was sent (ours or the game's own dialog): read the Trade Fleet again at once, so the incoming
 // goods show in the tooltips without the player opening the Merchant Fleet. The fleet is in the view as soon as the order is accepted

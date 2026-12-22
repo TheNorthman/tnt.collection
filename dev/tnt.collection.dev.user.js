@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.167
+// @version      3.3.0-dev.168
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3535,30 +3535,34 @@
   async function searchHighscore(name, type) {
     const cityId = tnt.ikariam.observer.snapshot().cityId;
     if (!cityId || typeof name !== "string" || !/^[\w-]+$/.test(String(type))) return null;
-    const q = new URLSearchParams({ view: "highscore", highscoreType: type, offset: "-1", searchUser: name, backgroundView: "city", currentCityId: String(cityId), templateView: "highscore", actionRequest: String(currentToken() ?? ""), ajax: "1" });
-    const ctl = new AbortController(), timer2 = setTimeout(() => ctl.abort(), 12e3);
-    let text2;
-    let status = 0;
-    try {
-      const res = await fetch(`/?${q.toString()}`, { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" }, signal: ctl.signal });
-      status = res.status;
-      text2 = await res.text();
-    } catch (e) {
-      searchHighscore.last = { error: e && e.message };
-      return null;
-    } finally {
-      clearTimeout(timer2);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const q = new URLSearchParams({ view: "highscore", highscoreType: type, offset: "-1", searchUser: name, backgroundView: "city", currentCityId: String(cityId), templateView: "highscore", actionRequest: String(currentToken() ?? ""), ajax: "1" });
+      const ctl = new AbortController(), timer2 = setTimeout(() => ctl.abort(), 12e3);
+      let text2;
+      let status = 0;
+      try {
+        const res = await fetch(`/?${q.toString()}`, { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" }, signal: ctl.signal });
+        status = res.status;
+        text2 = await res.text();
+      } catch (e) {
+        searchHighscore.last = { error: e && e.message };
+        return null;
+      } finally {
+        clearTimeout(timer2);
+      }
+      keepToken(text2);
+      searchHighscore.last = { status, length: text2.length, head: text2.slice(0, 160), attempt };
+      let tuples;
+      try {
+        tuples = JSON.parse(text2);
+      } catch (e) {
+        return null;
+      }
+      const view = Array.isArray(tuples) && tuples.find((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && t[1][0] === "highscore");
+      if (view && typeof view[1][1] === "string") return parseHighscoreHtml(view[1][1]);
+      await new Promise((r) => setTimeout(r, 400));
     }
-    keepToken(text2);
-    searchHighscore.last = { status, length: text2.length, head: text2.slice(0, 160) };
-    let tuples;
-    try {
-      tuples = JSON.parse(text2);
-    } catch (e) {
-      return null;
-    }
-    const view = Array.isArray(tuples) && tuples.find((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && t[1][0] === "highscore");
-    return view && typeof view[1][1] === "string" ? parseHighscoreHtml(view[1][1]) : null;
+    return null;
   }
   function afterSend(delayMs = 800) {
     try {
