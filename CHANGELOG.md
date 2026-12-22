@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: one building table for all his towns (dev.178)
+- The foreign town buildings are one table: a row per town, columns in the order of your own building table, a thick line, then your average level of the same buildings. His levels are red when above and green when below your average.
+
 ### Added: spy tracking (dev.176)
 - TNT now keeps what the Hideout and the spy mission window show: per Hideout how many spies are at home, abroad and in training, and where the abroad ones are (town, owner, count, status). A "Spies" frame on the Intelligence Center dashboard shows it, and a foreign town in a player's Towns table shows "spies N" when yours are there. Data is as last seen: open the Hideout or a mission window to refresh it.
 

@@ -205,39 +205,55 @@ const gauge = (rt, compact) => {
 };
 // cumulative donations over time as a tiny line (from the logged changes)
 // the inside of a town as it was last seen in the city view (an occupied port, a blockade...): every building with its level, biggest first
-// My own average level per building type: over my towns that have the building (the highest one when a town has several), from the stored town data
+// My own average level per building type: over my towns that have the building (the highest one when a town has several), from the stored town data.
+// "palaceOrColony" = the Palace or the Governor's Residence, whichever the town has (one merged column in the building table).
 function myBuildingAverages() {
     const out = {};
+    const add = (type, lv) => { if (lv > 0) { const o = (out[type] ||= { sum: 0, n: 0, best: 0 }); o.sum += lv; o.n++; o.best = Math.max(o.best, lv); } };
     try {
         const g = tnt.ikariam.get.city, ids = (g.list() || []).filter(c => c.own).map(c => c.id);
         for (const id of ids) {
             const bs = (g.buildings(id) || {}).byType || {};
-            for (const [type, arr] of Object.entries(bs)) { const lv = Math.max(0, ...arr.map(x => x.level || 0)); if (lv > 0) { const o = (out[type] ||= { sum: 0, n: 0, best: 0 }); o.sum += lv; o.n++; o.best = Math.max(o.best, lv); } }
+            const lvl = (arr) => Math.max(0, ...(arr || []).map(x => x.level || 0));
+            for (const [type, arr] of Object.entries(bs)) add(type, lvl(arr));
+            add('palaceOrColony', Math.max(lvl(bs.palace), lvl(bs.palaceColony)));
         }
     } catch (e) { /* own data not available */ }
     return out;
 }
-// the inside of a town as last seen in the city view: a compact table, every building with his level, my average and the difference
+// the building columns in the order of my building table (the columns as I arranged and showed them), else the definition order
+function buildingColumnOrder() {
+    let html = '';
+    try { html = tnt.tableBuilder.buildTable('buildings') || ''; } catch (e) { /* table not available */ }
+    const seen = [...new Set([...html.matchAll(/data-building-type="([^"]+)"/g)].map(m => m[1]))];
+    return seen.length ? seen : TNT_BUILDING_DEFINITIONS.map(d => d.key);
+}
+// the inside of the towns as last seen in the city view: ONE compact table, a row per town (his levels, red = ahead of my average, green =
+// behind), then a thick line and my average level of the same buildings in my empire. Columns are the buildings in my building table's order.
 function buildingsBlock(towns) {
     const seen = towns.filter(t => t.buildings && Object.keys(t.buildings).length);
     if (!seen.length) return '';
-    const mine = myBuildingAverages(), noMine = !Object.keys(mine).length;
-    const cell = 'padding:0 6px;line-height:1.35;white-space:nowrap';
-    const defOf = (type) => TNT_BUILDING_DEFINITIONS.find(d => d.key === type) || {};
-    const tbl = (t) => {
-        const rows = Object.entries(t.buildings).map(([type, b]) => ({ type, name: b.name, lv: b.level, my: mine[type] ? mine[type].sum / mine[type].n : null })).sort((x, y) => y.lv - x.lv || x.name.localeCompare(y.name));
-        const cmp = rows.filter(r => r.my != null), his = cmp.reduce((a, r) => a + r.lv, 0) / (cmp.length || 1), me = cmp.reduce((a, r) => a + r.my, 0) / (cmp.length || 1);
-        const dif = (d) => d == null ? `<span style="color:${COLOR.dim}">-</span>` : `<span style="color:${d > 0.05 ? '#b52a2a' : d < -0.05 ? COLOR.up : COLOR.dim}">${d > 0.05 ? '+' : ''}${Math.abs(d) < 0.05 ? '0' : d.toFixed(1)}</span>`;
-        const tipData = (r) => { let max = 0; try { max = tnt.settings.getMaxedLvl(r.type) || 0; } catch (e) { /* unknown */ } const m = mine[r.type]; return encodeURIComponent(JSON.stringify({ type: r.type, name: r.name, lv: r.lv, max, myN: m ? m.n : 0, myAvg: m ? m.sum / m.n : 0, myBest: m ? m.best : 0 })); };
-        const hd = (r) => `<th style="${cell};text-align:center" data-btip="${tipData(r)}">${defOf(r.type).icon ? `<img src="${defOf(r.type).icon}" alt="${esc(r.name)}" style="width:26px;height:22px;object-fit:contain;vertical-align:middle" onerror="this.replaceWith(document.createTextNode('${esc(r.name).replace(/'/g, '')}'))">` : esc(r.name)}</th>`;
-        const td = (r, h) => `<td style="${cell};text-align:center" data-btip="${tipData(r)}">${h}</td>`;
-        return `<div style="margin:4px 0"><b>${esc(t.name)}</b> <span style="color:${COLOR.dim}">seen ${ago(t.bseen)} ago</span>
-          <table style="font-size:10.5px;border-collapse:collapse;margin-top:2px"><tr><th style="${cell}"></th>${rows.map(hd).join('')}${noMine ? '' : `<th style="${cell};color:${COLOR.dim}" title="Average over the buildings you both have (${cmp.length})">Avg</th>`}</tr>
-          <tr><td style="${cell};color:${COLOR.dim}">His</td>${rows.map(r => td(r, `<b>${r.lv}</b>`)).join('')}${noMine ? '' : `<td style="${cell};text-align:center"><b>${his.toFixed(1)}</b></td>`}</tr>
-          <tr><td style="${cell};color:${COLOR.dim}">My avg</td>${rows.map(r => td(r, `<span style="color:${COLOR.dim}">${r.my == null ? '-' : r.my.toFixed(1)}</span>`)).join('')}${noMine ? '' : `<td style="${cell};text-align:center;color:${COLOR.dim}">${me.toFixed(1)}</td>`}</tr>
-          <tr style="border-top:1px solid #c8a96a"><td style="${cell};color:${COLOR.dim}">Diff</td>${rows.map(r => td(r, dif(r.my == null ? null : r.lv - r.my))).join('')}${noMine ? '' : `<td style="${cell};text-align:center">${dif(his - me)}</td>`}</tr></table></div>`;
+    const mine = myBuildingAverages();
+    const cell = 'padding:0 5px;line-height:1.4;white-space:nowrap;text-align:center';
+    const defOf = (type) => TNT_BUILDING_DEFINITIONS.find(d => d.key === (type === 'palaceOrColony' ? 'palace' : type)) || {};
+    const lvOf = (t, type) => type === 'palaceOrColony' ? Math.max(0, ...['palace', 'palaceColony'].map(k => (t.buildings[k] || {}).level || 0)) || null : ((t.buildings[type] || {}).level ?? null);
+    const nameOf = (t, type) => type === 'palaceOrColony' ? "Palace / Governor's Residence" : ((t.buildings[type] || {}).name || defOf(type).name || type);
+    const order = buildingColumnOrder();
+    const have = new Set(seen.flatMap(t => order.filter(k => lvOf(t, k) != null)));
+    const cols = order.filter(k => have.has(k));
+    const myAvg = (k) => mine[k] ? mine[k].sum / mine[k].n : null;
+    const tipData = (k, lv) => { let max = 0; try { max = tnt.settings.getMaxedLvl(k) || 0; } catch (e) { /* unknown */ } const m = mine[k]; return encodeURIComponent(JSON.stringify({ type: k === 'palaceOrColony' ? 'palace' : k, name: nameOf(seen[0], k), lv, max, myN: m ? m.n : 0, myAvg: m ? m.sum / m.n : 0, myBest: m ? m.best : 0 })); };
+    const hd = (k) => { const top = Math.max(...seen.map(t => lvOf(t, k) || 0)); const d = defOf(k); return `<th style="${cell}" data-btip="${tipData(k, top)}">${d.icon ? `<img src="${d.icon}" alt="${esc(nameOf(seen[0], k))}" style="width:26px;height:22px;object-fit:contain;vertical-align:middle" onerror="this.replaceWith(document.createTextNode('${esc(nameOf(seen[0], k)).replace(/'/g, '')}'))">` : esc(nameOf(seen[0], k))}</th>`; };
+    const col = (lv, my) => lv == null ? '' : my == null ? '' : lv - my > 0.05 ? 'color:#b52a2a' : lv - my < -0.05 ? `color:${COLOR.up}` : '';
+    const rowOf = (t) => {
+        const shared = cols.filter(k => lvOf(t, k) != null && myAvg(k) != null);
+        const his = shared.reduce((a, k) => a + lvOf(t, k), 0) / (shared.length || 1);
+        return `<tr><td style="${cell};text-align:left"><b>${esc(t.name)}</b> <span style="color:${COLOR.dim};font-size:10px" title="Last seen in the city view">${ago(t.bseen)}</span></td>${cols.map(k => { const lv = lvOf(t, k); return `<td style="${cell};${col(lv, myAvg(k))}" ${lv == null ? '' : `data-btip="${tipData(k, lv)}"`}>${lv == null ? '<span style="color:' + COLOR.dim + '">-</span>' : `<b>${lv}</b>`}</td>`; }).join('')}<td style="${cell};border-left:1px solid #c8a96a"><b>${shared.length ? his.toFixed(1) : '-'}</b></td></tr>`;
     };
-    return `<h4>Inside the towns <span style="font-weight:normal;color:${COLOR.dim}">(hover a building; "My avg" = my towns that have it; red = he is ahead of me, green = I am ahead)</span></h4>${seen.map(tbl).join('')}`;
+    const sharedAll = cols.filter(k => myAvg(k) != null);
+    const meAvg = sharedAll.length ? sharedAll.reduce((a, k) => a + myAvg(k), 0) / sharedAll.length : null;
+    const mineRow = `<tr style="border-top:3px solid #8b6b3a"><td style="${cell};text-align:left;color:#542C0F"><b>My avg</b> <span style="color:${COLOR.dim};font-size:10px">my empire</span></td>${cols.map(k => `<td style="${cell};color:${COLOR.dim}">${myAvg(k) == null ? '-' : myAvg(k).toFixed(1)}</td>`).join('')}<td style="${cell};border-left:1px solid #c8a96a;color:${COLOR.dim}">${meAvg == null ? '-' : meAvg.toFixed(1)}</td></tr>`;
+    return `<h4>Inside the towns <span style="font-weight:normal;color:${COLOR.dim}">(hover a building; my avg = my towns that have it, in the order of my building table; red = he is ahead of my average, green = behind)</span></h4><div style="overflow-x:auto"><table style="font-size:10.5px;border-collapse:collapse"><tr><th style="${cell}"></th>${cols.map(hd).join('')}<th style="${cell};border-left:1px solid #c8a96a;color:${COLOR.dim}" title="Average level over the buildings that I have too">Avg</th></tr>${seen.map(rowOf).join('')}${mineRow}</table></div>`;
 }
 const sparkMetric = () => sortKey();
 function spark(rec) {
