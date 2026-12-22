@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.196
+// @version      3.3.0-dev.197
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -987,7 +987,7 @@
     ])), "");
     const tabIC = cols(tnt.playerTracker?.optionsHtml?.() || "", "");
     const I = (d) => `<svg viewBox="0 0 16 16" width="16" height="16" style="vertical-align:-3px;margin-right:7px" fill="none" stroke="#542C0F" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-    const pic = (bg) => `<span class="tntOptPic" style="background:${bg} center / contain no-repeat;"></span>`;
+    const pic = (bg) => `<span class="tntOptPic tntPicBack" style="background:${bg} center / contain no-repeat, linear-gradient(#fbf3e0, #efdcae);"></span>`;
     const ICONS = {
       general: pic("var(--tntCorner)"),
       city: '<span class="tntOptPic tntPicCity"></span>',
@@ -14033,8 +14033,8 @@ body[data-tnt] .tnt_right_buttons .tnt_spy_btn:before {
 #tntOptNav .tntOptNavItem:hover .tntPicCity { background-position: 0 -29px; }
 #tntOptNav .tntOptNavItem.tntActive .tntPicWorld, #tntOptNav .tntOptNavItem.tntActive .tntPicIsland { background-position: 0 -54px; }
 #tntOptNav .tntOptNavItem.tntActive .tntPicCity { background-position: 0 -58px; }
-/* blend the cream box of the game's button strips into the nav button, like the TNT badge and the spy */
-#tntOptNav .tntPicWorld, #tntOptNav .tntPicIsland, #tntOptNav .tntPicCity { mix-blend-mode: multiply; }
+/* TNT badge and spy get the same cream box the game's button strips have */
+#tntOptNav .tntOptPic.tntPicBack { width: 42px; min-width: 42px; margin-left: -8px; }
 /* TNT dev report bar (dev builds only) */
 body[data-tnt] .tnt_debug_bar {
     position: fixed !important;

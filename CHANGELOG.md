@@ -4,8 +4,8 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
-### Fixed: Options navigation pictures lose the whitish box (dev.196)
-- City, Island and World pictures blend into the button, like the TNT badge and the spy.
+### Fixed: Options navigation pictures match (dev.196)
+- The TNT badge and the spy get a cream box under them like the game's City, Island and World pictures.
 
 ### Fixed: Options navigation uses the game's three-state button strips (dev.195)
 - City, Island and World show the game's own button pictures (normal, hover and pressed state; the open area shows the pressed one).

@@ -1094,5 +1094,5 @@ body[data-tnt] .tnt_right_buttons .tnt_spy_btn:before {
 #tntOptNav .tntOptNavItem:hover .tntPicCity { background-position: 0 -29px; }
 #tntOptNav .tntOptNavItem.tntActive .tntPicWorld, #tntOptNav .tntOptNavItem.tntActive .tntPicIsland { background-position: 0 -54px; }
 #tntOptNav .tntOptNavItem.tntActive .tntPicCity { background-position: 0 -58px; }
-/* blend the cream box of the game's button strips into the nav button, like the TNT badge and the spy */
-#tntOptNav .tntPicWorld, #tntOptNav .tntPicIsland, #tntOptNav .tntPicCity { mix-blend-mode: multiply; }
+/* TNT badge and spy get the same cream box the game's button strips have */
+#tntOptNav .tntOptPic.tntPicBack { width: 42px; min-width: 42px; margin-left: -8px; }
