@@ -28,7 +28,14 @@ const wineRunwayBar = (w) => iconBar(ic(1), zoneBar({ pct: w.coverHours / 24 / 1
 const sciOf = (c) => { const v = c.townHall?.scientists; return Number.isFinite(v) && v !== null ? v : null; };
 const optOn = (key) => { try { return tnt.settings.get(key, true) !== false; } catch (e) { return true; } };   // tooltip options, default on: tooltipShowTransports, tooltipShowProduction
 const mute = (t) => `<span style="font-size:10px;color:${TIP_COLORS.mute};">${t}</span>`;
-const ownCities = () => Object.entries(tnt.data.storage.city || {}).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => ({ id, c }));
+// own towns in the game's chosen town order (Options > Town Order); towns the order does not list (or an unreadable order) keep the stored order after the listed ones
+const ownCities = () => {
+    const list = Object.entries(tnt.data.storage.city || {}).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => ({ id, c }));
+    let order = [];
+    try { order = (tnt.ikariam?.get?.city?.order?.() || []).map(String); } catch (e) { /* unreadable: stored order */ }
+    const rank = (x) => { const i = order.indexOf(String(x.id)); return i < 0 ? 9999 : i; };
+    return list.map((x, n) => ({ x, n })).sort((a, b) => (rank(a.x) - rank(b.x)) || (a.n - b.n)).map(o => o.x);
+};
 const color = (i, n) => `hsl(${Math.round(i * 360 / n + 200) % 360},55%,68%)`;
 
 // Workshop upgrade levels the player has for a unit (from the Workshop view); [] until that view was opened or when the unit is not listed there.

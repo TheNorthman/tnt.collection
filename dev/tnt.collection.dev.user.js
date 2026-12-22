@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.202
+// @version      3.3.0-dev.203
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -11848,7 +11848,19 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     }
   };
   var mute = (t) => `<span style="font-size:10px;color:${TIP_COLORS.mute};">${t}</span>`;
-  var ownCities2 = () => Object.entries(tnt.data.storage.city || {}).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => ({ id, c }));
+  var ownCities2 = () => {
+    const list = Object.entries(tnt.data.storage.city || {}).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => ({ id, c }));
+    let order = [];
+    try {
+      order = (tnt.ikariam?.get?.city?.order?.() || []).map(String);
+    } catch (e) {
+    }
+    const rank = (x) => {
+      const i = order.indexOf(String(x.id));
+      return i < 0 ? 9999 : i;
+    };
+    return list.map((x, n2) => ({ x, n: n2 })).sort((a, b) => rank(a.x) - rank(b.x) || a.n - b.n).map((o) => o.x);
+  };
   var color = (i, n2) => `hsl(${Math.round(i * 360 / n2 + 200) % 360},55%,68%)`;
   var RES_LABEL = { wood: "wood", wine: "wine", marble: "marble", crystal: "crystal", sulfur: "sulphur" };
   var GOLD_ICON = icon("gold");
