@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.183
+// @version      3.3.0-dev.184
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2794,6 +2794,9 @@
               const rs = /<div class="result"[\s\S]*?<div class="footer"/.exec(String(m[1][1]));
               if (rs) tnt.debug.report("battles: result block (winners, loot)", rs[0].replace(/\s+/g, " "));
             }
+          }
+          if (tnt.debug?.report && Array.isArray(arr)) {
+            arr.filter((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && /deploy|defend|station|movements|cityMilitary|relatedCities/i.test(String(t[1][0]))).forEach((m) => tnt.debug.report(`troops: reply html (${m[1][0]})`, String(m[1][1]).replace(/\s+/g, " ").slice(0, 9e3)));
           }
           if (tnt.debug?.report && Array.isArray(arr)) {
             arr.filter((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && /spy|spies|safehouse|espionage|hideout/i.test(String(t[1][0]))).forEach((m) => tnt.debug.report(`spies: reply html (${m[1][0]})`, String(m[1][1]).replace(/\s+/g, " ").slice(0, 15e3)));
