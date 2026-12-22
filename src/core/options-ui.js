@@ -222,12 +222,29 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
         const tabIC = cols(tnt.playerTracker?.optionsHtml?.() || '', '');
         // [label, pane, icon]: the navigation is a game side box (the changeHTML trick, see playerTracker): the mainbox holds the content of the chosen area
         const I = (d) => `<svg viewBox="0 0 16 16" width="16" height="16" style="vertical-align:-3px;margin-right:7px" fill="none" stroke="#542C0F" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+        // The pictures are the ones of the game's own header buttons (Show World / Show Island / Show Town), copied from their computed style, the TNT badge
+        // of the window corner and the spy of the Intelligence Center; a small line drawing stands in when the game button is not found
+        const gameIcon = (label) => {
+            try {
+                const el = [...document.querySelectorAll('#header *, #cityNav *, #js_viewCityMenu *, body *')].find(e => !e.closest('#tntOptNav, #TNTCollection, #TNTPlayers') && e.children.length === 0 && e.textContent.trim() === label);
+                for (let up = el, n = 0; up && n < 4; up = up.parentElement, n++) {
+                    for (const c of [up, ...up.querySelectorAll('*')]) {
+                        const cs = getComputedStyle(c);
+                        const w = parseFloat(cs.width), h = parseFloat(cs.height);
+                        if (/url\(/.test(cs.backgroundImage) && w >= 20 && w <= 100 && h >= 20 && h <= 100)
+                            return `<span class="tntOptPic"><span style="display:block;width:${w}px;height:${h}px;background-image:${cs.backgroundImage};background-position:${cs.backgroundPosition};background-size:${cs.backgroundSize};background-repeat:no-repeat;transform:scale(${(28 / Math.max(w, h)).toFixed(3)});transform-origin:0 0;"></span></span>`;
+                    }
+                }
+            } catch (e) { /* the line drawing below is used */ }
+            return null;
+        };
+        const pic = (bg) => `<span class="tntOptPic" style="background:${bg} center / contain no-repeat;"></span>`;
         const ICONS = {
-            general: I('<circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4"/>'),
-            city: I('<path d="M2 14V7l3-2v9M5 14V4l4-2v12M9 14V6l5 2v6M1 14h14"/>'),
-            island: I('<path d="M1 12c2 1.4 4 1.4 6 0s4-1.4 8 0"/><path d="M4 10c0-3 2-5 4-5s4 2 4 5"/><path d="M8 5V2l3 1.2L8 4.4"/>'),
-            world: I('<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2.5 2 2.5 10 0 12M8 2c-2.5 2-2.5 10 0 12"/>'),
-            intel: I('<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>')
+            general: pic('var(--tntCorner)'),
+            city: gameIcon('Show Town') || I('<path d="M2 14V7l3-2v9M5 14V4l4-2v12M9 14V6l5 2v6M1 14h14"/>'),
+            island: gameIcon('Show Island') || I('<path d="M1 12c2 1.4 4 1.4 6 0s4-1.4 8 0"/><path d="M4 10c0-3 2-5 4-5s4 2 4 5"/><path d="M8 5V2l3 1.2L8 4.4"/>'),
+            world: gameIcon('Show World') || I('<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2.5 2 2.5 10 0 12M8 2c-2.5 2-2.5 10 0 12"/>'),
+            intel: pic('url(/cdn/all/both/characters/spy_espionage.png)')
         };
         const tabs = [['General', tabGeneral, 'general'], ['City', tabCity, 'city'], ['Island', tabIsland, 'island'], ['World', tabWorld, 'world'], ['Intelligence Center', tabIC, 'intel']];
         const navBox = `<div class="dynamic" id="tntOptNav"><h3 class="header">Options</h3><div class="content">${tabs.map((t, i) => `<a class="button tntOptNavItem${i === activeTab ? ' tntActive' : ''}" data-tnt-tab="${i}">${ICONS[t[2]]}${t[0]}</a>`).join('')}</div><div class="footer"></div></div>`;
