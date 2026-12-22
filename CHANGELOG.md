@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: one sending town per line (dev.183)
+- In the spies-abroad table every town the spies were sent from is on its own line.
+
 ### Changed: flexible column widths in the spy and building tables (dev.182)
 - The columns of the spies-abroad table and of the foreign buildings table size to their content, so names and numbers are no longer cut off.
 
