@@ -1290,6 +1290,17 @@ export const playerTrackerModule = {
         ['mousedown', 'mousemove', 'mouseup'].forEach(n => document.addEventListener(n, onMapMouse, true));
         document.addEventListener('dragstart', onDrag, true); document.addEventListener('dragover', onDrag, true); document.addEventListener('drop', onDrag, true); document.addEventListener('dragend', onDrag, true);
         try { fillHighscore(); } catch (e) { /* ignore */ }
+        tnt.debug?.probe?.('me: name detection', () => {
+            const island = tnt.ikariam.get.island.current(), ownIds = Object.keys(tnt.data.storage.city || {});
+            const recs = Object.values(db());
+            return {
+                island: island ? { id: island.id, name: island.name, cities: (island.cities || []).map(c => ({ id: c.id, name: c.name, owner: c.ownerName, own: ownIds.includes(String(c.id)) })) } : null,
+                ownCityIds: ownIds,
+                mineRows: island && island.mine ? (island.mine.players || []).map(p => ({ name: p.name, own: !!p.own })).slice(0, 12) : null,
+                selfRecords: recs.filter(r => r.self).map(r => r.name), followed: recs.map(r => r.name),
+                tntTopName: (document.querySelector('#js_GlobalMenu_avatarName, .avatarName, #GF_toolbar .avatar, #js_GlobalMenu_playerName') || {}).textContent || null
+            };
+        });
         tnt.debug?.probe?.('me: own player', () => { const me = Object.values(db()).find(r => r.self); return me ? { name: me.name, towns: Object.keys(me.towns || {}).length, ikaPoints: me.ikaMap ? (me.ikaMap.donate || []).length : null } : null; });
         tnt.debug?.probe?.('online data: state', () => { const pt = tnt.data.storage.playerTracker || {}, t = (x) => (x ? `${Math.round((Date.now() - x) / 60000)} min ago` : null); return { host: location.hostname, listRead: t(pt.ikaLists && pt.ikaLists.at), listTried: t(pt.ikaListsTry), supported: ikaOn(), players: Object.keys(db()).length, autoDone: t(pt.ikaAutoOk), autoTried: t(pt.ikaAutoTry), autoError: pt.ikaAutoErr || null, highscoreAuto: { lists: pt.hsAutoN || 0, error: pt.hsAutoErr || null, tried: t(pt.hsAutoTry), playersDone: Object.values(db()).filter(r => r.hsScanAt && Date.now() - r.hsScanAt < IKA_DAY).length, log: pt.hsAutoLog || [] }, worldLoaded: t(pt.world && pt.world.at), withIkaData: Object.values(db()).filter(r => r.ikaMap).length }; });
         tnt.debug?.probe?.('highscore: menu link', () => { const a = hsLink(); return a ? a.outerHTML.slice(0, 500) : 'no link found'; });

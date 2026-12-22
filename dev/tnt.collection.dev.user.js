@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.208
+// @version      3.3.0-dev.209
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7668,6 +7668,18 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         fillHighscore();
       } catch (e) {
       }
+      tnt.debug?.probe?.("me: name detection", () => {
+        const island = tnt.ikariam.get.island.current(), ownIds = Object.keys(tnt.data.storage.city || {});
+        const recs = Object.values(db());
+        return {
+          island: island ? { id: island.id, name: island.name, cities: (island.cities || []).map((c) => ({ id: c.id, name: c.name, owner: c.ownerName, own: ownIds.includes(String(c.id)) })) } : null,
+          ownCityIds: ownIds,
+          mineRows: island && island.mine ? (island.mine.players || []).map((p) => ({ name: p.name, own: !!p.own })).slice(0, 12) : null,
+          selfRecords: recs.filter((r) => r.self).map((r) => r.name),
+          followed: recs.map((r) => r.name),
+          tntTopName: (document.querySelector("#js_GlobalMenu_avatarName, .avatarName, #GF_toolbar .avatar, #js_GlobalMenu_playerName") || {}).textContent || null
+        };
+      });
       tnt.debug?.probe?.("me: own player", () => {
         const me = Object.values(db()).find((r) => r.self);
         return me ? { name: me.name, towns: Object.keys(me.towns || {}).length, ikaPoints: me.ikaMap ? (me.ikaMap.donate || []).length : null } : null;
