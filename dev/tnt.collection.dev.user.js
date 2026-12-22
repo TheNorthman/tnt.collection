@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.226
+// @version      3.4.0-dev.1
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1820,17 +1820,22 @@
   }
 
   // src/ikariam/advisorView.js
-  var KEYS = ["cities", "military", "research", "diplomacy"];
+  var ALIAS = { cities: "cities", city: "cities", mayor: "cities", tradeadvisor: "cities", military: "military", general: "military", militaryadvisor: "military", research: "research", scientist: "research", researchadvisor: "research", diplomacy: "diplomacy", diplomat: "diplomacy", diplomacyadvisor: "diplomacy" };
+  function classText(v) {
+    if (typeof v === "string") return v;
+    if (v && typeof v === "object") return Object.entries(v).filter(([, x]) => typeof x === "string" && x.length < 80 && !/^(https?:)?\/\//.test(x)).map(([, x]) => x).join(" ");
+    return "";
+  }
   function parseAdvisors(advisors) {
     if (!advisors || typeof advisors !== "object" || Array.isArray(advisors)) return null;
     const out = {};
     let found = 0;
-    for (const k of KEYS) {
-      const v = advisors[k];
-      if (v === void 0 || v === null) continue;
-      const cls = typeof v === "string" ? v : typeof v === "object" ? v.class ?? v.cssClass ?? v.cssclass ?? v.iconClass ?? "" : "";
-      const c = String(cls).toLowerCase();
-      out[k] = { state: /alert/.test(c) ? "alert" : /active/.test(c) ? "active" : "normal", premium: /premium/.test(c), raw: typeof v === "string" ? v : JSON.stringify(v) };
+    for (const [name, v] of Object.entries(advisors)) {
+      const k = ALIAS[String(name).toLowerCase()];
+      if (!k || out[k] || v === void 0 || v === null) continue;
+      const c = classText(v).toLowerCase();
+      const flagged = typeof v === "object" && (v.alert === true || v.alert === 1 || v.alert === "1");
+      out[k] = { state: flagged || /alert/.test(c) ? "alert" : /active/.test(c) ? "active" : "normal", premium: /premium/.test(c), raw: typeof v === "string" ? v : JSON.stringify(v) };
       found++;
     }
     return found ? out : null;
@@ -2047,6 +2052,15 @@
       }
       return found;
     }
+    let advisorsReported = false;
+    function advisorsUnread(raw2) {
+      if (advisorsReported) return;
+      advisorsReported = true;
+      try {
+        emit("advisors.unread", { raw: JSON.stringify(raw2).slice(0, 800) });
+      } catch (e) {
+      }
+    }
     function observe(reply) {
       let tuples = reply;
       if (reply === void 0 || reply === null) return;
@@ -2076,6 +2090,7 @@
       if (research) emit("research.seen", research);
       const advisors = parseAdvisors(headerRaw?.advisors);
       if (advisors) emit("advisors.seen", advisors);
+      else if (headerRaw?.advisors !== void 0) advisorsUnread(headerRaw.advisors);
       if (found.navyHtml) {
         const fleet2 = parseFleetView(found.navyHtml);
         if (fleet2) emit("fleet.seen", { ...fleet2, source: "view" });
@@ -2101,6 +2116,7 @@
       }
       const advisors = parseAdvisors(model.headerData?.advisors);
       if (advisors) emit("advisors.seen", advisors);
+      else if (model.headerData?.advisors !== void 0) advisorsUnread(model.headerData.advisors);
       try {
         if (background && Array.isArray(background.position) && !isIslandBackground(background) && model.headerData && !bootstrapCityOk(background, model.headerData)) {
           const fv = normalizeBackground(background);
@@ -4784,18 +4800,42 @@
     box2.appendChild(el);
     setTimeout(() => el.remove(), 15e3);
   }
+  var audio = null;
+  function audioCtx() {
+    if (!audio) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audio = new AC();
+    }
+    return audio;
+  }
+  function unlock() {
+    try {
+      const ac = audioCtx();
+      if (ac && ac.state === "suspended") ac.resume();
+    } catch (e) {
+    }
+    try {
+      if (typeof Notification !== "undefined" && Notification.permission === "default") Notification.requestPermission();
+    } catch (e) {
+    }
+  }
   function beep() {
     try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      const ac = new AC(), o = ac.createOscillator(), g = ac.createGain();
-      o.frequency.value = 880;
-      g.gain.value = 0.08;
-      o.connect(g);
-      g.connect(ac.destination);
-      o.start();
-      o.stop(ac.currentTime + 0.25);
-      o.onended = () => ac.close();
+      const ac = audioCtx();
+      if (!ac) return;
+      if (ac.state === "suspended") ac.resume();
+      const t = ac.currentTime;
+      [880, 1175].forEach((f, i) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.15, t + i * 0.18);
+        g.gain.exponentialRampToValueAtTime(1e-3, t + i * 0.18 + 0.16);
+        o.connect(g);
+        g.connect(ac.destination);
+        o.start(t + i * 0.18);
+        o.stop(t + i * 0.18 + 0.17);
+      });
+      tnt.debug?.report?.("advisor alert beep", `audio state ${ac.state}`);
     } catch (e) {
     }
   }
@@ -4803,6 +4843,14 @@
     id: "advisorAlerts",
     name: "Advisor alerts",
     init(ctx) {
+      ["click", "keydown"].forEach((ev) => document.addEventListener(ev, unlock, { once: true, capture: true }));
+      tnt.debug?.probe?.("advisor alerts", () => ({ stored: tnt.data.storage.advisors || null, notification: typeof Notification !== "undefined" ? Notification.permission : "n/a", audio: audio ? audio.state : "not created", notificationAdvisors: tnt.settings.get("notificationAdvisors", true), notificationSound: tnt.settings.get("notificationSound", true) }));
+      ctx.bus.on("ikariam:advisors.unread", (e) => {
+        tnt.debug?.report?.("advisors: unknown header shape", e.payload?.raw);
+      });
+      ctx.bus.on("ikariam:advisors.seen", (e) => {
+        tnt.debug?.report?.("advisors.seen", JSON.stringify(Object.fromEntries(Object.entries(e.payload || {}).map(([k, v]) => [k, v.raw]))));
+      });
       ctx.bus.on("ikariam:advisors.seen", (e) => {
         var _a;
         try {

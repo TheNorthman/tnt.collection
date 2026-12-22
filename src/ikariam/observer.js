@@ -137,6 +137,10 @@ export function createObserver({ bus, now = () => Date.now() }) {
         return found;
     }
 
+    // advisorsUnread: headerData.advisors was there but in a shape parseAdvisors does not know; the raw value goes to the dev report (once)
+    let advisorsReported = false;
+    function advisorsUnread(raw) { if (advisorsReported) return; advisorsReported = true; try { emit('advisors.unread', { raw: JSON.stringify(raw).slice(0, 800) }); } catch (e) { /* ignore */ } }
+
     // observe(reply): reply is the array of [method, params] tuples (a JSON string is accepted too)
     function observe(reply) {
         let tuples = reply;
@@ -152,6 +156,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
         if (research) emit('research.seen', research);
         const advisors = parseAdvisors(headerRaw?.advisors);   // header buttons of the four advisors, alert state
         if (advisors) emit('advisors.seen', advisors);
+        else if (headerRaw?.advisors !== undefined) advisorsUnread(headerRaw.advisors);
         if (found.navyHtml) { const fleet = parseFleetView(found.navyHtml); if (fleet) emit('fleet.seen', { ...fleet, source: 'view' }); }   // Trade Fleet view: transports on their way
         if (found.discount && found.discount.length >= 2) emit('finances.seen', { army: found.discount[0], fleet: found.discount[1] });   // Finances Basic Costs: troops then fleets
         applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === 'townHall' ? parseTownHall(found.template, found.thHtml) : null, tavern: found.view === 'tavern' ? parseTavern(found.tavernHtml, found.template) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
@@ -177,6 +182,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
         if (!model || typeof model !== 'object') { emit('parse.failed', { domain: 'bootstrap' }); return; }
         const advisors = parseAdvisors(model.headerData?.advisors);
         if (advisors) emit('advisors.seen', advisors);
+        else if (model.headerData?.advisors !== undefined) advisorsUnread(model.headerData.advisors);
         // a foreign city page loaded as a whole page (not part of our own data): only offered to the intelligence module
         try {
             if (background && Array.isArray(background.position) && !isIslandBackground(background) && model.headerData && !bootstrapCityOk(background, model.headerData)) {

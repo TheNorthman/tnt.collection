@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed: Advisor alerts (toast, desktop notification, beep) now accept the advisor names the game may use and can actually sound (3.4.0-dev.1)
+- The header reader only knew the keys cities/military/research/diplomacy; it now also accepts mayor, general, scientist, diplomat and an `alert` flag. The beep used a fresh audio context per alert, which browsers keep silent without a click; it is now one shared context unlocked by the first click or key press (two short tones), and desktop notification permission is asked on that first click too.
+- Dev report: probe "advisor alerts" (stored state, permission, audio state), a line per header read with the raw advisor values, and "advisors: unknown header shape" if the shape is still not recognised. Real shape still unconfirmed.
+
 ## [3.4.0] - 2026-12-22
 
 Built from dev builds 3.3.0-dev.5 to dev.226 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
