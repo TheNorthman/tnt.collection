@@ -117,6 +117,8 @@ const pct = (n, t) => (t > 0 ? Math.min(100, (n / t) * 100) : 0);
 const pctText = (v) => (v > 0 ? (v < 10 ? v.toFixed(1) : String(Math.round(v))) + '%' : '0%');
 const STYLE = `<style>
 .tntPt table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:6px}
+.tntPt table.tntFlex{table-layout:auto}
+.tntPt table.tntFlex td,.tntPt table.tntFlex th{overflow:visible;text-overflow:clip}
 .tntPt th{background:#E7BF7B;color:#542C0F;font-weight:bold;padding:3px 4px;border:1px solid #D9A55B;text-align:left;white-space:normal;font-size:11px;vertical-align:bottom}
 .tntPt td{padding:3px 6px;border:1px solid #E8CF9C;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tntPt .r{text-align:right}
@@ -253,7 +255,7 @@ function buildingsBlock(towns) {
     const sharedAll = cols.filter(k => myAvg(k) != null);
     const meAvg = sharedAll.length ? sharedAll.reduce((a, k) => a + myAvg(k), 0) / sharedAll.length : null;
     const mineRow = `<tr style="border-top:3px solid #8b6b3a"><td style="${cell};text-align:left;color:#542C0F"><b>My avg</b> <span style="color:${COLOR.dim};font-size:10px">my empire</span></td>${cols.map(k => `<td style="${cell};color:${COLOR.dim}">${myAvg(k) == null ? '-' : myAvg(k).toFixed(1)}</td>`).join('')}<td style="${cell};border-left:1px solid #c8a96a;color:${COLOR.dim}">${meAvg == null ? '-' : meAvg.toFixed(1)}</td></tr>`;
-    return `<h4>Inside the towns <span style="font-weight:normal;color:${COLOR.dim}">(hover a building; my avg = my towns that have it, in the order of my building table; red = he is ahead of my average, green = behind)</span></h4><div style="overflow-x:auto"><table style="font-size:10.5px;border-collapse:collapse"><tr><th style="${cell}"></th>${cols.map(hd).join('')}<th style="${cell};border-left:1px solid #c8a96a;color:${COLOR.dim}" title="Average level over the buildings that I have too">Avg</th></tr>${seen.map(rowOf).join('')}${mineRow}</table></div>`;
+    return `<h4>Inside the towns <span style="font-weight:normal;color:${COLOR.dim}">(hover a building; my avg = my towns that have it, in the order of my building table; red = he is ahead of my average, green = behind)</span></h4><div style="overflow-x:auto"><table class="tntFlex" style="font-size:10.5px;border-collapse:collapse;width:auto"><tr><th style="${cell}"></th>${cols.map(hd).join('')}<th style="${cell};border-left:1px solid #c8a96a;color:${COLOR.dim}" title="Average level over the buildings that I have too">Avg</th></tr>${seen.map(rowOf).join('')}${mineRow}</table></div>`;
 }
 const sparkMetric = () => sortKey();
 function spark(rec) {
@@ -943,7 +945,7 @@ const dashSpies = () => {
     const list = Object.values(targets).sort((a, b) => b.total - a.total || String(a.town).localeCompare(String(b.town)));
     const rows = list.map(t => `<tr><td><b>${esc(t.town)}</b>${t.x != null ? ` <span style="color:${COLOR.dim}">[${t.x}:${t.y}]</span>` : ''}</td><td>${t.owner ? (db()[key(t.owner)] ? `<a class="tntPtGo" data-go-player="${esc(t.owner)}">${esc(t.owner)}</a>` : esc(t.owner)) : '<span style="color:' + COLOR.dim + '">?</span>'}${t.ally ? ` <span style="color:${COLOR.dim}">[${esc(t.ally)}]</span>` : ''}</td><td class="r"><b>${fmt(t.total)}</b></td><td style="white-space:normal">${t.from.sort((a, b) => b.n - a.n).map(f => `${esc(f.name)} <b>${f.n}</b>`).join(', ')}</td><td style="color:${COLOR.dim};white-space:normal">${esc(t.status || '')}</td><td style="color:${COLOR.dim}">${ago(t.at)} ago</td></tr>`).join('');
     const body = list.length
-        ? `<table><tr><th>Town</th><th>Owner</th><th class="r">Spies</th><th>Sent from</th><th>Status</th><th>Seen</th></tr>${rows}</table>`
+        ? `<table class="tntFlex"><tr><th>Town</th><th>Owner</th><th class="r">Spies</th><th>Sent from</th><th>Status</th><th>Seen</th></tr>${rows}</table>`
         : `<div style="color:${COLOR.dim}">None of your spies are in a foreign town (as last seen).</div>`;
     const oldest = Math.min(...ids.map(id => st.homes[id].at || Date.now()));
     return foldBox('spies', 'Spies abroad', `(${fmt(list.length)} town${list.length === 1 ? '' : 's'}, ${fmt(sum('abroad'))} spies; at home ${fmt(sum('home'))} of ${fmt(sum('capacity'))})`, `${body}<div style="margin-top:3px;font-size:10.5px;color:${COLOR.dim}">Hideouts read: ${ids.length} of ${ownCount || '?'} towns, oldest ${ago(oldest)} ago. Open a Hideout or a mission window to refresh.</div>`);
