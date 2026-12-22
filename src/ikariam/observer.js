@@ -140,6 +140,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
     // observe(reply): reply is the array of [method, params] tuples (a JSON string is accepted too)
     function observe(reply) {
         let tuples = reply;
+        if (reply === undefined || reply === null) return;   // the game calls parseResponse without a reply now and then (proven in the dev.222 report): nothing to read, not a failure
         const what = (v) => { try { return { type: typeof v, head: (typeof v === 'string' ? v : JSON.stringify(v) || String(v)).slice(0, 120) }; } catch { return { type: typeof v }; } };   // for the dev report: what the "reply" was
         if (typeof tuples === 'string') { try { tuples = JSON.parse(tuples); } catch { emit('parse.failed', { domain: 'reply', ...what(reply) }); return; } }
         if (!Array.isArray(tuples)) { emit('parse.failed', { domain: 'reply', ...what(reply) }); return; }

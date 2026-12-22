@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.222
+// @version      3.3.0-dev.223
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2049,6 +2049,7 @@
     }
     function observe(reply) {
       let tuples = reply;
+      if (reply === void 0 || reply === null) return;
       const what = (v) => {
         try {
           return { type: typeof v, head: (typeof v === "string" ? v : JSON.stringify(v) || String(v)).slice(0, 120) };
