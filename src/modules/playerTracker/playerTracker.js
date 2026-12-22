@@ -931,7 +931,7 @@ const spyTag = (townId) => { const n = spiesAt(townId); return n ? ` <span style
 const dashSpies = () => {
     const st = sstore(), ids = Object.keys(st.homes || {}).filter(id => st.homes[id].at || (st.homes[id].missions || []).length);
     if (!ids.length) return foldBox('spies', 'Spies', '', `<div style="color:${COLOR.dim}">Open the Hideout of one of your towns (and the spy mission window of a town) once, and TNT keeps where your spies are.</div>`);
-    const names = {}; try { (tnt.ikariam.get.city.list() || []).forEach(c => { names[c.id] = c.name; }); } catch (e) { /* names unknown */ }
+    const names = {}; let ownCount = 0; try { (tnt.ikariam.get.city.list() || []).forEach(c => { names[c.id] = c.name; if (c.own) ownCount++; }); } catch (e) { /* names unknown */ }
     const sum = (k) => ids.reduce((a, id) => a + (Number(st.homes[id][k]) || 0), 0);
     // the enemy towns with spies in them, and from which of my towns they were sent
     const targets = {};
@@ -946,7 +946,7 @@ const dashSpies = () => {
         ? `<table><tr><th>Town</th><th>Owner</th><th class="r">Spies</th><th>Sent from</th><th>Status</th><th>Seen</th></tr>${rows}</table>`
         : `<div style="color:${COLOR.dim}">None of your spies are in a foreign town (as last seen).</div>`;
     const oldest = Math.min(...ids.map(id => st.homes[id].at || Date.now()));
-    return foldBox('spies', 'Spies abroad', `(${fmt(list.length)} town${list.length === 1 ? '' : 's'}, ${fmt(sum('abroad'))} spies; at home ${fmt(sum('home'))} of ${fmt(sum('capacity'))})`, `${body}<div style="margin-top:3px;font-size:10.5px;color:${COLOR.dim}">Hideouts read: ${ids.length} of ${(Object.keys(names).length) || '?'} towns, oldest ${ago(oldest)} ago. Open a Hideout or a mission window to refresh.</div>`);
+    return foldBox('spies', 'Spies abroad', `(${fmt(list.length)} town${list.length === 1 ? '' : 's'}, ${fmt(sum('abroad'))} spies; at home ${fmt(sum('home'))} of ${fmt(sum('capacity'))})`, `${body}<div style="margin-top:3px;font-size:10.5px;color:${COLOR.dim}">Hideouts read: ${ids.length} of ${ownCount || '?'} towns, oldest ${ago(oldest)} ago. Open a Hideout or a mission window to refresh.</div>`);
 };
 const dashBattles = () => { const all = sortedBattles(bstore()); return all.length ? foldBox('battles', 'Latest battles', '(click a row for the report, <a class="tntPtGo" data-go-battles="1" style="color:#542C0F">all battles</a>)', `<div>${tallyText(tally(all, ownTownNames()))}</div>${lootLine(all)}${battleTable(all.slice(0, 5))}`) : ''; };
 
