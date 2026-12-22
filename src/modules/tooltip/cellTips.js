@@ -787,7 +787,7 @@ Object.assign(tnt.tooltip, {
             money = {
                 tag: bold(Number.isFinite(f.gold) ? `${fmt(Math.round(f.gold))} gold` : ''),
                 bar: { pct: Math.min(100, pct), kind: pct >= 100 ? 'bad' : pct >= 85 ? 'warn' : 'ok', label: `Costs take ${pct}% of income`, right: `Net ${sg(net)}/h` },
-                chips: [chip({ label: icon('gold') + ' income', value: sg(f.income), unit: '/h', kind: 'good' }), chip({ label: icon('upkeep') + ' upkeep', value: sg(-upkeep), unit: '/h', kind: upkeep ? 'bad' : undefined }), chip({ label: icon('scientist', 'scientists') + ' scientists', value: sg(-sci), unit: '/h', kind: sci ? 'bad' : undefined }), chip({ label: icon('gold') + ' net', value: sg(net), unit: '/h', kind: net < 0 ? 'bad' : 'good' })],
+                chips: [chip({ label: icon('gold') + ' income', value: sg(f.income), unit: '/h', kind: 'good' }), chip({ label: icon('upkeep') + ' upkeep', value: sg(-upkeep), unit: '/h', kind: upkeep ? 'bad' : undefined }), chip({ label: icon('gold') + ' net', value: sg(net), unit: '/h', kind: net < 0 ? 'bad' : 'good' }), chip({ label: icon('scientist', 'scientists') + ' scientists', value: sg(-sci), unit: '/h', kind: sci ? 'bad' : undefined })],
                 chips2: [Number.isFinite(f.gold) ? chip({ label: icon('gold', 'gold in 24h') + ' in 24h', value: `~${fmt(Math.round(f.gold + net * 24))}`, kind: 'est' }) : null, Number.isFinite(f.ambrosia) ? chip({ label: icon('ambrosia'), value: fmt(f.ambrosia), kind: 'gold' }) : null]
             };
         }
