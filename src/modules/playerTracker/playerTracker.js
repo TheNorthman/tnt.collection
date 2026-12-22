@@ -202,10 +202,34 @@ const gauge = (rt, compact) => {
 };
 // cumulative donations over time as a tiny line (from the logged changes)
 // the inside of a town as it was last seen in the city view (an occupied port, a blockade...): every building with its level, biggest first
+// My own average level per building type: over my towns that have the building (the highest one when a town has several), from the stored town data
+function myBuildingAverages() {
+    const out = {};
+    try {
+        const g = tnt.ikariam.get.city, ids = (g.list() || []).filter(c => c.own).map(c => c.id);
+        for (const id of ids) {
+            const bs = (g.buildings(id) || {}).byType || {};
+            for (const [type, arr] of Object.entries(bs)) { const lv = Math.max(0, ...arr.map(x => x.level || 0)); if (lv > 0) { const o = (out[type] ||= { sum: 0, n: 0 }); o.sum += lv; o.n++; } }
+        }
+    } catch (e) { /* own data not available */ }
+    return out;
+}
+// the inside of a town as last seen in the city view: a compact table, every building with his level, my average and the difference
 function buildingsBlock(towns) {
     const seen = towns.filter(t => t.buildings && Object.keys(t.buildings).length);
     if (!seen.length) return '';
-    return `<h4>Inside the towns <span style="font-weight:normal;color:${COLOR.dim}">(buildings, seen when you looked at the town)</span></h4>${seen.map(t => `<div style="margin:3px 0"><b>${esc(t.name)}</b> <span style="color:${COLOR.dim}">seen ${ago(t.bseen)} ago</span><div style="font-size:10.5px">${Object.values(t.buildings).sort((a, b) => b.level - a.level || a.name.localeCompare(b.name)).map(b => `<span style="display:inline-block;margin:1px 8px 1px 0;white-space:nowrap">${esc(b.name)} <b>${b.level}</b></span>`).join('')}</div></div>`).join('')}`;
+    const mine = myBuildingAverages(), noMine = !Object.keys(mine).length;
+    const cell = 'padding:0 6px;line-height:1.35;white-space:nowrap';
+    const tbl = (t) => {
+        const rows = Object.entries(t.buildings).map(([type, b]) => ({ type, name: b.name, lv: b.level, my: mine[type] ? mine[type].sum / mine[type].n : null })).sort((x, y) => y.lv - x.lv || x.name.localeCompare(y.name));
+        const cmp = rows.filter(r => r.my != null), his = cmp.reduce((a, r) => a + r.lv, 0) / (cmp.length || 1), me = cmp.reduce((a, r) => a + r.my, 0) / (cmp.length || 1);
+        const dif = (d) => d == null ? `<span style="color:${COLOR.dim}">-</span>` : `<span style="color:${d > 0.05 ? '#b52a2a' : d < -0.05 ? COLOR.up : COLOR.dim}">${d > 0.05 ? '+' : ''}${Math.abs(d) < 0.05 ? '0' : d.toFixed(1)}</span>`;
+        const row = (r) => `<tr><td style="${cell}">${esc(r.name)}</td><td class="r" style="${cell}"><b>${r.lv}</b></td><td class="r" style="${cell};color:${COLOR.dim}">${r.my == null ? '-' : r.my.toFixed(1)}</td><td class="r" style="${cell}">${dif(r.my == null ? null : r.lv - r.my)}</td></tr>`;
+        return `<div style="margin:4px 0"><b>${esc(t.name)}</b> <span style="color:${COLOR.dim}">seen ${ago(t.bseen)} ago</span>
+          <table style="font-size:10.5px;border-collapse:collapse;margin-top:2px"><tr style="color:${COLOR.dim}"><th style="${cell};text-align:left">Building</th><th class="r" style="${cell}">His</th><th class="r" style="${cell}">My avg</th><th class="r" style="${cell}">Diff</th></tr>${rows.map(row).join('')}
+          ${noMine ? '' : `<tr style="border-top:1px solid #c8a96a"><td style="${cell}"><b>Average (${cmp.length} shared)</b></td><td class="r" style="${cell}"><b>${his.toFixed(1)}</b></td><td class="r" style="${cell};color:${COLOR.dim}">${me.toFixed(1)}</td><td class="r" style="${cell}">${dif(his - me)}</td></tr>`}</table></div>`;
+    };
+    return `<h4>Inside the towns <span style="font-weight:normal;color:${COLOR.dim}">(buildings seen when you looked at the town; "My avg" = my towns that have the building; red = he is ahead of me, green = I am ahead)</span></h4>${seen.map(tbl).join('')}`;
 }
 const sparkMetric = () => sortKey();
 function spark(rec) {

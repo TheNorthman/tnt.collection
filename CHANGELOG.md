@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: foreign town buildings as a compact table (dev.172)
+- The buildings seen inside a foreign town are a compact table: his level, the average level in your own towns, and the difference (red = he is ahead, green = you are), with an average row over the shared buildings.
+
 ### Changed: faster highscore scan (dev.171)
 - The background scan now goes on to the next player after 3 minutes (was 10).
 
