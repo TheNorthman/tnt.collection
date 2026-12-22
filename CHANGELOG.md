@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Added: what the game answers to an order, in the dev report (dev.185)
+- The report lists the last 14 replies that held more than routine updates (feedback messages, other methods, view names), to see what an accepted deployment returns.
+
 ### Added: troop deployment views in the dev report (dev.184)
 - The report keeps the deploy troops / fleets / defend views and the troop movement lists, the basis for tracking where your units are stationed.
 

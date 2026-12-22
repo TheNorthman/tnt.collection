@@ -94,6 +94,13 @@ tnt.ikariam.install = function () {
                     const arr = typeof r === 'string' ? JSON.parse(r) : r;
                     (onReply.ring ||= []).push((Array.isArray(arr) ? arr : []).map(t => Array.isArray(t) ? [t[0], Array.isArray(t[1]) ? t[1].map(x => (typeof x === 'string' ? x.replace(/\s+/g, ' ').slice(0, 400) : x && typeof x === 'object' ? Object.keys(x).slice(0, 25) : x)) : (t[1] && typeof t[1] === 'object' ? Object.keys(t[1]).slice(0, 25) : t[1])] : t));
                     if (onReply.ring.length > 8) onReply.ring.shift();
+                    // every reply with something beyond the routine updates (feedback messages, other methods, views): what the game answered to an order
+                    const ROUTINE = new Set(['updateGlobalData', 'updateTemplateData', 'popupData', 'removeIngameCounterData', 'ingameCounterData', 'updateBacklink']);
+                    const names = (Array.isArray(arr) ? arr : []).filter(Array.isArray).map(t => t[0]);
+                    if (names.some(n => !ROUTINE.has(n))) {
+                        (onReply.notes ||= []).push({ at: new Date().toTimeString().slice(0, 8), methods: names, views: arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1])).map(t => t[1][0]), other: arr.filter(t => Array.isArray(t) && !ROUTINE.has(t[0]) && t[0] !== 'changeView' && t[0] !== 'changeHTML').map(t => `${t[0]} ${JSON.stringify(t[1]).slice(0, 600)}`) });
+                        if (onReply.notes.length > 14) onReply.notes.shift();
+                    }
                 } catch { /* diagnostics only */ }
             }
             try { if (takeSendReply(r)) tnt.ikariam.do?.fleet?.afterSend?.(); } catch (e) { /* never break the game */ }
@@ -110,6 +117,7 @@ tnt.ikariam.install = function () {
             return { ownIdsKnown: mine.size, total: cities.length, sample: foreign.slice(0, 2), allKeys: [...new Set(cities.flatMap(c => (c ? Object.keys(c) : [])))] };
         });
         tnt.debug?.probe?.('spies: main view on screen (html, when a spy or hideout view is open)', () => (typeof document !== 'undefined' && /spy|safehouse|espionage|hideout/i.test(`${document.body && document.body.id} ${location.search}`) ? (document.querySelector('#mainview')?.innerHTML || '').replace(/\s+/g, ' ').slice(0, 15000) : 'not open: open the Hideout (spy list) and a spy mission window, then copy the report'));
+        tnt.debug?.probe?.('replies: everything beyond routine updates (last 14: feedback, other methods, views)', () => onReply.notes || []);
         tnt.debug?.probe?.('replies: last 8 (what a click loads)', () => onReply.ring || []);
         tnt.debug?.probe?.('island: Info box of the selected town (html)', () => (typeof document !== 'undefined' ? (document.querySelector('#infocontainer')?.innerHTML || 'not on screen: click a foreign town on the island view first').slice(0, 6000) : null));
         tnt.debug?.probe?.('mine: players table header (html)', () => (typeof document !== 'undefined' ? [...document.querySelectorAll('tr.avatar')].slice(0, 1).map(r => (r.closest('table').querySelector('tr') || {}).outerHTML) : null));
