@@ -441,7 +441,7 @@ function donationGraph(recs, full = false) {
     if (all.length < 2) return mk === 'donations' && !full && ikaOn() ? '' : wrap(`<div style="color:${COLOR.dim};padding:4px 2px">${metricBusy === mk ? 'Loading ...' : ikaOn() && mDef[2] ? 'No history yet for this. It is fetched once a day for the players you follow.' : 'No history yet. TNT reads the highscore of every followed player every few hours; a line needs two readings, so it appears after the second one.'}</div>${full ? `<div style="font-size:10.5px;color:${COLOR.dim};padding:2px">Tracked: ${recs.filter(r => !r.self).map(r => esc(r.name)).join(', ') || 'nobody yet'}</div>` : ''}`);
     // our own player is always in the graph, last, in black, so the others can be compared with us
     const me = recs.find(r => r.self);
-    const mePts = me && me.ikaMap && seriesOf(me, mk).map(([t, p]) => ({ t, p })).filter(x => x.t >= from);
+    const mePts = me && seriesOf(me, mk).map(([t, p]) => ({ t, p })).filter(x => x.t >= from);
     if (mePts && mePts.length >= 2) all.push({ name: me.name, me: true, pts: mePts, gain: mePts[mePts.length - 1].p - mePts[0].p, pct: mePts[0].p > 0 ? (mePts[mePts.length - 1].p - mePts[0].p) / mePts[0].p * 100 : 0 });
     const rankOf = (l) => all.filter(x => !x.me && x.gain > l.gain).length;   // 0 = the biggest gain
     const colorOf = (l) => (l.me ? '#222' : rankOf(l) < GRAPH_COLORS.length ? GRAPH_COLORS[rankOf(l)] : GRAPH_GREY);
