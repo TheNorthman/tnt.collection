@@ -596,7 +596,7 @@ async function ikaAuto() {
 const HS_TYPES = ['score', 'building_score_main', 'building_score_secondary', 'research_score_main', 'research_score_secondary', 'army_score_main', 'trader_score_secondary', 'offense', 'defense', 'trade', 'resources', 'donations', 'pillaging'];
 let hsAutoBusy = false, hsAutoTimer = null;
 const HS_REREAD = 6 * 3600 * 1000;   // a player is read again after this long: a graph line needs several readings
-const HS_GAP = 10 * 60 * 1000;   // one player (13 searches, 3 s apart) every 10 minutes: far from any rate limit
+const HS_GAP = 3 * 60 * 1000;   // one player (13 searches, 3 s apart) every 3 minutes
 const hsLog = (pt, text) => { (pt.hsAutoLog ||= []).push(`${new Date().toTimeString().slice(0, 8)} ${text}`); if (pt.hsAutoLog.length > 30) pt.hsAutoLog.splice(0, pt.hsAutoLog.length - 30); };
 // The scan is resumable: every category read is stamped on the player (hsCat), so a page reload in the middle (the game reloads the whole page on
 // many clicks) only costs the lists not yet read. A run that never ended (pt.hsRun older than 15 s) is picked up again at once.
@@ -630,7 +630,7 @@ async function hsAuto() {
     }
     pt.hsRun = null; save();
     hsAutoBusy = false; try { rerender(); } catch (e) { /* ignore */ }
-    // the next player in 10 minutes; after a first failure the same player again in one minute
+    // the next player in 3 minutes; after a first failure the same player again in one minute
     clearTimeout(hsAutoTimer); hsAutoTimer = setTimeout(() => { if (retryNow) pt.hsAutoTry = 0; hsAuto().catch(() => { /* ignore */ }); }, retryNow ? 60000 : HS_GAP);
 }
 // the refresh icon: read every highscore category of one player now (all 13, 3 s apart), whatever their age

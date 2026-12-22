@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.170
+// @version      3.3.0-dev.171
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6308,7 +6308,7 @@ ${line}
   var hsAutoBusy = false;
   var hsAutoTimer = null;
   var HS_REREAD = 6 * 3600 * 1e3;
-  var HS_GAP = 10 * 60 * 1e3;
+  var HS_GAP = 3 * 60 * 1e3;
   var hsLog = (pt, text2) => {
     (pt.hsAutoLog || (pt.hsAutoLog = [])).push(`${(/* @__PURE__ */ new Date()).toTimeString().slice(0, 8)} ${text2}`);
     if (pt.hsAutoLog.length > 30) pt.hsAutoLog.splice(0, pt.hsAutoLog.length - 30);
