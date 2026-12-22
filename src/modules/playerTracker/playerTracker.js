@@ -314,7 +314,7 @@ const GRAPH_GREY = '#b8b09a';
 let graphMode = 'abs';
 const graphHidden = new Set();
 // what the graph draws: [key, label, ika-map scoreType]. Donations come with the daily update, the others are fetched when picked (once a day per player).
-const METRICS = [['score', 'Total score', 'score', 'score'], ['builders', 'Master builders', null, 'building_score_main'], ['buildings', 'Building levels', null, 'building_score_secondary'], ['research', 'Scientists', null, 'research_score_main'], ['researchLv', 'Levels of research', null, 'research_score_secondary'], ['army', 'Military', 'army_score_main', 'army_score_main'], ['offense', 'Offensive points', 'offense', 'offense'], ['defense', 'Defence points', 'defense', 'defense'], ['ships', 'Trader', 'trader_score_secondary', 'trader_score_secondary'], ['resources', 'Resources', 'resources', 'resources'], ['donations', 'Donations', 'donations', 'donations'], ['pillaging', 'Pillaging', 'pillaging', 'pillaging'], ['trade', 'Trade', 'trade', 'trade']];   // [key, label, ika-map scoreType, TNT highscore category]
+const METRICS = [['score', 'Total score', 'score', 'score'], ['builders', 'Master builders', null, 'building_score_main'], ['buildings', 'Building levels', null, 'building_score_secondary'], ['research', 'Scientists', null, 'research_score_main'], ['researchLv', 'Levels of research', null, 'research_score_secondary'], ['army', 'Military', 'army_score_main', 'army_score_main'], ['ships', 'Gold stock', 'trader_score_secondary', 'trader_score_secondary'], ['offense', 'Offensive points', 'offense', 'offense'], ['defense', 'Defence points', 'defense', 'defense'], ['trade', 'Trader', 'trade', 'trade'], ['resources', 'Resources', 'resources', 'resources'], ['donations', 'Donations', 'donations', 'donations'], ['pillaging', 'Pillaging', 'pillaging', 'pillaging']];   // [key, label, ika-map scoreType, TNT highscore category]
 const graphMetric = () => { const k = (tnt.data.storage.playerTracker || {}).graphMetric; return METRICS.some(m => m[0] === k) ? k : 'donations'; };
 // TNT's own history: the highscore reader keeps {t, points} when a figure changed and refreshes `seen` when it did not, so a flat stretch is closed with a last point
 const localSeries = (r, cat) => { const l = (r.highscore || {})[cat] || []; const out = l.map(e => [e.t, e.points]); const last = l[l.length - 1]; if (last && last.seen && last.seen > last.t) out.push([last.seen, last.points]); return out; };
@@ -368,7 +368,7 @@ function donationGraph(recs, full = false) {
     const title = `${mDef[1]}, ${dayText}`;
     // on the graph page the controls go to a side box (graphCtl), the page itself only holds the chart
     const wrap = (body, extra = '') => { if (full) { graphCtl = `${metricBar}${rangeBar}${extra}`; return body; } return foldBox('graph', title, `(<a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">open the graph page</a>)`, `${metricBar}${extra}${body}`); };
-    if (all.length < 2) return mk === 'donations' && !full && ikaOn() ? '' : wrap(`<div style="color:${COLOR.dim};padding:4px 2px">${metricBusy === mk ? 'Loading ...' : ikaOn() && mDef[2] ? 'No history yet for this. It is fetched once a day for the players you follow.' : 'No history yet. TNT reads the highscore of every followed player about once a day; a line needs two readings, so it appears after the second day.'}</div>${full ? `<div style="font-size:10.5px;color:${COLOR.dim};padding:2px">Tracked: ${recs.filter(r => !r.self).map(r => esc(r.name)).join(', ') || 'nobody yet'}</div>` : ''}`);
+    if (all.length < 2) return mk === 'donations' && !full && ikaOn() ? '' : wrap(`<div style="color:${COLOR.dim};padding:4px 2px">${metricBusy === mk ? 'Loading ...' : ikaOn() && mDef[2] ? 'No history yet for this. It is fetched once a day for the players you follow.' : 'No history yet. TNT reads the highscore of every followed player every few hours; a line needs two readings, so it appears after the second one.'}</div>${full ? `<div style="font-size:10.5px;color:${COLOR.dim};padding:2px">Tracked: ${recs.filter(r => !r.self).map(r => esc(r.name)).join(', ') || 'nobody yet'}</div>` : ''}`);
     // our own player is always in the graph, last, in black, so the others can be compared with us
     const me = recs.find(r => r.self);
     const mePts = me && me.ikaMap && seriesOf(me, mk).map(([t, p]) => ({ t, p })).filter(x => x.t >= from);
@@ -417,7 +417,7 @@ function donationGraph(recs, full = false) {
     const dStart = Math.min(...all.map(l => l.pts[0].t)), dEnd = Math.max(...all.map(l => l.pts[l.pts.length - 1].t));
     // tracked players without a line yet (fewer than two readings in the period) are listed too, last, so nobody tracked is missing
     const waiting = recs.filter(r => !r.self).map(r => ({ name: r.name, n: seriesOf(r, mk).filter(x => x[0] >= from).length })).filter(x => x.n < 2).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
-    const waitItem = (w) => `<div title="A line needs two readings; the next daily highscore read adds it" style="display:flex;align-items:center;gap:5px;white-space:nowrap;color:${COLOR.dim};padding:1px 3px;border-bottom:1px dotted #e2d6a8"><b style="flex:none;width:12px;text-align:center;color:#c8c0a8">\u25A1</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(w.name)}</span><span style="flex:none;text-align:right;font-style:italic">${w.n ? '1 reading' : 'no reading yet'}</span></div>`;
+    const waitItem = (w) => `<div title="A line needs two readings; the next highscore read adds it" style="display:flex;align-items:center;gap:5px;white-space:nowrap;color:${COLOR.dim};padding:1px 3px;border-bottom:1px dotted #e2d6a8"><b style="flex:none;width:12px;text-align:center;color:#c8c0a8">\u25A1</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(w.name)}</span><span style="flex:none;text-align:right;font-style:italic">${w.n ? '1 reading' : 'no reading yet'}</span></div>`;
     const lackNote = '';
     const dateLine = Number.isFinite(dStart) && Number.isFinite(dEnd) ? `<div style="font-size:10.5px;color:${COLOR.dim};margin-top:4px">From <b>${dFmt(dStart)}</b> to <b>${dFmt(dEnd)}</b> (${Math.max(1, Math.round((dEnd - dStart) / 86400000))} days). Gain = change over this period.</div>${lackNote}` : lackNote;
     const rowsAll = full ? [...shown.map(legItem), ...waiting.map(waitItem)] : [];
@@ -587,15 +587,16 @@ async function ikaAuto() {
     } catch (e) { pt.ikaAutoErr = `run: ${e && e.message}`; }
     ikaAutoBusy = false; try { rerender(); } catch (e) { /* ignore */ }
 }
-// Once a day every followed player is searched in each highscore category, in the background (the game's own request, never shown).
+// Every 6 hours (or when the list is long, as fast as the gap allows) every followed player is searched in each highscore category, in the background (the game's own request, never shown).
 const HS_TYPES = ['score', 'building_score_main', 'building_score_secondary', 'research_score_main', 'research_score_secondary', 'army_score_main', 'trader_score_secondary', 'offense', 'defense', 'trade', 'resources', 'donations', 'pillaging'];
 let hsAutoBusy = false, hsAutoTimer = null;
+const HS_REREAD = 6 * 3600 * 1000;   // a player is read again after this long: a graph line needs several readings
 const HS_GAP = 10 * 60 * 1000;   // one player (13 searches, 3 s apart) every 10 minutes: far from any rate limit
 const hsLog = (pt, text) => { (pt.hsAutoLog ||= []).push(`${new Date().toTimeString().slice(0, 8)} ${text}`); if (pt.hsAutoLog.length > 30) pt.hsAutoLog.splice(0, pt.hsAutoLog.length - 30); };
 async function hsAuto() {
     const pt = tnt.data.storage.playerTracker;
     if (!pt || hsAutoBusy || typeof tnt.ikariam?.do?.highscore?.search !== 'function' || !tnt.ikariam.observer.snapshot().cityId) return;
-    const rec = Object.values(db()).find(r => (!r.hsScanAt || Date.now() - r.hsScanAt >= IKA_DAY) && (!r.hsTryAt || Date.now() - r.hsTryAt >= 3600 * 1000));
+    const rec = Object.values(db()).find(r => (!r.hsScanAt || Date.now() - r.hsScanAt >= HS_REREAD) && (!r.hsTryAt || Date.now() - r.hsTryAt >= 3600 * 1000));
     if (!rec || Date.now() - (pt.hsAutoTry || 0) < HS_GAP - 5000) return;
     hsAutoBusy = true; pt.hsAutoTry = Date.now(); pt.hsAutoErr = null; rec.hsTryAt = Date.now();   // a player that fails is tried again after an hour, the next one goes first
     let ok = 0, bad = 0;
@@ -891,7 +892,7 @@ function navButtons() {
 // what the automatic readers are doing, so "nothing happens" can be seen at a glance
 function autoStatus() {
     const pt = tnt.data.storage.playerTracker || {}, recs = Object.values(db()), now = Date.now();
-    const done = recs.filter(r => r.hsScanAt && now - r.hsScanAt < IKA_DAY), last = done.sort((a, b) => b.hsScanAt - a.hsScanAt)[0];
+    const done = recs.filter(r => r.hsScanAt && now - r.hsScanAt < HS_REREAD), last = done.sort((a, b) => b.hsScanAt - a.hsScanAt)[0];
     const next = Math.max(0, Math.round(((pt.hsAutoTry || 0) + HS_GAP - now) / 60000));
     const bs = bstore();
     const upToDate = done.length >= recs.length;

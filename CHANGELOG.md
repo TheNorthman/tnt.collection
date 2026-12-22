@@ -4,6 +4,10 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: highscore reader (dev.164)
+- Every followed player is read again after 6 hours (was 24), so graph lines get their second reading the same day.
+- Names of two statistics now match the game: "Gold stock" and "Trader" (they were swapped), in the game's order.
+
 ### Changed: no ika-map wording (dev.162)
 - All visible text that named the outside data source is gone (box title, captions, messages). The Tampermonkey @connect line has to stay, it is what lets the script ask for the data.
 

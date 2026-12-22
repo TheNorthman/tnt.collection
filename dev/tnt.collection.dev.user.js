@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.163
+// @version      3.3.0-dev.164
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5863,7 +5863,7 @@ ${line}
   var GRAPH_GREY = "#b8b09a";
   var graphMode = "abs";
   var graphHidden = /* @__PURE__ */ new Set();
-  var METRICS = [["score", "Total score", "score", "score"], ["builders", "Master builders", null, "building_score_main"], ["buildings", "Building levels", null, "building_score_secondary"], ["research", "Scientists", null, "research_score_main"], ["researchLv", "Levels of research", null, "research_score_secondary"], ["army", "Military", "army_score_main", "army_score_main"], ["offense", "Offensive points", "offense", "offense"], ["defense", "Defence points", "defense", "defense"], ["ships", "Trader", "trader_score_secondary", "trader_score_secondary"], ["resources", "Resources", "resources", "resources"], ["donations", "Donations", "donations", "donations"], ["pillaging", "Pillaging", "pillaging", "pillaging"], ["trade", "Trade", "trade", "trade"]];
+  var METRICS = [["score", "Total score", "score", "score"], ["builders", "Master builders", null, "building_score_main"], ["buildings", "Building levels", null, "building_score_secondary"], ["research", "Scientists", null, "research_score_main"], ["researchLv", "Levels of research", null, "research_score_secondary"], ["army", "Military", "army_score_main", "army_score_main"], ["ships", "Gold stock", "trader_score_secondary", "trader_score_secondary"], ["offense", "Offensive points", "offense", "offense"], ["defense", "Defence points", "defense", "defense"], ["trade", "Trader", "trade", "trade"], ["resources", "Resources", "resources", "resources"], ["donations", "Donations", "donations", "donations"], ["pillaging", "Pillaging", "pillaging", "pillaging"]];
   var graphMetric = () => {
     const k = (tnt.data.storage.playerTracker || {}).graphMetric;
     return METRICS.some((m) => m[0] === k) ? k : "donations";
@@ -5970,7 +5970,7 @@ ${line}
       }
       return foldBox("graph", title, `(<a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">open the graph page</a>)`, `${metricBar}${extra}${body}`);
     };
-    if (all.length < 2) return mk2 === "donations" && !full && ikaOn() ? "" : wrap(`<div style="color:${COLOR.dim};padding:4px 2px">${metricBusy === mk2 ? "Loading ..." : ikaOn() && mDef[2] ? "No history yet for this. It is fetched once a day for the players you follow." : "No history yet. TNT reads the highscore of every followed player about once a day; a line needs two readings, so it appears after the second day."}</div>${full ? `<div style="font-size:10.5px;color:${COLOR.dim};padding:2px">Tracked: ${recs.filter((r) => !r.self).map((r) => esc2(r.name)).join(", ") || "nobody yet"}</div>` : ""}`);
+    if (all.length < 2) return mk2 === "donations" && !full && ikaOn() ? "" : wrap(`<div style="color:${COLOR.dim};padding:4px 2px">${metricBusy === mk2 ? "Loading ..." : ikaOn() && mDef[2] ? "No history yet for this. It is fetched once a day for the players you follow." : "No history yet. TNT reads the highscore of every followed player every few hours; a line needs two readings, so it appears after the second one."}</div>${full ? `<div style="font-size:10.5px;color:${COLOR.dim};padding:2px">Tracked: ${recs.filter((r) => !r.self).map((r) => esc2(r.name)).join(", ") || "nobody yet"}</div>` : ""}`);
     const me = recs.find((r) => r.self);
     const mePts = me && me.ikaMap && seriesOf(me, mk2).map(([t, p]) => ({ t, p })).filter((x) => x.t >= from);
     if (mePts && mePts.length >= 2) all.push({ name: me.name, me: true, pts: mePts, gain: mePts[mePts.length - 1].p - mePts[0].p, pct: mePts[0].p > 0 ? (mePts[mePts.length - 1].p - mePts[0].p) / mePts[0].p * 100 : 0 });
@@ -6021,7 +6021,7 @@ ${line}
     const dFmt = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
     const dStart = Math.min(...all.map((l) => l.pts[0].t)), dEnd = Math.max(...all.map((l) => l.pts[l.pts.length - 1].t));
     const waiting = recs.filter((r) => !r.self).map((r) => ({ name: r.name, n: seriesOf(r, mk2).filter((x) => x[0] >= from).length })).filter((x) => x.n < 2).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
-    const waitItem = (w) => `<div title="A line needs two readings; the next daily highscore read adds it" style="display:flex;align-items:center;gap:5px;white-space:nowrap;color:${COLOR.dim};padding:1px 3px;border-bottom:1px dotted #e2d6a8"><b style="flex:none;width:12px;text-align:center;color:#c8c0a8">\u25A1</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc2(w.name)}</span><span style="flex:none;text-align:right;font-style:italic">${w.n ? "1 reading" : "no reading yet"}</span></div>`;
+    const waitItem = (w) => `<div title="A line needs two readings; the next highscore read adds it" style="display:flex;align-items:center;gap:5px;white-space:nowrap;color:${COLOR.dim};padding:1px 3px;border-bottom:1px dotted #e2d6a8"><b style="flex:none;width:12px;text-align:center;color:#c8c0a8">\u25A1</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc2(w.name)}</span><span style="flex:none;text-align:right;font-style:italic">${w.n ? "1 reading" : "no reading yet"}</span></div>`;
     const lackNote = "";
     const dateLine = Number.isFinite(dStart) && Number.isFinite(dEnd) ? `<div style="font-size:10.5px;color:${COLOR.dim};margin-top:4px">From <b>${dFmt(dStart)}</b> to <b>${dFmt(dEnd)}</b> (${Math.max(1, Math.round((dEnd - dStart) / 864e5))} days). Gain = change over this period.</div>${lackNote}` : lackNote;
     const rowsAll = full ? [...shown.map(legItem), ...waiting.map(waitItem)] : [];
@@ -6290,6 +6290,7 @@ ${line}
   var HS_TYPES = ["score", "building_score_main", "building_score_secondary", "research_score_main", "research_score_secondary", "army_score_main", "trader_score_secondary", "offense", "defense", "trade", "resources", "donations", "pillaging"];
   var hsAutoBusy = false;
   var hsAutoTimer = null;
+  var HS_REREAD = 6 * 3600 * 1e3;
   var HS_GAP = 10 * 60 * 1e3;
   var hsLog = (pt, text2) => {
     (pt.hsAutoLog || (pt.hsAutoLog = [])).push(`${(/* @__PURE__ */ new Date()).toTimeString().slice(0, 8)} ${text2}`);
@@ -6298,7 +6299,7 @@ ${line}
   async function hsAuto() {
     const pt = tnt.data.storage.playerTracker;
     if (!pt || hsAutoBusy || typeof tnt.ikariam?.do?.highscore?.search !== "function" || !tnt.ikariam.observer.snapshot().cityId) return;
-    const rec = Object.values(db()).find((r) => (!r.hsScanAt || Date.now() - r.hsScanAt >= IKA_DAY) && (!r.hsTryAt || Date.now() - r.hsTryAt >= 3600 * 1e3));
+    const rec = Object.values(db()).find((r) => (!r.hsScanAt || Date.now() - r.hsScanAt >= HS_REREAD) && (!r.hsTryAt || Date.now() - r.hsTryAt >= 3600 * 1e3));
     if (!rec || Date.now() - (pt.hsAutoTry || 0) < HS_GAP - 5e3) return;
     hsAutoBusy = true;
     pt.hsAutoTry = Date.now();
@@ -6712,7 +6713,7 @@ ${line}
   }
   function autoStatus() {
     const pt = tnt.data.storage.playerTracker || {}, recs = Object.values(db()), now = Date.now();
-    const done = recs.filter((r) => r.hsScanAt && now - r.hsScanAt < IKA_DAY), last = done.sort((a, b) => b.hsScanAt - a.hsScanAt)[0];
+    const done = recs.filter((r) => r.hsScanAt && now - r.hsScanAt < HS_REREAD), last = done.sort((a, b) => b.hsScanAt - a.hsScanAt)[0];
     const next = Math.max(0, Math.round(((pt.hsAutoTry || 0) + HS_GAP - now) / 6e4));
     const bs = bstore();
     const upToDate = done.length >= recs.length;
