@@ -6,6 +6,7 @@ import { growthMultiUrl, citiesMultiUrl, parseGrowthMulti, parseCitiesMulti, MUL
 import { mergeList, mergeReport, mergeDetail, cleanup as cleanBattles, outcomeOf, opponent, lootTotal, lootSplit, sorted as sortedBattles, withPlayer, tally } from '../../shared/battles.js';
 import { removeSaved, formatMessages } from '../../shared/savedMessages.js';
 import { hidePremiumBanners } from '../../shared/premiumBanner.js';
+import { mergeSpies } from '../../ikariam/spyView.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_BUILDING_INFO } from '../../shared/buildingInfo.js';
 import { newRecord, observeCityView, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, describe, islandPlayers, observeScores, SCORE_FIELDS, observeHighscore } from '../../shared/playerTrack.js';
@@ -180,7 +181,7 @@ function box(rec) {
         ${scoreTable(rec)}
         ${highscoreTable(rec)}
         <h4>Towns</h4>
-        ${towns.length ? `<table><colgroup><col style="width:25%"><col style="width:10%"><col style="width:30%"><col style="width:15%"><col style="width:20%"></colgroup><tr><th>Town</th><th class="r">Level</th><th>Island</th><th>Status</th><th>Seen</th></tr>${towns.map(t => `<tr><td>${esc(t.name)}</td><td class="r">${fmt(t.level)}</td><td>${islandLink(t.islandName || 'island ' + t.islandId, t)}${t.x != null ? ` [${t.x}:${t.y}]` : ''}</td><td>${esc(t.state || 'normal')}</td><td title="${when(t.seen)}">${ago(t.seen)} ago</td></tr>`).join('')}</table>` : '<div>No town seen yet. Visit the island the player lives on.</div>'}
+        ${towns.length ? `<table><colgroup><col style="width:25%"><col style="width:10%"><col style="width:30%"><col style="width:15%"><col style="width:20%"></colgroup><tr><th>Town</th><th class="r">Level</th><th>Island</th><th>Status</th><th>Seen</th></tr>${towns.map(t => `<tr><td>${esc(t.name)}${spyTag(t.id)}</td><td class="r">${fmt(t.level)}</td><td>${islandLink(t.islandName || 'island ' + t.islandId, t)}${t.x != null ? ` [${t.x}:${t.y}]` : ''}</td><td>${esc(t.state || 'normal')}</td><td title="${when(t.seen)}">${ago(t.seen)} ago</td></tr>`).join('')}</table>` : '<div>No town seen yet. Visit the island the player lives on.</div>'}
         ${buildingsBlock(towns)}
         ${days.length ? `<h4>Donated per day</h4><div>${days.map(d => `${d.day} +${fmt(d.delta)}`).join(', ')}</div>` : ''}
         <h4>Changes (newest first, age: m minutes, h hours, d days, w weeks)</h4>
@@ -483,6 +484,7 @@ function dashboard(recs) {
       ${orderSecs([foldBox('islands', 'Islands', '(click a frame for the island dashboard)', `<div class="tntIcGrid">${islands.map(i => islandFrame(i, recs)).join('') || '<div>No island of yours is known yet.</div>'}</div>`),
         weakest.length ? foldBox('bad', 'Weakest donors', '(his donations against the share his workers ask for; 1.0x = fair)', `<div class="tntIcGrid tntIcWide">${weakest.map(x => `<div class="tntIcFrame" data-go-player="${esc(x.r.name)}" style="padding:3px 6px"><div style="display:flex;justify-content:space-between"><b>${esc(x.r.name)}</b>${stateChip(x.r)}</div>${gauge(x.rt, false)}</div>`).join('')}</div>`) : '',
         dashBattles(),
+        dashSpies(),
         donationGraph(recs),
         foldBox('players', 'Players', '(click for the details, click the tag to set friend / neutral / enemy)', `${sortBar()}<div class="tntIcGrid" id="tntIcPlayers">${orderedPlayers(recs).map(r => playerFrame(r, own)).join('') || '<div>No players yet. Visit your islands and open the mines.</div>'}</div>`)])}
     </div></div>`;
@@ -906,6 +908,19 @@ const LOOT_ICON = { wood: 'wood', wine: 'wine', marble: 'marble', crystal: 'glas
 const lootChips = (m) => Object.entries(m).map(([r, n]) => `<span style="white-space:nowrap;margin-right:8px"><img src="/cdn/all/both/resources/icon_${LOOT_ICON[r] || r}.png" alt="" title="${esc(r)}" style="height:16px;vertical-align:middle" onerror="this.remove()"> <b>${fmt(n)}</b> ${esc(r)}</span>`).join('');
 const lootLine = (list) => { const t = lootSplit(list, ownTownNames()), g = Object.keys(t.gained).length, l = Object.keys(t.lost).length; return g || l ? `<div style="margin:3px 0">${g ? `<b style="color:#1d7a1d">Looted:</b> ${lootChips(t.gained)}` : ''}${l ? ` &nbsp; <b style="color:#b52a2a">Lost to them:</b> ${lootChips(t.lost)}` : ''}</div>` : ''; };
 const battleBoxFor = (list, title) => (list.length ? `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>${title}</h3><div class="content" style="padding:4px 8px;"><div>${tallyText(tally(list, ownTownNames()))}</div>${lootLine(list)}<div style="max-height:200px;overflow:auto">${battleTable(list.slice(0, 20))}</div></div></div>` : '');
+// Spies: where mine are (from the Hideout and the spy mission window, as last seen) and how many are left at home
+const sstore = () => (tnt.data.storage.spies ||= { homes: {} });
+const spiesAt = (townId) => Object.values(sstore().homes || {}).reduce((a, h) => a + ((((h.missions || []).find(m => m.targetId === Number(townId)) || {}).count) || 0), 0);
+const spyTag = (townId) => { const n = spiesAt(townId); return n ? ` <span style="color:#1d6a9a;font-weight:normal" title="Your spies in this town (last seen in the Hideout or spy mission window)">spies ${n}</span>` : ''; };
+const dashSpies = () => {
+    const st = sstore(), ids = Object.keys(st.homes || {}).filter(id => st.homes[id].at || (st.homes[id].missions || []).length);
+    if (!ids.length) return foldBox('spies', 'Spies', '', `<div style="color:${COLOR.dim}">Open the Hideout of one of your towns (and the spy mission window of a town) once, and TNT keeps where your spies are.</div>`);
+    const names = {}; try { (tnt.ikariam.get.city.list() || []).forEach(c => { names[c.id] = c.name; }); } catch (e) { /* names unknown */ }
+    const homes = ids.map(id => ({ id, name: names[id] || `town ${id}`, ...st.homes[id] }));
+    const sum = (k) => homes.reduce((a, h) => a + (Number(h[k]) || 0), 0);
+    const rows = homes.map(h => `<tr><td><b>${esc(h.name)}</b></td><td class="r">${h.home == null ? '?' : fmt(h.home)}</td><td class="r">${h.abroad == null ? '?' : fmt(h.abroad)}</td><td class="r">${h.waiting == null ? '?' : fmt(h.waiting)}</td><td class="r">${h.capacity == null ? '?' : fmt(h.capacity)}</td><td style="color:${COLOR.dim}">${h.at ? ago(h.at) + ' ago' : 'only seen abroad'}</td></tr>${(h.missions || []).map(m => `<tr style="font-size:10.5px"><td style="padding-left:14px;color:${COLOR.dim}" colspan="2">&rarr; ${esc(m.town)}${m.x != null ? ` [${m.x}:${m.y}]` : ''}${m.owner ? ` &middot; ${db()[key(m.owner)] ? `<a class="tntPtGo" data-go-player="${esc(m.owner)}">${esc(m.owner)}</a>` : esc(m.owner)}` : ''}</td><td class="r"><b>${m.count == null ? '?' : fmt(m.count)}</b></td><td colspan="2" style="color:${COLOR.dim}">${esc(m.status || '')}</td><td style="color:${COLOR.dim}">${ago(m.at)} ago</td></tr>`).join('')}`).join('');
+    return foldBox('spies', 'Spies', `(at home ${fmt(sum('home'))}, abroad ${fmt(sum('abroad'))}, as last seen in the Hideouts)`, `<table><tr><th>Hideout in</th><th class="r">At home</th><th class="r">Abroad</th><th class="r">Training</th><th class="r">Max</th><th>Seen</th></tr>${rows}</table>`);
+};
 const dashBattles = () => { const all = sortedBattles(bstore()); return all.length ? foldBox('battles', 'Latest battles', '(click a row for the report, <a class="tntPtGo" data-go-battles="1" style="color:#542C0F">all battles</a>)', `<div>${tallyText(tally(all, ownTownNames()))}</div>${lootLine(all)}${battleTable(all.slice(0, 5))}`) : ''; };
 
 export function panelHtml() {
@@ -932,7 +947,7 @@ const sideKind = () => (nav.v === 'map' && !!(tnt.data.storage.playerTracker || 
 const sideWanted = () => !sideBroken;
 // a dashboard area in its own frame that folds in and out; the state is remembered (storage playerTracker.fold)
 // the dashboard frames in the order the user dragged them (storage playerTracker.secOrder); a frame without a name goes last
-const SEC_KEYS = ['islands', 'bad', 'battles', 'graph', 'players'];
+const SEC_KEYS = ['islands', 'bad', 'battles', 'spies', 'graph', 'players'];
 function orderSecs(list) {
     const order = (tnt.data.storage.playerTracker || {}).secOrder || SEC_KEYS;
     const keyOf = (h) => ((/data-sec="([^"]+)"/.exec(h) || [])[1]);
@@ -1211,6 +1226,9 @@ export const playerTrackerModule = {
         });
         setTimeout(() => { try { if (Date.now() - (bstore().autoOkAt || 0) > BT_DAY) battleAuto('daily').catch(() => { /* ignore */ }); } catch (err) { /* ignore */ } }, 75000);
         tnt.debug?.probe?.('battles: auto reader', () => ({ stored: Object.keys(bstore().battles).length, withDetail: Object.values(bstore().battles).filter(b => b.detailSeen).length, lastRun: bstore().autoAt ? `${Math.round((Date.now() - bstore().autoAt) / 60000)} min ago` : null, log: bstore().autoLog || [], lastFetch: tnt.ikariam.do?.battles?.last?.() || null }));
+        ctx.bus.on('ikariam:spies.seen', (e) => {   // Hideout and spy mission window: where the spies are
+            try { if (mergeSpies(sstore(), e.payload)) { save(); if (document.querySelector('#TNTPlayers .tntPane') && (nav.v === 'dash' || nav.v === 'player')) rerender(); } } catch (err) { tnt.core.debug.warn(`[TNT] spies failed: ${err && err.message}`, 1); }
+        });
         ctx.bus.on('ikariam:battle.seen', (e) => {   // Military window: list rows and report pages are stored as the game shows them
             try {
                 const bt = e.payload, st = bstore();

@@ -362,3 +362,10 @@ The first cell row of a player in the mine table holds an Actions column (messag
 - **Battle loot (seen):** wood, wine and sulphur loot titles are real; marble, crystal glass and gold titles are assumed.
 - **Troop transports (seen on a screenshot, markup not recorded):** see the Trade Fleet section; the parser is tolerant and may need tightening.
 - **Trading Post, Temple, Black Market, Embassy (seen as page text):** see the building views section; the meaning of two Temple numbers after "Assign priests" is unknown.
+
+
+## Spies: Hideout and mission window (recorded 2026-12-22)
+- Hideout (view `safehouse`, tab `tabSafehouse`): hidden inputs `cityId` and `position` name the town the Hideout stands in. Block "Info": "You can train N" (the Hideout's capacity), a list "N are waiting on their training", "N are currently working in the defense" (= spies at home) and "N are currently in use" (= spies abroad). Block "Current Spy Missions": one `div.spyinfo` per target town with owner (avatarId, alliance), town link (`view=city&cityId=<target>`, "Name (x:y)"), "N are currently in use" and a status text ("Your spies are awaiting new orders."), plus buttons Send out spy / Mission / Withdraw (`view=spyMissions&targetCityId=..&retreat=1` recalls them).
+- Spy mission window (view `spyMissions&targetCityId=<id>`): hidden `targetCity`, header "Select mission for spies in <town>"; for each own town with spies there `js_spyCount_<cityId>` (agents of that town in the target town) and `js_decoy_spyCount_<cityId>`, with the town name in `div.city_name`. Missions (option value): 6 garrison, 5 warehouse, 3 research, 10 messages, 7 fleet and troop movements, 21 online status, 23 military production, 24 alliance office, 25 form of government, 26 inventions, 27 colonies, 8 recall.
+- With a spy in a town the game sends that town's buildings in the city view; TNT stores them (`ikariam:foreignCity.seen`), confirmed with the Tellar Prime reply (23 buildings).
+- TNT stores `storage.spies.homes[hideoutCityId]` = capacity, waiting, home, abroad and the mission list; the mission window refreshes the count per target town. Everything is "as last seen".
