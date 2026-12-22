@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: Spies frame starts with the foreign towns that have your spies (dev.179)
+- A list of the foreign towns with your spies in them: owner, how many, from which of your towns, status and age. The per-Hideout numbers are reduced to a line in the frame header (at home, abroad).
+
 ### Changed: one building table for all his towns (dev.178)
 - The foreign town buildings are one table: a row per town, columns in the order of your own building table, a thick line, then your average level of the same buildings. His levels are red when above and green when below your average.
 

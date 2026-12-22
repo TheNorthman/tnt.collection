@@ -932,10 +932,21 @@ const dashSpies = () => {
     const st = sstore(), ids = Object.keys(st.homes || {}).filter(id => st.homes[id].at || (st.homes[id].missions || []).length);
     if (!ids.length) return foldBox('spies', 'Spies', '', `<div style="color:${COLOR.dim}">Open the Hideout of one of your towns (and the spy mission window of a town) once, and TNT keeps where your spies are.</div>`);
     const names = {}; try { (tnt.ikariam.get.city.list() || []).forEach(c => { names[c.id] = c.name; }); } catch (e) { /* names unknown */ }
-    const homes = ids.map(id => ({ id, name: names[id] || `town ${id}`, ...st.homes[id] }));
-    const sum = (k) => homes.reduce((a, h) => a + (Number(h[k]) || 0), 0);
-    const rows = homes.map(h => `<tr><td><b>${esc(h.name)}</b></td><td class="r">${h.home == null ? '?' : fmt(h.home)}</td><td class="r">${h.abroad == null ? '?' : fmt(h.abroad)}</td><td class="r">${h.waiting == null ? '?' : fmt(h.waiting)}</td><td class="r">${h.capacity == null ? '?' : fmt(h.capacity)}</td><td style="color:${COLOR.dim}">${h.at ? ago(h.at) + ' ago' : 'only seen abroad'}</td></tr>${(h.missions || []).map(m => `<tr style="font-size:10.5px"><td style="padding-left:14px;color:${COLOR.dim}" colspan="2">&rarr; ${esc(m.town)}${m.x != null ? ` [${m.x}:${m.y}]` : ''}${m.owner ? ` &middot; ${db()[key(m.owner)] ? `<a class="tntPtGo" data-go-player="${esc(m.owner)}">${esc(m.owner)}</a>` : esc(m.owner)}` : ''}</td><td class="r"><b>${m.count == null ? '?' : fmt(m.count)}</b></td><td colspan="2" style="color:${COLOR.dim}">${esc(m.status || '')}</td><td style="color:${COLOR.dim}">${ago(m.at)} ago</td></tr>`).join('')}`).join('');
-    return foldBox('spies', 'Spies', `(at home ${fmt(sum('home'))}, abroad ${fmt(sum('abroad'))}, as last seen in the Hideouts)`, `<table><tr><th>Hideout in</th><th class="r">At home</th><th class="r">Abroad</th><th class="r">Training</th><th class="r">Max</th><th>Seen</th></tr>${rows}</table>`);
+    const sum = (k) => ids.reduce((a, id) => a + (Number(st.homes[id][k]) || 0), 0);
+    // the enemy towns with spies in them, and from which of my towns they were sent
+    const targets = {};
+    for (const id of ids) for (const m of (st.homes[id].missions || [])) {
+        const t = (targets[m.targetId] ||= { id: m.targetId, town: m.town, x: m.x, y: m.y, owner: '', ally: '', status: '', from: [], total: 0, at: 0 });
+        t.town = t.town || m.town; if (m.x != null) { t.x = m.x; t.y = m.y; } if (m.owner) { t.owner = m.owner; t.ally = m.ally || t.ally; } if (m.status && m.at >= t.at) t.status = m.status;
+        t.from.push({ name: names[id] || `town ${id}`, n: m.count || 0 }); t.total += m.count || 0; t.at = Math.max(t.at, m.at || 0);
+    }
+    const list = Object.values(targets).sort((a, b) => b.total - a.total || String(a.town).localeCompare(String(b.town)));
+    const rows = list.map(t => `<tr><td><b>${esc(t.town)}</b>${t.x != null ? ` <span style="color:${COLOR.dim}">[${t.x}:${t.y}]</span>` : ''}</td><td>${t.owner ? (db()[key(t.owner)] ? `<a class="tntPtGo" data-go-player="${esc(t.owner)}">${esc(t.owner)}</a>` : esc(t.owner)) : '<span style="color:' + COLOR.dim + '">?</span>'}${t.ally ? ` <span style="color:${COLOR.dim}">[${esc(t.ally)}]</span>` : ''}</td><td class="r"><b>${fmt(t.total)}</b></td><td style="white-space:normal">${t.from.sort((a, b) => b.n - a.n).map(f => `${esc(f.name)} <b>${f.n}</b>`).join(', ')}</td><td style="color:${COLOR.dim};white-space:normal">${esc(t.status || '')}</td><td style="color:${COLOR.dim}">${ago(t.at)} ago</td></tr>`).join('');
+    const body = list.length
+        ? `<table><tr><th>Town</th><th>Owner</th><th class="r">Spies</th><th>Sent from</th><th>Status</th><th>Seen</th></tr>${rows}</table>`
+        : `<div style="color:${COLOR.dim}">None of your spies are in a foreign town (as last seen).</div>`;
+    const oldest = Math.min(...ids.map(id => st.homes[id].at || Date.now()));
+    return foldBox('spies', 'Spies abroad', `(${fmt(list.length)} town${list.length === 1 ? '' : 's'}, ${fmt(sum('abroad'))} spies; at home ${fmt(sum('home'))} of ${fmt(sum('capacity'))})`, `${body}<div style="margin-top:3px;font-size:10.5px;color:${COLOR.dim}">Hideouts read: ${ids.length} of ${(Object.keys(names).length) || '?'} towns, oldest ${ago(oldest)} ago. Open a Hideout or a mission window to refresh.</div>`);
 };
 const dashBattles = () => { const all = sortedBattles(bstore()); return all.length ? foldBox('battles', 'Latest battles', '(click a row for the report, <a class="tntPtGo" data-go-battles="1" style="color:#542C0F">all battles</a>)', `<div>${tallyText(tally(all, ownTownNames()))}</div>${lootLine(all)}${battleTable(all.slice(0, 5))}`) : ''; };
 
