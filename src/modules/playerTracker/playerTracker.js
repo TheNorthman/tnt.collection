@@ -290,7 +290,9 @@ function playerFrame(rec, own) {
 const RES_ICON = (f) => `<img src="/cdn/all/both/resources/icon_${f}.png" alt="" style="height:26px;width:auto" onerror="this.remove()">`;
 const statTile = (icon, big, label, sub) => `<div class="tntStat"><div class="tntStatIcon">${icon}</div><div><div class="tntStatBig">${big}</div><div class="tntStatLabel">${label}</div><div class="tntStatSub">${sub}</div></div></div>`;
 // donation score gained over the last 30 days for several players in one graph (ika-map history), weakest first
-const GRAPH_COLORS = ['#c0392b', '#2e86c1', '#27ae60', '#d68910', '#8e44ad', '#16a085', '#7f8c8d', '#e91e63'];
+// the biggest lines get strong, well separated colours (best first); the rest are thin and grey so they do not drown the picture
+const GRAPH_COLORS = ['#d62728', '#1f77b4', '#2ca02c', '#ff7f0e', '#9467bd', '#17becf', '#8c564b', '#e377c2', '#bcbd22'];
+const GRAPH_GREY = '#b8b09a';
 // graph views: 'abs' = points gained, 'pct' = growth in % of the player's own start score (a small player is as visible as a big one),
 // 'shape' = every line scaled to its own highest value. A click on a name in the legend hides that line (the others then fill the graph).
 let graphMode = 'abs';
@@ -331,7 +333,6 @@ async function ensureMetric(k) {
 // graph time range in days (0 = everything we have); the dashboard graph always shows 30 days
 const RANGES = [[7, '7 days'], [14, '14 days'], [30, '30 days'], [90, '90 days'], [0, 'All']];
 const graphDays = () => { const d = (tnt.data.storage.playerTracker || {}).graphRange; return RANGES.some(r => r[0] === d) ? d : 30; };
-const lineColor = (i) => (i < GRAPH_COLORS.length ? GRAPH_COLORS[i] : `hsl(${(i * 47) % 360},55%,40%)`);
 const fmtShort = (v) => { const a = Math.abs(v); return a >= 1e9 ? (v / 1e9).toFixed(1) + 'G' : a >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : a >= 1e3 ? (v / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'k' : String(Math.round(v)); };
 function donationGraph(recs, full = false) {
     if (full) graphCtl = '';
@@ -354,7 +355,8 @@ function donationGraph(recs, full = false) {
     const me = recs.find(r => r.self);
     const mePts = me && me.ikaMap && seriesOf(me, mk).map(([t, p]) => ({ t, p })).filter(x => x.t >= from);
     if (mePts && mePts.length >= 2) all.push({ name: me.name, me: true, pts: mePts, gain: mePts[mePts.length - 1].p - mePts[0].p, pct: mePts[0].p > 0 ? (mePts[mePts.length - 1].p - mePts[0].p) / mePts[0].p * 100 : 0 });
-    const colorOf = (l) => (l.me ? '#222' : lineColor(all.indexOf(l)));
+    const rankOf = (l) => all.filter(x => !x.me && x.gain > l.gain).length;   // 0 = the biggest gain
+    const colorOf = (l) => (l.me ? '#222' : rankOf(l) < GRAPH_COLORS.length ? GRAPH_COLORS[rankOf(l)] : GRAPH_GREY);
     const lines = all.filter(l => !graphHidden.has(l.name));
     const val = (l, x) => (graphMode === 'pct' ? (l.pts[0].p > 0 ? (x.p - l.pts[0].p) / l.pts[0].p * 100 : 0) : x.p - l.pts[0].p);
     // falls are drawn too: the scale runs from the lowest to the highest value (always including 0); shape view scales a line by its biggest move up or down
@@ -373,7 +375,8 @@ function donationGraph(recs, full = false) {
         const yText = (v) => (shape ? `${Math.round(v * 100)}%` : graphMode === 'pct' ? `${v.toFixed(v < 10 ? 1 : 0)}%` : fmtShort(v));
         const grid = full ? ticks.map(v => `<line x1="4" x2="${W - 4}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#e5d9ab" vector-effect="non-scaling-stroke"/>`).join('') : `<line x1="4" x2="${W - 4}" y1="${H - 6}" y2="${H - 6}" stroke="#bbb"/>`;
         const zero = lo < 0 ? `<line x1="4" x2="${W - 4}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="#8a7a5a" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>` : '';
-        const poly = zero + lines.map(l => { return `<polyline fill="none" stroke="${colorOf(l)}" stroke-width="${l.me ? 3 : 2}" ${l.me ? 'stroke-dasharray="6 3" ' : ''}vector-effect="non-scaling-stroke" points="${l.pts.map(x => `${X(x.t).toFixed(1)},${Y(norm(l, x)).toFixed(1)}`).join(' ')}"><title>${esc(l.me ? 'Me' : l.name)}</title></polyline>`; }).join('');
+        const strong = (l) => l.me || rankOf(l) < GRAPH_COLORS.length;
+        const poly = zero + lines.slice().sort((a, b) => (strong(a) - strong(b)) || (a.me ? 1 : 0) - (b.me ? 1 : 0)).map(l => { return `<polyline fill="none" stroke="${colorOf(l)}" stroke-width="${l.me ? 3 : strong(l) ? 2.2 : 1}" ${l.me ? 'stroke-dasharray="6 3" ' : ''}${strong(l) ? '' : 'opacity="0.8" '}vector-effect="non-scaling-stroke" points="${l.pts.map(x => `${X(x.t).toFixed(1)},${Y(norm(l, x)).toFixed(1)}`).join(' ')}"><title>${esc(l.me ? 'Me' : l.name)}</title></polyline>`; }).join('');
         const chart = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${H}px;display:block;background:#fbf4dc;border:1px solid #d9c98f">${grid}${poly}</svg>`;
         if (full) {
             const dts = [0, 0.25, 0.5, 0.75, 1].map(f => new Date(t0 + (t1 - t0) * f)).map(d => `${d.getUTCDate()}.${d.getUTCMonth() + 1}.`);
@@ -383,9 +386,10 @@ function donationGraph(recs, full = false) {
     const modeBtn = (k, label) => chip('data-graph-mode', k, label, graphMode === k);
     const presets = full ? `<div style="margin:2px 0"><span style="font-size:10.5px">Show:</span> ${chip('data-graph-sel', 'all', 'All', false)}${chip('data-graph-sel', 'top5', 'Biggest 5', false)}${chip('data-graph-sel', 'small5', 'Smallest 5', false)}${chip('data-graph-sel', 'me', 'Only me', false)}${chip('data-graph-sel', 'none', 'None', false)}</div>` : '';
     const note = { abs: 'points gained per player', pct: 'growth in % of each player\'s own score', shape: 'each line scaled to its own highest value' }[graphMode];
-    const shown = full ? all : all.slice(-12);   // the compact graph lists only the 12 biggest (and you) in its legend, the page lists everybody
-    const legend = `<div style="font-size:10.5px;margin-top:2px;display:flex;flex-wrap:wrap;gap:1px 10px">${shown.length < all.length ? `<span style="color:${COLOR.dim}">${all.length - shown.length} smaller not listed, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">see all</a></span>` : ''}${shown.map(l => { const off = graphHidden.has(l.name); return `<a class="tntPtGo" data-graph-hide="${esc(l.name)}" title="Click to ${off ? 'show' : 'hide'} this line" style="white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;${off ? 'opacity:.4;text-decoration:line-through' : ''}"><b style="color:${colorOf(l)}">\u25A0</b> ${l.me ? 'Me' : esc(l.name)} ${l.gain > 0 ? '+' : ''}${fmt(l.gain)}${l.pct ? ` (${l.pct > 0 ? '+' : ''}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%)` : ''}</a>`; }).join('')}</div>`;
-    return wrap(`${svg}${legend}`, `<div style="margin:2px 0"><span style="font-size:10.5px">View:</span> ${modeBtn('abs', 'Points')}${modeBtn('pct', '% growth')}${modeBtn('shape', 'Shape only')} <span style="font-size:10.5px;color:${COLOR.dim}">${note}, smallest first${metricBusy === mk ? ', loading more ...' : ''}</span></div>${presets}`);
+    const byBig = all.slice().sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0) || b.gain - a.gain);   // you first, then the biggest gain
+    const shown = full ? byBig : byBig.slice(0, 12);   // the compact graph lists only you and the biggest in its legend, the page lists everybody
+    const legend = `<div style="font-size:10.5px;margin-top:2px;display:flex;flex-wrap:wrap;gap:1px 10px">${shown.length < all.length ? `<span style="color:${COLOR.dim}">${all.length - shown.length} more not listed, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">see all</a></span>` : ''}${shown.map(l => { const off = graphHidden.has(l.name); return `<a class="tntPtGo" data-graph-hide="${esc(l.name)}" title="Click to ${off ? 'show' : 'hide'} this line" style="white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;${off ? 'opacity:.4;text-decoration:line-through' : ''}"><b style="color:${colorOf(l)}">${l.me ? '\u2509' : '\u25A0'}</b> ${l.me ? '<b>Me</b>' : esc(l.name)} ${l.gain > 0 ? '+' : ''}${fmt(l.gain)}${l.pct ? ` (${l.pct > 0 ? '+' : ''}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%)` : ''}</a>`; }).join('')}</div>`;
+    return wrap(`${svg}${legend}`, `<div style="margin:2px 0"><span style="font-size:10.5px">View:</span> ${modeBtn('abs', 'Points')}${modeBtn('pct', '% growth')}${modeBtn('shape', 'Shape only')} <span style="font-size:10.5px;color:${COLOR.dim}">${note}, biggest first${metricBusy === mk ? ', loading more ...' : ''}</span></div>${presets}`);
 }
 function graphsView() {
     const recs = Object.values(db());

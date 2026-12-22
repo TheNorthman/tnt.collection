@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.96 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: graph colours (dev.141)
+- The nine biggest lines get strong, well separated colours (biggest = red, then blue, green, orange, ...), all others are thin and grey, you stay dashed black on top. The legend lists you first, then the biggest gain first.
+
 ### Changed: mini graph in the player frames (dev.140)
 - Every player with a donation history (30 days, from the graph data or our own highscore readings) gets the mini graph, not only players whose donations we saw change twice.
 

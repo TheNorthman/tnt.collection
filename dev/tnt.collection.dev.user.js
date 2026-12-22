@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.140
+// @version      3.3.0-dev.141
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5789,7 +5789,8 @@ ${line}
   }
   var RES_ICON = (f) => `<img src="/cdn/all/both/resources/icon_${f}.png" alt="" style="height:26px;width:auto" onerror="this.remove()">`;
   var statTile = (icon2, big, label, sub) => `<div class="tntStat"><div class="tntStatIcon">${icon2}</div><div><div class="tntStatBig">${big}</div><div class="tntStatLabel">${label}</div><div class="tntStatSub">${sub}</div></div></div>`;
-  var GRAPH_COLORS = ["#c0392b", "#2e86c1", "#27ae60", "#d68910", "#8e44ad", "#16a085", "#7f8c8d", "#e91e63"];
+  var GRAPH_COLORS = ["#d62728", "#1f77b4", "#2ca02c", "#ff7f0e", "#9467bd", "#17becf", "#8c564b", "#e377c2", "#bcbd22"];
+  var GRAPH_GREY = "#b8b09a";
   var graphMode = "abs";
   var graphHidden = /* @__PURE__ */ new Set();
   var METRICS = [["donations", "Donations", "donations", "donations"], ["score", "Total score", "score", "score"], ["army", "Military", "army_score_main", "army_score_main"], ["resources", "Resources", "resources", "resources"], ["trade", "Trade", "trade", "trade"], ["ships", "Trade ships", "trader_score_secondary", "trader_score_secondary"], ["pillaging", "Pillaging", "pillaging", "pillaging"], ["offense", "Offense", "offense", "offense"], ["defense", "Defense", "defense", "defense"], ["builders", "Master builders", null, "building_score_main"], ["buildings", "Building levels", null, "building_score_secondary"], ["research", "Scientists", null, "research_score_main"], ["researchLv", "Research levels", null, "research_score_secondary"]];
@@ -5864,7 +5865,6 @@ ${line}
     const d = (tnt.data.storage.playerTracker || {}).graphRange;
     return RANGES.some((r) => r[0] === d) ? d : 30;
   };
-  var lineColor = (i) => i < GRAPH_COLORS.length ? GRAPH_COLORS[i] : `hsl(${i * 47 % 360},55%,40%)`;
   var fmtShort = (v) => {
     const a = Math.abs(v);
     return a >= 1e9 ? (v / 1e9).toFixed(1) + "G" : a >= 1e6 ? (v / 1e6).toFixed(1) + "M" : a >= 1e3 ? (v / 1e3).toFixed(a >= 1e4 ? 0 : 1) + "k" : String(Math.round(v));
@@ -5897,7 +5897,8 @@ ${line}
     const me = recs.find((r) => r.self);
     const mePts = me && me.ikaMap && seriesOf(me, mk2).map(([t, p]) => ({ t, p })).filter((x) => x.t >= from);
     if (mePts && mePts.length >= 2) all.push({ name: me.name, me: true, pts: mePts, gain: mePts[mePts.length - 1].p - mePts[0].p, pct: mePts[0].p > 0 ? (mePts[mePts.length - 1].p - mePts[0].p) / mePts[0].p * 100 : 0 });
-    const colorOf = (l) => l.me ? "#222" : lineColor(all.indexOf(l));
+    const rankOf = (l) => all.filter((x) => !x.me && x.gain > l.gain).length;
+    const colorOf = (l) => l.me ? "#222" : rankOf(l) < GRAPH_COLORS.length ? GRAPH_COLORS[rankOf(l)] : GRAPH_GREY;
     const lines2 = all.filter((l) => !graphHidden.has(l.name));
     const val2 = (l, x) => graphMode === "pct" ? l.pts[0].p > 0 ? (x.p - l.pts[0].p) / l.pts[0].p * 100 : 0 : x.p - l.pts[0].p;
     const shape = graphMode === "shape";
@@ -5916,8 +5917,9 @@ ${line}
       const yText = (v) => shape ? `${Math.round(v * 100)}%` : graphMode === "pct" ? `${v.toFixed(v < 10 ? 1 : 0)}%` : fmtShort(v);
       const grid = full ? ticks.map((v) => `<line x1="4" x2="${W - 4}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#e5d9ab" vector-effect="non-scaling-stroke"/>`).join("") : `<line x1="4" x2="${W - 4}" y1="${H - 6}" y2="${H - 6}" stroke="#bbb"/>`;
       const zero = lo < 0 ? `<line x1="4" x2="${W - 4}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="#8a7a5a" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>` : "";
-      const poly = zero + lines2.map((l) => {
-        return `<polyline fill="none" stroke="${colorOf(l)}" stroke-width="${l.me ? 3 : 2}" ${l.me ? 'stroke-dasharray="6 3" ' : ""}vector-effect="non-scaling-stroke" points="${l.pts.map((x) => `${X(x.t).toFixed(1)},${Y(norm2(l, x)).toFixed(1)}`).join(" ")}"><title>${esc2(l.me ? "Me" : l.name)}</title></polyline>`;
+      const strong = (l) => l.me || rankOf(l) < GRAPH_COLORS.length;
+      const poly = zero + lines2.slice().sort((a, b) => strong(a) - strong(b) || (a.me ? 1 : 0) - (b.me ? 1 : 0)).map((l) => {
+        return `<polyline fill="none" stroke="${colorOf(l)}" stroke-width="${l.me ? 3 : strong(l) ? 2.2 : 1}" ${l.me ? 'stroke-dasharray="6 3" ' : ""}${strong(l) ? "" : 'opacity="0.8" '}vector-effect="non-scaling-stroke" points="${l.pts.map((x) => `${X(x.t).toFixed(1)},${Y(norm2(l, x)).toFixed(1)}`).join(" ")}"><title>${esc2(l.me ? "Me" : l.name)}</title></polyline>`;
       }).join("");
       const chart = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${H}px;display:block;background:#fbf4dc;border:1px solid #d9c98f">${grid}${poly}</svg>`;
       if (full) {
@@ -5928,12 +5930,13 @@ ${line}
     const modeBtn = (k, label) => chip2("data-graph-mode", k, label, graphMode === k);
     const presets = full ? `<div style="margin:2px 0"><span style="font-size:10.5px">Show:</span> ${chip2("data-graph-sel", "all", "All", false)}${chip2("data-graph-sel", "top5", "Biggest 5", false)}${chip2("data-graph-sel", "small5", "Smallest 5", false)}${chip2("data-graph-sel", "me", "Only me", false)}${chip2("data-graph-sel", "none", "None", false)}</div>` : "";
     const note = { abs: "points gained per player", pct: "growth in % of each player's own score", shape: "each line scaled to its own highest value" }[graphMode];
-    const shown = full ? all : all.slice(-12);
-    const legend = `<div style="font-size:10.5px;margin-top:2px;display:flex;flex-wrap:wrap;gap:1px 10px">${shown.length < all.length ? `<span style="color:${COLOR.dim}">${all.length - shown.length} smaller not listed, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">see all</a></span>` : ""}${shown.map((l) => {
+    const byBig = all.slice().sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0) || b.gain - a.gain);
+    const shown = full ? byBig : byBig.slice(0, 12);
+    const legend = `<div style="font-size:10.5px;margin-top:2px;display:flex;flex-wrap:wrap;gap:1px 10px">${shown.length < all.length ? `<span style="color:${COLOR.dim}">${all.length - shown.length} more not listed, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">see all</a></span>` : ""}${shown.map((l) => {
       const off = graphHidden.has(l.name);
-      return `<a class="tntPtGo" data-graph-hide="${esc2(l.name)}" title="Click to ${off ? "show" : "hide"} this line" style="white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;${off ? "opacity:.4;text-decoration:line-through" : ""}"><b style="color:${colorOf(l)}">\u25A0</b> ${l.me ? "Me" : esc2(l.name)} ${l.gain > 0 ? "+" : ""}${fmt2(l.gain)}${l.pct ? ` (${l.pct > 0 ? "+" : ""}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%)` : ""}</a>`;
+      return `<a class="tntPtGo" data-graph-hide="${esc2(l.name)}" title="Click to ${off ? "show" : "hide"} this line" style="white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;${off ? "opacity:.4;text-decoration:line-through" : ""}"><b style="color:${colorOf(l)}">${l.me ? "\u2509" : "\u25A0"}</b> ${l.me ? "<b>Me</b>" : esc2(l.name)} ${l.gain > 0 ? "+" : ""}${fmt2(l.gain)}${l.pct ? ` (${l.pct > 0 ? "+" : ""}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%)` : ""}</a>`;
     }).join("")}</div>`;
-    return wrap(`${svg}${legend}`, `<div style="margin:2px 0"><span style="font-size:10.5px">View:</span> ${modeBtn("abs", "Points")}${modeBtn("pct", "% growth")}${modeBtn("shape", "Shape only")} <span style="font-size:10.5px;color:${COLOR.dim}">${note}, smallest first${metricBusy === mk2 ? ", loading more ..." : ""}</span></div>${presets}`);
+    return wrap(`${svg}${legend}`, `<div style="margin:2px 0"><span style="font-size:10.5px">View:</span> ${modeBtn("abs", "Points")}${modeBtn("pct", "% growth")}${modeBtn("shape", "Shape only")} <span style="font-size:10.5px;color:${COLOR.dim}">${note}, biggest first${metricBusy === mk2 ? ", loading more ..." : ""}</span></div>${presets}`);
   }
   function graphsView() {
     const recs = Object.values(db());
