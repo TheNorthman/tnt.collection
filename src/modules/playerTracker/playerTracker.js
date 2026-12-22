@@ -207,12 +207,7 @@ function buildingsBlock(towns) {
     if (!seen.length) return '';
     return `<h4>Inside the towns <span style="font-weight:normal;color:${COLOR.dim}">(buildings, seen when you looked at the town)</span></h4>${seen.map(t => `<div style="margin:3px 0"><b>${esc(t.name)}</b> <span style="color:${COLOR.dim}">seen ${ago(t.bseen)} ago</span><div style="font-size:10.5px">${Object.values(t.buildings).sort((a, b) => b.level - a.level || a.name.localeCompare(b.name)).map(b => `<span style="display:inline-block;margin:1px 8px 1px 0;white-space:nowrap">${esc(b.name)} <b>${b.level}</b></span>`).join('')}</div></div>`).join('')}`;
 }
-// the metric the small graphs show: what the selected sort chip is about, else the metric picked for the big graph
-const SPARK_BY_SORT = { donation: 'donations', week: 'donations', rating: 'donations', size: 'score', levels: 'buildings' };
-function sparkMetric() {
-    const sm = (tnt.data.storage.playerTracker || {}).sortMode;
-    return SPARK_BY_SORT[sm] || graphMetric();
-}
+const sparkMetric = () => sortKey();
 function spark(rec) {
     // the last 30 days of the selected metric (graph data) when there is one; for donations the old log-based method is the fallback
     const mk = sparkMetric(), mDef = METRICS.find(m => m[0] === mk) || METRICS[0];
@@ -262,37 +257,25 @@ function orderedPlayers(recs) {
     const order = root.order || [], idx = (r) => { const i = order.indexOf(key(r.name)); return i < 0 ? 1e6 : i; };
     const own = ownIslandIds();
     const donated = (r) => donationList(r).filter(d => own.has(d.islandId)).reduce((a, d) => a + (d.amount || 0), 0);
-    const mode = root.sortMode || 'custom';
+    const mode = sortKey();
     const byName = (a, b) => a.name.localeCompare(b.name);
-    const size = (r) => (r.scores || []).slice(-1)[0]?.score ?? -1;
-    const lvl = (r) => townList(r).reduce((a, t) => a + (t.level || 0), 0);
-    const week = Date.now() - 7 * 86400000;
-    const wk = (r) => r.log.filter(e => e.type === 'donation' && !e.baseline && e.from != null && e.t >= week).reduce((a, e) => a + (e.to - e.from), 0);
-    const ratio = (r) => { const x = donorRating(r).ratio; return x == null ? 1e9 : x; };
-    const lastAt = (r) => (r.log.filter(e => !e.baseline).slice(-1)[0] || {}).t || 0;
-    const STATE_RANK = { enemy: 0, '?': 1, neutral: 2, friend: 3 };
-    const cmp = {
-        donation: (a, b) => donated(b) - donated(a),
-        week: (a, b) => wk(b) - wk(a),
-        size: (a, b) => size(b) - size(a),
-        levels: (a, b) => lvl(b) - lvl(a),
-        towns: (a, b) => townList(b).length - townList(a).length,
-        rating: (a, b) => ratio(a) - ratio(b),
-        activity: (a, b) => lastAt(b) - lastAt(a),
-        state: (a, b) => STATE_RANK[stateOf(a)] - STATE_RANK[stateOf(b)],
-        name: byName
-    }[mode];
-    if (cmp) return recs.slice().sort((a, b) => cmp(a, b) || byName(a, b));
-    return recs.slice().sort((a, b) => (idx(a) - idx(b)) || (donated(b) - donated(a)));
+    // the latest reading of the selected metric (highscore data); players without data come last
+    const val = (r) => { if (mode === 'donations') { const d = donated(r); if (d > 0) return d; } const sr = seriesOf(r, mode); return sr.length ? sr[sr.length - 1][1] : -1; };
+    return recs.slice().sort((a, b) => (val(b) - val(a)) || byName(a, b));
 }
-const SORTS = [['custom', 'Custom'], ['donation', 'Donated'], ['week', 'Last 7 days'], ['rating', 'Donor rating'], ['size', 'Points'], ['levels', 'Levels'], ['towns', 'Towns'], ['activity', 'Latest change'], ['state', 'Friend / enemy'], ['name', 'Name']];
-const sortBar = () => { const cur = (tnt.data.storage.playerTracker || {}).sortMode || 'custom'; return `<div style="margin:2px 0"><span style="font-size:10.5px">Sort:</span> ${SORTS.map(([k, l]) => `<span class="tntToggle${cur === k ? ' on' : ''}" data-sort-mode="${k}">${l}</span>`).join(' ')}</div>`; };
+// the sort chips are the highscore categories we hold data for; the chosen one also drives the small graphs
+const sortKey = () => { const k = (tnt.data.storage.playerTracker || {}).sortMode; return METRICS.some(m => m[0] === k) ? k : 'donations'; };
+const sortBar = () => {
+    const cur = sortKey(), recs = Object.values(db());
+    const has = (k) => k === 'donations' || recs.some(r => seriesOf(r, k).length > 0);
+    return `<div style="margin:2px 0"><span style="font-size:10.5px">Show:</span> ${METRICS.filter(m => has(m[0]) || m[0] === cur).map(([k, l]) => `<span class="tntToggle${cur === k ? ' on' : ''}" data-sort-mode="${k}">${l}</span>`).join(' ')}</div>`;
+};
 function playerFrame(rec, own) {
     const towns = townList(rec), rt = donorRating(rec), pts = (rec.scores || []).slice(-1)[0]?.score ?? null;
     const dons = donationList(rec).filter(d => own.has(d.islandId)), him = dons.reduce((a, d) => a + (d.amount || 0), 0);
     const week = Date.now() - 7 * 86400000, wk = rec.log.filter(e => e.type === 'donation' && !e.baseline && e.from != null && e.t >= week).reduce((a, e) => a + (e.to - e.from), 0);
     const last = rec.log.filter(e => !e.baseline).slice(-1)[0], st = STATE_STYLE[stateOf(rec)];
-    return `<div class="tntIcFrame tntIcPlayer" draggable="true" data-go-player="${esc(rec.name)}" data-order-name="${esc(key(rec.name))}" style="border-left:4px solid ${st.c}" title="Click for the details, drag to rearrange">
+    return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc(rec.name)}" data-order-name="${esc(key(rec.name))}" style="border-left:4px solid ${st.c}" title="Click for the details">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:#542C0F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc(rec.allyTag)}]</span>` : ''}</b>${stateChip(rec)}</div>
       <div style="font-size:10.5px;color:${COLOR.dim}">${towns.length} town${towns.length === 1 ? '' : 's'} &middot; levels ${fmt(towns.reduce((a, t) => a + (t.level || 0), 0))} &middot; ${pts == null ? 'points ?' : fmt(pts) + ' pts'}</div>
       ${gauge(rt, true)}
@@ -427,7 +410,7 @@ function dashboard(recs) {
         weakest.length ? foldBox('bad', 'Weakest donors', '(his donations against the share his workers ask for; 1.0x = fair)', `<div class="tntIcGrid tntIcWide">${weakest.map(x => `<div class="tntIcFrame" data-go-player="${esc(x.r.name)}" style="padding:3px 6px"><div style="display:flex;justify-content:space-between"><b>${esc(x.r.name)}</b>${stateChip(x.r)}</div>${gauge(x.rt, false)}</div>`).join('')}</div>`) : '',
         dashBattles(),
         donationGraph(recs),
-        foldBox('players', 'Players', '(drag to rearrange, click for the details, click the tag to set friend / neutral / enemy)', `${sortBar()}<div class="tntIcGrid" id="tntIcPlayers">${orderedPlayers(recs).map(r => playerFrame(r, own)).join('') || '<div>No players yet. Visit your islands and open the mines.</div>'}</div>`)])}
+        foldBox('players', 'Players', '(click for the details, click the tag to set friend / neutral / enemy)', `${sortBar()}<div class="tntIcGrid" id="tntIcPlayers">${orderedPlayers(recs).map(r => playerFrame(r, own)).join('') || '<div>No players yet. Visit your islands and open the mines.</div>'}</div>`)])}
     </div></div>`;
 }
 
