@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.199
+// @version      3.3.0-dev.200
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -987,7 +987,7 @@
     ])), "");
     const tabIC = cols(tnt.playerTracker?.optionsHtml?.() || "", "");
     const I = (d) => `<svg viewBox="0 0 16 16" width="16" height="16" style="vertical-align:-3px;margin-right:7px" fill="none" stroke="#542C0F" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-    const pic = (bg) => `<span class="tntOptPic tntPicBack" style="background:${bg} center / auto 50% no-repeat, linear-gradient(#fdfefc, #f5e2bc);"></span>`;
+    const pic = (bg) => `<span class="tntOptPic tntPicBack" style="background:${bg} center / auto 72% no-repeat, linear-gradient(#f9f5ee, #f5ebde 23%, #f2e5d5 34%, #f3e0c6 45%, #f1dbb8 57%, #ecd1a6 68%, #e8c897 79%, #e9c794);"></span>`;
     const ICONS = {
       general: pic("var(--tntCorner)"),
       city: '<span class="tntOptPic tntPicCity"></span>',
