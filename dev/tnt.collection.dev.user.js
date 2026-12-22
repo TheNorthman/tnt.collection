@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.150
+// @version      3.3.0-dev.151
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5010,7 +5010,7 @@ ${line}
     const toLines = (ls) => ls.map((l) => l.filter(Boolean).join("")).filter(Boolean).map((l) => `<div style="font-size:12px;">${l}</div>`).join("");
     const top = toLines(topLines), lines2 = toLines(chipLines);
     const nts = notes.filter(Boolean).map((n) => `<div style="font-size:10.5px;color:${C.mute};white-space:normal;max-width:300px;">${n}</div>`).join("");
-    const body = top + extraBars.join("") + (b ? bar(b) : "") + lowerBars.join("") + lines2 + nts;
+    const body = top + extraBars.join("") + (b ? b.iconHtml ? iconBar(b.iconHtml, bar(b)) : bar(b) : "") + lowerBars.join("") + lines2 + nts;
     const foot = footer ? `<div style="padding:0 8px 3px;font-size:10px;color:${C.mute};">${footer}</div>` : "";
     const strip3 = Number.isFinite(age) ? `<div title="data age" style="height:2px;background:rgba(179,38,30,${Math.min(1, Math.max(0, age / 3600)).toFixed(2)});"></div>` : "";
     return `<div class="tnt_tip_wide" style="min-width:${minWidth}px;font-size:12px;line-height:1.35;">${head}<div style="padding:4px 8px 1px;">${body}</div>${foot}${strip3}</div>`;
@@ -11435,10 +11435,16 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const types = Object.entries(city.buildings || {});
       const up = types.flatMap(([type, arr]) => (arr || []).filter((b) => b.underConstruction).map((b) => ({ type, b }))).find(Boolean);
       if (up && Number.isFinite(city.constructionEnd) && city.constructionEnd > now) {
-        const name = TNT_BUILDING_DEFINITIONS.find((d) => d.key === up.type)?.name || up.type;
+        const bdef = TNT_BUILDING_DEFINITIONS.find((d) => d.key === up.type), name = bdef?.name || up.type;
         const total = Number.isFinite(city.constructionStart) ? city.constructionEnd - city.constructionStart : NaN;
         const pct3 = Number.isFinite(total) && total > 0 ? Math.max(0, Math.min(100, (now - city.constructionStart) / total * 100)) : 100;
-        bar3 = { pct: pct3, kind: "info", label: `Building ${name} \u2192 ${(up.b.level || 0) + 1}`, right: formatDuration((city.constructionEnd - now) / 1e3) };
+        bar3 = {
+          pct: pct3,
+          kind: "info",
+          label: `Building ${name} \u2192 ${(up.b.level || 0) + 1}`,
+          right: formatDuration((city.constructionEnd - now) / 1e3),
+          iconHtml: bdef?.icon ? `<img src="${bdef.icon}" alt="" title="${name}" style="max-width:24px;max-height:20px;width:auto;height:auto;" onerror="this.remove()">` : ""
+        };
       }
       const events = [];
       RESOURCE_KEYS.forEach((key2) => {

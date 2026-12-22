@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: town tooltip (dev.151)
+- The "Building ..." progress bar has the building picture in front.
+
 ### Changed: player frames (dev.150)
 - With a highscore category selected the player frames show only that category: place, value, 7 and 30 day change, small graph and last change. Donation details show only under Donations.
 
