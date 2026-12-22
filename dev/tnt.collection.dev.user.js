@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.174
+// @version      3.3.0-dev.175
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2713,6 +2713,9 @@
             }
           }
           if (tnt.debug?.report && Array.isArray(arr)) {
+            arr.filter((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && /spy|spies|safehouse|espionage|hideout/i.test(String(t[1][0]))).forEach((m) => tnt.debug.report(`spies: reply html (${m[1][0]})`, String(m[1][1]).replace(/\s+/g, " ").slice(0, 15e3)));
+          }
+          if (tnt.debug?.report && Array.isArray(arr)) {
             const h = arr.find((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && /highscore/i.test(String(t[1][0])));
             if (h) tnt.debug.report("highscore: reply html", String(h[1][1]).replace(/\s+/g, " ").slice(0, 15e3));
           }
@@ -2749,6 +2752,7 @@
         const foreign = cities.filter((c) => c && Number(c.id) > 0 && !mine.has(Number(c.id)));
         return { ownIdsKnown: mine.size, total: cities.length, sample: foreign.slice(0, 2), allKeys: [...new Set(cities.flatMap((c) => c ? Object.keys(c) : []))] };
       });
+      tnt.debug?.probe?.("spies: main view on screen (html, when a spy or hideout view is open)", () => typeof document !== "undefined" && /spy|safehouse|espionage|hideout/i.test(`${document.body && document.body.id} ${location.search}`) ? (document.querySelector("#mainview")?.innerHTML || "").replace(/\s+/g, " ").slice(0, 15e3) : "not open: open the Hideout (spy list) and a spy mission window, then copy the report");
       tnt.debug?.probe?.("replies: last 8 (what a click loads)", () => onReply.ring || []);
       tnt.debug?.probe?.("island: Info box of the selected town (html)", () => typeof document !== "undefined" ? (document.querySelector("#infocontainer")?.innerHTML || "not on screen: click a foreign town on the island view first").slice(0, 6e3) : null);
       tnt.debug?.probe?.("mine: players table header (html)", () => typeof document !== "undefined" ? [...document.querySelectorAll("tr.avatar")].slice(0, 1).map((r) => (r.closest("table").querySelector("tr") || {}).outerHTML) : null);

@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Added: spy views in the dev report (dev.175)
+- The report now keeps the Hideout / spy mission views (what the game says about spies and where they are), the basis for tracking spies.
+
 ### Changed: the game's own tooltip for foreign buildings (dev.174)
 - Hovering a building in the foreign town table shows the same styled tooltip as the other TNT tooltips (level bar against the maximum, my average, best, difference, what the building does).
 
