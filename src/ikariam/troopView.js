@@ -1,3 +1,4 @@
+import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from './static/units.js';
 // troopView.js: the General's "Troop movements" list (view "militaryAdvisor"). Pure, no game access. Real reply recorded 2026-12-22.
 // The table is filled by a script: the changeView tuple carries a third element { viewScriptUrl, viewScriptParams } and
 // viewScriptParams.militaryAndFleetMovements is the list of events (own and foreign movements the player may see):
@@ -33,12 +34,21 @@ export function parseTroopMovements(arr) {
     return { events };
 }
 
+// Picture of a unit or ship from the game's class name in the list (army: "cook", fleet: "ship_ram"); null when unknown.
+// The picture files are named like the class (".../y60_cook_faceright.png", ".../ship_ram_faceright.png").
+export function unitIconUrl(css) {
+    const c = String(css || '').toLowerCase();
+    const list = c.startsWith('ship_') ? TNT_FLEET_UNITS : TNT_ARMY_UNITS;
+    const u = list.find(x => x.icon && (x.icon.toLowerCase().includes(`_${c}_faceright`) || x.icon.toLowerCase().includes(`/${c}_faceright`))) || list.find(x => String(x.key).toLowerCase() === c);
+    return u?.icon || null;
+}
+
 // Own soldiers or war ships that are on their way to town `cityId` (deploy, defend, coming home), soonest first.
 // store = { seenAt, events: [{ ...event, arriveAt }] }. Returns fleet-like rows for the town tooltip (troops:true, units.count).
 export function troopsTo(store, cityId, now = Date.now()) {
     if (!store || !Array.isArray(store.events)) return [];
     return store.events
         .filter(e => e.own && !e.hostile && Number(e.to?.id) === Number(cityId) && Number.isFinite(e.arriveAt) && e.arriveAt > now && (e.soldiers > 0 || e.warShips > 0))
-        .map(e => ({ eventId: e.id, troops: true, returning: e.returning, arriveAt: e.arriveAt, units: { count: e.soldiers + e.warShips }, to: e.to, other: e.from, mission: e.mission, fromMoves: true }))
+        .map(e => ({ eventId: e.id, troops: true, returning: e.returning, arriveAt: e.arriveAt, units: { count: e.soldiers + e.warShips }, unitList: e.units.concat(e.ships.filter(x => !TRANSPORT_SHIPS.test(x.css))), to: e.to, other: e.from, mission: e.mission, fromMoves: true }))
         .sort((a, b) => a.arriveAt - b.arriveAt);
 }

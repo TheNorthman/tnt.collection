@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTroopMovements, troopsTo } from '../../src/ikariam/troopView.js';
+import { parseTroopMovements, troopsTo, unitIconUrl } from '../../src/ikariam/troopView.js';
 
 // condensed from the real reply of 2026-12-22 (one cook deployed Korsør -> København, one wine freighter)
 const params = { currentTime: 1797926185, militaryAndFleetMovements: [
@@ -28,4 +28,10 @@ test('troopsTo lists own soldiers on their way to a town, not goods', () => {
     assert.equal(t.length, 1); assert.equal(t[0].units.count, 1); assert.equal(t[0].other.name, 'Korsør');
     assert.equal(troopsTo(store, 13200, now).length, 0);
     assert.equal(troopsTo(store, 13196, now + 600000).length, 0);
+});
+test('unit pictures from the game class names', () => {
+    assert.match(unitIconUrl('cook'), /y60_cook_faceright\.png$/);
+    assert.match(unitIconUrl('phalanx'), /phalanx/);
+    assert.match(unitIconUrl('ship_ram'), /ship_ram_faceright/);
+    assert.equal(unitIconUrl('nothing'), null);
 });

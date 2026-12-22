@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.188
+// @version      3.3.0-dev.189
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2544,6 +2544,44 @@
     return false;
   }
 
+  // src/ikariam/static/units.js
+  var ARMY_SPRITE = "/cdn/all/both/characters/military/unitsprites_x34_y35_enhanced.png";
+  var FLEET_SPRITE = "/cdn/all/both/characters/fleet/unitfleets_x34_y34_enhanced.png";
+  var ARMY_ROW_Y = -36;
+  var FLEET_ROW_Y = -35;
+  var army = (code, key2, name, file, x) => ({ code, key: key2, name, kind: "army", icon: file ? `/cdn/all/both/characters/military/x60_y60/y60_${file}_faceright.png` : null, sprite: { url: ARMY_SPRITE, x, y: ARMY_ROW_Y, w: 34, h: 35 } });
+  var fleet = (code, key2, name, file, x) => ({ code, key: key2, name, kind: "fleet", icon: `/cdn/all/both/characters/fleet/60x60/ship_${file}_faceright.png`, sprite: { url: FLEET_SPRITE, x, y: FLEET_ROW_Y, w: 34, h: 34 } });
+  var TNT_ARMY_UNITS = [
+    army("s303", "hoplite", "Hoplite", "phalanx", -72),
+    army("s308", "steamGiant", "Steam Giant", "steamgiant", -252),
+    army("s315", "spearman", "Spearman", "spearman", -540),
+    army("s302", "swordsman", "Swordsman", "swordsman", -36),
+    army("s301", "slinger", "Slinger", "slinger", 0),
+    army("s313", "archer", "Archer", "archer", -108),
+    army("s304", "marksman", "Sulphur Carabineer", "marksman", -144),
+    army("s307", "ram", "Battering Ram", "ram", -432),
+    army("s306", "catapult", "Catapult", "catapult", -360),
+    army("s305", "mortar", "Mortar", "mortar", -395),
+    army("s312", "gyrocopter", "Gyrocopter", "gyrocopter", -288),
+    army("s309", "bombardier", "Balloon-Bombardier", "bombardier", -324),
+    army("s310", "cook", "Cook", "cook", -216),
+    army("s311", "medic", "Doctor", "medic", -180),
+    army("s319", "spartan", "Spartan", null, -612)
+  ];
+  var TNT_FLEET_UNITS = [
+    fleet("s211", "fireShip", "Fire Ship", "flamethrower", -108),
+    fleet("s216", "steamRam", "Steam Ram", "steamboat", -180),
+    fleet("s210", "ramShip", "Ram Ship", "ram", -36),
+    fleet("s213", "ballistaShip", "Ballista Ship", "ballista", -72),
+    fleet("s214", "catapultShip", "Catapult Ship", "catapult", -144),
+    fleet("s215", "mortarShip", "Mortar Ship", "mortar", -216),
+    fleet("s217", "rocketShip", "Rocket Ship", "rocketship", -396),
+    fleet("s212", "divingBoat", "Diving Boat", "submarine", -252),
+    fleet("s218", "paddleSpeedboat", "Paddle Speedboat", "paddlespeedship", -360),
+    fleet("s219", "balloonCarrier", "Balloon Carrier", "ballooncarrier", -324),
+    fleet("s220", "tender", "Tender", "tender", -288)
+  ];
+
   // src/ikariam/troopView.js
   var n = (v) => {
     const x = Number(String(v ?? "").replace(/[^\d]/g, ""));
@@ -2583,9 +2621,15 @@
     });
     return { events };
   }
+  function unitIconUrl(css2) {
+    const c = String(css2 || "").toLowerCase();
+    const list = c.startsWith("ship_") ? TNT_FLEET_UNITS : TNT_ARMY_UNITS;
+    const u = list.find((x) => x.icon && (x.icon.toLowerCase().includes(`_${c}_faceright`) || x.icon.toLowerCase().includes(`/${c}_faceright`))) || list.find((x) => String(x.key).toLowerCase() === c);
+    return u?.icon || null;
+  }
   function troopsTo(store2, cityId, now = Date.now()) {
     if (!store2 || !Array.isArray(store2.events)) return [];
-    return store2.events.filter((e) => e.own && !e.hostile && Number(e.to?.id) === Number(cityId) && Number.isFinite(e.arriveAt) && e.arriveAt > now && (e.soldiers > 0 || e.warShips > 0)).map((e) => ({ eventId: e.id, troops: true, returning: e.returning, arriveAt: e.arriveAt, units: { count: e.soldiers + e.warShips }, to: e.to, other: e.from, mission: e.mission, fromMoves: true })).sort((a, b) => a.arriveAt - b.arriveAt);
+    return store2.events.filter((e) => e.own && !e.hostile && Number(e.to?.id) === Number(cityId) && Number.isFinite(e.arriveAt) && e.arriveAt > now && (e.soldiers > 0 || e.warShips > 0)).map((e) => ({ eventId: e.id, troops: true, returning: e.returning, arriveAt: e.arriveAt, units: { count: e.soldiers + e.warShips }, unitList: e.units.concat(e.ships.filter((x) => !TRANSPORT_SHIPS.test(x.css))), to: e.to, other: e.from, mission: e.mission, fromMoves: true })).sort((a, b) => a.arriveAt - b.arriveAt);
   }
 
   // src/ikariam/movementProbe.js
@@ -8677,44 +8721,6 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     return t;
   }
 
-  // src/ikariam/static/units.js
-  var ARMY_SPRITE = "/cdn/all/both/characters/military/unitsprites_x34_y35_enhanced.png";
-  var FLEET_SPRITE = "/cdn/all/both/characters/fleet/unitfleets_x34_y34_enhanced.png";
-  var ARMY_ROW_Y = -36;
-  var FLEET_ROW_Y = -35;
-  var army = (code, key2, name, file, x) => ({ code, key: key2, name, kind: "army", icon: file ? `/cdn/all/both/characters/military/x60_y60/y60_${file}_faceright.png` : null, sprite: { url: ARMY_SPRITE, x, y: ARMY_ROW_Y, w: 34, h: 35 } });
-  var fleet = (code, key2, name, file, x) => ({ code, key: key2, name, kind: "fleet", icon: `/cdn/all/both/characters/fleet/60x60/ship_${file}_faceright.png`, sprite: { url: FLEET_SPRITE, x, y: FLEET_ROW_Y, w: 34, h: 34 } });
-  var TNT_ARMY_UNITS = [
-    army("s303", "hoplite", "Hoplite", "phalanx", -72),
-    army("s308", "steamGiant", "Steam Giant", "steamgiant", -252),
-    army("s315", "spearman", "Spearman", "spearman", -540),
-    army("s302", "swordsman", "Swordsman", "swordsman", -36),
-    army("s301", "slinger", "Slinger", "slinger", 0),
-    army("s313", "archer", "Archer", "archer", -108),
-    army("s304", "marksman", "Sulphur Carabineer", "marksman", -144),
-    army("s307", "ram", "Battering Ram", "ram", -432),
-    army("s306", "catapult", "Catapult", "catapult", -360),
-    army("s305", "mortar", "Mortar", "mortar", -395),
-    army("s312", "gyrocopter", "Gyrocopter", "gyrocopter", -288),
-    army("s309", "bombardier", "Balloon-Bombardier", "bombardier", -324),
-    army("s310", "cook", "Cook", "cook", -216),
-    army("s311", "medic", "Doctor", "medic", -180),
-    army("s319", "spartan", "Spartan", null, -612)
-  ];
-  var TNT_FLEET_UNITS = [
-    fleet("s211", "fireShip", "Fire Ship", "flamethrower", -108),
-    fleet("s216", "steamRam", "Steam Ram", "steamboat", -180),
-    fleet("s210", "ramShip", "Ram Ship", "ram", -36),
-    fleet("s213", "ballistaShip", "Ballista Ship", "ballista", -72),
-    fleet("s214", "catapultShip", "Catapult Ship", "catapult", -144),
-    fleet("s215", "mortarShip", "Mortar Ship", "mortar", -216),
-    fleet("s217", "rocketShip", "Rocket Ship", "rocketship", -396),
-    fleet("s212", "divingBoat", "Diving Boat", "submarine", -252),
-    fleet("s218", "paddleSpeedboat", "Paddle Speedboat", "paddlespeedship", -360),
-    fleet("s219", "balloonCarrier", "Balloon Carrier", "ballooncarrier", -324),
-    fleet("s220", "tender", "Tender", "tender", -288)
-  ];
-
   // src/shared/icons.js
   var BASE = "/cdn/all/both/";
   var TNT_ICONS = {
@@ -11857,7 +11863,11 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const fleets = own.concat(key2 ? [] : troopsTo(tnt.data.storage.troopMoves, cityId, now).filter((f) => !have.has(f.eventId))).sort((a, b) => a.arriveAt - b.arriveAt);
     if (!fleets.length) return null;
     const HELM = '<span style="display:inline-block;width:9px;height:17px;vertical-align:middle;margin-right:2px;background:url(/cdn/all/both/ikipedia/helm.png) no-repeat left top;background-size:contain;mix-blend-mode:multiply;"></span>';
-    const cargoOf = (f) => f.troops ? `${HELM}${bold(fmt(f.units?.count || 0))}` : goods(f.cargo);
+    const unitPic = (u) => {
+      const url = unitIconUrl(u.css);
+      return url ? `<img src="${url}" alt="" title="${u.css}" style="height:18px;width:auto;vertical-align:middle;margin-right:1px;" onerror="this.remove()">` : "";
+    };
+    const cargoOf = (f) => f.troops ? f.unitList?.length ? f.unitList.map((u) => `${unitPic(u) || HELM}${bold(fmt(u.n))}`).join(" ") : `${HELM}${bold(fmt(f.units?.count || 0))}` : goods(f.cargo);
     const goods = (cargo) => (key2 ? [key2] : RESOURCE_KEYS).filter((k) => cargo[k] > 0).map((k) => `${resIcon(k)}${bold(fmt(cargo[k]))}`).join(" ");
     const routes = tnt.data.storage.fleetRoutes?.routes;
     const TRACK_W = 110, GRAD = "linear-gradient(90deg,#f2a23c,#7cc47c)";

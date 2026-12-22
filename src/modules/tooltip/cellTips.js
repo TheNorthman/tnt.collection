@@ -16,7 +16,7 @@ import { tip, chip, bar, zoneBar, segBar, iconBar, frame, housingBar, fmt, TIP_C
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, resourceFacts } from '../../shared/resourceInfo.js';
 import { warehouseSafe, wineOutlook } from '../../shared/cityFacts.js';
 import { incomingTo, cargoTotals, journeyProgress } from '../../shared/incoming.js';
-import { troopsTo } from '../../ikariam/troopView.js';
+import { troopsTo, unitIconUrl } from '../../ikariam/troopView.js';
 
 // Wine runway bar (full = 14 days; red under 1 day, orange 1 to 7, green over 7), shared by the resource and the town tooltip
 const RES_INDEX = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
@@ -119,7 +119,8 @@ function incomingBlock(cityId, key = null) {
     if (!fleets.length) return null;
     // troop transports: the game's helm picture and the number of soldiers on board
     const HELM = '<span style="display:inline-block;width:9px;height:17px;vertical-align:middle;margin-right:2px;background:url(/cdn/all/both/ikipedia/helm.png) no-repeat left top;background-size:contain;mix-blend-mode:multiply;"></span>';
-    const cargoOf = (f) => (f.troops ? `${HELM}${bold(fmt(f.units?.count || 0))}` : goods(f.cargo));
+    const unitPic = (u) => { const url = unitIconUrl(u.css); return url ? `<img src="${url}" alt="" title="${u.css}" style="height:18px;width:auto;vertical-align:middle;margin-right:1px;" onerror="this.remove()">` : ''; };
+    const cargoOf = (f) => (f.troops ? (f.unitList?.length ? f.unitList.map(u => `${unitPic(u) || HELM}${bold(fmt(u.n))}`).join(' ') : `${HELM}${bold(fmt(f.units?.count || 0))}`) : goods(f.cargo));
     const goods = (cargo) => (key ? [key] : RESOURCE_KEYS).filter(k => cargo[k] > 0).map(k => `${resIcon(k)}${bold(fmt(cargo[k]))}`).join(' ');
     // the arrival time sits on a bar that shows how far the transport has come (when the journey time of its route is known)
     const routes = tnt.data.storage.fleetRoutes?.routes;

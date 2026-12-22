@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Added: unit pictures in the deployment rows (dev.189)
+- Soldiers and war ships on their way show the game's picture of each unit type with its number (a cook shows the cook).
+
 ### Added: troop and fleet deployments are tracked (dev.188)
 - Soldiers and war ships on their way (Deploy troops/fleets, Defend town/port, coming home) are read from the General's Troop movements and shown in the town tooltip's Transport frame (helm icon and number, from where, arrival).
 - After the game answers "Your order was carried out." to a Deploy or Defend dialog, TNT reads the list by itself (0.8 s and 5 s later). The list is also stored whenever you open it.
