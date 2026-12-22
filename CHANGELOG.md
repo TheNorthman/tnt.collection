@@ -25,6 +25,9 @@ Dev builds 3.3.0-dev.5 to dev.210 (branch `claude.ai`). The big new thing is the
 ### Fixed: Town lists in tooltips follow the chosen town order (dev.203)
 - Towns with the same level (Palace, building and other tooltips) are listed in the game's town order instead of the stored order.
 
+### Added: Donation rule chip on the player frames (dev.221)
+- A small red to green chip shows a player's donation score as a share of his Total score (or Master builders; Options > Intelligence Center), against a target of 20 % (10 to 30 %).
+
 ### Added: Island frames can be moved (dev.220)
 - Drag an island frame on the dashboard to a new place; the order is saved (storage playerTracker.islandOrder) and "Reset layout" clears it.
 

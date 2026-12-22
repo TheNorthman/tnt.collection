@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.220
+// @version      3.3.0-dev.221
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1000,7 +1000,7 @@
         ["tntIcAutoHighscore", tnt.settings.get("icAutoHighscore", true) !== false, "Read highscores", "Look up each followed player in the highscore lists. This feeds the graphs"],
         ["tntIcAutoBattles", tnt.settings.get("icAutoBattles", true) !== false, "Read battle reports", "Store new combat reports after the General shows an alert (the game deletes reports after about 14 days)"],
         ["tntIcOnlineData", tnt.settings.get("icOnlineData", true) !== false, "Online player data", "Fetch town lists and score history of followed players from a public data service (only the player names are sent). Off keeps everything local"]
-      ]) + selRow("tntIcHsGapMin", "One player every", "Time between two highscore players (13 lookups, 3 seconds apart, per player)", HS_GAPS, pick("icHsGapMin", 3, HS_GAPS)) + selRow("tntIcHsRereadH", "Read a player again after", "How old a highscore reading must be before the player is read again. A graph line needs several readings", HS_REREADS, pick("icHsRereadH", 6, HS_REREADS)) + selRow("tntIcBattleMax", "Battle reports per run", "Most reports read in one automatic run (15 seconds apart)", BT_MAXES, pick("icBattleMax", 12, BT_MAXES))) + section("Players", rows([
+      ]) + selRow("tntIcHsGapMin", "One player every", "Time between two highscore players (13 lookups, 3 seconds apart, per player)", HS_GAPS, pick("icHsGapMin", 3, HS_GAPS)) + selRow("tntIcHsRereadH", "Read a player again after", "How old a highscore reading must be before the player is read again. A graph line needs several readings", HS_REREADS, pick("icHsRereadH", 6, HS_REREADS)) + selRow("tntIcBattleMax", "Battle reports per run", "Most reports read in one automatic run (15 seconds apart)", BT_MAXES, pick("icBattleMax", 12, BT_MAXES))) + section("Players", selRow("tntIcRuleBase", "Donation rule: compared with", "The donation score of a player is shown as a share of this score, in a red to green chip on his frame", [["score", "Total score"], ["builders", "Master builders"]], pick("icRuleBase", "score", [["score"], ["builders"]])) + selRow("tntIcRulePct", "Donation rule: should be at least", "The share of that score a player should have donated (green at or above it)", [[10, "10%"], [15, "15%"], [20, "20%"], [25, "25%"], [30, "30%"]], pick("icRulePct", 20, [[10], [15], [20], [25], [30]])) + rows([
         ["tntIcAutoFollow", tnt.settings.get("icAutoFollow", true) !== false, "Follow players on my islands", "Follow every other player on an island where you have a town. Off: only players you pick yourself"]
       ])) + section("Graph defaults", selRow("tntIcGraphMetric", "Statistic", "The statistic the graph opens with", icCh.metrics, pick("icGraphMetric", "donations", icCh.metrics)) + selRow("tntIcGraphDays", "Period", "The period the graph opens with (a choice made in the graph is kept as before)", icCh.ranges, pick("icGraphDays", 30, icCh.ranges)) + selRow("tntIcGraphLines", "Lines in the dashboard graph", "Most players drawn in the graph (the biggest changes first)", LINES, pick("icGraphLines", 60, LINES))),
       (tnt.playerTracker?.optionsHtml?.() || "") + section("Dashboard frames", rows(icCh.secs.map(([k, l]) => ["tntIcShow_" + k, tnt.settings.get("icShow_" + k, true) !== false, l, "Show the " + l.toLowerCase() + " frame on the dashboard. Order and folding stay as dragged"])) + rows([["tntIcShowStatus", tnt.settings.get("icShowStatus", true) !== false, "Status box", "The Status box under Navigation (last highscore and battle reads)"]]))
@@ -1144,7 +1144,7 @@
       $('[id^="tntIcShow_"]').each(function() {
         tnt.settings.set("icShow_" + this.id.slice("tntIcShow_".length), $(this).is(":checked"));
       });
-      [["tntIcHsGapMin", "icHsGapMin", 1], ["tntIcHsRereadH", "icHsRereadH", 1], ["tntIcBattleMax", "icBattleMax", 1], ["tntIcGraphDays", "icGraphDays", 1], ["tntIcGraphLines", "icGraphLines", 1], ["tntIcGraphMetric", "icGraphMetric", 0]].forEach(([id, k, num9]) => {
+      [["tntIcHsGapMin", "icHsGapMin", 1], ["tntIcHsRereadH", "icHsRereadH", 1], ["tntIcBattleMax", "icBattleMax", 1], ["tntIcGraphDays", "icGraphDays", 1], ["tntIcGraphLines", "icGraphLines", 1], ["tntIcGraphMetric", "icGraphMetric", 0], ["tntIcRulePct", "icRulePct", 1], ["tntIcRuleBase", "icRuleBase", 0]].forEach(([id, k, num9]) => {
         const v = $(`#${id}`).val();
         if (v != null && v !== "") tnt.settings.set(k, num9 ? Number(v) : v);
       });
@@ -5597,6 +5597,52 @@ ${line}
     shipyard: "Builds warships; its level decides which ships can be built."
   });
 
+  // src/shared/icons.js
+  var BASE = "/cdn/all/both/";
+  var TNT_ICONS = {
+    gold: { src: `${BASE}resources/icon_gold.png`, text: "gold" },
+    upkeep: { src: `${BASE}resources/icon_upkeep.png`, text: "upkeep" },
+    ambrosia: { src: `${BASE}resources/icon_ambrosia_small.png`, text: "ambrosia" },
+    population: { src: `${BASE}resources/icon_population.png`, text: "pop" },
+    citizen: { src: `${BASE}resources/icon_citizen.png`, text: "free" },
+    scientist: { src: `${BASE}characters/scientist.png`, text: "scientists", h: 18 },
+    // portrait like the priest (resources/icon_scientist.png exists but shows nothing useful)
+    garrisonLand: { src: `${BASE}advisors/military/bang_soldier.png`, text: "land garrison", h: 18 },
+    // from the game's CSS .garrisonLimit
+    garrisonSea: { src: `${BASE}advisors/military/bang_ship.png`, text: "sea garrison", h: 18 },
+    // .garrisonLimitSea
+    priest: { src: `${BASE}characters/templer.png`, text: "priests", h: 18 },
+    // portrait from the game's temple CSS (.priests)
+    warehouse: { src: `${BASE}buildings/y100/warehouse.png`, text: "warehouse", h: 16 },
+    // building picture, small
+    safe: { src: "//gf2.geo.gfsrv.net/cdnd8/4ff1b6cc9c251b3b07385d7dba64bc.png", text: "safe", h: 16 },
+    // "theft security" picture from the game (Ronny, 2026-12-20); a CDN path, not under /cdn/all/both/
+    research: { src: `${BASE}resources/icon_research.png`, text: "research" },
+    actionPoints: { src: `${BASE}resources/icon_actionpoints.png`, text: "action points" },
+    time: { src: `${BASE}resources/icon_time.png`, text: "time" },
+    ship: { src: "https://gf3.geo.gfsrv.net/cdne6/dae19f5400587672a3198c7094c05f.png", text: "transporters", h: 18 },
+    // the game's own transporter picture (Ronny, 2026-12-22)
+    freighter: { src: "https://gf3.geo.gfsrv.net/cdn81/01887ed2afbd67b07de9561b5e202d.png", text: "freighters", h: 18 },
+    // no picture of the game known for satisfaction yet: a plain smiley character
+    happy: { src: `${BASE}smilies/happy.png`, text: "satisfaction", h: 16 }
+    // the game's own smiley (same pictures as the Happiness column)
+  };
+  var attr = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  function icon(name, title) {
+    const d = TNT_ICONS[name];
+    if (!d) return "";
+    const t = attr(title || d.text);
+    if (d.char) return `<span title="${t}" style="font-size:13px;line-height:1;vertical-align:middle;">${d.char}</span>`;
+    return `<img src="${d.src}" alt="${attr(d.text)}" title="${t}" style="height:${d.h || 14}px;width:auto;max-width:100%;object-fit:contain;vertical-align:middle;" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
+  }
+  var GOOD_FILE = { 1: "wine", 2: "marble", 3: "crystal", 4: "sulfur" };
+  function cityLabel(city, fallback = "?", plain = false) {
+    const name = String(city && city.name || fallback);
+    const good = GOOD_FILE[city && (city.producedTradegood ?? city.tradegood)];
+    if (!good || plain) return name;
+    return `<img src="${BASE}resources/icon_${good}.png" alt="" style="height:14px;width:auto;vertical-align:middle;margin-right:4px;" onerror="this.remove()">${name}`;
+  }
+
   // src/shared/playerTrack.js
   var LOG_MAX = 300;
   var same2 = (a, b) => String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
@@ -6237,6 +6283,25 @@ ${line}
   };
   var hsNow = null;
   var refreshIcon = (rec) => hsNow && hsNow.name === rec.name ? `<span style="font-weight:normal;font-size:10.5px;color:${COLOR.dim}" title="Reading the highscore lists">&#8635; ${hsNow.n}/${hsNow.total}</span>` : `<span class="tntPtGo" data-hs-refresh="${esc2(rec.name)}" style="cursor:pointer;font-weight:bold;color:#542C0F" title="Read this player's highscore lists now">&#8635;</span>`;
+  function donationRule(rec) {
+    const baseKey = opt("icRuleBase", "score") === "builders" ? "builders" : "score", target = Math.max(1, Number(opt("icRulePct", 20)) || 20) / 100;
+    const lastOf = (a) => {
+      const v = a && a.length ? a[a.length - 1][1] : null;
+      return Number.isFinite(v) ? v : null;
+    };
+    const donate = lastOf(rec.ikaMap && rec.ikaMap.donate) ?? lastOf(localSeries(rec, "donations"));
+    const base = lastOf(seriesOf(rec, baseKey));
+    if (donate == null || base == null || base <= 0) return null;
+    return { ratio: donate / base, target, donate, base, baseLabel: baseKey === "builders" ? "Master builders" : "Total score" };
+  }
+  function ruleChip(rec) {
+    const r = donationRule(rec);
+    if (!r) return "";
+    const pos = Math.max(0, Math.min(1, r.ratio / r.target));
+    const pct3 = (v) => `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`;
+    const tip2 = `Donation score ${fmt2(r.donate)} is ${pct3(r.ratio)} of the ${r.baseLabel.toLowerCase()} (${fmt2(r.base)}). The rule: at least ${pct3(r.target)}.`;
+    return `<span title="${esc2(tip2)}" style="position:relative;display:inline-flex;align-items:center;gap:3px;height:15px;padding:0 6px 0 4px;border:1px solid #8a7a5a;border-radius:8px;overflow:hidden;font-size:10px;font-weight:bold;color:#2b1d0a;background:linear-gradient(90deg,#e8695f,#f2c744 50%,#7cc47c)"><span style="position:absolute;left:${(pos * 100).toFixed(0)}%;top:0;bottom:0;width:2px;margin-left:-1px;background:#2b1d0a"></span><span style="position:relative">${icon("gold", "donation score")}</span><span style="position:relative">${pct3(r.ratio)} of ${pct3(r.target)}</span></span>`;
+  }
   function metricFrame(rec, mk2) {
     const m = METRICS.find((x) => x[0] === mk2) || METRICS[0], st = STATE_STYLE[stateOf(rec)];
     const sr = seriesOf(rec, mk2), last = sr[sr.length - 1], pos = (((rec.highscore || {})[m[3]] || []).slice(-1)[0] || {}).pos;
@@ -6254,6 +6319,7 @@ ${line}
     })() : "no change yet";
     return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc2(rec.name)}" data-order-name="${esc2(key(rec.name))}" style="border-left:4px solid ${st.c}" title="Click for the details">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:#542C0F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc2(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc2(rec.allyTag)}]</span>` : ""} ${refreshIcon(rec)}</b>${stateChip(rec)}</div>
+      <div style="margin:1px 0 2px">${ruleChip(rec)}</div>
       <div style="font-size:10.5px;color:${COLOR.dim}">${esc2(m[1])}${pos ? ` &middot; place ${fmt2(pos)}` : ""}</div>
       <div style="font-size:15px;font-weight:bold;color:#542C0F;line-height:1.3">${last ? fmt2(last[1]) : "?"}</div>
       <div style="font-size:10.5px">${chg(delta(7), "7 days")} &middot; ${chg(delta(30), "30 days")}</div>
@@ -6269,6 +6335,7 @@ ${line}
     const last = rec.log.filter((e) => !e.baseline).slice(-1)[0], st = STATE_STYLE[stateOf(rec)];
     return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc2(rec.name)}" data-order-name="${esc2(key(rec.name))}" style="border-left:4px solid ${st.c}" title="Click for the details">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:#542C0F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc2(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc2(rec.allyTag)}]</span>` : ""} ${refreshIcon(rec)}</b>${stateChip(rec)}</div>
+      <div style="margin:1px 0 2px">${ruleChip(rec)}</div>
       <div style="font-size:10.5px;color:${COLOR.dim}">${towns.length} town${towns.length === 1 ? "" : "s"} &middot; levels ${fmt2(towns.reduce((a, t) => a + (t.level || 0), 0))} &middot; ${pts == null ? "points ?" : fmt2(pts) + " pts"}</div>
       ${gauge(rt, true)}
       <div style="font-size:10.5px">donated <b>${fmt2(him)}</b> <span style="color:${wk > 0 ? COLOR.up : COLOR.dim}">${wk > 0 ? "+" + fmt2(wk) + " / 7d" : "no gifts / 7d"}</span></div>
@@ -8900,52 +8967,6 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       for (const [res, v] of Object.entries(s.cost || {})) t.cost[res] = (t.cost[res] || 0) + n2 * v;
     }
     return t;
-  }
-
-  // src/shared/icons.js
-  var BASE = "/cdn/all/both/";
-  var TNT_ICONS = {
-    gold: { src: `${BASE}resources/icon_gold.png`, text: "gold" },
-    upkeep: { src: `${BASE}resources/icon_upkeep.png`, text: "upkeep" },
-    ambrosia: { src: `${BASE}resources/icon_ambrosia_small.png`, text: "ambrosia" },
-    population: { src: `${BASE}resources/icon_population.png`, text: "pop" },
-    citizen: { src: `${BASE}resources/icon_citizen.png`, text: "free" },
-    scientist: { src: `${BASE}characters/scientist.png`, text: "scientists", h: 18 },
-    // portrait like the priest (resources/icon_scientist.png exists but shows nothing useful)
-    garrisonLand: { src: `${BASE}advisors/military/bang_soldier.png`, text: "land garrison", h: 18 },
-    // from the game's CSS .garrisonLimit
-    garrisonSea: { src: `${BASE}advisors/military/bang_ship.png`, text: "sea garrison", h: 18 },
-    // .garrisonLimitSea
-    priest: { src: `${BASE}characters/templer.png`, text: "priests", h: 18 },
-    // portrait from the game's temple CSS (.priests)
-    warehouse: { src: `${BASE}buildings/y100/warehouse.png`, text: "warehouse", h: 16 },
-    // building picture, small
-    safe: { src: "//gf2.geo.gfsrv.net/cdnd8/4ff1b6cc9c251b3b07385d7dba64bc.png", text: "safe", h: 16 },
-    // "theft security" picture from the game (Ronny, 2026-12-20); a CDN path, not under /cdn/all/both/
-    research: { src: `${BASE}resources/icon_research.png`, text: "research" },
-    actionPoints: { src: `${BASE}resources/icon_actionpoints.png`, text: "action points" },
-    time: { src: `${BASE}resources/icon_time.png`, text: "time" },
-    ship: { src: "https://gf3.geo.gfsrv.net/cdne6/dae19f5400587672a3198c7094c05f.png", text: "transporters", h: 18 },
-    // the game's own transporter picture (Ronny, 2026-12-22)
-    freighter: { src: "https://gf3.geo.gfsrv.net/cdn81/01887ed2afbd67b07de9561b5e202d.png", text: "freighters", h: 18 },
-    // no picture of the game known for satisfaction yet: a plain smiley character
-    happy: { src: `${BASE}smilies/happy.png`, text: "satisfaction", h: 16 }
-    // the game's own smiley (same pictures as the Happiness column)
-  };
-  var attr = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-  function icon(name, title) {
-    const d = TNT_ICONS[name];
-    if (!d) return "";
-    const t = attr(title || d.text);
-    if (d.char) return `<span title="${t}" style="font-size:13px;line-height:1;vertical-align:middle;">${d.char}</span>`;
-    return `<img src="${d.src}" alt="${attr(d.text)}" title="${t}" style="height:${d.h || 14}px;width:auto;max-width:100%;object-fit:contain;vertical-align:middle;" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
-  }
-  var GOOD_FILE = { 1: "wine", 2: "marble", 3: "crystal", 4: "sulfur" };
-  function cityLabel(city, fallback = "?", plain = false) {
-    const name = String(city && city.name || fallback);
-    const good = GOOD_FILE[city && (city.producedTradegood ?? city.tradegood)];
-    if (!good || plain) return name;
-    return `<img src="${BASE}resources/icon_${good}.png" alt="" style="height:14px;width:auto;vertical-align:middle;margin-right:4px;" onerror="this.remove()">${name}`;
   }
 
   // src/modules/resourceOverview/columnOrder.js

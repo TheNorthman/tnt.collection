@@ -235,7 +235,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             ]) + selRow('tntIcHsGapMin', 'One player every', 'Time between two highscore players (13 lookups, 3 seconds apart, per player)', HS_GAPS, pick('icHsGapMin', 3, HS_GAPS))
               + selRow('tntIcHsRereadH', 'Read a player again after', 'How old a highscore reading must be before the player is read again. A graph line needs several readings', HS_REREADS, pick('icHsRereadH', 6, HS_REREADS))
               + selRow('tntIcBattleMax', 'Battle reports per run', 'Most reports read in one automatic run (15 seconds apart)', BT_MAXES, pick('icBattleMax', 12, BT_MAXES))) +
-            section('Players', rows([
+            section('Players', selRow('tntIcRuleBase', 'Donation rule: compared with', 'The donation score of a player is shown as a share of this score, in a red to green chip on his frame', [['score', 'Total score'], ['builders', 'Master builders']], pick('icRuleBase', 'score', [['score'], ['builders']])) + selRow('tntIcRulePct', 'Donation rule: should be at least', 'The share of that score a player should have donated (green at or above it)', [[10, '10%'], [15, '15%'], [20, '20%'], [25, '25%'], [30, '30%']], pick('icRulePct', 20, [[10], [15], [20], [25], [30]])) + rows([
                 ['tntIcAutoFollow', tnt.settings.get('icAutoFollow', true) !== false, 'Follow players on my islands', 'Follow every other player on an island where you have a town. Off: only players you pick yourself']
             ])) +
             section('Graph defaults', selRow('tntIcGraphMetric', 'Statistic', 'The statistic the graph opens with', icCh.metrics, pick('icGraphMetric', 'donations', icCh.metrics))
@@ -392,7 +392,7 @@ tnt.events.attachOptionsEventHandlers = function () {
 
             // Intelligence Center: the dashboard frames and the drop-downs
             $('[id^="tntIcShow_"]').each(function () { tnt.settings.set('icShow_' + this.id.slice('tntIcShow_'.length), $(this).is(':checked')); });
-            [['tntIcHsGapMin', 'icHsGapMin', 1], ['tntIcHsRereadH', 'icHsRereadH', 1], ['tntIcBattleMax', 'icBattleMax', 1], ['tntIcGraphDays', 'icGraphDays', 1], ['tntIcGraphLines', 'icGraphLines', 1], ['tntIcGraphMetric', 'icGraphMetric', 0]].forEach(([id, k, num]) => {
+            [['tntIcHsGapMin', 'icHsGapMin', 1], ['tntIcHsRereadH', 'icHsRereadH', 1], ['tntIcBattleMax', 'icBattleMax', 1], ['tntIcGraphDays', 'icGraphDays', 1], ['tntIcGraphLines', 'icGraphLines', 1], ['tntIcGraphMetric', 'icGraphMetric', 0], ['tntIcRulePct', 'icRulePct', 1], ['tntIcRuleBase', 'icRuleBase', 0]].forEach(([id, k, num]) => {
                 const v = $(`#${id}`).val();
                 if (v != null && v !== '') tnt.settings.set(k, num ? Number(v) : v);
             });
