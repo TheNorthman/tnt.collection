@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Added: Freighters in the Town Hall tooltip (dev.204)
+- The ship line shows free / total freighters next to the transporters.
+
 ### Fixed: Town lists in tooltips follow the chosen town order (dev.203)
 - Towns with the same level (Palace, building and other tooltips) are listed in the game's town order instead of the stored order.
 
