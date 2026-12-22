@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.212
+// @version      3.3.0-dev.213
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7104,19 +7104,25 @@ ${line}
     st.autoAt = Date.now();
     const log = (m) => {
       (st.autoLog || (st.autoLog = [])).push(`${(/* @__PURE__ */ new Date()).toTimeString().slice(0, 8)} ${m}`);
-      if (st.autoLog.length > 12) st.autoLog.shift();
+      if (st.autoLog.length > 14) st.autoLog.shift();
     };
     try {
       const ok = await api2.list();
       const todo = sorted(st).filter((b) => b.id && !b.detailSeen).slice(0, Math.max(1, Number(opt("icBattleMax", 12)) || 12));
       log(`${why}: list ${ok ? "read" : "FAILED"}, ${todo.length} report${todo.length === 1 ? "" : "s"} to read`);
+      if (!ok) {
+        try {
+          log(`reply: ${JSON.stringify(api2.last && api2.last()).slice(0, 400)}`);
+        } catch (e) {
+        }
+      }
       let n2 = 0;
       for (const b of todo) {
         await new Promise((r) => setTimeout(r, BT_GAP));
         if (await api2.report(b.id)) n2++;
       }
       if (todo.length) log(`read ${n2} of ${todo.length}`);
-      st.autoOkAt = Date.now();
+      if (ok) st.autoOkAt = Date.now();
     } catch (e) {
       log(`error ${e && e.message}`);
     } finally {

@@ -912,15 +912,16 @@ async function battleAuto(why) {
     const api = tnt.ikariam.do && tnt.ikariam.do.battles;
     if (!api) return;
     battleBusy = true; st.autoAt = Date.now();
-    const log = (m) => { (st.autoLog ||= []).push(`${new Date().toTimeString().slice(0, 8)} ${m}`); if (st.autoLog.length > 12) st.autoLog.shift(); };
+    const log = (m) => { (st.autoLog ||= []).push(`${new Date().toTimeString().slice(0, 8)} ${m}`); if (st.autoLog.length > 14) st.autoLog.shift(); };
     try {
         const ok = await api.list();
         const todo = sortedBattles(st).filter(b => b.id && !b.detailSeen).slice(0, Math.max(1, Number(opt('icBattleMax', 12)) || 12));
         log(`${why}: list ${ok ? 'read' : 'FAILED'}, ${todo.length} report${todo.length === 1 ? '' : 's'} to read`);
+        if (!ok) { try { log(`reply: ${JSON.stringify(api.last && api.last()).slice(0, 400)}`); } catch (e) { /* ignore */ } }
         let n = 0;
         for (const b of todo) { await new Promise(r => setTimeout(r, BT_GAP)); if (await api.report(b.id)) n++; }
         if (todo.length) log(`read ${n} of ${todo.length}`);
-        st.autoOkAt = Date.now();
+        if (ok) st.autoOkAt = Date.now();   // a failed list is tried again on the next page load
     } catch (e) { log(`error ${e && e.message}`); }
     finally { battleBusy = false; save(); }
 }

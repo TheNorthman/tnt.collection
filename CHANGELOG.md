@@ -25,6 +25,8 @@ Dev builds 3.3.0-dev.5 to dev.210 (branch `claude.ai`). The big new thing is the
 ### Fixed: Town lists in tooltips follow the chosen town order (dev.203)
 - Towns with the same level (Palace, building and other tooltips) are listed in the game's town order instead of the stored order.
 
+### Fixed: A failed battle list is tried again on the next page load, and its reply is logged (dev.213)
+
 ### Changed: Dev report names the failed part of a parse.failed event (dev.212)
 
 ### Added: More Intelligence Center options (dev.211)
