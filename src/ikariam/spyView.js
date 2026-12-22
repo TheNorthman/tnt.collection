@@ -9,7 +9,7 @@ const txt = (s) => String(s ?? '').replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&
 
 export function parseHideout(html) {
     const h = String(html ?? '');
-    if (!/id="tabSafehouse"|Current Spy Missions/.test(h)) return null;
+    if (!/id="tabSafehouse"|Current Spy Missions|Spy on a mission/.test(h)) return null;
     const cityId = num((/name="cityId"\s+value="(\d+)"/.exec(h) || [])[1]);
     if (!cityId) return null;
     const stat = (re) => { const m = re.exec(h); return m ? num(m[1]) : null; };
@@ -17,17 +17,17 @@ export function parseHideout(html) {
         cityId, position: stat(/name="position"\s+value="(\d+)"/),
         capacity: stat(/You can train\s*(\d+)/i),
         waiting: stat(/(\d+)\s+are waiting on their training/i),
-        home: stat(/(\d+)\s+are currently working in the defense/i),
-        abroad: stat(/(\d+)\s+are currently in use(?=\s*<\/li>\s*<\/ul>\s*<\/div>\s*<\/div>\s*<\/div>)/i),
+        home: stat(/(\d+)\s+are currently working in the defen[cs]e/i),
+        abroad: stat(/(\d+)\s+are currently (?:in use|on a mission)(?=\s*<\/li>\s*<\/ul>\s*<\/div>\s*<\/div>\s*<\/div>)/i),
         missions: []
     };
-    if (out.abroad == null) { const m = /spy_stats_content[\s\S]*?(\d+)\s+are currently in use/i.exec(h); out.abroad = m ? num(m[1]) : null; }
-    const at = h.indexOf('Current Spy Missions');
+    if (out.abroad == null) { const m = /spy_stats_content[\s\S]*?(\d+)\s+are currently (?:in use|on a mission)/i.exec(h); out.abroad = m ? num(m[1]) : null; }
+    const at = Math.max(h.indexOf('Current Spy Missions'), h.indexOf('Spy on a mission'));
     const block = at >= 0 ? h.slice(at) : '';
     for (const part of block.split('<div class="spyinfo">').slice(1)) {
         const owner = /<li class="user">\s*<a href="[^"]*avatarId=(\d+)"[^>]*>([^<]*)<\/a>(?:\s*\[<a href="[^"]*allyId=(\d+)"[^>]*>([^<]*)<\/a>\])?/i.exec(part);
         const city = /<li[^>]*class="city"[^>]*>\s*<a[^>]*title="([^"]*)"[^>]*href="[^"]*cityId=(\d+)"[^>]*>([^<]*)<\/a>/i.exec(part);
-        const cnt = /(\d+)\s+are currently in use/i.exec(part);
+        const cnt = /(\d+)\s+are currently (?:in use|on a mission)/i.exec(part);
         const status = /class="status">([^<]*)</i.exec(part);
         if (!city) continue;
         const co = /\((\d+):(\d+)\)\s*$/.exec(city[3]);

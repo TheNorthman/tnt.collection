@@ -31,3 +31,8 @@ test('reply and merge', () => {
     assert.equal(st.homes[13198].missions[0].count, 5);
     assert.equal(parseSpyReply([['changeView', ['city', '<div></div>', []]]]), null);
 });
+
+test('hideout on another wording: defence / on a mission / no missions', () => {
+    const h = parseHideout(`<input type="hidden" name="cityId" value="7"/><div id="tabSafehouse"><div class="spy_stats_content"><b>You can train 4</b><ul class="disc-list"><li>0 are waiting on their training</li><li>4 are currently working in the defence</li><li>0 are currently on a mission</li></ul></div></div></div></div><h3 class="header">Spy on a mission</h3> None of your spies are currently on a mission!`);
+    assert.equal(h.cityId, 7); assert.equal(h.capacity, 4); assert.equal(h.home, 4); assert.equal(h.abroad, 0); assert.deepEqual(h.missions, []);
+});
