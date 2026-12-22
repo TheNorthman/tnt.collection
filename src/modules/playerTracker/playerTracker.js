@@ -134,6 +134,7 @@ const STYLE = `<style>
 .tntStatSub{font-size:10px;color:#8a7a5a}
 .tntIcGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;margin-top:4px}
 .tntIcWide{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.tntIcIsl{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .tntIcFrame{border:1px solid #D9A55B;border-radius:4px;background:#FBF3D5;padding:5px 7px;cursor:pointer;box-shadow:0 1px 2px #0003;min-width:0}
 .tntIcFrame:hover{background:#FFF8DC;border-color:#B8860B}
 .tntToggle{display:inline-block;font-size:10.5px;line-height:15px;padding:0 7px;margin:0 2px 2px 0;border:1px solid #b8860b;border-radius:9px;background:#F5EBC8;color:#542C0F;cursor:pointer;user-select:none}.tntToggle:hover{background:#EBD99A}.tntToggle.on{background:#b8860b;color:#fff;font-weight:bold}
@@ -521,7 +522,7 @@ function dashboard(recs) {
         ${statTile(RES_ICON('wood'), `<span style="color:${COLOR.up}">${fmt(myTotal)}</span>`, 'donated by you', `${pctText(pct(myTotal, allTotal))} of all`)}
         ${statTile(RES_ICON('population'), recs.length, `player${recs.length === 1 ? '' : 's'} followed`, `${weakest.length} rated`)}
       </div>
-      ${orderSecs([foldBox('islands', 'Islands', '(click a frame for the island dashboard)', `<div class="tntIcGrid">${orderedIslands(islands).map(i => islandFrame(i, recs)).join('') || '<div>No island of yours is known yet.</div>'}</div>`),
+      ${orderSecs([foldBox('islands', 'Islands', '(click a frame for the island dashboard)', `<div class="tntIcGrid tntIcIsl">${orderedIslands(islands).map(i => islandFrame(i, recs)).join('') || '<div>No island of yours is known yet.</div>'}</div>`),
         weakest.length ? foldBox('bad', 'Weakest donors', '(his donations against the share his workers ask for; 1.0x = fair)', `<div class="tntIcGrid tntIcWide">${weakest.map(x => `<div class="tntIcFrame" data-go-player="${esc(x.r.name)}" style="padding:3px 6px"><div style="display:flex;justify-content:space-between"><b>${esc(x.r.name)}</b>${stateChip(x.r)}</div>${gauge(x.rt, false)}</div>`).join('')}</div>`) : '',
         dashBattles(),
         dashSpies(),
