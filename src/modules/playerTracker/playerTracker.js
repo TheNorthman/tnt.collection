@@ -415,7 +415,10 @@ function donationGraph(recs, full = false) {
     const legHead = `<div style="display:flex;gap:5px;padding:1px 3px;border-bottom:1px solid ${COLOR.dim};font-weight:bold;color:#542C0F"><span style="flex:none;width:12px"></span><span style="flex:1">Player</span><span style="flex:none;width:76px;text-align:right">Gain</span><span style="flex:none;width:46px;text-align:right">%</span></div>`;
     const dFmt = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
     const dStart = Math.min(...all.map(l => l.pts[0].t)), dEnd = Math.max(...all.map(l => l.pts[l.pts.length - 1].t));
-    const dateLine = Number.isFinite(dStart) && Number.isFinite(dEnd) ? `<div style="font-size:10.5px;color:${COLOR.dim};margin-top:4px">From <b>${dFmt(dStart)}</b> to <b>${dFmt(dEnd)}</b> (${Math.max(1, Math.round((dEnd - dStart) / 86400000))} days). Gain = change over this period.</div>` : '';
+    // players that have fewer than two readings for this statistic cannot have a line yet: say so
+    const lacking = recs.filter(r => !r.self).filter(r => seriesOf(r, mk).filter(x => x[0] >= from).length < 2).length;
+    const lackNote = lacking ? `<div style="font-size:10.5px;color:${COLOR.dim};margin-top:2px">${lacking} more player${lacking === 1 ? '' : 's'} ${lacking === 1 ? 'has' : 'have'} fewer than two readings for ${esc(mDef[1])} in this period; ${lacking === 1 ? 'it joins' : 'they join'} the graph when the daily highscore read has been round again.</div>` : '';
+    const dateLine = Number.isFinite(dStart) && Number.isFinite(dEnd) ? `<div style="font-size:10.5px;color:${COLOR.dim};margin-top:4px">From <b>${dFmt(dStart)}</b> to <b>${dFmt(dEnd)}</b> (${Math.max(1, Math.round((dEnd - dStart) / 86400000))} days). Gain = change over this period.</div>${lackNote}` : lackNote;
     const half = Math.ceil(shown.length / 2);
     const legend = full
         ? `${dateLine}<div style="font-size:10.5px;margin-top:3px;display:grid;grid-template-columns:1fr 1fr;gap:0 14px"><div>${legHead}${shown.slice(0, half).map(legItem).join('')}</div><div>${shown.length > 1 ? legHead : ''}${shown.slice(half).map(legItem).join('')}</div></div>`

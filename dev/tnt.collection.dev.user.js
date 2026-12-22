@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.159
+// @version      3.3.0-dev.160
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6020,7 +6020,9 @@ ${line}
     const legHead = `<div style="display:flex;gap:5px;padding:1px 3px;border-bottom:1px solid ${COLOR.dim};font-weight:bold;color:#542C0F"><span style="flex:none;width:12px"></span><span style="flex:1">Player</span><span style="flex:none;width:76px;text-align:right">Gain</span><span style="flex:none;width:46px;text-align:right">%</span></div>`;
     const dFmt = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
     const dStart = Math.min(...all.map((l) => l.pts[0].t)), dEnd = Math.max(...all.map((l) => l.pts[l.pts.length - 1].t));
-    const dateLine = Number.isFinite(dStart) && Number.isFinite(dEnd) ? `<div style="font-size:10.5px;color:${COLOR.dim};margin-top:4px">From <b>${dFmt(dStart)}</b> to <b>${dFmt(dEnd)}</b> (${Math.max(1, Math.round((dEnd - dStart) / 864e5))} days). Gain = change over this period.</div>` : "";
+    const lacking = recs.filter((r) => !r.self).filter((r) => seriesOf(r, mk2).filter((x) => x[0] >= from).length < 2).length;
+    const lackNote = lacking ? `<div style="font-size:10.5px;color:${COLOR.dim};margin-top:2px">${lacking} more player${lacking === 1 ? "" : "s"} ${lacking === 1 ? "has" : "have"} fewer than two readings for ${esc2(mDef[1])} in this period; ${lacking === 1 ? "it joins" : "they join"} the graph when the daily highscore read has been round again.</div>` : "";
+    const dateLine = Number.isFinite(dStart) && Number.isFinite(dEnd) ? `<div style="font-size:10.5px;color:${COLOR.dim};margin-top:4px">From <b>${dFmt(dStart)}</b> to <b>${dFmt(dEnd)}</b> (${Math.max(1, Math.round((dEnd - dStart) / 864e5))} days). Gain = change over this period.</div>${lackNote}` : lackNote;
     const half = Math.ceil(shown.length / 2);
     const legend = full ? `${dateLine}<div style="font-size:10.5px;margin-top:3px;display:grid;grid-template-columns:1fr 1fr;gap:0 14px"><div>${legHead}${shown.slice(0, half).map(legItem).join("")}</div><div>${shown.length > 1 ? legHead : ""}${shown.slice(half).map(legItem).join("")}</div></div>` : `<div style="font-size:10.5px;margin-top:4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:1px 14px">${shown.length < all.length ? `<div style="grid-column:1/-1;color:${COLOR.dim}">${all.length - shown.length} more not listed, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">see all</a></div>` : ""}${shown.map(legItem).join("")}</div>`;
     return wrap(`${svg}${legend}`, `${full ? ctlHead("Scale") : ""}<div style="margin:2px 0">${full ? "" : '<span style="font-size:10.5px">View:</span> '}${modeBtn("abs", "Points")}${modeBtn("pct", "% growth")}${modeBtn("shape", "Shape only")}<div style="font-size:10.5px;color:${COLOR.dim};margin-top:2px">${note}, biggest first${metricBusy === mk2 ? ", loading more ..." : ""}</div></div>${presets}`);
