@@ -304,8 +304,7 @@ function islandFrame(isl, recs) {
     }).join('');
     const weak = weakOn(recs, isl.id);
     return `<div class="tntIcFrame" data-go-idash="${isl.id}" data-isl-order="${isl.id}" draggable="true" title="Open the island dashboard (drag to move this frame)">
-      <div style="font-weight:bold;color:#542C0F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${islandTitle(isl)} <a class="tntPtGo" data-go-island="${isl.id}" title="Open this island in the game">&#8599;</a></div>
-      <div style="color:${COLOR.dim};font-size:10.5px">${isl.towns.length} own town${isl.towns.length === 1 ? '' : 's'} &middot; ${isl.sum.players.length} players</div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;white-space:nowrap"><span style="font-weight:bold;color:#542C0F;overflow:hidden;text-overflow:ellipsis">${islandTitle(isl)} <a class="tntPtGo" data-go-island="${isl.id}" title="Open this island in the game">&#8599;</a></span><span style="color:${COLOR.dim};font-size:10.5px">${isl.towns.length} own town${isl.towns.length === 1 ? '' : 's'} &middot; ${isl.sum.players.length} players</span></div>
       ${mines}
       <div style="font-size:10.5px;margin-top:2px">${weak.length ? `<b style="color:${COLOR.down}">${weak.length} weak donor${weak.length === 1 ? '' : 's'}</b>: ${esc(weak.slice(0, 2).map(r => r.name).join(', '))}${weak.length > 2 ? '...' : ''}` : `<span style="color:${COLOR.dim}">no weak donors seen</span>`}</div>
     </div>`;

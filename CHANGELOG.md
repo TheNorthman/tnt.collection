@@ -5,7 +5,7 @@
 Dev builds 3.3.0-dev.5 to dev.222 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
 ### Changed: The Intelligence Center options area is back to a short text with a link; the settings added in dev.202, dev.211 and dev.221 (switches, pace, graph defaults, donation rule chip) are removed again (dev.222)
-- The island frames on the dashboard sit two per row, with more room for the mine bars (dev.224).
+- The island frames on the dashboard sit two per row, with more room for the mine bars; the own-town and player counts moved into the header line, to the right (dev.224, dev.225).
 - A reply that is missing altogether (the game's own parseResponse call without data, seen on page load and after a send) is ignored instead of logged as parse.failed (dev.223).
 - The dev report names what a failed "reply" parse was (type and start of the text).
 
