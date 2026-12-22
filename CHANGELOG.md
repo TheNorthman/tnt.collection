@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Added: Intelligence Center options (dev.202)
+- New area with three switches (read highscores, read battle reports, online player data), a status box (followed players, last reads, stored battles) and buttons to open the Intelligence Center and reset its layout.
+
 ### Fixed: Options navigation pictures match (dev.196)
 - The TNT badge and the spy get a cream box under them with the same colour fade as the game's City, Island and World pictures.
 

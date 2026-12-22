@@ -595,7 +595,7 @@ async function refreshIkaLists() {
 // Called when players are followed: asks ika-map for the list when we have none or it is 7 days old (failed tries wait 3 hours), then redraws.
 let ikaListsBusy = false;
 function ensureIkaLists() {
-    const pt = tnt.data.storage.playerTracker; if (!pt || ikaListsBusy || typeof location === 'undefined' || lookupHost(location.hostname, DEFAULT_LISTS).why === 'host') return;
+    const pt = tnt.data.storage.playerTracker; if (!pt || ikaListsBusy || tnt.settings.get('icOnlineData', true) === false || typeof location === 'undefined' || lookupHost(location.hostname, DEFAULT_LISTS).why === 'host') return;
     const age = Date.now() - ((pt.ikaLists && pt.ikaLists.at) || 0);
     if (pt.ikaLists && age < IKA_LISTS_STALE) { ikaAuto(); return; }
     if (Date.now() - (pt.ikaListsTry || 0) < IKA_LISTS_RETRY) return;
@@ -613,7 +613,7 @@ const IKA_DAY = 24 * 3600 * 1000;
 let ikaAutoBusy = false;
 async function ikaAuto() {
     const pt = tnt.data.storage.playerTracker;
-    if (!pt || ikaAutoBusy || !ikaOn()) return;
+    if (!pt || ikaAutoBusy || !ikaOn() || tnt.settings.get('icOnlineData', true) === false) return;
     // the world map is loaded the first time and then once a day
     if ((!pt.world || Date.now() - pt.world.at >= IKA_DAY) && Date.now() - (pt.ikaWorldTry || 0) >= 10 * 60 * 1000) { pt.ikaWorldTry = Date.now(); try { await loadWorldMap(); } catch (e) { /* ignore */ } }
     const all = Object.values(db());
@@ -653,7 +653,7 @@ const hsLog = (pt, text) => { (pt.hsAutoLog ||= []).push(`${new Date().toTimeStr
 // many clicks) only costs the lists not yet read. A run that never ended (pt.hsRun older than 15 s) is picked up again at once.
 async function hsAuto() {
     const pt = tnt.data.storage.playerTracker;
-    if (!pt || hsAutoBusy || typeof tnt.ikariam?.do?.highscore?.search !== 'function' || !tnt.ikariam.observer.snapshot().cityId) return;
+    if (!pt || hsAutoBusy || tnt.settings.get('icAutoHighscore', true) === false || typeof tnt.ikariam?.do?.highscore?.search !== 'function' || !tnt.ikariam.observer.snapshot().cityId) return;
     const now = Date.now();
     const stale = !!(pt.hsRun && now - pt.hsRun.at > 15000);   // a run stamps itself every few seconds; this page is not running one (hsAutoBusy), so an older stamp is a dead run
     if (pt.hsRun && !stale) { clearTimeout(hsAutoTimer); hsAutoTimer = setTimeout(() => { hsAuto().catch(() => { /* ignore */ }); }, 20000); return; }
@@ -906,7 +906,7 @@ let battleBusy = false, lastMilitary = null;
 const BT_GAP = 15000, BT_MAX = 12, BT_MIN_RUN = 5 * 60000, BT_DAY = 24 * 3600000;
 async function battleAuto(why) {
     const st = bstore();
-    if (battleBusy || Date.now() - (st.autoAt || 0) < BT_MIN_RUN) return;
+    if (battleBusy || tnt.settings.get('icAutoBattles', true) === false || Date.now() - (st.autoAt || 0) < BT_MIN_RUN) return;
     const api = tnt.ikariam.do && tnt.ikariam.do.battles;
     if (!api) return;
     battleBusy = true; st.autoAt = Date.now();
@@ -965,7 +965,21 @@ export function panelHtml() {
 }
 export function setNav(n) { nav = n; }
 export function optionsHtml() {
-    return `<div class="tntBox"><div class="content" style="padding:6px 8px;">The player tracker, spy and donation data are in the <a class="tntPtGo" data-open-ic="1">Intelligence Center</a> (the eye button next to Refresh in the TNT panel).</div></div>`;
+    const pt = tnt.data.storage.playerTracker || {}, recs = Object.values(pt.players || {});
+    const ago = (t) => { if (!t) return 'never'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 90 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
+    const nBattles = Object.keys((tnt.data.storage.battles || {}).battles || {}).length;
+    const nHs = recs.filter(r => r.hsScanAt && Date.now() - r.hsScanAt < 24 * 3600000).length;
+    const line = (k, v) => `<tr><td class="tntOpt" style="width:55%">${k}</td><td class="tntOpt"><b>${v}</b></td></tr>`;
+    const body = [
+        line('Followed players', fmt(recs.length)),
+        line('Players read in the last 24 h', `${fmt(nHs)} of ${fmt(recs.length)}`),
+        line('Last highscore read', ago(pt.hsAutoTry)),
+        line('Last online data read', ago(pt.ikaAutoOk)),
+        line('Stored battles', fmt(nBattles)),
+        line('Last battle reports read', ago((tnt.data.storage.battles || {}).autoOkAt))
+    ].join('');
+    return `<div class="tntBox"><h3 data-tnt-static="1">What the Intelligence Center holds</h3><div class="content"><table class="table01"><tbody>${body}</tbody></table>
+<div style="padding:6px 8px;text-align:center"><a class="button" data-open-ic="1">Open the Intelligence Center</a> <a class="button" data-ic-reset-layout="1" title="Unfold all dashboard frames and restore their order">Reset layout</a></div></div></div>`;
 }
 // The map's side panel (legend, island details) is a real game side box. The game's own handler (changeHTML, see the report "game code") turns every
 // div.dynamic in the HTML of a view into a box of the left side list, titled by its h3.header, next to the #mainview of the same view. So the dialog's HTML
@@ -1334,6 +1348,7 @@ function onDrag(e) {
 function onClick(e) {
     const t = e.target;
     if (!t || !t.closest) return;
+    if (t.closest('[data-ic-reset-layout]')) { e.preventDefault(); const root = (tnt.data.storage.playerTracker ||= { players: {} }); delete root.fold; delete root.secOrder; save(); t.closest('[data-ic-reset-layout]').textContent = 'Layout reset'; return; }
     if (t.closest('.tnt_spy_btn') || t.closest('[data-open-ic]')) { e.preventDefault(); nav = { v: 'dash' }; openDialog(); return; }
     const fd = t.closest('[data-fold]');
     if (fd && !t.closest('a')) { const root = (tnt.data.storage.playerTracker ||= { players: {} }), k = fd.getAttribute('data-fold'); root.fold = { ...(root.fold || {}), [k]: !folded(k) }; save(); rerender(); return; }

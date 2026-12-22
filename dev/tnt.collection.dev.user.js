@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.201
+// @version      3.3.0-dev.202
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -985,7 +985,14 @@
     const tabWorld = cols(section("World map", rows([
       ["tntWorldDimUninhabited", tnt.settings.get("worldDimUninhabited", true) !== false, "Dim uninhabited islands", "Show islands without any towns at half brightness on the world map"]
     ])), "");
-    const tabIC = cols(tnt.playerTracker?.optionsHtml?.() || "", "");
+    const tabIC = cols(
+      section("Background reading (the game's own pages, a few requests, never shown)", rows([
+        ["tntIcAutoHighscore", tnt.settings.get("icAutoHighscore", true) !== false, "Read highscores", "Look up each followed player in the highscore lists, one player every 3 minutes. This feeds the graphs"],
+        ["tntIcAutoBattles", tnt.settings.get("icAutoBattles", true) !== false, "Read battle reports", "Store new combat reports after the General shows an alert (the game deletes reports after about 14 days)"],
+        ["tntIcOnlineData", tnt.settings.get("icOnlineData", true) !== false, "Online player data", "Fetch town lists and score history of followed players from a public data service (only the player names are sent). Off keeps everything local"]
+      ])),
+      tnt.playerTracker?.optionsHtml?.() || ""
+    );
     const I = (d) => `<svg viewBox="0 0 16 16" width="16" height="16" style="vertical-align:-3px;margin-right:7px" fill="none" stroke="#542C0F" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
     const pic = (bg) => `<span class="tntOptPic tntPicBack" style="background:${bg} center / auto 72% no-repeat, linear-gradient(#f9f5ee, #f5ebde 23%, #f2e5d5 34%, #f3e0c6 45%, #f1dbb8 57%, #ecd1a6 68%, #e8c897 79%, #e9c794);"></span>`;
     const ICONS = {
@@ -1110,6 +1117,9 @@
       "tntTooltipShowTransports": "tooltipShowTransports",
       "tntTooltipShowProduction": "tooltipShowProduction",
       "tntWorldDimUninhabited": "worldDimUninhabited",
+      "tntIcAutoHighscore": "icAutoHighscore",
+      "tntIcAutoBattles": "icAutoBattles",
+      "tntIcOnlineData": "icOnlineData",
       "tntShippingDryRun": "shippingDryRun",
       "tntShippingShiftDrop": "shippingShiftDrop"
     };
@@ -6573,7 +6583,7 @@ ${line}
   var ikaListsBusy = false;
   function ensureIkaLists() {
     const pt = tnt.data.storage.playerTracker;
-    if (!pt || ikaListsBusy || typeof location === "undefined" || lookupHost(location.hostname, DEFAULT_LISTS).why === "host") return;
+    if (!pt || ikaListsBusy || tnt.settings.get("icOnlineData", true) === false || typeof location === "undefined" || lookupHost(location.hostname, DEFAULT_LISTS).why === "host") return;
     const age = Date.now() - (pt.ikaLists && pt.ikaLists.at || 0);
     if (pt.ikaLists && age < IKA_LISTS_STALE) {
       ikaAuto();
@@ -6602,7 +6612,7 @@ ${line}
   var ikaAutoBusy = false;
   async function ikaAuto() {
     const pt = tnt.data.storage.playerTracker;
-    if (!pt || ikaAutoBusy || !ikaOn()) return;
+    if (!pt || ikaAutoBusy || !ikaOn() || tnt.settings.get("icOnlineData", true) === false) return;
     if ((!pt.world || Date.now() - pt.world.at >= IKA_DAY) && Date.now() - (pt.ikaWorldTry || 0) >= 10 * 60 * 1e3) {
       pt.ikaWorldTry = Date.now();
       try {
@@ -6673,7 +6683,7 @@ ${line}
   };
   async function hsAuto() {
     const pt = tnt.data.storage.playerTracker;
-    if (!pt || hsAutoBusy || typeof tnt.ikariam?.do?.highscore?.search !== "function" || !tnt.ikariam.observer.snapshot().cityId) return;
+    if (!pt || hsAutoBusy || tnt.settings.get("icAutoHighscore", true) === false || typeof tnt.ikariam?.do?.highscore?.search !== "function" || !tnt.ikariam.observer.snapshot().cityId) return;
     const now = Date.now();
     const stale = !!(pt.hsRun && now - pt.hsRun.at > 15e3);
     if (pt.hsRun && !stale) {
@@ -7059,7 +7069,7 @@ ${line}
   var BT_DAY = 24 * 36e5;
   async function battleAuto(why) {
     const st = bstore();
-    if (battleBusy || Date.now() - (st.autoAt || 0) < BT_MIN_RUN) return;
+    if (battleBusy || tnt.settings.get("icAutoBattles", true) === false || Date.now() - (st.autoAt || 0) < BT_MIN_RUN) return;
     const api2 = tnt.ikariam.do && tnt.ikariam.do.battles;
     if (!api2) return;
     battleBusy = true;
@@ -7159,7 +7169,25 @@ ${line}
     return `${STYLE}${dashboard(recs)}`;
   }
   function optionsHtml() {
-    return `<div class="tntBox"><div class="content" style="padding:6px 8px;">The player tracker, spy and donation data are in the <a class="tntPtGo" data-open-ic="1">Intelligence Center</a> (the eye button next to Refresh in the TNT panel).</div></div>`;
+    const pt = tnt.data.storage.playerTracker || {}, recs = Object.values(pt.players || {});
+    const ago2 = (t) => {
+      if (!t) return "never";
+      const m = Math.round((Date.now() - t) / 6e4);
+      return m < 1 ? "just now" : m < 90 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
+    };
+    const nBattles = Object.keys((tnt.data.storage.battles || {}).battles || {}).length;
+    const nHs = recs.filter((r) => r.hsScanAt && Date.now() - r.hsScanAt < 24 * 36e5).length;
+    const line = (k, v) => `<tr><td class="tntOpt" style="width:55%">${k}</td><td class="tntOpt"><b>${v}</b></td></tr>`;
+    const body = [
+      line("Followed players", fmt2(recs.length)),
+      line("Players read in the last 24 h", `${fmt2(nHs)} of ${fmt2(recs.length)}`),
+      line("Last highscore read", ago2(pt.hsAutoTry)),
+      line("Last online data read", ago2(pt.ikaAutoOk)),
+      line("Stored battles", fmt2(nBattles)),
+      line("Last battle reports read", ago2((tnt.data.storage.battles || {}).autoOkAt))
+    ].join("");
+    return `<div class="tntBox"><h3 data-tnt-static="1">What the Intelligence Center holds</h3><div class="content"><table class="table01"><tbody>${body}</tbody></table>
+<div style="padding:6px 8px;text-align:center"><a class="button" data-open-ic="1">Open the Intelligence Center</a> <a class="button" data-ic-reset-layout="1" title="Unfold all dashboard frames and restore their order">Reset layout</a></div></div></div>`;
   }
   var sideBroken = false;
   var mapOwn = () => {
@@ -7776,9 +7804,18 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     }
   }
   function onClick(e) {
-    var _a, _b, _c, _d, _e, _f, _g;
+    var _a, _b, _c, _d, _e, _f, _g, _h;
     const t = e.target;
     if (!t || !t.closest) return;
+    if (t.closest("[data-ic-reset-layout]")) {
+      e.preventDefault();
+      const root = (_a = tnt.data.storage).playerTracker || (_a.playerTracker = { players: {} });
+      delete root.fold;
+      delete root.secOrder;
+      save();
+      t.closest("[data-ic-reset-layout]").textContent = "Layout reset";
+      return;
+    }
     if (t.closest(".tnt_spy_btn") || t.closest("[data-open-ic]")) {
       e.preventDefault();
       nav = { v: "dash" };
@@ -7787,7 +7824,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     }
     const fd = t.closest("[data-fold]");
     if (fd && !t.closest("a")) {
-      const root = (_a = tnt.data.storage).playerTracker || (_a.playerTracker = { players: {} }), k = fd.getAttribute("data-fold");
+      const root = (_b = tnt.data.storage).playerTracker || (_b.playerTracker = { players: {} }), k = fd.getAttribute("data-fold");
       root.fold = { ...root.fold || {}, [k]: !folded(k) };
       save();
       rerender();
@@ -7833,14 +7870,14 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     }
     const sm = t.closest("[data-sort-mode]");
     if (sm) {
-      ((_b = tnt.data.storage).playerTracker || (_b.playerTracker = { players: {} })).sortMode = sm.getAttribute("data-sort-mode");
+      ((_c = tnt.data.storage).playerTracker || (_c.playerTracker = { players: {} })).sortMode = sm.getAttribute("data-sort-mode");
       save();
       rerender();
       return;
     }
     const gme = t.closest("[data-graph-metric]");
     if (gme) {
-      ((_c = tnt.data.storage).playerTracker || (_c.playerTracker = { players: {} })).graphMetric = gme.getAttribute("data-graph-metric");
+      ((_d = tnt.data.storage).playerTracker || (_d.playerTracker = { players: {} })).graphMetric = gme.getAttribute("data-graph-metric");
       save();
       rerender();
       return;
@@ -7848,14 +7885,14 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     const gm = t.closest("[data-graph-mode]");
     if (gm) {
       graphMode = gm.getAttribute("data-graph-mode");
-      ((_d = tnt.data.storage).playerTracker || (_d.playerTracker = { players: {} })).graphMode = graphMode;
+      ((_e = tnt.data.storage).playerTracker || (_e.playerTracker = { players: {} })).graphMode = graphMode;
       save();
       rerender();
       return;
     }
     const gh = t.closest("[data-graph-hide]");
     if (gh) {
-      const n2 = gh.getAttribute("data-graph-hide"), pt = (_e = tnt.data.storage).playerTracker || (_e.playerTracker = { players: {} });
+      const n2 = gh.getAttribute("data-graph-hide"), pt = (_f = tnt.data.storage).playerTracker || (_f.playerTracker = { players: {} });
       if (gh.getAttribute("data-preset-off") === "1") {
         pt.graphSel = "all";
         graphHidden.clear();
@@ -7874,14 +7911,14 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     }
     const grg = t.closest("[data-graph-range]");
     if (grg) {
-      ((_f = tnt.data.storage).playerTracker || (_f.playerTracker = { players: {} })).graphRange = Number(grg.getAttribute("data-graph-range"));
+      ((_g = tnt.data.storage).playerTracker || (_g.playerTracker = { players: {} })).graphRange = Number(grg.getAttribute("data-graph-range"));
       save();
       rerender();
       return;
     }
     const gsel = t.closest("[data-graph-sel]");
     if (gsel) {
-      const pt = (_g = tnt.data.storage).playerTracker || (_g.playerTracker = { players: {} });
+      const pt = (_h = tnt.data.storage).playerTracker || (_h.playerTracker = { players: {} });
       pt.graphSel = gsel.getAttribute("data-graph-sel");
       pt.graphHide = [];
       graphHidden.clear();

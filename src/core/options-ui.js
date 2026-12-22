@@ -219,7 +219,12 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             ['tntWorldDimUninhabited', tnt.settings.get('worldDimUninhabited', true) !== false, 'Dim uninhabited islands', 'Show islands without any towns at half brightness on the world map']
         ])), '');
 
-        const tabIC = cols(tnt.playerTracker?.optionsHtml?.() || '', '');
+        const tabIC = cols(
+            section('Background reading (the game\'s own pages, a few requests, never shown)', rows([
+                ['tntIcAutoHighscore', tnt.settings.get('icAutoHighscore', true) !== false, 'Read highscores', 'Look up each followed player in the highscore lists, one player every 3 minutes. This feeds the graphs'],
+                ['tntIcAutoBattles', tnt.settings.get('icAutoBattles', true) !== false, 'Read battle reports', 'Store new combat reports after the General shows an alert (the game deletes reports after about 14 days)'],
+                ['tntIcOnlineData', tnt.settings.get('icOnlineData', true) !== false, 'Online player data', 'Fetch town lists and score history of followed players from a public data service (only the player names are sent). Off keeps everything local']
+            ])), tnt.playerTracker?.optionsHtml?.() || '');
         // [label, pane, icon]: the navigation is a game side box (the changeHTML trick, see playerTracker): the mainbox holds the content of the chosen area
         const I = (d) => `<svg viewBox="0 0 16 16" width="16" height="16" style="vertical-align:-3px;margin-right:7px" fill="none" stroke="#542C0F" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
         // The pictures are the game's own header button strips (btn_world.jpg, btn_island.jpg, btn_city.png: three states under each other, normal / hover / pressed,
@@ -351,6 +356,9 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntTooltipShowTransports': 'tooltipShowTransports',
             'tntTooltipShowProduction': 'tooltipShowProduction',
             'tntWorldDimUninhabited': 'worldDimUninhabited',
+            'tntIcAutoHighscore': 'icAutoHighscore',
+            'tntIcAutoBattles': 'icAutoBattles',
+            'tntIcOnlineData': 'icOnlineData',
             'tntShippingDryRun': 'shippingDryRun',
             'tntShippingShiftDrop': 'shippingShiftDrop'
         };
