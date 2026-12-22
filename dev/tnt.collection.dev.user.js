@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.164
+// @version      3.3.0-dev.165
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6299,15 +6299,28 @@ ${line}
   async function hsAuto() {
     const pt = tnt.data.storage.playerTracker;
     if (!pt || hsAutoBusy || typeof tnt.ikariam?.do?.highscore?.search !== "function" || !tnt.ikariam.observer.snapshot().cityId) return;
-    const rec = Object.values(db()).find((r) => (!r.hsScanAt || Date.now() - r.hsScanAt >= HS_REREAD) && (!r.hsTryAt || Date.now() - r.hsTryAt >= 3600 * 1e3));
-    if (!rec || Date.now() - (pt.hsAutoTry || 0) < HS_GAP - 5e3) return;
+    const now = Date.now();
+    const stale = !!(pt.hsRun && now - pt.hsRun.at > 15e3);
+    if (pt.hsRun && !stale) {
+      clearTimeout(hsAutoTimer);
+      hsAutoTimer = setTimeout(() => {
+        hsAuto().catch(() => {
+        });
+      }, 2e4);
+      return;
+    }
+    const dueOf = (r) => HS_TYPES.filter((t) => now - ((r.hsCat || {})[t] ?? r.hsScanAt ?? 0) >= HS_REREAD);
+    let rec = stale ? db()[key(pt.hsRun.name)] : null;
+    if (rec && !dueOf(rec).length) rec = null;
+    if (!rec) rec = Object.values(db()).find((r) => dueOf(r).length && (!r.hsTryAt || now - r.hsTryAt >= 3600 * 1e3));
+    if (!rec || !stale && now - (pt.hsAutoTry || 0) < HS_GAP - 5e3) return;
     hsAutoBusy = true;
-    pt.hsAutoTry = Date.now();
+    pt.hsAutoTry = now;
     pt.hsAutoErr = null;
-    rec.hsTryAt = Date.now();
+    pt.hsRun = { name: rec.name, at: now };
     let ok = 0, bad = 0;
     try {
-      for (const type of HS_TYPES) {
+      for (const type of dueOf(rec)) {
         const d = await tnt.ikariam.do.highscore.search(rec.name, type);
         if (d) {
           ok++;
@@ -6319,14 +6332,19 @@ ${line}
           hsLog(pt, `${rec.name} ${type}: no list ${JSON.stringify(tnt.ikariam.do.highscore.last())}`);
           if (bad >= 3) throw new Error("the game did not return a highscore list (3 in a row)");
         }
+        (rec.hsCat || (rec.hsCat = {}))[type] = Date.now();
+        pt.hsRun = { name: rec.name, at: Date.now() };
+        save();
         await new Promise((r) => setTimeout(r, 3e3));
       }
       rec.hsScanAt = Date.now();
-      hsLog(pt, `${rec.name}: ${ok} of ${HS_TYPES.length} lists`);
+      hsLog(pt, `${rec.name}: ${ok} lists`);
     } catch (e) {
       pt.hsAutoErr = e && e.message;
+      rec.hsTryAt = Date.now();
       hsLog(pt, `${rec.name}: stopped, ${pt.hsAutoErr}`);
     }
+    pt.hsRun = null;
     save();
     hsAutoBusy = false;
     try {

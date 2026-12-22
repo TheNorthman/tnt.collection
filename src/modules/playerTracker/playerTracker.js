@@ -593,23 +593,33 @@ let hsAutoBusy = false, hsAutoTimer = null;
 const HS_REREAD = 6 * 3600 * 1000;   // a player is read again after this long: a graph line needs several readings
 const HS_GAP = 10 * 60 * 1000;   // one player (13 searches, 3 s apart) every 10 minutes: far from any rate limit
 const hsLog = (pt, text) => { (pt.hsAutoLog ||= []).push(`${new Date().toTimeString().slice(0, 8)} ${text}`); if (pt.hsAutoLog.length > 30) pt.hsAutoLog.splice(0, pt.hsAutoLog.length - 30); };
+// The scan is resumable: every category read is stamped on the player (hsCat), so a page reload in the middle (the game reloads the whole page on
+// many clicks) only costs the lists not yet read. A run that never ended (pt.hsRun older than 15 s) is picked up again at once.
 async function hsAuto() {
     const pt = tnt.data.storage.playerTracker;
     if (!pt || hsAutoBusy || typeof tnt.ikariam?.do?.highscore?.search !== 'function' || !tnt.ikariam.observer.snapshot().cityId) return;
-    const rec = Object.values(db()).find(r => (!r.hsScanAt || Date.now() - r.hsScanAt >= HS_REREAD) && (!r.hsTryAt || Date.now() - r.hsTryAt >= 3600 * 1000));
-    if (!rec || Date.now() - (pt.hsAutoTry || 0) < HS_GAP - 5000) return;
-    hsAutoBusy = true; pt.hsAutoTry = Date.now(); pt.hsAutoErr = null; rec.hsTryAt = Date.now();   // a player that fails is tried again after an hour, the next one goes first
+    const now = Date.now();
+    const stale = !!(pt.hsRun && now - pt.hsRun.at > 15000);   // a run stamps itself every few seconds; this page is not running one (hsAutoBusy), so an older stamp is a dead run
+    if (pt.hsRun && !stale) { clearTimeout(hsAutoTimer); hsAutoTimer = setTimeout(() => { hsAuto().catch(() => { /* ignore */ }); }, 20000); return; }
+    const dueOf = (r) => HS_TYPES.filter(t => now - ((r.hsCat || {})[t] ?? r.hsScanAt ?? 0) >= HS_REREAD);
+    let rec = stale ? db()[key(pt.hsRun.name)] : null;
+    if (rec && !dueOf(rec).length) rec = null;
+    if (!rec) rec = Object.values(db()).find(r => dueOf(r).length && (!r.hsTryAt || now - r.hsTryAt >= 3600 * 1000));
+    if (!rec || (!stale && now - (pt.hsAutoTry || 0) < HS_GAP - 5000)) return;
+    hsAutoBusy = true; pt.hsAutoTry = now; pt.hsAutoErr = null; pt.hsRun = { name: rec.name, at: now };
     let ok = 0, bad = 0;
     try {
-        for (const type of HS_TYPES) {
+        for (const type of dueOf(rec)) {
             const d = await tnt.ikariam.do.highscore.search(rec.name, type);
             if (d) { ok++; bad = 0; pt.hsAutoN = (pt.hsAutoN || 0) + 1; tnt.core.bus.emit('ikariam:highscore.seen', d, 'playerTracker'); }
             else { bad++; hsLog(pt, `${rec.name} ${type}: no list ${JSON.stringify(tnt.ikariam.do.highscore.last())}`); if (bad >= 3) throw new Error('the game did not return a highscore list (3 in a row)'); }
+            (rec.hsCat ||= {})[type] = Date.now();   // tried: a category the player is not on is asked again only after the next interval
+            pt.hsRun = { name: rec.name, at: Date.now() }; save();
             await new Promise(r => setTimeout(r, 3000));
         }
-        rec.hsScanAt = Date.now(); hsLog(pt, `${rec.name}: ${ok} of ${HS_TYPES.length} lists`);
-    } catch (e) { pt.hsAutoErr = e && e.message; hsLog(pt, `${rec.name}: stopped, ${pt.hsAutoErr}`); }
-    save();
+        rec.hsScanAt = Date.now(); hsLog(pt, `${rec.name}: ${ok} lists`);
+    } catch (e) { pt.hsAutoErr = e && e.message; rec.hsTryAt = Date.now(); hsLog(pt, `${rec.name}: stopped, ${pt.hsAutoErr}`); }
+    pt.hsRun = null; save();
     hsAutoBusy = false; try { rerender(); } catch (e) { /* ignore */ }
     // the next player in 10 minutes (a failed run waits as long, then tries again)
     clearTimeout(hsAutoTimer); hsAutoTimer = setTimeout(() => { hsAuto().catch(() => { /* ignore */ }); }, HS_GAP);

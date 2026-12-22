@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Fixed: highscore reader stops (dev.165)
+- The background highscore reader is resumable: every category read is stamped on the player, so a page reload in the middle (the game reloads the whole page on many clicks) only costs the lists not yet read, and a run cut off by a reload is picked up again within about 20 seconds. Before, each interrupted player was skipped for an hour and nobody finished while you kept clicking around.
+
 ### Changed: highscore reader (dev.164)
 - Every followed player is read again after 6 hours (was 24), so graph lines get their second reading the same day.
 - Names of two statistics now match the game: "Gold stock" and "Trader" (they were swapped), in the game's order.
