@@ -402,6 +402,43 @@ tnt.tooltip = {
         });
     },
 
+    // The "Next level" frame (cost, have, missing, wait) of one building of one town; { html } or null. Used by the building cell tooltip and the header tooltip.
+    nextCostFrame(cityId, b) {
+        const city = tnt.data.storage.city?.[cityId] || tnt.data.storage.foreign?.[cityId] || {};
+        const icons = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
+            const c = tnt.tableBuilder.nextCostInfo(cityId, b);
+            if (!c) return null;
+            const mute = '#6b5d3c', red = TIP_COLORS.red;
+            let missingKnown = [], needsMove = false, maxWait = 0;
+            const td = (v, st = '') => `<td style="text-align:right;white-space:nowrap;padding:0 0 0 12px;${st}">${v}</td>`;
+            const th2 = (v) => `<td style="text-align:right;white-space:nowrap;padding:0 0 1px 12px;font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:${mute};">${v}</td>`;
+            const rows = c.items.map(i => {
+                const have = Number.isFinite(city[i.resource]) ? city[i.resource] : null;
+                const need = i.value;
+                const miss = need !== null && have !== null ? Math.max(0, need - have) : 0;
+                let missCell = `<span style="color:#2a7a2a;">ok</span>`, waitCell = '';
+                if (need === null || have === null) missCell = `<span style="color:${mute};">?</span>`;
+                else if (miss > 0) {
+                    const ps = productionPerSecond(city, i.resource);
+                    // goods already on their way (all fleets to this town, summed): green part of the bar = how much of the missing amount they cover
+                    const coming = cargoTotals(incomingTo(tnt.data.storage.movements, cityId, Date.now(), i.resource))[i.resource] || 0;
+                    missCell = coming > 0
+                        ? `<span title="${fmt(coming)} on its way of ${fmt(miss)} missing" style="position:relative;display:inline-block;width:96px;height:16px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:#ea6b62;overflow:hidden;vertical-align:middle;"><span style="position:absolute;left:0;top:0;bottom:0;width:${Math.min(100, Math.round(coming / miss * 100))}%;background:#7cc47c;"></span><span style="position:absolute;left:0;right:4px;top:0;line-height:15px;text-align:right;font-weight:bold;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;">-${fmt(miss)}</span></span>`
+                        : `<span style="color:${red};">-${fmt(miss)}</span>`;
+                    if (ps > 0) { const w = miss / ps; maxWait = Math.max(maxWait, w); waitCell = formatDuration(w); }
+                    else if (coming < miss) needsMove = true;
+                    missingKnown.push(i.resource);
+                }
+                return `<tr><td style="padding:0;width:20px;">${tnt.dataCollector.getIcon(icons[i.resource])}</td>${td(need === null ? '?' : fmt(need), 'font-weight:bold;')}${td(have === null ? '' : fmt(have), `color:${mute};`)}${td(missCell)}${td(waitCell, `color:${mute};`)}</tr>`;
+            }).join('');
+            const head = `<tr><td></td>${th2('Cost')}${th2('Have')}${th2('Missing')}${th2('Wait')}</tr>`;
+            const sum = !missingKnown.length ? `<span style="color:#2a7a2a;font-weight:bold;">Affordable now</span>`
+                : needsMove ? `<span style="color:${red};font-weight:bold;">Needs goods from other towns</span>`
+                : `<span style="color:#b06a00;font-weight:bold;">Affordable in ~${formatDuration(maxWait)}</span>`;
+            const html = frame(`Next level ${c.level}${c.time ? ` · ${c.time}` : ''}`, `<table style="border-collapse:collapse;font-size:12px;width:100%;">${head}${rows}</table><div style="font-size:11px;margin-top:3px;">${sum}${c.approx ? `<span style="color:${mute};"> · ~ cost scaled from another city</span>` : ''}</div>`);
+            return { html };
+    },
+
     // Bind a template tooltip to an element, filling in calculated values for resources/buildings
     bindTemplateTooltip($el, section, key, context = 'header') {
         if (!$el || $el.length === 0) return;
@@ -534,40 +571,7 @@ tnt.tooltip = {
                 // Next-level cost of one building: a note "Next lvl N - time", then one chip per resource with the game's icon.
                 // A "~" marks a cost scaled from another city; a chip is red (with the missing amount) when the city has less than needed
                 // (its stored stock: live for the current city, last seen for the others).
-                const icons = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
-                const costBlock = (b) => {
-                    const c = tnt.tableBuilder.nextCostInfo(cityId, b);
-                    if (!c) return null;
-                    const mute = '#6b5d3c', red = TIP_COLORS.red;
-                    let missingKnown = [], needsMove = false, maxWait = 0;
-                    const td = (v, st = '') => `<td style="text-align:right;white-space:nowrap;padding:0 0 0 12px;${st}">${v}</td>`;
-                    const th2 = (v) => `<td style="text-align:right;white-space:nowrap;padding:0 0 1px 12px;font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:${mute};">${v}</td>`;
-                    const rows = c.items.map(i => {
-                        const have = Number.isFinite(city[i.resource]) ? city[i.resource] : null;
-                        const need = i.value;
-                        const miss = need !== null && have !== null ? Math.max(0, need - have) : 0;
-                        let missCell = `<span style="color:#2a7a2a;">ok</span>`, waitCell = '';
-                        if (need === null || have === null) missCell = `<span style="color:${mute};">?</span>`;
-                        else if (miss > 0) {
-                            const ps = productionPerSecond(city, i.resource);
-                            // goods already on their way (all fleets to this town, summed): green part of the bar = how much of the missing amount they cover
-                            const coming = cargoTotals(incomingTo(tnt.data.storage.movements, cityId, Date.now(), i.resource))[i.resource] || 0;
-                            missCell = coming > 0
-                                ? `<span title="${fmt(coming)} on its way of ${fmt(miss)} missing" style="position:relative;display:inline-block;width:96px;height:16px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:#ea6b62;overflow:hidden;vertical-align:middle;"><span style="position:absolute;left:0;top:0;bottom:0;width:${Math.min(100, Math.round(coming / miss * 100))}%;background:#7cc47c;"></span><span style="position:absolute;left:0;right:4px;top:0;line-height:15px;text-align:right;font-weight:bold;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;">-${fmt(miss)}</span></span>`
-                                : `<span style="color:${red};">-${fmt(miss)}</span>`;
-                            if (ps > 0) { const w = miss / ps; maxWait = Math.max(maxWait, w); waitCell = formatDuration(w); }
-                            else if (coming < miss) needsMove = true;
-                            missingKnown.push(i.resource);
-                        }
-                        return `<tr><td style="padding:0;width:20px;">${tnt.dataCollector.getIcon(icons[i.resource])}</td>${td(need === null ? '?' : fmt(need), 'font-weight:bold;')}${td(have === null ? '' : fmt(have), `color:${mute};`)}${td(missCell)}${td(waitCell, `color:${mute};`)}</tr>`;
-                    }).join('');
-                    const head = `<tr><td></td>${th2('Cost')}${th2('Have')}${th2('Missing')}${th2('Wait')}</tr>`;
-                    const sum = !missingKnown.length ? `<span style="color:#2a7a2a;font-weight:bold;">Affordable now</span>`
-                        : needsMove ? `<span style="color:${red};font-weight:bold;">Needs goods from other towns</span>`
-                        : `<span style="color:#b06a00;font-weight:bold;">Affordable in ~${formatDuration(maxWait)}</span>`;
-                    const html = frame(`Next level ${c.level}${c.time ? ` · ${c.time}` : ''}`, `<table style="border-collapse:collapse;font-size:12px;width:100%;">${head}${rows}</table><div style="font-size:11px;margin-top:3px;">${sum}${c.approx ? `<span style="color:${mute};"> · ~ cost scaled from another city</span>` : ''}</div>`);
-                    return { html };
-                };
+                const costBlock = (b) => tnt.tooltip.nextCostFrame(cityId, b);
                 const lvlOf = (b) => (typeof b.level === 'number' ? b.level : 0);
                 const blocks = [];
                 if (levels.length === 1) {

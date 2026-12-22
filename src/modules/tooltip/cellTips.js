@@ -725,13 +725,8 @@ Object.assign(tnt.tooltip, {
         const grow = have.filter(t => !(max > 0 && t.level >= max) && !t.up.length).sort((a, b) => a.level - b.level)[0];
         if (grow) {
             const b = grow.list.slice().sort((x, y) => (Number(x.level) || 0) - (Number(y.level) || 0))[0];
-            const cost = tnt.tableBuilder.nextCostInfo(grow.id, b);
-            if (cost) {
-                const cc = {};
-                cost.items.forEach(i => { if (i.value) cc[i.resource] = i.value; });
-                lines.push([mute(`${cityLabel(grow.c)} next lvl ${cost.level}${cost.time ? ' · ' + cost.time : ''}${cost.approx ? ' · ~' : ''}`)]);
-                lines.push(costChips(cc));
-            }
+            const f = tnt.tooltip.nextCostFrame(grow.id, b);
+            if (f) lines.push([`<div style="margin:2px 0;">${cityLabel(grow.c)}</div>`, f.html]);
         }
         const notes = [info, max > 0 ? `Max level ${max} counts the number shown in one cell.` : 'No max level set (double-click a level in the table to set one).', unseen.length ? `Not seen yet: ${unseen.map(t => cityLabel(t.c)).join(', ')}.` : ''];
         return tip({
