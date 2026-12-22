@@ -2,6 +2,11 @@
 // Wraps parseResponse on ajax.Responder and, when it exists, on ikariam.controller.ajaxResponder (the game copies the
 // Responder on the first reply, so both must be covered). The game's own code always runs first; ours runs after it
 // inside try/catch and can never change what the game does. Nothing consumes the events yet except the debug log.
+import { parseCityDetails } from './cityDetails.js';
+import { parseHighscore } from './highscoreView.js';
+import { parseBattleReply } from './battleView.js';
+import { parseSpyReply } from './spyView.js';
+import { parseTroopMovements } from './troopView.js';
 import { tnt } from '../core/tnt.js';
 import { createObserver } from './observer.js';
 import { probeReply, scanKeys } from './movementProbe.js';
@@ -13,6 +18,7 @@ const SEND_ARM_MS = 20000;
 let sendArmedAt = 0;
 export const transportFormOpen = (doc) => !!(doc && doc.querySelector('input[name="cargo_resource"], input[name="transporters"], #transportForm'));
 export function armSendDetector(doc, now = Date.now()) { if (transportFormOpen(doc)) sendArmedAt = now; return sendArmedAt; }
+const ORDER_VIEWS = /^(deployment|deploymentFleet|defendCity|defendPort)$/i;
 export function takeSendReply(reply, now = Date.now()) {
     if (!sendArmedAt || now - sendArmedAt > SEND_ARM_MS) return false;
     let r = reply; if (typeof r === 'string') { try { r = JSON.parse(r); } catch (e) { return false; } }
@@ -66,16 +72,108 @@ export function readMineDialog(doc, search, observer, background) {
 tnt.ikariam.install = function () {
     const log = (m, l = 2) => tnt.core.debug?.log?.(m, l);
     try {
-        tnt.core.bus.on('ikariam:*', (e) => tnt.debug?.trail?.(`${e.name} #${e.seq}`));   // dev builds only: names of the last events for the report
+        tnt.core.bus.on('ikariam:*', (e) => tnt.debug?.trail?.(`${e.name} #${e.seq}${e.name === 'ikariam:parse.failed' ? ' ' + JSON.stringify(e.payload || {}) : ''}`));   // dev builds only: names of the last events for the report
         const seen = new WeakSet();
         const onReply = (r) => {
             tnt.ikariam.observer.observe(r);
+            try {   // a town selected on the island view: the Info box figures of its owner
+                const arr = typeof r === 'string' ? JSON.parse(r) : r;
+                const det = parseCityDetails(arr);
+                if (det) tnt.core.bus.emit('ikariam:player.details.seen', det, 'ikariam');
+                const hs = parseHighscore(arr);
+                if (hs) tnt.core.bus.emit('ikariam:highscore.seen', hs, 'ikariam');
+                const bt = parseBattleReply(arr);   // Military window: combat reports list, one report, "reported missing"
+                if (bt) tnt.core.bus.emit('ikariam:battle.seen', bt, 'ikariam');
+                const tm = parseTroopMovements(arr);   // General's Troop movements list: soldiers and ships on their way
+                if (tm) tnt.core.bus.emit('ikariam:troops.seen', tm, 'ikariam');
+                // an order of the Deploy / Defend dialogs was accepted: read the list at once (the reply itself holds no unit numbers)
+                const views = arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1])).map(t => String(t[1][0]));
+                if (views.some(v => ORDER_VIEWS.test(v))) onReply.orderOpen = Date.now();
+                else if (views.some(v => v !== 'cityDetails')) onReply.orderOpen = 0;
+                if (onReply.orderOpen && Date.now() - onReply.orderOpen < 20 * 60 * 1000 && arr.some(t => Array.isArray(t) && t[0] === 'provideFeedback' && /TXT_ACTION_SUCCESSFUL/.test(JSON.stringify(t[1])))) { onReply.orderOpen = 0; tnt.ikariam.do?.troops?.afterOrder?.(); }
+                const sp = parseSpyReply(arr);   // Hideout and spy mission window: where the spies are
+                if (sp) tnt.core.bus.emit('ikariam:spies.seen', sp, 'ikariam');
+                if (tnt.debug?.report && Array.isArray(arr)) { const m = arr.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /military|combat|battle/i.test(String(t[1][0]))); if (m) { tnt.debug.report(`battles: reply html (${m[1][0]})`, String(m[1][1]).replace(/\s+/g, ' ').slice(0, 15000)); const rs = /<div class="result"[\s\S]*?<div class="footer"/.exec(String(m[1][1])); if (rs) tnt.debug.report('battles: result block (winners, loot)', rs[0].replace(/\s+/g, ' ')); } }
+                if (tnt.debug?.report && Array.isArray(arr)) { arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /deploy|defend|station|movements|cityMilitary|relatedCities|militaryAdvisor/i.test(String(t[1][0]))).forEach(m => tnt.debug.report(`troops: reply html (${m[1][0]})`, String(m[1][1]).replace(/\s+/g, ' ').slice(0, 9000))); }
+                if (tnt.debug?.report && Array.isArray(arr)) { arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && t[1][2] && typeof t[1][2] === 'object' && /militaryAdvisor|deploy|cityMilitary/i.test(String(t[1][0]))).forEach(m => tnt.debug.report(`troops: view script data (${m[1][0]})`, JSON.stringify(m[1][2]).slice(0, 9000))); }
+                if (tnt.debug?.report && Array.isArray(arr)) { arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /spy|spies|safehouse|espionage|hideout/i.test(String(t[1][0]))).forEach(m => tnt.debug.report(`spies: reply html (${m[1][0]})`, String(m[1][1]).replace(/\s+/g, ' ').slice(0, 15000))); }
+                if (tnt.debug?.report && Array.isArray(arr)) { const h = arr.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /highscore/i.test(String(t[1][0]))); if (h) tnt.debug.report('highscore: reply html', String(h[1][1]).replace(/\s+/g, ' ').slice(0, 15000)); }
+            } catch { /* never break the game */ }
+            if (tnt.debug?.probe) {   // dev builds only: the shape of the last replies (what a click on a town in the island view loads)
+                try {
+                    const arr = typeof r === 'string' ? JSON.parse(r) : r;
+                    (onReply.ring ||= []).push((Array.isArray(arr) ? arr : []).map(t => Array.isArray(t) ? [t[0], Array.isArray(t[1]) ? t[1].map(x => (typeof x === 'string' ? x.replace(/\s+/g, ' ').slice(0, 400) : x && typeof x === 'object' ? Object.keys(x).slice(0, 25) : x)) : (t[1] && typeof t[1] === 'object' ? Object.keys(t[1]).slice(0, 25) : t[1])] : t));
+                    if (onReply.ring.length > 8) onReply.ring.shift();
+                    // every reply with something beyond the routine updates (feedback messages, other methods, views): what the game answered to an order
+                    const ROUTINE = new Set(['updateGlobalData', 'updateTemplateData', 'popupData', 'removeIngameCounterData', 'ingameCounterData', 'updateBacklink']);
+                    const names = (Array.isArray(arr) ? arr : []).filter(Array.isArray).map(t => t[0]);
+                    if (names.some(n => !ROUTINE.has(n))) {
+                        (onReply.notes ||= []).push({ at: new Date().toTimeString().slice(0, 8), methods: names, views: arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1])).map(t => t[1][0]), other: arr.filter(t => Array.isArray(t) && !ROUTINE.has(t[0]) && t[0] !== 'changeView' && t[0] !== 'changeHTML').map(t => `${t[0]} ${JSON.stringify(t[1]).slice(0, 600)}`) });
+                        if (onReply.notes.length > 14) onReply.notes.shift();
+                    }
+                } catch { /* diagnostics only */ }
+            }
             try { if (takeSendReply(r)) tnt.ikariam.do?.fleet?.afterSend?.(); } catch (e) { /* never break the game */ }
             if (tnt.debug?.report) {   // dev builds only: remember the Trade Fleet view and any movement-looking keys, for the report
                 try { const p = probeReply(typeof r === 'string' ? JSON.parse(r) : r); if (p.navyHtml) tnt.debug.report('movements: Trade Fleet view html', p.navyHtml); if (p.keys.length) tnt.debug.report('movements: keys in last replies', p.keys.slice(0, 25)); } catch { /* diagnostics only */ }
             }
         };
         try { document.addEventListener('click', () => armSendDetector(document), true); } catch (e) { /* no document */ }
+        // dev report: what the island view really knows about other players (all keys of two foreign town entries, the Info box of the selected town, a mine table row)
+        tnt.debug?.probe?.('island: raw town entries of other players', () => {
+            const cities = (typeof ikariam !== 'undefined' && ikariam.backgroundView?.screen?.data?.cities) || [];
+            const mine = new Set(Object.keys(tnt.data?.storage?.city || {}).map(Number));
+            const foreign = cities.filter(c => c && Number(c.id) > 0 && !mine.has(Number(c.id)));
+            return { ownIdsKnown: mine.size, total: cities.length, sample: foreign.slice(0, 2), allKeys: [...new Set(cities.flatMap(c => (c ? Object.keys(c) : [])))] };
+        });
+        tnt.debug?.probe?.('spies: main view on screen (html, when a spy or hideout view is open)', () => (typeof document !== 'undefined' && /spy|safehouse|espionage|hideout/i.test(`${document.body && document.body.id} ${location.search}`) ? (document.querySelector('#mainview')?.innerHTML || '').replace(/\s+/g, ' ').slice(0, 15000) : 'not open: open the Hideout (spy list) and a spy mission window, then copy the report'));
+        tnt.debug?.probe?.('replies: everything beyond routine updates (last 14: feedback, other methods, views)', () => onReply.notes || []);
+        tnt.debug?.probe?.('replies: last 8 (what a click loads)', () => onReply.ring || []);
+        tnt.debug?.probe?.('island: Info box of the selected town (html)', () => (typeof document !== 'undefined' ? (document.querySelector('#infocontainer')?.innerHTML || 'not on screen: click a foreign town on the island view first').slice(0, 6000) : null));
+        tnt.debug?.probe?.('mine: players table header (html)', () => (typeof document !== 'undefined' ? [...document.querySelectorAll('tr.avatar')].slice(0, 1).map(r => (r.closest('table').querySelector('tr') || {}).outerHTML) : null));
+        tnt.debug?.probe?.('mine: players table row (html)', () => (typeof document !== 'undefined' ? [...document.querySelectorAll('tr.avatar')].filter(r => !/\bown\b/.test(r.className)).slice(0, 2).map(r => r.outerHTML.slice(0, 3000)) : null));
+        tnt.debug?.probe?.('mine: workers and slider (stored mines + live sliders)', () => {
+            const isl = tnt.data?.storage?.island || {}, out = [];
+            Object.keys(isl).forEach(k => ['wood', 'tradegood'].forEach(w => {
+                const m = isl[k]?.mines?.[w];
+                if (m) out.push({ island: k, kind: w, level: m.level, maxWorkers: m.maxWorkers, workers: m.workers, citizens: m.citizens, towns: m.towns, players: (m.players || []).map(p => [p.name, p.town, p.workers]), tooltipMax: tnt.tooltip?.mineMax?.(m) });
+            }));
+            const sl = typeof ikariam !== 'undefined' ? ikariam.controller?.sliders : null;
+            const live = {};
+            if (sl) Object.keys(sl).forEach(n => { const o = sl[n] || {}; live[n] = { min: o.minValue, max: o.maxValue, value: o.actualValue ?? o.value, keys: Object.keys(o).slice(0, 30) }; });
+            return { stored: out.slice(0, 6), liveSliders: live };
+        });
+        tnt.debug?.probe?.('production bonuses: header (live, current town)', () => {
+            const h = typeof ikariam !== 'undefined' ? ikariam.model?.headerData : null;
+            if (!h) return null;
+            const pick = {};
+            Object.keys(h).filter(k => /bonus|premium|boost|motivat|plus/i.test(k)).forEach(k => { pick[k] = h[k]; });
+            return { activeResourceBonuses: h.activeResourceBonuses, activeTradegoodBonuses: h.activeTradegoodBonuses, other: pick };
+        });
+        tnt.debug?.probe?.('sidebar boxes (html)', () => {   // finds the game's left side boxes by their title text and records the ancestor chain and markup
+            if (typeof document === 'undefined') return null;
+            const out = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            for (let n = w.nextNode(); n && out.length < 3; n = w.nextNode()) {
+                if (!/overview|construction list|^\s*vineyard|sawmill|saw mill|mine\s*$/i.test(n.nodeValue) || n.parentElement.closest('#TNTPlayers, #tntMapSidebox, script, style')) continue;
+                const chain = []; let el = n.parentElement;
+                for (let k = 0; el && k < 7; k++, el = el.parentElement) chain.push(`${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).join('.') : ''}`);
+                let box = n.parentElement; for (let k = 0; box.parentElement && k < 3; k++) box = box.parentElement;
+                out.push({ text: n.nodeValue.trim().slice(0, 40), chain, boxHtml: box.outerHTML.slice(0, 1500) });
+            }
+            return out;
+        });
+        tnt.debug?.probe?.('game code: how views pick main box or sidebar', () => {   // reads the game's own source text, to learn how a view is routed to the main box or the sidebar
+            if (typeof ikariam === 'undefined') return null;
+            const r = (ikariam.controller && ikariam.controller.ajaxResponder) || (typeof ajax !== 'undefined' && ikariam.getClass(ajax.Responder));
+            const src = (f) => { try { return String(f).slice(0, 3500); } catch (e) { return String(e); } };
+            return {
+                responderKeys: r ? Object.keys(Object.getPrototypeOf(r) || {}).concat(Object.keys(r)).filter(k => /change|view|html|sidebar|main/i.test(k)).slice(0, 40) : null,
+                changeHTML: r && src(r.changeHTML), changeView: r && src(r.changeView),
+                templateViewKeys: ikariam.templateView ? Object.keys(ikariam.templateView).slice(0, 40) : null,
+                sidebarKeys: ikariam.templateView && ikariam.templateView.sidebar ? Object.keys(ikariam.templateView.sidebar).slice(0, 40) : null,
+                viewTypes: ikariam.viewTypes || ikariam.controller && ikariam.controller.viewTypes || null
+            };
+        });
         tnt.debug?.probe?.('movements: live model keys', () => ({ model: scanKeys(typeof ikariam !== 'undefined' ? ikariam.model : null), background: scanKeys(typeof ikariam !== 'undefined' ? ikariam.backgroundView?.screen?.data : null) }));
         const a = typeof ajax !== 'undefined' && wrapParseResponse(ajax.Responder, onReply, seen);
         const b = typeof ikariam !== 'undefined' && wrapParseResponse(ikariam.controller?.ajaxResponder, onReply, seen);

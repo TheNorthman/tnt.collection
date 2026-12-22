@@ -28,7 +28,13 @@ export function normalizeHeader(header) {
         capacity: perResource(h.maxResources),
         production: {
             wood: num(h.resourceProduction), tradegood: num(h.tradegoodProduction),
-            tradegoodType: num(h.producedTradegood), wineSpendings: num(h.wineSpendings)
+            tradegoodType: num(h.producedTradegood), wineSpendings: num(h.wineSpendings),
+            // production bonuses of the CURRENT town, sent with every reply (headerData.activeResourceBonuses / activeTradegoodBonuses):
+            // god = the town's worshipped god's bonus in %, adVideo = Cinetheatre bonus in %, premium = Premium bonus (e.g. the 24h paddle wheel, +20) in %. null = the reply did not carry them.
+            bonus: {
+                wood: { god: num(h.activeResourceBonuses?.activeGodBonus), adVideo: num(h.activeResourceBonuses?.activeAdVideoResourceBonus), premium: num(h.activeResourceBonuses?.activePremiumResourceBonus) },
+                tradegood: { god: num(h.activeTradegoodBonuses?.activeGodBonus), adVideo: num(h.activeTradegoodBonuses?.activeAdVideoTradegoodBonus), premium: num(h.activeTradegoodBonuses?.activePremiumTradegoodBonus) }
+            }
         },
         transporters: { free: num(h.freeTransporters), max: num(h.maxTransporters), freeFreighters: num(h.freeFreighters), maxFreighters: num(h.maxFreighters) },
         // city list as the dropdown reports it
@@ -72,7 +78,9 @@ export function normalizeIsland(background) {
         // free building plots arrive as entries with id -1 ("Building ground"); they are not cities
         cities: (Array.isArray(b.cities) ? b.cities : []).filter(c => c && num(c.id) !== null && num(c.id) > 0).map(c => ({
             id: num(c?.id), name: str(c?.name), ownerId: num(c?.ownerId), ownerName: str(c?.ownerName),
-            level: num(c?.level), state: str(c?.state)
+            level: num(c?.level), state: str(c?.state),
+            // the owner's alliance as the island view sends it (id 0 = none, tag only present with an alliance) and the plague flag
+            ownerAllyId: num(c?.ownerAllyId), ownerAllyTag: str(c?.ownerAllyTag), plague: c?.infestedByPlague === true
         }))
     };
 }

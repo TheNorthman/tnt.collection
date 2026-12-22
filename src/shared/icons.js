@@ -17,9 +17,10 @@ export const TNT_ICONS = {
     research: { src: `${BASE}resources/icon_research.png`, text: 'research' },
     actionPoints: { src: `${BASE}resources/icon_actionpoints.png`, text: 'action points' },
     time: { src: `${BASE}resources/icon_time.png`, text: 'time' },
-    ship: { src: `${BASE}minimized/merchantNavy.png`, text: 'transporters', h: 16 },
+    ship: { src: 'https://gf3.geo.gfsrv.net/cdne6/dae19f5400587672a3198c7094c05f.png', text: 'transporters', h: 18 },   // the game's own transporter picture (Ronny, 2026-12-22)
+    freighter: { src: 'https://gf3.geo.gfsrv.net/cdn81/01887ed2afbd67b07de9561b5e202d.png', text: 'freighters', h: 18 },
     // no picture of the game known for satisfaction yet: a plain smiley character
-    happy: { char: '\u263A', text: 'happy' }
+    happy: { src: `${BASE}smilies/happy.png`, text: 'satisfaction', h: 16 }   // the game's own smiley (same pictures as the Happiness column)
 };
 const attr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 // name: key of TNT_ICONS; title: hover text (default: the short text)
@@ -34,9 +35,9 @@ export function icon(name, title) {
 // A town name for tooltips with the picture of the town's trade good in front (like the game lists), e.g. cityLabel(city).
 // city: a stored town ({ name, producedTradegood }); fallback: shown when the town has no name yet.
 const GOOD_FILE = { 1: 'wine', 2: 'marble', 3: 'crystal', 4: 'sulfur' };
-export function cityLabel(city, fallback = '?') {
+export function cityLabel(city, fallback = '?', plain = false) {   // plain: the name only (wood tooltips: a luxury good picture there would mislead)
     const name = String((city && city.name) || fallback);
     const good = GOOD_FILE[city && (city.producedTradegood ?? city.tradegood)];
-    if (!good) return name;
+    if (!good || plain) return name;
     return `<img src="${BASE}resources/icon_${good}.png" alt="" style="height:14px;width:auto;vertical-align:middle;margin-right:4px;" onerror="this.remove()">${name}`;
 }

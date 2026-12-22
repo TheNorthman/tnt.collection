@@ -43,12 +43,12 @@ tnt.events.attachButtonEvents = function () {
         });
 
         // After a page reload the browser sends no mouseover for a mouse that rests on the panel. So the last pointer position is
-        // kept (sessionStorage, written on mouse move and on unload) and, when the panel starts minimized, tested right at init.
+        // kept (sessionStorage, written on mouse move and on pagehide) and, when the panel starts minimized, tested right at init.
         if (!tnt.events._pointerTracked) {
             tnt.events._pointerTracked = true;
             const savePos = () => { const p = tnt.events._pointer; if (p) { try { sessionStorage.setItem('tnt_pointer', JSON.stringify(p)); } catch (e) { /* ignore */ } } };
             $(document).on('mousemove.tntPointer', function (ev) { tnt.events._pointer = { x: ev.clientX, y: ev.clientY }; });
-            $(window).on('pagehide.tntPointer beforeunload.tntPointer', savePos);
+            $(window).on('pagehide.tntPointer', savePos);
         }
         tnt.events.expandIfPointerOver = function () {
             if (!isMin() || !$('#tnt_info_resources').hasClass('minimized')) return;

@@ -9,7 +9,8 @@ const ENTRY_TAGS = 'tr, li, option, div';
 const TILE_CAP = 80;       // a div only counts as a list entry when it is small (tiles, not page layout)
 // Lists that show own cities among other players' towns in the game's own order: left alone
 // (the mine/resource donation table keeps the player's rows together, own cities on top).
-const SKIP_LISTS = '[id^="tnt"], .tnt_info_panel, #tntOptionsView, #donationTableContainer, .donationTable, #mainview table.donation, #merchantNavy';   // the Trade Fleet table pairs every row with a cargo row: moving rows apart shifts the cargo bars
+const SKIP_LISTS = '[id^="tnt"], .tntNoCityOrder, .tnt_info_panel, #tntOptionsView, #donationTableContainer, .donationTable, #mainview table.donation, #merchantNavy';
+const NO_ICONS = '#culturalPossessions_assign, body#culturalPossessions_assign #mainview';   // Museum > Distribute cultural goods: sorted like the others, but the game's own building icons stay (no trade good picture)   // the Trade Fleet table pairs every row with a cargo row: moving rows apart shifts the cargo bars
 // The Town Order editor in the game's Options (a drag-and-drop list, Save Order) must keep the order the player is building:
 // it is never reordered (icons are still added), and nothing is reordered while a mouse button is held down.
 function isOrderEditor(parent) {
@@ -104,7 +105,7 @@ function reorderParent(parent, cities, order) {
 // The trade good picture before the town name of every entry (the leaf element whose text is the name, with or without [x:y])
 function decorateParent(parent, cities) {
     const found = cityList(parent, cities);
-    if (!found) return;
+    if (!found) return false;
     // Table rows with a button per town (Dockyard "To the Trading Port") are tall in the game: make them compact so all towns fit
     const mine = found.entries.filter((e, i) => found.ids[i] !== null);   // (the header row is no town)
     if (mine.every(e => e.tagName === 'TR' && e.querySelector('input.button, a.button, button'))) parent.classList.add('tntCompactRows');
@@ -115,7 +116,7 @@ function decorateParent(parent, cities) {
         // the town on screen is bold in every list; only an entry that shows the town's name counts (a tab or a fleet row can carry the current town id in a link without being a town row)
         if (c && entry.tagName !== 'OPTION') entry.classList.toggle('tntCurrentCity', c.id === current && cleanName(entry.textContent).includes(cleanName(c.name)));
         const good = c && TRADEGOOD[c.tradegood];
-        if (!good || entry.querySelector('.tntCityIcon')) return;
+        if (!good || entry.querySelector('.tntCityIcon') || entry.closest(NO_ICONS)) return;
         const name = cleanName(c.name);
         const leaves = [entry, ...entry.querySelectorAll('a, td, span, div, b, strong, p')].filter(n => !n.firstElementChild && cleanName(n.textContent) === name);
         const target = leaves[0];
@@ -128,6 +129,7 @@ function decorateParent(parent, cities) {
             text.after(cityIcon(good), document.createTextNode(m[2]));
         } else target.insertBefore(cityIcon(good), target.firstChild);
     });
+    return true;
 }
 
 // The closed drop-down boxes ("[31:5] Korsør", the town selector in the header) are no list: give their name the picture too
@@ -148,23 +150,63 @@ function decorateButtons(root, cities) {
     });
 }
 
-function applyTo(root) {
-    if (state.busy) return;
-    const cities = ownCities();
-    if (cities.length < 2) return;
-    const order = api.order();
+// Work is cut into slices of about SLICE_MS so a big page (city view, many lists) never blocks the game for a long time
+// (Chrome's "[Violation] 'setTimeout' handler took N ms", measured 60-116 ms with the dev slow-timer report, 2026-12-20).
+const SLICE_MS = 12;
+const notList = new WeakMap();   // parent -> child count when a full-document scan found it is no town list (skipped until its children change)
+let queue = [], pumping = false;
+
+function collectParents(roots) {
     const parents = new Set();
     const add = (el) => { if (el.nodeType === 1 && el.matches(ENTRY_TAGS) && el.parentElement) parents.add(el.parentElement); };
-    if (root === document) document.querySelectorAll(ENTRY_TAGS).forEach(add);
-    else if (root.nodeType === 1) { const e = root.closest(ENTRY_TAGS); if (e) add(e); add(root); root.querySelectorAll(ENTRY_TAGS).forEach(add); }
+    for (const root of roots) {
+        if (root === document) document.querySelectorAll(ENTRY_TAGS).forEach(add);
+        else if (root.nodeType === 1) { const e = root.closest(ENTRY_TAGS); if (e) add(e); add(root); root.querySelectorAll(ENTRY_TAGS).forEach(add); }
+    }
+    // a list needs two or more entries: drop the rest before any costly test
+    return [...parents].filter(p => p.childElementCount >= 2);
+}
+
+function processParents(list, cities, order, fullScan) {
     state.busy = true;
     try {
-        try { decorateButtons(root, cities); } catch (e) { tnt.core.debug.warn(`[TNT] cityOrder buttons failed: ${e.message}`, 1); }
-        for (const p of parents) {
+        for (const p of list) {
+            if (!document.contains(p)) continue;
             if (p.closest(SKIP_LISTS) || p.querySelector(':scope > tr.avatar')) continue;       // never TNT's own tables or dialog, nor the donation table
-            try { if (!state.dragging && !isOrderEditor(p)) reorderParent(p, cities, order); decorateParent(p, cities); } catch (e) { tnt.core.debug.warn(`[TNT] cityOrder list failed: ${e.message}`, 1); }
+            if (fullScan && notList.get(p) === p.childElementCount) continue;
+            try {
+                if (!state.dragging && !isOrderEditor(p)) reorderParent(p, cities, order);
+                if (!decorateParent(p, cities) && fullScan) notList.set(p, p.childElementCount);
+            } catch (e) { tnt.core.debug.warn(`[TNT] cityOrder list failed: ${e.message}`, 1); }
         }
     } finally { state.busy = false; }
+}
+
+function pump() {
+    pumping = false;
+    if (state.busy || !queue.length) return;
+    const cities = ownCities();
+    if (cities.length < 2) { queue = []; return; }
+    const order = api.order();
+    const t0 = performance.now();
+    while (queue.length && performance.now() - t0 < SLICE_MS) {
+        const job = queue[0];
+        const chunk = job.list.splice(0, 5);
+        if (chunk.length) processParents(chunk, cities, order, job.fullScan);
+        if (!job.list.length) queue.shift();
+    }
+    if (queue.length) { pumping = true; setTimeout(pump, 0); }
+}
+
+function applyTo(roots) {
+    if (state.busy) return;
+    roots = Array.isArray(roots) ? roots : [roots];
+    const cities = ownCities();
+    if (cities.length < 2) return;
+    try { roots.forEach(r => decorateButtons(r, cities)); } catch (e) { tnt.core.debug.warn(`[TNT] cityOrder buttons failed: ${e.message}`, 1); }
+    const fullScan = roots.includes(document);
+    queue.push({ list: collectParents(roots), fullScan });
+    if (!pumping) { pumping = true; setTimeout(pump, 0); }
 }
 
 function startObserver() {
@@ -175,8 +217,8 @@ function startObserver() {
         if (!pending.size || state.timer) return;
         state.timer = setTimeout(() => {
             state.timer = null;
-            const nodes = [...pending]; pending.clear();
-            nodes.forEach(n => { if (document.contains(n)) applyTo(n); });
+            const nodes = [...pending].filter(n => document.contains(n)); pending.clear();
+            if (nodes.length) applyTo(nodes);   // one pass for the whole batch (cities and order are read once)
         }, 120);
     });
     state.observer.observe(document.body, { childList: true, subtree: true });

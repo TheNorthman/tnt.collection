@@ -22,9 +22,11 @@ export function parseMineView(view, html, template) {
     const bonuses = [];
     const table = /<table class="breakdown_table">([\s\S]*?)<\/table>/.exec(html);
     if (table) {
-        for (const r of table[1].matchAll(/<tr>\s*<td[^>]*>([^<]*)<\/td>\s*<td[^>]*>([^<]*)<\/td>\s*<\/tr>/g)) {
-            const pct = signed(r[2]);
-            if (pct !== null) bonuses.push({ label: text(r[1]).replace(/:$/, '').trim(), pct });
+        for (const r of table[1].matchAll(/<tr>\s*<td[^>]*>([^<]*)<\/td>\s*<td([^>]*)>([^<]*)<\/td>\s*<\/tr>/g)) {
+            const pct = signed(r[3]);
+            // key from the value cell's id (language independent): js_resource_tooltip_god_bonus -> 'god', ..._adVideo_production_bonus -> 'adVideo'
+            const id = (/id="js_resource_tooltip_([a-zA-Z_]+?)(?:_production)?_bonus"/.exec(r[2]) || [])[1];
+            if (pct !== null) bonuses.push({ label: text(r[1]).replace(/:$/, '').trim(), pct, ...(id ? { key: { god: 'god', adVideo: 'adVideo', helios_tower: 'helios', premium: 'premium', server: 'server' }[id] || id } : {}) });
         }
     }
     const cd = tpl.videoOfferCountdown?.countdown;
@@ -33,7 +35,8 @@ export function parseMineView(view, html, template) {
         const cell = (c) => (new RegExp(`<td class="${c}[^"]*">([\\s\\S]*?)</td>`).exec(r[2]) || [])[1];
         players.push({
             name: text((/<span class=['"]avatarName['"]>([^<]*)<\/span>/.exec(r[2]) || [])[1]), town: text(cell('cityName')), level: firstInt(text(cell('cityLevel'))),
-            workers: firstInt(text(cell('cityWorkers'))), donated: firstInt(text(cell('ownerDonation'))), own: /\bown\b/.test(r[1])
+            workers: firstInt(text(cell('cityWorkers'))), donated: firstInt(text(cell('ownerDonation'))), own: /\bown\b/.test(r[1]),
+            avatarId: digits((/avatarId=(\d+)/.exec(r[2]) || [])[1])   // the player's id from the profile link
         });
     }
     const num = (v) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : null);

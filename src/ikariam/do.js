@@ -1,4 +1,7 @@
 import { tnt } from '../core/tnt.js';
+import { parseBattleReply } from './battleView.js';
+import { parseTroopMovements } from './troopView.js';
+import { parseHighscoreHtml } from './highscoreView.js';
 import { viewUrl, parseTransportView, buildTransportBody, parseSendReply, replyToken } from './transport.js';
 // do.js: the commands layer (restructure step 7). The only place that makes the game DO something
 // (switch city, ...). Modules call tnt.ikariam.do.*; nothing else may talk to the game's own functions.
@@ -203,6 +206,80 @@ async function refreshFleet() {
     const view = Array.isArray(tuples) && tuples.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && t[1][0] === 'merchantNavy');
     return view && typeof view[1][1] === 'string' ? tnt.ikariam.observer.observeFleet(view[1][1]) : false;
 }
+// Read-only: the Military window's Combat reports list, or one report page, fetched like the game's own request but never shown. The reply is
+// handed to the observers as a "battle.seen" event (the same one the game's own replies make). Returns true when the page was read.
+async function fetchBattle(kind, id) {
+    const cityId = tnt.ikariam.observer.snapshot().cityId;
+    if (!cityId) return false;
+    const list = kind === 'list';
+    if (!list && !/^\d+$/.test(String(id))) return false;
+    const view = list ? 'militaryAdvisorCombatList' : 'militaryAdvisorReportView';
+    const q = new URLSearchParams(list ? { view, activeTab: 'combatReports' } : { view, combatId: String(id), activeTab: 'combatReports' });
+    q.set('backgroundView', 'city'); q.set('currentCityId', String(cityId)); q.set('templateView', view); q.set('actionRequest', String(currentToken() ?? '')); q.set('ajax', '1');
+    // A request token that was replaced by another request meanwhile gets a bare updateGlobalData back: try once more with the fresh token.
+    for (let attempt = 0; attempt < 2; attempt++) {
+        q.set('actionRequest', String(currentToken() ?? ''));
+        const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+        let text;
+        let status = 0;
+        try { const res = await fetch(`/?${q.toString()}`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); status = res.status; text = await res.text(); }
+        catch (e) { fetchBattle.last = { kind, error: e && e.message }; return false; }
+        finally { clearTimeout(timer); }
+        keepToken(text);
+        let tuples; try { tuples = JSON.parse(text); } catch (e) { fetchBattle.last = { kind, status, length: text.length, head: text.slice(0, 160), attempt }; return false; }
+        fetchBattle.last = { kind, status, length: text.length, head: text.slice(0, 160), attempt, views: Array.isArray(tuples) ? tuples.map(t => Array.isArray(t) ? `${t[0]}${t[0] === 'changeView' && Array.isArray(t[1]) ? ':' + t[1][0] : ''}` : '?') : [] };   // short term debugging for the report
+        const bt = parseBattleReply(tuples);
+        if (bt) { tnt.core.bus.emit('ikariam:battle.seen', bt, 'ikariam'); return true; }
+        await new Promise(r => setTimeout(r, 400));
+    }
+    return false;
+}
+// Read-only: one highscore search (a player name in one category), fetched like the game's own request but never shown. Returns the parsed
+// list ({ category, label, rows }) or null. The window and the view the player is on are untouched.
+async function searchHighscore(name, type) {
+    const cityId = tnt.ikariam.observer.snapshot().cityId;
+    if (!cityId || typeof name !== 'string' || !/^[\w-]+$/.test(String(type))) return null;
+    // The game's request token changes with every request, also the ones the player makes meanwhile (own highscore searches, clicks): a search
+    // sent with a token that has just been replaced is answered with a bare updateGlobalData carrying the new token. So a miss is tried
+    // once more at once with the token that came back.
+    for (let attempt = 0; attempt < 2; attempt++) {
+        const q = new URLSearchParams({ view: 'highscore', highscoreType: type, offset: '-1', searchUser: name, backgroundView: 'city', currentCityId: String(cityId), templateView: 'highscore', actionRequest: String(currentToken() ?? ''), ajax: '1' });
+        const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+        let text;
+        let status = 0;
+        try { const res = await fetch(`/?${q.toString()}`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); status = res.status; text = await res.text(); }
+        catch (e) { searchHighscore.last = { error: e && e.message }; return null; }
+        finally { clearTimeout(timer); }
+        keepToken(text);
+        // short term debugging: what the game answered (status, length, start of the text), kept for the report
+        searchHighscore.last = { status, length: text.length, head: text.slice(0, 160), attempt };
+        try { searchHighscore.last.views = JSON.parse(text).map(t => Array.isArray(t) ? `${t[0]}${t[0] === 'changeView' && Array.isArray(t[1]) ? ':' + t[1][0] : ''}` : '?'); } catch (e) { /* not JSON */ }
+        let tuples; try { tuples = JSON.parse(text); } catch (e) { return null; }
+        const view = Array.isArray(tuples) && tuples.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && t[1][0] === 'highscore');
+        if (view && typeof view[1][1] === 'string') return parseHighscoreHtml(view[1][1]);
+        await new Promise(r => setTimeout(r, 400));
+    }
+    return null;
+}
+// Read-only: the General's Troop movements (soldiers and war ships on their way), fetched like the game's own request but never shown.
+// The reply goes to the observer ("troops.seen"). Used after an accepted Deploy / Defend order and when the list is old.
+async function refreshTroops() {
+    const cityId = tnt.ikariam.observer.snapshot().cityId;
+    if (!cityId) return false;
+    const q = new URLSearchParams({ view: 'militaryAdvisor', backgroundView: 'city', currentCityId: String(cityId), templateView: 'militaryAdvisor', actionRequest: String(currentToken() ?? ''), ajax: '1' });
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    let text;
+    try { const res = await fetch(`/?${q.toString()}`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); text = await res.text(); }
+    catch (e) { return false; }
+    finally { clearTimeout(timer); }
+    keepToken(text);
+    let arr; try { arr = JSON.parse(text); } catch (e) { return false; }
+    const tm = parseTroopMovements(arr);
+    if (!tm) return false;
+    tnt.core.bus.emit('ikariam:troops.seen', tm, 'ikariam');
+    return true;
+}
+function afterOrder() { [800, 5000].forEach(t => setTimeout(() => { Promise.resolve(refreshTroops()).catch(() => {}); }, t)); return true; }
 // Register a transport right after it was sent (ours or the game's own dialog): read the Trade Fleet again at once, so the incoming
 // goods show in the tooltips without the player opening the Merchant Fleet. The fleet is in the view as soon as the order is accepted
 // (loading phase). Needs the option "fleetAutoRefresh" (default on); one retry when the first read fails.
@@ -300,6 +377,9 @@ tnt.ikariam.do = {
     header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: prepareTransport, send: sendTransport },
     fleet: { refresh: refreshFleet, afterSend },
+    troops: { refresh: refreshTroops, afterOrder },
+    battles: { list: () => fetchBattle('list'), report: (id) => fetchBattle('report', id), last: () => fetchBattle.last || null },
+    highscore: { search: searchHighscore, last: () => searchHighscore.last || null },
     window: {
         // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
         // Ask the game to resize its windows to their content (call after folding sections or switching tabs).
@@ -362,6 +442,45 @@ tnt.ikariam.do = {
             });
             timer = setTimeout(done, 10000);
             return true;
+        }
+    },
+    island: {
+        // Load an island view by island id (the game's own link form, works from any page; the page reloads). Returns true when started.
+        open(islandId) {
+            const id = Number(islandId);
+            if (!Number.isInteger(id) || id <= 0) { issue('rejected', { command: 'island.open', reason: 'invalid-id' }); return false; }
+            try {
+                const url = new URL(window.location.href);
+                url.search = '';
+                url.searchParams.set('view', 'island');
+                url.searchParams.set('islandId', id);
+                issue('issued', { command: 'island.open', islandId: id });
+                window.location.href = url.toString();
+                return true;
+            } catch (e) { issue('failed', { command: 'island.open', islandId: id }); return false; }
+        }
+    },
+    page: {
+        // Load one of a small set of game pages by URL (the page reloads): the alliance page or the highscore. Returns true when started.
+        open(view, params = {}) {
+            const allowed = { allyPage: ['allyId'], highscore: [] };
+            if (!Object.prototype.hasOwnProperty.call(allowed, view)) { issue('rejected', { command: 'page.open', reason: 'unknown-view' }); return false; }
+            try {
+                const url = new URL(window.location.href);
+                const from = url.searchParams.get('view') || (document.body && document.body.id) || 'city';
+                url.search = '';
+                url.searchParams.set('view', view);
+                // keep the current background and the window positions, like the mine link does: else the game shows the world map and puts the window in a default place
+                url.searchParams.set('oldBackgroundView', from);
+                for (const k of ['mainbox_x', 'mainbox_y', 'mainbox_z', 'sidebar_x', 'sidebar_y', 'sidebar_z']) {
+                    const v = typeof ikariam !== 'undefined' ? ikariam[k] : undefined;
+                    if (Number.isFinite(v)) url.searchParams.set(k, v);
+                }
+                for (const k of allowed[view]) { const v = Number(params[k]); if (!Number.isInteger(v) || v <= 0) { issue('rejected', { command: 'page.open', reason: 'invalid-' + k }); return false; } url.searchParams.set(k, v); }
+                issue('issued', { command: 'page.open', view });
+                window.location.href = url.toString();
+                return true;
+            } catch (e) { issue('failed', { command: 'page.open', view }); return false; }
         }
     },
     city: {

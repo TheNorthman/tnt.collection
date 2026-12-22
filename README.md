@@ -1,6 +1,6 @@
 # TNT Collection
 
-Current version: **3.3.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **3.4.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 TNT Collection is a user-friendly toolkit for Ikariam players who want better city management, faster planning, and fewer manual clicks.
 
@@ -25,8 +25,9 @@ TNT Collection is a user-friendly toolkit for Ikariam players who want better ci
 - Colour-coded status: warehouses nearly full, low stock, construction in progress
 - Reorderable column groups, saved between sessions
 - Town levels on the island view
+- Dev builds: an **Intelligence Center** (the eye button in the TNT panel) follows the players on your islands: donations, scores, graphs, battles and spies; and the Options window has a navigation box with the game's own pictures
 - Saved window layout, and optional cleanup of premium offers and other clutter
-- Everything stays in your browser; nothing is sent anywhere
+- Everything stays in your browser; nothing is sent anywhere except, in dev builds on worlds ika-map.com covers, the public in-game names of players on your islands (to api.ika-map.com, once a day) for the Intelligence Center graphs
 
 ## 🚀 Quick start (end-user)
 

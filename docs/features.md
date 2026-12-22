@@ -1,4 +1,4 @@
-# TNT Collection 3.3.0: features
+# TNT Collection 3.4.0: features
 
 TNT Collection adds an overview of all your cities to Ikariam and removes some clutter. Everything is switched on or off in **TNT Options** (the link in the top bar, next to the server time). **Close and refresh** applies the changes.
 
@@ -73,13 +73,14 @@ The tour switches through your cities with the game's own city-change request, w
 
 ## Your data
 
-The script keeps its data in your browser only (localStorage). Nothing is sent anywhere. Version 3.0.0 and later store settings and city data under separate keys (`tnt:core`, `tnt:settings`, `tnt:ikariam`). Your old `tnt_storage` data is left untouched (and copied to `tnt_storage.bak`), so downgrading to 2.x still works.
+The script keeps its data in your browser only (localStorage). Nothing is sent anywhere, with one exception: on worlds ika-map.com covers, the Intelligence Center sends public in-game player names to api.ika-map.com once a day and reads its world list and world data (automatic, see below). Version 3.0.0 and later store settings and city data under separate keys (`tnt:core`, `tnt:settings`, `tnt:ikariam`). Your old `tnt_storage` data is left untouched (and copied to `tnt_storage.bak`), so downgrading to 2.x still works.
 
 ## Known limitations
 
 - Foreign cities are not collected yet (the game only shows them when you have a spy in the city).
 - The trade advisor tweak currently finds nothing to hide.
-- Mine tooltips and the Next level / Donated lines need a mine screen seen once; other players' rows are not shown.
+- Mine tooltips and the Next level / Donated lines need a mine screen seen once. Other players are followed in the Intelligence Center (below).
+- Intelligence Center: the first read of every highscore category is a baseline, graphs from own readings need two days, and the automatic battle reader is unconfirmed after a real General alert.
 - Shipping: Dry run is on by default; a real send follows the request recorded on the test account (`docs/architecture/game-mechanics.md`).
 - Advisor alerts: the header data shape is not yet confirmed in the game (see above).
 - Building costs are only known for buildings you have opened (or can be scaled from another city).
@@ -126,7 +127,7 @@ Drag a resource number of one town onto the same resource of another town in the
 **Dialog layout since dev.56:** like the game's own form. Ships: a slider and number for merchant ships and for freighters (shown when some are free). Goods: a row per resource with a plain number box, max and + room. Helper buttons (Fill target, Keep, 25/50/75 %, Max, Last) only fill the boxes in; Fit ships (≈ ▲ ▼) sets the merchant ships to hold the goods. Nothing is linked live. The Ships/By goal tabs of the mockup are gone; their helpers are the buttons.
 
 **Several goods in one transport (dev.55, same idea):** under the amount modes the dialog has a row per other resource (amount, max, + room). They share the ships: in Ships, Fill target and Keep in source the extras are added on top (the ship count rounds up to hold them and any room left is shown as a chip), in the quick buttons and Max the extras ride inside the fleet. An extra is cut to what its town can spare after the reserve. The game's order carries all five goods in one request.
-- **Trade good icons on town names**: the game's lists of your towns show the town's trade good before the name. In the Gods' Shrine Worship tab the town drop-downs and the deity drop-downs have it too.
+- **Trade good icons on town names**: the game's lists of your towns show the town's trade good before the name. In the Gods' Shrine Worship tab the town drop-downs and the deity drop-downs have it too. Not added in Museum > Distribute cultural goods (the game's own building icon stays), but that list is still sorted in the game's town order.
 
 ## Mute Cinema videos
 Option *Mute Cinema videos* (General tab, Interface; setting `allMuteCinema`, default on). A MutationObserver (`src/shared/youtubeMute.js`) finds iframes whose `src` is a `youtube.com/embed/` or `youtube-nocookie.com/embed/` address and adds `mute=1`; the iframe reloads once, muted. The player's speaker button unmutes. Not yet seen in the real game: the Cinema's markup (iframe vs. other player) is unconfirmed, see docs/architecture/game-mechanics.md "Cinema".
@@ -162,3 +163,100 @@ The **Tables** section of the Options (formerly "Military tables") has one optio
 - Town Hall cell tooltip (dev.123): Town table frame (net gold, scientists, research, cost, action points, garrison), housing bar, jobs bar when 3+ jobs known, footer with mood face + satisfaction and right-aligned growth/corruption.
 - Building cell tooltip (dev.127): Next level frame with cost table (need / have / missing with time to afford from production, or 'send' when the town does not produce it) and an Affordable now / in ~x / needs goods summary.
 - Mine tooltip (dev.129): Next level frame (upgrade countdown, pool bar, donate hint), icon bars for workers/donations/bonus, big production bonus figure at the bottom.
+
+## Console warnings: "unload not allowed" and slow setTimeout (2026-12-20)
+- Chrome's `[Violation] 'setTimeout' handler took N ms` lines are performance hints, not a ban on timeouts. They name any script on the page (the game, other extensions such as content.js), not only TNT.
+- `Permissions policy violation: unload is not allowed` comes from a page registering an `unload` listener. TNT never registered one. It did register `beforeunload` (pointer position save); that is removed, `pagehide` alone is enough. The unload error most likely comes from the game or an extension.
+- Dev builds now time TNT's own `setTimeout` callbacks; anything over 40 ms is listed under "slow TNT timers" in the "Copy report for Claude" report with the line that created the timer.
+- Result (dev report, 2026-12-20): the three slow timers (60, 89, 116 ms) were all cityOrder (120 ms observer debounce and the 500 ms start run), which scanned every div/li/tr of the page and re-tested lists node by node. Since 3.3.0-dev.2 it collects parents once per batch, drops parents with fewer than two entries, remembers full-page non-lists until their children change, and works in slices of about 12 ms.
+- Town Hall and Palace building tooltips show the Transport frame (goods on their way to the town).
+- Cost table (building tooltip): Missing cell is a progress bar when transports are on the way (green = covered by goods in transit, summed over all fleets to the town); no 'send' text.
+- Town name tooltip (dev.8): city summary (Transport, Town frame with population/free citizens/scientists/priests/action points, housing and wine bars, mood face + satisfaction, net gold and growth in the footer).
+- Specialty column cells have the building tooltip (level, next-level cost table, transports for Town Hall/Palace); Workshop shows the account's damage/armour upgrades per unit.
+- Workshop upgrades are now read when the Workshop opens as a dialog (before: only on a page load of the Workshop view), which feeds the Workshop Specialty tooltip.
+- Workshop upgrades also store the two transport cargo upgrades (merchant ship, freighter), shown under Ships in the Workshop tooltip.
+- Workshop tooltip: transport ships show capacity per ship (base 500 / 50,000 plus Workshop cargo upgrade) as a grey+green bar with the fleet total (ships owned x capacity).
+- Gods' Shrine tooltip (Specialty cell): Worship frame with every town's deity (read from the Shrine's Worship tab, storage.shrine), this town bold, deities in use counted, the row's detail text when present.
+- Temple, Black Market, Trading Post and Embassy tooltips (Specialty and Buildings cells): figures read from each building's view (faith and conversion, tax and offer slots, storage capacity, diplomacy points), stored per town in city.viewFacts. Recorded page text in game-mechanics.md. The Trading Post tooltip also has an "Own offers" frame (Buy/Sell, amount, price per piece, limits, gold per offer, reserved gold), read when the Own Offers tab is shown (row markup guessed: a select and two inputs per row).
+
+## Diplomacy inbox: Save to TNT (dev 3.3.0-dev.37)
+
+In the Diplomatic Advisor inbox a button **Save to TNT** follows the bulk *Delete* under the message list (not the per message buttons). It saves only the ticked messages that are not saved yet, into TNT's own storage (`savedMessages`, newest last, max 500, body cut at 5000 characters). Only plain text is stored (sender, subject, town, date, body), because other players write the messages. A star in front of the checkbox (in the game's first column, an extra table column upset the game's column widths) marks saved messages. The button **TNT saved (n)** next to it opens TNT's own message view inside the Diplomatic Advisor: the game's content is hidden (not removed) and **Back to Diplomatic Advisor** brings it back. In the view: click a line to read the text, tick messages, **Select all / none**, **Delete selected** (click twice to confirm), and **Generate text**, which makes a readable plain text of the ticked messages (From, Subject, Town, Date, text, a line between messages) with a Copy button, to send to other players. Saving the same message twice does nothing (same sender, subject, town and date); the text is saved for every ticked message (it is in the page even while the message is closed). Code: `src/modules/diplomacyInbox`, `src/shared/savedMessages.js`.
+
+Markup seen in a real report (dev.36) is documented in game-mechanics.md (Diplomatic Advisor inbox). Not confirmed: that the star inside the Action cell looks right on every server.
+
+## Intelligence Center (new in 3.4.0; state at dev.226)
+
+Opened with the Spy button (eye picture) next to Refresh in the TNT panel. It is a game-style window (`TNTPlayers`, built with the technique in game-mechanics.md "Windows and side boxes") with stacked game side boxes on the left. Module: `src/modules/playerTracker/playerTracker.js`; pure helpers in `src/shared/playerTrack.js`, `intel.js`, `ikaMap.js`, `battles.js`; stored under `storage.playerTracker` and `storage.battles`. Almost everything is read from replies the game sends anyway. The only requests of TNT's own are the background readers below.
+
+### Left side boxes
+- **Navigation**: buttons with small line icons (Dashboard, Graphs, Battles, Diplomacy messages, World view where ika-map covers the world, Copy all as text). Full-width, equal size.
+- **Status** (two rows with a green / amber dot): Highscore (players read in 24 h of the followed, last one, minutes to the next) and Battles (stored, last read).
+- **Graph settings** (only on the Graphs page): metric, period, view and Show choices, so the page itself is all chart.
+- **World map box** above Navigation while the world view is open (island panel).
+- *Copy all as text* copies the view that is open: dashboard and player as structured text, every other view (island, battles, one battle, messages, world) as the text on screen.
+
+### Dashboard
+Four stat tiles (your islands, donated by everyone, donated by you, players followed) and five **frames**: Islands, Weakest donors, Latest battles, Donations graph, Players. Click a frame's title bar to fold it, drag it by the title bar to move it; fold state and order are saved (`playerTracker.fold`, `playerTracker.secOrder`).
+- **Island frames and island dashboard**: one frame per island where you have a town (mines seen, total donated, your share). Click for the island dashboard: both mines with level, workers, all donated and a table per donor (workers, donated, share bar, donor rating), the players with towns on the island, and a link that opens the island in the game. The "islands of yours" tile shows the top third of the game button sprite.
+- **Player frames**: name and alliance tag, status chip, towns and level sum, points, donor gauge, donated by him / last 7 days, a **mini graph** of his 30 day donation history (from the graph data or TNT's own highscore readings, dev.140), last change. Click for the player detail, drag to reorder. **Sort chips** (dev.149): the players are sorted by the highscore categories we have data for, in the order of the game's Highscore dropdown (Donations stays the default); the chosen one also drives the mini graphs. Frames are no longer draggable (dev.149). With a category selected (dev.150) the frame shows only that category: place, value, 7 and 30 day change, small graph and last change; the donation details show only under Donations. The Players shown chips (All, Biggest 5, Smallest 5, Only me) and the scale, preset, period and hand-hidden lines of the graph settings are saved (dev.156/157).
+- **You are a followed player** (chip "me", dev.121): found from your towns on an island or the own row of the mine table (dev.119/120). Your towns and donations are tracked like the others, you are drawn as a thick dashed black line on top in the graphs and are left out of Weakest donors.
+- **Weakest donors**: the lowest donor ratings.
+- **Spies frame** (dev.176 to dev.183): the foreign towns that have your spies, with owner, how many, from which of your towns (one town per line), status and age; a line in the frame header counts spies at home and abroad. TNT only keeps what the Hideout and the spy mission window show ("as last seen"): open the Hideout of one of your towns and the mission window of a target once. Spy counts are only counted for your own towns' Hideouts that were read (dev.181). Details of the markup in game-mechanics.md.
+- **Friend / neutral / enemy** per player: click the chip to cycle `?`, friend, neutral, enemy (green, grey, red); colours the frames, tables and the world map.
+
+### Player detail
+Towns (levels, state), **Inside the towns** (buildings of foreign towns, below), mines seen (also without workers), donations per day, scores per highscore category, the change log with age, exact numbers, Battles with this player (loot totals), and the ika-map data (all his towns with levels and mine levels, alliance history, Donate history; read automatically). The name opens the game's Highscore with the name filled in. The detail has no buttons for Copy as text or Stop tracking any more (use Copy all as text in the Navigation box).
+- **Foreign buildings table** (dev.172 to dev.178): one table for all of his towns seen, a row per town, the columns are the building pictures in the order of your own Buildings table, then a thick line and your average level of the same buildings; his level is red when above your average and green when below. Hover a building (the styled TNT tooltip, dev.174) for level against the maximum, your average, your best, the difference and what the building does. Column widths follow their content (dev.182).
+- **Inside the towns** (dev.144): when a foreign town is shown in the city view (an occupied port, a blockade, a town of an ally; the game must send its building list) its buildings and levels are stored per town and later level changes go to the change log. No extra request. The dev report entry "foreign city view: last seen" tells whether the game sent it. The building tooltip no longer has a "missing in" line (dev.143).
+
+### Who is followed and what is read
+- **Everybody on your islands**: every other player on an island where you have a town, automatically, from the island view and the mine dialog that come through anyway. Only public in-game values are stored. (The Track star in the mine dialog is gone, dev.134; a player can still be put on the ignore list.)
+- **Highscore, background** (dev.105/106): each followed player is searched in the 13 categories (score, building levels main/secondary = Master builders / Building levels, research main/secondary = Levels of research / Scientists, military, trader score, offense, defense, trade, resources, donations, pillaging) by the game's own search request, 3 s between the searches. One player every 3 minutes (dev.171); a player is read again after 6 hours (dev.164) so a graph line gets its second reading the same day. Resumable (dev.165): every category read is stamped, so a page reload only costs the lists not yet read. A failed player is retried once after a minute, then after an hour; a search that comes back empty is retried at once with the fresh request token (dev.166, 168). A **refresh icon** after a player's name in the player frame reads that player's 13 lists now and shows n/13 until done (dev.170). Names of two statistics match the game: "Gold stock" and "Trader". Clicking a player's name still opens the Highscore window and scans the categories at once (not more than hourly).
+- **ika-map, automatic** (third party, dev.99-105): once a day on supported worlds, 5 names per call, new players at once; the world map once a day. Needs the userscript header `@connect api.ika-map.com` / `www.ika-map.com`. Which worlds are supported is read from ika-map's site script (cache 7 days). The test world s32-dk is not supported: no graphs there and no call is made. This is the only data that leaves the browser: public player names, to api.ika-map.com.
+- **Battles** (below).
+
+### Graphs
+A compact graph on the dashboard (same lines as the page, legend of the 12 biggest) and a **Graphs page** (dev.129): metric chips, period (7 / 14 / 30 / 90 days / all), view chips (Points, % growth, Shape only), Show presets (all, biggest 5, smallest 5, only me, none), axes with values and dates, up to 60 players, click a name in the legend to hide or show a line. The scale covers negative values with a dashed zero line (dev.130).
+- Metrics from ika-map (30 day timeline): Donations, Total score, Military, Resources, Trade, Trade ships, Pillaging, Offense, Defense.
+- Metrics from **TNT's own daily highscore readings** (dev.138; the only source on worlds ika-map does not cover): the same ones plus Master builders, Building levels, Scientists, Research levels. A line needs two readings, so it starts after the second day. Up to 200 changes are kept per category (`HS_MAX`).
+- Colours (dev.141): the nine biggest lines get strong separated colours (biggest red, then blue, green, orange ...), all others thin grey, you dashed black. Legend (dev.142): aligned grid of colour, name, gain and %, you first, then biggest gain first.
+
+### Battles (dev.107-117)
+The Military window's Combat reports list and every report page the game shows are stored; the game deletes reports after about 14 days. **Automatic reader** (dev.114): when the General (military advisor) turns to alert, or once a day, the list is read in the background and up to 12 unread reports are opened, one every 15 s, at most one run per 5 minutes. Screens: **Battles** (filter Won / Lost / Draw / Missing, loot totals per resource), **one battle** (attacker, defender, winners, outcome per round), "Battles with this player" on the player detail, "Latest battles" on the dashboard. Fleets lost completely ("reported missing") are stored as Missing. Pillage loot is counted per resource (looted / lost). Not confirmed in a real alert: the automatic run after a real General alert, land unit names, marble / crystal glass / gold loot titles (assumed).
+
+### Donor rating
+Donations to a mine against the share his workers would ask for: Freeloader (gave nothing while having workers), Poor (< 0.35x), Low (< 0.8x), Fair (to 1.2x), Generous. Based on the worker numbers shown when the mine was last opened. A player convention, not a game rule.
+
+### World map
+Frame opened from the Navigation box: islands with players, your towns and followed players' towns coloured by status, wheel / Ctrl+wheel / button zoom, drag, axis numbers, legend with the player list, island side box with players and towns. Data is one 2 MB reply per load, once a day (automatic).
+
+### Mine dialog (island view)
+- **Share column** (dev.135-137): the game's Actions column is renamed Share and holds a small bar with the player's share of all donations on the island; the message icon sits in a fixed slot in front of the flag so all names start at the same place; your own row green, others blue. The "Tracked" marker is gone.
+- **Mine tooltip max workers** (dev.147): the capacity is not taken from another player's worker count (research can let others exceed the mine). If the game slider is below workers plus free citizens, the slider is the capacity; otherwise it is only a lower bound. Rule and evidence in game-mechanics.md "Mine capacity vs other players".
+
+### Options: Intelligence Center area
+The Options window has a left navigation box (General, City, Island, World, Intelligence Center, with the game's own pictures, dev.190 to dev.201). The Intelligence Center area only holds a short text and a link that opens the dashboard; the settings tried in dev.202, dev.211 and dev.221 (switches for the readers, pace, graph defaults, a donation rule chip) were removed again at Ronny's request (dev.222).
+
+### Dashboard layout (dev.210 to dev.220)
+Island frames can be dragged to a new place like the other frames; the order is saved (`playerTracker.islandOrder`). The navigation box uses the game's pictures (World button, highscore medal, general's helmet, diplomacy quill). Your own line is drawn in the graph also on worlds without online data (from your highscore readings; for donations from the donations seen in the mine dialogs); the small player graphs are scaled between their lowest and highest value so a fall stays visible.
+
+## Troop and fleet deployments (dev.188 and dev.189)
+Soldiers and war ships on their way (Deploy troops / fleets, Defend town / port, coming home) are read from the General's *Troop movements* list and shown in the Transport frame of the town tooltip: the game's picture of each unit type with its number, from where, arrival time. After the game answers "Your order was carried out." to a Deploy or Defend dialog, TNT reads the list by itself (0.8 s and 5 s later); it is also stored whenever you open it. The Army and Navy tables are NOT reduced by deployed units; they only change when you open "Troops in the town" of that town. Confirmed by Ronny with a cook deployment (dev.189); war ship picture names and defend / return rows are not yet seen in real data.
+
+## Diplomacy inbox: saved messages view (dev.39 and dev.66)
+Besides Save to TNT (above), the Diplomatic Advisor has an own list of the saved messages with select, delete and generate text; the same list is the "Diplomacy messages" frame in the Intelligence Center.
+
+## Other changes in the dev builds after 3.3.0
+- **Tooltip pictures** (dev.204 to dev.216): the Town Hall tooltip shows free freighters next to the transporters (the game's own transporter and freighter pictures, also elsewhere), net income sits under income and scientists under upkeep, the table header uses the game's happy smiley, the Palace and other building header tooltips use the same *Next level* frame as the building cells, towns in tooltip lists follow your town order, and the wood tooltip shows the wood picture in front of the town names instead of the luxury good.
+- **Mine dialog donation bars** (`modules/viewTweaks/donationBars.js`, `shared/donationShare.js`): a bar under each player's Donated number with his share of all donations on the island; your own row green, others blue. A player counts once (extra towns have no donation cell).
+- **Mine tooltip bonuses**: god bonus, Premium production bonus and Cinetheatre bonus come from the live header of every reply; towns on the same god share the god bonus (`shared/godBonus.js`). Unconfirmed: the value after a Cinetheatre motivation ends.
+- **Specialty/Building tooltips** for Workshop, Gods' Shrine, Temple, Black Market, Trading Post (with Own offers) and Embassy; facts from each building's view in `city.viewFacts` (`shared/buildingFacts.js`, `shared/shrine.js`, `shared/workshop.js`). Town Hall and Palace tooltips and the town name tooltip show transports; the cost table's Missing cell is a coverage bar.
+- **Troop transports** appear in the Transport frame of the town tooltip (helm icon, soldiers, start town, time left; the total row adds soldiers). Resource tooltips list goods only. The real troop markup is not recorded; parsing is tolerant.
+- **Hidden banner**: the merchantNavy advertising banner is removed with the other premium banners (option *Remove premium offers*).
+- **Museum > Distribute cultural goods** is sorted in the game's town order but gets no trade good icons.
+- **Town tooltips** (dev.143 to dev.208): towns of equal level are listed in the game's town order (dev.203); the town tooltip's "Building ..." bar has the building picture in front (dev.151); the happiness tooltip shows the town growth per hour (dev.152) and the game's smiley in the Town Hall table header (dev.207); the Town Hall tooltip shows free / total freighters next to the transporters (dev.204) and the net income under income, scientists under upkeep (dev.206); the building header tooltip of the Buildings table uses the same shared *Next level* frame as the building cells, for the lowest town that can still grow (dev.208, `tnt.tooltip.nextCostFrame`); transporter and freighter pictures are the game's own everywhere (dev.205, `docs/icons.md`). The "missing in" line is gone from the building tooltip (dev.143).
+- **Mine tooltip** capacity: other players' worker counts are not trusted (dev.147).
+- **Capital icon** is floated right in the City column of the tables (dev.102).
+- **No visible "ika-map" wording** (dev.139, dev.162): graph and world map texts speak of "online data"; the `@connect` header must stay.
+

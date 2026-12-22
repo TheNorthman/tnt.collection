@@ -33,6 +33,7 @@ if (__TNT_DEBUG__) (function () {
             try { out.push(`\n## ${topic}\n${text(fn())}`); } catch (e) { out.push(`\n## ${topic}\nprobe failed: ${e && e.message}`); }
         });
         reports.forEach((data, topic) => out.push(`\n## ${topic}\n${text(data)}`));
+        out.push(`\n## slow TNT timers over 40 ms (${slow.length})\n${slow.join('\n') || 'none'}`);
         out.push(`\n## problems (${problems.length})\n${problems.join('\n') || 'none'}`);
         out.push(`\n## recent events (${trail.length})\n${trail.join('\n') || 'none'}`);
         return out.join('\n');
@@ -63,6 +64,24 @@ if (__TNT_DEBUG__) (function () {
         bar.classList.toggle('tnt_debug_bad', problems.length > 0);
         bar.querySelector('.tnt_debug_label').textContent = problems.length ? `Copy report (${problems.length} problems)` : 'Copy report for Claude';
     }
+
+    // Slow timer finder: our own setTimeout callbacks (this script's sandbox only; the game's timers are not touched) are timed.
+    // Callbacks over 40 ms are listed in the report with the line where the timer was created, to tell TNT from the game/extensions.
+    const slow = [];
+    (function () {
+        const orig = window.setTimeout;
+        window.setTimeout = function (fn, ms, ...rest) {
+            if (typeof fn !== 'function') return orig.call(window, fn, ms, ...rest);
+            const where = ((new Error().stack || '').split('\n')[2] || '').trim().replace(/^at /, '').slice(-90);
+            return orig.call(window, function () {
+                const t0 = performance.now();
+                try { return fn.apply(this, arguments); } finally {
+                    const d = performance.now() - t0;
+                    if (d > 40) { slow.push(`${ts()} ${Math.round(d)} ms, created at ${where}`); if (slow.length > 30) slow.shift(); }
+                }
+            }, ms, ...rest);
+        };
+    })();
 
     tnt.debug = {
         state: { enabled: true },
@@ -101,6 +120,7 @@ if (__TNT_DEBUG__) (function () {
         trail(msg) { trail.push(`${ts()} ${msg}`); if (trail.length > MAX_TRAIL) trail.shift(); },
         build,
         copy,
+        slowTimers: () => slow.slice(),
 
         // the old logging calls: only real problems are kept
         warn(msg) { addProblem('warn', text(msg)); },

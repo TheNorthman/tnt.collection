@@ -6,9 +6,12 @@
 // One difference on purpose: handlers run after the whole reply has been processed, not in the middle of it.
 // Presentation DOM is allowed here (rule 7.x); game state is read through tnt.ikariam.get only.
 import { parseWorkshop } from '../../shared/workshop.js';
+import { parseShrine } from '../../shared/shrine.js';
+import { parseBuildingText, parseOffers } from '../../shared/buildingFacts.js';
 import { toMovements, incomingTo, learnRoutes, MOVEMENTS_VERSION } from '../../shared/incoming.js';
 import { parseResearchFlags } from '../../shared/unitAvailability.js';
 import { tnt } from '../../core/tnt.js';
+import { watchDonations } from './donationBars.js';
 
 const debug = (msg, level) => tnt.core.debug.log(msg, level);
 
@@ -60,23 +63,80 @@ function decorateShrine() {
         if (list) list.querySelectorAll('li a').forEach(mark);
     });
 }
+// Remember who worships which deity (storage.shrine) for the Gods' Shrine tooltip; saves and redraws only when something changed.
+function readShrine() {
+    if (shrineReadAt && Date.now() - shrineReadAt < 1500) return;   // the page changes a lot while the tab is open: read at most every 1.5 s
+    shrineReadAt = Date.now();
+    const root = document.getElementById('shrineOfOlympus') || document.getElementById('mainview');
+    const rows = parseShrine(root);
+    if (!rows.length) return;
+    const prev = tnt.data.storage.shrine;
+    if (prev && JSON.stringify(prev.rows) === JSON.stringify(rows)) return;
+    tnt.data.storage.shrine = { rows, seenAt: Date.now() };
+    tnt.core.storage.save();
+    tnt.dataCollector.show();
+}
+let shrineReadAt = 0;
 function watchShrine() {
     decorateShrine();
+    setTimeout(() => { try { readShrine(); } catch (e) { debug(`shrine read failed: ${e.message}`, 1); } }, 500);
     if (shrineObserver || typeof MutationObserver === 'undefined') return;
     let timer = null;
     shrineObserver = new MutationObserver(() => {
         if (timer) return;
-        timer = setTimeout(() => { timer = null; try { decorateShrine(); } catch (e) { debug(`shrine icons failed: ${e.message}`, 1); } }, 80);
+        timer = setTimeout(() => { timer = null; try { decorateShrine(); readShrine(); } catch (e) { debug(`shrine icons failed: ${e.message}`, 1); } }, 80);
     });
     shrineObserver.observe(document.body, { childList: true, subtree: true });
 }
 function unwatchShrine() { if (shrineObserver) { shrineObserver.disconnect(); shrineObserver = null; } }
 
 // Per-view tweaks, keyed by the view the game switched to (ikariam.templateView.id in the old code).
+// Remember the upgrade levels the Workshop shows (player-wide); a tab only updates the units it lists.
+function readWorkshop() {
+            // opened as a dialog the view is not in #mainview: take the box that holds the Improve links, else the whole page
+            let html = document.getElementById('mainview')?.innerHTML;
+            if (!html || !html.includes('StartWorkshopUpgrade')) {
+                const link = document.querySelector('a[href*="StartWorkshopUpgrade"]');
+                html = (link ? (link.closest('.contentBox01h')?.parentElement || link.closest('[id]') || document.body) : document.body).innerHTML;
+            }
+            const w = parseWorkshop(html);
+            tnt.debug?.report?.('workshop: view read', { mainview: !!html, hasUpgradeLinks: !!html && html.includes('StartWorkshopUpgrade'), parsed: w ? { damage: Object.keys(w.damage).length, armor: Object.keys(w.armor).length } : null, sample: html ? html.slice(html.indexOf('highlightbox'), html.indexOf('highlightbox') + 700) : null });
+            if (w) {
+                const st = (tnt.data.storage.workshop ||= { damage: {}, armor: {} });
+                Object.assign(st.damage, w.damage); Object.assign(st.armor, w.armor); if (w.cargo) Object.assign(st.cargo ||= {}, w.cargo); st.seenAt = Date.now();
+                tnt.core.storage.save();
+                tnt.dataCollector.show();     // tooltips are built with the table: redraw so the Workshop tooltip sees the new levels
+            }
+}
+
+const PROBE_VIEWS = ['tradingPost', 'branchOffice', 'branchOfficeOwnOffers', 'temple', 'blackMarket', 'embassy'];
 export function applyViewTweaks(view) {
     debug(`view tweaks for ${view}`, 3);
+    tnt.debug?.report?.('views: last view tweaks', { view, at: new Date().toTimeString().slice(0, 8) });
+    // dev report only: what the views of the Specialty buildings look like (their tooltips are built from this), see PROBE_VIEWS
+    if (['temple', 'blackMarket', 'branchOffice', 'embassy', 'branchOfficeOwnOffers'].includes(view)) setTimeout(() => {   // figures for the Specialty tooltips
+        try {
+            const own = view === 'branchOfficeOwnOffers';   // the Trading Post's Own Offers tab belongs to the same building
+            const f = own ? parseOffers(document, document.body?.innerText) : parseBuildingText(view, document.body?.innerText);
+            if (own) view = 'branchOffice';
+            const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+            const city = id && tnt.data.storage.city?.[id];
+            if (!f || !city) return;
+            const vf = (city.viewFacts ||= {});
+            if (JSON.stringify({ ...vf[view], seenAt: 0 }) === JSON.stringify({ ...vf[view], ...f, seenAt: 0 })) return;
+            vf[view] = { ...vf[view], ...f, seenAt: Date.now() };
+            tnt.core.storage.save();
+            tnt.dataCollector.show();
+        } catch (e) { debug(`building view read failed: ${e.message}`, 1); }
+    }, 700);
+    if (tnt.debug?.report && PROBE_VIEWS.includes(view)) setTimeout(() => {
+        const box = document.getElementById('mainview') || document.querySelector('.dialog, #container');
+        const text = (box?.innerText || '').replace(/\s+/g, ' ').trim();
+        tnt.debug.report(`view: ${view}`, { text: text.slice(0, 1500), html: (box?.innerHTML || '').replace(/\s+/g, ' ').slice(0, 2500) });
+    }, 600);
     if (view === 'shrineOfOlympus') watchShrine(); else unwatchShrine();
     switch (view) {
+        case 'workshop': setTimeout(readWorkshop, 400); break;   // opened as a dialog: the view HTML is in the page a moment after the event
         case 'townHall':
             if (tnt.ikariam.get.city.core()?.isCapital === false && $('#sidebarWidget .indicator').length > 1) {
                 $('#sidebarWidget .indicator').last().trigger('click');
@@ -146,25 +206,19 @@ export function applyBackgroundTweaks(view) {
             }
             break;
         }
-        case 'workshop': {
-            // Remember the upgrade levels the Workshop shows (player-wide); a tab only updates the units it lists.
-            const w = parseWorkshop(document.getElementById('mainview')?.innerHTML);
-            if (w) {
-                const st = (tnt.data.storage.workshop ||= { damage: {}, armor: {} });
-                Object.assign(st.damage, w.damage); Object.assign(st.armor, w.armor); st.seenAt = Date.now();
-                tnt.core.storage.save();
-            }
-            break;
-        }
+        case 'workshop': readWorkshop(); break;
         case 'tradeAdvisor': debug('tradeAdvisor', 3); break;
     }
 }
+
+tnt.debug?.probe?.('workshop: stored', () => ({ stored: tnt.data.storage.workshop || null, mainviewHasLinks: !!document.getElementById('mainview')?.innerHTML.includes('StartWorkshopUpgrade') }));
 
 export const viewTweaksModule = {
     id: 'viewTweaks',
     name: 'View tweaks',
     init(ctx) {
         watchTradeFleet();
+        watchDonations();
         const guard = (what, fn) => { try { fn(); } catch (e) { tnt.core.debug.warn(`[TNT] viewTweaks ${what} failed: ${e && e.message}`, 1); } };
         // A reply that switched or refreshed the view (the old changeView override)
         const onView = (e) => {
@@ -197,7 +251,13 @@ export const viewTweaksModule = {
             });
             tnt.data.storage.movements = toMovements(e.payload);
             tnt.core.storage.save();
-            tnt.debug?.report?.('movements: last fleet.seen', { at: new Date().toTimeString().slice(0, 8), source: e.payload.source, fleets: e.payload.fleets.length, first: e.payload.fleets[0] || null });
+            tnt.debug?.report?.('movements: last fleet.seen', { at: new Date().toTimeString().slice(0, 8), source: e.payload.source, fleets: e.payload.fleets.length, first: e.payload.fleets[0] || null, troopSample: e.payload.fleets.find(f => f.troops) || null });
+        }));
+        // General's Troop movements: own soldiers and war ships on their way (deployments, defend orders, coming home)
+        ctx.bus.on('ikariam:troops.seen', (e) => guard('troops', () => {
+            const now = Date.now();
+            tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map(ev => ({ ...ev, arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1000 : null })) };
+            tnt.core.storage.save();
         }));
         tnt.debug?.probe?.('movements: stored and per own town', () => {
             const mv = tnt.data.storage.movements, now = Date.now();

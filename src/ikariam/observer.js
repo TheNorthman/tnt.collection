@@ -140,8 +140,10 @@ export function createObserver({ bus, now = () => Date.now() }) {
     // observe(reply): reply is the array of [method, params] tuples (a JSON string is accepted too)
     function observe(reply) {
         let tuples = reply;
-        if (typeof tuples === 'string') { try { tuples = JSON.parse(tuples); } catch { emit('parse.failed', { domain: 'reply' }); return; } }
-        if (!Array.isArray(tuples)) { emit('parse.failed', { domain: 'reply' }); return; }
+        if (reply === undefined || reply === null) return;   // the game calls parseResponse without a reply now and then (proven in the dev.222 report): nothing to read, not a failure
+        const what = (v) => { try { return { type: typeof v, head: (typeof v === 'string' ? v : JSON.stringify(v) || String(v)).slice(0, 120) }; } catch { return { type: typeof v }; } };   // for the dev report: what the "reply" was
+        if (typeof tuples === 'string') { try { tuples = JSON.parse(tuples); } catch { emit('parse.failed', { domain: 'reply', ...what(reply) }); return; } }
+        if (!Array.isArray(tuples)) { emit('parse.failed', { domain: 'reply', ...what(reply) }); return; }
         const found = pick(tuples);
         // updateGlobalData carries both; a bare updateBackgroundData carries only background
         const headerRaw = found.global?.headerData ?? null;
@@ -175,6 +177,14 @@ export function createObserver({ bus, now = () => Date.now() }) {
         if (!model || typeof model !== 'object') { emit('parse.failed', { domain: 'bootstrap' }); return; }
         const advisors = parseAdvisors(model.headerData?.advisors);
         if (advisors) emit('advisors.seen', advisors);
+        // a foreign city page loaded as a whole page (not part of our own data): only offered to the intelligence module
+        try {
+            if (background && Array.isArray(background.position) && !isIslandBackground(background) && model.headerData && !bootstrapCityOk(background, model.headerData)) {
+                const fv = normalizeBackground(background);
+                const known = normalizeHeader(model.headerData).cities;
+                if (fv.city.ownerName && fv.buildings.length && Array.isArray(known) && !isOwnId(fv.city.id, known)) emit('foreignCity.seen', { city: fv.city, buildings: fv.buildings });
+            }
+        } catch { /* ignore */ }
         applyData({ headerRaw: model.headerData ?? null, backgroundRaw: background && (isIslandBackground(background) || bootstrapCityOk(background, model.headerData)) ? background : null, view: typeof view === 'string' && view ? view : null, viewRefreshed: false, source: 'bootstrap' });
     }
 
@@ -237,6 +247,9 @@ export function createObserver({ bus, now = () => Date.now() }) {
         if (background && background.city.id !== null && isOwnId(background.city.id, state.cities)) {
             const slot = slotFor(background.city.id);
             slot.buildings = clone(background.buildings); slot.cityInfo = clone(background.city); slot.observedAt.buildings = slot.observedAt.cityInfo = t;
+        } else if (background && background.city.id !== null && background.city.ownerName && Array.isArray(state.cities) && background.buildings.length) {
+            // the inside of a foreign town (not filed with ours): offered to the intelligence module
+            emit('foreignCity.seen', { city: clone(background.city), buildings: clone(background.buildings) });
         }
 
         // Garrison totals belong to the selected own city (the header's dropdown names it; a reply without it uses the current city).

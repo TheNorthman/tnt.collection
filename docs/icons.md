@@ -17,7 +17,10 @@ One place in code: `src/shared/icons.js` (`icon(name, title)`). All addresses ar
 | safe | //gf2.geo.gfsrv.net/cdnd8/4ff1b6cc9c251b3b07385d7dba64bc.png (game CDN, not under /cdn/all/both/; from Ronny, title "100% increased theft security") | Safe/Lootable bar |
 | actionPoints | resources/icon_actionpoints.png | action points |
 | time | resources/icon_time.png | time left / to full (hourglass) |
-| ship | minimized/merchantNavy.png | transporters (merchant ship, from Ronny) |
-| happy | none known | satisfaction: a plain smiley character |
+| ship | https://gf3.geo.gfsrv.net/cdne6/dae19f5400587672a3198c7094c05f.png | transporter (merchant ship), the game's own picture, from Ronny 2026-12-22 |
+| freighter | https://gf3.geo.gfsrv.net/cdn81/01887ed2afbd67b07de9561b5e202d.png | freighter, the game's own picture, from Ronny 2026-12-22 |
+| happy | smilies/happy.png | satisfaction (the game's smiley, as in the Happiness column) |
 
 Resource icons (wood, wine, marble, crystal, sulphur) come from `dataCollector.getIcon`. Names that were probed and do not exist: icon_happy, icon_satisfaction, icon_corruption, icon_growth, icon_ambrosia, icon_scientists. Satisfaction/happiness needs the game's CSS to find its sprite.
+| (replaced) | layout/btn_freighters.png and btn_ship2.jpg sprites | were used for the Workshop tooltip; now the two pictures above |
+| merchant ship (Workshop tooltip) | layout/btn_ship2.jpg (same sprite layout as btn_freighters.png) | merchant ship |

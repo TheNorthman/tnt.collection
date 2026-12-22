@@ -64,6 +64,7 @@ export function build({ mode = 'dev', outDir = process.env.OUT_DIR || path.join(
     ...entries('exclude', pkg.userscript?.exclude),
     ...entries('require', pkg.userscript?.require),
     ...entries('grant', pkg.userscript?.grant),
+    ...entries('connect', pkg.userscript?.connect),
     `// @downloadURL  ${downloadUrl}`,
     `// @updateURL    ${updateUrl}`,
     `// @homepageURL  ${value(pkg.homepage)}`,

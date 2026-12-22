@@ -628,7 +628,7 @@ body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table th {
 #tntOptionsView .tntBox .table01 .checkbox, #tntOptionsView .tntBox .table01 .checkbox + * { vertical-align: middle; }
 #tntOptionsView .buildingDescription { display: none; }
 /* Corner badge of the options window (dynamite bundle, picked by Ronny 2026-12-18); sits over the game's empty corner square */
-#tntOptionsView, #TNTCollection { --tntCorner: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2064%2064%22%3E%3Crect%20x=%2213%22%20y=%2226%22%20width=%2212%22%20height=%2230%22%20rx=%222%22%20fill=%22%23b83a22%22%20stroke=%22%234a2e12%22%20stroke-width=%221.6%22/%3E%3Crect%20x=%2226%22%20y=%2226%22%20width=%2212%22%20height=%2230%22%20rx=%222%22%20fill=%22%23b83a22%22%20stroke=%22%234a2e12%22%20stroke-width=%221.6%22/%3E%3Crect%20x=%2239%22%20y=%2226%22%20width=%2212%22%20height=%2230%22%20rx=%222%22%20fill=%22%23b83a22%22%20stroke=%22%234a2e12%22%20stroke-width=%221.6%22/%3E%3Crect%20x=%2210%22%20y=%2236%22%20width=%2244%22%20height=%2211%22%20fill=%22%23fbf0c9%22%20stroke=%22%234a2e12%22%20stroke-width=%221.6%22/%3E%3Ctext%20x=%2232%22%20y=%2245%22%20text-anchor=%22middle%22%20font-family=%22Georgia,serif%22%20font-weight=%22bold%22%20font-size=%2210%22%20fill=%22%234a2e12%22%3ETNT%3C/text%3E%3Cpath%20d=%22M32%2026%20q-3%20-8%204%20-13%22%20fill=%22none%22%20stroke=%22%234a2e12%22%20stroke-width=%222.4%22%20stroke-linecap=%22round%22/%3E%3Cpolygon%20points=%2237.0,3.0%2038.5,7.4%2043.1,6.5%2040.0,10.0%2043.1,13.5%2038.5,12.6%2037.0,17.0%2035.5,12.6%2030.9,13.5%2034.0,10.0%2030.9,6.5%2035.5,7.4%22%20fill=%22%23ffe27a%22%20stroke=%22%23b83a22%22%20stroke-width=%221%22/%3E%3C/svg%3E"); }
+#tntOptionsView, #TNTCollection, #tntOptNav { --tntCorner: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2064%2064%22%3E%3Crect%20x=%2213%22%20y=%2226%22%20width=%2212%22%20height=%2230%22%20rx=%222%22%20fill=%22%23b83a22%22%20stroke=%22%234a2e12%22%20stroke-width=%221.6%22/%3E%3Crect%20x=%2226%22%20y=%2226%22%20width=%2212%22%20height=%2230%22%20rx=%222%22%20fill=%22%23b83a22%22%20stroke=%22%234a2e12%22%20stroke-width=%221.6%22/%3E%3Crect%20x=%2239%22%20y=%2226%22%20width=%2212%22%20height=%2230%22%20rx=%222%22%20fill=%22%23b83a22%22%20stroke=%22%234a2e12%22%20stroke-width=%221.6%22/%3E%3Crect%20x=%2210%22%20y=%2236%22%20width=%2244%22%20height=%2211%22%20fill=%22%23fbf0c9%22%20stroke=%22%234a2e12%22%20stroke-width=%221.6%22/%3E%3Ctext%20x=%2232%22%20y=%2245%22%20text-anchor=%22middle%22%20font-family=%22Georgia,serif%22%20font-weight=%22bold%22%20font-size=%2210%22%20fill=%22%234a2e12%22%3ETNT%3C/text%3E%3Cpath%20d=%22M32%2026%20q-3%20-8%204%20-13%22%20fill=%22none%22%20stroke=%22%234a2e12%22%20stroke-width=%222.4%22%20stroke-linecap=%22round%22/%3E%3Cpolygon%20points=%2237.0,3.0%2038.5,7.4%2043.1,6.5%2040.0,10.0%2043.1,13.5%2038.5,12.6%2037.0,17.0%2035.5,12.6%2030.9,13.5%2034.0,10.0%2030.9,6.5%2035.5,7.4%22%20fill=%22%23ffe27a%22%20stroke=%22%23b83a22%22%20stroke-width=%221%22/%3E%3C/svg%3E"); }
 #TNTCollection { position: relative; }
 /* The game draws a blank 50x50 corner square as ::after of the window; ours replaces it */
 #TNTCollection_c::after { display: none !important; }
@@ -1062,3 +1062,38 @@ body[data-tnt] #tnt_info_resources td.tnt_config_footer, body[data-tnt] #tnt_inf
 #tntOptionsView tr.tntOvItem { cursor: move; }
 body[data-tnt] #tnt_info_resources.tnt_jumponly .tnt_view_buttons { display: none !important; }
 #tntOptionsView select.tntSelect { margin-left: 6px; font-size: 11px; }
+
+/* Spy button: opens the tracked players dialog (a small eye, drawn inline; the spy picture is used for the window's corner badge only) */
+body[data-tnt] .tnt_right_buttons .tnt_spy_btn:before {
+    content: ""; position: absolute; top: 2px; left: 2px; right: 2px; bottom: 2px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M1 12 C5 5 19 5 23 12 C19 19 5 19 1 12Z' fill='%23fff8dc' stroke='%23333' stroke-width='1.6'/%3E%3Ccircle cx='12' cy='12' r='4.2' fill='%23542c0f'/%3E%3Ccircle cx='12' cy='12' r='1.6' fill='%23000'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* Corner badge of the tracked players window: the spy picture on the game's empty corner square (same placement as the options badge) */
+#TNTPlayers { position: relative; }
+#TNTPlayers_c::after { display: none !important; }
+#TNTPlayers > .tntCornerIcon, #tntOptionsView .tntSpyCorner {
+    position: absolute; left: 10px; top: -16px; width: 50px; height: 50px; box-sizing: border-box; z-index: 100; pointer-events: none;
+    background: url(/cdn/all/both/characters/spy_espionage.png) center 2px / auto 44px no-repeat, linear-gradient(#FBEEC2, #E9CF8A);
+    border: 2px solid #C9A35A; box-shadow: 1px 1px 2px rgba(0,0,0,.35);
+}
+
+/* Options navigation: a left side box (or, when the game builds none, a bar above the content) */
+#tntOptNav .tntOptNavItem { cursor: pointer; display: block; box-sizing: border-box; width: 100%; margin: 3px 0; text-align: left; padding-left: 12px; }
+#tntOptNav .tntOptNavItem.tntActive { filter: brightness(.88); font-weight: bold; box-shadow: inset 0 0 0 1px #8b6b3a; }
+#tntOptNav.tntOptNavBar { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 15px 6px 3px; }
+#tntOptNav.tntOptNavBar .tntOptNavItem { width: auto; margin: 0; }
+#tntOptNav .tntOptPic { display: inline-block; width: 28px; height: 28px; vertical-align: middle; margin: -4px 8px -4px -4px; overflow: hidden; position: relative; }
+#tntOptNav .tntOptNavItem { padding-top: 4px; padding-bottom: 4px; }
+#tntOptNav .tntOptNavItem .tntOptPic { min-width: 28px; }
+/* the game's three-state button strips (normal / hover / pressed), shown at half size */
+#tntOptNav .tntOptPic.tntPicWorld, #tntOptNav .tntOptPic.tntPicIsland, #tntOptNav .tntOptPic.tntPicCity { width: 42px; min-width: 42px; margin-left: -8px; background-size: 42px auto; background-repeat: no-repeat; background-position: 0 0; }
+#tntOptNav .tntPicWorld { height: 27px; background-image: url(/cdn/all/both/layout/btn_world.jpg); }
+#tntOptNav .tntPicIsland { height: 27px; background-image: url(/cdn/all/both/layout/btn_island.jpg); }
+#tntOptNav .tntPicCity { height: 29px; background-image: url(/cdn/all/both/layout/btn_city.png); }
+#tntOptNav .tntOptNavItem:hover .tntPicWorld, #tntOptNav .tntOptNavItem:hover .tntPicIsland { background-position: 0 -27px; }
+#tntOptNav .tntOptNavItem:hover .tntPicCity { background-position: 0 -29px; }
+#tntOptNav .tntOptNavItem.tntActive .tntPicWorld, #tntOptNav .tntOptNavItem.tntActive .tntPicIsland { background-position: 0 -54px; }
+#tntOptNav .tntOptNavItem.tntActive .tntPicCity { background-position: 0 -58px; }
+/* TNT badge and spy get the same cream box the game's button strips have */
+#tntOptNav .tntOptPic.tntPicBack { width: 42px; min-width: 42px; height: 27px; margin-left: -8px; }
+#tntOptNav .tntOptPic { top: 1px; }

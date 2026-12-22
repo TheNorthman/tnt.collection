@@ -67,7 +67,7 @@ export function tip({ minWidth = 230, title, tag, tagKind, topLines = [], bar: b
     const toLines = (ls) => ls.map(l => l.filter(Boolean).join('')).filter(Boolean).map(l => `<div style="font-size:12px;">${l}</div>`).join('');
     const top = toLines(topLines), lines = toLines(chipLines);
     const nts = notes.filter(Boolean).map(n => `<div style="font-size:10.5px;color:${C.mute};white-space:normal;max-width:300px;">${n}</div>`).join('');
-    const body = top + extraBars.join('') + (b ? bar(b) : '') + lowerBars.join('') + lines + nts;
+    const body = top + extraBars.join('') + (b ? (b.iconHtml ? iconBar(b.iconHtml, bar(b)) : bar(b)) : '') + lowerBars.join('') + lines + nts;
     const foot = footer ? `<div style="padding:0 8px 3px;font-size:10px;color:${C.mute};">${footer}</div>` : '';
     // age strip: 2 px along the whole bottom edge; its red fades in with the age of the data (clear when fresh, full red at 1 hour or more)
     const strip = Number.isFinite(age) ? `<div title="data age" style="height:2px;background:rgba(179,38,30,${Math.min(1, Math.max(0, age / 3600)).toFixed(2)});"></div>` : '';

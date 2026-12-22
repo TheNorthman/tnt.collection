@@ -61,7 +61,7 @@ export function createGetters(observer, live = {}) {
                     id = resolve(id);
                     return withMeta(id, 'production', (c) => ({
                         wood: c.production.wood, tradegood: c.production.tradegood, tradegoodType: TRADEGOOD[c.production.tradegoodType] ?? null,
-                        wineSpending: c.production.wineSpendings
+                        wineSpending: c.production.wineSpendings, bonus: c.production.bonus ?? null
                     }));
                 },
                 // One seen upgrade cost per building slot of an own city: { costs: { position: { type, level, wood.., time, reducers, seenAt } } }

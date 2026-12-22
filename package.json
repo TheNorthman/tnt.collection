@@ -1,6 +1,6 @@
 {
   "name": "tnt.collection",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "devCounter": 0,
   "description": "TNT Collection Tools for Ikariam",
   "private": true,
@@ -48,6 +48,10 @@
     ],
     "require": [
       "https://code.jquery.com/jquery-1.12.4.min.js"
+    ],
+    "connect": [
+      "api.ika-map.com",
+      "www.ika-map.com"
     ],
     "grant": [
       "GM_addStyle",

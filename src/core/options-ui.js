@@ -20,6 +20,8 @@ tnt.ui.showOptionsDialog = function () {
 tnt.ui.openOptions = function (tabIndex = 0) {
         const html = this.buildOptionsHtml(tabIndex);
         if (tnt.ikariam.do.window.show('TNTCollection', html)) {
+            // the game did not build the navigation side box: the same buttons go on top of the content instead
+            if (!document.getElementById('tntOptNav')) { const m = /<div class="dynamic" id="tntOptNav">[\s\S]*?<div class="content">([\s\S]*?)<\/div><div class="footer">/.exec(html); const v = document.getElementById('tntOptionsView'); if (m && v) { const bar = document.createElement('div'); bar.id = 'tntOptNav'; bar.className = 'tntOptNavBar'; bar.innerHTML = m[1]; v.insertBefore(bar, v.querySelector('.tntPane').parentElement); } }
             tnt.events.attachOptionsEventHandlers();
             $('#tntOptionsView table.table01 tr').not(':even').addClass('alt');
             // The game puts its premium banner into every window; hide it here too
@@ -217,15 +219,26 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             ['tntWorldDimUninhabited', tnt.settings.get('worldDimUninhabited', true) !== false, 'Dim uninhabited islands', 'Show islands without any towns at half brightness on the world map']
         ])), '');
 
-        const tabs = [['General', tabGeneral], ['City', tabCity], ['Island', tabIsland], ['World', tabWorld]];
+        const tabIC = cols(tnt.playerTracker?.optionsHtml?.() || '', '');
+        // [label, pane, icon]: the navigation is a game side box (the changeHTML trick, see playerTracker): the mainbox holds the content of the chosen area
+        const I = (d) => `<svg viewBox="0 0 16 16" width="16" height="16" style="vertical-align:-3px;margin-right:7px" fill="none" stroke="#542C0F" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+        // The pictures are the game's own header button strips (btn_world.jpg, btn_island.jpg, btn_city.png: three states under each other, normal / hover / pressed,
+        // see core.global.css), the TNT badge of the window corner and the spy of the Intelligence Center
+        const pic = (bg) => `<span class="tntOptPic tntPicBack" style="background:${bg} center / auto 72% no-repeat, linear-gradient(#f9f5ee, #f5ebde 23%, #f2e5d5 34%, #f3e0c6 45%, #f1dbb8 57%, #ecd1a6 68%, #e8c897 79%, #e9c794);"></span>`;
+        const ICONS = {
+            general: pic('var(--tntCorner)'),
+            city: '<span class="tntOptPic tntPicCity"></span>',
+            island: '<span class="tntOptPic tntPicIsland"></span>',
+            world: '<span class="tntOptPic tntPicWorld"></span>',
+            intel: pic('url(/cdn/all/both/characters/spy_espionage.png)')
+        };
+        const tabs = [['General', tabGeneral, 'general'], ['City', tabCity, 'city'], ['Island', tabIsland, 'island'], ['World', tabWorld, 'world'], ['Intelligence Center', tabIC, 'intel']];
+        const navBox = `<div class="dynamic" id="tntOptNav"><h3 class="header">Options</h3><div class="content">${tabs.map((t, i) => `<a class="button tntOptNavItem${i === activeTab ? ' tntActive' : ''}" data-tnt-tab="${i}">${ICONS[t[2]]}${t[0]}</a>`).join('')}</div><div class="footer"></div></div>`;
         return `
             <div id="mainview">
               <div id="tntOptionsView">
                 <div class="buildingDescription"><h1>TNT Collection Menu</h1></div>
                 <div class="tntCornerIcon" title="TNT Collection"></div>
-                <ul class="tabmenu">
-                    ${tabs.map((t, i) => `<li class="tab${i === activeTab ? ' selected' : ''}" data-tnt-tab="${i}"><b>${t[0]}</b></li>`).join('')}
-                </ul>
                 <div>
                     ${tabs.map((t, i) => `<div class="tntPane" data-tnt-pane="${i}"${i === activeTab ? '' : ' style="display:none;"'}>${t[1]}</div>`).join('')}
                 </div>
@@ -234,6 +247,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                 </div><div class="footer"></div></div>
               </div>
             </div>
+            ${navBox}
         `;
     };
 
@@ -253,10 +267,10 @@ tnt.events.attachOptionsEventHandlers = function () {
         });
 
         // Tab switching
-        $("#tntOptionsView .tabmenu .tab").on("click", function () {
+        $(document).off('click.tntOptNav').on('click.tntOptNav', '#tntOptNav [data-tnt-tab]', function () {
             const i = $(this).attr('data-tnt-tab');
-            $("#tntOptionsView .tabmenu .tab").removeClass('selected');
-            $(this).addClass('selected');
+            $('#tntOptNav [data-tnt-tab]').removeClass('tntActive');
+            $(this).addClass('tntActive');
             $("#tntOptionsView .tntPane").hide();
             $(`#tntOptionsView .tntPane[data-tnt-pane="${i}"]`).show();
             tnt.ikariam.do.window.refit();

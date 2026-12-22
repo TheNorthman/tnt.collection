@@ -76,7 +76,7 @@ test('Specialty column: icon of the building in position 10, click data, switcha
   fresh();
   tnt.data.storage.city[1].buildings = { temple: [{ position: '10', level: 7, name: 'temple' }], warehouse: [{ position: '3', level: 2, name: 'warehouse' }] };
   let html = tnt.tableBuilder.buildResourceTable();
-  const cell = html.match(/<td class="tnt_specialty"[^>]*>[\s\S]*?<\/td>/)[0];
+  const cell = html.match(/<td class="tnt_specialty[^"]*"[^>]*>[\s\S]*?<\/td>/)[0];
   assert.match(cell, /data-open-position="10"/);
   assert.match(cell, /data-open-view="temple"/);
   assert.match(cell, /temple_l\.png/);
