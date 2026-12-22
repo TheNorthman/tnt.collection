@@ -222,35 +222,14 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
         const tabIC = cols(tnt.playerTracker?.optionsHtml?.() || '', '');
         // [label, pane, icon]: the navigation is a game side box (the changeHTML trick, see playerTracker): the mainbox holds the content of the chosen area
         const I = (d) => `<svg viewBox="0 0 16 16" width="16" height="16" style="vertical-align:-3px;margin-right:7px" fill="none" stroke="#542C0F" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-        // The pictures are the ones of the game's own header buttons (Show World / Show Island / Show Town), copied from their computed style, the TNT badge
-        // of the window corner and the spy of the Intelligence Center; a small line drawing stands in when the game button is not found
-        const gameIcon = (label) => {
-            try {
-                const el = [...document.querySelectorAll('#header *, #cityNav *, #js_viewCityMenu *, body *')].find(e => !e.closest('#tntOptNav, #TNTCollection, #TNTPlayers') && e.children.length === 0 && e.textContent.trim() === label);
-                if (__TNT_DEBUG__ && tnt.debug && !el) tnt.debug.report(`options: game button "${label}"`, 'label not found');
-                if (__TNT_DEBUG__ && tnt.debug && el) { let c = el; for (let k = 0; k < 3 && c.parentElement; k++) c = c.parentElement; tnt.debug.report(`options: game button "${label}"`, c.outerHTML.slice(0, 1500)); }
-                const draw = (w, h, css, target = 28) => { const k = target / Math.max(w, h); return `<span class="tntOptPic" style="width:${Math.round(w * k)}px;height:${Math.round(h * k)}px;"><span style="display:block;width:${w}px;height:${h}px;${css}background-repeat:no-repeat;transform:scale(${k.toFixed(3)});transform-origin:0 0;"></span></span>`; };
-                // the game's header button: its picture is the background of the link inside div.city_nav_button (84 x 58, the label text sits on its lower part)
-                const link = el && (el.closest('a') || el);
-                if (link) {
-                    const cs = getComputedStyle(link), w = parseFloat(cs.width), h = parseFloat(cs.height);
-                    if (__TNT_DEBUG__ && tnt.debug) tnt.debug.report(`options: game button link "${label}"`, { w, h, bg: cs.backgroundImage.slice(0, 160), pos: cs.backgroundPosition, size: cs.backgroundSize });
-                    if (/url\(/.test(cs.backgroundImage) && w > 0 && h > 0) return draw(w, h, `background-image:${cs.backgroundImage};background-position:${cs.backgroundPosition};background-size:${cs.backgroundSize};`, 42);
-                }
-                for (let up = el, n = 0; up && n < 5; up = up.parentElement, n++) {
-                    for (const c of [up, ...up.querySelectorAll('*')]) {
-                        if (c.tagName === 'IMG' && c.currentSrc) { const w = c.naturalWidth || c.width, h = c.naturalHeight || c.height; if (w >= 20 && h >= 20) return draw(w, h, `background-image:url(${c.currentSrc});background-size:100% 100%;`); }
-                    }
-                }
-            } catch (e) { /* the line drawing below is used */ }
-            return null;
-        };
+        // The pictures are the game's own header button strips (btn_world.jpg, btn_island.jpg, btn_city.png: three states under each other, normal / hover / pressed,
+        // see core.global.css), the TNT badge of the window corner and the spy of the Intelligence Center
         const pic = (bg) => `<span class="tntOptPic" style="background:${bg} center / contain no-repeat;"></span>`;
         const ICONS = {
             general: pic('var(--tntCorner)'),
-            city: gameIcon('Show Town') || I('<path d="M2 14V7l3-2v9M5 14V4l4-2v12M9 14V6l5 2v6M1 14h14"/>'),
-            island: gameIcon('Show Island') || I('<path d="M1 12c2 1.4 4 1.4 6 0s4-1.4 8 0"/><path d="M4 10c0-3 2-5 4-5s4 2 4 5"/><path d="M8 5V2l3 1.2L8 4.4"/>'),
-            world: gameIcon('Show World') || I('<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2.5 2 2.5 10 0 12M8 2c-2.5 2-2.5 10 0 12"/>'),
+            city: '<span class="tntOptPic tntPicCity"></span>',
+            island: '<span class="tntOptPic tntPicIsland"></span>',
+            world: '<span class="tntOptPic tntPicWorld"></span>',
             intel: pic('url(/cdn/all/both/characters/spy_espionage.png)')
         };
         const tabs = [['General', tabGeneral, 'general'], ['City', tabCity, 'city'], ['Island', tabIsland, 'island'], ['World', tabWorld, 'world'], ['Intelligence Center', tabIC, 'intel']];

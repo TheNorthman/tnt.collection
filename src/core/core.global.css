@@ -1085,3 +1085,12 @@ body[data-tnt] .tnt_right_buttons .tnt_spy_btn:before {
 #tntOptNav .tntOptPic { display: inline-block; width: 28px; height: 28px; vertical-align: middle; margin: -4px 8px -4px -4px; overflow: hidden; position: relative; }
 #tntOptNav .tntOptNavItem { padding-top: 4px; padding-bottom: 4px; }
 #tntOptNav .tntOptNavItem .tntOptPic { min-width: 28px; }
+/* the game's three-state button strips (normal / hover / pressed), shown at half size */
+#tntOptNav .tntOptPic.tntPicWorld, #tntOptNav .tntOptPic.tntPicIsland, #tntOptNav .tntOptPic.tntPicCity { width: 42px; min-width: 42px; margin-left: -8px; background-size: 42px auto; background-repeat: no-repeat; background-position: 0 0; }
+#tntOptNav .tntPicWorld { height: 27px; background-image: url(/cdn/all/both/layout/btn_world.jpg); }
+#tntOptNav .tntPicIsland { height: 27px; background-image: url(/cdn/all/both/layout/btn_island.jpg); }
+#tntOptNav .tntPicCity { height: 29px; background-image: url(/cdn/all/both/layout/btn_city.png); }
+#tntOptNav .tntOptNavItem:hover .tntPicWorld, #tntOptNav .tntOptNavItem:hover .tntPicIsland { background-position: 0 -27px; }
+#tntOptNav .tntOptNavItem:hover .tntPicCity { background-position: 0 -29px; }
+#tntOptNav .tntOptNavItem.tntActive .tntPicWorld, #tntOptNav .tntOptNavItem.tntActive .tntPicIsland { background-position: 0 -54px; }
+#tntOptNav .tntOptNavItem.tntActive .tntPicCity { background-position: 0 -58px; }

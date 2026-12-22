@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Fixed: Options navigation uses the game's three-state button strips (dev.195)
+- City, Island and World show the game's own button pictures (normal, hover and pressed state; the open area shows the pressed one).
+
 ### Fixed: Options navigation picture comes from the button link (dev.194)
 - The picture of the game's Show Town / Island / World buttons sits on the link inside the button box, shown here at half size.
 

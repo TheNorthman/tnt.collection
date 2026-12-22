@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.194
+// @version      3.3.0-dev.195
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -987,43 +987,12 @@
     ])), "");
     const tabIC = cols(tnt.playerTracker?.optionsHtml?.() || "", "");
     const I = (d) => `<svg viewBox="0 0 16 16" width="16" height="16" style="vertical-align:-3px;margin-right:7px" fill="none" stroke="#542C0F" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-    const gameIcon = (label) => {
-      try {
-        const el = [...document.querySelectorAll("#header *, #cityNav *, #js_viewCityMenu *, body *")].find((e) => !e.closest("#tntOptNav, #TNTCollection, #TNTPlayers") && e.children.length === 0 && e.textContent.trim() === label);
-        if (tnt.debug && !el) tnt.debug.report(`options: game button "${label}"`, "label not found");
-        if (tnt.debug && el) {
-          let c = el;
-          for (let k = 0; k < 3 && c.parentElement; k++) c = c.parentElement;
-          tnt.debug.report(`options: game button "${label}"`, c.outerHTML.slice(0, 1500));
-        }
-        const draw = (w, h, css2, target = 28) => {
-          const k = target / Math.max(w, h);
-          return `<span class="tntOptPic" style="width:${Math.round(w * k)}px;height:${Math.round(h * k)}px;"><span style="display:block;width:${w}px;height:${h}px;${css2}background-repeat:no-repeat;transform:scale(${k.toFixed(3)});transform-origin:0 0;"></span></span>`;
-        };
-        const link = el && (el.closest("a") || el);
-        if (link) {
-          const cs = getComputedStyle(link), w = parseFloat(cs.width), h = parseFloat(cs.height);
-          if (tnt.debug) tnt.debug.report(`options: game button link "${label}"`, { w, h, bg: cs.backgroundImage.slice(0, 160), pos: cs.backgroundPosition, size: cs.backgroundSize });
-          if (/url\(/.test(cs.backgroundImage) && w > 0 && h > 0) return draw(w, h, `background-image:${cs.backgroundImage};background-position:${cs.backgroundPosition};background-size:${cs.backgroundSize};`, 42);
-        }
-        for (let up = el, n2 = 0; up && n2 < 5; up = up.parentElement, n2++) {
-          for (const c of [up, ...up.querySelectorAll("*")]) {
-            if (c.tagName === "IMG" && c.currentSrc) {
-              const w = c.naturalWidth || c.width, h = c.naturalHeight || c.height;
-              if (w >= 20 && h >= 20) return draw(w, h, `background-image:url(${c.currentSrc});background-size:100% 100%;`);
-            }
-          }
-        }
-      } catch (e) {
-      }
-      return null;
-    };
     const pic = (bg) => `<span class="tntOptPic" style="background:${bg} center / contain no-repeat;"></span>`;
     const ICONS = {
       general: pic("var(--tntCorner)"),
-      city: gameIcon("Show Town") || I('<path d="M2 14V7l3-2v9M5 14V4l4-2v12M9 14V6l5 2v6M1 14h14"/>'),
-      island: gameIcon("Show Island") || I('<path d="M1 12c2 1.4 4 1.4 6 0s4-1.4 8 0"/><path d="M4 10c0-3 2-5 4-5s4 2 4 5"/><path d="M8 5V2l3 1.2L8 4.4"/>'),
-      world: gameIcon("Show World") || I('<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2.5 2 2.5 10 0 12M8 2c-2.5 2-2.5 10 0 12"/>'),
+      city: '<span class="tntOptPic tntPicCity"></span>',
+      island: '<span class="tntOptPic tntPicIsland"></span>',
+      world: '<span class="tntOptPic tntPicWorld"></span>',
       intel: pic("url(/cdn/all/both/characters/spy_espionage.png)")
     };
     const tabs = [["General", tabGeneral, "general"], ["City", tabCity, "city"], ["Island", tabIsland, "island"], ["World", tabWorld, "world"], ["Intelligence Center", tabIC, "intel"]];
@@ -14055,6 +14024,15 @@ body[data-tnt] .tnt_right_buttons .tnt_spy_btn:before {
 #tntOptNav .tntOptPic { display: inline-block; width: 28px; height: 28px; vertical-align: middle; margin: -4px 8px -4px -4px; overflow: hidden; position: relative; }
 #tntOptNav .tntOptNavItem { padding-top: 4px; padding-bottom: 4px; }
 #tntOptNav .tntOptNavItem .tntOptPic { min-width: 28px; }
+/* the game's three-state button strips (normal / hover / pressed), shown at half size */
+#tntOptNav .tntOptPic.tntPicWorld, #tntOptNav .tntOptPic.tntPicIsland, #tntOptNav .tntOptPic.tntPicCity { width: 42px; min-width: 42px; margin-left: -8px; background-size: 42px auto; background-repeat: no-repeat; background-position: 0 0; }
+#tntOptNav .tntPicWorld { height: 27px; background-image: url(/cdn/all/both/layout/btn_world.jpg); }
+#tntOptNav .tntPicIsland { height: 27px; background-image: url(/cdn/all/both/layout/btn_island.jpg); }
+#tntOptNav .tntPicCity { height: 29px; background-image: url(/cdn/all/both/layout/btn_city.png); }
+#tntOptNav .tntOptNavItem:hover .tntPicWorld, #tntOptNav .tntOptNavItem:hover .tntPicIsland { background-position: 0 -27px; }
+#tntOptNav .tntOptNavItem:hover .tntPicCity { background-position: 0 -29px; }
+#tntOptNav .tntOptNavItem.tntActive .tntPicWorld, #tntOptNav .tntOptNavItem.tntActive .tntPicIsland { background-position: 0 -54px; }
+#tntOptNav .tntOptNavItem.tntActive .tntPicCity { background-position: 0 -58px; }
 /* TNT dev report bar (dev builds only) */
 body[data-tnt] .tnt_debug_bar {
     position: fixed !important;
