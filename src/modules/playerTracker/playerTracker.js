@@ -9,7 +9,6 @@ import { hidePremiumBanners } from '../../shared/premiumBanner.js';
 import { mergeSpies } from '../../ikariam/spyView.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_BUILDING_INFO } from '../../shared/buildingInfo.js';
-import { icon } from '../../shared/icons.js';
 import { newRecord, observeCityView, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, describe, islandPlayers, observeScores, SCORE_FIELDS, observeHighscore } from '../../shared/playerTrack.js';
 // playerTracker: follow other players and see how they change over time (a leech who barely donates, a rival growing).
 //  - pick: a star next to the player's name in the mine dialog's "Other players on this island" table
@@ -335,25 +334,6 @@ const refreshIcon = (rec) => hsNow && hsNow.name === rec.name
     ? `<span style="font-weight:normal;font-size:10.5px;color:${COLOR.dim}" title="Reading the highscore lists">&#8635; ${hsNow.n}/${hsNow.total}</span>`
     : `<span class="tntPtGo" data-hs-refresh="${esc(rec.name)}" style="cursor:pointer;font-weight:bold;color:#542C0F" title="Read this player's highscore lists now">&#8635;</span>`;
 // the frame of a player for a highscore category other than donations: only that category's figures
-// Ronny's rule of thumb: the donation score should be about 20 % of the Total score (or of the Master builders score).
-// Score figures are the newest we have: the online history, else our own highscore readings. null while one of them is unknown.
-function donationRule(rec) {
-    const baseKey = opt('icRuleBase', 'score') === 'builders' ? 'builders' : 'score', target = Math.max(1, Number(opt('icRulePct', 20)) || 20) / 100;
-    const lastOf = (a) => { const v = a && a.length ? a[a.length - 1][1] : null; return Number.isFinite(v) ? v : null; };
-    const donate = lastOf(rec.ikaMap && rec.ikaMap.donate) ?? lastOf(localSeries(rec, 'donations'));
-    const base = lastOf(seriesOf(rec, baseKey));
-    if (donate == null || base == null || base <= 0) return null;
-    return { ratio: donate / base, target, donate, base, baseLabel: baseKey === 'builders' ? 'Master builders' : 'Total score' };
-}
-// a small chip: a red to green strip, a dark mark where the player stands (the right end = the target share), the share as text
-function ruleChip(rec) {
-    const r = donationRule(rec);
-    if (!r) return '';
-    const pos = Math.max(0, Math.min(1, r.ratio / r.target));
-    const pct = (v) => `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`;
-    const tip = `Donation score ${fmt(r.donate)} is ${pct(r.ratio)} of the ${r.baseLabel.toLowerCase()} (${fmt(r.base)}). The rule: at least ${pct(r.target)}.`;
-    return `<span title="${esc(tip)}" style="position:relative;display:inline-flex;align-items:center;gap:3px;height:15px;padding:0 6px 0 4px;border:1px solid #8a7a5a;border-radius:8px;overflow:hidden;font-size:10px;font-weight:bold;color:#2b1d0a;background:linear-gradient(90deg,#e8695f,#f2c744 50%,#7cc47c)"><span style="position:absolute;left:${(pos * 100).toFixed(0)}%;top:0;bottom:0;width:2px;margin-left:-1px;background:#2b1d0a"></span><span style="position:relative">${icon('gold', 'donation score')}</span><span style="position:relative">${pct(r.ratio)} of ${pct(r.target)}</span></span>`;
-}
 function metricFrame(rec, mk) {
     const m = METRICS.find(x => x[0] === mk) || METRICS[0], st = STATE_STYLE[stateOf(rec)];
     const sr = seriesOf(rec, mk), last = sr[sr.length - 1], pos = (((rec.highscore || {})[m[3]] || []).slice(-1)[0] || {}).pos;
@@ -363,7 +343,6 @@ function metricFrame(rec, mk) {
     const lastStep = lastChange ? (() => { const i = sr.indexOf(lastChange); return `${ago(lastChange[0])} ago: ${m[1]} ${lastChange[1] - sr[i - 1][1] > 0 ? '+' : ''}${fmt(lastChange[1] - sr[i - 1][1])}`; })() : 'no change yet';
     return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc(rec.name)}" data-order-name="${esc(key(rec.name))}" style="border-left:4px solid ${st.c}" title="Click for the details">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:#542C0F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc(rec.allyTag)}]</span>` : ''} ${refreshIcon(rec)}</b>${stateChip(rec)}</div>
-      <div style="margin:1px 0 2px">${ruleChip(rec)}</div>
       <div style="font-size:10.5px;color:${COLOR.dim}">${esc(m[1])}${pos ? ` &middot; place ${fmt(pos)}` : ''}</div>
       <div style="font-size:15px;font-weight:bold;color:#542C0F;line-height:1.3">${last ? fmt(last[1]) : '?'}</div>
       <div style="font-size:10.5px">${chg(delta(7), '7 days')} &middot; ${chg(delta(30), '30 days')}</div>
@@ -379,7 +358,6 @@ function playerFrame(rec, own) {
     const last = rec.log.filter(e => !e.baseline).slice(-1)[0], st = STATE_STYLE[stateOf(rec)];
     return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc(rec.name)}" data-order-name="${esc(key(rec.name))}" style="border-left:4px solid ${st.c}" title="Click for the details">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:#542C0F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc(rec.allyTag)}]</span>` : ''} ${refreshIcon(rec)}</b>${stateChip(rec)}</div>
-      <div style="margin:1px 0 2px">${ruleChip(rec)}</div>
       <div style="font-size:10.5px;color:${COLOR.dim}">${towns.length} town${towns.length === 1 ? '' : 's'} &middot; levels ${fmt(towns.reduce((a, t) => a + (t.level || 0), 0))} &middot; ${pts == null ? 'points ?' : fmt(pts) + ' pts'}</div>
       ${gauge(rt, true)}
       <div style="font-size:10.5px">donated <b>${fmt(him)}</b> <span style="color:${wk > 0 ? COLOR.up : COLOR.dim}">${wk > 0 ? '+' + fmt(wk) + ' / 7d' : 'no gifts / 7d'}</span></div>
@@ -1010,23 +988,8 @@ export function panelHtml() {
     return `${STYLE}${dashboard(recs)}`;
 }
 export function setNav(n) { nav = n; }
-export const optionChoices = () => ({ metrics: METRICS.map(m => [m[0], m[1]]), ranges: RANGES, secs: [['islands', 'Islands'], ['bad', 'Weak donors'], ['battles', 'Latest battles'], ['spies', 'Spies'], ['graph', 'Graph'], ['players', 'Players']] });
 export function optionsHtml() {
-    const pt = tnt.data.storage.playerTracker || {}, recs = Object.values(pt.players || {});
-    const ago = (t) => { if (!t) return 'never'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 90 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
-    const nBattles = Object.keys((tnt.data.storage.battles || {}).battles || {}).length;
-    const nHs = recs.filter(r => r.hsScanAt && Date.now() - r.hsScanAt < 24 * 3600000).length;
-    const line = (k, v) => `<tr><td class="tntOpt" style="width:55%">${k}</td><td class="tntOpt"><b>${v}</b></td></tr>`;
-    const body = [
-        line('Followed players', fmt(recs.length)),
-        line('Players read in the last 24 h', `${fmt(nHs)} of ${fmt(recs.length)}`),
-        line('Last highscore read', ago(pt.hsAutoTry)),
-        line('Last online data read', ago(pt.ikaAutoOk)),
-        line('Stored battles', fmt(nBattles)),
-        line('Last battle reports read', ago((tnt.data.storage.battles || {}).autoOkAt))
-    ].join('');
-    return `<div class="tntBox"><h3 data-tnt-static="1">What the Intelligence Center holds</h3><div class="content"><table class="table01"><tbody>${body}</tbody></table>
-<div style="padding:6px 8px;text-align:center"><a class="button" data-open-ic="1">Open the Intelligence Center</a> <a class="button" data-ic-reset-layout="1" title="Unfold all dashboard frames and restore their order">Reset layout</a></div></div></div>`;
+    return `<div class="tntBox"><div class="content" style="padding:6px 8px;">The player tracker, spy and donation data are in the <a class="tntPtGo" data-open-ic="1">Intelligence Center</a> (the eye button next to Refresh in the TNT panel).</div></div>`;
 }
 // The map's side panel (legend, island details) is a real game side box. The game's own handler (changeHTML, see the report "game code") turns every
 // div.dynamic in the HTML of a view into a box of the left side list, titled by its h3.header, next to the #mainview of the same view. So the dialog's HTML
@@ -1359,7 +1322,7 @@ export const playerTrackerModule = {
             observer = new MutationObserver(() => { if (timer) return; timer = setTimeout(() => { timer = null; try { decorateStars(); } catch (e) { /* ignore */ } try { scanHighscoreDom(); } catch (e) { /* ignore */ } }, 100); });
             observer.observe(document.body, { childList: true, subtree: true });
         }
-        tnt.playerTracker = { track, untrack, isTracked, panelHtml, optionsHtml, optionChoices, openDialog };
+        tnt.playerTracker = { track, untrack, isTracked, panelHtml, optionsHtml, openDialog };
     },
     destroy() { document.removeEventListener('click', onClick, true); if (observer) observer.disconnect(); observer = null; delete tnt.playerTracker; }
 };
@@ -1433,7 +1396,6 @@ function onDrag(e) {
 function onClick(e) {
     const t = e.target;
     if (!t || !t.closest) return;
-    if (t.closest('[data-ic-reset-layout]')) { e.preventDefault(); const root = (tnt.data.storage.playerTracker ||= { players: {} }); delete root.fold; delete root.secOrder; delete root.islandOrder; save(); t.closest('[data-ic-reset-layout]').textContent = 'Layout reset'; return; }
     if (t.closest('.tnt_spy_btn') || t.closest('[data-open-ic]')) { e.preventDefault(); nav = { v: 'dash' }; openDialog(); return; }
     const fd = t.closest('[data-fold]');
     if (fd && !t.closest('a')) { const root = (tnt.data.storage.playerTracker ||= { players: {} }), k = fd.getAttribute('data-fold'); root.fold = { ...(root.fold || {}), [k]: !folded(k) }; save(); rerender(); return; }

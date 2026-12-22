@@ -2,7 +2,10 @@
 
 ## [Unreleased]
 
-Dev builds 3.3.0-dev.5 to dev.221 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
+Dev builds 3.3.0-dev.5 to dev.222 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
+
+### Changed: The Intelligence Center options area is back to a short text with a link; the settings added in dev.202, dev.211 and dev.221 (switches, pace, graph defaults, donation rule chip) are removed again (dev.222)
+- The dev report names what a failed "reply" parse was (type and start of the text).
 
 ### Changed: Intelligence Center navigation icons (dev.210)
 - World view, Graphs, Battles and Diplomacy messages use the game's own pictures (World button, highscore medal, general's helmet, diplomacy quill).
@@ -25,9 +28,6 @@ Dev builds 3.3.0-dev.5 to dev.221 (branch `claude.ai`). The big new thing is the
 ### Fixed: Town lists in tooltips follow the chosen town order (dev.203)
 - Towns with the same level (Palace, building and other tooltips) are listed in the game's town order instead of the stored order.
 
-### Added: Donation rule chip on the player frames (dev.221)
-- A small red to green chip shows a player's donation score as a share of his Total score (or Master builders; Options > Intelligence Center), against a target of 20 % (10 to 30 %).
-
 ### Added: Island frames can be moved (dev.220)
 - Drag an island frame on the dashboard to a new place; the order is saved (storage playerTracker.islandOrder) and "Reset layout" clears it.
 
@@ -49,12 +49,6 @@ Dev builds 3.3.0-dev.5 to dev.221 (branch `claude.ai`). The big new thing is the
 ### Fixed: A failed battle list is tried again on the next page load, and its reply is logged (dev.213)
 
 ### Changed: Dev report names the failed part of a parse.failed event (dev.212)
-
-### Added: More Intelligence Center options (dev.211)
-- Highscore pace and re-read age, battle reports per run, follow players on my islands, which dashboard frames show, the Status box, and the graph defaults (statistic, period, number of lines).
-
-### Added: Intelligence Center options (dev.202)
-- New area with three switches (read highscores, read battle reports, online player data), a status box (followed players, last reads, stored battles) and buttons to open the Intelligence Center and reset its layout.
 
 ### Fixed: Options navigation pictures match (dev.196)
 - The TNT badge and the spy get a cream box under them with the same colour fade as the game's City, Island and World pictures.
