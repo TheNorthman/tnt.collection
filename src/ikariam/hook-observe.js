@@ -108,6 +108,17 @@ tnt.ikariam.install = function () {
         tnt.debug?.probe?.('island: Info box of the selected town (html)', () => (typeof document !== 'undefined' ? (document.querySelector('#infocontainer')?.innerHTML || 'not on screen: click a foreign town on the island view first').slice(0, 6000) : null));
         tnt.debug?.probe?.('mine: players table header (html)', () => (typeof document !== 'undefined' ? [...document.querySelectorAll('tr.avatar')].slice(0, 1).map(r => (r.closest('table').querySelector('tr') || {}).outerHTML) : null));
         tnt.debug?.probe?.('mine: players table row (html)', () => (typeof document !== 'undefined' ? [...document.querySelectorAll('tr.avatar')].filter(r => !/\bown\b/.test(r.className)).slice(0, 2).map(r => r.outerHTML.slice(0, 3000)) : null));
+        tnt.debug?.probe?.('mine: workers and slider (stored mines + live sliders)', () => {
+            const isl = tnt.data?.storage?.island || {}, out = [];
+            Object.keys(isl).forEach(k => ['wood', 'tradegood'].forEach(w => {
+                const m = isl[k]?.mines?.[w];
+                if (m) out.push({ island: k, kind: w, level: m.level, maxWorkers: m.maxWorkers, workers: m.workers, citizens: m.citizens, towns: m.towns, players: (m.players || []).map(p => [p.name, p.town, p.workers]), tooltipMax: tnt.tooltip?.mineMax?.(m) });
+            }));
+            const sl = typeof ikariam !== 'undefined' ? ikariam.controller?.sliders : null;
+            const live = {};
+            if (sl) Object.keys(sl).forEach(n => { const o = sl[n] || {}; live[n] = { min: o.minValue, max: o.maxValue, value: o.actualValue ?? o.value, keys: Object.keys(o).slice(0, 30) }; });
+            return { stored: out.slice(0, 6), liveSliders: live };
+        });
         tnt.debug?.probe?.('production bonuses: header (live, current town)', () => {
             const h = typeof ikariam !== 'undefined' ? ikariam.model?.headerData : null;
             if (!h) return null;
