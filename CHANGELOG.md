@@ -25,6 +25,9 @@ Dev builds 3.3.0-dev.5 to dev.210 (branch `claude.ai`). The big new thing is the
 ### Fixed: Town lists in tooltips follow the chosen town order (dev.203)
 - Towns with the same level (Palace, building and other tooltips) are listed in the game's town order instead of the stored order.
 
+### Fixed: Donation graph line from the mine dialogs when the online data has no history (dev.217)
+- A player (also you) without online history gets a donations line built from the donations TNT saw in the mine dialogs. The report has a probe for your own series.
+
 ### Changed: Wood tooltip town names carry the wood picture (dev.216)
 - In the wood tooltip (title and Production list) the wood picture stands in front of every town name instead of the luxury good.
 

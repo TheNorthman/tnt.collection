@@ -375,10 +375,24 @@ const graphMetric = () => { const k = (tnt.data.storage.playerTracker || {}).gra
 // TNT's own history: the highscore reader keeps {t, points} when a figure changed and refreshes `seen` when it did not, so a flat stretch is closed with a last point
 const localSeries = (r, cat) => { const l = (r.highscore || {})[cat] || []; const out = l.map(e => [e.t, e.points]); const last = l[l.length - 1]; if (last && last.seen && last.seen > last.t) out.push([last.seen, last.points]); return out; };
 // ika-map's history when it has one for the player, otherwise our own highscore readings
+// the donations seen in the mine dialogs as a running total over time (one point per logged change), for a player the online data has no history for
+const donationSeries = (r) => {
+    const cur = new Map(), out = [];
+    for (const e of (r.log || []).filter(x => x.type === 'donation' && Number.isFinite(x.to)).sort((a, b) => a.t - b.t)) {
+        cur.set(`${e.islandId}:${e.kind}`, e.to);
+        const sum = [...cur.values()].reduce((a, v) => a + v, 0);
+        if (out.length && out[out.length - 1][0] === e.t) out[out.length - 1][1] = sum; else out.push([e.t, sum]);
+    }
+    return out;
+};
 const seriesOf = (r, k) => {
     const ika = (k === 'donations' ? (r.ikaMap && r.ikaMap.donate) : (((r.ikaMap || {}).series || {})[k] || {}).pts) || [];
+    if (ika.length >= 2) return ika;
     const m = METRICS.find(x => x[0] === k);
-    return ika.length >= 2 || !m || !m[3] ? ika : localSeries(r, m[3]);
+    const local = !m || !m[3] ? ika : localSeries(r, m[3]);
+    if (local.length >= 2 || k !== 'donations') return local;
+    const don = donationSeries(r);
+    return don.length >= 2 ? don : local;
 };
 let metricBusy = null;
 let graphCtl = '';   // the controls of the graph page, drawn in a side box
@@ -1307,6 +1321,7 @@ export const playerTrackerModule = {
                 selfRecords: recs.filter(r => r.self).map(r => r.name), followed: recs.map(r => r.name)
             };
         });
+        tnt.debug?.probe?.('me: graph series', () => { const me = Object.values(db()).find(r => r.self); return me ? Object.fromEntries(['donations', 'score'].map(k => [k, { points: seriesOf(me, k).length, first: seriesOf(me, k)[0] || null, last: seriesOf(me, k).slice(-1)[0] || null }])) : null; });
         tnt.debug?.probe?.('me: own player', () => { const me = Object.values(db()).find(r => r.self); return me ? { name: me.name, towns: Object.keys(me.towns || {}).length, ikaPoints: me.ikaMap ? (me.ikaMap.donate || []).length : null } : null; });
         tnt.debug?.probe?.('online data: state', () => { const pt = tnt.data.storage.playerTracker || {}, t = (x) => (x ? `${Math.round((Date.now() - x) / 60000)} min ago` : null); return { host: location.hostname, listRead: t(pt.ikaLists && pt.ikaLists.at), listTried: t(pt.ikaListsTry), supported: ikaOn(), players: Object.keys(db()).length, autoDone: t(pt.ikaAutoOk), autoTried: t(pt.ikaAutoTry), autoError: pt.ikaAutoErr || null, highscoreAuto: { lists: pt.hsAutoN || 0, error: pt.hsAutoErr || null, tried: t(pt.hsAutoTry), playersDone: Object.values(db()).filter(r => r.hsScanAt && Date.now() - r.hsScanAt < IKA_DAY).length, log: pt.hsAutoLog || [] }, worldLoaded: t(pt.world && pt.world.at), withIkaData: Object.values(db()).filter(r => r.ikaMap).length }; });
         tnt.debug?.probe?.('highscore: menu link', () => { const a = hsLink(); return a ? a.outerHTML.slice(0, 500) : 'no link found'; });

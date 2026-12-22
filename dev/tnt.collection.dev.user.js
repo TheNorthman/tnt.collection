@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.216
+// @version      3.3.0-dev.217
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6286,10 +6286,24 @@ ${line}
     if (last && last.seen && last.seen > last.t) out.push([last.seen, last.points]);
     return out;
   };
+  var donationSeries = (r) => {
+    const cur = /* @__PURE__ */ new Map(), out = [];
+    for (const e of (r.log || []).filter((x) => x.type === "donation" && Number.isFinite(x.to)).sort((a, b) => a.t - b.t)) {
+      cur.set(`${e.islandId}:${e.kind}`, e.to);
+      const sum = [...cur.values()].reduce((a, v) => a + v, 0);
+      if (out.length && out[out.length - 1][0] === e.t) out[out.length - 1][1] = sum;
+      else out.push([e.t, sum]);
+    }
+    return out;
+  };
   var seriesOf = (r, k) => {
     const ika = (k === "donations" ? r.ikaMap && r.ikaMap.donate : (((r.ikaMap || {}).series || {})[k] || {}).pts) || [];
+    if (ika.length >= 2) return ika;
     const m = METRICS.find((x) => x[0] === k);
-    return ika.length >= 2 || !m || !m[3] ? ika : localSeries(r, m[3]);
+    const local = !m || !m[3] ? ika : localSeries(r, m[3]);
+    if (local.length >= 2 || k !== "donations") return local;
+    const don = donationSeries(r);
+    return don.length >= 2 ? don : local;
   };
   var metricBusy = null;
   var graphCtl = "";
@@ -7716,6 +7730,10 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           selfRecords: recs.filter((r) => r.self).map((r) => r.name),
           followed: recs.map((r) => r.name)
         };
+      });
+      tnt.debug?.probe?.("me: graph series", () => {
+        const me = Object.values(db()).find((r) => r.self);
+        return me ? Object.fromEntries(["donations", "score"].map((k) => [k, { points: seriesOf(me, k).length, first: seriesOf(me, k)[0] || null, last: seriesOf(me, k).slice(-1)[0] || null }])) : null;
       });
       tnt.debug?.probe?.("me: own player", () => {
         const me = Object.values(db()).find((r) => r.self);
