@@ -610,7 +610,7 @@ Object.assign(tnt.tooltip, {
             const rowsP = prod.map(x => ({ sw: null, cells: [cityLabel(x.c, '?', key === 'wood'), bold(fmt(x.f.stock ?? 0)), perHourCell(x.f.perHour || 0)] }));
             rowsP.push({ sw: null, total: true, cells: [bold('Total'), bold(fmt(prod.reduce((a, x) => a + (x.f.stock || 0), 0))), bold(`+${fmt(prod.reduce((a, x) => a + (x.f.perHour || 0), 0))}`)] });
             const tableP = tnt.tooltip.legendTable(['Produced in', 'Stock', '/h'], rowsP);
-            frames.push([frame('Production', tableP)]);
+            frames.push([frame('Production', key === 'wood' ? `<div class="tntNoCityOrder">${tableP}</div>` : tableP)]);   // wood: no luxury good pictures, so the town order module keeps out
         }
         const inc = cityId ? incomingBlock(cityId, key) : null;
         if (inc) {

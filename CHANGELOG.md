@@ -25,7 +25,8 @@ Dev builds 3.3.0-dev.5 to dev.210 (branch `claude.ai`). The big new thing is the
 ### Fixed: Town lists in tooltips follow the chosen town order (dev.203)
 - Towns with the same level (Palace, building and other tooltips) are listed in the game's town order instead of the stored order.
 
-### Changed: Wood tooltip shows no luxury good pictures (dev.214)
+### Changed: Wood tooltip shows no luxury good pictures (dev.214, completed in dev.215)
+- The town order module no longer adds the pictures back and re-sorts the wood Production list (it keeps the stock order).
 - Town names in the wood tooltip (title and Production list) are plain; the luxury good picture before a town name stays in the other tooltips.
 
 ### Fixed: A failed battle list is tried again on the next page load, and its reply is logged (dev.213)
