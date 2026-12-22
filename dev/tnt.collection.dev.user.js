@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.156
+// @version      3.3.0-dev.157
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5941,6 +5941,12 @@ ${line}
   };
   function donationGraph(recs, full = false) {
     if (full) graphCtl = "";
+    {
+      const pt0 = tnt.data.storage.playerTracker || {};
+      graphMode = ["abs", "pct", "shape"].includes(pt0.graphMode) ? pt0.graphMode : "abs";
+      graphHidden.clear();
+      (pt0.graphHide || []).forEach((n) => graphHidden.add(n));
+    }
     const now = Date.now(), days = full ? graphDays() : 30, from = days ? now - days * 864e5 : 0;
     const dayText = days ? `last ${days} days` : "all we have";
     const mk2 = graphMetric(), mDef = METRICS.find((m) => m[0] === mk2);
@@ -5970,7 +5976,11 @@ ${line}
     if (mePts && mePts.length >= 2) all.push({ name: me.name, me: true, pts: mePts, gain: mePts[mePts.length - 1].p - mePts[0].p, pct: mePts[0].p > 0 ? (mePts[mePts.length - 1].p - mePts[0].p) / mePts[0].p * 100 : 0 });
     const rankOf = (l) => all.filter((x) => !x.me && x.gain > l.gain).length;
     const colorOf = (l) => l.me ? "#222" : rankOf(l) < GRAPH_COLORS.length ? GRAPH_COLORS[rankOf(l)] : GRAPH_GREY;
-    const lines2 = all.filter((l) => !graphHidden.has(l.name));
+    const sel = (tnt.data.storage.playerTracker || {}).graphSel || "all";
+    const others = all.filter((l) => !l.me).sort((a, b) => a.gain - b.gain);
+    const presetOut = new Set(sel === "me" ? others.map((l) => l.name) : sel === "top5" ? others.slice(0, Math.max(0, others.length - 5)).map((l) => l.name) : sel === "small5" ? others.slice(5).map((l) => l.name) : []);
+    const isOff = (l) => graphHidden.has(l.name) || presetOut.has(l.name);
+    const lines2 = all.filter((l) => !isOff(l));
     const val2 = (l, x) => graphMode === "pct" ? l.pts[0].p > 0 ? (x.p - l.pts[0].p) / l.pts[0].p * 100 : 0 : x.p - l.pts[0].p;
     const shape = graphMode === "shape";
     const peak = (l) => Math.max(1e-9, ...l.pts.map((x) => Math.abs(val2(l, x))));
@@ -5999,13 +6009,13 @@ ${line}
       } else svg = chart;
     }
     const modeBtn = (k, label) => chip2("data-graph-mode", k, label, graphMode === k);
-    const presets = full ? `${ctlHead("Players shown")}<div style="margin:2px 0">${chip2("data-graph-sel", "all", "All", false)}${chip2("data-graph-sel", "top5", "Biggest 5", false)}${chip2("data-graph-sel", "small5", "Smallest 5", false)}${chip2("data-graph-sel", "me", "Only me", false)}</div>` : "";
+    const presets = full ? `${ctlHead("Players shown")}<div style="margin:2px 0">${chip2("data-graph-sel", "all", "All", sel === "all")}${chip2("data-graph-sel", "top5", "Biggest 5", sel === "top5")}${chip2("data-graph-sel", "small5", "Smallest 5", sel === "small5")}${chip2("data-graph-sel", "me", "Only me", sel === "me")}</div>` : "";
     const note = { abs: "points gained per player", pct: "growth in % of each player's own score", shape: "each line scaled to its own highest value" }[graphMode];
     const byBig = all.slice().sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0) || b.gain - a.gain);
     const shown = full ? byBig : byBig.slice(0, 12);
     const legend = `<div style="font-size:10.5px;margin-top:4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:1px 14px">${shown.length < all.length ? `<div style="grid-column:1/-1;color:${COLOR.dim}">${all.length - shown.length} more not listed, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">see all</a></div>` : ""}${shown.map((l) => {
-      const off = graphHidden.has(l.name);
-      return `<a class="tntPtGo" data-graph-hide="${esc2(l.name)}" title="Click to ${off ? "show" : "hide"} this line" style="display:flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;padding:1px 3px;border-bottom:1px dotted #e2d6a8;${off ? "opacity:.4;text-decoration:line-through" : ""}"><b style="color:${colorOf(l)};flex:none;width:12px;text-align:center">${l.me ? "\u2509" : "\u25A0"}</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;${l.me ? "font-weight:bold" : ""}">${l.me ? "Me" : esc2(l.name)}</span><span style="flex:none;width:76px;text-align:right;font-variant-numeric:tabular-nums">${l.gain > 0 ? "+" : ""}${fmt2(l.gain)}</span><span style="flex:none;width:46px;text-align:right;color:${COLOR.dim};font-variant-numeric:tabular-nums">${l.pct ? `${l.pct > 0 ? "+" : ""}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%` : ""}</span></a>`;
+      const off = isOff(l);
+      return `<a class="tntPtGo" data-graph-hide="${esc2(l.name)}"${presetOut.has(l.name) ? ' data-preset-off="1"' : ""} title="Click to ${off ? "show" : "hide"} this line" style="display:flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;padding:1px 3px;border-bottom:1px dotted #e2d6a8;${off ? "opacity:.4;text-decoration:line-through" : ""}"><b style="color:${colorOf(l)};flex:none;width:12px;text-align:center">${l.me ? "\u2509" : "\u25A0"}</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;${l.me ? "font-weight:bold" : ""}">${l.me ? "Me" : esc2(l.name)}</span><span style="flex:none;width:76px;text-align:right;font-variant-numeric:tabular-nums">${l.gain > 0 ? "+" : ""}${fmt2(l.gain)}</span><span style="flex:none;width:46px;text-align:right;color:${COLOR.dim};font-variant-numeric:tabular-nums">${l.pct ? `${l.pct > 0 ? "+" : ""}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%` : ""}</span></a>`;
     }).join("")}</div>`;
     return wrap(`${svg}${legend}`, `${full ? ctlHead("Scale") : ""}<div style="margin:2px 0">${full ? "" : '<span style="font-size:10.5px">View:</span> '}${modeBtn("abs", "Points")}${modeBtn("pct", "% growth")}${modeBtn("shape", "Shape only")}<div style="font-size:10.5px;color:${COLOR.dim};margin-top:2px">${note}, biggest first${metricBusy === mk2 ? ", loading more ..." : ""}</div></div>${presets}`);
   }
@@ -7250,7 +7260,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     }
   }
   function onClick(e) {
-    var _a, _b, _c, _d;
+    var _a, _b, _c, _d, _e, _f, _g;
     const t = e.target;
     if (!t || !t.closest) return;
     if (t.closest(".tnt_spy_btn") || t.closest("[data-open-ic]")) {
@@ -7322,14 +7332,21 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     const gm = t.closest("[data-graph-mode]");
     if (gm) {
       graphMode = gm.getAttribute("data-graph-mode");
+      ((_d = tnt.data.storage).playerTracker || (_d.playerTracker = { players: {} })).graphMode = graphMode;
+      save();
       rerender();
       return;
     }
     const gh = t.closest("[data-graph-hide]");
     if (gh) {
-      const n = gh.getAttribute("data-graph-hide");
-      if (graphHidden.has(n)) graphHidden.delete(n);
+      const n = gh.getAttribute("data-graph-hide"), pt = (_e = tnt.data.storage).playerTracker || (_e.playerTracker = { players: {} });
+      if (gh.getAttribute("data-preset-off") === "1") {
+        pt.graphSel = "all";
+        graphHidden.clear();
+      } else if (graphHidden.has(n)) graphHidden.delete(n);
       else graphHidden.add(n);
+      pt.graphHide = [...graphHidden];
+      save();
       rerender();
       return;
     }
@@ -7341,21 +7358,18 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     }
     const grg = t.closest("[data-graph-range]");
     if (grg) {
-      ((_d = tnt.data.storage).playerTracker || (_d.playerTracker = { players: {} })).graphRange = Number(grg.getAttribute("data-graph-range"));
+      ((_f = tnt.data.storage).playerTracker || (_f.playerTracker = { players: {} })).graphRange = Number(grg.getAttribute("data-graph-range"));
       save();
       rerender();
       return;
     }
     const gsel = t.closest("[data-graph-sel]");
     if (gsel) {
-      const names2 = [...document.querySelectorAll("[data-graph-hide]")].map((x) => x.getAttribute("data-graph-hide"));
-      const meName = (Object.values(db()).find((r) => r.self) || {}).name;
-      const k = gsel.getAttribute("data-graph-sel"), others = names2.filter((n) => n !== meName);
+      const pt = (_g = tnt.data.storage).playerTracker || (_g.playerTracker = { players: {} });
+      pt.graphSel = gsel.getAttribute("data-graph-sel");
+      pt.graphHide = [];
       graphHidden.clear();
-      const keep = k === "all" ? names2 : k === "none" ? [] : k === "me" ? [meName] : k === "top5" ? [...others.slice(-5), meName] : [...others.slice(0, 5), meName];
-      names2.forEach((n) => {
-        if (!keep.includes(n)) graphHidden.add(n);
-      });
+      save();
       rerender();
       return;
     }

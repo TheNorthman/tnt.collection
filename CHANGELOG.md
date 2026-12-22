@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Changed: graph settings (dev.157)
+- The Players shown chips (All, Biggest 5, Smallest 5, Only me) now light up the chosen one, and the choice, the Scale chip and hand-hidden lines are saved like the statistic and period.
+
 ### Changed: graph settings (dev.156)
 - "None" is gone from Players shown.
 
