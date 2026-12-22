@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.161
+// @version      3.3.0-dev.163
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6164,7 +6164,7 @@ ${line}
       if (r.ok) return await r.json();
     } catch (e) {
     }
-    if (typeof GM_xmlhttpRequest !== "function") throw new Error("ika-map not reachable");
+    if (typeof GM_xmlhttpRequest !== "function") throw new Error("online data not reachable");
     return new Promise((res, rej) => GM_xmlhttpRequest({ method: "GET", url, timeout: 2e4, onload: (r) => {
       try {
         res(JSON.parse(r.responseText));
@@ -6179,7 +6179,7 @@ ${line}
       if (r.ok) return await r.text();
     } catch (e) {
     }
-    if (typeof GM_xmlhttpRequest !== "function") throw new Error("ika-map not reachable");
+    if (typeof GM_xmlhttpRequest !== "function") throw new Error("online data not reachable");
     return new Promise((res, rej) => GM_xmlhttpRequest({ method: "GET", url, timeout: 2e4, onload: (r) => res(r.responseText), onerror: () => rej(new Error("request failed")), ontimeout: () => rej(new Error("timeout")) }));
   }
   var IKA_LISTS_STALE = 7 * 24 * 3600 * 1e3;
@@ -6221,7 +6221,7 @@ ${line}
   };
   async function ikaCtx() {
     const r = lookupHost(typeof location !== "undefined" ? location.hostname : "", (tnt.data.storage.playerTracker || {}).ikaLists);
-    return r.why ? { error: "ika-map does not support this world." } : r;
+    return r.why ? { error: "No online data for this world." } : r;
   }
   var IKA_DAY = 24 * 3600 * 1e3;
   var ikaAutoBusy = false;
@@ -6354,7 +6354,7 @@ ${line}
     }
     const left = rec.ikaMap ? IKA_WAIT - (Date.now() - rec.ikaMap.at) : 0;
     if (left > 0) {
-      ikaMsg = `ika-map data was fetched ${ago(rec.ikaMap.at)} ago: next update in ${waitText(left)}.`;
+      ikaMsg = `Online data was fetched ${ago(rec.ikaMap.at)} ago: next update in ${waitText(left)}.`;
       rerender();
       return;
     }
@@ -6364,13 +6364,13 @@ ${line}
     try {
       const info = parseInfo(await ikaGet(infoUrl(rec.name, ctx)));
       const hist = parseGrowth(await ikaGet(donateUrl(rec.name, ctx)));
-      if (!info && !hist) ikaMsg = "ika-map has no data for this name.";
+      if (!info && !hist) ikaMsg = "No online data for this name.";
       else {
         rec.ikaMap = { at: Date.now(), ...info || {}, donate: (hist || []).map((x) => [x.t, x.p]).slice(-120) };
         save();
       }
     } catch (e) {
-      ikaMsg = `ika-map failed: ${e && e.message}`;
+      ikaMsg = `Online data failed: ${e && e.message}`;
     }
     ikaBusy = null;
     rerender();
@@ -6378,7 +6378,7 @@ ${line}
   function ikaBox(rec) {
     if (!ikaOn()) return "";
     const m = rec.ikaMap, busy = ikaBusy === rec.name;
-    const btn = `<span style="color:${COLOR.dim}">${busy ? "Updating from ika-map..." : m && m.at ? `ika-map data read ${ago(m.at)} ago` : "Not read from ika-map yet"}</span>`;
+    const btn = `<span style="color:${COLOR.dim}">${busy ? "Updating online data..." : m && m.at ? `Online data read ${ago(m.at)} ago` : "Online data not read yet"}</span>`;
     let body = "";
     if (m) {
       const pts = (m.donate || []).map(([t, p]) => ({ t, p })), tr = trend(pts);
@@ -6388,13 +6388,13 @@ ${line}
         const t0 = pts[0].t, t1 = pts[pts.length - 1].t, lo = Math.min(...pts.map((x) => x.p)), hi2 = Math.max(...pts.map((x) => x.p));
         svg = `<svg viewBox="0 0 100 20" preserveAspectRatio="none" style="width:100%;height:28px;display:block" title="Donate score, ${tr ? tr.days : "?"} days"><polyline points="${pts.map((x) => `${((x.t - t0) / Math.max(1, t1 - t0) * 100).toFixed(1)},${(18 - (x.p - lo) / Math.max(1, hi2 - lo) * 16).toFixed(1)}`).join(" ")}" fill="none" stroke="#4a8f3a" stroke-width="1.6"/></svg>`;
       }
-      const donate = tr ? `<h4>Donate score (ika-map) <span style="font-weight:normal;color:${COLOR.dim}">the game's own highscore for donations</span></h4>${svg}
+      const donate = tr ? `<h4>Donate score <span style="font-weight:normal;color:${COLOR.dim}">the game's own highscore for donations</span></h4>${svg}
           <div>Now <b>${fmt2(tr.last)}</b>. Last 7 days <b style="color:${tr.d7 > 0 ? COLOR.up : "#c0392b"}">${gain(tr.d7)}</b>, last 30 days <b style="color:${tr.d30 > 0 ? COLOR.up : "#c0392b"}">${gain(tr.d30)}</b>.${tr.flatDays >= 3 ? ` <b style="color:#c0392b">No increase for ${tr.flatDays} days.</b>` : ""}</div>` : "";
-      const towns = (m.towns || []).length ? `<h4>Towns (ika-map): ${m.towns.length}</h4><table><tr><th>Town</th><th>Coords</th><th>Level</th><th>Wood</th><th>Luxury</th></tr>${m.towns.map((t) => `<tr><td>${esc2(t.name)}</td><td>${esc2(t.coords)}</td><td>${fmt2(t.level)}</td><td>${fmt2(t.wood)}</td><td>${GOODS2[t.good] ? `<img src="/cdn/all/both/resources/icon_${GOODS2[t.good]}.png" alt="" style="height:14px;vertical-align:middle" onerror="this.remove()"> ` : ""}${fmt2(t.lux)}</td></tr>`).join("")}</table>
+      const towns = (m.towns || []).length ? `<h4>Towns: ${m.towns.length}</h4><table><tr><th>Town</th><th>Coords</th><th>Level</th><th>Wood</th><th>Luxury</th></tr>${m.towns.map((t) => `<tr><td>${esc2(t.name)}</td><td>${esc2(t.coords)}</td><td>${fmt2(t.level)}</td><td>${fmt2(t.wood)}</td><td>${GOODS2[t.good] ? `<img src="/cdn/all/both/resources/icon_${GOODS2[t.good]}.png" alt="" style="height:14px;vertical-align:middle" onerror="this.remove()"> ` : ""}${fmt2(t.lux)}</td></tr>`).join("")}</table>
           <div>Total town levels <b>${fmt2(m.towns.reduce((a, t) => a + (t.level || 0), 0))}</b>${(m.alliances || []).length ? `. Alliance history: ${m.alliances.map(esc2).join(", ")}` : ""}</div>` : "";
-      body = `${donate}${towns}<div style="font-size:10.5px;color:${COLOR.dim}">Fetched ${ago(m.at)} ago from ika-map.com (a third party site, data may lag the game).</div>`;
+      body = `${donate}${towns}<div style="font-size:10.5px;color:${COLOR.dim}">Fetched ${ago(m.at)} ago from an online source (data may lag the game).</div>`;
     }
-    return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>ika-map (third party)</h3><div class="content" style="padding:4px 8px;">
+    return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>Online data</h3><div class="content" style="padding:4px 8px;">
       <div>${btn} <span style="color:${COLOR.dim};font-size:10.5px">Updated automatically once a day (5 players per call).</span></div>${ikaMsg ? `<div style="color:#c0392b">${esc2(ikaMsg)}</div>` : ""}${body}
     </div></div>`;
   }
@@ -6426,7 +6426,7 @@ ${line}
     try {
       const names2 = new Set(Object.values(db()).map((r) => r.name.toLowerCase()));
       const w = parseWorld(await ikaGet(worldUrl(ctx)), names2);
-      if (!w) mapMsg = "ika-map returned no world data.";
+      if (!w) mapMsg = "No online world data.";
       else {
         mapIslands = w.islands;
         const root = (_a = tnt.data.storage).playerTracker || (_a.playerTracker = { players: {} });
@@ -6434,7 +6434,7 @@ ${line}
         save();
       }
     } catch (e) {
-      mapMsg = `ika-map failed: ${e && e.message}`;
+      mapMsg = `Online data failed: ${e && e.message}`;
     }
     mapBusy = false;
     rerender();
@@ -7138,7 +7138,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const me = Object.values(db()).find((r) => r.self);
         return me ? { name: me.name, towns: Object.keys(me.towns || {}).length, ikaPoints: me.ikaMap ? (me.ikaMap.donate || []).length : null } : null;
       });
-      tnt.debug?.probe?.("ika-map: state", () => {
+      tnt.debug?.probe?.("online data: state", () => {
         const pt = tnt.data.storage.playerTracker || {}, t = (x) => x ? `${Math.round((Date.now() - x) / 6e4)} min ago` : null;
         return { host: location.hostname, listRead: t(pt.ikaLists && pt.ikaLists.at), listTried: t(pt.ikaListsTry), supported: ikaOn(), players: Object.keys(db()).length, autoDone: t(pt.ikaAutoOk), autoTried: t(pt.ikaAutoTry), autoError: pt.ikaAutoErr || null, highscoreAuto: { lists: pt.hsAutoN || 0, error: pt.hsAutoErr || null, tried: t(pt.hsAutoTry), playersDone: Object.values(db()).filter((r) => r.hsScanAt && Date.now() - r.hsScanAt < IKA_DAY).length, log: pt.hsAutoLog || [] }, worldLoaded: t(pt.world && pt.world.at), withIkaData: Object.values(db()).filter((r) => r.ikaMap).length };
       });
