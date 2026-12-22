@@ -289,15 +289,22 @@ const GRAPH_COLORS = ['#c0392b', '#2e86c1', '#27ae60', '#d68910', '#8e44ad', '#1
 let graphMode = 'abs';
 const graphHidden = new Set();
 // what the graph draws: [key, label, ika-map scoreType]. Donations come with the daily update, the others are fetched when picked (once a day per player).
-const METRICS = [['donations', 'Donations', 'donations'], ['score', 'Total score', 'score'], ['army', 'Military', 'army_score_main'], ['resources', 'Resources', 'resources'], ['trade', 'Trade', 'trade'], ['ships', 'Trade ships', 'trader_score_secondary'], ['pillaging', 'Pillaging', 'pillaging'], ['offense', 'Offense', 'offense'], ['defense', 'Defense', 'defense']];
+const METRICS = [['donations', 'Donations', 'donations', 'donations'], ['score', 'Total score', 'score', 'score'], ['army', 'Military', 'army_score_main', 'army_score_main'], ['resources', 'Resources', 'resources', 'resources'], ['trade', 'Trade', 'trade', 'trade'], ['ships', 'Trade ships', 'trader_score_secondary', 'trader_score_secondary'], ['pillaging', 'Pillaging', 'pillaging', 'pillaging'], ['offense', 'Offense', 'offense', 'offense'], ['defense', 'Defense', 'defense', 'defense'], ['builders', 'Master builders', null, 'building_score_main'], ['buildings', 'Building levels', null, 'building_score_secondary'], ['research', 'Scientists', null, 'research_score_main'], ['researchLv', 'Research levels', null, 'research_score_secondary']];   // [key, label, ika-map scoreType, TNT highscore category]
 const graphMetric = () => { const k = (tnt.data.storage.playerTracker || {}).graphMetric; return METRICS.some(m => m[0] === k) ? k : 'donations'; };
-const seriesOf = (r, k) => (k === 'donations' ? (r.ikaMap && r.ikaMap.donate) : (((r.ikaMap || {}).series || {})[k] || {}).pts) || [];
+// TNT's own history: the highscore reader keeps {t, points} when a figure changed and refreshes `seen` when it did not, so a flat stretch is closed with a last point
+const localSeries = (r, cat) => { const l = (r.highscore || {})[cat] || []; const out = l.map(e => [e.t, e.points]); const last = l[l.length - 1]; if (last && last.seen && last.seen > last.t) out.push([last.seen, last.points]); return out; };
+// ika-map's history when it has one for the player, otherwise our own highscore readings
+const seriesOf = (r, k) => {
+    const ika = (k === 'donations' ? (r.ikaMap && r.ikaMap.donate) : (((r.ikaMap || {}).series || {})[k] || {}).pts) || [];
+    const m = METRICS.find(x => x[0] === k);
+    return ika.length >= 2 || !m || !m[3] ? ika : localSeries(r, m[3]);
+};
 let metricBusy = null;
 let graphCtl = '';   // the controls of the graph page, drawn in a side box
 async function ensureMetric(k) {
     const pt = tnt.data.storage.playerTracker;
     const m = METRICS.find(x => x[0] === k);
-    if (!pt || !m || k === 'donations' || metricBusy || !ikaOn()) return;
+    if (!pt || !m || !m[2] || k === 'donations' || metricBusy || !ikaOn()) return;
     const recs = Object.values(db()).filter(r => { const x = ((r.ikaMap || {}).series || {})[k]; return !x || Date.now() - x.at > IKA_DAY; });
     if (!recs.length || Date.now() - ((pt.metricTry || {})[k] || 0) < 10 * 60 * 1000) return;
     pt.metricTry = { ...(pt.metricTry || {}), [k]: Date.now() };
@@ -321,11 +328,11 @@ const lineColor = (i) => (i < GRAPH_COLORS.length ? GRAPH_COLORS[i] : `hsl(${(i 
 const fmtShort = (v) => { const a = Math.abs(v); return a >= 1e9 ? (v / 1e9).toFixed(1) + 'G' : a >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : a >= 1e3 ? (v / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'k' : String(Math.round(v)); };
 function donationGraph(recs, full = false) {
     if (full) graphCtl = '';
-    if (!ikaOn()) { const msg = `<div style="padding:4px 2px;color:${COLOR.dim}">No graph on this world: the histories come from ika-map, and it does not cover ${esc(typeof location !== 'undefined' ? location.hostname.split('.')[0] : 'this world')}.</div>`; return full ? msg : foldBox('graph', 'Graphs', '(not available here)', msg); }
+    const src = ikaOn() ? 'ika-map' : 'TNT highscore';
     const now = Date.now(), days = full ? graphDays() : 30, from = days ? now - days * 86400000 : 0;
     const dayText = days ? `last ${days} days` : 'all we have';
     const mk = graphMetric(), mDef = METRICS.find(m => m[0] === mk);
-    if (mk !== 'donations' && !metricBusy) setTimeout(() => { ensureMetric(mk).catch(() => { /* ignore */ }); }, 50);
+    if (mDef[2] && mk !== 'donations' && !metricBusy) setTimeout(() => { ensureMetric(mk).catch(() => { /* ignore */ }); }, 50);
     const all = recs.filter(r => !r.self).map(r => {
         const pts = seriesOf(r, mk).map(([t, p]) => ({ t, p })).filter(x => x.t >= from);
         return pts.length >= 2 ? { name: r.name, pts, gain: pts[pts.length - 1].p - pts[0].p, pct: pts[0].p > 0 ? (pts[pts.length - 1].p - pts[0].p) / pts[0].p * 100 : 0 } : null;
@@ -335,8 +342,8 @@ function donationGraph(recs, full = false) {
     const rangeBar = full ? `<div style="margin:2px 0"><span style="font-size:10.5px">Period:</span> ${RANGES.map(([d, l]) => chip('data-graph-range', d, l, days === d)).join('')}</div>` : '';
     const title = `${mDef[1]}, ${dayText}`;
     // on the graph page the controls go to a side box (graphCtl), the page itself only holds the chart
-    const wrap = (body, extra = '') => { if (full) { graphCtl = `${metricBar}${rangeBar}${extra}`; return body; } return foldBox('graph', title, `(ika-map ${mDef[1]}, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">open the graph page</a>)`, `${metricBar}${extra}${body}`); };
-    if (all.length < 2) return mk === 'donations' && !full ? '' : wrap(`<div style="color:${COLOR.dim};padding:4px 2px">${metricBusy === mk ? 'Loading from ika-map ...' : 'No history yet for this. It is fetched once a day for the players you follow.'}</div>`);
+    const wrap = (body, extra = '') => { if (full) { graphCtl = `${metricBar}${rangeBar}${extra}`; return body; } return foldBox('graph', title, `(${src} ${mDef[1]}, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">open the graph page</a>)`, `${metricBar}${extra}${body}`); };
+    if (all.length < 2) return mk === 'donations' && !full && ikaOn() ? '' : wrap(`<div style="color:${COLOR.dim};padding:4px 2px">${metricBusy === mk ? 'Loading from ika-map ...' : ikaOn() && mDef[2] ? 'No history yet for this. It is fetched once a day for the players you follow.' : 'No history yet. TNT reads the highscore of every followed player about once a day; a line needs two readings, so it appears after the second day.'}</div>`);
     // our own player is always in the graph, last, in black, so the others can be compared with us
     const me = recs.find(r => r.self);
     const mePts = me && me.ikaMap && seriesOf(me, mk).map(([t, p]) => ({ t, p })).filter(x => x.t >= from);

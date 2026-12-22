@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.96 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Added: graphs from TNT's own highscore history (dev.138)
+- On worlds ika-map does not cover (and for players it has no data on) the graphs use the daily highscore readings TNT already makes: score, military, resources, trade, trade ships, pillaging, offense, defense, donations, and new chips Master builders, Building levels, Scientists, Research levels (also on ika-map worlds). A line needs two readings, so it begins after the second day. The stored history per category grows from 60 to 200 changes.
+
 ### Changed: mine table widths (dev.137)
 - The message icon is smaller (narrower slot) and the Share column is wider.
 

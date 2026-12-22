@@ -146,7 +146,7 @@ export const SCORE_FIELDS = [['score', 'Points'], ['builders', 'Master builders'
 
 // Highscore positions and points per category (Total score, Master builders, ..., Donate), read from any highscore list or search result.
 // d: { category, label, rows: [{pos, name, ally, points}] }. A snapshot is stored per category only when position or points changed.
-export const HS_MAX = 60;
+export const HS_MAX = 200;
 export function observeHighscore(rec, d, now = Date.now()) {
     if (!rec || !d || !Array.isArray(d.rows)) return 0;
     const row = d.rows.find(r => same(r.name, rec.name));

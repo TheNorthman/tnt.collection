@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.137
+// @version      3.3.0-dev.138
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5404,7 +5404,7 @@ ${line}
     return 1;
   }
   var SCORE_FIELDS = [["score", "Points"], ["builders", "Master builders"], ["research", "Scientists"], ["army", "Military"], ["gold", "Gold stock"]];
-  var HS_MAX = 60;
+  var HS_MAX = 200;
   function observeHighscore(rec, d, now = Date.now()) {
     var _a, _b;
     if (!rec || !d || !Array.isArray(d.rows)) return 0;
@@ -5786,19 +5786,30 @@ ${line}
   var GRAPH_COLORS = ["#c0392b", "#2e86c1", "#27ae60", "#d68910", "#8e44ad", "#16a085", "#7f8c8d", "#e91e63"];
   var graphMode = "abs";
   var graphHidden = /* @__PURE__ */ new Set();
-  var METRICS = [["donations", "Donations", "donations"], ["score", "Total score", "score"], ["army", "Military", "army_score_main"], ["resources", "Resources", "resources"], ["trade", "Trade", "trade"], ["ships", "Trade ships", "trader_score_secondary"], ["pillaging", "Pillaging", "pillaging"], ["offense", "Offense", "offense"], ["defense", "Defense", "defense"]];
+  var METRICS = [["donations", "Donations", "donations", "donations"], ["score", "Total score", "score", "score"], ["army", "Military", "army_score_main", "army_score_main"], ["resources", "Resources", "resources", "resources"], ["trade", "Trade", "trade", "trade"], ["ships", "Trade ships", "trader_score_secondary", "trader_score_secondary"], ["pillaging", "Pillaging", "pillaging", "pillaging"], ["offense", "Offense", "offense", "offense"], ["defense", "Defense", "defense", "defense"], ["builders", "Master builders", null, "building_score_main"], ["buildings", "Building levels", null, "building_score_secondary"], ["research", "Scientists", null, "research_score_main"], ["researchLv", "Research levels", null, "research_score_secondary"]];
   var graphMetric = () => {
     const k = (tnt.data.storage.playerTracker || {}).graphMetric;
     return METRICS.some((m) => m[0] === k) ? k : "donations";
   };
-  var seriesOf = (r, k) => (k === "donations" ? r.ikaMap && r.ikaMap.donate : (((r.ikaMap || {}).series || {})[k] || {}).pts) || [];
+  var localSeries = (r, cat) => {
+    const l = (r.highscore || {})[cat] || [];
+    const out = l.map((e) => [e.t, e.points]);
+    const last = l[l.length - 1];
+    if (last && last.seen && last.seen > last.t) out.push([last.seen, last.points]);
+    return out;
+  };
+  var seriesOf = (r, k) => {
+    const ika = (k === "donations" ? r.ikaMap && r.ikaMap.donate : (((r.ikaMap || {}).series || {})[k] || {}).pts) || [];
+    const m = METRICS.find((x) => x[0] === k);
+    return ika.length >= 2 || !m || !m[3] ? ika : localSeries(r, m[3]);
+  };
   var metricBusy = null;
   var graphCtl = "";
   async function ensureMetric(k) {
     var _a;
     const pt = tnt.data.storage.playerTracker;
     const m = METRICS.find((x) => x[0] === k);
-    if (!pt || !m || k === "donations" || metricBusy || !ikaOn()) return;
+    if (!pt || !m || !m[2] || k === "donations" || metricBusy || !ikaOn()) return;
     const recs = Object.values(db()).filter((r) => {
       const x = ((r.ikaMap || {}).series || {})[k];
       return !x || Date.now() - x.at > IKA_DAY;
@@ -5854,14 +5865,11 @@ ${line}
   };
   function donationGraph(recs, full = false) {
     if (full) graphCtl = "";
-    if (!ikaOn()) {
-      const msg = `<div style="padding:4px 2px;color:${COLOR.dim}">No graph on this world: the histories come from ika-map, and it does not cover ${esc2(typeof location !== "undefined" ? location.hostname.split(".")[0] : "this world")}.</div>`;
-      return full ? msg : foldBox("graph", "Graphs", "(not available here)", msg);
-    }
+    const src = ikaOn() ? "ika-map" : "TNT highscore";
     const now = Date.now(), days = full ? graphDays() : 30, from = days ? now - days * 864e5 : 0;
     const dayText = days ? `last ${days} days` : "all we have";
     const mk2 = graphMetric(), mDef = METRICS.find((m) => m[0] === mk2);
-    if (mk2 !== "donations" && !metricBusy) setTimeout(() => {
+    if (mDef[2] && mk2 !== "donations" && !metricBusy) setTimeout(() => {
       ensureMetric(mk2).catch(() => {
       });
     }, 50);
@@ -5878,9 +5886,9 @@ ${line}
         graphCtl = `${metricBar}${rangeBar}${extra}`;
         return body;
       }
-      return foldBox("graph", title, `(ika-map ${mDef[1]}, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">open the graph page</a>)`, `${metricBar}${extra}${body}`);
+      return foldBox("graph", title, `(${src} ${mDef[1]}, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">open the graph page</a>)`, `${metricBar}${extra}${body}`);
     };
-    if (all.length < 2) return mk2 === "donations" && !full ? "" : wrap(`<div style="color:${COLOR.dim};padding:4px 2px">${metricBusy === mk2 ? "Loading from ika-map ..." : "No history yet for this. It is fetched once a day for the players you follow."}</div>`);
+    if (all.length < 2) return mk2 === "donations" && !full && ikaOn() ? "" : wrap(`<div style="color:${COLOR.dim};padding:4px 2px">${metricBusy === mk2 ? "Loading from ika-map ..." : ikaOn() && mDef[2] ? "No history yet for this. It is fetched once a day for the players you follow." : "No history yet. TNT reads the highscore of every followed player about once a day; a line needs two readings, so it appears after the second day."}</div>`);
     const me = recs.find((r) => r.self);
     const mePts = me && me.ikaMap && seriesOf(me, mk2).map(([t, p]) => ({ t, p })).filter((x) => x.t >= from);
     if (mePts && mePts.length >= 2) all.push({ name: me.name, me: true, pts: mePts, gain: mePts[mePts.length - 1].p - mePts[0].p, pct: mePts[0].p > 0 ? (mePts[mePts.length - 1].p - mePts[0].p) / mePts[0].p * 100 : 0 });
