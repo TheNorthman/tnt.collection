@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.154
+// @version      3.3.0-dev.155
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5863,7 +5863,7 @@ ${line}
   var GRAPH_GREY = "#b8b09a";
   var graphMode = "abs";
   var graphHidden = /* @__PURE__ */ new Set();
-  var METRICS = [["donations", "Donations", "donations", "donations"], ["score", "Total score", "score", "score"], ["army", "Military", "army_score_main", "army_score_main"], ["resources", "Resources", "resources", "resources"], ["trade", "Trade", "trade", "trade"], ["ships", "Trade ships", "trader_score_secondary", "trader_score_secondary"], ["pillaging", "Pillaging", "pillaging", "pillaging"], ["offense", "Offense", "offense", "offense"], ["defense", "Defense", "defense", "defense"], ["builders", "Master builders", null, "building_score_main"], ["buildings", "Building levels", null, "building_score_secondary"], ["research", "Scientists", null, "research_score_main"], ["researchLv", "Research levels", null, "research_score_secondary"]];
+  var METRICS = [["score", "Total score", "score", "score"], ["builders", "Master builders", null, "building_score_main"], ["buildings", "Building levels", null, "building_score_secondary"], ["research", "Scientists", null, "research_score_main"], ["researchLv", "Levels of research", null, "research_score_secondary"], ["army", "Military", "army_score_main", "army_score_main"], ["offense", "Offensive points", "offense", "offense"], ["defense", "Defence points", "defense", "defense"], ["ships", "Trader", "trader_score_secondary", "trader_score_secondary"], ["resources", "Resources", "resources", "resources"], ["donations", "Donations", "donations", "donations"], ["pillaging", "Pillaging", "pillaging", "pillaging"], ["trade", "Trade", "trade", "trade"]];
   var graphMetric = () => {
     const k = (tnt.data.storage.playerTracker || {}).graphMetric;
     return METRICS.some((m) => m[0] === k) ? k : "donations";
