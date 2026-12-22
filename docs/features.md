@@ -1,4 +1,4 @@
-# TNT Collection 3.3.0: features
+# TNT Collection 3.4.0: features
 
 TNT Collection adds an overview of all your cities to Ikariam and removes some clutter. Everything is switched on or off in **TNT Options** (the link in the top bar, next to the server time). **Close and refresh** applies the changes.
 
@@ -185,7 +185,7 @@ In the Diplomatic Advisor inbox a button **Save to TNT** follows the bulk *Delet
 
 Markup seen in a real report (dev.36) is documented in game-mechanics.md (Diplomatic Advisor inbox). Not confirmed: that the star inside the Action cell looks right on every server.
 
-## Intelligence Center (dev builds after 3.3.0, unreleased; state at dev.221)
+## Intelligence Center (new in 3.4.0; state at dev.226)
 
 Opened with the Spy button (eye picture) next to Refresh in the TNT panel. It is a game-style window (`TNTPlayers`, built with the technique in game-mechanics.md "Windows and side boxes") with stacked game side boxes on the left. Module: `src/modules/playerTracker/playerTracker.js`; pure helpers in `src/shared/playerTrack.js`, `intel.js`, `ikaMap.js`, `battles.js`; stored under `storage.playerTracker` and `storage.battles`. Almost everything is read from replies the game sends anyway. The only requests of TNT's own are the background readers below.
 
