@@ -9,6 +9,15 @@ TNT Collection: a userscript (Tampermonkey) for the browser game Ikariam. Being 
 - Fixtures and the capture profile contain account data. Keep them out of git (`capture/fixtures`, `capture/profile`, `docs/ikariam-files/`, `.github/` are git-ignored on purpose).
 - Keep `npm test` green. Regenerate the equivalence baseline (`node test/equivalence/check.mjs --update`) only for intended changes, and review the diff.
 
+## Standing rules (Ronny, collected 2026-12-22)
+- **Dev builds:** after every code change build the dev script yourself (`npm run build:dev`, bumps the counter, writes `dev/tnt.collection.dev.user.js`), commit and push to `claude.ai`; never ask Ronny to build. He installs from the raw GitHub link of the branch (pasting big files into Tampermonkey truncates them). Name the dev number in the commit message and the CHANGELOG entry.
+- **Docs travel with the code:** every feature goes into `CHANGELOG.md` (Unreleased, one entry per dev build) and `docs/features.md`; every game mechanic we find goes into `docs/architecture/game-mechanics.md` with its status: **proven** (seen in real data), **seen** (screenshot or page text only) or **assumed**. Say "markup not recorded" where a parser is a guess. Verify facts against code and git log, not memory.
+- **Diagnostics:** when a bug needs game state, add a probe to the dev report (`tnt.debug.probe`, dev builds only) and ask Ronny to click "Copy report for Claude". Prefer extending `capture/verify.mjs` over asking him to look.
+- **Ronny decides when it is done:** a feature is accepted when he says "resolved" or confirms it works; until then say what is unverified.
+- **Privacy and requests:** TNT only reads replies the game sends anyway; its own requests are the game's own request (current token) or the ika-map reads, which send only public player names and are switchable in Options. No visible text may say "ika-map" (say "online data"); the `@connect` header stays.
+- **Never change the game's own look without reason:** TNT adds to the game's markup, keeps the game's town order, and uses the game's own pictures where it can (`docs/icons.md`).
+- **Real windows and side boxes** are made with one `changeHTML` call (main box plus `div.dynamic` boxes), see `game-mechanics.md` "Windows and side boxes".
+
 ## How Ronny wants to work
 - One next step at a time, in plain words, then wait. He gets overwhelmed by lists.
 - Never stop mid-work with "I'll continue now". Keep going through the next steps and report only when a result needs him or a milestone is pushed.
@@ -20,7 +29,7 @@ TNT Collection: a userscript (Tampermonkey) for the browser game Ikariam. Being 
 - `src/main.js`: entry; fixes the module load order.
 - `src/core/`: bus, store (namespaced storage and migration), modules lifecycle, plugin host, settings, options dialog, debug console.
 - `src/ikariam/`: the only place that may touch game globals (`ikariam`, `ajax.Responder`, `ajaxHandlerCall`, `#js_*`): observer and hook, read-only getters `tnt.ikariam.get.*`, actions `tnt.ikariam.do.*`. Files named `legacy-*` (and `tnt.get/is/has`) are scheduled for removal.
-- `src/modules/*`: features (resourceOverview, citySwitcher, tooltip, uiTweaks, viewTweaks, islandInfo, layoutKeeper, cityOrder, shipping, advisorAlerts).
+- `src/modules/*`: features (resourceOverview, citySwitcher, tooltip, uiTweaks, viewTweaks, islandInfo, layoutKeeper, cityOrder, shipping, advisorAlerts, diplomacyInbox, playerTracker = Intelligence Center with battles, spies, graphs, highscore and online-data readers).
 - `src/shared/`: helpers. `test/`: equivalence, lint ratchet, unit tests (not bundled). `capture/`: Playwright recorder and verifier. `scratch/`: experiments, not built.
 - `dist/`: committed build output (the update channel); rebuild only at release steps. Dev builds also contain the dev-only report bar (`__TNT_DEBUG__`, compiled out of release builds).
 - `docs/architecture/`: `game-mechanics.md` (rules of the game; every mechanic we find goes there, Ronny's standing rule), `restructure-plan-v1.md` (progress notes at the end), `ikariam-event-vocabulary-v1.md` (event and getter spec), `capture-prompts.md`. Read the plan first when continuing the restructure. `docs/developer-readme.md` has more detail.
@@ -58,4 +67,4 @@ Interactive flow (when Ronny runs it himself): Play twice, Enter, type a label, 
 - Foreign cities need a spy and cannot be recorded on the test account, so that collector stays legacy.
 
 ## Known open items
-Foreign-city domain, step 9 (remove legacy getters), plugins.json and plugin UI, step 11 release, military/fleet (parked), stale trade advisor selector. The old `wineSpending`/`scientistsUpkeep` typos are left unfixed on purpose.
+Confirm real markup of the Highscore reply, the troop rows of the Trade Fleet and the war ship css names of deployments (dev report), Cinetheatre bonus after it ends, foreign-city domain (partly done: buildings of foreign towns and spies are stored), step 9 (remove legacy getters), plugins.json and plugin UI, step 11 release, military/fleet (parked), stale trade advisor selector. The old `wineSpending`/`scientistsUpkeep` typos are left unfixed on purpose.
