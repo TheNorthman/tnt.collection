@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.147 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Added: refresh icon in the player frames (dev.170)
+- A small refresh icon after a player's name reads all 13 highscore lists of that player now, in the background, and shows the progress (n/13) in its place until done.
+
 ### Fixed: battle list read and diagnostics (dev.169)
 - The automatic battle reader had the same token weakness as the highscore reader ("list FAILED" on a quiet account): a miss is now tried once more with the fresh token. Both readers now keep the names of the views a reply held, so a report shows why a list was missing.
 

@@ -270,6 +270,11 @@ const sortBar = () => {
     const has = (k) => k === 'donations' || recs.some(r => seriesOf(r, k).length > 0);
     return `<div style="margin:2px 0"><span style="font-size:10.5px">Show:</span> ${METRICS.filter(m => has(m[0]) || m[0] === cur).map(([k, l]) => `<span class="tntToggle${cur === k ? ' on' : ''}" data-sort-mode="${k}">${l}</span>`).join(' ')}</div>`;
 };
+// refresh icon after a player's name: scans that player's highscore categories now and shows the progress (n/13) until done
+let hsNow = null;   // { name, n, total }
+const refreshIcon = (rec) => hsNow && hsNow.name === rec.name
+    ? `<span style="font-weight:normal;font-size:10.5px;color:${COLOR.dim}" title="Reading the highscore lists">&#8635; ${hsNow.n}/${hsNow.total}</span>`
+    : `<span class="tntPtGo" data-hs-refresh="${esc(rec.name)}" style="cursor:pointer;font-weight:bold;color:#542C0F" title="Read this player's highscore lists now">&#8635;</span>`;
 // the frame of a player for a highscore category other than donations: only that category's figures
 function metricFrame(rec, mk) {
     const m = METRICS.find(x => x[0] === mk) || METRICS[0], st = STATE_STYLE[stateOf(rec)];
@@ -279,7 +284,7 @@ function metricFrame(rec, mk) {
     const lastChange = [...sr].reverse().find((x, i, arr) => arr[i + 1] && arr[i + 1][1] !== x[1]);
     const lastStep = lastChange ? (() => { const i = sr.indexOf(lastChange); return `${ago(lastChange[0])} ago: ${m[1]} ${lastChange[1] - sr[i - 1][1] > 0 ? '+' : ''}${fmt(lastChange[1] - sr[i - 1][1])}`; })() : 'no change yet';
     return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc(rec.name)}" data-order-name="${esc(key(rec.name))}" style="border-left:4px solid ${st.c}" title="Click for the details">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:#542C0F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc(rec.allyTag)}]</span>` : ''}</b>${stateChip(rec)}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:#542C0F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc(rec.allyTag)}]</span>` : ''} ${refreshIcon(rec)}</b>${stateChip(rec)}</div>
       <div style="font-size:10.5px;color:${COLOR.dim}">${esc(m[1])}${pos ? ` &middot; place ${fmt(pos)}` : ''}</div>
       <div style="font-size:15px;font-weight:bold;color:#542C0F;line-height:1.3">${last ? fmt(last[1]) : '?'}</div>
       <div style="font-size:10.5px">${chg(delta(7), '7 days')} &middot; ${chg(delta(30), '30 days')}</div>
@@ -294,7 +299,7 @@ function playerFrame(rec, own) {
     const week = Date.now() - 7 * 86400000, wk = rec.log.filter(e => e.type === 'donation' && !e.baseline && e.from != null && e.t >= week).reduce((a, e) => a + (e.to - e.from), 0);
     const last = rec.log.filter(e => !e.baseline).slice(-1)[0], st = STATE_STYLE[stateOf(rec)];
     return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc(rec.name)}" data-order-name="${esc(key(rec.name))}" style="border-left:4px solid ${st.c}" title="Click for the details">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:#542C0F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc(rec.allyTag)}]</span>` : ''}</b>${stateChip(rec)}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:#542C0F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc(rec.allyTag)}]</span>` : ''} ${refreshIcon(rec)}</b>${stateChip(rec)}</div>
       <div style="font-size:10.5px;color:${COLOR.dim}">${towns.length} town${towns.length === 1 ? '' : 's'} &middot; levels ${fmt(towns.reduce((a, t) => a + (t.level || 0), 0))} &middot; ${pts == null ? 'points ?' : fmt(pts) + ' pts'}</div>
       ${gauge(rt, true)}
       <div style="font-size:10.5px">donated <b>${fmt(him)}</b> <span style="color:${wk > 0 ? COLOR.up : COLOR.dim}">${wk > 0 ? '+' + fmt(wk) + ' / 7d' : 'no gifts / 7d'}</span></div>
@@ -627,6 +632,23 @@ async function hsAuto() {
     hsAutoBusy = false; try { rerender(); } catch (e) { /* ignore */ }
     // the next player in 10 minutes; after a first failure the same player again in one minute
     clearTimeout(hsAutoTimer); hsAutoTimer = setTimeout(() => { if (retryNow) pt.hsAutoTry = 0; hsAuto().catch(() => { /* ignore */ }); }, retryNow ? 60000 : HS_GAP);
+}
+// the refresh icon: read every highscore category of one player now (all 13, 3 s apart), whatever their age
+async function hsScanNow(name) {
+    const pt = tnt.data.storage.playerTracker, rec = pt && db()[key(name)];
+    if (!rec || hsAutoBusy || hsNow || typeof tnt.ikariam?.do?.highscore?.search !== 'function') return;
+    hsAutoBusy = true; hsNow = { name: rec.name, n: 0, total: HS_TYPES.length }; pt.hsRun = { name: rec.name, at: Date.now() }; rerender();
+    let ok = 0;
+    try {
+        for (const type of HS_TYPES) {
+            const d = await tnt.ikariam.do.highscore.search(rec.name, type);
+            if (d) { ok++; tnt.core.bus.emit('ikariam:highscore.seen', d, 'playerTracker'); }
+            (rec.hsCat ||= {})[type] = Date.now(); hsNow.n++; pt.hsRun = { name: rec.name, at: Date.now() }; save(); try { rerender(); } catch (e) { /* ignore */ }
+            await new Promise(r => setTimeout(r, 3000));
+        }
+        rec.hsScanAt = Date.now(); rec.hsRetried = false; rec.hsTryAt = 0; hsLog(pt, `${rec.name}: ${ok} lists (refresh icon)`);
+    } catch (e) { hsLog(pt, `${rec.name}: refresh stopped, ${e && e.message}`); }
+    pt.hsRun = null; hsNow = null; hsAutoBusy = false; save(); try { rerender(); } catch (e) { /* ignore */ }
 }
 let ikaBusy = null, ikaMsg = '';
 const IKA_WAIT = 3 * 3600 * 1000;   // ika-map is a third party: no refresh more often than every 3 hours
@@ -1286,6 +1308,8 @@ function onClick(e) {
         if (rec) { rec.state = setBtn ? setBtn.getAttribute('data-set-state') : nextState(stateOf(rec)); save(); rerender(); }
         return;
     }
+    const hsR = t.closest('[data-hs-refresh]');
+    if (hsR) { hsScanNow(hsR.getAttribute('data-hs-refresh')).catch(() => { /* ignore */ }); return; }
     const goP = t.closest('[data-go-player]'), goD = t.closest('[data-go-idash]');
     if (goP && !t.closest('[data-go-island],[data-go-mine],[data-go-ally],[data-go-highscore]')) { nav = { v: 'player', name: goP.getAttribute('data-go-player') }; if (!rerender()) openDialog(); return; }
     if (goD && !t.closest('[data-go-island],[data-go-mine]')) { nav = { v: 'island', id: Number(goD.getAttribute('data-go-idash')) }; if (!rerender()) openDialog(); return; }

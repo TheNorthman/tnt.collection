@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.169
+// @version      3.3.0-dev.170
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5833,6 +5833,8 @@ ${line}
     const has = (k) => k === "donations" || recs.some((r) => seriesOf(r, k).length > 0);
     return `<div style="margin:2px 0"><span style="font-size:10.5px">Show:</span> ${METRICS.filter((m) => has(m[0]) || m[0] === cur).map(([k, l]) => `<span class="tntToggle${cur === k ? " on" : ""}" data-sort-mode="${k}">${l}</span>`).join(" ")}</div>`;
   };
+  var hsNow = null;
+  var refreshIcon = (rec) => hsNow && hsNow.name === rec.name ? `<span style="font-weight:normal;font-size:10.5px;color:${COLOR.dim}" title="Reading the highscore lists">&#8635; ${hsNow.n}/${hsNow.total}</span>` : `<span class="tntPtGo" data-hs-refresh="${esc2(rec.name)}" style="cursor:pointer;font-weight:bold;color:#542C0F" title="Read this player's highscore lists now">&#8635;</span>`;
   function metricFrame(rec, mk2) {
     const m = METRICS.find((x) => x[0] === mk2) || METRICS[0], st = STATE_STYLE[stateOf(rec)];
     const sr = seriesOf(rec, mk2), last = sr[sr.length - 1], pos = (((rec.highscore || {})[m[3]] || []).slice(-1)[0] || {}).pos;
@@ -5849,7 +5851,7 @@ ${line}
       return `${ago(lastChange[0])} ago: ${m[1]} ${lastChange[1] - sr[i - 1][1] > 0 ? "+" : ""}${fmt2(lastChange[1] - sr[i - 1][1])}`;
     })() : "no change yet";
     return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc2(rec.name)}" data-order-name="${esc2(key(rec.name))}" style="border-left:4px solid ${st.c}" title="Click for the details">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:#542C0F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc2(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc2(rec.allyTag)}]</span>` : ""}</b>${stateChip(rec)}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:#542C0F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc2(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc2(rec.allyTag)}]</span>` : ""} ${refreshIcon(rec)}</b>${stateChip(rec)}</div>
       <div style="font-size:10.5px;color:${COLOR.dim}">${esc2(m[1])}${pos ? ` &middot; place ${fmt2(pos)}` : ""}</div>
       <div style="font-size:15px;font-weight:bold;color:#542C0F;line-height:1.3">${last ? fmt2(last[1]) : "?"}</div>
       <div style="font-size:10.5px">${chg(delta(7), "7 days")} &middot; ${chg(delta(30), "30 days")}</div>
@@ -5864,7 +5866,7 @@ ${line}
     const week = Date.now() - 7 * 864e5, wk = rec.log.filter((e) => e.type === "donation" && !e.baseline && e.from != null && e.t >= week).reduce((a, e) => a + (e.to - e.from), 0);
     const last = rec.log.filter((e) => !e.baseline).slice(-1)[0], st = STATE_STYLE[stateOf(rec)];
     return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc2(rec.name)}" data-order-name="${esc2(key(rec.name))}" style="border-left:4px solid ${st.c}" title="Click for the details">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:#542C0F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc2(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc2(rec.allyTag)}]</span>` : ""}</b>${stateChip(rec)}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:#542C0F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc2(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc2(rec.allyTag)}]</span>` : ""} ${refreshIcon(rec)}</b>${stateChip(rec)}</div>
       <div style="font-size:10.5px;color:${COLOR.dim}">${towns.length} town${towns.length === 1 ? "" : "s"} &middot; levels ${fmt2(towns.reduce((a, t) => a + (t.level || 0), 0))} &middot; ${pts == null ? "points ?" : fmt2(pts) + " pts"}</div>
       ${gauge(rt, true)}
       <div style="font-size:10.5px">donated <b>${fmt2(him)}</b> <span style="color:${wk > 0 ? COLOR.up : COLOR.dim}">${wk > 0 ? "+" + fmt2(wk) + " / 7d" : "no gifts / 7d"}</span></div>
@@ -6378,6 +6380,47 @@ ${line}
       hsAuto().catch(() => {
       });
     }, retryNow ? 6e4 : HS_GAP);
+  }
+  async function hsScanNow(name) {
+    const pt = tnt.data.storage.playerTracker, rec = pt && db()[key(name)];
+    if (!rec || hsAutoBusy || hsNow || typeof tnt.ikariam?.do?.highscore?.search !== "function") return;
+    hsAutoBusy = true;
+    hsNow = { name: rec.name, n: 0, total: HS_TYPES.length };
+    pt.hsRun = { name: rec.name, at: Date.now() };
+    rerender();
+    let ok = 0;
+    try {
+      for (const type of HS_TYPES) {
+        const d = await tnt.ikariam.do.highscore.search(rec.name, type);
+        if (d) {
+          ok++;
+          tnt.core.bus.emit("ikariam:highscore.seen", d, "playerTracker");
+        }
+        (rec.hsCat || (rec.hsCat = {}))[type] = Date.now();
+        hsNow.n++;
+        pt.hsRun = { name: rec.name, at: Date.now() };
+        save();
+        try {
+          rerender();
+        } catch (e) {
+        }
+        await new Promise((r) => setTimeout(r, 3e3));
+      }
+      rec.hsScanAt = Date.now();
+      rec.hsRetried = false;
+      rec.hsTryAt = 0;
+      hsLog(pt, `${rec.name}: ${ok} lists (refresh icon)`);
+    } catch (e) {
+      hsLog(pt, `${rec.name}: refresh stopped, ${e && e.message}`);
+    }
+    pt.hsRun = null;
+    hsNow = null;
+    hsAutoBusy = false;
+    save();
+    try {
+      rerender();
+    } catch (e) {
+    }
   }
   var ikaBusy = null;
   var ikaMsg = "";
@@ -7470,6 +7513,12 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         save();
         rerender();
       }
+      return;
+    }
+    const hsR = t.closest("[data-hs-refresh]");
+    if (hsR) {
+      hsScanNow(hsR.getAttribute("data-hs-refresh")).catch(() => {
+      });
       return;
     }
     const goP = t.closest("[data-go-player]"), goD = t.closest("[data-go-idash]");
