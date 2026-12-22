@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.172
+// @version      3.3.0-dev.173
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5277,6 +5277,38 @@ ${line}
     return out;
   }
 
+  // src/shared/buildingInfo.js
+  var RED = (r) => `Cuts the ${r} part of every building cost by 1% per level (max 50%).`;
+  var TNT_BUILDING_INFO = Object.freeze({
+    townHall: "Houses your citizens: its level sets how many inhabitants the town holds.",
+    palace: "Your capital (one per empire). The Governor's Residence does the same job in a colony.",
+    palaceColony: "The colony counterpart of the Palace (corruption control of a colony).",
+    embassy: "Diplomacy: needed for alliances; its level raises the alliance size.",
+    warehouse: "Raises storage capacity and protects part of the goods from plundering.",
+    dump: "Extra storage space for resources.",
+    port: "Harbour: trade ships load and unload faster.",
+    branchOffice: "Trading Post: buy and sell goods with other players.",
+    academy: "Holds scientists, who produce research points.",
+    museum: "Culture: cultural goods raise satisfaction in your towns.",
+    tavern: "Serves wine to the citizens: raises satisfaction.",
+    temple: "Priests of the temple raise satisfaction.",
+    carpentering: RED("wood"),
+    architect: RED("marble"),
+    vineyard: RED("wine"),
+    optician: RED("crystal glass"),
+    fireworker: RED("sulphur"),
+    forester: "Raises the wood production of the town.",
+    stonemason: "Raises the marble production of the town.",
+    winegrower: "Raises the wine production of the town.",
+    glassblowing: "Raises the crystal glass production of the town.",
+    alchemist: "Raises the sulphur production of the town.",
+    wall: "Defence of the town against attacks.",
+    barracks: "Trains land units; its level decides which units can be built.",
+    safehouse: "Hides spies and defends against enemy spies.",
+    workshop: "Upgrades the damage and armour of your units.",
+    shipyard: "Builds warships; its level decides which ships can be built."
+  });
+
   // src/shared/playerTrack.js
   var LOG_MAX = 300;
   var same2 = (a, b) => String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
@@ -5752,9 +5784,10 @@ ${line}
         for (const [type, arr] of Object.entries(bs)) {
           const lv = Math.max(0, ...arr.map((x) => x.level || 0));
           if (lv > 0) {
-            const o = out[type] || (out[type] = { sum: 0, n: 0 });
+            const o = out[type] || (out[type] = { sum: 0, n: 0, best: 0 });
             o.sum += lv;
             o.n++;
+            o.best = Math.max(o.best, lv);
           }
         }
       }
@@ -5767,16 +5800,29 @@ ${line}
     if (!seen.length) return "";
     const mine = myBuildingAverages(), noMine = !Object.keys(mine).length;
     const cell = "padding:0 6px;line-height:1.35;white-space:nowrap";
+    const defOf = (type) => TNT_BUILDING_DEFINITIONS.find((d) => d.key === type) || {};
     const tbl = (t) => {
       const rows = Object.entries(t.buildings).map(([type, b]) => ({ type, name: b.name, lv: b.level, my: mine[type] ? mine[type].sum / mine[type].n : null })).sort((x, y) => y.lv - x.lv || x.name.localeCompare(y.name));
       const cmp = rows.filter((r) => r.my != null), his = cmp.reduce((a, r) => a + r.lv, 0) / (cmp.length || 1), me = cmp.reduce((a, r) => a + r.my, 0) / (cmp.length || 1);
       const dif = (d) => d == null ? `<span style="color:${COLOR.dim}">-</span>` : `<span style="color:${d > 0.05 ? "#b52a2a" : d < -0.05 ? COLOR.up : COLOR.dim}">${d > 0.05 ? "+" : ""}${Math.abs(d) < 0.05 ? "0" : d.toFixed(1)}</span>`;
-      const row = (r) => `<tr><td style="${cell}">${esc2(r.name)}</td><td class="r" style="${cell}"><b>${r.lv}</b></td><td class="r" style="${cell};color:${COLOR.dim}">${r.my == null ? "-" : r.my.toFixed(1)}</td><td class="r" style="${cell}">${dif(r.my == null ? null : r.lv - r.my)}</td></tr>`;
+      const tip2 = (r) => {
+        let max = 0;
+        try {
+          max = tnt.settings.getMaxedLvl(r.type) || 0;
+        } catch (e) {
+        }
+        const m = mine[r.type], info = TNT_BUILDING_INFO[r.type] || "";
+        return [`${r.name}${max ? ` (max level ${max})` : ""}`, `His level: ${r.lv}`, m ? `My towns with it: ${m.n}, average ${(m.sum / m.n).toFixed(1)}, best ${m.best}` : "I have no such building in my stored towns", m ? `Difference: ${r.lv - m.sum / m.n > 0 ? "+" : ""}${(r.lv - m.sum / m.n).toFixed(1)} against my average` : "", max ? `He is at ${Math.round(r.lv / max * 100)}% of the maximum` : "", info].filter(Boolean).join("\n");
+      };
+      const hd = (r) => `<th style="${cell};text-align:center" title="${esc2(tip2(r))}">${defOf(r.type).icon ? `<img src="${defOf(r.type).icon}" alt="${esc2(r.name)}" style="width:26px;height:22px;object-fit:contain;vertical-align:middle" onerror="this.replaceWith(document.createTextNode('${esc2(r.name).replace(/'/g, "")}'))">` : esc2(r.name)}</th>`;
+      const td = (r, h) => `<td style="${cell};text-align:center" title="${esc2(tip2(r))}">${h}</td>`;
       return `<div style="margin:4px 0"><b>${esc2(t.name)}</b> <span style="color:${COLOR.dim}">seen ${ago(t.bseen)} ago</span>
-          <table style="font-size:10.5px;border-collapse:collapse;margin-top:2px"><tr style="color:${COLOR.dim}"><th style="${cell};text-align:left">Building</th><th class="r" style="${cell}">His</th><th class="r" style="${cell}">My avg</th><th class="r" style="${cell}">Diff</th></tr>${rows.map(row).join("")}
-          ${noMine ? "" : `<tr style="border-top:1px solid #c8a96a"><td style="${cell}"><b>Average (${cmp.length} shared)</b></td><td class="r" style="${cell}"><b>${his.toFixed(1)}</b></td><td class="r" style="${cell};color:${COLOR.dim}">${me.toFixed(1)}</td><td class="r" style="${cell}">${dif(his - me)}</td></tr>`}</table></div>`;
+          <table style="font-size:10.5px;border-collapse:collapse;margin-top:2px"><tr><th style="${cell}"></th>${rows.map(hd).join("")}${noMine ? "" : `<th style="${cell};color:${COLOR.dim}" title="Average over the buildings you both have (${cmp.length})">Avg</th>`}</tr>
+          <tr><td style="${cell};color:${COLOR.dim}">His</td>${rows.map((r) => td(r, `<b>${r.lv}</b>`)).join("")}${noMine ? "" : `<td style="${cell};text-align:center"><b>${his.toFixed(1)}</b></td>`}</tr>
+          <tr><td style="${cell};color:${COLOR.dim}">My avg</td>${rows.map((r) => td(r, `<span style="color:${COLOR.dim}">${r.my == null ? "-" : r.my.toFixed(1)}</span>`)).join("")}${noMine ? "" : `<td style="${cell};text-align:center;color:${COLOR.dim}">${me.toFixed(1)}</td>`}</tr>
+          <tr style="border-top:1px solid #c8a96a"><td style="${cell};color:${COLOR.dim}">Diff</td>${rows.map((r) => td(r, dif(r.my == null ? null : r.lv - r.my))).join("")}${noMine ? "" : `<td style="${cell};text-align:center">${dif(his - me)}</td>`}</tr></table></div>`;
     };
-    return `<h4>Inside the towns <span style="font-weight:normal;color:${COLOR.dim}">(buildings seen when you looked at the town; "My avg" = my towns that have the building; red = he is ahead of me, green = I am ahead)</span></h4>${seen.map(tbl).join("")}`;
+    return `<h4>Inside the towns <span style="font-weight:normal;color:${COLOR.dim}">(hover a building for details; "My avg" = my towns that have it; red = he is ahead of me, green = I am ahead)</span></h4>${seen.map(tbl).join("")}`;
   }
   var sparkMetric = () => sortKey();
   function spark(rec) {
@@ -11422,38 +11468,6 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const remaining = Math.max(0, total - (points || 0));
     return { missing, points: total, unknownCost: costs.some((c) => c === null || c === void 0), unknown, hours: perHour > 0 ? remaining / perHour : null };
   }
-
-  // src/shared/buildingInfo.js
-  var RED = (r) => `Cuts the ${r} part of every building cost by 1% per level (max 50%).`;
-  var TNT_BUILDING_INFO = Object.freeze({
-    townHall: "Houses your citizens: its level sets how many inhabitants the town holds.",
-    palace: "Your capital (one per empire). The Governor's Residence does the same job in a colony.",
-    palaceColony: "The colony counterpart of the Palace (corruption control of a colony).",
-    embassy: "Diplomacy: needed for alliances; its level raises the alliance size.",
-    warehouse: "Raises storage capacity and protects part of the goods from plundering.",
-    dump: "Extra storage space for resources.",
-    port: "Harbour: trade ships load and unload faster.",
-    branchOffice: "Trading Post: buy and sell goods with other players.",
-    academy: "Holds scientists, who produce research points.",
-    museum: "Culture: cultural goods raise satisfaction in your towns.",
-    tavern: "Serves wine to the citizens: raises satisfaction.",
-    temple: "Priests of the temple raise satisfaction.",
-    carpentering: RED("wood"),
-    architect: RED("marble"),
-    vineyard: RED("wine"),
-    optician: RED("crystal glass"),
-    fireworker: RED("sulphur"),
-    forester: "Raises the wood production of the town.",
-    stonemason: "Raises the marble production of the town.",
-    winegrower: "Raises the wine production of the town.",
-    glassblowing: "Raises the crystal glass production of the town.",
-    alchemist: "Raises the sulphur production of the town.",
-    wall: "Defence of the town against attacks.",
-    barracks: "Trains land units; its level decides which units can be built.",
-    safehouse: "Hides spies and defends against enemy spies.",
-    workshop: "Upgrades the damage and armour of your units.",
-    shipyard: "Builds warships; its level decides which ships can be built."
-  });
 
   // src/modules/tooltip/cellTips.js
   var RES_INDEX2 = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };

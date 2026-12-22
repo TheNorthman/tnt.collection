@@ -6,6 +6,8 @@ import { growthMultiUrl, citiesMultiUrl, parseGrowthMulti, parseCitiesMulti, MUL
 import { mergeList, mergeReport, mergeDetail, cleanup as cleanBattles, outcomeOf, opponent, lootTotal, lootSplit, sorted as sortedBattles, withPlayer, tally } from '../../shared/battles.js';
 import { removeSaved, formatMessages } from '../../shared/savedMessages.js';
 import { hidePremiumBanners } from '../../shared/premiumBanner.js';
+import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
+import { TNT_BUILDING_INFO } from '../../shared/buildingInfo.js';
 import { newRecord, observeCityView, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, describe, islandPlayers, observeScores, SCORE_FIELDS, observeHighscore } from '../../shared/playerTrack.js';
 // playerTracker: follow other players and see how they change over time (a leech who barely donates, a rival growing).
 //  - pick: a star next to the player's name in the mine dialog's "Other players on this island" table
@@ -209,7 +211,7 @@ function myBuildingAverages() {
         const g = tnt.ikariam.get.city, ids = (g.list() || []).filter(c => c.own).map(c => c.id);
         for (const id of ids) {
             const bs = (g.buildings(id) || {}).byType || {};
-            for (const [type, arr] of Object.entries(bs)) { const lv = Math.max(0, ...arr.map(x => x.level || 0)); if (lv > 0) { const o = (out[type] ||= { sum: 0, n: 0 }); o.sum += lv; o.n++; } }
+            for (const [type, arr] of Object.entries(bs)) { const lv = Math.max(0, ...arr.map(x => x.level || 0)); if (lv > 0) { const o = (out[type] ||= { sum: 0, n: 0, best: 0 }); o.sum += lv; o.n++; o.best = Math.max(o.best, lv); } }
         }
     } catch (e) { /* own data not available */ }
     return out;
@@ -220,16 +222,25 @@ function buildingsBlock(towns) {
     if (!seen.length) return '';
     const mine = myBuildingAverages(), noMine = !Object.keys(mine).length;
     const cell = 'padding:0 6px;line-height:1.35;white-space:nowrap';
+    const defOf = (type) => TNT_BUILDING_DEFINITIONS.find(d => d.key === type) || {};
     const tbl = (t) => {
         const rows = Object.entries(t.buildings).map(([type, b]) => ({ type, name: b.name, lv: b.level, my: mine[type] ? mine[type].sum / mine[type].n : null })).sort((x, y) => y.lv - x.lv || x.name.localeCompare(y.name));
         const cmp = rows.filter(r => r.my != null), his = cmp.reduce((a, r) => a + r.lv, 0) / (cmp.length || 1), me = cmp.reduce((a, r) => a + r.my, 0) / (cmp.length || 1);
         const dif = (d) => d == null ? `<span style="color:${COLOR.dim}">-</span>` : `<span style="color:${d > 0.05 ? '#b52a2a' : d < -0.05 ? COLOR.up : COLOR.dim}">${d > 0.05 ? '+' : ''}${Math.abs(d) < 0.05 ? '0' : d.toFixed(1)}</span>`;
-        const row = (r) => `<tr><td style="${cell}">${esc(r.name)}</td><td class="r" style="${cell}"><b>${r.lv}</b></td><td class="r" style="${cell};color:${COLOR.dim}">${r.my == null ? '-' : r.my.toFixed(1)}</td><td class="r" style="${cell}">${dif(r.my == null ? null : r.lv - r.my)}</td></tr>`;
+        const tip = (r) => {
+            let max = 0; try { max = tnt.settings.getMaxedLvl(r.type) || 0; } catch (e) { /* unknown */ }
+            const m = mine[r.type], info = TNT_BUILDING_INFO[r.type] || '';
+            return [`${r.name}${max ? ` (max level ${max})` : ''}`, `His level: ${r.lv}`, m ? `My towns with it: ${m.n}, average ${(m.sum / m.n).toFixed(1)}, best ${m.best}` : 'I have no such building in my stored towns', m ? `Difference: ${r.lv - m.sum / m.n > 0 ? '+' : ''}${(r.lv - m.sum / m.n).toFixed(1)} against my average` : '', max ? `He is at ${Math.round(r.lv / max * 100)}% of the maximum` : '', info].filter(Boolean).join('\n');
+        };
+        const hd = (r) => `<th style="${cell};text-align:center" title="${esc(tip(r))}">${defOf(r.type).icon ? `<img src="${defOf(r.type).icon}" alt="${esc(r.name)}" style="width:26px;height:22px;object-fit:contain;vertical-align:middle" onerror="this.replaceWith(document.createTextNode('${esc(r.name).replace(/'/g, '')}'))">` : esc(r.name)}</th>`;
+        const td = (r, h) => `<td style="${cell};text-align:center" title="${esc(tip(r))}">${h}</td>`;
         return `<div style="margin:4px 0"><b>${esc(t.name)}</b> <span style="color:${COLOR.dim}">seen ${ago(t.bseen)} ago</span>
-          <table style="font-size:10.5px;border-collapse:collapse;margin-top:2px"><tr style="color:${COLOR.dim}"><th style="${cell};text-align:left">Building</th><th class="r" style="${cell}">His</th><th class="r" style="${cell}">My avg</th><th class="r" style="${cell}">Diff</th></tr>${rows.map(row).join('')}
-          ${noMine ? '' : `<tr style="border-top:1px solid #c8a96a"><td style="${cell}"><b>Average (${cmp.length} shared)</b></td><td class="r" style="${cell}"><b>${his.toFixed(1)}</b></td><td class="r" style="${cell};color:${COLOR.dim}">${me.toFixed(1)}</td><td class="r" style="${cell}">${dif(his - me)}</td></tr>`}</table></div>`;
+          <table style="font-size:10.5px;border-collapse:collapse;margin-top:2px"><tr><th style="${cell}"></th>${rows.map(hd).join('')}${noMine ? '' : `<th style="${cell};color:${COLOR.dim}" title="Average over the buildings you both have (${cmp.length})">Avg</th>`}</tr>
+          <tr><td style="${cell};color:${COLOR.dim}">His</td>${rows.map(r => td(r, `<b>${r.lv}</b>`)).join('')}${noMine ? '' : `<td style="${cell};text-align:center"><b>${his.toFixed(1)}</b></td>`}</tr>
+          <tr><td style="${cell};color:${COLOR.dim}">My avg</td>${rows.map(r => td(r, `<span style="color:${COLOR.dim}">${r.my == null ? '-' : r.my.toFixed(1)}</span>`)).join('')}${noMine ? '' : `<td style="${cell};text-align:center;color:${COLOR.dim}">${me.toFixed(1)}</td>`}</tr>
+          <tr style="border-top:1px solid #c8a96a"><td style="${cell};color:${COLOR.dim}">Diff</td>${rows.map(r => td(r, dif(r.my == null ? null : r.lv - r.my))).join('')}${noMine ? '' : `<td style="${cell};text-align:center">${dif(his - me)}</td>`}</tr></table></div>`;
     };
-    return `<h4>Inside the towns <span style="font-weight:normal;color:${COLOR.dim}">(buildings seen when you looked at the town; "My avg" = my towns that have the building; red = he is ahead of me, green = I am ahead)</span></h4>${seen.map(tbl).join('')}`;
+    return `<h4>Inside the towns <span style="font-weight:normal;color:${COLOR.dim}">(hover a building for details; "My avg" = my towns that have it; red = he is ahead of me, green = I am ahead)</span></h4>${seen.map(tbl).join('')}`;
 }
 const sparkMetric = () => sortKey();
 function spark(rec) {
