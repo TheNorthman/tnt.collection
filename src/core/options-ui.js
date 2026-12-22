@@ -20,6 +20,8 @@ tnt.ui.showOptionsDialog = function () {
 tnt.ui.openOptions = function (tabIndex = 0) {
         const html = this.buildOptionsHtml(tabIndex);
         if (tnt.ikariam.do.window.show('TNTCollection', html)) {
+            // the game did not build the navigation side box: the same buttons go on top of the content instead
+            if (!document.getElementById('tntOptNav')) { const m = /<div class="dynamic" id="tntOptNav">[\s\S]*?<div class="content">([\s\S]*?)<\/div><div class="footer">/.exec(html); const v = document.getElementById('tntOptionsView'); if (m && v) { const bar = document.createElement('div'); bar.id = 'tntOptNav'; bar.className = 'tntOptNavBar'; bar.innerHTML = m[1]; v.insertBefore(bar, v.querySelector('.tntPane').parentElement); } }
             tnt.events.attachOptionsEventHandlers();
             $('#tntOptionsView table.table01 tr').not(':even').addClass('alt');
             // The game puts its premium banner into every window; hide it here too
@@ -217,15 +219,23 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             ['tntWorldDimUninhabited', tnt.settings.get('worldDimUninhabited', true) !== false, 'Dim uninhabited islands', 'Show islands without any towns at half brightness on the world map']
         ])), '');
 
-        const tabs = [['General', tabGeneral], ['City', tabCity], ['Island', tabIsland], ['World', tabWorld]];
+        const tabIC = cols(tnt.playerTracker?.optionsHtml?.() || '', '');
+        // [label, pane, icon]: the navigation is a game side box (the changeHTML trick, see playerTracker): the mainbox holds the content of the chosen area
+        const I = (d) => `<svg viewBox="0 0 16 16" width="16" height="16" style="vertical-align:-3px;margin-right:7px" fill="none" stroke="#542C0F" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+        const ICONS = {
+            general: I('<circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4"/>'),
+            city: I('<path d="M2 14V7l3-2v9M5 14V4l4-2v12M9 14V6l5 2v6M1 14h14"/>'),
+            island: I('<path d="M1 12c2 1.4 4 1.4 6 0s4-1.4 8 0"/><path d="M4 10c0-3 2-5 4-5s4 2 4 5"/><path d="M8 5V2l3 1.2L8 4.4"/>'),
+            world: I('<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2.5 2 2.5 10 0 12M8 2c-2.5 2-2.5 10 0 12"/>'),
+            intel: I('<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>')
+        };
+        const tabs = [['General', tabGeneral, 'general'], ['City', tabCity, 'city'], ['Island', tabIsland, 'island'], ['World', tabWorld, 'world'], ['Intelligence Center', tabIC, 'intel']];
+        const navBox = `<div class="dynamic" id="tntOptNav"><h3 class="header">Options</h3><div class="content">${tabs.map((t, i) => `<a class="button tntOptNavItem${i === activeTab ? ' tntActive' : ''}" data-tnt-tab="${i}">${ICONS[t[2]]}${t[0]}</a>`).join('')}</div><div class="footer"></div></div>`;
         return `
             <div id="mainview">
               <div id="tntOptionsView">
                 <div class="buildingDescription"><h1>TNT Collection Menu</h1></div>
                 <div class="tntCornerIcon" title="TNT Collection"></div>
-                <ul class="tabmenu">
-                    ${tabs.map((t, i) => `<li class="tab${i === activeTab ? ' selected' : ''}" data-tnt-tab="${i}"><b>${t[0]}</b></li>`).join('')}
-                </ul>
                 <div>
                     ${tabs.map((t, i) => `<div class="tntPane" data-tnt-pane="${i}"${i === activeTab ? '' : ' style="display:none;"'}>${t[1]}</div>`).join('')}
                 </div>
@@ -234,6 +244,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                 </div><div class="footer"></div></div>
               </div>
             </div>
+            ${navBox}
         `;
     };
 
@@ -253,10 +264,10 @@ tnt.events.attachOptionsEventHandlers = function () {
         });
 
         // Tab switching
-        $("#tntOptionsView .tabmenu .tab").on("click", function () {
+        $(document).off('click.tntOptNav').on('click.tntOptNav', '#tntOptNav [data-tnt-tab]', function () {
             const i = $(this).attr('data-tnt-tab');
-            $("#tntOptionsView .tabmenu .tab").removeClass('selected');
-            $(this).addClass('selected');
+            $('#tntOptNav [data-tnt-tab]').removeClass('tntActive');
+            $(this).addClass('tntActive');
             $("#tntOptionsView .tntPane").hide();
             $(`#tntOptionsView .tntPane[data-tnt-pane="${i}"]`).show();
             tnt.ikariam.do.window.refit();
