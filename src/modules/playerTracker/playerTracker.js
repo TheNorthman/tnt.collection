@@ -607,7 +607,7 @@ async function hsAuto() {
     if (!rec) rec = Object.values(db()).find(r => dueOf(r).length && (!r.hsTryAt || now - r.hsTryAt >= 3600 * 1000));
     if (!rec || (!stale && now - (pt.hsAutoTry || 0) < HS_GAP - 5000)) return;
     hsAutoBusy = true; pt.hsAutoTry = now; pt.hsAutoErr = null; pt.hsRun = { name: rec.name, at: now };
-    let ok = 0, bad = 0;
+    let ok = 0, bad = 0, retryNow = false;
     try {
         for (const type of dueOf(rec)) {
             const d = await tnt.ikariam.do.highscore.search(rec.name, type);
@@ -617,12 +617,16 @@ async function hsAuto() {
             pt.hsRun = { name: rec.name, at: Date.now() }; save();
             await new Promise(r => setTimeout(r, 3000));
         }
-        rec.hsScanAt = Date.now(); hsLog(pt, `${rec.name}: ${ok} lists`);
-    } catch (e) { pt.hsAutoErr = e && e.message; rec.hsTryAt = Date.now(); hsLog(pt, `${rec.name}: stopped, ${pt.hsAutoErr}`); }
+        rec.hsScanAt = Date.now(); rec.hsRetried = false; hsLog(pt, `${rec.name}: ${ok} lists`);
+    } catch (e) {
+        // a failed player gets one more try a minute later; if that fails too he waits an hour and the next player goes first
+        pt.hsAutoErr = e && e.message; retryNow = !rec.hsRetried; if (retryNow) rec.hsRetried = true; else { rec.hsRetried = false; rec.hsTryAt = Date.now(); }
+        hsLog(pt, `${rec.name}: stopped, ${pt.hsAutoErr}${retryNow ? ' (trying again in a minute)' : ''}`);
+    }
     pt.hsRun = null; save();
     hsAutoBusy = false; try { rerender(); } catch (e) { /* ignore */ }
-    // the next player in 10 minutes (a failed run waits as long, then tries again)
-    clearTimeout(hsAutoTimer); hsAutoTimer = setTimeout(() => { hsAuto().catch(() => { /* ignore */ }); }, HS_GAP);
+    // the next player in 10 minutes; after a first failure the same player again in one minute
+    clearTimeout(hsAutoTimer); hsAutoTimer = setTimeout(() => { if (retryNow) pt.hsAutoTry = 0; hsAuto().catch(() => { /* ignore */ }); }, retryNow ? 60000 : HS_GAP);
 }
 let ikaBusy = null, ikaMsg = '';
 const IKA_WAIT = 3 * 3600 * 1000;   // ika-map is a third party: no refresh more often than every 3 hours

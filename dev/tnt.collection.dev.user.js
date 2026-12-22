@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.165
+// @version      3.3.0-dev.166
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6318,7 +6318,7 @@ ${line}
     pt.hsAutoTry = now;
     pt.hsAutoErr = null;
     pt.hsRun = { name: rec.name, at: now };
-    let ok = 0, bad = 0;
+    let ok = 0, bad = 0, retryNow = false;
     try {
       for (const type of dueOf(rec)) {
         const d = await tnt.ikariam.do.highscore.search(rec.name, type);
@@ -6338,11 +6338,17 @@ ${line}
         await new Promise((r) => setTimeout(r, 3e3));
       }
       rec.hsScanAt = Date.now();
+      rec.hsRetried = false;
       hsLog(pt, `${rec.name}: ${ok} lists`);
     } catch (e) {
       pt.hsAutoErr = e && e.message;
-      rec.hsTryAt = Date.now();
-      hsLog(pt, `${rec.name}: stopped, ${pt.hsAutoErr}`);
+      retryNow = !rec.hsRetried;
+      if (retryNow) rec.hsRetried = true;
+      else {
+        rec.hsRetried = false;
+        rec.hsTryAt = Date.now();
+      }
+      hsLog(pt, `${rec.name}: stopped, ${pt.hsAutoErr}${retryNow ? " (trying again in a minute)" : ""}`);
     }
     pt.hsRun = null;
     save();
@@ -6353,9 +6359,10 @@ ${line}
     }
     clearTimeout(hsAutoTimer);
     hsAutoTimer = setTimeout(() => {
+      if (retryNow) pt.hsAutoTry = 0;
       hsAuto().catch(() => {
       });
-    }, HS_GAP);
+    }, retryNow ? 6e4 : HS_GAP);
   }
   var ikaBusy = null;
   var ikaMsg = "";
