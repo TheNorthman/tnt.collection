@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.218
+// @version      3.3.0-dev.219
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6145,8 +6145,8 @@ ${line}
     const mk2 = sparkMetric(), mDef = METRICS.find((m) => m[0] === mk2) || METRICS[0];
     const from = Date.now() - 30 * 864e5, hist = seriesOf(rec, mk2).filter((x) => x[0] >= from);
     if (hist.length >= 2) {
-      const t02 = hist[0][0], t12 = hist[hist.length - 1][0], base = hist[0][1], span = Math.max(1, ...hist.map((x) => Math.abs(x[1] - base)));
-      const d2 = hist.map(([t, v]) => `${((t - t02) / Math.max(1, t12 - t02) * 100).toFixed(1)},${(18 - (v - base) / span * 16).toFixed(1)}`).join(" ");
+      const t02 = hist[0][0], t12 = hist[hist.length - 1][0], lo = Math.min(...hist.map((x) => x[1])), hi2 = Math.max(...hist.map((x) => x[1])), span = hi2 - lo;
+      const d2 = hist.map(([t, v]) => `${((t - t02) / Math.max(1, t12 - t02) * 100).toFixed(1)},${(span > 0 ? 18 - (v - lo) / span * 16 : 18).toFixed(1)}`).join(" ");
       return `<svg viewBox="0 0 100 20" preserveAspectRatio="none" style="width:100%;height:20px;display:block" title="${esc2(mDef[1])}, last 30 days"><polyline points="${d2}" fill="none" stroke="#4a8f3a" stroke-width="1.6"/></svg>`;
     }
     if (mk2 !== "donations") return "";

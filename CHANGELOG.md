@@ -25,6 +25,9 @@ Dev builds 3.3.0-dev.5 to dev.210 (branch `claude.ai`). The big new thing is the
 ### Fixed: Town lists in tooltips follow the chosen town order (dev.203)
 - Towns with the same level (Palace, building and other tooltips) are listed in the game's town order instead of the stored order.
 
+### Fixed: Small player graphs show falling values (dev.219)
+- The small graph is scaled between the lowest and highest value, so a player who lost points no longer runs out of the picture.
+
 ### Fixed: Your own line is drawn also on worlds without online data (dev.218)
 
 ### Fixed: Donation graph line from the mine dialogs when the online data has no history (dev.217)

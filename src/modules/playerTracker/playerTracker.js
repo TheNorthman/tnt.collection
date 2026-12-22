@@ -264,8 +264,9 @@ function spark(rec) {
     const mk = sparkMetric(), mDef = METRICS.find(m => m[0] === mk) || METRICS[0];
     const from = Date.now() - 30 * 86400000, hist = seriesOf(rec, mk).filter(x => x[0] >= from);
     if (hist.length >= 2) {
-        const t0 = hist[0][0], t1 = hist[hist.length - 1][0], base = hist[0][1], span = Math.max(1, ...hist.map(x => Math.abs(x[1] - base)));
-        const d = hist.map(([t, v]) => `${((t - t0) / Math.max(1, t1 - t0) * 100).toFixed(1)},${(18 - (v - base) / span * 16).toFixed(1)}`).join(' ');
+        // scaled between the lowest and the highest value, so a fall below the starting value stays inside the picture
+        const t0 = hist[0][0], t1 = hist[hist.length - 1][0], lo = Math.min(...hist.map(x => x[1])), hi = Math.max(...hist.map(x => x[1])), span = hi - lo;
+        const d = hist.map(([t, v]) => `${((t - t0) / Math.max(1, t1 - t0) * 100).toFixed(1)},${(span > 0 ? 18 - (v - lo) / span * 16 : 18).toFixed(1)}`).join(' ');
         return `<svg viewBox="0 0 100 20" preserveAspectRatio="none" style="width:100%;height:20px;display:block" title="${esc(mDef[1])}, last 30 days"><polyline points="${d}" fill="none" stroke="#4a8f3a" stroke-width="1.6"/></svg>`;
     }
     if (mk !== 'donations') return '';
