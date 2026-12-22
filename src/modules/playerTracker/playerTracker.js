@@ -6,7 +6,7 @@ import { growthMultiUrl, citiesMultiUrl, parseGrowthMulti, parseCitiesMulti, MUL
 import { mergeList, mergeReport, mergeDetail, cleanup as cleanBattles, outcomeOf, opponent, lootTotal, lootSplit, sorted as sortedBattles, withPlayer, tally } from '../../shared/battles.js';
 import { removeSaved, formatMessages } from '../../shared/savedMessages.js';
 import { hidePremiumBanners } from '../../shared/premiumBanner.js';
-import { newRecord, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, describe, islandPlayers, observeScores, SCORE_FIELDS, observeHighscore } from '../../shared/playerTrack.js';
+import { newRecord, observeCityView, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, describe, islandPlayers, observeScores, SCORE_FIELDS, observeHighscore } from '../../shared/playerTrack.js';
 // playerTracker: follow other players and see how they change over time (a leech who barely donates, a rival growing).
 //  - pick: a star next to the player's name in the mine dialog's "Other players on this island" table
 //  - record: passive. Every time an island view or mine dialog comes through (no extra game requests) the tracked player's towns on that
@@ -179,6 +179,7 @@ function box(rec) {
         ${highscoreTable(rec)}
         <h4>Towns</h4>
         ${towns.length ? `<table><colgroup><col style="width:25%"><col style="width:10%"><col style="width:30%"><col style="width:15%"><col style="width:20%"></colgroup><tr><th>Town</th><th class="r">Level</th><th>Island</th><th>Status</th><th>Seen</th></tr>${towns.map(t => `<tr><td>${esc(t.name)}</td><td class="r">${fmt(t.level)}</td><td>${islandLink(t.islandName || 'island ' + t.islandId, t)}${t.x != null ? ` [${t.x}:${t.y}]` : ''}</td><td>${esc(t.state || 'normal')}</td><td title="${when(t.seen)}">${ago(t.seen)} ago</td></tr>`).join('')}</table>` : '<div>No town seen yet. Visit the island the player lives on.</div>'}
+        ${buildingsBlock(towns)}
         ${days.length ? `<h4>Donated per day</h4><div>${days.map(d => `${d.day} +${fmt(d.delta)}`).join(', ')}</div>` : ''}
         <h4>Changes (newest first, age: m minutes, h hours, d days, w weeks)</h4>
         <div style="max-height:260px;overflow:auto;">${log.length ? log.map(logLine).join('') : 'Nothing yet.'}</div>
@@ -200,6 +201,12 @@ const gauge = (rt, compact) => {
     return zoneBar({ pct: Math.min(100, rt.ratio / 2 * 100), zones: [{ to: 17.5, color: KIND_COLOR.bad }, { to: 40, color: KIND_COLOR.warn }, { to: 60, color: KIND_COLOR.ok }, { to: 100, color: KIND_COLOR.great }], label: `${rt.label} ${rt.ratio.toFixed(rt.ratio < 1 ? 2 : 1)}x`, right: compact ? '' : `${fmt(Math.round(rt.actual))} of ${fmt(Math.round(rt.expected))}` });
 };
 // cumulative donations over time as a tiny line (from the logged changes)
+// the inside of a town as it was last seen in the city view (an occupied port, a blockade...): every building with its level, biggest first
+function buildingsBlock(towns) {
+    const seen = towns.filter(t => t.buildings && Object.keys(t.buildings).length);
+    if (!seen.length) return '';
+    return `<h4>Inside the towns <span style="font-weight:normal;color:${COLOR.dim}">(buildings, seen when you looked at the town)</span></h4>${seen.map(t => `<div style="margin:3px 0"><b>${esc(t.name)}</b> <span style="color:${COLOR.dim}">seen ${ago(t.bseen)} ago</span><div style="font-size:10.5px">${Object.values(t.buildings).sort((a, b) => b.level - a.level || a.name.localeCompare(b.name)).map(b => `<span style="display:inline-block;margin:1px 8px 1px 0;white-space:nowrap">${esc(b.name)} <b>${b.level}</b></span>`).join('')}</div></div>`).join('')}`;
+}
 function spark(rec) {
     // the donation history of the last 30 days (graph data) when there is one, otherwise the donations TNT saw since tracking started
     const from = Date.now() - 30 * 86400000, hist = seriesOf(rec, 'donations').filter(x => x[0] >= from);
@@ -1075,7 +1082,7 @@ function scanHighscoreDom() {
     hsKey = k; hsDomDone = true;
     tnt.core.bus.emit('ikariam:highscore.seen', d, 'playerTracker');
 }
-let observer = null, timer = null;
+let observer = null, timer = null, lastForeign = null;
 export const playerTrackerModule = {
     id: 'playerTracker',
     name: 'Intelligence Center',
@@ -1084,6 +1091,14 @@ export const playerTrackerModule = {
         try { hsReset(); } catch (e) { /* ignore */ }
         try { ensureIkaLists(); } catch (e) { /* ignore */ }
         setTimeout(() => { hsAuto().catch(() => { /* ignore */ }); }, 40000);
+        ctx.bus.on('ikariam:foreignCity.seen', (e) => {
+            try {
+                const v = e.payload; lastForeign = { town: v.city && v.city.name, owner: v.city && v.city.ownerName, buildings: (v.buildings || []).length, at: Date.now() };
+                const rec = v && v.city && db()[key(v.city.ownerName)];
+                if (rec && observeCityView(rec, v)) { lastForeign.stored = true; save(); tnt.core.bus.emit('playerTracker:changed', { events: 1 }, 'playerTracker'); }
+            } catch (err) { tnt.core.debug.warn(`[TNT] playerTracker city view failed: ${err && err.message}`, 1); }
+        });
+        tnt.debug?.probe?.('foreign city view: last seen', () => lastForeign || 'none yet (open a foreign town, for example an occupied port)');
         ctx.bus.on('ikariam:island.refreshed', () => { try { observeNow(); } catch (e) { tnt.core.debug.warn(`[TNT] playerTracker failed: ${e && e.message}`, 1); } });
         ctx.bus.on('ikariam:player.details.seen', (e) => {
             try { const rec = db()[key(e.payload.ownerName)]; if (rec && observeScores(rec, e.payload)) { save(); tnt.core.bus.emit('playerTracker:changed', { events: 1 }, 'playerTracker'); } }

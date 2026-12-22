@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newRecord, observeIsland, observeMine, donationPerDay, totalDonated, townList, describe, LOG_MAX } from '../../src/shared/playerTrack.js';
+import { observeCityView, newRecord, observeIsland, observeMine, donationPerDay, totalDonated, townList, describe, LOG_MAX } from '../../src/shared/playerTrack.js';
 const T = Date.UTC(2026, 11, 20, 12), D = 86400000;
 const isl = (cities, id = 7) => ({ id, name: 'Alpha', x: 3, y: 4, cities });
 const c = (id, level, extra = {}) => ({ id, name: 'T' + id, ownerId: 99, ownerName: 'Leech', level, state: '', ...extra });
@@ -90,4 +90,16 @@ test('highscore snapshots per category, only on change', () => {
   assert.equal(observeHighscore(r, d(1200, 230000), T + D), 1);
   assert.equal(r.highscore.donate.length, 2); assert.equal(r.hsLabels.donate, 'Donate');
   assert.equal(observeHighscore(r, { category: 'x', label: 'x', rows: [{ pos: 1, name: 'Other', points: 1 }] }, T), 0);
+});
+
+test('city view of a foreign town: buildings stored, later changes logged', () => {
+  const r = newRecord('Leech', T);
+  const view = (lv) => ({ city: { id: 13201, name: 'Pacifica', ownerName: 'leech', islandId: 7 }, buildings: [{ type: 'townHall', name: 'Town Hall', level: lv }, { type: 'warehouse', name: 'Warehouse', level: 30 }, { type: 'warehouse', name: 'Warehouse', level: 34 }] });
+  assert.equal(observeCityView(r, view(26), T), 1);
+  assert.equal(r.towns[13201].buildings.warehouse.level, 34);
+  assert.equal(r.log.length, 0);
+  assert.equal(observeCityView(r, view(26), T + 1), 0);
+  assert.equal(observeCityView(r, view(27), T + 2), 1);
+  assert.equal(describe(r.log[0]), 'Pacifica: Town Hall level 26 to 27');
+  assert.equal(observeCityView(r, { ...view(1), city: { id: 5, name: 'X', ownerName: 'other' } }, T), 0);
 });

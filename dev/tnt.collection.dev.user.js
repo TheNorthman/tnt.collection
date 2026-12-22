@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.3.0-dev.143
+// @version      3.3.0-dev.144
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2074,6 +2074,14 @@
       }
       const advisors = parseAdvisors(model.headerData?.advisors);
       if (advisors) emit("advisors.seen", advisors);
+      try {
+        if (background && Array.isArray(background.position) && !isIslandBackground(background) && model.headerData && !bootstrapCityOk(background, model.headerData)) {
+          const fv = normalizeBackground(background);
+          const known = normalizeHeader(model.headerData).cities;
+          if (fv.city.ownerName && fv.buildings.length && Array.isArray(known) && !isOwnId(fv.city.id, known)) emit("foreignCity.seen", { city: fv.city, buildings: fv.buildings });
+        }
+      } catch {
+      }
       applyData({ headerRaw: model.headerData ?? null, backgroundRaw: background && (isIslandBackground(background) || bootstrapCityOk(background, model.headerData)) ? background : null, view: typeof view === "string" && view ? view : null, viewRefreshed: false, source: "bootstrap" });
     }
     function bootstrapCityOk(bg, headerRaw) {
@@ -2148,6 +2156,8 @@
         slot.buildings = clone(background.buildings);
         slot.cityInfo = clone(background.city);
         slot.observedAt.buildings = slot.observedAt.cityInfo = t;
+      } else if (background && background.city.id !== null && background.city.ownerName && Array.isArray(state3.cities) && background.buildings.length) {
+        emit("foreignCity.seen", { city: clone(background.city), buildings: clone(background.buildings) });
       }
       let militaryCityId = null;
       if (military) {
@@ -5354,6 +5364,27 @@ ${line}
   function townList(rec) {
     return Object.entries(rec.towns).map(([id, t]) => ({ id: Number(id), ...t })).sort((a, b) => (b.level || 0) - (a.level || 0));
   }
+  function observeCityView(rec, view, now = Date.now()) {
+    var _a;
+    if (!rec || !view || !view.city || !Array.isArray(view.buildings) || !view.buildings.length || !same2(view.city.ownerName, rec.name)) return 0;
+    const id = view.city.id;
+    if (id == null) return 0;
+    const t = (_a = rec.towns)[id] || (_a[id] = { name: view.city.name || "", level: null, state: "", islandId: view.city.islandId ?? null, islandName: view.city.islandName || "", x: view.city.islandX ?? null, y: view.city.islandY ?? null, seen: now });
+    const prev = t.buildings || null;
+    const cur = {};
+    for (const b of view.buildings) if (b.type && Number.isFinite(b.level)) cur[b.type] = { name: b.name || b.type, level: Math.max(cur[b.type]?.level || 0, b.level) };
+    let changed = 0;
+    if (prev) for (const [type, c] of Object.entries(cur)) {
+      const was = prev[type] ? prev[type].level : 0;
+      if (c.level !== was) {
+        push(rec, { t: now, type: "building", city: id, town: t.name, name: c.name, from: prev[type] ? was : null, to: c.level });
+        changed++;
+      }
+    }
+    t.buildings = cur;
+    t.bseen = now;
+    return changed + (prev ? 0 : 1);
+  }
   function describe(e) {
     const num8 = (v) => v == null ? "?" : Number(v).toLocaleString("en-US");
     switch (e.type) {
@@ -5369,6 +5400,8 @@ ${line}
         return e.baseline || e.from == null ? `Donated ${num8(e.to)} to the ${e.kind === "wood" ? "sawmill" : "luxury mine"} (first seen)` : `Donated +${num8(e.to - e.from)} to the ${e.kind === "wood" ? "sawmill" : "luxury mine"} (total ${num8(e.to)})`;
       case "score":
         return e.baseline || e.from == null ? `Points ${num8(e.to)} (first seen)` : `Points ${e.to >= e.from ? "+" : ""}${num8(e.to - e.from)} (now ${num8(e.to)})`;
+      case "building":
+        return e.from == null ? `${e.town}: ${e.name} built (level ${e.to})` : `${e.town}: ${e.name} level ${e.from} to ${e.to}`;
       case "ally":
         return e.from == null ? `Alliance ${e.to}` : `Alliance ${e.from || "none"} to ${e.to || "none"}`;
       case "town-plague":
@@ -5660,6 +5693,7 @@ ${line}
         ${highscoreTable(rec)}
         <h4>Towns</h4>
         ${towns.length ? `<table><colgroup><col style="width:25%"><col style="width:10%"><col style="width:30%"><col style="width:15%"><col style="width:20%"></colgroup><tr><th>Town</th><th class="r">Level</th><th>Island</th><th>Status</th><th>Seen</th></tr>${towns.map((t) => `<tr><td>${esc2(t.name)}</td><td class="r">${fmt2(t.level)}</td><td>${islandLink(t.islandName || "island " + t.islandId, t)}${t.x != null ? ` [${t.x}:${t.y}]` : ""}</td><td>${esc2(t.state || "normal")}</td><td title="${when(t.seen)}">${ago(t.seen)} ago</td></tr>`).join("")}</table>` : "<div>No town seen yet. Visit the island the player lives on.</div>"}
+        ${buildingsBlock(towns)}
         ${days.length ? `<h4>Donated per day</h4><div>${days.map((d) => `${d.day} +${fmt2(d.delta)}`).join(", ")}</div>` : ""}
         <h4>Changes (newest first, age: m minutes, h hours, d days, w weeks)</h4>
         <div style="max-height:260px;overflow:auto;">${log.length ? log.map(logLine).join("") : "Nothing yet."}</div>
@@ -5681,6 +5715,11 @@ ${line}
     if (rt.ratio == null) return `<div style="color:${COLOR.dim};font-size:10.5px">donor rating: not enough data (open his mines)</div>`;
     return zoneBar({ pct: Math.min(100, rt.ratio / 2 * 100), zones: [{ to: 17.5, color: KIND_COLOR2.bad }, { to: 40, color: KIND_COLOR2.warn }, { to: 60, color: KIND_COLOR2.ok }, { to: 100, color: KIND_COLOR2.great }], label: `${rt.label} ${rt.ratio.toFixed(rt.ratio < 1 ? 2 : 1)}x`, right: compact ? "" : `${fmt2(Math.round(rt.actual))} of ${fmt2(Math.round(rt.expected))}` });
   };
+  function buildingsBlock(towns) {
+    const seen = towns.filter((t) => t.buildings && Object.keys(t.buildings).length);
+    if (!seen.length) return "";
+    return `<h4>Inside the towns <span style="font-weight:normal;color:${COLOR.dim}">(buildings, seen when you looked at the town)</span></h4>${seen.map((t) => `<div style="margin:3px 0"><b>${esc2(t.name)}</b> <span style="color:${COLOR.dim}">seen ${ago(t.bseen)} ago</span><div style="font-size:10.5px">${Object.values(t.buildings).sort((a, b) => b.level - a.level || a.name.localeCompare(b.name)).map((b) => `<span style="display:inline-block;margin:1px 8px 1px 0;white-space:nowrap">${esc2(b.name)} <b>${b.level}</b></span>`).join("")}</div></div>`).join("")}`;
+  }
   function spark(rec) {
     const from = Date.now() - 30 * 864e5, hist = seriesOf(rec, "donations").filter((x) => x[0] >= from);
     if (hist.length >= 2) {
@@ -6928,6 +6967,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   }
   var observer3 = null;
   var timer = null;
+  var lastForeign = null;
   var playerTrackerModule = {
     id: "playerTracker",
     name: "Intelligence Center",
@@ -6945,6 +6985,21 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         hsAuto().catch(() => {
         });
       }, 4e4);
+      ctx.bus.on("ikariam:foreignCity.seen", (e) => {
+        try {
+          const v = e.payload;
+          lastForeign = { town: v.city && v.city.name, owner: v.city && v.city.ownerName, buildings: (v.buildings || []).length, at: Date.now() };
+          const rec = v && v.city && db()[key(v.city.ownerName)];
+          if (rec && observeCityView(rec, v)) {
+            lastForeign.stored = true;
+            save();
+            tnt.core.bus.emit("playerTracker:changed", { events: 1 }, "playerTracker");
+          }
+        } catch (err) {
+          tnt.core.debug.warn(`[TNT] playerTracker city view failed: ${err && err.message}`, 1);
+        }
+      });
+      tnt.debug?.probe?.("foreign city view: last seen", () => lastForeign || "none yet (open a foreign town, for example an occupied port)");
       ctx.bus.on("ikariam:island.refreshed", () => {
         try {
           observeNow();

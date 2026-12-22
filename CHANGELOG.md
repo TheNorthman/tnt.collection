@@ -4,6 +4,9 @@
 
 Dev builds 3.3.0-dev.5 to dev.96 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.
 
+### Added: buildings of foreign towns (dev.144)
+- When a foreign town is shown in the city view (an occupied port, a blockade), its buildings and levels are stored for the player and shown on the player page ("Inside the towns"); later level changes are logged. Needs no extra request. The report entry "foreign city view: last seen" shows whether the game sent the data.
+
 ### Changed: building tooltip (dev.143)
 - The "missing in" line (towns without the building) is gone from the building tooltip.
 

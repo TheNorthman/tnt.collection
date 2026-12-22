@@ -100,6 +100,25 @@ export function donationList(rec) { return Object.values(rec.donations).sort((a,
 export function totalDonated(rec) { return Object.values(rec.donations).reduce((a, d) => a + (d.amount || 0), 0); }
 export function townList(rec) { return Object.entries(rec.towns).map(([id, t]) => ({ id: Number(id), ...t })).sort((a, b) => (b.level || 0) - (a.level || 0)); }
 
+// The inside of a foreign town as the city view shows it (an occupied port, a blockade, a town of an ally...): building names and levels.
+// view: { city: { id, name, ownerName, ... }, buildings: [{ type, name, level, underConstruction }] }; only the player's own record is changed.
+export function observeCityView(rec, view, now = Date.now()) {
+    if (!rec || !view || !view.city || !Array.isArray(view.buildings) || !view.buildings.length || !same(view.city.ownerName, rec.name)) return 0;
+    const id = view.city.id;
+    if (id == null) return 0;
+    const t = (rec.towns[id] ||= { name: view.city.name || '', level: null, state: '', islandId: view.city.islandId ?? null, islandName: view.city.islandName || '', x: view.city.islandX ?? null, y: view.city.islandY ?? null, seen: now });
+    const prev = t.buildings || null;
+    const cur = {};
+    for (const b of view.buildings) if (b.type && Number.isFinite(b.level)) cur[b.type] = { name: b.name || b.type, level: Math.max(cur[b.type]?.level || 0, b.level) };   // two of a kind (warehouses): the highest level
+    let changed = 0;
+    if (prev) for (const [type, c] of Object.entries(cur)) {
+        const was = prev[type] ? prev[type].level : 0;
+        if (c.level !== was) { push(rec, { t: now, type: 'building', city: id, town: t.name, name: c.name, from: prev[type] ? was : null, to: c.level }); changed++; }
+    }
+    t.buildings = cur; t.bseen = now;
+    return changed + (prev ? 0 : 1);
+}
+
 // one readable line for a log event
 export function describe(e) {
     const num = (v) => (v == null ? '?' : Number(v).toLocaleString('en-US'));
@@ -110,6 +129,7 @@ export function describe(e) {
         case 'town-state': return `${e.town}: status ${e.from || 'normal'} to ${e.to || 'normal'}`;
         case 'donation': return e.baseline || e.from == null ? `Donated ${num(e.to)} to the ${e.kind === 'wood' ? 'sawmill' : 'luxury mine'} (first seen)` : `Donated +${num(e.to - e.from)} to the ${e.kind === 'wood' ? 'sawmill' : 'luxury mine'} (total ${num(e.to)})`;
         case 'score': return e.baseline || e.from == null ? `Points ${num(e.to)} (first seen)` : `Points ${e.to >= e.from ? '+' : ''}${num(e.to - e.from)} (now ${num(e.to)})`;
+        case 'building': return e.from == null ? `${e.town}: ${e.name} built (level ${e.to})` : `${e.town}: ${e.name} level ${e.from} to ${e.to}`;
         case 'ally': return e.from == null ? `Alliance ${e.to}` : `Alliance ${e.from || 'none'} to ${e.to || 'none'}`;
         case 'town-plague': return `${e.town}: plague ${e.to ? 'broke out' : 'is over'}`;
         default: return e.type;
