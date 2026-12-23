@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.89
+// @version      3.4.0-dev.90
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6199,6 +6199,19 @@ ${line}
     }
     return done;
   }
+  function sameIdPairs(players) {
+    const out = [];
+    for (const [field, kind] of [["ownerId", "owner"], ["avatarId", "avatar"]]) {
+      const groups = /* @__PURE__ */ new Map();
+      for (const r of Object.values(players)) if (r[field] != null && r[field] !== "") {
+        const g = groups.get(String(r[field])) || [];
+        g.push(r);
+        groups.set(String(r[field]), g);
+      }
+      for (const [id, g] of groups) if (g.length > 1) out.push([id, g.sort((a, b) => (b.since || 0) - (a.since || 0))[0].name, kind]);
+    }
+    return out;
+  }
 
   // src/modules/playerTracker/playerTracker.js
   var esc3 = (t) => String(t ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
@@ -6229,6 +6242,19 @@ ${line}
   function isTracked(name) {
     return !!db()[key(name)];
   }
+  function mergeSameIds() {
+    try {
+      const dn = reconcileRenames(db(), sameIdPairs(db()), key);
+      if (dn.length) {
+        dn.forEach((d) => {
+          if (nav.v === "player" && key(nav.name) === key(d.from)) nav.name = d.to;
+        });
+        save();
+        tnt.core.bus.emit("playerTracker:changed", { events: dn.length }, "playerTracker");
+      }
+    } catch (e) {
+    }
+  }
   function observeNow() {
     var _a;
     ensureIkaLists();
@@ -6236,6 +6262,7 @@ ${line}
       hsAuto().catch(() => {
       });
     }, 2e4);
+    mergeSameIds();
     const island = tnt.ikariam.get.island.current();
     if (!island) return;
     try {
@@ -8226,6 +8253,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         }
       });
       tnt.debug?.probe?.("foreign city view: last seen", () => lastForeign || "none yet (open a foreign town, for example an occupied port)");
+      setTimeout(mergeSameIds, 2500);
       ctx.bus.on("ikariam:island.refreshed", () => {
         try {
           observeNow();

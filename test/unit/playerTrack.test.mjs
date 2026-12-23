@@ -126,3 +126,13 @@ test('a rename without a record under the new name just renames', async () => {
     reconcileRenames(players, [[5, 'New', 'owner']], k);
     assert.deepEqual(Object.keys(players), ['new']); assert.equal(players.new.name, 'New');
 });
+test('records that already share an id are merged without an island on screen', async () => {
+    const { reconcileRenames, sameIdPairs, newRecord } = await import('../../src/shared/playerTrack.js');
+    const k = (n) => String(n).trim().toLowerCase();
+    const players = { nordicruler: newRecord('NordicRuler', 1000, 77), thenorthman: newRecord('TheNorthman', 5000, 77), other: newRecord('Other', 2000, 9) };
+    const pairs = sameIdPairs(players);
+    assert.deepEqual(pairs, [['77', 'TheNorthman', 'owner']]);
+    reconcileRenames(players, pairs, k);
+    assert.deepEqual(Object.keys(players).sort(), ['other', 'thenorthman']);
+    assert.deepEqual(sameIdPairs(players), []);
+});

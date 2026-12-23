@@ -12,7 +12,7 @@ import { mergeSpies } from '../../ikariam/spyView.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { TNT_BUILDING_INFO } from '../../shared/buildingInfo.js';
-import { newRecord, observeCityView, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, describe, islandPlayers, observeScores, SCORE_FIELDS, observeHighscore, reconcileRenames } from '../../shared/playerTrack.js';
+import { newRecord, observeCityView, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, describe, islandPlayers, observeScores, SCORE_FIELDS, observeHighscore, reconcileRenames, sameIdPairs } from '../../shared/playerTrack.js';
 // playerTracker: follow other players and see how they change over time (a leech who barely donates, a rival growing).
 //  - pick: a star next to the player's name in the mine dialog's "Other players on this island" table
 //  - record: passive. Every time an island view or mine dialog comes through (no extra game requests) the tracked player's towns on that
@@ -32,9 +32,14 @@ const when = (t) => new Date(t).toISOString().slice(0, 16).replace('T', ' ');
 
 export function isTracked(name) { return !!db()[key(name)]; }
 
+// records that already share a player id (a rename seen before): merged without waiting for an island on screen
+function mergeSameIds() {
+    try { const dn = reconcileRenames(db(), sameIdPairs(db()), key); if (dn.length) { dn.forEach(d => { if (nav.v === 'player' && key(nav.name) === key(d.from)) nav.name = d.to; }); save(); tnt.core.bus.emit('playerTracker:changed', { events: dn.length }, 'playerTracker'); } } catch (e) { /* ignore */ }
+}
 function observeNow() {
     ensureIkaLists();
     setTimeout(() => { hsAuto().catch(() => { /* ignore */ }); }, 20000);
+    mergeSameIds();
     const island = tnt.ikariam.get.island.current();
     if (!island) return;
     // a player who renamed himself keeps his record: the game's player id (island town owner, mine table profile link) finds him again
@@ -1435,6 +1440,7 @@ export const playerTrackerModule = {
             } catch (err) { tnt.core.debug.warn(`[TNT] playerTracker city view failed: ${err && err.message}`, 1); }
         });
         tnt.debug?.probe?.('foreign city view: last seen', () => lastForeign || 'none yet (open a foreign town, for example an occupied port)');
+        setTimeout(mergeSameIds, 2500);
         ctx.bus.on('ikariam:island.refreshed', () => { try { observeNow(); } catch (e) { tnt.core.debug.warn(`[TNT] playerTracker failed: ${e && e.message}`, 1); } });
         ctx.bus.on('ikariam:player.details.seen', (e) => {
             try { const rec = db()[key(e.payload.ownerName)]; if (rec && observeScores(rec, e.payload)) { save(); tnt.core.bus.emit('playerTracker:changed', { events: 1 }, 'playerTracker'); } }

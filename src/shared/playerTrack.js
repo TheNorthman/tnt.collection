@@ -234,3 +234,15 @@ export function reconcileRenames(players, pairs, keyOf, now = Date.now()) {
     }
     return done;
 }
+
+// Records that already share a player id (a rename that was seen before the merge existed): the name of the newest record is the current one.
+// Returns the pairs for reconcileRenames, [] when every id has one record.
+export function sameIdPairs(players) {
+    const out = [];
+    for (const [field, kind] of [['ownerId', 'owner'], ['avatarId', 'avatar']]) {
+        const groups = new Map();
+        for (const r of Object.values(players)) if (r[field] != null && r[field] !== '') { const g = groups.get(String(r[field])) || []; g.push(r); groups.set(String(r[field]), g); }
+        for (const [id, g] of groups) if (g.length > 1) out.push([id, g.sort((a, b) => (b.since || 0) - (a.since || 0))[0].name, kind]);
+    }
+    return out;
+}

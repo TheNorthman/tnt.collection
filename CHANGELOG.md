@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: records that share a player id are merged at once (3.4.0-dev.90)
+- The merge of dev.89 only ran with an island on screen. Records that already share an id (NordicRuler and TheNorthman, both followed before dev.89) are now also merged 2.5 s after the game loads and on every island view; the newest record's name is the current one.
+
 ### Fixed: a renamed player stays one player (3.4.0-dev.89)
 - Player records were found by name, so a player who renames himself became a second record. Now the game's player id (island town `ownerId`, the profile link `avatarId` in the mine table) finds him again: when the same id shows up under another name, the records are merged into the oldest one (towns, donations, log, scores, highscore history, flags), it gets the new name, the old name goes into `aliases` and a "Changed name from X to Y" line into the log. Happens by itself the next time an island with his towns or mine table is on screen.
 
