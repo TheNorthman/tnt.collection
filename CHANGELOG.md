@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: one shared Town frame for the town name and Town Hall tooltips (3.4.0-dev.53)
+- Both tooltips now call one builder (`tnt.tooltip.townFrameBody`), so they always show the same Town frame: population, free citizens, net gold, scientists and their cost, priests, action points, garrison limit, then housing and wine bars and the mood / growth line. The town name tooltip adds the building-under-way bar on top. The worker split bar of the Town Hall tooltip is gone (the rows show the same figures).
+
 ### Changed: one Town frame in the town and Town Hall tooltips (3.4.0-dev.52)
 - The building bar (town name tooltip), the housing bar, the worker split, the wine runway bar and the mood and growth line now sit inside the Town frame instead of loose around it. Same change in the Town Hall cell tooltip.
 

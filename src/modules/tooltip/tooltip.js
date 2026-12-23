@@ -612,31 +612,8 @@ tnt.tooltip = {
                 cellBlocks = [...upFrames, ...cellBlocks];
                 // Town Hall cell: what the Town Hall view told us about this town (needs that view opened once).
                 const th = key === 'townHall' ? (city.townHall || (Number.isFinite(city.tavern?.growth) ? {} : null)) : null;
-                if (th) {
-                    const sg = (v) => `${v < 0 ? '-' : '+'}${fmt(Math.abs(Math.round(v)))}`;
-                    const ok = (v) => Number.isFinite(v);
-                    const split = [['wood workers', th.woodWorkers, '#7cc47c'], ['mine workers', th.specialWorkers, '#f2c744'], ['scientists', th.scientists, '#8fb8e0'], ['priests', th.priests, '#c9a0dc'], ['free citizens', th.citizens, '#d9d0b8']].filter(x => ok(x[1]) && x[1] > 0);
-                    const tot = split.reduce((a, x) => a + x[1], 0);
-                    if (ok(th.housing) && th.housing > 0) thBars.push(housingBar(th.occupied ?? 0, th.housing, icon('population', 'inhabitants')));
-                    if (split.length >= 3 && tot) thBars.push(iconBar('', segBar({ segs: split.map(x => ({ n: x[1], color: x[2], title: `${x[0]}: ${fmt(x[1])}` })), label: split.map(x => `${x[0]} ${fmt(x[1])}`).join(' · '), right: fmt(tot) })));
-                    const row = (l, v, ico) => `<tr>${ico === undefined ? '' : ico}<td${ico === undefined ? ' colspan="2"' : ''} style="padding:0 10px 0 0;color:#6b5d3c;white-space:nowrap;">${l}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
-                    const col = (c, t) => `<span style="color:${c};">${t}</span>`;
-                    const rows = [
-                        ok(th.netGold) ? row(icon('gold', 'net gold') + ' Net gold', col(th.netGold < 0 ? TIP_COLORS.red : '#2a7a2a', sg(th.netGold) + ' /h')) : '',
-                        ok(th.scientists) ? row('Scientists', fmt(th.scientists) + (ok(th.research) ? ' · ' + icon('research', 'research points per hour') + ' ' + col('#2a7a2a', sg(th.research) + ' /h') : ''), ok(th.researchCost) ? `<td rowspan="2" style="padding:0 4px 0 0;vertical-align:middle;">${icon('scientist', 'scientists')}</td>` : `<td style="padding:0 4px 0 0;">${icon('scientist', 'scientists')}</td>`) : '',
-                        ok(th.researchCost) ? row('Cost of scientists', col(TIP_COLORS.red, sg(th.researchCost) + ' /h'), ok(th.scientists) ? '' : `<td style="padding:0 4px 0 0;">${icon('scientist', 'scientists')}</td>`) : '',
-                        ok(th.actionPoints) ? row(icon('actionPoints', 'action points') + ' Action points', `${th.actionPoints}${ok(th.actionPointsMax) ? ' / ' + th.actionPointsMax : ''}`) : '',
-                        ok(th.garrisonLand) ? row('Garrison limit', `${icon('garrisonLand', 'land garrison limit')} ${fmt(th.garrisonLand)}${ok(th.garrisonSea) ? ' · ' + icon('garrisonSea', 'sea garrison limit') + ' ' + fmt(th.garrisonSea) : ''}`) : ''
-                    ].filter(Boolean).join('');
-                    const gv = ok(city.tavern?.growth) ? city.tavern.growth : th.growth;
-                    const face = moodFace(th.mood);
-                    const right = [ok(gv) ? col(gv < 0 ? TIP_COLORS.red : '#000', `growth ${gv > 0 ? '+' : ''}${gv} /h`) : '', ok(th.corruption) ? col(th.corruption > 0 ? TIP_COLORS.red : '#000', `corruption ${th.corruption}%`) : ''].filter(Boolean);
-                    if (face || ok(th.satisfaction) || right.length) thFoot = `<div style="overflow:hidden;color:#000;">${right.length ? `<div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${right.join('<br>')}</div>` : ''}<div style="font-size:17px;font-weight:bold;line-height:26px;">${face ? faceImg(face).replace('<img ', '<img style="height:24px;vertical-align:middle;" ') + ' ' : ''}${ok(th.satisfaction) ? fmt(th.satisfaction) : ''}<span style="font-size:11px;font-weight:normal;"> ${th.mood || ''}</span></div></div>`;
-                    // housing bar, worker split, mood and growth belong to the Town frame (one frame, not loose bars around it)
-                    const townBody = (rows ? `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>` : '') + thBars.join('') + thFoot;
-                    if (townBody) thTop.push([frame('Town', townBody)]);
-                    thBars = []; thFoot = '';
-                }
+                // the Town frame is the same one the town name tooltip shows
+                if (key === 'townHall' && th) { const tb = tnt.tooltip.townFrameBody(cityId); if (tb) thTop.push([frame('Town', tb)]); }
                 const upgr = levels.find(b => b.underConstruction);
                 status = upgr ? null : levels.some(b => b.upgradable) ? { text: 'upgradable', kind: 'good' } : null;
             }
