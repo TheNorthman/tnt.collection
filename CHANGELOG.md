@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Palace column shows the Town frame (3.4.0-dev.81)
+- The Palace / Governor's Residence cell tooltip now has the same Town frame as the Town Hall cell and the city listing (shared `townFrameBody`), under the Transport and cost frames.
+
 ### Fixed: Wait in "Next level" counts the loading time (3.4.0-dev.80)
 - A transport that is still loading arrives at the end of loading plus the journey of its route, the same total the Transport frame shows. Before, only the end of loading was used (15 min instead of 31 min). If the journey time of that route is not learned yet the wait shows "≥".
 

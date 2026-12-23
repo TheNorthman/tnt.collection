@@ -624,7 +624,7 @@ tnt.tooltip = {
                 // Town Hall cell: what the Town Hall view told us about this town (needs that view opened once).
                 const th = key === 'townHall' ? (city.townHall || (Number.isFinite(city.tavern?.growth) ? {} : null)) : null;
                 // the Town frame is the same one the town name tooltip shows
-                if (key === 'townHall' && th) { const tb = tnt.tooltip.townFrameBody(cityId); if (tb) thTop.push([frame('Town', tb)]); }
+                if ((key === 'townHall' && th) || key === 'palaceOrColony') { const tb = tnt.tooltip.townFrameBody(cityId); if (tb) thTop.push([frame('Town', tb)]); }
                 const upgr = levels.find(b => b.underConstruction);
                 status = upgr ? null : levels.some(b => b.upgradable) ? { text: 'upgradable', kind: 'good' } : null;
             }

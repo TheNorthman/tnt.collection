@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.80
+// @version      3.4.0-dev.81
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12356,7 +12356,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           });
           cellBlocks = [...upFrames, ...cellBlocks];
           const th = key2 === "townHall" ? city.townHall || (Number.isFinite(city.tavern?.growth) ? {} : null) : null;
-          if (key2 === "townHall" && th) {
+          if (key2 === "townHall" && th || key2 === "palaceOrColony") {
             const tb = tnt.tooltip.townFrameBody(cityId);
             if (tb) thTop.push([frame("Town", tb)]);
           }
