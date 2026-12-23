@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.49
+// @version      3.4.0-dev.50
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -11966,15 +11966,15 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           const upFrames = levels.filter((b) => b.underConstruction).map((b) => {
             var _a;
             const to = lvlOf(b) + 1, now = Date.now();
-            const end = Number.isFinite(b.completedAt) && b.completedAt > 0 ? b.completedAt > 1e12 ? b.completedAt : b.completedAt * 1e3 : 0;
+            const end = Number.isFinite(b.completedAt) && b.completedAt > 0 ? b.completedAt > 1e12 ? b.completedAt : b.completedAt * 1e3 : city.constructionEnd > 0 ? city.constructionEnd : 0;
             const sk = `${cityId}:${b.position}:${to}`, seen = (_a = tnt.data.storage).upgradeSeen || (_a.upgradeSeen = {});
             if (end && !seen[sk]) {
               seen[sk] = { first: now, end };
               for (const k of Object.keys(seen)) if (seen[k].end < now - 864e5) delete seen[k];
             }
-            const first = seen[sk]?.first || now, total = end > first ? end - first : 0, left = end > now ? (end - now) / 1e3 : 0;
+            const first = city.constructionStart > 0 && city.constructionStart < end ? city.constructionStart : seen[sk]?.first || now, total = end > first ? end - first : 0, left = end > now ? (end - now) / 1e3 : 0;
             const label = `To level ${to}`;
-            const body = end ? segBar({ segs: [{ n: Math.max(0, total - (end - now)) || 1e-3, color: "#b98a4e", title: "done (counted from when TNT first saw the construction)" }, { n: Math.max(0, end - now), color: "rgba(0,0,0,0)", title: "left" }], label, right: left > 0 ? `${formatDuration(left)} left` : "done" }) + `<div style="font-size:10.5px;color:#6b5d3c;">ready ${new Date(end).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}</div>` : segBar({ segs: [{ n: 1, color: "#b98a4e", title: "under construction" }], label, right: "time unknown" });
+            const body = end ? segBar({ segs: [{ n: Math.max(0, total - (end - now)) || 1e-3, color: "#b98a4e", title: "done" }, { n: Math.max(0, end - now), color: "rgba(0,0,0,0)", title: "left" }], label, right: left > 0 ? `${formatDuration(left)} left` : "done" }) + `<div style="font-size:10.5px;color:#6b5d3c;">ready ${new Date(end).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}</div>` : segBar({ segs: [{ n: 1, color: "#b98a4e", title: "under construction" }], label, right: "time unknown" });
             return { html: frame(levels.length > 1 ? `Upgrading #${b.position}` : "Upgrading", body) };
           });
           cellBlocks = [...upFrames, ...cellBlocks];

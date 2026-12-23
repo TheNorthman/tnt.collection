@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: Upgrading frame uses the city's own start and end time (3.4.0-dev.50)
+- The game gives start and end of the construction per city (`startUpgradeTime`/`endUpgradeTime`, already stored as `constructionStart`/`constructionEnd`). The Upgrading frame now uses them, so the bar is exact and the Town Hall no longer shows "time unknown". The first-seen fallback stays for cities where they are missing.
+
 ### Changed: "Upgrading" frame with a progress bar in building tooltips (3.4.0-dev.49)
 - The "upgrading to N" tag is gone. A building under construction gets its own Upgrading frame (above Next level): brown progress bar, target level, time left and the clock time it is ready. The game only gives the end time, so the start is when TNT first saw the construction (stored in `upgradeSeen`); a construction first seen halfway shows the bar from that moment.
 
