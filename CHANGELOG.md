@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Transport time is always loading + journey (3.4.0-dev.40)
+- The time on the transport bar is the whole way to arrival (loading left + journey) all the time, not "after loading ~5m". Only when the route's journey time has not been learned yet does it still say "after loading".
+
 ### Changed: Transport bar = whole journey again (3.4.0-dev.39)
 - Final reading of Ronny's request: the bar is the whole transport (loading + journey), loading red, journey green, a black line where the transport is now. Same as dev.36; the "only what is left" variants (dev.37, dev.38) are gone. The loading time is the largest "after loading" time seen for the transport, the journey time the learned route time.
 

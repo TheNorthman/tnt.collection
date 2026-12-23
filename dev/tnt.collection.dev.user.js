@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.39
+// @version      3.4.0-dev.40
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12217,8 +12217,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const TRACK_W = 110, GRAD = "linear-gradient(90deg,#f2a23c,#7cc47c)";
     const loadSeen = (_a = tnt.data.storage).fleetLoad || (_a.fleetLoad = {});
     const eta = (f, t) => {
-      const text2 = bold(`${f.loading ? "after loading " : ""}~${formatDuration((f.arriveAt - t) / 1e3)}`, TIP_COLORS.blue);
       const jr = routes && routes[routeKey(f)];
+      const text2 = bold(f.loading ? jr ? `~${formatDuration((f.arriveAt - t) / 1e3 + jr)}` : `after loading ~${formatDuration((f.arriveAt - t) / 1e3)}` : `~${formatDuration((f.arriveAt - t) / 1e3)}`, TIP_COLORS.blue);
       const loadSec = f.loading ? Math.max(0, (f.arriveAt - t) / 1e3) : 0;
       if (f.eventId && f.loading) loadSeen[f.eventId] = Math.max(loadSeen[f.eventId] || 0, Math.round(loadSec));
       const lt = f.eventId && loadSeen[f.eventId] || 0;

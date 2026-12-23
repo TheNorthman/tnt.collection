@@ -137,8 +137,9 @@ function incomingBlock(cityId, key = null) {
     // half way through loading starts the bar from there), the journey time from the route (storage.fleetRoutes, learned once).
     const loadSeen = (tnt.data.storage.fleetLoad ||= {});
     const eta = (f, t) => {
-        const text = bold(`${f.loading ? 'after loading ' : ''}~${formatDuration((f.arriveAt - t) / 1000)}`, TIP_COLORS.blue);
         const jr = routes && routes[routeKey(f)];
+        // the time is always the whole way to arrival (loading + journey); only when the journey time of the route is not known yet it is "after loading"
+        const text = bold(f.loading ? (jr ? `~${formatDuration((f.arriveAt - t) / 1000 + jr)}` : `after loading ~${formatDuration((f.arriveAt - t) / 1000)}`) : `~${formatDuration((f.arriveAt - t) / 1000)}`, TIP_COLORS.blue);
         const loadSec = f.loading ? Math.max(0, (f.arriveAt - t) / 1000) : 0;
         if (f.eventId && f.loading) loadSeen[f.eventId] = Math.max(loadSeen[f.eventId] || 0, Math.round(loadSec));
         const lt = (f.eventId && loadSeen[f.eventId]) || 0;
