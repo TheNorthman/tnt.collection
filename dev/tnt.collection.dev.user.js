@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.40
+// @version      3.4.0-dev.41
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6627,7 +6627,7 @@ ${line}
       return `<h4>${mineLink(d)} ${esc2(mineName(d))} level ${fmt2(d.level)} <span style="font-weight:normal;color:${COLOR.dim}">${total == null ? "" : `all donated ${fmt2(total)}, ${fmt2(d.totalWorkers)} workers`} &middot; seen ${ago(d.seen)} ago</span></h4>
         <table><colgroup><col style="width:28%"><col style="width:10%"><col style="width:14%"><col style="width:24%"><col style="width:24%"></colgroup>
         <tr><th>Player</th><th class="r">Workers</th><th class="r">Donated</th><th>Share of donations</th><th>Donor rating (fair share asks ${"workers share"})</th></tr>
-        ${total == null ? "" : row("me", d.own || 0, null, "", "ok", '<b style="color:' + COLOR.up + '">Me</b>')}
+        ${total == null ? "" : row("me", d.own || 0, (m.donors.find((x) => recs.find((r) => r.name === x.name)?.me) || {}).workers ?? null, "", "ok", '<b style="color:' + COLOR.up + '">Me</b>')}
         ${m.donors.map((x) => {
         const rt = x.ratio == null ? { ratio: null } : { ratio: x.ratio, ...ratingLabel(x.ratio, x.amount), actual: x.amount, expected: x.expected };
         const rec = recs.find((r) => r.name === x.name);
