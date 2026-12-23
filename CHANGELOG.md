@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: round arrows instead of round buttons (3.4.0-dev.72)
+- The battle view has a left and a right arrow around "Round 2 / 2" to step through the rounds (grey at the first and last round).
+
 ### Fixed: round buttons also for rounds that only have a stored grid (3.4.0-dev.70 and dev.71)
 - The round buttons were built from the outcome table, which only existed for the last round. They now also list every round with a stored grid.
 - "Numbers as tables" starts open.

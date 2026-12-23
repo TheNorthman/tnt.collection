@@ -916,8 +916,10 @@ function battleField(b, key) {
     // rounds with outcome rows, and rounds we only have the stored grid of
     const rounds = [...new Set([...(b.outcome || []).map(o => o.round), ...Object.entries(b.detail || {}).filter(([, d]) => d && d.grid).map(([r]) => Number(r))])].sort((x, y) => x - y);
     const cur = rounds.includes(battleRound[key]) ? battleRound[key] : rounds[rounds.length - 1];
-    const tabs = rounds.length > 1 ? `<div style="margin:6px 0 2px">${rounds.map(r => `<a class="tntPtGo" data-bt-round="${r}" style="display:inline-block;margin-right:4px;padding:1px 10px;border:1px solid #b9a56a;border-radius:3px;cursor:pointer;background:${r === cur ? '#F0E3B8' : '#fffdf5'};font-weight:${r === cur ? 'bold' : 'normal'};color:#542C0F">Round ${r}</a>`).join('')}</div>` : '';
-    return tabs + rounds.filter(rd => rd === cur).map(rd => {
+    const ix = rounds.indexOf(cur);
+    const arrow = (r, ch) => (r === undefined ? `<span style="display:inline-block;width:22px;color:#c9bb8a">${ch}</span>` : `<a class="tntPtGo" data-bt-round="${r}" title="Round ${r}" style="display:inline-block;width:22px;text-align:center;cursor:pointer;color:#542C0F;font-weight:bold">${ch}</a>`);
+    const head = (rd) => `<h4>${rounds.length > 1 ? arrow(rounds[ix - 1], '\u25C0') : ''} Round ${rd}${b.rounds ? ` / ${b.rounds}` : ''} ${rounds.length > 1 ? arrow(rounds[ix + 1], '\u25B6') : ''}</h4>`;
+    return rounds.filter(rd => rd === cur).map(rd => {
         const rows = b.outcome.filter(o => o.round === rd);
         const sideRow = (o) => {
             const tiles = (o.cells || []).map(c => {
@@ -931,8 +933,8 @@ function battleField(b, key) {
         // the game's own grid of this round, when it was stored: drawn by the game's CSS (wrapper ids make its selectors match)
         const dr = b.detail && b.detail[rd];
         const gr = dr && dr.grid ? unpackGrid(dr.grid, bstore().layouts || {}) : null;
-        if (gr) return `<h4>Round ${rd}${b.rounds ? ` / ${b.rounds}` : ''}</h4><div id="militaryAdvisorDetailedReportView" class="tntGameGrid" style="display:inline-block">${gridHtml(gr)}</div>`;
-        return `<h4>Round ${rd}${b.rounds ? ` / ${b.rounds}` : ''}</h4><div style="border:1px solid #6a8fa5;border-radius:4px;overflow:hidden;background:${bg}">`
+        if (gr) return `${head(rd)}<div id="militaryAdvisorDetailedReportView" class="tntGameGrid" style="display:inline-block">${gridHtml(gr)}</div>`;
+        return `${head(rd)}<div style="border:1px solid #6a8fa5;border-radius:4px;overflow:hidden;background:${bg}">`
             + `<div style="padding:1px 8px;font-size:11px;font-weight:bold;color:#fff;background:rgba(0,0,0,.28)">Attacker ${esc(((b.attacker || {}).name) || '')}</div>${group('attacker')}`
             + `<div style="height:2px;background:rgba(255,255,255,.6)"></div>`
             + `${group('defender')}<div style="padding:1px 8px;font-size:11px;font-weight:bold;color:#fff;background:rgba(0,0,0,.28)">Defender ${esc(((b.defender || {}).name) || '')}</div></div>`;
