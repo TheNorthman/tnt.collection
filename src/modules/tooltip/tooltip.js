@@ -416,23 +416,23 @@ tnt.tooltip = {
                 const have = Number.isFinite(city[i.resource]) ? city[i.resource] : null;
                 const need = i.value;
                 const miss = need !== null && have !== null ? Math.max(0, need - have) : 0;
-                let missCell = `<span style="color:#2a7a2a;">ok</span>`, waitCell = '';
-                if (need === null || have === null) missCell = `<span style="color:${mute};">?</span>`;
-                else if (miss > 0) {
+                let waitCell = '', haveCell;
+                // One bar for Have and Missing, scaled to the cost: green = have, brown = on its way, red = still missing
+                const bar = (gp, bp, left, right, title) => `<span title="${title}" style="position:relative;display:inline-block;width:130px;height:16px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:#ea6b62;overflow:hidden;vertical-align:middle;"><span style="position:absolute;left:0;top:0;bottom:0;width:${gp}%;background:#7cc47c;"></span><span style="position:absolute;left:${gp}%;top:0;bottom:0;width:${bp}%;background:#b98a4e;"></span><span style="position:absolute;left:4px;top:0;line-height:15px;font-weight:bold;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;">${left}</span><span style="position:absolute;right:4px;top:0;line-height:15px;font-weight:bold;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;">${right}</span></span>`;
+                if (need === null || have === null) haveCell = `<span style="color:${mute};">${have === null ? '?' : fmt(have)}</span>`;
+                else if (miss <= 0) haveCell = bar(100, 0, fmt(have), 'ok', 'Have enough');
+                else {
                     const ps = productionPerSecond(city, i.resource);
-                    // goods already on their way (all fleets to this town, summed): green part of the bar = how much of the missing amount they cover
                     const coming = cargoTotals(incomingTo(tnt.data.storage.movements, cityId, Date.now(), i.resource))[i.resource] || 0;
-                    // Missing is always red; goods already on their way are a thin green strip along the bottom of the bar (never a green Missing bar)
-                    missCell = coming > 0
-                        ? `<span title="${fmt(coming)} on its way of ${fmt(miss)} missing" style="position:relative;display:inline-block;width:96px;height:16px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:#ea6b62;overflow:hidden;vertical-align:middle;"><span style="position:absolute;left:0;bottom:0;height:3px;width:${Math.min(100, Math.round(coming / miss * 100))}%;background:#2a7a2a;"></span><span style="position:absolute;left:0;right:4px;top:0;line-height:15px;text-align:right;font-weight:bold;color:#8a1010;">-${fmt(miss)}</span></span>`
-                        : `<span style="color:${red};font-weight:bold;">-${fmt(miss)}</span>`;
+                    const gp = Math.round(have / need * 100), bp = Math.min(100 - gp, Math.round(Math.min(coming, miss) / need * 100));
+                    haveCell = bar(gp, bp, fmt(have), `-${fmt(miss)}`, `Green: have ${fmt(have)}. Brown: ${fmt(coming)} on its way. Red: ${fmt(miss)} missing`);
                     if (ps > 0) { const w = miss / ps; maxWait = Math.max(maxWait, w); waitCell = formatDuration(w); }
                     else if (coming < miss) needsMove = true;
                     missingKnown.push(i.resource);
                 }
-                return `<tr><td style="padding:0;width:20px;">${tnt.dataCollector.getIcon(icons[i.resource])}</td>${td(need === null ? '?' : fmt(need), 'font-weight:bold;')}${td(have === null ? '' : fmt(have), 'color:#2a7a2a;font-weight:bold;')}${td(missCell)}${td(waitCell, `color:${mute};`)}</tr>`;
+                return `<tr><td style="padding:0;width:20px;">${tnt.dataCollector.getIcon(icons[i.resource])}</td>${td(need === null ? '?' : fmt(need), 'font-weight:bold;')}${td(haveCell)}${td(waitCell, `color:${mute};`)}</tr>`;
             }).join('');
-            const head = `<tr><td></td>${th2('Cost')}${th2('Have')}${th2('Missing')}${th2('Wait')}</tr>`;
+            const head = `<tr><td></td>${th2('Cost')}${th2('Have / missing')}${th2('Wait')}</tr>`;
             const sum = !missingKnown.length ? `<span style="color:#2a7a2a;font-weight:bold;">Affordable now</span>`
                 : needsMove ? `<span style="color:${red};font-weight:bold;">Needs goods from other towns</span>`
                 : `<span style="color:#b06a00;font-weight:bold;">Affordable in ~${formatDuration(maxWait)}</span>`;

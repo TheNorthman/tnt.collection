@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Next level cost table has one Have / missing bar (3.4.0-dev.6)
+- Have and Missing are one bar scaled to the cost: green = have, brown = on its way (all fleets to the town), red = still missing. Text: have on the left, -missing (or ok) on the right. Replaces the dev.5 colouring. This is the colour rule for TNT in general: Have = green, underway = brown, missing = red.
+
 ### Fixed: Next level cost table showed the Missing bar green (3.4.0-dev.5)
 - Missing is always red now (bar and text); goods already on their way show as a thin green strip at the bottom of the bar and in its hover text. The Have column is green. Ronny's colour rule: Missing = red, Have = green.
 
