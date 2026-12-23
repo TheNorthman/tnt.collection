@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: Specialty frame of the Warehouse (3.4.0-dev.15)
+- Lowest frame in the Warehouse tooltip, one line of icons: safe amount (100 + 480 per warehouse level, proven), storage capacity (wood's, as stored from the header) and a red "lootable" row with the amount above the safe amount for each resource that has some. "?" = warehouses of the town not seen yet. Second specialty frame (Tavern was first).
+
 ### Changed: Tavern frame is one line (3.4.0-dev.14)
 - Was too much: now a single line of four icon + value pairs (wine used, wine lasts, growth, satisfaction). The Tavern and wine parts of the satisfaction are in the smiley's hover.
 

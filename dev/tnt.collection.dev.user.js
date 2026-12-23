@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.14
+// @version      3.4.0-dev.15
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -11848,7 +11848,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
             tagKind: status ? status.kind : void 0,
             notes: [levelNote],
             // the specialty frame of the building (worship, facts, workshop, transports) goes LOWEST: the lower, the closer to the pointer and the more important
-            topLines: [...cellBlocks.map((bl) => [bl.html]), ...thTop, ...["temple", "blackMarket", "branchOffice", "embassy"].includes(key2) ? [[tnt.tooltip.factsHtml(cityId, key2)]] : [], ...key2 === "shrineOfOlympus" ? [[tnt.tooltip.shrineHtml(cityId)]] : [], ...key2 === "workshop" ? [[tnt.tooltip.workshopHtml()]] : [], ...key2 === "tavern" ? [[tnt.tooltip.tavernHtml(cityId)]] : [], ...key2 === "townHall" || key2 === "palaceOrColony" ? [[tnt.tooltip.incomingHtml(cityId)]] : []],
+            topLines: [...cellBlocks.map((bl) => [bl.html]), ...thTop, ...["temple", "blackMarket", "branchOffice", "embassy"].includes(key2) ? [[tnt.tooltip.factsHtml(cityId, key2)]] : [], ...key2 === "shrineOfOlympus" ? [[tnt.tooltip.shrineHtml(cityId)]] : [], ...key2 === "workshop" ? [[tnt.tooltip.workshopHtml()]] : [], ...key2 === "tavern" ? [[tnt.tooltip.tavernHtml(cityId)]] : [], ...key2 === "warehouse" ? [[tnt.tooltip.warehouseHtml(cityId)]] : [], ...key2 === "townHall" || key2 === "palaceOrColony" ? [[tnt.tooltip.incomingHtml(cityId)]] : []],
             extraBars: thBars,
             footer: thFoot,
             minWidth: thTop.length || cellBlocks.length ? 300 : 230,
@@ -12236,6 +12236,24 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       }
       if (key2 === "embassy") return frame("Embassy", tbl(Number.isFinite(f.diplomacyPoints) ? row("Diplomacy points", fmt(f.diplomacyPoints)) : ""));
       return none;
+    },
+    // Warehouse: safe amount, capacity and what a pillager could take (stock above the safe amount, per resource; only resources that have some).
+    warehouseHtml(cityId) {
+      const city = tnt.data.storage.city?.[cityId] || {};
+      const safe = warehouseSafe(city);
+      const item = (ico, title, v) => `<span title="${title}" style="white-space:nowrap;margin-right:12px;">${ico} <b style="vertical-align:middle;">${v}</b></span>`;
+      const cap = Number.isFinite(city.capacity?.wood) ? city.capacity.wood : null;
+      const loot = [];
+      if (safe !== null) RESOURCE_KEYS.forEach((k) => {
+        const f = resourceFacts(city, k);
+        const st = f.estimate !== null ? f.estimate : f.stock;
+        if (Number.isFinite(st) && st > safe) loot.push(item(ic(RES_INDEX2[k]), `${RES_NAME2[k]}: ${fmt(Math.floor(st - safe))} can be looted`, `<span style="color:#b3261e;">${fmt(Math.floor(st - safe))}</span>`));
+      });
+      const line = [
+        item(icon("safe", "safe"), "Safe from pillagers, for every resource", safe === null ? "?" : fmt(safe)),
+        item(icon("warehouse", "capacity"), "Storage capacity per resource", cap === null ? "?" : fmt(cap))
+      ].join("") + (loot.length ? `<div style="margin-top:2px;" title="Lootable: stock above the safe amount">${icon("safe", "lootable")}<span style="color:#b3261e;font-weight:bold;"> lootable </span>${loot.join("")}</div>` : "");
+      return frame("Warehouse", `<div style="font-size:12px;">${line}</div>`);
     },
     // Tavern: wine use, how long the stock lasts, growth and the satisfaction parts the Town Hall gives (all read earlier; "?" = not seen yet).
     tavernHtml(cityId) {
