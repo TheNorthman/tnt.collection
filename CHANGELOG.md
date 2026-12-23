@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Cost table column head is a colour legend (3.4.0-dev.10)
+- The "Have / missing" head is now four boxes: green with a check mark (have), brown with the transporter (on its way), orange with a citizen (produced by the town within x hours) and red with ? (still missing). Hover gives the words.
+
 ### Added: Orange part in the Next level cost bar = produced in x hours (3.4.0-dev.9)
 - For a resource the town produces itself (wood, or its trade good) the bar gets an orange part: what the town makes within x hours, of the amount still missing after goods on their way. Red is the rest. x is set in Options > City > Tooltips ("produced in x hours", default 24, setting tooltipProduceHours). The Wait column still shows the full time to produce the missing amount.
 
