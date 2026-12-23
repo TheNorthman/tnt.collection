@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.93
+// @version      3.4.0-dev.94
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13935,11 +13935,14 @@ ${trail.join("\n") || "none"}`);
       document.execCommand("copy");
       el.remove();
     }
+    const this_open = () => !!(tnt.debug && tnt.debug.state.storageOpen);
     function render2() {
       if (!bar3) return;
       const enabled = tnt.debug.state.enabled;
       bar3.style.display = enabled ? "flex" : "none";
-      if (storageBox) storageBox.style.display = enabled ? "block" : "none";
+      if (storageBox) storageBox.style.display = enabled && this_open() ? "block" : "none";
+      const sb = bar3.querySelector(".tnt_debug_stbtn");
+      if (sb) sb.classList.toggle("on", this_open());
       bar3.classList.toggle("tnt_debug_bad", problems.length > 0);
       bar3.querySelector(".tnt_debug_label").textContent = problems.length ? `Copy report (${problems.length} problems)` : "Copy report for Claude";
     }
@@ -14096,10 +14099,10 @@ ${trail.join("\n") || "none"}`);
       };
     })();
     tnt.debug = {
-      state: { enabled: true },
+      state: { enabled: true, storageOpen: false },
       init() {
         if (!document.getElementById("tntDebugBar")) {
-          $("body").append('<div id="tntDebugBar" class="tnt_debug_bar"><span class="tnt_debug_label"></span><button class="tnt_debug_clear" title="Clear the collected problems and events">Clear</button></div>');
+          $("body").append('<div id="tntDebugBar" class="tnt_debug_bar"><button class="tnt_debug_stbtn" title="Show or hide the storage sizes box">Storage</button><span class="tnt_debug_label"></span><button class="tnt_debug_clear" title="Clear the collected problems and events">Clear</button></div>');
         }
         bar3 = document.getElementById("tntDebugBar");
         if (!document.getElementById("tntDebugStorage")) $("body").append('<div id="tntDebugStorage" class="tnt_debug_storage"></div>');
@@ -14116,6 +14119,10 @@ ${trail.join("\n") || "none"}`);
         setInterval(renderStorage, 6e4);
         bar3.addEventListener("click", (e) => {
           e.stopPropagation();
+          if (e.target.closest(".tnt_debug_stbtn")) {
+            tnt.debug.setStorageOpen(!tnt.debug.state.storageOpen);
+            return;
+          }
           if (e.target.closest(".tnt_debug_clear")) {
             problems.length = 0;
             trail.length = 0;
@@ -14133,11 +14140,21 @@ ${trail.join("\n") || "none"}`);
       applySettings() {
         const raw2 = tnt.settings.get("debug", { enable: true });
         this.state.enabled = raw2.enable === void 0 ? true : !!raw2.enable;
+        this.state.storageOpen = !!raw2.storageOpen;
         render2();
+        renderStorage();
       },
       setEnabled(enabled) {
         this.state.enabled = !!enabled;
-        tnt.settings.set("debug", { enable: this.state.enabled });
+        tnt.settings.set("debug", { enable: this.state.enabled, storageOpen: !!this.state.storageOpen });
+        render2();
+      },
+      // the Storage button in the report bar: show or hide the storage sizes box (remembered)
+      setStorageOpen(open) {
+        this.state.storageOpen = !!open;
+        tnt.settings.set("debug", { enable: this.state.enabled, storageOpen: this.state.storageOpen });
+        if (open) renderStorage();
+        else if (treeEl) treeEl.style.display = "none";
         render2();
       },
       report(topic, data) {
@@ -15343,4 +15360,6 @@ body[data-tnt] .tnt_debug_tree .tnt_tr_leaf { padding: 1px 0 1px 14px; }
 body[data-tnt] .tnt_debug_tree .tnt_tr_name { font-weight: bold; color: #f3e2b8; }
 body[data-tnt] .tnt_debug_tree .tnt_tr_size { display: inline-block; min-width: 62px; text-align: right; color: #ffd37a; }
 body[data-tnt] .tnt_debug_tree .tnt_tr_kind { color: #9ab; font-size: 11px; }
-body[data-tnt] .tnt_debug_tree .tnt_tr_val { color: #9c9; font-family: Consolas, monospace; font-size: 11px; }`);
+body[data-tnt] .tnt_debug_tree .tnt_tr_val { color: #9c9; font-family: Consolas, monospace; font-size: 11px; }
+body[data-tnt] .tnt_debug_bar .tnt_debug_stbtn { font-size: 10px; padding: 1px 6px; cursor: pointer; }
+body[data-tnt] .tnt_debug_bar .tnt_debug_stbtn.on { background: #8B4513; color: #fff; }`);

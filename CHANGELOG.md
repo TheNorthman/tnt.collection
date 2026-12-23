@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: storage box has a toggle button in the report bar (3.4.0-dev.94)
+- Dev builds only: a "Storage" button in front of "Copy report for Claude" shows or hides the storage sizes box (and closes the full tree page when hiding). The box is hidden by default; the choice is remembered.
+
 ### Added: full storage tree page with two tabs (3.4.0-dev.93)
 - Dev builds only: the storage box has a "Full tree" link that opens a page with two tabs. "TNT data" shows `tnt.data.storage` as a tree, "Browser keys" shows every localStorage key of the site (`tnt:core`, `tnt:ikariam`, the old `tnt_storage` and so on) with what is inside. Every node shows its size and kind, biggest first; nodes open on click, so the page stays fast. Refresh and Close buttons, Esc closes.
 

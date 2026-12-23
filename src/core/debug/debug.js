@@ -58,11 +58,13 @@ if (__TNT_DEBUG__) (function () {
         el.remove();
     }
 
+    const this_open = () => !!(tnt.debug && tnt.debug.state.storageOpen);
     function render() {
         if (!bar) return;
         const enabled = tnt.debug.state.enabled;
         bar.style.display = enabled ? 'flex' : 'none';
-        if (storageBox) storageBox.style.display = enabled ? 'block' : 'none';
+        if (storageBox) storageBox.style.display = enabled && this_open() ? 'block' : 'none';
+        const sb = bar.querySelector('.tnt_debug_stbtn'); if (sb) sb.classList.toggle('on', this_open());
         bar.classList.toggle('tnt_debug_bad', problems.length > 0);
         bar.querySelector('.tnt_debug_label').textContent = problems.length ? `Copy report (${problems.length} problems)` : 'Copy report for Claude';
     }
@@ -166,11 +168,11 @@ if (__TNT_DEBUG__) (function () {
     })();
 
     tnt.debug = {
-        state: { enabled: true },
+        state: { enabled: true, storageOpen: false },
 
         init() {
             if (!document.getElementById('tntDebugBar')) {
-                $('body').append('<div id="tntDebugBar" class="tnt_debug_bar"><span class="tnt_debug_label"></span><button class="tnt_debug_clear" title="Clear the collected problems and events">Clear</button></div>');
+                $('body').append('<div id="tntDebugBar" class="tnt_debug_bar"><button class="tnt_debug_stbtn" title="Show or hide the storage sizes box">Storage</button><span class="tnt_debug_label"></span><button class="tnt_debug_clear" title="Clear the collected problems and events">Clear</button></div>');
             }
             bar = document.getElementById('tntDebugBar');
             if (!document.getElementById('tntDebugStorage')) $('body').append('<div id="tntDebugStorage" class="tnt_debug_storage"></div>');
@@ -179,6 +181,7 @@ if (__TNT_DEBUG__) (function () {
             setTimeout(renderStorage, 8000); setInterval(renderStorage, 60000);
             bar.addEventListener('click', (e) => {
                 e.stopPropagation();
+                if (e.target.closest('.tnt_debug_stbtn')) { tnt.debug.setStorageOpen(!tnt.debug.state.storageOpen); return; }
                 if (e.target.closest('.tnt_debug_clear')) { problems.length = 0; trail.length = 0; render(); return; }
                 copy();
             });
@@ -192,12 +195,21 @@ if (__TNT_DEBUG__) (function () {
         applySettings() {
             const raw = tnt.settings.get('debug', { enable: true });
             this.state.enabled = raw.enable === undefined ? true : !!raw.enable;
-            render();
+            this.state.storageOpen = !!raw.storageOpen;
+            render(); renderStorage();
         },
 
         setEnabled(enabled) {
             this.state.enabled = !!enabled;
-            tnt.settings.set('debug', { enable: this.state.enabled });
+            tnt.settings.set('debug', { enable: this.state.enabled, storageOpen: !!this.state.storageOpen });
+            render();
+        },
+
+        // the Storage button in the report bar: show or hide the storage sizes box (remembered)
+        setStorageOpen(open) {
+            this.state.storageOpen = !!open;
+            tnt.settings.set('debug', { enable: this.state.enabled, storageOpen: this.state.storageOpen });
+            if (open) renderStorage(); else if (treeEl) treeEl.style.display = 'none';
             render();
         },
 
