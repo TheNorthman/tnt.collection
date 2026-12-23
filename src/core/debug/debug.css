@@ -23,3 +23,23 @@ body[data-tnt] .tnt_debug_bar .tnt_debug_clear {
     padding: 1px 6px;
     cursor: pointer;
 }
+body[data-tnt] .tnt_debug_storage {
+    position: fixed !important;
+    bottom: 40px;
+    right: 8px;
+    z-index: 1100 !important;
+    max-height: 45vh;
+    overflow: auto;
+    padding: 4px 8px;
+    font: 11px Arial, Helvetica, sans-serif;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.75);
+    border: 1px solid #8B4513;
+    border-radius: 4px;
+    cursor: pointer;
+}
+body[data-tnt] .tnt_debug_storage table { border-collapse: collapse; margin-top: 3px; }
+body[data-tnt] .tnt_debug_storage td { padding: 0 6px 0 0; color: #fff; }
+body[data-tnt] .tnt_debug_storage td.r { text-align: right; }
+body[data-tnt] .tnt_debug_storage i { display: block; height: 6px; background: #d9a34a; }
+body[data-tnt] .tnt_debug_storage .tnt_debug_small { color: #bbb; font-size: 10px; }

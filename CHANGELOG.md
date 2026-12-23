@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: storage sizes box over the report button (3.4.0-dev.92)
+- Dev builds only: a box above "Copy report for Claude" lists every storage area (top level of the saved data) with its size and a small bar, sorted biggest first; hovering a row shows its biggest parts, clicking the box refreshes it (also every minute). The same list goes into the copied report under "storage sizes", with the browser keys.
+
 ### Changed: player records are keyed by player id (3.4.0-dev.91)
 - The Intelligence Center now stores each player under `id:<player id>` instead of the lower-cased name; the name is only a label and old names are kept as aliases. Records saved by older versions are converted automatically at start, records that share an id are merged. Links, status buttons, the dashboard order, the highscore refresh and the player page carry the record key. Followed players on our islands are created with their id (town list `ownerId`, mine table `avatarId`); the mine table donor rows and the donation workers are matched by id. Where the game gives only a name (battle reports, spy missions, world data) the record is found by a name the player has or had, so battles of a renamed player still show on his page. New dev report probe "players: record keys".
 

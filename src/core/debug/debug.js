@@ -33,6 +33,7 @@ if (__TNT_DEBUG__) (function () {
             try { out.push(`\n## ${topic}\n${text(fn())}`); } catch (e) { out.push(`\n## ${topic}\nprobe failed: ${e && e.message}`); }
         });
         reports.forEach((data, topic) => out.push(`\n## ${topic}\n${text(data)}`));
+        out.push(`\n## storage sizes\n${storageText()}`);
         out.push(`\n## slow TNT timers over 40 ms (${slow.length})\n${slow.join('\n') || 'none'}`);
         out.push(`\n## problems (${problems.length})\n${problems.join('\n') || 'none'}`);
         out.push(`\n## recent events (${trail.length})\n${trail.join('\n') || 'none'}`);
@@ -61,8 +62,35 @@ if (__TNT_DEBUG__) (function () {
         if (!bar) return;
         const enabled = tnt.debug.state.enabled;
         bar.style.display = enabled ? 'flex' : 'none';
+        if (storageBox) storageBox.style.display = enabled ? 'block' : 'none';
         bar.classList.toggle('tnt_debug_bad', problems.length > 0);
         bar.querySelector('.tnt_debug_label').textContent = problems.length ? `Copy report (${problems.length} problems)` : 'Copy report for Claude';
+    }
+
+    // Storage sizes: the saved text of every area (top level of tnt.data.storage, and the biggest parts of those), plus the localStorage keys.
+    // Size = number of characters of the saved JSON text (what localStorage counts; the browser quota is about 5 million characters).
+    const kb = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(2)} MB`);
+    const len = (v) => { try { return JSON.stringify(v === undefined ? null : v).length; } catch (e) { return 0; } };
+    function storageSizes() {
+        const st = (tnt.data && tnt.data.storage) || {};
+        const areas = Object.keys(st).map(k => ({ name: k, size: len(st[k]), parts: (st[k] && typeof st[k] === 'object' && !Array.isArray(st[k])) ? Object.keys(st[k]).map(x => ({ name: x, size: len(st[k][x]) })).sort((a, b) => b.size - a.size) : [] })).sort((a, b) => b.size - a.size);
+        const keys = [];
+        try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); keys.push({ name: k, size: (localStorage.getItem(k) || '').length }); } } catch (e) { /* no access */ }
+        keys.sort((a, b) => b.size - a.size);
+        return { areas, tnt: keys.filter(x => /^tnt[:_]/.test(x.name)), all: keys.reduce((a, x) => a + x.size, 0) };
+    }
+    function storageText() {
+        const z = storageSizes(), out = [`TNT data in the browser storage: ${kb(z.tnt.reduce((a, x) => a + x.size, 0))} of about 5 MB (all keys of this site: ${kb(z.all)})`];
+        z.areas.forEach(a => { out.push(`${a.name}: ${kb(a.size)}`); a.parts.filter(x => x.size >= 1024).slice(0, 6).forEach(x => out.push(`   ${a.name}.${x.name}: ${kb(x.size)}`)); });
+        out.push('browser keys: ' + (z.tnt.map(x => `${x.name} ${kb(x.size)}`).join(', ') || 'none'));
+        return out.join('\n');
+    }
+    let storageBox = null;
+    function renderStorage() {
+        if (!storageBox) return;
+        const z = storageSizes(), total = z.tnt.reduce((a, x) => a + x.size, 0), top = z.areas[0] ? z.areas[0].size || 1 : 1;
+        const rows = z.areas.map(a => `<tr title="${a.parts.filter(x => x.size >= 1024).slice(0, 6).map(x => `${x.name}: ${kb(x.size)}`).join('\n')}"><td>${a.name}</td><td class="r">${kb(a.size)}</td><td><i style="width:${Math.max(1, Math.round(a.size / top * 70))}px"></i></td></tr>`).join('');
+        storageBox.innerHTML = `<b>Storage: ${kb(total)}</b> of about 5 MB <span class="tnt_debug_small">(click to refresh, hover a row for its biggest parts)</span><table>${rows}</table>`;
     }
 
     // Slow timer finder: our own setTimeout callbacks (this script's sandbox only; the game's timers are not touched) are timed.
@@ -91,6 +119,10 @@ if (__TNT_DEBUG__) (function () {
                 $('body').append('<div id="tntDebugBar" class="tnt_debug_bar"><span class="tnt_debug_label"></span><button class="tnt_debug_clear" title="Clear the collected problems and events">Clear</button></div>');
             }
             bar = document.getElementById('tntDebugBar');
+            if (!document.getElementById('tntDebugStorage')) $('body').append('<div id="tntDebugStorage" class="tnt_debug_storage"></div>');
+            storageBox = document.getElementById('tntDebugStorage');
+            storageBox.addEventListener('click', (e) => { e.stopPropagation(); renderStorage(); });
+            setTimeout(renderStorage, 8000); setInterval(renderStorage, 60000);
             bar.addEventListener('click', (e) => {
                 e.stopPropagation();
                 if (e.target.closest('.tnt_debug_clear')) { problems.length = 0; trail.length = 0; render(); return; }

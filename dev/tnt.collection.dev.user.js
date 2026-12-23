@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.91
+// @version      3.4.0-dev.92
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13903,6 +13903,9 @@ probe failed: ${e && e.message}`);
 ## ${topic}
 ${text2(data)}`));
       out.push(`
+## storage sizes
+${storageText()}`);
+      out.push(`
 ## slow TNT timers over 40 ms (${slow.length})
 ${slow.join("\n") || "none"}`);
       out.push(`
@@ -13936,8 +13939,47 @@ ${trail.join("\n") || "none"}`);
       if (!bar3) return;
       const enabled = tnt.debug.state.enabled;
       bar3.style.display = enabled ? "flex" : "none";
+      if (storageBox) storageBox.style.display = enabled ? "block" : "none";
       bar3.classList.toggle("tnt_debug_bad", problems.length > 0);
       bar3.querySelector(".tnt_debug_label").textContent = problems.length ? `Copy report (${problems.length} problems)` : "Copy report for Claude";
+    }
+    const kb = (n2) => n2 < 1024 ? `${n2} B` : n2 < 1048576 ? `${(n2 / 1024).toFixed(1)} KB` : `${(n2 / 1048576).toFixed(2)} MB`;
+    const len = (v) => {
+      try {
+        return JSON.stringify(v === void 0 ? null : v).length;
+      } catch (e) {
+        return 0;
+      }
+    };
+    function storageSizes() {
+      const st = tnt.data && tnt.data.storage || {};
+      const areas = Object.keys(st).map((k) => ({ name: k, size: len(st[k]), parts: st[k] && typeof st[k] === "object" && !Array.isArray(st[k]) ? Object.keys(st[k]).map((x) => ({ name: x, size: len(st[k][x]) })).sort((a, b) => b.size - a.size) : [] })).sort((a, b) => b.size - a.size);
+      const keys = [];
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          keys.push({ name: k, size: (localStorage.getItem(k) || "").length });
+        }
+      } catch (e) {
+      }
+      keys.sort((a, b) => b.size - a.size);
+      return { areas, tnt: keys.filter((x) => /^tnt[:_]/.test(x.name)), all: keys.reduce((a, x) => a + x.size, 0) };
+    }
+    function storageText() {
+      const z = storageSizes(), out = [`TNT data in the browser storage: ${kb(z.tnt.reduce((a, x) => a + x.size, 0))} of about 5 MB (all keys of this site: ${kb(z.all)})`];
+      z.areas.forEach((a) => {
+        out.push(`${a.name}: ${kb(a.size)}`);
+        a.parts.filter((x) => x.size >= 1024).slice(0, 6).forEach((x) => out.push(`   ${a.name}.${x.name}: ${kb(x.size)}`));
+      });
+      out.push("browser keys: " + (z.tnt.map((x) => `${x.name} ${kb(x.size)}`).join(", ") || "none"));
+      return out.join("\n");
+    }
+    let storageBox = null;
+    function renderStorage() {
+      if (!storageBox) return;
+      const z = storageSizes(), total = z.tnt.reduce((a, x) => a + x.size, 0), top = z.areas[0] ? z.areas[0].size || 1 : 1;
+      const rows = z.areas.map((a) => `<tr title="${a.parts.filter((x) => x.size >= 1024).slice(0, 6).map((x) => `${x.name}: ${kb(x.size)}`).join("\n")}"><td>${a.name}</td><td class="r">${kb(a.size)}</td><td><i style="width:${Math.max(1, Math.round(a.size / top * 70))}px"></i></td></tr>`).join("");
+      storageBox.innerHTML = `<b>Storage: ${kb(total)}</b> of about 5 MB <span class="tnt_debug_small">(click to refresh, hover a row for its biggest parts)</span><table>${rows}</table>`;
     }
     const slow = [];
     (function() {
@@ -13966,6 +14008,14 @@ ${trail.join("\n") || "none"}`);
           $("body").append('<div id="tntDebugBar" class="tnt_debug_bar"><span class="tnt_debug_label"></span><button class="tnt_debug_clear" title="Clear the collected problems and events">Clear</button></div>');
         }
         bar3 = document.getElementById("tntDebugBar");
+        if (!document.getElementById("tntDebugStorage")) $("body").append('<div id="tntDebugStorage" class="tnt_debug_storage"></div>');
+        storageBox = document.getElementById("tntDebugStorage");
+        storageBox.addEventListener("click", (e) => {
+          e.stopPropagation();
+          renderStorage();
+        });
+        setTimeout(renderStorage, 8e3);
+        setInterval(renderStorage, 6e4);
         bar3.addEventListener("click", (e) => {
           e.stopPropagation();
           if (e.target.closest(".tnt_debug_clear")) {
@@ -15156,4 +15206,24 @@ body[data-tnt] .tnt_debug_bar .tnt_debug_clear {
     font-size: 10px;
     padding: 1px 6px;
     cursor: pointer;
-}`);
+}
+body[data-tnt] .tnt_debug_storage {
+    position: fixed !important;
+    bottom: 40px;
+    right: 8px;
+    z-index: 1100 !important;
+    max-height: 45vh;
+    overflow: auto;
+    padding: 4px 8px;
+    font: 11px Arial, Helvetica, sans-serif;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.75);
+    border: 1px solid #8B4513;
+    border-radius: 4px;
+    cursor: pointer;
+}
+body[data-tnt] .tnt_debug_storage table { border-collapse: collapse; margin-top: 3px; }
+body[data-tnt] .tnt_debug_storage td { padding: 0 6px 0 0; color: #fff; }
+body[data-tnt] .tnt_debug_storage td.r { text-align: right; }
+body[data-tnt] .tnt_debug_storage i { display: block; height: 6px; background: #d9a34a; }
+body[data-tnt] .tnt_debug_storage .tnt_debug_small { color: #bbb; font-size: 10px; }`);
