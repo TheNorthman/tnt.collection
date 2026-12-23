@@ -395,7 +395,7 @@ tnt.tableBuilder = {
             const tg = totals.netGold;
             html += `<td class="tnt_total tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="total" data-cityinfo="goldHeader" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${tg === null ? '?' : (tg < 0 ? '-' : '+') + Math.abs(Math.round(tg)).toLocaleString()}</td>`;
         }
-        if (settings.showScientists) html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totals.scientists === null ? '?' : totals.scientists.toLocaleString()}</td>`;
+        if (settings.showScientists) html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totals.scientists == null ? '?' : totals.scientists.toLocaleString()}</td>`;
         if (settings.showHappiness) html += '<td style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;"></td>';
         if (settings.showSpecialty) html += '<td style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;"></td>';
         });

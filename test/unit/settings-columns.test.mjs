@@ -47,13 +47,13 @@ test('all on: every group and column is rendered', () => {
   fresh();
   const html = tnt.tableBuilder.buildResourceTable();
   assert.deepEqual(headers(html), ['City Info', 'Resources', 'Military', 'Mines']);
-  assert.equal(rowCells(html), 1 + 1 + 5 + 5 + 2 + 2);
+  assert.equal(rowCells(html), 1 + 1 + 5 + 5 + 2 + 2 + 1);   // + the Scientists column
 });
 
 test('each unchecked option removes its column, header cell and total', () => {
   fresh();
   Object.assign(tnt.data.storage.settings, { cityShowResourcesWoods: false, cityShowResourcesWine: false, cityShowResourcesMarble: false,
-    cityShowResourcesCrystal: false, cityShowResourcesSulfur: false, cityShowResourcesGold: false, cityShowSpecialty: false, cityShowHappiness: false, cityShowMilitaryUnits: false, cityShowNavy: false, cityShowMines: false });
+    cityShowResourcesCrystal: false, cityShowResourcesSulfur: false, cityShowResourcesGold: false, cityShowScientists: false, cityShowSpecialty: false, cityShowHappiness: false, cityShowMilitaryUnits: false, cityShowNavy: false, cityShowMines: false });
   const html = tnt.tableBuilder.buildResourceTable();
   assert.deepEqual(headers(html), ['City Info']);              // Resources, Military, Mines groups gone
   assert.equal(rowCells(html), 1 + 1 + 2);                     // name, town hall, population, citizens
@@ -134,7 +134,7 @@ test('resource table follows the saved group order (header and every row)', () =
   assert.ok(row.indexOf('tnt_mine_wood') < row.indexOf('tnt_military_units'));
   assert.ok(row.indexOf('tnt_military_units') < row.indexOf('tnt_wood'));
   assert.ok(row.indexOf('tnt_wood') < row.indexOf('tnt_population'));
-  assert.equal(rowCells(html), 1 + 1 + 5 + 5 + 2 + 2);
+  assert.equal(rowCells(html), 1 + 1 + 5 + 5 + 2 + 2 + 1);   // + the Scientists column
 });
 
 test('building table groups follow the saved order', async () => {
