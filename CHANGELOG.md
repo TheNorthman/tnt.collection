@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-### Fixed: round buttons also for rounds that only have a stored grid (3.4.0-dev.70)
+### Fixed: round buttons also for rounds that only have a stored grid (3.4.0-dev.70 and dev.71)
 - The round buttons were built from the outcome table, which only existed for the last round. They now also list every round with a stored grid.
 - "Numbers as tables" starts open.
 - Opening a battle reads its rounds that have no stored grid yet (3 s apart), so the round buttons fill up at once instead of waiting for the auto reader.
