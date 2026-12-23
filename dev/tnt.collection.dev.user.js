@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.83
+// @version      3.4.0-dev.84
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12989,7 +12989,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const have = defs.filter((d) => job[d.k] !== null);
       const unsplit = unknown.length > 1 ? rest : 0;
       const big = Math.max(1, unsplit, ...have.map((d) => job[d.k]));
-      const nbar = (n3, color2) => `<span style="position:relative;display:inline-block;width:100px;text-align:right;"><span style="position:absolute;left:0;top:1px;bottom:1px;width:${n3 > 0 ? Math.max(3, Math.round(n3 / big * 100)) : 0}%;background:${color2};border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${bold(fmt(n3))}</span></span>`;
+      const nbar = (n3, color2) => `<span style="position:relative;display:block;min-width:100px;text-align:right;"><span style="position:absolute;left:0;top:1px;bottom:1px;width:${n3 > 0 ? Math.max(3, Math.round(n3 / big * 100)) : 0}%;background:${color2};border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${bold(fmt(n3))}</span></span>`;
       const rows = have.map((d) => ({ sw: null, cells: [d.name, d.ico, nbar(job[d.k], d.color), share(job[d.k])] }));
       if (unknown.length > 1) rows.push({ sw: null, cells: [`Not split yet (${unknown.map((k) => defs.find((d) => d.k === k).name.toLowerCase()).join(", ")})`, "", nbar(unsplit, GREY), share(unsplit)] });
       const segs = [...defs.map((d) => ({ n: job[d.k] || 0, color: d.color, title: `${d.name} ${fmt(job[d.k] || 0)}` })), { n: unsplit, color: GREY, title: `not split yet ${fmt(unsplit)}` }];
@@ -13013,7 +13013,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       return tip({
         minWidth: 310,
         title: `Population \xB7 ${cityLabel(city, cityId)}`,
-        topLines: [[frame("Jobs", tnt.tooltip.legendTable(["", "", "Citizens", "Share"], rows))]],
+        topLines: [[frame("Jobs", tnt.tooltip.legendTable(["", "", "Citizens", "Share"], rows, [], 2))]],
         extraBars: bars,
         chipLines: goldBar ? [] : [[incomeChip(townIncome(cityId))]],
         notes: [unknown.length > 1 ? "Open this town's Town Hall (and its mine screens) once to split the grey part." : ""].filter(Boolean),
@@ -13035,10 +13035,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         if (!m || idx === null) return;
         const o = Math.max(0, m.max - m.workers), fill = m.max ? Math.min(100, Math.round(m.workers / m.max * 100)) : 0;
         open += o;
-        const bar3 = `<span title="${fill}% of the places are worked" style="position:relative;display:inline-block;width:110px;text-align:right;"><span style="position:absolute;left:0;right:0;top:1px;bottom:1px;background:rgba(0,0,0,.12);border-radius:2px;"></span><span style="position:absolute;left:0;width:${fill}%;top:1px;bottom:1px;background:${o > 0 ? "#f2a23c" : "#7cc47c"};border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${bold(fmt(m.workers))} / ${fmt(m.max)}</span></span>`;
+        const bar3 = `<span title="${fill}% of the places are worked" style="position:relative;display:block;min-width:110px;text-align:right;"><span style="position:absolute;left:0;right:0;top:1px;bottom:1px;background:rgba(0,0,0,.12);border-radius:2px;"></span><span style="position:absolute;left:0;width:${fill}%;top:1px;bottom:1px;background:${o > 0 ? "#f2a23c" : "#7cc47c"};border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${bold(fmt(m.workers))} / ${fmt(m.max)}</span></span>`;
         rows.push({ sw: null, cells: [`${ic(idx)} ${name} mine`, bar3, bold(fmt(o), o > 0 ? TIP_COLORS.green : void 0)] });
       });
-      const tops = rows.length ? [[frame("Mines", tnt.tooltip.legendTable(["", "Workers", "Open"], rows))]] : [];
+      const tops = rows.length ? [[frame("Mines", tnt.tooltip.legendTable(["", "Workers", "Open"], rows, [], 1))]] : [];
       const bars = [];
       if (pop) bars.push(iconBar(icon("population", "inhabitants"), segBar({ segs: [{ n: free, color: BLUE, title: `free ${fmt(free)}` }, { n: Math.max(0, pop - free), color: "rgba(0,0,0,0)" }], label: `Free ${Math.round(free / pop * 100)}%`, right: `${fmt(free)} of ${fmt(pop)}` })));
       const list = ownCities2().map(({ id, c }) => ({ id: String(id), v: Math.floor(Number(c.citizens)) })).filter((x) => Number.isFinite(x.v)).sort((a, b) => b.v - a.v);
@@ -13505,11 +13505,11 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (ok(th?.priestsGold)) items.push([`${icon("priest", "priests")} Priests`, th.priestsGold]);
       if (ok(th?.researchCost)) items.push([`${icon("scientist", "scientists")} Scientists cost`, -Math.abs(th.researchCost)]);
       const big = Math.max(1, Math.abs(net), ...items.map((i) => Math.abs(i[1])));
-      const bar3 = (v, strong) => `<span style="position:relative;display:inline-block;width:100px;text-align:right;"><span style="position:absolute;left:0;top:${strong ? 0 : 1}px;bottom:${strong ? 0 : 1}px;width:${Math.max(3, Math.round(Math.abs(v) / big * 100))}%;background:${v < 0 ? "#ea6b62" : "#7cc47c"};border-radius:2px;opacity:${strong ? 1 : 0.8};"></span><span style="position:relative;padding-right:3px;">${bold(sg(v), col(v))}</span></span>`;
+      const bar3 = (v, strong) => `<span style="position:relative;display:block;min-width:100px;text-align:right;"><span style="position:absolute;left:0;top:${strong ? 0 : 1}px;bottom:${strong ? 0 : 1}px;width:${Math.max(3, Math.round(Math.abs(v) / big * 100))}%;background:${v < 0 ? "#ea6b62" : "#7cc47c"};border-radius:2px;opacity:${strong ? 1 : 0.8};"></span><span style="position:relative;padding-right:3px;">${bold(sg(v), col(v))}</span></span>`;
       const rows = items.map(([label, v]) => ({ sw: null, cells: [label, bar3(v)] }));
       rows.push({ sw: null, total: true, cells: [bold("Net (game)"), bar3(net, true)] });
       const tops = [];
-      if (optOn("tooltipShowIncome") && items.length) tops.push([frame("Income", tnt.tooltip.legendTable(["", "/h"], rows))]);
+      if (optOn("tooltipShowIncome") && items.length) tops.push([frame("Income", tnt.tooltip.legendTable(["", "/h"], rows, [], 1))]);
       const nets = ownCities2().map(({ id }) => ({ id: String(id), v: tnt.dataCollector.cityNetGold(id) })).filter((x) => ok(x.v)).sort((a, b) => b.v - a.v);
       const n2 = nets.length, all = nets.reduce((a, x) => a + x.v, 0), avg = n2 ? all / n2 : 0, me = nets.findIndex((x) => x.id === String(cityId));
       const bars = [];

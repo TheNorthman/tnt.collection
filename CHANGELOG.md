@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: more bars fill the free width (3.4.0-dev.84)
+- Same as dev.83 for the Income frame of the Gold tooltip, the Jobs frame of the Population tooltip and the Mines frame (workers bar): the bar column takes the free width, with its old width as the minimum.
+
 ### Changed: progress bars fill the free width (3.4.0-dev.83)
 - In the Transport frame (the "In" bar) and the Production frame (the "/h" bar) the bar column takes all the width the table has left, instead of a fixed 96 / 84 px with empty space beside it. `legendTable` got an optional `stretch` column for this. The tooltip itself is not wider.
 
