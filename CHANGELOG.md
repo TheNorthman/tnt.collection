@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: stored battles drawn like the game's battle view (3.4.0-dev.63)
+- A battle in the Intelligence Center now shows each round as a sea (or land) field: attacker row on top, defender row below, a picture of every unit or ship type with "units (-lost)" under it. The old tables are still there under "Numbers as tables". The positions on the game's grid are not stored (only counts per type), so units sit in a plain row. Dev report probe "battle report: detailed grid" records the game's grid markup (open a Detailed battle report, then copy the report) so a later build can place the units exactly.
+
 ### Fixed: Back to the frame works when the window is rebuilt too (3.4.0-dev.61)
 - The last report showed nothing was remembered: moving between views often rebuilds the whole window (openDialog) instead of redrawing in place, and only the in-place path stored and restored the position. Both paths now share `rememberLeaving` / `restoreEntering`.
 

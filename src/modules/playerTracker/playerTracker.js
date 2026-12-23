@@ -9,6 +9,7 @@ import { icon } from '../../shared/icons.js';
 import { hidePremiumBanners } from '../../shared/premiumBanner.js';
 import { mergeSpies } from '../../ikariam/spyView.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
+import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { TNT_BUILDING_INFO } from '../../shared/buildingInfo.js';
 import { newRecord, observeCityView, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, describe, islandPlayers, observeScores, SCORE_FIELDS, observeHighscore } from '../../shared/playerTrack.js';
 // playerTracker: follow other players and see how they change over time (a leech who barely donates, a rival growing).
@@ -903,6 +904,30 @@ function battlesView() {
       <div style="font-size:10.5px;color:${COLOR.dim};margin-top:4px">Stored when the game shows the Combat reports list or a report: no extra requests. The game keeps only a limited number of reports, TNT keeps ours.</div>
     </div></div>`;
 }
+// A battle as the game draws it, as far as we have the data: one block per round (sea or land colours), each side a row of unit pictures with
+// "units (-lost)" under each. The positions of the units on the game's grid are NOT stored (only the counts per type), so the units sit in a plain row.
+const unitKey = (n) => String(n || '').toLowerCase().replace(/\bs\d{3}\b/g, '').replace(/[^a-z]/g, '');
+const unitOf = (name) => { const k = unitKey(name); return k ? [...TNT_FLEET_UNITS, ...TNT_ARMY_UNITS].find(u => unitKey(u.name) === k || unitKey(u.key) === k) : null; };
+function battleField(b) {
+    const sea = b.kind !== 'land', bg = sea ? 'linear-gradient(#5fb4d9,#3f95c6)' : 'linear-gradient(#a9c77a,#7fa457)';
+    const rounds = [...new Set((b.outcome || []).map(o => o.round))];
+    return rounds.map(rd => {
+        const rows = b.outcome.filter(o => o.round === rd);
+        const sideRow = (o) => {
+            const tiles = (o.cells || []).map(c => {
+                if (!c) return '';
+                const u = unitOf(c.type), pic = u && u.icon ? `<img src="${u.icon}" alt="" title="${esc(c.type)}" style="height:36px;width:auto;display:block;margin:0 auto" onerror="this.replaceWith(document.createTextNode('${esc(c.type).replace(/'/g, '')}'))">` : `<div style="font-size:10px;height:36px;line-height:12px;overflow:hidden">${esc(c.type)}</div>`;
+                return `<div style="min-width:56px;text-align:center;margin:0 3px;padding:2px;border-radius:4px;background:rgba(255,255,255,.28)">${pic}<div style="font-size:11px;font-weight:bold;color:#000">${fmt(c.units)} <span style="color:${c.lost ? '#b52a2a' : '#355'}">(-${fmt(c.lost)})</span></div></div>`;
+            }).join('');
+            return `<div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:center;min-height:56px;padding:4px 0">${tiles || '<span style="color:#fff">no units</span>'}</div>`;
+        };
+        const group = (side) => rows.filter(o => o.side === side).map(sideRow).join('');
+        return `<h4>Round ${rd}${b.rounds ? ` / ${b.rounds}` : ''}</h4><div style="border:1px solid #6a8fa5;border-radius:4px;overflow:hidden;background:${bg}">`
+            + `<div style="padding:1px 8px;font-size:11px;font-weight:bold;color:#fff;background:rgba(0,0,0,.28)">Attacker ${esc(((b.attacker || {}).name) || '')}</div>${group('attacker')}`
+            + `<div style="height:2px;background:rgba(255,255,255,.6)"></div>`
+            + `${group('defender')}<div style="padding:1px 8px;font-size:11px;font-weight:bold;color:#fff;background:rgba(0,0,0,.28)">Defender ${esc(((b.defender || {}).name) || '')}</div></div>`;
+    }).join('');
+}
 function battleDetail(k) {
     const b = bstore().battles[k], own = ownTownNames();
     if (!b) return battlesView();
@@ -917,7 +942,8 @@ function battleDetail(k) {
       ${b.attacker || b.defender ? `<div style="margin-top:4px">Attacker: ${sd(b.attacker)}<br>Defender: ${sd(b.defender)}</div>` : ''}
       ${b.winners || b.losers ? `<div style="margin-top:4px"><b style="color:#1d7a1d">Winners:</b> ${esc(b.winners)} &nbsp; <b style="color:#b52a2a">Losers:</b> ${esc(b.losers)}</div>` : ''}
       ${(b.result || []).length ? `<div style="margin-top:4px;color:${COLOR.dim}">${b.result.map(esc).join('<br>')}</div>` : ''}
-      ${out}
+      ${(b.outcome || []).length ? battleField(b) : ''}
+      <details style="margin-top:6px"><summary style="cursor:pointer;color:#542C0F">Numbers as tables</summary>${out}</details>
       ${loot}
       ${b.detail ? `<h4>Rounds <span style="font-weight:normal;color:${COLOR.dim}">(attacker units, losses and morale, from the detailed report)</span></h4>${Object.entries(b.detail).map(([r, d]) => `<div>Round ${r}${d.at ? ` (${esc(new Date(d.at).toLocaleTimeString('en-GB'))})` : ''}: ${d.units != null ? `${fmt(d.units)} units (-${fmt(d.lost)})` : ''}${d.morale != null ? `, morale ${d.morale}%` : ''}</div>`).join('')}` : ''}
       ${!b.detailSeen && !b.missing ? `<div style="margin-top:4px;color:${COLOR.dim}">Only the list row is stored. Open this report in the Military window to store its details.</div>` : ''}
@@ -1370,6 +1396,7 @@ export const playerTrackerModule = {
         });
         setTimeout(() => { try { if (Date.now() - (bstore().autoOkAt || 0) > BT_DAY) battleAuto('daily').catch(() => { /* ignore */ }); } catch (err) { /* ignore */ } }, 75000);
         tnt.debug?.probe?.('intelligence center: scroller', () => { const r = document.querySelector('#TNTPlayers .tntPane'); if (!r) return 'pane not open: open the Intelligence Center first'; const chain = []; for (let n = r; n && n !== document.body; n = n.parentElement) chain.push(`${n.tagName.toLowerCase()}${n.id ? '#' + n.id : ''}${n.className && typeof n.className === 'string' ? '.' + n.className.trim().split(/\s+/).join('.') : ''} overflowY=${getComputedStyle(n).overflowY} top=${n.scrollTop} sh=${n.scrollHeight} ch=${n.clientHeight}`); return { chain, saved: viewScroll, secs: viewSec }; });
+        tnt.debug?.probe?.('battle report: detailed grid (open a Detailed battle report of one round, then copy the report)', () => { const mv = document.getElementById('mainview'); if (!mv || !/Reserve/.test(mv.innerText || '')) return 'not open'; const html = mv.innerHTML.replace(/\s+/g, ' '); const i = Math.max(0, html.search(/Reserve/i) - 1500); return { length: html.length, html: html.slice(i, i + 9000) }; });
         tnt.debug?.probe?.('intelligence center: last draw error', () => lastDrawError || 'none');
         tnt.debug?.probe?.('battles: auto reader', () => ({ stored: Object.keys(bstore().battles).length, withDetail: Object.values(bstore().battles).filter(b => b.detailSeen).length, lastRun: bstore().autoAt ? `${Math.round((Date.now() - bstore().autoAt) / 60000)} min ago` : null, log: bstore().autoLog || [], lastFetch: tnt.ikariam.do?.battles?.last?.() || null }));
         ctx.bus.on('ikariam:spies.seen', (e) => {   // Hideout and spy mission window: where the spies are
