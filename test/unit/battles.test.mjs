@@ -88,3 +88,15 @@ test('loot totals split by gained and lost', () => {
   const a = { attacker: { town: 'Herning' }, loot: [{ amount: 100, res: 'wood' }, { amount: 5, res: 'wine' }] }, b = { attacker: { town: 'Herning' }, loot: [{ amount: 50, res: 'wood' }] }, c = { defender: { town: 'Herning' }, loot: [{ amount: 7, res: 'wood' }] };
   assert.deepEqual(lootSplit([a, b, c], ['Herning']), { gained: { wood: 150, wine: 5 }, lost: { wood: 7 } });
 });
+test('prune removes battles older than the limit and their unused layouts', async () => {
+    const { prune } = await import('../../src/shared/battles.js');
+    const day = 86400000, now = Date.now();
+    const st = { battles: { a: { town: 'X', at: now - 400 * day, detail: { 1: { grid: { v: 4, t: 'L1', u: '', r: '|' } } } }, b: { town: 'X', at: now - 10 * day } }, layouts: { L1: {} } };
+    assert.equal(prune(st, 365, now), 1);
+    assert.deepEqual(Object.keys(st.battles), ['b']);
+    assert.deepEqual(Object.keys(st.layouts), []);
+    assert.equal(prune(st, 0, now), 0);
+    st.battles.c = { town: 'X', at: now - 900 * day, keep: true };
+    assert.equal(prune(st, 365, now), 0);
+    assert.ok(st.battles.c);
+});

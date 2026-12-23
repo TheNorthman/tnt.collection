@@ -3,7 +3,7 @@ import { parseHighscoreHtml } from '../../ikariam/highscoreView.js';
 import { bar, segBar, zoneBar } from '../../shared/tipFormat.js';
 import { donorRating, islandSummary, mineRating, ratingLabel, nextState } from '../../shared/intel.js';
 import { growthMultiUrl, citiesMultiUrl, parseGrowthMulti, parseCitiesMulti, MULTI_MAX, lookupHost, parseSiteLists, DEFAULT_LISTS, LISTS_URL, infoUrl, donateUrl, worldUrl, parseWorld, parseInfo, parseGrowth, trend } from '../../shared/ikaMap.js';
-import { mergeList, mergeReport, mergeDetail, cleanup as cleanBattles, outcomeOf, opponent, lootTotal, lootSplit, sorted as sortedBattles, withPlayer, tally } from '../../shared/battles.js';
+import { mergeList, mergeReport, mergeDetail, cleanup as cleanBattles, outcomeOf, opponent, lootTotal, lootSplit, sorted as sortedBattles, withPlayer, tally, prune as pruneBattles } from '../../shared/battles.js';
 import { removeSaved, formatMessages } from '../../shared/savedMessages.js';
 import { icon } from '../../shared/icons.js';
 import { gridHtml, unpackGrid } from '../../shared/battleGrid.js';
@@ -890,7 +890,7 @@ function playerDetail(rec) {
 
 
 // ---- Battles: combat reports stored from the Military window (list and report pages are read when the game shows them) ----
-const bstore = () => { const r = (tnt.data.storage.battles ||= { battles: {} }); r.battles ||= {}; if (cleanBattles(r)) save(); return r; };
+const bstore = () => { const r = (tnt.data.storage.battles ||= { battles: {} }); r.battles ||= {}; let n = cleanBattles(r); n += pruneBattles(r, Number(opt('icBattleKeepDays', 365))); if (n) save(); return r; };
 const ownTownNames = () => Object.values(tnt.data.storage.city || {}).map(c => c && c.name).filter(Boolean);
 const OUT_STYLE = { won: ['Won', '#1d7a1d'], lost: ['Lost', '#b52a2a'], draw: ['Draw', '#5d6670'], missing: ['Missing', '#b52a2a'], '?': ['?', '#8a7a5a'] };
 const outChip = (b) => { const o = OUT_STYLE[outcomeOf(b, ownTownNames())]; return `<b style="color:${o[1]}">${o[0]}</b>`; };
@@ -952,6 +952,7 @@ function battleDetail(k) {
         return `${gi === 0 ? `<h4>Outcome of round ${rd} <span style="font-weight:normal;color:${COLOR.dim}">(units, lost in brackets)</span></h4>` : ''}<table><tr><th>Side</th>${types.map(t => `<th class="r">${esc(t || '')}</th>`).join('')}</tr>${rows.map(o => `<tr><td>${esc(o.name)}</td>${types.map((_, i) => { const c = (o.cells || [])[i]; return `<td class="r">${c ? `${fmt(c.units)} <span style="color:${c.lost ? '#b52a2a' : COLOR.dim}">(-${fmt(c.lost)})</span>` : '-'}</td>`; }).join('')}</tr>`).join('')}</table>`; }).join('')).join('');
     const loot = (b.loot || []).length ? `<h4>Loot</h4><div>${b.loot.map(l => `<b>${fmt(l.amount)}</b> ${esc(l.res || '(resource not recognised)')}`).join(' &nbsp; ')}</div>` : '';
     return `${crumbs('<a class="tntPtGo" data-go-battles="1" style="color:#542C0F">Battles</a>', esc(b.title || `Battle at ${b.town}`))}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>${esc(b.title || 'Battle at ' + b.town)}</h3><div class="content" style="padding:4px 8px;">
+      <div style="float:right"><label style="cursor:pointer" title="Battles older than the keep time (365 days) are removed by TNT, unless kept"><input type="checkbox" data-bt-keep="${esc(k)}"${b.keep ? ' checked' : ''}> Keep this battle</label></div>
       <div>${outChip(b)} &nbsp; ${esc(b.date)} ${b.rounds ? `&middot; ${b.rounds} round${b.rounds === 1 ? '' : 's'}` : ''} ${b.kind ? `&middot; ${esc(b.kind)} battle` : ''} &middot; ${esc(b.town)}${b.x != null ? ` [${b.x}:${b.y}]` : ''}</div>
       ${b.missing ? '<div style="color:#b52a2a;margin-top:4px">Your troops have been reported missing. The game gives no detail.</div>' : ''}
       ${b.attacker || b.defender ? `<div style="margin-top:4px">Attacker: ${sd(b.attacker)}<br>Defender: ${sd(b.defender)}</div>` : ''}
@@ -1605,6 +1606,8 @@ function onClick(e) {
     if (t.closest('[data-go-battles]')) { nav = { v: 'battles' }; if (!rerender()) openDialog(); return; }
     const goB = t.closest('[data-go-battle]');
     if (goB && !t.closest('[data-go-player]')) { nav = { v: 'battle', key: goB.getAttribute('data-go-battle') }; if (!rerender()) openDialog(); fetchRoundsOf(nav.key); return; }
+    const kp = t.closest('[data-bt-keep]');
+    if (kp) { const bb = bstore().battles[kp.getAttribute('data-bt-keep')]; if (bb) { if (kp.checked) bb.keep = true; else delete bb.keep; save(); } return; }
     const brd = t.closest('[data-bt-round]');
     if (brd && nav.v === 'battle') { battleRound[nav.key] = Number(brd.getAttribute('data-bt-round')); rerender(); return; }
     const bf = t.closest('[data-bt-filter]');

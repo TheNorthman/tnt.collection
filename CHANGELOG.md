@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added: old battles are removed, "Keep this battle" (3.4.0-dev.78)
+- Battles older than 365 days (by the date of the battle; setting `icBattleKeepDays`, 0 = keep everything) are removed when the battle store is read, together with layouts no battle uses.
+- A battle can be marked "Keep this battle" (checkbox top right of the battle view); kept battles are never removed.
+
 ### Changed: a round is stored as one short text (3.4.0-dev.77)
 - Layout (geometry per battle type and town size) is stored once as before; a round now keeps its slots as text, e.g. `- 211,7,0,1 - 215,3,2,0,7 -3` (`-` = empty slot, `-3` = three in a row, unit = code,units,lost,loss bar px[,ammo px[,state]]) and the reserve as `211:251 212:70|`. Roughly half the size of the earlier list form. Earlier forms are converted automatically.
 

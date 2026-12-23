@@ -53,6 +53,14 @@ export function mergeDetail(store, d) {
     b.rounds = Math.max(b.rounds || 0, d.rounds || 0);
     return true;
 }
+// Battles older than `days` (by the date of the battle) are removed, except those marked to keep (b.keep); 0 or less keeps everything. Returns how many were removed.
+export function prune(store, days, now = Date.now()) {
+    if (!(days > 0)) return 0;
+    let n = 0;
+    for (const [k, b] of Object.entries(store.battles)) if (!b.keep && b.at && now - b.at > days * 86400000) { delete store.battles[k]; n++; }
+    if (n) cleanup(store);   // layouts no battle uses any more go too
+    return n;
+}
 // records without a town are junk of an older build (a detail page read as a report or as a list row)
 export function cleanup(store) {
     let n = 0;

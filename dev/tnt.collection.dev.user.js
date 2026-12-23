@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.77
+// @version      3.4.0-dev.78
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5789,6 +5789,16 @@ ${line}
     b.rounds = Math.max(b.rounds || 0, d.rounds || 0);
     return true;
   }
+  function prune(store2, days, now = Date.now()) {
+    if (!(days > 0)) return 0;
+    let n2 = 0;
+    for (const [k, b] of Object.entries(store2.battles)) if (!b.keep && b.at && now - b.at > days * 864e5) {
+      delete store2.battles[k];
+      n2++;
+    }
+    if (n2) cleanup(store2);
+    return n2;
+  }
   function cleanup(store2) {
     let n2 = 0;
     for (const [k, b] of Object.entries(store2.battles)) {
@@ -7373,7 +7383,9 @@ ${line}
     var _a;
     const r = (_a = tnt.data.storage).battles || (_a.battles = { battles: {} });
     r.battles || (r.battles = {});
-    if (cleanup(r)) save();
+    let n2 = cleanup(r);
+    n2 += prune(r, Number(opt("icBattleKeepDays", 365)));
+    if (n2) save();
     return r;
   };
   var ownTownNames = () => Object.values(tnt.data.storage.city || {}).map((c) => c && c.name).filter(Boolean);
@@ -7444,6 +7456,7 @@ ${line}
     }).join("")).join("");
     const loot = (b.loot || []).length ? `<h4>Loot</h4><div>${b.loot.map((l) => `<b>${fmt2(l.amount)}</b> ${esc3(l.res || "(resource not recognised)")}`).join(" &nbsp; ")}</div>` : "";
     return `${crumbs('<a class="tntPtGo" data-go-battles="1" style="color:#542C0F">Battles</a>', esc3(b.title || `Battle at ${b.town}`))}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>${esc3(b.title || "Battle at " + b.town)}</h3><div class="content" style="padding:4px 8px;">
+      <div style="float:right"><label style="cursor:pointer" title="Battles older than the keep time (365 days) are removed by TNT, unless kept"><input type="checkbox" data-bt-keep="${esc3(k)}"${b.keep ? " checked" : ""}> Keep this battle</label></div>
       <div>${outChip(b)} &nbsp; ${esc3(b.date)} ${b.rounds ? `&middot; ${b.rounds} round${b.rounds === 1 ? "" : "s"}` : ""} ${b.kind ? `&middot; ${esc3(b.kind)} battle` : ""} &middot; ${esc3(b.town)}${b.x != null ? ` [${b.x}:${b.y}]` : ""}</div>
       ${b.missing ? '<div style="color:#b52a2a;margin-top:4px">Your troops have been reported missing. The game gives no detail.</div>' : ""}
       ${b.attacker || b.defender ? `<div style="margin-top:4px">Attacker: ${sd(b.attacker)}<br>Defender: ${sd(b.defender)}</div>` : ""}
@@ -8583,6 +8596,16 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       nav = { v: "battle", key: goB.getAttribute("data-go-battle") };
       if (!rerender()) openDialog();
       fetchRoundsOf(nav.key);
+      return;
+    }
+    const kp = t.closest("[data-bt-keep]");
+    if (kp) {
+      const bb = bstore().battles[kp.getAttribute("data-bt-keep")];
+      if (bb) {
+        if (kp.checked) bb.keep = true;
+        else delete bb.keep;
+        save();
+      }
       return;
     }
     const brd = t.closest("[data-bt-round]");
