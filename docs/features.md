@@ -269,3 +269,5 @@ Besides Save to TNT (above), the Diplomatic Advisor has an own list of the saved
 - **Battle grids (Intelligence Center):** the game's own `#battlefield` HTML of each round is stored (`battle.detail[round].grid`) and drawn with the game's CSS. Fetched in the background by the auto reader (max 12 rounds per run).
 
 - Battles: removed after 365 days (setting `icBattleKeepDays`, 0 = never) unless marked "Keep this battle" in the battle view.
+
+- Mines columns: the level is bold green when this town's wood covers the rest of the donation pool for the next level (mine screen seen once).

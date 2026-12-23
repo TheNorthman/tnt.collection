@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: upgradable mines show the level in bold green (3.4.0-dev.86)
+- In the Mines columns the level number is bold green when no upgrade is running, the donation pool is still short and this town's wood covers the rest (the same rule as the "wood enough" line of the mine tooltip). Both the wood mine and the luxury mine, since donations are paid in wood. Needs the mine screen seen once (pool size), like the tooltip.
+
 ### Fixed: space in front of the stretched bars (3.4.0-dev.85)
 - The wide bars of dev.83/84 touched the label in front of them; they now have a 14 px margin on the left.
 
