@@ -58,3 +58,21 @@ export function journeyProgress(f, routes, now = Date.now()) {
     if (!total) return null;
     return Math.max(0, Math.min(1, 1 - ((f.arriveAt - now) / 1000) / total));
 }
+
+// Seconds until `missing` of one resource is in the town, counting what the town produces (ps per second) and the fleets on their way
+// (fleets of incomingTo for that resource, key = resource). { sec, byTransport } (byTransport: the last needed goods come by ship) or null when it never gets there.
+export function readyIn(missing, ps, fleets, key, now = Date.now()) {
+    if (!(missing > 0)) return { sec: 0, byTransport: false };
+    const arr = (fleets || []).map(f => ({ t: Math.max(0, (f.arriveAt - now) / 1000), n: Number(f.cargo?.[key]) || 0 })).filter(a => a.n > 0).sort((a, b) => a.t - b.t);
+    let cum = 0, from = 0;
+    for (const a of arr) {
+        // before this fleet arrives: only production adds up
+        if (ps > 0 && cum + ps * (a.t - from) >= missing) return { sec: from + (missing - cum) / ps, byTransport: false };
+        cum += ps > 0 ? ps * (a.t - from) : 0;   // production up to now is counted into cum
+        from = a.t;
+        cum += a.n;
+        if (cum >= missing) return { sec: a.t, byTransport: true };
+    }
+    if (ps > 0) return { sec: from + (missing - cum) / ps, byTransport: false };
+    return null;
+}

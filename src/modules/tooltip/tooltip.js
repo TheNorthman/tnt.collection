@@ -5,7 +5,7 @@ import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_TOOLTIP_TEMPLATES } from './templates.js';
 import { placeTip } from '../../shared/tipPosition.js';
 import { icon, cityLabel } from '../../shared/icons.js';
-import { incomingTo, cargoTotals } from '../../shared/incoming.js';
+import { incomingTo, cargoTotals, readyIn } from '../../shared/incoming.js';
 import { moodFace, faceImg } from '../../shared/mood.js';
 import { wineOutlook } from '../../shared/cityFacts.js';
 import { tip, chip, bar, segBar, iconBar, frame, housingBar, fmt, storageKind, TIP_COLORS } from '../../shared/tipFormat.js';
@@ -430,8 +430,10 @@ tnt.tooltip = {
                     const made = ps > 0 ? Math.min(ps * hrs * 3600, miss - Math.min(coming, miss)) : 0;
                     const op = Math.min(100 - gp - bp, Math.round(made / need * 100));
                     haveCell = bar(gp, bp, fmt(have), `-${fmt(miss)}`, `Green: have ${fmt(have)}. Brown: ${fmt(coming)} on its way. Orange: ${fmt(made)} produced in ${hrs}h. Red: the rest, still missing`, op);
-                    if (ps > 0) { const w = miss / ps; maxWait = Math.max(maxWait, w); waitCell = formatDuration(w); }
-                    else if (coming < miss) needsMove = true;
+                    // time until it is all there: the town's own production and the transports on their way together
+                    const rdy = readyIn(miss, ps, incomingTo(tnt.data.storage.movements, cityId, Date.now(), i.resource), i.resource);
+                    if (rdy) { maxWait = Math.max(maxWait, rdy.sec); waitCell = (rdy.byTransport ? icon('ship', 'by transport') + ' ' : '') + formatDuration(rdy.sec); }
+                    else needsMove = true;
                     missingKnown.push(i.resource);
                 }
                 return `<tr><td style="padding:0;width:20px;">${tnt.dataCollector.getIcon(icons[i.resource])}</td>${td(need === null ? '?' : fmt(need), 'font-weight:bold;')}${td(haveCell)}${td(waitCell, `color:${mute};`)}</tr>`;

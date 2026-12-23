@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Wait in "Next level" counts transports (3.4.0-dev.79)
+- The Wait column of the Next level frame is the time until all of that resource is in the town, from the town's own production and the transports on their way together (the arrival of the fleet that completes it; a ship icon marks a wait decided by a transport). "Affordable in" uses the longest wait; "Needs goods from other towns" only shows when nothing on the way and no production covers it.
+
 ### Added: old battles are removed, "Keep this battle" (3.4.0-dev.78)
 - Battles older than 365 days (by the date of the battle; setting `icBattleKeepDays`, 0 = keep everything) are removed when the battle store is read, together with layouts no battle uses.
 - A battle can be marked "Keep this battle" (checkbox top right of the battle view); kept battles are never removed.

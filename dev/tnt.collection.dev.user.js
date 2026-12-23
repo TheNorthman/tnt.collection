@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.78
+// @version      3.4.0-dev.79
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4547,6 +4547,20 @@
     const total = routes && routes[routeKey(f)];
     if (!total) return null;
     return Math.max(0, Math.min(1, 1 - (f.arriveAt - now) / 1e3 / total));
+  }
+  function readyIn(missing, ps, fleets, key2, now = Date.now()) {
+    if (!(missing > 0)) return { sec: 0, byTransport: false };
+    const arr = (fleets || []).map((f) => ({ t: Math.max(0, (f.arriveAt - now) / 1e3), n: Number(f.cargo?.[key2]) || 0 })).filter((a) => a.n > 0).sort((a, b) => a.t - b.t);
+    let cum = 0, from = 0;
+    for (const a of arr) {
+      if (ps > 0 && cum + ps * (a.t - from) >= missing) return { sec: from + (missing - cum) / ps, byTransport: false };
+      cum += ps > 0 ? ps * (a.t - from) : 0;
+      from = a.t;
+      cum += a.n;
+      if (cum >= missing) return { sec: a.t, byTransport: true };
+    }
+    if (ps > 0) return { sec: from + (missing - cum) / ps, byTransport: false };
+    return null;
   }
 
   // src/shared/unitAvailability.js
@@ -12176,11 +12190,11 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           const made = ps > 0 ? Math.min(ps * hrs * 3600, miss - Math.min(coming, miss)) : 0;
           const op = Math.min(100 - gp - bp, Math.round(made / need2 * 100));
           haveCell = bar3(gp, bp, fmt(have), `-${fmt(miss)}`, `Green: have ${fmt(have)}. Brown: ${fmt(coming)} on its way. Orange: ${fmt(made)} produced in ${hrs}h. Red: the rest, still missing`, op);
-          if (ps > 0) {
-            const w = miss / ps;
-            maxWait = Math.max(maxWait, w);
-            waitCell = formatDuration(w);
-          } else if (coming < miss) needsMove = true;
+          const rdy = readyIn(miss, ps, incomingTo(tnt.data.storage.movements, cityId, Date.now(), i.resource), i.resource);
+          if (rdy) {
+            maxWait = Math.max(maxWait, rdy.sec);
+            waitCell = (rdy.byTransport ? icon("ship", "by transport") + " " : "") + formatDuration(rdy.sec);
+          } else needsMove = true;
           missingKnown.push(i.resource);
         }
         return `<tr><td style="padding:0;width:20px;">${tnt.dataCollector.getIcon(icons[i.resource])}</td>${td(need2 === null ? "?" : fmt(need2), "font-weight:bold;")}${td(haveCell)}${td(waitCell, `color:${mute2};`)}</tr>`;
