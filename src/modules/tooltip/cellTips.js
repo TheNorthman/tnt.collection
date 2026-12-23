@@ -276,6 +276,19 @@ Object.assign(tnt.tooltip, {
         return frame('Warehouse', `<table style="border-collapse:collapse;width:100%;">${rows}</table><div style="font-size:11px;margin-top:2px;color:#6b5d3c;">Black line = safe limit, above it is lootable${safe !== null ? ` ${fmt(safe)}` : ' (?)'} &middot; green stock, orange made in ${hrs}h, brown on its way</div>`);
     },
 
+    // How many free citizens could take a job right now: open places of the wood and luxury mine plus free places of the Academy.
+    // null when no job place is known at all (mine screens and Academy not seen yet).
+    openJobs(cityId) {
+        const city = tnt.data.storage.city?.[cityId];
+        if (!city) return null;
+        const { wood, lux } = mineWorkers(cityId);
+        let open = 0, known = false;
+        [wood, lux].forEach((m) => { if (m && Number.isFinite(m.max)) { known = true; open += Math.max(0, m.max - m.workers); } });
+        const sc = city.townHall?.scientists, mx = city.academy?.maxScientists;
+        if (Number.isFinite(sc) && Number.isFinite(mx)) { known = true; open += Math.max(0, mx - sc); }
+        return known ? open : null;
+    },
+
     // Academy: scientists (bar against the Academy's capacity when that is known), research points per hour and gold cost of this town (Town Hall view),
     // and one bar per research area from the Research Advisor: points owned (estimated up to now) against the cost of the next research, with the time
     // until it can be researched (the game's own progress end date when it is in the future, else computed from points per hour).

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: Citizens colour counts only free citizens who could take a job (3.4.0-dev.32)
+- Bang Saen showed red with 309 free citizens although every job place was full (mines 133/133 and 87/87, Academy full). Now the colour follows min(free citizens, open places), where open places = open mine places + free Academy places (`tnt.tooltip.openJobs`). Green and bold when no free citizen could be employed; red when 25% of the population or more could work. Plain colour when no job place is known yet (mine screens / Academy not seen). Priests and other jobs are not counted.
+
 ### Changed: Citizens colour is a gradient (3.4.0-dev.31)
 - The free citizens' share of the town's population sets the colour: green at 0 (full employment, bold), amber in between, red at 25% or more (hue 120 to 0). The 25% end is my pick; tell me if the red end should be another share.
 

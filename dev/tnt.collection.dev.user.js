@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.31
+// @version      3.4.0-dev.32
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -9511,9 +9511,11 @@ ${root ? domText(root) : "(nothing on screen)"}`;
             const val2 = parseInt(Math.round(city.citizens)).toLocaleString();
             const pop = Math.round(city.population);
             let cCol = "";
-            if (Number.isFinite(city.citizens) && Number.isFinite(pop) && pop > 0) {
-              const share = Math.min(1, Math.max(0, city.citizens / pop) / 0.25);
-              cCol = `color:hsl(${Math.round(120 * (1 - share))},75%,28%);${city.citizens < 1 ? "font-weight:bold;" : ""}`;
+            const open = tnt.tooltip.openJobs ? tnt.tooltip.openJobs(cityId) : null;
+            if (Number.isFinite(city.citizens) && Number.isFinite(pop) && pop > 0 && open !== null) {
+              const could = Math.min(Math.floor(city.citizens), open);
+              const share = Math.min(1, could / pop / 0.25);
+              cCol = `color:hsl(${Math.round(120 * (1 - share))},75%,28%);${could < 1 ? "font-weight:bold;" : ""}`;
             }
             html += `<td class="tnt_citizens tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="citizens" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${cCol}">${val2}</td>`;
           }
@@ -12331,6 +12333,26 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         return `<tr><td style="padding:1px 6px 1px 0;">${ic(RES_INDEX2[k])}</td><td style="width:100%;">${bar3}</td></tr>`;
       }).join("");
       return frame("Warehouse", `<table style="border-collapse:collapse;width:100%;">${rows}</table><div style="font-size:11px;margin-top:2px;color:#6b5d3c;">Black line = safe limit, above it is lootable${safe !== null ? ` ${fmt(safe)}` : " (?)"} &middot; green stock, orange made in ${hrs}h, brown on its way</div>`);
+    },
+    // How many free citizens could take a job right now: open places of the wood and luxury mine plus free places of the Academy.
+    // null when no job place is known at all (mine screens and Academy not seen yet).
+    openJobs(cityId) {
+      const city = tnt.data.storage.city?.[cityId];
+      if (!city) return null;
+      const { wood, lux } = mineWorkers(cityId);
+      let open = 0, known = false;
+      [wood, lux].forEach((m) => {
+        if (m && Number.isFinite(m.max)) {
+          known = true;
+          open += Math.max(0, m.max - m.workers);
+        }
+      });
+      const sc = city.townHall?.scientists, mx = city.academy?.maxScientists;
+      if (Number.isFinite(sc) && Number.isFinite(mx)) {
+        known = true;
+        open += Math.max(0, mx - sc);
+      }
+      return known ? open : null;
     },
     // Academy: scientists (bar against the Academy's capacity when that is known), research points per hour and gold cost of this town (Town Hall view),
     // and one bar per research area from the Research Advisor: points owned (estimated up to now) against the cost of the next research, with the time

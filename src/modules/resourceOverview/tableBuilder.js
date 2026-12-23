@@ -284,13 +284,15 @@ tnt.tableBuilder = {
             }
             if (settings.showCitizens) {
                 const val = parseInt(Math.round(city.citizens)).toLocaleString();
-                // colour = how many could still be employed: the free citizens' share of the population, green at 0 (full employment, bold)
-                // through amber to red at 25% or more (hue 120 -> 0)
+                // colour = free citizens who could take a job right now: green when none could (no open place in the mines or the Academy, or no free
+                // citizen: full employment, bold), through amber to red when 25% of the population or more could work. Unknown places: plain.
                 const pop = Math.round(city.population);
                 let cCol = '';
-                if (Number.isFinite(city.citizens) && Number.isFinite(pop) && pop > 0) {
-                    const share = Math.min(1, Math.max(0, city.citizens / pop) / 0.25);
-                    cCol = `color:hsl(${Math.round(120 * (1 - share))},75%,28%);${city.citizens < 1 ? 'font-weight:bold;' : ''}`;
+                const open = tnt.tooltip.openJobs ? tnt.tooltip.openJobs(cityId) : null;
+                if (Number.isFinite(city.citizens) && Number.isFinite(pop) && pop > 0 && open !== null) {
+                    const could = Math.min(Math.floor(city.citizens), open);
+                    const share = Math.min(1, could / pop / 0.25);
+                    cCol = `color:hsl(${Math.round(120 * (1 - share))},75%,28%);${could < 1 ? 'font-weight:bold;' : ''}`;
                 }
                 html += `<td class="tnt_citizens tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="citizens" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${cCol}">${val}</td>`;
             }
