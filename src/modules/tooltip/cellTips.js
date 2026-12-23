@@ -132,7 +132,7 @@ function incomingBlock(cityId, key = null) {
     // race track (like the wine runway): loading = the whole track red; travelling = an orange -> green track, filled up to the way
     // done (the rest pale) with a black marker where the transport is now
     const TRACK_W = 110, GRAD = 'linear-gradient(90deg,#f2a23c,#7cc47c)';
-    // One bar for the whole transport time, coloured only where time is still LEFT: red = loading to go, green = the journey, black line = end of loading.
+    // One bar for the whole transport time (loading + journey): red = loading, green = the journey, black line = where the transport is now.
     // The loading time is learned from the first sight of a loading transport (the most "after loading" seconds seen; a transport first seen
     // half way through loading starts the bar from there), the journey time from the route (storage.fleetRoutes, learned once).
     const loadSeen = (tnt.data.storage.fleetLoad ||= {});
@@ -149,13 +149,9 @@ function incomingBlock(cityId, key = null) {
         if (!(total > 0)) return text;
         const here = f.loading ? lt - loadSec : lt + (journeyProgress(f, routes, t) ?? 0) * jr;
         const redW = lt / total * 100, pos = Math.max(0, Math.min(100, here / total * 100));
-        // only what is LEFT is in full colour: the part already done is the same colours faded; the remaining loading is red, the journey green, and a black line
-        // marks where loading ends (none once the transport is sailing)
-        const redLeft = f.loading ? redW - pos : 0;
-        const line = f.loading ? `<span style="position:absolute;left:${redW}%;top:0;bottom:0;width:2px;margin-left:${redW >= 100 ? -2 : -1}px;background:#000;"></span>` : '';
-        const title = `${f.loading ? `loading ${formatDuration(loadSec)} left` : 'sailing'}${jr ? `, ${f.loading ? 'then ' : ''}${formatDuration(f.loading ? jr : Math.max(0, (f.arriveAt - t) / 1000))} at sea` : ', journey time of this route not learned yet'}`;
-        const faded = (c, l, w) => (w > 0 ? `<span style="position:absolute;left:${l}%;width:${w}%;top:1px;bottom:1px;background:${c};opacity:.3;"></span>` : '');
-        return box(faded('#ea6b62', 0, redW) + faded('#7cc47c', redW, 100 - redW) + seg('#ea6b62', pos, redLeft) + seg('#7cc47c', Math.max(pos, redW), 100 - Math.max(pos, redW)) + line, title);
+        const marker = `<span style="position:absolute;left:${pos}%;top:0;bottom:0;width:2px;margin-left:${pos >= 100 ? -2 : pos <= 0 ? 0 : -1}px;background:#000;"></span>`;
+        const title = `${lt ? `loading ${formatDuration(lt)}` : 'loading time not seen'}${jr ? `, then ${formatDuration(jr)} at sea` : ', journey time of this route not learned yet'}`;
+        return box(seg('#ea6b62', 0, redW) + seg('#7cc47c', redW, 100 - redW) + marker, title);
     };
     const rows = fleets.map(f => ({ sw: null, cells: [cargoOf(f), mute(`${f.returning ? '← ' : ''}${f.other?.name || '?'}`), eta(f, now)] }));
     const goodsFleets = fleets.filter(f => !f.troops), troopFleets = fleets.filter(f => f.troops);

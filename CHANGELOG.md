@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Transport bar = whole journey again (3.4.0-dev.39)
+- Final reading of Ronny's request: the bar is the whole transport (loading + journey), loading red, journey green, a black line where the transport is now. Same as dev.36; the "only what is left" variants (dev.37, dev.38) are gone. The loading time is the largest "after loading" time seen for the transport, the journey time the learned route time.
+
 ### Changed: Transport bar keeps the done part in faded colours (3.4.0-dev.38)
 - The part of the trip already done is the same red / green, faded, instead of grey, so the loading part stays visible after loading ended; only the time left is in full colour.
 
