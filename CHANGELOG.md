@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Citizens colour is a gradient (3.4.0-dev.31)
+- The free citizens' share of the town's population sets the colour: green at 0 (full employment, bold), amber in between, red at 25% or more (hue 120 to 0). The 25% end is my pick; tell me if the red end should be another share.
+
 ### Changed: Population and Citizens go green when full (3.4.0-dev.30)
 - Same idea as the Scientists column. Population: green and bold when the town's population has reached its housing space (housing from the Town Hall view). Citizens (free citizens): green and bold at full employment, meaning fewer than 1 free citizen is left. Both readings of "full" are my interpretation of Ronny's request (2026-12-23).
 

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.30
+// @version      3.4.0-dev.31
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -9509,8 +9509,13 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           }
           if (settings.showCitizens) {
             const val2 = parseInt(Math.round(city.citizens)).toLocaleString();
-            const fullJobs = Number.isFinite(city.citizens) && city.citizens < 1;
-            html += `<td class="tnt_citizens tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="citizens" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fullJobs ? "color:#060;font-weight:bold;" : ""}">${val2}</td>`;
+            const pop = Math.round(city.population);
+            let cCol = "";
+            if (Number.isFinite(city.citizens) && Number.isFinite(pop) && pop > 0) {
+              const share = Math.min(1, Math.max(0, city.citizens / pop) / 0.25);
+              cCol = `color:hsl(${Math.round(120 * (1 - share))},75%,28%);${city.citizens < 1 ? "font-weight:bold;" : ""}`;
+            }
+            html += `<td class="tnt_citizens tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="citizens" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${cCol}">${val2}</td>`;
           }
           if (settings.showGold) {
             const g = tnt.dataCollector.cityNetGold(cityId);
