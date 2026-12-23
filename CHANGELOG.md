@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed: Sending from the shipping dialog sometimes failed (3.4.0-dev.2)
+- Cause (from Ronny's report, command.failed at 08:56:41 and 08:56:56 between sends): the game's request token changes with every request the server handles. TNT's follow-up Trade Fleet reads (0.8, 5 and 15 s after a send) and route reads ran at the same time as the next send, so one of the two arrived with an outdated token and was refused (TXT_ERROR_WRONG_REQUEST_ID). The refused order is not executed, which is why a second click worked and the fleets still registered.
+- All TNT requests that carry the token (route read, send, Trade Fleet, troops, battles, highscore search) now run one after the other, and the token is read when the request's turn comes.
+- A send refused for an outdated token (or answered with no feedback at all) is repeated once at once with the token that came back. A refused order is never repeated otherwise. The send has a 20 s timeout.
+- The failed event now carries the game's text, its key and the start of the reply, so the dev report shows the real reason. Real failure reply text still not recorded: cause is inferred from timing.
+
 ### Fixed: Advisor alerts (toast, desktop notification, beep) now accept the advisor names the game may use and can actually sound (3.4.0-dev.1)
 - The header reader only knew the keys cities/military/research/diplomacy; it now also accepts mayor, general, scientist, diplomat and an `alert` flag. The beep used a fresh audio context per alert, which browsers keep silent without a click; it is now one shared context unlocked by the first click or key press (two short tones), and desktop notification permission is asked on that first click too.
 - Dev report: probe "advisor alerts" (stored state, permission, audio state), a line per header read with the raw advisor values, and "advisors: unknown header shape" if the shape is still not recognised. Real shape still unconfirmed.

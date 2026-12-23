@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.1
+// @version      3.4.0-dev.2
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2808,7 +2808,10 @@
     const fb = tuples.find((t) => Array.isArray(t) && t[0] === "provideFeedback");
     const list = fb && Array.isArray(fb[1]) ? fb[1] : [];
     const text2 = list.map((x) => x && x.text).filter(Boolean).join(" ");
-    return { ok: list.length > 0 && list.every((x) => x && x.type === 10), text: text2 || "no answer from the game" };
+    const key2 = list.map((x) => x && x.locakey).filter(Boolean).join(" ");
+    const ok = list.length > 0 && list.every((x) => x && x.type === 10);
+    const badToken = !ok && (/WRONG_REQUEST_ID/i.test(key2) || list.length === 0);
+    return { ok, text: text2 || "no answer from the game", key: key2, badToken };
   }
   function replyToken(text2) {
     try {
@@ -3676,6 +3679,13 @@
     }
   }
   var ownToken = null;
+  var netChain = Promise.resolve();
+  var serial = (fn) => (...a) => {
+    const run = netChain.then(() => fn(...a));
+    netChain = run.catch(() => {
+    });
+    return run;
+  };
   var modelToken = () => (typeof ikariam !== "undefined" ? ikariam.model?.actionRequest : null) ?? null;
   function currentToken() {
     return ownToken && ownToken.seenModel === modelToken() ? ownToken.token : modelToken();
@@ -3843,13 +3853,16 @@
     tnt.core.bus.emit("ikariam:troops.seen", tm, "ikariam");
     return true;
   }
+  var refreshTroopsQ = serial(refreshTroops);
   function afterOrder() {
     [800, 5e3].forEach((t) => setTimeout(() => {
-      Promise.resolve(refreshTroops()).catch(() => {
+      Promise.resolve(refreshTroopsQ()).catch(() => {
       });
     }, t));
     return true;
   }
+  var refreshFleetQ = serial(refreshFleet);
+  var fetchBattleQ = serial(fetchBattle);
   function afterSend(delayMs = 800) {
     try {
       tnt.ikariam.lastSendAt = Date.now();
@@ -3860,7 +3873,7 @@
     } catch (e) {
     }
     [delayMs, 5e3, 15e3].forEach((t) => setTimeout(() => {
-      Promise.resolve(refreshFleet()).catch(() => {
+      Promise.resolve(refreshFleetQ()).catch(() => {
       });
     }, t));
     return true;
@@ -3888,17 +3901,31 @@
       issue("rejected", { command: "transport.send", reason: "invalid-input" });
       return { ok: false, text: "invalid order" };
     }
-    const token = currentToken();
-    const body = buildTransportBody({ srcId: s, dstId: d, cargo, ships: n2, freighters: fr, token, fields });
-    if (dryRun !== false) {
-      issue("issued", { command: "transport.send", srcId: s, dstId: d, ships: n2, dryRun: true });
-      return { ok: true, dryRun: true, text: "dry run, nothing sent", body };
+    let body = null, text2 = "", result = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      body = buildTransportBody({ srcId: s, dstId: d, cargo, ships: n2, freighters: fr, token: currentToken(), fields });
+      if (dryRun !== false) {
+        issue("issued", { command: "transport.send", srcId: s, dstId: d, ships: n2, dryRun: true });
+        return { ok: true, dryRun: true, text: "dry run, nothing sent", body };
+      }
+      try {
+        const ctl = new AbortController(), timer2 = setTimeout(() => ctl.abort(), 2e4);
+        try {
+          const res = await fetch("/index.php", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest" }, body, signal: ctl.signal });
+          text2 = await res.text();
+        } finally {
+          clearTimeout(timer2);
+        }
+      } catch (e) {
+        issue("failed", { command: "transport.send", srcId: s, dstId: d, ships: n2, reason: e && e.name === "AbortError" ? "timeout" : "request failed" });
+        return { ok: false, text: e && e.name === "AbortError" ? "the game did not answer in 20 seconds" : "request failed" };
+      }
+      keepToken(text2);
+      result = parseSendReply(text2);
+      if (!result.ok && result.badToken && attempt === 0) continue;
+      break;
     }
     try {
-      const res = await fetch("/index.php", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest" }, body });
-      const text2 = await res.text();
-      keepToken(text2);
-      const result = parseSendReply(text2);
       if (result.ok) {
         const onScreen = (tnt.ikariam.observer?.snapshot().cityId ?? null) === s;
         if (onScreen) {
@@ -3912,7 +3939,7 @@
         }
         result.onScreen = onScreen;
       }
-      issue(result.ok ? "issued" : "failed", { command: "transport.send", srcId: s, dstId: d, ships: n2 });
+      issue(result.ok ? "issued" : "failed", { command: "transport.send", srcId: s, dstId: d, ships: n2, ...result.ok ? {} : { reason: result.text, key: result.key || null, head: text2.slice(0, 200) } });
       if (result.ok) afterSend();
       return result;
     } catch (e) {
@@ -3950,11 +3977,11 @@
   }
   tnt.ikariam.do = {
     header: { setFreeShips: setHeaderFreeShips },
-    transport: { prepare: prepareTransport, send: sendTransport },
-    fleet: { refresh: refreshFleet, afterSend },
-    troops: { refresh: refreshTroops, afterOrder },
-    battles: { list: () => fetchBattle("list"), report: (id) => fetchBattle("report", id), last: () => fetchBattle.last || null },
-    highscore: { search: searchHighscore, last: () => searchHighscore.last || null },
+    transport: { prepare: serial(prepareTransport), send: serial(sendTransport) },
+    fleet: { refresh: refreshFleetQ, afterSend },
+    troops: { refresh: refreshTroopsQ, afterOrder },
+    battles: { list: () => fetchBattleQ("list"), report: (id) => fetchBattleQ("report", id), last: () => fetchBattle.last || null },
+    highscore: { search: serial(searchHighscore), last: () => searchHighscore.last || null },
     window: {
       // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
       // Ask the game to resize its windows to their content (call after folding sections or switching tabs).

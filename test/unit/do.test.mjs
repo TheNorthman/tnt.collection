@@ -125,6 +125,9 @@ test('the transport view gives journey time, free ships and hidden fields', () =
 test('the answer: type 10 is success, anything else a refusal', () => {
   assert.equal(parseSendReply([['provideFeedback', [{ text: 'Your order has been carried out.', type: 10 }]]]).ok, true);
   assert.equal(parseSendReply([['provideFeedback', [{ text: 'Not enough.', type: 11 }]]]).ok, false);
+  assert.equal(parseSendReply([['provideFeedback', [{ text: 'Not enough.', type: 11 }]]]).badToken, false);
+  assert.equal(parseSendReply([['provideFeedback', [{ text: 'x', type: 11, locakey: 'TXT_ERROR_WRONG_REQUEST_ID' }]]]).badToken, true);
+  assert.equal(parseSendReply([['updateGlobalData', {}]]).badToken, true);
   assert.equal(parseSendReply([]).ok, false);
 });
 test('without dryRun:false the order is not sent', async () => {

@@ -167,6 +167,11 @@ function feedGame(text) {
 // Our own requests get a fresh token in their reply that the game never sees; the next order must use it (WRONG_REQUEST_ID otherwise).
 // Used only while the game's own token has not moved on since (any later game request carries a newer one).
 let ownToken = null; // { token, seenModel }
+// Every request that carries the action token runs one after the other. The server rotates the token with each request it handles, so two of our
+// own requests in flight at once (a Trade Fleet read 5 s after a send while the next send leaves, a route read next to a send) make the second one
+// fail with TXT_ERROR_WRONG_REQUEST_ID. The token is read when the request's turn comes, never before.
+let netChain = Promise.resolve();
+const serial = (fn) => (...a) => { const run = netChain.then(() => fn(...a)); netChain = run.catch(() => {}); return run; };
 const modelToken = () => (typeof ikariam !== 'undefined' ? ikariam.model?.actionRequest : null) ?? null;
 function currentToken() { return ownToken && ownToken.seenModel === modelToken() ? ownToken.token : modelToken(); }
 function keepToken(text) {
@@ -279,7 +284,10 @@ async function refreshTroops() {
     tnt.core.bus.emit('ikariam:troops.seen', tm, 'ikariam');
     return true;
 }
-function afterOrder() { [800, 5000].forEach(t => setTimeout(() => { Promise.resolve(refreshTroops()).catch(() => {}); }, t)); return true; }
+const refreshTroopsQ = serial(refreshTroops);
+function afterOrder() { [800, 5000].forEach(t => setTimeout(() => { Promise.resolve(refreshTroopsQ()).catch(() => {}); }, t)); return true; }
+const refreshFleetQ = serial(refreshFleet);
+const fetchBattleQ = serial(fetchBattle);
 // Register a transport right after it was sent (ours or the game's own dialog): read the Trade Fleet again at once, so the incoming
 // goods show in the tooltips without the player opening the Merchant Fleet. The fleet is in the view as soon as the order is accepted
 // (loading phase). Needs the option "fleetAutoRefresh" (default on); one retry when the first read fails.
@@ -287,7 +295,7 @@ function afterSend(delayMs = 800) {
     try { tnt.ikariam.lastSendAt = Date.now(); } catch (e) { /* only a hint for the journey time learning */ }
     try { if (tnt.settings?.get('fleetAutoRefresh', true) === false) return false; } catch (e) { /* option unreadable: default on */ }
     // the first read may come before the game lists the order: read again after 5 s and 15 s whatever the first read said
-    [delayMs, 5000, 15000].forEach(t => setTimeout(() => { Promise.resolve(refreshFleet()).catch(() => {}); }, t));
+    [delayMs, 5000, 15000].forEach(t => setTimeout(() => { Promise.resolve(refreshFleetQ()).catch(() => {}); }, t));
     return true;
 }
 // After the game handled our send it shows the Trading Port view; close it by clicking the game's own close control
@@ -312,14 +320,27 @@ async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, d
         issue('rejected', { command: 'transport.send', reason: 'invalid-input' });
         return { ok: false, text: 'invalid order' };
     }
-    const token = currentToken();
-    const body = buildTransportBody({ srcId: s, dstId: d, cargo, ships: n, freighters: fr, token, fields });
-    if (dryRun !== false) { issue('issued', { command: 'transport.send', srcId: s, dstId: d, ships: n, dryRun: true }); return { ok: true, dryRun: true, text: 'dry run, nothing sent', body }; }
-    try {
-        const res = await fetch('/index.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, body });
-        const text = await res.text();
+    let body = null, text = '', result = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+        body = buildTransportBody({ srcId: s, dstId: d, cargo, ships: n, freighters: fr, token: currentToken(), fields });
+        if (dryRun !== false) { issue('issued', { command: 'transport.send', srcId: s, dstId: d, ships: n, dryRun: true }); return { ok: true, dryRun: true, text: 'dry run, nothing sent', body }; }
+        try {
+            const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
+            try {
+                const res = await fetch('/index.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, body, signal: ctl.signal });
+                text = await res.text();
+            } finally { clearTimeout(timer); }
+        } catch (e) {
+            issue('failed', { command: 'transport.send', srcId: s, dstId: d, ships: n, reason: e && e.name === 'AbortError' ? 'timeout' : 'request failed' });
+            return { ok: false, text: e && e.name === 'AbortError' ? 'the game did not answer in 20 seconds' : 'request failed' };
+        }
         keepToken(text);
-        const result = parseSendReply(text);
+        result = parseSendReply(text);
+        // A refused token (another request got in between, e.g. one of the game's own) never executes the order: try once more with the token that came back.
+        if (!result.ok && result.badToken && attempt === 0) continue;
+        break;
+    }
+    try {
         if (result.ok) {
             // The reply holds the port view and the new header numbers. When the sending town is the one on screen, the game
             // handles it exactly as after its own Send button (the port redraws and the ship is loaded in the animation); our
@@ -329,7 +350,7 @@ async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, d
             if (onScreen) { if (feedGame(text)) setTimeout(closePortView, 600); else { try { tnt.ikariam.observer.observe(text); } catch (e) { /* our own data catches up at the next reply */ } } }
             result.onScreen = onScreen;
         }
-        issue(result.ok ? 'issued' : 'failed', { command: 'transport.send', srcId: s, dstId: d, ships: n });
+        issue(result.ok ? 'issued' : 'failed', { command: 'transport.send', srcId: s, dstId: d, ships: n, ...(result.ok ? {} : { reason: result.text, key: result.key || null, head: text.slice(0, 200) }) });
         if (result.ok) afterSend();
         return result;
     } catch (e) {
@@ -375,11 +396,11 @@ function setHeaderFreeShips({ ships = null, freighters = null } = {}) {
 
 tnt.ikariam.do = {
     header: { setFreeShips: setHeaderFreeShips },
-    transport: { prepare: prepareTransport, send: sendTransport },
-    fleet: { refresh: refreshFleet, afterSend },
-    troops: { refresh: refreshTroops, afterOrder },
-    battles: { list: () => fetchBattle('list'), report: (id) => fetchBattle('report', id), last: () => fetchBattle.last || null },
-    highscore: { search: searchHighscore, last: () => searchHighscore.last || null },
+    transport: { prepare: serial(prepareTransport), send: serial(sendTransport) },
+    fleet: { refresh: refreshFleetQ, afterSend },
+    troops: { refresh: refreshTroopsQ, afterOrder },
+    battles: { list: () => fetchBattleQ('list'), report: (id) => fetchBattleQ('report', id), last: () => fetchBattle.last || null },
+    highscore: { search: serial(searchHighscore), last: () => searchHighscore.last || null },
     window: {
         // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
         // Ask the game to resize its windows to their content (call after folding sections or switching tabs).
