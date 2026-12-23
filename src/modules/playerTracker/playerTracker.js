@@ -6,6 +6,7 @@ import { growthMultiUrl, citiesMultiUrl, parseGrowthMulti, parseCitiesMulti, MUL
 import { mergeList, mergeReport, mergeDetail, cleanup as cleanBattles, outcomeOf, opponent, lootTotal, lootSplit, sorted as sortedBattles, withPlayer, tally } from '../../shared/battles.js';
 import { removeSaved, formatMessages } from '../../shared/savedMessages.js';
 import { icon } from '../../shared/icons.js';
+import { parseGrid, gridHtml } from '../../shared/battleGrid.js';
 import { hidePremiumBanners } from '../../shared/premiumBanner.js';
 import { mergeSpies } from '../../ikariam/spyView.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
@@ -923,8 +924,9 @@ function battleField(b) {
         };
         const group = (side) => rows.filter(o => o.side === side).map(sideRow).join('');
         // the game's own grid of this round, when it was stored: drawn by the game's CSS (wrapper ids make its selectors match)
-        const grid = b.detail && b.detail[rd] && b.detail[rd].grid;
-        if (grid) return `<h4>Round ${rd}${b.rounds ? ` / ${b.rounds}` : ''}</h4><div id="militaryAdvisorDetailedReportView" class="tntGameGrid" style="overflow-x:auto">${grid}</div>`;
+        const dr = b.detail && b.detail[rd];
+        if (dr && typeof dr.grid === 'string') dr.grid = parseGrid(dr.grid) || undefined;   // an older build kept the HTML: now the small structure
+        if (dr && dr.grid) return `<h4>Round ${rd}${b.rounds ? ` / ${b.rounds}` : ''}</h4><div id="militaryAdvisorDetailedReportView" class="tntGameGrid" style="zoom:.85">${gridHtml(dr.grid)}</div>`;
         return `<h4>Round ${rd}${b.rounds ? ` / ${b.rounds}` : ''}</h4><div style="border:1px solid #6a8fa5;border-radius:4px;overflow:hidden;background:${bg}">`
             + `<div style="padding:1px 8px;font-size:11px;font-weight:bold;color:#fff;background:rgba(0,0,0,.28)">Attacker ${esc(((b.attacker || {}).name) || '')}</div>${group('attacker')}`
             + `<div style="height:2px;background:rgba(255,255,255,.6)"></div>`

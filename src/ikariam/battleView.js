@@ -3,6 +3,7 @@
 // and the owner. A report page has a title "Sea battle near Pacifica (21.12.2026 6:52:11)", "Attacker: Name[TAG] from Town", "Defender: ...",
 // "Outcome of the Battle - Round 2" tables (rows of "300 (-0)" per ship/unit type, icons only) and "Winners: / Losers:". A lost fleet shows
 // "Battle for Pacifica (date)" and "Your troops have been reported missing."
+import { parseGrid } from '../shared/battleGrid.js';
 const NL = '\u0001';
 const toText = (html) => String(html ?? '').replace(/<script\b[\s\S]*?<\/script>/gi, ' ').replace(/<(br|\/p|\/div|\/tr|\/h\d|\/li|\/table|\/ul)\b[^>]*>/gi, NL).replace(/<\/t[dh]>/gi, ' ').replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&bull;/g, ' ').replace(/&amp;/g, '&').replace(/&#0?39;|&apos;/g, "'").replace(/[ \t\r\f\v]+/g, ' ');
 const lines = (html) => toText(html).split(NL).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
@@ -108,7 +109,7 @@ export function parseDetailedRound(html) {
     if (!id || !rd) return null;
     const un = /class="militarySize"[^>]*>\s*(\d[\d,.]*)\s*\(\s*-?\s*(\d[\d,.]*)\s*\)/i.exec(h), mo = /class="morale[^"]*"[^>]*>\s*(\d+)\s*%/i.exec(h);
     const num = (x) => Number(String(x).replace(/[,.]/g, ''));
-    return { id, round: +rd[1], rounds: +rd[2], at: parseGameDate((/\((\d{1,2}\.\d{1,2}\.\d{4}[^)]*)\)/.exec(toText(h)) || [])[1]), units: un ? num(un[1]) : null, lost: un ? num(un[2]) : null, morale: mo ? +mo[1] : null, grid: extractBattlefield(h) };
+    return { id, round: +rd[1], rounds: +rd[2], at: parseGameDate((/\((\d{1,2}\.\d{1,2}\.\d{4}[^)]*)\)/.exec(toText(h)) || [])[1]), units: un ? num(un[1]) : null, lost: un ? num(un[2]) : null, morale: mo ? +mo[1] : null, grid: parseGrid(extractBattlefield(h)) };
 }
 // a reply: changeView tuples of the military views. Returns { list, report } (either may be empty/null)
 export function parseBattleReply(tuples) {

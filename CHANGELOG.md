@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: the battle grid is stored as a small structure, about 1 KB per round instead of 7 KB (3.4.0-dev.66)
+- Each slot is kept as `[unit code, units, lost, loss px, ammo px]`, spacers and empty slots as numbers (`src/shared/battleGrid.js`, tested with a round trip). The game's own markup is rebuilt from it when the battle is shown, so the game's CSS still draws it. Grids stored by dev.64 as HTML are converted when first shown. The grid is shown at 85 % so it fits the window without a sideways scrollbar.
+
 ### Added: the game's own battle grid is stored and shown (3.4.0-dev.64)
 - The Detailed battle report page of a round is plain server HTML (`div#battlefield` with `field`, `location`, `slot fleet_small s2xx` blocks, sizes from the game's CSS; recorded from a dev report 2026-12-23). TNT now keeps that block per round (about 7 KB) and shows it in the battle view, so it looks like the game's. It is stored whenever a detailed round page is seen, and the auto reader fetches the missing rounds (at most 12 requests per run, 15 s apart, the game's own request with the current token). Rounds without a stored grid keep the simple unit-picture rows. Not yet seen in the game: whether the game's CSS applies outside the Military window.
 
