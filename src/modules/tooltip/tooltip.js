@@ -594,6 +594,22 @@ tnt.tooltip = {
                     [...groups.entries()].sort((x, y) => x[0] - y[0]).forEach(([, list]) => blocks.push(list.map(costBlock).find(Boolean) || null));
                 }
                 cellBlocks = blocks.filter(Boolean);
+                // Upgrading frame: one per building under construction (replaces the "upgrading to N" tag). The game gives only the end time,
+                // so the start is the moment TNT first saw this construction (kept in storage.upgradeSeen): the bar is exact when TNT saw it start.
+                const upFrames = levels.filter(b => b.underConstruction).map(b => {
+                    const to = lvlOf(b) + 1, now = Date.now();
+                    const end = Number.isFinite(b.completedAt) && b.completedAt > 0 ? (b.completedAt > 1e12 ? b.completedAt : b.completedAt * 1000) : 0;
+                    const sk = `${cityId}:${b.position}:${to}`, seen = (tnt.data.storage.upgradeSeen ||= {});
+                    if (end && !seen[sk]) { seen[sk] = { first: now, end }; for (const k of Object.keys(seen)) if (seen[k].end < now - 864e5) delete seen[k]; }
+                    const first = seen[sk]?.first || now, total = end > first ? end - first : 0, left = end > now ? (end - now) / 1000 : 0;
+                    const label = `To level ${to}`;
+                    const body = end
+                        ? segBar({ segs: [{ n: Math.max(0, total - (end - now)) || 0.001, color: '#b98a4e', title: 'done (counted from when TNT first saw the construction)' }, { n: Math.max(0, end - now), color: 'rgba(0,0,0,0)', title: 'left' }], label, right: left > 0 ? `${formatDuration(left)} left` : 'done' })
+                          + `<div style="font-size:10.5px;color:#6b5d3c;">ready ${new Date(end).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</div>`
+                        : segBar({ segs: [{ n: 1, color: '#b98a4e', title: 'under construction' }], label, right: 'time unknown' });
+                    return { html: frame(levels.length > 1 ? `Upgrading #${b.position}` : 'Upgrading', body) };
+                });
+                cellBlocks = [...upFrames, ...cellBlocks];
                 // Town Hall cell: what the Town Hall view told us about this town (needs that view opened once).
                 const th = key === 'townHall' ? (city.townHall || (Number.isFinite(city.tavern?.growth) ? {} : null)) : null;
                 if (th) {
@@ -619,7 +635,7 @@ tnt.tooltip = {
                     if (face || ok(th.satisfaction) || right.length) thFoot = `<div style="overflow:hidden;color:#000;">${right.length ? `<div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${right.join('<br>')}</div>` : ''}<div style="font-size:17px;font-weight:bold;line-height:26px;">${face ? faceImg(face).replace('<img ', '<img style="height:24px;vertical-align:middle;" ') + ' ' : ''}${ok(th.satisfaction) ? fmt(th.satisfaction) : ''}<span style="font-size:11px;font-weight:normal;"> ${th.mood || ''}</span></div></div>`;
                 }
                 const upgr = levels.find(b => b.underConstruction);
-                status = upgr ? { text: levels.length === 1 ? `upgrading to ${lvlOf(upgr) + 1}` : 'under construction', kind: 'bad' } : levels.some(b => b.upgradable) ? { text: 'upgradable', kind: 'good' } : null;
+                status = upgr ? null : levels.some(b => b.upgradable) ? { text: 'upgradable', kind: 'good' } : null;
             }
 
             const replacements = {

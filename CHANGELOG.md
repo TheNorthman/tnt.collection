@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: "Upgrading" frame with a progress bar in building tooltips (3.4.0-dev.49)
+- The "upgrading to N" tag is gone. A building under construction gets its own Upgrading frame (above Next level): brown progress bar, target level, time left and the clock time it is ready. The game only gives the end time, so the start is when TNT first saw the construction (stored in `upgradeSeen`); a construction first seen halfway shows the bar from that moment.
+
 ### Changed: Transport frame on top of the Town Hall tooltip (3.4.0-dev.48)
 - In the Town Hall and Palace tooltips the Transport frame now sits above the Next level frame.
 
