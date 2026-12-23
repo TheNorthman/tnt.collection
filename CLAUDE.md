@@ -16,6 +16,7 @@ TNT Collection: a userscript (Tampermonkey) for the browser game Ikariam. Being 
 - **Ronny decides when it is done:** a feature is accepted when he says "resolved" or confirms it works; until then say what is unverified.
 - **Privacy and requests:** TNT only reads replies the game sends anyway; its own requests are the game's own request (current token) or the ika-map reads, which send only public player names and are switchable in Options. No visible text may say "ika-map" (say "online data"); the `@connect` header stays.
 - **Never change the game's own look without reason:** TNT adds to the game's markup, keeps the game's town order, and uses the game's own pictures where it can (`docs/icons.md`).
+- **Players are identified by id, not by name** (Ronny, 2026-12-23: he renamed NordicRuler to TheNorthman and TNT showed two players). Any new feature that stores or looks up a player uses the player id (island town `ownerId`, profile link `avatarId`) and keeps the name only as the label; records with the same id are merged (`reconcileRenames` in `src/shared/playerTrack.js`). See `game-mechanics.md` "Players are identified by id".
 - **Real windows and side boxes** are made with one `changeHTML` call (main box plus `div.dynamic` boxes), see `game-mechanics.md` "Windows and side boxes".
 
 ## How Ronny wants to work
