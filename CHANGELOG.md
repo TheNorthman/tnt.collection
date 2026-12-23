@@ -2,8 +2,8 @@
 
 ## [Unreleased]
 
-### Fixed: "Me" row of the island mine tables shows the workers (3.4.0-dev.41)
-- The Me row is the game's own-donation row, which has no worker count, so it showed "?". It now takes the workers from your own player's row of the same mine (the row tagged "me").
+### Fixed: "Me" row of the island mine tables shows the workers (3.4.0-dev.42)
+- The Me row is the game's own-donation row, which has no worker count, so it showed "?". It now takes the workers from your own player's row of the same mine (the row of your own record).
 
 ### Changed: Transport time is always loading + journey (3.4.0-dev.40)
 - The time on the transport bar is the whole way to arrival (loading left + journey) all the time, not "after loading ~5m". Only when the route's journey time has not been learned yet does it still say "after loading".
