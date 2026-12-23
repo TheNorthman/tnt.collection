@@ -209,7 +209,11 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                 ['tntTooltipShowProduction', tnt.settings.get('tooltipShowProduction', true) !== false, 'Show Production', 'List the producing towns in the tooltip of a resource the town does not produce itself'],
                 ['tntTooltipShowIncome', tnt.settings.get('tooltipShowIncome', true) !== false, 'Show Income', 'List citizens, priests and scientists income in the Gold tooltip of a town'],
                 ['tntTooltipShowTransports', tnt.settings.get('tooltipShowTransports', true) !== false, 'Show Transports', 'List the goods on their way in the town and resource tooltips (the brown part of the warehouse bar stays)']
-            ])) + secShip);
+            ]) + (() => {
+                const cur = tnt.settings.get('tooltipProduceHours', 24);
+                const opts = [1, 2, 4, 6, 8, 12, 24, 48, 72].map(n => `<option value="${n}"${n === cur ? ' selected="selected"' : ''}>${n}</option>`).join('');
+                return `<tr><td colspan="2" class="tntOpt">Orange in cost bars: produced in <select id="tntTooltipProduceHours" class="tntSelect">${opts}</select> hours${help('In the Next level cost bar the orange part is what the town itself produces within this many hours of the missing amount')}</td></tr>`;
+            })())) + secShip);
 
         const tabIsland = cols(section('Island view', rows([
             ['tntIslandShowCityLvl', settings.showCityLvl, 'Town levels on islands', 'Show the town hall level of each town on the island']
@@ -362,6 +366,8 @@ tnt.events.attachOptionsEventHandlers = function () {
             });
 
             // Specialty column: which building position it shows
+            const prodH = parseInt($('#tntTooltipProduceHours').val(), 10);
+            if (Number.isInteger(prodH) && prodH > 0 && prodH <= 720) tnt.settings.set('tooltipProduceHours', prodH);
             const specPos = parseInt($('#tntSpecialtyPosition').val(), 10);
             if (Number.isInteger(specPos) && specPos >= 0 && specPos <= 16) tnt.settings.set('cityShowSpecialtyPosition', specPos);
 

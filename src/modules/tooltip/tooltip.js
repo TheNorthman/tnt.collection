@@ -418,14 +418,18 @@ tnt.tooltip = {
                 const miss = need !== null && have !== null ? Math.max(0, need - have) : 0;
                 let waitCell = '', haveCell;
                 // One bar for Have and Missing, scaled to the cost: green = have, brown = on its way, red = still missing
-                const bar = (gp, bp, left, right, title) => `<span title="${title}" style="position:relative;display:inline-block;width:130px;height:16px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:#ea6b62;overflow:hidden;vertical-align:middle;"><span style="position:absolute;left:0;top:0;bottom:0;width:${gp}%;background:#7cc47c;"></span><span style="position:absolute;left:${gp}%;top:0;bottom:0;width:${bp}%;background:#b98a4e;"></span><span style="position:absolute;left:4px;top:0;line-height:15px;font-weight:bold;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;">${left}</span><span style="position:absolute;right:4px;top:0;line-height:15px;font-weight:bold;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;">${right}</span></span>`;
+                const bar = (gp, bp, left, right, title, op = 0) => `<span title="${title}" style="position:relative;display:inline-block;width:130px;height:16px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:#ea6b62;overflow:hidden;vertical-align:middle;"><span style="position:absolute;left:0;top:0;bottom:0;width:${gp}%;background:#7cc47c;"></span><span style="position:absolute;left:${gp}%;top:0;bottom:0;width:${bp}%;background:#b98a4e;"></span><span style="position:absolute;left:${gp + bp}%;top:0;bottom:0;width:${op}%;background:#f0a030;"></span><span style="position:absolute;left:4px;top:0;line-height:15px;font-weight:bold;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;">${left}</span><span style="position:absolute;right:4px;top:0;line-height:15px;font-weight:bold;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;">${right}</span></span>`;
                 if (need === null || have === null) haveCell = `<span style="color:${mute};">${have === null ? '?' : fmt(have)}</span>`;
                 else if (miss <= 0) haveCell = bar(100, 0, fmt(have), 'ok', 'Have enough');
                 else {
                     const ps = productionPerSecond(city, i.resource);
                     const coming = cargoTotals(incomingTo(tnt.data.storage.movements, cityId, Date.now(), i.resource))[i.resource] || 0;
                     const gp = Math.round(have / need * 100), bp = Math.min(100 - gp, Math.round(Math.min(coming, miss) / need * 100));
-                    haveCell = bar(gp, bp, fmt(have), `-${fmt(miss)}`, `Green: have ${fmt(have)}. Brown: ${fmt(coming)} on its way. Red: ${fmt(miss)} missing`);
+                    // orange: what the town itself produces within the chosen number of hours, of the part that is still missing
+                    const hrs = tnt.settings.get('tooltipProduceHours', 24);
+                    const made = ps > 0 ? Math.min(ps * hrs * 3600, miss - Math.min(coming, miss)) : 0;
+                    const op = Math.min(100 - gp - bp, Math.round(made / need * 100));
+                    haveCell = bar(gp, bp, fmt(have), `-${fmt(miss)}`, `Green: have ${fmt(have)}. Brown: ${fmt(coming)} on its way. Orange: ${fmt(made)} produced in ${hrs}h. Red: the rest, still missing`, op);
                     if (ps > 0) { const w = miss / ps; maxWait = Math.max(maxWait, w); waitCell = formatDuration(w); }
                     else if (coming < miss) needsMove = true;
                     missingKnown.push(i.resource);

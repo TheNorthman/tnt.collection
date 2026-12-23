@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: Orange part in the Next level cost bar = produced in x hours (3.4.0-dev.7)
+- For a resource the town produces itself (wood, or its trade good) the bar gets an orange part: what the town makes within x hours, of the amount still missing after goods on their way. Red is the rest. x is set in Options > City > Tooltips ("produced in x hours", default 24, setting tooltipProduceHours). The Wait column still shows the full time to produce the missing amount.
+
 ### Changed: Next level cost table has one Have / missing bar (3.4.0-dev.6)
 - Have and Missing are one bar scaled to the cost: green = have, brown = on its way (all fleets to the town), red = still missing. Text: have on the left, -missing (or ok) on the right. Replaces the dev.5 colouring. This is the colour rule for TNT in general: Have = green, underway = brown, missing = red.
 
