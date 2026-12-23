@@ -1102,11 +1102,19 @@ function clickTableSort(th) {
     tableSorts[ti] = cur && cur.col === ci ? { col: ci, dir: -cur.dir } : { col: ci, dir: ci === 0 ? 1 : -1 };
     applyTableSorts(th.closest('.tntPane')); return true;
 }
+let lastDrawError = null;
 function rerender() {
     const root = document.querySelector('#TNTPlayers .tntPane');
     if (root) {
         { const sb = document.getElementById('tntMapSide'); if (sideWanted() && (!sb || sb.getAttribute('data-kind') !== sideKind())) return openDialog(); }   // the side box must appear or go: the game builds it from the view's HTML
-        root.innerHTML = panelHtml(); applyTableSorts(root); updateSide(); tnt.ikariam.do.window.refit(); return true;
+        // a view that cannot be drawn must never leave the user stuck: show the error and a way back, and keep it for the dev report
+        try { root.innerHTML = panelHtml(); } catch (err) {
+            lastDrawError = { view: navSortKey(), message: String(err && err.message || err), stack: String(err && err.stack || '').split('\n').slice(0, 4).join(' | ') };
+            root.innerHTML = `<div class="tntPt"><input type="button" class="button tntPtBack" value="\u25C0 Intelligence Center" /><div style="color:#b52a2a;margin-top:6px">This view could not be drawn: ${esc(lastDrawError.message)}</div></div>`;
+            return true;
+        }
+        try { applyTableSorts(root); } catch (err) { lastDrawError = { view: navSortKey(), message: 'sorting: ' + String(err && err.message || err) }; }
+        updateSide(); tnt.ikariam.do.window.refit(); return true;
     }
     return false;
 }
@@ -1325,6 +1333,7 @@ export const playerTrackerModule = {
             catch (err) { /* never break the game */ }
         });
         setTimeout(() => { try { if (Date.now() - (bstore().autoOkAt || 0) > BT_DAY) battleAuto('daily').catch(() => { /* ignore */ }); } catch (err) { /* ignore */ } }, 75000);
+        tnt.debug?.probe?.('intelligence center: last draw error', () => lastDrawError || 'none');
         tnt.debug?.probe?.('battles: auto reader', () => ({ stored: Object.keys(bstore().battles).length, withDetail: Object.values(bstore().battles).filter(b => b.detailSeen).length, lastRun: bstore().autoAt ? `${Math.round((Date.now() - bstore().autoAt) / 60000)} min ago` : null, log: bstore().autoLog || [], lastFetch: tnt.ikariam.do?.battles?.last?.() || null }));
         ctx.bus.on('ikariam:spies.seen', (e) => {   // Hideout and spy mission window: where the spies are
             try { if (mergeSpies(sstore(), e.payload)) { save(); if (document.querySelector('#TNTPlayers .tntPane') && (nav.v === 'dash' || nav.v === 'player')) rerender(); } } catch (err) { tnt.core.debug.warn(`[TNT] spies failed: ${err && err.message}`, 1); }

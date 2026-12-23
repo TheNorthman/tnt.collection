@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.54
+// @version      3.4.0-dev.55
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7513,6 +7513,7 @@ ${line}
     applyTableSorts(th.closest(".tntPane"));
     return true;
   }
+  var lastDrawError = null;
   function rerender() {
     const root = document.querySelector("#TNTPlayers .tntPane");
     if (root) {
@@ -7520,8 +7521,18 @@ ${line}
         const sb = document.getElementById("tntMapSide");
         if (sideWanted() && (!sb || sb.getAttribute("data-kind") !== sideKind())) return openDialog();
       }
-      root.innerHTML = panelHtml();
-      applyTableSorts(root);
+      try {
+        root.innerHTML = panelHtml();
+      } catch (err) {
+        lastDrawError = { view: navSortKey(), message: String(err && err.message || err), stack: String(err && err.stack || "").split("\n").slice(0, 4).join(" | ") };
+        root.innerHTML = `<div class="tntPt"><input type="button" class="button tntPtBack" value="\u25C0 Intelligence Center" /><div style="color:#b52a2a;margin-top:6px">This view could not be drawn: ${esc2(lastDrawError.message)}</div></div>`;
+        return true;
+      }
+      try {
+        applyTableSorts(root);
+      } catch (err) {
+        lastDrawError = { view: navSortKey(), message: "sorting: " + String(err && err.message || err) };
+      }
       updateSide();
       tnt.ikariam.do.window.refit();
       return true;
@@ -7880,6 +7891,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         } catch (err) {
         }
       }, 75e3);
+      tnt.debug?.probe?.("intelligence center: last draw error", () => lastDrawError || "none");
       tnt.debug?.probe?.("battles: auto reader", () => ({ stored: Object.keys(bstore().battles).length, withDetail: Object.values(bstore().battles).filter((b) => b.detailSeen).length, lastRun: bstore().autoAt ? `${Math.round((Date.now() - bstore().autoAt) / 6e4)} min ago` : null, log: bstore().autoLog || [], lastFetch: tnt.ikariam.do?.battles?.last?.() || null }));
       ctx.bus.on("ikariam:spies.seen", (e) => {
         try {

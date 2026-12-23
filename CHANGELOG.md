@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Diagnostics: Intelligence Center never leaves you stuck on a view that cannot be drawn (3.4.0-dev.55)
+- If drawing a view fails, the pane now shows the error and a back button, and the dev report has a probe "intelligence center: last draw error". Added while looking for "click a battle report and cannot get back" (cause not found yet).
+
 ### Changed: narrower Transport frame (3.4.0-dev.54)
 - The Transport total is a line under the table instead of a table row (its long goods cell made the whole tooltip wide), and the transport bar is 96 px instead of 110.
 
