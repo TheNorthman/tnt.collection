@@ -990,6 +990,18 @@ async function battleAuto(why) {
     } catch (e) { log(`error ${e && e.message}`); }
     finally { battleBusy = false; save(); }
 }
+// Opening a battle: the rounds without a stored grid are read now (a few seconds apart), so the round buttons fill up without waiting for the auto reader
+let roundBusy = false;
+async function fetchRoundsOf(key) {
+    const b = bstore().battles[key], api = tnt.ikariam.do && tnt.ikariam.do.battles;
+    if (roundBusy || !b || !b.id || b.missing || !(b.rounds > 0) || !api || !api.round) return;
+    const need = Array.from({ length: Math.min(b.rounds, 12) }, (_, i) => i + 1).filter(r => !b.detail?.[r]?.grid);
+    if (!need.length) return;
+    roundBusy = true;
+    try {
+        for (const r of need) { if (await api.round(b.id, r)) { save(); if (nav.v === 'battle' && nav.key === key) rerender(); } await new Promise(res => setTimeout(res, 3000)); }
+    } catch (e) { /* ignore */ } finally { roundBusy = false; }
+}
 const LOOT_ICON = { wood: 'wood', wine: 'wine', marble: 'marble', crystal: 'glass', sulfur: 'sulfur', gold: 'gold' };
 const lootChips = (m) => Object.entries(m).map(([r, n]) => `<span style="white-space:nowrap;margin-right:8px"><img src="/cdn/all/both/resources/icon_${LOOT_ICON[r] || r}.png" alt="" title="${esc(r)}" style="height:16px;vertical-align:middle" onerror="this.remove()"> <b>${fmt(n)}</b> ${esc(r)}</span>`).join('');
 const lootLine = (list) => { const t = lootSplit(list, ownTownNames()), g = Object.keys(t.gained).length, l = Object.keys(t.lost).length; return g || l ? `<div style="margin:3px 0">${g ? `<b style="color:#1d7a1d">Looted:</b> ${lootChips(t.gained)}` : ''}${l ? ` &nbsp; <b style="color:#b52a2a">Lost to them:</b> ${lootChips(t.lost)}` : ''}</div>` : ''; };
@@ -1582,7 +1594,7 @@ function onClick(e) {
     if (gsel) { const pt = (tnt.data.storage.playerTracker ||= { players: {} }); pt.graphSel = gsel.getAttribute('data-graph-sel'); pt.graphHide = []; graphHidden.clear(); save(); rerender(); return; }
     if (t.closest('[data-go-battles]')) { nav = { v: 'battles' }; if (!rerender()) openDialog(); return; }
     const goB = t.closest('[data-go-battle]');
-    if (goB && !t.closest('[data-go-player]')) { nav = { v: 'battle', key: goB.getAttribute('data-go-battle') }; if (!rerender()) openDialog(); return; }
+    if (goB && !t.closest('[data-go-player]')) { nav = { v: 'battle', key: goB.getAttribute('data-go-battle') }; if (!rerender()) openDialog(); fetchRoundsOf(nav.key); return; }
     const brd = t.closest('[data-bt-round]');
     if (brd && nav.v === 'battle') { battleRound[nav.key] = Number(brd.getAttribute('data-bt-round')); rerender(); return; }
     const bf = t.closest('[data-bt-filter]');

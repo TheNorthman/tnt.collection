@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.70
+// @version      3.4.0-dev.71
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7456,6 +7456,26 @@ ${line}
       save();
     }
   }
+  var roundBusy = false;
+  async function fetchRoundsOf(key2) {
+    const b = bstore().battles[key2], api2 = tnt.ikariam.do && tnt.ikariam.do.battles;
+    if (roundBusy || !b || !b.id || b.missing || !(b.rounds > 0) || !api2 || !api2.round) return;
+    const need2 = Array.from({ length: Math.min(b.rounds, 12) }, (_, i) => i + 1).filter((r) => !b.detail?.[r]?.grid);
+    if (!need2.length) return;
+    roundBusy = true;
+    try {
+      for (const r of need2) {
+        if (await api2.round(b.id, r)) {
+          save();
+          if (nav.v === "battle" && nav.key === key2) rerender();
+        }
+        await new Promise((res) => setTimeout(res, 3e3));
+      }
+    } catch (e) {
+    } finally {
+      roundBusy = false;
+    }
+  }
   var LOOT_ICON = { wood: "wood", wine: "wine", marble: "marble", crystal: "glass", sulfur: "sulfur", gold: "gold" };
   var lootChips = (m) => Object.entries(m).map(([r, n2]) => `<span style="white-space:nowrap;margin-right:8px"><img src="/cdn/all/both/resources/icon_${LOOT_ICON[r] || r}.png" alt="" title="${esc3(r)}" style="height:16px;vertical-align:middle" onerror="this.remove()"> <b>${fmt2(n2)}</b> ${esc3(r)}</span>`).join("");
   var lootLine = (list) => {
@@ -8508,6 +8528,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     if (goB && !t.closest("[data-go-player]")) {
       nav = { v: "battle", key: goB.getAttribute("data-go-battle") };
       if (!rerender()) openDialog();
+      fetchRoundsOf(nav.key);
       return;
     }
     const brd = t.closest("[data-bt-round]");
