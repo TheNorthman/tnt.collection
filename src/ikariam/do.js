@@ -325,6 +325,15 @@ async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, d
         body = buildTransportBody({ srcId: s, dstId: d, cargo, ships: n, freighters: fr, token: currentToken(), fields });
         if (dryRun !== false) { issue('issued', { command: 'transport.send', srcId: s, dstId: d, ships: n, dryRun: true }); return { ok: true, dryRun: true, text: 'dry run, nothing sent', body }; }
         try {
+            // The server remembers the town of the latest request as the sending town. Our background reads (Trade Fleet, highscore, ...) use the
+            // town on screen, so one of them between the dialog's route read and this order makes the server see "source = destination"
+            // (TXT_ERROR_SOURCEPORT_EQUAL_DESTINATIONPORT, seen 2026-12-23). So the route is read again right before the order, in the same turn of the queue.
+            try {
+                const rc = new AbortController(), rt = setTimeout(() => rc.abort(), 12000);
+                try { const rr = await fetch(viewUrl({ srcId: s, dstId: d, token: currentToken() }), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: rc.signal }); keepToken(await rr.text()); }
+                finally { clearTimeout(rt); }
+            } catch (e) { /* the order is tried anyway */ }
+            body = buildTransportBody({ srcId: s, dstId: d, cargo, ships: n, freighters: fr, token: currentToken(), fields });
             const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
             try {
                 const res = await fetch('/index.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, body, signal: ctl.signal });

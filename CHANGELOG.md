@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: Send refused with "Your ships are already in your harbor!" (3.4.0-dev.4)
+- The dev.3 report showed the real failure: transport.send 11852 to 11854, reply key TXT_ERROR_SOURCEPORT_EQUAL_DESTINATIONPORT, right after a Trade Fleet and a highscore read. The server takes the sending town from the latest request, and our background reads use the town on screen (here the destination), so the order saw source = destination. The route of the order is now read again right before the order inside the same queue turn, so nothing can come between. The cause of the order of events is inferred from timing (assumed).
+
 ### Changed: Dev report shows the details of failed or rejected commands (3.4.0-dev.3)
 - In "recent events" a command.failed / command.rejected line now carries its payload (command, reason, game text, start of the reply), to find out what failed in the 15:45:10 report (not necessarily a send).
 

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.3
+// @version      3.4.0-dev.4
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3909,6 +3909,17 @@
         return { ok: true, dryRun: true, text: "dry run, nothing sent", body };
       }
       try {
+        try {
+          const rc = new AbortController(), rt = setTimeout(() => rc.abort(), 12e3);
+          try {
+            const rr = await fetch(viewUrl({ srcId: s, dstId: d, token: currentToken() }), { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" }, signal: rc.signal });
+            keepToken(await rr.text());
+          } finally {
+            clearTimeout(rt);
+          }
+        } catch (e) {
+        }
+        body = buildTransportBody({ srcId: s, dstId: d, cargo, ships: n2, freighters: fr, token: currentToken(), fields });
         const ctl = new AbortController(), timer2 = setTimeout(() => ctl.abort(), 2e4);
         try {
           const res = await fetch("/index.php", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest" }, body, signal: ctl.signal });
