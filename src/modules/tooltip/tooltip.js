@@ -628,11 +628,14 @@ tnt.tooltip = {
                         ok(th.actionPoints) ? row(icon('actionPoints', 'action points') + ' Action points', `${th.actionPoints}${ok(th.actionPointsMax) ? ' / ' + th.actionPointsMax : ''}`) : '',
                         ok(th.garrisonLand) ? row('Garrison limit', `${icon('garrisonLand', 'land garrison limit')} ${fmt(th.garrisonLand)}${ok(th.garrisonSea) ? ' · ' + icon('garrisonSea', 'sea garrison limit') + ' ' + fmt(th.garrisonSea) : ''}`) : ''
                     ].filter(Boolean).join('');
-                    if (rows) thTop.push([frame('Town', `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`)]);
                     const gv = ok(city.tavern?.growth) ? city.tavern.growth : th.growth;
                     const face = moodFace(th.mood);
                     const right = [ok(gv) ? col(gv < 0 ? TIP_COLORS.red : '#000', `growth ${gv > 0 ? '+' : ''}${gv} /h`) : '', ok(th.corruption) ? col(th.corruption > 0 ? TIP_COLORS.red : '#000', `corruption ${th.corruption}%`) : ''].filter(Boolean);
                     if (face || ok(th.satisfaction) || right.length) thFoot = `<div style="overflow:hidden;color:#000;">${right.length ? `<div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${right.join('<br>')}</div>` : ''}<div style="font-size:17px;font-weight:bold;line-height:26px;">${face ? faceImg(face).replace('<img ', '<img style="height:24px;vertical-align:middle;" ') + ' ' : ''}${ok(th.satisfaction) ? fmt(th.satisfaction) : ''}<span style="font-size:11px;font-weight:normal;"> ${th.mood || ''}</span></div></div>`;
+                    // housing bar, worker split, mood and growth belong to the Town frame (one frame, not loose bars around it)
+                    const townBody = (rows ? `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>` : '') + thBars.join('') + thFoot;
+                    if (townBody) thTop.push([frame('Town', townBody)]);
+                    thBars = []; thFoot = '';
                 }
                 const upgr = levels.find(b => b.underConstruction);
                 status = upgr ? null : levels.some(b => b.upgradable) ? { text: 'upgradable', kind: 'good' } : null;

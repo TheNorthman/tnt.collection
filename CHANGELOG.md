@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: one Town frame in the town and Town Hall tooltips (3.4.0-dev.52)
+- The building bar (town name tooltip), the housing bar, the worker split, the wine runway bar and the mood and growth line now sit inside the Town frame instead of loose around it. Same change in the Town Hall cell tooltip.
+
 ### Changed: Upgrading frame is the top frame of the Town Hall tooltip (3.4.0-dev.51)
 - The Upgrading frame now sits above the Transport frame.
 

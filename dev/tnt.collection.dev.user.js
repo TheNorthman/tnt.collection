@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.51
+// @version      3.4.0-dev.52
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -11995,11 +11995,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
               ok(th.actionPoints) ? row(icon("actionPoints", "action points") + " Action points", `${th.actionPoints}${ok(th.actionPointsMax) ? " / " + th.actionPointsMax : ""}`) : "",
               ok(th.garrisonLand) ? row("Garrison limit", `${icon("garrisonLand", "land garrison limit")} ${fmt(th.garrisonLand)}${ok(th.garrisonSea) ? " \xB7 " + icon("garrisonSea", "sea garrison limit") + " " + fmt(th.garrisonSea) : ""}`) : ""
             ].filter(Boolean).join("");
-            if (rows) thTop.push([frame("Town", `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`)]);
             const gv = ok(city.tavern?.growth) ? city.tavern.growth : th.growth;
             const face = moodFace(th.mood);
             const right = [ok(gv) ? col(gv < 0 ? TIP_COLORS.red : "#000", `growth ${gv > 0 ? "+" : ""}${gv} /h`) : "", ok(th.corruption) ? col(th.corruption > 0 ? TIP_COLORS.red : "#000", `corruption ${th.corruption}%`) : ""].filter(Boolean);
             if (face || ok(th.satisfaction) || right.length) thFoot = `<div style="overflow:hidden;color:#000;">${right.length ? `<div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${right.join("<br>")}</div>` : ""}<div style="font-size:17px;font-weight:bold;line-height:26px;">${face ? faceImg(face).replace("<img ", '<img style="height:24px;vertical-align:middle;" ') + " " : ""}${ok(th.satisfaction) ? fmt(th.satisfaction) : ""}<span style="font-size:11px;font-weight:normal;"> ${th.mood || ""}</span></div></div>`;
+            const townBody = (rows ? `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>` : "") + thBars.join("") + thFoot;
+            if (townBody) thTop.push([frame("Town", townBody)]);
+            thBars = [];
+            thFoot = "";
           }
           const upgr = levels.find((b) => b.underConstruction);
           status = upgr ? null : levels.some((b) => b.upgradable) ? { text: "upgradable", kind: "good" } : null;
@@ -12326,14 +12329,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const city = tnt.data.storage.city?.[cityId];
       if (!city) return null;
       const now = Date.now();
-      let bar3 = null;
+      let buildBar = null;
       const types = Object.entries(city.buildings || {});
       const up = types.flatMap(([type, arr]) => (arr || []).filter((b) => b.underConstruction).map((b) => ({ type, b }))).find(Boolean);
       if (up && Number.isFinite(city.constructionEnd) && city.constructionEnd > now) {
         const bdef = TNT_BUILDING_DEFINITIONS.find((d) => d.key === up.type), name = bdef?.name || up.type;
         const total = Number.isFinite(city.constructionStart) ? city.constructionEnd - city.constructionStart : NaN;
         const pct3 = Number.isFinite(total) && total > 0 ? Math.max(0, Math.min(100, (now - city.constructionStart) / total * 100)) : 100;
-        bar3 = {
+        buildBar = {
           pct: pct3,
           kind: "info",
           label: `Building ${name} \u2192 ${(up.b.level || 0) + 1}`,
@@ -12371,23 +12374,22 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       ].filter(Boolean).join("");
       const topL = [];
       if (inc) topL.push([inc.html]);
-      if (rows) topL.push([frame("Town", `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`)]);
       const bars = [];
       if (okN(th.housing) && th.housing > 0) bars.push(housingBar(th.occupied ?? popN, th.housing, icon("population", "inhabitants")));
       if (wineBar) bars.push(wineBar);
       const face = moodFace(th.mood), gv = Number.isFinite(city.tavern?.growth) ? city.tavern.growth : th.growth;
       const right = [okN(th.netGold) ? col(th.netGold < 0 ? TIP_COLORS.red : "#2a7a2a", `${icon("gold", "net gold")} ${sg(th.netGold)} /h`) : "", okN(gv) ? col(gv < 0 ? TIP_COLORS.red : "#000", `growth ${gv > 0 ? "+" : ""}${gv} /h`) : ""].filter(Boolean);
-      const foot = face || okN(th.satisfaction) || right.length ? `<div style="overflow:hidden;color:#000;">${right.length ? `<div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${right.join("<br>")}</div>` : ""}<div style="font-size:17px;font-weight:bold;line-height:26px;">${face ? faceImg(face).replace("<img ", '<img style="height:24px;vertical-align:middle;" ') + " " : ""}${okN(th.satisfaction) ? fmt(th.satisfaction) : ""}<span style="font-size:11px;font-weight:normal;"> ${th.mood || ""}</span></div></div>` : !bar3 && !shown.length && !inc && !wineBar ? "nothing pending" : "";
+      const foot = face || okN(th.satisfaction) || right.length ? `<div style="overflow:hidden;color:#000;">${right.length ? `<div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${right.join("<br>")}</div>` : ""}<div style="font-size:17px;font-weight:bold;line-height:26px;">${face ? faceImg(face).replace("<img ", '<img style="height:24px;vertical-align:middle;" ') + " " : ""}${okN(th.satisfaction) ? fmt(th.satisfaction) : ""}<span style="font-size:11px;font-weight:normal;"> ${th.mood || ""}</span></div></div>` : !buildBar && !shown.length && !inc && !wineBar ? "nothing pending" : "";
+      const townBody = (rows ? `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>` : "") + (buildBar ? iconBar(buildBar.iconHtml || "", bar(buildBar)) : "") + bars.join("") + (foot === "nothing pending" ? "" : foot);
+      if (townBody) topL.push([frame("Town", townBody)]);
       return tip({
         minWidth: 300,
         title: cityLabel(city, `City ${cityId}`),
         titleSub: place,
         tag: Number.isFinite(city.cityLvl) ? `Town Hall ${city.cityLvl}` : "",
         topLines: topL,
-        bar: bar3,
-        lowerBars: bars,
         chipLines: [[tbl]],
-        footer: foot,
+        footer: foot === "nothing pending" ? foot : "",
         age: ageSec(city)
       });
     },

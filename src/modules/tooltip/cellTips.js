@@ -168,7 +168,7 @@ Object.assign(tnt.tooltip, {
         const city = tnt.data.storage.city?.[cityId];
         if (!city) return null;
         const now = Date.now();
-        let bar = null;
+        let buildBar = null;
         const types = Object.entries(city.buildings || {});
         const up = types.flatMap(([type, arr]) => (arr || []).filter(b => b.underConstruction).map(b => ({ type, b }))).find(Boolean);
         if (up && Number.isFinite(city.constructionEnd) && city.constructionEnd > now) {
@@ -176,7 +176,7 @@ Object.assign(tnt.tooltip, {
             // Bar = elapsed / total build time (start and end times come from the city reply); full only when the start is unknown.
             const total = Number.isFinite(city.constructionStart) ? city.constructionEnd - city.constructionStart : NaN;
             const pct = Number.isFinite(total) && total > 0 ? Math.max(0, Math.min(100, (now - city.constructionStart) / total * 100)) : 100;
-            bar = { pct, kind: 'info', label: `Building ${name} → ${(up.b.level || 0) + 1}`, right: formatDuration((city.constructionEnd - now) / 1000),
+            buildBar = { pct, kind: 'info', label: `Building ${name} → ${(up.b.level || 0) + 1}`, right: formatDuration((city.constructionEnd - now) / 1000),
                 iconHtml: bdef?.icon ? `<img src="${bdef.icon}" alt="" title="${name}" style="max-width:24px;max-height:20px;width:auto;height:auto;" onerror="this.remove()">` : '' };
         }
         const events = [];
@@ -210,7 +210,6 @@ Object.assign(tnt.tooltip, {
         ].filter(Boolean).join('');
         const topL = [];
         if (inc) topL.push([inc.html]);
-        if (rows) topL.push([frame('Town', `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`)]);
         const bars = [];
         if (okN(th.housing) && th.housing > 0) bars.push(housingBar(th.occupied ?? popN, th.housing, icon('population', 'inhabitants')));
         if (wineBar) bars.push(wineBar);
@@ -218,11 +217,15 @@ Object.assign(tnt.tooltip, {
         const right = [okN(th.netGold) ? col(th.netGold < 0 ? TIP_COLORS.red : '#2a7a2a', `${icon('gold', 'net gold')} ${sg(th.netGold)} /h`) : '', okN(gv) ? col(gv < 0 ? TIP_COLORS.red : '#000', `growth ${gv > 0 ? '+' : ''}${gv} /h`) : ''].filter(Boolean);
         const foot = face || okN(th.satisfaction) || right.length
             ? `<div style="overflow:hidden;color:#000;">${right.length ? `<div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${right.join('<br>')}</div>` : ''}<div style="font-size:17px;font-weight:bold;line-height:26px;">${face ? faceImg(face).replace('<img ', '<img style="height:24px;vertical-align:middle;" ') + ' ' : ''}${okN(th.satisfaction) ? fmt(th.satisfaction) : ''}<span style="font-size:11px;font-weight:normal;"> ${th.mood || ''}</span></div></div>`
-            : (!bar && !shown.length && !inc && !wineBar ? 'nothing pending' : '');
+            : (!buildBar && !shown.length && !inc && !wineBar ? 'nothing pending' : '');
+        // the building bar, housing, wine runway, mood and growth all live inside the Town frame
+        const townBody = (rows ? `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>` : '')
+            + (buildBar ? iconBar(buildBar.iconHtml || '', bar(buildBar)) : '') + bars.join('') + (foot === 'nothing pending' ? '' : foot);
+        if (townBody) topL.push([frame('Town', townBody)]);
         return tip({
             minWidth: 300, title: cityLabel(city, `City ${cityId}`), titleSub: place, tag: Number.isFinite(city.cityLvl) ? `Town Hall ${city.cityLvl}` : '',
-            topLines: topL, bar, lowerBars: bars, chipLines: [[tbl]],
-            footer: foot, age: ageSec(city)
+            topLines: topL, chipLines: [[tbl]],
+            footer: foot === 'nothing pending' ? foot : '', age: ageSec(city)
         });
     },
 
