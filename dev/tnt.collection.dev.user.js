@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.18
+// @version      3.4.0-dev.19
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12257,10 +12257,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         const w3 = Math.min(100 - w1 - w2, pc2(coming));
         const block = safe !== null ? `<span title="Safe from pillagers: ${fmt(safe)}" style="position:absolute;top:0;bottom:0;left:${Math.min(99, pc2(safe))}%;width:2px;margin-left:-1px;background:#000;"></span>` : "";
         const textLeft = safe !== null ? Math.round(Math.min(99, pc2(safe)) * 1.5) + 5 : 4;
-        const bar3 = `<span style="position:relative;display:block;width:150px;height:16px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:#c9c4b8;overflow:hidden;">${seg("#8fb8e0", w1, `Stock ${fmt(Math.floor(st))}`)}${seg("#f0a030", w2, `Made in ${hrs}h: ${fmt(Math.round(ps * hrs * 3600))}`)}${seg("#b98a4e", w3, `On its way: ${fmt(coming)}`)}${block}<span style="position:absolute;left:${textLeft}px;top:0;line-height:15px;font-weight:bold;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;">${fmt(Math.floor(st))}</span><span style="position:absolute;right:4px;top:0;line-height:15px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;">${fmt(cap)}</span></span>`;
+        const bar3 = `<span style="position:relative;display:block;width:150px;height:16px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:#c9c4b8;overflow:hidden;">${seg("#7cc47c", w1, `Stock ${fmt(Math.floor(st))}`)}${seg("#f0a030", w2, `Made in ${hrs}h: ${fmt(Math.round(ps * hrs * 3600))}`)}${seg("#b98a4e", w3, `On its way: ${fmt(coming)}`)}${block}<span style="position:absolute;left:${textLeft}px;top:0;line-height:15px;font-weight:bold;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;">${fmt(Math.floor(st))}</span><span style="position:absolute;right:4px;top:0;line-height:15px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;">${fmt(cap)}</span></span>`;
         return `<tr><td style="padding:1px 6px 1px 0;">${ic(RES_INDEX2[k])}</td><td>${bar3}</td></tr>`;
       }).join("");
-      return frame("Warehouse", `<table style="border-collapse:collapse;">${rows}</table><div style="font-size:11px;margin-top:2px;color:#6b5d3c;">Black line = safe limit, above it is lootable${safe !== null ? ` ${fmt(safe)}` : " (?)"} &middot; blue stock, orange made in ${hrs}h, brown on its way</div>`);
+      return frame("Warehouse", `<table style="border-collapse:collapse;">${rows}</table><div style="font-size:11px;margin-top:2px;color:#6b5d3c;">Black line = safe limit, above it is lootable${safe !== null ? ` ${fmt(safe)}` : " (?)"} &middot; green stock, orange made in ${hrs}h, brown on its way</div>`);
     },
     // Tavern: wine use, how long the stock lasts, growth and the satisfaction parts the Town Hall gives (all read earlier; "?" = not seen yet).
     tavernHtml(cityId) {

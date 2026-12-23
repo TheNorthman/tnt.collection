@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Warehouse stock is green, not blue (3.4.0-dev.19)
+- Stock in the Warehouse bars is green (Have = green rule). Seen on a big account (safe 49,060 of 6.9M capacity): the safe line sits near the left edge and gets closer to it as the account grows; the text still starts after it.
+
 ### Fixed: Warehouse bar text no longer sits on the safe line (3.4.0-dev.18)
 - The stock figure starts after the black safe line (position taken from the safe amount and the capacity).
 
