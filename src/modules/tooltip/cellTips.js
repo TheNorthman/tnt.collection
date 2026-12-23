@@ -297,8 +297,14 @@ Object.assign(tnt.tooltip, {
             : '';
         const income = Number.isFinite(th.citizensGold) ? th.citizensGold + (Number.isFinite(th.priestsGold) ? th.priestsGold : 0) : null;
         const cost = Number.isFinite(th.researchCost) ? Math.abs(th.researchCost) : null;
+        // blue = the part of the income the scientists use; if they cost more than the town earns, the bar grows to fit and the excess is red (black line = the income)
         const costBar = cost !== null && income !== null && income > 0
-            ? iconBar(icon('gold', 'Gold'), bar({ pct: Math.min(100, cost / income * 100), kind: 'bad', label: `-${fmt(cost)}/h scientists`, right: `${Math.round(cost / income * 100)}% of ${fmt(income)}/h income` }))
+            ? (() => {
+                const scale = Math.max(cost, income), blue = Math.min(cost, income) / scale * 100, red = cost > income ? (cost - income) / scale * 100 : 0;
+                const txt = 'position:absolute;top:0;line-height:15px;font-weight:bold;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;';
+                const html = `<span title="Scientists cost ${fmt(cost)}/h of ${fmt(income)}/h income" style="position:relative;display:block;width:100%;height:16px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:#c9c4b8;overflow:hidden;font-size:10.5px;"><span style="display:block;float:left;height:100%;width:${blue}%;background:#8fb8e0;"></span><span style="display:block;float:left;height:100%;width:${red}%;background:#ea6b62;"></span>${red ? `<span style="position:absolute;top:0;bottom:0;left:${income / scale * 100}%;width:2px;margin-left:-1px;background:#000;"></span>` : ''}<span style="${txt}left:5px;">-${fmt(cost)}/h scientists</span><span style="${txt}right:5px;">${Math.round(cost / income * 100)}% of ${fmt(income)}/h income</span></span>`;
+                return iconBar(icon('gold', 'Gold'), html);
+            })()
             : '';
         const line = [
             sciBar ? '' : item(icon('scientist', 'Scientists'), 'Scientists working in this town (the Academy capacity has not been read yet)', num(th.scientists)),

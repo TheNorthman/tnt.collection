@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.25
+// @version      3.4.0-dev.26
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12321,7 +12321,12 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const resBar = Number.isFinite(th.research) && totalRes > 0 ? iconBar(icon("research", "Research points per hour"), bar({ pct: Math.min(100, th.research / totalRes * 100), kind: "ok", label: `+${fmt(th.research)}/h`, right: `${Math.round(th.research / totalRes * 100)}% of ${fmt(totalRes)}/h (${own.length} towns)` })) : "";
       const income = Number.isFinite(th.citizensGold) ? th.citizensGold + (Number.isFinite(th.priestsGold) ? th.priestsGold : 0) : null;
       const cost = Number.isFinite(th.researchCost) ? Math.abs(th.researchCost) : null;
-      const costBar = cost !== null && income !== null && income > 0 ? iconBar(icon("gold", "Gold"), bar({ pct: Math.min(100, cost / income * 100), kind: "bad", label: `-${fmt(cost)}/h scientists`, right: `${Math.round(cost / income * 100)}% of ${fmt(income)}/h income` })) : "";
+      const costBar = cost !== null && income !== null && income > 0 ? (() => {
+        const scale = Math.max(cost, income), blue = Math.min(cost, income) / scale * 100, red = cost > income ? (cost - income) / scale * 100 : 0;
+        const txt3 = "position:absolute;top:0;line-height:15px;font-weight:bold;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;";
+        const html = `<span title="Scientists cost ${fmt(cost)}/h of ${fmt(income)}/h income" style="position:relative;display:block;width:100%;height:16px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:#c9c4b8;overflow:hidden;font-size:10.5px;"><span style="display:block;float:left;height:100%;width:${blue}%;background:#8fb8e0;"></span><span style="display:block;float:left;height:100%;width:${red}%;background:#ea6b62;"></span>${red ? `<span style="position:absolute;top:0;bottom:0;left:${income / scale * 100}%;width:2px;margin-left:-1px;background:#000;"></span>` : ""}<span style="${txt3}left:5px;">-${fmt(cost)}/h scientists</span><span style="${txt3}right:5px;">${Math.round(cost / income * 100)}% of ${fmt(income)}/h income</span></span>`;
+        return iconBar(icon("gold", "Gold"), html);
+      })() : "";
       const line = [
         sciBar ? "" : item(icon("scientist", "Scientists"), "Scientists working in this town (the Academy capacity has not been read yet)", num9(th.scientists)),
         resBar ? "" : item(icon("research", "Research"), "Research points per hour made by this town", num9(th.research, (x) => `+${fmt(x)}/h`)),

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Academy scientist cost bar is blue, red only over the income (3.4.0-dev.26)
+- Blue = the part of the town's income the scientists use. If they cost more than the town earns, the bar grows to fit: the excess is red and a black line marks the income. Colour rule: red = overspending.
+
 ### Changed: Academy research areas have icons and a separator line (3.4.0-dev.25)
 - Each research area bar starts with a picture (ship = Seafaring, gold = Economy, research bulb = Science, soldier = Military, priest = Mythology; the game's own area pictures are not known, so existing icons stand in) and a thin line separates the area bars from the bars above.
 
