@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: battle storage size in the dev report (3.4.0-dev.74)
+- Probe "battles: storage size" gives the bytes of all battles, of the layouts, of the round grids and the average per round and per battle.
+
 ### Changed: round arrows use the game's own paging pictures (3.4.0-dev.73)
 - The arrows around "Round 2 / 2" are the game's `page_prev` / `page_next` pictures (`interface/btn_min.png`, `btn_max.png`, 24 px); documented in `docs/icons.md`.
 

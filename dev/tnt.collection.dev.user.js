@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.73
+// @version      3.4.0-dev.74
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -8139,6 +8139,11 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         return { length: html.length, html: html.slice(i, i + 9e3) };
       });
       tnt.debug?.probe?.("intelligence center: last draw error", () => lastDrawError || "none");
+      tnt.debug?.probe?.("battles: storage size (bytes of the saved text)", () => {
+        const st = bstore(), len = (v) => JSON.stringify(v === void 0 ? null : v).length, bs = Object.values(st.battles);
+        const grids = bs.flatMap((b) => Object.values(b.detail || {}).map((d) => d && d.grid).filter(Boolean));
+        return { battles: bs.length, allBattles: len(st.battles), layouts: len(st.layouts || {}), layoutCount: Object.keys(st.layouts || {}).length, rounds: grids.length, gridsTotal: grids.reduce((a, g) => a + len(g), 0), avgPerRoundGrid: grids.length ? Math.round(grids.reduce((a, g) => a + len(g), 0) / grids.length) : 0, avgPerBattleAll: bs.length ? Math.round(len(st.battles) / bs.length) : 0, oldFormatLeft: grids.filter((g) => g.v !== 2).length };
+      });
       tnt.debug?.probe?.("battles: auto reader", () => ({ stored: Object.keys(bstore().battles).length, withDetail: Object.values(bstore().battles).filter((b) => b.detailSeen).length, lastRun: bstore().autoAt ? `${Math.round((Date.now() - bstore().autoAt) / 6e4)} min ago` : null, log: bstore().autoLog || [], lastFetch: tnt.ikariam.do?.battles?.last?.() || null }));
       ctx.bus.on("ikariam:spies.seen", (e) => {
         try {
