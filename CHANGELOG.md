@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: round arrows use the game's own paging pictures (3.4.0-dev.73)
+- The arrows around "Round 2 / 2" are the game's `page_prev` / `page_next` pictures (`interface/btn_min.png`, `btn_max.png`, 24 px); documented in `docs/icons.md`.
+
 ### Changed: round arrows instead of round buttons (3.4.0-dev.72)
 - The battle view has a left and a right arrow around "Round 2 / 2" to step through the rounds (grey at the first and last round).
 

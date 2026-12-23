@@ -25,3 +25,4 @@ Resource icons (wood, wine, marble, crystal, sulphur) come from `dataCollector.g
 | (replaced) | layout/btn_freighters.png and btn_ship2.jpg sprites | were used for the Workshop tooltip; now the two pictures above |
 | merchant ship (Workshop tooltip) | layout/btn_ship2.jpg (same sprite layout as btn_freighters.png) | merchant ship |
 | tavern | buildings/y100/tavern.png | Tavern frame (satisfaction from the Tavern level) |
+| round arrows (battle view) | interface/btn_min.png (previous), interface/btn_max.png (next), 24x24, the game CSS classes page_prev / page_next (Ronny pasted them 2026-12-23) | Intelligence Center battle view |

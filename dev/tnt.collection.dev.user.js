@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.72
+// @version      3.4.0-dev.73
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6242,6 +6242,9 @@ ${line}
   var pct2 = (n2, t) => t > 0 ? Math.min(100, n2 / t * 100) : 0;
   var pctText = (v) => v > 0 ? (v < 10 ? v.toFixed(1) : String(Math.round(v))) + "%" : "0%";
   var STYLE = `<style>
+  .tntPage { display: inline-block; height: 24px; width: 24px; vertical-align: middle; }   /* the game's own page_prev / page_next buttons */
+  .tntPagePrev { background-image: url(/cdn/all/both/interface/btn_min.png); }
+  .tntPageNext { background-image: url(/cdn/all/both/interface/btn_max.png); }
   .tntGameGrid .nav a { visibility: hidden; }   /* the game pages its reserve with its own script: not available here */
 .tntPt table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:6px}
 .tntPt table.tntFlex{table-layout:auto}
@@ -7361,8 +7364,8 @@ ${line}
     const rounds = [.../* @__PURE__ */ new Set([...(b.outcome || []).map((o) => o.round), ...Object.entries(b.detail || {}).filter(([, d]) => d && d.grid).map(([r]) => Number(r))])].sort((x, y) => x - y);
     const cur = rounds.includes(battleRound[key2]) ? battleRound[key2] : rounds[rounds.length - 1];
     const ix = rounds.indexOf(cur);
-    const arrow = (r, ch) => r === void 0 ? `<span style="display:inline-block;width:22px;color:#c9bb8a">${ch}</span>` : `<a class="tntPtGo" data-bt-round="${r}" title="Round ${r}" style="display:inline-block;width:22px;text-align:center;cursor:pointer;color:#542C0F;font-weight:bold">${ch}</a>`;
-    const head = (rd) => `<h4>${rounds.length > 1 ? arrow(rounds[ix - 1], "\u25C0") : ""} Round ${rd}${b.rounds ? ` / ${b.rounds}` : ""} ${rounds.length > 1 ? arrow(rounds[ix + 1], "\u25B6") : ""}</h4>`;
+    const arrow = (r, ch) => `<a ${r === void 0 ? 'style="opacity:.35;cursor:default"' : `class="tntPtGo" data-bt-round="${r}" title="Round ${r}" style="cursor:pointer"`}><span class="tntPage ${ch === "prev" ? "tntPagePrev" : "tntPageNext"}"></span></a>`;
+    const head = (rd) => `<h4>${rounds.length > 1 ? arrow(rounds[ix - 1], "prev") : ""} Round ${rd}${b.rounds ? ` / ${b.rounds}` : ""} ${rounds.length > 1 ? arrow(rounds[ix + 1], "next") : ""}</h4>`;
     return rounds.filter((rd) => rd === cur).map((rd) => {
       const rows = b.outcome.filter((o) => o.round === rd);
       const sideRow = (o) => {
