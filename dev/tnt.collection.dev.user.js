@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.21
+// @version      3.4.0-dev.22
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3017,6 +3017,16 @@
           live[n2] = { min: o.minValue, max: o.maxValue, value: o.actualValue ?? o.value, keys: Object.keys(o).slice(0, 30) };
         });
         return { stored: out.slice(0, 6), liveSliders: live };
+      });
+      tnt.debug?.probe?.("academy: scientists slider and view (open the Academy first)", () => {
+        if (typeof document === "undefined") return null;
+        const sl = typeof ikariam !== "undefined" ? ikariam.controller?.sliders : null;
+        const live = {};
+        if (sl) Object.keys(sl).forEach((n2) => {
+          const o = sl[n2] || {};
+          live[n2] = { min: o.minValue, max: o.maxValue, value: o.actualValue ?? o.value };
+        });
+        return { sliders: live, ids: [...document.querySelectorAll('#academy [id], #mainview [id*="cientist"]')].slice(0, 40).map((e) => `${e.tagName}#${e.id}: ${(e.textContent || e.value || "").trim().slice(0, 40)}`) };
       });
       tnt.debug?.probe?.("production bonuses: header (live, current town)", () => {
         const h = typeof ikariam !== "undefined" ? ikariam.model?.headerData : null;
@@ -12262,17 +12272,41 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       }).join("");
       return frame("Warehouse", `<table style="border-collapse:collapse;width:100%;">${rows}</table><div style="font-size:11px;margin-top:2px;color:#6b5d3c;">Black line = safe limit, above it is lootable${safe !== null ? ` ${fmt(safe)}` : " (?)"} &middot; green stock, orange made in ${hrs}h, brown on its way</div>`);
     },
-    // Academy: scientists, research points they make per hour and what they cost in gold (Town Hall view of this town; "?" = not seen yet).
+    // Academy: scientists (bar against the Academy's capacity when that is known), research points per hour and gold cost of this town (Town Hall view),
+    // and one bar per research area from the Research Advisor: points owned (estimated up to now) against the cost of the next research, with the time
+    // until it can be researched (the game's own progress end date when it is in the future, else computed from points per hour).
     academyHtml(cityId) {
-      const th = tnt.data.storage.city?.[cityId]?.townHall || {};
+      const city = tnt.data.storage.city?.[cityId] || {};
+      const th = city.townHall || {};
+      const mute2 = "#6b5d3c";
       const item = (ico, title, v) => `<span title="${title}" style="white-space:nowrap;margin-right:12px;">${ico} <b style="vertical-align:middle;">${v}</b></span>`;
       const num9 = (v, f = (x) => fmt(x)) => Number.isFinite(v) ? f(v) : "?";
+      const max = city.academy?.maxScientists;
+      const sciBar = Number.isFinite(th.scientists) && Number.isFinite(max) && max > 0 ? iconBar(icon("scientist", "Scientists"), bar({ pct: Math.min(100, th.scientists / max * 100), kind: th.scientists >= max ? "ok" : "warn", label: th.scientists >= max ? "Academy full" : `${fmt(max - th.scientists)} places free`, right: `${fmt(th.scientists)} / ${fmt(max)}` })) : "";
       const line = [
-        item(icon("scientist", "Scientists"), "Scientists working in this town", num9(th.scientists)),
+        sciBar ? "" : item(icon("scientist", "Scientists"), "Scientists working in this town (the Academy capacity has not been read yet)", num9(th.scientists)),
         item(icon("research", "Research"), "Research points per hour made by this town", num9(th.research, (x) => `+${fmt(x)}/h`)),
         item(icon("gold", "Gold"), "Gold per hour the scientists cost", num9(th.researchCost, (x) => `-${fmt(Math.abs(x))}/h`))
       ].join("");
-      return frame("Academy", `<div style="font-size:12px;">${line}</div>`);
+      const ri = tnt.data.storage.researchInfo || {};
+      const now = Date.now();
+      const areas = Object.entries(ri.areas || {});
+      let areaBars = "";
+      if (areas.length) {
+        const pts = Number.isFinite(ri.points) ? ri.points + (Number.isFinite(ri.perHour) && ri.seenAt ? ri.perHour * (now - ri.seenAt) / 36e5 : 0) : null;
+        areaBars = areas.map(([type, a]) => {
+          if (!a.next || !Number.isFinite(a.cost)) return bar({ pct: 0, kind: "info", label: `${type}: nothing to research`, right: "" });
+          const pct3 = pts === null ? 0 : Math.min(100, pts / a.cost * 100);
+          let secs = null;
+          if (a.endsAt && a.endsAt > now) secs = (a.endsAt - now) / 1e3;
+          else if (pts !== null && pts >= a.cost) secs = 0;
+          else if (pts !== null && ri.perHour > 0) secs = (a.cost - pts) / ri.perHour * 3600;
+          return bar({ pct: pct3, kind: "ok", label: `${type}: ${a.next}`, right: secs === null ? "?" : secs === 0 ? "ready" : `~${formatDuration(secs)}` });
+        }).join("");
+      }
+      const none = areas.length ? "" : `<div style="font-size:11px;color:${mute2};">research areas not seen yet: open the Research Advisor once</div>`;
+      const age = ri.seenAt ? `<div style="font-size:10px;color:${mute2};margin-top:2px;">research read ${formatDuration((now - ri.seenAt) / 1e3)} ago</div>` : "";
+      return frame("Academy", sciBar + `<div style="font-size:12px;margin:2px 0;">${line}</div>` + areaBars + none + age);
     },
     // Tavern: wine use, how long the stock lasts, growth and the satisfaction parts the Town Hall gives (all read earlier; "?" = not seen yet).
     tavernHtml(cityId) {

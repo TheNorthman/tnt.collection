@@ -276,17 +276,43 @@ Object.assign(tnt.tooltip, {
         return frame('Warehouse', `<table style="border-collapse:collapse;width:100%;">${rows}</table><div style="font-size:11px;margin-top:2px;color:#6b5d3c;">Black line = safe limit, above it is lootable${safe !== null ? ` ${fmt(safe)}` : ' (?)'} &middot; green stock, orange made in ${hrs}h, brown on its way</div>`);
     },
 
-    // Academy: scientists, research points they make per hour and what they cost in gold (Town Hall view of this town; "?" = not seen yet).
+    // Academy: scientists (bar against the Academy's capacity when that is known), research points per hour and gold cost of this town (Town Hall view),
+    // and one bar per research area from the Research Advisor: points owned (estimated up to now) against the cost of the next research, with the time
+    // until it can be researched (the game's own progress end date when it is in the future, else computed from points per hour).
     academyHtml(cityId) {
-        const th = tnt.data.storage.city?.[cityId]?.townHall || {};
+        const city = tnt.data.storage.city?.[cityId] || {};
+        const th = city.townHall || {};
+        const mute = '#6b5d3c';
         const item = (ico, title, v) => `<span title="${title}" style="white-space:nowrap;margin-right:12px;">${ico} <b style="vertical-align:middle;">${v}</b></span>`;
         const num = (v, f = (x) => fmt(x)) => (Number.isFinite(v) ? f(v) : '?');
+        const max = city.academy?.maxScientists;
+        const sciBar = Number.isFinite(th.scientists) && Number.isFinite(max) && max > 0
+            ? iconBar(icon('scientist', 'Scientists'), bar({ pct: Math.min(100, th.scientists / max * 100), kind: th.scientists >= max ? 'ok' : 'warn', label: th.scientists >= max ? 'Academy full' : `${fmt(max - th.scientists)} places free`, right: `${fmt(th.scientists)} / ${fmt(max)}` }))
+            : '';
         const line = [
-            item(icon('scientist', 'Scientists'), 'Scientists working in this town', num(th.scientists)),
+            sciBar ? '' : item(icon('scientist', 'Scientists'), 'Scientists working in this town (the Academy capacity has not been read yet)', num(th.scientists)),
             item(icon('research', 'Research'), 'Research points per hour made by this town', num(th.research, (x) => `+${fmt(x)}/h`)),
             item(icon('gold', 'Gold'), 'Gold per hour the scientists cost', num(th.researchCost, (x) => `-${fmt(Math.abs(x))}/h`))
         ].join('');
-        return frame('Academy', `<div style="font-size:12px;">${line}</div>`);
+        const ri = tnt.data.storage.researchInfo || {};
+        const now = Date.now();
+        const areas = Object.entries(ri.areas || {});
+        let areaBars = '';
+        if (areas.length) {
+            const pts = Number.isFinite(ri.points) ? ri.points + (Number.isFinite(ri.perHour) && ri.seenAt ? ri.perHour * (now - ri.seenAt) / 3600000 : 0) : null;
+            areaBars = areas.map(([type, a]) => {
+                if (!a.next || !Number.isFinite(a.cost)) return bar({ pct: 0, kind: 'info', label: `${type}: nothing to research`, right: '' });
+                const pct = pts === null ? 0 : Math.min(100, pts / a.cost * 100);
+                let secs = null;
+                if (a.endsAt && a.endsAt > now) secs = (a.endsAt - now) / 1000;
+                else if (pts !== null && pts >= a.cost) secs = 0;
+                else if (pts !== null && ri.perHour > 0) secs = (a.cost - pts) / ri.perHour * 3600;
+                return bar({ pct, kind: 'ok', label: `${type}: ${a.next}`, right: secs === null ? '?' : secs === 0 ? 'ready' : `~${formatDuration(secs)}` });
+            }).join('');
+        }
+        const none = areas.length ? '' : `<div style="font-size:11px;color:${mute};">research areas not seen yet: open the Research Advisor once</div>`;
+        const age = ri.seenAt ? `<div style="font-size:10px;color:${mute};margin-top:2px;">research read ${formatDuration((now - ri.seenAt) / 1000)} ago</div>` : '';
+        return frame('Academy', sciBar + `<div style="font-size:12px;margin:2px 0;">${line}</div>` + areaBars + none + age);
     },
 
     // Tavern: wine use, how long the stock lasts, growth and the satisfaction parts the Town Hall gives (all read earlier; "?" = not seen yet).

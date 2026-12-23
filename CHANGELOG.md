@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed: Academy frame has a research bar per area (and a scientists bar once the capacity is known) (3.4.0-dev.22)
+- One bar per research area from the Research Advisor (Seafaring, Economy, Science, Military, Mythology as the game lists them): green = research points owned (estimated up to now from points per hour) against the cost of the area's next research, text = area and next research, right = time until it can be researched (the game's own progress end date when in the future, else computed from points per hour; "ready" when the points suffice). Points are one shared pool, so the bars are not additive. Needs each advisor view read once.
+- Scientists bar (N / capacity, "Academy full" when equal) is built but only shows when `city.academy.maxScientists` is stored; nothing stores it yet because the Academy's capacity (slider max) is not recorded. New dev-report probe "academy: scientists slider and view" for that: open the Academy and click Copy report. Until then the scientists number stays in the icon line.
+
 ### Added: Specialty frame of the Academy (3.4.0-dev.21)
 - Lowest frame in the Academy tooltip, one line of icons: scientists in the town, research points per hour the town makes, and the gold per hour the scientists cost. All from the town's Town Hall view (proven keys, game-mechanics.md "Town Hall view"); "?" = Town Hall of that town not opened yet. Research under way is not shown (the research advisor view is the source, not read per town). Third specialty frame (Tavern, Warehouse before it).
 

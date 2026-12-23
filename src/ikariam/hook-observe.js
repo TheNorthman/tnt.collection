@@ -143,6 +143,13 @@ tnt.ikariam.install = function () {
             if (sl) Object.keys(sl).forEach(n => { const o = sl[n] || {}; live[n] = { min: o.minValue, max: o.maxValue, value: o.actualValue ?? o.value, keys: Object.keys(o).slice(0, 30) }; });
             return { stored: out.slice(0, 6), liveSliders: live };
         });
+        tnt.debug?.probe?.('academy: scientists slider and view (open the Academy first)', () => {
+            if (typeof document === 'undefined') return null;
+            const sl = typeof ikariam !== 'undefined' ? ikariam.controller?.sliders : null;
+            const live = {};
+            if (sl) Object.keys(sl).forEach(n => { const o = sl[n] || {}; live[n] = { min: o.minValue, max: o.maxValue, value: o.actualValue ?? o.value }; });
+            return { sliders: live, ids: [...document.querySelectorAll('#academy [id], #mainview [id*="cientist"]')].slice(0, 40).map(e => `${e.tagName}#${e.id}: ${(e.textContent || e.value || '').trim().slice(0, 40)}`) };
+        });
         tnt.debug?.probe?.('production bonuses: header (live, current town)', () => {
             const h = typeof ikariam !== 'undefined' ? ikariam.model?.headerData : null;
             if (!h) return null;
