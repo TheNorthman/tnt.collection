@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Dev report shows the details of failed or rejected commands (3.4.0-dev.3)
+- In "recent events" a command.failed / command.rejected line now carries its payload (command, reason, game text, start of the reply), to find out what failed in the 15:45:10 report (not necessarily a send).
+
 ### Fixed: Sending from the shipping dialog sometimes failed (3.4.0-dev.2)
 - Cause (from Ronny's report, command.failed at 08:56:41 and 08:56:56 between sends): the game's request token changes with every request the server handles. TNT's follow-up Trade Fleet reads (0.8, 5 and 15 s after a send) and route reads ran at the same time as the next send, so one of the two arrived with an outdated token and was refused (TXT_ERROR_WRONG_REQUEST_ID). The refused order is not executed, which is why a second click worked and the fleets still registered.
 - All TNT requests that carry the token (route read, send, Trade Fleet, troops, battles, highscore search) now run one after the other, and the token is read when the request's turn comes.

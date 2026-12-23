@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.2
+// @version      3.4.0-dev.3
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2909,7 +2909,7 @@
   tnt.ikariam.install = function() {
     const log = (m, l = 2) => tnt.core.debug?.log?.(m, l);
     try {
-      tnt.core.bus.on("ikariam:*", (e) => tnt.debug?.trail?.(`${e.name} #${e.seq}${e.name === "ikariam:parse.failed" ? " " + JSON.stringify(e.payload || {}) : ""}`));
+      tnt.core.bus.on("ikariam:*", (e) => tnt.debug?.trail?.(`${e.name} #${e.seq}${/^ikariam:(parse\.failed|command\.(failed|rejected))$/.test(e.name) ? " " + JSON.stringify(e.payload || {}) : ""}`));
       const seen = /* @__PURE__ */ new WeakSet();
       const onReply = (r) => {
         tnt.ikariam.observer.observe(r);
