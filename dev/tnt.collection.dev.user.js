@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.57
+// @version      3.4.0-dev.58
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7515,7 +7515,9 @@ ${line}
   }
   var lastDrawError = null;
   var renderedKey = "";
+  var clickedSec = null;
   var viewScroll = {};
+  var viewSec = {};
   function scrollerOf(el) {
     for (let n2 = el; n2 && n2 !== document.body; n2 = n2.parentElement) {
       const o = getComputedStyle(n2).overflowY;
@@ -7532,6 +7534,7 @@ ${line}
       }
       const sc = scrollerOf(root), prevKey = renderedKey, nowKey = navSortKey();
       if (sc && prevKey) viewScroll[prevKey] = sc.scrollTop;
+      if (prevKey && prevKey !== nowKey && clickedSec) viewSec[prevKey] = clickedSec;
       renderedKey = nowKey;
       try {
         root.innerHTML = panelHtml();
@@ -7547,6 +7550,22 @@ ${line}
       }
       updateSide();
       tnt.ikariam.do.window.refit();
+      if (nowKey !== prevKey && viewSec[nowKey]) {
+        const fr = root.querySelector(`[data-sec="${viewSec[nowKey]}"]`);
+        if (fr) {
+          try {
+            fr.scrollIntoView({ block: "start" });
+          } catch (err) {
+          }
+          requestAnimationFrame(() => {
+            try {
+              fr.scrollIntoView({ block: "start" });
+            } catch (err) {
+            }
+          });
+          return true;
+        }
+      }
       if (sc) {
         const y = nowKey === prevKey ? viewScroll[nowKey] : viewScroll[nowKey] || 0;
         sc.scrollTop = y;
@@ -7912,8 +7931,10 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       }, 75e3);
       tnt.debug?.probe?.("intelligence center: scroller", () => {
         const r = document.querySelector("#TNTPlayers .tntPane");
-        const sc = r && scrollerOf(r);
-        return sc ? { tag: sc.tagName, id: sc.id, cls: sc.className, top: sc.scrollTop, height: sc.scrollHeight, saved: viewScroll } : "none found (pane not open or nothing scrolls)";
+        if (!r) return "pane not open: open the Intelligence Center first";
+        const chain = [];
+        for (let n2 = r; n2 && n2 !== document.body; n2 = n2.parentElement) chain.push(`${n2.tagName.toLowerCase()}${n2.id ? "#" + n2.id : ""}${n2.className && typeof n2.className === "string" ? "." + n2.className.trim().split(/\s+/).join(".") : ""} overflowY=${getComputedStyle(n2).overflowY} top=${n2.scrollTop} sh=${n2.scrollHeight} ch=${n2.clientHeight}`);
+        return { chain, saved: viewScroll, secs: viewSec };
       });
       tnt.debug?.probe?.("intelligence center: last draw error", () => lastDrawError || "none");
       tnt.debug?.probe?.("battles: auto reader", () => ({ stored: Object.keys(bstore().battles).length, withDetail: Object.values(bstore().battles).filter((b) => b.detailSeen).length, lastRun: bstore().autoAt ? `${Math.round((Date.now() - bstore().autoAt) / 6e4)} min ago` : null, log: bstore().autoLog || [], lastFetch: tnt.ikariam.do?.battles?.last?.() || null }));
@@ -8172,6 +8193,10 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     var _a, _b, _c, _d, _e, _f, _g;
     const t = e.target;
     if (!t || !t.closest) return;
+    {
+      const fr = t.closest("[data-sec]");
+      if (fr) clickedSec = fr.getAttribute("data-sec");
+    }
     if (t.closest(".tnt_spy_btn") || t.closest("[data-open-ic]")) {
       e.preventDefault();
       nav = { v: "dash" };

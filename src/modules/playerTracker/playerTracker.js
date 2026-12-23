@@ -1102,8 +1102,8 @@ function clickTableSort(th) {
     tableSorts[ti] = cur && cur.col === ci ? { col: ci, dir: -cur.dir } : { col: ci, dir: ci === 0 ? 1 : -1 };
     applyTableSorts(th.closest('.tntPane')); return true;
 }
-let lastDrawError = null, renderedKey = '';
-const viewScroll = {};
+let lastDrawError = null, renderedKey = '', clickedSec = null;
+const viewScroll = {}, viewSec = {};
 // the element that scrolls the pane: the nearest ancestor with a vertical scrollbar
 function scrollerOf(el) {
     for (let n = el; n && n !== document.body; n = n.parentElement) {
@@ -1119,6 +1119,7 @@ function rerender() {
         // the scroll position of each view is remembered, so going back to the dashboard lands where the user was (for example at the battles frame)
         const sc = scrollerOf(root), prevKey = renderedKey, nowKey = navSortKey();
         if (sc && prevKey) viewScroll[prevKey] = sc.scrollTop;
+        if (prevKey && prevKey !== nowKey && clickedSec) viewSec[prevKey] = clickedSec;
         renderedKey = nowKey;
         // a view that cannot be drawn must never leave the user stuck: show the error and a way back, and keep it for the dev report
         try { root.innerHTML = panelHtml(); } catch (err) {
@@ -1128,6 +1129,8 @@ function rerender() {
         }
         try { applyTableSorts(root); } catch (err) { lastDrawError = { view: navSortKey(), message: 'sorting: ' + String(err && err.message || err) }; }
         updateSide(); tnt.ikariam.do.window.refit();
+        // back to a view: bring the frame the user left from into view (works whatever element scrolls)
+        if (nowKey !== prevKey && viewSec[nowKey]) { const fr = root.querySelector(`[data-sec="${viewSec[nowKey]}"]`); if (fr) { try { fr.scrollIntoView({ block: 'start' }); } catch (err) { /* ignore */ } requestAnimationFrame(() => { try { fr.scrollIntoView({ block: 'start' }); } catch (err) { /* ignore */ } }); return true; } }
         if (sc) { const y = nowKey === prevKey ? viewScroll[nowKey] : (viewScroll[nowKey] || 0); sc.scrollTop = y; requestAnimationFrame(() => { sc.scrollTop = y; }); }
         return true;
     }
@@ -1348,7 +1351,7 @@ export const playerTrackerModule = {
             catch (err) { /* never break the game */ }
         });
         setTimeout(() => { try { if (Date.now() - (bstore().autoOkAt || 0) > BT_DAY) battleAuto('daily').catch(() => { /* ignore */ }); } catch (err) { /* ignore */ } }, 75000);
-        tnt.debug?.probe?.('intelligence center: scroller', () => { const r = document.querySelector('#TNTPlayers .tntPane'); const sc = r && scrollerOf(r); return sc ? { tag: sc.tagName, id: sc.id, cls: sc.className, top: sc.scrollTop, height: sc.scrollHeight, saved: viewScroll } : 'none found (pane not open or nothing scrolls)'; });
+        tnt.debug?.probe?.('intelligence center: scroller', () => { const r = document.querySelector('#TNTPlayers .tntPane'); if (!r) return 'pane not open: open the Intelligence Center first'; const chain = []; for (let n = r; n && n !== document.body; n = n.parentElement) chain.push(`${n.tagName.toLowerCase()}${n.id ? '#' + n.id : ''}${n.className && typeof n.className === 'string' ? '.' + n.className.trim().split(/\s+/).join('.') : ''} overflowY=${getComputedStyle(n).overflowY} top=${n.scrollTop} sh=${n.scrollHeight} ch=${n.clientHeight}`); return { chain, saved: viewScroll, secs: viewSec }; });
         tnt.debug?.probe?.('intelligence center: last draw error', () => lastDrawError || 'none');
         tnt.debug?.probe?.('battles: auto reader', () => ({ stored: Object.keys(bstore().battles).length, withDetail: Object.values(bstore().battles).filter(b => b.detailSeen).length, lastRun: bstore().autoAt ? `${Math.round((Date.now() - bstore().autoAt) / 60000)} min ago` : null, log: bstore().autoLog || [], lastFetch: tnt.ikariam.do?.battles?.last?.() || null }));
         ctx.bus.on('ikariam:spies.seen', (e) => {   // Hideout and spy mission window: where the spies are
@@ -1465,6 +1468,7 @@ function onDrag(e) {
 function onClick(e) {
     const t = e.target;
     if (!t || !t.closest) return;
+    { const fr = t.closest('[data-sec]'); if (fr) clickedSec = fr.getAttribute('data-sec'); }   // the frame the user is working in (to come back to it)
     if (t.closest('.tnt_spy_btn') || t.closest('[data-open-ic]')) { e.preventDefault(); nav = { v: 'dash' }; openDialog(); return; }
     const fd = t.closest('[data-fold]');
     if (fd && !t.closest('a')) { const root = (tnt.data.storage.playerTracker ||= { players: {} }), k = fd.getAttribute('data-fold'); root.fold = { ...(root.fold || {}), [k]: !folded(k) }; save(); rerender(); return; }

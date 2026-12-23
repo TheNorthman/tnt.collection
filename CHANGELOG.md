@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: Back returns to the frame you left from (3.4.0-dev.58)
+- The scroll position alone did not work (the game's dialog does not scroll the usual way). TNT now remembers the dashboard frame you clicked in (for example Latest battles) and scrolls it into view when you come back. The dev report probe "intelligence center: scroller" lists the parents of the pane with their scroll values.
+
 ### Fixed: going back in the Intelligence Center returns to where you were (3.4.0-dev.57)
 - Each view remembers its scroll position, so Back from a battle report lands at the battles frame of the dashboard instead of the top. Dev report probe "intelligence center: scroller" shows which element scrolls.
 
