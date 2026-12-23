@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed: battle layouts stored once (3.4.0-dev.69)
+- The skeleton of a battle grid (battlefield, locations, spacers, empty slots) is kept once per town size in `battles.layouts`. Each round keeps only its unit slots in order (type, units, lost, bar heights) and its reserve, roughly a third of the previous size.
+- Grids stored by earlier dev builds are converted to this form automatically.
+
 ### Changed: round tabs in the battle view, no dead reserve arrows (3.4.0-dev.68)
 - A battle with several rounds shows one round at a time with "Round 1 / Round 2" buttons (the last round is shown first).
 - The "<< Reserve >>" arrows of the game's grid are hidden: the game pages its reserve with its own script, which does not run here.

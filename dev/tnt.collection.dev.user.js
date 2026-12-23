@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.68
+// @version      3.4.0-dev.69
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2461,6 +2461,30 @@
       return `<div id="res${S}"><div class="nav"><ul><li><a id="js_${short}Back" class="pointer">&lt;&lt;</a></li><li class="res">Reserve</li><li><a id="js_${short}Fore" class="pointer">&gt;&gt;</a></li></ul></div><div class="${esc(g.uc)}">${lis ? `<ul id="${key2 === "a" ? "attacker" : "defender"}Page1">${lis}</ul>` : ""}</div></div><div class="${esc(g.fc)}" id="field${S}">${s.loc.map((l) => `<div class="location ${esc(l[0])}">${l.slice(1).map(slot).join("")}</div>`).join("")}</div>`;
     };
     return `<div id="battlefield" class="${esc(g.bf)}">${side3("a", "Attacker", "att")}${side3("d", "Defender", "def")}</div>`;
+  }
+  var hash = (str2) => {
+    let h = 5381;
+    for (let i = 0; i < str2.length; i++) h = (h * 33 ^ str2.charCodeAt(i)) >>> 0;
+    return h.toString(36);
+  };
+  var skeleton = (s) => ({ loc: s.loc.map((l) => l.map((it, i) => i > 0 && Array.isArray(it) ? "u" : it)) });
+  function packGrid(g, layouts) {
+    if (!g || g.v !== 1) return g;
+    const lay = { bf: g.bf, k: g.k, uc: g.uc, fc: g.fc, a: skeleton(g.a), d: skeleton(g.d) };
+    const id = hash(JSON.stringify(lay));
+    if (!layouts[id]) layouts[id] = lay;
+    const u = [];
+    for (const s of [g.a, g.d]) for (const l of s.loc) for (const it of l.slice(1)) if (Array.isArray(it)) u.push(it);
+    return { v: 2, t: id, u, r: [g.a.res, g.d.res] };
+  }
+  function unpackGrid(c, layouts) {
+    if (!c || c.v !== 2) return c;
+    const lay = layouts[c.t];
+    if (!lay) return null;
+    let i = 0;
+    const side3 = (s, res) => ({ res, loc: s.loc.map((l) => l.map((it, n2) => n2 > 0 && it === "u" ? c.u[i++] : it)) });
+    const a = side3(lay.a, c.r[0]), d = side3(lay.d, c.r[1]);
+    return { v: 1, bf: lay.bf, k: lay.k, uc: lay.uc, fc: lay.fc, a, d };
   }
 
   // src/ikariam/battleView.js
@@ -5721,6 +5745,7 @@ ${line}
     return t;
   }
   function mergeDetail(store2, d) {
+    if (d.grid && d.grid.v === 1) d = { ...d, grid: packGrid(d.grid, store2.layouts || (store2.layouts = {})) };
     const b = store2.battles[`id${d.id}`] || Object.values(store2.battles).find((x) => x.id === d.id);
     if (!b) return false;
     b.detail = { ...b.detail || {}, [d.round]: { at: d.at, units: d.units, lost: d.lost, morale: d.morale, ...d.grid ? { grid: d.grid } : b.detail?.[d.round]?.grid ? { grid: b.detail[d.round].grid } : {} } };
@@ -5729,9 +5754,19 @@ ${line}
   }
   function cleanup(store2) {
     let n2 = 0;
-    for (const [k, b] of Object.entries(store2.battles)) if (!b.town) {
-      delete store2.battles[k];
-      n2++;
+    for (const [k, b] of Object.entries(store2.battles)) {
+      if (!b.town) {
+        delete store2.battles[k];
+        n2++;
+        continue;
+      }
+      for (const d of Object.values(b.detail || {})) {
+        if (!d.grid || d.grid.v === 2) continue;
+        const g = typeof d.grid === "string" ? parseGrid(d.grid) : d.grid;
+        if (g && g.v === 1) d.grid = packGrid(g, store2.layouts || (store2.layouts = {}));
+        else delete d.grid;
+        n2++;
+      }
     }
     return n2;
   }
@@ -7338,8 +7373,8 @@ ${line}
       };
       const group = (side3) => rows.filter((o) => o.side === side3).map(sideRow).join("");
       const dr = b.detail && b.detail[rd];
-      if (dr && typeof dr.grid === "string") dr.grid = parseGrid(dr.grid) || void 0;
-      if (dr && dr.grid) return `<h4>Round ${rd}${b.rounds ? ` / ${b.rounds}` : ""}</h4><div id="militaryAdvisorDetailedReportView" class="tntGameGrid" style="display:inline-block">${gridHtml(dr.grid)}</div>`;
+      const gr = dr && dr.grid ? unpackGrid(dr.grid, bstore().layouts || {}) : null;
+      if (gr) return `<h4>Round ${rd}${b.rounds ? ` / ${b.rounds}` : ""}</h4><div id="militaryAdvisorDetailedReportView" class="tntGameGrid" style="display:inline-block">${gridHtml(gr)}</div>`;
       return `<h4>Round ${rd}${b.rounds ? ` / ${b.rounds}` : ""}</h4><div style="border:1px solid #6a8fa5;border-radius:4px;overflow:hidden;background:${bg}"><div style="padding:1px 8px;font-size:11px;font-weight:bold;color:#fff;background:rgba(0,0,0,.28)">Attacker ${esc3((b.attacker || {}).name || "")}</div>${group("attacker")}<div style="height:2px;background:rgba(255,255,255,.6)"></div>${group("defender")}<div style="padding:1px 8px;font-size:11px;font-weight:bold;color:#fff;background:rgba(0,0,0,.28)">Defender ${esc3((b.defender || {}).name || "")}</div></div>`;
     }).join("");
   }

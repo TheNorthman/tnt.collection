@@ -56,3 +56,27 @@ export function gridHtml(g) {
     };
     return `<div id="battlefield" class="${esc(g.bf)}">${side('a', 'Attacker', 'att')}${side('d', 'Defender', 'def')}</div>`;
 }
+
+// Layouts stored once. The skeleton of a grid (battlefield class, which locations, spacers, empty slots, where unit slots sit) is the same for every
+// round at the same town size, so it is kept once in store.layouts[id]; a round then keeps only its unit slots in order (type, units, lost, bar heights)
+// and its reserve. A packed round is { v: 2, t: layoutId, u: [[sNNN, units, lost, lossPx, ammoPx|null, state?], ...], r: [[res a], [res d]] }.
+const hash = (str) => { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0; return h.toString(36); };
+const skeleton = (s) => ({ loc: s.loc.map(l => l.map((it, i) => (i > 0 && Array.isArray(it) ? 'u' : it))) });
+export function packGrid(g, layouts) {
+    if (!g || g.v !== 1) return g;
+    const lay = { bf: g.bf, k: g.k, uc: g.uc, fc: g.fc, a: skeleton(g.a), d: skeleton(g.d) };
+    const id = hash(JSON.stringify(lay));
+    if (!layouts[id]) layouts[id] = lay;
+    const u = [];
+    for (const s of [g.a, g.d]) for (const l of s.loc) for (const it of l.slice(1)) if (Array.isArray(it)) u.push(it);
+    return { v: 2, t: id, u, r: [g.a.res, g.d.res] };
+}
+export function unpackGrid(c, layouts) {
+    if (!c || c.v !== 2) return c;
+    const lay = layouts[c.t];
+    if (!lay) return null;
+    let i = 0;
+    const side = (s, res) => ({ res, loc: s.loc.map(l => l.map((it, n) => (n > 0 && it === 'u' ? c.u[i++] : it))) });
+    const a = side(lay.a, c.r[0]), d = side(lay.d, c.r[1]);
+    return { v: 1, bf: lay.bf, k: lay.k, uc: lay.uc, fc: lay.fc, a, d };
+}

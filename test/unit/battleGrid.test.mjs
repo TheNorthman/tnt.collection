@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseGrid, gridHtml } from '../../src/shared/battleGrid.js';
+import { parseGrid, gridHtml, packGrid, unpackGrid } from '../../src/shared/battleGrid.js';
 // a small grid in the shape of the real sea battle markup (recorded 2026-12-23)
 const slot = (id, t, n, l, loss, ammo) => `<div id="slot${id}" class="slot fleet_small normal ${t}"> <div class="hitpoints"></div> <div class="loss" style="height:${loss}px"></div> ${ammo === undefined ? '' : `<div class="ammo"></div> <div class="ammoLoss" style="height:${ammo}px"></div> `}<div class="number center"> ${n} (-${l}) </div> </div>`;
 const side = (S, short, lis, locs) => `<div id="res${S}"> <div class="nav"> <ul> <li><a id="js_${short}Back" class="pointer">&lt;&lt;</a></li> <li class="res">Reserve</li> <li><a id="js_${short}Fore" class="pointer">>></a></li> </ul> </div> <div class="units ships"> ${lis ? `<ul id="${S.toLowerCase()}Page1"> ${lis} </ul>` : ''} </div> </div> <div class="field seafight" id="field${S}"> ${locs} </div>`;
@@ -27,4 +27,12 @@ test('gridHtml gives the game classes back and survives a second round trip', ()
 test('anything not understood gives null', () => {
     assert.equal(parseGrid('<div>nothing</div>'), null);
     assert.equal(parseGrid(''), null);
+});
+test('packGrid keeps the layout once and unpackGrid gives the same grid back', () => {
+    const g = parseGrid(html), layouts = {};
+    const p = packGrid(g, layouts), p2 = packGrid(JSON.parse(JSON.stringify(g)), layouts);
+    assert.equal(p.v, 2); assert.equal(Object.keys(layouts).length, 1); assert.equal(p.t, p2.t);
+    assert.deepEqual(unpackGrid(p, layouts), g);
+    assert.ok(JSON.stringify(p).length < JSON.stringify(g).length);
+    assert.equal(unpackGrid(p, {}), null);
 });
