@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Transport frame on top of the Town Hall tooltip (3.4.0-dev.48)
+- In the Town Hall and Palace tooltips the Transport frame now sits above the Next level frame.
+
 ### Fixed: Donated column head always has the wood icon (3.4.0-dev.47)
 - Donations are paid only in wood, so the luxury mine table no longer shows the luxury good icon there.
 
