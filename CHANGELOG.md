@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: Warehouse bar text no longer sits on the safe line (3.4.0-dev.18)
+- The stock figure starts after the black safe line (position taken from the safe amount and the capacity).
+
 ### Changed: Warehouse safe limit is a black vertical line (3.4.0-dev.17)
 - The safe amount is drawn as a black vertical line across the bar (was a dark block along the bottom). What is above the line is lootable.
 
