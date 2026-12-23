@@ -249,6 +249,25 @@ Object.assign(tnt.tooltip, {
         return none;
     },
 
+    // Tavern: wine use, how long the stock lasts, growth and the satisfaction parts the Town Hall gives (all read earlier; "?" = not seen yet).
+    tavernHtml(cityId) {
+        const city = tnt.data.storage.city?.[cityId] || {};
+        const th = city.townHall || {}, tv = city.tavern || {};
+        const mute = '#6b5d3c';
+        const row = (l, v) => `<tr><td style="padding:0 10px 0 0;color:${mute};white-space:nowrap;">${l}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
+        const num = (v, f = (x) => fmt(x)) => (Number.isFinite(v) ? f(v) : `<span style="color:${mute};">?</span>`);
+        const w = wineOutlook(city);
+        const rows = [
+            row(ic(1) + ' Wine use', num(city.wineSpending, (x) => `${fmt(x)}/h`)),
+            row('Wine lasts', w && w.coverHours !== null ? formatDuration(w.coverHours * 3600) : num(null)),
+            row('Population growth', num(Number.isFinite(tv.growth) ? tv.growth : th.growth, (x) => `${x > 0 ? '+' : ''}${Math.round(x * 100) / 100}/h`)),
+            row('Satisfaction', num(th.satisfaction)),
+            row('Tavern bonus', num(th.bonus?.tavern)),
+            row('Wine bonus', num(th.bonus?.wine))
+        ].join('');
+        return frame('Tavern', `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`);
+    },
+
     // Gods' Shrine: who worships which deity (storage.shrine, read when the Worship tab was shown). This town's row is bold; the deities in use are counted.
     shrineHtml(cityId) {
         const sh = tnt.data.storage.shrine, name = tnt.data.storage.city?.[cityId]?.name;

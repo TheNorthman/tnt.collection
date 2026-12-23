@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: Specialty frame of the Tavern (3.4.0-dev.12)
+- Building tooltip of the Tavern gets a lowest frame: wine use per hour (header), how long the wine stock lasts (use alone, production ignored), population growth (Tavern view, else Town Hall), satisfaction and the Tavern and wine parts of it (Town Hall view). "?" = not seen yet. First of the specialty frames agreed with Ronny (order: Tavern, Warehouse, Academy, Shipyard/Barracks, Museum, Hideout, Town Wall, reducers, producers), one per round.
+
 ### Changed: Specialty frame lowest in building tooltips (3.4.0-dev.11)
 - In the building cell tooltip the building's own frame (Worship, facts, Workshop, transports of Town Hall / Palace) is now the lowest one, below Next level cost. Layout rule (Ronny): the more important, the lower, because the lower is closer to the pointer.
 

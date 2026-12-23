@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.11
+// @version      3.4.0-dev.12
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -11846,7 +11846,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
             tagKind: status ? status.kind : void 0,
             notes: [levelNote],
             // the specialty frame of the building (worship, facts, workshop, transports) goes LOWEST: the lower, the closer to the pointer and the more important
-            topLines: [...cellBlocks.map((bl) => [bl.html]), ...thTop, ...["temple", "blackMarket", "branchOffice", "embassy"].includes(key2) ? [[tnt.tooltip.factsHtml(cityId, key2)]] : [], ...key2 === "shrineOfOlympus" ? [[tnt.tooltip.shrineHtml(cityId)]] : [], ...key2 === "workshop" ? [[tnt.tooltip.workshopHtml()]] : [], ...key2 === "townHall" || key2 === "palaceOrColony" ? [[tnt.tooltip.incomingHtml(cityId)]] : []],
+            topLines: [...cellBlocks.map((bl) => [bl.html]), ...thTop, ...["temple", "blackMarket", "branchOffice", "embassy"].includes(key2) ? [[tnt.tooltip.factsHtml(cityId, key2)]] : [], ...key2 === "shrineOfOlympus" ? [[tnt.tooltip.shrineHtml(cityId)]] : [], ...key2 === "workshop" ? [[tnt.tooltip.workshopHtml()]] : [], ...key2 === "tavern" ? [[tnt.tooltip.tavernHtml(cityId)]] : [], ...key2 === "townHall" || key2 === "palaceOrColony" ? [[tnt.tooltip.incomingHtml(cityId)]] : []],
             extraBars: thBars,
             footer: thFoot,
             minWidth: thTop.length || cellBlocks.length ? 300 : 230,
@@ -12234,6 +12234,24 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       }
       if (key2 === "embassy") return frame("Embassy", tbl(Number.isFinite(f.diplomacyPoints) ? row("Diplomacy points", fmt(f.diplomacyPoints)) : ""));
       return none;
+    },
+    // Tavern: wine use, how long the stock lasts, growth and the satisfaction parts the Town Hall gives (all read earlier; "?" = not seen yet).
+    tavernHtml(cityId) {
+      const city = tnt.data.storage.city?.[cityId] || {};
+      const th = city.townHall || {}, tv = city.tavern || {};
+      const mute2 = "#6b5d3c";
+      const row = (l, v) => `<tr><td style="padding:0 10px 0 0;color:${mute2};white-space:nowrap;">${l}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
+      const num9 = (v, f = (x) => fmt(x)) => Number.isFinite(v) ? f(v) : `<span style="color:${mute2};">?</span>`;
+      const w = wineOutlook(city);
+      const rows = [
+        row(ic(1) + " Wine use", num9(city.wineSpending, (x) => `${fmt(x)}/h`)),
+        row("Wine lasts", w && w.coverHours !== null ? formatDuration(w.coverHours * 3600) : num9(null)),
+        row("Population growth", num9(Number.isFinite(tv.growth) ? tv.growth : th.growth, (x) => `${x > 0 ? "+" : ""}${Math.round(x * 100) / 100}/h`)),
+        row("Satisfaction", num9(th.satisfaction)),
+        row("Tavern bonus", num9(th.bonus?.tavern)),
+        row("Wine bonus", num9(th.bonus?.wine))
+      ].join("");
+      return frame("Tavern", `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`);
     },
     // Gods' Shrine: who worships which deity (storage.shrine, read when the Worship tab was shown). This town's row is bold; the deities in use are counted.
     shrineHtml(cityId) {
