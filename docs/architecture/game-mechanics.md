@@ -80,6 +80,7 @@ Source: Ronny's screenshots of the game's own resource hover (wood in the header
 - Capacity bar: "+389 per Hour" at 288 workers (389 / 288 is about 1.35 per worker with the bonuses above; the formula is **not known**).
 - Town income: 118 gold per hour (**seen**; what it is made of is not known).
 - Mine level 15, "Required for next Level: 58,342" wood, "Available: 2,250" (the player's own donations so far; the island sum is the list below). Now **proven** from a recording of other mines, see the next section.
+- Donations for expansion are paid only in wood (building material), also in luxury mines (Ronny, 2026-12-23; status: told by Ronny, not seen in data). The Donated column head therefore always shows the wood icon.
 - Donate for expansion (building material) and donate Ambrosia (the box says 1 ambrosia = 50 here; 25 or 150 on the test account).
 - "Other players on this island": player, town, town level, workers, donated (111,259; 29,000; 20,705; 16,679; 2,250; 0), actions (message icon). Own row marked green. **Seen**.
 

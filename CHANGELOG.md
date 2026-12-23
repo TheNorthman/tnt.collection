@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: Donated column head always has the wood icon (3.4.0-dev.47)
+- Donations are paid only in wood, so the luxury mine table no longer shows the luxury good icon there.
+
 ### Changed: icons in the mine table headers (3.4.0-dev.46)
 - Workers column head is the citizen icon, Donated column head has the mine's resource icon (hover still says the word).
 

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.46
+// @version      3.4.0-dev.47
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6674,7 +6674,7 @@ ${line}
       const row = (name, amount, workers, rating, color2, link, st) => `<tr><td>${link}${st || ""}</td><td class="r">${fmt2(workers)}</td><td class="r">${fmt2(amount)}</td><td>${bar({ pct: pct2(amount, maxAmt), label: total ? pctText(pct2(amount, total)) : "", kind: color2 })}</td><td>${rating}</td></tr>`;
       return `<h4>${mineLink(d)} ${esc2(mineName(d))} level ${fmt2(d.level)} <span style="font-weight:normal;color:${COLOR.dim}">${total == null ? "" : `all donated ${fmt2(total)}, ${fmt2(d.totalWorkers)} workers`} &middot; seen ${ago(d.seen)} ago</span></h4>
         <table><colgroup><col style="width:28%"><col style="width:10%"><col style="width:14%"><col style="width:24%"><col style="width:24%"></colgroup>
-        <tr><th>Player</th><th class="r" title="Workers">${icon("citizen", "Workers")}</th><th class="r" title="Donated">${goodIcon(d) || ""} Donated</th><th>Share of donations</th><th>Donor rating (fair share asks ${"workers share"})</th></tr>
+        <tr><th>Player</th><th class="r" title="Workers">${icon("citizen", "Workers")}</th><th class="r" title="Donated">${goodIcon({ kind: "wood" })} Donated</th><th>Share of donations</th><th>Donor rating (fair share asks ${"workers share"})</th></tr>
         ${total == null || m.donors.some((x) => recs.find((r) => r.name === x.name)?.self) ? "" : row("me", d.own || 0, null, "", "ok", '<b style="color:' + COLOR.up + '">Me</b>')}
         ${m.donors.map((x) => {
         const rt = x.ratio == null ? { ratio: null } : { ratio: x.ratio, ...ratingLabel(x.ratio, x.amount), actual: x.amount, expected: x.expected };
