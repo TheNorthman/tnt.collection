@@ -217,9 +217,12 @@ async function fetchBattle(kind, id) {
     const cityId = tnt.ikariam.observer.snapshot().cityId;
     if (!cityId) return false;
     const list = kind === 'list';
-    if (!list && !/^\d+$/.test(String(id))) return false;
-    const view = list ? 'militaryAdvisorCombatList' : 'militaryAdvisorReportView';
-    const q = new URLSearchParams(list ? { view, activeTab: 'combatReports' } : { view, combatId: String(id), activeTab: 'combatReports' });
+    if (!list && !/^\d+(:\d+)?$/.test(String(id))) return false;
+    const round = kind === 'round';
+    const view = list ? 'militaryAdvisorCombatList' : round ? 'militaryAdvisorDetailedReportView' : 'militaryAdvisorReportView';
+    const [cid, rnd] = round ? String(id).split(':') : [id];
+    if (round && !/^\d+$/.test(String(rnd))) return false;
+    const q = new URLSearchParams(list ? { view, activeTab: 'combatReports' } : round ? { view, detailedCombatId: String(cid), combatRound: String(rnd), archivedReport: '0', activeTab: 'combatReports' } : { view, combatId: String(id), activeTab: 'combatReports' });
     q.set('backgroundView', 'city'); q.set('currentCityId', String(cityId)); q.set('templateView', view); q.set('actionRequest', String(currentToken() ?? '')); q.set('ajax', '1');
     // A request token that was replaced by another request meanwhile gets a bare updateGlobalData back: try once more with the fresh token.
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -408,7 +411,7 @@ tnt.ikariam.do = {
     transport: { prepare: serial(prepareTransport), send: serial(sendTransport) },
     fleet: { refresh: refreshFleetQ, afterSend },
     troops: { refresh: refreshTroopsQ, afterOrder },
-    battles: { list: () => fetchBattleQ('list'), report: (id) => fetchBattleQ('report', id), last: () => fetchBattle.last || null },
+    battles: { list: () => fetchBattleQ('list'), report: (id) => fetchBattleQ('report', id), round: (id, n) => fetchBattleQ('round', `${id}:${n}`), last: () => fetchBattle.last || null },
     highscore: { search: serial(searchHighscore), last: () => searchHighscore.last || null },
     window: {
         // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.

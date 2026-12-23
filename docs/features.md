@@ -265,3 +265,5 @@ Besides Save to TNT (above), the Diplomatic Advisor has an own list of the saved
 - **Sortable tables (Intelligence Center):** click a column header to sort, click again to reverse. Plain tables only (no merged cells). Rule for new tables: give them a single header row of `th` cells and they become sortable.
 
 - **Battle field view (Intelligence Center):** each stored round is drawn as a sea/land field with a picture per unit type and units (-lost). Grid positions are not stored yet (markup not recorded).
+
+- **Battle grids (Intelligence Center):** the game's own `#battlefield` HTML of each round is stored (`battle.detail[round].grid`) and drawn with the game's CSS. Fetched in the background by the auto reader (max 12 rounds per run).

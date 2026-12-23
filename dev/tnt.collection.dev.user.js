@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.63
+// @version      3.4.0-dev.64
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2520,6 +2520,16 @@
     if (!rep.rounds && rep.outcome.length) rep.rounds = Math.max(...rep.outcome.map((o) => o.round));
     return rep;
   }
+  function extractBattlefield(html) {
+    const h = String(html ?? ""), start = h.search(/<div\s+id="battlefield"/i);
+    if (start < 0) return "";
+    let depth = 0;
+    for (const m of h.slice(start).matchAll(/<(\/?)div\b/gi)) {
+      depth += m[1] ? -1 : 1;
+      if (depth === 0) return h.slice(start, start + m.index + 6).replace(/\s+/g, " ").replace(/> </g, "><");
+    }
+    return "";
+  }
   function parseDetailedRound(html) {
     const h = String(html ?? "");
     const id = (/detailedCombatId=(\d+)/.exec(h) || [])[1];
@@ -2527,7 +2537,7 @@
     if (!id || !rd) return null;
     const un = /class="militarySize"[^>]*>\s*(\d[\d,.]*)\s*\(\s*-?\s*(\d[\d,.]*)\s*\)/i.exec(h), mo = /class="morale[^"]*"[^>]*>\s*(\d+)\s*%/i.exec(h);
     const num9 = (x) => Number(String(x).replace(/[,.]/g, ""));
-    return { id, round: +rd[1], rounds: +rd[2], at: parseGameDate((/\((\d{1,2}\.\d{1,2}\.\d{4}[^)]*)\)/.exec(toText(h)) || [])[1]), units: un ? num9(un[1]) : null, lost: un ? num9(un[2]) : null, morale: mo ? +mo[1] : null };
+    return { id, round: +rd[1], rounds: +rd[2], at: parseGameDate((/\((\d{1,2}\.\d{1,2}\.\d{4}[^)]*)\)/.exec(toText(h)) || [])[1]), units: un ? num9(un[1]) : null, lost: un ? num9(un[2]) : null, morale: mo ? +mo[1] : null, grid: extractBattlefield(h) };
   }
   function parseBattleReply(tuples) {
     if (!Array.isArray(tuples)) return null;
@@ -3803,9 +3813,12 @@
     const cityId = tnt.ikariam.observer.snapshot().cityId;
     if (!cityId) return false;
     const list = kind === "list";
-    if (!list && !/^\d+$/.test(String(id))) return false;
-    const view = list ? "militaryAdvisorCombatList" : "militaryAdvisorReportView";
-    const q = new URLSearchParams(list ? { view, activeTab: "combatReports" } : { view, combatId: String(id), activeTab: "combatReports" });
+    if (!list && !/^\d+(:\d+)?$/.test(String(id))) return false;
+    const round = kind === "round";
+    const view = list ? "militaryAdvisorCombatList" : round ? "militaryAdvisorDetailedReportView" : "militaryAdvisorReportView";
+    const [cid, rnd] = round ? String(id).split(":") : [id];
+    if (round && !/^\d+$/.test(String(rnd))) return false;
+    const q = new URLSearchParams(list ? { view, activeTab: "combatReports" } : round ? { view, detailedCombatId: String(cid), combatRound: String(rnd), archivedReport: "0", activeTab: "combatReports" } : { view, combatId: String(id), activeTab: "combatReports" });
     q.set("backgroundView", "city");
     q.set("currentCityId", String(cityId));
     q.set("templateView", view);
@@ -4044,7 +4057,7 @@
     transport: { prepare: serial(prepareTransport), send: serial(sendTransport) },
     fleet: { refresh: refreshFleetQ, afterSend },
     troops: { refresh: refreshTroopsQ, afterOrder },
-    battles: { list: () => fetchBattleQ("list"), report: (id) => fetchBattleQ("report", id), last: () => fetchBattle.last || null },
+    battles: { list: () => fetchBattleQ("list"), report: (id) => fetchBattleQ("report", id), round: (id, n2) => fetchBattleQ("round", `${id}:${n2}`), last: () => fetchBattle.last || null },
     highscore: { search: serial(searchHighscore), last: () => searchHighscore.last || null },
     window: {
       // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
@@ -5658,7 +5671,7 @@ ${line}
   function mergeDetail(store2, d) {
     const b = store2.battles[`id${d.id}`] || Object.values(store2.battles).find((x) => x.id === d.id);
     if (!b) return false;
-    b.detail = { ...b.detail || {}, [d.round]: { at: d.at, units: d.units, lost: d.lost, morale: d.morale } };
+    b.detail = { ...b.detail || {}, [d.round]: { at: d.at, units: d.units, lost: d.lost, morale: d.morale, ...d.grid ? { grid: d.grid } : b.detail?.[d.round]?.grid ? { grid: b.detail[d.round].grid } : {} } };
     b.rounds = Math.max(b.rounds || 0, d.rounds || 0);
     return true;
   }
@@ -7268,6 +7281,8 @@ ${line}
         return `<div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:center;min-height:56px;padding:4px 0">${tiles || '<span style="color:#fff">no units</span>'}</div>`;
       };
       const group = (side3) => rows.filter((o) => o.side === side3).map(sideRow).join("");
+      const grid = b.detail && b.detail[rd] && b.detail[rd].grid;
+      if (grid) return `<h4>Round ${rd}${b.rounds ? ` / ${b.rounds}` : ""}</h4><div id="militaryAdvisorDetailedReportView" class="tntGameGrid" style="overflow-x:auto">${grid}</div>`;
       return `<h4>Round ${rd}${b.rounds ? ` / ${b.rounds}` : ""}</h4><div style="border:1px solid #6a8fa5;border-radius:4px;overflow:hidden;background:${bg}"><div style="padding:1px 8px;font-size:11px;font-weight:bold;color:#fff;background:rgba(0,0,0,.28)">Attacker ${esc2((b.attacker || {}).name || "")}</div>${group("attacker")}<div style="height:2px;background:rgba(255,255,255,.6)"></div>${group("defender")}<div style="padding:1px 8px;font-size:11px;font-weight:bold;color:#fff;background:rgba(0,0,0,.28)">Defender ${esc2((b.defender || {}).name || "")}</div></div>`;
     }).join("");
   }
@@ -7332,6 +7347,15 @@ ${line}
         if (await api2.report(b.id)) n2++;
       }
       if (todo.length) log(`read ${n2} of ${todo.length}`);
+      if (api2.round) {
+        const need2 = sorted(st).filter((b) => b.id && !b.missing && b.rounds > 0).flatMap((b) => Array.from({ length: Math.min(b.rounds, 12) }, (_, i) => [b.id, i + 1]).filter(([, r]) => !b.detail?.[r]?.grid)).slice(0, 12);
+        let g = 0;
+        for (const [id, r] of need2) {
+          await new Promise((res) => setTimeout(res, BT_GAP));
+          if (await api2.round(id, r)) g++;
+        }
+        if (need2.length) log(`grids: read ${g} of ${need2.length} rounds`);
+      }
       if (ok) st.autoOkAt = Date.now();
     } catch (e) {
       log(`error ${e && e.message}`);

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: the game's own battle grid is stored and shown (3.4.0-dev.64)
+- The Detailed battle report page of a round is plain server HTML (`div#battlefield` with `field`, `location`, `slot fleet_small s2xx` blocks, sizes from the game's CSS; recorded from a dev report 2026-12-23). TNT now keeps that block per round (about 7 KB) and shows it in the battle view, so it looks like the game's. It is stored whenever a detailed round page is seen, and the auto reader fetches the missing rounds (at most 12 requests per run, 15 s apart, the game's own request with the current token). Rounds without a stored grid keep the simple unit-picture rows. Not yet seen in the game: whether the game's CSS applies outside the Military window.
+
 ### Added: stored battles drawn like the game's battle view (3.4.0-dev.63)
 - A battle in the Intelligence Center now shows each round as a sea (or land) field: attacker row on top, defender row below, a picture of every unit or ship type with "units (-lost)" under it. The old tables are still there under "Numbers as tables". The positions on the game's grid are not stored (only counts per type), so units sit in a plain row. Dev report probe "battle report: detailed grid" records the game's grid markup (open a Detailed battle report, then copy the report) so a later build can place the units exactly.
 

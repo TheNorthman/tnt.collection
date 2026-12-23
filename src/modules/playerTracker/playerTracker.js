@@ -922,6 +922,9 @@ function battleField(b) {
             return `<div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:center;min-height:56px;padding:4px 0">${tiles || '<span style="color:#fff">no units</span>'}</div>`;
         };
         const group = (side) => rows.filter(o => o.side === side).map(sideRow).join('');
+        // the game's own grid of this round, when it was stored: drawn by the game's CSS (wrapper ids make its selectors match)
+        const grid = b.detail && b.detail[rd] && b.detail[rd].grid;
+        if (grid) return `<h4>Round ${rd}${b.rounds ? ` / ${b.rounds}` : ''}</h4><div id="militaryAdvisorDetailedReportView" class="tntGameGrid" style="overflow-x:auto">${grid}</div>`;
         return `<h4>Round ${rd}${b.rounds ? ` / ${b.rounds}` : ''}</h4><div style="border:1px solid #6a8fa5;border-radius:4px;overflow:hidden;background:${bg}">`
             + `<div style="padding:1px 8px;font-size:11px;font-weight:bold;color:#fff;background:rgba(0,0,0,.28)">Attacker ${esc(((b.attacker || {}).name) || '')}</div>${group('attacker')}`
             + `<div style="height:2px;background:rgba(255,255,255,.6)"></div>`
@@ -969,6 +972,13 @@ async function battleAuto(why) {
         let n = 0;
         for (const b of todo) { await new Promise(r => setTimeout(r, BT_GAP)); if (await api.report(b.id)) n++; }
         if (todo.length) log(`read ${n} of ${todo.length}`);
+        // the game's own grid of every round (the detailed report page of each round), so a battle can be drawn like the game draws it
+        if (api.round) {
+            const need = sortedBattles(st).filter(b => b.id && !b.missing && b.rounds > 0).flatMap(b => Array.from({ length: Math.min(b.rounds, 12) }, (_, i) => [b.id, i + 1]).filter(([, r]) => !b.detail?.[r]?.grid)).slice(0, 12);
+            let g = 0;
+            for (const [id, r] of need) { await new Promise(res => setTimeout(res, BT_GAP)); if (await api.round(id, r)) g++; }
+            if (need.length) log(`grids: read ${g} of ${need.length} rounds`);
+        }
         if (ok) st.autoOkAt = Date.now();   // a failed list is tried again on the next page load
     } catch (e) { log(`error ${e && e.message}`); }
     finally { battleBusy = false; save(); }

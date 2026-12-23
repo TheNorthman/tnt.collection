@@ -47,7 +47,7 @@ export function tally(list, ownTowns = []) { const t = { won: 0, lost: 0, draw: 
 export function mergeDetail(store, d) {
     const b = store.battles[`id${d.id}`] || Object.values(store.battles).find(x => x.id === d.id);
     if (!b) return false;
-    b.detail = { ...(b.detail || {}), [d.round]: { at: d.at, units: d.units, lost: d.lost, morale: d.morale } };
+    b.detail = { ...(b.detail || {}), [d.round]: { at: d.at, units: d.units, lost: d.lost, morale: d.morale, ...(d.grid ? { grid: d.grid } : (b.detail?.[d.round]?.grid ? { grid: b.detail[d.round].grid } : {})) } };
     b.rounds = Math.max(b.rounds || 0, d.rounds || 0);
     return true;
 }
