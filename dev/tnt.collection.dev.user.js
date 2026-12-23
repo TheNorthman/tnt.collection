@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.82
+// @version      3.4.0-dev.83
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -11886,9 +11886,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     // Legend table of the production tooltips: first column left (swatch + name), the number columns right aligned so the figures line up.
     // head: column titles; rows: [{ cells: [html,...], sw: colour, total: bool }]
     // aligns (optional): per column 'left' or 'right' to override the default (first column left, the rest right)
-    legendTable(head, rows, aligns = []) {
+    // stretch (optional): index of the column that takes all the free width (its progress bar then fills the space)
+    legendTable(head, rows, aligns = [], stretch = -1) {
       const al = (i) => aligns[i] || (i ? "right" : "left");
-      const td = (h, i) => `<td style="padding:1px 0 1px ${i ? 14 : 0}px;text-align:${al(i)};white-space:nowrap;font-variant-numeric:tabular-nums;">${h}</td>`;
+      const td = (h, i) => `<td style="padding:1px 0 1px ${i ? 14 : 0}px;text-align:${al(i)};white-space:nowrap;font-variant-numeric:tabular-nums;${i === stretch ? "width:100%;" : ""}">${h}</td>`;
       const th = head.map((h, i) => `<td style="padding:0 0 1px ${i ? 14 : 0}px;text-align:${al(i)};font-size:10px;color:${TIP_COLORS.mute};white-space:nowrap;">${h}</td>`).join("");
       const sw = (c) => `<span style="display:inline-block;width:10px;height:10px;margin-right:6px;border:1px solid rgba(0,0,0,.4);border-radius:2px;vertical-align:-1px;background:${c};"></span>`;
       const body = rows.map((r) => `<tr${r.total ? ` style="border-top:1px solid ${TIP_COLORS.line};"` : ""}>${r.cells.map((c, i) => td(i ? c : (r.sw === null ? "" : sw(r.sw)) + c, i)).join("")}</tr>`).join("");
@@ -12662,7 +12663,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (f.eventId && f.loading) loadSeen[f.eventId] = Math.max(loadSeen[f.eventId] || 0, Math.round(loadSec));
       const lt = f.eventId && loadSeen[f.eventId] || 0;
       if (!f.loading && !jr) return text2;
-      const box2 = (inner, title2) => `<span title="${title2}" style="position:relative;display:inline-block;width:${TRACK_W}px;text-align:right;">${inner}<span style="position:relative;padding-right:3px;">${text2}</span></span>`;
+      const box2 = (inner, title2) => `<span title="${title2}" style="position:relative;display:block;min-width:${TRACK_W}px;text-align:right;">${inner}<span style="position:relative;padding-right:3px;">${text2}</span></span>`;
       const seg = (c, l, w) => w > 0 ? `<span style="position:absolute;left:${l}%;width:${w}%;top:1px;bottom:1px;background:${c};"></span>` : "";
       const total2 = lt + (jr || 0);
       if (!(total2 > 0)) return text2;
@@ -12676,7 +12677,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const goodsFleets = fleets.filter((f) => !f.troops), troopFleets = fleets.filter((f) => f.troops);
     const total = cargoTotals(goodsFleets);
     const totalLine = fleets.length > 1 ? `<div style="display:flex;justify-content:space-between;gap:10px;border-top:1px solid ${TIP_COLORS.line};margin-top:2px;padding-top:1px;white-space:nowrap;"><span>${[goodsFleets.length ? goods(total) : "", troopFleets.length ? `${HELM}${bold(fmt(troopFleets.reduce((a, f) => a + (f.units?.count || 0), 0)))}` : ""].filter(Boolean).join(" ")}</span><span>${bold("Total")} ${mute(`${fleets.length} shipments`)}</span></div>` : "";
-    const table = tnt.tooltip.legendTable(["", "From", "In"], rows, ["left", "left", "right"]);
+    const table = tnt.tooltip.legendTable(["", "From", "In"], rows, ["left", "left", "right"], 2);
     return { html: optOn("tooltipShowTransports") ? frame("Transport", table + totalLine) : "", total, fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1e3) };
   }
   Object.assign(tnt.tooltip, {
@@ -13288,10 +13289,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (prod.length && optOn("tooltipShowProduction")) {
         const hi2 = Math.max(1, ...prod.map((x) => x.f.perHour || 0)), lo = Math.min(...prod.map((x) => x.f.perHour || 0));
         const hueOf = (v) => hi2 > lo ? Math.round((v - lo) / (hi2 - lo) * 120) : 120;
-        const perHourCell = (v) => `<span style="position:relative;display:inline-block;width:84px;text-align:right;"><span style="position:absolute;left:0;top:1px;bottom:1px;width:${Math.max(4, Math.round(v / hi2 * 100))}%;background:hsl(${hueOf(v)},55%,66%);border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${bold(`+${fmt(v)}`)}</span></span>`;
+        const perHourCell = (v) => `<span style="position:relative;display:block;min-width:84px;text-align:right;"><span style="position:absolute;left:0;top:1px;bottom:1px;width:${Math.max(4, Math.round(v / hi2 * 100))}%;background:hsl(${hueOf(v)},55%,66%);border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${bold(`+${fmt(v)}`)}</span></span>`;
         const rowsP = prod.map((x) => ({ sw: null, cells: [key2 === "wood" ? ic(0) + " " + cityLabel(x.c, "?", true) : cityLabel(x.c), bold(fmt(x.f.stock ?? 0)), perHourCell(x.f.perHour || 0)] }));
         rowsP.push({ sw: null, total: true, cells: [bold("Total"), bold(fmt(prod.reduce((a, x) => a + (x.f.stock || 0), 0))), bold(`+${fmt(prod.reduce((a, x) => a + (x.f.perHour || 0), 0))}`)] });
-        const tableP = tnt.tooltip.legendTable(["Produced in", "Stock", "/h"], rowsP);
+        const tableP = tnt.tooltip.legendTable(["Produced in", "Stock", "/h"], rowsP, [], 2);
         frames.push([frame("Production", key2 === "wood" ? `<div class="tntNoCityOrder">${tableP}</div>` : tableP)]);
       }
       const inc = cityId ? incomingBlock(cityId, key2) : null;

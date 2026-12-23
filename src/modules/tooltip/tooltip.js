@@ -98,9 +98,10 @@ tnt.tooltip = {
     // Legend table of the production tooltips: first column left (swatch + name), the number columns right aligned so the figures line up.
     // head: column titles; rows: [{ cells: [html,...], sw: colour, total: bool }]
     // aligns (optional): per column 'left' or 'right' to override the default (first column left, the rest right)
-    legendTable(head, rows, aligns = []) {
+    // stretch (optional): index of the column that takes all the free width (its progress bar then fills the space)
+    legendTable(head, rows, aligns = [], stretch = -1) {
         const al = (i) => aligns[i] || (i ? 'right' : 'left');
-        const td = (h, i) => `<td style="padding:1px 0 1px ${i ? 14 : 0}px;text-align:${al(i)};white-space:nowrap;font-variant-numeric:tabular-nums;">${h}</td>`;
+        const td = (h, i) => `<td style="padding:1px 0 1px ${i ? 14 : 0}px;text-align:${al(i)};white-space:nowrap;font-variant-numeric:tabular-nums;${i === stretch ? 'width:100%;' : ''}">${h}</td>`;
         const th = head.map((h, i) => `<td style="padding:0 0 1px ${i ? 14 : 0}px;text-align:${al(i)};font-size:10px;color:${TIP_COLORS.mute};white-space:nowrap;">${h}</td>`).join('');
         const sw = (c) => `<span style="display:inline-block;width:10px;height:10px;margin-right:6px;border:1px solid rgba(0,0,0,.4);border-radius:2px;vertical-align:-1px;background:${c};"></span>`;
         const body = rows.map(r => `<tr${r.total ? ` style="border-top:1px solid ${TIP_COLORS.line};"` : ''}>${r.cells.map((c, i) => td(i ? c : (r.sw === null ? '' : sw(r.sw)) + c, i)).join('')}</tr>`).join('');

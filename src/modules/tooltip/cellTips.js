@@ -144,7 +144,7 @@ function incomingBlock(cityId, key = null) {
         if (f.eventId && f.loading) loadSeen[f.eventId] = Math.max(loadSeen[f.eventId] || 0, Math.round(loadSec));
         const lt = (f.eventId && loadSeen[f.eventId]) || 0;
         if (!f.loading && !jr) return text;
-        const box = (inner, title) => `<span title="${title}" style="position:relative;display:inline-block;width:${TRACK_W}px;text-align:right;">${inner}<span style="position:relative;padding-right:3px;">${text}</span></span>`;
+        const box = (inner, title) => `<span title="${title}" style="position:relative;display:block;min-width:${TRACK_W}px;text-align:right;">${inner}<span style="position:relative;padding-right:3px;">${text}</span></span>`;
         const seg = (c, l, w) => (w > 0 ? `<span style="position:absolute;left:${l}%;width:${w}%;top:1px;bottom:1px;background:${c};"></span>` : '');
         const total = lt + (jr || 0);
         if (!(total > 0)) return text;
@@ -159,7 +159,7 @@ function incomingBlock(cityId, key = null) {
     const total = cargoTotals(goodsFleets);
     // the total is its own line under the table (as a table row its long goods cell made the whole tooltip wide)
     const totalLine = fleets.length > 1 ? `<div style="display:flex;justify-content:space-between;gap:10px;border-top:1px solid ${TIP_COLORS.line};margin-top:2px;padding-top:1px;white-space:nowrap;"><span>${[goodsFleets.length ? goods(total) : '', troopFleets.length ? `${HELM}${bold(fmt(troopFleets.reduce((a, f) => a + (f.units?.count || 0), 0)))}` : ''].filter(Boolean).join(' ')}</span><span>${bold('Total')} ${mute(`${fleets.length} shipments`)}</span></div>` : '';
-    const table = tnt.tooltip.legendTable(['', 'From', 'In'], rows, ['left', 'left', 'right']);
+    const table = tnt.tooltip.legendTable(['', 'From', 'In'], rows, ['left', 'left', 'right'], 2);
     return { html: optOn('tooltipShowTransports') ? frame('Transport', table + totalLine) : '', total, fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1000) };
 }
 
@@ -752,10 +752,10 @@ Object.assign(tnt.tooltip, {
             // the /h cell carries a data bar (length = share of the best producer, colour red -> green by how the town does)
             const hi = Math.max(1, ...prod.map(x => x.f.perHour || 0)), lo = Math.min(...prod.map(x => x.f.perHour || 0));
             const hueOf = (v) => (hi > lo ? Math.round((v - lo) / (hi - lo) * 120) : 120);
-            const perHourCell = (v) => `<span style="position:relative;display:inline-block;width:84px;text-align:right;"><span style="position:absolute;left:0;top:1px;bottom:1px;width:${Math.max(4, Math.round(v / hi * 100))}%;background:hsl(${hueOf(v)},55%,66%);border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${bold(`+${fmt(v)}`)}</span></span>`;
+            const perHourCell = (v) => `<span style="position:relative;display:block;min-width:84px;text-align:right;"><span style="position:absolute;left:0;top:1px;bottom:1px;width:${Math.max(4, Math.round(v / hi * 100))}%;background:hsl(${hueOf(v)},55%,66%);border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${bold(`+${fmt(v)}`)}</span></span>`;
             const rowsP = prod.map(x => ({ sw: null, cells: [key === 'wood' ? ic(0) + ' ' + cityLabel(x.c, '?', true) : cityLabel(x.c), bold(fmt(x.f.stock ?? 0)), perHourCell(x.f.perHour || 0)] }));
             rowsP.push({ sw: null, total: true, cells: [bold('Total'), bold(fmt(prod.reduce((a, x) => a + (x.f.stock || 0), 0))), bold(`+${fmt(prod.reduce((a, x) => a + (x.f.perHour || 0), 0))}`)] });
-            const tableP = tnt.tooltip.legendTable(['Produced in', 'Stock', '/h'], rowsP);
+            const tableP = tnt.tooltip.legendTable(['Produced in', 'Stock', '/h'], rowsP, [], 2);
             frames.push([frame('Production', key === 'wood' ? `<div class="tntNoCityOrder">${tableP}</div>` : tableP)]);   // wood: no luxury good pictures, so the town order module keeps out
         }
         const inc = cityId ? incomingBlock(cityId, key) : null;

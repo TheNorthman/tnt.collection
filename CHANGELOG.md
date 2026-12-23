@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: progress bars fill the free width (3.4.0-dev.83)
+- In the Transport frame (the "In" bar) and the Production frame (the "/h" bar) the bar column takes all the width the table has left, instead of a fixed 96 / 84 px with empty space beside it. `legendTable` got an optional `stretch` column for this. The tooltip itself is not wider.
+
 ### Fixed: total line of the Transport frame (3.4.0-dev.82)
 - The goods of the total line (icon and number) are one block again, so the number sits right after the icon instead of being spread out by the line's flex layout.
 
