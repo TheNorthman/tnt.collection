@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: green mine level showed the browser's title instead of the TNT tooltip (3.4.0-dev.87)
+- The bold green level carried its own `title`, which the browser showed over the TNT tooltip. The title is removed; the TNT mine tooltip shows again (it already says "wood enough").
+
 ### Added: upgradable mines show the level in bold green (3.4.0-dev.86)
 - In the Mines columns the level number is bold green when no upgrade is running, the donation pool is still short and this town's wood covers the rest (the same rule as the "wood enough" line of the mine tooltip). Both the wood mine and the luxury mine, since donations are paid in wood. Needs the mine screen seen once (pool size), like the tooltip.
 
