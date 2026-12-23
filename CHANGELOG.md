@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: space in front of the stretched bars (3.4.0-dev.85)
+- The wide bars of dev.83/84 touched the label in front of them; they now have a 14 px margin on the left.
+
 ### Changed: more bars fill the free width (3.4.0-dev.84)
 - Same as dev.83 for the Income frame of the Gold tooltip, the Jobs frame of the Population tooltip and the Mines frame (workers bar): the bar column takes the free width, with its old width as the minimum.
 
