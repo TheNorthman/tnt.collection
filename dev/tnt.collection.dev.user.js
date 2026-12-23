@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.29
+// @version      3.4.0-dev.30
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -9504,11 +9504,13 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           }
           if (settings.showPopulation) {
             const val2 = parseInt(Math.round(city.population)).toLocaleString();
-            html += `<td class="tnt_population tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="population" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${val2}</td>`;
+            const popFull = Number.isFinite(city.townHall?.housing) && city.townHall.housing > 0 && Math.round(city.population) >= city.townHall.housing;
+            html += `<td class="tnt_population tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="population" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${popFull ? "color:#060;font-weight:bold;" : ""}">${val2}</td>`;
           }
           if (settings.showCitizens) {
             const val2 = parseInt(Math.round(city.citizens)).toLocaleString();
-            html += `<td class="tnt_citizens tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="citizens" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${val2}</td>`;
+            const fullJobs = Number.isFinite(city.citizens) && city.citizens < 1;
+            html += `<td class="tnt_citizens tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="citizens" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${fullJobs ? "color:#060;font-weight:bold;" : ""}">${val2}</td>`;
           }
           if (settings.showGold) {
             const g = tnt.dataCollector.cityNetGold(cityId);
