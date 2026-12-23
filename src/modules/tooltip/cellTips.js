@@ -276,6 +276,19 @@ Object.assign(tnt.tooltip, {
         return frame('Warehouse', `<table style="border-collapse:collapse;width:100%;">${rows}</table><div style="font-size:11px;margin-top:2px;color:#6b5d3c;">Black line = safe limit, above it is lootable${safe !== null ? ` ${fmt(safe)}` : ' (?)'} &middot; green stock, orange made in ${hrs}h, brown on its way</div>`);
     },
 
+    // Academy: scientists, research points they make per hour and what they cost in gold (Town Hall view of this town; "?" = not seen yet).
+    academyHtml(cityId) {
+        const th = tnt.data.storage.city?.[cityId]?.townHall || {};
+        const item = (ico, title, v) => `<span title="${title}" style="white-space:nowrap;margin-right:12px;">${ico} <b style="vertical-align:middle;">${v}</b></span>`;
+        const num = (v, f = (x) => fmt(x)) => (Number.isFinite(v) ? f(v) : '?');
+        const line = [
+            item(icon('scientist', 'Scientists'), 'Scientists working in this town', num(th.scientists)),
+            item(icon('research', 'Research'), 'Research points per hour made by this town', num(th.research, (x) => `+${fmt(x)}/h`)),
+            item(icon('gold', 'Gold'), 'Gold per hour the scientists cost', num(th.researchCost, (x) => `-${fmt(Math.abs(x))}/h`))
+        ].join('');
+        return frame('Academy', `<div style="font-size:12px;">${line}</div>`);
+    },
+
     // Tavern: wine use, how long the stock lasts, growth and the satisfaction parts the Town Hall gives (all read earlier; "?" = not seen yet).
     tavernHtml(cityId) {
         const city = tnt.data.storage.city?.[cityId] || {};

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: Specialty frame of the Academy (3.4.0-dev.21)
+- Lowest frame in the Academy tooltip, one line of icons: scientists in the town, research points per hour the town makes, and the gold per hour the scientists cost. All from the town's Town Hall view (proven keys, game-mechanics.md "Town Hall view"); "?" = Town Hall of that town not opened yet. Research under way is not shown (the research advisor view is the source, not read per town). Third specialty frame (Tavern, Warehouse before it).
+
 ### Fixed: Warehouse bars fill the frame (3.4.0-dev.20)
 - The bars were a fixed 150 px, so the frame (made wide by the footnote) had empty space after them. The bars now use the full width; the text after the safe line is placed in percent.
 
