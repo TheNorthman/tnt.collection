@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Warehouse frame is one bar per resource (3.4.0-dev.16)
+- Each resource has a bar scaled to the storage capacity: blue = stock now (estimate when old), orange = what the town makes in x hours (the same x as the cost bars, Options > City > Tooltips), brown = goods on their way, grey = unused. The safe amount (100 + 480 per warehouse level) is a dark block under the bar from 0 to safe. Text: stock left, capacity right. Replaces the dev.15 icon line.
+
 ### Added: Specialty frame of the Warehouse (3.4.0-dev.15)
 - Lowest frame in the Warehouse tooltip, one line of icons: safe amount (100 + 480 per warehouse level, proven), storage capacity (wood's, as stored from the header) and a red "lootable" row with the amount above the safe amount for each resource that has some. "?" = warehouses of the town not seen yet. Second specialty frame (Tavern was first).
 

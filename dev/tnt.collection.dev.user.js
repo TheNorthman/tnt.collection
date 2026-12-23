@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.15
+// @version      3.4.0-dev.16
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12237,23 +12237,29 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (key2 === "embassy") return frame("Embassy", tbl(Number.isFinite(f.diplomacyPoints) ? row("Diplomacy points", fmt(f.diplomacyPoints)) : ""));
       return none;
     },
-    // Warehouse: safe amount, capacity and what a pillager could take (stock above the safe amount, per resource; only resources that have some).
+    // Warehouse: one bar per resource scaled to the capacity: blue = stock, orange = what the town makes in x hours (option), brown = on its way,
+    // grey = unused. The safe amount is a dark block under the bar (from 0 to safe). Text: stock / capacity.
     warehouseHtml(cityId) {
       const city = tnt.data.storage.city?.[cityId] || {};
       const safe = warehouseSafe(city);
-      const item = (ico, title, v) => `<span title="${title}" style="white-space:nowrap;margin-right:12px;">${ico} <b style="vertical-align:middle;">${v}</b></span>`;
-      const cap = Number.isFinite(city.capacity?.wood) ? city.capacity.wood : null;
-      const loot = [];
-      if (safe !== null) RESOURCE_KEYS.forEach((k) => {
+      const hrs = tnt.settings.get("tooltipProduceHours", 24);
+      const seg = (c, w, t) => w > 0 ? `<span title="${t}" style="display:block;height:100%;width:${w}%;background:${c};float:left;"></span>` : "";
+      const rows = RESOURCE_KEYS.map((k) => {
+        const cap = city.capacity?.[k];
         const f = resourceFacts(city, k);
         const st = f.estimate !== null ? f.estimate : f.stock;
-        if (Number.isFinite(st) && st > safe) loot.push(item(ic(RES_INDEX2[k]), `${RES_NAME2[k]}: ${fmt(Math.floor(st - safe))} can be looted`, `<span style="color:#b3261e;">${fmt(Math.floor(st - safe))}</span>`));
-      });
-      const line = [
-        item(icon("safe", "safe"), "Safe from pillagers, for every resource", safe === null ? "?" : fmt(safe)),
-        item(icon("warehouse", "capacity"), "Storage capacity per resource", cap === null ? "?" : fmt(cap))
-      ].join("") + (loot.length ? `<div style="margin-top:2px;" title="Lootable: stock above the safe amount">${icon("safe", "lootable")}<span style="color:#b3261e;font-weight:bold;"> lootable </span>${loot.join("")}</div>` : "");
-      return frame("Warehouse", `<div style="font-size:12px;">${line}</div>`);
+        if (!Number.isFinite(cap) || !cap || !Number.isFinite(st)) return `<tr><td style="padding:1px 6px 1px 0;">${ic(RES_INDEX2[k])}</td><td style="font-size:11px;color:#6b5d3c;">?</td></tr>`;
+        const ps = productionPerSecond(city, k) || 0;
+        const coming = cargoTotals(incomingTo(tnt.data.storage.movements, cityId, Date.now(), k))[k] || 0;
+        const pc2 = (v) => Math.max(0, v / cap * 100);
+        const w1 = Math.min(100, pc2(st));
+        const w2 = Math.min(100 - w1, pc2(ps * hrs * 3600));
+        const w3 = Math.min(100 - w1 - w2, pc2(coming));
+        const block = safe !== null ? `<span title="Safe from pillagers: ${fmt(safe)}" style="position:absolute;left:0;bottom:0;height:4px;width:${Math.min(100, pc2(safe))}%;background:#3a2f1a;"></span>` : "";
+        const bar3 = `<span style="position:relative;display:block;width:150px;height:16px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:#c9c4b8;overflow:hidden;">${seg("#8fb8e0", w1, `Stock ${fmt(Math.floor(st))}`)}${seg("#f0a030", w2, `Made in ${hrs}h: ${fmt(Math.round(ps * hrs * 3600))}`)}${seg("#b98a4e", w3, `On its way: ${fmt(coming)}`)}${block}<span style="position:absolute;left:4px;top:0;line-height:15px;font-weight:bold;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;">${fmt(Math.floor(st))}</span><span style="position:absolute;right:4px;top:0;line-height:15px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;">${fmt(cap)}</span></span>`;
+        return `<tr><td style="padding:1px 6px 1px 0;">${ic(RES_INDEX2[k])}</td><td>${bar3}</td></tr>`;
+      }).join("");
+      return frame("Warehouse", `<table style="border-collapse:collapse;">${rows}</table><div style="font-size:11px;margin-top:2px;color:#6b5d3c;">Dark block = safe${safe !== null ? ` ${fmt(safe)}` : " (?)"} &middot; blue stock, orange made in ${hrs}h, brown on its way</div>`);
     },
     // Tavern: wine use, how long the stock lasts, growth and the satisfaction parts the Town Hall gives (all read earlier; "?" = not seen yet).
     tavernHtml(cityId) {
