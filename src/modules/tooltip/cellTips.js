@@ -149,12 +149,13 @@ function incomingBlock(cityId, key = null) {
         if (!(total > 0)) return text;
         const here = f.loading ? lt - loadSec : lt + (journeyProgress(f, routes, t) ?? 0) * jr;
         const redW = lt / total * 100, pos = Math.max(0, Math.min(100, here / total * 100));
-        // only what is LEFT is coloured: the part already done is pale; the remaining loading is red, the journey green, and a black line
+        // only what is LEFT is in full colour: the part already done is the same colours faded; the remaining loading is red, the journey green, and a black line
         // marks where loading ends (none once the transport is sailing)
         const redLeft = f.loading ? redW - pos : 0;
         const line = f.loading ? `<span style="position:absolute;left:${redW}%;top:0;bottom:0;width:2px;margin-left:${redW >= 100 ? -2 : -1}px;background:#000;"></span>` : '';
         const title = `${f.loading ? `loading ${formatDuration(loadSec)} left` : 'sailing'}${jr ? `, ${f.loading ? 'then ' : ''}${formatDuration(f.loading ? jr : Math.max(0, (f.arriveAt - t) / 1000))} at sea` : ', journey time of this route not learned yet'}`;
-        return box(`<span style="position:absolute;left:0;right:0;top:1px;bottom:1px;background:rgba(0,0,0,.10);"></span>` + seg('#ea6b62', pos, redLeft) + seg('#7cc47c', Math.max(pos, redW), 100 - Math.max(pos, redW)) + line, title);
+        const faded = (c, l, w) => (w > 0 ? `<span style="position:absolute;left:${l}%;width:${w}%;top:1px;bottom:1px;background:${c};opacity:.3;"></span>` : '');
+        return box(faded('#ea6b62', 0, redW) + faded('#7cc47c', redW, 100 - redW) + seg('#ea6b62', pos, redLeft) + seg('#7cc47c', Math.max(pos, redW), 100 - Math.max(pos, redW)) + line, title);
     };
     const rows = fleets.map(f => ({ sw: null, cells: [cargoOf(f), mute(`${f.returning ? '← ' : ''}${f.other?.name || '?'}`), eta(f, now)] }));
     const goodsFleets = fleets.filter(f => !f.troops), troopFleets = fleets.filter(f => f.troops);

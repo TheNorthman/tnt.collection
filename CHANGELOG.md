@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Transport bar keeps the done part in faded colours (3.4.0-dev.38)
+- The part of the trip already done is the same red / green, faded, instead of grey, so the loading part stays visible after loading ended; only the time left is in full colour.
+
 ### Changed: Transport bar colours only what is left (3.4.0-dev.37)
 - Ronny: "we care about what is left". The track is still the whole transport time, but the part already done is pale grey; only the time left is coloured: red = loading still to go, green = the journey, black line = end of loading (gone once sailing). Replaces the dev.36 "you are here" line.
 
