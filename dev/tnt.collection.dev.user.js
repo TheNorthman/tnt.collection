@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.13
+// @version      3.4.0-dev.14
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12242,18 +12242,17 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const city = tnt.data.storage.city?.[cityId] || {};
       const th = city.townHall || {}, tv = city.tavern || {};
       const mute2 = "#6b5d3c";
-      const row = (ico, title, v) => `<tr title="${title}"><td style="padding:0 10px 0 0;width:24px;">${ico}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
-      const num9 = (v, f = (x) => fmt(x)) => Number.isFinite(v) ? f(v) : `<span style="color:${mute2};">?</span>`;
+      const item = (ico, title, v) => `<span title="${title}" style="white-space:nowrap;margin-right:12px;">${ico} <b style="vertical-align:middle;">${v}</b></span>`;
+      const num9 = (v, f = (x) => fmt(x)) => Number.isFinite(v) ? f(v) : "?";
       const w = wineOutlook(city);
       const gr = Number.isFinite(tv.growth) ? tv.growth : th.growth;
-      const rows = [
-        row(ic(1), "Wine used per hour", num9(city.wineSpending, (x) => `-${fmt(x)}/h`)),
-        row(icon("time", "Wine lasts"), "The wine stock lasts (use alone, production ignored)", w && w.coverHours !== null ? formatDuration(w.coverHours * 3600) : num9(null)),
-        row(icon("population", "Population growth"), "Population growth per hour", num9(gr, (x) => `${x > 0 ? "+" : ""}${Math.round(x * 100) / 100}/h`)),
-        row(icon("happy", "Satisfaction"), "Satisfaction of the town", num9(th.satisfaction)),
-        row(icon("tavern", "Tavern") + '<span style="color:#2a7a2a;font-weight:bold;"> +</span>', "Satisfaction from the Tavern level", num9(th.bonus?.tavern, (x) => `+${fmt(x)}`)),
-        row(ic(1) + '<span style="color:#2a7a2a;font-weight:bold;"> +</span>', "Satisfaction from the wine served", num9(th.bonus?.wine, (x) => `+${fmt(x)}`))
+      const line = [
+        item(ic(1), "Wine used per hour", num9(city.wineSpending, (x) => `-${fmt(x)}/h`)),
+        item(icon("time", "Wine lasts"), "The wine stock lasts (use alone, production ignored)", w && w.coverHours !== null ? formatDuration(w.coverHours * 3600) : "?"),
+        item(icon("population", "Population growth"), "Population growth per hour", num9(gr, (x) => `${x > 0 ? "+" : ""}${Math.round(x * 100) / 100}/h`)),
+        item(icon("happy", "Satisfaction"), `Satisfaction of the town (Tavern +${fmt(th.bonus?.tavern ?? 0)}, wine +${fmt(th.bonus?.wine ?? 0)})`, num9(th.satisfaction))
       ].join("");
+      const rows = `<tr><td style="font-size:12px;">${line}</td></tr>`;
       return frame("Tavern", `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`);
     },
     // Gods' Shrine: who worships which deity (storage.shrine, read when the Worship tab was shown). This town's row is bold; the deities in use are counted.

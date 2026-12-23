@@ -254,19 +254,18 @@ Object.assign(tnt.tooltip, {
         const city = tnt.data.storage.city?.[cityId] || {};
         const th = city.townHall || {}, tv = city.tavern || {};
         const mute = '#6b5d3c';
-        // the story with pictures: each row is an icon (hover says the word) and its value
-        const row = (ico, title, v) => `<tr title="${title}"><td style="padding:0 10px 0 0;width:24px;">${ico}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
-        const num = (v, f = (x) => fmt(x)) => (Number.isFinite(v) ? f(v) : `<span style="color:${mute};">?</span>`);
+        // the story with pictures, in one line: icon + value, the word is the hover
+        const item = (ico, title, v) => `<span title="${title}" style="white-space:nowrap;margin-right:12px;">${ico} <b style="vertical-align:middle;">${v}</b></span>`;
+        const num = (v, f = (x) => fmt(x)) => (Number.isFinite(v) ? f(v) : '?');
         const w = wineOutlook(city);
         const gr = Number.isFinite(tv.growth) ? tv.growth : th.growth;
-        const rows = [
-            row(ic(1), 'Wine used per hour', num(city.wineSpending, (x) => `-${fmt(x)}/h`)),
-            row(icon('time', 'Wine lasts'), 'The wine stock lasts (use alone, production ignored)', w && w.coverHours !== null ? formatDuration(w.coverHours * 3600) : num(null)),
-            row(icon('population', 'Population growth'), 'Population growth per hour', num(gr, (x) => `${x > 0 ? '+' : ''}${Math.round(x * 100) / 100}/h`)),
-            row(icon('happy', 'Satisfaction'), 'Satisfaction of the town', num(th.satisfaction)),
-            row(icon('tavern', 'Tavern') + '<span style="color:#2a7a2a;font-weight:bold;"> +</span>', 'Satisfaction from the Tavern level', num(th.bonus?.tavern, (x) => `+${fmt(x)}`)),
-            row(ic(1) + '<span style="color:#2a7a2a;font-weight:bold;"> +</span>', 'Satisfaction from the wine served', num(th.bonus?.wine, (x) => `+${fmt(x)}`))
+        const line = [
+            item(ic(1), 'Wine used per hour', num(city.wineSpending, (x) => `-${fmt(x)}/h`)),
+            item(icon('time', 'Wine lasts'), 'The wine stock lasts (use alone, production ignored)', w && w.coverHours !== null ? formatDuration(w.coverHours * 3600) : '?'),
+            item(icon('population', 'Population growth'), 'Population growth per hour', num(gr, (x) => `${x > 0 ? '+' : ''}${Math.round(x * 100) / 100}/h`)),
+            item(icon('happy', 'Satisfaction'), `Satisfaction of the town (Tavern +${fmt(th.bonus?.tavern ?? 0)}, wine +${fmt(th.bonus?.wine ?? 0)})`, num(th.satisfaction))
         ].join('');
+        const rows = `<tr><td style="font-size:12px;">${line}</td></tr>`;
         return frame('Tavern', `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`);
     },
 

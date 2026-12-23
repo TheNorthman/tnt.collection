@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Tavern frame is one line (3.4.0-dev.14)
+- Was too much: now a single line of four icon + value pairs (wine used, wine lasts, growth, satisfaction). The Tavern and wine parts of the satisfaction are in the smiley's hover.
+
 ### Changed: Tavern frame tells its story with icons (3.4.0-dev.13)
 - Rows are icon + value (wine used, hourglass = wine lasts, population = growth, smiley = satisfaction, tavern + and wine + = the parts of the satisfaction); the word is the hover. New icon `tavern` (buildings/y100/tavern.png, checked to exist). Rule from Ronny: use icons where possible in specialty frames.
 
