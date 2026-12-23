@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Academy research areas have icons and a separator line (3.4.0-dev.25)
+- Each research area bar starts with a picture (ship = Seafaring, gold = Economy, research bulb = Science, soldier = Military, priest = Mythology; the game's own area pictures are not known, so existing icons stand in) and a thin line separates the area bars from the bars above.
+
 ### Changed: Academy research points and scientist cost are bars (3.4.0-dev.24)
 - Research points: green bar = this town's points per hour against the total of all own towns (total per hour and the share in the text). Scientist cost: red bar = gold per hour of the scientists against the town's gross income (citizens + priests gold, Town Hall view). If a figure is missing the old icon line is used for it.
 

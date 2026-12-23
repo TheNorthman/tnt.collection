@@ -311,19 +311,22 @@ Object.assign(tnt.tooltip, {
         let areaBars = '';
         if (areas.length) {
             const pts = Number.isFinite(ri.points) ? ri.points + (Number.isFinite(ri.perHour) && ri.seenAt ? ri.perHour * (now - ri.seenAt) / 3600000 : 0) : null;
+            // the game's own area pictures are not known: pictures we already have stand for them (ship, gold, research, soldier, priest)
+            const AREA_ICON = { seafaring: icon('ship', 'Seafaring'), economy: icon('gold', 'Economy'), science: icon('research', 'Science'), military: icon('garrisonLand', 'Military'), mythology: icon('priest', 'Mythology') };
+            const withIcon = (type, html) => iconBar(AREA_ICON[String(type).toLowerCase()] || '', html);
             areaBars = areas.map(([type, a]) => {
-                if (!a.next || !Number.isFinite(a.cost)) return bar({ pct: 0, kind: 'info', label: `${type}: nothing to research`, right: '' });
+                if (!a.next || !Number.isFinite(a.cost)) return withIcon(type, bar({ pct: 0, kind: 'info', label: `${type}: nothing to research`, right: '' }));
                 const pct = pts === null ? 0 : Math.min(100, pts / a.cost * 100);
                 let secs = null;
                 if (a.endsAt && a.endsAt > now) secs = (a.endsAt - now) / 1000;
                 else if (pts !== null && pts >= a.cost) secs = 0;
                 else if (pts !== null && ri.perHour > 0) secs = (a.cost - pts) / ri.perHour * 3600;
-                return bar({ pct, kind: 'ok', label: `${type}: ${a.next}`, right: secs === null ? '?' : secs === 0 ? 'ready' : `~${formatDuration(secs)}` });
+                return withIcon(type, bar({ pct, kind: 'ok', label: `${type}: ${a.next}`, right: secs === null ? '?' : secs === 0 ? 'ready' : `~${formatDuration(secs)}` }));
             }).join('');
         }
         const none = areas.length ? '' : `<div style="font-size:11px;color:${mute};">research areas not seen yet: open the Research Advisor once</div>`;
         const age = ri.seenAt ? `<div style="font-size:10px;color:${mute};margin-top:2px;">research read ${formatDuration((now - ri.seenAt) / 1000)} ago</div>` : '';
-        return frame('Academy', sciBar + resBar + costBar + (line ? `<div style="font-size:12px;margin:2px 0;">${line}</div>` : '') + areaBars + none + age);
+        return frame('Academy', sciBar + resBar + costBar + (line ? `<div style="font-size:12px;margin:2px 0;">${line}</div>` : '') + (areaBars ? `<div style="border-top:1px solid ${TIP_COLORS.line};margin:4px 0 3px;"></div>` + areaBars : '') + none + age);
     },
 
     // Tavern: wine use, how long the stock lasts, growth and the satisfaction parts the Town Hall gives (all read earlier; "?" = not seen yet).
