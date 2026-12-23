@@ -131,6 +131,7 @@ export function describe(e) {
         case 'score': return e.baseline || e.from == null ? `Points ${num(e.to)} (first seen)` : `Points ${e.to >= e.from ? '+' : ''}${num(e.to - e.from)} (now ${num(e.to)})`;
         case 'building': return e.from == null ? `${e.town}: ${e.name} built (level ${e.to})` : `${e.town}: ${e.name} level ${e.from} to ${e.to}`;
         case 'ally': return e.from == null ? `Alliance ${e.to}` : `Alliance ${e.from || 'none'} to ${e.to || 'none'}`;
+        case 'rename': return `Changed name from ${e.from} to ${e.to}`;
         case 'town-plague': return `${e.town}: plague ${e.to ? 'broke out' : 'is over'}`;
         default: return e.type;
     }
@@ -181,4 +182,55 @@ export function observeHighscore(rec, d, now = Date.now()) {
     list.push({ t: now, pos: row.pos, points: row.points });
     if (list.length > HS_MAX) list.splice(0, list.length - HS_MAX);
     return 1;
+}
+
+// ---- A player who renamed himself ----------------------------------------------------------------------------------------------------------
+// Records are keyed by name, but the game identifies a player by id (island towns: ownerId, mine table profile link: avatarId). When the same
+// id shows up under another name the records are merged into the oldest one, which gets the new name (the old name is kept in rec.aliases).
+const mergeLists = (a = [], b = [], max = 1e9) => { const m = new Map(); [...a, ...b].forEach(e => { const k = e.t; if (!m.has(k)) m.set(k, e); }); return [...m.values()].sort((x, y) => x.t - y.t).slice(-max); };
+export function mergeRecords(target, source) {
+    target.since = Math.min(target.since ?? Infinity, source.since ?? Infinity);
+    for (const [id, t] of Object.entries(source.towns || {})) if (!target.towns[id] || (t.seen || 0) > (target.towns[id].seen || 0)) target.towns[id] = t;
+    for (const [k, d] of Object.entries(source.donations || {})) if (!target.donations[k] || (d.seen || 0) > (target.donations[k].seen || 0)) target.donations[k] = d;
+    target.log = mergeLists(target.log, source.log, LOG_MAX);
+    if (source.scores || target.scores) target.scores = mergeLists(target.scores, source.scores, SCORE_MAX);
+    if (source.highscore) {
+        target.highscore ||= {}; target.hsLabels ||= {};
+        for (const [c, list] of Object.entries(source.highscore)) target.highscore[c] = mergeLists(target.highscore[c], list, HS_MAX);
+        Object.assign(target.hsLabels, { ...(source.hsLabels || {}), ...target.hsLabels });
+    }
+    for (const f of ['ownerId', 'avatarId', 'allyTag', 'allyId']) if (target[f] === undefined || target[f] === null) { if (source[f] !== undefined) target[f] = source[f]; }
+    if (source.self) target.self = true;
+    if (!source.auto) target.auto = false;
+    if (!target.state && source.state) target.state = source.state;
+    if (!target.ikaMap && source.ikaMap) target.ikaMap = source.ikaMap;
+    target.aliases = [...new Set([...(target.aliases || []), ...(source.aliases || []), source.name])].filter(n => n && n !== target.name);
+    return target;
+}
+
+// players: { key: record } (modified: renamed records move to their new key); pairs: [[id, name, 'owner'|'avatar']] as seen now.
+// Returns [{ from, to }] for every record that was renamed or merged.
+export function reconcileRenames(players, pairs, keyOf, now = Date.now()) {
+    const done = [];
+    for (const [id, name, kind] of pairs || []) {
+        const nk = keyOf(name);
+        if (!id || !nk) continue;
+        const field = kind === 'avatar' ? 'avatarId' : 'ownerId';
+        const group = new Set(Object.values(players).filter(r => r[field] != null && String(r[field]) === String(id)));
+        const byName = players[nk];
+        if (byName && group.size) group.add(byName);   // a record already holding the new name belongs to the same player
+        if (!group.size || (group.size === 1 && [...group][0] === byName)) continue;
+        const list = [...group].sort((a, b) => (a.since || 0) - (b.since || 0));
+        const target = list[0], oldName = target.name;
+        for (const r of list.slice(1)) { mergeRecords(target, r); delete players[keyOf(r.name)]; }
+        for (const k of Object.keys(players)) if (players[k] === target) delete players[k];
+        const wasRenamed = keyOf(oldName) !== nk;
+        target.name = String(name).trim();
+        target[field] = id;
+        if (wasRenamed) { target.log.push({ t: now, type: 'rename', from: oldName, to: target.name }); target.aliases = [...new Set([...(target.aliases || []), oldName])]; }
+        target.aliases = (target.aliases || []).filter(n => keyOf(n) !== nk);
+        players[nk] = target;
+        done.push({ from: oldName, to: target.name, merged: list.length - 1 });
+    }
+    return done;
 }

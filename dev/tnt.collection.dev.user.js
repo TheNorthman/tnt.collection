@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.88
+// @version      3.4.0-dev.89
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6084,6 +6084,8 @@ ${line}
         return e.from == null ? `${e.town}: ${e.name} built (level ${e.to})` : `${e.town}: ${e.name} level ${e.from} to ${e.to}`;
       case "ally":
         return e.from == null ? `Alliance ${e.to}` : `Alliance ${e.from || "none"} to ${e.to || "none"}`;
+      case "rename":
+        return `Changed name from ${e.from} to ${e.to}`;
       case "town-plague":
         return `${e.town}: plague ${e.to ? "broke out" : "is over"}`;
       default:
@@ -6137,6 +6139,66 @@ ${line}
     if (list.length > HS_MAX) list.splice(0, list.length - HS_MAX);
     return 1;
   }
+  var mergeLists = (a = [], b = [], max = 1e9) => {
+    const m = /* @__PURE__ */ new Map();
+    [...a, ...b].forEach((e) => {
+      const k = e.t;
+      if (!m.has(k)) m.set(k, e);
+    });
+    return [...m.values()].sort((x, y) => x.t - y.t).slice(-max);
+  };
+  function mergeRecords(target, source) {
+    target.since = Math.min(target.since ?? Infinity, source.since ?? Infinity);
+    for (const [id, t] of Object.entries(source.towns || {})) if (!target.towns[id] || (t.seen || 0) > (target.towns[id].seen || 0)) target.towns[id] = t;
+    for (const [k, d] of Object.entries(source.donations || {})) if (!target.donations[k] || (d.seen || 0) > (target.donations[k].seen || 0)) target.donations[k] = d;
+    target.log = mergeLists(target.log, source.log, LOG_MAX);
+    if (source.scores || target.scores) target.scores = mergeLists(target.scores, source.scores, SCORE_MAX);
+    if (source.highscore) {
+      target.highscore || (target.highscore = {});
+      target.hsLabels || (target.hsLabels = {});
+      for (const [c, list] of Object.entries(source.highscore)) target.highscore[c] = mergeLists(target.highscore[c], list, HS_MAX);
+      Object.assign(target.hsLabels, { ...source.hsLabels || {}, ...target.hsLabels });
+    }
+    for (const f of ["ownerId", "avatarId", "allyTag", "allyId"]) if (target[f] === void 0 || target[f] === null) {
+      if (source[f] !== void 0) target[f] = source[f];
+    }
+    if (source.self) target.self = true;
+    if (!source.auto) target.auto = false;
+    if (!target.state && source.state) target.state = source.state;
+    if (!target.ikaMap && source.ikaMap) target.ikaMap = source.ikaMap;
+    target.aliases = [.../* @__PURE__ */ new Set([...target.aliases || [], ...source.aliases || [], source.name])].filter((n2) => n2 && n2 !== target.name);
+    return target;
+  }
+  function reconcileRenames(players, pairs, keyOf, now = Date.now()) {
+    const done = [];
+    for (const [id, name, kind] of pairs || []) {
+      const nk = keyOf(name);
+      if (!id || !nk) continue;
+      const field = kind === "avatar" ? "avatarId" : "ownerId";
+      const group = new Set(Object.values(players).filter((r) => r[field] != null && String(r[field]) === String(id)));
+      const byName = players[nk];
+      if (byName && group.size) group.add(byName);
+      if (!group.size || group.size === 1 && [...group][0] === byName) continue;
+      const list = [...group].sort((a, b) => (a.since || 0) - (b.since || 0));
+      const target = list[0], oldName = target.name;
+      for (const r of list.slice(1)) {
+        mergeRecords(target, r);
+        delete players[keyOf(r.name)];
+      }
+      for (const k of Object.keys(players)) if (players[k] === target) delete players[k];
+      const wasRenamed = keyOf(oldName) !== nk;
+      target.name = String(name).trim();
+      target[field] = id;
+      if (wasRenamed) {
+        target.log.push({ t: now, type: "rename", from: oldName, to: target.name });
+        target.aliases = [.../* @__PURE__ */ new Set([...target.aliases || [], oldName])];
+      }
+      target.aliases = (target.aliases || []).filter((n2) => keyOf(n2) !== nk);
+      players[nk] = target;
+      done.push({ from: oldName, to: target.name, merged: list.length - 1 });
+    }
+    return done;
+  }
 
   // src/modules/playerTracker/playerTracker.js
   var esc3 = (t) => String(t ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
@@ -6176,6 +6238,21 @@ ${line}
     }, 2e4);
     const island = tnt.ikariam.get.island.current();
     if (!island) return;
+    try {
+      const pairs = [
+        ...(island.cities || []).filter((c) => c && c.ownerId != null && c.ownerName).map((c) => [c.ownerId, c.ownerName, "owner"]),
+        ...(island.mine && island.mine.players || []).filter((q) => q && q.avatarId && q.name).map((q) => [q.avatarId, q.name, "avatar"])
+      ];
+      const done = reconcileRenames(db(), pairs, key);
+      if (done.length) {
+        done.forEach((d) => {
+          if (nav.v === "player" && key(nav.name) === key(d.from)) nav.name = d.to;
+        });
+        save();
+        tnt.core.bus.emit("playerTracker:changed", { events: done.length }, "playerTracker");
+      }
+    } catch (e) {
+    }
     try {
       const ownIds = Object.keys(tnt.data.storage.city || {});
       const mine = (island.cities || []).find((c) => c && c.ownerName && ownIds.includes(String(c.id)));

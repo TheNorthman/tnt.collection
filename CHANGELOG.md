@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: a renamed player stays one player (3.4.0-dev.89)
+- Player records were found by name, so a player who renames himself became a second record. Now the game's player id (island town `ownerId`, the profile link `avatarId` in the mine table) finds him again: when the same id shows up under another name, the records are merged into the oldest one (towns, donations, log, scores, highscore history, flags), it gets the new name, the old name goes into `aliases` and a "Changed name from X to Y" line into the log. Happens by itself the next time an island with his towns or mine table is on screen.
+
 ### Fixed: no tooltip over the bold green mine level (3.4.0-dev.88)
 - Resource, mine and city info cells keep inner pictures from catching the mouse so the whole cell is one hover area. The rule covered only `img`; the green level is a `b`. It now covers `img`, `b` and `span` inside those cells.
 

@@ -12,7 +12,7 @@ import { mergeSpies } from '../../ikariam/spyView.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { TNT_BUILDING_INFO } from '../../shared/buildingInfo.js';
-import { newRecord, observeCityView, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, describe, islandPlayers, observeScores, SCORE_FIELDS, observeHighscore } from '../../shared/playerTrack.js';
+import { newRecord, observeCityView, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, describe, islandPlayers, observeScores, SCORE_FIELDS, observeHighscore, reconcileRenames } from '../../shared/playerTrack.js';
 // playerTracker: follow other players and see how they change over time (a leech who barely donates, a rival growing).
 //  - pick: a star next to the player's name in the mine dialog's "Other players on this island" table
 //  - record: passive. Every time an island view or mine dialog comes through (no extra game requests) the tracked player's towns on that
@@ -37,6 +37,16 @@ function observeNow() {
     setTimeout(() => { hsAuto().catch(() => { /* ignore */ }); }, 20000);
     const island = tnt.ikariam.get.island.current();
     if (!island) return;
+    // a player who renamed himself keeps his record: the game's player id (island town owner, mine table profile link) finds him again
+    try {
+        const pairs = [...(island.cities || []).filter(c => c && c.ownerId != null && c.ownerName).map(c => [c.ownerId, c.ownerName, 'owner']),
+            ...((island.mine && island.mine.players) || []).filter(q => q && q.avatarId && q.name).map(q => [q.avatarId, q.name, 'avatar'])];
+        const done = reconcileRenames(db(), pairs, key);
+        if (done.length) {
+            done.forEach(d => { if (nav.v === 'player' && key(nav.name) === key(d.from)) nav.name = d.to; });
+            save(); tnt.core.bus.emit('playerTracker:changed', { events: done.length }, 'playerTracker');
+        }
+    } catch (e) { /* ignore */ }
     // our own player name: the owner of one of our towns on the island on screen (used to draw ourselves in the graph)
     try {
         const ownIds = Object.keys(tnt.data.storage.city || {});
