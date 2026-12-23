@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: Academy capacity is read, so the scientists bar can show (3.4.0-dev.23)
+- From Ronny's dev.22 report (2026-12-23): the Academy reply is `changeView academy` + `updateTemplateData` with `js_AcademySlider`, `valueCitizens`, `valueWorkers`, `valueWorkCosts`, `js_academy_research_tooltip_*`; the live slider `slider_academy` had max 241 = value 241 = scientists (Academy level 24, 2,379 citizens, so not people-limited; the number box and "Overloaded!" message exist too). TNT now stores the slider's largest value as `city.academy.maxScientists` when the Academy is opened (`parseAcademy`, same idea as the mine slider). Whether this max is the building's capacity or something else is only one sample (full Academy): unconfirmed until a town with free places is seen. In game-mechanics terms: assumed.
+
 ### Changed: Academy frame has a research bar per area (and a scientists bar once the capacity is known) (3.4.0-dev.22)
 - One bar per research area from the Research Advisor (Seafaring, Economy, Science, Military, Mythology as the game lists them): green = research points owned (estimated up to now from points per hour) against the cost of the area's next research, text = area and next research, right = time until it can be researched (the game's own progress end date when in the future, else computed from points per hour; "ready" when the points suffice). Points are one shared pool, so the bars are not additive. Needs each advisor view read once.
 - Scientists bar (N / capacity, "Academy full" when equal) is built but only shows when `city.academy.maxScientists` is stored; nothing stores it yet because the Academy's capacity (slider max) is not recorded. New dev-report probe "academy: scientists slider and view" for that: open the Academy and click Copy report. Until then the scientists number stays in the icon line.

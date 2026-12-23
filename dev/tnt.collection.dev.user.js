@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.22
+// @version      3.4.0-dev.23
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1949,6 +1949,24 @@
     }
     return null;
   }
+  function parseAcademy(t) {
+    const sl = t && typeof t === "object" ? t.js_AcademySlider : null;
+    if (sl === null || sl === void 0) return null;
+    const find = (o, depth = 0) => {
+      if (!o || typeof o !== "object" || depth > 4) return null;
+      for (const k of ["max_value", "maxValue", "upper_limit", "max"]) {
+        const v = numc(o[k]);
+        if (v !== null && v > 0) return v;
+      }
+      for (const v of Object.values(o)) {
+        const r = find(v, depth + 1);
+        if (r !== null) return r;
+      }
+      return null;
+    };
+    const max = find(sl);
+    return max === null ? null : { maxScientists: max };
+  }
   function parseTavern(html, t) {
     let growth = null;
     if (typeof html === "string") {
@@ -2102,7 +2120,7 @@
         if (fleet2) emit("fleet.seen", { ...fleet2, source: "view" });
       }
       if (found.discount && found.discount.length >= 2) emit("finances.seen", { army: found.discount[0], fleet: found.discount[1] });
-      applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === "townHall" ? parseTownHall(found.template, found.thHtml) : null, tavern: found.view === "tavern" ? parseTavern(found.tavernHtml, found.template) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
+      applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === "townHall" ? parseTownHall(found.template, found.thHtml) : null, tavern: found.view === "tavern" ? parseTavern(found.tavernHtml, found.template) : null, academy: found.view === "academy" ? parseAcademy(found.template) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
     }
     function observeFleet(html) {
       const fleet2 = parseFleetView(html);
@@ -2141,7 +2159,7 @@
         return false;
       }
     }
-    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = "reply", military = null, upgrade = null, mine = null, townHall = null, tavern = null }) {
+    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = "reply", military = null, upgrade = null, mine = null, townHall = null, tavern = null, academy = null }) {
       const changed = [];
       const failed = [];
       const prev = { view: state3.view, cityId: state3.cityId };
@@ -2237,6 +2255,15 @@
           slot.tavern = clone(tavern);
           slot.observedAt.tavern = t;
           emit("tavern.updated", { cityId: vid });
+        }
+      }
+      if (academy) {
+        const vid = header?.selectedCityId ?? state3.cityId;
+        if (vid !== null && vid !== void 0 && isOwnId(vid, state3.cities)) {
+          const slot = slotFor(vid);
+          slot.academy = clone(academy);
+          slot.observedAt.academy = t;
+          emit("academy.updated", { cityId: vid });
         }
       }
       let costCity = null, costPosition = null;
@@ -3177,6 +3204,10 @@
           townHall: (id) => {
             id = resolve(id);
             return withMeta(id, "townHall", (c) => c.townHall);
+          },
+          academy: (id) => {
+            id = resolve(id);
+            return withMeta(id, "academy", (c) => c.academy);
           },
           tavern: (id) => {
             id = resolve(id);
@@ -8413,6 +8444,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const fleet2 = garrison?.fleet ?? null;
       const townHall = tnt.ikariam.get.city.townHall(currentCityId);
       const tavern = tnt.ikariam.get.city.tavern?.(currentCityId);
+      const academy = tnt.ikariam.get.city.academy?.(currentCityId);
       const fresh = (x) => x && x.stale === false ? x : null;
       const res = fresh(tnt.ikariam.get.city.resources(currentCityId));
       const prod = fresh(tnt.ikariam.get.city.production(currentCityId));
@@ -8440,6 +8472,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         sulfur: pick(res?.sulfur, () => tnt.get.city.resources.sulfur()),
         // Town Hall figures (net gold, growth, satisfaction, ...) from the Town Hall view; stays until that view is seen again
         townHall: townHall ? (({ observedAt, stale, ...th }) => ({ ...th, seenAt: observedAt }))(townHall) : prev.townHall ?? void 0,
+        academy: academy ? (({ observedAt, stale, ...a }) => ({ ...a, seenAt: observedAt }))(academy) : prev.academy ?? void 0,
         tavern: tavern ? (({ observedAt, stale, ...tv }) => ({ ...tv, seenAt: observedAt }))(tavern) : prev.tavern ?? void 0,
         hasConstruction: false,
         // City level = Town Hall level. The old read of the page's level label was empty in a real game.

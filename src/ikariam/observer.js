@@ -49,6 +49,21 @@ function htmlNumber(html, re) {
 // The Tavern view (changeView "tavern") shows "Growth: 17.27 per Hour" next to the smiley (seen 2026-12-20, screenshot); the number
 // carries decimals, unlike the Town Hall's. Its exact markup is not recorded yet: read the number after the word Growth from the
 // text of the view's HTML, with a fallback to template keys that contain "rowth". Returns { growth } or null.
+// The Academy view's template has js_AcademySlider (the scientists slider). Its largest allowed value = the most scientists the Academy takes
+// (same idea as the mine slider; recorded 2026-12-23: live slider max 241 = scientists 241, so it may be capped by the building or by citizens: unconfirmed).
+// Searches the value for a max-like number. Returns { maxScientists } or null.
+export function parseAcademy(t) {
+    const sl = t && typeof t === 'object' ? t.js_AcademySlider : null;
+    if (sl === null || sl === undefined) return null;
+    const find = (o, depth = 0) => {
+        if (!o || typeof o !== 'object' || depth > 4) return null;
+        for (const k of ['max_value', 'maxValue', 'upper_limit', 'max']) { const v = numc(o[k]); if (v !== null && v > 0) return v; }
+        for (const v of Object.values(o)) { const r = find(v, depth + 1); if (r !== null) return r; }
+        return null;
+    };
+    const max = find(sl);
+    return max === null ? null : { maxScientists: max };
+}
 export function parseTavern(html, t) {
     let growth = null;
     if (typeof html === 'string') {
@@ -159,7 +174,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
         else if (headerRaw?.advisors !== undefined) advisorsUnread(headerRaw.advisors);
         if (found.navyHtml) { const fleet = parseFleetView(found.navyHtml); if (fleet) emit('fleet.seen', { ...fleet, source: 'view' }); }   // Trade Fleet view: transports on their way
         if (found.discount && found.discount.length >= 2) emit('finances.seen', { army: found.discount[0], fleet: found.discount[1] });   // Finances Basic Costs: troops then fleets
-        applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === 'townHall' ? parseTownHall(found.template, found.thHtml) : null, tavern: found.view === 'tavern' ? parseTavern(found.tavernHtml, found.template) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
+        applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === 'townHall' ? parseTownHall(found.template, found.thHtml) : null, tavern: found.view === 'tavern' ? parseTavern(found.tavernHtml, found.template) : null, academy: found.view === 'academy' ? parseAcademy(found.template) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
     }
 
     // observeFleet: the Trade Fleet view HTML read by TNT itself (do.fleet.refresh); same event as a reply of the view
@@ -200,7 +215,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
         try { return isOwnId(Number(bg.id), normalizeHeader(headerRaw).cities); } catch { return false; }
     }
 
-    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = 'reply', military = null, upgrade = null, mine = null, townHall = null, tavern = null }) {
+    function applyData({ headerRaw, backgroundRaw, view, viewRefreshed, source = 'reply', military = null, upgrade = null, mine = null, townHall = null, tavern = null, academy = null }) {
         const changed = [];
         const failed = [];
         const prev = { view: state.view, cityId: state.cityId };
@@ -287,6 +302,15 @@ export function createObserver({ bus, now = () => Date.now() }) {
                 const slot = slotFor(vid);
                 slot.tavern = clone(tavern); slot.observedAt.tavern = t;
                 emit('tavern.updated', { cityId: vid });
+            }
+        }
+
+        if (academy) {
+            const vid = header?.selectedCityId ?? state.cityId;
+            if (vid !== null && vid !== undefined && isOwnId(vid, state.cities)) {
+                const slot = slotFor(vid);
+                slot.academy = clone(academy); slot.observedAt.academy = t;
+                emit('academy.updated', { cityId: vid });
             }
         }
 
