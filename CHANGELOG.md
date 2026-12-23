@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: Scientists column in City Info (3.4.0-dev.28)
+- New column after Gold per hour: the scientists working in each town (Town Hall view; "?" until that Town Hall was opened), green and bold when the Academy is full (capacity read from the Academy, hover says the capacity), total in the Total row. Header: scientist picture. Option "Scientists" (City Info, default on, setting cityShowScientists) and it joins the column order and Hide column like the others.
+
 ### Changed: Academy scientist cost bar is blue, red only over the income (3.4.0-dev.26)
 - Blue = the part of the town's income the scientists use. If they cost more than the town earns, the bar grows to fit: the excess is red and a black line marks the income. Colour rule: red = overspending.
 

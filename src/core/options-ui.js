@@ -150,6 +150,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                     ['population', 'tntCityShowResourcesPorpulation', resourceSettings.showPopulation, 'Population', ''],
                     ['citizens', 'tntCityShowResourcesCitizens', resourceSettings.showCitizens, 'Citizens', ''],
                     ['gold', 'tntCityShowResourcesGold', resourceSettings.showGold, 'Gold per hour', 'Net gold of each town'],
+                    ['scientists', 'tntCityShowScientists', resourceSettings.showScientists, 'Scientists', 'Scientists working in each town (from its Town Hall view)'],
                     ['happiness', 'tntCityShowHappiness', resourceSettings.showHappiness, 'Happiness', 'Satisfaction of each town (from its Town Hall view)'],
                     ['specialty', 'tntCityShowSpecialty', resourceSettings.showSpecialty, 'Specialty', 'The building in the chosen position of each town (click opens it). Default is position 10']
                 ],
@@ -335,6 +336,7 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntCityShowResourcesGold': 'cityShowResourcesGold',
             'tntCityShowHappiness': 'cityShowHappiness',
             'tntCityShowSpecialty': 'cityShowSpecialty',
+            'tntCityShowScientists': 'cityShowScientists',
             'tntCityShowResourcesWoods': 'cityShowResourcesWoods',
             'tntCityShowResourcesWine': 'cityShowResourcesWine',
             'tntCityShowResourcesMarble': 'cityShowResourcesMarble',

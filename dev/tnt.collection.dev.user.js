@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.26
+// @version      3.4.0-dev.28
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -305,6 +305,7 @@
         showPopulation: this.get("cityShowResourcesPorpulation", true),
         showCitizens: this.get("cityShowResourcesCitizens", true),
         showGold: this.get("cityShowResourcesGold", true),
+        showScientists: this.get("cityShowScientists", true),
         showHappiness: this.get("cityShowHappiness", true),
         showSpecialty: this.get("cityShowSpecialty", true),
         specialtyPosition: (() => {
@@ -369,6 +370,7 @@
         "cityShowResourcesPorpulation": true,
         "cityShowResourcesCitizens": true,
         "cityShowResourcesGold": true,
+        "cityShowScientists": true,
         "cityShowHappiness": true,
         "cityShowSpecialty": true,
         "cityShowSpecialtyPosition": 10,
@@ -921,6 +923,7 @@
           ["population", "tntCityShowResourcesPorpulation", resourceSettings.showPopulation, "Population", ""],
           ["citizens", "tntCityShowResourcesCitizens", resourceSettings.showCitizens, "Citizens", ""],
           ["gold", "tntCityShowResourcesGold", resourceSettings.showGold, "Gold per hour", "Net gold of each town"],
+          ["scientists", "tntCityShowScientists", resourceSettings.showScientists, "Scientists", "Scientists working in each town (from its Town Hall view)"],
           ["happiness", "tntCityShowHappiness", resourceSettings.showHappiness, "Happiness", "Satisfaction of each town (from its Town Hall view)"],
           ["specialty", "tntCityShowSpecialty", resourceSettings.showSpecialty, "Specialty", "The building in the chosen position of each town (click opens it). Default is position 10"]
         ],
@@ -1094,6 +1097,7 @@
       "tntCityShowResourcesGold": "cityShowResourcesGold",
       "tntCityShowHappiness": "cityShowHappiness",
       "tntCityShowSpecialty": "cityShowSpecialty",
+      "tntCityShowScientists": "cityShowScientists",
       "tntCityShowResourcesWoods": "cityShowResourcesWoods",
       "tntCityShowResourcesWine": "cityShowResourcesWine",
       "tntCityShowResourcesMarble": "cityShowResourcesMarble",
@@ -8612,6 +8616,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         crystal: 0,
         sulfur: 0,
         netGold: null,
+        scientists: null,
         militaryUnits: null,
         navy: null,
         army: {},
@@ -8627,6 +8632,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         total.sulfur += cityData.sulfur || 0;
         const ng = tnt.dataCollector.cityNetGold(cityID);
         if (ng !== null) total.netGold = (total.netGold || 0) + ng;
+        if (Number.isFinite(cityData.townHall?.scientists)) total.scientists = (total.scientists || 0) + cityData.townHall.scientists;
         if (cityData.militaryUnits !== null && cityData.militaryUnits !== void 0) {
           if (total.militaryUnits === null) total.militaryUnits = 0;
           total.militaryUnits += cityData.militaryUnits;
@@ -9106,6 +9112,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     "cityInfo:population": "cityShowResourcesPorpulation",
     "cityInfo:citizens": "cityShowResourcesCitizens",
     "cityInfo:gold": "cityShowResourcesGold",
+    "cityInfo:scientists": "cityShowScientists",
     "cityInfo:happiness": "cityShowHappiness",
     "cityInfo:specialty": "cityShowSpecialty",
     "resources:wood": "cityShowResourcesWoods",
@@ -9343,6 +9350,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       if (settings.showPopulation) cityColspan++;
       if (settings.showCitizens) cityColspan++;
       if (settings.showGold) cityColspan++;
+      if (settings.showScientists) cityColspan++;
       if (settings.showHappiness) cityColspan++;
       if (settings.showSpecialty) cityColspan++;
       let resourcesSpan = 0;
@@ -9406,6 +9414,10 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         if (settings.showGold) {
           html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
           html += '<span class="tnt_tooltip_target" data-resource="gold" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="goldHeader" style="display:inline-block;">' + icon("gold", "") + "</span></th>";
+        }
+        if (settings.showScientists) {
+          html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
+          html += '<span data-resource="scientists" title="Scientists" style="display:inline-block;">' + icon("scientist", "") + "</span></th>";
         }
         if (settings.showHappiness) {
           html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
@@ -9504,6 +9516,13 @@ ${root ? domText(root) : "(nothing on screen)"}`;
             const gCol = g === null ? "" : g < 0 ? "color:#b00;" : "color:#060;";
             html += `<td class="tnt_gold tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="gold" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${gCol}">${gTxt}</td>`;
           }
+          if (settings.showScientists) {
+            const sc = city.townHall?.scientists;
+            const mx = city.academy?.maxScientists;
+            const sTxt = Number.isFinite(sc) ? Math.round(sc).toLocaleString() : "?";
+            const full = Number.isFinite(sc) && Number.isFinite(mx) && sc >= mx;
+            html += `<td class="tnt_scientists" data-city-id="${cityId}" title="${Number.isFinite(mx) ? `Academy takes ${mx}` : "Academy capacity not seen yet (open the Academy)"}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${full ? "color:#060;font-weight:bold;" : ""}">${sTxt}</td>`;
+          }
           if (settings.showHappiness) {
             const th = city.townHall;
             const sat = Number.isFinite(th?.satisfaction) ? th.satisfaction : null;
@@ -9599,6 +9618,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           const tg = totals.netGold;
           html += `<td class="tnt_total tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="total" data-cityinfo="goldHeader" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${tg === null ? "?" : (tg < 0 ? "-" : "+") + Math.abs(Math.round(tg)).toLocaleString()}</td>`;
         }
+        if (settings.showScientists) html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totals.scientists === null ? "?" : totals.scientists.toLocaleString()}</td>`;
         if (settings.showHappiness) html += '<td style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;"></td>';
         if (settings.showSpecialty) html += '<td style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;"></td>';
       });

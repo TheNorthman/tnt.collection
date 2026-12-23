@@ -99,6 +99,7 @@ tnt.tableBuilder = {
         if (settings.showPopulation) cityColspan++;
         if (settings.showCitizens) cityColspan++;
         if (settings.showGold) cityColspan++;
+        if (settings.showScientists) cityColspan++;
         if (settings.showHappiness) cityColspan++;
         if (settings.showSpecialty) cityColspan++;
 
@@ -171,6 +172,10 @@ tnt.tableBuilder = {
         if (settings.showGold) {
             html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
             html += '<span class="tnt_tooltip_target" data-resource="gold" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="goldHeader" style="display:inline-block;">' + icon('gold', '') + '</span></th>';
+        }
+        if (settings.showScientists) {
+            html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
+            html += '<span data-resource="scientists" title="Scientists" style="display:inline-block;">' + icon('scientist', '') + '</span></th>';
         }
         if (settings.showHappiness) {
             // The header face is the state of the whole empire (average of the towns' moods); the tooltip tells the rest
@@ -285,6 +290,13 @@ tnt.tableBuilder = {
                 const gCol = g === null ? '' : (g < 0 ? 'color:#b00;' : 'color:#060;');
                 html += `<td class="tnt_gold tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="gold" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${gCol}">${gTxt}</td>`;
             }
+            if (settings.showScientists) {
+                const sc = city.townHall?.scientists;
+                const mx = city.academy?.maxScientists;
+                const sTxt = Number.isFinite(sc) ? Math.round(sc).toLocaleString() : '?';
+                const full = Number.isFinite(sc) && Number.isFinite(mx) && sc >= mx;
+                html += `<td class="tnt_scientists" data-city-id="${cityId}" title="${Number.isFinite(mx) ? `Academy takes ${mx}` : 'Academy capacity not seen yet (open the Academy)'}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${full ? 'color:#060;font-weight:bold;' : ''}">${sTxt}</td>`;
+            }
             if (settings.showHappiness) {
                 const th = city.townHall;
                 const sat = Number.isFinite(th?.satisfaction) ? th.satisfaction : null;
@@ -383,6 +395,7 @@ tnt.tableBuilder = {
             const tg = totals.netGold;
             html += `<td class="tnt_total tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="total" data-cityinfo="goldHeader" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${tg === null ? '?' : (tg < 0 ? '-' : '+') + Math.abs(Math.round(tg)).toLocaleString()}</td>`;
         }
+        if (settings.showScientists) html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totals.scientists === null ? '?' : totals.scientists.toLocaleString()}</td>`;
         if (settings.showHappiness) html += '<td style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;"></td>';
         if (settings.showSpecialty) html += '<td style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;"></td>';
         });

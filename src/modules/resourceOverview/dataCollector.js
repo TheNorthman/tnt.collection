@@ -318,6 +318,7 @@ tnt.dataCollector = {
             crystal: 0,
             sulfur: 0,
             netGold: null,
+            scientists: null,
             militaryUnits: null,
             navy: null,
             army: {},
@@ -334,6 +335,7 @@ tnt.dataCollector = {
             total.sulfur += cityData.sulfur || 0;
             const ng = tnt.dataCollector.cityNetGold(cityID);
             if (ng !== null) total.netGold = (total.netGold || 0) + ng;
+            if (Number.isFinite(cityData.townHall?.scientists)) total.scientists = (total.scientists || 0) + cityData.townHall.scientists;
             if (cityData.militaryUnits !== null && cityData.militaryUnits !== undefined) {
                 if (total.militaryUnits === null) total.militaryUnits = 0;
                 total.militaryUnits += cityData.militaryUnits;
