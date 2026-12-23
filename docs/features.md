@@ -81,6 +81,7 @@ The script keeps its data in your browser only (localStorage). Nothing is sent a
 - The trade advisor tweak currently finds nothing to hide.
 - Mine tooltips and the Next level / Donated lines need a mine screen seen once. Other players are followed in the Intelligence Center (below).
 - Intelligence Center: the first read of every highscore category is a baseline, graphs from own readings need two days, and the automatic battle reader is unconfirmed after a real General alert.
+- Players are followed by their game id, not by name: a player who renames himself stays one record (old names are kept as aliases) and the Intelligence Center links and buttons use the record key.
 - Shipping: Dry run is on by default; a real send follows the request recorded on the test account (`docs/architecture/game-mechanics.md`).
 - Advisor alerts: the header data shape is not yet confirmed in the game (see above).
 - Building costs are only known for buildings you have opened (or can be scaled from another city).

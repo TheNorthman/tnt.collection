@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: player records are keyed by player id (3.4.0-dev.91)
+- The Intelligence Center now stores each player under `id:<player id>` instead of the lower-cased name; the name is only a label and old names are kept as aliases. Records saved by older versions are converted automatically at start, records that share an id are merged. Links, status buttons, the dashboard order, the highscore refresh and the player page carry the record key. Followed players on our islands are created with their id (town list `ownerId`, mine table `avatarId`); the mine table donor rows and the donation workers are matched by id. Where the game gives only a name (battle reports, spy missions, world data) the record is found by a name the player has or had, so battles of a renamed player still show on his page. New dev report probe "players: record keys".
+
 ### Changed: records that share a player id are merged at once (3.4.0-dev.90)
 - The merge of dev.89 only ran with an island on screen. Records that already share an id (NordicRuler and TheNorthman, both followed before dev.89) are now also merged 2.5 s after the game loads and on every island view; the newest record's name is the current one.
 

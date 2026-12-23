@@ -104,35 +104,55 @@ test('city view of a foreign town: buildings stored, later changes logged', () =
   assert.equal(observeCityView(r, { ...view(1), city: { id: 5, name: 'X', ownerName: 'other' } }, T), 0);
 });
 test('a renamed player keeps one record: the same id under a new name merges the records', async () => {
-    const { reconcileRenames, newRecord } = await import('../../src/shared/playerTrack.js');
-    const k = (n) => String(n).trim().toLowerCase();
+    const { reconcileRenames, newRecord, recKey } = await import('../../src/shared/playerTrack.js');
     const old = Object.assign(newRecord('NordicRuler', 1000, 77), { state: 'friend', log: [{ t: 1, type: 'x' }], towns: { 5: { name: 'A', seen: 1 } } });
     const neu = Object.assign(newRecord('TheNorthman', 5000, 77), { self: true, auto: true, log: [{ t: 2, type: 'y' }], towns: { 5: { name: 'A', seen: 9 }, 6: { name: 'B', seen: 9 } } });
-    const players = { nordicruler: old, thenorthman: neu };
-    const done = reconcileRenames(players, [[77, 'TheNorthman', 'owner']], k, 9000);
-    assert.equal(done.length, 1);
-    assert.deepEqual(Object.keys(players), ['thenorthman']);
-    const r = players.thenorthman;
+    const players = { 'name:nordicruler': old, 'name:thenorthman': neu };
+    const done = reconcileRenames(players, [[77, 'TheNorthman', 'owner']], 9000);
+    assert.ok(done.length >= 1);
+    assert.deepEqual(Object.keys(players), ['id:77']);
+    const r = players['id:77'];
+    assert.equal(recKey(r), 'id:77');
     assert.equal(r.name, 'TheNorthman'); assert.equal(r.since, 1000); assert.equal(r.self, true);
     assert.deepEqual(Object.keys(r.towns).sort(), ['5', '6']); assert.equal(r.towns[5].seen, 9);
     assert.deepEqual(r.aliases, ['NordicRuler']);
     assert.equal(r.log.filter(e => e.type === 'rename').length, 1);
-    assert.equal(reconcileRenames(players, [[77, 'TheNorthman', 'owner']], k).length, 0);
+    assert.equal(reconcileRenames(players, [[77, 'TheNorthman', 'owner']]).length, 0);
 });
-test('a rename without a record under the new name just renames', async () => {
+test('a rename without a second record just renames and keeps the key', async () => {
     const { reconcileRenames, newRecord } = await import('../../src/shared/playerTrack.js');
-    const k = (n) => String(n).trim().toLowerCase();
-    const players = { old: newRecord('Old', 1, 5) };
-    reconcileRenames(players, [[5, 'New', 'owner']], k);
-    assert.deepEqual(Object.keys(players), ['new']); assert.equal(players.new.name, 'New');
+    const players = { 'id:5': newRecord('Old', 1, 5) };
+    reconcileRenames(players, [[5, 'New', 'owner']]);
+    assert.deepEqual(Object.keys(players), ['id:5']); assert.equal(players['id:5'].name, 'New'); assert.deepEqual(players['id:5'].aliases, ['Old']);
 });
-test('records that already share an id are merged without an island on screen', async () => {
-    const { reconcileRenames, sameIdPairs, newRecord } = await import('../../src/shared/playerTrack.js');
-    const k = (n) => String(n).trim().toLowerCase();
-    const players = { nordicruler: newRecord('NordicRuler', 1000, 77), thenorthman: newRecord('TheNorthman', 5000, 77), other: newRecord('Other', 2000, 9) };
-    const pairs = sameIdPairs(players);
-    assert.deepEqual(pairs, [['77', 'TheNorthman', 'owner']]);
-    reconcileRenames(players, pairs, k);
-    assert.deepEqual(Object.keys(players).sort(), ['other', 'thenorthman']);
-    assert.deepEqual(sameIdPairs(players), []);
+test('rekey: old name-keyed records move to their id and same-id records merge', async () => {
+    const { rekey, newRecord, findRecord } = await import('../../src/shared/playerTrack.js');
+    const players = { nordicruler: newRecord('NordicRuler', 1000, 77), thenorthman: newRecord('TheNorthman', 5000, 77), other: newRecord('Other', 2000, 9), noid: newRecord('NoId', 3000) };
+    rekey(players);
+    assert.deepEqual(Object.keys(players).sort(), ['id:77', 'id:9', 'name:noid']);
+    assert.equal(players['id:77'].name, 'TheNorthman');
+    assert.equal(findRecord(players, { name: 'nordicruler' }), players['id:77']);   // an old name finds him as a label
+    assert.equal(findRecord(players, { id: '77', name: 'whatever' }), players['id:77']);
+    assert.equal(findRecord(players, { id: 12345, name: 'NoId' }), players['name:noid']);
+});
+test('a name-only record learns its id and moves; one with an old name joins the id record', async () => {
+    const { reconcileRenames, rekey, newRecord } = await import('../../src/shared/playerTrack.js');
+    const players = { 'name:bob': newRecord('Bob', 10) };
+    reconcileRenames(players, [[42, 'Bob', 'owner']]);
+    assert.deepEqual(Object.keys(players), ['id:42']); assert.equal(players['id:42'].ownerId, 42);
+    Object.assign(players, { 'name:bobby': newRecord('Bobby', 20) });
+    players['id:42'].aliases = ['Bobby'];
+    rekey(players);
+    assert.deepEqual(Object.keys(players), ['id:42']);
+});
+test('islandPlayerRefs: ids from the town list and the mine table, no duplicates', async () => {
+    const { islandPlayerRefs } = await import('../../src/shared/playerTrack.js');
+    const refs = islandPlayerRefs({ cities: [{ id: 1, ownerId: 9, ownerName: 'Me' }, { id: 2, ownerId: 7, ownerName: 'Bob' }], mine: { players: [{ name: 'Bob', avatarId: '7' }, { name: 'Zed', avatarId: '8' }, { name: 'Anon' }, { name: 'Bob' }] } }, [1]);
+    assert.deepEqual(refs.map(r => [r.id, r.name]), [['7', 'Bob'], ['8', 'Zed'], [null, 'Anon']]);
+});
+test('observeMine finds the donor by avatar id even after a rename', () => {
+    const r = Object.assign(newRecord('Old', T, 77), { avatarId: '77' });
+    const mine = { kind: 'wood', level: 5, players: [{ name: 'NewName', avatarId: '77', donated: 500, workers: 4 }, { name: '', donated: null, workers: 2 }, { name: 'Other', avatarId: '5', donated: 9, workers: 1 }] };
+    assert.equal(observeMine(r, mine, { id: 3 }, T), 1);
+    assert.equal(r.donations['3:wood'].amount, 500); assert.equal(r.donations['3:wood'].workers, 6);
 });

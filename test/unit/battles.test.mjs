@@ -100,3 +100,9 @@ test('prune removes battles older than the limit and their unused layouts', asyn
     assert.equal(prune(st, 365, now), 0);
     assert.ok(st.battles.c);
 });
+test('withPlayer finds the battles of a renamed player by any of his names', async () => {
+  const { withPlayer } = await import('../../src/shared/battles.js');
+  const store = { battles: { a: { key: 'a', at: 2, town: 'X', attacker: { name: 'OldName', town: 'Mine' }, defender: { name: 'Foe', town: 'X' } }, b: { key: 'b', at: 1, town: 'Y', attacker: { name: 'NewName', town: 'Mine' }, defender: { name: 'Foe2', town: 'Y' } } } };
+  assert.equal(withPlayer(store, ['NewName', 'OldName'], []).length, 2);
+  assert.equal(withPlayer(store, 'NewName', []).length, 1);
+});
