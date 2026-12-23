@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.36
+// @version      3.4.0-dev.37
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12229,9 +12229,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (!(total2 > 0)) return text2;
       const here = f.loading ? lt - loadSec : lt + (journeyProgress(f, routes, t) ?? 0) * jr;
       const redW = lt / total2 * 100, pos = Math.max(0, Math.min(100, here / total2 * 100));
-      const marker = `<span style="position:absolute;left:${pos}%;top:0;bottom:0;width:2px;margin-left:${pos >= 100 ? -2 : pos <= 0 ? 0 : -1}px;background:#000;"></span>`;
-      const title = `${lt ? `loading ${formatDuration(lt)}` : "loading time not seen"}${jr ? `, then ${formatDuration(jr)} at sea` : ", journey time of this route not learned yet"}`;
-      return box2(seg("#ea6b62", 0, redW) + seg("#7cc47c", redW, 100 - redW) + marker, title);
+      const redLeft = f.loading ? redW - pos : 0;
+      const line = f.loading ? `<span style="position:absolute;left:${redW}%;top:0;bottom:0;width:2px;margin-left:${redW >= 100 ? -2 : -1}px;background:#000;"></span>` : "";
+      const title = `${f.loading ? `loading ${formatDuration(loadSec)} left` : "sailing"}${jr ? `, ${f.loading ? "then " : ""}${formatDuration(f.loading ? jr : Math.max(0, (f.arriveAt - t) / 1e3))} at sea` : ", journey time of this route not learned yet"}`;
+      return box2(`<span style="position:absolute;left:0;right:0;top:1px;bottom:1px;background:rgba(0,0,0,.10);"></span>` + seg("#ea6b62", pos, redLeft) + seg("#7cc47c", Math.max(pos, redW), 100 - Math.max(pos, redW)) + line, title);
     };
     const rows = fleets.map((f) => ({ sw: null, cells: [cargoOf(f), mute(`${f.returning ? "\u2190 " : ""}${f.other?.name || "?"}`), eta(f, now)] }));
     const goodsFleets = fleets.filter((f) => !f.troops), troopFleets = fleets.filter((f) => f.troops);
