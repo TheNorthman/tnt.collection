@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: Next level cost table showed the Missing bar green (3.4.0-dev.5)
+- Missing is always red now (bar and text); goods already on their way show as a thin green strip at the bottom of the bar and in its hover text. The Have column is green. Ronny's colour rule: Missing = red, Have = green.
+
 ### Fixed: Send refused with "Your ships are already in your harbor!" (3.4.0-dev.4)
 - The dev.3 report showed the real failure: transport.send 11852 to 11854, reply key TXT_ERROR_SOURCEPORT_EQUAL_DESTINATIONPORT, right after a Trade Fleet and a highscore read. The server takes the sending town from the latest request, and our background reads use the town on screen (here the destination), so the order saw source = destination. The route of the order is now read again right before the order inside the same queue turn, so nothing can come between. The cause of the order of events is inferred from timing (assumed).
 
