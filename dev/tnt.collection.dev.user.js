@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.32
+// @version      3.4.0-dev.33
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -9511,7 +9511,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
             const val2 = parseInt(Math.round(city.citizens)).toLocaleString();
             const pop = Math.round(city.population);
             let cCol = "";
-            const open = tnt.tooltip.openJobs ? tnt.tooltip.openJobs(cityId) : null;
+            const open = tnt.tooltip?.openJobs ? tnt.tooltip.openJobs(cityId) : null;
             if (Number.isFinite(city.citizens) && Number.isFinite(pop) && pop > 0 && open !== null) {
               const could = Math.min(Math.floor(city.citizens), open);
               const share = Math.min(1, could / pop / 0.25);

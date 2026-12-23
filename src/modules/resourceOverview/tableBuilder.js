@@ -288,7 +288,7 @@ tnt.tableBuilder = {
                 // citizen: full employment, bold), through amber to red when 25% of the population or more could work. Unknown places: plain.
                 const pop = Math.round(city.population);
                 let cCol = '';
-                const open = tnt.tooltip.openJobs ? tnt.tooltip.openJobs(cityId) : null;
+                const open = tnt.tooltip?.openJobs ? tnt.tooltip.openJobs(cityId) : null;
                 if (Number.isFinite(city.citizens) && Number.isFinite(pop) && pop > 0 && open !== null) {
                     const could = Math.min(Math.floor(city.citizens), open);
                     const share = Math.min(1, could / pop / 0.25);
