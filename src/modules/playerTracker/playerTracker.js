@@ -913,7 +913,8 @@ const unitOf = (name) => { const k = unitKey(name); return k ? [...TNT_FLEET_UNI
 const battleRound = {};   // battle key -> round shown
 function battleField(b, key) {
     const sea = b.kind !== 'land', bg = sea ? 'linear-gradient(#5fb4d9,#3f95c6)' : 'linear-gradient(#a9c77a,#7fa457)';
-    const rounds = [...new Set((b.outcome || []).map(o => o.round))];
+    // rounds with outcome rows, and rounds we only have the stored grid of
+    const rounds = [...new Set([...(b.outcome || []).map(o => o.round), ...Object.entries(b.detail || {}).filter(([, d]) => d && d.grid).map(([r]) => Number(r))])].sort((x, y) => x - y);
     const cur = rounds.includes(battleRound[key]) ? battleRound[key] : rounds[rounds.length - 1];
     const tabs = rounds.length > 1 ? `<div style="margin:6px 0 2px">${rounds.map(r => `<a class="tntPtGo" data-bt-round="${r}" style="display:inline-block;margin-right:4px;padding:1px 10px;border:1px solid #b9a56a;border-radius:3px;cursor:pointer;background:${r === cur ? '#F0E3B8' : '#fffdf5'};font-weight:${r === cur ? 'bold' : 'normal'};color:#542C0F">Round ${r}</a>`).join('')}</div>` : '';
     return tabs + rounds.filter(rd => rd === cur).map(rd => {
@@ -951,8 +952,8 @@ function battleDetail(k) {
       ${b.attacker || b.defender ? `<div style="margin-top:4px">Attacker: ${sd(b.attacker)}<br>Defender: ${sd(b.defender)}</div>` : ''}
       ${b.winners || b.losers ? `<div style="margin-top:4px"><b style="color:#1d7a1d">Winners:</b> ${esc(b.winners)} &nbsp; <b style="color:#b52a2a">Losers:</b> ${esc(b.losers)}</div>` : ''}
       ${(b.result || []).length ? `<div style="margin-top:4px;color:${COLOR.dim}">${b.result.map(esc).join('<br>')}</div>` : ''}
-      ${(b.outcome || []).length ? battleField(b, k) : ''}
-      <details style="margin-top:6px"><summary style="cursor:pointer;color:#542C0F">Numbers as tables</summary>${out}</details>
+      ${(b.outcome || []).length || Object.values(b.detail || {}).some(d => d && d.grid) ? battleField(b, k) : ''}
+      <details open style="margin-top:6px"><summary style="cursor:pointer;color:#542C0F">Numbers as tables</summary>${out}</details>
       ${loot}
       ${b.detail ? `<h4>Rounds <span style="font-weight:normal;color:${COLOR.dim}">(attacker units, losses and morale, from the detailed report)</span></h4>${Object.entries(b.detail).map(([r, d]) => `<div>Round ${r}${d.at ? ` (${esc(new Date(d.at).toLocaleTimeString('en-GB'))})` : ''}: ${d.units != null ? `${fmt(d.units)} units (-${fmt(d.lost)})` : ''}${d.morale != null ? `, morale ${d.morale}%` : ''}</div>`).join('')}` : ''}
       ${!b.detailSeen && !b.missing ? `<div style="margin-top:4px;color:${COLOR.dim}">Only the list row is stored. Open this report in the Military window to store its details.</div>` : ''}

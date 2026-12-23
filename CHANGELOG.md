@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed: round buttons also for rounds that only have a stored grid (3.4.0-dev.70)
+- The round buttons were built from the outcome table, which only existed for the last round. They now also list every round with a stored grid.
+- "Numbers as tables" starts open.
+
 ### Changed: battle layouts stored once (3.4.0-dev.69)
 - The skeleton of a battle grid (battlefield, locations, spacers, empty slots) is kept once per town size in `battles.layouts`. Each round keeps only its unit slots in order (type, units, lost, bar heights) and its reserve, roughly a third of the previous size.
 - Grids stored by earlier dev builds are converted to this form automatically.
