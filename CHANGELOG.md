@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Tavern frame tells its story with icons (3.4.0-dev.13)
+- Rows are icon + value (wine used, hourglass = wine lasts, population = growth, smiley = satisfaction, tavern + and wine + = the parts of the satisfaction); the word is the hover. New icon `tavern` (buildings/y100/tavern.png, checked to exist). Rule from Ronny: use icons where possible in specialty frames.
+
 ### Added: Specialty frame of the Tavern (3.4.0-dev.12)
 - Building tooltip of the Tavern gets a lowest frame: wine use per hour (header), how long the wine stock lasts (use alone, production ignored), population growth (Tavern view, else Town Hall), satisfaction and the Tavern and wine parts of it (Town Hall view). "?" = not seen yet. First of the specialty frames agreed with Ronny (order: Tavern, Warehouse, Academy, Shipyard/Barracks, Museum, Hideout, Town Wall, reducers, producers), one per round.
 

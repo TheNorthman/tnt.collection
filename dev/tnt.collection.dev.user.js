@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.12
+// @version      3.4.0-dev.13
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -8970,6 +8970,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     // the game's own transporter picture (Ronny, 2026-12-22)
     freighter: { src: "https://gf3.geo.gfsrv.net/cdn81/01887ed2afbd67b07de9561b5e202d.png", text: "freighters", h: 18 },
     // no picture of the game known for satisfaction yet: a plain smiley character
+    tavern: { src: `${BASE}buildings/y100/tavern.png`, text: "tavern", h: 16 },
+    // building picture, checked 2026-12-23
     happy: { src: `${BASE}smilies/happy.png`, text: "satisfaction", h: 16 }
     // the game's own smiley (same pictures as the Happiness column)
   };
@@ -12240,16 +12242,17 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const city = tnt.data.storage.city?.[cityId] || {};
       const th = city.townHall || {}, tv = city.tavern || {};
       const mute2 = "#6b5d3c";
-      const row = (l, v) => `<tr><td style="padding:0 10px 0 0;color:${mute2};white-space:nowrap;">${l}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
+      const row = (ico, title, v) => `<tr title="${title}"><td style="padding:0 10px 0 0;width:24px;">${ico}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
       const num9 = (v, f = (x) => fmt(x)) => Number.isFinite(v) ? f(v) : `<span style="color:${mute2};">?</span>`;
       const w = wineOutlook(city);
+      const gr = Number.isFinite(tv.growth) ? tv.growth : th.growth;
       const rows = [
-        row(ic(1) + " Wine use", num9(city.wineSpending, (x) => `${fmt(x)}/h`)),
-        row("Wine lasts", w && w.coverHours !== null ? formatDuration(w.coverHours * 3600) : num9(null)),
-        row("Population growth", num9(Number.isFinite(tv.growth) ? tv.growth : th.growth, (x) => `${x > 0 ? "+" : ""}${Math.round(x * 100) / 100}/h`)),
-        row("Satisfaction", num9(th.satisfaction)),
-        row("Tavern bonus", num9(th.bonus?.tavern)),
-        row("Wine bonus", num9(th.bonus?.wine))
+        row(ic(1), "Wine used per hour", num9(city.wineSpending, (x) => `-${fmt(x)}/h`)),
+        row(icon("time", "Wine lasts"), "The wine stock lasts (use alone, production ignored)", w && w.coverHours !== null ? formatDuration(w.coverHours * 3600) : num9(null)),
+        row(icon("population", "Population growth"), "Population growth per hour", num9(gr, (x) => `${x > 0 ? "+" : ""}${Math.round(x * 100) / 100}/h`)),
+        row(icon("happy", "Satisfaction"), "Satisfaction of the town", num9(th.satisfaction)),
+        row(icon("tavern", "Tavern") + '<span style="color:#2a7a2a;font-weight:bold;"> +</span>', "Satisfaction from the Tavern level", num9(th.bonus?.tavern, (x) => `+${fmt(x)}`)),
+        row(ic(1) + '<span style="color:#2a7a2a;font-weight:bold;"> +</span>', "Satisfaction from the wine served", num9(th.bonus?.wine, (x) => `+${fmt(x)}`))
       ].join("");
       return frame("Tavern", `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`);
     },

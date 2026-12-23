@@ -254,16 +254,18 @@ Object.assign(tnt.tooltip, {
         const city = tnt.data.storage.city?.[cityId] || {};
         const th = city.townHall || {}, tv = city.tavern || {};
         const mute = '#6b5d3c';
-        const row = (l, v) => `<tr><td style="padding:0 10px 0 0;color:${mute};white-space:nowrap;">${l}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
+        // the story with pictures: each row is an icon (hover says the word) and its value
+        const row = (ico, title, v) => `<tr title="${title}"><td style="padding:0 10px 0 0;width:24px;">${ico}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
         const num = (v, f = (x) => fmt(x)) => (Number.isFinite(v) ? f(v) : `<span style="color:${mute};">?</span>`);
         const w = wineOutlook(city);
+        const gr = Number.isFinite(tv.growth) ? tv.growth : th.growth;
         const rows = [
-            row(ic(1) + ' Wine use', num(city.wineSpending, (x) => `${fmt(x)}/h`)),
-            row('Wine lasts', w && w.coverHours !== null ? formatDuration(w.coverHours * 3600) : num(null)),
-            row('Population growth', num(Number.isFinite(tv.growth) ? tv.growth : th.growth, (x) => `${x > 0 ? '+' : ''}${Math.round(x * 100) / 100}/h`)),
-            row('Satisfaction', num(th.satisfaction)),
-            row('Tavern bonus', num(th.bonus?.tavern)),
-            row('Wine bonus', num(th.bonus?.wine))
+            row(ic(1), 'Wine used per hour', num(city.wineSpending, (x) => `-${fmt(x)}/h`)),
+            row(icon('time', 'Wine lasts'), 'The wine stock lasts (use alone, production ignored)', w && w.coverHours !== null ? formatDuration(w.coverHours * 3600) : num(null)),
+            row(icon('population', 'Population growth'), 'Population growth per hour', num(gr, (x) => `${x > 0 ? '+' : ''}${Math.round(x * 100) / 100}/h`)),
+            row(icon('happy', 'Satisfaction'), 'Satisfaction of the town', num(th.satisfaction)),
+            row(icon('tavern', 'Tavern') + '<span style="color:#2a7a2a;font-weight:bold;"> +</span>', 'Satisfaction from the Tavern level', num(th.bonus?.tavern, (x) => `+${fmt(x)}`)),
+            row(ic(1) + '<span style="color:#2a7a2a;font-weight:bold;"> +</span>', 'Satisfaction from the wine served', num(th.bonus?.wine, (x) => `+${fmt(x)}`))
         ].join('');
         return frame('Tavern', `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`);
     },
