@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: total line of the Transport frame (3.4.0-dev.82)
+- The goods of the total line (icon and number) are one block again, so the number sits right after the icon instead of being spread out by the line's flex layout.
+
 ### Changed: Palace column shows the Town frame (3.4.0-dev.81)
 - The Palace / Governor's Residence cell tooltip now has the same Town frame as the Town Hall cell and the city listing (shared `townFrameBody`), under the Transport and cost frames.
 

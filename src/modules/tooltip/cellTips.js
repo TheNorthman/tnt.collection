@@ -158,7 +158,7 @@ function incomingBlock(cityId, key = null) {
     const goodsFleets = fleets.filter(f => !f.troops), troopFleets = fleets.filter(f => f.troops);
     const total = cargoTotals(goodsFleets);
     // the total is its own line under the table (as a table row its long goods cell made the whole tooltip wide)
-    const totalLine = fleets.length > 1 ? `<div style="display:flex;justify-content:space-between;gap:10px;border-top:1px solid ${TIP_COLORS.line};margin-top:2px;padding-top:1px;white-space:nowrap;">${[goodsFleets.length ? goods(total) : '', troopFleets.length ? `${HELM}${bold(fmt(troopFleets.reduce((a, f) => a + (f.units?.count || 0), 0)))}` : ''].filter(Boolean).join(' ')}<span>${bold('Total')} ${mute(`${fleets.length} shipments`)}</span></div>` : '';
+    const totalLine = fleets.length > 1 ? `<div style="display:flex;justify-content:space-between;gap:10px;border-top:1px solid ${TIP_COLORS.line};margin-top:2px;padding-top:1px;white-space:nowrap;"><span>${[goodsFleets.length ? goods(total) : '', troopFleets.length ? `${HELM}${bold(fmt(troopFleets.reduce((a, f) => a + (f.units?.count || 0), 0)))}` : ''].filter(Boolean).join(' ')}</span><span>${bold('Total')} ${mute(`${fleets.length} shipments`)}</span></div>` : '';
     const table = tnt.tooltip.legendTable(['', 'From', 'In'], rows, ['left', 'left', 'right']);
     return { html: optOn('tooltipShowTransports') ? frame('Transport', table + totalLine) : '', total, fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1000) };
 }
