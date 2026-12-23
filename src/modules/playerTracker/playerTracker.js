@@ -1102,11 +1102,24 @@ function clickTableSort(th) {
     tableSorts[ti] = cur && cur.col === ci ? { col: ci, dir: -cur.dir } : { col: ci, dir: ci === 0 ? 1 : -1 };
     applyTableSorts(th.closest('.tntPane')); return true;
 }
-let lastDrawError = null;
+let lastDrawError = null, renderedKey = '';
+const viewScroll = {};
+// the element that scrolls the pane: the nearest ancestor with a vertical scrollbar
+function scrollerOf(el) {
+    for (let n = el; n && n !== document.body; n = n.parentElement) {
+        const o = getComputedStyle(n).overflowY;
+        if ((o === 'auto' || o === 'scroll') && n.scrollHeight > n.clientHeight) return n;
+    }
+    return null;
+}
 function rerender() {
     const root = document.querySelector('#TNTPlayers .tntPane');
     if (root) {
         { const sb = document.getElementById('tntMapSide'); if (sideWanted() && (!sb || sb.getAttribute('data-kind') !== sideKind())) return openDialog(); }   // the side box must appear or go: the game builds it from the view's HTML
+        // the scroll position of each view is remembered, so going back to the dashboard lands where the user was (for example at the battles frame)
+        const sc = scrollerOf(root), prevKey = renderedKey, nowKey = navSortKey();
+        if (sc && prevKey) viewScroll[prevKey] = sc.scrollTop;
+        renderedKey = nowKey;
         // a view that cannot be drawn must never leave the user stuck: show the error and a way back, and keep it for the dev report
         try { root.innerHTML = panelHtml(); } catch (err) {
             lastDrawError = { view: navSortKey(), message: String(err && err.message || err), stack: String(err && err.stack || '').split('\n').slice(0, 4).join(' | ') };
@@ -1114,7 +1127,9 @@ function rerender() {
             return true;
         }
         try { applyTableSorts(root); } catch (err) { lastDrawError = { view: navSortKey(), message: 'sorting: ' + String(err && err.message || err) }; }
-        updateSide(); tnt.ikariam.do.window.refit(); return true;
+        updateSide(); tnt.ikariam.do.window.refit();
+        if (sc) { const y = nowKey === prevKey ? viewScroll[nowKey] : (viewScroll[nowKey] || 0); sc.scrollTop = y; requestAnimationFrame(() => { sc.scrollTop = y; }); }
+        return true;
     }
     return false;
 }
@@ -1333,6 +1348,7 @@ export const playerTrackerModule = {
             catch (err) { /* never break the game */ }
         });
         setTimeout(() => { try { if (Date.now() - (bstore().autoOkAt || 0) > BT_DAY) battleAuto('daily').catch(() => { /* ignore */ }); } catch (err) { /* ignore */ } }, 75000);
+        tnt.debug?.probe?.('intelligence center: scroller', () => { const r = document.querySelector('#TNTPlayers .tntPane'); const sc = r && scrollerOf(r); return sc ? { tag: sc.tagName, id: sc.id, cls: sc.className, top: sc.scrollTop, height: sc.scrollHeight, saved: viewScroll } : 'none found (pane not open or nothing scrolls)'; });
         tnt.debug?.probe?.('intelligence center: last draw error', () => lastDrawError || 'none');
         tnt.debug?.probe?.('battles: auto reader', () => ({ stored: Object.keys(bstore().battles).length, withDetail: Object.values(bstore().battles).filter(b => b.detailSeen).length, lastRun: bstore().autoAt ? `${Math.round((Date.now() - bstore().autoAt) / 60000)} min ago` : null, log: bstore().autoLog || [], lastFetch: tnt.ikariam.do?.battles?.last?.() || null }));
         ctx.bus.on('ikariam:spies.seen', (e) => {   // Hideout and spy mission window: where the spies are

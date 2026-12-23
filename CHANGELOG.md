@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: going back in the Intelligence Center returns to where you were (3.4.0-dev.57)
+- Each view remembers its scroll position, so Back from a battle report lands at the battles frame of the dashboard instead of the top. Dev report probe "intelligence center: scroller" shows which element scrolls.
+
 ### Diagnostics: Intelligence Center never leaves you stuck on a view that cannot be drawn (3.4.0-dev.55)
 - If drawing a view fails, the pane now shows the error and a back button, and the dev report has a probe "intelligence center: last draw error". Added while looking for "click a battle report and cannot get back" (cause not found yet).
 

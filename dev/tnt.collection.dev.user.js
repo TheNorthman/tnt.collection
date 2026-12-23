@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.55
+// @version      3.4.0-dev.57
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7514,6 +7514,15 @@ ${line}
     return true;
   }
   var lastDrawError = null;
+  var renderedKey = "";
+  var viewScroll = {};
+  function scrollerOf(el) {
+    for (let n2 = el; n2 && n2 !== document.body; n2 = n2.parentElement) {
+      const o = getComputedStyle(n2).overflowY;
+      if ((o === "auto" || o === "scroll") && n2.scrollHeight > n2.clientHeight) return n2;
+    }
+    return null;
+  }
   function rerender() {
     const root = document.querySelector("#TNTPlayers .tntPane");
     if (root) {
@@ -7521,6 +7530,9 @@ ${line}
         const sb = document.getElementById("tntMapSide");
         if (sideWanted() && (!sb || sb.getAttribute("data-kind") !== sideKind())) return openDialog();
       }
+      const sc = scrollerOf(root), prevKey = renderedKey, nowKey = navSortKey();
+      if (sc && prevKey) viewScroll[prevKey] = sc.scrollTop;
+      renderedKey = nowKey;
       try {
         root.innerHTML = panelHtml();
       } catch (err) {
@@ -7535,6 +7547,13 @@ ${line}
       }
       updateSide();
       tnt.ikariam.do.window.refit();
+      if (sc) {
+        const y = nowKey === prevKey ? viewScroll[nowKey] : viewScroll[nowKey] || 0;
+        sc.scrollTop = y;
+        requestAnimationFrame(() => {
+          sc.scrollTop = y;
+        });
+      }
       return true;
     }
     return false;
@@ -7891,6 +7910,11 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         } catch (err) {
         }
       }, 75e3);
+      tnt.debug?.probe?.("intelligence center: scroller", () => {
+        const r = document.querySelector("#TNTPlayers .tntPane");
+        const sc = r && scrollerOf(r);
+        return sc ? { tag: sc.tagName, id: sc.id, cls: sc.className, top: sc.scrollTop, height: sc.scrollHeight, saved: viewScroll } : "none found (pane not open or nothing scrolls)";
+      });
       tnt.debug?.probe?.("intelligence center: last draw error", () => lastDrawError || "none");
       tnt.debug?.probe?.("battles: auto reader", () => ({ stored: Object.keys(bstore().battles).length, withDetail: Object.values(bstore().battles).filter((b) => b.detailSeen).length, lastRun: bstore().autoAt ? `${Math.round((Date.now() - bstore().autoAt) / 6e4)} min ago` : null, log: bstore().autoLog || [], lastFetch: tnt.ikariam.do?.battles?.last?.() || null }));
       ctx.bus.on("ikariam:spies.seen", (e) => {
