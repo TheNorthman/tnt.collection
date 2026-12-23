@@ -260,3 +260,4 @@ Besides Save to TNT (above), the Diplomatic Advisor has an own list of the saved
 - **Capital icon** is floated right in the City column of the tables (dev.102).
 - **No visible "ika-map" wording** (dev.139, dev.162): graph and world map texts speak of "online data"; the `@connect` header must stay.
 - City Info > Scientists column (dev.29): scientists per town from the Town Hall view, green when the Academy is full, total in the Total row; option Scientists.
+- Options > City > Hide finished columns (dev.34): hides Population, Citizens, Gold per hour and Scientists while all towns are green in them.

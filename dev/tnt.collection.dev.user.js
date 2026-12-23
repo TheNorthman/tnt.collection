@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.33
+// @version      3.4.0-dev.34
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -946,6 +946,7 @@
       const savedCols = (tnt.settings.get("columnOrder") || {}).tnt_resources_table || {};
       const groups = applyGroupOrder(["cityInfo", "resources", "military", "mines"], tnt.settings.get("resourceGroupOrder"));
       let html = row("tntCityShowResources", resourceSettings.showResources, "Show TNT overview", "Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it");
+      html += row("tntCityAutoHideGreen", tnt.settings.get("cityAutoHideGreen", false) === true, "Hide finished columns", "Hide Population, Citizens, Gold per hour and Scientists while every town shows them green (full housing, full employment, positive income, full Academy). They come back as soon as one town is not green");
       groups.forEach((g) => {
         html += `<tr class="tntOvHead" draggable="true" data-group="${g}"><td colspan="2" class="tntOpt">&#8942;&#8942; ${labels[g]}</td></tr>`;
         const byKey = Object.fromEntries(items[g].map((i) => [i[0], i]));
@@ -1098,6 +1099,7 @@
       "tntCityShowHappiness": "cityShowHappiness",
       "tntCityShowSpecialty": "cityShowSpecialty",
       "tntCityShowScientists": "cityShowScientists",
+      "tntCityAutoHideGreen": "cityAutoHideGreen",
       "tntCityShowResourcesWoods": "cityShowResourcesWoods",
       "tntCityShowResourcesWine": "cityShowResourcesWine",
       "tntCityShowResourcesMarble": "cityShowResourcesMarble",
@@ -9341,6 +9343,25 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         for (const k of Object.keys(settings)) if (k.startsWith("show")) settings[k] = true;
       }
       const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+      if (!this.configMode.resources && tnt.settings.get("cityAutoHideGreen", false) === true && sortedCityIds.length) {
+        const all = (fn) => sortedCityIds.every((id) => {
+          try {
+            return fn(id, cities[id] || {}) === true;
+          } catch {
+            return false;
+          }
+        });
+        if (all((id, c) => Number.isFinite(c.townHall?.housing) && c.townHall.housing > 0 && Math.round(c.population) >= c.townHall.housing)) settings.showPopulation = false;
+        if (all((id, c) => {
+          const open = tnt.tooltip?.openJobs ? tnt.tooltip.openJobs(id) : null;
+          return open !== null && Number.isFinite(c.citizens) && Math.min(Math.floor(c.citizens), open) < 1;
+        })) settings.showCitizens = false;
+        if (all((id) => {
+          const g = tnt.dataCollector.cityNetGold(id);
+          return g !== null && g >= 0;
+        })) settings.showGold = false;
+        if (all((id, c) => Number.isFinite(c.townHall?.scientists) && Number.isFinite(c.academy?.maxScientists) && c.townHall.scientists >= c.academy.maxScientists)) settings.showScientists = false;
+      }
       if (sortedCityIds.length === 0) {
         return "<div>No city data available</div>";
       }

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: Option "Hide finished columns" (3.4.0-dev.34)
+- Options > City > Overview panel: with it on, Population, Citizens, Gold per hour and Scientists are left out of the Resources table while every town shows them green: full housing, no free citizen who could take a job, net gold not negative, Academy full. One town that is not green (or not known yet) brings the column back. Off by default (setting cityAutoHideGreen); config mode always shows every column. The rules are copies of the cell rules in tableBuilder.js, so change both together.
+
 ### Fixed: Citizens colour counts only free citizens who could take a job (3.4.0-dev.33)
 - Bang Saen showed red with 309 free citizens although every job place was full (mines 133/133 and 87/87, Academy full). Now the colour follows min(free citizens, open places), where open places = open mine places + free Academy places (`tnt.tooltip.openJobs`). Green and bold when no free citizen could be employed; red when 25% of the population or more could work. Plain colour when no job place is known yet (mine screens / Academy not seen). Priests and other jobs are not counted.
 

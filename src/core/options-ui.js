@@ -173,6 +173,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             const savedCols = (tnt.settings.get('columnOrder') || {}).tnt_resources_table || {};
             const groups = applyGroupOrder(['cityInfo', 'resources', 'military', 'mines'], tnt.settings.get('resourceGroupOrder'));
             let html = row('tntCityShowResources', resourceSettings.showResources, 'Show TNT overview', 'Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it');
+            html += row('tntCityAutoHideGreen', tnt.settings.get('cityAutoHideGreen', false) === true, 'Hide finished columns', 'Hide Population, Citizens, Gold per hour and Scientists while every town shows them green (full housing, full employment, positive income, full Academy). They come back as soon as one town is not green');
             groups.forEach(g => {
                 html += `<tr class="tntOvHead" draggable="true" data-group="${g}"><td colspan="2" class="tntOpt">&#8942;&#8942; ${labels[g]}</td></tr>`;
                 const byKey = Object.fromEntries(items[g].map(i => [i[0], i]));
@@ -337,6 +338,7 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntCityShowHappiness': 'cityShowHappiness',
             'tntCityShowSpecialty': 'cityShowSpecialty',
             'tntCityShowScientists': 'cityShowScientists',
+            'tntCityAutoHideGreen': 'cityAutoHideGreen',
             'tntCityShowResourcesWoods': 'cityShowResourcesWoods',
             'tntCityShowResourcesWine': 'cityShowResourcesWine',
             'tntCityShowResourcesMarble': 'cityShowResourcesMarble',
