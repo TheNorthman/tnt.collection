@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Academy research points and scientist cost are bars (3.4.0-dev.24)
+- Research points: green bar = this town's points per hour against the total of all own towns (total per hour and the share in the text). Scientist cost: red bar = gold per hour of the scientists against the town's gross income (citizens + priests gold, Town Hall view). If a figure is missing the old icon line is used for it.
+
 ### Added: Academy capacity is read, so the scientists bar can show (3.4.0-dev.23)
 - From Ronny's dev.22 report (2026-12-23): the Academy reply is `changeView academy` + `updateTemplateData` with `js_AcademySlider`, `valueCitizens`, `valueWorkers`, `valueWorkCosts`, `js_academy_research_tooltip_*`; the live slider `slider_academy` had max 241 = value 241 = scientists (Academy level 24, 2,379 citizens, so not people-limited; the number box and "Overloaded!" message exist too). TNT now stores the slider's largest value as `city.academy.maxScientists` when the Academy is opened (`parseAcademy`, same idea as the mine slider). Whether this max is the building's capacity or something else is only one sample (full Academy): unconfirmed until a town with free places is seen. In game-mechanics terms: assumed.
 

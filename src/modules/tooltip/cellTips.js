@@ -289,10 +289,21 @@ Object.assign(tnt.tooltip, {
         const sciBar = Number.isFinite(th.scientists) && Number.isFinite(max) && max > 0
             ? iconBar(icon('scientist', 'Scientists'), bar({ pct: Math.min(100, th.scientists / max * 100), kind: th.scientists >= max ? 'ok' : 'warn', label: th.scientists >= max ? 'Academy full' : `${fmt(max - th.scientists)} places free`, right: `${fmt(th.scientists)} / ${fmt(max)}` }))
             : '';
+        // research points of this town against all own towns (total per hour in the text), and what the scientists cost against the town's income
+        const own = Object.values(tnt.data.storage.city || {}).filter((c) => c?.isOwn !== false && Number.isFinite(c?.townHall?.research));
+        const totalRes = own.reduce((a, c) => a + c.townHall.research, 0);
+        const resBar = Number.isFinite(th.research) && totalRes > 0
+            ? iconBar(icon('research', 'Research points per hour'), bar({ pct: Math.min(100, th.research / totalRes * 100), kind: 'ok', label: `+${fmt(th.research)}/h`, right: `${Math.round(th.research / totalRes * 100)}% of ${fmt(totalRes)}/h (${own.length} towns)` }))
+            : '';
+        const income = Number.isFinite(th.citizensGold) ? th.citizensGold + (Number.isFinite(th.priestsGold) ? th.priestsGold : 0) : null;
+        const cost = Number.isFinite(th.researchCost) ? Math.abs(th.researchCost) : null;
+        const costBar = cost !== null && income !== null && income > 0
+            ? iconBar(icon('gold', 'Gold'), bar({ pct: Math.min(100, cost / income * 100), kind: 'bad', label: `-${fmt(cost)}/h scientists`, right: `${Math.round(cost / income * 100)}% of ${fmt(income)}/h income` }))
+            : '';
         const line = [
             sciBar ? '' : item(icon('scientist', 'Scientists'), 'Scientists working in this town (the Academy capacity has not been read yet)', num(th.scientists)),
-            item(icon('research', 'Research'), 'Research points per hour made by this town', num(th.research, (x) => `+${fmt(x)}/h`)),
-            item(icon('gold', 'Gold'), 'Gold per hour the scientists cost', num(th.researchCost, (x) => `-${fmt(Math.abs(x))}/h`))
+            resBar ? '' : item(icon('research', 'Research'), 'Research points per hour made by this town', num(th.research, (x) => `+${fmt(x)}/h`)),
+            costBar ? '' : item(icon('gold', 'Gold'), 'Gold per hour the scientists cost', num(th.researchCost, (x) => `-${fmt(Math.abs(x))}/h`))
         ].join('');
         const ri = tnt.data.storage.researchInfo || {};
         const now = Date.now();
@@ -312,7 +323,7 @@ Object.assign(tnt.tooltip, {
         }
         const none = areas.length ? '' : `<div style="font-size:11px;color:${mute};">research areas not seen yet: open the Research Advisor once</div>`;
         const age = ri.seenAt ? `<div style="font-size:10px;color:${mute};margin-top:2px;">research read ${formatDuration((now - ri.seenAt) / 1000)} ago</div>` : '';
-        return frame('Academy', sciBar + `<div style="font-size:12px;margin:2px 0;">${line}</div>` + areaBars + none + age);
+        return frame('Academy', sciBar + resBar + costBar + (line ? `<div style="font-size:12px;margin:2px 0;">${line}</div>` : '') + areaBars + none + age);
     },
 
     // Tavern: wine use, how long the stock lasts, growth and the satisfaction parts the Town Hall gives (all read earlier; "?" = not seen yet).
