@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.67
+// @version      3.4.0-dev.68
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6207,6 +6207,7 @@ ${line}
   var pct2 = (n2, t) => t > 0 ? Math.min(100, n2 / t * 100) : 0;
   var pctText = (v) => v > 0 ? (v < 10 ? v.toFixed(1) : String(Math.round(v))) + "%" : "0%";
   var STYLE = `<style>
+  .tntGameGrid .nav a { visibility: hidden; }   /* the game pages its reserve with its own script: not available here */
 .tntPt table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:6px}
 .tntPt table.tntFlex{table-layout:auto}
 .tntPt table.tntFlex td,.tntPt table.tntFlex th{overflow:visible;text-overflow:clip}
@@ -7319,10 +7320,13 @@ ${line}
     const k = unitKey(name);
     return k ? [...TNT_FLEET_UNITS, ...TNT_ARMY_UNITS].find((u) => unitKey(u.name) === k || unitKey(u.key) === k) : null;
   };
-  function battleField(b) {
+  var battleRound = {};
+  function battleField(b, key2) {
     const sea = b.kind !== "land", bg = sea ? "linear-gradient(#5fb4d9,#3f95c6)" : "linear-gradient(#a9c77a,#7fa457)";
     const rounds = [...new Set((b.outcome || []).map((o) => o.round))];
-    return rounds.map((rd) => {
+    const cur = rounds.includes(battleRound[key2]) ? battleRound[key2] : rounds[rounds.length - 1];
+    const tabs = rounds.length > 1 ? `<div style="margin:6px 0 2px">${rounds.map((r) => `<a class="tntPtGo" data-bt-round="${r}" style="display:inline-block;margin-right:4px;padding:1px 10px;border:1px solid #b9a56a;border-radius:3px;cursor:pointer;background:${r === cur ? "#F0E3B8" : "#fffdf5"};font-weight:${r === cur ? "bold" : "normal"};color:#542C0F">Round ${r}</a>`).join("")}</div>` : "";
+    return tabs + rounds.filter((rd) => rd === cur).map((rd) => {
       const rows = b.outcome.filter((o) => o.round === rd);
       const sideRow = (o) => {
         const tiles = (o.cells || []).map((c) => {
@@ -7361,7 +7365,7 @@ ${line}
       ${b.attacker || b.defender ? `<div style="margin-top:4px">Attacker: ${sd(b.attacker)}<br>Defender: ${sd(b.defender)}</div>` : ""}
       ${b.winners || b.losers ? `<div style="margin-top:4px"><b style="color:#1d7a1d">Winners:</b> ${esc3(b.winners)} &nbsp; <b style="color:#b52a2a">Losers:</b> ${esc3(b.losers)}</div>` : ""}
       ${(b.result || []).length ? `<div style="margin-top:4px;color:${COLOR.dim}">${b.result.map(esc3).join("<br>")}</div>` : ""}
-      ${(b.outcome || []).length ? battleField(b) : ""}
+      ${(b.outcome || []).length ? battleField(b, k) : ""}
       <details style="margin-top:6px"><summary style="cursor:pointer;color:#542C0F">Numbers as tables</summary>${out}</details>
       ${loot}
       ${b.detail ? `<h4>Rounds <span style="font-weight:normal;color:${COLOR.dim}">(attacker units, losses and morale, from the detailed report)</span></h4>${Object.entries(b.detail).map(([r, d]) => `<div>Round ${r}${d.at ? ` (${esc3(new Date(d.at).toLocaleTimeString("en-GB"))})` : ""}: ${d.units != null ? `${fmt2(d.units)} units (-${fmt2(d.lost)})` : ""}${d.morale != null ? `, morale ${d.morale}%` : ""}</div>`).join("")}` : ""}
@@ -8469,6 +8473,12 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     if (goB && !t.closest("[data-go-player]")) {
       nav = { v: "battle", key: goB.getAttribute("data-go-battle") };
       if (!rerender()) openDialog();
+      return;
+    }
+    const brd = t.closest("[data-bt-round]");
+    if (brd && nav.v === "battle") {
+      battleRound[nav.key] = Number(brd.getAttribute("data-bt-round"));
+      rerender();
       return;
     }
     const bf = t.closest("[data-bt-filter]");

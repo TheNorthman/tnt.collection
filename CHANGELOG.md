@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed: round tabs in the battle view, no dead reserve arrows (3.4.0-dev.68)
+- A battle with several rounds shows one round at a time with "Round 1 / Round 2" buttons (the last round is shown first).
+- The "<< Reserve >>" arrows of the game's grid are hidden: the game pages its reserve with its own script, which does not run here.
+
 ### Changed: battle grid fits the window, and the window follows folded parts (3.4.0-dev.67)
 - The grid is zoomed down to exactly the width of the window (measured, never above 100 %), instead of a fixed 85 %.
 - Opening or closing "Numbers as tables" (any details part in the Intelligence Center) now asks the game to resize its window and scrollbar, so the opened table can be scrolled to.

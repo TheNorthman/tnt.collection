@@ -120,6 +120,7 @@ function logLine(e) {
 const pct = (n, t) => (t > 0 ? Math.min(100, (n / t) * 100) : 0);
 const pctText = (v) => (v > 0 ? (v < 10 ? v.toFixed(1) : String(Math.round(v))) + '%' : '0%');
 const STYLE = `<style>
+  .tntGameGrid .nav a { visibility: hidden; }   /* the game pages its reserve with its own script: not available here */
 .tntPt table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:6px}
 .tntPt table.tntFlex{table-layout:auto}
 .tntPt table.tntFlex td,.tntPt table.tntFlex th{overflow:visible;text-overflow:clip}
@@ -909,10 +910,13 @@ function battlesView() {
 // "units (-lost)" under each. The positions of the units on the game's grid are NOT stored (only the counts per type), so the units sit in a plain row.
 const unitKey = (n) => String(n || '').toLowerCase().replace(/\bs\d{3}\b/g, '').replace(/[^a-z]/g, '');
 const unitOf = (name) => { const k = unitKey(name); return k ? [...TNT_FLEET_UNITS, ...TNT_ARMY_UNITS].find(u => unitKey(u.name) === k || unitKey(u.key) === k) : null; };
-function battleField(b) {
+const battleRound = {};   // battle key -> round shown
+function battleField(b, key) {
     const sea = b.kind !== 'land', bg = sea ? 'linear-gradient(#5fb4d9,#3f95c6)' : 'linear-gradient(#a9c77a,#7fa457)';
     const rounds = [...new Set((b.outcome || []).map(o => o.round))];
-    return rounds.map(rd => {
+    const cur = rounds.includes(battleRound[key]) ? battleRound[key] : rounds[rounds.length - 1];
+    const tabs = rounds.length > 1 ? `<div style="margin:6px 0 2px">${rounds.map(r => `<a class="tntPtGo" data-bt-round="${r}" style="display:inline-block;margin-right:4px;padding:1px 10px;border:1px solid #b9a56a;border-radius:3px;cursor:pointer;background:${r === cur ? '#F0E3B8' : '#fffdf5'};font-weight:${r === cur ? 'bold' : 'normal'};color:#542C0F">Round ${r}</a>`).join('')}</div>` : '';
+    return tabs + rounds.filter(rd => rd === cur).map(rd => {
         const rows = b.outcome.filter(o => o.round === rd);
         const sideRow = (o) => {
             const tiles = (o.cells || []).map(c => {
@@ -947,7 +951,7 @@ function battleDetail(k) {
       ${b.attacker || b.defender ? `<div style="margin-top:4px">Attacker: ${sd(b.attacker)}<br>Defender: ${sd(b.defender)}</div>` : ''}
       ${b.winners || b.losers ? `<div style="margin-top:4px"><b style="color:#1d7a1d">Winners:</b> ${esc(b.winners)} &nbsp; <b style="color:#b52a2a">Losers:</b> ${esc(b.losers)}</div>` : ''}
       ${(b.result || []).length ? `<div style="margin-top:4px;color:${COLOR.dim}">${b.result.map(esc).join('<br>')}</div>` : ''}
-      ${(b.outcome || []).length ? battleField(b) : ''}
+      ${(b.outcome || []).length ? battleField(b, k) : ''}
       <details style="margin-top:6px"><summary style="cursor:pointer;color:#542C0F">Numbers as tables</summary>${out}</details>
       ${loot}
       ${b.detail ? `<h4>Rounds <span style="font-weight:normal;color:${COLOR.dim}">(attacker units, losses and morale, from the detailed report)</span></h4>${Object.entries(b.detail).map(([r, d]) => `<div>Round ${r}${d.at ? ` (${esc(new Date(d.at).toLocaleTimeString('en-GB'))})` : ''}: ${d.units != null ? `${fmt(d.units)} units (-${fmt(d.lost)})` : ''}${d.morale != null ? `, morale ${d.morale}%` : ''}</div>`).join('')}` : ''}
@@ -1578,6 +1582,8 @@ function onClick(e) {
     if (t.closest('[data-go-battles]')) { nav = { v: 'battles' }; if (!rerender()) openDialog(); return; }
     const goB = t.closest('[data-go-battle]');
     if (goB && !t.closest('[data-go-player]')) { nav = { v: 'battle', key: goB.getAttribute('data-go-battle') }; if (!rerender()) openDialog(); return; }
+    const brd = t.closest('[data-bt-round]');
+    if (brd && nav.v === 'battle') { battleRound[nav.key] = Number(brd.getAttribute('data-bt-round')); rerender(); return; }
     const bf = t.closest('[data-bt-filter]');
     if (bf) { battleFilter = bf.getAttribute('data-bt-filter'); rerender(); return; }
     if (t.closest('[data-go-messages]')) { nav = { v: 'messages' }; if (!rerender()) openDialog(); return; }
