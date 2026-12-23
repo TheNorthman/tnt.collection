@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: a round is stored as one short text (3.4.0-dev.77)
+- Layout (geometry per battle type and town size) is stored once as before; a round now keeps its slots as text, e.g. `- 211,7,0,1 - 215,3,2,0,7 -3` (`-` = empty slot, `-3` = three in a row, unit = code,units,lost,loss bar px[,ammo px[,state]]) and the reserve as `211:251 212:70|`. Roughly half the size of the earlier list form. Earlier forms are converted automatically.
+
 ### Fixed: battle layouts were not shared between rounds (3.4.0-dev.75)
 - The real report (dev.74) showed 2 layouts for the 2 rounds of one battle: empty slots were part of the layout, so every round made a new one. The layout is now pure geometry (locations, spacers, slot count) and each round lists its slots in order (empty = 0). Stored grids are converted automatically and unused layouts are removed.
 

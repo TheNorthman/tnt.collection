@@ -31,7 +31,7 @@ test('anything not understood gives null', () => {
 test('packGrid keeps the layout once and unpackGrid gives the same grid back', () => {
     const g = parseGrid(html), layouts = {};
     const p = packGrid(g, layouts), p2 = packGrid(JSON.parse(JSON.stringify(g)), layouts);
-    assert.equal(p.v, 3); assert.equal(Object.keys(layouts).length, 1); assert.equal(p.t, p2.t);
+    assert.equal(p.v, 4); assert.equal(Object.keys(layouts).length, 1); assert.equal(p.t, p2.t);
     assert.deepEqual(unpackGrid(p, layouts), g);
     assert.ok(JSON.stringify(p).length < JSON.stringify(g).length);
     assert.equal(unpackGrid(p, {}), null);
@@ -42,4 +42,13 @@ test('a later round with other empty slots still uses the same layout', () => {
     assert.equal(packGrid(g, layouts).t, packGrid(g2, layouts).t);
     assert.equal(Object.keys(layouts).length, 1);
     assert.deepEqual(unpackGrid(packGrid(g2, layouts), layouts), g2);
+});
+test('packed text keeps ammo, state and runs of empty slots', () => {
+    const g = parseGrid(html), layouts = {};
+    g.a.loc[1][1] = ['s211', 7, 0, 1, null, 'burning'];
+    g.a.loc[1][2] = ['s215', 3, 2, 0, 7];
+    g.d.loc[0][1] = 0;
+    const p = packGrid(g, layouts);
+    assert.equal(typeof p.u, 'string');
+    assert.deepEqual(unpackGrid(p, layouts), g);
 });

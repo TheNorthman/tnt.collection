@@ -1444,7 +1444,7 @@ export const playerTrackerModule = {
         tnt.debug?.probe?.('battles: storage size (bytes of the saved text)', () => {
             const st = bstore(), len = (v) => JSON.stringify(v === undefined ? null : v).length, bs = Object.values(st.battles);
             const grids = bs.flatMap(b => Object.values(b.detail || {}).map(d => d && d.grid).filter(Boolean));
-            return { battles: bs.length, allBattles: len(st.battles), layouts: len(st.layouts || {}), layoutCount: Object.keys(st.layouts || {}).length, rounds: grids.length, gridsTotal: grids.reduce((a, g) => a + len(g), 0), avgPerRoundGrid: grids.length ? Math.round(grids.reduce((a, g) => a + len(g), 0) / grids.length) : 0, avgPerBattleAll: bs.length ? Math.round(len(st.battles) / bs.length) : 0, oldFormatLeft: grids.filter(g => g.v !== 3).length };
+            return { battles: bs.length, allBattles: len(st.battles), layouts: len(st.layouts || {}), layoutCount: Object.keys(st.layouts || {}).length, rounds: grids.length, gridsTotal: grids.reduce((a, g) => a + len(g), 0), avgPerRoundGrid: grids.length ? Math.round(grids.reduce((a, g) => a + len(g), 0) / grids.length) : 0, avgPerBattleAll: bs.length ? Math.round(len(st.battles) / bs.length) : 0, oldFormatLeft: grids.filter(g => g.v !== 4).length };
         });
         tnt.debug?.probe?.('battles: auto reader', () => ({ stored: Object.keys(bstore().battles).length, withDetail: Object.values(bstore().battles).filter(b => b.detailSeen).length, lastRun: bstore().autoAt ? `${Math.round((Date.now() - bstore().autoAt) / 60000)} min ago` : null, log: bstore().autoLog || [], lastFetch: tnt.ikariam.do?.battles?.last?.() || null }));
         ctx.bus.on('ikariam:spies.seen', (e) => {   // Hideout and spy mission window: where the spies are

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.76
+// @version      3.4.0-dev.77
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2468,23 +2468,59 @@
     return h.toString(36);
   };
   var skeleton = (s) => ({ loc: s.loc.map((l) => l.map((it, i) => i > 0 && (it === 0 || Array.isArray(it)) ? "s" : it)) });
+  var SCODE = (c) => String(c).replace(/^s/, "");
+  var unitStr = (it) => `${SCODE(it[0])},${it[1]},${it[2]},${it[3]}${it[5] ? `,${it[4] === null ? "" : it[4]},${it[5]}` : it[4] === null ? "" : `,${it[4]}`}`;
+  var unitArr = (t) => {
+    const f = t.split(",");
+    return ["s" + f[0], Number(f[1]), Number(f[2]), Number(f[3]), f[4] === void 0 || f[4] === "" ? null : Number(f[4]), ...f[5] ? [f[5]] : []];
+  };
   function packGrid(g, layouts) {
     if (!g || g.v !== 1) return g;
     const lay = { bf: g.bf, k: g.k, uc: g.uc, fc: g.fc, a: skeleton(g.a), d: skeleton(g.d) };
     const id = hash(JSON.stringify(lay));
     if (!layouts[id]) layouts[id] = lay;
-    const u = [];
-    for (const s of [g.a, g.d]) for (const l of s.loc) for (const it of l.slice(1)) if (it === 0 || Array.isArray(it)) u.push(it);
-    return { v: 3, t: id, u, r: [g.a.res, g.d.res] };
+    const out = [];
+    let run = 0;
+    const flush = () => {
+      if (run) out.push(run > 1 ? `-${run}` : "-");
+      run = 0;
+    };
+    for (const s of [g.a, g.d]) for (const l of s.loc) for (const it of l.slice(1)) {
+      if (it === 0) run++;
+      else if (Array.isArray(it)) {
+        flush();
+        out.push(unitStr(it));
+      }
+    }
+    flush();
+    const res = (r) => r.map(([c, n2]) => `${SCODE(c)}:${n2}`).join(" ");
+    return { v: 4, t: id, u: out.join(" "), r: `${res(g.a.res)}|${res(g.d.res)}` };
   }
   function unpackGrid(c, layouts) {
-    if (!c || c.v !== 2 && c.v !== 3) return c;
+    if (!c || c.v === 1 || c.v === void 0) return c;
     const lay = layouts[c.t];
     if (!lay) return null;
-    const mark = c.v === 3 ? "s" : "u";
+    let slots, res;
+    if (c.v === 4) {
+      slots = [];
+      for (const t of c.u.split(" ").filter(Boolean)) {
+        if (t[0] === "-") {
+          const n2 = t.length > 1 ? Number(t.slice(1)) : 1;
+          for (let k = 0; k < n2; k++) slots.push(0);
+        } else slots.push(unitArr(t));
+      }
+      res = c.r.split("|").map((x) => x.split(" ").filter(Boolean).map((y) => {
+        const [a2, b] = y.split(":");
+        return ["s" + a2, Number(b)];
+      }));
+    } else {
+      slots = c.u;
+      res = c.r;
+    }
+    const mark = c.v === 2 ? "u" : "s";
     let i = 0;
-    const side3 = (s, res) => ({ res, loc: s.loc.map((l) => l.map((it, n2) => n2 > 0 && it === mark ? c.u[i++] : it)) });
-    const a = side3(lay.a, c.r[0]), d = side3(lay.d, c.r[1]);
+    const side3 = (sk, r) => ({ res: r, loc: sk.loc.map((l) => l.map((it, n2) => n2 > 0 && it === mark ? slots[i++] : it)) });
+    const a = side3(lay.a, res[0]), d = side3(lay.d, res[1]);
     return { v: 1, bf: lay.bf, k: lay.k, uc: lay.uc, fc: lay.fc, a, d };
   }
 
@@ -5762,7 +5798,7 @@ ${line}
         continue;
       }
       for (const d of Object.values(b.detail || {})) {
-        if (!d.grid || d.grid.v === 3) continue;
+        if (!d.grid || d.grid.v === 4) continue;
         const g = typeof d.grid === "string" ? parseGrid(d.grid) : unpackGrid(d.grid, store2.layouts || {});
         if (g && g.v === 1) d.grid = packGrid(g, store2.layouts || (store2.layouts = {}));
         else delete d.grid;
@@ -8150,7 +8186,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       tnt.debug?.probe?.("battles: storage size (bytes of the saved text)", () => {
         const st = bstore(), len = (v) => JSON.stringify(v === void 0 ? null : v).length, bs = Object.values(st.battles);
         const grids = bs.flatMap((b) => Object.values(b.detail || {}).map((d) => d && d.grid).filter(Boolean));
-        return { battles: bs.length, allBattles: len(st.battles), layouts: len(st.layouts || {}), layoutCount: Object.keys(st.layouts || {}).length, rounds: grids.length, gridsTotal: grids.reduce((a, g) => a + len(g), 0), avgPerRoundGrid: grids.length ? Math.round(grids.reduce((a, g) => a + len(g), 0) / grids.length) : 0, avgPerBattleAll: bs.length ? Math.round(len(st.battles) / bs.length) : 0, oldFormatLeft: grids.filter((g) => g.v !== 3).length };
+        return { battles: bs.length, allBattles: len(st.battles), layouts: len(st.layouts || {}), layoutCount: Object.keys(st.layouts || {}).length, rounds: grids.length, gridsTotal: grids.reduce((a, g) => a + len(g), 0), avgPerRoundGrid: grids.length ? Math.round(grids.reduce((a, g) => a + len(g), 0) / grids.length) : 0, avgPerBattleAll: bs.length ? Math.round(len(st.battles) / bs.length) : 0, oldFormatLeft: grids.filter((g) => g.v !== 4).length };
       });
       tnt.debug?.probe?.("battles: auto reader", () => ({ stored: Object.keys(bstore().battles).length, withDetail: Object.values(bstore().battles).filter((b) => b.detailSeen).length, lastRun: bstore().autoAt ? `${Math.round((Date.now() - bstore().autoAt) / 6e4)} min ago` : null, log: bstore().autoLog || [], lastFetch: tnt.ikariam.do?.battles?.last?.() || null }));
       ctx.bus.on("ikariam:spies.seen", (e) => {

@@ -60,7 +60,7 @@ export function cleanup(store) {
         if (!b.town) { delete store.battles[k]; n++; continue; }
         // older builds kept the grid as HTML or as a full structure: keep the small packed form (layout stored once)
         for (const d of Object.values(b.detail || {})) {
-            if (!d.grid || d.grid.v === 3) continue;
+            if (!d.grid || d.grid.v === 4) continue;
             const g = typeof d.grid === 'string' ? parseGrid(d.grid) : unpackGrid(d.grid, store.layouts || {});
             if (g && g.v === 1) d.grid = packGrid(g, (store.layouts ||= {})); else delete d.grid;
             n++;
