@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.87
+// @version      3.4.0-dev.88
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12425,7 +12425,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         const key2 = $container.data("resource") || $container.data("building-type") || $container.data("mine") || $container.data("cityinfo");
         if (!section || !key2) return;
         const isCell = section === "resource" || section === "mine" || section === "cityinfo";
-        if (isCell) $container.find("img").css("pointer-events", "none");
+        if (isCell) $container.find("img, b, span").css("pointer-events", "none");
         const $bindTargets = isCell ? $container : $container.add($container.find("a, img"));
         tnt.tooltip.bindTemplateTooltip($bindTargets, section, key2, context);
       });

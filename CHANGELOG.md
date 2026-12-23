@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: no tooltip over the bold green mine level (3.4.0-dev.88)
+- Resource, mine and city info cells keep inner pictures from catching the mouse so the whole cell is one hover area. The rule covered only `img`; the green level is a `b`. It now covers `img`, `b` and `span` inside those cells.
+
 ### Fixed: green mine level showed the browser's title instead of the TNT tooltip (3.4.0-dev.87)
 - The bold green level carried its own `title`, which the browser showed over the TNT tooltip. The title is removed; the TNT mine tooltip shows again (it already says "wood enough").
 
