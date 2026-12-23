@@ -250,7 +250,7 @@ Object.assign(tnt.tooltip, {
     },
 
     // Warehouse: one bar per resource scaled to the capacity: blue = stock, orange = what the town makes in x hours (option), brown = on its way,
-    // grey = unused. The safe amount is a dark block under the bar (from 0 to safe). Text: stock / capacity.
+    // grey = unused. The safe amount is a black vertical line on the bar (above it is lootable). Text: stock / capacity.
     warehouseHtml(cityId) {
         const city = tnt.data.storage.city?.[cityId] || {};
         const safe = warehouseSafe(city);
@@ -267,11 +267,11 @@ Object.assign(tnt.tooltip, {
             const w1 = Math.min(100, pc(st));
             const w2 = Math.min(100 - w1, pc(ps * hrs * 3600));
             const w3 = Math.min(100 - w1 - w2, pc(coming));
-            const block = safe !== null ? `<span title="Safe from pillagers: ${fmt(safe)}" style="position:absolute;left:0;bottom:0;height:4px;width:${Math.min(100, pc(safe))}%;background:#3a2f1a;"></span>` : '';
+            const block = safe !== null ? `<span title="Safe from pillagers: ${fmt(safe)}" style="position:absolute;top:0;bottom:0;left:${Math.min(99, pc(safe))}%;width:2px;margin-left:-1px;background:#000;"></span>` : '';
             const bar = `<span style="position:relative;display:block;width:150px;height:16px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:#c9c4b8;overflow:hidden;">${seg('#8fb8e0', w1, `Stock ${fmt(Math.floor(st))}`)}${seg('#f0a030', w2, `Made in ${hrs}h: ${fmt(Math.round(ps * hrs * 3600))}`)}${seg('#b98a4e', w3, `On its way: ${fmt(coming)}`)}${block}<span style="position:absolute;left:4px;top:0;line-height:15px;font-weight:bold;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;">${fmt(Math.floor(st))}</span><span style="position:absolute;right:4px;top:0;line-height:15px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;">${fmt(cap)}</span></span>`;
             return `<tr><td style="padding:1px 6px 1px 0;">${ic(RES_INDEX[k])}</td><td>${bar}</td></tr>`;
         }).join('');
-        return frame('Warehouse', `<table style="border-collapse:collapse;">${rows}</table><div style="font-size:11px;margin-top:2px;color:#6b5d3c;">Dark block = safe${safe !== null ? ` ${fmt(safe)}` : ' (?)'} &middot; blue stock, orange made in ${hrs}h, brown on its way</div>`);
+        return frame('Warehouse', `<table style="border-collapse:collapse;">${rows}</table><div style="font-size:11px;margin-top:2px;color:#6b5d3c;">Black line = safe limit, above it is lootable${safe !== null ? ` ${fmt(safe)}` : ' (?)'} &middot; blue stock, orange made in ${hrs}h, brown on its way</div>`);
     },
 
     // Tavern: wine use, how long the stock lasts, growth and the satisfaction parts the Town Hall gives (all read earlier; "?" = not seen yet).

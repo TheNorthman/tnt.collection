@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Warehouse safe limit is a black vertical line (3.4.0-dev.17)
+- The safe amount is drawn as a black vertical line across the bar (was a dark block along the bottom). What is above the line is lootable.
+
 ### Changed: Warehouse frame is one bar per resource (3.4.0-dev.16)
 - Each resource has a bar scaled to the storage capacity: blue = stock now (estimate when old), orange = what the town makes in x hours (the same x as the cost bars, Options > City > Tooltips), brown = goods on their way, grey = unused. The safe amount (100 + 480 per warehouse level) is a dark block under the bar from 0 to safe. Text: stock left, capacity right. Replaces the dev.15 icon line.
 
