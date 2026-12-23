@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.66
+// @version      3.4.0-dev.67
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7335,7 +7335,7 @@ ${line}
       const group = (side3) => rows.filter((o) => o.side === side3).map(sideRow).join("");
       const dr = b.detail && b.detail[rd];
       if (dr && typeof dr.grid === "string") dr.grid = parseGrid(dr.grid) || void 0;
-      if (dr && dr.grid) return `<h4>Round ${rd}${b.rounds ? ` / ${b.rounds}` : ""}</h4><div id="militaryAdvisorDetailedReportView" class="tntGameGrid" style="zoom:.85">${gridHtml(dr.grid)}</div>`;
+      if (dr && dr.grid) return `<h4>Round ${rd}${b.rounds ? ` / ${b.rounds}` : ""}</h4><div id="militaryAdvisorDetailedReportView" class="tntGameGrid" style="display:inline-block">${gridHtml(dr.grid)}</div>`;
       return `<h4>Round ${rd}${b.rounds ? ` / ${b.rounds}` : ""}</h4><div style="border:1px solid #6a8fa5;border-radius:4px;overflow:hidden;background:${bg}"><div style="padding:1px 8px;font-size:11px;font-weight:bold;color:#fff;background:rgba(0,0,0,.28)">Attacker ${esc3((b.attacker || {}).name || "")}</div>${group("attacker")}<div style="height:2px;background:rgba(255,255,255,.6)"></div>${group("defender")}<div style="padding:1px 8px;font-size:11px;font-weight:bold;color:#fff;background:rgba(0,0,0,.28)">Defender ${esc3((b.defender || {}).name || "")}</div></div>`;
     }).join("");
   }
@@ -7633,7 +7633,18 @@ ${line}
     if (prevKey !== nowKey && clickedSec) viewSec[prevKey] = clickedSec;
     return prevKey;
   }
+  function fitGrids(root) {
+    root.querySelectorAll(".tntGameGrid").forEach((el) => {
+      el.style.zoom = "1";
+      const avail = el.parentElement ? el.parentElement.clientWidth : 0, nat = el.offsetWidth;
+      if (avail > 0 && nat > avail) el.style.zoom = String(Math.max(0.5, Math.floor(avail / nat * 100) / 100));
+    });
+  }
   function restoreEntering(root, prevKey) {
+    try {
+      fitGrids(root);
+    } catch (err) {
+    }
     const nowKey = navSortKey(), sc = scrollerOf(root);
     renderedKey = nowKey;
     const poke = () => {
@@ -8100,6 +8111,16 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         takeHighscore(e.payload);
       });
       document.addEventListener("click", onClick, true);
+      document.addEventListener("toggle", (e) => {
+        try {
+          if (e.target && e.target.closest && e.target.closest("#TNTPlayers")) {
+            tnt.ikariam.do.window.refit();
+            const sc = scrollerOf(e.target);
+            if (sc) sc.dispatchEvent(new Event("scroll"));
+          }
+        } catch (err) {
+        }
+      }, true);
       document.addEventListener("mouseover", (e) => {
         const el = e.target && e.target.closest && e.target.closest("[data-btip]");
         if (!el) return;

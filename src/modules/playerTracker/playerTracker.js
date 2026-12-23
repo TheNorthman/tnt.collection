@@ -926,7 +926,7 @@ function battleField(b) {
         // the game's own grid of this round, when it was stored: drawn by the game's CSS (wrapper ids make its selectors match)
         const dr = b.detail && b.detail[rd];
         if (dr && typeof dr.grid === 'string') dr.grid = parseGrid(dr.grid) || undefined;   // an older build kept the HTML: now the small structure
-        if (dr && dr.grid) return `<h4>Round ${rd}${b.rounds ? ` / ${b.rounds}` : ''}</h4><div id="militaryAdvisorDetailedReportView" class="tntGameGrid" style="zoom:.85">${gridHtml(dr.grid)}</div>`;
+        if (dr && dr.grid) return `<h4>Round ${rd}${b.rounds ? ` / ${b.rounds}` : ''}</h4><div id="militaryAdvisorDetailedReportView" class="tntGameGrid" style="display:inline-block">${gridHtml(dr.grid)}</div>`;
         return `<h4>Round ${rd}${b.rounds ? ` / ${b.rounds}` : ''}</h4><div style="border:1px solid #6a8fa5;border-radius:4px;overflow:hidden;background:${bg}">`
             + `<div style="padding:1px 8px;font-size:11px;font-weight:bold;color:#fff;background:rgba(0,0,0,.28)">Attacker ${esc(((b.attacker || {}).name) || '')}</div>${group('attacker')}`
             + `<div style="height:2px;background:rgba(255,255,255,.6)"></div>`
@@ -1160,7 +1160,16 @@ function rememberLeaving() {
     if (prevKey !== nowKey && clickedSec) viewSec[prevKey] = clickedSec;
     return prevKey;
 }
+// the game's battle grids are about 815 px wide: each is zoomed down to the width of the window (never up)
+function fitGrids(root) {
+    root.querySelectorAll('.tntGameGrid').forEach(el => {
+        el.style.zoom = '1';
+        const avail = el.parentElement ? el.parentElement.clientWidth : 0, nat = el.offsetWidth;
+        if (avail > 0 && nat > avail) el.style.zoom = String(Math.max(0.5, Math.floor(avail / nat * 100) / 100));
+    });
+}
 function restoreEntering(root, prevKey) {
+    try { fitGrids(root); } catch (err) { /* ignore */ }
     const nowKey = navSortKey(), sc = scrollerOf(root);
     renderedKey = nowKey;
     const poke = () => { if (sc) sc.dispatchEvent(new Event('scroll')); };
@@ -1427,6 +1436,8 @@ export const playerTrackerModule = {
         });
         ctx.bus.on('ikariam:highscore.seen', (e) => { if (e.source === 'ikariam') { hsReplySeen = true; if (hsWaiter) { const w = hsWaiter; hsWaiter = null; w(); } } takeHighscore(e.payload); });
         document.addEventListener('click', onClick, true);
+        // opening or closing a folded part (details) changes the height: the game resizes its window and its own scrollbar to the new content
+        document.addEventListener('toggle', (e) => { try { if (e.target && e.target.closest && e.target.closest('#TNTPlayers')) { tnt.ikariam.do.window.refit(); const sc = scrollerOf(e.target); if (sc) sc.dispatchEvent(new Event('scroll')); } } catch (err) { /* ignore */ } }, true);
         document.addEventListener('mouseover', (e) => { const el = e.target && e.target.closest && e.target.closest('[data-btip]'); if (!el) return; try { tnt.tooltip.showFor(el, tnt.tooltip.foreignBuildingTip(JSON.parse(decodeURIComponent(el.getAttribute('data-btip')))), e); } catch (err) { /* no tooltip */ } }, true);
         document.addEventListener('wheel', onMapWheel, { capture: true, passive: false });
         ['mousedown', 'mousemove', 'mouseup'].forEach(n => document.addEventListener(n, onMapMouse, true));

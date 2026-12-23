@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed: battle grid fits the window, and the window follows folded parts (3.4.0-dev.67)
+- The grid is zoomed down to exactly the width of the window (measured, never above 100 %), instead of a fixed 85 %.
+- Opening or closing "Numbers as tables" (any details part in the Intelligence Center) now asks the game to resize its window and scrollbar, so the opened table can be scrolled to.
+
 ### Changed: the battle grid is stored as a small structure, about 1 KB per round instead of 7 KB (3.4.0-dev.66)
 - Each slot is kept as `[unit code, units, lost, loss px, ammo px]`, spacers and empty slots as numbers (`src/shared/battleGrid.js`, tested with a round trip). The game's own markup is rebuilt from it when the battle is shown, so the game's CSS still draws it. Grids stored by dev.64 as HTML are converted when first shown. The grid is shown at 85 % so it fits the window without a sideways scrollbar.
 
