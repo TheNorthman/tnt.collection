@@ -1108,7 +1108,7 @@ const viewScroll = {}, viewSec = {};
 function scrollerOf(el) {
     for (let n = el; n && n !== document.body; n = n.parentElement) {
         const o = getComputedStyle(n).overflowY;
-        if ((o === 'auto' || o === 'scroll') && n.scrollHeight > n.clientHeight) return n;
+        if ((o === 'auto' || o === 'scroll' || (o === 'hidden' && /mainContentScroll/.test(n.className))) && n.scrollHeight > n.clientHeight) return n;   // the game's own dialog body is overflow:hidden with a custom scrollbar
     }
     return null;
 }
@@ -1130,8 +1130,8 @@ function rerender() {
         try { applyTableSorts(root); } catch (err) { lastDrawError = { view: navSortKey(), message: 'sorting: ' + String(err && err.message || err) }; }
         updateSide(); tnt.ikariam.do.window.refit();
         // back to a view: bring the frame the user left from into view (works whatever element scrolls)
-        if (nowKey !== prevKey && viewSec[nowKey]) { const fr = root.querySelector(`[data-sec="${viewSec[nowKey]}"]`); if (fr) { try { fr.scrollIntoView({ block: 'start' }); } catch (err) { /* ignore */ } requestAnimationFrame(() => { try { fr.scrollIntoView({ block: 'start' }); } catch (err) { /* ignore */ } }); return true; } }
-        if (sc) { const y = nowKey === prevKey ? viewScroll[nowKey] : (viewScroll[nowKey] || 0); sc.scrollTop = y; requestAnimationFrame(() => { sc.scrollTop = y; }); }
+        if (nowKey !== prevKey && viewSec[nowKey]) { const fr = root.querySelector(`[data-sec="${viewSec[nowKey]}"]`); if (fr) { const go = () => { try { fr.scrollIntoView({ block: 'start' }); if (sc) sc.dispatchEvent(new Event('scroll')); } catch (err) { /* ignore */ } }; go(); requestAnimationFrame(go); return true; } }
+        if (sc) { const y = nowKey === prevKey ? viewScroll[nowKey] : (viewScroll[nowKey] || 0); sc.scrollTop = y; sc.dispatchEvent(new Event('scroll')); requestAnimationFrame(() => { sc.scrollTop = y; }); }
         return true;
     }
     return false;
@@ -1232,6 +1232,7 @@ export function openDialog() {
     const html = `<div id="mainview"><div id="tntOptionsView"><div class="buildingDescription"><h1>Intelligence Center</h1></div><div class="tntCornerIcon tntSpyCorner"></div>
         <div class="tntPane" style="margin:6px 15px 6px 3px;">${panelHtml()}</div></div></div>${sideHtml()}`;
     if (tnt.ikariam.do.window.show('TNTPlayers', html)) {
+        renderedKey = navSortKey();   // the view now on screen (so leaving it is remembered)
         if (sideWanted() && !document.getElementById('tntMapSide')) { sideBroken = true; const pane = document.querySelector('#TNTPlayers .tntPane'); if (pane) { pane.innerHTML = panelHtml(); applyTableSorts(pane); } }
         try { applyTableSorts(document.querySelector('#TNTPlayers .tntPane')); } catch (e) { /* ignore */ }
         try { hidePremiumBanners(document); } catch (e) { /* ignore */ }

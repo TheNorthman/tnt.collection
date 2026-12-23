@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: Back to the dashboard frame, now remembered from the first click (3.4.0-dev.59)
+- The first view after opening the Intelligence Center was not recorded, so the first Back could not return to the frame you left from. The dialog body (`div.bd.mainContentScroll`, overflow hidden with the game's own scrollbar, seen in a dev report) is now recognised as the scroller and gets a scroll event after a programmatic scroll.
+
 ### Fixed: Back returns to the frame you left from (3.4.0-dev.58)
 - The scroll position alone did not work (the game's dialog does not scroll the usual way). TNT now remembers the dashboard frame you clicked in (for example Latest battles) and scrolls it into view when you come back. The dev report probe "intelligence center: scroller" lists the parents of the pane with their scroll values.
 

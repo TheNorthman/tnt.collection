@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.58
+// @version      3.4.0-dev.59
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7521,7 +7521,7 @@ ${line}
   function scrollerOf(el) {
     for (let n2 = el; n2 && n2 !== document.body; n2 = n2.parentElement) {
       const o = getComputedStyle(n2).overflowY;
-      if ((o === "auto" || o === "scroll") && n2.scrollHeight > n2.clientHeight) return n2;
+      if ((o === "auto" || o === "scroll" || o === "hidden" && /mainContentScroll/.test(n2.className)) && n2.scrollHeight > n2.clientHeight) return n2;
     }
     return null;
   }
@@ -7553,22 +7553,22 @@ ${line}
       if (nowKey !== prevKey && viewSec[nowKey]) {
         const fr = root.querySelector(`[data-sec="${viewSec[nowKey]}"]`);
         if (fr) {
-          try {
-            fr.scrollIntoView({ block: "start" });
-          } catch (err) {
-          }
-          requestAnimationFrame(() => {
+          const go = () => {
             try {
               fr.scrollIntoView({ block: "start" });
+              if (sc) sc.dispatchEvent(new Event("scroll"));
             } catch (err) {
             }
-          });
+          };
+          go();
+          requestAnimationFrame(go);
           return true;
         }
       }
       if (sc) {
         const y = nowKey === prevKey ? viewScroll[nowKey] : viewScroll[nowKey] || 0;
         sc.scrollTop = y;
+        sc.dispatchEvent(new Event("scroll"));
         requestAnimationFrame(() => {
           sc.scrollTop = y;
         });
@@ -7699,6 +7699,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     const html = `<div id="mainview"><div id="tntOptionsView"><div class="buildingDescription"><h1>Intelligence Center</h1></div><div class="tntCornerIcon tntSpyCorner"></div>
         <div class="tntPane" style="margin:6px 15px 6px 3px;">${panelHtml()}</div></div></div>${sideHtml()}`;
     if (tnt.ikariam.do.window.show("TNTPlayers", html)) {
+      renderedKey = navSortKey();
       if (sideWanted() && !document.getElementById("tntMapSide")) {
         sideBroken = true;
         const pane = document.querySelector("#TNTPlayers .tntPane");
