@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.74
+// @version      3.4.0-dev.75
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2467,22 +2467,23 @@
     for (let i = 0; i < str2.length; i++) h = (h * 33 ^ str2.charCodeAt(i)) >>> 0;
     return h.toString(36);
   };
-  var skeleton = (s) => ({ loc: s.loc.map((l) => l.map((it, i) => i > 0 && Array.isArray(it) ? "u" : it)) });
+  var skeleton = (s) => ({ loc: s.loc.map((l) => l.map((it, i) => i > 0 && (it === 0 || Array.isArray(it)) ? "s" : it)) });
   function packGrid(g, layouts) {
     if (!g || g.v !== 1) return g;
     const lay = { bf: g.bf, k: g.k, uc: g.uc, fc: g.fc, a: skeleton(g.a), d: skeleton(g.d) };
     const id = hash(JSON.stringify(lay));
     if (!layouts[id]) layouts[id] = lay;
     const u = [];
-    for (const s of [g.a, g.d]) for (const l of s.loc) for (const it of l.slice(1)) if (Array.isArray(it)) u.push(it);
-    return { v: 2, t: id, u, r: [g.a.res, g.d.res] };
+    for (const s of [g.a, g.d]) for (const l of s.loc) for (const it of l.slice(1)) if (it === 0 || Array.isArray(it)) u.push(it);
+    return { v: 3, t: id, u, r: [g.a.res, g.d.res] };
   }
   function unpackGrid(c, layouts) {
-    if (!c || c.v !== 2) return c;
+    if (!c || c.v !== 2 && c.v !== 3) return c;
     const lay = layouts[c.t];
     if (!lay) return null;
+    const mark = c.v === 3 ? "s" : "u";
     let i = 0;
-    const side3 = (s, res) => ({ res, loc: s.loc.map((l) => l.map((it, n2) => n2 > 0 && it === "u" ? c.u[i++] : it)) });
+    const side3 = (s, res) => ({ res, loc: s.loc.map((l) => l.map((it, n2) => n2 > 0 && it === mark ? c.u[i++] : it)) });
     const a = side3(lay.a, c.r[0]), d = side3(lay.d, c.r[1]);
     return { v: 1, bf: lay.bf, k: lay.k, uc: lay.uc, fc: lay.fc, a, d };
   }
@@ -5761,10 +5762,17 @@ ${line}
         continue;
       }
       for (const d of Object.values(b.detail || {})) {
-        if (!d.grid || d.grid.v === 2) continue;
-        const g = typeof d.grid === "string" ? parseGrid(d.grid) : d.grid;
+        if (!d.grid || d.grid.v === 3) continue;
+        const g = typeof d.grid === "string" ? parseGrid(d.grid) : unpackGrid(d.grid, store2.layouts || {});
         if (g && g.v === 1) d.grid = packGrid(g, store2.layouts || (store2.layouts = {}));
         else delete d.grid;
+        n2++;
+      }
+    }
+    if (store2.layouts) {
+      const used = new Set(Object.values(store2.battles).flatMap((b) => Object.values(b.detail || {}).map((d) => d.grid && d.grid.t)));
+      for (const id of Object.keys(store2.layouts)) if (!used.has(id)) {
+        delete store2.layouts[id];
         n2++;
       }
     }

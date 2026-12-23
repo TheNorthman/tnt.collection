@@ -1,4 +1,4 @@
-import { parseGrid, packGrid } from "./battleGrid.js";
+import { parseGrid, packGrid, unpackGrid } from "./battleGrid.js";
 // battles.js: stored battle records (pure). store = { battles: { key: record }, seen } kept in tnt.data.storage.battles.
 // A record comes from the Combat reports list (date, rounds, town, owner) and/or a report page (attacker, defender, winners, outcome per round).
 const norm = (s) => String(s ?? '').trim().toLowerCase();
@@ -60,12 +60,14 @@ export function cleanup(store) {
         if (!b.town) { delete store.battles[k]; n++; continue; }
         // older builds kept the grid as HTML or as a full structure: keep the small packed form (layout stored once)
         for (const d of Object.values(b.detail || {})) {
-            if (!d.grid || d.grid.v === 2) continue;
-            const g = typeof d.grid === 'string' ? parseGrid(d.grid) : d.grid;
+            if (!d.grid || d.grid.v === 3) continue;
+            const g = typeof d.grid === 'string' ? parseGrid(d.grid) : unpackGrid(d.grid, store.layouts || {});
             if (g && g.v === 1) d.grid = packGrid(g, (store.layouts ||= {})); else delete d.grid;
             n++;
         }
     }
+    // layouts no round points to any more (older packings)
+    if (store.layouts) { const used = new Set(Object.values(store.battles).flatMap(b => Object.values(b.detail || {}).map(d => d.grid && d.grid.t))); for (const id of Object.keys(store.layouts)) if (!used.has(id)) { delete store.layouts[id]; n++; } }
     return n;
 }
 export const lootTotal = (b) => (b.loot || []).reduce((n, l) => n + (l.amount || 0), 0);

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: battle layouts were not shared between rounds (3.4.0-dev.75)
+- The real report (dev.74) showed 2 layouts for the 2 rounds of one battle: empty slots were part of the layout, so every round made a new one. The layout is now pure geometry (locations, spacers, slot count) and each round lists its slots in order (empty = 0). Stored grids are converted automatically and unused layouts are removed.
+
 ### Added: battle storage size in the dev report (3.4.0-dev.74)
 - Probe "battles: storage size" gives the bytes of all battles, of the layouts, of the round grids and the average per round and per battle.
 

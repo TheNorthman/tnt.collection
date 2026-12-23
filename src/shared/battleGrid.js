@@ -57,26 +57,28 @@ export function gridHtml(g) {
     return `<div id="battlefield" class="${esc(g.bf)}">${side('a', 'Attacker', 'att')}${side('d', 'Defender', 'def')}</div>`;
 }
 
-// Layouts stored once. The skeleton of a grid (battlefield class, which locations, spacers, empty slots, where unit slots sit) is the same for every
-// round at the same town size, so it is kept once in store.layouts[id]; a round then keeps only its unit slots in order (type, units, lost, bar heights)
-// and its reserve. A packed round is { v: 2, t: layoutId, u: [[sNNN, units, lost, lossPx, ammoPx|null, state?], ...], r: [[res a], [res d]] }.
+// Layouts stored once. The geometry of a grid (battlefield class, locations, spacer widths, how many slots each location has) is the same for every
+// round at the same town size, so it is kept once in store.layouts[id]. A round keeps one entry per slot in order: 0 for an empty slot or
+// [sNNN, units, lost, lossPx, ammoPx|null, state?] for a unit, plus its reserve.  Packed round: { v: 3, t: layoutId, u: [...], r: [[res a], [res d]] }.
+// (v: 2 was the same with empty slots in the layout, which made every round a new layout; still read, converted by battles.cleanup.)
 const hash = (str) => { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0; return h.toString(36); };
-const skeleton = (s) => ({ loc: s.loc.map(l => l.map((it, i) => (i > 0 && Array.isArray(it) ? 'u' : it))) });
+const skeleton = (s) => ({ loc: s.loc.map(l => l.map((it, i) => (i > 0 && (it === 0 || Array.isArray(it)) ? 's' : it))) });
 export function packGrid(g, layouts) {
     if (!g || g.v !== 1) return g;
     const lay = { bf: g.bf, k: g.k, uc: g.uc, fc: g.fc, a: skeleton(g.a), d: skeleton(g.d) };
     const id = hash(JSON.stringify(lay));
     if (!layouts[id]) layouts[id] = lay;
     const u = [];
-    for (const s of [g.a, g.d]) for (const l of s.loc) for (const it of l.slice(1)) if (Array.isArray(it)) u.push(it);
-    return { v: 2, t: id, u, r: [g.a.res, g.d.res] };
+    for (const s of [g.a, g.d]) for (const l of s.loc) for (const it of l.slice(1)) if (it === 0 || Array.isArray(it)) u.push(it);
+    return { v: 3, t: id, u, r: [g.a.res, g.d.res] };
 }
 export function unpackGrid(c, layouts) {
-    if (!c || c.v !== 2) return c;
+    if (!c || (c.v !== 2 && c.v !== 3)) return c;
     const lay = layouts[c.t];
     if (!lay) return null;
+    const mark = c.v === 3 ? 's' : 'u';
     let i = 0;
-    const side = (s, res) => ({ res, loc: s.loc.map(l => l.map((it, n) => (n > 0 && it === 'u' ? c.u[i++] : it))) });
+    const side = (s, res) => ({ res, loc: s.loc.map(l => l.map((it, n) => (n > 0 && it === mark ? c.u[i++] : it))) });
     const a = side(lay.a, c.r[0]), d = side(lay.d, c.r[1]);
     return { v: 1, bf: lay.bf, k: lay.k, uc: lay.uc, fc: lay.fc, a, d };
 }
