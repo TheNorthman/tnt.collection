@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: icons in the mine table headers (3.4.0-dev.46)
+- Workers column head is the citizen icon, Donated column head has the mine's resource icon (hover still says the word).
+
 ### Added: sortable table columns in the Intelligence Center (3.4.0-dev.45)
 - Click a column header to sort the table, click again to reverse (arrow shows the direction). Works on every plain table there, including the three tables of the island view. Numbers sort as numbers, text as text, unknown values go last. Tables with merged cells are left alone.
 

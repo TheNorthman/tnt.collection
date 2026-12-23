@@ -5,6 +5,7 @@ import { donorRating, islandSummary, mineRating, ratingLabel, nextState } from '
 import { growthMultiUrl, citiesMultiUrl, parseGrowthMulti, parseCitiesMulti, MULTI_MAX, lookupHost, parseSiteLists, DEFAULT_LISTS, LISTS_URL, infoUrl, donateUrl, worldUrl, parseWorld, parseInfo, parseGrowth, trend } from '../../shared/ikaMap.js';
 import { mergeList, mergeReport, mergeDetail, cleanup as cleanBattles, outcomeOf, opponent, lootTotal, lootSplit, sorted as sortedBattles, withPlayer, tally } from '../../shared/battles.js';
 import { removeSaved, formatMessages } from '../../shared/savedMessages.js';
+import { icon } from '../../shared/icons.js';
 import { hidePremiumBanners } from '../../shared/premiumBanner.js';
 import { mergeSpies } from '../../ikariam/spyView.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
@@ -541,7 +542,7 @@ function islandDashboard(recs, id) {
         const row = (name, amount, workers, rating, color, link, st) => `<tr><td>${link}${st || ''}</td><td class="r">${fmt(workers)}</td><td class="r">${fmt(amount)}</td><td>${bar({ pct: pct(amount, maxAmt), label: total ? pctText(pct(amount, total)) : '', kind: color })}</td><td>${rating}</td></tr>`;
         return `<h4>${mineLink(d)} ${esc(mineName(d))} level ${fmt(d.level)} <span style="font-weight:normal;color:${COLOR.dim}">${total == null ? '' : `all donated ${fmt(total)}, ${fmt(d.totalWorkers)} workers`} &middot; seen ${ago(d.seen)} ago</span></h4>
         <table><colgroup><col style="width:28%"><col style="width:10%"><col style="width:14%"><col style="width:24%"><col style="width:24%"></colgroup>
-        <tr><th>Player</th><th class="r">Workers</th><th class="r">Donated</th><th>Share of donations</th><th>Donor rating (fair share asks ${'workers share'})</th></tr>
+        <tr><th>Player</th><th class="r" title="Workers">${icon('citizen', 'Workers')}</th><th class="r" title="Donated">${goodIcon(d) || ''} Donated</th><th>Share of donations</th><th>Donor rating (fair share asks ${'workers share'})</th></tr>
         ${total == null || m.donors.some(x => recs.find(r => r.name === x.name)?.self) ? '' : row('me', d.own || 0, null, '', 'ok', '<b style="color:' + COLOR.up + '">Me</b>')}
         ${m.donors.map(x => { const rt = x.ratio == null ? { ratio: null } : { ratio: x.ratio, ...ratingLabel(x.ratio, x.amount), actual: x.amount, expected: x.expected }; const rec = recs.find(r => r.name === x.name);
           return row(x.name, x.amount, x.workers, gauge(rt.ratio == null ? rt : rt, true), 'info', `<a class="tntPtGo" data-go-player="${esc(x.name)}">${esc(x.name)}</a>`, rec ? ' ' + stateChip(rec) : ''); }).join('')}</table>`;

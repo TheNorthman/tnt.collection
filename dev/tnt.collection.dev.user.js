@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.45
+// @version      3.4.0-dev.46
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5681,6 +5681,54 @@ ${line}
     return out;
   }
 
+  // src/shared/icons.js
+  var BASE = "/cdn/all/both/";
+  var TNT_ICONS = {
+    gold: { src: `${BASE}resources/icon_gold.png`, text: "gold" },
+    upkeep: { src: `${BASE}resources/icon_upkeep.png`, text: "upkeep" },
+    ambrosia: { src: `${BASE}resources/icon_ambrosia_small.png`, text: "ambrosia" },
+    population: { src: `${BASE}resources/icon_population.png`, text: "pop" },
+    citizen: { src: `${BASE}resources/icon_citizen.png`, text: "free" },
+    scientist: { src: `${BASE}characters/scientist.png`, text: "scientists", h: 18 },
+    // portrait like the priest (resources/icon_scientist.png exists but shows nothing useful)
+    garrisonLand: { src: `${BASE}advisors/military/bang_soldier.png`, text: "land garrison", h: 18 },
+    // from the game's CSS .garrisonLimit
+    garrisonSea: { src: `${BASE}advisors/military/bang_ship.png`, text: "sea garrison", h: 18 },
+    // .garrisonLimitSea
+    priest: { src: `${BASE}characters/templer.png`, text: "priests", h: 18 },
+    // portrait from the game's temple CSS (.priests)
+    warehouse: { src: `${BASE}buildings/y100/warehouse.png`, text: "warehouse", h: 16 },
+    // building picture, small
+    safe: { src: "//gf2.geo.gfsrv.net/cdnd8/4ff1b6cc9c251b3b07385d7dba64bc.png", text: "safe", h: 16 },
+    // "theft security" picture from the game (Ronny, 2026-12-20); a CDN path, not under /cdn/all/both/
+    research: { src: `${BASE}resources/icon_research.png`, text: "research" },
+    actionPoints: { src: `${BASE}resources/icon_actionpoints.png`, text: "action points" },
+    time: { src: `${BASE}resources/icon_time.png`, text: "time" },
+    ship: { src: "https://gf3.geo.gfsrv.net/cdne6/dae19f5400587672a3198c7094c05f.png", text: "transporters", h: 18 },
+    // the game's own transporter picture (Ronny, 2026-12-22)
+    freighter: { src: "https://gf3.geo.gfsrv.net/cdn81/01887ed2afbd67b07de9561b5e202d.png", text: "freighters", h: 18 },
+    // no picture of the game known for satisfaction yet: a plain smiley character
+    tavern: { src: `${BASE}buildings/y100/tavern.png`, text: "tavern", h: 16 },
+    // building picture, checked 2026-12-23
+    happy: { src: `${BASE}smilies/happy.png`, text: "satisfaction", h: 16 }
+    // the game's own smiley (same pictures as the Happiness column)
+  };
+  var attr = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  function icon(name, title) {
+    const d = TNT_ICONS[name];
+    if (!d) return "";
+    const t = attr(title || d.text);
+    if (d.char) return `<span title="${t}" style="font-size:13px;line-height:1;vertical-align:middle;">${d.char}</span>`;
+    return `<img src="${d.src}" alt="${attr(d.text)}" title="${t}" style="height:${d.h || 14}px;width:auto;max-width:100%;object-fit:contain;vertical-align:middle;" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
+  }
+  var GOOD_FILE = { 1: "wine", 2: "marble", 3: "crystal", 4: "sulfur" };
+  function cityLabel(city, fallback = "?", plain = false) {
+    const name = String(city && city.name || fallback);
+    const good = GOOD_FILE[city && (city.producedTradegood ?? city.tradegood)];
+    if (!good || plain) return name;
+    return `<img src="${BASE}resources/icon_${good}.png" alt="" style="height:14px;width:auto;vertical-align:middle;margin-right:4px;" onerror="this.remove()">${name}`;
+  }
+
   // src/shared/buildingInfo.js
   var RED = (r) => `Cuts the ${r} part of every building cost by 1% per level (max 50%).`;
   var TNT_BUILDING_INFO = Object.freeze({
@@ -6626,7 +6674,7 @@ ${line}
       const row = (name, amount, workers, rating, color2, link, st) => `<tr><td>${link}${st || ""}</td><td class="r">${fmt2(workers)}</td><td class="r">${fmt2(amount)}</td><td>${bar({ pct: pct2(amount, maxAmt), label: total ? pctText(pct2(amount, total)) : "", kind: color2 })}</td><td>${rating}</td></tr>`;
       return `<h4>${mineLink(d)} ${esc2(mineName(d))} level ${fmt2(d.level)} <span style="font-weight:normal;color:${COLOR.dim}">${total == null ? "" : `all donated ${fmt2(total)}, ${fmt2(d.totalWorkers)} workers`} &middot; seen ${ago(d.seen)} ago</span></h4>
         <table><colgroup><col style="width:28%"><col style="width:10%"><col style="width:14%"><col style="width:24%"><col style="width:24%"></colgroup>
-        <tr><th>Player</th><th class="r">Workers</th><th class="r">Donated</th><th>Share of donations</th><th>Donor rating (fair share asks ${"workers share"})</th></tr>
+        <tr><th>Player</th><th class="r" title="Workers">${icon("citizen", "Workers")}</th><th class="r" title="Donated">${goodIcon(d) || ""} Donated</th><th>Share of donations</th><th>Donor rating (fair share asks ${"workers share"})</th></tr>
         ${total == null || m.donors.some((x) => recs.find((r) => r.name === x.name)?.self) ? "" : row("me", d.own || 0, null, "", "ok", '<b style="color:' + COLOR.up + '">Me</b>')}
         ${m.donors.map((x) => {
         const rt = x.ratio == null ? { ratio: null } : { ratio: x.ratio, ...ratingLabel(x.ratio, x.amount), actual: x.amount, expected: x.expected };
@@ -9057,54 +9105,6 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       for (const [res, v] of Object.entries(s.cost || {})) t.cost[res] = (t.cost[res] || 0) + n2 * v;
     }
     return t;
-  }
-
-  // src/shared/icons.js
-  var BASE = "/cdn/all/both/";
-  var TNT_ICONS = {
-    gold: { src: `${BASE}resources/icon_gold.png`, text: "gold" },
-    upkeep: { src: `${BASE}resources/icon_upkeep.png`, text: "upkeep" },
-    ambrosia: { src: `${BASE}resources/icon_ambrosia_small.png`, text: "ambrosia" },
-    population: { src: `${BASE}resources/icon_population.png`, text: "pop" },
-    citizen: { src: `${BASE}resources/icon_citizen.png`, text: "free" },
-    scientist: { src: `${BASE}characters/scientist.png`, text: "scientists", h: 18 },
-    // portrait like the priest (resources/icon_scientist.png exists but shows nothing useful)
-    garrisonLand: { src: `${BASE}advisors/military/bang_soldier.png`, text: "land garrison", h: 18 },
-    // from the game's CSS .garrisonLimit
-    garrisonSea: { src: `${BASE}advisors/military/bang_ship.png`, text: "sea garrison", h: 18 },
-    // .garrisonLimitSea
-    priest: { src: `${BASE}characters/templer.png`, text: "priests", h: 18 },
-    // portrait from the game's temple CSS (.priests)
-    warehouse: { src: `${BASE}buildings/y100/warehouse.png`, text: "warehouse", h: 16 },
-    // building picture, small
-    safe: { src: "//gf2.geo.gfsrv.net/cdnd8/4ff1b6cc9c251b3b07385d7dba64bc.png", text: "safe", h: 16 },
-    // "theft security" picture from the game (Ronny, 2026-12-20); a CDN path, not under /cdn/all/both/
-    research: { src: `${BASE}resources/icon_research.png`, text: "research" },
-    actionPoints: { src: `${BASE}resources/icon_actionpoints.png`, text: "action points" },
-    time: { src: `${BASE}resources/icon_time.png`, text: "time" },
-    ship: { src: "https://gf3.geo.gfsrv.net/cdne6/dae19f5400587672a3198c7094c05f.png", text: "transporters", h: 18 },
-    // the game's own transporter picture (Ronny, 2026-12-22)
-    freighter: { src: "https://gf3.geo.gfsrv.net/cdn81/01887ed2afbd67b07de9561b5e202d.png", text: "freighters", h: 18 },
-    // no picture of the game known for satisfaction yet: a plain smiley character
-    tavern: { src: `${BASE}buildings/y100/tavern.png`, text: "tavern", h: 16 },
-    // building picture, checked 2026-12-23
-    happy: { src: `${BASE}smilies/happy.png`, text: "satisfaction", h: 16 }
-    // the game's own smiley (same pictures as the Happiness column)
-  };
-  var attr = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-  function icon(name, title) {
-    const d = TNT_ICONS[name];
-    if (!d) return "";
-    const t = attr(title || d.text);
-    if (d.char) return `<span title="${t}" style="font-size:13px;line-height:1;vertical-align:middle;">${d.char}</span>`;
-    return `<img src="${d.src}" alt="${attr(d.text)}" title="${t}" style="height:${d.h || 14}px;width:auto;max-width:100%;object-fit:contain;vertical-align:middle;" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
-  }
-  var GOOD_FILE = { 1: "wine", 2: "marble", 3: "crystal", 4: "sulfur" };
-  function cityLabel(city, fallback = "?", plain = false) {
-    const name = String(city && city.name || fallback);
-    const good = GOOD_FILE[city && (city.producedTradegood ?? city.tradegood)];
-    if (!good || plain) return name;
-    return `<img src="${BASE}resources/icon_${good}.png" alt="" style="height:14px;width:auto;vertical-align:middle;margin-right:4px;" onerror="this.remove()">${name}`;
   }
 
   // src/modules/resourceOverview/columnOrder.js
