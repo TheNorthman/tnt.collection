@@ -131,7 +131,7 @@ function incomingBlock(cityId, key = null) {
     const routes = tnt.data.storage.fleetRoutes?.routes;
     // race track (like the wine runway): loading = the whole track red; travelling = an orange -> green track, filled up to the way
     // done (the rest pale) with a black marker where the transport is now
-    const TRACK_W = 110, GRAD = 'linear-gradient(90deg,#f2a23c,#7cc47c)';
+    const TRACK_W = 96, GRAD = 'linear-gradient(90deg,#f2a23c,#7cc47c)';
     // One bar for the whole transport time (loading + journey): red = loading, green = the journey, black line = where the transport is now.
     // The loading time is learned from the first sight of a loading transport (the most "after loading" seconds seen; a transport first seen
     // half way through loading starts the bar from there), the journey time from the route (storage.fleetRoutes, learned once).
@@ -157,9 +157,10 @@ function incomingBlock(cityId, key = null) {
     const rows = fleets.map(f => ({ sw: null, cells: [cargoOf(f), mute(`${f.returning ? '← ' : ''}${f.other?.name || '?'}`), eta(f, now)] }));
     const goodsFleets = fleets.filter(f => !f.troops), troopFleets = fleets.filter(f => f.troops);
     const total = cargoTotals(goodsFleets);
-    if (fleets.length > 1) rows.push({ sw: '#b98a50', total: true, cells: [[goodsFleets.length ? goods(total) : '', troopFleets.length ? `${HELM}${bold(fmt(troopFleets.reduce((a, f) => a + (f.units?.count || 0), 0)))}` : ''].filter(Boolean).join(' '), bold('Total'), mute(`${fleets.length} shipments`)] });
+    // the total is its own line under the table (as a table row its long goods cell made the whole tooltip wide)
+    const totalLine = fleets.length > 1 ? `<div style="display:flex;justify-content:space-between;gap:10px;border-top:1px solid ${TIP_COLORS.line};margin-top:2px;padding-top:1px;white-space:nowrap;">${[goodsFleets.length ? goods(total) : '', troopFleets.length ? `${HELM}${bold(fmt(troopFleets.reduce((a, f) => a + (f.units?.count || 0), 0)))}` : ''].filter(Boolean).join(' ')}<span>${bold('Total')} ${mute(`${fleets.length} shipments`)}</span></div>` : '';
     const table = tnt.tooltip.legendTable(['', 'From', 'In'], rows, ['left', 'left', 'right']);
-    return { html: optOn('tooltipShowTransports') ? frame('Transport', table) : '', total, fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1000) };
+    return { html: optOn('tooltipShowTransports') ? frame('Transport', table + totalLine) : '', total, fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1000) };
 }
 
 Object.assign(tnt.tooltip, {

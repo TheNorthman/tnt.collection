@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: narrower Transport frame (3.4.0-dev.54)
+- The Transport total is a line under the table instead of a table row (its long goods cell made the whole tooltip wide), and the transport bar is 96 px instead of 110.
+
 ### Changed: one shared Town frame for the town name and Town Hall tooltips (3.4.0-dev.53)
 - Both tooltips now call one builder (`tnt.tooltip.townFrameBody`), so they always show the same Town frame: population, free citizens, net gold, scientists and their cost, priests, action points, garrison limit, then housing and wine bars and the mood / growth line. The town name tooltip adds the building-under-way bar on top. The worker split bar of the Town Hall tooltip is gone (the rows show the same figures).
 
