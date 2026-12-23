@@ -5,7 +5,7 @@ import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_TOOLTIP_TEMPLATES } from './templates.js';
 import { placeTip } from '../../shared/tipPosition.js';
 import { icon, cityLabel } from '../../shared/icons.js';
-import { incomingTo, cargoTotals, readyIn } from '../../shared/incoming.js';
+import { incomingTo, cargoTotals, readyIn, routeKey } from '../../shared/incoming.js';
 import { moodFace, faceImg } from '../../shared/mood.js';
 import { wineOutlook } from '../../shared/cityFacts.js';
 import { tip, chip, bar, segBar, iconBar, frame, housingBar, fmt, storageKind, TIP_COLORS } from '../../shared/tipFormat.js';
@@ -431,8 +431,17 @@ tnt.tooltip = {
                     const op = Math.min(100 - gp - bp, Math.round(made / need * 100));
                     haveCell = bar(gp, bp, fmt(have), `-${fmt(miss)}`, `Green: have ${fmt(have)}. Brown: ${fmt(coming)} on its way. Orange: ${fmt(made)} produced in ${hrs}h. Red: the rest, still missing`, op);
                     // time until it is all there: the town's own production and the transports on their way together
-                    const rdy = readyIn(miss, ps, incomingTo(tnt.data.storage.movements, cityId, Date.now(), i.resource), i.resource);
-                    if (rdy) { maxWait = Math.max(maxWait, rdy.sec); waitCell = (rdy.byTransport ? icon('ship', 'by transport') + ' ' : '') + formatDuration(rdy.sec); }
+                    // a transport still loading arrives (time seen) = end of loading, then the journey of its route; the journey is unknown until the route was learned once
+                    const routes = tnt.data.storage.fleetRoutes?.routes;
+                    let guess = false;
+                    const onWay = incomingTo(tnt.data.storage.movements, cityId, Date.now(), i.resource).map(f => {
+                        if (!f.loading) return f;
+                        const jr = routes && routes[routeKey(f)];
+                        if (!jr) { guess = true; return f; }
+                        return { ...f, arriveAt: f.arriveAt + jr * 1000 };
+                    });
+                    const rdy = readyIn(miss, ps, onWay, i.resource);
+                    if (rdy) { maxWait = Math.max(maxWait, rdy.sec); waitCell = (rdy.byTransport ? icon('ship', 'by transport') + ' ' : '') + (guess && rdy.byTransport ? '&ge; ' : '') + formatDuration(rdy.sec); }
                     else needsMove = true;
                     missingKnown.push(i.resource);
                 }

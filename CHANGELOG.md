@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: Wait in "Next level" counts the loading time (3.4.0-dev.80)
+- A transport that is still loading arrives at the end of loading plus the journey of its route, the same total the Transport frame shows. Before, only the end of loading was used (15 min instead of 31 min). If the journey time of that route is not learned yet the wait shows "≥".
+
 ### Changed: Wait in "Next level" counts transports (3.4.0-dev.79)
 - The Wait column of the Next level frame is the time until all of that resource is in the town, from the town's own production and the transports on their way together (the arrival of the fleet that completes it; a ship icon marks a wait decided by a transport). "Affordable in" uses the longest wait; "Needs goods from other towns" only shows when nothing on the way and no production covers it.
 

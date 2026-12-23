@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.79
+// @version      3.4.0-dev.80
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12190,10 +12190,21 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           const made = ps > 0 ? Math.min(ps * hrs * 3600, miss - Math.min(coming, miss)) : 0;
           const op = Math.min(100 - gp - bp, Math.round(made / need2 * 100));
           haveCell = bar3(gp, bp, fmt(have), `-${fmt(miss)}`, `Green: have ${fmt(have)}. Brown: ${fmt(coming)} on its way. Orange: ${fmt(made)} produced in ${hrs}h. Red: the rest, still missing`, op);
-          const rdy = readyIn(miss, ps, incomingTo(tnt.data.storage.movements, cityId, Date.now(), i.resource), i.resource);
+          const routes = tnt.data.storage.fleetRoutes?.routes;
+          let guess = false;
+          const onWay = incomingTo(tnt.data.storage.movements, cityId, Date.now(), i.resource).map((f) => {
+            if (!f.loading) return f;
+            const jr = routes && routes[routeKey(f)];
+            if (!jr) {
+              guess = true;
+              return f;
+            }
+            return { ...f, arriveAt: f.arriveAt + jr * 1e3 };
+          });
+          const rdy = readyIn(miss, ps, onWay, i.resource);
           if (rdy) {
             maxWait = Math.max(maxWait, rdy.sec);
-            waitCell = (rdy.byTransport ? icon("ship", "by transport") + " " : "") + formatDuration(rdy.sec);
+            waitCell = (rdy.byTransport ? icon("ship", "by transport") + " " : "") + (guess && rdy.byTransport ? "&ge; " : "") + formatDuration(rdy.sec);
           } else needsMove = true;
           missingKnown.push(i.resource);
         }
