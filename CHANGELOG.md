@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Transport bar is red loading + green journey with a black "you are here" line (3.4.0-dev.36)
+- Replaces the dev.35 design (Ronny: "red = loading, green the journey, black vertical to indicate where we are"). The whole bar is the whole transport time. Loading time = the largest "after loading" time seen for that transport (stored in `storage.fleetLoad` by event id; a transport first seen half way through loading starts from there), journey time = the learned route time. Without a learned route a loading transport is red only; a travelling transport with an unknown loading time starts green.
+
 ### Changed: Loading transports show the whole transport time (3.4.0-dev.35)
 - A transport that is still loading is one bar for the full time: red = loading still to go, pale track = the journey at sea, a black vertical line where loading ends (hover gives both times). The journey time comes from the route once it was learned; before that the whole bar is red with the line at its end. A travelling transport keeps its progress bar with the marker.
 

@@ -132,23 +132,26 @@ function incomingBlock(cityId, key = null) {
     // race track (like the wine runway): loading = the whole track red; travelling = an orange -> green track, filled up to the way
     // done (the rest pale) with a black marker where the transport is now
     const TRACK_W = 110, GRAD = 'linear-gradient(90deg,#f2a23c,#7cc47c)';
+    // One bar for the whole transport time: red = loading, green = the journey, black line = where the transport is now.
+    // The loading time is learned from the first sight of a loading transport (the most "after loading" seconds seen; a transport first seen
+    // half way through loading starts the bar from there), the journey time from the route (storage.fleetRoutes, learned once).
+    const loadSeen = (tnt.data.storage.fleetLoad ||= {});
     const eta = (f, t) => {
         const text = bold(`${f.loading ? 'after loading ' : ''}~${formatDuration((f.arriveAt - t) / 1000)}`, TIP_COLORS.blue);
-        const p = journeyProgress(f, routes, t);
-        if (!f.loading && p === null) return text;
+        const jr = routes && routes[routeKey(f)];
+        const loadSec = f.loading ? Math.max(0, (f.arriveAt - t) / 1000) : 0;
+        if (f.eventId && f.loading) loadSeen[f.eventId] = Math.max(loadSeen[f.eventId] || 0, Math.round(loadSec));
+        const lt = (f.eventId && loadSeen[f.eventId]) || 0;
+        if (!f.loading && !jr) return text;
         const box = (inner, title) => `<span title="${title}" style="position:relative;display:inline-block;width:${TRACK_W}px;text-align:right;">${inner}<span style="position:relative;padding-right:3px;">${text}</span></span>`;
-        if (f.loading) {
-            // one bar for the whole transport time: red = the loading still to go, pale track = the journey, black line = where loading ends.
-            // The journey time of the route is known after it was learned once (storage.fleetRoutes); until then the whole bar is loading.
-            const loadSec = Math.max(0, (f.arriveAt - t) / 1000), jr = routes && routes[routeKey(f)];
-            const total = jr ? loadSec + jr : null;
-            const linePos = total ? Math.min(100, loadSec / total * 100) : 100;
-            return box(`<span style="position:absolute;left:0;width:${linePos}%;top:1px;bottom:1px;background:#ea6b62;border-radius:2px;"></span>`
-                + (total ? `<span style="position:absolute;left:${linePos}%;right:0;top:1px;bottom:1px;background:${GRAD};background-size:${TRACK_W}px 100%;opacity:.3;border-radius:2px;"></span>` : '')
-                + `<span style="position:absolute;left:${linePos}%;top:0;bottom:0;width:2px;margin-left:${linePos >= 100 ? -2 : -1}px;background:#000;"></span>`, total ? `loading ${formatDuration(loadSec)}, then ${formatDuration(jr)} at sea` : 'loading (journey time of this route not learned yet)');
-        }
-        const pct = Math.round(p * 100);
-        return box(`<span style="position:absolute;left:0;right:0;top:1px;bottom:1px;background:${GRAD};background-size:${TRACK_W}px 100%;opacity:.3;border-radius:2px;"></span><span style="position:absolute;left:0;width:${pct}%;top:1px;bottom:1px;background:${GRAD};background-size:${TRACK_W}px 100%;border-radius:2px;"></span><span style="position:absolute;left:${pct}%;top:0;bottom:0;width:2px;margin-left:-1px;background:#000;opacity:.7;"></span>`, `${pct}% of the way`);
+        const seg = (c, l, w) => (w > 0 ? `<span style="position:absolute;left:${l}%;width:${w}%;top:1px;bottom:1px;background:${c};"></span>` : '');
+        const total = lt + (jr || 0);
+        if (!(total > 0)) return text;
+        const here = f.loading ? lt - loadSec : lt + (journeyProgress(f, routes, t) ?? 0) * jr;
+        const redW = lt / total * 100, pos = Math.max(0, Math.min(100, here / total * 100));
+        const marker = `<span style="position:absolute;left:${pos}%;top:0;bottom:0;width:2px;margin-left:${pos >= 100 ? -2 : pos <= 0 ? 0 : -1}px;background:#000;"></span>`;
+        const title = `${lt ? `loading ${formatDuration(lt)}` : 'loading time not seen'}${jr ? `, then ${formatDuration(jr)} at sea` : ', journey time of this route not learned yet'}`;
+        return box(seg('#ea6b62', 0, redW) + seg('#7cc47c', redW, 100 - redW) + marker, title);
     };
     const rows = fleets.map(f => ({ sw: null, cells: [cargoOf(f), mute(`${f.returning ? '← ' : ''}${f.other?.name || '?'}`), eta(f, now)] }));
     const goodsFleets = fleets.filter(f => !f.troops), troopFleets = fleets.filter(f => f.troops);

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.35
+// @version      3.4.0-dev.36
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12200,6 +12200,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     return { isl, wood: one("wood", isl?.woodLevel), lux: one("tradegood", isl?.tradegoodLevel) };
   }
   function incomingBlock(cityId, key2 = null) {
+    var _a;
     const mv = tnt.data.storage.movements, now = Date.now();
     const own = incomingTo(mv, cityId, now, key2, tnt.data.storage.city?.[cityId]?.cityName || tnt.data.storage.city?.[cityId]?.name || null);
     const have = new Set(own.map((f) => f.eventId).filter(Boolean));
@@ -12214,19 +12215,23 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const goods = (cargo) => (key2 ? [key2] : RESOURCE_KEYS).filter((k) => cargo[k] > 0).map((k) => `${resIcon(k)}${bold(fmt(cargo[k]))}`).join(" ");
     const routes = tnt.data.storage.fleetRoutes?.routes;
     const TRACK_W = 110, GRAD = "linear-gradient(90deg,#f2a23c,#7cc47c)";
+    const loadSeen = (_a = tnt.data.storage).fleetLoad || (_a.fleetLoad = {});
     const eta = (f, t) => {
       const text2 = bold(`${f.loading ? "after loading " : ""}~${formatDuration((f.arriveAt - t) / 1e3)}`, TIP_COLORS.blue);
-      const p = journeyProgress(f, routes, t);
-      if (!f.loading && p === null) return text2;
-      const box2 = (inner, title) => `<span title="${title}" style="position:relative;display:inline-block;width:${TRACK_W}px;text-align:right;">${inner}<span style="position:relative;padding-right:3px;">${text2}</span></span>`;
-      if (f.loading) {
-        const loadSec = Math.max(0, (f.arriveAt - t) / 1e3), jr = routes && routes[routeKey(f)];
-        const total2 = jr ? loadSec + jr : null;
-        const linePos = total2 ? Math.min(100, loadSec / total2 * 100) : 100;
-        return box2(`<span style="position:absolute;left:0;width:${linePos}%;top:1px;bottom:1px;background:#ea6b62;border-radius:2px;"></span>` + (total2 ? `<span style="position:absolute;left:${linePos}%;right:0;top:1px;bottom:1px;background:${GRAD};background-size:${TRACK_W}px 100%;opacity:.3;border-radius:2px;"></span>` : "") + `<span style="position:absolute;left:${linePos}%;top:0;bottom:0;width:2px;margin-left:${linePos >= 100 ? -2 : -1}px;background:#000;"></span>`, total2 ? `loading ${formatDuration(loadSec)}, then ${formatDuration(jr)} at sea` : "loading (journey time of this route not learned yet)");
-      }
-      const pct3 = Math.round(p * 100);
-      return box2(`<span style="position:absolute;left:0;right:0;top:1px;bottom:1px;background:${GRAD};background-size:${TRACK_W}px 100%;opacity:.3;border-radius:2px;"></span><span style="position:absolute;left:0;width:${pct3}%;top:1px;bottom:1px;background:${GRAD};background-size:${TRACK_W}px 100%;border-radius:2px;"></span><span style="position:absolute;left:${pct3}%;top:0;bottom:0;width:2px;margin-left:-1px;background:#000;opacity:.7;"></span>`, `${pct3}% of the way`);
+      const jr = routes && routes[routeKey(f)];
+      const loadSec = f.loading ? Math.max(0, (f.arriveAt - t) / 1e3) : 0;
+      if (f.eventId && f.loading) loadSeen[f.eventId] = Math.max(loadSeen[f.eventId] || 0, Math.round(loadSec));
+      const lt = f.eventId && loadSeen[f.eventId] || 0;
+      if (!f.loading && !jr) return text2;
+      const box2 = (inner, title2) => `<span title="${title2}" style="position:relative;display:inline-block;width:${TRACK_W}px;text-align:right;">${inner}<span style="position:relative;padding-right:3px;">${text2}</span></span>`;
+      const seg = (c, l, w) => w > 0 ? `<span style="position:absolute;left:${l}%;width:${w}%;top:1px;bottom:1px;background:${c};"></span>` : "";
+      const total2 = lt + (jr || 0);
+      if (!(total2 > 0)) return text2;
+      const here = f.loading ? lt - loadSec : lt + (journeyProgress(f, routes, t) ?? 0) * jr;
+      const redW = lt / total2 * 100, pos = Math.max(0, Math.min(100, here / total2 * 100));
+      const marker = `<span style="position:absolute;left:${pos}%;top:0;bottom:0;width:2px;margin-left:${pos >= 100 ? -2 : pos <= 0 ? 0 : -1}px;background:#000;"></span>`;
+      const title = `${lt ? `loading ${formatDuration(lt)}` : "loading time not seen"}${jr ? `, then ${formatDuration(jr)} at sea` : ", journey time of this route not learned yet"}`;
+      return box2(seg("#ea6b62", 0, redW) + seg("#7cc47c", redW, 100 - redW) + marker, title);
     };
     const rows = fleets.map((f) => ({ sw: null, cells: [cargoOf(f), mute(`${f.returning ? "\u2190 " : ""}${f.other?.name || "?"}`), eta(f, now)] }));
     const goodsFleets = fleets.filter((f) => !f.troops), troopFleets = fleets.filter((f) => f.troops);
