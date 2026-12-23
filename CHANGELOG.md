@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: full storage tree page with two tabs (3.4.0-dev.93)
+- Dev builds only: the storage box has a "Full tree" link that opens a page with two tabs. "TNT data" shows `tnt.data.storage` as a tree, "Browser keys" shows every localStorage key of the site (`tnt:core`, `tnt:ikariam`, the old `tnt_storage` and so on) with what is inside. Every node shows its size and kind, biggest first; nodes open on click, so the page stays fast. Refresh and Close buttons, Esc closes.
+
 ### Added: storage sizes box over the report button (3.4.0-dev.92)
 - Dev builds only: a box above "Copy report for Claude" lists every storage area (top level of the saved data) with its size and a small bar, sorted biggest first; hovering a row shows its biggest parts, clicking the box refreshes it (also every minute). The same list goes into the copied report under "storage sizes", with the browser keys.
 

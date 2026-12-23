@@ -43,3 +43,22 @@ body[data-tnt] .tnt_debug_storage td { padding: 0 6px 0 0; color: #fff; }
 body[data-tnt] .tnt_debug_storage td.r { text-align: right; }
 body[data-tnt] .tnt_debug_storage i { display: block; height: 6px; background: #d9a34a; }
 body[data-tnt] .tnt_debug_storage .tnt_debug_small { color: #bbb; font-size: 10px; }
+body[data-tnt] .tnt_debug_storage .tnt_debug_link { color: #ffd37a; text-decoration: underline; margin-left: 6px; }
+body[data-tnt] .tnt_debug_tree {
+    position: fixed !important; z-index: 1200 !important; left: 8%; top: 6%; width: 84%; height: 86%;
+    display: none; overflow: hidden; box-sizing: border-box;
+    font: 12px Arial, Helvetica, sans-serif; color: #fff; background: rgba(15, 12, 8, 0.96); border: 2px solid #8B4513; border-radius: 6px;
+}
+body[data-tnt] .tnt_debug_tree .tnt_tr_head { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-bottom: 1px solid #8B4513; background: rgba(139, 69, 19, 0.35); }
+body[data-tnt] .tnt_debug_tree .tnt_tr_tab { padding: 3px 12px; border: 1px solid #8B4513; border-radius: 4px; cursor: pointer; }
+body[data-tnt] .tnt_debug_tree .tnt_tr_tab.on { background: #8B4513; font-weight: bold; }
+body[data-tnt] .tnt_debug_tree .tnt_tr_total { flex: 1; color: #ddd; }
+body[data-tnt] .tnt_debug_tree .tnt_tr_btn { padding: 3px 10px; border: 1px solid #aaa; border-radius: 4px; cursor: pointer; }
+body[data-tnt] .tnt_debug_tree .tnt_tr_body { height: calc(100% - 38px); overflow: auto; padding: 6px 10px; }
+body[data-tnt] .tnt_debug_tree summary { cursor: pointer; padding: 1px 0; }
+body[data-tnt] .tnt_debug_tree .tnt_tr_kids { margin-left: 18px; border-left: 1px dotted #6b4a2a; padding-left: 8px; }
+body[data-tnt] .tnt_debug_tree .tnt_tr_leaf { padding: 1px 0 1px 14px; }
+body[data-tnt] .tnt_debug_tree .tnt_tr_name { font-weight: bold; color: #f3e2b8; }
+body[data-tnt] .tnt_debug_tree .tnt_tr_size { display: inline-block; min-width: 62px; text-align: right; color: #ffd37a; }
+body[data-tnt] .tnt_debug_tree .tnt_tr_kind { color: #9ab; font-size: 11px; }
+body[data-tnt] .tnt_debug_tree .tnt_tr_val { color: #9c9; font-family: Consolas, monospace; font-size: 11px; }

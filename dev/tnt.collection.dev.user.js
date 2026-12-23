@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.92
+// @version      3.4.0-dev.93
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13974,12 +13974,106 @@ ${trail.join("\n") || "none"}`);
       out.push("browser keys: " + (z.tnt.map((x) => `${x.name} ${kb(x.size)}`).join(", ") || "none"));
       return out.join("\n");
     }
+    const escH = (t) => String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+    const isObj = (v) => v && typeof v === "object";
+    const preview = (v) => {
+      const t = typeof v === "string" ? JSON.stringify(v) : (() => {
+        try {
+          return JSON.stringify(v);
+        } catch (e) {
+          return String(v);
+        }
+      })();
+      return t == null ? String(v) : t.length > 70 ? t.slice(0, 70) + "..." : t;
+    };
+    function treeNode(name, value, path) {
+      const size = len(value), kind = Array.isArray(value) ? `list of ${value.length}` : isObj(value) ? `${Object.keys(value).length} keys` : typeof value;
+      const label = `<span class="tnt_tr_name">${escH(name)}</span> <span class="tnt_tr_size">${kb(size)}</span> <span class="tnt_tr_kind">${escH(kind)}</span>`;
+      if (!isObj(value) || !Object.keys(value).length) return `<div class="tnt_tr_leaf">${label} <span class="tnt_tr_val">${escH(isObj(value) ? Array.isArray(value) ? "[]" : "{}" : preview(value))}</span></div>`;
+      return `<details class="tnt_tr_node" data-path="${escH(path)}"><summary>${label}</summary><div class="tnt_tr_kids"></div></details>`;
+    }
+    function fillKids(det, value) {
+      const kids = det.querySelector(".tnt_tr_kids");
+      if (kids.dataset.done) return;
+      kids.dataset.done = "1";
+      const entries = Object.keys(value).map((k) => ({ k, v: value[k], n: len(value[k]) })).sort((a, b) => b.n - a.n || String(a.k).localeCompare(String(b.k), void 0, { numeric: true }));
+      kids.innerHTML = entries.map((e, i) => treeNode(e.k, e.v, `${det.dataset.path}${e.k}`)).join("");
+    }
+    function valueAt(root, path) {
+      return path.split("").slice(1).reduce((v, k) => v == null ? v : v[k], root);
+    }
+    function treeHtml(root, rootName) {
+      return `<div class="tnt_tr_root" data-rootname="${escH(rootName)}">${Object.keys(root).map((k) => ({ k, v: root[k], n: len(root[k]) })).sort((a, b) => b.n - a.n).map((e) => treeNode(e.k, e.v, `${rootName}${e.k}`)).join("")}</div>`;
+    }
+    function browserKeys() {
+      const out = {};
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          const raw2 = localStorage.getItem(k) || "";
+          let v = raw2;
+          if (/^\s*[\[{]/.test(raw2)) {
+            try {
+              v = JSON.parse(raw2);
+              if (v && v.v != null && isObj(v.data) && /^tnt:/.test(k)) v = v.data;
+            } catch (e) {
+              v = raw2;
+            }
+          }
+          out[k] = v;
+        }
+      } catch (e) {
+      }
+      return out;
+    }
+    let treeEl = null, treeTab = "data", treeData = null, treeKeys = null;
+    function renderTree() {
+      if (!treeEl) return;
+      const st = tnt.data && tnt.data.storage || {};
+      treeData = st;
+      treeKeys = browserKeys();
+      const all = treeTab === "data" ? st : treeKeys;
+      const total = len(all);
+      treeEl.innerHTML = `<div class="tnt_tr_head"><span class="tnt_tr_tab ${treeTab === "data" ? "on" : ""}" data-tab="data">TNT data</span><span class="tnt_tr_tab ${treeTab === "keys" ? "on" : ""}" data-tab="keys">Browser keys</span><span class="tnt_tr_total">${treeTab === "data" ? "tnt.data.storage" : "localStorage of this site"}: ${kb(total)}</span><span class="tnt_tr_btn" data-act="refresh">Refresh</span><span class="tnt_tr_btn" data-act="close">Close</span></div><div class="tnt_tr_body">${treeHtml(all, treeTab)}</div>`;
+    }
+    function openTree() {
+      if (!treeEl) {
+        treeEl = document.createElement("div");
+        treeEl.id = "tntDebugTree";
+        treeEl.className = "tnt_debug_tree";
+        document.body.appendChild(treeEl);
+        treeEl.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const tab = e.target.closest("[data-tab]"), act = e.target.closest("[data-act]");
+          if (tab) {
+            treeTab = tab.dataset.tab;
+            renderTree();
+            return;
+          }
+          if (act) {
+            if (act.dataset.act === "close") treeEl.style.display = "none";
+            else renderTree();
+          }
+        });
+        treeEl.addEventListener("toggle", (e) => {
+          const det = e.target;
+          if (!det.open || !det.classList || !det.classList.contains("tnt_tr_node")) return;
+          const root = treeTab === "data" ? treeData : treeKeys, v = valueAt(root, det.dataset.path);
+          if (isObj(v)) fillKids(det, v);
+        }, true);
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape" && treeEl && treeEl.style.display !== "none") treeEl.style.display = "none";
+        });
+      }
+      treeEl.style.display = "block";
+      renderTree();
+    }
     let storageBox = null;
     function renderStorage() {
       if (!storageBox) return;
       const z = storageSizes(), total = z.tnt.reduce((a, x) => a + x.size, 0), top = z.areas[0] ? z.areas[0].size || 1 : 1;
       const rows = z.areas.map((a) => `<tr title="${a.parts.filter((x) => x.size >= 1024).slice(0, 6).map((x) => `${x.name}: ${kb(x.size)}`).join("\n")}"><td>${a.name}</td><td class="r">${kb(a.size)}</td><td><i style="width:${Math.max(1, Math.round(a.size / top * 70))}px"></i></td></tr>`).join("");
-      storageBox.innerHTML = `<b>Storage: ${kb(total)}</b> of about 5 MB <span class="tnt_debug_small">(click to refresh, hover a row for its biggest parts)</span><table>${rows}</table>`;
+      storageBox.innerHTML = `<b>Storage: ${kb(total)}</b> of about 5 MB <span class="tnt_debug_small">(click to refresh, hover a row for its biggest parts)</span> <span class="tnt_debug_link" data-tree="1">Full tree</span><table>${rows}</table>`;
     }
     const slow = [];
     (function() {
@@ -14012,6 +14106,10 @@ ${trail.join("\n") || "none"}`);
         storageBox = document.getElementById("tntDebugStorage");
         storageBox.addEventListener("click", (e) => {
           e.stopPropagation();
+          if (e.target.closest("[data-tree]")) {
+            openTree();
+            return;
+          }
           renderStorage();
         });
         setTimeout(renderStorage, 8e3);
@@ -15226,4 +15324,23 @@ body[data-tnt] .tnt_debug_storage table { border-collapse: collapse; margin-top:
 body[data-tnt] .tnt_debug_storage td { padding: 0 6px 0 0; color: #fff; }
 body[data-tnt] .tnt_debug_storage td.r { text-align: right; }
 body[data-tnt] .tnt_debug_storage i { display: block; height: 6px; background: #d9a34a; }
-body[data-tnt] .tnt_debug_storage .tnt_debug_small { color: #bbb; font-size: 10px; }`);
+body[data-tnt] .tnt_debug_storage .tnt_debug_small { color: #bbb; font-size: 10px; }
+body[data-tnt] .tnt_debug_storage .tnt_debug_link { color: #ffd37a; text-decoration: underline; margin-left: 6px; }
+body[data-tnt] .tnt_debug_tree {
+    position: fixed !important; z-index: 1200 !important; left: 8%; top: 6%; width: 84%; height: 86%;
+    display: none; overflow: hidden; box-sizing: border-box;
+    font: 12px Arial, Helvetica, sans-serif; color: #fff; background: rgba(15, 12, 8, 0.96); border: 2px solid #8B4513; border-radius: 6px;
+}
+body[data-tnt] .tnt_debug_tree .tnt_tr_head { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-bottom: 1px solid #8B4513; background: rgba(139, 69, 19, 0.35); }
+body[data-tnt] .tnt_debug_tree .tnt_tr_tab { padding: 3px 12px; border: 1px solid #8B4513; border-radius: 4px; cursor: pointer; }
+body[data-tnt] .tnt_debug_tree .tnt_tr_tab.on { background: #8B4513; font-weight: bold; }
+body[data-tnt] .tnt_debug_tree .tnt_tr_total { flex: 1; color: #ddd; }
+body[data-tnt] .tnt_debug_tree .tnt_tr_btn { padding: 3px 10px; border: 1px solid #aaa; border-radius: 4px; cursor: pointer; }
+body[data-tnt] .tnt_debug_tree .tnt_tr_body { height: calc(100% - 38px); overflow: auto; padding: 6px 10px; }
+body[data-tnt] .tnt_debug_tree summary { cursor: pointer; padding: 1px 0; }
+body[data-tnt] .tnt_debug_tree .tnt_tr_kids { margin-left: 18px; border-left: 1px dotted #6b4a2a; padding-left: 8px; }
+body[data-tnt] .tnt_debug_tree .tnt_tr_leaf { padding: 1px 0 1px 14px; }
+body[data-tnt] .tnt_debug_tree .tnt_tr_name { font-weight: bold; color: #f3e2b8; }
+body[data-tnt] .tnt_debug_tree .tnt_tr_size { display: inline-block; min-width: 62px; text-align: right; color: #ffd37a; }
+body[data-tnt] .tnt_debug_tree .tnt_tr_kind { color: #9ab; font-size: 11px; }
+body[data-tnt] .tnt_debug_tree .tnt_tr_val { color: #9c9; font-family: Consolas, monospace; font-size: 11px; }`);

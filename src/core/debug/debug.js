@@ -85,12 +85,66 @@ if (__TNT_DEBUG__) (function () {
         out.push('browser keys: ' + (z.tnt.map(x => `${x.name} ${kb(x.size)}`).join(', ') || 'none'));
         return out.join('\n');
     }
+    // The full storage tree page (two tabs): "TNT data" = tnt.data.storage as a tree, "Browser keys" = every localStorage key of this site and what is in it.
+    // Nodes open on click and are built then (sizes are counted when a node opens), biggest first.
+    const escH = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    const isObj = (v) => v && typeof v === 'object';
+    const preview = (v) => { const t = typeof v === 'string' ? JSON.stringify(v) : (() => { try { return JSON.stringify(v); } catch (e) { return String(v); } })(); return t == null ? String(v) : (t.length > 70 ? t.slice(0, 70) + '...' : t); };
+    function treeNode(name, value, path) {
+        const size = len(value), kind = Array.isArray(value) ? `list of ${value.length}` : isObj(value) ? `${Object.keys(value).length} keys` : typeof value;
+        const label = `<span class="tnt_tr_name">${escH(name)}</span> <span class="tnt_tr_size">${kb(size)}</span> <span class="tnt_tr_kind">${escH(kind)}</span>`;
+        if (!isObj(value) || !Object.keys(value).length) return `<div class="tnt_tr_leaf">${label} <span class="tnt_tr_val">${escH(isObj(value) ? (Array.isArray(value) ? '[]' : '{}') : preview(value))}</span></div>`;
+        return `<details class="tnt_tr_node" data-path="${escH(path)}"><summary>${label}</summary><div class="tnt_tr_kids"></div></details>`;
+    }
+    function fillKids(det, value) {
+        const kids = det.querySelector('.tnt_tr_kids');
+        if (kids.dataset.done) return;
+        kids.dataset.done = '1';
+        const entries = Object.keys(value).map(k => ({ k, v: value[k], n: len(value[k]) })).sort((a, b) => b.n - a.n || String(a.k).localeCompare(String(b.k), undefined, { numeric: true }));
+        kids.innerHTML = entries.map((e, i) => treeNode(e.k, e.v, `${det.dataset.path}\u0001${e.k}`)).join('');
+    }
+    function valueAt(root, path) { return path.split('\u0001').slice(1).reduce((v, k) => (v == null ? v : v[k]), root); }
+    function treeHtml(root, rootName) { return `<div class="tnt_tr_root" data-rootname="${escH(rootName)}">${Object.keys(root).map(k => ({ k, v: root[k], n: len(root[k]) })).sort((a, b) => b.n - a.n).map(e => treeNode(e.k, e.v, `${rootName}\u0001${e.k}`)).join('')}</div>`; }
+    function browserKeys() {
+        const out = {};
+        try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); const raw = localStorage.getItem(k) || ''; let v = raw; if (/^\s*[\[{]/.test(raw)) { try { v = JSON.parse(raw); if (v && v.v != null && isObj(v.data) && /^tnt:/.test(k)) v = v.data; } catch (e) { v = raw; } } out[k] = v; } } catch (e) { /* no access */ }
+        return out;
+    }
+    let treeEl = null, treeTab = 'data', treeData = null, treeKeys = null;
+    function renderTree() {
+        if (!treeEl) return;
+        const st = (tnt.data && tnt.data.storage) || {};
+        treeData = st; treeKeys = browserKeys();
+        const all = treeTab === 'data' ? st : treeKeys;
+        const total = len(all);
+        treeEl.innerHTML = `<div class="tnt_tr_head"><span class="tnt_tr_tab ${treeTab === 'data' ? 'on' : ''}" data-tab="data">TNT data</span><span class="tnt_tr_tab ${treeTab === 'keys' ? 'on' : ''}" data-tab="keys">Browser keys</span><span class="tnt_tr_total">${treeTab === 'data' ? 'tnt.data.storage' : 'localStorage of this site'}: ${kb(total)}</span><span class="tnt_tr_btn" data-act="refresh">Refresh</span><span class="tnt_tr_btn" data-act="close">Close</span></div><div class="tnt_tr_body">${treeHtml(all, treeTab)}</div>`;
+    }
+    function openTree() {
+        if (!treeEl) {
+            treeEl = document.createElement('div'); treeEl.id = 'tntDebugTree'; treeEl.className = 'tnt_debug_tree';
+            document.body.appendChild(treeEl);
+            treeEl.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const tab = e.target.closest('[data-tab]'), act = e.target.closest('[data-act]');
+                if (tab) { treeTab = tab.dataset.tab; renderTree(); return; }
+                if (act) { if (act.dataset.act === 'close') treeEl.style.display = 'none'; else renderTree(); }
+            });
+            treeEl.addEventListener('toggle', (e) => {
+                const det = e.target; if (!det.open || !det.classList || !det.classList.contains('tnt_tr_node')) return;
+                const root = treeTab === 'data' ? treeData : treeKeys, v = valueAt(root, det.dataset.path);
+                if (isObj(v)) fillKids(det, v);
+            }, true);
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && treeEl && treeEl.style.display !== 'none') treeEl.style.display = 'none'; });
+        }
+        treeEl.style.display = 'block';
+        renderTree();
+    }
     let storageBox = null;
     function renderStorage() {
         if (!storageBox) return;
         const z = storageSizes(), total = z.tnt.reduce((a, x) => a + x.size, 0), top = z.areas[0] ? z.areas[0].size || 1 : 1;
         const rows = z.areas.map(a => `<tr title="${a.parts.filter(x => x.size >= 1024).slice(0, 6).map(x => `${x.name}: ${kb(x.size)}`).join('\n')}"><td>${a.name}</td><td class="r">${kb(a.size)}</td><td><i style="width:${Math.max(1, Math.round(a.size / top * 70))}px"></i></td></tr>`).join('');
-        storageBox.innerHTML = `<b>Storage: ${kb(total)}</b> of about 5 MB <span class="tnt_debug_small">(click to refresh, hover a row for its biggest parts)</span><table>${rows}</table>`;
+        storageBox.innerHTML = `<b>Storage: ${kb(total)}</b> of about 5 MB <span class="tnt_debug_small">(click to refresh, hover a row for its biggest parts)</span> <span class="tnt_debug_link" data-tree="1">Full tree</span><table>${rows}</table>`;
     }
 
     // Slow timer finder: our own setTimeout callbacks (this script's sandbox only; the game's timers are not touched) are timed.
@@ -121,7 +175,7 @@ if (__TNT_DEBUG__) (function () {
             bar = document.getElementById('tntDebugBar');
             if (!document.getElementById('tntDebugStorage')) $('body').append('<div id="tntDebugStorage" class="tnt_debug_storage"></div>');
             storageBox = document.getElementById('tntDebugStorage');
-            storageBox.addEventListener('click', (e) => { e.stopPropagation(); renderStorage(); });
+            storageBox.addEventListener('click', (e) => { e.stopPropagation(); if (e.target.closest('[data-tree]')) { openTree(); return; } renderStorage(); });
             setTimeout(renderStorage, 8000); setInterval(renderStorage, 60000);
             bar.addEventListener('click', (e) => {
                 e.stopPropagation();
