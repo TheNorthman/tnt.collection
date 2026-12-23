@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Loading transports show the whole transport time (3.4.0-dev.35)
+- A transport that is still loading is one bar for the full time: red = loading still to go, pale track = the journey at sea, a black vertical line where loading ends (hover gives both times). The journey time comes from the route once it was learned; before that the whole bar is red with the line at its end. A travelling transport keeps its progress bar with the marker.
+
 ### Added: Option "Hide finished columns" (3.4.0-dev.34)
 - Options > City > Overview panel: with it on, Population, Citizens, Gold per hour and Scientists are left out of the Resources table while every town shows them green: full housing, no free citizen who could take a job, net gold not negative, Academy full. One town that is not green (or not known yet) brings the column back. Off by default (setting cityAutoHideGreen); config mode always shows every column. The rules are copies of the cell rules in tableBuilder.js, so change both together.
 

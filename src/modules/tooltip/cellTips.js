@@ -15,7 +15,7 @@ import { moodFace, empireMood, faceImg, MOOD_FACES } from '../../shared/mood.js'
 import { tip, chip, bar, zoneBar, segBar, iconBar, frame, housingBar, fmt, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, productionPerSecond, resourceFacts } from '../../shared/resourceInfo.js';
 import { warehouseSafe, wineOutlook } from '../../shared/cityFacts.js';
-import { incomingTo, cargoTotals, journeyProgress } from '../../shared/incoming.js';
+import { incomingTo, cargoTotals, journeyProgress, routeKey } from '../../shared/incoming.js';
 import { troopsTo, unitIconUrl } from '../../ikariam/troopView.js';
 
 // Wine runway bar (full = 14 days; red under 1 day, orange 1 to 7, green over 7), shared by the resource and the town tooltip
@@ -137,7 +137,16 @@ function incomingBlock(cityId, key = null) {
         const p = journeyProgress(f, routes, t);
         if (!f.loading && p === null) return text;
         const box = (inner, title) => `<span title="${title}" style="position:relative;display:inline-block;width:${TRACK_W}px;text-align:right;">${inner}<span style="position:relative;padding-right:3px;">${text}</span></span>`;
-        if (f.loading) return box('<span style="position:absolute;left:0;right:0;top:1px;bottom:1px;background:#ea6b62;border-radius:2px;"></span>', 'loading');
+        if (f.loading) {
+            // one bar for the whole transport time: red = the loading still to go, pale track = the journey, black line = where loading ends.
+            // The journey time of the route is known after it was learned once (storage.fleetRoutes); until then the whole bar is loading.
+            const loadSec = Math.max(0, (f.arriveAt - t) / 1000), jr = routes && routes[routeKey(f)];
+            const total = jr ? loadSec + jr : null;
+            const linePos = total ? Math.min(100, loadSec / total * 100) : 100;
+            return box(`<span style="position:absolute;left:0;width:${linePos}%;top:1px;bottom:1px;background:#ea6b62;border-radius:2px;"></span>`
+                + (total ? `<span style="position:absolute;left:${linePos}%;right:0;top:1px;bottom:1px;background:${GRAD};background-size:${TRACK_W}px 100%;opacity:.3;border-radius:2px;"></span>` : '')
+                + `<span style="position:absolute;left:${linePos}%;top:0;bottom:0;width:2px;margin-left:${linePos >= 100 ? -2 : -1}px;background:#000;"></span>`, total ? `loading ${formatDuration(loadSec)}, then ${formatDuration(jr)} at sea` : 'loading (journey time of this route not learned yet)');
+        }
         const pct = Math.round(p * 100);
         return box(`<span style="position:absolute;left:0;right:0;top:1px;bottom:1px;background:${GRAD};background-size:${TRACK_W}px 100%;opacity:.3;border-radius:2px;"></span><span style="position:absolute;left:0;width:${pct}%;top:1px;bottom:1px;background:${GRAD};background-size:${TRACK_W}px 100%;border-radius:2px;"></span><span style="position:absolute;left:${pct}%;top:0;bottom:0;width:2px;margin-left:-1px;background:#000;opacity:.7;"></span>`, `${pct}% of the way`);
     };

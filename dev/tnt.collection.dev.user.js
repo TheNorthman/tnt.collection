@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.34
+// @version      3.4.0-dev.35
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12219,7 +12219,12 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const p = journeyProgress(f, routes, t);
       if (!f.loading && p === null) return text2;
       const box2 = (inner, title) => `<span title="${title}" style="position:relative;display:inline-block;width:${TRACK_W}px;text-align:right;">${inner}<span style="position:relative;padding-right:3px;">${text2}</span></span>`;
-      if (f.loading) return box2('<span style="position:absolute;left:0;right:0;top:1px;bottom:1px;background:#ea6b62;border-radius:2px;"></span>', "loading");
+      if (f.loading) {
+        const loadSec = Math.max(0, (f.arriveAt - t) / 1e3), jr = routes && routes[routeKey(f)];
+        const total2 = jr ? loadSec + jr : null;
+        const linePos = total2 ? Math.min(100, loadSec / total2 * 100) : 100;
+        return box2(`<span style="position:absolute;left:0;width:${linePos}%;top:1px;bottom:1px;background:#ea6b62;border-radius:2px;"></span>` + (total2 ? `<span style="position:absolute;left:${linePos}%;right:0;top:1px;bottom:1px;background:${GRAD};background-size:${TRACK_W}px 100%;opacity:.3;border-radius:2px;"></span>` : "") + `<span style="position:absolute;left:${linePos}%;top:0;bottom:0;width:2px;margin-left:${linePos >= 100 ? -2 : -1}px;background:#000;"></span>`, total2 ? `loading ${formatDuration(loadSec)}, then ${formatDuration(jr)} at sea` : "loading (journey time of this route not learned yet)");
+      }
       const pct3 = Math.round(p * 100);
       return box2(`<span style="position:absolute;left:0;right:0;top:1px;bottom:1px;background:${GRAD};background-size:${TRACK_W}px 100%;opacity:.3;border-radius:2px;"></span><span style="position:absolute;left:0;width:${pct3}%;top:1px;bottom:1px;background:${GRAD};background-size:${TRACK_W}px 100%;border-radius:2px;"></span><span style="position:absolute;left:${pct3}%;top:0;bottom:0;width:2px;margin-left:-1px;background:#000;opacity:.7;"></span>`, `${pct3}% of the way`);
     };
