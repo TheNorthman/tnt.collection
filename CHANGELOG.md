@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Upgrading frame is the top frame of the Town Hall tooltip (3.4.0-dev.51)
+- The Upgrading frame now sits above the Transport frame.
+
 ### Fixed: Upgrading frame uses the city's own start and end time (3.4.0-dev.50)
 - The game gives start and end of the construction per city (`startUpgradeTime`/`endUpgradeTime`, already stored as `constructionStart`/`constructionEnd`). The Upgrading frame now uses them, so the bar is exact and the Town Hall no longer shows "time unknown". The first-seen fallback stays for cities where they are missing.
 
