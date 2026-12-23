@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Specialty frame lowest in building tooltips (3.4.0-dev.11)
+- In the building cell tooltip the building's own frame (Worship, facts, Workshop, transports of Town Hall / Palace) is now the lowest one, below Next level cost. Layout rule (Ronny): the more important, the lower, because the lower is closer to the pointer.
+
 ### Changed: Cost table column head is a colour legend (3.4.0-dev.10)
 - The "Have / missing" head is now four boxes: green with a check mark (have), brown with the transporter (on its way), orange with a citizen (produced by the town within x hours) and red with ? (still missing). Hover gives the words.
 
