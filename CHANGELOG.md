@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: Warehouse bars fill the frame (3.4.0-dev.20)
+- The bars were a fixed 150 px, so the frame (made wide by the footnote) had empty space after them. The bars now use the full width; the text after the safe line is placed in percent.
+
 ### Changed: Warehouse stock is green, not blue (3.4.0-dev.19)
 - Stock in the Warehouse bars is green (Have = green rule). Seen on a big account (safe 49,060 of 6.9M capacity): the safe line sits near the left edge and gets closer to it as the account grows; the text still starts after it.
 
