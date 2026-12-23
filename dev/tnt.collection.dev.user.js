@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.43
+// @version      3.4.0-dev.45
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7413,6 +7413,58 @@ ${line}
       if (c) c.innerHTML = boxInner(b);
     });
   }
+  var tableSorts = {};
+  var sortNavKey = "";
+  var SORT_NUM = /^(?:Poor|Low|Fair|Generous|Freeloader)?\s*-?[\d,]+(?:\.\d+)?\s*[%x]?$/;
+  var navSortKey = () => [nav.v, nav.id, nav.name, nav.key].filter((x) => x != null).join("|");
+  function applyTableSorts(root) {
+    if (!root) return;
+    const nk = navSortKey();
+    if (nk !== sortNavKey) {
+      for (const k in tableSorts) delete tableSorts[k];
+      sortNavKey = nk;
+    }
+    root.querySelectorAll("table").forEach((tb, ti) => {
+      if (tb.querySelector("[colspan],[rowspan]")) return;
+      const first = tb.querySelector("tr");
+      const ths = first ? first.querySelectorAll(":scope > th") : [];
+      if (!ths.length) return;
+      const st = tableSorts[ti];
+      tb.setAttribute("data-sort-table", ti);
+      ths.forEach((th, ci) => {
+        th.style.cursor = "pointer";
+        th.setAttribute("data-sort-col", ci);
+        th.title = "Click to sort, click again to reverse";
+        const old = th.querySelector(".tntSortArrow");
+        if (old) old.remove();
+        if (st && st.col === ci) th.insertAdjacentHTML("beforeend", `<span class="tntSortArrow"> ${st.dir > 0 ? "&#9650;" : "&#9660;"}</span>`);
+      });
+      if (!st) return;
+      const rows = Array.from(tb.querySelectorAll("tr")).filter((r) => !r.querySelector("th"));
+      const txt3 = (r) => {
+        const c = r.children[st.col];
+        return c ? c.textContent.replace(/\s+/g, " ").trim() : "";
+      };
+      const vals = rows.map(txt3), real = vals.filter((v) => v && v !== "?");
+      const numeric = real.length > 0 && real.every((v) => SORT_NUM.test(v));
+      const val2 = (v) => !v || v === "?" ? null : numeric ? parseFloat(v.replace(/[^\d.\-]/g, "")) : v.toLowerCase();
+      const parent = rows[0] && rows[0].parentNode;
+      if (!parent) return;
+      rows.map((r, i) => ({ r, i, v: val2(vals[i]) })).sort((a, b) => {
+        if (a.v == null || b.v == null) return a.v == null && b.v == null ? a.i - b.i : a.v == null ? 1 : -1;
+        const c = numeric ? a.v - b.v : a.v < b.v ? -1 : a.v > b.v ? 1 : 0;
+        return c ? c * st.dir : a.i - b.i;
+      }).forEach((x) => parent.appendChild(x.r));
+    });
+  }
+  function clickTableSort(th) {
+    const tb = th.closest("table[data-sort-table]");
+    if (!tb) return false;
+    const ti = Number(tb.getAttribute("data-sort-table")), ci = Number(th.getAttribute("data-sort-col")), cur = tableSorts[ti];
+    tableSorts[ti] = cur && cur.col === ci ? { col: ci, dir: -cur.dir } : { col: ci, dir: ci === 0 ? 1 : -1 };
+    applyTableSorts(th.closest(".tntPane"));
+    return true;
+  }
   function rerender() {
     const root = document.querySelector("#TNTPlayers .tntPane");
     if (root) {
@@ -7421,6 +7473,7 @@ ${line}
         if (sideWanted() && (!sb || sb.getAttribute("data-kind") !== sideKind())) return openDialog();
       }
       root.innerHTML = panelHtml();
+      applyTableSorts(root);
       updateSide();
       tnt.ikariam.do.window.refit();
       return true;
@@ -7552,7 +7605,14 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       if (sideWanted() && !document.getElementById("tntMapSide")) {
         sideBroken = true;
         const pane = document.querySelector("#TNTPlayers .tntPane");
-        if (pane) pane.innerHTML = panelHtml();
+        if (pane) {
+          pane.innerHTML = panelHtml();
+          applyTableSorts(pane);
+        }
+      }
+      try {
+        applyTableSorts(document.querySelector("#TNTPlayers .tntPane"));
+      } catch (e) {
       }
       try {
         hidePremiumBanners(document);
@@ -8078,6 +8138,11 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     if (mapBtn) {
       e.preventDefault();
       if (!mapBusy) loadWorldMap();
+      return;
+    }
+    const sth = t.closest("th[data-sort-col]");
+    if (sth && clickTableSort(sth)) {
+      e.preventDefault();
       return;
     }
     const sm = t.closest("[data-sort-mode]");

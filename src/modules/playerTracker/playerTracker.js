@@ -1059,11 +1059,53 @@ function updateSide() {
     });
 }
 
+// Sortable columns for the plain tables of the Intelligence Center: click a header to sort, click again to reverse. Done on the
+// finished DOM (rows are moved, nothing is rebuilt) and remembered per view and table until the view is left. Tables with
+// merged cells (colspan/rowspan) are left alone.
+const tableSorts = {};
+let sortNavKey = '';
+const SORT_NUM = /^(?:Poor|Low|Fair|Generous|Freeloader)?\s*-?[\d,]+(?:\.\d+)?\s*[%x]?$/;
+const navSortKey = () => [nav.v, nav.id, nav.name, nav.key].filter(x => x != null).join('|');
+function applyTableSorts(root) {
+    if (!root) return;
+    const nk = navSortKey(); if (nk !== sortNavKey) { for (const k in tableSorts) delete tableSorts[k]; sortNavKey = nk; }
+    root.querySelectorAll('table').forEach((tb, ti) => {
+        if (tb.querySelector('[colspan],[rowspan]')) return;
+        const first = tb.querySelector('tr'); const ths = first ? first.querySelectorAll(':scope > th') : [];
+        if (!ths.length) return;
+        const st = tableSorts[ti];
+        tb.setAttribute('data-sort-table', ti);
+        ths.forEach((th, ci) => {
+            th.style.cursor = 'pointer'; th.setAttribute('data-sort-col', ci);
+            th.title = 'Click to sort, click again to reverse';
+            const old = th.querySelector('.tntSortArrow'); if (old) old.remove();
+            if (st && st.col === ci) th.insertAdjacentHTML('beforeend', `<span class="tntSortArrow"> ${st.dir > 0 ? '&#9650;' : '&#9660;'}</span>`);
+        });
+        if (!st) return;
+        const rows = Array.from(tb.querySelectorAll('tr')).filter(r => !r.querySelector('th'));
+        const txt = (r) => { const c = r.children[st.col]; return c ? c.textContent.replace(/\s+/g, ' ').trim() : ''; };
+        const vals = rows.map(txt), real = vals.filter(v => v && v !== '?');
+        const numeric = real.length > 0 && real.every(v => SORT_NUM.test(v));
+        const val = (v) => !v || v === '?' ? null : numeric ? parseFloat(v.replace(/[^\d.\-]/g, '')) : v.toLowerCase();
+        const parent = rows[0] && rows[0].parentNode; if (!parent) return;
+        rows.map((r, i) => ({ r, i, v: val(vals[i]) })).sort((a, b) => {
+            if (a.v == null || b.v == null) return a.v == null && b.v == null ? a.i - b.i : a.v == null ? 1 : -1;
+            const c = numeric ? a.v - b.v : a.v < b.v ? -1 : a.v > b.v ? 1 : 0;
+            return c ? c * st.dir : a.i - b.i;
+        }).forEach(x => parent.appendChild(x.r));
+    });
+}
+function clickTableSort(th) {
+    const tb = th.closest('table[data-sort-table]'); if (!tb) return false;
+    const ti = Number(tb.getAttribute('data-sort-table')), ci = Number(th.getAttribute('data-sort-col')), cur = tableSorts[ti];
+    tableSorts[ti] = cur && cur.col === ci ? { col: ci, dir: -cur.dir } : { col: ci, dir: ci === 0 ? 1 : -1 };
+    applyTableSorts(th.closest('.tntPane')); return true;
+}
 function rerender() {
     const root = document.querySelector('#TNTPlayers .tntPane');
     if (root) {
         { const sb = document.getElementById('tntMapSide'); if (sideWanted() && (!sb || sb.getAttribute('data-kind') !== sideKind())) return openDialog(); }   // the side box must appear or go: the game builds it from the view's HTML
-        root.innerHTML = panelHtml(); updateSide(); tnt.ikariam.do.window.refit(); return true;
+        root.innerHTML = panelHtml(); applyTableSorts(root); updateSide(); tnt.ikariam.do.window.refit(); return true;
     }
     return false;
 }
@@ -1163,7 +1205,8 @@ export function openDialog() {
     const html = `<div id="mainview"><div id="tntOptionsView"><div class="buildingDescription"><h1>Intelligence Center</h1></div><div class="tntCornerIcon tntSpyCorner"></div>
         <div class="tntPane" style="margin:6px 15px 6px 3px;">${panelHtml()}</div></div></div>${sideHtml()}`;
     if (tnt.ikariam.do.window.show('TNTPlayers', html)) {
-        if (sideWanted() && !document.getElementById('tntMapSide')) { sideBroken = true; const pane = document.querySelector('#TNTPlayers .tntPane'); if (pane) pane.innerHTML = panelHtml(); }
+        if (sideWanted() && !document.getElementById('tntMapSide')) { sideBroken = true; const pane = document.querySelector('#TNTPlayers .tntPane'); if (pane) { pane.innerHTML = panelHtml(); applyTableSorts(pane); } }
+        try { applyTableSorts(document.querySelector('#TNTPlayers .tntPane')); } catch (e) { /* ignore */ }
         try { hidePremiumBanners(document); } catch (e) { /* ignore */ }
         // the game paints its blank corner square above anything inside the content: the badge moves up to the window box (like the options badge)
         try { const badge = document.querySelector('#tntOptionsView .tntSpyCorner'), box = document.getElementById('TNTPlayers'); if (badge && box) box.appendChild(badge); } catch (e) { /* ignore */ } tnt.ikariam.do.window.refit(); return true; }
@@ -1415,6 +1458,8 @@ function onClick(e) {
     if (zoomBtn) { e.preventDefault(); const sv = document.querySelector('.tntMapSvg'); if (sv) { const f = Number(zoomBtn.getAttribute('data-zoom')); if (f) mapZoomAt(sv, f); else mapSetView(sv, -4, -4, MAP_FULL); } return; }
     const mapBtn = t.closest('.tntMapLoad');
     if (mapBtn) { e.preventDefault(); if (!mapBusy) loadWorldMap(); return; }
+    const sth = t.closest('th[data-sort-col]');
+    if (sth && clickTableSort(sth)) { e.preventDefault(); return; }
     const sm = t.closest('[data-sort-mode]');
     if (sm) { (tnt.data.storage.playerTracker ||= { players: {} }).sortMode = sm.getAttribute('data-sort-mode'); save(); rerender(); return; }
     const gme = t.closest('[data-graph-metric]');

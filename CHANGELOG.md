@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: sortable table columns in the Intelligence Center (3.4.0-dev.45)
+- Click a column header to sort the table, click again to reverse (arrow shows the direction). Works on every plain table there, including the three tables of the island view. Numbers sort as numbers, text as text, unknown values go last. Tables with merged cells are left alone.
+
 ### Changed: no separate "Me" row in the island mine tables (3.4.0-dev.43)
 - Your own player already has a row with workers, so the extra Me row (which could not show workers) is left out. It only shows when your own player is not among the donors.
 
