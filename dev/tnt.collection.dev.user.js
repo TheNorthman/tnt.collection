@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.59
+// @version      3.4.0-dev.61
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7525,6 +7525,44 @@ ${line}
     }
     return null;
   }
+  function rememberLeaving() {
+    const root = document.querySelector("#TNTPlayers .tntPane"), prevKey = renderedKey, nowKey = navSortKey();
+    if (!root || !prevKey) return prevKey;
+    const sc = scrollerOf(root);
+    if (sc) viewScroll[prevKey] = sc.scrollTop;
+    if (prevKey !== nowKey && clickedSec) viewSec[prevKey] = clickedSec;
+    return prevKey;
+  }
+  function restoreEntering(root, prevKey) {
+    const nowKey = navSortKey(), sc = scrollerOf(root);
+    renderedKey = nowKey;
+    const poke = () => {
+      if (sc) sc.dispatchEvent(new Event("scroll"));
+    };
+    if (prevKey && nowKey !== prevKey && viewSec[nowKey]) {
+      const fr = root.querySelector(`[data-sec="${viewSec[nowKey]}"]`);
+      if (fr) {
+        const go = () => {
+          try {
+            fr.scrollIntoView({ block: "start" });
+            poke();
+          } catch (err) {
+          }
+        };
+        go();
+        requestAnimationFrame(go);
+        return;
+      }
+    }
+    if (sc) {
+      const y = (nowKey === prevKey ? viewScroll[nowKey] : viewScroll[nowKey]) || 0;
+      sc.scrollTop = y;
+      poke();
+      requestAnimationFrame(() => {
+        sc.scrollTop = y;
+      });
+    }
+  }
   function rerender() {
     const root = document.querySelector("#TNTPlayers .tntPane");
     if (root) {
@@ -7532,14 +7570,12 @@ ${line}
         const sb = document.getElementById("tntMapSide");
         if (sideWanted() && (!sb || sb.getAttribute("data-kind") !== sideKind())) return openDialog();
       }
-      const sc = scrollerOf(root), prevKey = renderedKey, nowKey = navSortKey();
-      if (sc && prevKey) viewScroll[prevKey] = sc.scrollTop;
-      if (prevKey && prevKey !== nowKey && clickedSec) viewSec[prevKey] = clickedSec;
-      renderedKey = nowKey;
+      const prevKey = rememberLeaving();
       try {
         root.innerHTML = panelHtml();
       } catch (err) {
         lastDrawError = { view: navSortKey(), message: String(err && err.message || err), stack: String(err && err.stack || "").split("\n").slice(0, 4).join(" | ") };
+        renderedKey = navSortKey();
         root.innerHTML = `<div class="tntPt"><input type="button" class="button tntPtBack" value="\u25C0 Intelligence Center" /><div style="color:#b52a2a;margin-top:6px">This view could not be drawn: ${esc2(lastDrawError.message)}</div></div>`;
         return true;
       }
@@ -7550,29 +7586,7 @@ ${line}
       }
       updateSide();
       tnt.ikariam.do.window.refit();
-      if (nowKey !== prevKey && viewSec[nowKey]) {
-        const fr = root.querySelector(`[data-sec="${viewSec[nowKey]}"]`);
-        if (fr) {
-          const go = () => {
-            try {
-              fr.scrollIntoView({ block: "start" });
-              if (sc) sc.dispatchEvent(new Event("scroll"));
-            } catch (err) {
-            }
-          };
-          go();
-          requestAnimationFrame(go);
-          return true;
-        }
-      }
-      if (sc) {
-        const y = nowKey === prevKey ? viewScroll[nowKey] : viewScroll[nowKey] || 0;
-        sc.scrollTop = y;
-        sc.dispatchEvent(new Event("scroll"));
-        requestAnimationFrame(() => {
-          sc.scrollTop = y;
-        });
-      }
+      restoreEntering(root, prevKey);
       return true;
     }
     return false;
@@ -7698,6 +7712,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   function openDialog() {
     const html = `<div id="mainview"><div id="tntOptionsView"><div class="buildingDescription"><h1>Intelligence Center</h1></div><div class="tntCornerIcon tntSpyCorner"></div>
         <div class="tntPane" style="margin:6px 15px 6px 3px;">${panelHtml()}</div></div></div>${sideHtml()}`;
+    const prevKeyD = rememberLeaving();
     if (tnt.ikariam.do.window.show("TNTPlayers", html)) {
       renderedKey = navSortKey();
       if (sideWanted() && !document.getElementById("tntMapSide")) {
@@ -7710,6 +7725,10 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       }
       try {
         applyTableSorts(document.querySelector("#TNTPlayers .tntPane"));
+      } catch (e) {
+      }
+      try {
+        restoreEntering(document.querySelector("#TNTPlayers .tntPane"), prevKeyD);
       } catch (e) {
       }
       try {

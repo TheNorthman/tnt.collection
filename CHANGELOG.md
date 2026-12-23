@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: Back to the frame works when the window is rebuilt too (3.4.0-dev.61)
+- The last report showed nothing was remembered: moving between views often rebuilds the whole window (openDialog) instead of redrawing in place, and only the in-place path stored and restored the position. Both paths now share `rememberLeaving` / `restoreEntering`.
+
 ### Fixed: Back to the dashboard frame, now remembered from the first click (3.4.0-dev.59)
 - The first view after opening the Intelligence Center was not recorded, so the first Back could not return to the frame you left from. The dialog body (`div.bd.mainContentScroll`, overflow hidden with the game's own scrollbar, seen in a dev report) is now recognised as the scroller and gets a scroll event after a programmatic scroll.
 

@@ -1112,26 +1112,41 @@ function scrollerOf(el) {
     }
     return null;
 }
+// Where the user was in a view is remembered when it is left and restored when it comes back, whichever way the new view is drawn
+// (rerender in place, or openDialog building the window again): the frame last clicked in is scrolled into view, else the scroll position.
+function rememberLeaving() {
+    const root = document.querySelector('#TNTPlayers .tntPane'), prevKey = renderedKey, nowKey = navSortKey();
+    if (!root || !prevKey) return prevKey;
+    const sc = scrollerOf(root);
+    if (sc) viewScroll[prevKey] = sc.scrollTop;
+    if (prevKey !== nowKey && clickedSec) viewSec[prevKey] = clickedSec;
+    return prevKey;
+}
+function restoreEntering(root, prevKey) {
+    const nowKey = navSortKey(), sc = scrollerOf(root);
+    renderedKey = nowKey;
+    const poke = () => { if (sc) sc.dispatchEvent(new Event('scroll')); };
+    if (prevKey && nowKey !== prevKey && viewSec[nowKey]) {
+        const fr = root.querySelector(`[data-sec="${viewSec[nowKey]}"]`);
+        if (fr) { const go = () => { try { fr.scrollIntoView({ block: 'start' }); poke(); } catch (err) { /* ignore */ } }; go(); requestAnimationFrame(go); return; }
+    }
+    if (sc) { const y = (nowKey === prevKey ? viewScroll[nowKey] : viewScroll[nowKey]) || 0; sc.scrollTop = y; poke(); requestAnimationFrame(() => { sc.scrollTop = y; }); }
+}
 function rerender() {
     const root = document.querySelector('#TNTPlayers .tntPane');
     if (root) {
         { const sb = document.getElementById('tntMapSide'); if (sideWanted() && (!sb || sb.getAttribute('data-kind') !== sideKind())) return openDialog(); }   // the side box must appear or go: the game builds it from the view's HTML
-        // the scroll position of each view is remembered, so going back to the dashboard lands where the user was (for example at the battles frame)
-        const sc = scrollerOf(root), prevKey = renderedKey, nowKey = navSortKey();
-        if (sc && prevKey) viewScroll[prevKey] = sc.scrollTop;
-        if (prevKey && prevKey !== nowKey && clickedSec) viewSec[prevKey] = clickedSec;
-        renderedKey = nowKey;
+        const prevKey = rememberLeaving();
         // a view that cannot be drawn must never leave the user stuck: show the error and a way back, and keep it for the dev report
         try { root.innerHTML = panelHtml(); } catch (err) {
             lastDrawError = { view: navSortKey(), message: String(err && err.message || err), stack: String(err && err.stack || '').split('\n').slice(0, 4).join(' | ') };
+            renderedKey = navSortKey();
             root.innerHTML = `<div class="tntPt"><input type="button" class="button tntPtBack" value="\u25C0 Intelligence Center" /><div style="color:#b52a2a;margin-top:6px">This view could not be drawn: ${esc(lastDrawError.message)}</div></div>`;
             return true;
         }
         try { applyTableSorts(root); } catch (err) { lastDrawError = { view: navSortKey(), message: 'sorting: ' + String(err && err.message || err) }; }
         updateSide(); tnt.ikariam.do.window.refit();
-        // back to a view: bring the frame the user left from into view (works whatever element scrolls)
-        if (nowKey !== prevKey && viewSec[nowKey]) { const fr = root.querySelector(`[data-sec="${viewSec[nowKey]}"]`); if (fr) { const go = () => { try { fr.scrollIntoView({ block: 'start' }); if (sc) sc.dispatchEvent(new Event('scroll')); } catch (err) { /* ignore */ } }; go(); requestAnimationFrame(go); return true; } }
-        if (sc) { const y = nowKey === prevKey ? viewScroll[nowKey] : (viewScroll[nowKey] || 0); sc.scrollTop = y; sc.dispatchEvent(new Event('scroll')); requestAnimationFrame(() => { sc.scrollTop = y; }); }
+        restoreEntering(root, prevKey);
         return true;
     }
     return false;
@@ -1231,10 +1246,12 @@ export function overviewText(now = Date.now()) {
 export function openDialog() {
     const html = `<div id="mainview"><div id="tntOptionsView"><div class="buildingDescription"><h1>Intelligence Center</h1></div><div class="tntCornerIcon tntSpyCorner"></div>
         <div class="tntPane" style="margin:6px 15px 6px 3px;">${panelHtml()}</div></div></div>${sideHtml()}`;
+    const prevKeyD = rememberLeaving();
     if (tnt.ikariam.do.window.show('TNTPlayers', html)) {
         renderedKey = navSortKey();   // the view now on screen (so leaving it is remembered)
         if (sideWanted() && !document.getElementById('tntMapSide')) { sideBroken = true; const pane = document.querySelector('#TNTPlayers .tntPane'); if (pane) { pane.innerHTML = panelHtml(); applyTableSorts(pane); } }
         try { applyTableSorts(document.querySelector('#TNTPlayers .tntPane')); } catch (e) { /* ignore */ }
+        try { restoreEntering(document.querySelector('#TNTPlayers .tntPane'), prevKeyD); } catch (e) { /* ignore */ }
         try { hidePremiumBanners(document); } catch (e) { /* ignore */ }
         // the game paints its blank corner square above anything inside the content: the badge moves up to the window box (like the options badge)
         try { const badge = document.querySelector('#tntOptionsView .tntSpyCorner'), box = document.getElementById('TNTPlayers'); if (badge && box) box.appendChild(badge); } catch (e) { /* ignore */ } tnt.ikariam.do.window.refit(); return true; }
