@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-24
+
+Built from dev builds 3.4.0-dev.107 to dev.152 (branch `claude.ai`). Details in `docs/features.md`; game facts in `docs/architecture/game-mechanics.md`.
+
 ### Docs (no build)
 - features.md: new section for dev.129 to dev.152; game-mechanics.md: Combat report converter (seen).
 

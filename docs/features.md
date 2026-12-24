@@ -1,4 +1,4 @@
-# TNT Collection 3.4.0: features
+# TNT Collection 3.5.0: features
 
 TNT Collection adds an overview of all your cities to Ikariam and removes some clutter. Everything is switched on or off in **TNT Options** (the link in the top bar, next to the server time). **Close and refresh** applies the changes.
 
