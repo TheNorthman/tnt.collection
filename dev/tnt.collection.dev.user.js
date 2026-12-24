@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.106
+// @version      3.4.0-dev.107
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3880,6 +3880,26 @@
       return false;
     }
   }
+  function loadIsland(islandId, cityId) {
+    try {
+      const url = new URL(window.location.href);
+      const from = url.searchParams.get("view") || "city";
+      url.search = "";
+      url.searchParams.set("view", "island");
+      url.searchParams.set("islandId", islandId);
+      if (cityId) {
+        url.searchParams.set("cityId", cityId);
+        url.searchParams.set("currentCityId", cityId);
+        url.searchParams.set("oldBackgroundView", from);
+      }
+      issue("issued", { command: "island.open", islandId, cityId: cityId || null });
+      window.location.href = url.toString();
+      return true;
+    } catch (e) {
+      issue("failed", { command: "island.open", islandId });
+      return false;
+    }
+  }
   var PENDING = "tnt:pendingBuildingOpen";
   var pending = {
     save(v) {
@@ -3910,6 +3930,10 @@
     if ((tnt.ikariam.observer?.snapshot().cityId ?? null) !== p.cityId) return;
     if (p.mine) {
       setTimeout(() => loadMine(p.cityId, p.mine), 300);
+      return;
+    }
+    if (p.island) {
+      setTimeout(() => loadIsland(p.island, p.cityId), 300);
       return;
     }
     setTimeout(() => showBuilding(p.cityId, p.position, p.view, 0, true), 600);
@@ -4328,24 +4352,39 @@
     },
     island: {
       // Load an island view by island id (the game's own link form, works from any page; the page reloads). Returns true when started.
+      // When the player has a town on that island and the current town is on another island, the game is switched to that town first
+      // (like for a mine), so dialogs opened on the island afterwards belong to a town there.
       open(islandId) {
         const id = Number(islandId);
         if (!Number.isInteger(id) || id <= 0) {
           issue("rejected", { command: "island.open", reason: "invalid-id" });
           return false;
         }
-        try {
-          const url = new URL(window.location.href);
-          url.search = "";
-          url.searchParams.set("view", "island");
-          url.searchParams.set("islandId", id);
-          issue("issued", { command: "island.open", islandId: id });
-          window.location.href = url.toString();
-          return true;
-        } catch (e) {
-          issue("failed", { command: "island.open", islandId: id });
-          return false;
+        const cities = tnt.data.storage.city || {};
+        const current = tnt.ikariam.observer?.snapshot().cityId ?? null;
+        const here = Object.keys(cities).find((k) => Number(cities[k]?.islandId) === id);
+        const curOn = current !== null && Number(cities[current]?.islandId) === id;
+        if (!here || curOn || current === null) return loadIsland(id, curOn ? current : null);
+        const cid = Number(here);
+        pending.save({ cityId: cid, island: id });
+        if (!tnt.ikariam.do.city.switchTo(cid)) {
+          pending.clear();
+          return loadIsland(id, null);
         }
+        let off = null, timer2 = null;
+        const done = () => {
+          if (off) off();
+          if (timer2) clearTimeout(timer2);
+          off = timer2 = null;
+        };
+        off = tnt.core.bus.on("ikariam:city.changed", (e) => {
+          if (e.payload?.cityId !== cid) return;
+          done();
+          pending.clear();
+          setTimeout(() => loadIsland(id, cid), 300);
+        });
+        timer2 = setTimeout(done, 1e4);
+        return true;
       }
     },
     page: {

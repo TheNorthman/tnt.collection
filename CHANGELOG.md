@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: opening an island from the Intelligence Center switches to your town there (3.4.0-dev.107)
+- "Open this island" / "open the island in the game" now switches the game to one of your towns on that island first (when you have one and the current town is elsewhere), then loads the island view, so a mine opened afterwards belongs to a town on that island. Islands without a town of yours open as before.
+
 ### Changed: dashboard graph legend has the biggest players in its first column (3.4.0-dev.106)
 - The legend under the dashboard graph is now two columns like on the graph page (with the Player / Gain header): the biggest gains fill the first column from the top, the next biggest the second. It used to alternate row by row.
 
