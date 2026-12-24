@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Tavern is read from the reply only, with a dev probe (3.4.0-dev.98)
+- The reply of Cheers! carries the Tavern view again (proven in a dev report: changeView tavern with the template keys citySatisfaction, js_TavernPopulationGrowth, js_TavernPopulationGrowthValue, plus "Your order was carried out."), so the window-reading after the click (dev.95) is removed. The count of satisfied citizens falls back to the template key `citySatisfaction`. The dev report topic "tavern: last view reply" shows the template figures and the markup around the smiley, to find the face.
+
 ### Added: the happiness cell opens the Tavern (3.4.0-dev.97)
 - A click on a happiness cell of the City Info table switches to that town and opens its Tavern, like the Specialty cell and the building levels do. The cell shows a hand cursor. Towns whose Tavern position is not stored yet do nothing (open the city view once).
 

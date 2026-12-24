@@ -91,6 +91,16 @@ tnt.ikariam.install = function () {
                 if (views.some(v => ORDER_VIEWS.test(v))) onReply.orderOpen = Date.now();
                 else if (views.some(v => v !== 'cityDetails')) onReply.orderOpen = 0;
                 if (onReply.orderOpen && Date.now() - onReply.orderOpen < 20 * 60 * 1000 && arr.some(t => Array.isArray(t) && t[0] === 'provideFeedback' && /TXT_ACTION_SUCCESSFUL/.test(JSON.stringify(t[1])))) { onReply.orderOpen = 0; tnt.ikariam.do?.troops?.afterOrder?.(); }
+                // dev report: what a Tavern reply holds (also the reply of Cheers!): the template figures and the markup around the smiley
+                if (tnt.debug?.report) {
+                    const tv = arr.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && t[1][0] === 'tavern');
+                    if (tv) {
+                        const tpl = {}; arr.filter(t => Array.isArray(t) && t[0] === 'updateTemplateData' && t[1] && typeof t[1] === 'object').forEach(t => Object.assign(tpl, t[1]));
+                        const html = typeof tv[1][1] === 'string' ? tv[1][1].replace(/\s+/g, ' ') : '', at = html.search(/Satisfied|smil|citySatisfaction|happy|ecstatic|neutral/i);
+                        const keep = Object.fromEntries(Object.entries(tpl).filter(([k]) => /rowth|atisfaction|avern|mood|smil/i.test(k)).map(([k, v]) => [k, JSON.stringify(v).slice(0, 300)]));
+                        tnt.debug.report('tavern: last view reply', { at: new Date().toTimeString().slice(0, 8), templateFigures: keep, htmlLength: html.length, markupAroundSmiley: at >= 0 ? html.slice(Math.max(0, at - 400), at + 900) : 'no smiley/satisfaction word found in the view html', feedback: JSON.stringify(arr.filter(t => Array.isArray(t) && t[0] === 'provideFeedback').map(t => t[1])).slice(0, 200) });
+                    }
+                }
                 const sp = parseSpyReply(arr);   // Hideout and spy mission window: where the spies are
                 if (sp) tnt.core.bus.emit('ikariam:spies.seen', sp, 'ikariam');
                 if (tnt.debug?.report && Array.isArray(arr)) { const m = arr.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /military|combat|battle/i.test(String(t[1][0]))); if (m) { tnt.debug.report(`battles: reply html (${m[1][0]})`, String(m[1][1]).replace(/\s+/g, ' ').slice(0, 15000)); const rs = /<div class="result"[\s\S]*?<div class="footer"/.exec(String(m[1][1])); if (rs) tnt.debug.report('battles: result block (winners, loot)', rs[0].replace(/\s+/g, ' ')); } }
@@ -206,24 +216,6 @@ tnt.ikariam.install = function () {
             if (!ok && ++mineTries < 40 && /[?&]dialog=(resource|tradegood)\b/.test(search())) setTimeout(tryMine, 500);
         };
         if (/[?&]dialog=(resource|tradegood)\b/.test(search())) setTimeout(tryMine, 500);
-        // Tavern: after "Cheers!" (wine amount set) the game may update the open window without a reply TNT can use: read the window's text
-        // 1.5 s and 5 s later (growth, satisfied citizens, smiley). The reading is the same as for the tavern view of a reply.
-        try {
-            document.addEventListener('click', (ev) => {
-                const el = ev.target && ev.target.closest && ev.target.closest('input[type=submit], input[type=button], button, a.button, .button');
-                if (!el || !/cheers/i.test(String(el.value || el.textContent || ''))) return;
-                [1500, 5000].forEach((ms) => setTimeout(() => {
-                    try {
-                        // the smallest box around the Cheers! button that also holds the "Satisfied citizens" text: only the smiley of this window counts
-                        let box = el; for (let i = 0; i < 10 && box && !/Satisfied\s+citizens/i.test(box.textContent || ''); i++) box = box.parentElement;
-                        if (!box || !/Satisfied\s+citizens/i.test(box.textContent || '')) box = document.getElementById('mainview') || document.body;
-                        const html = box.outerHTML;
-                        const ok = /Serve wine/i.test(box.textContent || '') && tnt.ikariam.observer.observeTavernScreen(html);
-                        tnt.debug?.report?.('tavern: read after Cheers', { after: ms, read: !!ok, box: `${box.tagName}#${box.id}.${box.className}`.slice(0, 80), at: new Date().toTimeString().slice(0, 8), markup: html.replace(/\s+/g, ' ').replace(/<p>[^<]{80,}<\/p>/g, '<p>...</p>').slice(0, 2500) });
-                    } catch (e) { /* never break the game */ }
-                }, ms));
-            }, true);
-        } catch (e) { /* no document */ }
         let bootstrap = tryBootstrap();
         tnt.core.bus.emit('core:ikariam.installed', { responder: a, controllerResponder: b, bootstrap, hasAjax: typeof ajax !== 'undefined' }, 'ikariam');
         let tries = 0;

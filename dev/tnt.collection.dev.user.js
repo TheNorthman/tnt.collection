@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.97
+// @version      3.4.0-dev.98
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1994,6 +1994,7 @@
       const f = /smilies\/(outraged|sad|neutral|happy|ecstatic)\.png/i.exec(html) || /class="[^"]*\b(outraged|sad|neutral|happy|ecstatic)\b[^"]*"/i.exec(html);
       if (f) mood = f[1].toLowerCase();
     }
+    if (satisfaction === null && t && typeof t === "object" && numc(t.citySatisfaction) !== null) satisfaction = numc(t.citySatisfaction);
     if (growth === null && satisfaction === null && !mood) return null;
     return { ...growth === null ? {} : { growth }, ...satisfaction === null ? {} : { satisfiedCitizens: satisfaction }, ...mood ? { mood } : {} };
   }
@@ -2146,12 +2147,6 @@
       const mine = parseMineView(kind, html, template2);
       if (!mine || !background || !isIslandBackground(background)) return false;
       applyData({ headerRaw: null, backgroundRaw: background, view: null, viewRefreshed: false, mine, source: "bootstrap" });
-      return true;
-    }
-    function observeTavernScreen(html) {
-      const tavern = parseTavern(html, null);
-      if (!tavern) return false;
-      applyData({ headerRaw: null, backgroundRaw: null, view: null, viewRefreshed: false, tavern, source: "screen" });
       return true;
     }
     function bootstrap(model, { view = null, background = null } = {}) {
@@ -2334,7 +2329,6 @@
       bootstrap,
       observeMineScreen,
       observeFleet,
-      observeTavernScreen,
       isReady: () => ready,
       cityData: (id) => byCity[id] ? deepFreeze(clone(byCity[id])) : null,
       ownCityIds: () => Object.keys(byCity).map(Number),
@@ -3108,6 +3102,16 @@
             onReply.orderOpen = 0;
             tnt.ikariam.do?.troops?.afterOrder?.();
           }
+          if (tnt.debug?.report) {
+            const tv = arr.find((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && t[1][0] === "tavern");
+            if (tv) {
+              const tpl = {};
+              arr.filter((t) => Array.isArray(t) && t[0] === "updateTemplateData" && t[1] && typeof t[1] === "object").forEach((t) => Object.assign(tpl, t[1]));
+              const html = typeof tv[1][1] === "string" ? tv[1][1].replace(/\s+/g, " ") : "", at = html.search(/Satisfied|smil|citySatisfaction|happy|ecstatic|neutral/i);
+              const keep = Object.fromEntries(Object.entries(tpl).filter(([k]) => /rowth|atisfaction|avern|mood|smil/i.test(k)).map(([k, v]) => [k, JSON.stringify(v).slice(0, 300)]));
+              tnt.debug.report("tavern: last view reply", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), templateFigures: keep, htmlLength: html.length, markupAroundSmiley: at >= 0 ? html.slice(Math.max(0, at - 400), at + 900) : "no smiley/satisfaction word found in the view html", feedback: JSON.stringify(arr.filter((t) => Array.isArray(t) && t[0] === "provideFeedback").map((t) => t[1])).slice(0, 200) });
+            }
+          }
           const sp = parseSpyReply(arr);
           if (sp) tnt.core.bus.emit("ikariam:spies.seen", sp, "ikariam");
           if (tnt.debug?.report && Array.isArray(arr)) {
@@ -3265,24 +3269,6 @@
         if (!ok && ++mineTries < 40 && /[?&]dialog=(resource|tradegood)\b/.test(search())) setTimeout(tryMine, 500);
       };
       if (/[?&]dialog=(resource|tradegood)\b/.test(search())) setTimeout(tryMine, 500);
-      try {
-        document.addEventListener("click", (ev) => {
-          const el = ev.target && ev.target.closest && ev.target.closest("input[type=submit], input[type=button], button, a.button, .button");
-          if (!el || !/cheers/i.test(String(el.value || el.textContent || ""))) return;
-          [1500, 5e3].forEach((ms) => setTimeout(() => {
-            try {
-              let box2 = el;
-              for (let i = 0; i < 10 && box2 && !/Satisfied\s+citizens/i.test(box2.textContent || ""); i++) box2 = box2.parentElement;
-              if (!box2 || !/Satisfied\s+citizens/i.test(box2.textContent || "")) box2 = document.getElementById("mainview") || document.body;
-              const html = box2.outerHTML;
-              const ok = /Serve wine/i.test(box2.textContent || "") && tnt.ikariam.observer.observeTavernScreen(html);
-              tnt.debug?.report?.("tavern: read after Cheers", { after: ms, read: !!ok, box: `${box2.tagName}#${box2.id}.${box2.className}`.slice(0, 80), at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), markup: html.replace(/\s+/g, " ").replace(/<p>[^<]{80,}<\/p>/g, "<p>...</p>").slice(0, 2500) });
-            } catch (e) {
-            }
-          }, ms));
-        }, true);
-      } catch (e) {
-      }
       let bootstrap = tryBootstrap();
       tnt.core.bus.emit("core:ikariam.installed", { responder: a, controllerResponder: b, bootstrap, hasAjax: typeof ajax !== "undefined" }, "ikariam");
       let tries = 0;

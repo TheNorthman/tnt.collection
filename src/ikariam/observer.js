@@ -84,6 +84,7 @@ export function parseTavern(html, t) {
         const f = /smilies\/(outraged|sad|neutral|happy|ecstatic)\.png/i.exec(html) || /class="[^"]*\b(outraged|sad|neutral|happy|ecstatic)\b[^"]*"/i.exec(html);
         if (f) mood = f[1].toLowerCase();
     }
+    if (satisfaction === null && t && typeof t === 'object' && numc(t.citySatisfaction) !== null) satisfaction = numc(t.citySatisfaction);   // template key of the Tavern reply (value not recorded yet)
     if (growth === null && satisfaction === null && !mood) return null;
     return { ...(growth === null ? {} : { growth }), ...(satisfaction === null ? {} : { satisfiedCitizens: satisfaction }), ...(mood ? { mood } : {}) };
 }
@@ -198,15 +199,6 @@ export function createObserver({ bus, now = () => Date.now() }) {
         const mine = parseMineView(kind, html, template);
         if (!mine || !background || !isIslandBackground(background)) return false;
         applyData({ headerRaw: null, backgroundRaw: background, view: null, viewRefreshed: false, mine, source: 'bootstrap' });
-        return true;
-    }
-
-    // observeTavernScreen: the Tavern window as it is on screen (after the wine slider was set and Cheers! pressed the game may update the
-    // window without a reply TNT can read); the hook reads the window's HTML and hands it over here.
-    function observeTavernScreen(html) {
-        const tavern = parseTavern(html, null);
-        if (!tavern) return false;
-        applyData({ headerRaw: null, backgroundRaw: null, view: null, viewRefreshed: false, tavern, source: 'screen' });
         return true;
     }
 
@@ -376,7 +368,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
     }
 
     return {
-        observe, bootstrap, observeMineScreen, observeFleet, observeTavernScreen,
+        observe, bootstrap, observeMineScreen, observeFleet,
         isReady: () => ready,
         cityData: (id) => (byCity[id] ? deepFreeze(clone(byCity[id])) : null),
         ownCityIds: () => Object.keys(byCity).map(Number),
