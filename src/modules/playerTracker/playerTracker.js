@@ -1257,6 +1257,23 @@ function restoreEntering(root, prevKey) {
     }
     renderedKey = nowKey;
     const poke = () => { if (sc) sc.dispatchEvent(new Event('scroll')); };
+    // every change to a different view (also back to the Dashboard): the pane glides to the top. The game's own dialog scrolls by the `top` style of its .mainContent (dev.146 report:
+    // mainContent top:-506px, scrollTop stays 0, wheel turns did not move it), so that style is animated to 0 and the game's scroll handle is put back with it.
+    if (sc && prevKey && nowKey !== prevKey) {
+        const mc = [...sc.children].find(c => /mainContent/.test(c.className)), handle = sc.querySelector('.scroll_area .scroller');
+        const from = mc ? parseFloat(mc.style.top) || 0 : 0;
+        if (mc && from < -2) {
+            const t0 = performance.now(), dur = 350;
+            const stepTop = (now) => {
+                const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);   // ease out
+                mc.style.top = `${(from * (1 - e)).toFixed(1)}px`;
+                if (handle) handle.style.top = `${(parseFloat(handle.style.top) || 0) * (1 - e)}px`;
+                if (k < 1) requestAnimationFrame(stepTop); else { mc.style.top = '0px'; if (handle) handle.style.top = '0px'; poke(); }
+            };
+            requestAnimationFrame(stepTop);
+        } else if (sc.scrollTop > 0) sc.scrollTop = 0;
+        return;
+    }
     if (prevKey && nowKey !== prevKey && viewSec[nowKey]) {
         const fr = root.querySelector(`[data-sec="${viewSec[nowKey]}"]`);
         if (fr) {
@@ -1277,23 +1294,6 @@ function restoreEntering(root, prevKey) {
             step();
             return;
         }
-    }
-    // a different view that was not left scrolled down: the pane glides to the top. The game's own dialog scrolls by the `top` style of its .mainContent (dev.146 report:
-    // mainContent top:-506px, scrollTop stays 0, wheel turns did not move it), so that style is animated to 0 and the game's scroll handle is put back with it.
-    if (sc && prevKey && nowKey !== prevKey && !viewScroll[nowKey]) {
-        const mc = [...sc.children].find(c => /mainContent/.test(c.className)), handle = sc.querySelector('.scroll_area .scroller');
-        const from = mc ? parseFloat(mc.style.top) || 0 : 0;
-        if (mc && from < -2) {
-            const t0 = performance.now(), dur = 350;
-            const stepTop = (now) => {
-                const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);   // ease out
-                mc.style.top = `${(from * (1 - e)).toFixed(1)}px`;
-                if (handle) handle.style.top = `${(parseFloat(handle.style.top) || 0) * (1 - e)}px`;
-                if (k < 1) requestAnimationFrame(stepTop); else { mc.style.top = '0px'; if (handle) handle.style.top = '0px'; poke(); }
-            };
-            requestAnimationFrame(stepTop);
-        } else if (sc.scrollTop > 0) sc.scrollTop = 0;
-        return;
     }
     if (sc) { const y = (nowKey === prevKey ? viewScroll[nowKey] : viewScroll[nowKey]) || 0; sc.scrollTop = y; poke(); requestAnimationFrame(() => { sc.scrollTop = y; }); }
 }

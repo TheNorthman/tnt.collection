@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: the glide to the top also runs going back (3.4.0-dev.148)
+- The glide to the top now runs on every change of view, also with the Dashboard button, the "Intelligence Center" button and other ways back. The old jump back to the frame you came from (never confirmed in the game) is replaced by the glide to the top.
+
 ### Fixed: glide to the top moves the game's own scroll area (3.4.0-dev.147)
 - The dev.146 report showed the game scrolls its dialog by the `top` style of its content box (here -506 px) and ignores wheel turns, so the glide did nothing. The content box and the scroll handle are now animated to the top directly (350 ms).
 
