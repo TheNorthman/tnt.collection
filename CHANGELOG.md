@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: wine on its way counts in the use bar (3.4.0-dev.141)
+- The wine tooltips (town, wine resource, wine header list) ignored transports that were still on their way: the use bar said "4h 47m" and "short for 24h 980" although 2,000 wine was arriving. The incoming wine now counts as stock for the runway bar, the "Wine lasts" figure and the "short for 24h" chip.
+
 ### Added: Constructor's overview refreshes all towns (3.4.0-dev.140)
 - Premium accounts: when the Citizens tab of the Constructor's overview is opened, TNT stores satisfaction, citizens, workers, scientists and priests of every town from that one reply (city.premiumCitizens). The exact satisfaction replaces an older Town Hall figure, so the happiness column is right for all towns at once. The Resources tab with Wine chosen refreshes the wine served per hour of every town. Reader: src/ikariam/premiumView.js (tested). The Building tab is not read yet.
 

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.140
+// @version      3.4.0-dev.141
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -11261,12 +11261,13 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     if (!Array.isArray(list) || !list.length) return null;
     return 100 + 480 * list.reduce((a, b) => a + (Number(b.level) || 0), 0);
   }
-  function wineOutlook(city, now = Date.now()) {
+  function wineOutlook(city, now = Date.now(), incoming = 0) {
     const f = resourceFacts(city, "wine", now);
     if (!Number.isFinite(f.wineSpending) || f.wineSpending <= 0) return null;
     const prod = f.produced ? f.perHour : 0;
     const net = prod - f.wineSpending;
-    const stock = f.estimate !== null ? f.estimate : f.stock;
+    const stock0 = f.estimate !== null ? f.estimate : f.stock;
+    const stock = Number.isFinite(stock0) ? stock0 + (Number(incoming) || 0) : stock0;
     return { net, stock, use: f.wineSpending, coverHours: Number.isFinite(stock) ? Math.max(0, stock / f.wineSpending) : null, hoursLeft: net < 0 && Number.isFinite(stock) ? Math.max(0, stock / -net) : null };
   }
 
@@ -12523,7 +12524,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const rows2 = Object.values(tnt.data.storage.city || {}).filter((c) => c && c.isOwn !== false).map((c) => {
         const f = resourceFacts(c, "wine");
         const prod = f.produced ? f.perHour : 0, cons = Number.isFinite(f.wineSpending) ? f.wineSpending : 0;
-        const w = wineOutlook(c);
+        const w = wineOutlook(c, Date.now(), (() => {
+          try {
+            const id = Object.keys(tnt.data.storage.city || {}).find((k) => tnt.data.storage.city[k] === c);
+            return id ? cargoTotals(incomingTo(tnt.data.storage.movements, id, Date.now(), "wine")).wine || 0 : 0;
+          } catch (e) {
+            return 0;
+          }
+        })());
         return { c, prod, cons, net: prod - cons, hours: w ? w.coverHours : null };
       }).filter((r) => r.prod > 0 || r.cons > 0).sort((a, b) => b.prod - a.prod || b.cons - a.cons);
       if (!rows2.length) return tip({ title: `${name} - nothing seen yet` });
@@ -13171,6 +13179,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   var GREY = "rgba(120,120,120,.35)";
   var bold = (t, col) => `<b style="color:${col || "#000"} !important;">${t}</b>`;
   var ic = (i) => tnt.dataCollector.getIcon(i);
+  var wineOf = (city) => {
+    try {
+      const id = Object.keys(tnt.data.storage.city || {}).find((k) => tnt.data.storage.city[k] === city);
+      return id ? cargoTotals(incomingTo(tnt.data.storage.movements, id, Date.now(), "wine")).wine || 0 : 0;
+    } catch (e) {
+      return 0;
+    }
+  };
   var wineRunwayBar = (w) => iconBar(ic(1), zoneBar({ pct: w.coverHours / 24 / 14 * 100, zones: [{ to: 100 / 14, color: "#ea6b62" }, { to: 50, color: "#f2a23c" }, { to: 100, color: "#7cc47c" }], label: `~${formatDuration(w.coverHours * 3600)}`, right: `use -${fmt(Math.round(w.use))} /h` }));
   var sciOf = (c) => {
     const v = c.townHall?.scientists;
@@ -13340,7 +13356,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const bars = [];
       if (buildBar) bars.push(iconBar(buildBar.iconHtml || "", bar(buildBar)));
       if (okN(th.housing) && th.housing > 0) bars.push(housingBar(Number.isFinite(popN) && popN > 0 ? Math.floor(popN) : th.occupied, th.housing, icon("population", "inhabitants")));
-      const w = wineOutlook(city);
+      const w = wineOutlook(city, Date.now(), wineOf(city));
       if (w && w.coverHours !== null) bars.push(wineRunwayBar(w));
       const face = moodFace(th.mood), gv = Number.isFinite(city.tavern?.growth) ? city.tavern.growth : th.growth;
       const right = [okN(gv) ? col(gv < 0 ? TIP_COLORS.red : "#000", `growth ${gv > 0 ? "+" : ""}${gv} /h`) : "", okN(th.corruption) ? col(th.corruption > 0 ? TIP_COLORS.red : "#000", `corruption ${th.corruption}%`) : ""].filter(Boolean);
@@ -13527,7 +13543,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const mute2 = "#6b5d3c";
       const item = (ico, title, v) => `<span title="${title}" style="white-space:nowrap;margin-right:12px;">${ico} <b style="vertical-align:middle;">${v}</b></span>`;
       const num11 = (v, f = (x) => fmt(x)) => Number.isFinite(v) ? f(v) : "?";
-      const w = wineOutlook(city);
+      const w = wineOutlook(city, Date.now(), wineOf(city));
       const gr = Number.isFinite(tv.growth) ? tv.growth : th.growth;
       const line = [
         item(ic(1), "Wine used per hour", num11(city.wineSpending, (x) => `-${fmt(x)}/h`)),
@@ -13962,7 +13978,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         safeBar = iconBar(icon("safe", "theft security"), sb);
       }
       if (key2 === "wine") {
-        const w = wineOutlook(city);
+        const w = wineOutlook(city, Date.now(), wineOf(city));
         if (w && w.coverHours !== null) lowerBars.push(wineRunwayBar(w));
         if (w && w.net < 0) {
           const short = Math.ceil(-w.net * 24 - w.stock);

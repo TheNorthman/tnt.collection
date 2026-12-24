@@ -115,7 +115,7 @@ tnt.tooltip = {
         const rows = Object.values(tnt.data.storage.city || {}).filter(c => c && c.isOwn !== false).map(c => {
             const f = resourceFacts(c, 'wine');
             const prod = f.produced ? f.perHour : 0, cons = Number.isFinite(f.wineSpending) ? f.wineSpending : 0;
-            const w = wineOutlook(c);
+            const w = wineOutlook(c, Date.now(), (() => { try { const id = Object.keys(tnt.data.storage.city || {}).find(k => tnt.data.storage.city[k] === c); return id ? (cargoTotals(incomingTo(tnt.data.storage.movements, id, Date.now(), 'wine')).wine || 0) : 0; } catch (e) { return 0; } })());
             return { c, prod, cons, net: prod - cons, hours: w ? w.coverHours : null };
         }).filter(r => r.prod > 0 || r.cons > 0).sort((a, b) => b.prod - a.prod || b.cons - a.cons);
         if (!rows.length) return tip({ title: `${name} - nothing seen yet` });

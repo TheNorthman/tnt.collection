@@ -24,6 +24,8 @@ const RES_NAME = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Cryst
 const GREEN = '#7cc47c', RED = '#ea6b62', YELLOW = '#f2c744', BLUE = '#8fb8e0', PURPLE = '#b79ad6', ORANGE = '#f0a35e', GREY = 'rgba(120,120,120,.35)';
 const bold = (t, col) => `<b style="color:${col || '#000'} !important;">${t}</b>`;
 const ic = (i) => tnt.dataCollector.getIcon(i);
+// wine on its way to this town (Trade Fleet), counted into the wine outlook so the use bar and "short for 24h" see it
+const wineOf = (city) => { try { const id = Object.keys(tnt.data.storage.city || {}).find(k => tnt.data.storage.city[k] === city); return id ? (cargoTotals(incomingTo(tnt.data.storage.movements, id, Date.now(), 'wine')).wine || 0) : 0; } catch (e) { return 0; } };
 const wineRunwayBar = (w) => iconBar(ic(1), zoneBar({ pct: w.coverHours / 24 / 14 * 100, zones: [{ to: 100 / 14, color: '#ea6b62' }, { to: 50, color: '#f2a23c' }, { to: 100, color: '#7cc47c' }], label: `~${formatDuration(w.coverHours * 3600)}`, right: `use -${fmt(Math.round(w.use))} /h` }));
 const sciOf = (c) => { const v = c.townHall?.scientists; return Number.isFinite(v) && v !== null ? v : null; };
 const HELM_ICON = '<span style="display:inline-block;width:9px;height:17px;vertical-align:middle;margin-right:3px;background:url(/cdn/all/both/ikipedia/helm.png) no-repeat left top;background-size:contain;mix-blend-mode:multiply;"></span>';   // the game's helmet (see docs/icons.md)
@@ -203,7 +205,7 @@ Object.assign(tnt.tooltip, {
         const bars = [];
         if (buildBar) bars.push(iconBar(buildBar.iconHtml || '', bar(buildBar)));
         if (okN(th.housing) && th.housing > 0) bars.push(housingBar(Number.isFinite(popN) && popN > 0 ? Math.floor(popN) : th.occupied, th.housing, icon('population', 'inhabitants')));
-        const w = wineOutlook(city);
+        const w = wineOutlook(city, Date.now(), wineOf(city));
         if (w && w.coverHours !== null) bars.push(wineRunwayBar(w));
         const face = moodFace(th.mood), gv = Number.isFinite(city.tavern?.growth) ? city.tavern.growth : th.growth;
         const right = [okN(gv) ? col(gv < 0 ? TIP_COLORS.red : '#000', `growth ${gv > 0 ? '+' : ''}${gv} /h`) : '', okN(th.corruption) ? col(th.corruption > 0 ? TIP_COLORS.red : '#000', `corruption ${th.corruption}%`) : ''].filter(Boolean);
@@ -398,7 +400,7 @@ Object.assign(tnt.tooltip, {
         // the story with pictures, in one line: icon + value, the word is the hover
         const item = (ico, title, v) => `<span title="${title}" style="white-space:nowrap;margin-right:12px;">${ico} <b style="vertical-align:middle;">${v}</b></span>`;
         const num = (v, f = (x) => fmt(x)) => (Number.isFinite(v) ? f(v) : '?');
-        const w = wineOutlook(city);
+        const w = wineOutlook(city, Date.now(), wineOf(city));
         const gr = Number.isFinite(tv.growth) ? tv.growth : th.growth;
         const line = [
             item(ic(1), 'Wine used per hour', num(city.wineSpending, (x) => `-${fmt(x)}/h`)),
@@ -805,7 +807,7 @@ Object.assign(tnt.tooltip, {
             safeBar = iconBar(icon('safe', 'theft security'), sb);   // drawn in the Warehouse frame with the Full bar
         }
         if (key === 'wine') {
-            const w = wineOutlook(city);
+            const w = wineOutlook(city, Date.now(), wineOf(city));
             if (w && w.coverHours !== null) lowerBars.push(wineRunwayBar(w));
             if (w && w.net < 0) {
                 const short = Math.ceil(-w.net * 24 - w.stock);
