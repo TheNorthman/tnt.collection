@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Diagnostics: dashboard restore probe (3.4.0-dev.103)
+- Dev report topic "intelligence center: last restore of the view": which frame was wanted, which element scrolls, the frame names on the page and the scroll position 0 to 1.5 s after the change, to find why the dashboard still lands at the bottom.
+
 ### Fixed: back to the dashboard lands on the area you came from (3.4.0-dev.102)
 - The Intelligence Center dashboard now remembers the frame you clicked in (Islands, Players, Latest battles ...) the moment you click it, and scrolls that frame to the top when you come back from the island, player or battle view. The scroll is repeated for half a second while the window settles.
 

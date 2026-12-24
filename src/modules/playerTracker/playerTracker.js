@@ -1235,9 +1235,14 @@ function fitGrids(root) {
         if (avail > 0 && nat > avail) el.style.zoom = String(Math.max(0.5, Math.floor(avail / nat * 100) / 100));
     });
 }
+let restoreLog = null;
 function restoreEntering(root, prevKey) {
     try { fitGrids(root); } catch (err) { /* ignore */ }
     const nowKey = navSortKey(), sc = scrollerOf(root);
+    if (__TNT_DEBUG__) {
+        const lg = restoreLog = { from: prevKey, to: nowKey, wantedSec: viewSec[nowKey] || null, savedScroll: viewScroll[nowKey] ?? null, scroller: sc ? `${sc.tagName.toLowerCase()}${sc.id ? '#' + sc.id : ''}.${String(sc.className).trim().split(/\s+/).join('.')} sh=${sc.scrollHeight} ch=${sc.clientHeight}` : null, secsOnPage: [...root.querySelectorAll('[data-sec]')].map(e => e.getAttribute('data-sec')), top: {} };
+        for (const ms of [0, 100, 300, 700, 1500]) setTimeout(() => { lg.top[ms] = sc ? Math.round(sc.scrollTop) : null; }, ms);
+    }
     renderedKey = nowKey;
     const poke = () => { if (sc) sc.dispatchEvent(new Event('scroll')); };
     if (prevKey && nowKey !== prevKey && viewSec[nowKey]) {
@@ -1489,6 +1494,7 @@ export const playerTrackerModule = {
             catch (err) { /* never break the game */ }
         });
         setTimeout(() => { try { if (Date.now() - (bstore().autoOkAt || 0) > BT_DAY) battleAuto('daily').catch(() => { /* ignore */ }); } catch (err) { /* ignore */ } }, 75000);
+        tnt.debug?.probe?.('intelligence center: last restore of the view', () => restoreLog || 'no view change yet');
         tnt.debug?.probe?.('intelligence center: scroller', () => { const r = document.querySelector('#TNTPlayers .tntPane'); if (!r) return 'pane not open: open the Intelligence Center first'; const chain = []; for (let n = r; n && n !== document.body; n = n.parentElement) chain.push(`${n.tagName.toLowerCase()}${n.id ? '#' + n.id : ''}${n.className && typeof n.className === 'string' ? '.' + n.className.trim().split(/\s+/).join('.') : ''} overflowY=${getComputedStyle(n).overflowY} top=${n.scrollTop} sh=${n.scrollHeight} ch=${n.clientHeight}`); return { chain, saved: viewScroll, secs: viewSec }; });
         tnt.debug?.probe?.('battle report: detailed grid (open a Detailed battle report of one round, then copy the report)', () => { const mv = document.getElementById('mainview'); if (!mv || !/Reserve/.test(mv.innerText || '')) return 'not open'; const html = mv.innerHTML.replace(/\s+/g, ' '); const i = Math.max(0, html.search(/Reserve/i) - 1500); return { length: html.length, html: html.slice(i, i + 9000) }; });
         tnt.debug?.probe?.('intelligence center: last draw error', () => lastDrawError || 'none');

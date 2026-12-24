@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.102
+// @version      3.4.0-dev.103
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -8049,12 +8049,19 @@ ${line}
       if (avail > 0 && nat > avail) el.style.zoom = String(Math.max(0.5, Math.floor(avail / nat * 100) / 100));
     });
   }
+  var restoreLog = null;
   function restoreEntering(root, prevKey) {
     try {
       fitGrids(root);
     } catch (err) {
     }
     const nowKey = navSortKey(), sc = scrollerOf(root);
+    if (true) {
+      const lg = restoreLog = { from: prevKey, to: nowKey, wantedSec: viewSec[nowKey] || null, savedScroll: viewScroll[nowKey] ?? null, scroller: sc ? `${sc.tagName.toLowerCase()}${sc.id ? "#" + sc.id : ""}.${String(sc.className).trim().split(/\s+/).join(".")} sh=${sc.scrollHeight} ch=${sc.clientHeight}` : null, secsOnPage: [...root.querySelectorAll("[data-sec]")].map((e) => e.getAttribute("data-sec")), top: {} };
+      for (const ms of [0, 100, 300, 700, 1500]) setTimeout(() => {
+        lg.top[ms] = sc ? Math.round(sc.scrollTop) : null;
+      }, ms);
+    }
     renderedKey = nowKey;
     const poke = () => {
       if (sc) sc.dispatchEvent(new Event("scroll"));
@@ -8476,6 +8483,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         } catch (err) {
         }
       }, 75e3);
+      tnt.debug?.probe?.("intelligence center: last restore of the view", () => restoreLog || "no view change yet");
       tnt.debug?.probe?.("intelligence center: scroller", () => {
         const r = document.querySelector("#TNTPlayers .tntPane");
         if (!r) return "pane not open: open the Intelligence Center first";
