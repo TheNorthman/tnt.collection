@@ -226,7 +226,21 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             ['tntWorldDimUninhabited', tnt.settings.get('worldDimUninhabited', true) !== false, 'Dim uninhabited islands', 'Show islands without any towns at half brightness on the world map']
         ])), '');
 
-        const tabIC = cols(tnt.playerTracker?.optionsHtml?.() || '', '');
+        const on = (k) => tnt.settings.get(k, true) !== false;
+        const tabIC = cols((tnt.playerTracker?.optionsHtml?.() || '') + section('Reading data', rows([
+            ['tntIcAutoFollow', on('icAutoFollow'), 'Follow players on my islands', 'Follow every player who has a town on an island where you have a town'],
+            ['tntIcAutoBattles', on('icAutoBattles'), 'Read battle reports', 'Read and store new combat reports in the background when the General alerts, and once a day (the game deletes old reports)'],
+            ['tntIcAutoHighscore', on('icAutoHighscore'), 'Read the highscore', 'Read the highscore positions of the followed players in the background, one player every few minutes'],
+            ['tntIcOnlineData', on('icOnlineData'), 'Use online data', 'Ask a public online service for town lists and score history of followed players (only public player names are sent)']
+        ])), section('Dashboard', rows([
+            ['tntIcShow_islands', on('icShow_islands'), 'Islands frame', ''],
+            ['tntIcShow_bad', on('icShow_bad'), 'Weakest donors frame', ''],
+            ['tntIcShow_battles', on('icShow_battles'), 'Latest battles frame', ''],
+            ['tntIcShow_spies', on('icShow_spies'), 'Spies abroad frame', ''],
+            ['tntIcShow_graph', on('icShow_graph'), 'Graph frame', ''],
+            ['tntIcShow_players', on('icShow_players'), 'Players frame', ''],
+            ['tntIcShowStatus', on('icShowStatus'), 'Status box', 'The Status box in the left column with the highscore and battle readings']
+        ])));
         // [label, pane, icon]: the navigation is a game side box (the changeHTML trick, see playerTracker): the mainbox holds the content of the chosen area
         const I = (d) => `<svg viewBox="0 0 16 16" width="16" height="16" style="vertical-align:-3px;margin-right:7px" fill="none" stroke="#542C0F" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
         // The pictures are the game's own header button strips (btn_world.jpg, btn_island.jpg, btn_city.png: three states under each other, normal / hover / pressed,
@@ -358,6 +372,9 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntFleetAutoRefresh': 'fleetAutoRefresh',
             'tntTooltipShowIncome': 'tooltipShowIncome',
             'tntTooltipCityOnlyAlone': 'tooltipCityOnlyAlone',
+            'tntIcAutoFollow': 'icAutoFollow', 'tntIcAutoBattles': 'icAutoBattles', 'tntIcAutoHighscore': 'icAutoHighscore', 'tntIcOnlineData': 'icOnlineData',
+            'tntIcShow_islands': 'icShow_islands', 'tntIcShow_bad': 'icShow_bad', 'tntIcShow_battles': 'icShow_battles', 'tntIcShow_spies': 'icShow_spies',
+            'tntIcShow_graph': 'icShow_graph', 'tntIcShow_players': 'icShow_players', 'tntIcShowStatus': 'icShowStatus',
             'tntTooltipShowTransports': 'tooltipShowTransports',
             'tntTooltipShowProduction': 'tooltipShowProduction',
             'tntWorldDimUninhabited': 'worldDimUninhabited',

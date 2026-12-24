@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: Intelligence Center options tab has the on/off options (3.4.0-dev.109)
+- Options > Intelligence Center now lists the switches: follow players on my islands, read battle reports, read the highscore, use online data, each dashboard frame (Islands, Weakest donors, Latest battles, Spies abroad, Graph, Players) and the Status box. They are the settings the code already read (icAutoFollow, icAutoBattles, icAutoHighscore, icOnlineData, icShow_*, icShowStatus), all on by default, so nothing changes until a box is unticked.
+
 ### Added: option to drop the City column tooltip when Town Hall / Palace is shown (3.4.0-dev.108)
 - Options > City > Tooltips: "No tooltip on the City column next to Town Hall / Palace" (on by default). With the Town Hall or Palace / Governor column shown, the City cell gets no tooltip, because it showed the same as those columns. Untick it to get the tooltip back.
 
