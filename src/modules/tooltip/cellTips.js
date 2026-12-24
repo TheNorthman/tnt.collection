@@ -501,14 +501,14 @@ Object.assign(tnt.tooltip, {
             { k: 'sci', name: 'Scientists', ico: icon('scientist', 'scientists'), color: PURPLE },
             { k: 'pri', name: 'Priests', ico: icon('priest', 'priests'), color: ORANGE },
             { k: 'free', name: 'Free citizens', ico: icon('population', 'free citizens'), color: YELLOW }];
-        // columns: job name | its picture (right aligned, so the pictures line up) | citizens | share
+        // columns: picture + job name (pictures in front, in a fixed-width box so the names line up) | citizens | share
         // jobs table: name | picture | number on a bar in the job's colour (bar length against the biggest job) | share of the inhabitants
         const have = defs.filter(d => job[d.k] !== null);
         const unsplit = unknown.length > 1 ? rest : 0;
         const big = Math.max(1, unsplit, ...have.map(d => job[d.k]));
         const nbar = (n, color) => `<span style="position:relative;display:block;margin-left:14px;min-width:100px;text-align:right;"><span style="position:absolute;left:0;top:1px;bottom:1px;width:${n > 0 ? Math.max(3, Math.round(n / big * 100)) : 0}%;background:${color};border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${bold(fmt(n))}</span></span>`;
-        const rows = have.map(d => ({ sw: null, cells: [d.name, d.ico, nbar(job[d.k], d.color), share(job[d.k])] }));
-        if (unknown.length > 1) rows.push({ sw: null, cells: [`Not split yet (${unknown.map(k => defs.find(d => d.k === k).name.toLowerCase()).join(', ')})`, '', nbar(unsplit, GREY), share(unsplit)] });
+        const rows = have.map(d => ({ sw: null, cells: [`<span style="display:inline-block;width:20px;text-align:center;vertical-align:middle;">${d.ico}</span> ${d.name}`, nbar(job[d.k], d.color), share(job[d.k])] }));
+        if (unknown.length > 1) rows.push({ sw: null, cells: [`<span style="display:inline-block;width:20px;"></span> Not split yet (${unknown.map(k => defs.find(d => d.k === k).name.toLowerCase()).join(', ')})`, nbar(unsplit, GREY), share(unsplit)] });
         const segs = [...defs.map(d => ({ n: job[d.k] || 0, color: d.color, title: `${d.name} ${fmt(job[d.k] || 0)}` })), { n: unsplit, color: GREY, title: `not split yet ${fmt(unsplit)}` }];
         const workers = (job.wood || 0) + (job.lux || 0);
         // housing: unused housing space is lost gold (the town only grows while there is room), so it is the focus bar
@@ -532,7 +532,7 @@ Object.assign(tnt.tooltip, {
         if (goldBar) bars.push(goldBar);
         return tip({
             minWidth: 310, title: `Population · ${cityLabel(city, cityId)}`,
-            topLines: [[frame('Jobs', tnt.tooltip.legendTable(['', '', 'Citizens', 'Share'], rows, [], 2))]], extraBars: bars,
+            topLines: [[frame('Jobs', tnt.tooltip.legendTable(['', 'Citizens', 'Share'], rows, [], 1))]], extraBars: bars,
             chipLines: goldBar ? [] : [[incomeChip(townIncome(cityId))]],
             notes: [unknown.length > 1 ? 'Open this town\'s Town Hall (and its mine screens) once to split the grey part.' : ''].filter(Boolean),
             footer: figures, age: ageSec(city)

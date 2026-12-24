@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Population tooltip, pictures in front of the job names (3.4.0-dev.129)
+- In the Jobs table of the Population tooltip each job picture now stands in front of its name (in a fixed-width box so the names line up) instead of in a separate column.
+
 ### Fixed: queue arrow size and hover (3.4.0-dev.128)
 - The queue arrow is smaller (11 px) and sits 1 px higher; it no longer has its own browser tooltip and ignores the mouse, so the cell's TNT tooltip works over it.
 
