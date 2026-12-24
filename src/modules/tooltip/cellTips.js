@@ -202,7 +202,7 @@ Object.assign(tnt.tooltip, {
         ].filter(Boolean).join('');
         const bars = [];
         if (buildBar) bars.push(iconBar(buildBar.iconHtml || '', bar(buildBar)));
-        if (okN(th.housing) && th.housing > 0) bars.push(housingBar(th.occupied ?? popN, th.housing, icon('population', 'inhabitants')));
+        if (okN(th.housing) && th.housing > 0) bars.push(housingBar(Number.isFinite(popN) && popN > 0 ? Math.floor(popN) : th.occupied, th.housing, icon('population', 'inhabitants')));
         const w = wineOutlook(city);
         if (w && w.coverHours !== null) bars.push(wineRunwayBar(w));
         const face = moodFace(th.mood), gv = Number.isFinite(city.tavern?.growth) ? city.tavern.growth : th.growth;

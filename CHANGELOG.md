@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: Housing bar follows the live population (3.4.0-dev.122)
+- The "Housing xx% full" bar in the Town frame used the occupied space stored from the last Town Hall view, so it stood still while the population line moved. It now uses the same live population as the Population line (the housing space itself still comes from the Town Hall view).
+
 ### Changed: Priests line shows the conversion rate (3.4.0-dev.121)
 - In the Town frame the Priests line has the conversion rate of the population (read from the Temple view) in the middle column: bold green at 100%, red below it. The priests count stays on the right. Needs the Temple opened once.
 

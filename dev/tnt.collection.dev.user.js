@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.121
+// @version      3.4.0-dev.122
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13163,7 +13163,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       ].filter(Boolean).join("");
       const bars = [];
       if (buildBar) bars.push(iconBar(buildBar.iconHtml || "", bar(buildBar)));
-      if (okN(th.housing) && th.housing > 0) bars.push(housingBar(th.occupied ?? popN, th.housing, icon("population", "inhabitants")));
+      if (okN(th.housing) && th.housing > 0) bars.push(housingBar(Number.isFinite(popN) && popN > 0 ? Math.floor(popN) : th.occupied, th.housing, icon("population", "inhabitants")));
       const w = wineOutlook(city);
       if (w && w.coverHours !== null) bars.push(wineRunwayBar(w));
       const face = moodFace(th.mood), gv = Number.isFinite(city.tavern?.growth) ? city.tavern.growth : th.growth;
