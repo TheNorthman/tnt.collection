@@ -333,7 +333,9 @@ function spark(rec) {
     const d = pts.map(([t, v]) => `${((t - t0) / Math.max(1, t1 - t0) * 100).toFixed(1)},${(18 - v / max * 16).toFixed(1)}`).join(' ');
     return `<svg viewBox="0 0 100 20" preserveAspectRatio="none" style="width:100%;height:20px;display:block" title="donations since tracking started"><polyline points="${d}" fill="none" stroke="#4a8f3a" stroke-width="1.6"/></svg>`;
 }
-const crumbs = (...parts) => `<div class="tntPt" style="margin:0 0 4px;position:relative;display:flex;align-items:center;min-height:28px"><input type="button" class="button tntPtBack" style="position:relative;z-index:1" value="\u25C0 Intelligence Center" />${parts.length ? `<b style="position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:15px;color:#542C0F;pointer-events:none">${parts.join(' &rsaquo; ')}</b>` : ''}</div>`;
+// the "back to the dashboard" button, drawn like the Dashboard button of the Navigation box (chevron + word)
+const BACK_BTN = '<a class="button tntPtBack" style="cursor:pointer;display:inline-block;box-sizing:border-box;text-align:left;padding:0 12px 0 10px;position:relative;z-index:1"><svg viewBox="0 0 16 16" width="14" height="14" style="vertical-align:-2px;margin-right:6px" fill="none" stroke="#542C0F" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg>Dashboard</a>';
+const crumbs = (...parts) => `<div class="tntPt" style="margin:0 0 4px;position:relative;display:flex;align-items:center;min-height:28px">${BACK_BTN}${parts.length ? `<b style="position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:15px;color:#542C0F;pointer-events:none">${parts.join(' &rsaquo; ')}</b>` : ''}</div>`;
 
 function ownIslandList(recs) {
     const city = tnt.data.storage.city || {}, map = new Map();
@@ -922,7 +924,7 @@ function mapView() {
     }
     const wait = w && Date.now() - w.at < IKA_WAIT;
     const tools = `<span style="color:${COLOR.dim};font-size:10.5px">${mapBusy ? 'Loading world data...' : w ? `World data ${ago(w.at)} old (updated automatically once a day)` : 'World data has not been read yet: it is loaded automatically.'}</span>${w ? ` <input type="button" class="button tntMapZoom" data-zoom="1.6" value="+" title="Zoom in (or Ctrl + mouse wheel)" /> <input type="button" class="button tntMapZoom" data-zoom="0.625" value="-" title="Zoom out" /> <input type="button" class="button tntMapZoom" data-zoom="0" value="Reset" /> <span style="color:${COLOR.dim};font-size:10.5px" title="Ctrl + wheel zooms at the cursor, drag moves the map, click an island for its players">Ctrl+wheel zoom, drag, click island</span>` : ''}`;
-    return `<div class="tntPt" style="margin:0 0 3px;display:flex;flex-wrap:nowrap;gap:6px;align-items:center"><input type="button" class="button tntPtBack" value="\u25C0 Intelligence Center" />${tools}</div>${mapMsg ? `<div style="color:#c0392b">${esc(mapMsg)}</div>` : ''}${w && !sideBroken ? svg : w ? `<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${svg}</div><div style="width:240px;flex:none;box-sizing:border-box;font-size:11px;padding:6px 8px;border:1px solid #d9c98f;background:#fff9">${mapSel != null ? mapIsland(mapSel, w, own, recs) : mapLegend(w, own, recs)}</div></div>` : ''}`;
+    return `<div class="tntPt" style="margin:0 0 3px;display:flex;flex-wrap:nowrap;gap:6px;align-items:center">${BACK_BTN}${tools}</div>${mapMsg ? `<div style="color:#c0392b">${esc(mapMsg)}</div>` : ''}${w && !sideBroken ? svg : w ? `<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${svg}</div><div style="width:240px;flex:none;box-sizing:border-box;font-size:11px;padding:6px 8px;border:1px solid #d9c98f;background:#fff9">${mapSel != null ? mapIsland(mapSel, w, own, recs) : mapLegend(w, own, recs)}</div></div>` : ''}`;
 }
 
 function playerDetail(rec) {
@@ -1306,7 +1308,7 @@ function rerender() {
         try { root.innerHTML = panelHtml(); } catch (err) {
             lastDrawError = { view: navSortKey(), message: String(err && err.message || err), stack: String(err && err.stack || '').split('\n').slice(0, 4).join(' | ') };
             renderedKey = navSortKey();
-            root.innerHTML = `<div class="tntPt"><input type="button" class="button tntPtBack" value="\u25C0 Intelligence Center" /><div style="color:#b52a2a;margin-top:6px">This view could not be drawn: ${esc(lastDrawError.message)}</div></div>`;
+            root.innerHTML = `<div class="tntPt">${BACK_BTN}<div style="color:#b52a2a;margin-top:6px">This view could not be drawn: ${esc(lastDrawError.message)}</div></div>`;
             return true;
         }
         try { applyTableSorts(root); } catch (err) { lastDrawError = { view: navSortKey(), message: 'sorting: ' + String(err && err.message || err) }; }

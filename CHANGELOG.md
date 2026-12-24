@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: back button looks like the Navigation one (3.4.0-dev.149)
+- The "◀ Intelligence Center" button at the top of every Intelligence Center screen is now "‹ Dashboard", drawn like the Dashboard button in the Navigation box. It does the same as before.
+
 ### Fixed: the glide to the top also runs going back (3.4.0-dev.148)
 - The glide to the top now runs on every change of view, also with the Dashboard button, the "Intelligence Center" button and other ways back. The old jump back to the frame you came from (never confirmed in the game) is replaced by the glide to the top.
 
