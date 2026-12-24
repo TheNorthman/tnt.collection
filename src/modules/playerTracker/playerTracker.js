@@ -1278,6 +1278,20 @@ function restoreEntering(root, prevKey) {
             return;
         }
     }
+    // a different view that was not left scrolled down: the pane glides to the top (the game's own custom scrollbar is moved with wheel turns, like the frame jump above)
+    if (sc && prevKey && nowKey !== prevKey && !viewScroll[nowKey]) {
+        const off = () => root.getBoundingClientRect().top - sc.getBoundingClientRect().top;   // negative = the pane is scrolled down by that much
+        let n = 0;
+        const glide = () => {
+            try {
+                const d = off();
+                if (d < -2 && n < 40) { n++; sc.dispatchEvent(new WheelEvent('wheel', { deltaY: Math.min(-30, d * 0.3), deltaMode: 0, bubbles: true, cancelable: true })); requestAnimationFrame(glide); }
+                else if (n === 0 && sc.scrollTop > 0) sc.scrollTop = 0;
+            } catch (err) { /* ignore */ }
+        };
+        glide();
+        return;
+    }
     if (sc) { const y = (nowKey === prevKey ? viewScroll[nowKey] : viewScroll[nowKey]) || 0; sc.scrollTop = y; poke(); requestAnimationFrame(() => { sc.scrollTop = y; }); }
 }
 function rerender() {

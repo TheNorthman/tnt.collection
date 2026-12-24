@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: Intelligence Center glides to the top on a new view (3.4.0-dev.146)
+- Jumping from a scrolled-down page into a player, island or other screen left the new page at the old scroll position. A different view now scrolls smoothly to the top; going back still returns to the frame you came from. Unverified in the live game: the game's own scrollbar is moved with wheel turns (as the frame jump already does), so the glide may need one more round if it stops short.
+
 ### Added: sortable graph list (3.4.0-dev.145)
 - Click Player, Total, Gain or % in the list under a graph to sort by it; click again to reverse (the arrow shows the order). Standing rule: tables are sortable.
 

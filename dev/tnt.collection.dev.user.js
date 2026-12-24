@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.145
+// @version      3.4.0-dev.146
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -8368,6 +8368,23 @@ ${line}
         step();
         return;
       }
+    }
+    if (sc && prevKey && nowKey !== prevKey && !viewScroll[nowKey]) {
+      const off = () => root.getBoundingClientRect().top - sc.getBoundingClientRect().top;
+      let n2 = 0;
+      const glide = () => {
+        try {
+          const d = off();
+          if (d < -2 && n2 < 40) {
+            n2++;
+            sc.dispatchEvent(new WheelEvent("wheel", { deltaY: Math.min(-30, d * 0.3), deltaMode: 0, bubbles: true, cancelable: true }));
+            requestAnimationFrame(glide);
+          } else if (n2 === 0 && sc.scrollTop > 0) sc.scrollTop = 0;
+        } catch (err) {
+        }
+      };
+      glide();
+      return;
     }
     if (sc) {
       const y = (nowKey === prevKey ? viewScroll[nowKey] : viewScroll[nowKey]) || 0;
