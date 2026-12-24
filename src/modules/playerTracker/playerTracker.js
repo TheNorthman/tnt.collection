@@ -527,11 +527,12 @@ function donationGraph(recs, full = false, focus = '') {
     if (lines.length) {
         const allV = lines.flatMap(l => l.pts.map(x => norm(l, x)));
         let lo = Math.min(0, ...allV), hi = Math.max(0, ...allV);
-        if (graphMode === 'exact') { const mn = Math.min(...allV), mx = Math.max(...allV), pad = Math.max(1e-9, (mx - mn) * 0.04); lo = mn - pad; hi = mx + pad; }   // the real scores: the scale fits the lines, it does not start at 0
+        if (graphMode === 'exact') { const mx = Math.max(...allV); lo = Math.min(0, ...allV); hi = mx + Math.max(1e-9, (mx - lo) * 0.03); }   // the real scores, the scale starts at 0
         if (hi - lo < 1e-9) hi = lo + 1;
         const t0 = Math.min(...lines.map(l => l.pts[0].t)), t1 = Math.max(...lines.map(l => l.pts[l.pts.length - 1].t));
         const X = (t) => 4 + (t - t0) / Math.max(1, t1 - t0) * (W - 8), Y = (v) => H - 6 - (v - lo) / Math.max(1e-9, hi - lo) * (H - 14);
-        const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => lo + (hi - lo) * f);
+        const tickFr = full ? [0, 1 / 8, 2 / 8, 3 / 8, 4 / 8, 5 / 8, 6 / 8, 7 / 8, 1] : [0, 0.25, 0.5, 0.75, 1];
+        const ticks = tickFr.map(f => lo + (hi - lo) * f);
         const yText = (v) => (shape ? `${Math.round(v * 100)}%` : graphMode === 'pct' ? `${v.toFixed(v < 10 ? 1 : 0)}%` : fmtShort(v));
         const grid = full ? ticks.map(v => `<line x1="4" x2="${W - 4}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#e5d9ab" vector-effect="non-scaling-stroke"/>`).join('') : `<line x1="4" x2="${W - 4}" y1="${H - 6}" y2="${H - 6}" stroke="#bbb"/>`;
         const zero = lo < 0 ? `<line x1="4" x2="${W - 4}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="#8a7a5a" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>` : '';
@@ -539,7 +540,7 @@ function donationGraph(recs, full = false, focus = '') {
         const poly = zero + lines.slice().sort((a, b) => (strong(a) - strong(b)) || (a.me ? 1 : 0) - (b.me ? 1 : 0)).map(l => { return `<polyline fill="none" stroke="${colorOf(l)}" stroke-width="${l.me ? 3 : strong(l) ? 2.2 : 1}" ${l.me ? 'stroke-dasharray="6 3" ' : ''}${strong(l) ? '' : 'opacity="0.8" '}vector-effect="non-scaling-stroke" points="${l.pts.map(x => `${X(x.t).toFixed(1)},${Y(norm(l, x)).toFixed(1)}`).join(' ')}"><title>${esc(l.me ? 'Me' : l.name)}</title></polyline>`; }).join('');
         const chart = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${H}px;display:block;background:#fbf4dc;border:1px solid #d9c98f">${grid}${poly}</svg>`;
         if (full) {
-            const dts = [0, 0.25, 0.5, 0.75, 1].map(f => new Date(t0 + (t1 - t0) * f)).map(d => `${d.getUTCDate()}.${d.getUTCMonth() + 1}.`);
+            const dts = [0, 1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6, 1].map(f => new Date(t0 + (t1 - t0) * f)).map(d => `${d.getUTCDate()}.${d.getUTCMonth() + 1}.`);
             svg = `<div style="display:flex;gap:4px"><div style="position:relative;width:46px;height:${H}px;font-size:10px;color:${COLOR.dim};flex:none">${ticks.map(v => `<div style="position:absolute;right:2px;top:${(Y(v) / H * 100).toFixed(1)}%;transform:translateY(-50%)">${yText(v)}</div>`).join('')}</div><div style="flex:1;min-width:0">${chart}<div style="display:flex;justify-content:space-between;font-size:10px;color:${COLOR.dim}">${dts.map(d => `<span>${d}</span>`).join('')}</div></div></div>`;
         } else svg = chart;
     }

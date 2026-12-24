@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: graph scale starts at 0, more lines and numbers (3.4.0-dev.143)
+- The "Exact" graph scale starts at 0 again (zero line visible) and draws the real values above it. The graph page has 8 horizontal lines with numbers (was 4) and 7 dates under the graph (was 5).
+
 ### Changed: graphs show the exact values (3.4.0-dev.142)
 - The Intelligence Center graphs started every line at 0 and drew only the change. New scale "Exact" (now the first button and the default) draws the real value of each player at every reading; the vertical scale fits the lines instead of starting at 0. The old "Points" scale is renamed "Points gained"; "% growth" and "Shape only" stay. The Gain and % columns in the list are unchanged.
 
