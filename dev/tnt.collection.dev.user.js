@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.133
+// @version      3.4.0-dev.134
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7084,6 +7084,7 @@ ${line}
     return don.length >= 2 ? don : local;
   };
   var metricBusy = null;
+  var pgMetric = "donations";
   var graphCtl = "";
   async function ensureMetric(k) {
     var _a;
@@ -7674,9 +7675,10 @@ ${line}
         return `<h4>${esc4(label)}${both ? ` <span style="font-weight:normal;color:${COLOR.dim}">&mdash; &mdash; me</span>` : ""}</h4>${svg}
           <div>Now <b>${fmt2(tr.last)}</b>. Last 7 days <b style="color:${tr.d7 > 0 ? COLOR.up : tr.d7 < 0 ? "#c0392b" : COLOR.dim}">${gain(tr.d7)}</b>, last 30 days <b style="color:${tr.d30 > 0 ? COLOR.up : tr.d30 < 0 ? "#c0392b" : COLOR.dim}">${gain(tr.d30)}</b>.${tr.flatDays >= 3 ? ` <b style="color:#c0392b">No increase for ${tr.flatDays} days.</b>` : ""}</div>`;
       };
-      const kinds = [METRICS.find((x) => x[0] === "donations"), ...METRICS.filter((x) => x[0] !== "donations")].filter(Boolean);
-      const done = kinds.map((x) => [x, graphOf(x)]);
-      const donate = done.map(([, h]) => h).filter(Boolean).join("") + (done.some(([, h]) => !h) ? `<div style="font-size:10.5px;color:${COLOR.dim};margin-top:3px">No history yet: ${done.filter(([, h]) => !h).map(([x]) => esc4(x[1])).join(", ")}. Pick a type on the Graphs page to load it.</div>` : "");
+      const cur = METRICS.some((x) => x[0] === pgMetric) ? pgMetric : "donations", curM = METRICS.find((x) => x[0] === cur);
+      const chips = `<div style="margin:2px 0"><span style="font-size:10.5px">Show:</span> ${METRICS.map(([k, l]) => `<span class="tntToggle${cur === k ? " on" : ""}" data-pg-metric="${k}">${l}</span>`).join(" ")}</div>`;
+      const one = graphOf(curM);
+      const donate = chips + (one || `<div style="font-size:10.5px;color:${COLOR.dim};margin-top:3px">${metricBusy === cur ? "Loading the history..." : `No history for ${esc4(curM[1])} yet.`}</div>`);
       const towns = (m.towns || []).length ? `<h4>Towns: ${m.towns.length}</h4><table><tr><th>Town</th><th>Coords</th><th>Level</th><th>Wood</th><th>Luxury</th></tr>${m.towns.map((t) => `<tr><td>${esc4(t.name)}</td><td>${esc4(t.coords)}</td><td>${fmt2(t.level)}</td><td>${fmt2(t.wood)}</td><td>${GOODS2[t.good] ? `<img src="/cdn/all/both/resources/icon_${GOODS2[t.good]}.png" alt="" style="height:14px;vertical-align:middle" onerror="this.remove()"> ` : ""}${fmt2(t.lux)}</td></tr>`).join("")}</table>
           <div>Total town levels <b>${fmt2(m.towns.reduce((a, t) => a + (t.level || 0), 0))}</b>${(m.alliances || []).length ? `. Alliance history: ${m.alliances.map(esc4).join(", ")}` : ""}</div>` : "";
       body = `${donate}${towns}<div style="font-size:10.5px;color:${COLOR.dim}">Fetched ${ago(m.at)} ago from an online source (data may lag the game).</div>`;
@@ -9017,6 +9019,14 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     const sth = t.closest("th[data-sort-col]");
     if (sth && clickTableSort(sth)) {
       e.preventDefault();
+      return;
+    }
+    const pg = t.closest("[data-pg-metric]");
+    if (pg) {
+      pgMetric = pg.getAttribute("data-pg-metric");
+      rerender();
+      ensureMetric(pgMetric).catch(() => {
+      });
       return;
     }
     const sm = t.closest("[data-sort-mode]");
