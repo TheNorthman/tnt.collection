@@ -6,7 +6,8 @@ import { TNT_UNIT_STATS } from '../../ikariam/static/unitStats.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { RESOURCES, reducerLevels, nextLevel, learnWorldDiscount, costFor } from '../../shared/buildingCosts.js';
 import { icon } from '../../shared/icons.js';
-import { incomingTo, shipsTotals, transportProgress } from '../../shared/incoming.js';
+import { formatDuration } from '../../shared/resourceInfo.js';
+import { incomingTo, shipsTotals, transportProgress, routeKey } from '../../shared/incoming.js';
 // the capital (one per empire) carries the game's Capital icon, floated to the right of the City cell
 const capitalMark = (city) => (city && city.isCapital ? '<img class="tnt_capital" src="//gf1.geo.gfsrv.net/cdn6c/25dc11c13d58746265b98c96fed611.png" alt="Capital" title="Capital" style="float:right;height:16px;width:auto;margin-left:4px">' : '');
 import { applyGroupOrder, moveGroup, sortColumnsByGroup } from './groupOrder.js';
@@ -119,6 +120,11 @@ tnt.tableBuilder = {
             const progs = (test) => fl.filter(f => !f.troops && test(f)).slice(0, 5).map(f => ({ v: prog(f), key: main(f) })).filter(o => o.v !== null);
             shipsIn[id].pctTransporter = progs(f => f.ships?.transport || f.ships?.premium);
             shipsIn[id].pctFreighter = progs(f => f.ships?.freighter);
+            // time to the next arrival of each kind (loading counts with the journey time of the route when known)
+            const routes = tnt.data.storage.fleetRoutes?.routes;
+            const eta = (test) => { const f = fl.find(x => !x.troops && test(x)); return f ? (f.arriveAt - now) / 1000 + (f.loading && routes?.[routeKey(f)] ? routes[routeKey(f)] : 0) : null; };
+            shipsIn[id].etaTransporter = eta(f => f.ships?.transport || f.ships?.premium);
+            shipsIn[id].etaFreighter = eta(f => f.ships?.freighter);
         });
         const anyShips = sortedCityIds.some(id => shipsIn[id].transporter > 0 || shipsIn[id].freighter > 0);
         if (!anyShips && !this.configMode.resources) settings.showTransport = false;
@@ -259,7 +265,7 @@ tnt.tableBuilder = {
         });
         hp.transport = seg(() => {
         if (settings.showTransport) {
-            const th = 'padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;width:46px;min-width:46px;';
+            const th = 'padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;width:70px;min-width:70px;';
             html += `<th class="tnt_center" style="${th}"><span data-resource="transporter" title="Merchant ships on their way" style="display:inline-block;">${icon('ship', 'merchant ship')}</span></th>`;
             html += `<th class="tnt_center" style="${th}"><span data-resource="freighter" title="Freighters on their way" style="display:inline-block;">${icon('freighter', 'freighter')}</span></th>`;
         }
@@ -446,12 +452,16 @@ tnt.tableBuilder = {
                     let bg = 'background-color:#fdf7dd;';
                     if (pct && pct.length) {
                         // one strip per transport (soonest on top, up to 5), stacked edge to edge with no margin or padding, together filling the whole cell; green up to the way done, the number sits on top
-                        const strips = pct.map(({ v, key }, i) => { const x = Math.round(Math.max(0, Math.min(1, v)) * 100); return `linear-gradient(90deg,${GOODS_COLOR[key] || '#7cc47c'} ${x}%,#e6dcb4 ${x}%) 0 ${pct.length > 1 ? Math.round(i * 100 / (pct.length - 1)) : 0}% / 100% ${(100 / pct.length).toFixed(3)}% no-repeat`; });
+                        const strips = pct.map(({ v, key }, i) => { const x = Math.round(Math.max(0, Math.min(1, v)) * 100); return `linear-gradient(90deg,${GOODS_COLOR[key] || '#7cc47c'} ${x}%,#cdbf94 ${x}%) 0 ${pct.length > 1 ? Math.round(i * 100 / (pct.length - 1)) : 0}% / 100% ${(100 / pct.length).toFixed(3)}% no-repeat`; });
                         bg = `background:${strips.join(',')},#fdf7dd;`;
                     }
-                    const w = 'width:46px;min-width:46px;';
+                    const w = 'width:70px;min-width:70px;';
+                    // white number and time with a dark outline on the coloured strips; the next arrival (soonest of this kind) at the right
+                    const txt = pct && pct.length ? 'color:#fff;text-shadow:0 0 2px #000,1px 1px 1px #000,-1px -1px 1px #000;' : '';
+                    const eta = s[k === 'transporter' ? 'etaTransporter' : 'etaFreighter'];
+                    const etaHtml = eta !== null && eta !== undefined ? `<span title="next arrival" style="float:left;font-size:10px;font-weight:bold;margin-top:2px;">${formatDuration(eta)}</span>` : '';
                     html += n > 0
-                        ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;${bg}${w}font-weight:bold;">${n.toLocaleString()}</td>`
+                        ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;${bg}${w}font-weight:bold;${txt}">${etaHtml}${n.toLocaleString()}</td>`
                         : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${w}"></td>`;
                 });
             }
@@ -520,7 +530,7 @@ tnt.tableBuilder = {
         if (settings.showTransport) {
             ['transporter', 'freighter'].forEach(k => {
                 const n = sortedCityIds.reduce((a, id) => a + shipsIn[id][k], 0);
-                html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;width:46px;min-width:46px;">${n > 0 ? n.toLocaleString() : ''}</td>`;
+                html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;width:70px;min-width:70px;">${n > 0 ? n.toLocaleString() : ''}</td>`;
             });
         }
         });

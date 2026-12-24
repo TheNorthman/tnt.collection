@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.6
+// @version      3.5.0-dev.7
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -10169,6 +10169,50 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     return t;
   }
 
+  // src/shared/resourceInfo.js
+  var RESOURCE_KEYS = ["wood", "wine", "marble", "crystal", "sulfur"];
+  var TRADEGOOD_KEYS = { 1: "wine", 2: "marble", 3: "crystal", 4: "sulfur" };
+  function productionPerSecond(city, key2) {
+    if (!city) return null;
+    if (key2 === "wood") return Number.isFinite(city.resourceProduction) ? city.resourceProduction : null;
+    if (!Number.isFinite(city.tradegoodProduction)) return null;
+    return TRADEGOOD_KEYS[city.producedTradegood] === key2 ? city.tradegoodProduction : 0;
+  }
+  function formatDuration(seconds) {
+    if (!Number.isFinite(seconds) || seconds < 0) return "-";
+    const m = Math.floor(seconds / 60);
+    if (m < 1) return "<1m";
+    const d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60;
+    if (d > 0) return `${d}d ${h}h`;
+    if (h > 0) return `${h}h ${mm}m`;
+    return `${mm}m`;
+  }
+  function resourceFacts(city, key2, now = Date.now()) {
+    const stock = Number.isFinite(city?.[key2]) ? city[key2] : null;
+    const perSec = productionPerSecond(city, key2);
+    const capacity = Number.isFinite(city?.capacity?.[key2]) ? city.capacity[key2] : key2 === "wood" && Number.isFinite(city?.max) ? city.max : null;
+    const seenAgo = Number.isFinite(city?.lastUpdate) ? Math.max(0, (now - city.lastUpdate) / 1e3) : null;
+    let estimate = null, secondsToFull = null;
+    if (stock !== null && perSec !== null && perSec > 0 && seenAgo !== null) {
+      estimate = stock + perSec * seenAgo;
+      if (capacity !== null) {
+        estimate = Math.min(estimate, capacity);
+        secondsToFull = Math.max(0, (capacity - estimate) / perSec);
+      }
+    }
+    return {
+      stock,
+      capacity,
+      seenAgo,
+      estimate,
+      secondsToFull,
+      perHour: perSec === null ? null : Math.round(perSec * 3600),
+      per24h: perSec === null ? null : Math.round(perSec * 86400),
+      produced: perSec !== null && perSec > 0,
+      wineSpending: key2 === "wine" && Number.isFinite(city?.wineSpending) ? city.wineSpending : null
+    };
+  }
+
   // src/modules/resourceOverview/columnOrder.js
   var ROW = /<tr\b[^>]*>[\s\S]*?<\/tr>/g;
   var CELL = /<(td|th)\b[^>]*>[\s\S]*?<\/\1>/g;
@@ -10484,6 +10528,13 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const progs = (test) => fl.filter((f) => !f.troops && test(f)).slice(0, 5).map((f) => ({ v: prog(f), key: main(f) })).filter((o) => o.v !== null);
         shipsIn[id].pctTransporter = progs((f) => f.ships?.transport || f.ships?.premium);
         shipsIn[id].pctFreighter = progs((f) => f.ships?.freighter);
+        const routes = tnt.data.storage.fleetRoutes?.routes;
+        const eta = (test) => {
+          const f = fl.find((x) => !x.troops && test(x));
+          return f ? (f.arriveAt - now) / 1e3 + (f.loading && routes?.[routeKey(f)] ? routes[routeKey(f)] : 0) : null;
+        };
+        shipsIn[id].etaTransporter = eta((f) => f.ships?.transport || f.ships?.premium);
+        shipsIn[id].etaFreighter = eta((f) => f.ships?.freighter);
       });
       const anyShips = sortedCityIds.some((id) => shipsIn[id].transporter > 0 || shipsIn[id].freighter > 0);
       if (!anyShips && !this.configMode.resources) settings.showTransport = false;
@@ -10612,7 +10663,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       });
       hp.transport = seg(() => {
         if (settings.showTransport) {
-          const th = "padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;width:46px;min-width:46px;";
+          const th = "padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;width:70px;min-width:70px;";
           html += `<th class="tnt_center" style="${th}"><span data-resource="transporter" title="Merchant ships on their way" style="display:inline-block;">${icon("ship", "merchant ship")}</span></th>`;
           html += `<th class="tnt_center" style="${th}"><span data-resource="freighter" title="Freighters on their way" style="display:inline-block;">${icon("freighter", "freighter")}</span></th>`;
         }
@@ -10779,12 +10830,15 @@ ${root ? domText(root) : "(nothing on screen)"}`;
               if (pct3 && pct3.length) {
                 const strips = pct3.map(({ v, key: key2 }, i) => {
                   const x = Math.round(Math.max(0, Math.min(1, v)) * 100);
-                  return `linear-gradient(90deg,${GOODS_COLOR[key2] || "#7cc47c"} ${x}%,#e6dcb4 ${x}%) 0 ${pct3.length > 1 ? Math.round(i * 100 / (pct3.length - 1)) : 0}% / 100% ${(100 / pct3.length).toFixed(3)}% no-repeat`;
+                  return `linear-gradient(90deg,${GOODS_COLOR[key2] || "#7cc47c"} ${x}%,#cdbf94 ${x}%) 0 ${pct3.length > 1 ? Math.round(i * 100 / (pct3.length - 1)) : 0}% / 100% ${(100 / pct3.length).toFixed(3)}% no-repeat`;
                 });
                 bg = `background:${strips.join(",")},#fdf7dd;`;
               }
-              const w = "width:46px;min-width:46px;";
-              html += n2 > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;${bg}${w}font-weight:bold;">${n2.toLocaleString()}</td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${w}"></td>`;
+              const w = "width:70px;min-width:70px;";
+              const txt3 = pct3 && pct3.length ? "color:#fff;text-shadow:0 0 2px #000,1px 1px 1px #000,-1px -1px 1px #000;" : "";
+              const eta = s[k === "transporter" ? "etaTransporter" : "etaFreighter"];
+              const etaHtml = eta !== null && eta !== void 0 ? `<span title="next arrival" style="float:left;font-size:10px;font-weight:bold;margin-top:2px;">${formatDuration(eta)}</span>` : "";
+              html += n2 > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;${bg}${w}font-weight:bold;${txt3}">${etaHtml}${n2.toLocaleString()}</td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${w}"></td>`;
             });
           }
         });
@@ -10848,7 +10902,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         if (settings.showTransport) {
           ["transporter", "freighter"].forEach((k) => {
             const n2 = sortedCityIds.reduce((a, id) => a + shipsIn[id][k], 0);
-            html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;width:46px;min-width:46px;">${n2 > 0 ? n2.toLocaleString() : ""}</td>`;
+            html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;width:70px;min-width:70px;">${n2 > 0 ? n2.toLocaleString() : ""}</td>`;
           });
         }
       });
@@ -11327,50 +11381,6 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   }
   function trimMainToFleet({ main, others = 0, capacity }) {
     return Math.max(0, Math.min(main, capacity - others));
-  }
-
-  // src/shared/resourceInfo.js
-  var RESOURCE_KEYS = ["wood", "wine", "marble", "crystal", "sulfur"];
-  var TRADEGOOD_KEYS = { 1: "wine", 2: "marble", 3: "crystal", 4: "sulfur" };
-  function productionPerSecond(city, key2) {
-    if (!city) return null;
-    if (key2 === "wood") return Number.isFinite(city.resourceProduction) ? city.resourceProduction : null;
-    if (!Number.isFinite(city.tradegoodProduction)) return null;
-    return TRADEGOOD_KEYS[city.producedTradegood] === key2 ? city.tradegoodProduction : 0;
-  }
-  function formatDuration(seconds) {
-    if (!Number.isFinite(seconds) || seconds < 0) return "-";
-    const m = Math.floor(seconds / 60);
-    if (m < 1) return "<1m";
-    const d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60;
-    if (d > 0) return `${d}d ${h}h`;
-    if (h > 0) return `${h}h ${mm}m`;
-    return `${mm}m`;
-  }
-  function resourceFacts(city, key2, now = Date.now()) {
-    const stock = Number.isFinite(city?.[key2]) ? city[key2] : null;
-    const perSec = productionPerSecond(city, key2);
-    const capacity = Number.isFinite(city?.capacity?.[key2]) ? city.capacity[key2] : key2 === "wood" && Number.isFinite(city?.max) ? city.max : null;
-    const seenAgo = Number.isFinite(city?.lastUpdate) ? Math.max(0, (now - city.lastUpdate) / 1e3) : null;
-    let estimate = null, secondsToFull = null;
-    if (stock !== null && perSec !== null && perSec > 0 && seenAgo !== null) {
-      estimate = stock + perSec * seenAgo;
-      if (capacity !== null) {
-        estimate = Math.min(estimate, capacity);
-        secondsToFull = Math.max(0, (capacity - estimate) / perSec);
-      }
-    }
-    return {
-      stock,
-      capacity,
-      seenAgo,
-      estimate,
-      secondsToFull,
-      perHour: perSec === null ? null : Math.round(perSec * 3600),
-      per24h: perSec === null ? null : Math.round(perSec * 86400),
-      produced: perSec !== null && perSec > 0,
-      wineSpending: key2 === "wine" && Number.isFinite(city?.wineSpending) ? city.wineSpending : null
-    };
   }
 
   // src/shared/cityFacts.js
