@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.152
+// @version      3.5.0-dev.1
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -323,7 +323,8 @@
         showBuildingsTable: this.get("cityShowBuildingsTable", true),
         showArmy: this.get("cityShowArmy", true),
         showFleet: this.get("cityShowFleet", true),
-        showMines: this.get("cityShowMines", true)
+        showMines: this.get("cityShowMines", true),
+        showTransport: this.get("cityShowTransport", true)
       };
     },
     // Get all feature settings
@@ -384,6 +385,7 @@
         "cityShowArmy": true,
         "cityShowFleet": true,
         "cityShowMines": true,
+        "cityShowTransport": true,
         "notificationAdvisors": true,
         "notificationSound": true,
         "citySwitcherActive": false,
@@ -940,11 +942,14 @@
         ],
         mines: [
           ["mines", "tntCityShowMines", resourceSettings.showMines, "Mines", "Show the wood and luxury mine levels"]
+        ],
+        transport: [
+          ["transport", "tntCityShowTransport", resourceSettings.showTransport, "Transport", "Merchant ships and freighters on their way to each town (only while something is coming). Hover for the Transport frame"]
         ]
       };
-      const labels = { cityInfo: "City info", resources: "Resources", military: "Military", mines: "Mines" };
+      const labels = { cityInfo: "City info", resources: "Resources", military: "Military", mines: "Mines", transport: "Transport" };
       const savedCols = (tnt.settings.get("columnOrder") || {}).tnt_resources_table || {};
-      const groups = applyGroupOrder(["cityInfo", "resources", "military", "mines"], tnt.settings.get("resourceGroupOrder"));
+      const groups = applyGroupOrder(["cityInfo", "resources", "military", "mines", "transport"], tnt.settings.get("resourceGroupOrder"));
       let html = row("tntCityShowResources", resourceSettings.showResources, "Show TNT overview", "Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it");
       html += row("tntCityAutoHideGreen", tnt.settings.get("cityAutoHideGreen", false) === true, "Hide finished columns", "Hide Population, Citizens, Gold per hour and Scientists while every town shows them green (full housing, full employment, positive income, full Academy). They come back as soon as one town is not green");
       groups.forEach((g) => {
@@ -1143,6 +1148,7 @@
       "tntCityShowArmy": "cityShowArmy",
       "tntCityShowFleet": "cityShowFleet",
       "tntCityShowMines": "cityShowMines",
+      "tntCityShowTransport": "cityShowTransport",
       "tntNotificationAdvisors": "notificationAdvisors",
       "tntNotificationSound": "notificationSound",
       "tntMerchantNavyExpandAll": "merchantNavyExpandAll",
@@ -4783,6 +4789,15 @@
   function incomingTo(movements, cityId, now = Date.now(), key2 = null, cityName = null) {
     if (!movements || movements.v !== MOVEMENTS_VERSION || !Array.isArray(movements.fleets)) return [];
     return movements.fleets.filter((f) => (Number(f.to?.id) === Number(cityId) || f.to?.id == null && cityName && f.to?.name === cityName) && Number.isFinite(f.arriveAt) && f.arriveAt > now && (f.troops ? !key2 && f.units?.count > 0 : Object.values(f.cargo || {}).some((n2) => n2 > 0) && (!key2 || f.cargo[key2] > 0))).sort((a, b) => a.arriveAt - b.arriveAt);
+  }
+  function shipsTotals(fleets) {
+    const t = { transporter: 0, freighter: 0 };
+    (fleets || []).forEach((f) => {
+      if (f.troops) return;
+      t.transporter += (f.ships?.transport || 0) + (f.ships?.premium || 0);
+      t.freighter += f.ships?.freighter || 0;
+    });
+    return t;
   }
   function cargoTotals(fleets) {
     const t = {};
@@ -10227,7 +10242,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     "military:militaryUnits": "cityShowMilitaryUnits",
     "military:navy": "cityShowNavy",
     "mines:wood": "cityShowMines",
-    "mines:luxury": "cityShowMines"
+    "mines:luxury": "cityShowMines",
+    "transport:transporter": "cityShowTransport",
+    "transport:freighter": "cityShowTransport"
   };
   var RESOURCES2 = ["wood", "wine", "marble", "crystal", "sulfur"];
   var esc5 = (v) => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
@@ -10353,7 +10370,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
 
   // src/modules/resourceOverview/tableBuilder.js
   var capitalMark = (city) => city && city.isCapital ? '<img class="tnt_capital" src="//gf1.geo.gfsrv.net/cdn6c/25dc11c13d58746265b98c96fed611.png" alt="Capital" title="Capital" style="float:right;height:16px;width:auto;margin-left:4px">' : "";
-  var RESOURCE_GROUPS = ["cityInfo", "resources", "military", "mines"];
+  var RESOURCE_GROUPS = ["cityInfo", "resources", "military", "mines", "transport"];
   var GROUP_TH_STYLE = "background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;";
   var groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
   tnt.tableBuilder = {
@@ -10446,6 +10463,13 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       if (sortedCityIds.length === 0) {
         return "<div>No city data available</div>";
       }
+      const shipsIn = {};
+      sortedCityIds.forEach((id) => {
+        const c = cities[id] || {};
+        shipsIn[id] = shipsTotals(incomingTo(tnt.data.storage.movements, id, Date.now(), null, c.cityName || c.name || null));
+      });
+      const anyShips = sortedCityIds.some((id) => shipsIn[id].transporter > 0 || shipsIn[id].freighter > 0);
+      if (!anyShips && !this.configMode.resources) settings.showTransport = false;
       let cityColspan = 0;
       if (settings.showTownHall) cityColspan++;
       if (settings.showPalace) cityColspan++;
@@ -10464,6 +10488,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       let militarySpan = 0;
       if (settings.showMilitaryUnits) militarySpan++;
       if (settings.showNavy) militarySpan++;
+      const transportSpan = settings.showTransport ? 2 : 0;
       const minesSpan = settings.showMines ? 2 : 0;
       let html = '<table id="tnt_resources_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>';
       const seg = (fn) => {
@@ -10482,7 +10507,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         cityInfo: cityColspan > 0 ? groupTh("cityInfo", cityColspan, "City Info") : "",
         resources: resourcesSpan > 0 ? groupTh("resources", resourcesSpan, "Resources") : "",
         military: militarySpan > 0 ? groupTh("military", militarySpan, "Military") : "",
-        mines: minesSpan > 0 ? groupTh("mines", minesSpan, "Mines") : ""
+        mines: minesSpan > 0 ? groupTh("mines", minesSpan, "Mines") : "",
+        transport: transportSpan > 0 ? groupTh("transport", transportSpan, "Transport") : ""
       });
       html += "</tr>";
       html += '<tr class="tnt_subcategory_header">';
@@ -10566,6 +10592,13 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       hp.mines = seg(() => {
         if (settings.showMines) html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;"><span class="tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="header" data-mine="wood">' + tnt.dataCollector.getIcon(0) + "</span></th>";
         if (settings.showMines) html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;"><span class="tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="header" data-mine="luxury"><img class="tnt_resource_icon" alt="Resources" src="//gf2.geo.gfsrv.net/cdn77/71de7ac5a3d6db694906cf6d28d913.png"></span></th>';
+      });
+      hp.transport = seg(() => {
+        if (settings.showTransport) {
+          const th = "padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;";
+          html += `<th class="tnt_center" style="${th}"><span data-resource="transporter" title="Merchant ships on their way" style="display:inline-block;">${icon("ship", "merchant ship")}</span></th>`;
+          html += `<th class="tnt_center" style="${th}"><span data-resource="freighter" title="Freighters on their way" style="display:inline-block;">${icon("freighter", "freighter")}</span></th>`;
+        }
       });
       html += join(hp);
       html += "</tr>";
@@ -10720,6 +10753,15 @@ ${root ? domText(root) : "(nothing on screen)"}`;
             html += `<td class="tnt_mine_luxury tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="cell" data-mine="luxury" data-city-id="${cityId}" style="cursor:pointer;padding:4px;text-align:center;border:1px solid #000;background-color:${luxBg};">${luxIcon}${lvlUp("tradegood", isl?.tradegoodUpgradeEnd, isl?.tradegoodLevel)}</td>`;
           }
         });
+        p.transport = seg(() => {
+          if (settings.showTransport) {
+            const s = shipsIn[cityId];
+            ["transporter", "freighter"].forEach((k) => {
+              const n2 = s[k];
+              html += n2 > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${n2.toLocaleString()}</td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;"></td>`;
+            });
+          }
+        });
         html += join(p);
         html += "</tr>";
       });
@@ -10774,6 +10816,14 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       tp.mines = seg(() => {
         if (settings.showMines) {
           html += '<td style="padding:4px;border:1px solid #000;background-color:#faeac6;"></td><td style="padding:4px;border:1px solid #000;background-color:#faeac6;"></td>';
+        }
+      });
+      tp.transport = seg(() => {
+        if (settings.showTransport) {
+          ["transporter", "freighter"].forEach((k) => {
+            const n2 = sortedCityIds.reduce((a, id) => a + shipsIn[id][k], 0);
+            html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${n2 > 0 ? n2.toLocaleString() : ""}</td>`;
+          });
         }
       });
       html += join(tp);
@@ -13319,7 +13369,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     };
     return { isl, wood: one("wood", isl?.woodLevel), lux: one("tradegood", isl?.tradegoodLevel) };
   }
-  function incomingBlock(cityId, key2 = null) {
+  function incomingBlock(cityId, key2 = null, force = false) {
     var _a;
     const mv = tnt.data.storage.movements, now = Date.now();
     const own = incomingTo(mv, cityId, now, key2, tnt.data.storage.city?.[cityId]?.cityName || tnt.data.storage.city?.[cityId]?.name || null);
@@ -13358,7 +13408,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const total = cargoTotals(goodsFleets);
     const totalLine = fleets.length > 1 ? `<div style="display:flex;justify-content:space-between;gap:10px;border-top:1px solid ${TIP_COLORS.line};margin-top:2px;padding-top:1px;white-space:nowrap;"><span>${[goodsFleets.length ? goods(total) : "", troopFleets.length ? `${HELM}${bold(fmt(troopFleets.reduce((a, f) => a + (f.units?.count || 0), 0)))}` : ""].filter(Boolean).join(" ")}</span><span>${bold("Total")} ${mute(`${fleets.length} shipments`)}</span></div>` : "";
     const table = tnt.tooltip.legendTable(["", "From", "In"], rows2, ["left", "left", "right"], 2);
-    return { html: optOn("tooltipShowTransports") ? frame("Transport", table + totalLine) : "", total, fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1e3) };
+    return { html: force || optOn("tooltipShowTransports") ? frame("Transport", table + totalLine) : "", total, fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1e3) };
   }
   Object.assign(tnt.tooltip, {
     // The Town frame, shared by the town name tooltip and the Town Hall cell tooltip: people and jobs, money, research, action points,
@@ -13667,6 +13717,13 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     incomingHtml(cityId) {
       const inc = cityId ? incomingBlock(cityId) : null;
       return inc ? inc.html : "";
+    },
+    // Transport column of the Resources table: the Transport frame of that town (always, whatever the tooltip option says).
+    transportTip(cityId) {
+      const city = tnt.data.storage.city?.[cityId];
+      const inc = cityId ? incomingBlock(cityId, null, true) : null;
+      if (!inc) return null;
+      return tip({ minWidth: 300, title: cityLabel(city, `City ${cityId}`), topLines: [[inc.html]], age: inc.seenAgo });
     },
     // Population cell: where the inhabitants are (mine workers, free citizens, the rest) and the town income.
     populationTip(cityId) {
@@ -14347,6 +14404,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           return tnt.tooltip.damageTip(cityId, "fleet");
         case "total":
           return tnt.tooltip.totalTip($el.data("total-res"));
+        case "transport":
+          return tnt.tooltip.transportTip(cityId);
         case "gold":
           return tnt.tooltip.goldTip(cityId);
         case "goldHeader":

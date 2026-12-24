@@ -14,6 +14,14 @@ export function incomingTo(movements, cityId, now = Date.now(), key = null, city
         .sort((a, b) => a.arriveAt - b.arriveAt);
 }
 
+// Ships on their way to a town: { transporter, freighter } summed over the goods fleets (troop transports use war ships, not counted).
+// The premium merchant ship counts as a transporter.
+export function shipsTotals(fleets) {
+    const t = { transporter: 0, freighter: 0 };
+    (fleets || []).forEach(f => { if (f.troops) return; t.transporter += (f.ships?.transport || 0) + (f.ships?.premium || 0); t.freighter += f.ships?.freighter || 0; });
+    return t;
+}
+
 // Total per resource of a list of fleets
 export function cargoTotals(fleets) {
     const t = {};

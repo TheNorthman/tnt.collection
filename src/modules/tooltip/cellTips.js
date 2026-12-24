@@ -118,7 +118,7 @@ function mineWorkers(cityId) {
 
 // Goods on their way to a town (Trade Fleet view, see game-mechanics.md): a table of shipments, soonest first, and their totals.
 // key: only that resource. Returns { html, total, fleets, seenAgo } or null when nothing is coming.
-function incomingBlock(cityId, key = null) {
+function incomingBlock(cityId, key = null, force = false) {
     const mv = tnt.data.storage.movements, now = Date.now();
     const own = incomingTo(mv, cityId, now, key, tnt.data.storage.city?.[cityId]?.cityName || tnt.data.storage.city?.[cityId]?.name || null);
     // soldiers and war ships from the General's Troop movements (deployments are not in the Trade Fleet); not for a single resource
@@ -163,7 +163,7 @@ function incomingBlock(cityId, key = null) {
     // the total is its own line under the table (as a table row its long goods cell made the whole tooltip wide)
     const totalLine = fleets.length > 1 ? `<div style="display:flex;justify-content:space-between;gap:10px;border-top:1px solid ${TIP_COLORS.line};margin-top:2px;padding-top:1px;white-space:nowrap;"><span>${[goodsFleets.length ? goods(total) : '', troopFleets.length ? `${HELM}${bold(fmt(troopFleets.reduce((a, f) => a + (f.units?.count || 0), 0)))}` : ''].filter(Boolean).join(' ')}</span><span>${bold('Total')} ${mute(`${fleets.length} shipments`)}</span></div>` : '';
     const table = tnt.tooltip.legendTable(['', 'From', 'In'], rows, ['left', 'left', 'right'], 2);
-    return { html: optOn('tooltipShowTransports') ? frame('Transport', table + totalLine) : '', total, fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1000) };
+    return { html: force || optOn('tooltipShowTransports') ? frame('Transport', table + totalLine) : '', total, fleets, seenAgo: Math.max(0, (now - (mv.seenAt || now)) / 1000) };
 }
 
 Object.assign(tnt.tooltip, {
@@ -474,6 +474,14 @@ Object.assign(tnt.tooltip, {
     incomingHtml(cityId) {
         const inc = cityId ? incomingBlock(cityId) : null;
         return inc ? inc.html : '';
+    },
+
+    // Transport column of the Resources table: the Transport frame of that town (always, whatever the tooltip option says).
+    transportTip(cityId) {
+        const city = tnt.data.storage.city?.[cityId];
+        const inc = cityId ? incomingBlock(cityId, null, true) : null;
+        if (!inc) return null;
+        return tip({ minWidth: 300, title: cityLabel(city, `City ${cityId}`), topLines: [[inc.html]], age: inc.seenAgo });
     },
 
     // Population cell: where the inhabitants are (mine workers, free citizens, the rest) and the town income.
@@ -1103,6 +1111,7 @@ Object.assign(tnt.tooltip, {
             case 'damage-army': return tnt.tooltip.damageTip(cityId, 'army');
             case 'damage-fleet': return tnt.tooltip.damageTip(cityId, 'fleet');
             case 'total': return tnt.tooltip.totalTip($el.data('total-res'));
+            case 'transport': return tnt.tooltip.transportTip(cityId);
             case 'gold': return tnt.tooltip.goldTip(cityId);
             case 'goldHeader': return tnt.tooltip.goldHeaderTip();
             case 'happiness': return tnt.tooltip.happinessTip(cityId);

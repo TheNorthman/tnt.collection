@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseFleetView } from '../../src/ikariam/fleetView.js';
-import { incomingTo, cargoTotals, toMovements } from '../../src/shared/incoming.js';
+import { incomingTo, shipsTotals, cargoTotals, toMovements } from '../../src/shared/incoming.js';
 
 const pay = (...goods) => `<div class="payload"><span class="textLabel">Cargo :</span> ${goods.flatMap(([title, n]) => Array.from({ length: n }, () => `<img src="x.png" title="${title}" alt="" />`)).join('')}</div>`;
 const ships = (t, f) => `<td class="transports headline">${t + f} <div class="tooltip"><table class="breakdown_table"><tr><td><span class="ship_transport icon40"></span></td> <td>${t}</td> </tr><tr><td><span class="ship_premium_transport icon40"></span></td> <td>0</td> </tr><tr><td><span class="ship_freighter icon40"></span></td> <td>${f}</td> </tr></table></div></td>`;
@@ -65,4 +65,14 @@ test('troop transports (section "Troop transports") are read as soldiers, not go
     const mv = toMovements(r, 0);
     assert.equal(incomingTo(mv, 7, 1000).length, 1);
     assert.equal(incomingTo(mv, 7, 1000, 'wood').length, 0);
+});
+
+test('shipsTotals sums merchant ships (premium included) and freighters of goods fleets, not troop transports', () => {
+  const t = shipsTotals([
+    { ships: { transport: 3, premium: 1, freighter: 0 } },
+    { ships: { transport: 0, premium: 0, freighter: 2 } },
+    { troops: true, ships: { transport: 9, premium: 0, freighter: 0 } }
+  ]);
+  assert.deepEqual(t, { transporter: 4, freighter: 2 });
+  assert.deepEqual(shipsTotals(null), { transporter: 0, freighter: 0 });
 });

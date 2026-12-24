@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added: Transport column in the Resources table (3.5.0-dev.1)
+- New column group **Transport** with two columns: merchant ship icon and freighter icon. Each town that has goods coming shows how many ships (premium merchant ships count with the merchant ships); other towns stay empty, and the Total row sums them. The whole group only shows while at least one town has a transport on its way (always in config mode).
+- Hovering a number shows the town's Transport frame (the same as in the town tooltip), also when "Show Transports" is off for the other tooltips.
+- Option *Transport* in Options > City (drag the group like the others); Hide column and drag-to-reorder work in config mode. Setting `cityShowTransport`, default on.
+
 ## [3.5.0] - 2026-12-24
 
 Built from dev builds 3.4.0-dev.107 to dev.152 (branch `claude.ai`). Details in `docs/features.md`; game facts in `docs/architecture/game-mechanics.md`.

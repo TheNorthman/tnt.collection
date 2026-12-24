@@ -6,6 +6,7 @@ import { TNT_UNIT_STATS } from '../../ikariam/static/unitStats.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { RESOURCES, reducerLevels, nextLevel, learnWorldDiscount, costFor } from '../../shared/buildingCosts.js';
 import { icon } from '../../shared/icons.js';
+import { incomingTo, shipsTotals } from '../../shared/incoming.js';
 // the capital (one per empire) carries the game's Capital icon, floated to the right of the City cell
 const capitalMark = (city) => (city && city.isCapital ? '<img class="tnt_capital" src="//gf1.geo.gfsrv.net/cdn6c/25dc11c13d58746265b98c96fed611.png" alt="Capital" title="Capital" style="float:right;height:16px;width:auto;margin-left:4px">' : '');
 import { applyGroupOrder, moveGroup, sortColumnsByGroup } from './groupOrder.js';
@@ -13,7 +14,7 @@ import { orderTableColumns, moveColumn } from './columnOrder.js';
 import { applyConfigMode, HIDE_OPTION } from './configMode.js';
 import { moodFace, empireMood } from '../../shared/mood.js';
 
-const RESOURCE_GROUPS = ['cityInfo', 'resources', 'military', 'mines'];
+const RESOURCE_GROUPS = ['cityInfo', 'resources', 'military', 'mines', 'transport'];
 const GROUP_TH_STYLE = 'background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;';
 const groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
 // Table builder - Complete implementation matching working HTML structure
@@ -101,6 +102,16 @@ tnt.tableBuilder = {
             return '<div>No city data available</div>';
         }
 
+        // Transport group: ships on their way to each town (Trade Fleet view). The group only shows while a town has something coming
+        // (always in config mode, so it can be hidden or moved).
+        const shipsIn = {};
+        sortedCityIds.forEach(id => {
+            const c = cities[id] || {};
+            shipsIn[id] = shipsTotals(incomingTo(tnt.data.storage.movements, id, Date.now(), null, c.cityName || c.name || null));
+        });
+        const anyShips = sortedCityIds.some(id => shipsIn[id].transporter > 0 || shipsIn[id].freighter > 0);
+        if (!anyShips && !this.configMode.resources) settings.showTransport = false;
+
         // Calculate colspan for City and Resources columns, based on enabled settings
         let cityColspan = 0; // Town Hall, Palace / Governor and the optional city info columns (the City name column is not counted)
         if (settings.showTownHall) cityColspan++;
@@ -123,6 +134,7 @@ tnt.tableBuilder = {
         if (settings.showMilitaryUnits) militarySpan++;
         if (settings.showNavy) militarySpan++;
 
+        const transportSpan = settings.showTransport ? 2 : 0;   // merchant ships, freighters
         const minesSpan = settings.showMines ? 2 : 0;   // wood mine level, luxury mine level (island data, shared by cities on one island)
 
         // Build the HTML table structure
@@ -140,7 +152,8 @@ tnt.tableBuilder = {
             cityInfo: cityColspan > 0 ? groupTh('cityInfo', cityColspan, 'City Info') : '',
             resources: resourcesSpan > 0 ? groupTh('resources', resourcesSpan, 'Resources') : '',
             military: militarySpan > 0 ? groupTh('military', militarySpan, 'Military') : '',
-            mines: minesSpan > 0 ? groupTh('mines', minesSpan, 'Mines') : ''
+            mines: minesSpan > 0 ? groupTh('mines', minesSpan, 'Mines') : '',
+            transport: transportSpan > 0 ? groupTh('transport', transportSpan, 'Transport') : ''
         });
         html += '</tr>';
 
@@ -232,6 +245,13 @@ tnt.tableBuilder = {
         hp.mines = seg(() => {
         if (settings.showMines) html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;"><span class="tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="header" data-mine="wood">' + tnt.dataCollector.getIcon(0) + '</span></th>';
         if (settings.showMines) html += '<th class="tnt_center" style="padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;"><span class="tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="header" data-mine="luxury"><img class="tnt_resource_icon" alt="Resources" src="//gf2.geo.gfsrv.net/cdn77/71de7ac5a3d6db694906cf6d28d913.png"></span></th>';
+        });
+        hp.transport = seg(() => {
+        if (settings.showTransport) {
+            const th = 'padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;';
+            html += `<th class="tnt_center" style="${th}"><span data-resource="transporter" title="Merchant ships on their way" style="display:inline-block;">${icon('ship', 'merchant ship')}</span></th>`;
+            html += `<th class="tnt_center" style="${th}"><span data-resource="freighter" title="Freighters on their way" style="display:inline-block;">${icon('freighter', 'freighter')}</span></th>`;
+        }
         });
         html += join(hp);
         html += '</tr>';
@@ -406,6 +426,17 @@ tnt.tableBuilder = {
             }
 
             });
+            p.transport = seg(() => {
+            if (settings.showTransport) {
+                const s = shipsIn[cityId];
+                ['transporter', 'freighter'].forEach(k => {
+                    const n = s[k];
+                    html += n > 0
+                        ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${n.toLocaleString()}</td>`
+                        : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;"></td>`;
+                });
+            }
+            });
             html += join(p);
             html += '</tr>';
         });
@@ -464,6 +495,14 @@ tnt.tableBuilder = {
         tp.mines = seg(() => {
         if (settings.showMines) {
             html += '<td style="padding:4px;border:1px solid #000;background-color:#faeac6;"></td><td style="padding:4px;border:1px solid #000;background-color:#faeac6;"></td>';
+        }
+        });
+        tp.transport = seg(() => {
+        if (settings.showTransport) {
+            ['transporter', 'freighter'].forEach(k => {
+                const n = sortedCityIds.reduce((a, id) => a + shipsIn[id][k], 0);
+                html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${n > 0 ? n.toLocaleString() : ''}</td>`;
+            });
         }
         });
         html += join(tp);

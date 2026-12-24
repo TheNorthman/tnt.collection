@@ -167,11 +167,14 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                 ],
                 mines: [
                     ['mines', 'tntCityShowMines', resourceSettings.showMines, 'Mines', 'Show the wood and luxury mine levels']
+                ],
+                transport: [
+                    ['transport', 'tntCityShowTransport', resourceSettings.showTransport, 'Transport', 'Merchant ships and freighters on their way to each town (only while something is coming). Hover for the Transport frame']
                 ]
             };
-            const labels = { cityInfo: 'City info', resources: 'Resources', military: 'Military', mines: 'Mines' };
+            const labels = { cityInfo: 'City info', resources: 'Resources', military: 'Military', mines: 'Mines', transport: 'Transport' };
             const savedCols = (tnt.settings.get('columnOrder') || {}).tnt_resources_table || {};
-            const groups = applyGroupOrder(['cityInfo', 'resources', 'military', 'mines'], tnt.settings.get('resourceGroupOrder'));
+            const groups = applyGroupOrder(['cityInfo', 'resources', 'military', 'mines', 'transport'], tnt.settings.get('resourceGroupOrder'));
             let html = row('tntCityShowResources', resourceSettings.showResources, 'Show TNT overview', 'Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it');
             html += row('tntCityAutoHideGreen', tnt.settings.get('cityAutoHideGreen', false) === true, 'Hide finished columns', 'Hide Population, Citizens, Gold per hour and Scientists while every town shows them green (full housing, full employment, positive income, full Academy). They come back as soon as one town is not green');
             groups.forEach(g => {
@@ -382,6 +385,7 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntCityShowArmy': 'cityShowArmy',
             'tntCityShowFleet': 'cityShowFleet',
             'tntCityShowMines': 'cityShowMines',
+            'tntCityShowTransport': 'cityShowTransport',
             'tntNotificationAdvisors': 'notificationAdvisors',
             'tntNotificationSound': 'notificationSound',
             'tntMerchantNavyExpandAll': 'merchantNavyExpandAll',
