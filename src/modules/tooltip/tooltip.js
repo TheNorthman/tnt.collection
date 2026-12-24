@@ -5,7 +5,7 @@ import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_TOOLTIP_TEMPLATES } from './templates.js';
 import { placeTip } from '../../shared/tipPosition.js';
 import { icon, cityLabel } from '../../shared/icons.js';
-import { incomingTo, cargoTotals } from '../../shared/incoming.js';
+import { incomingTo, cargoTotals, readyIn, routeKey } from '../../shared/incoming.js';
 import { moodFace, faceImg } from '../../shared/mood.js';
 import { wineOutlook } from '../../shared/cityFacts.js';
 import { tip, chip, bar, segBar, iconBar, frame, housingBar, fmt, storageKind, TIP_COLORS } from '../../shared/tipFormat.js';
@@ -98,9 +98,10 @@ tnt.tooltip = {
     // Legend table of the production tooltips: first column left (swatch + name), the number columns right aligned so the figures line up.
     // head: column titles; rows: [{ cells: [html,...], sw: colour, total: bool }]
     // aligns (optional): per column 'left' or 'right' to override the default (first column left, the rest right)
-    legendTable(head, rows, aligns = []) {
+    // stretch (optional): index of the column that takes all the free width (its progress bar then fills the space)
+    legendTable(head, rows, aligns = [], stretch = -1) {
         const al = (i) => aligns[i] || (i ? 'right' : 'left');
-        const td = (h, i) => `<td style="padding:1px 0 1px ${i ? 14 : 0}px;text-align:${al(i)};white-space:nowrap;font-variant-numeric:tabular-nums;">${h}</td>`;
+        const td = (h, i) => `<td style="padding:1px 0 1px ${i ? 14 : 0}px;text-align:${al(i)};white-space:nowrap;font-variant-numeric:tabular-nums;${i === stretch ? 'width:100%;' : ''}">${h}</td>`;
         const th = head.map((h, i) => `<td style="padding:0 0 1px ${i ? 14 : 0}px;text-align:${al(i)};font-size:10px;color:${TIP_COLORS.mute};white-space:nowrap;">${h}</td>`).join('');
         const sw = (c) => `<span style="display:inline-block;width:10px;height:10px;margin-right:6px;border:1px solid rgba(0,0,0,.4);border-radius:2px;vertical-align:-1px;background:${c};"></span>`;
         const body = rows.map(r => `<tr${r.total ? ` style="border-top:1px solid ${TIP_COLORS.line};"` : ''}>${r.cells.map((c, i) => td(i ? c : (r.sw === null ? '' : sw(r.sw)) + c, i)).join('')}</tr>`).join('');
@@ -114,7 +115,7 @@ tnt.tooltip = {
         const rows = Object.values(tnt.data.storage.city || {}).filter(c => c && c.isOwn !== false).map(c => {
             const f = resourceFacts(c, 'wine');
             const prod = f.produced ? f.perHour : 0, cons = Number.isFinite(f.wineSpending) ? f.wineSpending : 0;
-            const w = wineOutlook(c);
+            const w = wineOutlook(c, Date.now(), (() => { try { const id = Object.keys(tnt.data.storage.city || {}).find(k => tnt.data.storage.city[k] === c); return id ? (cargoTotals(incomingTo(tnt.data.storage.movements, id, Date.now(), 'wine')).wine || 0) : 0; } catch (e) { return 0; } })());
             return { c, prod, cons, net: prod - cons, hours: w ? w.coverHours : null };
         }).filter(r => r.prod > 0 || r.cons > 0).sort((a, b) => b.prod - a.prod || b.cons - a.cons);
         if (!rows.length) return tip({ title: `${name} - nothing seen yet` });
@@ -193,7 +194,7 @@ tnt.tooltip = {
             // from the top: header, Transport, Production, bars, chips, the town's own production figures, age strip. The tooltip opens above the
             // cursor, so what matters most (bars, figures) sits at the bottom, next to the number being hovered.
             topLines: [...ex.frames, top],
-            extraBars: storeBar ? [storeBar] : [],
+            extraBars: storeBar || ex.safeBar ? [frame('Warehouse', (storeBar || '') + (ex.safeBar || ''))] : [],
             lowerBars: ex.lowerBars.filter(Boolean),
             chipLines: [...lines, ...ex.chipLines],
             footer: prodFoot,
@@ -335,7 +336,7 @@ tnt.tooltip = {
             html: tip({
                 title: `${names[resKey] || (wood ? 'Saw mill' : 'Luxury mine')} · ${lvlKnown ? `Lv ${level}` : 'level ?'}`,
                 tag: `${isl.name || '?'} ${city.cityIslandCoords ? city.cityIslandCoords.trim() : ''}`,
-                topLines: barSpec || upFrame.length ? [[frame(`Next level${Number.isFinite(level) ? ' ' + (level + 1) : ''}`, upFrame.join('') + (barSpec ? bar(barSpec) : ''))]] : [],
+                topLines: barSpec || upFrame.length ? [...(tnt.tooltip.incomingHtml(cityId) ? [[tnt.tooltip.incomingHtml(cityId)]] : []), [frame(`Next level${Number.isFinite(level) ? ' ' + (level + 1) : ''}`, upFrame.join('') + (barSpec ? bar(barSpec) : ''))]] : [],
                 extraBars, lowerBars, chipLines: lines, footer, age, minWidth: 300
             })
         };
@@ -416,22 +417,41 @@ tnt.tooltip = {
                 const have = Number.isFinite(city[i.resource]) ? city[i.resource] : null;
                 const need = i.value;
                 const miss = need !== null && have !== null ? Math.max(0, need - have) : 0;
-                let missCell = `<span style="color:#2a7a2a;">ok</span>`, waitCell = '';
-                if (need === null || have === null) missCell = `<span style="color:${mute};">?</span>`;
-                else if (miss > 0) {
+                let waitCell = '', haveCell;
+                // One bar for Have and Missing, scaled to the cost: green = have, brown = on its way, red = still missing
+                const bar = (gp, bp, left, right, title, op = 0) => `<span title="${title}" style="position:relative;display:inline-block;width:130px;height:16px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:#ea6b62;overflow:hidden;vertical-align:middle;"><span style="position:absolute;left:0;top:0;bottom:0;width:${gp}%;background:#7cc47c;"></span><span style="position:absolute;left:${gp}%;top:0;bottom:0;width:${bp}%;background:#b98a4e;"></span><span style="position:absolute;left:${gp + bp}%;top:0;bottom:0;width:${op}%;background:#f0a030;"></span><span style="position:absolute;left:4px;top:0;line-height:15px;font-weight:bold;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;">${left}</span><span style="position:absolute;right:4px;top:0;line-height:15px;font-weight:bold;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;">${right}</span></span>`;
+                if (need === null || have === null) haveCell = `<span style="color:${mute};">${have === null ? '?' : fmt(have)}</span>`;
+                else if (miss <= 0) haveCell = bar(100, 0, fmt(have), 'ok', 'Have enough');
+                else {
                     const ps = productionPerSecond(city, i.resource);
-                    // goods already on their way (all fleets to this town, summed): green part of the bar = how much of the missing amount they cover
                     const coming = cargoTotals(incomingTo(tnt.data.storage.movements, cityId, Date.now(), i.resource))[i.resource] || 0;
-                    missCell = coming > 0
-                        ? `<span title="${fmt(coming)} on its way of ${fmt(miss)} missing" style="position:relative;display:inline-block;width:96px;height:16px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:#ea6b62;overflow:hidden;vertical-align:middle;"><span style="position:absolute;left:0;top:0;bottom:0;width:${Math.min(100, Math.round(coming / miss * 100))}%;background:#7cc47c;"></span><span style="position:absolute;left:0;right:4px;top:0;line-height:15px;text-align:right;font-weight:bold;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;">-${fmt(miss)}</span></span>`
-                        : `<span style="color:${red};">-${fmt(miss)}</span>`;
-                    if (ps > 0) { const w = miss / ps; maxWait = Math.max(maxWait, w); waitCell = formatDuration(w); }
-                    else if (coming < miss) needsMove = true;
+                    const gp = Math.round(have / need * 100), bp = Math.min(100 - gp, Math.round(Math.min(coming, miss) / need * 100));
+                    // orange: what the town itself produces within the chosen number of hours, of the part that is still missing
+                    const hrs = tnt.settings.get('tooltipProduceHours', 24);
+                    const made = ps > 0 ? Math.min(ps * hrs * 3600, miss - Math.min(coming, miss)) : 0;
+                    const op = Math.min(100 - gp - bp, Math.round(made / need * 100));
+                    haveCell = bar(gp, bp, fmt(have), `-${fmt(miss)}`, `Green: have ${fmt(have)}. Brown: ${fmt(coming)} on its way. Orange: ${fmt(made)} produced in ${hrs}h. Red: the rest, still missing`, op);
+                    // time until it is all there: the town's own production and the transports on their way together
+                    // a transport still loading arrives (time seen) = end of loading, then the journey of its route; the journey is unknown until the route was learned once
+                    const routes = tnt.data.storage.fleetRoutes?.routes;
+                    let guess = false;
+                    const onWay = incomingTo(tnt.data.storage.movements, cityId, Date.now(), i.resource).map(f => {
+                        if (!f.loading) return f;
+                        const jr = routes && routes[routeKey(f)];
+                        if (!jr) { guess = true; return f; }
+                        return { ...f, arriveAt: f.arriveAt + jr * 1000 };
+                    });
+                    const rdy = readyIn(miss, ps, onWay, i.resource);
+                    if (rdy) { maxWait = Math.max(maxWait, rdy.sec); waitCell = (rdy.byTransport ? icon('ship', 'by transport') + ' ' : '') + (guess && rdy.byTransport ? '&ge; ' : '') + formatDuration(rdy.sec); }
+                    else needsMove = true;
                     missingKnown.push(i.resource);
                 }
-                return `<tr><td style="padding:0;width:20px;">${tnt.dataCollector.getIcon(icons[i.resource])}</td>${td(need === null ? '?' : fmt(need), 'font-weight:bold;')}${td(have === null ? '' : fmt(have), `color:${mute};`)}${td(missCell)}${td(waitCell, `color:${mute};`)}</tr>`;
+                return `<tr><td style="padding:0;width:20px;">${tnt.dataCollector.getIcon(icons[i.resource])}</td>${td(need === null ? '?' : fmt(need), 'font-weight:bold;')}${td(haveCell)}${td(waitCell, `color:${mute};`)}</tr>`;
             }).join('');
-            const head = `<tr><td></td>${th2('Cost')}${th2('Have')}${th2('Missing')}${th2('Wait')}</tr>`;
+            // legend in the column head: green = have, brown = on its way (transporter), orange = made by the town's workers, red = still missing
+            const lb = (c, inner, t) => `<span title="${t}" style="display:inline-block;margin-left:5px;white-space:nowrap;"><span style="display:inline-block;width:9px;height:9px;background:${c};border:1px solid rgba(0,0,0,.4);vertical-align:middle;margin-right:2px;"></span>${inner}</span>`;
+            const legend = lb('#7cc47c', '<span style="color:#2a7a2a;font-weight:bold;">&#10003;</span>', 'Have') + lb('#b98a4e', icon('ship', 'on its way'), 'On its way (transporters)') + lb('#f0a030', icon('citizen', 'produced'), 'Produced by the town within the hours set in Options') + lb('#ea6b62', '<b>?</b>', 'Still missing');
+            const head = `<tr><td></td>${th2('Cost')}${th2(legend)}${th2('Wait')}</tr>`;
             const sum = !missingKnown.length ? `<span style="color:#2a7a2a;font-weight:bold;">Affordable now</span>`
                 : needsMove ? `<span style="color:${red};font-weight:bold;">Needs goods from other towns</span>`
                 : `<span style="color:#b06a00;font-weight:bold;">Affordable in ~${formatDuration(maxWait)}</span>`;
@@ -586,32 +606,28 @@ tnt.tooltip = {
                     [...groups.entries()].sort((x, y) => x[0] - y[0]).forEach(([, list]) => blocks.push(list.map(costBlock).find(Boolean) || null));
                 }
                 cellBlocks = blocks.filter(Boolean);
+                // Upgrading frame: one per building under construction (replaces the "upgrading to N" tag). The game gives only the end time,
+                // so the start is the city's startUpgradeTime (city.constructionStart); when that is missing, the moment TNT first saw the construction (storage.upgradeSeen).
+                const upFrames = levels.filter(b => b.underConstruction).map(b => {
+                    const to = lvlOf(b) + 1, now = Date.now();
+                    const end = Number.isFinite(b.completedAt) && b.completedAt > 0 ? (b.completedAt > 1e12 ? b.completedAt : b.completedAt * 1000) : (city.constructionEnd > 0 ? city.constructionEnd : 0);   // the city's own end time (one construction per city)
+                    const sk = `${cityId}:${b.position}:${to}`, seen = (tnt.data.storage.upgradeSeen ||= {});
+                    if (end && !seen[sk]) { seen[sk] = { first: now, end }; for (const k of Object.keys(seen)) if (seen[k].end < now - 864e5) delete seen[k]; }
+                    const first = city.constructionStart > 0 && city.constructionStart < end ? city.constructionStart : (seen[sk]?.first || now), total = end > first ? end - first : 0, left = end > now ? (end - now) / 1000 : 0;
+                    const label = `To level ${to}`;
+                    const body = end
+                        ? segBar({ segs: [{ n: Math.max(0, total - (end - now)) || 0.001, color: '#b98a4e', title: 'done' }, { n: Math.max(0, end - now), color: 'rgba(0,0,0,0)', title: 'left' }], label, right: left > 0 ? `${formatDuration(left)} left` : 'done' })
+                          + `<div style="font-size:10.5px;color:#6b5d3c;">ready ${new Date(end).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</div>`
+                        : segBar({ segs: [{ n: 1, color: '#b98a4e', title: 'under construction' }], label, right: 'time unknown' });
+                    return { up: true, html: frame(levels.length > 1 ? `Upgrading #${b.position}` : 'Upgrading', body) };
+                });
+                cellBlocks = [...upFrames, ...cellBlocks];
                 // Town Hall cell: what the Town Hall view told us about this town (needs that view opened once).
                 const th = key === 'townHall' ? (city.townHall || (Number.isFinite(city.tavern?.growth) ? {} : null)) : null;
-                if (th) {
-                    const sg = (v) => `${v < 0 ? '-' : '+'}${fmt(Math.abs(Math.round(v)))}`;
-                    const ok = (v) => Number.isFinite(v);
-                    const split = [['wood workers', th.woodWorkers, '#7cc47c'], ['mine workers', th.specialWorkers, '#f2c744'], ['scientists', th.scientists, '#8fb8e0'], ['priests', th.priests, '#c9a0dc'], ['free citizens', th.citizens, '#d9d0b8']].filter(x => ok(x[1]) && x[1] > 0);
-                    const tot = split.reduce((a, x) => a + x[1], 0);
-                    if (ok(th.housing) && th.housing > 0) thBars.push(housingBar(th.occupied ?? 0, th.housing, icon('population', 'inhabitants')));
-                    if (split.length >= 3 && tot) thBars.push(iconBar('', segBar({ segs: split.map(x => ({ n: x[1], color: x[2], title: `${x[0]}: ${fmt(x[1])}` })), label: split.map(x => `${x[0]} ${fmt(x[1])}`).join(' · '), right: fmt(tot) })));
-                    const row = (l, v, ico) => `<tr>${ico === undefined ? '' : ico}<td${ico === undefined ? ' colspan="2"' : ''} style="padding:0 10px 0 0;color:#6b5d3c;white-space:nowrap;">${l}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
-                    const col = (c, t) => `<span style="color:${c};">${t}</span>`;
-                    const rows = [
-                        ok(th.netGold) ? row(icon('gold', 'net gold') + ' Net gold', col(th.netGold < 0 ? TIP_COLORS.red : '#2a7a2a', sg(th.netGold) + ' /h')) : '',
-                        ok(th.scientists) ? row('Scientists', fmt(th.scientists) + (ok(th.research) ? ' · ' + icon('research', 'research points per hour') + ' ' + col('#2a7a2a', sg(th.research) + ' /h') : ''), ok(th.researchCost) ? `<td rowspan="2" style="padding:0 4px 0 0;vertical-align:middle;">${icon('scientist', 'scientists')}</td>` : `<td style="padding:0 4px 0 0;">${icon('scientist', 'scientists')}</td>`) : '',
-                        ok(th.researchCost) ? row('Cost of scientists', col(TIP_COLORS.red, sg(th.researchCost) + ' /h'), ok(th.scientists) ? '' : `<td style="padding:0 4px 0 0;">${icon('scientist', 'scientists')}</td>`) : '',
-                        ok(th.actionPoints) ? row(icon('actionPoints', 'action points') + ' Action points', `${th.actionPoints}${ok(th.actionPointsMax) ? ' / ' + th.actionPointsMax : ''}`) : '',
-                        ok(th.garrisonLand) ? row('Garrison limit', `${icon('garrisonLand', 'land garrison limit')} ${fmt(th.garrisonLand)}${ok(th.garrisonSea) ? ' · ' + icon('garrisonSea', 'sea garrison limit') + ' ' + fmt(th.garrisonSea) : ''}`) : ''
-                    ].filter(Boolean).join('');
-                    if (rows) thTop.push([frame('Town', `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`)]);
-                    const gv = ok(city.tavern?.growth) ? city.tavern.growth : th.growth;
-                    const face = moodFace(th.mood);
-                    const right = [ok(gv) ? col(gv < 0 ? TIP_COLORS.red : '#000', `growth ${gv > 0 ? '+' : ''}${gv} /h`) : '', ok(th.corruption) ? col(th.corruption > 0 ? TIP_COLORS.red : '#000', `corruption ${th.corruption}%`) : ''].filter(Boolean);
-                    if (face || ok(th.satisfaction) || right.length) thFoot = `<div style="overflow:hidden;color:#000;">${right.length ? `<div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${right.join('<br>')}</div>` : ''}<div style="font-size:17px;font-weight:bold;line-height:26px;">${face ? faceImg(face).replace('<img ', '<img style="height:24px;vertical-align:middle;" ') + ' ' : ''}${ok(th.satisfaction) ? fmt(th.satisfaction) : ''}<span style="font-size:11px;font-weight:normal;"> ${th.mood || ''}</span></div></div>`;
-                }
+                // the Town frame is the same one the town name tooltip shows
+                if ((key === 'townHall' && th) || key === 'palaceOrColony') { const tb = tnt.tooltip.townFrameBody(cityId); if (tb) thTop.push([frame('Town', tb)]); }
                 const upgr = levels.find(b => b.underConstruction);
-                status = upgr ? { text: levels.length === 1 ? `upgrading to ${lvlOf(upgr) + 1}` : 'under construction', kind: 'bad' } : levels.some(b => b.upgradable) ? { text: 'upgradable', kind: 'good' } : null;
+                status = upgr ? null : levels.some(b => b.upgradable) ? { text: 'upgradable', kind: 'good' } : null;
             }
 
             const replacements = {
@@ -629,7 +645,8 @@ tnt.tooltip = {
                 const html = tip({
                     title: `${replacements.buildingName}${levelText}`, tag: status ? status.text : '', tagKind: status ? status.kind : undefined,
                     notes: [levelNote],
-                    topLines: [...(['temple', 'blackMarket', 'branchOffice', 'embassy'].includes(key) ? [[tnt.tooltip.factsHtml(cityId, key)]] : []), ...(key === 'shrineOfOlympus' ? [[tnt.tooltip.shrineHtml(cityId)]] : []), ...(key === 'workshop' ? [[tnt.tooltip.workshopHtml()]] : []), ...(key === 'townHall' || key === 'palaceOrColony' ? [[tnt.tooltip.incomingHtml(cityId)]] : []), ...cellBlocks.map(bl => [bl.html]), ...thTop], extraBars: thBars, footer: thFoot, minWidth: thTop.length || cellBlocks.length ? 300 : 230,
+                    // the specialty frame of the building (worship, facts, workshop, transports) goes LOWEST: the lower, the closer to the pointer and the more important
+                    topLines: [...cellBlocks.filter(bl => bl.up).map(bl => [bl.html]), ...((cellBlocks.length || key === 'townHall' || key === 'palaceOrColony') && tnt.tooltip.incomingHtml(cityId) ? [[tnt.tooltip.incomingHtml(cityId)]] : []), ...cellBlocks.filter(bl => !bl.up).map(bl => [bl.html]), ...thTop, ...(['temple', 'blackMarket', 'branchOffice', 'embassy'].includes(key) ? [[tnt.tooltip.factsHtml(cityId, key)]] : []), ...(key === 'shrineOfOlympus' ? [[tnt.tooltip.shrineHtml(cityId)]] : []), ...(key === 'workshop' ? [[tnt.tooltip.workshopHtml()]] : []), ...(key === 'tavern' ? [[tnt.tooltip.tavernHtml(cityId)]] : []), ...(key === 'museum' ? [[tnt.tooltip.museumHtml(cityId)]] : []), ...(key === 'warehouse' ? [[tnt.tooltip.warehouseHtml(cityId)]] : []), ...(key === 'academy' ? [[tnt.tooltip.academyHtml(cityId)]] : [])], extraBars: thBars, footer: thFoot, minWidth: thTop.length || cellBlocks.length ? 300 : 230,
                     chipLines: []
                 });
                 tnt.tooltip.bindToElement($el, html, true);
@@ -670,7 +687,7 @@ tnt.tooltip = {
             // For building header cells, also bind tooltip to inner link/image nodes so hovering them triggers the same tooltip.
             // Resource and mine cells: icons inside the cell must not catch the mouse themselves, so the whole cell (icon and number) is one hover area.
             const isCell = section === 'resource' || section === 'mine' || section === 'cityinfo';
-            if (isCell) $container.find('img').css('pointer-events', 'none');
+            if (isCell) $container.find('img, b, span').css('pointer-events', 'none');
             const $bindTargets = isCell ? $container : $container.add($container.find('a, img'));
             tnt.tooltip.bindTemplateTooltip($bindTargets, section, key, context);
         });

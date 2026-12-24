@@ -2,6 +2,430 @@
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-24
+
+Built from dev builds 3.4.0-dev.107 to dev.152 (branch `claude.ai`). Details in `docs/features.md`; game facts in `docs/architecture/game-mechanics.md`.
+
+### Docs (no build)
+- features.md: new section for dev.129 to dev.152; game-mechanics.md: Combat report converter (seen).
+
+### Changed: Transport frame above every Next level frame (3.4.0-dev.152)
+- When goods are on their way to a town, the Transport frame now shows on top of the Next level frame in all building cell tooltips (it was only on Town Hall and Palace), in the mine tooltips, and in the building header tooltip (the town shown there).
+
+### Changed: same arrow on both Intelligence Center buttons (3.4.0-dev.151)
+- The Navigation box button uses the same ◀ triangle as the button at the top of each screen (it had a thin chevron).
+
+### Changed: Navigation button renamed Intelligence Center (3.4.0-dev.150)
+- The "Dashboard" button in the Navigation box is now called "Intelligence Center" (same chevron), matching the button at the top of each screen, which keeps its "◀ Intelligence Center" look. Both go back to the dashboard. (dev.149 had changed the wrong button.)
+
+### Fixed: the glide to the top also runs going back (3.4.0-dev.148)
+- The glide to the top now runs on every change of view, also with the Dashboard button, the "Intelligence Center" button and other ways back. The old jump back to the frame you came from (never confirmed in the game) is replaced by the glide to the top.
+
+### Fixed: glide to the top moves the game's own scroll area (3.4.0-dev.147)
+- The dev.146 report showed the game scrolls its dialog by the `top` style of its content box (here -506 px) and ignores wheel turns, so the glide did nothing. The content box and the scroll handle are now animated to the top directly (350 ms).
+
+### Fixed: Intelligence Center glides to the top on a new view (3.4.0-dev.146)
+- Jumping from a scrolled-down page into a player, island or other screen left the new page at the old scroll position. A different view now scrolls smoothly to the top; going back still returns to the frame you came from. Unverified in the live game: the game's own scrollbar is moved with wheel turns (as the frame jump already does), so the glide may need one more round if it stops short.
+
+### Added: sortable graph list (3.4.0-dev.145)
+- Click Player, Total, Gain or % in the list under a graph to sort by it; click again to reverse (the arrow shows the order). Standing rule: tables are sortable.
+
+### Added: Total column in the graph legend (3.4.0-dev.144)
+- The graph page list has a Total column (the latest reading of each player) before Gain and %.
+
+### Changed: graph scale starts at 0, more lines and numbers (3.4.0-dev.143)
+- The "Exact" graph scale starts at 0 again (zero line visible) and draws the real values above it. The graph page has 8 horizontal lines with numbers (was 4) and 7 dates under the graph (was 5).
+
+### Changed: graphs show the exact values (3.4.0-dev.142)
+- The Intelligence Center graphs started every line at 0 and drew only the change. New scale "Exact" (now the first button and the default) draws the real value of each player at every reading; the vertical scale fits the lines instead of starting at 0. The old "Points" scale is renamed "Points gained"; "% growth" and "Shape only" stay. The Gain and % columns in the list are unchanged.
+
+### Fixed: wine on its way counts in the use bar (3.4.0-dev.141)
+- The wine tooltips (town, wine resource, wine header list) ignored transports that were still on their way: the use bar said "4h 47m" and "short for 24h 980" although 2,000 wine was arriving. The incoming wine now counts as stock for the runway bar, the "Wine lasts" figure and the "short for 24h" chip.
+
+### Added: Constructor's overview refreshes all towns (3.4.0-dev.140)
+- Premium accounts: when the Citizens tab of the Constructor's overview is opened, TNT stores satisfaction, citizens, workers, scientists and priests of every town from that one reply (city.premiumCitizens). The exact satisfaction replaces an older Town Hall figure, so the happiness column is right for all towns at once. The Resources tab with Wine chosen refreshes the wine served per hour of every town. Reader: src/ikariam/premiumView.js (tested). The Building tab is not read yet.
+
+### Added: dev report topics for the premium overviews (3.4.0-dev.139)
+- The Constructor's overview (premium, tabs Resources / Citizens / Building) lists every town at once. Its markup is not recorded, so the dev report now carries the first 6000 characters of every premium view reply ("premium view: <name>"). Nothing reads these views yet; they could refresh the satisfaction, citizens, workers, scientists and priests of all towns in one go.
+
+### Fixed: happiness did not follow a wine change (3.4.0-dev.138)
+- The Tavern smiley is a template value of the reply (`citySatisfaction.class`, e.g. "happy"), not a picture in the markup, so it was never read; it is now, and the newest mood word wins as before. The "+N Satisfied citizens" of the open Tavern window (the wine bonus) is read too (`city.wineBonusNow`), and the satisfaction figure of the town moves by the difference to the wine bonus the Town Hall saw (marked estimated until the next Town Hall visit gives the exact figure). Your case: wine bonus 2,898 -> 2,238, so 739 -> about 79 (happy, not euphoric).
+
+### Fixed: changing the wine in the Tavern did not update the table (3.4.0-dev.136, 137)
+- dev.136 read the first "N Wine per hour" text of the reply and wrongly stored 2 for a town (the list has no selected mark). dev.137 reads the chosen entry of the drink list (`select#wineAmount`) from the open Tavern window, 1.2 and 3.5 s after it opens and 1.5 and 4 s after a click on Cheers!, stores it as `city.wineServed` and uses it as the wine use until the header's own figure changes. The header figure itself matched the chosen entry when the view opened (220 = "220 Wine per hour"). Dev report topic "wine: header vs tavern".
+
+### Changed: the whole graph frame on the player page (3.4.0-dev.135)
+- The small graphs in the Online data box are gone. The top of a player's page now holds the same graph frame as the dashboard (Show: chips, scale buttons, legend with gain and %), starting with only that player and you drawn. A click on a name in the legend adds or removes a line. Option "Graph (him and me)" under Player detail frames.
+
+### Changed: player page graph has the Show: chips for every highscore type (3.4.0-dev.133, 134)
+- dev.134: not all graphs at once: the Online data box has the same Show: chips as the dashboard (donations first) and draws one graph at a time; picking a type without history loads it.
+- The Online data box on a player's page showed only the donations graph. It now shows one small graph (with now, 7 days and 30 days) for every type that has a history for the player: donations, total score, master builders, building levels, scientists, levels of research, military, gold stock, offensive and defence points, trader, resources and pillaging. Each graph also draws your own line, dashed black, on the same scale when the figures are of similar size (otherwise each line on its own scale, then only the shape compares). Types without a history are listed below; picking one on the Graphs page loads it.
+
+### Added: tinted background on players with a status (3.4.0-dev.132)
+- Player frames in the Intelligence Center get a dimmed background in the colour of the player's state (friend green, neutral grey, enemy red, you green). Players with state "?" keep the normal background.
+
+### Added: player names coloured by type (3.4.0-dev.131)
+- In the Intelligence Center the player name on the dashboard frames, the metric frames and the player page takes the colour of his state: friend green, enemy red, neutral grey-blue, you green, unknown stays brown (the same colours as the state tag).
+
+### Fixed: player card said "31h ago" when it was only the last change (3.4.0-dev.130)
+- The small line under a player's figure in the Intelligence Center showed the time of the last CHANGE of the figure, which looked like the data was 31 hours old. It now reads "read 12m ago · changed 31h ago -1": when the highscore list was read last, then when the figure last changed.
+
+### Changed: Population tooltip, pictures in front of the job names (3.4.0-dev.129)
+- In the Jobs table of the Population tooltip each job picture now stands in front of its name (in a fixed-width box so the names line up) instead of in a separate column.
+
+### Fixed: queue arrow size and hover (3.4.0-dev.128)
+- The queue arrow is smaller (11 px) and sits 1 px higher; it no longer has its own browser tooltip and ignores the mouse, so the cell's TNT tooltip works over it.
+
+### Fixed: queue arrow sat too low (3.4.0-dev.127)
+- The queue arrow is a little larger and raised 2 px so it lines up with the level number.
+
+### Changed: queue marker is the plain small up arrow (3.4.0-dev.126)
+- The queued-building marker is now the same small green up arrow character the tooltips use (no top line).
+
+### Changed: queue marker is an arrow with a line (3.4.0-dev.125)
+- The queued-building marker in the Buildings table is now a small green up arrow with a line on top (drawn as a tiny picture) instead of a filled triangle.
+
+### Fixed: building queue arrow not drawn (3.4.0-dev.124)
+- The dev.123 report showed the queue was read (Temple, position 10, level 30) but no arrow appeared: positions are now compared as text (the table holds them as text), and the box is read three times (1.5, 5 and 12 s after the city is drawn) because the sidebar can open late.
+
+### Added: building queue (premium) tracked, green arrow in the Buildings table (3.4.0-dev.123)
+- TNT reads the Building Construction List box ("In Queue: 2. Level 30 ...") 1.5 s after a city is drawn and stores, per town, the queued entries (building position and target level) as `city.buildQueue`. A building level cell shows a small green up arrow next to the level number when a building of that cell waits in the queue (tooltip "Waiting in the building queue"). Markup not recorded: entries are matched by a `position=N` in their link and "Level N" in their text; an entry without a position is counted but cannot be tied to a cell. The dev report topic "building queue: sidebar box" shows the box HTML.
+
+### Fixed: Housing bar follows the live population (3.4.0-dev.122)
+- The "Housing xx% full" bar in the Town frame used the occupied space stored from the last Town Hall view, so it stood still while the population line moved. It now uses the same live population as the Population line (the housing space itself still comes from the Town Hall view).
+
+### Changed: Priests line shows the conversion rate (3.4.0-dev.121)
+- In the Town frame the Priests line has the conversion rate of the population (read from the Temple view) in the middle column: bold green at 100%, red below it. The priests count stays on the right. Needs the Temple opened once.
+
+### Fixed: priests are updated from the Temple view (3.4.0-dev.120)
+- When the Temple view is open TNT reads the priests number (the field next to Confirm) and stores it as the town's priests, so the Town frame and the Population tooltip follow it. The field is found by a guess (an id or name with "priest", else the number field in the Assign priests box); markup not recorded. The dev report has a "temple: priests read" entry with the field it used.
+
+### Changed: numbers at their maximum are bold green in the Town frame (3.4.0-dev.119)
+- Action points (all used up to the maximum) and Population (at the housing space) show in bold green when they are at their maximum. Those are the only figures of the frame that have a known maximum; tell me if another one should count.
+
+### Changed: scientists cost beside the research points (3.4.0-dev.118)
+- The Scientists line of the Town frame is one line again: the count on the right, the research points and then the cost (coin icon) as extra information in the middle.
+
+### Changed: Town frame lines in three columns (3.4.0-dev.117)
+- The lines of the Town frame (Population, Free citizens, Net gold, Scientists, Priests, Action points, Garrison limit) are now label | extra information in the middle | the important number on the right. Examples: Free citizens 36% in the middle and the count right; Scientists research in the middle and the count right, with the cost line below (coin in the middle); Garrison limit land in the middle and sea on the right.
+
+### Changed: helmet icon before Garrison limit (3.4.0-dev.116)
+- The "Garrison limit" line of the Town frame has the game's helmet picture in front of it.
+
+### Changed: scientists cost marked with the coin icon (3.4.0-dev.115)
+- The second line of the Scientists label in the Town frame shows the gold coin icon instead of the word "cost".
+
+### Changed: Scientists label centred over its two lines in the Town frame (3.4.0-dev.114)
+- In the Town frame of the Town Hall and Palace tooltips the "Scientists" label is one cell over both its lines (count with research, and the cost, now marked "cost"), vertically centred between them.
+
+### Changed: Full and Safe bars in their own Warehouse frame (3.4.0-dev.113)
+- In the resource tooltip the Full bar and the Safe / Lootable bar are now together in a "Warehouse" frame; the wine runway bar stays below it.
+
+### Fixed: a transport you just sent shows in the tooltips at once (3.4.0-dev.112)
+- TNT read the Trade Fleet 0.8 s after a send, but the tables (and their tooltips) were only redrawn at the game's next refresh. They are now redrawn as soon as the Trade Fleet has been read.
+
+### Changed: Intelligence Center options sorted into frames, island and player detail frames can be switched off (3.4.0-dev.111)
+- Options > Intelligence Center now has: Reading data, Left column (Status box), Island detail frames (Saw Mill, Luxury mine, Players on the island), Intelligence Center frames (the six dashboard frames) and Player detail frames (Status and donor rating, Battles, Online data, Donations, Points and scores, Highscore positions, Towns, Inside the towns, Donated per day and changes). All on by default (settings icIsl_*, icPl_*).
+
+### Changed: Intelligence Center options intro on the full width (3.4.0-dev.110)
+- The intro text of Options > Intelligence Center is on top over the whole width; the two frames (Reading data, Dashboard) come below it in two columns.
+
+### Added: Intelligence Center options tab has the on/off options (3.4.0-dev.109)
+- Options > Intelligence Center now lists the switches: follow players on my islands, read battle reports, read the highscore, use online data, each dashboard frame (Islands, Weakest donors, Latest battles, Spies abroad, Graph, Players) and the Status box. They are the settings the code already read (icAutoFollow, icAutoBattles, icAutoHighscore, icOnlineData, icShow_*, icShowStatus), all on by default, so nothing changes until a box is unticked.
+
+### Added: option to drop the City column tooltip when Town Hall / Palace is shown (3.4.0-dev.108)
+- Options > City > Tooltips: "No tooltip on the City column next to Town Hall / Palace" (on by default). With the Town Hall or Palace / Governor column shown, the City cell gets no tooltip, because it showed the same as those columns. Untick it to get the tooltip back.
+
+### Fixed: opening an island from the Intelligence Center switches to your town there (3.4.0-dev.107)
+- "Open this island" / "open the island in the game" now switches the game to one of your towns on that island first (when you have one and the current town is elsewhere), then loads the island view, so a mine opened afterwards belongs to a town on that island. Islands without a town of yours open as before.
+
+### Changed: dashboard graph legend has the biggest players in its first column (3.4.0-dev.106)
+- The legend under the dashboard graph is now two columns like on the graph page (with the Player / Gain header): the biggest gains fill the first column from the top, the next biggest the second. It used to alternate row by row.
+
+### Fixed (third try): dashboard restore moves the pane with wheel turns (3.4.0-dev.105)
+- The dev.104 report showed the game keeps the position in its own custom scrollbar (setting the position is undone, the pane stays at the bottom). TNT now sends wheel turns to the pane, measures where the frame is and repeats until it is at the top. The probe lists each step and the pane's inner elements.
+
+### Fixed (second try): dashboard restore no longer sends a scroll event (3.4.0-dev.104)
+- The dev.103 report showed the right frame was wanted and the scrolling pane found, but its position stayed 0: the game's own scroll handler (woken by TNT's scroll event) put it back. TNT now sets the position without that event and repeats it for half a second; the probe also lists the pane's neighbours (the game's scrollbar) and each step.
+
+### Diagnostics: dashboard restore probe (3.4.0-dev.103)
+- Dev report topic "intelligence center: last restore of the view": which frame was wanted, which element scrolls, the frame names on the page and the scroll position 0 to 1.5 s after the change, to find why the dashboard still lands at the bottom.
+
+### Fixed: back to the dashboard lands on the area you came from (3.4.0-dev.102)
+- The Intelligence Center dashboard now remembers the frame you clicked in (Islands, Players, Latest battles ...) the moment you click it, and scrolls that frame to the top when you come back from the island, player or battle view. The scroll is repeated for half a second while the window settles.
+
+### Added: Museum tooltip shows the cultural treaties (3.4.0-dev.101)
+- The Museum cell's tooltip has a "Museum" frame: treaties given to this town (bar, x / max), treaties owned by the empire, the Town Hall's Museum and treaty satisfaction points and the mood. "Not seen yet" until Museum > Distribute cultural goods was opened.
+
+### Added: cultural treaties per town are stored (3.4.0-dev.100)
+- Opening Museum > "Distribute cultural goods" now also stores, for every own town, how many cultural treaties it has been given and its maximum (`city.culturalTreaties = { given, max, seenAt }`), and the empire total (`storage.museum.totalTreaties`), for later calculations. Nothing is shown yet. Markup not recorded: the number is the text input in front of "(max N)".
+
+### Added: mood faces from the Museum's cultural goods list (3.4.0-dev.99)
+- Museum > "Distribute cultural goods" lists every own town with a smiley and its mood word (neutral, euphoric ...). TNT reads those words when the view opens and keeps one per town; the happiness face of the City Info table now takes the newest of Town Hall, Tavern and Museum. Markup not recorded: the view's text is read and each mood word is paired with the last own town name before it. The happiness number stays the Town Hall's.
+
+### Changed: Tavern is read from the reply only, with a dev probe (3.4.0-dev.98)
+- The reply of Cheers! carries the Tavern view again (proven in a dev report: changeView tavern with the template keys citySatisfaction, js_TavernPopulationGrowth, js_TavernPopulationGrowthValue, plus "Your order was carried out."), so the window-reading after the click (dev.95) is removed. The count of satisfied citizens falls back to the template key `citySatisfaction`. The dev report topic "tavern: last view reply" shows the template figures and the markup around the smiley, to find the face.
+
+### Added: the happiness cell opens the Tavern (3.4.0-dev.97)
+- A click on a happiness cell of the City Info table switches to that town and opens its Tavern, like the Specialty cell and the building levels do. The cell shows a hand cursor. Towns whose Tavern position is not stored yet do nothing (open the city view once).
+
+### Fixed: Tavern read no longer overwrites the satisfaction figure (3.4.0-dev.96)
+- dev.95 took the Tavern's "Satisfied citizens" (a count, +2,800) as the town's satisfaction, so the table showed 2,800 instead of the Town Hall figure. The Tavern now supplies only growth and the smiley: the happiness number stays the Town Hall's, the face follows the Tavern when it was seen later or the Town Hall gave no mood word (a just upgraded Town Hall showed no face). The smiley is read only from the box that holds the Cheers! button, and the dev report shows that box's markup under "tavern: read after Cheers".
+
+### Added: happiness and growth update after the wine is set (3.4.0-dev.95)
+- After you press Cheers! in the Tavern, TNT reads the open Tavern window 1.5 s and 5 s later (growth per hour, "Satisfied citizens", the smiley) and redraws the tables. The Tavern view of a reply is read the same way. Happiness (number, face) in the City Info table and its tooltips takes the newer of the Town Hall figure and the Tavern figure. Markup not recorded: the numbers are found in the window's text and the smiley by its picture or class name. Dev report topic "tavern: read after Cheers" shows what was read.
+
+### Changed: storage box has a toggle button in the report bar (3.4.0-dev.94)
+- Dev builds only: a "Storage" button in front of "Copy report for Claude" shows or hides the storage sizes box (and closes the full tree page when hiding). The box is hidden by default; the choice is remembered.
+
+### Added: full storage tree page with two tabs (3.4.0-dev.93)
+- Dev builds only: the storage box has a "Full tree" link that opens a page with two tabs. "TNT data" shows `tnt.data.storage` as a tree, "Browser keys" shows every localStorage key of the site (`tnt:core`, `tnt:ikariam`, the old `tnt_storage` and so on) with what is inside. Every node shows its size and kind, biggest first; nodes open on click, so the page stays fast. Refresh and Close buttons, Esc closes.
+
+### Added: storage sizes box over the report button (3.4.0-dev.92)
+- Dev builds only: a box above "Copy report for Claude" lists every storage area (top level of the saved data) with its size and a small bar, sorted biggest first; hovering a row shows its biggest parts, clicking the box refreshes it (also every minute). The same list goes into the copied report under "storage sizes", with the browser keys.
+
+### Changed: player records are keyed by player id (3.4.0-dev.91)
+- The Intelligence Center now stores each player under `id:<player id>` instead of the lower-cased name; the name is only a label and old names are kept as aliases. Records saved by older versions are converted automatically at start, records that share an id are merged. Links, status buttons, the dashboard order, the highscore refresh and the player page carry the record key. Followed players on our islands are created with their id (town list `ownerId`, mine table `avatarId`); the mine table donor rows and the donation workers are matched by id. Where the game gives only a name (battle reports, spy missions, world data) the record is found by a name the player has or had, so battles of a renamed player still show on his page. New dev report probe "players: record keys".
+
+### Changed: records that share a player id are merged at once (3.4.0-dev.90)
+- The merge of dev.89 only ran with an island on screen. Records that already share an id (NordicRuler and TheNorthman, both followed before dev.89) are now also merged 2.5 s after the game loads and on every island view; the newest record's name is the current one.
+
+### Fixed: a renamed player stays one player (3.4.0-dev.89)
+- Player records were found by name, so a player who renames himself became a second record. Now the game's player id (island town `ownerId`, the profile link `avatarId` in the mine table) finds him again: when the same id shows up under another name, the records are merged into the oldest one (towns, donations, log, scores, highscore history, flags), it gets the new name, the old name goes into `aliases` and a "Changed name from X to Y" line into the log. Happens by itself the next time an island with his towns or mine table is on screen.
+
+### Fixed: no tooltip over the bold green mine level (3.4.0-dev.88)
+- Resource, mine and city info cells keep inner pictures from catching the mouse so the whole cell is one hover area. The rule covered only `img`; the green level is a `b`. It now covers `img`, `b` and `span` inside those cells.
+
+### Fixed: green mine level showed the browser's title instead of the TNT tooltip (3.4.0-dev.87)
+- The bold green level carried its own `title`, which the browser showed over the TNT tooltip. The title is removed; the TNT mine tooltip shows again (it already says "wood enough").
+
+### Added: upgradable mines show the level in bold green (3.4.0-dev.86)
+- In the Mines columns the level number is bold green when no upgrade is running, the donation pool is still short and this town's wood covers the rest (the same rule as the "wood enough" line of the mine tooltip). Both the wood mine and the luxury mine, since donations are paid in wood. Needs the mine screen seen once (pool size), like the tooltip.
+
+### Fixed: space in front of the stretched bars (3.4.0-dev.85)
+- The wide bars of dev.83/84 touched the label in front of them; they now have a 14 px margin on the left.
+
+### Changed: more bars fill the free width (3.4.0-dev.84)
+- Same as dev.83 for the Income frame of the Gold tooltip, the Jobs frame of the Population tooltip and the Mines frame (workers bar): the bar column takes the free width, with its old width as the minimum.
+
+### Changed: progress bars fill the free width (3.4.0-dev.83)
+- In the Transport frame (the "In" bar) and the Production frame (the "/h" bar) the bar column takes all the width the table has left, instead of a fixed 96 / 84 px with empty space beside it. `legendTable` got an optional `stretch` column for this. The tooltip itself is not wider.
+
+### Fixed: total line of the Transport frame (3.4.0-dev.82)
+- The goods of the total line (icon and number) are one block again, so the number sits right after the icon instead of being spread out by the line's flex layout.
+
+### Changed: Palace column shows the Town frame (3.4.0-dev.81)
+- The Palace / Governor's Residence cell tooltip now has the same Town frame as the Town Hall cell and the city listing (shared `townFrameBody`), under the Transport and cost frames.
+
+### Fixed: Wait in "Next level" counts the loading time (3.4.0-dev.80)
+- A transport that is still loading arrives at the end of loading plus the journey of its route, the same total the Transport frame shows. Before, only the end of loading was used (15 min instead of 31 min). If the journey time of that route is not learned yet the wait shows "≥".
+
+### Changed: Wait in "Next level" counts transports (3.4.0-dev.79)
+- The Wait column of the Next level frame is the time until all of that resource is in the town, from the town's own production and the transports on their way together (the arrival of the fleet that completes it; a ship icon marks a wait decided by a transport). "Affordable in" uses the longest wait; "Needs goods from other towns" only shows when nothing on the way and no production covers it.
+
+### Added: old battles are removed, "Keep this battle" (3.4.0-dev.78)
+- Battles older than 365 days (by the date of the battle; setting `icBattleKeepDays`, 0 = keep everything) are removed when the battle store is read, together with layouts no battle uses.
+- A battle can be marked "Keep this battle" (checkbox top right of the battle view); kept battles are never removed.
+
+### Changed: a round is stored as one short text (3.4.0-dev.77)
+- Layout (geometry per battle type and town size) is stored once as before; a round now keeps its slots as text, e.g. `- 211,7,0,1 - 215,3,2,0,7 -3` (`-` = empty slot, `-3` = three in a row, unit = code,units,lost,loss bar px[,ammo px[,state]]) and the reserve as `211:251 212:70|`. Roughly half the size of the earlier list form. Earlier forms are converted automatically.
+
+### Fixed: battle layouts were not shared between rounds (3.4.0-dev.75)
+- The real report (dev.74) showed 2 layouts for the 2 rounds of one battle: empty slots were part of the layout, so every round made a new one. The layout is now pure geometry (locations, spacers, slot count) and each round lists its slots in order (empty = 0). Stored grids are converted automatically and unused layouts are removed.
+
+### Added: battle storage size in the dev report (3.4.0-dev.74)
+- Probe "battles: storage size" gives the bytes of all battles, of the layouts, of the round grids and the average per round and per battle.
+
+### Changed: round arrows use the game's own paging pictures (3.4.0-dev.73)
+- The arrows around "Round 2 / 2" are the game's `page_prev` / `page_next` pictures (`interface/btn_min.png`, `btn_max.png`, 24 px); documented in `docs/icons.md`.
+
+### Changed: round arrows instead of round buttons (3.4.0-dev.72)
+- The battle view has a left and a right arrow around "Round 2 / 2" to step through the rounds (grey at the first and last round).
+
+### Fixed: round buttons also for rounds that only have a stored grid (3.4.0-dev.70 and dev.71)
+- The round buttons were built from the outcome table, which only existed for the last round. They now also list every round with a stored grid.
+- "Numbers as tables" starts open.
+- Opening a battle reads its rounds that have no stored grid yet (3 s apart), so the round buttons fill up at once instead of waiting for the auto reader.
+
+### Changed: battle layouts stored once (3.4.0-dev.69)
+- The skeleton of a battle grid (battlefield, locations, spacers, empty slots) is kept once per town size in `battles.layouts`. Each round keeps only its unit slots in order (type, units, lost, bar heights) and its reserve, roughly a third of the previous size.
+- Grids stored by earlier dev builds are converted to this form automatically.
+
+### Changed: round tabs in the battle view, no dead reserve arrows (3.4.0-dev.68)
+- A battle with several rounds shows one round at a time with "Round 1 / Round 2" buttons (the last round is shown first).
+- The "<< Reserve >>" arrows of the game's grid are hidden: the game pages its reserve with its own script, which does not run here.
+
+### Changed: battle grid fits the window, and the window follows folded parts (3.4.0-dev.67)
+- The grid is zoomed down to exactly the width of the window (measured, never above 100 %), instead of a fixed 85 %.
+- Opening or closing "Numbers as tables" (any details part in the Intelligence Center) now asks the game to resize its window and scrollbar, so the opened table can be scrolled to.
+
+### Changed: the battle grid is stored as a small structure, about 1 KB per round instead of 7 KB (3.4.0-dev.66)
+- Each slot is kept as `[unit code, units, lost, loss px, ammo px]`, spacers and empty slots as numbers (`src/shared/battleGrid.js`, tested with a round trip). The game's own markup is rebuilt from it when the battle is shown, so the game's CSS still draws it. Grids stored by dev.64 as HTML are converted when first shown. The grid is shown at 85 % so it fits the window without a sideways scrollbar.
+
+### Added: the game's own battle grid is stored and shown (3.4.0-dev.64)
+- The Detailed battle report page of a round is plain server HTML (`div#battlefield` with `field`, `location`, `slot fleet_small s2xx` blocks, sizes from the game's CSS; recorded from a dev report 2026-12-23). TNT now keeps that block per round (about 7 KB) and shows it in the battle view, so it looks like the game's. It is stored whenever a detailed round page is seen, and the auto reader fetches the missing rounds (at most 12 requests per run, 15 s apart, the game's own request with the current token). Rounds without a stored grid keep the simple unit-picture rows. Not yet seen in the game: whether the game's CSS applies outside the Military window.
+
+### Added: stored battles drawn like the game's battle view (3.4.0-dev.63)
+- A battle in the Intelligence Center now shows each round as a sea (or land) field: attacker row on top, defender row below, a picture of every unit or ship type with "units (-lost)" under it. The old tables are still there under "Numbers as tables". The positions on the game's grid are not stored (only counts per type), so units sit in a plain row. Dev report probe "battle report: detailed grid" records the game's grid markup (open a Detailed battle report, then copy the report) so a later build can place the units exactly.
+
+### Fixed: Back to the frame works when the window is rebuilt too (3.4.0-dev.61)
+- The last report showed nothing was remembered: moving between views often rebuilds the whole window (openDialog) instead of redrawing in place, and only the in-place path stored and restored the position. Both paths now share `rememberLeaving` / `restoreEntering`.
+
+### Fixed: Back to the dashboard frame, now remembered from the first click (3.4.0-dev.59)
+- The first view after opening the Intelligence Center was not recorded, so the first Back could not return to the frame you left from. The dialog body (`div.bd.mainContentScroll`, overflow hidden with the game's own scrollbar, seen in a dev report) is now recognised as the scroller and gets a scroll event after a programmatic scroll.
+
+### Fixed: Back returns to the frame you left from (3.4.0-dev.58)
+- The scroll position alone did not work (the game's dialog does not scroll the usual way). TNT now remembers the dashboard frame you clicked in (for example Latest battles) and scrolls it into view when you come back. The dev report probe "intelligence center: scroller" lists the parents of the pane with their scroll values.
+
+### Fixed: going back in the Intelligence Center returns to where you were (3.4.0-dev.57)
+- Each view remembers its scroll position, so Back from a battle report lands at the battles frame of the dashboard instead of the top. Dev report probe "intelligence center: scroller" shows which element scrolls.
+
+### Diagnostics: Intelligence Center never leaves you stuck on a view that cannot be drawn (3.4.0-dev.55)
+- If drawing a view fails, the pane now shows the error and a back button, and the dev report has a probe "intelligence center: last draw error". Added while looking for "click a battle report and cannot get back" (cause not found yet).
+
+### Changed: narrower Transport frame (3.4.0-dev.54)
+- The Transport total is a line under the table instead of a table row (its long goods cell made the whole tooltip wide), and the transport bar is 96 px instead of 110.
+
+### Changed: one shared Town frame for the town name and Town Hall tooltips (3.4.0-dev.53)
+- Both tooltips now call one builder (`tnt.tooltip.townFrameBody`), so they always show the same Town frame: population, free citizens, net gold, scientists and their cost, priests, action points, garrison limit, then housing and wine bars and the mood / growth line. The town name tooltip adds the building-under-way bar on top. The worker split bar of the Town Hall tooltip is gone (the rows show the same figures).
+
+### Changed: one Town frame in the town and Town Hall tooltips (3.4.0-dev.52)
+- The building bar (town name tooltip), the housing bar, the worker split, the wine runway bar and the mood and growth line now sit inside the Town frame instead of loose around it. Same change in the Town Hall cell tooltip.
+
+### Changed: Upgrading frame is the top frame of the Town Hall tooltip (3.4.0-dev.51)
+- The Upgrading frame now sits above the Transport frame.
+
+### Fixed: Upgrading frame uses the city's own start and end time (3.4.0-dev.50)
+- The game gives start and end of the construction per city (`startUpgradeTime`/`endUpgradeTime`, already stored as `constructionStart`/`constructionEnd`). The Upgrading frame now uses them, so the bar is exact and the Town Hall no longer shows "time unknown". The first-seen fallback stays for cities where they are missing.
+
+### Changed: "Upgrading" frame with a progress bar in building tooltips (3.4.0-dev.49)
+- The "upgrading to N" tag is gone. A building under construction gets its own Upgrading frame (above Next level): brown progress bar, target level, time left and the clock time it is ready. The game only gives the end time, so the start is when TNT first saw the construction (stored in `upgradeSeen`); a construction first seen halfway shows the bar from that moment.
+
+### Changed: Transport frame on top of the Town Hall tooltip (3.4.0-dev.48)
+- In the Town Hall and Palace tooltips the Transport frame now sits above the Next level frame.
+
+### Fixed: Donated column head always has the wood icon (3.4.0-dev.47)
+- Donations are paid only in wood, so the luxury mine table no longer shows the luxury good icon there.
+
+### Changed: icons in the mine table headers (3.4.0-dev.46)
+- Workers column head is the citizen icon, Donated column head has the mine's resource icon (hover still says the word).
+
+### Added: sortable table columns in the Intelligence Center (3.4.0-dev.45)
+- Click a column header to sort the table, click again to reverse (arrow shows the direction). Works on every plain table there, including the three tables of the island view. Numbers sort as numbers, text as text, unknown values go last. Tables with merged cells are left alone.
+
+### Changed: no separate "Me" row in the island mine tables (3.4.0-dev.43)
+- Your own player already has a row with workers, so the extra Me row (which could not show workers) is left out. It only shows when your own player is not among the donors.
+
+### Changed: Transport time is always loading + journey (3.4.0-dev.40)
+- The time on the transport bar is the whole way to arrival (loading left + journey) all the time, not "after loading ~5m". Only when the route's journey time has not been learned yet does it still say "after loading".
+
+### Changed: Transport bar = whole journey again (3.4.0-dev.39)
+- Final reading of Ronny's request: the bar is the whole transport (loading + journey), loading red, journey green, a black line where the transport is now. Same as dev.36; the "only what is left" variants (dev.37, dev.38) are gone. The loading time is the largest "after loading" time seen for the transport, the journey time the learned route time.
+
+### Changed: Transport bar keeps the done part in faded colours (3.4.0-dev.38)
+- The part of the trip already done is the same red / green, faded, instead of grey, so the loading part stays visible after loading ended; only the time left is in full colour.
+
+### Changed: Transport bar colours only what is left (3.4.0-dev.37)
+- Ronny: "we care about what is left". The track is still the whole transport time, but the part already done is pale grey; only the time left is coloured: red = loading still to go, green = the journey, black line = end of loading (gone once sailing). Replaces the dev.36 "you are here" line.
+
+### Changed: Transport bar is red loading + green journey with a black "you are here" line (3.4.0-dev.36)
+- Replaces the dev.35 design (Ronny: "red = loading, green the journey, black vertical to indicate where we are"). The whole bar is the whole transport time. Loading time = the largest "after loading" time seen for that transport (stored in `storage.fleetLoad` by event id; a transport first seen half way through loading starts from there), journey time = the learned route time. Without a learned route a loading transport is red only; a travelling transport with an unknown loading time starts green.
+
+### Changed: Loading transports show the whole transport time (3.4.0-dev.35)
+- A transport that is still loading is one bar for the full time: red = loading still to go, pale track = the journey at sea, a black vertical line where loading ends (hover gives both times). The journey time comes from the route once it was learned; before that the whole bar is red with the line at its end. A travelling transport keeps its progress bar with the marker.
+
+### Added: Option "Hide finished columns" (3.4.0-dev.34)
+- Options > City > Overview panel: with it on, Population, Citizens, Gold per hour and Scientists are left out of the Resources table while every town shows them green: full housing, no free citizen who could take a job, net gold not negative, Academy full. One town that is not green (or not known yet) brings the column back. Off by default (setting cityAutoHideGreen); config mode always shows every column. The rules are copies of the cell rules in tableBuilder.js, so change both together.
+
+### Fixed: Citizens colour counts only free citizens who could take a job (3.4.0-dev.33)
+- Bang Saen showed red with 309 free citizens although every job place was full (mines 133/133 and 87/87, Academy full). Now the colour follows min(free citizens, open places), where open places = open mine places + free Academy places (`tnt.tooltip.openJobs`). Green and bold when no free citizen could be employed; red when 25% of the population or more could work. Plain colour when no job place is known yet (mine screens / Academy not seen). Priests and other jobs are not counted.
+
+### Changed: Citizens colour is a gradient (3.4.0-dev.31)
+- The free citizens' share of the town's population sets the colour: green at 0 (full employment, bold), amber in between, red at 25% or more (hue 120 to 0). The 25% end is my pick; tell me if the red end should be another share.
+
+### Changed: Population and Citizens go green when full (3.4.0-dev.30)
+- Same idea as the Scientists column. Population: green and bold when the town's population has reached its housing space (housing from the Town Hall view). Citizens (free citizens): green and bold at full employment, meaning fewer than 1 free citizen is left. Both readings of "full" are my interpretation of Ronny's request (2026-12-23).
+
+### Added: Scientists column in City Info (3.4.0-dev.29)
+- New column after Gold per hour: the scientists working in each town (Town Hall view; "?" until that Town Hall was opened), green and bold when the Academy is full (capacity read from the Academy, hover says the capacity), total in the Total row. Header: scientist picture. Option "Scientists" (City Info, default on, setting cityShowScientists) and it joins the column order and Hide column like the others.
+
+### Changed: Academy scientist cost bar is blue, red only over the income (3.4.0-dev.26)
+- Blue = the part of the town's income the scientists use. If they cost more than the town earns, the bar grows to fit: the excess is red and a black line marks the income. Colour rule: red = overspending.
+
+### Changed: Academy research areas have icons and a separator line (3.4.0-dev.25)
+- Each research area bar starts with a picture (ship = Seafaring, gold = Economy, research bulb = Science, soldier = Military, priest = Mythology; the game's own area pictures are not known, so existing icons stand in) and a thin line separates the area bars from the bars above.
+
+### Changed: Academy research points and scientist cost are bars (3.4.0-dev.24)
+- Research points: green bar = this town's points per hour against the total of all own towns (total per hour and the share in the text). Scientist cost: red bar = gold per hour of the scientists against the town's gross income (citizens + priests gold, Town Hall view). If a figure is missing the old icon line is used for it.
+
+### Added: Academy capacity is read, so the scientists bar can show (3.4.0-dev.23)
+- From Ronny's dev.22 report (2026-12-23): the Academy reply is `changeView academy` + `updateTemplateData` with `js_AcademySlider`, `valueCitizens`, `valueWorkers`, `valueWorkCosts`, `js_academy_research_tooltip_*`; the live slider `slider_academy` had max 241 = value 241 = scientists (Academy level 24, 2,379 citizens, so not people-limited; the number box and "Overloaded!" message exist too). TNT now stores the slider's largest value as `city.academy.maxScientists` when the Academy is opened (`parseAcademy`, same idea as the mine slider). Whether this max is the building's capacity or something else is only one sample (full Academy): unconfirmed until a town with free places is seen. In game-mechanics terms: assumed.
+
+### Changed: Academy frame has a research bar per area (and a scientists bar once the capacity is known) (3.4.0-dev.22)
+- One bar per research area from the Research Advisor (Seafaring, Economy, Science, Military, Mythology as the game lists them): green = research points owned (estimated up to now from points per hour) against the cost of the area's next research, text = area and next research, right = time until it can be researched (the game's own progress end date when in the future, else computed from points per hour; "ready" when the points suffice). Points are one shared pool, so the bars are not additive. Needs each advisor view read once.
+- Scientists bar (N / capacity, "Academy full" when equal) is built but only shows when `city.academy.maxScientists` is stored; nothing stores it yet because the Academy's capacity (slider max) is not recorded. New dev-report probe "academy: scientists slider and view" for that: open the Academy and click Copy report. Until then the scientists number stays in the icon line.
+
+### Added: Specialty frame of the Academy (3.4.0-dev.21)
+- Lowest frame in the Academy tooltip, one line of icons: scientists in the town, research points per hour the town makes, and the gold per hour the scientists cost. All from the town's Town Hall view (proven keys, game-mechanics.md "Town Hall view"); "?" = Town Hall of that town not opened yet. Research under way is not shown (the research advisor view is the source, not read per town). Third specialty frame (Tavern, Warehouse before it).
+
+### Fixed: Warehouse bars fill the frame (3.4.0-dev.20)
+- The bars were a fixed 150 px, so the frame (made wide by the footnote) had empty space after them. The bars now use the full width; the text after the safe line is placed in percent.
+
+### Changed: Warehouse stock is green, not blue (3.4.0-dev.19)
+- Stock in the Warehouse bars is green (Have = green rule). Seen on a big account (safe 49,060 of 6.9M capacity): the safe line sits near the left edge and gets closer to it as the account grows; the text still starts after it.
+
+### Fixed: Warehouse bar text no longer sits on the safe line (3.4.0-dev.18)
+- The stock figure starts after the black safe line (position taken from the safe amount and the capacity).
+
+### Changed: Warehouse safe limit is a black vertical line (3.4.0-dev.17)
+- The safe amount is drawn as a black vertical line across the bar (was a dark block along the bottom). What is above the line is lootable.
+
+### Changed: Warehouse frame is one bar per resource (3.4.0-dev.16)
+- Each resource has a bar scaled to the storage capacity: blue = stock now (estimate when old), orange = what the town makes in x hours (the same x as the cost bars, Options > City > Tooltips), brown = goods on their way, grey = unused. The safe amount (100 + 480 per warehouse level) is a dark block under the bar from 0 to safe. Text: stock left, capacity right. Replaces the dev.15 icon line.
+
+### Added: Specialty frame of the Warehouse (3.4.0-dev.15)
+- Lowest frame in the Warehouse tooltip, one line of icons: safe amount (100 + 480 per warehouse level, proven), storage capacity (wood's, as stored from the header) and a red "lootable" row with the amount above the safe amount for each resource that has some. "?" = warehouses of the town not seen yet. Second specialty frame (Tavern was first).
+
+### Changed: Tavern frame is one line (3.4.0-dev.14)
+- Was too much: now a single line of four icon + value pairs (wine used, wine lasts, growth, satisfaction). The Tavern and wine parts of the satisfaction are in the smiley's hover.
+
+### Changed: Tavern frame tells its story with icons (3.4.0-dev.13)
+- Rows are icon + value (wine used, hourglass = wine lasts, population = growth, smiley = satisfaction, tavern + and wine + = the parts of the satisfaction); the word is the hover. New icon `tavern` (buildings/y100/tavern.png, checked to exist). Rule from Ronny: use icons where possible in specialty frames.
+
+### Added: Specialty frame of the Tavern (3.4.0-dev.12)
+- Building tooltip of the Tavern gets a lowest frame: wine use per hour (header), how long the wine stock lasts (use alone, production ignored), population growth (Tavern view, else Town Hall), satisfaction and the Tavern and wine parts of it (Town Hall view). "?" = not seen yet. First of the specialty frames agreed with Ronny (order: Tavern, Warehouse, Academy, Shipyard/Barracks, Museum, Hideout, Town Wall, reducers, producers), one per round.
+
+### Changed: Specialty frame lowest in building tooltips (3.4.0-dev.11)
+- In the building cell tooltip the building's own frame (Worship, facts, Workshop, transports of Town Hall / Palace) is now the lowest one, below Next level cost. Layout rule (Ronny): the more important, the lower, because the lower is closer to the pointer.
+
+### Changed: Cost table column head is a colour legend (3.4.0-dev.10)
+- The "Have / missing" head is now four boxes: green with a check mark (have), brown with the transporter (on its way), orange with a citizen (produced by the town within x hours) and red with ? (still missing). Hover gives the words.
+
+### Added: Orange part in the Next level cost bar = produced in x hours (3.4.0-dev.9)
+- For a resource the town produces itself (wood, or its trade good) the bar gets an orange part: what the town makes within x hours, of the amount still missing after goods on their way. Red is the rest. x is set in Options > City > Tooltips ("produced in x hours", default 24, setting tooltipProduceHours). The Wait column still shows the full time to produce the missing amount.
+
+### Changed: Next level cost table has one Have / missing bar (3.4.0-dev.6)
+- Have and Missing are one bar scaled to the cost: green = have, brown = on its way (all fleets to the town), red = still missing. Text: have on the left, -missing (or ok) on the right. Replaces the dev.5 colouring. This is the colour rule for TNT in general: Have = green, underway = brown, missing = red.
+
+### Fixed: Next level cost table showed the Missing bar green (3.4.0-dev.5)
+- Missing is always red now (bar and text); goods already on their way show as a thin green strip at the bottom of the bar and in its hover text. The Have column is green. Ronny's colour rule: Missing = red, Have = green.
+
+### Fixed: Send refused with "Your ships are already in your harbor!" (3.4.0-dev.4)
+- The dev.3 report showed the real failure: transport.send 11852 to 11854, reply key TXT_ERROR_SOURCEPORT_EQUAL_DESTINATIONPORT, right after a Trade Fleet and a highscore read. The server takes the sending town from the latest request, and our background reads use the town on screen (here the destination), so the order saw source = destination. The route of the order is now read again right before the order inside the same queue turn, so nothing can come between. The cause of the order of events is inferred from timing (assumed).
+
+### Changed: Dev report shows the details of failed or rejected commands (3.4.0-dev.3)
+- In "recent events" a command.failed / command.rejected line now carries its payload (command, reason, game text, start of the reply), to find out what failed in the 15:45:10 report (not necessarily a send).
+
+### Fixed: Sending from the shipping dialog sometimes failed (3.4.0-dev.2)
+- Cause (from Ronny's report, command.failed at 08:56:41 and 08:56:56 between sends): the game's request token changes with every request the server handles. TNT's follow-up Trade Fleet reads (0.8, 5 and 15 s after a send) and route reads ran at the same time as the next send, so one of the two arrived with an outdated token and was refused (TXT_ERROR_WRONG_REQUEST_ID). The refused order is not executed, which is why a second click worked and the fleets still registered.
+- All TNT requests that carry the token (route read, send, Trade Fleet, troops, battles, highscore search) now run one after the other, and the token is read when the request's turn comes.
+- A send refused for an outdated token (or answered with no feedback at all) is repeated once at once with the token that came back. A refused order is never repeated otherwise. The send has a 20 s timeout.
+- The failed event now carries the game's text, its key and the start of the reply, so the dev report shows the real reason. Real failure reply text still not recorded: cause is inferred from timing.
+
+### Fixed: Advisor alerts (toast, desktop notification, beep) now accept the advisor names the game may use and can actually sound (3.4.0-dev.1)
+- The header reader only knew the keys cities/military/research/diplomacy; it now also accepts mayor, general, scientist, diplomat and an `alert` flag. The beep used a fresh audio context per alert, which browsers keep silent without a click; it is now one shared context unlocked by the first click or key press (two short tones), and desktop notification permission is asked on that first click too.
+- Dev report: probe "advisor alerts" (stored state, permission, audio state), a line per header read with the raw advisor values, and "advisors: unknown header shape" if the shape is still not recognised. Real shape still unconfirmed.
+
 ## [3.4.0] - 2026-12-22
 
 Built from dev builds 3.3.0-dev.5 to dev.226 (branch `claude.ai`). The big new thing is the **Intelligence Center** (players, islands, donations, world map). Details of every feature are in `docs/features.md`; the game facts behind them in `docs/architecture/game-mechanics.md`.

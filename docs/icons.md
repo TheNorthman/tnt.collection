@@ -24,3 +24,5 @@ One place in code: `src/shared/icons.js` (`icon(name, title)`). All addresses ar
 Resource icons (wood, wine, marble, crystal, sulphur) come from `dataCollector.getIcon`. Names that were probed and do not exist: icon_happy, icon_satisfaction, icon_corruption, icon_growth, icon_ambrosia, icon_scientists. Satisfaction/happiness needs the game's CSS to find its sprite.
 | (replaced) | layout/btn_freighters.png and btn_ship2.jpg sprites | were used for the Workshop tooltip; now the two pictures above |
 | merchant ship (Workshop tooltip) | layout/btn_ship2.jpg (same sprite layout as btn_freighters.png) | merchant ship |
+| tavern | buildings/y100/tavern.png | Tavern frame (satisfaction from the Tavern level) |
+| round arrows (battle view) | interface/btn_min.png (previous), interface/btn_max.png (next), 24x24, the game CSS classes page_prev / page_next (Ronny pasted them 2026-12-23) | Intelligence Center battle view |

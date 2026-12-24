@@ -85,7 +85,11 @@ export function parseSendReply(reply) {
     const fb = tuples.find(t => Array.isArray(t) && t[0] === 'provideFeedback');
     const list = fb && Array.isArray(fb[1]) ? fb[1] : [];
     const text = list.map(x => x && x.text).filter(Boolean).join(' ');
-    return { ok: list.length > 0 && list.every(x => x && x.type === 10), text: text || 'no answer from the game' };
+    const key = list.map(x => x && x.locakey).filter(Boolean).join(' ');
+    const ok = list.length > 0 && list.every(x => x && x.type === 10);
+    // refused because the request token was outdated (the order was NOT carried out), or no feedback at all (a bare updateGlobalData)
+    const badToken = !ok && (/WRONG_REQUEST_ID/i.test(key) || list.length === 0);
+    return { ok, text: text || 'no answer from the game', key, badToken };
 }
 
 // Every reply carries the next actionRequest token in updateGlobalData (the server wants the newest one).

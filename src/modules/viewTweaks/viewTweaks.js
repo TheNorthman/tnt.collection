@@ -5,6 +5,8 @@
 //   city.refreshed (background)     <- the old updateBackgroundData override (city UI tweaks, army selection helpers)
 // One difference on purpose: handlers run after the whole reply has been processed, not in the middle of it.
 // Presentation DOM is allowed here (rule 7.x); game state is read through tnt.ikariam.get only.
+import { readQueueFromPage } from '../../ikariam/queueView.js';
+import { readServedWine, readServedBonus, isCheersClick } from '../../ikariam/tavernView.js';
 import { parseWorkshop } from '../../shared/workshop.js';
 import { parseShrine } from '../../shared/shrine.js';
 import { parseBuildingText, parseOffers } from '../../shared/buildingFacts.js';
@@ -121,7 +123,19 @@ export function applyViewTweaks(view) {
             if (own) view = 'branchOffice';
             const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
             const city = id && tnt.data.storage.city?.[id];
-            if (!f || !city) return;
+            if (!city || (!f && view !== 'temple')) return;
+            // Temple: the number of priests is the value of the number field next to "Confirm" (markup not recorded: found by an id/name with "priest", else the text field in the Assign priests box)
+            if (view === 'temple') {
+                const root = document.getElementById('mainview') || document;
+                const inp = root.querySelector('input[id*="riest" i], input[name*="riest" i]') || [...root.querySelectorAll('input[type="text"], input:not([type])')].find(i => /^\d+$/.test(String(i.value).trim()) && i.closest('div') && /Confirm/i.test(i.closest('div').parentElement?.innerText || ''));
+                const pr = inp ? Number(String(inp.value).replace(/,/g, '')) : NaN;
+                if (Number.isFinite(pr) && pr >= 0) {
+                    const th = (city.townHall ||= {});
+                    if (th.priests !== pr) { th.priests = pr; tnt.core.storage.save(); tnt.dataCollector.show(); }
+                    tnt.debug?.report?.('temple: priests read', { priests: pr, input: inp.outerHTML.slice(0, 200) });
+                }
+            }
+            if (!f) return;
             const vf = (city.viewFacts ||= {});
             if (JSON.stringify({ ...vf[view], seenAt: 0 }) === JSON.stringify({ ...vf[view], ...f, seenAt: 0 })) return;
             vf[view] = { ...vf[view], ...f, seenAt: Date.now() };
@@ -251,6 +265,7 @@ export const viewTweaksModule = {
             });
             tnt.data.storage.movements = toMovements(e.payload);
             tnt.core.storage.save();
+            try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ }   // tooltips are built with the table: redraw so a transport sent a moment ago shows at once, not at the game's next refresh
             tnt.debug?.report?.('movements: last fleet.seen', { at: new Date().toTimeString().slice(0, 8), source: e.payload.source, fleets: e.payload.fleets.length, first: e.payload.fleets[0] || null, troopSample: e.payload.fleets.find(f => f.troops) || null });
         }));
         // General's Troop movements: own soldiers and war ships on their way (deployments, defend orders, coming home)
@@ -259,6 +274,8 @@ export const viewTweaksModule = {
             tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map(ev => ({ ...ev, arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1000 : null })) };
             tnt.core.storage.save();
         }));
+        tnt.debug?.probe?.('wine: header vs tavern', () => Object.fromEntries(Object.entries(tnt.data.storage.city || {}).map(([id, c]) => [c.name || id, { wineSpending: c.wineSpending, headerAtTavern: c.wineHeaderAtTavern, tavernWine: c.tavern?.wine }])));
+        tnt.debug?.probe?.('building queue: sidebar box', () => { const q = readQueueFromPage(); return q ? { parsed: q.parsed, html: q.html.replace(/\s+/g, ' ').slice(0, 3000) } : 'the Building Construction List box is not open (premium accounts only)'; });
         tnt.debug?.probe?.('movements: stored and per own town', () => {
             const mv = tnt.data.storage.movements, now = Date.now();
             return { seenAgoSec: mv ? Math.round((now - mv.seenAt) / 1000) : null, fleets: (mv?.fleets || []).map(f => ({ to: f.to?.id, other: f.other?.name, returning: f.returning, inSec: Math.round((f.arriveAt - now) / 1000), cargo: f.cargo })),
@@ -284,9 +301,48 @@ export const viewTweaksModule = {
             tnt.core.storage.save();
             tnt.dataCollector.show();
         }));
+        // Premium Constructor's overview lists every own town: keep the figures of each town with it (city.premiumCitizens, wine served per hour)
+        ctx.bus.on('ikariam:premium.citizens', (e) => guard('premium citizens', () => {
+            const cities = tnt.data.storage.city || {}, now = Date.now();
+            for (const [id, v] of Object.entries((e.payload && e.payload.towns) || {})) if (cities[id]) cities[id].premiumCitizens = { ...v, seenAt: now };
+            tnt.core.storage.save(); tnt.dataCollector.update(); tnt.dataCollector.show();
+        }));
+        ctx.bus.on('ikariam:premium.wine', (e) => guard('premium wine', () => {
+            const cities = tnt.data.storage.city || {};
+            for (const [id, v] of Object.entries((e.payload && e.payload.towns) || {})) if (cities[id]) cities[id].wineServed = v.consumption;
+            tnt.core.storage.save(); tnt.dataCollector.update(); tnt.dataCollector.show();
+        }));
         ctx.bus.on('ikariam:view.changed', onView);
         ctx.bus.on('ikariam:view.refreshed', onView);
         // An island snapshot without a header (the mine dialog read from a page load) is stored right away.
+        // Museum > Distribute cultural goods lists the mood word of every own town: keep it with the town (the newest mood wins, see withTavernMood)
+        ctx.bus.on('ikariam:moods.seen', (e) => guard('museum moods', () => {
+            const cities = tnt.data.storage.city || {}, now = Date.now();
+            for (const { town, mood, treaties, max } of (e.payload && e.payload.towns) || []) {
+                const hit = Object.values(cities).find(c => c && c.name === town);
+                if (!hit) continue;
+                if (mood) hit.moodSeen = { mood, seenAt: now, source: 'museum' };
+                if (Number.isFinite(treaties)) hit.culturalTreaties = { given: treaties, max: Number.isFinite(max) ? max : null, seenAt: now };   // cultural goods treaties given to this town's museum
+            }
+            if (e.payload && Number.isFinite(e.payload.total)) tnt.data.storage.museum = { totalTreaties: e.payload.total, seenAt: now };
+            tnt.core.storage.save(); tnt.dataCollector.show();
+        }));
+        // the Tavern was read (view reply, or the window after Cheers!): happiness and growth are in the stored town, redraw the tables
+        // wine served per hour: read from the Tavern window when it opens and after Cheers!, stored as city.wineServed together with the header figure of that moment
+        const readWine = () => guard('tavern wine', () => {
+            const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(), city = id && tnt.data.storage.city?.[id], w = readServedWine();
+            if (!city || w === null) return;
+            let changed = false;
+            if (!(city.wineServed === w && city.wineHeaderAtTavern === city.wineSpending)) { city.wineServed = w; city.wineSpending = w; changed = true; }
+            // the satisfaction figure moves by the change of the wine bonus: new satisfaction = Town Hall figure + (wine bonus now - wine bonus the Town Hall saw)
+            const b = readServedBonus();
+            if (b !== null && city.wineBonusNow !== b) { city.wineBonusNow = b; city.wineBonusAt = Date.now(); changed = true; }   // the data collector applies it to the Town Hall figure
+            if (!changed) return;
+            tnt.core.storage.save(); tnt.dataCollector.update(); tnt.dataCollector.show();
+        });
+        ctx.bus.on('ikariam:tavern.updated', () => [1200, 3500].forEach(ms => setTimeout(readWine, ms)));
+        if (typeof document !== 'undefined') document.addEventListener('click', (e) => { if (isCheersClick(e.target)) [1500, 4000].forEach(ms => setTimeout(readWine, ms)); }, true);
+        ctx.bus.on('ikariam:tavern.updated', () => guard('collect tavern', () => { tnt.dataCollector.update(); tnt.dataCollector.show(); }));
         ctx.bus.on('ikariam:island.refreshed', () => guard('collect island', () => tnt.dataCollector.collectIsland()));
         // Data was refreshed (the old updateGlobalData / updateBackgroundData overrides)
         ctx.bus.on('ikariam:city.refreshed', (e) => {
@@ -300,6 +356,16 @@ export const viewTweaksModule = {
                 // A reply with only the city background (no header) still carries the buildings and construction state
                 guard('collect', () => { tnt.dataCollector.update(); tnt.dataCollector.show(); });
             }
+            // premium building queue: read from the Building Construction List box a moment after the city is drawn (city.buildQueue = { count, items: [{ position, level }], seenAt })
+            guard('building queue', () => [1500, 5000, 12000].forEach(ms => setTimeout(() => {
+                try {
+                    const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(), city = id && tnt.data.storage.city?.[id], q = readQueueFromPage();
+                    if (!city || !q || !q.parsed) return;
+                    const next = { count: q.parsed.count, items: q.parsed.items, seenAt: Date.now() };
+                    if (JSON.stringify({ ...city.buildQueue, seenAt: 0 }) === JSON.stringify({ ...next, seenAt: 0 })) return;
+                    city.buildQueue = next; tnt.core.storage.save(); tnt.dataCollector.show();
+                } catch (err) { /* the box is not on screen */ }
+            }, ms)));
             if (e.payload.parts.includes('background')) {
                 tnt.core.notification.check();
                 guard('background tweaks', () => applyBackgroundTweaks(bodyView));

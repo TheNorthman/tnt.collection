@@ -21,3 +21,9 @@ test('wine producer with surplus has no hours left', () => {
     assert.equal(w.net, 360 - 50);
     assert.equal(w.hoursLeft, null);
 });
+test('wine outlook counts wine on its way as stock', () => {
+    const now = 1e12, city = { wine: 244, wineSpending: 51, lastUpdate: now, capacity: { wine: 50000 } };
+    const a = wineOutlook(city, now), b = wineOutlook(city, now, 2000);
+    assert.equal(b.stock - a.stock, 2000);
+    assert.ok(b.coverHours > a.coverHours + 30);
+});

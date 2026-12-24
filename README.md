@@ -1,6 +1,6 @@
 # TNT Collection
 
-Current version: **3.4.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **3.5.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 TNT Collection is a user-friendly toolkit for Ikariam players who want better city management, faster planning, and fewer manual clicks.
 

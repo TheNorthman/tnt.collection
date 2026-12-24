@@ -12,7 +12,7 @@ const INVIS = `border:1px solid ${BG};background-color:${BG};`;
 // Columns that already have a show/hide option in the Options window: the Hide column box and that option are the same setting.
 export const HIDE_OPTION = {
     'cityInfo:townHallHeader': 'cityShowTownHall', 'cityInfo:palaceOrColony': 'cityShowPalace',
-    'cityInfo:population': 'cityShowResourcesPorpulation', 'cityInfo:citizens': 'cityShowResourcesCitizens', 'cityInfo:gold': 'cityShowResourcesGold', 'cityInfo:happiness': 'cityShowHappiness', 'cityInfo:specialty': 'cityShowSpecialty',
+    'cityInfo:population': 'cityShowResourcesPorpulation', 'cityInfo:citizens': 'cityShowResourcesCitizens', 'cityInfo:gold': 'cityShowResourcesGold', 'cityInfo:scientists': 'cityShowScientists', 'cityInfo:happiness': 'cityShowHappiness', 'cityInfo:specialty': 'cityShowSpecialty',
     'resources:wood': 'cityShowResourcesWoods', 'resources:wine': 'cityShowResourcesWine', 'resources:marble': 'cityShowResourcesMarble',
     'resources:crystal': 'cityShowResourcesCrystal', 'resources:sulfur': 'cityShowResourcesSulfur',
     'military:militaryUnits': 'cityShowMilitaryUnits', 'military:navy': 'cityShowNavy',

@@ -2,10 +2,12 @@
 // Wraps parseResponse on ajax.Responder and, when it exists, on ikariam.controller.ajaxResponder (the game copies the
 // Responder on the first reply, so both must be covered). The game's own code always runs first; ours runs after it
 // inside try/catch and can never change what the game does. Nothing consumes the events yet except the debug log.
+import { parsePremiumCitizens, parsePremiumWine } from './premiumView.js';
 import { parseCityDetails } from './cityDetails.js';
 import { parseHighscore } from './highscoreView.js';
 import { parseBattleReply } from './battleView.js';
 import { parseSpyReply } from './spyView.js';
+import { parseMuseumMoods } from './museumView.js';
 import { parseTroopMovements } from './troopView.js';
 import { tnt } from '../core/tnt.js';
 import { createObserver } from './observer.js';
@@ -72,7 +74,7 @@ export function readMineDialog(doc, search, observer, background) {
 tnt.ikariam.install = function () {
     const log = (m, l = 2) => tnt.core.debug?.log?.(m, l);
     try {
-        tnt.core.bus.on('ikariam:*', (e) => tnt.debug?.trail?.(`${e.name} #${e.seq}${e.name === 'ikariam:parse.failed' ? ' ' + JSON.stringify(e.payload || {}) : ''}`));   // dev builds only: names of the last events for the report
+        tnt.core.bus.on('ikariam:*', (e) => tnt.debug?.trail?.(`${e.name} #${e.seq}${/^ikariam:(parse\.failed|command\.(failed|rejected))$/.test(e.name) ? ' ' + JSON.stringify(e.payload || {}) : ''}`));   // dev builds only: names of the last events for the report
         const seen = new WeakSet();
         const onReply = (r) => {
             tnt.ikariam.observer.observe(r);
@@ -91,6 +93,27 @@ tnt.ikariam.install = function () {
                 if (views.some(v => ORDER_VIEWS.test(v))) onReply.orderOpen = Date.now();
                 else if (views.some(v => v !== 'cityDetails')) onReply.orderOpen = 0;
                 if (onReply.orderOpen && Date.now() - onReply.orderOpen < 20 * 60 * 1000 && arr.some(t => Array.isArray(t) && t[0] === 'provideFeedback' && /TXT_ACTION_SUCCESSFUL/.test(JSON.stringify(t[1])))) { onReply.orderOpen = 0; tnt.ikariam.do?.troops?.afterOrder?.(); }
+                // dev report: what a Tavern reply holds (also the reply of Cheers!): the template figures and the markup around the smiley
+                if (tnt.debug?.report) {
+                    const tv = arr.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && t[1][0] === 'tavern');
+                    if (tv) {
+                        const tpl = {}; arr.filter(t => Array.isArray(t) && t[0] === 'updateTemplateData' && t[1] && typeof t[1] === 'object').forEach(t => Object.assign(tpl, t[1]));
+                        const html = typeof tv[1][1] === 'string' ? tv[1][1].replace(/\s+/g, ' ') : '', at = html.search(/Satisfied|smil|citySatisfaction|happy|ecstatic|neutral/i);
+                        const keep = Object.fromEntries(Object.entries(tpl).filter(([k]) => /rowth|atisfaction|avern|mood|smil/i.test(k)).map(([k, v]) => [k, JSON.stringify(v).slice(0, 300)]));
+                        tnt.debug.report('tavern: last view reply', { at: new Date().toTimeString().slice(0, 8), templateFigures: keep, htmlLength: html.length, markupAroundSmiley: at >= 0 ? html.slice(Math.max(0, at - 400), at + 900) : 'no smiley/satisfaction word found in the view html', feedback: JSON.stringify(arr.filter(t => Array.isArray(t) && t[0] === 'provideFeedback').map(t => t[1])).slice(0, 200) });
+                    }
+                }
+                // dev report: the premium advisor overviews (Constructor's overview with its Resources / Citizens / Building tabs): the markup is not recorded yet
+                if (tnt.debug?.report && Array.isArray(arr)) arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /premium/i.test(String(t[1][0]))).forEach(m => tnt.debug.report(`premium view: ${m[1][0]}`, { at: new Date().toTimeString().slice(0, 8), htmlLength: String(m[1][1]).length, html: String(m[1][1]).replace(/\s+/g, ' ').slice(0, 6000) }));
+                // Premium Constructor's overview: every own town in one reply (Citizens tab: satisfaction, citizens, workers; Resources tab with Wine: wine served per hour)
+                if (Array.isArray(arr)) arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /^premiumTradeAdvisor/.test(String(t[1][0]))).forEach(m => {
+                    const html = String(m[1][1] || ''), cz = parsePremiumCitizens(html), pw = parsePremiumWine(html);
+                    if (cz) tnt.core.bus.emit('ikariam:premium.citizens', { towns: cz }, 'ikariam');
+                    if (pw) tnt.core.bus.emit('ikariam:premium.wine', pw, 'ikariam');
+                });
+                // Museum > Distribute cultural goods: the mood word of every own town
+                const mm = parseMuseumMoods(arr, Object.values(tnt.data?.storage?.city || {}).map(c => c && c.name));
+                if (mm) tnt.core.bus.emit('ikariam:moods.seen', mm, 'ikariam');
                 const sp = parseSpyReply(arr);   // Hideout and spy mission window: where the spies are
                 if (sp) tnt.core.bus.emit('ikariam:spies.seen', sp, 'ikariam');
                 if (tnt.debug?.report && Array.isArray(arr)) { const m = arr.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /military|combat|battle/i.test(String(t[1][0]))); if (m) { tnt.debug.report(`battles: reply html (${m[1][0]})`, String(m[1][1]).replace(/\s+/g, ' ').slice(0, 15000)); const rs = /<div class="result"[\s\S]*?<div class="footer"/.exec(String(m[1][1])); if (rs) tnt.debug.report('battles: result block (winners, loot)', rs[0].replace(/\s+/g, ' ')); } }
@@ -142,6 +165,13 @@ tnt.ikariam.install = function () {
             const live = {};
             if (sl) Object.keys(sl).forEach(n => { const o = sl[n] || {}; live[n] = { min: o.minValue, max: o.maxValue, value: o.actualValue ?? o.value, keys: Object.keys(o).slice(0, 30) }; });
             return { stored: out.slice(0, 6), liveSliders: live };
+        });
+        tnt.debug?.probe?.('academy: scientists slider and view (open the Academy first)', () => {
+            if (typeof document === 'undefined') return null;
+            const sl = typeof ikariam !== 'undefined' ? ikariam.controller?.sliders : null;
+            const live = {};
+            if (sl) Object.keys(sl).forEach(n => { const o = sl[n] || {}; live[n] = { min: o.minValue, max: o.maxValue, value: o.actualValue ?? o.value }; });
+            return { sliders: live, ids: [...document.querySelectorAll('#academy [id], #mainview [id*="cientist"]')].slice(0, 40).map(e => `${e.tagName}#${e.id}: ${(e.textContent || e.value || '').trim().slice(0, 40)}`) };
         });
         tnt.debug?.probe?.('production bonuses: header (live, current town)', () => {
             const h = typeof ikariam !== 'undefined' ? ikariam.model?.headerData : null;

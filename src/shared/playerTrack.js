@@ -18,7 +18,7 @@ function push(rec, ev) { rec.log.push(ev); if (rec.log.length > LOG_MAX) rec.log
 // Returns the number of events logged.
 export function observeIsland(rec, island, now = Date.now()) {
     if (!rec || !island || !Array.isArray(island.cities)) return 0;
-    const mine = island.cities.filter(c => (rec.ownerId != null && c.ownerId === rec.ownerId) || (rec.ownerId == null && same(c.ownerName, rec.name)));
+    const mine = island.cities.filter(c => (rec.ownerId != null ? c.ownerId != null && String(c.ownerId) === String(rec.ownerId) : same(c.ownerName, rec.name)));
     if (rec.ownerId == null && mine.length && mine[0].ownerId != null) rec.ownerId = mine[0].ownerId;
     const baseline = !Object.keys(rec.towns).length && !rec.log.length;
     // the alliance is the same on all of a player's towns: read it from the first one
@@ -57,17 +57,20 @@ export function observeIsland(rec, island, now = Date.now()) {
 // A player's extra towns have no donation cell, so only a row with a number counts.
 export function observeMine(rec, mine, island, now = Date.now()) {
     if (!rec || !mine || !Array.isArray(mine.players)) return 0;
-    const rows = mine.players.filter(p => same(p.name, rec.name) && Number.isFinite(p.donated));
+    // a row is the player's by id; by name only while the record has no avatar id yet
+    const ids = [rec.ownerId, rec.avatarId].filter(v => v != null && v !== '').map(String);
+    const isMe = (p) => (p.avatarId && ids.length ? ids.includes(String(p.avatarId)) || (rec.avatarId == null && same(p.name, rec.name)) : same(p.name, rec.name));
+    const rows = mine.players.filter(p => isMe(p) && Number.isFinite(p.donated));
     if (!rows.length) return 0;
     const row = rows[0];
     if (row.avatarId) rec.avatarId = row.avatarId;
     // workers: a player's further towns are rows without a name under his first row, so they are added to the player above
-    let who = null, totalWorkers = 0, workers = 0;
+    let isWho = false, totalWorkers = 0, workers = 0;
     for (const p of mine.players) {
-        if (String(p.name || '').trim()) who = p.name;
+        if (String(p.name || '').trim() || p.avatarId) isWho = isMe(p);
         const w = Number.isFinite(p.workers) ? p.workers : 0;
         totalWorkers += w;
-        if (who && same(who, rec.name)) workers += w;
+        if (isWho) workers += w;
     }
     const key = `${island?.id ?? 0}:${mine.kind}`;
     const old = rec.donations[key];
@@ -103,7 +106,7 @@ export function townList(rec) { return Object.entries(rec.towns).map(([id, t]) =
 // The inside of a foreign town as the city view shows it (an occupied port, a blockade, a town of an ally...): building names and levels.
 // view: { city: { id, name, ownerName, ... }, buildings: [{ type, name, level, underConstruction }] }; only the player's own record is changed.
 export function observeCityView(rec, view, now = Date.now()) {
-    if (!rec || !view || !view.city || !Array.isArray(view.buildings) || !view.buildings.length || !same(view.city.ownerName, rec.name)) return 0;
+    if (!rec || !view || !view.city || !Array.isArray(view.buildings) || !view.buildings.length || !(view.city.ownerId != null && idOf(rec) ? String(view.city.ownerId) === idOf(rec) : same(view.city.ownerName, rec.name))) return 0;
     const id = view.city.id;
     if (id == null) return 0;
     const t = (rec.towns[id] ||= { name: view.city.name || '', level: null, state: '', islandId: view.city.islandId ?? null, islandName: view.city.islandName || '', x: view.city.islandX ?? null, y: view.city.islandY ?? null, seen: now });
@@ -131,6 +134,7 @@ export function describe(e) {
         case 'score': return e.baseline || e.from == null ? `Points ${num(e.to)} (first seen)` : `Points ${e.to >= e.from ? '+' : ''}${num(e.to - e.from)} (now ${num(e.to)})`;
         case 'building': return e.from == null ? `${e.town}: ${e.name} built (level ${e.to})` : `${e.town}: ${e.name} level ${e.from} to ${e.to}`;
         case 'ally': return e.from == null ? `Alliance ${e.to}` : `Alliance ${e.from || 'none'} to ${e.to || 'none'}`;
+        case 'rename': return `Changed name from ${e.from} to ${e.to}`;
         case 'town-plague': return `${e.town}: plague ${e.to ? 'broke out' : 'is over'}`;
         default: return e.type;
     }
@@ -145,6 +149,22 @@ export function islandPlayers(island, ownCityIds = []) {
     for (const p of island?.mine?.players || []) if (!p.own) add(p.name);
     // the viewer's own players can show up with their own name in the mine table; the own flag already removed them
     return [...out.values()];
+}
+
+// Same as islandPlayers but with the player id: [{ id, name, kind }] (kind 'owner' = island town list, 'avatar' = mine table profile link; id null when
+// only a name is known). Used to follow everybody on our islands. One entry per player: the town list wins over the mine table.
+export function islandPlayerRefs(island, ownCityIds = []) {
+    const own = new Set(ownCityIds.map(Number)), out = [], seenId = new Set(), seenName = new Set();
+    const add = (id, n, kind) => {
+        const name = String(n || '').trim(); if (!name) return;
+        const hasId = id != null && id !== '' && id !== 0 && id !== '0';
+        if ((hasId && seenId.has(String(id))) || seenName.has(lower(name))) return;
+        if (hasId) seenId.add(String(id)); seenName.add(lower(name));
+        out.push({ id: hasId ? String(id) : null, name, kind });
+    };
+    for (const c of island?.cities || []) if (!own.has(Number(c.id))) add(c.ownerId, c.ownerName, 'owner');
+    for (const p of island?.mine?.players || []) if (!p.own) add(p.avatarId, p.name, 'avatar');
+    return out;
 }
 
 // The Info box figures of a town (points and the four score lists), read when a town of the player is selected on the island view.
@@ -181,4 +201,102 @@ export function observeHighscore(rec, d, now = Date.now()) {
     list.push({ t: now, pos: row.pos, points: row.points });
     if (list.length > HS_MAX) list.splice(0, list.length - HS_MAX);
     return 1;
+}
+
+// ---- Players are identified by id ----------------------------------------------------------------------------------------------------------
+// The game identifies a player by id (island towns: ownerId, mine table profile link: avatarId); the name is only a label and can change.
+// Records live under recKey(rec) = 'id:<id>', or 'name:<lowercase name>' only until an id has been seen (rekey() then moves them).
+// When the same id shows up under another name the record is renamed (old name kept in rec.aliases, event 'rename').
+const lower = (n) => String(n ?? '').trim().toLowerCase();
+export const idOf = (rec) => { const v = rec && (rec.ownerId ?? rec.avatarId); return v == null || v === '' || v === 0 || v === '0' ? null : String(v); };
+export const recKey = (rec) => { const id = idOf(rec); return id ? 'id:' + id : 'name:' + lower(rec && rec.name); };
+const hasName = (rec, n) => lower(rec.name) === n || (rec.aliases || []).some(a => lower(a) === n);
+
+// The record of a player: by id first, else by a name he has or had (a label only; used where the game gives no id, e.g. battle reports).
+export function findRecord(players, { id = null, name = null } = {}) {
+    if (id != null && id !== '') {
+        const sid = String(id);
+        if (players['id:' + sid]) return players['id:' + sid];
+        const r = Object.values(players).find(x => String(x.ownerId ?? '') === sid || String(x.avatarId ?? '') === sid);
+        if (r) return r;
+    }
+    const n = lower(name);
+    if (!n) return null;
+    return players['name:' + n] || Object.values(players).find(r => hasName(r, n)) || null;
+}
+
+const mergeLists = (a = [], b = [], max = 1e9) => { const m = new Map(); [...a, ...b].forEach(e => { if (!m.has(e.t)) m.set(e.t, e); }); return [...m.values()].sort((x, y) => x.t - y.t).slice(-max); };
+export function mergeRecords(target, source) {
+    target.since = Math.min(target.since ?? Infinity, source.since ?? Infinity);
+    for (const [id, t] of Object.entries(source.towns || {})) if (!target.towns[id] || (t.seen || 0) > (target.towns[id].seen || 0)) target.towns[id] = t;
+    for (const [k, d] of Object.entries(source.donations || {})) if (!target.donations[k] || (d.seen || 0) > (target.donations[k].seen || 0)) target.donations[k] = d;
+    target.log = mergeLists(target.log, source.log, LOG_MAX);
+    if (source.scores || target.scores) target.scores = mergeLists(target.scores, source.scores, SCORE_MAX);
+    if (source.highscore) {
+        target.highscore ||= {}; target.hsLabels ||= {};
+        for (const [c, list] of Object.entries(source.highscore)) target.highscore[c] = mergeLists(target.highscore[c], list, HS_MAX);
+        Object.assign(target.hsLabels, { ...(source.hsLabels || {}), ...target.hsLabels });
+    }
+    for (const f of ['ownerId', 'avatarId', 'allyTag', 'allyId']) if (target[f] === undefined || target[f] === null) { if (source[f] !== undefined) target[f] = source[f]; }
+    if (source.self) target.self = true;
+    if (!source.auto) target.auto = false;
+    if (!target.state && source.state) target.state = source.state;
+    if (!target.ikaMap && source.ikaMap) target.ikaMap = source.ikaMap;
+    target.aliases = [...new Set([...(target.aliases || []), ...(source.aliases || []), source.name])].filter(n => n && n !== target.name);
+    return target;
+}
+
+// Put every record under its key (a record that learned an id moves from 'name:..' to 'id:..') and merge records that turn out to be one
+// player (same id, or a name-only record carrying the name or an old name of an id record). Returns [{ from, to, merged }] for every merge.
+// players is changed in place.
+export function rekey(players, now = Date.now()) {
+    const groups = new Map();
+    for (const r of Object.values(players)) { const k = recKey(r); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
+    for (const [k, g] of [...groups]) {
+        if (!k.startsWith('name:')) continue;
+        const nm = k.slice(5), host = [...groups].find(([k2, g2]) => k2.startsWith('id:') && g2.some(r => hasName(r, nm)));
+        if (host) { host[1].push(...g); groups.delete(k); }
+    }
+    const out = {}, done = [];
+    for (const [, g] of groups) {
+        const list = [...g].sort((a, b) => (a.since || 0) - (b.since || 0)), target = list[0], oldName = target.name;
+        if (list.length > 1) {
+            const withId = list.filter(idOf), pick = [...(withId.length ? withId : list)].sort((a, b) => (b.since || 0) - (a.since || 0))[0];
+            for (const r of list.slice(1)) mergeRecords(target, r);
+            target.name = pick.name;
+            if (lower(oldName) !== lower(pick.name)) { target.log.push({ t: now, type: 'rename', from: oldName, to: pick.name }); target.aliases = [...new Set([...(target.aliases || []), oldName])]; }
+            target.aliases = (target.aliases || []).filter(n => lower(n) !== lower(target.name));
+            done.push({ from: oldName, to: target.name, merged: list.length - 1 });
+        }
+        out[recKey(target)] = target;
+    }
+    for (const k of Object.keys(players)) delete players[k];
+    Object.assign(players, out);
+    return done;
+}
+
+// pairs: [[id, name, 'owner'|'avatar']] as seen now (island town owner, mine table profile link). A known id with a new name renames the record;
+// a name-only record with that name learns the id. Returns [{ from, to, merged }] for every record that was renamed or merged.
+export function reconcileRenames(players, pairs, now = Date.now()) {
+    const done = [];
+    for (const [id, name, kind] of pairs || []) {
+        const nk = lower(name);
+        if (!id || !nk) continue;
+        const field = kind === 'avatar' ? 'avatarId' : 'ownerId', sid = String(id);
+        let rec = findRecord(players, { id });
+        if (rec && rec[field] == null) rec[field] = id;
+        if (!rec) { rec = players['name:' + nk]; if (rec) rec[field] = id; }
+        if (!rec) continue;
+        const dup = players['name:' + nk];
+        if (dup && dup !== rec) { mergeRecords(rec, dup); delete players['name:' + nk]; done.push({ from: dup.name, to: rec.name, merged: 1 }); }
+        if (lower(rec.name) !== nk) {
+            const oldName = rec.name;
+            rec.name = String(name).trim();
+            rec.log.push({ t: now, type: 'rename', from: oldName, to: rec.name });
+            rec.aliases = [...new Set([...(rec.aliases || []), oldName])].filter(n => lower(n) !== nk);
+            done.push({ from: oldName, to: rec.name, merged: 0 });
+        }
+    }
+    done.push(...rekey(players, now));
+    return done;
 }

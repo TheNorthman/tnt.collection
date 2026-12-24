@@ -1,3 +1,4 @@
+import { parseGrid, packGrid, unpackGrid } from "./battleGrid.js";
 // battles.js: stored battle records (pure). store = { battles: { key: record }, seen } kept in tnt.data.storage.battles.
 // A record comes from the Combat reports list (date, rounds, town, owner) and/or a report page (attacker, defender, winners, outcome per round).
 const norm = (s) => String(s ?? '').trim().toLowerCase();
@@ -40,19 +41,44 @@ export function outcomeOf(b, ownTowns = []) {
 }
 export const opponent = (b, ownTowns = []) => { const me = mySide(b, ownTowns); const o = me === 'attacker' ? b.defender : me === 'defender' ? b.attacker : null; return o ? o.name : (b.owner?.name || ''); };
 export const sorted = (store) => Object.values(store.battles).sort((a, b) => (b.at || 0) - (a.at || 0));
-export const withPlayer = (store, name, ownTowns = []) => sorted(store).filter(b => norm(opponent(b, ownTowns)) === norm(name) || norm(b.attacker?.name) === norm(name) || norm(b.defender?.name) === norm(name) || norm(b.owner?.name) === norm(name));
+// name: one name or a list (the player's current name and the names he had before: reports only carry names, no ids)
+export const withPlayer = (store, name, ownTowns = []) => { const names = new Set([].concat(name).map(norm).filter(Boolean)); return sorted(store).filter(b => names.has(norm(opponent(b, ownTowns))) || names.has(norm(b.attacker?.name)) || names.has(norm(b.defender?.name)) || names.has(norm(b.owner?.name))); };
 export const withIsland = (store, x, y) => sorted(store).filter(b => b.x === x && b.y === y);
 export function tally(list, ownTowns = []) { const t = { won: 0, lost: 0, draw: 0, missing: 0, '?': 0 }; for (const b of list) t[outcomeOf(b, ownTowns)]++; return t; }
 
 export function mergeDetail(store, d) {
+    if (d.grid && d.grid.v === 1) d = { ...d, grid: packGrid(d.grid, (store.layouts ||= {})) };
     const b = store.battles[`id${d.id}`] || Object.values(store.battles).find(x => x.id === d.id);
     if (!b) return false;
-    b.detail = { ...(b.detail || {}), [d.round]: { at: d.at, units: d.units, lost: d.lost, morale: d.morale } };
+    b.detail = { ...(b.detail || {}), [d.round]: { at: d.at, units: d.units, lost: d.lost, morale: d.morale, ...(d.grid ? { grid: d.grid } : (b.detail?.[d.round]?.grid ? { grid: b.detail[d.round].grid } : {})) } };
     b.rounds = Math.max(b.rounds || 0, d.rounds || 0);
     return true;
 }
+// Battles older than `days` (by the date of the battle) are removed, except those marked to keep (b.keep); 0 or less keeps everything. Returns how many were removed.
+export function prune(store, days, now = Date.now()) {
+    if (!(days > 0)) return 0;
+    let n = 0;
+    for (const [k, b] of Object.entries(store.battles)) if (!b.keep && b.at && now - b.at > days * 86400000) { delete store.battles[k]; n++; }
+    if (n) cleanup(store);   // layouts no battle uses any more go too
+    return n;
+}
 // records without a town are junk of an older build (a detail page read as a report or as a list row)
-export function cleanup(store) { let n = 0; for (const [k, b] of Object.entries(store.battles)) if (!b.town) { delete store.battles[k]; n++; } return n; }
+export function cleanup(store) {
+    let n = 0;
+    for (const [k, b] of Object.entries(store.battles)) {
+        if (!b.town) { delete store.battles[k]; n++; continue; }
+        // older builds kept the grid as HTML or as a full structure: keep the small packed form (layout stored once)
+        for (const d of Object.values(b.detail || {})) {
+            if (!d.grid || d.grid.v === 4) continue;
+            const g = typeof d.grid === 'string' ? parseGrid(d.grid) : unpackGrid(d.grid, store.layouts || {});
+            if (g && g.v === 1) d.grid = packGrid(g, (store.layouts ||= {})); else delete d.grid;
+            n++;
+        }
+    }
+    // layouts no round points to any more (older packings)
+    if (store.layouts) { const used = new Set(Object.values(store.battles).flatMap(b => Object.values(b.detail || {}).map(d => d.grid && d.grid.t))); for (const id of Object.keys(store.layouts)) if (!used.has(id)) { delete store.layouts[id]; n++; } }
+    return n;
+}
 export const lootTotal = (b) => (b.loot || []).reduce((n, l) => n + (l.amount || 0), 0);
 // resource totals of the loot: gained when we attacked (or the side is unknown and we won), lost when we were the defender
 export function lootSplit(list, ownTowns = []) {

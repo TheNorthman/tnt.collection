@@ -18,19 +18,39 @@ function toast(text) {
     setTimeout(() => el.remove(), 15000);
 }
 
+// Browsers keep audio silent until the page has had a click or key press, so one shared context is created and unlocked on the first one.
+let audio = null;
+function audioCtx() {
+    if (!audio) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audio = new AC(); }
+    return audio;
+}
+function unlock() {
+    try { const ac = audioCtx(); if (ac && ac.state === 'suspended') ac.resume(); } catch (e) { /* ignore */ }
+    try { if (typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission(); } catch (e) { /* ignore */ }
+}
+
 function beep() {
     try {
-        const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-        const ac = new AC(), o = ac.createOscillator(), g = ac.createGain();
-        o.frequency.value = 880; g.gain.value = 0.08; o.connect(g); g.connect(ac.destination);
-        o.start(); o.stop(ac.currentTime + 0.25); o.onended = () => ac.close();
-    } catch (e) { /* autoplay blocked: silent */ }
+        const ac = audioCtx(); if (!ac) return;
+        if (ac.state === 'suspended') ac.resume();
+        const t = ac.currentTime;
+        [880, 1175].forEach((f, i) => {
+            const o = ac.createOscillator(), g = ac.createGain();
+            o.frequency.value = f; g.gain.setValueAtTime(0.15, t + i * 0.18); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.18 + 0.16);
+            o.connect(g); g.connect(ac.destination); o.start(t + i * 0.18); o.stop(t + i * 0.18 + 0.17);
+        });
+        tnt.debug?.report?.('advisor alert beep', `audio state ${ac.state}`);
+    } catch (e) { /* audio not available: silent */ }
 }
 
 export const advisorAlertsModule = {
     id: 'advisorAlerts',
     name: 'Advisor alerts',
     init(ctx) {
+        ['click', 'keydown'].forEach(ev => document.addEventListener(ev, unlock, { once: true, capture: true }));
+        tnt.debug?.probe?.('advisor alerts', () => ({ stored: tnt.data.storage.advisors || null, notification: typeof Notification !== 'undefined' ? Notification.permission : 'n/a', audio: audio ? audio.state : 'not created', notificationAdvisors: tnt.settings.get('notificationAdvisors', true), notificationSound: tnt.settings.get('notificationSound', true) }));
+        ctx.bus.on('ikariam:advisors.unread', (e) => { tnt.debug?.report?.('advisors: unknown header shape', e.payload?.raw); });
+        ctx.bus.on('ikariam:advisors.seen', (e) => { tnt.debug?.report?.('advisors.seen', JSON.stringify(Object.fromEntries(Object.entries(e.payload || {}).map(([k, v]) => [k, v.raw])))); });
         ctx.bus.on('ikariam:advisors.seen', (e) => {
             try {
                 const next = e.payload;

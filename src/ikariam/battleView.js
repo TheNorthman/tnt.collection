@@ -3,6 +3,7 @@
 // and the owner. A report page has a title "Sea battle near Pacifica (21.12.2026 6:52:11)", "Attacker: Name[TAG] from Town", "Defender: ...",
 // "Outcome of the Battle - Round 2" tables (rows of "300 (-0)" per ship/unit type, icons only) and "Winners: / Losers:". A lost fleet shows
 // "Battle for Pacifica (date)" and "Your troops have been reported missing."
+import { parseGrid } from '../shared/battleGrid.js';
 const NL = '\u0001';
 const toText = (html) => String(html ?? '').replace(/<script\b[\s\S]*?<\/script>/gi, ' ').replace(/<(br|\/p|\/div|\/tr|\/h\d|\/li|\/table|\/ul)\b[^>]*>/gi, NL).replace(/<\/t[dh]>/gi, ' ').replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&bull;/g, ' ').replace(/&amp;/g, '&').replace(/&#0?39;|&apos;/g, "'").replace(/[ \t\r\f\v]+/g, ' ');
 const lines = (html) => toText(html).split(NL).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
@@ -90,6 +91,17 @@ export function parseCombatReport(html) {
 }
 
 // the "Detailed battle report" page of one round (view militaryAdvisorDetailedReportView): only the totals are kept (units, losses, morale of the attacker)
+// The block starting at the first tag `<div id="battlefield"` up to its closing tag (the game's own grid of one round, drawn with the game's CSS).
+export function extractBattlefield(html) {
+    const h = String(html ?? ''), start = h.search(/<div\s+id="battlefield"/i);
+    if (start < 0) return '';
+    let depth = 0;
+    for (const m of h.slice(start).matchAll(/<(\/?)div\b/gi)) {
+        depth += m[1] ? -1 : 1;
+        if (depth === 0) return h.slice(start, start + m.index + 6).replace(/\s+/g, ' ').replace(/> </g, '><');
+    }
+    return '';
+}
 export function parseDetailedRound(html) {
     const h = String(html ?? '');
     const id = (/detailedCombatId=(\d+)/.exec(h) || [])[1];
@@ -97,7 +109,7 @@ export function parseDetailedRound(html) {
     if (!id || !rd) return null;
     const un = /class="militarySize"[^>]*>\s*(\d[\d,.]*)\s*\(\s*-?\s*(\d[\d,.]*)\s*\)/i.exec(h), mo = /class="morale[^"]*"[^>]*>\s*(\d+)\s*%/i.exec(h);
     const num = (x) => Number(String(x).replace(/[,.]/g, ''));
-    return { id, round: +rd[1], rounds: +rd[2], at: parseGameDate((/\((\d{1,2}\.\d{1,2}\.\d{4}[^)]*)\)/.exec(toText(h)) || [])[1]), units: un ? num(un[1]) : null, lost: un ? num(un[2]) : null, morale: mo ? +mo[1] : null };
+    return { id, round: +rd[1], rounds: +rd[2], at: parseGameDate((/\((\d{1,2}\.\d{1,2}\.\d{4}[^)]*)\)/.exec(toText(h)) || [])[1]), units: un ? num(un[1]) : null, lost: un ? num(un[2]) : null, morale: mo ? +mo[1] : null, grid: parseGrid(extractBattlefield(h)) };
 }
 // a reply: changeView tuples of the military views. Returns { list, report } (either may be empty/null)
 export function parseBattleReply(tuples) {

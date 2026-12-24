@@ -4,17 +4,26 @@
 // both are accepted because the exact reply shape is checked by `verify` (raw value is kept in `raw`).
 // Returns { cities, military, research, diplomacy: { state: 'normal'|'active'|'alert', premium, raw } } or null.
 const KEYS = ['cities', 'military', 'research', 'diplomacy'];
+// The reply may name the buttons after the advisor (mayor, general, scientist, diplomat) or after the page (cities, military ...).
+const ALIAS = { cities: 'cities', city: 'cities', mayor: 'cities', tradeadvisor: 'cities', military: 'military', general: 'military', militaryadvisor: 'military', research: 'research', scientist: 'research', researchadvisor: 'research', diplomacy: 'diplomacy', diplomat: 'diplomacy', diplomacyadvisor: 'diplomacy' };
+
+// All text the entry carries about its look: the class string itself, or any string field of an object (class, cssClass, icon, link ...)
+function classText(v) {
+    if (typeof v === 'string') return v;
+    if (v && typeof v === 'object') return Object.entries(v).filter(([, x]) => typeof x === 'string' && x.length < 80 && !/^(https?:)?\/\//.test(x)).map(([, x]) => x).join(' ');
+    return '';
+}
 
 export function parseAdvisors(advisors) {
     if (!advisors || typeof advisors !== 'object' || Array.isArray(advisors)) return null;
     const out = {};
     let found = 0;
-    for (const k of KEYS) {
-        const v = advisors[k];
-        if (v === undefined || v === null) continue;
-        const cls = typeof v === 'string' ? v : (typeof v === 'object' ? (v.class ?? v.cssClass ?? v.cssclass ?? v.iconClass ?? '') : '');
-        const c = String(cls).toLowerCase();
-        out[k] = { state: /alert/.test(c) ? 'alert' : /active/.test(c) ? 'active' : 'normal', premium: /premium/.test(c), raw: typeof v === 'string' ? v : JSON.stringify(v) };
+    for (const [name, v] of Object.entries(advisors)) {
+        const k = ALIAS[String(name).toLowerCase()];
+        if (!k || out[k] || v === undefined || v === null) continue;
+        const c = classText(v).toLowerCase();
+        const flagged = typeof v === 'object' && (v.alert === true || v.alert === 1 || v.alert === '1');
+        out[k] = { state: flagged || /alert/.test(c) ? 'alert' : /active/.test(c) ? 'active' : 'normal', premium: /premium/.test(c), raw: typeof v === 'string' ? v : JSON.stringify(v) };
         found++;
     }
     return found ? out : null;

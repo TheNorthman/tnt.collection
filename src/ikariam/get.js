@@ -48,6 +48,7 @@ export function createGetters(observer, live = {}) {
                     return c ? c.filter(x => x.relationship === 'ownCity').map(x => String(x.id)) : null;
                 },
                 townHall: (id) => { id = resolve(id); return withMeta(id, 'townHall', (c) => c.townHall); },
+                academy: (id) => { id = resolve(id); return withMeta(id, 'academy', (c) => c.academy); },
                 tavern: (id) => { id = resolve(id); return withMeta(id, 'tavern', (c) => c.tavern); },
                 core: (id) => { id = resolve(id); return withMeta(id, 'cityInfo', (c) => c.cityInfo); },
                 resources: (id) => {

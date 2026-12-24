@@ -1,4 +1,4 @@
-# TNT Collection 3.4.0: features
+# TNT Collection 3.5.0: features
 
 TNT Collection adds an overview of all your cities to Ikariam and removes some clutter. Everything is switched on or off in **TNT Options** (the link in the top bar, next to the server time). **Close and refresh** applies the changes.
 
@@ -81,6 +81,7 @@ The script keeps its data in your browser only (localStorage). Nothing is sent a
 - The trade advisor tweak currently finds nothing to hide.
 - Mine tooltips and the Next level / Donated lines need a mine screen seen once. Other players are followed in the Intelligence Center (below).
 - Intelligence Center: the first read of every highscore category is a baseline, graphs from own readings need two days, and the automatic battle reader is unconfirmed after a real General alert.
+- Players are followed by their game id, not by name: a player who renames himself stays one record (old names are kept as aliases) and the Intelligence Center links and buttons use the record key.
 - Shipping: Dry run is on by default; a real send follows the request recorded on the test account (`docs/architecture/game-mechanics.md`).
 - Advisor alerts: the header data shape is not yet confirmed in the game (see above).
 - Building costs are only known for buildings you have opened (or can be scaled from another city).
@@ -100,6 +101,8 @@ Hover tooltips prefer to be placed above the cursor (the TNT table sits at the b
 
 **Happiness tooltips:** the header icon shows the empire's mood (average face, counts) and a table of every town (satisfaction and mood); a town's cell shows the satisfaction split the Town Hall view lists (base, research, capital, government, tavern, wine, museum, cultural treaties), the mood face and word, and the two-line comparison with the other towns. Code: `tnt.tooltip.happinessTip` / `happinessHeaderTip` (cellTips.js), faces in `src/shared/mood.js`.
 
+**Museum tooltip (dev.101):** the Museum cell has a "Museum" frame with the treaties given to the town (bar, x / max), the empire total, the Town Hall satisfaction points from Museum and treaties, and the mood. Code: `tnt.tooltip.museumHtml` (cellTips.js).
+
 **Specialty column (Resources table, City Info):** shows the icon of the building in position 10 of each town; hover gives its name and level, a click goes to the town and opens the building. Option *Specialty* in Options > City, Hide column in config mode. A dropdown beside the option picks the building position (0-16, default 10; setting `cityShowSpecialtyPosition`), so the column can show any slot. Rule: docs/architecture/game-mechanics.md.
 
 **Gold column tooltips (Resources table, City Info):** the *header icon* shows the whole player's finances (bar: costs as a share of income, chips income / upkeep / scientists) and a table of every town: net gold per hour and the scientists' cost, with a total. The *total row* number shows the same tooltip. A *town's cell* shows its net gold per hour with the split from its Town Hall view (citizens, priests, scientists' cost), an estimate for 24 h, the source (Town Hall view or mine screen) and the age of the reading; "?" cells say to open the Town Hall once. The net is the game's own figure (`IncomeGoldValue`); the split lines are shown as given and not assumed to add up to it. Whole-player unit upkeep is not split by town. Code: `tnt.tooltip.goldTip` / `goldHeaderTip` (cellTips.js).
@@ -107,7 +110,7 @@ Hover tooltips prefer to be placed above the cursor (the TNT table sits at the b
 **Town Hall cell (Buildings table):** besides the next-level cost it shows the stored Town Hall view of that town: population split bar, net gold, satisfaction, growth, scientists (research and cost), housing, corruption, action points, garrison limits. Needs that town's Town Hall opened once.
 
 ## Advisor alerts
-When an advisor button in the game header turns to alert (new messages, military or research attention), TNT shows a toast at the bottom right of the page (click or wait 15 s to close), a desktop notification if the browser has granted permission, and a short beep. Options *Advisor notifications* and *Notification sound* (Options dialog) switch them; the module *Advisor alerts* can be switched off under Modules. The last seen state is stored, so reloading the page does not repeat an alert. Not yet confirmed in the real game: the exact shape of `headerData.advisors`; if an alert never shows, the dev report (below) records the raw values. Code: `src/modules/advisorAlerts`, `src/ikariam/advisorView.js`.
+When an advisor button in the game header turns to alert (new messages, military or research attention), TNT shows a toast at the bottom right of the page (click or wait 15 s to close), a desktop notification if the browser has granted permission, and a short beep. Options *Advisor notifications* and *Notification sound* (Options dialog) switch them; the module *Advisor alerts* can be switched off under Modules. The last seen state is stored, so reloading the page does not repeat an alert. Browsers keep sound silent until the first click or key press on the page, so the beep works from then on. The reader accepts advisor keys cities/mayor, military/general, research/scientist, diplomacy/diplomat. Not yet confirmed in the real game: the exact shape of `headerData.advisors`; if an alert never shows, the dev report (below) records the raw values. Code: `src/modules/advisorAlerts`, `src/ikariam/advisorView.js`.
 
 ## Dev report (dev builds only)
 Dev builds (not the release) show a small bar *Copy report for Claude* at the bottom right. It copies a compact text report: version, URL, probes of module state, problems (warnings, errors, page errors) and the last 40 event names. Release builds contain none of it.
@@ -157,6 +160,10 @@ The **Tables** section of the Options (formerly "Military tables") has one optio
 - Resource tooltip layout (top to bottom): header, Transport list, Production list, warehouse / safe / wine bars, chips, the town's own production figures, age strip. The tooltip opens above the cursor, so the most important parts sit next to the hovered number (dev.93).
 - Transport list: the arrival time sits on a race track bar: red while loading, then an orange to green track with a black marker for how far the transport has come once the journey time of its route is known (timed when its loading ends; dev.99).
 - Gold tooltip of a town (dev.100): header, framed Income table (citizens, priests, scientists cost, net) with data bars, a share-of-all-towns bar with the gold icon, and at the bottom the big /h and /24h figures with "+x% vs average · Nth of N". Option "Show Income" (tooltipShowIncome, default on) hides the Income frame. The source note moved into a hover title; a note shows only when the Town Hall was not seen.
+- Intelligence Center options tab (dev.109-111): switches for following players, reading battle reports, the highscore, online data, the Status box, the six dashboard frames, the island detail frames and the player detail frames (settings icAutoFollow, icAutoBattles, icAutoHighscore, icOnlineData, icShowStatus, icShow_<frame>, icIsl_<frame>, icPl_<frame>, all default on).
+- Constructor's overview (dev.140, premium): opening the Citizens tab refreshes satisfaction (happiness column), citizens, workers, scientists and priests of all towns; the Resources tab with Wine refreshes wine per hour of all towns. Unverified in the live game. The Building tab is not read yet.
+- Building queue (dev.123-128, premium, Ronny confirmed it works): the Buildings table shows a small green up arrow (↑) after the level number when a building of that cell waits in the Building Construction List queue. TNT reads the list only while the box is open in that town (city.buildQueue, src/ikariam/queueView.js) and keeps the last value otherwise. Dev report topic "building queue: sidebar box".
+- City column tooltip (dev.108): option "No tooltip on the City column next to Town Hall / Palace" (tooltipCityOnlyAlone, default on, Options > City > Tooltips) leaves the City cell without a tooltip while the Town Hall or Palace / Governor column is shown (tableBuilder.js).
 - Free citizens tooltip (dev.101): header, framed Mines table (workers against places as bars, open places), a bar free citizens against inhabitants with the population icon, the income chip, and the big free figure with "+x% vs average · Nth of N" at the bottom.
 - Population tooltip (dev.104): header, framed Jobs table (job colour bars), the segmented bar with the population icon, income chip, and a focus bar "Housing xx% full" (colour red to green; unused housing is lost growth and gold), and at the bottom the big inhabitants figure with "+x% vs average" and the rank on two right-aligned lines.
 - Resources table: the Wood / Luxury mine cell has the brown upgrade background while that mine is being upgraded, like building cells (dev.105).
@@ -170,7 +177,7 @@ The **Tables** section of the Options (formerly "Military tables") has one optio
 - Dev builds now time TNT's own `setTimeout` callbacks; anything over 40 ms is listed under "slow TNT timers" in the "Copy report for Claude" report with the line that created the timer.
 - Result (dev report, 2026-12-20): the three slow timers (60, 89, 116 ms) were all cityOrder (120 ms observer debounce and the 500 ms start run), which scanned every div/li/tr of the page and re-tested lists node by node. Since 3.3.0-dev.2 it collects parents once per batch, drops parents with fewer than two entries, remembers full-page non-lists until their children change, and works in slices of about 12 ms.
 - Town Hall and Palace building tooltips show the Transport frame (goods on their way to the town).
-- Cost table (building tooltip): Missing cell is a progress bar when transports are on the way (green = covered by goods in transit, summed over all fleets to the town); no 'send' text.
+- Cost table (building tooltip): one Have / missing bar per resource scaled to the cost: green = have, brown = on its way (summed over all fleets to the town), orange = what the town produces itself within x hours (Options > City > Tooltips, default 24), red = still missing; no 'send' text. General colour rule: Have = green, underway = brown, produced soon = orange, missing = red.
 - Town name tooltip (dev.8): city summary (Transport, Town frame with population/free citizens/scientists/priests/action points, housing and wine bars, mood face + satisfaction, net gold and growth in the footer).
 - Specialty column cells have the building tooltip (level, next-level cost table, transports for Town Hall/Palace); Workshop shows the account's damage/armour upgrades per unit.
 - Workshop upgrades are now read when the Workshop opens as a dialog (before: only on a page load of the Workshop view), which feeds the Workshop Specialty tooltip.
@@ -217,10 +224,22 @@ Towns (levels, state), **Inside the towns** (buildings of foreign towns, below),
 - **Battles** (below).
 
 ### Graphs
-A compact graph on the dashboard (same lines as the page, legend of the 12 biggest) and a **Graphs page** (dev.129): metric chips, period (7 / 14 / 30 / 90 days / all), view chips (Points, % growth, Shape only), Show presets (all, biggest 5, smallest 5, only me, none), axes with values and dates, up to 60 players, click a name in the legend to hide or show a line. The scale covers negative values with a dashed zero line (dev.130).
+A compact graph on the dashboard (same lines as the page, legend of the 12 biggest) and a **Graphs page** (dev.129): metric chips, period (7 / 14 / 30 / 90 days / all), view chips (Exact, Points gained, % growth, Shape only; Exact is the default since dev.142), Show presets (all, biggest 5, smallest 5, only me, none), axes with values and dates, up to 60 players, click a name in the legend to hide or show a line. The scale covers negative values with a dashed zero line (dev.130).
 - Metrics from ika-map (30 day timeline): Donations, Total score, Military, Resources, Trade, Trade ships, Pillaging, Offense, Defense.
 - Metrics from **TNT's own daily highscore readings** (dev.138; the only source on worlds ika-map does not cover): the same ones plus Master builders, Building levels, Scientists, Research levels. A line needs two readings, so it starts after the second day. Up to 200 changes are kept per category (`HS_MAX`).
 - Colours (dev.141): the nine biggest lines get strong separated colours (biggest red, then blue, green, orange ...), all others thin grey, you dashed black. Legend (dev.142): aligned grid of colour, name, gain and %, you first, then biggest gain first.
+
+### Intelligence Center and tooltips, dev.129 to dev.152 (Ronny, 2026-12-24; all unverified in the live game unless noted)
+- **Population tooltip** (dev.129): the Jobs table has the job's picture in front of its name.
+- **Player cards** (dev.130): "read 12m ago · changed 31h ago -1": the first time is the age of the data, the second the last change. Player names are coloured by status (dev.131: me green, ? brown, friend / neutral / enemy in their status colour) and the frames get a dimmed background in the status colour (dev.132; ? has none).
+- **Player page graph** (dev.135): the dashboard's graph frame on top of the player page, with only that player and you shown (legend click toggles lines; option "Graph (him and me)", `icPl_graph`).
+- **Wine per hour** (dev.136/137, confirmed): read from the Tavern window (chosen entry of the wine list) and again after Cheers!, so the table follows a change. **Happiness follows the wine** (dev.138, confirmed by Ronny): the satisfaction is shifted by the change of the Wine bonus and the Tavern smiley (template data) is read.
+- **Constructor's overview** (dev.140, premium): the Citizens tab refreshes satisfaction, citizens, workers, scientists and priests of every town at once (`city.premiumCitizens`, the exact satisfaction wins over an older Town Hall figure); the Resources tab with Wine refreshes the wine per hour of every town. The Building tab is not read yet (src/ikariam/premiumView.js).
+- **Wine on its way** (dev.141): incoming wine counts as stock in the wine use bar, "Wine lasts" and the "short for 24h" chip (town, wine resource and wine header tooltips).
+- **Graphs**: scale Exact (dev.142, starts at 0, 8 grid lines with numbers, 7 dates, dev.143); Total column in the list of the graph page (dev.144); every list header (Player, Total, Gain, %) sorts, click again to reverse (dev.145, standing rule: tables are sortable).
+- **Scrolling** (dev.146-148): every change of view in the Intelligence Center glides to the top. The game scrolls its dialogs by the `top` style of the content box (not scrollTop, wheel turns are ignored), so TNT animates that style and the scroll handle. The earlier jump back to the frame left is gone.
+- **Buttons** (dev.149-151): the Navigation box button back to the dashboard is called "Intelligence Center" and has the same ◀ triangle as the button at the top of each screen.
+- **Transport frame above Next level** (dev.152): goods on their way to a town show above the Next level frame in all building cell tooltips, the mine tooltips and the building header tooltip.
 
 ### Battles (dev.107-117)
 The Military window's Combat reports list and every report page the game shows are stored; the game deletes reports after about 14 days. **Automatic reader** (dev.114): when the General (military advisor) turns to alert, or once a day, the list is read in the background and up to 12 unread reports are opened, one every 15 s, at most one run per 5 minutes. Screens: **Battles** (filter Won / Lost / Draw / Missing, loot totals per resource), **one battle** (attacker, defender, winners, outcome per round), "Battles with this player" on the player detail, "Latest battles" on the dashboard. Fleets lost completely ("reported missing") are stored as Missing. Pillage loot is counted per resource (looted / lost). Not confirmed in a real alert: the automatic run after a real General alert, land unit names, marble / crystal glass / gold loot titles (assumed).
@@ -259,4 +278,22 @@ Besides Save to TNT (above), the Diplomatic Advisor has an own list of the saved
 - **Mine tooltip** capacity: other players' worker counts are not trusted (dev.147).
 - **Capital icon** is floated right in the City column of the tables (dev.102).
 - **No visible "ika-map" wording** (dev.139, dev.162): graph and world map texts speak of "online data"; the `@connect` header must stay.
+- City Info > Scientists column (dev.29): scientists per town from the Town Hall view, green when the Academy is full, total in the Total row; option Scientists.
+- Options > City > Hide finished columns (dev.34): hides Population, Citizens, Gold per hour and Scientists while all towns are green in them.
 
+- **Sortable tables (Intelligence Center):** click a column header to sort, click again to reverse. Plain tables only (no merged cells). Rule for new tables: give them a single header row of `th` cells and they become sortable.
+
+- **Battle field view (Intelligence Center):** each stored round is drawn as a sea/land field with a picture per unit type and units (-lost). Grid positions are not stored yet (markup not recorded).
+
+- **Battle grids (Intelligence Center):** the game's own `#battlefield` HTML of each round is stored (`battle.detail[round].grid`) and drawn with the game's CSS. Fetched in the background by the auto reader (max 12 rounds per run).
+
+- Battles: removed after 365 days (setting `icBattleKeepDays`, 0 = never) unless marked "Keep this battle" in the battle view.
+
+- Mines columns: the level is bold green when this town's wood covers the rest of the donation pool for the next level (mine screen seen once).
+- Growth and the happiness face follow the Tavern: after Cheers! the Tavern window is read again and the City Info table face and the growth in the tooltips update (the happiness number stays the Town Hall's).
+- Clicking a happiness cell switches to that town and opens its Tavern (like the Specialty cell).
+- Mood faces also come from the Museum's Distribute cultural goods list (all towns at once); the newest of Town Hall, Tavern and Museum wins.
+- Player names in the Intelligence Center are coloured by state (dev.131): friend green, enemy red, neutral grey-blue, you green, unknown brown.
+- Player frames with a status other than ? have a dimmed background in the state colour (dev.132).
+- Player page, Online data box: one small graph per highscore type with a history (dev.133), not only donations; types without history are listed and load when picked on the Graphs page.
+- Player page: the dashboard's graph frame at the top (dev.135), starting with the player and you; legend click adds or removes lines. Replaces the small graphs of the Online data box (dev.133-134).

@@ -135,6 +135,20 @@ function loadMine(id, dialog) {
         return false;
     }
 }
+// The island view of an island by id; with a town of the player on it, that town is the current one (cityId), so dialogs opened there (mines) belong to it.
+function loadIsland(islandId, cityId) {
+    try {
+        const url = new URL(window.location.href);
+        const from = url.searchParams.get('view') || 'city';
+        url.search = '';
+        url.searchParams.set('view', 'island');
+        url.searchParams.set('islandId', islandId);
+        if (cityId) { url.searchParams.set('cityId', cityId); url.searchParams.set('currentCityId', cityId); url.searchParams.set('oldBackgroundView', from); }
+        issue('issued', { command: 'island.open', islandId, cityId: cityId || null });
+        window.location.href = url.toString();
+        return true;
+    } catch (e) { issue('failed', { command: 'island.open', islandId }); return false; }
+}
 // Without an open dialog the game reloads the whole page for a city switch (with a dialog open it updates in place), so the
 // request is kept in sessionStorage and carried out when the new page is ready.
 const PENDING = 'tnt:pendingBuildingOpen';
@@ -148,6 +162,7 @@ tnt.core.bus.on('ikariam:ready', () => {
     if (!p || !(Date.now() - p.at < 30000)) return;
     if ((tnt.ikariam.observer?.snapshot().cityId ?? null) !== p.cityId) return;
     if (p.mine) { setTimeout(() => loadMine(p.cityId, p.mine), 300); return; }
+    if (p.island) { setTimeout(() => loadIsland(p.island, p.cityId), 300); return; }
     setTimeout(() => showBuilding(p.cityId, p.position, p.view, 0, true), 600);
 });
 
@@ -167,6 +182,11 @@ function feedGame(text) {
 // Our own requests get a fresh token in their reply that the game never sees; the next order must use it (WRONG_REQUEST_ID otherwise).
 // Used only while the game's own token has not moved on since (any later game request carries a newer one).
 let ownToken = null; // { token, seenModel }
+// Every request that carries the action token runs one after the other. The server rotates the token with each request it handles, so two of our
+// own requests in flight at once (a Trade Fleet read 5 s after a send while the next send leaves, a route read next to a send) make the second one
+// fail with TXT_ERROR_WRONG_REQUEST_ID. The token is read when the request's turn comes, never before.
+let netChain = Promise.resolve();
+const serial = (fn) => (...a) => { const run = netChain.then(() => fn(...a)); netChain = run.catch(() => {}); return run; };
 const modelToken = () => (typeof ikariam !== 'undefined' ? ikariam.model?.actionRequest : null) ?? null;
 function currentToken() { return ownToken && ownToken.seenModel === modelToken() ? ownToken.token : modelToken(); }
 function keepToken(text) {
@@ -212,9 +232,12 @@ async function fetchBattle(kind, id) {
     const cityId = tnt.ikariam.observer.snapshot().cityId;
     if (!cityId) return false;
     const list = kind === 'list';
-    if (!list && !/^\d+$/.test(String(id))) return false;
-    const view = list ? 'militaryAdvisorCombatList' : 'militaryAdvisorReportView';
-    const q = new URLSearchParams(list ? { view, activeTab: 'combatReports' } : { view, combatId: String(id), activeTab: 'combatReports' });
+    if (!list && !/^\d+(:\d+)?$/.test(String(id))) return false;
+    const round = kind === 'round';
+    const view = list ? 'militaryAdvisorCombatList' : round ? 'militaryAdvisorDetailedReportView' : 'militaryAdvisorReportView';
+    const [cid, rnd] = round ? String(id).split(':') : [id];
+    if (round && !/^\d+$/.test(String(rnd))) return false;
+    const q = new URLSearchParams(list ? { view, activeTab: 'combatReports' } : round ? { view, detailedCombatId: String(cid), combatRound: String(rnd), archivedReport: '0', activeTab: 'combatReports' } : { view, combatId: String(id), activeTab: 'combatReports' });
     q.set('backgroundView', 'city'); q.set('currentCityId', String(cityId)); q.set('templateView', view); q.set('actionRequest', String(currentToken() ?? '')); q.set('ajax', '1');
     // A request token that was replaced by another request meanwhile gets a bare updateGlobalData back: try once more with the fresh token.
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -279,7 +302,10 @@ async function refreshTroops() {
     tnt.core.bus.emit('ikariam:troops.seen', tm, 'ikariam');
     return true;
 }
-function afterOrder() { [800, 5000].forEach(t => setTimeout(() => { Promise.resolve(refreshTroops()).catch(() => {}); }, t)); return true; }
+const refreshTroopsQ = serial(refreshTroops);
+function afterOrder() { [800, 5000].forEach(t => setTimeout(() => { Promise.resolve(refreshTroopsQ()).catch(() => {}); }, t)); return true; }
+const refreshFleetQ = serial(refreshFleet);
+const fetchBattleQ = serial(fetchBattle);
 // Register a transport right after it was sent (ours or the game's own dialog): read the Trade Fleet again at once, so the incoming
 // goods show in the tooltips without the player opening the Merchant Fleet. The fleet is in the view as soon as the order is accepted
 // (loading phase). Needs the option "fleetAutoRefresh" (default on); one retry when the first read fails.
@@ -287,7 +313,7 @@ function afterSend(delayMs = 800) {
     try { tnt.ikariam.lastSendAt = Date.now(); } catch (e) { /* only a hint for the journey time learning */ }
     try { if (tnt.settings?.get('fleetAutoRefresh', true) === false) return false; } catch (e) { /* option unreadable: default on */ }
     // the first read may come before the game lists the order: read again after 5 s and 15 s whatever the first read said
-    [delayMs, 5000, 15000].forEach(t => setTimeout(() => { Promise.resolve(refreshFleet()).catch(() => {}); }, t));
+    [delayMs, 5000, 15000].forEach(t => setTimeout(() => { Promise.resolve(refreshFleetQ()).catch(() => {}); }, t));
     return true;
 }
 // After the game handled our send it shows the Trading Port view; close it by clicking the game's own close control
@@ -312,14 +338,36 @@ async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, d
         issue('rejected', { command: 'transport.send', reason: 'invalid-input' });
         return { ok: false, text: 'invalid order' };
     }
-    const token = currentToken();
-    const body = buildTransportBody({ srcId: s, dstId: d, cargo, ships: n, freighters: fr, token, fields });
-    if (dryRun !== false) { issue('issued', { command: 'transport.send', srcId: s, dstId: d, ships: n, dryRun: true }); return { ok: true, dryRun: true, text: 'dry run, nothing sent', body }; }
-    try {
-        const res = await fetch('/index.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, body });
-        const text = await res.text();
+    let body = null, text = '', result = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+        body = buildTransportBody({ srcId: s, dstId: d, cargo, ships: n, freighters: fr, token: currentToken(), fields });
+        if (dryRun !== false) { issue('issued', { command: 'transport.send', srcId: s, dstId: d, ships: n, dryRun: true }); return { ok: true, dryRun: true, text: 'dry run, nothing sent', body }; }
+        try {
+            // The server remembers the town of the latest request as the sending town. Our background reads (Trade Fleet, highscore, ...) use the
+            // town on screen, so one of them between the dialog's route read and this order makes the server see "source = destination"
+            // (TXT_ERROR_SOURCEPORT_EQUAL_DESTINATIONPORT, seen 2026-12-23). So the route is read again right before the order, in the same turn of the queue.
+            try {
+                const rc = new AbortController(), rt = setTimeout(() => rc.abort(), 12000);
+                try { const rr = await fetch(viewUrl({ srcId: s, dstId: d, token: currentToken() }), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: rc.signal }); keepToken(await rr.text()); }
+                finally { clearTimeout(rt); }
+            } catch (e) { /* the order is tried anyway */ }
+            body = buildTransportBody({ srcId: s, dstId: d, cargo, ships: n, freighters: fr, token: currentToken(), fields });
+            const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
+            try {
+                const res = await fetch('/index.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, body, signal: ctl.signal });
+                text = await res.text();
+            } finally { clearTimeout(timer); }
+        } catch (e) {
+            issue('failed', { command: 'transport.send', srcId: s, dstId: d, ships: n, reason: e && e.name === 'AbortError' ? 'timeout' : 'request failed' });
+            return { ok: false, text: e && e.name === 'AbortError' ? 'the game did not answer in 20 seconds' : 'request failed' };
+        }
         keepToken(text);
-        const result = parseSendReply(text);
+        result = parseSendReply(text);
+        // A refused token (another request got in between, e.g. one of the game's own) never executes the order: try once more with the token that came back.
+        if (!result.ok && result.badToken && attempt === 0) continue;
+        break;
+    }
+    try {
         if (result.ok) {
             // The reply holds the port view and the new header numbers. When the sending town is the one on screen, the game
             // handles it exactly as after its own Send button (the port redraws and the ship is loaded in the animation); our
@@ -329,7 +377,7 @@ async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, d
             if (onScreen) { if (feedGame(text)) setTimeout(closePortView, 600); else { try { tnt.ikariam.observer.observe(text); } catch (e) { /* our own data catches up at the next reply */ } } }
             result.onScreen = onScreen;
         }
-        issue(result.ok ? 'issued' : 'failed', { command: 'transport.send', srcId: s, dstId: d, ships: n });
+        issue(result.ok ? 'issued' : 'failed', { command: 'transport.send', srcId: s, dstId: d, ships: n, ...(result.ok ? {} : { reason: result.text, key: result.key || null, head: text.slice(0, 200) }) });
         if (result.ok) afterSend();
         return result;
     } catch (e) {
@@ -375,11 +423,11 @@ function setHeaderFreeShips({ ships = null, freighters = null } = {}) {
 
 tnt.ikariam.do = {
     header: { setFreeShips: setHeaderFreeShips },
-    transport: { prepare: prepareTransport, send: sendTransport },
-    fleet: { refresh: refreshFleet, afterSend },
-    troops: { refresh: refreshTroops, afterOrder },
-    battles: { list: () => fetchBattle('list'), report: (id) => fetchBattle('report', id), last: () => fetchBattle.last || null },
-    highscore: { search: searchHighscore, last: () => searchHighscore.last || null },
+    transport: { prepare: serial(prepareTransport), send: serial(sendTransport) },
+    fleet: { refresh: refreshFleetQ, afterSend },
+    troops: { refresh: refreshTroopsQ, afterOrder },
+    battles: { list: () => fetchBattleQ('list'), report: (id) => fetchBattleQ('report', id), round: (id, n) => fetchBattleQ('round', `${id}:${n}`), last: () => fetchBattle.last || null },
+    highscore: { search: serial(searchHighscore), last: () => searchHighscore.last || null },
     window: {
         // Show a game window with the given mainview HTML. Command names go on the bus like the other commands.
         // Ask the game to resize its windows to their content (call after folding sections or switching tabs).
@@ -446,18 +494,29 @@ tnt.ikariam.do = {
     },
     island: {
         // Load an island view by island id (the game's own link form, works from any page; the page reloads). Returns true when started.
+        // When the player has a town on that island and the current town is on another island, the game is switched to that town first
+        // (like for a mine), so dialogs opened on the island afterwards belong to a town there.
         open(islandId) {
             const id = Number(islandId);
             if (!Number.isInteger(id) || id <= 0) { issue('rejected', { command: 'island.open', reason: 'invalid-id' }); return false; }
-            try {
-                const url = new URL(window.location.href);
-                url.search = '';
-                url.searchParams.set('view', 'island');
-                url.searchParams.set('islandId', id);
-                issue('issued', { command: 'island.open', islandId: id });
-                window.location.href = url.toString();
-                return true;
-            } catch (e) { issue('failed', { command: 'island.open', islandId: id }); return false; }
+            const cities = tnt.data.storage.city || {};
+            const current = tnt.ikariam.observer?.snapshot().cityId ?? null;
+            const here = Object.keys(cities).find(k => Number(cities[k]?.islandId) === id);
+            const curOn = current !== null && Number(cities[current]?.islandId) === id;
+            if (!here || curOn || current === null) return loadIsland(id, curOn ? current : null);
+            const cid = Number(here);
+            pending.save({ cityId: cid, island: id });
+            if (!tnt.ikariam.do.city.switchTo(cid)) { pending.clear(); return loadIsland(id, null); }
+            let off = null, timer = null;
+            const done = () => { if (off) off(); if (timer) clearTimeout(timer); off = timer = null; };
+            off = tnt.core.bus.on('ikariam:city.changed', (e) => {
+                if (e.payload?.cityId !== cid) return;
+                done();
+                pending.clear();
+                setTimeout(() => loadIsland(id, cid), 300);
+            });
+            timer = setTimeout(done, 10000);
+            return true;
         }
     },
     page: {

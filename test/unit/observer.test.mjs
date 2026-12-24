@@ -276,3 +276,11 @@ test('parseTavern reads the growth per hour from the tavern view text', () => {
   assert.deepEqual(_parseTavern('<div class="growth"><span>Growth:</span> <b>17.27</b><br>per Hour</div>', null), { growth: 17.27 });
   assert.equal(_parseTavern('<p>nothing</p>', null), null);
 });
+test('parseTavern also reads satisfied citizens and the smiley', () => {
+  const html = '<div class="smiley happy"></div><span>+3,101</span> <span>Satisfied citizens</span><div>Growth: <b>17.62</b> per Hour</div>';
+  assert.deepEqual(_parseTavern(html, null), { growth: 17.62, satisfiedCitizens: 3101, mood: 'happy' });
+  assert.deepEqual(_parseTavern('<img src="/cdn/all/both/smilies/ecstatic.png"> 55 Satisfied citizens', null), { satisfiedCitizens: 55, mood: 'ecstatic' });
+});
+test('parseTavern takes the smiley from the template value citySatisfaction.class', () => {
+  assert.equal(_parseTavern('<div>Growth: 1.00</div>', { citySatisfaction: { class: 'happy' } }).mood, 'happy');
+});

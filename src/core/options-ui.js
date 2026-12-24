@@ -150,6 +150,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                     ['population', 'tntCityShowResourcesPorpulation', resourceSettings.showPopulation, 'Population', ''],
                     ['citizens', 'tntCityShowResourcesCitizens', resourceSettings.showCitizens, 'Citizens', ''],
                     ['gold', 'tntCityShowResourcesGold', resourceSettings.showGold, 'Gold per hour', 'Net gold of each town'],
+                    ['scientists', 'tntCityShowScientists', resourceSettings.showScientists, 'Scientists', 'Scientists working in each town (from its Town Hall view)'],
                     ['happiness', 'tntCityShowHappiness', resourceSettings.showHappiness, 'Happiness', 'Satisfaction of each town (from its Town Hall view)'],
                     ['specialty', 'tntCityShowSpecialty', resourceSettings.showSpecialty, 'Specialty', 'The building in the chosen position of each town (click opens it). Default is position 10']
                 ],
@@ -172,6 +173,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             const savedCols = (tnt.settings.get('columnOrder') || {}).tnt_resources_table || {};
             const groups = applyGroupOrder(['cityInfo', 'resources', 'military', 'mines'], tnt.settings.get('resourceGroupOrder'));
             let html = row('tntCityShowResources', resourceSettings.showResources, 'Show TNT overview', 'Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it');
+            html += row('tntCityAutoHideGreen', tnt.settings.get('cityAutoHideGreen', false) === true, 'Hide finished columns', 'Hide Population, Citizens, Gold per hour and Scientists while every town shows them green (full housing, full employment, positive income, full Academy). They come back as soon as one town is not green');
             groups.forEach(g => {
                 html += `<tr class="tntOvHead" draggable="true" data-group="${g}"><td colspan="2" class="tntOpt">&#8942;&#8942; ${labels[g]}</td></tr>`;
                 const byKey = Object.fromEntries(items[g].map(i => [i[0], i]));
@@ -208,8 +210,13 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             section('Tooltips', rows([
                 ['tntTooltipShowProduction', tnt.settings.get('tooltipShowProduction', true) !== false, 'Show Production', 'List the producing towns in the tooltip of a resource the town does not produce itself'],
                 ['tntTooltipShowIncome', tnt.settings.get('tooltipShowIncome', true) !== false, 'Show Income', 'List citizens, priests and scientists income in the Gold tooltip of a town'],
+                ['tntTooltipCityOnlyAlone', tnt.settings.get('tooltipCityOnlyAlone', true) !== false, 'No tooltip on the City column next to Town Hall / Palace', 'When the Town Hall or Palace / Governor column is shown, the City column gets no tooltip (it would show the same as those columns)'],
                 ['tntTooltipShowTransports', tnt.settings.get('tooltipShowTransports', true) !== false, 'Show Transports', 'List the goods on their way in the town and resource tooltips (the brown part of the warehouse bar stays)']
-            ])) + secShip);
+            ]) + (() => {
+                const cur = tnt.settings.get('tooltipProduceHours', 24);
+                const opts = [1, 2, 4, 6, 8, 12, 24, 48, 72].map(n => `<option value="${n}"${n === cur ? ' selected="selected"' : ''}>${n}</option>`).join('');
+                return `<tr><td colspan="2" class="tntOpt">Orange in cost bars: produced in <select id="tntTooltipProduceHours" class="tntSelect">${opts}</select> hours${help('In the Next level cost bar the orange part is what the town itself produces within this many hours of the missing amount')}</td></tr>`;
+            })()) + secShip);
 
         const tabIsland = cols(section('Island view', rows([
             ['tntIslandShowCityLvl', settings.showCityLvl, 'Town levels on islands', 'Show the town hall level of each town on the island']
@@ -219,7 +226,37 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             ['tntWorldDimUninhabited', tnt.settings.get('worldDimUninhabited', true) !== false, 'Dim uninhabited islands', 'Show islands without any towns at half brightness on the world map']
         ])), '');
 
-        const tabIC = cols(tnt.playerTracker?.optionsHtml?.() || '', '');
+        const on = (k) => tnt.settings.get(k, true) !== false;
+        const tabIC = (tnt.playerTracker?.optionsHtml?.() || '') + cols(section('Reading data', rows([
+            ['tntIcAutoFollow', on('icAutoFollow'), 'Follow players on my islands', 'Follow every player who has a town on an island where you have a town'],
+            ['tntIcAutoBattles', on('icAutoBattles'), 'Read battle reports', 'Read and store new combat reports in the background when the General alerts, and once a day (the game deletes old reports)'],
+            ['tntIcAutoHighscore', on('icAutoHighscore'), 'Read the highscore', 'Read the highscore positions of the followed players in the background, one player every few minutes'],
+            ['tntIcOnlineData', on('icOnlineData'), 'Use online data', 'Ask a public online service for town lists and score history of followed players (only public player names are sent)']
+        ])) + section('Left column', rows([
+            ['tntIcShowStatus', on('icShowStatus'), 'Status box', 'The Status box in the left column with the highscore and battle readings']
+        ])) + section('Island detail frames', rows([
+            ['tntIcIsl_wood', on('icIsl_wood'), 'Saw Mill (wood)', ''],
+            ['tntIcIsl_lux', on('icIsl_lux'), 'Luxury mine', ''],
+            ['tntIcIsl_players', on('icIsl_players'), 'Players with towns on the island', '']
+        ])), section('Intelligence Center frames', rows([
+            ['tntIcShow_islands', on('icShow_islands'), 'Islands', ''],
+            ['tntIcShow_bad', on('icShow_bad'), 'Weakest donors', ''],
+            ['tntIcShow_battles', on('icShow_battles'), 'Latest battles', ''],
+            ['tntIcShow_spies', on('icShow_spies'), 'Spies abroad', ''],
+            ['tntIcShow_graph', on('icShow_graph'), 'Graph', ''],
+            ['tntIcShow_players', on('icShow_players'), 'Players', '']
+        ])) + section('Player detail frames', rows([
+            ['tntIcPl_graph', on('icPl_graph'), 'Graph (him and me)', ''],
+            ['tntIcPl_status', on('icPl_status'), 'Status and donor rating', ''],
+            ['tntIcPl_battles', on('icPl_battles'), 'Battles with this player', ''],
+            ['tntIcPl_online', on('icPl_online'), 'Online data', ''],
+            ['tntIcPl_donations', on('icPl_donations'), 'Donations in the mines', ''],
+            ['tntIcPl_scores', on('icPl_scores'), 'Points and scores', ''],
+            ['tntIcPl_highscore', on('icPl_highscore'), 'Highscore positions', ''],
+            ['tntIcPl_towns', on('icPl_towns'), 'Towns', ''],
+            ['tntIcPl_buildings', on('icPl_buildings'), 'Inside the towns (buildings)', ''],
+            ['tntIcPl_log', on('icPl_log'), 'Donated per day and changes', '']
+        ])));
         // [label, pane, icon]: the navigation is a game side box (the changeHTML trick, see playerTracker): the mainbox holds the content of the chosen area
         const I = (d) => `<svg viewBox="0 0 16 16" width="16" height="16" style="vertical-align:-3px;margin-right:7px" fill="none" stroke="#542C0F" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
         // The pictures are the game's own header button strips (btn_world.jpg, btn_island.jpg, btn_city.png: three states under each other, normal / hover / pressed,
@@ -331,6 +368,8 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntCityShowResourcesGold': 'cityShowResourcesGold',
             'tntCityShowHappiness': 'cityShowHappiness',
             'tntCityShowSpecialty': 'cityShowSpecialty',
+            'tntCityShowScientists': 'cityShowScientists',
+            'tntCityAutoHideGreen': 'cityAutoHideGreen',
             'tntCityShowResourcesWoods': 'cityShowResourcesWoods',
             'tntCityShowResourcesWine': 'cityShowResourcesWine',
             'tntCityShowResourcesMarble': 'cityShowResourcesMarble',
@@ -348,6 +387,13 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntMerchantNavyExpandAll': 'merchantNavyExpandAll',
             'tntFleetAutoRefresh': 'fleetAutoRefresh',
             'tntTooltipShowIncome': 'tooltipShowIncome',
+            'tntTooltipCityOnlyAlone': 'tooltipCityOnlyAlone',
+            'tntIcAutoFollow': 'icAutoFollow', 'tntIcAutoBattles': 'icAutoBattles', 'tntIcAutoHighscore': 'icAutoHighscore', 'tntIcOnlineData': 'icOnlineData',
+            'tntIcShow_islands': 'icShow_islands', 'tntIcShow_bad': 'icShow_bad', 'tntIcShow_battles': 'icShow_battles', 'tntIcShow_spies': 'icShow_spies',
+            'tntIcShow_graph': 'icShow_graph', 'tntIcShow_players': 'icShow_players', 'tntIcShowStatus': 'icShowStatus',
+            'tntIcIsl_wood': 'icIsl_wood', 'tntIcIsl_lux': 'icIsl_lux', 'tntIcIsl_players': 'icIsl_players',
+            'tntIcPl_graph': 'icPl_graph', 'tntIcPl_status': 'icPl_status', 'tntIcPl_battles': 'icPl_battles', 'tntIcPl_online': 'icPl_online', 'tntIcPl_donations': 'icPl_donations', 'tntIcPl_scores': 'icPl_scores',
+            'tntIcPl_highscore': 'icPl_highscore', 'tntIcPl_towns': 'icPl_towns', 'tntIcPl_buildings': 'icPl_buildings', 'tntIcPl_log': 'icPl_log',
             'tntTooltipShowTransports': 'tooltipShowTransports',
             'tntTooltipShowProduction': 'tooltipShowProduction',
             'tntWorldDimUninhabited': 'worldDimUninhabited',
@@ -362,6 +408,8 @@ tnt.events.attachOptionsEventHandlers = function () {
             });
 
             // Specialty column: which building position it shows
+            const prodH = parseInt($('#tntTooltipProduceHours').val(), 10);
+            if (Number.isInteger(prodH) && prodH > 0 && prodH <= 720) tnt.settings.set('tooltipProduceHours', prodH);
             const specPos = parseInt($('#tntSpecialtyPosition').val(), 10);
             if (Number.isInteger(specPos) && specPos >= 0 && specPos <= 16) tnt.settings.set('cityShowSpecialtyPosition', specPos);
 

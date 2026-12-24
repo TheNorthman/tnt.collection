@@ -1,5 +1,6 @@
 import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
+import { withMoods } from '../../shared/mood.js';
 import { pruneCosts } from '../../shared/buildingCosts.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 // dataCollector = Collects and stores resource data
@@ -96,6 +97,7 @@ tnt.dataCollector = {
         const fleet = garrison?.fleet ?? null;
         const townHall = tnt.ikariam.get.city.townHall(currentCityId);
         const tavern = tnt.ikariam.get.city.tavern?.(currentCityId);
+        const academy = tnt.ikariam.get.city.academy?.(currentCityId);
 
         // Step 5a: resources, production and the name come from the Ikariam module's getters (verified equal to the old
         // live reads in a real game). Each value falls back to the old read when the getter has nothing (null).
@@ -120,7 +122,14 @@ tnt.dataCollector = {
             max: pick(res?.max?.wood, () => tnt.get.city.resources.max()),
             // storage capacity per resource (the game reports one per resource) and wine used per hour (header `wineSpendings`)
             capacity: res?.max && typeof res.max === 'object' ? { ...(prev.capacity || {}), ...Object.fromEntries(Object.entries(res.max).filter(([, v]) => Number.isFinite(v))) } : (prev.capacity || undefined),
-            wineSpending: Number.isFinite(prod?.wineSpending) ? prod.wineSpending : (prev.wineSpending ?? undefined),
+            // The wine served per hour is read from the Tavern window after a change (the header may not follow at once); that figure wins until the header's own figure changes
+            wineSpending: (() => {
+                const hv = Number.isFinite(prod?.wineSpending) ? prod.wineSpending : null, tw = Number.isFinite(prev.wineServed) ? prev.wineServed : null;
+                if (tw !== null && (hv === null || hv === (prev.wineHeaderAtTavern ?? hv))) return tw;
+                return hv !== null ? hv : (prev.wineSpending ?? undefined);
+            })(),
+            wineHeaderAtTavern: Number.isFinite(prod?.wineSpending) ? prod.wineSpending : (prev.wineHeaderAtTavern ?? undefined),
+            wineServed: prev.wineServed ?? undefined,
             wood: pick(res?.wood, () => tnt.get.city.resources.wood()),
             wine: pick(res?.wine, () => tnt.get.city.resources.wine()),
             marble: pick(res?.marble, () => tnt.get.city.resources.marble()),
@@ -128,7 +137,8 @@ tnt.dataCollector = {
             sulfur: pick(res?.sulfur, () => tnt.get.city.resources.sulfur()),
             // Town Hall figures (net gold, growth, satisfaction, ...) from the Town Hall view; stays until that view is seen again
             townHall: townHall ? (({ observedAt, stale, ...th }) => ({ ...th, seenAt: observedAt }))(townHall) : (prev.townHall ?? undefined),
-            tavern: tavern ? (({ observedAt, stale, ...tv }) => ({ ...tv, seenAt: observedAt }))(tavern) : (prev.tavern ?? undefined),
+            academy: academy ? (({ observedAt, stale, ...a }) => ({ ...a, seenAt: observedAt }))(academy) : (prev.academy ?? undefined),
+            tavern: tavern ? (({ observedAt, stale, ...tv }) => ({ ...tv, seenAt: observedAt }))(tavern) : (prev.tavern ?? undefined),   // (satisfaction and mood from it are merged into townHall below)
             hasConstruction: false,
             // City level = Town Hall level. The old read of the page's level label was empty in a real game.
             cityLvl: pick(fresh(tnt.ikariam.get.city.buildings(currentCityId))?.byType?.townHall?.[0]?.level, () => (prev.cityLvl ? prev.cityLvl : tnt.get.city.level())),
@@ -143,6 +153,20 @@ tnt.dataCollector = {
             lastUpdate: Date.now(),
             isOwn: true
         };
+
+        // the Tavern shows satisfaction and mood too and is read again after the wine is set: the newer figure wins
+        if (cityData.townHall || cityData.tavern || cityData.moodSeen) cityData.townHall = withMoods(cityData.townHall, [cityData.tavern, cityData.moodSeen]);
+        // The wine bonus shown in the Tavern after a change is newer than the Town Hall's: the satisfaction moves by the difference (satisfaction = all bonuses - population); the next Town Hall visit gives the exact figure again
+        cityData.wineBonusNow = prev.wineBonusNow ?? undefined; cityData.wineBonusAt = prev.wineBonusAt ?? undefined;
+        { const th = cityData.townHall;
+          if (th && Number.isFinite(th.bonus?.wine) && Number.isFinite(th.satisfaction) && Number.isFinite(prev.wineBonusNow) && (prev.wineBonusAt || 0) > (th.seenAt || 0) && prev.wineBonusNow !== th.bonus.wine)
+              cityData.townHall = { ...th, satisfaction: th.satisfaction + prev.wineBonusNow - th.bonus.wine, bonus: { ...th.bonus, wine: prev.wineBonusNow }, estimated: true }; }
+
+        // The premium Citizens tab gives the exact satisfaction of every town: it wins when it is newer than the Town Hall visit and the wine change
+        cityData.premiumCitizens = prev.premiumCitizens ?? undefined;
+        { const pc = cityData.premiumCitizens, th = cityData.townHall;
+          if (pc && Number.isFinite(pc.satisfaction) && (!th || (pc.seenAt || 0) > (th.seenAt || 0)) && (pc.seenAt || 0) >= (prev.wineBonusAt || 0) && (!th || th.satisfaction !== pc.satisfaction))
+              cityData.townHall = { ...(th || {}), satisfaction: pc.satisfaction, premiumAt: pc.seenAt, estimated: false }; }
 
         // Buildings and construction come from the reply data (getters), in any view: the observer files them under the
         // city id they belong to, so an island or world view keeps them and a header-less reply can not wipe them.
@@ -316,6 +340,7 @@ tnt.dataCollector = {
             crystal: 0,
             sulfur: 0,
             netGold: null,
+            scientists: null,
             militaryUnits: null,
             navy: null,
             army: {},
@@ -332,6 +357,7 @@ tnt.dataCollector = {
             total.sulfur += cityData.sulfur || 0;
             const ng = tnt.dataCollector.cityNetGold(cityID);
             if (ng !== null) total.netGold = (total.netGold || 0) + ng;
+            if (Number.isFinite(cityData.townHall?.scientists)) total.scientists = (total.scientists || 0) + cityData.townHall.scientists;
             if (cityData.militaryUnits !== null && cityData.militaryUnits !== undefined) {
                 if (total.militaryUnits === null) total.militaryUnits = 0;
                 total.militaryUnits += cityData.militaryUnits;
