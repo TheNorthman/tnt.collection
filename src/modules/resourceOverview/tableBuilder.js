@@ -451,15 +451,15 @@ tnt.tableBuilder = {
                     // background = progress bar of the next transport of this kind (green up to the way done), nothing when the route time is not known yet
                     let bg = 'background-color:#fdf7dd;';
                     if (pct && pct.length) {
-                        // one strip per transport (soonest on top, up to 5), stacked edge to edge with no margin or padding, together filling the whole cell; green up to the way done, the number sits on top
-                        const strips = pct.map(({ v, key }, i) => { const x = Math.round(Math.max(0, Math.min(1, v)) * 100); return `linear-gradient(90deg,${GOODS_COLOR[key] || '#7cc47c'} ${x}%,#cdbf94 ${x}%) 0 ${pct.length > 1 ? Math.round(i * 100 / (pct.length - 1)) : 0}% / 100% ${(100 / pct.length).toFixed(3)}% no-repeat`; });
+                        // one strip per transport (soonest on top, up to 5), stacked edge to edge with no margin or padding, each exactly 1/5 of the cell height (a cell with fewer than 5 transports leaves the rest empty); green up to the way done, the number sits on top
+                        const strips = pct.map(({ v, key }, i) => { const x = Math.round(Math.max(0, Math.min(1, v)) * 100); return `linear-gradient(90deg,${GOODS_COLOR[key] || '#7cc47c'} ${x}%,#cdbf94 ${x}%) 0 ${i * 25}% / 100% 20% no-repeat`; });
                         bg = `background:${strips.join(',')},#fdf7dd;`;
                     }
                     const w = 'width:70px;min-width:70px;';
                     // plain black number and time (Ronny, dev.8); the next arrival (soonest of this kind) at the right
-                    const txt = '';
+                    const txt = 'color:#000;';
                     const eta = s[k === 'transporter' ? 'etaTransporter' : 'etaFreighter'];
-                    const etaHtml = eta !== null && eta !== undefined ? `<span title="next arrival" style="float:left;font-size:10px;font-weight:bold;margin-top:2px;">${formatDuration(eta)}</span>` : '';
+                    const etaHtml = eta !== null && eta !== undefined ? `<span title="next arrival" style="float:left;font-size:10px;font-weight:bold;margin-top:2px;color:#000;">${formatDuration(eta)}</span>` : '';
                     html += n > 0
                         ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;${bg}${w}font-weight:bold;${txt}">${etaHtml}${n.toLocaleString()}</td>`
                         : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${w}"></td>`;

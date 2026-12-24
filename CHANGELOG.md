@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Transport strips are always 1/5 of the cell (3.5.0-dev.9)
+- A strip is exactly 1/5 of the cell height, so one transport no longer fills the whole cell; the strips start at the top and the rest stays empty. The number and time have an explicit black colour.
+
 ### Changed: Transport cell text black again (3.5.0-dev.8)
 - The number and the time in the Transport cells are plain black (no white outline), as before dev.7.
 

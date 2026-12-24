@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.8
+// @version      3.5.0-dev.9
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -10830,14 +10830,14 @@ ${root ? domText(root) : "(nothing on screen)"}`;
               if (pct3 && pct3.length) {
                 const strips = pct3.map(({ v, key: key2 }, i) => {
                   const x = Math.round(Math.max(0, Math.min(1, v)) * 100);
-                  return `linear-gradient(90deg,${GOODS_COLOR[key2] || "#7cc47c"} ${x}%,#cdbf94 ${x}%) 0 ${pct3.length > 1 ? Math.round(i * 100 / (pct3.length - 1)) : 0}% / 100% ${(100 / pct3.length).toFixed(3)}% no-repeat`;
+                  return `linear-gradient(90deg,${GOODS_COLOR[key2] || "#7cc47c"} ${x}%,#cdbf94 ${x}%) 0 ${i * 25}% / 100% 20% no-repeat`;
                 });
                 bg = `background:${strips.join(",")},#fdf7dd;`;
               }
               const w = "width:70px;min-width:70px;";
-              const txt3 = "";
+              const txt3 = "color:#000;";
               const eta = s[k === "transporter" ? "etaTransporter" : "etaFreighter"];
-              const etaHtml = eta !== null && eta !== void 0 ? `<span title="next arrival" style="float:left;font-size:10px;font-weight:bold;margin-top:2px;">${formatDuration(eta)}</span>` : "";
+              const etaHtml = eta !== null && eta !== void 0 ? `<span title="next arrival" style="float:left;font-size:10px;font-weight:bold;margin-top:2px;color:#000;">${formatDuration(eta)}</span>` : "";
               html += n2 > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;${bg}${w}font-weight:bold;${txt3}">${etaHtml}${n2.toLocaleString()}</td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${w}"></td>`;
             });
           }
