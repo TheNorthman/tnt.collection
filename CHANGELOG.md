@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Town frame lines in three columns (3.4.0-dev.117)
+- The lines of the Town frame (Population, Free citizens, Net gold, Scientists, Priests, Action points, Garrison limit) are now label | extra information in the middle | the important number on the right. Examples: Free citizens 36% in the middle and the count right; Scientists research in the middle and the count right, with the cost line below (coin in the middle); Garrison limit land in the middle and sea on the right.
+
 ### Changed: helmet icon before Garrison limit (3.4.0-dev.116)
 - The "Garrison limit" line of the Town frame has the game's helmet picture in front of it.
 

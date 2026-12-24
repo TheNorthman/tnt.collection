@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.116
+// @version      3.4.0-dev.117
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13122,21 +13122,23 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const popN = Number(city.population), freeN = Number(city.citizens);
       const sg = (v) => `${v < 0 ? "-" : "+"}${fmt(Math.abs(Math.round(v)))}`;
       const col = (c, t) => `<span style="color:${c};">${t}</span>`;
-      const row = (l, v) => `<tr><td style="padding:0 10px 0 0;color:#6b5d3c;white-space:nowrap;">${l}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
+      const mid = (m) => `<td style="padding:0 12px;text-align:right;color:#6b5d3c;white-space:nowrap;">${m || ""}</td>`;
+      const val2 = (v) => `<td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td>`;
+      const lab = (l, span = 1) => `<td${span > 1 ? ` rowspan="${span}"` : ""} style="padding:0 10px 0 0;color:#6b5d3c;white-space:nowrap;${span > 1 ? "vertical-align:middle;" : ""}">${l}</td>`;
+      const row = (l, v, m) => `<tr>${lab(l)}${mid(m)}${val2(v)}</tr>`;
       const rows = [
         Number.isFinite(popN) && popN > 0 ? row(`${icon("population", "inhabitants")} Population`, fmt(Math.round(popN))) : "",
-        Number.isFinite(freeN) ? row(`${icon("citizen", "free citizens")} Free citizens`, `${fmt(Math.floor(freeN))}${popN ? ` \xB7 ${Math.round(Math.floor(freeN) / popN * 100)}%` : ""}`) : "",
+        Number.isFinite(freeN) ? row(`${icon("citizen", "free citizens")} Free citizens`, fmt(Math.floor(freeN)), popN ? `${Math.round(Math.floor(freeN) / popN * 100)}%` : "") : "",
         okN(th.netGold) ? row(`${icon("gold", "net gold")} Net gold`, col(th.netGold < 0 ? TIP_COLORS.red : "#2a7a2a", sg(th.netGold) + " /h")) : "",
-        // Scientists: the label is one cell over both lines (the count with the research it gives, and what they cost), centred between them
+        // Scientists: the label is one cell over both lines, centred between them: the count (research in the middle), then the cost (coin in the middle)
         okN(th.scientists) ? (() => {
-          const lab = `${icon("scientist", "scientists")} Scientists`, v1 = fmt(th.scientists) + (okN(th.research) ? ` \xB7 ${icon("research", "research points per hour")} ${col("#2a7a2a", sg(th.research) + " /h")}` : "");
-          const cell = (v) => `<td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td>`;
-          if (!okN(th.researchCost)) return row(lab, v1);
-          return `<tr><td rowspan="2" style="padding:0 10px 0 0;color:#6b5d3c;white-space:nowrap;vertical-align:middle;">${lab}</td>${cell(v1)}</tr><tr>${cell(`${icon("gold", "cost of the scientists")} ${col(TIP_COLORS.red, sg(th.researchCost) + " /h")}`)}</tr>`;
+          const lbl = `${icon("scientist", "scientists")} Scientists`, rs = okN(th.research) ? `${icon("research", "research points per hour")} ${col("#2a7a2a", sg(th.research) + " /h")}` : "";
+          if (!okN(th.researchCost)) return row(lbl, fmt(th.scientists), rs);
+          return `<tr>${lab(lbl, 2)}${mid(rs)}${val2(fmt(th.scientists))}</tr><tr>${mid(icon("gold", "cost of the scientists"))}${val2(col(TIP_COLORS.red, sg(th.researchCost) + " /h"))}</tr>`;
         })() : okN(th.researchCost) ? row("Cost of scientists", col(TIP_COLORS.red, sg(th.researchCost) + " /h")) : "",
         okN(th.priests) && th.priests > 0 ? row(`${icon("priest", "priests")} Priests`, fmt(th.priests)) : "",
         okN(th.actionPoints) ? row(`${icon("actionPoints", "action points")} Action points`, `${th.actionPoints}${okN(th.actionPointsMax) ? " / " + th.actionPointsMax : ""}`) : "",
-        okN(th.garrisonLand) ? row(`${HELM_ICON}Garrison limit`, `${icon("garrisonLand", "land garrison limit")} ${fmt(th.garrisonLand)}${okN(th.garrisonSea) ? " \xB7 " + icon("garrisonSea", "sea garrison limit") + " " + fmt(th.garrisonSea) : ""}`) : ""
+        okN(th.garrisonLand) ? row(`${HELM_ICON}Garrison limit`, okN(th.garrisonSea) ? `${icon("garrisonSea", "sea garrison limit")} ${fmt(th.garrisonSea)}` : "", `${icon("garrisonLand", "land garrison limit")} ${fmt(th.garrisonLand)}`) : ""
       ].filter(Boolean).join("");
       const bars = [];
       if (buildBar) bars.push(iconBar(buildBar.iconHtml || "", bar(buildBar)));
