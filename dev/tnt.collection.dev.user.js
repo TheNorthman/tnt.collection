@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.132
+// @version      3.4.0-dev.133
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7657,15 +7657,26 @@ ${line}
     const btn = `<span style="color:${COLOR.dim}">${busy ? "Updating online data..." : m && m.at ? `Online data read ${ago(m.at)} ago` : "Online data not read yet"}</span>`;
     let body = "";
     if (m) {
-      const pts = (m.donate || []).map(([t, p]) => ({ t, p })), tr = trend(pts);
       const gain = (v) => v == null ? "?" : (v > 0 ? "+" : "") + fmt2(v);
-      let svg = "";
-      if (pts.length > 1) {
-        const t0 = pts[0].t, t1 = pts[pts.length - 1].t, lo = Math.min(...pts.map((x) => x.p)), hi2 = Math.max(...pts.map((x) => x.p));
-        svg = `<svg viewBox="0 0 100 20" preserveAspectRatio="none" style="width:100%;height:28px;display:block" title="Donate score, ${tr ? tr.days : "?"} days"><polyline points="${pts.map((x) => `${((x.t - t0) / Math.max(1, t1 - t0) * 100).toFixed(1)},${(18 - (x.p - lo) / Math.max(1, hi2 - lo) * 16).toFixed(1)}`).join(" ")}" fill="none" stroke="#4a8f3a" stroke-width="1.6"/></svg>`;
-      }
-      const donate = tr ? `<h4>Donate score <span style="font-weight:normal;color:${COLOR.dim}">the game's own highscore for donations</span></h4>${svg}
-          <div>Now <b>${fmt2(tr.last)}</b>. Last 7 days <b style="color:${tr.d7 > 0 ? COLOR.up : "#c0392b"}">${gain(tr.d7)}</b>, last 30 days <b style="color:${tr.d30 > 0 ? COLOR.up : "#c0392b"}">${gain(tr.d30)}</b>.${tr.flatDays >= 3 ? ` <b style="color:#c0392b">No increase for ${tr.flatDays} days.</b>` : ""}</div>` : "";
+      const me = Object.values(db()).find((r) => r.self && r !== rec);
+      const graphOf = ([k, label]) => {
+        const pts = seriesOf(rec, k).map(([t, p]) => ({ t, p })), tr = trend(pts);
+        if (!tr || pts.length < 2) return null;
+        const mine = me ? seriesOf(me, k).map(([t, p]) => ({ t, p })) : [];
+        const both = mine.length >= 2;
+        const t0 = Math.min(pts[0].t, both ? mine[0].t : Infinity), t1 = Math.max(pts[pts.length - 1].t, both ? mine[mine.length - 1].t : 0);
+        const rng = (a) => [Math.min(...a.map((x) => x.p)), Math.max(...a.map((x) => x.p))];
+        const [lo1, hi1] = rng(pts), [lo2, hi2] = both ? rng(mine) : [0, 0];
+        const shared = both && Math.max(hi1, hi2) <= 20 * Math.max(1, Math.min(hi1, hi2));
+        const gLo = shared ? Math.min(lo1, lo2) : lo1, gHi = shared ? Math.max(hi1, hi2) : hi1;
+        const line = (a, lo, hi3, extra) => `<polyline points="${a.map((x) => `${((x.t - t0) / Math.max(1, t1 - t0) * 100).toFixed(1)},${(18 - (x.p - lo) / Math.max(1, hi3 - lo) * 16).toFixed(1)}`).join(" ")}" fill="none" ${extra} stroke-width="1.6"/>`;
+        const svg = `<svg viewBox="0 0 100 20" preserveAspectRatio="none" style="width:100%;height:28px;display:block" title="${esc4(label)}, ${tr.days} days${both ? shared ? ", same scale for both" : ", each line on its own scale" : ""}">${line(pts, gLo, gHi, 'stroke="#4a8f3a"')}${both ? line(mine, shared ? gLo : lo2, shared ? gHi : hi2, 'stroke="#000" stroke-dasharray="3 2"') : ""}</svg>`;
+        return `<h4>${esc4(label)}${both ? ` <span style="font-weight:normal;color:${COLOR.dim}">&mdash; &mdash; me</span>` : ""}</h4>${svg}
+          <div>Now <b>${fmt2(tr.last)}</b>. Last 7 days <b style="color:${tr.d7 > 0 ? COLOR.up : tr.d7 < 0 ? "#c0392b" : COLOR.dim}">${gain(tr.d7)}</b>, last 30 days <b style="color:${tr.d30 > 0 ? COLOR.up : tr.d30 < 0 ? "#c0392b" : COLOR.dim}">${gain(tr.d30)}</b>.${tr.flatDays >= 3 ? ` <b style="color:#c0392b">No increase for ${tr.flatDays} days.</b>` : ""}</div>`;
+      };
+      const kinds = [METRICS.find((x) => x[0] === "donations"), ...METRICS.filter((x) => x[0] !== "donations")].filter(Boolean);
+      const done = kinds.map((x) => [x, graphOf(x)]);
+      const donate = done.map(([, h]) => h).filter(Boolean).join("") + (done.some(([, h]) => !h) ? `<div style="font-size:10.5px;color:${COLOR.dim};margin-top:3px">No history yet: ${done.filter(([, h]) => !h).map(([x]) => esc4(x[1])).join(", ")}. Pick a type on the Graphs page to load it.</div>` : "");
       const towns = (m.towns || []).length ? `<h4>Towns: ${m.towns.length}</h4><table><tr><th>Town</th><th>Coords</th><th>Level</th><th>Wood</th><th>Luxury</th></tr>${m.towns.map((t) => `<tr><td>${esc4(t.name)}</td><td>${esc4(t.coords)}</td><td>${fmt2(t.level)}</td><td>${fmt2(t.wood)}</td><td>${GOODS2[t.good] ? `<img src="/cdn/all/both/resources/icon_${GOODS2[t.good]}.png" alt="" style="height:14px;vertical-align:middle" onerror="this.remove()"> ` : ""}${fmt2(t.lux)}</td></tr>`).join("")}</table>
           <div>Total town levels <b>${fmt2(m.towns.reduce((a, t) => a + (t.level || 0), 0))}</b>${(m.alliances || []).length ? `. Alliance history: ${m.alliances.map(esc4).join(", ")}` : ""}</div>` : "";
       body = `${donate}${towns}<div style="font-size:10.5px;color:${COLOR.dim}">Fetched ${ago(m.at)} ago from an online source (data may lag the game).</div>`;
