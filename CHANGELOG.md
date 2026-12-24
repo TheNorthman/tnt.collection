@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: helmet icon before Garrison limit (3.4.0-dev.116)
+- The "Garrison limit" line of the Town frame has the game's helmet picture in front of it.
+
 ### Changed: scientists cost marked with the coin icon (3.4.0-dev.115)
 - The second line of the Scientists label in the Town frame shows the gold coin icon instead of the word "cost".
 

@@ -26,6 +26,7 @@ const bold = (t, col) => `<b style="color:${col || '#000'} !important;">${t}</b>
 const ic = (i) => tnt.dataCollector.getIcon(i);
 const wineRunwayBar = (w) => iconBar(ic(1), zoneBar({ pct: w.coverHours / 24 / 14 * 100, zones: [{ to: 100 / 14, color: '#ea6b62' }, { to: 50, color: '#f2a23c' }, { to: 100, color: '#7cc47c' }], label: `~${formatDuration(w.coverHours * 3600)}`, right: `use -${fmt(Math.round(w.use))} /h` }));
 const sciOf = (c) => { const v = c.townHall?.scientists; return Number.isFinite(v) && v !== null ? v : null; };
+const HELM_ICON = '<span style="display:inline-block;width:9px;height:17px;vertical-align:middle;margin-right:3px;background:url(/cdn/all/both/ikipedia/helm.png) no-repeat left top;background-size:contain;mix-blend-mode:multiply;"></span>';   // the game's helmet (see docs/icons.md)
 const optOn = (key) => { try { return tnt.settings.get(key, true) !== false; } catch (e) { return true; } };   // tooltip options, default on: tooltipShowTransports, tooltipShowProduction
 const mute = (t) => `<span style="font-size:10px;color:${TIP_COLORS.mute};">${t}</span>`;
 // own towns in the game's chosen town order (Options > Town Order); towns the order does not list (or an unreadable order) keep the stored order after the listed ones
@@ -188,7 +189,7 @@ Object.assign(tnt.tooltip, {
             })() : (okN(th.researchCost) ? row('Cost of scientists', col(TIP_COLORS.red, sg(th.researchCost) + ' /h')) : ''),
             okN(th.priests) && th.priests > 0 ? row(`${icon('priest', 'priests')} Priests`, fmt(th.priests)) : '',
             okN(th.actionPoints) ? row(`${icon('actionPoints', 'action points')} Action points`, `${th.actionPoints}${okN(th.actionPointsMax) ? ' / ' + th.actionPointsMax : ''}`) : '',
-            okN(th.garrisonLand) ? row('Garrison limit', `${icon('garrisonLand', 'land garrison limit')} ${fmt(th.garrisonLand)}${okN(th.garrisonSea) ? ' · ' + icon('garrisonSea', 'sea garrison limit') + ' ' + fmt(th.garrisonSea) : ''}`) : ''
+            okN(th.garrisonLand) ? row(`${HELM_ICON}Garrison limit`, `${icon('garrisonLand', 'land garrison limit')} ${fmt(th.garrisonLand)}${okN(th.garrisonSea) ? ' · ' + icon('garrisonSea', 'sea garrison limit') + ' ' + fmt(th.garrisonSea) : ''}`) : ''
         ].filter(Boolean).join('');
         const bars = [];
         if (buildBar) bars.push(iconBar(buildBar.iconHtml || '', bar(buildBar)));

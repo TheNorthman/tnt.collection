@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.115
+// @version      3.4.0-dev.116
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12985,6 +12985,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const v = c.townHall?.scientists;
     return Number.isFinite(v) && v !== null ? v : null;
   };
+  var HELM_ICON = '<span style="display:inline-block;width:9px;height:17px;vertical-align:middle;margin-right:3px;background:url(/cdn/all/both/ikipedia/helm.png) no-repeat left top;background-size:contain;mix-blend-mode:multiply;"></span>';
   var optOn = (key2) => {
     try {
       return tnt.settings.get(key2, true) !== false;
@@ -13135,7 +13136,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         })() : okN(th.researchCost) ? row("Cost of scientists", col(TIP_COLORS.red, sg(th.researchCost) + " /h")) : "",
         okN(th.priests) && th.priests > 0 ? row(`${icon("priest", "priests")} Priests`, fmt(th.priests)) : "",
         okN(th.actionPoints) ? row(`${icon("actionPoints", "action points")} Action points`, `${th.actionPoints}${okN(th.actionPointsMax) ? " / " + th.actionPointsMax : ""}`) : "",
-        okN(th.garrisonLand) ? row("Garrison limit", `${icon("garrisonLand", "land garrison limit")} ${fmt(th.garrisonLand)}${okN(th.garrisonSea) ? " \xB7 " + icon("garrisonSea", "sea garrison limit") + " " + fmt(th.garrisonSea) : ""}`) : ""
+        okN(th.garrisonLand) ? row(`${HELM_ICON}Garrison limit`, `${icon("garrisonLand", "land garrison limit")} ${fmt(th.garrisonLand)}${okN(th.garrisonSea) ? " \xB7 " + icon("garrisonSea", "sea garrison limit") + " " + fmt(th.garrisonSea) : ""}`) : ""
       ].filter(Boolean).join("");
       const bars = [];
       if (buildBar) bars.push(iconBar(buildBar.iconHtml || "", bar(buildBar)));
