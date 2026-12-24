@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: queue marker is the plain small up arrow (3.4.0-dev.126)
+- The queued-building marker is now the same small green up arrow character the tooltips use (no top line).
+
 ### Changed: queue marker is an arrow with a line (3.4.0-dev.125)
 - The queued-building marker in the Buildings table is now a small green up arrow with a line on top (drawn as a tiny picture) instead of a filled triangle.
 
