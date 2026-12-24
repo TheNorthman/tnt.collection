@@ -74,7 +74,18 @@ export function parseTavern(html, t) {
     if (growth === null && t && typeof t === 'object') {
         for (const k of Object.keys(t)) if (/rowth/.test(k) && numc(t[k]) !== null) { growth = numc(t[k]); break; }
     }
-    return growth === null ? null : { growth };
+    // Satisfaction: "+3,101 Satisfied citizens" next to the smiley, and the smiley's own name (picture or class). Markup not recorded: both are
+    // read from the text and attributes of the view; the satisfaction is assumed to be the Town Hall's figure.
+    let satisfaction = null, mood = null;
+    if (typeof html === 'string') {
+        const text = html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
+        const s = /([+-]?\d[\d,]*)\s*Satisfied\s+citizens/i.exec(text);
+        if (s) satisfaction = numc(s[1]);
+        const f = /smilies\/(outraged|sad|neutral|happy|ecstatic)\.png/i.exec(html) || /class="[^"]*\b(outraged|sad|neutral|happy|ecstatic)\b[^"]*"/i.exec(html);
+        if (f) mood = f[1].toLowerCase();
+    }
+    if (growth === null && satisfaction === null) return null;
+    return { ...(growth === null ? {} : { growth }), ...(satisfaction === null ? {} : { satisfaction }), ...(mood ? { mood } : {}) };
 }
 export function parseTownHall(t, html) {
     if (!t || typeof t !== 'object') return null;
@@ -187,6 +198,15 @@ export function createObserver({ bus, now = () => Date.now() }) {
         const mine = parseMineView(kind, html, template);
         if (!mine || !background || !isIslandBackground(background)) return false;
         applyData({ headerRaw: null, backgroundRaw: background, view: null, viewRefreshed: false, mine, source: 'bootstrap' });
+        return true;
+    }
+
+    // observeTavernScreen: the Tavern window as it is on screen (after the wine slider was set and Cheers! pressed the game may update the
+    // window without a reply TNT can read); the hook reads the window's HTML and hands it over here.
+    function observeTavernScreen(html) {
+        const tavern = parseTavern(html, null);
+        if (!tavern) return false;
+        applyData({ headerRaw: null, backgroundRaw: null, view: null, viewRefreshed: false, tavern, source: 'screen' });
         return true;
     }
 
@@ -356,7 +376,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
     }
 
     return {
-        observe, bootstrap, observeMineScreen, observeFleet,
+        observe, bootstrap, observeMineScreen, observeFleet, observeTavernScreen,
         isReady: () => ready,
         cityData: (id) => (byCity[id] ? deepFreeze(clone(byCity[id])) : null),
         ownCityIds: () => Object.keys(byCity).map(Number),

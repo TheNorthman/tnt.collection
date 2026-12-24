@@ -287,6 +287,8 @@ export const viewTweaksModule = {
         ctx.bus.on('ikariam:view.changed', onView);
         ctx.bus.on('ikariam:view.refreshed', onView);
         // An island snapshot without a header (the mine dialog read from a page load) is stored right away.
+        // the Tavern was read (view reply, or the window after Cheers!): happiness and growth are in the stored town, redraw the tables
+        ctx.bus.on('ikariam:tavern.updated', () => guard('collect tavern', () => { tnt.dataCollector.update(); tnt.dataCollector.show(); }));
         ctx.bus.on('ikariam:island.refreshed', () => guard('collect island', () => tnt.dataCollector.collectIsland()));
         // Data was refreshed (the old updateGlobalData / updateBackgroundData overrides)
         ctx.bus.on('ikariam:city.refreshed', (e) => {

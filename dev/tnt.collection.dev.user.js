@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.94
+// @version      3.4.0-dev.95
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1986,7 +1986,16 @@
         break;
       }
     }
-    return growth === null ? null : { growth };
+    let satisfaction = null, mood = null;
+    if (typeof html === "string") {
+      const text2 = html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
+      const s = /([+-]?\d[\d,]*)\s*Satisfied\s+citizens/i.exec(text2);
+      if (s) satisfaction = numc(s[1]);
+      const f = /smilies\/(outraged|sad|neutral|happy|ecstatic)\.png/i.exec(html) || /class="[^"]*\b(outraged|sad|neutral|happy|ecstatic)\b[^"]*"/i.exec(html);
+      if (f) mood = f[1].toLowerCase();
+    }
+    if (growth === null && satisfaction === null) return null;
+    return { ...growth === null ? {} : { growth }, ...satisfaction === null ? {} : { satisfaction }, ...mood ? { mood } : {} };
   }
   function parseTownHall(t, html) {
     if (!t || typeof t !== "object") return null;
@@ -2137,6 +2146,12 @@
       const mine = parseMineView(kind, html, template2);
       if (!mine || !background || !isIslandBackground(background)) return false;
       applyData({ headerRaw: null, backgroundRaw: background, view: null, viewRefreshed: false, mine, source: "bootstrap" });
+      return true;
+    }
+    function observeTavernScreen(html) {
+      const tavern = parseTavern(html, null);
+      if (!tavern) return false;
+      applyData({ headerRaw: null, backgroundRaw: null, view: null, viewRefreshed: false, tavern, source: "screen" });
       return true;
     }
     function bootstrap(model, { view = null, background = null } = {}) {
@@ -2319,6 +2334,7 @@
       bootstrap,
       observeMineScreen,
       observeFleet,
+      observeTavernScreen,
       isReady: () => ready,
       cityData: (id) => byCity[id] ? deepFreeze(clone(byCity[id])) : null,
       ownCityIds: () => Object.keys(byCity).map(Number),
@@ -3249,6 +3265,21 @@
         if (!ok && ++mineTries < 40 && /[?&]dialog=(resource|tradegood)\b/.test(search())) setTimeout(tryMine, 500);
       };
       if (/[?&]dialog=(resource|tradegood)\b/.test(search())) setTimeout(tryMine, 500);
+      try {
+        document.addEventListener("click", (ev) => {
+          const el = ev.target && ev.target.closest && ev.target.closest("input[type=submit], input[type=button], button, a.button, .button");
+          if (!el || !/cheers/i.test(String(el.value || el.textContent || ""))) return;
+          [1500, 5e3].forEach((ms) => setTimeout(() => {
+            try {
+              const view = document.getElementById("mainview") || document.body, html = view.innerHTML;
+              const ok = /Serve wine/i.test(html) && tnt.ikariam.observer.observeTavernScreen(html);
+              tnt.debug?.report?.("tavern: read after Cheers", { after: ms, read: !!ok, found: view.id || "body", at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8) });
+            } catch (e) {
+            }
+          }, ms));
+        }, true);
+      } catch (e) {
+      }
       let bootstrap = tryBootstrap();
       tnt.core.bus.emit("core:ikariam.installed", { responder: a, controllerResponder: b, bootstrap, hasAjax: typeof ajax !== "undefined" }, "ikariam");
       let tries = 0;
@@ -4987,6 +5018,10 @@
       }));
       ctx.bus.on("ikariam:view.changed", onView);
       ctx.bus.on("ikariam:view.refreshed", onView);
+      ctx.bus.on("ikariam:tavern.updated", () => guard("collect tavern", () => {
+        tnt.dataCollector.update();
+        tnt.dataCollector.show();
+      }));
       ctx.bus.on("ikariam:island.refreshed", () => guard("collect island", () => tnt.dataCollector.collectIsland()));
       ctx.bus.on("ikariam:city.refreshed", (e) => {
         if (e.payload.initial) return;
@@ -9049,6 +9084,33 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     tnt.utils.persistCurrentLayout();
   };
 
+  // src/shared/mood.js
+  var MOOD_FACES = ["outraged", "sad", "neutral", "happy", "ecstatic"];
+  var moodFace = (mood) => {
+    const m = String(mood || "").toLowerCase().match(/outraged|sad|neutral|happy|ecstatic|euphoric/);
+    return m ? m[0] === "euphoric" ? "ecstatic" : m[0] : null;
+  };
+  function withTavernMood(townHall, tavern) {
+    if (!tavern || !Number.isFinite(tavern.satisfaction)) return townHall;
+    if (townHall && Number.isFinite(townHall.seenAt) && Number.isFinite(tavern.seenAt) && townHall.seenAt >= tavern.seenAt) return townHall;
+    const mood = tavern.mood || (townHall && townHall.satisfaction === tavern.satisfaction ? townHall.mood : null);
+    return { ...townHall || {}, satisfaction: tavern.satisfaction, mood };
+  }
+  var faceImg = (face, title) => `<img class="tnt_resource_icon" src="/cdn/all/both/smilies/${face}.png" alt="${face}"${title ? ` title="${title}"` : ""}>`;
+  function empireMood(moods) {
+    const counts = {};
+    let sum = 0, n2 = 0;
+    for (const m of moods) {
+      const f = moodFace(m);
+      if (f) {
+        sum += MOOD_FACES.indexOf(f);
+        n2++;
+        counts[f] = (counts[f] || 0) + 1;
+      }
+    }
+    return { face: n2 ? MOOD_FACES[Math.round(sum / n2)] : null, n: n2, counts };
+  }
+
   // src/modules/resourceOverview/dataCollector.js
   tnt.dataCollector = {
     // Island mine levels, stored once per island under its coordinates "x:y" and shared by all cities there. The island
@@ -9158,6 +9220,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         townHall: townHall ? (({ observedAt, stale, ...th }) => ({ ...th, seenAt: observedAt }))(townHall) : prev.townHall ?? void 0,
         academy: academy ? (({ observedAt, stale, ...a }) => ({ ...a, seenAt: observedAt }))(academy) : prev.academy ?? void 0,
         tavern: tavern ? (({ observedAt, stale, ...tv }) => ({ ...tv, seenAt: observedAt }))(tavern) : prev.tavern ?? void 0,
+        // (satisfaction and mood from it are merged into townHall below)
         hasConstruction: false,
         // City level = Town Hall level. The old read of the page's level label was empty in a real game.
         cityLvl: pick(fresh(tnt.ikariam.get.city.buildings(currentCityId))?.byType?.townHall?.[0]?.level, () => prev.cityLvl ? prev.cityLvl : tnt.get.city.level()),
@@ -9172,6 +9235,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         lastUpdate: Date.now(),
         isOwn: true
       };
+      if (cityData.townHall || cityData.tavern) cityData.townHall = withTavernMood(cityData.townHall, cityData.tavern);
       const fromReply = tnt.utils.buildingsFromGetters(currentCityId);
       if (fromReply) {
         cityData.buildings = fromReply.buildings;
@@ -9877,27 +9941,6 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       out += tr + cellsOf[ri].map((c) => cfgCell(c, "")).join("") + "</tr>";
     });
     return out + html.slice(pos);
-  }
-
-  // src/shared/mood.js
-  var MOOD_FACES = ["outraged", "sad", "neutral", "happy", "ecstatic"];
-  var moodFace = (mood) => {
-    const m = String(mood || "").toLowerCase().match(/outraged|sad|neutral|happy|ecstatic|euphoric/);
-    return m ? m[0] === "euphoric" ? "ecstatic" : m[0] : null;
-  };
-  var faceImg = (face, title) => `<img class="tnt_resource_icon" src="/cdn/all/both/smilies/${face}.png" alt="${face}"${title ? ` title="${title}"` : ""}>`;
-  function empireMood(moods) {
-    const counts = {};
-    let sum = 0, n2 = 0;
-    for (const m of moods) {
-      const f = moodFace(m);
-      if (f) {
-        sum += MOOD_FACES.indexOf(f);
-        n2++;
-        counts[f] = (counts[f] || 0) + 1;
-      }
-    }
-    return { face: n2 ? MOOD_FACES[Math.round(sum / n2)] : null, n: n2, counts };
   }
 
   // src/modules/resourceOverview/tableBuilder.js

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: happiness and growth update after the wine is set (3.4.0-dev.95)
+- After you press Cheers! in the Tavern, TNT reads the open Tavern window 1.5 s and 5 s later (growth per hour, "Satisfied citizens", the smiley) and redraws the tables. The Tavern view of a reply is read the same way. Happiness (number, face) in the City Info table and its tooltips takes the newer of the Town Hall figure and the Tavern figure. Markup not recorded: the numbers are found in the window's text and the smiley by its picture or class name. Dev report topic "tavern: read after Cheers" shows what was read.
+
 ### Changed: storage box has a toggle button in the report bar (3.4.0-dev.94)
 - Dev builds only: a "Storage" button in front of "Copy report for Claude" shows or hides the storage sizes box (and closes the full tree page when hiding). The box is hidden by default; the choice is remembered.
 

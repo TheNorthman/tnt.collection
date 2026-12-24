@@ -5,6 +5,14 @@ export const moodFace = (mood) => {
     const m = String(mood || '').toLowerCase().match(/outraged|sad|neutral|happy|ecstatic|euphoric/);
     return m ? (m[0] === 'euphoric' ? 'ecstatic' : m[0]) : null;
 };
+// The Town Hall view gives satisfaction and mood word; the Tavern view shows the same figures and is read again after the wine is set. The newer
+// of the two wins. townHall / tavern: the stored objects with seenAt; returns the Town Hall object with the newer satisfaction and mood.
+export function withTavernMood(townHall, tavern) {
+    if (!tavern || !Number.isFinite(tavern.satisfaction)) return townHall;
+    if (townHall && Number.isFinite(townHall.seenAt) && Number.isFinite(tavern.seenAt) && townHall.seenAt >= tavern.seenAt) return townHall;
+    const mood = tavern.mood || (townHall && townHall.satisfaction === tavern.satisfaction ? townHall.mood : null);
+    return { ...(townHall || {}), satisfaction: tavern.satisfaction, mood };
+}
 export const faceImg = (face, title) => `<img class="tnt_resource_icon" src="/cdn/all/both/smilies/${face}.png" alt="${face}"${title ? ` title="${title}"` : ''}>`;
 // The state of the whole empire: the average of the towns' mood faces (outraged 0 .. ecstatic 4), rounded. moods: Town Hall mood words.
 // Returns { face, n, counts } (face null when no town's mood is known).
