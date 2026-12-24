@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Docs (no build)
+- features.md: new section for dev.129 to dev.152; game-mechanics.md: Combat report converter (seen).
+
 ### Changed: Transport frame above every Next level frame (3.4.0-dev.152)
 - When goods are on their way to a town, the Transport frame now shows on top of the Next level frame in all building cell tooltips (it was only on Town Hall and Palace), in the mine tooltips, and in the building header tooltip (the town shown there).
 
