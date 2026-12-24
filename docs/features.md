@@ -280,3 +280,4 @@ Besides Save to TNT (above), the Diplomatic Advisor has an own list of the saved
 - Growth and the happiness face follow the Tavern: after Cheers! the Tavern window is read again and the City Info table face and the growth in the tooltips update (the happiness number stays the Town Hall's).
 - Clicking a happiness cell switches to that town and opens its Tavern (like the Specialty cell).
 - Mood faces also come from the Museum's Distribute cultural goods list (all towns at once); the newest of Town Hall, Tavern and Museum wins.
+- Player names in the Intelligence Center are coloured by state (dev.131): friend green, enemy red, neutral grey-blue, you green, unknown brown.

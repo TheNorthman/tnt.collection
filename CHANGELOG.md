@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: player names coloured by type (3.4.0-dev.131)
+- In the Intelligence Center the player name on the dashboard frames, the metric frames and the player page takes the colour of his state: friend green, enemy red, neutral grey-blue, you green, unknown stays brown (the same colours as the state tag).
+
 ### Fixed: player card said "31h ago" when it was only the last change (3.4.0-dev.130)
 - The small line under a player's figure in the Intelligence Center showed the time of the last CHANGE of the figure, which looked like the data was 31 hours old. It now reads "read 12m ago · changed 31h ago -1": when the highscore list was read last, then when the figure last changed.
 
