@@ -759,6 +759,7 @@ Object.assign(tnt.tooltip, {
 
     // Extras of the resource cell tooltip (called from resourceTip): { lowerBars, chipLines }.
     resourceExtras(city, key, f, cityId) {
+        let safeBar = null;
         const lowerBars = [], chipLines = [], frames = [];   // frames: the Production and Transport boxes, drawn at the top of the tooltip
         // every town that produces this resource, also when this town does (option Show Production)
         const prod = ownCities().map(({ c }) => ({ c, f: resourceFacts(c, key) })).filter(x => x.f.produced).sort((a, b) => (b.f.stock || 0) - (a.f.stock || 0));
@@ -786,7 +787,7 @@ Object.assign(tnt.tooltip, {
             // the scale is the safe amount (100%) while the stock is below it: green = protected, empty = room left.
             // Above it the scale grows to the stock: green up to the safe amount, red = lootable.
             const sb = segBar({ segs: [{ n: s, color: GREEN, title: `safe ${fmt(s)}` }, { n: loot, color: RED, title: `lootable ${fmt(loot)}` }, { n: Math.max(0, safe - s), color: 'rgba(0,0,0,0)', title: `room left ${fmt(safe - s)}` }], label: `Safe ${fmt(s)} / ${fmt(safe)}`, right: loot > 0 ? `Lootable ${fmt(loot)}` : `Room left ${fmt(safe - s)}` });
-            lowerBars.push(iconBar(icon('safe', 'theft security'), sb));
+            safeBar = iconBar(icon('safe', 'theft security'), sb);   // drawn in the Warehouse frame with the Full bar
         }
         if (key === 'wine') {
             const w = wineOutlook(city);
@@ -796,7 +797,7 @@ Object.assign(tnt.tooltip, {
                 if (short > 0) chipLines.push([chip({ label: 'short for 24h', value: fmt(short), kind: 'bad' })]);
             }
         }
-        return { lowerBars, chipLines, frames };
+        return { lowerBars, chipLines, frames, safeBar };
     },
 
     // Header icons of the Mines group: every mine of the player, one row per island (towns on one island share the mines), so the

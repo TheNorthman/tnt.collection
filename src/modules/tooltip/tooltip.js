@@ -194,7 +194,7 @@ tnt.tooltip = {
             // from the top: header, Transport, Production, bars, chips, the town's own production figures, age strip. The tooltip opens above the
             // cursor, so what matters most (bars, figures) sits at the bottom, next to the number being hovered.
             topLines: [...ex.frames, top],
-            extraBars: storeBar ? [storeBar] : [],
+            extraBars: storeBar || ex.safeBar ? [frame('Warehouse', (storeBar || '') + (ex.safeBar || ''))] : [],
             lowerBars: ex.lowerBars.filter(Boolean),
             chipLines: [...lines, ...ex.chipLines],
             footer: prodFoot,

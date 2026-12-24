@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Full and Safe bars in their own Warehouse frame (3.4.0-dev.113)
+- In the resource tooltip the Full bar and the Safe / Lootable bar are now together in a "Warehouse" frame; the wine runway bar stays below it.
+
 ### Fixed: a transport you just sent shows in the tooltips at once (3.4.0-dev.112)
 - TNT read the Trade Fleet 0.8 s after a send, but the tables (and their tooltips) were only redrawn at the game's next refresh. They are now redrawn as soon as the Trade Fleet has been read.
 

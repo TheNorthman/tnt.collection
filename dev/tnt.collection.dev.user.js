@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.112
+// @version      3.4.0-dev.113
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12408,7 +12408,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         // from the top: header, Transport, Production, bars, chips, the town's own production figures, age strip. The tooltip opens above the
         // cursor, so what matters most (bars, figures) sits at the bottom, next to the number being hovered.
         topLines: [...ex.frames, top],
-        extraBars: storeBar ? [storeBar] : [],
+        extraBars: storeBar || ex.safeBar ? [frame("Warehouse", (storeBar || "") + (ex.safeBar || ""))] : [],
         lowerBars: ex.lowerBars.filter(Boolean),
         chipLines: [...lines2, ...ex.chipLines],
         footer: prodFoot,
@@ -13731,6 +13731,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     },
     // Extras of the resource cell tooltip (called from resourceTip): { lowerBars, chipLines }.
     resourceExtras(city, key2, f, cityId) {
+      let safeBar = null;
       const lowerBars = [], chipLines = [], frames = [];
       const prod = ownCities2().map(({ c }) => ({ c, f: resourceFacts(c, key2) })).filter((x) => x.f.produced).sort((a, b) => (b.f.stock || 0) - (a.f.stock || 0));
       if (prod.length && optOn("tooltipShowProduction")) {
@@ -13753,7 +13754,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (safe !== null && f.stock !== null) {
         const s = Math.min(f.stock, safe), loot = Math.max(0, f.stock - safe);
         const sb = segBar({ segs: [{ n: s, color: GREEN, title: `safe ${fmt(s)}` }, { n: loot, color: RED2, title: `lootable ${fmt(loot)}` }, { n: Math.max(0, safe - s), color: "rgba(0,0,0,0)", title: `room left ${fmt(safe - s)}` }], label: `Safe ${fmt(s)} / ${fmt(safe)}`, right: loot > 0 ? `Lootable ${fmt(loot)}` : `Room left ${fmt(safe - s)}` });
-        lowerBars.push(iconBar(icon("safe", "theft security"), sb));
+        safeBar = iconBar(icon("safe", "theft security"), sb);
       }
       if (key2 === "wine") {
         const w = wineOutlook(city);
@@ -13763,7 +13764,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           if (short > 0) chipLines.push([chip({ label: "short for 24h", value: fmt(short), kind: "bad" })]);
         }
       }
-      return { lowerBars, chipLines, frames };
+      return { lowerBars, chipLines, frames, safeBar };
     },
     // Header icons of the Mines group: every mine of the player, one row per island (towns on one island share the mines), so the
     // mines compare at a glance. Columns: level (arrow while an upgrade runs), own workers, pool for the next level, bonus, own production.
