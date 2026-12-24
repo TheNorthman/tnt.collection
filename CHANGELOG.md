@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: dev report topics for the premium overviews (3.4.0-dev.139)
+- The Constructor's overview (premium, tabs Resources / Citizens / Building) lists every town at once. Its markup is not recorded, so the dev report now carries the first 6000 characters of every premium view reply ("premium view: <name>"). Nothing reads these views yet; they could refresh the satisfaction, citizens, workers, scientists and priests of all towns in one go.
+
 ### Fixed: happiness did not follow a wine change (3.4.0-dev.138)
 - The Tavern smiley is a template value of the reply (`citySatisfaction.class`, e.g. "happy"), not a picture in the markup, so it was never read; it is now, and the newest mood word wins as before. The "+N Satisfied citizens" of the open Tavern window (the wine bonus) is read too (`city.wineBonusNow`), and the satisfaction figure of the town moves by the difference to the wine bonus the Town Hall saw (marked estimated until the next Town Hall visit gives the exact figure). Your case: wine bonus 2,898 -> 2,238, so 739 -> about 79 (happy, not euphoric).
 

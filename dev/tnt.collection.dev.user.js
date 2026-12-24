@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.138
+// @version      3.4.0-dev.139
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3219,6 +3219,7 @@
               tnt.debug.report("tavern: last view reply", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), templateFigures: keep, htmlLength: html.length, markupAroundSmiley: at >= 0 ? html.slice(Math.max(0, at - 400), at + 900) : "no smiley/satisfaction word found in the view html", feedback: JSON.stringify(arr.filter((t) => Array.isArray(t) && t[0] === "provideFeedback").map((t) => t[1])).slice(0, 200) });
             }
           }
+          if (tnt.debug?.report && Array.isArray(arr)) arr.filter((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && /premium/i.test(String(t[1][0]))).forEach((m) => tnt.debug.report(`premium view: ${m[1][0]}`, { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), htmlLength: String(m[1][1]).length, html: String(m[1][1]).replace(/\s+/g, " ").slice(0, 6e3) }));
           const mm = parseMuseumMoods(arr, Object.values(tnt.data?.storage?.city || {}).map((c) => c && c.name));
           if (mm) tnt.core.bus.emit("ikariam:moods.seen", mm, "ikariam");
           const sp = parseSpyReply(arr);
