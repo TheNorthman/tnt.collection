@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: priests are updated from the Temple view (3.4.0-dev.120)
+- When the Temple view is open TNT reads the priests number (the field next to Confirm) and stores it as the town's priests, so the Town frame and the Population tooltip follow it. The field is found by a guess (an id or name with "priest", else the number field in the Assign priests box); markup not recorded. The dev report has a "temple: priests read" entry with the field it used.
+
 ### Changed: numbers at their maximum are bold green in the Town frame (3.4.0-dev.119)
 - Action points (all used up to the maximum) and Population (at the housing space) show in bold green when they are at their maximum. Those are the only figures of the frame that have a known maximum; tell me if another one should count.
 

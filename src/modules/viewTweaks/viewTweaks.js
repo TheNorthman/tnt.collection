@@ -121,7 +121,19 @@ export function applyViewTweaks(view) {
             if (own) view = 'branchOffice';
             const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
             const city = id && tnt.data.storage.city?.[id];
-            if (!f || !city) return;
+            if (!city || (!f && view !== 'temple')) return;
+            // Temple: the number of priests is the value of the number field next to "Confirm" (markup not recorded: found by an id/name with "priest", else the text field in the Assign priests box)
+            if (view === 'temple') {
+                const root = document.getElementById('mainview') || document;
+                const inp = root.querySelector('input[id*="riest" i], input[name*="riest" i]') || [...root.querySelectorAll('input[type="text"], input:not([type])')].find(i => /^\d+$/.test(String(i.value).trim()) && i.closest('div') && /Confirm/i.test(i.closest('div').parentElement?.innerText || ''));
+                const pr = inp ? Number(String(inp.value).replace(/,/g, '')) : NaN;
+                if (Number.isFinite(pr) && pr >= 0) {
+                    const th = (city.townHall ||= {});
+                    if (th.priests !== pr) { th.priests = pr; tnt.core.storage.save(); tnt.dataCollector.show(); }
+                    tnt.debug?.report?.('temple: priests read', { priests: pr, input: inp.outerHTML.slice(0, 200) });
+                }
+            }
+            if (!f) return;
             const vf = (city.viewFacts ||= {});
             if (JSON.stringify({ ...vf[view], seenAt: 0 }) === JSON.stringify({ ...vf[view], ...f, seenAt: 0 })) return;
             vf[view] = { ...vf[view], ...f, seenAt: Date.now() };
