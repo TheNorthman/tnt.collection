@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.95
+// @version      3.4.0-dev.96
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1994,8 +1994,8 @@
       const f = /smilies\/(outraged|sad|neutral|happy|ecstatic)\.png/i.exec(html) || /class="[^"]*\b(outraged|sad|neutral|happy|ecstatic)\b[^"]*"/i.exec(html);
       if (f) mood = f[1].toLowerCase();
     }
-    if (growth === null && satisfaction === null) return null;
-    return { ...growth === null ? {} : { growth }, ...satisfaction === null ? {} : { satisfaction }, ...mood ? { mood } : {} };
+    if (growth === null && satisfaction === null && !mood) return null;
+    return { ...growth === null ? {} : { growth }, ...satisfaction === null ? {} : { satisfiedCitizens: satisfaction }, ...mood ? { mood } : {} };
   }
   function parseTownHall(t, html) {
     if (!t || typeof t !== "object") return null;
@@ -3271,9 +3271,12 @@
           if (!el || !/cheers/i.test(String(el.value || el.textContent || ""))) return;
           [1500, 5e3].forEach((ms) => setTimeout(() => {
             try {
-              const view = document.getElementById("mainview") || document.body, html = view.innerHTML;
-              const ok = /Serve wine/i.test(html) && tnt.ikariam.observer.observeTavernScreen(html);
-              tnt.debug?.report?.("tavern: read after Cheers", { after: ms, read: !!ok, found: view.id || "body", at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8) });
+              let box2 = el;
+              for (let i = 0; i < 10 && box2 && !/Satisfied\s+citizens/i.test(box2.textContent || ""); i++) box2 = box2.parentElement;
+              if (!box2 || !/Satisfied\s+citizens/i.test(box2.textContent || "")) box2 = document.getElementById("mainview") || document.body;
+              const html = box2.outerHTML;
+              const ok = /Serve wine/i.test(box2.textContent || "") && tnt.ikariam.observer.observeTavernScreen(html);
+              tnt.debug?.report?.("tavern: read after Cheers", { after: ms, read: !!ok, box: `${box2.tagName}#${box2.id}.${box2.className}`.slice(0, 80), at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), markup: html.replace(/\s+/g, " ").replace(/<p>[^<]{80,}<\/p>/g, "<p>...</p>").slice(0, 2500) });
             } catch (e) {
             }
           }, ms));
@@ -9091,10 +9094,10 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     return m ? m[0] === "euphoric" ? "ecstatic" : m[0] : null;
   };
   function withTavernMood(townHall, tavern) {
-    if (!tavern || !Number.isFinite(tavern.satisfaction)) return townHall;
-    if (townHall && Number.isFinite(townHall.seenAt) && Number.isFinite(tavern.seenAt) && townHall.seenAt >= tavern.seenAt) return townHall;
-    const mood = tavern.mood || (townHall && townHall.satisfaction === tavern.satisfaction ? townHall.mood : null);
-    return { ...townHall || {}, satisfaction: tavern.satisfaction, mood };
+    if (!tavern || !moodFace(tavern.mood)) return townHall;
+    const hasMood = !!moodFace(townHall && townHall.mood);
+    if (hasMood && townHall && Number.isFinite(townHall.seenAt) && Number.isFinite(tavern.seenAt) && townHall.seenAt >= tavern.seenAt) return townHall;
+    return { ...townHall || {}, mood: tavern.mood };
   }
   var faceImg = (face, title) => `<img class="tnt_resource_icon" src="/cdn/all/both/smilies/${face}.png" alt="${face}"${title ? ` title="${title}"` : ""}>`;
   function empireMood(moods) {

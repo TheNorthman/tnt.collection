@@ -272,4 +272,4 @@ Besides Save to TNT (above), the Diplomatic Advisor has an own list of the saved
 - Battles: removed after 365 days (setting `icBattleKeepDays`, 0 = never) unless marked "Keep this battle" in the battle view.
 
 - Mines columns: the level is bold green when this town's wood covers the rest of the donation pool for the next level (mine screen seen once).
-- Happiness and growth follow the Tavern: after Cheers! the Tavern window is read again and the City Info table (happiness number and face) and tooltips update.
+- Growth and the happiness face follow the Tavern: after Cheers! the Tavern window is read again and the City Info table face and the growth in the tooltips update (the happiness number stays the Town Hall's).

@@ -74,18 +74,18 @@ export function parseTavern(html, t) {
     if (growth === null && t && typeof t === 'object') {
         for (const k of Object.keys(t)) if (/rowth/.test(k) && numc(t[k]) !== null) { growth = numc(t[k]); break; }
     }
-    // Satisfaction: "+3,101 Satisfied citizens" next to the smiley, and the smiley's own name (picture or class). Markup not recorded: both are
-    // read from the text and attributes of the view; the satisfaction is assumed to be the Town Hall's figure.
+    // "+3,101 Satisfied citizens" (a citizen count, not the Town Hall's satisfaction) next to the smiley, and the smiley's own name (picture or
+    // class). Markup not recorded: both are read from the text and attributes of the view.
     let satisfaction = null, mood = null;
     if (typeof html === 'string') {
         const text = html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
         const s = /([+-]?\d[\d,]*)\s*Satisfied\s+citizens/i.exec(text);
-        if (s) satisfaction = numc(s[1]);
+        if (s) satisfaction = numc(s[1]);   // kept as satisfiedCitizens
         const f = /smilies\/(outraged|sad|neutral|happy|ecstatic)\.png/i.exec(html) || /class="[^"]*\b(outraged|sad|neutral|happy|ecstatic)\b[^"]*"/i.exec(html);
         if (f) mood = f[1].toLowerCase();
     }
-    if (growth === null && satisfaction === null) return null;
-    return { ...(growth === null ? {} : { growth }), ...(satisfaction === null ? {} : { satisfaction }), ...(mood ? { mood } : {}) };
+    if (growth === null && satisfaction === null && !mood) return null;
+    return { ...(growth === null ? {} : { growth }), ...(satisfaction === null ? {} : { satisfiedCitizens: satisfaction }), ...(mood ? { mood } : {}) };
 }
 export function parseTownHall(t, html) {
     if (!t || typeof t !== 'object') return null;

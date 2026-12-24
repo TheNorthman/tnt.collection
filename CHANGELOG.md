@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: Tavern read no longer overwrites the satisfaction figure (3.4.0-dev.96)
+- dev.95 took the Tavern's "Satisfied citizens" (a count, +2,800) as the town's satisfaction, so the table showed 2,800 instead of the Town Hall figure. The Tavern now supplies only growth and the smiley: the happiness number stays the Town Hall's, the face follows the Tavern when it was seen later or the Town Hall gave no mood word (a just upgraded Town Hall showed no face). The smiley is read only from the box that holds the Cheers! button, and the dev report shows that box's markup under "tavern: read after Cheers".
+
 ### Added: happiness and growth update after the wine is set (3.4.0-dev.95)
 - After you press Cheers! in the Tavern, TNT reads the open Tavern window 1.5 s and 5 s later (growth per hour, "Satisfied citizens", the smiley) and redraws the tables. The Tavern view of a reply is read the same way. Happiness (number, face) in the City Info table and its tooltips takes the newer of the Town Hall figure and the Tavern figure. Markup not recorded: the numbers are found in the window's text and the smiley by its picture or class name. Dev report topic "tavern: read after Cheers" shows what was read.
 

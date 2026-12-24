@@ -5,13 +5,14 @@ export const moodFace = (mood) => {
     const m = String(mood || '').toLowerCase().match(/outraged|sad|neutral|happy|ecstatic|euphoric/);
     return m ? (m[0] === 'euphoric' ? 'ecstatic' : m[0]) : null;
 };
-// The Town Hall view gives satisfaction and mood word; the Tavern view shows the same figures and is read again after the wine is set. The newer
-// of the two wins. townHall / tavern: the stored objects with seenAt; returns the Town Hall object with the newer satisfaction and mood.
+// The Tavern view shows the town's smiley and is read again after the wine is set; the Town Hall view gives the satisfaction figure and the mood
+// word. The smiley of the Tavern replaces the mood word when it was seen later (or the Town Hall gave none). The Tavern's "Satisfied citizens"
+// is a citizen count (seen 2026-12-24: +2,800 while the Town Hall says 20..38), not the Town Hall's satisfaction, so the figure is never taken from it.
 export function withTavernMood(townHall, tavern) {
-    if (!tavern || !Number.isFinite(tavern.satisfaction)) return townHall;
-    if (townHall && Number.isFinite(townHall.seenAt) && Number.isFinite(tavern.seenAt) && townHall.seenAt >= tavern.seenAt) return townHall;
-    const mood = tavern.mood || (townHall && townHall.satisfaction === tavern.satisfaction ? townHall.mood : null);
-    return { ...(townHall || {}), satisfaction: tavern.satisfaction, mood };
+    if (!tavern || !moodFace(tavern.mood)) return townHall;
+    const hasMood = !!moodFace(townHall && townHall.mood);
+    if (hasMood && townHall && Number.isFinite(townHall.seenAt) && Number.isFinite(tavern.seenAt) && townHall.seenAt >= tavern.seenAt) return townHall;
+    return { ...(townHall || {}), mood: tavern.mood };
 }
 export const faceImg = (face, title) => `<img class="tnt_resource_icon" src="/cdn/all/both/smilies/${face}.png" alt="${face}"${title ? ` title="${title}"` : ''}>`;
 // The state of the whole empire: the average of the towns' mood faces (outraged 0 .. ecstatic 4), rounded. moods: Town Hall mood words.

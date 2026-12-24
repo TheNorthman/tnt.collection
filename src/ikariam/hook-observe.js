@@ -214,9 +214,12 @@ tnt.ikariam.install = function () {
                 if (!el || !/cheers/i.test(String(el.value || el.textContent || ''))) return;
                 [1500, 5000].forEach((ms) => setTimeout(() => {
                     try {
-                        const view = document.getElementById('mainview') || document.body, html = view.innerHTML;
-                        const ok = /Serve wine/i.test(html) && tnt.ikariam.observer.observeTavernScreen(html);
-                        tnt.debug?.report?.('tavern: read after Cheers', { after: ms, read: !!ok, found: view.id || 'body', at: new Date().toTimeString().slice(0, 8) });
+                        // the smallest box around the Cheers! button that also holds the "Satisfied citizens" text: only the smiley of this window counts
+                        let box = el; for (let i = 0; i < 10 && box && !/Satisfied\s+citizens/i.test(box.textContent || ''); i++) box = box.parentElement;
+                        if (!box || !/Satisfied\s+citizens/i.test(box.textContent || '')) box = document.getElementById('mainview') || document.body;
+                        const html = box.outerHTML;
+                        const ok = /Serve wine/i.test(box.textContent || '') && tnt.ikariam.observer.observeTavernScreen(html);
+                        tnt.debug?.report?.('tavern: read after Cheers', { after: ms, read: !!ok, box: `${box.tagName}#${box.id}.${box.className}`.slice(0, 80), at: new Date().toTimeString().slice(0, 8), markup: html.replace(/\s+/g, ' ').replace(/<p>[^<]{80,}<\/p>/g, '<p>...</p>').slice(0, 2500) });
                     } catch (e) { /* never break the game */ }
                 }, ms));
             }, true);
