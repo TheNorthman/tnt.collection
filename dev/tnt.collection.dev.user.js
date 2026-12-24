@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.151
+// @version      3.4.0-dev.152
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12774,7 +12774,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         html: tip({
           title: `${names2[resKey] || (wood ? "Saw mill" : "Luxury mine")} \xB7 ${lvlKnown ? `Lv ${level}` : "level ?"}`,
           tag: `${isl.name || "?"} ${city.cityIslandCoords ? city.cityIslandCoords.trim() : ""}`,
-          topLines: barSpec || upFrame.length ? [[frame(`Next level${Number.isFinite(level) ? " " + (level + 1) : ""}`, upFrame.join("") + (barSpec ? bar(barSpec) : ""))]] : [],
+          topLines: barSpec || upFrame.length ? [...tnt.tooltip.incomingHtml(cityId) ? [[tnt.tooltip.incomingHtml(cityId)]] : [], [frame(`Next level${Number.isFinite(level) ? " " + (level + 1) : ""}`, upFrame.join("") + (barSpec ? bar(barSpec) : ""))]] : [],
           extraBars,
           lowerBars,
           chipLines: lines2,
@@ -13052,7 +13052,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
             tagKind: status ? status.kind : void 0,
             notes: [levelNote],
             // the specialty frame of the building (worship, facts, workshop, transports) goes LOWEST: the lower, the closer to the pointer and the more important
-            topLines: [...cellBlocks.filter((bl) => bl.up).map((bl) => [bl.html]), ...key2 === "townHall" || key2 === "palaceOrColony" ? [[tnt.tooltip.incomingHtml(cityId)]] : [], ...cellBlocks.filter((bl) => !bl.up).map((bl) => [bl.html]), ...thTop, ...["temple", "blackMarket", "branchOffice", "embassy"].includes(key2) ? [[tnt.tooltip.factsHtml(cityId, key2)]] : [], ...key2 === "shrineOfOlympus" ? [[tnt.tooltip.shrineHtml(cityId)]] : [], ...key2 === "workshop" ? [[tnt.tooltip.workshopHtml()]] : [], ...key2 === "tavern" ? [[tnt.tooltip.tavernHtml(cityId)]] : [], ...key2 === "museum" ? [[tnt.tooltip.museumHtml(cityId)]] : [], ...key2 === "warehouse" ? [[tnt.tooltip.warehouseHtml(cityId)]] : [], ...key2 === "academy" ? [[tnt.tooltip.academyHtml(cityId)]] : []],
+            topLines: [...cellBlocks.filter((bl) => bl.up).map((bl) => [bl.html]), ...(cellBlocks.length || key2 === "townHall" || key2 === "palaceOrColony") && tnt.tooltip.incomingHtml(cityId) ? [[tnt.tooltip.incomingHtml(cityId)]] : [], ...cellBlocks.filter((bl) => !bl.up).map((bl) => [bl.html]), ...thTop, ...["temple", "blackMarket", "branchOffice", "embassy"].includes(key2) ? [[tnt.tooltip.factsHtml(cityId, key2)]] : [], ...key2 === "shrineOfOlympus" ? [[tnt.tooltip.shrineHtml(cityId)]] : [], ...key2 === "workshop" ? [[tnt.tooltip.workshopHtml()]] : [], ...key2 === "tavern" ? [[tnt.tooltip.tavernHtml(cityId)]] : [], ...key2 === "museum" ? [[tnt.tooltip.museumHtml(cityId)]] : [], ...key2 === "warehouse" ? [[tnt.tooltip.warehouseHtml(cityId)]] : [], ...key2 === "academy" ? [[tnt.tooltip.academyHtml(cityId)]] : []],
             extraBars: thBars,
             footer: thFoot,
             minWidth: thTop.length || cellBlocks.length ? 300 : 230,
@@ -14118,7 +14118,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (grow) {
         const b = grow.list.slice().sort((x, y) => (Number(x.level) || 0) - (Number(y.level) || 0))[0];
         const f = tnt.tooltip.nextCostFrame(grow.id, b);
-        if (f) lines2.push([`<div style="margin:2px 0;">${cityLabel(grow.c)}</div>`, f.html]);
+        if (f) lines2.push([`<div style="margin:2px 0;">${cityLabel(grow.c)}</div>`, tnt.tooltip.incomingHtml(grow.id), f.html].filter(Boolean));
       }
       const notes = [info, max > 0 ? `Max level ${max} counts the number shown in one cell.` : "No max level set (double-click a level in the table to set one).", unseen.length ? `Not seen yet: ${unseen.map((t) => cityLabel(t.c)).join(", ")}.` : ""];
       return tip({

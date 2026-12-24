@@ -904,7 +904,7 @@ Object.assign(tnt.tooltip, {
         if (grow) {
             const b = grow.list.slice().sort((x, y) => (Number(x.level) || 0) - (Number(y.level) || 0))[0];
             const f = tnt.tooltip.nextCostFrame(grow.id, b);
-            if (f) lines.push([`<div style="margin:2px 0;">${cityLabel(grow.c)}</div>`, f.html]);
+            if (f) lines.push([`<div style="margin:2px 0;">${cityLabel(grow.c)}</div>`, tnt.tooltip.incomingHtml(grow.id), f.html].filter(Boolean));
         }
         const notes = [info, max > 0 ? `Max level ${max} counts the number shown in one cell.` : 'No max level set (double-click a level in the table to set one).', unseen.length ? `Not seen yet: ${unseen.map(t => cityLabel(t.c)).join(', ')}.` : ''];
         return tip({

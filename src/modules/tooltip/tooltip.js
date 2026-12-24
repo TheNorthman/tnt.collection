@@ -336,7 +336,7 @@ tnt.tooltip = {
             html: tip({
                 title: `${names[resKey] || (wood ? 'Saw mill' : 'Luxury mine')} · ${lvlKnown ? `Lv ${level}` : 'level ?'}`,
                 tag: `${isl.name || '?'} ${city.cityIslandCoords ? city.cityIslandCoords.trim() : ''}`,
-                topLines: barSpec || upFrame.length ? [[frame(`Next level${Number.isFinite(level) ? ' ' + (level + 1) : ''}`, upFrame.join('') + (barSpec ? bar(barSpec) : ''))]] : [],
+                topLines: barSpec || upFrame.length ? [...(tnt.tooltip.incomingHtml(cityId) ? [[tnt.tooltip.incomingHtml(cityId)]] : []), [frame(`Next level${Number.isFinite(level) ? ' ' + (level + 1) : ''}`, upFrame.join('') + (barSpec ? bar(barSpec) : ''))]] : [],
                 extraBars, lowerBars, chipLines: lines, footer, age, minWidth: 300
             })
         };
@@ -646,7 +646,7 @@ tnt.tooltip = {
                     title: `${replacements.buildingName}${levelText}`, tag: status ? status.text : '', tagKind: status ? status.kind : undefined,
                     notes: [levelNote],
                     // the specialty frame of the building (worship, facts, workshop, transports) goes LOWEST: the lower, the closer to the pointer and the more important
-                    topLines: [...cellBlocks.filter(bl => bl.up).map(bl => [bl.html]), ...(key === 'townHall' || key === 'palaceOrColony' ? [[tnt.tooltip.incomingHtml(cityId)]] : []), ...cellBlocks.filter(bl => !bl.up).map(bl => [bl.html]), ...thTop, ...(['temple', 'blackMarket', 'branchOffice', 'embassy'].includes(key) ? [[tnt.tooltip.factsHtml(cityId, key)]] : []), ...(key === 'shrineOfOlympus' ? [[tnt.tooltip.shrineHtml(cityId)]] : []), ...(key === 'workshop' ? [[tnt.tooltip.workshopHtml()]] : []), ...(key === 'tavern' ? [[tnt.tooltip.tavernHtml(cityId)]] : []), ...(key === 'museum' ? [[tnt.tooltip.museumHtml(cityId)]] : []), ...(key === 'warehouse' ? [[tnt.tooltip.warehouseHtml(cityId)]] : []), ...(key === 'academy' ? [[tnt.tooltip.academyHtml(cityId)]] : [])], extraBars: thBars, footer: thFoot, minWidth: thTop.length || cellBlocks.length ? 300 : 230,
+                    topLines: [...cellBlocks.filter(bl => bl.up).map(bl => [bl.html]), ...((cellBlocks.length || key === 'townHall' || key === 'palaceOrColony') && tnt.tooltip.incomingHtml(cityId) ? [[tnt.tooltip.incomingHtml(cityId)]] : []), ...cellBlocks.filter(bl => !bl.up).map(bl => [bl.html]), ...thTop, ...(['temple', 'blackMarket', 'branchOffice', 'embassy'].includes(key) ? [[tnt.tooltip.factsHtml(cityId, key)]] : []), ...(key === 'shrineOfOlympus' ? [[tnt.tooltip.shrineHtml(cityId)]] : []), ...(key === 'workshop' ? [[tnt.tooltip.workshopHtml()]] : []), ...(key === 'tavern' ? [[tnt.tooltip.tavernHtml(cityId)]] : []), ...(key === 'museum' ? [[tnt.tooltip.museumHtml(cityId)]] : []), ...(key === 'warehouse' ? [[tnt.tooltip.warehouseHtml(cityId)]] : []), ...(key === 'academy' ? [[tnt.tooltip.academyHtml(cityId)]] : [])], extraBars: thBars, footer: thFoot, minWidth: thTop.length || cellBlocks.length ? 300 : 230,
                     chipLines: []
                 });
                 tnt.tooltip.bindToElement($el, html, true);
