@@ -126,8 +126,9 @@ tnt.tableBuilder = {
             shipsIn[id].etaTransporter = eta(f => f.ships?.transport || f.ships?.premium);
             shipsIn[id].etaFreighter = eta(f => f.ships?.freighter);
         });
-        const anyShips = sortedCityIds.some(id => shipsIn[id].transporter > 0 || shipsIn[id].freighter > 0);
-        if (!anyShips && !this.configMode.resources) settings.showTransport = false;
+        // a column only shows while some town has ships of its kind coming (config mode shows both)
+        const tKinds = ['transporter', 'freighter'].filter(k => this.configMode.resources || sortedCityIds.some(id => shipsIn[id][k] > 0));
+        if (!tKinds.length) settings.showTransport = false;
 
         // Calculate colspan for City and Resources columns, based on enabled settings
         let cityColspan = 0; // Town Hall, Palace / Governor and the optional city info columns (the City name column is not counted)
@@ -151,7 +152,7 @@ tnt.tableBuilder = {
         if (settings.showMilitaryUnits) militarySpan++;
         if (settings.showNavy) militarySpan++;
 
-        const transportSpan = settings.showTransport ? 2 : 0;   // merchant ships, freighters
+        const transportSpan = settings.showTransport ? tKinds.length : 0;   // merchant ships, freighters
         const minesSpan = settings.showMines ? 2 : 0;   // wood mine level, luxury mine level (island data, shared by cities on one island)
 
         // Build the HTML table structure
@@ -266,8 +267,8 @@ tnt.tableBuilder = {
         hp.transport = seg(() => {
         if (settings.showTransport) {
             const th = 'padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;width:70px;min-width:70px;';
-            html += `<th class="tnt_center" style="${th}"><span data-resource="transporter" title="Merchant ships on their way" style="display:inline-block;">${icon('ship', 'merchant ship')}</span></th>`;
-            html += `<th class="tnt_center" style="${th}"><span data-resource="freighter" title="Freighters on their way" style="display:inline-block;">${icon('freighter', 'freighter')}</span></th>`;
+            if (tKinds.includes('transporter')) html += `<th class="tnt_center" style="${th}"><span data-resource="transporter" title="Merchant ships on their way" style="display:inline-block;">${icon('ship', 'merchant ship')}</span></th>`;
+            if (tKinds.includes('freighter')) html += `<th class="tnt_center" style="${th}"><span data-resource="freighter" title="Freighters on their way" style="display:inline-block;">${icon('freighter', 'freighter')}</span></th>`;
         }
         });
         html += join(hp);
@@ -446,7 +447,7 @@ tnt.tableBuilder = {
             p.transport = seg(() => {
             if (settings.showTransport) {
                 const s = shipsIn[cityId];
-                ['transporter', 'freighter'].forEach(k => {
+                tKinds.forEach(k => {
                     const n = s[k], pct = s[k === 'transporter' ? 'pctTransporter' : 'pctFreighter'];
                     // background = progress bar of the next transport of this kind (green up to the way done), nothing when the route time is not known yet
                     let bg = 'background-color:#fdf7dd;';
@@ -528,7 +529,7 @@ tnt.tableBuilder = {
         });
         tp.transport = seg(() => {
         if (settings.showTransport) {
-            ['transporter', 'freighter'].forEach(k => {
+            tKinds.forEach(k => {
                 const n = sortedCityIds.reduce((a, id) => a + shipsIn[id][k], 0);
                 html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;width:70px;min-width:70px;">${n > 0 ? n.toLocaleString() : ''}</td>`;
             });

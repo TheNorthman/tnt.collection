@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.9
+// @version      3.5.0-dev.10
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -10536,8 +10536,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         shipsIn[id].etaTransporter = eta((f) => f.ships?.transport || f.ships?.premium);
         shipsIn[id].etaFreighter = eta((f) => f.ships?.freighter);
       });
-      const anyShips = sortedCityIds.some((id) => shipsIn[id].transporter > 0 || shipsIn[id].freighter > 0);
-      if (!anyShips && !this.configMode.resources) settings.showTransport = false;
+      const tKinds = ["transporter", "freighter"].filter((k) => this.configMode.resources || sortedCityIds.some((id) => shipsIn[id][k] > 0));
+      if (!tKinds.length) settings.showTransport = false;
       let cityColspan = 0;
       if (settings.showTownHall) cityColspan++;
       if (settings.showPalace) cityColspan++;
@@ -10556,7 +10556,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       let militarySpan = 0;
       if (settings.showMilitaryUnits) militarySpan++;
       if (settings.showNavy) militarySpan++;
-      const transportSpan = settings.showTransport ? 2 : 0;
+      const transportSpan = settings.showTransport ? tKinds.length : 0;
       const minesSpan = settings.showMines ? 2 : 0;
       let html = '<table id="tnt_resources_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>';
       const seg = (fn) => {
@@ -10664,8 +10664,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       hp.transport = seg(() => {
         if (settings.showTransport) {
           const th = "padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;width:70px;min-width:70px;";
-          html += `<th class="tnt_center" style="${th}"><span data-resource="transporter" title="Merchant ships on their way" style="display:inline-block;">${icon("ship", "merchant ship")}</span></th>`;
-          html += `<th class="tnt_center" style="${th}"><span data-resource="freighter" title="Freighters on their way" style="display:inline-block;">${icon("freighter", "freighter")}</span></th>`;
+          if (tKinds.includes("transporter")) html += `<th class="tnt_center" style="${th}"><span data-resource="transporter" title="Merchant ships on their way" style="display:inline-block;">${icon("ship", "merchant ship")}</span></th>`;
+          if (tKinds.includes("freighter")) html += `<th class="tnt_center" style="${th}"><span data-resource="freighter" title="Freighters on their way" style="display:inline-block;">${icon("freighter", "freighter")}</span></th>`;
         }
       });
       html += join(hp);
@@ -10824,7 +10824,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         p.transport = seg(() => {
           if (settings.showTransport) {
             const s = shipsIn[cityId];
-            ["transporter", "freighter"].forEach((k) => {
+            tKinds.forEach((k) => {
               const n2 = s[k], pct3 = s[k === "transporter" ? "pctTransporter" : "pctFreighter"];
               let bg = "background-color:#fdf7dd;";
               if (pct3 && pct3.length) {
@@ -10900,7 +10900,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       });
       tp.transport = seg(() => {
         if (settings.showTransport) {
-          ["transporter", "freighter"].forEach((k) => {
+          tKinds.forEach((k) => {
             const n2 = sortedCityIds.reduce((a, id) => a + shipsIn[id][k], 0);
             html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;width:70px;min-width:70px;">${n2 > 0 ? n2.toLocaleString() : ""}</td>`;
           });

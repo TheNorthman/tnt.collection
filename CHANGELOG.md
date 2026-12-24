@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Transport columns only while shipments are active (3.5.0-dev.10)
+- The merchant ship column and the freighter column each show only while some town has ships of that kind on their way; the group header shrinks to fit and goes when neither has any. Config mode still shows both.
+
 ### Changed: Transport strips are always 1/5 of the cell (3.5.0-dev.9)
 - A strip is exactly 1/5 of the cell height, so one transport no longer fills the whole cell; the strips start at the top and the rest stays empty. The number and time have an explicit black colour.
 
