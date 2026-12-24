@@ -246,6 +246,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             ['tntIcShow_graph', on('icShow_graph'), 'Graph', ''],
             ['tntIcShow_players', on('icShow_players'), 'Players', '']
         ])) + section('Player detail frames', rows([
+            ['tntIcPl_graph', on('icPl_graph'), 'Graph (him and me)', ''],
             ['tntIcPl_status', on('icPl_status'), 'Status and donor rating', ''],
             ['tntIcPl_battles', on('icPl_battles'), 'Battles with this player', ''],
             ['tntIcPl_online', on('icPl_online'), 'Online data', ''],
@@ -391,7 +392,7 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntIcShow_islands': 'icShow_islands', 'tntIcShow_bad': 'icShow_bad', 'tntIcShow_battles': 'icShow_battles', 'tntIcShow_spies': 'icShow_spies',
             'tntIcShow_graph': 'icShow_graph', 'tntIcShow_players': 'icShow_players', 'tntIcShowStatus': 'icShowStatus',
             'tntIcIsl_wood': 'icIsl_wood', 'tntIcIsl_lux': 'icIsl_lux', 'tntIcIsl_players': 'icIsl_players',
-            'tntIcPl_status': 'icPl_status', 'tntIcPl_battles': 'icPl_battles', 'tntIcPl_online': 'icPl_online', 'tntIcPl_donations': 'icPl_donations', 'tntIcPl_scores': 'icPl_scores',
+            'tntIcPl_graph': 'icPl_graph', 'tntIcPl_status': 'icPl_status', 'tntIcPl_battles': 'icPl_battles', 'tntIcPl_online': 'icPl_online', 'tntIcPl_donations': 'icPl_donations', 'tntIcPl_scores': 'icPl_scores',
             'tntIcPl_highscore': 'icPl_highscore', 'tntIcPl_towns': 'icPl_towns', 'tntIcPl_buildings': 'icPl_buildings', 'tntIcPl_log': 'icPl_log',
             'tntTooltipShowTransports': 'tooltipShowTransports',
             'tntTooltipShowProduction': 'tooltipShowProduction',

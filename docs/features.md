@@ -283,3 +283,4 @@ Besides Save to TNT (above), the Diplomatic Advisor has an own list of the saved
 - Player names in the Intelligence Center are coloured by state (dev.131): friend green, enemy red, neutral grey-blue, you green, unknown brown.
 - Player frames with a status other than ? have a dimmed background in the state colour (dev.132).
 - Player page, Online data box: one small graph per highscore type with a history (dev.133), not only donations; types without history are listed and load when picked on the Graphs page.
+- Player page: the dashboard's graph frame at the top (dev.135), starting with the player and you; legend click adds or removes lines. Replaces the small graphs of the Online data box (dev.133-134).

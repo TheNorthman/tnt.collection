@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: the whole graph frame on the player page (3.4.0-dev.135)
+- The small graphs in the Online data box are gone. The top of a player's page now holds the same graph frame as the dashboard (Show: chips, scale buttons, legend with gain and %), starting with only that player and you drawn. A click on a name in the legend adds or removes a line. Option "Graph (him and me)" under Player detail frames.
+
 ### Changed: player page graph has the Show: chips for every highscore type (3.4.0-dev.133, 134)
 - dev.134: not all graphs at once: the Online data box has the same Show: chips as the dashboard (donations first) and draws one graph at a time; picking a type without history loads it.
 - The Online data box on a player's page showed only the donations graph. It now shows one small graph (with now, 7 days and 30 days) for every type that has a history for the player: donations, total score, master builders, building levels, scientists, levels of research, military, gold stock, offensive and defence points, trader, resources and pillaging. Each graph also draws your own line, dashed black, on the same scale when the figures are of similar size (otherwise each line on its own scale, then only the shape compares). Types without a history are listed below; picking one on the Graphs page loads it.

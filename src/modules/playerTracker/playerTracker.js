@@ -458,7 +458,6 @@ const seriesOf = (r, k) => {
     return don.length >= 2 ? don : local;
 };
 let metricBusy = null;
-let pgMetric = 'donations';   // the type the player page's Online data graph shows
 let graphCtl = '';   // the controls of the graph page, drawn in a side box
 async function ensureMetric(k) {
     const pt = tnt.data.storage.playerTracker;
@@ -484,7 +483,10 @@ async function ensureMetric(k) {
 const RANGES = [[7, '7 days'], [14, '14 days'], [30, '30 days'], [90, '90 days'], [0, 'All']];
 const graphDays = () => { const d = (tnt.data.storage.playerTracker || {}).graphRange; if (RANGES.some(r => r[0] === d)) return d; const dd = Number(opt('icGraphDays', 30)); return RANGES.some(r => r[0] === dd) ? dd : 30; };
 const fmtShort = (v) => { const a = Math.abs(v); return a >= 1e9 ? (v / 1e9).toFixed(1) + 'G' : a >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : a >= 1e3 ? (v / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'k' : String(Math.round(v)); };
-function donationGraph(recs, full = false) {
+// focus = a player's name: the graph on that player's page. It starts with only him and me drawn; a click on a name in the legend adds or removes a line (pgShown, kept while this player's page stays open).
+let pgFocus = '', pgShown = new Set();
+function donationGraph(recs, full = false, focus = '') {
+    if (focus !== pgFocus) { pgFocus = focus; pgShown = new Set(); }
     if (full) graphCtl = '';
     { const pt0 = tnt.data.storage.playerTracker || {}; graphMode = ['abs', 'pct', 'shape'].includes(pt0.graphMode) ? pt0.graphMode : 'abs'; graphHidden.clear(); (pt0.graphHide || []).forEach(n => graphHidden.add(n)); }
         const now = Date.now(), days = full ? graphDays() : 30, from = days ? now - days * 86400000 : 0;
@@ -501,7 +503,7 @@ function donationGraph(recs, full = false) {
     const rangeBar = full ? `${ctlHead('Period')}<div style="margin:2px 0">${RANGES.map(([d, l]) => chip('data-graph-range', d, l, days === d)).join('')}</div>` : '';
     const title = `${mDef[1]}, ${dayText}`;
     // on the graph page the controls go to a side box (graphCtl), the page itself only holds the chart
-    const wrap = (body, extra = '') => { if (full) { graphCtl = `${metricBar}${rangeBar}${extra}`; return body; } return foldBox('graph', title, `(<a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">open the graph page</a>)`, `${metricBar}${extra}${body}`); };
+    const wrap = (body, extra = '') => { if (full) { graphCtl = `${metricBar}${rangeBar}${extra}`; return body; } return foldBox(focus ? 'pgraph' : 'graph', title, `(<a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">open the graph page</a>)`, `${metricBar}${extra}${body}`); };
     if (all.length < 2) return mk === 'donations' && !full && ikaOn() ? '' : wrap(`<div style="color:${COLOR.dim};padding:4px 2px">${metricBusy === mk ? 'Loading ...' : ikaOn() && mDef[2] ? 'No history yet for this. It is fetched once a day for the players you follow.' : 'No history yet. TNT reads the highscore of every followed player every few hours; a line needs two readings, so it appears after the second one.'}</div>${full ? `<div style="font-size:10.5px;color:${COLOR.dim};padding:2px">Tracked: ${recs.filter(r => !r.self).map(r => esc(r.name)).join(', ') || 'nobody yet'}</div>` : ''}`);
     // our own player is always in the graph, last, in black, so the others can be compared with us
     const me = recs.find(r => r.self);
@@ -512,8 +514,8 @@ function donationGraph(recs, full = false) {
     // the chosen preset (saved) hides lines on top of the lines hidden by hand
     const sel = (tnt.data.storage.playerTracker || {}).graphSel || 'all';
     const others = all.filter(l => !l.me).sort((a, b) => a.gain - b.gain);   // smallest gain first
-    const presetOut = new Set(sel === 'me' ? others.map(l => l.name) : sel === 'top5' ? others.slice(0, Math.max(0, others.length - 5)).map(l => l.name) : sel === 'small5' ? others.slice(5).map(l => l.name) : []);
-    const isOff = (l) => graphHidden.has(l.name) || presetOut.has(l.name);
+    const presetOut = focus ? new Set(others.filter(l => l.name !== focus && !pgShown.has(l.name)).map(l => l.name)) : new Set(sel === 'me' ? others.map(l => l.name) : sel === 'top5' ? others.slice(0, Math.max(0, others.length - 5)).map(l => l.name) : sel === 'small5' ? others.slice(5).map(l => l.name) : []);
+    const isOff = (l) => (focus ? presetOut.has(l.name) : graphHidden.has(l.name) || presetOut.has(l.name));
     const lines = all.filter(l => !isOff(l));
     const val = (l, x) => (graphMode === 'pct' ? (l.pts[0].p > 0 ? (x.p - l.pts[0].p) / l.pts[0].p * 100 : 0) : x.p - l.pts[0].p);
     // falls are drawn too: the scale runs from the lowest to the highest value (always including 0); shape view scales a line by its biggest move up or down
@@ -544,8 +546,8 @@ function donationGraph(recs, full = false) {
     const presets = full ? `${ctlHead('Players shown')}<div style="margin:2px 0">${chip('data-graph-sel', 'all', 'All', sel === 'all')}${chip('data-graph-sel', 'top5', 'Biggest 5', sel === 'top5')}${chip('data-graph-sel', 'small5', 'Smallest 5', sel === 'small5')}${chip('data-graph-sel', 'me', 'Only me', sel === 'me')}</div>` : '';
     const note = { abs: 'points gained per player', pct: 'growth in % of each player\'s own score', shape: 'each line scaled to its own highest value' }[graphMode];
     const byBig = all.slice().sort((a, b) => b.gain - a.gain);   // biggest gain first, you in your place like anybody else
-    const shown = full ? byBig : byBig.filter((l, i) => i < 12 || l.me);   // the compact graph lists only you and the biggest in its legend, the page lists everybody
-    const legItem = (l) => { const off = isOff(l); return `<a class="tntPtGo" data-graph-hide="${esc(l.name)}"${presetOut.has(l.name) ? ' data-preset-off="1"' : ''} title="Click to ${off ? 'show' : 'hide'} this line" style="display:flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;padding:1px 3px;border-bottom:1px dotted #e2d6a8;${off ? 'opacity:.4;text-decoration:line-through' : ''}"><b style="color:${colorOf(l)};flex:none;width:12px;text-align:center">${l.me ? '\u2509' : '\u25A0'}</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;${l.me ? 'font-weight:bold' : ''}">${l.me ? 'Me' : esc(l.name)}</span><span style="flex:none;width:76px;text-align:right;font-variant-numeric:tabular-nums">${l.gain > 0 ? '+' : ''}${fmt(l.gain)}</span><span style="flex:none;width:46px;text-align:right;color:${COLOR.dim};font-variant-numeric:tabular-nums">${l.pct ? `${l.pct > 0 ? '+' : ''}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%` : ''}</span></a>`; };
+    const shown = full ? byBig : byBig.filter((l, i) => i < 12 || l.me || (focus && l.name === focus));   // the compact graph lists only you and the biggest in its legend, the page lists everybody
+    const legItem = (l) => { const off = isOff(l); return `<a class="tntPtGo" ${focus ? 'data-pg-line' : 'data-graph-hide'}="${esc(l.name)}"${!focus && presetOut.has(l.name) ? ' data-preset-off="1"' : ''} title="Click to ${off ? 'show' : 'hide'} this line" style="display:flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;padding:1px 3px;border-bottom:1px dotted #e2d6a8;${off ? 'opacity:.4;text-decoration:line-through' : ''}"><b style="color:${colorOf(l)};flex:none;width:12px;text-align:center">${l.me ? '\u2509' : '\u25A0'}</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;${l.me ? 'font-weight:bold' : ''}">${l.me ? 'Me' : esc(l.name)}</span><span style="flex:none;width:76px;text-align:right;font-variant-numeric:tabular-nums">${l.gain > 0 ? '+' : ''}${fmt(l.gain)}</span><span style="flex:none;width:46px;text-align:right;color:${COLOR.dim};font-variant-numeric:tabular-nums">${l.pct ? `${l.pct > 0 ? '+' : ''}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%` : ''}</span></a>`; };
     const legHead = `<div style="display:flex;gap:5px;padding:1px 3px;border-bottom:1px solid ${COLOR.dim};font-weight:bold;color:#542C0F"><span style="flex:none;width:12px"></span><span style="flex:1">Player</span><span style="flex:none;width:76px;text-align:right">Gain</span><span style="flex:none;width:46px;text-align:right">%</span></div>`;
     const dFmt = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
     const dStart = Math.min(...all.map(l => l.pts[0].t)), dEnd = Math.max(...all.map(l => l.pts[l.pts.length - 1].t));
@@ -808,30 +810,7 @@ function ikaBox(rec) {
     const btn = `<span style="color:${COLOR.dim}">${busy ? 'Updating online data...' : m && m.at ? `Online data read ${ago(m.at)} ago` : 'Online data not read yet'}</span>`;
     let body = '';
     if (m) {
-        const gain = (v) => (v == null ? '?' : (v > 0 ? '+' : '') + fmt(v));
-        // one small graph per highscore type that has a history for this player (donations first); the others are loaded when picked on the Graphs page
-        const me = Object.values(db()).find(r => r.self && r !== rec);
-        const graphOf = ([k, label]) => {
-            const pts = seriesOf(rec, k).map(([t, p]) => ({ t, p })), tr = trend(pts);
-            if (!tr || pts.length < 2) return null;
-            const mine = me ? seriesOf(me, k).map(([t, p]) => ({ t, p })) : [];
-            const both = mine.length >= 2;
-            // one time axis for both lines; one value scale when the two figures are of a similar size, otherwise each line on its own scale (then only the shape compares)
-            const t0 = Math.min(pts[0].t, both ? mine[0].t : Infinity), t1 = Math.max(pts[pts.length - 1].t, both ? mine[mine.length - 1].t : 0);
-            const rng = (a) => [Math.min(...a.map(x => x.p)), Math.max(...a.map(x => x.p))];
-            const [lo1, hi1] = rng(pts), [lo2, hi2] = both ? rng(mine) : [0, 0];
-            const shared = both && Math.max(hi1, hi2) <= 20 * Math.max(1, Math.min(hi1, hi2));
-            const gLo = shared ? Math.min(lo1, lo2) : lo1, gHi = shared ? Math.max(hi1, hi2) : hi1;
-            const line = (a, lo, hi, extra) => `<polyline points="${a.map(x => `${((x.t - t0) / Math.max(1, t1 - t0) * 100).toFixed(1)},${(18 - (x.p - lo) / Math.max(1, hi - lo) * 16).toFixed(1)}`).join(' ')}" fill="none" ${extra} stroke-width="1.6"/>`;
-            const svg = `<svg viewBox="0 0 100 20" preserveAspectRatio="none" style="width:100%;height:28px;display:block" title="${esc(label)}, ${tr.days} days${both ? (shared ? ', same scale for both' : ', each line on its own scale') : ''}">${line(pts, gLo, gHi, 'stroke="#4a8f3a"')}${both ? line(mine, shared ? gLo : lo2, shared ? gHi : hi2, 'stroke="#000" stroke-dasharray="3 2"') : ''}</svg>`;
-            return `<h4>${esc(label)}${both ? ` <span style="font-weight:normal;color:${COLOR.dim}">&mdash; &mdash; me</span>` : ''}</h4>${svg}
-          <div>Now <b>${fmt(tr.last)}</b>. Last 7 days <b style="color:${tr.d7 > 0 ? COLOR.up : tr.d7 < 0 ? '#c0392b' : COLOR.dim}">${gain(tr.d7)}</b>, last 30 days <b style="color:${tr.d30 > 0 ? COLOR.up : tr.d30 < 0 ? '#c0392b' : COLOR.dim}">${gain(tr.d30)}</b>.${tr.flatDays >= 3 ? ` <b style="color:#c0392b">No increase for ${tr.flatDays} days.</b>` : ''}</div>`;
-        };
-        // the same "Show:" chips as the dashboard: one graph at a time (memory only, default donations)
-        const cur = METRICS.some(x => x[0] === pgMetric) ? pgMetric : 'donations', curM = METRICS.find(x => x[0] === cur);
-        const chips = `<div style="margin:2px 0"><span style="font-size:10.5px">Show:</span> ${METRICS.map(([k, l]) => `<span class="tntToggle${cur === k ? ' on' : ''}" data-pg-metric="${k}">${l}</span>`).join(' ')}</div>`;
-        const one = graphOf(curM);
-        const donate = chips + (one || `<div style="font-size:10.5px;color:${COLOR.dim};margin-top:3px">${metricBusy === cur ? 'Loading the history...' : `No history for ${esc(curM[1])} yet.`}</div>`);
+        const donate = '';
         const towns = (m.towns || []).length ? `<h4>Towns: ${m.towns.length}</h4><table><tr><th>Town</th><th>Coords</th><th>Level</th><th>Wood</th><th>Luxury</th></tr>${m.towns.map(t => `<tr><td>${esc(t.name)}</td><td>${esc(t.coords)}</td><td>${fmt(t.level)}</td><td>${fmt(t.wood)}</td><td>${GOODS[t.good] ? `<img src="/cdn/all/both/resources/icon_${GOODS[t.good]}.png" alt="" style="height:14px;vertical-align:middle" onerror="this.remove()"> ` : ''}${fmt(t.lux)}</td></tr>`).join('')}</table>
           <div>Total town levels <b>${fmt(m.towns.reduce((a, t) => a + (t.level || 0), 0))}</b>${(m.alliances || []).length ? `. Alliance history: ${m.alliances.map(esc).join(', ')}` : ''}</div>` : '';
         body = `${donate}${towns}<div style="font-size:10.5px;color:${COLOR.dim}">Fetched ${ago(m.at)} ago from an online source (data may lag the game).</div>`;
@@ -952,7 +931,7 @@ function playerDetail(rec) {
             : zoneBar({ pct: m.d.total > 0 ? Math.min(100, amt / m.d.total * 100) : 0, zones: [{ to: 100, color: amt > 0 ? KIND_COLOR.great : KIND_COLOR.none }], label: `Donated ${fmt(amt)}`, right: `of ${fmt(m.d.total || 0)} on the island` });
         return `<div style="display:flex;gap:6px;align-items:center"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:150px;white-space:nowrap">${m.d.islandId ? `<a class="tntPtGo" data-go-idash="${m.d.islandId}" title="Open the island page">${esc(m.d.islandName || 'island ' + m.d.islandId)}</a>` : esc(m.d.islandName || 'island ' + m.d.islandId)}</span><span style="flex:1">${bar}</span></div>`;
     }).join('');
-    return `${crumbs(esc(rec.name))}${!frameOn('icPl_status') ? '' : `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>Status and donor rating</h3><div class="content" style="padding:4px 8px;">
+    return `${crumbs(esc(rec.name))}${frameOn('icPl_graph') ? donationGraph(Object.values(db()), false, rec.name) : ''}${!frameOn('icPl_status') ? '' : `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>Status and donor rating</h3><div class="content" style="padding:4px 8px;">
       <div>Status: ${stateBtns}</div>
       <h4>Donor rating <span style="font-weight:normal;color:${COLOR.dim}">(donated against the share his workers ask for)</span></h4>${why}${none}${rt.mines.length > 1 ? `<div style="border-top:1px solid ${COLOR.dim};margin:5px 0 3px;padding-top:3px"><div style="font-size:10.5px;font-weight:bold;color:#542C0F">Total, all islands</div>${gauge(rt, false)}</div>` : gauge(rt, false)}
       <div style="font-size:10.5px;color:${COLOR.dim}">Each mine's donations are shared out by workers: a player with 20% of the workers is expected to give about 20% of what is donated. The rating is what he gave divided by that, over all mines seen. Below 0.35x is poor, below 0.8x low, up to 1.2x fair, above that generous. Worker numbers are the ones shown when we last saw the mine.</div>
@@ -1684,8 +1663,8 @@ function onClick(e) {
     if (mapBtn) { e.preventDefault(); if (!mapBusy) loadWorldMap(); return; }
     const sth = t.closest('th[data-sort-col]');
     if (sth && clickTableSort(sth)) { e.preventDefault(); return; }
-    const pg = t.closest('[data-pg-metric]');
-    if (pg) { pgMetric = pg.getAttribute('data-pg-metric'); rerender(); ensureMetric(pgMetric).catch(() => { /* ignore */ }); return; }
+    const pl = t.closest('[data-pg-line]');
+    if (pl) { const n = pl.getAttribute('data-pg-line'); if (pgShown.has(n)) pgShown.delete(n); else pgShown.add(n); rerender(); return; }
     const sm = t.closest('[data-sort-mode]');
     if (sm) { (tnt.data.storage.playerTracker ||= { players: {} }).sortMode = sm.getAttribute('data-sort-mode'); save(); rerender(); return; }
     const gme = t.closest('[data-graph-metric]');
