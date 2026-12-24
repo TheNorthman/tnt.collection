@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: dashboard graph legend has the biggest players in its first column (3.4.0-dev.106)
+- The legend under the dashboard graph is now two columns like on the graph page (with the Player / Gain header): the biggest gains fill the first column from the top, the next biggest the second. It used to alternate row by row.
+
 ### Fixed (third try): dashboard restore moves the pane with wheel turns (3.4.0-dev.105)
 - The dev.104 report showed the game keeps the position in its own custom scrollbar (setting the position is undone, the pane stays at the bottom). TNT now sends wheel turns to the pane, measures where the frame is and repeats until it is at the top. The probe lists each step and the pane's inner elements.
 

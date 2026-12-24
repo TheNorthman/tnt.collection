@@ -552,7 +552,10 @@ function donationGraph(recs, full = false) {
     const half = Math.ceil(rowsAll.length / 2);
     const legend = full
         ? `${dateLine}<div style="font-size:10.5px;margin-top:3px;display:grid;grid-template-columns:1fr 1fr;gap:0 14px"><div>${legHead}${rowsAll.slice(0, half).join('')}</div><div>${rowsAll.length > 1 ? legHead : ''}${rowsAll.slice(half).join('')}</div></div>`
-        : `<div style="font-size:10.5px;margin-top:4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:1px 14px">${shown.length < all.length ? `<div style="grid-column:1/-1;color:${COLOR.dim}">${all.length - shown.length} more not listed, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">see all</a></div>` : ''}${shown.map(legItem).join('')}</div>`;
+        : (() => {   // like the graph page: two columns, the first one holds the biggest players
+            const items = shown.map(legItem), h = Math.ceil(items.length / 2);
+            return `<div style="font-size:10.5px;margin-top:4px">${shown.length < all.length ? `<div style="color:${COLOR.dim}">${all.length - shown.length} more not listed, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">see all</a></div>` : ''}<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 14px"><div>${legHead}${items.slice(0, h).join('')}</div><div>${items.length > 1 ? legHead : ''}${items.slice(h).join('')}</div></div></div>`;
+        })();
     return wrap(`${svg}${legend}`, `${full ? ctlHead('Scale') : ''}<div style="margin:2px 0">${full ? '' : '<span style="font-size:10.5px">View:</span> '}${modeBtn('abs', 'Points')}${modeBtn('pct', '% growth')}${modeBtn('shape', 'Shape only')}<div style="font-size:10.5px;color:${COLOR.dim};margin-top:2px">${note}, biggest first${metricBusy === mk ? ', loading more ...' : ''}</div></div>${presets}`);
 }
 function graphsView() {
