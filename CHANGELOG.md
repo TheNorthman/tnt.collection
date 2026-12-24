@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: same arrow on both Intelligence Center buttons (3.4.0-dev.151)
+- The Navigation box button uses the same ◀ triangle as the button at the top of each screen (it had a thin chevron).
+
 ### Changed: Navigation button renamed Intelligence Center (3.4.0-dev.150)
 - The "Dashboard" button in the Navigation box is now called "Intelligence Center" (same chevron), matching the button at the top of each screen, which keeps its "◀ Intelligence Center" look. Both go back to the dashboard. (dev.149 had changed the wrong button.)
 

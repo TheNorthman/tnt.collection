@@ -1133,7 +1133,7 @@ function navButtons() {
     const I = (d) => `<svg viewBox="0 0 16 16" width="14" height="14" style="vertical-align:-2px;margin-right:6px" fill="none" stroke="#542C0F" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
     const gameImg = (n) => `<img src="/cdn/all/both/minimized/${n}.png" alt="" style="height:24px;width:24px;vertical-align:middle;margin:-4px 5px -4px -2px" onerror="this.remove()">`;
     const ICON = {
-        back: I('<path d="M10 3 5 8l5 5"/>'),
+        back: '<span style="margin-right:6px">\u25C0</span>',   // the same triangle as the button at the top of each screen
         // the game's own pictures: the World button of the header (top state of its strip), the advisor and highscore icons of the minimized boxes
         world: '<span style="display:inline-block;width:34px;height:22px;margin:-4px 5px -4px -4px;vertical-align:middle;background:url(/cdn/all/both/layout/btn_world.jpg) 0 0 / 34px auto no-repeat"></span>',
         graphs: gameImg('highscore'),
