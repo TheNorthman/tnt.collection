@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.135
+// @version      3.4.0-dev.136
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2051,8 +2051,13 @@
       if (f) mood = f[1].toLowerCase();
     }
     if (satisfaction === null && t && typeof t === "object" && numc(t.citySatisfaction) !== null) satisfaction = numc(t.citySatisfaction);
-    if (growth === null && satisfaction === null && !mood) return null;
-    return { ...growth === null ? {} : { growth }, ...satisfaction === null ? {} : { satisfiedCitizens: satisfaction }, ...mood ? { mood } : {} };
+    let wine = null;
+    if (typeof html === "string") {
+      const sel = /<option[^>]*selected[^>]*>\s*([\d.,]+)\s*Wine per hour/i.exec(html) || /([\d.,]+)\s*Wine per hour/i.exec(html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " "));
+      if (sel) wine = numc(sel[1]);
+    }
+    if (growth === null && satisfaction === null && !mood && wine === null) return null;
+    return { ...growth === null ? {} : { growth }, ...wine === null ? {} : { wine }, ...satisfaction === null ? {} : { satisfiedCitizens: satisfaction }, ...mood ? { mood } : {} };
   }
   function parseTownHall(t, html) {
     if (!t || typeof t !== "object") return null;
@@ -5163,6 +5168,7 @@
         tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map((ev) => ({ ...ev, arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1e3 : null })) };
         tnt.core.storage.save();
       }));
+      tnt.debug?.probe?.("wine: header vs tavern", () => Object.fromEntries(Object.entries(tnt.data.storage.city || {}).map(([id, c]) => [c.name || id, { wineSpending: c.wineSpending, headerAtTavern: c.wineHeaderAtTavern, tavernWine: c.tavern?.wine }])));
       tnt.debug?.probe?.("building queue: sidebar box", () => {
         const q = readQueueFromPage();
         return q ? { parsed: q.parsed, html: q.html.replace(/\s+/g, " ").slice(0, 3e3) } : "the Building Construction List box is not open (premium accounts only)";
@@ -9438,7 +9444,13 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         max: pick(res?.max?.wood, () => tnt.get.city.resources.max()),
         // storage capacity per resource (the game reports one per resource) and wine used per hour (header `wineSpendings`)
         capacity: res?.max && typeof res.max === "object" ? { ...prev.capacity || {}, ...Object.fromEntries(Object.entries(res.max).filter(([, v]) => Number.isFinite(v))) } : prev.capacity || void 0,
-        wineSpending: Number.isFinite(prod?.wineSpending) ? prod.wineSpending : prev.wineSpending ?? void 0,
+        // The Tavern view shows the wine served per hour at once (the player changes it there and the header may not follow); its figure wins until the header's own figure changes
+        wineSpending: (() => {
+          const hv = Number.isFinite(prod?.wineSpending) ? prod.wineSpending : null, tw = tavern && Number.isFinite(tavern.wine) ? tavern.wine : null;
+          if (tw !== null && (hv === null || hv === (prev.wineHeaderAtTavern ?? hv))) return tw;
+          return hv !== null ? hv : prev.wineSpending ?? void 0;
+        })(),
+        wineHeaderAtTavern: Number.isFinite(prod?.wineSpending) ? prod.wineSpending : prev.wineHeaderAtTavern ?? void 0,
         wood: pick(res?.wood, () => tnt.get.city.resources.wood()),
         wine: pick(res?.wine, () => tnt.get.city.resources.wine()),
         marble: pick(res?.marble, () => tnt.get.city.resources.marble()),

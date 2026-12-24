@@ -273,6 +273,7 @@ export const viewTweaksModule = {
             tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map(ev => ({ ...ev, arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1000 : null })) };
             tnt.core.storage.save();
         }));
+        tnt.debug?.probe?.('wine: header vs tavern', () => Object.fromEntries(Object.entries(tnt.data.storage.city || {}).map(([id, c]) => [c.name || id, { wineSpending: c.wineSpending, headerAtTavern: c.wineHeaderAtTavern, tavernWine: c.tavern?.wine }])));
         tnt.debug?.probe?.('building queue: sidebar box', () => { const q = readQueueFromPage(); return q ? { parsed: q.parsed, html: q.html.replace(/\s+/g, ' ').slice(0, 3000) } : 'the Building Construction List box is not open (premium accounts only)'; });
         tnt.debug?.probe?.('movements: stored and per own town', () => {
             const mv = tnt.data.storage.movements, now = Date.now();
