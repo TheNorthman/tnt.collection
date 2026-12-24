@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: option to drop the City column tooltip when Town Hall / Palace is shown (3.4.0-dev.108)
+- Options > City > Tooltips: "No tooltip on the City column next to Town Hall / Palace" (on by default). With the Town Hall or Palace / Governor column shown, the City cell gets no tooltip, because it showed the same as those columns. Untick it to get the tooltip back.
+
 ### Fixed: opening an island from the Intelligence Center switches to your town there (3.4.0-dev.107)
 - "Open this island" / "open the island in the game" now switches the game to one of your towns on that island first (when you have one and the current town is elsewhere), then loads the island view, so a mine opened afterwards belongs to a town on that island. Islands without a town of yours open as before.
 

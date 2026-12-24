@@ -255,7 +255,9 @@ tnt.tableBuilder = {
             html += `<tr data-city-id="${cityId}"${rowClass}>`;
 
             // City name cell with progress styling
-            html += `<td class="tnt_city tnt_left${progressClass} tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="city" data-city-id="${cityId}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;">`;
+            // with the Town Hall or Palace column shown the City tooltip would repeat theirs: no tooltip there (option "tooltipCityOnlyAlone", default on)
+            const cityTip = !((settings.showTownHall || settings.showPalace) && tnt.settings.get('tooltipCityOnlyAlone', true) !== false);
+            html += `<td class="tnt_city tnt_left${progressClass}${cityTip ? ' tnt_tooltip_target' : ''}"${cityTip ? ' data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="city"' : ''} data-city-id="${cityId}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;">`;
             html += `<a href="#" class="tnt_city_link" data-city-id="${cityId}">`;
             html += capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood) + ' ' + tnt.get.city.name(cityId);
             html += '</a></td>';

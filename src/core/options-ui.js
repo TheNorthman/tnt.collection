@@ -210,6 +210,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             section('Tooltips', rows([
                 ['tntTooltipShowProduction', tnt.settings.get('tooltipShowProduction', true) !== false, 'Show Production', 'List the producing towns in the tooltip of a resource the town does not produce itself'],
                 ['tntTooltipShowIncome', tnt.settings.get('tooltipShowIncome', true) !== false, 'Show Income', 'List citizens, priests and scientists income in the Gold tooltip of a town'],
+                ['tntTooltipCityOnlyAlone', tnt.settings.get('tooltipCityOnlyAlone', true) !== false, 'No tooltip on the City column next to Town Hall / Palace', 'When the Town Hall or Palace / Governor column is shown, the City column gets no tooltip (it would show the same as those columns)'],
                 ['tntTooltipShowTransports', tnt.settings.get('tooltipShowTransports', true) !== false, 'Show Transports', 'List the goods on their way in the town and resource tooltips (the brown part of the warehouse bar stays)']
             ]) + (() => {
                 const cur = tnt.settings.get('tooltipProduceHours', 24);
@@ -356,6 +357,7 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntMerchantNavyExpandAll': 'merchantNavyExpandAll',
             'tntFleetAutoRefresh': 'fleetAutoRefresh',
             'tntTooltipShowIncome': 'tooltipShowIncome',
+            'tntTooltipCityOnlyAlone': 'tooltipCityOnlyAlone',
             'tntTooltipShowTransports': 'tooltipShowTransports',
             'tntTooltipShowProduction': 'tooltipShowProduction',
             'tntWorldDimUninhabited': 'worldDimUninhabited',

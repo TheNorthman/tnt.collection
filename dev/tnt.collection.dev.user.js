@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.107
+// @version      3.4.0-dev.108
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -980,6 +980,7 @@
       ])) + section("Tooltips", rows([
         ["tntTooltipShowProduction", tnt.settings.get("tooltipShowProduction", true) !== false, "Show Production", "List the producing towns in the tooltip of a resource the town does not produce itself"],
         ["tntTooltipShowIncome", tnt.settings.get("tooltipShowIncome", true) !== false, "Show Income", "List citizens, priests and scientists income in the Gold tooltip of a town"],
+        ["tntTooltipCityOnlyAlone", tnt.settings.get("tooltipCityOnlyAlone", true) !== false, "No tooltip on the City column next to Town Hall / Palace", "When the Town Hall or Palace / Governor column is shown, the City column gets no tooltip (it would show the same as those columns)"],
         ["tntTooltipShowTransports", tnt.settings.get("tooltipShowTransports", true) !== false, "Show Transports", "List the goods on their way in the town and resource tooltips (the brown part of the warehouse bar stays)"]
       ]) + (() => {
         const cur = tnt.settings.get("tooltipProduceHours", 24);
@@ -1117,6 +1118,7 @@
       "tntMerchantNavyExpandAll": "merchantNavyExpandAll",
       "tntFleetAutoRefresh": "fleetAutoRefresh",
       "tntTooltipShowIncome": "tooltipShowIncome",
+      "tntTooltipCityOnlyAlone": "tooltipCityOnlyAlone",
       "tntTooltipShowTransports": "tooltipShowTransports",
       "tntTooltipShowProduction": "tooltipShowProduction",
       "tntWorldDimUninhabited": "worldDimUninhabited",
@@ -10290,7 +10292,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         if (tnt.citySwitcher.isActive) {
         }
         html += `<tr data-city-id="${cityId}"${rowClass}>`;
-        html += `<td class="tnt_city tnt_left${progressClass} tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="city" data-city-id="${cityId}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;">`;
+        const cityTip = !((settings.showTownHall || settings.showPalace) && tnt.settings.get("tooltipCityOnlyAlone", true) !== false);
+        html += `<td class="tnt_city tnt_left${progressClass}${cityTip ? " tnt_tooltip_target" : ""}"${cityTip ? ' data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="city"' : ""} data-city-id="${cityId}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;">`;
         html += `<a href="#" class="tnt_city_link" data-city-id="${cityId}">`;
         html += capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood) + " " + tnt.get.city.name(cityId);
         html += "</a></td>";
