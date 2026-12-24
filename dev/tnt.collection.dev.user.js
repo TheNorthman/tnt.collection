@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.100
+// @version      3.4.0-dev.101
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12687,7 +12687,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
             tagKind: status ? status.kind : void 0,
             notes: [levelNote],
             // the specialty frame of the building (worship, facts, workshop, transports) goes LOWEST: the lower, the closer to the pointer and the more important
-            topLines: [...cellBlocks.filter((bl) => bl.up).map((bl) => [bl.html]), ...key2 === "townHall" || key2 === "palaceOrColony" ? [[tnt.tooltip.incomingHtml(cityId)]] : [], ...cellBlocks.filter((bl) => !bl.up).map((bl) => [bl.html]), ...thTop, ...["temple", "blackMarket", "branchOffice", "embassy"].includes(key2) ? [[tnt.tooltip.factsHtml(cityId, key2)]] : [], ...key2 === "shrineOfOlympus" ? [[tnt.tooltip.shrineHtml(cityId)]] : [], ...key2 === "workshop" ? [[tnt.tooltip.workshopHtml()]] : [], ...key2 === "tavern" ? [[tnt.tooltip.tavernHtml(cityId)]] : [], ...key2 === "warehouse" ? [[tnt.tooltip.warehouseHtml(cityId)]] : [], ...key2 === "academy" ? [[tnt.tooltip.academyHtml(cityId)]] : []],
+            topLines: [...cellBlocks.filter((bl) => bl.up).map((bl) => [bl.html]), ...key2 === "townHall" || key2 === "palaceOrColony" ? [[tnt.tooltip.incomingHtml(cityId)]] : [], ...cellBlocks.filter((bl) => !bl.up).map((bl) => [bl.html]), ...thTop, ...["temple", "blackMarket", "branchOffice", "embassy"].includes(key2) ? [[tnt.tooltip.factsHtml(cityId, key2)]] : [], ...key2 === "shrineOfOlympus" ? [[tnt.tooltip.shrineHtml(cityId)]] : [], ...key2 === "workshop" ? [[tnt.tooltip.workshopHtml()]] : [], ...key2 === "tavern" ? [[tnt.tooltip.tavernHtml(cityId)]] : [], ...key2 === "museum" ? [[tnt.tooltip.museumHtml(cityId)]] : [], ...key2 === "warehouse" ? [[tnt.tooltip.warehouseHtml(cityId)]] : [], ...key2 === "academy" ? [[tnt.tooltip.academyHtml(cityId)]] : []],
             extraBars: thBars,
             footer: thFoot,
             minWidth: thTop.length || cellBlocks.length ? 300 : 230,
@@ -13208,6 +13208,23 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       ].join("");
       const rows = `<tr><td style="font-size:12px;">${line}</td></tr>`;
       return frame("Tavern", `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`);
+    },
+    // Museum: cultural goods treaties given to this town (city.culturalTreaties, read from Museum > Distribute cultural goods), the empire total, mood and what the Town Hall credits.
+    museumHtml(cityId) {
+      const city = tnt.data.storage.city?.[cityId] || {}, ct = city.culturalTreaties, th = city.townHall || {}, total = tnt.data.storage.museum?.totalTreaties;
+      const mute2 = "#6b5d3c", ok = Number.isFinite;
+      if (!ct && !ok(total)) return frame("Museum", `<div style="font-size:11px;color:${mute2};">not seen yet: open Museum > Distribute cultural goods once</div>`);
+      const row = (l, v) => `<tr><td style="padding:0 10px 0 0;color:${mute2};white-space:nowrap;">${l}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
+      const mood = city.moodSeen?.mood || th.mood;
+      const rows = [
+        ct ? row("Treaties in this town", ok(ct.max) ? `${ct.given} / ${ct.max}` : ct.given) : "",
+        ok(total) ? row("Treaties owned (empire)", fmt(total)) : "",
+        ok(th.bonus?.museum) ? row("Satisfaction from Museum", `+${fmt(th.bonus.museum)}`) : "",
+        ok(th.bonus?.treaties) ? row("Satisfaction from treaties", `+${fmt(th.bonus.treaties)}`) : "",
+        mood ? row("Mood", String(mood).replace(/</g, "&lt;")) : ""
+      ].join("");
+      const b = ct && ok(ct.max) && ct.max ? bar({ pct: ct.given / ct.max * 100, kind: ct.given >= ct.max ? "ok" : "info", label: "Treaties given", right: `${ct.given} / ${ct.max}` }) : "";
+      return frame("Museum", b + `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`);
     },
     // Gods' Shrine: who worships which deity (storage.shrine, read when the Worship tab was shown). This town's row is bold; the deities in use are counted.
     shrineHtml(cityId) {

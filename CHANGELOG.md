@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: Museum tooltip shows the cultural treaties (3.4.0-dev.101)
+- The Museum cell's tooltip has a "Museum" frame: treaties given to this town (bar, x / max), treaties owned by the empire, the Town Hall's Museum and treaty satisfaction points and the mood. "Not seen yet" until Museum > Distribute cultural goods was opened.
+
 ### Added: cultural treaties per town are stored (3.4.0-dev.100)
 - Opening Museum > "Distribute cultural goods" now also stores, for every own town, how many cultural treaties it has been given and its maximum (`city.culturalTreaties = { given, max, seenAt }`), and the empire total (`storage.museum.totalTreaties`), for later calculations. Nothing is shown yet. Markup not recorded: the number is the text input in front of "(max N)".
 

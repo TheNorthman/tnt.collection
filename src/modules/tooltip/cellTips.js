@@ -395,6 +395,20 @@ Object.assign(tnt.tooltip, {
         return frame('Tavern', `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`);
     },
 
+    // Museum: cultural goods treaties given to this town (city.culturalTreaties, read from Museum > Distribute cultural goods), the empire total, mood and what the Town Hall credits.
+    museumHtml(cityId) {
+        const city = tnt.data.storage.city?.[cityId] || {}, ct = city.culturalTreaties, th = city.townHall || {}, total = tnt.data.storage.museum?.totalTreaties;
+        const mute = '#6b5d3c', ok = Number.isFinite;
+        if (!ct && !ok(total)) return frame('Museum', `<div style="font-size:11px;color:${mute};">not seen yet: open Museum > Distribute cultural goods once</div>`);
+        const row = (l, v) => `<tr><td style="padding:0 10px 0 0;color:${mute};white-space:nowrap;">${l}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
+        const mood = city.moodSeen?.mood || th.mood;
+        const rows = [ct ? row('Treaties in this town', ok(ct.max) ? `${ct.given} / ${ct.max}` : ct.given) : '', ok(total) ? row('Treaties owned (empire)', fmt(total)) : '',
+            ok(th.bonus?.museum) ? row('Satisfaction from Museum', `+${fmt(th.bonus.museum)}`) : '', ok(th.bonus?.treaties) ? row('Satisfaction from treaties', `+${fmt(th.bonus.treaties)}`) : '',
+            mood ? row('Mood', String(mood).replace(/</g, '&lt;')) : ''].join('');
+        const b = ct && ok(ct.max) && ct.max ? bar({ pct: ct.given / ct.max * 100, kind: ct.given >= ct.max ? 'ok' : 'info', label: 'Treaties given', right: `${ct.given} / ${ct.max}` }) : '';
+        return frame('Museum', b + `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`);
+    },
+
     // Gods' Shrine: who worships which deity (storage.shrine, read when the Worship tab was shown). This town's row is bold; the deities in use are counted.
     shrineHtml(cityId) {
         const sh = tnt.data.storage.shrine, name = tnt.data.storage.city?.[cityId]?.name;
