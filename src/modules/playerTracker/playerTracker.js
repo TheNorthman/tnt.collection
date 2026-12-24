@@ -1278,18 +1278,21 @@ function restoreEntering(root, prevKey) {
             return;
         }
     }
-    // a different view that was not left scrolled down: the pane glides to the top (the game's own custom scrollbar is moved with wheel turns, like the frame jump above)
+    // a different view that was not left scrolled down: the pane glides to the top. The game's own dialog scrolls by the `top` style of its .mainContent (dev.146 report:
+    // mainContent top:-506px, scrollTop stays 0, wheel turns did not move it), so that style is animated to 0 and the game's scroll handle is put back with it.
     if (sc && prevKey && nowKey !== prevKey && !viewScroll[nowKey]) {
-        const off = () => root.getBoundingClientRect().top - sc.getBoundingClientRect().top;   // negative = the pane is scrolled down by that much
-        let n = 0;
-        const glide = () => {
-            try {
-                const d = off();
-                if (d < -2 && n < 40) { n++; sc.dispatchEvent(new WheelEvent('wheel', { deltaY: Math.min(-30, d * 0.3), deltaMode: 0, bubbles: true, cancelable: true })); requestAnimationFrame(glide); }
-                else if (n === 0 && sc.scrollTop > 0) sc.scrollTop = 0;
-            } catch (err) { /* ignore */ }
-        };
-        glide();
+        const mc = [...sc.children].find(c => /mainContent/.test(c.className)), handle = sc.querySelector('.scroll_area .scroller');
+        const from = mc ? parseFloat(mc.style.top) || 0 : 0;
+        if (mc && from < -2) {
+            const t0 = performance.now(), dur = 350;
+            const stepTop = (now) => {
+                const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);   // ease out
+                mc.style.top = `${(from * (1 - e)).toFixed(1)}px`;
+                if (handle) handle.style.top = `${(parseFloat(handle.style.top) || 0) * (1 - e)}px`;
+                if (k < 1) requestAnimationFrame(stepTop); else { mc.style.top = '0px'; if (handle) handle.style.top = '0px'; poke(); }
+            };
+            requestAnimationFrame(stepTop);
+        } else if (sc.scrollTop > 0) sc.scrollTop = 0;
         return;
     }
     if (sc) { const y = (nowKey === prevKey ? viewScroll[nowKey] : viewScroll[nowKey]) || 0; sc.scrollTop = y; poke(); requestAnimationFrame(() => { sc.scrollTop = y; }); }
