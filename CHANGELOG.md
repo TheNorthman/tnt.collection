@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Transport columns same width, progress bar background (3.5.0-dev.2)
+- Both Transport columns are 46 px wide. A cell's background is a green progress bar of the next transport of that kind (merchant ship or freighter) coming to the town: loading plus journey, same figures as the race track in the Transport frame. No bar while the journey time of the route is not learned yet.
+
 ### Added: Transport column in the Resources table (3.5.0-dev.1)
 - New column group **Transport** with two columns: merchant ship icon and freighter icon. Each town that has goods coming shows how many ships (premium merchant ships count with the merchant ships); other towns stay empty, and the Total row sums them. The whole group only shows while at least one town has a transport on its way (always in config mode).
 - Hovering a number shows the town's Transport frame (the same as in the town tooltip), also when "Show Transports" is off for the other tooltips.

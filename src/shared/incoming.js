@@ -22,6 +22,19 @@ export function shipsTotals(fleets) {
     return t;
 }
 
+// How far a transport is on its whole way (loading + journey), 0..1, or null when not known. loadSeen = { eventId: loading seconds seen }.
+// Same arithmetic as the race track in the Transport frame (cellTips.js).
+export function transportProgress(f, routes, loadSeen, now = Date.now()) {
+    if (!Number.isFinite(f.arriveAt)) return null;
+    const jr = routes && routes[routeKey(f)];
+    const lt = (f.eventId && loadSeen && loadSeen[f.eventId]) || 0;
+    if (!jr) return null;
+    const total = lt + jr;
+    const left = Math.max(0, (f.arriveAt - now) / 1000);
+    const here = f.loading ? lt - left : lt + (journeyProgress(f, routes, now) ?? 0) * jr;
+    return Math.max(0, Math.min(1, here / total));
+}
+
 // Total per resource of a list of fleets
 export function cargoTotals(fleets) {
     const t = {};

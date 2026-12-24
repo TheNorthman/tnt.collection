@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.1
+// @version      3.5.0-dev.2
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4798,6 +4798,16 @@
       t.freighter += f.ships?.freighter || 0;
     });
     return t;
+  }
+  function transportProgress(f, routes, loadSeen, now = Date.now()) {
+    if (!Number.isFinite(f.arriveAt)) return null;
+    const jr = routes && routes[routeKey(f)];
+    const lt = f.eventId && loadSeen && loadSeen[f.eventId] || 0;
+    if (!jr) return null;
+    const total = lt + jr;
+    const left = Math.max(0, (f.arriveAt - now) / 1e3);
+    const here = f.loading ? lt - left : lt + (journeyProgress(f, routes, now) ?? 0) * jr;
+    return Math.max(0, Math.min(1, here / total));
   }
   function cargoTotals(fleets) {
     const t = {};
@@ -10466,7 +10476,11 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const shipsIn = {};
       sortedCityIds.forEach((id) => {
         const c = cities[id] || {};
-        shipsIn[id] = shipsTotals(incomingTo(tnt.data.storage.movements, id, Date.now(), null, c.cityName || c.name || null));
+        const now = Date.now(), fl = incomingTo(tnt.data.storage.movements, id, now, null, c.cityName || c.name || null);
+        shipsIn[id] = shipsTotals(fl);
+        const prog = (f) => f ? transportProgress(f, tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.fleetLoad, now) : null;
+        shipsIn[id].pctTransporter = prog(fl.find((f) => !f.troops && (f.ships?.transport || f.ships?.premium)));
+        shipsIn[id].pctFreighter = prog(fl.find((f) => !f.troops && f.ships?.freighter));
       });
       const anyShips = sortedCityIds.some((id) => shipsIn[id].transporter > 0 || shipsIn[id].freighter > 0);
       if (!anyShips && !this.configMode.resources) settings.showTransport = false;
@@ -10595,7 +10609,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       });
       hp.transport = seg(() => {
         if (settings.showTransport) {
-          const th = "padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;";
+          const th = "padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;width:46px;min-width:46px;";
           html += `<th class="tnt_center" style="${th}"><span data-resource="transporter" title="Merchant ships on their way" style="display:inline-block;">${icon("ship", "merchant ship")}</span></th>`;
           html += `<th class="tnt_center" style="${th}"><span data-resource="freighter" title="Freighters on their way" style="display:inline-block;">${icon("freighter", "freighter")}</span></th>`;
         }
@@ -10757,8 +10771,10 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           if (settings.showTransport) {
             const s = shipsIn[cityId];
             ["transporter", "freighter"].forEach((k) => {
-              const n2 = s[k];
-              html += n2 > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${n2.toLocaleString()}</td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;"></td>`;
+              const n2 = s[k], pct3 = s[k === "transporter" ? "pctTransporter" : "pctFreighter"];
+              const bg = pct3 === null || pct3 === void 0 ? "background-color:#fdf7dd;" : `background:linear-gradient(90deg,#7cc47c ${Math.round(pct3 * 100)}%,#fdf7dd ${Math.round(pct3 * 100)}%);`;
+              const w = "width:46px;min-width:46px;";
+              html += n2 > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;${bg}${w}font-weight:bold;">${n2.toLocaleString()}</td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${w}"></td>`;
             });
           }
         });
@@ -10822,7 +10838,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         if (settings.showTransport) {
           ["transporter", "freighter"].forEach((k) => {
             const n2 = sortedCityIds.reduce((a, id) => a + shipsIn[id][k], 0);
-            html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${n2 > 0 ? n2.toLocaleString() : ""}</td>`;
+            html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;width:46px;min-width:46px;">${n2 > 0 ? n2.toLocaleString() : ""}</td>`;
           });
         }
       });
