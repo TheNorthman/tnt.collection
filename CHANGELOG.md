@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed (third try): dashboard restore moves the pane with wheel turns (3.4.0-dev.105)
+- The dev.104 report showed the game keeps the position in its own custom scrollbar (setting the position is undone, the pane stays at the bottom). TNT now sends wheel turns to the pane, measures where the frame is and repeats until it is at the top. The probe lists each step and the pane's inner elements.
+
 ### Fixed (second try): dashboard restore no longer sends a scroll event (3.4.0-dev.104)
 - The dev.103 report showed the right frame was wanted and the scrolling pane found, but its position stayed 0: the game's own scroll handler (woken by TNT's scroll event) put it back. TNT now sets the position without that event and repeats it for half a second; the probe also lists the pane's neighbours (the game's scrollbar) and each step.
 

@@ -1240,7 +1240,7 @@ function restoreEntering(root, prevKey) {
     try { fitGrids(root); } catch (err) { /* ignore */ }
     const nowKey = navSortKey(), sc = scrollerOf(root);
     if (__TNT_DEBUG__) {
-        const lg = restoreLog = { from: prevKey, to: nowKey, wantedSec: viewSec[nowKey] || null, savedScroll: viewScroll[nowKey] ?? null, around: sc && sc.parentElement ? [...sc.parentElement.children].map(c => `${c.tagName.toLowerCase()}${c.id ? '#' + c.id : ''}.${String(c.className).trim().split(/\s+/).join('.')}`) : null, scroller: sc ? `${sc.tagName.toLowerCase()}${sc.id ? '#' + sc.id : ''}.${String(sc.className).trim().split(/\s+/).join('.')} sh=${sc.scrollHeight} ch=${sc.clientHeight}` : null, secsOnPage: [...root.querySelectorAll('[data-sec]')].map(e => e.getAttribute('data-sec')), top: {} };
+        const lg = restoreLog = { from: prevKey, to: nowKey, wantedSec: viewSec[nowKey] || null, savedScroll: viewScroll[nowKey] ?? null, inner: sc ? [...sc.children].map(c => `${c.tagName.toLowerCase()}${c.id ? '#' + c.id : ''}.${String(c.className).trim().split(/\s+/).join('.')} style=${c.getAttribute('style') || ''} top=${Math.round(c.getBoundingClientRect().top - sc.getBoundingClientRect().top)}`) : null, scStyle: sc ? sc.getAttribute('style') : null, around: sc && sc.parentElement ? [...sc.parentElement.children].map(c => `${c.tagName.toLowerCase()}${c.id ? '#' + c.id : ''}.${String(c.className).trim().split(/\s+/).join('.')}`) : null, scroller: sc ? `${sc.tagName.toLowerCase()}${sc.id ? '#' + sc.id : ''}.${String(sc.className).trim().split(/\s+/).join('.')} sh=${sc.scrollHeight} ch=${sc.clientHeight}` : null, secsOnPage: [...root.querySelectorAll('[data-sec]')].map(e => e.getAttribute('data-sec')), top: {} };
         for (const ms of [0, 100, 300, 700, 1500]) setTimeout(() => { lg.top[ms] = sc ? Math.round(sc.scrollTop) : null; }, ms);
     }
     renderedKey = nowKey;
@@ -1249,9 +1249,20 @@ function restoreEntering(root, prevKey) {
         const fr = root.querySelector(`[data-sec="${viewSec[nowKey]}"]`);
         if (fr) {
             // the frame's top is put at the top of the scrolling pane; repeated while the page settles (pictures, the game resizing its window)
-            // no scroll event is sent here: the game's own handler answered it by putting the pane back to the top of its own scrollbar (dev.103 report: scrollTop stayed 0)
-            const go = (n) => { try { if (sc) { const d = fr.getBoundingClientRect().top - sc.getBoundingClientRect().top; sc.scrollTop += d; if (__TNT_DEBUG__ && restoreLog) (restoreLog.go ||= []).push(`${n}: delta ${Math.round(d)} -> top ${Math.round(sc.scrollTop)}`); } else fr.scrollIntoView({ block: 'start' }); } catch (err) { /* ignore */ } };
-            go(0); requestAnimationFrame(() => go('raf')); setTimeout(() => go(150), 150); setTimeout(() => go(500), 500);
+            // The game's own custom scrollbar keeps the position (dev.104 report: scrollTop is put back to 0 and the frame sits 132 px above the top, i.e. the game's own
+            // position is at the bottom). So the pane is moved the way the user does it: wheel turns on the pane, measured and repeated until the frame is at the top.
+            const want = () => fr.getBoundingClientRect().top - sc.getBoundingClientRect().top;
+            const wheel = (dy) => { sc.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, deltaMode: 0, bubbles: true, cancelable: true })); };
+            let n = 0;
+            const step = () => {
+                try {
+                    if (!sc) { fr.scrollIntoView({ block: 'start' }); return; }
+                    const d = want();
+                    if (__TNT_DEBUG__ && restoreLog) (restoreLog.go ||= []).push(`${n}: delta ${Math.round(d)}, scrollTop ${Math.round(sc.scrollTop)}`);
+                    if (Math.abs(d) > 3 && n < 12) { n++; wheel(d); setTimeout(step, 60); }
+                } catch (err) { /* ignore */ }
+            };
+            step();
             return;
         }
     }
