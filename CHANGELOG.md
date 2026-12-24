@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: Constructor's overview refreshes all towns (3.4.0-dev.140)
+- Premium accounts: when the Citizens tab of the Constructor's overview is opened, TNT stores satisfaction, citizens, workers, scientists and priests of every town from that one reply (city.premiumCitizens). The exact satisfaction replaces an older Town Hall figure, so the happiness column is right for all towns at once. The Resources tab with Wine chosen refreshes the wine served per hour of every town. Reader: src/ikariam/premiumView.js (tested). The Building tab is not read yet.
+
 ### Added: dev report topics for the premium overviews (3.4.0-dev.139)
 - The Constructor's overview (premium, tabs Resources / Citizens / Building) lists every town at once. Its markup is not recorded, so the dev report now carries the first 6000 characters of every premium view reply ("premium view: <name>"). Nothing reads these views yet; they could refresh the satisfaction, citizens, workers, scientists and priests of all towns in one go.
 

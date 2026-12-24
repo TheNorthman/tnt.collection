@@ -301,6 +301,17 @@ export const viewTweaksModule = {
             tnt.core.storage.save();
             tnt.dataCollector.show();
         }));
+        // Premium Constructor's overview lists every own town: keep the figures of each town with it (city.premiumCitizens, wine served per hour)
+        ctx.bus.on('ikariam:premium.citizens', (e) => guard('premium citizens', () => {
+            const cities = tnt.data.storage.city || {}, now = Date.now();
+            for (const [id, v] of Object.entries((e.payload && e.payload.towns) || {})) if (cities[id]) cities[id].premiumCitizens = { ...v, seenAt: now };
+            tnt.core.storage.save(); tnt.dataCollector.update(); tnt.dataCollector.show();
+        }));
+        ctx.bus.on('ikariam:premium.wine', (e) => guard('premium wine', () => {
+            const cities = tnt.data.storage.city || {};
+            for (const [id, v] of Object.entries((e.payload && e.payload.towns) || {})) if (cities[id]) cities[id].wineServed = v.consumption;
+            tnt.core.storage.save(); tnt.dataCollector.update(); tnt.dataCollector.show();
+        }));
         ctx.bus.on('ikariam:view.changed', onView);
         ctx.bus.on('ikariam:view.refreshed', onView);
         // An island snapshot without a header (the mine dialog read from a page load) is stored right away.

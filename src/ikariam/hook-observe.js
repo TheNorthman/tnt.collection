@@ -2,6 +2,7 @@
 // Wraps parseResponse on ajax.Responder and, when it exists, on ikariam.controller.ajaxResponder (the game copies the
 // Responder on the first reply, so both must be covered). The game's own code always runs first; ours runs after it
 // inside try/catch and can never change what the game does. Nothing consumes the events yet except the debug log.
+import { parsePremiumCitizens, parsePremiumWine } from './premiumView.js';
 import { parseCityDetails } from './cityDetails.js';
 import { parseHighscore } from './highscoreView.js';
 import { parseBattleReply } from './battleView.js';
@@ -104,6 +105,12 @@ tnt.ikariam.install = function () {
                 }
                 // dev report: the premium advisor overviews (Constructor's overview with its Resources / Citizens / Building tabs): the markup is not recorded yet
                 if (tnt.debug?.report && Array.isArray(arr)) arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /premium/i.test(String(t[1][0]))).forEach(m => tnt.debug.report(`premium view: ${m[1][0]}`, { at: new Date().toTimeString().slice(0, 8), htmlLength: String(m[1][1]).length, html: String(m[1][1]).replace(/\s+/g, ' ').slice(0, 6000) }));
+                // Premium Constructor's overview: every own town in one reply (Citizens tab: satisfaction, citizens, workers; Resources tab with Wine: wine served per hour)
+                if (Array.isArray(arr)) arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /^premiumTradeAdvisor/.test(String(t[1][0]))).forEach(m => {
+                    const html = String(m[1][1] || ''), cz = parsePremiumCitizens(html), pw = parsePremiumWine(html);
+                    if (cz) tnt.core.bus.emit('ikariam:premium.citizens', { towns: cz }, 'ikariam');
+                    if (pw) tnt.core.bus.emit('ikariam:premium.wine', pw, 'ikariam');
+                });
                 // Museum > Distribute cultural goods: the mood word of every own town
                 const mm = parseMuseumMoods(arr, Object.values(tnt.data?.storage?.city || {}).map(c => c && c.name));
                 if (mm) tnt.core.bus.emit('ikariam:moods.seen', mm, 'ikariam');
