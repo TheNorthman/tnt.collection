@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.143
+// @version      3.4.0-dev.144
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7332,9 +7332,9 @@ ${line}
     const shown = full ? byBig : byBig.filter((l, i) => i < 12 || l.me || focus && l.name === focus);
     const legItem = (l) => {
       const off = isOff(l);
-      return `<a class="tntPtGo" ${focus ? "data-pg-line" : "data-graph-hide"}="${esc4(l.name)}"${!focus && presetOut.has(l.name) ? ' data-preset-off="1"' : ""} title="Click to ${off ? "show" : "hide"} this line" style="display:flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;padding:1px 3px;border-bottom:1px dotted #e2d6a8;${off ? "opacity:.4;text-decoration:line-through" : ""}"><b style="color:${colorOf(l)};flex:none;width:12px;text-align:center">${l.me ? "\u2509" : "\u25A0"}</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;${l.me ? "font-weight:bold" : ""}">${l.me ? "Me" : esc4(l.name)}</span><span style="flex:none;width:76px;text-align:right;font-variant-numeric:tabular-nums">${l.gain > 0 ? "+" : ""}${fmt2(l.gain)}</span><span style="flex:none;width:46px;text-align:right;color:${COLOR.dim};font-variant-numeric:tabular-nums">${l.pct ? `${l.pct > 0 ? "+" : ""}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%` : ""}</span></a>`;
+      return `<a class="tntPtGo" ${focus ? "data-pg-line" : "data-graph-hide"}="${esc4(l.name)}"${!focus && presetOut.has(l.name) ? ' data-preset-off="1"' : ""} title="Click to ${off ? "show" : "hide"} this line" style="display:flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;padding:1px 3px;border-bottom:1px dotted #e2d6a8;${off ? "opacity:.4;text-decoration:line-through" : ""}"><b style="color:${colorOf(l)};flex:none;width:12px;text-align:center">${l.me ? "\u2509" : "\u25A0"}</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;${l.me ? "font-weight:bold" : ""}">${l.me ? "Me" : esc4(l.name)}</span>${full ? `<span title="Latest reading" style="flex:none;width:84px;text-align:right;font-variant-numeric:tabular-nums">${fmt2(l.pts[l.pts.length - 1].p)}</span>` : ""}<span style="flex:none;width:76px;text-align:right;font-variant-numeric:tabular-nums">${l.gain > 0 ? "+" : ""}${fmt2(l.gain)}</span><span style="flex:none;width:46px;text-align:right;color:${COLOR.dim};font-variant-numeric:tabular-nums">${l.pct ? `${l.pct > 0 ? "+" : ""}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%` : ""}</span></a>`;
     };
-    const legHead = `<div style="display:flex;gap:5px;padding:1px 3px;border-bottom:1px solid ${COLOR.dim};font-weight:bold;color:#542C0F"><span style="flex:none;width:12px"></span><span style="flex:1">Player</span><span style="flex:none;width:76px;text-align:right">Gain</span><span style="flex:none;width:46px;text-align:right">%</span></div>`;
+    const legHead = `<div style="display:flex;gap:5px;padding:1px 3px;border-bottom:1px solid ${COLOR.dim};font-weight:bold;color:#542C0F"><span style="flex:none;width:12px"></span><span style="flex:1">Player</span>${full ? '<span style="flex:none;width:84px;text-align:right">Total</span>' : ""}<span style="flex:none;width:76px;text-align:right">Gain</span><span style="flex:none;width:46px;text-align:right">%</span></div>`;
     const dFmt = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
     const dStart = Math.min(...all.map((l) => l.pts[0].t)), dEnd = Math.max(...all.map((l) => l.pts[l.pts.length - 1].t));
     const waiting = recs.filter((r) => !r.self).map((r) => ({ name: r.name, n: seriesOf(r, mk2).filter((x) => x[0] >= from).length })).filter((x) => x.n < 2).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));

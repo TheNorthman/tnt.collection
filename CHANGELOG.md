@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: Total column in the graph legend (3.4.0-dev.144)
+- The graph page list has a Total column (the latest reading of each player) before Gain and %.
+
 ### Changed: graph scale starts at 0, more lines and numbers (3.4.0-dev.143)
 - The "Exact" graph scale starts at 0 again (zero line visible) and draws the real values above it. The graph page has 8 horizontal lines with numbers (was 4) and 7 dates under the graph (was 5).
 
