@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Transport strips fill the whole cell (3.5.0-dev.5)
+- The stacked strips touch each other and the cell edges (no gap above, between or below); together they fill the cell height, each strip taking an equal share.
+
 ### Changed: Transport cell shows one stacked strip per transport (3.5.0-dev.4)
 - Replaces the vertical lines of dev.3: up to 5 thin horizontal progress strips are stacked in the cell (soonest on top), each green up to the way that transport has done; the ship number stays on top.
 

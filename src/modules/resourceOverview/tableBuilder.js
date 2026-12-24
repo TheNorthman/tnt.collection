@@ -441,8 +441,8 @@ tnt.tableBuilder = {
                     // background = progress bar of the next transport of this kind (green up to the way done), nothing when the route time is not known yet
                     let bg = 'background-color:#fdf7dd;';
                     if (pct && pct.length) {
-                        // one thin strip per transport (soonest on top, up to 5), stacked; green up to the way done, the number sits on top
-                        const strips = pct.map((v, i) => { const x = Math.round(Math.max(0, Math.min(1, v)) * 100); return `linear-gradient(90deg,#7cc47c ${x}%,#e6dcb4 ${x}%) 0 ${3 + i * 4}px / 100% 3px no-repeat`; });
+                        // one strip per transport (soonest on top, up to 5), stacked edge to edge with no margin or padding, together filling the whole cell; green up to the way done, the number sits on top
+                        const strips = pct.map((v, i) => { const x = Math.round(Math.max(0, Math.min(1, v)) * 100); return `linear-gradient(90deg,#7cc47c ${x}%,#e6dcb4 ${x}%) 0 ${pct.length > 1 ? Math.round(i * 100 / (pct.length - 1)) : 0}% / 100% ${(100 / pct.length).toFixed(3)}% no-repeat`; });
                         bg = `background:${strips.join(',')},#fdf7dd;`;
                     }
                     const w = 'width:46px;min-width:46px;';

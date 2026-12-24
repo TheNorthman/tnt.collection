@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.4
+// @version      3.5.0-dev.5
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -10777,7 +10777,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
               if (pct3 && pct3.length) {
                 const strips = pct3.map((v, i) => {
                   const x = Math.round(Math.max(0, Math.min(1, v)) * 100);
-                  return `linear-gradient(90deg,#7cc47c ${x}%,#e6dcb4 ${x}%) 0 ${3 + i * 4}px / 100% 3px no-repeat`;
+                  return `linear-gradient(90deg,#7cc47c ${x}%,#e6dcb4 ${x}%) 0 ${pct3.length > 1 ? Math.round(i * 100 / (pct3.length - 1)) : 0}% / 100% ${(100 / pct3.length).toFixed(3)}% no-repeat`;
                 });
                 bg = `background:${strips.join(",")},#fdf7dd;`;
               }
