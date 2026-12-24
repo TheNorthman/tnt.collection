@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.101
+// @version      3.4.0-dev.102
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -8064,13 +8064,17 @@ ${line}
       if (fr) {
         const go = () => {
           try {
-            fr.scrollIntoView({ block: "start" });
+            if (sc) {
+              sc.scrollTop += fr.getBoundingClientRect().top - sc.getBoundingClientRect().top;
+            } else fr.scrollIntoView({ block: "start" });
             poke();
           } catch (err) {
           }
         };
         go();
         requestAnimationFrame(go);
+        setTimeout(go, 150);
+        setTimeout(go, 500);
         return;
       }
     }
@@ -8764,7 +8768,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     if (!t || !t.closest) return;
     {
       const fr = t.closest("[data-sec]");
-      if (fr) clickedSec = fr.getAttribute("data-sec");
+      clickedSec = fr ? fr.getAttribute("data-sec") : null;
+      if (fr && nav.v === "dash" && renderedKey === "dash") viewSec.dash = clickedSec;
     }
     if (t.closest(".tnt_spy_btn") || t.closest("[data-open-ic]")) {
       e.preventDefault();

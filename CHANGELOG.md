@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: back to the dashboard lands on the area you came from (3.4.0-dev.102)
+- The Intelligence Center dashboard now remembers the frame you clicked in (Islands, Players, Latest battles ...) the moment you click it, and scrolls that frame to the top when you come back from the island, player or battle view. The scroll is repeated for half a second while the window settles.
+
 ### Added: Museum tooltip shows the cultural treaties (3.4.0-dev.101)
 - The Museum cell's tooltip has a "Museum" frame: treaties given to this town (bar, x / max), treaties owned by the empire, the Town Hall's Museum and treaty satisfaction points and the mood. "Not seen yet" until Museum > Distribute cultural goods was opened.
 

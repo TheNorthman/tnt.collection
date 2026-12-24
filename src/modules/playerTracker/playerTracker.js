@@ -1242,7 +1242,12 @@ function restoreEntering(root, prevKey) {
     const poke = () => { if (sc) sc.dispatchEvent(new Event('scroll')); };
     if (prevKey && nowKey !== prevKey && viewSec[nowKey]) {
         const fr = root.querySelector(`[data-sec="${viewSec[nowKey]}"]`);
-        if (fr) { const go = () => { try { fr.scrollIntoView({ block: 'start' }); poke(); } catch (err) { /* ignore */ } }; go(); requestAnimationFrame(go); return; }
+        if (fr) {
+            // the frame's top is put at the top of the scrolling pane; repeated while the page settles (pictures, the game resizing its window)
+            const go = () => { try { if (sc) { sc.scrollTop += fr.getBoundingClientRect().top - sc.getBoundingClientRect().top; } else fr.scrollIntoView({ block: 'start' }); poke(); } catch (err) { /* ignore */ } };
+            go(); requestAnimationFrame(go); setTimeout(go, 150); setTimeout(go, 500);
+            return;
+        }
     }
     if (sc) { const y = (nowKey === prevKey ? viewScroll[nowKey] : viewScroll[nowKey]) || 0; sc.scrollTop = y; poke(); requestAnimationFrame(() => { sc.scrollTop = y; }); }
 }
@@ -1610,7 +1615,7 @@ function onDrag(e) {
 function onClick(e) {
     const t = e.target;
     if (!t || !t.closest) return;
-    { const fr = t.closest('[data-sec]'); if (fr) clickedSec = fr.getAttribute('data-sec'); }   // the frame the user is working in (to come back to it)
+    { const fr = t.closest('[data-sec]'); clickedSec = fr ? fr.getAttribute('data-sec') : null; if (fr && nav.v === 'dash' && renderedKey === 'dash') viewSec.dash = clickedSec; }   // the frame the user is working in (to come back to it); on the dashboard it is kept at once, so later clicks in other views cannot replace it
     if (t.closest('.tnt_spy_btn') || t.closest('[data-open-ic]')) { e.preventDefault(); nav = { v: 'dash' }; openDialog(); return; }
     const fd = t.closest('[data-fold]');
     if (fd && !t.closest('a')) { const root = (tnt.data.storage.playerTracker ||= { players: {} }), k = fd.getAttribute('data-fold'); root.fold = { ...(root.fold || {}), [k]: !folded(k) }; save(); rerender(); return; }
