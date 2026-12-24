@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: queue marker is an arrow with a line (3.4.0-dev.125)
+- The queued-building marker in the Buildings table is now a small green up arrow with a line on top (drawn as a tiny picture) instead of a filled triangle.
+
 ### Fixed: building queue arrow not drawn (3.4.0-dev.124)
 - The dev.123 report showed the queue was read (Temple, position 10, level 30) but no arrow appeared: positions are now compared as text (the table holds them as text), and the box is read three times (1.5, 5 and 12 s after the city is drawn) because the sidebar can open late.
 

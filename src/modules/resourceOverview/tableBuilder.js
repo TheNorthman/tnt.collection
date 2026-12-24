@@ -719,7 +719,7 @@ tnt.tableBuilder = {
         const first = buildingArray[0];
         const openView = TNT_BUILDING_DEFINITIONS.find(def => def.key === first.name)?.viewName || first.name;
         const openAttrs = first.name && first.position !== undefined ? ` data-open-view="${openView}" data-open-position="${first.position}"` : '';
-        return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}"${openAttrs} style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};${openAttrs ? 'cursor:pointer;' : ''}">${levelSum > 0 ? levelSum : '0'}${queued ? '<span title="Waiting in the building queue" style="color:#1d9a1d;font-weight:bold;margin-left:2px;">\u25B2</span>' : ''}</td>`;
+        return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}"${openAttrs} style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};${openAttrs ? 'cursor:pointer;' : ''}">${levelSum > 0 ? levelSum : '0'}${queued ? '<svg title="Waiting in the building queue" width="9" height="11" viewBox="0 0 9 11" style="margin-left:3px;vertical-align:-1px;"><title>Waiting in the building queue</title><path d="M0.5 1H8.5M4.5 10V3.5M1.5 6L4.5 2.8L7.5 6" fill="none" stroke="#1d9a1d" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}</td>`;
     },
 
     // Visual progress class determination
