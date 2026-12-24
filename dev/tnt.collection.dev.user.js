@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.111
+// @version      3.4.0-dev.112
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5107,6 +5107,10 @@
         });
         tnt.data.storage.movements = toMovements(e.payload);
         tnt.core.storage.save();
+        try {
+          tnt.dataCollector.show();
+        } catch (err) {
+        }
         tnt.debug?.report?.("movements: last fleet.seen", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), source: e.payload.source, fleets: e.payload.fleets.length, first: e.payload.fleets[0] || null, troopSample: e.payload.fleets.find((f) => f.troops) || null });
       }));
       ctx.bus.on("ikariam:troops.seen", (e) => guard("troops", () => {

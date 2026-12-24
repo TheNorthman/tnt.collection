@@ -251,6 +251,7 @@ export const viewTweaksModule = {
             });
             tnt.data.storage.movements = toMovements(e.payload);
             tnt.core.storage.save();
+            try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ }   // tooltips are built with the table: redraw so a transport sent a moment ago shows at once, not at the game's next refresh
             tnt.debug?.report?.('movements: last fleet.seen', { at: new Date().toTimeString().slice(0, 8), source: e.payload.source, fleets: e.payload.fleets.length, first: e.payload.fleets[0] || null, troopSample: e.payload.fleets.find(f => f.troops) || null });
         }));
         // General's Troop movements: own soldiers and war ships on their way (deployments, defend orders, coming home)
