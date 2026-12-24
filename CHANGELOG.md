@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: sortable graph list (3.4.0-dev.145)
+- Click Player, Total, Gain or % in the list under a graph to sort by it; click again to reverse (the arrow shows the order). Standing rule: tables are sortable.
+
 ### Added: Total column in the graph legend (3.4.0-dev.144)
 - The graph page list has a Total column (the latest reading of each player) before Gain and %.
 
