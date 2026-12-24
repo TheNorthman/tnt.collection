@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.123
+// @version      3.4.0-dev.124
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5233,7 +5233,7 @@
             tnt.dataCollector.show();
           });
         }
-        guard("building queue", () => setTimeout(() => {
+        guard("building queue", () => [1500, 5e3, 12e3].forEach((ms) => setTimeout(() => {
           try {
             const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(), city = id && tnt.data.storage.city?.[id], q = readQueueFromPage();
             if (!city || !q || !q.parsed) return;
@@ -5244,7 +5244,7 @@
             tnt.dataCollector.show();
           } catch (err) {
           }
-        }, 1500));
+        }, ms)));
         if (e.payload.parts.includes("background")) {
           tnt.core.notification.check();
           guard("background tweaks", () => applyBackgroundTweaks(bodyView));
@@ -10803,7 +10803,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         if (b.upgradable) upgradable = true;
       });
       const bq = tnt.data?.storage?.city?.[cityId]?.buildQueue;
-      const queued = !!(bq && Array.isArray(bq.items) && buildingArray.some((b) => bq.items.some((q) => q.position === b.position)));
+      const queued = !!(bq && Array.isArray(bq.items) && buildingArray.some((b) => bq.items.some((q) => String(q.position) === String(b.position))));
       const maxedLvl = tnt.settings.getMaxedLvl(buildingType);
       if (maxedLvl && !hasConstruction && levelSum >= maxedLvl) {
         tdClass += " tnt_building_maxed";

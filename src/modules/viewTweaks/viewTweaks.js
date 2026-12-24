@@ -330,7 +330,7 @@ export const viewTweaksModule = {
                 guard('collect', () => { tnt.dataCollector.update(); tnt.dataCollector.show(); });
             }
             // premium building queue: read from the Building Construction List box a moment after the city is drawn (city.buildQueue = { count, items: [{ position, level }], seenAt })
-            guard('building queue', () => setTimeout(() => {
+            guard('building queue', () => [1500, 5000, 12000].forEach(ms => setTimeout(() => {
                 try {
                     const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(), city = id && tnt.data.storage.city?.[id], q = readQueueFromPage();
                     if (!city || !q || !q.parsed) return;
@@ -338,7 +338,7 @@ export const viewTweaksModule = {
                     if (JSON.stringify({ ...city.buildQueue, seenAt: 0 }) === JSON.stringify({ ...next, seenAt: 0 })) return;
                     city.buildQueue = next; tnt.core.storage.save(); tnt.dataCollector.show();
                 } catch (err) { /* the box is not on screen */ }
-            }, 1500));
+            }, ms)));
             if (e.payload.parts.includes('background')) {
                 tnt.core.notification.check();
                 guard('background tweaks', () => applyBackgroundTweaks(bodyView));

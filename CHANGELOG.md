@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: building queue arrow not drawn (3.4.0-dev.124)
+- The dev.123 report showed the queue was read (Temple, position 10, level 30) but no arrow appeared: positions are now compared as text (the table holds them as text), and the box is read three times (1.5, 5 and 12 s after the city is drawn) because the sidebar can open late.
+
 ### Added: building queue (premium) tracked, green arrow in the Buildings table (3.4.0-dev.123)
 - TNT reads the Building Construction List box ("In Queue: 2. Level 30 ...") 1.5 s after a city is drawn and stores, per town, the queued entries (building position and target level) as `city.buildQueue`. A building level cell shows a small green up arrow next to the level number when a building of that cell waits in the queue (tooltip "Waiting in the building queue"). Markup not recorded: entries are matched by a `position=N` in their link and "Level N" in their text; an entry without a position is counted but cannot be tied to a cell. The dev report topic "building queue: sidebar box" shows the box HTML.
 
