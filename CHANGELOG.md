@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Transport strips in the colour of the goods (3.5.0-dev.6)
+- Each strip is coloured by what the transport carries: brown wood, purple wine, gray marble, blue crystal, orange sulfur (the goods it carries most of when mixed).
+
 ### Changed: Transport strips fill the whole cell (3.5.0-dev.5)
 - The stacked strips touch each other and the cell edges (no gap above, between or below); together they fill the cell height, each strip taking an equal share.
 

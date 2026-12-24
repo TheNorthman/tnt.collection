@@ -15,6 +15,8 @@ import { applyConfigMode, HIDE_OPTION } from './configMode.js';
 import { moodFace, empireMood } from '../../shared/mood.js';
 
 const RESOURCE_GROUPS = ['cityInfo', 'resources', 'military', 'mines', 'transport'];
+// colour of a transport strip = the goods it carries (Ronny, 2026-12-24)
+const GOODS_COLOR = { wood: '#8b5a2b', wine: '#8e44ad', marble: '#9a9a9a', crystal: '#4a90d9', sulfur: '#f28c28' };
 const GROUP_TH_STYLE = 'background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;';
 const groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
 // Table builder - Complete implementation matching working HTML structure
@@ -112,7 +114,9 @@ tnt.tableBuilder = {
             // the next transport of each kind (fleets come soonest first): how far it has come is the cell's background
             const prog = (f) => (f ? transportProgress(f, tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.fleetLoad, now) : null);
             // up to 5 transports of each kind (soonest first), each one a black line in the bar
-            const progs = (test) => fl.filter(f => !f.troops && test(f)).slice(0, 5).map(prog).filter(v => v !== null);
+            // colour = the goods the fleet carries most of
+            const main = (f) => Object.entries(f.cargo || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+            const progs = (test) => fl.filter(f => !f.troops && test(f)).slice(0, 5).map(f => ({ v: prog(f), key: main(f) })).filter(o => o.v !== null);
             shipsIn[id].pctTransporter = progs(f => f.ships?.transport || f.ships?.premium);
             shipsIn[id].pctFreighter = progs(f => f.ships?.freighter);
         });
@@ -442,7 +446,7 @@ tnt.tableBuilder = {
                     let bg = 'background-color:#fdf7dd;';
                     if (pct && pct.length) {
                         // one strip per transport (soonest on top, up to 5), stacked edge to edge with no margin or padding, together filling the whole cell; green up to the way done, the number sits on top
-                        const strips = pct.map((v, i) => { const x = Math.round(Math.max(0, Math.min(1, v)) * 100); return `linear-gradient(90deg,#7cc47c ${x}%,#e6dcb4 ${x}%) 0 ${pct.length > 1 ? Math.round(i * 100 / (pct.length - 1)) : 0}% / 100% ${(100 / pct.length).toFixed(3)}% no-repeat`; });
+                        const strips = pct.map(({ v, key }, i) => { const x = Math.round(Math.max(0, Math.min(1, v)) * 100); return `linear-gradient(90deg,${GOODS_COLOR[key] || '#7cc47c'} ${x}%,#e6dcb4 ${x}%) 0 ${pct.length > 1 ? Math.round(i * 100 / (pct.length - 1)) : 0}% / 100% ${(100 / pct.length).toFixed(3)}% no-repeat`; });
                         bg = `background:${strips.join(',')},#fdf7dd;`;
                     }
                     const w = 'width:46px;min-width:46px;';

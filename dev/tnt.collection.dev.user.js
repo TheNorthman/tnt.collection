@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.5
+// @version      3.5.0-dev.6
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -10381,6 +10381,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   // src/modules/resourceOverview/tableBuilder.js
   var capitalMark = (city) => city && city.isCapital ? '<img class="tnt_capital" src="//gf1.geo.gfsrv.net/cdn6c/25dc11c13d58746265b98c96fed611.png" alt="Capital" title="Capital" style="float:right;height:16px;width:auto;margin-left:4px">' : "";
   var RESOURCE_GROUPS = ["cityInfo", "resources", "military", "mines", "transport"];
+  var GOODS_COLOR = { wood: "#8b5a2b", wine: "#8e44ad", marble: "#9a9a9a", crystal: "#4a90d9", sulfur: "#f28c28" };
   var GROUP_TH_STYLE = "background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;";
   var groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
   tnt.tableBuilder = {
@@ -10479,7 +10480,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const now = Date.now(), fl = incomingTo(tnt.data.storage.movements, id, now, null, c.cityName || c.name || null);
         shipsIn[id] = shipsTotals(fl);
         const prog = (f) => f ? transportProgress(f, tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.fleetLoad, now) : null;
-        const progs = (test) => fl.filter((f) => !f.troops && test(f)).slice(0, 5).map(prog).filter((v) => v !== null);
+        const main = (f) => Object.entries(f.cargo || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+        const progs = (test) => fl.filter((f) => !f.troops && test(f)).slice(0, 5).map((f) => ({ v: prog(f), key: main(f) })).filter((o) => o.v !== null);
         shipsIn[id].pctTransporter = progs((f) => f.ships?.transport || f.ships?.premium);
         shipsIn[id].pctFreighter = progs((f) => f.ships?.freighter);
       });
@@ -10775,9 +10777,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
               const n2 = s[k], pct3 = s[k === "transporter" ? "pctTransporter" : "pctFreighter"];
               let bg = "background-color:#fdf7dd;";
               if (pct3 && pct3.length) {
-                const strips = pct3.map((v, i) => {
+                const strips = pct3.map(({ v, key: key2 }, i) => {
                   const x = Math.round(Math.max(0, Math.min(1, v)) * 100);
-                  return `linear-gradient(90deg,#7cc47c ${x}%,#e6dcb4 ${x}%) 0 ${pct3.length > 1 ? Math.round(i * 100 / (pct3.length - 1)) : 0}% / 100% ${(100 / pct3.length).toFixed(3)}% no-repeat`;
+                  return `linear-gradient(90deg,${GOODS_COLOR[key2] || "#7cc47c"} ${x}%,#e6dcb4 ${x}%) 0 ${pct3.length > 1 ? Math.round(i * 100 / (pct3.length - 1)) : 0}% / 100% ${(100 / pct3.length).toFixed(3)}% no-repeat`;
                 });
                 bg = `background:${strips.join(",")},#fdf7dd;`;
               }
