@@ -391,14 +391,15 @@ function metricFrame(rec, mk) {
     const delta = (days) => { if (!last) return null; const from = Date.now() - days * 86400000; const base = sr.filter(x => x[0] <= from).slice(-1)[0] || sr[0]; return sr.length >= 2 ? last[1] - base[1] : null; };
     const chg = (d, l) => d === null ? `<span style="color:${COLOR.dim}">${l} ?</span>` : `<span style="color:${d > 0 ? COLOR.up : d < 0 ? COLOR.down : COLOR.dim}">${l} ${d > 0 ? '+' : ''}${fmt(d)}</span>`;
     const lastChange = [...sr].reverse().find((x, i, arr) => arr[i + 1] && arr[i + 1][1] !== x[1]);
-    const lastStep = lastChange ? (() => { const i = sr.indexOf(lastChange); const dv = lastChange[1] - sr[i - 1][1]; return `${ago(lastChange[0])} ago: ${m[1]} <span style="color:${dv < 0 ? COLOR.down : COLOR.dim}">${dv > 0 ? '+' : ''}${fmt(dv)}</span>`; })() : 'no change yet';
+    const lastStep = lastChange ? (() => { const i = sr.indexOf(lastChange); const dv = lastChange[1] - sr[i - 1][1]; return `changed ${ago(lastChange[0])} ago <span style="color:${dv < 0 ? COLOR.down : COLOR.dim}">${dv > 0 ? '+' : ''}${fmt(dv)}</span>`; })() : 'no change yet';
+    const readAt = (rec.hsCat || {})[m[3]] || rec.hsScanAt || (last && last[0]), readTxt = readAt ? `read ${ago(readAt)} ago · ` : '';
     return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc(rk(rec))}" data-order-name="${esc(rk(rec))}" style="border-left:4px solid ${st.c}" title="Click for the details">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:#542C0F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc(rec.allyTag)}]</span>` : ''} ${refreshIcon(rec)}</b>${stateChip(rec)}</div>
       <div style="font-size:10.5px;color:${COLOR.dim}">${esc(m[1])}${pos ? ` &middot; place ${fmt(pos)}` : ''}</div>
       <div style="font-size:15px;font-weight:bold;color:#542C0F;line-height:1.3">${last ? fmt(last[1]) : '?'}</div>
       <div style="font-size:10.5px">${chg(delta(7), '7 days')} &middot; ${chg(delta(30), '30 days')}</div>
       ${spark(rec)}
-      <div style="font-size:10px;color:${COLOR.dim};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${lastStep}</div>
+      <div style="font-size:10px;color:${COLOR.dim};white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="When the list was read last, and when this figure last changed">${readTxt}${lastStep}</div>
     </div>`;
 }
 function playerFrame(rec, own) {

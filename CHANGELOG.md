@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: player card said "31h ago" when it was only the last change (3.4.0-dev.130)
+- The small line under a player's figure in the Intelligence Center showed the time of the last CHANGE of the figure, which looked like the data was 31 hours old. It now reads "read 12m ago · changed 31h ago -1": when the highscore list was read last, then when the figure last changed.
+
 ### Changed: Population tooltip, pictures in front of the job names (3.4.0-dev.129)
 - In the Jobs table of the Population tooltip each job picture now stands in front of its name (in a fixed-width box so the names line up) instead of in a separate column.
 
