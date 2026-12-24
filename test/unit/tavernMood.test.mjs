@@ -10,3 +10,11 @@ test('the Tavern smiley replaces the mood word when newer or missing; the satisf
   assert.equal(withTavernMood({ satisfaction: 40, mood: null, seenAt: 3000 }, { mood: 'ecstatic', seenAt: 2000 }).mood, 'ecstatic');   // Town Hall gave no mood: the smiley fills it
   assert.equal(withTavernMood(undefined, { mood: 'neutral', seenAt: 1 }).mood, 'neutral');
 });
+import { withMoods } from '../../src/shared/mood.js';
+test('withMoods takes the newest of Town Hall, Tavern and Museum', () => {
+  const th = { satisfaction: 29, mood: 'sad', seenAt: 1000 };
+  assert.equal(withMoods(th, [{ mood: 'happy', seenAt: 2000 }, { mood: 'neutral', seenAt: 1500 }]).mood, 'happy');
+  assert.equal(withMoods(th, [{ mood: 'happy', seenAt: 2000 }, { mood: 'euphoric', seenAt: 3000 }]).mood, 'euphoric');
+  assert.equal(withMoods(th, [{ mood: 'happy', seenAt: 500 }]), th);
+  assert.equal(withMoods(undefined, [undefined, { mood: 'neutral', seenAt: 1 }]).mood, 'neutral');
+});

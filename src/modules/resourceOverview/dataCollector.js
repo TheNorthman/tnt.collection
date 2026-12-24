@@ -1,6 +1,6 @@
 import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
-import { withTavernMood } from '../../shared/mood.js';
+import { withMoods } from '../../shared/mood.js';
 import { pruneCosts } from '../../shared/buildingCosts.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 // dataCollector = Collects and stores resource data
@@ -148,7 +148,7 @@ tnt.dataCollector = {
         };
 
         // the Tavern shows satisfaction and mood too and is read again after the wine is set: the newer figure wins
-        if (cityData.townHall || cityData.tavern) cityData.townHall = withTavernMood(cityData.townHall, cityData.tavern);
+        if (cityData.townHall || cityData.tavern || cityData.moodSeen) cityData.townHall = withMoods(cityData.townHall, [cityData.tavern, cityData.moodSeen]);
 
         // Buildings and construction come from the reply data (getters), in any view: the observer files them under the
         // city id they belong to, so an island or world view keeps them and a header-less reply can not wipe them.

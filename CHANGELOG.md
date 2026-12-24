@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: mood faces from the Museum's cultural goods list (3.4.0-dev.99)
+- Museum > "Distribute cultural goods" lists every own town with a smiley and its mood word (neutral, euphoric ...). TNT reads those words when the view opens and keeps one per town; the happiness face of the City Info table now takes the newest of Town Hall, Tavern and Museum. Markup not recorded: the view's text is read and each mood word is paired with the last own town name before it. The happiness number stays the Town Hall's.
+
 ### Changed: Tavern is read from the reply only, with a dev probe (3.4.0-dev.98)
 - The reply of Cheers! carries the Tavern view again (proven in a dev report: changeView tavern with the template keys citySatisfaction, js_TavernPopulationGrowth, js_TavernPopulationGrowthValue, plus "Your order was carried out."), so the window-reading after the click (dev.95) is removed. The count of satisfied citizens falls back to the template key `citySatisfaction`. The dev report topic "tavern: last view reply" shows the template figures and the markup around the smiley, to find the face.
 
