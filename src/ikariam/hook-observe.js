@@ -104,7 +104,7 @@ tnt.ikariam.install = function () {
                 }
                 // Museum > Distribute cultural goods: the mood word of every own town
                 const mm = parseMuseumMoods(arr, Object.values(tnt.data?.storage?.city || {}).map(c => c && c.name));
-                if (mm) tnt.core.bus.emit('ikariam:moods.seen', { moods: mm }, 'ikariam');
+                if (mm) tnt.core.bus.emit('ikariam:moods.seen', mm, 'ikariam');
                 const sp = parseSpyReply(arr);   // Hideout and spy mission window: where the spies are
                 if (sp) tnt.core.bus.emit('ikariam:spies.seen', sp, 'ikariam');
                 if (tnt.debug?.report && Array.isArray(arr)) { const m = arr.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /military|combat|battle/i.test(String(t[1][0]))); if (m) { tnt.debug.report(`battles: reply html (${m[1][0]})`, String(m[1][1]).replace(/\s+/g, ' ').slice(0, 15000)); const rs = /<div class="result"[\s\S]*?<div class="footer"/.exec(String(m[1][1])); if (rs) tnt.debug.report('battles: result block (winners, loot)', rs[0].replace(/\s+/g, ' ')); } }

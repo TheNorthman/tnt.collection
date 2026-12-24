@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.99
+// @version      3.4.0-dev.100
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2771,27 +2771,40 @@
       break;
     }
     if (!html) return null;
-    const text2 = html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
+    const text2 = html.replace(/<input\b[^>]*\bvalue="(\d+)"[^>]*>/gi, " [[$1]] ").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
     const names2 = [...ownNames].filter(Boolean).sort((a, b) => b.length - a.length);
     const events = [];
-    const nameRe = new RegExp(`(?<![\\w])(${names2.map(esc2).join("|")})(?![\\w])`, "g"), moodRe = new RegExp(`\\b(${MOODS})\\b`, "gi");
-    let m;
-    while (m = nameRe.exec(text2)) events.push({ pos: m.index, kind: "name", v: m[1] });
-    while (m = moodRe.exec(text2)) events.push({ pos: m.index, kind: "mood", v: m[1].toLowerCase() });
+    const add = (re, kind, f) => {
+      let m;
+      while (m = re.exec(text2)) events.push({ pos: m.index, kind, v: f(m) });
+    };
+    add(new RegExp(`(?<![\\w])(${names2.map(esc2).join("|")})(?![\\w])`, "g"), "name", (m) => m[1]);
+    add(new RegExp(`\\b(${MOODS})\\b`, "gi"), "mood", (m) => m[1].toLowerCase());
+    add(/\[\[(\d+)\]\]/g, "num", (m) => Number(m[1]));
+    add(/\(\s*max\s+(\d+)\s*\)/gi, "max", (m) => Number(m[1]));
     events.sort((a, b) => a.pos - b.pos);
-    const out = [], used = /* @__PURE__ */ new Set();
-    let last = null;
+    const rows = [], used = /* @__PURE__ */ new Set();
+    let cur = null, lastNum = null;
     for (const e of events) {
       if (e.kind === "name") {
-        last = e.v;
+        cur = used.has(e.v) ? null : { town: e.v, mood: null, treaties: null, max: null };
+        if (cur) {
+          used.add(e.v);
+          rows.push(cur);
+        }
+        lastNum = null;
         continue;
       }
-      if (last && !used.has(last)) {
-        out.push({ town: last, mood: e.v });
-        used.add(last);
-      }
+      if (!cur) continue;
+      if (e.kind === "num") lastNum = e.v;
+      else if (e.kind === "max" && cur.max === null) {
+        cur.max = e.v;
+        if (lastNum !== null && cur.treaties === null) cur.treaties = lastNum;
+      } else if (e.kind === "mood" && cur.mood === null) cur.mood = e.v;
     }
-    return out.length ? out : null;
+    const towns = rows.filter((r) => r.mood !== null || r.treaties !== null);
+    const tm = /total of ([\d,]+) cultural goods/i.exec(text2);
+    return towns.length ? { towns, total: tm ? Number(tm[1].replace(/,/g, "")) : null } : null;
   }
 
   // src/ikariam/static/units.js
@@ -3147,7 +3160,7 @@
             }
           }
           const mm = parseMuseumMoods(arr, Object.values(tnt.data?.storage?.city || {}).map((c) => c && c.name));
-          if (mm) tnt.core.bus.emit("ikariam:moods.seen", { moods: mm }, "ikariam");
+          if (mm) tnt.core.bus.emit("ikariam:moods.seen", mm, "ikariam");
           const sp = parseSpyReply(arr);
           if (sp) tnt.core.bus.emit("ikariam:spies.seen", sp, "ikariam");
           if (tnt.debug?.report && Array.isArray(arr)) {
@@ -5045,10 +5058,13 @@
       ctx.bus.on("ikariam:view.refreshed", onView);
       ctx.bus.on("ikariam:moods.seen", (e) => guard("museum moods", () => {
         const cities = tnt.data.storage.city || {}, now = Date.now();
-        for (const { town, mood } of e.payload && e.payload.moods || []) {
+        for (const { town, mood, treaties, max } of e.payload && e.payload.towns || []) {
           const hit = Object.values(cities).find((c) => c && c.name === town);
-          if (hit) hit.moodSeen = { mood, seenAt: now, source: "museum" };
+          if (!hit) continue;
+          if (mood) hit.moodSeen = { mood, seenAt: now, source: "museum" };
+          if (Number.isFinite(treaties)) hit.culturalTreaties = { given: treaties, max: Number.isFinite(max) ? max : null, seenAt: now };
         }
+        if (e.payload && Number.isFinite(e.payload.total)) tnt.data.storage.museum = { totalTreaties: e.payload.total, seenAt: now };
         tnt.core.storage.save();
         tnt.dataCollector.show();
       }));

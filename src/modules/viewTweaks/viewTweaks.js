@@ -290,10 +290,13 @@ export const viewTweaksModule = {
         // Museum > Distribute cultural goods lists the mood word of every own town: keep it with the town (the newest mood wins, see withTavernMood)
         ctx.bus.on('ikariam:moods.seen', (e) => guard('museum moods', () => {
             const cities = tnt.data.storage.city || {}, now = Date.now();
-            for (const { town, mood } of (e.payload && e.payload.moods) || []) {
+            for (const { town, mood, treaties, max } of (e.payload && e.payload.towns) || []) {
                 const hit = Object.values(cities).find(c => c && c.name === town);
-                if (hit) hit.moodSeen = { mood, seenAt: now, source: 'museum' };
+                if (!hit) continue;
+                if (mood) hit.moodSeen = { mood, seenAt: now, source: 'museum' };
+                if (Number.isFinite(treaties)) hit.culturalTreaties = { given: treaties, max: Number.isFinite(max) ? max : null, seenAt: now };   // cultural goods treaties given to this town's museum
             }
+            if (e.payload && Number.isFinite(e.payload.total)) tnt.data.storage.museum = { totalTreaties: e.payload.total, seenAt: now };
             tnt.core.storage.save(); tnt.dataCollector.show();
         }));
         // the Tavern was read (view reply, or the window after Cheers!): happiness and growth are in the stored town, redraw the tables

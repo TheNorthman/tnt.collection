@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: cultural treaties per town are stored (3.4.0-dev.100)
+- Opening Museum > "Distribute cultural goods" now also stores, for every own town, how many cultural treaties it has been given and its maximum (`city.culturalTreaties = { given, max, seenAt }`), and the empire total (`storage.museum.totalTreaties`), for later calculations. Nothing is shown yet. Markup not recorded: the number is the text input in front of "(max N)".
+
 ### Added: mood faces from the Museum's cultural goods list (3.4.0-dev.99)
 - Museum > "Distribute cultural goods" lists every own town with a smiley and its mood word (neutral, euphoric ...). TNT reads those words when the view opens and keeps one per town; the happiness face of the City Info table now takes the newest of Town Hall, Tavern and Museum. Markup not recorded: the view's text is read and each mood word is paired with the last own town name before it. The happiness number stays the Town Hall's.
 
