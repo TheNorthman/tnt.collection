@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.11
+// @version      3.5.0-dev.12
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7300,7 +7300,8 @@ ${line}
     const ctlHead = (t) => `<div style="margin:7px 0 2px;padding-top:4px;border-top:1px solid ${COLOR.dim};font-size:10.5px;font-weight:bold;letter-spacing:.4px;text-transform:uppercase;color:#542C0F">${t}</div>`;
     const metricBar = `${full ? ctlHead("Statistic").replace("margin:7px 0 2px;padding-top:4px;border-top:1px solid " + COLOR.dim + ";", "margin:0 0 2px;") : ""}<div style="margin:2px 0">${METRICS.map(([k, l]) => chip2("data-graph-metric", k, l, mk2 === k)).join("")}</div>`;
     const rangeBar = full ? `${ctlHead("Period")}<div style="margin:2px 0">${RANGES.map(([d, l]) => chip2("data-graph-range", d, l, days === d)).join("")}</div>` : "";
-    const rangeRow = full ? "" : `<div style="margin:2px 0"><span style="font-size:10.5px">Period:</span> ${RANGES.map(([d, l]) => chip2("data-graph-range", d, l, days === d)).join("")}</div>`;
+    const rangeRow = "";
+    const rangeRight = full ? "" : `<span style="float:right"><span style="font-size:10.5px">Period:</span> ${RANGES.map(([d, l]) => chip2("data-graph-range", d, l, days === d)).join("")}</span>`;
     const title = `${mDef[1]}, ${dayText}`;
     const wrap = (body, extra = "") => {
       if (full) {
@@ -7381,7 +7382,7 @@ ${line}
       const items = shown.map(legItem), h = Math.ceil(items.length / 2);
       return `<div style="font-size:10.5px;margin-top:4px">${shown.length < all.length ? `<div style="color:${COLOR.dim}">${all.length - shown.length} more not listed, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">see all</a></div>` : ""}<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 14px"><div>${legHead}${items.slice(0, h).join("")}</div><div>${items.length > 1 ? legHead : ""}${items.slice(h).join("")}</div></div></div>`;
     })();
-    return wrap(`${svg}${legend}`, `${full ? ctlHead("Scale") : ""}<div style="margin:2px 0">${full ? "" : '<span style="font-size:10.5px">View:</span> '}${modeBtn("exact", "Exact")}${modeBtn("abs", "Points gained")}${modeBtn("pct", "% growth")}${modeBtn("shape", "Shape only")}<div style="font-size:10.5px;color:${COLOR.dim};margin-top:2px">${note}, biggest first${metricBusy === mk2 ? ", loading more ..." : ""}</div></div>${presets}`);
+    return wrap(`${svg}${legend}`, `${full ? ctlHead("Scale") : ""}<div style="margin:2px 0">${rangeRight}${full ? "" : '<span style="font-size:10.5px">View:</span> '}${modeBtn("exact", "Exact")}${modeBtn("abs", "Points gained")}${modeBtn("pct", "% growth")}${modeBtn("shape", "Shape only")}<div style="font-size:10.5px;color:${COLOR.dim};margin-top:2px">${note}, biggest first${metricBusy === mk2 ? ", loading more ..." : ""}</div></div>${presets}`);
   }
   function graphsView() {
     const recs = Object.values(db());

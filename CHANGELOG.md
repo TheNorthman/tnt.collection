@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: dashboard graph period buttons on the View line (3.5.0-dev.12)
+- The Period buttons sit at the right end of the View line instead of a row of their own.
+
 ### Added: period buttons on the Intelligence Center graph (3.5.0-dev.11)
 - The dashboard graph has a Period row (7, 14, 30, 90 days, All) under the statistic buttons, so the time scale can be set without opening the graph page. It is the same setting as the graph page's Period (and the title says "last N days" or "all we have"). The dashboard graph used to be fixed at 30 days.
 
