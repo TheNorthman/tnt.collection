@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.117
+// @version      3.4.0-dev.118
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13130,11 +13130,12 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         Number.isFinite(popN) && popN > 0 ? row(`${icon("population", "inhabitants")} Population`, fmt(Math.round(popN))) : "",
         Number.isFinite(freeN) ? row(`${icon("citizen", "free citizens")} Free citizens`, fmt(Math.floor(freeN)), popN ? `${Math.round(Math.floor(freeN) / popN * 100)}%` : "") : "",
         okN(th.netGold) ? row(`${icon("gold", "net gold")} Net gold`, col(th.netGold < 0 ? TIP_COLORS.red : "#2a7a2a", sg(th.netGold) + " /h")) : "",
-        // Scientists: the label is one cell over both lines, centred between them: the count (research in the middle), then the cost (coin in the middle)
+        // Scientists: one line, the count on the right; the research points and what the scientists cost (coin) are the extra information in the middle
         okN(th.scientists) ? (() => {
-          const lbl = `${icon("scientist", "scientists")} Scientists`, rs = okN(th.research) ? `${icon("research", "research points per hour")} ${col("#2a7a2a", sg(th.research) + " /h")}` : "";
-          if (!okN(th.researchCost)) return row(lbl, fmt(th.scientists), rs);
-          return `<tr>${lab(lbl, 2)}${mid(rs)}${val2(fmt(th.scientists))}</tr><tr>${mid(icon("gold", "cost of the scientists"))}${val2(col(TIP_COLORS.red, sg(th.researchCost) + " /h"))}</tr>`;
+          const lbl = `${icon("scientist", "scientists")} Scientists`;
+          const rs = okN(th.research) ? `${icon("research", "research points per hour")} ${col("#2a7a2a", sg(th.research) + " /h")}` : "";
+          const cs = okN(th.researchCost) ? `${icon("gold", "cost of the scientists")} ${col(TIP_COLORS.red, sg(th.researchCost) + " /h")}` : "";
+          return row(lbl, fmt(th.scientists), [rs, cs].filter(Boolean).join(" &nbsp; "));
         })() : okN(th.researchCost) ? row("Cost of scientists", col(TIP_COLORS.red, sg(th.researchCost) + " /h")) : "",
         okN(th.priests) && th.priests > 0 ? row(`${icon("priest", "priests")} Priests`, fmt(th.priests)) : "",
         okN(th.actionPoints) ? row(`${icon("actionPoints", "action points")} Action points`, `${th.actionPoints}${okN(th.actionPointsMax) ? " / " + th.actionPointsMax : ""}`) : "",

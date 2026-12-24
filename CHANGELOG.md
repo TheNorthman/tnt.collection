@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: scientists cost beside the research points (3.4.0-dev.118)
+- The Scientists line of the Town frame is one line again: the count on the right, the research points and then the cost (coin icon) as extra information in the middle.
+
 ### Changed: Town frame lines in three columns (3.4.0-dev.117)
 - The lines of the Town frame (Population, Free citizens, Net gold, Scientists, Priests, Action points, Garrison limit) are now label | extra information in the middle | the important number on the right. Examples: Free citizens 36% in the middle and the count right; Scientists research in the middle and the count right, with the cost line below (coin in the middle); Garrison limit land in the middle and sea on the right.
 
