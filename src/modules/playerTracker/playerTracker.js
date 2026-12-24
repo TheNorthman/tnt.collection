@@ -227,20 +227,20 @@ function box(rec) {
       <div class="content" style="padding:4px 8px;">
         <div>Tracked since ${when(rec.since)}. Towns known: ${towns.length}.${rec.allyTag ? ` Alliance: ${allyLink(rec)}.` : ''} ${nameLink(rec.name)} in the highscore.
           </div>
-        ${dons.length ? `<h4>Donations in the ${dons.length} mine${dons.length === 1 ? '' : 's'} seen <span class="legend"><span style="background:#8fb8e0"></span>${esc(rec.name)}<span style="background:#7cc47c"></span>me</span></h4>
+        ${dons.length && frameOn('icPl_donations') ? `<h4>Donations in the ${dons.length} mine${dons.length === 1 ? '' : 's'} seen <span class="legend"><span style="background:#8fb8e0"></span>${esc(rec.name)}<span style="background:#7cc47c"></span>me</span></h4>
           ${bar({ pct: pct(mineTotal, top), label: `${esc(rec.name)}: ${fmt(mineTotal)}${rel}`, kind: 'info' })}${bar({ pct: pct(ownTotal, top), label: `Me (same mines): ${fmt(ownTotal)}`, kind: 'ok' })}
           <table><colgroup><col style="width:15%"><col style="width:16%"><col style="width:6%"><col style="width:8%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:12%"><col style="width:10%"></colgroup>
           <tr><th>Mine</th><th>Island</th><th class="r">Level</th><th class="r">Workers</th><th class="r">Him</th><th class="r">Me</th><th class="r">Island total</th><th>Share (him / me)</th><th>Seen</th></tr>
           ${dons.map(d => `<tr><td>${mineLink(d)}</td><td>${islandLink(d.islandName || 'island ' + d.islandId, d)}${d.x != null ? ` [${d.x}:${d.y}]` : ''}</td><td class="r">${fmt(d.level)}</td><td class="r">${fmt(d.workers)}</td><td class="r">${fmt(d.amount)}</td><td class="r">${d.total == null ? '?' : fmt(d.own)}</td><td class="r">${d.total == null ? '?' : fmt(d.total)}</td><td>${shareBars(d)}</td><td title="${when(d.seen)}">${ago(d.seen)} ago</td></tr>`).join('')}
           <tr class="tot"><td colspan="4">Total</td><td class="r">${fmt(mineTotal)}</td><td class="r">${fmt(ownTotal)}</td><td class="r">${fmt(dons.reduce((a, d) => a + (d.total || 0), 0))}</td><td colspan="2"></td></tr></table>` : ''}
-        ${scoreTable(rec)}
-        ${highscoreTable(rec)}
-        <h4>Towns</h4>
-        ${towns.length ? `<table><colgroup><col style="width:25%"><col style="width:10%"><col style="width:30%"><col style="width:15%"><col style="width:20%"></colgroup><tr><th>Town</th><th class="r">Level</th><th>Island</th><th>Status</th><th>Seen</th></tr>${towns.map(t => `<tr><td>${esc(t.name)}${spyTag(t.id)}</td><td class="r">${fmt(t.level)}</td><td>${islandLink(t.islandName || 'island ' + t.islandId, t)}${t.x != null ? ` [${t.x}:${t.y}]` : ''}</td><td>${esc(t.state || 'normal')}</td><td title="${when(t.seen)}">${ago(t.seen)} ago</td></tr>`).join('')}</table>` : '<div>No town seen yet. Visit the island the player lives on.</div>'}
-        ${buildingsBlock(towns)}
-        ${days.length ? `<h4>Donated per day</h4><div>${days.map(d => `${d.day} +${fmt(d.delta)}`).join(', ')}</div>` : ''}
-        <h4>Changes (newest first, age: m minutes, h hours, d days, w weeks)</h4>
-        <div style="max-height:260px;overflow:auto;">${log.length ? log.map(logLine).join('') : 'Nothing yet.'}</div>
+        ${frameOn('icPl_scores') ? scoreTable(rec) : ''}
+        ${frameOn('icPl_highscore') ? highscoreTable(rec) : ''}
+        ${frameOn('icPl_towns') ? `<h4>Towns</h4>
+        ${towns.length ? `<table><colgroup><col style="width:25%"><col style="width:10%"><col style="width:30%"><col style="width:15%"><col style="width:20%"></colgroup><tr><th>Town</th><th class="r">Level</th><th>Island</th><th>Status</th><th>Seen</th></tr>${towns.map(t => `<tr><td>${esc(t.name)}${spyTag(t.id)}</td><td class="r">${fmt(t.level)}</td><td>${islandLink(t.islandName || 'island ' + t.islandId, t)}${t.x != null ? ` [${t.x}:${t.y}]` : ''}</td><td>${esc(t.state || 'normal')}</td><td title="${when(t.seen)}">${ago(t.seen)} ago</td></tr>`).join('')}</table>` : '<div>No town seen yet. Visit the island the player lives on.</div>'}` : ''}
+        ${frameOn('icPl_buildings') ? buildingsBlock(towns) : ''}
+        ${days.length && frameOn('icPl_log') ? `<h4>Donated per day</h4><div>${days.map(d => `${d.day} +${fmt(d.delta)}`).join(', ')}</div>` : ''}
+        ${frameOn('icPl_log') ? `<h4>Changes (newest first, age: m minutes, h hours, d days, w weeks)</h4>
+        <div style="max-height:260px;overflow:auto;">${log.length ? log.map(logLine).join('') : 'Nothing yet.'}</div>` : ''}
       </div></div>`;
 }
 // ---- Intelligence Center: dashboard of island frames and player frames, island dashboard, player detail ----
@@ -603,12 +603,12 @@ function islandDashboard(recs, id) {
     const players = isl.sum.players;
     return `${crumbs(islandTitle(isl))}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>${islandTitle(isl)}</h3><div class="content" style="padding:4px 8px;">
       <div>Your towns here: <b>${esc(isl.towns.join(', ') || 'none')}</b> <a class="tntPtGo" data-go-island="${id}">open the island in the game</a></div>
-      ${mineSection('wood')}${mineSection('tradegood')}
-      <h4>Players with towns on this island (${players.length})</h4>
+      ${frameOn('icIsl_wood') ? mineSection('wood') : ''}${frameOn('icIsl_lux') ? mineSection('tradegood') : ''}
+      ${frameOn('icIsl_players') ? `<h4>Players with towns on this island (${players.length})</h4>
       <table><colgroup><col style="width:22%"><col style="width:10%"><col style="width:10%"><col style="width:34%"><col style="width:24%"></colgroup>
       <tr><th>Player</th><th>Alliance</th><th>Status</th><th>Towns here</th><th>Donor rating here</th></tr>
       ${players.map(r => `<tr><td><a class="tntPtGo" data-go-player="${esc(rk(r))}">${esc(r.name)}</a></td><td>${allyLink(r)}</td><td>${stateChip(r)}</td><td style="white-space:normal">${Object.values(r.towns).filter(t => t.islandId === id).map(t => `${esc(t.name)} <span style="color:${COLOR.dim}">L${fmt(t.level)}${t.state ? ' ' + esc(t.state) : ''}${t.plague ? ' plague' : ''}</span>`).join(', ')}</td><td>${gauge(donorRating(r, new Set([id])), true)}</td></tr>`).join('') || '<tr><td colspan="5" style="color:' + COLOR.dim + '">No other player seen here.</td></tr>'}
-      </table></div></div>`;
+      </table>` : ''}</div></div>`;
 }
 
 // Saved Diplomatic Advisor messages (made by the diplomacyInbox module, kept in tnt.data.storage.savedMessages).
@@ -928,11 +928,11 @@ function playerDetail(rec) {
             : zoneBar({ pct: m.d.total > 0 ? Math.min(100, amt / m.d.total * 100) : 0, zones: [{ to: 100, color: amt > 0 ? KIND_COLOR.great : KIND_COLOR.none }], label: `Donated ${fmt(amt)}`, right: `of ${fmt(m.d.total || 0)} on the island` });
         return `<div style="display:flex;gap:6px;align-items:center"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:150px;white-space:nowrap">${m.d.islandId ? `<a class="tntPtGo" data-go-idash="${m.d.islandId}" title="Open the island page">${esc(m.d.islandName || 'island ' + m.d.islandId)}</a>` : esc(m.d.islandName || 'island ' + m.d.islandId)}</span><span style="flex:1">${bar}</span></div>`;
     }).join('');
-    return `${crumbs(esc(rec.name))}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>Status and donor rating</h3><div class="content" style="padding:4px 8px;">
+    return `${crumbs(esc(rec.name))}${!frameOn('icPl_status') ? '' : `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>Status and donor rating</h3><div class="content" style="padding:4px 8px;">
       <div>Status: ${stateBtns}</div>
       <h4>Donor rating <span style="font-weight:normal;color:${COLOR.dim}">(donated against the share his workers ask for)</span></h4>${why}${none}${rt.mines.length > 1 ? `<div style="border-top:1px solid ${COLOR.dim};margin:5px 0 3px;padding-top:3px"><div style="font-size:10.5px;font-weight:bold;color:#542C0F">Total, all islands</div>${gauge(rt, false)}</div>` : gauge(rt, false)}
       <div style="font-size:10.5px;color:${COLOR.dim}">Each mine's donations are shared out by workers: a player with 20% of the workers is expected to give about 20% of what is donated. The rating is what he gave divided by that, over all mines seen. Below 0.35x is poor, below 0.8x low, up to 1.2x fair, above that generous. Worker numbers are the ones shown when we last saw the mine.</div>
-    </div></div>${battleBoxFor(withPlayer(bstore(), [rec.name, ...(rec.aliases || [])], ownTownNames()), 'Battles with this player')}${ikaBox(rec)}${box(rec)}`;
+    </div></div>`}${frameOn('icPl_battles') ? battleBoxFor(withPlayer(bstore(), [rec.name, ...(rec.aliases || [])], ownTownNames()), 'Battles with this player') : ''}${frameOn('icPl_online') ? ikaBox(rec) : ''}${box(rec)}`;
 }
 
 
@@ -1109,6 +1109,8 @@ const sideKind = () => (nav.v === 'map' && !!(tnt.data.storage.playerTracker || 
 const sideWanted = () => !sideBroken;
 // a dashboard area in its own frame that folds in and out; the state is remembered (storage playerTracker.fold)
 // the dashboard frames in the order the user dragged them (storage playerTracker.secOrder); a frame without a name goes last
+// Options > Intelligence Center: frames of the island and player detail views can be switched off (settings icIsl_<key>, icPl_<key>, default on)
+const frameOn = (k) => opt(k, true) !== false;
 const SEC_KEYS = ['islands', 'bad', 'battles', 'spies', 'graph', 'players'];
 function orderSecs(list) {
     const order = (tnt.data.storage.playerTracker || {}).secOrder || SEC_KEYS;

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Intelligence Center options sorted into frames, island and player detail frames can be switched off (3.4.0-dev.111)
+- Options > Intelligence Center now has: Reading data, Left column (Status box), Island detail frames (Saw Mill, Luxury mine, Players on the island), Intelligence Center frames (the six dashboard frames) and Player detail frames (Status and donor rating, Battles, Online data, Donations, Points and scores, Highscore positions, Towns, Inside the towns, Donated per day and changes). All on by default (settings icIsl_*, icPl_*).
+
 ### Changed: Intelligence Center options intro on the full width (3.4.0-dev.110)
 - The intro text of Options > Intelligence Center is on top over the whole width; the two frames (Reading data, Dashboard) come below it in two columns.
 

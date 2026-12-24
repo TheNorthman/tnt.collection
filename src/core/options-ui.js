@@ -232,14 +232,29 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             ['tntIcAutoBattles', on('icAutoBattles'), 'Read battle reports', 'Read and store new combat reports in the background when the General alerts, and once a day (the game deletes old reports)'],
             ['tntIcAutoHighscore', on('icAutoHighscore'), 'Read the highscore', 'Read the highscore positions of the followed players in the background, one player every few minutes'],
             ['tntIcOnlineData', on('icOnlineData'), 'Use online data', 'Ask a public online service for town lists and score history of followed players (only public player names are sent)']
-        ])), section('Dashboard', rows([
-            ['tntIcShow_islands', on('icShow_islands'), 'Islands frame', ''],
-            ['tntIcShow_bad', on('icShow_bad'), 'Weakest donors frame', ''],
-            ['tntIcShow_battles', on('icShow_battles'), 'Latest battles frame', ''],
-            ['tntIcShow_spies', on('icShow_spies'), 'Spies abroad frame', ''],
-            ['tntIcShow_graph', on('icShow_graph'), 'Graph frame', ''],
-            ['tntIcShow_players', on('icShow_players'), 'Players frame', ''],
+        ])) + section('Left column', rows([
             ['tntIcShowStatus', on('icShowStatus'), 'Status box', 'The Status box in the left column with the highscore and battle readings']
+        ])) + section('Island detail frames', rows([
+            ['tntIcIsl_wood', on('icIsl_wood'), 'Saw Mill (wood)', ''],
+            ['tntIcIsl_lux', on('icIsl_lux'), 'Luxury mine', ''],
+            ['tntIcIsl_players', on('icIsl_players'), 'Players with towns on the island', '']
+        ])), section('Intelligence Center frames', rows([
+            ['tntIcShow_islands', on('icShow_islands'), 'Islands', ''],
+            ['tntIcShow_bad', on('icShow_bad'), 'Weakest donors', ''],
+            ['tntIcShow_battles', on('icShow_battles'), 'Latest battles', ''],
+            ['tntIcShow_spies', on('icShow_spies'), 'Spies abroad', ''],
+            ['tntIcShow_graph', on('icShow_graph'), 'Graph', ''],
+            ['tntIcShow_players', on('icShow_players'), 'Players', '']
+        ])) + section('Player detail frames', rows([
+            ['tntIcPl_status', on('icPl_status'), 'Status and donor rating', ''],
+            ['tntIcPl_battles', on('icPl_battles'), 'Battles with this player', ''],
+            ['tntIcPl_online', on('icPl_online'), 'Online data', ''],
+            ['tntIcPl_donations', on('icPl_donations'), 'Donations in the mines', ''],
+            ['tntIcPl_scores', on('icPl_scores'), 'Points and scores', ''],
+            ['tntIcPl_highscore', on('icPl_highscore'), 'Highscore positions', ''],
+            ['tntIcPl_towns', on('icPl_towns'), 'Towns', ''],
+            ['tntIcPl_buildings', on('icPl_buildings'), 'Inside the towns (buildings)', ''],
+            ['tntIcPl_log', on('icPl_log'), 'Donated per day and changes', '']
         ])));
         // [label, pane, icon]: the navigation is a game side box (the changeHTML trick, see playerTracker): the mainbox holds the content of the chosen area
         const I = (d) => `<svg viewBox="0 0 16 16" width="16" height="16" style="vertical-align:-3px;margin-right:7px" fill="none" stroke="#542C0F" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -375,6 +390,9 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntIcAutoFollow': 'icAutoFollow', 'tntIcAutoBattles': 'icAutoBattles', 'tntIcAutoHighscore': 'icAutoHighscore', 'tntIcOnlineData': 'icOnlineData',
             'tntIcShow_islands': 'icShow_islands', 'tntIcShow_bad': 'icShow_bad', 'tntIcShow_battles': 'icShow_battles', 'tntIcShow_spies': 'icShow_spies',
             'tntIcShow_graph': 'icShow_graph', 'tntIcShow_players': 'icShow_players', 'tntIcShowStatus': 'icShowStatus',
+            'tntIcIsl_wood': 'icIsl_wood', 'tntIcIsl_lux': 'icIsl_lux', 'tntIcIsl_players': 'icIsl_players',
+            'tntIcPl_status': 'icPl_status', 'tntIcPl_battles': 'icPl_battles', 'tntIcPl_online': 'icPl_online', 'tntIcPl_donations': 'icPl_donations', 'tntIcPl_scores': 'icPl_scores',
+            'tntIcPl_highscore': 'icPl_highscore', 'tntIcPl_towns': 'icPl_towns', 'tntIcPl_buildings': 'icPl_buildings', 'tntIcPl_log': 'icPl_log',
             'tntTooltipShowTransports': 'tooltipShowTransports',
             'tntTooltipShowProduction': 'tooltipShowProduction',
             'tntWorldDimUninhabited': 'worldDimUninhabited',
