@@ -430,7 +430,7 @@ const GRAPH_COLORS = ['#d62728', '#1f77b4', '#2ca02c', '#ff7f0e', '#9467bd', '#1
 const GRAPH_GREY = '#b8b09a';
 // graph views: 'abs' = points gained, 'pct' = growth in % of the player's own start score (a small player is as visible as a big one),
 // 'shape' = every line scaled to its own highest value. A click on a name in the legend hides that line (the others then fill the graph).
-let graphMode = 'abs';
+let graphMode = 'exact';   // 'exact' = the real scores (default since dev.142)
 const graphHidden = new Set();
 // what the graph draws: [key, label, ika-map scoreType]. Donations come with the daily update, the others are fetched when picked (once a day per player).
 const METRICS = [['score', 'Total score', 'score', 'score'], ['builders', 'Master builders', null, 'building_score_main'], ['buildings', 'Building levels', null, 'building_score_secondary'], ['research', 'Scientists', null, 'research_score_main'], ['researchLv', 'Levels of research', null, 'research_score_secondary'], ['army', 'Military', 'army_score_main', 'army_score_main'], ['ships', 'Gold stock', 'trader_score_secondary', 'trader_score_secondary'], ['offense', 'Offensive points', 'offense', 'offense'], ['defense', 'Defence points', 'defense', 'defense'], ['trade', 'Trader', 'trade', 'trade'], ['resources', 'Resources', 'resources', 'resources'], ['donations', 'Donations', 'donations', 'donations'], ['pillaging', 'Pillaging', 'pillaging', 'pillaging']];   // [key, label, ika-map scoreType, TNT highscore category]
@@ -488,7 +488,7 @@ let pgFocus = '', pgShown = new Set();
 function donationGraph(recs, full = false, focus = '') {
     if (focus !== pgFocus) { pgFocus = focus; pgShown = new Set(); }
     if (full) graphCtl = '';
-    { const pt0 = tnt.data.storage.playerTracker || {}; graphMode = ['abs', 'pct', 'shape'].includes(pt0.graphMode) ? pt0.graphMode : 'abs'; graphHidden.clear(); (pt0.graphHide || []).forEach(n => graphHidden.add(n)); }
+    { const pt0 = tnt.data.storage.playerTracker || {}; graphMode = pt0.graphModeV === 2 && ['exact', 'abs', 'pct', 'shape'].includes(pt0.graphMode) ? pt0.graphMode : 'exact'; graphHidden.clear(); (pt0.graphHide || []).forEach(n => graphHidden.add(n)); }
         const now = Date.now(), days = full ? graphDays() : 30, from = days ? now - days * 86400000 : 0;
     const dayText = days ? `last ${days} days` : 'all we have';
     const mk = graphMetric(), mDef = METRICS.find(m => m[0] === mk);
@@ -517,7 +517,7 @@ function donationGraph(recs, full = false, focus = '') {
     const presetOut = focus ? new Set(others.filter(l => l.name !== focus && !pgShown.has(l.name)).map(l => l.name)) : new Set(sel === 'me' ? others.map(l => l.name) : sel === 'top5' ? others.slice(0, Math.max(0, others.length - 5)).map(l => l.name) : sel === 'small5' ? others.slice(5).map(l => l.name) : []);
     const isOff = (l) => (focus ? presetOut.has(l.name) : graphHidden.has(l.name) || presetOut.has(l.name));
     const lines = all.filter(l => !isOff(l));
-    const val = (l, x) => (graphMode === 'pct' ? (l.pts[0].p > 0 ? (x.p - l.pts[0].p) / l.pts[0].p * 100 : 0) : x.p - l.pts[0].p);
+    const val = (l, x) => (graphMode === 'exact' ? x.p : graphMode === 'pct' ? (l.pts[0].p > 0 ? (x.p - l.pts[0].p) / l.pts[0].p * 100 : 0) : x.p - l.pts[0].p);
     // falls are drawn too: the scale runs from the lowest to the highest value (always including 0); shape view scales a line by its biggest move up or down
     const shape = graphMode === 'shape';
     const peak = (l) => Math.max(1e-9, ...l.pts.map(x => Math.abs(val(l, x))));
@@ -526,8 +526,9 @@ function donationGraph(recs, full = false, focus = '') {
     let svg = `<div style="color:${COLOR.dim};padding:8px">All lines are hidden. Click a name below to show it.</div>`;
     if (lines.length) {
         const allV = lines.flatMap(l => l.pts.map(x => norm(l, x)));
-        const lo = Math.min(0, ...allV);
-        let hi = Math.max(0, ...allV); if (hi - lo < 1e-9) hi = lo + 1;
+        let lo = Math.min(0, ...allV), hi = Math.max(0, ...allV);
+        if (graphMode === 'exact') { const mn = Math.min(...allV), mx = Math.max(...allV), pad = Math.max(1e-9, (mx - mn) * 0.04); lo = mn - pad; hi = mx + pad; }   // the real scores: the scale fits the lines, it does not start at 0
+        if (hi - lo < 1e-9) hi = lo + 1;
         const t0 = Math.min(...lines.map(l => l.pts[0].t)), t1 = Math.max(...lines.map(l => l.pts[l.pts.length - 1].t));
         const X = (t) => 4 + (t - t0) / Math.max(1, t1 - t0) * (W - 8), Y = (v) => H - 6 - (v - lo) / Math.max(1e-9, hi - lo) * (H - 14);
         const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => lo + (hi - lo) * f);
@@ -544,7 +545,7 @@ function donationGraph(recs, full = false, focus = '') {
     }
     const modeBtn = (k, label) => chip('data-graph-mode', k, label, graphMode === k);
     const presets = full ? `${ctlHead('Players shown')}<div style="margin:2px 0">${chip('data-graph-sel', 'all', 'All', sel === 'all')}${chip('data-graph-sel', 'top5', 'Biggest 5', sel === 'top5')}${chip('data-graph-sel', 'small5', 'Smallest 5', sel === 'small5')}${chip('data-graph-sel', 'me', 'Only me', sel === 'me')}</div>` : '';
-    const note = { abs: 'points gained per player', pct: 'growth in % of each player\'s own score', shape: 'each line scaled to its own highest value' }[graphMode];
+    const note = { exact: 'the real value of each player at every reading', abs: 'points gained per player', pct: 'growth in % of each player\'s own score', shape: 'each line scaled to its own highest value' }[graphMode];
     const byBig = all.slice().sort((a, b) => b.gain - a.gain);   // biggest gain first, you in your place like anybody else
     const shown = full ? byBig : byBig.filter((l, i) => i < 12 || l.me || (focus && l.name === focus));   // the compact graph lists only you and the biggest in its legend, the page lists everybody
     const legItem = (l) => { const off = isOff(l); return `<a class="tntPtGo" ${focus ? 'data-pg-line' : 'data-graph-hide'}="${esc(l.name)}"${!focus && presetOut.has(l.name) ? ' data-preset-off="1"' : ''} title="Click to ${off ? 'show' : 'hide'} this line" style="display:flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;padding:1px 3px;border-bottom:1px dotted #e2d6a8;${off ? 'opacity:.4;text-decoration:line-through' : ''}"><b style="color:${colorOf(l)};flex:none;width:12px;text-align:center">${l.me ? '\u2509' : '\u25A0'}</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;${l.me ? 'font-weight:bold' : ''}">${l.me ? 'Me' : esc(l.name)}</span><span style="flex:none;width:76px;text-align:right;font-variant-numeric:tabular-nums">${l.gain > 0 ? '+' : ''}${fmt(l.gain)}</span><span style="flex:none;width:46px;text-align:right;color:${COLOR.dim};font-variant-numeric:tabular-nums">${l.pct ? `${l.pct > 0 ? '+' : ''}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%` : ''}</span></a>`; };
@@ -564,7 +565,7 @@ function donationGraph(recs, full = false, focus = '') {
             const items = shown.map(legItem), h = Math.ceil(items.length / 2);
             return `<div style="font-size:10.5px;margin-top:4px">${shown.length < all.length ? `<div style="color:${COLOR.dim}">${all.length - shown.length} more not listed, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">see all</a></div>` : ''}<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 14px"><div>${legHead}${items.slice(0, h).join('')}</div><div>${items.length > 1 ? legHead : ''}${items.slice(h).join('')}</div></div></div>`;
         })();
-    return wrap(`${svg}${legend}`, `${full ? ctlHead('Scale') : ''}<div style="margin:2px 0">${full ? '' : '<span style="font-size:10.5px">View:</span> '}${modeBtn('abs', 'Points')}${modeBtn('pct', '% growth')}${modeBtn('shape', 'Shape only')}<div style="font-size:10.5px;color:${COLOR.dim};margin-top:2px">${note}, biggest first${metricBusy === mk ? ', loading more ...' : ''}</div></div>${presets}`);
+    return wrap(`${svg}${legend}`, `${full ? ctlHead('Scale') : ''}<div style="margin:2px 0">${full ? '' : '<span style="font-size:10.5px">View:</span> '}${modeBtn('exact', 'Exact')}${modeBtn('abs', 'Points gained')}${modeBtn('pct', '% growth')}${modeBtn('shape', 'Shape only')}<div style="font-size:10.5px;color:${COLOR.dim};margin-top:2px">${note}, biggest first${metricBusy === mk ? ', loading more ...' : ''}</div></div>${presets}`);
 }
 function graphsView() {
     const recs = Object.values(db());
@@ -1670,7 +1671,7 @@ function onClick(e) {
     const gme = t.closest('[data-graph-metric]');
     if (gme) { (tnt.data.storage.playerTracker ||= { players: {} }).graphMetric = gme.getAttribute('data-graph-metric'); save(); rerender(); return; }
     const gm = t.closest('[data-graph-mode]');
-    if (gm) { graphMode = gm.getAttribute('data-graph-mode'); (tnt.data.storage.playerTracker ||= { players: {} }).graphMode = graphMode; save(); rerender(); return; }
+    if (gm) { graphMode = gm.getAttribute('data-graph-mode'); (tnt.data.storage.playerTracker ||= { players: {} }).graphMode = graphMode; tnt.data.storage.playerTracker.graphModeV = 2; save(); rerender(); return; }
     const gh = t.closest('[data-graph-hide]');
     if (gh) {
         const n = gh.getAttribute('data-graph-hide'), pt = (tnt.data.storage.playerTracker ||= { players: {} });

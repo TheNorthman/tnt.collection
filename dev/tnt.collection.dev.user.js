@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.141
+// @version      3.4.0-dev.142
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7151,7 +7151,7 @@ ${line}
   var statTile = (icon2, big, label, sub) => `<div class="tntStat"><div class="tntStatIcon">${icon2}</div><div><div class="tntStatBig">${big}</div><div class="tntStatLabel">${label}</div><div class="tntStatSub">${sub}</div></div></div>`;
   var GRAPH_COLORS = ["#d62728", "#1f77b4", "#2ca02c", "#ff7f0e", "#9467bd", "#17becf", "#8c564b", "#e377c2", "#bcbd22"];
   var GRAPH_GREY = "#b8b09a";
-  var graphMode = "abs";
+  var graphMode = "exact";
   var graphHidden = /* @__PURE__ */ new Set();
   var METRICS = [["score", "Total score", "score", "score"], ["builders", "Master builders", null, "building_score_main"], ["buildings", "Building levels", null, "building_score_secondary"], ["research", "Scientists", null, "research_score_main"], ["researchLv", "Levels of research", null, "research_score_secondary"], ["army", "Military", "army_score_main", "army_score_main"], ["ships", "Gold stock", "trader_score_secondary", "trader_score_secondary"], ["offense", "Offensive points", "offense", "offense"], ["defense", "Defence points", "defense", "defense"], ["trade", "Trader", "trade", "trade"], ["resources", "Resources", "resources", "resources"], ["donations", "Donations", "donations", "donations"], ["pillaging", "Pillaging", "pillaging", "pillaging"]];
   var graphMetric = () => {
@@ -7255,7 +7255,7 @@ ${line}
     if (full) graphCtl = "";
     {
       const pt0 = tnt.data.storage.playerTracker || {};
-      graphMode = ["abs", "pct", "shape"].includes(pt0.graphMode) ? pt0.graphMode : "abs";
+      graphMode = pt0.graphModeV === 2 && ["exact", "abs", "pct", "shape"].includes(pt0.graphMode) ? pt0.graphMode : "exact";
       graphHidden.clear();
       (pt0.graphHide || []).forEach((n2) => graphHidden.add(n2));
     }
@@ -7293,7 +7293,7 @@ ${line}
     const presetOut = focus ? new Set(others.filter((l) => l.name !== focus && !pgShown.has(l.name)).map((l) => l.name)) : new Set(sel === "me" ? others.map((l) => l.name) : sel === "top5" ? others.slice(0, Math.max(0, others.length - 5)).map((l) => l.name) : sel === "small5" ? others.slice(5).map((l) => l.name) : []);
     const isOff = (l) => focus ? presetOut.has(l.name) : graphHidden.has(l.name) || presetOut.has(l.name);
     const lines2 = all.filter((l) => !isOff(l));
-    const val2 = (l, x) => graphMode === "pct" ? l.pts[0].p > 0 ? (x.p - l.pts[0].p) / l.pts[0].p * 100 : 0 : x.p - l.pts[0].p;
+    const val2 = (l, x) => graphMode === "exact" ? x.p : graphMode === "pct" ? l.pts[0].p > 0 ? (x.p - l.pts[0].p) / l.pts[0].p * 100 : 0 : x.p - l.pts[0].p;
     const shape = graphMode === "shape";
     const peak = (l) => Math.max(1e-9, ...l.pts.map((x) => Math.abs(val2(l, x))));
     const norm2 = (l, x) => shape ? val2(l, x) / peak(l) : val2(l, x);
@@ -7301,8 +7301,12 @@ ${line}
     let svg = `<div style="color:${COLOR.dim};padding:8px">All lines are hidden. Click a name below to show it.</div>`;
     if (lines2.length) {
       const allV = lines2.flatMap((l) => l.pts.map((x) => norm2(l, x)));
-      const lo = Math.min(0, ...allV);
-      let hi2 = Math.max(0, ...allV);
+      let lo = Math.min(0, ...allV), hi2 = Math.max(0, ...allV);
+      if (graphMode === "exact") {
+        const mn = Math.min(...allV), mx = Math.max(...allV), pad = Math.max(1e-9, (mx - mn) * 0.04);
+        lo = mn - pad;
+        hi2 = mx + pad;
+      }
       if (hi2 - lo < 1e-9) hi2 = lo + 1;
       const t0 = Math.min(...lines2.map((l) => l.pts[0].t)), t1 = Math.max(...lines2.map((l) => l.pts[l.pts.length - 1].t));
       const X = (t) => 4 + (t - t0) / Math.max(1, t1 - t0) * (W - 8), Y = (v) => H - 6 - (v - lo) / Math.max(1e-9, hi2 - lo) * (H - 14);
@@ -7322,7 +7326,7 @@ ${line}
     }
     const modeBtn = (k, label) => chip2("data-graph-mode", k, label, graphMode === k);
     const presets = full ? `${ctlHead("Players shown")}<div style="margin:2px 0">${chip2("data-graph-sel", "all", "All", sel === "all")}${chip2("data-graph-sel", "top5", "Biggest 5", sel === "top5")}${chip2("data-graph-sel", "small5", "Smallest 5", sel === "small5")}${chip2("data-graph-sel", "me", "Only me", sel === "me")}</div>` : "";
-    const note = { abs: "points gained per player", pct: "growth in % of each player's own score", shape: "each line scaled to its own highest value" }[graphMode];
+    const note = { exact: "the real value of each player at every reading", abs: "points gained per player", pct: "growth in % of each player's own score", shape: "each line scaled to its own highest value" }[graphMode];
     const byBig = all.slice().sort((a, b) => b.gain - a.gain);
     const shown = full ? byBig : byBig.filter((l, i) => i < 12 || l.me || focus && l.name === focus);
     const legItem = (l) => {
@@ -7342,7 +7346,7 @@ ${line}
       const items = shown.map(legItem), h = Math.ceil(items.length / 2);
       return `<div style="font-size:10.5px;margin-top:4px">${shown.length < all.length ? `<div style="color:${COLOR.dim}">${all.length - shown.length} more not listed, <a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">see all</a></div>` : ""}<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 14px"><div>${legHead}${items.slice(0, h).join("")}</div><div>${items.length > 1 ? legHead : ""}${items.slice(h).join("")}</div></div></div>`;
     })();
-    return wrap(`${svg}${legend}`, `${full ? ctlHead("Scale") : ""}<div style="margin:2px 0">${full ? "" : '<span style="font-size:10.5px">View:</span> '}${modeBtn("abs", "Points")}${modeBtn("pct", "% growth")}${modeBtn("shape", "Shape only")}<div style="font-size:10.5px;color:${COLOR.dim};margin-top:2px">${note}, biggest first${metricBusy === mk2 ? ", loading more ..." : ""}</div></div>${presets}`);
+    return wrap(`${svg}${legend}`, `${full ? ctlHead("Scale") : ""}<div style="margin:2px 0">${full ? "" : '<span style="font-size:10.5px">View:</span> '}${modeBtn("exact", "Exact")}${modeBtn("abs", "Points gained")}${modeBtn("pct", "% growth")}${modeBtn("shape", "Shape only")}<div style="font-size:10.5px;color:${COLOR.dim};margin-top:2px">${note}, biggest first${metricBusy === mk2 ? ", loading more ..." : ""}</div></div>${presets}`);
   }
   function graphsView() {
     const recs = Object.values(db());
@@ -9133,6 +9137,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     if (gm) {
       graphMode = gm.getAttribute("data-graph-mode");
       ((_d = tnt.data.storage).playerTracker || (_d.playerTracker = { players: {} })).graphMode = graphMode;
+      tnt.data.storage.playerTracker.graphModeV = 2;
       save();
       rerender();
       return;

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: graphs show the exact values (3.4.0-dev.142)
+- The Intelligence Center graphs started every line at 0 and drew only the change. New scale "Exact" (now the first button and the default) draws the real value of each player at every reading; the vertical scale fits the lines instead of starting at 0. The old "Points" scale is renamed "Points gained"; "% growth" and "Shape only" stay. The Gain and % columns in the list are unchanged.
+
 ### Fixed: wine on its way counts in the use bar (3.4.0-dev.141)
 - The wine tooltips (town, wine resource, wine header list) ignored transports that were still on their way: the use bar said "4h 47m" and "short for 24h 980" although 2,000 wine was arriving. The incoming wine now counts as stock for the runway bar, the "Wine lasts" figure and the "short for 24h" chip.
 
