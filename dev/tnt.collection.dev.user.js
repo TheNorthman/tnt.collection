@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.109
+// @version      3.4.0-dev.110
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -995,7 +995,7 @@
       ["tntWorldDimUninhabited", tnt.settings.get("worldDimUninhabited", true) !== false, "Dim uninhabited islands", "Show islands without any towns at half brightness on the world map"]
     ])), "");
     const on = (k) => tnt.settings.get(k, true) !== false;
-    const tabIC = cols((tnt.playerTracker?.optionsHtml?.() || "") + section("Reading data", rows([
+    const tabIC = (tnt.playerTracker?.optionsHtml?.() || "") + cols(section("Reading data", rows([
       ["tntIcAutoFollow", on("icAutoFollow"), "Follow players on my islands", "Follow every player who has a town on an island where you have a town"],
       ["tntIcAutoBattles", on("icAutoBattles"), "Read battle reports", "Read and store new combat reports in the background when the General alerts, and once a day (the game deletes old reports)"],
       ["tntIcAutoHighscore", on("icAutoHighscore"), "Read the highscore", "Read the highscore positions of the followed players in the background, one player every few minutes"],

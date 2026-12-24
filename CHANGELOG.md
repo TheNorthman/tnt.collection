@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Intelligence Center options intro on the full width (3.4.0-dev.110)
+- The intro text of Options > Intelligence Center is on top over the whole width; the two frames (Reading data, Dashboard) come below it in two columns.
+
 ### Added: Intelligence Center options tab has the on/off options (3.4.0-dev.109)
 - Options > Intelligence Center now lists the switches: follow players on my islands, read battle reports, read the highscore, use online data, each dashboard frame (Islands, Weakest donors, Latest battles, Spies abroad, Graph, Players) and the Status box. They are the settings the code already read (icAutoFollow, icAutoBattles, icAutoHighscore, icOnlineData, icShow_*, icShowStatus), all on by default, so nothing changes until a box is unticked.
 

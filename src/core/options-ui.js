@@ -227,7 +227,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
         ])), '');
 
         const on = (k) => tnt.settings.get(k, true) !== false;
-        const tabIC = cols((tnt.playerTracker?.optionsHtml?.() || '') + section('Reading data', rows([
+        const tabIC = (tnt.playerTracker?.optionsHtml?.() || '') + cols(section('Reading data', rows([
             ['tntIcAutoFollow', on('icAutoFollow'), 'Follow players on my islands', 'Follow every player who has a town on an island where you have a town'],
             ['tntIcAutoBattles', on('icAutoBattles'), 'Read battle reports', 'Read and store new combat reports in the background when the General alerts, and once a day (the game deletes old reports)'],
             ['tntIcAutoHighscore', on('icAutoHighscore'), 'Read the highscore', 'Read the highscore positions of the followed players in the background, one player every few minutes'],
