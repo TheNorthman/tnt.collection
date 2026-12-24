@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.118
+// @version      3.4.0-dev.119
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13127,7 +13127,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const lab = (l, span = 1) => `<td${span > 1 ? ` rowspan="${span}"` : ""} style="padding:0 10px 0 0;color:#6b5d3c;white-space:nowrap;${span > 1 ? "vertical-align:middle;" : ""}">${l}</td>`;
       const row = (l, v, m) => `<tr>${lab(l)}${mid(m)}${val2(v)}</tr>`;
       const rows = [
-        Number.isFinite(popN) && popN > 0 ? row(`${icon("population", "inhabitants")} Population`, fmt(Math.round(popN))) : "",
+        Number.isFinite(popN) && popN > 0 ? row(`${icon("population", "inhabitants")} Population`, okN(th.housing) && th.housing > 0 && popN >= th.housing - 0.5 ? col("#2a7a2a", fmt(Math.round(popN))) : fmt(Math.round(popN))) : "",
         Number.isFinite(freeN) ? row(`${icon("citizen", "free citizens")} Free citizens`, fmt(Math.floor(freeN)), popN ? `${Math.round(Math.floor(freeN) / popN * 100)}%` : "") : "",
         okN(th.netGold) ? row(`${icon("gold", "net gold")} Net gold`, col(th.netGold < 0 ? TIP_COLORS.red : "#2a7a2a", sg(th.netGold) + " /h")) : "",
         // Scientists: one line, the count on the right; the research points and what the scientists cost (coin) are the extra information in the middle
@@ -13138,7 +13138,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           return row(lbl, fmt(th.scientists), [rs, cs].filter(Boolean).join(" &nbsp; "));
         })() : okN(th.researchCost) ? row("Cost of scientists", col(TIP_COLORS.red, sg(th.researchCost) + " /h")) : "",
         okN(th.priests) && th.priests > 0 ? row(`${icon("priest", "priests")} Priests`, fmt(th.priests)) : "",
-        okN(th.actionPoints) ? row(`${icon("actionPoints", "action points")} Action points`, `${th.actionPoints}${okN(th.actionPointsMax) ? " / " + th.actionPointsMax : ""}`) : "",
+        okN(th.actionPoints) ? row(`${icon("actionPoints", "action points")} Action points`, okN(th.actionPointsMax) && th.actionPoints >= th.actionPointsMax ? col("#2a7a2a", `${th.actionPoints} / ${th.actionPointsMax}`) : `${th.actionPoints}${okN(th.actionPointsMax) ? " / " + th.actionPointsMax : ""}`) : "",
         okN(th.garrisonLand) ? row(`${HELM_ICON}Garrison limit`, okN(th.garrisonSea) ? `${icon("garrisonSea", "sea garrison limit")} ${fmt(th.garrisonSea)}` : "", `${icon("garrisonLand", "land garrison limit")} ${fmt(th.garrisonLand)}`) : ""
       ].filter(Boolean).join("");
       const bars = [];

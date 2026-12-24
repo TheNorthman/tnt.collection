@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: numbers at their maximum are bold green in the Town frame (3.4.0-dev.119)
+- Action points (all used up to the maximum) and Population (at the housing space) show in bold green when they are at their maximum. Those are the only figures of the frame that have a known maximum; tell me if another one should count.
+
 ### Changed: scientists cost beside the research points (3.4.0-dev.118)
 - The Scientists line of the Town frame is one line again: the count on the right, the research points and then the cost (coin icon) as extra information in the middle.
 
