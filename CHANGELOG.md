@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: scientists cost marked with the coin icon (3.4.0-dev.115)
+- The second line of the Scientists label in the Town frame shows the gold coin icon instead of the word "cost".
+
 ### Changed: Scientists label centred over its two lines in the Town frame (3.4.0-dev.114)
 - In the Town frame of the Town Hall and Palace tooltips the "Scientists" label is one cell over both its lines (count with research, and the cost, now marked "cost"), vertically centred between them.
 

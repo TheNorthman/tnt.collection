@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.114
+// @version      3.4.0-dev.115
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13131,7 +13131,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           const lab = `${icon("scientist", "scientists")} Scientists`, v1 = fmt(th.scientists) + (okN(th.research) ? ` \xB7 ${icon("research", "research points per hour")} ${col("#2a7a2a", sg(th.research) + " /h")}` : "");
           const cell = (v) => `<td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td>`;
           if (!okN(th.researchCost)) return row(lab, v1);
-          return `<tr><td rowspan="2" style="padding:0 10px 0 0;color:#6b5d3c;white-space:nowrap;vertical-align:middle;">${lab}</td>${cell(v1)}</tr><tr>${cell(`<span style="font-weight:normal;color:#6b5d3c;">cost</span> ${col(TIP_COLORS.red, sg(th.researchCost) + " /h")}`)}</tr>`;
+          return `<tr><td rowspan="2" style="padding:0 10px 0 0;color:#6b5d3c;white-space:nowrap;vertical-align:middle;">${lab}</td>${cell(v1)}</tr><tr>${cell(`${icon("gold", "cost of the scientists")} ${col(TIP_COLORS.red, sg(th.researchCost) + " /h")}`)}</tr>`;
         })() : okN(th.researchCost) ? row("Cost of scientists", col(TIP_COLORS.red, sg(th.researchCost) + " /h")) : "",
         okN(th.priests) && th.priests > 0 ? row(`${icon("priest", "priests")} Priests`, fmt(th.priests)) : "",
         okN(th.actionPoints) ? row(`${icon("actionPoints", "action points")} Action points`, `${th.actionPoints}${okN(th.actionPointsMax) ? " / " + th.actionPointsMax : ""}`) : "",
