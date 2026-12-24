@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: every transport is a line in the Transport cell bar (3.5.0-dev.3)
+- The cell's progress bar shows up to 5 transports of that kind as black lines at their place on the way; the green fill reaches the one that is furthest.
+
 ### Changed: Transport columns same width, progress bar background (3.5.0-dev.2)
 - Both Transport columns are 46 px wide. A cell's background is a green progress bar of the next transport of that kind (merchant ship or freighter) coming to the town: loading plus journey, same figures as the race track in the Transport frame. No bar while the journey time of the route is not learned yet.
 

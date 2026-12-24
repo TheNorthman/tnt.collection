@@ -111,8 +111,10 @@ tnt.tableBuilder = {
             shipsIn[id] = shipsTotals(fl);
             // the next transport of each kind (fleets come soonest first): how far it has come is the cell's background
             const prog = (f) => (f ? transportProgress(f, tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.fleetLoad, now) : null);
-            shipsIn[id].pctTransporter = prog(fl.find(f => !f.troops && (f.ships?.transport || f.ships?.premium)));
-            shipsIn[id].pctFreighter = prog(fl.find(f => !f.troops && f.ships?.freighter));
+            // up to 5 transports of each kind (soonest first), each one a black line in the bar
+            const progs = (test) => fl.filter(f => !f.troops && test(f)).slice(0, 5).map(prog).filter(v => v !== null);
+            shipsIn[id].pctTransporter = progs(f => f.ships?.transport || f.ships?.premium);
+            shipsIn[id].pctFreighter = progs(f => f.ships?.freighter);
         });
         const anyShips = sortedCityIds.some(id => shipsIn[id].transporter > 0 || shipsIn[id].freighter > 0);
         if (!anyShips && !this.configMode.resources) settings.showTransport = false;
@@ -437,7 +439,12 @@ tnt.tableBuilder = {
                 ['transporter', 'freighter'].forEach(k => {
                     const n = s[k], pct = s[k === 'transporter' ? 'pctTransporter' : 'pctFreighter'];
                     // background = progress bar of the next transport of this kind (green up to the way done), nothing when the route time is not known yet
-                    const bg = pct === null || pct === undefined ? 'background-color:#fdf7dd;' : `background:linear-gradient(90deg,#7cc47c ${Math.round(pct * 100)}%,#fdf7dd ${Math.round(pct * 100)}%);`;
+                    let bg = 'background-color:#fdf7dd;';
+                    if (pct && pct.length) {
+                        const lead = Math.round(Math.max(...pct) * 100);
+                        const lines = pct.map(v => { const x = Math.min(98, Math.max(1, Math.round(v * 100))); return `linear-gradient(90deg,transparent calc(${x}% - 1px),#000 calc(${x}% - 1px),#000 calc(${x}% + 1px),transparent calc(${x}% + 1px))`; });
+                        bg = `background:${lines.join(',')},linear-gradient(90deg,#7cc47c ${lead}%,#fdf7dd ${lead}%);`;
+                    }
                     const w = 'width:46px;min-width:46px;';
                     html += n > 0
                         ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;${bg}${w}font-weight:bold;">${n.toLocaleString()}</td>`

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.2
+// @version      3.5.0-dev.3
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -10479,8 +10479,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const now = Date.now(), fl = incomingTo(tnt.data.storage.movements, id, now, null, c.cityName || c.name || null);
         shipsIn[id] = shipsTotals(fl);
         const prog = (f) => f ? transportProgress(f, tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.fleetLoad, now) : null;
-        shipsIn[id].pctTransporter = prog(fl.find((f) => !f.troops && (f.ships?.transport || f.ships?.premium)));
-        shipsIn[id].pctFreighter = prog(fl.find((f) => !f.troops && f.ships?.freighter));
+        const progs = (test) => fl.filter((f) => !f.troops && test(f)).slice(0, 5).map(prog).filter((v) => v !== null);
+        shipsIn[id].pctTransporter = progs((f) => f.ships?.transport || f.ships?.premium);
+        shipsIn[id].pctFreighter = progs((f) => f.ships?.freighter);
       });
       const anyShips = sortedCityIds.some((id) => shipsIn[id].transporter > 0 || shipsIn[id].freighter > 0);
       if (!anyShips && !this.configMode.resources) settings.showTransport = false;
@@ -10772,7 +10773,15 @@ ${root ? domText(root) : "(nothing on screen)"}`;
             const s = shipsIn[cityId];
             ["transporter", "freighter"].forEach((k) => {
               const n2 = s[k], pct3 = s[k === "transporter" ? "pctTransporter" : "pctFreighter"];
-              const bg = pct3 === null || pct3 === void 0 ? "background-color:#fdf7dd;" : `background:linear-gradient(90deg,#7cc47c ${Math.round(pct3 * 100)}%,#fdf7dd ${Math.round(pct3 * 100)}%);`;
+              let bg = "background-color:#fdf7dd;";
+              if (pct3 && pct3.length) {
+                const lead = Math.round(Math.max(...pct3) * 100);
+                const lines2 = pct3.map((v) => {
+                  const x = Math.min(98, Math.max(1, Math.round(v * 100)));
+                  return `linear-gradient(90deg,transparent calc(${x}% - 1px),#000 calc(${x}% - 1px),#000 calc(${x}% + 1px),transparent calc(${x}% + 1px))`;
+                });
+                bg = `background:${lines2.join(",")},linear-gradient(90deg,#7cc47c ${lead}%,#fdf7dd ${lead}%);`;
+              }
               const w = "width:46px;min-width:46px;";
               html += n2 > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;${bg}${w}font-weight:bold;">${n2.toLocaleString()}</td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${w}"></td>`;
             });
