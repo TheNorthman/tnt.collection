@@ -704,6 +704,9 @@ tnt.tableBuilder = {
             if (b.upgradable) upgradable = true;
         });
 
+        // premium building queue (city.buildQueue, read from the Building Construction List): a little green arrow when a building of this cell waits in the queue
+        const bq = tnt.data?.storage?.city?.[cityId]?.buildQueue;
+        const queued = !!(bq && Array.isArray(bq.items) && buildingArray.some(b => bq.items.some(q => q.position === b.position)));
         const maxedLvl = tnt.settings.getMaxedLvl(buildingType);
         // Upgrading (brown) wins over max level (green): a maxed building that is being upgraded stays brown
         if (maxedLvl && !hasConstruction && levelSum >= maxedLvl) {
@@ -716,7 +719,7 @@ tnt.tableBuilder = {
         const first = buildingArray[0];
         const openView = TNT_BUILDING_DEFINITIONS.find(def => def.key === first.name)?.viewName || first.name;
         const openAttrs = first.name && first.position !== undefined ? ` data-open-view="${openView}" data-open-position="${first.position}"` : '';
-        return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}"${openAttrs} style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};${openAttrs ? 'cursor:pointer;' : ''}">${levelSum > 0 ? levelSum : '0'}</td>`;
+        return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}"${openAttrs} style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};${openAttrs ? 'cursor:pointer;' : ''}">${levelSum > 0 ? levelSum : '0'}${queued ? '<span title="Waiting in the building queue" style="color:#1d9a1d;font-weight:bold;margin-left:2px;">\u25B2</span>' : ''}</td>`;
     },
 
     // Visual progress class determination

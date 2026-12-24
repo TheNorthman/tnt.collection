@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: building queue (premium) tracked, green arrow in the Buildings table (3.4.0-dev.123)
+- TNT reads the Building Construction List box ("In Queue: 2. Level 30 ...") 1.5 s after a city is drawn and stores, per town, the queued entries (building position and target level) as `city.buildQueue`. A building level cell shows a small green up arrow next to the level number when a building of that cell waits in the queue (tooltip "Waiting in the building queue"). Markup not recorded: entries are matched by a `position=N` in their link and "Level N" in their text; an entry without a position is counted but cannot be tied to a cell. The dev report topic "building queue: sidebar box" shows the box HTML.
+
 ### Fixed: Housing bar follows the live population (3.4.0-dev.122)
 - The "Housing xx% full" bar in the Town frame used the occupied space stored from the last Town Hall view, so it stood still while the population line moved. It now uses the same live population as the Population line (the housing space itself still comes from the Town Hall view).
 

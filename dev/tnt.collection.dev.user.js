@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.122
+// @version      3.4.0-dev.123
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4586,6 +4586,34 @@
     }, 200);
   };
 
+  // src/ikariam/queueView.js
+  function parseQueueHtml(html) {
+    const h = String(html || "");
+    const at = h.search(/In Queue/i);
+    if (at < 0) return null;
+    const rest = h.slice(at);
+    const chunks = rest.split(/<li\b/i).slice(1);
+    const parts = chunks.length ? chunks : [rest];
+    const items = [];
+    let count = 0;
+    for (const c of parts) {
+      const lv = /Level\s*(?:<[^>]*>|\s|&nbsp;)*(\d+)/i.exec(c), pos = /position=(\d+)/i.exec(c);
+      if (!lv && !pos) continue;
+      count++;
+      if (pos) items.push({ position: Number(pos[1]), level: lv ? Number(lv[1]) : null });
+    }
+    return { count, items };
+  }
+  function readQueueFromPage(doc = document) {
+    const boxes = [...doc.querySelectorAll("#leftMenu, .accordionContent, #sidebar, #js_viewCityMenu")];
+    for (const b of boxes) {
+      const t = b.textContent || "";
+      if (/In Queue/i.test(t)) return { html: b.outerHTML, parsed: parseQueueHtml(b.outerHTML) };
+    }
+    const any = [...doc.querySelectorAll("#leftMenu, .accordionContent, #sidebar")].find((b) => /Under construction/i.test(b.textContent || ""));
+    return any ? { html: any.outerHTML, parsed: { count: 0, items: [] } } : null;
+  }
+
   // src/shared/workshop.js
   function parseWorkshop(html) {
     if (typeof html !== "string" || !html.includes("StartWorkshopUpgrade")) return null;
@@ -5133,6 +5161,10 @@
         tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map((ev) => ({ ...ev, arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1e3 : null })) };
         tnt.core.storage.save();
       }));
+      tnt.debug?.probe?.("building queue: sidebar box", () => {
+        const q = readQueueFromPage();
+        return q ? { parsed: q.parsed, html: q.html.replace(/\s+/g, " ").slice(0, 3e3) } : "the Building Construction List box is not open (premium accounts only)";
+      });
       tnt.debug?.probe?.("movements: stored and per own town", () => {
         const mv = tnt.data.storage.movements, now = Date.now();
         return {
@@ -5201,6 +5233,18 @@
             tnt.dataCollector.show();
           });
         }
+        guard("building queue", () => setTimeout(() => {
+          try {
+            const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(), city = id && tnt.data.storage.city?.[id], q = readQueueFromPage();
+            if (!city || !q || !q.parsed) return;
+            const next = { count: q.parsed.count, items: q.parsed.items, seenAt: Date.now() };
+            if (JSON.stringify({ ...city.buildQueue, seenAt: 0 }) === JSON.stringify({ ...next, seenAt: 0 })) return;
+            city.buildQueue = next;
+            tnt.core.storage.save();
+            tnt.dataCollector.show();
+          } catch (err) {
+          }
+        }, 1500));
         if (e.payload.parts.includes("background")) {
           tnt.core.notification.check();
           guard("background tweaks", () => applyBackgroundTweaks(bodyView));
@@ -10758,6 +10802,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         if (b.underConstruction) hasConstruction = true;
         if (b.upgradable) upgradable = true;
       });
+      const bq = tnt.data?.storage?.city?.[cityId]?.buildQueue;
+      const queued = !!(bq && Array.isArray(bq.items) && buildingArray.some((b) => bq.items.some((q) => q.position === b.position)));
       const maxedLvl = tnt.settings.getMaxedLvl(buildingType);
       if (maxedLvl && !hasConstruction && levelSum >= maxedLvl) {
         tdClass += " tnt_building_maxed";
@@ -10767,7 +10813,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const first = buildingArray[0];
       const openView2 = TNT_BUILDING_DEFINITIONS.find((def) => def.key === first.name)?.viewName || first.name;
       const openAttrs = first.name && first.position !== void 0 ? ` data-open-view="${openView2}" data-open-position="${first.position}"` : "";
-      return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}"${openAttrs} style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};${openAttrs ? "cursor:pointer;" : ""}">${levelSum > 0 ? levelSum : "0"}</td>`;
+      return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}"${openAttrs} style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};${openAttrs ? "cursor:pointer;" : ""}">${levelSum > 0 ? levelSum : "0"}${queued ? '<span title="Waiting in the building queue" style="color:#1d9a1d;font-weight:bold;margin-left:2px;">\u25B2</span>' : ""}</td>`;
     },
     // Visual progress class determination
     getProgressClass(cityId, isCurrentCity, hasConstruction, isVisited) {
