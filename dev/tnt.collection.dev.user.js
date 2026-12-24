@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.96
+// @version      3.4.0-dev.97
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -10232,9 +10232,11 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           if (settings.showHappiness) {
             const th = city.townHall;
             const sat = Number.isFinite(th?.satisfaction) ? th.satisfaction : null;
+            const tvFirst = Array.isArray(city.buildings?.tavern) ? city.buildings.tavern[0] : null;
+            const tavernOpen = tvFirst && tvFirst.position !== void 0 ? ` data-open-view="tavern" data-open-position="${tvFirst.position}"` : "";
             const state3 = moodFace(th?.mood);
             const face = state3 ? `<img class="tnt_resource_icon" src="/cdn/all/both/smilies/${state3}.png" alt="${state3}"> ` : "";
-            html += `<td class="tnt_happiness tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="happiness" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${sat !== null && sat < 0 ? "color:#b00;" : ""}">${face}${sat === null ? "?" : Math.round(sat).toLocaleString()}</td>`;
+            html += `<td class="tnt_happiness tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="happiness" data-city-id="${cityId}"${tavernOpen} style="cursor:pointer;padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${sat !== null && sat < 0 ? "color:#b00;" : ""}">${face}${sat === null ? "?" : Math.round(sat).toLocaleString()}</td>`;
           }
           if (settings.showSpecialty) {
             let spec = null;
@@ -10669,7 +10671,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         tnt.ikariam.do.city.switchTo($(this).data("city-id"));
         return false;
       });
-      $(document).off("click.tntOpen").on("click.tntOpen", "#tnt_buildings_table td.tnt_building_level[data-open-position], #tnt_resources_table td.tnt_building_level[data-open-position], #tnt_resources_table td.tnt_specialty[data-open-position]", function(event) {
+      $(document).off("click.tntOpen").on("click.tntOpen", "#tnt_buildings_table td.tnt_building_level[data-open-position], #tnt_resources_table td.tnt_building_level[data-open-position], #tnt_resources_table td.tnt_specialty[data-open-position], #tnt_resources_table td.tnt_happiness[data-open-position]", function(event) {
         if ($(event.target).is("input")) return;
         const $cell = $(this);
         clearTimeout($cell.data("tntOpenTimer"));

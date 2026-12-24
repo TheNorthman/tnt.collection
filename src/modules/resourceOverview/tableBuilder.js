@@ -321,11 +321,14 @@ tnt.tableBuilder = {
             if (settings.showHappiness) {
                 const th = city.townHall;
                 const sat = Number.isFinite(th?.satisfaction) ? th.satisfaction : null;
+                // a click goes to the town and opens its Tavern (same as the Specialty cell and the building levels)
+                const tvFirst = Array.isArray(city.buildings?.tavern) ? city.buildings.tavern[0] : null;
+                const tavernOpen = tvFirst && tvFirst.position !== undefined ? ` data-open-view="tavern" data-open-position="${tvFirst.position}"` : '';
                 // The game's own smilies (tavern CSS: outraged, sad, neutral, happy, ecstatic). The state comes from the mood text of the
                 // Town Hall view (English wording); no icon when it is not one of the five.
                 const state = moodFace(th?.mood);
                 const face = state ? `<img class="tnt_resource_icon" src="/cdn/all/both/smilies/${state}.png" alt="${state}"> ` : '';
-                html += `<td class="tnt_happiness tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="happiness" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${sat !== null && sat < 0 ? 'color:#b00;' : ''}">${face}${sat === null ? '?' : Math.round(sat).toLocaleString()}</td>`;
+                html += `<td class="tnt_happiness tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="happiness" data-city-id="${cityId}"${tavernOpen} style="cursor:pointer;padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${sat !== null && sat < 0 ? 'color:#b00;' : ''}">${face}${sat === null ? '?' : Math.round(sat).toLocaleString()}</td>`;
             }
             if (settings.showSpecialty) {
                 // The building in the chosen position, default 10 (its slot index in the city view). Click: switch to the town and open it.
@@ -810,7 +813,7 @@ tnt.tableBuilder = {
 
         // Click on a level: go to that city and open the building's dialog. Delayed a moment so a double click (edit the maxed
         // level, below) does not open anything.
-        $(document).off('click.tntOpen').on('click.tntOpen', '#tnt_buildings_table td.tnt_building_level[data-open-position], #tnt_resources_table td.tnt_building_level[data-open-position], #tnt_resources_table td.tnt_specialty[data-open-position]', function (event) {
+        $(document).off('click.tntOpen').on('click.tntOpen', '#tnt_buildings_table td.tnt_building_level[data-open-position], #tnt_resources_table td.tnt_building_level[data-open-position], #tnt_resources_table td.tnt_specialty[data-open-position], #tnt_resources_table td.tnt_happiness[data-open-position]', function (event) {
             if ($(event.target).is('input')) return;
             const $cell = $(this);
             clearTimeout($cell.data('tntOpenTimer'));

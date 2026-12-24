@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: the happiness cell opens the Tavern (3.4.0-dev.97)
+- A click on a happiness cell of the City Info table switches to that town and opens its Tavern, like the Specialty cell and the building levels do. The cell shows a hand cursor. Towns whose Tavern position is not stored yet do nothing (open the city view once).
+
 ### Fixed: Tavern read no longer overwrites the satisfaction figure (3.4.0-dev.96)
 - dev.95 took the Tavern's "Satisfied citizens" (a count, +2,800) as the town's satisfaction, so the table showed 2,800 instead of the Town Hall figure. The Tavern now supplies only growth and the smiley: the happiness number stays the Town Hall's, the face follows the Tavern when it was seen later or the Town Hall gave no mood word (a just upgraded Town Hall showed no face). The smiley is read only from the box that holds the Cheers! button, and the dev report shows that box's markup under "tavern: read after Cheers".
 
