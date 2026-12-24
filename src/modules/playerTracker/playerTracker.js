@@ -480,7 +480,7 @@ async function ensureMetric(k) {
         }
     } finally { metricBusy = null; try { rerender(); } catch (e) { /* ignore */ } }
 }
-// graph time range in days (0 = everything we have); the dashboard graph always shows 30 days
+// graph time range in days (0 = everything we have); one setting for the graph page and the dashboard graph
 const RANGES = [[7, '7 days'], [14, '14 days'], [30, '30 days'], [90, '90 days'], [0, 'All']];
 const graphDays = () => { const d = (tnt.data.storage.playerTracker || {}).graphRange; if (RANGES.some(r => r[0] === d)) return d; const dd = Number(opt('icGraphDays', 30)); return RANGES.some(r => r[0] === dd) ? dd : 30; };
 const fmtShort = (v) => { const a = Math.abs(v); return a >= 1e9 ? (v / 1e9).toFixed(1) + 'G' : a >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : a >= 1e3 ? (v / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'k' : String(Math.round(v)); };
@@ -490,7 +490,7 @@ function donationGraph(recs, full = false, focus = '') {
     if (focus !== pgFocus) { pgFocus = focus; pgShown = new Set(); }
     if (full) graphCtl = '';
     { const pt0 = tnt.data.storage.playerTracker || {}; graphMode = pt0.graphModeV === 2 && ['exact', 'abs', 'pct', 'shape'].includes(pt0.graphMode) ? pt0.graphMode : 'exact'; graphHidden.clear(); (pt0.graphHide || []).forEach(n => graphHidden.add(n)); }
-        const now = Date.now(), days = full ? graphDays() : 30, from = days ? now - days * 86400000 : 0;
+        const now = Date.now(), days = graphDays(), from = days ? now - days * 86400000 : 0;
     const dayText = days ? `last ${days} days` : 'all we have';
     const mk = graphMetric(), mDef = METRICS.find(m => m[0] === mk);
     if (mDef[2] && mk !== 'donations' && !metricBusy) setTimeout(() => { ensureMetric(mk).catch(() => { /* ignore */ }); }, 50);
@@ -502,9 +502,11 @@ function donationGraph(recs, full = false, focus = '') {
     const ctlHead = (t) => `<div style="margin:7px 0 2px;padding-top:4px;border-top:1px solid ${COLOR.dim};font-size:10.5px;font-weight:bold;letter-spacing:.4px;text-transform:uppercase;color:#542C0F">${t}</div>`;
     const metricBar = `${full ? ctlHead('Statistic').replace('margin:7px 0 2px;padding-top:4px;border-top:1px solid ' + COLOR.dim + ';', 'margin:0 0 2px;') : ''}<div style="margin:2px 0">${METRICS.map(([k, l]) => chip('data-graph-metric', k, l, mk === k)).join('')}</div>`;
     const rangeBar = full ? `${ctlHead('Period')}<div style="margin:2px 0">${RANGES.map(([d, l]) => chip('data-graph-range', d, l, days === d)).join('')}</div>` : '';
+    // the dashboard graph has the same period buttons (one row, same setting as the graph page)
+    const rangeRow = full ? '' : `<div style="margin:2px 0"><span style="font-size:10.5px">Period:</span> ${RANGES.map(([d, l]) => chip('data-graph-range', d, l, days === d)).join('')}</div>`;
     const title = `${mDef[1]}, ${dayText}`;
     // on the graph page the controls go to a side box (graphCtl), the page itself only holds the chart
-    const wrap = (body, extra = '') => { if (full) { graphCtl = `${metricBar}${rangeBar}${extra}`; return body; } return foldBox(focus ? 'pgraph' : 'graph', title, `(<a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">open the graph page</a>)`, `${metricBar}${extra}${body}`); };
+    const wrap = (body, extra = '') => { if (full) { graphCtl = `${metricBar}${rangeBar}${extra}`; return body; } return foldBox(focus ? 'pgraph' : 'graph', title, `(<a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">open the graph page</a>)`, `${metricBar}${rangeRow}${extra}${body}`); };
     if (all.length < 2) return mk === 'donations' && !full && ikaOn() ? '' : wrap(`<div style="color:${COLOR.dim};padding:4px 2px">${metricBusy === mk ? 'Loading ...' : ikaOn() && mDef[2] ? 'No history yet for this. It is fetched once a day for the players you follow.' : 'No history yet. TNT reads the highscore of every followed player every few hours; a line needs two readings, so it appears after the second one.'}</div>${full ? `<div style="font-size:10.5px;color:${COLOR.dim};padding:2px">Tracked: ${recs.filter(r => !r.self).map(r => esc(r.name)).join(', ') || 'nobody yet'}</div>` : ''}`);
     // our own player is always in the graph, last, in black, so the others can be compared with us
     const me = recs.find(r => r.self);

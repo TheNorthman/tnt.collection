@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.10
+// @version      3.5.0-dev.11
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7285,7 +7285,7 @@ ${line}
       graphHidden.clear();
       (pt0.graphHide || []).forEach((n2) => graphHidden.add(n2));
     }
-    const now = Date.now(), days = full ? graphDays() : 30, from = days ? now - days * 864e5 : 0;
+    const now = Date.now(), days = graphDays(), from = days ? now - days * 864e5 : 0;
     const dayText = days ? `last ${days} days` : "all we have";
     const mk2 = graphMetric(), mDef = METRICS.find((m) => m[0] === mk2);
     if (mDef[2] && mk2 !== "donations" && !metricBusy) setTimeout(() => {
@@ -7300,13 +7300,14 @@ ${line}
     const ctlHead = (t) => `<div style="margin:7px 0 2px;padding-top:4px;border-top:1px solid ${COLOR.dim};font-size:10.5px;font-weight:bold;letter-spacing:.4px;text-transform:uppercase;color:#542C0F">${t}</div>`;
     const metricBar = `${full ? ctlHead("Statistic").replace("margin:7px 0 2px;padding-top:4px;border-top:1px solid " + COLOR.dim + ";", "margin:0 0 2px;") : ""}<div style="margin:2px 0">${METRICS.map(([k, l]) => chip2("data-graph-metric", k, l, mk2 === k)).join("")}</div>`;
     const rangeBar = full ? `${ctlHead("Period")}<div style="margin:2px 0">${RANGES.map(([d, l]) => chip2("data-graph-range", d, l, days === d)).join("")}</div>` : "";
+    const rangeRow = full ? "" : `<div style="margin:2px 0"><span style="font-size:10.5px">Period:</span> ${RANGES.map(([d, l]) => chip2("data-graph-range", d, l, days === d)).join("")}</div>`;
     const title = `${mDef[1]}, ${dayText}`;
     const wrap = (body, extra = "") => {
       if (full) {
         graphCtl = `${metricBar}${rangeBar}${extra}`;
         return body;
       }
-      return foldBox(focus ? "pgraph" : "graph", title, `(<a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">open the graph page</a>)`, `${metricBar}${extra}${body}`);
+      return foldBox(focus ? "pgraph" : "graph", title, `(<a class="tntPtGo" data-go-graphs="1" style="color:#542C0F">open the graph page</a>)`, `${metricBar}${rangeRow}${extra}${body}`);
     };
     if (all.length < 2) return mk2 === "donations" && !full && ikaOn() ? "" : wrap(`<div style="color:${COLOR.dim};padding:4px 2px">${metricBusy === mk2 ? "Loading ..." : ikaOn() && mDef[2] ? "No history yet for this. It is fetched once a day for the players you follow." : "No history yet. TNT reads the highscore of every followed player every few hours; a line needs two readings, so it appears after the second one."}</div>${full ? `<div style="font-size:10.5px;color:${COLOR.dim};padding:2px">Tracked: ${recs.filter((r) => !r.self).map((r) => esc4(r.name)).join(", ") || "nobody yet"}</div>` : ""}`);
     const me = recs.find((r) => r.self);

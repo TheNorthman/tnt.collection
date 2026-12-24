@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: period buttons on the Intelligence Center graph (3.5.0-dev.11)
+- The dashboard graph has a Period row (7, 14, 30, 90 days, All) under the statistic buttons, so the time scale can be set without opening the graph page. It is the same setting as the graph page's Period (and the title says "last N days" or "all we have"). The dashboard graph used to be fixed at 30 days.
+
 ### Changed: Transport columns only while shipments are active (3.5.0-dev.10)
 - The merchant ship column and the freighter column each show only while some town has ships of that kind on their way; the group header shrinks to fit and goes when neither has any. Config mode still shows both.
 
