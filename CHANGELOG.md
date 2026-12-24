@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Scientists label centred over its two lines in the Town frame (3.4.0-dev.114)
+- In the Town frame of the Town Hall and Palace tooltips the "Scientists" label is one cell over both its lines (count with research, and the cost, now marked "cost"), vertically centred between them.
+
 ### Changed: Full and Safe bars in their own Warehouse frame (3.4.0-dev.113)
 - In the resource tooltip the Full bar and the Safe / Lootable bar are now together in a "Warehouse" frame; the wine runway bar stays below it.
 
