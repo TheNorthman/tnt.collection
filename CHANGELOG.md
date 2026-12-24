@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: happiness did not follow a wine change (3.4.0-dev.138)
+- The Tavern smiley is a template value of the reply (`citySatisfaction.class`, e.g. "happy"), not a picture in the markup, so it was never read; it is now, and the newest mood word wins as before. The "+N Satisfied citizens" of the open Tavern window (the wine bonus) is read too (`city.wineBonusNow`), and the satisfaction figure of the town moves by the difference to the wine bonus the Town Hall saw (marked estimated until the next Town Hall visit gives the exact figure). Your case: wine bonus 2,898 -> 2,238, so 739 -> about 79 (happy, not euphoric).
+
 ### Fixed: changing the wine in the Tavern did not update the table (3.4.0-dev.136, 137)
 - dev.136 read the first "N Wine per hour" text of the reply and wrongly stored 2 for a town (the list has no selected mark). dev.137 reads the chosen entry of the drink list (`select#wineAmount`) from the open Tavern window, 1.2 and 3.5 s after it opens and 1.5 and 4 s after a click on Cheers!, stores it as `city.wineServed` and uses it as the wine use until the header's own figure changes. The header figure itself matched the chosen entry when the view opened (220 = "220 Wine per hour"). Dev report topic "wine: header vs tavern".
 

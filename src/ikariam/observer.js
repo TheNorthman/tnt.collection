@@ -84,6 +84,11 @@ export function parseTavern(html, t) {
         const f = /smilies\/(outraged|sad|neutral|happy|ecstatic)\.png/i.exec(html) || /class="[^"]*\b(outraged|sad|neutral|happy|ecstatic)\b[^"]*"/i.exec(html);
         if (f) mood = f[1].toLowerCase();
     }
+    // the smiley is a template value of the Tavern reply: citySatisfaction = { class: 'happy' } (recorded 2026-12-24; the markup itself has no smiley picture)
+    if (!mood && t && typeof t === 'object' && t.citySatisfaction && typeof t.citySatisfaction === 'object') {
+        const f = /\b(outraged|sad|neutral|happy|ecstatic|euphoric)\b/i.exec(String(t.citySatisfaction.class || ''));
+        if (f) mood = f[1].toLowerCase();
+    }
     if (satisfaction === null && t && typeof t === 'object' && numc(t.citySatisfaction) !== null) satisfaction = numc(t.citySatisfaction);   // template key of the Tavern reply (value not recorded yet)
     if (growth === null && satisfaction === null && !mood) return null;
     return { ...(growth === null ? {} : { growth }),  ...(satisfaction === null ? {} : { satisfiedCitizens: satisfaction }), ...(mood ? { mood } : {}) };

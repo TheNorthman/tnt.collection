@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.137
+// @version      3.4.0-dev.138
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2048,6 +2048,10 @@
       const s = /([+-]?\d[\d,]*)\s*Satisfied\s+citizens/i.exec(text2);
       if (s) satisfaction = numc(s[1]);
       const f = /smilies\/(outraged|sad|neutral|happy|ecstatic)\.png/i.exec(html) || /class="[^"]*\b(outraged|sad|neutral|happy|ecstatic)\b[^"]*"/i.exec(html);
+      if (f) mood = f[1].toLowerCase();
+    }
+    if (!mood && t && typeof t === "object" && t.citySatisfaction && typeof t.citySatisfaction === "object") {
+      const f = /\b(outraged|sad|neutral|happy|ecstatic|euphoric)\b/i.exec(String(t.citySatisfaction.class || ""));
       if (f) mood = f[1].toLowerCase();
     }
     if (satisfaction === null && t && typeof t === "object" && numc(t.citySatisfaction) !== null) satisfaction = numc(t.citySatisfaction);
@@ -4629,6 +4633,12 @@
     const b = target && target.closest && target.closest("input,button,a,.button");
     return !!b && /cheers/i.test((b.value || "") + " " + (b.textContent || ""));
   }
+  function readServedBonus(doc = document) {
+    const el = doc.getElementById("bonus");
+    if (!el) return null;
+    const n2 = Number(String(el.textContent || "").replace(/[^\d.-]/g, ""));
+    return Number.isFinite(n2) && String(el.textContent || "").trim() !== "" ? n2 : null;
+  }
 
   // src/shared/workshop.js
   function parseWorkshop(html) {
@@ -5231,9 +5241,20 @@
       }));
       const readWine = () => guard("tavern wine", () => {
         const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(), city = id && tnt.data.storage.city?.[id], w = readServedWine();
-        if (!city || w === null || city.wineServed === w && city.wineHeaderAtTavern === city.wineSpending) return;
-        city.wineServed = w;
-        city.wineSpending = w;
+        if (!city || w === null) return;
+        let changed = false;
+        if (!(city.wineServed === w && city.wineHeaderAtTavern === city.wineSpending)) {
+          city.wineServed = w;
+          city.wineSpending = w;
+          changed = true;
+        }
+        const b = readServedBonus();
+        if (b !== null && city.wineBonusNow !== b) {
+          city.wineBonusNow = b;
+          city.wineBonusAt = Date.now();
+          changed = true;
+        }
+        if (!changed) return;
         tnt.core.storage.save();
         tnt.dataCollector.update();
         tnt.dataCollector.show();
@@ -9499,6 +9520,13 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         isOwn: true
       };
       if (cityData.townHall || cityData.tavern || cityData.moodSeen) cityData.townHall = withMoods(cityData.townHall, [cityData.tavern, cityData.moodSeen]);
+      cityData.wineBonusNow = prev.wineBonusNow ?? void 0;
+      cityData.wineBonusAt = prev.wineBonusAt ?? void 0;
+      {
+        const th = cityData.townHall;
+        if (th && Number.isFinite(th.bonus?.wine) && Number.isFinite(th.satisfaction) && Number.isFinite(prev.wineBonusNow) && (prev.wineBonusAt || 0) > (th.seenAt || 0) && prev.wineBonusNow !== th.bonus.wine)
+          cityData.townHall = { ...th, satisfaction: th.satisfaction + prev.wineBonusNow - th.bonus.wine, bonus: { ...th.bonus, wine: prev.wineBonusNow }, estimated: true };
+      }
       const fromReply = tnt.utils.buildingsFromGetters(currentCityId);
       if (fromReply) {
         cityData.buildings = fromReply.buildings;

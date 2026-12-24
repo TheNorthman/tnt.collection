@@ -14,3 +14,10 @@ export function isCheersClick(target) {
     const b = target && target.closest && target.closest('input,button,a,.button');
     return !!b && /cheers/i.test((b.value || '') + ' ' + (b.textContent || ''));
 }
+// The wine's "+2,238 Satisfied citizens" shown in the open Tavern window (span#bonus; the reply's own markup holds a start value that the game's script replaces)
+export function readServedBonus(doc = document) {
+    const el = doc.getElementById('bonus');
+    if (!el) return null;
+    const n = Number(String(el.textContent || '').replace(/[^\d.-]/g, ''));
+    return Number.isFinite(n) && String(el.textContent || '').trim() !== '' ? n : null;
+}

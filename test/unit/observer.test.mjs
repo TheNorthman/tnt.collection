@@ -281,3 +281,6 @@ test('parseTavern also reads satisfied citizens and the smiley', () => {
   assert.deepEqual(_parseTavern(html, null), { growth: 17.62, satisfiedCitizens: 3101, mood: 'happy' });
   assert.deepEqual(_parseTavern('<img src="/cdn/all/both/smilies/ecstatic.png"> 55 Satisfied citizens', null), { satisfiedCitizens: 55, mood: 'ecstatic' });
 });
+test('parseTavern takes the smiley from the template value citySatisfaction.class', () => {
+  assert.equal(_parseTavern('<div>Growth: 1.00</div>', { citySatisfaction: { class: 'happy' } }).mood, 'happy');
+});
