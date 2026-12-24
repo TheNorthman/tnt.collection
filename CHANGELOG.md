@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed (second try): dashboard restore no longer sends a scroll event (3.4.0-dev.104)
+- The dev.103 report showed the right frame was wanted and the scrolling pane found, but its position stayed 0: the game's own scroll handler (woken by TNT's scroll event) put it back. TNT now sets the position without that event and repeats it for half a second; the probe also lists the pane's neighbours (the game's scrollbar) and each step.
+
 ### Diagnostics: dashboard restore probe (3.4.0-dev.103)
 - Dev report topic "intelligence center: last restore of the view": which frame was wanted, which element scrolls, the frame names on the page and the scroll position 0 to 1.5 s after the change, to find why the dashboard still lands at the bottom.
 

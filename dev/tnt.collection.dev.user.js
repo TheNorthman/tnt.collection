@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.103
+// @version      3.4.0-dev.104
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -8057,7 +8057,7 @@ ${line}
     }
     const nowKey = navSortKey(), sc = scrollerOf(root);
     if (true) {
-      const lg = restoreLog = { from: prevKey, to: nowKey, wantedSec: viewSec[nowKey] || null, savedScroll: viewScroll[nowKey] ?? null, scroller: sc ? `${sc.tagName.toLowerCase()}${sc.id ? "#" + sc.id : ""}.${String(sc.className).trim().split(/\s+/).join(".")} sh=${sc.scrollHeight} ch=${sc.clientHeight}` : null, secsOnPage: [...root.querySelectorAll("[data-sec]")].map((e) => e.getAttribute("data-sec")), top: {} };
+      const lg = restoreLog = { from: prevKey, to: nowKey, wantedSec: viewSec[nowKey] || null, savedScroll: viewScroll[nowKey] ?? null, around: sc && sc.parentElement ? [...sc.parentElement.children].map((c) => `${c.tagName.toLowerCase()}${c.id ? "#" + c.id : ""}.${String(c.className).trim().split(/\s+/).join(".")}`) : null, scroller: sc ? `${sc.tagName.toLowerCase()}${sc.id ? "#" + sc.id : ""}.${String(sc.className).trim().split(/\s+/).join(".")} sh=${sc.scrollHeight} ch=${sc.clientHeight}` : null, secsOnPage: [...root.querySelectorAll("[data-sec]")].map((e) => e.getAttribute("data-sec")), top: {} };
       for (const ms of [0, 100, 300, 700, 1500]) setTimeout(() => {
         lg.top[ms] = sc ? Math.round(sc.scrollTop) : null;
       }, ms);
@@ -8069,19 +8069,20 @@ ${line}
     if (prevKey && nowKey !== prevKey && viewSec[nowKey]) {
       const fr = root.querySelector(`[data-sec="${viewSec[nowKey]}"]`);
       if (fr) {
-        const go = () => {
+        const go = (n2) => {
           try {
             if (sc) {
-              sc.scrollTop += fr.getBoundingClientRect().top - sc.getBoundingClientRect().top;
+              const d = fr.getBoundingClientRect().top - sc.getBoundingClientRect().top;
+              sc.scrollTop += d;
+              if (restoreLog) (restoreLog.go || (restoreLog.go = [])).push(`${n2}: delta ${Math.round(d)} -> top ${Math.round(sc.scrollTop)}`);
             } else fr.scrollIntoView({ block: "start" });
-            poke();
           } catch (err) {
           }
         };
-        go();
-        requestAnimationFrame(go);
-        setTimeout(go, 150);
-        setTimeout(go, 500);
+        go(0);
+        requestAnimationFrame(() => go("raf"));
+        setTimeout(() => go(150), 150);
+        setTimeout(() => go(500), 500);
         return;
       }
     }
