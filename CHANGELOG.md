@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Transport cell text black again (3.5.0-dev.8)
+- The number and the time in the Transport cells are plain black (no white outline), as before dev.7.
+
 ### Changed: Transport cell shows the time to the next arrival, white number (3.5.0-dev.7)
 - Each Transport cell now shows the time until the next transport of that kind arrives (small, left; loading time counts with the route's journey time when known) and the number of ships (right). Both are white with a dark outline on the coloured strips, the unfilled part of a strip is darker, and the columns are 70 px wide.
 

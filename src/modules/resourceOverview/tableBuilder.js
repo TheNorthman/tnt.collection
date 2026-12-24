@@ -456,8 +456,8 @@ tnt.tableBuilder = {
                         bg = `background:${strips.join(',')},#fdf7dd;`;
                     }
                     const w = 'width:70px;min-width:70px;';
-                    // white number and time with a dark outline on the coloured strips; the next arrival (soonest of this kind) at the right
-                    const txt = pct && pct.length ? 'color:#fff;text-shadow:0 0 2px #000,1px 1px 1px #000,-1px -1px 1px #000;' : '';
+                    // plain black number and time (Ronny, dev.8); the next arrival (soonest of this kind) at the right
+                    const txt = '';
                     const eta = s[k === 'transporter' ? 'etaTransporter' : 'etaFreighter'];
                     const etaHtml = eta !== null && eta !== undefined ? `<span title="next arrival" style="float:left;font-size:10px;font-weight:bold;margin-top:2px;">${formatDuration(eta)}</span>` : '';
                     html += n > 0
