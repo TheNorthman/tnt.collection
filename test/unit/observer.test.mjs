@@ -281,7 +281,3 @@ test('parseTavern also reads satisfied citizens and the smiley', () => {
   assert.deepEqual(_parseTavern(html, null), { growth: 17.62, satisfiedCitizens: 3101, mood: 'happy' });
   assert.deepEqual(_parseTavern('<img src="/cdn/all/both/smilies/ecstatic.png"> 55 Satisfied citizens', null), { satisfiedCitizens: 55, mood: 'ecstatic' });
 });
-test('parseTavern reads the wine served per hour', () => {
-  assert.deepEqual(_parseTavern('<select><option>0 Wine per hour</option><option selected="selected">220 Wine per hour</option></select>', null), { wine: 220 });
-  assert.deepEqual(_parseTavern('<div>1,040 Wine per hour</div>', null), { wine: 1040 });
-});

@@ -85,14 +85,8 @@ export function parseTavern(html, t) {
         if (f) mood = f[1].toLowerCase();
     }
     if (satisfaction === null && t && typeof t === 'object' && numc(t.citySatisfaction) !== null) satisfaction = numc(t.citySatisfaction);   // template key of the Tavern reply (value not recorded yet)
-    // wine served per hour: the drink box shows "220 Wine per hour" (the chosen entry of the list; markup not recorded: the selected option, else the first such text)
-    let wine = null;
-    if (typeof html === 'string') {
-        const sel = /<option[^>]*selected[^>]*>\s*([\d.,]+)\s*Wine per hour/i.exec(html) || /([\d.,]+)\s*Wine per hour/i.exec(html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' '));
-        if (sel) wine = numc(sel[1]);
-    }
-    if (growth === null && satisfaction === null && !mood && wine === null) return null;
-    return { ...(growth === null ? {} : { growth }), ...(wine === null ? {} : { wine }), ...(satisfaction === null ? {} : { satisfiedCitizens: satisfaction }), ...(mood ? { mood } : {}) };
+    if (growth === null && satisfaction === null && !mood) return null;
+    return { ...(growth === null ? {} : { growth }),  ...(satisfaction === null ? {} : { satisfiedCitizens: satisfaction }), ...(mood ? { mood } : {}) };
 }
 export function parseTownHall(t, html) {
     if (!t || typeof t !== 'object') return null;

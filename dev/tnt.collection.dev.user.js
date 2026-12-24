@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.136
+// @version      3.4.0-dev.137
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2051,13 +2051,8 @@
       if (f) mood = f[1].toLowerCase();
     }
     if (satisfaction === null && t && typeof t === "object" && numc(t.citySatisfaction) !== null) satisfaction = numc(t.citySatisfaction);
-    let wine = null;
-    if (typeof html === "string") {
-      const sel = /<option[^>]*selected[^>]*>\s*([\d.,]+)\s*Wine per hour/i.exec(html) || /([\d.,]+)\s*Wine per hour/i.exec(html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " "));
-      if (sel) wine = numc(sel[1]);
-    }
-    if (growth === null && satisfaction === null && !mood && wine === null) return null;
-    return { ...growth === null ? {} : { growth }, ...wine === null ? {} : { wine }, ...satisfaction === null ? {} : { satisfiedCitizens: satisfaction }, ...mood ? { mood } : {} };
+    if (growth === null && satisfaction === null && !mood) return null;
+    return { ...growth === null ? {} : { growth }, ...satisfaction === null ? {} : { satisfiedCitizens: satisfaction }, ...mood ? { mood } : {} };
   }
   function parseTownHall(t, html) {
     if (!t || typeof t !== "object") return null;
@@ -4621,6 +4616,20 @@
     return any ? { html: any.outerHTML, parsed: { count: 0, items: [] } } : null;
   }
 
+  // src/ikariam/tavernView.js
+  function readServedWine(doc = document) {
+    const sel = doc.getElementById("wineAmount");
+    if (!sel || !sel.selectedOptions || !sel.selectedOptions[0]) return null;
+    const m = /([\d.,]+)\s*Wine per hour/i.exec(sel.selectedOptions[0].textContent || "");
+    if (!m) return /No wine/i.test(sel.selectedOptions[0].textContent || "") ? 0 : null;
+    const n2 = Number(m[1].replace(/,/g, ""));
+    return Number.isFinite(n2) ? n2 : null;
+  }
+  function isCheersClick(target) {
+    const b = target && target.closest && target.closest("input,button,a,.button");
+    return !!b && /cheers/i.test((b.value || "") + " " + (b.textContent || ""));
+  }
+
   // src/shared/workshop.js
   function parseWorkshop(html) {
     if (typeof html !== "string" || !html.includes("StartWorkshopUpgrade")) return null;
@@ -5220,6 +5229,19 @@
         tnt.core.storage.save();
         tnt.dataCollector.show();
       }));
+      const readWine = () => guard("tavern wine", () => {
+        const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(), city = id && tnt.data.storage.city?.[id], w = readServedWine();
+        if (!city || w === null || city.wineServed === w && city.wineHeaderAtTavern === city.wineSpending) return;
+        city.wineServed = w;
+        city.wineSpending = w;
+        tnt.core.storage.save();
+        tnt.dataCollector.update();
+        tnt.dataCollector.show();
+      });
+      ctx.bus.on("ikariam:tavern.updated", () => [1200, 3500].forEach((ms) => setTimeout(readWine, ms)));
+      if (typeof document !== "undefined") document.addEventListener("click", (e) => {
+        if (isCheersClick(e.target)) [1500, 4e3].forEach((ms) => setTimeout(readWine, ms));
+      }, true);
       ctx.bus.on("ikariam:tavern.updated", () => guard("collect tavern", () => {
         tnt.dataCollector.update();
         tnt.dataCollector.show();
@@ -9444,13 +9466,14 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         max: pick(res?.max?.wood, () => tnt.get.city.resources.max()),
         // storage capacity per resource (the game reports one per resource) and wine used per hour (header `wineSpendings`)
         capacity: res?.max && typeof res.max === "object" ? { ...prev.capacity || {}, ...Object.fromEntries(Object.entries(res.max).filter(([, v]) => Number.isFinite(v))) } : prev.capacity || void 0,
-        // The Tavern view shows the wine served per hour at once (the player changes it there and the header may not follow); its figure wins until the header's own figure changes
+        // The wine served per hour is read from the Tavern window after a change (the header may not follow at once); that figure wins until the header's own figure changes
         wineSpending: (() => {
-          const hv = Number.isFinite(prod?.wineSpending) ? prod.wineSpending : null, tw = tavern && Number.isFinite(tavern.wine) ? tavern.wine : null;
+          const hv = Number.isFinite(prod?.wineSpending) ? prod.wineSpending : null, tw = Number.isFinite(prev.wineServed) ? prev.wineServed : null;
           if (tw !== null && (hv === null || hv === (prev.wineHeaderAtTavern ?? hv))) return tw;
           return hv !== null ? hv : prev.wineSpending ?? void 0;
         })(),
         wineHeaderAtTavern: Number.isFinite(prod?.wineSpending) ? prod.wineSpending : prev.wineHeaderAtTavern ?? void 0,
+        wineServed: prev.wineServed ?? void 0,
         wood: pick(res?.wood, () => tnt.get.city.resources.wood()),
         wine: pick(res?.wine, () => tnt.get.city.resources.wine()),
         marble: pick(res?.marble, () => tnt.get.city.resources.marble()),

@@ -2,8 +2,8 @@
 
 ## [Unreleased]
 
-### Fixed: changing the wine in the Tavern did not update the table (3.4.0-dev.136)
-- The Tavern view's "N Wine per hour" (the chosen entry) is now read (`city.tavern.wine`) and used as the town's wine use per hour until the header's own figure changes, so the tables and tooltips follow a change at once. Relation between the header figure and the served amount is unconfirmed; dev report topic "wine: header vs tavern" shows both.
+### Fixed: changing the wine in the Tavern did not update the table (3.4.0-dev.136, 137)
+- dev.136 read the first "N Wine per hour" text of the reply and wrongly stored 2 for a town (the list has no selected mark). dev.137 reads the chosen entry of the drink list (`select#wineAmount`) from the open Tavern window, 1.2 and 3.5 s after it opens and 1.5 and 4 s after a click on Cheers!, stores it as `city.wineServed` and uses it as the wine use until the header's own figure changes. The header figure itself matched the chosen entry when the view opened (220 = "220 Wine per hour"). Dev report topic "wine: header vs tavern".
 
 ### Changed: the whole graph frame on the player page (3.4.0-dev.135)
 - The small graphs in the Online data box are gone. The top of a player's page now holds the same graph frame as the dashboard (Show: chips, scale buttons, legend with gain and %), starting with only that player and you drawn. A click on a name in the legend adds or removes a line. Option "Graph (him and me)" under Player detail frames.

@@ -6,6 +6,7 @@
 // One difference on purpose: handlers run after the whole reply has been processed, not in the middle of it.
 // Presentation DOM is allowed here (rule 7.x); game state is read through tnt.ikariam.get only.
 import { readQueueFromPage } from '../../ikariam/queueView.js';
+import { readServedWine, isCheersClick } from '../../ikariam/tavernView.js';
 import { parseWorkshop } from '../../shared/workshop.js';
 import { parseShrine } from '../../shared/shrine.js';
 import { parseBuildingText, parseOffers } from '../../shared/buildingFacts.js';
@@ -316,6 +317,14 @@ export const viewTweaksModule = {
             tnt.core.storage.save(); tnt.dataCollector.show();
         }));
         // the Tavern was read (view reply, or the window after Cheers!): happiness and growth are in the stored town, redraw the tables
+        // wine served per hour: read from the Tavern window when it opens and after Cheers!, stored as city.wineServed together with the header figure of that moment
+        const readWine = () => guard('tavern wine', () => {
+            const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(), city = id && tnt.data.storage.city?.[id], w = readServedWine();
+            if (!city || w === null || (city.wineServed === w && city.wineHeaderAtTavern === city.wineSpending)) return;
+            city.wineServed = w; city.wineSpending = w; tnt.core.storage.save(); tnt.dataCollector.update(); tnt.dataCollector.show();
+        });
+        ctx.bus.on('ikariam:tavern.updated', () => [1200, 3500].forEach(ms => setTimeout(readWine, ms)));
+        if (typeof document !== 'undefined') document.addEventListener('click', (e) => { if (isCheersClick(e.target)) [1500, 4000].forEach(ms => setTimeout(readWine, ms)); }, true);
         ctx.bus.on('ikariam:tavern.updated', () => guard('collect tavern', () => { tnt.dataCollector.update(); tnt.dataCollector.show(); }));
         ctx.bus.on('ikariam:island.refreshed', () => guard('collect island', () => tnt.dataCollector.collectIsland()));
         // Data was refreshed (the old updateGlobalData / updateBackgroundData overrides)

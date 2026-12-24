@@ -122,13 +122,14 @@ tnt.dataCollector = {
             max: pick(res?.max?.wood, () => tnt.get.city.resources.max()),
             // storage capacity per resource (the game reports one per resource) and wine used per hour (header `wineSpendings`)
             capacity: res?.max && typeof res.max === 'object' ? { ...(prev.capacity || {}), ...Object.fromEntries(Object.entries(res.max).filter(([, v]) => Number.isFinite(v))) } : (prev.capacity || undefined),
-            // The Tavern view shows the wine served per hour at once (the player changes it there and the header may not follow); its figure wins until the header's own figure changes
+            // The wine served per hour is read from the Tavern window after a change (the header may not follow at once); that figure wins until the header's own figure changes
             wineSpending: (() => {
-                const hv = Number.isFinite(prod?.wineSpending) ? prod.wineSpending : null, tw = tavern && Number.isFinite(tavern.wine) ? tavern.wine : null;
+                const hv = Number.isFinite(prod?.wineSpending) ? prod.wineSpending : null, tw = Number.isFinite(prev.wineServed) ? prev.wineServed : null;
                 if (tw !== null && (hv === null || hv === (prev.wineHeaderAtTavern ?? hv))) return tw;
                 return hv !== null ? hv : (prev.wineSpending ?? undefined);
             })(),
             wineHeaderAtTavern: Number.isFinite(prod?.wineSpending) ? prod.wineSpending : (prev.wineHeaderAtTavern ?? undefined),
+            wineServed: prev.wineServed ?? undefined,
             wood: pick(res?.wood, () => tnt.get.city.resources.wood()),
             wine: pick(res?.wine, () => tnt.get.city.resources.wine()),
             marble: pick(res?.marble, () => tnt.get.city.resources.marble()),
