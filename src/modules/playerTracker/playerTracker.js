@@ -253,6 +253,8 @@ const stateChip = (rec) => { if (rec.self) return `<span class="tntIcState" titl
     const st = STATE_STYLE[stateOf(rec)]; return `<span class="tntIcState" data-state-name="${esc(rk(rec))}" title="Click to change: ? / friend / neutral / enemy" style="color:${st.c};background:${st.bg};border-color:${st.c}">${st.t}</span>`; };
 // the player's name takes the colour of his state (friend green, enemy red, neutral grey-blue, you green, unknown stays brown)
 const nameColor = (rec) => rec.self ? '#1d7a1d' : (stateOf(rec) === '?' ? '#542C0F' : STATE_STYLE[stateOf(rec)].c);
+// frame background: a dimmed tint of the state colour for players that are not '?' (you get the friend green)
+const frameBg = (rec) => rec.self ? STATE_STYLE.friend.bg : (stateOf(rec) === '?' ? '' : STATE_STYLE[stateOf(rec)].bg);
 const KIND_COLOR = { bad: '#ea6b62', warn: '#f2c744', ok: '#7cc47c', great: '#4aa3df', none: '#c8c0a8' };
 // the donor gauge: the scale runs 0..2x of the fair share, zones: poor, low, fair, generous
 const gauge = (rt, compact) => {
@@ -395,7 +397,7 @@ function metricFrame(rec, mk) {
     const lastChange = [...sr].reverse().find((x, i, arr) => arr[i + 1] && arr[i + 1][1] !== x[1]);
     const lastStep = lastChange ? (() => { const i = sr.indexOf(lastChange); const dv = lastChange[1] - sr[i - 1][1]; return `changed ${ago(lastChange[0])} ago <span style="color:${dv < 0 ? COLOR.down : COLOR.dim}">${dv > 0 ? '+' : ''}${fmt(dv)}</span>`; })() : 'no change yet';
     const readAt = (rec.hsCat || {})[m[3]] || rec.hsScanAt || (last && last[0]), readTxt = readAt ? `read ${ago(readAt)} ago · ` : '';
-    return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc(rk(rec))}" data-order-name="${esc(rk(rec))}" style="border-left:4px solid ${st.c}" title="Click for the details">
+    return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc(rk(rec))}" data-order-name="${esc(rk(rec))}" style="border-left:4px solid ${st.c};${frameBg(rec) ? `background:${frameBg(rec)};` : ''}" title="Click for the details">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:${nameColor(rec)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc(rec.allyTag)}]</span>` : ''} ${refreshIcon(rec)}</b>${stateChip(rec)}</div>
       <div style="font-size:10.5px;color:${COLOR.dim}">${esc(m[1])}${pos ? ` &middot; place ${fmt(pos)}` : ''}</div>
       <div style="font-size:15px;font-weight:bold;color:#542C0F;line-height:1.3">${last ? fmt(last[1]) : '?'}</div>
@@ -410,7 +412,7 @@ function playerFrame(rec, own) {
     const dons = donationList(rec).filter(d => own.has(d.islandId)), him = dons.reduce((a, d) => a + (d.amount || 0), 0);
     const week = Date.now() - 7 * 86400000, wk = rec.log.filter(e => e.type === 'donation' && !e.baseline && e.from != null && e.t >= week).reduce((a, e) => a + (e.to - e.from), 0);
     const last = rec.log.filter(e => !e.baseline).slice(-1)[0], st = STATE_STYLE[stateOf(rec)];
-    return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc(rk(rec))}" data-order-name="${esc(rk(rec))}" style="border-left:4px solid ${st.c}" title="Click for the details">
+    return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc(rk(rec))}" data-order-name="${esc(rk(rec))}" style="border-left:4px solid ${st.c};${frameBg(rec) ? `background:${frameBg(rec)};` : ''}" title="Click for the details">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:${nameColor(rec)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc(rec.allyTag)}]</span>` : ''} ${refreshIcon(rec)}</b>${stateChip(rec)}</div>
       <div style="font-size:10.5px;color:${COLOR.dim}">${towns.length} town${towns.length === 1 ? '' : 's'} &middot; levels ${fmt(towns.reduce((a, t) => a + (t.level || 0), 0))} &middot; ${pts == null ? 'points ?' : fmt(pts) + ' pts'}</div>
       ${gauge(rt, true)}

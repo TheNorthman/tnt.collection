@@ -281,3 +281,4 @@ Besides Save to TNT (above), the Diplomatic Advisor has an own list of the saved
 - Clicking a happiness cell switches to that town and opens its Tavern (like the Specialty cell).
 - Mood faces also come from the Museum's Distribute cultural goods list (all towns at once); the newest of Town Hall, Tavern and Museum wins.
 - Player names in the Intelligence Center are coloured by state (dev.131): friend green, enemy red, neutral grey-blue, you green, unknown brown.
+- Player frames with a status other than ? have a dimmed background in the state colour (dev.132).

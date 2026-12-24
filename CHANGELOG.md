@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added: tinted background on players with a status (3.4.0-dev.132)
+- Player frames in the Intelligence Center get a dimmed background in the colour of the player's state (friend green, neutral grey, enemy red, you green). Players with state "?" keep the normal background.
+
 ### Added: player names coloured by type (3.4.0-dev.131)
 - In the Intelligence Center the player name on the dashboard frames, the metric frames and the player page takes the colour of his state: friend green, enemy red, neutral grey-blue, you green, unknown stays brown (the same colours as the state tag).
 

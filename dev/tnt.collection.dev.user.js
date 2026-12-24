@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.131
+// @version      3.4.0-dev.132
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6831,6 +6831,7 @@ ${line}
     return `<span class="tntIcState" data-state-name="${esc4(rk(rec))}" title="Click to change: ? / friend / neutral / enemy" style="color:${st.c};background:${st.bg};border-color:${st.c}">${st.t}</span>`;
   };
   var nameColor = (rec) => rec.self ? "#1d7a1d" : stateOf(rec) === "?" ? "#542C0F" : STATE_STYLE[stateOf(rec)].c;
+  var frameBg = (rec) => rec.self ? STATE_STYLE.friend.bg : stateOf(rec) === "?" ? "" : STATE_STYLE[stateOf(rec)].bg;
   var KIND_COLOR2 = { bad: "#ea6b62", warn: "#f2c744", ok: "#7cc47c", great: "#4aa3df", none: "#c8c0a8" };
   var gauge = (rt, compact) => {
     if (rt.ratio == null && rt.seen) return zoneBar({ pct: 0, zones: [{ to: 100, color: KIND_COLOR2.none }], label: "No workers 0.00x", right: compact ? "" : "0 of 0" });
@@ -7021,7 +7022,7 @@ ${line}
       return `changed ${ago(lastChange[0])} ago <span style="color:${dv < 0 ? COLOR.down : COLOR.dim}">${dv > 0 ? "+" : ""}${fmt2(dv)}</span>`;
     })() : "no change yet";
     const readAt = (rec.hsCat || {})[m[3]] || rec.hsScanAt || last && last[0], readTxt = readAt ? `read ${ago(readAt)} ago \xB7 ` : "";
-    return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc4(rk(rec))}" data-order-name="${esc4(rk(rec))}" style="border-left:4px solid ${st.c}" title="Click for the details">
+    return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc4(rk(rec))}" data-order-name="${esc4(rk(rec))}" style="border-left:4px solid ${st.c};${frameBg(rec) ? `background:${frameBg(rec)};` : ""}" title="Click for the details">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:${nameColor(rec)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc4(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc4(rec.allyTag)}]</span>` : ""} ${refreshIcon(rec)}</b>${stateChip(rec)}</div>
       <div style="font-size:10.5px;color:${COLOR.dim}">${esc4(m[1])}${pos ? ` &middot; place ${fmt2(pos)}` : ""}</div>
       <div style="font-size:15px;font-weight:bold;color:#542C0F;line-height:1.3">${last ? fmt2(last[1]) : "?"}</div>
@@ -7036,7 +7037,7 @@ ${line}
     const dons = donationList(rec).filter((d) => own.has(d.islandId)), him = dons.reduce((a, d) => a + (d.amount || 0), 0);
     const week = Date.now() - 7 * 864e5, wk = rec.log.filter((e) => e.type === "donation" && !e.baseline && e.from != null && e.t >= week).reduce((a, e) => a + (e.to - e.from), 0);
     const last = rec.log.filter((e) => !e.baseline).slice(-1)[0], st = STATE_STYLE[stateOf(rec)];
-    return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc4(rk(rec))}" data-order-name="${esc4(rk(rec))}" style="border-left:4px solid ${st.c}" title="Click for the details">
+    return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc4(rk(rec))}" data-order-name="${esc4(rk(rec))}" style="border-left:4px solid ${st.c};${frameBg(rec) ? `background:${frameBg(rec)};` : ""}" title="Click for the details">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:${nameColor(rec)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc4(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc4(rec.allyTag)}]</span>` : ""} ${refreshIcon(rec)}</b>${stateChip(rec)}</div>
       <div style="font-size:10.5px;color:${COLOR.dim}">${towns.length} town${towns.length === 1 ? "" : "s"} &middot; levels ${fmt2(towns.reduce((a, t) => a + (t.level || 0), 0))} &middot; ${pts == null ? "points ?" : fmt2(pts) + " pts"}</div>
       ${gauge(rt, true)}
