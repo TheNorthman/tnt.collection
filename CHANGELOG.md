@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: queue arrow sat too low (3.4.0-dev.127)
+- The queue arrow is a little larger and raised 2 px so it lines up with the level number.
+
 ### Changed: queue marker is the plain small up arrow (3.4.0-dev.126)
 - The queued-building marker is now the same small green up arrow character the tooltips use (no top line).
 
