@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: queue arrow size and hover (3.4.0-dev.128)
+- The queue arrow is smaller (11 px) and sits 1 px higher; it no longer has its own browser tooltip and ignores the mouse, so the cell's TNT tooltip works over it.
+
 ### Fixed: queue arrow sat too low (3.4.0-dev.127)
 - The queue arrow is a little larger and raised 2 px so it lines up with the level number.
 

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.4.0-dev.127
+// @version      3.4.0-dev.128
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -10813,7 +10813,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const first = buildingArray[0];
       const openView2 = TNT_BUILDING_DEFINITIONS.find((def) => def.key === first.name)?.viewName || first.name;
       const openAttrs = first.name && first.position !== void 0 ? ` data-open-view="${openView2}" data-open-position="${first.position}"` : "";
-      return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}"${openAttrs} style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};${openAttrs ? "cursor:pointer;" : ""}">${levelSum > 0 ? levelSum : "0"}${queued ? '<span title="Waiting in the building queue" style="color:#1d9a1d;font-weight:bold;margin-left:2px;font-size:13px;line-height:1;position:relative;top:-2px;">\u2191</span>' : ""}</td>`;
+      return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}"${openAttrs} style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};${openAttrs ? "cursor:pointer;" : ""}">${levelSum > 0 ? levelSum : "0"}${queued ? '<span style="color:#1d9a1d;font-weight:bold;margin-left:2px;font-size:11px;line-height:1;position:relative;top:-1px;pointer-events:none;">\u2191</span>' : ""}</td>`;
     },
     // Visual progress class determination
     getProgressClass(cityId, isCurrentCity, hasConstruction, isVisited) {
