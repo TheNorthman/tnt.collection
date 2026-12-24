@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Priests line shows the conversion rate (3.4.0-dev.121)
+- In the Town frame the Priests line has the conversion rate of the population (read from the Temple view) in the middle column: bold green at 100%, red below it. The priests count stays on the right. Needs the Temple opened once.
+
 ### Fixed: priests are updated from the Temple view (3.4.0-dev.120)
 - When the Temple view is open TNT reads the priests number (the field next to Confirm) and stores it as the town's priests, so the Town frame and the Population tooltip follow it. The field is found by a guess (an id or name with "priest", else the number field in the Assign priests box); markup not recorded. The dev report has a "temple: priests read" entry with the field it used.
 

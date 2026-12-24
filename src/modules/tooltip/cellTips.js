@@ -191,7 +191,12 @@ Object.assign(tnt.tooltip, {
                 const cs = okN(th.researchCost) ? `${icon('gold', 'cost of the scientists')} ${col(TIP_COLORS.red, sg(th.researchCost) + ' /h')}` : '';
                 return row(lbl, fmt(th.scientists), [rs, cs].filter(Boolean).join(' &nbsp; '));
             })() : (okN(th.researchCost) ? row('Cost of scientists', col(TIP_COLORS.red, sg(th.researchCost) + ' /h')) : ''),
-            okN(th.priests) && th.priests > 0 ? row(`${icon('priest', 'priests')} Priests`, fmt(th.priests)) : '',
+            // Priests: the success figure is the conversion rate of the population (Temple view): it should be 100%, then it shows bold green
+            okN(th.priests) && th.priests > 0 ? (() => {
+                const cv = city.viewFacts?.temple?.conversion, full = okN(cv) && cv >= 100;
+                const m = okN(cv) ? `<span title="Conversion rate of the population (Temple)" style="${full ? 'font-weight:bold;' : ''}color:${full ? '#2a7a2a' : TIP_COLORS.red};">${cv.toFixed(2).replace(/\.00$/, '')}%</span>` : '';
+                return row(`${icon('priest', 'priests')} Priests`, fmt(th.priests), m);
+            })() : '',
             okN(th.actionPoints) ? row(`${icon('actionPoints', 'action points')} Action points`, okN(th.actionPointsMax) && th.actionPoints >= th.actionPointsMax ? col('#2a7a2a', `${th.actionPoints} / ${th.actionPointsMax}`) : `${th.actionPoints}${okN(th.actionPointsMax) ? ' / ' + th.actionPointsMax : ''}`) : '',
             okN(th.garrisonLand) ? row(`${HELM_ICON}Garrison limit`, okN(th.garrisonSea) ? `${icon('garrisonSea', 'sea garrison limit')} ${fmt(th.garrisonSea)}` : '', `${icon('garrisonLand', 'land garrison limit')} ${fmt(th.garrisonLand)}`) : ''
         ].filter(Boolean).join('');
