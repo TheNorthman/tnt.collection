@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: sulfur strips yellow (3.5.0-dev.13)
+- The sulfur colour of the Transport strips is a sulphur yellow (#e8cf1c) instead of orange.
+
 ### Changed: dashboard graph period buttons on the View line (3.5.0-dev.12)
 - The Period buttons sit at the right end of the View line instead of a row of their own.
 
