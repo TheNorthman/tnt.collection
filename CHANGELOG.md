@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: a fully read player still counted as waiting (3.5.0-dev.26)
+- Seen in the dev.25 report from s62 (Dragon Lord: all lists read, last read stamp 886 min old): a player whose lists were all read but whose run did not end properly never got his read stamp, and the reader never picked him again because nothing was due. He is now stamped with the time of his newest list.
+
 ### Changed: failed highscore players wait 10 minutes, not an hour (3.5.0-dev.25)
 - A player whose lists fail twice in a row is tried again after 10 minutes (was 1 hour). The Status box shows the remaining time.
 

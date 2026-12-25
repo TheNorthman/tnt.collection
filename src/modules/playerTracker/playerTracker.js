@@ -751,6 +751,9 @@ async function hsAuto() {
     const stale = !!(pt.hsRun && now - pt.hsRun.at > 15000);   // a run stamps itself every few seconds; this page is not running one (hsAutoBusy), so an older stamp is a dead run
     if (pt.hsRun && !stale) { clearTimeout(hsAutoTimer); hsAutoTimer = setTimeout(() => { hsAuto().catch(() => { /* ignore */ }); }, 20000); return; }
     const dueOf = (r) => HS_TYPES.filter(t => now - ((r.hsCat || {})[t] ?? r.hsScanAt ?? 0) >= hsReread());
+    // a player whose categories are all read but whose run never ended (the page reloaded or the run stopped at the last list) never gets his
+    // scan stamp, so the Status box counted him as waiting for ever: stamp him with the time of his newest list
+    for (const r of Object.values(db())) { const last = Math.max(0, ...Object.values(r.hsCat || {})); if (last && !dueOf(r).length && (!r.hsScanAt || now - r.hsScanAt >= hsReread())) r.hsScanAt = last; }
     let rec = stale ? (db()[pt.hsRun.pk] || find(pt.hsRun.name)) : null;
     if (rec && !dueOf(rec).length) rec = null;
     if (!rec) rec = Object.values(db()).find(r => dueOf(r).length && (!r.hsTryAt || now - r.hsTryAt >= HS_SKIP));
