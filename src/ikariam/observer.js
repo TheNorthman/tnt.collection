@@ -62,7 +62,16 @@ export function parseAcademy(t) {
         return null;
     };
     const max = find(sl);
-    return max === null ? null : { maxScientists: max };
+    // the slider's current position = the scientists now (key names are a guess, markup not recorded: `raw` keeps the start of the slider's template for the dev report)
+    const cur = (o, depth = 0) => {
+        if (!o || typeof o !== 'object' || depth > 4) return null;
+        for (const k of ['initialValue', 'actualValue', 'startValue', 'start', 'value', 'current']) { const v = numc(o[k]); if (v !== null && v >= 0) return v; }
+        for (const v of Object.values(o)) { const r = cur(v, depth + 1); if (r !== null) return r; }
+        return null;
+    };
+    let raw = null; try { raw = JSON.stringify(sl).slice(0, 400); } catch (e) { /* ignore */ }
+    const scientists = cur(sl);
+    return max === null && scientists === null ? null : { maxScientists: max, scientists, raw };
 }
 export function parseTavern(html, t) {
     let growth = null;

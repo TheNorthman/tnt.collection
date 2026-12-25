@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Scientists column follows the Academy view (3.5.0-dev.34)
+- Ronny: the Scientists column did not change after setting the slider in the Academy. The Academy view's slider template (js_AcademySlider) is now also read for the current value, and it replaces the Town Hall figure when it is newer. The key names of that value are a GUESS (markup not recorded). If it still does not move, click "Copy report for Claude" with the Academy open: the probe "academy: scientists slider and view" now lists the stored Academy record with the slider template start (`raw`).
+
 ### Happiness column hides itself while all is well (3.5.0-dev.33)
 - Ronny: hide the Happiness column with the other auto-hiding columns when all towns are positive and below 90. It now hides when every town has a known figure above 0 and below 90; one unknown, negative or 90+ town brings it back. Config mode always shows it. My reading of "in + and <90" is a guess; no on/off option yet.
 

@@ -171,7 +171,7 @@ tnt.ikariam.install = function () {
             const sl = typeof ikariam !== 'undefined' ? ikariam.controller?.sliders : null;
             const live = {};
             if (sl) Object.keys(sl).forEach(n => { const o = sl[n] || {}; live[n] = { min: o.minValue, max: o.maxValue, value: o.actualValue ?? o.value }; });
-            return { sliders: live, ids: [...document.querySelectorAll('#academy [id], #mainview [id*="cientist"]')].slice(0, 40).map(e => `${e.tagName}#${e.id}: ${(e.textContent || e.value || '').trim().slice(0, 40)}`) };
+            return { stored: (() => { const c = tnt.data?.storage?.city?.[tnt.ikariam.get.city.current?.()?.id]; return c ? { academy: c.academy, thScientists: c.townHall?.scientists } : null; })(), sliders: live, ids: [...document.querySelectorAll('#academy [id], #mainview [id*="cientist"]')].slice(0, 40).map(e => `${e.tagName}#${e.id}: ${(e.textContent || e.value || '').trim().slice(0, 40)}`) };
         });
         tnt.debug?.probe?.('production bonuses: header (live, current town)', () => {
             const h = typeof ikariam !== 'undefined' ? ikariam.model?.headerData : null;

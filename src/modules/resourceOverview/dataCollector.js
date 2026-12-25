@@ -156,6 +156,8 @@ tnt.dataCollector = {
 
         // the Tavern shows satisfaction and mood too and is read again after the wine is set: the newer figure wins
         if (cityData.townHall || cityData.tavern || cityData.moodSeen) cityData.townHall = withMoods(cityData.townHall, [cityData.tavern, cityData.moodSeen]);
+        // the Academy view shows the scientists now (its slider): newer than the Town Hall figure, it wins
+        if (Number.isFinite(cityData.academy?.scientists) && (!Number.isFinite(cityData.townHall?.scientists) || !(cityData.townHall?.seenAt > cityData.academy.seenAt))) cityData.townHall = { ...(cityData.townHall || {}), scientists: cityData.academy.scientists };
         // The wine bonus shown in the Tavern after a change is newer than the Town Hall's: the satisfaction moves by the difference (satisfaction = all bonuses - population); the next Town Hall visit gives the exact figure again
         cityData.wineBonusNow = prev.wineBonusNow ?? undefined; cityData.wineBonusAt = prev.wineBonusAt ?? undefined;
         { const th = cityData.townHall;

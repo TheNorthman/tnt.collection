@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.33
+// @version      3.5.0-dev.34
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2033,7 +2033,25 @@
       return null;
     };
     const max = find2(sl);
-    return max === null ? null : { maxScientists: max };
+    const cur = (o, depth = 0) => {
+      if (!o || typeof o !== "object" || depth > 4) return null;
+      for (const k of ["initialValue", "actualValue", "startValue", "start", "value", "current"]) {
+        const v = numc(o[k]);
+        if (v !== null && v >= 0) return v;
+      }
+      for (const v of Object.values(o)) {
+        const r = cur(v, depth + 1);
+        if (r !== null) return r;
+      }
+      return null;
+    };
+    let raw2 = null;
+    try {
+      raw2 = JSON.stringify(sl).slice(0, 400);
+    } catch (e) {
+    }
+    const scientists = cur(sl);
+    return max === null && scientists === null ? null : { maxScientists: max, scientists, raw: raw2 };
   }
   function parseTavern(html, t) {
     let growth = null;
@@ -3372,7 +3390,10 @@
           const o = sl[n2] || {};
           live[n2] = { min: o.minValue, max: o.maxValue, value: o.actualValue ?? o.value };
         });
-        return { sliders: live, ids: [...document.querySelectorAll('#academy [id], #mainview [id*="cientist"]')].slice(0, 40).map((e) => `${e.tagName}#${e.id}: ${(e.textContent || e.value || "").trim().slice(0, 40)}`) };
+        return { stored: (() => {
+          const c = tnt.data?.storage?.city?.[tnt.ikariam.get.city.current?.()?.id];
+          return c ? { academy: c.academy, thScientists: c.townHall?.scientists } : null;
+        })(), sliders: live, ids: [...document.querySelectorAll('#academy [id], #mainview [id*="cientist"]')].slice(0, 40).map((e) => `${e.tagName}#${e.id}: ${(e.textContent || e.value || "").trim().slice(0, 40)}`) };
       });
       tnt.debug?.probe?.("production bonuses: header (live, current town)", () => {
         const h = typeof ikariam !== "undefined" ? ikariam.model?.headerData : null;
@@ -9741,6 +9762,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         isOwn: true
       };
       if (cityData.townHall || cityData.tavern || cityData.moodSeen) cityData.townHall = withMoods(cityData.townHall, [cityData.tavern, cityData.moodSeen]);
+      if (Number.isFinite(cityData.academy?.scientists) && (!Number.isFinite(cityData.townHall?.scientists) || !(cityData.townHall?.seenAt > cityData.academy.seenAt))) cityData.townHall = { ...cityData.townHall || {}, scientists: cityData.academy.scientists };
       cityData.wineBonusNow = prev.wineBonusNow ?? void 0;
       cityData.wineBonusAt = prev.wineBonusAt ?? void 0;
       {
