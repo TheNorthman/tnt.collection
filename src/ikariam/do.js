@@ -395,15 +395,18 @@ async function deployTroops({ srcId, dstId, kind = 'army', units, dryRun = true 
         issue('rejected', { command: 'troops.deploy', reason: 'invalid-input' });
         return { ok: false, text: 'invalid order' };
     }
-    let rtext;
-    try {
-        const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
-        try { const r = await fetch(deployViewUrl({ srcId: s, dstId: d, kind, token: currentToken() }), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); rtext = await r.text(); }
-        finally { clearTimeout(timer); }
-    } catch (e) { return { ok: false, text: 'the game did not answer' }; }
-    keepToken(rtext);
-    const info = parseDeployView(rtext, kind);
-    if (!info || !info.islandId) { issue('failed', { command: 'troops.deploy', srcId: s, dstId: d, reason: 'deployment view not readable' }); return { ok: false, text: 'deployment view not readable' }; }
+    let rtext = '', info = null;
+    for (let attempt = 0; attempt < 3 && !(info && info.islandId); attempt++) {
+        try {
+            const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+            try { const r = await fetch(deployViewUrl({ srcId: s, dstId: d, kind, token: currentToken() }), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); rtext = await r.text(); }
+            finally { clearTimeout(timer); }
+        } catch (e) { return { ok: false, text: 'the game did not answer' }; }
+        keepToken(rtext);   // a refused token comes back with a fresh one: try again with it
+        info = parseDeployView(rtext, kind);
+        if (!info || !info.islandId) await new Promise(r => setTimeout(r, 700));
+    }
+    if (!info || !info.islandId) { tnt.debug?.report?.('troops: deployment view not readable', { srcId: s, dstId: d, head: String(rtext).slice(0, 600) }); issue('failed', { command: 'troops.deploy', srcId: s, dstId: d, reason: 'deployment view not readable' }); return { ok: false, text: 'deployment view not readable' }; }
     const { units: send, total } = clampUnits(units, info);
     if (total <= 0) return { ok: false, text: 'nothing to send (no units at home or not allowed)', info };
     let body = buildDeployBody({ srcId: s, dstId: d, kind, units: send, info, token: currentToken() });

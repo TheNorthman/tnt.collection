@@ -65,7 +65,7 @@ export async function send(dstId, wanted = (src, code) => atHome(src, code, selK
         lines.push(`${cityName(src)} → ${cityName(dstId)}: ${r.total} unit${r.total > 1 ? 's' : ''}`);
         if (!dry) {
             const city = tnt.data.storage.city?.[src];
-            if (city) { applyTransfer(city, { army: kind === 'army' ? r.units : {}, fleet: kind === 'fleet' ? r.units : {} }, -1); city.militaryAt = Date.now(); }
+            if (city) { applyTransfer(city, { army: kind === 'army' ? r.units : {}, fleet: kind === 'fleet' ? r.units : {} }, -1); city.militaryAt = Date.now() + 120000; }   // marks the count as read after the move left, so the arrival booking does not subtract it a second time
         }
     }
     if (!dry) { try { tnt.core.storage.save(); tnt.dataCollector.show(); } catch (e) { /* redrawn at the next update */ } }

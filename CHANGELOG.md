@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Quick send: retry the deployment view, no double booking (3.5.0-dev.65)
+- Real quick send worked (Ronny, 2026-12-25: five towns, 20 Steam Giants each, \"Troop movements\" tooltip shows 5 shipments). Two towns in a row said \"deployment view not readable\": the view read is now tried up to 3 times with the fresh token, and the report entry \"troops: deployment view not readable\" keeps the start of the reply. The sending town is marked as read after the move left, so the arrival booking does not subtract the units a second time.
+
 ### Town News read reports every outcome (3.5.0-dev.64)
 - The dev.63 report had no Town News entry at all, so the read stopped silently. It now reads inside #tradeAdvisor (else #mainview), retries twice, and the report entry "troops: town news read" says what happened (no rows, no clock, error, or the per row decisions).
 

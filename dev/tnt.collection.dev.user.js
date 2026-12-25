@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.64
+// @version      3.5.0-dev.65
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4470,21 +4470,25 @@
       issue("rejected", { command: "troops.deploy", reason: "invalid-input" });
       return { ok: false, text: "invalid order" };
     }
-    let rtext;
-    try {
-      const ctl = new AbortController(), timer2 = setTimeout(() => ctl.abort(), 12e3);
+    let rtext = "", info = null;
+    for (let attempt = 0; attempt < 3 && !(info && info.islandId); attempt++) {
       try {
-        const r = await fetch(deployViewUrl({ srcId: s, dstId: d, kind, token: currentToken() }), { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" }, signal: ctl.signal });
-        rtext = await r.text();
-      } finally {
-        clearTimeout(timer2);
+        const ctl = new AbortController(), timer2 = setTimeout(() => ctl.abort(), 12e3);
+        try {
+          const r = await fetch(deployViewUrl({ srcId: s, dstId: d, kind, token: currentToken() }), { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" }, signal: ctl.signal });
+          rtext = await r.text();
+        } finally {
+          clearTimeout(timer2);
+        }
+      } catch (e) {
+        return { ok: false, text: "the game did not answer" };
       }
-    } catch (e) {
-      return { ok: false, text: "the game did not answer" };
+      keepToken(rtext);
+      info = parseDeployView(rtext, kind);
+      if (!info || !info.islandId) await new Promise((r) => setTimeout(r, 700));
     }
-    keepToken(rtext);
-    const info = parseDeployView(rtext, kind);
     if (!info || !info.islandId) {
+      tnt.debug?.report?.("troops: deployment view not readable", { srcId: s, dstId: d, head: String(rtext).slice(0, 600) });
       issue("failed", { command: "troops.deploy", srcId: s, dstId: d, reason: "deployment view not readable" });
       return { ok: false, text: "deployment view not readable" };
     }
@@ -10990,7 +10994,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const city = tnt.data.storage.city?.[src];
         if (city) {
           applyTransfer(city, { army: kind === "army" ? r.units : {}, fleet: kind === "fleet" ? r.units : {} }, -1);
-          city.militaryAt = Date.now();
+          city.militaryAt = Date.now() + 12e4;
         }
       }
     }
