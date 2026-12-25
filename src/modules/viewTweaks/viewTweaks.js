@@ -13,7 +13,7 @@ import { parseBuildingText, parseOffers } from '../../shared/buildingFacts.js';
 import { toMovements, incomingTo, learnRoutes, MOVEMENTS_VERSION } from '../../shared/incoming.js';
 import { parseResearchFlags } from '../../shared/unitAvailability.js';
 import { settleArrivals, bookDepartures, bookNews, transferOf } from '../../shared/troopLedger.js';
-import { parseUnitProduction, serverOffsetMs } from '../../shared/townNews.js';
+import { parseUnitProduction, parseBonusNews, serverOffsetMs } from '../../shared/townNews.js';
 import { tnt } from '../../core/tnt.js';
 import { watchDonations } from './donationBars.js';
 
@@ -120,6 +120,19 @@ function readTownNews(tryNo = 1) {
     try {
         const root = document.getElementById('tradeAdvisor') || document.getElementById('mainview');
         if (!root) { rep({ note: 'no #tradeAdvisor / #mainview on screen' }); return; }
+        // Cinetheatre bonuses ("You have activated a bonus ... + 10 % for 12 hrs"): keep when each runs out, per town and kind
+        const bonuses = parseBonusNews(root.innerHTML), offB = bonuses.length ? serverOffsetMs(document.getElementById('GF_toolbar')?.textContent || document.body.textContent.slice(0, 4000)) : null;
+        if (bonuses.length && offB !== null) {
+            let saved = false;
+            for (const b of bonuses) {
+                const city = tnt.data.storage.city?.[b.cityId]; if (!city) continue;
+                const startAt = Date.UTC(b.y, b.mo - 1, b.d, b.h, b.mi) - offB, cur = city.adVideo?.[b.kind];
+                if (cur && cur.startAt >= startAt) continue;
+                (city.adVideo ||= {})[b.kind] = { pct: b.pct, startAt, endAt: startAt + b.hours * 3600000 }; saved = true;
+            }
+            if (saved) { tnt.core.storage.save(); try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ } }
+            tnt.debug?.report?.('cinetheatre: bonuses from town news', { at: new Date().toTimeString().slice(0, 8), rows: bonuses.length, stored: Object.fromEntries(bonuses.map(b => [b.cityId + ' ' + b.kind, tnt.data.storage.city?.[b.cityId]?.adVideo?.[b.kind]])) });
+        }
         const items = parseUnitProduction(root.innerHTML);
         if (!items.length) {
             rep({ note: 'no unit production rows parsed', trRows: root.querySelectorAll('tr').length, hasText: /Unit production has been completed/i.test(root.textContent) });

@@ -33,3 +33,20 @@ export function serverOffsetMs(text, now = Date.now()) {
 }
 
 export const eventMs = (e, offsetMs) => Date.UTC(e.y, e.mo - 1, e.d, e.h, e.mi) - offsetMs;
+
+// Cinetheatre bonus rows of the Town News (markup text seen 2026-12-25, screenshot; the tr markup is assumed to be like the other rows):
+// "You have activated a bonus in the Cinetheater: Building material production + 10 % for 12 hrs" / "... Luxury Resource Bonus + 10 % for 12 hrs".
+// Returns [{ cityId, kind: 'wood' | 'tradegood', pct, hours, y, mo, d, h, mi }] (the date is when the bonus was activated, server time).
+export function parseBonusNews(html) {
+    if (typeof html !== 'string') return [];
+    const out = [];
+    for (const tr of html.split(/<tr\b/i).slice(1)) {
+        if (!/activated a bonus in the Cinetheater/i.test(tr)) continue;
+        const city = /cityId=(\d+)/.exec(tr), dt = /class="date"[^>]*>\s*(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})/.exec(tr);
+        const text = tr.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+        const b = /(Building material|Luxury)[^+]*\+\s*(\d+)\s*%\s*for\s*(\d+)\s*hrs?/i.exec(text);
+        if (!city || !dt || !b) continue;
+        out.push({ cityId: city[1], kind: /^Building/i.test(b[1]) ? 'wood' : 'tradegood', pct: +b[2], hours: +b[3], y: +dt[3], mo: +dt[2], d: +dt[1], h: +dt[4], mi: +dt[5] });
+    }
+    return out;
+}

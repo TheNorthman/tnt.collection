@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.75
+// @version      3.5.0-dev.76
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5237,6 +5237,19 @@
     const wall = Date.UTC(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +m[6]);
     return Math.round((wall - now) / 18e5) * 18e5;
   }
+  function parseBonusNews(html) {
+    if (typeof html !== "string") return [];
+    const out = [];
+    for (const tr of html.split(/<tr\b/i).slice(1)) {
+      if (!/activated a bonus in the Cinetheater/i.test(tr)) continue;
+      const city = /cityId=(\d+)/.exec(tr), dt = /class="date"[^>]*>\s*(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})/.exec(tr);
+      const text2 = tr.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+      const b = /(Building material|Luxury)[^+]*\+\s*(\d+)\s*%\s*for\s*(\d+)\s*hrs?/i.exec(text2);
+      if (!city || !dt || !b) continue;
+      out.push({ cityId: city[1], kind: /^Building/i.test(b[1]) ? "wood" : "tradegood", pct: +b[2], hours: +b[3], y: +dt[3], mo: +dt[2], d: +dt[1], h: +dt[4], mi: +dt[5] });
+    }
+    return out;
+  }
 
   // src/shared/donationShare.js
   function donationShares(rows2) {
@@ -5442,6 +5455,26 @@
       if (!root) {
         rep({ note: "no #tradeAdvisor / #mainview on screen" });
         return;
+      }
+      const bonuses = parseBonusNews(root.innerHTML), offB = bonuses.length ? serverOffsetMs(document.getElementById("GF_toolbar")?.textContent || document.body.textContent.slice(0, 4e3)) : null;
+      if (bonuses.length && offB !== null) {
+        let saved2 = false;
+        for (const b of bonuses) {
+          const city = tnt.data.storage.city?.[b.cityId];
+          if (!city) continue;
+          const startAt = Date.UTC(b.y, b.mo - 1, b.d, b.h, b.mi) - offB, cur = city.adVideo?.[b.kind];
+          if (cur && cur.startAt >= startAt) continue;
+          (city.adVideo || (city.adVideo = {}))[b.kind] = { pct: b.pct, startAt, endAt: startAt + b.hours * 36e5 };
+          saved2 = true;
+        }
+        if (saved2) {
+          tnt.core.storage.save();
+          try {
+            tnt.dataCollector.show();
+          } catch (err) {
+          }
+        }
+        tnt.debug?.report?.("cinetheatre: bonuses from town news", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), rows: bonuses.length, stored: Object.fromEntries(bonuses.map((b) => [b.cityId + " " + b.kind, tnt.data.storage.city?.[b.cityId]?.adVideo?.[b.kind]])) });
       }
       const items = parseUnitProduction(root.innerHTML);
       if (!items.length) {
@@ -13697,7 +13730,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
             if (Number.isFinite(ratio)) ratio += (v - old) / 100;
           });
         }
-        const motEnd = Number(mine.motivationEnd), motLeft = motEnd - Date.now() / 1e3;
+        const motEnd = Number(tnt.data.storage.city?.[cityId]?.adVideo?.[wood ? "wood" : "tradegood"]?.endAt) / 1e3 || Number(mine.motivationEnd), motLeft = motEnd - Date.now() / 1e3;
         if (Number.isFinite(motLeft) && motLeft > 0) {
           const cb = bonusList.find((x) => x.key === "adVideo" && x.pct > 0);
           if (cb) cb.label = `${cb.label} (ends in ${formatDuration(motLeft)})`;
