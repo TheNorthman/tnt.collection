@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-### Changed: Highscore status says who is waiting and why (3.5.0-dev.22)
+### Changed: Highscore status says who is waiting and why (3.5.0-dev.23)
 - The Status box now lists the players the automatic highscore reader has not finished ("waiting: Crispy (lists failed, tries again in 41 min)") instead of only "next in about 0 min". A player whose lists fail twice in a row is skipped for an hour, which can make "11 / 12" look stuck. New dev report probe "highscore: per player" (read age, last try, due categories).
 
 ### Changed: Total column in the dashboard graph legend (3.5.0-dev.21)
