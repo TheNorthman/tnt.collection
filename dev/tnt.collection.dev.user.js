@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.67
+// @version      3.5.0-dev.68
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5139,7 +5139,7 @@
         ledger2.entries.push({ at: now, cityId: String(ev.to.id), sign: 1, tr });
         changed = true;
       }
-      if (from && String(ev.from?.id) !== String(ev.to?.id) && (from.militaryAt || 0) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) {
+      if (from && !ledger2.dep?.[ev.id] && String(ev.from?.id) !== String(ev.to?.id) && (from.militaryAt || 0) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) {
         ledger2.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr });
         changed = true;
       }
@@ -5147,6 +5147,26 @@
     ledger2.entries = ledger2.entries.filter((e) => now - e.at < 6 * 3600 * 1e3).slice(-60);
     Object.keys(ledger2.done).forEach((k) => {
       if (now - ledger2.done[k] > 24 * 3600 * 1e3) delete ledger2.done[k];
+    });
+    return changed;
+  }
+  function bookDepartures(events, ledger2, cities, now = Date.now()) {
+    ledger2.dep || (ledger2.dep = {});
+    ledger2.entries || (ledger2.entries = []);
+    let changed = false;
+    for (const ev of events || []) {
+      if (!ev.own || ev.hostile || !ev.id || ledger2.dep[ev.id] || ledger2.done?.[ev.id]) continue;
+      ledger2.dep[ev.id] = now;
+      const tr = transferOf(ev);
+      if (!sum(tr.army) && !sum(tr.fleet)) continue;
+      const from = cities[ev.from?.id];
+      if (from && String(ev.from?.id) !== String(ev.to?.id) && (from.militaryAt || 0) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) {
+        ledger2.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr });
+        changed = true;
+      }
+    }
+    Object.keys(ledger2.dep).forEach((k) => {
+      if (now - ledger2.dep[k] > 24 * 3600 * 1e3) delete ledger2.dep[k];
     });
     return changed;
   }
@@ -5639,6 +5659,15 @@
         const old = new Map((tnt.data.storage.troopMoves?.events || []).map((ev) => [ev.id, ev]));
         tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map((ev) => ({ ...ev, arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1e3 : null, firstSeen: old.get(ev.id)?.firstSeen || now })) };
         tnt.core.storage.save();
+        const st = tnt.data.storage, ledger2 = st.troopLedger || (st.troopLedger = { done: {}, entries: [] });
+        if (bookDepartures(st.troopMoves.events, ledger2, st.city || {}, now)) {
+          tnt.core.storage.save();
+          try {
+            tnt.dataCollector.show();
+          } catch (err) {
+          }
+          tnt.debug?.report?.("troops: departures booked", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), entries: ledger2.entries.slice(-6) });
+        }
       }));
       const settleTroops = () => {
         const st = tnt.data?.storage;

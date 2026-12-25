@@ -12,7 +12,7 @@ import { parseShrine } from '../../shared/shrine.js';
 import { parseBuildingText, parseOffers } from '../../shared/buildingFacts.js';
 import { toMovements, incomingTo, learnRoutes, MOVEMENTS_VERSION } from '../../shared/incoming.js';
 import { parseResearchFlags } from '../../shared/unitAvailability.js';
-import { settleArrivals, bookNews, transferOf } from '../../shared/troopLedger.js';
+import { settleArrivals, bookDepartures, bookNews, transferOf } from '../../shared/troopLedger.js';
 import { parseUnitProduction, serverOffsetMs } from '../../shared/townNews.js';
 import { tnt } from '../../core/tnt.js';
 import { watchDonations } from './donationBars.js';
@@ -303,6 +303,8 @@ export const viewTweaksModule = {
             const old = new Map((tnt.data.storage.troopMoves?.events || []).map(ev => [ev.id, ev]));
             tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map(ev => ({ ...ev, arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1000 : null, firstSeen: old.get(ev.id)?.firstSeen || now })) };
             tnt.core.storage.save();
+            const st = tnt.data.storage, ledger = (st.troopLedger ||= { done: {}, entries: [] });
+            if (bookDepartures(st.troopMoves.events, ledger, st.city || {}, now)) { tnt.core.storage.save(); try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ } tnt.debug?.report?.('troops: departures booked', { at: new Date().toTimeString().slice(0, 8), entries: ledger.entries.slice(-6) }); }
         }));
         // Own troops that arrived change the Army and Navy tables (the counts only change when a town's troops view is read otherwise)
         const settleTroops = () => {

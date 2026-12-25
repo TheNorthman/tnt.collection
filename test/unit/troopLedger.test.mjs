@@ -56,3 +56,16 @@ test('Town News: booked once, only when the troops were read before', () => {
     assert.equal(bookNews(items, ledger, cities, 3600000, now), false);
     assert.equal(cities[1].army.s308, 21);
 });
+
+import { bookDepartures as _bd } from '../../src/shared/troopLedger.js';
+test('departure books the origin once and arrival does not subtract it again', () => {
+    const cities = { 1: { army: { s304: 20 }, militaryUnits: 20, militaryAt: 100 }, 2: { army: { s304: 0 }, militaryUnits: 0, militaryAt: 100 } };
+    const ev = { id: 7, own: true, hostile: false, from: { id: 1 }, to: { id: 2 }, units: [{ css: 'marksman', n: 20 }], ships: [], arriveAt: 5000, firstSeen: 1000 };
+    const ledger = { done: {}, entries: [] };
+    assert.equal(_bd([ev], ledger, cities, 1000), true);
+    assert.equal(cities[1].army.s304, 0);
+    assert.equal(_bd([ev], ledger, cities, 1100), false);
+    settleArrivals({ events: [ev] }, ledger, cities, 6000);
+    assert.equal(cities[1].army.s304, 0);
+    assert.equal(cities[2].army.s304, 20);
+});

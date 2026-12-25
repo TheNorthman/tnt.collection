@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Army table drops when troops leave, not when they arrive (3.5.0-dev.68)
+- Ronny sent 20 units with the game's own dialog and Odense still showed them until arrival. A move first seen on the General's list now takes its units off the origin town at once (when that town's troops were read before). The target still gets them at arrival. TNT's own quick send is unchanged (it already drops the origin itself). Not tried in the game yet.
+
 ### Quick send: click the total cell to select a whole town (3.5.0-dev.67)
 - Ronny: a click on the total (Σ) cell of an Army or Navy row selects every unit type at home in that town; a second click unselects them; Ctrl adds to the selection. The total cell is lit while all its units are selected. Not tried in the game yet.
 

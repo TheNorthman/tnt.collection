@@ -43,10 +43,28 @@ export function settleArrivals(store, ledger, cities, now = Date.now()) {
         const to = cities[ev.to?.id], from = cities[ev.from?.id];
         // the target counts only if its troops were read before the arrival, the origin only if they were read before the move left
         if (to && to.army !== undefined && (to.militaryAt || 0) <= ev.arriveAt && applyTransfer(to, tr, +1)) { ledger.entries.push({ at: now, cityId: String(ev.to.id), sign: 1, tr }); changed = true; }
-        if (from && String(ev.from?.id) !== String(ev.to?.id) && (from.militaryAt || 0) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) { ledger.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr }); changed = true; }
+        if (from && !ledger.dep?.[ev.id] && String(ev.from?.id) !== String(ev.to?.id) && (from.militaryAt || 0) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) { ledger.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr }); changed = true; }
     }
     ledger.entries = ledger.entries.filter(e => now - e.at < 6 * 3600 * 1000).slice(-60);
     Object.keys(ledger.done).forEach(k => { if (now - ledger.done[k] > 24 * 3600 * 1000) delete ledger.done[k]; });
+    return changed;
+}
+
+// Books the origin side of own moves when they are first seen on the General's list (the units have left): the Army table
+// then drops at once, also for a send made with the game's own dialog. The target still gets them at arrival (settleArrivals).
+export function bookDepartures(events, ledger, cities, now = Date.now()) {
+    ledger.dep ||= {}; ledger.entries ||= [];
+    let changed = false;
+    for (const ev of events || []) {
+        if (!ev.own || ev.hostile || !ev.id || ledger.dep[ev.id] || ledger.done?.[ev.id]) continue;
+        ledger.dep[ev.id] = now;
+        const tr = transferOf(ev);
+        if (!sum(tr.army) && !sum(tr.fleet)) continue;
+        const from = cities[ev.from?.id];
+        // only when the origin's troops were read before the move was first seen (a later read already lacks the units)
+        if (from && String(ev.from?.id) !== String(ev.to?.id) && (from.militaryAt || 0) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) { ledger.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr }); changed = true; }
+    }
+    Object.keys(ledger.dep).forEach(k => { if (now - ledger.dep[k] > 24 * 3600 * 1000) delete ledger.dep[k]; });
     return changed;
 }
 
