@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Population tooltip: "No temple" (3.5.0-dev.73)
+- Ronny: in a town without a Temple the Priests row of the jobs table says "No temple" instead of 0 and 0%. Uses the stored buildings of the town; a town whose buildings are not known yet is unchanged. Not seen in the game yet.
+
 ### Housing bar no longer says 100% when not full (3.5.0-dev.71, Population tooltip too in dev.72)
 - Ronny: "Housing 100% full" with 4,778 / 4,800. Above 99% the bar now shows one decimal (99.5%) and says 100% only when the town is really full.
 

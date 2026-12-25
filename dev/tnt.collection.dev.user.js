@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.72
+// @version      3.5.0-dev.73
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -14661,7 +14661,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const unsplit = unknown.length > 1 ? rest : 0;
       const big = Math.max(1, unsplit, ...have.map((d) => job[d.k]));
       const nbar = (n3, color2) => `<span style="position:relative;display:block;margin-left:14px;min-width:100px;text-align:right;"><span style="position:absolute;left:0;top:1px;bottom:1px;width:${n3 > 0 ? Math.max(3, Math.round(n3 / big * 100)) : 0}%;background:${color2};border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${bold(fmt(n3))}</span></span>`;
-      const rows2 = have.map((d) => ({ sw: null, cells: [`<span style="display:inline-block;width:20px;text-align:center;vertical-align:middle;">${d.ico}</span> ${d.name}`, nbar(job[d.k], d.color), share(job[d.k])] }));
+      const noTemple = !!city.buildings && !(city.buildings.temple || []).length;
+      const rows2 = have.map((d) => ({ sw: null, cells: [`<span style="display:inline-block;width:20px;text-align:center;vertical-align:middle;">${d.ico}</span> ${d.name}`, d.k === "pri" && noTemple && !job.pri ? mute("No temple") : nbar(job[d.k], d.color), d.k === "pri" && noTemple && !job.pri ? "" : share(job[d.k])] }));
       if (unknown.length > 1) rows2.push({ sw: null, cells: [`<span style="display:inline-block;width:20px;"></span> Not split yet (${unknown.map((k) => defs.find((d) => d.k === k).name.toLowerCase()).join(", ")})`, nbar(unsplit, GREY), share(unsplit)] });
       const segs = [...defs.map((d) => ({ n: job[d.k] || 0, color: d.color, title: `${d.name} ${fmt(job[d.k] || 0)}` })), { n: unsplit, color: GREY, title: `not split yet ${fmt(unsplit)}` }];
       const workers = (job.wood || 0) + (job.lux || 0);

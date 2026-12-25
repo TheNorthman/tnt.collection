@@ -534,7 +534,9 @@ Object.assign(tnt.tooltip, {
         const unsplit = unknown.length > 1 ? rest : 0;
         const big = Math.max(1, unsplit, ...have.map(d => job[d.k]));
         const nbar = (n, color) => `<span style="position:relative;display:block;margin-left:14px;min-width:100px;text-align:right;"><span style="position:absolute;left:0;top:1px;bottom:1px;width:${n > 0 ? Math.max(3, Math.round(n / big * 100)) : 0}%;background:${color};border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${bold(fmt(n))}</span></span>`;
-        const rows = have.map(d => ({ sw: null, cells: [`<span style="display:inline-block;width:20px;text-align:center;vertical-align:middle;">${d.ico}</span> ${d.name}`, nbar(job[d.k], d.color), share(job[d.k])] }));
+        // a town without a Temple has no priests: say so instead of 0 and 0% (only when the buildings of the town are known)
+        const noTemple = !!city.buildings && !(city.buildings.temple || []).length;
+        const rows = have.map(d => ({ sw: null, cells: [`<span style="display:inline-block;width:20px;text-align:center;vertical-align:middle;">${d.ico}</span> ${d.name}`, d.k === 'pri' && noTemple && !job.pri ? mute('No temple') : nbar(job[d.k], d.color), d.k === 'pri' && noTemple && !job.pri ? '' : share(job[d.k])] }));
         if (unknown.length > 1) rows.push({ sw: null, cells: [`<span style="display:inline-block;width:20px;"></span> Not split yet (${unknown.map(k => defs.find(d => d.k === k).name.toLowerCase()).join(', ')})`, nbar(unsplit, GREY), share(unsplit)] });
         const segs = [...defs.map(d => ({ n: job[d.k] || 0, color: d.color, title: `${d.name} ${fmt(job[d.k] || 0)}` })), { n: unsplit, color: GREY, title: `not split yet ${fmt(unsplit)}` }];
         const workers = (job.wood || 0) + (job.lux || 0);
