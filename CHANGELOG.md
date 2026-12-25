@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Cinetheatre bonus: when it ends (3.5.0-dev.75)
+- Ronny: store the Cinetheatre bonus so you know when it runs out. The mine screen already gives the end time (`videoOfferCountdown.enddate`, stored per mine as `motivationEnd`); the mine tooltip now shows "Cinetheater (ends in 3h 10m)" on that bonus while it runs. Only known for a mine whose screen was opened after the video. The Cinema view is added to the dev report ("view: cinema") to see whether it states the end time itself, so it can be stored without opening the mine screen. Not seen in the game yet.
+
 ### Happiness tooltip like the game's Satisfaction chart (3.5.0-dev.74)
 - Ronny liked the game's chart. The Happiness tooltip now shows stacked bars on one scale: Basic (base, research, capital, government), Wine (tavern, wine), Culture (museum, cultural treaties), then the deduction (the population takes away what the bonuses give minus the satisfaction), and the satisfaction total. Segments carry their value, wider ones their name too. Colours are ours, not the game's pictures (no pictures known for these). Not seen in the game yet.
 

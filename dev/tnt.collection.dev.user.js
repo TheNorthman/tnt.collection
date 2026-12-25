@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.74
+// @version      3.5.0-dev.75
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5434,7 +5434,7 @@
       tnt.dataCollector.show();
     }
   }
-  var PROBE_VIEWS = ["tradingPost", "branchOffice", "branchOfficeOwnOffers", "temple", "blackMarket", "embassy"];
+  var PROBE_VIEWS = ["tradingPost", "branchOffice", "branchOfficeOwnOffers", "temple", "blackMarket", "embassy", "cinema"];
   function readTownNews(tryNo = 1) {
     const rep = (o) => tnt.debug?.report?.("troops: town news read", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), tryNo, ...o });
     try {
@@ -13696,6 +13696,11 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
             else if (v > 0) bonusList.push({ label, pct: v, key: k });
             if (Number.isFinite(ratio)) ratio += (v - old) / 100;
           });
+        }
+        const motEnd = Number(mine.motivationEnd), motLeft = motEnd - Date.now() / 1e3;
+        if (Number.isFinite(motLeft) && motLeft > 0) {
+          const cb = bonusList.find((x) => x.key === "adVideo" && x.pct > 0);
+          if (cb) cb.label = `${cb.label} (ends in ${formatDuration(motLeft)})`;
         }
         const parts = bonusList.filter((b) => b.pct > 0);
         if (parts.length) {

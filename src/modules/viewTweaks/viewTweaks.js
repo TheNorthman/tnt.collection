@@ -113,7 +113,7 @@ function readWorkshop() {
             }
 }
 
-const PROBE_VIEWS = ['tradingPost', 'branchOffice', 'branchOfficeOwnOffers', 'temple', 'blackMarket', 'embassy'];
+const PROBE_VIEWS = ['tradingPost', 'branchOffice', 'branchOfficeOwnOffers', 'temple', 'blackMarket', 'embassy', 'cinema'];
 // Mayor > Town News: finished unit production changes the Army and Navy tables (the counts only change when a town's troops view is read otherwise)
 function readTownNews(tryNo = 1) {
     const rep = (o) => tnt.debug?.report?.('troops: town news read', { at: new Date().toTimeString().slice(0, 8), tryNo, ...o });
