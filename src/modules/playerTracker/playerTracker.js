@@ -1155,6 +1155,8 @@ function autoStatus() {
     const next = Math.max(0, Math.round(((pt.hsAutoTry || 0) + hsGap() - now) / 60000));
     const bs = bstore();
     const upToDate = done.length >= recs.length;
+    // who is still waiting and why: a player whose lists failed twice is skipped for an hour (hsTryAt), which looked like "nothing happens"
+    const waiting = recs.filter(r => !done.includes(r)).map(r => { const left = r.hsTryAt ? Math.ceil((r.hsTryAt + 3600 * 1000 - now) / 60000) : 0; return `${esc(r.name)} (${left > 0 ? `lists failed, tries again in ${left} min` : r.hsScanAt ? `last read ${ago(r.hsScanAt)} ago, due` : 'not read yet'})`; });
     const row = (label, big, dot, sub) => `<div style="display:flex;align-items:center;gap:6px;padding:3px 4px;border-bottom:1px solid #e2d6a8"><span style="width:8px;height:8px;border-radius:50%;background:${dot};flex:none"></span><div style="min-width:0;flex:1"><div style="display:flex;justify-content:space-between;gap:6px"><b>${label}</b><span>${big}</span></div><div style="font-size:10px;color:${COLOR.dim};line-height:12px">${sub}</div></div></div>`;
     return `<div style="margin:2px 0 6px;font-size:11px;color:#542C0F;background:#fbf4dc;border:1px solid #d9c98f;border-radius:3px">
       ${row('Highscore', `${done.length} / ${recs.length}`, upToDate ? '#4aa84a' : '#e0a020', `${last ? `last ${esc(last.name)}, ${ago(last.hsScanAt)} ago` : 'nothing read yet'}<br>${upToDate ? 'all up to date' : `next in about ${next} min`}`)}
