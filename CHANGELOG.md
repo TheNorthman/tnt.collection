@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Scientists: read the Scientists figure of the Academy window too (3.5.0-dev.40)
+- dev.38 report (s62): after Confirm the stored count stayed 241 while the game showed 154; the number field read of dev.37 did not store anything and the reason is not visible. dev.40 reads `#valueWorkers` (the Scientists figure that the game updates after a save, 154 in the report) first and the number field second, also fires after every Academy reply, and writes `academy: confirm click` / `academy: confirm read` into the dev report (town, field, figure, result). Unverified in the game.
+
 ### Scientists follow the Academy save reply (3.5.0-dev.39)
 - Real request recorded 2026-12-25 (dev.38 report, s62): Confirm sends `POST index.php` with `action=IslandScreen&function=workerPlan&screen=academy&position=5&cityId=..&s=<scientists>&templateView=academy`. The reply has updateGlobalData (header with new scientistsUpkeep and income), updateViewScriptData [], updateTemplateData (js_AcademySlider, valueCitizens, valueWorkers, valueWorkCosts, tooltips) and provideFeedback {location:5,text:'',type:10} (type 10 = the green check). No changeView, so TNT now reads the Academy slider template of any reply, not only of the view. The click handler from dev.37 stays as a backup. Unverified in the game: whether ini_value in the save reply's template is the new number (the probe 'academy' shows `raw` of the last read).
 

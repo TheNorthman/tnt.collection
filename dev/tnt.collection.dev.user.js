@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.39
+// @version      3.5.0-dev.40
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5464,11 +5464,17 @@
           [1500, 4e3].forEach((ms) => setTimeout(() => readWine(want, true), ms));
         }
       }, true);
-      const readScientists = (want) => guard("academy scientists", () => {
-        const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(), city = id && tnt.data.storage.city?.[id], el = document.getElementById("inputScientists");
-        if (!city || !el || want && want !== id) return;
-        const n2 = Number(String(el.value).replace(/[^\d]/g, "")), max = city.academy?.maxScientists;
-        if (!el.value || !Number.isFinite(n2) || Number.isFinite(max) && n2 > max) return;
+      const readScientists = (want, tag) => guard("academy scientists", () => {
+        const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(), city = id && tnt.data.storage.city?.[id];
+        const el = document.getElementById("inputScientists"), wk = document.getElementById("valueWorkers");
+        const num11 = (v) => {
+          const t = String(v == null ? "" : v).replace(/[^\d]/g, "");
+          return t === "" ? null : Number(t);
+        };
+        const n2 = num11(wk && wk.textContent) ?? num11(el && el.value), max = city && city.academy?.maxScientists;
+        tnt.debug?.report?.("academy: confirm read", { tag, at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), id, want, hasCity: !!city, field: el ? el.value : null, workers: wk ? wk.textContent : null, n: n2, max });
+        if (!city || n2 === null || want && want !== id) return;
+        if (Number.isFinite(max) && n2 > max) return;
         if (city.academy?.scientists === n2 && city.townHall?.scientists === n2) return;
         city.academy = { ...city.academy || {}, scientists: n2, seenAt: Date.now() };
         tnt.core.storage.save();
@@ -5479,8 +5485,13 @@
         const b = e.target && e.target.closest && e.target.closest("input,button,a,.button");
         if (!b || !document.getElementById("inputScientists") || !/confirm/i.test((b.value || "") + " " + (b.textContent || ""))) return;
         const want = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
-        [800, 2500].forEach((ms) => setTimeout(() => readScientists(want), ms));
+        tnt.debug?.report?.("academy: confirm click", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), want });
+        [800, 2500].forEach((ms) => setTimeout(() => readScientists(want, ms), ms));
       }, true);
+      ctx.bus.on("ikariam:academy.updated", () => {
+        const want = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+        [400, 1500].forEach((ms) => setTimeout(() => readScientists(want, "reply " + ms), ms));
+      });
       ctx.bus.on("ikariam:tavern.updated", () => guard("collect tavern", () => {
         tnt.dataCollector.update();
         tnt.dataCollector.show();
