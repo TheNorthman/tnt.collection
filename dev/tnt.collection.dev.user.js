@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.65
+// @version      3.5.0-dev.66
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5653,6 +5653,15 @@
           tnt.debug?.report?.("troops: arrivals booked", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), entries: ledger2.entries.slice(-6) });
         }
       };
+      tnt.debug?.probe?.("troops: moves and ledger", () => {
+        const st = tnt.data.storage, now = Date.now(), L = st.troopLedger || {};
+        return {
+          listSeenAgoSec: st.troopMoves ? Math.round((now - st.troopMoves.seenAt) / 1e3) : null,
+          events: (st.troopMoves?.events || []).map((ev) => ({ id: ev.id, from: ev.from?.name, to: ev.to?.name, own: ev.own, hostile: ev.hostile, units: transferOf(ev).army, inSec: Number.isFinite(ev.arriveAt) ? Math.round((ev.arriveAt - now) / 1e3) : null, sinceFirstSeenSec: Math.round((now - (ev.firstSeen || now)) / 1e3), done: !!(L.done || {})[ev.id] })),
+          doneCount: Object.keys(L.done || {}).length,
+          odense: Object.entries(st.city || {}).filter(([, c]) => c.name === "Odense").map(([id, c]) => ({ id, army: c.army, militaryUnits: c.militaryUnits, readAgoMin: c.militaryAt ? Math.round((now - c.militaryAt) / 6e4) : null }))
+        };
+      });
       const settleTimer = setInterval(settleTroops, 1e4);
       settleTimer?.unref?.();
       tnt.debug?.probe?.("wine: header vs tavern", () => Object.fromEntries(Object.entries(tnt.data.storage.city || {}).map(([id, c]) => [c.name || id, { wineSpending: c.wineSpending, headerAtTavern: c.wineHeaderAtTavern, tavernWine: c.tavern?.wine }])));

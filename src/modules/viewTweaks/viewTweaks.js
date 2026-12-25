@@ -12,7 +12,7 @@ import { parseShrine } from '../../shared/shrine.js';
 import { parseBuildingText, parseOffers } from '../../shared/buildingFacts.js';
 import { toMovements, incomingTo, learnRoutes, MOVEMENTS_VERSION } from '../../shared/incoming.js';
 import { parseResearchFlags } from '../../shared/unitAvailability.js';
-import { settleArrivals, bookNews } from '../../shared/troopLedger.js';
+import { settleArrivals, bookNews, transferOf } from '../../shared/troopLedger.js';
 import { parseUnitProduction, serverOffsetMs } from '../../shared/townNews.js';
 import { tnt } from '../../core/tnt.js';
 import { watchDonations } from './donationBars.js';
@@ -315,6 +315,14 @@ export const viewTweaksModule = {
                 tnt.debug?.report?.('troops: arrivals booked', { at: new Date().toTimeString().slice(0, 8), entries: ledger.entries.slice(-6) });
             }
         };
+        // dev report: what the General's list gave us and what was booked (why an arrival is missing from the Army table)
+        tnt.debug?.probe?.('troops: moves and ledger', () => {
+            const st = tnt.data.storage, now = Date.now(), L = st.troopLedger || {};
+            return { listSeenAgoSec: st.troopMoves ? Math.round((now - st.troopMoves.seenAt) / 1000) : null,
+                events: (st.troopMoves?.events || []).map(ev => ({ id: ev.id, from: ev.from?.name, to: ev.to?.name, own: ev.own, hostile: ev.hostile, units: transferOf(ev).army, inSec: Number.isFinite(ev.arriveAt) ? Math.round((ev.arriveAt - now) / 1000) : null, sinceFirstSeenSec: Math.round((now - (ev.firstSeen || now)) / 1000), done: !!(L.done || {})[ev.id] })),
+                doneCount: Object.keys(L.done || {}).length,
+                odense: Object.entries(st.city || {}).filter(([, c]) => c.name === 'Odense').map(([id, c]) => ({ id, army: c.army, militaryUnits: c.militaryUnits, readAgoMin: c.militaryAt ? Math.round((now - c.militaryAt) / 60000) : null })) };
+        });
         const settleTimer = setInterval(settleTroops, 10000);
         settleTimer?.unref?.();   // (Node tests: do not keep the process alive)
         tnt.debug?.probe?.('wine: header vs tavern', () => Object.fromEntries(Object.entries(tnt.data.storage.city || {}).map(([id, c]) => [c.name || id, { wineSpending: c.wineSpending, headerAtTavern: c.wineHeaderAtTavern, tavernWine: c.tavern?.wine }])));
