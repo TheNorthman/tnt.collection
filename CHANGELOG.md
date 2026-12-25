@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Intelligence Center: change log lines say what and where (3.5.0-dev.47)
+- Ronny: the Changes list of a player was vague. "+5,118 points" is now "Total score +5,118 (now ...)". Town lines start with "Town <name>" and end with "on <island>" (level, status, plague, lost, new; building changes are named too: "Town X: Warehouse level 34 \u2192 35 on <island>"); older lines take the island from the player's stored town of that id. Alliance lines say "Alliance changed A \u2192 B" or "first seen"; donation lines say "on <island>". Unverified in the game.
+
 ### Options > City: Hide finished columns back to a list, sub ticks indented (3.5.0-dev.46)
 - Ronny did not like the side-by-side ticks: the five column ticks are plain rows again under "Hide finished columns", indented, and dimmed and locked while the master box is off. Unverified in the game.
 

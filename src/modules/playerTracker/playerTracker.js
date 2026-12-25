@@ -143,20 +143,25 @@ const mineLink = (d) => { const own = d.islandId ? ownCityOn(d.islandId) : null;
 // a log line with the important parts in colour, the age first
 const COLOR = { up: '#1d7a1d', down: '#b52a2a', info: '#1f5f99', warn: '#b8650b', dim: '#8a7a5a' };
 const hi = (t, c) => `<b style="color:${COLOR[c]}">${t}</b>`;
-function logLine(e) {
+function logLine(e, rec) {
     const age = `<span style="display:inline-block;width:34px;color:${COLOR.dim}" title="${when(e.t)}">${ago(e.t)}</span>`;
-    const isl = e.islandId ? ` <span style="color:${COLOR.dim}">${esc(e.islandName || 'island ' + e.islandId)}</span>` : '';
+    // where: the island of the event, or (older events) the island the player's town of that id is on now
+    const tw = rec && rec.towns ? rec.towns[e.cityId ?? e.city] : null;
+    const where = e.islandId ? { id: e.islandId, name: e.islandName } : (tw && tw.islandId ? { id: tw.islandId, name: tw.islandName } : null);
+    const isl = where ? ` <span style="color:${COLOR.dim}">on ${esc(where.name || 'island ' + where.id)}</span>` : '';
     const kind = e.kind === 'wood' ? 'sawmill' : 'luxury mine';
     let body;
     switch (e.type) {
         case 'donation': body = e.baseline || e.from == null ? `${hi(fmt(e.to), 'info')} donated to the ${kind}, first seen${isl}` : `${hi('+' + fmt(e.to - e.from), 'up')} donated to the ${kind} (total ${fmt(e.to)})${isl}`; break;
         case 'town-new': body = `${e.baseline ? 'Known town' : hi('New town', 'info')} ${hi(esc(e.town), 'info')} level ${hi(fmt(e.level), 'info')}${isl}`; break;
-        case 'town-lost': body = `${hi('Town gone', 'down')} ${hi(esc(e.town), 'down')} (level ${fmt(e.level)})`; break;
-        case 'town-level': body = `${esc(e.town)} level ${fmt(e.from)} ${hi('\u2192 ' + fmt(e.to), (e.to || 0) >= (e.from || 0) ? 'up' : 'down')}`; break;
-        case 'town-state': body = `${esc(e.town)} status ${esc(e.from || 'normal')} ${hi('\u2192 ' + esc(e.to || 'normal'), 'warn')}`; break;
-        case 'score': body = e.baseline || e.from == null ? `${hi(fmt(e.to), 'info')} points, first seen` : `${hi((e.to >= e.from ? '+' : '') + fmt(e.to - e.from), e.to >= e.from ? 'up' : 'down')} points (now ${fmt(e.to)})`; break;
-        case 'ally': body = `Alliance ${e.from == null ? '' : hi(esc(e.from || 'none'), 'dim') + ' \u2192 '}${hi(esc(e.to || 'none'), 'warn')}`; break;
-        case 'town-plague': body = `${esc(e.town)}: ${hi(e.to ? 'plague' : 'plague over', e.to ? 'down' : 'up')}`; break;
+        case 'town-lost': body = `${hi('Town gone', 'down')} ${hi(esc(e.town), 'down')} (level ${fmt(e.level)})${isl}`; break;
+        case 'town-level': body = `Town ${esc(e.town)} level ${fmt(e.from)} ${hi('\u2192 ' + fmt(e.to), (e.to || 0) >= (e.from || 0) ? 'up' : 'down')}${isl}`; break;
+        case 'town-state': body = `Town ${esc(e.town)} status ${esc(e.from || 'normal')} ${hi('\u2192 ' + esc(e.to || 'normal'), 'warn')}${isl}`; break;
+        case 'score': body = e.baseline || e.from == null ? `Total score ${hi(fmt(e.to), 'info')}, first seen` : `Total score ${hi((e.to >= e.from ? '+' : '') + fmt(e.to - e.from), e.to >= e.from ? 'up' : 'down')} (now ${fmt(e.to)})`; break;
+        case 'ally': body = e.from == null ? `Alliance ${hi(esc(e.to || 'none'), 'warn')}, first seen` : `Alliance changed ${hi(esc(e.from || 'none'), 'dim')} \u2192 ${hi(esc(e.to || 'none'), 'warn')}`; break;
+        case 'town-plague': body = `Town ${esc(e.town)}: ${hi(e.to ? 'plague' : 'plague over', e.to ? 'down' : 'up')}${isl}`; break;
+        case 'building': body = e.from == null ? `Town ${esc(e.town)}: ${hi(esc(e.name), 'info')} built, level ${hi(fmt(e.to), 'up')}${isl}` : `Town ${esc(e.town)}: ${esc(e.name)} level ${fmt(e.from)} ${hi('\u2192 ' + fmt(e.to), (e.to || 0) >= (e.from || 0) ? 'up' : 'down')}${isl}`; break;
+        case 'rename': body = `Changed name from ${hi(esc(e.from), 'dim')} \u2192 ${hi(esc(e.to), 'info')}`; break;
         default: body = esc(describe(e));
     }
     return `<div style="${e.baseline ? 'opacity:.7;' : ''}">${age}${body}</div>`;
@@ -240,7 +245,7 @@ function box(rec) {
         ${frameOn('icPl_buildings') ? buildingsBlock(towns) : ''}
         ${days.length && frameOn('icPl_log') ? `<h4>Donated per day</h4><div>${days.map(d => `${d.day} +${fmt(d.delta)}`).join(', ')}</div>` : ''}
         ${frameOn('icPl_log') ? `<h4>Changes (newest first, age: m minutes, h hours, d days, w weeks)</h4>
-        <div style="max-height:260px;overflow:auto;">${log.length ? log.map(logLine).join('') : 'Nothing yet.'}</div>` : ''}
+        <div style="max-height:260px;overflow:auto;">${log.length ? log.map(e => logLine(e, rec)).join('') : 'Nothing yet.'}</div>` : ''}
       </div></div>`;
 }
 // ---- Intelligence Center: dashboard of island frames and player frames, island dashboard, player detail ----

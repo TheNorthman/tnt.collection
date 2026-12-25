@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.46
+// @version      3.5.0-dev.47
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6938,9 +6938,11 @@ ${line}
   };
   var COLOR = { up: "#1d7a1d", down: "#b52a2a", info: "#1f5f99", warn: "#b8650b", dim: "#8a7a5a" };
   var hi = (t, c) => `<b style="color:${COLOR[c]}">${t}</b>`;
-  function logLine(e) {
+  function logLine(e, rec) {
     const age = `<span style="display:inline-block;width:34px;color:${COLOR.dim}" title="${when(e.t)}">${ago(e.t)}</span>`;
-    const isl = e.islandId ? ` <span style="color:${COLOR.dim}">${esc4(e.islandName || "island " + e.islandId)}</span>` : "";
+    const tw = rec && rec.towns ? rec.towns[e.cityId ?? e.city] : null;
+    const where = e.islandId ? { id: e.islandId, name: e.islandName } : tw && tw.islandId ? { id: tw.islandId, name: tw.islandName } : null;
+    const isl = where ? ` <span style="color:${COLOR.dim}">on ${esc4(where.name || "island " + where.id)}</span>` : "";
     const kind = e.kind === "wood" ? "sawmill" : "luxury mine";
     let body;
     switch (e.type) {
@@ -6951,22 +6953,28 @@ ${line}
         body = `${e.baseline ? "Known town" : hi("New town", "info")} ${hi(esc4(e.town), "info")} level ${hi(fmt2(e.level), "info")}${isl}`;
         break;
       case "town-lost":
-        body = `${hi("Town gone", "down")} ${hi(esc4(e.town), "down")} (level ${fmt2(e.level)})`;
+        body = `${hi("Town gone", "down")} ${hi(esc4(e.town), "down")} (level ${fmt2(e.level)})${isl}`;
         break;
       case "town-level":
-        body = `${esc4(e.town)} level ${fmt2(e.from)} ${hi("\u2192 " + fmt2(e.to), (e.to || 0) >= (e.from || 0) ? "up" : "down")}`;
+        body = `Town ${esc4(e.town)} level ${fmt2(e.from)} ${hi("\u2192 " + fmt2(e.to), (e.to || 0) >= (e.from || 0) ? "up" : "down")}${isl}`;
         break;
       case "town-state":
-        body = `${esc4(e.town)} status ${esc4(e.from || "normal")} ${hi("\u2192 " + esc4(e.to || "normal"), "warn")}`;
+        body = `Town ${esc4(e.town)} status ${esc4(e.from || "normal")} ${hi("\u2192 " + esc4(e.to || "normal"), "warn")}${isl}`;
         break;
       case "score":
-        body = e.baseline || e.from == null ? `${hi(fmt2(e.to), "info")} points, first seen` : `${hi((e.to >= e.from ? "+" : "") + fmt2(e.to - e.from), e.to >= e.from ? "up" : "down")} points (now ${fmt2(e.to)})`;
+        body = e.baseline || e.from == null ? `Total score ${hi(fmt2(e.to), "info")}, first seen` : `Total score ${hi((e.to >= e.from ? "+" : "") + fmt2(e.to - e.from), e.to >= e.from ? "up" : "down")} (now ${fmt2(e.to)})`;
         break;
       case "ally":
-        body = `Alliance ${e.from == null ? "" : hi(esc4(e.from || "none"), "dim") + " \u2192 "}${hi(esc4(e.to || "none"), "warn")}`;
+        body = e.from == null ? `Alliance ${hi(esc4(e.to || "none"), "warn")}, first seen` : `Alliance changed ${hi(esc4(e.from || "none"), "dim")} \u2192 ${hi(esc4(e.to || "none"), "warn")}`;
         break;
       case "town-plague":
-        body = `${esc4(e.town)}: ${hi(e.to ? "plague" : "plague over", e.to ? "down" : "up")}`;
+        body = `Town ${esc4(e.town)}: ${hi(e.to ? "plague" : "plague over", e.to ? "down" : "up")}${isl}`;
+        break;
+      case "building":
+        body = e.from == null ? `Town ${esc4(e.town)}: ${hi(esc4(e.name), "info")} built, level ${hi(fmt2(e.to), "up")}${isl}` : `Town ${esc4(e.town)}: ${esc4(e.name)} level ${fmt2(e.from)} ${hi("\u2192 " + fmt2(e.to), (e.to || 0) >= (e.from || 0) ? "up" : "down")}${isl}`;
+        break;
+      case "rename":
+        body = `Changed name from ${hi(esc4(e.from), "dim")} \u2192 ${hi(esc4(e.to), "info")}`;
         break;
       default:
         body = esc4(describe(e));
@@ -7053,7 +7061,7 @@ ${line}
         ${frameOn("icPl_buildings") ? buildingsBlock(towns) : ""}
         ${days.length && frameOn("icPl_log") ? `<h4>Donated per day</h4><div>${days.map((d) => `${d.day} +${fmt2(d.delta)}`).join(", ")}</div>` : ""}
         ${frameOn("icPl_log") ? `<h4>Changes (newest first, age: m minutes, h hours, d days, w weeks)</h4>
-        <div style="max-height:260px;overflow:auto;">${log.length ? log.map(logLine).join("") : "Nothing yet."}</div>` : ""}
+        <div style="max-height:260px;overflow:auto;">${log.length ? log.map((e) => logLine(e, rec)).join("") : "Nothing yet."}</div>` : ""}
       </div></div>`;
   }
   var nav = { v: "dash" };
