@@ -67,5 +67,10 @@ Interactive flow (when Ronny runs it himself): Play twice, Enter, type a label, 
 - Upgrading a building arrives as e.g. "warehouse constructionSite" with a `completed` end time and top-level `underConstruction` = slot index.
 - Foreign cities need a spy and cannot be recorded on the test account, so that collector stays legacy.
 
+## Release procedure
+1. Bump `package.json` and lock version, devCounter 0; `$env:BRANCH="main"; npm run build:prod`; CHANGELOG Unreleased -> `[x.y.z] date`; version text in README, CLAUDE.md, `docs/features.md`; `npm test`; push `claude.ai`.
+2. Open the PR `claude.ai` -> `main` (assignee Ronny). Ronny merges it and presses "Sync now" on Greasy Fork script 454625.
+3. **After the merge, create the tag and GitHub release** (needs Ronny's go, it is outward-facing): tag `vX.Y.Z` on the merge commit of the PR on `main`, release title `TNT Collection vX.Y.Z`, notes in the format of v3.2.0 (a short "Highlights", "Other improvements", "Fixes" summary of the CHANGELOG entry, not the whole entry), and attach `dist/tnt.collection.user.js` of that merge commit as an asset. Verify with `gh api repos/thenorthman/tnt.collection/releases`. Do not leave a merged version without a release.
+
 ## Known open items
 Confirm real markup of the Highscore reply, the troop rows of the Trade Fleet and the war ship css names of deployments (dev report), Cinetheatre bonus after it ends, foreign-city domain (partly done: buildings of foreign towns and spies are stored), step 9 (remove legacy getters), plugins.json and plugin UI, step 11 release, military/fleet (parked), stale trade advisor selector. The old `wineSpending`/`scientistsUpkeep` typos are left unfixed on purpose.
