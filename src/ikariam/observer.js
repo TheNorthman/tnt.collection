@@ -62,10 +62,10 @@ export function parseAcademy(t) {
         return null;
     };
     const max = find(sl);
-    // the slider's current position = the scientists now (key names are a guess, markup not recorded: `raw` keeps the start of the slider's template for the dev report)
+    // the slider's start position = the scientists now: real template (recorded 2026-12-25) is { slider: { id: 'slider_academy', max_value: 60, ini_value: 60, ... callback_data: { startCitizens: 98, startScientists: 60 } } }; `raw` keeps the start of it for the dev report
     const cur = (o, depth = 0) => {
         if (!o || typeof o !== 'object' || depth > 4) return null;
-        for (const k of ['initialValue', 'actualValue', 'startValue', 'start', 'value', 'current']) { const v = numc(o[k]); if (v !== null && v >= 0) return v; }
+        for (const k of ['ini_value', 'startScientists', 'initialValue', 'actualValue', 'startValue', 'start', 'value', 'current']) { const v = numc(o[k]); if (v !== null && v >= 0) return v; }
         for (const v of Object.values(o)) { const r = cur(v, depth + 1); if (r !== null) return r; }
         return null;
     };

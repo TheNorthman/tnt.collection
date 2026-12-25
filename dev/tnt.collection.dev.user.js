@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.34
+// @version      3.5.0-dev.35
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2035,7 +2035,7 @@
     const max = find2(sl);
     const cur = (o, depth = 0) => {
       if (!o || typeof o !== "object" || depth > 4) return null;
-      for (const k of ["initialValue", "actualValue", "startValue", "start", "value", "current"]) {
+      for (const k of ["ini_value", "startScientists", "initialValue", "actualValue", "startValue", "start", "value", "current"]) {
         const v = numc(o[k]);
         if (v !== null && v >= 0) return v;
       }
