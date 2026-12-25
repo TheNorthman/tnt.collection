@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Dev report: Mayor Town News rows (3.5.0-dev.60)
+- Ronny: the Mayor's Town News could feed the tables (troops first updated when he opened Troops in town). The Town News row markup (\"Unit production has been completed ... Barracks\" with unit pictures and counts) is not recorded, so the dev report has a probe \"mayor: town news rows\". Nothing is booked from the news yet.
+
 ### Mines tooltips: island list in the game's order of goods (3.5.0-dev.59)
 - Ronny: the table of islands follows the same order as the bar (wine, marble, crystal glass, sulfur; biggest first inside a good).
 

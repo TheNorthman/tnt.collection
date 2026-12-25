@@ -292,6 +292,13 @@ export const viewTweaksModule = {
         settleTimer?.unref?.();   // (Node tests: do not keep the process alive)
         tnt.debug?.probe?.('wine: header vs tavern', () => Object.fromEntries(Object.entries(tnt.data.storage.city || {}).map(([id, c]) => [c.name || id, { wineSpending: c.wineSpending, headerAtTavern: c.wineHeaderAtTavern, tavernWine: c.tavern?.wine }])));
         tnt.debug?.probe?.('building queue: stored per city', () => Object.entries(tnt.data.storage.city || {}).map(([id, c]) => ({ id, name: c.name, seenMin: c.buildQueue ? Math.round((Date.now() - c.buildQueue.seenAt) / 60000) : null, queue: c.buildQueue ? c.buildQueue.items : null, count: c.buildQueue ? c.buildQueue.count : null, levels: c.buildQueue ? c.buildQueue.items.map(q => { const b = Object.values(c.buildings || {}).flat().find(x => x && String(x.position) === String(q.position)); return b ? `${b.name || ''} pos ${q.position} now ${b.level} -> ${q.level}` : `pos ${q.position} ?`; }) : null })));
+        // Mayor (Town News): rows like "Unit production has been completed in the following building: Barracks" carry unit pictures and counts; markup not recorded yet
+        tnt.debug?.probe?.('mayor: town news rows', () => {
+            const rows = [...document.querySelectorAll('#mainview tr, #tradeAdvisor tr')].filter(r => /production has been completed|has arrived|expanded to level/i.test(r.textContent));
+            if (!rows.length) return 'Town News not on screen: open the Mayor (Town News) first, then copy the report';
+            const pick = (re) => rows.filter(r => re.test(r.textContent)).slice(0, 2).map(r => r.outerHTML.replace(/\s+/g, ' ').slice(0, 1800));
+            return { rows: rows.length, unitProduction: pick(/Unit production/i), other: pick(/arrived|expanded/i).slice(0, 1) };
+        });
         tnt.debug?.probe?.('building queue: sidebar box', () => { const q = readQueueFromPage(); return q ? { parsed: q.parsed, html: q.html.replace(/\s+/g, ' ').slice(0, 3000) } : 'the Building Construction List box is not open (premium accounts only)'; });
         tnt.debug?.probe?.('movements: stored and per own town', () => {
             const mv = tnt.data.storage.movements, now = Date.now();

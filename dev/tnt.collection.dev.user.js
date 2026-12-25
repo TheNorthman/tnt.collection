@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.59
+// @version      3.5.0-dev.60
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5437,6 +5437,12 @@
         const b = Object.values(c.buildings || {}).flat().find((x) => x && String(x.position) === String(q.position));
         return b ? `${b.name || ""} pos ${q.position} now ${b.level} -> ${q.level}` : `pos ${q.position} ?`;
       }) : null })));
+      tnt.debug?.probe?.("mayor: town news rows", () => {
+        const rows2 = [...document.querySelectorAll("#mainview tr, #tradeAdvisor tr")].filter((r) => /production has been completed|has arrived|expanded to level/i.test(r.textContent));
+        if (!rows2.length) return "Town News not on screen: open the Mayor (Town News) first, then copy the report";
+        const pick = (re) => rows2.filter((r) => re.test(r.textContent)).slice(0, 2).map((r) => r.outerHTML.replace(/\s+/g, " ").slice(0, 1800));
+        return { rows: rows2.length, unitProduction: pick(/Unit production/i), other: pick(/arrived|expanded/i).slice(0, 1) };
+      });
       tnt.debug?.probe?.("building queue: sidebar box", () => {
         const q = readQueueFromPage();
         return q ? { parsed: q.parsed, html: q.html.replace(/\s+/g, " ").slice(0, 3e3) } : "the Building Construction List box is not open (premium accounts only)";
