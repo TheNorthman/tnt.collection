@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.14
+// @version      3.5.0-dev.15
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -10527,7 +10527,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         shipsIn[id] = shipsTotals(fl);
         const prog = (f) => f ? transportProgress(f, tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.fleetLoad, now) : null;
         const main = (f) => Object.entries(f.cargo || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
-        const progs = (test) => fl.filter((f) => !f.troops && test(f)).slice(0, 5).map((f) => ({ v: prog(f), key: main(f) })).filter((o) => o.v !== null);
+        const progs = (test) => fl.filter((f) => !f.troops && test(f)).slice(0, 5).map((f) => ({ v: prog(f), key: main(f) }));
         shipsIn[id].pctTransporter = progs((f) => f.ships?.transport || f.ships?.premium);
         shipsIn[id].pctFreighter = progs((f) => f.ships?.freighter);
         const routes = tnt.data.storage.fleetRoutes?.routes;
@@ -10831,6 +10831,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
               let bg = "background-color:#fdf7dd;";
               if (pct3 && pct3.length) {
                 const strips = pct3.map(({ v, key: key2 }, i) => {
+                  if (v === null) return `linear-gradient(90deg,${GOODS_COLOR[key2] || "#7cc47c"}66,${GOODS_COLOR[key2] || "#7cc47c"}66) 0 ${i * 25}% / 100% 20% no-repeat`;
                   const x = Math.round(Math.max(0, Math.min(1, v)) * 100);
                   return `linear-gradient(90deg,${GOODS_COLOR[key2] || "#7cc47c"} ${x}%,#cdbf94 ${x}%) 0 ${i * 25}% / 100% 20% no-repeat`;
                 });

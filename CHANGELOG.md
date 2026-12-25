@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: Transport strips show again while a route is not learned (3.5.0-dev.15)
+- After dev.14 forgot the old journey times, cells had no strips until each route was learned again. A transport whose route time is not known yet now gets a faded strip in the colour of its goods (it is on its way, how far is not known); it turns into a progress strip as soon as the route is learned.
+
 ### Fixed: arrival time of merchant ships was taken from freighters (3.5.0-dev.14)
 - The learned journey time of a route is now kept per ship class (freighters, merchant ships) as well as per pair of towns. Before, a trip learned from a slow freighter gave a merchant ship on the same route a wrong arrival (6 h instead of minutes). Times learned before this build are not used any more; each route is learned again from the next transport sent or loading (until then a loading transport shows "after loading").
 

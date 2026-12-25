@@ -117,7 +117,7 @@ tnt.tableBuilder = {
             // up to 5 transports of each kind (soonest first), each one a black line in the bar
             // colour = the goods the fleet carries most of
             const main = (f) => Object.entries(f.cargo || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
-            const progs = (test) => fl.filter(f => !f.troops && test(f)).slice(0, 5).map(f => ({ v: prog(f), key: main(f) })).filter(o => o.v !== null);
+            const progs = (test) => fl.filter(f => !f.troops && test(f)).slice(0, 5).map(f => ({ v: prog(f), key: main(f) }));   // v = null while the journey time of the route is not learned: a faded strip
             shipsIn[id].pctTransporter = progs(f => f.ships?.transport || f.ships?.premium);
             shipsIn[id].pctFreighter = progs(f => f.ships?.freighter);
             // time to the next arrival of each kind (loading counts with the journey time of the route when known)
@@ -453,7 +453,7 @@ tnt.tableBuilder = {
                     let bg = 'background-color:#fdf7dd;';
                     if (pct && pct.length) {
                         // one strip per transport (soonest on top, up to 5), stacked edge to edge with no margin or padding, each exactly 1/5 of the cell height (a cell with fewer than 5 transports leaves the rest empty); green up to the way done, the number sits on top
-                        const strips = pct.map(({ v, key }, i) => { const x = Math.round(Math.max(0, Math.min(1, v)) * 100); return `linear-gradient(90deg,${GOODS_COLOR[key] || '#7cc47c'} ${x}%,#cdbf94 ${x}%) 0 ${i * 25}% / 100% 20% no-repeat`; });
+                        const strips = pct.map(({ v, key }, i) => { if (v === null) return `linear-gradient(90deg,${GOODS_COLOR[key] || '#7cc47c'}66,${GOODS_COLOR[key] || '#7cc47c'}66) 0 ${i * 25}% / 100% 20% no-repeat`; const x = Math.round(Math.max(0, Math.min(1, v)) * 100); return `linear-gradient(90deg,${GOODS_COLOR[key] || '#7cc47c'} ${x}%,#cdbf94 ${x}%) 0 ${i * 25}% / 100% 20% no-repeat`; });
                         bg = `background:${strips.join(',')},#fdf7dd;`;
                     }
                     const w = 'width:70px;min-width:70px;';
