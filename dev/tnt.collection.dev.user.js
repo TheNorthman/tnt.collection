@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.29
+// @version      3.5.0-dev.30
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7117,6 +7117,10 @@ ${line}
     const d = m.tradegood && m.tradegood.d;
     return d ? luxIcon(d.good) : "";
   };
+  var luxOfCity = (cityId) => {
+    const c = (tnt.data.storage.city || {})[cityId], m = c && /(\d+)\s*:\s*(\d+)/.exec(c.cityIslandCoords || "");
+    return m ? luxOfCoords(m[1], m[2]) : "";
+  };
   var luxOfCoords = (x, y) => {
     const isl = (tnt.data.storage.island || {})[`${x}:${y}`];
     return isl && isl.tradegoodType ? luxIcon(isl.tradegoodType) : "";
@@ -8229,12 +8233,12 @@ ${line}
         t.ally = m.ally || t.ally;
       }
       if (m.status && m.at >= t.at) t.status = m.status;
-      t.from.push({ name: names2[id] || `town ${id}`, n: m.count || 0 });
+      t.from.push({ id, name: names2[id] || `town ${id}`, n: m.count || 0 });
       t.total += m.count || 0;
       t.at = Math.max(t.at, m.at || 0);
     }
     const list = Object.values(targets).sort((a, b) => b.total - a.total || String(a.town).localeCompare(String(b.town)));
-    const rows2 = list.map((t) => `<tr><td>${t.x != null ? luxOfCoords(t.x, t.y) : ""}<b>${esc4(t.town)}</b>${t.x != null ? ` <span style="color:${COLOR.dim}">[${t.x}:${t.y}]</span>` : ""}</td><td>${t.owner ? find(t.owner) ? `<a class="tntPtGo" data-go-player="${esc4(rk(find(t.owner)))}">${esc4(t.owner)}</a>` : esc4(t.owner) : '<span style="color:' + COLOR.dim + '">?</span>'}${t.ally ? ` <span style="color:${COLOR.dim}">[${esc4(t.ally)}]</span>` : ""}</td><td class="r"><b>${fmt2(t.total)}</b></td><td>${t.from.sort((a, b) => b.n - a.n).map((f) => `${esc4(f.name)} <b>${f.n}</b>`).join("<br>")}</td><td style="color:${COLOR.dim};white-space:normal">${esc4(t.status || "")}</td><td style="color:${COLOR.dim}">${ago(t.at)} ago</td></tr>`).join("");
+    const rows2 = list.map((t) => `<tr><td>${t.x != null ? luxOfCoords(t.x, t.y) : ""}<b>${esc4(t.town)}</b>${t.x != null ? ` <span style="color:${COLOR.dim}">[${t.x}:${t.y}]</span>` : ""}</td><td>${t.owner ? find(t.owner) ? `<a class="tntPtGo" data-go-player="${esc4(rk(find(t.owner)))}">${esc4(t.owner)}</a>` : esc4(t.owner) : '<span style="color:' + COLOR.dim + '">?</span>'}${t.ally ? ` <span style="color:${COLOR.dim}">[${esc4(t.ally)}]</span>` : ""}</td><td class="r"><b>${fmt2(t.total)}</b></td><td>${t.from.sort((a, b) => b.n - a.n).map((f) => `${luxOfCity(f.id)}${esc4(f.name)} <b>${f.n}</b>`).join("<br>")}</td><td style="color:${COLOR.dim};white-space:normal">${esc4(t.status || "")}</td><td style="color:${COLOR.dim}">${ago(t.at)} ago</td></tr>`).join("");
     const body = list.length ? `<table class="tntFlex"><tr><th>Town</th><th>Owner</th><th class="r">Spies</th><th>Sent from</th><th>Status</th><th>Seen</th></tr>${rows2}</table>` : `<div style="color:${COLOR.dim}">None of your spies are in a foreign town (as last seen).</div>`;
     const oldest = Math.min(...ids.map((id) => st.homes[id].at || Date.now()));
     return foldBox("spies", "Spies abroad", `(${fmt2(list.length)} town${list.length === 1 ? "" : "s"}, ${fmt2(sum("abroad"))} spies; at home ${fmt2(sum("home"))} of ${fmt2(sum("capacity"))})`, `${body}<div style="margin-top:3px;font-size:10.5px;color:${COLOR.dim}">Hideouts read: ${ids.length} of ${ownCount || "?"} towns, oldest ${ago(oldest)} ago. Open a Hideout or a mission window to refresh.</div>`);

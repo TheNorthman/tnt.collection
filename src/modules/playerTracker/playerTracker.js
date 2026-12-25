@@ -345,6 +345,7 @@ const islandTitle = (isl) => (isl.meta ? `${esc(isl.meta.islandName || 'island '
 const luxIcon = (good) => goodIcon({ kind: 'tradegood', good }).replace('margin-right:4px;', 'margin-right:2px;').replace('height:16px', 'height:14px');
 const islandIcons = (isl) => { const m = (isl.sum && isl.sum.mines) || {}; const d = m.tradegood && m.tradegood.d; return d ? luxIcon(d.good) : ''; };
 // the luxury good of an island by its coordinates (stored once per island, also for islands where only a battle happened)
+const luxOfCity = (cityId) => { const c = (tnt.data.storage.city || {})[cityId], m = c && /(\d+)\s*:\s*(\d+)/.exec(c.cityIslandCoords || ''); return m ? luxOfCoords(m[1], m[2]) : ''; };
 const luxOfCoords = (x, y) => { const isl = (tnt.data.storage.island || {})[`${x}:${y}`]; return isl && isl.tradegoodType ? luxIcon(isl.tradegoodType) : ''; };
 const weakOn = (recs, id) => recs.filter(r => { const rt = donorRating(r, new Set([id])); return rt.kind === 'bad'; });
 
@@ -1093,10 +1094,10 @@ const dashSpies = () => {
     for (const id of ids) for (const m of (st.homes[id].missions || [])) {
         const t = (targets[m.targetId] ||= { id: m.targetId, town: m.town, x: m.x, y: m.y, owner: '', ally: '', status: '', from: [], total: 0, at: 0 });
         t.town = t.town || m.town; if (m.x != null) { t.x = m.x; t.y = m.y; } if (m.owner) { t.owner = m.owner; t.ally = m.ally || t.ally; } if (m.status && m.at >= t.at) t.status = m.status;
-        t.from.push({ name: names[id] || `town ${id}`, n: m.count || 0 }); t.total += m.count || 0; t.at = Math.max(t.at, m.at || 0);
+        t.from.push({ id, name: names[id] || `town ${id}`, n: m.count || 0 }); t.total += m.count || 0; t.at = Math.max(t.at, m.at || 0);
     }
     const list = Object.values(targets).sort((a, b) => b.total - a.total || String(a.town).localeCompare(String(b.town)));
-    const rows = list.map(t => `<tr><td>${t.x != null ? luxOfCoords(t.x, t.y) : ''}<b>${esc(t.town)}</b>${t.x != null ? ` <span style="color:${COLOR.dim}">[${t.x}:${t.y}]</span>` : ''}</td><td>${t.owner ? (find(t.owner) ? `<a class="tntPtGo" data-go-player="${esc(rk(find(t.owner)))}">${esc(t.owner)}</a>` : esc(t.owner)) : '<span style="color:' + COLOR.dim + '">?</span>'}${t.ally ? ` <span style="color:${COLOR.dim}">[${esc(t.ally)}]</span>` : ''}</td><td class="r"><b>${fmt(t.total)}</b></td><td>${t.from.sort((a, b) => b.n - a.n).map(f => `${esc(f.name)} <b>${f.n}</b>`).join('<br>')}</td><td style="color:${COLOR.dim};white-space:normal">${esc(t.status || '')}</td><td style="color:${COLOR.dim}">${ago(t.at)} ago</td></tr>`).join('');
+    const rows = list.map(t => `<tr><td>${t.x != null ? luxOfCoords(t.x, t.y) : ''}<b>${esc(t.town)}</b>${t.x != null ? ` <span style="color:${COLOR.dim}">[${t.x}:${t.y}]</span>` : ''}</td><td>${t.owner ? (find(t.owner) ? `<a class="tntPtGo" data-go-player="${esc(rk(find(t.owner)))}">${esc(t.owner)}</a>` : esc(t.owner)) : '<span style="color:' + COLOR.dim + '">?</span>'}${t.ally ? ` <span style="color:${COLOR.dim}">[${esc(t.ally)}]</span>` : ''}</td><td class="r"><b>${fmt(t.total)}</b></td><td>${t.from.sort((a, b) => b.n - a.n).map(f => `${luxOfCity(f.id)}${esc(f.name)} <b>${f.n}</b>`).join('<br>')}</td><td style="color:${COLOR.dim};white-space:normal">${esc(t.status || '')}</td><td style="color:${COLOR.dim}">${ago(t.at)} ago</td></tr>`).join('');
     const body = list.length
         ? `<table class="tntFlex"><tr><th>Town</th><th>Owner</th><th class="r">Spies</th><th>Sent from</th><th>Status</th><th>Seen</th></tr>${rows}</table>`
         : `<div style="color:${COLOR.dim}">None of your spies are in a foreign town (as last seen).</div>`;

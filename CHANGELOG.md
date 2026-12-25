@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: luxury icon on the "Sent from" towns too (3.5.0-dev.30)
+- In Spies abroad the own towns in the Sent from column show the luxury icon of their island (from the stored town's island coordinates).
+
 ### Changed: luxury icon in Spies abroad (3.5.0-dev.29)
 - The Town column of the Spies abroad table shows the luxury icon of the island the town is on (from the stored island data, found by its coordinates).
 
