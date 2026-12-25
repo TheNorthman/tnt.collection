@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Mine tooltip: right total and a fixed bonus list (3.5.0-dev.78)
+- World and Event bonus are a base multiplier the game folds into Basic Production (902 workers x 1.85 = 1,668.7 = the Stonemason's Basic Production; total 1,668.70 x (1 + 10 % + 89 % + 64 %) = 4,388.68 = the real 4,389/h). The tooltip used to add everything ("+248 %"); it now shows "Base x1.85, then added" and +387 % (x4.87). The list always shows every bonus (World, Event, Premium, Cinetheater, Helios Tower, the building, Gods), zeros in grey, so the rows do not jump. What the Event bonus is is not shown by the game (my guess: a server event).
+
 ### Cinetheatre bonus end read from the Town News (3.5.0-dev.77, account-wide)
 - Ronny's screenshot: the Mayor's Town News says "You have activated a bonus in the Cinetheater: Building material production + 10 % for 12 hrs" (and Luxury Resource Bonus). TNT reads those rows when the Mayor is open, stores per kind the start, percent and end (start + hours, `storage.adVideo.wood|tradegood`; the bonus is for the whole account, not per town, Ronny 2026-12-25) and the mine tooltip shows "Cinetheater (ends in 9h 40m)". This needs no mine screen visit. The row's town link is assumed to be like the other Town News rows (markup not recorded); the report entry "cinetheatre: bonuses from town news" shows what was read. Not seen in the game yet.
 

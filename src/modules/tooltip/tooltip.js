@@ -325,12 +325,25 @@ tnt.tooltip = {
             // the Cinetheatre motivation runs out (mine screen: videoOfferCountdown.enddate): say when
             const motEnd = Number(tnt.data.storage.adVideo?.[wood ? 'wood' : 'tradegood']?.endAt) / 1000 || Number(mine.motivationEnd), motLeft = motEnd - Date.now() / 1000;
             if (Number.isFinite(motLeft) && motLeft > 0) { const cb = bonusList.find(x => x.key === 'adVideo' && x.pct > 0); if (cb) cb.label = `${cb.label} (ends in ${formatDuration(motLeft)})`; }
+            // The game's whole list is always shown (zeros muted) so the rows do not jump around. World and Event are a BASE multiplier: the game folds them into
+            // "Basic Production" (902 workers x 1.85 = 1,668.7, proven 2026-12-25), the other bonuses are added together and multiply that.
+            const isBase = (x) => /^(world|event)\b/i.test(x.label);
+            const known = [['World', null, 0], ['Event bonus', null, 0], ['Premium Bonus', 'premium', 1], ['Cinetheater', 'adVideo', 1], ['Helios Tower', 'helios', 1], ['Gods', 'god', 3]];
+            for (const [label, key] of known) {
+                const re = new RegExp('^' + label.split(' ')[0], 'i');
+                if (!bonusList.some(x => (key && x.key === key) || re.test(x.label))) bonusList.push({ label, pct: 0, ...(key ? { key } : {}) });
+            }
+            const rank = (x) => isBase(x) ? (/^world/i.test(x.label) ? 0 : 1) : x.key === 'premium' ? 2 : x.key === 'adVideo' ? 3 : x.key === 'helios' ? 4 : x.key === 'god' ? 6 : 5;   // the building's own bonus sits before Gods
+            bonusList.sort((x, y) => rank(x) - rank(y));
+            const baseMul = 1 + bonusList.filter(isBase).reduce((n, x) => n + x.pct, 0) / 100, addMul = 1 + bonusList.filter(x => !isBase(x)).reduce((n, x) => n + x.pct, 0) / 100;
+            if (bonusList.some(x => x.pct > 0)) ratio = baseMul * addMul;
             const parts = bonusList.filter(b => b.pct > 0);
             if (parts.length) {
                 const pal = ['#8fb8e0', '#e0b77a', '#a6d49a', '#d9a0c8', '#e6d27a', '#9ed0cf'];
                 lowerBars.push(iconBar('', segBar({ segs: parts.map((b, i) => ({ n: b.pct, color: pal[i % pal.length], title: `${b.label} +${r2(b.pct)}%` })),
                     label: 'Bonus' , right: Number.isFinite(ratio) ? `+${r2((ratio - 1) * 100)}%` : '' })));
-                if (Number.isFinite(ratio)) footer = `<div style="overflow:hidden;color:#000;"><div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${parts.map(b => `${b.label} +${r2(b.pct)}%`).join('<br>')}</div><div style="font-size:17px;font-weight:bold;line-height:26px;color:${ratio >= 1.5 ? '#2a7a2a' : '#000'};">+${r2((ratio - 1) * 100)}%<span style="font-size:11px;font-weight:normal;"> production bonus</span></div></div>`;
+                const row = (x) => `<span style="${x.pct > 0 ? '' : 'color:#999;'}">${x.label} +${r2(x.pct)}%</span>`;
+                if (Number.isFinite(ratio)) footer = `<div style="overflow:hidden;color:#000;"><div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${bonusList.filter(isBase).map(row).join('<br>')}<br><span style="color:#666;border-top:1px solid #c9b68a;display:inline-block;">Base ×${r2(baseMul)} · then added:</span><br>${bonusList.filter(x => !isBase(x)).map(row).join('<br>')}</div><div style="font-size:17px;font-weight:bold;line-height:26px;color:${ratio >= 1.5 ? '#2a7a2a' : '#000'};">+${r2((ratio - 1) * 100)}%<span style="font-size:11px;font-weight:normal;"> production bonus</span></div></div>`;
             }
             if (Number.isFinite(mine.seenAt)) age = (Date.now() - mine.seenAt) / 1000;
             if (!extraBars.length) footer += `${footer ? ' · ' : ''}workers bar needs: ${!sameCity ? 'the screen of this city' : missing.join(', ')}`;

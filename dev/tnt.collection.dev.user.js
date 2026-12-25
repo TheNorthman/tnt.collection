@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.77
+// @version      3.5.0-dev.78
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13699,12 +13699,12 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         const total = donors.reduce((a, p) => a + p.donated, 0);
         const mineDon = donors.filter((p) => p.own).reduce((a, p) => a + p.donated, 0);
         if (total > 0 && donors.some((p) => p.own)) {
-          const rank = donors.findIndex((p) => p.own) + 1, share = Math.round(mineDon / total * 100);
+          const rank2 = donors.findIndex((p) => p.own) + 1, share = Math.round(mineDon / total * 100);
           const reds = ["#ea6b62", "#f2a09a"];
           const ordered = [...donors.filter((p) => p.own), ...donors.filter((p) => !p.own)];
           extraBars.push(iconBar(icon("gold", "donated building material"), segBar({
             segs: ordered.map((p, i) => ({ n: p.donated, color: p.own ? "#7cc47c" : reds[(i - 1 + 2) % 2], title: `${p.name}: ${fmt(p.donated)}` })),
-            label: `Donations: ${share}% of the island \xB7 #${rank} of ${donors.length}`,
+            label: `Donations: ${share}% of the island \xB7 #${rank2} of ${donors.length}`,
             right: `${fmt(mineDon)} / ${fmt(total)}`
           })));
         }
@@ -13735,6 +13735,16 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           const cb = bonusList.find((x) => x.key === "adVideo" && x.pct > 0);
           if (cb) cb.label = `${cb.label} (ends in ${formatDuration(motLeft)})`;
         }
+        const isBase = (x) => /^(world|event)\b/i.test(x.label);
+        const known = [["World", null, 0], ["Event bonus", null, 0], ["Premium Bonus", "premium", 1], ["Cinetheater", "adVideo", 1], ["Helios Tower", "helios", 1], ["Gods", "god", 3]];
+        for (const [label, key2] of known) {
+          const re = new RegExp("^" + label.split(" ")[0], "i");
+          if (!bonusList.some((x) => key2 && x.key === key2 || re.test(x.label))) bonusList.push({ label, pct: 0, ...key2 ? { key: key2 } : {} });
+        }
+        const rank = (x) => isBase(x) ? /^world/i.test(x.label) ? 0 : 1 : x.key === "premium" ? 2 : x.key === "adVideo" ? 3 : x.key === "helios" ? 4 : x.key === "god" ? 6 : 5;
+        bonusList.sort((x, y) => rank(x) - rank(y));
+        const baseMul = 1 + bonusList.filter(isBase).reduce((n2, x) => n2 + x.pct, 0) / 100, addMul = 1 + bonusList.filter((x) => !isBase(x)).reduce((n2, x) => n2 + x.pct, 0) / 100;
+        if (bonusList.some((x) => x.pct > 0)) ratio = baseMul * addMul;
         const parts = bonusList.filter((b) => b.pct > 0);
         if (parts.length) {
           const pal = ["#8fb8e0", "#e0b77a", "#a6d49a", "#d9a0c8", "#e6d27a", "#9ed0cf"];
@@ -13743,7 +13753,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
             label: "Bonus",
             right: Number.isFinite(ratio) ? `+${r2((ratio - 1) * 100)}%` : ""
           })));
-          if (Number.isFinite(ratio)) footer = `<div style="overflow:hidden;color:#000;"><div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${parts.map((b) => `${b.label} +${r2(b.pct)}%`).join("<br>")}</div><div style="font-size:17px;font-weight:bold;line-height:26px;color:${ratio >= 1.5 ? "#2a7a2a" : "#000"};">+${r2((ratio - 1) * 100)}%<span style="font-size:11px;font-weight:normal;"> production bonus</span></div></div>`;
+          const row = (x) => `<span style="${x.pct > 0 ? "" : "color:#999;"}">${x.label} +${r2(x.pct)}%</span>`;
+          if (Number.isFinite(ratio)) footer = `<div style="overflow:hidden;color:#000;"><div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${bonusList.filter(isBase).map(row).join("<br>")}<br><span style="color:#666;border-top:1px solid #c9b68a;display:inline-block;">Base \xD7${r2(baseMul)} \xB7 then added:</span><br>${bonusList.filter((x) => !isBase(x)).map(row).join("<br>")}</div><div style="font-size:17px;font-weight:bold;line-height:26px;color:${ratio >= 1.5 ? "#2a7a2a" : "#000"};">+${r2((ratio - 1) * 100)}%<span style="font-size:11px;font-weight:normal;"> production bonus</span></div></div>`;
         }
         if (Number.isFinite(mine.seenAt)) age = (Date.now() - mine.seenAt) / 1e3;
         if (!extraBars.length) footer += `${footer ? " \xB7 " : ""}workers bar needs: ${!sameCity ? "the screen of this city" : missing.join(", ")}`;
