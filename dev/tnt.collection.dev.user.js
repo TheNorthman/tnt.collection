@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.23
+// @version      3.5.0-dev.24
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4215,7 +4215,11 @@
         return null;
       }
       const view = Array.isArray(tuples) && tuples.find((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && t[1][0] === "highscore");
-      if (view && typeof view[1][1] === "string") return parseHighscoreHtml(view[1][1]);
+      if (view && typeof view[1][1] === "string") {
+        const parsed = parseHighscoreHtml(view[1][1]);
+        if (!parsed) searchHighscore.last.noRows = true;
+        return parsed;
+      }
       await new Promise((r) => setTimeout(r, 400));
     }
     return null;
@@ -7720,6 +7724,9 @@ ${line}
           bad = 0;
           pt.hsAutoN = (pt.hsAutoN || 0) + 1;
           tnt.core.bus.emit("ikariam:highscore.seen", d, "playerTracker");
+        } else if (tnt.ikariam.do.highscore.last()?.noRows) {
+          bad = 0;
+          hsLog(pt, `${rec.name} ${type}: not on this list`);
         } else {
           bad++;
           hsLog(pt, `${rec.name} ${type}: no list ${JSON.stringify(tnt.ikariam.do.highscore.last())}`);

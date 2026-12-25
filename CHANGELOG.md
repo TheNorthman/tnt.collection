@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: Highscore reader stuck at N-1 / N (3.5.0-dev.24)
+- Cause (proven in the dev.23 reports from three accounts): a player with no points in several categories in a row (for example no army, trade or research score) got an answer from the game with the list page but no row for him. The reader counted that as a failed list, and after 3 in a row it gave the player up and skipped him for an hour, forever. Now an answered list without the player counts as "not on this list" and the scan goes on.
+
 ### Changed: Highscore status says who is waiting and why (3.5.0-dev.23)
 - The Status box now lists the players the automatic highscore reader has not finished ("waiting: Crispy (lists failed, tries again in 41 min)") instead of only "next in about 0 min". A player whose lists fail twice in a row is skipped for an hour, which can make "11 / 12" look stuck. New dev report probe "highscore: per player" (read age, last try, due categories).
 

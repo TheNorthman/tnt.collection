@@ -279,7 +279,7 @@ async function searchHighscore(name, type) {
         try { searchHighscore.last.views = JSON.parse(text).map(t => Array.isArray(t) ? `${t[0]}${t[0] === 'changeView' && Array.isArray(t[1]) ? ':' + t[1][0] : ''}` : '?'); } catch (e) { /* not JSON */ }
         let tuples; try { tuples = JSON.parse(text); } catch (e) { return null; }
         const view = Array.isArray(tuples) && tuples.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && t[1][0] === 'highscore');
-        if (view && typeof view[1][1] === 'string') return parseHighscoreHtml(view[1][1]);
+        if (view && typeof view[1][1] === 'string') { const parsed = parseHighscoreHtml(view[1][1]); if (!parsed) searchHighscore.last.noRows = true; return parsed; }   // noRows: the game answered with the list page but the player is not on it (no points in that category)
         await new Promise(r => setTimeout(r, 400));
     }
     return null;

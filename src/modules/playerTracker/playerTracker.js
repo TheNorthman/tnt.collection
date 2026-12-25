@@ -760,6 +760,7 @@ async function hsAuto() {
         for (const type of dueOf(rec)) {
             const d = await tnt.ikariam.do.highscore.search(rec.name, type);
             if (d) { ok++; bad = 0; pt.hsAutoN = (pt.hsAutoN || 0) + 1; tnt.core.bus.emit('ikariam:highscore.seen', d, 'playerTracker'); }
+            else if (tnt.ikariam.do.highscore.last()?.noRows) { bad = 0; hsLog(pt, `${rec.name} ${type}: not on this list`); }   // answered, the player just has no rank here: not a failure
             else { bad++; hsLog(pt, `${rec.name} ${type}: no list ${JSON.stringify(tnt.ikariam.do.highscore.last())}`); if (bad >= 3) throw new Error('the game did not return a highscore list (3 in a row)'); }
             (rec.hsCat ||= {})[type] = Date.now();   // tried: a category the player is not on is asked again only after the next interval
             pt.hsRun = { name: rec.name, pk: rk(rec), at: Date.now() }; save();
