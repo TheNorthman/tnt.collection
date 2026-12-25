@@ -5,6 +5,12 @@
 ### Changed: unknown-progress strips are hatched (3.5.0-dev.16)
 - The strip of a transport whose route time is not learned yet is hatched (diagonal stripes in the goods colour) instead of a solid faded bar, which looked like 100 % done.
 
+### Reverted: journey times per pair of towns again (3.5.0-dev.17)
+- dev.14 kept journey times per ship class, which wiped the learned times and the strips with them; reverted, the old learned times work again. The 6 h reported for a merchant ship with fast engines is NOT explained yet (needs the dev report).
+
+### Fixed: Transport strips show again while a route is not learned (3.5.0-dev.15)
+- A transport whose route time is not known yet now gets a strip in the colour of its goods (hatched since dev.16) (it is on its way, how far is not known); it turns into a progress strip as soon as the route is learned.
+
 ### Fixed: Transport strips show again while a route is not learned (3.5.0-dev.15)
 - After dev.14 forgot the old journey times, cells had no strips until each route was learned again. A transport whose route time is not known yet now gets a strip in the colour of its goods (hatched since dev.16) (it is on its way, how far is not known); it turns into a progress strip as soon as the route is learned.
 
