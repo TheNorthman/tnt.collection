@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.63
+// @version      3.5.0-dev.64
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5411,21 +5411,29 @@
     }
   }
   var PROBE_VIEWS = ["tradingPost", "branchOffice", "branchOfficeOwnOffers", "temple", "blackMarket", "embassy"];
-  function readTownNews() {
+  function readTownNews(tryNo = 1) {
+    const rep = (o) => tnt.debug?.report?.("troops: town news read", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), tryNo, ...o });
     try {
-      const root = document.getElementById("mainview");
-      if (!root) return;
+      const root = document.getElementById("tradeAdvisor") || document.getElementById("mainview");
+      if (!root) {
+        rep({ note: "no #tradeAdvisor / #mainview on screen" });
+        return;
+      }
       const items = parseUnitProduction(root.innerHTML);
-      if (!items.length) return;
+      if (!items.length) {
+        rep({ note: "no unit production rows parsed", trRows: root.querySelectorAll("tr").length, hasText: /Unit production has been completed/i.test(root.textContent) });
+        if (tryNo < 3) setTimeout(() => readTownNews(tryNo + 1), 1500);
+        return;
+      }
       const off = serverOffsetMs(document.getElementById("GF_toolbar")?.textContent || document.body.textContent.slice(0, 4e3));
       if (off === null) {
-        tnt.debug?.report?.("troops: town news", { items: items.length, note: "server clock not found, nothing booked" });
+        rep({ items: items.length, note: "server clock not found, nothing booked" });
         return;
       }
       const st = tnt.data.storage, ledger2 = st.troopLedger || (st.troopLedger = { done: {}, entries: [] });
       const log = [];
       const did = bookNews(items, ledger2, st.city || {}, off, Date.now(), log);
-      tnt.debug?.report?.("troops: town news decisions", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), offsetH: off / 36e5, rows: items.length, decisions: log });
+      rep({ offsetH: off / 36e5, rows: items.length, decisions: log });
       if (did) {
         tnt.core.storage.save();
         try {
@@ -5435,6 +5443,7 @@
         tnt.debug?.report?.("troops: town news booked", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), offsetH: off / 36e5, entries: ledger2.entries.slice(-6) });
       }
     } catch (e) {
+      rep({ error: String(e && e.stack || e).slice(0, 400) });
     }
   }
   function applyViewTweaks(view) {

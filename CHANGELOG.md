@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Town News read reports every outcome (3.5.0-dev.64)
+- The dev.63 report had no Town News entry at all, so the read stopped silently. It now reads inside #tradeAdvisor (else #mainview), retries twice, and the report entry "troops: town news read" says what happened (no rows, no clock, error, or the per row decisions).
+
 ### Dev report: why a Town News row was or was not booked (3.5.0-dev.63)
 - Ronny: Kerteminde and Esbjerg (15:40) were not added to the Army table. The report entry "troops: town news decisions" now says per row: booked, already handled, troops read after it, town unknown, or event in the future.
 
