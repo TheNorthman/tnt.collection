@@ -12,7 +12,8 @@ import { parseShrine } from '../../shared/shrine.js';
 import { parseBuildingText, parseOffers } from '../../shared/buildingFacts.js';
 import { toMovements, incomingTo, learnRoutes, MOVEMENTS_VERSION } from '../../shared/incoming.js';
 import { parseResearchFlags } from '../../shared/unitAvailability.js';
-import { settleArrivals } from '../../shared/troopLedger.js';
+import { settleArrivals, bookNews } from '../../shared/troopLedger.js';
+import { parseUnitProduction, serverOffsetMs } from '../../shared/townNews.js';
 import { tnt } from '../../core/tnt.js';
 import { watchDonations } from './donationBars.js';
 
@@ -113,6 +114,24 @@ function readWorkshop() {
 }
 
 const PROBE_VIEWS = ['tradingPost', 'branchOffice', 'branchOfficeOwnOffers', 'temple', 'blackMarket', 'embassy'];
+// Mayor > Town News: finished unit production changes the Army and Navy tables (the counts only change when a town's troops view is read otherwise)
+function readTownNews() {
+    try {
+        const root = document.getElementById('mainview');
+        if (!root) return;
+        const items = parseUnitProduction(root.innerHTML);
+        if (!items.length) return;
+        const off = serverOffsetMs(document.getElementById('GF_toolbar')?.textContent || document.body.textContent.slice(0, 4000));
+        if (off === null) { tnt.debug?.report?.('troops: town news', { items: items.length, note: 'server clock not found, nothing booked' }); return; }
+        const st = tnt.data.storage, ledger = (st.troopLedger ||= { done: {}, entries: [] });
+        if (bookNews(items, ledger, st.city || {}, off)) {
+            tnt.core.storage.save();
+            try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ }
+            tnt.debug?.report?.('troops: town news booked', { at: new Date().toTimeString().slice(0, 8), offsetH: off / 3600000, entries: ledger.entries.slice(-6) });
+        }
+    } catch (e) { /* the news page stays as it is */ }
+}
+
 export function applyViewTweaks(view) {
     debug(`view tweaks for ${view}`, 3);
     tnt.debug?.report?.('views: last view tweaks', { view, at: new Date().toTimeString().slice(0, 8) });
@@ -166,7 +185,7 @@ export function applyViewTweaks(view) {
             }
             break;
         }
-        case 'tradeAdvisor': $('#tradeAdvisor').children('div.contentBox01h').eq(1).hide(); break;
+        case 'tradeAdvisor': $('#tradeAdvisor').children('div.contentBox01h').eq(1).hide(); setTimeout(readTownNews, 600); break;
         case 'militaryAdvisor': $('#militaryAdvisor').find('div.contentBox01h').eq(0).hide(); break;
         case 'researchAdvisor': $('#researchAdvisor').find('div.contentBox01h').eq(1).hide(); break;
         case 'diplomacyAdvisor': $('#tab_diplomacyAdvisor').find('div.contentBox01h').eq(2).hide(); break;

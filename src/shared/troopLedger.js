@@ -61,3 +61,21 @@ export function reapply(garrison, cityId, observedAt, ledger) {
     }
     return out;
 }
+
+// Books finished unit production from the Mayor's Town News once: the town gets the units when its troops were read before they were done.
+// items = parseUnitProduction(html); offsetMs = server time zone offset. ledger.news = { key: at }.
+export function bookNews(items, ledger, cities, offsetMs, now = Date.now()) {
+    ledger.news ||= {}; ledger.entries ||= [];
+    let changed = false;
+    for (const it of items) {
+        const key = `${it.cityId}|${it.date}|${JSON.stringify(it.army)}|${JSON.stringify(it.fleet)}`;
+        if (ledger.news[key]) continue;
+        ledger.news[key] = now;
+        const at = Date.UTC(it.y, it.mo - 1, it.d, it.h, it.mi) - offsetMs, city = cities[it.cityId];
+        if (!city || at > now + 120000 || (city.militaryAt || 0) >= at) continue;   // never read, or read after the production was done
+        const tr = { army: it.army, fleet: it.fleet };
+        if (applyTransfer(city, tr, +1)) { ledger.entries.push({ at, cityId: String(it.cityId), sign: 1, tr }); changed = true; }
+    }
+    Object.keys(ledger.news).forEach(k => { if (now - ledger.news[k] > 3 * 24 * 3600 * 1000) delete ledger.news[k]; });
+    return changed;
+}

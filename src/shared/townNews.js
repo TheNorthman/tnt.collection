@@ -1,0 +1,35 @@
+// townNews.js: reads finished unit production from the Mayor's Town News (view tradeAdvisor, markup seen 2026-12-25 on a premium account).
+// Row: <tr><td class="city">..</td><td ..><a href="?view=city&cityId=13200">Århus</a></td><td class="date"> 25.12.2026 15:34 </td>
+//   <td class="subject"> Unit production has been completed in the following building: <a ..>Barracks</a>
+//   <div class="armyListItem army_small normal s308" title="Steam Giant"><div class="amount">20</div></div> ...</td></tr>
+// Ships (Shipyard) are assumed to use the same pattern with "fleetListItem ... sNNN": markup not recorded.
+// Dates are the game's server time without a zone. Returns [{ cityId, date: 'dd.mm.yyyy hh:mm', y, mo, d, h, mi, army: {code:n}, fleet: {code:n} }].
+const num = (s) => parseInt(String(s).replace(/[^\d]/g, ''), 10) || 0;
+
+export function parseUnitProduction(html) {
+    if (typeof html !== 'string') return [];
+    const out = [];
+    for (const tr of html.split(/<tr\b/i).slice(1)) {
+        if (!/Unit production has been completed/i.test(tr)) continue;
+        const city = /cityId=(\d+)/.exec(tr), dt = /class="date"[^>]*>\s*(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})/.exec(tr);
+        if (!city || !dt) continue;
+        const army = {}, fleet = {};
+        for (const m of tr.matchAll(/class="(army|fleet)ListItem[^"]*?\b(s\d{3})\b[^"]*"[^>]*>\s*<div class="amount">([\d.,\s]+)</g)) {
+            const into = m[1] === 'army' ? army : fleet;
+            into[m[2]] = (into[m[2]] || 0) + num(m[3]);
+        }
+        if (!Object.keys(army).length && !Object.keys(fleet).length) continue;
+        out.push({ cityId: city[1], date: `${dt[1]}.${dt[2]}.${dt[3]} ${dt[4]}:${dt[5]}`, y: +dt[3], mo: +dt[2], d: +dt[1], h: +dt[4], mi: +dt[5], army, fleet });
+    }
+    return out;
+}
+
+// Server clock text ("25.12.2026 15:34:22 CET", the game's top bar) -> offset of the server time from UTC in ms, rounded to 30 min; null when unreadable.
+export function serverOffsetMs(text, now = Date.now()) {
+    const m = /(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2}):(\d{2})/.exec(String(text || ''));
+    if (!m) return null;
+    const wall = Date.UTC(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +m[6]);
+    return Math.round((wall - now) / 1800000) * 1800000;
+}
+
+export const eventMs = (e, offsetMs) => Date.UTC(e.y, e.mo - 1, e.d, e.h, e.mi) - offsetMs;

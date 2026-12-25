@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Army table follows finished unit production from the Mayor (3.5.0-dev.61)
+- Ronny: the Mayor's Town News is a good place to collect what happens. When the Town News is open, rows \"Unit production has been completed in the following building: Barracks\" with their unit pictures and counts are booked into the Army table of that town, once per row, and only when the town's troops were read before the production finished (a later read already counts them). The row time is the game's server time; TNT takes the time zone from the game's top bar clock. New src/shared/townNews.js. Ship rows (Shipyard) are assumed to look the same: markup not recorded. Unverified in the game.
+
 ### Dev report: Mayor Town News rows (3.5.0-dev.60)
 - Ronny: the Mayor's Town News could feed the tables (troops first updated when he opened Troops in town). The Town News row markup (\"Unit production has been completed ... Barracks\" with unit pictures and counts) is not recorded, so the dev report has a probe \"mayor: town news rows\". Nothing is booked from the news yet.
 

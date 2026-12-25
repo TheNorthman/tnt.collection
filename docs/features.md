@@ -308,3 +308,6 @@ Last column of the Army table: soldiers on their way to each town; of the Navy t
 
 ## Army and Navy tables follow arriving troops (dev.51, 2026-12-25)
 Own troop moves from the General's list are booked when they arrive: target town +units, origin town -units (src/shared/troopLedger.js). A newer read of a town's troops view wins. Unverified in the game.
+
+## Army table follows finished unit production (dev.61, 2026-12-25)
+Open the Mayor's Town News: finished unit production (Barracks rows with unit pictures and counts) is booked into the Army table of the town once, if its troops were read before. Dev report entry "troops: town news booked". Ship rows are assumed, markup not recorded. Unverified in the game.

@@ -32,3 +32,27 @@ test('reapply adds booked moves to an older read', () => {
     assert.equal(r.army.s303, 6); assert.equal(r.units, 6);
     assert.equal(reapply({ army: { s303: 1 }, fleet: {}, units: 1, ships: 0 }, '2', 1300, ledger).army.s303, 1);
 });
+
+import { parseUnitProduction, serverOffsetMs } from '../../src/shared/townNews.js';
+import { bookNews } from '../../src/shared/troopLedger.js';
+
+const row = (city, date, units) => `<tr class="highlight"> <td class="city"></td> <td><a href="?view=city&amp;cityId=${city}"> X</a></td> <td class="date"> ${date} </td> <td class="subject"> Unit production has been completed in the following building: <a href="?view=city&amp;dialog=barracks&amp;cityId=${city}&amp;position=4"> Barracks </a> <div class="clearfloat"> ${units.map(([c, n]) => `<div class="armyListItem army_small normal ${c}" title="x"> <div class="amount">${n}</div> </div>`).join('')} </div> </td> </tr>`;
+
+test('Town News: unit production rows are read', () => {
+    const items = parseUnitProduction(row(13200, '25.12.2026 15:34', [['s308', '20'], ['s303', '5']]) + '<tr><td>Your trade fleet</td></tr>');
+    assert.equal(items.length, 1);
+    assert.deepEqual(items[0].army, { s308: 20, s303: 5 });
+    assert.equal(items[0].cityId, '13200');
+    assert.equal(serverOffsetMs('x 25.12.2026 15:34:22 CET', Date.UTC(2026, 11, 25, 14, 34, 30)), 3600000);
+});
+
+test('Town News: booked once, only when the troops were read before', () => {
+    const items = parseUnitProduction(row(1, '25.12.2026 15:34', [['s308', '20']]) + row(2, '25.12.2026 15:34', [['s308', '20']]));
+    const now = Date.UTC(2026, 11, 25, 14, 40), done = Date.UTC(2026, 11, 25, 14, 34);
+    const cities = { 1: { army: { s308: 1 }, militaryUnits: 1, militaryAt: done - 1000 }, 2: { army: { s308: 1 }, militaryUnits: 1, militaryAt: done + 1000 } };
+    const ledger = {};
+    assert.equal(bookNews(items, ledger, cities, 3600000, now), true);
+    assert.equal(cities[1].army.s308, 21); assert.equal(cities[2].army.s308, 1);
+    assert.equal(bookNews(items, ledger, cities, 3600000, now), false);
+    assert.equal(cities[1].army.s308, 21);
+});
