@@ -946,7 +946,8 @@ function mapView() {
 
 function playerDetail(rec) {
     const rt = donorRating(rec), st = stateOf(rec);
-    const stateBtns = ['?', 'friend', 'neutral', 'enemy'].map(k => `<input type="button" class="button tntIcSetState" data-set-state="${k}" data-state-name="${esc(rk(rec))}" value="${STATE_STYLE[k].t}" style="${st === k ? `outline:2px solid ${STATE_STYLE[k].c}` : ''}" />`).join(' ');
+    // the same chips as elsewhere (tntIcState look); the chosen one is filled with its colour, the others are pale
+    const stateBtns = ['?', 'friend', 'neutral', 'enemy'].map(k => { const c = STATE_STYLE[k], on = st === k; return `<span class="tntIcSetState" data-set-state="${k}" data-state-name="${esc(rk(rec))}" title="${on ? 'Selected: ' : 'Set to '}${c.t}" style="display:inline-block;padding:0 8px;border:1px solid ${c.c};border-radius:8px;font-size:11px;line-height:16px;cursor:pointer;white-space:nowrap;color:${on ? '#fff' : c.c};background:${on ? c.c : c.bg};font-weight:${on ? 'bold' : 'normal'};opacity:${on ? 1 : 0.6};${on ? 'box-shadow:0 0 0 1px #fff inset;' : ''}">${on ? '&#10003; ' : ''}${c.t}</span>`; }).join(' ');
     const why = rt.mines.length ? rt.mines.map(m => { const l = ratingLabel(m.ratio, m.actual); return `<div style="display:flex;gap:6px;align-items:center"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:150px;white-space:nowrap">${m.d.islandId ? `<a class="tntPtGo" data-go-idash="${m.d.islandId}" title="Open the island page">${esc(m.d.islandName || 'island ' + m.d.islandId)}</a>` : esc(m.d.islandName || 'island ' + m.d.islandId)}</span><span style="flex:1">${gauge({ ratio: m.ratio, actual: m.actual, expected: m.expected, ...l }, false)}</span></div>`; }).join('') : '';
     const none = rt.unrated.map(m => {
         const amt = m.d.amount || 0;

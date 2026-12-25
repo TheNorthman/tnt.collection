@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Status buttons of a player are chips (3.5.0-dev.53)
+- Ronny: ? / friend / neutral / enemy on the player page use the same chips as elsewhere. The chosen status is filled with its colour, bold, with a tick; the others are pale.
+
 ### Transport column bars are race tracks (3.5.0-dev.52)
 - Ronny: the mini bars of the Transport column look like the race track of the Transport frame. Each transport draws its whole way (red = loading, goods colour = journey) with a black 2 px line where it is now, instead of only the part done. Unverified in the game.
 
