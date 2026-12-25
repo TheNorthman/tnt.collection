@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Army and Navy tables follow arriving troops (3.5.0-dev.51)
+- Ronny: the table must update when troops arrive. The counts per town only change when a town's troops view is read, so an own move from the General's list that has arrived is now booked: the target town gets the units, the origin loses them (checked every 10 s and before the list is replaced). A town whose troops were read after the move is left alone; a later read replaces the booked numbers. New src/shared/troopLedger.js, storage troopLedger, dev report entry \"troops: arrivals booked\". Units are matched by the game's class name (Spartans and transports are not counted). Unverified in the game; hostile moves and moves the General's list did not show are not booked.
+
 ### Army and Navy Transport column reads the General only (3.5.0-dev.50)
 - Ronny: troop movements are in the Military Advisor. The Trade Fleet's troop rows showed 9,370 for a move of 793 soldiers, so the Army/Navy Transport column and its Troop movements tooltip now use only the General's Troop movements (soldiers and war ships by unit type).
 

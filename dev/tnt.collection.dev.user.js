@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.50
+// @version      3.5.0-dev.51
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -150,9 +150,9 @@
       for (const c of Object.values(tnt.data.storage.city || {})) {
         const b = c && c.buildings;
         if (!b) continue;
-        let sum = 0;
-        for (const t of types) for (const x of Array.isArray(b[t]) ? b[t] : []) sum += parseInt(x.level, 10) || 0;
-        if (sum > best) best = sum;
+        let sum2 = 0;
+        for (const t of types) for (const x of Array.isArray(b[t]) ? b[t] : []) sum2 += parseInt(x.level, 10) || 0;
+        if (sum2 > best) best = sum2;
       }
       return best;
     },
@@ -3005,6 +3005,13 @@
     if (!store2 || !Array.isArray(store2.events)) return [];
     return store2.events.filter((e) => e.own && !e.hostile && Number(e.to?.id) === Number(cityId) && Number.isFinite(e.arriveAt) && e.arriveAt > now && (e.soldiers > 0 || e.warShips > 0)).map((e) => ({ eventId: e.id, troops: true, returning: e.returning, arriveAt: e.arriveAt, soldiers: e.soldiers, warShips: e.warShips, units: { count: e.soldiers + e.warShips }, unitList: e.units.concat(e.ships.filter((x) => !TRANSPORT_SHIPS.test(x.css))), to: e.to, other: e.from, mission: e.mission, fromMoves: true })).sort((a, b) => a.arriveAt - b.arriveAt);
   }
+  function unitCodeOf(css2) {
+    const c = String(css2 || "").toLowerCase();
+    if (!c || TRANSPORT_SHIPS.test(c)) return null;
+    const list = c.startsWith("ship_") ? TNT_FLEET_UNITS : TNT_ARMY_UNITS;
+    const u = list.find((x) => x.icon && (x.icon.toLowerCase().includes(`_${c}_faceright`) || x.icon.toLowerCase().includes(`/${c}_faceright`))) || list.find((x) => String(x.key).toLowerCase() === c);
+    return u?.code || null;
+  }
 
   // src/ikariam/movementProbe.js
   var KEY = /transport|movement|fleet|merchant|cargo|arriv|journey|shipping|trade(?!r)/i;
@@ -3721,14 +3728,14 @@
         total: () => tnt.utils.safeGet(() => {
           const army2 = ikariam.model.army;
           if (!army2 || typeof army2 !== "object") return null;
-          return Object.values(army2).reduce((sum, count) => sum + (parseInt(count) || 0), 0);
+          return Object.values(army2).reduce((sum2, count) => sum2 + (parseInt(count) || 0), 0);
         }, null)
       },
       navy: {
         total: () => tnt.utils.safeGet(() => {
           const fleet2 = ikariam.model.fleet;
           if (!fleet2 || typeof fleet2 !== "object") return null;
-          return Object.values(fleet2).reduce((sum, count) => sum + (parseInt(count) || 0), 0);
+          return Object.values(fleet2).reduce((sum2, count) => sum2 + (parseInt(count) || 0), 0);
         }, null)
       }
     }
@@ -4956,6 +4963,74 @@
     return { building: b, research: r, ok: missing ? false : unknown ? null : true };
   }
 
+  // src/shared/troopLedger.js
+  function transferOf(ev) {
+    const out = { army: {}, fleet: {} };
+    (ev.units || []).forEach((u) => {
+      const c = unitCodeOf(u.css);
+      if (c) out.army[c] = (out.army[c] || 0) + u.n;
+    });
+    (ev.ships || []).forEach((s) => {
+      const c = unitCodeOf(s.css);
+      if (c) out.fleet[c] = (out.fleet[c] || 0) + s.n;
+    });
+    return out;
+  }
+  var sum = (o) => Object.values(o).reduce((a, n2) => a + n2, 0);
+  function applyTransfer(city, tr, sign) {
+    if (!city) return false;
+    let hit = false;
+    for (const [kind, total] of [["army", "militaryUnits"], ["fleet", "navy"]]) {
+      const delta = sum(tr[kind]);
+      if (!delta || !city[kind] || typeof city[kind] !== "object") continue;
+      const next = { ...city[kind] };
+      for (const [code, n2] of Object.entries(tr[kind])) next[code] = Math.max(0, (next[code] || 0) + sign * n2);
+      city[kind] = next;
+      if (Number.isFinite(city[total])) city[total] = Math.max(0, city[total] + sign * delta);
+      hit = true;
+    }
+    return hit;
+  }
+  function settleArrivals(store2, ledger2, cities, now = Date.now()) {
+    if (!store2 || !Array.isArray(store2.events)) return false;
+    ledger2.done || (ledger2.done = {});
+    ledger2.entries || (ledger2.entries = []);
+    let changed = false;
+    for (const ev of store2.events) {
+      if (!ev.own || ev.hostile || !ev.id || ledger2.done[ev.id] || !Number.isFinite(ev.arriveAt) || ev.arriveAt > now) continue;
+      ledger2.done[ev.id] = now;
+      const tr = transferOf(ev);
+      if (!sum(tr.army) && !sum(tr.fleet)) continue;
+      const to = cities[ev.to?.id], from = cities[ev.from?.id];
+      if (to && to.army !== void 0 && (to.militaryAt || 0) <= ev.arriveAt && applyTransfer(to, tr, 1)) {
+        ledger2.entries.push({ at: now, cityId: String(ev.to.id), sign: 1, tr });
+        changed = true;
+      }
+      if (from && String(ev.from?.id) !== String(ev.to?.id) && (from.militaryAt || 0) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) {
+        ledger2.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr });
+        changed = true;
+      }
+    }
+    ledger2.entries = ledger2.entries.filter((e) => now - e.at < 6 * 3600 * 1e3).slice(-60);
+    Object.keys(ledger2.done).forEach((k) => {
+      if (now - ledger2.done[k] > 24 * 3600 * 1e3) delete ledger2.done[k];
+    });
+    return changed;
+  }
+  function reapply(garrison, cityId, observedAt, ledger2) {
+    const out = { army: { ...garrison.army || {} }, fleet: { ...garrison.fleet || {} }, units: garrison.units, ships: garrison.ships };
+    for (const e of ledger2?.entries || []) {
+      if (String(e.cityId) !== String(cityId) || e.at <= (observedAt || 0)) continue;
+      const c = { army: out.army, fleet: out.fleet, militaryUnits: out.units, navy: out.ships };
+      applyTransfer(c, e.tr, e.sign);
+      out.army = c.army;
+      out.fleet = c.fleet;
+      out.units = c.militaryUnits;
+      out.ships = c.navy;
+    }
+    return out;
+  }
+
   // src/shared/donationShare.js
   function donationShares(rows2) {
     const total = rows2.reduce((a, r) => a + (Number.isFinite(r.donated) && r.donated > 0 ? r.donated : 0), 0);
@@ -5337,9 +5412,26 @@
       }));
       ctx.bus.on("ikariam:troops.seen", (e) => guard("troops", () => {
         const now = Date.now();
-        tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map((ev) => ({ ...ev, arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1e3 : null })) };
+        settleTroops();
+        const old = new Map((tnt.data.storage.troopMoves?.events || []).map((ev) => [ev.id, ev]));
+        tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map((ev) => ({ ...ev, arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1e3 : null, firstSeen: old.get(ev.id)?.firstSeen || now })) };
         tnt.core.storage.save();
       }));
+      const settleTroops = () => {
+        const st = tnt.data?.storage;
+        if (!st?.troopMoves) return;
+        const ledger2 = st.troopLedger || (st.troopLedger = { done: {}, entries: [] });
+        if (settleArrivals(st.troopMoves, ledger2, st.city || {})) {
+          tnt.core.storage.save();
+          try {
+            tnt.dataCollector.show();
+          } catch (err) {
+          }
+          tnt.debug?.report?.("troops: arrivals booked", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), entries: ledger2.entries.slice(-6) });
+        }
+      };
+      const settleTimer = setInterval(settleTroops, 1e4);
+      settleTimer?.unref?.();
       tnt.debug?.probe?.("wine: header vs tavern", () => Object.fromEntries(Object.entries(tnt.data.storage.city || {}).map(([id, c]) => [c.name || id, { wineSpending: c.wineSpending, headerAtTavern: c.wineHeaderAtTavern, tavernWine: c.tavern?.wine }])));
       tnt.debug?.probe?.("building queue: stored per city", () => Object.entries(tnt.data.storage.city || {}).map(([id, c]) => ({ id, name: c.name, seenMin: c.buildQueue ? Math.round((Date.now() - c.buildQueue.seenAt) / 6e4) : null, queue: c.buildQueue ? c.buildQueue.items : null, count: c.buildQueue ? c.buildQueue.count : null, levels: c.buildQueue ? c.buildQueue.items.map((q) => {
         const b = Object.values(c.buildings || {}).flat().find((x) => x && String(x.position) === String(q.position));
@@ -7185,9 +7277,9 @@ ${line}
       }
     });
     return [...map.values()].map((o) => {
-      const sum = islandSummary(recs, o.id);
-      const meta = (sum.mines.wood || sum.mines.tradegood || {}).d || null;
-      return { ...o, sum, meta };
+      const sum2 = islandSummary(recs, o.id);
+      const meta = (sum2.mines.wood || sum2.mines.tradegood || {}).d || null;
+      return { ...o, sum: sum2, meta };
     });
   }
   var islandTitle = (isl) => isl.meta ? `${esc4(isl.meta.islandName || "island " + isl.id)}${isl.meta.x != null ? ` [${isl.meta.x}:${isl.meta.y}]` : ""}` : `island ${isl.id}`;
@@ -7330,9 +7422,9 @@ ${line}
     const cur = /* @__PURE__ */ new Map(), out = [];
     for (const e of (r.log || []).filter((x) => x.type === "donation" && Number.isFinite(x.to)).sort((a, b) => a.t - b.t)) {
       cur.set(`${e.islandId}:${e.kind}`, e.to);
-      const sum = [...cur.values()].reduce((a, v) => a + v, 0);
-      if (out.length && out[out.length - 1][0] === e.t) out[out.length - 1][1] = sum;
-      else out.push([e.t, sum]);
+      const sum2 = [...cur.values()].reduce((a, v) => a + v, 0);
+      if (out.length && out[out.length - 1][0] === e.t) out[out.length - 1][1] = sum2;
+      else out.push([e.t, sum2]);
     }
     return out;
   };
@@ -8299,7 +8391,7 @@ ${line}
       });
     } catch (e) {
     }
-    const sum = (k) => ids.reduce((a, id) => a + (Number(st.homes[id][k]) || 0), 0);
+    const sum2 = (k) => ids.reduce((a, id) => a + (Number(st.homes[id][k]) || 0), 0);
     const targets = {};
     for (const id of ids) for (const m of st.homes[id].missions || []) {
       const t = targets[_a = m.targetId] || (targets[_a] = { id: m.targetId, town: m.town, x: m.x, y: m.y, owner: "", ally: "", status: "", from: [], total: 0, at: 0 });
@@ -8321,7 +8413,7 @@ ${line}
     const rows2 = list.map((t) => `<tr><td>${t.x != null ? luxOfCoords(t.x, t.y) : ""}<b>${esc4(t.town)}</b>${t.x != null ? ` <span style="color:${COLOR.dim}">[${t.x}:${t.y}]</span>` : ""}</td><td>${t.owner ? find(t.owner) ? `<a class="tntPtGo" data-go-player="${esc4(rk(find(t.owner)))}">${esc4(t.owner)}</a>` : esc4(t.owner) : '<span style="color:' + COLOR.dim + '">?</span>'}${t.ally ? ` <span style="color:${COLOR.dim}">[${esc4(t.ally)}]</span>` : ""}</td><td class="r"><b>${fmt2(t.total)}</b></td><td>${t.from.sort((a, b) => b.n - a.n).map((f) => `${luxOfCity(f.id)}${esc4(f.name)} <b>${f.n}</b>`).join("<br>")}</td><td style="color:${COLOR.dim};white-space:normal">${esc4(t.status || "")}</td><td style="color:${COLOR.dim}">${ago(t.at)} ago</td></tr>`).join("");
     const body = list.length ? `<table class="tntFlex"><tr><th>Town</th><th>Owner</th><th class="r">Spies</th><th>Sent from</th><th>Status</th><th>Seen</th></tr>${rows2}</table>` : `<div style="color:${COLOR.dim}">None of your spies are in a foreign town (as last seen).</div>`;
     const oldest = Math.min(...ids.map((id) => st.homes[id].at || Date.now()));
-    return foldBox("spies", "Spies abroad", `(${fmt2(list.length)} town${list.length === 1 ? "" : "s"}, ${fmt2(sum("abroad"))} spies; at home ${fmt2(sum("home"))} of ${fmt2(sum("capacity"))})`, `${body}<div style="margin-top:3px;font-size:10.5px;color:${COLOR.dim}">Hideouts read: ${ids.length} of ${ownCount || "?"} towns, oldest ${ago(oldest)} ago. Open a Hideout or a mission window to refresh.</div>`);
+    return foldBox("spies", "Spies abroad", `(${fmt2(list.length)} town${list.length === 1 ? "" : "s"}, ${fmt2(sum2("abroad"))} spies; at home ${fmt2(sum2("home"))} of ${fmt2(sum2("capacity"))})`, `${body}<div style="margin-top:3px;font-size:10.5px;color:${COLOR.dim}">Hideouts read: ${ids.length} of ${ownCount || "?"} towns, oldest ${ago(oldest)} ago. Open a Hideout or a mission window to refresh.</div>`);
   };
   var dashBattles = () => {
     const all = sorted(bstore());
@@ -9665,16 +9757,16 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   var faceImg = (face, title) => `<img class="tnt_resource_icon" src="/cdn/all/both/smilies/${face}.png" alt="${face}"${title ? ` title="${title}"` : ""}>`;
   function empireMood(moods) {
     const counts = {};
-    let sum = 0, n2 = 0;
+    let sum2 = 0, n2 = 0;
     for (const m of moods) {
       const f = moodFace(m);
       if (f) {
-        sum += MOOD_FACES.indexOf(f);
+        sum2 += MOOD_FACES.indexOf(f);
         n2++;
         counts[f] = (counts[f] || 0) + 1;
       }
     }
-    return { face: n2 ? MOOD_FACES[Math.round(sum / n2)] : null, n: n2, counts };
+    return { face: n2 ? MOOD_FACES[Math.round(sum2 / n2)] : null, n: n2, counts };
   }
 
   // src/modules/resourceOverview/dataCollector.js
@@ -9750,10 +9842,12 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     collectOwnCityData(currentCityId) {
       const prev = $.extend(true, {}, tnt.data.storage.city[currentCityId] || {});
       const garrison = tnt.ikariam.get.military.city(currentCityId);
-      const militaryUnits = garrison?.units ?? null;
-      const navy = garrison?.ships ?? null;
-      const army2 = garrison?.army ?? null;
-      const fleet2 = garrison?.fleet ?? null;
+      const adj0 = garrison?.army ? reapply(garrison, currentCityId, garrison.observedAt, tnt.data.storage.troopLedger) : null;
+      const militaryUnits = adj0 ? adj0.units : garrison?.units ?? null;
+      const navy = adj0 ? adj0.ships : garrison?.ships ?? null;
+      const adj = garrison?.army ? reapply(garrison, currentCityId, garrison.observedAt, tnt.data.storage.troopLedger) : null;
+      const army2 = adj ? adj.army : garrison?.army ?? null;
+      const fleet2 = adj ? adj.fleet : garrison?.fleet ?? null;
       const townHall = tnt.ikariam.get.city.townHall(currentCityId);
       const tavern = tnt.ikariam.get.city.tavern?.(currentCityId);
       const academy = tnt.ikariam.get.city.academy?.(currentCityId);
@@ -9801,6 +9895,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         productionBonus: prod?.bonus && [prod.bonus.wood?.god, prod.bonus.tradegood?.god].some(Number.isFinite) ? { ...prod.bonus, seenAt: Date.now() } : prev.productionBonus ?? void 0,
         resourceProduction: pick(prod?.wood, () => tnt.get.city.production.resource()),
         tradegoodProduction: pick(prod?.tradegood, () => tnt.get.city.production.tradegood()),
+        militaryAt: garrison?.army ? garrison.observedAt ?? Date.now() : prev.militaryAt ?? 0,
         militaryUnits: militaryUnits !== null ? militaryUnits : prev.militaryUnits ?? null,
         navy: navy !== null ? navy : prev.navy ?? null,
         army: army2 !== null ? army2 : prev.army ?? null,
@@ -10035,11 +10130,11 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           if (col.key === "palaceOrColony") {
             const palace = city.buildings.palace || [];
             const colony = city.buildings.palaceColony || [];
-            total += palace.reduce((sum, b) => sum + (b.level || 0), 0);
-            total += colony.reduce((sum, b) => sum + (b.level || 0), 0);
+            total += palace.reduce((sum2, b) => sum2 + (b.level || 0), 0);
+            total += colony.reduce((sum2, b) => sum2 + (b.level || 0), 0);
           } else {
             const arr = city.buildings[col.key] || [];
-            total += arr.reduce((sum, b) => sum + (b.level || 0), 0);
+            total += arr.reduce((sum2, b) => sum2 + (b.level || 0), 0);
           }
         });
         totals[col.key] = total;
@@ -11160,14 +11255,14 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         html += `<tr data-city-id="${cityId}"${isCurrentCity ? ' class="tnt_selected"' : ""}>`;
         html += `<td class="tnt_city tnt_left${progressClass}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood)} ${tnt.get.city.name(cityId)}</a></td>`;
         const known = city[kind] !== null && city[kind] !== void 0;
-        let sum = 0;
+        let sum2 = 0;
         defs.forEach((u) => {
           const n2 = known ? city[kind][u.code] || 0 : 0;
-          sum += n2;
+          sum2 += n2;
           const dim = known && !n2 && statusIn(u, city) === false;
           html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? " tnt_unavail" : ""}${known && n2 ? tipCell("unitcell:" + u.code, cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;${dim ? DIM_BG : "background-color:#fdf7dd;"}">${known ? num11(n2) : "?"}</td>`;
         });
-        html += `<td class="tnt_unit tnt_${kind}_sum${known && sum ? tipCell(kind === "army" ? "army" : "navy", cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num11(sum) : "?"}</td>`;
+        html += `<td class="tnt_unit tnt_${kind}_sum${known && sum2 ? tipCell(kind === "army" ? "army" : "navy", cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num11(sum2) : "?"}</td>`;
         const dmg = known ? groupMaxDamage(city[kind]).total : 0;
         html += `<td class="tnt_unit tnt_${kind}_damage${known && dmg ? tipCell("damage-" + kind, cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num11(dmg) : "?"}</td>`;
         if (showMove) {
@@ -12896,8 +12991,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const netCol = (v) => v < 0 ? TIP_COLORS.red : TIP_COLORS.green;
       const producers = rows2.filter((r) => r.prod > 0);
       const color2 = (i) => `hsl(${Math.round(i * 360 / producers.length + 200) % 360},55%,68%)`;
-      const sum = (k) => rows2.reduce((a, r) => a + r[k], 0);
-      const P = sum("prod"), C2 = sum("cons"), N = P - C2;
+      const sum2 = (k) => rows2.reduce((a, r) => a + r[k], 0);
+      const P = sum2("prod"), C2 = sum2("cons"), N = P - C2;
       const u = (t) => `<span style="font-size:10px;color:${TIP_COLORS.mute};">${t}</span>`;
       const lasts = (r) => r.hours === void 0 ? "" : r.hours === null ? u("-") : bold2(`~${formatDuration(r.hours * 3600)}`, r.hours < 24 ? TIP_COLORS.red : r.hours <= 168 ? TIP_COLORS.amber : TIP_COLORS.green);
       const cells2 = (r, strong) => [strong ? bold2(r.label) : r.label, r.prod ? bold2("+" + fmt(r.prod)) : u("-"), r.cons ? bold2("-" + fmt(r.cons), TIP_COLORS.red) : u("0"), bold2(sgn(r.net), netCol(r.net)), bold2(sgn(r.net * 24), netCol(r.net)), lasts(r)];
@@ -12948,7 +13043,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (f.produced && f.perHour !== null) {
         const peers = Object.entries(tnt.data.storage.city || {}).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => ({ id: String(id), h: resourceFacts(c, key2) })).filter((x) => x.h.produced && x.h.perHour !== null).sort((a, b) => b.h.perHour - a.h.perHour);
         const n2 = peers.length, me = peers.findIndex((x) => x.id === String(cityId));
-        const sum = peers.reduce((a, x) => a + x.h.perHour, 0), avg = n2 ? sum / n2 : 0;
+        const sum2 = peers.reduce((a, x) => a + x.h.perHour, 0), avg = n2 ? sum2 / n2 : 0;
         const diff = avg ? Math.round((f.perHour / avg - 1) * 100) : 0;
         const max = Math.max(1, ...peers.map((x) => x.h.perHour));
         const ord = (i) => `${i}${["th", "st", "nd", "rd"][i % 100 > 10 && i % 100 < 14 ? 0 : Math.min(i % 10, 4) % 4] || "th"}`;
@@ -13199,8 +13294,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const lb = (c2, inner, t) => `<span title="${t}" style="display:inline-block;margin-left:5px;white-space:nowrap;"><span style="display:inline-block;width:9px;height:9px;background:${c2};border:1px solid rgba(0,0,0,.4);vertical-align:middle;margin-right:2px;"></span>${inner}</span>`;
       const legend = lb("#7cc47c", '<span style="color:#2a7a2a;font-weight:bold;">&#10003;</span>', "Have") + lb("#b98a4e", icon("ship", "on its way"), "On its way (transporters)") + lb("#f0a030", icon("citizen", "produced"), "Produced by the town within the hours set in Options") + lb("#ea6b62", "<b>?</b>", "Still missing");
       const head = `<tr><td></td>${th2("Cost")}${th2(legend)}${th2("Wait")}</tr>`;
-      const sum = !missingKnown.length ? `<span style="color:#2a7a2a;font-weight:bold;">Affordable now</span>` : needsMove ? `<span style="color:${red};font-weight:bold;">Needs goods from other towns</span>` : `<span style="color:#b06a00;font-weight:bold;">Affordable in ~${formatDuration(maxWait)}</span>`;
-      const html = frame(`Next level ${c.level}${c.time ? ` \xB7 ${c.time}` : ""}`, `<table style="border-collapse:collapse;font-size:12px;width:100%;">${head}${rows2}</table><div style="font-size:11px;margin-top:3px;">${sum}${c.approx ? `<span style="color:${mute2};"> \xB7 ~ cost scaled from another city</span>` : ""}</div>`);
+      const sum2 = !missingKnown.length ? `<span style="color:#2a7a2a;font-weight:bold;">Affordable now</span>` : needsMove ? `<span style="color:${red};font-weight:bold;">Needs goods from other towns</span>` : `<span style="color:#b06a00;font-weight:bold;">Affordable in ~${formatDuration(maxWait)}</span>`;
+      const html = frame(`Next level ${c.level}${c.time ? ` \xB7 ${c.time}` : ""}`, `<table style="border-collapse:collapse;font-size:12px;width:100%;">${head}${rows2}</table><div style="font-size:11px;margin-top:3px;">${sum2}${c.approx ? `<span style="color:${mute2};"> \xB7 ~ cost scaled from another city</span>` : ""}</div>`);
       return { html };
     },
     // Bind a template tooltip to an element, filling in calculated values for resources/buildings
@@ -13288,11 +13383,11 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           if (key2 === "palaceOrColony") {
             const palace = city2.buildings.palace || [];
             const colony = city2.buildings.palaceColony || [];
-            totalLevel += palace.reduce((sum, b) => sum + (b.level || 0), 0);
-            totalLevel += colony.reduce((sum, b) => sum + (b.level || 0), 0);
+            totalLevel += palace.reduce((sum2, b) => sum2 + (b.level || 0), 0);
+            totalLevel += colony.reduce((sum2, b) => sum2 + (b.level || 0), 0);
           } else {
             const arr = city2.buildings[key2] || [];
-            totalLevel += arr.reduce((sum, b) => sum + (b.level || 0), 0);
+            totalLevel += arr.reduce((sum2, b) => sum2 + (b.level || 0), 0);
           }
         });
         const allCities = tnt.get.player.list.cities() || {};
@@ -13307,7 +13402,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           } else {
             levels = city.buildings?.[key2] || [];
           }
-          levelSum = levels.reduce((sum, b) => sum + (b.level || 0), 0);
+          levelSum = levels.reduce((sum2, b) => sum2 + (b.level || 0), 0);
           const costBlock = (b) => tnt.tooltip.nextCostFrame(cityId, b);
           const lvlOf = (b) => typeof b.level === "number" ? b.level : 0;
           const blocks = [];
@@ -13948,9 +14043,9 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       sh.rows.forEach((r) => {
         if (r.god) counts[r.god] = (counts[r.god] || 0) + 1;
       });
-      const sum = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([g, n2]) => `<span style="white-space:nowrap;">${img(g)}${esc7(g)} \xD7${n2}</span>`).join(" \xB7 ");
+      const sum2 = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([g, n2]) => `<span style="white-space:nowrap;">${img(g)}${esc7(g)} \xD7${n2}</span>`).join(" \xB7 ");
       const mine = sh.rows.find((r) => r.city === name);
-      return frame("Worship", `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows2}</table><div style="font-size:11px;margin-top:3px;">${sum}</div>`);
+      return frame("Worship", `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows2}</table><div style="font-size:11px;margin-top:3px;">${sum2}</div>`);
     },
     // Workshop upgrades of the player (storage.workshop, read when the Workshop view was shown): one row per unit with damage and armour level.
     workshopHtml() {
@@ -14257,10 +14352,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (!rows2.length) return tip({ title: `${def.title} - nothing seen yet` });
       const total = rows2.reduce((a, r) => a + r.v, 0);
       const segs = rows2.map((r, i) => ({ n: r.v, color: color(i, rows2.length), title: `${r.c.name}: ${fmt(r.v)}` }));
-      const sum = (f) => rows2.reduce((a, r) => a + f(r.c), 0);
+      const sum2 = (f) => rows2.reduce((a, r) => a + f(r.c), 0);
       const sciKnown = rows2.filter((r) => sciOf(r.c) !== null);
       const sciTot = sciKnown.length ? bold(fmt(sciKnown.reduce((a, r) => a + sciOf(r.c), 0)) + (sciKnown.length < rows2.length ? "+" : "")) : mute("?");
-      const tot = key2 === "population" ? [bold(fmt(total)), fmt(sum((c) => Math.floor(Number(c.citizens)) || 0)), "", sciTot] : key2 === "citizens" ? [bold(fmt(total)), fmt(sum((c) => Math.round(Number(c.population)) || 0)), ""] : [bold(fmt(total))];
+      const tot = key2 === "population" ? [bold(fmt(total)), fmt(sum2((c) => Math.floor(Number(c.citizens)) || 0)), "", sciTot] : key2 === "citizens" ? [bold(fmt(total)), fmt(sum2((c) => Math.round(Number(c.population)) || 0)), ""] : [bold(fmt(total))];
       const tbl = tnt.tooltip.legendTable(["City", ...def.cols], [
         ...rows2.map((r, i) => ({ sw: color(i, rows2.length), cells: [cityLabel(r.c), ...def.extra(r.c, r.v)] })),
         { sw: "transparent", total: true, cells: [bold("Total"), ...tot] }
@@ -14329,8 +14424,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       }
       const inc = cityId ? incomingBlock(cityId, key2) : null;
       if (inc) {
-        const sum = inc.total[key2] || 0;
-        const after = f.stock !== null ? f.stock + sum : null;
+        const sum2 = inc.total[key2] || 0;
+        const after = f.stock !== null ? f.stock + sum2 : null;
         if (after !== null && f.capacity && after > f.capacity) chipLines.push([chip({ label: "over capacity by", value: fmt(after - f.capacity), kind: "bad" })]);
         frames.unshift([inc.html]);
       }
@@ -14490,12 +14585,12 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       }).sort((a, b) => (b.pop ?? -1) - (a.pop ?? -1));
       if (!rows2.length && (!f || !Number.isFinite(f.income))) return tip({ title: "Town Hall", notes: ["Nothing seen yet."] });
       const sg = (v) => `${v < 0 ? "-" : "+"}${fmt(Math.abs(Math.round(v)))}`;
-      const sum = (k) => rows2.reduce((a, r) => a + (Number.isFinite(r[k]) ? r[k] : 0), 0);
+      const sum2 = (k) => rows2.reduce((a, r) => a + (Number.isFinite(r[k]) ? r[k] : 0), 0);
       const known = (k) => rows2.some((r) => Number.isFinite(r[k]));
-      const incKnown = known("inc"), incSum = sum("inc");
+      const incKnown = known("inc"), incSum = sum2("inc");
       const tbl = rows2.length ? tnt.tooltip.legendTable(["City", "Lvl", icon("population", "inhabitants"), icon("citizen", "free citizens"), icon("gold", "net gold per hour") + "/h", icon("happy", "satisfaction")], [
         ...rows2.map((r, i) => ({ sw: color(i, rows2.length), cells: [cityLabel(r.c), r.lvl === null ? mute("?") : bold(`${r.lvl}${r.up ? " \u2191" : ""}`, r.up ? TIP_COLORS.blue : void 0), r.pop === null ? mute("?") : fmt(r.pop), r.free === null ? mute("?") : fmt(r.free), r.inc === null ? mute("?") : bold(sg(r.inc), r.inc < 0 ? TIP_COLORS.red : TIP_COLORS.green), r.sat === null ? mute("?") : fmt(r.sat)] })),
-        { sw: "transparent", total: true, cells: [bold("Total"), "", bold(fmt(sum("pop"))), fmt(sum("free")), incKnown ? bold(sg(incSum), incSum < 0 ? TIP_COLORS.red : TIP_COLORS.green) : "", ""] }
+        { sw: "transparent", total: true, cells: [bold("Total"), "", bold(fmt(sum2("pop"))), fmt(sum2("free")), incKnown ? bold(sg(incSum), incSum < 0 ? TIP_COLORS.red : TIP_COLORS.green) : "", ""] }
       ]) : "";
       const segs = rows2.filter((r) => r.pop > 0).map((r, i) => ({ n: r.pop, color: color(i, rows2.length), title: `${r.c.name}: ${fmt(r.pop)}` }));
       let money = {};
@@ -14516,7 +14611,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         title: `Town Hall - ${rows2.length} ${rows2.length === 1 ? "city" : "cities"}`,
         tag: money.tag,
         bar: money.bar,
-        extraBars: segs.length ? [segBar({ segs, label: `${fmt(sum("pop"))} inhabitants`, right: `${fmt(sum("free"))} free` })] : [],
+        extraBars: segs.length ? [segBar({ segs, label: `${fmt(sum2("pop"))} inhabitants`, right: `${fmt(sum2("free"))} free` })] : [],
         chipLines: [money.chips || [], money.chips2 || [], [tbl], [tr && Number.isFinite(tr.max) ? chip({ label: icon("ship", "transporters free") + " transporters free", value: `${fmt(tr.free)} / ${fmt(tr.max)}` }) : null, tr && Number.isFinite(tr.maxFreighters) && tr.maxFreighters > 0 ? chip({ label: icon("freighter", "freighters free") + " freighters free", value: `${fmt(tr.freeFreighters)} / ${fmt(tr.maxFreighters)}` }) : null]],
         notes: ["Gold figures are for the whole player, per hour (unit assumed). Gold /h = net gold of the town and Happy = its satisfaction, both from its Town Hall view (else the mine screen town income); ? = open that Town Hall once."],
         age: oldest || void 0
@@ -14569,9 +14664,9 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const ok = Number.isFinite;
       const sg = (v) => `${v < 0 ? "-" : "+"}${fmt(Math.abs(Math.round(v)))}`;
       const rows2 = ownCities2().map(({ id, c }) => ({ c, net: tnt.dataCollector.cityNetGold(id), sci: ok(c.townHall?.researchCost) ? Math.abs(c.townHall.researchCost) : null })).sort((a, b) => (b.net ?? -Infinity) - (a.net ?? -Infinity));
-      const known = rows2.filter((r) => r.net !== null), sum = known.reduce((a, r) => a + r.net, 0);
+      const known = rows2.filter((r) => r.net !== null), sum2 = known.reduce((a, r) => a + r.net, 0);
       const lines2 = rows2.map((r, i) => ({ sw: color(i, rows2.length), cells: [cityLabel(r.c), r.net === null ? mute("?") : bold(sg(r.net), r.net < 0 ? TIP_COLORS.red : TIP_COLORS.green), r.sci === null ? mute("?") : sg(-r.sci)] }));
-      lines2.push({ sw: "transparent", total: true, cells: [bold("Total"), known.length ? bold(sg(sum), sum < 0 ? TIP_COLORS.red : TIP_COLORS.green) : "", ""] });
+      lines2.push({ sw: "transparent", total: true, cells: [bold("Total"), known.length ? bold(sg(sum2), sum2 < 0 ? TIP_COLORS.red : TIP_COLORS.green) : "", ""] });
       let bar3, chips = [];
       if (f && ok(f.income)) {
         const upkeep = Math.abs(f.upkeep || 0), sci = Math.abs(f.scientistsUpkeep || 0), net = f.income - upkeep - sci;
@@ -14583,7 +14678,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       return tip({
         minWidth: 300,
         title: "Gold per hour",
-        tag: known.length ? bold(`${sg(sum)}/h`, sum < 0 ? TIP_COLORS.red : TIP_COLORS.green) : "",
+        tag: known.length ? bold(`${sg(sum2)}/h`, sum2 < 0 ? TIP_COLORS.red : TIP_COLORS.green) : "",
         bar: bar3,
         chipLines: [chips, [tnt.tooltip.legendTable(["City", icon("gold", "net gold") + "/h", icon("scientist", "scientists cost") + "/h"], lines2)]],
         notes: ["Net gold of each town as its Town Hall view shows it (else the mine screen town income); ? = open that Town Hall once. The bar is the whole player (header numbers), the town nets may not add up to it because unit upkeep is not split by town. Unit assumed per hour."],

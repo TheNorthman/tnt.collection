@@ -305,3 +305,6 @@ The merchant ship and freighter columns of the Resources table are also the last
 
 ## Transport column in the Army and Navy tables (dev.48, 2026-12-25)
 Last column of the Army table: soldiers on their way to each town; of the Navy table: war ships on their way. Count plus time to the next arrival, the Transport frame as tooltip. Sources: Trade Fleet troop transports and the General's Troop movements (own, not hostile). Shown only while something is coming (setting cityTransportOnlyWhenComing); own tick box in Options > City > Army and Navy tables (cityShowTransportMilitary). No progress strips (journey time unknown). Unverified in the game.
+
+## Army and Navy tables follow arriving troops (dev.51, 2026-12-25)
+Own troop moves from the General's list are booked when they arrive: target town +units, origin town -units (src/shared/troopLedger.js). A newer read of a town's troops view wins. Unverified in the game.

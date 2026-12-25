@@ -52,3 +52,12 @@ export function troopsTo(store, cityId, now = Date.now()) {
         .map(e => ({ eventId: e.id, troops: true, returning: e.returning, arriveAt: e.arriveAt, soldiers: e.soldiers, warShips: e.warShips, units: { count: e.soldiers + e.warShips }, unitList: e.units.concat(e.ships.filter(x => !TRANSPORT_SHIPS.test(x.css))), to: e.to, other: e.from, mission: e.mission, fromMoves: true }))
         .sort((a, b) => a.arriveAt - b.arriveAt);
 }
+
+// Game class name of a unit or ship in the General's list -> TNT unit code ("s303", "s210"); null when unknown (e.g. Spartan, transports).
+export function unitCodeOf(css) {
+    const c = String(css || '').toLowerCase();
+    if (!c || TRANSPORT_SHIPS.test(c)) return null;
+    const list = c.startsWith('ship_') ? TNT_FLEET_UNITS : TNT_ARMY_UNITS;
+    const u = list.find(x => x.icon && (x.icon.toLowerCase().includes(`_${c}_faceright`) || x.icon.toLowerCase().includes(`/${c}_faceright`))) || list.find(x => String(x.key).toLowerCase() === c);
+    return u?.code || null;
+}

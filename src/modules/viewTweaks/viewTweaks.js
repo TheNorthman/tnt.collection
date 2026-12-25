@@ -12,6 +12,7 @@ import { parseShrine } from '../../shared/shrine.js';
 import { parseBuildingText, parseOffers } from '../../shared/buildingFacts.js';
 import { toMovements, incomingTo, learnRoutes, MOVEMENTS_VERSION } from '../../shared/incoming.js';
 import { parseResearchFlags } from '../../shared/unitAvailability.js';
+import { settleArrivals } from '../../shared/troopLedger.js';
 import { tnt } from '../../core/tnt.js';
 import { watchDonations } from './donationBars.js';
 
@@ -271,9 +272,24 @@ export const viewTweaksModule = {
         // General's Troop movements: own soldiers and war ships on their way (deployments, defend orders, coming home)
         ctx.bus.on('ikariam:troops.seen', (e) => guard('troops', () => {
             const now = Date.now();
-            tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map(ev => ({ ...ev, arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1000 : null })) };
+            settleTroops();   // book what arrived before the list is replaced
+            const old = new Map((tnt.data.storage.troopMoves?.events || []).map(ev => [ev.id, ev]));
+            tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map(ev => ({ ...ev, arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1000 : null, firstSeen: old.get(ev.id)?.firstSeen || now })) };
             tnt.core.storage.save();
         }));
+        // Own troops that arrived change the Army and Navy tables (the counts only change when a town's troops view is read otherwise)
+        const settleTroops = () => {
+            const st = tnt.data?.storage;
+            if (!st?.troopMoves) return;
+            const ledger = (st.troopLedger ||= { done: {}, entries: [] });
+            if (settleArrivals(st.troopMoves, ledger, st.city || {})) {
+                tnt.core.storage.save();
+                try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ }
+                tnt.debug?.report?.('troops: arrivals booked', { at: new Date().toTimeString().slice(0, 8), entries: ledger.entries.slice(-6) });
+            }
+        };
+        const settleTimer = setInterval(settleTroops, 10000);
+        settleTimer?.unref?.();   // (Node tests: do not keep the process alive)
         tnt.debug?.probe?.('wine: header vs tavern', () => Object.fromEntries(Object.entries(tnt.data.storage.city || {}).map(([id, c]) => [c.name || id, { wineSpending: c.wineSpending, headerAtTavern: c.wineHeaderAtTavern, tavernWine: c.tavern?.wine }])));
         tnt.debug?.probe?.('building queue: stored per city', () => Object.entries(tnt.data.storage.city || {}).map(([id, c]) => ({ id, name: c.name, seenMin: c.buildQueue ? Math.round((Date.now() - c.buildQueue.seenAt) / 60000) : null, queue: c.buildQueue ? c.buildQueue.items : null, count: c.buildQueue ? c.buildQueue.count : null, levels: c.buildQueue ? c.buildQueue.items.map(q => { const b = Object.values(c.buildings || {}).flat().find(x => x && String(x.position) === String(q.position)); return b ? `${b.name || ''} pos ${q.position} now ${b.level} -> ${q.level}` : `pos ${q.position} ?`; }) : null })));
         tnt.debug?.probe?.('building queue: sidebar box', () => { const q = readQueueFromPage(); return q ? { parsed: q.parsed, html: q.html.replace(/\s+/g, ' ').slice(0, 3000) } : 'the Building Construction List box is not open (premium accounts only)'; });

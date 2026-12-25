@@ -3,6 +3,7 @@ import { tnt } from '../../core/tnt.js';
 import { withMoods } from '../../shared/mood.js';
 import { pruneCosts } from '../../shared/buildingCosts.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
+import { reapply } from '../../shared/troopLedger.js';
 // dataCollector = Collects and stores resource data
 tnt.dataCollector = {
     // Island mine levels, stored once per island under its coordinates "x:y" and shared by all cities there. The island
@@ -90,11 +91,14 @@ tnt.dataCollector = {
         // Units and ships come from the "Troops in the town" reply (open the military advisor's troops tab per city).
         // Until a city's troops were seen, the stored value stays (null = unknown, never 0).
         const garrison = tnt.ikariam.get.military.city(currentCityId);
-        const militaryUnits = garrison?.units ?? null;
-        const navy = garrison?.ships ?? null;
+        const adj0 = garrison?.army ? reapply(garrison, currentCityId, garrison.observedAt, tnt.data.storage.troopLedger) : null;
+        const militaryUnits = adj0 ? adj0.units : (garrison?.units ?? null);
+        const navy = adj0 ? adj0.ships : (garrison?.ships ?? null);
         // Per unit type counts ({ s303: 4, ... }, from the same reply); an older stored record or an unseen city stays as it was.
-        const army = garrison?.army ?? null;
-        const fleet = garrison?.fleet ?? null;
+        // moves booked after that read (arrived troops) are added again, the read predates them
+        const adj = garrison?.army ? reapply(garrison, currentCityId, garrison.observedAt, tnt.data.storage.troopLedger) : null;
+        const army = adj ? adj.army : (garrison?.army ?? null);
+        const fleet = adj ? adj.fleet : (garrison?.fleet ?? null);
         const townHall = tnt.ikariam.get.city.townHall(currentCityId);
         const tavern = tnt.ikariam.get.city.tavern?.(currentCityId);
         const academy = tnt.ikariam.get.city.academy?.(currentCityId);
@@ -146,6 +150,7 @@ tnt.dataCollector = {
             productionBonus: prod?.bonus && [prod.bonus.wood?.god, prod.bonus.tradegood?.god].some(Number.isFinite) ? { ...prod.bonus, seenAt: Date.now() } : (prev.productionBonus ?? undefined),
             resourceProduction: pick(prod?.wood, () => tnt.get.city.production.resource()),
             tradegoodProduction: pick(prod?.tradegood, () => tnt.get.city.production.tradegood()),
+            militaryAt: garrison?.army ? (garrison.observedAt ?? Date.now()) : (prev.militaryAt ?? 0),
             militaryUnits: militaryUnits !== null ? militaryUnits : (prev.militaryUnits ?? null),
             navy: navy !== null ? navy : (prev.navy ?? null),
             army: army !== null ? army : (prev.army ?? null),
