@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: failed highscore players wait 10 minutes, not an hour (3.5.0-dev.25)
+- A player whose lists fail twice in a row is tried again after 10 minutes (was 1 hour). The Status box shows the remaining time.
+
 ### Fixed: Highscore reader stuck at N-1 / N (3.5.0-dev.24)
 - Cause (proven in the dev.23 reports from three accounts): a player with no points in several categories in a row (for example no army, trade or research score) got an answer from the game with the list page but no row for him. The reader counted that as a failed list, and after 3 in a row it gave the player up and skipped him for an hour, forever. Now an answered list without the player counts as "not on this list" and the scan goes on.
 

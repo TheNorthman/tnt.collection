@@ -739,6 +739,7 @@ const HS_TYPES = ['score', 'building_score_main', 'building_score_secondary', 'r
 let hsAutoBusy = false, hsAutoTimer = null;
 // one player (13 searches, 3 s apart) every N minutes (default 3); a player is read again after N hours (default 6): a graph line needs several readings
 const hsGap = () => Math.max(1, Number(opt('icHsGapMin', 3)) || 3) * 60 * 1000;      // Options > Intelligence Center
+const HS_SKIP = 10 * 60 * 1000;   // a player whose lists failed twice waits this long before the next try
 const hsReread = () => Math.max(1, Number(opt('icHsRereadH', 6)) || 6) * 3600 * 1000;   // one player (13 searches, 3 s apart) every 3 minutes
 const hsLog = (pt, text) => { (pt.hsAutoLog ||= []).push(`${new Date().toTimeString().slice(0, 8)} ${text}`); if (pt.hsAutoLog.length > 30) pt.hsAutoLog.splice(0, pt.hsAutoLog.length - 30); };
 // The scan is resumable: every category read is stamped on the player (hsCat), so a page reload in the middle (the game reloads the whole page on
@@ -752,7 +753,7 @@ async function hsAuto() {
     const dueOf = (r) => HS_TYPES.filter(t => now - ((r.hsCat || {})[t] ?? r.hsScanAt ?? 0) >= hsReread());
     let rec = stale ? (db()[pt.hsRun.pk] || find(pt.hsRun.name)) : null;
     if (rec && !dueOf(rec).length) rec = null;
-    if (!rec) rec = Object.values(db()).find(r => dueOf(r).length && (!r.hsTryAt || now - r.hsTryAt >= 3600 * 1000));
+    if (!rec) rec = Object.values(db()).find(r => dueOf(r).length && (!r.hsTryAt || now - r.hsTryAt >= HS_SKIP));
     if (!rec || (!stale && now - (pt.hsAutoTry || 0) < hsGap() - 5000)) return;
     hsAutoBusy = true; pt.hsAutoTry = now; pt.hsAutoErr = null; pt.hsRun = { name: rec.name, pk: rk(rec), at: now };
     let ok = 0, bad = 0, retryNow = false;
@@ -768,7 +769,7 @@ async function hsAuto() {
         }
         rec.hsScanAt = Date.now(); rec.hsRetried = false; hsLog(pt, `${rec.name}: ${ok} lists`);
     } catch (e) {
-        // a failed player gets one more try a minute later; if that fails too he waits an hour and the next player goes first
+        // a failed player gets one more try a minute later; if that fails too he waits 10 minutes and the next player goes first
         pt.hsAutoErr = e && e.message; retryNow = !rec.hsRetried; if (retryNow) rec.hsRetried = true; else { rec.hsRetried = false; rec.hsTryAt = Date.now(); }
         hsLog(pt, `${rec.name}: stopped, ${pt.hsAutoErr}${retryNow ? ' (trying again in a minute)' : ''}`);
     }
@@ -1157,7 +1158,7 @@ function autoStatus() {
     const bs = bstore();
     const upToDate = done.length >= recs.length;
     // who is still waiting and why: a player whose lists failed twice is skipped for an hour (hsTryAt), which looked like "nothing happens"
-    const waiting = recs.filter(r => !done.includes(r)).map(r => { const left = r.hsTryAt ? Math.ceil((r.hsTryAt + 3600 * 1000 - now) / 60000) : 0; return `${esc(r.name)} (${left > 0 ? `lists failed, tries again in ${left} min` : r.hsScanAt ? `last read ${ago(r.hsScanAt)} ago, due` : 'not read yet'})`; });
+    const waiting = recs.filter(r => !done.includes(r)).map(r => { const left = r.hsTryAt ? Math.ceil((r.hsTryAt + HS_SKIP - now) / 60000) : 0; return `${esc(r.name)} (${left > 0 ? `lists failed, tries again in ${left} min` : r.hsScanAt ? `last read ${ago(r.hsScanAt)} ago, due` : 'not read yet'})`; });
     const row = (label, big, dot, sub) => `<div style="display:flex;align-items:center;gap:6px;padding:3px 4px;border-bottom:1px solid #e2d6a8"><span style="width:8px;height:8px;border-radius:50%;background:${dot};flex:none"></span><div style="min-width:0;flex:1"><div style="display:flex;justify-content:space-between;gap:6px"><b>${label}</b><span>${big}</span></div><div style="font-size:10px;color:${COLOR.dim};line-height:12px">${sub}</div></div></div>`;
     return `<div style="margin:2px 0 6px;font-size:11px;color:#542C0F;background:#fbf4dc;border:1px solid #d9c98f;border-radius:3px">
       ${row('Highscore', `${done.length} / ${recs.length}`, upToDate ? '#4aa84a' : '#e0a020', `${last ? `last ${esc(last.name)}, ${ago(last.hsScanAt)} ago` : 'nothing read yet'}<br>${upToDate ? 'all up to date' : `${waiting.length ? `waiting: ${waiting.slice(0, 3).join(', ')}${waiting.length > 3 ? ' ...' : ''}<br>` : ''}next in about ${next} min`}`)}

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.24
+// @version      3.5.0-dev.25
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7688,6 +7688,7 @@ ${line}
   var hsAutoBusy = false;
   var hsAutoTimer = null;
   var hsGap = () => Math.max(1, Number(opt("icHsGapMin", 3)) || 3) * 60 * 1e3;
+  var HS_SKIP = 10 * 60 * 1e3;
   var hsReread = () => Math.max(1, Number(opt("icHsRereadH", 6)) || 6) * 3600 * 1e3;
   var hsLog = (pt, text2) => {
     (pt.hsAutoLog || (pt.hsAutoLog = [])).push(`${(/* @__PURE__ */ new Date()).toTimeString().slice(0, 8)} ${text2}`);
@@ -7709,7 +7710,7 @@ ${line}
     const dueOf = (r) => HS_TYPES.filter((t) => now - ((r.hsCat || {})[t] ?? r.hsScanAt ?? 0) >= hsReread());
     let rec = stale ? db()[pt.hsRun.pk] || find(pt.hsRun.name) : null;
     if (rec && !dueOf(rec).length) rec = null;
-    if (!rec) rec = Object.values(db()).find((r) => dueOf(r).length && (!r.hsTryAt || now - r.hsTryAt >= 3600 * 1e3));
+    if (!rec) rec = Object.values(db()).find((r) => dueOf(r).length && (!r.hsTryAt || now - r.hsTryAt >= HS_SKIP));
     if (!rec || !stale && now - (pt.hsAutoTry || 0) < hsGap() - 5e3) return;
     hsAutoBusy = true;
     pt.hsAutoTry = now;
@@ -8295,7 +8296,7 @@ ${line}
     const bs = bstore();
     const upToDate = done.length >= recs.length;
     const waiting = recs.filter((r) => !done.includes(r)).map((r) => {
-      const left = r.hsTryAt ? Math.ceil((r.hsTryAt + 3600 * 1e3 - now) / 6e4) : 0;
+      const left = r.hsTryAt ? Math.ceil((r.hsTryAt + HS_SKIP - now) / 6e4) : 0;
       return `${esc4(r.name)} (${left > 0 ? `lists failed, tries again in ${left} min` : r.hsScanAt ? `last read ${ago(r.hsScanAt)} ago, due` : "not read yet"})`;
     });
     const row = (label, big, dot, sub) => `<div style="display:flex;align-items:center;gap:6px;padding:3px 4px;border-bottom:1px solid #e2d6a8"><span style="width:8px;height:8px;border-radius:50%;background:${dot};flex:none"></span><div style="min-width:0;flex:1"><div style="display:flex;justify-content:space-between;gap:6px"><b>${label}</b><span>${big}</span></div><div style="font-size:10px;color:${COLOR.dim};line-height:12px">${sub}</div></div></div>`;
