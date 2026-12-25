@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.70
+// @version      3.5.0-dev.71
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6441,8 +6441,8 @@ ${line}
     return `<div style="margin:5px 0 4px;padding:2px 6px 2px;border:1px solid ${C.line};border-radius:4px;background:rgba(255,255,255,.18);"><div style="font-size:10px;font-weight:bold;letter-spacing:.5px;text-transform:uppercase;color:${C.mute};">${label}</div>${innerHtml}</div>`;
   }
   function housingBar(used, max, iconHtml) {
-    const hp = Math.min(100, Math.round(used / max * 100)), hue = Math.max(0, Math.min(120, Math.round((hp - 80) / 20 * 120)));
-    return iconBar(iconHtml, `<div title="Unused housing space means lost growth and gold"><div style="position:relative;height:17px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;"><span style="position:absolute;left:0;top:0;bottom:0;width:${hp}%;background:hsl(${hue},62%,58%);"></span><span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 6px;font-size:12px;font-weight:bold;line-height:16px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">Housing ${hp}% full</span><span style="float:right;">${Number(used).toLocaleString("en-US")} / ${Number(max).toLocaleString("en-US")}</span></span></div></div>`);
+    const raw2 = used / max * 100, hp = Math.min(100, Math.round(raw2)), label = raw2 >= 100 ? "100" : raw2 > 99 ? Math.min(99.9, Math.floor(raw2 * 10) / 10).toFixed(1) : String(hp), hue = Math.max(0, Math.min(120, Math.round((hp - 80) / 20 * 120)));
+    return iconBar(iconHtml, `<div title="Unused housing space means lost growth and gold"><div style="position:relative;height:17px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;"><span style="position:absolute;left:0;top:0;bottom:0;width:${hp}%;background:hsl(${hue},62%,58%);"></span><span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 6px;font-size:12px;font-weight:bold;line-height:16px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">Housing ${label}% full</span><span style="float:right;">${Number(used).toLocaleString("en-US")} / ${Number(max).toLocaleString("en-US")}</span></span></div></div>`);
   }
 
   // src/shared/intel.js

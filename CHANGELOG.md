@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Housing bar no longer says 100% when not full (3.5.0-dev.71)
+- Ronny: "Housing 100% full" with 4,778 / 4,800. Above 99% the bar now shows one decimal (99.5%) and says 100% only when the town is really full.
+
 ### Troop movements tooltip: soldiers and ships separated (3.5.0-dev.69, rows regrouped in dev.70)
 - dev.70: Ronny's screenshot showed soldiers and ships are separate moves (separate rows), so the rows are now grouped: moves of the other kind first, a line, then the moves of the hovered table (Army or Navy) at the bottom.
 - Ronny: when one move carries both soldiers and war ships, they are now on two lines with a line between. The kind of the table you hover (Army or Navy) is on the bottom line. Not seen in the game yet.
