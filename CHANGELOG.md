@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: big minus happiness after clicking through the Tavern of many towns (3.5.0-dev.32)
+- Ronny updated every Tavern in a row and some towns (København on s62, Chonburi, Laem Chabang and Pak Chong on s63) ended with "wine served 0" stored while the game's header said 236 or 254, so the Happiness column showed about -2,259 until the next read. The Tavern window is read 1.2 s and 3.5 s after the view arrives; when the next town had already been opened the window was another town's or half drawn. The read now only counts for the town it was planned for, and a 0 while the header still shows wine in use is ignored (except right after Cheers!). Cause is from the report probe "wine: header vs tavern"; the fix is unverified in the game.
+
 ### Fixed: build queue arrow on buildings that are not waiting (3.5.0-dev.31)
 - Ronny saw the queue arrow in Rayong where nothing was queued. The stored queue of a town is only refreshed while its Construction List box is on screen, so an old entry stayed. An entry now only counts while its level is above the building's current level. New dev report probe "building queue: stored per city" (entries, age, level now vs queued) to find the real cause if it still shows.
 

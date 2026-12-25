@@ -330,9 +330,13 @@ export const viewTweaksModule = {
         }));
         // the Tavern was read (view reply, or the window after Cheers!): happiness and growth are in the stored town, redraw the tables
         // wine served per hour: read from the Tavern window when it opens and after Cheers!, stored as city.wineServed together with the header figure of that moment
-        const readWine = () => guard('tavern wine', () => {
+        // `want` = the town the Tavern belonged to when the read was planned: when the player has moved on (clicking through the towns), the window on screen is another town's or half drawn and must not be stored here.
+        // A 0 while the header still says wine is used is that half drawn window, except right after Cheers! (`afterCheers`), where 0 can be the player's own choice and the header may lag.
+        const readWine = (want, afterCheers) => guard('tavern wine', () => {
             const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(), city = id && tnt.data.storage.city?.[id], w = readServedWine();
             if (!city || w === null) return;
+            if (want && want !== id) return;
+            if (w === 0 && !afterCheers && Number(city.wineHeaderAtTavern) > 0) return;
             let changed = false;
             if (!(city.wineServed === w && city.wineHeaderAtTavern === city.wineSpending)) { city.wineServed = w; city.wineSpending = w; changed = true; }
             // the satisfaction figure moves by the change of the wine bonus: new satisfaction = Town Hall figure + (wine bonus now - wine bonus the Town Hall saw)
@@ -341,8 +345,8 @@ export const viewTweaksModule = {
             if (!changed) return;
             tnt.core.storage.save(); tnt.dataCollector.update(); tnt.dataCollector.show();
         });
-        ctx.bus.on('ikariam:tavern.updated', () => [1200, 3500].forEach(ms => setTimeout(readWine, ms)));
-        if (typeof document !== 'undefined') document.addEventListener('click', (e) => { if (isCheersClick(e.target)) [1500, 4000].forEach(ms => setTimeout(readWine, ms)); }, true);
+        ctx.bus.on('ikariam:tavern.updated', () => { const want = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(); [1200, 3500].forEach(ms => setTimeout(() => readWine(want, false), ms)); });
+        if (typeof document !== 'undefined') document.addEventListener('click', (e) => { if (isCheersClick(e.target)) { const want = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(); [1500, 4000].forEach(ms => setTimeout(() => readWine(want, true), ms)); } }, true);
         ctx.bus.on('ikariam:tavern.updated', () => guard('collect tavern', () => { tnt.dataCollector.update(); tnt.dataCollector.show(); }));
         ctx.bus.on('ikariam:island.refreshed', () => guard('collect island', () => tnt.dataCollector.collectIsland()));
         // Data was refreshed (the old updateGlobalData / updateBackgroundData overrides)

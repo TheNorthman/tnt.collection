@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.31
+// @version      3.5.0-dev.32
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5378,9 +5378,11 @@
         tnt.core.storage.save();
         tnt.dataCollector.show();
       }));
-      const readWine = () => guard("tavern wine", () => {
+      const readWine = (want, afterCheers) => guard("tavern wine", () => {
         const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(), city = id && tnt.data.storage.city?.[id], w = readServedWine();
         if (!city || w === null) return;
+        if (want && want !== id) return;
+        if (w === 0 && !afterCheers && Number(city.wineHeaderAtTavern) > 0) return;
         let changed = false;
         if (!(city.wineServed === w && city.wineHeaderAtTavern === city.wineSpending)) {
           city.wineServed = w;
@@ -5398,9 +5400,15 @@
         tnt.dataCollector.update();
         tnt.dataCollector.show();
       });
-      ctx.bus.on("ikariam:tavern.updated", () => [1200, 3500].forEach((ms) => setTimeout(readWine, ms)));
+      ctx.bus.on("ikariam:tavern.updated", () => {
+        const want = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+        [1200, 3500].forEach((ms) => setTimeout(() => readWine(want, false), ms));
+      });
       if (typeof document !== "undefined") document.addEventListener("click", (e) => {
-        if (isCheersClick(e.target)) [1500, 4e3].forEach((ms) => setTimeout(readWine, ms));
+        if (isCheersClick(e.target)) {
+          const want = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+          [1500, 4e3].forEach((ms) => setTimeout(() => readWine(want, true), ms));
+        }
       }, true);
       ctx.bus.on("ikariam:tavern.updated", () => guard("collect tavern", () => {
         tnt.dataCollector.update();
