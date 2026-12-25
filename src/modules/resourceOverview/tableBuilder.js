@@ -7,7 +7,7 @@ import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { RESOURCES, reducerLevels, nextLevel, learnWorldDiscount, costFor } from '../../shared/buildingCosts.js';
 import { icon } from '../../shared/icons.js';
 import { formatDuration } from '../../shared/resourceInfo.js';
-import { incomingTo, shipsTotals, transportProgress, routeKey } from '../../shared/incoming.js';
+import { incomingTo, shipsTotals, transportPlan, routeKey } from '../../shared/incoming.js';
 // the capital (one per empire) carries the game's Capital icon, floated to the right of the City cell
 const capitalMark = (city) => (city && city.isCapital ? '<img class="tnt_capital" src="//gf1.geo.gfsrv.net/cdn6c/25dc11c13d58746265b98c96fed611.png" alt="Capital" title="Capital" style="float:right;height:16px;width:auto;margin-left:4px">' : '');
 import { applyGroupOrder, moveGroup, sortColumnsByGroup } from './groupOrder.js';
@@ -113,7 +113,7 @@ tnt.tableBuilder = {
             const now = Date.now(), fl = incomingTo(tnt.data.storage.movements, id, now, null, c.cityName || c.name || null);
             shipsIn[id] = shipsTotals(fl);
             // the next transport of each kind (fleets come soonest first): how far it has come is the cell's background
-            const prog = (f) => (f ? transportProgress(f, tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.fleetLoad, now) : null);
+            const prog = (f) => (f ? transportPlan(f, tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.fleetLoad, now) : null);
             // up to 5 transports of each kind (soonest first), each one a black line in the bar
             // colour = the goods the fleet carries most of
             const main = (f) => Object.entries(f.cargo || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
@@ -450,19 +450,28 @@ tnt.tableBuilder = {
                 tKinds.forEach(k => {
                     const n = s[k], pct = s[k === 'transporter' ? 'pctTransporter' : 'pctFreighter'];
                     // background = progress bar of the next transport of this kind (green up to the way done), nothing when the route time is not known yet
-                    let bg = 'background-color:#fdf7dd;';
+                    const bg = 'background-color:#fdf7dd;';
+                    let strips = '';
                     if (pct && pct.length) {
-                        // one strip per transport (soonest on top, up to 5), stacked edge to edge with no margin or padding, each exactly 1/5 of the cell height (a cell with fewer than 5 transports leaves the rest empty); green up to the way done, the number sits on top
-                        const strips = pct.map(({ v, key }, i) => { if (v === null) return `repeating-linear-gradient(135deg,${GOODS_COLOR[key] || '#7cc47c'} 0 3px,#e6dcb4 3px 6px) 0 ${i * 25}% / 100% 20% no-repeat`; const x = Math.round(Math.max(0, Math.min(1, v)) * 100); return `linear-gradient(90deg,${GOODS_COLOR[key] || '#7cc47c'} ${x}%,#cdbf94 ${x}%) 0 ${i * 25}% / 100% 20% no-repeat`; });
-                        bg = `background:${strips.join(',')},#fdf7dd;`;
+                        // One strip per transport (soonest on top, up to 5), each exactly 1/5 of the cell height, as one bar for the whole way:
+                        // loading (red, like the race track in the Transport frame) + journey (the colour of the goods); the part done is solid,
+                        // the rest paler. A route whose journey time is not learned yet is hatched in the goods colour.
+                        const seg = (l, w, bgc, i) => (w > 0.0001 ? `<span style="position:absolute;left:${(l * 100).toFixed(2)}%;width:${(w * 100).toFixed(2)}%;top:${i * 20}%;height:20%;background:${bgc};"></span>` : '');
+                        strips = pct.map(({ v, key }, i) => {
+                            const c = GOODS_COLOR[key] || '#7cc47c';
+                            if (v === null) return seg(0, 1, `repeating-linear-gradient(135deg,${c} 0 3px,#e6dcb4 3px 6px)`, i);
+                            const { L, P } = v, dn = Math.min(P, L), jd = Math.max(P, L);
+                            return seg(0, dn, '#ea6b62', i) + seg(dn, L - dn, '#f1c9c4', i) + seg(L, jd - L, c, i) + seg(jd, 1 - jd, '#cdbf94', i);
+                        }).join('');
+                        strips = `<span style="position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;">${strips}</span>`;
                     }
                     const w = 'width:70px;min-width:70px;';
                     // plain black number and time (Ronny, dev.8); the next arrival (soonest of this kind) at the right
                     const txt = 'color:#000;';
                     const eta = s[k === 'transporter' ? 'etaTransporter' : 'etaFreighter'];
-                    const etaHtml = eta !== null && eta !== undefined ? `<span title="next arrival" style="float:left;font-size:10px;font-weight:bold;margin-top:2px;color:#000;">${formatDuration(eta)}</span>` : '';
+                    const etaHtml = eta !== null && eta !== undefined ? `<span title="next arrival" style="position:relative;float:left;font-size:10px;font-weight:bold;margin-top:2px;color:#000;">${formatDuration(eta)}</span>` : '';
                     html += n > 0
-                        ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;${bg}${w}font-weight:bold;${txt}">${etaHtml}${n.toLocaleString()}</td>`
+                        ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;position:relative;${bg}${w}font-weight:bold;${txt}">${strips}${etaHtml}<span style="position:relative;">${n.toLocaleString()}</span></td>`
                         : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${w}"></td>`;
                 });
             }

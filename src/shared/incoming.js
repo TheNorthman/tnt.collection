@@ -25,6 +25,10 @@ export function shipsTotals(fleets) {
 // How far a transport is on its whole way (loading + journey), 0..1, or null when not known. loadSeen = { eventId: loading seconds seen }.
 // Same arithmetic as the race track in the Transport frame (cellTips.js).
 export function transportProgress(f, routes, loadSeen, now = Date.now()) {
+    return transportPlan(f, routes, loadSeen, now)?.P ?? null;
+}
+// The whole way as one bar: { L: share that is loading (0..1), P: how far the transport has come (0..1) }, or null when not known.
+export function transportPlan(f, routes, loadSeen, now = Date.now()) {
     if (!Number.isFinite(f.arriveAt)) return null;
     const jr = routes && routes[routeKey(f)];
     const lt = (f.eventId && loadSeen && loadSeen[f.eventId]) || 0;
@@ -32,7 +36,7 @@ export function transportProgress(f, routes, loadSeen, now = Date.now()) {
     const total = lt + jr;
     const left = Math.max(0, (f.arriveAt - now) / 1000);
     const here = f.loading ? lt - left : lt + (journeyProgress(f, routes, now) ?? 0) * jr;
-    return Math.max(0, Math.min(1, here / total));
+    return { L: Math.max(0, Math.min(1, lt / total)), P: Math.max(0, Math.min(1, here / total)) };
 }
 
 // Total per resource of a list of fleets

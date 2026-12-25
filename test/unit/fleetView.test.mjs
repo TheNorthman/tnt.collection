@@ -86,3 +86,13 @@ test('transportProgress: unknown route gives null, travelling gives the way done
   const l = { ...f, loading: true, arriveAt: now + 10000 };
   assert.equal(transportProgress(l, { '1-2': 100 }, { e: 20 }, now), 10 / 120);
 });
+
+import { transportPlan } from '../../src/shared/incoming.js';
+test('transportPlan splits the whole way into loading and journey', () => {
+  const now = 1_000_000;
+  const l = { eventId: 'e', from: { id: 1 }, to: { id: 2 }, arriveAt: now + 10000, loading: true };
+  assert.equal(transportPlan(l, {}, { e: 20 }, now), null);
+  const p = transportPlan(l, { '1-2': 100 }, { e: 20 }, now);
+  assert.equal(p.L, 20 / 120);
+  assert.equal(p.P, 10 / 120);
+});

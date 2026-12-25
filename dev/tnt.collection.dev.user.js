@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.17
+// @version      3.5.0-dev.18
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4799,7 +4799,7 @@
     });
     return t;
   }
-  function transportProgress(f, routes, loadSeen, now = Date.now()) {
+  function transportPlan(f, routes, loadSeen, now = Date.now()) {
     if (!Number.isFinite(f.arriveAt)) return null;
     const jr = routes && routes[routeKey(f)];
     const lt = f.eventId && loadSeen && loadSeen[f.eventId] || 0;
@@ -4807,7 +4807,7 @@
     const total = lt + jr;
     const left = Math.max(0, (f.arriveAt - now) / 1e3);
     const here = f.loading ? lt - left : lt + (journeyProgress(f, routes, now) ?? 0) * jr;
-    return Math.max(0, Math.min(1, here / total));
+    return { L: Math.max(0, Math.min(1, lt / total)), P: Math.max(0, Math.min(1, here / total)) };
   }
   function cargoTotals(fleets) {
     const t = {};
@@ -10525,7 +10525,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const c = cities[id] || {};
         const now = Date.now(), fl = incomingTo(tnt.data.storage.movements, id, now, null, c.cityName || c.name || null);
         shipsIn[id] = shipsTotals(fl);
-        const prog = (f) => f ? transportProgress(f, tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.fleetLoad, now) : null;
+        const prog = (f) => f ? transportPlan(f, tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.fleetLoad, now) : null;
         const main = (f) => Object.entries(f.cargo || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
         const progs = (test) => fl.filter((f) => !f.troops && test(f)).slice(0, 5).map((f) => ({ v: prog(f), key: main(f) }));
         shipsIn[id].pctTransporter = progs((f) => f.ships?.transport || f.ships?.premium);
@@ -10828,20 +10828,23 @@ ${root ? domText(root) : "(nothing on screen)"}`;
             const s = shipsIn[cityId];
             tKinds.forEach((k) => {
               const n2 = s[k], pct3 = s[k === "transporter" ? "pctTransporter" : "pctFreighter"];
-              let bg = "background-color:#fdf7dd;";
+              const bg = "background-color:#fdf7dd;";
+              let strips = "";
               if (pct3 && pct3.length) {
-                const strips = pct3.map(({ v, key: key2 }, i) => {
-                  if (v === null) return `repeating-linear-gradient(135deg,${GOODS_COLOR[key2] || "#7cc47c"} 0 3px,#e6dcb4 3px 6px) 0 ${i * 25}% / 100% 20% no-repeat`;
-                  const x = Math.round(Math.max(0, Math.min(1, v)) * 100);
-                  return `linear-gradient(90deg,${GOODS_COLOR[key2] || "#7cc47c"} ${x}%,#cdbf94 ${x}%) 0 ${i * 25}% / 100% 20% no-repeat`;
-                });
-                bg = `background:${strips.join(",")},#fdf7dd;`;
+                const seg2 = (l, w2, bgc, i) => w2 > 1e-4 ? `<span style="position:absolute;left:${(l * 100).toFixed(2)}%;width:${(w2 * 100).toFixed(2)}%;top:${i * 20}%;height:20%;background:${bgc};"></span>` : "";
+                strips = pct3.map(({ v, key: key2 }, i) => {
+                  const c = GOODS_COLOR[key2] || "#7cc47c";
+                  if (v === null) return seg2(0, 1, `repeating-linear-gradient(135deg,${c} 0 3px,#e6dcb4 3px 6px)`, i);
+                  const { L, P } = v, dn = Math.min(P, L), jd = Math.max(P, L);
+                  return seg2(0, dn, "#ea6b62", i) + seg2(dn, L - dn, "#f1c9c4", i) + seg2(L, jd - L, c, i) + seg2(jd, 1 - jd, "#cdbf94", i);
+                }).join("");
+                strips = `<span style="position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;">${strips}</span>`;
               }
               const w = "width:70px;min-width:70px;";
               const txt3 = "color:#000;";
               const eta = s[k === "transporter" ? "etaTransporter" : "etaFreighter"];
-              const etaHtml = eta !== null && eta !== void 0 ? `<span title="next arrival" style="float:left;font-size:10px;font-weight:bold;margin-top:2px;color:#000;">${formatDuration(eta)}</span>` : "";
-              html += n2 > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;${bg}${w}font-weight:bold;${txt3}">${etaHtml}${n2.toLocaleString()}</td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${w}"></td>`;
+              const etaHtml = eta !== null && eta !== void 0 ? `<span title="next arrival" style="position:relative;float:left;font-size:10px;font-weight:bold;margin-top:2px;color:#000;">${formatDuration(eta)}</span>` : "";
+              html += n2 > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;position:relative;${bg}${w}font-weight:bold;${txt3}">${strips}${etaHtml}<span style="position:relative;">${n2.toLocaleString()}</span></td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${w}"></td>`;
             });
           }
         });

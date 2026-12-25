@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Transport strip is one bar for loading + journey (3.5.0-dev.18)
+- Each strip now shows the whole way like the race track in the Transport frame: red part = loading, then the goods colour for the journey. The part done is solid, the rest is paler. A route whose journey time is not learned yet is still hatched in the goods colour (that is "unknown", not "loading").
+
 ### Changed: unknown-progress strips are hatched (3.5.0-dev.16)
 - The strip of a transport whose route time is not learned yet is hatched (diagonal stripes in the goods colour) instead of a solid faded bar, which looked like 100 % done.
 
