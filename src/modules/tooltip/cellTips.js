@@ -12,7 +12,7 @@ import { TNT_UNIT_STATS } from '../../ikariam/static/unitStats.js';
 import { icon, cityLabel } from '../../shared/icons.js';
 import { TNT_BUILDING_INFO } from '../../shared/buildingInfo.js';
 import { moodFace, empireMood, faceImg, MOOD_FACES } from '../../shared/mood.js';
-import { tip, chip, bar, zoneBar, segBar, iconBar, frame, housingBar, fmt, TIP_COLORS } from '../../shared/tipFormat.js';
+import { tip, chip, bar, zoneBar, segBar, iconBar, frame, housingBar, housingPct, fmt, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, productionPerSecond, resourceFacts } from '../../shared/resourceInfo.js';
 import { warehouseSafe, wineOutlook } from '../../shared/cityFacts.js';
 import { incomingTo, cargoTotals, journeyProgress, routeKey, routesWithEstimates } from '../../shared/incoming.js';
@@ -544,7 +544,7 @@ Object.assign(tnt.tooltip, {
         let housingBar = '';
         if (housing) {
             const hp = Math.min(100, Math.round(pop / housing * 100)), hue = Math.max(0, Math.min(120, Math.round((hp - 80) / 20 * 120)));
-            housingBar = `<div title="Unused housing space means lost growth and gold"><div style="position:relative;height:17px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;"><span style="position:absolute;left:0;top:0;bottom:0;width:${hp}%;background:hsl(${hue},62%,58%);"></span><span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 6px;font-size:12px;font-weight:bold;line-height:16px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">Housing ${hp}% full</span><span style="float:right;">${fmt(pop)} / ${fmt(housing)}</span></span></div></div>`;
+            housingBar = `<div title="Unused housing space means lost growth and gold"><div style="position:relative;height:17px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;"><span style="position:absolute;left:0;top:0;bottom:0;width:${hp}%;background:hsl(${hue},62%,58%);"></span><span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 6px;font-size:12px;font-weight:bold;line-height:16px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">Housing ${housingPct(pop, housing)}% full</span><span style="float:right;">${fmt(pop)} / ${fmt(housing)}</span></span></div></div>`;
         }
         // one picture centred on both bars (housing fill and the worker split), they describe the same inhabitants
         bars.push(iconBar(housingBar ? icon('population', 'inhabitants') : '', housingBar + segBar({ segs, label: `${fmt(workers)} workers · ${fmt((job.sci || 0) + (job.pri || 0))} sci/priests · ${fmt(free)} free${unsplit ? ` · ${fmt(unsplit)} ?` : ''}` })));

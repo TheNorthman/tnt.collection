@@ -90,7 +90,12 @@ export function frame(label, innerHtml) {
 }
 
 // Housing bar: how full the housing space is (unused space = lost growth and gold). Colour red (80% or less) to green (100%).
+// Percent text of a housing bar: 100 only when really full, else one decimal above 99 (4,778 of 4,800 is 99.5, not 100)
+export function housingPct(used, max) {
+    const raw = used / max * 100;
+    return raw >= 100 ? '100' : raw > 99 ? Math.min(99.9, Math.floor(raw * 10) / 10).toFixed(1) : String(Math.round(raw));
+}
 export function housingBar(used, max, iconHtml) {
-    const raw = used / max * 100, hp = Math.min(100, Math.round(raw)), label = raw >= 100 ? '100' : raw > 99 ? Math.min(99.9, Math.floor(raw * 10) / 10).toFixed(1) : String(hp), hue = Math.max(0, Math.min(120, Math.round((hp - 80) / 20 * 120)));
+    const raw = used / max * 100, hp = Math.min(100, Math.round(raw)), label = housingPct(used, max), hue = Math.max(0, Math.min(120, Math.round((hp - 80) / 20 * 120)));
     return iconBar(iconHtml, `<div title="Unused housing space means lost growth and gold"><div style="position:relative;height:17px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;"><span style="position:absolute;left:0;top:0;bottom:0;width:${hp}%;background:hsl(${hue},62%,58%);"></span><span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 6px;font-size:12px;font-weight:bold;line-height:16px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">Housing ${label}% full</span><span style="float:right;">${Number(used).toLocaleString('en-US')} / ${Number(max).toLocaleString('en-US')}</span></span></div></div>`);
 }

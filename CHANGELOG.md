@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-### Housing bar no longer says 100% when not full (3.5.0-dev.71)
+### Housing bar no longer says 100% when not full (3.5.0-dev.71, Population tooltip too in dev.72)
 - Ronny: "Housing 100% full" with 4,778 / 4,800. Above 99% the bar now shows one decimal (99.5%) and says 100% only when the town is really full.
 
 ### Troop movements tooltip: soldiers and ships separated (3.5.0-dev.69, rows regrouped in dev.70)
