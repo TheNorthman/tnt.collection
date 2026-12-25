@@ -7,6 +7,7 @@ import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { RESOURCES, reducerLevels, nextLevel, learnWorldDiscount, costFor } from '../../shared/buildingCosts.js';
 import { icon } from '../../shared/icons.js';
 import { formatDuration } from '../../shared/resourceInfo.js';
+import { troopsTo } from '../../ikariam/troopView.js';
 import { incomingTo, shipsTotals, transportPlan, routeKey, routesWithEstimates } from '../../shared/incoming.js';
 // the capital (one per empire) carries the game's Capital icon, floated to the right of the City cell
 const capitalMark = (city) => (city && city.isCapital ? '<img class="tnt_capital" src="//gf1.geo.gfsrv.net/cdn6c/25dc11c13d58746265b98c96fed611.png" alt="Capital" title="Capital" style="float:right;height:16px;width:auto;margin-left:4px">' : '');
@@ -573,6 +574,25 @@ tnt.tableBuilder = {
         return html;
     },
 
+    // Own soldiers (Army table) or war ships (Navy table) on their way to each town: Trade Fleet troop transports plus the General's Troop movements.
+    // Returns { id: { n, eta (seconds to the next arrival or null) } } and whether any town has something coming.
+    militaryEnRoute(sortedCityIds, cities, kind) {
+        const now = Date.now(), out = {};
+        let any = false;
+        sortedCityIds.forEach(id => {
+            const c = cities[id] || {};
+            const own = incomingTo(tnt.data.storage.movements, id, now, null, c.cityName || c.name || null).filter(f => f.troops);
+            const have = new Set(own.map(f => f.eventId).filter(Boolean));
+            const rows = own.concat(troopsTo(tnt.data.storage.troopMoves, id, now).filter(f => !have.has(f.eventId)));
+            const part = (f) => (kind === 'army' ? (f.soldiers ?? f.units?.count ?? 0) : (f.warShips ?? 0));
+            const used = rows.filter(f => part(f) > 0).sort((a, b) => a.arriveAt - b.arriveAt);
+            const n = used.reduce((a, f) => a + part(f), 0);
+            out[id] = { n, eta: used.length ? (used[0].arriveAt - now) / 1000 : null };
+            if (n > 0) any = true;
+        });
+        return { per: out, any };
+    },
+
     // Army / Navy tables: one row per city, one column per unit or ship type (icon in the header), a Total row.
     // Counts come from the "Troops in the town" reply; "-" means none or not seen yet.
     buildMilitaryTable(type) {
@@ -599,9 +619,12 @@ tnt.tableBuilder = {
             return towns.length && !towns.some(c => unitStatus(req, c, research, true).ok !== false) ? 'opacity:.35;' : '';
         };
         const DIM_BG = 'background-color:#e6dcc0;color:#9a9078;';
+        // Transport column: soldiers / war ships on their way to each town (own option; only while something is coming unless that is switched off)
+        const enRoute = this.militaryEnRoute(sortedCityIds, cities, kind);
+        const showMove = settings.showTransportMilitary !== false && (enRoute.any || tnt.settings.get('cityTransportOnlyWhenComing', true) === false) && !this.configMode[type];
         let html = `<table id="tnt_${type}_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>`;
         html += '<tr class="tnt_category_header"><th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th>';
-        html += `<th colspan="${defs.length + 2}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th></tr>`;
+        html += `<th colspan="${defs.length + 2}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th>${showMove ? '<th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">Transport</th>' : ''}</tr>`;
         html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">City</div></th>';
         defs.forEach(u => {
             // Game help link (format taken from the Empire Overview script): army ?view=unitdescription&unitId=<id>&helpId=9, ships ?view=unitdescription&shipId=<id>&helpId=10
@@ -610,7 +633,9 @@ tnt.tableBuilder = {
                 + (u.sprite ? `<span class="tnt_unit_sprite" style="display:inline-block;vertical-align:middle;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;${headDim(u)}"></span>` : u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" alt="${u.name}" src="${u.icon}">` : `<span>${u.name.slice(0, 2)}</span>`) + '</a></span></th>';
         });
         html += `<th class="tnt_center" title="All ${label.toLowerCase()} units" style="${th}">&Sigma;</th>`;
-        html += `<th class="tnt_center" title="Max damage: count x the strongest weapon of each unit type (base values, see tooltip)" style="${th}">Dmg</th></tr>`;
+        html += `<th class="tnt_center" title="Max damage: count x the strongest weapon of each unit type (base values, see tooltip)" style="${th}">Dmg</th>`;
+        if (showMove) html += `<th class="tnt_center" title="${kind === 'army' ? 'Soldiers on their way to each town' : 'War ships on their way to each town'}" style="${th}width:70px;min-width:70px;"><span style="display:inline-block;">${kind === 'army' ? '<span style="display:inline-block;width:12px;height:22px;vertical-align:middle;background:url(/cdn/all/both/ikipedia/helm.png) no-repeat left top;background-size:contain;mix-blend-mode:multiply;"></span>' : icon('ship', 'war ships')}</span></th>`;
+        html += '</tr>';
         const num = (n) => (n ? n.toLocaleString() : '');   // zero = empty cell, '?' = not seen yet
         const tipCell = (info, cid) => ` tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="${info}" data-city-id="${cid}`;
         sortedCityIds.forEach(cityId => {
@@ -630,7 +655,15 @@ tnt.tableBuilder = {
             });
             html += `<td class="tnt_unit tnt_${kind}_sum${known && sum ? tipCell(kind === 'army' ? 'army' : 'navy', cityId) : ''}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num(sum) : '?'}</td>`;
             const dmg = known ? groupMaxDamage(city[kind]).total : 0;
-            html += `<td class="tnt_unit tnt_${kind}_damage${known && dmg ? tipCell('damage-' + kind, cityId) : ''}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num(dmg) : '?'}</td></tr>`;
+            html += `<td class="tnt_unit tnt_${kind}_damage${known && dmg ? tipCell('damage-' + kind, cityId) : ''}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num(dmg) : '?'}</td>`;
+            if (showMove) {
+                const m = enRoute.per[cityId] || { n: 0, eta: null };
+                const etaHtml = m.eta !== null ? `<span title="next arrival" style="float:left;font-size:10px;font-weight:bold;margin-top:2px;">${formatDuration(m.eta)}</span>` : '';
+                html += m.n > 0
+                    ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;font-weight:bold;color:#000;">${etaHtml}${m.n.toLocaleString()}</td>`
+                    : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;"></td>`;
+            }
+            html += '</tr>';
         });
         html += '<tr><td class="tnt_total" style="padding:4px;text-align:left;border:1px solid #000;background-color:#faeac6;font-weight:bold;">Total</td>';
         let all = 0;
@@ -640,7 +673,9 @@ tnt.tableBuilder = {
         });
         html += `<td class="tnt_total${all ? ' tnt_tooltip_target' : ''}"${all ? ` data-tooltip-section="resource" data-tooltip-context="header" data-resource="${kind === 'army' ? 'militaryUnits' : 'navy'}"` : ''} style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num(all)}</td>`;
         const allDmg = groupMaxDamage(totals).total;
-        html += `<td class="tnt_total${allDmg ? tipCell('damage-' + kind, 'all') : ''}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num(allDmg)}</td></tr></tbody></table>`;
+        html += `<td class="tnt_total${allDmg ? tipCell('damage-' + kind, 'all') : ''}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num(allDmg)}</td>`;
+        if (showMove) { const tot = sortedCityIds.reduce((a, id) => a + (enRoute.per[id]?.n || 0), 0); html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num(tot)}</td>`; }
+        html += '</tr></tbody></table>';
         return html;
     },
 

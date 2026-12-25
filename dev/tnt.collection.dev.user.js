@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.47
+// @version      3.5.0-dev.48
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -325,7 +325,8 @@
         showFleet: this.get("cityShowFleet", true),
         showMines: this.get("cityShowMines", true),
         showTransport: this.get("cityShowTransport", true),
-        showTransportBuildings: this.get("cityShowTransportBuildings", true)
+        showTransportBuildings: this.get("cityShowTransportBuildings", true),
+        showTransportMilitary: this.get("cityShowTransportMilitary", true)
       };
     },
     // Get all feature settings
@@ -388,6 +389,7 @@
         "cityShowMines": true,
         "cityShowTransport": true,
         "cityShowTransportBuildings": true,
+        "cityShowTransportMilitary": true,
         "notificationAdvisors": true,
         "notificationSound": true,
         "citySwitcherActive": false,
@@ -972,7 +974,7 @@
     const hideRow = (id, key2, name, info) => row(id, tnt.settings.get(key2, true) !== false, name, info).replace("<tr>", '<tr class="tntSubRow">');
     const featureRows = () => row("tntCityAutoHideGreen", tnt.settings.get("cityAutoHideGreen", false) === true, "Hide finished columns", "Leave a column out while every town shows it green. It comes back as soon as one town is not green. Only the ticked columns below are affected; all of them are dimmed while this is off") + hideRow("tntCityHideFinPopulation", "cityHideFinishedPopulation", "Population", "Hidden while every town has full housing") + hideRow("tntCityHideFinCitizens", "cityHideFinishedCitizens", "Citizens", "Hidden while no town has free citizens and open jobs") + hideRow("tntCityHideFinGold", "cityHideFinishedGold", "Gold per hour", "Hidden while every town has a positive income") + hideRow("tntCityHideFinScientists", "cityHideFinishedScientists", "Scientists", "Hidden while every town has a full Academy") + hideRow("tntCityHideFinHappiness", "cityHideFinishedHappiness", "Happiness", "Hidden while every town is above 0 and below 90") + row("tntCityTransportOnlyComing", tnt.settings.get("cityTransportOnlyWhenComing", true) !== false, "Transport only while something is coming", "Show the Transport columns (Resources and Buildings table) only while a town has ships on their way. Off = always shown");
     const tabCity = `<div class="tntPlain"><table class="table01"><tbody>${row("tntCityShowResources", resourceSettings.showResources, "Show TNT overview", "Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it")}</tbody></table></div>` + cols(
-      section("Resource table", overviewRows()) + section("Resource table features", featureRows()) + section("Buildings table", row("tntCityShowTransportBuildings", resourceSettings.showTransportBuildings, "Transport columns", "Merchant ships and freighters on their way, as the last columns of the Buildings table")),
+      section("Resource table", overviewRows()) + section("Resource table features", featureRows()) + section("Buildings table", row("tntCityShowTransportBuildings", resourceSettings.showTransportBuildings, "Transport columns", "Merchant ships and freighters on their way, as the last columns of the Buildings table")) + section("Army and Navy tables", row("tntCityShowTransportMilitary", resourceSettings.showTransportMilitary, "Transport column", 'Soldiers (Army table) and war ships (Navy table) on their way to each town, as the last column. Shown only while something is coming, unless "Transport only while something is coming" is off')),
       section("Tables (all off = a quick list of your towns)", rows2([
         ["tntCityShowResourcesTable", resourceSettings.showResourcesTable, "Resources table", "The resource and city overview"],
         ["tntCityShowBuildingsTable", resourceSettings.showBuildingsTable, "Buildings table", "Building levels per town"],
@@ -1130,6 +1132,7 @@
       "tntCityShowMines": "cityShowMines",
       "tntCityShowTransport": "cityShowTransport",
       "tntCityShowTransportBuildings": "cityShowTransportBuildings",
+      "tntCityShowTransportMilitary": "cityShowTransportMilitary",
       "tntNotificationAdvisors": "notificationAdvisors",
       "tntNotificationSound": "notificationSound",
       "tntMerchantNavyExpandAll": "merchantNavyExpandAll",
@@ -3000,7 +3003,7 @@
   }
   function troopsTo(store2, cityId, now = Date.now()) {
     if (!store2 || !Array.isArray(store2.events)) return [];
-    return store2.events.filter((e) => e.own && !e.hostile && Number(e.to?.id) === Number(cityId) && Number.isFinite(e.arriveAt) && e.arriveAt > now && (e.soldiers > 0 || e.warShips > 0)).map((e) => ({ eventId: e.id, troops: true, returning: e.returning, arriveAt: e.arriveAt, units: { count: e.soldiers + e.warShips }, unitList: e.units.concat(e.ships.filter((x) => !TRANSPORT_SHIPS.test(x.css))), to: e.to, other: e.from, mission: e.mission, fromMoves: true })).sort((a, b) => a.arriveAt - b.arriveAt);
+    return store2.events.filter((e) => e.own && !e.hostile && Number(e.to?.id) === Number(cityId) && Number.isFinite(e.arriveAt) && e.arriveAt > now && (e.soldiers > 0 || e.warShips > 0)).map((e) => ({ eventId: e.id, troops: true, returning: e.returning, arriveAt: e.arriveAt, soldiers: e.soldiers, warShips: e.warShips, units: { count: e.soldiers + e.warShips }, unitList: e.units.concat(e.ships.filter((x) => !TRANSPORT_SHIPS.test(x.css))), to: e.to, other: e.from, mission: e.mission, fromMoves: true })).sort((a, b) => a.arriveAt - b.arriveAt);
   }
 
   // src/ikariam/movementProbe.js
@@ -11093,6 +11096,24 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       html += "</tbody></table>";
       return html;
     },
+    // Own soldiers (Army table) or war ships (Navy table) on their way to each town: Trade Fleet troop transports plus the General's Troop movements.
+    // Returns { id: { n, eta (seconds to the next arrival or null) } } and whether any town has something coming.
+    militaryEnRoute(sortedCityIds, cities, kind) {
+      const now = Date.now(), out = {};
+      let any = false;
+      sortedCityIds.forEach((id) => {
+        const c = cities[id] || {};
+        const own = incomingTo(tnt.data.storage.movements, id, now, null, c.cityName || c.name || null).filter((f) => f.troops);
+        const have = new Set(own.map((f) => f.eventId).filter(Boolean));
+        const rows2 = own.concat(troopsTo(tnt.data.storage.troopMoves, id, now).filter((f) => !have.has(f.eventId)));
+        const part = (f) => kind === "army" ? f.soldiers ?? f.units?.count ?? 0 : f.warShips ?? 0;
+        const used = rows2.filter((f) => part(f) > 0).sort((a, b) => a.arriveAt - b.arriveAt);
+        const n2 = used.reduce((a, f) => a + part(f), 0);
+        out[id] = { n: n2, eta: used.length ? (used[0].arriveAt - now) / 1e3 : null };
+        if (n2 > 0) any = true;
+      });
+      return { per: out, any };
+    },
     // Army / Navy tables: one row per city, one column per unit or ship type (icon in the header), a Total row.
     // Counts come from the "Troops in the town" reply; "-" means none or not seen yet.
     buildMilitaryTable(type) {
@@ -11117,16 +11138,20 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         return towns.length && !towns.some((c) => unitStatus(req, c, research, true).ok !== false) ? "opacity:.35;" : "";
       };
       const DIM_BG = "background-color:#e6dcc0;color:#9a9078;";
+      const enRoute = this.militaryEnRoute(sortedCityIds, cities, kind);
+      const showMove = settings.showTransportMilitary !== false && (enRoute.any || tnt.settings.get("cityTransportOnlyWhenComing", true) === false) && !this.configMode[type];
       let html = `<table id="tnt_${type}_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>`;
       html += '<tr class="tnt_category_header"><th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th>';
-      html += `<th colspan="${defs.length + 2}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th></tr>`;
+      html += `<th colspan="${defs.length + 2}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th>${showMove ? '<th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">Transport</th>' : ""}</tr>`;
       html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">City</div></th>';
       defs.forEach((u) => {
         const helpUrl = `?view=unitdescription&${kind === "army" ? "unitId" : "shipId"}=${u.code.slice(1)}&helpId=${kind === "army" ? 9 : 10}`;
         html += `<th class="tnt_center" style="${th}"><span class="tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="unit:${u.code}" style="display:inline-block;line-height:0;"><a href="#" class="tnt_unit_help" style="display:inline-block;line-height:0;" onclick="ajaxHandlerCall('${helpUrl}');return false;">` + (u.sprite ? `<span class="tnt_unit_sprite" style="display:inline-block;vertical-align:middle;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;${headDim(u)}"></span>` : u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" alt="${u.name}" src="${u.icon}">` : `<span>${u.name.slice(0, 2)}</span>`) + "</a></span></th>";
       });
       html += `<th class="tnt_center" title="All ${label.toLowerCase()} units" style="${th}">&Sigma;</th>`;
-      html += `<th class="tnt_center" title="Max damage: count x the strongest weapon of each unit type (base values, see tooltip)" style="${th}">Dmg</th></tr>`;
+      html += `<th class="tnt_center" title="Max damage: count x the strongest weapon of each unit type (base values, see tooltip)" style="${th}">Dmg</th>`;
+      if (showMove) html += `<th class="tnt_center" title="${kind === "army" ? "Soldiers on their way to each town" : "War ships on their way to each town"}" style="${th}width:70px;min-width:70px;"><span style="display:inline-block;">${kind === "army" ? '<span style="display:inline-block;width:12px;height:22px;vertical-align:middle;background:url(/cdn/all/both/ikipedia/helm.png) no-repeat left top;background-size:contain;mix-blend-mode:multiply;"></span>' : icon("ship", "war ships")}</span></th>`;
+      html += "</tr>";
       const num11 = (n2) => n2 ? n2.toLocaleString() : "";
       const tipCell = (info, cid) => ` tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="${info}" data-city-id="${cid}`;
       sortedCityIds.forEach((cityId) => {
@@ -11146,7 +11171,13 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         });
         html += `<td class="tnt_unit tnt_${kind}_sum${known && sum ? tipCell(kind === "army" ? "army" : "navy", cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num11(sum) : "?"}</td>`;
         const dmg = known ? groupMaxDamage(city[kind]).total : 0;
-        html += `<td class="tnt_unit tnt_${kind}_damage${known && dmg ? tipCell("damage-" + kind, cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num11(dmg) : "?"}</td></tr>`;
+        html += `<td class="tnt_unit tnt_${kind}_damage${known && dmg ? tipCell("damage-" + kind, cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num11(dmg) : "?"}</td>`;
+        if (showMove) {
+          const m = enRoute.per[cityId] || { n: 0, eta: null };
+          const etaHtml = m.eta !== null ? `<span title="next arrival" style="float:left;font-size:10px;font-weight:bold;margin-top:2px;">${formatDuration(m.eta)}</span>` : "";
+          html += m.n > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;font-weight:bold;color:#000;">${etaHtml}${m.n.toLocaleString()}</td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;"></td>`;
+        }
+        html += "</tr>";
       });
       html += '<tr><td class="tnt_total" style="padding:4px;text-align:left;border:1px solid #000;background-color:#faeac6;font-weight:bold;">Total</td>';
       let all = 0;
@@ -11157,7 +11188,12 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       });
       html += `<td class="tnt_total${all ? " tnt_tooltip_target" : ""}"${all ? ` data-tooltip-section="resource" data-tooltip-context="header" data-resource="${kind === "army" ? "militaryUnits" : "navy"}"` : ""} style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num11(all)}</td>`;
       const allDmg = groupMaxDamage(totals).total;
-      html += `<td class="tnt_total${allDmg ? tipCell("damage-" + kind, "all") : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num11(allDmg)}</td></tr></tbody></table>`;
+      html += `<td class="tnt_total${allDmg ? tipCell("damage-" + kind, "all") : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num11(allDmg)}</td>`;
+      if (showMove) {
+        const tot = sortedCityIds.reduce((a, id) => a + (enRoute.per[id]?.n || 0), 0);
+        html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num11(tot)}</td>`;
+      }
+      html += "</tr></tbody></table>";
       return html;
     },
     // Fill the Army and Navy panels next to the resources and buildings tables (an empty string when switched off).

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Transport column in the Army and Navy tables (3.5.0-dev.48)
+- Ronny: the same Transport column as for goods. The Army table shows the soldiers on their way to each town, the Navy table the war ships, with the time to the next arrival and the Transport frame as tooltip. Data: troop transports of the Trade Fleet view plus the General's Troop movements (own, not hostile). Only while something is coming (option \"Transport only while something is coming\"), own tick box in Options > City > Army and Navy tables (cityShowTransportMilitary, default on). No progress strips yet: the journey time of troop moves is not known. Unverified in the game: the troop markup of the Trade Fleet is not recorded, deployments were confirmed in dev.189 only.
+
 ### Intelligence Center: change log lines say what and where (3.5.0-dev.47)
 - Ronny: the Changes list of a player was vague. "+5,118 points" is now "Total score +5,118 (now ...)". Town lines start with "Town <name>" and end with "on <island>" (level, status, plague, lost, new; building changes are named too: "Town X: Warehouse level 34 \u2192 35 on <island>"); older lines take the island from the player's stored town of that id. Alliance lines say "Alliance changed A \u2192 B" or "first seen"; donation lines say "on <island>". Unverified in the game.
 

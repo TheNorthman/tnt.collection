@@ -261,7 +261,8 @@ tnt.settings = {
                 showFleet: this.get("cityShowFleet", true),
                 showMines: this.get("cityShowMines", true),
                 showTransport: this.get("cityShowTransport", true),
-                showTransportBuildings: this.get("cityShowTransportBuildings", true)
+                showTransportBuildings: this.get("cityShowTransportBuildings", true),
+                showTransportMilitary: this.get("cityShowTransportMilitary", true)
             };
         },
 
@@ -328,6 +329,7 @@ tnt.settings = {
                 "cityShowMines": true,
                 "cityShowTransport": true,
                 "cityShowTransportBuildings": true,
+                "cityShowTransportMilitary": true,
                 "notificationAdvisors": true,
                 "notificationSound": true,
                 "citySwitcherActive": false,

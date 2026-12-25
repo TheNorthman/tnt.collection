@@ -302,3 +302,6 @@ Besides Save to TNT (above), the Diplomatic Advisor has an own list of the saved
 
 ## Transport in the Buildings table (dev.41, 2026-12-25)
 The merchant ship and freighter columns of the Resources table are also the last columns of the Buildings table (same strips, arrival time and tooltip). Options > City > Tables: "Transport in the Buildings table" (cityShowTransportBuildings, default on); the Resources table keeps its own tick box (cityShowTransport). Shown only while something is on its way; not drawn in the Buildings table's config mode. Unverified in the game.
+
+## Transport column in the Army and Navy tables (dev.48, 2026-12-25)
+Last column of the Army table: soldiers on their way to each town; of the Navy table: war ships on their way. Count plus time to the next arrival, the Transport frame as tooltip. Sources: Trade Fleet troop transports and the General's Troop movements (own, not hostile). Shown only while something is coming (setting cityTransportOnlyWhenComing); own tick box in Options > City > Army and Navy tables (cityShowTransportMilitary). No progress strips (journey time unknown). Unverified in the game.

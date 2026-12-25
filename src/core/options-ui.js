@@ -208,7 +208,8 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
         const tabCity = `<div class="tntPlain"><table class="table01"><tbody>${row('tntCityShowResources', resourceSettings.showResources, 'Show TNT overview', 'Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it')}</tbody></table></div>` + cols(
             section('Resource table', overviewRows()) +
             section('Resource table features', featureRows()) +
-            section('Buildings table', row('tntCityShowTransportBuildings', resourceSettings.showTransportBuildings, 'Transport columns', 'Merchant ships and freighters on their way, as the last columns of the Buildings table')),
+            section('Buildings table', row('tntCityShowTransportBuildings', resourceSettings.showTransportBuildings, 'Transport columns', 'Merchant ships and freighters on their way, as the last columns of the Buildings table')) +
+            section('Army and Navy tables', row('tntCityShowTransportMilitary', resourceSettings.showTransportMilitary, 'Transport column', 'Soldiers (Army table) and war ships (Navy table) on their way to each town, as the last column. Shown only while something is coming, unless "Transport only while something is coming" is off')),
             section('Tables (all off = a quick list of your towns)', rows([
                 ['tntCityShowResourcesTable', resourceSettings.showResourcesTable, 'Resources table', 'The resource and city overview'],
                 ['tntCityShowBuildingsTable', resourceSettings.showBuildingsTable, 'Buildings table', 'Building levels per town'],
@@ -377,6 +378,7 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntCityShowMines': 'cityShowMines',
             'tntCityShowTransport': 'cityShowTransport',
             'tntCityShowTransportBuildings': 'cityShowTransportBuildings',
+            'tntCityShowTransportMilitary': 'cityShowTransportMilitary',
             'tntNotificationAdvisors': 'notificationAdvisors',
             'tntNotificationSound': 'notificationSound',
             'tntMerchantNavyExpandAll': 'merchantNavyExpandAll',
