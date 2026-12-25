@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Happiness smiley follows the number (3.5.0-dev.79)
+- After the wine is changed in the Tavern TNT moves the satisfaction figure at once but the smiley kept the old word (Ronny's screenshot: 30 and 50 with the euphoric face). The smiley now follows the figure: it takes the word of the town whose game-given figure is nearest (the game's limits are not known to us). The next Town Hall visit gives the exact figure and word again. Not seen in the game yet.
+
 ### Mine tooltip: right total and a fixed bonus list (3.5.0-dev.78)
 - World and Event bonus are a base multiplier the game folds into Basic Production (902 workers x 1.85 = 1,668.7 = the Stonemason's Basic Production; total 1,668.70 x (1 + 10 % + 89 % + 64 %) = 4,388.68 = the real 4,389/h). The tooltip used to add everything ("+248 %"); it now shows "Base x1.85, then added" and +387 % (x4.87). The list always shows every bonus (World, Event, Premium, Cinetheater, Helios Tower, the building, Gods), zeros in grey, so the rows do not jump. What the Event bonus is is not shown by the game (my guess: a server event).
 

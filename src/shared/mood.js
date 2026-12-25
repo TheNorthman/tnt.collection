@@ -10,7 +10,7 @@ export const moodFace = (mood) => {
 // word. The smiley of the Tavern replaces the mood word when it was seen later (or the Town Hall gave none). The Tavern's "Satisfied citizens"
 // is a citizen count (seen 2026-12-24: +2,800 while the Town Hall says 20..38), not the Town Hall's satisfaction, so the figure is never taken from it.
 export function withMoods(townHall, candidates) {
-    let best = townHall && moodFace(townHall.mood) ? { mood: townHall.mood, seenAt: Number.isFinite(townHall.seenAt) ? townHall.seenAt : 0 } : null;
+    let best = townHall && moodFace(townHall.mood) ? { mood: townHall.mood, seenAt: Math.max(Number.isFinite(townHall.seenAt) ? townHall.seenAt : 0, Number.isFinite(townHall.moodAt) ? townHall.moodAt : 0) } : null;
     for (const c of candidates || []) {
         if (!c || !moodFace(c.mood)) continue;
         const at = Number.isFinite(c.seenAt) ? c.seenAt : 0;
@@ -31,4 +31,16 @@ export function empireMood(moods) {
         if (f) { sum += MOOD_FACES.indexOf(f); n++; counts[f] = (counts[f] || 0) + 1; }
     }
     return { face: n ? MOOD_FACES[Math.round(sum / n)] : null, n, counts };
+}
+// The mood word that goes with a satisfaction figure, learnt from the towns whose figure and word were both read from the game (the game's limits are not
+// known to us): the word of the nearest known figure. towns: [{ satisfaction, mood }]. Returns the mood word or null.
+export function moodForSatisfaction(sat, towns) {
+    if (!Number.isFinite(sat)) return null;
+    let best = null;
+    for (const t of towns || []) {
+        if (!t || !Number.isFinite(t.satisfaction) || !moodFace(t.mood)) continue;
+        const d = Math.abs(t.satisfaction - sat);
+        if (!best || d < best.d) best = { d, mood: t.mood };
+    }
+    return best ? best.mood : null;
 }

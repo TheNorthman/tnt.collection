@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.78
+// @version      3.5.0-dev.79
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -10052,7 +10052,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     return m ? m[0] === "euphoric" ? "ecstatic" : m[0] : null;
   };
   function withMoods(townHall, candidates) {
-    let best = townHall && moodFace(townHall.mood) ? { mood: townHall.mood, seenAt: Number.isFinite(townHall.seenAt) ? townHall.seenAt : 0 } : null;
+    let best = townHall && moodFace(townHall.mood) ? { mood: townHall.mood, seenAt: Math.max(Number.isFinite(townHall.seenAt) ? townHall.seenAt : 0, Number.isFinite(townHall.moodAt) ? townHall.moodAt : 0) } : null;
     for (const c of candidates || []) {
       if (!c || !moodFace(c.mood)) continue;
       const at = Number.isFinite(c.seenAt) ? c.seenAt : 0;
@@ -10074,6 +10074,16 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       }
     }
     return { face: n2 ? MOOD_FACES[Math.round(sum2 / n2)] : null, n: n2, counts };
+  }
+  function moodForSatisfaction(sat, towns) {
+    if (!Number.isFinite(sat)) return null;
+    let best = null;
+    for (const t of towns || []) {
+      if (!t || !Number.isFinite(t.satisfaction) || !moodFace(t.mood)) continue;
+      const d = Math.abs(t.satisfaction - sat);
+      if (!best || d < best.d) best = { d, mood: t.mood };
+    }
+    return best ? best.mood : null;
   }
 
   // src/modules/resourceOverview/dataCollector.js
@@ -10216,8 +10226,12 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       cityData.wineBonusAt = prev.wineBonusAt ?? void 0;
       {
         const th = cityData.townHall;
-        if (th && Number.isFinite(th.bonus?.wine) && Number.isFinite(th.satisfaction) && Number.isFinite(prev.wineBonusNow) && (prev.wineBonusAt || 0) > (th.seenAt || 0) && prev.wineBonusNow !== th.bonus.wine)
-          cityData.townHall = { ...th, satisfaction: th.satisfaction + prev.wineBonusNow - th.bonus.wine, bonus: { ...th.bonus, wine: prev.wineBonusNow }, estimated: true };
+        if (th && Number.isFinite(th.bonus?.wine) && Number.isFinite(th.satisfaction) && Number.isFinite(prev.wineBonusNow) && (prev.wineBonusAt || 0) > (th.seenAt || 0) && prev.wineBonusNow !== th.bonus.wine) {
+          const sat = th.satisfaction + prev.wineBonusNow - th.bonus.wine;
+          const known2 = Object.entries(tnt.data.storage.city || {}).filter(([id, c]) => String(id) !== String(currentCityId) && c?.townHall && !c.townHall.estimated).map(([, c]) => c.townHall);
+          const mood = moodForSatisfaction(sat, known2);
+          cityData.townHall = { ...th, satisfaction: sat, bonus: { ...th.bonus, wine: prev.wineBonusNow }, estimated: true, ...mood ? { mood, moodAt: Date.now() } : {} };
+        }
       }
       cityData.premiumCitizens = prev.premiumCitizens ?? void 0;
       {

@@ -1,6 +1,6 @@
 import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
-import { withMoods } from '../../shared/mood.js';
+import { withMoods, moodForSatisfaction } from '../../shared/mood.js';
 import { pruneCosts } from '../../shared/buildingCosts.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { reapply } from '../../shared/troopLedger.js';
@@ -167,7 +167,13 @@ tnt.dataCollector = {
         cityData.wineBonusNow = prev.wineBonusNow ?? undefined; cityData.wineBonusAt = prev.wineBonusAt ?? undefined;
         { const th = cityData.townHall;
           if (th && Number.isFinite(th.bonus?.wine) && Number.isFinite(th.satisfaction) && Number.isFinite(prev.wineBonusNow) && (prev.wineBonusAt || 0) > (th.seenAt || 0) && prev.wineBonusNow !== th.bonus.wine)
-              cityData.townHall = { ...th, satisfaction: th.satisfaction + prev.wineBonusNow - th.bonus.wine, bonus: { ...th.bonus, wine: prev.wineBonusNow }, estimated: true }; }
+              {
+              const sat = th.satisfaction + prev.wineBonusNow - th.bonus.wine;
+              // the smiley follows the figure: the word of the nearest town whose figure and word the game gave (Ronny 2026-12-25: number moved, icon stayed)
+              const known = Object.entries(tnt.data.storage.city || {}).filter(([id, c]) => String(id) !== String(currentCityId) && c?.townHall && !c.townHall.estimated).map(([, c]) => c.townHall);
+              const mood = moodForSatisfaction(sat, known);
+              cityData.townHall = { ...th, satisfaction: sat, bonus: { ...th.bonus, wine: prev.wineBonusNow }, estimated: true, ...(mood ? { mood, moodAt: Date.now() } : {}) };
+          } }
 
         // The premium Citizens tab gives the exact satisfaction of every town: it wins when it is newer than the Town Hall visit and the wine change
         cityData.premiumCitizens = prev.premiumCitizens ?? undefined;

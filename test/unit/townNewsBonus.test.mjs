@@ -10,3 +10,14 @@ test('Cinetheatre bonus rows give town, kind, percent, hours and start', () => {
     assert.deepEqual([r[0].cityId, r[0].kind, r[0].pct, r[0].hours, r[0].h, r[0].mi], ['13196', 'wood', 10, 12, 17, 50]);
     assert.equal(r[1].kind, 'tradegood');
 });
+
+import { moodForSatisfaction, withMoods } from '../../src/shared/mood.js';
+test('mood follows an estimated satisfaction figure', () => {
+    const known = [{ satisfaction: 823, mood: 'euphoric' }, { satisfaction: 38, mood: 'neutral' }, { satisfaction: 10, mood: 'sad' }];
+    assert.equal(moodForSatisfaction(30, known), 'neutral');
+    assert.equal(moodForSatisfaction(700, known), 'euphoric');
+    assert.equal(moodForSatisfaction(5, []), null);
+    // a newer moodAt beats an older tavern word
+    const th = { mood: 'neutral', seenAt: 1, moodAt: 100 };
+    assert.equal(withMoods(th, [{ mood: 'ecstatic', seenAt: 50 }]).mood, 'neutral');
+});
