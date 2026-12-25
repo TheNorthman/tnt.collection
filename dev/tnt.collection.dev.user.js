@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.58
+// @version      3.5.0-dev.59
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -14464,6 +14464,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         groups.get(k).towns.push({ id, c });
       });
       const now = Date.now();
+      const goodRank = (r) => {
+        const t = r.isl?.tradegoodType;
+        return t ? Number(t) : 9;
+      };
       const rows2 = [...groups.values()].map(({ k, isl, towns }) => {
         const resKey = wood ? "wood" : TRADEGOOD_KEYS[isl.tradegoodType];
         const level = wood ? isl.woodLevel : isl.tradegoodLevel, end = wood ? isl.woodUpgradeEnd : isl.tradegoodUpgradeEnd;
@@ -14479,7 +14483,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           return a + (f.produced && Number.isFinite(f.perHour) ? f.perHour : 0);
         }, 0) : 0;
         return { k, isl, towns, resKey, level, upg: endMs > now ? endMs : 0, workers, known, pool, bonus, perHour };
-      }).sort((a, b) => b.perHour - a.perHour || (b.level || 0) - (a.level || 0));
+      }).sort((a, b) => goodRank(a) - goodRank(b) || b.perHour - a.perHour || (b.level || 0) - (a.level || 0));
       const title = wood ? "Saw mills" : "Luxury mines";
       if (!rows2.length) return tip({ title: `${title} - nothing seen yet`, notes: ["Visit the island view of your towns first."] });
       const totalH = rows2.reduce((a, r) => a + r.perHour, 0);

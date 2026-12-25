@@ -841,6 +841,7 @@ Object.assign(tnt.tooltip, {
             groups.get(k).towns.push({ id, c });
         });
         const now = Date.now();
+        const goodRank = (r) => { const t = r.isl?.tradegoodType; return t ? Number(t) : 9; };   // tradegoodType 1..4 = wine, marble, crystal glass, sulfur
         const rows = [...groups.values()].map(({ k, isl, towns }) => {
             const resKey = wood ? 'wood' : TRADEGOOD_KEYS[isl.tradegoodType];
             const level = wood ? isl.woodLevel : isl.tradegoodLevel, end = wood ? isl.woodUpgradeEnd : isl.tradegoodUpgradeEnd;
@@ -853,7 +854,7 @@ Object.assign(tnt.tooltip, {
             const bonus = cur && Number.isFinite(cur.ratio) ? Math.round((cur.ratio - 1) * 10000) / 100 : null;
             const perHour = resKey ? towns.reduce((a, t) => { const f = resourceFacts(t.c, resKey); return a + (f.produced && Number.isFinite(f.perHour) ? f.perHour : 0); }, 0) : 0;
             return { k, isl, towns, resKey, level, upg: endMs > now ? endMs : 0, workers, known, pool, bonus, perHour };
-        }).sort((a, b) => b.perHour - a.perHour || (b.level || 0) - (a.level || 0));
+        }).sort((a, b) => goodRank(a) - goodRank(b) || b.perHour - a.perHour || (b.level || 0) - (a.level || 0));   // the game's order of goods (wine, marble, crystal glass, sulfur), then the biggest first
         const title = wood ? 'Saw mills' : 'Luxury mines';
         if (!rows.length) return tip({ title: `${title} - nothing seen yet`, notes: ['Visit the island view of your towns first.'] });
         const totalH = rows.reduce((a, r) => a + r.perHour, 0);

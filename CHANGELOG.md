@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Mines tooltips: island list in the game's order of goods (3.5.0-dev.59)
+- Ronny: the table of islands follows the same order as the bar (wine, marble, crystal glass, sulfur; biggest first inside a good).
+
 ### Mines tooltips: crystal part visible, goods in the game's order (3.5.0-dev.58)
 - Ronny: the crystal island was missing in the Saw mills bar. Cause: the part widths were rounded up and added to over 100 %, so the last part wrapped to a hidden second line (tipFormat segBar, any bar with several parts could do it). Widths are rounded down now. The parts follow the game's order of goods (wine, marble, crystal glass, sulfur); islands of the same good are dealt out in rounds so they are not next to each other.
 
