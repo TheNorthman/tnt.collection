@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Scientists column updates when Confirm is clicked in the Academy (3.5.0-dev.37)
+- Ronny: after Confirm the game shows a green check but the table kept the old scientist count. TNT now reads the number field of the Academy window 0.8 s and 2.5 s after a click on Confirm and stores it for that town (the save reply's markup is not recorded, so the click is the trigger). Unverified in the game.
+
 ### Fixed: view buttons now expand a minimized panel (3.5.0-dev.36)
 - Ronny: the buttons in the City cell (Show buildings etc.) could be hovered while the panel was minimized, so the previewed table did not show. Hovering the view buttons or the other panel controls now expands the panel first, and the quick preview also expands it. Unverified in the game.
 

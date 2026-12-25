@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.36
+// @version      3.5.0-dev.37
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5430,6 +5430,23 @@
           const want = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
           [1500, 4e3].forEach((ms) => setTimeout(() => readWine(want, true), ms));
         }
+      }, true);
+      const readScientists = (want) => guard("academy scientists", () => {
+        const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(), city = id && tnt.data.storage.city?.[id], el = document.getElementById("inputScientists");
+        if (!city || !el || want && want !== id) return;
+        const n2 = Number(String(el.value).replace(/[^\d]/g, "")), max = city.academy?.maxScientists;
+        if (!el.value || !Number.isFinite(n2) || Number.isFinite(max) && n2 > max) return;
+        if (city.academy?.scientists === n2 && city.townHall?.scientists === n2) return;
+        city.academy = { ...city.academy || {}, scientists: n2, seenAt: Date.now() };
+        tnt.core.storage.save();
+        tnt.dataCollector.update();
+        tnt.dataCollector.show();
+      });
+      if (typeof document !== "undefined") document.addEventListener("click", (e) => {
+        const b = e.target && e.target.closest && e.target.closest("input,button,a,.button");
+        if (!b || !document.getElementById("inputScientists") || !/confirm/i.test((b.value || "") + " " + (b.textContent || ""))) return;
+        const want = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+        [800, 2500].forEach((ms) => setTimeout(() => readScientists(want), ms));
       }, true);
       ctx.bus.on("ikariam:tavern.updated", () => guard("collect tavern", () => {
         tnt.dataCollector.update();

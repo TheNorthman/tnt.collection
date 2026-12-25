@@ -347,6 +347,22 @@ export const viewTweaksModule = {
         });
         ctx.bus.on('ikariam:tavern.updated', () => { const want = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(); [1200, 3500].forEach(ms => setTimeout(() => readWine(want, false), ms)); });
         if (typeof document !== 'undefined') document.addEventListener('click', (e) => { if (isCheersClick(e.target)) { const want = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(); [1500, 4000].forEach(ms => setTimeout(() => readWine(want, true), ms)); } }, true);
+        // Academy: after Confirm the game saves the slider and shows a green check; the new scientist count is the number field of the window (id inputScientists). Read it a moment after the click and store it for that town. Reply markup of the save is not recorded.
+        const readScientists = (want) => guard('academy scientists', () => {
+            const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(), city = id && tnt.data.storage.city?.[id], el = document.getElementById('inputScientists');
+            if (!city || !el || (want && want !== id)) return;
+            const n = Number(String(el.value).replace(/[^\d]/g, '')), max = city.academy?.maxScientists;
+            if (!el.value || !Number.isFinite(n) || (Number.isFinite(max) && n > max)) return;
+            if (city.academy?.scientists === n && city.townHall?.scientists === n) return;
+            city.academy = { ...(city.academy || {}), scientists: n, seenAt: Date.now() };
+            tnt.core.storage.save(); tnt.dataCollector.update(); tnt.dataCollector.show();
+        });
+        if (typeof document !== 'undefined') document.addEventListener('click', (e) => {
+            const b = e.target && e.target.closest && e.target.closest('input,button,a,.button');
+            if (!b || !document.getElementById('inputScientists') || !/confirm/i.test((b.value || '') + ' ' + (b.textContent || ''))) return;
+            const want = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+            [800, 2500].forEach(ms => setTimeout(() => readScientists(want), ms));
+        }, true);
         ctx.bus.on('ikariam:tavern.updated', () => guard('collect tavern', () => { tnt.dataCollector.update(); tnt.dataCollector.show(); }));
         ctx.bus.on('ikariam:island.refreshed', () => guard('collect island', () => tnt.dataCollector.collectIsland()));
         // Data was refreshed (the old updateGlobalData / updateBackgroundData overrides)
