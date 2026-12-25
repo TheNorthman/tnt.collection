@@ -654,7 +654,7 @@ tnt.tableBuilder = {
                 const dim = known && !n && statusIn(u, city) === false;
                 html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? ' tnt_unavail' : ''}${known && n ? tipCell('unitcell:' + u.code, cityId) : ''}"${known && n ? ` data-unit="${u.code}"` : ''} style="padding:4px;text-align:right;border:1px solid #000;${dim ? DIM_BG : 'background-color:#fdf7dd;'}">${known ? num(n) : '?'}</td>`;
             });
-            html += `<td class="tnt_unit tnt_${kind}_sum${known && sum ? tipCell(kind === 'army' ? 'army' : 'navy', cityId) : ''}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num(sum) : '?'}</td>`;
+            html += `<td class="tnt_unit tnt_${kind}_sum${known && sum ? tipCell(kind === 'army' ? 'army' : 'navy', cityId) : ''}"${known && sum ? ' data-sumcell="1"' : ''} style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num(sum) : '?'}</td>`;
             const dmg = known ? groupMaxDamage(city[kind]).total : 0;
             html += `<td class="tnt_unit tnt_${kind}_damage${known && dmg ? tipCell('damage-' + kind, cityId) : ''}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num(dmg) : '?'}</td>`;
             if (showMove) {

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Quick send: click the total cell to select a whole town (3.5.0-dev.67)
+- Ronny: a click on the total (Σ) cell of an Army or Navy row selects every unit type at home in that town; a second click unselects them; Ctrl adds to the selection. The total cell is lit while all its units are selected. Not tried in the game yet.
+
 ### Dev report: troop moves and ledger (3.5.0-dev.66)
 - Ronny's dev.65 report: only 2 of the 5 arrivals at Odense were booked and the Transport column still showed one shipment. New report entry "troops: moves and ledger" lists the General's list events (from, to, units, arrival, done) and Odense's stored count, to see which arrivals never reached the ledger. No behaviour change.
 

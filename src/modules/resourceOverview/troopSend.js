@@ -26,6 +26,15 @@ export function paint() {
         td.style.outlineOffset = on ? '-2px' : '';
         td.style.backgroundColor = on ? '#d9efc9' : '';
     });
+    // the total cell of a town is lit when every unit type that is at home there is selected
+    document.querySelectorAll(TABLES.split(', ').map(t => t + ' td[data-sumcell]').join(', ')).forEach(td => {
+        const cityId = td.closest('tr').dataset.cityId, kind = td.closest('table').id === 'tnt_army_table' ? 'army' : 'fleet';
+        const codes = Object.keys(tnt.data.storage.city?.[cityId]?.[kind] || {}).filter(c => atHome(cityId, c, kind) > 0);
+        const on = codes.length > 0 && selKind === kind && codes.every(c => sel.has(`${cityId}|${c}`));
+        td.style.outline = on ? '2px solid #2e7d32' : '';
+        td.style.outlineOffset = on ? '-2px' : '';
+        td.style.backgroundColor = on ? '#d9efc9' : '';
+    });
 }
 function clear() { sel.clear(); selKind = null; paint(); }
 const atHome = (cityId, code, kind) => tnt.data.storage.city?.[cityId]?.[kind]?.[code] || 0;
@@ -36,6 +45,18 @@ function toggle(cityId, code, kind, add) {
     const key = `${cityId}|${code}`;
     if (!add) { const only = sel.size === 1 && sel.has(key); sel.clear(); if (!only) sel.add(key); }
     else if (sel.has(key)) sel.delete(key); else sel.add(key);
+    if (!sel.size) selKind = null;
+    paint();
+}
+
+// click on the total cell of a town: select (or unselect, when all are selected) every unit type at home there
+function toggleTown(cityId, kind, add) {
+    if (selKind && selKind !== kind) sel.clear();
+    selKind = kind;
+    const codes = Object.keys(tnt.data.storage.city?.[cityId]?.[kind] || {}).filter(c => atHome(cityId, c, kind) > 0);
+    const all = codes.length > 0 && codes.every(c => sel.has(`${cityId}|${c}`));
+    if (!add) sel.clear();
+    codes.forEach(c => { if (all) sel.delete(`${cityId}|${c}`); else sel.add(`${cityId}|${c}`); });
     if (!sel.size) selKind = null;
     paint();
 }
@@ -147,6 +168,7 @@ export function bind() {
         const table = cell.closest('table'), kind = table.id === 'tnt_army_table' ? 'army' : 'fleet';
         const cityId = cell.closest('tr')?.dataset.cityId;
         if (cell.matches('td.tnt_unit[data-unit]')) { if (!cityId) return; e.preventDefault(); e.stopPropagation(); toggle(cityId, cell.dataset.unit, kind, e.ctrlKey || e.metaKey); return; }
+        if (cell.matches('td[data-sumcell]')) { if (!cityId) return; e.preventDefault(); e.stopPropagation(); toggleTown(cityId, kind, e.ctrlKey || e.metaKey); return; }
         if (cell.matches('td.tnt_city') && sel.size && selKind === kind && cityId) { e.preventDefault(); e.stopImmediatePropagation(); send(cityId); }
     }, true);
     document.addEventListener('contextmenu', onContext);

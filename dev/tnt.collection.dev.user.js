@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.66
+// @version      3.5.0-dev.67
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -10950,6 +10950,14 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       td.style.outlineOffset = on ? "-2px" : "";
       td.style.backgroundColor = on ? "#d9efc9" : "";
     });
+    document.querySelectorAll(TABLES.split(", ").map((t) => t + " td[data-sumcell]").join(", ")).forEach((td) => {
+      const cityId = td.closest("tr").dataset.cityId, kind = td.closest("table").id === "tnt_army_table" ? "army" : "fleet";
+      const codes = Object.keys(tnt.data.storage.city?.[cityId]?.[kind] || {}).filter((c) => atHome(cityId, c, kind) > 0);
+      const on = codes.length > 0 && selKind === kind && codes.every((c) => sel.has(`${cityId}|${c}`));
+      td.style.outline = on ? "2px solid #2e7d32" : "";
+      td.style.outlineOffset = on ? "-2px" : "";
+      td.style.backgroundColor = on ? "#d9efc9" : "";
+    });
   }
   function clear() {
     sel.clear();
@@ -10969,6 +10977,19 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       if (!only) sel.add(key2);
     } else if (sel.has(key2)) sel.delete(key2);
     else sel.add(key2);
+    if (!sel.size) selKind = null;
+    paint();
+  }
+  function toggleTown(cityId, kind, add) {
+    if (selKind && selKind !== kind) sel.clear();
+    selKind = kind;
+    const codes = Object.keys(tnt.data.storage.city?.[cityId]?.[kind] || {}).filter((c) => atHome(cityId, c, kind) > 0);
+    const all = codes.length > 0 && codes.every((c) => sel.has(`${cityId}|${c}`));
+    if (!add) sel.clear();
+    codes.forEach((c) => {
+      if (all) sel.delete(`${cityId}|${c}`);
+      else sel.add(`${cityId}|${c}`);
+    });
     if (!sel.size) selKind = null;
     paint();
   }
@@ -11136,6 +11157,13 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         e.preventDefault();
         e.stopPropagation();
         toggle(cityId, cell.dataset.unit, kind, e.ctrlKey || e.metaKey);
+        return;
+      }
+      if (cell.matches("td[data-sumcell]")) {
+        if (!cityId) return;
+        e.preventDefault();
+        e.stopPropagation();
+        toggleTown(cityId, kind, e.ctrlKey || e.metaKey);
         return;
       }
       if (cell.matches("td.tnt_city") && sel.size && selKind === kind && cityId) {
@@ -11730,7 +11758,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           const dim = known && !n2 && statusIn(u, city) === false;
           html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? " tnt_unavail" : ""}${known && n2 ? tipCell("unitcell:" + u.code, cityId) : ""}"${known && n2 ? ` data-unit="${u.code}"` : ""} style="padding:4px;text-align:right;border:1px solid #000;${dim ? DIM_BG : "background-color:#fdf7dd;"}">${known ? num12(n2) : "?"}</td>`;
         });
-        html += `<td class="tnt_unit tnt_${kind}_sum${known && sum2 ? tipCell(kind === "army" ? "army" : "navy", cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num12(sum2) : "?"}</td>`;
+        html += `<td class="tnt_unit tnt_${kind}_sum${known && sum2 ? tipCell(kind === "army" ? "army" : "navy", cityId) : ""}"${known && sum2 ? ' data-sumcell="1"' : ""} style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num12(sum2) : "?"}</td>`;
         const dmg = known ? groupMaxDamage(city[kind]).total : 0;
         html += `<td class="tnt_unit tnt_${kind}_damage${known && dmg ? tipCell("damage-" + kind, cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num12(dmg) : "?"}</td>`;
         if (showMove) {
