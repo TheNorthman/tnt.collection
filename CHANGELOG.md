@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Scientists follow the Academy save reply (3.5.0-dev.39)
+- Real request recorded 2026-12-25 (dev.38 report, s62): Confirm sends `POST index.php` with `action=IslandScreen&function=workerPlan&screen=academy&position=5&cityId=..&s=<scientists>&templateView=academy`. The reply has updateGlobalData (header with new scientistsUpkeep and income), updateViewScriptData [], updateTemplateData (js_AcademySlider, valueCitizens, valueWorkers, valueWorkCosts, tooltips) and provideFeedback {location:5,text:'',type:10} (type 10 = the green check). No changeView, so TNT now reads the Academy slider template of any reply, not only of the view. The click handler from dev.37 stays as a backup. Unverified in the game: whether ini_value in the save reply's template is the new number (the probe 'academy' shows `raw` of the last read).
+
 ### Dev report: the game's own requests (3.5.0-dev.38)
 - New probe "requests" lists the last 12 XHR calls the game makes (URL, form body, start of the reply, tokens masked), so a click like Academy Confirm shows what it sends and gets back. Dev builds only. Unverified: if the script cannot reach the page's XMLHttpRequest the probe says so.
 

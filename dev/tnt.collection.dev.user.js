@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.38
+// @version      3.5.0-dev.39
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2220,7 +2220,7 @@
         if (fleet2) emit("fleet.seen", { ...fleet2, source: "view" });
       }
       if (found.discount && found.discount.length >= 2) emit("finances.seen", { army: found.discount[0], fleet: found.discount[1] });
-      applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === "townHall" ? parseTownHall(found.template, found.thHtml) : null, tavern: found.view === "tavern" ? parseTavern(found.tavernHtml, found.template) : null, academy: found.view === "academy" ? parseAcademy(found.template) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
+      applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === "townHall" ? parseTownHall(found.template, found.thHtml) : null, tavern: found.view === "tavern" ? parseTavern(found.tavernHtml, found.template) : null, academy: found.view === "academy" || found.template?.js_AcademySlider ? parseAcademy(found.template) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
     }
     function observeFleet(html) {
       const fleet2 = parseFleetView(html);
