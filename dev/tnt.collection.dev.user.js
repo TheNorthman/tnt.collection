@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.13
+// @version      3.5.0-dev.14
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4821,7 +4821,7 @@
   }
   var routeKey = (f) => {
     const a = Number(f.from?.id), b = Number(f.returning ? f.other?.id : f.to?.id);
-    return Number.isFinite(a) && Number.isFinite(b) ? `${Math.min(a, b)}-${Math.max(a, b)}` : null;
+    return Number.isFinite(a) && Number.isFinite(b) ? `${Math.min(a, b)}-${Math.max(a, b)}:${f.ships?.freighter > 0 ? "f" : "m"}` : null;
   };
   function learnRoutes(store2, fleets, justSent, prevFleets = [], now = Date.now()) {
     const routes = { ...store2 && store2.routes }, known = new Set(store2 && store2.known || []);

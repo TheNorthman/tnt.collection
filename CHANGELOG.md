@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: arrival time of merchant ships was taken from freighters (3.5.0-dev.14)
+- The learned journey time of a route is now kept per ship class (freighters, merchant ships) as well as per pair of towns. Before, a trip learned from a slow freighter gave a merchant ship on the same route a wrong arrival (6 h instead of minutes). Times learned before this build are not used any more; each route is learned again from the next transport sent or loading (until then a loading transport shows "after loading").
+
 ### Changed: sulfur strips yellow (3.5.0-dev.13)
 - The sulfur colour of the Transport strips is a sulphur yellow (#e8cf1c) instead of orange.
 

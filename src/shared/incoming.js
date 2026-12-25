@@ -48,10 +48,12 @@ export function toMovements(parsed, now = Date.now()) {
 }
 
 // Journey time of a route, learned when TNT sees a transport right after it was sent: the remaining time is then the whole trip.
-// The route is the pair of towns (either direction, the way is the same). store = { routes: { "a-b": seconds }, known: [eventId] }.
+// The route is the pair of towns (either direction, the way is the same) AND the ship class: freighters ("f", also a mixed fleet,
+// it sails at the pace of its slowest ship) and merchant ships ("m", premium ones too) do not sail at the same speed, and a time learned
+// from one class gave the other a wrong arrival (dev.14). store = { routes: { "a-b:m": seconds }, known: [eventId] }.
 export const routeKey = (f) => {
     const a = Number(f.from?.id), b = Number(f.returning ? f.other?.id : f.to?.id);
-    return Number.isFinite(a) && Number.isFinite(b) ? `${Math.min(a, b)}-${Math.max(a, b)}` : null;
+    return Number.isFinite(a) && Number.isFinite(b) ? `${Math.min(a, b)}-${Math.max(a, b)}:${f.ships?.freighter > 0 ? 'f' : 'm'}` : null;
 };
 // Two ways to catch a whole trip. (1) A transport first seen right after a send and not loading: its time left is the whole trip.
 // (2) A transport that was loading in the previous read (prevFleets, stored with arriveAt = when loading ends) and now travels: read within

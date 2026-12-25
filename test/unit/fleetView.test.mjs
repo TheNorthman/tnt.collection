@@ -82,7 +82,7 @@ test('transportProgress: unknown route gives null, travelling gives the way done
   const now = 1_000_000;
   const f = { eventId: 'e', from: { id: 1 }, to: { id: 2 }, arriveAt: now + 30000, loading: false };
   assert.equal(transportProgress(f, {}, {}, now), null);
-  assert.equal(transportProgress(f, { '1-2': 100 }, {}, now), 0.7);
+  assert.equal(transportProgress(f, { '1-2:m': 100 }, {}, now), 0.7);
   const l = { ...f, loading: true, arriveAt: now + 10000 };
-  assert.equal(transportProgress(l, { '1-2': 100 }, { e: 20 }, now), 10 / 120);
+  assert.equal(transportProgress(l, { '1-2:m': 100 }, { e: 20 }, now), 10 / 120);
 });
