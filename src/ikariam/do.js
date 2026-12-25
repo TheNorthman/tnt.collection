@@ -2,6 +2,7 @@ import { tnt } from '../core/tnt.js';
 import { parseBattleReply } from './battleView.js';
 import { parseTroopMovements } from './troopView.js';
 import { parseHighscoreHtml } from './highscoreView.js';
+import { deployViewUrl, parseDeployView, buildDeployBody, clampUnits } from './deploy.js';
 import { viewUrl, parseTransportView, buildTransportBody, parseSendReply, replyToken } from './transport.js';
 // do.js: the commands layer (restructure step 7). The only place that makes the game DO something
 // (switch city, ...). Modules call tnt.ikariam.do.*; nothing else may talk to the game's own functions.
@@ -386,6 +387,45 @@ async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, d
     }
 }
 
+// Station own troops in another own town (the game's "Deploy troops"). units: { s308: n } wanted counts; they are capped at what the game's own form
+// allows (so "all" can be asked for). Unless dryRun === false nothing is sent. Request recorded 2026-12-25 (game-mechanics.md "Deploying troops").
+async function deployTroops({ srcId, dstId, kind = 'army', units, dryRun = true }) {
+    const s = Number(srcId), d = Number(dstId);
+    if (!Number.isInteger(s) || s <= 0 || !Number.isInteger(d) || d <= 0 || s === d || (kind !== 'army' && kind !== 'fleet') || !units || typeof units !== 'object') {
+        issue('rejected', { command: 'troops.deploy', reason: 'invalid-input' });
+        return { ok: false, text: 'invalid order' };
+    }
+    let rtext;
+    try {
+        const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+        try { const r = await fetch(deployViewUrl({ srcId: s, dstId: d, kind, token: currentToken() }), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); rtext = await r.text(); }
+        finally { clearTimeout(timer); }
+    } catch (e) { return { ok: false, text: 'the game did not answer' }; }
+    keepToken(rtext);
+    const info = parseDeployView(rtext, kind);
+    if (!info || !info.islandId) { issue('failed', { command: 'troops.deploy', srcId: s, dstId: d, reason: 'deployment view not readable' }); return { ok: false, text: 'deployment view not readable' }; }
+    const { units: send, total } = clampUnits(units, info);
+    if (total <= 0) return { ok: false, text: 'nothing to send (no units at home or not allowed)', info };
+    let body = buildDeployBody({ srcId: s, dstId: d, kind, units: send, info, token: currentToken() });
+    if (dryRun !== false) { issue('issued', { command: 'troops.deploy', srcId: s, dstId: d, total, dryRun: true }); return { ok: true, dryRun: true, text: 'dry run, nothing sent', body, units: send, total }; }
+    let text = '', result = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+        body = buildDeployBody({ srcId: s, dstId: d, kind, units: send, info, token: currentToken() });
+        try {
+            const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
+            try { const res = await fetch('/index.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, body, signal: ctl.signal }); text = await res.text(); }
+            finally { clearTimeout(timer); }
+        } catch (e) { issue('failed', { command: 'troops.deploy', srcId: s, dstId: d, total, reason: 'request failed' }); return { ok: false, text: 'request failed' }; }
+        keepToken(text);
+        result = parseSendReply(text);
+        if (!result.ok && result.badToken && attempt === 0) continue;
+        break;
+    }
+    issue(result.ok ? 'issued' : 'failed', { command: 'troops.deploy', srcId: s, dstId: d, total, ...(result.ok ? {} : { reason: result.text, key: result.key || null, head: text.slice(0, 200) }) });
+    if (result.ok) { result.units = send; result.total = total; afterOrder(); }
+    return result;
+}
+
 tnt.ikariam = tnt.ikariam || {};
 // Open (or refresh) one of the game's own floating windows with our HTML (the way IkaTweaks does).
 // `id` becomes the window id (#<id>_c); `html` is the mainview content. Returns true when it was shown.
@@ -425,7 +465,7 @@ tnt.ikariam.do = {
     header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: serial(prepareTransport), send: serial(sendTransport) },
     fleet: { refresh: refreshFleetQ, afterSend },
-    troops: { refresh: refreshTroopsQ, afterOrder },
+    troops: { refresh: refreshTroopsQ, afterOrder, deploy: serial(deployTroops) },
     battles: { list: () => fetchBattleQ('list'), report: (id) => fetchBattleQ('report', id), round: (id, n) => fetchBattleQ('round', `${id}:${n}`), last: () => fetchBattle.last || null },
     highscore: { search: serial(searchHighscore), last: () => searchHighscore.last || null },
     window: {

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Quick send of troops from the Army and Navy tables (3.5.0-dev.62)
+- Ronny: move troops like resources, but with clicks. Left click a unit cell selects it (green), Ctrl+click adds more cells, a click on a town name sends everything selected there at once as "Deploy" (the game's Station army), as many as are at home. Right click gives the menu: select this cell / this unit in every town / everything in this town, deploy all or half to a town, "Choose amounts and deploy..." (small dialog), clear selection.
+- Sends the game's own request (recorded 2026-12-25). Dry run is ON (Options > Shipping > "Troop quick send: dry run"): it shows what would go and sends nothing. Not tried in the game: the source town other than the one on screen is a guess modelled on the goods transport. "Defend" is not offered yet (its request is not recorded). Booked in the table at once.
+
 ### Army table follows finished unit production from the Mayor (3.5.0-dev.61)
 - Ronny: the Mayor's Town News is a good place to collect what happens. When the Town News is open, rows \"Unit production has been completed in the following building: Barracks\" with their unit pictures and counts are booked into the Army table of that town, once per row, and only when the town's troops were read before the production finished (a later read already counts them). The row time is the game's server time; TNT takes the time zone from the game's top bar clock. New src/shared/townNews.js. Ship rows (Shipyard) are assumed to look the same: markup not recorded. Unverified in the game.
 

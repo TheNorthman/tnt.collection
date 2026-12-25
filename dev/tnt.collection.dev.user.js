@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.61
+// @version      3.5.0-dev.62
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -902,6 +902,7 @@
     ]));
     const secShip = section("Shipping (drag a resource number onto the same resource of another town)", rows2([
       ["tntShippingDryRun", tnt.settings.get("shippingDryRun", true) !== false, "Dry run", "Show everything but do not really send ships. Switch off to send for real."],
+      ["tntTroopsDryRun", tnt.settings.get("troopsDryRun", true) !== false, "Troop quick send: dry run", "Army and Navy tables: select units, click a town to deploy them there. Dry run shows what would be sent without sending. Switch off to send for real."],
       ["tntShippingShiftDrop", tnt.settings.get("shippingShiftDrop", true) !== false, "Shift-drop repeats the last amount", "Hold Shift while dropping to send the last amount of that route without the dialog"]
     ]));
     const tabGeneral = cols(
@@ -1167,6 +1168,7 @@
       "tntTooltipShowProduction": "tooltipShowProduction",
       "tntWorldDimUninhabited": "worldDimUninhabited",
       "tntShippingDryRun": "shippingDryRun",
+      "tntTroopsDryRun": "troopsDryRun",
       "tntShippingShiftDrop": "shippingShiftDrop"
     };
     $("#tntOptionsClose").on("click", () => {
@@ -1549,15 +1551,15 @@
       isOwnCity: h.relatedCity && typeof h.relatedCity === "object" ? !!Number(h.relatedCity.owncity) : null
     };
   }
-  function selectedCityId(menu) {
-    const sel = menu && typeof menu.selectedCity === "string" ? menu.selectedCity : null;
-    const m = sel && /^city_(\d+)$/.exec(sel);
+  function selectedCityId(menu2) {
+    const sel2 = menu2 && typeof menu2.selectedCity === "string" ? menu2.selectedCity : null;
+    const m = sel2 && /^city_(\d+)$/.exec(sel2);
     return m ? Number(m[1]) : null;
   }
-  function normalizeCityList(menu) {
-    if (!menu || typeof menu !== "object") return null;
+  function normalizeCityList(menu2) {
+    if (!menu2 || typeof menu2 !== "object") return null;
     const out = [];
-    for (const [k, v] of Object.entries(menu)) {
+    for (const [k, v] of Object.entries(menu2)) {
       if (!/^city_\d+$/.test(k) || !v || typeof v !== "object") continue;
       out.push({ id: num(v.id), name: str(v.name), coords: str(v.coords), tradegood: num(v.tradegood), relationship: str(v.relationship) });
     }
@@ -2438,8 +2440,8 @@
   function parsePremiumWine(html) {
     const h = String(html || "");
     if (!/id="resourceOverview"/i.test(h)) return null;
-    const sel = /<option\b[^>]*value="([^"]*)"[^>]*selected="selected"/i.exec(h);
-    if (!sel || sel[1] !== "1") return null;
+    const sel2 = /<option\b[^>]*value="([^"]*)"[^>]*selected="selected"/i.exec(h);
+    if (!sel2 || sel2[1] !== "1") return null;
     const towns = {};
     for (const m of h.matchAll(/id="js_city(\d+)_consumption"[^>]*>\s*([^<]*)</gi)) {
       const v = num4(m[2].replace(/,/g, ""));
@@ -2508,8 +2510,8 @@
   }
   function parseHighscoreHtml(html) {
     let category = null, label = null;
-    const sel = [...html.matchAll(/<select\b[^>]*>([\s\S]*?)<\/select>/gi)].map((m) => m[1]);
-    for (const body of sel) {
+    const sel2 = [...html.matchAll(/<select\b[^>]*>([\s\S]*?)<\/select>/gi)].map((m) => m[1]);
+    for (const body of sel2) {
       const opt2 = /<option\b[^>]*\bselected\b[^>]*>([\s\S]*?)<\/option>/i.exec(body);
       const full = /<option\b([^>]*\bselected\b[^>]*)>/i.exec(body);
       if (opt2 && full && /Total|score|point|builder|scien|military|gold|trader|resource|donat|pillag|capture|offens|defen|research|building/i.test(strip2(body))) {
@@ -3369,7 +3371,7 @@
       });
       if (tnt.debug?.probe && typeof XMLHttpRequest !== "undefined" && !XMLHttpRequest.prototype.__tntSpy) {
         const ring = tnt.ikariam._requestRing = [], mask = (t) => String(t == null ? "" : t).replace(/(actionRequest=)[0-9a-f]+/gi, "$1***").replace(/("actionRequest":")[0-9a-f]+/gi, "$1***");
-        const open = XMLHttpRequest.prototype.open, send = XMLHttpRequest.prototype.send;
+        const open = XMLHttpRequest.prototype.open, send2 = XMLHttpRequest.prototype.send;
         XMLHttpRequest.prototype.open = function(m, u) {
           try {
             this.__tnt = { m, u: mask(u) };
@@ -3395,7 +3397,7 @@
             }
           } catch (e) {
           }
-          return send.apply(this, arguments);
+          return send2.apply(this, arguments);
         };
         XMLHttpRequest.prototype.__tntSpy = true;
       }
@@ -3944,6 +3946,74 @@
     return { buildings, hasConstruction: r.hasConstruction };
   };
 
+  // src/ikariam/deploy.js
+  var DEPLOY_KINDS = { army: { type: "army", fn: "deployArmy", field: "cargo_army_" }, fleet: { type: "fleet", fn: "deployFleet", field: "cargo_fleet_" } };
+  function deployViewUrl({ srcId, dstId, kind = "army", token }) {
+    const q = new URLSearchParams({ view: "deployment", deploymentType: kind, destinationCityId: String(dstId), backgroundView: "city", currentCityId: String(srcId), templateView: "cityDetails", actionRequest: String(token ?? ""), ajax: "1" });
+    return `/?${q.toString()}`;
+  }
+  function parseDeployView(reply, kind = "army") {
+    let tuples = reply;
+    if (typeof tuples === "string") {
+      try {
+        tuples = JSON.parse(tuples);
+      } catch {
+        return null;
+      }
+    }
+    if (!Array.isArray(tuples)) return null;
+    const view = tuples.find((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && t[1][0] === "deployment");
+    const html = view && typeof view[1][1] === "string" ? view[1][1] : null;
+    if (!html) return null;
+    const island = /<input[^>]*\bname="islandId"[^>]*\bvalue="(\d+)"/.exec(html) || /<input[^>]*\bvalue="(\d+)"[^>]*\bname="islandId"/.exec(html);
+    const prefix = DEPLOY_KINDS[kind].field;
+    const units = {};
+    for (const m of html.matchAll(/create_slider\(\{[^}]*?maxValue:\s*(\d+)[^}]*?textfield:\s*["']([a-z_]+)(\d+)["']/g)) {
+      if (`${m[2]}` !== prefix) continue;
+      units[(kind === "army" ? "s" : "s") + m[3]] = { max: Number(m[1]), upkeep: null };
+    }
+    for (const code of Object.keys(units)) {
+      const name = `${prefix}${code.slice(1)}_upkeep`;
+      const u = new RegExp(`<input[^>]*\\bname="${name}"[^>]*\\bvalue="([^"]*)"`).exec(html) || new RegExp(`<input[^>]*\\bvalue="([^"]*)"[^>]*\\bname="${name}"`).exec(html);
+      if (u) units[code].upkeep = u[1];
+    }
+    return { islandId: island ? island[1] : null, units };
+  }
+  function buildDeployBody({ srcId, dstId, kind = "army", units, info, token }) {
+    const k = DEPLOY_KINDS[kind];
+    const q = new URLSearchParams();
+    const put = (a, b) => q.append(a, String(b));
+    put("action", "transportOperations");
+    put("function", k.fn);
+    put("actionRequest", token ?? "");
+    put("islandId", info?.islandId ?? "");
+    put("destinationCityId", dstId);
+    for (const [code, n2] of Object.entries(units)) {
+      const up = info?.units?.[code]?.upkeep;
+      if (up !== null && up !== void 0) put(`${k.field}${code.slice(1)}_upkeep`, up);
+      put(`${k.field}${code.slice(1)}`, n2);
+    }
+    put("deploymentType", k.type);
+    put("backgroundView", "city");
+    put("currentCityId", srcId);
+    put("templateView", "deployment");
+    put("ajax", 1);
+    return q.toString();
+  }
+  function clampUnits(want, info) {
+    const units = {};
+    let total = 0;
+    for (const [code, n2] of Object.entries(want || {})) {
+      const max = info?.units?.[code]?.max ?? 0;
+      const v = Math.max(0, Math.min(Math.floor(Number(n2) || 0), max));
+      if (v > 0) {
+        units[code] = v;
+        total += v;
+      }
+    }
+    return { units, total };
+  }
+
   // src/ikariam/do.js
   function switchToCity(cityId) {
     let switchSuccess = false;
@@ -4018,13 +4088,13 @@
       return report("failed");
     }
   }
-  function loadMine(id, dialog) {
+  function loadMine(id, dialog2) {
     try {
       const url = new URL(window.location.href);
       const from = url.searchParams.get("view") || "city";
       url.search = "";
       url.searchParams.set("view", "island");
-      url.searchParams.set("dialog", dialog);
+      url.searchParams.set("dialog", dialog2);
       url.searchParams.set("cityId", id);
       url.searchParams.set("currentCityId", id);
       url.searchParams.set("oldBackgroundView", from);
@@ -4032,11 +4102,11 @@
         const v = typeof ikariam !== "undefined" ? ikariam[k] : void 0;
         if (Number.isFinite(v)) url.searchParams.set(k, v);
       }
-      issue("issued", { command: "mine.open", cityId: id, dialog });
+      issue("issued", { command: "mine.open", cityId: id, dialog: dialog2 });
       window.location.href = url.toString();
       return true;
     } catch (e) {
-      issue("failed", { command: "mine.open", cityId: id, dialog });
+      issue("failed", { command: "mine.open", cityId: id, dialog: dialog2 });
       return false;
     }
   }
@@ -4394,6 +4464,65 @@
       return { ok: false, text: "request failed" };
     }
   }
+  async function deployTroops({ srcId, dstId, kind = "army", units, dryRun = true }) {
+    const s = Number(srcId), d = Number(dstId);
+    if (!Number.isInteger(s) || s <= 0 || !Number.isInteger(d) || d <= 0 || s === d || kind !== "army" && kind !== "fleet" || !units || typeof units !== "object") {
+      issue("rejected", { command: "troops.deploy", reason: "invalid-input" });
+      return { ok: false, text: "invalid order" };
+    }
+    let rtext;
+    try {
+      const ctl = new AbortController(), timer2 = setTimeout(() => ctl.abort(), 12e3);
+      try {
+        const r = await fetch(deployViewUrl({ srcId: s, dstId: d, kind, token: currentToken() }), { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" }, signal: ctl.signal });
+        rtext = await r.text();
+      } finally {
+        clearTimeout(timer2);
+      }
+    } catch (e) {
+      return { ok: false, text: "the game did not answer" };
+    }
+    keepToken(rtext);
+    const info = parseDeployView(rtext, kind);
+    if (!info || !info.islandId) {
+      issue("failed", { command: "troops.deploy", srcId: s, dstId: d, reason: "deployment view not readable" });
+      return { ok: false, text: "deployment view not readable" };
+    }
+    const { units: send2, total } = clampUnits(units, info);
+    if (total <= 0) return { ok: false, text: "nothing to send (no units at home or not allowed)", info };
+    let body = buildDeployBody({ srcId: s, dstId: d, kind, units: send2, info, token: currentToken() });
+    if (dryRun !== false) {
+      issue("issued", { command: "troops.deploy", srcId: s, dstId: d, total, dryRun: true });
+      return { ok: true, dryRun: true, text: "dry run, nothing sent", body, units: send2, total };
+    }
+    let text2 = "", result = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      body = buildDeployBody({ srcId: s, dstId: d, kind, units: send2, info, token: currentToken() });
+      try {
+        const ctl = new AbortController(), timer2 = setTimeout(() => ctl.abort(), 2e4);
+        try {
+          const res = await fetch("/index.php", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest" }, body, signal: ctl.signal });
+          text2 = await res.text();
+        } finally {
+          clearTimeout(timer2);
+        }
+      } catch (e) {
+        issue("failed", { command: "troops.deploy", srcId: s, dstId: d, total, reason: "request failed" });
+        return { ok: false, text: "request failed" };
+      }
+      keepToken(text2);
+      result = parseSendReply(text2);
+      if (!result.ok && result.badToken && attempt === 0) continue;
+      break;
+    }
+    issue(result.ok ? "issued" : "failed", { command: "troops.deploy", srcId: s, dstId: d, total, ...result.ok ? {} : { reason: result.text, key: result.key || null, head: text2.slice(0, 200) } });
+    if (result.ok) {
+      result.units = send2;
+      result.total = total;
+      afterOrder();
+    }
+    return result;
+  }
   tnt.ikariam = tnt.ikariam || {};
   function openGameWindow(id, html) {
     try {
@@ -4426,7 +4555,7 @@
     header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: serial(prepareTransport), send: serial(sendTransport) },
     fleet: { refresh: refreshFleetQ, afterSend },
-    troops: { refresh: refreshTroopsQ, afterOrder },
+    troops: { refresh: refreshTroopsQ, afterOrder, deploy: serial(deployTroops) },
     battles: { list: () => fetchBattleQ("list"), report: (id) => fetchBattleQ("report", id), round: (id, n2) => fetchBattleQ("round", `${id}:${n2}`), last: () => fetchBattle.last || null },
     highscore: { search: serial(searchHighscore), last: () => searchHighscore.last || null },
     window: {
@@ -4486,14 +4615,14 @@
       // switched there first (request kept across the reload like the building dialog), then the island view page is loaded.
       open(cityId, kind) {
         const id = Number(cityId);
-        const dialog = kind === "wood" ? "resource" : kind === "luxury" ? "tradegood" : null;
-        if (!Number.isInteger(id) || id <= 0 || !dialog) {
+        const dialog2 = kind === "wood" ? "resource" : kind === "luxury" ? "tradegood" : null;
+        if (!Number.isInteger(id) || id <= 0 || !dialog2) {
           issue("rejected", { command: "mine.open", reason: "invalid-input" });
           return false;
         }
         const current = tnt.ikariam.observer?.snapshot().cityId ?? null;
-        if (current === id) return loadMine(id, dialog);
-        pending.save({ cityId: id, mine: dialog });
+        if (current === id) return loadMine(id, dialog2);
+        pending.save({ cityId: id, mine: dialog2 });
         if (!tnt.ikariam.do.city.switchTo(id)) {
           pending.clear();
           return false;
@@ -4508,7 +4637,7 @@
           if (e.payload?.cityId !== id) return;
           done();
           pending.clear();
-          setTimeout(() => loadMine(id, dialog), 300);
+          setTimeout(() => loadMine(id, dialog2), 300);
         });
         timer2 = setTimeout(done, 1e4);
         return true;
@@ -4726,10 +4855,10 @@
 
   // src/ikariam/tavernView.js
   function readServedWine(doc = document) {
-    const sel = doc.getElementById("wineAmount");
-    if (!sel || !sel.selectedOptions || !sel.selectedOptions[0]) return null;
-    const m = /([\d.,]+)\s*Wine per hour/i.exec(sel.selectedOptions[0].textContent || "");
-    if (!m) return /No wine/i.test(sel.selectedOptions[0].textContent || "") ? 0 : null;
+    const sel2 = doc.getElementById("wineAmount");
+    if (!sel2 || !sel2.selectedOptions || !sel2.selectedOptions[0]) return null;
+    const m = /([\d.,]+)\s*Wine per hour/i.exec(sel2.selectedOptions[0].textContent || "");
+    if (!m) return /No wine/i.test(sel2.selectedOptions[0].textContent || "") ? 0 : null;
     const n2 = Number(m[1].replace(/,/g, ""));
     return Number.isFinite(n2) ? n2 : null;
   }
@@ -4760,8 +4889,8 @@
 
   // src/shared/shrine.js
   var clean = (t) => String(t || "").replace(/\s+/g, " ").trim();
-  var chosen = (li, sel) => {
-    const s = li.querySelector(sel);
+  var chosen = (li, sel2) => {
+    const s = li.querySelector(sel2);
     if (!s || String(s.value) === "0" || !s.selectedOptions || !s.selectedOptions[0]) return "";
     return clean(s.selectedOptions[0].textContent);
   };
@@ -4812,13 +4941,13 @@
     if (!root || !root.querySelectorAll) return null;
     const offers = [];
     root.querySelectorAll("tr").forEach((tr) => {
-      const sel = tr.querySelector("select"), ins = tr.querySelectorAll("input");
-      if (!sel || !ins || ins.length < 2) return;
+      const sel2 = tr.querySelector("select"), ins = tr.querySelectorAll("input");
+      if (!sel2 || !ins || ins.length < 2) return;
       const img = tr.querySelector("img");
       const key2 = /(wood|wine|marble|crystal|glass|sulphur|sulfur)/i.exec(img?.getAttribute?.("src") || img?.src || tr.innerHTML?.slice(0, 600) || "");
       const resource = key2 ? /glass/i.test(key2[1]) ? "crystal" : /sulphur/i.test(key2[1]) ? "sulfur" : key2[1].toLowerCase() : ORDER[offers.length];
       const range = /(\d+)\s*-\s*(\d+)\s*$/.exec(String(tr.textContent || "").replace(/\s+/g, " ").trim());
-      const type = String(sel.selectedOptions?.[0]?.textContent || sel.value || "").trim();
+      const type = String(sel2.selectedOptions?.[0]?.textContent || sel2.value || "").trim();
       offers.push({ resource, type, amount: num9(ins[0].value), price: num9(ins[1].value), min: range ? num9(range[1]) : null, max: range ? num9(range[2]) : null });
     });
     if (!offers.length) return null;
@@ -4829,9 +4958,9 @@
   // src/shared/incoming.js
   var MOVEMENTS_VERSION = 2;
   var MOVEMENT_MAX_AGE = 6 * 3600 * 1e3;
-  function incomingTo(movements, cityId, now = Date.now(), key2 = null, cityName = null) {
+  function incomingTo(movements, cityId, now = Date.now(), key2 = null, cityName2 = null) {
     if (!movements || movements.v !== MOVEMENTS_VERSION || !Array.isArray(movements.fleets)) return [];
-    return movements.fleets.filter((f) => (Number(f.to?.id) === Number(cityId) || f.to?.id == null && cityName && f.to?.name === cityName) && Number.isFinite(f.arriveAt) && f.arriveAt > now && (f.troops ? !key2 && f.units?.count > 0 : Object.values(f.cargo || {}).some((n2) => n2 > 0) && (!key2 || f.cargo[key2] > 0))).sort((a, b) => a.arriveAt - b.arriveAt);
+    return movements.fleets.filter((f) => (Number(f.to?.id) === Number(cityId) || f.to?.id == null && cityName2 && f.to?.name === cityName2) && Number.isFinite(f.arriveAt) && f.arriveAt > now && (f.troops ? !key2 && f.units?.count > 0 : Object.values(f.cargo || {}).some((n2) => n2 > 0) && (!key2 || f.cargo[key2] > 0))).sort((a, b) => a.arriveAt - b.arriveAt);
   }
   function shipsTotals(fleets) {
     const t = { transporter: 0, freighter: 0 };
@@ -6038,12 +6167,12 @@ ${line}
       gameButton("Select all", () => setAll(true)),
       gameButton("Select none", () => setAll(false)),
       gameButton("Generate text", (b) => {
-        const sel = chosen2();
-        if (!sel.length) return flash(b, "Tick messages first", "Generate text");
+        const sel2 = chosen2();
+        if (!sel2.length) return flash(b, "Tick messages first", "Generate text");
         out.textContent = "";
         const ta = mk("textarea", "width:98%;height:240px;font:12px monospace;box-sizing:border-box;");
         ta.readOnly = true;
-        ta.value = formatMessages(sel);
+        ta.value = formatMessages(sel2);
         const row = mk("div", "margin-top:4px");
         row.append(
           gameButton("Copy text", (c) => {
@@ -6060,15 +6189,15 @@ ${line}
             out.textContent = "";
           })
         );
-        out.append(mk("b", "", `Text of ${sel.length} message${sel.length > 1 ? "s" : ""}`), mk("br"), ta, row);
+        out.append(mk("b", "", `Text of ${sel2.length} message${sel2.length > 1 ? "s" : ""}`), mk("br"), ta, row);
         out.style.display = "";
       }),
       gameButton("Delete selected", (b) => {
-        const sel = chosen2();
-        if (!sel.length) return flash(b, "Tick messages first", "Delete selected");
+        const sel2 = chosen2();
+        if (!sel2.length) return flash(b, "Tick messages first", "Delete selected");
         if (armed !== b) {
           armed = b;
-          setLabel(b, `Click again: delete ${sel.length}`);
+          setLabel(b, `Click again: delete ${sel2.length}`);
           setTimeout(() => {
             if (armed === b) {
               armed = null;
@@ -6079,7 +6208,7 @@ ${line}
         }
         armed = null;
         setLabel(b, "Delete selected");
-        sel.forEach((m) => store(removeSaved(saved(), m.key)));
+        sel2.forEach((m) => store(removeSaved(saved(), m.key)));
         draw();
         refresh();
       })
@@ -7620,9 +7749,9 @@ ${line}
     if (mePts && mePts.length >= 2) all.push({ name: me.name, me: true, pts: mePts, gain: mePts[mePts.length - 1].p - mePts[0].p, pct: mePts[0].p > 0 ? (mePts[mePts.length - 1].p - mePts[0].p) / mePts[0].p * 100 : 0 });
     const rankOf = (l) => all.filter((x) => !x.me && x.gain > l.gain).length;
     const colorOf = (l) => l.me ? "#222" : rankOf(l) < GRAPH_COLORS.length ? GRAPH_COLORS[rankOf(l)] : GRAPH_GREY;
-    const sel = (tnt.data.storage.playerTracker || {}).graphSel || "all";
+    const sel2 = (tnt.data.storage.playerTracker || {}).graphSel || "all";
     const others = all.filter((l) => !l.me).sort((a, b) => a.gain - b.gain);
-    const presetOut = focus ? new Set(others.filter((l) => l.name !== focus && !pgShown.has(l.name)).map((l) => l.name)) : new Set(sel === "me" ? others.map((l) => l.name) : sel === "top5" ? others.slice(0, Math.max(0, others.length - 5)).map((l) => l.name) : sel === "small5" ? others.slice(5).map((l) => l.name) : []);
+    const presetOut = focus ? new Set(others.filter((l) => l.name !== focus && !pgShown.has(l.name)).map((l) => l.name)) : new Set(sel2 === "me" ? others.map((l) => l.name) : sel2 === "top5" ? others.slice(0, Math.max(0, others.length - 5)).map((l) => l.name) : sel2 === "small5" ? others.slice(5).map((l) => l.name) : []);
     const isOff = (l) => focus ? presetOut.has(l.name) : graphHidden.has(l.name) || presetOut.has(l.name);
     const lines2 = all.filter((l) => !isOff(l));
     const val2 = (l, x) => graphMode === "exact" ? x.p : graphMode === "pct" ? l.pts[0].p > 0 ? (x.p - l.pts[0].p) / l.pts[0].p * 100 : 0 : x.p - l.pts[0].p;
@@ -7658,7 +7787,7 @@ ${line}
       } else svg = chart;
     }
     const modeBtn = (k, label) => chip2("data-graph-mode", k, label, graphMode === k);
-    const presets = full ? `${ctlHead("Players shown")}<div style="margin:2px 0">${chip2("data-graph-sel", "all", "All", sel === "all")}${chip2("data-graph-sel", "top5", "Biggest 5", sel === "top5")}${chip2("data-graph-sel", "small5", "Smallest 5", sel === "small5")}${chip2("data-graph-sel", "me", "Only me", sel === "me")}</div>` : "";
+    const presets = full ? `${ctlHead("Players shown")}<div style="margin:2px 0">${chip2("data-graph-sel", "all", "All", sel2 === "all")}${chip2("data-graph-sel", "top5", "Biggest 5", sel2 === "top5")}${chip2("data-graph-sel", "small5", "Smallest 5", sel2 === "small5")}${chip2("data-graph-sel", "me", "Only me", sel2 === "me")}</div>` : "";
     const note = { exact: "the real value of each player at every reading", abs: "points gained per player", pct: "growth in % of each player's own score", shape: "each line scaled to its own highest value" }[graphMode];
     const sortVal = { name: (l) => String(l.me ? "Me" : l.name).toLowerCase(), total: (l) => l.pts[l.pts.length - 1].p, gain: (l) => l.gain, pct: (l) => l.pct || 0 }[graphSort.k] || ((l) => l.gain);
     const byBig = all.slice().sort((a, b) => {
@@ -7771,8 +7900,8 @@ ${line}
     if (t.closest(".tntMsgAll")) savedMsgs().forEach((m) => msgPicked.add(m.key));
     else if (t.closest(".tntMsgNone")) msgPicked.clear();
     else if (t.closest(".tntMsgGen")) {
-      const sel = chosen2();
-      msgText = sel.length ? formatMessages(sel) : "Tick messages first.";
+      const sel2 = chosen2();
+      msgText = sel2.length ? formatMessages(sel2) : "Tick messages first.";
     } else if (t.closest(".tntMsgClose")) msgText = null;
     else if (t.closest(".tntMsgCopy")) {
       const ta = document.querySelector(".tntMsgTa");
@@ -7783,8 +7912,8 @@ ${line}
       });
       return true;
     } else if (t.closest(".tntMsgDel")) {
-      const sel = chosen2();
-      if (!sel.length) return true;
+      const sel2 = chosen2();
+      if (!sel2.length) return true;
       if (!msgArmed) {
         msgArmed = true;
         setTimeout(() => {
@@ -7796,7 +7925,7 @@ ${line}
       } else {
         msgArmed = false;
         let l = savedMsgs();
-        sel.forEach((m) => {
+        sel2.forEach((m) => {
           l = removeSaved(l, m.key);
           msgPicked.delete(m.key);
         });
@@ -8248,14 +8377,14 @@ ${line}
     if (w) {
       const occ = w.occupied.map((n2) => `<rect x="${Math.floor(n2 / 100) * C2}" y="${n2 % 100 * C2}" width="${C2 - 1}" height="${C2 - 1}" fill="#bcd9f2"/>`).join("");
       const axis = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((n2) => `<text x="${n2 * C2}" y="-1" font-size="6" fill="#8a7a5a" text-anchor="middle">${n2}</text><text x="-1" y="${n2 * C2 + 2}" font-size="6" fill="#8a7a5a" text-anchor="end">${n2}</text>`).join("");
-      const sel = mapSel != null ? `<rect x="${Math.floor(mapSel / 100) * C2 - 1.5}" y="${mapSel % 100 * C2 - 1.5}" width="${C2 + 2}" height="${C2 + 2}" fill="none" stroke="#e08a00" stroke-width="1.6"/>` : "";
+      const sel2 = mapSel != null ? `<rect x="${Math.floor(mapSel / 100) * C2 - 1.5}" y="${mapSel % 100 * C2 - 1.5}" width="${C2 + 2}" height="${C2 + 2}" fill="none" stroke="#e08a00" stroke-width="1.6"/>` : "";
       const col = (r) => r ? STATE_STYLE[stateOf(r)].c : "#888";
       const dots = w.towns.map((t) => {
         const r = find(t.pn);
         return `<rect x="${t.x * C2 - 1}" y="${t.y * C2 - 1}" width="${C2 + 1}" height="${C2 + 1}" fill="${col(r)}" stroke="#000" stroke-width=".6"><title>${esc4(r ? r.name : t.pn)}: ${esc4(t.cn)} L${t.l ?? "?"} [${t.x}:${t.y}]${t.a ? " " + esc4(t.a) : ""}</title></rect>`;
       }).join("");
       const mine = own.map((o) => `<circle cx="${o.x * C2 + C2 / 2}" cy="${o.y * C2 + C2 / 2}" r="${C2}" fill="none" stroke="#1b8f1b" stroke-width="1.6"><title>Your town ${esc4(o.name)} [${o.x}:${o.y}]</title></circle>`).join("");
-      svg = `<svg class="tntMapSvg" viewBox="${mapVbText()}" style="width:min(100%,calc(100vh - 215px));aspect-ratio:1/1;background:#f3ead0;border:1px solid #d9c98f;display:block;margin:2px auto;cursor:grab;touch-action:none">${occ}${axis}${sel}${mine}${dots}</svg>
+      svg = `<svg class="tntMapSvg" viewBox="${mapVbText()}" style="width:min(100%,calc(100vh - 215px));aspect-ratio:1/1;background:#f3ead0;border:1px solid #d9c98f;display:block;margin:2px auto;cursor:grab;touch-action:none">${occ}${axis}${sel2}${mine}${dots}</svg>
           `;
     }
     const wait = w && Date.now() - w.at < IKA_WAIT;
@@ -8964,13 +9093,13 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     if (!first) return;
     const values = [...first.options].map((o) => o.value), start = first.value;
     const pick = async (v) => {
-      const sel = find2();
-      if (!sel) return false;
-      sel.value = v;
+      const sel2 = find2();
+      if (!sel2) return false;
+      sel2.value = v;
       await new Promise((res) => {
         hsWaiter = res;
         setTimeout(res, 4e3);
-        sel.dispatchEvent(new Event("change", { bubbles: true }));
+        sel2.dispatchEvent(new Event("change", { bubbles: true }));
       });
       await new Promise((r) => setTimeout(r, 500));
       return true;
@@ -9032,9 +9161,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   var hsReplySeen = false;
   function scanHighscoreDom() {
     if (hsDomDone || hsReplySeen) return;
-    const sel = [...document.querySelectorAll("select")].find((x) => !x.closest("#tntOptionsView") && /Total|score|builder|Donate/i.test(x.textContent) && x.options.length >= 5 && x.closest("form, .content, .contentBox01h"));
-    if (!sel) return;
-    const box2 = sel.closest(".mainContentScroll, .mainContent, #mainview, .contentBox01h") || sel.closest("form");
+    const sel2 = [...document.querySelectorAll("select")].find((x) => !x.closest("#tntOptionsView") && /Total|score|builder|Donate/i.test(x.textContent) && x.options.length >= 5 && x.closest("form, .content, .contentBox01h"));
+    if (!sel2) return;
+    const box2 = sel2.closest(".mainContentScroll, .mainContent, #mainview, .contentBox01h") || sel2.closest("form");
     if (!box2) return;
     const clone2 = box2.cloneNode(true);
     clone2.querySelectorAll("select").forEach((cs, i) => {
@@ -9352,17 +9481,17 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       return true;
     }
     if (!dragIsl) return false;
-    const clear = () => document.querySelectorAll("[data-isl-order].tntDragOver").forEach((x) => x.classList.remove("tntDragOver"));
+    const clear2 = () => document.querySelectorAll("[data-isl-order].tntDragOver").forEach((x) => x.classList.remove("tntDragOver"));
     if (e.type === "dragover") {
       if (fr && fr !== dragIsl && fr.parentElement === dragIsl.parentElement) {
         e.preventDefault();
-        clear();
+        clear2();
         fr.classList.add("tntDragOver");
       }
       return true;
     }
     if (e.type === "dragend") {
-      clear();
+      clear2();
       dragIsl = null;
       return true;
     }
@@ -9376,7 +9505,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         root.islandOrder = [...fr.parentElement.querySelectorAll(":scope > [data-isl-order]")].map((x) => x.getAttribute("data-isl-order"));
         save();
       }
-      clear();
+      clear2();
       dragIsl = null;
       return true;
     }
@@ -10663,8 +10792,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const v = o.maxOf(b);
         if (typeof o.maxCustom === "function") {
           const custom = o.maxCustom(b);
-          const sel = `<select class="tnt_cfg_select" data-limit-mode="${esc5(b)}" title="Highest building level = the highest combined level any of your towns has${v ? " (now " + v + ")" : ""}. Custom = your own number."><option value="highest"${custom ? "" : " selected"}>Highest building level</option><option value="custom"${custom ? " selected" : ""}>Custom</option></select>`;
-          return custom ? sel + textInput(`data-limit-building="${esc5(b)}"`, v || "", "Max level for the combined number shown in this column") : sel;
+          const sel2 = `<select class="tnt_cfg_select" data-limit-mode="${esc5(b)}" title="Highest building level = the highest combined level any of your towns has${v ? " (now " + v + ")" : ""}. Custom = your own number."><option value="highest"${custom ? "" : " selected"}>Highest building level</option><option value="custom"${custom ? " selected" : ""}>Custom</option></select>`;
+          return custom ? sel2 + textInput(`data-limit-building="${esc5(b)}"`, v || "", "Max level for the combined number shown in this column") : sel2;
         }
         return textInput(`data-limit-building="${esc5(b)}"`, v || "", "Max level for the combined number shown in this column (empty = default)");
       }
@@ -10760,6 +10889,232 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     return out + html.slice(pos);
   }
 
+  // src/modules/resourceOverview/troopSend.js
+  var sel = /* @__PURE__ */ new Set();
+  var selKind = null;
+  var bound = false;
+  var TABLES = "#tnt_army_table, #tnt_navy_table";
+  var isDry = () => tnt.settings.get("troopsDryRun", true) !== false;
+  var cityName = (id) => tnt.data.storage.city?.[id]?.name || String(id);
+  function toast2(msg) {
+    let t = document.getElementById("tntShipToast");
+    if (!t) {
+      t = document.createElement("div");
+      t.id = "tntShipToast";
+      t.style.cssText = "position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#2b2418;color:#f3e6bd;padding:8px 14px;border-radius:6px;z-index:100001;font:13px Arial,sans-serif;max-width:80vw";
+      document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.style.display = "block";
+    clearTimeout(toast2._t);
+    toast2._t = setTimeout(() => {
+      t.style.display = "none";
+    }, 6e3);
+  }
+  function paint() {
+    document.querySelectorAll(`${TABLES.split(", ").map((t) => t + " td.tnt_unit[data-unit]").join(", ")}`).forEach((td) => {
+      const on = sel.has(`${td.closest("tr").dataset.cityId}|${td.dataset.unit}`);
+      td.style.outline = on ? "2px solid #2e7d32" : "";
+      td.style.outlineOffset = on ? "-2px" : "";
+      td.style.backgroundColor = on ? "#d9efc9" : "";
+    });
+  }
+  function clear() {
+    sel.clear();
+    selKind = null;
+    paint();
+  }
+  var atHome = (cityId, code, kind) => tnt.data.storage.city?.[cityId]?.[kind]?.[code] || 0;
+  function toggle(cityId, code, kind, add) {
+    if (selKind && selKind !== kind) {
+      sel.clear();
+    }
+    selKind = kind;
+    const key2 = `${cityId}|${code}`;
+    if (!add) {
+      const only = sel.size === 1 && sel.has(key2);
+      sel.clear();
+      if (!only) sel.add(key2);
+    } else if (sel.has(key2)) sel.delete(key2);
+    else sel.add(key2);
+    if (!sel.size) selKind = null;
+    paint();
+  }
+  function plan(dstId, wanted) {
+    const bySrc = {};
+    for (const key2 of sel) {
+      const [src, code] = key2.split("|");
+      if (String(src) === String(dstId)) continue;
+      const n2 = wanted(src, code);
+      if (n2 > 0) (bySrc[src] || (bySrc[src] = {}))[code] = n2;
+    }
+    return bySrc;
+  }
+  async function send(dstId, wanted = (src, code) => atHome(src, code, selKind)) {
+    const kind = selKind;
+    const bySrc = plan(dstId, wanted);
+    const srcs = Object.keys(bySrc);
+    if (!srcs.length) {
+      toast2("TNT: nothing to send there (the selected units are already in that town or none are at home).");
+      return;
+    }
+    const dry = isDry();
+    const lines2 = [];
+    for (const src of srcs) {
+      const r = await tnt.ikariam.do.troops.deploy({ srcId: src, dstId, kind, units: bySrc[src], dryRun: dry });
+      if (!r.ok) {
+        lines2.push(`${cityName(src)}: not sent. ${r.text}`);
+        continue;
+      }
+      lines2.push(`${cityName(src)} \u2192 ${cityName(dstId)}: ${r.total} unit${r.total > 1 ? "s" : ""}`);
+      if (!dry) {
+        const city = tnt.data.storage.city?.[src];
+        if (city) {
+          applyTransfer(city, { army: kind === "army" ? r.units : {}, fleet: kind === "fleet" ? r.units : {} }, -1);
+          city.militaryAt = Date.now();
+        }
+      }
+    }
+    if (!dry) {
+      try {
+        tnt.core.storage.save();
+        tnt.dataCollector.show();
+      } catch (e) {
+      }
+    }
+    toast2(`${dry ? "TNT dry run, nothing was sent. Would deploy " : "Deployed "}${lines2.join("; ")}`);
+    clear();
+  }
+  function closeMenu() {
+    document.getElementById("tntTroopMenu")?.remove();
+  }
+  function menu(x, y, items) {
+    closeMenu();
+    const m = document.createElement("div");
+    m.id = "tntTroopMenu";
+    m.style.cssText = `position:fixed;left:${x}px;top:${y}px;z-index:100002;background:#fdf7dd;border:1px solid #542c0f;box-shadow:2px 2px 6px rgba(0,0,0,.4);font:12px Arial,sans-serif;min-width:200px;padding:2px 0`;
+    items.forEach((it) => {
+      if (!it) {
+        const hr = document.createElement("div");
+        hr.style.cssText = "border-top:1px solid #d9c79a;margin:2px 0";
+        m.appendChild(hr);
+        return;
+      }
+      const d = document.createElement("div");
+      d.textContent = it.label;
+      d.style.cssText = `padding:4px 12px;${it.off ? "color:#9a9078;" : "cursor:pointer;"}`;
+      if (!it.off) {
+        d.onmouseenter = () => {
+          d.style.background = "#e9d9a8";
+        };
+        d.onmouseleave = () => {
+          d.style.background = "";
+        };
+        d.onclick = () => {
+          closeMenu();
+          it.run();
+        };
+      }
+      m.appendChild(d);
+    });
+    document.body.appendChild(m);
+  }
+  function dialog(dstId) {
+    const rows2 = [...sel].map((k) => {
+      const [src, code] = k.split("|");
+      return { src, code, max: atHome(src, code, selKind) };
+    }).filter((r) => r.max > 0 && String(r.src) !== String(dstId));
+    if (!rows2.length) {
+      toast2("TNT: select units that are at home in another town first.");
+      return;
+    }
+    document.getElementById("tntTroopDlg")?.remove();
+    const d = document.createElement("div");
+    d.id = "tntTroopDlg";
+    d.style.cssText = "position:fixed;left:50%;top:30%;transform:translateX(-50%);z-index:100003;background:#fdf7dd;border:2px solid #542c0f;padding:10px 14px;font:12px Arial,sans-serif;box-shadow:3px 3px 10px rgba(0,0,0,.5)";
+    const unitName = (c) => (selKind === "army" ? TNT_ARMY_UNITS : TNT_FLEET_UNITS).find((u) => u.code === c)?.name || c;
+    d.innerHTML = `<div style="font-weight:bold;margin-bottom:6px">Deploy to ${cityName(dstId)}${isDry() ? " (dry run)" : ""}</div>` + rows2.map((r, i) => `<div style="margin:3px 0"><span style="display:inline-block;width:150px">${cityName(r.src)}, ${unitName(r.code)}</span><input type="number" min="0" max="${r.max}" value="${r.max}" data-i="${i}" style="width:70px"> of ${r.max}</div>`).join("") + '<div style="margin-top:8px;text-align:right"><button data-a="go">Deploy</button> <button data-a="no">Cancel</button></div>';
+    document.body.appendChild(d);
+    d.onclick = (e) => {
+      const a = e.target.dataset?.a;
+      if (!a) return;
+      if (a === "no") return d.remove();
+      const amounts = {};
+      d.querySelectorAll("input").forEach((inp) => {
+        const r = rows2[Number(inp.dataset.i)];
+        amounts[`${r.src}|${r.code}`] = Math.max(0, Math.min(r.max, Math.floor(Number(inp.value) || 0)));
+      });
+      d.remove();
+      send(dstId, (src, code) => amounts[`${src}|${code}`] || 0);
+    };
+  }
+  function onContext(e) {
+    const td = e.target.closest?.(`${TABLES.split(", ").map((t) => t + " td").join(", ")}`);
+    if (!td) return;
+    const table = td.closest("table"), kind = table.id === "tnt_army_table" ? "army" : "fleet";
+    const tr = td.closest("tr"), cityId = tr?.dataset.cityId;
+    if (!cityId) return;
+    const unitCell = td.matches("td.tnt_unit[data-unit]");
+    const cityCell = td.matches("td.tnt_city");
+    if (!unitCell && !cityCell) return;
+    e.preventDefault();
+    const items = [];
+    if (unitCell) {
+      const code = td.dataset.unit;
+      items.push({ label: "Select this cell", run: () => toggle(cityId, code, kind, true) });
+      items.push({ label: "Select this unit in every town", run: () => {
+        if (selKind !== kind) sel.clear();
+        selKind = kind;
+        Object.keys(tnt.data.storage.city || {}).forEach((id) => {
+          if (atHome(id, code, kind) > 0) sel.add(`${id}|${code}`);
+        });
+        paint();
+      } });
+      items.push({ label: "Select everything in this town", run: () => {
+        if (selKind !== kind) sel.clear();
+        selKind = kind;
+        Object.keys(tnt.data.storage.city?.[cityId]?.[kind] || {}).forEach((c) => {
+          if (atHome(cityId, c, kind) > 0) sel.add(`${cityId}|${c}`);
+        });
+        paint();
+      } });
+    }
+    if (cityCell) {
+      const ok = sel.size > 0 && selKind === kind;
+      items.push({ label: ok ? `Deploy selection to ${cityName(cityId)} (all)` : "Deploy selection here (select units first)", off: !ok, run: () => send(cityId) });
+      items.push({ label: "Deploy half of the selection here", off: !ok, run: () => send(cityId, (s, c) => Math.floor(atHome(s, c, kind) / 2)) });
+      items.push({ label: "Choose amounts and deploy\u2026", off: !ok, run: () => dialog(cityId) });
+    }
+    items.push(null, { label: "Clear selection", off: !sel.size, run: clear });
+    menu(e.clientX, e.clientY, items);
+  }
+  function bind() {
+    if (bound) return;
+    bound = true;
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest) return;
+      const cell = e.target.closest(`${TABLES.split(", ").map((t) => t + " td").join(", ")}`);
+      const menuEl = e.target.closest("#tntTroopMenu");
+      if (!menuEl) closeMenu();
+      if (!cell) return;
+      const table = cell.closest("table"), kind = table.id === "tnt_army_table" ? "army" : "fleet";
+      const cityId = cell.closest("tr")?.dataset.cityId;
+      if (cell.matches("td.tnt_unit[data-unit]")) {
+        if (!cityId) return;
+        e.preventDefault();
+        e.stopPropagation();
+        toggle(cityId, cell.dataset.unit, kind, e.ctrlKey || e.metaKey);
+        return;
+      }
+      if (cell.matches("td.tnt_city") && sel.size && selKind === kind && cityId) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        send(cityId);
+      }
+    }, true);
+    document.addEventListener("contextmenu", onContext);
+  }
+
   // src/modules/resourceOverview/tableBuilder.js
   var capitalMark = (city) => city && city.isCapital ? '<img class="tnt_capital" src="//gf1.geo.gfsrv.net/cdn6c/25dc11c13d58746265b98c96fed611.png" alt="Capital" title="Capital" style="float:right;height:16px;width:auto;margin-left:4px">' : "";
   var RESOURCE_GROUPS = ["cityInfo", "resources", "military", "mines", "transport"];
@@ -10798,8 +11153,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       ids.forEach((cityId) => {
         const city = cities[cityId];
         if (!city) return;
-        const sel = cityId == currentCityId ? ' class="tnt_selected"' : "";
-        html += `<tr data-city-id="${cityId}"${sel}><td class="tnt_city tnt_left" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood)} ${tnt.get.city.name(cityId)}</a></td></tr>`;
+        const sel2 = cityId == currentCityId ? ' class="tnt_selected"' : "";
+        html += `<tr data-city-id="${cityId}"${sel2}><td class="tnt_city tnt_left" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood)} ${tnt.get.city.name(cityId)}</a></td></tr>`;
       });
       return html + "</tbody></table>";
     },
@@ -11341,7 +11696,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           const n2 = known ? city[kind][u.code] || 0 : 0;
           sum2 += n2;
           const dim = known && !n2 && statusIn(u, city) === false;
-          html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? " tnt_unavail" : ""}${known && n2 ? tipCell("unitcell:" + u.code, cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;${dim ? DIM_BG : "background-color:#fdf7dd;"}">${known ? num12(n2) : "?"}</td>`;
+          html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? " tnt_unavail" : ""}${known && n2 ? tipCell("unitcell:" + u.code, cityId) : ""}"${known && n2 ? ` data-unit="${u.code}"` : ""} style="padding:4px;text-align:right;border:1px solid #000;${dim ? DIM_BG : "background-color:#fdf7dd;"}">${known ? num12(n2) : "?"}</td>`;
         });
         html += `<td class="tnt_unit tnt_${kind}_sum${known && sum2 ? tipCell(kind === "army" ? "army" : "navy", cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num12(sum2) : "?"}</td>`;
         const dmg = known ? groupMaxDamage(city[kind]).total : 0;
@@ -11374,6 +11729,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     fillMilitaryTables() {
       $("#tnt_info_army_content").html(this.buildTable("army"));
       $("#tnt_info_navy_content").html(this.buildTable("navy"));
+      paint();
       if (tnt.events && tnt.events.syncViewButtons) tnt.events.syncViewButtons();
     },
     buildBuildingTable() {
@@ -11601,6 +11957,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     attachEventHandlers() {
       this.attachGroupDragHandlers();
       this.attachColumnDragHandlers();
+      bind();
       $(document).off("click", ".tnt_city_link").on("click", ".tnt_city_link", function(event) {
         event.preventDefault();
         event.stopPropagation();
@@ -11956,7 +12313,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
 #tntShipToast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#2b2418;color:#f3e6bd;padding:8px 14px;border-radius:6px;z-index:100001;font:13px Arial,sans-serif;max-width:80vw}`;
     document.head.appendChild(s);
   }
-  function toast2(msg) {
+  function toast3(msg) {
     let t = document.getElementById("tntShipToast");
     if (!t) {
       t = document.createElement("div");
@@ -11965,8 +12322,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     }
     t.textContent = msg;
     t.style.display = "block";
-    clearTimeout(toast2._t);
-    toast2._t = setTimeout(() => {
+    clearTimeout(toast3._t);
+    toast3._t = setTimeout(() => {
       t.style.display = "none";
     }, 5e3);
   }
@@ -11991,7 +12348,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   function openDialog2(res, srcId, dstId) {
     const src = townFacts(srcId, res), dst = townFacts(dstId, res);
     if (!src || !dst) {
-      toast2("TNT: no data for these towns yet. Visit them once so the table has numbers.");
+      toast3("TNT: no data for these towns yet. Visit them once so the table has numbers.");
       return;
     }
     css();
@@ -12221,8 +12578,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       setField(D, `[data-g="${k}"]`, next);
     }
   }
-  function setField(D, sel, v) {
-    const el = D.ov.querySelector(sel);
+  function setField(D, sel2, v) {
+    const el = D.ov.querySelector(sel2);
     if (el) el.value = val(v);
   }
   function onClick2(e, D) {
@@ -12288,7 +12645,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     noteShipsSent(D.info, D.S, D.F, r);
     bookSent(r, D.srcId, cargo);
     if (!r.ok) {
-      toast2(`TNT: not sent. ${r.text}`);
+      toast3(`TNT: not sent. ${r.text}`);
       return update(D);
     }
     const pf = prefs(), text2 = c.items.filter((i) => i.amount > 0).map((i) => `${fmt3(i.amount)} ${RES_NAME[i.key].toLowerCase()}`).join(" + ");
@@ -12297,7 +12654,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       pf.last[`${D.res}|${D.srcId}|${D.dstId}`] = { ships: D.S };
       savePrefs();
     }
-    toast2(dry ? `TNT dry run: would send ${fleet2} (${text2}) ${D.src.name} \u2192 ${D.dst.name}. Nothing was sent.` : `Sent ${fleet2} (${text2}) ${D.src.name} \u2192 ${D.dst.name}. ${r.text}`);
+    toast3(dry ? `TNT dry run: would send ${fleet2} (${text2}) ${D.src.name} \u2192 ${D.dst.name}. Nothing was sent.` : `Sent ${fleet2} (${text2}) ${D.src.name} \u2192 ${D.dst.name}. ${r.text}`);
     if (dry) tnt.core.debug?.log?.(`[TNT] shipping dry-run body: ${r.body}`, 3);
     if (closeAfter) return closeDialog();
     D.touched = false;
@@ -12328,33 +12685,33 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     try {
       info = applyLedger(await tnt.ikariam.do.transport.prepare(srcId, dstId));
     } catch (e) {
-      toast2("TNT: the route could not be read.");
+      toast3("TNT: the route could not be read.");
       return true;
     }
     const pf = prefs(), cap = info.shipCapacity || 500;
     const p = planShipment({ mode: "ships", p: { ships: last.ships }, shipCap: cap, freeShips: info.freeShips ?? 0, src, dst, reserves: pf.reserves });
     if (p.n <= 0) {
-      toast2("TNT: nothing to send now (no free ships or the reserve is in the way).");
+      toast3("TNT: nothing to send now (no free ships or the reserve is in the way).");
       return true;
     }
     if (res === "wine" && pf.noWineOn !== false && leavesTooLittle(p.srcAfter, src.use, pf.noWineBelowHours)) {
-      toast2(`TNT: wine rule stops this (would leave ${src.name} below ${pf.noWineBelowHours} h of own use).`);
+      toast3(`TNT: wine rule stops this (would leave ${src.name} below ${pf.noWineBelowHours} h of own use).`);
       return true;
     }
     const dry = isDryRun();
     const r = await tnt.ikariam.do.transport.send({ srcId, dstId, cargo: { [res]: p.goods }, ships: p.n, fields: info.fields, dryRun: dry });
     noteShipsSent(info, p.n, 0, r);
     bookSent(r, srcId, { [res]: p.goods });
-    toast2(r.ok ? `${dry ? "TNT dry run: would send" : "Sent"} ${p.n} ship${p.n > 1 ? "s" : ""} (${fmt3(p.goods)} ${RES_NAME[res].toLowerCase()}) ${src.name} \u2192 ${dst.name}.${dry ? " Nothing was sent." : ""}` : `TNT: not sent. ${r.text}`);
+    toast3(r.ok ? `${dry ? "TNT dry run: would send" : "Sent"} ${p.n} ship${p.n > 1 ? "s" : ""} (${fmt3(p.goods)} ${RES_NAME[res].toLowerCase()}) ${src.name} \u2192 ${dst.name}.${dry ? " Nothing was sent." : ""}` : `TNT: not sent. ${r.text}`);
     return true;
   }
-  function bind() {
+  function bind2() {
     const on = (name, fn) => {
       document.addEventListener(name, fn);
       state.handlers.push([name, fn]);
     };
     const cellOf = (e) => e.target && e.target.closest ? e.target.closest(CELL3) : null;
-    const clear = () => document.querySelectorAll("td.tnt_ship_ok,td.tnt_ship_no").forEach((td) => td.classList.remove("tnt_ship_ok", "tnt_ship_no"));
+    const clear2 = () => document.querySelectorAll("td.tnt_ship_ok,td.tnt_ship_no").forEach((td) => td.classList.remove("tnt_ship_ok", "tnt_ship_no"));
     on("mouseover", (e) => {
       const td = cellOf(e);
       if (td && td.getAttribute("draggable") !== "true") td.setAttribute("draggable", "true");
@@ -12373,19 +12730,19 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (!state.drag) return;
       const td = cellOf(e);
       if (!td) return;
-      clear();
+      clear2();
       const ok = td.dataset.resource === state.drag.res && Number(td.dataset.cityId) !== state.drag.cityId;
       td.classList.add(ok ? "tnt_ship_ok" : "tnt_ship_no");
       if (ok) e.preventDefault();
     });
     on("dragend", () => {
       state.drag = null;
-      clear();
+      clear2();
     });
     on("drop", (e) => {
       const d = state.drag;
       state.drag = null;
-      clear();
+      clear2();
       const td = cellOf(e);
       if (!d || !td) return;
       const res = td.dataset.resource, dstId = Number(td.dataset.cityId);
@@ -12405,7 +12762,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     name: "Shipping",
     description: "Drag a resource number onto the same resource of another town to send goods (dialog with ships, fill target, keep in source, reserve rules)",
     init() {
-      bind();
+      bind2();
     },
     destroy() {
       state.handlers.forEach(([n2, f]) => document.removeEventListener(n2, f));
@@ -12534,9 +12891,9 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const found = cityList(parent, cities);
     if (!found) return false;
     const { entries, ids } = found;
-    const plan = planList(ids, order);
-    if (!plan) return false;
-    const nodes = plan.slots.map((i) => entries[i]);
+    const plan2 = planList(ids, order);
+    if (!plan2) return false;
+    const nodes = plan2.slots.map((i) => entries[i]);
     const classes = nodes.map((n2) => SLOT_CLASSES.map((c) => n2.classList.contains(c)));
     const markers = nodes.map((n2) => {
       const m = document.createComment("tnt");
@@ -12544,7 +12901,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       return m;
     });
     nodes.forEach((n2) => parent.removeChild(n2));
-    plan.sorted.forEach((srcIndex, k) => {
+    plan2.sorted.forEach((srcIndex, k) => {
       const node = entries[srcIndex];
       SLOT_CLASSES.forEach((c, ci) => node.classList.toggle(c, classes[k][ci]));
       parent.insertBefore(node, markers[k]);
@@ -13091,7 +13448,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     },
     // Tooltip of one resource number (one own city, one resource): stock against capacity as a bar, production, time to full.
     // The stock is what was seen last; "est" adds the production since then.
-    resourceTip(city, key2, cityName, resName, cityId) {
+    resourceTip(city, key2, cityName2, resName, cityId) {
       const f = resourceFacts(city, key2);
       const pct3 = f.stock !== null && f.capacity ? Math.round(f.stock / f.capacity * 100) : null;
       const top = [];
@@ -13134,7 +13491,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       return tip({
         minWidth: 340,
         // the warehouse bar text holds three numbers
-        title: `${resName} \xB7 ${cityName}`,
+        title: `${resName} \xB7 ${cityName2}`,
         tag: f.stock !== null && pct3 === null ? fmt(f.stock) : "",
         // from the top: header, Transport, Production, bars, chips, the town's own production figures, age strip. The tooltip opens above the
         // cursor, so what matters most (bars, figures) sits at the bottom, next to the number being hovered.
@@ -13431,17 +13788,17 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         const storeCity = tnt.data.storage.city?.[cityId];
         const storeForeignCity = tnt.data.storage.foreign?.[cityId];
         const allCities = tnt.get.player.list.cities() || {};
-        const cityName = cityLabel(storeCity || storeForeignCity || allCities?.[cityId] || {}, storeCity?.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`);
+        const cityName2 = cityLabel(storeCity || storeForeignCity || allCities?.[cityId] || {}, storeCity?.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`);
         const names2 = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal Glass", sulfur: "Sulfur" };
         let html;
         if (context === "cell" && RESOURCE_KEYS.includes(key2) && storeCity) {
-          html = tnt.tooltip.resourceTip(storeCity, key2, key2 === "wood" ? tnt.dataCollector.getIcon(0) + " " + cityLabel(storeCity || {}, storeCity?.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`, true) : cityName, names2[key2], cityId);
+          html = tnt.tooltip.resourceTip(storeCity, key2, key2 === "wood" ? tnt.dataCollector.getIcon(0) + " " + cityLabel(storeCity || {}, storeCity?.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`, true) : cityName2, names2[key2], cityId);
         } else if (RESOURCE_KEYS.includes(key2)) {
           const p1 = tnt.utils.calculateProduction(cityId, 1)[key2], p24 = tnt.utils.calculateProduction(cityId, 24)[key2];
-          html = tip({ title: `${names2[key2]} \xB7 ${cityName}`, chipLines: [[chip({ label: "prod", value: `+${p1}`, unit: "/h" }), chip({ label: "24h", value: p24 })]], notes: [template2.body] });
+          html = tip({ title: `${names2[key2]} \xB7 ${cityName2}`, chipLines: [[chip({ label: "prod", value: `+${p1}`, unit: "/h" }), chip({ label: "24h", value: p24 })]], notes: [template2.body] });
         } else {
           const value = storeCity?.[key2] ?? storeForeignCity?.[key2];
-          html = tip({ title: `${template2.title ? replaceAll(template2.title, {}) : key2}${context === "cell" ? ` \xB7 ${cityName}` : ""}`, tag: context === "cell" && value !== void 0 ? fmt(value) : "", notes: context === "cell" ? [] : [template2.body] });
+          html = tip({ title: `${template2.title ? replaceAll(template2.title, {}) : key2}${context === "cell" ? ` \xB7 ${cityName2}` : ""}`, tag: context === "cell" && value !== void 0 ? fmt(value) : "", notes: context === "cell" ? [] : [template2.body] });
         }
         tnt.tooltip.bindToElement($el, html, true);
         return;
@@ -13473,7 +13830,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         });
         const allCities = tnt.get.player.list.cities() || {};
         const city = tnt.data.storage.city?.[cityId] || tnt.data.storage.foreign?.[cityId] || {};
-        const cityName = cityLabel(city.name ? city : allCities?.[cityId] || city, city.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`);
+        const cityName2 = cityLabel(city.name ? city : allCities?.[cityId] || city, city.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`);
         let levelSum = 0;
         let levelText = "", levelNote = "", status = null, cellBlocks = [], thBars = [], thTop = [], thFoot = "";
         if (context === "cell") {
@@ -13526,7 +13883,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           status = upgr ? null : levels.some((b) => b.upgradable) ? { text: "upgradable", kind: "good" } : null;
         }
         const replacements = {
-          cityName,
+          cityName: cityName2,
           buildingName: key2 === "palaceOrColony" ? "Palace / Governor's Residence" : def.name || key2,
           levelSum: String(levelSum),
           levelText,
@@ -14320,12 +14677,12 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           reqChips.push(chip({ label: icon("research", "research needed"), value: `${st.req.research.name}${has === true ? "" : has === false ? " - missing" : " - unknown"}`, kind: has === true ? "good" : has === false ? "bad" : "est" }));
           if (has !== true) {
             const ri = tnt.data.storage.researchInfo || {};
-            const plan = researchPlan(st.req.research.id, tnt.data.storage.research || {}, TNT_RESEARCH, ri.points || 0, ri.perHour || 0);
-            if (has === false && plan.missing.length) {
-              reqChips.push(chip({ label: "researches to go", value: String(plan.missing.length), kind: "bad" }));
-              reqChips.push(chip({ label: icon("research", "research points needed"), value: plan.points ? fmt(plan.points) + (plan.unknownCost ? "+" : "") : "?", kind: plan.unknownCost ? "est" : void 0 }));
-              if (plan.hours !== null && plan.points) reqChips.push(chip({ label: icon("time", "time to the research"), value: plan.hours <= 0 ? "enough points" : "~" + formatDuration(plan.hours * 3600), kind: "est" }));
-              if (plan.points && ri.points) reqBars.push(bar({ pct: Math.min(100, ri.points / plan.points * 100), label: icon("research") + " Research points", right: `${fmt(ri.points)} / ${fmt(plan.points)}`, kind: ri.points >= plan.points ? "ok" : "warn" }));
+            const plan2 = researchPlan(st.req.research.id, tnt.data.storage.research || {}, TNT_RESEARCH, ri.points || 0, ri.perHour || 0);
+            if (has === false && plan2.missing.length) {
+              reqChips.push(chip({ label: "researches to go", value: String(plan2.missing.length), kind: "bad" }));
+              reqChips.push(chip({ label: icon("research", "research points needed"), value: plan2.points ? fmt(plan2.points) + (plan2.unknownCost ? "+" : "") : "?", kind: plan2.unknownCost ? "est" : void 0 }));
+              if (plan2.hours !== null && plan2.points) reqChips.push(chip({ label: icon("time", "time to the research"), value: plan2.hours <= 0 ? "enough points" : "~" + formatDuration(plan2.hours * 3600), kind: "est" }));
+              if (plan2.points && ri.points) reqBars.push(bar({ pct: Math.min(100, ri.points / plan2.points * 100), label: icon("research") + " Research points", right: `${fmt(ri.points)} / ${fmt(plan2.points)}`, kind: ri.points >= plan2.points ? "ok" : "warn" }));
             } else if (has === void 0) {
               reqChips.push(chip({ label: "tip", value: "open the Research Advisor to read your researches", kind: "est" }));
             }

@@ -311,3 +311,6 @@ Own troop moves from the General's list are booked when they arrive: target town
 
 ## Army table follows finished unit production (dev.61, 2026-12-25)
 Open the Mayor's Town News: finished unit production (Barracks rows with unit pictures and counts) is booked into the Army table of the town once, if its troops were read before. Dev report entry "troops: town news booked". Ship rows are assumed, markup not recorded. Unverified in the game.
+
+## Quick send of troops (dev.62, 2026-12-25)
+Army and Navy tables: click a unit cell to select it (Ctrl+click for more), click a town name to deploy everything selected there. Right click: select helpers, deploy all/half, choose amounts. Dry run is on by default (Options > Shipping). Unverified in the game.

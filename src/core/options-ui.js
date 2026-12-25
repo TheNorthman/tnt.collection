@@ -117,6 +117,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
         ]));
         const secShip = section('Shipping (drag a resource number onto the same resource of another town)', rows([
             ['tntShippingDryRun', tnt.settings.get('shippingDryRun', true) !== false, 'Dry run', 'Show everything but do not really send ships. Switch off to send for real.'],
+            ['tntTroopsDryRun', tnt.settings.get('troopsDryRun', true) !== false, 'Troop quick send: dry run', 'Army and Navy tables: select units, click a town to deploy them there. Dry run shows what would be sent without sending. Switch off to send for real.'],
             ['tntShippingShiftDrop', tnt.settings.get('shippingShiftDrop', true) !== false, 'Shift-drop repeats the last amount', 'Hold Shift while dropping to send the last amount of that route without the dialog']
         ]));
 
@@ -395,6 +396,7 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntTooltipShowProduction': 'tooltipShowProduction',
             'tntWorldDimUninhabited': 'worldDimUninhabited',
             'tntShippingDryRun': 'shippingDryRun',
+            'tntTroopsDryRun': 'troopsDryRun',
             'tntShippingShiftDrop': 'shippingShiftDrop'
         };
 
