@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.26
+// @version      3.5.0-dev.27
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7111,6 +7111,10 @@ ${line}
     });
   }
   var islandTitle = (isl) => isl.meta ? `${esc4(isl.meta.islandName || "island " + isl.id)}${isl.meta.x != null ? ` [${isl.meta.x}:${isl.meta.y}]` : ""}` : `island ${isl.id}`;
+  var islandIcons = (isl) => {
+    const m = isl.sum && isl.sum.mines || {}, ic2 = (d) => goodIcon(d).replace("margin-right:4px;", "margin-right:2px;height:14px;");
+    return `${m.wood ? ic2({ kind: "wood" }) : ""}${m.tradegood && m.tradegood.d ? ic2(m.tradegood.d) : ""}`;
+  };
   var weakOn = (recs, id) => recs.filter((r) => {
     const rt = donorRating(r, /* @__PURE__ */ new Set([id]));
     return rt.kind === "bad";
@@ -7133,7 +7137,7 @@ ${line}
     }).join("");
     const weak = weakOn(recs, isl.id);
     return `<div class="tntIcFrame" data-go-idash="${isl.id}" data-isl-order="${isl.id}" draggable="true" title="Open the island dashboard (drag to move this frame)">
-      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;white-space:nowrap"><span style="font-weight:bold;color:#542C0F;overflow:hidden;text-overflow:ellipsis">${islandTitle(isl)} <a class="tntPtGo" data-go-island="${isl.id}" title="Open this island in the game">&#8599;</a></span><span style="color:${COLOR.dim};font-size:10.5px">${isl.towns.length} own town${isl.towns.length === 1 ? "" : "s"} &middot; ${isl.sum.players.length} players</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;white-space:nowrap"><span style="font-weight:bold;color:#542C0F;overflow:hidden;text-overflow:ellipsis">${islandIcons(isl)} ${islandTitle(isl)} <a class="tntPtGo" data-go-island="${isl.id}" title="Open this island in the game">&#8599;</a></span><span style="color:${COLOR.dim};font-size:10.5px">${isl.towns.length} own town${isl.towns.length === 1 ? "" : "s"} &middot; ${isl.sum.players.length} players</span></div>
       ${mines}
       <div style="font-size:10.5px;margin-top:2px">${weak.length ? `<b style="color:${COLOR.down}">${weak.length} weak donor${weak.length === 1 ? "" : "s"}</b>: ${esc4(weak.slice(0, 2).map((r) => r.name).join(", "))}${weak.length > 2 ? "..." : ""}` : `<span style="color:${COLOR.dim}">no weak donors seen</span>`}</div>
     </div>`;
@@ -7479,7 +7483,7 @@ ${line}
       }).join("")}</table>`;
     };
     const players = isl.sum.players;
-    return `${crumbs(islandTitle(isl))}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>${islandTitle(isl)}</h3><div class="content" style="padding:4px 8px;">
+    return `${crumbs(islandTitle(isl))}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>${islandIcons(isl)} ${islandTitle(isl)}</h3><div class="content" style="padding:4px 8px;">
       <div>Your towns here: <b>${esc4(isl.towns.join(", ") || "none")}</b> <a class="tntPtGo" data-go-island="${id}">open the island in the game</a></div>
       ${frameOn("icIsl_wood") ? mineSection("wood") : ""}${frameOn("icIsl_lux") ? mineSection("tradegood") : ""}
       ${frameOn("icIsl_players") ? `<h4>Players with towns on this island (${players.length})</h4>

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: resource icons on island names (3.5.0-dev.27)
+- The island frames and the island dashboard title show the wood icon and the luxury good icon of the island in front of the name (only for mines TNT has seen).
+
 ### Fixed: a fully read player still counted as waiting (3.5.0-dev.26)
 - Seen in the dev.25 report from s62 (Dragon Lord: all lists read, last read stamp 886 min old): a player whose lists were all read but whose run did not end properly never got his read stamp, and the reader never picked him again because nothing was due. He is now stamped with the time of his newest list.
 

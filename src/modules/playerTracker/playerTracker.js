@@ -341,6 +341,8 @@ function ownIslandList(recs) {
     return [...map.values()].map(o => { const sum = islandSummary(recs, o.id); const meta = (sum.mines.wood || sum.mines.tradegood || {}).d || null; return { ...o, sum, meta }; });
 }
 const islandTitle = (isl) => (isl.meta ? `${esc(isl.meta.islandName || 'island ' + isl.id)}${isl.meta.x != null ? ` [${isl.meta.x}:${isl.meta.y}]` : ''}` : `island ${isl.id}`);
+// the island's resources in front of its name: wood and the luxury good (only what has been seen)
+const islandIcons = (isl) => { const m = (isl.sum && isl.sum.mines) || {}, ic = (d) => goodIcon(d).replace('margin-right:4px;', 'margin-right:2px;height:14px;'); return `${m.wood ? ic({ kind: 'wood' }) : ''}${m.tradegood && m.tradegood.d ? ic(m.tradegood.d) : ''}`; };
 const weakOn = (recs, id) => recs.filter(r => { const rt = donorRating(r, new Set([id])); return rt.kind === 'bad'; });
 
 // the island frames in the order the user dragged them (storage playerTracker.islandOrder, island ids); new islands go last
@@ -359,7 +361,7 @@ function islandFrame(isl, recs) {
     }).join('');
     const weak = weakOn(recs, isl.id);
     return `<div class="tntIcFrame" data-go-idash="${isl.id}" data-isl-order="${isl.id}" draggable="true" title="Open the island dashboard (drag to move this frame)">
-      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;white-space:nowrap"><span style="font-weight:bold;color:#542C0F;overflow:hidden;text-overflow:ellipsis">${islandTitle(isl)} <a class="tntPtGo" data-go-island="${isl.id}" title="Open this island in the game">&#8599;</a></span><span style="color:${COLOR.dim};font-size:10.5px">${isl.towns.length} own town${isl.towns.length === 1 ? '' : 's'} &middot; ${isl.sum.players.length} players</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;white-space:nowrap"><span style="font-weight:bold;color:#542C0F;overflow:hidden;text-overflow:ellipsis">${islandIcons(isl)} ${islandTitle(isl)} <a class="tntPtGo" data-go-island="${isl.id}" title="Open this island in the game">&#8599;</a></span><span style="color:${COLOR.dim};font-size:10.5px">${isl.towns.length} own town${isl.towns.length === 1 ? '' : 's'} &middot; ${isl.sum.players.length} players</span></div>
       ${mines}
       <div style="font-size:10.5px;margin-top:2px">${weak.length ? `<b style="color:${COLOR.down}">${weak.length} weak donor${weak.length === 1 ? '' : 's'}</b>: ${esc(weak.slice(0, 2).map(r => r.name).join(', '))}${weak.length > 2 ? '...' : ''}` : `<span style="color:${COLOR.dim}">no weak donors seen</span>`}</div>
     </div>`;
@@ -616,7 +618,7 @@ function islandDashboard(recs, id) {
           return row(x.name, x.amount, x.workers, gauge(rt.ratio == null ? rt : rt, true), 'info', `<a class="tntPtGo" data-go-player="${esc(rec ? rk(rec) : x.name)}">${esc(x.name)}</a>`, rec ? ' ' + stateChip(rec) : ''); }).join('')}</table>`;
     };
     const players = isl.sum.players;
-    return `${crumbs(islandTitle(isl))}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>${islandTitle(isl)}</h3><div class="content" style="padding:4px 8px;">
+    return `${crumbs(islandTitle(isl))}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>${islandIcons(isl)} ${islandTitle(isl)}</h3><div class="content" style="padding:4px 8px;">
       <div>Your towns here: <b>${esc(isl.towns.join(', ') || 'none')}</b> <a class="tntPtGo" data-go-island="${id}">open the island in the game</a></div>
       ${frameOn('icIsl_wood') ? mineSection('wood') : ''}${frameOn('icIsl_lux') ? mineSection('tradegood') : ''}
       ${frameOn('icIsl_players') ? `<h4>Players with towns on this island (${players.length})</h4>
