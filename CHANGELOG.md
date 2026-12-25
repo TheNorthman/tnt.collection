@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: build queue arrow on buildings that are not waiting (3.5.0-dev.31)
+- Ronny saw the queue arrow in Rayong where nothing was queued. The stored queue of a town is only refreshed while its Construction List box is on screen, so an old entry stayed. An entry now only counts while its level is above the building's current level. New dev report probe "building queue: stored per city" (entries, age, level now vs queued) to find the real cause if it still shows.
+
 ### Changed: luxury icon on the "Sent from" towns too (3.5.0-dev.30)
 - In Spies abroad the own towns in the Sent from column show the luxury icon of their island (from the stored town's island coordinates).
 

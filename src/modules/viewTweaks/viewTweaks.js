@@ -275,6 +275,7 @@ export const viewTweaksModule = {
             tnt.core.storage.save();
         }));
         tnt.debug?.probe?.('wine: header vs tavern', () => Object.fromEntries(Object.entries(tnt.data.storage.city || {}).map(([id, c]) => [c.name || id, { wineSpending: c.wineSpending, headerAtTavern: c.wineHeaderAtTavern, tavernWine: c.tavern?.wine }])));
+        tnt.debug?.probe?.('building queue: stored per city', () => Object.entries(tnt.data.storage.city || {}).map(([id, c]) => ({ id, name: c.name, seenMin: c.buildQueue ? Math.round((Date.now() - c.buildQueue.seenAt) / 60000) : null, queue: c.buildQueue ? c.buildQueue.items : null, count: c.buildQueue ? c.buildQueue.count : null, levels: c.buildQueue ? c.buildQueue.items.map(q => { const b = Object.values(c.buildings || {}).flat().find(x => x && String(x.position) === String(q.position)); return b ? `${b.name || ''} pos ${q.position} now ${b.level} -> ${q.level}` : `pos ${q.position} ?`; }) : null })));
         tnt.debug?.probe?.('building queue: sidebar box', () => { const q = readQueueFromPage(); return q ? { parsed: q.parsed, html: q.html.replace(/\s+/g, ' ').slice(0, 3000) } : 'the Building Construction List box is not open (premium accounts only)'; });
         tnt.debug?.probe?.('movements: stored and per own town', () => {
             const mv = tnt.data.storage.movements, now = Date.now();

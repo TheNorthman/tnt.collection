@@ -786,7 +786,7 @@ tnt.tableBuilder = {
 
         // premium building queue (city.buildQueue, read from the Building Construction List): a little green arrow when a building of this cell waits in the queue
         const bq = tnt.data?.storage?.city?.[cityId]?.buildQueue;
-        const queued = !!(bq && Array.isArray(bq.items) && buildingArray.some(b => bq.items.some(q => String(q.position) === String(b.position))));
+        const queued = !!(bq && Array.isArray(bq.items) && buildingArray.some(b => bq.items.some(q => String(q.position) === String(b.position) && (q.level == null || typeof b.level !== 'number' || q.level > b.level))));   // an entry whose level is already reached is finished, not waiting
         const maxedLvl = tnt.settings.getMaxedLvl(buildingType);
         // Upgrading (brown) wins over max level (green): a maxed building that is being upgraded stays brown
         if (maxedLvl && !hasConstruction && levelSum >= maxedLvl) {
