@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.32
+// @version      3.5.0-dev.33
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -10624,6 +10624,10 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       });
       const tKinds = ["transporter", "freighter"].filter((k) => this.configMode.resources || sortedCityIds.some((id) => shipsIn[id][k] > 0));
       if (!tKinds.length) settings.showTransport = false;
+      if (settings.showHappiness && !this.configMode.resources) {
+        const sats = sortedCityIds.map((id) => tnt.data?.storage?.city?.[id]?.townHall?.satisfaction);
+        if (sats.length && sats.every((v) => Number.isFinite(v) && v > 0 && v < 90)) settings.showHappiness = false;
+      }
       let cityColspan = 0;
       if (settings.showTownHall) cityColspan++;
       if (settings.showPalace) cityColspan++;

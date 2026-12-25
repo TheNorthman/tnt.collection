@@ -130,6 +130,11 @@ tnt.tableBuilder = {
         // a column only shows while some town has ships of its kind coming (config mode shows both)
         const tKinds = ['transporter', 'freighter'].filter(k => this.configMode.resources || sortedCityIds.some(id => shipsIn[id][k] > 0));
         if (!tKinds.length) settings.showTransport = false;
+        // Happiness only shows while some town needs a look: it hides when every town's figure is known, above 0 and below 90 (config mode shows it always)
+        if (settings.showHappiness && !this.configMode.resources) {
+            const sats = sortedCityIds.map(id => tnt.data?.storage?.city?.[id]?.townHall?.satisfaction);
+            if (sats.length && sats.every(v => Number.isFinite(v) && v > 0 && v < 90)) settings.showHappiness = false;
+        }
 
         // Calculate colspan for City and Resources columns, based on enabled settings
         let cityColspan = 0; // Town Hall, Palace / Governor and the optional city info columns (the City name column is not counted)

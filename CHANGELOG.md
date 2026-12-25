@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Happiness column hides itself while all is well (3.5.0-dev.33)
+- Ronny: hide the Happiness column with the other auto-hiding columns when all towns are positive and below 90. It now hides when every town has a known figure above 0 and below 90; one unknown, negative or 90+ town brings it back. Config mode always shows it. My reading of "in + and <90" is a guess; no on/off option yet.
+
 ### Fixed: big minus happiness after clicking through the Tavern of many towns (3.5.0-dev.32)
 - Ronny updated every Tavern in a row and some towns (København on s62, Chonburi, Laem Chabang and Pak Chong on s63) ended with "wine served 0" stored while the game's header said 236 or 254, so the Happiness column showed about -2,259 until the next read. The Tavern window is read 1.2 s and 3.5 s after the view arrives; when the next town had already been opened the window was another town's or half drawn. The read now only counts for the town it was planned for, and a 0 while the header still shows wine in use is ignored (except right after Cheers!). Cause is from the report probe "wine: header vs tavern"; the fix is unverified in the game.
 
