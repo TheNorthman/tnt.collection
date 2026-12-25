@@ -581,9 +581,8 @@ tnt.tableBuilder = {
         let any = false;
         sortedCityIds.forEach(id => {
             const c = cities[id] || {};
-            const own = incomingTo(tnt.data.storage.movements, id, now, null, c.cityName || c.name || null).filter(f => f.troops);
-            const have = new Set(own.map(f => f.eventId).filter(Boolean));
-            const rows = own.concat(troopsTo(tnt.data.storage.troopMoves, id, now).filter(f => !have.has(f.eventId)));
+            // only the General's Troop movements (the Trade Fleet's troop rows gave a wrong count: 9,370 for 793 soldiers)
+            const rows = troopsTo(tnt.data.storage.troopMoves, id, now);
             const part = (f) => (kind === 'army' ? (f.soldiers ?? f.units?.count ?? 0) : (f.warShips ?? 0));
             const used = rows.filter(f => part(f) > 0).sort((a, b) => a.arriveAt - b.arriveAt);
             const n = used.reduce((a, f) => a + part(f), 0);

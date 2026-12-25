@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.49
+// @version      3.5.0-dev.50
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -11103,9 +11103,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       let any = false;
       sortedCityIds.forEach((id) => {
         const c = cities[id] || {};
-        const own = incomingTo(tnt.data.storage.movements, id, now, null, c.cityName || c.name || null).filter((f) => f.troops);
-        const have = new Set(own.map((f) => f.eventId).filter(Boolean));
-        const rows2 = own.concat(troopsTo(tnt.data.storage.troopMoves, id, now).filter((f) => !have.has(f.eventId)));
+        const rows2 = troopsTo(tnt.data.storage.troopMoves, id, now);
         const part = (f) => kind === "army" ? f.soldiers ?? f.units?.count ?? 0 : f.warShips ?? 0;
         const used = rows2.filter((f) => part(f) > 0).sort((a, b) => a.arriveAt - b.arriveAt);
         const n2 = used.reduce((a, f) => a + part(f), 0);
@@ -13638,7 +13636,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   function incomingBlock(cityId, key2 = null, force = false, troopsOnly = false) {
     var _a;
     const mv = tnt.data.storage.movements, now = Date.now();
-    const own = incomingTo(mv, cityId, now, key2, tnt.data.storage.city?.[cityId]?.cityName || tnt.data.storage.city?.[cityId]?.name || null);
+    const own = troopsOnly ? [] : incomingTo(mv, cityId, now, key2, tnt.data.storage.city?.[cityId]?.cityName || tnt.data.storage.city?.[cityId]?.name || null);
     const have = new Set(own.map((f) => f.eventId).filter(Boolean));
     const fleets = own.concat(key2 ? [] : troopsTo(tnt.data.storage.troopMoves, cityId, now).filter((f) => !have.has(f.eventId))).filter((f) => !troopsOnly || f.troops).sort((a, b) => a.arriveAt - b.arriveAt);
     if (!fleets.length) return null;

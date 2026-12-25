@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Army and Navy Transport column reads the General only (3.5.0-dev.50)
+- Ronny: troop movements are in the Military Advisor. The Trade Fleet's troop rows showed 9,370 for a move of 793 soldiers, so the Army/Navy Transport column and its Troop movements tooltip now use only the General's Troop movements (soldiers and war ships by unit type).
+
 ### Army and Navy Transport tooltip shows troops only (3.5.0-dev.49)
 - Ronny: the tooltip of the Transport column in the Army and Navy tables also listed goods shipments. It now shows only the troops on their way, in a frame \"Troop movements\" (own tooltip key troopMoves). The Resources and Buildings tables keep the full Transport frame.
 

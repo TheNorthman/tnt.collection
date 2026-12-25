@@ -120,7 +120,8 @@ function mineWorkers(cityId) {
 // key: only that resource. Returns { html, total, fleets, seenAgo } or null when nothing is coming.
 function incomingBlock(cityId, key = null, force = false, troopsOnly = false) {
     const mv = tnt.data.storage.movements, now = Date.now();
-    const own = incomingTo(mv, cityId, now, key, tnt.data.storage.city?.[cityId]?.cityName || tnt.data.storage.city?.[cityId]?.name || null);
+    // troopsOnly (Army/Navy tables): only the General's Troop movements, the Trade Fleet's troop rows are not used there (their count was wrong)
+    const own = troopsOnly ? [] : incomingTo(mv, cityId, now, key, tnt.data.storage.city?.[cityId]?.cityName || tnt.data.storage.city?.[cityId]?.name || null);
     // soldiers and war ships from the General's Troop movements (deployments are not in the Trade Fleet); not for a single resource
     const have = new Set(own.map(f => f.eventId).filter(Boolean));
     const fleets = own.concat(key ? [] : troopsTo(tnt.data.storage.troopMoves, cityId, now).filter(f => !have.has(f.eventId))).filter(f => !troopsOnly || f.troops).sort((a, b) => a.arriveAt - b.arriveAt);
