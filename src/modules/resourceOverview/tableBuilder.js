@@ -455,14 +455,15 @@ tnt.tableBuilder = {
                     let strips = '';
                     if (pct && pct.length) {
                         // One strip per transport (soonest on top, up to 5), each exactly 1/5 of the cell height, as one bar for the whole way:
-                        // loading (red, like the race track in the Transport frame) + journey (the colour of the goods); the part done is solid,
-                        // the rest paler. A route whose journey time is not learned yet is hatched in the goods colour.
+                        // loading (red, like the race track in the Transport frame) + journey (the colour of the goods); the part done is coloured, the rest
+                        // is left empty with a 1 px dark gray line at the end of the part done. A route whose journey time is not learned yet is hatched in the goods colour.
                         const seg = (l, w, bgc, i) => (w > 0.0001 ? `<span style="position:absolute;left:${(l * 100).toFixed(2)}%;width:${(w * 100).toFixed(2)}%;top:${i * 20}%;height:20%;background:${bgc};"></span>` : '');
                         strips = pct.map(({ v, key }, i) => {
                             const c = GOODS_COLOR[key] || '#7cc47c';
                             if (v === null) return seg(0, 1, `${c}66`, i);   // no estimate possible (island not known): the goods colour, paler
                             const { L, P } = v, dn = Math.min(P, L), jd = Math.max(P, L);
-                            return seg(0, dn, '#ea6b62', i) + seg(dn, L - dn, '#f1c9c4', i) + seg(L, jd - L, c, i) + seg(jd, 1 - jd, '#cdbf94', i);
+                            // no darker track behind the rest; a 1 px dark gray line marks where the transport is now (the end of the coloured part)
+                            return seg(0, dn, '#ea6b62', i) + seg(L, jd - L, c, i) + (P > 0 ? `<span style="position:absolute;left:${(P * 100).toFixed(2)}%;margin-left:${P >= 1 ? -1 : 0}px;width:1px;top:${i * 20}%;height:20%;background:#555;"></span>` : '');
                         }).join('');
                         strips = `<span style="position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;">${strips}</span>`;
                     }

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.19
+// @version      3.5.0-dev.20
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -10874,7 +10874,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
                   const c = GOODS_COLOR[key2] || "#7cc47c";
                   if (v === null) return seg2(0, 1, `${c}66`, i);
                   const { L, P } = v, dn = Math.min(P, L), jd = Math.max(P, L);
-                  return seg2(0, dn, "#ea6b62", i) + seg2(dn, L - dn, "#f1c9c4", i) + seg2(L, jd - L, c, i) + seg2(jd, 1 - jd, "#cdbf94", i);
+                  return seg2(0, dn, "#ea6b62", i) + seg2(L, jd - L, c, i) + (P > 0 ? `<span style="position:absolute;left:${(P * 100).toFixed(2)}%;margin-left:${P >= 1 ? -1 : 0}px;width:1px;top:${i * 20}%;height:20%;background:#555;"></span>` : "");
                 }).join("");
                 strips = `<span style="position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;">${strips}</span>`;
               }
