@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.57
+// @version      3.5.0-dev.58
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6150,7 +6150,7 @@ ${line}
   }
   function segBar({ segs, label = "", right = "" }) {
     const total = segs.reduce((a, g) => a + (g.n > 0 ? g.n : 0), 0) || 1;
-    const parts = segs.filter((g) => g.n > 0).map((g) => `<span title="${String(g.title || "").replace(/"/g, "&quot;")}" style="display:block;float:left;height:100%;width:${(g.n / total * 100).toFixed(2)}%;background:${g.strip ? "rgba(120,120,120,.55)" : g.color};${g.strip ? `box-shadow:inset 0 -4px 0 ${g.color};` : ""}"></span>`).join("");
+    const parts = segs.filter((g) => g.n > 0).map((g) => `<span title="${String(g.title || "").replace(/"/g, "&quot;")}" style="display:block;float:left;height:100%;width:${(Math.floor(g.n / total * 1e4) / 100).toFixed(2)}%;background:${g.strip ? "rgba(120,120,120,.55)" : g.color};${g.strip ? `box-shadow:inset 0 -4px 0 ${g.color};` : ""}"></span>`).join("");
     const text2 = `<span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 5px;font-size:10.5px;font-weight:bold;line-height:14px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">${label}</span><span style="float:right;">${right}</span></span>`;
     return `<div style="position:relative;height:15px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;">${parts}${text2}</div>`;
   }
@@ -14497,12 +14497,13 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       tableRows.push({ sw: null, total: true, cells: [bold("Total"), "", "", "", "", bold(`+${fmt(totalH)}`)] });
       const tbl = tnt.tooltip.legendTable(["Island", "Lv", "Workers", "Next lvl", "Bonus", "/h"], tableRows);
       const segsIn = rows2.filter((r) => r.perHour > 0).map((r) => ({ n: r.perHour, color: sw(rows2.indexOf(r)), title: `${r.isl.name}: ${fmt(r.perHour)}/h` }));
+      const ORDER2 = ["wood", "wine", "marble", "crystal", "sulfur"];
+      const goodOf = (g) => ORDER2.indexOf(Object.keys(GOODS4).find((k) => GOODS4[k] === g.color) || "wood");
+      const byGood = ORDER2.map((_, gi) => segsIn.filter((g) => goodOf(g) === gi).sort((x, y) => y.n - x.n));
       const segs = [];
-      const left = segsIn.slice();
-      while (left.length) {
-        const i = Math.max(0, left.findIndex((g) => !segs.length || g.color !== segs[segs.length - 1].color));
-        segs.push(left.splice(i, 1)[0]);
-      }
+      while (byGood.some((l) => l.length)) byGood.forEach((l) => {
+        if (l.length) segs.push(l.shift());
+      });
       const notes = ["Workers: your workers on the island (+ = some town not seen yet). Next lvl: share of the building material donated. Bonus: production bonus of the mine. /h: your own production there."];
       const oldest = Math.max(0, ...rows2.map((r) => r.isl.mines?.[wood ? "wood" : "tradegood"]?.seenAt ? (now - r.isl.mines[wood ? "wood" : "tradegood"].seenAt) / 1e3 : 0));
       return tip({ minWidth: 420, title: `${title} - ${rows2.length} ${rows2.length === 1 ? "island" : "islands"}`, tag: bold(`+${fmt(totalH)}/h`), extraBars: segs.length ? [segBar({ segs, label: "Own production per island", right: `+${fmt(totalH)}/h` })] : [], chipLines: [[tbl]], notes, age: oldest || void 0 });

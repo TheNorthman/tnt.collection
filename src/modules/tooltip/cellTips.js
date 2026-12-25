@@ -872,10 +872,12 @@ Object.assign(tnt.tooltip, {
         tableRows.push({ sw: null, total: true, cells: [bold('Total'), '', '', '', '', bold(`+${fmt(totalH)}`)] });
         const tbl = tnt.tooltip.legendTable(['Island', 'Lv', 'Workers', 'Next lvl', 'Bonus', '/h'], tableRows);
         const segsIn = rows.filter(r => r.perHour > 0).map(r => ({ n: r.perHour, color: sw(rows.indexOf(r)), title: `${r.isl.name}: ${fmt(r.perHour)}/h` }));
-        // order of the bar: biggest first, but never two islands of the same colour (same good) next to each other when it can be avoided
+        // order of the bar: the game's order of goods (wine, marble, crystal glass, sulfur); islands of the same good are dealt out in rounds so none sits next to another of its kind
+        const ORDER = ['wood', 'wine', 'marble', 'crystal', 'sulfur'];
+        const goodOf = (g) => ORDER.indexOf(Object.keys(GOODS).find(k => GOODS[k] === g.color) || 'wood');
+        const byGood = ORDER.map((_, gi) => segsIn.filter(g => goodOf(g) === gi).sort((x, y) => y.n - x.n));
         const segs = [];
-        const left = segsIn.slice();
-        while (left.length) { const i = Math.max(0, left.findIndex(g => !segs.length || g.color !== segs[segs.length - 1].color)); segs.push(left.splice(i, 1)[0]); }
+        while (byGood.some(l => l.length)) byGood.forEach(l => { if (l.length) segs.push(l.shift()); });
         const notes = ['Workers: your workers on the island (+ = some town not seen yet). Next lvl: share of the building material donated. Bonus: production bonus of the mine. /h: your own production there.'];
         const oldest = Math.max(0, ...rows.map(r => r.isl.mines?.[wood ? 'wood' : 'tradegood']?.seenAt ? (now - r.isl.mines[wood ? 'wood' : 'tradegood'].seenAt) / 1000 : 0));
         return tip({ minWidth: 420, title: `${title} - ${rows.length} ${rows.length === 1 ? 'island' : 'islands'}`, tag: bold(`+${fmt(totalH)}/h`), extraBars: segs.length ? [segBar({ segs, label: 'Own production per island', right: `+${fmt(totalH)}/h` })] : [], chipLines: [[tbl]], notes, age: oldest || undefined });

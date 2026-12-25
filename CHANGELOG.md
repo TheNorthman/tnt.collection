@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Mines tooltips: crystal part visible, goods in the game's order (3.5.0-dev.58)
+- Ronny: the crystal island was missing in the Saw mills bar. Cause: the part widths were rounded up and added to over 100 %, so the last part wrapped to a hidden second line (tipFormat segBar, any bar with several parts could do it). Widths are rounded down now. The parts follow the game's order of goods (wine, marble, crystal glass, sulfur); islands of the same good are dealt out in rounds so they are not next to each other.
+
 ### Mines tooltips: islands coloured by their luxury good, no legend (3.5.0-dev.57)
 - Ronny: no legend squares; each island's part of the bar has the colour of that island's luxury good (also in the Saw mills tooltip). Islands of the same good are kept apart in the bar where possible (the table keeps its order).
 
