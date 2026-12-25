@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.73
+// @version      3.5.0-dev.74
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -15263,9 +15263,25 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         ["Museum", th.bonus?.museum],
         ["Cultural treaties", th.bonus?.treaties]
       ].filter(([, v]) => ok(v));
-      const rows2 = parts.map(([label, v]) => ({ sw: null, cells: [label, bold(sg(v), v < 0 ? TIP_COLORS.red : v > 0 ? TIP_COLORS.green : TIP_COLORS.mute)] }));
-      rows2.push({ sw: null, total: true, cells: [bold("Satisfaction"), bold(fmt(Math.round(sat)), sat < 0 ? TIP_COLORS.red : "#000")] });
-      const tops = parts.length ? [[frame("Satisfaction", tnt.tooltip.legendTable(["", "Points"], rows2))]] : [];
+      const bonus = (k) => ok(th.bonus?.[k]) ? th.bonus[k] : null;
+      const groups = [
+        ["Basic", [["Base", "base", "#8fb8e0"], ["Research", "research", "#b79ad8"], ["Capital", "capital", "#f2c744"], ["Government", "government", "#9bd0c4"]]],
+        ["Wine", [["Tavern", "tavern", "#ea9b62"], ["Wine", "wine", "#d98ec9"]]],
+        ["Culture", [["Museum", "museum", "#e0a070"], ["Cultural treaties", "treaties", "#f0d98a"]]]
+      ].map(([g, segs]) => [g, segs.map(([label, k, c]) => ({ label, v: bonus(k), c })).filter((x) => x.v !== null && x.v !== 0)]).filter(([, segs]) => segs.length);
+      const gain = groups.reduce((a, [, segs]) => a + segs.reduce((x, y) => x + Math.max(0, y.v), 0), 0);
+      const deduct = Math.max(0, Math.round(gain - sat));
+      const scale = Math.max(1, deduct, ...groups.map(([, segs]) => segs.reduce((x, y) => x + Math.max(0, y.v), 0)));
+      const W = 250;
+      const segHtml = (x) => {
+        const w = Math.max(34, Math.round(Math.abs(x.v) / scale * W));
+        return `<span title="${x.label} ${sg(x.v)}" style="display:inline-block;box-sizing:border-box;width:${w}px;height:17px;line-height:16px;padding:0 3px;background:${x.v < 0 ? "#ea6b62" : x.c};border-right:1px solid rgba(0,0,0,.25);font-size:11px;font-weight:bold;color:#000;white-space:nowrap;overflow:hidden;text-align:right;">${w >= 78 ? `<span style="float:left;font-weight:normal;font-size:10px;">${x.label}</span>` : ""}${sg(x.v)}</span>`;
+      };
+      const line = (name, inner) => `<div style="display:flex;align-items:center;gap:6px;margin:2px 0;"><span style="width:44px;font-size:10px;color:${TIP_COLORS.mute};flex:none;">${name}</span><span style="display:flex;border:1px solid rgba(0,0,0,.35);border-radius:3px;overflow:hidden;background:rgba(0,0,0,.08);">${inner}</span></div>`;
+      const bars = groups.map(([g, segs]) => line(g, segs.map(segHtml).join("")));
+      if (deduct > 0) bars.push(`<div style="border-top:1px solid ${TIP_COLORS.line};margin-top:3px;padding-top:2px;"></div>` + line("Deduct", segHtml({ label: "Population", v: -deduct, c: "#ea6b62" })));
+      bars.push(`<div style="display:flex;justify-content:space-between;border-top:1px solid ${TIP_COLORS.line};margin-top:3px;padding-top:2px;"><b>Satisfaction</b>${bold(fmt(Math.round(sat)), sat < 0 ? TIP_COLORS.red : "#000")}</div>`);
+      const tops = groups.length ? [[frame("Satisfaction", bars.join(""))]] : [];
       const list = ownCities2().map(({ id, c }) => ({ id: String(id), v: c.townHall?.satisfaction })).filter((x) => ok(x.v)).sort((a, b) => b.v - a.v);
       const n2 = list.length, avg = n2 ? list.reduce((a, x) => a + x.v, 0) / n2 : 0, me = list.findIndex((x) => x.id === String(cityId));
       const diff = avg ? Math.round((sat - avg) / Math.abs(avg) * 100) : 0;
@@ -15277,7 +15293,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         title: `Happiness \xB7 ${cityLabel(city, cityId)}`,
         topLines: tops,
         chipLines: ok(gv) ? [[`<span style="font-size:10px;color:${TIP_COLORS.mute};">growth</span> <span style="color:${gv < 0 ? TIP_COLORS.red : gv > 0 ? TIP_COLORS.green : "#000"};"><b>${gv > 0 ? "+" : ""}${Math.round(gv * 100) / 100}</b> /h</span>`]] : [],
-        notes: [parts.length ? "" : "The split into parts shows after this town's Town Hall was opened again."],
+        notes: [groups.length ? "" : "The split into parts shows after this town's Town Hall was opened again."],
         footer: figures,
         age: ageSec(city)
       });

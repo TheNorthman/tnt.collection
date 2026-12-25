@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Happiness tooltip like the game's Satisfaction chart (3.5.0-dev.74)
+- Ronny liked the game's chart. The Happiness tooltip now shows stacked bars on one scale: Basic (base, research, capital, government), Wine (tavern, wine), Culture (museum, cultural treaties), then the deduction (the population takes away what the bonuses give minus the satisfaction), and the satisfaction total. Segments carry their value, wider ones their name too. Colours are ours, not the game's pictures (no pictures known for these). Not seen in the game yet.
+
 ### Population tooltip: "No temple" (3.5.0-dev.73)
 - Ronny: in a town without a Temple the Priests row of the jobs table says "No temple" instead of 0 and 0%. Uses the stored buildings of the town; a town whose buildings are not known yet is unchanged. Not seen in the game yet.
 
