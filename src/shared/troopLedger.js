@@ -64,17 +64,18 @@ export function reapply(garrison, cityId, observedAt, ledger) {
 
 // Books finished unit production from the Mayor's Town News once: the town gets the units when its troops were read before they were done.
 // items = parseUnitProduction(html); offsetMs = server time zone offset. ledger.news = { key: at }.
-export function bookNews(items, ledger, cities, offsetMs, now = Date.now()) {
+export function bookNews(items, ledger, cities, offsetMs, now = Date.now(), log = null) {
     ledger.news ||= {}; ledger.entries ||= [];
     let changed = false;
     for (const it of items) {
         const key = `${it.cityId}|${it.date}|${JSON.stringify(it.army)}|${JSON.stringify(it.fleet)}`;
-        if (ledger.news[key]) continue;
+        if (ledger.news[key]) { log?.push({ city: it.cityId, date: it.date, why: 'already handled before' }); continue; }
         ledger.news[key] = now;
         const at = Date.UTC(it.y, it.mo - 1, it.d, it.h, it.mi) - offsetMs, city = cities[it.cityId];
-        if (!city || at > now + 120000 || (city.militaryAt || 0) >= at) continue;   // never read, or read after the production was done
+        if (!city || at > now + 120000 || (city.militaryAt || 0) >= at) { log?.push({ city: it.cityId, date: it.date, why: !city ? 'town unknown' : at > now + 120000 ? 'event in the future (zone offset?)' : `troops read after it (read ${Math.round(((city.militaryAt || 0) - at) / 60000)} min after)` }); continue; }   // never read, or read after the production was done
         const tr = { army: it.army, fleet: it.fleet };
-        if (applyTransfer(city, tr, +1)) { ledger.entries.push({ at, cityId: String(it.cityId), sign: 1, tr }); changed = true; }
+        if (applyTransfer(city, tr, +1)) { ledger.entries.push({ at, cityId: String(it.cityId), sign: 1, tr }); changed = true; log?.push({ city: it.cityId, date: it.date, why: 'booked' }); }
+        else log?.push({ city: it.cityId, date: it.date, why: 'not booked: town has no stored count for that unit kind' });
     }
     Object.keys(ledger.news).forEach(k => { if (now - ledger.news[k] > 3 * 24 * 3600 * 1000) delete ledger.news[k]; });
     return changed;

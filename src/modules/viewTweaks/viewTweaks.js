@@ -124,7 +124,10 @@ function readTownNews() {
         const off = serverOffsetMs(document.getElementById('GF_toolbar')?.textContent || document.body.textContent.slice(0, 4000));
         if (off === null) { tnt.debug?.report?.('troops: town news', { items: items.length, note: 'server clock not found, nothing booked' }); return; }
         const st = tnt.data.storage, ledger = (st.troopLedger ||= { done: {}, entries: [] });
-        if (bookNews(items, ledger, st.city || {}, off)) {
+        const log = [];
+        const did = bookNews(items, ledger, st.city || {}, off, Date.now(), log);
+        tnt.debug?.report?.('troops: town news decisions', { at: new Date().toTimeString().slice(0, 8), offsetH: off / 3600000, rows: items.length, decisions: log });
+        if (did) {
             tnt.core.storage.save();
             try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ }
             tnt.debug?.report?.('troops: town news booked', { at: new Date().toTimeString().slice(0, 8), offsetH: off / 3600000, entries: ledger.entries.slice(-6) });

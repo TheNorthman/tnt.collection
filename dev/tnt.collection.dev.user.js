@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.62
+// @version      3.5.0-dev.63
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5159,21 +5159,28 @@
     }
     return out;
   }
-  function bookNews(items, ledger2, cities, offsetMs, now = Date.now()) {
+  function bookNews(items, ledger2, cities, offsetMs, now = Date.now(), log = null) {
     ledger2.news || (ledger2.news = {});
     ledger2.entries || (ledger2.entries = []);
     let changed = false;
     for (const it of items) {
       const key2 = `${it.cityId}|${it.date}|${JSON.stringify(it.army)}|${JSON.stringify(it.fleet)}`;
-      if (ledger2.news[key2]) continue;
+      if (ledger2.news[key2]) {
+        log?.push({ city: it.cityId, date: it.date, why: "already handled before" });
+        continue;
+      }
       ledger2.news[key2] = now;
       const at = Date.UTC(it.y, it.mo - 1, it.d, it.h, it.mi) - offsetMs, city = cities[it.cityId];
-      if (!city || at > now + 12e4 || (city.militaryAt || 0) >= at) continue;
+      if (!city || at > now + 12e4 || (city.militaryAt || 0) >= at) {
+        log?.push({ city: it.cityId, date: it.date, why: !city ? "town unknown" : at > now + 12e4 ? "event in the future (zone offset?)" : `troops read after it (read ${Math.round(((city.militaryAt || 0) - at) / 6e4)} min after)` });
+        continue;
+      }
       const tr = { army: it.army, fleet: it.fleet };
       if (applyTransfer(city, tr, 1)) {
         ledger2.entries.push({ at, cityId: String(it.cityId), sign: 1, tr });
         changed = true;
-      }
+        log?.push({ city: it.cityId, date: it.date, why: "booked" });
+      } else log?.push({ city: it.cityId, date: it.date, why: "not booked: town has no stored count for that unit kind" });
     }
     Object.keys(ledger2.news).forEach((k) => {
       if (now - ledger2.news[k] > 3 * 24 * 3600 * 1e3) delete ledger2.news[k];
@@ -5416,7 +5423,10 @@
         return;
       }
       const st = tnt.data.storage, ledger2 = st.troopLedger || (st.troopLedger = { done: {}, entries: [] });
-      if (bookNews(items, ledger2, st.city || {}, off)) {
+      const log = [];
+      const did = bookNews(items, ledger2, st.city || {}, off, Date.now(), log);
+      tnt.debug?.report?.("troops: town news decisions", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), offsetH: off / 36e5, rows: items.length, decisions: log });
+      if (did) {
         tnt.core.storage.save();
         try {
           tnt.dataCollector.show();

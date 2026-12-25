@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Dev report: why a Town News row was or was not booked (3.5.0-dev.63)
+- Ronny: Kerteminde and Esbjerg (15:40) were not added to the Army table. The report entry "troops: town news decisions" now says per row: booked, already handled, troops read after it, town unknown, or event in the future.
+
 ### Quick send of troops from the Army and Navy tables (3.5.0-dev.62)
 - Ronny: move troops like resources, but with clicks. Left click a unit cell selects it (green), Ctrl+click adds more cells, a click on a town name sends everything selected there at once as "Deploy" (the game's Station army), as many as are at home. Right click gives the menu: select this cell / this unit in every town / everything in this town, deploy all or half to a town, "Choose amounts and deploy..." (small dialog), clear selection.
 - Sends the game's own request (recorded 2026-12-25). Dry run is ON (Options > Shipping > "Troop quick send: dry run"): it shows what would go and sends nothing. Not tried in the game: the source town other than the one on screen is a guess modelled on the goods transport. "Defend" is not offered yet (its request is not recorded). Booked in the table at once.
