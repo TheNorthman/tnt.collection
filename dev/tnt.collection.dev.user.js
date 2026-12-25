@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.41
+// @version      3.5.0-dev.42
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -955,11 +955,11 @@
       let html = row("tntCityShowResources", resourceSettings.showResources, "Show TNT overview", "Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it");
       html += row("tntCityAutoHideGreen", tnt.settings.get("cityAutoHideGreen", false) === true, "Hide finished columns", "Hide Population, Citizens, Gold per hour and Scientists while every town shows them green (full housing, full employment, positive income, full Academy). They come back as soon as one town is not green");
       groups.forEach((g) => {
-        html += `<tr class="tntOvHead" draggable="true" data-group="${g}"><td colspan="2" class="tntOpt">&#8942;&#8942; ${labels[g]}</td></tr>`;
+        html += `<tr class="tntOvHead" data-group="${g}"><td colspan="2" class="tntOpt">${labels[g]}</td></tr>`;
         const byKey = Object.fromEntries(items[g].map((i) => [i[0], i]));
         applyGroupOrder(items[g].map((i) => i[0]), savedCols[g]).forEach((k) => {
           const i = byKey[k];
-          let r = row(i[1], i[2], i[3], i[4]).replace("<tr>", `<tr class="tntOvItem" draggable="true" data-group="${g}" data-col-key="${k}">`);
+          let r = row(i[1], i[2], i[3], i[4]).replace("<tr>", `<tr class="tntOvItem" data-group="${g}" data-col-key="${k}">`);
           if (k === "specialty") {
             const cur = resourceSettings.specialtyPosition;
             const opts = Array.from({ length: 17 }, (_, n2) => `<option value="${n2}"${n2 === cur ? ' selected="selected"' : ""}>${n2}</option>`).join("");
@@ -971,7 +971,7 @@
       return html;
     };
     const tabCity = cols(
-      section("Overview panel (drag the rows to reorder the columns)", overviewRows()),
+      section("Overview panel (drag the column headers in the table to reorder)", overviewRows()),
       section("Tables (all off = a quick list of your towns)", rows2([
         ["tntCityShowResourcesTable", resourceSettings.showResourcesTable, "Resources table", "The resource and city overview"],
         ["tntCityShowBuildingsTable", resourceSettings.showBuildingsTable, "Buildings table", "Building levels per town"],
@@ -1079,44 +1079,6 @@
       $(`#tntOptionsView .tntPane[data-tnt-pane="${i}"]`).show();
       tnt.ikariam.do.window.refit();
     });
-    let ovDrag = null;
-    const ovRows = (g) => $(`#tntOptionsView tr.tntOvItem[data-group="${g}"]`);
-    $("#tntOptionsView").off(".tntOv").on("dragstart.tntOv", "tr.tntOvItem, tr.tntOvHead", function(e) {
-      ovDrag = this;
-      const dt = e.originalEvent && e.originalEvent.dataTransfer;
-      if (dt) {
-        dt.effectAllowed = "move";
-        dt.setData("text/plain", "tnt");
-      }
-    }).on("dragover.tntOv", "tr.tntOvItem, tr.tntOvHead", function(e) {
-      if (!ovDrag || ovDrag === this) return;
-      const sameKind = $(ovDrag).hasClass("tntOvHead") ? $(this).hasClass("tntOvHead") : $(this).hasClass("tntOvItem") && this.getAttribute("data-group") === ovDrag.getAttribute("data-group");
-      if (sameKind) e.preventDefault();
-    }).on("drop.tntOv", "tr.tntOvItem, tr.tntOvHead", function(e) {
-      e.preventDefault();
-      const from = ovDrag;
-      ovDrag = null;
-      if (!from || from === this) return;
-      const after = $(from).index() < $(this).index();
-      if ($(from).hasClass("tntOvHead")) {
-        const block = $(from).add(ovRows(from.getAttribute("data-group")));
-        const target = $(this).add(ovRows(this.getAttribute("data-group")));
-        if (after) target.last().after(block);
-        else $(this).before(block);
-      } else if (after) $(this).after(from);
-      else $(this).before(from);
-    }).on("dragend.tntOv", function() {
-      ovDrag = null;
-    });
-    const ovOrder = () => ({
-      groups: $("#tntOptionsView tr.tntOvHead").map(function() {
-        return this.getAttribute("data-group");
-      }).get(),
-      cols: Object.fromEntries(["cityInfo", "resources", "military"].map((g) => [g, ovRows(g).map(function() {
-        return this.getAttribute("data-col-key");
-      }).get()]))
-    });
-    const ovInitial = JSON.stringify(ovOrder());
     const settingHandlers = {
       "tntAllRemovePremiumOffers": "allRemovePremiumOffers",
       "tntAllRemoveFooterNavigation": "allRemoveFooterNavigation",
@@ -1197,12 +1159,6 @@
       if (Number.isInteger(prodH) && prodH > 0 && prodH <= 720) tnt.settings.set("tooltipProduceHours", prodH);
       const specPos = parseInt($("#tntSpecialtyPosition").val(), 10);
       if (Number.isInteger(specPos) && specPos >= 0 && specPos <= 16) tnt.settings.set("cityShowSpecialtyPosition", specPos);
-      const ovNow = ovOrder();
-      if (JSON.stringify(ovNow) !== ovInitial) {
-        tnt.settings.set("resourceGroupOrder", ovNow.groups);
-        const all = tnt.settings.get("columnOrder") || {};
-        tnt.settings.set("columnOrder", { ...all, tnt_resources_table: { ...all.tnt_resources_table || {}, ...ovNow.cols } });
-      }
       const layoutPrefs = tnt.settings.getLayoutPrefs();
       const wantLayout = $("#tntLayoutMaintain").is(":checked");
       if (wantLayout !== !!layoutPrefs.maintainLayout) {
@@ -16071,8 +16027,7 @@ body[data-tnt] #tnt_info_resources tr.tnt_cfg_sel td:first-child, body[data-tnt]
 body[data-tnt] #tnt_info_resources tr.tnt_cfg_sel td:last-child, body[data-tnt] #tnt_info_buildings_content tr.tnt_cfg_sel td:last-child { border-right: 2px solid #fdf7dd !important; }
 /* the footer keeps the normal black border */
 body[data-tnt] #tnt_info_resources td.tnt_config_footer, body[data-tnt] #tnt_info_buildings_content td.tnt_config_footer { border: 1px solid #000 !important; }
-#tntOptionsView tr.tntOvHead td { background: #F2DFA6; font-weight: bold; cursor: move; border-top: 1px solid #D9A55B; }
-#tntOptionsView tr.tntOvItem { cursor: move; }
+#tntOptionsView tr.tntOvHead td { background: #F2DFA6; font-weight: bold; border-top: 1px solid #D9A55B; }
 body[data-tnt] #tnt_info_resources.tnt_jumponly .tnt_view_buttons { display: none !important; }
 #tntOptionsView select.tntSelect { margin-left: 6px; font-size: 11px; }
 

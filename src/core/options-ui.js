@@ -141,7 +141,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                 </div></td></tr>`) + aboutSection);
 
         // The Overview panel list: master switch, then the column groups in the order the table shows them, each with its columns in
-        // the table's order. Rows can be dragged (a column inside its group, a whole group by its header); Save stores the order.
+        // the table's order. The order itself is changed by dragging the headers in the table.
         const overviewRows = () => {
             const items = {
                 cityInfo: [
@@ -178,11 +178,11 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             let html = row('tntCityShowResources', resourceSettings.showResources, 'Show TNT overview', 'Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it');
             html += row('tntCityAutoHideGreen', tnt.settings.get('cityAutoHideGreen', false) === true, 'Hide finished columns', 'Hide Population, Citizens, Gold per hour and Scientists while every town shows them green (full housing, full employment, positive income, full Academy). They come back as soon as one town is not green');
             groups.forEach(g => {
-                html += `<tr class="tntOvHead" draggable="true" data-group="${g}"><td colspan="2" class="tntOpt">&#8942;&#8942; ${labels[g]}</td></tr>`;
+                html += `<tr class="tntOvHead" data-group="${g}"><td colspan="2" class="tntOpt">${labels[g]}</td></tr>`;
                 const byKey = Object.fromEntries(items[g].map(i => [i[0], i]));
                 applyGroupOrder(items[g].map(i => i[0]), savedCols[g]).forEach(k => {
                     const i = byKey[k];
-                    let r = row(i[1], i[2], i[3], i[4]).replace('<tr>', `<tr class="tntOvItem" draggable="true" data-group="${g}" data-col-key="${k}">`);
+                    let r = row(i[1], i[2], i[3], i[4]).replace('<tr>', `<tr class="tntOvItem" data-group="${g}" data-col-key="${k}">`);
                     if (k === 'specialty') {
                         const cur = resourceSettings.specialtyPosition;
                         const opts = Array.from({ length: 17 }, (_, n) => `<option value="${n}"${n === cur ? ' selected="selected"' : ''}>${n}</option>`).join('');
@@ -195,7 +195,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
         };
 
         const tabCity = cols(
-            section('Overview panel (drag the rows to reorder the columns)', overviewRows()),
+            section('Overview panel (drag the column headers in the table to reorder)', overviewRows()),
             section('Tables (all off = a quick list of your towns)', rows([
                 ['tntCityShowResourcesTable', resourceSettings.showResourcesTable, 'Resources table', 'The resource and city overview'],
                 ['tntCityShowBuildingsTable', resourceSettings.showBuildingsTable, 'Buildings table', 'Building levels per town'],
@@ -318,40 +318,6 @@ tnt.events.attachOptionsEventHandlers = function () {
         });
 
 
-        // Overview panel: drag a column row inside its group, or a group header to move the whole group (stored on Save)
-        let ovDrag = null;
-        const ovRows = (g) => $(`#tntOptionsView tr.tntOvItem[data-group="${g}"]`);
-        $('#tntOptionsView').off('.tntOv')
-            .on('dragstart.tntOv', 'tr.tntOvItem, tr.tntOvHead', function (e) {
-                ovDrag = this;
-                const dt = e.originalEvent && e.originalEvent.dataTransfer;
-                if (dt) { dt.effectAllowed = 'move'; dt.setData('text/plain', 'tnt'); }
-            })
-            .on('dragover.tntOv', 'tr.tntOvItem, tr.tntOvHead', function (e) {
-                if (!ovDrag || ovDrag === this) return;
-                const sameKind = $(ovDrag).hasClass('tntOvHead') ? $(this).hasClass('tntOvHead') : ($(this).hasClass('tntOvItem') && this.getAttribute('data-group') === ovDrag.getAttribute('data-group'));
-                if (sameKind) e.preventDefault();
-            })
-            .on('drop.tntOv', 'tr.tntOvItem, tr.tntOvHead', function (e) {
-                e.preventDefault();
-                const from = ovDrag; ovDrag = null;
-                if (!from || from === this) return;
-                const after = ($(from).index() < $(this).index());
-                if ($(from).hasClass('tntOvHead')) {
-                    const block = $(from).add(ovRows(from.getAttribute('data-group')));
-                    const target = $(this).add(ovRows(this.getAttribute('data-group')));
-                    if (after) target.last().after(block); else $(this).before(block);
-                } else if (after) $(this).after(from); else $(this).before(from);
-            })
-            .on('dragend.tntOv', function () { ovDrag = null; });
-
-        // order shown now, to store it on Save only when it was changed
-        const ovOrder = () => ({
-            groups: $('#tntOptionsView tr.tntOvHead').map(function () { return this.getAttribute('data-group'); }).get(),
-            cols: Object.fromEntries(['cityInfo', 'resources', 'military'].map(g => [g, ovRows(g).map(function () { return this.getAttribute('data-col-key'); }).get()]))
-        });
-        const ovInitial = JSON.stringify(ovOrder());
-
         const settingHandlers = {
             'tntAllRemovePremiumOffers': 'allRemovePremiumOffers',
             'tntAllRemoveFooterNavigation': 'allRemoveFooterNavigation',
@@ -418,14 +384,6 @@ tnt.events.attachOptionsEventHandlers = function () {
             if (Number.isInteger(prodH) && prodH > 0 && prodH <= 720) tnt.settings.set('tooltipProduceHours', prodH);
             const specPos = parseInt($('#tntSpecialtyPosition').val(), 10);
             if (Number.isInteger(specPos) && specPos >= 0 && specPos <= 16) tnt.settings.set('cityShowSpecialtyPosition', specPos);
-
-            // Overview panel order (only when it was dragged)
-            const ovNow = ovOrder();
-            if (JSON.stringify(ovNow) !== ovInitial) {
-                tnt.settings.set('resourceGroupOrder', ovNow.groups);
-                const all = tnt.settings.get('columnOrder') || {};
-                tnt.settings.set('columnOrder', { ...all, tnt_resources_table: { ...(all.tnt_resources_table || {}), ...ovNow.cols } });
-            }
 
             // Layout keeping: same on/off logic as before
             const layoutPrefs = tnt.settings.getLayoutPrefs();

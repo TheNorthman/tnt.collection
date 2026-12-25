@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Options: no drag in the Overview panel list (3.5.0-dev.42)
+- Ronny: the columns can be dragged in the table, so the Options list only keeps the tick boxes. The drag rows, the grip marks and the order saving on Save are gone from Options > City (the order set by dragging the table headers is untouched and is no longer rewritten on Save). Unverified in the game.
+
 ### Transport columns in the Buildings table (3.5.0-dev.41)
 - Ronny: choose in Options whether Transport shows in the Resources and the Buildings table. The Resources table already had the tick box (City tab, Resources table list); the Buildings table now gets the same merchant ship / freighter columns as its last columns (same strips, times and tooltip), with its own tick box "Transport in the Buildings table" (Options > City > Tables, setting cityShowTransportBuildings, default on). They only show while something is coming and are left out while the Buildings table is in config mode. The shared code moved into transportInfo / transportCells. Unverified in the game.
 
