@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: Total column in the dashboard graph legend (3.5.0-dev.21)
+- The legend of the Intelligence Center dashboard graph has the Total column (latest reading, sortable) like the graph page.
+
 ### Changed: no dark track behind the transport strips (3.5.0-dev.20)
 - The darker (and pale red) background of the part still to go is gone; a 1 px dark gray vertical line marks the end of the coloured part, where the transport is now.
 
