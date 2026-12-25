@@ -175,8 +175,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             const labels = { cityInfo: 'City info', resources: 'Resources', military: 'Military', mines: 'Mines', transport: 'Transport' };
             const savedCols = (tnt.settings.get('columnOrder') || {}).tnt_resources_table || {};
             const groups = applyGroupOrder(['cityInfo', 'resources', 'military', 'mines', 'transport'], tnt.settings.get('resourceGroupOrder'));
-            let html = row('tntCityShowResources', resourceSettings.showResources, 'Show TNT overview', 'Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it');
-            html += row('tntCityAutoHideGreen', tnt.settings.get('cityAutoHideGreen', false) === true, 'Hide finished columns', 'Hide Population, Citizens, Gold per hour and Scientists while every town shows them green (full housing, full employment, positive income, full Academy). They come back as soon as one town is not green');
+            let html = '';
             groups.forEach(g => {
                 html += `<tr class="tntOvHead" data-group="${g}"><td colspan="2" class="tntOpt">${labels[g]}</td></tr>`;
                 const byKey = Object.fromEntries(items[g].map(i => [i[0], i]));
@@ -194,12 +193,24 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             return html;
         };
 
+        // Resource table features: columns that leave the table while they have nothing to show, each with its own tick box
+        const hideRow = (id, key, name, info) => row(id, tnt.settings.get(key, true) !== false, '&nbsp;&nbsp;&nbsp;' + name, info);
+        const featureRows = () =>
+            row('tntCityAutoHideGreen', tnt.settings.get('cityAutoHideGreen', false) === true, 'Hide finished columns', 'Leave a column out while every town shows it green. It comes back as soon as one town is not green. The ticked columns below are the ones this applies to') +
+            hideRow('tntCityHideFinPopulation', 'cityHideFinishedPopulation', 'Population', 'Hidden while every town has full housing') +
+            hideRow('tntCityHideFinCitizens', 'cityHideFinishedCitizens', 'Citizens', 'Hidden while no town has free citizens and open jobs') +
+            hideRow('tntCityHideFinGold', 'cityHideFinishedGold', 'Gold per hour', 'Hidden while every town has a positive income') +
+            hideRow('tntCityHideFinScientists', 'cityHideFinishedScientists', 'Scientists', 'Hidden while every town has a full Academy') +
+            hideRow('tntCityHideFinHappiness', 'cityHideFinishedHappiness', 'Happiness', 'Hidden while every town is above 0 and below 90') +
+            row('tntCityTransportOnlyComing', tnt.settings.get('cityTransportOnlyWhenComing', true) !== false, 'Transport only while something is coming', 'Show the Transport columns (Resources and Buildings table) only while a town has ships on their way. Off = always shown');
         const tabCity = cols(
-            section('Overview panel (drag the column headers in the table to reorder)', overviewRows()),
+            `<div class="tntPlain"><table class="table01"><tbody>${row('tntCityShowResources', resourceSettings.showResources, 'Show TNT overview', 'Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it')}</tbody></table></div>` +
+            section('Resource table (drag the column headers in the table to reorder)', overviewRows()) +
+            section('Resource table features', featureRows()) +
+            section('Buildings table', row('tntCityShowTransportBuildings', resourceSettings.showTransportBuildings, 'Transport columns', 'Merchant ships and freighters on their way, as the last columns of the Buildings table')),
             section('Tables (all off = a quick list of your towns)', rows([
                 ['tntCityShowResourcesTable', resourceSettings.showResourcesTable, 'Resources table', 'The resource and city overview'],
                 ['tntCityShowBuildingsTable', resourceSettings.showBuildingsTable, 'Buildings table', 'Building levels per town'],
-                ['tntCityShowTransportBuildings', resourceSettings.showTransportBuildings, 'Transport in the Buildings table', 'Merchant ships and freighters on their way, as the last columns of the Buildings table (only while something is coming)'],
                 ['tntCityShowArmy', resourceSettings.showArmy, 'Army table', 'Army per unit type'],
                 ['tntCityShowFleet', resourceSettings.showFleet, 'Navy table', 'Navy per ship type']
             ])) +
@@ -340,6 +351,12 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntCityShowSpecialty': 'cityShowSpecialty',
             'tntCityShowScientists': 'cityShowScientists',
             'tntCityAutoHideGreen': 'cityAutoHideGreen',
+            'tntCityHideFinPopulation': 'cityHideFinishedPopulation',
+            'tntCityHideFinCitizens': 'cityHideFinishedCitizens',
+            'tntCityHideFinGold': 'cityHideFinishedGold',
+            'tntCityHideFinScientists': 'cityHideFinishedScientists',
+            'tntCityHideFinHappiness': 'cityHideFinishedHappiness',
+            'tntCityTransportOnlyComing': 'cityTransportOnlyWhenComing',
             'tntCityShowResourcesWoods': 'cityShowResourcesWoods',
             'tntCityShowResourcesWine': 'cityShowResourcesWine',
             'tntCityShowResourcesMarble': 'cityShowResourcesMarble',

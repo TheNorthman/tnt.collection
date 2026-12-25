@@ -156,10 +156,11 @@ tnt.tableBuilder = {
         // only shows what still needs attention. Not in config mode. A column with an unknown town (grey, not green) stays.
         if (!this.configMode.resources && tnt.settings.get('cityAutoHideGreen', false) === true && sortedCityIds.length) {
             const all = (fn) => sortedCityIds.every((id) => { try { return fn(id, cities[id] || {}) === true; } catch { return false; } });
-            if (all((id, c) => Number.isFinite(c.townHall?.housing) && c.townHall.housing > 0 && Math.round(c.population) >= c.townHall.housing)) settings.showPopulation = false;
-            if (all((id, c) => { const open = tnt.tooltip?.openJobs ? tnt.tooltip.openJobs(id) : null; return open !== null && Number.isFinite(c.citizens) && Math.min(Math.floor(c.citizens), open) < 1; })) settings.showCitizens = false;
-            if (all((id) => { const g = tnt.dataCollector.cityNetGold(id); return g !== null && g >= 0; })) settings.showGold = false;
-            if (all((id, c) => Number.isFinite(c.townHall?.scientists) && Number.isFinite(c.academy?.maxScientists) && c.townHall.scientists >= c.academy.maxScientists)) settings.showScientists = false;
+            const on = (k) => tnt.settings.get('cityHideFinished' + k, true) !== false;   // each column can be left out of this rule in Options
+            if (on('Population') && all((id, c) => Number.isFinite(c.townHall?.housing) && c.townHall.housing > 0 && Math.round(c.population) >= c.townHall.housing)) settings.showPopulation = false;
+            if (on('Citizens') && all((id, c) => { const open = tnt.tooltip?.openJobs ? tnt.tooltip.openJobs(id) : null; return open !== null && Number.isFinite(c.citizens) && Math.min(Math.floor(c.citizens), open) < 1; })) settings.showCitizens = false;
+            if (on('Gold') && all((id) => { const g = tnt.dataCollector.cityNetGold(id); return g !== null && g >= 0; })) settings.showGold = false;
+            if (on('Scientists') && all((id, c) => Number.isFinite(c.townHall?.scientists) && Number.isFinite(c.academy?.maxScientists) && c.townHall.scientists >= c.academy.maxScientists)) settings.showScientists = false;
         }
 
         // If no cities or no resources to display, return empty table
@@ -169,10 +170,10 @@ tnt.tableBuilder = {
 
         // Transport group: ships on their way to each town (Trade Fleet view). The group only shows while a town has something coming
         // (always in config mode, so it can be hidden or moved).
-        const { shipsIn, tKinds } = this.transportInfo(cities, sortedCityIds, this.configMode.resources);
+        const { shipsIn, tKinds } = this.transportInfo(cities, sortedCityIds, this.configMode.resources || tnt.settings.get('cityTransportOnlyWhenComing', true) === false);
         if (!tKinds.length) settings.showTransport = false;
         // Happiness only shows while some town needs a look: it hides when every town's figure is known, above 0 and below 90 (config mode shows it always)
-        if (settings.showHappiness && !this.configMode.resources) {
+        if (settings.showHappiness && !this.configMode.resources && tnt.settings.get('cityAutoHideGreen', false) === true && tnt.settings.get('cityHideFinishedHappiness', true) !== false) {
             const sats = sortedCityIds.map(id => tnt.data?.storage?.city?.[id]?.townHall?.satisfaction);
             if (sats.length && sats.every(v => Number.isFinite(v) && v > 0 && v < 90)) settings.showHappiness = false;
         }
@@ -669,7 +670,7 @@ tnt.tableBuilder = {
 
         // Transport columns at the end (own option; not while the table is in config mode, which only knows the building columns)
         const bSettings = tnt.settings.getResourceDisplaySettings();
-        const tInfo = bSettings.showTransportBuildings !== false && !this.configMode.buildings ? this.transportInfo(cities, sortedCityIds, false) : { shipsIn: {}, tKinds: [] };
+        const tInfo = bSettings.showTransportBuildings !== false && !this.configMode.buildings ? this.transportInfo(cities, sortedCityIds, tnt.settings.get('cityTransportOnlyWhenComing', true) === false) : { shipsIn: {}, tKinds: [] };
         const bKinds = tInfo.tKinds;
 
         let html = `<table id="tnt_buildings_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>`;

@@ -1096,3 +1096,4 @@ body[data-tnt] .tnt_right_buttons .tnt_spy_btn:before {
 /* TNT badge and spy get the same cream box the game's button strips have */
 #tntOptNav .tntOptPic.tntPicBack { width: 42px; min-width: 42px; height: 27px; margin-left: -8px; }
 #tntOptNav .tntOptPic { top: 1px; }
+#tntOptionsView .tntPlain { margin: 0 0 8px 0; }
