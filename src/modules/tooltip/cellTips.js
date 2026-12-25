@@ -126,6 +126,12 @@ function incomingBlock(cityId, key = null, force = false, troopsOnly = false) {
     const have = new Set(own.map(f => f.eventId).filter(Boolean));
     const fleets = own.concat(key ? [] : troopsTo(tnt.data.storage.troopMoves, cityId, now).filter(f => !have.has(f.eventId))).filter(f => !troopsOnly || f.troops).sort((a, b) => a.arriveAt - b.arriveAt);
     if (!fleets.length) return null;
+    // Army / Navy tables: moves of the other kind first, then a line, then the kind of the hovered table at the bottom
+    const moveKind = (f) => (f.troops && f.warShips > 0 && !(f.soldiers > 0) ? 'fleet' : 'army');
+    const focusKind = troopsOnly === 'fleet' ? 'fleet' : 'army';
+    if (troopsOnly) fleets.sort((a, b) => (moveKind(a) === focusKind) - (moveKind(b) === focusKind) || a.arriveAt - b.arriveAt);
+    const mixed = !!troopsOnly && new Set(fleets.map(moveKind)).size > 1;
+    const firstFocus = mixed ? fleets.findIndex(f => moveKind(f) === focusKind) : -1;
     // troop transports: the game's helm picture and the number of soldiers on board
     const HELM = '<span style="display:inline-block;width:9px;height:17px;vertical-align:middle;margin-right:2px;background:url(/cdn/all/both/ikipedia/helm.png) no-repeat left top;background-size:contain;mix-blend-mode:multiply;"></span>';
     const unitPic = (u) => { const url = unitIconUrl(u.css); return url ? `<img src="${url}" alt="" title="${u.css}" style="height:18px;width:auto;vertical-align:middle;margin-right:1px;" onerror="this.remove()">` : ''; };
@@ -168,7 +174,7 @@ function incomingBlock(cityId, key = null, force = false, troopsOnly = false) {
         const title = `${lt ? `loading ${formatDuration(lt)}` : 'loading time not seen'}${jr ? `, then ${formatDuration(jr)} at sea` : ', journey time of this route not learned yet'}`;
         return box(seg('#ea6b62', 0, redW) + seg('#7cc47c', redW, 100 - redW) + marker, title);
     };
-    const rows = fleets.map(f => ({ sw: null, cells: [cargoOf(f), mute(`${f.returning ? '← ' : ''}${f.other?.name || '?'}`), eta(f, now)] }));
+    const rows = fleets.map((f, i) => ({ sw: null, total: i === firstFocus, cells: [cargoOf(f), mute(`${f.returning ? '← ' : ''}${f.other?.name || '?'}`), eta(f, now)] }));
     const goodsFleets = fleets.filter(f => !f.troops), troopFleets = fleets.filter(f => f.troops);
     const total = cargoTotals(goodsFleets);
     // the total is its own line under the table (as a table row its long goods cell made the whole tooltip wide)

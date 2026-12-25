@@ -2,7 +2,8 @@
 
 ## [Unreleased]
 
-### Troop movements tooltip: soldiers and ships on separate lines (3.5.0-dev.69)
+### Troop movements tooltip: soldiers and ships separated (3.5.0-dev.69, rows regrouped in dev.70)
+- dev.70: Ronny's screenshot showed soldiers and ships are separate moves (separate rows), so the rows are now grouped: moves of the other kind first, a line, then the moves of the hovered table (Army or Navy) at the bottom.
 - Ronny: when one move carries both soldiers and war ships, they are now on two lines with a line between. The kind of the table you hover (Army or Navy) is on the bottom line. Not seen in the game yet.
 
 ### Army table drops when troops leave, not when they arrive (3.5.0-dev.68)
