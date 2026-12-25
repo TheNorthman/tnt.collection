@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: the whole journey is always shown, also on routes not timed yet (3.5.0-dev.19)
+- A route that TNT has not timed yet gets an estimated journey time from the island distance (island coordinates of the two towns) and the routes it has timed. With it the Transport frame and the Transport cells show the whole way from the start (loading in red, journey in the goods colour) and the arrival time of a loading transport includes the journey ("after loading ~5m" is gone unless the island of a town is not known). The estimate is replaced by the real time as soon as the route is timed. The hatched strip is gone; a route that cannot be estimated gets a paler goods-colour strip.
+
 ### Changed: Transport strip is one bar for loading + journey (3.5.0-dev.18)
 - Each strip now shows the whole way like the race track in the Transport frame: red part = loading, then the goods colour for the journey. The part done is solid, the rest is paler. A route whose journey time is not learned yet is still hatched in the goods colour (that is "unknown", not "loading").
 

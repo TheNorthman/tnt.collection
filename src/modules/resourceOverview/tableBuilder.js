@@ -7,7 +7,7 @@ import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { RESOURCES, reducerLevels, nextLevel, learnWorldDiscount, costFor } from '../../shared/buildingCosts.js';
 import { icon } from '../../shared/icons.js';
 import { formatDuration } from '../../shared/resourceInfo.js';
-import { incomingTo, shipsTotals, transportPlan, routeKey } from '../../shared/incoming.js';
+import { incomingTo, shipsTotals, transportPlan, routeKey, routesWithEstimates } from '../../shared/incoming.js';
 // the capital (one per empire) carries the game's Capital icon, floated to the right of the City cell
 const capitalMark = (city) => (city && city.isCapital ? '<img class="tnt_capital" src="//gf1.geo.gfsrv.net/cdn6c/25dc11c13d58746265b98c96fed611.png" alt="Capital" title="Capital" style="float:right;height:16px;width:auto;margin-left:4px">' : '');
 import { applyGroupOrder, moveGroup, sortColumnsByGroup } from './groupOrder.js';
@@ -108,12 +108,13 @@ tnt.tableBuilder = {
         // Transport group: ships on their way to each town (Trade Fleet view). The group only shows while a town has something coming
         // (always in config mode, so it can be hidden or moved).
         const shipsIn = {};
+        const allRoutes = routesWithEstimates(tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.movements?.fleets, cities).routes;   // learned journey times plus estimates for the routes not timed yet
         sortedCityIds.forEach(id => {
             const c = cities[id] || {};
             const now = Date.now(), fl = incomingTo(tnt.data.storage.movements, id, now, null, c.cityName || c.name || null);
             shipsIn[id] = shipsTotals(fl);
             // the next transport of each kind (fleets come soonest first): how far it has come is the cell's background
-            const prog = (f) => (f ? transportPlan(f, tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.fleetLoad, now) : null);
+            const prog = (f) => (f ? transportPlan(f, allRoutes, tnt.data.storage.fleetLoad, now) : null);
             // up to 5 transports of each kind (soonest first), each one a black line in the bar
             // colour = the goods the fleet carries most of
             const main = (f) => Object.entries(f.cargo || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
@@ -121,7 +122,7 @@ tnt.tableBuilder = {
             shipsIn[id].pctTransporter = progs(f => f.ships?.transport || f.ships?.premium);
             shipsIn[id].pctFreighter = progs(f => f.ships?.freighter);
             // time to the next arrival of each kind (loading counts with the journey time of the route when known)
-            const routes = tnt.data.storage.fleetRoutes?.routes;
+            const routes = allRoutes;
             const eta = (test) => { const f = fl.find(x => !x.troops && test(x)); return f ? (f.arriveAt - now) / 1000 + (f.loading && routes?.[routeKey(f)] ? routes[routeKey(f)] : 0) : null; };
             shipsIn[id].etaTransporter = eta(f => f.ships?.transport || f.ships?.premium);
             shipsIn[id].etaFreighter = eta(f => f.ships?.freighter);
@@ -459,7 +460,7 @@ tnt.tableBuilder = {
                         const seg = (l, w, bgc, i) => (w > 0.0001 ? `<span style="position:absolute;left:${(l * 100).toFixed(2)}%;width:${(w * 100).toFixed(2)}%;top:${i * 20}%;height:20%;background:${bgc};"></span>` : '');
                         strips = pct.map(({ v, key }, i) => {
                             const c = GOODS_COLOR[key] || '#7cc47c';
-                            if (v === null) return seg(0, 1, `repeating-linear-gradient(135deg,${c} 0 3px,#e6dcb4 3px 6px)`, i);
+                            if (v === null) return seg(0, 1, `${c}66`, i);   // no estimate possible (island not known): the goods colour, paler
                             const { L, P } = v, dn = Math.min(P, L), jd = Math.max(P, L);
                             return seg(0, dn, '#ea6b62', i) + seg(dn, L - dn, '#f1c9c4', i) + seg(L, jd - L, c, i) + seg(jd, 1 - jd, '#cdbf94', i);
                         }).join('');

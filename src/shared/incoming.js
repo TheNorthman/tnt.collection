@@ -57,6 +57,33 @@ export const routeKey = (f) => {
     const a = Number(f.from?.id), b = Number(f.returning ? f.other?.id : f.to?.id);
     return Number.isFinite(a) && Number.isFinite(b) ? `${Math.min(a, b)}-${Math.max(a, b)}` : null;
 };
+// Journey times for routes TNT has not timed yet, estimated from the routes it has: travel time grows with the distance of the two islands
+// (island coordinates "[x:y]" of the towns, from city.cityIslandCoords). Different islands: the median seconds per unit of distance of the
+// known routes; same island: the median time of the known same-island routes. Assumed, not proven (game-mechanics.md "Journey time").
+// Returns { routes: known + estimated, estimated: [keys] } for the routes of `fleets`; pure.
+export function routesWithEstimates(routes, fleets, cities) {
+    const known = { ...(routes || {}) };
+    const xy = (id) => { const m = /(\d+)\s*:\s*(\d+)/.exec(String(cities?.[id]?.cityIslandCoords || '')); return m ? [Number(m[1]), Number(m[2])] : null; };
+    const dist = (a, b) => { const p = xy(a), q = xy(b); return p && q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : null; };
+    const ratios = [], same = [];
+    for (const [k, sec] of Object.entries(known)) {
+        const [a, b] = k.split('-');
+        const d = dist(a, b);
+        if (d === null || !(sec > 0)) continue;
+        if (d > 0) ratios.push(sec / d); else same.push(sec);
+    }
+    const median = (v) => { if (!v.length) return null; const s = v.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+    const perUnit = median(ratios), sameSec = median(same), estimated = [];
+    for (const f of fleets || []) {
+        const k = routeKey(f);
+        if (!k || known[k]) continue;
+        const [a, b] = k.split('-');
+        const d = dist(a, b);
+        const est = d === null ? null : d > 0 ? (perUnit === null ? null : perUnit * d) : sameSec;
+        if (est > 0) { known[k] = Math.round(est); estimated.push(k); }
+    }
+    return { routes: known, estimated };
+}
 // Two ways to catch a whole trip. (1) A transport first seen right after a send and not loading: its time left is the whole trip.
 // (2) A transport that was loading in the previous read (prevFleets, stored with arriveAt = when loading ends) and now travels: read within
 // 45 s of the end of loading, its time left plus the seconds since loading ended is the whole trip (the game counts the loading phase

@@ -15,7 +15,7 @@ import { moodFace, empireMood, faceImg, MOOD_FACES } from '../../shared/mood.js'
 import { tip, chip, bar, zoneBar, segBar, iconBar, frame, housingBar, fmt, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, productionPerSecond, resourceFacts } from '../../shared/resourceInfo.js';
 import { warehouseSafe, wineOutlook } from '../../shared/cityFacts.js';
-import { incomingTo, cargoTotals, journeyProgress, routeKey } from '../../shared/incoming.js';
+import { incomingTo, cargoTotals, journeyProgress, routeKey, routesWithEstimates } from '../../shared/incoming.js';
 import { troopsTo, unitIconUrl } from '../../ikariam/troopView.js';
 
 // Wine runway bar (full = 14 days; red under 1 day, orange 1 to 7, green over 7), shared by the resource and the town tooltip
@@ -131,7 +131,7 @@ function incomingBlock(cityId, key = null, force = false) {
     const cargoOf = (f) => (f.troops ? (f.unitList?.length ? f.unitList.map(u => `${unitPic(u) || HELM}${bold(fmt(u.n))}`).join(' ') : `${HELM}${bold(fmt(f.units?.count || 0))}`) : goods(f.cargo));
     const goods = (cargo) => (key ? [key] : RESOURCE_KEYS).filter(k => cargo[k] > 0).map(k => `${resIcon(k)}${bold(fmt(cargo[k]))}`).join(' ');
     // the arrival time sits on a bar that shows how far the transport has come (when the journey time of its route is known)
-    const routes = tnt.data.storage.fleetRoutes?.routes;
+    const routes = routesWithEstimates(tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.movements?.fleets, tnt.data.storage.city).routes;   // learned times plus estimates
     // race track (like the wine runway): loading = the whole track red; travelling = an orange -> green track, filled up to the way
     // done (the rest pale) with a black marker where the transport is now
     const TRACK_W = 96, GRAD = 'linear-gradient(90deg,#f2a23c,#7cc47c)';

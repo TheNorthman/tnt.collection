@@ -5,7 +5,7 @@ import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_TOOLTIP_TEMPLATES } from './templates.js';
 import { placeTip } from '../../shared/tipPosition.js';
 import { icon, cityLabel } from '../../shared/icons.js';
-import { incomingTo, cargoTotals, readyIn, routeKey } from '../../shared/incoming.js';
+import { incomingTo, cargoTotals, readyIn, routeKey, routesWithEstimates } from '../../shared/incoming.js';
 import { moodFace, faceImg } from '../../shared/mood.js';
 import { wineOutlook } from '../../shared/cityFacts.js';
 import { tip, chip, bar, segBar, iconBar, frame, housingBar, fmt, storageKind, TIP_COLORS } from '../../shared/tipFormat.js';
@@ -433,7 +433,7 @@ tnt.tooltip = {
                     haveCell = bar(gp, bp, fmt(have), `-${fmt(miss)}`, `Green: have ${fmt(have)}. Brown: ${fmt(coming)} on its way. Orange: ${fmt(made)} produced in ${hrs}h. Red: the rest, still missing`, op);
                     // time until it is all there: the town's own production and the transports on their way together
                     // a transport still loading arrives (time seen) = end of loading, then the journey of its route; the journey is unknown until the route was learned once
-                    const routes = tnt.data.storage.fleetRoutes?.routes;
+                    const routes = routesWithEstimates(tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.movements?.fleets, tnt.data.storage.city).routes;
                     let guess = false;
                     const onWay = incomingTo(tnt.data.storage.movements, cityId, Date.now(), i.resource).map(f => {
                         if (!f.loading) return f;

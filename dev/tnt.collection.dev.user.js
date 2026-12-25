@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.18
+// @version      3.5.0-dev.19
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4823,6 +4823,43 @@
     const a = Number(f.from?.id), b = Number(f.returning ? f.other?.id : f.to?.id);
     return Number.isFinite(a) && Number.isFinite(b) ? `${Math.min(a, b)}-${Math.max(a, b)}` : null;
   };
+  function routesWithEstimates(routes, fleets, cities) {
+    const known = { ...routes || {} };
+    const xy = (id) => {
+      const m = /(\d+)\s*:\s*(\d+)/.exec(String(cities?.[id]?.cityIslandCoords || ""));
+      return m ? [Number(m[1]), Number(m[2])] : null;
+    };
+    const dist = (a, b) => {
+      const p = xy(a), q = xy(b);
+      return p && q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : null;
+    };
+    const ratios = [], same3 = [];
+    for (const [k, sec] of Object.entries(known)) {
+      const [a, b] = k.split("-");
+      const d = dist(a, b);
+      if (d === null || !(sec > 0)) continue;
+      if (d > 0) ratios.push(sec / d);
+      else same3.push(sec);
+    }
+    const median = (v) => {
+      if (!v.length) return null;
+      const s = v.slice().sort((x, y) => x - y);
+      return s[Math.floor(s.length / 2)];
+    };
+    const perUnit = median(ratios), sameSec = median(same3), estimated = [];
+    for (const f of fleets || []) {
+      const k = routeKey(f);
+      if (!k || known[k]) continue;
+      const [a, b] = k.split("-");
+      const d = dist(a, b);
+      const est = d === null ? null : d > 0 ? perUnit === null ? null : perUnit * d : sameSec;
+      if (est > 0) {
+        known[k] = Math.round(est);
+        estimated.push(k);
+      }
+    }
+    return { routes: known, estimated };
+  }
   function learnRoutes(store2, fleets, justSent, prevFleets = [], now = Date.now()) {
     const routes = { ...store2 && store2.routes }, known = new Set(store2 && store2.known || []);
     const prev = new Map((prevFleets || []).filter((f) => f.eventId).map((f) => [f.eventId, f]));
@@ -10521,16 +10558,17 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         return "<div>No city data available</div>";
       }
       const shipsIn = {};
+      const allRoutes = routesWithEstimates(tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.movements?.fleets, cities).routes;
       sortedCityIds.forEach((id) => {
         const c = cities[id] || {};
         const now = Date.now(), fl = incomingTo(tnt.data.storage.movements, id, now, null, c.cityName || c.name || null);
         shipsIn[id] = shipsTotals(fl);
-        const prog = (f) => f ? transportPlan(f, tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.fleetLoad, now) : null;
+        const prog = (f) => f ? transportPlan(f, allRoutes, tnt.data.storage.fleetLoad, now) : null;
         const main = (f) => Object.entries(f.cargo || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
         const progs = (test) => fl.filter((f) => !f.troops && test(f)).slice(0, 5).map((f) => ({ v: prog(f), key: main(f) }));
         shipsIn[id].pctTransporter = progs((f) => f.ships?.transport || f.ships?.premium);
         shipsIn[id].pctFreighter = progs((f) => f.ships?.freighter);
-        const routes = tnt.data.storage.fleetRoutes?.routes;
+        const routes = allRoutes;
         const eta = (test) => {
           const f = fl.find((x) => !x.troops && test(x));
           return f ? (f.arriveAt - now) / 1e3 + (f.loading && routes?.[routeKey(f)] ? routes[routeKey(f)] : 0) : null;
@@ -10834,7 +10872,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
                 const seg2 = (l, w2, bgc, i) => w2 > 1e-4 ? `<span style="position:absolute;left:${(l * 100).toFixed(2)}%;width:${(w2 * 100).toFixed(2)}%;top:${i * 20}%;height:20%;background:${bgc};"></span>` : "";
                 strips = pct3.map(({ v, key: key2 }, i) => {
                   const c = GOODS_COLOR[key2] || "#7cc47c";
-                  if (v === null) return seg2(0, 1, `repeating-linear-gradient(135deg,${c} 0 3px,#e6dcb4 3px 6px)`, i);
+                  if (v === null) return seg2(0, 1, `${c}66`, i);
                   const { L, P } = v, dn = Math.min(P, L), jd = Math.max(P, L);
                   return seg2(0, dn, "#ea6b62", i) + seg2(dn, L - dn, "#f1c9c4", i) + seg2(L, jd - L, c, i) + seg2(jd, 1 - jd, "#cdbf94", i);
                 }).join("");
@@ -12954,7 +12992,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           const made = ps > 0 ? Math.min(ps * hrs * 3600, miss - Math.min(coming, miss)) : 0;
           const op = Math.min(100 - gp - bp, Math.round(made / need2 * 100));
           haveCell = bar3(gp, bp, fmt(have), `-${fmt(miss)}`, `Green: have ${fmt(have)}. Brown: ${fmt(coming)} on its way. Orange: ${fmt(made)} produced in ${hrs}h. Red: the rest, still missing`, op);
-          const routes = tnt.data.storage.fleetRoutes?.routes;
+          const routes = routesWithEstimates(tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.movements?.fleets, tnt.data.storage.city).routes;
           let guess = false;
           const onWay = incomingTo(tnt.data.storage.movements, cityId, Date.now(), i.resource).map((f) => {
             if (!f.loading) return f;
@@ -13425,7 +13463,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     };
     const cargoOf = (f) => f.troops ? f.unitList?.length ? f.unitList.map((u) => `${unitPic(u) || HELM}${bold(fmt(u.n))}`).join(" ") : `${HELM}${bold(fmt(f.units?.count || 0))}` : goods(f.cargo);
     const goods = (cargo) => (key2 ? [key2] : RESOURCE_KEYS).filter((k) => cargo[k] > 0).map((k) => `${resIcon(k)}${bold(fmt(cargo[k]))}`).join(" ");
-    const routes = tnt.data.storage.fleetRoutes?.routes;
+    const routes = routesWithEstimates(tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.movements?.fleets, tnt.data.storage.city).routes;
     const TRACK_W = 96, GRAD = "linear-gradient(90deg,#f2a23c,#7cc47c)";
     const loadSeen = (_a = tnt.data.storage).fleetLoad || (_a.fleetLoad = {});
     const eta = (f, t) => {
