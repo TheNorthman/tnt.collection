@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Luxury mines tooltip: bar in resource colours (3.5.0-dev.54)
+- Ronny: the production bar of the Luxury mines tooltip uses the colours of the resources (wine, marble, crystal glass, sulfur), so the colour squares of the table are gone. Saw mills (all wood) keep their island colours and squares. Two islands with the same resource share a colour.
+
 ### Status buttons of a player are chips (3.5.0-dev.53)
 - Ronny: ? / friend / neutral / enemy on the player page use the same chips as elsewhere. The chosen status is filled with its colour, bold, with a tick; the others are pale.
 
