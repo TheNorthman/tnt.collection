@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.51
+// @version      3.5.0-dev.52
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -10783,8 +10783,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           strips = pct3.map(({ v, key: key2 }, i) => {
             const c = GOODS_COLOR[key2] || "#7cc47c";
             if (v === null) return seg(0, 1, `${c}66`, i);
-            const { L, P } = v, dn = Math.min(P, L), jd = Math.max(P, L);
-            return seg(0, dn, "#ea6b62", i) + seg(L, jd - L, c, i) + (P > 0 ? `<span style="position:absolute;left:${(P * 100).toFixed(2)}%;margin-left:${P >= 1 ? -1 : 0}px;width:1px;top:${i * 20}%;height:20%;background:#555;"></span>` : "");
+            const { L, P } = v;
+            const at = Math.max(0, Math.min(1, P));
+            return seg(0, L, "#ea6b62", i) + seg(L, 1 - L, c, i) + `<span style="position:absolute;left:${(at * 100).toFixed(2)}%;margin-left:${at >= 1 ? -2 : at <= 0 ? 0 : -1}px;width:2px;top:${i * 20}%;height:20%;background:#000;"></span>`;
           }).join("");
           strips = `<span style="position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;">${strips}</span>`;
         }

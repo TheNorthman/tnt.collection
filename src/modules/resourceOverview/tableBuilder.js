@@ -128,9 +128,10 @@ tnt.tableBuilder = {
                 strips = pct.map(({ v, key }, i) => {
                     const c = GOODS_COLOR[key] || '#7cc47c';
                     if (v === null) return seg(0, 1, `${c}66`, i);   // no estimate possible (island not known): the goods colour, paler
-                    const { L, P } = v, dn = Math.min(P, L), jd = Math.max(P, L);
-                    // no darker track behind the rest; a 1 px dark gray line marks where the transport is now (the end of the coloured part)
-                    return seg(0, dn, '#ea6b62', i) + seg(L, jd - L, c, i) + (P > 0 ? `<span style="position:absolute;left:${(P * 100).toFixed(2)}%;margin-left:${P >= 1 ? -1 : 0}px;width:1px;top:${i * 20}%;height:20%;background:#555;"></span>` : '');
+                    const { L, P } = v;
+                    // race track like in the Transport frame: the whole way is drawn (red = loading, goods colour = journey) and a black 2 px line is where the transport is now
+                    const at = Math.max(0, Math.min(1, P));
+                    return seg(0, L, '#ea6b62', i) + seg(L, 1 - L, c, i) + `<span style="position:absolute;left:${(at * 100).toFixed(2)}%;margin-left:${at >= 1 ? -2 : at <= 0 ? 0 : -1}px;width:2px;top:${i * 20}%;height:20%;background:#000;"></span>`;
                 }).join('');
                 strips = `<span style="position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;">${strips}</span>`;
             }
