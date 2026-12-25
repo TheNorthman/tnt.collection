@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.37
+// @version      3.5.0-dev.38
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3382,6 +3382,39 @@
         });
         return { stored: out.slice(0, 6), liveSliders: live };
       });
+      if (tnt.debug?.probe && typeof XMLHttpRequest !== "undefined" && !XMLHttpRequest.prototype.__tntSpy) {
+        const ring = tnt.ikariam._requestRing = [], mask = (t) => String(t == null ? "" : t).replace(/(actionRequest=)[0-9a-f]+/gi, "$1***").replace(/("actionRequest":")[0-9a-f]+/gi, "$1***");
+        const open = XMLHttpRequest.prototype.open, send = XMLHttpRequest.prototype.send;
+        XMLHttpRequest.prototype.open = function(m, u) {
+          try {
+            this.__tnt = { m, u: mask(u) };
+          } catch (e) {
+          }
+          return open.apply(this, arguments);
+        };
+        XMLHttpRequest.prototype.send = function(body) {
+          try {
+            const rec = this.__tnt;
+            if (rec) {
+              rec.at = (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8);
+              rec.body = typeof body === "string" ? mask(body).slice(0, 600) : body ? "[" + Object.prototype.toString.call(body) + "]" : null;
+              ring.push(rec);
+              if (ring.length > 12) ring.shift();
+              this.addEventListener("load", () => {
+                try {
+                  rec.status = this.status;
+                  rec.reply = mask(String(this.responseText || "").replace(/\s+/g, " ")).slice(0, 700);
+                } catch (e) {
+                }
+              });
+            }
+          } catch (e) {
+          }
+          return send.apply(this, arguments);
+        };
+        XMLHttpRequest.prototype.__tntSpy = true;
+      }
+      tnt.debug?.probe?.("requests: the game's own XHR calls (last 12: url, form body, start of reply)", () => tnt.ikariam._requestRing || "not installed (XHR not reachable from the script?)");
       tnt.debug?.probe?.("academy: scientists slider and view (open the Academy first)", () => {
         if (typeof document === "undefined") return null;
         const sl = typeof ikariam !== "undefined" ? ikariam.controller?.sliders : null;

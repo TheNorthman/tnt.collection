@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Dev report: the game's own requests (3.5.0-dev.38)
+- New probe "requests" lists the last 12 XHR calls the game makes (URL, form body, start of the reply, tokens masked), so a click like Academy Confirm shows what it sends and gets back. Dev builds only. Unverified: if the script cannot reach the page's XMLHttpRequest the probe says so.
+
 ### Scientists column updates when Confirm is clicked in the Academy (3.5.0-dev.37)
 - Ronny: after Confirm the game shows a green check but the table kept the old scientist count. TNT now reads the number field of the Academy window 0.8 s and 2.5 s after a click on Confirm and stores it for that town (the save reply's markup is not recorded, so the click is the trigger). Unverified in the game.
 
