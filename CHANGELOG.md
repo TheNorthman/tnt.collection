@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Options > City: the overview switch spans the dialog (3.5.0-dev.44)
+- Ronny: "Show TNT overview" now sits on its own line across the whole dialog, above the two columns. Unverified in the game.
+
 ### Options > City rearranged (3.5.0-dev.43)
 - Ronny: "Show TNT overview" is the first option, outside any frame. The old Overview panel frame is now "Resource table" (the column tick boxes). New frame "Resource table features": "Hide finished columns" plus one tick box for each column it can hide (Population, Citizens, Gold per hour, Scientists, Happiness; settings cityHideFinished<Column>, default on) and "Transport only while something is coming" (cityTransportOnlyWhenComing, default on; off = Transport columns always shown). New frame "Buildings table" with the Transport columns tick box (moved from Tables). Changed on purpose: the Happiness auto-hide of dev.33 now also needs "Hide finished columns" to be on, like the other columns. The Buildings table has no other options yet, so its frame holds only Transport. Unverified in the game.
 
