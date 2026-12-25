@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed: view buttons now expand a minimized panel (3.5.0-dev.36)
+- Ronny: the buttons in the City cell (Show buildings etc.) could be hovered while the panel was minimized, so the previewed table did not show. Hovering the view buttons or the other panel controls now expands the panel first, and the quick preview also expands it. Unverified in the game.
+
 ### Scientists column follows the Academy view (3.5.0-dev.34, key fixed in dev.35)
 - Ronny: the Scientists column did not change after setting the slider in the Academy. The Academy view's slider template (js_AcademySlider) is now also read for the current value, and it replaces the Town Hall figure when it is newer. The real slider template was recorded 2026-12-25 from Ronny's report (slider.ini_value and callback_data.startScientists carry the current number), so dev.35 reads those keys; dev.34 guessed other names and found nothing. If it still does not move, click "Copy report for Claude" with the Academy open: the probe "academy: scientists slider and view" now lists the stored Academy record with the slider template start (`raw`).
 

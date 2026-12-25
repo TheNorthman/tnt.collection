@@ -32,6 +32,15 @@ tnt.events.attachButtonEvents = function () {
             $('#tnt_info_resources').removeClass('minimized');
             tnt.events.alignControls();
         });
+        // The view buttons and the other controls count as the panel too: hovering them expands it, so the previewed table shows.
+        $(document).off('mouseover.tntHoverBtn').on('mouseover.tntHoverBtn', '.tnt_external_controls, .tnt_view_buttons, .tnt_view_btn', function () {
+            if (!isMin()) return;
+            clearTimeout(tnt.events._hoverTimer);
+            if ($('#tnt_info_resources').hasClass('minimized')) {
+                $('#tnt_info_resources').removeClass('minimized');
+                tnt.events.alignControls();
+            }
+        });
         $(document).off('mouseleave.tntHover').on('mouseleave.tntHover', '#tnt_info_resources, .tnt_external_controls, .tnt_view_buttons', function () {
             if (!isMin()) return;
             clearTimeout(tnt.events._hoverTimer);
@@ -76,6 +85,7 @@ tnt.events.attachButtonEvents = function () {
                 const v = $(this).data('view');
                 if ($(`#tnt_info_${v}_content`).html() === '') return;
                 tnt.events._preview = true;
+                $('#tnt_info_resources').removeClass('minimized');
                 tnt.events.showViewQuiet(v);
                 tnt.events.alignControls();
             })
