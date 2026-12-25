@@ -323,7 +323,7 @@ tnt.tooltip = {
                 });
             }
             // the Cinetheatre motivation runs out (mine screen: videoOfferCountdown.enddate): say when
-            const motEnd = Number(tnt.data.storage.city?.[cityId]?.adVideo?.[wood ? 'wood' : 'tradegood']?.endAt) / 1000 || Number(mine.motivationEnd), motLeft = motEnd - Date.now() / 1000;
+            const motEnd = Number(tnt.data.storage.adVideo?.[wood ? 'wood' : 'tradegood']?.endAt) / 1000 || Number(mine.motivationEnd), motLeft = motEnd - Date.now() / 1000;
             if (Number.isFinite(motLeft) && motLeft > 0) { const cb = bonusList.find(x => x.key === 'adVideo' && x.pct > 0); if (cb) cb.label = `${cb.label} (ends in ${formatDuration(motLeft)})`; }
             const parts = bonusList.filter(b => b.pct > 0);
             if (parts.length) {

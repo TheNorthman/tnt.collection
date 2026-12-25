@@ -124,14 +124,14 @@ function readTownNews(tryNo = 1) {
         const bonuses = parseBonusNews(root.innerHTML), offB = bonuses.length ? serverOffsetMs(document.getElementById('GF_toolbar')?.textContent || document.body.textContent.slice(0, 4000)) : null;
         if (bonuses.length && offB !== null) {
             let saved = false;
+            const ad = (tnt.data.storage.adVideo ||= {});   // the Cinetheatre bonus is for the whole account, not per town
             for (const b of bonuses) {
-                const city = tnt.data.storage.city?.[b.cityId]; if (!city) continue;
-                const startAt = Date.UTC(b.y, b.mo - 1, b.d, b.h, b.mi) - offB, cur = city.adVideo?.[b.kind];
+                const startAt = Date.UTC(b.y, b.mo - 1, b.d, b.h, b.mi) - offB, cur = ad[b.kind];
                 if (cur && cur.startAt >= startAt) continue;
-                (city.adVideo ||= {})[b.kind] = { pct: b.pct, startAt, endAt: startAt + b.hours * 3600000 }; saved = true;
+                ad[b.kind] = { pct: b.pct, startAt, endAt: startAt + b.hours * 3600000, town: b.cityId }; saved = true;
             }
             if (saved) { tnt.core.storage.save(); try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ } }
-            tnt.debug?.report?.('cinetheatre: bonuses from town news', { at: new Date().toTimeString().slice(0, 8), rows: bonuses.length, stored: Object.fromEntries(bonuses.map(b => [b.cityId + ' ' + b.kind, tnt.data.storage.city?.[b.cityId]?.adVideo?.[b.kind]])) });
+            tnt.debug?.report?.('cinetheatre: bonuses from town news', { at: new Date().toTimeString().slice(0, 8), rows: bonuses.length, stored: tnt.data.storage.adVideo });
         }
         const items = parseUnitProduction(root.innerHTML);
         if (!items.length) {

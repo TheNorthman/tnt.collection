@@ -2,8 +2,8 @@
 
 ## [Unreleased]
 
-### Cinetheatre bonus end read from the Town News (3.5.0-dev.76)
-- Ronny's screenshot: the Mayor's Town News says "You have activated a bonus in the Cinetheater: Building material production + 10 % for 12 hrs" (and Luxury Resource Bonus). TNT reads those rows when the Mayor is open, stores per town and kind the start, percent and end (start + hours, `city.adVideo.wood|tradegood`) and the mine tooltip shows "Cinetheater (ends in 9h 40m)". This needs no mine screen visit. The row's town link is assumed to be like the other Town News rows (markup not recorded); the report entry "cinetheatre: bonuses from town news" shows what was read. Not seen in the game yet.
+### Cinetheatre bonus end read from the Town News (3.5.0-dev.77, account-wide)
+- Ronny's screenshot: the Mayor's Town News says "You have activated a bonus in the Cinetheater: Building material production + 10 % for 12 hrs" (and Luxury Resource Bonus). TNT reads those rows when the Mayor is open, stores per kind the start, percent and end (start + hours, `storage.adVideo.wood|tradegood`; the bonus is for the whole account, not per town, Ronny 2026-12-25) and the mine tooltip shows "Cinetheater (ends in 9h 40m)". This needs no mine screen visit. The row's town link is assumed to be like the other Town News rows (markup not recorded); the report entry "cinetheatre: bonuses from town news" shows what was read. Not seen in the game yet.
 
 ### Cinetheatre bonus: when it ends (3.5.0-dev.75)
 - Ronny: store the Cinetheatre bonus so you know when it runs out. The mine screen already gives the end time (`videoOfferCountdown.enddate`, stored per mine as `motivationEnd`); the mine tooltip now shows "Cinetheater (ends in 3h 10m)" on that bonus while it runs. Only known for a mine whose screen was opened after the video. The Cinema view is added to the dev report ("view: cinema") to see whether it states the end time itself, so it can be stored without opening the mine screen. Not seen in the game yet.
