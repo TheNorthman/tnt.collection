@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Army and Navy Transport tooltip shows troops only (3.5.0-dev.49)
+- Ronny: the tooltip of the Transport column in the Army and Navy tables also listed goods shipments. It now shows only the troops on their way, in a frame \"Troop movements\" (own tooltip key troopMoves). The Resources and Buildings tables keep the full Transport frame.
+
 ### Transport column in the Army and Navy tables (3.5.0-dev.48)
 - Ronny: the same Transport column as for goods. The Army table shows the soldiers on their way to each town, the Navy table the war ships, with the time to the next arrival and the Transport frame as tooltip. Data: troop transports of the Trade Fleet view plus the General's Troop movements (own, not hostile). Only while something is coming (option \"Transport only while something is coming\"), own tick box in Options > City > Army and Navy tables (cityShowTransportMilitary, default on). No progress strips yet: the journey time of troop moves is not known. Unverified in the game: the troop markup of the Trade Fleet is not recorded, deployments were confirmed in dev.189 only.
 
