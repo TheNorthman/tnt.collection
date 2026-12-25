@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Options > City: Hide finished columns as one group (3.5.0-dev.45)
+- Ronny: the Resource table frame still said to drag, and the Hide finished columns ticks stood in a list. The title is now just "Resource table". The five column ticks sit side by side under "Hide finished columns" and are dimmed and locked while it is off. Unverified in the game (the game restyles checkboxes, so the dimming listens to clicks next to the master box).
+
 ### Options > City: the overview switch spans the dialog (3.5.0-dev.44)
 - Ronny: "Show TNT overview" now sits on its own line across the whole dialog, above the two columns. Unverified in the game.
 
