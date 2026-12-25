@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.54
+// @version      3.5.0-dev.55
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -14484,9 +14484,9 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (!rows2.length) return tip({ title: `${title} - nothing seen yet`, notes: ["Visit the island view of your towns first."] });
       const totalH = rows2.reduce((a, r) => a + r.perHour, 0);
       const GOODS4 = { wood: "#8b5a2b", wine: "#8e44ad", marble: "#9a9a9a", crystal: "#4a90d9", sulfur: "#e8cf1c" };
-      const sw = (i) => wood ? color(i, rows2.length) : GOODS4[rows2[i].resKey || TRADEGOOD_KEYS[rows2[i].isl.tradegoodType]] || color(i, rows2.length);
+      const sw = (i) => GOODS4[wood ? "wood" : rows2[i].resKey || TRADEGOOD_KEYS[rows2[i].isl.tradegoodType]] || color(i, rows2.length);
       const u = (t) => mute(t);
-      const tableRows = rows2.map((r, i) => ({ sw: wood ? sw(i) : null, cells: [
+      const tableRows = rows2.map((r, i) => ({ sw: null, cells: [
         `${TRADEGOOD_KEYS[r.isl.tradegoodType] ? ic(RES_INDEX2[TRADEGOOD_KEYS[r.isl.tradegoodType]]) + " " : ""}${r.isl.name || "?"} ${u(`[${r.k}] x${r.towns.length}`)}`,
         Number.isFinite(r.level) ? bold(`${r.level}${r.upg ? bold(` \u25B8${r.level + 1}`, TIP_COLORS.blue) : ""}`) : u("?"),
         r.workers === null ? u("-") : bold(fmt(r.workers)) + (r.known < r.towns.length ? u("+") : ""),
@@ -14494,7 +14494,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         r.bonus === null ? u("-") : bold(`+${r.bonus}%`),
         r.perHour > 0 ? bold(`+${fmt(r.perHour)}`) : u("0")
       ] }));
-      tableRows.push({ sw: wood ? "transparent" : null, total: true, cells: [bold("Total"), "", "", "", "", bold(`+${fmt(totalH)}`)] });
+      tableRows.push({ sw: null, total: true, cells: [bold("Total"), "", "", "", "", bold(`+${fmt(totalH)}`)] });
       const tbl = tnt.tooltip.legendTable(["Island", "Lv", "Workers", "Next lvl", "Bonus", "/h"], tableRows);
       const segs = rows2.filter((r) => r.perHour > 0).map((r) => ({ n: r.perHour, color: sw(rows2.indexOf(r)), title: `${r.isl.name}: ${fmt(r.perHour)}/h` }));
       const notes = ["Workers: your workers on the island (+ = some town not seen yet). Next lvl: share of the building material donated. Bonus: production bonus of the mine. /h: your own production there."];

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Saw mills tooltip: bar in the wood colour (3.5.0-dev.55)
+- Ronny: same for the wood mines. The bar is wood brown and the colour squares are gone (islands in the bar are not told apart, the table lists them).
+
 ### Luxury mines tooltip: bar in resource colours (3.5.0-dev.54)
 - Ronny: the production bar of the Luxury mines tooltip uses the colours of the resources (wine, marble, crystal glass, sulfur), so the colour squares of the table are gone. Saw mills (all wood) keep their island colours and squares. Two islands with the same resource share a colour.
 
