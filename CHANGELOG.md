@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Options > City: Hide finished columns back to a list, sub ticks indented (3.5.0-dev.46)
+- Ronny did not like the side-by-side ticks: the five column ticks are plain rows again under "Hide finished columns", indented, and dimmed and locked while the master box is off. Unverified in the game.
+
 ### Options > City: Hide finished columns as one group (3.5.0-dev.45)
 - Ronny: the Resource table frame still said to drag, and the Hide finished columns ticks stood in a list. The title is now just "Resource table". The five column ticks sit side by side under "Hide finished columns" and are dimmed and locked while it is off. Unverified in the game (the game restyles checkboxes, so the dimming listens to clicks next to the master box).
 

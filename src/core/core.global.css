@@ -1097,6 +1097,5 @@ body[data-tnt] .tnt_right_buttons .tnt_spy_btn:before {
 #tntOptNav .tntOptPic.tntPicBack { width: 42px; min-width: 42px; height: 27px; margin-left: -8px; }
 #tntOptNav .tntOptPic { top: 1px; }
 #tntOptionsView .tntPlain { margin: 0 0 8px 0; }
-#tntOptionsView .tntChips { display: flex; flex-wrap: wrap; gap: 2px 16px; padding-left: 4px; }
-#tntOptionsView .tntChip { white-space: nowrap; cursor: pointer; }
-#tntOptionsView .tntChips.tntDim { opacity: 0.4; }
+#tntOptionsView tr.tntSubRow td:first-child { padding-left: 22px; }
+#tntOptionsView tr.tntSubRow.tntDim { opacity: 0.4; }

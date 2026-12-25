@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.45
+// @version      3.5.0-dev.46
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -969,8 +969,8 @@
       });
       return html;
     };
-    const chip2 = (id, key2, name, info) => `<label class="tntChip">${cb(id, tnt.settings.get(key2, true) !== false)} ${name}${help(info)}</label>`;
-    const featureRows = () => row("tntCityAutoHideGreen", tnt.settings.get("cityAutoHideGreen", false) === true, "Hide finished columns", "Leave a column out while every town shows it green. It comes back as soon as one town is not green. Only the ticked columns below are affected; all of them are dimmed while this is off") + `<tr><td></td><td class="tntOpt"><div class="tntChips" id="tntHideChips">` + chip2("tntCityHideFinPopulation", "cityHideFinishedPopulation", "Population", "Hidden while every town has full housing") + chip2("tntCityHideFinCitizens", "cityHideFinishedCitizens", "Citizens", "Hidden while no town has free citizens and open jobs") + chip2("tntCityHideFinGold", "cityHideFinishedGold", "Gold per hour", "Hidden while every town has a positive income") + chip2("tntCityHideFinScientists", "cityHideFinishedScientists", "Scientists", "Hidden while every town has a full Academy") + chip2("tntCityHideFinHappiness", "cityHideFinishedHappiness", "Happiness", "Hidden while every town is above 0 and below 90") + `</div></td></tr>` + row("tntCityTransportOnlyComing", tnt.settings.get("cityTransportOnlyWhenComing", true) !== false, "Transport only while something is coming", "Show the Transport columns (Resources and Buildings table) only while a town has ships on their way. Off = always shown");
+    const hideRow = (id, key2, name, info) => row(id, tnt.settings.get(key2, true) !== false, name, info).replace("<tr>", '<tr class="tntSubRow">');
+    const featureRows = () => row("tntCityAutoHideGreen", tnt.settings.get("cityAutoHideGreen", false) === true, "Hide finished columns", "Leave a column out while every town shows it green. It comes back as soon as one town is not green. Only the ticked columns below are affected; all of them are dimmed while this is off") + hideRow("tntCityHideFinPopulation", "cityHideFinishedPopulation", "Population", "Hidden while every town has full housing") + hideRow("tntCityHideFinCitizens", "cityHideFinishedCitizens", "Citizens", "Hidden while no town has free citizens and open jobs") + hideRow("tntCityHideFinGold", "cityHideFinishedGold", "Gold per hour", "Hidden while every town has a positive income") + hideRow("tntCityHideFinScientists", "cityHideFinishedScientists", "Scientists", "Hidden while every town has a full Academy") + hideRow("tntCityHideFinHappiness", "cityHideFinishedHappiness", "Happiness", "Hidden while every town is above 0 and below 90") + row("tntCityTransportOnlyComing", tnt.settings.get("cityTransportOnlyWhenComing", true) !== false, "Transport only while something is coming", "Show the Transport columns (Resources and Buildings table) only while a town has ships on their way. Off = always shown");
     const tabCity = `<div class="tntPlain"><table class="table01"><tbody>${row("tntCityShowResources", resourceSettings.showResources, "Show TNT overview", "Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it")}</tbody></table></div>` + cols(
       section("Resource table", overviewRows()) + section("Resource table features", featureRows()) + section("Buildings table", row("tntCityShowTransportBuildings", resourceSettings.showTransportBuildings, "Transport columns", "Merchant ships and freighters on their way, as the last columns of the Buildings table")),
       section("Tables (all off = a quick list of your towns)", rows2([
@@ -1081,7 +1081,7 @@
     });
     const syncHideChips = () => {
       const on = $("#tntCityAutoHideGreen").is(":checked");
-      $("#tntHideChips").toggleClass("tntDim", !on).find("input").prop("disabled", !on);
+      $("#tntOptionsView tr.tntSubRow").toggleClass("tntDim", !on).find("input").prop("disabled", !on);
     };
     $(document).off("click.tntHideSync").on("click.tntHideSync", "#tntOptionsView tr:has(#tntCityAutoHideGreen)", () => {
       setTimeout(syncHideChips, 0);
@@ -16082,9 +16082,8 @@ body[data-tnt] .tnt_right_buttons .tnt_spy_btn:before {
 #tntOptNav .tntOptPic.tntPicBack { width: 42px; min-width: 42px; height: 27px; margin-left: -8px; }
 #tntOptNav .tntOptPic { top: 1px; }
 #tntOptionsView .tntPlain { margin: 0 0 8px 0; }
-#tntOptionsView .tntChips { display: flex; flex-wrap: wrap; gap: 2px 16px; padding-left: 4px; }
-#tntOptionsView .tntChip { white-space: nowrap; cursor: pointer; }
-#tntOptionsView .tntChips.tntDim { opacity: 0.4; }
+#tntOptionsView tr.tntSubRow td:first-child { padding-left: 22px; }
+#tntOptionsView tr.tntSubRow.tntDim { opacity: 0.4; }
 /* TNT dev report bar (dev builds only) */
 body[data-tnt] .tnt_debug_bar {
     position: fixed !important;
