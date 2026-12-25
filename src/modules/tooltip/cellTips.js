@@ -859,19 +859,23 @@ Object.assign(tnt.tooltip, {
         const totalH = rows.reduce((a, r) => a + r.perHour, 0);
         // each island's part of the bar has the colour of its resource (same colours as the Transport bars), so the table needs no legend squares
         const GOODS = { wood: '#8b5a2b', wine: '#8e44ad', marble: '#9a9a9a', crystal: '#4a90d9', sulfur: '#e8cf1c' };
-        // (saw mills are all wood: there each island keeps its own colour and legend square, or the islands could not be told apart)
-        const sw = (i) => (wood ? color(i, rows.length) : GOODS[rows[i].resKey || TRADEGOOD_KEYS[rows[i].isl.tradegoodType]] || color(i, rows.length));
+        // both tooltips: an island's part of the bar has the colour of the luxury good of that island (saw mills too: wood islands differ by their luxury good)
+        const sw = (i) => GOODS[TRADEGOOD_KEYS[rows[i].isl.tradegoodType]] || color(i, rows.length);
         const u = (t) => mute(t);
-        const tableRows = rows.map((r, i) => ({ sw: wood ? sw(i) : null, cells: [
+        const tableRows = rows.map((r, i) => ({ sw: null, cells: [
             `${TRADEGOOD_KEYS[r.isl.tradegoodType] ? ic(RES_INDEX[TRADEGOOD_KEYS[r.isl.tradegoodType]]) + ' ' : ''}${r.isl.name || '?'} ${u(`[${r.k}] x${r.towns.length}`)}`,
             Number.isFinite(r.level) ? bold(`${r.level}${r.upg ? bold(` ▸${r.level + 1}`, TIP_COLORS.blue) : ''}`) : u('?'),
             r.workers === null ? u('-') : bold(fmt(r.workers)) + (r.known < r.towns.length ? u('+') : ''),
             r.pool === null ? u('-') : bold(`${r.pool}%`, r.pool >= 100 ? TIP_COLORS.green : undefined),
             r.bonus === null ? u('-') : bold(`+${r.bonus}%`),
             r.perHour > 0 ? bold(`+${fmt(r.perHour)}`) : u('0')] }));
-        tableRows.push({ sw: wood ? 'transparent' : null, total: true, cells: [bold('Total'), '', '', '', '', bold(`+${fmt(totalH)}`)] });
+        tableRows.push({ sw: null, total: true, cells: [bold('Total'), '', '', '', '', bold(`+${fmt(totalH)}`)] });
         const tbl = tnt.tooltip.legendTable(['Island', 'Lv', 'Workers', 'Next lvl', 'Bonus', '/h'], tableRows);
-        const segs = rows.filter(r => r.perHour > 0).map(r => ({ n: r.perHour, color: sw(rows.indexOf(r)), title: `${r.isl.name}: ${fmt(r.perHour)}/h` }));
+        const segsIn = rows.filter(r => r.perHour > 0).map(r => ({ n: r.perHour, color: sw(rows.indexOf(r)), title: `${r.isl.name}: ${fmt(r.perHour)}/h` }));
+        // order of the bar: biggest first, but never two islands of the same colour (same good) next to each other when it can be avoided
+        const segs = [];
+        const left = segsIn.slice();
+        while (left.length) { const i = Math.max(0, left.findIndex(g => !segs.length || g.color !== segs[segs.length - 1].color)); segs.push(left.splice(i, 1)[0]); }
         const notes = ['Workers: your workers on the island (+ = some town not seen yet). Next lvl: share of the building material donated. Bonus: production bonus of the mine. /h: your own production there.'];
         const oldest = Math.max(0, ...rows.map(r => r.isl.mines?.[wood ? 'wood' : 'tradegood']?.seenAt ? (now - r.isl.mines[wood ? 'wood' : 'tradegood'].seenAt) / 1000 : 0));
         return tip({ minWidth: 420, title: `${title} - ${rows.length} ${rows.length === 1 ? 'island' : 'islands'}`, tag: bold(`+${fmt(totalH)}/h`), extraBars: segs.length ? [segBar({ segs, label: 'Own production per island', right: `+${fmt(totalH)}/h` })] : [], chipLines: [[tbl]], notes, age: oldest || undefined });

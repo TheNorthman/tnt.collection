@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Mines tooltips: islands coloured by their luxury good, no legend (3.5.0-dev.57)
+- Ronny: no legend squares; each island's part of the bar has the colour of that island's luxury good (also in the Saw mills tooltip). Islands of the same good are kept apart in the bar where possible (the table keeps its order).
+
 ### Saw mills tooltip back to island colours (3.5.0-dev.56)
 - Ronny: with one wood colour the mines can not be told apart. The Saw mills bar and table use the island colours and squares again (dev.55 undone); the Luxury mines tooltip keeps the resource colours.
 
