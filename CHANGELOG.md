@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Troop movements tooltip: soldiers and ships on separate lines (3.5.0-dev.69)
+- Ronny: when one move carries both soldiers and war ships, they are now on two lines with a line between. The kind of the table you hover (Army or Navy) is on the bottom line. Not seen in the game yet.
+
 ### Army table drops when troops leave, not when they arrive (3.5.0-dev.68)
 - Ronny sent 20 units with the game's own dialog and Odense still showed them until arrival. A move first seen on the General's list now takes its units off the origin town at once (when that town's troops were read before). The target still gets them at arrival. TNT's own quick send is unchanged (it already drops the origin itself). Not tried in the game yet.
 

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.68
+// @version      3.5.0-dev.69
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -11793,7 +11793,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         if (showMove) {
           const m = enRoute.per[cityId] || { n: 0, eta: null };
           const etaHtml = m.eta !== null ? `<span title="next arrival" style="float:left;font-size:10px;font-weight:bold;margin-top:2px;">${formatDuration(m.eta)}</span>` : "";
-          html += m.n > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="troopMoves" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;font-weight:bold;color:#000;">${etaHtml}${m.n.toLocaleString()}</td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;"></td>`;
+          html += m.n > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="troopMoves${kind === "army" ? "Army" : "Fleet"}" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;font-weight:bold;color:#000;">${etaHtml}${m.n.toLocaleString()}</td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;"></td>`;
         }
         html += "</tr>";
       });
@@ -14267,7 +14267,16 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const url = unitIconUrl(u.css);
       return url ? `<img src="${url}" alt="" title="${u.css}" style="height:18px;width:auto;vertical-align:middle;margin-right:1px;" onerror="this.remove()">` : "";
     };
-    const cargoOf = (f) => f.troops ? f.unitList?.length ? f.unitList.map((u) => `${unitPic(u) || HELM}${bold(fmt(u.n))}`).join(" ") : `${HELM}${bold(fmt(f.units?.count || 0))}` : goods(f.cargo);
+    const focus = troopsOnly === "fleet" ? "fleet" : "army";
+    const unitsHtml = (list) => list.map((u) => `${unitPic(u) || HELM}${bold(fmt(u.n))}`).join(" ");
+    const cargoOf = (f) => {
+      if (!f.troops) return goods(f.cargo);
+      if (!f.unitList?.length) return `${HELM}${bold(fmt(f.units?.count || 0))}`;
+      const ships = f.unitList.filter((u) => String(u.css).startsWith("ship_")), men = f.unitList.filter((u) => !String(u.css).startsWith("ship_"));
+      if (!ships.length || !men.length) return unitsHtml(f.unitList);
+      const [top, bottom] = focus === "fleet" ? [men, ships] : [ships, men];
+      return `<div>${unitsHtml(top)}</div><div style="border-top:1px solid ${TIP_COLORS.line};margin-top:2px;padding-top:2px;">${unitsHtml(bottom)}</div>`;
+    };
     const goods = (cargo) => (key2 ? [key2] : RESOURCE_KEYS).filter((k) => cargo[k] > 0).map((k) => `${resIcon(k)}${bold(fmt(cargo[k]))}`).join(" ");
     const routes = routesWithEstimates(tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.movements?.fleets, tnt.data.storage.city).routes;
     const TRACK_W = 96, GRAD = "linear-gradient(90deg,#f2a23c,#7cc47c)";
@@ -15305,7 +15314,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         case "transport":
           return tnt.tooltip.transportTip(cityId);
         case "troopMoves":
-          return tnt.tooltip.transportTip(cityId, true);
+        case "troopMovesArmy":
+          return tnt.tooltip.transportTip(cityId, "army");
+        case "troopMovesFleet":
+          return tnt.tooltip.transportTip(cityId, "fleet");
         case "gold":
           return tnt.tooltip.goldTip(cityId);
         case "goldHeader":

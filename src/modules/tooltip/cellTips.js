@@ -129,7 +129,17 @@ function incomingBlock(cityId, key = null, force = false, troopsOnly = false) {
     // troop transports: the game's helm picture and the number of soldiers on board
     const HELM = '<span style="display:inline-block;width:9px;height:17px;vertical-align:middle;margin-right:2px;background:url(/cdn/all/both/ikipedia/helm.png) no-repeat left top;background-size:contain;mix-blend-mode:multiply;"></span>';
     const unitPic = (u) => { const url = unitIconUrl(u.css); return url ? `<img src="${url}" alt="" title="${u.css}" style="height:18px;width:auto;vertical-align:middle;margin-right:1px;" onerror="this.remove()">` : ''; };
-    const cargoOf = (f) => (f.troops ? (f.unitList?.length ? f.unitList.map(u => `${unitPic(u) || HELM}${bold(fmt(u.n))}`).join(' ') : `${HELM}${bold(fmt(f.units?.count || 0))}`) : goods(f.cargo));
+    // soldiers and war ships of one move go on separate lines with a line between; the kind of the table that was hovered (Army or Navy) is at the bottom
+    const focus = troopsOnly === 'fleet' ? 'fleet' : 'army';
+    const unitsHtml = (list) => list.map(u => `${unitPic(u) || HELM}${bold(fmt(u.n))}`).join(' ');
+    const cargoOf = (f) => {
+        if (!f.troops) return goods(f.cargo);
+        if (!f.unitList?.length) return `${HELM}${bold(fmt(f.units?.count || 0))}`;
+        const ships = f.unitList.filter(u => String(u.css).startsWith('ship_')), men = f.unitList.filter(u => !String(u.css).startsWith('ship_'));
+        if (!ships.length || !men.length) return unitsHtml(f.unitList);
+        const [top, bottom] = focus === 'fleet' ? [men, ships] : [ships, men];
+        return `<div>${unitsHtml(top)}</div><div style="border-top:1px solid ${TIP_COLORS.line};margin-top:2px;padding-top:2px;">${unitsHtml(bottom)}</div>`;
+    };
     const goods = (cargo) => (key ? [key] : RESOURCE_KEYS).filter(k => cargo[k] > 0).map(k => `${resIcon(k)}${bold(fmt(cargo[k]))}`).join(' ');
     // the arrival time sits on a bar that shows how far the transport has come (when the journey time of its route is known)
     const routes = routesWithEstimates(tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.movements?.fleets, tnt.data.storage.city).routes;   // learned times plus estimates
@@ -1123,7 +1133,8 @@ Object.assign(tnt.tooltip, {
             case 'damage-fleet': return tnt.tooltip.damageTip(cityId, 'fleet');
             case 'total': return tnt.tooltip.totalTip($el.data('total-res'));
             case 'transport': return tnt.tooltip.transportTip(cityId);
-            case 'troopMoves': return tnt.tooltip.transportTip(cityId, true);
+            case 'troopMoves': case 'troopMovesArmy': return tnt.tooltip.transportTip(cityId, 'army');
+            case 'troopMovesFleet': return tnt.tooltip.transportTip(cityId, 'fleet');
             case 'gold': return tnt.tooltip.goldTip(cityId);
             case 'goldHeader': return tnt.tooltip.goldHeaderTip();
             case 'happiness': return tnt.tooltip.happinessTip(cityId);
