@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed: luxury icon only, also in the battle lists (3.5.0-dev.28)
+- Island names show only the luxury good icon (all islands have wood). The Town column of the battle lists (Latest battles and the Battles page) shows the luxury icon of the island the battle was on, found by its coordinates in the stored island data.
+
 ### Changed: resource icons on island names (3.5.0-dev.27)
 - The island frames and the island dashboard title show the wood icon and the luxury good icon of the island in front of the name (only for mines TNT has seen).
 

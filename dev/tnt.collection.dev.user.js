@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.27
+// @version      3.5.0-dev.28
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7111,9 +7111,15 @@ ${line}
     });
   }
   var islandTitle = (isl) => isl.meta ? `${esc4(isl.meta.islandName || "island " + isl.id)}${isl.meta.x != null ? ` [${isl.meta.x}:${isl.meta.y}]` : ""}` : `island ${isl.id}`;
+  var luxIcon = (good) => goodIcon({ kind: "tradegood", good }).replace("margin-right:4px;", "margin-right:2px;").replace("height:16px", "height:14px");
   var islandIcons = (isl) => {
-    const m = isl.sum && isl.sum.mines || {}, ic2 = (d) => goodIcon(d).replace("margin-right:4px;", "margin-right:2px;height:14px;");
-    return `${m.wood ? ic2({ kind: "wood" }) : ""}${m.tradegood && m.tradegood.d ? ic2(m.tradegood.d) : ""}`;
+    const m = isl.sum && isl.sum.mines || {};
+    const d = m.tradegood && m.tradegood.d;
+    return d ? luxIcon(d.good) : "";
+  };
+  var luxOfCoords = (x, y) => {
+    const isl = (tnt.data.storage.island || {})[`${x}:${y}`];
+    return isl && isl.tradegoodType ? luxIcon(isl.tradegoodType) : "";
   };
   var weakOn = (recs, id) => recs.filter((r) => {
     const rt = donorRating(r, /* @__PURE__ */ new Set([id]));
@@ -8037,7 +8043,7 @@ ${line}
     return `<b style="color:${o[1]}">${o[0]}</b>`;
   };
   var playerLinkName = (name) => name && find(name) ? `<a class="tntPtGo" data-go-player="${esc4(rk(find(name)))}" style="color:#542C0F;font-weight:bold">${esc4(name)}</a>` : esc4(name || "?");
-  var battleRow = (b) => `<tr class="tntBtRow" data-go-battle="${esc4(b.key)}" style="cursor:pointer"><td title="${when(b.at)}">${esc4(b.date || "")}</td><td>${esc4(b.kind || b.listType || "")}</td><td>${esc4(b.town)}${b.x != null ? ` [${b.x}:${b.y}]` : ""}</td><td>${playerLinkName(opponent(b, ownTownNames()))}</td><td class="r">${b.rounds || ""}</td><td>${outChip(b)}</td><td class="r">${lootTotal(b) ? fmt2(lootTotal(b)) : ""}</td></tr>`;
+  var battleRow = (b) => `<tr class="tntBtRow" data-go-battle="${esc4(b.key)}" style="cursor:pointer"><td title="${when(b.at)}">${esc4(b.date || "")}</td><td>${esc4(b.kind || b.listType || "")}</td><td>${b.x != null ? luxOfCoords(b.x, b.y) : ""}${esc4(b.town)}${b.x != null ? ` [${b.x}:${b.y}]` : ""}</td><td>${playerLinkName(opponent(b, ownTownNames()))}</td><td class="r">${b.rounds || ""}</td><td>${outChip(b)}</td><td class="r">${lootTotal(b) ? fmt2(lootTotal(b)) : ""}</td></tr>`;
   var battleTable = (list) => `<table><colgroup><col style="width:20%"><col style="width:9%"><col style="width:20%"><col style="width:20%"><col style="width:8%"><col style="width:13%"><col style="width:10%"></colgroup><tr><th>Date</th><th>Type</th><th>Town</th><th>Against</th><th class="r">Rounds</th><th>Result</th><th class="r">Loot</th></tr>${list.map(battleRow).join("")}</table>`;
   var tallyText = (t) => `<b style="color:#1d7a1d">Won ${t.won}</b> &nbsp; <b style="color:#b52a2a">Lost ${t.lost}</b> &nbsp; <b style="color:#5d6670">Draw ${t.draw}</b> &nbsp; <b style="color:#b52a2a">Missing ${t.missing}</b>${t["?"] ? ` &nbsp; <span style="color:${COLOR.dim}">${t["?"]} not yet read in detail</span>` : ""}`;
   var battleFilter = "all";
@@ -10880,9 +10886,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
               return miss > 0 && Number.isFinite(city0.wood) && city0.wood >= miss;
             };
             const lvlUp = (kind, end, level) => canUp(kind, end, level) ? `<b style="color:#1d7a1d;">${lvl(level)}</b>` : lvl(level);
-            const luxIcon = isl && isl.tradegoodType >= 1 && isl.tradegoodType <= 4 ? tnt.dataCollector.getIcon(isl.tradegoodType) : "";
+            const luxIcon2 = isl && isl.tradegoodType >= 1 && isl.tradegoodType <= 4 ? tnt.dataCollector.getIcon(isl.tradegoodType) : "";
             html += `<td class="tnt_mine_wood tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="cell" data-mine="wood" data-city-id="${cityId}" style="cursor:pointer;padding:4px;text-align:center;border:1px solid #000;background-color:${woodBg};">${lvlUp("wood", isl?.woodUpgradeEnd, isl?.woodLevel)}</td>`;
-            html += `<td class="tnt_mine_luxury tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="cell" data-mine="luxury" data-city-id="${cityId}" style="cursor:pointer;padding:4px;text-align:center;border:1px solid #000;background-color:${luxBg};">${luxIcon}${lvlUp("tradegood", isl?.tradegoodUpgradeEnd, isl?.tradegoodLevel)}</td>`;
+            html += `<td class="tnt_mine_luxury tnt_tooltip_target" data-tooltip-section="mine" data-tooltip-context="cell" data-mine="luxury" data-city-id="${cityId}" style="cursor:pointer;padding:4px;text-align:center;border:1px solid #000;background-color:${luxBg};">${luxIcon2}${lvlUp("tradegood", isl?.tradegoodUpgradeEnd, isl?.tradegoodLevel)}</td>`;
           }
         });
         p.transport = seg(() => {

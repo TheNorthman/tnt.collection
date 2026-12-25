@@ -341,8 +341,11 @@ function ownIslandList(recs) {
     return [...map.values()].map(o => { const sum = islandSummary(recs, o.id); const meta = (sum.mines.wood || sum.mines.tradegood || {}).d || null; return { ...o, sum, meta }; });
 }
 const islandTitle = (isl) => (isl.meta ? `${esc(isl.meta.islandName || 'island ' + isl.id)}${isl.meta.x != null ? ` [${isl.meta.x}:${isl.meta.y}]` : ''}` : `island ${isl.id}`);
-// the island's resources in front of its name: wood and the luxury good (only what has been seen)
-const islandIcons = (isl) => { const m = (isl.sum && isl.sum.mines) || {}, ic = (d) => goodIcon(d).replace('margin-right:4px;', 'margin-right:2px;height:14px;'); return `${m.wood ? ic({ kind: 'wood' }) : ''}${m.tradegood && m.tradegood.d ? ic(m.tradegood.d) : ''}`; };
+// the island's luxury good in front of its name (every island has wood, so only the luxury tells islands apart)
+const luxIcon = (good) => goodIcon({ kind: 'tradegood', good }).replace('margin-right:4px;', 'margin-right:2px;').replace('height:16px', 'height:14px');
+const islandIcons = (isl) => { const m = (isl.sum && isl.sum.mines) || {}; const d = m.tradegood && m.tradegood.d; return d ? luxIcon(d.good) : ''; };
+// the luxury good of an island by its coordinates (stored once per island, also for islands where only a battle happened)
+const luxOfCoords = (x, y) => { const isl = (tnt.data.storage.island || {})[`${x}:${y}`]; return isl && isl.tradegoodType ? luxIcon(isl.tradegoodType) : ''; };
 const weakOn = (recs, id) => recs.filter(r => { const rt = donorRating(r, new Set([id])); return rt.kind === 'bad'; });
 
 // the island frames in the order the user dragged them (storage playerTracker.islandOrder, island ids); new islands go last
@@ -959,7 +962,7 @@ const ownTownNames = () => Object.values(tnt.data.storage.city || {}).map(c => c
 const OUT_STYLE = { won: ['Won', '#1d7a1d'], lost: ['Lost', '#b52a2a'], draw: ['Draw', '#5d6670'], missing: ['Missing', '#b52a2a'], '?': ['?', '#8a7a5a'] };
 const outChip = (b) => { const o = OUT_STYLE[outcomeOf(b, ownTownNames())]; return `<b style="color:${o[1]}">${o[0]}</b>`; };
 const playerLinkName = (name) => (name && find(name) ? `<a class="tntPtGo" data-go-player="${esc(rk(find(name)))}" style="color:#542C0F;font-weight:bold">${esc(name)}</a>` : esc(name || '?'));
-const battleRow = (b) => `<tr class="tntBtRow" data-go-battle="${esc(b.key)}" style="cursor:pointer"><td title="${when(b.at)}">${esc(b.date || '')}</td><td>${esc(b.kind || b.listType || '')}</td><td>${esc(b.town)}${b.x != null ? ` [${b.x}:${b.y}]` : ''}</td><td>${playerLinkName(opponent(b, ownTownNames()))}</td><td class="r">${b.rounds || ''}</td><td>${outChip(b)}</td><td class="r">${lootTotal(b) ? fmt(lootTotal(b)) : ''}</td></tr>`;
+const battleRow = (b) => `<tr class="tntBtRow" data-go-battle="${esc(b.key)}" style="cursor:pointer"><td title="${when(b.at)}">${esc(b.date || '')}</td><td>${esc(b.kind || b.listType || '')}</td><td>${b.x != null ? luxOfCoords(b.x, b.y) : ''}${esc(b.town)}${b.x != null ? ` [${b.x}:${b.y}]` : ''}</td><td>${playerLinkName(opponent(b, ownTownNames()))}</td><td class="r">${b.rounds || ''}</td><td>${outChip(b)}</td><td class="r">${lootTotal(b) ? fmt(lootTotal(b)) : ''}</td></tr>`;
 const battleTable = (list) => `<table><colgroup><col style="width:20%"><col style="width:9%"><col style="width:20%"><col style="width:20%"><col style="width:8%"><col style="width:13%"><col style="width:10%"></colgroup><tr><th>Date</th><th>Type</th><th>Town</th><th>Against</th><th class="r">Rounds</th><th>Result</th><th class="r">Loot</th></tr>${list.map(battleRow).join('')}</table>`;
 const tallyText = (t) => `<b style="color:#1d7a1d">Won ${t.won}</b> &nbsp; <b style="color:#b52a2a">Lost ${t.lost}</b> &nbsp; <b style="color:#5d6670">Draw ${t.draw}</b> &nbsp; <b style="color:#b52a2a">Missing ${t.missing}</b>${t['?'] ? ` &nbsp; <span style="color:${COLOR.dim}">${t['?']} not yet read in detail</span>` : ''}`;
 let battleFilter = 'all';
