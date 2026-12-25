@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Transport columns in the Buildings table (3.5.0-dev.41)
+- Ronny: choose in Options whether Transport shows in the Resources and the Buildings table. The Resources table already had the tick box (City tab, Resources table list); the Buildings table now gets the same merchant ship / freighter columns as its last columns (same strips, times and tooltip), with its own tick box "Transport in the Buildings table" (Options > City > Tables, setting cityShowTransportBuildings, default on). They only show while something is coming and are left out while the Buildings table is in config mode. The shared code moved into transportInfo / transportCells. Unverified in the game.
+
 ### Scientists: read the Scientists figure of the Academy window too (3.5.0-dev.40)
 - dev.38 report (s62): after Confirm the stored count stayed 241 while the game showed 154; the number field read of dev.37 did not store anything and the reason is not visible. dev.40 reads `#valueWorkers` (the Scientists figure that the game updates after a save, 154 in the report) first and the number field second, also fires after every Academy reply, and writes `academy: confirm click` / `academy: confirm read` into the dev report (town, field, figure, result). Unverified in the game.
 

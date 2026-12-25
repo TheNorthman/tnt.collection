@@ -299,3 +299,6 @@ Besides Save to TNT (above), the Diplomatic Advisor has an own list of the saved
 - Player frames with a status other than ? have a dimmed background in the state colour (dev.132).
 - Player page, Online data box: one small graph per highscore type with a history (dev.133), not only donations; types without history are listed and load when picked on the Graphs page.
 - Player page: the dashboard's graph frame at the top (dev.135), starting with the player and you; legend click adds or removes lines. Replaces the small graphs of the Online data box (dev.133-134).
+
+## Transport in the Buildings table (dev.41, 2026-12-25)
+The merchant ship and freighter columns of the Resources table are also the last columns of the Buildings table (same strips, arrival time and tooltip). Options > City > Tables: "Transport in the Buildings table" (cityShowTransportBuildings, default on); the Resources table keeps its own tick box (cityShowTransport). Shown only while something is on its way; not drawn in the Buildings table's config mode. Unverified in the game.

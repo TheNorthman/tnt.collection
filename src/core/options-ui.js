@@ -199,6 +199,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             section('Tables (all off = a quick list of your towns)', rows([
                 ['tntCityShowResourcesTable', resourceSettings.showResourcesTable, 'Resources table', 'The resource and city overview'],
                 ['tntCityShowBuildingsTable', resourceSettings.showBuildingsTable, 'Buildings table', 'Building levels per town'],
+                ['tntCityShowTransportBuildings', resourceSettings.showTransportBuildings, 'Transport in the Buildings table', 'Merchant ships and freighters on their way, as the last columns of the Buildings table (only while something is coming)'],
                 ['tntCityShowArmy', resourceSettings.showArmy, 'Army table', 'Army per unit type'],
                 ['tntCityShowFleet', resourceSettings.showFleet, 'Navy table', 'Navy per ship type']
             ])) +
@@ -386,6 +387,7 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntCityShowFleet': 'cityShowFleet',
             'tntCityShowMines': 'cityShowMines',
             'tntCityShowTransport': 'cityShowTransport',
+            'tntCityShowTransportBuildings': 'cityShowTransportBuildings',
             'tntNotificationAdvisors': 'notificationAdvisors',
             'tntNotificationSound': 'notificationSound',
             'tntMerchantNavyExpandAll': 'merchantNavyExpandAll',

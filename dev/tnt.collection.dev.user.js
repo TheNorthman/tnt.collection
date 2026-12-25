@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.40
+// @version      3.5.0-dev.41
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -324,7 +324,8 @@
         showArmy: this.get("cityShowArmy", true),
         showFleet: this.get("cityShowFleet", true),
         showMines: this.get("cityShowMines", true),
-        showTransport: this.get("cityShowTransport", true)
+        showTransport: this.get("cityShowTransport", true),
+        showTransportBuildings: this.get("cityShowTransportBuildings", true)
       };
     },
     // Get all feature settings
@@ -386,6 +387,7 @@
         "cityShowFleet": true,
         "cityShowMines": true,
         "cityShowTransport": true,
+        "cityShowTransportBuildings": true,
         "notificationAdvisors": true,
         "notificationSound": true,
         "citySwitcherActive": false,
@@ -973,6 +975,7 @@
       section("Tables (all off = a quick list of your towns)", rows2([
         ["tntCityShowResourcesTable", resourceSettings.showResourcesTable, "Resources table", "The resource and city overview"],
         ["tntCityShowBuildingsTable", resourceSettings.showBuildingsTable, "Buildings table", "Building levels per town"],
+        ["tntCityShowTransportBuildings", resourceSettings.showTransportBuildings, "Transport in the Buildings table", "Merchant ships and freighters on their way, as the last columns of the Buildings table (only while something is coming)"],
         ["tntCityShowArmy", resourceSettings.showArmy, "Army table", "Army per unit type"],
         ["tntCityShowFleet", resourceSettings.showFleet, "Navy table", "Navy per ship type"]
       ])) + section("City view", rows2([
@@ -1149,6 +1152,7 @@
       "tntCityShowFleet": "cityShowFleet",
       "tntCityShowMines": "cityShowMines",
       "tntCityShowTransport": "cityShowTransport",
+      "tntCityShowTransportBuildings": "cityShowTransportBuildings",
       "tntNotificationAdvisors": "notificationAdvisors",
       "tntNotificationSound": "notificationSound",
       "tntMerchantNavyExpandAll": "merchantNavyExpandAll",
@@ -10664,7 +10668,57 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         defaultMin: (r) => tnt.settings.defaultMinLimit(r)
       });
     },
-    // Build the buildings table
+    // Ships on their way to each town (Trade Fleet view): per town counts, progress strips and next arrival, and the kinds that have a column.
+    // A kind only gets a column while some town has ships of it coming (`always` = config mode: both).
+    transportInfo(cities, sortedCityIds, always) {
+      const shipsIn = {};
+      const allRoutes = routesWithEstimates(tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.movements?.fleets, cities).routes;
+      sortedCityIds.forEach((id) => {
+        const c = cities[id] || {};
+        const now = Date.now(), fl = incomingTo(tnt.data.storage.movements, id, now, null, c.cityName || c.name || null);
+        shipsIn[id] = shipsTotals(fl);
+        const prog = (f) => f ? transportPlan(f, allRoutes, tnt.data.storage.fleetLoad, now) : null;
+        const main = (f) => Object.entries(f.cargo || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+        const progs = (test) => fl.filter((f) => !f.troops && test(f)).slice(0, 5).map((f) => ({ v: prog(f), key: main(f) }));
+        shipsIn[id].pctTransporter = progs((f) => f.ships?.transport || f.ships?.premium);
+        shipsIn[id].pctFreighter = progs((f) => f.ships?.freighter);
+        const routes = allRoutes;
+        const eta = (test) => {
+          const f = fl.find((x) => !x.troops && test(x));
+          return f ? (f.arriveAt - now) / 1e3 + (f.loading && routes?.[routeKey(f)] ? routes[routeKey(f)] : 0) : null;
+        };
+        shipsIn[id].etaTransporter = eta((f) => f.ships?.transport || f.ships?.premium);
+        shipsIn[id].etaFreighter = eta((f) => f.ships?.freighter);
+      });
+      const tKinds = ["transporter", "freighter"].filter((k) => always || sortedCityIds.some((id) => shipsIn[id][k] > 0));
+      return { shipsIn, tKinds };
+    },
+    // The td cells of the Transport columns of one town (one per kind in tKinds)
+    transportCells(shipsIn, tKinds, cityId) {
+      let html = "";
+      const s = shipsIn[cityId];
+      tKinds.forEach((k) => {
+        const n2 = s[k], pct3 = s[k === "transporter" ? "pctTransporter" : "pctFreighter"];
+        const bg = "background-color:#fdf7dd;";
+        let strips = "";
+        if (pct3 && pct3.length) {
+          const seg = (l, w2, bgc, i) => w2 > 1e-4 ? `<span style="position:absolute;left:${(l * 100).toFixed(2)}%;width:${(w2 * 100).toFixed(2)}%;top:${i * 20}%;height:20%;background:${bgc};"></span>` : "";
+          strips = pct3.map(({ v, key: key2 }, i) => {
+            const c = GOODS_COLOR[key2] || "#7cc47c";
+            if (v === null) return seg(0, 1, `${c}66`, i);
+            const { L, P } = v, dn = Math.min(P, L), jd = Math.max(P, L);
+            return seg(0, dn, "#ea6b62", i) + seg(L, jd - L, c, i) + (P > 0 ? `<span style="position:absolute;left:${(P * 100).toFixed(2)}%;margin-left:${P >= 1 ? -1 : 0}px;width:1px;top:${i * 20}%;height:20%;background:#555;"></span>` : "");
+          }).join("");
+          strips = `<span style="position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;">${strips}</span>`;
+        }
+        const w = "width:70px;min-width:70px;";
+        const txt3 = "color:#000;";
+        const eta = s[k === "transporter" ? "etaTransporter" : "etaFreighter"];
+        const etaHtml = eta !== null && eta !== void 0 ? `<span title="next arrival" style="position:relative;float:left;font-size:10px;font-weight:bold;margin-top:2px;color:#000;">${formatDuration(eta)}</span>` : "";
+        html += n2 > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;position:relative;${bg}${w}font-weight:bold;${txt3}">${strips}${etaHtml}<span style="position:relative;">${n2.toLocaleString()}</span></td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${w}"></td>`;
+      });
+      return html;
+    },
     buildResourceTable() {
       const cities = tnt.data.storage.city || {};
       const sortedCityIds = tnt.dataCollector.sortCities();
@@ -10695,26 +10749,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       if (sortedCityIds.length === 0) {
         return "<div>No city data available</div>";
       }
-      const shipsIn = {};
-      const allRoutes = routesWithEstimates(tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.movements?.fleets, cities).routes;
-      sortedCityIds.forEach((id) => {
-        const c = cities[id] || {};
-        const now = Date.now(), fl = incomingTo(tnt.data.storage.movements, id, now, null, c.cityName || c.name || null);
-        shipsIn[id] = shipsTotals(fl);
-        const prog = (f) => f ? transportPlan(f, allRoutes, tnt.data.storage.fleetLoad, now) : null;
-        const main = (f) => Object.entries(f.cargo || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
-        const progs = (test) => fl.filter((f) => !f.troops && test(f)).slice(0, 5).map((f) => ({ v: prog(f), key: main(f) }));
-        shipsIn[id].pctTransporter = progs((f) => f.ships?.transport || f.ships?.premium);
-        shipsIn[id].pctFreighter = progs((f) => f.ships?.freighter);
-        const routes = allRoutes;
-        const eta = (test) => {
-          const f = fl.find((x) => !x.troops && test(x));
-          return f ? (f.arriveAt - now) / 1e3 + (f.loading && routes?.[routeKey(f)] ? routes[routeKey(f)] : 0) : null;
-        };
-        shipsIn[id].etaTransporter = eta((f) => f.ships?.transport || f.ships?.premium);
-        shipsIn[id].etaFreighter = eta((f) => f.ships?.freighter);
-      });
-      const tKinds = ["transporter", "freighter"].filter((k) => this.configMode.resources || sortedCityIds.some((id) => shipsIn[id][k] > 0));
+      const { shipsIn, tKinds } = this.transportInfo(cities, sortedCityIds, this.configMode.resources);
       if (!tKinds.length) settings.showTransport = false;
       if (settings.showHappiness && !this.configMode.resources) {
         const sats = sortedCityIds.map((id) => tnt.data?.storage?.city?.[id]?.townHall?.satisfaction);
@@ -11006,26 +11041,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         p.transport = seg(() => {
           if (settings.showTransport) {
             const s = shipsIn[cityId];
-            tKinds.forEach((k) => {
-              const n2 = s[k], pct3 = s[k === "transporter" ? "pctTransporter" : "pctFreighter"];
-              const bg = "background-color:#fdf7dd;";
-              let strips = "";
-              if (pct3 && pct3.length) {
-                const seg2 = (l, w2, bgc, i) => w2 > 1e-4 ? `<span style="position:absolute;left:${(l * 100).toFixed(2)}%;width:${(w2 * 100).toFixed(2)}%;top:${i * 20}%;height:20%;background:${bgc};"></span>` : "";
-                strips = pct3.map(({ v, key: key2 }, i) => {
-                  const c = GOODS_COLOR[key2] || "#7cc47c";
-                  if (v === null) return seg2(0, 1, `${c}66`, i);
-                  const { L, P } = v, dn = Math.min(P, L), jd = Math.max(P, L);
-                  return seg2(0, dn, "#ea6b62", i) + seg2(L, jd - L, c, i) + (P > 0 ? `<span style="position:absolute;left:${(P * 100).toFixed(2)}%;margin-left:${P >= 1 ? -1 : 0}px;width:1px;top:${i * 20}%;height:20%;background:#555;"></span>` : "");
-                }).join("");
-                strips = `<span style="position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;">${strips}</span>`;
-              }
-              const w = "width:70px;min-width:70px;";
-              const txt3 = "color:#000;";
-              const eta = s[k === "transporter" ? "etaTransporter" : "etaFreighter"];
-              const etaHtml = eta !== null && eta !== void 0 ? `<span title="next arrival" style="position:relative;float:left;font-size:10px;font-weight:bold;margin-top:2px;color:#000;">${formatDuration(eta)}</span>` : "";
-              html += n2 > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;position:relative;${bg}${w}font-weight:bold;${txt3}">${strips}${etaHtml}<span style="position:relative;">${n2.toLocaleString()}</span></td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${w}"></td>`;
-            });
+            html += this.transportCells(shipsIn, tKinds, cityId);
           }
         });
         html += join(p);
@@ -11188,6 +11204,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       if (sortedCityIds.length === 0) {
         return `<div>No city data available</div>`;
       }
+      const bSettings = tnt.settings.getResourceDisplaySettings();
+      const tInfo = bSettings.showTransportBuildings !== false && !this.configMode.buildings ? this.transportInfo(cities, sortedCityIds, false) : { shipsIn: {}, tKinds: [] };
+      const bKinds = tInfo.tKinds;
       let html = `<table id="tnt_buildings_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>`;
       html += `<tr class="tnt_category_header">`;
       html += `<th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th>`;
@@ -11197,6 +11216,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           html += groupTh(category, span, displayName);
         }
       });
+      if (bKinds.length) html += `<th colspan="${bKinds.length}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">Transport</th>`;
       html += `</tr>`;
       html += `<tr class="tnt_subcategory_header">`;
       html += `<th class="tnt_center tnt_bold" style="position:relative;text-align:center;padding:4px;font-weight:bold;border:1px solid #000;background-color:#faeac6;">`;
@@ -11218,6 +11238,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           html += `</a></th>`;
         }
       });
+      const tth = "padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;width:70px;min-width:70px;";
+      if (bKinds.includes("transporter")) html += `<th class="tnt_center" style="${tth}"><span data-resource="transporter" title="Merchant ships on their way" style="display:inline-block;">${icon("ship", "merchant ship")}</span></th>`;
+      if (bKinds.includes("freighter")) html += `<th class="tnt_center" style="${tth}"><span data-resource="freighter" title="Freighters on their way" style="display:inline-block;">${icon("freighter", "freighter")}</span></th>`;
       html += `</tr>`;
       sortedCityIds.forEach((cityId) => {
         const city = cities[cityId];
@@ -11243,6 +11266,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
             html += tnt.tableBuilder.renderBuildingLevelCell(buildingArray, building.key, cityId);
           }
         });
+        if (bKinds.length) html += this.transportCells(tInfo.shipsIn, bKinds, cityId);
         html += "</tr>";
       });
       html += "<tr>";
@@ -11251,6 +11275,10 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       mergedColumns.forEach((col) => {
         const total = buildingTotals[col.key] || "";
         html += `<td class="tnt_building_level" style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${total}</td>`;
+      });
+      bKinds.forEach((k) => {
+        const n2 = sortedCityIds.reduce((a, id) => a + (tInfo.shipsIn[id]?.[k] || 0), 0);
+        html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;width:70px;min-width:70px;">${n2 > 0 ? n2.toLocaleString() : ""}</td>`;
       });
       html += "</tr>";
       html += "</tbody></table>";

@@ -82,7 +82,69 @@ tnt.tableBuilder = {
         });
     },
 
-    // Build the buildings table
+    // Ships on their way to each town (Trade Fleet view): per town counts, progress strips and next arrival, and the kinds that have a column.
+    // A kind only gets a column while some town has ships of it coming (`always` = config mode: both).
+    transportInfo(cities, sortedCityIds, always) {
+        const shipsIn = {};
+        const allRoutes = routesWithEstimates(tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.movements?.fleets, cities).routes;   // learned journey times plus estimates for the routes not timed yet
+        sortedCityIds.forEach(id => {
+            const c = cities[id] || {};
+            const now = Date.now(), fl = incomingTo(tnt.data.storage.movements, id, now, null, c.cityName || c.name || null);
+            shipsIn[id] = shipsTotals(fl);
+            // the next transport of each kind (fleets come soonest first): how far it has come is the cell's background
+            const prog = (f) => (f ? transportPlan(f, allRoutes, tnt.data.storage.fleetLoad, now) : null);
+            // up to 5 transports of each kind (soonest first), each one a black line in the bar
+            // colour = the goods the fleet carries most of
+            const main = (f) => Object.entries(f.cargo || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+            const progs = (test) => fl.filter(f => !f.troops && test(f)).slice(0, 5).map(f => ({ v: prog(f), key: main(f) }));   // v = null while the journey time of the route is not learned: a hatched strip
+            shipsIn[id].pctTransporter = progs(f => f.ships?.transport || f.ships?.premium);
+            shipsIn[id].pctFreighter = progs(f => f.ships?.freighter);
+            // time to the next arrival of each kind (loading counts with the journey time of the route when known)
+            const routes = allRoutes;
+            const eta = (test) => { const f = fl.find(x => !x.troops && test(x)); return f ? (f.arriveAt - now) / 1000 + (f.loading && routes?.[routeKey(f)] ? routes[routeKey(f)] : 0) : null; };
+            shipsIn[id].etaTransporter = eta(f => f.ships?.transport || f.ships?.premium);
+            shipsIn[id].etaFreighter = eta(f => f.ships?.freighter);
+        });
+        // a column only shows while some town has ships of its kind coming (config mode shows both)
+        const tKinds = ['transporter', 'freighter'].filter(k => always || sortedCityIds.some(id => shipsIn[id][k] > 0));
+        return { shipsIn, tKinds };
+    },
+
+    // The td cells of the Transport columns of one town (one per kind in tKinds)
+    transportCells(shipsIn, tKinds, cityId) {
+        let html = '';
+        const s = shipsIn[cityId];
+        tKinds.forEach(k => {
+            const n = s[k], pct = s[k === 'transporter' ? 'pctTransporter' : 'pctFreighter'];
+            // background = progress bar of the next transport of this kind (green up to the way done), nothing when the route time is not known yet
+            const bg = 'background-color:#fdf7dd;';
+            let strips = '';
+            if (pct && pct.length) {
+                // One strip per transport (soonest on top, up to 5), each exactly 1/5 of the cell height, as one bar for the whole way:
+                // loading (red, like the race track in the Transport frame) + journey (the colour of the goods); the part done is coloured, the rest
+                // is left empty with a 1 px dark gray line at the end of the part done. A route whose journey time is not learned yet is hatched in the goods colour.
+                const seg = (l, w, bgc, i) => (w > 0.0001 ? `<span style="position:absolute;left:${(l * 100).toFixed(2)}%;width:${(w * 100).toFixed(2)}%;top:${i * 20}%;height:20%;background:${bgc};"></span>` : '');
+                strips = pct.map(({ v, key }, i) => {
+                    const c = GOODS_COLOR[key] || '#7cc47c';
+                    if (v === null) return seg(0, 1, `${c}66`, i);   // no estimate possible (island not known): the goods colour, paler
+                    const { L, P } = v, dn = Math.min(P, L), jd = Math.max(P, L);
+                    // no darker track behind the rest; a 1 px dark gray line marks where the transport is now (the end of the coloured part)
+                    return seg(0, dn, '#ea6b62', i) + seg(L, jd - L, c, i) + (P > 0 ? `<span style="position:absolute;left:${(P * 100).toFixed(2)}%;margin-left:${P >= 1 ? -1 : 0}px;width:1px;top:${i * 20}%;height:20%;background:#555;"></span>` : '');
+                }).join('');
+                strips = `<span style="position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;">${strips}</span>`;
+            }
+            const w = 'width:70px;min-width:70px;';
+            // plain black number and time (Ronny, dev.8); the next arrival (soonest of this kind) at the right
+            const txt = 'color:#000;';
+            const eta = s[k === 'transporter' ? 'etaTransporter' : 'etaFreighter'];
+            const etaHtml = eta !== null && eta !== undefined ? `<span title="next arrival" style="position:relative;float:left;font-size:10px;font-weight:bold;margin-top:2px;color:#000;">${formatDuration(eta)}</span>` : '';
+            html += n > 0
+                ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;position:relative;${bg}${w}font-weight:bold;${txt}">${strips}${etaHtml}<span style="position:relative;">${n.toLocaleString()}</span></td>`
+                : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${w}"></td>`;
+        });
+        return html;
+    },
+
     buildResourceTable() {
         // Ensure we have the necessary data
         const cities = tnt.data.storage.city || {};
@@ -107,28 +169,7 @@ tnt.tableBuilder = {
 
         // Transport group: ships on their way to each town (Trade Fleet view). The group only shows while a town has something coming
         // (always in config mode, so it can be hidden or moved).
-        const shipsIn = {};
-        const allRoutes = routesWithEstimates(tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.movements?.fleets, cities).routes;   // learned journey times plus estimates for the routes not timed yet
-        sortedCityIds.forEach(id => {
-            const c = cities[id] || {};
-            const now = Date.now(), fl = incomingTo(tnt.data.storage.movements, id, now, null, c.cityName || c.name || null);
-            shipsIn[id] = shipsTotals(fl);
-            // the next transport of each kind (fleets come soonest first): how far it has come is the cell's background
-            const prog = (f) => (f ? transportPlan(f, allRoutes, tnt.data.storage.fleetLoad, now) : null);
-            // up to 5 transports of each kind (soonest first), each one a black line in the bar
-            // colour = the goods the fleet carries most of
-            const main = (f) => Object.entries(f.cargo || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
-            const progs = (test) => fl.filter(f => !f.troops && test(f)).slice(0, 5).map(f => ({ v: prog(f), key: main(f) }));   // v = null while the journey time of the route is not learned: a hatched strip
-            shipsIn[id].pctTransporter = progs(f => f.ships?.transport || f.ships?.premium);
-            shipsIn[id].pctFreighter = progs(f => f.ships?.freighter);
-            // time to the next arrival of each kind (loading counts with the journey time of the route when known)
-            const routes = allRoutes;
-            const eta = (test) => { const f = fl.find(x => !x.troops && test(x)); return f ? (f.arriveAt - now) / 1000 + (f.loading && routes?.[routeKey(f)] ? routes[routeKey(f)] : 0) : null; };
-            shipsIn[id].etaTransporter = eta(f => f.ships?.transport || f.ships?.premium);
-            shipsIn[id].etaFreighter = eta(f => f.ships?.freighter);
-        });
-        // a column only shows while some town has ships of its kind coming (config mode shows both)
-        const tKinds = ['transporter', 'freighter'].filter(k => this.configMode.resources || sortedCityIds.some(id => shipsIn[id][k] > 0));
+        const { shipsIn, tKinds } = this.transportInfo(cities, sortedCityIds, this.configMode.resources);
         if (!tKinds.length) settings.showTransport = false;
         // Happiness only shows while some town needs a look: it hides when every town's figure is known, above 0 and below 90 (config mode shows it always)
         if (settings.showHappiness && !this.configMode.resources) {
@@ -453,34 +494,7 @@ tnt.tableBuilder = {
             p.transport = seg(() => {
             if (settings.showTransport) {
                 const s = shipsIn[cityId];
-                tKinds.forEach(k => {
-                    const n = s[k], pct = s[k === 'transporter' ? 'pctTransporter' : 'pctFreighter'];
-                    // background = progress bar of the next transport of this kind (green up to the way done), nothing when the route time is not known yet
-                    const bg = 'background-color:#fdf7dd;';
-                    let strips = '';
-                    if (pct && pct.length) {
-                        // One strip per transport (soonest on top, up to 5), each exactly 1/5 of the cell height, as one bar for the whole way:
-                        // loading (red, like the race track in the Transport frame) + journey (the colour of the goods); the part done is coloured, the rest
-                        // is left empty with a 1 px dark gray line at the end of the part done. A route whose journey time is not learned yet is hatched in the goods colour.
-                        const seg = (l, w, bgc, i) => (w > 0.0001 ? `<span style="position:absolute;left:${(l * 100).toFixed(2)}%;width:${(w * 100).toFixed(2)}%;top:${i * 20}%;height:20%;background:${bgc};"></span>` : '');
-                        strips = pct.map(({ v, key }, i) => {
-                            const c = GOODS_COLOR[key] || '#7cc47c';
-                            if (v === null) return seg(0, 1, `${c}66`, i);   // no estimate possible (island not known): the goods colour, paler
-                            const { L, P } = v, dn = Math.min(P, L), jd = Math.max(P, L);
-                            // no darker track behind the rest; a 1 px dark gray line marks where the transport is now (the end of the coloured part)
-                            return seg(0, dn, '#ea6b62', i) + seg(L, jd - L, c, i) + (P > 0 ? `<span style="position:absolute;left:${(P * 100).toFixed(2)}%;margin-left:${P >= 1 ? -1 : 0}px;width:1px;top:${i * 20}%;height:20%;background:#555;"></span>` : '');
-                        }).join('');
-                        strips = `<span style="position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;">${strips}</span>`;
-                    }
-                    const w = 'width:70px;min-width:70px;';
-                    // plain black number and time (Ronny, dev.8); the next arrival (soonest of this kind) at the right
-                    const txt = 'color:#000;';
-                    const eta = s[k === 'transporter' ? 'etaTransporter' : 'etaFreighter'];
-                    const etaHtml = eta !== null && eta !== undefined ? `<span title="next arrival" style="position:relative;float:left;font-size:10px;font-weight:bold;margin-top:2px;color:#000;">${formatDuration(eta)}</span>` : '';
-                    html += n > 0
-                        ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;position:relative;${bg}${w}font-weight:bold;${txt}">${strips}${etaHtml}<span style="position:relative;">${n.toLocaleString()}</span></td>`
-                        : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${w}"></td>`;
-                });
+                html += this.transportCells(shipsIn, tKinds, cityId);
             }
             });
             html += join(p);
@@ -653,6 +667,11 @@ tnt.tableBuilder = {
             return `<div>No city data available</div>`;
         }
 
+        // Transport columns at the end (own option; not while the table is in config mode, which only knows the building columns)
+        const bSettings = tnt.settings.getResourceDisplaySettings();
+        const tInfo = bSettings.showTransportBuildings !== false && !this.configMode.buildings ? this.transportInfo(cities, sortedCityIds, false) : { shipsIn: {}, tKinds: [] };
+        const bKinds = tInfo.tKinds;
+
         let html = `<table id="tnt_buildings_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>`;
 
         // Category header row
@@ -668,6 +687,7 @@ tnt.tableBuilder = {
                 html += groupTh(category, span, displayName);
             }
         });
+        if (bKinds.length) html += `<th colspan="${bKinds.length}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">Transport</th>`;   // fixed at the end, not draggable
         html += `</tr>`;
 
         // Subcategory header row
@@ -693,6 +713,9 @@ tnt.tableBuilder = {
                 html += `</a></th>`;
             }
         });
+        const tth = 'padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;width:70px;min-width:70px;';
+        if (bKinds.includes('transporter')) html += `<th class="tnt_center" style="${tth}"><span data-resource="transporter" title="Merchant ships on their way" style="display:inline-block;">${icon('ship', 'merchant ship')}</span></th>`;
+        if (bKinds.includes('freighter')) html += `<th class="tnt_center" style="${tth}"><span data-resource="freighter" title="Freighters on their way" style="display:inline-block;">${icon('freighter', 'freighter')}</span></th>`;
         html += `</tr>`;
 
         // Data rows
@@ -729,6 +752,7 @@ tnt.tableBuilder = {
                     html += tnt.tableBuilder.renderBuildingLevelCell(buildingArray, building.key, cityId);
                 }
             });
+            if (bKinds.length) html += this.transportCells(tInfo.shipsIn, bKinds, cityId);
 
             html += '</tr>';
         });
@@ -740,6 +764,10 @@ tnt.tableBuilder = {
         mergedColumns.forEach(col => {
             const total = buildingTotals[col.key] || '';
             html += `<td class="tnt_building_level" style="padding:4px;text-align:center;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${total}</td>`;
+        });
+        bKinds.forEach(k => {
+            const n = sortedCityIds.reduce((a, id) => a + (tInfo.shipsIn[id]?.[k] || 0), 0);
+            html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;width:70px;min-width:70px;">${n > 0 ? n.toLocaleString() : ''}</td>`;
         });
         html += '</tr>';
 
