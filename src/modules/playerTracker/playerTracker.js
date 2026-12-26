@@ -4,6 +4,7 @@ import { bar, segBar, zoneBar } from '../../shared/tipFormat.js';
 import { donorRating, islandSummary, mineRating, ratingLabel, nextState } from '../../shared/intel.js';
 import { growthMultiUrl, citiesMultiUrl, parseGrowthMulti, parseCitiesMulti, MULTI_MAX, lookupHost, parseSiteLists, DEFAULT_LISTS, LISTS_URL, infoUrl, donateUrl, worldUrl, parseWorld, parseInfo, parseGrowth, trend } from '../../shared/ikaMap.js';
 import { mergeList, mergeReport, mergeDetail, cleanup as cleanBattles, outcomeOf, opponent, lootTotal, lootSplit, sorted as sortedBattles, withPlayer, tally, prune as pruneBattles } from '../../shared/battles.js';
+import { resolveSpyTarget } from '../../shared/spyTarget.js';
 import { removeSaved, formatMessages } from '../../shared/savedMessages.js';
 import { icon } from '../../shared/icons.js';
 import { gridHtml, unpackGrid } from '../../shared/battleGrid.js';
@@ -1099,7 +1100,8 @@ const spyTag = (townId) => { const n = spiesAt(townId); return n ? ` <span style
 const dashSpies = () => {
     const st = sstore(), ids = Object.keys(st.homes || {}).filter(id => st.homes[id].at || (st.homes[id].missions || []).length);
     if (!ids.length) return foldBox('spies', 'Spies', '', `<div style="color:${COLOR.dim}">Open the Hideout of one of your towns (and the spy mission window of a town) once, and TNT keeps where your spies are.</div>`);
-    const names = {}; let ownCount = 0; try { (tnt.ikariam.get.city.list() || []).forEach(c => { names[c.id] = c.name; if (c.own) ownCount++; }); } catch (e) { /* names unknown */ }
+    const names = {}; let ownCount = 0, cityList = []; try { cityList = tnt.ikariam.get.city.list() || []; cityList.forEach(c => { names[c.id] = c.name; if (c.own) ownCount++; }); } catch (e) { /* names unknown */ }
+    let isl = null; try { isl = tnt.ikariam.get.island.current(); } catch (e) { /* no island on screen */ }
     const sum = (k) => ids.reduce((a, id) => a + (Number(st.homes[id][k]) || 0), 0);
     // the enemy towns with spies in them, and from which of my towns they were sent
     const targets = {};
@@ -1108,8 +1110,13 @@ const dashSpies = () => {
         t.town = t.town || m.town; if (m.x != null) { t.x = m.x; t.y = m.y; } if (m.owner) { t.owner = m.owner; t.ally = m.ally || t.ally; } if (m.status && m.at >= t.at) t.status = m.status;
         t.from.push({ id, name: names[id] || `town ${id}`, n: m.count || 0 }); t.total += m.count || 0; t.at = Math.max(t.at, m.at || 0);
     }
+    // owner, coordinates and name of each target town by its id (an occupied town of ours has no owner in the Hideout list)
+    Object.values(targets).forEach(t => {
+        const r = resolveSpyTarget({ targetId: t.id, town: t.town, x: t.x, y: t.y, owner: t.owner, ally: t.ally }, { cities: cityList, island: isl, records: Object.values(db()) });
+        Object.assign(t, { town: r.town || t.town, x: r.x, y: r.y, owner: r.owner, ally: r.ally, ownerId: r.ownerId, mine: r.mine, occupied: r.occupied });
+    });
     const list = Object.values(targets).sort((a, b) => b.total - a.total || String(a.town).localeCompare(String(b.town)));
-    const rows = list.map(t => `<tr><td>${t.x != null ? luxOfCoords(t.x, t.y) : ''}<b>${esc(t.town)}</b>${t.x != null ? ` <span style="color:${COLOR.dim}">[${t.x}:${t.y}]</span>` : ''}</td><td>${t.owner ? (find(t.owner) ? `<a class="tntPtGo" data-go-player="${esc(rk(find(t.owner)))}">${esc(t.owner)}</a>` : esc(t.owner)) : '<span style="color:' + COLOR.dim + '">?</span>'}${t.ally ? ` <span style="color:${COLOR.dim}">[${esc(t.ally)}]</span>` : ''}</td><td class="r"><b>${fmt(t.total)}</b></td><td>${t.from.sort((a, b) => b.n - a.n).map(f => `${luxOfCity(f.id)}${esc(f.name)} <b>${f.n}</b>`).join('<br>')}</td><td style="color:${COLOR.dim};white-space:normal">${esc(t.status || '')}</td><td style="color:${COLOR.dim}">${ago(t.at)} ago</td></tr>`).join('');
+    const rows = list.map(t => `<tr><td>${t.x != null ? luxOfCoords(t.x, t.y) : ''}<b>${esc(t.town)}</b>${t.x != null ? ` <span style="color:${COLOR.dim}">[${t.x}:${t.y}]</span>` : ''}${t.occupied ? ` <span style="color:#b52a2a" title="Your own town, occupied by an enemy">occupied</span>` : ''}</td><td>${t.owner ? (find(t.owner) ? `<a class="tntPtGo" data-go-player="${esc(rk(find(t.owner)))}">${esc(t.owner)}</a>` : esc(t.owner)) : '<span style="color:' + COLOR.dim + '">?</span>'}${t.ally ? ` <span style="color:${COLOR.dim}">[${esc(t.ally)}]</span>` : ''}</td><td class="r"><b>${fmt(t.total)}</b></td><td>${t.from.sort((a, b) => b.n - a.n).map(f => `${luxOfCity(f.id)}${esc(f.name)} <b>${f.n}</b>`).join('<br>')}</td><td style="color:${COLOR.dim};white-space:normal">${esc(t.status || '')}</td><td style="color:${COLOR.dim}">${ago(t.at)} ago</td></tr>`).join('');
     const body = list.length
         ? `<table class="tntFlex"><tr><th>Town</th><th>Owner</th><th class="r">Spies</th><th>Sent from</th><th>Status</th><th>Seen</th></tr>${rows}</table>`
         : `<div style="color:${COLOR.dim}">None of your spies are in a foreign town (as last seen).</div>`;
@@ -1547,6 +1554,8 @@ export const playerTrackerModule = {
                 if (rec && observeCityView(rec, v)) { lastForeign.stored = true; save(); tnt.core.bus.emit('playerTracker:changed', { events: 1 }, 'playerTracker'); }
             } catch (err) { tnt.core.debug.warn(`[TNT] playerTracker city view failed: ${err && err.message}`, 1); }
         });
+        tnt.debug?.probe?.('spies: towns by relationship', () => { const l = tnt.ikariam.get.city.list() || []; return l.filter(c => !c.own).map(c => `${c.id} ${c.name} ${c.coords} ${c.relationship}`); });
+        tnt.debug?.probe?.('spies: targets', () => Object.values(sstore().homes || {}).flatMap(h => (h.missions || []).map(m => `${m.targetId} ${m.town} owner="${m.owner || ''}" xy=${m.x}:${m.y} count=${m.count}${m.fromMission ? ' (mission window)' : ''}`)));
         tnt.debug?.probe?.('foreign city view: last seen', () => lastForeign || 'none yet (open a foreign town, for example an occupied port)');
         setTimeout(mergeSameIds, 2500);
         ctx.bus.on('ikariam:island.refreshed', () => { try { observeNow(); } catch (e) { tnt.core.debug.warn(`[TNT] playerTracker failed: ${e && e.message}`, 1); } });

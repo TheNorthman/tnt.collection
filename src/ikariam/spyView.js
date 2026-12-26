@@ -67,8 +67,10 @@ export function mergeSpies(store, ev, now = Date.now()) {
     if (ev.kind === 'mission') {
         for (const hm of ev.homes) {
             const o = (homes[hm.cityId] ||= { missions: [] });
+            // what an earlier reading (the Hideout) told about this town stays: the mission window only knows the name
+            const prev = (o.missions || []).find(m => m.targetId === ev.targetId) || {};
             o.missions = (o.missions || []).filter(m => m.targetId !== ev.targetId);
-            if (hm.count > 0) o.missions.push({ targetId: ev.targetId, town: ev.town, owner: '', count: hm.count, status: '', at: now, fromMission: true });
+            if (hm.count > 0) o.missions.push({ targetId: ev.targetId, town: ev.town || prev.town, x: prev.x ?? null, y: prev.y ?? null, owner: prev.owner || '', ownerId: prev.ownerId ?? null, ally: prev.ally || '', count: hm.count, status: '', at: now, fromMission: true });
             o.missionsAt = now;
         }
         return true;

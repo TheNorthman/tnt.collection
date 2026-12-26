@@ -33,7 +33,7 @@ export function createGetters(observer, live = {}) {
             },
             city: {
                 current: () => { const id = cur(); return id === null ? null : freeze({ id, own: observer.cityData(id) !== null }); },
-                list: () => { const c = observer.snapshot().cities; return c ? freeze(c.map(x => ({ id: x.id, name: x.name, coords: x.coords, tradegood: x.tradegood, own: x.relationship === 'ownCity' }))) : null; },
+                list: () => { const c = observer.snapshot().cities; return c ? freeze(c.map(x => ({ id: x.id, name: x.name, coords: x.coords, tradegood: x.tradegood, own: x.relationship === 'ownCity', relationship: x.relationship }))) : null; },
                 // Own city ids in the order the game shows them (Options > Town Order). The model is re-sorted by the game
                 // itself, while the header data of a reply comes in id order, so the live model is read here.
                 order: () => {
