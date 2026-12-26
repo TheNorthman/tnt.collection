@@ -1,11 +1,11 @@
 // spyTarget.js: everything TNT knows about a town that holds our spies, found by the town id (pure helper, no game access).
-// The Hideout and the spy mission window only name the owner of a town they list as foreign. A town of ours that an enemy occupied is
-// shown in the game's town list (relationship "occupiedCities", red in the dropdown) but is not a plain own city, so its owner, name and
-// coordinates come from those other places: the header town list, the island on screen and the stored player records.
+// The Hideout and the spy mission window do not always name the owner. A foreign town that WE occupy is in the game's town list
+// (relationship "occupiedCities", red in the dropdown) but its owner stays the foreign player (Ronny, 2026-12-26), so owner, name and
+// coordinates come from other places: the header town list, the island on screen and the stored player records.
 // Sources, first hit wins per field: the reading itself (m), the header town list, the island on screen, the player records.
 // cities: [{ id, name, coords, relationship }], island: { cities: [{ id, name, ownerId, ownerName, ownerAllyTag }] } | null,
 // records: [{ name, ownerId, self, allyTag, towns: { [cityId]: { name, x, y } } }]
-const MINE = new Set(['ownCity', 'occupiedCities']);
+const MINE = new Set(['ownCity']);
 const xy = (s) => { const m = /(\d+)\s*:\s*(\d+)/.exec(String(s || '')); return m ? { x: +m[1], y: +m[2] } : null; };
 
 export function resolveSpyTarget(m, { cities = [], island = null, records = [] } = {}) {
@@ -16,8 +16,9 @@ export function resolveSpyTarget(m, { cities = [], island = null, records = [] }
     if (c) {
         out.town = out.town || c.name || '';
         const p = xy(c.coords); if (out.x == null && p) { out.x = p.x; out.y = p.y; }
+        out.occupied = c.relationship === 'occupiedCities';   // a foreign town occupied by us
         if (MINE.has(c.relationship) && self) {
-            out.mine = true; out.occupied = c.relationship === 'occupiedCities';
+            out.mine = true;
             if (!out.owner) { out.owner = self.name; out.ownerId = self.ownerId ?? null; out.ally = self.allyTag || out.ally; out.source = 'header'; }
         }
     }

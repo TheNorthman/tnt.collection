@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.108
+// @version      3.5.0-dev.109
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6934,7 +6934,7 @@ ${line}
   }
 
   // src/shared/spyTarget.js
-  var MINE = /* @__PURE__ */ new Set(["ownCity", "occupiedCities"]);
+  var MINE = /* @__PURE__ */ new Set(["ownCity"]);
   var xy = (s) => {
     const m = /(\d+)\s*:\s*(\d+)/.exec(String(s || ""));
     return m ? { x: +m[1], y: +m[2] } : null;
@@ -6951,9 +6951,9 @@ ${line}
         out.x = p.x;
         out.y = p.y;
       }
+      out.occupied = c.relationship === "occupiedCities";
       if (MINE.has(c.relationship) && self) {
         out.mine = true;
-        out.occupied = c.relationship === "occupiedCities";
         if (!out.owner) {
           out.owner = self.name;
           out.ownerId = self.ownerId ?? null;
@@ -8993,10 +8993,20 @@ ${line}
     }
     Object.values(targets).forEach((t) => {
       const r = resolveSpyTarget({ targetId: t.id, town: t.town, x: t.x, y: t.y, owner: t.owner, ally: t.ally }, { cities: cityList2, island: isl, records: Object.values(db()) });
+      if (!r.owner && r.occupied) {
+        const b = sorted(bstore()).find((x) => x.town === (r.town || t.town) && opponent(x, ownTownNames()));
+        const nm = b && opponent(b, ownTownNames());
+        const rec = nm && find(nm);
+        if (nm) {
+          r.owner = nm;
+          r.ownerId = rec ? rec.ownerId : null;
+          r.ally = rec && rec.allyTag || r.ally;
+        }
+      }
       Object.assign(t, { town: r.town || t.town, x: r.x, y: r.y, owner: r.owner, ally: r.ally, ownerId: r.ownerId, mine: r.mine, occupied: r.occupied });
     });
     const list = Object.values(targets).sort((a, b) => b.total - a.total || String(a.town).localeCompare(String(b.town)));
-    const rows2 = list.map((t) => `<tr><td>${t.x != null ? luxOfCoords(t.x, t.y) : ""}<b>${esc4(t.town)}</b>${t.x != null ? ` <span style="color:${COLOR.dim}">[${t.x}:${t.y}]</span>` : ""}${t.occupied ? ` <span style="color:#b52a2a" title="Your own town, occupied by an enemy">occupied</span>` : ""}</td><td>${t.owner ? find(t.owner) ? `<a class="tntPtGo" data-go-player="${esc4(rk(find(t.owner)))}">${esc4(t.owner)}</a>` : esc4(t.owner) : '<span style="color:' + COLOR.dim + '">?</span>'}${t.ally ? ` <span style="color:${COLOR.dim}">[${esc4(t.ally)}]</span>` : ""}</td><td class="r"><b>${fmt2(t.total)}</b></td><td>${t.from.sort((a, b) => b.n - a.n).map((f) => `${luxOfCity(f.id)}${esc4(f.name)} <b>${f.n}</b>`).join("<br>")}</td><td style="color:${COLOR.dim};white-space:normal">${esc4(t.status || "")}</td><td style="color:${COLOR.dim}">${ago(t.at)} ago</td></tr>`).join("");
+    const rows2 = list.map((t) => `<tr><td>${t.x != null ? luxOfCoords(t.x, t.y) : ""}<b>${esc4(t.town)}</b>${t.x != null ? ` <span style="color:${COLOR.dim}">[${t.x}:${t.y}]</span>` : ""}${t.occupied ? ` <span style="color:#b52a2a" title="A town you occupy; it still belongs to its owner">occupied by you</span>` : ""}</td><td>${t.owner ? find(t.owner) ? `<a class="tntPtGo" data-go-player="${esc4(rk(find(t.owner)))}">${esc4(t.owner)}</a>` : esc4(t.owner) : '<span style="color:' + COLOR.dim + '">?</span>'}${t.ally ? ` <span style="color:${COLOR.dim}">[${esc4(t.ally)}]</span>` : ""}</td><td class="r"><b>${fmt2(t.total)}</b></td><td>${t.from.sort((a, b) => b.n - a.n).map((f) => `${luxOfCity(f.id)}${esc4(f.name)} <b>${f.n}</b>`).join("<br>")}</td><td style="color:${COLOR.dim};white-space:normal">${esc4(t.status || "")}</td><td style="color:${COLOR.dim}">${ago(t.at)} ago</td></tr>`).join("");
     const body = list.length ? `<table class="tntFlex"><tr><th>Town</th><th>Owner</th><th class="r">Spies</th><th>Sent from</th><th>Status</th><th>Seen</th></tr>${rows2}</table>` : `<div style="color:${COLOR.dim}">None of your spies are in a foreign town (as last seen).</div>`;
     const oldest = Math.min(...ids.map((id) => st.homes[id].at || Date.now()));
     return foldBox("spies", "Spies abroad", `(${fmt2(list.length)} town${list.length === 1 ? "" : "s"}, ${fmt2(sum2("abroad"))} spies; at home ${fmt2(sum2("home"))} of ${fmt2(sum2("capacity"))})`, `${body}<div style="margin-top:3px;font-size:10.5px;color:${COLOR.dim}">Hideouts read: ${ids.length} of ${ownCount || "?"} towns, oldest ${ago(oldest)} ago. Open a Hideout or a mission window to refresh.</div>`);

@@ -4,9 +4,11 @@ import { resolveSpyTarget } from '../../src/shared/spyTarget.js';
 import { mergeSpies } from '../../src/ikariam/spyView.js';
 
 const me = { name: 'TheNorthman', ownerId: 201, self: true, allyTag: 'Amb', towns: {} };
-test('occupied own town: owner is me, coordinates from the header list', () => {
-    const r = resolveSpyTarget({ targetId: 5, town: 'Vulcan', owner: '' }, { cities: [{ id: 5, name: 'Vulcan', coords: '[32:5]', relationship: 'occupiedCities' }], records: [me] });
-    assert.equal(r.owner, 'TheNorthman'); assert.equal(r.ownerId, 201); assert.equal(r.x, 32); assert.equal(r.y, 5); assert.ok(r.mine && r.occupied);
+test('town we occupy: still the foreign owner, coordinates from the header list', () => {
+    const star = { name: 'Star Fleet', ownerId: 102807, allyTag: 'AuLux', towns: { 5: { name: 'Vulcan', x: 32, y: 5 } } };
+    const r = resolveSpyTarget({ targetId: 5, town: 'Vulcan', owner: '' }, { cities: [{ id: 5, name: 'Vulcan', coords: '[32:5]', relationship: 'occupiedCities' }], records: [me, star] });
+    assert.equal(r.owner, 'Star Fleet'); assert.equal(r.ownerId, 102807); assert.equal(r.x, 32); assert.ok(r.occupied && !r.mine);
+    assert.equal(resolveSpyTarget({ targetId: 5, town: 'Vulcan' }, { cities: [{ id: 5, coords: '32:5', relationship: 'occupiedCities' }], records: [me] }).owner, '');
 });
 test('foreign town: owner from the island on screen, then from records', () => {
     const isl = { cities: [{ id: 9, name: 'X', ownerId: 7, ownerName: 'Foe', ownerAllyTag: 'AuLux' }] };

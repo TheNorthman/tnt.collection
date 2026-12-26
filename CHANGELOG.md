@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Spies abroad: occupied towns belong to their owner (3.5.0-dev.109)
+- Ronny corrected dev.108: Pacifica and Vulcan are towns HE occupies, the owner is still Star Fleet. dev.108 wrongly showed him as owner. Now an occupied town keeps its foreign owner, looked up by town id (island on screen, player records, then the opponent in the battles at that town) and is marked "occupied by you".
+
 ### Spies abroad: owner of occupied towns (3.5.0-dev.108)
 - Ronny: Pacifica and Vulcan (his own towns, occupied by an enemy, red in the game's town list) showed "?" as owner and no coordinates in "Spies abroad". Cause: the table took owner and coordinates only from the Hideout list; the spy mission window knows only the town name and overwrote what the Hideout had told, and an occupied town is not a plain own town in the header list. Now each target town is looked up by its id: header town list (name, coordinates, relationship), island on screen, stored player records. Your own occupied town shows you as owner plus a red "occupied" note. The mission window no longer wipes owner or coordinates. Dev report probes: "spies: towns by relationship", "spies: targets". The relationship value "occupiedCities" is assumed (unconfirmed until the report is read).
 
