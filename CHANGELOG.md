@@ -2,8 +2,8 @@
 
 ## [Unreleased]
 
-### Player figures continue with the newest highscore reading (3.5.0-dev.87)
-- A player frame and graph used the online data series alone, which is read about once a day (Military showed 11,475 while the highscore table showed 13,014). Highscore readings of TNT that are newer than the last online point are now added to the end of the series.
+### Player figures: the highscore we read wins over online data (3.5.0-dev.88)
+- A player frame and graph used the online data series alone, which is read about once a day (Military showed 11,475 while the highscore table showed 13,014). Now the highscore readings of TNT are used wherever they exist; the online points only fill the time before our first reading of that figure (Ronny's rule).
 
 ### Finished training joins the table (3.5.0-dev.86)
 - When a batch in training is done, its units are added to the town's army or fleet count (once), instead of just disappearing from the "+N". A real read of the town (Town Hall, Troops in town) replaces the count as before.

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.87
+// @version      3.5.0-dev.88
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7832,9 +7832,11 @@ ${line}
     const ika = (k === "donations" ? r.ikaMap && r.ikaMap.donate : (((r.ikaMap || {}).series || {})[k] || {}).pts) || [];
     const m = METRICS.find((x) => x[0] === k);
     if (ika.length >= 2) {
-      const own = m && m[3] && k !== "donations" ? localSeries(r, m[3]) : [], lastT = ika[ika.length - 1][0];
-      const newer = own.filter((x) => x[0] > lastT);
-      return newer.length ? ika.concat(newer.filter((x, i, a) => !i || x[1] !== a[i - 1][1] || i === a.length - 1)) : ika;
+      const own = m && m[3] && k !== "donations" ? localSeries(r, m[3]) : [];
+      if (!own.length) return ika;
+      const before = ika.filter((x) => x[0] < own[0][0]);
+      const all = before.concat(own);
+      return all.length >= 2 ? all : ika;
     }
     const local = !m || !m[3] ? ika : localSeries(r, m[3]);
     if (local.length >= 2 || k !== "donations") return local;
