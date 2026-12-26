@@ -640,6 +640,7 @@ tnt.tableBuilder = {
         html += '</tr>';
         const num = (n) => (n ? n.toLocaleString() : '');   // zero = empty cell, '?' = not seen yet
         const tipCell = (info, cid) => ` tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="${info}" data-city-id="${cid}`;
+        const pendAll = {};   // units in training over all towns, per unit code (Total row)
         sortedCityIds.forEach(cityId => {
             const city = cities[cityId];
             if (!city) return;
@@ -653,10 +654,11 @@ tnt.tableBuilder = {
                 const n = known ? (city[kind][u.code] || 0) : 0;
                 sum += n;
                 const pend = pendingUnits(tnt.data.storage.training?.[cityId]?.[kind]?.batches, Date.now()), more = pend.units[u.code] || 0;   // units in training (Barracks/Shipyard queue)
+                if (more) pendAll[u.code] = (pendAll[u.code] || 0) + more;
                 const dim = known && !n && !more && statusIn(u, city) === false;
                 const tb = more ? pend.byCode[u.code] : null, tp = tb && tb.startAt ? Math.max(0, Math.min(1, (Date.now() - tb.startAt) / (tb.endAt - tb.startAt))) : null;   // progress of the batch, as the Transport strips: coloured part done + a thin line at its end
                 const bar = tp === null ? '' : `<span style="position:absolute;left:0;right:0;bottom:0;height:4px;pointer-events:none;"><span style="position:absolute;left:0;width:${(tp * 100).toFixed(1)}%;top:0;bottom:0;background:#7cc47c;"></span><span style="position:absolute;left:${(tp * 100).toFixed(1)}%;width:1px;top:0;bottom:0;background:#555;"></span></span>`;
-                html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? ' tnt_unavail' : ''}${known && n ? tipCell('unitcell:' + u.code, cityId) : ''}"${known && n ? ` data-unit="${u.code}"` : ''} style="padding:4px;text-align:right;border:1px solid #000;${more ? 'position:relative;' : ''}${dim ? DIM_BG : 'background-color:#fdf7dd;'}">${bar}${known ? num(n) : '?'}${more ? `<div style="font-size:9px;line-height:9px;color:#2a7a2a;font-weight:normal;" title="${more.toLocaleString()} in training, the first batch is done in ${formatDuration((pend.next - Date.now()) / 1000)}">+${more.toLocaleString()}</div>` : ''}</td>`;
+                html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? ' tnt_unavail' : ''}${known && n ? tipCell('unitcell:' + u.code, cityId) : ''}"${known && n ? ` data-unit="${u.code}"` : ''} style="padding:4px;text-align:right;border:1px solid #000;${more ? 'position:relative;' : ''}${dim ? DIM_BG : 'background-color:#fdf7dd;'}">${bar}${more ? `<span style="float:left;font-size:9px;line-height:14px;color:#2a7a2a;font-weight:normal;" title="${more.toLocaleString()} in training, the first batch is done in ${formatDuration((pend.next - Date.now()) / 1000)}">+${more.toLocaleString()}</span>` : ''}${known ? num(n) : '?'}</td>`;
             });
             html += `<td class="tnt_unit tnt_${kind}_sum${known && sum ? tipCell(kind === 'army' ? 'army' : 'navy', cityId) : ''}"${known && sum ? ' data-sumcell="1"' : ''} style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num(sum) : '?'}</td>`;
             const dmg = known ? groupMaxDamage(city[kind]).total : 0;
@@ -674,7 +676,7 @@ tnt.tableBuilder = {
         let all = 0;
         defs.forEach(u => {
             const n = totals[u.code] || 0; all += n;
-            html += `<td class="tnt_total${n ? tipCell('unitcell:' + u.code, 'all') : ''}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num(n)}</td>`;
+            html += `<td class="tnt_total${n ? tipCell('unitcell:' + u.code, 'all') : ''}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${pendAll[u.code] ? `<span style="float:left;font-size:9px;line-height:14px;color:#2a7a2a;font-weight:normal;" title="${pendAll[u.code].toLocaleString()} in training in all towns">+${pendAll[u.code].toLocaleString()}</span>` : ''}${num(n)}</td>`;
         });
         html += `<td class="tnt_total${all ? ' tnt_tooltip_target' : ''}"${all ? ` data-tooltip-section="resource" data-tooltip-context="header" data-resource="${kind === 'army' ? 'militaryUnits' : 'navy'}"` : ''} style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num(all)}</td>`;
         const allDmg = groupMaxDamage(totals).total;

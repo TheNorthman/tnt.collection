@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Training: +N floats left and has a total (3.5.0-dev.85)
+- The green "+N" of units in training now sits at the left of the cell, and the Total row shows the sum of units in training per unit type.
+
 ### Training strip: second read of the queue (3.5.0-dev.84)
 - The dev.83 report showed the running batch stored without a start time: the game sets the width of its progress bar a moment after the Barracks opens, so the first read (0.9 s) saw no width. The queue is now read again after 3.5 s; the second read, which has the progress, is saved.
 
