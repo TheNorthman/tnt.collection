@@ -27,3 +27,10 @@ test('finished batches join the army once', () => {
     assert.equal(settleTraining(st, 2000), false);
     assert.equal(settleTraining(st, 6000), true); assert.equal(st.city[1].army.s311, 5);
 });
+
+import { parseDeployView } from '../../src/ikariam/deploy.js';
+test('fleet deployment view id', () => {
+    const html = '<input name="islandId" value="55"><script>create_slider({maxValue: 7, textfield: "cargo_fleet_210"});</script>';
+    const r = parseDeployView(JSON.stringify([['changeView', ['deploymentFleet', html, []]]]), 'fleet');
+    assert.equal(r.islandId, '55'); assert.equal(r.units.s210.max, 7);
+});

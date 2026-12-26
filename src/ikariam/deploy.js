@@ -13,7 +13,7 @@ export function parseDeployView(reply, kind = 'army') {
     let tuples = reply;
     if (typeof tuples === 'string') { try { tuples = JSON.parse(tuples); } catch { return null; } }
     if (!Array.isArray(tuples)) return null;
-    const view = tuples.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && t[1][0] === 'deployment');
+    const view = tuples.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /^deployment(Fleet)?$/i.test(String(t[1][0])));   // the fleet form comes as view "deploymentFleet" (seen in the dev.88 report), the army form as "deployment"
     const html = view && typeof view[1][1] === 'string' ? view[1][1] : null;
     if (!html) return null;
     const island = /<input[^>]*\bname="islandId"[^>]*\bvalue="(\d+)"/.exec(html) || /<input[^>]*\bvalue="(\d+)"[^>]*\bname="islandId"/.exec(html);

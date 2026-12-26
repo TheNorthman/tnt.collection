@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.88
+// @version      3.5.0-dev.89
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3969,7 +3969,7 @@
       }
     }
     if (!Array.isArray(tuples)) return null;
-    const view = tuples.find((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && t[1][0] === "deployment");
+    const view = tuples.find((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && /^deployment(Fleet)?$/i.test(String(t[1][0])));
     const html = view && typeof view[1][1] === "string" ? view[1][1] : null;
     if (!html) return null;
     const island = /<input[^>]*\bname="islandId"[^>]*\bvalue="(\d+)"/.exec(html) || /<input[^>]*\bvalue="(\d+)"[^>]*\bname="islandId"/.exec(html);
@@ -4499,6 +4499,7 @@
       issue("failed", { command: "troops.deploy", srcId: s, dstId: d, reason: "deployment view not readable" });
       return { ok: false, text: "deployment view not readable" };
     }
+    if (!Object.keys(info.units).length) tnt.debug?.report?.("troops: deployment form without sliders", { kind, srcId: s, dstId: d, sample: (String(rtext).match(/cargo_[a-z]+_?\d*[\s\S]{0,300}/) || [String(rtext).slice(0, 1500)])[0].slice(0, 1500) });
     const { units: send2, total } = clampUnits(units, info);
     if (total <= 0) return { ok: false, text: "nothing to send (no units at home or not allowed)", info };
     let body = buildDeployBody({ srcId: s, dstId: d, kind, units: send2, info, token: currentToken() });

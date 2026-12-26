@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fleet deployment: the form is found (3.5.0-dev.89)
+- Sending war ships from the Navy table failed with "deployment view not readable": the game names that view "deploymentFleet", TNT looked only for "deployment". Both are accepted now. The fleet form's real markup (slider and field names) is still not recorded: if it has no sliders TNT reports it in the dev report ("troops: deployment form without sliders").
+
 ### Player figures: the highscore we read wins over online data (3.5.0-dev.88)
 - A player frame and graph used the online data series alone, which is read about once a day (Military showed 11,475 while the highscore table showed 13,014). Now the highscore readings of TNT are used wherever they exist; the online points only fill the time before our first reading of that figure (Ronny's rule).
 

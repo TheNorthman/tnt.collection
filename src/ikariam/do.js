@@ -407,6 +407,7 @@ async function deployTroops({ srcId, dstId, kind = 'army', units, dryRun = true 
         if (!info || !info.islandId) await new Promise(r => setTimeout(r, 700));
     }
     if (!info || !info.islandId) { tnt.debug?.report?.('troops: deployment view not readable', { srcId: s, dstId: d, head: String(rtext).slice(0, 600) }); issue('failed', { command: 'troops.deploy', srcId: s, dstId: d, reason: 'deployment view not readable' }); return { ok: false, text: 'deployment view not readable' }; }
+    if (!Object.keys(info.units).length) tnt.debug?.report?.('troops: deployment form without sliders', { kind, srcId: s, dstId: d, sample: (String(rtext).match(/cargo_[a-z]+_?\d*[\s\S]{0,300}/) || [String(rtext).slice(0, 1500)])[0].slice(0, 1500) });   // markup of the fleet form not recorded
     const { units: send, total } = clampUnits(units, info);
     if (total <= 0) return { ok: false, text: 'nothing to send (no units at home or not allowed)', info };
     let body = buildDeployBody({ srcId: s, dstId: d, kind, units: send, info, token: currentToken() });
