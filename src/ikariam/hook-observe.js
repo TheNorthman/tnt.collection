@@ -199,6 +199,13 @@ tnt.ikariam.install = function () {
             Object.keys(h).filter(k => /bonus|premium|boost|motivat|plus/i.test(k)).forEach(k => { pick[k] = h[k]; });
             return { activeResourceBonuses: h.activeResourceBonuses, activeTradegoodBonuses: h.activeTradegoodBonuses, other: pick };
         });
+        tnt.debug?.probe?.('training queue: side box (Barracks/Shipyard)', () => {   // the box "Construction queue" with the units being trained (markup not recorded)
+            if (typeof document === 'undefined') return null;
+            const h = [...document.querySelectorAll('.dynamic h3, .dynamic .header, .dynamic *')].find(e => e.children.length === 0 && /^\s*Construction queue\s*$/i.test(e.textContent || ''));
+            if (!h) return 'not on screen: open the Barracks or Shipyard of a town that is training units first';
+            const box = h.closest('.dynamic') || h.parentElement;
+            return { text: (box.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 300), html: box.outerHTML.replace(/\s+/g, ' ').slice(0, 2500) };
+        });
         tnt.debug?.probe?.('sidebar boxes (html)', () => {   // finds the game's left side boxes by their title text and records the ancestor chain and markup
             if (typeof document === 'undefined') return null;
             const out = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

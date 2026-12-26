@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.79
+// @version      3.5.0-dev.80
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3424,6 +3424,13 @@
         });
         return { activeResourceBonuses: h.activeResourceBonuses, activeTradegoodBonuses: h.activeTradegoodBonuses, other: pick };
       });
+      tnt.debug?.probe?.("training queue: side box (Barracks/Shipyard)", () => {
+        if (typeof document === "undefined") return null;
+        const h = [...document.querySelectorAll(".dynamic h3, .dynamic .header, .dynamic *")].find((e) => e.children.length === 0 && /^\s*Construction queue\s*$/i.test(e.textContent || ""));
+        if (!h) return "not on screen: open the Barracks or Shipyard of a town that is training units first";
+        const box2 = h.closest(".dynamic") || h.parentElement;
+        return { text: (box2.innerText || "").replace(/\s+/g, " ").trim().slice(0, 300), html: box2.outerHTML.replace(/\s+/g, " ").slice(0, 2500) };
+      });
       tnt.debug?.probe?.("sidebar boxes (html)", () => {
         if (typeof document === "undefined") return null;
         const out = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -5447,7 +5454,7 @@
       tnt.dataCollector.show();
     }
   }
-  var PROBE_VIEWS = ["tradingPost", "branchOffice", "branchOfficeOwnOffers", "temple", "blackMarket", "embassy", "cinema"];
+  var PROBE_VIEWS = ["tradingPost", "branchOffice", "branchOfficeOwnOffers", "temple", "blackMarket", "embassy", "cinema", "barracks", "shipyard"];
   function readTownNews(tryNo = 1) {
     var _a;
     const rep = (o) => tnt.debug?.report?.("troops: town news read", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), tryNo, ...o });

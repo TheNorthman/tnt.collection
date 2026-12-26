@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Units in training: probe first (3.5.0-dev.80)
+- Ronny wants the Army and Navy tables to show units that are being trained (small writing in the cell). The queue markup of the Barracks and Shipyard (the side box "Construction queue" with unit picture, count and time left) is not recorded, so the report now has "training queue: side box" and the views "barracks" and "shipyard". No visible change yet.
+
 ### Happiness smiley follows the number (3.5.0-dev.79)
 - After the wine is changed in the Tavern TNT moves the satisfaction figure at once but the smiley kept the old word (Ronny's screenshot: 30 and 50 with the euphoric face). The smiley now follows the figure: it takes the word of the town whose game-given figure is nearest (the game's limits are not known to us). The next Town Hall visit gives the exact figure and word again. Not seen in the game yet.
 
