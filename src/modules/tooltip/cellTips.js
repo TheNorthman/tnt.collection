@@ -17,6 +17,7 @@ import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, productionPerSecond, res
 import { warehouseSafe, wineOutlook } from '../../shared/cityFacts.js';
 import { incomingTo, cargoTotals, journeyProgress, routeKey, routesWithEstimates } from '../../shared/incoming.js';
 import { troopsTo, unitIconUrl } from '../../ikariam/troopView.js';
+import { pendingUnits } from '../../shared/trainingQueue.js';
 
 // Wine runway bar (full = 14 days; red under 1 day, orange 1 to 7, green over 7), shared by the resource and the town tooltip
 const RES_INDEX = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
@@ -118,6 +119,26 @@ function mineWorkers(cityId) {
 
 // Goods on their way to a town (Trade Fleet view, see game-mechanics.md): a table of shipments, soonest first, and their totals.
 // key: only that resource. Returns { html, total, fleets, seenAgo } or null when nothing is coming.
+// Army / Navy production frame: the batches a town is training (read from its Barracks / Shipyard queue), one row per batch: unit pictures with counts,
+// a race track (green = done, black line = now; the running batch has its real progress), time left and the clock time it is done. null when nothing is training.
+function productionBlock(cityId, kind) {
+    const rec = tnt.data.storage.training?.[cityId]?.[kind], now = Date.now();
+    const batches = (rec?.batches || []).filter(b => b.endAt > now).sort((a, b) => a.endAt - b.endAt);
+    if (!batches.length) return null;
+    const defs = kind === 'fleet' ? TNT_FLEET_UNITS : TNT_ARMY_UNITS;
+    const when = (t) => { const d = new Date(t), hm = d.toTimeString().slice(0, 5); return d.toDateString() === new Date(now).toDateString() ? hm : `${d.getDate()}.${d.getMonth() + 1}. ${hm}`; };
+    const rows = batches.map((b, i) => {
+        const units = Object.entries(b.units || {}).map(([code, n]) => { const u = defs.find(x => x.code === code); return `${u ? spriteIcon(u) : ''}${bold(fmt(n))}`; }).join(' ');
+        const p = b.startAt && b.endAt > b.startAt ? Math.max(0, Math.min(1, (now - b.startAt) / (b.endAt - b.startAt))) * 100 : null;
+        const track = p === null ? '' : `<span title="${Math.round(p)}% done" style="position:relative;display:inline-block;width:70px;height:8px;vertical-align:middle;margin:0 6px;background:#e8e2cc;"><span style="position:absolute;left:0;width:${p}%;top:0;bottom:0;background:#7cc47c;"></span><span style="position:absolute;left:${p}%;top:-1px;bottom:-1px;width:2px;margin-left:${p >= 100 ? -2 : p <= 0 ? 0 : -1}px;background:#000;"></span></span>`;
+        return { sw: null, cells: [`${i === 0 ? 'now' : 'queued'}`, units, `${track}${bold('~' + formatDuration((b.endAt - now) / 1000), TIP_COLORS.blue)}`, `<span style="color:${TIP_COLORS.mute};">${when(b.endAt)}</span>`] };
+    });
+    const all = pendingUnits(batches, now), total = Object.values(all.units).reduce((a, n) => a + n, 0);
+    const last = batches[batches.length - 1].endAt;
+    const tbl = tnt.tooltip.legendTable(['', 'Units', 'Time left', 'Done at'], rows);
+    return { html: frame(`${kind === 'fleet' ? 'Navy' : 'Army'} production · ${fmt(total)} in ${batches.length} ${batches.length === 1 ? 'batch' : 'batches'}`, `${tbl}<div style="margin-top:2px;font-size:10px;color:${TIP_COLORS.mute};">all done in ~${formatDuration((last - now) / 1000)} (${when(last)})</div>`), total };
+}
+
 function incomingBlock(cityId, key = null, force = false, troopsOnly = false) {
     const mv = tnt.data.storage.movements, now = Date.now();
     // troopsOnly (Army/Navy tables): only the General's Troop movements, the Trade Fleet's troop rows are not used there (their count was wrong)
@@ -270,9 +291,11 @@ Object.assign(tnt.tooltip, {
         const isl = tnt.dataCollector.islandOfCity(cityId);
         const place = [isl?.name, city.cityIslandCoords ? city.cityIslandCoords.trim() : ''].filter(Boolean).join(' ');
         const townBody = tnt.tooltip.townFrameBody(cityId, { buildBar });
-        const foot = townBody ? '' : (!buildBar && !shown.length && !inc ? 'nothing pending' : '');
+        const prods = ['army', 'fleet'].map(k => productionBlock(cityId, k)).filter(Boolean);
+        const foot = townBody ? '' : (!buildBar && !shown.length && !inc && !prods.length ? 'nothing pending' : '');
         const topL = [];
         if (inc) topL.push([inc.html]);
+        prods.forEach(pr => topL.push([pr.html]));
         if (townBody) topL.push([frame('Town', townBody)]);
         return tip({
             minWidth: 300, title: cityLabel(city, `City ${cityId}`), titleSub: place, tag: Number.isFinite(city.cityLvl) ? `Town Hall ${city.cityLvl}` : '',
@@ -626,7 +649,8 @@ Object.assign(tnt.tooltip, {
         if (!rows.length) return tip({ title: `${name} · ${cityLabel(city, cityId)}`, tag: Number.isFinite(total) ? fmt(total) : '', notes: [Number.isFinite(total) ? 'Units by type show after the troops view was seen.' : 'Troops not seen in this town yet.'] });
         const segs = rows.map((r, i) => ({ n: r.n, color: color(i, rows.length), title: `${r.u.name} ${fmt(r.n)}` }));
         const tbl = tnt.tooltip.legendTable(['', 'Count', 'Share'], rows.map(r => ({ sw: null, cells: [`${spriteIcon(r.u)}${r.u.name}`, bold(fmt(r.n)), `${Math.round(r.n / total * 100)}%`] })));
-        return tip({ minWidth: 240, title: `${name} · ${cityLabel(city, cityId)}`, tag: fmt(total), extraBars: [segBar({ segs, label: `${rows.length} types`, right: fmt(total) })], chipLines: [totalChips(groupTotals(counts), navy ? 'fleet' : 'army'), [tbl]] });
+        const prod = productionBlock(cityId, navy ? 'fleet' : 'army');
+        return tip({ minWidth: 240, title: `${name} · ${cityLabel(city, cityId)}`, tag: fmt(total), topLines: prod ? [[prod.html]] : undefined, extraBars: [segBar({ segs, label: `${rows.length} types`, right: fmt(total) })], chipLines: [totalChips(groupTotals(counts), navy ? 'fleet' : 'army'), [tbl]] });
     },
 
     // Header icon of a unit / ship column: the help page's stats (base values) and weapons.

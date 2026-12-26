@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.97
+// @version      3.5.0-dev.98
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -14497,6 +14497,29 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     };
     return { isl, wood: one("wood", isl?.woodLevel), lux: one("tradegood", isl?.tradegoodLevel) };
   }
+  function productionBlock(cityId, kind) {
+    const rec = tnt.data.storage.training?.[cityId]?.[kind], now = Date.now();
+    const batches = (rec?.batches || []).filter((b) => b.endAt > now).sort((a, b) => a.endAt - b.endAt);
+    if (!batches.length) return null;
+    const defs = kind === "fleet" ? TNT_FLEET_UNITS : TNT_ARMY_UNITS;
+    const when2 = (t) => {
+      const d = new Date(t), hm = d.toTimeString().slice(0, 5);
+      return d.toDateString() === new Date(now).toDateString() ? hm : `${d.getDate()}.${d.getMonth() + 1}. ${hm}`;
+    };
+    const rows2 = batches.map((b, i) => {
+      const units = Object.entries(b.units || {}).map(([code, n2]) => {
+        const u = defs.find((x) => x.code === code);
+        return `${u ? spriteIcon(u) : ""}${bold(fmt(n2))}`;
+      }).join(" ");
+      const p = b.startAt && b.endAt > b.startAt ? Math.max(0, Math.min(1, (now - b.startAt) / (b.endAt - b.startAt))) * 100 : null;
+      const track2 = p === null ? "" : `<span title="${Math.round(p)}% done" style="position:relative;display:inline-block;width:70px;height:8px;vertical-align:middle;margin:0 6px;background:#e8e2cc;"><span style="position:absolute;left:0;width:${p}%;top:0;bottom:0;background:#7cc47c;"></span><span style="position:absolute;left:${p}%;top:-1px;bottom:-1px;width:2px;margin-left:${p >= 100 ? -2 : p <= 0 ? 0 : -1}px;background:#000;"></span></span>`;
+      return { sw: null, cells: [`${i === 0 ? "now" : "queued"}`, units, `${track2}${bold("~" + formatDuration((b.endAt - now) / 1e3), TIP_COLORS.blue)}`, `<span style="color:${TIP_COLORS.mute};">${when2(b.endAt)}</span>`] };
+    });
+    const all = pendingUnits(batches, now), total = Object.values(all.units).reduce((a, n2) => a + n2, 0);
+    const last = batches[batches.length - 1].endAt;
+    const tbl = tnt.tooltip.legendTable(["", "Units", "Time left", "Done at"], rows2);
+    return { html: frame(`${kind === "fleet" ? "Navy" : "Army"} production \xB7 ${fmt(total)} in ${batches.length} ${batches.length === 1 ? "batch" : "batches"}`, `${tbl}<div style="margin-top:2px;font-size:10px;color:${TIP_COLORS.mute};">all done in ~${formatDuration((last - now) / 1e3)} (${when2(last)})</div>`), total };
+  }
   function incomingBlock(cityId, key2 = null, force = false, troopsOnly = false) {
     var _a;
     const mv = tnt.data.storage.movements, now = Date.now();
@@ -14639,9 +14662,11 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const isl = tnt.dataCollector.islandOfCity(cityId);
       const place = [isl?.name, city.cityIslandCoords ? city.cityIslandCoords.trim() : ""].filter(Boolean).join(" ");
       const townBody = tnt.tooltip.townFrameBody(cityId, { buildBar });
-      const foot = townBody ? "" : !buildBar && !shown.length && !inc ? "nothing pending" : "";
+      const prods = ["army", "fleet"].map((k) => productionBlock(cityId, k)).filter(Boolean);
+      const foot = townBody ? "" : !buildBar && !shown.length && !inc && !prods.length ? "nothing pending" : "";
       const topL = [];
       if (inc) topL.push([inc.html]);
+      prods.forEach((pr) => topL.push([pr.html]));
       if (townBody) topL.push([frame("Town", townBody)]);
       return tip({
         minWidth: 300,
@@ -14990,7 +15015,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (!rows2.length) return tip({ title: `${name} \xB7 ${cityLabel(city, cityId)}`, tag: Number.isFinite(total) ? fmt(total) : "", notes: [Number.isFinite(total) ? "Units by type show after the troops view was seen." : "Troops not seen in this town yet."] });
       const segs = rows2.map((r, i) => ({ n: r.n, color: color(i, rows2.length), title: `${r.u.name} ${fmt(r.n)}` }));
       const tbl = tnt.tooltip.legendTable(["", "Count", "Share"], rows2.map((r) => ({ sw: null, cells: [`${spriteIcon(r.u)}${r.u.name}`, bold(fmt(r.n)), `${Math.round(r.n / total * 100)}%`] })));
-      return tip({ minWidth: 240, title: `${name} \xB7 ${cityLabel(city, cityId)}`, tag: fmt(total), extraBars: [segBar({ segs, label: `${rows2.length} types`, right: fmt(total) })], chipLines: [totalChips(groupTotals(counts), navy ? "fleet" : "army"), [tbl]] });
+      const prod = productionBlock(cityId, navy ? "fleet" : "army");
+      return tip({ minWidth: 240, title: `${name} \xB7 ${cityLabel(city, cityId)}`, tag: fmt(total), topLines: prod ? [[prod.html]] : void 0, extraBars: [segBar({ segs, label: `${rows2.length} types`, right: fmt(total) })], chipLines: [totalChips(groupTotals(counts), navy ? "fleet" : "army"), [tbl]] });
     },
     // Header icon of a unit / ship column: the help page's stats (base values) and weapons.
     unitTip(code) {

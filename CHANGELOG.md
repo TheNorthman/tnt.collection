@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Army and Navy production frames (3.5.0-dev.98)
+- The town tooltip and the Army / Navy unit tooltips get an "Army production" and a "Navy production" frame: one row per training batch with unit pictures, progress, time left and clock time done, plus the time until everything is done. Source: the Barracks / Shipyard queue TNT stored (Shipyard markup not recorded).
+
 ### One strip per troop movement in the Transport cell (3.5.0-dev.97)
 - The Army/Navy Transport cell draws one thin strip for each movement on its way (up to 5, soonest at the bottom); a pale grey strip while the start of a journey is not known.
 
