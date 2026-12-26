@@ -157,6 +157,13 @@ function incomingBlock(cityId, key = null, force = false, troopsOnly = false) {
     // half way through loading starts the bar from there), the journey time from the route (storage.fleetRoutes, learned once).
     const loadSeen = (tnt.data.storage.fleetLoad ||= {});
     const eta = (f, t) => {
+        if (f.troops) {   // troops and war ships: the departure is known only for movements sent while TNT was watching (startAt), then the same race track
+            const text = bold(`~${formatDuration((f.arriveAt - t) / 1000)}`, TIP_COLORS.blue);
+            if (!(f.startAt && f.arriveAt > f.startAt)) return text;
+            const p = Math.max(0, Math.min(1, (t - f.startAt) / (f.arriveAt - f.startAt))) * 100;
+            const mk = `<span style="position:absolute;left:${p}%;top:0;bottom:0;width:2px;margin-left:${p >= 100 ? -2 : p <= 0 ? 0 : -1}px;background:#000;"></span>`;
+            return `<span title="journey ${formatDuration((f.arriveAt - f.startAt) / 1000)}, ${Math.round(p)}% done" style="position:relative;display:block;margin-left:14px;min-width:${TRACK_W}px;text-align:right;"><span style="position:absolute;left:0;width:${p}%;top:1px;bottom:1px;background:#7cc47c;"></span><span style="position:absolute;left:${p}%;right:0;top:1px;bottom:1px;background:#e8e2cc;"></span>${mk}<span style="position:relative;padding-right:3px;">${text}</span></span>`;
+        }
         const jr = routes && routes[routeKey(f)];
         // the time is always the whole way to arrival (loading + journey); only when the journey time of the route is not known yet it is "after loading"
         const text = bold(f.loading ? (jr ? `~${formatDuration((f.arriveAt - t) / 1000 + jr)}` : `after loading ~${formatDuration((f.arriveAt - t) / 1000)}`) : `~${formatDuration((f.arriveAt - t) / 1000)}`, TIP_COLORS.blue);

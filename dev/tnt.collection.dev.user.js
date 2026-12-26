@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.92
+// @version      3.5.0-dev.93
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -14512,6 +14512,13 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const TRACK_W = 96, GRAD = "linear-gradient(90deg,#f2a23c,#7cc47c)";
     const loadSeen = (_a = tnt.data.storage).fleetLoad || (_a.fleetLoad = {});
     const eta = (f, t) => {
+      if (f.troops) {
+        const text3 = bold(`~${formatDuration((f.arriveAt - t) / 1e3)}`, TIP_COLORS.blue);
+        if (!(f.startAt && f.arriveAt > f.startAt)) return text3;
+        const p = Math.max(0, Math.min(1, (t - f.startAt) / (f.arriveAt - f.startAt))) * 100;
+        const mk2 = `<span style="position:absolute;left:${p}%;top:0;bottom:0;width:2px;margin-left:${p >= 100 ? -2 : p <= 0 ? 0 : -1}px;background:#000;"></span>`;
+        return `<span title="journey ${formatDuration((f.arriveAt - f.startAt) / 1e3)}, ${Math.round(p)}% done" style="position:relative;display:block;margin-left:14px;min-width:${TRACK_W}px;text-align:right;"><span style="position:absolute;left:0;width:${p}%;top:1px;bottom:1px;background:#7cc47c;"></span><span style="position:absolute;left:${p}%;right:0;top:1px;bottom:1px;background:#e8e2cc;"></span>${mk2}<span style="position:relative;padding-right:3px;">${text3}</span></span>`;
+      }
       const jr = routes && routes[routeKey(f)];
       const text2 = bold(f.loading ? jr ? `~${formatDuration((f.arriveAt - t) / 1e3 + jr)}` : `after loading ~${formatDuration((f.arriveAt - t) / 1e3)}` : `~${formatDuration((f.arriveAt - t) / 1e3)}`, TIP_COLORS.blue);
       const loadSec = f.loading ? Math.max(0, (f.arriveAt - t) / 1e3) : 0;

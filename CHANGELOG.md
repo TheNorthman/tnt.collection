@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Progress bar in the troop movements tooltip (3.5.0-dev.93)
+- The Troop movements rows (Army/Navy Transport cell, town tooltip) get the time bar like the goods transports: green = way done, black line = now. Only for movements whose departure is known (sent while TNT watched, see dev.90); older ones keep the plain time.
+
 ### Arriving units in green, units in training in red (3.5.0-dev.91)
 - The Military and Navy count columns of the City table get the same small numbers (green arriving, red in training, Total row too).
 - Army and Navy cells show a small green +N for soldiers or war ships of yours on their way to that town (from the General's list), and a red +N for units in training. Both also in the Total row.
