@@ -24,6 +24,7 @@ export function parseTroopMovements(arr) {
         const warShips = ships.filter(s => !TRANSPORT_SHIPS.test(s.css));
         return {
             id: Number(e.id) || null, type: e.type === 'fleet' ? 'fleet' : 'army', mission: String(e.missionIconClass || ''), text: String(e.missionText || ''),
+            state: Number(e.missionState) || 0, loading: Number(e.missionState) === 1 || /\(loading\)/i.test(String(e.missionText || '')),   // loading: eventTime is when loading ends (departure), not the arrival (Ronny's s62 report 2026-12-26)
             returning: !!(e.isReturning || e.isFleetReturning), hostile: !!m.isHostile, own: !!m.isOwnArmyOrFleet, fight: !!e.isInFight,
             inSec: now && Number.isFinite(Number(m.eventTime)) ? Math.max(0, Number(m.eventTime) - now) : null,
             units, ships, warShips: warShips.reduce((a, s) => a + s.n, 0), soldiers: units.reduce((a, u) => a + u.n, 0),

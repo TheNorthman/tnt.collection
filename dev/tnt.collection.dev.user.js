@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.103
+// @version      3.5.0-dev.104
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2993,6 +2993,9 @@
         type: e.type === "fleet" ? "fleet" : "army",
         mission: String(e.missionIconClass || ""),
         text: String(e.missionText || ""),
+        state: Number(e.missionState) || 0,
+        loading: Number(e.missionState) === 1 || /\(loading\)/i.test(String(e.missionText || "")),
+        // loading: eventTime is when loading ends (departure), not the arrival (Ronny's s62 report 2026-12-26)
         returning: !!(e.isReturning || e.isFleetReturning),
         hostile: !!m.isHostile,
         own: !!m.isOwnArmyOrFleet,
@@ -5178,7 +5181,7 @@
     ledger2.entries || (ledger2.entries = []);
     let changed = false;
     for (const ev of store2.events) {
-      if (!ev.own || ev.hostile || !ev.id || ledger2.done[ev.id] || !Number.isFinite(ev.arriveAt) || ev.arriveAt > now) continue;
+      if (!ev.own || ev.hostile || ev.loading || !ev.id || ledger2.done[ev.id] || !Number.isFinite(ev.arriveAt) || ev.arriveAt > now) continue;
       ledger2.done[ev.id] = now;
       const tr = transferOf(ev);
       if (!sum(tr.army) && !sum(tr.fleet)) continue;
@@ -5231,6 +5234,10 @@
     }
     return out;
   }
+  function markProduced(city, tr, upTo) {
+    const p = city.productionAt = { ...city.productionAt || {} };
+    for (const k of ["army", "fleet"]) if (Object.keys(tr?.[k] || {}).length) p[k] = Math.max(p[k] || 0, upTo);
+  }
   function bookNews(items, ledger2, cities, offsetMs, now = Date.now(), log = null) {
     ledger2.news || (ledger2.news = {});
     ledger2.entries || (ledger2.entries = []);
@@ -5243,6 +5250,11 @@
       }
       ledger2.news[key2] = now;
       const at = Date.UTC(it.y, it.mo - 1, it.d, it.h, it.mi) - offsetMs, city = cities[it.cityId];
+      const covered = Math.max(city?.productionAt?.army && Object.keys(it.army || {}).length ? city.productionAt.army : 0, city?.productionAt?.fleet && Object.keys(it.fleet || {}).length ? city.productionAt.fleet : 0);
+      if (city && covered >= at) {
+        log?.push({ city: it.cityId, date: it.date, why: "already booked from the training queue" });
+        continue;
+      }
       if (!city || at > now + 12e4 || (city.militaryAt || 0) >= at) {
         log?.push({ city: it.cityId, date: it.date, why: !city ? "town unknown" : at > now + 12e4 ? "event in the future (zone offset?)" : `troops read after it (read ${Math.round(((city.militaryAt || 0) - at) / 6e4)} min after)` });
         continue;
@@ -5251,6 +5263,7 @@
       if (applyTransfer(city, tr, 1)) {
         ledger2.entries.push({ at, cityId: String(it.cityId), sign: 1, tr });
         changed = true;
+        markProduced(city, tr, at + 6e4);
         log?.push({ city: it.cityId, date: it.date, why: "booked" });
       } else log?.push({ city: it.cityId, date: it.date, why: "not booked: town has no stored count for that unit kind" });
     }
@@ -5316,10 +5329,11 @@
       for (const kind of ["army", "fleet"]) {
         const rec = byKind?.[kind];
         if (!rec || !Array.isArray(rec.batches) || !city[kind] || typeof city[kind] !== "object") continue;
-        const from = Math.max(city.militaryAt || 0, rec.settledAt || 0);
+        const from = Math.max(city.militaryAt || 0, rec.settledAt || 0, city.productionAt?.[kind] || 0);
         const done = rec.batches.filter((b) => b.endAt <= now && b.endAt > from);
         if (!done.length) continue;
         for (const b of done) applyTransfer(city, { army: kind === "army" ? b.units : {}, fleet: kind === "fleet" ? b.units : {} }, 1);
+        city.productionAt = { ...city.productionAt || {}, [kind]: Math.max(city.productionAt?.[kind] || 0, ...done.map((b) => b.endAt)) };
         rec.settledAt = Math.max(...done.map((b) => b.endAt));
         changed = true;
       }
@@ -5823,12 +5837,23 @@
         }
         tnt.debug?.report?.("movements: last fleet.seen", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), source: e.payload.source, fleets: e.payload.fleets.length, first: e.payload.fleets[0] || null, troopSample: e.payload.fleets.find((f) => f.troops) || null });
       }));
+      const troopLoadReads = /* @__PURE__ */ new Set();
       const routeKey2 = (ev) => `${ev.from?.id}>${ev.to?.id}|${ev.type}`;
       const classesOf = (ev) => [...new Set([...ev.units || [], ...ev.ships || []].map((x) => x.css).filter(Boolean))].sort();
       const startOf = (ev, prev, now) => {
-        var _a;
+        var _a, _b;
         if (prev?.startAt) return prev.startAt;
-        const arrive = Number.isFinite(ev.inSec) ? now + ev.inSec * 1e3 : null, routes = (_a = tnt.data.storage).troopRoutes || (_a.troopRoutes = {});
+        if (ev.loading) return null;
+        if (prev?.loading && Number.isFinite(prev.loadEndsAt)) {
+          const cl0 = classesOf(ev), arrive0 = Number.isFinite(ev.inSec) ? now + ev.inSec * 1e3 : null;
+          if (cl0.length && arrive0 && arrive0 > prev.loadEndsAt && now - prev.loadEndsAt < 45e3) {
+            const routes0 = (_a = tnt.data.storage).troopRoutes || (_a.troopRoutes = {}), rk0 = routeKey2(ev);
+            const rec0 = routes0[rk0] && typeof routes0[rk0] === "object" ? routes0[rk0] : routes0[rk0] = {};
+            rec0[cl0.join("+")] = Math.round((arrive0 - prev.loadEndsAt) / 1e3);
+            return prev.loadEndsAt;
+          }
+        }
+        const arrive = Number.isFinite(ev.inSec) ? now + ev.inSec * 1e3 : null, routes = (_b = tnt.data.storage).troopRoutes || (_b.troopRoutes = {});
         const cl = classesOf(ev), rk2 = routeKey2(ev), rec = routes[rk2] && typeof routes[rk2] === "object" ? routes[rk2] : routes[rk2] = {};
         const o = Number(tnt.ikariam?.lastOrderAt) || 0;
         if (!cl.length) return null;
@@ -5845,8 +5870,20 @@
         settleTroops();
         tnt.debug?.report?.("troops: raw movement entries (start time? progress?)", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), sample: e.payload.rawSample || null });
         const old = new Map((tnt.data.storage.troopMoves?.events || []).map((ev) => [ev.id, ev]));
-        tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map((ev) => ({ ...ev, arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1e3 : null, firstSeen: old.get(ev.id)?.firstSeen || now, ...startOf(ev, old.get(ev.id), now) ? { startAt: startOf(ev, old.get(ev.id), now) } : {} })) };
+        const journeyOf = (ev) => {
+          const rec = tnt.data.storage.troopRoutes?.[routeKey2(ev)], cl = classesOf(ev);
+          if (!rec || typeof rec !== "object" || !cl.length) return 0;
+          return rec[cl.join("+")] || (cl.every((c) => rec[c] > 0) ? Math.max(...cl.map((c) => rec[c])) : 0);
+        };
+        tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map((ev) => ({ ...ev, ...ev.loading && Number.isFinite(ev.inSec) ? { loadEndsAt: now + ev.inSec * 1e3 } : {}, arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1e3 + (ev.loading ? journeyOf(ev) * 1e3 : 0) : null, firstSeen: old.get(ev.id)?.firstSeen || now, ...startOf(ev, old.get(ev.id), now) ? { startAt: startOf(ev, old.get(ev.id), now) } : {} })) };
         tnt.core.storage.save();
+        for (const ev of tnt.data.storage.troopMoves.events) {
+          if (!ev.loading || !ev.id || !(ev.inSec > 0) || ev.inSec > 3600 || troopLoadReads.has(ev.id)) continue;
+          troopLoadReads.add(ev.id);
+          setTimeout(() => {
+            Promise.resolve(tnt.ikariam?.do?.troops?.refresh?.()).catch(() => false);
+          }, (ev.inSec + 3) * 1e3);
+        }
         const st = tnt.data.storage, ledger2 = st.troopLedger || (st.troopLedger = { done: {}, entries: [] });
         if (bookDepartures(st.troopMoves.events, ledger2, st.city || {}, now)) {
           tnt.core.storage.save();
@@ -5874,7 +5911,7 @@
         const st = tnt.data.storage, now = Date.now(), L = st.troopLedger || {};
         return {
           listSeenAgoSec: st.troopMoves ? Math.round((now - st.troopMoves.seenAt) / 1e3) : null,
-          events: (st.troopMoves?.events || []).map((ev) => ({ id: ev.id, from: ev.from?.name, to: ev.to?.name, own: ev.own, hostile: ev.hostile, units: transferOf(ev).army, inSec: Number.isFinite(ev.arriveAt) ? Math.round((ev.arriveAt - now) / 1e3) : null, sinceFirstSeenSec: Math.round((now - (ev.firstSeen || now)) / 1e3), done: !!(L.done || {})[ev.id] })),
+          events: (st.troopMoves?.events || []).map((ev) => ({ id: ev.id, from: ev.from?.name, to: ev.to?.name, own: ev.own, hostile: ev.hostile, loading: !!ev.loading, units: transferOf(ev).army, inSec: Number.isFinite(ev.arriveAt) ? Math.round((ev.arriveAt - now) / 1e3) : null, sinceFirstSeenSec: Math.round((now - (ev.firstSeen || now)) / 1e3), done: !!(L.done || {})[ev.id] })),
           doneCount: Object.keys(L.done || {}).length,
           odense: Object.entries(st.city || {}).filter(([, c]) => c.name === "Odense").map(([id, c]) => ({ id, army: c.army, militaryUnits: c.militaryUnits, readAgoMin: c.militaryAt ? Math.round((now - c.militaryAt) / 6e4) : null }))
         };

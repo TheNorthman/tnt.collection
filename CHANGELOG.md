@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Troop count doubled and loading deployments booked at once (3.5.0-dev.104)
+- Ronny (s62, 2026-12-26): the Army table said 180 Gyrocopters in Svendborg but only 90 existed (the send was capped at 90 by the game's form), and the sent 90 were added to Kværndrup immediately while the Trade Fleet said 11m22s to go.
+- Double count: a finished batch was booked twice, once by the Barracks queue (dev.86) and once by the Mayor's Town News (dev.61). Both now write `city.productionAt` (army / fleet) and the second source skips what the first has booked, in either order.
+- Loading deployments: while the General's list says "(loading)" (missionState 1) its time is the end of loading, not the arrival. TNT now marks such a move `loading`, never books it as arrived, adds the learned journey time to the shown arrival when the route is known, reads the list again 3 s after loading ends, and then learns the journey time of the route (time left + time since loading ended). Before, the loading time was wrongly stored as journey time of the route.
+- Not explained for sure: the green "+30" next to 120 in Kværndrup's Gyrocopter cell. Most likely 30 units still in training in its Barracks queue (the cell adds the queue, shown only when the Barracks was opened); the dev report entry "troops: moves and ledger" now says per move whether it is loading. Unverified in the game.
+
 ### Happiness icon from the Cheers! reply (3.5.0-dev.102)
 - The reply of saving the wine carries the new smiley as template data (`citySatisfaction` class, proven 2026-12-26 report). TNT now reads it from there, so the happiness icon follows at once without reading the window.
 

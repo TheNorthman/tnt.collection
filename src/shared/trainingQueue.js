@@ -60,10 +60,11 @@ export function settleTraining(storage, now = Date.now()) {
         for (const kind of ['army', 'fleet']) {
             const rec = byKind?.[kind];
             if (!rec || !Array.isArray(rec.batches) || !city[kind] || typeof city[kind] !== 'object') continue;
-            const from = Math.max(city.militaryAt || 0, rec.settledAt || 0);
+            const from = Math.max(city.militaryAt || 0, rec.settledAt || 0, city.productionAt?.[kind] || 0);   // the Town News may have booked it already (bookNews)
             const done = rec.batches.filter(b => b.endAt <= now && b.endAt > from);
             if (!done.length) continue;
             for (const b of done) applyTransfer(city, { army: kind === 'army' ? b.units : {}, fleet: kind === 'fleet' ? b.units : {} }, +1);
+            city.productionAt = { ...(city.productionAt || {}), [kind]: Math.max(city.productionAt?.[kind] || 0, ...done.map(b => b.endAt)) };
             rec.settledAt = Math.max(...done.map(b => b.endAt));
             changed = true;
         }

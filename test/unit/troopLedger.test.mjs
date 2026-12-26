@@ -69,3 +69,28 @@ test('departure books the origin once and arrival does not subtract it again', (
     assert.equal(cities[1].army.s304, 0);
     assert.equal(cities[2].army.s304, 20);
 });
+
+import { settleTraining } from '../../src/shared/trainingQueue.js';
+test('a batch is counted once, whether the training queue or the Town News books it first (Ronny 2026-12-26: 90 counted as 180)', () => {
+    const done = Date.UTC(2026, 11, 26, 11, 2, 20), now = Date.UTC(2026, 11, 26, 11, 30);
+    const items = parseUnitProduction(row(1, '26.12.2026 12:02', [['s312', '90']]));
+    // queue first, then news
+    let c = { 1: { army: { s312: 0 }, militaryUnits: 0, militaryAt: done - 600000 } };
+    const st = { city: c, training: { 1: { army: { batches: [{ units: { s312: 90 }, endAt: done }] } } } };
+    assert.equal(settleTraining(st, now), true);
+    assert.equal(bookNews(items, {}, c, 3600000, now), false);
+    assert.equal(c[1].army.s312, 90);
+    // news first, then queue
+    c = { 1: { army: { s312: 0 }, militaryUnits: 0, militaryAt: done - 600000 } };
+    const st2 = { city: c, training: { 1: { army: { batches: [{ units: { s312: 90 }, endAt: done }] } } } };
+    assert.equal(bookNews(items, {}, c, 3600000, now), true);
+    assert.equal(settleTraining(st2, now), false);
+    assert.equal(c[1].army.s312, 90);
+});
+
+test('a deployment that is still loading is never booked as arrived', () => {
+    const cities = { 1: { army: { s312: 90 }, militaryUnits: 90, militaryAt: 100 }, 2: { army: { s312: 30 }, militaryUnits: 30, militaryAt: 100 } };
+    const e = { id: 9, own: true, hostile: false, loading: true, from: { id: 1 }, to: { id: 2 }, units: [{ css: 'gyrocopter', n: 90 }], ships: [], arriveAt: 1000, firstSeen: 500 };
+    assert.equal(settleArrivals({ events: [e] }, { done: {}, entries: [] }, cities, 5000), false);
+    assert.equal(cities[2].army.s312, 30);
+});

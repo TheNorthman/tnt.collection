@@ -331,11 +331,22 @@ export const viewTweaksModule = {
         // departure of a movement: kept once known. A movement first seen within 20 s of an order TNT or the game's dialog sent left at that order (the list is read 0.8 s
         // after it); its journey time is then learned per route and kind (storage.troopRoutes). A movement TNT did not see leave gets its start from the learned time of
         // the same route (arrival - journey, an estimate: ship speed differs per type). The game's list has no start field (raw entries recorded 2026-12-26).
+        const troopLoadReads = new Set();
         const routeKey = (ev) => `${ev.from?.id}>${ev.to?.id}|${ev.type}`;
         // journey time depends on the slowest unit: learned per route AND per unit/ship class set; a mix with no exact record uses the slowest of its known single classes
         const classesOf = (ev) => [...new Set([...(ev.units || []), ...(ev.ships || [])].map(x => x.css).filter(Boolean))].sort();
         const startOf = (ev, prev, now) => {
             if (prev?.startAt) return prev.startAt;
+            if (ev.loading) return null;   // while loading, eventTime is the departure, not the arrival: nothing to learn, no start yet
+            if (prev?.loading && Number.isFinite(prev.loadEndsAt)) {   // loading just ended: the trip started at that moment, so time left + time since is the journey
+                const cl0 = classesOf(ev), arrive0 = Number.isFinite(ev.inSec) ? now + ev.inSec * 1000 : null;
+                if (cl0.length && arrive0 && arrive0 > prev.loadEndsAt && now - prev.loadEndsAt < 45000) {
+                    const routes0 = (tnt.data.storage.troopRoutes ||= {}), rk0 = routeKey(ev);
+                    const rec0 = (routes0[rk0] && typeof routes0[rk0] === 'object') ? routes0[rk0] : (routes0[rk0] = {});
+                    rec0[cl0.join('+')] = Math.round((arrive0 - prev.loadEndsAt) / 1000);
+                    return prev.loadEndsAt;
+                }
+            }
             const arrive = Number.isFinite(ev.inSec) ? now + ev.inSec * 1000 : null, routes = (tnt.data.storage.troopRoutes ||= {});
             const cl = classesOf(ev), rk = routeKey(ev), rec = (routes[rk] && typeof routes[rk] === 'object') ? routes[rk] : (routes[rk] = {});
             const o = Number(tnt.ikariam?.lastOrderAt) || 0;
@@ -350,8 +361,16 @@ export const viewTweaksModule = {
             settleTroops();   // book what arrived before the list is replaced
             tnt.debug?.report?.('troops: raw movement entries (start time? progress?)', { at: new Date().toTimeString().slice(0, 8), sample: e.payload.rawSample || null });
             const old = new Map((tnt.data.storage.troopMoves?.events || []).map(ev => [ev.id, ev]));
-            tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map(ev => ({ ...ev, arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1000 : null, firstSeen: old.get(ev.id)?.firstSeen || now, ...(startOf(ev, old.get(ev.id), now) ? { startAt: startOf(ev, old.get(ev.id), now) } : {}) })) };
+            // a movement still loading: eventTime = end of loading. Its arrival is that plus the learned journey (when known); it is never booked as arrived until the list says it is under way
+            const journeyOf = (ev) => { const rec = tnt.data.storage.troopRoutes?.[routeKey(ev)], cl = classesOf(ev); if (!rec || typeof rec !== 'object' || !cl.length) return 0; return rec[cl.join('+')] || (cl.every(c => rec[c] > 0) ? Math.max(...cl.map(c => rec[c])) : 0); };
+            tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map(ev => ({ ...ev, ...(ev.loading && Number.isFinite(ev.inSec) ? { loadEndsAt: now + ev.inSec * 1000 } : {}), arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1000 + (ev.loading ? journeyOf(ev) * 1000 : 0) : null, firstSeen: old.get(ev.id)?.firstSeen || now, ...(startOf(ev, old.get(ev.id), now) ? { startAt: startOf(ev, old.get(ev.id), now) } : {}) })) };
             tnt.core.storage.save();
+            // read the list again just after loading ends, so the real arrival time (and the journey time) is known
+            for (const ev of tnt.data.storage.troopMoves.events) {
+                if (!ev.loading || !ev.id || !(ev.inSec > 0) || ev.inSec > 3600 || troopLoadReads.has(ev.id)) continue;
+                troopLoadReads.add(ev.id);
+                setTimeout(() => { Promise.resolve(tnt.ikariam?.do?.troops?.refresh?.()).catch(() => false); }, (ev.inSec + 3) * 1000);
+            }
             const st = tnt.data.storage, ledger = (st.troopLedger ||= { done: {}, entries: [] });
             if (bookDepartures(st.troopMoves.events, ledger, st.city || {}, now)) { tnt.core.storage.save(); try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ } tnt.debug?.report?.('troops: departures booked', { at: new Date().toTimeString().slice(0, 8), entries: ledger.entries.slice(-6) }); }
         }));
@@ -370,7 +389,7 @@ export const viewTweaksModule = {
         tnt.debug?.probe?.('troops: moves and ledger', () => {
             const st = tnt.data.storage, now = Date.now(), L = st.troopLedger || {};
             return { listSeenAgoSec: st.troopMoves ? Math.round((now - st.troopMoves.seenAt) / 1000) : null,
-                events: (st.troopMoves?.events || []).map(ev => ({ id: ev.id, from: ev.from?.name, to: ev.to?.name, own: ev.own, hostile: ev.hostile, units: transferOf(ev).army, inSec: Number.isFinite(ev.arriveAt) ? Math.round((ev.arriveAt - now) / 1000) : null, sinceFirstSeenSec: Math.round((now - (ev.firstSeen || now)) / 1000), done: !!(L.done || {})[ev.id] })),
+                events: (st.troopMoves?.events || []).map(ev => ({ id: ev.id, from: ev.from?.name, to: ev.to?.name, own: ev.own, hostile: ev.hostile, loading: !!ev.loading, units: transferOf(ev).army, inSec: Number.isFinite(ev.arriveAt) ? Math.round((ev.arriveAt - now) / 1000) : null, sinceFirstSeenSec: Math.round((now - (ev.firstSeen || now)) / 1000), done: !!(L.done || {})[ev.id] })),
                 doneCount: Object.keys(L.done || {}).length,
                 odense: Object.entries(st.city || {}).filter(([, c]) => c.name === 'Odense').map(([id, c]) => ({ id, army: c.army, militaryUnits: c.militaryUnits, readAgoMin: c.militaryAt ? Math.round((now - c.militaryAt) / 60000) : null })) };
         });

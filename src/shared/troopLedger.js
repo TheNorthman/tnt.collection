@@ -36,7 +36,7 @@ export function settleArrivals(store, ledger, cities, now = Date.now()) {
     ledger.done ||= {}; ledger.entries ||= [];
     let changed = false;
     for (const ev of store.events) {
-        if (!ev.own || ev.hostile || !ev.id || ledger.done[ev.id] || !Number.isFinite(ev.arriveAt) || ev.arriveAt > now) continue;
+        if (!ev.own || ev.hostile || ev.loading || !ev.id || ledger.done[ev.id] || !Number.isFinite(ev.arriveAt) || ev.arriveAt > now) continue;
         ledger.done[ev.id] = now;
         const tr = transferOf(ev);
         if (!sum(tr.army) && !sum(tr.fleet)) continue;
@@ -80,6 +80,13 @@ export function reapply(garrison, cityId, observedAt, ledger) {
     return out;
 }
 
+// Two sources book the same finished batch (the training queue, settleTraining, and the Town News, bookNews): city.productionAt = { army, fleet }
+// remembers up to when finished production is already in the counts, so the second source skips it (Ronny, 2026-12-26: 90 Gyrocopters counted as 180).
+export function markProduced(city, tr, upTo) {
+    const p = (city.productionAt = { ...(city.productionAt || {}) });
+    for (const k of ['army', 'fleet']) if (Object.keys(tr?.[k] || {}).length) p[k] = Math.max(p[k] || 0, upTo);
+}
+
 // Books finished unit production from the Mayor's Town News once: the town gets the units when its troops were read before they were done.
 // items = parseUnitProduction(html); offsetMs = server time zone offset. ledger.news = { key: at }.
 export function bookNews(items, ledger, cities, offsetMs, now = Date.now(), log = null) {
@@ -90,9 +97,11 @@ export function bookNews(items, ledger, cities, offsetMs, now = Date.now(), log 
         if (ledger.news[key]) { log?.push({ city: it.cityId, date: it.date, why: 'already handled before' }); continue; }
         ledger.news[key] = now;
         const at = Date.UTC(it.y, it.mo - 1, it.d, it.h, it.mi) - offsetMs, city = cities[it.cityId];
+        const covered = Math.max(city?.productionAt?.army && Object.keys(it.army || {}).length ? city.productionAt.army : 0, city?.productionAt?.fleet && Object.keys(it.fleet || {}).length ? city.productionAt.fleet : 0);   // the Barracks/Shipyard queue already booked it (settleTraining)
+        if (city && covered >= at) { log?.push({ city: it.cityId, date: it.date, why: 'already booked from the training queue' }); continue; }
         if (!city || at > now + 120000 || (city.militaryAt || 0) >= at) { log?.push({ city: it.cityId, date: it.date, why: !city ? 'town unknown' : at > now + 120000 ? 'event in the future (zone offset?)' : `troops read after it (read ${Math.round(((city.militaryAt || 0) - at) / 60000)} min after)` }); continue; }   // never read, or read after the production was done
         const tr = { army: it.army, fleet: it.fleet };
-        if (applyTransfer(city, tr, +1)) { ledger.entries.push({ at, cityId: String(it.cityId), sign: 1, tr }); changed = true; log?.push({ city: it.cityId, date: it.date, why: 'booked' }); }
+        if (applyTransfer(city, tr, +1)) { ledger.entries.push({ at, cityId: String(it.cityId), sign: 1, tr }); changed = true; markProduced(city, tr, at + 60000); log?.push({ city: it.cityId, date: it.date, why: 'booked' }); }
         else log?.push({ city: it.cityId, date: it.date, why: 'not booked: town has no stored count for that unit kind' });
     }
     Object.keys(ledger.news).forEach(k => { if (now - ledger.news[k] > 3 * 24 * 3600 * 1000) delete ledger.news[k]; });
