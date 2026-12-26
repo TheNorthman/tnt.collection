@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.96
+// @version      3.5.0-dev.97
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -11381,6 +11381,11 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   }
 
   // src/modules/resourceOverview/tableBuilder.js
+  var stripsHtml = (progs) => {
+    if (!progs || !progs.length) return "";
+    const rows2 = progs.map((p, i) => p === null || p === void 0 ? `<span style="position:absolute;left:0;right:0;bottom:${i * 3}px;height:3px;background:#d8d2bc;"></span>` : `<span style="position:absolute;left:0;right:0;bottom:${i * 3}px;height:3px;"><span style="position:absolute;left:0;width:${(p * 100).toFixed(1)}%;top:0;bottom:0;background:#7cc47c;"></span><span style="position:absolute;left:${(p * 100).toFixed(1)}%;width:1px;top:0;bottom:0;background:#555;"></span></span>`).join("");
+    return `<span style="position:absolute;left:0;right:0;bottom:0;height:${progs.length * 3}px;pointer-events:none;">${rows2}</span>`;
+  };
   var capitalMark = (city) => city && city.isCapital ? '<img class="tnt_capital" src="//gf1.geo.gfsrv.net/cdn6c/25dc11c13d58746265b98c96fed611.png" alt="Capital" title="Capital" style="float:right;height:16px;width:auto;margin-left:4px">' : "";
   var RESOURCE_GROUPS = ["cityInfo", "resources", "military", "mines", "transport"];
   var GOODS_COLOR = { wood: "#8b5a2b", wine: "#8e44ad", marble: "#9a9a9a", crystal: "#4a90d9", sulfur: "#e8cf1c" };
@@ -11930,7 +11935,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const part = (f) => kind === "army" ? f.soldiers ?? f.units?.count ?? 0 : f.warShips ?? 0;
         const used = rows2.filter((f) => part(f) > 0).sort((a, b) => a.arriveAt - b.arriveAt);
         const n2 = used.reduce((a, f) => a + part(f), 0);
-        out[id] = { n: n2, eta: used.length ? (used[0].arriveAt - now) / 1e3 : null, prog: used.length && used[0].startAt && used[0].arriveAt > used[0].startAt ? Math.max(0, Math.min(1, (now - used[0].startAt) / (used[0].arriveAt - used[0].startAt))) : null };
+        out[id] = { n: n2, eta: used.length ? (used[0].arriveAt - now) / 1e3 : null, progs: used.slice(0, 5).map((f) => f.startAt && f.arriveAt > f.startAt ? Math.max(0, Math.min(1, (now - f.startAt) / (f.arriveAt - f.startAt))) : null), prog: used.length && used[0].startAt && used[0].arriveAt > used[0].startAt ? Math.max(0, Math.min(1, (now - used[0].startAt) / (used[0].arriveAt - used[0].startAt))) : null };
         if (n2 > 0) any = true;
       });
       return { per: out, any };
@@ -12010,7 +12015,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         if (showMove) {
           const m = enRoute.per[cityId] || { n: 0, eta: null };
           const etaHtml = m.eta !== null ? `<span title="next arrival" style="float:left;font-size:10px;font-weight:bold;margin-top:2px;">${formatDuration(m.eta)}</span>` : "";
-          html += m.n > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="troopMoves${kind === "army" ? "Army" : "Fleet"}" data-city-id="${cityId}" style="position:relative;padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;font-weight:bold;color:#000;">${m.prog === null || m.prog === void 0 ? "" : `<span style="position:absolute;left:0;right:0;bottom:0;height:4px;pointer-events:none;"><span style="position:absolute;left:0;width:${(m.prog * 100).toFixed(1)}%;top:0;bottom:0;background:#7cc47c;"></span><span style="position:absolute;left:${(m.prog * 100).toFixed(1)}%;width:1px;top:0;bottom:0;background:#555;"></span></span>`}${etaHtml}${m.n.toLocaleString()}</td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;"></td>`;
+          html += m.n > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="troopMoves${kind === "army" ? "Army" : "Fleet"}" data-city-id="${cityId}" style="position:relative;padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;font-weight:bold;color:#000;">${stripsHtml(m.progs)}${etaHtml}${m.n.toLocaleString()}</td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;"></td>`;
         }
         html += "</tr>";
       });

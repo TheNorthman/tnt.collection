@@ -10,6 +10,14 @@ import { formatDuration } from '../../shared/resourceInfo.js';
 import { troopsTo } from '../../ikariam/troopView.js';
 import { incomingTo, shipsTotals, transportPlan, routeKey, routesWithEstimates } from '../../shared/incoming.js';
 // the capital (one per empire) carries the game's Capital icon, floated to the right of the City cell
+// one 3 px strip per movement on its way to the town (soonest at the bottom, up to 5): green = way done, dark line = now; pale grey while the start of the journey is not known
+const stripsHtml = (progs) => {
+    if (!progs || !progs.length) return '';
+    const rows = progs.map((p, i) => (p === null || p === undefined
+        ? `<span style="position:absolute;left:0;right:0;bottom:${i * 3}px;height:3px;background:#d8d2bc;"></span>`
+        : `<span style="position:absolute;left:0;right:0;bottom:${i * 3}px;height:3px;"><span style="position:absolute;left:0;width:${(p * 100).toFixed(1)}%;top:0;bottom:0;background:#7cc47c;"></span><span style="position:absolute;left:${(p * 100).toFixed(1)}%;width:1px;top:0;bottom:0;background:#555;"></span></span>`)).join('');
+    return `<span style="position:absolute;left:0;right:0;bottom:0;height:${progs.length * 3}px;pointer-events:none;">${rows}</span>`;
+};
 const capitalMark = (city) => (city && city.isCapital ? '<img class="tnt_capital" src="//gf1.geo.gfsrv.net/cdn6c/25dc11c13d58746265b98c96fed611.png" alt="Capital" title="Capital" style="float:right;height:16px;width:auto;margin-left:4px">' : '');
 import { applyGroupOrder, moveGroup, sortColumnsByGroup } from './groupOrder.js';
 import { orderTableColumns, moveColumn } from './columnOrder.js';
@@ -607,7 +615,7 @@ tnt.tableBuilder = {
             const part = (f) => (kind === 'army' ? (f.soldiers ?? f.units?.count ?? 0) : (f.warShips ?? 0));
             const used = rows.filter(f => part(f) > 0).sort((a, b) => a.arriveAt - b.arriveAt);
             const n = used.reduce((a, f) => a + part(f), 0);
-            out[id] = { n, eta: used.length ? (used[0].arriveAt - now) / 1000 : null, prog: used.length && used[0].startAt && used[0].arriveAt > used[0].startAt ? Math.max(0, Math.min(1, (now - used[0].startAt) / (used[0].arriveAt - used[0].startAt))) : null };
+            out[id] = { n, eta: used.length ? (used[0].arriveAt - now) / 1000 : null, progs: used.slice(0, 5).map(f => (f.startAt && f.arriveAt > f.startAt ? Math.max(0, Math.min(1, (now - f.startAt) / (f.arriveAt - f.startAt))) : null)), prog: used.length && used[0].startAt && used[0].arriveAt > used[0].startAt ? Math.max(0, Math.min(1, (now - used[0].startAt) / (used[0].arriveAt - used[0].startAt))) : null };
             if (n > 0) any = true;
         });
         return { per: out, any };
@@ -694,7 +702,7 @@ tnt.tableBuilder = {
                 const m = enRoute.per[cityId] || { n: 0, eta: null };
                 const etaHtml = m.eta !== null ? `<span title="next arrival" style="float:left;font-size:10px;font-weight:bold;margin-top:2px;">${formatDuration(m.eta)}</span>` : '';
                 html += m.n > 0
-                    ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="troopMoves${kind === 'army' ? 'Army' : 'Fleet'}" data-city-id="${cityId}" style="position:relative;padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;font-weight:bold;color:#000;">${m.prog === null || m.prog === undefined ? '' : `<span style="position:absolute;left:0;right:0;bottom:0;height:4px;pointer-events:none;"><span style="position:absolute;left:0;width:${(m.prog * 100).toFixed(1)}%;top:0;bottom:0;background:#7cc47c;"></span><span style="position:absolute;left:${(m.prog * 100).toFixed(1)}%;width:1px;top:0;bottom:0;background:#555;"></span></span>`}${etaHtml}${m.n.toLocaleString()}</td>`
+                    ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="troopMoves${kind === 'army' ? 'Army' : 'Fleet'}" data-city-id="${cityId}" style="position:relative;padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;font-weight:bold;color:#000;">${stripsHtml(m.progs)}${etaHtml}${m.n.toLocaleString()}</td>`
                     : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;"></td>`;
             }
             html += '</tr>';

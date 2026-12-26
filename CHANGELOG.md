@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### One strip per troop movement in the Transport cell (3.5.0-dev.97)
+- The Army/Navy Transport cell draws one thin strip for each movement on its way (up to 5, soonest at the bottom); a pale grey strip while the start of a journey is not known.
+
 ### Troop bars respect the slowest unit (3.5.0-dev.96)
 - Learned journey times are kept per route and per set of unit or ship types. A mixed fleet with no exact record uses the slowest of its known single types.
 
