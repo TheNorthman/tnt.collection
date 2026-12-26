@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Battle report: both sides per round, with morale bars (3.5.0-dev.107)
+- Ronny: TNT's battle report showed only the attacker's units and morale per round, the game shows both sides. The detailed report is now read for the defender too (units, losses, morale; attacker is the first row of the page, defender the second) and the "Rounds" block shows one row per side: name, units with losses, and a morale bar. Unverified in the game: the defender's markup is assumed to match the attacker's (`td.militarySize`, `td.morale`), not recorded. Rounds already stored get the defender after the report is opened again. Still missing: the "Current events" log and the converter's points.
+
 ### Second deployment missing from the table (3.5.0-dev.106)
 - Ronny sent 601 units from Kværndrup to Svendborg and then to Odense: both are in the General's list (his dev.105 report, parsed with the real reply: both are read correctly, type "fleet" with transport ships and `army` units), but the Army table showed only Svendborg. The table was only redrawn after a read of the list when a count changed (the departure booking), so a move added to the stored list stayed invisible until some other update redrew it. The table is now redrawn after every read of the General's list. Unverified in the game; if Odense is still missing after this, the dev report will show it.
 
