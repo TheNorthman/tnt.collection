@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Spies abroad: probes for occupied towns (3.5.0-dev.113)
+- The dev.111 report shows the stored rows (owner empty), not the table after the lookup. New probes "spies: table as shown (after lookup)" and "spies: battles at occupied towns" show what the table resolves and what the battle fallback sees.
+
 ### Troop movements tooltip order in the Army table: probe (3.5.0-dev.111)
 - Ronny: the Navy table's tooltip is right (Army above, a line, Navy lowest) but the Army table's tooltip shows Army first, Navy below and no line (it should be Navy above, a line, Army lowest). The code (incomingBlock in cellTips.js) sorts by kind with the hovered table's kind last and a line above it, and a test of it with the real moves from the dev report gives the right order for both tables, so the cause is not found yet. dev.111 only adds the dev report probe "troops: tooltip row order" (rows, kinds and line count the code builds for each target town). Unverified: the cause.
 

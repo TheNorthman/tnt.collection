@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.112
+// @version      3.5.0-dev.113
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -8982,6 +8982,7 @@ ${line}
     const n2 = spiesAt(townId);
     return n2 ? ` <span style="color:#1d6a9a;font-weight:normal" title="Your spies in this town (last seen in the Hideout or spy mission window)">spies ${n2}</span>` : "";
   };
+  var spyResolved = null;
   var dashSpies = () => {
     var _a;
     const st = sstore(), ids = Object.keys(st.homes || {}).filter((id) => st.homes[id].at || (st.homes[id].missions || []).length);
@@ -9033,6 +9034,7 @@ ${line}
       }
       Object.assign(t, { town: r.town || t.town, x: r.x, y: r.y, owner: r.owner, ally: r.ally, ownerId: r.ownerId, mine: r.mine, occupied: r.occupied });
     });
+    spyResolved = Object.values(targets).map((t) => `${t.id} ${t.town} owner="${t.owner || ""}" xy=${t.x}:${t.y}${t.occupied ? " occupied" : ""}`);
     const list = Object.values(targets).sort((a, b) => b.total - a.total || String(a.town).localeCompare(String(b.town)));
     const rows2 = list.map((t) => `<tr><td>${t.x != null ? luxOfCoords(t.x, t.y) : ""}<b>${esc4(t.town)}</b>${t.x != null ? ` <span style="color:${COLOR.dim}">[${t.x}:${t.y}]</span>` : ""}${t.occupied ? ` <span style="color:#b52a2a" title="A town you occupy; it still belongs to its owner">occupied by you</span>` : ""}</td><td>${t.owner ? find(t.owner) ? `<a class="tntPtGo" data-go-player="${esc4(rk(find(t.owner)))}">${esc4(t.owner)}</a>` : esc4(t.owner) : '<span style="color:' + COLOR.dim + '">?</span>'}${t.ally ? ` <span style="color:${COLOR.dim}">[${esc4(t.ally)}]</span>` : ""}</td><td class="r"><b>${fmt2(t.total)}</b></td><td>${t.from.sort((a, b) => b.n - a.n).map((f) => `${luxOfCity(f.id)}${esc4(f.name)} <b>${f.n}</b>`).join("<br>")}</td><td style="color:${COLOR.dim};white-space:normal">${esc4(t.status || "")}</td><td style="color:${COLOR.dim}">${ago(t.at)} ago</td></tr>`).join("");
     const body = list.length ? `<table class="tntFlex"><tr><th>Town</th><th>Owner</th><th class="r">Spies</th><th>Sent from</th><th>Status</th><th>Seen</th></tr>${rows2}</table>` : `<div style="color:${COLOR.dim}">None of your spies are in a foreign town (as last seen).</div>`;
@@ -9634,6 +9636,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const l = tnt.ikariam.get.city.list() || [];
         return l.filter((c) => !c.own).map((c) => `${c.id} ${c.name} ${c.coords} ${c.relationship}`);
       });
+      tnt.debug?.probe?.("spies: table as shown (after lookup)", () => spyResolved || "Spies abroad frame not drawn yet: open the Intelligence Center");
+      tnt.debug?.probe?.("spies: battles at occupied towns", () => (tnt.ikariam.get.city.list() || []).filter((c) => c.relationship === "occupiedCities").map((c) => `${c.name}: ` + sorted(bstore()).filter((b) => b.town === c.name).map((b) => `${b.date} att=${b.attacker && b.attacker.name} def=${b.defender && b.defender.name} owner=${b.owner && b.owner.name}`).join(" | ")));
       tnt.debug?.probe?.("spies: targets", () => Object.values(sstore().homes || {}).flatMap((h) => (h.missions || []).map((m) => `${m.targetId} ${m.town} owner="${m.owner || ""}" xy=${m.x}:${m.y} count=${m.count}${m.fromMission ? " (mission window)" : ""}`)));
       tnt.debug?.probe?.("foreign city view: last seen", () => lastForeign || "none yet (open a foreign town, for example an occupied port)");
       setTimeout(mergeSameIds, 2500);
