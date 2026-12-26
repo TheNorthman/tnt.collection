@@ -1,6 +1,6 @@
 import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
-import { withMoods, moodForSatisfaction } from '../../shared/mood.js';
+import { withMoods, moodForSatisfaction, moodFace } from '../../shared/mood.js';
 import { pruneCosts } from '../../shared/buildingCosts.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { reapply } from '../../shared/troopLedger.js';
@@ -159,6 +159,7 @@ tnt.dataCollector = {
             isOwn: true
         };
 
+        if (cityData.moodSeen === undefined && prev.moodSeen) cityData.moodSeen = prev.moodSeen;
         // the Tavern shows satisfaction and mood too and is read again after the wine is set: the newer figure wins
         if (cityData.townHall || cityData.tavern || cityData.moodSeen) cityData.townHall = withMoods(cityData.townHall, [cityData.tavern, cityData.moodSeen]);
         // the Academy view shows the scientists now (its slider): newer than the Town Hall figure, it wins
@@ -171,7 +172,7 @@ tnt.dataCollector = {
               const sat = th.satisfaction + prev.wineBonusNow - th.bonus.wine;
               // the smiley follows the figure: the word of the nearest town whose figure and word the game gave (Ronny 2026-12-25: number moved, icon stayed)
               const known = Object.entries(tnt.data.storage.city || {}).filter(([id, c]) => String(id) !== String(currentCityId) && c?.townHall && !c.townHall.estimated).map(([, c]) => c.townHall);
-              const mood = moodForSatisfaction(sat, known);
+              const ms = cityData.moodSeen, mood = (ms && moodFace(ms.mood) && (ms.seenAt || 0) >= (prev.wineBonusAt || 0)) ? ms.mood : moodForSatisfaction(sat, known);   // the smiley read from the Tavern window after the change wins over the guess
               cityData.townHall = { ...th, satisfaction: sat, bonus: { ...th.bonus, wine: prev.wineBonusNow }, estimated: true, ...(mood ? { mood, moodAt: Date.now() } : {}) };
           } }
 

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.100
+// @version      3.5.0-dev.101
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4888,6 +4888,30 @@
     const n2 = Number(String(el.textContent || "").replace(/[^\d.-]/g, ""));
     return Number.isFinite(n2) && String(el.textContent || "").trim() !== "" ? n2 : null;
   }
+  var MOODS2 = "outraged|sad|neutral|happy|ecstatic|euphoric";
+  function readServedMood(doc = document) {
+    const start = doc.getElementById("bonus");
+    let root = start;
+    for (let i = 0; root && i < 5; i++) {
+      const hit = moodIn(root);
+      if (hit) return hit;
+      root = root.parentElement;
+    }
+    const main = doc.getElementById("mainview");
+    return main ? moodIn(main) : null;
+  }
+  function moodIn(root) {
+    const re = new RegExp("(?:^|[\\s_-])(" + MOODS2 + ")(?:$|[\\s_-])", "i");
+    for (const el of [root, ...root.querySelectorAll("*")]) {
+      const c = typeof el.className === "string" ? el.className : "";
+      const m = re.exec(c);
+      if (m) return m[1].toLowerCase();
+      const src = el.getAttribute && el.getAttribute("src");
+      const pm = src && new RegExp("smilies/(" + MOODS2 + ")\\.png", "i").exec(src);
+      if (pm) return pm[1].toLowerCase();
+    }
+    return null;
+  }
 
   // src/shared/workshop.js
   function parseWorkshop(html) {
@@ -5938,6 +5962,12 @@
           city.wineBonusAt = Date.now();
           changed = true;
         }
+        const mood = readServedMood();
+        if (mood && (city.moodSeen?.mood !== mood || afterCheers)) {
+          city.moodSeen = { mood, seenAt: Date.now(), source: "tavern" };
+          changed = true;
+        }
+        tnt.debug?.report?.("tavern: smiley after wine change", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), city: id, mood, bonus: b, afterCheers: !!afterCheers, html: (document.getElementById("bonus")?.parentElement?.parentElement?.outerHTML || "").slice(0, 900) });
         if (!changed) return;
         tnt.core.storage.save();
         tnt.dataCollector.update();
@@ -10345,6 +10375,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         lastUpdate: Date.now(),
         isOwn: true
       };
+      if (cityData.moodSeen === void 0 && prev.moodSeen) cityData.moodSeen = prev.moodSeen;
       if (cityData.townHall || cityData.tavern || cityData.moodSeen) cityData.townHall = withMoods(cityData.townHall, [cityData.tavern, cityData.moodSeen]);
       if (Number.isFinite(cityData.academy?.scientists) && (!Number.isFinite(cityData.townHall?.scientists) || !(cityData.townHall?.seenAt > cityData.academy.seenAt))) cityData.townHall = { ...cityData.townHall || {}, scientists: cityData.academy.scientists };
       cityData.wineBonusNow = prev.wineBonusNow ?? void 0;
@@ -10354,7 +10385,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         if (th && Number.isFinite(th.bonus?.wine) && Number.isFinite(th.satisfaction) && Number.isFinite(prev.wineBonusNow) && (prev.wineBonusAt || 0) > (th.seenAt || 0) && prev.wineBonusNow !== th.bonus.wine) {
           const sat = th.satisfaction + prev.wineBonusNow - th.bonus.wine;
           const known2 = Object.entries(tnt.data.storage.city || {}).filter(([id, c]) => String(id) !== String(currentCityId) && c?.townHall && !c.townHall.estimated).map(([, c]) => c.townHall);
-          const mood = moodForSatisfaction(sat, known2);
+          const ms = cityData.moodSeen, mood = ms && moodFace(ms.mood) && (ms.seenAt || 0) >= (prev.wineBonusAt || 0) ? ms.mood : moodForSatisfaction(sat, known2);
           cityData.townHall = { ...th, satisfaction: sat, bonus: { ...th.bonus, wine: prev.wineBonusNow }, estimated: true, ...mood ? { mood, moodAt: Date.now() } : {} };
         }
       }

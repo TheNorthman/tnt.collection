@@ -6,7 +6,7 @@
 // One difference on purpose: handlers run after the whole reply has been processed, not in the middle of it.
 // Presentation DOM is allowed here (rule 7.x); game state is read through tnt.ikariam.get only.
 import { readQueueFromPage } from '../../ikariam/queueView.js';
-import { readServedWine, readServedBonus, isCheersClick } from '../../ikariam/tavernView.js';
+import { readServedWine, readServedBonus, readServedMood, isCheersClick } from '../../ikariam/tavernView.js';
 import { parseWorkshop } from '../../shared/workshop.js';
 import { parseShrine } from '../../shared/shrine.js';
 import { parseBuildingText, parseOffers } from '../../shared/buildingFacts.js';
@@ -451,6 +451,10 @@ export const viewTweaksModule = {
             // the satisfaction figure moves by the change of the wine bonus: new satisfaction = Town Hall figure + (wine bonus now - wine bonus the Town Hall saw)
             const b = readServedBonus();
             if (b !== null && city.wineBonusNow !== b) { city.wineBonusNow = b; city.wineBonusAt = Date.now(); changed = true; }   // the data collector applies it to the Town Hall figure
+            // the smiley the game shows now (after Cheers! its script has set it): newer than any estimate
+            const mood = readServedMood();
+            if (mood && (city.moodSeen?.mood !== mood || afterCheers)) { city.moodSeen = { mood, seenAt: Date.now(), source: 'tavern' }; changed = true; }
+            tnt.debug?.report?.('tavern: smiley after wine change', { at: new Date().toTimeString().slice(0, 8), city: id, mood, bonus: b, afterCheers: !!afterCheers, html: (document.getElementById('bonus')?.parentElement?.parentElement?.outerHTML || '').slice(0, 900) });
             if (!changed) return;
             tnt.core.storage.save(); tnt.dataCollector.update(); tnt.dataCollector.show();
         });

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Happiness icon after saving wine (3.5.0-dev.101)
+- After Cheers! the Tavern window's own smiley is read (searched near the "Satisfied citizens" figure, markup not recorded) and used for the happiness icon in the table, instead of a guess from neighbouring towns. The dev report gets "tavern: smiley after wine change" with the markup around it.
+
 ### Movement frame on the unit cells (3.5.0-dev.100)
 - A unit cell with units on their way (green +N) shows the troop movements frame (and the production frame when units are also in training) instead of the plain browser text.
 
