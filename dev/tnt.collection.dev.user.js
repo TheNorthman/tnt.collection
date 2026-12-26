@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.82
+// @version      3.5.0-dev.83
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3426,9 +3426,9 @@
       });
       tnt.debug?.probe?.("training queue: side box (Barracks/Shipyard)", () => {
         if (typeof document === "undefined") return null;
-        const h = [...document.querySelectorAll(".dynamic h3, .dynamic .header, .dynamic *")].find((e) => e.children.length === 0 && /^\s*Construction queue\s*$/i.test(e.textContent || ""));
+        const h = [...document.querySelectorAll("a.accordionTitle, .dynamic h3, .dynamic .header")].find((e) => /^\s*Construction queue\s*$/i.test(e.textContent || ""));
         if (!h) return "not on screen: open the Barracks or Shipyard of a town that is training units first";
-        const box2 = h.closest(".dynamic") || h.parentElement;
+        const box2 = h.closest("li.accordionItem") || h.closest(".dynamic") || h.parentElement;
         return { text: (box2.innerText || "").replace(/\s+/g, " ").trim().slice(0, 300), html: box2.outerHTML.replace(/\s+/g, " ").slice(0, 2500) };
       });
       tnt.debug?.probe?.("sidebar boxes (html)", () => {
@@ -5602,7 +5602,7 @@
         const el = document.getElementById("unitConstructionList"), now = Date.now(), kind = view === "barracks" ? "army" : "fleet";
         const batches = withTimes(parseTrainingQueue(el ? el.outerHTML : ""), now);
         const rec = (_b = (_a = tnt.data.storage).training || (_a.training = {}))[id] || (_b[id] = {});
-        const sig = (l) => JSON.stringify((l || []).map((b) => [b.units, Math.round(b.endAt / 2e4)]));
+        const sig = (l) => JSON.stringify((l || []).map((b) => [b.units, Math.round(b.endAt / 2e4), !!b.startAt]));
         if (sig(rec[kind]?.batches) === sig(batches)) return;
         rec[kind] = { seenAt: now, batches };
         tnt.core.storage.save();

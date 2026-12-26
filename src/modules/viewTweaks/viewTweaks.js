@@ -192,7 +192,7 @@ export function applyViewTweaks(view) {
             const el = document.getElementById('unitConstructionList'), now = Date.now(), kind = view === 'barracks' ? 'army' : 'fleet';
             const batches = withTimes(parseTrainingQueue(el ? el.outerHTML : ''), now);
             const rec = ((tnt.data.storage.training ||= {})[id] ||= {});
-            const sig = (l) => JSON.stringify((l || []).map(b => [b.units, Math.round(b.endAt / 20000)]));   // same queue = same units, end within 20 s
+            const sig = (l) => JSON.stringify((l || []).map(b => [b.units, Math.round(b.endAt / 20000), !!b.startAt]));   // same queue = same units, end within 20 s, both with or without a start (dev.81 data has none)
             if (sig(rec[kind]?.batches) === sig(batches)) return;
             rec[kind] = { seenAt: now, batches };
             tnt.core.storage.save();

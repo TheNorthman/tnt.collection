@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Training strip: stored batches without a start are read again (3.5.0-dev.83)
+- dev.82 showed no strip in Ronny's screenshot: the Barracks was read again within seconds of the dev.81 read, the queue looked the same, so nothing was saved and the stored batch kept having no start time. A batch without a start now counts as different and is saved. The report probe "training queue: side box" now finds the box by its title link.
+
 ### Progress strip under the units in training (3.5.0-dev.82)
 - The "+45" cells in the Army and Navy tables get a thin strip at the bottom like the Transport column: green for the part of the batch that is done, a 1 px line at its end. The start comes from the game's own progress bar of the running batch (`#unitBuildProgress` width %, proven) together with the time left; a queued batch starts when the one before it ends. The strip moves when the table is drawn again (not every second).
 

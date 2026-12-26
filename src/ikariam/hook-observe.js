@@ -201,9 +201,9 @@ tnt.ikariam.install = function () {
         });
         tnt.debug?.probe?.('training queue: side box (Barracks/Shipyard)', () => {   // the box "Construction queue" with the units being trained (markup not recorded)
             if (typeof document === 'undefined') return null;
-            const h = [...document.querySelectorAll('.dynamic h3, .dynamic .header, .dynamic *')].find(e => e.children.length === 0 && /^\s*Construction queue\s*$/i.test(e.textContent || ''));
+            const h = [...document.querySelectorAll('a.accordionTitle, .dynamic h3, .dynamic .header')].find(e => /^\s*Construction queue\s*$/i.test(e.textContent || ''));
             if (!h) return 'not on screen: open the Barracks or Shipyard of a town that is training units first';
-            const box = h.closest('.dynamic') || h.parentElement;
+            const box = (h.closest('li.accordionItem') || h.closest('.dynamic') || h.parentElement);
             return { text: (box.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 300), html: box.outerHTML.replace(/\s+/g, ' ').slice(0, 2500) };
         });
         tnt.debug?.probe?.('sidebar boxes (html)', () => {   // finds the game's left side boxes by their title text and records the ancestor chain and markup
