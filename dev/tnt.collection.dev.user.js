@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.95
+// @version      3.5.0-dev.96
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5788,16 +5788,20 @@
         tnt.debug?.report?.("movements: last fleet.seen", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), source: e.payload.source, fleets: e.payload.fleets.length, first: e.payload.fleets[0] || null, troopSample: e.payload.fleets.find((f) => f.troops) || null });
       }));
       const routeKey2 = (ev) => `${ev.from?.id}>${ev.to?.id}|${ev.type}`;
+      const classesOf = (ev) => [...new Set([...ev.units || [], ...ev.ships || []].map((x) => x.css).filter(Boolean))].sort();
       const startOf = (ev, prev, now) => {
         var _a;
         if (prev?.startAt) return prev.startAt;
         const arrive = Number.isFinite(ev.inSec) ? now + ev.inSec * 1e3 : null, routes = (_a = tnt.data.storage).troopRoutes || (_a.troopRoutes = {});
+        const cl = classesOf(ev), rk2 = routeKey2(ev), rec = routes[rk2] && typeof routes[rk2] === "object" ? routes[rk2] : routes[rk2] = {};
         const o = Number(tnt.ikariam?.lastOrderAt) || 0;
+        if (!cl.length) return null;
         if (!prev && o && now - o < 2e4) {
-          if (arrive && arrive > o) routes[routeKey2(ev)] = Math.round((arrive - o) / 1e3);
+          if (arrive && arrive > o) rec[cl.join("+")] = Math.round((arrive - o) / 1e3);
           return o;
         }
-        const j = routes[routeKey2(ev)];
+        let j = rec[cl.join("+")];
+        if (!j && cl.every((c) => rec[c] > 0)) j = Math.max(...cl.map((c) => rec[c]));
         return arrive && j ? arrive - j * 1e3 : null;
       };
       ctx.bus.on("ikariam:troops.seen", (e) => guard("troops", () => {

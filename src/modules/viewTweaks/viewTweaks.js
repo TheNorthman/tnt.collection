@@ -332,12 +332,17 @@ export const viewTweaksModule = {
         // after it); its journey time is then learned per route and kind (storage.troopRoutes). A movement TNT did not see leave gets its start from the learned time of
         // the same route (arrival - journey, an estimate: ship speed differs per type). The game's list has no start field (raw entries recorded 2026-12-26).
         const routeKey = (ev) => `${ev.from?.id}>${ev.to?.id}|${ev.type}`;
+        // journey time depends on the slowest unit: learned per route AND per unit/ship class set; a mix with no exact record uses the slowest of its known single classes
+        const classesOf = (ev) => [...new Set([...(ev.units || []), ...(ev.ships || [])].map(x => x.css).filter(Boolean))].sort();
         const startOf = (ev, prev, now) => {
             if (prev?.startAt) return prev.startAt;
             const arrive = Number.isFinite(ev.inSec) ? now + ev.inSec * 1000 : null, routes = (tnt.data.storage.troopRoutes ||= {});
+            const cl = classesOf(ev), rk = routeKey(ev), rec = (routes[rk] && typeof routes[rk] === 'object') ? routes[rk] : (routes[rk] = {});
             const o = Number(tnt.ikariam?.lastOrderAt) || 0;
-            if (!prev && o && now - o < 20000) { if (arrive && arrive > o) routes[routeKey(ev)] = Math.round((arrive - o) / 1000); return o; }
-            const j = routes[routeKey(ev)];
+            if (!cl.length) return null;
+            if (!prev && o && now - o < 20000) { if (arrive && arrive > o) rec[cl.join('+')] = Math.round((arrive - o) / 1000); return o; }
+            let j = rec[cl.join('+')];
+            if (!j && cl.every(c => rec[c] > 0)) j = Math.max(...cl.map(c => rec[c]));
             return arrive && j ? arrive - j * 1000 : null;
         };
         ctx.bus.on('ikariam:troops.seen', (e) => guard('troops', () => {

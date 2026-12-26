@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Troop bars respect the slowest unit (3.5.0-dev.96)
+- Learned journey times are kept per route and per set of unit or ship types. A mixed fleet with no exact record uses the slowest of its known single types.
+
 ### Troop movement bars for older movements (3.5.0-dev.95)
 - The General's list has no start time or progress (raw entries recorded: only the arrival time). TNT now learns the journey time of a route (from, to, soldiers or ships) from each movement it sees leave, and uses it to draw the bar for other movements on the same route (start = arrival minus journey time). It is an estimate: ship speed differs per type.
 
