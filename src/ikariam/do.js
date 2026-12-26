@@ -406,7 +406,13 @@ async function deployTroops({ srcId, dstId, kind = 'army', units, dryRun = true 
         info = parseDeployView(rtext, kind);
         if (!info || !info.islandId) await new Promise(r => setTimeout(r, 700));
     }
-    if (!info || !info.islandId) { tnt.debug?.report?.('troops: deployment view not readable', { srcId: s, dstId: d, head: String(rtext).slice(0, 600) }); issue('failed', { command: 'troops.deploy', srcId: s, dstId: d, reason: 'deployment view not readable' }); return { ok: false, text: 'deployment view not readable' }; }
+    if (!info || !info.islandId) {
+        // no form: the game usually answers with a message instead (for example when no units are at home in that town, so the table is out of date)
+        const fb = /"provideFeedback",\s*\[\s*\{[^}]*?"text"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(String(rtext)), why = fb ? fb[1].replace(/\\u([0-9a-f]{4})/gi, (m, h) => String.fromCharCode(parseInt(h, 16))).slice(0, 160) : null;
+        tnt.debug?.report?.('troops: deployment view not readable', { srcId: s, dstId: d, feedback: why, views: [...String(rtext).matchAll(/\["(changeView|changeHTML)",\s*\["([A-Za-z]+)"/g)].map(m => m[2]), tail: String(rtext).slice(-500), head: String(rtext).slice(0, 300) });
+        issue('failed', { command: 'troops.deploy', srcId: s, dstId: d, reason: 'deployment view not readable' });
+        return { ok: false, text: why ? `the game says: ${why}` : 'deployment view not readable (no form in the reply; maybe no units at home there, open its Troops in town to refresh the table)' };
+    }
     if (!Object.keys(info.units).length) tnt.debug?.report?.('troops: deployment form without sliders', { kind, srcId: s, dstId: d, sample: (String(rtext).match(/cargo_[a-z]+_?\d*[\s\S]{0,300}/) || [String(rtext).slice(0, 1500)])[0].slice(0, 1500) });   // markup of the fleet form not recorded
     const { units: send, total } = clampUnits(units, info);
     if (total <= 0) return { ok: false, text: 'nothing to send (no units at home or not allowed)', info };

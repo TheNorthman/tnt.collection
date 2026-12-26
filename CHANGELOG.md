@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Deployment refused: say why (3.5.0-dev.105)
+- Ronny's dev.104 report: a second send from Svendborg said only "deployment view not readable". Svendborg had no units left (its table cell was still the old 90, the stored counts are only corrected when "Troops in town" is opened). The message now shows the game's own text when the reply has one, and the dev report entry lists the views, the tail of the reply and that text. Cause not proven (reply head had no form).
+
 ### Troop count doubled and loading deployments booked at once (3.5.0-dev.104)
 - Ronny (s62, 2026-12-26): the Army table said 180 Gyrocopters in Svendborg but only 90 existed (the send was capped at 90 by the game's form), and the sent 90 were added to Kværndrup immediately while the Trade Fleet said 11m22s to go.
 - Double count: a finished batch was booked twice, once by the Barracks queue (dev.86) and once by the Mayor's Town News (dev.61). Both now write `city.productionAt` (army / fleet) and the second source skips what the first has booked, in either order.
