@@ -37,3 +37,16 @@ export function resolveSpyTarget(m, { cities = [], island = null, records = [] }
     }
     return out;
 }
+
+// How we occupy a town, from our won battles there (the game's Military window has separate "Occupied Cities" (land) and "Occupied Ports" (sea)
+// tables, markup not recorded). Both header lists say "occupiedCities", so only the battles tell. A won land battle with loot is a pillage,
+// which does not occupy. Assumed rule. battles: [{ kind: 'land'|'sea', won: bool, loot: number }] -> ['land'?, 'sea'?]
+export function occupationKinds(battles) {
+    const k = new Set();
+    for (const b of battles || []) {
+        if (!b || !b.won) continue;
+        if (b.kind === 'sea') k.add('sea');
+        else if (b.kind === 'land' && !(b.loot > 0)) k.add('land');
+    }
+    return ['land', 'sea'].filter(x => k.has(x));
+}

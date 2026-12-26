@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Spies abroad: occupied from land or sea (3.5.0-dev.118)
+- Ronny asked whether he occupies each town from land or sea. The header town list says `occupiedCities` for both, so TNT reads it from his won battles at the town: a won sea battle = port (sea), a won land battle without loot = town (land), a land battle with loot is a pillage and does not count. Shown as "occupied by you (land)", "(sea)" or "(land + sea)". Derived, not read from the game's Occupied Cities / Occupied Ports tables (markup not recorded).
+
 ### Fix: broken pictures on town names (3.5.0-dev.117)
 - Ronny: the new pictures in the Military window were broken. The picture address was built from the good's number (1-4) instead of its name (wine, marble, crystal, sulfur). Fixed.
 

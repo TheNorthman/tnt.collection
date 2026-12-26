@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveSpyTarget } from '../../src/shared/spyTarget.js';
+import { resolveSpyTarget, occupationKinds } from '../../src/shared/spyTarget.js';
 import { mergeSpies } from '../../src/ikariam/spyView.js';
 
 const me = { name: 'TheNorthman', ownerId: 201, self: true, allyTag: 'Amb', towns: {} };
@@ -25,4 +25,10 @@ test('mission window keeps what the Hideout told about the town', () => {
     const st = { homes: { 1: { missions: [{ targetId: 5, town: 'T', x: 3, y: 4, owner: 'O', ownerId: 8, ally: 'A', count: 1 }] } } };
     mergeSpies(st, { kind: 'mission', targetId: 5, town: 'T', homes: [{ cityId: 1, name: 'H', count: 2 }] }, 10);
     assert.deepEqual([st.homes[1].missions[0].owner, st.homes[1].missions[0].x, st.homes[1].missions[0].count], ['O', 3, 2]);
+});
+test('occupation kind from won battles: pillage does not count', () => {
+    assert.deepEqual(occupationKinds([{ kind: 'land', won: true, loot: 0 }]), ['land']);
+    assert.deepEqual(occupationKinds([{ kind: 'land', won: true, loot: 144458 }, { kind: 'sea', won: true, loot: 0 }]), ['sea']);
+    assert.deepEqual(occupationKinds([{ kind: 'sea', won: true }, { kind: 'land', won: true }, { kind: 'sea', won: false }]), ['land', 'sea']);
+    assert.deepEqual(occupationKinds([{ kind: 'sea', won: false }]), []);
 });

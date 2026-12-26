@@ -4,7 +4,7 @@ import { bar, segBar, zoneBar } from '../../shared/tipFormat.js';
 import { donorRating, islandSummary, mineRating, ratingLabel, nextState } from '../../shared/intel.js';
 import { growthMultiUrl, citiesMultiUrl, parseGrowthMulti, parseCitiesMulti, MULTI_MAX, lookupHost, parseSiteLists, DEFAULT_LISTS, LISTS_URL, infoUrl, donateUrl, worldUrl, parseWorld, parseInfo, parseGrowth, trend } from '../../shared/ikaMap.js';
 import { mergeList, mergeReport, mergeDetail, cleanup as cleanBattles, outcomeOf, opponent, lootTotal, lootSplit, sorted as sortedBattles, withPlayer, tally, prune as pruneBattles } from '../../shared/battles.js';
-import { resolveSpyTarget } from '../../shared/spyTarget.js';
+import { resolveSpyTarget, occupationKinds } from '../../shared/spyTarget.js';
 import { removeSaved, formatMessages } from '../../shared/savedMessages.js';
 import { icon } from '../../shared/icons.js';
 import { gridHtml, unpackGrid } from '../../shared/battleGrid.js';
@@ -1120,11 +1120,13 @@ const dashSpies = () => {
         const r = resolveSpyTarget({ targetId: t.id, town: t.town, x: t.x, y: t.y, owner: t.owner, ally: t.ally }, { cities: cityList, island: isl, records: Object.values(db()) });
         // still no owner (the island with the town was never opened): the opponent in the battles at that town
         if (!r.owner && r.occupied) { const b = sortedBattles(bstore()).find(x => x.town === (r.town || t.town) && opponent(x, ownTownNames())); const nm = b && opponent(b, ownTownNames()); const rec = nm && find(nm); if (nm) { r.owner = nm; r.ownerId = rec ? rec.ownerId : null; r.ally = rec && rec.allyTag || r.ally; } }
+        if (r.occupied) { const own = ownTownNames(); r.how = occupationKinds(sortedBattles(bstore()).filter(b => b.town === (r.town || t.town)).map(b => ({ kind: b.kind || b.listType, won: outcomeOf(b, own) === 'won', loot: lootTotal(b) }))); }
+        t.how = r.how || [];
         Object.assign(t, { town: r.town || t.town, x: r.x, y: r.y, owner: r.owner, ally: r.ally, ownerId: r.ownerId, mine: r.mine, occupied: r.occupied });
     });
-    spyResolved = Object.values(targets).map(t => `${t.id} ${t.town} owner="${t.owner || ''}" xy=${t.x}:${t.y}${t.occupied ? ' occupied' : ''}`);
+    spyResolved = Object.values(targets).map(t => `${t.id} ${t.town} owner="${t.owner || ''}" xy=${t.x}:${t.y}${t.occupied ? ' occupied ' + (t.how || []).join('+') : ''}`);
     const list = Object.values(targets).sort((a, b) => b.total - a.total || String(a.town).localeCompare(String(b.town)));
-    const rows = list.map(t => `<tr><td>${t.x != null ? luxOfCoords(t.x, t.y) : ''}<b>${esc(t.town)}</b>${t.x != null ? ` <span style="color:${COLOR.dim}">[${t.x}:${t.y}]</span>` : ''}${t.occupied ? ` <span style="color:#b52a2a" title="A town you occupy; it still belongs to its owner">occupied by you</span>` : ''}</td><td>${t.owner ? (find(t.owner) ? `<a class="tntPtGo" data-go-player="${esc(rk(find(t.owner)))}">${esc(t.owner)}</a>` : esc(t.owner)) : '<span style="color:' + COLOR.dim + '">?</span>'}${t.ally ? ` <span style="color:${COLOR.dim}">[${esc(t.ally)}]</span>` : ''}</td><td class="r"><b>${fmt(t.total)}</b></td><td>${t.from.sort((a, b) => b.n - a.n).map(f => `${luxOfCity(f.id)}${esc(f.name)} <b>${f.n}</b>`).join('<br>')}</td><td style="color:${COLOR.dim};white-space:normal">${esc(t.status || '')}</td><td style="color:${COLOR.dim}">${ago(t.at)} ago</td></tr>`).join('');
+    const rows = list.map(t => `<tr><td>${t.x != null ? luxOfCoords(t.x, t.y) : ''}<b>${esc(t.town)}</b>${t.x != null ? ` <span style="color:${COLOR.dim}">[${t.x}:${t.y}]</span>` : ''}${t.occupied ? ` <span style="color:#b52a2a" title="A town you occupy; it still belongs to its owner. Land or sea is read from your won battles there (a pillage does not occupy); the game's Military window has the exact tables.">occupied by you${t.how && t.how.length ? ` (${t.how.join(' + ')})` : ''}</span>` : ''}</td><td>${t.owner ? (find(t.owner) ? `<a class="tntPtGo" data-go-player="${esc(rk(find(t.owner)))}">${esc(t.owner)}</a>` : esc(t.owner)) : '<span style="color:' + COLOR.dim + '">?</span>'}${t.ally ? ` <span style="color:${COLOR.dim}">[${esc(t.ally)}]</span>` : ''}</td><td class="r"><b>${fmt(t.total)}</b></td><td>${t.from.sort((a, b) => b.n - a.n).map(f => `${luxOfCity(f.id)}${esc(f.name)} <b>${f.n}</b>`).join('<br>')}</td><td style="color:${COLOR.dim};white-space:normal">${esc(t.status || '')}</td><td style="color:${COLOR.dim}">${ago(t.at)} ago</td></tr>`).join('');
     const body = list.length
         ? `<table class="tntFlex"><tr><th>Town</th><th>Owner</th><th class="r">Spies</th><th>Sent from</th><th>Status</th><th>Seen</th></tr>${rows}</table>`
         : `<div style="color:${COLOR.dim}">None of your spies are in a foreign town (as last seen).</div>`;
