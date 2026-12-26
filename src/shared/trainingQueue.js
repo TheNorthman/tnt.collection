@@ -2,6 +2,7 @@
 // <div id="unitConstructionList"> one <div class="unitConstructionBlock"> per batch: "(1) Under construction" with class "running", <div id="unitBuildCountDown">29m 46s</div>
 // (time left), or "(2) In Queue - <span id="counterNNN">1h 3m</span>:" (assumed: time until this batch is done, counted from now); units as
 // <div class="army_wrapper" title="Swordsman"><div class="army army_small normal s302"></div><div class="unitcounttextlabel">45</div></div> (ships: status assumed the same, markup not recorded).
+import { applyTransfer } from './troopLedger.js';
 const unitsOf = (s) => {
     const units = {};
     for (const m of String(s).matchAll(/class="[^"]*\bs(\d{3})\b[^"]*"[^>]*>\s*<\/div>\s*<div class="unitcounttextlabel">\s*([\d,.]+)\s*</g)) units['s' + m[1]] = (units['s' + m[1]] || 0) + Number(m[2].replace(/[,.]/g, ''));
@@ -46,4 +47,26 @@ export function pendingUnits(batches, now) {
         if (next === null || b.endAt < next) next = b.endAt;
     }
     return { units, next, byCode };
+}
+
+// Finished batches join the stored army / fleet of their town once (the garrison is only re-read when the player opens a town view):
+// a batch counts when it ended after the town's last military read (city.militaryAt) and after the last batch booked here (rec.settledAt).
+// Returns true when a count changed (tables must be redrawn, storage saved).
+export function settleTraining(storage, now = Date.now()) {
+    let changed = false;
+    for (const [id, byKind] of Object.entries(storage.training || {})) {
+        const city = (storage.city || {})[id];
+        if (!city) continue;
+        for (const kind of ['army', 'fleet']) {
+            const rec = byKind?.[kind];
+            if (!rec || !Array.isArray(rec.batches) || !city[kind] || typeof city[kind] !== 'object') continue;
+            const from = Math.max(city.militaryAt || 0, rec.settledAt || 0);
+            const done = rec.batches.filter(b => b.endAt <= now && b.endAt > from);
+            if (!done.length) continue;
+            for (const b of done) applyTransfer(city, { army: kind === 'army' ? b.units : {}, fleet: kind === 'fleet' ? b.units : {} }, +1);
+            rec.settledAt = Math.max(...done.map(b => b.endAt));
+            changed = true;
+        }
+    }
+    return changed;
 }

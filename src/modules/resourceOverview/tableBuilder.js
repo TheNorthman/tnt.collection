@@ -14,7 +14,7 @@ const capitalMark = (city) => (city && city.isCapital ? '<img class="tnt_capital
 import { applyGroupOrder, moveGroup, sortColumnsByGroup } from './groupOrder.js';
 import { orderTableColumns, moveColumn } from './columnOrder.js';
 import { applyConfigMode, HIDE_OPTION } from './configMode.js';
-import { pendingUnits } from '../../shared/trainingQueue.js';
+import { pendingUnits, settleTraining } from '../../shared/trainingQueue.js';
 import { moodFace, empireMood } from '../../shared/mood.js';
 import { bind as bindTroopSend, paint as paintTroopSend } from './troopSend.js';
 
@@ -688,6 +688,7 @@ tnt.tableBuilder = {
 
     // Fill the Army and Navy panels next to the resources and buildings tables (an empty string when switched off).
     fillMilitaryTables() {
+        try { if (settleTraining(tnt.data.storage)) tnt.core.storage.save(); } catch (e) { /* storage not ready */ }   // finished training batches join the counts
         $('#tnt_info_army_content').html(this.buildTable('army'));
         $('#tnt_info_navy_content').html(this.buildTable('navy'));
         paintTroopSend();

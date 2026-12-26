@@ -18,3 +18,12 @@ test('progress of the running batch gives its start', () => {
     assert.equal(b[0].endAt, 1600000);
     assert.equal(b[0].startAt, 400000);   // half done after 10 min: the whole batch takes 20 min
 });
+
+import { settleTraining } from '../../src/shared/trainingQueue.js';
+test('finished batches join the army once', () => {
+    const st = { city: { 1: { army: { s302: 10 }, militaryUnits: 10, militaryAt: 500 } }, training: { 1: { army: { batches: [{ units: { s302: 45 }, endAt: 1000 }, { units: { s311: 5 }, endAt: 5000 }] } } } };
+    assert.equal(settleTraining(st, 2000), true);
+    assert.equal(st.city[1].army.s302, 55); assert.equal(st.city[1].militaryUnits, 55);
+    assert.equal(settleTraining(st, 2000), false);
+    assert.equal(settleTraining(st, 6000), true); assert.equal(st.city[1].army.s311, 5);
+});

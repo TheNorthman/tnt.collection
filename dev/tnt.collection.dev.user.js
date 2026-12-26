@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.85
+// @version      3.5.0-dev.86
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5267,6 +5267,24 @@
     }
     return { units, next, byCode };
   }
+  function settleTraining(storage, now = Date.now()) {
+    let changed = false;
+    for (const [id, byKind] of Object.entries(storage.training || {})) {
+      const city = (storage.city || {})[id];
+      if (!city) continue;
+      for (const kind of ["army", "fleet"]) {
+        const rec = byKind?.[kind];
+        if (!rec || !Array.isArray(rec.batches) || !city[kind] || typeof city[kind] !== "object") continue;
+        const from = Math.max(city.militaryAt || 0, rec.settledAt || 0);
+        const done = rec.batches.filter((b) => b.endAt <= now && b.endAt > from);
+        if (!done.length) continue;
+        for (const b of done) applyTransfer(city, { army: kind === "army" ? b.units : {}, fleet: kind === "fleet" ? b.units : {} }, 1);
+        rec.settledAt = Math.max(...done.map((b) => b.endAt));
+        changed = true;
+      }
+    }
+    return changed;
+  }
 
   // src/shared/townNews.js
   var num10 = (s) => parseInt(String(s).replace(/[^\d]/g, ""), 10) || 0;
@@ -5601,10 +5619,11 @@
         if (!id) return;
         const el = document.getElementById("unitConstructionList"), now = Date.now(), kind = view === "barracks" ? "army" : "fleet";
         const batches = withTimes(parseTrainingQueue(el ? el.outerHTML : ""), now);
+        settleTraining(tnt.data.storage, now);
         const rec = (_b = (_a = tnt.data.storage).training || (_a.training = {}))[id] || (_b[id] = {});
         const sig = (l) => JSON.stringify((l || []).map((b) => [b.units, Math.round(b.endAt / 2e4), !!b.startAt]));
         if (sig(rec[kind]?.batches) === sig(batches)) return;
-        rec[kind] = { seenAt: now, batches };
+        rec[kind] = { seenAt: now, batches, ...rec[kind]?.settledAt ? { settledAt: rec[kind].settledAt } : {} };
         tnt.core.storage.save();
         try {
           tnt.dataCollector.show();
@@ -11949,6 +11968,10 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     },
     // Fill the Army and Navy panels next to the resources and buildings tables (an empty string when switched off).
     fillMilitaryTables() {
+      try {
+        if (settleTraining(tnt.data.storage)) tnt.core.storage.save();
+      } catch (e) {
+      }
       $("#tnt_info_army_content").html(this.buildTable("army"));
       $("#tnt_info_navy_content").html(this.buildTable("navy"));
       paint();

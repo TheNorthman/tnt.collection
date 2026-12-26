@@ -13,7 +13,7 @@ import { parseBuildingText, parseOffers } from '../../shared/buildingFacts.js';
 import { toMovements, incomingTo, learnRoutes, MOVEMENTS_VERSION } from '../../shared/incoming.js';
 import { parseResearchFlags } from '../../shared/unitAvailability.js';
 import { settleArrivals, bookDepartures, bookNews, transferOf } from '../../shared/troopLedger.js';
-import { parseTrainingQueue, withTimes } from '../../shared/trainingQueue.js';
+import { parseTrainingQueue, withTimes, settleTraining } from '../../shared/trainingQueue.js';
 import { parseUnitProduction, parseBonusNews, serverOffsetMs } from '../../shared/townNews.js';
 import { tnt } from '../../core/tnt.js';
 import { watchDonations } from './donationBars.js';
@@ -192,10 +192,11 @@ export function applyViewTweaks(view) {
             if (!id) return;
             const el = document.getElementById('unitConstructionList'), now = Date.now(), kind = view === 'barracks' ? 'army' : 'fleet';
             const batches = withTimes(parseTrainingQueue(el ? el.outerHTML : ''), now);
+            settleTraining(tnt.data.storage, now);   // batches that finished meanwhile are counted before the queue is replaced
             const rec = ((tnt.data.storage.training ||= {})[id] ||= {});
             const sig = (l) => JSON.stringify((l || []).map(b => [b.units, Math.round(b.endAt / 20000), !!b.startAt]));   // same queue = same units, end within 20 s, both with or without a start (dev.81 data has none)
             if (sig(rec[kind]?.batches) === sig(batches)) return;
-            rec[kind] = { seenAt: now, batches };
+            rec[kind] = { seenAt: now, batches, ...(rec[kind]?.settledAt ? { settledAt: rec[kind].settledAt } : {}) };
             tnt.core.storage.save();
             try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ }
             tnt.debug?.report?.('training: queue read', { at: new Date().toTimeString().slice(0, 8), view, city: id, batches });

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Finished training joins the table (3.5.0-dev.86)
+- When a batch in training is done, its units are added to the town's army or fleet count (once), instead of just disappearing from the "+N". A real read of the town (Town Hall, Troops in town) replaces the count as before.
+
 ### Training: +N floats left and has a total (3.5.0-dev.85)
 - The green "+N" of units in training now sits at the left of the cell, and the Total row shows the sum of units in training per unit type.
 
