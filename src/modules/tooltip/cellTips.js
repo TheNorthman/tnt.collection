@@ -178,12 +178,28 @@ function incomingBlock(cityId, key = null, force = false, troopsOnly = false) {
     // half way through loading starts the bar from there), the journey time from the route (storage.fleetRoutes, learned once).
     const loadSeen = (tnt.data.storage.fleetLoad ||= {});
     const eta = (f, t) => {
-        if (f.troops) {   // troops and war ships: the departure is known only for movements sent while TNT was watching (startAt), then the same race track
-            const text = bold(`~${formatDuration((f.arriveAt - t) / 1000)}`, TIP_COLORS.blue);
-            if (!(f.startAt && f.arriveAt > f.startAt)) return text;
-            const p = Math.max(0, Math.min(1, (t - f.startAt) / (f.arriveAt - f.startAt))) * 100;
-            const mk = `<span style="position:absolute;left:${p}%;top:0;bottom:0;width:2px;margin-left:${p >= 100 ? -2 : p <= 0 ? 0 : -1}px;background:#000;"></span>`;
-            return `<span title="journey ${formatDuration((f.arriveAt - f.startAt) / 1000)}, ${Math.round(p)}% done" style="position:relative;display:block;margin-left:14px;min-width:${TRACK_W}px;text-align:right;"><span style="position:absolute;left:0;width:${p}%;top:1px;bottom:1px;background:#7cc47c;"></span><span style="position:absolute;left:${p}%;right:0;top:1px;bottom:1px;background:#e8e2cc;"></span>${mk}<span style="position:relative;padding-right:3px;">${text}</span></span>`;
+        if (f.troops) {   // troops and war ships: the departure is known only for movements TNT saw leave (startAt) or whose route and units were timed before
+            const box = (inner, text, title) => `<span title="${title}" style="position:relative;display:block;margin-left:14px;min-width:${TRACK_W}px;text-align:right;">${inner}<span style="position:relative;padding-right:3px;">${text}</span></span>`;
+            const seg = (c, l, w, extra = '') => (w > 0 ? `<span style="position:absolute;left:${l}%;width:${w}%;top:1px;bottom:1px;background:${c};${extra}"></span>` : '');
+            const mark = (p) => `<span style="position:absolute;left:${p}%;top:0;bottom:0;width:2px;margin-left:${p >= 100 ? -2 : p <= 0 ? 0 : -1}px;background:#000;"></span>`;
+            const left = formatDuration(Math.max(0, f.arriveAt - t) / 1000);
+            if (f.loading) {   // still loading: eventTime is the end of loading, so the time is "after loading" until the journey time of this route is known (red = loading, green = journey)
+                const loadEnd = f.loadEndsAt || f.arriveAt, journey = Math.max(0, f.arriveAt - loadEnd), from = Math.min(f.firstSeen || t, t), total = Math.max(1, loadEnd - from + journey);
+                const text = bold(journey > 0 ? `~${left}` : `after loading ~${formatDuration(Math.max(0, loadEnd - t) / 1000)}`, TIP_COLORS.blue);
+                const redW = (loadEnd - from) / total * 100, p = Math.max(0, Math.min(100, (t - from) / total * 100));
+                return box(seg('#ea6b62', 0, redW) + seg('#7cc47c', redW, 100 - redW, journey > 0 ? '' : 'opacity:.25;') + mark(p), text, `loading until ${new Date(loadEnd).toTimeString().slice(0, 5)}${journey > 0 ? `, then ${formatDuration(journey / 1000)} at sea` : ', journey time of this route not learned yet'}`);
+            }
+            const text = bold(`~${left}`, TIP_COLORS.blue);
+            if (f.startAt && f.arriveAt > f.startAt) {
+                const p = Math.max(0, Math.min(1, (t - f.startAt) / (f.arriveAt - f.startAt))) * 100;
+                return box(seg('#7cc47c', 0, p) + seg('#e8e2cc', p, 100 - p) + mark(p), text, `journey ${formatDuration((f.arriveAt - f.startAt) / 1000)}, ${Math.round(p)}% done`);
+            }
+            // departure not seen and this route / unit set never timed: the bar counts from the first sight (striped = estimate, the real departure was earlier)
+            if (f.firstSeen && f.arriveAt > f.firstSeen) {
+                const p = Math.max(0, Math.min(1, (t - f.firstSeen) / (f.arriveAt - f.firstSeen))) * 100;
+                return box(seg('repeating-linear-gradient(135deg,#9fd49f 0 4px,#c9e6c9 4px 8px)', 0, p) + seg('#e8e2cc', p, 100 - p) + mark(p), text, `departure not seen: the bar counts from the first sight (${formatDuration((t - f.firstSeen) / 1000)} ago), the real trip is longer`);
+            }
+            return text;
         }
         const jr = routes && routes[routeKey(f)];
         // the time is always the whole way to arrival (loading + journey); only when the journey time of the route is not known yet it is "after loading"
