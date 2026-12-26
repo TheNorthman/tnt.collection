@@ -304,7 +304,7 @@ async function refreshTroops() {
     return true;
 }
 const refreshTroopsQ = serial(refreshTroops);
-function afterOrder() { [800, 5000].forEach(t => setTimeout(() => { Promise.resolve(refreshTroopsQ()).catch(() => {}); }, t)); return true; }
+function afterOrder() { try { tnt.ikariam.lastOrderAt = Date.now(); } catch (e) { /* only a hint: the departure time of the new movement */ } [800, 5000].forEach(t => setTimeout(() => { Promise.resolve(refreshTroopsQ()).catch(() => {}); }, t)); return true; }
 const refreshFleetQ = serial(refreshFleet);
 const fetchBattleQ = serial(fetchBattle);
 // Register a transport right after it was sent (ours or the game's own dialog): read the Trade Fleet again at once, so the incoming

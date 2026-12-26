@@ -589,7 +589,7 @@ tnt.tableBuilder = {
             const part = (f) => (kind === 'army' ? (f.soldiers ?? f.units?.count ?? 0) : (f.warShips ?? 0));
             const used = rows.filter(f => part(f) > 0).sort((a, b) => a.arriveAt - b.arriveAt);
             const n = used.reduce((a, f) => a + part(f), 0);
-            out[id] = { n, eta: used.length ? (used[0].arriveAt - now) / 1000 : null };
+            out[id] = { n, eta: used.length ? (used[0].arriveAt - now) / 1000 : null, prog: used.length && used[0].startAt && used[0].arriveAt > used[0].startAt ? Math.max(0, Math.min(1, (now - used[0].startAt) / (used[0].arriveAt - used[0].startAt))) : null };
             if (n > 0) any = true;
         });
         return { per: out, any };
@@ -667,7 +667,7 @@ tnt.tableBuilder = {
                 const m = enRoute.per[cityId] || { n: 0, eta: null };
                 const etaHtml = m.eta !== null ? `<span title="next arrival" style="float:left;font-size:10px;font-weight:bold;margin-top:2px;">${formatDuration(m.eta)}</span>` : '';
                 html += m.n > 0
-                    ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="troopMoves${kind === 'army' ? 'Army' : 'Fleet'}" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;font-weight:bold;color:#000;">${etaHtml}${m.n.toLocaleString()}</td>`
+                    ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="troopMoves${kind === 'army' ? 'Army' : 'Fleet'}" data-city-id="${cityId}" style="position:relative;padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;font-weight:bold;color:#000;">${m.prog === null || m.prog === undefined ? '' : `<span style="position:absolute;left:0;right:0;bottom:0;height:4px;pointer-events:none;"><span style="position:absolute;left:0;width:${(m.prog * 100).toFixed(1)}%;top:0;bottom:0;background:#7cc47c;"></span><span style="position:absolute;left:${(m.prog * 100).toFixed(1)}%;width:1px;top:0;bottom:0;background:#555;"></span></span>`}${etaHtml}${m.n.toLocaleString()}</td>`
                     : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;"></td>`;
             }
             html += '</tr>';

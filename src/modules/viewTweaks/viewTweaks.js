@@ -328,11 +328,13 @@ export const viewTweaksModule = {
             tnt.debug?.report?.('movements: last fleet.seen', { at: new Date().toTimeString().slice(0, 8), source: e.payload.source, fleets: e.payload.fleets.length, first: e.payload.fleets[0] || null, troopSample: e.payload.fleets.find(f => f.troops) || null });
         }));
         // General's Troop movements: own soldiers and war ships on their way (deployments, defend orders, coming home)
+        // departure of a movement: kept once known; a movement first seen within 20 s of an order TNT or the game's dialog sent left at that order (the list is read 0.8 s after it), else unknown (no progress strip)
+        const startOf = (ev, prev, now) => { if (prev?.startAt) return prev.startAt; if (prev) return null; const o = Number(tnt.ikariam?.lastOrderAt) || 0; return o && now - o < 20000 ? o : null; };
         ctx.bus.on('ikariam:troops.seen', (e) => guard('troops', () => {
             const now = Date.now();
             settleTroops();   // book what arrived before the list is replaced
             const old = new Map((tnt.data.storage.troopMoves?.events || []).map(ev => [ev.id, ev]));
-            tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map(ev => ({ ...ev, arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1000 : null, firstSeen: old.get(ev.id)?.firstSeen || now })) };
+            tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map(ev => ({ ...ev, arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1000 : null, firstSeen: old.get(ev.id)?.firstSeen || now, ...(startOf(ev, old.get(ev.id), now) ? { startAt: startOf(ev, old.get(ev.id), now) } : {}) })) };
             tnt.core.storage.save();
             const st = tnt.data.storage, ledger = (st.troopLedger ||= { done: {}, entries: [] });
             if (bookDepartures(st.troopMoves.events, ledger, st.city || {}, now)) { tnt.core.storage.save(); try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ } tnt.debug?.report?.('troops: departures booked', { at: new Date().toTimeString().slice(0, 8), entries: ledger.entries.slice(-6) }); }

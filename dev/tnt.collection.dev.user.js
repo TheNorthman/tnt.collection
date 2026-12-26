@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.89
+// @version      3.5.0-dev.90
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3005,7 +3005,7 @@
   }
   function troopsTo(store2, cityId, now = Date.now()) {
     if (!store2 || !Array.isArray(store2.events)) return [];
-    return store2.events.filter((e) => e.own && !e.hostile && Number(e.to?.id) === Number(cityId) && Number.isFinite(e.arriveAt) && e.arriveAt > now && (e.soldiers > 0 || e.warShips > 0)).map((e) => ({ eventId: e.id, troops: true, returning: e.returning, arriveAt: e.arriveAt, soldiers: e.soldiers, warShips: e.warShips, units: { count: e.soldiers + e.warShips }, unitList: e.units.concat(e.ships.filter((x) => !TRANSPORT_SHIPS.test(x.css))), to: e.to, other: e.from, mission: e.mission, fromMoves: true })).sort((a, b) => a.arriveAt - b.arriveAt);
+    return store2.events.filter((e) => e.own && !e.hostile && Number(e.to?.id) === Number(cityId) && Number.isFinite(e.arriveAt) && e.arriveAt > now && (e.soldiers > 0 || e.warShips > 0)).map((e) => ({ eventId: e.id, troops: true, returning: e.returning, arriveAt: e.arriveAt, startAt: e.startAt || null, soldiers: e.soldiers, warShips: e.warShips, units: { count: e.soldiers + e.warShips }, unitList: e.units.concat(e.ships.filter((x) => !TRANSPORT_SHIPS.test(x.css))), to: e.to, other: e.from, mission: e.mission, fromMoves: true })).sort((a, b) => a.arriveAt - b.arriveAt);
   }
   function unitCodeOf(css2) {
     const c = String(css2 || "").toLowerCase();
@@ -4368,6 +4368,10 @@
   }
   var refreshTroopsQ = serial(refreshTroops);
   function afterOrder() {
+    try {
+      tnt.ikariam.lastOrderAt = Date.now();
+    } catch (e) {
+    }
     [800, 5e3].forEach((t) => setTimeout(() => {
       Promise.resolve(refreshTroopsQ()).catch(() => {
       });
@@ -5783,11 +5787,17 @@
         }
         tnt.debug?.report?.("movements: last fleet.seen", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), source: e.payload.source, fleets: e.payload.fleets.length, first: e.payload.fleets[0] || null, troopSample: e.payload.fleets.find((f) => f.troops) || null });
       }));
+      const startOf = (ev, prev, now) => {
+        if (prev?.startAt) return prev.startAt;
+        if (prev) return null;
+        const o = Number(tnt.ikariam?.lastOrderAt) || 0;
+        return o && now - o < 2e4 ? o : null;
+      };
       ctx.bus.on("ikariam:troops.seen", (e) => guard("troops", () => {
         const now = Date.now();
         settleTroops();
         const old = new Map((tnt.data.storage.troopMoves?.events || []).map((ev) => [ev.id, ev]));
-        tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map((ev) => ({ ...ev, arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1e3 : null, firstSeen: old.get(ev.id)?.firstSeen || now })) };
+        tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map((ev) => ({ ...ev, arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1e3 : null, firstSeen: old.get(ev.id)?.firstSeen || now, ...startOf(ev, old.get(ev.id), now) ? { startAt: startOf(ev, old.get(ev.id), now) } : {} })) };
         tnt.core.storage.save();
         const st = tnt.data.storage, ledger2 = st.troopLedger || (st.troopLedger = { done: {}, entries: [] });
         if (bookDepartures(st.troopMoves.events, ledger2, st.city || {}, now)) {
@@ -11881,7 +11891,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const part = (f) => kind === "army" ? f.soldiers ?? f.units?.count ?? 0 : f.warShips ?? 0;
         const used = rows2.filter((f) => part(f) > 0).sort((a, b) => a.arriveAt - b.arriveAt);
         const n2 = used.reduce((a, f) => a + part(f), 0);
-        out[id] = { n: n2, eta: used.length ? (used[0].arriveAt - now) / 1e3 : null };
+        out[id] = { n: n2, eta: used.length ? (used[0].arriveAt - now) / 1e3 : null, prog: used.length && used[0].startAt && used[0].arriveAt > used[0].startAt ? Math.max(0, Math.min(1, (now - used[0].startAt) / (used[0].arriveAt - used[0].startAt))) : null };
         if (n2 > 0) any = true;
       });
       return { per: out, any };
@@ -11952,7 +11962,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         if (showMove) {
           const m = enRoute.per[cityId] || { n: 0, eta: null };
           const etaHtml = m.eta !== null ? `<span title="next arrival" style="float:left;font-size:10px;font-weight:bold;margin-top:2px;">${formatDuration(m.eta)}</span>` : "";
-          html += m.n > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="troopMoves${kind === "army" ? "Army" : "Fleet"}" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;font-weight:bold;color:#000;">${etaHtml}${m.n.toLocaleString()}</td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;"></td>`;
+          html += m.n > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="troopMoves${kind === "army" ? "Army" : "Fleet"}" data-city-id="${cityId}" style="position:relative;padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;font-weight:bold;color:#000;">${m.prog === null || m.prog === void 0 ? "" : `<span style="position:absolute;left:0;right:0;bottom:0;height:4px;pointer-events:none;"><span style="position:absolute;left:0;width:${(m.prog * 100).toFixed(1)}%;top:0;bottom:0;background:#7cc47c;"></span><span style="position:absolute;left:${(m.prog * 100).toFixed(1)}%;width:1px;top:0;bottom:0;background:#555;"></span></span>`}${etaHtml}${m.n.toLocaleString()}</td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;"></td>`;
         }
         html += "</tr>";
       });

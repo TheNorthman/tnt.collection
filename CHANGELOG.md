@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Progress strip for troop and ship movements (3.5.0-dev.90)
+- The Transport column of the Army and Navy tables gets the same strip as the Resources table (green = done, thin line at the end) for the soonest movement. The departure is known only for movements that TNT or the game's own dialog sent a moment before the General's list was read; older movements have no strip (the game's list gives no start time).
+
 ### Fleet deployment: the form is found (3.5.0-dev.89)
 - Sending war ships from the Navy table failed with "deployment view not readable": the game names that view "deploymentFleet", TNT looked only for "deployment". Both are accepted now. The fleet form's real markup (slider and field names) is still not recorded: if it has no sliders TNT reports it in the dev report ("troops: deployment form without sliders").
 
