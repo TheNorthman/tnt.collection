@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.107
+// @version      3.5.0-dev.108
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2877,8 +2877,9 @@
     if (ev.kind === "mission") {
       for (const hm of ev.homes) {
         const o = homes[_b = hm.cityId] || (homes[_b] = { missions: [] });
+        const prev = (o.missions || []).find((m) => m.targetId === ev.targetId) || {};
         o.missions = (o.missions || []).filter((m) => m.targetId !== ev.targetId);
-        if (hm.count > 0) o.missions.push({ targetId: ev.targetId, town: ev.town, owner: "", count: hm.count, status: "", at: now, fromMission: true });
+        if (hm.count > 0) o.missions.push({ targetId: ev.targetId, town: ev.town || prev.town, x: prev.x ?? null, y: prev.y ?? null, owner: prev.owner || "", ownerId: prev.ownerId ?? null, ally: prev.ally || "", count: hm.count, status: "", at: now, fromMission: true });
         o.missionsAt = now;
       }
       return true;
@@ -3568,7 +3569,7 @@
           },
           list: () => {
             const c = observer4.snapshot().cities;
-            return c ? freeze(c.map((x) => ({ id: x.id, name: x.name, coords: x.coords, tradegood: x.tradegood, own: x.relationship === "ownCity" }))) : null;
+            return c ? freeze(c.map((x) => ({ id: x.id, name: x.name, coords: x.coords, tradegood: x.tradegood, own: x.relationship === "ownCity", relationship: x.relationship }))) : null;
           },
           // Own city ids in the order the game shows them (Options > Town Order). The model is re-sorted by the game
           // itself, while the header data of a reply comes in id order, so the live model is read here.
@@ -5054,12 +5055,12 @@
   };
   function routesWithEstimates(routes, fleets, cities) {
     const known = { ...routes || {} };
-    const xy = (id) => {
+    const xy2 = (id) => {
       const m = /(\d+)\s*:\s*(\d+)/.exec(String(cities?.[id]?.cityIslandCoords || ""));
       return m ? [Number(m[1]), Number(m[2])] : null;
     };
     const dist = (a, b) => {
-      const p = xy(a), q = xy(b);
+      const p = xy2(a), q = xy2(b);
       return p && q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : null;
     };
     const ratios = [], same3 = [];
@@ -6928,6 +6929,64 @@ ${line}
       if (!(b.loot || []).length) continue;
       const side3 = mySide(b, ownTowns), to = side3 === "defender" ? out.lost : out.gained;
       for (const l of b.loot) to[l.res || "?"] = (to[l.res || "?"] || 0) + l.amount;
+    }
+    return out;
+  }
+
+  // src/shared/spyTarget.js
+  var MINE = /* @__PURE__ */ new Set(["ownCity", "occupiedCities"]);
+  var xy = (s) => {
+    const m = /(\d+)\s*:\s*(\d+)/.exec(String(s || ""));
+    return m ? { x: +m[1], y: +m[2] } : null;
+  };
+  function resolveSpyTarget(m, { cities = [], island = null, records = [] } = {}) {
+    const id = Number(m.targetId);
+    const out = { town: m.town || "", x: m.x ?? null, y: m.y ?? null, owner: m.owner || "", ownerId: m.ownerId ?? null, ally: m.ally || "", mine: false, occupied: false, source: m.owner ? "reading" : "" };
+    const self = records.find((r) => r && r.self);
+    const c = (cities || []).find((k) => k && Number(k.id) === id);
+    if (c) {
+      out.town = out.town || c.name || "";
+      const p = xy(c.coords);
+      if (out.x == null && p) {
+        out.x = p.x;
+        out.y = p.y;
+      }
+      if (MINE.has(c.relationship) && self) {
+        out.mine = true;
+        out.occupied = c.relationship === "occupiedCities";
+        if (!out.owner) {
+          out.owner = self.name;
+          out.ownerId = self.ownerId ?? null;
+          out.ally = self.allyTag || out.ally;
+          out.source = "header";
+        }
+      }
+    }
+    const ic2 = island && (island.cities || []).find((k) => k && Number(k.id) === id);
+    if (ic2) {
+      out.town = out.town || ic2.name || "";
+      if (!out.owner && ic2.ownerName) {
+        out.owner = ic2.ownerName;
+        out.ownerId = ic2.ownerId ?? null;
+        out.ally = ic2.ownerAllyTag || out.ally;
+        out.source = "island";
+      }
+    }
+    for (const r of records) {
+      const t = r && r.towns && r.towns[id];
+      if (!t) continue;
+      out.town = out.town || t.name || "";
+      if (out.x == null && t.x != null) {
+        out.x = t.x;
+        out.y = t.y;
+      }
+      if (!out.owner) {
+        out.owner = r.name;
+        out.ownerId = r.ownerId ?? null;
+        out.ally = r.allyTag || out.ally;
+        out.source = "record";
+      }
+      break;
     }
     return out;
   }
@@ -8900,12 +8959,18 @@ ${line}
     const st = sstore(), ids = Object.keys(st.homes || {}).filter((id) => st.homes[id].at || (st.homes[id].missions || []).length);
     if (!ids.length) return foldBox("spies", "Spies", "", `<div style="color:${COLOR.dim}">Open the Hideout of one of your towns (and the spy mission window of a town) once, and TNT keeps where your spies are.</div>`);
     const names2 = {};
-    let ownCount = 0;
+    let ownCount = 0, cityList2 = [];
     try {
-      (tnt.ikariam.get.city.list() || []).forEach((c) => {
+      cityList2 = tnt.ikariam.get.city.list() || [];
+      cityList2.forEach((c) => {
         names2[c.id] = c.name;
         if (c.own) ownCount++;
       });
+    } catch (e) {
+    }
+    let isl = null;
+    try {
+      isl = tnt.ikariam.get.island.current();
     } catch (e) {
     }
     const sum2 = (k) => ids.reduce((a, id) => a + (Number(st.homes[id][k]) || 0), 0);
@@ -8926,8 +8991,12 @@ ${line}
       t.total += m.count || 0;
       t.at = Math.max(t.at, m.at || 0);
     }
+    Object.values(targets).forEach((t) => {
+      const r = resolveSpyTarget({ targetId: t.id, town: t.town, x: t.x, y: t.y, owner: t.owner, ally: t.ally }, { cities: cityList2, island: isl, records: Object.values(db()) });
+      Object.assign(t, { town: r.town || t.town, x: r.x, y: r.y, owner: r.owner, ally: r.ally, ownerId: r.ownerId, mine: r.mine, occupied: r.occupied });
+    });
     const list = Object.values(targets).sort((a, b) => b.total - a.total || String(a.town).localeCompare(String(b.town)));
-    const rows2 = list.map((t) => `<tr><td>${t.x != null ? luxOfCoords(t.x, t.y) : ""}<b>${esc4(t.town)}</b>${t.x != null ? ` <span style="color:${COLOR.dim}">[${t.x}:${t.y}]</span>` : ""}</td><td>${t.owner ? find(t.owner) ? `<a class="tntPtGo" data-go-player="${esc4(rk(find(t.owner)))}">${esc4(t.owner)}</a>` : esc4(t.owner) : '<span style="color:' + COLOR.dim + '">?</span>'}${t.ally ? ` <span style="color:${COLOR.dim}">[${esc4(t.ally)}]</span>` : ""}</td><td class="r"><b>${fmt2(t.total)}</b></td><td>${t.from.sort((a, b) => b.n - a.n).map((f) => `${luxOfCity(f.id)}${esc4(f.name)} <b>${f.n}</b>`).join("<br>")}</td><td style="color:${COLOR.dim};white-space:normal">${esc4(t.status || "")}</td><td style="color:${COLOR.dim}">${ago(t.at)} ago</td></tr>`).join("");
+    const rows2 = list.map((t) => `<tr><td>${t.x != null ? luxOfCoords(t.x, t.y) : ""}<b>${esc4(t.town)}</b>${t.x != null ? ` <span style="color:${COLOR.dim}">[${t.x}:${t.y}]</span>` : ""}${t.occupied ? ` <span style="color:#b52a2a" title="Your own town, occupied by an enemy">occupied</span>` : ""}</td><td>${t.owner ? find(t.owner) ? `<a class="tntPtGo" data-go-player="${esc4(rk(find(t.owner)))}">${esc4(t.owner)}</a>` : esc4(t.owner) : '<span style="color:' + COLOR.dim + '">?</span>'}${t.ally ? ` <span style="color:${COLOR.dim}">[${esc4(t.ally)}]</span>` : ""}</td><td class="r"><b>${fmt2(t.total)}</b></td><td>${t.from.sort((a, b) => b.n - a.n).map((f) => `${luxOfCity(f.id)}${esc4(f.name)} <b>${f.n}</b>`).join("<br>")}</td><td style="color:${COLOR.dim};white-space:normal">${esc4(t.status || "")}</td><td style="color:${COLOR.dim}">${ago(t.at)} ago</td></tr>`).join("");
     const body = list.length ? `<table class="tntFlex"><tr><th>Town</th><th>Owner</th><th class="r">Spies</th><th>Sent from</th><th>Status</th><th>Seen</th></tr>${rows2}</table>` : `<div style="color:${COLOR.dim}">None of your spies are in a foreign town (as last seen).</div>`;
     const oldest = Math.min(...ids.map((id) => st.homes[id].at || Date.now()));
     return foldBox("spies", "Spies abroad", `(${fmt2(list.length)} town${list.length === 1 ? "" : "s"}, ${fmt2(sum2("abroad"))} spies; at home ${fmt2(sum2("home"))} of ${fmt2(sum2("capacity"))})`, `${body}<div style="margin-top:3px;font-size:10.5px;color:${COLOR.dim}">Hideouts read: ${ids.length} of ${ownCount || "?"} towns, oldest ${ago(oldest)} ago. Open a Hideout or a mission window to refresh.</div>`);
@@ -9523,6 +9592,11 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           tnt.core.debug.warn(`[TNT] playerTracker city view failed: ${err && err.message}`, 1);
         }
       });
+      tnt.debug?.probe?.("spies: towns by relationship", () => {
+        const l = tnt.ikariam.get.city.list() || [];
+        return l.filter((c) => !c.own).map((c) => `${c.id} ${c.name} ${c.coords} ${c.relationship}`);
+      });
+      tnt.debug?.probe?.("spies: targets", () => Object.values(sstore().homes || {}).flatMap((h) => (h.missions || []).map((m) => `${m.targetId} ${m.town} owner="${m.owner || ""}" xy=${m.x}:${m.y} count=${m.count}${m.fromMission ? " (mission window)" : ""}`)));
       tnt.debug?.probe?.("foreign city view: last seen", () => lastForeign || "none yet (open a foreign town, for example an occupied port)");
       setTimeout(mergeSameIds, 2500);
       ctx.bus.on("ikariam:island.refreshed", () => {
