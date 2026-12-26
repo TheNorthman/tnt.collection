@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.116
+// @version      3.5.0-dev.117
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13603,12 +13603,12 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         node.nodeValue = m[1];
         const rest = document.createTextNode(m[2]);
         node.after(rest);
-        iconBefore(rest, g);
-      } else iconBefore(node, g);
+        iconBefore(rest, file);
+      } else iconBefore(node, file);
       if (isl && tr) {
         const first = tr.querySelector("td");
         const tn = first && !first.contains(node) && [...first.childNodes].find((c) => c.nodeType === 3 && c.nodeValue.trim());
-        if (tn && !first.querySelector(".tntCityIcon")) iconBefore(tn, g);
+        if (tn && !first.querySelector(".tntCityIcon")) iconBefore(tn, file);
       }
     }
   }

@@ -181,12 +181,12 @@ function decorateTownNames(scope, known, storage) {
         const file = g && goodFile(g);
         if (!file) continue;
         const m = /^(\s*\[\s*\d+\s*:\s*\d+\s*\]\s*)([\s\S]*)$/.exec(raw);   // "[31:5] Name": the coordinates stay in front
-        if (m && m[2].trim()) { node.nodeValue = m[1]; const rest = document.createTextNode(m[2]); node.after(rest); iconBefore(rest, g); } else iconBefore(node, g);
+        if (m && m[2].trim()) { node.nodeValue = m[1]; const rest = document.createTextNode(m[2]); node.after(rest); iconBefore(rest, file); } else iconBefore(node, file);
         // the Occupied tables' Town column: the town stands on the island of its row
         if (isl && tr) {
             const first = tr.querySelector('td');
             const tn = first && !first.contains(node) && [...first.childNodes].find(c => c.nodeType === 3 && c.nodeValue.trim());
-            if (tn && !first.querySelector('.tntCityIcon')) iconBefore(tn, g);
+            if (tn && !first.querySelector('.tntCityIcon')) iconBefore(tn, file);
         }
     }
 }

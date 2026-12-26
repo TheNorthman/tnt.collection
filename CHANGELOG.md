@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fix: broken pictures on town names (3.5.0-dev.117)
+- Ronny: the new pictures in the Military window were broken. The picture address was built from the good's number (1-4) instead of its name (wine, marble, crystal, sulfur). Fixed.
+
 ### Luxury good picture before every town name TNT can place (3.5.0-dev.116)
 - Ronny (nice to have): the Military window's Troop movements showed the picture only for one town per row (the first own town) and Occupied Cities/Ports had none. Now every town name in the Military window (`#militaryAdvisor`) gets the luxury good of its island: own towns, towns of other players (placed by the island of the General's list, the islands the game showed, and towns of followed players) and the Island column of Occupied Cities/Ports (island coordinates, with the Town column of that row). Trade Fleet rows in the Transport tooltip name the other town with its picture too. Towns on islands TNT has never seen stay without (no guess). New `src/shared/townGood.js` (test `townGood.test.mjs`). The Military window markup is not recorded: names are matched as exact text nodes, so a wrong container id would show nothing (unverified in game).
 
