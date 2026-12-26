@@ -372,6 +372,7 @@ export const viewTweaksModule = {
                 setTimeout(() => { Promise.resolve(tnt.ikariam?.do?.troops?.refresh?.()).catch(() => false); }, (ev.inSec + 3) * 1000);
             }
             const st = tnt.data.storage, ledger = (st.troopLedger ||= { done: {}, entries: [] });
+            try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ }   // the tables must show every move of the new list, not only the ones that changed a count (Ronny 2026-12-26: the second deployment was missing)
             if (bookDepartures(st.troopMoves.events, ledger, st.city || {}, now)) { tnt.core.storage.save(); try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ } tnt.debug?.report?.('troops: departures booked', { at: new Date().toTimeString().slice(0, 8), entries: ledger.entries.slice(-6) }); }
         }));
         // Own troops that arrived change the Army and Navy tables (the counts only change when a town's troops view is read otherwise)

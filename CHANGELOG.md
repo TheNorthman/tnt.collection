@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Second deployment missing from the table (3.5.0-dev.106)
+- Ronny sent 601 units from Kværndrup to Svendborg and then to Odense: both are in the General's list (his dev.105 report, parsed with the real reply: both are read correctly, type "fleet" with transport ships and `army` units), but the Army table showed only Svendborg. The table was only redrawn after a read of the list when a count changed (the departure booking), so a move added to the stored list stayed invisible until some other update redrew it. The table is now redrawn after every read of the General's list. Unverified in the game; if Odense is still missing after this, the dev report will show it.
+
 ### Deployment refused: say why (3.5.0-dev.105)
 - Ronny's dev.104 report: a second send from Svendborg said only "deployment view not readable". Svendborg had no units left (its table cell was still the old 90, the stored counts are only corrected when "Troops in town" is opened). The message now shows the game's own text when the reply has one, and the dev report entry lists the views, the tail of the reply and that text. Cause not proven (reply head had no form).
 

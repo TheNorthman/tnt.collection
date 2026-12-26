@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.105
+// @version      3.5.0-dev.106
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5886,6 +5886,10 @@
           }, (ev.inSec + 3) * 1e3);
         }
         const st = tnt.data.storage, ledger2 = st.troopLedger || (st.troopLedger = { done: {}, entries: [] });
+        try {
+          tnt.dataCollector.show();
+        } catch (err) {
+        }
         if (bookDepartures(st.troopMoves.events, ledger2, st.city || {}, now)) {
           tnt.core.storage.save();
           try {
