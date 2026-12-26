@@ -185,11 +185,15 @@ function incomingBlock(cityId, key = null, force = false, troopsOnly = false) {
             const left = formatDuration(Math.max(0, f.arriveAt - t) / 1000);
             if (f.loading) {   // still loading: eventTime is the end of loading, so the time is "after loading" until the journey time of this route is known (red = loading, green = journey)
                 const loadEnd = f.loadEndsAt || f.arriveAt, journey = Math.max(0, f.arriveAt - loadEnd), from = Math.min(f.firstSeen || t, t), total = Math.max(1, loadEnd - from + journey);
-                const text = bold(journey > 0 ? `~${left}` : `after loading ~${formatDuration(Math.max(0, loadEnd - t) / 1000)}`, TIP_COLORS.blue);
+                const text = bold(journey > 0 ? `${f.journeyEst ? '≈' : '~'}${left}` : `after loading ~${formatDuration(Math.max(0, loadEnd - t) / 1000)}`, TIP_COLORS.blue);
                 const redW = (loadEnd - from) / total * 100, p = Math.max(0, Math.min(100, (t - from) / total * 100));
-                return box(seg('#ea6b62', 0, redW) + seg('#7cc47c', redW, 100 - redW, journey > 0 ? '' : 'opacity:.25;') + mark(p), text, `loading until ${new Date(loadEnd).toTimeString().slice(0, 5)}${journey > 0 ? `, then ${formatDuration(journey / 1000)} at sea` : ', journey time of this route not learned yet'}`);
+                return box(seg('#ea6b62', 0, redW) + seg('#7cc47c', redW, 100 - redW, journey > 0 ? '' : 'opacity:.25;') + mark(p), text, `loading until ${new Date(loadEnd).toTimeString().slice(0, 5)}${journey > 0 ? `, then ${f.journeyEst ? 'about ' : ''}${formatDuration(journey / 1000)} at sea${f.journeyEst ? ' (ESTIMATE from the distance and earlier trips, this route was never timed)' : ''}` : ', journey time of this route not learned yet'}`);
             }
             const text = bold(`~${left}`, TIP_COLORS.blue);
+            if (f.startAt && f.arriveAt > f.startAt && f.startEst) {   // departure and journey estimated (route never timed): striped bar
+                const p = Math.max(0, Math.min(1, (t - f.startAt) / (f.arriveAt - f.startAt))) * 100;
+                return box(seg('repeating-linear-gradient(135deg,#9fd49f 0 4px,#c9e6c9 4px 8px)', 0, p) + seg('#e8e2cc', p, 100 - p) + mark(p), bold(`≈${left}`, TIP_COLORS.blue), `ESTIMATE: journey about ${formatDuration((f.arriveAt - f.startAt) / 1000)} from the distance and earlier trips (this route was never timed), ${Math.round(p)}% done`);
+            }
             if (f.startAt && f.arriveAt > f.startAt) {
                 const p = Math.max(0, Math.min(1, (t - f.startAt) / (f.arriveAt - f.startAt))) * 100;
                 return box(seg('#7cc47c', 0, p) + seg('#e8e2cc', p, 100 - p) + mark(p), text, `journey ${formatDuration((f.arriveAt - f.startAt) / 1000)}, ${Math.round(p)}% done`);

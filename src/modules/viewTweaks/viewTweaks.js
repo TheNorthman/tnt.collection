@@ -15,6 +15,7 @@ import { parseResearchFlags } from '../../shared/unitAvailability.js';
 import { settleArrivals, bookDepartures, bookNews, transferOf } from '../../shared/troopLedger.js';
 import { parseTrainingQueue, withTimes, settleTraining } from '../../shared/trainingQueue.js';
 import { parseUnitProduction, parseBonusNews, serverOffsetMs } from '../../shared/townNews.js';
+import { estimateTroopJourney } from '../../ikariam/troopView.js';
 import { tnt } from '../../core/tnt.js';
 import { watchDonations } from './donationBars.js';
 
@@ -363,7 +364,16 @@ export const viewTweaksModule = {
             const old = new Map((tnt.data.storage.troopMoves?.events || []).map(ev => [ev.id, ev]));
             // a movement still loading: eventTime = end of loading. Its arrival is that plus the learned journey (when known); it is never booked as arrived until the list says it is under way
             const journeyOf = (ev) => { const rec = tnt.data.storage.troopRoutes?.[routeKey(ev)], cl = classesOf(ev); if (!rec || typeof rec !== 'object' || !cl.length) return 0; return rec[cl.join('+')] || (cl.every(c => rec[c] > 0) ? Math.max(...cl.map(c => rec[c])) : 0); };
-            tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map(ev => ({ ...ev, ...(ev.loading && Number.isFinite(ev.inSec) ? { loadEndsAt: now + ev.inSec * 1000 } : {}), arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1000 + (ev.loading ? journeyOf(ev) * 1000 : 0) : null, firstSeen: old.get(ev.id)?.firstSeen || now, ...(startOf(ev, old.get(ev.id), now) ? { startAt: startOf(ev, old.get(ev.id), now) } : {}) })) };
+            // a route / unit set never timed gets an ESTIMATE from the timed ones (distance of the islands), flagged journeyEst / startEst so the tooltip says so
+            const estimateOf = (ev) => estimateTroopJourney(tnt.data.storage.troopRoutes, tnt.data.storage.city, ev.from?.id, ev.to?.id, classesOf(ev));
+            tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map(ev => {
+                const prev = old.get(ev.id), jr = journeyOf(ev), est = !jr && ev.loading ? estimateOf(ev) : 0;
+                const out = { ...ev, ...(ev.loading && Number.isFinite(ev.inSec) ? { loadEndsAt: now + ev.inSec * 1000 } : {}), arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1000 + (ev.loading ? (jr || est || 0) * 1000 : 0) : null, firstSeen: prev?.firstSeen || now, ...(est ? { journeyEst: true } : {}) };
+                const st0 = startOf(ev, prev, now);
+                if (st0) { out.startAt = st0; if (prev?.startEst && prev.startAt === st0) out.startEst = true; }
+                else if (!ev.loading && out.arriveAt) { const e2 = estimateOf(ev); if (e2 > 0) { out.startAt = out.arriveAt - e2 * 1000; out.startEst = true; } }
+                return out;
+            }) };
             tnt.core.storage.save();
             // read the list again just after loading ends, so the real arrival time (and the journey time) is known
             for (const ev of tnt.data.storage.troopMoves.events) {

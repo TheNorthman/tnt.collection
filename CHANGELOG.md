@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Troop movements: whole journey time estimated for routes never timed (3.5.0-dev.115)
+- Ronny: a new Herning to Ålborg army showed "after loading ~1m" with no journey, instead of the whole time. A route is only timed after one trip was seen leaving, so the first trip on any route had no journey time. Now a route / unit set that was never timed gets an ESTIMATE from the timed ones: the median seconds per unit of island distance (coordinates of the two islands), or the median time of the timed same-island trips. Loading movements show the whole time as "≈Xm" (loading plus estimated journey, hover text says estimate); a travelling movement with no known departure gets a striped estimated bar. The real time replaces the estimate as soon as the route is timed. If nothing was ever timed, the old "after loading" text stays. Assumed, not proven: time proportional to island distance and the same for all unit sets in the median (as for goods routes). Unverified in the game.
+
 ### Spies abroad: probes for occupied towns (3.5.0-dev.113)
 - The dev.111 report shows the stored rows (owner empty), not the table after the lookup. New probes "spies: table as shown (after lookup)" and "spies: battles at occupied towns" show what the table resolves and what the battle fallback sees.
 ### Movement tooltips are built when hovered (3.5.0-dev.114)

@@ -50,7 +50,7 @@ export function troopsTo(store, cityId, now = Date.now()) {
     if (!store || !Array.isArray(store.events)) return [];
     return store.events
         .filter(e => e.own && !e.hostile && Number(e.to?.id) === Number(cityId) && Number.isFinite(e.arriveAt) && e.arriveAt > now && (e.soldiers > 0 || e.warShips > 0))
-        .map(e => ({ eventId: e.id, troops: true, returning: e.returning, arriveAt: e.arriveAt, startAt: e.startAt || null, loading: !!e.loading, loadEndsAt: e.loadEndsAt || null, firstSeen: e.firstSeen || null, soldiers: e.soldiers, warShips: e.warShips, units: { count: e.soldiers + e.warShips }, unitList: e.units.concat(e.ships.filter(x => !TRANSPORT_SHIPS.test(x.css))), to: e.to, other: e.from, mission: e.mission, fromMoves: true }))
+        .map(e => ({ eventId: e.id, troops: true, returning: e.returning, arriveAt: e.arriveAt, startAt: e.startAt || null, loading: !!e.loading, loadEndsAt: e.loadEndsAt || null, firstSeen: e.firstSeen || null, journeyEst: !!e.journeyEst, startEst: !!e.startEst, soldiers: e.soldiers, warShips: e.warShips, units: { count: e.soldiers + e.warShips }, unitList: e.units.concat(e.ships.filter(x => !TRANSPORT_SHIPS.test(x.css))), to: e.to, other: e.from, mission: e.mission, fromMoves: true }))
         .sort((a, b) => a.arriveAt - b.arriveAt);
 }
 
@@ -61,4 +61,28 @@ export function unitCodeOf(css) {
     const list = c.startsWith('ship_') ? TNT_FLEET_UNITS : TNT_ARMY_UNITS;
     const u = list.find(x => x.icon && (x.icon.toLowerCase().includes(`_${c}_faceright`) || x.icon.toLowerCase().includes(`/${c}_faceright`))) || list.find(x => String(x.key).toLowerCase() === c);
     return u?.code || null;
+}
+
+// Estimated journey time (seconds) of a movement whose route / unit set was never timed: from the timed ones. routes = storage.troopRoutes
+// ({ "fromId>toId|type": { "classA+classB": seconds } }), cities = storage.city (cityIslandCoords "[x:y]"), classes = unit/ship css names of the move.
+// Different islands: median seconds per unit of island distance of the timed moves with the same units; same island: their median time. null when nothing fits.
+// Assumed, not proven: time grows with the distance of the islands, same shape as the goods routes (game-mechanics.md "Journey time").
+export function estimateTroopJourney(routes, cities, fromId, toId, classes) {
+    const xy = (id) => { const m = /(\d+)\s*:\s*(\d+)/.exec(String(cities?.[id]?.cityIslandCoords || '')); return m ? [Number(m[1]), Number(m[2])] : null; };
+    const dist = (a, b) => { const p = xy(a), q = xy(b); return p && q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : null; };
+    const cl = [...new Set(classes || [])].sort();
+    if (!cl.length) return null;
+    const secOf = (rec) => rec[cl.join('+')] || (cl.every(c => rec[c] > 0) ? Math.max(...cl.map(c => rec[c])) : 0);
+    const want = dist(fromId, toId);
+    if (want === null) return null;
+    const per = [], same = [];
+    for (const [k, rec] of Object.entries(routes || {})) {
+        if (!rec || typeof rec !== 'object') continue;
+        const [pair] = k.split('|'), [a, b] = pair.split('>'), sec = secOf(rec), d = dist(a, b);
+        if (!(sec > 0) || d === null) continue;
+        if (d > 0) per.push(sec / d); else same.push(sec);
+    }
+    const median = (v) => { if (!v.length) return null; const s = v.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+    const est = want > 0 ? (median(per) === null ? null : median(per) * want) : median(same);
+    return est > 0 ? Math.round(est) : null;
 }

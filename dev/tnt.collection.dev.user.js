@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.114
+// @version      3.5.0-dev.115
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3022,7 +3022,7 @@
   }
   function troopsTo(store2, cityId, now = Date.now()) {
     if (!store2 || !Array.isArray(store2.events)) return [];
-    return store2.events.filter((e) => e.own && !e.hostile && Number(e.to?.id) === Number(cityId) && Number.isFinite(e.arriveAt) && e.arriveAt > now && (e.soldiers > 0 || e.warShips > 0)).map((e) => ({ eventId: e.id, troops: true, returning: e.returning, arriveAt: e.arriveAt, startAt: e.startAt || null, loading: !!e.loading, loadEndsAt: e.loadEndsAt || null, firstSeen: e.firstSeen || null, soldiers: e.soldiers, warShips: e.warShips, units: { count: e.soldiers + e.warShips }, unitList: e.units.concat(e.ships.filter((x) => !TRANSPORT_SHIPS.test(x.css))), to: e.to, other: e.from, mission: e.mission, fromMoves: true })).sort((a, b) => a.arriveAt - b.arriveAt);
+    return store2.events.filter((e) => e.own && !e.hostile && Number(e.to?.id) === Number(cityId) && Number.isFinite(e.arriveAt) && e.arriveAt > now && (e.soldiers > 0 || e.warShips > 0)).map((e) => ({ eventId: e.id, troops: true, returning: e.returning, arriveAt: e.arriveAt, startAt: e.startAt || null, loading: !!e.loading, loadEndsAt: e.loadEndsAt || null, firstSeen: e.firstSeen || null, journeyEst: !!e.journeyEst, startEst: !!e.startEst, soldiers: e.soldiers, warShips: e.warShips, units: { count: e.soldiers + e.warShips }, unitList: e.units.concat(e.ships.filter((x) => !TRANSPORT_SHIPS.test(x.css))), to: e.to, other: e.from, mission: e.mission, fromMoves: true })).sort((a, b) => a.arriveAt - b.arriveAt);
   }
   function unitCodeOf(css2) {
     const c = String(css2 || "").toLowerCase();
@@ -3030,6 +3030,36 @@
     const list = c.startsWith("ship_") ? TNT_FLEET_UNITS : TNT_ARMY_UNITS;
     const u = list.find((x) => x.icon && (x.icon.toLowerCase().includes(`_${c}_faceright`) || x.icon.toLowerCase().includes(`/${c}_faceright`))) || list.find((x) => String(x.key).toLowerCase() === c);
     return u?.code || null;
+  }
+  function estimateTroopJourney(routes, cities, fromId, toId, classes) {
+    const xy2 = (id) => {
+      const m = /(\d+)\s*:\s*(\d+)/.exec(String(cities?.[id]?.cityIslandCoords || ""));
+      return m ? [Number(m[1]), Number(m[2])] : null;
+    };
+    const dist = (a, b) => {
+      const p = xy2(a), q = xy2(b);
+      return p && q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : null;
+    };
+    const cl = [...new Set(classes || [])].sort();
+    if (!cl.length) return null;
+    const secOf = (rec) => rec[cl.join("+")] || (cl.every((c) => rec[c] > 0) ? Math.max(...cl.map((c) => rec[c])) : 0);
+    const want = dist(fromId, toId);
+    if (want === null) return null;
+    const per = [], same3 = [];
+    for (const [k, rec] of Object.entries(routes || {})) {
+      if (!rec || typeof rec !== "object") continue;
+      const [pair2] = k.split("|"), [a, b] = pair2.split(">"), sec = secOf(rec), d = dist(a, b);
+      if (!(sec > 0) || d === null) continue;
+      if (d > 0) per.push(sec / d);
+      else same3.push(sec);
+    }
+    const median = (v) => {
+      if (!v.length) return null;
+      const s = v.slice().sort((x, y) => x - y);
+      return s[Math.floor(s.length / 2)];
+    };
+    const est = want > 0 ? median(per) === null ? null : median(per) * want : median(same3);
+    return est > 0 ? Math.round(est) : null;
   }
 
   // src/ikariam/movementProbe.js
@@ -5878,7 +5908,23 @@
           if (!rec || typeof rec !== "object" || !cl.length) return 0;
           return rec[cl.join("+")] || (cl.every((c) => rec[c] > 0) ? Math.max(...cl.map((c) => rec[c])) : 0);
         };
-        tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map((ev) => ({ ...ev, ...ev.loading && Number.isFinite(ev.inSec) ? { loadEndsAt: now + ev.inSec * 1e3 } : {}, arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1e3 + (ev.loading ? journeyOf(ev) * 1e3 : 0) : null, firstSeen: old.get(ev.id)?.firstSeen || now, ...startOf(ev, old.get(ev.id), now) ? { startAt: startOf(ev, old.get(ev.id), now) } : {} })) };
+        const estimateOf = (ev) => estimateTroopJourney(tnt.data.storage.troopRoutes, tnt.data.storage.city, ev.from?.id, ev.to?.id, classesOf(ev));
+        tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map((ev) => {
+          const prev = old.get(ev.id), jr = journeyOf(ev), est = !jr && ev.loading ? estimateOf(ev) : 0;
+          const out = { ...ev, ...ev.loading && Number.isFinite(ev.inSec) ? { loadEndsAt: now + ev.inSec * 1e3 } : {}, arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1e3 + (ev.loading ? (jr || est || 0) * 1e3 : 0) : null, firstSeen: prev?.firstSeen || now, ...est ? { journeyEst: true } : {} };
+          const st0 = startOf(ev, prev, now);
+          if (st0) {
+            out.startAt = st0;
+            if (prev?.startEst && prev.startAt === st0) out.startEst = true;
+          } else if (!ev.loading && out.arriveAt) {
+            const e2 = estimateOf(ev);
+            if (e2 > 0) {
+              out.startAt = out.arriveAt - e2 * 1e3;
+              out.startEst = true;
+            }
+          }
+          return out;
+        }) };
         tnt.core.storage.save();
         for (const ev of tnt.data.storage.troopMoves.events) {
           if (!ev.loading || !ev.id || !(ev.inSec > 0) || ev.inSec > 3600 || troopLoadReads.has(ev.id)) continue;
@@ -14773,11 +14819,15 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         const left = formatDuration(Math.max(0, f.arriveAt - t) / 1e3);
         if (f.loading) {
           const loadEnd = f.loadEndsAt || f.arriveAt, journey = Math.max(0, f.arriveAt - loadEnd), from = Math.min(f.firstSeen || t, t), total3 = Math.max(1, loadEnd - from + journey);
-          const text4 = bold(journey > 0 ? `~${left}` : `after loading ~${formatDuration(Math.max(0, loadEnd - t) / 1e3)}`, TIP_COLORS.blue);
+          const text4 = bold(journey > 0 ? `${f.journeyEst ? "\u2248" : "~"}${left}` : `after loading ~${formatDuration(Math.max(0, loadEnd - t) / 1e3)}`, TIP_COLORS.blue);
           const redW2 = (loadEnd - from) / total3 * 100, p = Math.max(0, Math.min(100, (t - from) / total3 * 100));
-          return box3(seg2("#ea6b62", 0, redW2) + seg2("#7cc47c", redW2, 100 - redW2, journey > 0 ? "" : "opacity:.25;") + mark(p), text4, `loading until ${new Date(loadEnd).toTimeString().slice(0, 5)}${journey > 0 ? `, then ${formatDuration(journey / 1e3)} at sea` : ", journey time of this route not learned yet"}`);
+          return box3(seg2("#ea6b62", 0, redW2) + seg2("#7cc47c", redW2, 100 - redW2, journey > 0 ? "" : "opacity:.25;") + mark(p), text4, `loading until ${new Date(loadEnd).toTimeString().slice(0, 5)}${journey > 0 ? `, then ${f.journeyEst ? "about " : ""}${formatDuration(journey / 1e3)} at sea${f.journeyEst ? " (ESTIMATE from the distance and earlier trips, this route was never timed)" : ""}` : ", journey time of this route not learned yet"}`);
         }
         const text3 = bold(`~${left}`, TIP_COLORS.blue);
+        if (f.startAt && f.arriveAt > f.startAt && f.startEst) {
+          const p = Math.max(0, Math.min(1, (t - f.startAt) / (f.arriveAt - f.startAt))) * 100;
+          return box3(seg2("repeating-linear-gradient(135deg,#9fd49f 0 4px,#c9e6c9 4px 8px)", 0, p) + seg2("#e8e2cc", p, 100 - p) + mark(p), bold(`\u2248${left}`, TIP_COLORS.blue), `ESTIMATE: journey about ${formatDuration((f.arriveAt - f.startAt) / 1e3)} from the distance and earlier trips (this route was never timed), ${Math.round(p)}% done`);
+        }
         if (f.startAt && f.arriveAt > f.startAt) {
           const p = Math.max(0, Math.min(1, (t - f.startAt) / (f.arriveAt - f.startAt))) * 100;
           return box3(seg2("#7cc47c", 0, p) + seg2("#e8e2cc", p, 100 - p) + mark(p), text3, `journey ${formatDuration((f.arriveAt - f.startAt) / 1e3)}, ${Math.round(p)}% done`);
