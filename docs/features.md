@@ -314,3 +314,4 @@ Open the Mayor's Town News: finished unit production (Barracks rows with unit pi
 
 ## Quick send of troops (dev.62, 2026-12-25)
 Army and Navy tables: click a unit cell to select it (Ctrl+click for more), click a town name to deploy everything selected there. Right click: select helpers, deploy all/half, choose amounts. Dry run is on by default (Options > Shipping). Unverified in the game.
+- **Luxury icon before places** (dev.112): towns, islands and battle towns in the Intelligence Center carry the island's luxury good icon (own towns and tracked players' towns are matched by name for the report's 'from <town>').

@@ -237,12 +237,12 @@ function box(rec) {
           ${bar({ pct: pct(mineTotal, top), label: `${esc(rec.name)}: ${fmt(mineTotal)}${rel}`, kind: 'info' })}${bar({ pct: pct(ownTotal, top), label: `Me (same mines): ${fmt(ownTotal)}`, kind: 'ok' })}
           <table><colgroup><col style="width:15%"><col style="width:16%"><col style="width:6%"><col style="width:8%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:12%"><col style="width:10%"></colgroup>
           <tr><th>Mine</th><th>Island</th><th class="r">Level</th><th class="r">Workers</th><th class="r">Him</th><th class="r">Me</th><th class="r">Island total</th><th>Share (him / me)</th><th>Seen</th></tr>
-          ${dons.map(d => `<tr><td>${mineLink(d)}</td><td>${islandLink(d.islandName || 'island ' + d.islandId, d)}${d.x != null ? ` [${d.x}:${d.y}]` : ''}</td><td class="r">${fmt(d.level)}</td><td class="r">${fmt(d.workers)}</td><td class="r">${fmt(d.amount)}</td><td class="r">${d.total == null ? '?' : fmt(d.own)}</td><td class="r">${d.total == null ? '?' : fmt(d.total)}</td><td>${shareBars(d)}</td><td title="${when(d.seen)}">${ago(d.seen)} ago</td></tr>`).join('')}
+          ${dons.map(d => `<tr><td>${mineLink(d)}</td><td>${luxOfIsl(d)}${islandLink(d.islandName || 'island ' + d.islandId, d)}${d.x != null ? ` [${d.x}:${d.y}]` : ''}</td><td class="r">${fmt(d.level)}</td><td class="r">${fmt(d.workers)}</td><td class="r">${fmt(d.amount)}</td><td class="r">${d.total == null ? '?' : fmt(d.own)}</td><td class="r">${d.total == null ? '?' : fmt(d.total)}</td><td>${shareBars(d)}</td><td title="${when(d.seen)}">${ago(d.seen)} ago</td></tr>`).join('')}
           <tr class="tot"><td colspan="4">Total</td><td class="r">${fmt(mineTotal)}</td><td class="r">${fmt(ownTotal)}</td><td class="r">${fmt(dons.reduce((a, d) => a + (d.total || 0), 0))}</td><td colspan="2"></td></tr></table>` : ''}
         ${frameOn('icPl_scores') ? scoreTable(rec) : ''}
         ${frameOn('icPl_highscore') ? highscoreTable(rec) : ''}
         ${frameOn('icPl_towns') ? `<h4>Towns</h4>
-        ${towns.length ? `<table><colgroup><col style="width:25%"><col style="width:10%"><col style="width:30%"><col style="width:15%"><col style="width:20%"></colgroup><tr><th>Town</th><th class="r">Level</th><th>Island</th><th>Status</th><th>Seen</th></tr>${towns.map(t => `<tr><td>${esc(t.name)}${spyTag(t.id)}</td><td class="r">${fmt(t.level)}</td><td>${islandLink(t.islandName || 'island ' + t.islandId, t)}${t.x != null ? ` [${t.x}:${t.y}]` : ''}</td><td>${esc(t.state || 'normal')}</td><td title="${when(t.seen)}">${ago(t.seen)} ago</td></tr>`).join('')}</table>` : '<div>No town seen yet. Visit the island the player lives on.</div>'}` : ''}
+        ${towns.length ? `<table><colgroup><col style="width:25%"><col style="width:10%"><col style="width:30%"><col style="width:15%"><col style="width:20%"></colgroup><tr><th>Town</th><th class="r">Level</th><th>Island</th><th>Status</th><th>Seen</th></tr>${towns.map(t => `<tr><td>${luxOfIsl(t)}${esc(t.name)}${spyTag(t.id)}</td><td class="r">${fmt(t.level)}</td><td>${luxOfIsl(t)}${islandLink(t.islandName || 'island ' + t.islandId, t)}${t.x != null ? ` [${t.x}:${t.y}]` : ''}</td><td>${esc(t.state || 'normal')}</td><td title="${when(t.seen)}">${ago(t.seen)} ago</td></tr>`).join('')}</table>` : '<div>No town seen yet. Visit the island the player lives on.</div>'}` : ''}
         ${frameOn('icPl_buildings') ? buildingsBlock(towns) : ''}
         ${days.length && frameOn('icPl_log') ? `<h4>Donated per day</h4><div>${days.map(d => `${d.day} +${fmt(d.delta)}`).join(', ')}</div>` : ''}
         ${frameOn('icPl_log') ? `<h4>Changes (newest first, age: m minutes, h hours, d days, w weeks)</h4>
@@ -353,6 +353,10 @@ const islandIcons = (isl) => { const m = (isl.sum && isl.sum.mines) || {}; const
 // the luxury good of an island by its coordinates (stored once per island, also for islands where only a battle happened)
 const luxOfCity = (cityId) => { const c = (tnt.data.storage.city || {})[cityId], m = c && /(\d+)\s*:\s*(\d+)/.exec(c.cityIslandCoords || ''); return m ? luxOfCoords(m[1], m[2]) : ''; };
 const luxOfCoords = (x, y) => { const isl = (tnt.data.storage.island || {})[`${x}:${y}`]; return isl && isl.tradegoodType ? luxIcon(isl.tradegoodType) : ''; };
+// luxury icon of a place given by coords (x, y) and/or island id (the record of one of our island/town/mine entries)
+const luxOfIsl = (d) => { if (!d) return ''; if (d.x != null) { const i = luxOfCoords(d.x, d.y); if (i) return i; } const isl = d.islandId ? Object.values(tnt.data.storage.island || {}).find(i => i && String(i.id) === String(d.islandId)) : null; return isl && isl.tradegoodType ? luxIcon(isl.tradegoodType) : ''; };
+// luxury icon of a town known only by name: one of our towns, else a town of a tracked player
+const luxOfTownName = (name) => { const n = String(name || '').trim().toLowerCase(); if (!n) return ''; const own = Object.entries(tnt.data.storage.city || {}).find(([, c]) => c && String(c.name || '').toLowerCase() === n); if (own) return luxOfCity(own[0]); for (const r of Object.values(db())) { const t = Object.values(r.towns || {}).find(t => String(t.name || '').toLowerCase() === n); if (t) return luxOfIsl(t); } return ''; };
 const weakOn = (recs, id) => recs.filter(r => { const rt = donorRating(r, new Set([id])); return rt.kind === 'bad'; });
 
 // the island frames in the order the user dragged them (storage playerTracker.islandOrder, island ids); new islands go last
@@ -634,7 +638,7 @@ function islandDashboard(recs, id) {
           return row(x.name, x.amount, x.workers, gauge(rt.ratio == null ? rt : rt, true), 'info', `<a class="tntPtGo" data-go-player="${esc(rec ? rk(rec) : x.name)}">${esc(x.name)}</a>`, rec ? ' ' + stateChip(rec) : ''); }).join('')}</table>`;
     };
     const players = isl.sum.players;
-    return `${crumbs(islandTitle(isl))}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>${islandIcons(isl)} ${islandTitle(isl)}</h3><div class="content" style="padding:4px 8px;">
+    return `${crumbs(islandIcons(isl) + ' ' + islandTitle(isl))}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>${islandIcons(isl)} ${islandTitle(isl)}</h3><div class="content" style="padding:4px 8px;">
       <div>Your towns here: <b>${esc(isl.towns.join(', ') || 'none')}</b> <a class="tntPtGo" data-go-island="${id}">open the island in the game</a></div>
       ${frameOn('icIsl_wood') ? mineSection('wood') : ''}${frameOn('icIsl_lux') ? mineSection('tradegood') : ''}
       ${frameOn('icIsl_players') ? `<h4>Players with towns on this island (${players.length})</h4>
@@ -1027,14 +1031,14 @@ function battleField(b, key) {
 function battleDetail(k) {
     const b = bstore().battles[k], own = ownTownNames();
     if (!b) return battlesView();
-    const sd = (s) => (s ? `${playerLinkName(s.name)}${s.tag ? ` [${esc(s.tag)}]` : ''}${s.town ? ` from ${esc(s.town)}` : ''}` : '?');
+    const sd = (s) => (s ? `${playerLinkName(s.name)}${s.tag ? ` [${esc(s.tag)}]` : ''}${s.town ? ` from ${luxOfTownName(s.town)}${esc(s.town)}` : ''}` : '?');
     const rounds = [...new Set((b.outcome || []).map(o => o.round))];
     const out = rounds.map(rd => [...new Set(b.outcome.filter(o => o.round === rd).map(o => o.group || 0))].map((g, gi) => { const rows = b.outcome.filter(o => o.round === rd && (o.group || 0) === g); const types = rows.reduce((m, o) => ((o.cells || []).forEach((c, i) => { if (c && !m[i]) m[i] = c.type; }), m), []);
         return `${gi === 0 ? `<h4>Outcome of round ${rd} <span style="font-weight:normal;color:${COLOR.dim}">(units, lost in brackets)</span></h4>` : ''}<table><tr><th>Side</th>${types.map(t => `<th class="r">${esc(t || '')}</th>`).join('')}</tr>${rows.map(o => `<tr><td>${esc(o.name)}</td>${types.map((_, i) => { const c = (o.cells || [])[i]; return `<td class="r">${c ? `${fmt(c.units)} <span style="color:${c.lost ? '#b52a2a' : COLOR.dim}">(-${fmt(c.lost)})</span>` : '-'}</td>`; }).join('')}</tr>`).join('')}</table>`; }).join('')).join('');
     const loot = (b.loot || []).length ? `<h4>Loot</h4><div>${b.loot.map(l => `<b>${fmt(l.amount)}</b> ${esc(l.res || '(resource not recognised)')}`).join(' &nbsp; ')}</div>` : '';
     return `${crumbs('<a class="tntPtGo" data-go-battles="1" style="color:#542C0F">Battles</a>', esc(b.title || `Battle at ${b.town}`))}<div class="tntBox tntPt" style="width:100%;box-sizing:border-box"><h3>${esc(b.title || 'Battle at ' + b.town)}</h3><div class="content" style="padding:4px 8px;">
       <div style="float:right"><label style="cursor:pointer" title="Battles older than the keep time (365 days) are removed by TNT, unless kept"><input type="checkbox" data-bt-keep="${esc(k)}"${b.keep ? ' checked' : ''}> Keep this battle</label></div>
-      <div>${outChip(b)} &nbsp; ${esc(b.date)} ${b.rounds ? `&middot; ${b.rounds} round${b.rounds === 1 ? '' : 's'}` : ''} ${b.kind ? `&middot; ${esc(b.kind)} battle` : ''} &middot; ${esc(b.town)}${b.x != null ? ` [${b.x}:${b.y}]` : ''}</div>
+      <div>${outChip(b)} &nbsp; ${esc(b.date)} ${b.rounds ? `&middot; ${b.rounds} round${b.rounds === 1 ? '' : 's'}` : ''} ${b.kind ? `&middot; ${esc(b.kind)} battle` : ''} &middot; ${b.x != null ? luxOfCoords(b.x, b.y) : ''}${esc(b.town)}${b.x != null ? ` [${b.x}:${b.y}]` : ''}</div>
       ${b.missing ? '<div style="color:#b52a2a;margin-top:4px">Your troops have been reported missing. The game gives no detail.</div>' : ''}
       ${b.attacker || b.defender ? `<div style="margin-top:4px">Attacker: ${sd(b.attacker)}<br>Defender: ${sd(b.defender)}</div>` : ''}
       ${b.winners || b.losers ? `<div style="margin-top:4px"><b style="color:#1d7a1d">Winners:</b> ${esc(b.winners)} &nbsp; <b style="color:#b52a2a">Losers:</b> ${esc(b.losers)}</div>` : ''}
