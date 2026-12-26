@@ -31,7 +31,7 @@ export function parseTroopMovements(arr) {
             from: side(m.origin), to: side(m.target)
         };
     });
-    return { events };
+    return { events, rawSample: p.militaryAndFleetMovements.slice(0, 2) };
 }
 
 // Picture of a unit or ship from the game's class name in the list (army: "cook", fleet: "ship_ram"); null when unknown.

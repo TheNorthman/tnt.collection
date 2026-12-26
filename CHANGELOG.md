@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Probe: raw movement entries (3.5.0-dev.94)
+- Dev report entry "troops: raw movement entries" with the first two events of the General's list as the game sends them, to look for a start time or progress field (the list shows a % column for some rows).
+
 ### Progress bar in the troop movements tooltip (3.5.0-dev.93)
 - The Troop movements rows (Army/Navy Transport cell, town tooltip) get the time bar like the goods transports: green = way done, black line = now. Only for movements whose departure is known (sent while TNT watched, see dev.90); older ones keep the plain time.
 

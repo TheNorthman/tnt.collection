@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.93
+// @version      3.5.0-dev.94
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2995,7 +2995,7 @@
         to: side2(m.target)
       };
     });
-    return { events };
+    return { events, rawSample: p.militaryAndFleetMovements.slice(0, 2) };
   }
   function unitIconUrl(css2) {
     const c = String(css2 || "").toLowerCase();
@@ -5796,6 +5796,7 @@
       ctx.bus.on("ikariam:troops.seen", (e) => guard("troops", () => {
         const now = Date.now();
         settleTroops();
+        tnt.debug?.report?.("troops: raw movement entries (start time? progress?)", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), sample: e.payload.rawSample || null });
         const old = new Map((tnt.data.storage.troopMoves?.events || []).map((ev) => [ev.id, ev]));
         tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map((ev) => ({ ...ev, arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1e3 : null, firstSeen: old.get(ev.id)?.firstSeen || now, ...startOf(ev, old.get(ev.id), now) ? { startAt: startOf(ev, old.get(ev.id), now) } : {} })) };
         tnt.core.storage.save();
