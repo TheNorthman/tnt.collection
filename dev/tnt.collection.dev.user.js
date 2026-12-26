@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.94
+// @version      3.5.0-dev.95
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5787,11 +5787,18 @@
         }
         tnt.debug?.report?.("movements: last fleet.seen", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), source: e.payload.source, fleets: e.payload.fleets.length, first: e.payload.fleets[0] || null, troopSample: e.payload.fleets.find((f) => f.troops) || null });
       }));
+      const routeKey2 = (ev) => `${ev.from?.id}>${ev.to?.id}|${ev.type}`;
       const startOf = (ev, prev, now) => {
+        var _a;
         if (prev?.startAt) return prev.startAt;
-        if (prev) return null;
+        const arrive = Number.isFinite(ev.inSec) ? now + ev.inSec * 1e3 : null, routes = (_a = tnt.data.storage).troopRoutes || (_a.troopRoutes = {});
         const o = Number(tnt.ikariam?.lastOrderAt) || 0;
-        return o && now - o < 2e4 ? o : null;
+        if (!prev && o && now - o < 2e4) {
+          if (arrive && arrive > o) routes[routeKey2(ev)] = Math.round((arrive - o) / 1e3);
+          return o;
+        }
+        const j = routes[routeKey2(ev)];
+        return arrive && j ? arrive - j * 1e3 : null;
       };
       ctx.bus.on("ikariam:troops.seen", (e) => guard("troops", () => {
         const now = Date.now();

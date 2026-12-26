@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Troop movement bars for older movements (3.5.0-dev.95)
+- The General's list has no start time or progress (raw entries recorded: only the arrival time). TNT now learns the journey time of a route (from, to, soldiers or ships) from each movement it sees leave, and uses it to draw the bar for other movements on the same route (start = arrival minus journey time). It is an estimate: ship speed differs per type.
+
 ### Probe: raw movement entries (3.5.0-dev.94)
 - Dev report entry "troops: raw movement entries" with the first two events of the General's list as the game sends them, to look for a start time or progress field (the list shows a % column for some rows).
 

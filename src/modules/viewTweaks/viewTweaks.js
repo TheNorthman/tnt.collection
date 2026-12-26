@@ -328,8 +328,18 @@ export const viewTweaksModule = {
             tnt.debug?.report?.('movements: last fleet.seen', { at: new Date().toTimeString().slice(0, 8), source: e.payload.source, fleets: e.payload.fleets.length, first: e.payload.fleets[0] || null, troopSample: e.payload.fleets.find(f => f.troops) || null });
         }));
         // General's Troop movements: own soldiers and war ships on their way (deployments, defend orders, coming home)
-        // departure of a movement: kept once known; a movement first seen within 20 s of an order TNT or the game's dialog sent left at that order (the list is read 0.8 s after it), else unknown (no progress strip)
-        const startOf = (ev, prev, now) => { if (prev?.startAt) return prev.startAt; if (prev) return null; const o = Number(tnt.ikariam?.lastOrderAt) || 0; return o && now - o < 20000 ? o : null; };
+        // departure of a movement: kept once known. A movement first seen within 20 s of an order TNT or the game's dialog sent left at that order (the list is read 0.8 s
+        // after it); its journey time is then learned per route and kind (storage.troopRoutes). A movement TNT did not see leave gets its start from the learned time of
+        // the same route (arrival - journey, an estimate: ship speed differs per type). The game's list has no start field (raw entries recorded 2026-12-26).
+        const routeKey = (ev) => `${ev.from?.id}>${ev.to?.id}|${ev.type}`;
+        const startOf = (ev, prev, now) => {
+            if (prev?.startAt) return prev.startAt;
+            const arrive = Number.isFinite(ev.inSec) ? now + ev.inSec * 1000 : null, routes = (tnt.data.storage.troopRoutes ||= {});
+            const o = Number(tnt.ikariam?.lastOrderAt) || 0;
+            if (!prev && o && now - o < 20000) { if (arrive && arrive > o) routes[routeKey(ev)] = Math.round((arrive - o) / 1000); return o; }
+            const j = routes[routeKey(ev)];
+            return arrive && j ? arrive - j * 1000 : null;
+        };
         ctx.bus.on('ikariam:troops.seen', (e) => guard('troops', () => {
             const now = Date.now();
             settleTroops();   // book what arrived before the list is replaced
