@@ -462,8 +462,12 @@ const donationSeries = (r) => {
 };
 const seriesOf = (r, k) => {
     const ika = (k === 'donations' ? (r.ikaMap && r.ikaMap.donate) : (((r.ikaMap || {}).series || {})[k] || {}).pts) || [];
-    if (ika.length >= 2) return ika;
     const m = METRICS.find(x => x[0] === k);
+    if (ika.length >= 2) {   // the online data is read about once a day: TNT's own newer highscore readings continue it, so the last figure is the one the highscore shows now
+        const own = m && m[3] && k !== 'donations' ? localSeries(r, m[3]) : [], lastT = ika[ika.length - 1][0];
+        const newer = own.filter(x => x[0] > lastT);
+        return newer.length ? ika.concat(newer.filter((x, i, a) => !i || x[1] !== a[i - 1][1] || i === a.length - 1)) : ika;
+    }
     const local = !m || !m[3] ? ika : localSeries(r, m[3]);
     if (local.length >= 2 || k !== 'donations') return local;
     const don = donationSeries(r);

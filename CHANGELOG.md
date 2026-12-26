@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Player figures continue with the newest highscore reading (3.5.0-dev.87)
+- A player frame and graph used the online data series alone, which is read about once a day (Military showed 11,475 while the highscore table showed 13,014). Highscore readings of TNT that are newer than the last online point are now added to the end of the series.
+
 ### Finished training joins the table (3.5.0-dev.86)
 - When a batch in training is done, its units are added to the town's army or fleet count (once), instead of just disappearing from the "+N". A real read of the town (Town Hall, Troops in town) replaces the count as before.
 
