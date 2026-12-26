@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Training strip: second read of the queue (3.5.0-dev.84)
+- The dev.83 report showed the running batch stored without a start time: the game sets the width of its progress bar a moment after the Barracks opens, so the first read (0.9 s) saw no width. The queue is now read again after 3.5 s; the second read, which has the progress, is saved.
+
 ### Training strip: stored batches without a start are read again (3.5.0-dev.83)
 - dev.82 showed no strip in Ronny's screenshot: the Barracks was read again within seconds of the dev.81 read, the queue looked the same, so nothing was saved and the stored batch kept having no start time. A batch without a start now counts as different and is saved. The report probe "training queue: side box" now finds the box by its title link.
 

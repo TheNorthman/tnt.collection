@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.83
+// @version      3.5.0-dev.84
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5594,7 +5594,7 @@
         debug(`building view read failed: ${e.message}`, 1);
       }
     }, 700);
-    if (view === "barracks" || view === "shipyard") setTimeout(() => {
+    if (view === "barracks" || view === "shipyard") for (const wait of [900, 3500]) setTimeout(() => {
       var _a, _b;
       try {
         const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
@@ -5614,7 +5614,7 @@
       } catch (e) {
         debug(`training queue read failed: ${e.message}`, 1);
       }
-    }, 900);
+    }, wait);
     if (tnt.debug?.report && PROBE_VIEWS.includes(view)) setTimeout(() => {
       const box2 = document.getElementById("mainview") || document.querySelector(".dialog, #container");
       const text2 = (box2?.innerText || "").replace(/\s+/g, " ").trim();

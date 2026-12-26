@@ -185,7 +185,8 @@ export function applyViewTweaks(view) {
             tnt.dataCollector.show();
         } catch (e) { debug(`building view read failed: ${e.message}`, 1); }
     }, 700);
-    if (view === 'barracks' || view === 'shipyard') setTimeout(() => {   // units in training: the side box "Construction queue" (no box = nothing in training)
+    if (view === 'barracks' || view === 'shipyard') for (const wait of [900, 3500]) setTimeout(() => {   // read twice: the game fills the progress bar width a moment after the page (dev.84)
+        // units in training: the side box "Construction queue" (no box = nothing in training)
         try {
             const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
             if (!id) return;
@@ -199,7 +200,7 @@ export function applyViewTweaks(view) {
             try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ }
             tnt.debug?.report?.('training: queue read', { at: new Date().toTimeString().slice(0, 8), view, city: id, batches });
         } catch (e) { debug(`training queue read failed: ${e.message}`, 1); }
-    }, 900);
+    }, wait);
     if (tnt.debug?.report && PROBE_VIEWS.includes(view)) setTimeout(() => {
         const box = document.getElementById('mainview') || document.querySelector('.dialog, #container');
         const text = (box?.innerText || '').replace(/\s+/g, ' ').trim();
