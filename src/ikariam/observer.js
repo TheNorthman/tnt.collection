@@ -200,7 +200,8 @@ export function createObserver({ bus, now = () => Date.now() }) {
         else if (headerRaw?.advisors !== undefined) advisorsUnread(headerRaw.advisors);
         if (found.navyHtml) { const fleet = parseFleetView(found.navyHtml); if (fleet) emit('fleet.seen', { ...fleet, source: 'view' }); }   // Trade Fleet view: transports on their way
         if (found.discount && found.discount.length >= 2) emit('finances.seen', { army: found.discount[0], fleet: found.discount[1] });   // Finances Basic Costs: troops then fleets
-        applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === 'townHall' ? parseTownHall(found.template, found.thHtml) : null, tavern: found.view === 'tavern' ? parseTavern(found.tavernHtml, found.template) : null, academy: (found.view === 'academy' || found.template?.js_AcademySlider) ? parseAcademy(found.template) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
+        applyData({ headerRaw, backgroundRaw, view: found.view, viewRefreshed: found.view !== null, military: withTroops(parseGarrison(found.template), found.html), upgrade: found.upgrade, townHall: found.view === 'townHall' ? parseTownHall(found.template, found.thHtml) : null, tavern: found.view === 'tavern' ? parseTavern(found.tavernHtml, found.template) : (found.view === null && found.template && found.template.citySatisfaction ? parseTavern(null, found.template) : null),   // the reply of Cheers! carries the new smiley as template data (citySatisfaction.class, recorded 2026-12-26)
+             academy: (found.view === 'academy' || found.template?.js_AcademySlider) ? parseAcademy(found.template) : null, mine: found.mineHtml ? parseMineView(found.view, found.mineHtml, found.template) : null });
     }
 
     // observeFleet: the Trade Fleet view HTML read by TNT itself (do.fleet.refresh); same event as a reply of the view
@@ -326,7 +327,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
             const vid = header?.selectedCityId ?? state.cityId;
             if (vid !== null && vid !== undefined && isOwnId(vid, state.cities)) {
                 const slot = slotFor(vid);
-                slot.tavern = clone(tavern); slot.observedAt.tavern = t;
+                slot.tavern = { ...(slot.tavern || {}), ...clone(tavern) }; slot.observedAt.tavern = t;
                 emit('tavern.updated', { cityId: vid });
             }
         }

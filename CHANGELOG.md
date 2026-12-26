@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Happiness icon from the Cheers! reply (3.5.0-dev.102)
+- The reply of saving the wine carries the new smiley as template data (`citySatisfaction` class, proven 2026-12-26 report). TNT now reads it from there, so the happiness icon follows at once without reading the window.
+
 ### Happiness icon after saving wine (3.5.0-dev.101)
 - After Cheers! the Tavern window's own smiley is read (searched near the "Satisfied citizens" figure, markup not recorded) and used for the happiness icon in the table, instead of a guess from neighbouring towns. The dev report gets "tavern: smiley after wine change" with the markup around it.
 
