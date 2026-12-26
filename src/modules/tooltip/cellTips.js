@@ -718,8 +718,9 @@ Object.assign(tnt.tooltip, {
         const own = cityId === 'all' ? Object.values(cities) : [cities[cityId]].filter(Boolean);
         const rows = own.map(c => ({ c, n: parseInt(c[kind]?.[code]) || 0 })).filter(r => r.n > 0).sort((a, b) => b.n - a.n);
         const n = rows.reduce((a, r) => a + r.n, 0);
-        const prod = cityId === 'all' ? null : productionBlock(cityId, kind);
-        if (!n) return prod ? tip({ minWidth: 260, title: `${u.name} · ${cityLabel(cities[cityId], cityId)}`, topLines: [[prod.html]], notes: ['None stationed yet, all of them are in training.'] }) : null;
+        const prod = cityId === 'all' ? null : productionBlock(cityId, kind), inc = cityId === 'all' ? null : incomingBlock(cityId, null, true, kind === 'fleet' ? 'fleet' : 'army');
+        const extra = [inc ? [inc.html] : null, prod ? [prod.html] : null].filter(Boolean);
+        if (!n) return extra.length ? tip({ minWidth: 260, title: `${u.name} · ${cityLabel(cities[cityId], cityId)}`, topLines: extra, notes: ['None stationed yet.'] }) : null;
         const tot = groupTotals({ [code]: n });
         // this unit type as a share of everything stationed there (damage, hit points, upkeep)
         const scope = groupTotals(cityId === 'all' ? (tnt.dataCollector.calculateTotals()[kind] || {}) : (cities[cityId]?.[kind] || {}));
@@ -727,7 +728,7 @@ Object.assign(tnt.tooltip, {
         const shareBars = [share('Share of damage', tot.damage, scope.damage, 'bad'), share('Share of hit points', tot.hp, scope.hp, 'ok'), share('Share of upkeep', tot.upkeep, scope.upkeep, 'warn')].filter(Boolean);
         const lines = [totalChips(tot, kind === 'fleet' ? 'fleet' : 'army'), costChips(tot.cost, 'built for'), workshopLine(code)];
         if (cityId === 'all' && rows.length > 1) lines.push([tnt.tooltip.legendTable(['Town', 'Count', 'Dmg', 'Upkeep'], rows.map(r => ({ sw: null, cells: [cityLabel(r.c), fmt(r.n), bold(fmt(r.n * each)), fmt(Math.round(upkeepAfter(r.n * (st.upkeep || 0), kind === 'fleet' ? 'fleet' : 'army')))] })))]);
-        return tip({ minWidth: 220, title: `${u.name}${cityId === 'all' ? ' - all towns' : ' · ' + cityLabel(own[0], cityId)}`, tag: bold(fmt(n)), topLines: prod ? [[prod.html]] : [], extraBars: shareBars, chipLines: lines,
+        return tip({ minWidth: 220, title: `${u.name}${cityId === 'all' ? ' - all towns' : ' · ' + cityLabel(own[0], cityId)}`, tag: bold(fmt(n)), topLines: extra, extraBars: shareBars, chipLines: lines,
             notes: [`Each: ${fmt(each)} damage, ${fmt(st.hp)} hit points, ${fmt(Math.round(upkeepAfter(st.upkeep || 0, kind === 'fleet' ? 'fleet' : 'army') * 100) / 100)} upkeep (gold per hour${upkeepFactor(kind === 'fleet' ? 'fleet' : 'army') === null ? ', before research' : ', after research'}), ${fmt(st.citizens || 0)} inhabitants. Base values.`] });
     },
 

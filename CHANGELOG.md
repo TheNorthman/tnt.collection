@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Movement frame on the unit cells (3.5.0-dev.100)
+- A unit cell with units on their way (green +N) shows the troop movements frame (and the production frame when units are also in training) instead of the plain browser text.
+
 ### Production frame on the unit cells (3.5.0-dev.99)
 - Hovering a unit cell that has units in training (also when none are stationed yet) shows the production frame instead of the plain browser text.
 
