@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.98
+// @version      3.5.0-dev.99
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12007,7 +12007,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           const dim = known && !n2 && !more && !comeN && statusIn(u, city) === false;
           const tb = more ? pend.byCode[u.code] : null, tp = tb && tb.startAt ? Math.max(0, Math.min(1, (Date.now() - tb.startAt) / (tb.endAt - tb.startAt))) : null;
           const bar3 = tp === null ? "" : `<span style="position:absolute;left:0;right:0;bottom:0;height:4px;pointer-events:none;"><span style="position:absolute;left:0;width:${(tp * 100).toFixed(1)}%;top:0;bottom:0;background:#7cc47c;"></span><span style="position:absolute;left:${(tp * 100).toFixed(1)}%;width:1px;top:0;bottom:0;background:#555;"></span></span>`;
-          html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? " tnt_unavail" : ""}${known && n2 ? tipCell("unitcell:" + u.code, cityId) : ""}"${known && n2 ? ` data-unit="${u.code}"` : ""} style="padding:4px;text-align:right;border:1px solid #000;${more || comeN ? "position:relative;" : ""}${dim ? DIM_BG : "background-color:#fdf7dd;"}">${bar3}${tags(comeN, more, `${comeN.toLocaleString()} on their way to this town`, `${more.toLocaleString()} in training, the first batch is done in ${formatDuration((pend.next - Date.now()) / 1e3)}`)}${known ? num12(n2) : "?"}</td>`;
+          html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? " tnt_unavail" : ""}${known && (n2 || more) ? tipCell("unitcell:" + u.code, cityId) : ""}"${known && (n2 || more) ? ` data-unit="${u.code}"` : ""} style="padding:4px;text-align:right;border:1px solid #000;${more || comeN ? "position:relative;" : ""}${dim ? DIM_BG : "background-color:#fdf7dd;"}">${bar3}${tags(comeN, more, `${comeN.toLocaleString()} on their way to this town`, "")}${known ? num12(n2) : "?"}</td>`;
         });
         html += `<td class="tnt_unit tnt_${kind}_sum${known && sum2 ? tipCell(kind === "army" ? "army" : "navy", cityId) : ""}"${known && sum2 ? ' data-sumcell="1"' : ""} style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num12(sum2) : "?"}</td>`;
         const dmg = known ? groupMaxDamage(city[kind]).total : 0;
@@ -15088,7 +15088,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const own = cityId === "all" ? Object.values(cities) : [cities[cityId]].filter(Boolean);
       const rows2 = own.map((c) => ({ c, n: parseInt(c[kind]?.[code]) || 0 })).filter((r) => r.n > 0).sort((a, b) => b.n - a.n);
       const n2 = rows2.reduce((a, r) => a + r.n, 0);
-      if (!n2) return null;
+      const prod = cityId === "all" ? null : productionBlock(cityId, kind);
+      if (!n2) return prod ? tip({ minWidth: 260, title: `${u.name} \xB7 ${cityLabel(cities[cityId], cityId)}`, topLines: [[prod.html]], notes: ["None stationed yet, all of them are in training."] }) : null;
       const tot = groupTotals({ [code]: n2 });
       const scope = groupTotals(cityId === "all" ? tnt.dataCollector.calculateTotals()[kind] || {} : cities[cityId]?.[kind] || {});
       const share = (label, a, b, k) => b > 0 ? bar({ pct: a / b * 100, label, right: `${Math.round(a / b * 100)}%`, kind: k }) : "";
@@ -15099,6 +15100,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         minWidth: 220,
         title: `${u.name}${cityId === "all" ? " - all towns" : " \xB7 " + cityLabel(own[0], cityId)}`,
         tag: bold(fmt(n2)),
+        topLines: prod ? [[prod.html]] : [],
         extraBars: shareBars2,
         chipLines: lines2,
         notes: [`Each: ${fmt(each)} damage, ${fmt(st.hp)} hit points, ${fmt(Math.round(upkeepAfter(st.upkeep || 0, kind === "fleet" ? "fleet" : "army") * 100) / 100)} upkeep (gold per hour${upkeepFactor(kind === "fleet" ? "fleet" : "army") === null ? ", before research" : ", after research"}), ${fmt(st.citizens || 0)} inhabitants. Base values.`]

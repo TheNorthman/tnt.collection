@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Production frame on the unit cells (3.5.0-dev.99)
+- Hovering a unit cell that has units in training (also when none are stationed yet) shows the production frame instead of the plain browser text.
+
 ### Army and Navy production frames (3.5.0-dev.98)
 - The town tooltip and the Army / Navy unit tooltips get an "Army production" and a "Navy production" frame: one row per training batch with unit pictures, progress, time left and clock time done, plus the time until everything is done. Source: the Barracks / Shipyard queue TNT stored (Shipyard markup not recorded).
 
