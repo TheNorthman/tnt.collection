@@ -13,7 +13,7 @@ import { parseBuildingText, parseOffers } from '../../shared/buildingFacts.js';
 import { toMovements, incomingTo, learnRoutes, MOVEMENTS_VERSION } from '../../shared/incoming.js';
 import { parseResearchFlags } from '../../shared/unitAvailability.js';
 import { settleArrivals, bookDepartures, bookNews, transferOf } from '../../shared/troopLedger.js';
-import { parseTrainingQueue } from '../../shared/trainingQueue.js';
+import { parseTrainingQueue, withTimes } from '../../shared/trainingQueue.js';
 import { parseUnitProduction, parseBonusNews, serverOffsetMs } from '../../shared/townNews.js';
 import { tnt } from '../../core/tnt.js';
 import { watchDonations } from './donationBars.js';
@@ -190,9 +190,10 @@ export function applyViewTweaks(view) {
             const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
             if (!id) return;
             const el = document.getElementById('unitConstructionList'), now = Date.now(), kind = view === 'barracks' ? 'army' : 'fleet';
-            const batches = parseTrainingQueue(el ? el.outerHTML : '').map(b => ({ units: b.units, endAt: now + b.secs * 1000 }));
+            const batches = withTimes(parseTrainingQueue(el ? el.outerHTML : ''), now);
             const rec = ((tnt.data.storage.training ||= {})[id] ||= {});
-            if (JSON.stringify(rec[kind]?.batches) === JSON.stringify(batches)) return;
+            const sig = (l) => JSON.stringify((l || []).map(b => [b.units, Math.round(b.endAt / 20000)]));   // same queue = same units, end within 20 s
+            if (sig(rec[kind]?.batches) === sig(batches)) return;
             rec[kind] = { seenAt: now, batches };
             tnt.core.storage.save();
             try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ }

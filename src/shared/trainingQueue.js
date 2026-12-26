@@ -14,24 +14,36 @@ export function parseDuration(text) {
     for (const m of t.matchAll(/(\d+)\s*([dDhHmMsS])/g)) { hit = true; s += Number(m[1]) * { d: 86400, h: 3600, m: 60, s: 1 }[m[2].toLowerCase()]; }
     return hit ? s : null;
 }
-// html of #unitConstructionList -> [{ units: { s302: 45 }, secs }] (secs = time until the batch is done, from the moment of reading)
+// html of #unitConstructionList -> [{ units: { s302: 45 }, secs, pct }] (pct = how far the running batch is, 0..1, else null) (secs = time until the batch is done, from the moment of reading)
 export function parseTrainingQueue(html) {
     const out = [];
     for (const blk of String(html || '').split(/class="unitConstructionBlock"/).slice(1)) {
         const running = /\brunning\b/.test(blk);
         const secs = parseDuration(running ? (/id="unitBuildCountDown"[^>]*>([^<]*)</.exec(blk) || [])[1] : (/In Queue[\s\S]*?<span[^>]*>([^<]*)<\/span>/i.exec(blk) || [])[1]);
         const units = unitsOf(blk);
-        if (secs !== null && Object.keys(units).length) out.push({ units, secs });
+        // the running batch's own progress bar: <div class="bar" id="unitBuildProgress" style="width: 38%;"> (proven 2026-12-26)
+        const pm = running ? /id="unitBuildProgress"[^>]*style="[^"]*width:\s*([\d.]+)%/.exec(blk) : null;
+        if (secs !== null && Object.keys(units).length) out.push({ units, secs, pct: pm ? Math.min(0.999, Number(pm[1]) / 100) : null });
     }
     return out;
 }
-// stored batches [{ units, endAt }] -> { code: count } of the batches not done yet, and the end of the first one
+// batches as stored: [{ units, endAt, startAt }] (startAt: when the batch began = now - done share of its whole time; a queued batch begins when the one before it ends)
+export function withTimes(parsed, now) {
+    let prevEnd = null;
+    return parsed.map((b) => {
+        const endAt = now + b.secs * 1000;
+        const startAt = b.pct !== null && b.pct !== undefined ? endAt - (b.secs * 1000) / (1 - b.pct) : prevEnd;
+        prevEnd = endAt;
+        return { units: b.units, endAt, ...(startAt !== null && startAt !== undefined ? { startAt: Math.round(startAt) } : {}) };
+    });
+}
+// stored batches -> { units: { code: count } of the batches not done yet, next: end of the first one, byCode: { code: the first batch holding it } }
 export function pendingUnits(batches, now) {
-    const units = {}; let next = null;
+    const units = {}, byCode = {}; let next = null;
     for (const b of batches || []) {
         if (!(b.endAt > now)) continue;
-        for (const [c, n] of Object.entries(b.units || {})) units[c] = (units[c] || 0) + n;
+        for (const [c, n] of Object.entries(b.units || {})) { units[c] = (units[c] || 0) + n; if (!byCode[c] || b.endAt < byCode[c].endAt) byCode[c] = b; }
         if (next === null || b.endAt < next) next = b.endAt;
     }
-    return { units, next };
+    return { units, next, byCode };
 }

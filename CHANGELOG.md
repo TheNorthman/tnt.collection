@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Progress strip under the units in training (3.5.0-dev.82)
+- The "+45" cells in the Army and Navy tables get a thin strip at the bottom like the Transport column: green for the part of the batch that is done, a 1 px line at its end. The start comes from the game's own progress bar of the running batch (`#unitBuildProgress` width %, proven) together with the time left; a queued batch starts when the one before it ends. The strip moves when the table is drawn again (not every second).
+
 ### Units in training shown in the Army and Navy cells (3.5.0-dev.81)
 - When you open a Barracks or Shipyard TNT reads the side box "Construction queue" (markup from Ronny's report: `#unitConstructionList`, one `unitConstructionBlock` per batch, unit class `sNNN` and `unitcounttextlabel`) and stores per town the batches with their end time (`storage.training`). The Army and Navy cells show small green "+45" under the count while a batch is not done (hover: how long until the first batch is done). It disappears when the time is up; the real count comes with the next read of the troops or the Mayor's news. Ships: the Shipyard box is assumed to look the same (not seen). Nothing is read until you open the building, so a town you have not opened shows nothing. The time of a batch in the queue ("In Queue - 1h 3m") is assumed to be the time until that batch is done.
 
