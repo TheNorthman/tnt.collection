@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.110
+// @version      3.5.0-dev.111
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5914,6 +5914,14 @@
           tnt.debug?.report?.("troops: arrivals booked", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), entries: ledger2.entries.slice(-6) });
         }
       };
+      tnt.debug?.probe?.("troops: tooltip row order", () => {
+        const st = tnt.data.storage, ids = [...new Set((st.troopMoves?.events || []).filter((e) => e.own && e.to?.id).map((e) => e.to.id))], out = {};
+        for (const id of ids) for (const k of ["army", "fleet"]) {
+          const h = String(tnt.tooltip.transportTip(id, k) || "");
+          out[`${id} ${k}`] = { from: [...h.matchAll(/color:#6b5d3c;">([^<]+)<\/span><\/td>/g)].map((m) => m[1]).join(" > "), lines: (h.match(/<tr style="border-top/g) || []).length, title: /Troop movements/.test(h) };
+        }
+        return { ev: (st.troopMoves?.events || []).filter((e) => e.own).map((e) => ({ id: e.id, to: e.to?.name, from: e.from?.name, soldiers: e.soldiers, warShips: e.warShips })), out };
+      });
       tnt.debug?.probe?.("troops: moves and ledger", () => {
         const st = tnt.data.storage, now = Date.now(), L = st.troopLedger || {};
         return {

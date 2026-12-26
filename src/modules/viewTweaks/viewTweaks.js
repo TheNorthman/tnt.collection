@@ -387,6 +387,15 @@ export const viewTweaksModule = {
             }
         };
         // dev report: what the General's list gave us and what was booked (why an arrival is missing from the Army table)
+        // dev report: the order and kinds of the rows of the Army / Navy table tooltips (Ronny 2026-12-26: the Army table one had the wrong order)
+        tnt.debug?.probe?.('troops: tooltip row order', () => {
+            const st = tnt.data.storage, ids = [...new Set((st.troopMoves?.events || []).filter(e => e.own && e.to?.id).map(e => e.to.id))], out = {};
+            for (const id of ids) for (const k of ['army', 'fleet']) {
+                const h = String(tnt.tooltip.transportTip(id, k) || '');
+                out[`${id} ${k}`] = { from: [...h.matchAll(/color:#6b5d3c;">([^<]+)<\/span><\/td>/g)].map(m => m[1]).join(' > '), lines: (h.match(/<tr style="border-top/g) || []).length, title: /Troop movements/.test(h) };
+            }
+            return { ev: (st.troopMoves?.events || []).filter(e => e.own).map(e => ({ id: e.id, to: e.to?.name, from: e.from?.name, soldiers: e.soldiers, warShips: e.warShips })), out };
+        });
         tnt.debug?.probe?.('troops: moves and ledger', () => {
             const st = tnt.data.storage, now = Date.now(), L = st.troopLedger || {};
             return { listSeenAgoSec: st.troopMoves ? Math.round((now - st.troopMoves.seenAt) / 1000) : null,

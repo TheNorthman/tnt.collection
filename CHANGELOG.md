@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Troop movements tooltip order in the Army table: probe (3.5.0-dev.111)
+- Ronny: the Navy table's tooltip is right (Army above, a line, Navy lowest) but the Army table's tooltip shows Army first, Navy below and no line (it should be Navy above, a line, Army lowest). The code (incomingBlock in cellTips.js) sorts by kind with the hovered table's kind last and a line above it, and a test of it with the real moves from the dev report gives the right order for both tables, so the cause is not found yet. dev.111 only adds the dev report probe "troops: tooltip row order" (rows, kinds and line count the code builds for each target town). Unverified: the cause.
+
 ### Troop movements tooltip: loading shown as loading, bars for unseen departures (3.5.0-dev.110)
 - Ronny sent an army Odense to Herning: the Herning tooltip showed "~1m" and no progress, then (after the number "corrected") a bar for the army but never for the navy movement. Cause 1: a deployment is first *loading*; the General's list gives the end of loading, and TNT showed that countdown as if it were the arrival (journey time of the route unknown). The list is read again 3 s after loading ends, which then gave the real arrival. Now a loading movement shows "after loading ~Xm" with a red loading part and a faint green journey part (the real journey once known). Cause 2: the game's list has no start time, so a bar needs the departure; the fleet "Svendborg to Herning" was not seen leaving and its route/ship set was never timed. Now such a movement gets a striped bar that counts from the first sight (title says the real trip is longer); a timed one keeps the solid bar.
 - Unverified: whether the striped bar is accepted by Ronny; the journey of the navy stays unknown until a fleet is seen leaving on that route.
