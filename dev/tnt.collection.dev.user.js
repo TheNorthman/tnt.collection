@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.90
+// @version      3.5.0-dev.91
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -11936,7 +11936,14 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       html += "</tr>";
       const num12 = (n2) => n2 ? n2.toLocaleString() : "";
       const tipCell = (info, cid) => ` tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="${info}" data-city-id="${cid}`;
-      const pendAll = {};
+      const pendAll = {}, comeAll = {};
+      const coming = {};
+      for (const e of tnt.data.storage.troopMoves?.events || []) {
+        if (!e.own || e.hostile || !Number.isFinite(e.arriveAt) || !(e.arriveAt > Date.now())) continue;
+        const t = transferOf(e)[kind], id = String(e.to?.id);
+        for (const [c, n2] of Object.entries(t)) (coming[id] || (coming[id] = {}))[c] = (coming[id][c] || 0) + n2;
+      }
+      const tags = (come, train, titleCome, titleTrain) => come || train ? `<span style="float:left;font-size:9px;line-height:14px;font-weight:normal;">${come ? `<span style="color:#2a7a2a;" title="${titleCome}">+${come.toLocaleString()}</span>` : ""}${come && train ? " " : ""}${train ? `<span style="color:#c0392b;" title="${titleTrain}">+${train.toLocaleString()}</span>` : ""}</span>` : "";
       sortedCityIds.forEach((cityId) => {
         const city = cities[cityId];
         if (!city) return;
@@ -11949,12 +11956,14 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         defs.forEach((u) => {
           const n2 = known ? city[kind][u.code] || 0 : 0;
           sum2 += n2;
+          const comeN = (coming[cityId] || {})[u.code] || 0;
           const pend = pendingUnits(tnt.data.storage.training?.[cityId]?.[kind]?.batches, Date.now()), more = pend.units[u.code] || 0;
           if (more) pendAll[u.code] = (pendAll[u.code] || 0) + more;
-          const dim = known && !n2 && !more && statusIn(u, city) === false;
+          if (comeN) comeAll[u.code] = (comeAll[u.code] || 0) + comeN;
+          const dim = known && !n2 && !more && !comeN && statusIn(u, city) === false;
           const tb = more ? pend.byCode[u.code] : null, tp = tb && tb.startAt ? Math.max(0, Math.min(1, (Date.now() - tb.startAt) / (tb.endAt - tb.startAt))) : null;
           const bar3 = tp === null ? "" : `<span style="position:absolute;left:0;right:0;bottom:0;height:4px;pointer-events:none;"><span style="position:absolute;left:0;width:${(tp * 100).toFixed(1)}%;top:0;bottom:0;background:#7cc47c;"></span><span style="position:absolute;left:${(tp * 100).toFixed(1)}%;width:1px;top:0;bottom:0;background:#555;"></span></span>`;
-          html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? " tnt_unavail" : ""}${known && n2 ? tipCell("unitcell:" + u.code, cityId) : ""}"${known && n2 ? ` data-unit="${u.code}"` : ""} style="padding:4px;text-align:right;border:1px solid #000;${more ? "position:relative;" : ""}${dim ? DIM_BG : "background-color:#fdf7dd;"}">${bar3}${more ? `<span style="float:left;font-size:9px;line-height:14px;color:#2a7a2a;font-weight:normal;" title="${more.toLocaleString()} in training, the first batch is done in ${formatDuration((pend.next - Date.now()) / 1e3)}">+${more.toLocaleString()}</span>` : ""}${known ? num12(n2) : "?"}</td>`;
+          html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? " tnt_unavail" : ""}${known && n2 ? tipCell("unitcell:" + u.code, cityId) : ""}"${known && n2 ? ` data-unit="${u.code}"` : ""} style="padding:4px;text-align:right;border:1px solid #000;${more || comeN ? "position:relative;" : ""}${dim ? DIM_BG : "background-color:#fdf7dd;"}">${bar3}${tags(comeN, more, `${comeN.toLocaleString()} on their way to this town`, `${more.toLocaleString()} in training, the first batch is done in ${formatDuration((pend.next - Date.now()) / 1e3)}`)}${known ? num12(n2) : "?"}</td>`;
         });
         html += `<td class="tnt_unit tnt_${kind}_sum${known && sum2 ? tipCell(kind === "army" ? "army" : "navy", cityId) : ""}"${known && sum2 ? ' data-sumcell="1"' : ""} style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num12(sum2) : "?"}</td>`;
         const dmg = known ? groupMaxDamage(city[kind]).total : 0;
@@ -11971,7 +11980,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       defs.forEach((u) => {
         const n2 = totals[u.code] || 0;
         all += n2;
-        html += `<td class="tnt_total${n2 ? tipCell("unitcell:" + u.code, "all") : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${pendAll[u.code] ? `<span style="float:left;font-size:9px;line-height:14px;color:#2a7a2a;font-weight:normal;" title="${pendAll[u.code].toLocaleString()} in training in all towns">+${pendAll[u.code].toLocaleString()}</span>` : ""}${num12(n2)}</td>`;
+        html += `<td class="tnt_total${n2 ? tipCell("unitcell:" + u.code, "all") : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${tags(comeAll[u.code] || 0, pendAll[u.code] || 0, `${(comeAll[u.code] || 0).toLocaleString()} on their way to all towns`, `${(pendAll[u.code] || 0).toLocaleString()} in training in all towns`)}${num12(n2)}</td>`;
       });
       html += `<td class="tnt_total${all ? " tnt_tooltip_target" : ""}"${all ? ` data-tooltip-section="resource" data-tooltip-context="header" data-resource="${kind === "army" ? "militaryUnits" : "navy"}"` : ""} style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num12(all)}</td>`;
       const allDmg = groupMaxDamage(totals).total;

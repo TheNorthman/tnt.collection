@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Arriving units in green, units in training in red (3.5.0-dev.91)
+- Army and Navy cells show a small green +N for soldiers or war ships of yours on their way to that town (from the General's list), and a red +N for units in training. Both also in the Total row.
+
 ### Progress strip for troop and ship movements (3.5.0-dev.90)
 - The Transport column of the Army and Navy tables gets the same strip as the Resources table (green = done, thin line at the end) for the soonest movement. The departure is known only for movements that TNT or the game's own dialog sent a moment before the General's list was read; older movements have no strip (the game's list gives no start time).
 
