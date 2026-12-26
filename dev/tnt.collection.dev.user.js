@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.91
+// @version      3.5.0-dev.92
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -11374,6 +11374,21 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   var GOODS_COLOR = { wood: "#8b5a2b", wine: "#8e44ad", marble: "#9a9a9a", crystal: "#4a90d9", sulfur: "#e8cf1c" };
   var GROUP_TH_STYLE = "background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;";
   var groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
+  var unitTags = (come, train, titleCome, titleTrain) => come || train ? `<span style="float:left;font-size:9px;line-height:14px;font-weight:normal;">${come ? `<span style="color:#2a7a2a;" title="${titleCome}">+${come.toLocaleString()}</span>` : ""}${come && train ? " " : ""}${train ? `<span style="color:#c0392b;" title="${titleTrain}">+${train.toLocaleString()}</span>` : ""}</span>` : "";
+  var unitExtras = (kind, cityId) => {
+    const now = Date.now(), sum2 = (o) => Object.values(o).reduce((a, n2) => a + n2, 0);
+    let come = 0, train = 0;
+    for (const e of tnt.data.storage.troopMoves?.events || []) {
+      if (!e.own || e.hostile || !Number.isFinite(e.arriveAt) || !(e.arriveAt > now)) continue;
+      if (cityId !== null && String(e.to?.id) !== String(cityId)) continue;
+      come += sum2(transferOf(e)[kind]);
+    }
+    for (const [id, rec] of Object.entries(tnt.data.storage.training || {})) {
+      if (cityId !== null && String(id) !== String(cityId)) continue;
+      train += sum2(pendingUnits(rec?.[kind]?.batches, now).units);
+    }
+    return { come, train };
+  };
   tnt.tableBuilder = {
     // Config mode per table (gear button in the City header), see configMode.js
     configMode: { resources: false, buildings: false },
@@ -11775,11 +11790,17 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         p.military = seg(() => {
           if (settings.showMilitaryUnits) {
             const militaryUnitsDisplay = city.militaryUnits !== null && city.militaryUnits !== void 0 ? city.militaryUnits.toLocaleString() : "-";
-            html += `<td class="tnt_military_units tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="army" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${militaryUnitsDisplay}</td>`;
+            html += `<td class="tnt_military_units tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="army" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${(() => {
+              const x = unitExtras("army", cityId);
+              return unitTags(x.come, x.train, "soldiers on their way to this town", "soldiers in training");
+            })()}${militaryUnitsDisplay}</td>`;
           }
           if (settings.showNavy) {
             const navyDisplay = city.navy !== null && city.navy !== void 0 ? city.navy.toLocaleString() : "-";
-            html += `<td class="tnt_navy tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="navy" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${navyDisplay}</td>`;
+            html += `<td class="tnt_navy tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="navy" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${(() => {
+              const x = unitExtras("fleet", cityId);
+              return unitTags(x.come, x.train, "war ships on their way to this town", "war ships in training");
+            })()}${navyDisplay}</td>`;
           }
         });
         p.mines = seg(() => {
@@ -11855,11 +11876,17 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       tp.military = seg(() => {
         if (settings.showMilitaryUnits) {
           const totalMilitary = totals.militaryUnits !== null ? totals.militaryUnits.toLocaleString() : "-";
-          html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totalMilitary}</td>`;
+          html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${(() => {
+            const x = unitExtras("army", null);
+            return unitTags(x.come, x.train, "soldiers on their way to all towns", "soldiers in training in all towns");
+          })()}${totalMilitary}</td>`;
         }
         if (settings.showNavy) {
           const totalNavy = totals.navy !== null ? totals.navy.toLocaleString() : "-";
-          html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totalNavy}</td>`;
+          html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${(() => {
+            const x = unitExtras("fleet", null);
+            return unitTags(x.come, x.train, "war ships on their way to all towns", "war ships in training in all towns");
+          })()}${totalNavy}</td>`;
         }
       });
       tp.mines = seg(() => {

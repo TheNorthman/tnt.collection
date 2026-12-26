@@ -24,6 +24,23 @@ const RESOURCE_GROUPS = ['cityInfo', 'resources', 'military', 'mines', 'transpor
 const GOODS_COLOR = { wood: '#8b5a2b', wine: '#8e44ad', marble: '#9a9a9a', crystal: '#4a90d9', sulfur: '#e8cf1c' };
 const GROUP_TH_STYLE = 'background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;';
 const groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
+// small numbers in front of a unit count: green = on their way to the town, red = in training (Ronny, 2026-12-26)
+const unitTags = (come, train, titleCome, titleTrain) => (come || train) ? `<span style="float:left;font-size:9px;line-height:14px;font-weight:normal;">${come ? `<span style="color:#2a7a2a;" title="${titleCome}">+${come.toLocaleString()}</span>` : ''}${come && train ? ' ' : ''}${train ? `<span style="color:#c0392b;" title="${titleTrain}">+${train.toLocaleString()}</span>` : ''}</span>` : '';
+// own units on their way to a town (General's list) and in training there, summed over all unit types of army or fleet; cityId null = all towns
+const unitExtras = (kind, cityId) => {
+    const now = Date.now(), sum = (o) => Object.values(o).reduce((a, n) => a + n, 0);
+    let come = 0, train = 0;
+    for (const e of (tnt.data.storage.troopMoves?.events || [])) {
+        if (!e.own || e.hostile || !Number.isFinite(e.arriveAt) || !(e.arriveAt > now)) continue;
+        if (cityId !== null && String(e.to?.id) !== String(cityId)) continue;
+        come += sum(transferOf(e)[kind]);
+    }
+    for (const [id, rec] of Object.entries(tnt.data.storage.training || {})) {
+        if (cityId !== null && String(id) !== String(cityId)) continue;
+        train += sum(pendingUnits(rec?.[kind]?.batches, now).units);
+    }
+    return { come, train };
+};
 // Table builder - Complete implementation matching working HTML structure
 tnt.tableBuilder = {
     // Config mode per table (gear button in the City header), see configMode.js
@@ -467,11 +484,11 @@ tnt.tableBuilder = {
             p.military = seg(() => {
             if (settings.showMilitaryUnits) {
                 const militaryUnitsDisplay = city.militaryUnits !== null && city.militaryUnits !== undefined ? city.militaryUnits.toLocaleString() : '-';
-                html += `<td class="tnt_military_units tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="army" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${militaryUnitsDisplay}</td>`;
+                html += `<td class="tnt_military_units tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="army" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${(() => { const x = unitExtras('army', cityId); return unitTags(x.come, x.train, 'soldiers on their way to this town', 'soldiers in training'); })()}${militaryUnitsDisplay}</td>`;
             }
             if (settings.showNavy) {
                 const navyDisplay = city.navy !== null && city.navy !== undefined ? city.navy.toLocaleString() : '-';
-                html += `<td class="tnt_navy tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="navy" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${navyDisplay}</td>`;
+                html += `<td class="tnt_navy tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="navy" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;">${(() => { const x = unitExtras('fleet', cityId); return unitTags(x.come, x.train, 'war ships on their way to this town', 'war ships in training'); })()}${navyDisplay}</td>`;
             }
             });
             p.mines = seg(() => {
@@ -551,11 +568,11 @@ tnt.tableBuilder = {
         tp.military = seg(() => {
         if (settings.showMilitaryUnits) {
             const totalMilitary = totals.militaryUnits !== null ? totals.militaryUnits.toLocaleString() : '-';
-            html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totalMilitary}</td>`;
+            html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${(() => { const x = unitExtras('army', null); return unitTags(x.come, x.train, 'soldiers on their way to all towns', 'soldiers in training in all towns'); })()}${totalMilitary}</td>`;
         }
         if (settings.showNavy) {
             const totalNavy = totals.navy !== null ? totals.navy.toLocaleString() : '-';
-            html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${totalNavy}</td>`;
+            html += `<td class="tnt_total" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${(() => { const x = unitExtras('fleet', null); return unitTags(x.come, x.train, 'war ships on their way to all towns', 'war ships in training in all towns'); })()}${totalNavy}</td>`;
         }
         });
         tp.mines = seg(() => {
