@@ -394,7 +394,7 @@ export const viewTweaksModule = {
                 const h = String(tnt.tooltip.transportTip(id, k) || '');
                 out[`${id} ${k}`] = { from: [...h.matchAll(/color:#6b5d3c;">([^<]+)<\/span><\/td>/g)].map(m => m[1]).join(' > '), lines: (h.match(/<tr style="border-top/g) || []).length, title: /Troop movements/.test(h) };
             }
-            return { ev: (st.troopMoves?.events || []).filter(e => e.own).map(e => ({ id: e.id, to: e.to?.name, from: e.from?.name, soldiers: e.soldiers, warShips: e.warShips })), out };
+            return { lastBuilt: tnt.tooltip.lastTroopTip || 'none yet (hover a troop movement cell)', ev: (st.troopMoves?.events || []).filter(e => e.own).map(e => ({ id: e.id, to: e.to?.name, from: e.from?.name, soldiers: e.soldiers, warShips: e.warShips })), out };
         });
         tnt.debug?.probe?.('troops: moves and ledger', () => {
             const st = tnt.data.storage, now = Date.now(), L = st.troopLedger || {};

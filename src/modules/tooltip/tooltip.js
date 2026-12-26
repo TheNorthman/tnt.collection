@@ -377,6 +377,14 @@ tnt.tooltip = {
 
         const showTooltip = (element, ev) => {
             try {
+                if (typeof html === 'function') { const h = html(); if (!h) return; return showHtml(element, ev, h); }   // built when hovered (the movement tooltips: their bars must show the time of the hover)
+                return showHtml(element, ev, html);
+            } catch (err) {
+                tnt.core.debug.warn('TNT: Tooltip bind failed: ' + err, 2);
+            }
+        };
+        const showHtml = (element, ev, html) => {
+            try {
                 BubbleTips.clear?.();
                 BubbleTips.init?.();
                 $(BubbleTips.infoNode).css({ 'z-index': '100000001', 'display': 'block', 'pointer-events': 'none' });

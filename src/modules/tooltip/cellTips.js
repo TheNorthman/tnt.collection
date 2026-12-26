@@ -544,6 +544,7 @@ Object.assign(tnt.tooltip, {
         const city = tnt.data.storage.city?.[cityId];
         const inc = cityId ? incomingBlock(cityId, null, true, troopsOnly) : null;
         if (!inc) return null;
+        if (troopsOnly) tnt.tooltip.lastTroopTip = { at: new Date().toTimeString().slice(0, 8), town: cityId, kind: troopsOnly, rows: (inc.fleets || []).map(f => `${f.other?.name}:${f.soldiers}/${f.warShips}`), lines: (inc.html.match(/<tr style="border-top/g) || []).length };   // dev report probe
         return tip({ minWidth: 300, title: cityLabel(city, `City ${cityId}`), topLines: [[inc.html]], age: inc.seenAgo });
     },
 
@@ -1202,9 +1203,10 @@ Object.assign(tnt.tooltip, {
             case 'damage-army': return tnt.tooltip.damageTip(cityId, 'army');
             case 'damage-fleet': return tnt.tooltip.damageTip(cityId, 'fleet');
             case 'total': return tnt.tooltip.totalTip($el.data('total-res'));
-            case 'transport': return tnt.tooltip.transportTip(cityId);
-            case 'troopMoves': case 'troopMovesArmy': return tnt.tooltip.transportTip(cityId, 'army');
-            case 'troopMovesFleet': return tnt.tooltip.transportTip(cityId, 'fleet');
+            // built when hovered, not when the table is drawn: the order of the rows and the progress bars use the data and the time of the hover
+            case 'transport': return () => tnt.tooltip.transportTip(cityId);
+            case 'troopMoves': case 'troopMovesArmy': return () => tnt.tooltip.transportTip(cityId, 'army');
+            case 'troopMovesFleet': return () => tnt.tooltip.transportTip(cityId, 'fleet');
             case 'gold': return tnt.tooltip.goldTip(cityId);
             case 'goldHeader': return tnt.tooltip.goldHeaderTip();
             case 'happiness': return tnt.tooltip.happinessTip(cityId);

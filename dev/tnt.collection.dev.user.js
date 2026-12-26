@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.112
+// @version      3.5.0-dev.113
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5920,7 +5920,7 @@
           const h = String(tnt.tooltip.transportTip(id, k) || "");
           out[`${id} ${k}`] = { from: [...h.matchAll(/color:#6b5d3c;">([^<]+)<\/span><\/td>/g)].map((m) => m[1]).join(" > "), lines: (h.match(/<tr style="border-top/g) || []).length, title: /Troop movements/.test(h) };
         }
-        return { ev: (st.troopMoves?.events || []).filter((e) => e.own).map((e) => ({ id: e.id, to: e.to?.name, from: e.from?.name, soldiers: e.soldiers, warShips: e.warShips })), out };
+        return { lastBuilt: tnt.tooltip.lastTroopTip || "none yet (hover a troop movement cell)", ev: (st.troopMoves?.events || []).filter((e) => e.own).map((e) => ({ id: e.id, to: e.to?.name, from: e.from?.name, soldiers: e.soldiers, warShips: e.warShips })), out };
       });
       tnt.debug?.probe?.("troops: moves and ledger", () => {
         const st = tnt.data.storage, now = Date.now(), L = st.troopLedger || {};
@@ -14176,12 +14176,24 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       $el.off("mouseover.tnt mouseout.tnt");
       const showTooltip = (element, ev) => {
         try {
+          if (typeof html === "function") {
+            const h = html();
+            if (!h) return;
+            return showHtml(element, ev, h);
+          }
+          return showHtml(element, ev, html);
+        } catch (err) {
+          tnt.core.debug.warn("TNT: Tooltip bind failed: " + err, 2);
+        }
+      };
+      const showHtml = (element, ev, html2) => {
+        try {
           BubbleTips.clear?.();
           BubbleTips.init?.();
           $(BubbleTips.infoNode).css({ "z-index": "100000001", "display": "block", "pointer-events": "none" });
           $(BubbleTips.bubbleNode).css("pointer-events", "none");
           $(".tnt_wide_fix").css({ "max-width": "", "width": "", "min-width": "" }).removeClass("tnt_wide_fix");
-          BubbleTips.bindBubbleTip(6, 13, html, null, element, false);
+          BubbleTips.bindBubbleTip(6, 13, html2, null, element, false);
           if (ev && BubbleTips.infotip && BubbleTips.infoNode) {
             const $tip = $(BubbleTips.infotip);
             const pos = placeTip({ x: ev.clientX, y: ev.clientY, w: $tip.outerWidth(), h: $tip.outerHeight(), vw: $(window).width(), vh: $(window).height(), prev: null });
@@ -15110,6 +15122,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const city = tnt.data.storage.city?.[cityId];
       const inc = cityId ? incomingBlock(cityId, null, true, troopsOnly) : null;
       if (!inc) return null;
+      if (troopsOnly) tnt.tooltip.lastTroopTip = { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), town: cityId, kind: troopsOnly, rows: (inc.fleets || []).map((f) => `${f.other?.name}:${f.soldiers}/${f.warShips}`), lines: (inc.html.match(/<tr style="border-top/g) || []).length };
       return tip({ minWidth: 300, title: cityLabel(city, `City ${cityId}`), topLines: [[inc.html]], age: inc.seenAgo });
     },
     // Population cell: where the inhabitants are (mine workers, free citizens, the rest) and the town income.
@@ -15824,13 +15837,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           return tnt.tooltip.damageTip(cityId, "fleet");
         case "total":
           return tnt.tooltip.totalTip($el.data("total-res"));
+        // built when hovered, not when the table is drawn: the order of the rows and the progress bars use the data and the time of the hover
         case "transport":
-          return tnt.tooltip.transportTip(cityId);
+          return () => tnt.tooltip.transportTip(cityId);
         case "troopMoves":
         case "troopMovesArmy":
-          return tnt.tooltip.transportTip(cityId, "army");
+          return () => tnt.tooltip.transportTip(cityId, "army");
         case "troopMovesFleet":
-          return tnt.tooltip.transportTip(cityId, "fleet");
+          return () => tnt.tooltip.transportTip(cityId, "fleet");
         case "gold":
           return tnt.tooltip.goldTip(cityId);
         case "goldHeader":
