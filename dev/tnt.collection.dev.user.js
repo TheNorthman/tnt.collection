@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.102
+// @version      3.5.0-dev.103
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -10397,7 +10397,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         if (th && Number.isFinite(th.bonus?.wine) && Number.isFinite(th.satisfaction) && Number.isFinite(prev.wineBonusNow) && (prev.wineBonusAt || 0) > (th.seenAt || 0) && prev.wineBonusNow !== th.bonus.wine) {
           const sat = th.satisfaction + prev.wineBonusNow - th.bonus.wine;
           const known2 = Object.entries(tnt.data.storage.city || {}).filter(([id, c]) => String(id) !== String(currentCityId) && c?.townHall && !c.townHall.estimated).map(([, c]) => c.townHall);
-          const ms = cityData.moodSeen, mood = ms && moodFace(ms.mood) && (ms.seenAt || 0) >= (prev.wineBonusAt || 0) ? ms.mood : moodForSatisfaction(sat, known2);
+          const fresh2 = [cityData.moodSeen, cityData.tavern].filter((c) => c && moodFace(c.mood) && (c.seenAt || 0) > (th.seenAt || 0)).sort((x, y) => (y.seenAt || 0) - (x.seenAt || 0))[0], mood = fresh2 ? fresh2.mood : moodForSatisfaction(sat, known2);
           cityData.townHall = { ...th, satisfaction: sat, bonus: { ...th.bonus, wine: prev.wineBonusNow }, estimated: true, ...mood ? { mood, moodAt: Date.now() } : {} };
         }
       }

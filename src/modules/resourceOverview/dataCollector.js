@@ -172,7 +172,7 @@ tnt.dataCollector = {
               const sat = th.satisfaction + prev.wineBonusNow - th.bonus.wine;
               // the smiley follows the figure: the word of the nearest town whose figure and word the game gave (Ronny 2026-12-25: number moved, icon stayed)
               const known = Object.entries(tnt.data.storage.city || {}).filter(([id, c]) => String(id) !== String(currentCityId) && c?.townHall && !c.townHall.estimated).map(([, c]) => c.townHall);
-              const ms = cityData.moodSeen, mood = (ms && moodFace(ms.mood) && (ms.seenAt || 0) >= (prev.wineBonusAt || 0)) ? ms.mood : moodForSatisfaction(sat, known);   // the smiley read from the Tavern window after the change wins over the guess
+              const fresh = [cityData.moodSeen, cityData.tavern].filter(c => c && moodFace(c.mood) && (c.seenAt || 0) > (th.seenAt || 0)).sort((x, y) => (y.seenAt || 0) - (x.seenAt || 0))[0], mood = fresh ? fresh.mood : moodForSatisfaction(sat, known);   // a smiley the game showed after the Town Hall visit (Tavern window or Cheers! reply) wins over the guess
               cityData.townHall = { ...th, satisfaction: sat, bonus: { ...th.bonus, wine: prev.wineBonusNow }, estimated: true, ...(mood ? { mood, moodAt: Date.now() } : {}) };
           } }
 
