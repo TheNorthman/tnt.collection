@@ -13,6 +13,7 @@ import { parseBuildingText, parseOffers } from '../../shared/buildingFacts.js';
 import { toMovements, incomingTo, learnRoutes, MOVEMENTS_VERSION } from '../../shared/incoming.js';
 import { parseResearchFlags } from '../../shared/unitAvailability.js';
 import { settleArrivals, bookDepartures, bookNews, transferOf } from '../../shared/troopLedger.js';
+import { parseTrainingQueue } from '../../shared/trainingQueue.js';
 import { parseUnitProduction, parseBonusNews, serverOffsetMs } from '../../shared/townNews.js';
 import { tnt } from '../../core/tnt.js';
 import { watchDonations } from './donationBars.js';
@@ -184,6 +185,20 @@ export function applyViewTweaks(view) {
             tnt.dataCollector.show();
         } catch (e) { debug(`building view read failed: ${e.message}`, 1); }
     }, 700);
+    if (view === 'barracks' || view === 'shipyard') setTimeout(() => {   // units in training: the side box "Construction queue" (no box = nothing in training)
+        try {
+            const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+            if (!id) return;
+            const el = document.getElementById('unitConstructionList'), now = Date.now(), kind = view === 'barracks' ? 'army' : 'fleet';
+            const batches = parseTrainingQueue(el ? el.outerHTML : '').map(b => ({ units: b.units, endAt: now + b.secs * 1000 }));
+            const rec = ((tnt.data.storage.training ||= {})[id] ||= {});
+            if (JSON.stringify(rec[kind]?.batches) === JSON.stringify(batches)) return;
+            rec[kind] = { seenAt: now, batches };
+            tnt.core.storage.save();
+            try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ }
+            tnt.debug?.report?.('training: queue read', { at: new Date().toTimeString().slice(0, 8), view, city: id, batches });
+        } catch (e) { debug(`training queue read failed: ${e.message}`, 1); }
+    }, 900);
     if (tnt.debug?.report && PROBE_VIEWS.includes(view)) setTimeout(() => {
         const box = document.getElementById('mainview') || document.querySelector('.dialog, #container');
         const text = (box?.innerText || '').replace(/\s+/g, ' ').trim();

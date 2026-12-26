@@ -14,6 +14,7 @@ const capitalMark = (city) => (city && city.isCapital ? '<img class="tnt_capital
 import { applyGroupOrder, moveGroup, sortColumnsByGroup } from './groupOrder.js';
 import { orderTableColumns, moveColumn } from './columnOrder.js';
 import { applyConfigMode, HIDE_OPTION } from './configMode.js';
+import { pendingUnits } from '../../shared/trainingQueue.js';
 import { moodFace, empireMood } from '../../shared/mood.js';
 import { bind as bindTroopSend, paint as paintTroopSend } from './troopSend.js';
 
@@ -651,8 +652,9 @@ tnt.tableBuilder = {
             defs.forEach(u => {
                 const n = known ? (city[kind][u.code] || 0) : 0;
                 sum += n;
-                const dim = known && !n && statusIn(u, city) === false;
-                html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? ' tnt_unavail' : ''}${known && n ? tipCell('unitcell:' + u.code, cityId) : ''}"${known && n ? ` data-unit="${u.code}"` : ''} style="padding:4px;text-align:right;border:1px solid #000;${dim ? DIM_BG : 'background-color:#fdf7dd;'}">${known ? num(n) : '?'}</td>`;
+                const pend = pendingUnits(tnt.data.storage.training?.[cityId]?.[kind]?.batches, Date.now()), more = pend.units[u.code] || 0;   // units in training (Barracks/Shipyard queue)
+                const dim = known && !n && !more && statusIn(u, city) === false;
+                html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? ' tnt_unavail' : ''}${known && n ? tipCell('unitcell:' + u.code, cityId) : ''}"${known && n ? ` data-unit="${u.code}"` : ''} style="padding:4px;text-align:right;border:1px solid #000;${dim ? DIM_BG : 'background-color:#fdf7dd;'}">${known ? num(n) : '?'}${more ? `<div style="font-size:9px;line-height:9px;color:#2a7a2a;font-weight:normal;" title="${more.toLocaleString()} in training, the first batch is done in ${formatDuration((pend.next - Date.now()) / 1000)}">+${more.toLocaleString()}</div>` : ''}</td>`;
             });
             html += `<td class="tnt_unit tnt_${kind}_sum${known && sum ? tipCell(kind === 'army' ? 'army' : 'navy', cityId) : ''}"${known && sum ? ' data-sumcell="1"' : ''} style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num(sum) : '?'}</td>`;
             const dmg = known ? groupMaxDamage(city[kind]).total : 0;

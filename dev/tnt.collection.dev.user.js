@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.80
+// @version      3.5.0-dev.81
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5219,6 +5219,42 @@
     return changed;
   }
 
+  // src/shared/trainingQueue.js
+  var unitsOf = (s) => {
+    const units = {};
+    for (const m of String(s).matchAll(/class="[^"]*\bs(\d{3})\b[^"]*"[^>]*>\s*<\/div>\s*<div class="unitcounttextlabel">\s*([\d,.]+)\s*</g)) units["s" + m[1]] = (units["s" + m[1]] || 0) + Number(m[2].replace(/[,.]/g, ""));
+    return units;
+  };
+  function parseDuration(text2) {
+    const t = String(text2 || "");
+    let s = 0, hit = false;
+    for (const m of t.matchAll(/(\d+)\s*([dDhHmMsS])/g)) {
+      hit = true;
+      s += Number(m[1]) * { d: 86400, h: 3600, m: 60, s: 1 }[m[2].toLowerCase()];
+    }
+    return hit ? s : null;
+  }
+  function parseTrainingQueue(html) {
+    const out = [];
+    for (const blk of String(html || "").split(/class="unitConstructionBlock"/).slice(1)) {
+      const running = /\brunning\b/.test(blk);
+      const secs = parseDuration(running ? (/id="unitBuildCountDown"[^>]*>([^<]*)</.exec(blk) || [])[1] : (/In Queue[\s\S]*?<span[^>]*>([^<]*)<\/span>/i.exec(blk) || [])[1]);
+      const units = unitsOf(blk);
+      if (secs !== null && Object.keys(units).length) out.push({ units, secs });
+    }
+    return out;
+  }
+  function pendingUnits(batches, now) {
+    const units = {};
+    let next = null;
+    for (const b of batches || []) {
+      if (!(b.endAt > now)) continue;
+      for (const [c, n2] of Object.entries(b.units || {})) units[c] = (units[c] || 0) + n2;
+      if (next === null || b.endAt < next) next = b.endAt;
+    }
+    return { units, next };
+  }
+
   // src/shared/townNews.js
   var num10 = (s) => parseInt(String(s).replace(/[^\d]/g, ""), 10) || 0;
   function parseUnitProduction(html) {
@@ -5545,6 +5581,26 @@
         debug(`building view read failed: ${e.message}`, 1);
       }
     }, 700);
+    if (view === "barracks" || view === "shipyard") setTimeout(() => {
+      var _a, _b;
+      try {
+        const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+        if (!id) return;
+        const el = document.getElementById("unitConstructionList"), now = Date.now(), kind = view === "barracks" ? "army" : "fleet";
+        const batches = parseTrainingQueue(el ? el.outerHTML : "").map((b) => ({ units: b.units, endAt: now + b.secs * 1e3 }));
+        const rec = (_b = (_a = tnt.data.storage).training || (_a.training = {}))[id] || (_b[id] = {});
+        if (JSON.stringify(rec[kind]?.batches) === JSON.stringify(batches)) return;
+        rec[kind] = { seenAt: now, batches };
+        tnt.core.storage.save();
+        try {
+          tnt.dataCollector.show();
+        } catch (err) {
+        }
+        tnt.debug?.report?.("training: queue read", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), view, city: id, batches });
+      } catch (e) {
+        debug(`training queue read failed: ${e.message}`, 1);
+      }
+    }, 900);
     if (tnt.debug?.report && PROBE_VIEWS.includes(view)) setTimeout(() => {
       const box2 = document.getElementById("mainview") || document.querySelector(".dialog, #container");
       const text2 = (box2?.innerText || "").replace(/\s+/g, " ").trim();
@@ -11842,8 +11898,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         defs.forEach((u) => {
           const n2 = known ? city[kind][u.code] || 0 : 0;
           sum2 += n2;
-          const dim = known && !n2 && statusIn(u, city) === false;
-          html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? " tnt_unavail" : ""}${known && n2 ? tipCell("unitcell:" + u.code, cityId) : ""}"${known && n2 ? ` data-unit="${u.code}"` : ""} style="padding:4px;text-align:right;border:1px solid #000;${dim ? DIM_BG : "background-color:#fdf7dd;"}">${known ? num12(n2) : "?"}</td>`;
+          const pend = pendingUnits(tnt.data.storage.training?.[cityId]?.[kind]?.batches, Date.now()), more = pend.units[u.code] || 0;
+          const dim = known && !n2 && !more && statusIn(u, city) === false;
+          html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? " tnt_unavail" : ""}${known && n2 ? tipCell("unitcell:" + u.code, cityId) : ""}"${known && n2 ? ` data-unit="${u.code}"` : ""} style="padding:4px;text-align:right;border:1px solid #000;${dim ? DIM_BG : "background-color:#fdf7dd;"}">${known ? num12(n2) : "?"}${more ? `<div style="font-size:9px;line-height:9px;color:#2a7a2a;font-weight:normal;" title="${more.toLocaleString()} in training, the first batch is done in ${formatDuration((pend.next - Date.now()) / 1e3)}">+${more.toLocaleString()}</div>` : ""}</td>`;
         });
         html += `<td class="tnt_unit tnt_${kind}_sum${known && sum2 ? tipCell(kind === "army" ? "army" : "navy", cityId) : ""}"${known && sum2 ? ' data-sumcell="1"' : ""} style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num12(sum2) : "?"}</td>`;
         const dmg = known ? groupMaxDamage(city[kind]).total : 0;
