@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Luxury good picture before every town name TNT can place (3.5.0-dev.116)
+- Ronny (nice to have): the Military window's Troop movements showed the picture only for one town per row (the first own town) and Occupied Cities/Ports had none. Now every town name in the Military window (`#militaryAdvisor`) gets the luxury good of its island: own towns, towns of other players (placed by the island of the General's list, the islands the game showed, and towns of followed players) and the Island column of Occupied Cities/Ports (island coordinates, with the Town column of that row). Trade Fleet rows in the Transport tooltip name the other town with its picture too. Towns on islands TNT has never seen stay without (no guess). New `src/shared/townGood.js` (test `townGood.test.mjs`). The Military window markup is not recorded: names are matched as exact text nodes, so a wrong container id would show nothing (unverified in game).
+
 ### Troop movements: whole journey time estimated for routes never timed (3.5.0-dev.115)
 - Ronny: a new Herning to Ålborg army showed "after loading ~1m" with no journey, instead of the whole time. A route is only timed after one trip was seen leaving, so the first trip on any route had no journey time. Now a route / unit set that was never timed gets an ESTIMATE from the timed ones: the median seconds per unit of island distance (coordinates of the two islands), or the median time of the timed same-island trips. Loading movements show the whole time as "≈Xm" (loading plus estimated journey, hover text says estimate); a travelling movement with no known departure gets a striped estimated bar. The real time replaces the estimate as soon as the route is timed. If nothing was ever timed, the old "after loading" text stays. Assumed, not proven: time proportional to island distance and the same for all unit sets in the median (as for goods routes). Unverified in the game.
 

@@ -1,5 +1,6 @@
 import { tnt } from '../../core/tnt.js';
 import { mergeOrder, matchCity, planList, cleanName } from '../../shared/cityOrder.js';
+import { knownTownGoods, goodOfCoords, goodFile } from '../../shared/townGood.js';
 // cityOrder (game town order in the game's lists): the game applies the Town Order (Options > Town Order, Sort by Custom) only to
 // its city dropdown. Every other list that shows only own cities (palace, finances, port, dockyard, shrine, ...) comes in the
 // server's id order, so this module puts them in the game's order (tnt.ikariam.get.city.order()) and puts the picture of the
@@ -150,6 +151,58 @@ function decorateButtons(root, cities) {
     });
 }
 
+
+// ---- town names that are no plain list of own towns (Military window: Troop movements origin and target, Occupied Cities/Ports) ----
+// Own and foreign towns alike get the luxury good picture of the island they stand on, when the island's good is known
+// (own towns, islands seen in the game, towns of followed players). Markup of these tables is not recorded: every text node that is
+// exactly a known town name (or "Island [x:y]") gets its picture, one pass per root; unknown towns and islands stay without.
+const TOWN_SCOPES = '#militaryAdvisor';
+const ISLAND_TEXT = /^\s*(.*\S)\s*\[\s*(\d+)\s*:\s*(\d+)\s*\]\s*$/;
+function iconBefore(textNode, good) {
+    const prev = textNode.previousSibling;
+    if (prev && prev.nodeType === 1 && prev.classList.contains('tntCityIcon')) return false;
+    textNode.parentNode.insertBefore(cityIcon(good), textNode);
+    return true;
+}
+function decorateTownNames(scope, known, storage) {
+    if (!scope || scope.closest(SKIP_LISTS) || scope.closest(NO_ICONS)) return;
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, {
+        acceptNode: (n) => (n.nodeValue.trim().length > 1 && n.parentElement && !n.parentElement.closest('script, style, option, select, textarea, th, .tntCityIcon') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT)
+    });
+    const nodes = []; for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n);
+    for (const node of nodes) {
+        const raw = node.nodeValue, isl = ISLAND_TEXT.exec(raw);
+        let g = null;
+        if (isl) g = goodOfCoords(storage, isl[2], isl[3]);
+        if (!g) { const t = cleanName(raw).toLowerCase(); g = known.get(t) || null; }
+        // an island cell next to an unlisted occupied town: the town of the same row says which good it is
+        const tr = node.parentElement.closest('tr');
+        if (!g && isl && tr) { const first = tr.querySelector('td'); const t = first && cleanName(first.textContent).toLowerCase(); g = t && known.get(t) || null; }
+        const file = g && goodFile(g);
+        if (!file) continue;
+        const m = /^(\s*\[\s*\d+\s*:\s*\d+\s*\]\s*)([\s\S]*)$/.exec(raw);   // "[31:5] Name": the coordinates stay in front
+        if (m && m[2].trim()) { node.nodeValue = m[1]; const rest = document.createTextNode(m[2]); node.after(rest); iconBefore(rest, g); } else iconBefore(node, g);
+        // the Occupied tables' Town column: the town stands on the island of its row
+        if (isl && tr) {
+            const first = tr.querySelector('td');
+            const tn = first && !first.contains(node) && [...first.childNodes].find(c => c.nodeType === 3 && c.nodeValue.trim());
+            if (tn && !first.querySelector('.tntCityIcon')) iconBefore(tn, g);
+        }
+    }
+}
+function decorateTowns(roots) {
+    if (typeof document === 'undefined') return;
+    const scopes = new Set();
+    for (const r of roots) {
+        if (r === document) { const s = document.querySelector(TOWN_SCOPES); if (s) scopes.add(s); }
+        else if (r.nodeType === 1) { const c = r.closest(TOWN_SCOPES); if (c) scopes.add(r); else r.querySelectorAll?.(TOWN_SCOPES).forEach(s => scopes.add(s)); }
+    }
+    if (!scopes.size) return;
+    const storage = tnt.data?.storage || {};
+    const known = knownTownGoods(storage, tnt.ikariam?.get?.city?.list?.() || []);
+    scopes.forEach(s => { try { decorateTownNames(s, known, storage); } catch (e) { tnt.core.debug.warn(`[TNT] cityOrder town names failed: ${e.message}`, 1); } });
+}
+
 // Work is cut into slices of about SLICE_MS so a big page (city view, many lists) never blocks the game for a long time
 // (Chrome's "[Violation] 'setTimeout' handler took N ms", measured 60-116 ms with the dev slow-timer report, 2026-12-20).
 const SLICE_MS = 12;
@@ -204,6 +257,7 @@ function applyTo(roots) {
     const cities = ownCities();
     if (cities.length < 2) return;
     try { roots.forEach(r => decorateButtons(r, cities)); } catch (e) { tnt.core.debug.warn(`[TNT] cityOrder buttons failed: ${e.message}`, 1); }
+    try { decorateTowns(roots); } catch (e) { tnt.core.debug.warn(`[TNT] cityOrder towns failed: ${e.message}`, 1); }
     const fullScan = roots.includes(document);
     queue.push({ list: collectParents(roots), fullScan });
     if (!pumping) { pumping = true; setTimeout(pump, 0); }

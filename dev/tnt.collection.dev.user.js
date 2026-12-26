@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.115
+// @version      3.5.0-dev.116
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5532,11 +5532,11 @@
     });
     const mark = (a) => {
       const name = a.textContent.trim();
-      const good = byName[name] || DEITY_ICON[name];
-      if (!good || a.querySelector(".tntCityIcon")) return;
+      const good2 = byName[name] || DEITY_ICON[name];
+      if (!good2 || a.querySelector(".tntCityIcon")) return;
       const img = document.createElement("img");
       img.className = "tntCityIcon";
-      img.src = `/cdn/all/both/resources/icon_${good}.png`;
+      img.src = `/cdn/all/both/resources/icon_${good2}.png`;
       img.style.cssText = "height:14px;width:auto;vertical-align:middle;margin-right:4px;";
       a.insertBefore(img, a.firstChild);
     };
@@ -7088,9 +7088,9 @@ ${line}
   var GOOD_FILE = { 1: "wine", 2: "marble", 3: "crystal", 4: "sulfur" };
   function cityLabel(city, fallback = "?", plain = false) {
     const name = String(city && city.name || fallback);
-    const good = GOOD_FILE[city && (city.producedTradegood ?? city.tradegood)];
-    if (!good || plain) return name;
-    return `<img src="${BASE}resources/icon_${good}.png" alt="" style="height:14px;width:auto;vertical-align:middle;margin-right:4px;" onerror="this.remove()">${name}`;
+    const good2 = GOOD_FILE[city && (city.producedTradegood ?? city.tradegood)];
+    if (!good2 || plain) return name;
+    return `<img src="${BASE}resources/icon_${good2}.png" alt="" style="height:14px;width:auto;vertical-align:middle;margin-right:4px;" onerror="this.remove()">${name}`;
   }
 
   // src/shared/buildingInfo.js
@@ -7904,7 +7904,7 @@ ${line}
     });
   }
   var islandTitle = (isl) => isl.meta ? `${esc4(isl.meta.islandName || "island " + isl.id)}${isl.meta.x != null ? ` [${isl.meta.x}:${isl.meta.y}]` : ""}` : `island ${isl.id}`;
-  var luxIcon = (good) => goodIcon({ kind: "tradegood", good }).replace("margin-right:4px;", "margin-right:2px;").replace("height:16px", "height:14px");
+  var luxIcon = (good2) => goodIcon({ kind: "tradegood", good: good2 }).replace("margin-right:4px;", "margin-right:2px;").replace("height:16px", "height:14px");
   var islandIcons = (isl) => {
     const m = isl.sum && isl.sum.mines || {};
     const d = m.tradegood && m.tradegood.d;
@@ -13383,6 +13383,53 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     return sorted2.every((v, k) => v === slots[k]) ? null : { slots, sorted: sorted2 };
   }
 
+  // src/shared/townGood.js
+  var GOODS4 = { 1: "wine", 2: "marble", 3: "crystal", 4: "sulfur" };
+  var good = (t) => GOODS4[Number(t)] ? Number(t) : null;
+  var goodFile = (t) => GOODS4[Number(t)] || null;
+  function goodOfCoords(storage, x, y) {
+    const i = (storage?.island || {})[`${Number(x)}:${Number(y)}`];
+    return good(i && i.tradegoodType);
+  }
+  function goodOfIslandId(storage, islandId) {
+    if (islandId == null) return null;
+    const i = Object.values(storage?.island || {}).find((v) => v && String(v.islandId) === String(islandId));
+    return good(i && i.tradegoodType);
+  }
+  function goodOfTown(storage, side3) {
+    if (!side3) return null;
+    const own = side3.id != null ? (storage?.city || {})[side3.id] : null;
+    if (own && good(own.producedTradegood)) return good(own.producedTradegood);
+    return goodOfIslandId(storage, side3.islandId);
+  }
+  function goodOfTownId(storage, side3) {
+    const g = goodOfTown(storage, side3);
+    if (g || !side3 || side3.id == null) return g;
+    for (const e of storage?.troopMoves?.events || []) for (const x of [e.from, e.to]) if (x && x.id === side3.id) {
+      const v = goodOfTown(storage, x);
+      if (v) return v;
+    }
+    return null;
+  }
+  function knownTownGoods(storage, listed = []) {
+    const map = /* @__PURE__ */ new Map(), bad = /* @__PURE__ */ new Set();
+    const put = (name, g) => {
+      const k = String(name || "").replace(/\s+/g, " ").trim().toLowerCase();
+      if (!k || !g) return;
+      if (map.has(k) && map.get(k) !== g) bad.add(k);
+      else map.set(k, g);
+    };
+    for (const c of listed) put(c.name, good(c.tradegood));
+    for (const c of Object.values(storage?.city || {})) if (c) put(c.cityName || c.name, good(c.producedTradegood));
+    for (const e of storage?.troopMoves?.events || []) {
+      put(e.from?.name, goodOfTown(storage, e.from));
+      put(e.to?.name, goodOfTown(storage, e.to));
+    }
+    for (const r of Object.values(storage?.playerTracker?.players || {})) for (const t of Object.values(r?.towns || {})) put(t.name, t.x != null ? goodOfCoords(storage, t.x, t.y) : goodOfIslandId(storage, t.islandId));
+    bad.forEach((k) => map.delete(k));
+    return map;
+  }
+
   // src/modules/cityOrder/cityOrder.js
   var SLOT_CLASSES = ["alt", "first-child", "last-child"];
   var ENTRY_TAGS = "tr, li, option, div";
@@ -13397,10 +13444,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     return !!box2 && box2.contains(parent);
   }
   var state2 = { dragging: false, ctx: null, observer: null, timer: null, busy: false, found: /* @__PURE__ */ new Set() };
-  function cityIcon(good) {
+  function cityIcon(good2) {
     const img = document.createElement("img");
     img.className = "tntCityIcon";
-    img.src = `/cdn/all/both/resources/icon_${good}.png`;
+    img.src = `/cdn/all/both/resources/icon_${good2}.png`;
     img.style.cssText = "height:14px;width:auto;vertical-align:middle;margin-right:4px;";
     return img;
   }
@@ -13487,8 +13534,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     found.entries.forEach((entry, i) => {
       const c = byId[found.ids[i]];
       if (c && entry.tagName !== "OPTION") entry.classList.toggle("tntCurrentCity", c.id === current && cleanName(entry.textContent).includes(cleanName(c.name)));
-      const good = c && TRADEGOOD2[c.tradegood];
-      if (!good || entry.querySelector(".tntCityIcon") || entry.closest(NO_ICONS)) return;
+      const good2 = c && TRADEGOOD2[c.tradegood];
+      if (!good2 || entry.querySelector(".tntCityIcon") || entry.closest(NO_ICONS)) return;
       const name = cleanName(c.name);
       const leaves = [entry, ...entry.querySelectorAll("a, td, span, div, b, strong, p")].filter((n2) => !n2.firstElementChild && cleanName(n2.textContent) === name);
       const target = leaves[0];
@@ -13497,8 +13544,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const m = text2 && /^(\s*\[\s*\d+\s*:\s*\d+\s*\]\s*)([\s\S]*)$/.exec(text2.nodeValue);
       if (m && m[2].trim()) {
         text2.nodeValue = m[1];
-        text2.after(cityIcon(good), document.createTextNode(m[2]));
-      } else target.insertBefore(cityIcon(good), target.firstChild);
+        text2.after(cityIcon(good2), document.createTextNode(m[2]));
+      } else target.insertBefore(cityIcon(good2), target.firstChild);
     });
     return true;
   }
@@ -13510,14 +13557,83 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (a.firstElementChild && !a.firstElementChild.classList.contains("tntCityIcon")) return;
       if (a.querySelector(".tntCityIcon") || a.closest('[id^="tnt"], #tntOptionsView')) return;
       const c = byName.get(cleanName(a.textContent));
-      const good = c && TRADEGOOD2[c.tradegood];
-      if (!good) return;
+      const good2 = c && TRADEGOOD2[c.tradegood];
+      if (!good2) return;
       const text2 = [...a.childNodes].find((n2) => n2.nodeType === 3 && n2.nodeValue.trim());
       const m = text2 && /^(\s*\[\s*\d+\s*:\s*\d+\s*\]\s*)([\s\S]*)$/.exec(text2.nodeValue);
       if (m && m[2].trim()) {
         text2.nodeValue = m[1];
-        text2.after(cityIcon(good), document.createTextNode(m[2]));
-      } else a.insertBefore(cityIcon(good), a.firstChild);
+        text2.after(cityIcon(good2), document.createTextNode(m[2]));
+      } else a.insertBefore(cityIcon(good2), a.firstChild);
+    });
+  }
+  var TOWN_SCOPES = "#militaryAdvisor";
+  var ISLAND_TEXT = /^\s*(.*\S)\s*\[\s*(\d+)\s*:\s*(\d+)\s*\]\s*$/;
+  function iconBefore(textNode, good2) {
+    const prev = textNode.previousSibling;
+    if (prev && prev.nodeType === 1 && prev.classList.contains("tntCityIcon")) return false;
+    textNode.parentNode.insertBefore(cityIcon(good2), textNode);
+    return true;
+  }
+  function decorateTownNames(scope, known, storage) {
+    if (!scope || scope.closest(SKIP_LISTS) || scope.closest(NO_ICONS)) return;
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n2) => n2.nodeValue.trim().length > 1 && n2.parentElement && !n2.parentElement.closest("script, style, option, select, textarea, th, .tntCityIcon") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT
+    });
+    const nodes = [];
+    for (let n2 = walker.nextNode(); n2; n2 = walker.nextNode()) nodes.push(n2);
+    for (const node of nodes) {
+      const raw2 = node.nodeValue, isl = ISLAND_TEXT.exec(raw2);
+      let g = null;
+      if (isl) g = goodOfCoords(storage, isl[2], isl[3]);
+      if (!g) {
+        const t = cleanName(raw2).toLowerCase();
+        g = known.get(t) || null;
+      }
+      const tr = node.parentElement.closest("tr");
+      if (!g && isl && tr) {
+        const first = tr.querySelector("td");
+        const t = first && cleanName(first.textContent).toLowerCase();
+        g = t && known.get(t) || null;
+      }
+      const file = g && goodFile(g);
+      if (!file) continue;
+      const m = /^(\s*\[\s*\d+\s*:\s*\d+\s*\]\s*)([\s\S]*)$/.exec(raw2);
+      if (m && m[2].trim()) {
+        node.nodeValue = m[1];
+        const rest = document.createTextNode(m[2]);
+        node.after(rest);
+        iconBefore(rest, g);
+      } else iconBefore(node, g);
+      if (isl && tr) {
+        const first = tr.querySelector("td");
+        const tn = first && !first.contains(node) && [...first.childNodes].find((c) => c.nodeType === 3 && c.nodeValue.trim());
+        if (tn && !first.querySelector(".tntCityIcon")) iconBefore(tn, g);
+      }
+    }
+  }
+  function decorateTowns(roots) {
+    if (typeof document === "undefined") return;
+    const scopes = /* @__PURE__ */ new Set();
+    for (const r of roots) {
+      if (r === document) {
+        const s = document.querySelector(TOWN_SCOPES);
+        if (s) scopes.add(s);
+      } else if (r.nodeType === 1) {
+        const c = r.closest(TOWN_SCOPES);
+        if (c) scopes.add(r);
+        else r.querySelectorAll?.(TOWN_SCOPES).forEach((s) => scopes.add(s));
+      }
+    }
+    if (!scopes.size) return;
+    const storage = tnt.data?.storage || {};
+    const known = knownTownGoods(storage, tnt.ikariam?.get?.city?.list?.() || []);
+    scopes.forEach((s) => {
+      try {
+        decorateTownNames(s, known, storage);
+      } catch (e) {
+        tnt.core.debug.warn(`[TNT] cityOrder town names failed: ${e.message}`, 1);
+      }
     });
   }
   var SLICE_MS = 12;
@@ -13588,6 +13704,11 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       roots.forEach((r) => decorateButtons(r, cities));
     } catch (e) {
       tnt.core.debug.warn(`[TNT] cityOrder buttons failed: ${e.message}`, 1);
+    }
+    try {
+      decorateTowns(roots);
+    } catch (e) {
+      tnt.core.debug.warn(`[TNT] cityOrder towns failed: ${e.message}`, 1);
     }
     const fullScan = roots.includes(document);
     queue.push({ list: collectParents(roots), fullScan });
@@ -14854,7 +14975,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const title = `${lt ? `loading ${formatDuration(lt)}` : "loading time not seen"}${jr ? `, then ${formatDuration(jr)} at sea` : ", journey time of this route not learned yet"}`;
       return box2(seg("#ea6b62", 0, redW) + seg("#7cc47c", redW, 100 - redW) + marker, title);
     };
-    const rows2 = fleets.map((f, i) => ({ sw: null, total: i === firstFocus, cells: [cargoOf(f), mute(`${f.returning ? "\u2190 " : ""}${f.other?.name || "?"}`), eta(f, now)] }));
+    const rows2 = fleets.map((f, i) => ({ sw: null, total: i === firstFocus, cells: [cargoOf(f), mute(`${f.returning ? "\u2190 " : ""}${f.other?.name ? cityLabel({ name: f.other.name, producedTradegood: goodOfTownId(tnt.data.storage, f.other) }) : "?"}`), eta(f, now)] }));
     const goodsFleets = fleets.filter((f) => !f.troops), troopFleets = fleets.filter((f) => f.troops);
     const total = cargoTotals(goodsFleets);
     const totalLine = fleets.length > 1 ? `<div style="display:flex;justify-content:space-between;gap:10px;border-top:1px solid ${TIP_COLORS.line};margin-top:2px;padding-top:1px;white-space:nowrap;"><span>${[goodsFleets.length ? goods(total) : "", troopFleets.length ? `${HELM}${bold(fmt(troopFleets.reduce((a, f) => a + (f.units?.count || 0), 0)))}` : ""].filter(Boolean).join(" ")}</span><span>${bold("Total")} ${mute(`${fleets.length} shipments`)}</span></div>` : "";
@@ -14970,10 +15091,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (key2 === "blackMarket") return frame("Black Market", (Number.isFinite(f.offerSlots) ? bar({ pct: f.offerSlots ? f.offers / f.offerSlots * 100 : 0, kind: "info", label: "Offers in use", right: `${f.offers} / ${f.offerSlots}` }) : "") + (Number.isFinite(f.tax) ? tbl(row("Tax on sales", `${f.tax}%`)) : ""));
       if (key2 === "branchOffice") {
         const own = Array.isArray(f.offers) && f.offers.length ? (() => {
-          const GOODS4 = { wood: "wood", wine: "wine", marble: "marble", crystal: "crystal", glass: "crystal", sulphur: "sulfur", sulfur: "sulfur" };
+          const GOODS5 = { wood: "wood", wine: "wine", marble: "marble", crystal: "crystal", glass: "crystal", sulphur: "sulfur", sulfur: "sulfur" };
           const th = (t, al) => `<td style="text-align:${al || "right"};padding-left:10px;font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:#6b5d3c;">${t}</td>`;
           const rows2 = f.offers.map((o) => {
-            const g = GOODS4[o.resource] || o.resource, buy = /buy/i.test(o.type || ""), total = (o.amount || 0) * (o.price || 0);
+            const g = GOODS5[o.resource] || o.resource, buy = /buy/i.test(o.type || ""), total = (o.amount || 0) * (o.price || 0);
             const inRange = Number.isFinite(o.min) && Number.isFinite(o.max) ? `${o.min}-${o.max}` : "";
             return `<tr><td style="padding:0 6px 0 0;white-space:nowrap;"><img src="/cdn/all/both/resources/icon_${g}.png" alt="" style="height:16px;width:auto;vertical-align:middle;" onerror="this.remove()"></td><td style="white-space:nowrap;font-weight:bold;color:${buy ? "#2e7d32" : "#a33"};">${buy ? "Buy" : "Sell"}</td><td style="text-align:right;padding-left:10px;white-space:nowrap;">${fmt(o.amount || 0)}</td><td style="text-align:right;padding-left:10px;white-space:nowrap;"><b>${fmt(o.price || 0)}</b></td><td style="text-align:right;padding-left:10px;white-space:nowrap;color:#6b5d3c;">${inRange}</td><td style="text-align:right;padding-left:10px;white-space:nowrap;">${fmt(total)}</td></tr>`;
           }).join("");
@@ -15583,8 +15704,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const title = wood ? "Saw mills" : "Luxury mines";
       if (!rows2.length) return tip({ title: `${title} - nothing seen yet`, notes: ["Visit the island view of your towns first."] });
       const totalH = rows2.reduce((a, r) => a + r.perHour, 0);
-      const GOODS4 = { wood: "#8b5a2b", wine: "#8e44ad", marble: "#9a9a9a", crystal: "#4a90d9", sulfur: "#e8cf1c" };
-      const sw = (i) => GOODS4[TRADEGOOD_KEYS[rows2[i].isl.tradegoodType]] || color(i, rows2.length);
+      const GOODS5 = { wood: "#8b5a2b", wine: "#8e44ad", marble: "#9a9a9a", crystal: "#4a90d9", sulfur: "#e8cf1c" };
+      const sw = (i) => GOODS5[TRADEGOOD_KEYS[rows2[i].isl.tradegoodType]] || color(i, rows2.length);
       const u = (t) => mute(t);
       const tableRows = rows2.map((r, i) => ({ sw: null, cells: [
         `${TRADEGOOD_KEYS[r.isl.tradegoodType] ? ic(RES_INDEX2[TRADEGOOD_KEYS[r.isl.tradegoodType]]) + " " : ""}${r.isl.name || "?"} ${u(`[${r.k}] x${r.towns.length}`)}`,
@@ -15598,7 +15719,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const tbl = tnt.tooltip.legendTable(["Island", "Lv", "Workers", "Next lvl", "Bonus", "/h"], tableRows);
       const segsIn = rows2.filter((r) => r.perHour > 0).map((r) => ({ n: r.perHour, color: sw(rows2.indexOf(r)), title: `${r.isl.name}: ${fmt(r.perHour)}/h` }));
       const ORDER2 = ["wood", "wine", "marble", "crystal", "sulfur"];
-      const goodOf = (g) => ORDER2.indexOf(Object.keys(GOODS4).find((k) => GOODS4[k] === g.color) || "wood");
+      const goodOf = (g) => ORDER2.indexOf(Object.keys(GOODS5).find((k) => GOODS5[k] === g.color) || "wood");
       const byGood = ORDER2.map((_, gi) => segsIn.filter((g) => goodOf(g) === gi).sort((x, y) => y.n - x.n));
       const segs = [];
       while (byGood.some((l) => l.length)) byGood.forEach((l) => {
