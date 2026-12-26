@@ -2,7 +2,9 @@
 
 ## [Unreleased]
 
-### Movement tooltips are built when hovered (3.5.0-dev.112)
+### Spies abroad: probes for occupied towns (3.5.0-dev.113)
+- The dev.111 report shows the stored rows (owner empty), not the table after the lookup. New probes "spies: table as shown (after lookup)" and "spies: battles at occupied towns" show what the table resolves and what the battle fallback sees.
+### Movement tooltips are built when hovered (3.5.0-dev.114)
 - The Transport / troop movement cell tooltips were built when the table was drawn, so their rows and progress bars showed the data and the time of that moment (a possible reason for the wrong row order in the Army table, not proven; the dev.111 report was taken when the movements had already arrived, so it showed nothing). Now they are built when the mouse enters the cell. The dev report probe "troops: tooltip row order" also records the last tooltip built (rows as town:soldiers/war ships, line count). Unverified in the game.
 
 ### Troop movements tooltip order in the Army table: probe (3.5.0-dev.111)
@@ -18,7 +20,7 @@
 ### Spies abroad: owner of occupied towns (3.5.0-dev.108)
 - Ronny: Pacifica and Vulcan (his own towns, occupied by an enemy, red in the game's town list) showed "?" as owner and no coordinates in "Spies abroad". Cause: the table took owner and coordinates only from the Hideout list; the spy mission window knows only the town name and overwrote what the Hideout had told, and an occupied town is not a plain own town in the header list. Now each target town is looked up by its id: header town list (name, coordinates, relationship), island on screen, stored player records. Your own occupied town shows you as owner plus a red "occupied" note. The mission window no longer wipes owner or coordinates. Dev report probes: "spies: towns by relationship", "spies: targets". The relationship value "occupiedCities" is assumed (unconfirmed until the report is read).
 
-### Luxury icon in front of towns and islands in the Intelligence Center (3.5.0-dev.112)
+### Luxury icon in front of towns and islands in the Intelligence Center (3.5.0-dev.114)
 - Ronny: the island's luxury good icon now also stands before the town in a battle's title and in "Attacker/Defender ... from <town>" (own towns and towns of tracked players are found by name), before towns and islands in a player's town list and in the donation table, and in the title of an island page. Places where the island is not stored yet get no icon. Unverified in the game.
 
 ### Battle report: both sides per round, with morale bars (3.5.0-dev.107)

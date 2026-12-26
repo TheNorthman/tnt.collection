@@ -1101,6 +1101,7 @@ const battleBoxFor = (list, title) => (list.length ? `<div class="tntBox tntPt" 
 const sstore = () => (tnt.data.storage.spies ||= { homes: {} });
 const spiesAt = (townId) => Object.values(sstore().homes || {}).reduce((a, h) => a + ((((h.missions || []).find(m => m.targetId === Number(townId)) || {}).count) || 0), 0);
 const spyTag = (townId) => { const n = spiesAt(townId); return n ? ` <span style="color:#1d6a9a;font-weight:normal" title="Your spies in this town (last seen in the Hideout or spy mission window)">spies ${n}</span>` : ''; };
+let spyResolved = null;
 const dashSpies = () => {
     const st = sstore(), ids = Object.keys(st.homes || {}).filter(id => st.homes[id].at || (st.homes[id].missions || []).length);
     if (!ids.length) return foldBox('spies', 'Spies', '', `<div style="color:${COLOR.dim}">Open the Hideout of one of your towns (and the spy mission window of a town) once, and TNT keeps where your spies are.</div>`);
@@ -1121,6 +1122,7 @@ const dashSpies = () => {
         if (!r.owner && r.occupied) { const b = sortedBattles(bstore()).find(x => x.town === (r.town || t.town) && opponent(x, ownTownNames())); const nm = b && opponent(b, ownTownNames()); const rec = nm && find(nm); if (nm) { r.owner = nm; r.ownerId = rec ? rec.ownerId : null; r.ally = rec && rec.allyTag || r.ally; } }
         Object.assign(t, { town: r.town || t.town, x: r.x, y: r.y, owner: r.owner, ally: r.ally, ownerId: r.ownerId, mine: r.mine, occupied: r.occupied });
     });
+    spyResolved = Object.values(targets).map(t => `${t.id} ${t.town} owner="${t.owner || ''}" xy=${t.x}:${t.y}${t.occupied ? ' occupied' : ''}`);
     const list = Object.values(targets).sort((a, b) => b.total - a.total || String(a.town).localeCompare(String(b.town)));
     const rows = list.map(t => `<tr><td>${t.x != null ? luxOfCoords(t.x, t.y) : ''}<b>${esc(t.town)}</b>${t.x != null ? ` <span style="color:${COLOR.dim}">[${t.x}:${t.y}]</span>` : ''}${t.occupied ? ` <span style="color:#b52a2a" title="A town you occupy; it still belongs to its owner">occupied by you</span>` : ''}</td><td>${t.owner ? (find(t.owner) ? `<a class="tntPtGo" data-go-player="${esc(rk(find(t.owner)))}">${esc(t.owner)}</a>` : esc(t.owner)) : '<span style="color:' + COLOR.dim + '">?</span>'}${t.ally ? ` <span style="color:${COLOR.dim}">[${esc(t.ally)}]</span>` : ''}</td><td class="r"><b>${fmt(t.total)}</b></td><td>${t.from.sort((a, b) => b.n - a.n).map(f => `${luxOfCity(f.id)}${esc(f.name)} <b>${f.n}</b>`).join('<br>')}</td><td style="color:${COLOR.dim};white-space:normal">${esc(t.status || '')}</td><td style="color:${COLOR.dim}">${ago(t.at)} ago</td></tr>`).join('');
     const body = list.length
@@ -1561,6 +1563,8 @@ export const playerTrackerModule = {
             } catch (err) { tnt.core.debug.warn(`[TNT] playerTracker city view failed: ${err && err.message}`, 1); }
         });
         tnt.debug?.probe?.('spies: towns by relationship', () => { const l = tnt.ikariam.get.city.list() || []; return l.filter(c => !c.own).map(c => `${c.id} ${c.name} ${c.coords} ${c.relationship}`); });
+        tnt.debug?.probe?.('spies: table as shown (after lookup)', () => spyResolved || 'Spies abroad frame not drawn yet: open the Intelligence Center');
+        tnt.debug?.probe?.('spies: battles at occupied towns', () => (tnt.ikariam.get.city.list() || []).filter(c => c.relationship === 'occupiedCities').map(c => `${c.name}: ` + sortedBattles(bstore()).filter(b => b.town === c.name).map(b => `${b.date} att=${b.attacker && b.attacker.name} def=${b.defender && b.defender.name} owner=${b.owner && b.owner.name}`).join(' | ')));
         tnt.debug?.probe?.('spies: targets', () => Object.values(sstore().homes || {}).flatMap(h => (h.missions || []).map(m => `${m.targetId} ${m.town} owner="${m.owner || ''}" xy=${m.x}:${m.y} count=${m.count}${m.fromMission ? ' (mission window)' : ''}`)));
         tnt.debug?.probe?.('foreign city view: last seen', () => lastForeign || 'none yet (open a foreign town, for example an occupied port)');
         setTimeout(mergeSameIds, 2500);
