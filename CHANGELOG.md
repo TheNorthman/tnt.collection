@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Intelligence Center: vacation palm tree and inactive "I" (3.5.0-dev.124)
+- Ronny: no extra badge. A player on vacation now has a palm tree in front of his name, an inactive player a small chip with a big "I" after it (frame, player detail). The dimming, the count in the Players title and the tooltip stay. Unverified in the game.
+
 ### Intelligence Center: players on vacation or inactive (3.5.0-dev.123)
 - Ronny: show players who went inactive or on vacation in the Players frame. TNT already stores the status the island view sends for each town of a player; now a small badge "vacation" or "inactive" sits after the name in the player frame and the player detail, the frame is dimmed a little, and the Players frame title counts them ("2 on vacation, 1 inactive"). The tooltip says how many of his known towns are affected, when TNT saw the change (or "already so when first seen") and when it was last seen. The status only updates when an island with his towns is opened. The word the game sends is not recorded: matching is loose ("vac", "inact"); the dev report probe "players: town status" lists the real strings. Unverified in the game.
 
