@@ -122,7 +122,7 @@ function mineWorkers(cityId) {
 // key: only that resource. Returns { html, total, fleets, seenAgo } or null when nothing is coming.
 // Army / Navy production frame: the batches a town is training (read from its Barracks / Shipyard queue), one row per batch: unit pictures with counts,
 // a race track (green = done, black line = now; the running batch has its real progress), time left and the clock time it is done. null when nothing is training.
-function productionBlock(cityId, kind) {
+function productionBlock(cityId, kind, label = null) {
     const rec = tnt.data.storage.training?.[cityId]?.[kind], now = Date.now();
     const batches = (rec?.batches || []).filter(b => b.endAt > now).sort((a, b) => a.endAt - b.endAt);
     if (!batches.length) return null;
@@ -137,7 +137,7 @@ function productionBlock(cityId, kind) {
     const all = pendingUnits(batches, now), total = Object.values(all.units).reduce((a, n) => a + n, 0);
     const last = batches[batches.length - 1].endAt;
     const tbl = tnt.tooltip.legendTable(['', 'Units', 'Time left', 'Done at'], rows);
-    return { html: frame(`${kind === 'fleet' ? 'Navy' : 'Army'} production · ${fmt(total)} in ${batches.length} ${batches.length === 1 ? 'batch' : 'batches'}`, `${tbl}<div style="margin-top:2px;font-size:10px;color:${TIP_COLORS.mute};">all done in ~${formatDuration((last - now) / 1000)} (${when(last)})</div>`), total };
+    return { html: frame(`${label || (kind === 'fleet' ? 'Navy' : 'Army') + ' production'} · ${fmt(total)} in ${batches.length} ${batches.length === 1 ? 'batch' : 'batches'}`, `${tbl}<div style="margin-top:2px;font-size:10px;color:${TIP_COLORS.mute};">all done in ~${formatDuration((last - now) / 1000)} (${when(last)})</div>`), total };
 }
 
 function incomingBlock(cityId, key = null, force = false, troopsOnly = false) {
@@ -536,6 +536,16 @@ Object.assign(tnt.tooltip, {
                     return `<tr><td style="padding:2px 10px 0 0;white-space:nowrap;">${transportIcon(big)}${big ? 'Freighter' : 'Merchant ship'}</td><td colspan="2" style="text-align:right;white-space:nowrap;padding-left:12px;"><b>+${fmt(v)}</b></td></tr><tr><td colspan="3" style="padding:0 0 2px;">${bar}</td></tr>`;
                 }).join('') : '');
         return frame('Upgrades (account-wide)', `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows}</table>`);
+    },
+
+    // Production frame of the Barracks / Shipyard building tooltip (what the town is training), lowest in the tooltip. Never empty: says so when nothing trains
+    // or when the queue was never read (it is read when the Barracks / Shipyard side box is shown).
+    productionHtml(cityId, kind) {
+        const p = productionBlock(cityId, kind, 'Production');
+        if (p) return p.html;
+        const rec = tnt.data.storage.training?.[cityId]?.[kind];
+        const msg = rec ? 'Nothing is being trained.' : `Queue not seen yet: open the ${kind === 'fleet' ? 'Shipyard' : 'Barracks'} of this town once.`;
+        return frame('Production', `<div style="font-size:11px;color:${TIP_COLORS.mute};">${msg}</div>`);
     },
 
     // Transport frame alone (goods on their way to the town), used by the Town Hall and Palace building tooltips; '' when nothing is coming.

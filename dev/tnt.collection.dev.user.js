@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.126
+// @version      3.5.0-dev.129
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7686,7 +7686,12 @@ ${line}
     const age = `<span style="display:inline-block;width:34px;color:${COLOR.dim}" title="${when(e.t)}">${ago(e.t)}</span>`;
     const tw = rec && rec.towns ? rec.towns[e.cityId ?? e.city] : null;
     const where = e.islandId ? { id: e.islandId, name: e.islandName } : tw && tw.islandId ? { id: tw.islandId, name: tw.islandName } : null;
-    const isl = where ? ` <span style="color:${COLOR.dim}">on ${esc4(where.name || "island " + where.id)}</span>` : "";
+    let xy2 = "";
+    if (where && rec) {
+      const src = [...Object.values(rec.towns || {}), ...Object.values(rec.donations || {})].find((o) => o.islandId === where.id && o.x != null);
+      if (src) xy2 = ` [${src.x}:${src.y}]`;
+    }
+    const isl = where ? ` <span style="color:${COLOR.dim}">on ${esc4(where.name || "island " + where.id)}${xy2}</span>` : "";
     const kind = e.kind === "wood" ? "sawmill" : "luxury mine";
     let body;
     switch (e.type) {
@@ -8890,12 +8895,12 @@ ${line}
     }).join(" ");
     const why = rt.mines.length ? rt.mines.map((m) => {
       const l = ratingLabel(m.ratio, m.actual);
-      return `<div style="display:flex;gap:6px;align-items:center"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:150px;white-space:nowrap">${m.d.islandId ? `<a class="tntPtGo" data-go-idash="${m.d.islandId}" title="Open the island page">${esc4(m.d.islandName || "island " + m.d.islandId)}</a>` : esc4(m.d.islandName || "island " + m.d.islandId)}</span><span style="flex:1">${gauge({ ratio: m.ratio, actual: m.actual, expected: m.expected, ...l }, false)}</span></div>`;
+      return `<div style="display:flex;gap:6px;align-items:center"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:190px;white-space:nowrap">${m.d.islandId ? `<a class="tntPtGo" data-go-idash="${m.d.islandId}" title="Open the island page">${esc4(m.d.islandName || "island " + m.d.islandId)}</a>` : esc4(m.d.islandName || "island " + m.d.islandId)}${m.d.x != null ? ` <span style="color:${COLOR.dim}">[${m.d.x}:${m.d.y}]</span>` : ""}</span><span style="flex:1">${gauge({ ratio: m.ratio, actual: m.actual, expected: m.expected, ...l }, false)}</span></div>`;
     }).join("") : "";
     const none = rt.unrated.map((m) => {
       const amt = m.d.amount || 0;
       const bar3 = m.d.workers ? `<span style="color:${COLOR.dim}">not rated yet (open the mine again)</span>` : zoneBar({ pct: m.d.total > 0 ? Math.min(100, amt / m.d.total * 100) : 0, zones: [{ to: 100, color: amt > 0 ? KIND_COLOR2.great : KIND_COLOR2.none }], label: `Donated ${fmt2(amt)}`, right: `of ${fmt2(m.d.total || 0)} on the island` });
-      return `<div style="display:flex;gap:6px;align-items:center"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:150px;white-space:nowrap">${m.d.islandId ? `<a class="tntPtGo" data-go-idash="${m.d.islandId}" title="Open the island page">${esc4(m.d.islandName || "island " + m.d.islandId)}</a>` : esc4(m.d.islandName || "island " + m.d.islandId)}</span><span style="flex:1">${bar3}</span></div>`;
+      return `<div style="display:flex;gap:6px;align-items:center"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:190px;white-space:nowrap">${m.d.islandId ? `<a class="tntPtGo" data-go-idash="${m.d.islandId}" title="Open the island page">${esc4(m.d.islandName || "island " + m.d.islandId)}</a>` : esc4(m.d.islandName || "island " + m.d.islandId)}${m.d.x != null ? ` <span style="color:${COLOR.dim}">[${m.d.x}:${m.d.y}]</span>` : ""}</span><span style="flex:1">${bar3}</span></div>`;
     }).join("");
     return `${crumbs(esc4(rec.name))}${frameOn("icPl_graph") ? donationGraph(Object.values(db()), false, rec.name) : ""}${!frameOn("icPl_status") ? "" : `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>Status and donor rating</h3><div class="content" style="padding:4px 8px;">
       <div>Status: ${stateBtns}</div>
@@ -14101,12 +14106,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (!BubbleTips.bubbleNode || !BubbleTips.infoNode) {
         BubbleTips.init?.();
       }
-      $(BubbleTips.bubbleNode).css("pointer-events", "none");
-      $(BubbleTips.infoNode).css("pointer-events", "none");
+      $(BubbleTips.bubbleNode).css("pointer-events", "");
+      $(BubbleTips.infoNode).css("pointer-events", "");
       if (!BubbleTips._tntTooltipAutoFlip) {
         const originalBindBubbleTip = BubbleTips.bindBubbleTip.bind(BubbleTips);
         BubbleTips.bindBubbleTip = function(location2, type, html, n2, target, minSize) {
           const result = originalBindBubbleTip(location2, type, html, n2, target, minSize);
+          $(BubbleTips.bubbleNode).css("pointer-events", type === 13 ? "none" : "");
+          $(BubbleTips.infoNode).css("pointer-events", type === 13 ? "none" : "");
           if (type === 13 && target) {
             const $target = $(target);
             $target.off("mousemove");
@@ -14470,7 +14477,11 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           tnt.core.debug.warn("TNT: Tooltip bind failed: " + err, 2);
         }
       };
-      const hideTooltip = () => BubbleTips.clear?.();
+      const hideTooltip = () => {
+        BubbleTips.clear?.();
+        $(BubbleTips.bubbleNode).css("pointer-events", "");
+        $(BubbleTips.infoNode).css("pointer-events", "");
+      };
       $el.on("mouseover.tnt", function(event) {
         const related = event.relatedTarget;
         if (related && $(related).closest($el).length) return;
@@ -14705,7 +14716,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
             tagKind: status ? status.kind : void 0,
             notes: [levelNote],
             // the specialty frame of the building (worship, facts, workshop, transports) goes LOWEST: the lower, the closer to the pointer and the more important
-            topLines: [...cellBlocks.filter((bl) => bl.up).map((bl) => [bl.html]), ...(cellBlocks.length || key2 === "townHall" || key2 === "palaceOrColony") && tnt.tooltip.incomingHtml(cityId) ? [[tnt.tooltip.incomingHtml(cityId)]] : [], ...cellBlocks.filter((bl) => !bl.up).map((bl) => [bl.html]), ...thTop, ...["temple", "blackMarket", "branchOffice", "embassy"].includes(key2) ? [[tnt.tooltip.factsHtml(cityId, key2)]] : [], ...key2 === "shrineOfOlympus" ? [[tnt.tooltip.shrineHtml(cityId)]] : [], ...key2 === "workshop" ? [[tnt.tooltip.workshopHtml()]] : [], ...key2 === "tavern" ? [[tnt.tooltip.tavernHtml(cityId)]] : [], ...key2 === "museum" ? [[tnt.tooltip.museumHtml(cityId)]] : [], ...key2 === "warehouse" ? [[tnt.tooltip.warehouseHtml(cityId)]] : [], ...key2 === "academy" ? [[tnt.tooltip.academyHtml(cityId)]] : []],
+            topLines: [...cellBlocks.filter((bl) => bl.up).map((bl) => [bl.html]), ...(cellBlocks.length || key2 === "townHall" || key2 === "palaceOrColony") && tnt.tooltip.incomingHtml(cityId) ? [[tnt.tooltip.incomingHtml(cityId)]] : [], ...cellBlocks.filter((bl) => !bl.up).map((bl) => [bl.html]), ...thTop, ...["temple", "blackMarket", "branchOffice", "embassy"].includes(key2) ? [[tnt.tooltip.factsHtml(cityId, key2)]] : [], ...key2 === "shrineOfOlympus" ? [[tnt.tooltip.shrineHtml(cityId)]] : [], ...key2 === "workshop" ? [[tnt.tooltip.workshopHtml()]] : [], ...key2 === "tavern" ? [[tnt.tooltip.tavernHtml(cityId)]] : [], ...key2 === "museum" ? [[tnt.tooltip.museumHtml(cityId)]] : [], ...key2 === "warehouse" ? [[tnt.tooltip.warehouseHtml(cityId)]] : [], ...key2 === "academy" ? [[tnt.tooltip.academyHtml(cityId)]] : [], ...key2 === "barracks" || key2 === "shipyard" ? [[tnt.tooltip.productionHtml(cityId, key2 === "shipyard" ? "fleet" : "army")]] : []],
             extraBars: thBars,
             footer: thFoot,
             minWidth: thTop.length || cellBlocks.length ? 300 : 230,
@@ -14972,7 +14983,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     };
     return { isl, wood: one("wood", isl?.woodLevel), lux: one("tradegood", isl?.tradegoodLevel) };
   }
-  function productionBlock(cityId, kind) {
+  function productionBlock(cityId, kind, label = null) {
     const rec = tnt.data.storage.training?.[cityId]?.[kind], now = Date.now();
     const batches = (rec?.batches || []).filter((b) => b.endAt > now).sort((a, b) => a.endAt - b.endAt);
     if (!batches.length) return null;
@@ -14993,7 +15004,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const all = pendingUnits(batches, now), total = Object.values(all.units).reduce((a, n2) => a + n2, 0);
     const last = batches[batches.length - 1].endAt;
     const tbl = tnt.tooltip.legendTable(["", "Units", "Time left", "Done at"], rows2);
-    return { html: frame(`${kind === "fleet" ? "Navy" : "Army"} production \xB7 ${fmt(total)} in ${batches.length} ${batches.length === 1 ? "batch" : "batches"}`, `${tbl}<div style="margin-top:2px;font-size:10px;color:${TIP_COLORS.mute};">all done in ~${formatDuration((last - now) / 1e3)} (${when2(last)})</div>`), total };
+    return { html: frame(`${label || (kind === "fleet" ? "Navy" : "Army") + " production"} \xB7 ${fmt(total)} in ${batches.length} ${batches.length === 1 ? "batch" : "batches"}`, `${tbl}<div style="margin-top:2px;font-size:10px;color:${TIP_COLORS.mute};">all done in ~${formatDuration((last - now) / 1e3)} (${when2(last)})</div>`), total };
   }
   function incomingBlock(cityId, key2 = null, force = false, troopsOnly = false) {
     var _a;
@@ -15380,6 +15391,15 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         return `<tr><td style="padding:2px 10px 0 0;white-space:nowrap;">${transportIcon(big)}${big ? "Freighter" : "Merchant ship"}</td><td colspan="2" style="text-align:right;white-space:nowrap;padding-left:12px;"><b>+${fmt(v)}</b></td></tr><tr><td colspan="3" style="padding:0 0 2px;">${bar3}</td></tr>`;
       }).join("") : "");
       return frame("Upgrades (account-wide)", `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows2}</table>`);
+    },
+    // Production frame of the Barracks / Shipyard building tooltip (what the town is training), lowest in the tooltip. Never empty: says so when nothing trains
+    // or when the queue was never read (it is read when the Barracks / Shipyard side box is shown).
+    productionHtml(cityId, kind) {
+      const p = productionBlock(cityId, kind, "Production");
+      if (p) return p.html;
+      const rec = tnt.data.storage.training?.[cityId]?.[kind];
+      const msg = rec ? "Nothing is being trained." : `Queue not seen yet: open the ${kind === "fleet" ? "Shipyard" : "Barracks"} of this town once.`;
+      return frame("Production", `<div style="font-size:11px;color:${TIP_COLORS.mute};">${msg}</div>`);
     },
     // Transport frame alone (goods on their way to the town), used by the Town Hall and Palace building tooltips; '' when nothing is coming.
     incomingHtml(cityId) {

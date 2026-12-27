@@ -24,14 +24,18 @@ tnt.tooltip = {
         }
 
         // Ensure hover/info bubbles are non-interactive so they do not steal mouse events and cause flicker
-        $(BubbleTips.bubbleNode).css('pointer-events', 'none');
-        $(BubbleTips.infoNode).css('pointer-events', 'none');
+        // (only while a hover tip shows; the game's own confirmation bubbles (Yes/Cancel) use the same node and must stay clickable)
+        $(BubbleTips.bubbleNode).css('pointer-events', '');
+        $(BubbleTips.infoNode).css('pointer-events', '');
 
         // Patch BubbleTips hover tooltip position to prefer above the cursor, below only when there is no room above
         if (!BubbleTips._tntTooltipAutoFlip) {
             const originalBindBubbleTip = BubbleTips.bindBubbleTip.bind(BubbleTips);
             BubbleTips.bindBubbleTip = function (location, type, html, n, target, minSize) {
                 const result = originalBindBubbleTip(location, type, html, n, target, minSize);
+                // hover tips (13) ignore the mouse; any other bubble (confirmation with buttons) stays clickable
+                $(BubbleTips.bubbleNode).css('pointer-events', type === 13 ? 'none' : '');
+                $(BubbleTips.infoNode).css('pointer-events', type === 13 ? 'none' : '');
 
                 if (type === 13 && target) {
                     const $target = $(target);
@@ -412,7 +416,11 @@ tnt.tooltip = {
             }
         };
 
-        const hideTooltip = () => BubbleTips.clear?.();
+        const hideTooltip = () => {
+            BubbleTips.clear?.();
+            $(BubbleTips.bubbleNode).css('pointer-events', '');
+            $(BubbleTips.infoNode).css('pointer-events', '');
+        };
 
         $el.on('mouseover.tnt', function (event) {
             const related = event.relatedTarget;
@@ -679,7 +687,7 @@ tnt.tooltip = {
                     title: `${replacements.buildingName}${levelText}`, tag: status ? status.text : '', tagKind: status ? status.kind : undefined,
                     notes: [levelNote],
                     // the specialty frame of the building (worship, facts, workshop, transports) goes LOWEST: the lower, the closer to the pointer and the more important
-                    topLines: [...cellBlocks.filter(bl => bl.up).map(bl => [bl.html]), ...((cellBlocks.length || key === 'townHall' || key === 'palaceOrColony') && tnt.tooltip.incomingHtml(cityId) ? [[tnt.tooltip.incomingHtml(cityId)]] : []), ...cellBlocks.filter(bl => !bl.up).map(bl => [bl.html]), ...thTop, ...(['temple', 'blackMarket', 'branchOffice', 'embassy'].includes(key) ? [[tnt.tooltip.factsHtml(cityId, key)]] : []), ...(key === 'shrineOfOlympus' ? [[tnt.tooltip.shrineHtml(cityId)]] : []), ...(key === 'workshop' ? [[tnt.tooltip.workshopHtml()]] : []), ...(key === 'tavern' ? [[tnt.tooltip.tavernHtml(cityId)]] : []), ...(key === 'museum' ? [[tnt.tooltip.museumHtml(cityId)]] : []), ...(key === 'warehouse' ? [[tnt.tooltip.warehouseHtml(cityId)]] : []), ...(key === 'academy' ? [[tnt.tooltip.academyHtml(cityId)]] : [])], extraBars: thBars, footer: thFoot, minWidth: thTop.length || cellBlocks.length ? 300 : 230,
+                    topLines: [...cellBlocks.filter(bl => bl.up).map(bl => [bl.html]), ...((cellBlocks.length || key === 'townHall' || key === 'palaceOrColony') && tnt.tooltip.incomingHtml(cityId) ? [[tnt.tooltip.incomingHtml(cityId)]] : []), ...cellBlocks.filter(bl => !bl.up).map(bl => [bl.html]), ...thTop, ...(['temple', 'blackMarket', 'branchOffice', 'embassy'].includes(key) ? [[tnt.tooltip.factsHtml(cityId, key)]] : []), ...(key === 'shrineOfOlympus' ? [[tnt.tooltip.shrineHtml(cityId)]] : []), ...(key === 'workshop' ? [[tnt.tooltip.workshopHtml()]] : []), ...(key === 'tavern' ? [[tnt.tooltip.tavernHtml(cityId)]] : []), ...(key === 'museum' ? [[tnt.tooltip.museumHtml(cityId)]] : []), ...(key === 'warehouse' ? [[tnt.tooltip.warehouseHtml(cityId)]] : []), ...(key === 'academy' ? [[tnt.tooltip.academyHtml(cityId)]] : []), ...(key === 'barracks' || key === 'shipyard' ? [[tnt.tooltip.productionHtml(cityId, key === 'shipyard' ? 'fleet' : 'army')]] : [])], extraBars: thBars, footer: thFoot, minWidth: thTop.length || cellBlocks.length ? 300 : 230,
                     chipLines: []
                 });
                 tnt.tooltip.bindToElement($el, html, true);

@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Barracks and Shipyard tooltips: Production frame (3.5.0-dev.129)
+- Ronny: the Barracks / Shipyard tooltips in the City Info Buildings table now end with a "Production" frame (lowest = closest to the pointer = most important): one row per batch being trained (unit pictures and counts, race track, time left, clock time done), total in training and when all is done. Reuses the stored queue (`storage.training`, read from the Barracks/Shipyard side box, same data as the Army/Navy tables). Says "Nothing is being trained" or "Queue not seen yet: open the Barracks once" when applicable. Unverified in the game: hover Barracks/Shipyard cells while something trains.
+
+### Fix: the game's confirmation bubbles (Yes / Cancel) could not be clicked (3.5.0-dev.128)
+- Ronny's screenshot (Military > Occupied cities, "Do you really want to give up your occupied town?") showed buttons that did nothing. Cause: TNT set `pointer-events: none` on the game's bubble nodes (`BubbleTips.bubbleNode` / `infoNode`) for good, so its hover tooltips would not flicker; the game shows its confirmation bubbles in the same node. Now `none` is applied only while a hover tip (type 13) is shown and removed when it is hidden or when the game opens any other bubble. Unverified in the game: click Yes/Cancel on that dialog.
+
+### Intelligence Center: island coordinates in donor rating and log (3.5.0-dev.127)
+- Ronny: islands with the same name (two mines of one island) were not tellable apart. The Donor rating rows (player detail, per-island bars) and the log lines "on <island>" now show the island coordinates, like [31:5]. Log lines of older events take them from the player's stored towns/mines on that island (none shown if never recorded). Other places already had coordinates.
+
 ### Intelligence Center: the game's palm picture for vacation (3.5.0-dev.126)
 - Ronny gave the game's own marker (`.city.vacation .city_state_icon`, `layout/icon-palm.png`, 16 px). The vacation palm in front of a player's name is now that picture instead of an emoji, and it confirms the island view's town class is `vacation`. The inactive picture is not known, so the "I" chip stays. Unverified in the game.
 
