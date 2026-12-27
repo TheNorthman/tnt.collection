@@ -411,6 +411,7 @@ export const viewTweaksModule = {
             return { listSeenAgoSec: st.troopMoves ? Math.round((now - st.troopMoves.seenAt) / 1000) : null,
                 events: (st.troopMoves?.events || []).map(ev => ({ id: ev.id, from: ev.from?.name, to: ev.to?.name, own: ev.own, hostile: ev.hostile, loading: !!ev.loading, units: transferOf(ev).army, inSec: Number.isFinite(ev.arriveAt) ? Math.round((ev.arriveAt - now) / 1000) : null, sinceFirstSeenSec: Math.round((now - (ev.firstSeen || now)) / 1000), done: !!(L.done || {})[ev.id] })),
                 doneCount: Object.keys(L.done || {}).length,
+                entries: (L.entries || []).map(e => ({ agoMin: Math.round((now - e.at) / 60000), city: (st.city?.[e.cityId] || {}).name, sign: e.sign, tr: e.tr })),   // every booking the ledger made to a town's count (last 6 h)
                 odense: Object.entries(st.city || {}).filter(([, c]) => c.name === 'Odense').map(([id, c]) => ({ id, army: c.army, militaryUnits: c.militaryUnits, readAgoMin: c.militaryAt ? Math.round((now - c.militaryAt) / 60000) : null })) };
         });
         const settleTimer = setInterval(settleTroops, 10000);

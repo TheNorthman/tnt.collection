@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Dev report: troop ledger bookings (3.5.0-dev.131)
+- The "troops: moves and ledger" probe lists the bookings the ledger made to town counts in the last 6 hours, to find where a stale Army table count (Odense 60 against 30 at home) comes from.
+
 ### Troop sending: says so when the game had fewer units than the table (3.5.0-dev.130)
 - Sending troops from the Army table: when the game's own deployment form offered fewer units than TNT's table (Ronny: sent "60", the game moved 30), the toast now says how many the table claimed and how many the game had, the stored count of that town is corrected to the game's number, and the dev report gets a "troops: game allowed fewer than the table said" entry. Before, the toast only showed the smaller number.
 
