@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Barracks and Shipyard tooltips: Production frame (3.5.0-dev.129)
+- Ronny: the Barracks / Shipyard tooltips in the City Info Buildings table now end with a "Production" frame (lowest = closest to the pointer = most important): one row per batch being trained (unit pictures and counts, race track, time left, clock time done), total in training and when all is done. Reuses the stored queue (`storage.training`, read from the Barracks/Shipyard side box, same data as the Army/Navy tables). Says "Nothing is being trained" or "Queue not seen yet: open the Barracks once" when applicable. Unverified in the game: hover Barracks/Shipyard cells while something trains.
+
 ### Fix: the game's confirmation bubbles (Yes / Cancel) could not be clicked (3.5.0-dev.128)
 - Ronny's screenshot (Military > Occupied cities, "Do you really want to give up your occupied town?") showed buttons that did nothing. Cause: TNT set `pointer-events: none` on the game's bubble nodes (`BubbleTips.bubbleNode` / `infoNode`) for good, so its hover tooltips would not flicker; the game shows its confirmation bubbles in the same node. Now `none` is applied only while a hover tip (type 13) is shown and removed when it is hidden or when the game opens any other bubble. Unverified in the game: click Yes/Cancel on that dialog.
 
