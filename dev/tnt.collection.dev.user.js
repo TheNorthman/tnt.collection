@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.118
+// @version      3.5.0-dev.119
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -16063,6 +16063,18 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const problems = [];
     const trail = [];
     let bar3 = null;
+    const PKEY = "tnt_debug_problems";
+    const saveProblems = () => {
+      try {
+        sessionStorage.setItem(PKEY, JSON.stringify(problems));
+      } catch (e) {
+      }
+    };
+    try {
+      const old = JSON.parse(sessionStorage.getItem(PKEY) || "[]");
+      if (Array.isArray(old)) old.forEach((x) => problems.push(String(x)));
+    } catch (e) {
+    }
     const ts = () => (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8);
     const text2 = (v) => {
       if (typeof v === "string") return v;
@@ -16075,6 +16087,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     function addProblem(kind, msg) {
       problems.push(`${ts()} ${kind} ${msg}`);
       if (problems.length > MAX_PROBLEMS) problems.shift();
+      saveProblems();
       render2();
     }
     function build() {
@@ -16093,9 +16106,15 @@ probe failed: ${e && e.message}`);
       reports.forEach((data, topic) => out.push(`
 ## ${topic}
 ${text2(data)}`));
-      out.push(`
+      try {
+        out.push(`
 ## storage sizes
 ${storageText()}`);
+      } catch (e) {
+        out.push(`
+## storage sizes
+failed: ${e && e.message}`);
+      }
       out.push(`
 ## slow TNT timers over 40 ms (${slow.length})
 ${slow.join("\n") || "none"}`);
@@ -16108,7 +16127,15 @@ ${trail.join("\n") || "none"}`);
       return out.join("\n");
     }
     function copy() {
-      const report = build();
+      let report;
+      try {
+        report = build();
+      } catch (e) {
+        report = `TNT report build failed: ${e && e.stack || e}
+
+## problems (${problems.length})
+${problems.join("\n") || "none"}`;
+      }
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(report).catch(() => fallbackCopy(report));
       } else {
@@ -16317,6 +16344,7 @@ ${trail.join("\n") || "none"}`);
           if (e.target.closest(".tnt_debug_clear")) {
             problems.length = 0;
             trail.length = 0;
+            saveProblems();
             render2();
             return;
           }
@@ -16375,6 +16403,7 @@ ${trail.join("\n") || "none"}`);
       clear() {
         problems.length = 0;
         trail.length = 0;
+        saveProblems();
         render2();
       },
       log(msg, level) {
