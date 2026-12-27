@@ -662,7 +662,15 @@ tnt.tooltip = {
                         : segBar({ segs: [{ n: 1, color: '#b98a4e', title: 'under construction' }], label, right: 'time unknown' });
                     return { up: true, html: frame(levels.length > 1 ? `Upgrading #${b.position}` : 'Upgrading', body) };
                 });
-                cellBlocks = [...upFrames, ...cellBlocks];
+                // Queue frame: levels waiting in the premium building queue behind the running upgrade (city.buildQueue)
+                const queueFrames = levels.map(b => {
+                    const lv = lvlOf(b) + (b.underConstruction ? 1 : 0);
+                    const waiting = bqItems.filter(x => String(x.position) === String(b.position) && Number.isFinite(x.level) && x.level > lvlOf(b)).map(x => x.level).filter((n, i, a) => a.indexOf(n) === i).sort((x, y) => x - y);
+                    if (!waiting.length) return null;
+                    const top = waiting[waiting.length - 1];
+                    return { up: true, html: frame(levels.length > 1 ? `In queue #${b.position}` : 'In queue', `<div style="font-size:11.5px;">Level ${waiting.join(', ')} <span style="color:#6b5d3c;">(${waiting.length} waiting)</span></div><div style="font-size:10.5px;color:#6b5d3c;">${lvlOf(b)}${b.underConstruction ? ` \u2192 ${lv} (building)` : ''} \u2192 ${top} when the queue is done</div>`) };
+                }).filter(Boolean);
+                cellBlocks = [...upFrames, ...queueFrames, ...cellBlocks];
                 // Town Hall cell: what the Town Hall view told us about this town (needs that view opened once).
                 const th = key === 'townHall' ? (city.townHall || (Number.isFinite(city.tavern?.growth) ? {} : null)) : null;
                 // the Town frame is the same one the town name tooltip shows

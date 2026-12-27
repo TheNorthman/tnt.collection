@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.131
+// @version      3.5.0-dev.132
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12531,6 +12531,12 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       });
       const bq = tnt.data?.storage?.city?.[cityId]?.buildQueue;
       const queued = !!(bq && Array.isArray(bq.items) && buildingArray.some((b) => bq.items.some((q) => String(q.position) === String(b.position) && (q.level == null || typeof b.level !== "number" || q.level > b.level))));
+      let queuedTarget = 0;
+      if (queued) queuedTarget = buildingArray.reduce((sum2, b) => {
+        const lv = typeof b.level === "number" ? b.level : 0;
+        const top = bq.items.filter((q) => String(q.position) === String(b.position) && Number.isFinite(q.level)).reduce((m, q) => Math.max(m, q.level), 0);
+        return sum2 + Math.max(lv + (b.underConstruction ? 1 : 0), top);
+      }, 0);
       const maxedLvl = tnt.settings.getMaxedLvl(buildingType);
       if (maxedLvl && !hasConstruction && levelSum >= maxedLvl) {
         tdClass += " tnt_building_maxed";
@@ -12540,7 +12546,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const first = buildingArray[0];
       const openView2 = TNT_BUILDING_DEFINITIONS.find((def) => def.key === first.name)?.viewName || first.name;
       const openAttrs = first.name && first.position !== void 0 ? ` data-open-view="${openView2}" data-open-position="${first.position}"` : "";
-      return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}"${openAttrs} style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};${openAttrs ? "cursor:pointer;" : ""}">${levelSum > 0 ? levelSum : "0"}${queued ? '<span style="color:#1d9a1d;font-weight:bold;margin-left:2px;font-size:11px;line-height:1;position:relative;top:-1px;pointer-events:none;">\u2191</span>' : ""}</td>`;
+      return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}"${openAttrs} style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};${openAttrs ? "cursor:pointer;" : ""}">${levelSum > 0 ? levelSum : "0"}${queued ? '<span style="color:#1d9a1d;font-weight:bold;margin-left:2px;font-size:11px;line-height:1;position:relative;top:-1px;pointer-events:none;">\u2191' + (queuedTarget > levelSum + 1 ? queuedTarget : "") + "</span>" : ""}</td>`;
     },
     // Visual progress class determination
     getProgressClass(cityId, isCurrentCity, hasConstruction, isVisited) {
@@ -14700,7 +14706,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
             const body = end ? segBar({ segs: [{ n: Math.max(0, total - (end - now)) || 1e-3, color: "#b98a4e", title: "done" }, { n: Math.max(0, end - now), color: "rgba(0,0,0,0)", title: "left" }], label, right: left > 0 ? `${formatDuration(left)} left` : "done" }) + `<div style="font-size:10.5px;color:#6b5d3c;">ready ${new Date(end).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}</div>` : segBar({ segs: [{ n: 1, color: "#b98a4e", title: "under construction" }], label, right: "time unknown" });
             return { up: true, html: frame(levels.length > 1 ? `Upgrading #${b.position}` : "Upgrading", body) };
           });
-          cellBlocks = [...upFrames, ...cellBlocks];
+          const queueFrames = levels.map((b) => {
+            const lv = lvlOf(b) + (b.underConstruction ? 1 : 0);
+            const waiting = bqItems.filter((x) => String(x.position) === String(b.position) && Number.isFinite(x.level) && x.level > lvlOf(b)).map((x) => x.level).filter((n2, i, a) => a.indexOf(n2) === i).sort((x, y) => x - y);
+            if (!waiting.length) return null;
+            const top = waiting[waiting.length - 1];
+            return { up: true, html: frame(levels.length > 1 ? `In queue #${b.position}` : "In queue", `<div style="font-size:11.5px;">Level ${waiting.join(", ")} <span style="color:#6b5d3c;">(${waiting.length} waiting)</span></div><div style="font-size:10.5px;color:#6b5d3c;">${lvlOf(b)}${b.underConstruction ? ` \u2192 ${lv} (building)` : ""} \u2192 ${top} when the queue is done</div>`) };
+          }).filter(Boolean);
+          cellBlocks = [...upFrames, ...queueFrames, ...cellBlocks];
           const th = key2 === "townHall" ? city.townHall || (Number.isFinite(city.tavern?.growth) ? {} : null) : null;
           if (key2 === "townHall" && th || key2 === "palaceOrColony") {
             const tb = tnt.tooltip.townFrameBody(cityId);

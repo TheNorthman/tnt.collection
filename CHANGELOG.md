@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Buildings table: queued upgrade levels shown (3.5.0-dev.132)
+- Ronny: Barracks 34, upgrading to 35 with 36 and 37 queued showed only "34 ↑". The cell now shows the level the queue ends at ("34 ↑37"; several buildings in a cell: the sum), and the tooltip gets an "In queue" frame ("Level 36, 37 (2 waiting)", "34 → 35 (building) → 37 when the queue is done"). Uses the stored premium queue (`city.buildQueue`). Unverified in the game until Ronny confirms.
+
 ### Dev report: troop ledger bookings (3.5.0-dev.131)
 - The "troops: moves and ledger" probe lists the bookings the ledger made to town counts in the last 6 hours, to find where a stale Army table count (Odense 60 against 30 at home) comes from.
 
