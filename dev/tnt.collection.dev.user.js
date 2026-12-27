@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.126
+// @version      3.5.0-dev.127
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7686,7 +7686,12 @@ ${line}
     const age = `<span style="display:inline-block;width:34px;color:${COLOR.dim}" title="${when(e.t)}">${ago(e.t)}</span>`;
     const tw = rec && rec.towns ? rec.towns[e.cityId ?? e.city] : null;
     const where = e.islandId ? { id: e.islandId, name: e.islandName } : tw && tw.islandId ? { id: tw.islandId, name: tw.islandName } : null;
-    const isl = where ? ` <span style="color:${COLOR.dim}">on ${esc4(where.name || "island " + where.id)}</span>` : "";
+    let xy2 = "";
+    if (where && rec) {
+      const src = [...Object.values(rec.towns || {}), ...Object.values(rec.donations || {})].find((o) => o.islandId === where.id && o.x != null);
+      if (src) xy2 = ` [${src.x}:${src.y}]`;
+    }
+    const isl = where ? ` <span style="color:${COLOR.dim}">on ${esc4(where.name || "island " + where.id)}${xy2}</span>` : "";
     const kind = e.kind === "wood" ? "sawmill" : "luxury mine";
     let body;
     switch (e.type) {
@@ -8890,12 +8895,12 @@ ${line}
     }).join(" ");
     const why = rt.mines.length ? rt.mines.map((m) => {
       const l = ratingLabel(m.ratio, m.actual);
-      return `<div style="display:flex;gap:6px;align-items:center"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:150px;white-space:nowrap">${m.d.islandId ? `<a class="tntPtGo" data-go-idash="${m.d.islandId}" title="Open the island page">${esc4(m.d.islandName || "island " + m.d.islandId)}</a>` : esc4(m.d.islandName || "island " + m.d.islandId)}</span><span style="flex:1">${gauge({ ratio: m.ratio, actual: m.actual, expected: m.expected, ...l }, false)}</span></div>`;
+      return `<div style="display:flex;gap:6px;align-items:center"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:190px;white-space:nowrap">${m.d.islandId ? `<a class="tntPtGo" data-go-idash="${m.d.islandId}" title="Open the island page">${esc4(m.d.islandName || "island " + m.d.islandId)}</a>` : esc4(m.d.islandName || "island " + m.d.islandId)}${m.d.x != null ? ` <span style="color:${COLOR.dim}">[${m.d.x}:${m.d.y}]</span>` : ""}</span><span style="flex:1">${gauge({ ratio: m.ratio, actual: m.actual, expected: m.expected, ...l }, false)}</span></div>`;
     }).join("") : "";
     const none = rt.unrated.map((m) => {
       const amt = m.d.amount || 0;
       const bar3 = m.d.workers ? `<span style="color:${COLOR.dim}">not rated yet (open the mine again)</span>` : zoneBar({ pct: m.d.total > 0 ? Math.min(100, amt / m.d.total * 100) : 0, zones: [{ to: 100, color: amt > 0 ? KIND_COLOR2.great : KIND_COLOR2.none }], label: `Donated ${fmt2(amt)}`, right: `of ${fmt2(m.d.total || 0)} on the island` });
-      return `<div style="display:flex;gap:6px;align-items:center"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:150px;white-space:nowrap">${m.d.islandId ? `<a class="tntPtGo" data-go-idash="${m.d.islandId}" title="Open the island page">${esc4(m.d.islandName || "island " + m.d.islandId)}</a>` : esc4(m.d.islandName || "island " + m.d.islandId)}</span><span style="flex:1">${bar3}</span></div>`;
+      return `<div style="display:flex;gap:6px;align-items:center"><span style="width:22px">${goodIcon(m.d)}</span><span style="width:190px;white-space:nowrap">${m.d.islandId ? `<a class="tntPtGo" data-go-idash="${m.d.islandId}" title="Open the island page">${esc4(m.d.islandName || "island " + m.d.islandId)}</a>` : esc4(m.d.islandName || "island " + m.d.islandId)}${m.d.x != null ? ` <span style="color:${COLOR.dim}">[${m.d.x}:${m.d.y}]</span>` : ""}</span><span style="flex:1">${bar3}</span></div>`;
     }).join("");
     return `${crumbs(esc4(rec.name))}${frameOn("icPl_graph") ? donationGraph(Object.values(db()), false, rec.name) : ""}${!frameOn("icPl_status") ? "" : `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box;margin-bottom:4px"><h3>Status and donor rating</h3><div class="content" style="padding:4px 8px;">
       <div>Status: ${stateBtns}</div>
