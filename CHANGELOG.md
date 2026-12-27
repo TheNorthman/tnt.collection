@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Intelligence Center: island coordinates in donor rating and log (3.5.0-dev.127)
+- Ronny: islands with the same name (two mines of one island) were not tellable apart. The Donor rating rows (player detail, per-island bars) and the log lines "on <island>" now show the island coordinates, like [31:5]. Log lines of older events take them from the player's stored towns/mines on that island (none shown if never recorded). Other places already had coordinates.
+
 ### Intelligence Center: the game's palm picture for vacation (3.5.0-dev.126)
 - Ronny gave the game's own marker (`.city.vacation .city_state_icon`, `layout/icon-palm.png`, 16 px). The vacation palm in front of a player's name is now that picture instead of an emoji, and it confirms the island view's town class is `vacation`. The inactive picture is not known, so the "I" chip stays. Unverified in the game.
 
