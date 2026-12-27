@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.132
+// @version      3.5.0-dev.133
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7830,12 +7830,11 @@ ${line}
   };
   var awayPre = (rec) => {
     const a = awayStatus(rec);
-    return a && a.kind === "vacation" ? `${icon("palm", awayTip(rec))} ` : "";
+    if (!a) return "";
+    if (a.kind === "vacation") return `${icon("palm", awayTip(rec))} `;
+    return `<span class="tntIcAway" title="${awayTip(rec)}" style="font-weight:bold;font-size:13px;line-height:14px;padding:0 5px;border:1px solid #7a6a4a;border-radius:8px;color:#7a6a4a;background:#E8E0CC">I</span> `;
   };
-  var awayChip = (rec) => {
-    const a = awayStatus(rec);
-    return a && a.kind === "inactive" ? ` <span class="tntIcAway" title="${awayTip(rec)}" style="font-weight:bold;font-size:13px;line-height:14px;padding:0 5px;border:1px solid #7a6a4a;border-radius:8px;color:#7a6a4a;background:#E8E0CC">I</span>` : "";
-  };
+  var awayChip = () => "";
   var awaySummary = (recs) => {
     const n2 = { vacation: 0, inactive: 0 };
     recs.forEach((r) => {

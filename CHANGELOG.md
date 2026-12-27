@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Intelligence Center: inactive chip in front of the name (3.5.0-dev.133)
+- Ronny: the inactive "I" chip sits in front of the player's name, in the same spot as the vacation palm, not after it. Unverified in the game.
+
 ### Buildings table: queued upgrade levels shown (3.5.0-dev.132)
 - Ronny: Barracks 34, upgrading to 35 with 36 and 37 queued showed only "34 ↑". The cell now shows the level the queue ends at ("34 ↑37"; several buildings in a cell: the sum), and the tooltip gets an "In queue" frame ("Level 36, 37 (2 waiting)", "34 → 35 (building) → 37 when the queue is done"). Uses the stored premium queue (`city.buildQueue`). Unverified in the game until Ronny confirms.
 
