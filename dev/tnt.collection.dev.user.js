@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.127
+// @version      3.5.0-dev.128
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -14106,12 +14106,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (!BubbleTips.bubbleNode || !BubbleTips.infoNode) {
         BubbleTips.init?.();
       }
-      $(BubbleTips.bubbleNode).css("pointer-events", "none");
-      $(BubbleTips.infoNode).css("pointer-events", "none");
+      $(BubbleTips.bubbleNode).css("pointer-events", "");
+      $(BubbleTips.infoNode).css("pointer-events", "");
       if (!BubbleTips._tntTooltipAutoFlip) {
         const originalBindBubbleTip = BubbleTips.bindBubbleTip.bind(BubbleTips);
         BubbleTips.bindBubbleTip = function(location2, type, html, n2, target, minSize) {
           const result = originalBindBubbleTip(location2, type, html, n2, target, minSize);
+          $(BubbleTips.bubbleNode).css("pointer-events", type === 13 ? "none" : "");
+          $(BubbleTips.infoNode).css("pointer-events", type === 13 ? "none" : "");
           if (type === 13 && target) {
             const $target = $(target);
             $target.off("mousemove");
@@ -14475,7 +14477,11 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           tnt.core.debug.warn("TNT: Tooltip bind failed: " + err, 2);
         }
       };
-      const hideTooltip = () => BubbleTips.clear?.();
+      const hideTooltip = () => {
+        BubbleTips.clear?.();
+        $(BubbleTips.bubbleNode).css("pointer-events", "");
+        $(BubbleTips.infoNode).css("pointer-events", "");
+      };
       $el.on("mouseover.tnt", function(event) {
         const related = event.relatedTarget;
         if (related && $(related).closest($el).length) return;

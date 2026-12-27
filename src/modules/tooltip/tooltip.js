@@ -24,14 +24,18 @@ tnt.tooltip = {
         }
 
         // Ensure hover/info bubbles are non-interactive so they do not steal mouse events and cause flicker
-        $(BubbleTips.bubbleNode).css('pointer-events', 'none');
-        $(BubbleTips.infoNode).css('pointer-events', 'none');
+        // (only while a hover tip shows; the game's own confirmation bubbles (Yes/Cancel) use the same node and must stay clickable)
+        $(BubbleTips.bubbleNode).css('pointer-events', '');
+        $(BubbleTips.infoNode).css('pointer-events', '');
 
         // Patch BubbleTips hover tooltip position to prefer above the cursor, below only when there is no room above
         if (!BubbleTips._tntTooltipAutoFlip) {
             const originalBindBubbleTip = BubbleTips.bindBubbleTip.bind(BubbleTips);
             BubbleTips.bindBubbleTip = function (location, type, html, n, target, minSize) {
                 const result = originalBindBubbleTip(location, type, html, n, target, minSize);
+                // hover tips (13) ignore the mouse; any other bubble (confirmation with buttons) stays clickable
+                $(BubbleTips.bubbleNode).css('pointer-events', type === 13 ? 'none' : '');
+                $(BubbleTips.infoNode).css('pointer-events', type === 13 ? 'none' : '');
 
                 if (type === 13 && target) {
                     const $target = $(target);
@@ -412,7 +416,11 @@ tnt.tooltip = {
             }
         };
 
-        const hideTooltip = () => BubbleTips.clear?.();
+        const hideTooltip = () => {
+            BubbleTips.clear?.();
+            $(BubbleTips.bubbleNode).css('pointer-events', '');
+            $(BubbleTips.infoNode).css('pointer-events', '');
+        };
 
         $el.on('mouseover.tnt', function (event) {
             const related = event.relatedTarget;

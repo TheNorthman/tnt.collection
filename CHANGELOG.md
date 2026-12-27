@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fix: the game's confirmation bubbles (Yes / Cancel) could not be clicked (3.5.0-dev.128)
+- Ronny's screenshot (Military > Occupied cities, "Do you really want to give up your occupied town?") showed buttons that did nothing. Cause: TNT set `pointer-events: none` on the game's bubble nodes (`BubbleTips.bubbleNode` / `infoNode`) for good, so its hover tooltips would not flicker; the game shows its confirmation bubbles in the same node. Now `none` is applied only while a hover tip (type 13) is shown and removed when it is hidden or when the game opens any other bubble. Unverified in the game: click Yes/Cancel on that dialog.
+
 ### Intelligence Center: island coordinates in donor rating and log (3.5.0-dev.127)
 - Ronny: islands with the same name (two mines of one island) were not tellable apart. The Donor rating rows (player detail, per-island bars) and the log lines "on <island>" now show the island coordinates, like [31:5]. Log lines of older events take them from the player's stored towns/mines on that island (none shown if never recorded). Other places already had coordinates.
 
