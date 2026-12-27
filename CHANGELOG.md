@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fix: red "Copy report" bar lost its cause on page reload (3.5.0-dev.119)
+- Ronny saw the report bar red, but the copied report said "problems (0)". The bar is red when TNT or the page logged a warning/error/uncaught error. The game reloads the whole page on world/island/city switches, which emptied the list, so the cause was gone. Problems are now kept in sessionStorage across reloads (Clear still empties them), and a probe or storage-size section that throws is reported inside the report instead of failing the copy.
+
 ### Spies abroad: occupied from land or sea (3.5.0-dev.118)
 - Ronny asked whether he occupies each town from land or sea. The header town list says `occupiedCities` for both, so TNT reads it from his won battles at the town: a won sea battle = port (sea), a won land battle without loot = town (land), a land battle with loot is a pillage and does not count. Shown as "occupied by you (land)", "(sea)" or "(land + sea)". Derived, not read from the game's Occupied Cities / Occupied Ports tables (markup not recorded).
 

@@ -14,6 +14,11 @@ if (__TNT_DEBUG__) (function () {
     const problems = [];
     const trail = [];
     let bar = null;
+    // The game reloads the whole page on world/island/city switches, so problems are kept in sessionStorage; otherwise the bar turns red
+    // and the cause is gone after the next view switch.
+    const PKEY = 'tnt_debug_problems';
+    const saveProblems = () => { try { sessionStorage.setItem(PKEY, JSON.stringify(problems)); } catch (e) { /* no access */ } };
+    try { const old = JSON.parse(sessionStorage.getItem(PKEY) || '[]'); if (Array.isArray(old)) old.forEach(x => problems.push(String(x))); } catch (e) { /* ignore */ }
 
     const ts = () => new Date().toTimeString().slice(0, 8);
     const text = (v) => {
@@ -24,6 +29,7 @@ if (__TNT_DEBUG__) (function () {
     function addProblem(kind, msg) {
         problems.push(`${ts()} ${kind} ${msg}`);
         if (problems.length > MAX_PROBLEMS) problems.shift();
+        saveProblems();
         render();
     }
 
@@ -33,7 +39,7 @@ if (__TNT_DEBUG__) (function () {
             try { out.push(`\n## ${topic}\n${text(fn())}`); } catch (e) { out.push(`\n## ${topic}\nprobe failed: ${e && e.message}`); }
         });
         reports.forEach((data, topic) => out.push(`\n## ${topic}\n${text(data)}`));
-        out.push(`\n## storage sizes\n${storageText()}`);
+        try { out.push(`\n## storage sizes\n${storageText()}`); } catch (e) { out.push(`\n## storage sizes\nfailed: ${e && e.message}`); }
         out.push(`\n## slow TNT timers over 40 ms (${slow.length})\n${slow.join('\n') || 'none'}`);
         out.push(`\n## problems (${problems.length})\n${problems.join('\n') || 'none'}`);
         out.push(`\n## recent events (${trail.length})\n${trail.join('\n') || 'none'}`);
@@ -41,7 +47,8 @@ if (__TNT_DEBUG__) (function () {
     }
 
     function copy() {
-        const report = build();
+        let report;
+        try { report = build(); } catch (e) { report = `TNT report build failed: ${e && e.stack || e}\n\n## problems (${problems.length})\n${problems.join('\n') || 'none'}`; }
         if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(report).catch(() => fallbackCopy(report));
         } else {
@@ -182,7 +189,7 @@ if (__TNT_DEBUG__) (function () {
             bar.addEventListener('click', (e) => {
                 e.stopPropagation();
                 if (e.target.closest('.tnt_debug_stbtn')) { tnt.debug.setStorageOpen(!tnt.debug.state.storageOpen); return; }
-                if (e.target.closest('.tnt_debug_clear')) { problems.length = 0; trail.length = 0; render(); return; }
+                if (e.target.closest('.tnt_debug_clear')) { problems.length = 0; trail.length = 0; saveProblems(); render(); return; }
                 copy();
             });
             window.addEventListener('error', (e) => addProblem('uncaught', `${e.message} (${(e.filename || '').split('/').pop()}:${e.lineno})`));
@@ -225,7 +232,7 @@ if (__TNT_DEBUG__) (function () {
         error(msg) { addProblem('error', text(msg)); },
         info() {},
         dir() {},
-        clear() { problems.length = 0; trail.length = 0; render(); },
+        clear() { problems.length = 0; trail.length = 0; saveProblems(); render(); },
         log(msg, level) {
             const l = typeof level === 'string' ? level.toLowerCase() : level;
             if (l === 'error' || l === 1) this.error(msg);
