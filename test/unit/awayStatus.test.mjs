@@ -19,7 +19,13 @@ test('awayStatus reports vacation first and when it changed', () => {
     const r = newRecord('Bob', 1000, 9); observeIsland(r, isl('', ''), 1000);
     observeIsland(r, isl('inactive', 'vacation'), 5000);
     const a = awayStatus(r);
-    assert.equal(a.kind, 'vacation'); assert.equal(a.towns, 2); assert.equal(a.of, 2); assert.equal(a.since, 5000); assert.equal(a.seen, 5000);
+    assert.equal(a.kind, 'vacation'); assert.equal(a.since, 5000); assert.equal(a.seen, 5000);
+});
+test('one town in the state is enough, and the newest sighting decides', () => {
+    const r = newRecord('Bob', 1000, 9); observeIsland(r, isl('', 'inactive'), 1000);
+    assert.equal(awayStatus(r).kind, 'inactive');
+    observeIsland(r, isl('', ''), 9000);
+    assert.equal(awayStatus(r), null);
 });
 test('already away at the first look has no since', () => {
     const r = newRecord('Bob', 1000, 9); observeIsland(r, isl('inactive', 'inactive'), 1000);

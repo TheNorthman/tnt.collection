@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Intelligence Center: vacation / inactive counts for the whole account (3.5.0-dev.125)
+- Ronny: one town seen on vacation or inactive means the whole account is. The status is now per player: any town of his in that state marks him, and the newest sighting decides (a town on an island not opened since he came back no longer keeps him "away"). Tooltip no longer counts towns. Unverified in the game.
+
 ### Intelligence Center: vacation palm tree and inactive "I" (3.5.0-dev.124)
 - Ronny: no extra badge. A player on vacation now has a palm tree in front of his name, an inactive player a small chip with a big "I" after it (frame, player detail). The dimming, the count in the Players title and the tooltip stay. Unverified in the game.
 

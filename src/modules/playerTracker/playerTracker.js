@@ -256,7 +256,7 @@ const PALETTE = ['#8fb8e0', '#f2c744', '#c79ee0', '#ea9b6b', '#7fd0cf', '#e0a0b8
 const STATE_STYLE = { '?': { c: '#8a7a5a', bg: '#EFE6CC', t: '?' }, friend: { c: '#1d7a1d', bg: '#DDF0D0', t: 'friend' }, neutral: { c: '#5d6670', bg: '#E4E7EA', t: 'neutral' }, enemy: { c: '#b52a2a', bg: '#F6D6D2', t: 'enemy' } };
 // vacation / inactive badge from the island view's town status (shown next to the name; the frame is dimmed a little)
 const awayTip = (rec) => { const a = awayStatus(rec); if (!a) return '';
-    return esc(`On ${a.kind}${a.of > 1 ? ` (${a.towns} of ${a.of} known towns)` : ''}. ${a.since ? 'Seen changing to this ' + ago(a.since) + ' ago' : 'Already so when first seen'}; last seen ${ago(a.seen)} ago.`); };
+    return esc(`On ${a.kind} (the whole account, seen on one of his towns). ${a.since ? 'Seen changing to this ' + ago(a.since) + ' ago' : 'Already so when first seen'}; last seen ${ago(a.seen)} ago.`); };
 // vacation = palm tree in front of the name, inactive = chip with a big I after it
 const awayPre = (rec) => { const a = awayStatus(rec); return a && a.kind === 'vacation' ? `<span class="tntIcAway" title="${awayTip(rec)}" style="font-weight:normal">&#127796;</span> ` : ''; };
 const awayChip = (rec) => { const a = awayStatus(rec); return a && a.kind === 'inactive' ? ` <span class="tntIcAway" title="${awayTip(rec)}" style="font-weight:bold;font-size:13px;line-height:14px;padding:0 5px;border:1px solid #7a6a4a;border-radius:8px;color:#7a6a4a;background:#E8E0CC">I</span>` : ''; };

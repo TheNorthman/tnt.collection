@@ -105,14 +105,20 @@ export function totalDonated(rec) { return Object.values(rec.donations).reduce((
 // words are matched loosely because the markup is not recorded). Returns null, or { kind: 'vacation'|'inactive', towns, of, since, seen }.
 // since = when TNT saw the first of those towns change to that state (null if it was already so at the first look), seen = newest sighting.
 export function awayKind(state) { const s = String(state || '').toLowerCase(); return /vac/.test(s) ? 'vacation' : /inact/.test(s) ? 'inactive' : null; }
+// The status belongs to the whole account (Ronny): one town of his in that state means all towns are. The newest sighting decides, so a
+// town on an island we have not opened since he came back does not keep him "away".
 export function awayStatus(rec) {
     const towns = Object.values((rec && rec.towns) || {});
-    const away = towns.filter(t => awayKind(t.state));
-    if (!away.length) return null;
-    const kind = away.some(t => awayKind(t.state) === 'vacation') ? 'vacation' : 'inactive';
-    const hit = Object.entries(rec.towns).filter(([, t]) => awayKind(t.state) === kind).map(([id]) => String(id));
-    const ev = (rec.log || []).filter(e => e.type === 'town-state' && awayKind(e.to) === kind && hit.includes(String(e.cityId)));
-    return { kind, towns: away.length, of: towns.length, since: ev.length ? Math.min(...ev.map(e => e.t)) : null, seen: Math.max(...away.map(t => t.seen || 0)) };
+    if (!towns.length) return null;
+    const seen = Math.max(...towns.map(t => t.seen || 0));
+    const fresh = towns.filter(t => (t.seen || 0) === seen);
+    const kinds = fresh.map(t => awayKind(t.state)).filter(Boolean);
+    if (!kinds.length) return null;
+    const kind = kinds.includes('vacation') ? 'vacation' : 'inactive';
+    const ev = (rec.log || []).filter(e => e.type === 'town-state').sort((x, y) => x.t - y.t);
+    const lastNormal = ev.filter(e => !awayKind(e.to)).pop();
+    const run = ev.filter(e => awayKind(e.to) && (!lastNormal || e.t > lastNormal.t));
+    return { kind, towns: towns.length, of: towns.length, since: run.length ? run[0].t : null, seen };
 }
 export function townList(rec) { return Object.entries(rec.towns).map(([id, t]) => ({ id: Number(id), ...t })).sort((a, b) => (b.level || 0) - (a.level || 0)); }
 

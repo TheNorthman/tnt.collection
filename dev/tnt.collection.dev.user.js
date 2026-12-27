@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.124
+// @version      3.5.0-dev.125
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7254,12 +7254,16 @@ ${line}
   }
   function awayStatus(rec) {
     const towns = Object.values(rec && rec.towns || {});
-    const away = towns.filter((t) => awayKind(t.state));
-    if (!away.length) return null;
-    const kind = away.some((t) => awayKind(t.state) === "vacation") ? "vacation" : "inactive";
-    const hit = Object.entries(rec.towns).filter(([, t]) => awayKind(t.state) === kind).map(([id]) => String(id));
-    const ev = (rec.log || []).filter((e) => e.type === "town-state" && awayKind(e.to) === kind && hit.includes(String(e.cityId)));
-    return { kind, towns: away.length, of: towns.length, since: ev.length ? Math.min(...ev.map((e) => e.t)) : null, seen: Math.max(...away.map((t) => t.seen || 0)) };
+    if (!towns.length) return null;
+    const seen = Math.max(...towns.map((t) => t.seen || 0));
+    const fresh = towns.filter((t) => (t.seen || 0) === seen);
+    const kinds = fresh.map((t) => awayKind(t.state)).filter(Boolean);
+    if (!kinds.length) return null;
+    const kind = kinds.includes("vacation") ? "vacation" : "inactive";
+    const ev = (rec.log || []).filter((e) => e.type === "town-state").sort((x, y) => x.t - y.t);
+    const lastNormal = ev.filter((e) => !awayKind(e.to)).pop();
+    const run = ev.filter((e) => awayKind(e.to) && (!lastNormal || e.t > lastNormal.t));
+    return { kind, towns: towns.length, of: towns.length, since: run.length ? run[0].t : null, seen };
   }
   function townList(rec) {
     return Object.entries(rec.towns).map(([id, t]) => ({ id: Number(id), ...t })).sort((a, b) => (b.level || 0) - (a.level || 0));
@@ -7809,7 +7813,7 @@ ${line}
   var awayTip = (rec) => {
     const a = awayStatus(rec);
     if (!a) return "";
-    return esc4(`On ${a.kind}${a.of > 1 ? ` (${a.towns} of ${a.of} known towns)` : ""}. ${a.since ? "Seen changing to this " + ago(a.since) + " ago" : "Already so when first seen"}; last seen ${ago(a.seen)} ago.`);
+    return esc4(`On ${a.kind} (the whole account, seen on one of his towns). ${a.since ? "Seen changing to this " + ago(a.since) + " ago" : "Already so when first seen"}; last seen ${ago(a.seen)} ago.`);
   };
   var awayPre = (rec) => {
     const a = awayStatus(rec);
