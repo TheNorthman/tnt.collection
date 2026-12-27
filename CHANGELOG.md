@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Army / Navy Transport cell: one normal bar per movement (3.5.0-dev.120)
+- Ronny: the Transport cell of the Army / Navy table showed only one thin line, not a normal bar for each of the 2 movements. The cell strips were 3 px and a movement without a known departure got a plain grey track. Now each movement (up to 3) has its own 5 px race track under the number, same arithmetic as the tooltip: red = loading, green = journey done, striped = estimate, black line = now; a movement of unknown progress shows an empty track. The cell gets room for the bars. Unverified in the game.
+
 ### Fix: red "Copy report" bar lost its cause on page reload (3.5.0-dev.119)
 - Ronny saw the report bar red, but the copied report said "problems (0)". The bar is red when TNT or the page logged a warning/error/uncaught error. The game reloads the whole page on world/island/city switches, which emptied the list, so the cause was gone. Problems are now kept in sessionStorage across reloads (Clear still empties them), and a probe or storage-size section that throws is reported inside the report instead of failing the copy.
 
