@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.121
+// @version      3.5.0-dev.122
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12435,7 +12435,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const own = cities[cityId];
       if (!own) return null;
       const type = b.name;
-      const level = nextLevel({ level: b.level, underConstruction: b.underConstruction });
+      const queuedTo = (Array.isArray(own.buildQueue?.items) ? own.buildQueue.items : []).filter((q) => String(q.position) === String(b.position) && Number.isFinite(q.level)).reduce((m, q) => Math.max(m, q.level), 0);
+      const level = Math.max(nextLevel({ level: b.level, underConstruction: b.underConstruction }), queuedTo + 1);
       const seen = [];
       Object.values(cities).forEach((c) => Object.values(c?.buildingCosts || {}).forEach((e) => seen.push(e)));
       const direct = own.buildingCosts?.[b.position];

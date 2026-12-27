@@ -12,6 +12,8 @@ Standing rule (Ronny, 2026-12-13): every game mechanic we know about or find alo
 
 **The level after an upgrade starts.** Reply to `UpgradeExistingBuilding` is a fresh `changeView` of the same building. The building's `position[].level` is still the old level (and `constructionSite` is added to its class), but the box already shows the level after the one being built: warehouse level 1 started, "Needed for level 3". So a building's next new upgrade is `level + 1`, or `level + 2` while one is being built (`nextLevel` in `src/shared/buildingCosts.js`).
 
+**Queued levels (seen, screenshot 2026-12-27).** A Barracks at level 34 with level 35 waiting in the premium building queue shows "Needed for level 36", so the box also counts queued levels: next new upgrade = highest queued level + 1 (TNT reads the queue from the Building Construction List, `city.buildQueue`).
+
 **Reductions.** The cost shown is already reduced; costs differ between cities and over time.
 - Each resource has a reducer building: Carpenter `carpentering` (wood), Wine Press `vineyard` (wine), Architect's Office `architect` (marble), Optician `optician` (crystal), Firework Test Area `fireworker` (sulphur). Each level takes 1% off the base cost, up to 50% (Carpenter dialog, text and statistics, 2026-12-13).
 - A world-wide research discount is added to it (the Carpenter statistics show "Research (14.00%)" on Ronny's main account). Discounts are added, not multiplied: `cost = base * (1 - research - reducerLevel/100)`. Reducers also cut unit and ship costs; that is not used here.

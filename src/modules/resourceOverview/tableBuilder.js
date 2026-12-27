@@ -883,7 +883,9 @@ tnt.tableBuilder = {
         const own = cities[cityId];
         if (!own) return null;
         const type = b.name;
-        const level = nextLevel({ level: b.level, underConstruction: b.underConstruction });
+        // The game's "Needed for level N" box counts levels waiting in the premium building queue too (seen: Barracks lvl 34, queued to 35, box says 36)
+        const queuedTo = (Array.isArray(own.buildQueue?.items) ? own.buildQueue.items : []).filter(q => String(q.position) === String(b.position) && Number.isFinite(q.level)).reduce((m, q) => Math.max(m, q.level), 0);
+        const level = Math.max(nextLevel({ level: b.level, underConstruction: b.underConstruction }), queuedTo + 1);
         const seen = [];
         Object.values(cities).forEach(c => Object.values(c?.buildingCosts || {}).forEach(e => seen.push(e)));
         const direct = own.buildingCosts?.[b.position];

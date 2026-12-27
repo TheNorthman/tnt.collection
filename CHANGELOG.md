@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fix: next-level cost of a building waiting in the premium queue (3.5.0-dev.122)
+- Ronny's screenshot of the Barracks view (lvl 34, queued to 35) shows "Needed for level 36" in the sidebar, so the game's cost box counts queued levels. TNT looked for level 35, found nothing and showed the dev.121 note. Now the next level is the queued level + 1 (city.buildQueue), so the stored cost of that box is used in the tooltip (and the shipping reserve). Unverified in the game: open the Barracks once, then hover.
+
 ### Building tooltip: say why no next-level cost is shown (3.5.0-dev.121)
 - Ronny: the Barracks tooltip in the City Info Buildings table (Phuket, lvl 34, upgradable) had an empty body; he suspected the premium building queue. The cost table is empty whenever no cost is known for the next level: the building's own view was never opened and no other town has a sighting of that type and level (the queue itself does not matter, a queued level only moves the next level up by one). Now the tooltip shows a "Next level" note: "Cost of level N not seen yet: open this building once in the game", with "Waiting in the building queue (to level Q)" in front when the premium queue holds it. Unverified in the game.
 
