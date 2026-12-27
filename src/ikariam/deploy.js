@@ -49,11 +49,12 @@ export function buildDeployBody({ srcId, dstId, kind = 'army', units, info, toke
 
 // Cap the wanted counts at what the view allows (and drop zeros). Returns { units, total }.
 export function clampUnits(want, info) {
-    const units = {}; let total = 0;
+    const units = {}, short = {}; let total = 0;
     for (const [code, n] of Object.entries(want || {})) {
-        const max = info?.units?.[code]?.max ?? 0;
-        const v = Math.max(0, Math.min(Math.floor(Number(n) || 0), max));
+        const max = info?.units?.[code]?.max ?? 0, w = Math.floor(Number(n) || 0);
+        const v = Math.max(0, Math.min(w, max));
         if (v > 0) { units[code] = v; total += v; }
+        if (w > max) short[code] = { want: w, max };   // the game offers fewer at home than TNT's table said
     }
-    return { units, total };
+    return { units, total, short };
 }

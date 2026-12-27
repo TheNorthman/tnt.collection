@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Troop sending: says so when the game had fewer units than the table (3.5.0-dev.130)
+- Sending troops from the Army table: when the game's own deployment form offered fewer units than TNT's table (Ronny: sent "60", the game moved 30), the toast now says how many the table claimed and how many the game had, the stored count of that town is corrected to the game's number, and the dev report gets a "troops: game allowed fewer than the table said" entry. Before, the toast only showed the smaller number.
+
 ### Barracks and Shipyard tooltips: Production frame (3.5.0-dev.129)
 - Ronny: the Barracks / Shipyard tooltips in the City Info Buildings table now end with a "Production" frame (lowest = closest to the pointer = most important): one row per batch being trained (unit pictures and counts, race track, time left, clock time done), total in training and when all is done. Reuses the stored queue (`storage.training`, read from the Barracks/Shipyard side box, same data as the Army/Navy tables). Says "Nothing is being trained" or "Queue not seen yet: open the Barracks once" when applicable. Unverified in the game: hover Barracks/Shipyard cells while something trains.
 

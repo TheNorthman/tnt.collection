@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.129
+// @version      3.5.0-dev.130
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4055,17 +4055,18 @@
     return q.toString();
   }
   function clampUnits(want, info) {
-    const units = {};
+    const units = {}, short = {};
     let total = 0;
     for (const [code, n2] of Object.entries(want || {})) {
-      const max = info?.units?.[code]?.max ?? 0;
-      const v = Math.max(0, Math.min(Math.floor(Number(n2) || 0), max));
+      const max = info?.units?.[code]?.max ?? 0, w = Math.floor(Number(n2) || 0);
+      const v = Math.max(0, Math.min(w, max));
       if (v > 0) {
         units[code] = v;
         total += v;
       }
+      if (w > max) short[code] = { want: w, max };
     }
-    return { units, total };
+    return { units, total, short };
   }
 
   // src/ikariam/do.js
@@ -4552,7 +4553,7 @@
       return { ok: false, text: why ? `the game says: ${why}` : "deployment view not readable (no form in the reply; maybe no units at home there, open its Troops in town to refresh the table)" };
     }
     if (!Object.keys(info.units).length) tnt.debug?.report?.("troops: deployment form without sliders", { kind, srcId: s, dstId: d, sample: (String(rtext).match(/cargo_[a-z]+_?\d*[\s\S]{0,300}/) || [String(rtext).slice(0, 1500)])[0].slice(0, 1500) });
-    const { units: send2, total } = clampUnits(units, info);
+    const { units: send2, total, short } = clampUnits(units, info);
     if (total <= 0) return { ok: false, text: "nothing to send (no units at home or not allowed)", info };
     let body = buildDeployBody({ srcId: s, dstId: d, kind, units: send2, info, token: currentToken() });
     if (dryRun !== false) {
@@ -4583,6 +4584,9 @@
     if (result.ok) {
       result.units = send2;
       result.total = total;
+      result.short = short;
+      result.atHome = Object.fromEntries(Object.entries(info.units).map(([c, u]) => [c, u.max]));
+      if (Object.keys(short).length) tnt.debug?.report?.("troops: game allowed fewer than the table said", { srcId: s, dstId: d, short });
       afterOrder();
     }
     return result;
@@ -11543,11 +11547,15 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         lines2.push(`${cityName(src)}: not sent. ${r.text}`);
         continue;
       }
-      lines2.push(`${cityName(src)} \u2192 ${cityName(dstId)}: ${r.total} unit${r.total > 1 ? "s" : ""}`);
+      const cut = Object.values(r.short || {}), wantTotal = cut.reduce((a, x) => a + x.want, 0), gotTotal = cut.reduce((a, x) => a + x.max, 0);
+      lines2.push(`${cityName(src)} \u2192 ${cityName(dstId)}: ${r.total} unit${r.total > 1 ? "s" : ""}` + (cut.length ? ` (the table said ${r.total - gotTotal + wantTotal}, but the game had only ${r.total} at home; the table was out of date and is corrected)` : ""));
       if (!dry) {
         const city = tnt.data.storage.city?.[src];
         if (city) {
           applyTransfer(city, { army: kind === "army" ? r.units : {}, fleet: kind === "fleet" ? r.units : {} }, -1);
+          for (const [code, x] of Object.entries(r.short || {})) {
+            if (city[kind]) city[kind][code] = Math.max(0, x.max - (r.units[code] || 0));
+          }
           city.militaryAt = Date.now() + 12e4;
         }
       }

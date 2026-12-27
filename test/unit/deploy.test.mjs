@@ -17,7 +17,7 @@ test('deploy body matches the recorded request', () => {
 });
 test('clamp to what the view allows', () => {
     const info = parseDeployView(reply, 'army');
-    assert.deepEqual(clampUnits({ s308: 99, s301: 5 }, info), { units: { s308: 20 }, total: 20 });
+    assert.deepEqual(clampUnits({ s308: 99, s301: 5 }, info), { units: { s308: 20 }, total: 20, short: { s308: { want: 99, max: 20 }, s301: { want: 5, max: 0 } } });
     assert.ok(deployViewUrl({ srcId: 1, dstId: 2, token: 'x' }).includes('view=deployment'));
 });
 test('no deployment view gives null', () => assert.equal(parseDeployView('[["updateGlobalData",{}]]'), null));

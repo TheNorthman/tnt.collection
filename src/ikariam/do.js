@@ -414,7 +414,7 @@ async function deployTroops({ srcId, dstId, kind = 'army', units, dryRun = true 
         return { ok: false, text: why ? `the game says: ${why}` : 'deployment view not readable (no form in the reply; maybe no units at home there, open its Troops in town to refresh the table)' };
     }
     if (!Object.keys(info.units).length) tnt.debug?.report?.('troops: deployment form without sliders', { kind, srcId: s, dstId: d, sample: (String(rtext).match(/cargo_[a-z]+_?\d*[\s\S]{0,300}/) || [String(rtext).slice(0, 1500)])[0].slice(0, 1500) });   // markup of the fleet form not recorded
-    const { units: send, total } = clampUnits(units, info);
+    const { units: send, total, short } = clampUnits(units, info);
     if (total <= 0) return { ok: false, text: 'nothing to send (no units at home or not allowed)', info };
     let body = buildDeployBody({ srcId: s, dstId: d, kind, units: send, info, token: currentToken() });
     if (dryRun !== false) { issue('issued', { command: 'troops.deploy', srcId: s, dstId: d, total, dryRun: true }); return { ok: true, dryRun: true, text: 'dry run, nothing sent', body, units: send, total }; }
@@ -432,7 +432,7 @@ async function deployTroops({ srcId, dstId, kind = 'army', units, dryRun = true 
         break;
     }
     issue(result.ok ? 'issued' : 'failed', { command: 'troops.deploy', srcId: s, dstId: d, total, ...(result.ok ? {} : { reason: result.text, key: result.key || null, head: text.slice(0, 200) }) });
-    if (result.ok) { result.units = send; result.total = total; afterOrder(); }
+    if (result.ok) { result.units = send; result.total = total; result.short = short; result.atHome = Object.fromEntries(Object.entries(info.units).map(([c, u]) => [c, u.max])); if (Object.keys(short).length) tnt.debug?.report?.('troops: game allowed fewer than the table said', { srcId: s, dstId: d, short }); afterOrder(); }
     return result;
 }
 
