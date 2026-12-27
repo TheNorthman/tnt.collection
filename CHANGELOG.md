@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Building tooltip: say why no next-level cost is shown (3.5.0-dev.121)
+- Ronny: the Barracks tooltip in the City Info Buildings table (Phuket, lvl 34, upgradable) had an empty body; he suspected the premium building queue. The cost table is empty whenever no cost is known for the next level: the building's own view was never opened and no other town has a sighting of that type and level (the queue itself does not matter, a queued level only moves the next level up by one). Now the tooltip shows a "Next level" note: "Cost of level N not seen yet: open this building once in the game", with "Waiting in the building queue (to level Q)" in front when the premium queue holds it. Unverified in the game.
+
 ### Army / Navy Transport cell: one normal bar per movement (3.5.0-dev.120)
 - Ronny: the Transport cell of the Army / Navy table showed only one thin line, not a normal bar for each of the 2 movements. The cell strips were 3 px and a movement without a known departure got a plain grey track. Now each movement (up to 3) has its own 5 px race track under the number, same arithmetic as the tooltip: red = loading, green = journey done, striped = estimate, black line = now; a movement of unknown progress shows an empty track. The cell gets room for the bars. Unverified in the game.
 

@@ -630,6 +630,15 @@ tnt.tooltip = {
                     [...groups.entries()].sort((x, y) => x[0] - y[0]).forEach(([, list]) => blocks.push(list.map(costBlock).find(Boolean) || null));
                 }
                 cellBlocks = blocks.filter(Boolean);
+                // No cost known for a building (its upgrade view was never opened and no other town has one of that type and level): say why the tooltip is short,
+                // and mention a level waiting in the premium building queue (city.buildQueue); the queued level's own cost is not shown by the game.
+                const bqItems = Array.isArray(city.buildQueue?.items) ? city.buildQueue.items : [];
+                levels.filter(b => !b.underConstruction && !tnt.tooltip.nextCostFrame(cityId, b)).forEach(b => {
+                    const q = bqItems.filter(x => String(x.position) === String(b.position) && (x.level == null || x.level > lvlOf(b))).map(x => x.level).filter(n => n != null).sort((x, y) => y - x)[0];
+                    const inQueue = bqItems.some(x => String(x.position) === String(b.position) && (x.level == null || x.level > lvlOf(b)));
+                    const msg = (inQueue ? `Waiting in the building queue${q ? ` (to level ${q})` : ''}. ` : '') + `Cost of level ${(q || lvlOf(b)) + 1} not seen yet: open this building once in the game.`;
+                    cellBlocks.push({ html: frame(levels.length > 1 ? `Next level #${b.position}` : 'Next level', `<div style="font-size:11px;color:#6b5d3c;">${msg}</div>`) });
+                });
                 // Upgrading frame: one per building under construction (replaces the "upgrading to N" tag). The game gives only the end time,
                 // so the start is the city's startUpgradeTime (city.constructionStart); when that is missing, the moment TNT first saw the construction (storage.upgradeSeen).
                 const upFrames = levels.filter(b => b.underConstruction).map(b => {

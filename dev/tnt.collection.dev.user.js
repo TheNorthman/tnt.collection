@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.120
+// @version      3.5.0-dev.121
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -14605,6 +14605,13 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
             [...groups.entries()].sort((x, y) => x[0] - y[0]).forEach(([, list]) => blocks.push(list.map(costBlock).find(Boolean) || null));
           }
           cellBlocks = blocks.filter(Boolean);
+          const bqItems = Array.isArray(city.buildQueue?.items) ? city.buildQueue.items : [];
+          levels.filter((b) => !b.underConstruction && !tnt.tooltip.nextCostFrame(cityId, b)).forEach((b) => {
+            const q = bqItems.filter((x) => String(x.position) === String(b.position) && (x.level == null || x.level > lvlOf(b))).map((x) => x.level).filter((n2) => n2 != null).sort((x, y) => y - x)[0];
+            const inQueue = bqItems.some((x) => String(x.position) === String(b.position) && (x.level == null || x.level > lvlOf(b)));
+            const msg = (inQueue ? `Waiting in the building queue${q ? ` (to level ${q})` : ""}. ` : "") + `Cost of level ${(q || lvlOf(b)) + 1} not seen yet: open this building once in the game.`;
+            cellBlocks.push({ html: frame(levels.length > 1 ? `Next level #${b.position}` : "Next level", `<div style="font-size:11px;color:#6b5d3c;">${msg}</div>`) });
+          });
           const upFrames = levels.filter((b) => b.underConstruction).map((b) => {
             var _a;
             const to = lvlOf(b) + 1, now = Date.now();
