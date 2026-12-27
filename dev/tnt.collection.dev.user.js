@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.125
+// @version      3.5.0-dev.126
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7081,6 +7081,8 @@ ${line}
     // the game's own transporter picture (Ronny, 2026-12-22)
     freighter: { src: "https://gf3.geo.gfsrv.net/cdn81/01887ed2afbd67b07de9561b5e202d.png", text: "freighters", h: 18 },
     // no picture of the game known for satisfaction yet: a plain smiley character
+    palm: { src: `${BASE}layout/icon-palm.png`, text: "vacation", h: 16 },
+    // vacation marker of the island view (.city.vacation .city_state_icon, Ronny 2026-12-27)
     tavern: { src: `${BASE}buildings/y100/tavern.png`, text: "tavern", h: 16 },
     // building picture, checked 2026-12-23
     happy: { src: `${BASE}smilies/happy.png`, text: "satisfaction", h: 16 }
@@ -7817,7 +7819,7 @@ ${line}
   };
   var awayPre = (rec) => {
     const a = awayStatus(rec);
-    return a && a.kind === "vacation" ? `<span class="tntIcAway" title="${awayTip(rec)}" style="font-weight:normal">&#127796;</span> ` : "";
+    return a && a.kind === "vacation" ? `${icon("palm", awayTip(rec))} ` : "";
   };
   var awayChip = (rec) => {
     const a = awayStatus(rec);

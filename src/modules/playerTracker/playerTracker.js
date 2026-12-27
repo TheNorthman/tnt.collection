@@ -257,8 +257,8 @@ const STATE_STYLE = { '?': { c: '#8a7a5a', bg: '#EFE6CC', t: '?' }, friend: { c:
 // vacation / inactive badge from the island view's town status (shown next to the name; the frame is dimmed a little)
 const awayTip = (rec) => { const a = awayStatus(rec); if (!a) return '';
     return esc(`On ${a.kind} (the whole account, seen on one of his towns). ${a.since ? 'Seen changing to this ' + ago(a.since) + ' ago' : 'Already so when first seen'}; last seen ${ago(a.seen)} ago.`); };
-// vacation = palm tree in front of the name, inactive = chip with a big I after it
-const awayPre = (rec) => { const a = awayStatus(rec); return a && a.kind === 'vacation' ? `<span class="tntIcAway" title="${awayTip(rec)}" style="font-weight:normal">&#127796;</span> ` : ''; };
+// vacation = the game's palm picture in front of the name, inactive = chip with a big I after it
+const awayPre = (rec) => { const a = awayStatus(rec); return a && a.kind === 'vacation' ? `${icon('palm', awayTip(rec))} ` : ''; };
 const awayChip = (rec) => { const a = awayStatus(rec); return a && a.kind === 'inactive' ? ` <span class="tntIcAway" title="${awayTip(rec)}" style="font-weight:bold;font-size:13px;line-height:14px;padding:0 5px;border:1px solid #7a6a4a;border-radius:8px;color:#7a6a4a;background:#E8E0CC">I</span>` : ''; };
 const awaySummary = (recs) => { const n = { vacation: 0, inactive: 0 }; recs.forEach(r => { const a = awayStatus(r); if (a) n[a.kind]++; }); return n.vacation + n.inactive ? ` &middot; ${n.vacation ? n.vacation + ' on vacation' : ''}${n.vacation && n.inactive ? ', ' : ''}${n.inactive ? n.inactive + ' inactive' : ''}` : ''; };
 const awayDim = (rec) => (awayStatus(rec) ? 'opacity:.72;' : '');

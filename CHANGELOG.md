@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Intelligence Center: the game's palm picture for vacation (3.5.0-dev.126)
+- Ronny gave the game's own marker (`.city.vacation .city_state_icon`, `layout/icon-palm.png`, 16 px). The vacation palm in front of a player's name is now that picture instead of an emoji, and it confirms the island view's town class is `vacation`. The inactive picture is not known, so the "I" chip stays. Unverified in the game.
+
 ### Intelligence Center: vacation / inactive counts for the whole account (3.5.0-dev.125)
 - Ronny: one town seen on vacation or inactive means the whole account is. The status is now per player: any town of his in that state marks him, and the newest sighting decides (a town on an island not opened since he came back no longer keeps him "away"). Tooltip no longer counts towns. Unverified in the game.
 
