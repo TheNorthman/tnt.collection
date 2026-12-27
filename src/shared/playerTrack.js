@@ -101,6 +101,19 @@ export function donationPerDay(rec) {
 export function mineName(d) { return d.kind === 'wood' ? 'Saw Mill' : ({ 1: 'Vineyard (wine)', 2: 'Quarry (marble)', 3: 'Crystal mine', 4: 'Sulphur pit' }[d.good] || 'Luxury mine'); }
 export function donationList(rec) { return Object.values(rec.donations).sort((a, b) => (b.amount || 0) - (a.amount || 0)); }
 export function totalDonated(rec) { return Object.values(rec.donations).reduce((a, d) => a + (d.amount || 0), 0); }
+// A player is away when the island view marks his towns as vacation or inactive (the town `state` string the game sends; the exact
+// words are matched loosely because the markup is not recorded). Returns null, or { kind: 'vacation'|'inactive', towns, of, since, seen }.
+// since = when TNT saw the first of those towns change to that state (null if it was already so at the first look), seen = newest sighting.
+export function awayKind(state) { const s = String(state || '').toLowerCase(); return /vac/.test(s) ? 'vacation' : /inact/.test(s) ? 'inactive' : null; }
+export function awayStatus(rec) {
+    const towns = Object.values((rec && rec.towns) || {});
+    const away = towns.filter(t => awayKind(t.state));
+    if (!away.length) return null;
+    const kind = away.some(t => awayKind(t.state) === 'vacation') ? 'vacation' : 'inactive';
+    const hit = Object.entries(rec.towns).filter(([, t]) => awayKind(t.state) === kind).map(([id]) => String(id));
+    const ev = (rec.log || []).filter(e => e.type === 'town-state' && awayKind(e.to) === kind && hit.includes(String(e.cityId)));
+    return { kind, towns: away.length, of: towns.length, since: ev.length ? Math.min(...ev.map(e => e.t)) : null, seen: Math.max(...away.map(t => t.seen || 0)) };
+}
 export function townList(rec) { return Object.entries(rec.towns).map(([id, t]) => ({ id: Number(id), ...t })).sort((a, b) => (b.level || 0) - (a.level || 0)); }
 
 // The inside of a foreign town as the city view shows it (an occupied port, a blockade, a town of an ally...): building names and levels.

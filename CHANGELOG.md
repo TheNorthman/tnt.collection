@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Intelligence Center: players on vacation or inactive (3.5.0-dev.123)
+- Ronny: show players who went inactive or on vacation in the Players frame. TNT already stores the status the island view sends for each town of a player; now a small badge "vacation" or "inactive" sits after the name in the player frame and the player detail, the frame is dimmed a little, and the Players frame title counts them ("2 on vacation, 1 inactive"). The tooltip says how many of his known towns are affected, when TNT saw the change (or "already so when first seen") and when it was last seen. The status only updates when an island with his towns is opened. The word the game sends is not recorded: matching is loose ("vac", "inact"); the dev report probe "players: town status" lists the real strings. Unverified in the game.
+
 ### Fix: next-level cost of a building waiting in the premium queue (3.5.0-dev.122)
 - Ronny's screenshot of the Barracks view (lvl 34, queued to 35) shows "Needed for level 36" in the sidebar, so the game's cost box counts queued levels. TNT looked for level 35, found nothing and showed the dev.121 note. Now the next level is the queued level + 1 (city.buildQueue), so the stored cost of that box is used in the tooltip (and the shipping reserve). Unverified in the game: open the Barracks once, then hover.
 

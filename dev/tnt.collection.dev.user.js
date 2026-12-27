@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.122
+// @version      3.5.0-dev.123
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7248,6 +7248,19 @@ ${line}
   function donationList(rec) {
     return Object.values(rec.donations).sort((a, b) => (b.amount || 0) - (a.amount || 0));
   }
+  function awayKind(state3) {
+    const s = String(state3 || "").toLowerCase();
+    return /vac/.test(s) ? "vacation" : /inact/.test(s) ? "inactive" : null;
+  }
+  function awayStatus(rec) {
+    const towns = Object.values(rec && rec.towns || {});
+    const away = towns.filter((t) => awayKind(t.state));
+    if (!away.length) return null;
+    const kind = away.some((t) => awayKind(t.state) === "vacation") ? "vacation" : "inactive";
+    const hit = Object.entries(rec.towns).filter(([, t]) => awayKind(t.state) === kind).map(([id]) => String(id));
+    const ev = (rec.log || []).filter((e) => e.type === "town-state" && awayKind(e.to) === kind && hit.includes(String(e.cityId)));
+    return { kind, towns: away.length, of: towns.length, since: ev.length ? Math.min(...ev.map((e) => e.t)) : null, seen: Math.max(...away.map((t) => t.seen || 0)) };
+  }
   function townList(rec) {
     return Object.entries(rec.towns).map(([id, t]) => ({ id: Number(id), ...t })).sort((a, b) => (b.level || 0) - (a.level || 0));
   }
@@ -7769,7 +7782,7 @@ ${line}
     const mineTotal = dons.reduce((a, d) => a + (d.amount || 0), 0), ownTotal = dons.reduce((a, d) => a + (d.own || 0), 0), top = Math.max(mineTotal, ownTotal, 1);
     const rel = ownTotal > 0 ? ` (${mineTotal >= ownTotal ? (mineTotal / ownTotal).toFixed(1) + " times mine" : Math.round(mineTotal / ownTotal * 100) + "% of mine"})` : "";
     return `<div class="tntBox tntPt" style="width:100%;box-sizing:border-box" data-tnt-player="${esc4(rk(rec))}">
-      <h3 data-tnt-fold="player-${esc4(rk(rec))}" style="color:${nameColor(rec)}">${esc4(rec.name)}</h3>
+      <h3 data-tnt-fold="player-${esc4(rk(rec))}" style="color:${nameColor(rec)}">${esc4(rec.name)}${awayChip(rec)}</h3>
       <div class="content" style="padding:4px 8px;">
         <div>Tracked since ${when(rec.since)}. Towns known: ${towns.length}.${rec.allyTag ? ` Alliance: ${allyLink(rec)}.` : ""} ${nameLink(rec.name)} in the highscore.
           </div>
@@ -7793,6 +7806,22 @@ ${line}
   var ownIslandIds = () => new Set(Object.values(tnt.data.storage.city || {}).map((c) => c && c.islandId).filter(Boolean));
   var PALETTE = ["#8fb8e0", "#f2c744", "#c79ee0", "#ea9b6b", "#7fd0cf", "#e0a0b8", "#b5c97a", "#a5a5d8"];
   var STATE_STYLE = { "?": { c: "#8a7a5a", bg: "#EFE6CC", t: "?" }, friend: { c: "#1d7a1d", bg: "#DDF0D0", t: "friend" }, neutral: { c: "#5d6670", bg: "#E4E7EA", t: "neutral" }, enemy: { c: "#b52a2a", bg: "#F6D6D2", t: "enemy" } };
+  var AWAY_STYLE = { vacation: { t: "vacation", c: "#1f5f99", bg: "#DCEBF7" }, inactive: { t: "inactive", c: "#7a6a4a", bg: "#E8E0CC" } };
+  var awayChip = (rec) => {
+    const a = awayStatus(rec);
+    if (!a) return "";
+    const st = AWAY_STYLE[a.kind], part = a.of > 1 ? ` (${a.towns} of ${a.of} known towns)` : "";
+    return ` <span class="tntIcAway" title="${esc4(`On ${a.kind}${part}. ${a.since ? "Seen changing to this " + ago(a.since) + " ago" : "Already so when first seen"}; last seen ${ago(a.seen)} ago.`)}" style="font-weight:normal;font-size:10px;padding:0 5px;border:1px solid ${st.c};border-radius:8px;color:${st.c};background:${st.bg};white-space:nowrap">${st.t}</span>`;
+  };
+  var awaySummary = (recs) => {
+    const n2 = { vacation: 0, inactive: 0 };
+    recs.forEach((r) => {
+      const a = awayStatus(r);
+      if (a) n2[a.kind]++;
+    });
+    return n2.vacation + n2.inactive ? ` &middot; ${n2.vacation ? n2.vacation + " on vacation" : ""}${n2.vacation && n2.inactive ? ", " : ""}${n2.inactive ? n2.inactive + " inactive" : ""}` : "";
+  };
+  var awayDim = (rec) => awayStatus(rec) ? "opacity:.72;" : "";
   var stateOf = (rec) => STATE_STYLE[rec.state] ? rec.state : "?";
   var stateChip = (rec) => {
     if (rec.self) return `<span class="tntIcState" title="This is you" style="color:#1d7a1d;background:#DDF0D0;border-color:#1d7a1d">me</span>`;
@@ -8025,8 +8054,8 @@ ${line}
       return `changed ${ago(lastChange[0])} ago <span style="color:${dv < 0 ? COLOR.down : COLOR.dim}">${dv > 0 ? "+" : ""}${fmt2(dv)}</span>`;
     })() : "no change yet";
     const readAt = (rec.hsCat || {})[m[3]] || rec.hsScanAt || last && last[0], readTxt = readAt ? `read ${ago(readAt)} ago \xB7 ` : "";
-    return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc4(rk(rec))}" data-order-name="${esc4(rk(rec))}" style="border-left:4px solid ${st.c};${frameBg(rec) ? `background:${frameBg(rec)};` : ""}" title="Click for the details">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:${nameColor(rec)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc4(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc4(rec.allyTag)}]</span>` : ""} ${refreshIcon(rec)}</b>${stateChip(rec)}</div>
+    return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc4(rk(rec))}" data-order-name="${esc4(rk(rec))}" style="border-left:4px solid ${st.c};${awayDim(rec)}${frameBg(rec) ? `background:${frameBg(rec)};` : ""}" title="Click for the details">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:${nameColor(rec)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc4(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc4(rec.allyTag)}]</span>` : ""} ${refreshIcon(rec)}${awayChip(rec)}</b>${stateChip(rec)}</div>
       <div style="font-size:10.5px;color:${COLOR.dim}">${esc4(m[1])}${pos ? ` &middot; place ${fmt2(pos)}` : ""}</div>
       <div style="font-size:15px;font-weight:bold;color:#542C0F;line-height:1.3">${last ? fmt2(last[1]) : "?"}</div>
       <div style="font-size:10.5px">${chg(delta(7), "7 days")} &middot; ${chg(delta(30), "30 days")}</div>
@@ -8040,8 +8069,8 @@ ${line}
     const dons = donationList(rec).filter((d) => own.has(d.islandId)), him = dons.reduce((a, d) => a + (d.amount || 0), 0);
     const week = Date.now() - 7 * 864e5, wk = rec.log.filter((e) => e.type === "donation" && !e.baseline && e.from != null && e.t >= week).reduce((a, e) => a + (e.to - e.from), 0);
     const last = rec.log.filter((e) => !e.baseline).slice(-1)[0], st = STATE_STYLE[stateOf(rec)];
-    return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc4(rk(rec))}" data-order-name="${esc4(rk(rec))}" style="border-left:4px solid ${st.c};${frameBg(rec) ? `background:${frameBg(rec)};` : ""}" title="Click for the details">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:${nameColor(rec)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc4(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc4(rec.allyTag)}]</span>` : ""} ${refreshIcon(rec)}</b>${stateChip(rec)}</div>
+    return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc4(rk(rec))}" data-order-name="${esc4(rk(rec))}" style="border-left:4px solid ${st.c};${awayDim(rec)}${frameBg(rec) ? `background:${frameBg(rec)};` : ""}" title="Click for the details">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:${nameColor(rec)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc4(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc4(rec.allyTag)}]</span>` : ""} ${refreshIcon(rec)}${awayChip(rec)}</b>${stateChip(rec)}</div>
       <div style="font-size:10.5px;color:${COLOR.dim}">${towns.length} town${towns.length === 1 ? "" : "s"} &middot; levels ${fmt2(towns.reduce((a, t) => a + (t.level || 0), 0))} &middot; ${pts == null ? "points ?" : fmt2(pts) + " pts"}</div>
       ${gauge(rt, true)}
       <div style="font-size:10.5px">donated <b>${fmt2(him)}</b> <span style="color:${wk > 0 ? COLOR.up : COLOR.dim}">${wk > 0 ? "+" + fmt2(wk) + " / 7d" : "no gifts / 7d"}</span></div>
@@ -8297,7 +8326,7 @@ ${line}
       dashBattles(),
       dashSpies(),
       donationGraph(recs),
-      foldBox("players", "Players", "(click for the details, click the tag to set friend / neutral / enemy)", `${sortBar()}<div class="tntIcGrid" id="tntIcPlayers">${orderedPlayers(recs).map((r) => playerFrame(r, own)).join("") || "<div>No players yet. Visit your islands and open the mines.</div>"}</div>`)
+      foldBox("players", "Players", `(click for the details, click the tag to set friend / neutral / enemy${awaySummary(recs)})`, `${sortBar()}<div class="tntIcGrid" id="tntIcPlayers">${orderedPlayers(recs).map((r) => playerFrame(r, own)).join("") || "<div>No players yet. Visit your islands and open the mines.</div>"}</div>`)
     ])}
     </div></div>`;
   }
@@ -9859,6 +9888,17 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const m = (x) => x ? `${Math.round((Date.now() - x) / 6e4)} min ago` : null;
         return { name: r.name, self: !!r.self, scan: m(r.hsScanAt), tryAt: m(r.hsTryAt), retried: !!r.hsRetried, dueCats: HS_TYPES.filter((t) => Date.now() - ((r.hsCat || {})[t] ?? r.hsScanAt ?? 0) >= hsReread()).length, cats: Object.keys(r.highscore || {}).length };
       }));
+      tnt.debug?.probe?.("players: town status", () => {
+        const c = {};
+        let away = 0;
+        Object.values(db()).forEach((r) => {
+          Object.values(r.towns || {}).forEach((t) => {
+            c[t.state || "(normal)"] = (c[t.state || "(normal)"] || 0) + 1;
+          });
+          if (awayStatus(r)) away++;
+        });
+        return { townStates: c, playersAway: away };
+      });
       tnt.debug?.probe?.("online data: state", () => {
         const pt = tnt.data.storage.playerTracker || {}, t = (x) => x ? `${Math.round((Date.now() - x) / 6e4)} min ago` : null;
         return { host: location.hostname, listRead: t(pt.ikaLists && pt.ikaLists.at), listTried: t(pt.ikaListsTry), supported: ikaOn(), players: Object.keys(db()).length, autoDone: t(pt.ikaAutoOk), autoTried: t(pt.ikaAutoTry), autoError: pt.ikaAutoErr || null, highscoreAuto: { lists: pt.hsAutoN || 0, error: pt.hsAutoErr || null, tried: t(pt.hsAutoTry), playersDone: Object.values(db()).filter((r) => r.hsScanAt && Date.now() - r.hsScanAt < IKA_DAY).length, log: pt.hsAutoLog || [] }, worldLoaded: t(pt.world && pt.world.at), withIkaData: Object.values(db()).filter((r) => r.ikaMap).length };
