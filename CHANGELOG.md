@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Tooltips built on hover instead of on every redraw (3.5.0-dev.137)
+- Ronny: "Feels better!" after dev.136. Profiler (dev.136, big empire): worst freeze 5 s -> 1.5 s, freezes 25.8 s -> 7.7 s per 42 s. What was left: every redraw of the tables built all 588 table tooltips at once (`attachTooltips` 685 ms per redraw, `nextCostFrame` 3.6 s and `incomingHtml` 0.7 s in total). Now `attachTooltips` only binds a hover handler; the tooltip is built when the mouse enters the cell (`bindToElement` accepts a function that returns `{ html, wide }`). Side effect: a tooltip shows the data of the moment you hover, not of the last redraw.
+- Unverified in the game: every tooltip of the Resources, Buildings, Army/Navy tables and headers must still show, with the same width as before.
+
 ### Slow Buildings tooltips on big empires fixed (3.5.0-dev.136)
 - Ronny's profiler report (dev.135, big empire, 13 towns): `nextCostInfo` was called 7120 times in 42 s and took 17.7 s of the 25.8 s the browser froze (up to 5 s per freeze, 99% TNT). Cause: every call rebuilt the list of all seen building costs and ran `learnWorldDiscount`, which compares every pair of entries, once per building tooltip, and all building tooltips are rebuilt on every town refresh. The list and the discount are now kept until the stored data is saved again (or 1 s passes). Small empire: 224 ms for 1700 calls, so it did not show there.
 - Unverified: needs a new profiler report from the big empire; the tooltip texts must stay the same. Still open: all tooltips are still built eagerly on each redraw (5880 per 10 redraws), `tooltip.nextCostFrame` itself (3.8 s) and `incomingHtml` (0.7 s).

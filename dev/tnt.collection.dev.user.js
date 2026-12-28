@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.136
+// @version      3.5.0-dev.137
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -14470,14 +14470,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           if (typeof html === "function") {
             const h = html();
             if (!h) return;
-            return showHtml(element, ev, h);
+            return typeof h === "object" ? showHtml(element, ev, h.html, h.wide) : showHtml(element, ev, h);
           }
           return showHtml(element, ev, html);
         } catch (err) {
           tnt.core.debug.warn("TNT: Tooltip bind failed: " + err, 2);
         }
       };
-      const showHtml = (element, ev, html2) => {
+      const showHtml = (element, ev, html2, wideNow = wide) => {
         try {
           BubbleTips.clear?.();
           BubbleTips.init?.();
@@ -14490,7 +14490,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
             const pos = placeTip({ x: ev.clientX, y: ev.clientY, w: $tip.outerWidth(), h: $tip.outerHeight(), vw: $(window).width(), vh: $(window).height(), prev: null });
             $(BubbleTips.infoNode).css({ top: pos.top + $(window).scrollTop() + "px", left: pos.left + $(document).scrollLeft() + "px" });
           }
-          if (wide) {
+          if (wideNow) {
             const widen = () => {
               const $w = $(BubbleTips.infoNode).find(".tnt_tip_wide");
               if (!$w.length) return;
@@ -14787,7 +14787,24 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         const isCell = section === "resource" || section === "mine" || section === "cityinfo";
         if (isCell) $container.find("img, b, span").css("pointer-events", "none");
         const $bindTargets = isCell ? $container : $container.add($container.find("a, img"));
-        tnt.tooltip.bindTemplateTooltip($bindTargets, section, key2, context);
+        $bindTargets.each(function() {
+          const $one = $(this);
+          tnt.tooltip.bindToElement($one, () => {
+            let got = null;
+            const real = tnt.tooltip.bindToElement;
+            tnt.tooltip.bindToElement = (el, h, w = false) => {
+              got = { html: h, wide: w };
+            };
+            try {
+              tnt.tooltip.bindTemplateTooltip($one, section, key2, context);
+            } finally {
+              tnt.tooltip.bindToElement = real;
+            }
+            if (!got || !got.html) return null;
+            const html = typeof got.html === "function" ? got.html() : got.html;
+            return html ? { html, wide: got.wide } : null;
+          }, true);
+        });
       });
     },
     // NOT USED: Create a simple tooltip on an element - Kept for now

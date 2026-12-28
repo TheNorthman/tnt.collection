@@ -381,13 +381,13 @@ tnt.tooltip = {
 
         const showTooltip = (element, ev) => {
             try {
-                if (typeof html === 'function') { const h = html(); if (!h) return; return showHtml(element, ev, h); }   // built when hovered (the movement tooltips: their bars must show the time of the hover)
+                if (typeof html === 'function') { const h = html(); if (!h) return; return typeof h === 'object' ? showHtml(element, ev, h.html, h.wide) : showHtml(element, ev, h); }   // built when hovered (the movement tooltips: their bars must show the time of the hover)
                 return showHtml(element, ev, html);
             } catch (err) {
                 tnt.core.debug.warn('TNT: Tooltip bind failed: ' + err, 2);
             }
         };
-        const showHtml = (element, ev, html) => {
+        const showHtml = (element, ev, html, wideNow = wide) => {
             try {
                 BubbleTips.clear?.();
                 BubbleTips.init?.();
@@ -402,7 +402,7 @@ tnt.tooltip = {
                     const pos = placeTip({ x: ev.clientX, y: ev.clientY, w: $tip.outerWidth(), h: $tip.outerHeight(), vw: $(window).width(), vh: $(window).height(), prev: null });
                     $(BubbleTips.infoNode).css({ top: (pos.top + $(window).scrollTop()) + 'px', left: (pos.left + $(document).scrollLeft()) + 'px' });
                 }
-                if (wide) {
+                if (wideNow) {
                     const widen = () => {
                         const $w = $(BubbleTips.infoNode).find('.tnt_tip_wide');
                         if (!$w.length) return;
@@ -738,7 +738,20 @@ tnt.tooltip = {
             const isCell = section === 'resource' || section === 'mine' || section === 'cityinfo';
             if (isCell) $container.find('img, b, span').css('pointer-events', 'none');
             const $bindTargets = isCell ? $container : $container.add($container.find('a, img'));
-            tnt.tooltip.bindTemplateTooltip($bindTargets, section, key, context);
+            // Tooltips are built when hovered, not on every redraw of the tables (profiler, dev.135 big empire: 5880 tooltips per 10 redraws,
+            // 6.8 s). bindTemplateTooltip runs at hover time with bindToElement swapped for a catcher, so its html and wide flag come back here.
+            $bindTargets.each(function () {
+                const $one = $(this);
+                tnt.tooltip.bindToElement($one, () => {
+                    let got = null;
+                    const real = tnt.tooltip.bindToElement;
+                    tnt.tooltip.bindToElement = (el, h, w = false) => { got = { html: h, wide: w }; };
+                    try { tnt.tooltip.bindTemplateTooltip($one, section, key, context); } finally { tnt.tooltip.bindToElement = real; }
+                    if (!got || !got.html) return null;
+                    const html = typeof got.html === 'function' ? got.html() : got.html;
+                    return html ? { html, wide: got.wide } : null;
+                }, true);
+            });
         });
     },
 
