@@ -2,6 +2,411 @@
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-12-28
+
+Built from dev builds 3.5.0-dev.1 to dev.138 (branch `claude.ai`). Details in `docs/features.md`; game facts in `docs/architecture/game-mechanics.md`.
+
+### Docs brought up to date (3.5.0-dev.138)
+- CLAUDE.md (status, build command that keeps `dist/` untouched, new standing rules: sortable tables, own Highscore before online data, lazy tooltips, open items), `docs/features.md` (overview of dev.1 to dev.137), `docs/developer-readme.md` (dev counter, lazy tooltips, profiler, troops, helpers), `docs/profiling.md` (results so far), README. No code change.
+
+### Tooltips built on hover instead of on every redraw (3.5.0-dev.137)
+- Ronny: "Feels better!" after dev.136. Profiler (dev.136, big empire): worst freeze 5 s -> 1.5 s, freezes 25.8 s -> 7.7 s per 42 s. What was left: every redraw of the tables built all 588 table tooltips at once (`attachTooltips` 685 ms per redraw, `nextCostFrame` 3.6 s and `incomingHtml` 0.7 s in total). Now `attachTooltips` only binds a hover handler; the tooltip is built when the mouse enters the cell (`bindToElement` accepts a function that returns `{ html, wide }`). Side effect: a tooltip shows the data of the moment you hover, not of the last redraw.
+- Unverified in the game: every tooltip of the Resources, Buildings, Army/Navy tables and headers must still show, with the same width as before.
+
+### Slow Buildings tooltips on big empires fixed (3.5.0-dev.136)
+- Ronny's profiler report (dev.135, big empire, 13 towns): `nextCostInfo` was called 7120 times in 42 s and took 17.7 s of the 25.8 s the browser froze (up to 5 s per freeze, 99% TNT). Cause: every call rebuilt the list of all seen building costs and ran `learnWorldDiscount`, which compares every pair of entries, once per building tooltip, and all building tooltips are rebuilt on every town refresh. The list and the discount are now kept until the stored data is saved again (or 1 s passes). Small empire: 224 ms for 1700 calls, so it did not show there.
+- Unverified: needs a new profiler report from the big empire; the tooltip texts must stay the same. Still open: all tooltips are still built eagerly on each redraw (5880 per 10 redraws), `tooltip.nextCostFrame` itself (3.8 s) and `incomingHtml` (0.7 s).
+
+### Profiler: report crash fixed (3.5.0-dev.135)
+- The profiler section failed with "padStart is not a function" when a number was 100 ms or more. Fixed; the dev.134 numbers were lost, so the measurement has to be repeated.
+
+### Profiler for big empires (3.5.0-dev.134)
+- Ronny: the two big empires sometimes take seconds to react, the small one is fine. Dev builds now measure TNT's own work and add a `## profiler (tnt.perf)` section to "Copy report for Claude": every TNT function (calls, total, self, max, per minute, JSON characters), timers, observers, jQuery handlers and bus listeners by creation site, JSON and localStorage cost, jQuery DOM work and slow selectors, browser long tasks with TNT's share, event loop stalls, DOM size and heap. How to read it: `docs/profiling.md`. Dev only; release builds are unchanged. The Storage box now refreshes only while it is open.
+- Unverified: not yet run on a big empire (tested only in a blank page with stubs).
+
+### Intelligence Center: inactive chip in front of the name (3.5.0-dev.133)
+- Ronny: the inactive "I" chip sits in front of the player's name, in the same spot as the vacation palm, not after it. Unverified in the game.
+
+### Buildings table: queued upgrade levels shown (3.5.0-dev.132)
+- Ronny: Barracks 34, upgrading to 35 with 36 and 37 queued showed only "34 ↑". The cell now shows the level the queue ends at ("34 ↑37"; several buildings in a cell: the sum), and the tooltip gets an "In queue" frame ("Level 36, 37 (2 waiting)", "34 → 35 (building) → 37 when the queue is done"). Uses the stored premium queue (`city.buildQueue`). Unverified in the game until Ronny confirms.
+
+### Dev report: troop ledger bookings (3.5.0-dev.131)
+- The "troops: moves and ledger" probe lists the bookings the ledger made to town counts in the last 6 hours, to find where a stale Army table count (Odense 60 against 30 at home) comes from.
+
+### Troop sending: says so when the game had fewer units than the table (3.5.0-dev.130)
+- Sending troops from the Army table: when the game's own deployment form offered fewer units than TNT's table (Ronny: sent "60", the game moved 30), the toast now says how many the table claimed and how many the game had, the stored count of that town is corrected to the game's number, and the dev report gets a "troops: game allowed fewer than the table said" entry. Before, the toast only showed the smaller number.
+
+### Barracks and Shipyard tooltips: Production frame (3.5.0-dev.129)
+- Ronny: the Barracks / Shipyard tooltips in the City Info Buildings table now end with a "Production" frame (lowest = closest to the pointer = most important): one row per batch being trained (unit pictures and counts, race track, time left, clock time done), total in training and when all is done. Reuses the stored queue (`storage.training`, read from the Barracks/Shipyard side box, same data as the Army/Navy tables). Says "Nothing is being trained" or "Queue not seen yet: open the Barracks once" when applicable. Unverified in the game: hover Barracks/Shipyard cells while something trains.
+
+### Fix: the game's confirmation bubbles (Yes / Cancel) could not be clicked (3.5.0-dev.128)
+- Ronny's screenshot (Military > Occupied cities, "Do you really want to give up your occupied town?") showed buttons that did nothing. Cause: TNT set `pointer-events: none` on the game's bubble nodes (`BubbleTips.bubbleNode` / `infoNode`) for good, so its hover tooltips would not flicker; the game shows its confirmation bubbles in the same node. Now `none` is applied only while a hover tip (type 13) is shown and removed when it is hidden or when the game opens any other bubble. Unverified in the game: click Yes/Cancel on that dialog.
+
+### Intelligence Center: island coordinates in donor rating and log (3.5.0-dev.127)
+- Ronny: islands with the same name (two mines of one island) were not tellable apart. The Donor rating rows (player detail, per-island bars) and the log lines "on <island>" now show the island coordinates, like [31:5]. Log lines of older events take them from the player's stored towns/mines on that island (none shown if never recorded). Other places already had coordinates.
+
+### Intelligence Center: the game's palm picture for vacation (3.5.0-dev.126)
+- Ronny gave the game's own marker (`.city.vacation .city_state_icon`, `layout/icon-palm.png`, 16 px). The vacation palm in front of a player's name is now that picture instead of an emoji, and it confirms the island view's town class is `vacation`. The inactive picture is not known, so the "I" chip stays. Unverified in the game.
+
+### Intelligence Center: vacation / inactive counts for the whole account (3.5.0-dev.125)
+- Ronny: one town seen on vacation or inactive means the whole account is. The status is now per player: any town of his in that state marks him, and the newest sighting decides (a town on an island not opened since he came back no longer keeps him "away"). Tooltip no longer counts towns. Unverified in the game.
+
+### Intelligence Center: vacation palm tree and inactive "I" (3.5.0-dev.124)
+- Ronny: no extra badge. A player on vacation now has a palm tree in front of his name, an inactive player a small chip with a big "I" after it (frame, player detail). The dimming, the count in the Players title and the tooltip stay. Unverified in the game.
+
+### Intelligence Center: players on vacation or inactive (3.5.0-dev.123)
+- Ronny: show players who went inactive or on vacation in the Players frame. TNT already stores the status the island view sends for each town of a player; now a small badge "vacation" or "inactive" sits after the name in the player frame and the player detail, the frame is dimmed a little, and the Players frame title counts them ("2 on vacation, 1 inactive"). The tooltip says how many of his known towns are affected, when TNT saw the change (or "already so when first seen") and when it was last seen. The status only updates when an island with his towns is opened. The word the game sends is not recorded: matching is loose ("vac", "inact"); the dev report probe "players: town status" lists the real strings. Unverified in the game.
+
+### Fix: next-level cost of a building waiting in the premium queue (3.5.0-dev.122)
+- Ronny's screenshot of the Barracks view (lvl 34, queued to 35) shows "Needed for level 36" in the sidebar, so the game's cost box counts queued levels. TNT looked for level 35, found nothing and showed the dev.121 note. Now the next level is the queued level + 1 (city.buildQueue), so the stored cost of that box is used in the tooltip (and the shipping reserve). Unverified in the game: open the Barracks once, then hover.
+
+### Building tooltip: say why no next-level cost is shown (3.5.0-dev.121)
+- Ronny: the Barracks tooltip in the City Info Buildings table (Phuket, lvl 34, upgradable) had an empty body; he suspected the premium building queue. The cost table is empty whenever no cost is known for the next level: the building's own view was never opened and no other town has a sighting of that type and level (the queue itself does not matter, a queued level only moves the next level up by one). Now the tooltip shows a "Next level" note: "Cost of level N not seen yet: open this building once in the game", with "Waiting in the building queue (to level Q)" in front when the premium queue holds it. Unverified in the game.
+
+### Army / Navy Transport cell: one normal bar per movement (3.5.0-dev.120)
+- Ronny: the Transport cell of the Army / Navy table showed only one thin line, not a normal bar for each of the 2 movements. The cell strips were 3 px and a movement without a known departure got a plain grey track. Now each movement (up to 3) has its own 5 px race track under the number, same arithmetic as the tooltip: red = loading, green = journey done, striped = estimate, black line = now; a movement of unknown progress shows an empty track. The cell gets room for the bars. Unverified in the game.
+
+### Fix: red "Copy report" bar lost its cause on page reload (3.5.0-dev.119)
+- Ronny saw the report bar red, but the copied report said "problems (0)". The bar is red when TNT or the page logged a warning/error/uncaught error. The game reloads the whole page on world/island/city switches, which emptied the list, so the cause was gone. Problems are now kept in sessionStorage across reloads (Clear still empties them), and a probe or storage-size section that throws is reported inside the report instead of failing the copy.
+
+### Spies abroad: occupied from land or sea (3.5.0-dev.118)
+- Ronny asked whether he occupies each town from land or sea. The header town list says `occupiedCities` for both, so TNT reads it from his won battles at the town: a won sea battle = port (sea), a won land battle without loot = town (land), a land battle with loot is a pillage and does not count. Shown as "occupied by you (land)", "(sea)" or "(land + sea)". Derived, not read from the game's Occupied Cities / Occupied Ports tables (markup not recorded).
+
+### Fix: broken pictures on town names (3.5.0-dev.117)
+- Ronny: the new pictures in the Military window were broken. The picture address was built from the good's number (1-4) instead of its name (wine, marble, crystal, sulfur). Fixed.
+
+### Luxury good picture before every town name TNT can place (3.5.0-dev.116)
+- Ronny (nice to have): the Military window's Troop movements showed the picture only for one town per row (the first own town) and Occupied Cities/Ports had none. Now every town name in the Military window (`#militaryAdvisor`) gets the luxury good of its island: own towns, towns of other players (placed by the island of the General's list, the islands the game showed, and towns of followed players) and the Island column of Occupied Cities/Ports (island coordinates, with the Town column of that row). Trade Fleet rows in the Transport tooltip name the other town with its picture too. Towns on islands TNT has never seen stay without (no guess). New `src/shared/townGood.js` (test `townGood.test.mjs`). The Military window markup is not recorded: names are matched as exact text nodes, so a wrong container id would show nothing (unverified in game).
+
+### Troop movements: whole journey time estimated for routes never timed (3.5.0-dev.115)
+- Ronny: a new Herning to Ålborg army showed "after loading ~1m" with no journey, instead of the whole time. A route is only timed after one trip was seen leaving, so the first trip on any route had no journey time. Now a route / unit set that was never timed gets an ESTIMATE from the timed ones: the median seconds per unit of island distance (coordinates of the two islands), or the median time of the timed same-island trips. Loading movements show the whole time as "≈Xm" (loading plus estimated journey, hover text says estimate); a travelling movement with no known departure gets a striped estimated bar. The real time replaces the estimate as soon as the route is timed. If nothing was ever timed, the old "after loading" text stays. Assumed, not proven: time proportional to island distance and the same for all unit sets in the median (as for goods routes). Unverified in the game.
+
+### Spies abroad: probes for occupied towns (3.5.0-dev.113)
+- The dev.111 report shows the stored rows (owner empty), not the table after the lookup. New probes "spies: table as shown (after lookup)" and "spies: battles at occupied towns" show what the table resolves and what the battle fallback sees.
+### Movement tooltips are built when hovered (3.5.0-dev.114)
+- The Transport / troop movement cell tooltips were built when the table was drawn, so their rows and progress bars showed the data and the time of that moment (a possible reason for the wrong row order in the Army table, not proven; the dev.111 report was taken when the movements had already arrived, so it showed nothing). Now they are built when the mouse enters the cell. The dev report probe "troops: tooltip row order" also records the last tooltip built (rows as town:soldiers/war ships, line count). Unverified in the game.
+
+### Troop movements tooltip order in the Army table: probe (3.5.0-dev.111)
+- Ronny: the Navy table's tooltip is right (Army above, a line, Navy lowest) but the Army table's tooltip shows Army first, Navy below and no line (it should be Navy above, a line, Army lowest). The code (incomingBlock in cellTips.js) sorts by kind with the hovered table's kind last and a line above it, and a test of it with the real moves from the dev report gives the right order for both tables, so the cause is not found yet. dev.111 only adds the dev report probe "troops: tooltip row order" (rows, kinds and line count the code builds for each target town). Unverified: the cause.
+
+### Troop movements tooltip: loading shown as loading, bars for unseen departures (3.5.0-dev.110)
+- Ronny sent an army Odense to Herning: the Herning tooltip showed "~1m" and no progress, then (after the number "corrected") a bar for the army but never for the navy movement. Cause 1: a deployment is first *loading*; the General's list gives the end of loading, and TNT showed that countdown as if it were the arrival (journey time of the route unknown). The list is read again 3 s after loading ends, which then gave the real arrival. Now a loading movement shows "after loading ~Xm" with a red loading part and a faint green journey part (the real journey once known). Cause 2: the game's list has no start time, so a bar needs the departure; the fleet "Svendborg to Herning" was not seen leaving and its route/ship set was never timed. Now such a movement gets a striped bar that counts from the first sight (title says the real trip is longer); a timed one keeps the solid bar.
+- Unverified: whether the striped bar is accepted by Ronny; the journey of the navy stays unknown until a fleet is seen leaving on that route.
+
+### Spies abroad: occupied towns belong to their owner (3.5.0-dev.109)
+- Ronny corrected dev.108: Pacifica and Vulcan are towns HE occupies, the owner is still Star Fleet. dev.108 wrongly showed him as owner. Now an occupied town keeps its foreign owner, looked up by town id (island on screen, player records, then the opponent in the battles at that town) and is marked "occupied by you".
+
+### Spies abroad: owner of occupied towns (3.5.0-dev.108)
+- Ronny: Pacifica and Vulcan (his own towns, occupied by an enemy, red in the game's town list) showed "?" as owner and no coordinates in "Spies abroad". Cause: the table took owner and coordinates only from the Hideout list; the spy mission window knows only the town name and overwrote what the Hideout had told, and an occupied town is not a plain own town in the header list. Now each target town is looked up by its id: header town list (name, coordinates, relationship), island on screen, stored player records. Your own occupied town shows you as owner plus a red "occupied" note. The mission window no longer wipes owner or coordinates. Dev report probes: "spies: towns by relationship", "spies: targets". The relationship value "occupiedCities" is assumed (unconfirmed until the report is read).
+
+### Luxury icon in front of towns and islands in the Intelligence Center (3.5.0-dev.114)
+- Ronny: the island's luxury good icon now also stands before the town in a battle's title and in "Attacker/Defender ... from <town>" (own towns and towns of tracked players are found by name), before towns and islands in a player's town list and in the donation table, and in the title of an island page. Places where the island is not stored yet get no icon. Unverified in the game.
+
+### Battle report: both sides per round, with morale bars (3.5.0-dev.107)
+- Ronny: TNT's battle report showed only the attacker's units and morale per round, the game shows both sides. The detailed report is now read for the defender too (units, losses, morale; attacker is the first row of the page, defender the second) and the "Rounds" block shows one row per side: name, units with losses, and a morale bar. Unverified in the game: the defender's markup is assumed to match the attacker's (`td.militarySize`, `td.morale`), not recorded. Rounds already stored get the defender after the report is opened again. Still missing: the "Current events" log and the converter's points.
+
+### Second deployment missing from the table (3.5.0-dev.106)
+- Ronny sent 601 units from Kværndrup to Svendborg and then to Odense: both are in the General's list (his dev.105 report, parsed with the real reply: both are read correctly, type "fleet" with transport ships and `army` units), but the Army table showed only Svendborg. The table was only redrawn after a read of the list when a count changed (the departure booking), so a move added to the stored list stayed invisible until some other update redrew it. The table is now redrawn after every read of the General's list. Unverified in the game; if Odense is still missing after this, the dev report will show it.
+
+### Deployment refused: say why (3.5.0-dev.105)
+- Ronny's dev.104 report: a second send from Svendborg said only "deployment view not readable". Svendborg had no units left (its table cell was still the old 90, the stored counts are only corrected when "Troops in town" is opened). The message now shows the game's own text when the reply has one, and the dev report entry lists the views, the tail of the reply and that text. Cause not proven (reply head had no form).
+
+### Troop count doubled and loading deployments booked at once (3.5.0-dev.104)
+- Ronny (s62, 2026-12-26): the Army table said 180 Gyrocopters in Svendborg but only 90 existed (the send was capped at 90 by the game's form), and the sent 90 were added to Kværndrup immediately while the Trade Fleet said 11m22s to go.
+- Double count: a finished batch was booked twice, once by the Barracks queue (dev.86) and once by the Mayor's Town News (dev.61). Both now write `city.productionAt` (army / fleet) and the second source skips what the first has booked, in either order.
+- Loading deployments: while the General's list says "(loading)" (missionState 1) its time is the end of loading, not the arrival. TNT now marks such a move `loading`, never books it as arrived, adds the learned journey time to the shown arrival when the route is known, reads the list again 3 s after loading ends, and then learns the journey time of the route (time left + time since loading ended). Before, the loading time was wrongly stored as journey time of the route.
+- Not explained for sure: the green "+30" next to 120 in Kværndrup's Gyrocopter cell. Most likely 30 units still in training in its Barracks queue (the cell adds the queue, shown only when the Barracks was opened); the dev report entry "troops: moves and ledger" now says per move whether it is loading. Unverified in the game.
+
+### Happiness icon from the Cheers! reply (3.5.0-dev.102)
+- The reply of saving the wine carries the new smiley as template data (`citySatisfaction` class, proven 2026-12-26 report). TNT now reads it from there, so the happiness icon follows at once without reading the window.
+
+### Happiness icon after saving wine (3.5.0-dev.101)
+- After Cheers! the Tavern window's own smiley is read (searched near the "Satisfied citizens" figure, markup not recorded) and used for the happiness icon in the table, instead of a guess from neighbouring towns. The dev report gets "tavern: smiley after wine change" with the markup around it.
+
+### Movement frame on the unit cells (3.5.0-dev.100)
+- A unit cell with units on their way (green +N) shows the troop movements frame (and the production frame when units are also in training) instead of the plain browser text.
+
+### Production frame on the unit cells (3.5.0-dev.99)
+- Hovering a unit cell that has units in training (also when none are stationed yet) shows the production frame instead of the plain browser text.
+
+### Army and Navy production frames (3.5.0-dev.98)
+- The town tooltip and the Army / Navy unit tooltips get an "Army production" and a "Navy production" frame: one row per training batch with unit pictures, progress, time left and clock time done, plus the time until everything is done. Source: the Barracks / Shipyard queue TNT stored (Shipyard markup not recorded).
+
+### One strip per troop movement in the Transport cell (3.5.0-dev.97)
+- The Army/Navy Transport cell draws one thin strip for each movement on its way (up to 5, soonest at the bottom); a pale grey strip while the start of a journey is not known.
+
+### Troop bars respect the slowest unit (3.5.0-dev.96)
+- Learned journey times are kept per route and per set of unit or ship types. A mixed fleet with no exact record uses the slowest of its known single types.
+
+### Troop movement bars for older movements (3.5.0-dev.95)
+- The General's list has no start time or progress (raw entries recorded: only the arrival time). TNT now learns the journey time of a route (from, to, soldiers or ships) from each movement it sees leave, and uses it to draw the bar for other movements on the same route (start = arrival minus journey time). It is an estimate: ship speed differs per type.
+
+### Probe: raw movement entries (3.5.0-dev.94)
+- Dev report entry "troops: raw movement entries" with the first two events of the General's list as the game sends them, to look for a start time or progress field (the list shows a % column for some rows).
+
+### Progress bar in the troop movements tooltip (3.5.0-dev.93)
+- The Troop movements rows (Army/Navy Transport cell, town tooltip) get the time bar like the goods transports: green = way done, black line = now. Only for movements whose departure is known (sent while TNT watched, see dev.90); older ones keep the plain time.
+
+### Arriving units in green, units in training in red (3.5.0-dev.91)
+- The Military and Navy count columns of the City table get the same small numbers (green arriving, red in training, Total row too).
+- Army and Navy cells show a small green +N for soldiers or war ships of yours on their way to that town (from the General's list), and a red +N for units in training. Both also in the Total row.
+
+### Progress strip for troop and ship movements (3.5.0-dev.90)
+- The Transport column of the Army and Navy tables gets the same strip as the Resources table (green = done, thin line at the end) for the soonest movement. The departure is known only for movements that TNT or the game's own dialog sent a moment before the General's list was read; older movements have no strip (the game's list gives no start time).
+
+### Fleet deployment: the form is found (3.5.0-dev.89)
+- Sending war ships from the Navy table failed with "deployment view not readable": the game names that view "deploymentFleet", TNT looked only for "deployment". Both are accepted now. The fleet form's real markup (slider and field names) is still not recorded: if it has no sliders TNT reports it in the dev report ("troops: deployment form without sliders").
+
+### Player figures: the highscore we read wins over online data (3.5.0-dev.88)
+- A player frame and graph used the online data series alone, which is read about once a day (Military showed 11,475 while the highscore table showed 13,014). Now the highscore readings of TNT are used wherever they exist; the online points only fill the time before our first reading of that figure (Ronny's rule).
+
+### Finished training joins the table (3.5.0-dev.86)
+- When a batch in training is done, its units are added to the town's army or fleet count (once), instead of just disappearing from the "+N". A real read of the town (Town Hall, Troops in town) replaces the count as before.
+
+### Training: +N floats left and has a total (3.5.0-dev.85)
+- The green "+N" of units in training now sits at the left of the cell, and the Total row shows the sum of units in training per unit type.
+
+### Training strip: second read of the queue (3.5.0-dev.84)
+- The dev.83 report showed the running batch stored without a start time: the game sets the width of its progress bar a moment after the Barracks opens, so the first read (0.9 s) saw no width. The queue is now read again after 3.5 s; the second read, which has the progress, is saved.
+
+### Training strip: stored batches without a start are read again (3.5.0-dev.83)
+- dev.82 showed no strip in Ronny's screenshot: the Barracks was read again within seconds of the dev.81 read, the queue looked the same, so nothing was saved and the stored batch kept having no start time. A batch without a start now counts as different and is saved. The report probe "training queue: side box" now finds the box by its title link.
+
+### Progress strip under the units in training (3.5.0-dev.82)
+- The "+45" cells in the Army and Navy tables get a thin strip at the bottom like the Transport column: green for the part of the batch that is done, a 1 px line at its end. The start comes from the game's own progress bar of the running batch (`#unitBuildProgress` width %, proven) together with the time left; a queued batch starts when the one before it ends. The strip moves when the table is drawn again (not every second).
+
+### Units in training shown in the Army and Navy cells (3.5.0-dev.81)
+- When you open a Barracks or Shipyard TNT reads the side box "Construction queue" (markup from Ronny's report: `#unitConstructionList`, one `unitConstructionBlock` per batch, unit class `sNNN` and `unitcounttextlabel`) and stores per town the batches with their end time (`storage.training`). The Army and Navy cells show small green "+45" under the count while a batch is not done (hover: how long until the first batch is done). It disappears when the time is up; the real count comes with the next read of the troops or the Mayor's news. Ships: the Shipyard box is assumed to look the same (not seen). Nothing is read until you open the building, so a town you have not opened shows nothing. The time of a batch in the queue ("In Queue - 1h 3m") is assumed to be the time until that batch is done.
+
+### Units in training: probe first (3.5.0-dev.80)
+- Ronny wants the Army and Navy tables to show units that are being trained (small writing in the cell). The queue markup of the Barracks and Shipyard (the side box "Construction queue" with unit picture, count and time left) is not recorded, so the report now has "training queue: side box" and the views "barracks" and "shipyard". No visible change yet.
+
+### Happiness smiley follows the number (3.5.0-dev.79)
+- After the wine is changed in the Tavern TNT moves the satisfaction figure at once but the smiley kept the old word (Ronny's screenshot: 30 and 50 with the euphoric face). The smiley now follows the figure: it takes the word of the town whose game-given figure is nearest (the game's limits are not known to us). The next Town Hall visit gives the exact figure and word again. Not seen in the game yet.
+
+### Mine tooltip: right total and a fixed bonus list (3.5.0-dev.78)
+- World and Event bonus are a base multiplier the game folds into Basic Production (902 workers x 1.85 = 1,668.7 = the Stonemason's Basic Production; total 1,668.70 x (1 + 10 % + 89 % + 64 %) = 4,388.68 = the real 4,389/h). The tooltip used to add everything ("+248 %"); it now shows "Base x1.85, then added" and +387 % (x4.87). The list always shows every bonus (World, Event, Premium, Cinetheater, Helios Tower, the building, Gods), zeros in grey, so the rows do not jump. What the Event bonus is is not shown by the game (my guess: a server event).
+
+### Cinetheatre bonus end read from the Town News (3.5.0-dev.77, account-wide)
+- Ronny's screenshot: the Mayor's Town News says "You have activated a bonus in the Cinetheater: Building material production + 10 % for 12 hrs" (and Luxury Resource Bonus). TNT reads those rows when the Mayor is open, stores per kind the start, percent and end (start + hours, `storage.adVideo.wood|tradegood`; the bonus is for the whole account, not per town, Ronny 2026-12-25) and the mine tooltip shows "Cinetheater (ends in 9h 40m)". This needs no mine screen visit. The row's town link is assumed to be like the other Town News rows (markup not recorded); the report entry "cinetheatre: bonuses from town news" shows what was read. Not seen in the game yet.
+
+### Cinetheatre bonus: when it ends (3.5.0-dev.75)
+- Ronny: store the Cinetheatre bonus so you know when it runs out. The mine screen already gives the end time (`videoOfferCountdown.enddate`, stored per mine as `motivationEnd`); the mine tooltip now shows "Cinetheater (ends in 3h 10m)" on that bonus while it runs. Only known for a mine whose screen was opened after the video. The Cinema view is added to the dev report ("view: cinema") to see whether it states the end time itself, so it can be stored without opening the mine screen. Not seen in the game yet.
+
+### Happiness tooltip like the game's Satisfaction chart (3.5.0-dev.74)
+- Ronny liked the game's chart. The Happiness tooltip now shows stacked bars on one scale: Basic (base, research, capital, government), Wine (tavern, wine), Culture (museum, cultural treaties), then the deduction (the population takes away what the bonuses give minus the satisfaction), and the satisfaction total. Segments carry their value, wider ones their name too. Colours are ours, not the game's pictures (no pictures known for these). Not seen in the game yet.
+
+### Population tooltip: "No temple" (3.5.0-dev.73)
+- Ronny: in a town without a Temple the Priests row of the jobs table says "No temple" instead of 0 and 0%. Uses the stored buildings of the town; a town whose buildings are not known yet is unchanged. Not seen in the game yet.
+
+### Housing bar no longer says 100% when not full (3.5.0-dev.71, Population tooltip too in dev.72)
+- Ronny: "Housing 100% full" with 4,778 / 4,800. Above 99% the bar now shows one decimal (99.5%) and says 100% only when the town is really full.
+
+### Troop movements tooltip: soldiers and ships separated (3.5.0-dev.69, rows regrouped in dev.70)
+- dev.70: Ronny's screenshot showed soldiers and ships are separate moves (separate rows), so the rows are now grouped: moves of the other kind first, a line, then the moves of the hovered table (Army or Navy) at the bottom.
+- Ronny: when one move carries both soldiers and war ships, they are now on two lines with a line between. The kind of the table you hover (Army or Navy) is on the bottom line. Not seen in the game yet.
+
+### Army table drops when troops leave, not when they arrive (3.5.0-dev.68)
+- Ronny sent 20 units with the game's own dialog and Odense still showed them until arrival. A move first seen on the General's list now takes its units off the origin town at once (when that town's troops were read before). The target still gets them at arrival. TNT's own quick send is unchanged (it already drops the origin itself). Not tried in the game yet.
+
+### Quick send: click the total cell to select a whole town (3.5.0-dev.67)
+- Ronny: a click on the total (Σ) cell of an Army or Navy row selects every unit type at home in that town; a second click unselects them; Ctrl adds to the selection. The total cell is lit while all its units are selected. Not tried in the game yet.
+
+### Dev report: troop moves and ledger (3.5.0-dev.66)
+- Ronny's dev.65 report: only 2 of the 5 arrivals at Odense were booked and the Transport column still showed one shipment. New report entry "troops: moves and ledger" lists the General's list events (from, to, units, arrival, done) and Odense's stored count, to see which arrivals never reached the ledger. No behaviour change.
+
+### Quick send: retry the deployment view, no double booking (3.5.0-dev.65)
+- Real quick send worked (Ronny, 2026-12-25: five towns, 20 Steam Giants each, \"Troop movements\" tooltip shows 5 shipments). Two towns in a row said \"deployment view not readable\": the view read is now tried up to 3 times with the fresh token, and the report entry \"troops: deployment view not readable\" keeps the start of the reply. The sending town is marked as read after the move left, so the arrival booking does not subtract the units a second time.
+
+### Town News read reports every outcome (3.5.0-dev.64)
+- The dev.63 report had no Town News entry at all, so the read stopped silently. It now reads inside #tradeAdvisor (else #mainview), retries twice, and the report entry "troops: town news read" says what happened (no rows, no clock, error, or the per row decisions).
+
+### Dev report: why a Town News row was or was not booked (3.5.0-dev.63)
+- Ronny: Kerteminde and Esbjerg (15:40) were not added to the Army table. The report entry "troops: town news decisions" now says per row: booked, already handled, troops read after it, town unknown, or event in the future.
+
+### Quick send of troops from the Army and Navy tables (3.5.0-dev.62)
+- Ronny: move troops like resources, but with clicks. Left click a unit cell selects it (green), Ctrl+click adds more cells, a click on a town name sends everything selected there at once as "Deploy" (the game's Station army), as many as are at home. Right click gives the menu: select this cell / this unit in every town / everything in this town, deploy all or half to a town, "Choose amounts and deploy..." (small dialog), clear selection.
+- Sends the game's own request (recorded 2026-12-25). Dry run is ON (Options > Shipping > "Troop quick send: dry run"): it shows what would go and sends nothing. Not tried in the game: the source town other than the one on screen is a guess modelled on the goods transport. "Defend" is not offered yet (its request is not recorded). Booked in the table at once.
+
+### Army table follows finished unit production from the Mayor (3.5.0-dev.61)
+- Ronny: the Mayor's Town News is a good place to collect what happens. When the Town News is open, rows \"Unit production has been completed in the following building: Barracks\" with their unit pictures and counts are booked into the Army table of that town, once per row, and only when the town's troops were read before the production finished (a later read already counts them). The row time is the game's server time; TNT takes the time zone from the game's top bar clock. New src/shared/townNews.js. Ship rows (Shipyard) are assumed to look the same: markup not recorded. Unverified in the game.
+
+### Dev report: Mayor Town News rows (3.5.0-dev.60)
+- Ronny: the Mayor's Town News could feed the tables (troops first updated when he opened Troops in town). The Town News row markup (\"Unit production has been completed ... Barracks\" with unit pictures and counts) is not recorded, so the dev report has a probe \"mayor: town news rows\". Nothing is booked from the news yet.
+
+### Mines tooltips: island list in the game's order of goods (3.5.0-dev.59)
+- Ronny: the table of islands follows the same order as the bar (wine, marble, crystal glass, sulfur; biggest first inside a good).
+
+### Mines tooltips: crystal part visible, goods in the game's order (3.5.0-dev.58)
+- Ronny: the crystal island was missing in the Saw mills bar. Cause: the part widths were rounded up and added to over 100 %, so the last part wrapped to a hidden second line (tipFormat segBar, any bar with several parts could do it). Widths are rounded down now. The parts follow the game's order of goods (wine, marble, crystal glass, sulfur); islands of the same good are dealt out in rounds so they are not next to each other.
+
+### Mines tooltips: islands coloured by their luxury good, no legend (3.5.0-dev.57)
+- Ronny: no legend squares; each island's part of the bar has the colour of that island's luxury good (also in the Saw mills tooltip). Islands of the same good are kept apart in the bar where possible (the table keeps its order).
+
+### Saw mills tooltip back to island colours (3.5.0-dev.56)
+- Ronny: with one wood colour the mines can not be told apart. The Saw mills bar and table use the island colours and squares again (dev.55 undone); the Luxury mines tooltip keeps the resource colours.
+
+### Saw mills tooltip: bar in the wood colour (3.5.0-dev.55)
+- Ronny: same for the wood mines. The bar is wood brown and the colour squares are gone (islands in the bar are not told apart, the table lists them).
+
+### Luxury mines tooltip: bar in resource colours (3.5.0-dev.54)
+- Ronny: the production bar of the Luxury mines tooltip uses the colours of the resources (wine, marble, crystal glass, sulfur), so the colour squares of the table are gone. Saw mills (all wood) keep their island colours and squares. Two islands with the same resource share a colour.
+
+### Status buttons of a player are chips (3.5.0-dev.53)
+- Ronny: ? / friend / neutral / enemy on the player page use the same chips as elsewhere. The chosen status is filled with its colour, bold, with a tick; the others are pale.
+
+### Transport column bars are race tracks (3.5.0-dev.52)
+- Ronny: the mini bars of the Transport column look like the race track of the Transport frame. Each transport draws its whole way (red = loading, goods colour = journey) with a black 2 px line where it is now, instead of only the part done. Unverified in the game.
+
+### Army and Navy tables follow arriving troops (3.5.0-dev.51)
+- Ronny: the table must update when troops arrive. The counts per town only change when a town's troops view is read, so an own move from the General's list that has arrived is now booked: the target town gets the units, the origin loses them (checked every 10 s and before the list is replaced). A town whose troops were read after the move is left alone; a later read replaces the booked numbers. New src/shared/troopLedger.js, storage troopLedger, dev report entry \"troops: arrivals booked\". Units are matched by the game's class name (Spartans and transports are not counted). Unverified in the game; hostile moves and moves the General's list did not show are not booked.
+
+### Army and Navy Transport column reads the General only (3.5.0-dev.50)
+- Ronny: troop movements are in the Military Advisor. The Trade Fleet's troop rows showed 9,370 for a move of 793 soldiers, so the Army/Navy Transport column and its Troop movements tooltip now use only the General's Troop movements (soldiers and war ships by unit type).
+
+### Army and Navy Transport tooltip shows troops only (3.5.0-dev.49)
+- Ronny: the tooltip of the Transport column in the Army and Navy tables also listed goods shipments. It now shows only the troops on their way, in a frame \"Troop movements\" (own tooltip key troopMoves). The Resources and Buildings tables keep the full Transport frame.
+
+### Transport column in the Army and Navy tables (3.5.0-dev.48)
+- Ronny: the same Transport column as for goods. The Army table shows the soldiers on their way to each town, the Navy table the war ships, with the time to the next arrival and the Transport frame as tooltip. Data: troop transports of the Trade Fleet view plus the General's Troop movements (own, not hostile). Only while something is coming (option \"Transport only while something is coming\"), own tick box in Options > City > Army and Navy tables (cityShowTransportMilitary, default on). No progress strips yet: the journey time of troop moves is not known. Unverified in the game: the troop markup of the Trade Fleet is not recorded, deployments were confirmed in dev.189 only.
+
+### Intelligence Center: change log lines say what and where (3.5.0-dev.47)
+- Ronny: the Changes list of a player was vague. "+5,118 points" is now "Total score +5,118 (now ...)". Town lines start with "Town <name>" and end with "on <island>" (level, status, plague, lost, new; building changes are named too: "Town X: Warehouse level 34 \u2192 35 on <island>"); older lines take the island from the player's stored town of that id. Alliance lines say "Alliance changed A \u2192 B" or "first seen"; donation lines say "on <island>". Unverified in the game.
+
+### Options > City: Hide finished columns back to a list, sub ticks indented (3.5.0-dev.46)
+- Ronny did not like the side-by-side ticks: the five column ticks are plain rows again under "Hide finished columns", indented, and dimmed and locked while the master box is off. Unverified in the game.
+
+### Options > City: Hide finished columns as one group (3.5.0-dev.45)
+- Ronny: the Resource table frame still said to drag, and the Hide finished columns ticks stood in a list. The title is now just "Resource table". The five column ticks sit side by side under "Hide finished columns" and are dimmed and locked while it is off. Unverified in the game (the game restyles checkboxes, so the dimming listens to clicks next to the master box).
+
+### Options > City: the overview switch spans the dialog (3.5.0-dev.44)
+- Ronny: "Show TNT overview" now sits on its own line across the whole dialog, above the two columns. Unverified in the game.
+
+### Options > City rearranged (3.5.0-dev.43)
+- Ronny: "Show TNT overview" is the first option, outside any frame. The old Overview panel frame is now "Resource table" (the column tick boxes). New frame "Resource table features": "Hide finished columns" plus one tick box for each column it can hide (Population, Citizens, Gold per hour, Scientists, Happiness; settings cityHideFinished<Column>, default on) and "Transport only while something is coming" (cityTransportOnlyWhenComing, default on; off = Transport columns always shown). New frame "Buildings table" with the Transport columns tick box (moved from Tables). Changed on purpose: the Happiness auto-hide of dev.33 now also needs "Hide finished columns" to be on, like the other columns. The Buildings table has no other options yet, so its frame holds only Transport. Unverified in the game.
+
+### Options: no drag in the Overview panel list (3.5.0-dev.42)
+- Ronny: the columns can be dragged in the table, so the Options list only keeps the tick boxes. The drag rows, the grip marks and the order saving on Save are gone from Options > City (the order set by dragging the table headers is untouched and is no longer rewritten on Save). Unverified in the game.
+
+### Transport columns in the Buildings table (3.5.0-dev.41)
+- Ronny: choose in Options whether Transport shows in the Resources and the Buildings table. The Resources table already had the tick box (City tab, Resources table list); the Buildings table now gets the same merchant ship / freighter columns as its last columns (same strips, times and tooltip), with its own tick box "Transport in the Buildings table" (Options > City > Tables, setting cityShowTransportBuildings, default on). They only show while something is coming and are left out while the Buildings table is in config mode. The shared code moved into transportInfo / transportCells. Unverified in the game.
+
+### Scientists: read the Scientists figure of the Academy window too (3.5.0-dev.40)
+- dev.38 report (s62): after Confirm the stored count stayed 241 while the game showed 154; the number field read of dev.37 did not store anything and the reason is not visible. dev.40 reads `#valueWorkers` (the Scientists figure that the game updates after a save, 154 in the report) first and the number field second, also fires after every Academy reply, and writes `academy: confirm click` / `academy: confirm read` into the dev report (town, field, figure, result). Unverified in the game.
+
+### Scientists follow the Academy save reply (3.5.0-dev.39)
+- Real request recorded 2026-12-25 (dev.38 report, s62): Confirm sends `POST index.php` with `action=IslandScreen&function=workerPlan&screen=academy&position=5&cityId=..&s=<scientists>&templateView=academy`. The reply has updateGlobalData (header with new scientistsUpkeep and income), updateViewScriptData [], updateTemplateData (js_AcademySlider, valueCitizens, valueWorkers, valueWorkCosts, tooltips) and provideFeedback {location:5,text:'',type:10} (type 10 = the green check). No changeView, so TNT now reads the Academy slider template of any reply, not only of the view. The click handler from dev.37 stays as a backup. Unverified in the game: whether ini_value in the save reply's template is the new number (the probe 'academy' shows `raw` of the last read).
+
+### Dev report: the game's own requests (3.5.0-dev.38)
+- New probe "requests" lists the last 12 XHR calls the game makes (URL, form body, start of the reply, tokens masked), so a click like Academy Confirm shows what it sends and gets back. Dev builds only. Unverified: if the script cannot reach the page's XMLHttpRequest the probe says so.
+
+### Scientists column updates when Confirm is clicked in the Academy (3.5.0-dev.37)
+- Ronny: after Confirm the game shows a green check but the table kept the old scientist count. TNT now reads the number field of the Academy window 0.8 s and 2.5 s after a click on Confirm and stores it for that town (the save reply's markup is not recorded, so the click is the trigger). Unverified in the game.
+
+### Fixed: view buttons now expand a minimized panel (3.5.0-dev.36)
+- Ronny: the buttons in the City cell (Show buildings etc.) could be hovered while the panel was minimized, so the previewed table did not show. Hovering the view buttons or the other panel controls now expands the panel first, and the quick preview also expands it. Unverified in the game.
+
+### Scientists column follows the Academy view (3.5.0-dev.34, key fixed in dev.35)
+- Ronny: the Scientists column did not change after setting the slider in the Academy. The Academy view's slider template (js_AcademySlider) is now also read for the current value, and it replaces the Town Hall figure when it is newer. The real slider template was recorded 2026-12-25 from Ronny's report (slider.ini_value and callback_data.startScientists carry the current number), so dev.35 reads those keys; dev.34 guessed other names and found nothing. If it still does not move, click "Copy report for Claude" with the Academy open: the probe "academy: scientists slider and view" now lists the stored Academy record with the slider template start (`raw`).
+
+### Happiness column hides itself while all is well (3.5.0-dev.33)
+- Ronny: hide the Happiness column with the other auto-hiding columns when all towns are positive and below 90. It now hides when every town has a known figure above 0 and below 90; one unknown, negative or 90+ town brings it back. Config mode always shows it. My reading of "in + and <90" is a guess; no on/off option yet.
+
+### Fixed: big minus happiness after clicking through the Tavern of many towns (3.5.0-dev.32)
+- Ronny updated every Tavern in a row and some towns (København on s62, Chonburi, Laem Chabang and Pak Chong on s63) ended with "wine served 0" stored while the game's header said 236 or 254, so the Happiness column showed about -2,259 until the next read. The Tavern window is read 1.2 s and 3.5 s after the view arrives; when the next town had already been opened the window was another town's or half drawn. The read now only counts for the town it was planned for, and a 0 while the header still shows wine in use is ignored (except right after Cheers!). Cause is from the report probe "wine: header vs tavern"; the fix is unverified in the game.
+
+### Fixed: build queue arrow on buildings that are not waiting (3.5.0-dev.31)
+- Ronny saw the queue arrow in Rayong where nothing was queued. The stored queue of a town is only refreshed while its Construction List box is on screen, so an old entry stayed. An entry now only counts while its level is above the building's current level. New dev report probe "building queue: stored per city" (entries, age, level now vs queued) to find the real cause if it still shows.
+
+### Changed: luxury icon on the "Sent from" towns too (3.5.0-dev.30)
+- In Spies abroad the own towns in the Sent from column show the luxury icon of their island (from the stored town's island coordinates).
+
+### Changed: luxury icon in Spies abroad (3.5.0-dev.29)
+- The Town column of the Spies abroad table shows the luxury icon of the island the town is on (from the stored island data, found by its coordinates).
+
+### Changed: luxury icon only, also in the battle lists (3.5.0-dev.28)
+- Island names show only the luxury good icon (all islands have wood). The Town column of the battle lists (Latest battles and the Battles page) shows the luxury icon of the island the battle was on, found by its coordinates in the stored island data.
+
+### Changed: resource icons on island names (3.5.0-dev.27)
+- The island frames and the island dashboard title show the wood icon and the luxury good icon of the island in front of the name (only for mines TNT has seen).
+
+### Fixed: a fully read player still counted as waiting (3.5.0-dev.26)
+- Seen in the dev.25 report from s62 (Dragon Lord: all lists read, last read stamp 886 min old): a player whose lists were all read but whose run did not end properly never got his read stamp, and the reader never picked him again because nothing was due. He is now stamped with the time of his newest list.
+
+### Changed: failed highscore players wait 10 minutes, not an hour (3.5.0-dev.25)
+- A player whose lists fail twice in a row is tried again after 10 minutes (was 1 hour). The Status box shows the remaining time.
+
+### Fixed: Highscore reader stuck at N-1 / N (3.5.0-dev.24)
+- Cause (proven in the dev.23 reports from three accounts): a player with no points in several categories in a row (for example no army, trade or research score) got an answer from the game with the list page but no row for him. The reader counted that as a failed list, and after 3 in a row it gave the player up and skipped him for an hour, forever. Now an answered list without the player counts as "not on this list" and the scan goes on.
+
+### Changed: Highscore status says who is waiting and why (3.5.0-dev.23)
+- The Status box now lists the players the automatic highscore reader has not finished ("waiting: Crispy (lists failed, tries again in 41 min)") instead of only "next in about 0 min". A player whose lists fail twice in a row is skipped for an hour, which can make "11 / 12" look stuck. New dev report probe "highscore: per player" (read age, last try, due categories).
+
+### Changed: Total column in the dashboard graph legend (3.5.0-dev.21)
+- The legend of the Intelligence Center dashboard graph has the Total column (latest reading, sortable) like the graph page.
+
+### Changed: no dark track behind the transport strips (3.5.0-dev.20)
+- The darker (and pale red) background of the part still to go is gone; a 1 px dark gray vertical line marks the end of the coloured part, where the transport is now.
+
+### Changed: the whole journey is always shown, also on routes not timed yet (3.5.0-dev.19)
+- A route that TNT has not timed yet gets an estimated journey time from the island distance (island coordinates of the two towns) and the routes it has timed. With it the Transport frame and the Transport cells show the whole way from the start (loading in red, journey in the goods colour) and the arrival time of a loading transport includes the journey ("after loading ~5m" is gone unless the island of a town is not known). The estimate is replaced by the real time as soon as the route is timed. The hatched strip is gone; a route that cannot be estimated gets a paler goods-colour strip.
+
+### Changed: Transport strip is one bar for loading + journey (3.5.0-dev.18)
+- Each strip now shows the whole way like the race track in the Transport frame: red part = loading, then the goods colour for the journey. The part done is solid, the rest is paler. A route whose journey time is not learned yet is still hatched in the goods colour (that is "unknown", not "loading").
+
+### Changed: unknown-progress strips are hatched (3.5.0-dev.16)
+- The strip of a transport whose route time is not learned yet is hatched (diagonal stripes in the goods colour) instead of a solid faded bar, which looked like 100 % done.
+
+### Reverted: journey times per pair of towns again (3.5.0-dev.17)
+- dev.14 kept journey times per ship class, which wiped the learned times and the strips with them; reverted, the old learned times work again. The 6 h reported for a merchant ship with fast engines is NOT explained yet (needs the dev report).
+
+### Fixed: Transport strips show again while a route is not learned (3.5.0-dev.15)
+- A transport whose route time is not known yet now gets a strip in the colour of its goods (hatched since dev.16) (it is on its way, how far is not known); it turns into a progress strip as soon as the route is learned.
+
+### Fixed: Transport strips show again while a route is not learned (3.5.0-dev.15)
+- After dev.14 forgot the old journey times, cells had no strips until each route was learned again. A transport whose route time is not known yet now gets a strip in the colour of its goods (hatched since dev.16) (it is on its way, how far is not known); it turns into a progress strip as soon as the route is learned.
+
+### Fixed: arrival time of merchant ships was taken from freighters (3.5.0-dev.14)
+- The learned journey time of a route is now kept per ship class (freighters, merchant ships) as well as per pair of towns. Before, a trip learned from a slow freighter gave a merchant ship on the same route a wrong arrival (6 h instead of minutes). Times learned before this build are not used any more; each route is learned again from the next transport sent or loading (until then a loading transport shows "after loading").
+
+### Changed: sulfur strips yellow (3.5.0-dev.13)
+- The sulfur colour of the Transport strips is a sulphur yellow (#e8cf1c) instead of orange.
+
+### Changed: dashboard graph period buttons on the View line (3.5.0-dev.12)
+- The Period buttons sit at the right end of the View line instead of a row of their own.
+
+### Added: period buttons on the Intelligence Center graph (3.5.0-dev.11)
+- The dashboard graph has a Period row (7, 14, 30, 90 days, All) under the statistic buttons, so the time scale can be set without opening the graph page. It is the same setting as the graph page's Period (and the title says "last N days" or "all we have"). The dashboard graph used to be fixed at 30 days.
+
+### Changed: Transport columns only while shipments are active (3.5.0-dev.10)
+- The merchant ship column and the freighter column each show only while some town has ships of that kind on their way; the group header shrinks to fit and goes when neither has any. Config mode still shows both.
+
+### Changed: Transport strips are always 1/5 of the cell (3.5.0-dev.9)
+- A strip is exactly 1/5 of the cell height, so one transport no longer fills the whole cell; the strips start at the top and the rest stays empty. The number and time have an explicit black colour.
+
+### Changed: Transport cell text black again (3.5.0-dev.8)
+- The number and the time in the Transport cells are plain black (no white outline), as before dev.7.
+
+### Changed: Transport cell shows the time to the next arrival, white number (3.5.0-dev.7)
+- Each Transport cell now shows the time until the next transport of that kind arrives (small, left; loading time counts with the route's journey time when known) and the number of ships (right). Both are white with a dark outline on the coloured strips, the unfilled part of a strip is darker, and the columns are 70 px wide.
+
+### Changed: Transport strips in the colour of the goods (3.5.0-dev.6)
+- Each strip is coloured by what the transport carries: brown wood, purple wine, gray marble, blue crystal, orange sulfur (the goods it carries most of when mixed).
+
+### Changed: Transport strips fill the whole cell (3.5.0-dev.5)
+- The stacked strips touch each other and the cell edges (no gap above, between or below); together they fill the cell height, each strip taking an equal share.
+
+### Changed: Transport cell shows one stacked strip per transport (3.5.0-dev.4)
+- Replaces the vertical lines of dev.3: up to 5 thin horizontal progress strips are stacked in the cell (soonest on top), each green up to the way that transport has done; the ship number stays on top.
+
+### Changed: Transport columns same width, progress bar background (3.5.0-dev.2)
+- Both Transport columns are 46 px wide. A cell's background is a green progress bar of the next transport of that kind (merchant ship or freighter) coming to the town: loading plus journey, same figures as the race track in the Transport frame. No bar while the journey time of the route is not learned yet.
+
+### Added: Transport column in the Resources table (3.5.0-dev.1)
+- New column group **Transport** with two columns: merchant ship icon and freighter icon. Each town that has goods coming shows how many ships (premium merchant ships count with the merchant ships); other towns stay empty, and the Total row sums them. The whole group only shows while at least one town has a transport on its way (always in config mode).
+- Hovering a number shows the town's Transport frame (the same as in the town tooltip), also when "Show Transports" is off for the other tooltips.
+- Option *Transport* in Options > City (drag the group like the others); Hide column and drag-to-reorder work in config mode. Setting `cityShowTransport`, default on.
+
 ## [3.5.0] - 2026-12-24
 
 Built from dev builds 3.4.0-dev.107 to dev.152 (branch `claude.ai`). Details in `docs/features.md`; game facts in `docs/architecture/game-mechanics.md`.

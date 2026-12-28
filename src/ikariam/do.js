@@ -2,6 +2,7 @@ import { tnt } from '../core/tnt.js';
 import { parseBattleReply } from './battleView.js';
 import { parseTroopMovements } from './troopView.js';
 import { parseHighscoreHtml } from './highscoreView.js';
+import { deployViewUrl, parseDeployView, buildDeployBody, clampUnits } from './deploy.js';
 import { viewUrl, parseTransportView, buildTransportBody, parseSendReply, replyToken } from './transport.js';
 // do.js: the commands layer (restructure step 7). The only place that makes the game DO something
 // (switch city, ...). Modules call tnt.ikariam.do.*; nothing else may talk to the game's own functions.
@@ -279,7 +280,7 @@ async function searchHighscore(name, type) {
         try { searchHighscore.last.views = JSON.parse(text).map(t => Array.isArray(t) ? `${t[0]}${t[0] === 'changeView' && Array.isArray(t[1]) ? ':' + t[1][0] : ''}` : '?'); } catch (e) { /* not JSON */ }
         let tuples; try { tuples = JSON.parse(text); } catch (e) { return null; }
         const view = Array.isArray(tuples) && tuples.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && t[1][0] === 'highscore');
-        if (view && typeof view[1][1] === 'string') return parseHighscoreHtml(view[1][1]);
+        if (view && typeof view[1][1] === 'string') { const parsed = parseHighscoreHtml(view[1][1]); if (!parsed) searchHighscore.last.noRows = true; return parsed; }   // noRows: the game answered with the list page but the player is not on it (no points in that category)
         await new Promise(r => setTimeout(r, 400));
     }
     return null;
@@ -303,7 +304,7 @@ async function refreshTroops() {
     return true;
 }
 const refreshTroopsQ = serial(refreshTroops);
-function afterOrder() { [800, 5000].forEach(t => setTimeout(() => { Promise.resolve(refreshTroopsQ()).catch(() => {}); }, t)); return true; }
+function afterOrder() { try { tnt.ikariam.lastOrderAt = Date.now(); } catch (e) { /* only a hint: the departure time of the new movement */ } [800, 5000].forEach(t => setTimeout(() => { Promise.resolve(refreshTroopsQ()).catch(() => {}); }, t)); return true; }
 const refreshFleetQ = serial(refreshFleet);
 const fetchBattleQ = serial(fetchBattle);
 // Register a transport right after it was sent (ours or the game's own dialog): read the Trade Fleet again at once, so the incoming
@@ -386,6 +387,55 @@ async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, d
     }
 }
 
+// Station own troops in another own town (the game's "Deploy troops"). units: { s308: n } wanted counts; they are capped at what the game's own form
+// allows (so "all" can be asked for). Unless dryRun === false nothing is sent. Request recorded 2026-12-25 (game-mechanics.md "Deploying troops").
+async function deployTroops({ srcId, dstId, kind = 'army', units, dryRun = true }) {
+    const s = Number(srcId), d = Number(dstId);
+    if (!Number.isInteger(s) || s <= 0 || !Number.isInteger(d) || d <= 0 || s === d || (kind !== 'army' && kind !== 'fleet') || !units || typeof units !== 'object') {
+        issue('rejected', { command: 'troops.deploy', reason: 'invalid-input' });
+        return { ok: false, text: 'invalid order' };
+    }
+    let rtext = '', info = null;
+    for (let attempt = 0; attempt < 3 && !(info && info.islandId); attempt++) {
+        try {
+            const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+            try { const r = await fetch(deployViewUrl({ srcId: s, dstId: d, kind, token: currentToken() }), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); rtext = await r.text(); }
+            finally { clearTimeout(timer); }
+        } catch (e) { return { ok: false, text: 'the game did not answer' }; }
+        keepToken(rtext);   // a refused token comes back with a fresh one: try again with it
+        info = parseDeployView(rtext, kind);
+        if (!info || !info.islandId) await new Promise(r => setTimeout(r, 700));
+    }
+    if (!info || !info.islandId) {
+        // no form: the game usually answers with a message instead (for example when no units are at home in that town, so the table is out of date)
+        const fb = /"provideFeedback",\s*\[\s*\{[^}]*?"text"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(String(rtext)), why = fb ? fb[1].replace(/\\u([0-9a-f]{4})/gi, (m, h) => String.fromCharCode(parseInt(h, 16))).slice(0, 160) : null;
+        tnt.debug?.report?.('troops: deployment view not readable', { srcId: s, dstId: d, feedback: why, views: [...String(rtext).matchAll(/\["(changeView|changeHTML)",\s*\["([A-Za-z]+)"/g)].map(m => m[2]), tail: String(rtext).slice(-500), head: String(rtext).slice(0, 300) });
+        issue('failed', { command: 'troops.deploy', srcId: s, dstId: d, reason: 'deployment view not readable' });
+        return { ok: false, text: why ? `the game says: ${why}` : 'deployment view not readable (no form in the reply; maybe no units at home there, open its Troops in town to refresh the table)' };
+    }
+    if (!Object.keys(info.units).length) tnt.debug?.report?.('troops: deployment form without sliders', { kind, srcId: s, dstId: d, sample: (String(rtext).match(/cargo_[a-z]+_?\d*[\s\S]{0,300}/) || [String(rtext).slice(0, 1500)])[0].slice(0, 1500) });   // markup of the fleet form not recorded
+    const { units: send, total, short } = clampUnits(units, info);
+    if (total <= 0) return { ok: false, text: 'nothing to send (no units at home or not allowed)', info };
+    let body = buildDeployBody({ srcId: s, dstId: d, kind, units: send, info, token: currentToken() });
+    if (dryRun !== false) { issue('issued', { command: 'troops.deploy', srcId: s, dstId: d, total, dryRun: true }); return { ok: true, dryRun: true, text: 'dry run, nothing sent', body, units: send, total }; }
+    let text = '', result = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+        body = buildDeployBody({ srcId: s, dstId: d, kind, units: send, info, token: currentToken() });
+        try {
+            const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
+            try { const res = await fetch('/index.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, body, signal: ctl.signal }); text = await res.text(); }
+            finally { clearTimeout(timer); }
+        } catch (e) { issue('failed', { command: 'troops.deploy', srcId: s, dstId: d, total, reason: 'request failed' }); return { ok: false, text: 'request failed' }; }
+        keepToken(text);
+        result = parseSendReply(text);
+        if (!result.ok && result.badToken && attempt === 0) continue;
+        break;
+    }
+    issue(result.ok ? 'issued' : 'failed', { command: 'troops.deploy', srcId: s, dstId: d, total, ...(result.ok ? {} : { reason: result.text, key: result.key || null, head: text.slice(0, 200) }) });
+    if (result.ok) { result.units = send; result.total = total; result.short = short; result.atHome = Object.fromEntries(Object.entries(info.units).map(([c, u]) => [c, u.max])); if (Object.keys(short).length) tnt.debug?.report?.('troops: game allowed fewer than the table said', { srcId: s, dstId: d, short }); afterOrder(); }
+    return result;
+}
+
 tnt.ikariam = tnt.ikariam || {};
 // Open (or refresh) one of the game's own floating windows with our HTML (the way IkaTweaks does).
 // `id` becomes the window id (#<id>_c); `html` is the mainview content. Returns true when it was shown.
@@ -425,7 +475,7 @@ tnt.ikariam.do = {
     header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: serial(prepareTransport), send: serial(sendTransport) },
     fleet: { refresh: refreshFleetQ, afterSend },
-    troops: { refresh: refreshTroopsQ, afterOrder },
+    troops: { refresh: refreshTroopsQ, afterOrder, deploy: serial(deployTroops) },
     battles: { list: () => fetchBattleQ('list'), report: (id) => fetchBattleQ('report', id), round: (id, n) => fetchBattleQ('round', `${id}:${n}`), last: () => fetchBattle.last || null },
     highscore: { search: serial(searchHighscore), last: () => searchHighscore.last || null },
     window: {

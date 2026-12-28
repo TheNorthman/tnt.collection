@@ -1,4 +1,5 @@
 import { tnt } from '../tnt.js';
+import './perf.js';
 // TNT dev report: a developer tool, only compiled into dev builds (build.mjs defines __TNT_DEBUG__; release builds drop this whole file's code).
 // It is not a log trail. It collects what Claude needs to see when something is wrong, and Ronny copies it in one click:
 //   tnt.debug.report(topic, data)   named snapshot, a later call with the same topic replaces the earlier one
@@ -14,6 +15,11 @@ if (__TNT_DEBUG__) (function () {
     const problems = [];
     const trail = [];
     let bar = null;
+    // The game reloads the whole page on world/island/city switches, so problems are kept in sessionStorage; otherwise the bar turns red
+    // and the cause is gone after the next view switch.
+    const PKEY = 'tnt_debug_problems';
+    const saveProblems = () => { try { sessionStorage.setItem(PKEY, JSON.stringify(problems)); } catch (e) { /* no access */ } };
+    try { const old = JSON.parse(sessionStorage.getItem(PKEY) || '[]'); if (Array.isArray(old)) old.forEach(x => problems.push(String(x))); } catch (e) { /* ignore */ }
 
     const ts = () => new Date().toTimeString().slice(0, 8);
     const text = (v) => {
@@ -24,6 +30,7 @@ if (__TNT_DEBUG__) (function () {
     function addProblem(kind, msg) {
         problems.push(`${ts()} ${kind} ${msg}`);
         if (problems.length > MAX_PROBLEMS) problems.shift();
+        saveProblems();
         render();
     }
 
@@ -33,7 +40,8 @@ if (__TNT_DEBUG__) (function () {
             try { out.push(`\n## ${topic}\n${text(fn())}`); } catch (e) { out.push(`\n## ${topic}\nprobe failed: ${e && e.message}`); }
         });
         reports.forEach((data, topic) => out.push(`\n## ${topic}\n${text(data)}`));
-        out.push(`\n## storage sizes\n${storageText()}`);
+        try { out.push(`\n## storage sizes\n${tnt.perf.quiet(storageText)}`); } catch (e) { out.push(`\n## storage sizes\nfailed: ${e && e.message}`); }
+        try { out.push(`\n## profiler (tnt.perf)\n${tnt.perf.report()}`); } catch (e) { out.push(`\n## profiler\nfailed: ${e && e.message}`); }
         out.push(`\n## slow TNT timers over 40 ms (${slow.length})\n${slow.join('\n') || 'none'}`);
         out.push(`\n## problems (${problems.length})\n${problems.join('\n') || 'none'}`);
         out.push(`\n## recent events (${trail.length})\n${trail.join('\n') || 'none'}`);
@@ -41,7 +49,8 @@ if (__TNT_DEBUG__) (function () {
     }
 
     function copy() {
-        const report = build();
+        let report;
+        try { report = build(); } catch (e) { report = `TNT report build failed: ${e && e.stack || e}\n\n## problems (${problems.length})\n${problems.join('\n') || 'none'}`; }
         if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(report).catch(() => fallbackCopy(report));
         } else {
@@ -142,30 +151,16 @@ if (__TNT_DEBUG__) (function () {
         renderTree();
     }
     let storageBox = null;
-    function renderStorage() {
+    function renderStorage() { if (tnt.perf) return tnt.perf.quiet(renderStorage0); return renderStorage0(); }
+    function renderStorage0() {
         if (!storageBox) return;
         const z = storageSizes(), total = z.tnt.reduce((a, x) => a + x.size, 0), top = z.areas[0] ? z.areas[0].size || 1 : 1;
         const rows = z.areas.map(a => `<tr title="${a.parts.filter(x => x.size >= 1024).slice(0, 6).map(x => `${x.name}: ${kb(x.size)}`).join('\n')}"><td>${a.name}</td><td class="r">${kb(a.size)}</td><td><i style="width:${Math.max(1, Math.round(a.size / top * 70))}px"></i></td></tr>`).join('');
         storageBox.innerHTML = `<b>Storage: ${kb(total)}</b> of about 5 MB <span class="tnt_debug_small">(click to refresh, hover a row for its biggest parts)</span> <span class="tnt_debug_link" data-tree="1">Full tree</span><table>${rows}</table>`;
     }
 
-    // Slow timer finder: our own setTimeout callbacks (this script's sandbox only; the game's timers are not touched) are timed.
-    // Callbacks over 40 ms are listed in the report with the line where the timer was created, to tell TNT from the game/extensions.
-    const slow = [];
-    (function () {
-        const orig = window.setTimeout;
-        window.setTimeout = function (fn, ms, ...rest) {
-            if (typeof fn !== 'function') return orig.call(window, fn, ms, ...rest);
-            const where = ((new Error().stack || '').split('\n')[2] || '').trim().replace(/^at /, '').slice(-90);
-            return orig.call(window, function () {
-                const t0 = performance.now();
-                try { return fn.apply(this, arguments); } finally {
-                    const d = performance.now() - t0;
-                    if (d > 40) { slow.push(`${ts()} ${Math.round(d)} ms, created at ${where}`); if (slow.length > 30) slow.shift(); }
-                }
-            }, ms, ...rest);
-        };
-    })();
+    // Slow timers now come from the profiler (perf.js): tnt.perf.slowTimers()
+    const slow = { get length() { return tnt.perf.slowTimers().length; }, join: (x) => tnt.perf.slowTimers().join(x) };
 
     tnt.debug = {
         state: { enabled: true, storageOpen: false },
@@ -178,11 +173,11 @@ if (__TNT_DEBUG__) (function () {
             if (!document.getElementById('tntDebugStorage')) $('body').append('<div id="tntDebugStorage" class="tnt_debug_storage"></div>');
             storageBox = document.getElementById('tntDebugStorage');
             storageBox.addEventListener('click', (e) => { e.stopPropagation(); if (e.target.closest('[data-tree]')) { openTree(); return; } renderStorage(); });
-            setTimeout(renderStorage, 8000); setInterval(renderStorage, 60000);
+            setTimeout(() => { if (this_open()) renderStorage(); }, 8000); setInterval(() => { if (this_open()) renderStorage(); }, 60000);
             bar.addEventListener('click', (e) => {
                 e.stopPropagation();
                 if (e.target.closest('.tnt_debug_stbtn')) { tnt.debug.setStorageOpen(!tnt.debug.state.storageOpen); return; }
-                if (e.target.closest('.tnt_debug_clear')) { problems.length = 0; trail.length = 0; render(); return; }
+                if (e.target.closest('.tnt_debug_clear')) { problems.length = 0; trail.length = 0; saveProblems(); render(); return; }
                 copy();
             });
             window.addEventListener('error', (e) => addProblem('uncaught', `${e.message} (${(e.filename || '').split('/').pop()}:${e.lineno})`));
@@ -218,14 +213,14 @@ if (__TNT_DEBUG__) (function () {
         trail(msg) { trail.push(`${ts()} ${msg}`); if (trail.length > MAX_TRAIL) trail.shift(); },
         build,
         copy,
-        slowTimers: () => slow.slice(),
+        slowTimers: () => tnt.perf.slowTimers(),
 
         // the old logging calls: only real problems are kept
         warn(msg) { addProblem('warn', text(msg)); },
         error(msg) { addProblem('error', text(msg)); },
         info() {},
         dir() {},
-        clear() { problems.length = 0; trail.length = 0; render(); },
+        clear() { problems.length = 0; trail.length = 0; saveProblems(); render(); },
         log(msg, level) {
             const l = typeof level === 'string' ? level.toLowerCase() : level;
             if (l === 'error' || l === 1) this.error(msg);

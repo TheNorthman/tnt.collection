@@ -38,3 +38,16 @@ test('progress is the part of the journey time that has passed, null when unknow
     assert.equal(journeyProgress({ ...fleet({ loading: true }), arriveAt: now + 150_000 }, routes, now), null);
     assert.equal(journeyProgress({ ...fleet(), arriveAt: now + 900_000 }, routes, now), 0);
 });
+
+import { routesWithEstimates } from '../../src/shared/incoming.js';
+test('routes not timed yet are estimated from the distance of the islands and the known routes', () => {
+    const cities = { 1: { cityIslandCoords: '[31:5]' }, 2: { cityIslandCoords: '[31:5]' }, 3: { cityIslandCoords: '[33:5]' }, 4: { cityIslandCoords: '[32:6]' }, 5: {} };
+    const known = { '1-3': 2000, '1-2': 300 };   // 2 islands apart = 2000 s -> 1000 s per unit; same island 300 s
+    const f = (from, to) => ({ from: { id: from }, to: { id: to }, returning: false });
+    const r = routesWithEstimates(known, [f(1, 4), f(2, 1), f(3, 4), f(1, 5)], cities);
+    assert.equal(r.routes['1-4'], Math.round(1000 * Math.hypot(1, 1)));
+    assert.equal(r.routes['3-4'], Math.round(1000 * Math.hypot(1, 1)));
+    assert.equal(r.routes['1-2'], 300);          // known stays
+    assert.equal(r.routes['1-5'], undefined);    // no coordinates: no guess
+    assert.deepEqual(r.estimated.sort(), ['1-4', '3-4']);
+});

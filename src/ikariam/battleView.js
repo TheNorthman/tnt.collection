@@ -107,9 +107,11 @@ export function parseDetailedRound(html) {
     const id = (/detailedCombatId=(\d+)/.exec(h) || [])[1];
     const rd = /Round\s*(?:<br\s*\/?>)?\s*(\d+)\s*\/\s*(\d+)/i.exec(h);
     if (!id || !rd) return null;
-    const un = /class="militarySize"[^>]*>\s*(\d[\d,.]*)\s*\(\s*-?\s*(\d[\d,.]*)\s*\)/i.exec(h), mo = /class="morale[^"]*"[^>]*>\s*(\d+)\s*%/i.exec(h);
+    // the page lists both sides in document order: attacker first, defender second (td.avatarName, td.militarySize "260 (-65)", td.morale "65 %"; defender markup not recorded, assumed the same)
+    const sizes = [...h.matchAll(/class="militarySize"[^>]*>\s*(\d[\d,.]*)\s*\(\s*-?\s*(\d[\d,.]*)\s*\)/gi)], morales = [...h.matchAll(/class="morale[^"]*"[^>]*>\s*(\d+)\s*%/gi)], names = [...h.matchAll(/class="avatarName"[^>]*>([\s\S]*?)<\/td>/gi)];
+    const un = sizes[0], mo = morales[0];
     const num = (x) => Number(String(x).replace(/[,.]/g, ''));
-    return { id, round: +rd[1], rounds: +rd[2], at: parseGameDate((/\((\d{1,2}\.\d{1,2}\.\d{4}[^)]*)\)/.exec(toText(h)) || [])[1]), units: un ? num(un[1]) : null, lost: un ? num(un[2]) : null, morale: mo ? +mo[1] : null, grid: parseGrid(extractBattlefield(h)) };
+    return { id, round: +rd[1], rounds: +rd[2], at: parseGameDate((/\((\d{1,2}\.\d{1,2}\.\d{4}[^)]*)\)/.exec(toText(h)) || [])[1]), units: un ? num(un[1]) : null, lost: un ? num(un[2]) : null, morale: mo ? +mo[1] : null, def: sizes[1] ? { units: num(sizes[1][1]), lost: num(sizes[1][2]), morale: morales[1] ? +morales[1][1] : null } : null, grid: parseGrid(extractBattlefield(h)) };
 }
 // a reply: changeView tuples of the military views. Returns { list, report } (either may be empty/null)
 export function parseBattleReply(tuples) {

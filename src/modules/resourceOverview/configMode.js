@@ -16,7 +16,8 @@ export const HIDE_OPTION = {
     'resources:wood': 'cityShowResourcesWoods', 'resources:wine': 'cityShowResourcesWine', 'resources:marble': 'cityShowResourcesMarble',
     'resources:crystal': 'cityShowResourcesCrystal', 'resources:sulfur': 'cityShowResourcesSulfur',
     'military:militaryUnits': 'cityShowMilitaryUnits', 'military:navy': 'cityShowNavy',
-    'mines:wood': 'cityShowMines', 'mines:luxury': 'cityShowMines'
+    'mines:wood': 'cityShowMines', 'mines:luxury': 'cityShowMines',
+    'transport:transporter': 'cityShowTransport', 'transport:freighter': 'cityShowTransport'
 };
 const RESOURCES = ['wood', 'wine', 'marble', 'crystal', 'sulfur'];
 

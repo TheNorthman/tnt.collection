@@ -35,3 +35,10 @@ test('unit pictures from the game class names', () => {
     assert.match(unitIconUrl('ship_ram'), /ship_ram_faceright/);
     assert.equal(unitIconUrl('nothing'), null);
 });
+
+test('a loading deployment is marked: its eventTime is the end of loading, not the arrival', () => {
+    const r = parseTroopMovements([['changeView', ['militaryAdvisor', '<div/>', { viewScriptParams: { currentTime: 100, militaryAndFleetMovements: [
+        { event: { id: 1, type: 'army', missionText: 'Deploy troops (loading)', missionState: 1, missionIconClass: 'deployarmy' }, eventTime: 160, army: { units: [{ cssClass: 'gyrocopter', amount: '90' }] }, fleet: { ships: [] }, isOwnArmyOrFleet: true, origin: { cityId: 1 }, target: { cityId: 2 } }] } }]]]);
+    assert.equal(r.events[0].loading, true);
+    assert.equal(parseTroopMovements(reply).events[0].loading, false);
+});

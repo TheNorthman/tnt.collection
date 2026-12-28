@@ -37,7 +37,7 @@ export function wrapParseResponse(target, onReply, seen = new WeakSet()) {
         try {
             // A copied responder may carry our wrapper twice; observe each reply object only once.
             if (response && typeof response === 'object') { if (seen.has(response)) return result; seen.add(response); }
-            onReply(response);
+            tnt.perf.time('game reply hook (onReply)', () => onReply(response));
         } catch (e) { /* observation must never break the game */ }
         return result;
     };
@@ -166,12 +166,31 @@ tnt.ikariam.install = function () {
             if (sl) Object.keys(sl).forEach(n => { const o = sl[n] || {}; live[n] = { min: o.minValue, max: o.maxValue, value: o.actualValue ?? o.value, keys: Object.keys(o).slice(0, 30) }; });
             return { stored: out.slice(0, 6), liveSliders: live };
         });
+        // dev builds only: the game's own requests (what a click sends) with the start of the reply; tokens are masked
+        if (tnt.debug?.probe && typeof XMLHttpRequest !== 'undefined' && !XMLHttpRequest.prototype.__tntSpy) {
+            const ring = (tnt.ikariam._requestRing = []), mask = (t) => String(t == null ? '' : t).replace(/(actionRequest=)[0-9a-f]+/gi, '$1***').replace(/("actionRequest":")[0-9a-f]+/gi, '$1***');
+            const open = XMLHttpRequest.prototype.open, send = XMLHttpRequest.prototype.send;
+            XMLHttpRequest.prototype.open = function (m, u) { try { this.__tnt = { m, u: mask(u) }; } catch (e) { /* ignore */ } return open.apply(this, arguments); };
+            XMLHttpRequest.prototype.send = function (body) {
+                try {
+                    const rec = this.__tnt;
+                    if (rec) {
+                        rec.at = new Date().toTimeString().slice(0, 8); rec.body = typeof body === 'string' ? mask(body).slice(0, 600) : (body ? '[' + Object.prototype.toString.call(body) + ']' : null);
+                        ring.push(rec); if (ring.length > 12) ring.shift();
+                        this.addEventListener('load', () => { try { rec.status = this.status; rec.reply = mask(String(this.responseText || '').replace(/\s+/g, ' ')).slice(0, 700); } catch (e) { /* ignore */ } });
+                    }
+                } catch (e) { /* never break the game */ }
+                return send.apply(this, arguments);
+            };
+            XMLHttpRequest.prototype.__tntSpy = true;
+        }
+        tnt.debug?.probe?.('requests: the game\'s own XHR calls (last 12: url, form body, start of reply)', () => tnt.ikariam._requestRing || 'not installed (XHR not reachable from the script?)');
         tnt.debug?.probe?.('academy: scientists slider and view (open the Academy first)', () => {
             if (typeof document === 'undefined') return null;
             const sl = typeof ikariam !== 'undefined' ? ikariam.controller?.sliders : null;
             const live = {};
             if (sl) Object.keys(sl).forEach(n => { const o = sl[n] || {}; live[n] = { min: o.minValue, max: o.maxValue, value: o.actualValue ?? o.value }; });
-            return { sliders: live, ids: [...document.querySelectorAll('#academy [id], #mainview [id*="cientist"]')].slice(0, 40).map(e => `${e.tagName}#${e.id}: ${(e.textContent || e.value || '').trim().slice(0, 40)}`) };
+            return { stored: (() => { const c = tnt.data?.storage?.city?.[tnt.ikariam.get.city.current?.()?.id]; return c ? { academy: c.academy, thScientists: c.townHall?.scientists } : null; })(), sliders: live, ids: [...document.querySelectorAll('#academy [id], #mainview [id*="cientist"]')].slice(0, 40).map(e => `${e.tagName}#${e.id}: ${(e.textContent || e.value || '').trim().slice(0, 40)}`) };
         });
         tnt.debug?.probe?.('production bonuses: header (live, current town)', () => {
             const h = typeof ikariam !== 'undefined' ? ikariam.model?.headerData : null;
@@ -179,6 +198,13 @@ tnt.ikariam.install = function () {
             const pick = {};
             Object.keys(h).filter(k => /bonus|premium|boost|motivat|plus/i.test(k)).forEach(k => { pick[k] = h[k]; });
             return { activeResourceBonuses: h.activeResourceBonuses, activeTradegoodBonuses: h.activeTradegoodBonuses, other: pick };
+        });
+        tnt.debug?.probe?.('training queue: side box (Barracks/Shipyard)', () => {   // the box "Construction queue" with the units being trained (markup not recorded)
+            if (typeof document === 'undefined') return null;
+            const h = [...document.querySelectorAll('a.accordionTitle, .dynamic h3, .dynamic .header')].find(e => /^\s*Construction queue\s*$/i.test(e.textContent || ''));
+            if (!h) return 'not on screen: open the Barracks or Shipyard of a town that is training units first';
+            const box = (h.closest('li.accordionItem') || h.closest('.dynamic') || h.parentElement);
+            return { text: (box.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 300), html: box.outerHTML.replace(/\s+/g, ' ').slice(0, 2500) };
         });
         tnt.debug?.probe?.('sidebar boxes (html)', () => {   // finds the game's left side boxes by their title text and records the ancestor chain and markup
             if (typeof document === 'undefined') return null;

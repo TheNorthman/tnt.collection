@@ -21,3 +21,30 @@ export function readServedBonus(doc = document) {
     const n = Number(String(el.textContent || '').replace(/[^\d.-]/g, ''));
     return Number.isFinite(n) && String(el.textContent || '').trim() !== '' ? n : null;
 }
+
+// The smiley of the open Tavern window: the game's script sets its state after a change of the wine (markup not recorded, so it is searched near the
+// "+N Satisfied citizens" figure: an element whose class has a mood word, or a smilies/<word>.png picture). Returns the word or null.
+const MOODS = 'outraged|sad|neutral|happy|ecstatic|euphoric';
+export function readServedMood(doc = document) {
+    const start = doc.getElementById('bonus');
+    let root = start;
+    for (let i = 0; root && i < 5; i++) {
+        const hit = moodIn(root);
+        if (hit) return hit;
+        root = root.parentElement;
+    }
+    const main = doc.getElementById('mainview');
+    return main ? moodIn(main) : null;
+}
+function moodIn(root) {
+    const re = new RegExp('(?:^|[\\s_-])(' + MOODS + ')(?:$|[\\s_-])', 'i');
+    for (const el of [root, ...root.querySelectorAll('*')]) {
+        const c = typeof el.className === 'string' ? el.className : '';
+        const m = re.exec(c);
+        if (m) return m[1].toLowerCase();
+        const src = el.getAttribute && el.getAttribute('src');
+        const pm = src && new RegExp('smilies/(' + MOODS + ')\\.png', 'i').exec(src);
+        if (pm) return pm[1].toLowerCase();
+    }
+    return null;
+}

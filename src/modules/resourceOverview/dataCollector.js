@@ -1,8 +1,9 @@
 import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
-import { withMoods } from '../../shared/mood.js';
+import { withMoods, moodForSatisfaction, moodFace } from '../../shared/mood.js';
 import { pruneCosts } from '../../shared/buildingCosts.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
+import { reapply } from '../../shared/troopLedger.js';
 // dataCollector = Collects and stores resource data
 tnt.dataCollector = {
     // Island mine levels, stored once per island under its coordinates "x:y" and shared by all cities there. The island
@@ -90,11 +91,14 @@ tnt.dataCollector = {
         // Units and ships come from the "Troops in the town" reply (open the military advisor's troops tab per city).
         // Until a city's troops were seen, the stored value stays (null = unknown, never 0).
         const garrison = tnt.ikariam.get.military.city(currentCityId);
-        const militaryUnits = garrison?.units ?? null;
-        const navy = garrison?.ships ?? null;
+        const adj0 = garrison?.army ? reapply(garrison, currentCityId, garrison.observedAt, tnt.data.storage.troopLedger) : null;
+        const militaryUnits = adj0 ? adj0.units : (garrison?.units ?? null);
+        const navy = adj0 ? adj0.ships : (garrison?.ships ?? null);
         // Per unit type counts ({ s303: 4, ... }, from the same reply); an older stored record or an unseen city stays as it was.
-        const army = garrison?.army ?? null;
-        const fleet = garrison?.fleet ?? null;
+        // moves booked after that read (arrived troops) are added again, the read predates them
+        const adj = garrison?.army ? reapply(garrison, currentCityId, garrison.observedAt, tnt.data.storage.troopLedger) : null;
+        const army = adj ? adj.army : (garrison?.army ?? null);
+        const fleet = adj ? adj.fleet : (garrison?.fleet ?? null);
         const townHall = tnt.ikariam.get.city.townHall(currentCityId);
         const tavern = tnt.ikariam.get.city.tavern?.(currentCityId);
         const academy = tnt.ikariam.get.city.academy?.(currentCityId);
@@ -146,6 +150,7 @@ tnt.dataCollector = {
             productionBonus: prod?.bonus && [prod.bonus.wood?.god, prod.bonus.tradegood?.god].some(Number.isFinite) ? { ...prod.bonus, seenAt: Date.now() } : (prev.productionBonus ?? undefined),
             resourceProduction: pick(prod?.wood, () => tnt.get.city.production.resource()),
             tradegoodProduction: pick(prod?.tradegood, () => tnt.get.city.production.tradegood()),
+            militaryAt: garrison?.army ? (garrison.observedAt ?? Date.now()) : (prev.militaryAt ?? 0),
             militaryUnits: militaryUnits !== null ? militaryUnits : (prev.militaryUnits ?? null),
             navy: navy !== null ? navy : (prev.navy ?? null),
             army: army !== null ? army : (prev.army ?? null),
@@ -154,13 +159,22 @@ tnt.dataCollector = {
             isOwn: true
         };
 
+        if (cityData.moodSeen === undefined && prev.moodSeen) cityData.moodSeen = prev.moodSeen;
         // the Tavern shows satisfaction and mood too and is read again after the wine is set: the newer figure wins
         if (cityData.townHall || cityData.tavern || cityData.moodSeen) cityData.townHall = withMoods(cityData.townHall, [cityData.tavern, cityData.moodSeen]);
+        // the Academy view shows the scientists now (its slider): newer than the Town Hall figure, it wins
+        if (Number.isFinite(cityData.academy?.scientists) && (!Number.isFinite(cityData.townHall?.scientists) || !(cityData.townHall?.seenAt > cityData.academy.seenAt))) cityData.townHall = { ...(cityData.townHall || {}), scientists: cityData.academy.scientists };
         // The wine bonus shown in the Tavern after a change is newer than the Town Hall's: the satisfaction moves by the difference (satisfaction = all bonuses - population); the next Town Hall visit gives the exact figure again
         cityData.wineBonusNow = prev.wineBonusNow ?? undefined; cityData.wineBonusAt = prev.wineBonusAt ?? undefined;
         { const th = cityData.townHall;
           if (th && Number.isFinite(th.bonus?.wine) && Number.isFinite(th.satisfaction) && Number.isFinite(prev.wineBonusNow) && (prev.wineBonusAt || 0) > (th.seenAt || 0) && prev.wineBonusNow !== th.bonus.wine)
-              cityData.townHall = { ...th, satisfaction: th.satisfaction + prev.wineBonusNow - th.bonus.wine, bonus: { ...th.bonus, wine: prev.wineBonusNow }, estimated: true }; }
+              {
+              const sat = th.satisfaction + prev.wineBonusNow - th.bonus.wine;
+              // the smiley follows the figure: the word of the nearest town whose figure and word the game gave (Ronny 2026-12-25: number moved, icon stayed)
+              const known = Object.entries(tnt.data.storage.city || {}).filter(([id, c]) => String(id) !== String(currentCityId) && c?.townHall && !c.townHall.estimated).map(([, c]) => c.townHall);
+              const fresh = [cityData.moodSeen, cityData.tavern].filter(c => c && moodFace(c.mood) && (c.seenAt || 0) > (th.seenAt || 0)).sort((x, y) => (y.seenAt || 0) - (x.seenAt || 0))[0], mood = fresh ? fresh.mood : moodForSatisfaction(sat, known);   // a smiley the game showed after the Town Hall visit (Tavern window or Cheers! reply) wins over the guess
+              cityData.townHall = { ...th, satisfaction: sat, bonus: { ...th.bonus, wine: prev.wineBonusNow }, estimated: true, ...(mood ? { mood, moodAt: Date.now() } : {}) };
+          } }
 
         // The premium Citizens tab gives the exact satisfaction of every town: it wins when it is newer than the Town Hall visit and the wine change
         cityData.premiumCitizens = prev.premiumCitizens ?? undefined;

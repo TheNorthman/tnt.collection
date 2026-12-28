@@ -9,6 +9,8 @@ tnt.core.init = function () {
             if (tnt.debug && typeof tnt.debug.init === 'function') {
                 tnt.debug.init();
             }
+            // dev builds: start the profiler (wraps the tnt functions, jQuery and the bus); a no-op in release builds
+            if (tnt.perf && typeof tnt.perf.install === 'function') tnt.perf.install();
 
             // We need to init the storage before anything else, so tnt.core.debug has its settings available
             tnt.core.storage.init();

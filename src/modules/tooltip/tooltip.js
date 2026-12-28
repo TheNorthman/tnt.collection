@@ -5,7 +5,7 @@ import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_TOOLTIP_TEMPLATES } from './templates.js';
 import { placeTip } from '../../shared/tipPosition.js';
 import { icon, cityLabel } from '../../shared/icons.js';
-import { incomingTo, cargoTotals, readyIn, routeKey } from '../../shared/incoming.js';
+import { incomingTo, cargoTotals, readyIn, routeKey, routesWithEstimates } from '../../shared/incoming.js';
 import { moodFace, faceImg } from '../../shared/mood.js';
 import { wineOutlook } from '../../shared/cityFacts.js';
 import { tip, chip, bar, segBar, iconBar, frame, housingBar, fmt, storageKind, TIP_COLORS } from '../../shared/tipFormat.js';
@@ -24,14 +24,18 @@ tnt.tooltip = {
         }
 
         // Ensure hover/info bubbles are non-interactive so they do not steal mouse events and cause flicker
-        $(BubbleTips.bubbleNode).css('pointer-events', 'none');
-        $(BubbleTips.infoNode).css('pointer-events', 'none');
+        // (only while a hover tip shows; the game's own confirmation bubbles (Yes/Cancel) use the same node and must stay clickable)
+        $(BubbleTips.bubbleNode).css('pointer-events', '');
+        $(BubbleTips.infoNode).css('pointer-events', '');
 
         // Patch BubbleTips hover tooltip position to prefer above the cursor, below only when there is no room above
         if (!BubbleTips._tntTooltipAutoFlip) {
             const originalBindBubbleTip = BubbleTips.bindBubbleTip.bind(BubbleTips);
             BubbleTips.bindBubbleTip = function (location, type, html, n, target, minSize) {
                 const result = originalBindBubbleTip(location, type, html, n, target, minSize);
+                // hover tips (13) ignore the mouse; any other bubble (confirmation with buttons) stays clickable
+                $(BubbleTips.bubbleNode).css('pointer-events', type === 13 ? 'none' : '');
+                $(BubbleTips.infoNode).css('pointer-events', type === 13 ? 'none' : '');
 
                 if (type === 13 && target) {
                     const $target = $(target);
@@ -322,12 +326,28 @@ tnt.tooltip = {
                     if (Number.isFinite(ratio)) ratio += (v - old) / 100;
                 });
             }
+            // the Cinetheatre motivation runs out (mine screen: videoOfferCountdown.enddate): say when
+            const motEnd = Number(tnt.data.storage.adVideo?.[wood ? 'wood' : 'tradegood']?.endAt) / 1000 || Number(mine.motivationEnd), motLeft = motEnd - Date.now() / 1000;
+            if (Number.isFinite(motLeft) && motLeft > 0) { const cb = bonusList.find(x => x.key === 'adVideo' && x.pct > 0); if (cb) cb.label = `${cb.label} (ends in ${formatDuration(motLeft)})`; }
+            // The game's whole list is always shown (zeros muted) so the rows do not jump around. World and Event are a BASE multiplier: the game folds them into
+            // "Basic Production" (902 workers x 1.85 = 1,668.7, proven 2026-12-25), the other bonuses are added together and multiply that.
+            const isBase = (x) => /^(world|event)\b/i.test(x.label);
+            const known = [['World', null, 0], ['Event bonus', null, 0], ['Premium Bonus', 'premium', 1], ['Cinetheater', 'adVideo', 1], ['Helios Tower', 'helios', 1], ['Gods', 'god', 3]];
+            for (const [label, key] of known) {
+                const re = new RegExp('^' + label.split(' ')[0], 'i');
+                if (!bonusList.some(x => (key && x.key === key) || re.test(x.label))) bonusList.push({ label, pct: 0, ...(key ? { key } : {}) });
+            }
+            const rank = (x) => isBase(x) ? (/^world/i.test(x.label) ? 0 : 1) : x.key === 'premium' ? 2 : x.key === 'adVideo' ? 3 : x.key === 'helios' ? 4 : x.key === 'god' ? 6 : 5;   // the building's own bonus sits before Gods
+            bonusList.sort((x, y) => rank(x) - rank(y));
+            const baseMul = 1 + bonusList.filter(isBase).reduce((n, x) => n + x.pct, 0) / 100, addMul = 1 + bonusList.filter(x => !isBase(x)).reduce((n, x) => n + x.pct, 0) / 100;
+            if (bonusList.some(x => x.pct > 0)) ratio = baseMul * addMul;
             const parts = bonusList.filter(b => b.pct > 0);
             if (parts.length) {
                 const pal = ['#8fb8e0', '#e0b77a', '#a6d49a', '#d9a0c8', '#e6d27a', '#9ed0cf'];
                 lowerBars.push(iconBar('', segBar({ segs: parts.map((b, i) => ({ n: b.pct, color: pal[i % pal.length], title: `${b.label} +${r2(b.pct)}%` })),
                     label: 'Bonus' , right: Number.isFinite(ratio) ? `+${r2((ratio - 1) * 100)}%` : '' })));
-                if (Number.isFinite(ratio)) footer = `<div style="overflow:hidden;color:#000;"><div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${parts.map(b => `${b.label} +${r2(b.pct)}%`).join('<br>')}</div><div style="font-size:17px;font-weight:bold;line-height:26px;color:${ratio >= 1.5 ? '#2a7a2a' : '#000'};">+${r2((ratio - 1) * 100)}%<span style="font-size:11px;font-weight:normal;"> production bonus</span></div></div>`;
+                const row = (x) => `<span style="${x.pct > 0 ? '' : 'color:#999;'}">${x.label} +${r2(x.pct)}%</span>`;
+                if (Number.isFinite(ratio)) footer = `<div style="overflow:hidden;color:#000;"><div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${bonusList.filter(isBase).map(row).join('<br>')}<br><span style="color:#666;border-top:1px solid #c9b68a;display:inline-block;">Base ×${r2(baseMul)} · then added:</span><br>${bonusList.filter(x => !isBase(x)).map(row).join('<br>')}</div><div style="font-size:17px;font-weight:bold;line-height:26px;color:${ratio >= 1.5 ? '#2a7a2a' : '#000'};">+${r2((ratio - 1) * 100)}%<span style="font-size:11px;font-weight:normal;"> production bonus</span></div></div>`;
             }
             if (Number.isFinite(mine.seenAt)) age = (Date.now() - mine.seenAt) / 1000;
             if (!extraBars.length) footer += `${footer ? ' · ' : ''}workers bar needs: ${!sameCity ? 'the screen of this city' : missing.join(', ')}`;
@@ -361,6 +381,14 @@ tnt.tooltip = {
 
         const showTooltip = (element, ev) => {
             try {
+                if (typeof html === 'function') { const h = html(); if (!h) return; return typeof h === 'object' ? showHtml(element, ev, h.html, h.wide) : showHtml(element, ev, h); }   // built when hovered (the movement tooltips: their bars must show the time of the hover)
+                return showHtml(element, ev, html);
+            } catch (err) {
+                tnt.core.debug.warn('TNT: Tooltip bind failed: ' + err, 2);
+            }
+        };
+        const showHtml = (element, ev, html, wideNow = wide) => {
+            try {
                 BubbleTips.clear?.();
                 BubbleTips.init?.();
                 $(BubbleTips.infoNode).css({ 'z-index': '100000001', 'display': 'block', 'pointer-events': 'none' });
@@ -374,7 +402,7 @@ tnt.tooltip = {
                     const pos = placeTip({ x: ev.clientX, y: ev.clientY, w: $tip.outerWidth(), h: $tip.outerHeight(), vw: $(window).width(), vh: $(window).height(), prev: null });
                     $(BubbleTips.infoNode).css({ top: (pos.top + $(window).scrollTop()) + 'px', left: (pos.left + $(document).scrollLeft()) + 'px' });
                 }
-                if (wide) {
+                if (wideNow) {
                     const widen = () => {
                         const $w = $(BubbleTips.infoNode).find('.tnt_tip_wide');
                         if (!$w.length) return;
@@ -388,7 +416,11 @@ tnt.tooltip = {
             }
         };
 
-        const hideTooltip = () => BubbleTips.clear?.();
+        const hideTooltip = () => {
+            BubbleTips.clear?.();
+            $(BubbleTips.bubbleNode).css('pointer-events', '');
+            $(BubbleTips.infoNode).css('pointer-events', '');
+        };
 
         $el.on('mouseover.tnt', function (event) {
             const related = event.relatedTarget;
@@ -433,7 +465,7 @@ tnt.tooltip = {
                     haveCell = bar(gp, bp, fmt(have), `-${fmt(miss)}`, `Green: have ${fmt(have)}. Brown: ${fmt(coming)} on its way. Orange: ${fmt(made)} produced in ${hrs}h. Red: the rest, still missing`, op);
                     // time until it is all there: the town's own production and the transports on their way together
                     // a transport still loading arrives (time seen) = end of loading, then the journey of its route; the journey is unknown until the route was learned once
-                    const routes = tnt.data.storage.fleetRoutes?.routes;
+                    const routes = routesWithEstimates(tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.movements?.fleets, tnt.data.storage.city).routes;
                     let guess = false;
                     const onWay = incomingTo(tnt.data.storage.movements, cityId, Date.now(), i.resource).map(f => {
                         if (!f.loading) return f;
@@ -606,6 +638,15 @@ tnt.tooltip = {
                     [...groups.entries()].sort((x, y) => x[0] - y[0]).forEach(([, list]) => blocks.push(list.map(costBlock).find(Boolean) || null));
                 }
                 cellBlocks = blocks.filter(Boolean);
+                // No cost known for a building (its upgrade view was never opened and no other town has one of that type and level): say why the tooltip is short,
+                // and mention a level waiting in the premium building queue (city.buildQueue); the queued level's own cost is not shown by the game.
+                const bqItems = Array.isArray(city.buildQueue?.items) ? city.buildQueue.items : [];
+                levels.filter(b => !b.underConstruction && !tnt.tooltip.nextCostFrame(cityId, b)).forEach(b => {
+                    const q = bqItems.filter(x => String(x.position) === String(b.position) && (x.level == null || x.level > lvlOf(b))).map(x => x.level).filter(n => n != null).sort((x, y) => y - x)[0];
+                    const inQueue = bqItems.some(x => String(x.position) === String(b.position) && (x.level == null || x.level > lvlOf(b)));
+                    const msg = (inQueue ? `Waiting in the building queue${q ? ` (to level ${q})` : ''}. ` : '') + `Cost of level ${(q || lvlOf(b)) + 1} not seen yet: open this building once in the game.`;
+                    cellBlocks.push({ html: frame(levels.length > 1 ? `Next level #${b.position}` : 'Next level', `<div style="font-size:11px;color:#6b5d3c;">${msg}</div>`) });
+                });
                 // Upgrading frame: one per building under construction (replaces the "upgrading to N" tag). The game gives only the end time,
                 // so the start is the city's startUpgradeTime (city.constructionStart); when that is missing, the moment TNT first saw the construction (storage.upgradeSeen).
                 const upFrames = levels.filter(b => b.underConstruction).map(b => {
@@ -621,7 +662,15 @@ tnt.tooltip = {
                         : segBar({ segs: [{ n: 1, color: '#b98a4e', title: 'under construction' }], label, right: 'time unknown' });
                     return { up: true, html: frame(levels.length > 1 ? `Upgrading #${b.position}` : 'Upgrading', body) };
                 });
-                cellBlocks = [...upFrames, ...cellBlocks];
+                // Queue frame: levels waiting in the premium building queue behind the running upgrade (city.buildQueue)
+                const queueFrames = levels.map(b => {
+                    const lv = lvlOf(b) + (b.underConstruction ? 1 : 0);
+                    const waiting = bqItems.filter(x => String(x.position) === String(b.position) && Number.isFinite(x.level) && x.level > lvlOf(b)).map(x => x.level).filter((n, i, a) => a.indexOf(n) === i).sort((x, y) => x - y);
+                    if (!waiting.length) return null;
+                    const top = waiting[waiting.length - 1];
+                    return { up: true, html: frame(levels.length > 1 ? `In queue #${b.position}` : 'In queue', `<div style="font-size:11.5px;">Level ${waiting.join(', ')} <span style="color:#6b5d3c;">(${waiting.length} waiting)</span></div><div style="font-size:10.5px;color:#6b5d3c;">${lvlOf(b)}${b.underConstruction ? ` \u2192 ${lv} (building)` : ''} \u2192 ${top} when the queue is done</div>`) };
+                }).filter(Boolean);
+                cellBlocks = [...upFrames, ...queueFrames, ...cellBlocks];
                 // Town Hall cell: what the Town Hall view told us about this town (needs that view opened once).
                 const th = key === 'townHall' ? (city.townHall || (Number.isFinite(city.tavern?.growth) ? {} : null)) : null;
                 // the Town frame is the same one the town name tooltip shows
@@ -646,7 +695,7 @@ tnt.tooltip = {
                     title: `${replacements.buildingName}${levelText}`, tag: status ? status.text : '', tagKind: status ? status.kind : undefined,
                     notes: [levelNote],
                     // the specialty frame of the building (worship, facts, workshop, transports) goes LOWEST: the lower, the closer to the pointer and the more important
-                    topLines: [...cellBlocks.filter(bl => bl.up).map(bl => [bl.html]), ...((cellBlocks.length || key === 'townHall' || key === 'palaceOrColony') && tnt.tooltip.incomingHtml(cityId) ? [[tnt.tooltip.incomingHtml(cityId)]] : []), ...cellBlocks.filter(bl => !bl.up).map(bl => [bl.html]), ...thTop, ...(['temple', 'blackMarket', 'branchOffice', 'embassy'].includes(key) ? [[tnt.tooltip.factsHtml(cityId, key)]] : []), ...(key === 'shrineOfOlympus' ? [[tnt.tooltip.shrineHtml(cityId)]] : []), ...(key === 'workshop' ? [[tnt.tooltip.workshopHtml()]] : []), ...(key === 'tavern' ? [[tnt.tooltip.tavernHtml(cityId)]] : []), ...(key === 'museum' ? [[tnt.tooltip.museumHtml(cityId)]] : []), ...(key === 'warehouse' ? [[tnt.tooltip.warehouseHtml(cityId)]] : []), ...(key === 'academy' ? [[tnt.tooltip.academyHtml(cityId)]] : [])], extraBars: thBars, footer: thFoot, minWidth: thTop.length || cellBlocks.length ? 300 : 230,
+                    topLines: [...cellBlocks.filter(bl => bl.up).map(bl => [bl.html]), ...((cellBlocks.length || key === 'townHall' || key === 'palaceOrColony') && tnt.tooltip.incomingHtml(cityId) ? [[tnt.tooltip.incomingHtml(cityId)]] : []), ...cellBlocks.filter(bl => !bl.up).map(bl => [bl.html]), ...thTop, ...(['temple', 'blackMarket', 'branchOffice', 'embassy'].includes(key) ? [[tnt.tooltip.factsHtml(cityId, key)]] : []), ...(key === 'shrineOfOlympus' ? [[tnt.tooltip.shrineHtml(cityId)]] : []), ...(key === 'workshop' ? [[tnt.tooltip.workshopHtml()]] : []), ...(key === 'tavern' ? [[tnt.tooltip.tavernHtml(cityId)]] : []), ...(key === 'museum' ? [[tnt.tooltip.museumHtml(cityId)]] : []), ...(key === 'warehouse' ? [[tnt.tooltip.warehouseHtml(cityId)]] : []), ...(key === 'academy' ? [[tnt.tooltip.academyHtml(cityId)]] : []), ...(key === 'barracks' || key === 'shipyard' ? [[tnt.tooltip.productionHtml(cityId, key === 'shipyard' ? 'fleet' : 'army')]] : [])], extraBars: thBars, footer: thFoot, minWidth: thTop.length || cellBlocks.length ? 300 : 230,
                     chipLines: []
                 });
                 tnt.tooltip.bindToElement($el, html, true);
@@ -689,7 +738,20 @@ tnt.tooltip = {
             const isCell = section === 'resource' || section === 'mine' || section === 'cityinfo';
             if (isCell) $container.find('img, b, span').css('pointer-events', 'none');
             const $bindTargets = isCell ? $container : $container.add($container.find('a, img'));
-            tnt.tooltip.bindTemplateTooltip($bindTargets, section, key, context);
+            // Tooltips are built when hovered, not on every redraw of the tables (profiler, dev.135 big empire: 5880 tooltips per 10 redraws,
+            // 6.8 s). bindTemplateTooltip runs at hover time with bindToElement swapped for a catcher, so its html and wide flag come back here.
+            $bindTargets.each(function () {
+                const $one = $(this);
+                tnt.tooltip.bindToElement($one, () => {
+                    let got = null;
+                    const real = tnt.tooltip.bindToElement;
+                    tnt.tooltip.bindToElement = (el, h, w = false) => { got = { html: h, wide: w }; };
+                    try { tnt.tooltip.bindTemplateTooltip($one, section, key, context); } finally { tnt.tooltip.bindToElement = real; }
+                    if (!got || !got.html) return null;
+                    const html = typeof got.html === 'function' ? got.html() : got.html;
+                    return html ? { html, wide: got.wide } : null;
+                }, true);
+            });
         });
     },
 

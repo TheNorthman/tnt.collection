@@ -6,12 +6,16 @@
 // One difference on purpose: handlers run after the whole reply has been processed, not in the middle of it.
 // Presentation DOM is allowed here (rule 7.x); game state is read through tnt.ikariam.get only.
 import { readQueueFromPage } from '../../ikariam/queueView.js';
-import { readServedWine, readServedBonus, isCheersClick } from '../../ikariam/tavernView.js';
+import { readServedWine, readServedBonus, readServedMood, isCheersClick } from '../../ikariam/tavernView.js';
 import { parseWorkshop } from '../../shared/workshop.js';
 import { parseShrine } from '../../shared/shrine.js';
 import { parseBuildingText, parseOffers } from '../../shared/buildingFacts.js';
 import { toMovements, incomingTo, learnRoutes, MOVEMENTS_VERSION } from '../../shared/incoming.js';
 import { parseResearchFlags } from '../../shared/unitAvailability.js';
+import { settleArrivals, bookDepartures, bookNews, transferOf } from '../../shared/troopLedger.js';
+import { parseTrainingQueue, withTimes, settleTraining } from '../../shared/trainingQueue.js';
+import { parseUnitProduction, parseBonusNews, serverOffsetMs } from '../../shared/townNews.js';
+import { estimateTroopJourney } from '../../ikariam/troopView.js';
 import { tnt } from '../../core/tnt.js';
 import { watchDonations } from './donationBars.js';
 
@@ -111,7 +115,46 @@ function readWorkshop() {
             }
 }
 
-const PROBE_VIEWS = ['tradingPost', 'branchOffice', 'branchOfficeOwnOffers', 'temple', 'blackMarket', 'embassy'];
+const PROBE_VIEWS = ['tradingPost', 'branchOffice', 'branchOfficeOwnOffers', 'temple', 'blackMarket', 'embassy', 'cinema', 'barracks', 'shipyard'];
+// Mayor > Town News: finished unit production changes the Army and Navy tables (the counts only change when a town's troops view is read otherwise)
+function readTownNews(tryNo = 1) {
+    const rep = (o) => tnt.debug?.report?.('troops: town news read', { at: new Date().toTimeString().slice(0, 8), tryNo, ...o });
+    try {
+        const root = document.getElementById('tradeAdvisor') || document.getElementById('mainview');
+        if (!root) { rep({ note: 'no #tradeAdvisor / #mainview on screen' }); return; }
+        // Cinetheatre bonuses ("You have activated a bonus ... + 10 % for 12 hrs"): keep when each runs out, per town and kind
+        const bonuses = parseBonusNews(root.innerHTML), offB = bonuses.length ? serverOffsetMs(document.getElementById('GF_toolbar')?.textContent || document.body.textContent.slice(0, 4000)) : null;
+        if (bonuses.length && offB !== null) {
+            let saved = false;
+            const ad = (tnt.data.storage.adVideo ||= {});   // the Cinetheatre bonus is for the whole account, not per town
+            for (const b of bonuses) {
+                const startAt = Date.UTC(b.y, b.mo - 1, b.d, b.h, b.mi) - offB, cur = ad[b.kind];
+                if (cur && cur.startAt >= startAt) continue;
+                ad[b.kind] = { pct: b.pct, startAt, endAt: startAt + b.hours * 3600000, town: b.cityId }; saved = true;
+            }
+            if (saved) { tnt.core.storage.save(); try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ } }
+            tnt.debug?.report?.('cinetheatre: bonuses from town news', { at: new Date().toTimeString().slice(0, 8), rows: bonuses.length, stored: tnt.data.storage.adVideo });
+        }
+        const items = parseUnitProduction(root.innerHTML);
+        if (!items.length) {
+            rep({ note: 'no unit production rows parsed', trRows: root.querySelectorAll('tr').length, hasText: /Unit production has been completed/i.test(root.textContent) });
+            if (tryNo < 3) setTimeout(() => readTownNews(tryNo + 1), 1500);
+            return;
+        }
+        const off = serverOffsetMs(document.getElementById('GF_toolbar')?.textContent || document.body.textContent.slice(0, 4000));
+        if (off === null) { rep({ items: items.length, note: 'server clock not found, nothing booked' }); return; }
+        const st = tnt.data.storage, ledger = (st.troopLedger ||= { done: {}, entries: [] });
+        const log = [];
+        const did = bookNews(items, ledger, st.city || {}, off, Date.now(), log);
+        rep({ offsetH: off / 3600000, rows: items.length, decisions: log });
+        if (did) {
+            tnt.core.storage.save();
+            try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ }
+            tnt.debug?.report?.('troops: town news booked', { at: new Date().toTimeString().slice(0, 8), offsetH: off / 3600000, entries: ledger.entries.slice(-6) });
+        }
+    } catch (e) { rep({ error: String(e && e.stack || e).slice(0, 400) }); }
+}
+
 export function applyViewTweaks(view) {
     debug(`view tweaks for ${view}`, 3);
     tnt.debug?.report?.('views: last view tweaks', { view, at: new Date().toTimeString().slice(0, 8) });
@@ -143,6 +186,23 @@ export function applyViewTweaks(view) {
             tnt.dataCollector.show();
         } catch (e) { debug(`building view read failed: ${e.message}`, 1); }
     }, 700);
+    if (view === 'barracks' || view === 'shipyard') for (const wait of [900, 3500]) setTimeout(() => {   // read twice: the game fills the progress bar width a moment after the page (dev.84)
+        // units in training: the side box "Construction queue" (no box = nothing in training)
+        try {
+            const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+            if (!id) return;
+            const el = document.getElementById('unitConstructionList'), now = Date.now(), kind = view === 'barracks' ? 'army' : 'fleet';
+            const batches = withTimes(parseTrainingQueue(el ? el.outerHTML : ''), now);
+            settleTraining(tnt.data.storage, now);   // batches that finished meanwhile are counted before the queue is replaced
+            const rec = ((tnt.data.storage.training ||= {})[id] ||= {});
+            const sig = (l) => JSON.stringify((l || []).map(b => [b.units, Math.round(b.endAt / 20000), !!b.startAt]));   // same queue = same units, end within 20 s, both with or without a start (dev.81 data has none)
+            if (sig(rec[kind]?.batches) === sig(batches)) return;
+            rec[kind] = { seenAt: now, batches, ...(rec[kind]?.settledAt ? { settledAt: rec[kind].settledAt } : {}) };
+            tnt.core.storage.save();
+            try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ }
+            tnt.debug?.report?.('training: queue read', { at: new Date().toTimeString().slice(0, 8), view, city: id, batches });
+        } catch (e) { debug(`training queue read failed: ${e.message}`, 1); }
+    }, wait);
     if (tnt.debug?.report && PROBE_VIEWS.includes(view)) setTimeout(() => {
         const box = document.getElementById('mainview') || document.querySelector('.dialog, #container');
         const text = (box?.innerText || '').replace(/\s+/g, ' ').trim();
@@ -165,7 +225,7 @@ export function applyViewTweaks(view) {
             }
             break;
         }
-        case 'tradeAdvisor': $('#tradeAdvisor').children('div.contentBox01h').eq(1).hide(); break;
+        case 'tradeAdvisor': $('#tradeAdvisor').children('div.contentBox01h').eq(1).hide(); setTimeout(readTownNews, 600); break;
         case 'militaryAdvisor': $('#militaryAdvisor').find('div.contentBox01h').eq(0).hide(); break;
         case 'researchAdvisor': $('#researchAdvisor').find('div.contentBox01h').eq(1).hide(); break;
         case 'diplomacyAdvisor': $('#tab_diplomacyAdvisor').find('div.contentBox01h').eq(2).hide(); break;
@@ -269,12 +329,102 @@ export const viewTweaksModule = {
             tnt.debug?.report?.('movements: last fleet.seen', { at: new Date().toTimeString().slice(0, 8), source: e.payload.source, fleets: e.payload.fleets.length, first: e.payload.fleets[0] || null, troopSample: e.payload.fleets.find(f => f.troops) || null });
         }));
         // General's Troop movements: own soldiers and war ships on their way (deployments, defend orders, coming home)
+        // departure of a movement: kept once known. A movement first seen within 20 s of an order TNT or the game's dialog sent left at that order (the list is read 0.8 s
+        // after it); its journey time is then learned per route and kind (storage.troopRoutes). A movement TNT did not see leave gets its start from the learned time of
+        // the same route (arrival - journey, an estimate: ship speed differs per type). The game's list has no start field (raw entries recorded 2026-12-26).
+        const troopLoadReads = new Set();
+        const routeKey = (ev) => `${ev.from?.id}>${ev.to?.id}|${ev.type}`;
+        // journey time depends on the slowest unit: learned per route AND per unit/ship class set; a mix with no exact record uses the slowest of its known single classes
+        const classesOf = (ev) => [...new Set([...(ev.units || []), ...(ev.ships || [])].map(x => x.css).filter(Boolean))].sort();
+        const startOf = (ev, prev, now) => {
+            if (prev?.startAt) return prev.startAt;
+            if (ev.loading) return null;   // while loading, eventTime is the departure, not the arrival: nothing to learn, no start yet
+            if (prev?.loading && Number.isFinite(prev.loadEndsAt)) {   // loading just ended: the trip started at that moment, so time left + time since is the journey
+                const cl0 = classesOf(ev), arrive0 = Number.isFinite(ev.inSec) ? now + ev.inSec * 1000 : null;
+                if (cl0.length && arrive0 && arrive0 > prev.loadEndsAt && now - prev.loadEndsAt < 45000) {
+                    const routes0 = (tnt.data.storage.troopRoutes ||= {}), rk0 = routeKey(ev);
+                    const rec0 = (routes0[rk0] && typeof routes0[rk0] === 'object') ? routes0[rk0] : (routes0[rk0] = {});
+                    rec0[cl0.join('+')] = Math.round((arrive0 - prev.loadEndsAt) / 1000);
+                    return prev.loadEndsAt;
+                }
+            }
+            const arrive = Number.isFinite(ev.inSec) ? now + ev.inSec * 1000 : null, routes = (tnt.data.storage.troopRoutes ||= {});
+            const cl = classesOf(ev), rk = routeKey(ev), rec = (routes[rk] && typeof routes[rk] === 'object') ? routes[rk] : (routes[rk] = {});
+            const o = Number(tnt.ikariam?.lastOrderAt) || 0;
+            if (!cl.length) return null;
+            if (!prev && o && now - o < 20000) { if (arrive && arrive > o) rec[cl.join('+')] = Math.round((arrive - o) / 1000); return o; }
+            let j = rec[cl.join('+')];
+            if (!j && cl.every(c => rec[c] > 0)) j = Math.max(...cl.map(c => rec[c]));
+            return arrive && j ? arrive - j * 1000 : null;
+        };
         ctx.bus.on('ikariam:troops.seen', (e) => guard('troops', () => {
             const now = Date.now();
-            tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map(ev => ({ ...ev, arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1000 : null })) };
+            settleTroops();   // book what arrived before the list is replaced
+            tnt.debug?.report?.('troops: raw movement entries (start time? progress?)', { at: new Date().toTimeString().slice(0, 8), sample: e.payload.rawSample || null });
+            const old = new Map((tnt.data.storage.troopMoves?.events || []).map(ev => [ev.id, ev]));
+            // a movement still loading: eventTime = end of loading. Its arrival is that plus the learned journey (when known); it is never booked as arrived until the list says it is under way
+            const journeyOf = (ev) => { const rec = tnt.data.storage.troopRoutes?.[routeKey(ev)], cl = classesOf(ev); if (!rec || typeof rec !== 'object' || !cl.length) return 0; return rec[cl.join('+')] || (cl.every(c => rec[c] > 0) ? Math.max(...cl.map(c => rec[c])) : 0); };
+            // a route / unit set never timed gets an ESTIMATE from the timed ones (distance of the islands), flagged journeyEst / startEst so the tooltip says so
+            const estimateOf = (ev) => estimateTroopJourney(tnt.data.storage.troopRoutes, tnt.data.storage.city, ev.from?.id, ev.to?.id, classesOf(ev));
+            tnt.data.storage.troopMoves = { v: 1, seenAt: now, events: e.payload.events.map(ev => {
+                const prev = old.get(ev.id), jr = journeyOf(ev), est = !jr && ev.loading ? estimateOf(ev) : 0;
+                const out = { ...ev, ...(ev.loading && Number.isFinite(ev.inSec) ? { loadEndsAt: now + ev.inSec * 1000 } : {}), arriveAt: Number.isFinite(ev.inSec) ? now + ev.inSec * 1000 + (ev.loading ? (jr || est || 0) * 1000 : 0) : null, firstSeen: prev?.firstSeen || now, ...(est ? { journeyEst: true } : {}) };
+                const st0 = startOf(ev, prev, now);
+                if (st0) { out.startAt = st0; if (prev?.startEst && prev.startAt === st0) out.startEst = true; }
+                else if (!ev.loading && out.arriveAt) { const e2 = estimateOf(ev); if (e2 > 0) { out.startAt = out.arriveAt - e2 * 1000; out.startEst = true; } }
+                return out;
+            }) };
             tnt.core.storage.save();
+            // read the list again just after loading ends, so the real arrival time (and the journey time) is known
+            for (const ev of tnt.data.storage.troopMoves.events) {
+                if (!ev.loading || !ev.id || !(ev.inSec > 0) || ev.inSec > 3600 || troopLoadReads.has(ev.id)) continue;
+                troopLoadReads.add(ev.id);
+                setTimeout(() => { Promise.resolve(tnt.ikariam?.do?.troops?.refresh?.()).catch(() => false); }, (ev.inSec + 3) * 1000);
+            }
+            const st = tnt.data.storage, ledger = (st.troopLedger ||= { done: {}, entries: [] });
+            try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ }   // the tables must show every move of the new list, not only the ones that changed a count (Ronny 2026-12-26: the second deployment was missing)
+            if (bookDepartures(st.troopMoves.events, ledger, st.city || {}, now)) { tnt.core.storage.save(); try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ } tnt.debug?.report?.('troops: departures booked', { at: new Date().toTimeString().slice(0, 8), entries: ledger.entries.slice(-6) }); }
         }));
+        // Own troops that arrived change the Army and Navy tables (the counts only change when a town's troops view is read otherwise)
+        const settleTroops = () => {
+            const st = tnt.data?.storage;
+            if (!st?.troopMoves) return;
+            const ledger = (st.troopLedger ||= { done: {}, entries: [] });
+            if (settleArrivals(st.troopMoves, ledger, st.city || {})) {
+                tnt.core.storage.save();
+                try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ }
+                tnt.debug?.report?.('troops: arrivals booked', { at: new Date().toTimeString().slice(0, 8), entries: ledger.entries.slice(-6) });
+            }
+        };
+        // dev report: what the General's list gave us and what was booked (why an arrival is missing from the Army table)
+        // dev report: the order and kinds of the rows of the Army / Navy table tooltips (Ronny 2026-12-26: the Army table one had the wrong order)
+        tnt.debug?.probe?.('troops: tooltip row order', () => {
+            const st = tnt.data.storage, ids = [...new Set((st.troopMoves?.events || []).filter(e => e.own && e.to?.id).map(e => e.to.id))], out = {};
+            for (const id of ids) for (const k of ['army', 'fleet']) {
+                const h = String(tnt.tooltip.transportTip(id, k) || '');
+                out[`${id} ${k}`] = { from: [...h.matchAll(/color:#6b5d3c;">([^<]+)<\/span><\/td>/g)].map(m => m[1]).join(' > '), lines: (h.match(/<tr style="border-top/g) || []).length, title: /Troop movements/.test(h) };
+            }
+            return { lastBuilt: tnt.tooltip.lastTroopTip || 'none yet (hover a troop movement cell)', ev: (st.troopMoves?.events || []).filter(e => e.own).map(e => ({ id: e.id, to: e.to?.name, from: e.from?.name, soldiers: e.soldiers, warShips: e.warShips })), out };
+        });
+        tnt.debug?.probe?.('troops: moves and ledger', () => {
+            const st = tnt.data.storage, now = Date.now(), L = st.troopLedger || {};
+            return { listSeenAgoSec: st.troopMoves ? Math.round((now - st.troopMoves.seenAt) / 1000) : null,
+                events: (st.troopMoves?.events || []).map(ev => ({ id: ev.id, from: ev.from?.name, to: ev.to?.name, own: ev.own, hostile: ev.hostile, loading: !!ev.loading, units: transferOf(ev).army, inSec: Number.isFinite(ev.arriveAt) ? Math.round((ev.arriveAt - now) / 1000) : null, sinceFirstSeenSec: Math.round((now - (ev.firstSeen || now)) / 1000), done: !!(L.done || {})[ev.id] })),
+                doneCount: Object.keys(L.done || {}).length,
+                entries: (L.entries || []).map(e => ({ agoMin: Math.round((now - e.at) / 60000), city: (st.city?.[e.cityId] || {}).name, sign: e.sign, tr: e.tr })),   // every booking the ledger made to a town's count (last 6 h)
+                odense: Object.entries(st.city || {}).filter(([, c]) => c.name === 'Odense').map(([id, c]) => ({ id, army: c.army, militaryUnits: c.militaryUnits, readAgoMin: c.militaryAt ? Math.round((now - c.militaryAt) / 60000) : null })) };
+        });
+        const settleTimer = setInterval(settleTroops, 10000);
+        settleTimer?.unref?.();   // (Node tests: do not keep the process alive)
         tnt.debug?.probe?.('wine: header vs tavern', () => Object.fromEntries(Object.entries(tnt.data.storage.city || {}).map(([id, c]) => [c.name || id, { wineSpending: c.wineSpending, headerAtTavern: c.wineHeaderAtTavern, tavernWine: c.tavern?.wine }])));
+        tnt.debug?.probe?.('building queue: stored per city', () => Object.entries(tnt.data.storage.city || {}).map(([id, c]) => ({ id, name: c.name, seenMin: c.buildQueue ? Math.round((Date.now() - c.buildQueue.seenAt) / 60000) : null, queue: c.buildQueue ? c.buildQueue.items : null, count: c.buildQueue ? c.buildQueue.count : null, levels: c.buildQueue ? c.buildQueue.items.map(q => { const b = Object.values(c.buildings || {}).flat().find(x => x && String(x.position) === String(q.position)); return b ? `${b.name || ''} pos ${q.position} now ${b.level} -> ${q.level}` : `pos ${q.position} ?`; }) : null })));
+        // Mayor (Town News): rows like "Unit production has been completed in the following building: Barracks" carry unit pictures and counts; markup not recorded yet
+        tnt.debug?.probe?.('mayor: town news rows', () => {
+            const rows = [...document.querySelectorAll('#mainview tr, #tradeAdvisor tr')].filter(r => /production has been completed|has arrived|expanded to level/i.test(r.textContent));
+            if (!rows.length) return 'Town News not on screen: open the Mayor (Town News) first, then copy the report';
+            const pick = (re) => rows.filter(r => re.test(r.textContent)).slice(0, 2).map(r => r.outerHTML.replace(/\s+/g, ' ').slice(0, 1800));
+            return { rows: rows.length, unitProduction: pick(/Unit production/i), other: pick(/arrived|expanded/i).slice(0, 1) };
+        });
         tnt.debug?.probe?.('building queue: sidebar box', () => { const q = readQueueFromPage(); return q ? { parsed: q.parsed, html: q.html.replace(/\s+/g, ' ').slice(0, 3000) } : 'the Building Construction List box is not open (premium accounts only)'; });
         tnt.debug?.probe?.('movements: stored and per own town', () => {
             const mv = tnt.data.storage.movements, now = Date.now();
@@ -329,19 +479,49 @@ export const viewTweaksModule = {
         }));
         // the Tavern was read (view reply, or the window after Cheers!): happiness and growth are in the stored town, redraw the tables
         // wine served per hour: read from the Tavern window when it opens and after Cheers!, stored as city.wineServed together with the header figure of that moment
-        const readWine = () => guard('tavern wine', () => {
+        // `want` = the town the Tavern belonged to when the read was planned: when the player has moved on (clicking through the towns), the window on screen is another town's or half drawn and must not be stored here.
+        // A 0 while the header still says wine is used is that half drawn window, except right after Cheers! (`afterCheers`), where 0 can be the player's own choice and the header may lag.
+        const readWine = (want, afterCheers) => guard('tavern wine', () => {
             const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(), city = id && tnt.data.storage.city?.[id], w = readServedWine();
             if (!city || w === null) return;
+            if (want && want !== id) return;
+            if (w === 0 && !afterCheers && Number(city.wineHeaderAtTavern) > 0) return;
             let changed = false;
             if (!(city.wineServed === w && city.wineHeaderAtTavern === city.wineSpending)) { city.wineServed = w; city.wineSpending = w; changed = true; }
             // the satisfaction figure moves by the change of the wine bonus: new satisfaction = Town Hall figure + (wine bonus now - wine bonus the Town Hall saw)
             const b = readServedBonus();
             if (b !== null && city.wineBonusNow !== b) { city.wineBonusNow = b; city.wineBonusAt = Date.now(); changed = true; }   // the data collector applies it to the Town Hall figure
+            // the smiley the game shows now (after Cheers! its script has set it): newer than any estimate
+            const mood = readServedMood();
+            if (mood && (city.moodSeen?.mood !== mood || afterCheers)) { city.moodSeen = { mood, seenAt: Date.now(), source: 'tavern' }; changed = true; }
+            tnt.debug?.report?.('tavern: smiley after wine change', { at: new Date().toTimeString().slice(0, 8), city: id, mood, bonus: b, afterCheers: !!afterCheers, html: (document.getElementById('bonus')?.parentElement?.parentElement?.outerHTML || '').slice(0, 900) });
             if (!changed) return;
             tnt.core.storage.save(); tnt.dataCollector.update(); tnt.dataCollector.show();
         });
-        ctx.bus.on('ikariam:tavern.updated', () => [1200, 3500].forEach(ms => setTimeout(readWine, ms)));
-        if (typeof document !== 'undefined') document.addEventListener('click', (e) => { if (isCheersClick(e.target)) [1500, 4000].forEach(ms => setTimeout(readWine, ms)); }, true);
+        ctx.bus.on('ikariam:tavern.updated', () => { const want = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(); [1200, 3500].forEach(ms => setTimeout(() => readWine(want, false), ms)); });
+        if (typeof document !== 'undefined') document.addEventListener('click', (e) => { if (isCheersClick(e.target)) { const want = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(); [1500, 4000].forEach(ms => setTimeout(() => readWine(want, true), ms)); } }, true);
+        // Academy: after Confirm the game saves the slider and shows a green check; the new scientist count is the number field of the window (id inputScientists). Read it a moment after the click and store it for that town. Reply markup of the save is not recorded.
+        const readScientists = (want, tag) => guard('academy scientists', () => {
+            const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(), city = id && tnt.data.storage.city?.[id];
+            const el = document.getElementById('inputScientists'), wk = document.getElementById('valueWorkers');   // number field of the slider, and the "Scientists" figure under the picture (both show the new value after a save)
+            const num = (v) => { const t = String(v == null ? '' : v).replace(/[^\d]/g, ''); return t === '' ? null : Number(t); };
+            const n = num(wk && wk.textContent) ?? num(el && el.value), max = city && city.academy?.maxScientists;
+            tnt.debug?.report?.('academy: confirm read', { tag, at: new Date().toTimeString().slice(0, 8), id, want, hasCity: !!city, field: el ? el.value : null, workers: wk ? wk.textContent : null, n, max });
+            if (!city || n === null || (want && want !== id)) return;
+            if (Number.isFinite(max) && n > max) return;
+            if (city.academy?.scientists === n && city.townHall?.scientists === n) return;
+            city.academy = { ...(city.academy || {}), scientists: n, seenAt: Date.now() };
+            tnt.core.storage.save(); tnt.dataCollector.update(); tnt.dataCollector.show();
+        });
+        if (typeof document !== 'undefined') document.addEventListener('click', (e) => {
+            const b = e.target && e.target.closest && e.target.closest('input,button,a,.button');
+            if (!b || !document.getElementById('inputScientists') || !/confirm/i.test((b.value || '') + ' ' + (b.textContent || ''))) return;
+            const want = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+            tnt.debug?.report?.('academy: confirm click', { at: new Date().toTimeString().slice(0, 8), want });
+            [800, 2500].forEach(ms => setTimeout(() => readScientists(want, ms), ms));
+        }, true);
+        // the save reply (provideFeedback type 10 together with the Academy slider template) is the other trigger
+        ctx.bus.on('ikariam:academy.updated', () => { const want = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(); [400, 1500].forEach(ms => setTimeout(() => readScientists(want, 'reply ' + ms), ms)); });
         ctx.bus.on('ikariam:tavern.updated', () => guard('collect tavern', () => { tnt.dataCollector.update(); tnt.dataCollector.show(); }));
         ctx.bus.on('ikariam:island.refreshed', () => guard('collect island', () => tnt.dataCollector.collectIsland()));
         // Data was refreshed (the old updateGlobalData / updateBackgroundData overrides)

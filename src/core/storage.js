@@ -109,6 +109,7 @@ tnt.core.storage = {
             },
             // Save data to storage
             save() {
+                tnt.core.storage.saves = (tnt.core.storage.saves || 0) + 1;   // counted so caches of stored data can tell when it changed
                 try {
                     if (useNewStore) {
                         if (!tnt.core.store.saveLegacyShape(tnt.data.storage)) tnt.core.debug.log("Error saving to the new storage keys", 1);

@@ -26,3 +26,5 @@ Resource icons (wood, wine, marble, crystal, sulphur) come from `dataCollector.g
 | merchant ship (Workshop tooltip) | layout/btn_ship2.jpg (same sprite layout as btn_freighters.png) | merchant ship |
 | tavern | buildings/y100/tavern.png | Tavern frame (satisfaction from the Tavern level) |
 | round arrows (battle view) | interface/btn_min.png (previous), interface/btn_max.png (next), 24x24, the game CSS classes page_prev / page_next (Ronny pasted them 2026-12-23) | Intelligence Center battle view |
+
+- `layout/icon-palm.png`: vacation marker of the island view (`.city.vacation .city_state_icon`, 16x16). TNT shows it before the name of a player on vacation (dev.126). The game marks an inactive player's town with the text "(i)" after the name (class `inactive`, hover "The player is currently inactive"); TNT uses a chip with an "I".

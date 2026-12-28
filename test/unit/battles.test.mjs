@@ -106,3 +106,10 @@ test('withPlayer finds the battles of a renamed player by any of his names', asy
   assert.equal(withPlayer(store, ['NewName', 'OldName'], []).length, 2);
   assert.equal(withPlayer(store, 'NewName', []).length, 1);
 });
+test('detailed round keeps the defender side too', () => {
+  const html = `<div id="militaryAdvisorDetailedReportView"><span class="headline_big bold">Land battle near Vulcan Round<br />2 / 2</span> (26.12.2026 13:57:02) <a href="?detailedCombatId=9&amp;view=militaryAdvisorDetailedReportView&amp;combatRound=1">x</a><table><tr><td class="avatarName">A[T]</td><td class="militarySize">1202 (-0) </td><td class="morale left">100 % </td></tr><tr><td class="avatarName">B[X]</td><td class="militarySize">260 (-65) </td><td class="morale left">65 % </td></tr></table></div>`;
+  const d = parseBattleReply([['changeView', ['militaryAdvisorDetailedReportView', html, []]]]).detail;
+  assert.deepEqual([d.units, d.lost, d.morale, d.def.units, d.def.lost, d.def.morale], [1202, 0, 100, 260, 65, 65]);
+  const st = { battles: { id9: { key: 'id9', id: '9', town: 'Vulcan' } } };
+  mergeDetail(st, d); assert.equal(st.battles.id9.detail[2].def.morale, 65);
+});
