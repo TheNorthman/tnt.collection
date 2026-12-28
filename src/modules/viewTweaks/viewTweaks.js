@@ -14,7 +14,7 @@ import { toMovements, incomingTo, learnRoutes, MOVEMENTS_VERSION } from '../../s
 import { parseResearchFlags } from '../../shared/unitAvailability.js';
 import { settleArrivals, bookDepartures, bookNews, transferOf } from '../../shared/troopLedger.js';
 import { parseTrainingQueue, withTimes, settleTraining } from '../../shared/trainingQueue.js';
-import { parseUnitProduction, parseBonusNews, serverOffsetMs } from '../../shared/townNews.js';
+import { parseUnitProduction, parseBonusNews, parseOccupationNews, serverOffsetMs } from '../../shared/townNews.js';
 import { estimateTroopJourney } from '../../ikariam/troopView.js';
 import { tnt } from '../../core/tnt.js';
 import { watchDonations } from './donationBars.js';
@@ -135,6 +135,7 @@ function readTownNews(tryNo = 1) {
             if (saved) { tnt.core.storage.save(); try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ } }
             tnt.debug?.report?.('cinetheatre: bonuses from town news', { at: new Date().toTimeString().slice(0, 8), rows: bonuses.length, stored: tnt.data.storage.adVideo });
         }
+        try { const occ = parseOccupationNews(root.innerHTML); if (occ.length) { tnt.core.bus.emit('townNews:occupations', { items: occ }, 'viewTweaks'); tnt.debug?.report?.('town news: occupations', { rows: occ.length, first: occ[0] }); } } catch (err) { /* ignore */ }
         const items = parseUnitProduction(root.innerHTML);
         if (!items.length) {
             rep({ note: 'no unit production rows parsed', trRows: root.querySelectorAll('tr').length, hasText: /Unit production has been completed/i.test(root.textContent) });

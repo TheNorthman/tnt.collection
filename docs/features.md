@@ -83,6 +83,7 @@ The script keeps its data in your browser only (localStorage). Nothing is sent a
 - Foreign cities are not collected yet (the game only shows them when you have a spy in the city).
 - The trade advisor tweak currently finds nothing to hide.
 - Mine tooltips and the Next level / Donated lines need a mine screen seen once. Other players are followed in the Intelligence Center (below).
+- Intelligence Center: players who occupy or blockade a town on an island you open are added automatically (by id) and remember which towns they hold. Field names unverified. The Mayor's Town News occupation rows ("occupied by troops/a fleet from <town>") are read as well and the owner of that town is looked up.
 - Intelligence Center: the first read of every highscore category is a baseline, graphs from own readings need two days, and the automatic battle reader is unconfirmed after a real General alert.
 - Players are followed by their game id, not by name: a player who renames himself stays one record (old names are kept as aliases) and the Intelligence Center links and buttons use the record key.
 - Shipping: Dry run is on by default; a real send follows the request recorded on the test account (`docs/architecture/game-mechanics.md`).

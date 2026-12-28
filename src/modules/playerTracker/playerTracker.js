@@ -13,7 +13,7 @@ import { mergeSpies } from '../../ikariam/spyView.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { TNT_BUILDING_INFO } from '../../shared/buildingInfo.js';
-import { newRecord, observeCityView, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, awayStatus, describe, islandPlayerRefs, observeScores, SCORE_FIELDS, observeHighscore, reconcileRenames, rekey, recKey, findRecord, idOf } from '../../shared/playerTrack.js';
+import { newRecord, observeCityView, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, awayStatus, describe, islandPlayerRefs, occupierRefs, townOwnerByName, observeOccupation, observeScores, SCORE_FIELDS, observeHighscore, reconcileRenames, rekey, recKey, findRecord, idOf } from '../../shared/playerTrack.js';
 // playerTracker: follow other players and see how they change over time (a leech who barely donates, a rival growing).
 //  - pick: a star next to the player's name in the mine dialog's "Other players on this island" table
 //  - record: passive. Every time an island view or mine dialog comes through (no extra game requests) the tracked player's towns on that
@@ -53,11 +53,35 @@ export function isTracked(name) { return !!find(name); }
 function mergeSameIds() {
     try { const moved = Object.entries(db()).filter(([k, r]) => k !== rk(r)).length; if (!moved) return; fixKeys(); save(); tnt.core.bus.emit('playerTracker:changed', { events: moved }, 'playerTracker'); } catch (e) { /* ignore */ }
 }
+// Occupation rows of the Town News name the town the attackers came from. The owner of that town is looked up (island on screen, towns on the records);
+// that player is followed and gets rec.occupies['n:<town>']. Unresolved rows stay in pt.occNews and are tried again at every island view.
+function resolveOccNews(island, incoming) {
+    const pt = tnt.data.storage.playerTracker, list = (pt.occNews ||= []);
+    for (const it of incoming || []) { const id = `${it.date}|${it.town}|${it.from}`; if (!list.some(x => x.id === id)) list.push({ id, kind: it.kind, town: it.town, from: it.from, date: it.date }); }
+    if (list.length > 60) list.splice(0, list.length - 60);
+    const ignored = (pt.ignored ||= {}); let n = 0;
+    for (const it of list) {
+        if (it.by) continue;
+        const who = townOwnerByName(db(), island, it.from); if (!who) continue;
+        const me = Object.values(db()).find(r => r.self);
+        if (me && (who.id && idOf(me) ? who.id === idOf(me) : key(who.name) === key(me.name))) { it.by = { me: true }; n++; continue; }
+        const ref = { id: who.id, name: who.name };
+        let rec = findRecord(db(), ref);
+        if (!rec) {
+            if (ignored[refKey(ref)] || ignored[key(ref.name)]) { it.by = { ignored: true }; continue; }
+            rec = Object.assign(newRecord(who.name, Date.now(), who.id ? numId(who.id) : null), { auto: true, viaOccupation: true }); db()[rk(rec)] = rec;
+        }
+        (rec.occupies ||= {})['n:' + it.town] = { town: it.town, kind: it.kind, from: it.from, news: it.date, source: 'news', seen: Date.now() };
+        it.by = { id: who.id, name: who.name }; n++;
+    }
+    if (n) { save(); tnt.core.bus.emit('playerTracker:changed', { events: n }, 'playerTracker'); }
+}
 function observeNow() {
     ensureIkaLists();
     setTimeout(() => { hsAuto().catch(() => { /* ignore */ }); }, 20000);
     mergeSameIds();
     const island = tnt.ikariam.get.island.current();
+    try { if ((tnt.data.storage.playerTracker.occNews || []).some(x => !x.by)) resolveOccNews(island, null); } catch (e) { /* ignore */ }
     if (!island) return;
     // a player who renamed himself keeps his record: the game's player id (island town owner, mine table profile link) finds him again
     try {
@@ -95,10 +119,25 @@ function observeNow() {
             db()[rk(rec)] = rec;
         }
     }
+    // whoever occupies a town on this island is followed, on any island (an occupier is often a stranger), unless he is us or was stopped on purpose
+    let occChanged = 0;
+    try {
+        const ignored = (tnt.data.storage.playerTracker.ignored ||= {});
+        for (const ref of occupierRefs(island)) {
+            const me = Object.values(db()).find(r => r.self);
+            if (me && (ref.id && idOf(me) ? ref.id === idOf(me) : key(ref.name) === key(me.name))) continue;
+            if (findRecord(db(), ref) || ignored[refKey(ref)] || ignored[key(ref.name)]) continue;
+            if (!ref.id && !ref.name) continue;
+            const rec = Object.assign(newRecord(ref.name || ('#' + ref.id), Date.now(), ref.id ? numId(ref.id) : null), { auto: true, viaOccupation: true });
+            if (ref.allyTag) rec.allyTag = ref.allyTag;
+            db()[rk(rec)] = rec; occChanged++;
+        }
+    } catch (e) { /* ignore */ }
     const recs = Object.values(db());
     if (!recs.length) return;
-    let changed = 0;
+    let changed = occChanged;
     for (const rec of recs) {
+        try { changed += observeOccupation(rec, island); } catch (e) { /* ignore */ }
         changed += observeIsland(rec, island);
         if (island.mine) changed += observeMine(rec, island.mine, island);
     }
@@ -1569,6 +1608,7 @@ export const playerTrackerModule = {
         try { hsReset(); } catch (e) { /* ignore */ }
         try { ensureIkaLists(); } catch (e) { /* ignore */ }
         setTimeout(() => { hsAuto().catch(() => { /* ignore */ }); }, 40000);
+        ctx.bus.on('townNews:occupations', (e) => { try { resolveOccNews(tnt.ikariam.get.island.current(), e.payload.items); } catch (err) { /* ignore */ } });
         ctx.bus.on('ikariam:foreignCity.seen', (e) => {
             try {
                 const v = e.payload; lastForeign = { town: v.city && v.city.name, owner: v.city && v.city.ownerName, buildings: (v.buildings || []).length, at: Date.now() };
@@ -1643,6 +1683,7 @@ export const playerTrackerModule = {
         tnt.debug?.probe?.('players: record keys', () => { const e = Object.entries(db()); return { records: e.length, keyedById: e.filter(([k]) => k.startsWith('id:')).length, waitingForId: e.filter(([k]) => k.startsWith('name:')).map(([, r]) => r.name), keyMismatch: e.filter(([k, r]) => k !== rk(r)).length, renamed: e.filter(([, r]) => (r.aliases || []).length).map(([k, r]) => `${k}: ${(r.aliases || []).join(', ')} -> ${r.name}`) }; });
         tnt.debug?.probe?.('me: own player', () => { const me = Object.values(db()).find(r => r.self); return me ? { name: me.name, towns: Object.keys(me.towns || {}).length, ikaPoints: me.ikaMap ? (me.ikaMap.donate || []).length : null } : null; });
         tnt.debug?.probe?.('highscore: per player', () => Object.values(db()).map(r => { const m = (x) => (x ? `${Math.round((Date.now() - x) / 60000)} min ago` : null); return { name: r.name, self: !!r.self, scan: m(r.hsScanAt), tryAt: m(r.hsTryAt), retried: !!r.hsRetried, dueCats: HS_TYPES.filter(t => Date.now() - ((r.hsCat || {})[t] ?? r.hsScanAt ?? 0) >= hsReread()).length, cats: Object.keys(r.highscore || {}).length }; }));
+        tnt.debug?.probe?.('islands: occupied towns', () => { const isl = tnt.ikariam.get.island.current(); const rawIsl = tnt.ikariam.get.island.rawCities(); return { island: isl && isl.name, parsedOccupiers: (isl && isl.cities || []).filter(c => c.occupier).map(c => ({ town: c.name, owner: c.ownerName, occupier: c.occupier })), rawEntriesWithOccup: rawIsl.flagged, cityKeys: rawIsl.keys, news: (tnt.data.storage.playerTracker.occNews || []), tracked: Object.values(db()).filter(r => r.occupies).map(r => ({ name: r.name, id: idOf(r), occupies: r.occupies })) }; });
         tnt.debug?.probe?.('players: town status', () => { const c = {}; let away = 0; Object.values(db()).forEach(r => { Object.values(r.towns || {}).forEach(t => { c[t.state || '(normal)'] = (c[t.state || '(normal)'] || 0) + 1; }); if (awayStatus(r)) away++; }); return { townStates: c, playersAway: away }; });
         tnt.debug?.probe?.('online data: state', () => { const pt = tnt.data.storage.playerTracker || {}, t = (x) => (x ? `${Math.round((Date.now() - x) / 60000)} min ago` : null); return { host: location.hostname, listRead: t(pt.ikaLists && pt.ikaLists.at), listTried: t(pt.ikaListsTry), supported: ikaOn(), players: Object.keys(db()).length, autoDone: t(pt.ikaAutoOk), autoTried: t(pt.ikaAutoTry), autoError: pt.ikaAutoErr || null, highscoreAuto: { lists: pt.hsAutoN || 0, error: pt.hsAutoErr || null, tried: t(pt.hsAutoTry), playersDone: Object.values(db()).filter(r => r.hsScanAt && Date.now() - r.hsScanAt < IKA_DAY).length, log: pt.hsAutoLog || [] }, worldLoaded: t(pt.world && pt.world.at), withIkaData: Object.values(db()).filter(r => r.ikaMap).length }; });
         tnt.debug?.probe?.('highscore: menu link', () => { const a = hsLink(); return a ? a.outerHTML.slice(0, 500) : 'no link found'; });

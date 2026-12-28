@@ -66,6 +66,26 @@ export function isIslandBackground(b) {
     return !!b && typeof b === 'object' && !Array.isArray(b.position) && Array.isArray(b.cities) && b.islandId !== undefined && String(b.islandId) === String(b.id);
 }
 
+// The occupier of a town (the island tooltip "X is being occupied by Y"). The field names are not recorded yet, so any key with "occup", "blockad" or "besieg" in a town entry is
+// read: a number is the player id, a text is the name (a trailing "[tag]" is split off). Only present when the game sent one.
+export function occupierOf(c) {
+    if (!c || typeof c !== 'object') return null;
+    let id = null, name = '', tag = '';
+    for (const [k, v] of Object.entries(c)) {
+        if (!/occup|blockad|besieg/i.test(k) || v === null || v === undefined || v === '' || v === 0 || v === false) continue;
+        if (v && typeof v === 'object') {
+            const i = num(v.id ?? v.ownerId ?? v.avatarId), n = str(v.name ?? v.ownerName ?? v.playerName);
+            if (i) id = id ?? i; if (n && !name) name = n;
+        } else if (typeof v === 'number' || /^\d+$/.test(String(v))) { if (/id$/i.test(k) || id === null) id = id ?? num(v); }
+        else if (typeof v === 'string' && !/^(true|false)$/i.test(v)) {
+            if (/tag|ally/i.test(k)) tag = v; else if (!name) name = v;
+        }
+    }
+    const m = /^(.*?)\s*\[([^\]]*)\]\s*$/.exec(name);
+    if (m) { name = m[1].trim(); tag = tag || m[2]; }
+    return id || name ? { id, name, allyTag: tag } : null;
+}
+
 export function normalizeIsland(background) {
     const b = need(background, 'backgroundData');
     return {
@@ -80,7 +100,8 @@ export function normalizeIsland(background) {
             id: num(c?.id), name: str(c?.name), ownerId: num(c?.ownerId), ownerName: str(c?.ownerName),
             level: num(c?.level), state: str(c?.state),
             // the owner's alliance as the island view sends it (id 0 = none, tag only present with an alliance) and the plague flag
-            ownerAllyId: num(c?.ownerAllyId), ownerAllyTag: str(c?.ownerAllyTag), plague: c?.infestedByPlague === true
+            ownerAllyId: num(c?.ownerAllyId), ownerAllyTag: str(c?.ownerAllyTag), plague: c?.infestedByPlague === true,
+            ...(occupierOf(c) ? { occupier: occupierOf(c) } : {})
         }))
     };
 }

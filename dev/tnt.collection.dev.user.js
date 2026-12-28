@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.138
+// @version      3.6.0-dev.2
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1571,6 +1571,29 @@
   function isIslandBackground(b) {
     return !!b && typeof b === "object" && !Array.isArray(b.position) && Array.isArray(b.cities) && b.islandId !== void 0 && String(b.islandId) === String(b.id);
   }
+  function occupierOf(c) {
+    if (!c || typeof c !== "object") return null;
+    let id = null, name = "", tag = "";
+    for (const [k, v] of Object.entries(c)) {
+      if (!/occup|blockad|besieg/i.test(k) || v === null || v === void 0 || v === "" || v === 0 || v === false) continue;
+      if (v && typeof v === "object") {
+        const i = num(v.id ?? v.ownerId ?? v.avatarId), n2 = str(v.name ?? v.ownerName ?? v.playerName);
+        if (i) id = id ?? i;
+        if (n2 && !name) name = n2;
+      } else if (typeof v === "number" || /^\d+$/.test(String(v))) {
+        if (/id$/i.test(k) || id === null) id = id ?? num(v);
+      } else if (typeof v === "string" && !/^(true|false)$/i.test(v)) {
+        if (/tag|ally/i.test(k)) tag = v;
+        else if (!name) name = v;
+      }
+    }
+    const m = /^(.*?)\s*\[([^\]]*)\]\s*$/.exec(name);
+    if (m) {
+      name = m[1].trim();
+      tag = tag || m[2];
+    }
+    return id || name ? { id, name, allyTag: tag } : null;
+  }
   function normalizeIsland(background) {
     const b = need(background, "backgroundData");
     return {
@@ -1599,7 +1622,8 @@
         // the owner's alliance as the island view sends it (id 0 = none, tag only present with an alliance) and the plague flag
         ownerAllyId: num(c?.ownerAllyId),
         ownerAllyTag: str(c?.ownerAllyTag),
-        plague: c?.infestedByPlague === true
+        plague: c?.infestedByPlague === true,
+        ...occupierOf(c) ? { occupier: occupierOf(c) } : {}
       }))
     };
   }
@@ -3669,7 +3693,21 @@
             });
           }
         },
-        island: { current: () => {
+        island: { rawCities: () => {
+          try {
+            const cs = ikariam.backgroundView.screen.data.cities || [];
+            const pick = (c) => {
+              const o = {};
+              Object.keys(c).filter((k) => /occup|blockad|besieg|owner|name|state|^id$/i.test(k)).forEach((k) => {
+                o[k] = c[k];
+              });
+              return o;
+            };
+            return { flagged: cs.filter((c) => c && Object.keys(c).some((k) => /occup|blockad|besieg/i.test(k))).map(pick), keys: Object.keys(cs.find((c) => c && c.id > 0) || {}) };
+          } catch (e) {
+            return { flagged: String(e), keys: [] };
+          }
+        }, current: () => {
           const sn = observer4.snapshot();
           return sn.island ? freeze({ ...JSON.parse(JSON.stringify(sn.island)), observedAt: sn.observedAt.island }) : null;
         } },
@@ -5419,6 +5457,19 @@
     }
     return out;
   }
+  function parseOccupationNews(html) {
+    if (typeof html !== "string") return [];
+    const out = [];
+    for (const tr of html.split(/<tr\b/i).slice(1)) {
+      if (!/has been occupied by/i.test(tr)) continue;
+      const text2 = tr.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
+      const m = /The (city|port of)\s+(.+?),\s+(?:that|which) is on your (?:own )?island,\s+has been occupied by (troops|a fleet) from\s+(.+?)\.(?:\s|$)/i.exec(text2);
+      const dt = /(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})/.exec(text2), city = /cityId=(\d+)/.exec(tr);
+      if (!m || !dt) continue;
+      out.push({ cityId: city ? city[1] : null, kind: /fleet/i.test(m[3]) || /port/i.test(m[1]) ? "sea" : "land", town: m[2].trim(), from: m[4].trim(), date: `${dt[1]}.${dt[2]}.${dt[3]} ${dt[4]}:${dt[5]}`, y: +dt[3], mo: +dt[2], d: +dt[1], h: +dt[4], mi: +dt[5] });
+    }
+    return out;
+  }
 
   // src/shared/donationShare.js
   function donationShares(rows2) {
@@ -5644,6 +5695,14 @@
           }
         }
         tnt.debug?.report?.("cinetheatre: bonuses from town news", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), rows: bonuses.length, stored: tnt.data.storage.adVideo });
+      }
+      try {
+        const occ = parseOccupationNews(root.innerHTML);
+        if (occ.length) {
+          tnt.core.bus.emit("townNews:occupations", { items: occ }, "viewTweaks");
+          tnt.debug?.report?.("town news: occupations", { rows: occ.length, first: occ[0] });
+        }
+      } catch (err) {
       }
       const items = parseUnitProduction(root.innerHTML);
       if (!items.length) {
@@ -7342,6 +7401,45 @@ ${line}
     for (const p of island?.mine?.players || []) if (!p.own) add(p.avatarId, p.name, "avatar");
     return out;
   }
+  function occupierRefs(island) {
+    const out = [];
+    for (const c of island?.cities || []) {
+      const o = c && c.occupier;
+      if (!o || !o.name && !o.id) continue;
+      const hasId = o.id != null && o.id !== "" && o.id !== 0 && o.id !== "0";
+      out.push({ id: hasId ? String(o.id) : null, name: String(o.name || "").trim(), kind: "occupier", town: c.name || "", townId: c.id, owner: c.ownerName || "", ownerId: c.ownerId ?? null, allyTag: o.allyTag || "" });
+    }
+    return out;
+  }
+  function observeOccupation(rec, island, now = Date.now()) {
+    if (!rec || !island) return 0;
+    const map = rec.occupies || (rec.occupies = {}), mine = /* @__PURE__ */ new Set();
+    let n2 = 0;
+    for (const ref of occupierRefs(island)) {
+      const same3 = ref.id && idOf(rec) ? ref.id === idOf(rec) : lower(ref.name) === lower(rec.name);
+      if (!same3) continue;
+      mine.add(String(ref.townId));
+      const old = map[ref.townId];
+      if (!old || old.owner !== ref.owner) n2++;
+      map[ref.townId] = { town: ref.town, owner: ref.owner, ownerId: ref.ownerId, islandId: island.id, islandName: island.name, x: island.x, y: island.y, since: old ? old.since : now, seen: now };
+    }
+    for (const [tid, t] of Object.entries(map)) if (t.islandId === island.id && !mine.has(tid)) {
+      delete map[tid];
+      n2++;
+    }
+    if (!Object.keys(map).length) delete rec.occupies;
+    return n2;
+  }
+  function townOwnerByName(records, island, townName) {
+    const t = lower(townName);
+    if (!t) return null;
+    const found = /* @__PURE__ */ new Map();
+    for (const c of island?.cities || []) if (lower(c.name) === t && c.ownerName) found.set(c.ownerId != null ? "i" + c.ownerId : "n" + lower(c.ownerName), { id: c.ownerId != null ? String(c.ownerId) : null, name: c.ownerName });
+    if (!found.size) {
+      for (const r of Object.values(records || {})) if (Object.values(r.towns || {}).some((x) => lower(x.name) === t)) found.set(idOf(r) ? "i" + idOf(r) : "n" + lower(r.name), { id: idOf(r), name: r.name });
+    }
+    return found.size === 1 ? [...found.values()][0] : null;
+  }
   var SCORE_MAX = 120;
   function observeScores(rec, d, now = Date.now()) {
     if (!rec || !d || ![d.score, d.builders, d.research, d.army, d.gold].some((v) => Number.isFinite(v))) return 0;
@@ -7559,8 +7657,46 @@ ${line}
     } catch (e) {
     }
   }
+  function resolveOccNews(island, incoming) {
+    const pt = tnt.data.storage.playerTracker, list = pt.occNews || (pt.occNews = []);
+    for (const it of incoming || []) {
+      const id = `${it.date}|${it.town}|${it.from}`;
+      if (!list.some((x) => x.id === id)) list.push({ id, kind: it.kind, town: it.town, from: it.from, date: it.date });
+    }
+    if (list.length > 60) list.splice(0, list.length - 60);
+    const ignored = pt.ignored || (pt.ignored = {});
+    let n2 = 0;
+    for (const it of list) {
+      if (it.by) continue;
+      const who = townOwnerByName(db(), island, it.from);
+      if (!who) continue;
+      const me = Object.values(db()).find((r) => r.self);
+      if (me && (who.id && idOf(me) ? who.id === idOf(me) : key(who.name) === key(me.name))) {
+        it.by = { me: true };
+        n2++;
+        continue;
+      }
+      const ref = { id: who.id, name: who.name };
+      let rec = findRecord(db(), ref);
+      if (!rec) {
+        if (ignored[refKey(ref)] || ignored[key(ref.name)]) {
+          it.by = { ignored: true };
+          continue;
+        }
+        rec = Object.assign(newRecord(who.name, Date.now(), who.id ? numId(who.id) : null), { auto: true, viaOccupation: true });
+        db()[rk(rec)] = rec;
+      }
+      (rec.occupies || (rec.occupies = {}))["n:" + it.town] = { town: it.town, kind: it.kind, from: it.from, news: it.date, source: "news", seen: Date.now() };
+      it.by = { id: who.id, name: who.name };
+      n2++;
+    }
+    if (n2) {
+      save();
+      tnt.core.bus.emit("playerTracker:changed", { events: n2 }, "playerTracker");
+    }
+  }
   function observeNow() {
-    var _a;
+    var _a, _b;
     ensureIkaLists();
     setTimeout(() => {
       hsAuto().catch(() => {
@@ -7568,6 +7704,10 @@ ${line}
     }, 2e4);
     mergeSameIds();
     const island = tnt.ikariam.get.island.current();
+    try {
+      if ((tnt.data.storage.playerTracker.occNews || []).some((x) => !x.by)) resolveOccNews(island, null);
+    } catch (e) {
+    }
     if (!island) return;
     try {
       const pairs = [
@@ -7623,10 +7763,29 @@ ${line}
         db()[rk(rec)] = rec;
       }
     }
+    let occChanged = 0;
+    try {
+      const ignored = (_b = tnt.data.storage.playerTracker).ignored || (_b.ignored = {});
+      for (const ref of occupierRefs(island)) {
+        const me = Object.values(db()).find((r) => r.self);
+        if (me && (ref.id && idOf(me) ? ref.id === idOf(me) : key(ref.name) === key(me.name))) continue;
+        if (findRecord(db(), ref) || ignored[refKey(ref)] || ignored[key(ref.name)]) continue;
+        if (!ref.id && !ref.name) continue;
+        const rec = Object.assign(newRecord(ref.name || "#" + ref.id, Date.now(), ref.id ? numId(ref.id) : null), { auto: true, viaOccupation: true });
+        if (ref.allyTag) rec.allyTag = ref.allyTag;
+        db()[rk(rec)] = rec;
+        occChanged++;
+      }
+    } catch (e) {
+    }
     const recs = Object.values(db());
     if (!recs.length) return;
-    let changed = 0;
+    let changed = occChanged;
     for (const rec of recs) {
+      try {
+        changed += observeOccupation(rec, island);
+      } catch (e) {
+      }
       changed += observeIsland(rec, island);
       if (island.mine) changed += observeMine(rec, island.mine, island);
     }
@@ -9732,6 +9891,12 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         hsAuto().catch(() => {
         });
       }, 4e4);
+      ctx.bus.on("townNews:occupations", (e) => {
+        try {
+          resolveOccNews(tnt.ikariam.get.island.current(), e.payload.items);
+        } catch (err) {
+        }
+      });
       ctx.bus.on("ikariam:foreignCity.seen", (e) => {
         try {
           const v = e.payload;
@@ -9913,6 +10078,11 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const m = (x) => x ? `${Math.round((Date.now() - x) / 6e4)} min ago` : null;
         return { name: r.name, self: !!r.self, scan: m(r.hsScanAt), tryAt: m(r.hsTryAt), retried: !!r.hsRetried, dueCats: HS_TYPES.filter((t) => Date.now() - ((r.hsCat || {})[t] ?? r.hsScanAt ?? 0) >= hsReread()).length, cats: Object.keys(r.highscore || {}).length };
       }));
+      tnt.debug?.probe?.("islands: occupied towns", () => {
+        const isl = tnt.ikariam.get.island.current();
+        const rawIsl = tnt.ikariam.get.island.rawCities();
+        return { island: isl && isl.name, parsedOccupiers: (isl && isl.cities || []).filter((c) => c.occupier).map((c) => ({ town: c.name, owner: c.ownerName, occupier: c.occupier })), rawEntriesWithOccup: rawIsl.flagged, cityKeys: rawIsl.keys, news: tnt.data.storage.playerTracker.occNews || [], tracked: Object.values(db()).filter((r) => r.occupies).map((r) => ({ name: r.name, id: idOf(r), occupies: r.occupies })) };
+      });
       tnt.debug?.probe?.("players: town status", () => {
         const c = {};
         let away = 0;
