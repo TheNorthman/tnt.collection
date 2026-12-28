@@ -191,9 +191,11 @@ export function islandPlayerRefs(island, ownCityIds = []) {
 export function occupierRefs(island) {
     const out = [];
     for (const c of island?.cities || []) {
-        const o = c && c.occupier; if (!o || (!o.name && !o.id)) continue;
-        const hasId = o.id != null && o.id !== '' && o.id !== 0 && o.id !== '0';
-        out.push({ id: hasId ? String(o.id) : null, name: String(o.name || '').trim(), kind: 'occupier', town: c.name || '', townId: c.id, owner: c.ownerName || '', ownerId: c.ownerId ?? null, allyTag: o.allyTag || '' });
+        for (const [how, o] of [['occupation', c && c.occupier], ['blockade', c && c.blocker]]) {
+            if (!o || (!o.name && !o.id)) continue;
+            const hasId = o.id != null && o.id !== '' && o.id !== 0 && o.id !== '0';
+            out.push({ id: hasId ? String(o.id) : null, name: String(o.name || '').trim(), kind: 'occupier', how, town: c.name || '', townId: c.id, owner: c.ownerName || '', ownerId: c.ownerId ?? null, allyTag: o.allyTag || '' });
+        }
     }
     return out;
 }
@@ -207,10 +209,11 @@ export function observeOccupation(rec, island, now = Date.now()) {
     for (const ref of occupierRefs(island)) {
         const same = ref.id && idOf(rec) ? ref.id === idOf(rec) : lower(ref.name) === lower(rec.name);
         if (!same) continue;
-        mine.add(String(ref.townId));
-        const old = map[ref.townId];
+        const k = (ref.how === 'blockade' ? 'b' : '') + ref.townId;
+        mine.add(k);
+        const old = map[k];
         if (!old || old.owner !== ref.owner) n++;
-        map[ref.townId] = { town: ref.town, owner: ref.owner, ownerId: ref.ownerId, islandId: island.id, islandName: island.name, x: island.x, y: island.y, since: old ? old.since : now, seen: now };
+        map[k] = { how: ref.how, town: ref.town, owner: ref.owner, ownerId: ref.ownerId, islandId: island.id, islandName: island.name, x: island.x, y: island.y, since: old ? old.since : now, seen: now };
     }
     for (const [tid, t] of Object.entries(map)) if (t.islandId === island.id && !mine.has(tid)) { delete map[tid]; n++; }
     if (!Object.keys(map).length) delete rec.occupies;

@@ -68,8 +68,20 @@ export function isIslandBackground(b) {
 
 // The occupier of a town (the island tooltip "X is being occupied by Y"). The field names are not recorded yet, so any key with "occup", "blockad" or "besieg" in a town entry is
 // read: a number is the player id, a text is the name (a trailing "[tag]" is split off). Only present when the game sent one.
+// Real shape (recorded 2026-12-28, dev report): town.infos.occupation = { id: "100800", name: "fernandochino", tooltip: "GAL02-M is being occupied by fernandochino[-IV-]",
+// color: "foreignOccupier" } and town.infos.fleetAction = { id, name: "fernandochino[-IV-]", tooltip: "The harbor of GAL02-M is being blocked by player ...", color: "foreignBlocker" };
+// a sea battle in front of a town has fleetAction = { color: "seafight", tooltip: "Sea battle in front of Allianz" } without id (no player named).
+const infoPlayer = (o) => {
+    if (!o || typeof o !== 'object' || !num(o.id)) return null;
+    let name = String(o.name || '').trim(), tag = '';
+    const m = /^(.*?)\s*\[([^\]]*)\]\s*$/.exec(name); if (m) { name = m[1].trim(); tag = m[2]; }
+    if (!tag) { const t = /\[([^\]]*)\]\s*$/.exec(String(o.tooltip || '')); if (t) tag = t[1]; }
+    return { id: num(o.id), name, allyTag: tag };
+};
+export const blockerOf = (c) => (c && c.infos && /block/i.test(String(c.infos.fleetAction?.color || '') + String(c.infos.fleetAction?.tooltip || '')) ? infoPlayer(c.infos.fleetAction) : null);
 export function occupierOf(c) {
     if (!c || typeof c !== 'object') return null;
+    const real = infoPlayer(c.infos && c.infos.occupation); if (real) return real;
     let id = null, name = '', tag = '';
     for (const [k, v] of Object.entries(c)) {
         if (!/occup|blockad|besieg/i.test(k) || v === null || v === undefined || v === '' || v === 0 || v === false) continue;
@@ -101,7 +113,7 @@ export function normalizeIsland(background) {
             level: num(c?.level), state: str(c?.state),
             // the owner's alliance as the island view sends it (id 0 = none, tag only present with an alliance) and the plague flag
             ownerAllyId: num(c?.ownerAllyId), ownerAllyTag: str(c?.ownerAllyTag), plague: c?.infestedByPlague === true,
-            ...(occupierOf(c) ? { occupier: occupierOf(c) } : {})
+            ...(occupierOf(c) ? { occupier: occupierOf(c) } : {}), ...(blockerOf(c) ? { blocker: blockerOf(c) } : {})
         }))
     };
 }

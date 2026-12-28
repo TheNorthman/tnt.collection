@@ -2,10 +2,11 @@
 
 ## [Unreleased]
 
-### Occupiers and blockaders become tracked players (3.6.0-dev.1, dev.2)
+### Occupiers and blockaders become tracked players (3.6.0-dev.1-3)
 - Ronny's screenshot: island tooltip "GAL02-M is being occupied by fernandochino[-IV-]", a player not in the Intelligence Center. Every town on the island on screen that has an occupier (or blockading fleet) now adds that player to the tracked players, on any island, by player id (name only as label); stopped players stay stopped, and we never add ourselves. The occupier's record keeps `occupies` (town, owner, island, since, seen); entries go away when the island shows the town free again.
 - The island data field names are not recorded: `occupierOf` (src/ikariam/normalize.js) reads any town key containing occup / blockad / besieg (number = id, text = name, trailing "[tag]" split off). - dev.2: the Mayor's Town News rows "The city X, that is on your island, has been occupied by troops from <town>." / "The port of X ... by a fleet from <town>." are read too (`parseOccupationNews`); the news names the attacking TOWN, so its owner is looked up by town name (island on screen, then towns on followed records) and that player is followed; unresolved rows stay in `playerTracker.occNews` and are retried at every island view.
-- Unverified in the game; dev report probe "islands: occupied towns" lists the real keys.
+- dev.3: Ronny's report showed the real shape (proven): `infos.occupation` and `infos.fleetAction` (blockade) carry the player id and name; both are read now. dev.2 proved the Town News rows: GAL02 (owner of GAL02-M) and Αlсhеmіst (Transmutation) were added from news. A sea battle in front of a town (`fleetAction` color seafight) names no player and is skipped. "Bronce" stays unresolved until its owner is seen.
+- Earlier note (guess before the report): dev report probe "islands: occupied towns" lists the real keys.
 
 ## [3.6.0] - 2026-12-28
 

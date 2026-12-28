@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.2
+// @version      3.6.0-dev.3
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1571,8 +1571,25 @@
   function isIslandBackground(b) {
     return !!b && typeof b === "object" && !Array.isArray(b.position) && Array.isArray(b.cities) && b.islandId !== void 0 && String(b.islandId) === String(b.id);
   }
+  var infoPlayer = (o) => {
+    if (!o || typeof o !== "object" || !num(o.id)) return null;
+    let name = String(o.name || "").trim(), tag = "";
+    const m = /^(.*?)\s*\[([^\]]*)\]\s*$/.exec(name);
+    if (m) {
+      name = m[1].trim();
+      tag = m[2];
+    }
+    if (!tag) {
+      const t = /\[([^\]]*)\]\s*$/.exec(String(o.tooltip || ""));
+      if (t) tag = t[1];
+    }
+    return { id: num(o.id), name, allyTag: tag };
+  };
+  var blockerOf = (c) => c && c.infos && /block/i.test(String(c.infos.fleetAction?.color || "") + String(c.infos.fleetAction?.tooltip || "")) ? infoPlayer(c.infos.fleetAction) : null;
   function occupierOf(c) {
     if (!c || typeof c !== "object") return null;
+    const real = infoPlayer(c.infos && c.infos.occupation);
+    if (real) return real;
     let id = null, name = "", tag = "";
     for (const [k, v] of Object.entries(c)) {
       if (!/occup|blockad|besieg/i.test(k) || v === null || v === void 0 || v === "" || v === 0 || v === false) continue;
@@ -1623,7 +1640,8 @@
         ownerAllyId: num(c?.ownerAllyId),
         ownerAllyTag: str(c?.ownerAllyTag),
         plague: c?.infestedByPlague === true,
-        ...occupierOf(c) ? { occupier: occupierOf(c) } : {}
+        ...occupierOf(c) ? { occupier: occupierOf(c) } : {},
+        ...blockerOf(c) ? { blocker: blockerOf(c) } : {}
       }))
     };
   }
@@ -3698,12 +3716,12 @@
             const cs = ikariam.backgroundView.screen.data.cities || [];
             const pick = (c) => {
               const o = {};
-              Object.keys(c).filter((k) => /occup|blockad|besieg|owner|name|state|^id$/i.test(k)).forEach((k) => {
+              Object.keys(c).filter((k) => /occup|blockad|besieg|owner|name|state|infos|^id$/i.test(k)).forEach((k) => {
                 o[k] = c[k];
               });
               return o;
             };
-            return { flagged: cs.filter((c) => c && Object.keys(c).some((k) => /occup|blockad|besieg/i.test(k))).map(pick), keys: Object.keys(cs.find((c) => c && c.id > 0) || {}) };
+            return { flagged: cs.filter((c) => c && (c.infos || Object.keys(c).some((k) => /occup|blockad|besieg/i.test(k)))).map(pick), keys: Object.keys(cs.find((c) => c && c.id > 0) || {}) };
           } catch (e) {
             return { flagged: String(e), keys: [] };
           }
@@ -7404,10 +7422,11 @@ ${line}
   function occupierRefs(island) {
     const out = [];
     for (const c of island?.cities || []) {
-      const o = c && c.occupier;
-      if (!o || !o.name && !o.id) continue;
-      const hasId = o.id != null && o.id !== "" && o.id !== 0 && o.id !== "0";
-      out.push({ id: hasId ? String(o.id) : null, name: String(o.name || "").trim(), kind: "occupier", town: c.name || "", townId: c.id, owner: c.ownerName || "", ownerId: c.ownerId ?? null, allyTag: o.allyTag || "" });
+      for (const [how, o] of [["occupation", c && c.occupier], ["blockade", c && c.blocker]]) {
+        if (!o || !o.name && !o.id) continue;
+        const hasId = o.id != null && o.id !== "" && o.id !== 0 && o.id !== "0";
+        out.push({ id: hasId ? String(o.id) : null, name: String(o.name || "").trim(), kind: "occupier", how, town: c.name || "", townId: c.id, owner: c.ownerName || "", ownerId: c.ownerId ?? null, allyTag: o.allyTag || "" });
+      }
     }
     return out;
   }
@@ -7418,10 +7437,11 @@ ${line}
     for (const ref of occupierRefs(island)) {
       const same3 = ref.id && idOf(rec) ? ref.id === idOf(rec) : lower(ref.name) === lower(rec.name);
       if (!same3) continue;
-      mine.add(String(ref.townId));
-      const old = map[ref.townId];
+      const k = (ref.how === "blockade" ? "b" : "") + ref.townId;
+      mine.add(k);
+      const old = map[k];
       if (!old || old.owner !== ref.owner) n2++;
-      map[ref.townId] = { town: ref.town, owner: ref.owner, ownerId: ref.ownerId, islandId: island.id, islandName: island.name, x: island.x, y: island.y, since: old ? old.since : now, seen: now };
+      map[k] = { how: ref.how, town: ref.town, owner: ref.owner, ownerId: ref.ownerId, islandId: island.id, islandName: island.name, x: island.x, y: island.y, since: old ? old.since : now, seen: now };
     }
     for (const [tid, t] of Object.entries(map)) if (t.islandId === island.id && !mine.has(tid)) {
       delete map[tid];
