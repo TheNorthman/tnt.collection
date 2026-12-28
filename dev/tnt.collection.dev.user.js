@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.3
+// @version      3.6.0-dev.4
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7797,6 +7797,7 @@ ${line}
         occChanged++;
       }
     } catch (e) {
+      tnt.core.debug.warn(`[TNT] playerTracker occupiers failed: ${e && e.message}`, 1);
     }
     const recs = Object.values(db());
     if (!recs.length) return;
@@ -9940,6 +9941,13 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       tnt.debug?.probe?.("spies: targets", () => Object.values(sstore().homes || {}).flatMap((h) => (h.missions || []).map((m) => `${m.targetId} ${m.town} owner="${m.owner || ""}" xy=${m.x}:${m.y} count=${m.count}${m.fromMission ? " (mission window)" : ""}`)));
       tnt.debug?.probe?.("foreign city view: last seen", () => lastForeign || "none yet (open a foreign town, for example an occupied port)");
       setTimeout(mergeSameIds, 2500);
+      setTimeout(() => {
+        try {
+          observeNow();
+        } catch (e) {
+          tnt.core.debug.warn(`[TNT] playerTracker first look failed: ${e && e.message}`, 1);
+        }
+      }, 1500);
       ctx.bus.on("ikariam:island.refreshed", () => {
         try {
           observeNow();
@@ -10101,7 +10109,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       tnt.debug?.probe?.("islands: occupied towns", () => {
         const isl = tnt.ikariam.get.island.current();
         const rawIsl = tnt.ikariam.get.island.rawCities();
-        return { island: isl && isl.name, parsedOccupiers: (isl && isl.cities || []).filter((c) => c.occupier).map((c) => ({ town: c.name, owner: c.ownerName, occupier: c.occupier })), rawEntriesWithOccup: rawIsl.flagged, cityKeys: rawIsl.keys, news: tnt.data.storage.playerTracker.occNews || [], tracked: Object.values(db()).filter((r) => r.occupies).map((r) => ({ name: r.name, id: idOf(r), occupies: r.occupies })) };
+        return { island: isl && isl.name, parsedOccupiers: (isl && isl.cities || []).filter((c) => c.occupier).map((c) => ({ town: c.name, owner: c.ownerName, occupier: c.occupier })), rawEntriesWithOccup: rawIsl.flagged, cityKeys: rawIsl.keys, ignored: Object.keys(tnt.data.storage.playerTracker.ignored || {}), news: tnt.data.storage.playerTracker.occNews || [], tracked: Object.values(db()).filter((r) => r.occupies).map((r) => ({ name: r.name, id: idOf(r), occupies: r.occupies })) };
       });
       tnt.debug?.probe?.("players: town status", () => {
         const c = {};
