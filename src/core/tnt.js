@@ -7,6 +7,9 @@ export const tnt = {
     delay: (time) => new Promise(resolve => setTimeout(resolve, time))
 };
 
+// Profiler hooks: no-ops here; the dev-only src/core/debug/perf.js replaces them (release builds keep the no-ops)
+tnt.perf = { time: (name, fn) => fn(), quiet: (fn) => fn() };
+
 // Containers filled by the files that own each part (see docs/architecture/restructure-plan-v1.md)
 tnt.core = {};
 tnt.ui = {};

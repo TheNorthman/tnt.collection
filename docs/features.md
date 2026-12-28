@@ -322,3 +322,5 @@ Army and Navy tables: click a unit cell to select it (Ctrl+click for more), clic
 
 - Building tooltip with no known next-level cost (building view never opened, no other town of that type and level seen, dev.121): a "Next level" note says to open the building once and mentions a level waiting in the premium building queue, instead of an empty body.
 - Next-level cost of a building waiting in the premium queue is the one for queued level + 1, as the game's own "Needed for level" box shows (dev.122).
+
+**Profiler (dev builds only, dev.134)**: the "Copy report for Claude" report has a `## profiler (tnt.perf)` section with timings and call counts of TNT's functions, timers, observers, handlers, JSON/storage and jQuery work, plus browser long tasks and how much of each was TNT. See `docs/profiling.md`.

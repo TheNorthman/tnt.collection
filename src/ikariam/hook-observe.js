@@ -37,7 +37,7 @@ export function wrapParseResponse(target, onReply, seen = new WeakSet()) {
         try {
             // A copied responder may carry our wrapper twice; observe each reply object only once.
             if (response && typeof response === 'object') { if (seen.has(response)) return result; seen.add(response); }
-            onReply(response);
+            tnt.perf.time('game reply hook (onReply)', () => onReply(response));
         } catch (e) { /* observation must never break the game */ }
         return result;
     };
