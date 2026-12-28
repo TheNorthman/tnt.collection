@@ -1,4 +1,4 @@
-# TNT Collection 3.5.0: features
+# TNT Collection 3.6.0: features
 
 State: release 3.5.0 plus the dev builds on branch `claude.ai` up to 3.5.0-dev.137 (2026-12-28; the last section below). Every dev build has its own entry in `CHANGELOG.md` (Unreleased); nothing in the dev sections is accepted until Ronny says "resolved".
 

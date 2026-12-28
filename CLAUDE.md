@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 ## What this is
-TNT Collection: a userscript (Tampermonkey) for the browser game Ikariam, rewritten architecture-first into ES modules bundled by esbuild into one `.user.js`. Latest release: **3.5.0** (2026-12-24, built from dev.152 of the 3.4.0 line, PR 14; releases so far 3.1.0 on 2026-12-16, 3.2.0 on 12-18, 3.3.0 on 12-20, 3.4.0 on 12-22). `package.json` version is 3.5.0, the dev counter restarted at the release, so dev builds on `claude.ai` are `3.5.0-dev.N` (dev.137 on 2026-12-28); the next release will be 3.6.0. The namespace points to main; the update URLs point to Greasy Fork (script 454625), which Ronny syncs after a release. Merge to main, tag and release need Ronny's explicit go (see Release procedure).
+TNT Collection: a userscript (Tampermonkey) for the browser game Ikariam, rewritten architecture-first into ES modules bundled by esbuild into one `.user.js`. Latest release: **3.6.0** (2026-12-28, built from dev.138 of the 3.5.0 line; releases so far 3.1.0 on 2026-12-16, 3.2.0 on 12-18, 3.3.0 on 12-20, 3.4.0 on 12-22, 3.5.0 on 12-24). `package.json` version is 3.6.0, the dev counter restarted at the release, so dev builds on `claude.ai` are `3.6.0-dev.N`; the next release will be 3.7.0. The namespace points to main; the update URLs point to Greasy Fork (script 454625), which Ronny syncs after a release. Merge to main, tag and release need Ronny's explicit go (see Release procedure).
 
 ## Hard rules
 - **Branch:** make changes and push only to `claude.ai`. Never push or merge to `main`, `dev` or `copilot`. No merge to `main`, tag or release without Ronny's explicit go.

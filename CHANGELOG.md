@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-12-28
+
+Built from dev builds 3.5.0-dev.1 to dev.138 (branch `claude.ai`). Details in `docs/features.md`; game facts in `docs/architecture/game-mechanics.md`.
+
 ### Docs brought up to date (3.5.0-dev.138)
 - CLAUDE.md (status, build command that keeps `dist/` untouched, new standing rules: sortable tables, own Highscore before online data, lazy tooltips, open items), `docs/features.md` (overview of dev.1 to dev.137), `docs/developer-readme.md` (dev counter, lazy tooltips, profiler, troops, helpers), `docs/profiling.md` (results so far), README. No code change.
 
