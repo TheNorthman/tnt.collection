@@ -1,5 +1,7 @@
 # TNT Collection 3.5.0: features
 
+State: release 3.5.0 plus the dev builds on branch `claude.ai` up to 3.5.0-dev.137 (2026-12-28; the last section below). Every dev build has its own entry in `CHANGELOG.md` (Unreleased); nothing in the dev sections is accepted until Ronny says "resolved".
+
 TNT Collection adds an overview of all your cities to Ikariam and removes some clutter. Everything is switched on or off in **TNT Options** (the link in the top bar, next to the server time). **Close and refresh** applies the changes.
 
 ## City overview panel
@@ -324,3 +326,30 @@ Army and Navy tables: click a unit cell to select it (Ctrl+click for more), clic
 - Next-level cost of a building waiting in the premium queue is the one for queued level + 1, as the game's own "Needed for level" box shows (dev.122).
 
 **Profiler (dev builds only, dev.134)**: the "Copy report for Claude" report has a `## profiler (tnt.perf)` section with timings and call counts of TNT's functions, timers, observers, handlers, JSON/storage and jQuery work, plus browser long tasks and how much of each was TNT. See `docs/profiling.md`.
+
+## Dev builds after 3.5.0 (3.5.0-dev.1 to dev.137, 2026-12-25 to 2026-12-28)
+Short overview; the exact wording and the dev number of each change are in `CHANGELOG.md` (Unreleased). Accepted by Ronny ("resolved") where said, otherwise unverified in the game.
+
+**City Info tables**
+- **Queued building levels** (dev.122, dev.132): the Buildings table cell shows the level the premium queue ends at ("34 ↑37", several buildings in a cell: the sum); the building tooltip has an "In queue" frame; the next-level cost is the one for queued level + 1 (the game's "Needed for level N").
+- **Tooltips are built when hovered** (dev.137) and the cost pool and world discount are cached (dev.136); on a 13-town empire the worst freeze went from 5 s to 230 ms. A building tooltip with no known next-level cost says why (dev.121).
+- **Happiness tooltip** is stacked bars like the game's Satisfaction chart (dev.74); the smiley follows the estimated figure (dev.79), a fresh smiley beats the guess (dev.103), read from the Cheers! reply (dev.102). The column hides itself while all towns are above 0 and below 90 (dev.33). The Population tooltip says "No temple" and the housing percent only reads 100% when full (dev.71-73).
+- **Scientists column** follows the Academy view slider and the Confirm save reply (dev.34-40).
+- **Mines tooltips**: saw mill and luxury bars in the goods' colours, islands listed in the game's order of goods, base multiplier and fixed bonus list (dev.54-59, dev.78); the Cinetheatre end time is read from the Town News and is account-wide (dev.75-77).
+- **Options > City** is rearranged into frames (Resource table, features, Buildings table), Hide finished columns is one group, the overview switch spans the dialog (dev.42-46).
+
+**Transport and troops**
+- **Transport columns** (Resources table dev.1, Buildings table dev.41, Army/Navy tables dev.48): one race-track strip per transport coloured by goods, time to the next arrival, only while shipments are active. Journey times are learned per pair of towns; a whole journey is shown with an estimate from the island distance while a route is not timed (dev.19, dev.115).
+- **Army and Navy tables** follow the General's Troop movements (dev.50-51, dev.68, dev.104), the Mayor's Town News (finished units, dev.61, dev.86) and the Barracks/Shipyard training queue (units in training in red with a progress strip, arriving units in green, dev.81-101). Barracks and Shipyard tooltips end in a Production frame (dev.129). The movement tooltips group soldiers and ships and are built when hovered (dev.69-70, dev.114).
+- **Quick send of troops** (dev.62, dev.65, dev.67, dev.105, dev.130): click a unit cell or the total cell to select, click a town to deploy; the amount is clamped to the game's deployment-form slider maximum, the toast says when the game had fewer units than the table, and a refused deployment says why. The dev report lists the ledger bookings (dev.131).
+- **Military window** (dev.116-117): the luxury good picture sits before every town name TNT can resolve (movement origin and target, Occupied Cities/Ports); `shared/townGood.js`.
+- **Spies abroad** (dev.108-118): owner and coordinates of a target town are resolved by town id (`shared/spyTarget.js`: header list, island on screen, player records, battles); towns we occupy keep their foreign owner and show "occupied by you (land/sea)" derived from won battles (assumed).
+- **Confirmation bubbles fixed** (dev.128): the game's Yes/Cancel bubbles (Military > Occupied cities) are clickable again; TNT only ignores the mouse on hover tips.
+
+**Intelligence Center**
+- **Vacation and inactive** (dev.123-126, dev.133): players on vacation get the game's palm picture, inactive players a chip with a big I, both in front of the name; the counts cover the whole account.
+- **Highscore reader** (dev.22-26, dev.87-88): the status box says who waits and why, failed players wait 10 minutes, a list without the player is not a failure, and newer own highscore readings are appended to the online series and win over online data.
+- **Battle report** shows both sides per round with morale bars (dev.107); island coordinates in donor rating rows and log lines (dev.127); luxury pictures before towns and islands (dev.27-30, dev.112); period buttons and a Total column in the dashboard graph (dev.11-12, dev.21); player status buttons are chips (dev.53).
+
+**Dev report (dev builds only)**
+- "Copy report for Claude" has a profiler section (`tnt.perf`, dev.134-135, see `docs/profiling.md`), lists the game's own requests (dev.38), keeps problems across page reloads (dev.119) and has probes for troop moves and ledger, Town News rows, the training queue, spies and occupied towns. The Storage box of the report bar is updated every minute only while it is open (click it to refresh), and its own work is left out of the profiler numbers.

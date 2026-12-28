@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Docs brought up to date (3.5.0-dev.138)
+- CLAUDE.md (status, build command that keeps `dist/` untouched, new standing rules: sortable tables, own Highscore before online data, lazy tooltips, open items), `docs/features.md` (overview of dev.1 to dev.137), `docs/developer-readme.md` (dev counter, lazy tooltips, profiler, troops, helpers), `docs/profiling.md` (results so far), README. No code change.
+
 ### Tooltips built on hover instead of on every redraw (3.5.0-dev.137)
 - Ronny: "Feels better!" after dev.136. Profiler (dev.136, big empire): worst freeze 5 s -> 1.5 s, freezes 25.8 s -> 7.7 s per 42 s. What was left: every redraw of the tables built all 588 table tooltips at once (`attachTooltips` 685 ms per redraw, `nextCostFrame` 3.6 s and `incomingHtml` 0.7 s in total). Now `attachTooltips` only binds a hover handler; the tooltip is built when the mouse enters the cell (`bindToElement` accepts a function that returns `{ html, wide }`). Side effect: a tooltip shows the data of the moment you hover, not of the last redraw.
 - Unverified in the game: every tooltip of the Resources, Buildings, Army/Navy tables and headers must still show, with the same width as before.
