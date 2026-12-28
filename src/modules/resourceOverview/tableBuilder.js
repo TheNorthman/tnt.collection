@@ -60,6 +60,19 @@ const unitExtras = (kind, cityId) => {
     return { come, train };
 };
 // Table builder - Complete implementation matching working HTML structure
+// All building costs seen in the stored towns and the world discount learned from them. learnWorldDiscount compares every pair of entries
+// (quadratic), and nextCostInfo is asked hundreds of times per table redraw (one per building tooltip), so the pair is kept until the
+// stored data is saved again (tnt.core.storage.save counts the saves) or one second has passed. Profiler, dev.134 big empire: 7120 calls, 17.7 s.
+let costPoolCache = null;
+function costPool(cities) {
+    const saves = (tnt.core.storage && tnt.core.storage.saves) || 0, t = Date.now();
+    if (costPoolCache && costPoolCache.cities === cities && costPoolCache.saves === saves && t - costPoolCache.t < 1000) return costPoolCache;
+    const seen = [];
+    Object.values(cities).forEach(c => Object.values(c?.buildingCosts || {}).forEach(e => seen.push(e)));
+    costPoolCache = { cities, saves, t, seen, discount: learnWorldDiscount(seen) };
+    return costPoolCache;
+}
+
 tnt.tableBuilder = {
     // Config mode per table (gear button in the City header), see configMode.js
     configMode: { resources: false, buildings: false },
@@ -886,12 +899,11 @@ tnt.tableBuilder = {
         // The game's "Needed for level N" box counts levels waiting in the premium building queue too (seen: Barracks lvl 34, queued to 35, box says 36)
         const queuedTo = (Array.isArray(own.buildQueue?.items) ? own.buildQueue.items : []).filter(q => String(q.position) === String(b.position) && Number.isFinite(q.level)).reduce((m, q) => Math.max(m, q.level), 0);
         const level = Math.max(nextLevel({ level: b.level, underConstruction: b.underConstruction }), queuedTo + 1);
-        const seen = [];
-        Object.values(cities).forEach(c => Object.values(c?.buildingCosts || {}).forEach(e => seen.push(e)));
+        const { seen, discount } = costPool(cities);
         const direct = own.buildingCosts?.[b.position];
         const cost = direct && direct.type === type && direct.level === level
             ? { ...direct, approx: false }
-            : costFor({ type, level, reducers: reducerLevels(own.buildings) }, seen, learnWorldDiscount(seen));
+            : costFor({ type, level, reducers: reducerLevels(own.buildings) }, seen, discount);
         if (!cost) return null;
         const items = RESOURCES.filter(r => cost[r] !== 0 && cost[r] !== undefined).map(resource => ({ resource, value: cost[resource] }));
         if (!items.length && !cost.time) return null;

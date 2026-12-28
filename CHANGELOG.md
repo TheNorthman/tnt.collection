@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Slow Buildings tooltips on big empires fixed (3.5.0-dev.136)
+- Ronny's profiler report (dev.135, big empire, 13 towns): `nextCostInfo` was called 7120 times in 42 s and took 17.7 s of the 25.8 s the browser froze (up to 5 s per freeze, 99% TNT). Cause: every call rebuilt the list of all seen building costs and ran `learnWorldDiscount`, which compares every pair of entries, once per building tooltip, and all building tooltips are rebuilt on every town refresh. The list and the discount are now kept until the stored data is saved again (or 1 s passes). Small empire: 224 ms for 1700 calls, so it did not show there.
+- Unverified: needs a new profiler report from the big empire; the tooltip texts must stay the same. Still open: all tooltips are still built eagerly on each redraw (5880 per 10 redraws), `tooltip.nextCostFrame` itself (3.8 s) and `incomingHtml` (0.7 s).
+
 ### Profiler: report crash fixed (3.5.0-dev.135)
 - The profiler section failed with "padStart is not a function" when a number was 100 ms or more. Fixed; the dev.134 numbers were lost, so the measurement has to be repeated.
 

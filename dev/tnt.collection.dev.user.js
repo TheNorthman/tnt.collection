@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.135
+// @version      3.5.0-dev.136
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -597,6 +597,7 @@
     },
     // Save data to storage
     save() {
+      tnt.core.storage.saves = (tnt.core.storage.saves || 0) + 1;
       try {
         if (useNewStore) {
           if (!tnt.core.store.saveLegacyShape(tnt.data.storage)) tnt.core.debug.log("Error saving to the new storage keys", 1);
@@ -11747,6 +11748,15 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     }
     return { come, train };
   };
+  var costPoolCache = null;
+  function costPool(cities) {
+    const saves = tnt.core.storage && tnt.core.storage.saves || 0, t = Date.now();
+    if (costPoolCache && costPoolCache.cities === cities && costPoolCache.saves === saves && t - costPoolCache.t < 1e3) return costPoolCache;
+    const seen = [];
+    Object.values(cities).forEach((c) => Object.values(c?.buildingCosts || {}).forEach((e) => seen.push(e)));
+    costPoolCache = { cities, saves, t, seen, discount: learnWorldDiscount(seen) };
+    return costPoolCache;
+  }
   tnt.tableBuilder = {
     // Config mode per table (gear button in the City header), see configMode.js
     configMode: { resources: false, buildings: false },
@@ -12505,10 +12515,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const type = b.name;
       const queuedTo = (Array.isArray(own.buildQueue?.items) ? own.buildQueue.items : []).filter((q) => String(q.position) === String(b.position) && Number.isFinite(q.level)).reduce((m, q) => Math.max(m, q.level), 0);
       const level = Math.max(nextLevel({ level: b.level, underConstruction: b.underConstruction }), queuedTo + 1);
-      const seen = [];
-      Object.values(cities).forEach((c) => Object.values(c?.buildingCosts || {}).forEach((e) => seen.push(e)));
+      const { seen, discount } = costPool(cities);
       const direct = own.buildingCosts?.[b.position];
-      const cost = direct && direct.type === type && direct.level === level ? { ...direct, approx: false } : costFor({ type, level, reducers: reducerLevels(own.buildings) }, seen, learnWorldDiscount(seen));
+      const cost = direct && direct.type === type && direct.level === level ? { ...direct, approx: false } : costFor({ type, level, reducers: reducerLevels(own.buildings) }, seen, discount);
       if (!cost) return null;
       const items = RESOURCES.filter((r) => cost[r] !== 0 && cost[r] !== void 0).map((resource) => ({ resource, value: cost[resource] }));
       if (!items.length && !cost.time) return null;
