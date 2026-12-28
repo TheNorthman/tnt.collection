@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.4
+// @version      3.6.0-dev.5
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12021,17 +12021,18 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const allRoutes = routesWithEstimates(tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.movements?.fleets, cities).routes;
       sortedCityIds.forEach((id) => {
         const c = cities[id] || {};
-        const now = Date.now(), fl = incomingTo(tnt.data.storage.movements, id, now, null, c.cityName || c.name || null);
+        const now = Date.now(), routes = allRoutes;
+        const arrives = (f) => f.arriveAt + (f.loading && routes?.[routeKey(f)] ? routes[routeKey(f)] * 1e3 : 0);
+        const fl = incomingTo(tnt.data.storage.movements, id, now, null, c.cityName || c.name || null).sort((a, b) => arrives(a) - arrives(b));
         shipsIn[id] = shipsTotals(fl);
         const prog = (f) => f ? transportPlan(f, allRoutes, tnt.data.storage.fleetLoad, now) : null;
         const main = (f) => Object.entries(f.cargo || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
         const progs = (test) => fl.filter((f) => !f.troops && test(f)).slice(0, 5).map((f) => ({ v: prog(f), key: main(f) }));
         shipsIn[id].pctTransporter = progs((f) => f.ships?.transport || f.ships?.premium);
         shipsIn[id].pctFreighter = progs((f) => f.ships?.freighter);
-        const routes = allRoutes;
         const eta = (test) => {
           const f = fl.find((x) => !x.troops && test(x));
-          return f ? (f.arriveAt - now) / 1e3 + (f.loading && routes?.[routeKey(f)] ? routes[routeKey(f)] : 0) : null;
+          return f ? (arrives(f) - now) / 1e3 : null;
         };
         shipsIn[id].etaTransporter = eta((f) => f.ships?.transport || f.ships?.premium);
         shipsIn[id].etaFreighter = eta((f) => f.ships?.freighter);

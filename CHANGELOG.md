@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Transport column shows the earliest arrival (3.6.0-dev.5)
+- Ronny's screenshot: Kværndrup's Transport cell said 4h 52m while the tooltip listed a shipment due in about 1h 4m. The cell took the first fleet in the stored order (end of loading) and only then added the route's journey time for loading fleets, so a loading fleet could hide an earlier one. Now every fleet is ranked by its real arrival (end of loading + journey of the route when known), the cell time and the progress strips both start with the earliest (`transportInfo` in tableBuilder.js). Count unchanged.
+
 ### Occupiers and blockaders become tracked players (3.6.0-dev.1-4)
 - Ronny's screenshot: island tooltip "GAL02-M is being occupied by fernandochino[-IV-]", a player not in the Intelligence Center. Every town on the island on screen that has an occupier (or blockading fleet) now adds that player to the tracked players, on any island, by player id (name only as label); stopped players stay stopped, and we never add ourselves. The occupier's record keeps `occupies` (town, owner, island, since, seen); entries go away when the island shows the town free again.
 - The island data field names are not recorded: `occupierOf` (src/ikariam/normalize.js) reads any town key containing occup / blockad / besieg (number = id, text = name, trailing "[tag]" split off). - dev.2: the Mayor's Town News rows "The city X, that is on your island, has been occupied by troops from <town>." / "The port of X ... by a fleet from <town>." are read too (`parseOccupationNews`); the news names the attacking TOWN, so its owner is looked up by town name (island on screen, then towns on followed records) and that player is followed; unresolved rows stay in `playerTracker.occNews` and are retried at every island view.

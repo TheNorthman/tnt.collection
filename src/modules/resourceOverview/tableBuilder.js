@@ -141,7 +141,10 @@ tnt.tableBuilder = {
         const allRoutes = routesWithEstimates(tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.movements?.fleets, cities).routes;   // learned journey times plus estimates for the routes not timed yet
         sortedCityIds.forEach(id => {
             const c = cities[id] || {};
-            const now = Date.now(), fl = incomingTo(tnt.data.storage.movements, id, now, null, c.cityName || c.name || null);
+            const now = Date.now(), routes = allRoutes;
+            // arrival = end of loading + journey of the route when known; the list is sorted by that, so the earliest arrival comes first (dev.5)
+            const arrives = (f) => f.arriveAt + (f.loading && routes?.[routeKey(f)] ? routes[routeKey(f)] * 1000 : 0);
+            const fl = incomingTo(tnt.data.storage.movements, id, now, null, c.cityName || c.name || null).sort((a, b) => arrives(a) - arrives(b));
             shipsIn[id] = shipsTotals(fl);
             // the next transport of each kind (fleets come soonest first): how far it has come is the cell's background
             const prog = (f) => (f ? transportPlan(f, allRoutes, tnt.data.storage.fleetLoad, now) : null);
@@ -152,8 +155,7 @@ tnt.tableBuilder = {
             shipsIn[id].pctTransporter = progs(f => f.ships?.transport || f.ships?.premium);
             shipsIn[id].pctFreighter = progs(f => f.ships?.freighter);
             // time to the next arrival of each kind (loading counts with the journey time of the route when known)
-            const routes = allRoutes;
-            const eta = (test) => { const f = fl.find(x => !x.troops && test(x)); return f ? (f.arriveAt - now) / 1000 + (f.loading && routes?.[routeKey(f)] ? routes[routeKey(f)] : 0) : null; };
+            const eta = (test) => { const f = fl.find(x => !x.troops && test(x)); return f ? (arrives(f) - now) / 1000 : null; };
             shipsIn[id].etaTransporter = eta(f => f.ships?.transport || f.ships?.premium);
             shipsIn[id].etaFreighter = eta(f => f.ships?.freighter);
         });
