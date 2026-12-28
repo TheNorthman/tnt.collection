@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.5.0-dev.134
+// @version      3.5.0-dev.135
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -16483,7 +16483,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         last = t;
       }, 250);
     })();
-    const f1 = (x) => x >= 100 ? Math.round(x) : x.toFixed(x >= 10 ? 1 : 2);
+    const f1 = (x) => String(x >= 100 ? Math.round(x) : x.toFixed(x >= 10 ? 1 : 2));
     const kc = (n2) => n2 < 1e3 ? `${n2}` : n2 < 1e6 ? `${(n2 / 1e3).toFixed(0)}k` : `${(n2 / 1e6).toFixed(1)}M`;
     function table(rows2, sortBy, limit) {
       const out = rows2.sort((a, b) => b[sortBy] - a[sortBy]).slice(0, limit).map((s) => `${String(s.n).padStart(6)} ${f1(s.total).padStart(8)} ${f1(s.self).padStart(8)} ${f1(s.max).padStart(7)} ${f1(s.total / s.n).padStart(7)} ${String(s.prev || s.cur).padStart(5)} ${s.chars ? kc(s.chars).padStart(6) : "     -"}  ${s.name}`);

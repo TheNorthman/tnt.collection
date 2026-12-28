@@ -256,7 +256,7 @@ if (__TNT_DEBUG__) (function () {
     })();
 
     // ---- report ---------------------------------------------------------------------------------------------------------------------
-    const f1 = (x) => (x >= 100 ? Math.round(x) : x.toFixed(x >= 10 ? 1 : 2));
+    const f1 = (x) => String(x >= 100 ? Math.round(x) : x.toFixed(x >= 10 ? 1 : 2));
     const kc = (n) => (n < 1000 ? `${n}` : n < 1e6 ? `${(n / 1000).toFixed(0)}k` : `${(n / 1e6).toFixed(1)}M`);
     function table(rows, sortBy, limit) {
         const out = rows.sort((a, b) => b[sortBy] - a[sortBy]).slice(0, limit)

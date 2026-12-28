@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Profiler: report crash fixed (3.5.0-dev.135)
+- The profiler section failed with "padStart is not a function" when a number was 100 ms or more. Fixed; the dev.134 numbers were lost, so the measurement has to be repeated.
+
 ### Profiler for big empires (3.5.0-dev.134)
 - Ronny: the two big empires sometimes take seconds to react, the small one is fine. Dev builds now measure TNT's own work and add a `## profiler (tnt.perf)` section to "Copy report for Claude": every TNT function (calls, total, self, max, per minute, JSON characters), timers, observers, jQuery handlers and bus listeners by creation site, JSON and localStorage cost, jQuery DOM work and slow selectors, browser long tasks with TNT's share, event loop stalls, DOM size and heap. How to read it: `docs/profiling.md`. Dev only; release builds are unchanged. The Storage box now refreshes only while it is open.
 - Unverified: not yet run on a big empire (tested only in a blank page with stubs).
