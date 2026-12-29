@@ -1197,7 +1197,6 @@ export function panelHtml() {
     if (nav.v === 'player') { const rec = navRec(); if (rec) return `${STYLE}<div class="tntPlayers" style="width:100%">${playerDetail(rec)}</div>`; nav = { v: 'dash' }; }
     return `${STYLE}${dashboard(recs)}`;
 }
-export function setNav(n) { nav = n; }
 export function optionsHtml() {
     return `<div class="tntBox"><div class="content" style="padding:6px 8px;">The player tracker, spy and donation data are in the <a class="tntPtGo" data-open-ic="1">Intelligence Center</a> (the eye button next to Refresh in the TNT panel).</div></div>`;
 }

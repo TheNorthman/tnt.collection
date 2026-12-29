@@ -34,7 +34,7 @@ TNT Collection: a userscript (Tampermonkey) for the browser game Ikariam, rewrit
 - `src/core/`: bus, store (namespaced storage and migration), modules lifecycle, plugin host, settings, options dialog, debug console.
 - `src/ikariam/`: the only place that may touch game globals (`ikariam`, `ajax.Responder`, `ajaxHandlerCall`, `#js_*`): observer and hook, read-only getters `tnt.ikariam.get.*`, actions `tnt.ikariam.do.*`. Files named `legacy-*` (and `tnt.get/is/has`) are scheduled for removal.
 - `src/modules/*`: features (resourceOverview, citySwitcher, tooltip, uiTweaks, viewTweaks, islandInfo, layoutKeeper, cityOrder, shipping, advisorAlerts, diplomacyInbox, playerTracker = Intelligence Center with battles, spies, graphs, highscore and online-data readers).
-- `src/shared/`: helpers. `test/`: equivalence, lint ratchet, unit tests (not bundled). `capture/`: Playwright recorder and verifier. `scratch/`: experiments, not built.
+- `src/shared/`: helpers. `test/`: equivalence, lint ratchet, unit tests (not bundled). `capture/`: Playwright recorder and verifier. 
 - `dist/`: committed build output (the update channel); rebuild only at release steps. Dev builds also contain the dev-only report bar (`__TNT_DEBUG__`, compiled out of release builds).
 - `docs/architecture/`: `game-mechanics.md` (rules of the game; every mechanic we find goes there, Ronny's standing rule), `restructure-plan-v1.md` (progress notes at the end), `ikariam-event-vocabulary-v1.md` (event and getter spec), `capture-prompts.md`. Read the plan first when continuing the restructure. `docs/developer-readme.md` has more detail.
 

@@ -1,5 +1,4 @@
 // shipMath.js: the arithmetic of the shipping dialog (no game access, unit tested). Every amount is a whole number of ships.
-export const RESERVE_KEYS = ['fixed', 'pct', 'hours', 'queue', 'safe'];
 
 // What the source town keeps. reserves: { fixed: {on, value}, pct: {on, value}, hours: {on, value}, queue: {on}, safe: {on} }.
 // src: { stock, capacity, use (goods per hour of own use, 0 when unknown), safe, queue (cost of queued upgrades in this resource) }.

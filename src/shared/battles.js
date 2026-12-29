@@ -43,7 +43,6 @@ export const opponent = (b, ownTowns = []) => { const me = mySide(b, ownTowns); 
 export const sorted = (store) => Object.values(store.battles).sort((a, b) => (b.at || 0) - (a.at || 0));
 // name: one name or a list (the player's current name and the names he had before: reports only carry names, no ids)
 export const withPlayer = (store, name, ownTowns = []) => { const names = new Set([].concat(name).map(norm).filter(Boolean)); return sorted(store).filter(b => names.has(norm(opponent(b, ownTowns))) || names.has(norm(b.attacker?.name)) || names.has(norm(b.defender?.name)) || names.has(norm(b.owner?.name))); };
-export const withIsland = (store, x, y) => sorted(store).filter(b => b.x === x && b.y === y);
 export function tally(list, ownTowns = []) { const t = { won: 0, lost: 0, draw: 0, missing: 0, '?': 0 }; for (const b of list) t[outcomeOf(b, ownTowns)]++; return t; }
 
 export function mergeDetail(store, d) {

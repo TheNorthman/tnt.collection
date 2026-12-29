@@ -1,6 +1,5 @@
 // savedMessages.js: the list of Diplomatic Advisor messages the player chose to keep ("Save to TNT").
 // Pure helpers, no DOM and no game globals. Every field is plain text (other players write these messages, so nothing is stored as HTML).
-export const FIELDS = ['sender', 'subject', 'town', 'date', 'body'];
 const MAX_BODY = 5000, MAX_FIELD = 300, MAX_ITEMS = 500;
 
 const clean = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);

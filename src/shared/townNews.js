@@ -32,7 +32,6 @@ export function serverOffsetMs(text, now = Date.now()) {
     return Math.round((wall - now) / 1800000) * 1800000;
 }
 
-export const eventMs = (e, offsetMs) => Date.UTC(e.y, e.mo - 1, e.d, e.h, e.mi) - offsetMs;
 
 // Cinetheatre bonus rows of the Town News (markup text seen 2026-12-25, screenshot; the tr markup is assumed to be like the other rows):
 // "You have activated a bonus in the Cinetheater: Building material production + 10 % for 12 hrs" / "... Luxury Resource Bonus + 10 % for 12 hrs".

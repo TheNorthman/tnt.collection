@@ -478,4 +478,3 @@ export const shippingModule = {
     destroy() { state.handlers.forEach(([n, f]) => document.removeEventListener(n, f)); state.handlers = []; closeDialog(); }
 };
 tnt.core.modules.register(shippingModule);
-export const _test = { townFacts };

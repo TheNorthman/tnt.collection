@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Dead code removed (3.6.0-dev.6)
+- Audit on request: removed the unused exports `setNav` (playerTracker), `_test` (shipping), `withIsland` (battles), `MOVEMENT_MAX_AGE` (incoming), `FIELDS` (savedMessages), `RESERVE_KEYS` (shipMath), `eventMs` (townNews) and the unused `scratch/` folder. No behaviour change.
+- Kept on purpose: `tnt.utils.switchToCity` and `tnt.utils.buildingExistsInAnyCity` have no callers, but they are part of the equivalence baseline surface (the test cannot run on the cloud box); they go with step 9 together with a baseline update.
+
 ### Transport column shows the earliest arrival (3.6.0-dev.5)
 - Ronny's screenshot: Kværndrup's Transport cell said 4h 52m while the tooltip listed a shipment due in about 1h 4m. The cell took the first fleet in the stored order (end of loading) and only then added the route's journey time for loading fleets, so a loading fleet could hide an earlier one. Now every fleet is ranked by its real arrival (end of loading + journey of the route when known), the cell time and the progress strips both start with the earliest (`transportInfo` in tableBuilder.js). Count unchanged.
 
