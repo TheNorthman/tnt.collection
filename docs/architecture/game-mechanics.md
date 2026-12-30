@@ -464,3 +464,9 @@ The Mayor's Town News (tradeAdvisor, Town News tab) reports occupations in text 
 - Artillery: 5 slots of 6 Mortars (30). Anti-air: 2 slots of 30 Gyrocopters (60). Bombers: 2 slots of 15 Balloon-Bombardiers (30).
 - Cooks and Doctors were not sent in this preview. That they stand outside the grid is **assumed**.
 TNT's "Big Full Army" (`src/shared/fullForce.js`) is this set plus 40 Cooks and 5 Doctors (a proposal, not a game rule).
+
+## Cooks and Doctors in land battles (from the Ikariam fandom wiki and a player war guide, read 2026-12-30; status: assumed, nothing seen in our own data)
+- Cook: gives back 1 morale point per cook each round. Morale starts at 100 %, the standard drop is 10 % per round and varies (losses, wall, army size, number of allies and enemies). The wiki and the guide say about 30 cooks keep morale at 100 % for a whole battle. Waves of the same player share cooks; allies do not.
+- Doctor: heals 200 hit points each round, at the start of the round, spread over injured units; not machines (Steam Giant, Mortar, Gyrocopter, Bombardier) and not dead units. In the Big Full Army that leaves Swordsmen and Sulphur Carabineers.
+- Both stand in the reserve outside the battle lines, are unlimited, never fight and cannot be killed.
+- Sources: ikariam.fandom.com pages Unit-ship:Cook, Unit-ship:Doctor, Land_battle.
