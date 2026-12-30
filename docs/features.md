@@ -319,6 +319,9 @@ Open the Mayor's Town News: finished unit production (Barracks rows with unit pi
 
 ## Quick send of troops (dev.62, 2026-12-25)
 Army and Navy tables: click a unit cell to select it (Ctrl+click for more), click a town name to deploy everything selected there. Right click: select helpers, deploy all/half, choose amounts. Dry run is on by default (Options > Shipping). Unverified in the game.
+## Big Full Army boxes (3.6.0-dev.7)
+The Army table has an **Armies** column next to the town. A Big Full Army is 112 Steam Giants, 84 Sulphur Carabineers, 240 Swordsmen, 30 Mortars, 60 Gyrocopters, 30 Balloon-Bombardiers, 40 Cooks and 5 Doctors at home. Each complete one is a green box; the next incomplete one is a box from yellow to red (the fewer units, the redder). Hover a box for its units and what is missing. Drag it onto another town's row to deploy its units there (the same quick send as above, so the dry run option applies). The Total row counts the complete armies. Unverified in the game.
+
 - **Luxury icon before places** (dev.112): towns, islands and battle towns in the Intelligence Center carry the island's luxury good icon (own towns and tracked players' towns are matched by name for the report's 'from <town>').
 
 **Luxury good picture on town names**: your own towns carry the picture of their trade good in the game's lists and in every TNT table and tooltip. Since dev.116 the Military window (Troop movements origin and target, Occupied Cities/Ports Town and Island columns) and the Transport tooltip show it for other players' towns too, taken from the island the town stands on (islands the game has shown you, the General's list, followed players). A town on an island TNT has not seen yet has no picture. Spots not covered because the markup is not recorded: Combat reports text, Trade advisor, Diplomacy messages.

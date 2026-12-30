@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.6
+// @version      3.6.0-dev.7
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -11650,6 +11650,49 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     return out + html.slice(pos);
   }
 
+  // src/shared/fullForce.js
+  var BIG_FULL_ARMY = {
+    s308: 112,
+    // Steam Giant
+    s304: 84,
+    // Sulphur Carabineer
+    s302: 240,
+    // Swordsman
+    s305: 30,
+    // Mortar
+    s312: 60,
+    // Gyrocopter
+    s309: 30,
+    // Balloon-Bombardier
+    s310: 40,
+    // Cook
+    s311: 5
+    // Doctor
+  };
+  function forceBoxes(counts, set = BIG_FULL_ARMY) {
+    const codes = Object.keys(set);
+    const have = (c) => Math.max(0, Math.floor(Number(counts?.[c]) || 0));
+    const size = codes.reduce((a, c) => a + set[c], 0);
+    const full = Math.min(...codes.map((c) => Math.floor(have(c) / set[c])));
+    const boxes = [];
+    for (let i = 0; i < full; i++) boxes.push({ full: true, units: { ...set }, missing: {}, ratio: 1 });
+    const units = {}, missing = {};
+    let there = 0;
+    for (const c of codes) {
+      const n2 = Math.min(set[c], have(c) - full * set[c]);
+      if (n2 > 0) {
+        units[c] = n2;
+        there += n2;
+      }
+      if (n2 < set[c]) missing[c] = set[c] - n2;
+    }
+    if (there) boxes.push({ full: false, units, missing, ratio: there / size });
+    return boxes;
+  }
+  function boxColor(box2) {
+    return box2.full ? "#3fae3f" : `hsl(${Math.round(55 * box2.ratio)}, 90%, 50%)`;
+  }
+
   // src/modules/resourceOverview/troopSend.js
   var sel = /* @__PURE__ */ new Set();
   var selKind = null;
@@ -11733,8 +11776,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     return bySrc;
   }
   async function send(dstId, wanted = (src, code) => atHome(src, code, selKind)) {
-    const kind = selKind;
-    const bySrc = plan(dstId, wanted);
+    await deployFrom(dstId, selKind, plan(dstId, wanted));
+  }
+  async function deployFrom(dstId, kind, bySrc) {
     const srcs = Object.keys(bySrc);
     if (!srcs.length) {
       toast2("TNT: nothing to send there (the selected units are already in that town or none are at home).");
@@ -11770,6 +11814,52 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     }
     toast2(`${dry ? "TNT dry run, nothing was sent. Would deploy " : "Deployed "}${lines2.join("; ")}`);
     clear();
+  }
+  var drag = null;
+  function dropRow(e) {
+    const tr = drag && e.target.closest?.("#tnt_army_table tr[data-city-id]");
+    return tr && String(tr.dataset.cityId) !== drag.src ? tr : null;
+  }
+  var lit = null;
+  function light(tr) {
+    if (lit === tr) return;
+    if (lit) lit.style.outline = "";
+    lit = tr;
+    if (tr) {
+      tr.style.outline = "3px solid #2e7d32";
+      tr.style.outlineOffset = "-2px";
+    }
+  }
+  function bindDrag() {
+    document.addEventListener("dragstart", (e) => {
+      const box2 = e.target.closest?.(".tnt_fullbox");
+      drag = box2 ? { src: String(box2.dataset.cityId), index: Number(box2.dataset.box) } : null;
+      if (!box2) return;
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", "Big Full Army");
+      $(box2).trigger("mouseout");
+    });
+    document.addEventListener("dragover", (e) => {
+      const tr = dropRow(e);
+      light(tr);
+      if (tr) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+      }
+    });
+    document.addEventListener("drop", (e) => {
+      const tr = dropRow(e), from = drag;
+      light(null);
+      drag = null;
+      if (!tr) return;
+      e.preventDefault();
+      const box2 = forceBoxes(tnt.data.storage.city?.[from.src]?.army)[from.index];
+      if (box2) deployFrom(tr.dataset.cityId, "army", { [from.src]: box2.units });
+    });
+    document.addEventListener("dragend", () => {
+      light(null);
+      drag = null;
+    });
   }
   function closeMenu() {
     document.getElementById("tntTroopMenu")?.remove();
@@ -11906,6 +11996,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       }
     }, true);
     document.addEventListener("contextmenu", onContext);
+    bindDrag();
   }
 
   // src/modules/resourceOverview/tableBuilder.js
@@ -12526,8 +12617,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const showMove = settings.showTransportMilitary !== false && (enRoute.any || tnt.settings.get("cityTransportOnlyWhenComing", true) === false) && !this.configMode[type];
       let html = `<table id="tnt_${type}_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>`;
       html += '<tr class="tnt_category_header"><th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th>';
-      html += `<th colspan="${defs.length + 2}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th>${showMove ? '<th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">Transport</th>' : ""}</tr>`;
+      html += `<th colspan="${defs.length + (kind === "army" ? 3 : 2)}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th>${showMove ? '<th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">Transport</th>' : ""}</tr>`;
       html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">City</div></th>';
+      if (kind === "army") html += `<th class="tnt_center" title="Big Full Army: one box per army. Green = complete, yellow to red = units missing. Drag a box onto another town to send it." style="${th}">Armies</th>`;
       defs.forEach((u) => {
         const helpUrl = `?view=unitdescription&${kind === "army" ? "unitId" : "shipId"}=${u.code.slice(1)}&helpId=${kind === "army" ? 9 : 10}`;
         html += `<th class="tnt_center" style="${th}"><span class="tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="unit:${u.code}" style="display:inline-block;line-height:0;"><a href="#" class="tnt_unit_help" style="display:inline-block;line-height:0;" onclick="ajaxHandlerCall('${helpUrl}');return false;">` + (u.sprite ? `<span class="tnt_unit_sprite" style="display:inline-block;vertical-align:middle;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;${headDim(u)}"></span>` : u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" alt="${u.name}" src="${u.icon}">` : `<span>${u.name.slice(0, 2)}</span>`) + "</a></span></th>";
@@ -12546,6 +12638,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         for (const [c, n2] of Object.entries(t)) (coming[id] || (coming[id] = {}))[c] = (coming[id][c] || 0) + n2;
       }
       const tags = (come, train, titleCome, titleTrain) => come || train ? `<span style="float:left;font-size:9px;line-height:14px;font-weight:normal;">${come ? `<span style="color:#2a7a2a;" title="${titleCome}">+${come.toLocaleString()}</span>` : ""}${come && train ? " " : ""}${train ? `<span style="color:#c0392b;" title="${titleTrain}">+${train.toLocaleString()}</span>` : ""}</span>` : "";
+      let fullArmies = 0;
       sortedCityIds.forEach((cityId) => {
         const city = cities[cityId];
         if (!city) return;
@@ -12554,6 +12647,11 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         html += `<tr data-city-id="${cityId}"${isCurrentCity ? ' class="tnt_selected"' : ""}>`;
         html += `<td class="tnt_city tnt_left${progressClass}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood)} ${tnt.get.city.name(cityId)}</a></td>`;
         const known = city[kind] !== null && city[kind] !== void 0;
+        if (kind === "army") {
+          const boxes = known ? forceBoxes(city.army) : [];
+          fullArmies += boxes.filter((b) => b.full).length;
+          html += `<td class="tnt_fullarmy" style="padding:2px 3px;border:1px solid #000;background-color:#fdf7dd;text-align:left;white-space:nowrap;line-height:0;">${boxes.map((b, i) => `<div draggable="true" class="tnt_fullbox tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="fullArmy:${i}" data-city-id="${cityId}" data-box="${i}" style="display:inline-block;width:14px;height:16px;margin:1px;border:1px solid #3b2a10;border-radius:3px;cursor:grab;background:${boxColor(b)};"></div>${i % 5 === 4 ? "<br>" : ""}`).join("")}</td>`;
+        }
         let sum2 = 0;
         defs.forEach((u) => {
           const n2 = known ? city[kind][u.code] || 0 : 0;
@@ -12578,6 +12676,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         html += "</tr>";
       });
       html += '<tr><td class="tnt_total" style="padding:4px;text-align:left;border:1px solid #000;background-color:#faeac6;font-weight:bold;">Total</td>';
+      if (kind === "army") html += `<td class="tnt_total" title="Complete Big Full Armies in all towns" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num12(fullArmies)}</td>`;
       let all = 0;
       defs.forEach((u) => {
         const n2 = totals[u.code] || 0;
@@ -15870,6 +15969,23 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         notes: [`Each: ${fmt(each)} damage, ${fmt(st.hp)} hit points, ${fmt(Math.round(upkeepAfter(st.upkeep || 0, kind === "fleet" ? "fleet" : "army") * 100) / 100)} upkeep (gold per hour${upkeepFactor(kind === "fleet" ? "fleet" : "army") === null ? ", before research" : ", after research"}), ${fmt(st.citizens || 0)} inhabitants. Base values.`]
       });
     },
+    // One Big Full Army box of the Army table: what it holds and what is missing.
+    fullArmyTip(index, cityId) {
+      const city = tnt.data.storage.city?.[cityId], box2 = forceBoxes(city?.army)[index];
+      if (!box2) return null;
+      const rows2 = Object.entries(BIG_FULL_ARMY).map(([code, need2]) => {
+        const u = TNT_ARMY_UNITS.find((x) => x.code === code), n2 = box2.units[code] || 0;
+        return { sw: null, cells: [`${spriteIcon(u)}${u.name}`, bold(fmt(n2)), n2 < need2 ? bold(fmt(need2 - n2), TIP_COLORS.red) : ""] };
+      });
+      return tip({
+        minWidth: 220,
+        title: `Big Full Army \xB7 ${cityLabel(city, cityId)}`,
+        tag: box2.full ? "complete" : `${Math.floor(box2.ratio * 100)}%`,
+        tagKind: box2.full ? "good" : "bad",
+        chipLines: [[tnt.tooltip.legendTable(["Unit", "Here", box2.full ? "" : "Missing"], rows2)]],
+        notes: [`Drag the box onto another town to send ${box2.full ? "this army" : "these units"}.`]
+      });
+    },
     // Damage cell of the Army / Navy table (cityId 'all' = the Total row): max damage per unit type, count x strongest weapon.
     damageTip(cityId, kind) {
       const navy = kind === "fleet";
@@ -16395,6 +16511,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         case "townHallHeader":
           return tnt.tooltip.townHallHeaderTip();
         default:
+          if (typeof what === "string" && what.startsWith("fullArmy:")) return tnt.tooltip.fullArmyTip(Number(what.slice(9)), String(cityId));
           if (typeof what === "string" && what.startsWith("unit:")) return tnt.tooltip.unitTip(what.slice(5));
           if (typeof what === "string" && what.startsWith("unitcell:")) return tnt.tooltip.unitCellTip(what.slice(9), String(cityId));
           return null;

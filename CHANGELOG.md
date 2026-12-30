@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Big Full Army boxes (3.6.0-dev.7)
+- Ronny: the Army table has an "Armies" column next to the town. One green box per Big Full Army the town holds, plus one box from yellow to red for the next, incomplete one; hover shows what it holds and what is missing. Drag a box onto another town's row to deploy those units there (the quick send, so the dry run option applies). The Total row counts the complete armies.
+- Big Full Army (`src/shared/fullForce.js`): 112 Steam Giants, 84 Sulphur Carabineers, 240 Swordsmen, 30 Mortars, 60 Gyrocopters, 30 Balloon-Bombardiers, 40 Cooks, 5 Doctors. Cooks and Doctors are a proposal, not confirmed. Navy later.
+- Unverified in the game: dragging with the real table, and a real (not dry run) send of a box.
+
 ### Dead code removed (3.6.0-dev.6)
 - Audit on request: removed the unused exports `setNav` (playerTracker), `_test` (shipping), `withIsland` (battles), `MOVEMENT_MAX_AGE` (incoming), `FIELDS` (savedMessages), `RESERVE_KEYS` (shipMath), `eventMs` (townNews) and the unused `scratch/` folder. No behaviour change.
 - Kept on purpose: `tnt.utils.switchToCity` and `tnt.utils.buildingExistsInAnyCity` have no callers, but they are part of the equivalence baseline surface (the test cannot run on the cloud box); they go with step 9 together with a baseline update.

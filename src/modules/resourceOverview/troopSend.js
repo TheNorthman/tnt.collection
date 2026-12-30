@@ -4,6 +4,7 @@
 import { tnt } from '../../core/tnt.js';
 import { applyTransfer } from '../../shared/troopLedger.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
+import { forceBoxes } from '../../shared/fullForce.js';
 
 const sel = new Set();            // 'cityId|code'
 let selKind = null;               // 'army' | 'fleet'
@@ -74,8 +75,11 @@ function plan(dstId, wanted) {
 }
 
 export async function send(dstId, wanted = (src, code) => atHome(src, code, selKind)) {
-    const kind = selKind;
-    const bySrc = plan(dstId, wanted);
+    await deployFrom(dstId, selKind, plan(dstId, wanted));
+}
+
+// Sends { srcId: { code: n } } to one town: the quick send of the selection and the dragged Big Full Army box.
+async function deployFrom(dstId, kind, bySrc) {
     const srcs = Object.keys(bySrc);
     if (!srcs.length) { toast('TNT: nothing to send there (the selected units are already in that town or none are at home).'); return; }
     const dry = isDry();
@@ -95,6 +99,45 @@ export async function send(dstId, wanted = (src, code) => atHome(src, code, selK
     if (!dry) { try { tnt.core.storage.save(); tnt.dataCollector.show(); } catch (e) { /* redrawn at the next update */ } }
     toast(`${dry ? 'TNT dry run, nothing was sent. Would deploy ' : 'Deployed '}${lines.join('; ')}`);
     clear();
+}
+
+// ---- dragging a Big Full Army box onto another town's row ----
+let drag = null;   // { src, index } while a box is dragged
+function dropRow(e) {
+    const tr = drag && e.target.closest?.('#tnt_army_table tr[data-city-id]');
+    return tr && String(tr.dataset.cityId) !== drag.src ? tr : null;
+}
+let lit = null;
+function light(tr) {
+    if (lit === tr) return;
+    if (lit) lit.style.outline = '';
+    lit = tr;
+    if (tr) { tr.style.outline = '3px solid #2e7d32'; tr.style.outlineOffset = '-2px'; }
+}
+function bindDrag() {
+    document.addEventListener('dragstart', (e) => {
+        const box = e.target.closest?.('.tnt_fullbox');
+        drag = box ? { src: String(box.dataset.cityId), index: Number(box.dataset.box) } : null;
+        if (!box) return;
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', 'Big Full Army');
+        $(box).trigger('mouseout');   // the box's tooltip would otherwise stay over the rows while dragging
+    });
+    document.addEventListener('dragover', (e) => {
+        const tr = dropRow(e);
+        light(tr);
+        if (tr) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }
+    });
+    document.addEventListener('drop', (e) => {
+        const tr = dropRow(e), from = drag;
+        light(null); drag = null;
+        if (!tr) return;
+        e.preventDefault();
+        // the box is worked out again: the counts may have changed while it was dragged
+        const box = forceBoxes(tnt.data.storage.city?.[from.src]?.army)[from.index];
+        if (box) deployFrom(tr.dataset.cityId, 'army', { [from.src]: box.units });
+    });
+    document.addEventListener('dragend', () => { light(null); drag = null; });
 }
 
 // ---- right-click menu and the dialog ----
@@ -175,4 +218,5 @@ export function bind() {
         if (cell.matches('td.tnt_city') && sel.size && selKind === kind && cityId) { e.preventDefault(); e.stopImmediatePropagation(); send(cityId); }
     }, true);
     document.addEventListener('contextmenu', onContext);
+    bindDrag();
 }

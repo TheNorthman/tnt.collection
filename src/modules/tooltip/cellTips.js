@@ -19,6 +19,7 @@ import { warehouseSafe, wineOutlook } from '../../shared/cityFacts.js';
 import { incomingTo, cargoTotals, journeyProgress, routeKey, routesWithEstimates } from '../../shared/incoming.js';
 import { troopsTo, unitIconUrl } from '../../ikariam/troopView.js';
 import { pendingUnits } from '../../shared/trainingQueue.js';
+import { BIG_FULL_ARMY, forceBoxes } from '../../shared/fullForce.js';
 
 // Wine runway bar (full = 14 days; red under 1 day, orange 1 to 7, green over 7), shared by the resource and the town tooltip
 const RES_INDEX = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
@@ -764,6 +765,19 @@ Object.assign(tnt.tooltip, {
             notes: [`Each: ${fmt(each)} damage, ${fmt(st.hp)} hit points, ${fmt(Math.round(upkeepAfter(st.upkeep || 0, kind === 'fleet' ? 'fleet' : 'army') * 100) / 100)} upkeep (gold per hour${upkeepFactor(kind === 'fleet' ? 'fleet' : 'army') === null ? ', before research' : ', after research'}), ${fmt(st.citizens || 0)} inhabitants. Base values.`] });
     },
 
+    // One Big Full Army box of the Army table: what it holds and what is missing.
+    fullArmyTip(index, cityId) {
+        const city = tnt.data.storage.city?.[cityId], box = forceBoxes(city?.army)[index];
+        if (!box) return null;
+        const rows = Object.entries(BIG_FULL_ARMY).map(([code, need]) => {
+            const u = TNT_ARMY_UNITS.find(x => x.code === code), n = box.units[code] || 0;
+            return { sw: null, cells: [`${spriteIcon(u)}${u.name}`, bold(fmt(n)), n < need ? bold(fmt(need - n), TIP_COLORS.red) : ''] };
+        });
+        return tip({ minWidth: 220, title: `Big Full Army · ${cityLabel(city, cityId)}`, tag: box.full ? 'complete' : `${Math.floor(box.ratio * 100)}%`, tagKind: box.full ? 'good' : 'bad',
+            chipLines: [[tnt.tooltip.legendTable(['Unit', 'Here', box.full ? '' : 'Missing'], rows)]],
+            notes: [`Drag the box onto another town to send ${box.full ? 'this army' : 'these units'}.`] });
+    },
+
     // Damage cell of the Army / Navy table (cityId 'all' = the Total row): max damage per unit type, count x strongest weapon.
     damageTip(cityId, kind) {
         const navy = kind === 'fleet';
@@ -1229,6 +1243,7 @@ Object.assign(tnt.tooltip, {
             case 'finances': return tnt.tooltip.financesTip();
             case 'townHallHeader': return tnt.tooltip.townHallHeaderTip();
             default:
+                if (typeof what === 'string' && what.startsWith('fullArmy:')) return tnt.tooltip.fullArmyTip(Number(what.slice(9)), String(cityId));
                 if (typeof what === 'string' && what.startsWith('unit:')) return tnt.tooltip.unitTip(what.slice(5));
                 if (typeof what === 'string' && what.startsWith('unitcell:')) return tnt.tooltip.unitCellTip(what.slice(9), String(cityId));
                 return null;

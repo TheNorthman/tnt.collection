@@ -34,6 +34,7 @@ import { orderTableColumns, moveColumn } from './columnOrder.js';
 import { applyConfigMode, HIDE_OPTION } from './configMode.js';
 import { pendingUnits, settleTraining } from '../../shared/trainingQueue.js';
 import { transferOf } from '../../shared/troopLedger.js';
+import { forceBoxes, boxColor } from '../../shared/fullForce.js';
 import { moodFace, empireMood } from '../../shared/mood.js';
 import { bind as bindTroopSend, paint as paintTroopSend } from './troopSend.js';
 
@@ -687,8 +688,9 @@ tnt.tableBuilder = {
         const showMove = settings.showTransportMilitary !== false && (enRoute.any || tnt.settings.get('cityTransportOnlyWhenComing', true) === false) && !this.configMode[type];
         let html = `<table id="tnt_${type}_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>`;
         html += '<tr class="tnt_category_header"><th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th>';
-        html += `<th colspan="${defs.length + 2}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th>${showMove ? '<th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">Transport</th>' : ''}</tr>`;
+        html += `<th colspan="${defs.length + (kind === 'army' ? 3 : 2)}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th>${showMove ? '<th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">Transport</th>' : ''}</tr>`;
         html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">City</div></th>';
+        if (kind === 'army') html += `<th class="tnt_center" title="Big Full Army: one box per army. Green = complete, yellow to red = units missing. Drag a box onto another town to send it." style="${th}">Armies</th>`;
         defs.forEach(u => {
             // Game help link (format taken from the Empire Overview script): army ?view=unitdescription&unitId=<id>&helpId=9, ships ?view=unitdescription&shipId=<id>&helpId=10
             const helpUrl = `?view=unitdescription&${kind === 'army' ? 'unitId' : 'shipId'}=${u.code.slice(1)}&helpId=${kind === 'army' ? 9 : 10}`;
@@ -709,6 +711,7 @@ tnt.tableBuilder = {
             for (const [c, n] of Object.entries(t)) (coming[id] ||= {})[c] = (coming[id][c] || 0) + n;
         }
         const tags = (come, train, titleCome, titleTrain) => (come || train) ? `<span style="float:left;font-size:9px;line-height:14px;font-weight:normal;">${come ? `<span style="color:#2a7a2a;" title="${titleCome}">+${come.toLocaleString()}</span>` : ''}${come && train ? ' ' : ''}${train ? `<span style="color:#c0392b;" title="${titleTrain}">+${train.toLocaleString()}</span>` : ''}</span>` : '';
+        let fullArmies = 0;
         sortedCityIds.forEach(cityId => {
             const city = cities[cityId];
             if (!city) return;
@@ -717,6 +720,11 @@ tnt.tableBuilder = {
             html += `<tr data-city-id="${cityId}"${isCurrentCity ? ' class="tnt_selected"' : ''}>`;
             html += `<td class="tnt_city tnt_left${progressClass}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood)} ${tnt.get.city.name(cityId)}</a></td>`;
             const known = city[kind] !== null && city[kind] !== undefined;
+            if (kind === 'army') {
+                const boxes = known ? forceBoxes(city.army) : [];
+                fullArmies += boxes.filter(b => b.full).length;
+                html += `<td class="tnt_fullarmy" style="padding:2px 3px;border:1px solid #000;background-color:#fdf7dd;text-align:left;white-space:nowrap;line-height:0;">${boxes.map((b, i) => `<div draggable="true" class="tnt_fullbox tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="fullArmy:${i}" data-city-id="${cityId}" data-box="${i}" style="display:inline-block;width:14px;height:16px;margin:1px;border:1px solid #3b2a10;border-radius:3px;cursor:grab;background:${boxColor(b)};"></div>${i % 5 === 4 ? '<br>' : ''}`).join('')}</td>`;
+            }
             let sum = 0;
             defs.forEach(u => {
                 const n = known ? (city[kind][u.code] || 0) : 0;
@@ -743,6 +751,7 @@ tnt.tableBuilder = {
             html += '</tr>';
         });
         html += '<tr><td class="tnt_total" style="padding:4px;text-align:left;border:1px solid #000;background-color:#faeac6;font-weight:bold;">Total</td>';
+        if (kind === 'army') html += `<td class="tnt_total" title="Complete Big Full Armies in all towns" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num(fullArmies)}</td>`;
         let all = 0;
         defs.forEach(u => {
             const n = totals[u.code] || 0; all += n;
