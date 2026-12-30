@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Both "+x" figures 1 px lower (3.6.0-dev.28)
+- Ronny: both small figures moved 1 px down.
+
 ### The lower "+x" sits a little lower (3.6.0-dev.27)
 - Ronny: the "on the way" figure is moved 2 px down.
 
