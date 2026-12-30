@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### The lower "+x" sits a little lower (3.6.0-dev.27)
+- Ronny: the "on the way" figure is moved 2 px down.
+
 ### Every "+x" keeps its own line (3.6.0-dev.26)
 - Ronny: the same in all cells. The red "in training" figure is always on the upper line and the green "on the way" figure on the lower one, also when a cell has only one of them.
 
