@@ -775,7 +775,7 @@ Object.assign(tnt.tooltip, {
         });
         return tip({ minWidth: 220, title: `Big Full Army · ${cityLabel(city, cityId)}`, tag: box.full ? 'complete' : `${Math.floor(box.ratio * 100)}%`, tagKind: box.full ? 'good' : 'bad',
             chipLines: [[tnt.tooltip.legendTable(['Unit', 'Here', box.full ? '' : 'Missing'], rows)]],
-            notes: [`Drag the button onto another town to send ${box.full ? 'this army' : 'these units'}.`] });
+            notes: [`Drag the handle to another town to send ${box.full ? 'this army' : 'these units'}.`] });
     },
 
     // Damage cell of the Army / Navy table (cityId 'all' = the Total row): max damage per unit type, count x strongest weapon.

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.8
+// @version      3.6.0-dev.9
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -11816,10 +11816,6 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     clear();
   }
   var drag = null;
-  function dropRow(e) {
-    const tr = drag && e.target.closest?.("#tnt_army_table tr[data-city-id]");
-    return tr && String(tr.dataset.cityId) !== drag.src ? tr : null;
-  }
   var lit = null;
   function light(tr) {
     if (lit === tr) return;
@@ -11830,35 +11826,62 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       tr.style.outlineOffset = "-2px";
     }
   }
+  function endDrag() {
+    if (!drag) return;
+    drag.ghost?.remove();
+    drag.box.style.opacity = "";
+    drag = null;
+    light(null);
+  }
+  function moveDrag(e) {
+    if (!drag) return;
+    if (!drag.ghost) {
+      if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 4) return;
+      $(drag.box).trigger("mouseout");
+      drag.ghost = drag.box.cloneNode(true);
+      drag.ghost.removeAttribute("data-tooltip-section");
+      drag.ghost.className = "tnt_fullghost";
+      Object.assign(drag.ghost.style, { position: "fixed", margin: "0", zIndex: "100000002", pointerEvents: "none", cursor: "grabbing" });
+      document.body.appendChild(drag.ghost);
+      drag.box.style.opacity = ".35";
+    }
+    const table = document.getElementById("tnt_army_table");
+    const tr = [...table?.querySelectorAll("tr[data-city-id]") || []].find((r) => {
+      const b = r.getBoundingClientRect();
+      return e.clientY >= b.top && e.clientY < b.bottom;
+    });
+    let left = e.clientX - 13, top = e.clientY - 13;
+    if (tr) {
+      const b = tr.getBoundingClientRect(), own = String(tr.dataset.cityId) === drag.src;
+      const strip3 = own ? null : tr.querySelector(".tnt_fullstrip");
+      left = own ? drag.box.getBoundingClientRect().left : strip3 ? strip3.getBoundingClientRect().right + 1 : table.getBoundingClientRect().right + 3;
+      top = (b.top + b.bottom) / 2 - 13;
+    }
+    drag.ghost.style.left = `${left}px`;
+    drag.ghost.style.top = `${top}px`;
+    drag.dst = tr && String(tr.dataset.cityId) !== drag.src ? tr.dataset.cityId : null;
+    light(drag.dst ? tr : null);
+  }
   function bindDrag() {
-    document.addEventListener("dragstart", (e) => {
-      const box2 = e.target.closest?.(".tnt_fullbox");
-      drag = box2 ? { src: String(box2.dataset.cityId), index: Number(box2.dataset.box) } : null;
+    document.addEventListener("pointerdown", (e) => {
+      const box2 = e.button === 0 && e.target.closest?.(".tnt_fullbox");
       if (!box2) return;
-      e.dataTransfer.effectAllowed = "move";
-      e.dataTransfer.setData("text/plain", "Big Full Army");
-      $(box2).trigger("mouseout");
-    });
-    document.addEventListener("dragover", (e) => {
-      const tr = dropRow(e);
-      light(tr);
-      if (tr) {
-        e.preventDefault();
-        e.dataTransfer.dropEffect = "move";
-      }
-    });
-    document.addEventListener("drop", (e) => {
-      const tr = dropRow(e), from = drag;
-      light(null);
-      drag = null;
-      if (!tr) return;
       e.preventDefault();
-      const box2 = forceBoxes(tnt.data.storage.city?.[from.src]?.army)[from.index];
-      if (box2) deployFrom(tr.dataset.cityId, "army", { [from.src]: box2.units });
+      endDrag();
+      drag = { src: String(box2.dataset.cityId), index: Number(box2.dataset.box), box: box2, x: e.clientX, y: e.clientY, ghost: null, dst: null };
     });
-    document.addEventListener("dragend", () => {
-      light(null);
-      drag = null;
+    document.addEventListener("pointermove", moveDrag);
+    document.addEventListener("pointerup", () => {
+      if (!drag) return;
+      const { src, index, dst } = drag;
+      endDrag();
+      if (!dst) return;
+      const box2 = forceBoxes(tnt.data.storage.city?.[src]?.army)[index];
+      if (box2) deployFrom(dst, "army", { [src]: box2.units });
+    });
+    document.addEventListener("pointercancel", endDrag);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") endDrag();
     });
   }
   function closeMenu() {
@@ -12022,10 +12045,10 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   var GROUP_TH_STYLE = "background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;";
   var groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
   var unitTags = (come, train, titleCome, titleTrain) => come || train ? `<span style="float:left;font-size:9px;line-height:14px;font-weight:normal;">${come ? `<span style="color:#2a7a2a;" title="${titleCome}">+${come.toLocaleString()}</span>` : ""}${come && train ? " " : ""}${train ? `<span style="color:#c0392b;" title="${titleTrain}">+${train.toLocaleString()}</span>` : ""}</span>` : "";
-  var armyButtons = (army2, cityId) => {
+  var armyHandles = (army2, cityId) => {
     const boxes = forceBoxes(army2);
     if (!boxes.length) return "";
-    return `<span style="float:right;margin:-2px -2px -2px 8px;line-height:0;text-align:right;">${boxes.map((b, i) => `<div draggable="true" class="tnt_fullbox tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="fullArmy:${i}" data-city-id="${cityId}" data-box="${i}" style="display:inline-block;width:16px;height:16px;margin:1px;border:1px solid #542c0f;border-radius:3px;cursor:grab;box-shadow:inset 1px 1px 0 rgba(255,255,255,.55),inset -1px -1px 0 rgba(0,0,0,.3),1px 1px 2px rgba(0,0,0,.4);background:url(/cdn/all/both/ikipedia/helm.png) no-repeat center/9px 14px,${boxColor(b)};"></div>${i % 5 === 4 ? "<br>" : ""}`).join("")}</span>`;
+    return `<div class="tnt_fullstrip" onmouseover="event.stopPropagation()" onmouseout="event.stopPropagation()" style="position:absolute;left:100%;top:50%;margin:-13px 0 0 3px;white-space:nowrap;line-height:0;">${boxes.map((b, i) => `<div class="tnt_fullbox tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="fullArmy:${i}" data-city-id="${cityId}" data-box="${i}" style="display:inline-block;box-sizing:border-box;width:26px;height:26px;margin-right:2px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(/cdn/all/both/ikipedia/helm.png) no-repeat center/13px 20px,${boxColor(b)};"></div>`).join("")}</div>`;
   };
   var unitExtras = (kind, cityId) => {
     const now = Date.now(), sum2 = (o) => Object.values(o).reduce((a, n2) => a + n2, 0);
@@ -12648,7 +12671,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const isCurrentCity = cityId == currentCityId;
         const progressClass = this.getProgressClass(cityId, isCurrentCity, city.hasConstruction, tnt.citySwitcher.isActive && tnt.citySwitcher.visitedCities.includes(cityId));
         html += `<tr data-city-id="${cityId}"${isCurrentCity ? ' class="tnt_selected"' : ""}>`;
-        html += `<td class="tnt_city tnt_left${progressClass}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;white-space:nowrap;">${kind === "army" ? armyButtons(city.army, cityId) : ""}<a href="#" class="tnt_city_link" data-city-id="${cityId}">${capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood)} ${tnt.get.city.name(cityId)}</a></td>`;
+        html += `<td class="tnt_city tnt_left${progressClass}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood)} ${tnt.get.city.name(cityId)}</a></td>`;
         const known = city[kind] !== null && city[kind] !== void 0;
         let sum2 = 0;
         defs.forEach((u) => {
@@ -12665,11 +12688,12 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         });
         html += `<td class="tnt_unit tnt_${kind}_sum${known && sum2 ? tipCell(kind === "army" ? "army" : "navy", cityId) : ""}"${known && sum2 ? ' data-sumcell="1"' : ""} style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num12(sum2) : "?"}</td>`;
         const dmg = known ? groupMaxDamage(city[kind]).total : 0;
-        html += `<td class="tnt_unit tnt_${kind}_damage${known && dmg ? tipCell("damage-" + kind, cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num12(dmg) : "?"}</td>`;
+        const handles = kind === "army" && known ? armyHandles(city.army, cityId) : "";
+        html += `<td class="tnt_unit tnt_${kind}_damage${known && dmg ? tipCell("damage-" + kind, cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;${handles && !showMove ? "position:relative;" : ""}">${known ? num12(dmg) : "?"}${showMove ? "" : handles}</td>`;
         if (showMove) {
           const m = enRoute.per[cityId] || { n: 0, eta: null };
           const etaHtml = m.eta !== null ? `<span title="next arrival" style="float:left;font-size:10px;font-weight:bold;margin-top:2px;">${formatDuration(m.eta)}</span>` : "";
-          html += m.n > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="troopMoves${kind === "army" ? "Army" : "Fleet"}" data-city-id="${cityId}" style="position:relative;padding:4px 4px ${4 + (m.progs || []).length * STRIP_PITCH}px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;font-weight:bold;color:#000;">${stripsHtml(m.progs)}${etaHtml}${m.n.toLocaleString()}</td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;"></td>`;
+          html += m.n > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="troopMoves${kind === "army" ? "Army" : "Fleet"}" data-city-id="${cityId}" style="position:relative;padding:4px 4px ${4 + (m.progs || []).length * STRIP_PITCH}px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;font-weight:bold;color:#000;">${stripsHtml(m.progs)}${etaHtml}${m.n.toLocaleString()}${handles}</td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;${handles ? "position:relative;" : ""}">${handles}</td>`;
         }
         html += "</tr>";
       });
@@ -15980,7 +16004,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         tag: box2.full ? "complete" : `${Math.floor(box2.ratio * 100)}%`,
         tagKind: box2.full ? "good" : "bad",
         chipLines: [[tnt.tooltip.legendTable(["Unit", "Here", box2.full ? "" : "Missing"], rows2)]],
-        notes: [`Drag the button onto another town to send ${box2.full ? "this army" : "these units"}.`]
+        notes: [`Drag the handle to another town to send ${box2.full ? "this army" : "these units"}.`]
       });
     },
     // Damage cell of the Army / Navy table (cityId 'all' = the Total row): max damage per unit type, count x strongest weapon.

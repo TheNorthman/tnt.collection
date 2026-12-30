@@ -101,12 +101,9 @@ async function deployFrom(dstId, kind, bySrc) {
     clear();
 }
 
-// ---- dragging a Big Full Army button onto another town's row ----
-let drag = null;   // { src, index } while a box is dragged
-function dropRow(e) {
-    const tr = drag && e.target.closest?.('#tnt_army_table tr[data-city-id]');
-    return tr && String(tr.dataset.cityId) !== drag.src ? tr : null;
-}
+// ---- dragging a Big Full Army handle to another town's row ----
+// Own pointer handling instead of the browser's drag and drop: only the height of the pointer counts, the handle snaps to that row.
+let drag = null;   // { src, index, box, x, y, ghost, dst }
 let lit = null;
 function light(tr) {
     if (lit === tr) return;
@@ -114,30 +111,60 @@ function light(tr) {
     lit = tr;
     if (tr) { tr.style.outline = '3px solid #2e7d32'; tr.style.outlineOffset = '-2px'; }
 }
+function endDrag() {
+    if (!drag) return;
+    drag.ghost?.remove();
+    drag.box.style.opacity = '';
+    drag = null;
+    light(null);
+}
+function moveDrag(e) {
+    if (!drag) return;
+    if (!drag.ghost) {
+        if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 4) return;   // a click, not a drag
+        $(drag.box).trigger('mouseout');   // the handle's tooltip would otherwise stay over the rows
+        drag.ghost = drag.box.cloneNode(true);
+        drag.ghost.removeAttribute('data-tooltip-section');
+        drag.ghost.className = 'tnt_fullghost';
+        Object.assign(drag.ghost.style, { position: 'fixed', margin: '0', zIndex: '100000002', pointerEvents: 'none', cursor: 'grabbing' });
+        document.body.appendChild(drag.ghost);
+        drag.box.style.opacity = '.35';
+    }
+    // looked up on every move: the table may have been redrawn meanwhile
+    const table = document.getElementById('tnt_army_table');
+    const tr = [...(table?.querySelectorAll('tr[data-city-id]') || [])].find(r => { const b = r.getBoundingClientRect(); return e.clientY >= b.top && e.clientY < b.bottom; });
+    let left = e.clientX - 13, top = e.clientY - 13;
+    if (tr) {
+        const b = tr.getBoundingClientRect(), own = String(tr.dataset.cityId) === drag.src;
+        const strip = own ? null : tr.querySelector('.tnt_fullstrip');   // next to the handles the target town already has
+        left = own ? drag.box.getBoundingClientRect().left : strip ? strip.getBoundingClientRect().right + 1 : table.getBoundingClientRect().right + 3;
+        top = (b.top + b.bottom) / 2 - 13;
+    }
+    drag.ghost.style.left = `${left}px`;
+    drag.ghost.style.top = `${top}px`;
+    drag.dst = tr && String(tr.dataset.cityId) !== drag.src ? tr.dataset.cityId : null;
+    light(drag.dst ? tr : null);
+}
 function bindDrag() {
-    document.addEventListener('dragstart', (e) => {
-        const box = e.target.closest?.('.tnt_fullbox');
-        drag = box ? { src: String(box.dataset.cityId), index: Number(box.dataset.box) } : null;
+    document.addEventListener('pointerdown', (e) => {
+        const box = e.button === 0 && e.target.closest?.('.tnt_fullbox');
         if (!box) return;
-        e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/plain', 'Big Full Army');
-        $(box).trigger('mouseout');   // the box's tooltip would otherwise stay over the rows while dragging
+        e.preventDefault();   // no text selection while dragging
+        endDrag();
+        drag = { src: String(box.dataset.cityId), index: Number(box.dataset.box), box, x: e.clientX, y: e.clientY, ghost: null, dst: null };
     });
-    document.addEventListener('dragover', (e) => {
-        const tr = dropRow(e);
-        light(tr);
-        if (tr) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }
+    document.addEventListener('pointermove', moveDrag);
+    document.addEventListener('pointerup', () => {
+        if (!drag) return;
+        const { src, index, dst } = drag;
+        endDrag();
+        if (!dst) return;
+        // the handle is worked out again: the counts may have changed while it was dragged
+        const box = forceBoxes(tnt.data.storage.city?.[src]?.army)[index];
+        if (box) deployFrom(dst, 'army', { [src]: box.units });
     });
-    document.addEventListener('drop', (e) => {
-        const tr = dropRow(e), from = drag;
-        light(null); drag = null;
-        if (!tr) return;
-        e.preventDefault();
-        // the box is worked out again: the counts may have changed while it was dragged
-        const box = forceBoxes(tnt.data.storage.city?.[from.src]?.army)[from.index];
-        if (box) deployFrom(tr.dataset.cityId, 'army', { [from.src]: box.units });
-    });
-    document.addEventListener('dragend', () => { light(null); drag = null; });
+    document.addEventListener('pointercancel', endDrag);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') endDrag(); });
 }
 
 // ---- right-click menu and the dialog ----
@@ -210,7 +237,7 @@ export function bind() {
         if (!e.target.closest) return;
         const cell = e.target.closest(`${TABLES.split(', ').map(t => t + ' td').join(', ')}`);
         const menuEl = e.target.closest('#tntTroopMenu'); if (!menuEl) closeMenu();
-        if (!cell || e.target.closest('.tnt_fullbox')) return;   // an army button is for dragging, a click on it sends nothing
+        if (!cell || e.target.closest('.tnt_fullbox')) return;   // an army handle is for dragging, a click on it sends nothing
         const table = cell.closest('table'), kind = table.id === 'tnt_army_table' ? 'army' : 'fleet';
         const cityId = cell.closest('tr')?.dataset.cityId;
         if (cell.matches('td.tnt_unit[data-unit]')) { if (!cityId) return; e.preventDefault(); e.stopPropagation(); toggle(cityId, cell.dataset.unit, kind, e.ctrlKey || e.metaKey); return; }

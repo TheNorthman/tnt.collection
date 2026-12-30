@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Army handles right of the rows (3.6.0-dev.9)
+- Ronny: they should be to the right of the row, look like a square button/handle, be bigger, and snap to other rows by the y position. The army buttons are now 26 px square handles hanging off the right end of each town's row. While dragging, the handle snaps to the row at the pointer's height (any x); releasing there deploys its units. Escape cancels.
+
 ### Army buttons on the town rows, not a column (3.6.0-dev.8)
 - Ronny: "I didn't mean in a column like that." The Armies column (and its total) is gone. The green / yellow-to-red army buttons now sit on the town's own row in the Army table, right of the name, and are dragged onto another town's row as before.
 
