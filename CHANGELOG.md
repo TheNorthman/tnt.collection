@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Army and Navy transport lines look like the resource ones (3.6.0-dev.20)
+- Ronny: the same limit as for resources. Up to 5 transports (was 3), each a fifth of the cell height, soonest on top, behind the number.
+
 ### Army and Navy rows keep their height with several transports (3.6.0-dev.19)
 - Ronny's report: a town with more than one troop movement on its way got a taller row. The progress lines now share one thin band at the bottom of the Transport cell.
 

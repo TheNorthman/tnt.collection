@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.19
+// @version      3.6.0-dev.20
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12459,13 +12459,11 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   }
 
   // src/modules/resourceOverview/tableBuilder.js
-  var STRIP_BAND = 6;
   var stripsHtml = (progs) => {
     if (!progs || !progs.length) return "";
     const pc2 = (v) => (Math.max(0, Math.min(1, v)) * 100).toFixed(1);
-    const h = STRIP_BAND / progs.length;
-    const rows2 = progs.map((g, i) => {
-      const box2 = (inner) => `<span style="position:absolute;left:0;right:0;bottom:${(i * h).toFixed(2)}px;height:${Math.max(1, h - (progs.length > 1 ? 0.5 : 0)).toFixed(2)}px;background:#e8e2cc;">${inner}</span>`;
+    const rows2 = progs.slice(0, 5).map((g, i) => {
+      const box2 = (inner) => `<span style="position:absolute;left:0;right:0;top:${i * 20}%;height:20%;background:#e8e2cc;">${inner}</span>`;
       if (g === null || g === void 0) return box2("");
       const o = typeof g === "number" ? { p: g } : g, red = o.red || 0;
       const green = o.est ? "repeating-linear-gradient(135deg,#9fd49f 0 3px,#c9e6c9 3px 6px)" : "#7cc47c";
@@ -12473,7 +12471,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const greenPart = o.p > red ? `<span style="position:absolute;left:${pc2(red)}%;width:${pc2(o.p - red)}%;top:0;bottom:0;background:${green};"></span>` : "";
       return box2(`${redPart}${greenPart}<span style="position:absolute;left:${pc2(o.p)}%;width:2px;margin-left:${o.p >= 1 ? -2 : 0}px;top:0;bottom:0;background:#000;"></span>`);
     }).join("");
-    return `<span style="position:absolute;left:0;right:0;bottom:0;height:${STRIP_BAND}px;pointer-events:none;">${rows2}</span>`;
+    return `<span style="position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;">${rows2}</span>`;
   };
   var capitalMark = (city) => city && city.isCapital ? '<img class="tnt_capital" src="//gf1.geo.gfsrv.net/cdn6c/25dc11c13d58746265b98c96fed611.png" alt="Capital" title="Capital" style="float:right;height:16px;width:auto;margin-left:4px">' : "";
   var RESOURCE_GROUPS = ["cityInfo", "resources", "military", "mines", "transport"];
@@ -13052,7 +13050,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const part = (f) => kind === "army" ? f.soldiers ?? f.units?.count ?? 0 : f.warShips ?? 0;
         const used = rows2.filter((f) => part(f) > 0).sort((a, b) => a.arriveAt - b.arriveAt);
         const n2 = used.reduce((a, f) => a + part(f), 0);
-        out[id] = { n: n2, eta: used.length ? (used[0].arriveAt - now) / 1e3 : null, progs: used.slice(0, 3).map((f) => moveTrack(f, now)), prog: used.length && used[0].startAt && used[0].arriveAt > used[0].startAt ? Math.max(0, Math.min(1, (now - used[0].startAt) / (used[0].arriveAt - used[0].startAt))) : null };
+        out[id] = { n: n2, eta: used.length ? (used[0].arriveAt - now) / 1e3 : null, progs: used.slice(0, 5).map((f) => moveTrack(f, now)), prog: used.length && used[0].startAt && used[0].arriveAt > used[0].startAt ? Math.max(0, Math.min(1, (now - used[0].startAt) / (used[0].arriveAt - used[0].startAt))) : null };
         if (n2 > 0) any = true;
       });
       return { per: out, any };
@@ -13133,8 +13131,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         html += `<td class="tnt_unit tnt_${kind}_damage${known && dmg ? tipCell("damage-" + kind, cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;${handles && !showMove ? "position:relative;" : ""}">${known ? num12(dmg) : "?"}${showMove ? "" : handles}</td>`;
         if (showMove) {
           const m = enRoute.per[cityId] || { n: 0, eta: null };
-          const etaHtml = m.eta !== null ? `<span title="next arrival" style="float:left;font-size:10px;font-weight:bold;margin-top:2px;">${formatDuration(m.eta)}</span>` : "";
-          html += m.n > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="troopMoves${kind === "army" ? "Army" : "Fleet"}" data-city-id="${cityId}" style="position:relative;padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;font-weight:bold;color:#000;">${stripsHtml(m.progs)}${etaHtml}${m.n.toLocaleString()}${handles}</td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;${handles ? "position:relative;" : ""}">${handles}</td>`;
+          const etaHtml = m.eta !== null ? `<span title="next arrival" style="position:relative;float:left;font-size:10px;font-weight:bold;margin-top:2px;">${formatDuration(m.eta)}</span>` : "";
+          html += m.n > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="troopMoves${kind === "army" ? "Army" : "Fleet"}" data-city-id="${cityId}" style="position:relative;padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;font-weight:bold;color:#000;">${stripsHtml(m.progs)}${etaHtml}<span style="position:relative;">${m.n.toLocaleString()}</span>${handles}</td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;${handles ? "position:relative;" : ""}">${handles}</td>`;
         }
         html += "</tr>";
       });
