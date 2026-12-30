@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Ordered towns turn green in the build plan (3.6.0-dev.16)
+- Each row of the plan turns yellow while it is ordered, green when the game accepted it and red when it did not, instead of the list of towns under the table.
+- The plan window and the right click menu are drawn above the Army and Navy tables.
+- Army orders work for Ronny (dev.15). Ship orders were accepted in 12 of 13 towns; why the last town gave no confirmation is not known yet, the dev report now keeps the game's reply when that happens.
+
 ### Build plan accepts the towns it reads (3.6.0-dev.15)
 - Ronny's report: the figures were read, but the game writes the form's hidden fields without quotes (`type=hidden`), so every town was rejected.
 - Untried in the game.

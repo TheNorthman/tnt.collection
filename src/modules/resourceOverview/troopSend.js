@@ -175,7 +175,7 @@ function bindDrag() {
 function closeMenu() { document.querySelectorAll('.tnt_troopmenu').forEach(m => m.remove()); }
 function menuBox(x, y) {
     const m = document.createElement('div'); m.className = 'tnt_troopmenu';
-    m.style.cssText = `position:fixed;left:${x}px;top:${y}px;z-index:100002;background:#fdf7dd;border:1px solid #542c0f;box-shadow:2px 2px 6px rgba(0,0,0,.4);font:12px Arial,sans-serif;min-width:200px;padding:2px 0`;
+    m.style.cssText = `position:fixed;left:${x}px;top:${y}px;z-index:100000003;background:#fdf7dd;border:1px solid #542c0f;box-shadow:2px 2px 6px rgba(0,0,0,.4);font:12px Arial,sans-serif;min-width:200px;padding:2px 0`;
     return m;
 }
 // items: null = a line, { label, run } or { label, sub: items } (opens beside it on hover), off = greyed
@@ -243,7 +243,7 @@ const slotOf = (city, building) => [...(city?.buildings?.[building] || [])].sort
 function planShell(title) {
     document.getElementById('tntTroopDlg')?.remove();
     const d = document.createElement('div'); d.id = 'tntTroopDlg';
-    d.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);max-height:70vh;overflow:auto;z-index:100003;background:#fdf7dd;border:2px solid #542c0f;padding:10px 14px;font:12px Arial,sans-serif;box-shadow:3px 3px 10px rgba(0,0,0,.5);white-space:normal;min-width:420px';
+    d.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);max-height:70vh;overflow:auto;z-index:100000001;background:#fdf7dd;border:2px solid #542c0f;padding:10px 14px;font:12px Arial,sans-serif;box-shadow:3px 3px 10px rgba(0,0,0,.5);white-space:normal;min-width:420px';
     d.innerHTML = `<div style="font-weight:bold;margin-bottom:6px">${title}</div><div data-body>Reading…</div><div style="margin-top:8px;text-align:right"><button data-a="go" disabled>Build</button> <button data-a="no">Close</button></div>`;
     document.body.appendChild(d);
     return d;
@@ -285,7 +285,7 @@ async function planWindow(kind, cityId, index, mode, scope) {
     let html = '';
     if (orders.length) {
         html += `<table style="border-collapse:collapse;font:12px Arial,sans-serif"><tr>${cell('Town', true)}${cell('Units', true)}${res.map(r => cell(resName[r], true)).join('')}${cell('Citizens', true)}${cell('Queue free', true)}${cell('Done in', true)}</tr>`
-            + orders.map(o => `<tr>${left(cityName(o.id))}${left(unitList(kind, o.units))}${res.map(r => cell(num(o.cost[r]))).join('')}${cell(num(o.citizens))}${cell(wait(o.queueSecs))}${cell(wait(o.doneSecs))}</tr>`).join('')
+            + orders.map(o => `<tr data-town="${o.id}">${left(cityName(o.id))}${left(unitList(kind, o.units))}${res.map(r => cell(num(o.cost[r]))).join('')}${cell(num(o.citizens))}${cell(wait(o.queueSecs))}${cell(wait(o.doneSecs))}</tr>`).join('')
             + `<tr style="font-weight:bold">${left('Total')}${left('')}${res.map(r => cell(num(plan.total[r]))).join('')}${cell(num(plan.citizens))}${cell('')}${cell(wait(Math.max(...orders.map(o => o.doneSecs))))}</tr></table>`;
     } else if (!Object.keys(plan.short).length) html += '<div>Nothing to build.</div>';
     if (Object.keys(training).length) html += `<div style="margin-top:6px">Already in training: ${unitList(kind, training)}</div>`;
@@ -297,18 +297,21 @@ async function planWindow(kind, cityId, index, mode, scope) {
     go.disabled = !orders.length;
 }
 
-// Sends the plan town by town, stops at the first town the game does not accept.
+// Sends the plan town by town, stops at the first town the game does not accept. Each row of the plan shows how it went:
+// yellow while it is being ordered, green when ordered, red when refused.
+const ROW_COLOR = { busy: '#fff0b0', ok: '#c4e6a6', failed: '#f4bcb2' };
 async function placeOrders(kind, orders, body) {
-    const dry = isDry(), lines = [];
+    const dry = isDry();
     const note = document.createElement('div'); note.style.marginTop = '6px'; body.appendChild(note);
+    const mark = (o, state) => { const tr = body.querySelector(`tr[data-town="${o.id}"]`); if (tr) tr.style.background = ROW_COLOR[state] || ''; };
     for (const o of orders) {
-        note.textContent = [...lines, `Ordering in ${cityName(o.id)}…`].join(' ');
+        mark(o, 'busy');
         const r = await tnt.ikariam.do.training.order({ cityId: o.id, position: o.position, kind, units: o.units, dryRun: dry });
-        if (!r.ok) { lines.push(`${cityName(o.id)}: not ordered${r.text ? ` (${r.text})` : ''}. Stopped here.`); break; }
-        lines.push(`${cityName(o.id)}: ${dry ? 'would order' : 'ordered'}.`);
-        if (!dry) bookOrder(kind, o);
+        if (!r.ok) { mark(o, 'failed'); note.style.color = '#a02818'; note.textContent = `${cityName(o.id)}: not ordered${r.text ? ` (${r.text})` : ''}. Stopped here.`; break; }
+        if (dry) { mark(o); note.textContent = 'Dry run: nothing was sent.'; continue; }
+        mark(o, 'ok');
+        bookOrder(kind, o);
     }
-    note.textContent = lines.join(' ');
     if (!dry) { try { tnt.core.storage.save(); tnt.dataCollector.show(); } catch (e) { /* redrawn at the next update */ } }
 }
 
@@ -341,7 +344,7 @@ function dialog(dstId) {
     if (!rows.length) { toast('TNT: select units that are at home in another town first.'); return; }
     document.getElementById('tntTroopDlg')?.remove();
     const d = document.createElement('div'); d.id = 'tntTroopDlg';
-    d.style.cssText = 'position:fixed;left:50%;top:30%;transform:translateX(-50%);z-index:100003;background:#fdf7dd;border:2px solid #542c0f;padding:10px 14px;font:12px Arial,sans-serif;box-shadow:3px 3px 10px rgba(0,0,0,.5)';
+    d.style.cssText = 'position:fixed;left:50%;top:30%;transform:translateX(-50%);z-index:100000001;background:#fdf7dd;border:2px solid #542c0f;padding:10px 14px;font:12px Arial,sans-serif;box-shadow:3px 3px 10px rgba(0,0,0,.5)';
     const unitName = (c) => (selKind === 'army' ? TNT_ARMY_UNITS : TNT_FLEET_UNITS).find(u => u.code === c)?.name || c;
     d.innerHTML = `<div style="font-weight:bold;margin-bottom:6px">Deploy to ${cityName(dstId)}${isDry() ? ' (dry run)' : ''}</div>`
         + rows.map((r, i) => `<div style="margin:3px 0"><span style="display:inline-block;width:150px">${cityName(r.src)}, ${unitName(r.code)}</span><input type="number" min="0" max="${r.max}" value="${r.max}" data-i="${i}" style="width:70px"> of ${r.max}</div>`).join('')

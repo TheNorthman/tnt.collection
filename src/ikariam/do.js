@@ -472,7 +472,7 @@ async function orderTraining({ cityId, position, kind = 'army', units, dryRun = 
         if (!result.retry) break;
     }
     issue(result.ok ? 'issued' : 'failed', { command: 'training.order', cityId: id, kind, units, ...(result.ok ? {} : { reason: result.text }) });
-    tnt.debug?.report?.('training: order sent', { cityId: id, kind, units, ok: result.ok, text: result.text });
+    tnt.debug?.report?.('training: order sent', { cityId: id, kind, units, ok: result.ok, text: result.text, ...(result.ok ? {} : { reply: trainSample(text) }) });
     return result;
 }
 

@@ -108,5 +108,5 @@ export function parseOrderReply(reply, kind) {
     if (list.some(x => /WRONG_REQUEST_ID/i.test(x?.locakey || ''))) return { ok: false, retry: true, text: text || 'outdated request' };
     if (list.length) return { ok: list.every(x => x && x.type === 10), text };
     const shown = tuples.some(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && t[1][0] === TRAIN_VIEWS[kind]);
-    return { ok: shown, text: shown ? '' : 'no answer from the game' };
+    return { ok: shown, text: shown ? '' : 'the game did not confirm it; check the queue in that town' };
 }
