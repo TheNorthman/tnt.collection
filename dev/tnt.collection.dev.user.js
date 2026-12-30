@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.28
+// @version      3.6.0-dev.29
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4233,18 +4233,47 @@
     const p = city.productionAt = { ...city.productionAt || {} };
     for (const k of ["army", "fleet"]) if (Object.keys(tr?.[k] || {}).length) p[k] = Math.max(p[k] || 0, upTo);
   }
-  function bookNews(items, ledger2, cities, offsetMs, now = Date.now(), log = null) {
+  function consumeBatches(rec, units, at) {
+    const counted = {};
+    if (!rec || !Array.isArray(rec.batches) || (rec.seenAt || 0) >= at + 6e4) return counted;
+    const left = { ...units };
+    for (const b of [...rec.batches].sort((a, z) => a.endAt - z.endAt)) {
+      if (b.startAt >= at - 3e4 || b.endAt < at - 36e5) continue;
+      const rest = { ...b.units };
+      for (const [c, n2] of Object.entries(rest)) {
+        const k = Math.min(n2, left[c] || 0);
+        if (!k) continue;
+        left[c] -= k;
+        rest[c] = n2 - k;
+        if (b.endAt <= (rec.settledAt || 0)) counted[c] = (counted[c] || 0) + k;
+        if (!rest[c]) delete rest[c];
+      }
+      b.units = rest;
+    }
+    rec.batches = rec.batches.filter((b) => Object.keys(b.units || {}).length);
+    return counted;
+  }
+  function bookNews(items, ledger2, cities, offsetMs, now = Date.now(), log = null, training = {}) {
     ledger2.news || (ledger2.news = {});
+    ledger2.cut || (ledger2.cut = {});
     ledger2.entries || (ledger2.entries = []);
     let changed = false;
     for (const it of items) {
       const key2 = `${it.cityId}|${it.date}|${JSON.stringify(it.army)}|${JSON.stringify(it.fleet)}`;
+      const at = Date.UTC(it.y, it.mo - 1, it.d, it.h, it.mi) - offsetMs, city = cities[it.cityId], counted = { army: {}, fleet: {} };
+      if (!ledger2.cut[key2] && at <= now + 12e4) {
+        ledger2.cut[key2] = now;
+        for (const k of ["army", "fleet"]) {
+          const rec = training?.[it.cityId]?.[k], before = JSON.stringify(rec?.batches);
+          counted[k] = consumeBatches(rec, it[k] || {}, at);
+          if (JSON.stringify(rec?.batches) !== before) changed = true;
+        }
+      }
       if (ledger2.news[key2]) {
         log?.push({ city: it.cityId, date: it.date, why: "already handled before" });
         continue;
       }
       ledger2.news[key2] = now;
-      const at = Date.UTC(it.y, it.mo - 1, it.d, it.h, it.mi) - offsetMs, city = cities[it.cityId];
       const covered = Math.max(city?.productionAt?.army && Object.keys(it.army || {}).length ? city.productionAt.army : 0, city?.productionAt?.fleet && Object.keys(it.fleet || {}).length ? city.productionAt.fleet : 0);
       if (city && covered >= at) {
         log?.push({ city: it.cityId, date: it.date, why: "already booked from the training queue" });
@@ -4254,7 +4283,13 @@
         log?.push({ city: it.cityId, date: it.date, why: !city ? "town unknown" : at > now + 12e4 ? "event in the future (zone offset?)" : `troops read after it (read ${Math.round(((city.militaryAt || 0) - at) / 6e4)} min after)` });
         continue;
       }
-      const tr = { army: it.army, fleet: it.fleet };
+      const less = (k) => Object.fromEntries(Object.entries(it[k] || {}).map(([c, n2]) => [c, n2 - (counted[k][c] || 0)]).filter(([, n2]) => n2 > 0));
+      const tr = { army: less("army"), fleet: less("fleet") };
+      if (!Object.keys(tr.army).length && !Object.keys(tr.fleet).length) {
+        markProduced(city, it, at + 6e4);
+        log?.push({ city: it.cityId, date: it.date, why: "already booked from the training queue" });
+        continue;
+      }
       if (applyTransfer(city, tr, 1)) {
         ledger2.entries.push({ at, cityId: String(it.cityId), sign: 1, tr });
         changed = true;
@@ -4262,8 +4297,8 @@
         log?.push({ city: it.cityId, date: it.date, why: "booked" });
       } else log?.push({ city: it.cityId, date: it.date, why: "not booked: town has no stored count for that unit kind" });
     }
-    Object.keys(ledger2.news).forEach((k) => {
-      if (now - ledger2.news[k] > 3 * 24 * 3600 * 1e3) delete ledger2.news[k];
+    for (const m of [ledger2.news, ledger2.cut]) Object.keys(m).forEach((k) => {
+      if (now - m[k] > 3 * 24 * 3600 * 1e3) delete m[k];
     });
     return changed;
   }
@@ -6017,7 +6052,7 @@
       }
       const st = tnt.data.storage, ledger2 = st.troopLedger || (st.troopLedger = { done: {}, entries: [] });
       const log = [];
-      const did = bookNews(items, ledger2, st.city || {}, off, Date.now(), log);
+      const did = bookNews(items, ledger2, st.city || {}, off, Date.now(), log, st.training || {});
       rep({ offsetH: off / 36e5, rows: items.length, decisions: log });
       if (did) {
         tnt.core.storage.save();
@@ -13410,6 +13445,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       $("#tnt_info_army_content").html(this.buildTable("army"));
       $("#tnt_info_navy_content").html(this.buildTable("navy"));
       paint();
+      clearTimeout(this.batchTimer);
+      const due = Object.values(tnt.data.storage.training || {}).flatMap((t) => ["army", "fleet"].map((k) => pendingUnits(t?.[k]?.batches, Date.now()).next)).filter(Boolean);
+      if (due.length) this.batchTimer = setTimeout(() => this.fillMilitaryTables(), Math.min(Math.min(...due) - Date.now() + 1e3, 36e5));
       if (tnt.events && tnt.events.syncViewButtons) tnt.events.syncViewButtons();
     },
     buildBuildingTable() {

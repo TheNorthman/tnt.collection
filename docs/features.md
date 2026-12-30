@@ -315,6 +315,8 @@ Last column of the Army table: soldiers on their way to each town; of the Navy t
 
 **Small figures in the unit cells (stacked since dev.25):** red "+x" = in training, green "+x" = on the way to the town. Training is always on the upper line and the way on the lower one, also when a cell has only one of them (dev.26).
 
+**Finished training (3.6.0-dev.29):** a batch joins the counts when its estimated time passes (the tables redraw then) or when the Mayor's Town News reports it (Town News must be opened, premium). The news is the truth: it takes the batch out of the stored queue, so it is not counted twice and its "+x" goes away. Unverified in the game.
+
 ## Army and Navy tables follow arriving troops (dev.51, 2026-12-25)
 Own troop moves from the General's list are booked when they arrive: target town +units, origin town -units (src/shared/troopLedger.js). A newer read of a town's troops view wins. Unverified in the game.
 

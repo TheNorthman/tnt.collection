@@ -785,6 +785,10 @@ tnt.tableBuilder = {
         $('#tnt_info_army_content').html(this.buildTable('army'));
         $('#tnt_info_navy_content').html(this.buildTable('navy'));
         paintTroopSend();
+        // redraw when the next training batch is due, so it moves from "+x" into the count without a page load
+        clearTimeout(this.batchTimer);
+        const due = Object.values(tnt.data.storage.training || {}).flatMap(t => ['army', 'fleet'].map(k => pendingUnits(t?.[k]?.batches, Date.now()).next)).filter(Boolean);
+        if (due.length) this.batchTimer = setTimeout(() => this.fillMilitaryTables(), Math.min(Math.min(...due) - Date.now() + 1000, 3600000));
         if (tnt.events && tnt.events.syncViewButtons) tnt.events.syncViewButtons();
     },
 

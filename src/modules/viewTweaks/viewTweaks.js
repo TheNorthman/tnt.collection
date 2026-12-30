@@ -146,7 +146,7 @@ function readTownNews(tryNo = 1) {
         if (off === null) { rep({ items: items.length, note: 'server clock not found, nothing booked' }); return; }
         const st = tnt.data.storage, ledger = (st.troopLedger ||= { done: {}, entries: [] });
         const log = [];
-        const did = bookNews(items, ledger, st.city || {}, off, Date.now(), log);
+        const did = bookNews(items, ledger, st.city || {}, off, Date.now(), log, st.training || {});
         rep({ offsetH: off / 3600000, rows: items.length, decisions: log });
         if (did) {
             tnt.core.storage.save();

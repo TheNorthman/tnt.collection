@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Finished units lose their "+x" when the Town News reports them (3.6.0-dev.29)
+- Ronny's report: the Town News said 5 ships were done, the Navy table showed them and still "+5" beside them (TNT's own time estimate was still running), so they would have been counted twice later. The news now takes the finished batch out of the queue TNT keeps.
+- The Army and Navy tables also redraw when the next batch is due, without a page load.
+
 ### Both "+x" figures 1 px lower (3.6.0-dev.28)
 - Ronny: both small figures moved 1 px down.
 
