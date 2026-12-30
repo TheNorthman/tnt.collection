@@ -11,7 +11,8 @@ export function trainViewUrl({ cityId, position, kind, token }) {
     return `/?${q.toString()}`;
 }
 
-const attr = (tag, name) => (new RegExp(`\\b${name}="([^"]*)"`).exec(tag) || [])[1];
+// the game writes some attributes without quotes (<input type=hidden name="cityId" ...>)
+const attr = (tag, name) => { const m = new RegExp(`\\s${name}=(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+?)(?=\\s|/?>))`).exec(tag); return m ? m[1] ?? m[2] ?? m[3] : undefined; };
 const amount = (t) => Number(String(t).replace(/[^\d]/g, '')) || 0;
 
 // The view comes as an empty form plus an updateTemplateData that fills it (seen 2026-12-30: names, costs and unit fields are blank in the

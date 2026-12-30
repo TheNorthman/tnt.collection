@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Build plan accepts the towns it reads (3.6.0-dev.15)
+- Ronny's report: the figures were read, but the game writes the form's hidden fields without quotes (`type=hidden`), so every town was rejected.
+- Untried in the game.
+
 ### Barracks figures read from the game's template data (3.6.0-dev.14)
 - Ronny's report: the plan could not read any town, because the game sends the Barracks as an empty form and fills it in separately. TNT now reads that part. The dev report keeps a sample of it.
 - Untried in the game.

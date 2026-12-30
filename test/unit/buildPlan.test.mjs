@@ -64,3 +64,17 @@ test('training form: empty view filled by the template data', () => {
         assert.deepEqual(info.fields, ['302']);
     }
 });
+
+// the inputs as the game sends them (dev report 2026-12-30): type=hidden without quotes, filled by template data
+test('training form: the real reply shape gives a form for the asked town', () => {
+    const view = '<input type=hidden name="action" value="BuildUnits"/> <input type="hidden" name="actionRequest" value="x"/> <input type=hidden name="cityId" value="13206"/> <input type=hidden name="position" value="4"/>'
+        + '<input class="button" type="submit" id="button_recruit" value="Recruit"> <input\n  id="js_barracksBuyTextfield1" type="text"  name="303" value="0" size="4" readonly="readonly"/>';
+    const tpl = {
+        js_barracksBuyTextfield1: { class: 'textfield', clearAttribute: 'readonly' },
+        js_barracksCosts1: { text: '<ul class="resources"><li class="citizens" title="Citizens"><span class="accesshint">Citizens: </span>2</li><li class="wood"><span class="accesshint">Building material: </span>40</li><li class="time"><span class="accesshint">Building time: </span>1m 28s</li></ul>' },
+    };
+    const info = parseTrainView(JSON.stringify([['changeView', ['barracks', view]], ['updateTemplateData', tpl]]), 'army');
+    assert.ok(trainFormOk(info, 13206));
+    assert.equal(buildTrainBody({ info, units: { s303: 2 }, cityId: 13206, kind: 'army', token: 't' }),
+        '303=2&action=BuildUnits&cityId=13206&position=4&actionRequest=t&backgroundView=city&currentCityId=13206&templateView=barracks&ajax=1');
+});

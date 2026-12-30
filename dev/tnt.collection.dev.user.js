@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.14
+// @version      3.6.0-dev.15
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4341,7 +4341,10 @@
     const q = new URLSearchParams({ view, cityId: String(cityId), position: String(position), backgroundView: "city", currentCityId: String(cityId), templateView: view, actionRequest: String(token ?? ""), ajax: "1" });
     return `/?${q.toString()}`;
   }
-  var attr = (tag, name) => (new RegExp(`\\b${name}="([^"]*)"`).exec(tag) || [])[1];
+  var attr = (tag, name) => {
+    const m = new RegExp(`\\s${name}=(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+?)(?=\\s|/?>))`).exec(tag);
+    return m ? m[1] ?? m[2] ?? m[3] : void 0;
+  };
   var amount = (t) => Number(String(t).replace(/[^\d]/g, "")) || 0;
   var templateOf = (tuples) => Object.assign({}, ...tuples.filter((t) => Array.isArray(t) && t[0] === "updateTemplateData" && t[1] && typeof t[1] === "object").map((t) => t[1]));
   var content = (v) => typeof v === "string" ? v : v && typeof v === "object" ? String(v.html ?? v.innerHTML ?? v.content ?? v.text ?? "") : "";
