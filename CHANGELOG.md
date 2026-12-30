@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Sending units no longer hides finished training (3.6.0-dev.31)
+- Ronny's report: the Army table was behind until "Troops in town" was opened. One cause found in the code: after TNT sent units or ships from a town, finished training from before the send was never added from the Town News. A send from the open town could also be undone by an older troops view.
+- Dev report: counts and time stamps per town, and why each Town News row was booked or not.
+
 ### Unit counts are read in the Barracks and Shipyard (3.6.0-dev.30)
 - Ronny: update the numbers whenever TNT sees them. Opening a Barracks or Shipyard now takes the town's own count from the figure under each unit (also when TNT reads the view itself for a build plan). The value's real shape is not recorded yet; the dev report has "training: units in town".
 

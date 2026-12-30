@@ -96,7 +96,8 @@ async function deployFrom(dstId, kind, bySrc) {
             const city = tnt.data.storage.city?.[src];
             if (city) { applyTransfer(city, { army: kind === 'army' ? r.units : {}, fleet: kind === 'fleet' ? r.units : {} }, -1);
                 for (const [code, x] of Object.entries(r.short || {})) { if (city[kind]) city[kind][code] = Math.max(0, x.max - (r.units[code] || 0)); }   // the game's own number wins over the stored one
-                city.militaryAt = Date.now() + 120000; }   // marks the count as read after the move left, so the arrival booking does not subtract it a second time
+                city.sentAt = Date.now() + 120000;   // already taken off: the General's list must not subtract this move a second time (finished training is still added)
+                if (Object.keys(r.short || {}).length) city.productionAt = { ...(city.productionAt || {}), [kind]: Date.now() }; }   // the game's own number holds what was finished
         }
     }
     if (!dry) { try { tnt.core.storage.save(); tnt.dataCollector.show(); } catch (e) { /* redrawn at the next update */ } }

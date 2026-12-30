@@ -149,7 +149,8 @@ function readTownNews(tryNo = 1) {
         const st = tnt.data.storage, ledger = (st.troopLedger ||= { done: {}, entries: [] });
         const log = [];
         const did = bookNews(items, ledger, st.city || {}, off, Date.now(), log, st.training || {});
-        rep({ offsetH: off / 3600000, rows: items.length, decisions: log });
+        const past = (tnt.data.storage.newsLog = [...(tnt.data.storage.newsLog || []), ...log.filter(x => x.why !== 'already handled before')].slice(-60));   // dev: keeps why each row was (not) booked, a later read only says "handled"
+        rep({ offsetH: off / 3600000, rows: items.length, decisions: log, earlier: past });
         if (did) {
             tnt.core.storage.save();
             try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ }
@@ -393,6 +394,11 @@ export const viewTweaksModule = {
             if (bookDepartures(st.troopMoves.events, ledger, st.city || {}, now)) { tnt.core.storage.save(); try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ } tnt.debug?.report?.('troops: departures booked', { at: new Date().toTimeString().slice(0, 8), entries: ledger.entries.slice(-6) }); }
         }));
         // Own troops that arrived change the Army and Navy tables (the counts only change when a town's troops view is read otherwise)
+        // dev report: per town, what the unit counts are and when each source last touched them
+        tnt.debug?.probe?.('units: counts and stamps per town', () => Object.fromEntries(Object.entries(tnt.data.storage.city || {}).map(([id, c]) => {
+            const have = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, n]) => n)), ago = (t) => (t ? Math.round((Date.now() - t) / 60000) : null);
+            return [c.name || id, { army: have(c.army), fleet: have(c.fleet), minAgo: { troopsView: ago(c.militaryAt), sent: ago(c.sentAt), barracks: ago(c.ownedAt?.army), shipyard: ago(c.ownedAt?.fleet), producedArmy: ago(c.productionAt?.army), producedFleet: ago(c.productionAt?.fleet) }, training: tnt.data.storage.training?.[id] }];
+        })));
         const settleTroops = () => {
             const st = tnt.data?.storage;
             if (!st?.troopMoves) return;

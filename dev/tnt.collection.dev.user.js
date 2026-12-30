@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.30
+// @version      3.6.0-dev.31
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4171,6 +4171,7 @@
     return hit;
   }
   var readAt = (city, tr) => Math.max(city.militaryAt || 0, ...["army", "fleet"].filter((k) => Object.keys(tr[k] || {}).length).map((k) => city.ownedAt?.[k] || 0));
+  var leftBy = (city, tr) => Math.max(readAt(city, tr), city.sentAt || 0);
   function settleArrivals(store3, ledger2, cities, now = Date.now()) {
     if (!store3 || !Array.isArray(store3.events)) return false;
     ledger2.done || (ledger2.done = {});
@@ -4186,7 +4187,7 @@
         ledger2.entries.push({ at: now, cityId: String(ev.to.id), sign: 1, tr });
         changed = true;
       }
-      if (from && !ledger2.dep?.[ev.id] && String(ev.from?.id) !== String(ev.to?.id) && readAt(from, tr) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) {
+      if (from && !ledger2.dep?.[ev.id] && String(ev.from?.id) !== String(ev.to?.id) && leftBy(from, tr) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) {
         ledger2.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr });
         changed = true;
       }
@@ -4207,7 +4208,7 @@
       const tr = transferOf(ev);
       if (!sum(tr.army) && !sum(tr.fleet)) continue;
       const from = cities[ev.from?.id];
-      if (from && String(ev.from?.id) !== String(ev.to?.id) && readAt(from, tr) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) {
+      if (from && String(ev.from?.id) !== String(ev.to?.id) && leftBy(from, tr) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) {
         ledger2.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr });
         changed = true;
       }
@@ -6105,7 +6106,8 @@
       const st = tnt.data.storage, ledger2 = st.troopLedger || (st.troopLedger = { done: {}, entries: [] });
       const log = [];
       const did = bookNews(items, ledger2, st.city || {}, off, Date.now(), log, st.training || {});
-      rep({ offsetH: off / 36e5, rows: items.length, decisions: log });
+      const past = tnt.data.storage.newsLog = [...tnt.data.storage.newsLog || [], ...log.filter((x) => x.why !== "already handled before")].slice(-60);
+      rep({ offsetH: off / 36e5, rows: items.length, decisions: log, earlier: past });
       if (did) {
         tnt.core.storage.save();
         try {
@@ -6409,6 +6411,10 @@
           tnt.debug?.report?.("troops: departures booked", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), entries: ledger2.entries.slice(-6) });
         }
       }));
+      tnt.debug?.probe?.("units: counts and stamps per town", () => Object.fromEntries(Object.entries(tnt.data.storage.city || {}).map(([id, c]) => {
+        const have = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, n2]) => n2)), ago2 = (t) => t ? Math.round((Date.now() - t) / 6e4) : null;
+        return [c.name || id, { army: have(c.army), fleet: have(c.fleet), minAgo: { troopsView: ago2(c.militaryAt), sent: ago2(c.sentAt), barracks: ago2(c.ownedAt?.army), shipyard: ago2(c.ownedAt?.fleet), producedArmy: ago2(c.productionAt?.army), producedFleet: ago2(c.productionAt?.fleet) }, training: tnt.data.storage.training?.[id] }];
+      })));
       const settleTroops = () => {
         const st = tnt.data?.storage;
         if (!st?.troopMoves) return;
@@ -11195,7 +11201,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const militaryUnits = adj0 ? adj0.units : garrison?.units ?? null;
       const navy = adj0 ? adj0.ships : garrison?.ships ?? null;
       const adj = garrison?.army ? reapply(garrison, currentCityId, garrison.observedAt, tnt.data.storage.troopLedger) : null;
-      const newer = (k) => !!garrison && (prev.ownedAt?.[k] || 0) > (garrison.observedAt || 0);
+      const newer = (k) => !!garrison && Math.max(prev.ownedAt?.[k] || 0, (prev.sentAt || 0) - 12e4) > (garrison.observedAt || 0);
       const army2 = newer("army") ? prev.army : adj ? adj.army : garrison?.army ?? null;
       const fleet2 = newer("fleet") ? prev.fleet : adj ? adj.fleet : garrison?.fleet ?? null;
       const townHall = tnt.ikariam.get.city.townHall(currentCityId);
@@ -12276,7 +12282,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           for (const [code, x] of Object.entries(r.short || {})) {
             if (city[kind]) city[kind][code] = Math.max(0, x.max - (r.units[code] || 0));
           }
-          city.militaryAt = Date.now() + 12e4;
+          city.sentAt = Date.now() + 12e4;
+          if (Object.keys(r.short || {}).length) city.productionAt = { ...city.productionAt || {}, [kind]: Date.now() };
         }
       }
     }

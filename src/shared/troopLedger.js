@@ -32,6 +32,9 @@ export function applyTransfer(city, tr, sign) {
 // when the counts a move would change were last read from the game (troops view, or the Barracks / Shipyard for that kind)
 const readAt = (city, tr) => Math.max(city.militaryAt || 0, ...['army', 'fleet'].filter(k => Object.keys(tr[k] || {}).length).map(k => city.ownedAt?.[k] || 0));
 
+// the origin of a move: already without the units when read after it left, or when TNT's own send took them off (city.sentAt)
+const leftBy = (city, tr) => Math.max(readAt(city, tr), city.sentAt || 0);
+
 // Books every arrived own move once. store = storage.troopMoves ({events:[{id, arriveAt, firstSeen, from, to, own, hostile, units, ships}]});
 // ledger = { done: {eventId: at}, entries: [{at, cityId, sign, tr}] }. Returns true when a table must be redrawn.
 export function settleArrivals(store, ledger, cities, now = Date.now()) {
@@ -46,7 +49,7 @@ export function settleArrivals(store, ledger, cities, now = Date.now()) {
         const to = cities[ev.to?.id], from = cities[ev.from?.id];
         // the target counts only if its troops were read before the arrival, the origin only if they were read before the move left
         if (to && to.army !== undefined && readAt(to, tr) <= ev.arriveAt && applyTransfer(to, tr, +1)) { ledger.entries.push({ at: now, cityId: String(ev.to.id), sign: 1, tr }); changed = true; }
-        if (from && !ledger.dep?.[ev.id] && String(ev.from?.id) !== String(ev.to?.id) && readAt(from, tr) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) { ledger.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr }); changed = true; }
+        if (from && !ledger.dep?.[ev.id] && String(ev.from?.id) !== String(ev.to?.id) && leftBy(from, tr) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) { ledger.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr }); changed = true; }
     }
     ledger.entries = ledger.entries.filter(e => now - e.at < 6 * 3600 * 1000).slice(-60);
     Object.keys(ledger.done).forEach(k => { if (now - ledger.done[k] > 24 * 3600 * 1000) delete ledger.done[k]; });
@@ -65,7 +68,7 @@ export function bookDepartures(events, ledger, cities, now = Date.now()) {
         if (!sum(tr.army) && !sum(tr.fleet)) continue;
         const from = cities[ev.from?.id];
         // only when the origin's troops were read before the move was first seen (a later read already lacks the units)
-        if (from && String(ev.from?.id) !== String(ev.to?.id) && readAt(from, tr) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) { ledger.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr }); changed = true; }
+        if (from && String(ev.from?.id) !== String(ev.to?.id) && leftBy(from, tr) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) { ledger.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr }); changed = true; }
     }
     Object.keys(ledger.dep).forEach(k => { if (now - ledger.dep[k] > 24 * 3600 * 1000) delete ledger.dep[k]; });
     return changed;

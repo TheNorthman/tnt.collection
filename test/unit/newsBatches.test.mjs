@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bookNews } from '../../src/shared/troopLedger.js';
+import { bookNews, bookDepartures } from '../../src/shared/troopLedger.js';
 import { settleTraining } from '../../src/shared/trainingQueue.js';
 
 const min = 60000, at = Date.UTC(2026, 11, 30, 13, 44), now = at + 3 * min;
@@ -29,4 +29,13 @@ test('a row handled before still takes its batch out, once; a batch begun after 
     bookNews([item], ledger, w.city, 0, now, null, w.training);
     assert.equal(w.training[1].fleet.batches.length, 1);
     assert.equal(w.city[1].fleet.s210, 0);
+});
+
+test("units finished before a send by TNT are still added by the news, and the send is not subtracted again", () => {
+    const city = { 1: { fleet: { s210: 0 }, army: { s302: 0 }, militaryAt: at - 60 * min, sentAt: now + 2 * min } };
+    bookNews([{ ...item, fleet: {}, army: { s302: 7 } }], {}, city, 0, now);
+    assert.equal(city[1].army.s302, 7);
+    const ledger = {};
+    bookDepartures([{ id: 9, own: true, from: { id: 1 }, to: { id: 2 }, units: [], ships: [{ css: 'ship_ram', n: 1 }], firstSeen: now }], ledger, city, now);
+    assert.deepEqual(ledger.entries, []);
 });

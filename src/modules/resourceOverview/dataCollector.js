@@ -98,7 +98,7 @@ tnt.dataCollector = {
         // moves booked after that read (arrived troops) are added again, the read predates them
         const adj = garrison?.army ? reapply(garrison, currentCityId, garrison.observedAt, tnt.data.storage.troopLedger) : null;
         // the Barracks / Shipyard showed the count after this troops view was read: it stays
-        const newer = (k) => !!garrison && (prev.ownedAt?.[k] || 0) > (garrison.observedAt || 0);
+        const newer = (k) => !!garrison && Math.max(prev.ownedAt?.[k] || 0, (prev.sentAt || 0) - 120000) > (garrison.observedAt || 0);   // or TNT sent units from here since
         const army = newer('army') ? prev.army : adj ? adj.army : (garrison?.army ?? null);
         const fleet = newer('fleet') ? prev.fleet : adj ? adj.fleet : (garrison?.fleet ?? null);
         const townHall = tnt.ikariam.get.city.townHall(currentCityId);
