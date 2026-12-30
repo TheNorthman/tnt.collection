@@ -101,6 +101,9 @@ tnt.ikariam.install = function () {
                         const html = typeof tv[1][1] === 'string' ? tv[1][1].replace(/\s+/g, ' ') : '', at = html.search(/Satisfied|smil|citySatisfaction|happy|ecstatic|neutral/i);
                         const keep = Object.fromEntries(Object.entries(tpl).filter(([k]) => /rowth|atisfaction|avern|mood|smil/i.test(k)).map(([k, v]) => [k, JSON.stringify(v).slice(0, 300)]));
                         tnt.debug.report('tavern: last view reply', { at: new Date().toTimeString().slice(0, 8), templateFigures: keep, htmlLength: html.length, markupAroundSmiley: at >= 0 ? html.slice(Math.max(0, at - 400), at + 900) : 'no smiley/satisfaction word found in the view html', feedback: JSON.stringify(arr.filter(t => Array.isArray(t) && t[0] === 'provideFeedback').map(t => t[1])).slice(0, 200) });
+                        // for ordering wine from TNT (not recorded yet): the wine levels, the form and the figures behind the slider
+                        const mask = (t) => String(t).replace(/(actionRequest[^>]{0,40}?(?:value=|":)\s*"?)[0-9a-f]{8,}/gi, '$1***');
+                        tnt.debug.report('tavern: wine form', { wineOptions: mask((/<select[^>]*id="wineAmount"[\s\S]*?<\/select>/.exec(html) || [''])[0].slice(0, 2500)), inputs: (html.match(/<(?:input|form)\b[^>]*>/g) || []).slice(0, 14).map(mask), scriptData: mask(JSON.stringify(tv[1][2] ?? null).slice(0, 2500)), template: Object.fromEntries(Object.entries(tpl).map(([k, v]) => [k, mask(JSON.stringify(v)).slice(0, 500)]).slice(0, 30)) });
                     }
                 }
                 // dev report: the premium advisor overviews (Constructor's overview with its Resources / Citizens / Building tabs): the markup is not recorded yet

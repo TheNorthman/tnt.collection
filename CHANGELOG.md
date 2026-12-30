@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Dev report records the Tavern's wine form (3.6.0-dev.22)
+- For the coming right click menu on Happiness: the wine levels and the request behind "Cheers!" are needed first. Dev builds only.
+
 ### Town Hall growth is shown as soon as the Town Hall is opened (3.6.0-dev.21)
 - Ronny's report: the Town Hall showed 2.41 per hour and TNT showed 0. An earlier Tavern figure was always preferred; now the one read last wins, and a Town Hall visit is stored and drawn at once.
 
