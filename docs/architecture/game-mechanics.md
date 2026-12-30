@@ -469,7 +469,15 @@ The Mayor's Town News (tradeAdvisor, Town News tab) reports occupations in text 
 
 ## Land battlefield sizes by Town Hall level
 Five sizes, from the [Ikariam fandom wiki, "Land battle"](https://ikariam.fandom.com/wiki/Land_battle) (read 2026-12-30): levels 1-4, 5-9, 10-16, 17-24 and 25+. The wiki also says the 25+ size is used when a smaller town is over its garrison limit (**assumed**, not seen).
-Ronny's previews at levels 4, 5 and 13 agree with it for the front line (3 / 5 / 7 slots), ranged line (3 / 5 / 7) and flanks (0 / 2 / 4 in total). The boundaries between sizes are **assumed**: we have not seen a size change from one level to the next except 4 to 5. The 17-24 size has not been seen at all.
+Ronny's previews at levels 4, 5 and 13 agree with it for the front line (3 / 5 / 7 slots), ranged line (3 / 5 / 7) and flanks (0 / 2 / 4 in total). The exact boundaries between sizes are **assumed**: the only change seen from one level to the next is 4 to 5.
+
+## Land battlefield grid at Town Hall 17 to 24 (proven, Ronny's screenshot 2026-12-30)
+"Preview of Battlefield" in the Pillage dialog against a level 21 town; Ronny says level 23 looks the same.
+- Front line: 7 boxes of 13 Steam Giants (91). Ranged line: 7 boxes of 10 Sulphur Carabineers (70).
+- Flanks: 3 boxes on each side, 6 boxes of 30 Swordsmen (180).
+- Artillery: 4 boxes of 6 Mortars (24). Anti-air: 2 boxes of 20 Gyrocopters (40). Bombers: 2 boxes of 10 Balloon-Bombardiers (20).
+- The surplus units are listed under "Reserve", and so are all the Cooks and Doctors sent: they take no box on the field.
+- So a box holds more at 25+ than here (Giants 16 against 13, Carabineers 12 against 10, Swordsmen 40 against 30).
 
 ## Land battlefield grid at Town Hall 25 and higher (proven, Ronny's screenshot 2026-12-30)
 "Preview of Battlefield" in the Defend town dialog for his own town København (Town Hall 36), with these units all placed and nothing in Reserve:
