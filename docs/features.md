@@ -322,7 +322,9 @@ Army and Navy tables: click a unit cell to select it (Ctrl+click for more), clic
 ## Big Full Army buttons (3.6.0-dev.9)
 A Big Full Army is 112 Steam Giants, 84 Sulphur Carabineers, 240 Swordsmen, 30 Mortars, 60 Gyrocopters, 30 Balloon-Bombardiers, 40 Cooks and 5 Doctors at home. In the Army table a square handle per army hangs off the right end of the town's row: green for a complete one, plus one from yellow to red for the next incomplete one (the fewer units, the redder). Hover a handle for its units and what is missing. Drag it up or down: it snaps to the row at the pointer's height, and releasing it there deploys its units to that town (Escape cancels) (the same quick send as above, so the dry run option applies). Ronny confirmed it works in the game (dev.9, 2026-12-30: a deployment of 601 units, one full army, is on its way).
 
-The numbers above are the TNT defaults. The gear in the City header of the Army table has a **Full army** line to set your own (empty = default, 0 = the unit is not part of it), and a **Hide column** line; the Navy table has the gear with Hide column (dev.10).
+The numbers above are the TNT defaults. The gear in the City header of the Army table has a **Full army** line to set your own (empty = default, 0 = the unit is not part of it), and a **Hide column** line; the Navy table has the same gear with a **Full navy** line (dev.10, dev.11).
+
+The **Navy** table has the same handles for a Big Full Navy: 35 Steam Rams, 84 Ballista Ships, 36 Ram Ships, 25 Diving Boats, 6 Balloon Carriers, 30 Paddle Speedboats and 3 Tenders (dev.11). Sending ships by handle is unverified in the game.
 
 - **Luxury icon before places** (dev.112): towns, islands and battle towns in the Intelligence Center carry the island's luxury good icon (own towns and tracked players' towns are matched by name for the report's 'from <town>').
 

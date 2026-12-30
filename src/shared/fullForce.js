@@ -1,5 +1,5 @@
-// fullForce.js: the "Big Full Army" (Ronny, 2026-12-30): a fixed set of units that fills the biggest land battlefield, and how many of
-// those sets a town holds. Pure functions, no game access. The same functions will take a navy set later.
+// fullForce.js: the "Big Full Army" and "Big Full Navy" (Ronny, 2026-12-30): a fixed set of units that fills the battlefield, and how many of
+// those sets a town holds. Pure functions, no game access.
 
 // Units of one Big Full Army by unit code: the TNT defaults, a player can set their own. The first six fill every slot of the 25+ land grid (Ronny's
 // Defend town preview of 2026-12-30); Cooks and Doctors stand outside the grid, their numbers are Ronny's choice (2026-12-30).
@@ -12,6 +12,24 @@ export const BIG_FULL_ARMY = {
     s309: 30,    // Balloon-Bombardier
     s310: 40,    // Cook
     s311: 5      // Doctor
+};
+
+// Units of one Big Full Navy: fills the sea grid of a Town Hall 36 town (Ronny's Station fleets previews of 2026-12-30: front 7 slots of
+// 5 Steam Rams, long range 7 of 12 Ballista Ships, flanks 6 of 6 Ram Ships, first strike 5 of 5 Diving Boats, 2 x 3 Balloon Carriers,
+// 2 x 15 Paddle Speedboats). Which ship is best per row is worked out from the help pages' figures; 3 Tenders is a proposal.
+export const BIG_FULL_NAVY = {
+    s216: 35,    // Steam Ram
+    s213: 84,    // Ballista Ship
+    s210: 36,    // Ram Ship
+    s212: 25,    // Diving Boat
+    s219: 6,     // Balloon Carrier
+    s218: 30,    // Paddle Speedboat
+    s220: 3      // Tender
+};
+// per kind of table: the defaults, the setting with the player's own numbers, the name in texts
+export const FULL_FORCES = {
+    army: { defaults: BIG_FULL_ARMY, setting: 'fullArmy', name: 'Big Full Army' },
+    fleet: { defaults: BIG_FULL_NAVY, setting: 'fullNavy', name: 'Big Full Navy' }
 };
 
 // The set the player uses: the defaults with their own numbers on top (gear mode of the Army table; 0 = the unit is not part of it).

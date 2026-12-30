@@ -62,13 +62,12 @@ function optionLines(tableId, o) {
         label: 'Low warning',
         cell: (key, qk) => (qkGroup(qk) === 'resources' && RESOURCES.includes(key)) ? textInput(`data-limit-res="${key}"`, o.minOf(key), `Red background when below this amount (empty = default ${o.defaultMin(key).toLocaleString()})`) : null
     };
-    // Army table: the units of one Big Full Army. The box shows the number in use; empty = the TNT default, 0 = not part of it.
+    // Army / Navy table: the units of one Big Full Army / Navy. The box shows the number in use; empty = the TNT default, 0 = not part of it.
     const full = {
-        label: 'Full army',
-        cell: (key) => (key.startsWith('unit:') ? textInput(`data-full-unit="${key.slice(5)}"`, o.fullOf(key.slice(5)) || '', `How many of this unit one Big Full Army has (empty = TNT default ${o.fullDefault(key.slice(5))}, 0 = not part of it)`) : null)
+        label: tableId === 'tnt_navy_table' ? 'Full navy' : 'Full army',
+        cell: (key) => (key.startsWith('unit:') ? textInput(`data-full-unit="${key.slice(5)}"`, o.fullOf(key.slice(5)) || '', `How many of this unit one Big Full ${tableId === 'tnt_navy_table' ? 'Navy' : 'Army'} has (empty = TNT default ${o.fullDefault(key.slice(5))}, 0 = not part of it)`) : null)
     };
-    if (tableId === 'tnt_army_table') return [hide, full];
-    if (tableId === 'tnt_navy_table') return [hide];
+    if (tableId === 'tnt_army_table' || tableId === 'tnt_navy_table') return [hide, full];
     return tableId === 'tnt_resources_table' ? [hide, maxLevel, low] : [hide, maxLevel];
 }
 

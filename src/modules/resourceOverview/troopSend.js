@@ -4,7 +4,7 @@
 import { tnt } from '../../core/tnt.js';
 import { applyTransfer } from '../../shared/troopLedger.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
-import { forceBoxes, fullSet } from '../../shared/fullForce.js';
+import { forceBoxes, fullSet, FULL_FORCES } from '../../shared/fullForce.js';
 
 const sel = new Set();            // 'cityId|code'
 let selKind = null;               // 'army' | 'fleet'
@@ -101,9 +101,10 @@ async function deployFrom(dstId, kind, bySrc) {
     clear();
 }
 
-// ---- dragging a Big Full Army handle to another town's row ----
+// ---- dragging a Big Full Army / Navy handle to another town's row ----
 // Own pointer handling instead of the browser's drag and drop: only the height of the pointer counts, the handle snaps to that row.
-let drag = null;   // { src, index, box, x, y, ghost, dst }
+let drag = null;   // { kind, src, index, box, x, y, ghost, dst }
+const tableId = (kind) => (kind === 'army' ? 'tnt_army_table' : 'tnt_navy_table');
 let lit = null;
 function light(tr) {
     if (lit === tr) return;
@@ -131,7 +132,7 @@ function moveDrag(e) {
         drag.box.style.opacity = '.35';
     }
     // looked up on every move: the table may have been redrawn meanwhile
-    const table = document.getElementById('tnt_army_table');
+    const table = document.getElementById(tableId(drag.kind));
     const tr = [...(table?.querySelectorAll('tr[data-city-id]') || [])].find(r => { const b = r.getBoundingClientRect(); return e.clientY >= b.top && e.clientY < b.bottom; });
     let left = e.clientX - 13, top = e.clientY - 13;
     if (tr) {
@@ -151,17 +152,17 @@ function bindDrag() {
         if (!box) return;
         e.preventDefault();   // no text selection while dragging
         endDrag();
-        drag = { src: String(box.dataset.cityId), index: Number(box.dataset.box), box, x: e.clientX, y: e.clientY, ghost: null, dst: null };
+        drag = { kind: box.dataset.kind, src: String(box.dataset.cityId), index: Number(box.dataset.box), box, x: e.clientX, y: e.clientY, ghost: null, dst: null };
     });
     document.addEventListener('pointermove', moveDrag);
     document.addEventListener('pointerup', () => {
         if (!drag) return;
-        const { src, index, dst } = drag;
+        const { kind, src, index, dst } = drag;
         endDrag();
         if (!dst) return;
         // the handle is worked out again: the counts may have changed while it was dragged
-        const box = forceBoxes(tnt.data.storage.city?.[src]?.army, fullSet(tnt.settings.get('fullArmy')))[index];
-        if (box) deployFrom(dst, 'army', { [src]: box.units });
+        const force = FULL_FORCES[kind], box = forceBoxes(tnt.data.storage.city?.[src]?.[kind], fullSet(tnt.settings.get(force.setting), force.defaults))[index];
+        if (box) deployFrom(dst, kind, { [src]: box.units });
     });
     document.addEventListener('pointercancel', endDrag);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') endDrag(); });

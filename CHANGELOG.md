@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Big Full Navy handles (3.6.0-dev.11)
+- Ronny's Station fleets previews: the same handles on the Navy table. Big Full Navy (TNT default): 35 Steam Rams, 84 Ballista Ships, 36 Ram Ships, 25 Diving Boats, 6 Balloon Carriers, 30 Paddle Speedboats, 3 Tenders (the Tender count is a proposal). The gear of the Navy table has a "Full navy" line for own numbers (setting `fullNavy`). Dragging a handle deploys exactly those ships (dry run setting applies).
+- Unverified in the game, including a real send of ships.
+
 ### Army and Navy tables configurable; own Full army numbers (3.6.0-dev.10)
 - Ronny: 40 Cooks and 5 Doctors stay as TNT defaults, but players set their own numbers, and the Army and Navy tables are configurable like the Resources and Buildings tables. Both have the gear in the City header with a Hide column line; the Army table also has a "Full army" line with one box per unit (empty = TNT default, 0 = not part of it), stored in the setting `fullArmy`. Handles, tooltip and sending follow the player's numbers.
 - Config mode of any table now shows all its option lines also with only one or two towns.

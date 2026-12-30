@@ -34,7 +34,7 @@ import { orderTableColumns, moveColumn } from './columnOrder.js';
 import { applyConfigMode, HIDE_OPTION } from './configMode.js';
 import { pendingUnits, settleTraining } from '../../shared/trainingQueue.js';
 import { transferOf } from '../../shared/troopLedger.js';
-import { forceBoxes, boxColor, fullSet, BIG_FULL_ARMY } from '../../shared/fullForce.js';
+import { forceBoxes, boxColor, fullSet, FULL_FORCES } from '../../shared/fullForce.js';
 import { moodFace, empireMood } from '../../shared/mood.js';
 import { bind as bindTroopSend, paint as paintTroopSend } from './troopSend.js';
 
@@ -45,13 +45,15 @@ const GROUP_TH_STYLE = 'background-color:#DBBE8C;border: 1px solid #000;padding:
 const groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
 // small numbers in front of a unit count: green = on their way to the town, red = in training (Ronny, 2026-12-26)
 const unitTags = (come, train, titleCome, titleTrain) => (come || train) ? `<span style="float:left;font-size:9px;line-height:14px;font-weight:normal;">${come ? `<span style="color:#2a7a2a;" title="${titleCome}">+${come.toLocaleString()}</span>` : ''}${come && train ? ' ' : ''}${train ? `<span style="color:#c0392b;" title="${titleTrain}">+${train.toLocaleString()}</span>` : ''}</span>` : '';
-// Big Full Army handles: square buttons hanging off the right end of a town's row, outside the table (Ronny, 2026-12-30). They sit in the
+// Big Full Army / Navy handles: square buttons hanging off the right end of a town's row, outside the table (Ronny, 2026-12-30). They sit in the
 // row's last cell; troopSend.js drags them, snapping to the row at the pointer's height. A div, not a span, and the mouse events stop here:
 // the cell's own tooltip code turns spans mouse-blind and would replace the handle's tooltip with the cell's.
-const armyHandles = (army, cityId) => {
-    const boxes = forceBoxes(army, fullSet(tnt.settings.get('fullArmy')));
+const HANDLE_PICTURE = { army: '/cdn/all/both/ikipedia/helm.png) no-repeat center/13px 20px', fleet: '/cdn/all/both/characters/fleet/60x60/ship_ram_faceright.png) no-repeat center/22px 22px' };
+const fullSetOf = (kind) => fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults);
+const forceHandles = (kind, counts, cityId) => {
+    const boxes = forceBoxes(counts, fullSetOf(kind));
     if (!boxes.length) return '';
-    return `<div class="tnt_fullstrip" onmouseover="event.stopPropagation()" onmouseout="event.stopPropagation()" style="position:absolute;left:100%;top:50%;margin:-13px 0 0 3px;white-space:nowrap;line-height:0;">${boxes.map((b, i) => `<div class="tnt_fullbox tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="fullArmy:${i}" data-city-id="${cityId}" data-box="${i}" style="display:inline-block;box-sizing:border-box;width:26px;height:26px;margin-right:2px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(/cdn/all/both/ikipedia/helm.png) no-repeat center/13px 20px,${boxColor(b)};"></div>`).join('')}</div>`;
+    return `<div class="tnt_fullstrip" onmouseover="event.stopPropagation()" onmouseout="event.stopPropagation()" style="position:absolute;left:100%;top:50%;margin:-13px 0 0 3px;white-space:nowrap;line-height:0;">${boxes.map((b, i) => `<div class="tnt_fullbox tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="fullForce:${kind}:${i}" data-kind="${kind}" data-city-id="${cityId}" data-box="${i}" style="display:inline-block;box-sizing:border-box;width:26px;height:26px;margin-right:2px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${HANDLE_PICTURE[kind]},${boxColor(b)};"></div>`).join('')}</div>`;
 };
 // own units on their way to a town (General's list) and in training there, summed over all unit types of army or fleet; cityId null = all towns
 const unitExtras = (kind, cityId) => {
@@ -140,8 +142,8 @@ tnt.tableBuilder = {
             maxCustom: (b) => tnt.settings.isMaxCustom(b),
             minOf: (r) => tnt.settings.getMinLimit(r),
             defaultMin: (r) => tnt.settings.defaultMinLimit(r),
-            fullOf: (code) => fullSet(tnt.settings.get('fullArmy'))[code] || 0,
-            fullDefault: (code) => BIG_FULL_ARMY[code] || 0
+            fullOf: (code) => fullSetOf(type === 'navy' ? 'fleet' : 'army')[code] || 0,
+            fullDefault: (code) => FULL_FORCES[type === 'navy' ? 'fleet' : 'army'].defaults[code] || 0
         });
     },
 
@@ -744,7 +746,7 @@ tnt.tableBuilder = {
             });
             html += `<td class="tnt_unit tnt_${kind}_sum${known && sum ? tipCell(kind === 'army' ? 'army' : 'navy', cityId) : ''}"${known && sum ? ' data-sumcell="1"' : ''} style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num(sum) : '?'}</td>`;
             const dmg = known ? groupMaxDamage(city[kind]).total : 0;
-            const handles = kind === 'army' && known && !this.configMode.army ? armyHandles(city.army, cityId) : '';   // go in whichever cell ends the row
+            const handles = known && !this.configMode[type] ? forceHandles(kind, city[kind], cityId) : '';   // go in whichever cell ends the row
             html += `<td class="tnt_unit tnt_${kind}_damage${known && dmg ? tipCell('damage-' + kind, cityId) : ''}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;${handles && !showMove ? 'position:relative;' : ''}">${known ? num(dmg) : '?'}${showMove ? '' : handles}</td>`;
             if (showMove) {
                 const m = enRoute.per[cityId] || { n: 0, eta: null };
@@ -1097,14 +1099,15 @@ tnt.tableBuilder = {
             if (res) tnt.settings.setMinLimit(res, v);
             else tnt.settings.setMaxedLvl(bld, v);
         }).on('change.tntCfg', 'input.tnt_cfg_input[data-full-unit]', function () {
-            // Full army numbers: only the ones that differ from the TNT default are stored
+            // Full army / navy numbers: only the ones that differ from the TNT default are stored
+            const force = FULL_FORCES[$(this).closest('table').attr('id') === 'tnt_navy_table' ? 'fleet' : 'army'];
             const code = this.getAttribute('data-full-unit'), v = $(this).val().trim();
-            const own = { ...(tnt.settings.get('fullArmy') || {}) };
+            const own = { ...(tnt.settings.get(force.setting) || {}) };
             const n = /^\d+$/.test(v) ? parseInt(v, 10) : null;
-            if (v !== '' && n === null) { $(this).val(fullSet(own)[code] || ''); return; }
-            if (n === null || n === (BIG_FULL_ARMY[code] || 0)) delete own[code]; else own[code] = n;
-            tnt.settings.set('fullArmy', own);
-            if (v === '') $(this).val(BIG_FULL_ARMY[code] || '');
+            if (v !== '' && n === null) { $(this).val(fullSet(own, force.defaults)[code] || ''); return; }
+            if (n === null || n === (force.defaults[code] || 0)) delete own[code]; else own[code] = n;
+            tnt.settings.set(force.setting, own);
+            if (v === '') $(this).val(force.defaults[code] || '');
         }).on('change.tntCfg', 'select.tnt_cfg_select', function () {
             tnt.settings.setMaxMode(this.getAttribute('data-limit-mode'), this.value);
             tnt.dataCollector.show();

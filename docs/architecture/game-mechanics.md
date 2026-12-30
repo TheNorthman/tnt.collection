@@ -474,5 +474,6 @@ TNT's "Big Full Army" (`src/shared/fullForce.js`) is this set plus 40 Cooks and 
 ## Sea battlefield at København (Town Hall 36), Station fleets preview (Ronny's screenshot, 2026-12-30)
 - Grid (**seen**): front line 7 slots, flanks 3 + 3, long range 7, first strike (top middle) 5, top left 2 (Balloon Carrier), top right 2 (Paddle Speedboat). Same slot counts as the 25+ land grid.
 - Slot contents (**proven**, one full slot each): Ram Ship 8, Ballista Ship 12, Fire Ship 12, Mortar Ship 6, Steam Ram 5, Diving Boat 5, Paddle Speedboat 15, Balloon Carrier 3. With the unit sizes this means front and long-range slots of size 25 (**assumed** from 8/12/12/6/5), first strike and side slots of size 15.
-- With the front line not full, a Ram Ship takes a front slot, not a flank slot (**seen**). Flank slot size on this grid: **not seen**.
+- With the front line not full, a Ram Ship takes a front slot, not a flank slot (**seen**). Flank slot size on this grid: see the next line.
+- Second preview (same day): with 6 Fire Ships slots and 1 Steam Ram slot filling the front line, 36 Ram Ships filled the flanks as 6 slots of 6 (**proven**). TNT's "Big Full Navy" is 35 Steam Rams, 84 Ballista Ships, 36 Ram Ships, 25 Diving Boats, 6 Balloon Carriers, 30 Paddle Speedboats, 3 Tenders; the choice of ship per row is **assumed** from the help pages' figures.
 - The Tender sent with this fleet is not drawn on the grid (**seen**).
