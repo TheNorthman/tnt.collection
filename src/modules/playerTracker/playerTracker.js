@@ -3,6 +3,7 @@ import { parseHighscoreHtml } from '../../ikariam/highscoreView.js';
 import { bar, segBar, zoneBar } from '../../shared/tipFormat.js';
 import { donorRating, islandSummary, mineRating, ratingLabel, nextState } from '../../shared/intel.js';
 import { growthMultiUrl, citiesMultiUrl, parseGrowthMulti, parseCitiesMulti, MULTI_MAX, lookupHost, parseSiteLists, DEFAULT_LISTS, LISTS_URL, infoUrl, donateUrl, worldUrl, parseWorld, parseInfo, parseGrowth, trend } from '../../shared/ikaMap.js';
+import { quarters } from '../../shared/mapBox.js';
 import { mergeList, mergeReport, mergeDetail, cleanup as cleanBattles, outcomeOf, opponent, lootTotal, lootSplit, sorted as sortedBattles, withPlayer, tally, prune as pruneBattles } from '../../shared/battles.js';
 import { resolveSpyTarget, occupationKinds } from '../../shared/spyTarget.js';
 import { removeSaved, formatMessages } from '../../shared/savedMessages.js';
@@ -965,6 +966,7 @@ function mapLegend(w, own, recs) {
       ${sw('background:#bcd9f2', 'Island with players')}${sw('border:2px solid #1b8f1b;border-radius:50%', `Your towns (${own.length})`)}
       <div style="margin-top:4px;color:${COLOR.dim}">Followed players' towns</div>
       ${['friend', 'neutral', 'enemy', '?'].map(k => sw(`background:${STATE_STYLE[k].c};border:1px solid #000`, k === '?' ? 'status not set' : STATE_STYLE[k].t, ` <span style="color:${COLOR.dim}">${byState[k] || 0}</span>`)).join('')}
+      <div style="color:${COLOR.dim}">A box split in four: players with different statuses on that island.</div>
       ${rows.length ? `<div style="margin-top:4px;color:${COLOR.dim}">Players on the map</div>${rows.map(({ r, n }) => sw(`background:${STATE_STYLE[stateOf(r)].c};border:1px solid #000`, `<a class="tntPtGo" data-go-player="${esc(rk(r))}">${esc(r.name)}</a>${r.allyTag ? ` <span style="color:${COLOR.dim}">[${esc(r.allyTag)}]</span>` : ''}`, ` <span style="color:${COLOR.dim}">${n}</span>`)).join('')}` : ''}
       <div style="margin-top:6px;color:${COLOR.dim}">World data loaded ${ago(w.at)} ago (may lag the game). Click an island for its players. Change a player's status in the player view to recolour.</div>`;
 }
@@ -995,8 +997,17 @@ function mapView() {
         const occ = w.occupied.map(n => `<rect x="${Math.floor(n / 100) * C}" y="${(n % 100) * C}" width="${C - 1}" height="${C - 1}" fill="#bcd9f2"/>`).join('');
         const axis = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map(n => `<text x="${n * C}" y="-1" font-size="6" fill="#8a7a5a" text-anchor="middle">${n}</text><text x="-1" y="${n * C + 2}" font-size="6" fill="#8a7a5a" text-anchor="end">${n}</text>`).join('');
         const sel = mapSel != null ? `<rect x="${Math.floor(mapSel / 100) * C - 1.5}" y="${(mapSel % 100) * C - 1.5}" width="${C + 2}" height="${C + 2}" fill="none" stroke="#e08a00" stroke-width="1.6"/>` : '';
-        const col = (r) => (r ? STATE_STYLE[stateOf(r)].c : '#888');
-        const dots = w.towns.map(t => { const r = find(t.pn); return `<rect x="${t.x * C - 1}" y="${t.y * C - 1}" width="${C + 1}" height="${C + 1}" fill="${col(r)}" stroke="#000" stroke-width=".6"><title>${esc(r ? r.name : t.pn)}: ${esc(t.cn)} L${t.l ?? '?'} [${t.x}:${t.y}]${t.a ? ' ' + esc(t.a) : ''}</title></rect>`; }).join('');
+        // one box per island; players with different statuses split it into four coloured quarters
+        const isl = new Map();
+        w.towns.forEach(t => { const k = t.x * 100 + t.y; if (!isl.has(k)) isl.set(k, []); isl.get(k).push(t); });
+        const dots = [...isl.values()].map(towns => {
+            const list = towns.map(t => { const r = find(t.pn); return { t, r, st: r ? stateOf(r) : '?' }; });
+            const x = towns[0].x * C - 1, y = towns[0].y * C - 1, S = C + 1, h = S / 2;
+            const title = `<title>${list.map(({ t, r }) => `${esc(r ? r.name : t.pn)}: ${esc(t.cn)} L${t.l ?? '?'} [${t.x}:${t.y}]${t.a ? ' ' + esc(t.a) : ''}`).join('\n')}</title>`;
+            const q = quarters(list.map(e => e.st));
+            const fill = q ? q.map((k, i) => `<rect x="${x + (i % 2) * h}" y="${y + Math.floor(i / 2) * h}" width="${h}" height="${h}" fill="${STATE_STYLE[k].c}"/>`).join('') : '';
+            return `<g>${title}${fill}<rect x="${x}" y="${y}" width="${S}" height="${S}" fill="${q ? 'transparent' : STATE_STYLE[list[0].st].c}" stroke="#000" stroke-width=".6"/></g>`;
+        }).join('');
         const mine = own.map(o => `<circle cx="${o.x * C + C / 2}" cy="${o.y * C + C / 2}" r="${C}" fill="none" stroke="#1b8f1b" stroke-width="1.6"><title>Your town ${esc(o.name)} [${o.x}:${o.y}]</title></circle>`).join('');
         svg = `<svg class="tntMapSvg" viewBox="${mapVbText()}" style="width:min(100%,calc(100vh - 215px));aspect-ratio:1/1;background:#f3ead0;border:1px solid #d9c98f;display:block;margin:2px auto;cursor:grab;touch-action:none">${occ}${axis}${sel}${mine}${dots}</svg>
           `;

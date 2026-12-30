@@ -257,7 +257,7 @@ The Military window's Combat reports list and every report page the game shows a
 Donations to a mine against the share his workers would ask for: Freeloader (gave nothing while having workers), Poor (< 0.35x), Low (< 0.8x), Fair (to 1.2x), Generous. Based on the worker numbers shown when the mine was last opened. A player convention, not a game rule.
 
 ### World map
-Frame opened from the Navigation box: islands with players, your towns and followed players' towns coloured by status, wheel / Ctrl+wheel / button zoom, drag, axis numbers, legend with the player list, island side box with players and towns. Data is one 2 MB reply per load, once a day (automatic).
+Frame opened from the Navigation box: islands with players, your towns and followed players' towns coloured by status, wheel / Ctrl+wheel / button zoom, drag, axis numbers, legend with the player list, island side box with players and towns. Data is one 2 MB reply per load, once a day (automatic). An island box whose followed players have different statuses is split into four squares (two statuses: checkerboard; three: enemy, or friend if no enemy, takes two diagonal squares; four: one each); its hover text lists all followed towns there.
 
 ### Mine dialog (island view)
 - **Share column** (dev.135-137): the game's Actions column is renamed Share and holds a small bar with the player's share of all donations on the island; the message icon sits in a fixed slot in front of the flag so all names start at the same place; your own row green, others blue. The "Tracked" marker is gone.

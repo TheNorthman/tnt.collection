@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### World map: islands with mixed statuses are split in four (3.6.0-dev.36)
+- Ronny: an island box where the followed players have different statuses (friend, neutral, enemy, ?) is now four small squares in those colours. The box's hover text lists every followed town on the island.
+
 ### Setting wine updates population too (3.6.0-dev.35)
 - Ronny: every view that is loaded should update its values, then the table is redrawn once. The Town Halls read for the wine window now update population, free citizens and the other Town Hall figures of every town, also where the wine does not change.
 

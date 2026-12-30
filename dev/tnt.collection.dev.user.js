@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.35
+// @version      3.6.0-dev.36
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7408,6 +7408,16 @@ ${line}
     return out;
   }
 
+  // src/shared/mapBox.js
+  var BOX_ORDER = ["enemy", "friend", "neutral", "?"];
+  function quarters(states) {
+    const s = BOX_ORDER.filter((k) => states.includes(k));
+    if (s.length < 2) return null;
+    if (s.length === 2) return [s[0], s[1], s[1], s[0]];
+    if (s.length === 3) return [s[0], s[1], s[2], s[0]];
+    return s;
+  }
+
   // src/shared/battles.js
   var norm = (s) => String(s ?? "").trim().toLowerCase();
   var battleKey = (b) => `${b.at ?? b.date}|${norm(b.town)}`;
@@ -9463,6 +9473,7 @@ ${line}
       ${sw("background:#bcd9f2", "Island with players")}${sw("border:2px solid #1b8f1b;border-radius:50%", `Your towns (${own.length})`)}
       <div style="margin-top:4px;color:${COLOR.dim}">Followed players' towns</div>
       ${["friend", "neutral", "enemy", "?"].map((k) => sw(`background:${STATE_STYLE[k].c};border:1px solid #000`, k === "?" ? "status not set" : STATE_STYLE[k].t, ` <span style="color:${COLOR.dim}">${byState[k] || 0}</span>`)).join("")}
+      <div style="color:${COLOR.dim}">A box split in four: players with different statuses on that island.</div>
       ${rows2.length ? `<div style="margin-top:4px;color:${COLOR.dim}">Players on the map</div>${rows2.map(({ r, n: n2 }) => sw(`background:${STATE_STYLE[stateOf(r)].c};border:1px solid #000`, `<a class="tntPtGo" data-go-player="${esc4(rk(r))}">${esc4(r.name)}</a>${r.allyTag ? ` <span style="color:${COLOR.dim}">[${esc4(r.allyTag)}]</span>` : ""}`, ` <span style="color:${COLOR.dim}">${n2}</span>`)).join("")}` : ""}
       <div style="margin-top:6px;color:${COLOR.dim}">World data loaded ${ago(w.at)} ago (may lag the game). Click an island for its players. Change a player's status in the player view to recolour.</div>`;
   }
@@ -9503,10 +9514,22 @@ ${line}
       const occ = w.occupied.map((n2) => `<rect x="${Math.floor(n2 / 100) * C2}" y="${n2 % 100 * C2}" width="${C2 - 1}" height="${C2 - 1}" fill="#bcd9f2"/>`).join("");
       const axis = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((n2) => `<text x="${n2 * C2}" y="-1" font-size="6" fill="#8a7a5a" text-anchor="middle">${n2}</text><text x="-1" y="${n2 * C2 + 2}" font-size="6" fill="#8a7a5a" text-anchor="end">${n2}</text>`).join("");
       const sel2 = mapSel != null ? `<rect x="${Math.floor(mapSel / 100) * C2 - 1.5}" y="${mapSel % 100 * C2 - 1.5}" width="${C2 + 2}" height="${C2 + 2}" fill="none" stroke="#e08a00" stroke-width="1.6"/>` : "";
-      const col = (r) => r ? STATE_STYLE[stateOf(r)].c : "#888";
-      const dots = w.towns.map((t) => {
-        const r = find(t.pn);
-        return `<rect x="${t.x * C2 - 1}" y="${t.y * C2 - 1}" width="${C2 + 1}" height="${C2 + 1}" fill="${col(r)}" stroke="#000" stroke-width=".6"><title>${esc4(r ? r.name : t.pn)}: ${esc4(t.cn)} L${t.l ?? "?"} [${t.x}:${t.y}]${t.a ? " " + esc4(t.a) : ""}</title></rect>`;
+      const isl = /* @__PURE__ */ new Map();
+      w.towns.forEach((t) => {
+        const k = t.x * 100 + t.y;
+        if (!isl.has(k)) isl.set(k, []);
+        isl.get(k).push(t);
+      });
+      const dots = [...isl.values()].map((towns) => {
+        const list = towns.map((t) => {
+          const r = find(t.pn);
+          return { t, r, st: r ? stateOf(r) : "?" };
+        });
+        const x = towns[0].x * C2 - 1, y = towns[0].y * C2 - 1, S = C2 + 1, h = S / 2;
+        const title = `<title>${list.map(({ t, r }) => `${esc4(r ? r.name : t.pn)}: ${esc4(t.cn)} L${t.l ?? "?"} [${t.x}:${t.y}]${t.a ? " " + esc4(t.a) : ""}`).join("\n")}</title>`;
+        const q = quarters(list.map((e) => e.st));
+        const fill2 = q ? q.map((k, i) => `<rect x="${x + i % 2 * h}" y="${y + Math.floor(i / 2) * h}" width="${h}" height="${h}" fill="${STATE_STYLE[k].c}"/>`).join("") : "";
+        return `<g>${title}${fill2}<rect x="${x}" y="${y}" width="${S}" height="${S}" fill="${q ? "transparent" : STATE_STYLE[list[0].st].c}" stroke="#000" stroke-width=".6"/></g>`;
       }).join("");
       const mine = own.map((o) => `<circle cx="${o.x * C2 + C2 / 2}" cy="${o.y * C2 + C2 / 2}" r="${C2}" fill="none" stroke="#1b8f1b" stroke-width="1.6"><title>Your town ${esc4(o.name)} [${o.x}:${o.y}]</title></circle>`).join("");
       svg = `<svg class="tntMapSvg" viewBox="${mapVbText()}" style="width:min(100%,calc(100vh - 215px));aspect-ratio:1/1;background:#f3ead0;border:1px solid #d9c98f;display:block;margin:2px auto;cursor:grab;touch-action:none">${occ}${axis}${sel2}${mine}${dots}</svg>
