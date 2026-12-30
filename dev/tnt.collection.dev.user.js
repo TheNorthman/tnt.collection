@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.33
+// @version      3.6.0-dev.34
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -11624,8 +11624,12 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     $(document).off("mouseleave.tntHover").on("mouseleave.tntHover", "#tnt_info_resources, .tnt_external_controls, .tnt_view_buttons", function() {
       if (!isMin()) return;
       clearTimeout(tnt.events._hoverTimer);
-      tnt.events._hoverTimer = setTimeout(function() {
+      tnt.events._hoverTimer = setTimeout(function wait2() {
         if (!isMin() || inside()) return;
+        if (document.querySelector(".tnt_troopmenu")) {
+          tnt.events._hoverTimer = setTimeout(wait2, 250);
+          return;
+        }
         $("#tnt_info_resources").addClass("minimized");
         tnt.events.alignControls();
       }, 250);

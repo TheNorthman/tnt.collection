@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### The table stays open while a right click menu is used (3.6.0-dev.34)
+- Ronny: with the panel minimized, moving onto a right click menu (Happiness, Army, Navy) folded the table away.
+
 ### The wine window shows the expected smiley (3.6.0-dev.33)
 - Ronny: the Happiness column of the window has the smiley now and the one expected after **Set wine**. Estimated smileys elsewhere follow the same limits (the old guess took the nearest town's word, which could show a happy face for a low figure).
 

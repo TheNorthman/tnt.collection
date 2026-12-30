@@ -44,8 +44,10 @@ tnt.events.attachButtonEvents = function () {
         $(document).off('mouseleave.tntHover').on('mouseleave.tntHover', '#tnt_info_resources, .tnt_external_controls, .tnt_view_buttons', function () {
             if (!isMin()) return;
             clearTimeout(tnt.events._hoverTimer);
-            tnt.events._hoverTimer = setTimeout(function () {
+            tnt.events._hoverTimer = setTimeout(function wait() {
                 if (!isMin() || inside()) return; // still inside (moved between table and buttons)
+                // a right click menu of the panel is open (it lives outside the panel): stay until it is gone
+                if (document.querySelector('.tnt_troopmenu')) { tnt.events._hoverTimer = setTimeout(wait, 250); return; }
                 $('#tnt_info_resources').addClass('minimized');
                 tnt.events.alignControls();
             }, 250);
