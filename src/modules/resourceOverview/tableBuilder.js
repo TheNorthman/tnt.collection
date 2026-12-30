@@ -38,6 +38,9 @@ import { moodFace, empireMood } from '../../shared/mood.js';
 import { bind as bindWineMenu } from './wineMenu.js';
 import { bind as bindTroopSend, paint as paintTroopSend } from './troopSend.js';
 
+// full = the population has reached the housing space (Town Hall view)
+const isTownFull = (city) => Number.isFinite(city?.townHall?.housing) && city.townHall.housing > 0 && Math.round(city.population) >= city.townHall.housing;
+
 const RESOURCE_GROUPS = ['cityInfo', 'resources', 'military', 'mines', 'transport'];
 // colour of a transport strip = the goods it carries (Ronny, 2026-12-24)
 const GOODS_COLOR = { wood: '#8b5a2b', wine: '#8e44ad', marble: '#9a9a9a', crystal: '#4a90d9', sulfur: '#e8cf1c' };
@@ -225,7 +228,7 @@ tnt.tableBuilder = {
         if (!this.configMode.resources && tnt.settings.get('cityAutoHideGreen', false) === true && sortedCityIds.length) {
             const all = (fn) => sortedCityIds.every((id) => { try { return fn(id, cities[id] || {}) === true; } catch { return false; } });
             const on = (k) => tnt.settings.get('cityHideFinished' + k, true) !== false;   // each column can be left out of this rule in Options
-            if (on('Population') && all((id, c) => Number.isFinite(c.townHall?.housing) && c.townHall.housing > 0 && Math.round(c.population) >= c.townHall.housing)) settings.showPopulation = false;
+            if (on('Population') && all((id, c) => isTownFull(c))) settings.showPopulation = false;
             if (on('Citizens') && all((id, c) => { const open = tnt.tooltip?.openJobs ? tnt.tooltip.openJobs(id) : null; return open !== null && Number.isFinite(c.citizens) && Math.min(Math.floor(c.citizens), open) < 1; })) settings.showCitizens = false;
             if (on('Gold') && all((id) => { const g = tnt.dataCollector.cityNetGold(id); return g !== null && g >= 0; })) settings.showGold = false;
             if (on('Scientists') && all((id, c) => Number.isFinite(c.townHall?.scientists) && Number.isFinite(c.academy?.maxScientists) && c.townHall.scientists >= c.academy.maxScientists)) settings.showScientists = false;
@@ -240,10 +243,14 @@ tnt.tableBuilder = {
         // (always in config mode, so it can be hidden or moved).
         const { shipsIn, tKinds } = this.transportInfo(cities, sortedCityIds, this.configMode.resources || tnt.settings.get('cityTransportOnlyWhenComing', true) === false);
         if (!tKinds.length) settings.showTransport = false;
-        // Happiness only shows while some town needs a look: it hides when every town's figure is known, above 0 and below 90 (config mode shows it always)
+        // Happiness only shows while some town needs a look: it hides when every town is full (as the Population column shows it) and every
+        // figure is known, above 0 and below 90 (config mode shows it always)
         if (settings.showHappiness && !this.configMode.resources && tnt.settings.get('cityAutoHideGreen', false) === true && tnt.settings.get('cityHideFinishedHappiness', true) !== false) {
-            const sats = sortedCityIds.map(id => tnt.data?.storage?.city?.[id]?.townHall?.satisfaction);
-            if (sats.length && sats.every(v => Number.isFinite(v) && v > 0 && v < 90)) settings.showHappiness = false;
+            const done = (id) => {
+                const c = tnt.data?.storage?.city?.[id], v = c?.townHall?.satisfaction;
+                return Number.isFinite(v) && v > 0 && v < 90 && isTownFull(c);
+            };
+            if (sortedCityIds.length && sortedCityIds.every(done)) settings.showHappiness = false;
         }
 
         // Calculate colspan for City and Resources columns, based on enabled settings
@@ -444,7 +451,7 @@ tnt.tableBuilder = {
             if (settings.showPopulation) {
                 const val = parseInt(Math.round(city.population)).toLocaleString();
                 // green + bold = the town is full: the population has reached the housing space (Town Hall view)
-                const popFull = Number.isFinite(city.townHall?.housing) && city.townHall.housing > 0 && Math.round(city.population) >= city.townHall.housing;
+                const popFull = isTownFull(city);
                 html += `<td class="tnt_population tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="population" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${popFull ? 'color:#060;font-weight:bold;' : ''}">${val}</td>`;
             }
             if (settings.showCitizens) {

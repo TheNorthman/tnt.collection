@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.23
+// @version      3.6.0-dev.24
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -976,7 +976,7 @@
       return html;
     };
     const hideRow = (id, key2, name, info) => row(id, tnt.settings.get(key2, true) !== false, name, info).replace("<tr>", '<tr class="tntSubRow">');
-    const featureRows = () => row("tntCityAutoHideGreen", tnt.settings.get("cityAutoHideGreen", false) === true, "Hide finished columns", "Leave a column out while every town shows it green. It comes back as soon as one town is not green. Only the ticked columns below are affected; all of them are dimmed while this is off") + hideRow("tntCityHideFinPopulation", "cityHideFinishedPopulation", "Population", "Hidden while every town has full housing") + hideRow("tntCityHideFinCitizens", "cityHideFinishedCitizens", "Citizens", "Hidden while no town has free citizens and open jobs") + hideRow("tntCityHideFinGold", "cityHideFinishedGold", "Gold per hour", "Hidden while every town has a positive income") + hideRow("tntCityHideFinScientists", "cityHideFinishedScientists", "Scientists", "Hidden while every town has a full Academy") + hideRow("tntCityHideFinHappiness", "cityHideFinishedHappiness", "Happiness", "Hidden while every town is above 0 and below 90") + row("tntCityTransportOnlyComing", tnt.settings.get("cityTransportOnlyWhenComing", true) !== false, "Transport only while something is coming", "Show the Transport columns (Resources and Buildings table) only while a town has ships on their way. Off = always shown");
+    const featureRows = () => row("tntCityAutoHideGreen", tnt.settings.get("cityAutoHideGreen", false) === true, "Hide finished columns", "Leave a column out while every town shows it green. It comes back as soon as one town is not green. Only the ticked columns below are affected; all of them are dimmed while this is off") + hideRow("tntCityHideFinPopulation", "cityHideFinishedPopulation", "Population", "Hidden while every town has full housing") + hideRow("tntCityHideFinCitizens", "cityHideFinishedCitizens", "Citizens", "Hidden while no town has free citizens and open jobs") + hideRow("tntCityHideFinGold", "cityHideFinishedGold", "Gold per hour", "Hidden while every town has a positive income") + hideRow("tntCityHideFinScientists", "cityHideFinishedScientists", "Scientists", "Hidden while every town has a full Academy") + hideRow("tntCityHideFinHappiness", "cityHideFinishedHappiness", "Happiness", "Hidden while every town is full and above 0 and below 90") + row("tntCityTransportOnlyComing", tnt.settings.get("cityTransportOnlyWhenComing", true) !== false, "Transport only while something is coming", "Show the Transport columns (Resources and Buildings table) only while a town has ships on their way. Off = always shown");
     const tabCity = `<div class="tntPlain"><table class="table01"><tbody>${row("tntCityShowResources", resourceSettings.showResources, "Show TNT overview", "Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it")}</tbody></table></div>` + cols(
       section("Resource table", overviewRows()) + section("Resource table features", featureRows()) + section("Buildings table", row("tntCityShowTransportBuildings", resourceSettings.showTransportBuildings, "Transport columns", "Merchant ships and freighters on their way, as the last columns of the Buildings table")) + section("Army and Navy tables", row("tntCityShowTransportMilitary", resourceSettings.showTransportMilitary, "Transport column", 'Soldiers (Army table) and war ships (Navy table) on their way to each town, as the last column. Shown only while something is coming, unless "Transport only while something is coming" is off')),
       section("Tables (all off = a quick list of your towns)", rows2([
@@ -12718,6 +12718,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     return `<span style="position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;">${rows2}</span>`;
   };
   var capitalMark = (city) => city && city.isCapital ? '<img class="tnt_capital" src="//gf1.geo.gfsrv.net/cdn6c/25dc11c13d58746265b98c96fed611.png" alt="Capital" title="Capital" style="float:right;height:16px;width:auto;margin-left:4px">' : "";
+  var isTownFull = (city) => Number.isFinite(city?.townHall?.housing) && city.townHall.housing > 0 && Math.round(city.population) >= city.townHall.housing;
   var RESOURCE_GROUPS = ["cityInfo", "resources", "military", "mines", "transport"];
   var GOODS_COLOR = { wood: "#8b5a2b", wine: "#8e44ad", marble: "#9a9a9a", crystal: "#4a90d9", sulfur: "#e8cf1c" };
   var GROUP_TH_STYLE = "background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;";
@@ -12884,7 +12885,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           }
         });
         const on = (k) => tnt.settings.get("cityHideFinished" + k, true) !== false;
-        if (on("Population") && all((id, c) => Number.isFinite(c.townHall?.housing) && c.townHall.housing > 0 && Math.round(c.population) >= c.townHall.housing)) settings.showPopulation = false;
+        if (on("Population") && all((id, c) => isTownFull(c))) settings.showPopulation = false;
         if (on("Citizens") && all((id, c) => {
           const open = tnt.tooltip?.openJobs ? tnt.tooltip.openJobs(id) : null;
           return open !== null && Number.isFinite(c.citizens) && Math.min(Math.floor(c.citizens), open) < 1;
@@ -12901,8 +12902,11 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const { shipsIn, tKinds } = this.transportInfo(cities, sortedCityIds, this.configMode.resources || tnt.settings.get("cityTransportOnlyWhenComing", true) === false);
       if (!tKinds.length) settings.showTransport = false;
       if (settings.showHappiness && !this.configMode.resources && tnt.settings.get("cityAutoHideGreen", false) === true && tnt.settings.get("cityHideFinishedHappiness", true) !== false) {
-        const sats = sortedCityIds.map((id) => tnt.data?.storage?.city?.[id]?.townHall?.satisfaction);
-        if (sats.length && sats.every((v) => Number.isFinite(v) && v > 0 && v < 90)) settings.showHappiness = false;
+        const done = (id) => {
+          const c = tnt.data?.storage?.city?.[id], v = c?.townHall?.satisfaction;
+          return Number.isFinite(v) && v > 0 && v < 90 && isTownFull(c);
+        };
+        if (sortedCityIds.length && sortedCityIds.every(done)) settings.showHappiness = false;
       }
       let cityColspan = 0;
       if (settings.showTownHall) cityColspan++;
@@ -13074,7 +13078,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           }
           if (settings.showPopulation) {
             const val2 = parseInt(Math.round(city.population)).toLocaleString();
-            const popFull = Number.isFinite(city.townHall?.housing) && city.townHall.housing > 0 && Math.round(city.population) >= city.townHall.housing;
+            const popFull = isTownFull(city);
             html += `<td class="tnt_population tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="population" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;${popFull ? "color:#060;font-weight:bold;" : ""}">${val2}</td>`;
           }
           if (settings.showCitizens) {

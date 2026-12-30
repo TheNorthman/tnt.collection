@@ -203,7 +203,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             hideRow('tntCityHideFinCitizens', 'cityHideFinishedCitizens', 'Citizens', 'Hidden while no town has free citizens and open jobs') +
             hideRow('tntCityHideFinGold', 'cityHideFinishedGold', 'Gold per hour', 'Hidden while every town has a positive income') +
             hideRow('tntCityHideFinScientists', 'cityHideFinishedScientists', 'Scientists', 'Hidden while every town has a full Academy') +
-            hideRow('tntCityHideFinHappiness', 'cityHideFinishedHappiness', 'Happiness', 'Hidden while every town is above 0 and below 90') +
+            hideRow('tntCityHideFinHappiness', 'cityHideFinishedHappiness', 'Happiness', 'Hidden while every town is full and above 0 and below 90') +
             row('tntCityTransportOnlyComing', tnt.settings.get('cityTransportOnlyWhenComing', true) !== false, 'Transport only while something is coming', 'Show the Transport columns (Resources and Buildings table) only while a town has ships on their way. Off = always shown');
         // "Show TNT overview" is the master switch: a line across the whole dialog, above the two columns
         const tabCity = `<div class="tntPlain"><table class="table01"><tbody>${row('tntCityShowResources', resourceSettings.showResources, 'Show TNT overview', 'Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it')}</tbody></table></div>` + cols(

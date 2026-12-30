@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Happiness stays visible while a town is not full (3.6.0-dev.24)
+- Ronny: with "Hide finished columns" on, Happiness was hidden although no town was full. It now hides only when every town is full and above 0 and below 90.
+
 ### Right click on Happiness sets the wine (3.6.0-dev.23)
 - Ronny: right click a town's Happiness cell, or the column header for all towns: **Set to optimal** (the least wine that still lets the town fill its housing) or **Set to max**. A window shows wine per hour and Happiness before and after; **Set wine** serves it town by town. Not yet tried in the game.
 
