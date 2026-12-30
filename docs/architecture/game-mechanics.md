@@ -487,6 +487,12 @@ Same Pillage preview and units as the level 4 town, against a level 5 town:
 - The three units stand in the same places and still take 30 per box.
 - Which game line each empty box belongs to is **not recorded**.
 
+## Land battlefield grid of a level 13 town (seen, Ronny's screenshot 2026-12-30)
+Same Pillage preview and units as the level 4 and 5 towns, against a level 13 town:
+- 23 boxes. Upper row: 5 (left edge, three in the middle, right edge). Middle row: 7 side by side. Lower row: 11 (7 side by side plus two further out on each side).
+- The three units stand in the same places and still take 30 per box.
+- Reading the middle row as the ranged line and the lower row as the front line plus flanks is **assumed**.
+
 ## Cooks and Doctors in land battles (from the Ikariam fandom wiki and a player war guide, read 2026-12-30; status: assumed, nothing seen in our own data)
 - Cook: gives back 1 morale point per cook each round. Morale starts at 100 %, the standard drop is 10 % per round and varies (losses, wall, army size, number of allies and enemies). The wiki and the guide say about 30 cooks keep morale at 100 % for a whole battle. Waves of the same player share cooks; allies do not.
 - Doctor: heals 200 hit points each round, at the start of the round, spread over injured units; not machines (Steam Giant, Mortar, Gyrocopter, Bombardier) and not dead units. In the Big Full Army that leaves Swordsmen and Sulphur Carabineers.
