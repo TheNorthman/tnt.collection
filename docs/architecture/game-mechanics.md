@@ -481,6 +481,12 @@ TNT's "Big Full Army" (`src/shared/fullForce.js`) is this set plus 40 Cooks and 
 - A box takes 30 of each of these three units.
 - Which row the game calls front line, ranged line or flank is **not recorded** for the empty boxes.
 
+## Land battlefield grid of a level 5 town (seen, Ronny's screenshot 2026-12-30)
+Same Pillage preview and units as the level 4 town, against a level 5 town:
+- 16 boxes. Upper row: 4 (left edge, two in the middle, right edge). Middle row: 5 side by side. Lower row: 7 (5 side by side plus one further out on each side).
+- The three units stand in the same places and still take 30 per box.
+- Which game line each empty box belongs to is **not recorded**.
+
 ## Cooks and Doctors in land battles (from the Ikariam fandom wiki and a player war guide, read 2026-12-30; status: assumed, nothing seen in our own data)
 - Cook: gives back 1 morale point per cook each round. Morale starts at 100 %, the standard drop is 10 % per round and varies (losses, wall, army size, number of allies and enemies). The wiki and the guide say about 30 cooks keep morale at 100 % for a whole battle. Waves of the same player share cooks; allies do not.
 - Doctor: heals 200 hit points each round, at the start of the round, spread over injured units; not machines (Steam Giant, Mortar, Gyrocopter, Bombardier) and not dead units. In the Big Full Army that leaves Swordsmen and Sulphur Carabineers.
