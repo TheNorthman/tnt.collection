@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Every "+x" keeps its own line (3.6.0-dev.26)
+- Ronny: the same in all cells. The red "in training" figure is always on the upper line and the green "on the way" figure on the lower one, also when a cell has only one of them.
+
 ### The two "+x" figures are stacked (3.6.0-dev.25)
 - Ronny: to save space, a cell with both now shows the red "in training" figure on top and the green "on the way" figure underneath, instead of side by side. Army and Navy tables, their Total row and the City Info unit columns.
 

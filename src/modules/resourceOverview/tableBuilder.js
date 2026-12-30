@@ -46,10 +46,10 @@ const RESOURCE_GROUPS = ['cityInfo', 'resources', 'military', 'mines', 'transpor
 const GOODS_COLOR = { wood: '#8b5a2b', wine: '#8e44ad', marble: '#9a9a9a', crystal: '#4a90d9', sulfur: '#e8cf1c' };
 const GROUP_TH_STYLE = 'background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;';
 const groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
-// small numbers in front of a unit count: red = in training (Ronny, 2026-12-26), green = on their way to the town. With both, training is on
-// top and transport underneath (Ronny, 2026-12-30), in tight lines so the row keeps its height.
-const tag = (n, color, title) => (n ? `<span style="display:block;color:${color};" title="${title}">+${n.toLocaleString()}</span>` : '');
-const unitTags = (come, train, titleCome, titleTrain) => (come || train) ? `<span style="float:left;text-align:left;font-size:9px;font-weight:normal;${come && train ? 'line-height:8px;margin:-3px 0 1px;position:relative;' : 'line-height:14px;'}">${tag(train, '#c0392b', titleTrain)}${tag(come, '#2a7a2a', titleCome)}</span>` : '';
+// small numbers in front of a unit count: red = in training (Ronny, 2026-12-26), green = on their way to the town. Training always has the upper
+// line and transport the lower one, also when a cell has only one of them (Ronny, 2026-12-30), in tight lines so the row keeps its height.
+const tag = (n, color, title) => (n ? `<span style="display:block;color:${color};" title="${title}">+${n.toLocaleString()}</span>` : '<span style="display:block;">&nbsp;</span>');
+const unitTags = (come, train, titleCome, titleTrain) => (come || train) ? `<span style="float:left;text-align:left;font-size:9px;font-weight:normal;line-height:8px;margin:-3px 0 1px;position:relative;">${tag(train, '#c0392b', titleTrain)}${tag(come, '#2a7a2a', titleCome)}</span>` : '';
 // Big Full Army / Navy handles: square buttons hanging off the right end of a town's row, outside the table (Ronny, 2026-12-30). They sit in the
 // row's last cell; troopSend.js drags them, snapping to the row at the pointer's height. A div, not a span, and the mouse events stop here:
 // the cell's own tooltip code turns spans mouse-blind and would replace the handle's tooltip with the cell's.

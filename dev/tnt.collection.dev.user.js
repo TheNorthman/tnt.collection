@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.25
+// @version      3.6.0-dev.26
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12723,8 +12723,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   var GOODS_COLOR = { wood: "#8b5a2b", wine: "#8e44ad", marble: "#9a9a9a", crystal: "#4a90d9", sulfur: "#e8cf1c" };
   var GROUP_TH_STYLE = "background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;";
   var groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
-  var tag = (n2, color2, title) => n2 ? `<span style="display:block;color:${color2};" title="${title}">+${n2.toLocaleString()}</span>` : "";
-  var unitTags = (come, train, titleCome, titleTrain) => come || train ? `<span style="float:left;text-align:left;font-size:9px;font-weight:normal;${come && train ? "line-height:8px;margin:-3px 0 1px;position:relative;" : "line-height:14px;"}">${tag(train, "#c0392b", titleTrain)}${tag(come, "#2a7a2a", titleCome)}</span>` : "";
+  var tag = (n2, color2, title) => n2 ? `<span style="display:block;color:${color2};" title="${title}">+${n2.toLocaleString()}</span>` : '<span style="display:block;">&nbsp;</span>';
+  var unitTags = (come, train, titleCome, titleTrain) => come || train ? `<span style="float:left;text-align:left;font-size:9px;font-weight:normal;line-height:8px;margin:-3px 0 1px;position:relative;">${tag(train, "#c0392b", titleTrain)}${tag(come, "#2a7a2a", titleCome)}</span>` : "";
   var HANDLE_PICTURE = { army: "/cdn/all/both/ikipedia/helm.png) no-repeat center/13px 20px", fleet: "/cdn/all/both/characters/fleet/60x60/ship_ram_faceright.png) no-repeat center/22px 22px" };
   var fullSetOf = (kind) => fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults);
   var forceHandles = (kind, counts, cityId) => {
