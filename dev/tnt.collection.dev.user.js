@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.12
+// @version      3.6.0-dev.13
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2806,9 +2806,9 @@
     const res = (/<div class="result"[\s\S]*?(?=<div class="footer")/i.exec(html) || [""])[0];
     rep.loot = [];
     for (const m of res.matchAll(/<li\b[^>]*class="[^"]*value[^"]*"[^>]*>([\s\S]*?)<\/li>/gi)) {
-      const amount = Number(((/(\d[\d,.]*)/.exec(lines(m[1]).join(" ")) || [])[1] || "0").replace(/[,.]/g, ""));
+      const amount2 = Number(((/(\d[\d,.]*)/.exec(lines(m[1]).join(" ")) || [])[1] || "0").replace(/[,.]/g, ""));
       const name = ((/<img\b[^>]*\b(?:title|alt)="([^"]*)"/i.exec(m[1]) || [])[1] || "").trim();
-      if (amount > 0) rep.loot.push({ amount, res: LOOT_NAMES[name.toLowerCase()] || name.toLowerCase(), hint: name });
+      if (amount2 > 0) rep.loot.push({ amount: amount2, res: LOOT_NAMES[name.toLowerCase()] || name.toLowerCase(), hint: name });
     }
     if (!rep.rounds && rep.outcome.length) rep.rounds = Math.max(...rep.outcome.map((o) => o.round));
     return rep;
@@ -4140,6 +4140,278 @@
     return { units, total, short };
   }
 
+  // src/shared/troopLedger.js
+  function transferOf(ev) {
+    const out = { army: {}, fleet: {} };
+    (ev.units || []).forEach((u) => {
+      const c = unitCodeOf(u.css);
+      if (c) out.army[c] = (out.army[c] || 0) + u.n;
+    });
+    (ev.ships || []).forEach((s) => {
+      const c = unitCodeOf(s.css);
+      if (c) out.fleet[c] = (out.fleet[c] || 0) + s.n;
+    });
+    return out;
+  }
+  var sum = (o) => Object.values(o).reduce((a, n2) => a + n2, 0);
+  function applyTransfer(city, tr, sign) {
+    if (!city) return false;
+    let hit = false;
+    for (const [kind, total] of [["army", "militaryUnits"], ["fleet", "navy"]]) {
+      const delta = sum(tr[kind]);
+      if (!delta || !city[kind] || typeof city[kind] !== "object") continue;
+      const next = { ...city[kind] };
+      for (const [code, n2] of Object.entries(tr[kind])) next[code] = Math.max(0, (next[code] || 0) + sign * n2);
+      city[kind] = next;
+      if (Number.isFinite(city[total])) city[total] = Math.max(0, city[total] + sign * delta);
+      hit = true;
+    }
+    return hit;
+  }
+  function settleArrivals(store2, ledger2, cities, now = Date.now()) {
+    if (!store2 || !Array.isArray(store2.events)) return false;
+    ledger2.done || (ledger2.done = {});
+    ledger2.entries || (ledger2.entries = []);
+    let changed = false;
+    for (const ev of store2.events) {
+      if (!ev.own || ev.hostile || ev.loading || !ev.id || ledger2.done[ev.id] || !Number.isFinite(ev.arriveAt) || ev.arriveAt > now) continue;
+      ledger2.done[ev.id] = now;
+      const tr = transferOf(ev);
+      if (!sum(tr.army) && !sum(tr.fleet)) continue;
+      const to = cities[ev.to?.id], from = cities[ev.from?.id];
+      if (to && to.army !== void 0 && (to.militaryAt || 0) <= ev.arriveAt && applyTransfer(to, tr, 1)) {
+        ledger2.entries.push({ at: now, cityId: String(ev.to.id), sign: 1, tr });
+        changed = true;
+      }
+      if (from && !ledger2.dep?.[ev.id] && String(ev.from?.id) !== String(ev.to?.id) && (from.militaryAt || 0) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) {
+        ledger2.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr });
+        changed = true;
+      }
+    }
+    ledger2.entries = ledger2.entries.filter((e) => now - e.at < 6 * 3600 * 1e3).slice(-60);
+    Object.keys(ledger2.done).forEach((k) => {
+      if (now - ledger2.done[k] > 24 * 3600 * 1e3) delete ledger2.done[k];
+    });
+    return changed;
+  }
+  function bookDepartures(events, ledger2, cities, now = Date.now()) {
+    ledger2.dep || (ledger2.dep = {});
+    ledger2.entries || (ledger2.entries = []);
+    let changed = false;
+    for (const ev of events || []) {
+      if (!ev.own || ev.hostile || !ev.id || ledger2.dep[ev.id] || ledger2.done?.[ev.id]) continue;
+      ledger2.dep[ev.id] = now;
+      const tr = transferOf(ev);
+      if (!sum(tr.army) && !sum(tr.fleet)) continue;
+      const from = cities[ev.from?.id];
+      if (from && String(ev.from?.id) !== String(ev.to?.id) && (from.militaryAt || 0) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) {
+        ledger2.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr });
+        changed = true;
+      }
+    }
+    Object.keys(ledger2.dep).forEach((k) => {
+      if (now - ledger2.dep[k] > 24 * 3600 * 1e3) delete ledger2.dep[k];
+    });
+    return changed;
+  }
+  function reapply(garrison, cityId, observedAt, ledger2) {
+    const out = { army: { ...garrison.army || {} }, fleet: { ...garrison.fleet || {} }, units: garrison.units, ships: garrison.ships };
+    for (const e of ledger2?.entries || []) {
+      if (String(e.cityId) !== String(cityId) || e.at <= (observedAt || 0)) continue;
+      const c = { army: out.army, fleet: out.fleet, militaryUnits: out.units, navy: out.ships };
+      applyTransfer(c, e.tr, e.sign);
+      out.army = c.army;
+      out.fleet = c.fleet;
+      out.units = c.militaryUnits;
+      out.ships = c.navy;
+    }
+    return out;
+  }
+  function markProduced(city, tr, upTo) {
+    const p = city.productionAt = { ...city.productionAt || {} };
+    for (const k of ["army", "fleet"]) if (Object.keys(tr?.[k] || {}).length) p[k] = Math.max(p[k] || 0, upTo);
+  }
+  function bookNews(items, ledger2, cities, offsetMs, now = Date.now(), log = null) {
+    ledger2.news || (ledger2.news = {});
+    ledger2.entries || (ledger2.entries = []);
+    let changed = false;
+    for (const it of items) {
+      const key2 = `${it.cityId}|${it.date}|${JSON.stringify(it.army)}|${JSON.stringify(it.fleet)}`;
+      if (ledger2.news[key2]) {
+        log?.push({ city: it.cityId, date: it.date, why: "already handled before" });
+        continue;
+      }
+      ledger2.news[key2] = now;
+      const at = Date.UTC(it.y, it.mo - 1, it.d, it.h, it.mi) - offsetMs, city = cities[it.cityId];
+      const covered = Math.max(city?.productionAt?.army && Object.keys(it.army || {}).length ? city.productionAt.army : 0, city?.productionAt?.fleet && Object.keys(it.fleet || {}).length ? city.productionAt.fleet : 0);
+      if (city && covered >= at) {
+        log?.push({ city: it.cityId, date: it.date, why: "already booked from the training queue" });
+        continue;
+      }
+      if (!city || at > now + 12e4 || (city.militaryAt || 0) >= at) {
+        log?.push({ city: it.cityId, date: it.date, why: !city ? "town unknown" : at > now + 12e4 ? "event in the future (zone offset?)" : `troops read after it (read ${Math.round(((city.militaryAt || 0) - at) / 6e4)} min after)` });
+        continue;
+      }
+      const tr = { army: it.army, fleet: it.fleet };
+      if (applyTransfer(city, tr, 1)) {
+        ledger2.entries.push({ at, cityId: String(it.cityId), sign: 1, tr });
+        changed = true;
+        markProduced(city, tr, at + 6e4);
+        log?.push({ city: it.cityId, date: it.date, why: "booked" });
+      } else log?.push({ city: it.cityId, date: it.date, why: "not booked: town has no stored count for that unit kind" });
+    }
+    Object.keys(ledger2.news).forEach((k) => {
+      if (now - ledger2.news[k] > 3 * 24 * 3600 * 1e3) delete ledger2.news[k];
+    });
+    return changed;
+  }
+
+  // src/shared/trainingQueue.js
+  var unitsOf = (s) => {
+    const units = {};
+    for (const m of String(s).matchAll(/class="[^"]*\bs(\d{3})\b[^"]*"[^>]*>\s*<\/div>\s*<div class="unitcounttextlabel">\s*([\d,.]+)\s*</g)) units["s" + m[1]] = (units["s" + m[1]] || 0) + Number(m[2].replace(/[,.]/g, ""));
+    return units;
+  };
+  function parseDuration(text2) {
+    const t = String(text2 || "");
+    let s = 0, hit = false;
+    for (const m of t.matchAll(/(\d+)\s*([dDhHmMsS])/g)) {
+      hit = true;
+      s += Number(m[1]) * { d: 86400, h: 3600, m: 60, s: 1 }[m[2].toLowerCase()];
+    }
+    return hit ? s : null;
+  }
+  function parseTrainingQueue(html) {
+    const out = [];
+    for (const blk of String(html || "").split(/class="unitConstructionBlock"/).slice(1)) {
+      const running = /\brunning\b/.test(blk);
+      const secs = parseDuration(running ? (/id="unitBuildCountDown"[^>]*>([^<]*)</.exec(blk) || [])[1] : (/In Queue[\s\S]*?<span[^>]*>([^<]*)<\/span>/i.exec(blk) || [])[1]);
+      const units = unitsOf(blk);
+      const pm = running ? /id="unitBuildProgress"[^>]*style="[^"]*width:\s*([\d.]+)%/.exec(blk) : null;
+      if (secs !== null && Object.keys(units).length) out.push({ units, secs, pct: pm ? Math.min(0.999, Number(pm[1]) / 100) : null });
+    }
+    return out;
+  }
+  function withTimes(parsed, now) {
+    let prevEnd = null;
+    return parsed.map((b) => {
+      const endAt = now + b.secs * 1e3;
+      const startAt = b.pct !== null && b.pct !== void 0 ? endAt - b.secs * 1e3 / (1 - b.pct) : prevEnd;
+      prevEnd = endAt;
+      return { units: b.units, endAt, ...startAt !== null && startAt !== void 0 ? { startAt: Math.round(startAt) } : {} };
+    });
+  }
+  function pendingUnits(batches, now) {
+    const units = {}, byCode = {};
+    let next = null;
+    for (const b of batches || []) {
+      if (!(b.endAt > now)) continue;
+      for (const [c, n2] of Object.entries(b.units || {})) {
+        units[c] = (units[c] || 0) + n2;
+        if (!byCode[c] || b.endAt < byCode[c].endAt) byCode[c] = b;
+      }
+      if (next === null || b.endAt < next) next = b.endAt;
+    }
+    return { units, next, byCode };
+  }
+  function settleTraining(storage, now = Date.now()) {
+    let changed = false;
+    for (const [id, byKind] of Object.entries(storage.training || {})) {
+      const city = (storage.city || {})[id];
+      if (!city) continue;
+      for (const kind of ["army", "fleet"]) {
+        const rec = byKind?.[kind];
+        if (!rec || !Array.isArray(rec.batches) || !city[kind] || typeof city[kind] !== "object") continue;
+        const from = Math.max(city.militaryAt || 0, rec.settledAt || 0, city.productionAt?.[kind] || 0);
+        const done = rec.batches.filter((b) => b.endAt <= now && b.endAt > from);
+        if (!done.length) continue;
+        for (const b of done) applyTransfer(city, { army: kind === "army" ? b.units : {}, fleet: kind === "fleet" ? b.units : {} }, 1);
+        city.productionAt = { ...city.productionAt || {}, [kind]: Math.max(city.productionAt?.[kind] || 0, ...done.map((b) => b.endAt)) };
+        rec.settledAt = Math.max(...done.map((b) => b.endAt));
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  // src/ikariam/training.js
+  var TRAIN_VIEWS = { army: "barracks", fleet: "shipyard" };
+  function trainViewUrl({ cityId, position, kind, token }) {
+    const view = TRAIN_VIEWS[kind];
+    const q = new URLSearchParams({ view, cityId: String(cityId), position: String(position), backgroundView: "city", currentCityId: String(cityId), templateView: view, actionRequest: String(token ?? ""), ajax: "1" });
+    return `/?${q.toString()}`;
+  }
+  var attr = (tag, name) => (new RegExp(`\\b${name}="([^"]*)"`).exec(tag) || [])[1];
+  var amount = (t) => Number(String(t).replace(/[^\d]/g, "")) || 0;
+  function parseTrainView(reply, kind) {
+    let tuples = reply;
+    if (typeof tuples === "string") {
+      try {
+        tuples = JSON.parse(tuples);
+      } catch {
+        return null;
+      }
+    }
+    if (!Array.isArray(tuples)) return null;
+    const view = tuples.find((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && t[1][0] === TRAIN_VIEWS[kind]);
+    const html = view && typeof view[1][1] === "string" ? view[1][1] : null;
+    if (!html) return null;
+    const hidden = {}, fields = [], units = {};
+    const inputs = [...html.matchAll(/<input\b[^>]*>/g)];
+    for (const m of inputs) {
+      const name = attr(m[0], "name");
+      if (attr(m[0], "type") === "hidden" && name && name !== "actionRequest") hidden[name] = attr(m[0], "value") ?? "";
+    }
+    const boxes = inputs.filter((m) => /^\d{3}$/.test(attr(m[0], "name") || "") && attr(m[0], "type") !== "hidden");
+    boxes.forEach((m, i) => {
+      const id = attr(m[0], "name");
+      fields.push(id);
+      const part = html.slice(m.index, boxes[i + 1]?.index ?? html.length);
+      const list = /class="costs"[^>]*>\s*<ul[^>]*>([\s\S]*?)<\/ul>/.exec(part);
+      if (!list) return;
+      const u = { cost: {}, citizens: 0, upkeep: 0, secs: null };
+      for (const li of list[1].matchAll(/<li class="(\w+)[^"]*"[^>]*>([\s\S]*?)<\/li>/g)) {
+        const value = li[2].replace(/<span class="accesshint">[\s\S]*?<\/span>/g, "").replace(/<[^>]*>/g, " ").trim();
+        if (li[1] === "time") u.secs = parseDuration(value);
+        else if (li[1] === "citizens") u.citizens = amount(value);
+        else if (li[1] === "upkeep") u.upkeep = amount(value);
+        else if (["wood", "wine", "marble", "crystal", "sulfur"].includes(li[1])) u.cost[li[1]] = amount(value);
+      }
+      if (Object.keys(u.cost).length) units["s" + id] = u;
+    });
+    return Object.keys(units).length ? { hidden, fields, units } : null;
+  }
+  var trainFormOk = (info, cityId) => !!info && /^Build/.test(info.hidden.action || "") && String(info.hidden.cityId) === String(cityId);
+  function buildTrainBody({ info, units, cityId, kind, token }) {
+    const q = new URLSearchParams();
+    for (const id of info.fields) q.append(id, String(units["s" + id] || 0));
+    for (const [k, v] of Object.entries(info.hidden)) q.append(k, String(v));
+    q.append("actionRequest", token ?? "");
+    q.append("backgroundView", "city");
+    q.append("currentCityId", String(cityId));
+    q.append("templateView", TRAIN_VIEWS[kind]);
+    q.append("ajax", "1");
+    return q.toString();
+  }
+  function parseOrderReply(reply, kind) {
+    let tuples = reply;
+    if (typeof tuples === "string") {
+      try {
+        tuples = JSON.parse(tuples);
+      } catch {
+        return { ok: false, text: "unreadable reply" };
+      }
+    }
+    if (!Array.isArray(tuples)) return { ok: false, text: "unreadable reply" };
+    const fb = tuples.find((t) => Array.isArray(t) && t[0] === "provideFeedback");
+    const list = fb && Array.isArray(fb[1]) ? fb[1] : [];
+    const text2 = list.map((x) => x && x.text).filter(Boolean).join(" ");
+    if (list.some((x) => /WRONG_REQUEST_ID/i.test(x?.locakey || ""))) return { ok: false, retry: true, text: text2 || "outdated request" };
+    if (list.length) return { ok: list.every((x) => x && x.type === 10), text: text2 };
+    const shown = tuples.some((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && t[1][0] === TRAIN_VIEWS[kind]);
+    return { ok: shown, text: shown ? "" : "no answer from the game" };
+  }
+
   // src/ikariam/do.js
   function switchToCity(cityId) {
     let switchSuccess = false;
@@ -4662,6 +4934,55 @@
     }
     return result;
   }
+  async function readTraining({ cityId, position, kind }) {
+    const ctl = new AbortController(), timer2 = setTimeout(() => ctl.abort(), 12e3);
+    let text2 = "";
+    try {
+      const r = await fetch(trainViewUrl({ cityId, position, kind, token: currentToken() }), { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" }, signal: ctl.signal });
+      text2 = await r.text();
+    } catch (e) {
+      return null;
+    } finally {
+      clearTimeout(timer2);
+    }
+    keepToken(text2);
+    const info = parseTrainView(text2, kind);
+    if (!trainFormOk(info, cityId)) {
+      tnt.debug?.report?.("training: view not readable", { cityId, kind, parsed: info && info.hidden, views: [...String(text2).matchAll(/\["(changeView|changeHTML|provideFeedback)"/g)].map((m) => m[1]), sample: (String(text2).match(/costs[\s\S]{0,900}/) || [String(text2).slice(0, 900)])[0].slice(0, 900) });
+      return null;
+    }
+    return info;
+  }
+  async function orderTraining({ cityId, position, kind = "army", units, dryRun = true }) {
+    const id = Number(cityId);
+    if (!Number.isInteger(id) || id <= 0 || kind !== "army" && kind !== "fleet" || !units || !Object.values(units).some((n2) => n2 > 0)) return { ok: false, text: "invalid order" };
+    let result = { ok: false, text: "not sent" };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const info = await readTraining({ cityId: id, position, kind });
+      if (!info) return { ok: false, text: "the Barracks / Shipyard could not be read" };
+      if (Object.entries(units).some(([code, n2]) => n2 > 0 && !info.units[code])) return { ok: false, text: "a unit is not offered there" };
+      if (dryRun !== false) return { ok: true, dryRun: true, text: "dry run, nothing sent" };
+      const body = buildTrainBody({ info, units, cityId: id, kind, token: currentToken() });
+      let text2 = "";
+      try {
+        const ctl = new AbortController(), timer2 = setTimeout(() => ctl.abort(), 2e4);
+        try {
+          const res = await fetch("/index.php", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest" }, body, signal: ctl.signal });
+          text2 = await res.text();
+        } finally {
+          clearTimeout(timer2);
+        }
+      } catch (e) {
+        return { ok: false, text: "no answer; open that town's queue to see whether it was taken" };
+      }
+      keepToken(text2);
+      result = parseOrderReply(text2, kind);
+      if (!result.retry) break;
+    }
+    issue(result.ok ? "issued" : "failed", { command: "training.order", cityId: id, kind, units, ...result.ok ? {} : { reason: result.text } });
+    tnt.debug?.report?.("training: order sent", { cityId: id, kind, units, ok: result.ok, text: result.text });
+    return result;
+  }
   tnt.ikariam = tnt.ikariam || {};
   function openGameWindow(id, html) {
     try {
@@ -4695,6 +5016,7 @@
     transport: { prepare: serial(prepareTransport), send: serial(sendTransport) },
     fleet: { refresh: refreshFleetQ, afterSend },
     troops: { refresh: refreshTroopsQ, afterOrder, deploy: serial(deployTroops) },
+    training: { read: serial(readTraining), order: serial(orderTraining) },
     battles: { list: () => fetchBattleQ("list"), report: (id) => fetchBattleQ("report", id), round: (id, n2) => fetchBattleQ("round", `${id}:${n2}`), last: () => fetchBattle.last || null },
     highscore: { search: serial(searchHighscore), last: () => searchHighscore.last || null },
     window: {
@@ -5254,200 +5576,6 @@
     return { building: b, research: r, ok: missing ? false : unknown ? null : true };
   }
 
-  // src/shared/troopLedger.js
-  function transferOf(ev) {
-    const out = { army: {}, fleet: {} };
-    (ev.units || []).forEach((u) => {
-      const c = unitCodeOf(u.css);
-      if (c) out.army[c] = (out.army[c] || 0) + u.n;
-    });
-    (ev.ships || []).forEach((s) => {
-      const c = unitCodeOf(s.css);
-      if (c) out.fleet[c] = (out.fleet[c] || 0) + s.n;
-    });
-    return out;
-  }
-  var sum = (o) => Object.values(o).reduce((a, n2) => a + n2, 0);
-  function applyTransfer(city, tr, sign) {
-    if (!city) return false;
-    let hit = false;
-    for (const [kind, total] of [["army", "militaryUnits"], ["fleet", "navy"]]) {
-      const delta = sum(tr[kind]);
-      if (!delta || !city[kind] || typeof city[kind] !== "object") continue;
-      const next = { ...city[kind] };
-      for (const [code, n2] of Object.entries(tr[kind])) next[code] = Math.max(0, (next[code] || 0) + sign * n2);
-      city[kind] = next;
-      if (Number.isFinite(city[total])) city[total] = Math.max(0, city[total] + sign * delta);
-      hit = true;
-    }
-    return hit;
-  }
-  function settleArrivals(store2, ledger2, cities, now = Date.now()) {
-    if (!store2 || !Array.isArray(store2.events)) return false;
-    ledger2.done || (ledger2.done = {});
-    ledger2.entries || (ledger2.entries = []);
-    let changed = false;
-    for (const ev of store2.events) {
-      if (!ev.own || ev.hostile || ev.loading || !ev.id || ledger2.done[ev.id] || !Number.isFinite(ev.arriveAt) || ev.arriveAt > now) continue;
-      ledger2.done[ev.id] = now;
-      const tr = transferOf(ev);
-      if (!sum(tr.army) && !sum(tr.fleet)) continue;
-      const to = cities[ev.to?.id], from = cities[ev.from?.id];
-      if (to && to.army !== void 0 && (to.militaryAt || 0) <= ev.arriveAt && applyTransfer(to, tr, 1)) {
-        ledger2.entries.push({ at: now, cityId: String(ev.to.id), sign: 1, tr });
-        changed = true;
-      }
-      if (from && !ledger2.dep?.[ev.id] && String(ev.from?.id) !== String(ev.to?.id) && (from.militaryAt || 0) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) {
-        ledger2.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr });
-        changed = true;
-      }
-    }
-    ledger2.entries = ledger2.entries.filter((e) => now - e.at < 6 * 3600 * 1e3).slice(-60);
-    Object.keys(ledger2.done).forEach((k) => {
-      if (now - ledger2.done[k] > 24 * 3600 * 1e3) delete ledger2.done[k];
-    });
-    return changed;
-  }
-  function bookDepartures(events, ledger2, cities, now = Date.now()) {
-    ledger2.dep || (ledger2.dep = {});
-    ledger2.entries || (ledger2.entries = []);
-    let changed = false;
-    for (const ev of events || []) {
-      if (!ev.own || ev.hostile || !ev.id || ledger2.dep[ev.id] || ledger2.done?.[ev.id]) continue;
-      ledger2.dep[ev.id] = now;
-      const tr = transferOf(ev);
-      if (!sum(tr.army) && !sum(tr.fleet)) continue;
-      const from = cities[ev.from?.id];
-      if (from && String(ev.from?.id) !== String(ev.to?.id) && (from.militaryAt || 0) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) {
-        ledger2.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr });
-        changed = true;
-      }
-    }
-    Object.keys(ledger2.dep).forEach((k) => {
-      if (now - ledger2.dep[k] > 24 * 3600 * 1e3) delete ledger2.dep[k];
-    });
-    return changed;
-  }
-  function reapply(garrison, cityId, observedAt, ledger2) {
-    const out = { army: { ...garrison.army || {} }, fleet: { ...garrison.fleet || {} }, units: garrison.units, ships: garrison.ships };
-    for (const e of ledger2?.entries || []) {
-      if (String(e.cityId) !== String(cityId) || e.at <= (observedAt || 0)) continue;
-      const c = { army: out.army, fleet: out.fleet, militaryUnits: out.units, navy: out.ships };
-      applyTransfer(c, e.tr, e.sign);
-      out.army = c.army;
-      out.fleet = c.fleet;
-      out.units = c.militaryUnits;
-      out.ships = c.navy;
-    }
-    return out;
-  }
-  function markProduced(city, tr, upTo) {
-    const p = city.productionAt = { ...city.productionAt || {} };
-    for (const k of ["army", "fleet"]) if (Object.keys(tr?.[k] || {}).length) p[k] = Math.max(p[k] || 0, upTo);
-  }
-  function bookNews(items, ledger2, cities, offsetMs, now = Date.now(), log = null) {
-    ledger2.news || (ledger2.news = {});
-    ledger2.entries || (ledger2.entries = []);
-    let changed = false;
-    for (const it of items) {
-      const key2 = `${it.cityId}|${it.date}|${JSON.stringify(it.army)}|${JSON.stringify(it.fleet)}`;
-      if (ledger2.news[key2]) {
-        log?.push({ city: it.cityId, date: it.date, why: "already handled before" });
-        continue;
-      }
-      ledger2.news[key2] = now;
-      const at = Date.UTC(it.y, it.mo - 1, it.d, it.h, it.mi) - offsetMs, city = cities[it.cityId];
-      const covered = Math.max(city?.productionAt?.army && Object.keys(it.army || {}).length ? city.productionAt.army : 0, city?.productionAt?.fleet && Object.keys(it.fleet || {}).length ? city.productionAt.fleet : 0);
-      if (city && covered >= at) {
-        log?.push({ city: it.cityId, date: it.date, why: "already booked from the training queue" });
-        continue;
-      }
-      if (!city || at > now + 12e4 || (city.militaryAt || 0) >= at) {
-        log?.push({ city: it.cityId, date: it.date, why: !city ? "town unknown" : at > now + 12e4 ? "event in the future (zone offset?)" : `troops read after it (read ${Math.round(((city.militaryAt || 0) - at) / 6e4)} min after)` });
-        continue;
-      }
-      const tr = { army: it.army, fleet: it.fleet };
-      if (applyTransfer(city, tr, 1)) {
-        ledger2.entries.push({ at, cityId: String(it.cityId), sign: 1, tr });
-        changed = true;
-        markProduced(city, tr, at + 6e4);
-        log?.push({ city: it.cityId, date: it.date, why: "booked" });
-      } else log?.push({ city: it.cityId, date: it.date, why: "not booked: town has no stored count for that unit kind" });
-    }
-    Object.keys(ledger2.news).forEach((k) => {
-      if (now - ledger2.news[k] > 3 * 24 * 3600 * 1e3) delete ledger2.news[k];
-    });
-    return changed;
-  }
-
-  // src/shared/trainingQueue.js
-  var unitsOf = (s) => {
-    const units = {};
-    for (const m of String(s).matchAll(/class="[^"]*\bs(\d{3})\b[^"]*"[^>]*>\s*<\/div>\s*<div class="unitcounttextlabel">\s*([\d,.]+)\s*</g)) units["s" + m[1]] = (units["s" + m[1]] || 0) + Number(m[2].replace(/[,.]/g, ""));
-    return units;
-  };
-  function parseDuration(text2) {
-    const t = String(text2 || "");
-    let s = 0, hit = false;
-    for (const m of t.matchAll(/(\d+)\s*([dDhHmMsS])/g)) {
-      hit = true;
-      s += Number(m[1]) * { d: 86400, h: 3600, m: 60, s: 1 }[m[2].toLowerCase()];
-    }
-    return hit ? s : null;
-  }
-  function parseTrainingQueue(html) {
-    const out = [];
-    for (const blk of String(html || "").split(/class="unitConstructionBlock"/).slice(1)) {
-      const running = /\brunning\b/.test(blk);
-      const secs = parseDuration(running ? (/id="unitBuildCountDown"[^>]*>([^<]*)</.exec(blk) || [])[1] : (/In Queue[\s\S]*?<span[^>]*>([^<]*)<\/span>/i.exec(blk) || [])[1]);
-      const units = unitsOf(blk);
-      const pm = running ? /id="unitBuildProgress"[^>]*style="[^"]*width:\s*([\d.]+)%/.exec(blk) : null;
-      if (secs !== null && Object.keys(units).length) out.push({ units, secs, pct: pm ? Math.min(0.999, Number(pm[1]) / 100) : null });
-    }
-    return out;
-  }
-  function withTimes(parsed, now) {
-    let prevEnd = null;
-    return parsed.map((b) => {
-      const endAt = now + b.secs * 1e3;
-      const startAt = b.pct !== null && b.pct !== void 0 ? endAt - b.secs * 1e3 / (1 - b.pct) : prevEnd;
-      prevEnd = endAt;
-      return { units: b.units, endAt, ...startAt !== null && startAt !== void 0 ? { startAt: Math.round(startAt) } : {} };
-    });
-  }
-  function pendingUnits(batches, now) {
-    const units = {}, byCode = {};
-    let next = null;
-    for (const b of batches || []) {
-      if (!(b.endAt > now)) continue;
-      for (const [c, n2] of Object.entries(b.units || {})) {
-        units[c] = (units[c] || 0) + n2;
-        if (!byCode[c] || b.endAt < byCode[c].endAt) byCode[c] = b;
-      }
-      if (next === null || b.endAt < next) next = b.endAt;
-    }
-    return { units, next, byCode };
-  }
-  function settleTraining(storage, now = Date.now()) {
-    let changed = false;
-    for (const [id, byKind] of Object.entries(storage.training || {})) {
-      const city = (storage.city || {})[id];
-      if (!city) continue;
-      for (const kind of ["army", "fleet"]) {
-        const rec = byKind?.[kind];
-        if (!rec || !Array.isArray(rec.batches) || !city[kind] || typeof city[kind] !== "object") continue;
-        const from = Math.max(city.militaryAt || 0, rec.settledAt || 0, city.productionAt?.[kind] || 0);
-        const done = rec.batches.filter((b) => b.endAt <= now && b.endAt > from);
-        if (!done.length) continue;
-        for (const b of done) applyTransfer(city, { army: kind === "army" ? b.units : {}, fleet: kind === "fleet" ? b.units : {} }, 1);
-        city.productionAt = { ...city.productionAt || {}, [kind]: Math.max(city.productionAt?.[kind] || 0, ...done.map((b) => b.endAt)) };
-        rec.settledAt = Math.max(...done.map((b) => b.endAt));
-        changed = true;
-      }
-    }
-    return changed;
-  }
-
   // src/shared/townNews.js
   var num10 = (s) => parseInt(String(s).replace(/[^\d]/g, ""), 10) || 0;
   function parseUnitProduction(html) {
@@ -5795,7 +5923,7 @@
         debug(`building view read failed: ${e.message}`, 1);
       }
     }, 700);
-    if (view === "barracks" || view === "shipyard") for (const wait of [900, 3500]) setTimeout(() => {
+    if (view === "barracks" || view === "shipyard") for (const wait2 of [900, 3500]) setTimeout(() => {
       var _a, _b;
       try {
         const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
@@ -5816,7 +5944,7 @@
       } catch (e) {
         debug(`training queue read failed: ${e.message}`, 1);
       }
-    }, wait);
+    }, wait2);
     if (tnt.debug?.report && PROBE_VIEWS.includes(view)) setTimeout(() => {
       const box2 = document.getElementById("mainview") || document.querySelector(".dialog, #container");
       const text2 = (box2?.innerText || "").replace(/\s+/g, " ").trim();
@@ -7185,13 +7313,13 @@ ${line}
     happy: { src: `${BASE}smilies/happy.png`, text: "satisfaction", h: 16 }
     // the game's own smiley (same pictures as the Happiness column)
   };
-  var attr = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  var attr2 = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   function icon(name, title) {
     const d = TNT_ICONS[name];
     if (!d) return "";
-    const t = attr(title || d.text);
+    const t = attr2(title || d.text);
     if (d.char) return `<span title="${t}" style="font-size:13px;line-height:1;vertical-align:middle;">${d.char}</span>`;
-    return `<img src="${d.src}" alt="${attr(d.text)}" title="${t}" style="height:${d.h || 14}px;width:auto;max-width:100%;object-fit:contain;vertical-align:middle;" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
+    return `<img src="${d.src}" alt="${attr2(d.text)}" title="${t}" style="height:${d.h || 14}px;width:auto;max-width:100%;object-fit:contain;vertical-align:middle;" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
   }
   var GOOD_FILE = { 1: "wine", 2: "marble", 3: "crystal", 4: "sulfur" };
   function cityLabel(city, fallback = "?", plain = false) {
@@ -8424,7 +8552,7 @@ ${line}
       const pts = seriesOf(r, mk2).map(([t, p]) => ({ t, p })).filter((x) => x.t >= from);
       return pts.length >= 2 ? { name: r.name, pts, gain: pts[pts.length - 1].p - pts[0].p, pct: pts[0].p > 0 ? (pts[pts.length - 1].p - pts[0].p) / pts[0].p * 100 : 0 } : null;
     }).filter(Boolean).sort((a, b) => a.gain - b.gain).slice(0, Math.max(5, Number(opt("icGraphLines", 60)) || 60));
-    const chip2 = (attr2, k, label, on) => `<span class="tntToggle${on ? " on" : ""}" ${attr2}="${k}">${label}</span>`;
+    const chip2 = (attr3, k, label, on) => `<span class="tntToggle${on ? " on" : ""}" ${attr3}="${k}">${label}</span>`;
     const ctlHead = (t) => `<div style="margin:7px 0 2px;padding-top:4px;border-top:1px solid ${COLOR.dim};font-size:10.5px;font-weight:bold;letter-spacing:.4px;text-transform:uppercase;color:#542C0F">${t}</div>`;
     const metricBar = `${full ? ctlHead("Statistic").replace("margin:7px 0 2px;padding-top:4px;border-top:1px solid " + COLOR.dim + ";", "margin:0 0 2px;") : ""}<div style="margin:2px 0">${METRICS.map(([k, l]) => chip2("data-graph-metric", k, l, mk2 === k)).join("")}</div>`;
     const rangeBar = full ? `${ctlHead("Period")}<div style="margin:2px 0">${RANGES.map(([d, l]) => chip2("data-graph-range", d, l, days === d)).join("")}</div>` : "";
@@ -8554,7 +8682,7 @@ ${line}
       if (!m) return `<h4>${kind === "wood" ? "Saw Mill" : "Luxury mine"}</h4><div style="color:${COLOR.dim}">Not seen yet: open the mine once.</div>`;
       const d = m.d, total = d.total;
       const maxAmt = Math.max(1, d.own || 0, ...m.donors.map((x) => x.amount));
-      const row = (name, amount, workers, rating, color2, link, st) => `<tr><td>${link}${st || ""}</td><td class="r">${fmt2(workers)}</td><td class="r">${fmt2(amount)}</td><td>${bar({ pct: pct2(amount, maxAmt), label: total ? pctText(pct2(amount, total)) : "", kind: color2 })}</td><td>${rating}</td></tr>`;
+      const row = (name, amount2, workers, rating, color2, link, st) => `<tr><td>${link}${st || ""}</td><td class="r">${fmt2(workers)}</td><td class="r">${fmt2(amount2)}</td><td>${bar({ pct: pct2(amount2, maxAmt), label: total ? pctText(pct2(amount2, total)) : "", kind: color2 })}</td><td>${rating}</td></tr>`;
       return `<h4>${mineLink(d)} ${esc4(mineName(d))} level ${fmt2(d.level)} <span style="font-weight:normal;color:${COLOR.dim}">${total == null ? "" : `all donated ${fmt2(total)}, ${fmt2(d.totalWorkers)} workers`} &middot; seen ${ago(d.seen)} ago</span></h4>
         <table><colgroup><col style="width:28%"><col style="width:10%"><col style="width:14%"><col style="width:24%"><col style="width:24%"></colgroup>
         <tr><th>Player</th><th class="r" title="Workers">${icon("citizen", "Workers")}</th><th class="r" title="Donated">${goodIcon({ kind: "wood" })} Donated</th><th>Share of donations</th><th>Donor rating (fair share asks ${"workers share"})</th></tr>
@@ -9082,7 +9210,7 @@ ${line}
       svg = `<svg class="tntMapSvg" viewBox="${mapVbText()}" style="width:min(100%,calc(100vh - 215px));aspect-ratio:1/1;background:#f3ead0;border:1px solid #d9c98f;display:block;margin:2px auto;cursor:grab;touch-action:none">${occ}${axis}${sel2}${mine}${dots}</svg>
           `;
     }
-    const wait = w && Date.now() - w.at < IKA_WAIT;
+    const wait2 = w && Date.now() - w.at < IKA_WAIT;
     const tools = `<span style="color:${COLOR.dim};font-size:10.5px">${mapBusy ? "Loading world data..." : w ? `World data ${ago(w.at)} old (updated automatically once a day)` : "World data has not been read yet: it is loaded automatically."}</span>${w ? ` <input type="button" class="button tntMapZoom" data-zoom="1.6" value="+" title="Zoom in (or Ctrl + mouse wheel)" /> <input type="button" class="button tntMapZoom" data-zoom="0.625" value="-" title="Zoom out" /> <input type="button" class="button tntMapZoom" data-zoom="0" value="Reset" /> <span style="color:${COLOR.dim};font-size:10.5px" title="Ctrl + wheel zooms at the cursor, drag moves the map, click an island for its players">Ctrl+wheel zoom, drag, click island</span>` : ""}`;
     return `<div class="tntPt" style="margin:0 0 3px;display:flex;flex-wrap:nowrap;gap:6px;align-items:center"><input type="button" class="button tntPtBack" value="\u25C0 Intelligence Center" />${tools}</div>${mapMsg ? `<div style="color:#c0392b">${esc4(mapMsg)}</div>` : ""}${w && !sideBroken ? svg : w ? `<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${svg}</div><div style="width:240px;flex:none;box-sizing:border-box;font-size:11px;padding:6px 8px;border:1px solid #d9c98f;background:#fff9">${mapSel != null ? mapIsland(mapSel, w, own, recs) : mapLegend(w, own, recs)}</div></div>` : ""}`;
   }
@@ -11550,7 +11678,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     const style = ((/style="([^"]*)"/.exec(open) || [])[1] || "padding:4px;").replace(/(^|;)\s*(background-color|border|color)\s*:[^;]*/g, "$1");
     return `<td class="${cls}" style="${style};border:1px solid ${BG} !important;background-color:${BG} !important;${extra}"><div class="tnt_cfg_rel"><span style="visibility:hidden">${innerOf(orig)}</span>${over ? `<div class="tnt_cfg_over">${over}</div>` : ""}</div></td>`;
   };
-  var textInput = (attr2, value, title) => `<input type="text" class="tnt_cfg_input" ${attr2} value="${esc5(value)}" title="${esc5(title)}">`;
+  var textInput = (attr3, value, title) => `<input type="text" class="tnt_cfg_input" ${attr3} value="${esc5(value)}" title="${esc5(title)}">`;
   var qkGroup = (qk) => qk.split(":")[0];
   function optionLines(tableId2, o) {
     const hide = {
@@ -11739,13 +11867,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
 
   // src/shared/buildPlan.js
   var BUILD_RESOURCES = ["wood", "wine", "marble", "crystal", "sulfur"];
-  var SPEED_PER_LEVEL = 1.05;
-  var WORK_PER_SECOND = 1;
-  function unitCost(stats, city) {
-    const red = reducerLevels(city?.buildings), out = {};
-    for (const r of BUILD_RESOURCES) if (stats.cost?.[r]) out[r] = Math.ceil(stats.cost[r] * (1 - Math.min(50, red[r] || 0) / 100) - 1e-9);
-    return out;
-  }
+  var trainBuilding = (stats) => stats.req.building === 5 ? "shipyard" : "barracks";
   function townsInScope(cities, cityId, scope) {
     const own = Object.entries(cities || {}).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => ({ id: String(id), city: c }));
     if (scope === "empire") return own;
@@ -11754,14 +11876,13 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     const same3 = (c) => here.islandId && c.islandId ? String(here.islandId) === String(c.islandId) : !!here.cityIslandCoords && here.cityIslandCoords === c.cityIslandCoords;
     return own.filter((t) => t.id === String(cityId) || same3(t.city));
   }
-  function planBuild({ wanted, towns, stats, by = "sulfur", research = {}, owned = {} }) {
+  function planBuild({ wanted, towns, stats, by = "sulfur" }) {
     const state3 = (towns || []).map((t) => ({
-      id: t.id,
-      city: t.city,
+      ...t,
       queueSecs: t.queueSecs || 0,
-      work: (t.queueSecs || 0) * WORK_PER_SECOND,
+      done: t.queueSecs || 0,
       left: Object.fromEntries(BUILD_RESOURCES.map((r) => [r, Number.isFinite(t.city?.[r]) ? t.city[r] : 0])),
-      citizensLeft: Number.isFinite(parseInt(t.city?.citizens)) ? parseInt(t.city.citizens) : 0,
+      citizensLeft: parseInt(t.city?.citizens) || 0,
       units: {},
       cost: {},
       citizens: 0
@@ -11769,41 +11890,34 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     const short = {};
     const codes = Object.keys(wanted || {}).filter((c) => wanted[c] > 0 && stats[c]).sort((a, b) => (stats[b].cost.sulfur || 0) - (stats[a].cost.sulfur || 0));
     for (const code of codes) {
-      const s = stats[code], req = s.req;
-      const eligible = state3.filter((t) => {
-        const level = buildingLevel(t.city, req.building === 5 ? "shipyard" : "barracks");
-        return level !== null && level >= req.level && unitStatus(req, t.city, research, (owned[code] || 0) > 0).ok !== false;
-      });
+      const req = stats[code].req;
+      const eligible = state3.filter((t) => t.offer?.[code]);
       let n2 = wanted[code];
       if (!eligible.length) {
-        short[code] = { n: n2, why: req.research && research[req.research.id] === false && !owned[code] ? `needs research ${req.research.name}` : `needs ${req.buildingName} level ${req.level}` };
+        const high = state3.some((t) => (buildingLevel(t.city, trainBuilding(stats[code])) || 0) >= req.level);
+        short[code] = { n: n2, why: !high ? `needs ${req.buildingName} level ${req.level}` : `no ${req.buildingName} here offers it` };
         continue;
       }
-      const info = new Map(eligible.map((t) => {
-        const cost = unitCost(s, t.city), level = buildingLevel(t.city, req.building === 5 ? "shipyard" : "barracks");
-        const work = BUILD_RESOURCES.reduce((a, r) => a + (s.cost[r] || 0), 0) / Math.pow(SPEED_PER_LEVEL, level);
-        return [t, { cost, level, work }];
-      }));
-      const canPay = (t) => t.citizensLeft >= s.citizens && Object.entries(info.get(t).cost).every(([r, v]) => t.left[r] >= v);
-      const cheapest = (a, b) => (info.get(a).cost.sulfur || 0) - (info.get(b).cost.sulfur || 0) || BUILD_RESOURCES.reduce((x, r) => x + (info.get(a).cost[r] || 0) - (info.get(b).cost[r] || 0), 0) || info.get(b).level - info.get(a).level || a.work - b.work;
-      const soonest = (a, b) => a.work + info.get(a).work - (b.work + info.get(b).work) || cheapest(a, b);
+      const of = (t) => t.offer[code];
+      const canPay = (t) => t.citizensLeft >= of(t).citizens && Object.entries(of(t).cost).every(([r, v]) => t.left[r] >= v);
+      const soonest = (a, b) => a.done + (of(a).secs || 1) - (b.done + (of(b).secs || 1));
+      const cheapest = (a, b) => (of(a).cost.sulfur || 0) - (of(b).cost.sulfur || 0) || BUILD_RESOURCES.reduce((x, r) => x + (of(a).cost[r] || 0) - (of(b).cost[r] || 0), 0) || soonest(a, b);
       while (n2 > 0) {
         const t = eligible.filter(canPay).sort(by === "time" ? soonest : cheapest)[0];
         if (!t) break;
-        const { cost, work } = info.get(t);
         t.units[code] = (t.units[code] || 0) + 1;
-        for (const [r, v] of Object.entries(cost)) {
+        for (const [r, v] of Object.entries(of(t).cost)) {
           t.left[r] -= v;
           t.cost[r] = (t.cost[r] || 0) + v;
         }
-        t.citizensLeft -= s.citizens;
-        t.citizens += s.citizens;
-        t.work += work;
+        t.citizensLeft -= of(t).citizens;
+        t.citizens += of(t).citizens;
+        t.done += of(t).secs || 1;
         n2--;
       }
       if (n2 > 0) short[code] = { n: n2, why: "not enough resources or free citizens" };
     }
-    const orders = state3.filter((t) => Object.keys(t.units).length).map(({ id, units, cost, citizens, queueSecs }) => ({ id, units, cost, citizens, queueSecs }));
+    const orders = state3.filter((t) => Object.keys(t.units).length).map(({ id, units, cost, citizens, queueSecs, done }) => ({ id, units, cost, citizens, queueSecs, doneSecs: done }));
     const total = {};
     for (const o of orders) for (const [r, v] of Object.entries(o.cost)) total[r] = (total[r] || 0) + v;
     return { orders, total, citizens: orders.reduce((a, o) => a + o.citizens, 0), short };
@@ -12067,11 +12181,11 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   var unitLabel = (kind, code) => (kind === "army" ? TNT_ARMY_UNITS : TNT_FLEET_UNITS).find((u) => u.code === code)?.name || code;
   var unitList = (kind, units) => Object.entries(units).map(([c, n2]) => `${n2} ${unitLabel(kind, c)}`).join(", ");
   var batchesOf = (cityId, kind) => tnt.data.storage.training?.[cityId]?.[kind]?.batches || [];
-  function wantedFor(kind, cityId, index, mode) {
+  function wantedFor(kind, cityId, index, mode, townIds = [cityId]) {
     const force = FULL_FORCES[kind], set = fullSet(tnt.settings.get(force.setting), force.defaults);
     if (mode === "new") return { wanted: set, training: {} };
     const box2 = forceBoxes(tnt.data.storage.city?.[cityId]?.[kind], set)[index];
-    const pending2 = pendingUnits(batchesOf(cityId, kind), Date.now()).units;
+    const pending2 = pendingUnits(townIds.flatMap((id) => batchesOf(id, kind)), Date.now()).units;
     const wanted = {}, training = {};
     for (const [code, n2] of Object.entries(box2?.missing || {})) {
       const t = Math.min(n2, pending2[code] || 0);
@@ -12080,39 +12194,96 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     }
     return { wanted, training };
   }
-  function planWindow(kind, cityId, index, mode, scope) {
+  var wait = (s) => s <= 0 ? "now" : s >= 86400 ? `${Math.floor(s / 86400)}d ${Math.floor(s % 86400 / 3600)}h` : s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m` : `${Math.ceil(s / 60)}m`;
+  var slotOf = (city, building) => [...city?.buildings?.[building] || []].sort((a, b) => (parseInt(b.level) || 0) - (parseInt(a.level) || 0))[0]?.position ?? null;
+  function planShell(title) {
+    document.getElementById("tntTroopDlg")?.remove();
+    const d = document.createElement("div");
+    d.id = "tntTroopDlg";
+    d.style.cssText = "position:fixed;left:50%;top:18%;transform:translateX(-50%);max-height:70vh;overflow:auto;z-index:100003;background:#fdf7dd;border:2px solid #542c0f;padding:10px 14px;font:12px Arial,sans-serif;box-shadow:3px 3px 10px rgba(0,0,0,.5);white-space:normal;min-width:420px";
+    d.innerHTML = `<div style="font-weight:bold;margin-bottom:6px">${title}</div><div data-body>Reading\u2026</div><div style="margin-top:8px;text-align:right"><button data-a="go" disabled>Build</button> <button data-a="no">Close</button></div>`;
+    document.body.appendChild(d);
+    return d;
+  }
+  async function planWindow(kind, cityId, index, mode, scope) {
     const by = buildBy(), force = FULL_FORCES[kind], cities = tnt.data.storage.city || {};
-    const { wanted, training } = wantedFor(kind, cityId, index, mode);
-    const now = Date.now();
-    const towns = townsInScope(cities, cityId, scope).map((t) => ({ ...t, queueSecs: Math.max(0, ...batchesOf(t.id, kind).map((b) => (b.endAt - now) / 1e3)) }));
-    const owned = {};
-    Object.values(cities).forEach((c) => Object.entries(c?.[kind] || {}).forEach(([code, n2]) => {
-      owned[code] = (owned[code] || 0) + n2;
-    }));
-    const plan2 = planBuild({ wanted, towns, stats: TNT_UNIT_STATS, by, research: tnt.data.storage.research || {}, owned });
+    const towns = townsInScope(cities, cityId, scope);
+    const { wanted, training } = wantedFor(kind, cityId, index, mode, towns.map((t) => t.id));
+    const d = planShell(`${mode === "new" ? `Build a new ${force.name}` : `Build what is missing for the ${force.name}`} in ${cityName(cityId)}: ${BUILD_SCOPES.find((x) => x[0] === scope)[1].toLowerCase()}, by ${by === "time" ? "time" : "sulfur cost"}`);
+    const body = d.querySelector("[data-body]"), go = d.querySelector('[data-a="go"]');
+    let orders = [];
+    d.onclick = (e) => {
+      const a = e.target.dataset?.a;
+      if (a === "no") d.remove();
+      if (a === "go" && !go.disabled) {
+        go.disabled = true;
+        placeOrders(kind, orders, body);
+      }
+    };
+    const codes = Object.keys(wanted);
+    let unread = 0;
+    for (const t of towns) {
+      const building = codes.length ? trainBuilding(TNT_UNIT_STATS[codes[0]]) : null;
+      const slot = slotOf(t.city, building);
+      t.queueSecs = Math.max(0, ...batchesOf(t.id, kind).map((b) => (b.endAt - Date.now()) / 1e3));
+      t.offer = null;
+      if (slot === null) continue;
+      body.textContent = `Reading ${cityName(t.id)}\u2026`;
+      t.offer = (await tnt.ikariam.do.training.read({ cityId: t.id, position: slot, kind }))?.units || null;
+      if (!t.offer) unread++;
+      if (!d.isConnected) return;
+    }
+    const plan2 = planBuild({ wanted, towns, stats: TNT_UNIT_STATS, by });
+    orders = plan2.orders.map((o) => ({ ...o, position: slotOf(cities[o.id], trainBuilding(TNT_UNIT_STATS[codes[0]])) }));
     const num12 = (n2) => Number(n2 || 0).toLocaleString("en-US");
     const res = BUILD_RESOURCES.filter((r) => plan2.total[r]);
     const resName = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal", sulfur: "Sulfur" };
     const cell = (v, head) => `<${head ? "th" : "td"} style="border:1px solid #d9c79a;padding:3px 6px;vertical-align:top;text-align:${head ? "center" : "right"}">${v}</${head ? "th" : "td"}>`;
     const left = (v) => `<td style="border:1px solid #d9c79a;padding:3px 6px;vertical-align:top;max-width:280px">${v}</td>`;
-    const wait = (s) => s > 0 ? s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m` : `${Math.ceil(s / 60)}m` : "now";
-    let html = `<div style="font-weight:bold;margin-bottom:6px">${mode === "new" ? `Build a new ${force.name}` : `Build what is missing for the ${force.name}`} in ${cityName(cityId)}: ${BUILD_SCOPES.find((x) => x[0] === scope)[1].toLowerCase()}, by ${by === "time" ? "time" : "sulfur cost"}</div>`;
-    if (plan2.orders.length) {
-      html += `<table style="border-collapse:collapse;font:12px Arial,sans-serif"><tr>${cell("Town", true)}${cell("Units", true)}${res.map((r) => cell(resName[r], true)).join("")}${cell("Citizens", true)}${cell("Queue free", true)}</tr>` + plan2.orders.map((o) => `<tr>${left(cityName(o.id))}${left(unitList(kind, o.units))}${res.map((r) => cell(num12(o.cost[r]))).join("")}${cell(num12(o.citizens))}${cell(wait(o.queueSecs))}</tr>`).join("") + `<tr style="font-weight:bold">${left("Total")}${left("")}${res.map((r) => cell(num12(plan2.total[r]))).join("")}${cell(num12(plan2.citizens))}${cell("")}</tr></table>`;
+    let html = "";
+    if (orders.length) {
+      html += `<table style="border-collapse:collapse;font:12px Arial,sans-serif"><tr>${cell("Town", true)}${cell("Units", true)}${res.map((r) => cell(resName[r], true)).join("")}${cell("Citizens", true)}${cell("Queue free", true)}${cell("Done in", true)}</tr>` + orders.map((o) => `<tr>${left(cityName(o.id))}${left(unitList(kind, o.units))}${res.map((r) => cell(num12(o.cost[r]))).join("")}${cell(num12(o.citizens))}${cell(wait(o.queueSecs))}${cell(wait(o.doneSecs))}</tr>`).join("") + `<tr style="font-weight:bold">${left("Total")}${left("")}${res.map((r) => cell(num12(plan2.total[r]))).join("")}${cell(num12(plan2.citizens))}${cell("")}${cell(wait(Math.max(...orders.map((o) => o.doneSecs))))}</tr></table>`;
     } else if (!Object.keys(plan2.short).length) html += "<div>Nothing to build.</div>";
-    if (Object.keys(training).length) html += `<div style="margin-top:6px">Already in training here: ${unitList(kind, training)}</div>`;
+    if (Object.keys(training).length) html += `<div style="margin-top:6px">Already in training: ${unitList(kind, training)}</div>`;
     const short = Object.entries(plan2.short);
     if (short.length) html += `<div style="margin-top:6px;color:#a02818">Cannot be built: ${short.map(([c, x]) => `${x.n} ${unitLabel(kind, c)} (${x.why})`).join(", ")}</div>`;
-    html += '<div style="margin-top:6px;color:#7a6a48">Training time is not known to TNT yet. TNT cannot place the order yet either: nothing is sent.</div><div style="margin-top:8px;text-align:right"><button data-a="go" disabled>Build</button> <button data-a="no">Close</button></div>';
-    document.getElementById("tntTroopDlg")?.remove();
-    const d = document.createElement("div");
-    d.id = "tntTroopDlg";
-    d.style.cssText = "position:fixed;left:50%;top:18%;transform:translateX(-50%);max-height:70vh;overflow:auto;z-index:100003;background:#fdf7dd;border:2px solid #542c0f;padding:10px 14px;font:12px Arial,sans-serif;box-shadow:3px 3px 10px rgba(0,0,0,.5);white-space:normal;min-width:420px";
-    d.innerHTML = html;
-    document.body.appendChild(d);
-    d.onclick = (e) => {
-      if (e.target.dataset?.a === "no") d.remove();
-    };
+    if (unread) html += `<div style="margin-top:6px;color:#a02818">${unread} town${unread > 1 ? "s" : ""} could not be read and ${unread > 1 ? "are" : "is"} left out.</div>`;
+    if (orders.length && isDry()) html += '<div style="margin-top:6px;color:#7a6a48">Dry run is on in Options: Build sends nothing.</div>';
+    body.innerHTML = html;
+    go.disabled = !orders.length;
+  }
+  async function placeOrders(kind, orders, body) {
+    const dry = isDry(), lines2 = [];
+    const note = document.createElement("div");
+    note.style.marginTop = "6px";
+    body.appendChild(note);
+    for (const o of orders) {
+      note.textContent = [...lines2, `Ordering in ${cityName(o.id)}\u2026`].join(" ");
+      const r = await tnt.ikariam.do.training.order({ cityId: o.id, position: o.position, kind, units: o.units, dryRun: dry });
+      if (!r.ok) {
+        lines2.push(`${cityName(o.id)}: not ordered${r.text ? ` (${r.text})` : ""}. Stopped here.`);
+        break;
+      }
+      lines2.push(`${cityName(o.id)}: ${dry ? "would order" : "ordered"}.`);
+      if (!dry) bookOrder(kind, o);
+    }
+    note.textContent = lines2.join(" ");
+    if (!dry) {
+      try {
+        tnt.core.storage.save();
+        tnt.dataCollector.show();
+      } catch (e) {
+      }
+    }
+  }
+  function bookOrder(kind, o) {
+    var _a, _b, _c, _d;
+    const now = Date.now(), rec = (_d = (_b = (_a = tnt.data.storage).training || (_a.training = {}))[_c = o.id] || (_b[_c] = {}))[kind] || (_d[kind] = { seenAt: now, batches: [] });
+    rec.batches.push({ units: o.units, startAt: now + o.queueSecs * 1e3, endAt: now + o.doneSecs * 1e3 });
+    const city = tnt.data.storage.city?.[o.id];
+    if (!city) return;
+    for (const [r, v] of Object.entries(o.cost)) if (Number.isFinite(city[r])) city[r] = Math.max(0, city[r] - v);
+    if (Number.isFinite(parseInt(city.citizens))) city.citizens = Math.max(0, parseInt(city.citizens) - o.citizens);
   }
   function handleMenu(x, y, handle) {
     const kind = handle.dataset.kind, cityId = String(handle.dataset.cityId), index = Number(handle.dataset.box);
@@ -13366,10 +13537,10 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       if (!f) continue;
       const typed = Math.max(0, Math.floor(Number(typedRaw) || 0));
       const can = Math.max(0, Math.floor((Number(f.src.stock) || 0) - reserveOf(f.src, reserves).reserve));
-      const amount = Math.min(typed, can);
+      const amount2 = Math.min(typed, can);
       const space = Math.max(0, (Number(f.dst.capacity) || 0) - (Number(f.dst.stock) || 0));
-      items.push({ key: key2, typed, amount, can, space, dstAfter: (Number(f.dst.stock) || 0) + amount, wasted: Math.max(0, amount - space) });
-      total += amount;
+      items.push({ key: key2, typed, amount: amount2, can, space, dstAfter: (Number(f.dst.stock) || 0) + amount2, wasted: Math.max(0, amount2 - space) });
+      total += amount2;
     }
     const capacity = ships * shipCap + freighters * freighterCap;
     return { items, total, capacity, room: Math.max(0, capacity - total), over: Math.max(0, total - capacity), tooManyShips: ships > freeShips || freighters > freeFreighters };

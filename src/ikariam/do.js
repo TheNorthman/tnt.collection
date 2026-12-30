@@ -3,6 +3,7 @@ import { parseBattleReply } from './battleView.js';
 import { parseTroopMovements } from './troopView.js';
 import { parseHighscoreHtml } from './highscoreView.js';
 import { deployViewUrl, parseDeployView, buildDeployBody, clampUnits } from './deploy.js';
+import { trainViewUrl, parseTrainView, trainFormOk, buildTrainBody, parseOrderReply } from './training.js';
 import { viewUrl, parseTransportView, buildTransportBody, parseSendReply, replyToken } from './transport.js';
 // do.js: the commands layer (restructure step 7). The only place that makes the game DO something
 // (switch city, ...). Modules call tnt.ikariam.do.*; nothing else may talk to the game's own functions.
@@ -436,6 +437,47 @@ async function deployTroops({ srcId, dstId, kind = 'army', units, dryRun = true 
     return result;
 }
 
+// The Barracks / Shipyard of one town, fetched like the game's own request but never shown: what each unit costs there and how long it takes.
+async function readTraining({ cityId, position, kind }) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    let text = '';
+    try { const r = await fetch(trainViewUrl({ cityId, position, kind, token: currentToken() }), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); text = await r.text(); }
+    catch (e) { return null; }
+    finally { clearTimeout(timer); }
+    keepToken(text);
+    const info = parseTrainView(text, kind);
+    if (!trainFormOk(info, cityId)) {
+        tnt.debug?.report?.('training: view not readable', { cityId, kind, parsed: info && info.hidden, views: [...String(text).matchAll(/\["(changeView|changeHTML|provideFeedback)"/g)].map(m => m[1]), sample: (String(text).match(/costs[\s\S]{0,900}/) || [String(text).slice(0, 900)])[0].slice(0, 900) });
+        return null;
+    }
+    return info;
+}
+// Order units in one town (the game's "Recruit" / "Build"). Spends resources. Unless dryRun === false nothing is sent.
+async function orderTraining({ cityId, position, kind = 'army', units, dryRun = true }) {
+    const id = Number(cityId);
+    if (!Number.isInteger(id) || id <= 0 || (kind !== 'army' && kind !== 'fleet') || !units || !Object.values(units).some(n => n > 0)) return { ok: false, text: 'invalid order' };
+    let result = { ok: false, text: 'not sent' };
+    for (let attempt = 0; attempt < 2; attempt++) {
+        const info = await readTraining({ cityId: id, position, kind });
+        if (!info) return { ok: false, text: 'the Barracks / Shipyard could not be read' };
+        if (Object.entries(units).some(([code, n]) => n > 0 && !info.units[code])) return { ok: false, text: 'a unit is not offered there' };
+        if (dryRun !== false) return { ok: true, dryRun: true, text: 'dry run, nothing sent' };
+        const body = buildTrainBody({ info, units, cityId: id, kind, token: currentToken() });
+        let text = '';
+        try {
+            const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
+            try { const res = await fetch('/index.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, body, signal: ctl.signal }); text = await res.text(); }
+            finally { clearTimeout(timer); }
+        } catch (e) { return { ok: false, text: 'no answer; open that town\'s queue to see whether it was taken' }; }
+        keepToken(text);
+        result = parseOrderReply(text, kind);
+        if (!result.retry) break;
+    }
+    issue(result.ok ? 'issued' : 'failed', { command: 'training.order', cityId: id, kind, units, ...(result.ok ? {} : { reason: result.text }) });
+    tnt.debug?.report?.('training: order sent', { cityId: id, kind, units, ok: result.ok, text: result.text });
+    return result;
+}
+
 tnt.ikariam = tnt.ikariam || {};
 // Open (or refresh) one of the game's own floating windows with our HTML (the way IkaTweaks does).
 // `id` becomes the window id (#<id>_c); `html` is the mainview content. Returns true when it was shown.
@@ -476,6 +518,7 @@ tnt.ikariam.do = {
     transport: { prepare: serial(prepareTransport), send: serial(sendTransport) },
     fleet: { refresh: refreshFleetQ, afterSend },
     troops: { refresh: refreshTroopsQ, afterOrder, deploy: serial(deployTroops) },
+    training: { read: serial(readTraining), order: serial(orderTraining) },
     battles: { list: () => fetchBattleQ('list'), report: (id) => fetchBattleQ('report', id), round: (id, n) => fetchBattleQ('round', `${id}:${n}`), last: () => fetchBattle.last || null },
     highscore: { search: serial(searchHighscore), last: () => searchHighscore.last || null },
     window: {

@@ -1,48 +1,53 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planBuild, townsInScope, unitCost } from '../../src/shared/buildPlan.js';
+import { planBuild, townsInScope } from '../../src/shared/buildPlan.js';
+import { parseTrainView, trainFormOk, buildTrainBody, parseOrderReply } from '../../src/ikariam/training.js';
 import { TNT_UNIT_STATS } from '../../src/ikariam/static/unitStats.js';
 
-const town = (over = {}) => ({ isOwn: true, islandId: '7', wood: 100000, sulfur: 100000, crystal: 100000, citizens: 1000, buildings: { barracks: [{ level: 20 }] }, ...over });
-const cities = {
-    1: town(),
-    2: town({ buildings: { barracks: [{ level: 14 }], fireworker: [{ level: 20 }] } }),
-    3: town({ islandId: '9', buildings: { barracks: [{ level: 30 }] } }),
-    4: town({ isOwn: false }),
-};
-const research = { 4030: true, 4120: true };
-const plan = (wanted, scope, by) => planBuild({ wanted, towns: townsInScope(cities, '1', scope), stats: TNT_UNIT_STATS, by, research });
+const town = (over = {}) => ({ isOwn: true, islandId: '7', wood: 100000, sulfur: 100000, citizens: 1000, buildings: { barracks: [{ level: 20 }] }, ...over });
+const offer = (secs, sulfur = 30) => ({ s302: { cost: { wood: 30, sulfur }, citizens: 2, secs } });
+const plan = (towns, n, by) => planBuild({ wanted: { s302: n }, towns, stats: TNT_UNIT_STATS, by });
+const t = (id, secs, over = {}, sulfur) => ({ id, city: town(over), offer: offer(secs, sulfur), queueSecs: 0 });
 
 test('scope: town, island, empire; foreign towns never', () => {
-    assert.deepEqual(townsInScope(cities, '1', 'town').map(t => t.id), ['1']);
-    assert.deepEqual(townsInScope(cities, '1', 'island').map(t => t.id), ['1', '2']);
-    assert.deepEqual(townsInScope(cities, '1', 'empire').map(t => t.id), ['1', '2', '3']);
+    const cities = { 1: town(), 2: town(), 3: town({ islandId: '9' }), 4: town({ isOwn: false }) };
+    assert.deepEqual(townsInScope(cities, '1', 'town').map(x => x.id), ['1']);
+    assert.deepEqual(townsInScope(cities, '1', 'island').map(x => x.id), ['1', '2']);
+    assert.deepEqual(townsInScope(cities, '1', 'empire').map(x => x.id), ['1', '2', '3']);
 });
-test('reducer lowers the sulphur cost', () => {
-    assert.equal(unitCost(TNT_UNIT_STATS.s305, cities[1]).sulfur, 1250);
-    assert.equal(unitCost(TNT_UNIT_STATS.s305, cities[2]).sulfur, 1000);
+test('by time: the faster Barracks takes more, a busy queue less', () => {
+    const p = plan([t('1', 60), t('2', 30)], 30, 'time');
+    assert.deepEqual(p.orders.map(o => [o.units.s302, o.doneSecs]), [[10, 600], [20, 600]]);
+    const busy = plan([t('1', 60), { ...t('2', 60), queueSecs: 600 }], 10, 'time');
+    assert.deepEqual(busy.orders.map(o => o.id), ['1']);
 });
-test('by sulphur cost: the town with the Firework Test Area gets the order', () => {
-    const p = plan({ s305: 10 }, 'island', 'sulfur');
-    assert.deepEqual(p.orders.map(o => [o.id, o.units.s305]), [['2', 10]]);
-    assert.equal(p.total.sulfur, 10000);
+test('by sulfur cost: the cheaper town first; equal cost is spread like by time', () => {
+    assert.deepEqual(plan([t('1', 60), t('2', 60, {}, 24)], 10, 'sulfur').orders.map(o => o.id), ['2']);
+    assert.equal(plan([t('1', 60), t('2', 60)], 10, 'sulfur').orders.length, 2);
 });
-test('by time: the work is spread over the towns', () => {
-    const p = plan({ s302: 100 }, 'empire', 'time');
-    assert.equal(p.orders.length, 3);
-    assert.equal(p.orders.reduce((a, o) => a + o.units.s302, 0), 100);
-    const n = Object.fromEntries(p.orders.map(o => [o.id, o.units.s302]));
-    assert.ok(n['3'] > n['1'] && n['1'] > n['2']);   // higher Barracks, more units
+test('resources and citizens limit a town, the rest is reported', () => {
+    const p = plan([t('1', 60, { citizens: 5 })], 5, 'sulfur');
+    assert.equal(p.orders[0].units.s302, 2);
+    assert.equal(p.short.s302.n, 3);
 });
-test('resources run out: the rest moves on, then is reported as short', () => {
-    const c = { 1: town({ sulfur: 2500 }) };
-    const p = planBuild({ wanted: { s305: 5 }, towns: townsInScope(c, '1', 'town'), stats: TNT_UNIT_STATS, research });
-    assert.equal(p.orders[0].units.s305, 2);
-    assert.equal(p.short.s305.n, 3);
+test('no offer: says which Barracks level is needed', () => {
+    const p = plan([{ id: '1', city: town({ buildings: { barracks: [{ level: 2 }] } }), offer: null }], 1);
+    assert.match(p.short.s302.why, /Barracks level 6/);
 });
-test('a town without the Barracks level cannot train the unit', () => {
-    const c = { 1: town({ buildings: { barracks: [{ level: 5 }] } }) };
-    const p = planBuild({ wanted: { s305: 1 }, towns: townsInScope(c, '1', 'town'), stats: TNT_UNIT_STATS, research });
-    assert.match(p.short.s305.why, /Barracks level 14/);
-    assert.equal(p.orders.length, 0);
+
+const html = '<input type="hidden" name="action" value="BuildUnits"> <input type="hidden" name="actionRequest" value="x"> <input type="hidden" name="cityId" value="13203"> <input type="hidden" name="position" value="4">'
+    + '<input id="js_barracksBuyTextfield1" type="text" name="303" value="0"><div id="js_barracksCosts1" class="costs"><ul class="resources"><li class="citizens" title="Citizens"><span class="accesshint">Citizens: </span>2</li><li class="wood" title="Building material"><span class="accesshint">Building material: </span>1,040</li><li class="sulfur" title="Sulfur"><span class="accesshint">Sulfur: </span>30</li><li class="time" title="Building time"><span class="accesshint">Building time: </span>1m 28s</li></ul></div>'
+    + '<input type="text" name="302" value="0">';
+const reply = JSON.stringify([['updateGlobalData', {}], ['changeView', ['barracks', html]]]);
+
+test('training form: costs, time, body and reply', () => {
+    const info = parseTrainView(reply, 'army');
+    assert.deepEqual(info.units, { s303: { cost: { wood: 1040, sulfur: 30 }, citizens: 2, upkeep: 0, secs: 88 } });
+    assert.ok(trainFormOk(info, 13203) && !trainFormOk(info, 1));
+    assert.equal(buildTrainBody({ info, units: { s303: 5 }, cityId: 13203, kind: 'army', token: 'abc' }),
+        '303=5&302=0&action=BuildUnits&cityId=13203&position=4&actionRequest=abc&backgroundView=city&currentCityId=13203&templateView=barracks&ajax=1');
+    assert.equal(parseOrderReply(reply, 'army').ok, true);
+    assert.equal(parseOrderReply('[["updateGlobalData",{}]]', 'army').ok, false);
+    assert.equal(parseOrderReply('[["provideFeedback",[{"type":11,"text":"no"}]]]', 'army').ok, false);
+    assert.equal(parseOrderReply('[["provideFeedback",[{"type":11,"locakey":"TXT_ERROR_WRONG_REQUEST_ID"}]]]', 'army').retry, true);
 });

@@ -5,7 +5,7 @@ import { tnt } from '../../core/tnt.js';
 import { applyTransfer } from '../../shared/troopLedger.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { forceBoxes, fullSet, FULL_FORCES } from '../../shared/fullForce.js';
-import { planBuild, townsInScope, BUILD_RESOURCES } from '../../shared/buildPlan.js';
+import { planBuild, townsInScope, trainBuilding, BUILD_RESOURCES } from '../../shared/buildPlan.js';
 import { pendingUnits } from '../../shared/trainingQueue.js';
 import { TNT_UNIT_STATS } from '../../ikariam/static/unitStats.js';
 
@@ -221,12 +221,12 @@ const unitLabel = (kind, code) => (kind === 'army' ? TNT_ARMY_UNITS : TNT_FLEET_
 const unitList = (kind, units) => Object.entries(units).map(([c, n]) => `${n} ${unitLabel(kind, c)}`).join(', ');
 const batchesOf = (cityId, kind) => tnt.data.storage.training?.[cityId]?.[kind]?.batches || [];
 
-// what the menu entry should build: mode 'missing' = fill up the handle's army (less what is in training in that town), 'new' = one whole set
-function wantedFor(kind, cityId, index, mode) {
+// what the menu entry should build: mode 'missing' = fill up the handle's army (less what is in training in the chosen towns), 'new' = one whole set
+function wantedFor(kind, cityId, index, mode, townIds = [cityId]) {
     const force = FULL_FORCES[kind], set = fullSet(tnt.settings.get(force.setting), force.defaults);
     if (mode === 'new') return { wanted: set, training: {} };
     const box = forceBoxes(tnt.data.storage.city?.[cityId]?.[kind], set)[index];
-    const pending = pendingUnits(batchesOf(cityId, kind), Date.now()).units;
+    const pending = pendingUnits(townIds.flatMap(id => batchesOf(id, kind)), Date.now()).units;
     const wanted = {}, training = {};
     for (const [code, n] of Object.entries(box?.missing || {})) {
         const t = Math.min(n, pending[code] || 0);
@@ -236,37 +236,90 @@ function wantedFor(kind, cityId, index, mode) {
     return { wanted, training };
 }
 
-function planWindow(kind, cityId, index, mode, scope) {
+const wait = (s) => (s <= 0 ? 'now' : s >= 86400 ? `${Math.floor(s / 86400)}d ${Math.floor(s % 86400 / 3600)}h` : s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m` : `${Math.ceil(s / 60)}m`);
+// position of the town's highest Barracks / Shipyard (the game's request names it), or null
+const slotOf = (city, building) => [...(city?.buildings?.[building] || [])].sort((a, b) => (parseInt(b.level) || 0) - (parseInt(a.level) || 0))[0]?.position ?? null;
+
+function planShell(title) {
+    document.getElementById('tntTroopDlg')?.remove();
+    const d = document.createElement('div'); d.id = 'tntTroopDlg';
+    d.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);max-height:70vh;overflow:auto;z-index:100003;background:#fdf7dd;border:2px solid #542c0f;padding:10px 14px;font:12px Arial,sans-serif;box-shadow:3px 3px 10px rgba(0,0,0,.5);white-space:normal;min-width:420px';
+    d.innerHTML = `<div style="font-weight:bold;margin-bottom:6px">${title}</div><div data-body>Reading…</div><div style="margin-top:8px;text-align:right"><button data-a="go" disabled>Build</button> <button data-a="no">Close</button></div>`;
+    document.body.appendChild(d);
+    return d;
+}
+
+async function planWindow(kind, cityId, index, mode, scope) {
     const by = buildBy(), force = FULL_FORCES[kind], cities = tnt.data.storage.city || {};
-    const { wanted, training } = wantedFor(kind, cityId, index, mode);
-    const now = Date.now();
-    const towns = townsInScope(cities, cityId, scope).map(t => ({ ...t, queueSecs: Math.max(0, ...batchesOf(t.id, kind).map(b => (b.endAt - now) / 1000)) }));
-    const owned = {};
-    Object.values(cities).forEach(c => Object.entries(c?.[kind] || {}).forEach(([code, n]) => { owned[code] = (owned[code] || 0) + n; }));
-    const plan = planBuild({ wanted, towns, stats: TNT_UNIT_STATS, by, research: tnt.data.storage.research || {}, owned });
+    const towns = townsInScope(cities, cityId, scope);
+    const { wanted, training } = wantedFor(kind, cityId, index, mode, towns.map(t => t.id));
+    const d = planShell(`${mode === 'new' ? `Build a new ${force.name}` : `Build what is missing for the ${force.name}`} in ${cityName(cityId)}: ${BUILD_SCOPES.find(x => x[0] === scope)[1].toLowerCase()}, by ${by === 'time' ? 'time' : 'sulfur cost'}`);
+    const body = d.querySelector('[data-body]'), go = d.querySelector('[data-a="go"]');
+    let orders = [];
+    d.onclick = (e) => {
+        const a = e.target.dataset?.a;
+        if (a === 'no') d.remove();
+        if (a === 'go' && !go.disabled) { go.disabled = true; placeOrders(kind, orders, body); }
+    };
+    // ask each town's Barracks / Shipyard that can matter what it offers
+    const codes = Object.keys(wanted);
+    let unread = 0;
+    for (const t of towns) {
+        const building = codes.length ? trainBuilding(TNT_UNIT_STATS[codes[0]]) : null;
+        const slot = slotOf(t.city, building);
+        t.queueSecs = Math.max(0, ...batchesOf(t.id, kind).map(b => (b.endAt - Date.now()) / 1000));
+        t.offer = null;
+        if (slot === null) continue;
+        body.textContent = `Reading ${cityName(t.id)}…`;
+        t.offer = (await tnt.ikariam.do.training.read({ cityId: t.id, position: slot, kind }))?.units || null;
+        if (!t.offer) unread++;
+        if (!d.isConnected) return;
+    }
+    const plan = planBuild({ wanted, towns, stats: TNT_UNIT_STATS, by });
+    orders = plan.orders.map(o => ({ ...o, position: slotOf(cities[o.id], trainBuilding(TNT_UNIT_STATS[codes[0]])) }));
     const num = (n) => Number(n || 0).toLocaleString('en-US');
     const res = BUILD_RESOURCES.filter(r => plan.total[r]);
     const resName = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Crystal', sulfur: 'Sulfur' };
     const cell = (v, head) => `<${head ? 'th' : 'td'} style="border:1px solid #d9c79a;padding:3px 6px;vertical-align:top;text-align:${head ? 'center' : 'right'}">${v}</${head ? 'th' : 'td'}>`;
     const left = (v) => `<td style="border:1px solid #d9c79a;padding:3px 6px;vertical-align:top;max-width:280px">${v}</td>`;
-    const wait = (s) => (s > 0 ? (s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m` : `${Math.ceil(s / 60)}m`) : 'now');
-    let html = `<div style="font-weight:bold;margin-bottom:6px">${mode === 'new' ? `Build a new ${force.name}` : `Build what is missing for the ${force.name}`} in ${cityName(cityId)}: ${BUILD_SCOPES.find(x => x[0] === scope)[1].toLowerCase()}, by ${by === 'time' ? 'time' : 'sulfur cost'}</div>`;
-    if (plan.orders.length) {
-        html += `<table style="border-collapse:collapse;font:12px Arial,sans-serif"><tr>${cell('Town', true)}${cell('Units', true)}${res.map(r => cell(resName[r], true)).join('')}${cell('Citizens', true)}${cell('Queue free', true)}</tr>`
-            + plan.orders.map(o => `<tr>${left(cityName(o.id))}${left(unitList(kind, o.units))}${res.map(r => cell(num(o.cost[r]))).join('')}${cell(num(o.citizens))}${cell(wait(o.queueSecs))}</tr>`).join('')
-            + `<tr style="font-weight:bold">${left('Total')}${left('')}${res.map(r => cell(num(plan.total[r]))).join('')}${cell(num(plan.citizens))}${cell('')}</tr></table>`;
+    let html = '';
+    if (orders.length) {
+        html += `<table style="border-collapse:collapse;font:12px Arial,sans-serif"><tr>${cell('Town', true)}${cell('Units', true)}${res.map(r => cell(resName[r], true)).join('')}${cell('Citizens', true)}${cell('Queue free', true)}${cell('Done in', true)}</tr>`
+            + orders.map(o => `<tr>${left(cityName(o.id))}${left(unitList(kind, o.units))}${res.map(r => cell(num(o.cost[r]))).join('')}${cell(num(o.citizens))}${cell(wait(o.queueSecs))}${cell(wait(o.doneSecs))}</tr>`).join('')
+            + `<tr style="font-weight:bold">${left('Total')}${left('')}${res.map(r => cell(num(plan.total[r]))).join('')}${cell(num(plan.citizens))}${cell('')}${cell(wait(Math.max(...orders.map(o => o.doneSecs))))}</tr></table>`;
     } else if (!Object.keys(plan.short).length) html += '<div>Nothing to build.</div>';
-    if (Object.keys(training).length) html += `<div style="margin-top:6px">Already in training here: ${unitList(kind, training)}</div>`;
+    if (Object.keys(training).length) html += `<div style="margin-top:6px">Already in training: ${unitList(kind, training)}</div>`;
     const short = Object.entries(plan.short);
     if (short.length) html += `<div style="margin-top:6px;color:#a02818">Cannot be built: ${short.map(([c, x]) => `${x.n} ${unitLabel(kind, c)} (${x.why})`).join(', ')}</div>`;
-    html += '<div style="margin-top:6px;color:#7a6a48">Training time is not known to TNT yet. TNT cannot place the order yet either: nothing is sent.</div>'
-        + '<div style="margin-top:8px;text-align:right"><button data-a="go" disabled>Build</button> <button data-a="no">Close</button></div>';
-    document.getElementById('tntTroopDlg')?.remove();
-    const d = document.createElement('div'); d.id = 'tntTroopDlg';
-    d.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);max-height:70vh;overflow:auto;z-index:100003;background:#fdf7dd;border:2px solid #542c0f;padding:10px 14px;font:12px Arial,sans-serif;box-shadow:3px 3px 10px rgba(0,0,0,.5);white-space:normal;min-width:420px';
-    d.innerHTML = html;
-    document.body.appendChild(d);
-    d.onclick = (e) => { if (e.target.dataset?.a === 'no') d.remove(); };
+    if (unread) html += `<div style="margin-top:6px;color:#a02818">${unread} town${unread > 1 ? 's' : ''} could not be read and ${unread > 1 ? 'are' : 'is'} left out.</div>`;
+    if (orders.length && isDry()) html += '<div style="margin-top:6px;color:#7a6a48">Dry run is on in Options: Build sends nothing.</div>';
+    body.innerHTML = html;
+    go.disabled = !orders.length;
+}
+
+// Sends the plan town by town, stops at the first town the game does not accept.
+async function placeOrders(kind, orders, body) {
+    const dry = isDry(), lines = [];
+    const note = document.createElement('div'); note.style.marginTop = '6px'; body.appendChild(note);
+    for (const o of orders) {
+        note.textContent = [...lines, `Ordering in ${cityName(o.id)}…`].join(' ');
+        const r = await tnt.ikariam.do.training.order({ cityId: o.id, position: o.position, kind, units: o.units, dryRun: dry });
+        if (!r.ok) { lines.push(`${cityName(o.id)}: not ordered${r.text ? ` (${r.text})` : ''}. Stopped here.`); break; }
+        lines.push(`${cityName(o.id)}: ${dry ? 'would order' : 'ordered'}.`);
+        if (!dry) bookOrder(kind, o);
+    }
+    note.textContent = lines.join(' ');
+    if (!dry) { try { tnt.core.storage.save(); tnt.dataCollector.show(); } catch (e) { /* redrawn at the next update */ } }
+}
+
+// an accepted order joins the town's training queue and leaves its resources, so a second plan does not order it again
+function bookOrder(kind, o) {
+    const now = Date.now(), rec = (((tnt.data.storage.training ||= {})[o.id] ||= {})[kind] ||= { seenAt: now, batches: [] });
+    rec.batches.push({ units: o.units, startAt: now + o.queueSecs * 1000, endAt: now + o.doneSecs * 1000 });
+    const city = tnt.data.storage.city?.[o.id];
+    if (!city) return;
+    for (const [r, v] of Object.entries(o.cost)) if (Number.isFinite(city[r])) city[r] = Math.max(0, city[r] - v);
+    if (Number.isFinite(parseInt(city.citizens))) city.citizens = Math.max(0, parseInt(city.citizens) - o.citizens);
 }
 
 function handleMenu(x, y, handle) {

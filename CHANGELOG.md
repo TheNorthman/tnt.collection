@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Build button orders the units (3.6.0-dev.13)
+- From Ronny's report: the game's training order is recorded. The plan window now reads each town's own Barracks / Shipyard for the cost, citizens and training time per unit (dev.12 guessed them and applied reducer buildings, which the game does not do there), shows "Done in", and its Build button places the orders town by town, stopping at the first one the game does not accept. The "Dry run" option for troops also covers it.
+- "Build missing" now counts units already in training in all the chosen towns.
+- Untried in the game; ship orders are built from the Shipyard's own form, which was not recorded.
+
 ### Build menu on the Army and Navy handles (3.6.0-dev.12)
 - Right click a Big Full handle: "Build missing" and "Build new Army / Navy", each "In this town", "On the island" or "In the Empire", and a remembered "By sulfur cost" / "By time" choice.
 - A plan window shows which town would train what, the resources and citizens, how long each queue is busy, and what cannot be built. The Build button is off: the game's training order is not recorded yet, so nothing is sent.
