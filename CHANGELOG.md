@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### "Set to optimal" serves the most wine to towns that are not full (3.6.0-dev.32)
+- Ronny: a full town gets the least wine that keeps its happiness above 0; a town that is not full gets the most the Tavern serves, so it grows as fast as it can.
+
 ### Sending units no longer hides finished training (3.6.0-dev.31)
 - Ronny's report: the Army table was behind until "Troops in town" was opened. One cause found in the code: after TNT sent units or ships from a town, finished training from before the send was never added from the Town News. A send from the open town could also be undone by an older troops view.
 - Dev report: counts and time stamps per town, and why each Town News row was booked or not.

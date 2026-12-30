@@ -6,15 +6,18 @@ import { parseWineForm, buildWineBody, parseWineReply } from '../../src/ikariam/
 const satPerWine = [0, 60, 120, 181, 242, 304];
 const town = { satisfaction: 200, wineBonus: 242, housing: 1000, population: 990, satPerWine, max: 5 };
 
-test('optimal is the least wine that still fills the housing', () => {
-    // without wine -42, the town needs 11: level 1 gives 18
-    assert.deepEqual(planWine({ ...town, mode: 'optimal' }), { from: 4, level: 1, after: 18, fits: true });
+test('optimal: a full town gets the least wine that keeps it happy', () => {
+    // without wine -42: level 1 gives 18
+    assert.deepEqual(planWine({ ...town, population: 1000, mode: 'optimal' }), { from: 4, level: 1, after: 18, full: true, fits: true });
+});
+test('optimal: a town that is not full gets the most wine', () => {
+    assert.deepEqual(planWine({ ...town, mode: 'optimal' }), { from: 4, level: 5, after: 262, full: false, fits: true });
 });
 test('max is the highest level the Tavern offers', () => {
-    assert.deepEqual(planWine({ ...town, mode: 'max' }), { from: 4, level: 5, after: 262, fits: true });
+    assert.deepEqual(planWine({ ...town, population: 1000, mode: 'max' }), { from: 4, level: 5, after: 262, full: true, fits: true });
 });
-test('a town that cannot be filled gets the most wine, and says so', () => {
-    assert.deepEqual(planWine({ ...town, mode: 'optimal', housing: 2000 }), { from: 4, level: 5, after: 262, fits: false });
+test('a town that cannot be filled says so', () => {
+    assert.deepEqual(planWine({ ...town, mode: 'optimal', housing: 2000 }), { from: 4, level: 5, after: 262, full: false, fits: false });
 });
 test('missing figures give no plan', () => {
     assert.equal(planWine({ ...town, mode: 'optimal', housing: null }), null);

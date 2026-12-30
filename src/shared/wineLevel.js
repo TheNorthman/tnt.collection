@@ -9,15 +9,17 @@ export function currentLevel(satPerWine, wineBonus, max) {
     return best;
 }
 
-// mode 'optimal' = the least wine that still lets the town fill its housing, 'max' = as much as the Tavern serves.
-// -> { from, level, after (satisfaction), fits (false: even this much wine does not fill the housing) } or null when figures are missing
+// mode 'max' = as much as the Tavern serves. mode 'optimal' (Ronny, 2026-12-30): a full town gets the least wine that keeps its happiness
+// above 0; a town that is not full gets the most, so it grows as fast as it can.
+// -> { from, level, after (satisfaction), full, fits (false: even this much wine does not fill the housing) } or null when figures are missing
 export function planWine({ mode, satisfaction, wineBonus, housing, population, satPerWine, max }) {
     if (![satisfaction, wineBonus, housing, population, max].every(Number.isFinite) || !Array.isArray(satPerWine)) return null;
     const top = Math.min(Math.floor(max), satPerWine.length - 1);
     if (top < 0 || !satPerWine.slice(0, top + 1).every(Number.isFinite)) return null;
     const rest = satisfaction - wineBonus, need = Math.max(0, housing - population) + 1;
+    const full = Math.round(population) >= housing;
     let level = top;
-    if (mode !== 'max') for (let i = 0; i <= top; i++) if (rest + satPerWine[i] >= need) { level = i; break; }
+    if (mode !== 'max' && full) for (let i = 0; i <= top; i++) if (rest + satPerWine[i] >= need) { level = i; break; }
     const after = rest + satPerWine[level];
-    return { from: currentLevel(satPerWine, wineBonus, top), level, after, fits: after >= need };
+    return { from: currentLevel(satPerWine, wineBonus, top), level, after, full, fits: after >= need };
 }

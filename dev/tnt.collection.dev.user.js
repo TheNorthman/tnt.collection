@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.31
+// @version      3.6.0-dev.32
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12686,15 +12686,16 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     const top = Math.min(Math.floor(max), satPerWine.length - 1);
     if (top < 0 || !satPerWine.slice(0, top + 1).every(Number.isFinite)) return null;
     const rest = satisfaction - wineBonus, need2 = Math.max(0, housing - population) + 1;
+    const full = Math.round(population) >= housing;
     let level = top;
-    if (mode !== "max") {
+    if (mode !== "max" && full) {
       for (let i = 0; i <= top; i++) if (rest + satPerWine[i] >= need2) {
         level = i;
         break;
       }
     }
     const after = rest + satPerWine[level];
-    return { from: currentLevel(satPerWine, wineBonus, top), level, after, fits: after >= need2 };
+    return { from: currentLevel(satPerWine, wineBonus, top), level, after, full, fits: after >= need2 };
   }
 
   // src/modules/resourceOverview/wineMenu.js
@@ -12723,7 +12724,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   }
   async function planWindow2(ids, mode) {
     const who = ids.length === 1 ? cityName2(ids[0]) : "all towns";
-    const d = planShell(`Wine in ${who}: ${mode === "max" ? "as much as the Tavern serves" : "the least that still fills the housing"}`, "Set wine");
+    const d = planShell(`Wine in ${who}: ${mode === "max" ? "as much as the Tavern serves" : "least for full towns, most for the others"}`, "Set wine");
     const body = d.querySelector("[data-body]"), go = d.querySelector('[data-a="go"]');
     let orders = [];
     d.onclick = (e) => {
@@ -12755,7 +12756,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     orders = rows2.filter((r) => r.plan && r.plan.level !== r.plan.from);
     const cell = (v, align = "right", tag2 = "td") => `<${tag2} style="border:1px solid #d9c79a;padding:3px 6px;text-align:${align}">${v}</${tag2}>`;
     const hour = (n2) => Number.isFinite(n2) ? num12(n2) : "?";
-    const note = (r) => r.note || (!r.plan.fits ? "still not enough to fill the housing" : r.plan.level === r.plan.from ? "no change" : "");
+    const note = (r) => r.note || [!r.plan.fits ? r.plan.full ? "still not happy" : "still not enough to fill the housing" : mode !== "max" && !r.plan.full ? "not full, growing" : "", r.plan.level === r.plan.from ? "no change" : ""].filter(Boolean).join(", ");
     const planned = rows2.filter((r) => r.plan);
     const sum2 = (k) => planned.reduce((a, r) => a + (r[k] || 0), 0);
     body.innerHTML = `<table style="border-collapse:collapse;font:12px Arial,sans-serif"><tr>${["Town", "Wine per hour", "Happiness", ""].map((h) => cell(h, "center", "th")).join("")}</tr>` + rows2.map((r) => `<tr data-town="${r.id}">${cell(cityName2(r.id), "left")}${cell(r.plan ? `${hour(r.fromHour)} \u2192 ${hour(r.toHour)}` : "")}${cell(r.plan ? `${num12(r.was)} \u2192 ${num12(r.plan.after)}` : "")}${cell(note(r), "left")}</tr>`).join("") + (planned.length > 1 ? `<tr style="font-weight:bold">${cell("Total", "left")}${cell(`${num12(sum2("fromHour"))} \u2192 ${num12(sum2("toHour"))}`)}${cell("")}${cell("")}</tr>` : "") + "</table>";

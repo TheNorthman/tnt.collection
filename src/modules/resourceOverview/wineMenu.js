@@ -33,7 +33,7 @@ function onContext(e) {
 
 async function planWindow(ids, mode) {
     const who = ids.length === 1 ? cityName(ids[0]) : 'all towns';
-    const d = planShell(`Wine in ${who}: ${mode === 'max' ? 'as much as the Tavern serves' : 'the least that still fills the housing'}`, 'Set wine');
+    const d = planShell(`Wine in ${who}: ${mode === 'max' ? 'as much as the Tavern serves' : 'least for full towns, most for the others'}`, 'Set wine');
     const body = d.querySelector('[data-body]'), go = d.querySelector('[data-a="go"]');
     let orders = [];
     d.onclick = (e) => {
@@ -56,7 +56,7 @@ async function planWindow(ids, mode) {
     orders = rows.filter(r => r.plan && r.plan.level !== r.plan.from);
     const cell = (v, align = 'right', tag = 'td') => `<${tag} style="border:1px solid #d9c79a;padding:3px 6px;text-align:${align}">${v}</${tag}>`;
     const hour = (n) => (Number.isFinite(n) ? num(n) : '?');
-    const note = (r) => r.note || (!r.plan.fits ? 'still not enough to fill the housing' : r.plan.level === r.plan.from ? 'no change' : '');
+    const note = (r) => r.note || [!r.plan.fits ? (r.plan.full ? 'still not happy' : 'still not enough to fill the housing') : (mode !== 'max' && !r.plan.full ? 'not full, growing' : ''), r.plan.level === r.plan.from ? 'no change' : ''].filter(Boolean).join(', ');
     const planned = rows.filter(r => r.plan);
     const sum = (k) => planned.reduce((a, r) => a + (r[k] || 0), 0);
     body.innerHTML = `<table style="border-collapse:collapse;font:12px Arial,sans-serif"><tr>${['Town', 'Wine per hour', 'Happiness', ''].map(h => cell(h, 'center', 'th')).join('')}</tr>`
