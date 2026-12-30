@@ -524,6 +524,9 @@ export const viewTweaksModule = {
         // the save reply (provideFeedback type 10 together with the Academy slider template) is the other trigger
         ctx.bus.on('ikariam:academy.updated', () => { const want = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(); [400, 1500].forEach(ms => setTimeout(() => readScientists(want, 'reply ' + ms), ms)); });
         ctx.bus.on('ikariam:tavern.updated', () => guard('collect tavern', () => { tnt.dataCollector.update(); tnt.dataCollector.show(); }));
+        // the Town Hall was read: store and draw its figures (growth, net gold, satisfaction) at once, not at the next update
+        ctx.bus.on('ikariam:townhall.updated', () => guard('collect town hall', () => { tnt.dataCollector.update(); tnt.dataCollector.show(); }));
+        tnt.debug?.probe?.('growth: town hall vs tavern', () => Object.fromEntries(Object.entries(tnt.data.storage.city || {}).map(([id, c]) => [c.name || id, { townHall: c.townHall?.growth, townHallAt: c.townHall?.seenAt, tavern: c.tavern?.growth, tavernAt: c.tavern?.growthAt ?? c.tavern?.seenAt }])));
         ctx.bus.on('ikariam:island.refreshed', () => guard('collect island', () => tnt.dataCollector.collectIsland()));
         // Data was refreshed (the old updateGlobalData / updateBackgroundData overrides)
         ctx.bus.on('ikariam:city.refreshed', (e) => {

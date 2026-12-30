@@ -317,7 +317,8 @@ export function createObserver({ bus, now = () => Date.now() }) {
             const hid = header?.selectedCityId ?? state.cityId;
             if (hid !== null && hid !== undefined && isOwnId(hid, state.cities)) {
                 const slot = slotFor(hid);
-                if (!same(slot.townHall, townHall)) townHallCityId = hid;
+                // also when nothing changed but the Tavern was read since: its older growth figure must give way again
+                if (!same(slot.townHall, townHall) || slot.tavern?.growthAt > slot.observedAt.townHall) townHallCityId = hid;
                 slot.townHall = clone(townHall); slot.observedAt.townHall = t;
             }
         }
@@ -327,7 +328,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
             const vid = header?.selectedCityId ?? state.cityId;
             if (vid !== null && vid !== undefined && isOwnId(vid, state.cities)) {
                 const slot = slotFor(vid);
-                slot.tavern = { ...(slot.tavern || {}), ...clone(tavern) }; slot.observedAt.tavern = t;
+                slot.tavern = { ...(slot.tavern || {}), ...clone(tavern), ...(Number.isFinite(tavern.growth) ? { growthAt: t } : {}) }; slot.observedAt.tavern = t;
                 emit('tavern.updated', { cityId: vid });
             }
         }

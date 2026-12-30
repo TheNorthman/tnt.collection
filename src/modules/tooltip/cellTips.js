@@ -17,6 +17,7 @@ import { tip, chip, bar, zoneBar, segBar, iconBar, frame, housingBar, housingPct
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, productionPerSecond, resourceFacts } from '../../shared/resourceInfo.js';
 import { warehouseSafe, wineOutlook } from '../../shared/cityFacts.js';
 import { incomingTo, cargoTotals, journeyProgress, routeKey, routesWithEstimates } from '../../shared/incoming.js';
+import { growthOf } from '../../shared/growth.js';
 import { troopsTo, unitIconUrl } from '../../ikariam/troopView.js';
 import { pendingUnits } from '../../shared/trainingQueue.js';
 import { fullSet, forceBoxes, FULL_FORCES } from '../../shared/fullForce.js';
@@ -274,7 +275,7 @@ Object.assign(tnt.tooltip, {
         if (okN(th.housing) && th.housing > 0) bars.push(housingBar(Number.isFinite(popN) && popN > 0 ? Math.floor(popN) : th.occupied, th.housing, icon('population', 'inhabitants')));
         const w = wineOutlook(city, Date.now(), wineOf(city));
         if (w && w.coverHours !== null) bars.push(wineRunwayBar(w));
-        const face = moodFace(th.mood), gv = Number.isFinite(city.tavern?.growth) ? city.tavern.growth : th.growth;
+        const face = moodFace(th.mood), gv = growthOf(city);
         const right = [okN(gv) ? col(gv < 0 ? TIP_COLORS.red : '#000', `growth ${gv > 0 ? '+' : ''}${gv} /h`) : '', okN(th.corruption) ? col(th.corruption > 0 ? TIP_COLORS.red : '#000', `corruption ${th.corruption}%`) : ''].filter(Boolean);
         const foot = face || okN(th.satisfaction) || right.length
             ? `<div style="overflow:hidden;color:#000;">${right.length ? `<div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${right.join('<br>')}</div>` : ''}<div style="font-size:17px;font-weight:bold;line-height:26px;">${face ? faceImg(face).replace('<img ', '<img style="height:24px;vertical-align:middle;" ') + ' ' : ''}${okN(th.satisfaction) ? fmt(th.satisfaction) : ''}<span style="font-size:11px;font-weight:normal;"> ${th.mood || ''}</span></div></div>`
@@ -470,7 +471,7 @@ Object.assign(tnt.tooltip, {
         const item = (ico, title, v) => `<span title="${title}" style="white-space:nowrap;margin-right:12px;">${ico} <b style="vertical-align:middle;">${v}</b></span>`;
         const num = (v, f = (x) => fmt(x)) => (Number.isFinite(v) ? f(v) : '?');
         const w = wineOutlook(city, Date.now(), wineOf(city));
-        const gr = Number.isFinite(tv.growth) ? tv.growth : th.growth;
+        const gr = growthOf(city);
         const line = [
             item(ic(1), 'Wine used per hour', num(city.wineSpending, (x) => `-${fmt(x)}/h`)),
             item(icon('time', 'Wine lasts'), 'The wine stock lasts (use alone, production ignored)', w && w.coverHours !== null ? formatDuration(w.coverHours * 3600) : '?'),
@@ -1167,7 +1168,7 @@ Object.assign(tnt.tooltip, {
         const sat = ok(th?.satisfaction) ? th.satisfaction : null;
         if (sat === null) return tip({ minWidth: 240, title: `Happiness · ${cityLabel(city, cityId)}`, notes: ['Not seen yet. Open this town\'s Town Hall once and its satisfaction shows here.'] });
         const sg = (v) => `${v < 0 ? '-' : '+'}${fmt(Math.abs(Math.round(v)))}`;
-        const face = moodFace(th.mood), gv = Number.isFinite(city.tavern?.growth) ? city.tavern.growth : th.growth;
+        const face = moodFace(th.mood), gv = growthOf(city);
         const faceHtml = face ? faceImg(face) + ' ' : '';
         const parts = [['Base', th.bonus?.base], ['Research', th.bonus?.research], ['Capital', th.bonus?.capital], ['Government', th.bonus?.government],
             ['Tavern', th.bonus?.tavern], ['Wine', th.bonus?.wine], ['Museum', th.bonus?.museum], ['Cultural treaties', th.bonus?.treaties]].filter(([, v]) => ok(v));

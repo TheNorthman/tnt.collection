@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Town Hall growth is shown as soon as the Town Hall is opened (3.6.0-dev.21)
+- Ronny's report: the Town Hall showed 2.41 per hour and TNT showed 0. An earlier Tavern figure was always preferred; now the one read last wins, and a Town Hall visit is stored and drawn at once.
+
 ### Army and Navy transport lines look like the resource ones (3.6.0-dev.20)
 - Ronny: the same limit as for resources. Up to 5 transports (was 3), each a fifth of the cell height, soonest on top, behind the number.
 

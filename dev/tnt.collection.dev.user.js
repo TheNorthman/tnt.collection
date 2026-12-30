@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.20
+// @version      3.6.0-dev.21
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2380,7 +2380,7 @@
         const hid = header?.selectedCityId ?? state3.cityId;
         if (hid !== null && hid !== void 0 && isOwnId(hid, state3.cities)) {
           const slot = slotFor(hid);
-          if (!same(slot.townHall, townHall)) townHallCityId = hid;
+          if (!same(slot.townHall, townHall) || slot.tavern?.growthAt > slot.observedAt.townHall) townHallCityId = hid;
           slot.townHall = clone(townHall);
           slot.observedAt.townHall = t;
         }
@@ -2389,7 +2389,7 @@
         const vid = header?.selectedCityId ?? state3.cityId;
         if (vid !== null && vid !== void 0 && isOwnId(vid, state3.cities)) {
           const slot = slotFor(vid);
-          slot.tavern = { ...slot.tavern || {}, ...clone(tavern) };
+          slot.tavern = { ...slot.tavern || {}, ...clone(tavern), ...Number.isFinite(tavern.growth) ? { growthAt: t } : {} };
           slot.observedAt.tavern = t;
           emit("tavern.updated", { cityId: vid });
         }
@@ -6385,6 +6385,11 @@
         tnt.dataCollector.update();
         tnt.dataCollector.show();
       }));
+      ctx.bus.on("ikariam:townhall.updated", () => guard("collect town hall", () => {
+        tnt.dataCollector.update();
+        tnt.dataCollector.show();
+      }));
+      tnt.debug?.probe?.("growth: town hall vs tavern", () => Object.fromEntries(Object.entries(tnt.data.storage.city || {}).map(([id, c]) => [c.name || id, { townHall: c.townHall?.growth, townHallAt: c.townHall?.seenAt, tavern: c.tavern?.growth, tavernAt: c.tavern?.growthAt ?? c.tavern?.seenAt }])));
       ctx.bus.on("ikariam:island.refreshed", () => guard("collect island", () => tnt.dataCollector.collectIsland()));
       ctx.bus.on("ikariam:city.refreshed", (e) => {
         if (e.payload.initial) return;
@@ -15694,6 +15699,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     return { missing, points: total, unknownCost: costs.some((c) => c === null || c === void 0), unknown, hours: perHour > 0 ? remaining / perHour : null };
   }
 
+  // src/shared/growth.js
+  function growthOf(city) {
+    const th = city?.townHall, tv = city?.tavern;
+    const hall = Number.isFinite(th?.growth), tavern = Number.isFinite(tv?.growth);
+    if (hall && tavern) return (tv.growthAt ?? tv.seenAt ?? 0) > (th.seenAt ?? 0) ? tv.growth : th.growth;
+    return tavern ? tv.growth : hall ? th.growth : null;
+  }
+
   // src/modules/tooltip/cellTips.js
   var RES_INDEX2 = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
   var RES_NAME2 = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal Glass", sulfur: "Sulfur" };
@@ -15948,7 +15961,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (okN(th.housing) && th.housing > 0) bars.push(housingBar(Number.isFinite(popN) && popN > 0 ? Math.floor(popN) : th.occupied, th.housing, icon("population", "inhabitants")));
       const w = wineOutlook(city, Date.now(), wineOf(city));
       if (w && w.coverHours !== null) bars.push(wineRunwayBar(w));
-      const face = moodFace(th.mood), gv = Number.isFinite(city.tavern?.growth) ? city.tavern.growth : th.growth;
+      const face = moodFace(th.mood), gv = growthOf(city);
       const right = [okN(gv) ? col(gv < 0 ? TIP_COLORS.red : "#000", `growth ${gv > 0 ? "+" : ""}${gv} /h`) : "", okN(th.corruption) ? col(th.corruption > 0 ? TIP_COLORS.red : "#000", `corruption ${th.corruption}%`) : ""].filter(Boolean);
       const foot = face || okN(th.satisfaction) || right.length ? `<div style="overflow:hidden;color:#000;">${right.length ? `<div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${right.join("<br>")}</div>` : ""}<div style="font-size:17px;font-weight:bold;line-height:26px;">${face ? faceImg(face).replace("<img ", '<img style="height:24px;vertical-align:middle;" ') + " " : ""}${okN(th.satisfaction) ? fmt(th.satisfaction) : ""}<span style="font-size:11px;font-weight:normal;"> ${th.mood || ""}</span></div></div>` : "";
       return (rows2 ? `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows2}</table>` : "") + bars.join("") + foot;
@@ -16136,7 +16149,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const item = (ico, title, v) => `<span title="${title}" style="white-space:nowrap;margin-right:12px;">${ico} <b style="vertical-align:middle;">${v}</b></span>`;
       const num12 = (v, f = (x) => fmt(x)) => Number.isFinite(v) ? f(v) : "?";
       const w = wineOutlook(city, Date.now(), wineOf(city));
-      const gr = Number.isFinite(tv.growth) ? tv.growth : th.growth;
+      const gr = growthOf(city);
       const line = [
         item(ic(1), "Wine used per hour", num12(city.wineSpending, (x) => `-${fmt(x)}/h`)),
         item(icon("time", "Wine lasts"), "The wine stock lasts (use alone, production ignored)", w && w.coverHours !== null ? formatDuration(w.coverHours * 3600) : "?"),
@@ -16879,7 +16892,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const sat = ok(th?.satisfaction) ? th.satisfaction : null;
       if (sat === null) return tip({ minWidth: 240, title: `Happiness \xB7 ${cityLabel(city, cityId)}`, notes: ["Not seen yet. Open this town's Town Hall once and its satisfaction shows here."] });
       const sg = (v) => `${v < 0 ? "-" : "+"}${fmt(Math.abs(Math.round(v)))}`;
-      const face = moodFace(th.mood), gv = Number.isFinite(city.tavern?.growth) ? city.tavern.growth : th.growth;
+      const face = moodFace(th.mood), gv = growthOf(city);
       const faceHtml = face ? faceImg(face) + " " : "";
       const parts = [
         ["Base", th.bonus?.base],
