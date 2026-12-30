@@ -454,14 +454,14 @@ async function readTraining({ cityId, position, kind }) {
 async function orderTraining({ cityId, position, kind = 'army', units, dryRun = true }) {
     const id = Number(cityId);
     if (!Number.isInteger(id) || id <= 0 || (kind !== 'army' && kind !== 'fleet') || !units || !Object.values(units).some(n => n > 0)) return { ok: false, text: 'invalid order' };
-    let result = { ok: false, text: 'not sent' };
+    let result = { ok: false, text: 'not sent' }, text = '';
     for (let attempt = 0; attempt < 2; attempt++) {
         const info = await readTraining({ cityId: id, position, kind });
         if (!info) return { ok: false, text: 'the Barracks / Shipyard could not be read' };
         if (Object.entries(units).some(([code, n]) => n > 0 && !info.units[code])) return { ok: false, text: 'a unit is not offered there' };
         if (dryRun !== false) return { ok: true, dryRun: true, text: 'dry run, nothing sent' };
         const body = buildTrainBody({ info, units, cityId: id, kind, token: currentToken() });
-        let text = '';
+        text = '';
         try {
             const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
             try { const res = await fetch('/index.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, body, signal: ctl.signal }); text = await res.text(); }

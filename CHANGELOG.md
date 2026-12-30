@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### A refused order shows red again (3.6.0-dev.17)
+- Ronny's report: in dev.16 an order the game did not confirm crashed TNT, so the row stayed yellow and the game's answer was not recorded.
+
 ### Ordered towns turn green in the build plan (3.6.0-dev.16)
 - Each row of the plan turns yellow while it is ordered, green when the game accepted it and red when it did not, instead of the list of towns under the table.
 - The plan window and the right click menu are drawn above the Army and Navy tables.
