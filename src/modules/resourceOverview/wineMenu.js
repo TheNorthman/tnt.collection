@@ -48,11 +48,12 @@ async function planWindow(ids, mode) {
         if (tavernPosition === null) { rows.push({ id, note: 'no Tavern' }); continue; }
         body.textContent = `Reading ${cityName(id)}…`;
         const { townHall: th, form } = await tnt.ikariam.do.wine.read({ cityId: id, townHallPosition, tavernPosition });
-        if (!d.isConnected) return;
+        if (!d.isConnected) return redraw();
         const plan = th && form && planWine({ mode, satisfaction: th.satisfaction, wineBonus: th.bonus?.wine, housing: th.housing, population: th.occupied, satPerWine: form.satPerWine, max: form.max });
         if (!plan) { rows.push({ id, note: 'could not be read' }); continue; }
         rows.push({ id, plan, townHallPosition, tavernPosition, was: th.satisfaction, wasMood: th.mood, fromHour: form.perHour[plan.from], toHour: form.perHour[plan.level] });
     }
+    redraw();
     orders = rows.filter(r => r.plan && r.plan.level !== r.plan.from);
     const cell = (v, align = 'right', tag = 'td') => `<${tag} style="border:1px solid #d9c79a;padding:3px 6px;text-align:${align}">${v}</${tag}>`;
     const hour = (n) => (Number.isFinite(n) ? num(n) : '?');
@@ -81,19 +82,24 @@ async function placeOrders(orders, body, d) {
         mark(o.id, 'ok');
         store(o, r.townHall);
     }
+    redraw();
+}
+
+// all views are read: save and redraw the table once
+function redraw() {
     try { tnt.core.storage.save(); tnt.dataCollector.show(); } catch (e) { /* redrawn at the next update */ }
 }
 
-// the new serving and the Town Hall figures read after it
+// the new serving. The Town Hall read after it is stored already (storeTownHall); without it the figure is worked out
 function store(o, th) {
     const city = tnt.data.storage.city?.[o.id];
     if (!city) return;
     const now = Date.now();
     if (Number.isFinite(o.toHour)) city.wineSpending = city.wineServed = o.toHour;
-    const fresh = Object.fromEntries(Object.entries(th || {}).filter(([k, v]) => v !== null && v !== undefined && k !== 'bonus'));
-    const bonus = { ...(city.townHall?.bonus || {}), ...Object.fromEntries(Object.entries(th?.bonus || {}).filter(([, v]) => v !== null)) };
-    if (!th) { fresh.satisfaction = o.plan.after; bonus.wine = (bonus.wine || 0) + (o.plan.after - o.was); }
-    const mood = th?.mood || moodForSatisfaction(fresh.satisfaction);
-    city.townHall = { ...(city.townHall || {}), ...fresh, bonus, seenAt: now, estimated: !th, ...(mood ? { mood, moodAt: now } : {}) };
-    city.wineBonusNow = bonus.wine; city.wineBonusAt = now;
+    if (!th) {
+        const sat = o.plan.after, mood = moodForSatisfaction(sat), bonus = { ...(city.townHall?.bonus || {}) };
+        bonus.wine = (bonus.wine || 0) + (sat - o.was);
+        city.townHall = { ...(city.townHall || {}), satisfaction: sat, bonus, seenAt: now, estimated: true, ...(mood ? { mood, moodAt: now } : {}) };
+    }
+    city.wineBonusNow = city.townHall?.bonus?.wine; city.wineBonusAt = now;
 }

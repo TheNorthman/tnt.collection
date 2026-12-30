@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Setting wine updates population too (3.6.0-dev.35)
+- Ronny: every view that is loaded should update its values, then the table is redrawn once. The Town Halls read for the wine window now update population, free citizens and the other Town Hall figures of every town, also where the wine does not change.
+
 ### The table stays open while a right click menu is used (3.6.0-dev.34)
 - Ronny: with the panel minimized, moving onto a right click menu (Happiness, Army, Navy) folded the table away.
 

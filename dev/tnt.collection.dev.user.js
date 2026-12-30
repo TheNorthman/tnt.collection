@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.34
+// @version      3.6.0-dev.35
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2281,8 +2281,8 @@
       try {
         if (background && Array.isArray(background.position) && !isIslandBackground(background) && model.headerData && !bootstrapCityOk(background, model.headerData)) {
           const fv = normalizeBackground(background);
-          const known = normalizeHeader(model.headerData).cities;
-          if (fv.city.ownerName && fv.buildings.length && Array.isArray(known) && !isOwnId(fv.city.id, known)) emit("foreignCity.seen", { city: fv.city, buildings: fv.buildings });
+          const known2 = normalizeHeader(model.headerData).cities;
+          if (fv.city.ownerName && fv.buildings.length && Array.isArray(known2) && !isOwnId(fv.city.id, known2)) emit("foreignCity.seen", { city: fv.city, buildings: fv.buildings });
         }
       } catch {
       }
@@ -4587,6 +4587,56 @@
     return { ok: list.every((x) => x && x.type === 10), text: text2 };
   }
 
+  // src/shared/mood.js
+  var MOOD_FACES = ["outraged", "sad", "neutral", "happy", "ecstatic"];
+  var moodFace = (mood) => {
+    const m = String(mood || "").toLowerCase().match(/outraged|sad|neutral|happy|ecstatic|euphoric/);
+    return m ? m[0] === "euphoric" ? "ecstatic" : m[0] : null;
+  };
+  function withMoods(townHall, candidates) {
+    let best = townHall && moodFace(townHall.mood) ? { mood: townHall.mood, seenAt: Math.max(Number.isFinite(townHall.seenAt) ? townHall.seenAt : 0, Number.isFinite(townHall.moodAt) ? townHall.moodAt : 0) } : null;
+    for (const c of candidates || []) {
+      if (!c || !moodFace(c.mood)) continue;
+      const at = Number.isFinite(c.seenAt) ? c.seenAt : 0;
+      if (!best || at > best.seenAt) best = { mood: c.mood, seenAt: at };
+    }
+    if (!best || townHall && best.mood === townHall.mood) return townHall;
+    return { ...townHall || {}, mood: best.mood };
+  }
+  var faceImg = (face, title) => `<img class="tnt_resource_icon" src="/cdn/all/both/smilies/${face}.png" alt="${face}"${title ? ` title="${title}"` : ""}>`;
+  function empireMood(moods) {
+    const counts = {};
+    let sum2 = 0, n2 = 0;
+    for (const m of moods) {
+      const f = moodFace(m);
+      if (f) {
+        sum2 += MOOD_FACES.indexOf(f);
+        n2++;
+        counts[f] = (counts[f] || 0) + 1;
+      }
+    }
+    return { face: n2 ? MOOD_FACES[Math.round(sum2 / n2)] : null, n: n2, counts };
+  }
+  function moodForSatisfaction(sat) {
+    if (!Number.isFinite(sat)) return null;
+    if (sat >= 300) return "euphoric";
+    if (sat >= 50) return "happy";
+    if (sat >= 0) return "neutral";
+    return sat >= -50 ? "sad" : "outraged";
+  }
+
+  // src/shared/townViews.js
+  var known = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v !== null && v !== void 0));
+  function storeTownHall(city, th, now = Date.now()) {
+    if (!city || !th) return false;
+    const fresh = known(th), bonus = { ...city.townHall?.bonus || {}, ...known(th.bonus) };
+    const mood = th.mood || moodForSatisfaction(th.satisfaction);
+    city.townHall = { ...city.townHall || {}, ...fresh, bonus, seenAt: now, estimated: false, ...mood ? { mood, moodAt: now } : {} };
+    if (Number.isFinite(th.occupied)) city.population = th.occupied;
+    if (Number.isFinite(th.citizens)) city.citizens = th.citizens;
+    return true;
+  }
+
   // src/ikariam/do.js
   function switchToCity(cityId) {
     let switchSuccess = false;
@@ -5179,7 +5229,9 @@
   }
   async function readTownHall(cityId, position) {
     const v = viewOf(await fetchView("townHall", cityId, position), "townHall");
-    return v ? parseTownHall(v.template, v.html) : null;
+    const th = v ? parseTownHall(v.template, v.html) : null;
+    storeTownHall(tnt.data.storage.city?.[cityId], th);
+    return th;
   }
   async function readWine({ cityId, townHallPosition = 0, tavernPosition }) {
     const townHall = await readTownHall(cityId, townHallPosition);
@@ -5711,7 +5763,7 @@
     return Number.isFinite(a) && Number.isFinite(b) ? `${Math.min(a, b)}-${Math.max(a, b)}` : null;
   };
   function routesWithEstimates(routes, fleets, cities) {
-    const known = { ...routes || {} };
+    const known2 = { ...routes || {} };
     const xy2 = (id) => {
       const m = /(\d+)\s*:\s*(\d+)/.exec(String(cities?.[id]?.cityIslandCoords || ""));
       return m ? [Number(m[1]), Number(m[2])] : null;
@@ -5721,7 +5773,7 @@
       return p && q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : null;
     };
     const ratios = [], same3 = [];
-    for (const [k, sec] of Object.entries(known)) {
+    for (const [k, sec] of Object.entries(known2)) {
       const [a, b] = k.split("-");
       const d = dist(a, b);
       if (d === null || !(sec > 0)) continue;
@@ -5736,19 +5788,19 @@
     const perUnit = median(ratios), sameSec = median(same3), estimated = [];
     for (const f of fleets || []) {
       const k = routeKey(f);
-      if (!k || known[k]) continue;
+      if (!k || known2[k]) continue;
       const [a, b] = k.split("-");
       const d = dist(a, b);
       const est = d === null ? null : d > 0 ? perUnit === null ? null : perUnit * d : sameSec;
       if (est > 0) {
-        known[k] = Math.round(est);
+        known2[k] = Math.round(est);
         estimated.push(k);
       }
     }
-    return { routes: known, estimated };
+    return { routes: known2, estimated };
   }
   function learnRoutes(store3, fleets, justSent, prevFleets = [], now = Date.now()) {
-    const routes = { ...store3 && store3.routes }, known = new Set(store3 && store3.known || []);
+    const routes = { ...store3 && store3.routes }, known2 = new Set(store3 && store3.known || []);
     const prev = new Map((prevFleets || []).filter((f) => f.eventId).map((f) => [f.eventId, f]));
     for (const f of fleets || []) {
       if (!f.eventId || f.loading || !(Number(f.endsIn) > 0)) continue;
@@ -5758,7 +5810,7 @@
       if (before && before.loading && Number.isFinite(before.arriveAt)) {
         const late = now - before.arriveAt;
         if (late >= -3e3 && late <= 45e3) routes[k] = Math.round(f.endsIn + Math.max(0, late) / 1e3);
-      } else if (!known.has(f.eventId) && justSent) routes[k] = Math.round(f.endsIn) + 1;
+      } else if (!known2.has(f.eventId) && justSent) routes[k] = Math.round(f.endsIn) + 1;
     }
     return { routes, known: (fleets || []).map((f) => f.eventId).filter(Boolean) };
   }
@@ -11083,44 +11135,6 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     tnt.utils.persistCurrentLayout();
   };
 
-  // src/shared/mood.js
-  var MOOD_FACES = ["outraged", "sad", "neutral", "happy", "ecstatic"];
-  var moodFace = (mood) => {
-    const m = String(mood || "").toLowerCase().match(/outraged|sad|neutral|happy|ecstatic|euphoric/);
-    return m ? m[0] === "euphoric" ? "ecstatic" : m[0] : null;
-  };
-  function withMoods(townHall, candidates) {
-    let best = townHall && moodFace(townHall.mood) ? { mood: townHall.mood, seenAt: Math.max(Number.isFinite(townHall.seenAt) ? townHall.seenAt : 0, Number.isFinite(townHall.moodAt) ? townHall.moodAt : 0) } : null;
-    for (const c of candidates || []) {
-      if (!c || !moodFace(c.mood)) continue;
-      const at = Number.isFinite(c.seenAt) ? c.seenAt : 0;
-      if (!best || at > best.seenAt) best = { mood: c.mood, seenAt: at };
-    }
-    if (!best || townHall && best.mood === townHall.mood) return townHall;
-    return { ...townHall || {}, mood: best.mood };
-  }
-  var faceImg = (face, title) => `<img class="tnt_resource_icon" src="/cdn/all/both/smilies/${face}.png" alt="${face}"${title ? ` title="${title}"` : ""}>`;
-  function empireMood(moods) {
-    const counts = {};
-    let sum2 = 0, n2 = 0;
-    for (const m of moods) {
-      const f = moodFace(m);
-      if (f) {
-        sum2 += MOOD_FACES.indexOf(f);
-        n2++;
-        counts[f] = (counts[f] || 0) + 1;
-      }
-    }
-    return { face: n2 ? MOOD_FACES[Math.round(sum2 / n2)] : null, n: n2, counts };
-  }
-  function moodForSatisfaction(sat) {
-    if (!Number.isFinite(sat)) return null;
-    if (sat >= 300) return "euphoric";
-    if (sat >= 50) return "happy";
-    if (sat >= 0) return "neutral";
-    return sat >= -50 ? "sad" : "outraged";
-  }
-
   // src/modules/resourceOverview/dataCollector.js
   tnt.dataCollector = {
     // Island mine levels, stored once per island under its coordinates "x:y" and shared by all cities there. The island
@@ -11286,14 +11300,14 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       } else {
         cityData.hasConstruction = prev.hasConstruction || false;
       }
-      const known = (v) => v !== null && v !== void 0;
+      const known2 = (v) => v !== null && v !== void 0;
       if (info) {
-        if (known(info.isCapital)) cityData.isCapital = info.isCapital;
-        if (known(info.islandId)) cityData.islandId = info.islandId;
-        if (known(info.underConstruction)) {
-          const building = info.underConstruction >= 0 && known(info.upgradeEnd) && info.upgradeEnd > 0;
+        if (known2(info.isCapital)) cityData.isCapital = info.isCapital;
+        if (known2(info.islandId)) cityData.islandId = info.islandId;
+        if (known2(info.underConstruction)) {
+          const building = info.underConstruction >= 0 && known2(info.upgradeEnd) && info.upgradeEnd > 0;
           cityData.constructionEnd = building ? info.upgradeEnd * 1e3 : null;
-          cityData.constructionStart = building && known(info.upgradeStart) && info.upgradeStart > 0 ? info.upgradeStart * 1e3 : null;
+          cityData.constructionStart = building && known2(info.upgradeStart) && info.upgradeStart > 0 ? info.upgradeStart * 1e3 : null;
         }
       }
       const costs = tnt.ikariam.get.city.upgradeCosts(currentCityId)?.costs;
@@ -11507,9 +11521,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         }
       });
       const gameOrder = tnt.ikariam?.get?.city?.order?.() || [];
-      const known = Object.keys(list);
-      const first = gameOrder.filter((id) => known.includes(id));
-      return first.concat(known.filter((id) => !first.includes(id)));
+      const known2 = Object.keys(list);
+      const first = gameOrder.filter((id) => known2.includes(id));
+      return first.concat(known2.filter((id) => !first.includes(id)));
     },
     checkMinMax(city, resource) {
       if (!tnt.settings.getResourceDisplaySettings().showResources || !city || !city.max) return "";
@@ -12745,7 +12759,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       }
       body.textContent = `Reading ${cityName2(id)}\u2026`;
       const { townHall: th, form } = await tnt.ikariam.do.wine.read({ cityId: id, townHallPosition, tavernPosition });
-      if (!d.isConnected) return;
+      if (!d.isConnected) return redraw();
       const plan2 = th && form && planWine({ mode, satisfaction: th.satisfaction, wineBonus: th.bonus?.wine, housing: th.housing, population: th.occupied, satPerWine: form.satPerWine, max: form.max });
       if (!plan2) {
         rows2.push({ id, note: "could not be read" });
@@ -12753,6 +12767,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       }
       rows2.push({ id, plan: plan2, townHallPosition, tavernPosition, was: th.satisfaction, wasMood: th.mood, fromHour: form.perHour[plan2.from], toHour: form.perHour[plan2.level] });
     }
+    redraw();
     orders = rows2.filter((r) => r.plan && r.plan.level !== r.plan.from);
     const cell = (v, align = "right", tag2 = "td") => `<${tag2} style="border:1px solid #d9c79a;padding:3px 6px;text-align:${align}">${v}</${tag2}>`;
     const hour = (n2) => Number.isFinite(n2) ? num12(n2) : "?";
@@ -12791,6 +12806,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       mark(o.id, "ok");
       store2(o, r.townHall);
     }
+    redraw();
+  }
+  function redraw() {
     try {
       tnt.core.storage.save();
       tnt.dataCollector.show();
@@ -12802,15 +12820,12 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     if (!city) return;
     const now = Date.now();
     if (Number.isFinite(o.toHour)) city.wineSpending = city.wineServed = o.toHour;
-    const fresh = Object.fromEntries(Object.entries(th || {}).filter(([k, v]) => v !== null && v !== void 0 && k !== "bonus"));
-    const bonus = { ...city.townHall?.bonus || {}, ...Object.fromEntries(Object.entries(th?.bonus || {}).filter(([, v]) => v !== null)) };
     if (!th) {
-      fresh.satisfaction = o.plan.after;
-      bonus.wine = (bonus.wine || 0) + (o.plan.after - o.was);
+      const sat = o.plan.after, mood = moodForSatisfaction(sat), bonus = { ...city.townHall?.bonus || {} };
+      bonus.wine = (bonus.wine || 0) + (sat - o.was);
+      city.townHall = { ...city.townHall || {}, satisfaction: sat, bonus, seenAt: now, estimated: true, ...mood ? { mood, moodAt: now } : {} };
     }
-    const mood = th?.mood || moodForSatisfaction(fresh.satisfaction);
-    city.townHall = { ...city.townHall || {}, ...fresh, bonus, seenAt: now, estimated: !th, ...mood ? { mood, moodAt: now } : {} };
-    city.wineBonusNow = bonus.wine;
+    city.wineBonusNow = city.townHall?.bonus?.wine;
     city.wineBonusAt = now;
   }
 
@@ -13471,24 +13486,24 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const progressClass = this.getProgressClass(cityId, isCurrentCity, city.hasConstruction, tnt.citySwitcher.isActive && tnt.citySwitcher.visitedCities.includes(cityId));
         html += `<tr data-city-id="${cityId}"${isCurrentCity ? ' class="tnt_selected"' : ""}>`;
         html += `<td class="tnt_city tnt_left${progressClass}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood)} ${tnt.get.city.name(cityId)}</a></td>`;
-        const known = city[kind] !== null && city[kind] !== void 0;
+        const known2 = city[kind] !== null && city[kind] !== void 0;
         let sum2 = 0;
         defs.forEach((u) => {
-          const n2 = known ? city[kind][u.code] || 0 : 0;
+          const n2 = known2 ? city[kind][u.code] || 0 : 0;
           sum2 += n2;
           const comeN = (coming[cityId] || {})[u.code] || 0;
           const pend = pendingUnits(tnt.data.storage.training?.[cityId]?.[kind]?.batches, Date.now()), more = pend.units[u.code] || 0;
           if (more) pendAll[u.code] = (pendAll[u.code] || 0) + more;
           if (comeN) comeAll[u.code] = (comeAll[u.code] || 0) + comeN;
-          const dim = known && !n2 && !more && !comeN && statusIn(u, city) === false;
+          const dim = known2 && !n2 && !more && !comeN && statusIn(u, city) === false;
           const tb = more ? pend.byCode[u.code] : null, tp = tb && tb.startAt ? Math.max(0, Math.min(1, (Date.now() - tb.startAt) / (tb.endAt - tb.startAt))) : null;
           const bar3 = tp === null ? "" : `<span style="position:absolute;left:0;right:0;bottom:0;height:4px;pointer-events:none;"><span style="position:absolute;left:0;width:${(tp * 100).toFixed(1)}%;top:0;bottom:0;background:#7cc47c;"></span><span style="position:absolute;left:${(tp * 100).toFixed(1)}%;width:1px;top:0;bottom:0;background:#555;"></span></span>`;
-          html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? " tnt_unavail" : ""}${known && (n2 || more || comeN) ? tipCell("unitcell:" + u.code, cityId) : ""}"${known && (n2 || more || comeN) ? ` data-unit="${u.code}"` : ""} style="padding:4px;text-align:right;border:1px solid #000;${more || comeN ? "position:relative;" : ""}${dim ? DIM_BG : "background-color:#fdf7dd;"}">${bar3}${unitTags(comeN, more, "", "")}${known ? num13(n2) : "?"}</td>`;
+          html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? " tnt_unavail" : ""}${known2 && (n2 || more || comeN) ? tipCell("unitcell:" + u.code, cityId) : ""}"${known2 && (n2 || more || comeN) ? ` data-unit="${u.code}"` : ""} style="padding:4px;text-align:right;border:1px solid #000;${more || comeN ? "position:relative;" : ""}${dim ? DIM_BG : "background-color:#fdf7dd;"}">${bar3}${unitTags(comeN, more, "", "")}${known2 ? num13(n2) : "?"}</td>`;
         });
-        html += `<td class="tnt_unit tnt_${kind}_sum${known && sum2 ? tipCell(kind === "army" ? "army" : "navy", cityId) : ""}"${known && sum2 ? ' data-sumcell="1"' : ""} style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num13(sum2) : "?"}</td>`;
-        const dmg = known ? groupMaxDamage(city[kind]).total : 0;
-        const handles = known && !this.configMode[type] ? forceHandles(kind, city[kind], cityId) : "";
-        html += `<td class="tnt_unit tnt_${kind}_damage${known && dmg ? tipCell("damage-" + kind, cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;${handles && !showMove ? "position:relative;" : ""}">${known ? num13(dmg) : "?"}${showMove ? "" : handles}</td>`;
+        html += `<td class="tnt_unit tnt_${kind}_sum${known2 && sum2 ? tipCell(kind === "army" ? "army" : "navy", cityId) : ""}"${known2 && sum2 ? ' data-sumcell="1"' : ""} style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known2 ? num13(sum2) : "?"}</td>`;
+        const dmg = known2 ? groupMaxDamage(city[kind]).total : 0;
+        const handles = known2 && !this.configMode[type] ? forceHandles(kind, city[kind], cityId) : "";
+        html += `<td class="tnt_unit tnt_${kind}_damage${known2 && dmg ? tipCell("damage-" + kind, cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;${handles && !showMove ? "position:relative;" : ""}">${known2 ? num13(dmg) : "?"}${showMove ? "" : handles}</td>`;
         if (showMove) {
           const m = enRoute.per[cityId] || { n: 0, eta: null };
           const etaHtml = m.eta !== null ? `<span title="next arrival" style="position:relative;float:left;font-size:10px;font-weight:bold;margin-top:2px;">${formatDuration(m.eta)}</span>` : "";
@@ -14591,9 +14606,9 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   // src/shared/cityOrder.js
   function mergeOrder(saved2, currentIds) {
     const current = (currentIds || []).map(String);
-    const known = new Set(current);
+    const known2 = new Set(current);
     const out = [];
-    for (const id of (Array.isArray(saved2) ? saved2 : []).map(String)) if (known.has(id) && !out.includes(id)) out.push(id);
+    for (const id of (Array.isArray(saved2) ? saved2 : []).map(String)) if (known2.has(id) && !out.includes(id)) out.push(id);
     for (const id of current) if (!out.includes(id)) out.push(id);
     return out;
   }
@@ -14828,7 +14843,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     textNode.parentNode.insertBefore(cityIcon(good2), textNode);
     return true;
   }
-  function decorateTownNames(scope, known, storage) {
+  function decorateTownNames(scope, known2, storage) {
     if (!scope || scope.closest(SKIP_LISTS) || scope.closest(NO_ICONS)) return;
     const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, {
       acceptNode: (n2) => n2.nodeValue.trim().length > 1 && n2.parentElement && !n2.parentElement.closest("script, style, option, select, textarea, th, .tntCityIcon") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT
@@ -14841,13 +14856,13 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (isl) g = goodOfCoords(storage, isl[2], isl[3]);
       if (!g) {
         const t = cleanName(raw2).toLowerCase();
-        g = known.get(t) || null;
+        g = known2.get(t) || null;
       }
       const tr = node.parentElement.closest("tr");
       if (!g && isl && tr) {
         const first = tr.querySelector("td");
         const t = first && cleanName(first.textContent).toLowerCase();
-        g = t && known.get(t) || null;
+        g = t && known2.get(t) || null;
       }
       const file = g && goodFile(g);
       if (!file) continue;
@@ -14880,10 +14895,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     }
     if (!scopes.size) return;
     const storage = tnt.data?.storage || {};
-    const known = knownTownGoods(storage, tnt.ikariam?.get?.city?.list?.() || []);
+    const known2 = knownTownGoods(storage, tnt.ikariam?.get?.city?.list?.() || []);
     scopes.forEach((s) => {
       try {
-        decorateTownNames(s, known, storage);
+        decorateTownNames(s, known2, storage);
       } catch (e) {
         tnt.core.debug.warn(`[TNT] cityOrder town names failed: ${e.message}`, 1);
       }
@@ -15403,12 +15418,12 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       let storeBar = null;
       if (pct3 !== null) {
         const fill2 = { ok: "#7cc47c", warn: "#f2c744", bad: "#ea6b62", info: "#8fb8e0" }[storageKind(pct3)] || "#7cc47c";
-        const known = f.stock, est = f.estimate !== null && f.seenAgo > 120 ? Math.round(f.estimate) : null;
-        const base = est !== null ? est : known, tilde = est !== null ? "~" : "";
-        const since = est !== null ? est - known : 0;
+        const known2 = f.stock, est = f.estimate !== null && f.seenAgo > 120 ? Math.round(f.estimate) : null;
+        const base = est !== null ? est : known2, tilde = est !== null ? "~" : "";
+        const since = est !== null ? est - known2 : 0;
         const minW = f.capacity * 0.02, w = (n2) => n2 > 0 ? Math.max(n2, minW) : 0;
-        const room = Math.max(0, f.capacity - Math.max(base, known)), inc = Math.min(incSum, room);
-        const parts = [{ n: w(Math.min(known, base, f.capacity)), color: fill2, title: `last known ${fmt(known)}` }];
+        const room = Math.max(0, f.capacity - Math.max(base, known2)), inc = Math.min(incSum, room);
+        const parts = [{ n: w(Math.min(known2, base, f.capacity)), color: fill2, title: `last known ${fmt(known2)}` }];
         if (since !== 0) parts.push({ n: w(Math.abs(since)), color: since > 0 ? "#f2a23c" : "#ea6b62", title: since > 0 ? `made since: +${fmt(since)}` : `used since: ${fmt(since)}` });
         if (inc > 0) parts.push({ n: w(inc), color: "#b98a50", title: `on its way ${fmt(incSum)}` });
         const used = parts.reduce((a, g) => a + g.n, 0);
@@ -15549,8 +15564,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           if (cb) cb.label = `${cb.label} (ends in ${formatDuration(motLeft)})`;
         }
         const isBase = (x) => /^(world|event)\b/i.test(x.label);
-        const known = [["World", null, 0], ["Event bonus", null, 0], ["Premium Bonus", "premium", 1], ["Cinetheater", "adVideo", 1], ["Helios Tower", "helios", 1], ["Gods", "god", 3]];
-        for (const [label, key2] of known) {
+        const known2 = [["World", null, 0], ["Event bonus", null, 0], ["Premium Bonus", "premium", 1], ["Cinetheater", "adVideo", 1], ["Helios Tower", "helios", 1], ["Gods", "god", 3]];
+        for (const [label, key2] of known2) {
           const re = new RegExp("^" + label.split(" ")[0], "i");
           if (!bonusList.some((x) => key2 && x.key === key2 || re.test(x.label))) bonusList.push({ label, pct: 0, ...key2 ? { key: key2 } : {} });
         }
@@ -16437,19 +16452,19 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const city = tnt.data.storage.city?.[cityId];
       if (!city) return null;
       const { wood, lux } = mineWorkers(cityId);
-      let open = 0, known = false;
+      let open = 0, known2 = false;
       [wood, lux].forEach((m) => {
         if (m && Number.isFinite(m.max)) {
-          known = true;
+          known2 = true;
           open += Math.max(0, m.max - m.workers);
         }
       });
       const sc = city.townHall?.scientists, mx = city.academy?.maxScientists;
       if (Number.isFinite(sc) && Number.isFinite(mx)) {
-        known = true;
+        known2 = true;
         open += Math.max(0, mx - sc);
       }
-      return known ? open : null;
+      return known2 ? open : null;
     },
     // Academy: scientists (bar against the Academy's capacity when that is known), research points per hour and gold cost of this town (Town Hall view),
     // and one bar per research area from the Research Advisor: points owned (estimated up to now) against the cost of the next research, with the time
@@ -16623,8 +16638,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         free
       };
       const unknown = Object.keys(job).filter((k) => job[k] === null);
-      const known = Object.values(job).reduce((a, v) => a + (v || 0), 0);
-      const rest = Math.max(0, pop - known);
+      const known2 = Object.values(job).reduce((a, v) => a + (v || 0), 0);
+      const rest = Math.max(0, pop - known2);
       if (unknown.length === 1) job[unknown[0]] = rest;
       const share = (n3) => `${pop ? Math.round(n3 / pop * 100) : 0}%`;
       const luxIdx = isl && isl.tradegoodType >= 1 && isl.tradegoodType <= 4 ? isl.tradegoodType : null;
@@ -16755,8 +16770,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const reqChips = [], reqBars = [];
       if (st.req) {
         const stats = cities.map((c) => unitStatus(st.req, c, tnt.data.storage.research || {}, true).building);
-        const known = stats.filter((b) => b && b.have !== null).map((b) => b.have);
-        const best = known.length ? Math.max(...known) : null;
+        const known2 = stats.filter((b) => b && b.have !== null).map((b) => b.have);
+        const best = known2.length ? Math.max(...known2) : null;
         reqChips.push(chip({ label: st.req.buildingName, value: `${st.req.level}${best === null ? "" : " (best town " + best + ")"}`, kind: best === null ? "est" : best >= st.req.level ? "good" : "bad" }));
         if (best !== null) reqBars.push(bar({ pct: Math.min(100, best / st.req.level * 100), label: st.req.buildingName, right: `${best} / ${st.req.level}`, kind: best >= st.req.level ? "ok" : "bad" }));
         if (st.req.research) {
@@ -16915,17 +16930,17 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (!rows2.length) return null;
       const total = rows2.reduce((a, r) => a + r.v, 0);
       const segs = rows2.map((r, i) => ({ n: r.v, color: color(i, rows2.length), title: `${r.c.name}: ${fmt(r.v)}` }));
-      let looted = 0, known = false;
+      let looted = 0, known2 = false;
       const lines2 = rows2.map((r, i) => {
         const cap = r.c.capacity?.[key2], safe = warehouseSafe(r.c);
         const loot = safe === null ? null : Math.max(0, r.v - safe);
         if (loot !== null) {
-          known = true;
+          known2 = true;
           looted += loot;
         }
         return { sw: color(i, rows2.length), cells: [cityLabel(r.c), bold(fmt(r.v)), Number.isFinite(cap) && cap ? `${Math.round(r.v / cap * 100)}%` : "-", loot === null ? mute("?") : bold(fmt(loot), loot > 0 ? TIP_COLORS.red : void 0)] };
       });
-      lines2.push({ sw: "transparent", total: true, cells: [bold("Total"), bold(fmt(total)), "", known ? bold(fmt(looted), looted > 0 ? TIP_COLORS.red : void 0) : ""] });
+      lines2.push({ sw: "transparent", total: true, cells: [bold("Total"), bold(fmt(total)), "", known2 ? bold(fmt(looted), looted > 0 ? TIP_COLORS.red : void 0) : ""] });
       const oldest = Math.max(...rows2.map((r) => Number.isFinite(r.c.lastUpdate) ? (Date.now() - r.c.lastUpdate) / 1e3 : 0));
       return tip({ minWidth: 320, title: `${RES_NAME2[key2]} - total stock`, tag: bold(fmt(total)), extraBars: [segBar({ segs })], chipLines: [[tnt.tooltip.legendTable(["City", "Stock", "Full", "Lootable"], lines2)]], age: oldest || void 0 });
     },
@@ -17017,14 +17032,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         const mine = isl.mines?.[wood ? "wood" : "tradegood"];
         const cur = mine && Number.isFinite(level) && mine.level === level ? mine : null;
         const workers = cur ? towns.reduce((a, t) => a + (Number.isFinite(cur.towns?.[t.id]?.workers) ? Math.round(cur.towns[t.id].workers) : 0), 0) : null;
-        const known = cur ? towns.filter((t) => Number.isFinite(cur.towns?.[t.id]?.workers)).length : 0;
+        const known2 = cur ? towns.filter((t) => Number.isFinite(cur.towns?.[t.id]?.workers)).length : 0;
         const pool = cur && cur.required > 0 ? Math.min(100, Math.round((Number.isFinite(cur.available) ? cur.available : 0) / cur.required * 100)) : null;
         const bonus = cur && Number.isFinite(cur.ratio) ? Math.round((cur.ratio - 1) * 1e4) / 100 : null;
         const perHour = resKey ? towns.reduce((a, t) => {
           const f = resourceFacts(t.c, resKey);
           return a + (f.produced && Number.isFinite(f.perHour) ? f.perHour : 0);
         }, 0) : 0;
-        return { k, isl, towns, resKey, level, upg: endMs > now ? endMs : 0, workers, known, pool, bonus, perHour };
+        return { k, isl, towns, resKey, level, upg: endMs > now ? endMs : 0, workers, known: known2, pool, bonus, perHour };
       }).sort((a, b) => goodRank(a) - goodRank(b) || b.perHour - a.perHour || (b.level || 0) - (a.level || 0));
       const title = wood ? "Saw mills" : "Luxury mines";
       if (!rows2.length) return tip({ title: `${title} - nothing seen yet`, notes: ["Visit the island view of your towns first."] });
@@ -17144,8 +17159,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (!rows2.length && (!f || !Number.isFinite(f.income))) return tip({ title: "Town Hall", notes: ["Nothing seen yet."] });
       const sg = (v) => `${v < 0 ? "-" : "+"}${fmt(Math.abs(Math.round(v)))}`;
       const sum2 = (k) => rows2.reduce((a, r) => a + (Number.isFinite(r[k]) ? r[k] : 0), 0);
-      const known = (k) => rows2.some((r) => Number.isFinite(r[k]));
-      const incKnown = known("inc"), incSum = sum2("inc");
+      const known2 = (k) => rows2.some((r) => Number.isFinite(r[k]));
+      const incKnown = known2("inc"), incSum = sum2("inc");
       const tbl = rows2.length ? tnt.tooltip.legendTable(["City", "Lvl", icon("population", "inhabitants"), icon("citizen", "free citizens"), icon("gold", "net gold per hour") + "/h", icon("happy", "satisfaction")], [
         ...rows2.map((r, i) => ({ sw: color(i, rows2.length), cells: [cityLabel(r.c), r.lvl === null ? mute("?") : bold(`${r.lvl}${r.up ? " \u2191" : ""}`, r.up ? TIP_COLORS.blue : void 0), r.pop === null ? mute("?") : fmt(r.pop), r.free === null ? mute("?") : fmt(r.free), r.inc === null ? mute("?") : bold(sg(r.inc), r.inc < 0 ? TIP_COLORS.red : TIP_COLORS.green), r.sat === null ? mute("?") : fmt(r.sat)] })),
         { sw: "transparent", total: true, cells: [bold("Total"), "", bold(fmt(sum2("pop"))), fmt(sum2("free")), incKnown ? bold(sg(incSum), incSum < 0 ? TIP_COLORS.red : TIP_COLORS.green) : "", ""] }
@@ -17222,9 +17237,9 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const ok = Number.isFinite;
       const sg = (v) => `${v < 0 ? "-" : "+"}${fmt(Math.abs(Math.round(v)))}`;
       const rows2 = ownCities2().map(({ id, c }) => ({ c, net: tnt.dataCollector.cityNetGold(id), sci: ok(c.townHall?.researchCost) ? Math.abs(c.townHall.researchCost) : null })).sort((a, b) => (b.net ?? -Infinity) - (a.net ?? -Infinity));
-      const known = rows2.filter((r) => r.net !== null), sum2 = known.reduce((a, r) => a + r.net, 0);
+      const known2 = rows2.filter((r) => r.net !== null), sum2 = known2.reduce((a, r) => a + r.net, 0);
       const lines2 = rows2.map((r, i) => ({ sw: color(i, rows2.length), cells: [cityLabel(r.c), r.net === null ? mute("?") : bold(sg(r.net), r.net < 0 ? TIP_COLORS.red : TIP_COLORS.green), r.sci === null ? mute("?") : sg(-r.sci)] }));
-      lines2.push({ sw: "transparent", total: true, cells: [bold("Total"), known.length ? bold(sg(sum2), sum2 < 0 ? TIP_COLORS.red : TIP_COLORS.green) : "", ""] });
+      lines2.push({ sw: "transparent", total: true, cells: [bold("Total"), known2.length ? bold(sg(sum2), sum2 < 0 ? TIP_COLORS.red : TIP_COLORS.green) : "", ""] });
       let bar3, chips = [];
       if (f && ok(f.income)) {
         const upkeep = Math.abs(f.upkeep || 0), sci = Math.abs(f.scientistsUpkeep || 0), net = f.income - upkeep - sci;
@@ -17236,7 +17251,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       return tip({
         minWidth: 300,
         title: "Gold per hour",
-        tag: known.length ? bold(`${sg(sum2)}/h`, sum2 < 0 ? TIP_COLORS.red : TIP_COLORS.green) : "",
+        tag: known2.length ? bold(`${sg(sum2)}/h`, sum2 < 0 ? TIP_COLORS.red : TIP_COLORS.green) : "",
         bar: bar3,
         chipLines: [chips, [tnt.tooltip.legendTable(["City", icon("gold", "net gold") + "/h", icon("scientist", "scientists cost") + "/h"], lines2)]],
         notes: ["Net gold of each town as its Town Hall view shows it (else the mine screen town income); ? = open that Town Hall once. The bar is the whole player (header numbers), the town nets may not add up to it because unit upkeep is not split by town. Unit assumed per hour."],
@@ -17303,7 +17318,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const ok = Number.isFinite;
       const rows2 = ownCities2().map(({ id, c }) => ({ id, c, sat: ok(c.townHall?.satisfaction) ? c.townHall.satisfaction : null, face: moodFace(c.townHall?.mood), mood: c.townHall?.mood || "" })).sort((a, b) => (b.sat ?? -Infinity) - (a.sat ?? -Infinity));
       const emp = empireMood(rows2.map((r) => r.mood));
-      const known = rows2.filter((r) => r.sat !== null), avg = known.length ? known.reduce((a, r) => a + r.sat, 0) / known.length : null;
+      const known2 = rows2.filter((r) => r.sat !== null), avg = known2.length ? known2.reduce((a, r) => a + r.sat, 0) / known2.length : null;
       const lines2 = rows2.map((r, i) => ({ sw: color(i, rows2.length), cells: [cityLabel(r.c), r.sat === null ? mute("?") : bold(fmt(Math.round(r.sat)), r.sat < 0 ? TIP_COLORS.red : "#000"), r.face ? faceImg(r.face) + " " + String(r.mood).replace(/</g, "&lt;") : mute("?")] }));
       if (avg !== null) lines2.push({ sw: "transparent", total: true, cells: [bold("Average"), bold(fmt(Math.round(avg))), emp.face ? faceImg(emp.face) + " " + emp.face : ""] });
       const counts = MOOD_FACES.filter((f) => emp.counts[f]).map((f) => `${emp.counts[f]} ${f}`).join(", ");

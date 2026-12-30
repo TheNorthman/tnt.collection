@@ -7,6 +7,7 @@ import { trainViewUrl, parseTrainView, trainSample, trainFormOk, buildTrainBody,
 import { storeOwned } from '../shared/ownedUnits.js';
 import { wineViewUrl, viewOf, parseWineForm, buildWineBody, parseWineReply } from './wine.js';
 import { parseTownHall } from './observer.js';
+import { storeTownHall } from '../shared/townViews.js';
 import { viewUrl, parseTransportView, buildTransportBody, parseSendReply, replyToken } from './transport.js';
 // do.js: the commands layer (restructure step 7). The only place that makes the game DO something
 // (switch city, ...). Modules call tnt.ikariam.do.*; nothing else may talk to the game's own functions.
@@ -492,7 +493,9 @@ async function fetchView(view, cityId, position) {
 }
 async function readTownHall(cityId, position) {
     const v = viewOf(await fetchView('townHall', cityId, position), 'townHall');
-    return v ? parseTownHall(v.template, v.html) : null;
+    const th = v ? parseTownHall(v.template, v.html) : null;
+    storeTownHall(tnt.data.storage.city?.[cityId], th);   // every view read updates the town; the caller redraws once when all are read
+    return th;
 }
 // What the wine level is decided from: the town's Town Hall figures and its Tavern's levels. Read-only.
 async function readWine({ cityId, townHallPosition = 0, tavernPosition }) {
