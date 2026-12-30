@@ -35,6 +35,7 @@ import { pendingUnits, settleTraining } from '../../shared/trainingQueue.js';
 import { transferOf } from '../../shared/troopLedger.js';
 import { forceBoxes, boxColor, fullSet, FULL_FORCES } from '../../shared/fullForce.js';
 import { moodFace, empireMood } from '../../shared/mood.js';
+import { bind as bindWineMenu } from './wineMenu.js';
 import { bind as bindTroopSend, paint as paintTroopSend } from './troopSend.js';
 
 const RESOURCE_GROUPS = ['cityInfo', 'resources', 'military', 'mines', 'transport'];
@@ -1041,6 +1042,7 @@ tnt.tableBuilder = {
         this.attachGroupDragHandlers();
         this.attachColumnDragHandlers();
         bindTroopSend();
+        bindWineMenu();
         // City switching event handlers using proper Ikariam method
         $(document).off('click', '.tnt_city_link').on('click', '.tnt_city_link', function (event) {
             event.preventDefault();

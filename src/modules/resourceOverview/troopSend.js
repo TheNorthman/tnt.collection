@@ -206,7 +206,7 @@ function keepOnScreen(m, anchorLeft) {
     if (r.right > window.innerWidth) m.style.left = `${Math.max(0, anchorLeft - r.width)}px`;
     if (r.bottom > window.innerHeight) m.style.top = `${Math.max(0, window.innerHeight - r.height - 2)}px`;
 }
-function menu(x, y, items) {
+export function menu(x, y, items) {
     closeMenu();
     const m = menuBox(x, y);
     fill(m, items);
@@ -240,11 +240,11 @@ const wait = (s) => (s <= 0 ? 'now' : s >= 86400 ? `${Math.floor(s / 86400)}d ${
 // position of the town's highest Barracks / Shipyard (the game's request names it), or null
 const slotOf = (city, building) => [...(city?.buildings?.[building] || [])].sort((a, b) => (parseInt(b.level) || 0) - (parseInt(a.level) || 0))[0]?.position ?? null;
 
-function planShell(title) {
+export function planShell(title, goLabel = 'Build') {
     document.getElementById('tntTroopDlg')?.remove();
     const d = document.createElement('div'); d.id = 'tntTroopDlg';
     d.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);max-height:70vh;overflow:auto;z-index:100000001;background:#fdf7dd;border:2px solid #542c0f;padding:10px 14px;font:12px Arial,sans-serif;box-shadow:3px 3px 10px rgba(0,0,0,.5);white-space:normal;min-width:420px';
-    d.innerHTML = `<div style="font-weight:bold;margin-bottom:6px">${title}</div><div data-body>Reading…</div><div style="margin-top:8px;text-align:right"><button data-a="go" disabled>Build</button> <button data-a="no">Close</button></div>`;
+    d.innerHTML = `<div style="font-weight:bold;margin-bottom:6px">${title}</div><div data-body>Reading…</div><div style="margin-top:8px;text-align:right"><button data-a="go" disabled>${goLabel}</button> <button data-a="no">Close</button></div>`;
     document.body.appendChild(d);
     return d;
 }

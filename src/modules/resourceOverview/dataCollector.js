@@ -140,7 +140,7 @@ tnt.dataCollector = {
             crystal: pick(res?.crystal, () => tnt.get.city.resources.crystal()),
             sulfur: pick(res?.sulfur, () => tnt.get.city.resources.sulfur()),
             // Town Hall figures (net gold, growth, satisfaction, ...) from the Town Hall view; stays until that view is seen again
-            townHall: townHall ? (({ observedAt, stale, ...th }) => ({ ...th, seenAt: observedAt }))(townHall) : (prev.townHall ?? undefined),
+            townHall: townHall && !(prev.townHall?.seenAt > townHall.observedAt) ? (({ observedAt, stale, ...th }) => ({ ...th, seenAt: observedAt }))(townHall) : (prev.townHall ?? undefined),
             academy: academy ? (({ observedAt, stale, ...a }) => ({ ...a, seenAt: observedAt }))(academy) : (prev.academy ?? undefined),
             tavern: tavern ? (({ observedAt, stale, ...tv }) => ({ ...tv, seenAt: observedAt }))(tavern) : (prev.tavern ?? undefined),   // (satisfaction and mood from it are merged into townHall below)
             hasConstruction: false,

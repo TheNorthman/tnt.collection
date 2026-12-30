@@ -4,6 +4,8 @@ import { parseTroopMovements } from './troopView.js';
 import { parseHighscoreHtml } from './highscoreView.js';
 import { deployViewUrl, parseDeployView, buildDeployBody, clampUnits } from './deploy.js';
 import { trainViewUrl, parseTrainView, trainSample, trainFormOk, buildTrainBody, parseOrderReply } from './training.js';
+import { wineViewUrl, viewOf, parseWineForm, buildWineBody, parseWineReply } from './wine.js';
+import { parseTownHall } from './observer.js';
 import { viewUrl, parseTransportView, buildTransportBody, parseSendReply, replyToken } from './transport.js';
 // do.js: the commands layer (restructure step 7). The only place that makes the game DO something
 // (switch city, ...). Modules call tnt.ikariam.do.*; nothing else may talk to the game's own functions.
@@ -476,6 +478,49 @@ async function orderTraining({ cityId, position, kind = 'army', units, dryRun = 
     return result;
 }
 
+// The Town Hall / Tavern view of one town, fetched like the game's own request but never shown.
+async function fetchView(view, cityId, position) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    let text = '';
+    try { const r = await fetch(wineViewUrl({ view, cityId, position, token: currentToken() }), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); text = await r.text(); }
+    catch (e) { return ''; }
+    finally { clearTimeout(timer); }
+    keepToken(text);
+    return text;
+}
+async function readTownHall(cityId, position) {
+    const v = viewOf(await fetchView('townHall', cityId, position), 'townHall');
+    return v ? parseTownHall(v.template, v.html) : null;
+}
+// What the wine level is decided from: the town's Town Hall figures and its Tavern's levels. Read-only.
+async function readWine({ cityId, townHallPosition = 0, tavernPosition }) {
+    const townHall = await readTownHall(cityId, townHallPosition);
+    const form = parseWineForm(await fetchView('tavern', cityId, tavernPosition));
+    tnt.debug?.report?.('wine: town read', { cityId, townHall: townHall && { satisfaction: townHall.satisfaction, wineBonus: townHall.bonus?.wine, housing: townHall.housing, occupied: townHall.occupied }, levels: form?.max ?? null });
+    return { townHall, form };
+}
+// Serve a wine level in one town (the Tavern's "Cheers!"). Then the Town Hall is read again, so the new figures are the game's own.
+async function setWine({ cityId, townHallPosition = 0, tavernPosition, level }) {
+    const id = Number(cityId), slot = Number(tavernPosition);
+    if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(slot) || slot < 0 || !Number.isInteger(level) || level < 0) return { ok: false, text: 'invalid order' };
+    let result = { ok: false, text: 'not sent' };
+    for (let attempt = 0; attempt < 2; attempt++) {
+        let text = '';
+        try {
+            const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
+            try { const res = await fetch('/index.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, body: buildWineBody({ cityId: id, position: slot, level, token: currentToken() }), signal: ctl.signal }); text = await res.text(); }
+            finally { clearTimeout(timer); }
+        } catch (e) { return { ok: false, text: 'no answer; open that town\'s Tavern to see whether it was taken' }; }
+        keepToken(text);
+        result = parseWineReply(text);
+        if (!result.retry) break;
+    }
+    issue(result.ok ? 'issued' : 'failed', { command: 'wine.set', cityId: id, level, ...(result.ok ? {} : { reason: result.text }) });
+    if (result.ok) result.townHall = await readTownHall(id, townHallPosition);
+    tnt.debug?.report?.('wine: order sent', { cityId: id, level, ok: result.ok, text: result.text });
+    return result;
+}
+
 tnt.ikariam = tnt.ikariam || {};
 // Open (or refresh) one of the game's own floating windows with our HTML (the way IkaTweaks does).
 // `id` becomes the window id (#<id>_c); `html` is the mainview content. Returns true when it was shown.
@@ -517,6 +562,7 @@ tnt.ikariam.do = {
     fleet: { refresh: refreshFleetQ, afterSend },
     troops: { refresh: refreshTroopsQ, afterOrder, deploy: serial(deployTroops) },
     training: { read: serial(readTraining), order: serial(orderTraining) },
+    wine: { read: serial(readWine), set: serial(setWine) },
     battles: { list: () => fetchBattleQ('list'), report: (id) => fetchBattleQ('report', id), round: (id, n) => fetchBattleQ('round', `${id}:${n}`), last: () => fetchBattle.last || null },
     highscore: { search: serial(searchHighscore), last: () => searchHighscore.last || null },
     window: {

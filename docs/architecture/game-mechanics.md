@@ -487,3 +487,9 @@ TNT's "Big Full Army" (`src/shared/fullForce.js`) is this set plus 40 Cooks and 
 - With the front line not full, a Ram Ship takes a front slot, not a flank slot (**seen**). Flank slot size on this grid: see the next line.
 - Second preview (same day): with 6 Fire Ships slots and 1 Steam Ram slot filling the front line, 36 Ram Ships filled the flanks as 6 slots of 6 (**proven**). TNT's "Big Full Navy" is 35 Steam Rams, 84 Ballista Ships, 36 Ram Ships, 25 Diving Boats, 6 Balloon Carriers, 30 Paddle Speedboats, 3 Tenders; the choice of ship per row is **assumed** from the help pages' figures.
 - The Tender sent with this fleet is not drawn on the grid (**seen**).
+
+## Serving wine (recorded 2026-12-30, s62 report, dev.22)
+- **proven:** "Cheers!" sends POST index.php with `action=CityScreen&function=assignWinePerTick&cityId=…&position=<Tavern slot>&amount=<level>&backgroundView=city&currentCityId=…&templateView=tavern&actionRequest=…&ajax=1`; the reply holds `provideFeedback` type 10.
+- **proven:** the Tavern view has `select#wineAmount` (option value = level, text "410 Wine per hour", "No wine" = 0; no option is marked as chosen) and the template value `load_js.params` holds `satPerWine` (satisfied citizens per level: 0, 60, 120, 181, … 3101 at level 40).
+- **assumed:** satisfaction falls by 1 per extra citizen, so a town fills its housing when satisfaction >= (housing - population) + 1; the Town Hall's wine bonus equals `satPerWine[level]`. TNT uses both for "Set to optimal".
+- **assumed:** the request is taken for a town that is not the current one (as transport and training orders are).
