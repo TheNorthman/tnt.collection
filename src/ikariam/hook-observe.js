@@ -175,7 +175,7 @@ tnt.ikariam.install = function () {
                 try {
                     const rec = this.__tnt;
                     if (rec) {
-                        rec.at = new Date().toTimeString().slice(0, 8); rec.body = typeof body === 'string' ? mask(body).slice(0, 600) : (body ? '[' + Object.prototype.toString.call(body) + ']' : null);
+                        rec.at = new Date().toTimeString().slice(0, 8); rec.body = typeof body === 'string' ? mask(body).slice(0, 1500) : (body ? '[' + Object.prototype.toString.call(body) + ']' : null);
                         ring.push(rec); if (ring.length > 12) ring.shift();
                         this.addEventListener('load', () => { try { rec.status = this.status; rec.reply = mask(String(this.responseText || '').replace(/\s+/g, ' ')).slice(0, 700); } catch (e) { /* ignore */ } });
                     }
@@ -185,6 +185,18 @@ tnt.ikariam.install = function () {
             XMLHttpRequest.prototype.__tntSpy = true;
         }
         tnt.debug?.probe?.('requests: the game\'s own XHR calls (last 12: url, form body, start of reply)', () => tnt.ikariam._requestRing || 'not installed (XHR not reachable from the script?)');
+        tnt.debug?.probe?.('training form: Barracks / Shipyard (open it first)', () => {
+            if (typeof document === 'undefined') return null;
+            const view = document.querySelector('#barracks, #shipyard');
+            if (!view) return 'no Barracks or Shipyard window is open';
+            const flat = (t) => String(t || '').replace(/\s+/g, ' ').replace(/(actionRequest[^>]*value=")[0-9a-f]+/gi, '$1***');
+            const form = view.querySelector('form') || document.querySelector('#mainview form');
+            return {
+                view: view.id,
+                form: form ? { id: form.id, action: form.getAttribute('action'), fields: [...form.querySelectorAll('input, select')].map(i => `${i.name || i.id}=${i.name === 'actionRequest' ? '***' : i.value}`).slice(0, 60) } : null,
+                html: flat((form || view).innerHTML).slice(0, 6000),
+            };
+        });
         tnt.debug?.probe?.('academy: scientists slider and view (open the Academy first)', () => {
             if (typeof document === 'undefined') return null;
             const sl = typeof ikariam !== 'undefined' ? ikariam.controller?.sliders : null;

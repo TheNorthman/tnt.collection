@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Build menu on the Army and Navy handles (3.6.0-dev.12)
+- Right click a Big Full handle: "Build missing" and "Build new Army / Navy", each "In this town", "On the island" or "In the Empire", and a remembered "By sulfur cost" / "By time" choice.
+- A plan window shows which town would train what, the resources and citizens, how long each queue is busy, and what cannot be built. The Build button is off: the game's training order is not recorded yet, so nothing is sent.
+- "By time" only compares towns (Barracks / Shipyard level and running queue); training time per unit is not known yet.
+- Dev report: a probe for the Barracks / Shipyard training form; the request list keeps longer form bodies.
+- Unverified in the game.
+
 ### Big Full Navy handles (3.6.0-dev.11)
 - Ronny's Station fleets previews: the same handles on the Navy table. Big Full Navy (TNT default): 35 Steam Rams, 84 Ballista Ships, 36 Ram Ships, 25 Diving Boats, 6 Balloon Carriers, 30 Paddle Speedboats, 3 Tenders (the Tender count is a proposal). The gear of the Navy table has a "Full navy" line for own numbers (setting `fullNavy`). Dragging a handle deploys exactly those ships (dry run setting applies).
 - Unverified in the game, including a real send of ships.

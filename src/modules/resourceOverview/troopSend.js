@@ -5,6 +5,9 @@ import { tnt } from '../../core/tnt.js';
 import { applyTransfer } from '../../shared/troopLedger.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { forceBoxes, fullSet, FULL_FORCES } from '../../shared/fullForce.js';
+import { planBuild, townsInScope, BUILD_RESOURCES } from '../../shared/buildPlan.js';
+import { pendingUnits } from '../../shared/trainingQueue.js';
+import { TNT_UNIT_STATS } from '../../ikariam/static/unitStats.js';
 
 const sel = new Set();            // 'cityId|code'
 let selKind = null;               // 'army' | 'fleet'
@@ -169,19 +172,115 @@ function bindDrag() {
 }
 
 // ---- right-click menu and the dialog ----
-function closeMenu() { document.getElementById('tntTroopMenu')?.remove(); }
-function menu(x, y, items) {
-    closeMenu();
-    const m = document.createElement('div'); m.id = 'tntTroopMenu';
+function closeMenu() { document.querySelectorAll('.tnt_troopmenu').forEach(m => m.remove()); }
+function menuBox(x, y) {
+    const m = document.createElement('div'); m.className = 'tnt_troopmenu';
     m.style.cssText = `position:fixed;left:${x}px;top:${y}px;z-index:100002;background:#fdf7dd;border:1px solid #542c0f;box-shadow:2px 2px 6px rgba(0,0,0,.4);font:12px Arial,sans-serif;min-width:200px;padding:2px 0`;
+    return m;
+}
+// items: null = a line, { label, run } or { label, sub: items } (opens beside it on hover), off = greyed
+function fill(m, items) {
+    let child = null;
+    const shut = () => { while (child) { child.el.remove(); child = child.next; } };
     items.forEach(it => {
         if (!it) { const hr = document.createElement('div'); hr.style.cssText = 'border-top:1px solid #d9c79a;margin:2px 0'; m.appendChild(hr); return; }
-        const d = document.createElement('div'); d.textContent = it.label;
+        const d = document.createElement('div'); d.textContent = it.label + (it.sub ? '  ▸' : '');
         d.style.cssText = `padding:4px 12px;${it.off ? 'color:#9a9078;' : 'cursor:pointer;'}`;
-        if (!it.off) { d.onmouseenter = () => { d.style.background = '#e9d9a8'; }; d.onmouseleave = () => { d.style.background = ''; }; d.onclick = () => { closeMenu(); it.run(); }; }
+        d.onmouseenter = () => {
+            [...m.children].forEach(c => { c.style.background = ''; });
+            shut();
+            if (it.off) return;
+            d.style.background = '#e9d9a8';
+            if (!it.sub) return;
+            const r = d.getBoundingClientRect(), el = menuBox(r.right, r.top - 3);
+            fill(el, it.sub); document.body.appendChild(el); keepOnScreen(el, r.left);
+            child = { el };
+        };
+        if (!it.off && !it.sub) d.onclick = (e) => { e.stopPropagation(); closeMenu(); it.run(); };
         m.appendChild(d);
     });
+}
+// a menu that would leave the window opens to the left of its anchor (or moves up)
+function keepOnScreen(m, anchorLeft) {
+    const r = m.getBoundingClientRect();
+    if (r.right > window.innerWidth) m.style.left = `${Math.max(0, anchorLeft - r.width)}px`;
+    if (r.bottom > window.innerHeight) m.style.top = `${Math.max(0, window.innerHeight - r.height - 2)}px`;
+}
+function menu(x, y, items) {
+    closeMenu();
+    const m = menuBox(x, y);
+    fill(m, items);
     document.body.appendChild(m);
+    keepOnScreen(m, x);
+}
+
+// ---- building an army or navy from a handle (right click) ----
+const BUILD_SCOPES = [['town', 'In this town'], ['island', 'On the island'], ['empire', 'In the Empire']];
+const buildBy = () => (tnt.settings.get('buildBy', 'sulfur') === 'time' ? 'time' : 'sulfur');
+const unitLabel = (kind, code) => (kind === 'army' ? TNT_ARMY_UNITS : TNT_FLEET_UNITS).find(u => u.code === code)?.name || code;
+const unitList = (kind, units) => Object.entries(units).map(([c, n]) => `${n} ${unitLabel(kind, c)}`).join(', ');
+const batchesOf = (cityId, kind) => tnt.data.storage.training?.[cityId]?.[kind]?.batches || [];
+
+// what the menu entry should build: mode 'missing' = fill up the handle's army (less what is in training in that town), 'new' = one whole set
+function wantedFor(kind, cityId, index, mode) {
+    const force = FULL_FORCES[kind], set = fullSet(tnt.settings.get(force.setting), force.defaults);
+    if (mode === 'new') return { wanted: set, training: {} };
+    const box = forceBoxes(tnt.data.storage.city?.[cityId]?.[kind], set)[index];
+    const pending = pendingUnits(batchesOf(cityId, kind), Date.now()).units;
+    const wanted = {}, training = {};
+    for (const [code, n] of Object.entries(box?.missing || {})) {
+        const t = Math.min(n, pending[code] || 0);
+        if (t > 0) training[code] = t;
+        if (n > t) wanted[code] = n - t;
+    }
+    return { wanted, training };
+}
+
+function planWindow(kind, cityId, index, mode, scope) {
+    const by = buildBy(), force = FULL_FORCES[kind], cities = tnt.data.storage.city || {};
+    const { wanted, training } = wantedFor(kind, cityId, index, mode);
+    const now = Date.now();
+    const towns = townsInScope(cities, cityId, scope).map(t => ({ ...t, queueSecs: Math.max(0, ...batchesOf(t.id, kind).map(b => (b.endAt - now) / 1000)) }));
+    const owned = {};
+    Object.values(cities).forEach(c => Object.entries(c?.[kind] || {}).forEach(([code, n]) => { owned[code] = (owned[code] || 0) + n; }));
+    const plan = planBuild({ wanted, towns, stats: TNT_UNIT_STATS, by, research: tnt.data.storage.research || {}, owned });
+    const num = (n) => Number(n || 0).toLocaleString('en-US');
+    const res = BUILD_RESOURCES.filter(r => plan.total[r]);
+    const resName = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Crystal', sulfur: 'Sulfur' };
+    const cell = (v, head) => `<${head ? 'th' : 'td'} style="border:1px solid #d9c79a;padding:3px 6px;vertical-align:top;text-align:${head ? 'center' : 'right'}">${v}</${head ? 'th' : 'td'}>`;
+    const left = (v) => `<td style="border:1px solid #d9c79a;padding:3px 6px;vertical-align:top;max-width:280px">${v}</td>`;
+    const wait = (s) => (s > 0 ? (s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m` : `${Math.ceil(s / 60)}m`) : 'now');
+    let html = `<div style="font-weight:bold;margin-bottom:6px">${mode === 'new' ? `Build a new ${force.name}` : `Build what is missing for the ${force.name}`} in ${cityName(cityId)}: ${BUILD_SCOPES.find(x => x[0] === scope)[1].toLowerCase()}, by ${by === 'time' ? 'time' : 'sulfur cost'}</div>`;
+    if (plan.orders.length) {
+        html += `<table style="border-collapse:collapse;font:12px Arial,sans-serif"><tr>${cell('Town', true)}${cell('Units', true)}${res.map(r => cell(resName[r], true)).join('')}${cell('Citizens', true)}${cell('Queue free', true)}</tr>`
+            + plan.orders.map(o => `<tr>${left(cityName(o.id))}${left(unitList(kind, o.units))}${res.map(r => cell(num(o.cost[r]))).join('')}${cell(num(o.citizens))}${cell(wait(o.queueSecs))}</tr>`).join('')
+            + `<tr style="font-weight:bold">${left('Total')}${left('')}${res.map(r => cell(num(plan.total[r]))).join('')}${cell(num(plan.citizens))}${cell('')}</tr></table>`;
+    } else if (!Object.keys(plan.short).length) html += '<div>Nothing to build.</div>';
+    if (Object.keys(training).length) html += `<div style="margin-top:6px">Already in training here: ${unitList(kind, training)}</div>`;
+    const short = Object.entries(plan.short);
+    if (short.length) html += `<div style="margin-top:6px;color:#a02818">Cannot be built: ${short.map(([c, x]) => `${x.n} ${unitLabel(kind, c)} (${x.why})`).join(', ')}</div>`;
+    html += '<div style="margin-top:6px;color:#7a6a48">Training time is not known to TNT yet. TNT cannot place the order yet either: nothing is sent.</div>'
+        + '<div style="margin-top:8px;text-align:right"><button data-a="go" disabled>Build</button> <button data-a="no">Close</button></div>';
+    document.getElementById('tntTroopDlg')?.remove();
+    const d = document.createElement('div'); d.id = 'tntTroopDlg';
+    d.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);max-height:70vh;overflow:auto;z-index:100003;background:#fdf7dd;border:2px solid #542c0f;padding:10px 14px;font:12px Arial,sans-serif;box-shadow:3px 3px 10px rgba(0,0,0,.5);white-space:normal;min-width:420px';
+    d.innerHTML = html;
+    document.body.appendChild(d);
+    d.onclick = (e) => { if (e.target.dataset?.a === 'no') d.remove(); };
+}
+
+function handleMenu(x, y, handle) {
+    const kind = handle.dataset.kind, cityId = String(handle.dataset.cityId), index = Number(handle.dataset.box);
+    const complete = !Object.keys(wantedFor(kind, cityId, index, 'missing').wanted).length;
+    const scopes = (mode) => BUILD_SCOPES.map(([scope, label]) => ({ label, run: () => planWindow(kind, cityId, index, mode, scope) }));
+    const pick = (value, label) => ({ label: `${buildBy() === value ? '☑' : '☐'} ${label}`, run: () => { tnt.settings.set('buildBy', value); handleMenu(x, y, handle); } });
+    menu(x, y, [
+        { label: complete ? 'Build missing (nothing is missing)' : 'Build missing', off: complete, sub: scopes('missing') },
+        { label: `Build new ${kind === 'army' ? 'Army' : 'Navy'}`, sub: scopes('new') },
+        null,
+        pick('sulfur', 'By sulfur cost'),
+        pick('time', 'By time'),
+    ]);
 }
 
 function dialog(dstId) {
@@ -205,6 +304,13 @@ function dialog(dstId) {
 }
 
 function onContext(e) {
+    const handle = e.target.closest?.('.tnt_fullbox');
+    if (handle) {
+        e.preventDefault();
+        $(handle).trigger('mouseout');   // its tooltip would cover the menu
+        handleMenu(e.clientX, e.clientY, handle);
+        return;
+    }
     const td = e.target.closest?.(`${TABLES.split(', ').map(t => t + ' td').join(', ')}`);
     if (!td) return;
     const table = td.closest('table'), kind = table.id === 'tnt_army_table' ? 'army' : 'fleet';
@@ -237,7 +343,7 @@ export function bind() {
     document.addEventListener('click', (e) => {
         if (!e.target.closest) return;
         const cell = e.target.closest(`${TABLES.split(', ').map(t => t + ' td').join(', ')}`);
-        const menuEl = e.target.closest('#tntTroopMenu'); if (!menuEl) closeMenu();
+        const menuEl = e.target.closest('.tnt_troopmenu'); if (!menuEl) closeMenu();
         if (!cell || cell.classList.contains('tnt_config_cell') || e.target.closest('.tnt_fullbox')) return;   // an army handle is for dragging, a click on it sends nothing
         const table = cell.closest('table'), kind = table.id === 'tnt_army_table' ? 'army' : 'fleet';
         const cityId = cell.closest('tr')?.dataset.cityId;

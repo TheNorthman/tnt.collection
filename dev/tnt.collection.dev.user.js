@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.11
+// @version      3.6.0-dev.12
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3476,7 +3476,7 @@
             const rec = this.__tnt;
             if (rec) {
               rec.at = (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8);
-              rec.body = typeof body === "string" ? mask(body).slice(0, 600) : body ? "[" + Object.prototype.toString.call(body) + "]" : null;
+              rec.body = typeof body === "string" ? mask(body).slice(0, 1500) : body ? "[" + Object.prototype.toString.call(body) + "]" : null;
               ring.push(rec);
               if (ring.length > 12) ring.shift();
               this.addEventListener("load", () => {
@@ -3494,6 +3494,18 @@
         XMLHttpRequest.prototype.__tntSpy = true;
       }
       tnt.debug?.probe?.("requests: the game's own XHR calls (last 12: url, form body, start of reply)", () => tnt.ikariam._requestRing || "not installed (XHR not reachable from the script?)");
+      tnt.debug?.probe?.("training form: Barracks / Shipyard (open it first)", () => {
+        if (typeof document === "undefined") return null;
+        const view = document.querySelector("#barracks, #shipyard");
+        if (!view) return "no Barracks or Shipyard window is open";
+        const flat = (t) => String(t || "").replace(/\s+/g, " ").replace(/(actionRequest[^>]*value=")[0-9a-f]+/gi, "$1***");
+        const form = view.querySelector("form") || document.querySelector("#mainview form");
+        return {
+          view: view.id,
+          form: form ? { id: form.id, action: form.getAttribute("action"), fields: [...form.querySelectorAll("input, select")].map((i) => `${i.name || i.id}=${i.name === "actionRequest" ? "***" : i.value}`).slice(0, 60) } : null,
+          html: flat((form || view).innerHTML).slice(0, 6e3)
+        };
+      });
       tnt.debug?.probe?.("academy: scientists slider and view (open the Academy first)", () => {
         if (typeof document === "undefined") return null;
         const sl = typeof ikariam !== "undefined" ? ikariam.controller?.sliders : null;
@@ -6774,10 +6786,10 @@ ${line}
     return `<span style="${chipStyle(kind)}">${lab}${val2}${un}</span>`;
   }
   function bar({ pct: pct3, label = "", right = "", kind = "ok", thin = false, glow = false }) {
-    const fill = { ok: "#7cc47c", warn: "#f2c744", bad: "#ea6b62", info: "#8fb8e0" }[kind] || "#7cc47c";
+    const fill2 = { ok: "#7cc47c", warn: "#f2c744", bad: "#ea6b62", info: "#8fb8e0" }[kind] || "#7cc47c";
     const p = Math.max(0, Math.min(100, Number.isFinite(pct3) ? pct3 : 0));
     const text2 = thin ? "" : `<span style="position:absolute;left:0;right:0;top:0;bottom:0;padding:0 5px;font-size:10.5px;font-weight:bold;line-height:${thin ? 7 : 14}px;color:#000;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;"><span style="float:left;">${label}</span><span style="float:right;">${right}</span></span>`;
-    return `<div style="position:relative;height:${thin ? 7 : 15}px;border:1px solid ${glow ? "#2e8b2e" : "rgba(0,0,0,.35)"};border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;${glow ? "box-shadow:0 0 0 1px #2e8b2e,0 0 6px 2px rgba(60,200,60,.75);" : ""}"><span style="position:absolute;left:0;top:0;bottom:0;width:${p}%;background:${fill};"></span>${text2}</div>`;
+    return `<div style="position:relative;height:${thin ? 7 : 15}px;border:1px solid ${glow ? "#2e8b2e" : "rgba(0,0,0,.35)"};border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;${glow ? "box-shadow:0 0 0 1px #2e8b2e,0 0 6px 2px rgba(60,200,60,.75);" : ""}"><span style="position:absolute;left:0;top:0;bottom:0;width:${p}%;background:${fill2};"></span>${text2}</div>`;
   }
   function zoneBar({ pct: pct3, zones, label = "", right = "" }) {
     const p = Math.max(0, Math.min(100, Number.isFinite(pct3) ? pct3 : 0));
@@ -11725,6 +11737,78 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     return box2.full ? "#3fae3f" : `hsl(${Math.round(55 * box2.ratio)}, 90%, 50%)`;
   }
 
+  // src/shared/buildPlan.js
+  var BUILD_RESOURCES = ["wood", "wine", "marble", "crystal", "sulfur"];
+  var SPEED_PER_LEVEL = 1.05;
+  var WORK_PER_SECOND = 1;
+  function unitCost(stats, city) {
+    const red = reducerLevels(city?.buildings), out = {};
+    for (const r of BUILD_RESOURCES) if (stats.cost?.[r]) out[r] = Math.ceil(stats.cost[r] * (1 - Math.min(50, red[r] || 0) / 100) - 1e-9);
+    return out;
+  }
+  function townsInScope(cities, cityId, scope) {
+    const own = Object.entries(cities || {}).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => ({ id: String(id), city: c }));
+    if (scope === "empire") return own;
+    const here = cities?.[cityId];
+    if (scope === "town" || !here) return own.filter((t) => t.id === String(cityId));
+    const same3 = (c) => here.islandId && c.islandId ? String(here.islandId) === String(c.islandId) : !!here.cityIslandCoords && here.cityIslandCoords === c.cityIslandCoords;
+    return own.filter((t) => t.id === String(cityId) || same3(t.city));
+  }
+  function planBuild({ wanted, towns, stats, by = "sulfur", research = {}, owned = {} }) {
+    const state3 = (towns || []).map((t) => ({
+      id: t.id,
+      city: t.city,
+      queueSecs: t.queueSecs || 0,
+      work: (t.queueSecs || 0) * WORK_PER_SECOND,
+      left: Object.fromEntries(BUILD_RESOURCES.map((r) => [r, Number.isFinite(t.city?.[r]) ? t.city[r] : 0])),
+      citizensLeft: Number.isFinite(parseInt(t.city?.citizens)) ? parseInt(t.city.citizens) : 0,
+      units: {},
+      cost: {},
+      citizens: 0
+    }));
+    const short = {};
+    const codes = Object.keys(wanted || {}).filter((c) => wanted[c] > 0 && stats[c]).sort((a, b) => (stats[b].cost.sulfur || 0) - (stats[a].cost.sulfur || 0));
+    for (const code of codes) {
+      const s = stats[code], req = s.req;
+      const eligible = state3.filter((t) => {
+        const level = buildingLevel(t.city, req.building === 5 ? "shipyard" : "barracks");
+        return level !== null && level >= req.level && unitStatus(req, t.city, research, (owned[code] || 0) > 0).ok !== false;
+      });
+      let n2 = wanted[code];
+      if (!eligible.length) {
+        short[code] = { n: n2, why: req.research && research[req.research.id] === false && !owned[code] ? `needs research ${req.research.name}` : `needs ${req.buildingName} level ${req.level}` };
+        continue;
+      }
+      const info = new Map(eligible.map((t) => {
+        const cost = unitCost(s, t.city), level = buildingLevel(t.city, req.building === 5 ? "shipyard" : "barracks");
+        const work = BUILD_RESOURCES.reduce((a, r) => a + (s.cost[r] || 0), 0) / Math.pow(SPEED_PER_LEVEL, level);
+        return [t, { cost, level, work }];
+      }));
+      const canPay = (t) => t.citizensLeft >= s.citizens && Object.entries(info.get(t).cost).every(([r, v]) => t.left[r] >= v);
+      const cheapest = (a, b) => (info.get(a).cost.sulfur || 0) - (info.get(b).cost.sulfur || 0) || BUILD_RESOURCES.reduce((x, r) => x + (info.get(a).cost[r] || 0) - (info.get(b).cost[r] || 0), 0) || info.get(b).level - info.get(a).level || a.work - b.work;
+      const soonest = (a, b) => a.work + info.get(a).work - (b.work + info.get(b).work) || cheapest(a, b);
+      while (n2 > 0) {
+        const t = eligible.filter(canPay).sort(by === "time" ? soonest : cheapest)[0];
+        if (!t) break;
+        const { cost, work } = info.get(t);
+        t.units[code] = (t.units[code] || 0) + 1;
+        for (const [r, v] of Object.entries(cost)) {
+          t.left[r] -= v;
+          t.cost[r] = (t.cost[r] || 0) + v;
+        }
+        t.citizensLeft -= s.citizens;
+        t.citizens += s.citizens;
+        t.work += work;
+        n2--;
+      }
+      if (n2 > 0) short[code] = { n: n2, why: "not enough resources or free citizens" };
+    }
+    const orders = state3.filter((t) => Object.keys(t.units).length).map(({ id, units, cost, citizens, queueSecs }) => ({ id, units, cost, citizens, queueSecs }));
+    const total = {};
+    for (const o of orders) for (const [r, v] of Object.entries(o.cost)) total[r] = (total[r] || 0) + v;
+    return { orders, total, citizens: orders.reduce((a, o) => a + o.citizens, 0), short };
+  }
+
   // src/modules/resourceOverview/troopSend.js
   var sel = /* @__PURE__ */ new Set();
   var selKind = null;
@@ -11918,13 +12002,22 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     });
   }
   function closeMenu() {
-    document.getElementById("tntTroopMenu")?.remove();
+    document.querySelectorAll(".tnt_troopmenu").forEach((m) => m.remove());
   }
-  function menu(x, y, items) {
-    closeMenu();
+  function menuBox(x, y) {
     const m = document.createElement("div");
-    m.id = "tntTroopMenu";
+    m.className = "tnt_troopmenu";
     m.style.cssText = `position:fixed;left:${x}px;top:${y}px;z-index:100002;background:#fdf7dd;border:1px solid #542c0f;box-shadow:2px 2px 6px rgba(0,0,0,.4);font:12px Arial,sans-serif;min-width:200px;padding:2px 0`;
+    return m;
+  }
+  function fill(m, items) {
+    let child = null;
+    const shut = () => {
+      while (child) {
+        child.el.remove();
+        child = child.next;
+      }
+    };
     items.forEach((it) => {
       if (!it) {
         const hr = document.createElement("div");
@@ -11933,23 +12026,109 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         return;
       }
       const d = document.createElement("div");
-      d.textContent = it.label;
+      d.textContent = it.label + (it.sub ? "  \u25B8" : "");
       d.style.cssText = `padding:4px 12px;${it.off ? "color:#9a9078;" : "cursor:pointer;"}`;
-      if (!it.off) {
-        d.onmouseenter = () => {
-          d.style.background = "#e9d9a8";
-        };
-        d.onmouseleave = () => {
-          d.style.background = "";
-        };
-        d.onclick = () => {
-          closeMenu();
-          it.run();
-        };
-      }
+      d.onmouseenter = () => {
+        [...m.children].forEach((c) => {
+          c.style.background = "";
+        });
+        shut();
+        if (it.off) return;
+        d.style.background = "#e9d9a8";
+        if (!it.sub) return;
+        const r = d.getBoundingClientRect(), el = menuBox(r.right, r.top - 3);
+        fill(el, it.sub);
+        document.body.appendChild(el);
+        keepOnScreen(el, r.left);
+        child = { el };
+      };
+      if (!it.off && !it.sub) d.onclick = (e) => {
+        e.stopPropagation();
+        closeMenu();
+        it.run();
+      };
       m.appendChild(d);
     });
+  }
+  function keepOnScreen(m, anchorLeft) {
+    const r = m.getBoundingClientRect();
+    if (r.right > window.innerWidth) m.style.left = `${Math.max(0, anchorLeft - r.width)}px`;
+    if (r.bottom > window.innerHeight) m.style.top = `${Math.max(0, window.innerHeight - r.height - 2)}px`;
+  }
+  function menu(x, y, items) {
+    closeMenu();
+    const m = menuBox(x, y);
+    fill(m, items);
     document.body.appendChild(m);
+    keepOnScreen(m, x);
+  }
+  var BUILD_SCOPES = [["town", "In this town"], ["island", "On the island"], ["empire", "In the Empire"]];
+  var buildBy = () => tnt.settings.get("buildBy", "sulfur") === "time" ? "time" : "sulfur";
+  var unitLabel = (kind, code) => (kind === "army" ? TNT_ARMY_UNITS : TNT_FLEET_UNITS).find((u) => u.code === code)?.name || code;
+  var unitList = (kind, units) => Object.entries(units).map(([c, n2]) => `${n2} ${unitLabel(kind, c)}`).join(", ");
+  var batchesOf = (cityId, kind) => tnt.data.storage.training?.[cityId]?.[kind]?.batches || [];
+  function wantedFor(kind, cityId, index, mode) {
+    const force = FULL_FORCES[kind], set = fullSet(tnt.settings.get(force.setting), force.defaults);
+    if (mode === "new") return { wanted: set, training: {} };
+    const box2 = forceBoxes(tnt.data.storage.city?.[cityId]?.[kind], set)[index];
+    const pending2 = pendingUnits(batchesOf(cityId, kind), Date.now()).units;
+    const wanted = {}, training = {};
+    for (const [code, n2] of Object.entries(box2?.missing || {})) {
+      const t = Math.min(n2, pending2[code] || 0);
+      if (t > 0) training[code] = t;
+      if (n2 > t) wanted[code] = n2 - t;
+    }
+    return { wanted, training };
+  }
+  function planWindow(kind, cityId, index, mode, scope) {
+    const by = buildBy(), force = FULL_FORCES[kind], cities = tnt.data.storage.city || {};
+    const { wanted, training } = wantedFor(kind, cityId, index, mode);
+    const now = Date.now();
+    const towns = townsInScope(cities, cityId, scope).map((t) => ({ ...t, queueSecs: Math.max(0, ...batchesOf(t.id, kind).map((b) => (b.endAt - now) / 1e3)) }));
+    const owned = {};
+    Object.values(cities).forEach((c) => Object.entries(c?.[kind] || {}).forEach(([code, n2]) => {
+      owned[code] = (owned[code] || 0) + n2;
+    }));
+    const plan2 = planBuild({ wanted, towns, stats: TNT_UNIT_STATS, by, research: tnt.data.storage.research || {}, owned });
+    const num12 = (n2) => Number(n2 || 0).toLocaleString("en-US");
+    const res = BUILD_RESOURCES.filter((r) => plan2.total[r]);
+    const resName = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal", sulfur: "Sulfur" };
+    const cell = (v, head) => `<${head ? "th" : "td"} style="border:1px solid #d9c79a;padding:3px 6px;vertical-align:top;text-align:${head ? "center" : "right"}">${v}</${head ? "th" : "td"}>`;
+    const left = (v) => `<td style="border:1px solid #d9c79a;padding:3px 6px;vertical-align:top;max-width:280px">${v}</td>`;
+    const wait = (s) => s > 0 ? s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m` : `${Math.ceil(s / 60)}m` : "now";
+    let html = `<div style="font-weight:bold;margin-bottom:6px">${mode === "new" ? `Build a new ${force.name}` : `Build what is missing for the ${force.name}`} in ${cityName(cityId)}: ${BUILD_SCOPES.find((x) => x[0] === scope)[1].toLowerCase()}, by ${by === "time" ? "time" : "sulfur cost"}</div>`;
+    if (plan2.orders.length) {
+      html += `<table style="border-collapse:collapse;font:12px Arial,sans-serif"><tr>${cell("Town", true)}${cell("Units", true)}${res.map((r) => cell(resName[r], true)).join("")}${cell("Citizens", true)}${cell("Queue free", true)}</tr>` + plan2.orders.map((o) => `<tr>${left(cityName(o.id))}${left(unitList(kind, o.units))}${res.map((r) => cell(num12(o.cost[r]))).join("")}${cell(num12(o.citizens))}${cell(wait(o.queueSecs))}</tr>`).join("") + `<tr style="font-weight:bold">${left("Total")}${left("")}${res.map((r) => cell(num12(plan2.total[r]))).join("")}${cell(num12(plan2.citizens))}${cell("")}</tr></table>`;
+    } else if (!Object.keys(plan2.short).length) html += "<div>Nothing to build.</div>";
+    if (Object.keys(training).length) html += `<div style="margin-top:6px">Already in training here: ${unitList(kind, training)}</div>`;
+    const short = Object.entries(plan2.short);
+    if (short.length) html += `<div style="margin-top:6px;color:#a02818">Cannot be built: ${short.map(([c, x]) => `${x.n} ${unitLabel(kind, c)} (${x.why})`).join(", ")}</div>`;
+    html += '<div style="margin-top:6px;color:#7a6a48">Training time is not known to TNT yet. TNT cannot place the order yet either: nothing is sent.</div><div style="margin-top:8px;text-align:right"><button data-a="go" disabled>Build</button> <button data-a="no">Close</button></div>';
+    document.getElementById("tntTroopDlg")?.remove();
+    const d = document.createElement("div");
+    d.id = "tntTroopDlg";
+    d.style.cssText = "position:fixed;left:50%;top:18%;transform:translateX(-50%);max-height:70vh;overflow:auto;z-index:100003;background:#fdf7dd;border:2px solid #542c0f;padding:10px 14px;font:12px Arial,sans-serif;box-shadow:3px 3px 10px rgba(0,0,0,.5);white-space:normal;min-width:420px";
+    d.innerHTML = html;
+    document.body.appendChild(d);
+    d.onclick = (e) => {
+      if (e.target.dataset?.a === "no") d.remove();
+    };
+  }
+  function handleMenu(x, y, handle) {
+    const kind = handle.dataset.kind, cityId = String(handle.dataset.cityId), index = Number(handle.dataset.box);
+    const complete = !Object.keys(wantedFor(kind, cityId, index, "missing").wanted).length;
+    const scopes = (mode) => BUILD_SCOPES.map(([scope, label]) => ({ label, run: () => planWindow(kind, cityId, index, mode, scope) }));
+    const pick = (value, label) => ({ label: `${buildBy() === value ? "\u2611" : "\u2610"} ${label}`, run: () => {
+      tnt.settings.set("buildBy", value);
+      handleMenu(x, y, handle);
+    } });
+    menu(x, y, [
+      { label: complete ? "Build missing (nothing is missing)" : "Build missing", off: complete, sub: scopes("missing") },
+      { label: `Build new ${kind === "army" ? "Army" : "Navy"}`, sub: scopes("new") },
+      null,
+      pick("sulfur", "By sulfur cost"),
+      pick("time", "By time")
+    ]);
   }
   function dialog(dstId) {
     const rows2 = [...sel].map((k) => {
@@ -11981,6 +12160,13 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     };
   }
   function onContext(e) {
+    const handle = e.target.closest?.(".tnt_fullbox");
+    if (handle) {
+      e.preventDefault();
+      $(handle).trigger("mouseout");
+      handleMenu(e.clientX, e.clientY, handle);
+      return;
+    }
     const td = e.target.closest?.(`${TABLES.split(", ").map((t) => t + " td").join(", ")}`);
     if (!td) return;
     const table = td.closest("table"), kind = table.id === "tnt_army_table" ? "army" : "fleet";
@@ -12026,7 +12212,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     document.addEventListener("click", (e) => {
       if (!e.target.closest) return;
       const cell = e.target.closest(`${TABLES.split(", ").map((t) => t + " td").join(", ")}`);
-      const menuEl = e.target.closest("#tntTroopMenu");
+      const menuEl = e.target.closest(".tnt_troopmenu");
       if (!menuEl) closeMenu();
       if (!cell || cell.classList.contains("tnt_config_cell") || e.target.closest(".tnt_fullbox")) return;
       const table = cell.closest("table"), kind = table.id === "tnt_army_table" ? "army" : "fleet";
@@ -14637,13 +14823,13 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const incSum = cityId ? cargoTotals(incomingTo(tnt.data.storage.movements, cityId, Date.now(), key2))[key2] || 0 : 0;
       let storeBar = null;
       if (pct3 !== null) {
-        const fill = { ok: "#7cc47c", warn: "#f2c744", bad: "#ea6b62", info: "#8fb8e0" }[storageKind(pct3)] || "#7cc47c";
+        const fill2 = { ok: "#7cc47c", warn: "#f2c744", bad: "#ea6b62", info: "#8fb8e0" }[storageKind(pct3)] || "#7cc47c";
         const known = f.stock, est = f.estimate !== null && f.seenAgo > 120 ? Math.round(f.estimate) : null;
         const base = est !== null ? est : known, tilde = est !== null ? "~" : "";
         const since = est !== null ? est - known : 0;
         const minW = f.capacity * 0.02, w = (n2) => n2 > 0 ? Math.max(n2, minW) : 0;
         const room = Math.max(0, f.capacity - Math.max(base, known)), inc = Math.min(incSum, room);
-        const parts = [{ n: w(Math.min(known, base, f.capacity)), color: fill, title: `last known ${fmt(known)}` }];
+        const parts = [{ n: w(Math.min(known, base, f.capacity)), color: fill2, title: `last known ${fmt(known)}` }];
         if (since !== 0) parts.push({ n: w(Math.abs(since)), color: since > 0 ? "#f2a23c" : "#ea6b62", title: since > 0 ? `made since: +${fmt(since)}` : `used since: ${fmt(since)}` });
         if (inc > 0) parts.push({ n: w(inc), color: "#b98a50", title: `on its way ${fmt(incSum)}` });
         const used = parts.reduce((a, g) => a + g.n, 0);
@@ -15910,9 +16096,9 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       let open = 0;
       [[wood, 0, "Wood"], [lux, luxIdx, "Luxury"]].forEach(([m, idx, name]) => {
         if (!m || idx === null) return;
-        const o = Math.max(0, m.max - m.workers), fill = m.max ? Math.min(100, Math.round(m.workers / m.max * 100)) : 0;
+        const o = Math.max(0, m.max - m.workers), fill2 = m.max ? Math.min(100, Math.round(m.workers / m.max * 100)) : 0;
         open += o;
-        const bar3 = `<span title="${fill}% of the places are worked" style="position:relative;display:block;margin-left:14px;min-width:110px;text-align:right;"><span style="position:absolute;left:0;right:0;top:1px;bottom:1px;background:rgba(0,0,0,.12);border-radius:2px;"></span><span style="position:absolute;left:0;width:${fill}%;top:1px;bottom:1px;background:${o > 0 ? "#f2a23c" : "#7cc47c"};border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${bold(fmt(m.workers))} / ${fmt(m.max)}</span></span>`;
+        const bar3 = `<span title="${fill2}% of the places are worked" style="position:relative;display:block;margin-left:14px;min-width:110px;text-align:right;"><span style="position:absolute;left:0;right:0;top:1px;bottom:1px;background:rgba(0,0,0,.12);border-radius:2px;"></span><span style="position:absolute;left:0;width:${fill2}%;top:1px;bottom:1px;background:${o > 0 ? "#f2a23c" : "#7cc47c"};border-radius:2px;"></span><span style="position:relative;padding-right:3px;">${bold(fmt(m.workers))} / ${fmt(m.max)}</span></span>`;
         rows2.push({ sw: null, cells: [`${ic(idx)} ${name} mine`, bar3, bold(fmt(o), o > 0 ? TIP_COLORS.green : void 0)] });
       });
       const tops = rows2.length ? [[frame("Mines", tnt.tooltip.legendTable(["", "Workers", "Open"], rows2, [], 1))]] : [];
