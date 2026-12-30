@@ -1,6 +1,6 @@
 # TNT Collection 3.6.0: features
 
-State: release 3.5.0 plus the dev builds on branch `claude.ai` up to 3.5.0-dev.137 (2026-12-28; the last section below). Every dev build has its own entry in `CHANGELOG.md` (Unreleased); nothing in the dev sections is accepted until Ronny says "resolved".
+State: release 3.6.0 (2026-12-28) plus the dev builds on branch `claude.ai` up to 3.6.0-dev.22 (2026-12-30). Every dev build has its own entry in `CHANGELOG.md` (Unreleased); nothing in the dev sections is accepted until Ronny says "resolved".
 
 TNT Collection adds an overview of all your cities to Ikariam and removes some clutter. Everything is switched on or off in **TNT Options** (the link in the top bar, next to the server time). **Close and refresh** applies the changes.
 
@@ -83,7 +83,7 @@ The script keeps its data in your browser only (localStorage). Nothing is sent a
 - Foreign cities are not collected yet (the game only shows them when you have a spy in the city).
 - The trade advisor tweak currently finds nothing to hide.
 - Mine tooltips and the Next level / Donated lines need a mine screen seen once. Other players are followed in the Intelligence Center (below).
-- Intelligence Center: players who occupy or blockade a town on an island you open are added automatically (by id) and remember which towns they hold. Field names unverified. The Mayor's Town News occupation rows ("occupied by troops/a fleet from <town>") are read as well and the owner of that town is looked up.
+- Intelligence Center: players who occupy or blockade a town on an island you open are added automatically (by id) and remember which towns they hold (island field names proven from a dev report, dev.3). The Mayor's Town News occupation rows ("occupied by troops/a fleet from <town>") are read as well and the owner of that town is looked up.
 - Intelligence Center: the first read of every highscore category is a baseline, graphs from own readings need two days, and the automatic battle reader is unconfirmed after a real General alert.
 - Players are followed by their game id, not by name: a player who renames himself stays one record (old names are kept as aliases) and the Intelligence Center links and buttons use the record key.
 - Shipping: Dry run is on by default; a real send follows the request recorded on the test account (`docs/architecture/game-mechanics.md`).
@@ -319,6 +319,7 @@ Open the Mayor's Town News: finished unit production (Barracks rows with unit pi
 
 ## Quick send of troops (dev.62, 2026-12-25)
 Army and Navy tables: click a unit cell to select it (Ctrl+click for more), click a town name to deploy everything selected there. Right click: select helpers, deploy all/half, choose amounts. Dry run is on by default (Options > Shipping). Unverified in the game.
+
 ## Big Full Army buttons (3.6.0-dev.9)
 A Big Full Army is 112 Steam Giants, 84 Sulphur Carabineers, 240 Swordsmen, 30 Mortars, 60 Gyrocopters, 30 Balloon-Bombardiers, 40 Cooks and 5 Doctors at home. In the Army table a square handle per army hangs off the right end of the town's row: green for a complete one, plus one from yellow to red for the next incomplete one (the fewer units, the redder). Hover a handle for its units and what is missing. Drag it up or down: it snaps to the row at the pointer's height, and releasing it there deploys its units to that town (Escape cancels) (the same quick send as above, so the dry run option applies). Ronny confirmed it works in the game (dev.9, 2026-12-30: a deployment of 601 units, one full army, is on its way).
 
@@ -326,7 +327,7 @@ The numbers above are the TNT defaults. The gear in the City header of the Army 
 
 The **Navy** table has the same handles for a Big Full Navy: 35 Steam Rams, 84 Ballista Ships, 36 Ram Ships, 25 Diving Boats, 6 Balloon Carriers, 30 Paddle Speedboats and 3 Tenders (dev.11). Sending ships by handle is unverified in the game.
 
-**Build menu** (dev.12, dev.13): right click a handle. "Build missing" fills up the unfinished army or navy of that handle (less what is already in training in the chosen towns); "Build new Army / Navy" is one whole set. Both can be placed "In this town", "On the island" (own towns there) or "In the Empire"; units stay where they are built. TNT reads each town's Barracks / Shipyard for cost, citizens and training time. "By sulfur cost" uses the towns where sulfur is cheapest first and spreads like "By time" where the cost is equal; "By time" spreads the units so the towns finish together, counting running queues. The plan window shows units, resources, citizens and "Done in" per town; **Build** places the orders, one town after the other, and stops at the first refusal. A row turns green when its order was accepted and red when not (dev.16). With the troops "Dry run" option on, nothing is sent. A town with none of the units has no handle, so no menu.
+**Build menu** (dev.12, dev.13): right click a handle. "Build missing" fills up the unfinished army or navy of that handle (less what is already in training in the chosen towns); "Build new Army / Navy" is one whole set. Both can be placed "In this town", "On the island" (own towns there) or "In the Empire"; units stay where they are built. TNT reads each town's Barracks / Shipyard for cost, citizens and training time. "By sulfur cost" uses the towns where sulfur is cheapest first and spreads like "By time" where the cost is equal; "By time" spreads the units so the towns finish together, counting running queues. The plan window shows units, resources, citizens and "Done in" per town; **Build** places the orders, one town after the other, and stops at the first refusal. A row turns yellow while it is ordered, green when the order was accepted and red when not (dev.16, dev.17). Crystal costs count, and a unit whose cost TNT cannot read is left out of the plan (dev.18). Army orders are confirmed to work (dev.15); ship orders were accepted in 12 of 13 towns, the reason for the 13th is not known. With the troops "Dry run" option on, nothing is sent. A town with none of the units has no handle, so no menu.
 
 - **Luxury icon before places** (dev.112): towns, islands and battle towns in the Intelligence Center carry the island's luxury good icon (own towns and tracked players' towns are matched by name for the report's 'from <town>').
 
@@ -337,8 +338,14 @@ The **Navy** table has the same handles for a Big Full Navy: 35 Steam Rams, 84 B
 
 **Profiler (dev builds only, dev.134)**: the "Copy report for Claude" report has a `## profiler (tnt.perf)` section with timings and call counts of TNT's functions, timers, observers, handlers, JSON/storage and jQuery work, plus browser long tasks and how much of each was TNT. See `docs/profiling.md`.
 
-## Dev builds after 3.5.0 (3.5.0-dev.1 to dev.137, 2026-12-25 to 2026-12-28)
-Short overview; the exact wording and the dev number of each change are in `CHANGELOG.md` (Unreleased). Accepted by Ronny ("resolved") where said, otherwise unverified in the game.
+## Other changes in the dev builds after 3.6.0 (3.6.0-dev.1 to dev.22)
+- **Transport cells** (dev.5, dev.19, dev.20): the time shown is the earliest real arrival; Army and Navy cells show up to 5 transport lines laid out as in the Resources table, soonest on top, and rows keep their height.
+- **Town Hall growth** (dev.21): the figure read last wins (Town Hall or Tavern), and opening a Town Hall updates the tables at once.
+- **Occupiers and blockaders** (dev.1-4) become tracked players, see Known limitations.
+- **Dev report** (dev.22): records the Tavern's wine form, the groundwork for a right click menu on Happiness (not built at dev.22).
+
+## Released in 3.6.0 (dev builds 3.5.0-dev.1 to dev.137, 2026-12-25 to 2026-12-28)
+Short overview; the exact wording and the dev number of each change are in `CHANGELOG.md` (3.6.0). Accepted by Ronny ("resolved") where said, otherwise unverified in the game.
 
 **City Info tables**
 - **Queued building levels** (dev.122, dev.132): the Buildings table cell shows the level the premium queue ends at ("34 ↑37", several buildings in a cell: the sum); the building tooltip has an "In queue" frame; the next-level cost is the one for queued level + 1 (the game's "Needed for level N").
