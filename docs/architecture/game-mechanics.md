@@ -518,6 +518,9 @@ Same Pillage preview and units as the level 4 and 5 towns, against a level 13 to
 - Second preview (same day): with 6 Fire Ships slots and 1 Steam Ram slot filling the front line, 36 Ram Ships filled the flanks as 6 slots of 6 (**proven**). TNT's "Big Full Navy" is 35 Steam Rams, 84 Ballista Ships, 36 Ram Ships, 25 Diving Boats, 6 Balloon Carriers, 30 Paddle Speedboats, 3 Tenders; the choice of ship per row is **assumed** from the help pages' figures.
 - The Tender sent with this fleet is not drawn on the grid (**seen**).
 
+## Mood by satisfaction figure
+From the [Ikariam fandom wiki, "Happiness"](https://ikariam.fandom.com/wiki/Happiness) (read 2026-12-30): growth per hour = satisfaction x 0.02, and by growth 6 or more is euphoric, 1 or more happy, 0 or more neutral, down to -1 unhappy, below that angry. In figures: 300+, 50-299, 0-49, -50 to -1, under -50. 29 neutral, 79 happy and 739 euphoric were seen in the game; the limits themselves are **assumed**. TNT uses them for figures it works out itself (the wine window and estimates after a wine change).
+
 ## Serving wine (recorded 2026-12-30, s62 report, dev.22)
 - **proven:** "Cheers!" sends POST index.php with `action=CityScreen&function=assignWinePerTick&cityId=…&position=<Tavern slot>&amount=<level>&backgroundView=city&currentCityId=…&templateView=tavern&actionRequest=…&ajax=1`; the reply holds `provideFeedback` type 10.
 - **proven:** the Tavern view has `select#wineAmount` (option value = level, text "410 Wine per hour", "No wine" = 0; no option is marked as chosen) and the template value `load_js.params` holds `satPerWine` (satisfied citizens per level: 0, 60, 120, 181, … 3101 at level 40).

@@ -32,15 +32,12 @@ export function empireMood(moods) {
     }
     return { face: n ? MOOD_FACES[Math.round(sum / n)] : null, n, counts };
 }
-// The mood word that goes with a satisfaction figure, learnt from the towns whose figure and word were both read from the game (the game's limits are not
-// known to us): the word of the nearest known figure. towns: [{ satisfaction, mood }]. Returns the mood word or null.
-export function moodForSatisfaction(sat, towns) {
+// The mood word that goes with a satisfaction figure, for figures TNT worked out itself. Limits from the Ikariam wiki "Happiness" (growth per hour =
+// satisfaction x 0.02); 29 neutral, 79 happy and 739 euphoric were seen in the game. Returns the Town Hall's word, or null without a figure.
+export function moodForSatisfaction(sat) {
     if (!Number.isFinite(sat)) return null;
-    let best = null;
-    for (const t of towns || []) {
-        if (!t || !Number.isFinite(t.satisfaction) || !moodFace(t.mood)) continue;
-        const d = Math.abs(t.satisfaction - sat);
-        if (!best || d < best.d) best = { d, mood: t.mood };
-    }
-    return best ? best.mood : null;
+    if (sat >= 300) return 'euphoric';
+    if (sat >= 50) return 'happy';
+    if (sat >= 0) return 'neutral';
+    return sat >= -50 ? 'sad' : 'outraged';
 }

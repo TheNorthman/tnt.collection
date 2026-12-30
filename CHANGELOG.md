@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### The wine window shows the expected smiley (3.6.0-dev.33)
+- Ronny: the Happiness column of the window has the smiley now and the one expected after **Set wine**. Estimated smileys elsewhere follow the same limits (the old guess took the nearest town's word, which could show a happy face for a low figure).
+
 ### "Set to optimal" serves the most wine to towns that are not full (3.6.0-dev.32)
 - Ronny: a full town gets the least wine that keeps its happiness above 0; a town that is not full gets the most the Tavern serves, so it grows as fast as it can.
 

@@ -3,7 +3,7 @@
 import { tnt } from '../../core/tnt.js';
 import { menu, planShell } from './troopSend.js';
 import { planWine } from '../../shared/wineLevel.js';
-import { moodForSatisfaction } from '../../shared/mood.js';
+import { moodForSatisfaction, moodFace, faceImg } from '../../shared/mood.js';
 
 const HEADER = '#tnt_resources_table [data-cityinfo="happinessHeader"]';
 const cityName = (id) => tnt.data.storage.city?.[id]?.name || String(id);
@@ -51,16 +51,19 @@ async function planWindow(ids, mode) {
         if (!d.isConnected) return;
         const plan = th && form && planWine({ mode, satisfaction: th.satisfaction, wineBonus: th.bonus?.wine, housing: th.housing, population: th.occupied, satPerWine: form.satPerWine, max: form.max });
         if (!plan) { rows.push({ id, note: 'could not be read' }); continue; }
-        rows.push({ id, plan, townHallPosition, tavernPosition, was: th.satisfaction, fromHour: form.perHour[plan.from], toHour: form.perHour[plan.level] });
+        rows.push({ id, plan, townHallPosition, tavernPosition, was: th.satisfaction, wasMood: th.mood, fromHour: form.perHour[plan.from], toHour: form.perHour[plan.level] });
     }
     orders = rows.filter(r => r.plan && r.plan.level !== r.plan.from);
     const cell = (v, align = 'right', tag = 'td') => `<${tag} style="border:1px solid #d9c79a;padding:3px 6px;text-align:${align}">${v}</${tag}>`;
     const hour = (n) => (Number.isFinite(n) ? num(n) : '?');
     const note = (r) => r.note || [!r.plan.fits ? (r.plan.full ? 'still not happy' : 'still not enough to fill the housing') : (mode !== 'max' && !r.plan.full ? 'not full, growing' : ''), r.plan.level === r.plan.from ? 'no change' : ''].filter(Boolean).join(', ');
+    // the smiley now (the game's word) and the one expected after (from the figure)
+    const face = (mood, sat) => { const f = moodFace(mood) || moodFace(moodForSatisfaction(sat)); return f ? `${faceImg(f, f)} ` : ''; };
+    const happiness = (r) => { const same = r.plan.level === r.plan.from; return `${face(r.wasMood, r.was)}${num(r.was)} → ${face(same ? r.wasMood : null, r.plan.after)}${num(r.plan.after)}`; };
     const planned = rows.filter(r => r.plan);
     const sum = (k) => planned.reduce((a, r) => a + (r[k] || 0), 0);
     body.innerHTML = `<table style="border-collapse:collapse;font:12px Arial,sans-serif"><tr>${['Town', 'Wine per hour', 'Happiness', ''].map(h => cell(h, 'center', 'th')).join('')}</tr>`
-        + rows.map(r => `<tr data-town="${r.id}">${cell(cityName(r.id), 'left')}${cell(r.plan ? `${hour(r.fromHour)} → ${hour(r.toHour)}` : '')}${cell(r.plan ? `${num(r.was)} → ${num(r.plan.after)}` : '')}${cell(note(r), 'left')}</tr>`).join('')
+        + rows.map(r => `<tr data-town="${r.id}">${cell(cityName(r.id), 'left')}${cell(r.plan ? `${hour(r.fromHour)} → ${hour(r.toHour)}` : '')}${cell(r.plan ? happiness(r) : '')}${cell(note(r), 'left')}</tr>`).join('')
         + (planned.length > 1 ? `<tr style="font-weight:bold">${cell('Total', 'left')}${cell(`${num(sum('fromHour'))} → ${num(sum('toHour'))}`)}${cell('')}${cell('')}</tr>` : '')
         + '</table>';
     go.disabled = !orders.length;
@@ -90,8 +93,7 @@ function store(o, th) {
     const fresh = Object.fromEntries(Object.entries(th || {}).filter(([k, v]) => v !== null && v !== undefined && k !== 'bonus'));
     const bonus = { ...(city.townHall?.bonus || {}), ...Object.fromEntries(Object.entries(th?.bonus || {}).filter(([, v]) => v !== null)) };
     if (!th) { fresh.satisfaction = o.plan.after; bonus.wine = (bonus.wine || 0) + (o.plan.after - o.was); }
-    const known = Object.values(tnt.data.storage.city).map(c => c.townHall).filter(t => t && !t.estimated);
-    const mood = th?.mood || moodForSatisfaction(fresh.satisfaction, known);
+    const mood = th?.mood || moodForSatisfaction(fresh.satisfaction);
     city.townHall = { ...(city.townHall || {}), ...fresh, bonus, seenAt: now, estimated: !th, ...(mood ? { mood, moodAt: now } : {}) };
     city.wineBonusNow = bonus.wine; city.wineBonusAt = now;
 }

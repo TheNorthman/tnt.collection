@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.32
+// @version      3.6.0-dev.33
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -11113,15 +11113,12 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     }
     return { face: n2 ? MOOD_FACES[Math.round(sum2 / n2)] : null, n: n2, counts };
   }
-  function moodForSatisfaction(sat, towns) {
+  function moodForSatisfaction(sat) {
     if (!Number.isFinite(sat)) return null;
-    let best = null;
-    for (const t of towns || []) {
-      if (!t || !Number.isFinite(t.satisfaction) || !moodFace(t.mood)) continue;
-      const d = Math.abs(t.satisfaction - sat);
-      if (!best || d < best.d) best = { d, mood: t.mood };
-    }
-    return best ? best.mood : null;
+    if (sat >= 300) return "euphoric";
+    if (sat >= 50) return "happy";
+    if (sat >= 0) return "neutral";
+    return sat >= -50 ? "sad" : "outraged";
   }
 
   // src/modules/resourceOverview/dataCollector.js
@@ -11268,8 +11265,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const th = cityData.townHall;
         if (th && Number.isFinite(th.bonus?.wine) && Number.isFinite(th.satisfaction) && Number.isFinite(prev.wineBonusNow) && (prev.wineBonusAt || 0) > (th.seenAt || 0) && prev.wineBonusNow !== th.bonus.wine) {
           const sat = th.satisfaction + prev.wineBonusNow - th.bonus.wine;
-          const known2 = Object.entries(tnt.data.storage.city || {}).filter(([id, c]) => String(id) !== String(currentCityId) && c?.townHall && !c.townHall.estimated).map(([, c]) => c.townHall);
-          const fresh2 = [cityData.moodSeen, cityData.tavern].filter((c) => c && moodFace(c.mood) && (c.seenAt || 0) > (th.seenAt || 0)).sort((x, y) => (y.seenAt || 0) - (x.seenAt || 0))[0], mood = fresh2 ? fresh2.mood : moodForSatisfaction(sat, known2);
+          const fresh2 = [cityData.moodSeen, cityData.tavern].filter((c) => c && moodFace(c.mood) && (c.seenAt || 0) > (th.seenAt || 0)).sort((x, y) => (y.seenAt || 0) - (x.seenAt || 0))[0], mood = fresh2 ? fresh2.mood : moodForSatisfaction(sat);
           cityData.townHall = { ...th, satisfaction: sat, bonus: { ...th.bonus, wine: prev.wineBonusNow }, estimated: true, ...mood ? { mood, moodAt: Date.now() } : {} };
         }
       }
@@ -12751,15 +12747,23 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         rows2.push({ id, note: "could not be read" });
         continue;
       }
-      rows2.push({ id, plan: plan2, townHallPosition, tavernPosition, was: th.satisfaction, fromHour: form.perHour[plan2.from], toHour: form.perHour[plan2.level] });
+      rows2.push({ id, plan: plan2, townHallPosition, tavernPosition, was: th.satisfaction, wasMood: th.mood, fromHour: form.perHour[plan2.from], toHour: form.perHour[plan2.level] });
     }
     orders = rows2.filter((r) => r.plan && r.plan.level !== r.plan.from);
     const cell = (v, align = "right", tag2 = "td") => `<${tag2} style="border:1px solid #d9c79a;padding:3px 6px;text-align:${align}">${v}</${tag2}>`;
     const hour = (n2) => Number.isFinite(n2) ? num12(n2) : "?";
     const note = (r) => r.note || [!r.plan.fits ? r.plan.full ? "still not happy" : "still not enough to fill the housing" : mode !== "max" && !r.plan.full ? "not full, growing" : "", r.plan.level === r.plan.from ? "no change" : ""].filter(Boolean).join(", ");
+    const face = (mood, sat) => {
+      const f = moodFace(mood) || moodFace(moodForSatisfaction(sat));
+      return f ? `${faceImg(f, f)} ` : "";
+    };
+    const happiness = (r) => {
+      const same3 = r.plan.level === r.plan.from;
+      return `${face(r.wasMood, r.was)}${num12(r.was)} \u2192 ${face(same3 ? r.wasMood : null, r.plan.after)}${num12(r.plan.after)}`;
+    };
     const planned = rows2.filter((r) => r.plan);
     const sum2 = (k) => planned.reduce((a, r) => a + (r[k] || 0), 0);
-    body.innerHTML = `<table style="border-collapse:collapse;font:12px Arial,sans-serif"><tr>${["Town", "Wine per hour", "Happiness", ""].map((h) => cell(h, "center", "th")).join("")}</tr>` + rows2.map((r) => `<tr data-town="${r.id}">${cell(cityName2(r.id), "left")}${cell(r.plan ? `${hour(r.fromHour)} \u2192 ${hour(r.toHour)}` : "")}${cell(r.plan ? `${num12(r.was)} \u2192 ${num12(r.plan.after)}` : "")}${cell(note(r), "left")}</tr>`).join("") + (planned.length > 1 ? `<tr style="font-weight:bold">${cell("Total", "left")}${cell(`${num12(sum2("fromHour"))} \u2192 ${num12(sum2("toHour"))}`)}${cell("")}${cell("")}</tr>` : "") + "</table>";
+    body.innerHTML = `<table style="border-collapse:collapse;font:12px Arial,sans-serif"><tr>${["Town", "Wine per hour", "Happiness", ""].map((h) => cell(h, "center", "th")).join("")}</tr>` + rows2.map((r) => `<tr data-town="${r.id}">${cell(cityName2(r.id), "left")}${cell(r.plan ? `${hour(r.fromHour)} \u2192 ${hour(r.toHour)}` : "")}${cell(r.plan ? happiness(r) : "")}${cell(note(r), "left")}</tr>`).join("") + (planned.length > 1 ? `<tr style="font-weight:bold">${cell("Total", "left")}${cell(`${num12(sum2("fromHour"))} \u2192 ${num12(sum2("toHour"))}`)}${cell("")}${cell("")}</tr>` : "") + "</table>";
     go.disabled = !orders.length;
   }
   async function placeOrders2(orders, body, d) {
@@ -12800,8 +12804,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       fresh.satisfaction = o.plan.after;
       bonus.wine = (bonus.wine || 0) + (o.plan.after - o.was);
     }
-    const known = Object.values(tnt.data.storage.city).map((c) => c.townHall).filter((t) => t && !t.estimated);
-    const mood = th?.mood || moodForSatisfaction(fresh.satisfaction, known);
+    const mood = th?.mood || moodForSatisfaction(fresh.satisfaction);
     city.townHall = { ...city.townHall || {}, ...fresh, bonus, seenAt: now, estimated: !th, ...mood ? { mood, moodAt: now } : {} };
     city.wineBonusNow = bonus.wine;
     city.wineBonusAt = now;
