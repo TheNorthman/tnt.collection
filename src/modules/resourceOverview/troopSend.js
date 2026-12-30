@@ -101,7 +101,7 @@ async function deployFrom(dstId, kind, bySrc) {
     clear();
 }
 
-// ---- dragging a Big Full Army box onto another town's row ----
+// ---- dragging a Big Full Army button onto another town's row ----
 let drag = null;   // { src, index } while a box is dragged
 function dropRow(e) {
     const tr = drag && e.target.closest?.('#tnt_army_table tr[data-city-id]');
@@ -210,7 +210,7 @@ export function bind() {
         if (!e.target.closest) return;
         const cell = e.target.closest(`${TABLES.split(', ').map(t => t + ' td').join(', ')}`);
         const menuEl = e.target.closest('#tntTroopMenu'); if (!menuEl) closeMenu();
-        if (!cell) return;
+        if (!cell || e.target.closest('.tnt_fullbox')) return;   // an army button is for dragging, a click on it sends nothing
         const table = cell.closest('table'), kind = table.id === 'tnt_army_table' ? 'army' : 'fleet';
         const cityId = cell.closest('tr')?.dataset.cityId;
         if (cell.matches('td.tnt_unit[data-unit]')) { if (!cityId) return; e.preventDefault(); e.stopPropagation(); toggle(cityId, cell.dataset.unit, kind, e.ctrlKey || e.metaKey); return; }

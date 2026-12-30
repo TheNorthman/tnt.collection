@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Army buttons on the town rows, not a column (3.6.0-dev.8)
+- Ronny: "I didn't mean in a column like that." The Armies column (and its total) is gone. The green / yellow-to-red army buttons now sit on the town's own row in the Army table, right of the name, and are dragged onto another town's row as before.
+
 ### Big Full Army boxes (3.6.0-dev.7)
 - Ronny: the Army table has an "Armies" column next to the town. One green box per Big Full Army the town holds, plus one box from yellow to red for the next, incomplete one; hover shows what it holds and what is missing. Drag a box onto another town's row to deploy those units there (the quick send, so the dry run option applies). The Total row counts the complete armies.
 - Big Full Army (`src/shared/fullForce.js`): 112 Steam Giants, 84 Sulphur Carabineers, 240 Swordsmen, 30 Mortars, 60 Gyrocopters, 30 Balloon-Bombardiers, 40 Cooks, 5 Doctors. Cooks and Doctors are a proposal, not confirmed. Navy later.

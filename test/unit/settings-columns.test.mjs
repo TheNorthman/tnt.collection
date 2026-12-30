@@ -192,10 +192,10 @@ test('army table: a saved column order moves unit columns (cells and header toge
   assert.equal(keys.length, 15);
   const tr = army.slice(army.indexOf('<tr data-city-id="1"'));
   const row = tr.slice(0, tr.indexOf('</tr>')).match(/<td[^>]*>[\s\S]*?<\/td>/g).map(c => c.replace(/<[^>]*>/g, ''));
-  assert.deepEqual(row.slice(2, 4), ['4', '2']);   // Spearman 4, Swordsman 2 now first (row[1] is the Armies column)
+  assert.deepEqual(row.slice(1, 3), ['4', '2']);   // Spearman 4, Swordsman 2 now first
 });
 
-test('army table: one draggable box per Big Full Army and one for the rest, none in the navy table', () => {
+test('army table: one draggable button per Big Full Army and one for the rest on the town cell, none in the navy table', () => {
   fresh();
   const set = { s308: 112, s304: 84, s302: 240, s305: 30, s312: 60, s309: 30, s310: 40, s311: 5 };
   tnt.data.storage.city[1].army = Object.fromEntries(Object.entries(set).map(([c, n]) => [c, n * 2 + 1]));
@@ -204,5 +204,7 @@ test('army table: one draggable box per Big Full Army and one for the rest, none
   const row = tr.slice(0, tr.indexOf('</tr>'));
   assert.deepEqual([...row.matchAll(/data-cityinfo="fullArmy:(\d+)"/g)].map(m => m[1]), ['0', '1', '2']);
   assert.equal((row.match(/draggable="true"/g) || []).length, 3);
+  assert.ok(row.slice(0, row.indexOf('</td>')).includes('tnt_fullbox'));   // on the City cell, no column of their own
+  assert.ok(!army.includes('>Armies<'));
   assert.ok(!tnt.tableBuilder.buildTable('navy').includes('tnt_fullbox'));
 });
