@@ -51,3 +51,16 @@ test('training form: costs, time, body and reply', () => {
     assert.equal(parseOrderReply('[["provideFeedback",[{"type":11,"text":"no"}]]]', 'army').ok, false);
     assert.equal(parseOrderReply('[["provideFeedback",[{"type":11,"locakey":"TXT_ERROR_WRONG_REQUEST_ID"}]]]', 'army').retry, true);
 });
+
+test('training form: empty view filled by the template data', () => {
+    const empty = '<input type="hidden" name="action" value="BuildUnits"><input type="hidden" name="cityId" value="7"><input id="js_barracksBuyTextfield1" type="text" value="0"><div id="js_barracksCosts1" class="costs"></div>';
+    const costs = '<ul class="resources"><li class="citizens"><span class="accesshint">Citizens: </span>2</li><li class="wood"><span class="accesshint">x: </span>30</li><li class="time"><span class="accesshint">Building time: </span>58s</li></ul>';
+    for (const tpl of [
+        { js_barracksBuyTextfield1: { name: '302', value: 0 }, js_barracksCosts1: costs },
+        { js_barracksBuyTextfield1: { value: 0 }, js_barracksUnitHelp1: { href: '?view=unitdescription&helpId=9&unitId=302' }, js_barracksCosts1: { html: costs } },
+    ]) {
+        const info = parseTrainView(JSON.stringify([['changeView', ['barracks', empty]], ['updateTemplateData', tpl]]), 'army');
+        assert.deepEqual(info.units, { s302: { cost: { wood: 30 }, citizens: 2, upkeep: 0, secs: 58 } });
+        assert.deepEqual(info.fields, ['302']);
+    }
+});

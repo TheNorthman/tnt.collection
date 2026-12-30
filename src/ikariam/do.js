@@ -3,7 +3,7 @@ import { parseBattleReply } from './battleView.js';
 import { parseTroopMovements } from './troopView.js';
 import { parseHighscoreHtml } from './highscoreView.js';
 import { deployViewUrl, parseDeployView, buildDeployBody, clampUnits } from './deploy.js';
-import { trainViewUrl, parseTrainView, trainFormOk, buildTrainBody, parseOrderReply } from './training.js';
+import { trainViewUrl, parseTrainView, trainSample, trainFormOk, buildTrainBody, parseOrderReply } from './training.js';
 import { viewUrl, parseTransportView, buildTransportBody, parseSendReply, replyToken } from './transport.js';
 // do.js: the commands layer (restructure step 7). The only place that makes the game DO something
 // (switch city, ...). Modules call tnt.ikariam.do.*; nothing else may talk to the game's own functions.
@@ -446,11 +446,9 @@ async function readTraining({ cityId, position, kind }) {
     finally { clearTimeout(timer); }
     keepToken(text);
     const info = parseTrainView(text, kind);
-    if (!trainFormOk(info, cityId)) {
-        tnt.debug?.report?.('training: view not readable', { cityId, kind, parsed: info && info.hidden, views: [...String(text).matchAll(/\["(changeView|changeHTML|provideFeedback)"/g)].map(m => m[1]), sample: (String(text).match(/costs[\s\S]{0,900}/) || [String(text).slice(0, 900)])[0].slice(0, 900) });
-        return null;
-    }
-    return info;
+    const ok = trainFormOk(info, cityId);
+    tnt.debug?.report?.(ok ? 'training: last view read' : 'training: view not readable', { cityId, kind, hidden: info?.hidden ?? null, units: info?.units ?? null, sample: trainSample(text) });
+    return ok ? info : null;
 }
 // Order units in one town (the game's "Recruit" / "Build"). Spends resources. Unless dryRun === false nothing is sent.
 async function orderTraining({ cityId, position, kind = 'army', units, dryRun = true }) {

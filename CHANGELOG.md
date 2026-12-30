@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Barracks figures read from the game's template data (3.6.0-dev.14)
+- Ronny's report: the plan could not read any town, because the game sends the Barracks as an empty form and fills it in separately. TNT now reads that part. The dev report keeps a sample of it.
+- Untried in the game.
+
 ### Build button orders the units (3.6.0-dev.13)
 - From Ronny's report: the game's training order is recorded. The plan window now reads each town's own Barracks / Shipyard for the cost, citizens and training time per unit (dev.12 guessed them and applied reducer buildings, which the game does not do there), shows "Done in", and its Build button places the orders town by town, stopping at the first one the game does not accept. The "Dry run" option for troops also covers it.
 - "Build missing" now counts units already in training in all the chosen towns.

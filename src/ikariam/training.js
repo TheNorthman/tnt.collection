@@ -14,6 +14,24 @@ export function trainViewUrl({ cityId, position, kind, token }) {
 const attr = (tag, name) => (new RegExp(`\\b${name}="([^"]*)"`).exec(tag) || [])[1];
 const amount = (t) => Number(String(t).replace(/[^\d]/g, '')) || 0;
 
+// The view comes as an empty form plus an updateTemplateData that fills it (seen 2026-12-30: names, costs and unit fields are blank in the
+// view's own html). A template value is a plain string or an object with attributes; both are read.
+const templateOf = (tuples) => Object.assign({}, ...tuples.filter(t => Array.isArray(t) && t[0] === 'updateTemplateData' && t[1] && typeof t[1] === 'object').map(t => t[1]));
+const content = (v) => (typeof v === 'string' ? v : v && typeof v === 'object' ? String(v.html ?? v.innerHTML ?? v.content ?? v.text ?? '') : '');
+
+function costsOf(list) {
+    const m = /<ul[^>]*>([\s\S]*?)<\/ul>/.exec(list);
+    const u = { cost: {}, citizens: 0, upkeep: 0, secs: null };
+    for (const li of (m ? m[1] : list).matchAll(/<li class="(\w+)[^"]*"[^>]*>([\s\S]*?)<\/li>/g)) {
+        const value = li[2].replace(/<span class="accesshint">[\s\S]*?<\/span>/g, '').replace(/<[^>]*>/g, ' ').trim();
+        if (li[1] === 'time') u.secs = parseDuration(value);
+        else if (li[1] === 'citizens') u.citizens = amount(value);
+        else if (li[1] === 'upkeep') u.upkeep = amount(value);
+        else if (['wood', 'wine', 'marble', 'crystal', 'sulfur'].includes(li[1])) u.cost[li[1]] = amount(value);
+    }
+    return Object.keys(u.cost).length ? u : null;
+}
+
 // -> { hidden: { action, cityId, position, … }, fields: ['303', …], units: { s303: { cost: { wood, … }, citizens, upkeep, secs } } } or null
 export function parseTrainView(reply, kind) {
     let tuples = reply;
@@ -22,31 +40,46 @@ export function parseTrainView(reply, kind) {
     const view = tuples.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && t[1][0] === TRAIN_VIEWS[kind]);
     const html = view && typeof view[1][1] === 'string' ? view[1][1] : null;
     if (!html) return null;
+    const tpl = templateOf(tuples);
     const hidden = {}, fields = [], units = {};
     const inputs = [...html.matchAll(/<input\b[^>]*>/g)];
     for (const m of inputs) {
         const name = attr(m[0], 'name');
         if (attr(m[0], 'type') === 'hidden' && name && name !== 'actionRequest') hidden[name] = attr(m[0], 'value') ?? '';
     }
-    const boxes = inputs.filter(m => /^\d{3}$/.test(attr(m[0], 'name') || '') && attr(m[0], 'type') !== 'hidden');
-    boxes.forEach((m, i) => {
-        const id = attr(m[0], 'name');
+    const add = (id, list) => {
+        if (!/^\d{3}$/.test(id || '') || fields.includes(id)) return;
         fields.push(id);
-        // the unit's own cost list follows its input, before the next unit's input
-        const part = html.slice(m.index, boxes[i + 1]?.index ?? html.length);
-        const list = /class="costs"[^>]*>\s*<ul[^>]*>([\s\S]*?)<\/ul>/.exec(part);
-        if (!list) return;
-        const u = { cost: {}, citizens: 0, upkeep: 0, secs: null };
-        for (const li of list[1].matchAll(/<li class="(\w+)[^"]*"[^>]*>([\s\S]*?)<\/li>/g)) {
-            const value = li[2].replace(/<span class="accesshint">[\s\S]*?<\/span>/g, '').replace(/<[^>]*>/g, ' ').trim();
-            if (li[1] === 'time') u.secs = parseDuration(value);
-            else if (li[1] === 'citizens') u.citizens = amount(value);
-            else if (li[1] === 'upkeep') u.upkeep = amount(value);
-            else if (['wood', 'wine', 'marble', 'crystal', 'sulfur'].includes(li[1])) u.cost[li[1]] = amount(value);
-        }
-        if (Object.keys(u.cost).length) units['s' + id] = u;
-    });
+        const u = costsOf(list);
+        if (u) units['s' + id] = u;
+    };
+    // the filled-in template: one slot per unit, js_barracksBuyTextfield1 / js_barracksCosts1 / js_barracksUnitHelp1
+    for (const [key, field] of Object.entries(tpl)) {
+        const slot = /^js_(\w+?)BuyTextfield(\d+)$/.exec(key);
+        if (!slot) continue;
+        const [, p, n] = slot, help = tpl[`js_${p}UnitHelp${n}`];
+        const input = inputs.find(m => attr(m[0], 'id') === key);
+        const id = String(field?.name || (input && attr(input[0], 'name')) || (/(?:unit|ship)Id=(\d{3})/.exec(help?.href ?? content(help)) || [])[1] || '');
+        add(id, content(tpl[`js_${p}Costs${n}`]));
+    }
+    // a form that arrives already filled in: each unit's own cost list follows its input, before the next unit's input
+    const boxes = inputs.filter(m => /^\d{3}$/.test(attr(m[0], 'name') || '') && attr(m[0], 'type') !== 'hidden');
+    boxes.forEach((m, i) => add(attr(m[0], 'name'), (/class="costs"[^>]*>\s*(<ul[\s\S]*?<\/ul>)/.exec(html.slice(m.index, boxes[i + 1]?.index ?? html.length)) || [])[1] || ''));
     return Object.keys(units).length ? { hidden, fields, units } : null;
+}
+
+// what the reply holds for the first unit slots (dev report, when the view cannot be read or to check the reading)
+export function trainSample(reply) {
+    let tuples = reply;
+    if (typeof tuples === 'string') { try { tuples = JSON.parse(tuples); } catch { return { unreadable: String(reply).slice(0, 500) }; } }
+    if (!Array.isArray(tuples)) return null;
+    const tpl = templateOf(tuples);
+    const view = tuples.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]));
+    return {
+        methods: tuples.map(t => t?.[0]),
+        template: Object.fromEntries(Object.entries(tpl).filter(([k]) => /(Costs|BuyTextfield|UnitHelp|UnitClass|Slider)[12]$/.test(k)).map(([k, v]) => [k, JSON.stringify(v).slice(0, 700)])),
+        inputs: (String(view?.[1]?.[1] || '').match(/<input\b[^>]*>/g) || []).slice(0, 12).map(x => x.replace(/(name="actionRequest"[^>]*value=")[^"]*/, '$1***')),
+    };
 }
 
 // The form belongs to the asked town and is a build order form.
