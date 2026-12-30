@@ -475,6 +475,12 @@ The Mayor's Town News (tradeAdvisor, Town News tab) reports occupations in text 
 - Cooks and Doctors were not sent in this preview. That they stand outside the grid is **assumed**.
 TNT's "Big Full Army" (`src/shared/fullForce.js`) is this set plus 40 Cooks and 5 Doctors (Ronny's choice as TNT default, 2026-12-30, not a game rule; players can set their own numbers).
 
+## Land battlefield grid of a level 4 town (seen, Ronny's screenshot 2026-12-30)
+"Battlefield preview" in the Pillage dialog against a level 4 town (test-size account, 30 ranged unit, 27 Spearmen, 18 Swordsmen), nothing in Reserve:
+- 9 boxes in three rows of 3. Upper row: three boxes spread wide (left edge, middle, right edge), empty. Middle row: the ranged unit (30/30, looks like the Slinger) in the middle box. Lower row: Swordsmen 18/30, Spearmen 27/30, one empty box.
+- A box takes 30 of each of these three units.
+- Which row the game calls front line, ranged line or flank is **not recorded** for the empty boxes.
+
 ## Cooks and Doctors in land battles (from the Ikariam fandom wiki and a player war guide, read 2026-12-30; status: assumed, nothing seen in our own data)
 - Cook: gives back 1 morale point per cook each round. Morale starts at 100 %, the standard drop is 10 % per round and varies (losses, wall, army size, number of allies and enemies). The wiki and the guide say about 30 cooks keep morale at 100 % for a whole battle. Waves of the same player share cooks; allies do not.
 - Doctor: heals 200 hit points each round, at the start of the round, spread over injured units; not machines (Steam Giant, Mortar, Gyrocopter, Bombardier) and not dead units. In the Big Full Army that leaves Swordsmen and Sulphur Carabineers.
