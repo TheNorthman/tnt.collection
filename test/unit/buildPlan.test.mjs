@@ -78,3 +78,16 @@ test('training form: the real reply shape gives a form for the asked town', () =
     assert.equal(buildTrainBody({ info, units: { s303: 2 }, cityId: 13206, kind: 'army', token: 't' }),
         '303=2&action=BuildUnits&cityId=13206&position=4&actionRequest=t&backgroundView=city&currentCityId=13206&templateView=barracks&ajax=1');
 });
+
+test('crystal is read from the game\'s "glass" cost, a town without crystal gets no Tender', () => {
+    const li = (c, v) => `<li class="${c}" title="x"><span class="accesshint">x: </span>${v}</li>`;
+    const reply = [
+        ['changeView', ['shipyard', '<input type=hidden name="action" value="BuildShips"/><input type=hidden name="cityId" value="1"/><input id="js_barracksBuyTextfield1" type="text" name="220" value="0"/>']],
+        ['updateTemplateData', { js_barracksBuyTextfield1: { class: 'textfield' }, js_barracksCosts1: { text: `<ul class="resources">${li('citizens', 7)}${li('wood', 150)}${li('glass', 125)}${li('sulfur', 125)}</ul>` } }],
+    ];
+    const offer = parseTrainView(reply, 'fleet').units;
+    assert.deepEqual(offer.s220.cost, { wood: 150, crystal: 125, sulfur: 125 });
+    const town = (crystal) => ({ isOwn: true, wood: 1000, crystal, sulfur: 1000, citizens: 100, position: {} });
+    const plan = planBuild({ wanted: { s220: 1 }, towns: [{ id: '1', city: town(0), offer }, { id: '2', city: town(500), offer }], stats: { s220: { req: { building: 5, level: 1 }, cost: {} } } });
+    assert.deepEqual(plan.orders.map(o => o.id), ['2']);
+});

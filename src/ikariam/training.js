@@ -23,14 +23,17 @@ const content = (v) => (typeof v === 'string' ? v : v && typeof v === 'object' ?
 function costsOf(list) {
     const m = /<ul[^>]*>([\s\S]*?)<\/ul>/.exec(list);
     const u = { cost: {}, citizens: 0, upkeep: 0, secs: null };
+    let unknown = false;
     for (const li of (m ? m[1] : list).matchAll(/<li class="(\w+)[^"]*"[^>]*>([\s\S]*?)<\/li>/g)) {
         const value = li[2].replace(/<span class="accesshint">[\s\S]*?<\/span>/g, '').replace(/<[^>]*>/g, ' ').trim();
         if (li[1] === 'time') u.secs = parseDuration(value);
         else if (li[1] === 'citizens') u.citizens = amount(value);
         else if (li[1] === 'upkeep') u.upkeep = amount(value);
-        else if (['wood', 'wine', 'marble', 'crystal', 'sulfur'].includes(li[1])) u.cost[li[1]] = amount(value);
+        else if (['wood', 'wine', 'marble', 'crystal', 'glass', 'sulfur'].includes(li[1])) u.cost[li[1] === 'glass' ? 'crystal' : li[1]] = amount(value);   // the game calls crystal 'glass'
+        else unknown = true;
     }
-    return Object.keys(u.cost).length ? u : null;
+    // a cost TNT cannot name would be left out of the plan: such a unit is not offered at all
+    return !unknown && Object.keys(u.cost).length ? u : null;
 }
 
 // -> { hidden: { action, cityId, position, … }, fields: ['303', …], units: { s303: { cost: { wood, … }, citizens, upkeep, secs } } } or null

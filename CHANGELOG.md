@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Crystal costs are counted in the build plan (3.6.0-dev.18)
+- Ronny's report: the plan sent a Tender order to a town without crystal. The game names crystal "glass" in its cost lists and TNT skipped it, so Tenders and Doctors looked cheaper than they are.
+- A unit with a cost TNT cannot read is now left out of the plan.
+
 ### A refused order shows red again (3.6.0-dev.17)
 - Ronny's report: in dev.16 an order the game did not confirm crashed TNT, so the row stayed yellow and the game's answer was not recorded.
 

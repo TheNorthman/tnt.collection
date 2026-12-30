@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.17
+// @version      3.6.0-dev.18
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1790,11 +1790,11 @@
     const level = head ? digits(head[1]) : null;
     if (!link || level === null) return null;
     const out = { cityId: Number(link[1]), position: Number(link[2]), level, wood: 0, wine: 0, marble: 0, crystal: 0, sulfur: 0, time: null };
-    for (const m of box2.matchAll(/<li class="(wood|wine|marble|crystal|sulfur)\b[^"]*"([^>]*)>\s*<span class="accesshint">[^<]*<\/span>([^<]*)</g)) {
+    for (const m of box2.matchAll(/<li class="(wood|wine|marble|crystal|glass|sulfur)\b[^"]*"([^>]*)>\s*<span class="accesshint">[^<]*<\/span>([^<]*)</g)) {
       const title = m[2].match(/title="([^"]*)"/);
       const n2 = digits(title ? title[1].split(":").pop() : null) ?? (/[a-zA-Z]/.test(m[3]) ? null : digits(m[3]));
       if (n2 === null) return null;
-      out[m[1]] = n2;
+      out[m[1] === "glass" ? "crystal" : m[1]] = n2;
     }
     const time = box2.match(/<li class="time">\s*<span class="accesshint">[^<]*<\/span>\s*([^<]*)/);
     out.time = time ? time[1].trim() || null : null;
@@ -4351,14 +4351,16 @@
   function costsOf(list) {
     const m = /<ul[^>]*>([\s\S]*?)<\/ul>/.exec(list);
     const u = { cost: {}, citizens: 0, upkeep: 0, secs: null };
+    let unknown = false;
     for (const li of (m ? m[1] : list).matchAll(/<li class="(\w+)[^"]*"[^>]*>([\s\S]*?)<\/li>/g)) {
       const value = li[2].replace(/<span class="accesshint">[\s\S]*?<\/span>/g, "").replace(/<[^>]*>/g, " ").trim();
       if (li[1] === "time") u.secs = parseDuration(value);
       else if (li[1] === "citizens") u.citizens = amount(value);
       else if (li[1] === "upkeep") u.upkeep = amount(value);
-      else if (["wood", "wine", "marble", "crystal", "sulfur"].includes(li[1])) u.cost[li[1]] = amount(value);
+      else if (["wood", "wine", "marble", "crystal", "glass", "sulfur"].includes(li[1])) u.cost[li[1] === "glass" ? "crystal" : li[1]] = amount(value);
+      else unknown = true;
     }
-    return Object.keys(u.cost).length ? u : null;
+    return !unknown && Object.keys(u.cost).length ? u : null;
   }
   function parseTrainView(reply, kind) {
     let tuples = reply;
