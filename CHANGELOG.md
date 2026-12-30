@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### World map: game-style tooltip on island boxes (3.6.0-dev.37)
+- Ronny: the island boxes use the in-game tooltip instead of the browser's plain one: island, then the followed players grouped and coloured by status with their towns and levels, your towns there and the age of the data.
+
 ### World map: islands with mixed statuses are split in four (3.6.0-dev.36)
 - Ronny: an island box where the followed players have different statuses (friend, neutral, enemy, ?) is now four small squares in those colours. The box's hover text lists every followed town on the island.
 

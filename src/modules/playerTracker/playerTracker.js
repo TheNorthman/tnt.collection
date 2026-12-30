@@ -1,9 +1,9 @@
 import { tnt } from '../../core/tnt.js';
 import { parseHighscoreHtml } from '../../ikariam/highscoreView.js';
-import { bar, segBar, zoneBar } from '../../shared/tipFormat.js';
+import { bar, segBar, zoneBar, tip, frame } from '../../shared/tipFormat.js';
 import { donorRating, islandSummary, mineRating, ratingLabel, nextState } from '../../shared/intel.js';
 import { growthMultiUrl, citiesMultiUrl, parseGrowthMulti, parseCitiesMulti, MULTI_MAX, lookupHost, parseSiteLists, DEFAULT_LISTS, LISTS_URL, infoUrl, donateUrl, worldUrl, parseWorld, parseInfo, parseGrowth, trend } from '../../shared/ikaMap.js';
-import { quarters } from '../../shared/mapBox.js';
+import { quarters, BOX_ORDER } from '../../shared/mapBox.js';
 import { mergeList, mergeReport, mergeDetail, cleanup as cleanBattles, outcomeOf, opponent, lootTotal, lootSplit, sorted as sortedBattles, withPlayer, tally, prune as pruneBattles } from '../../shared/battles.js';
 import { resolveSpyTarget, occupationKinds } from '../../shared/spyTarget.js';
 import { removeSaved, formatMessages } from '../../shared/savedMessages.js';
@@ -987,6 +987,32 @@ function mapIsland(n, w, own, recs) {
       ${players.length ? players.map(p => { const r = find(p.pn); const c = r ? STATE_STYLE[stateOf(r)].c : '#999'; return `<div style="margin:3px 0;padding-left:6px;border-left:4px solid ${c}"><b>${r ? `<a class="tntPtGo" data-go-player="${esc(rk(r))}">${esc(r.name)}</a>` : esc(p.pn)}</b>${p.a ? ` <span style="color:${COLOR.dim}">[${esc(p.a)}]</span>` : ''}${r ? ` <span style="color:${c}">${STATE_STYLE[stateOf(r)].t}</span>` : ''}<div style="color:${COLOR.dim}">${p.towns.map(t => `${esc(t.cn)} L${t.l ?? '?'}`).join(', ')}</div></div>`; }).join('') : '<div style="color:' + COLOR.dim + '">Nobody known on this island.</div>'}`;
 }
 
+// the tooltip of an island box on the world map: every followed player there, grouped and coloured by status, plus your towns
+function mapTip(n) {
+    const root = tnt.data.storage.playerTracker || {}, w = root.world;
+    if (!w) return '';
+    const x = Math.floor(n / 100), y = n % 100;
+    const here = w.towns.filter(t => t.x === x && t.y === y);
+    const mine = Object.values(tnt.data.storage.city || {}).filter(c => { const m = c && /(\d+)\s*:\s*(\d+)/.exec(String(c.cityIslandCoords || '')); return m && +m[1] === x && +m[2] === y; });
+    const players = new Map();
+    here.forEach(t => { const r = find(t.pn), k = r ? rk(r) : t.pn; const o = players.get(k) || { r, name: r ? r.name : t.pn, ally: (r && r.allyTag) || t.a, towns: [] }; o.towns.push(t); players.set(k, o); });
+    const st = (p) => (p.r ? stateOf(p.r) : '?');
+    const sum = (list) => list.reduce((a, p) => a + p.towns.length, 0);
+    const groups = BOX_ORDER.map(k => ({ k, list: [...players.values()].filter(p => st(p) === k).sort((a, b) => b.towns.length - a.towns.length) })).filter(g => g.list.length);
+    const frames = groups.map(({ k, list }) => frame(`<span style="color:${STATE_STYLE[k].c}">&#9632; ${k === '?' ? 'status not set' : STATE_STYLE[k].t} &middot; ${sum(list)} town${sum(list) === 1 ? '' : 's'}</span>`,
+        list.map(p => `<div style="margin:1px 0 3px;padding-left:6px;border-left:4px solid ${STATE_STYLE[k].c};white-space:normal;">${p.r ? awayPre(p.r) : ''}<b style="color:${STATE_STYLE[k].c} !important">${esc(p.name)}</b>${p.ally ? ` <span style="color:${COLOR.dim}">[${esc(p.ally)}]</span>` : ''}<div style="font-size:11px">${p.towns.sort((a, b) => (b.l || 0) - (a.l || 0)).map(t => `<span style="white-space:nowrap">${esc(t.cn)} <b>${t.l ?? '?'}</b></span>`).join(', ')}</div></div>`).join('')));
+    const others = mapIslands && mapIslands[n] ? mapIslands[n].filter(([pn]) => !find(pn)).length : 0;
+    const isl = (tnt.data.storage.island || {})[`${x}:${y}`];
+    return tip({
+        minWidth: 280, title: `Island [${x}:${y}]`, titleSub: `${luxOfCoords(x, y)}${esc((isl && isl.name) || '')}`,
+        tag: `${here.length} followed town${here.length === 1 ? '' : 's'}`,
+        extraBars: groups.length > 1 ? [segBar({ segs: groups.map(g => ({ n: sum(g.list), color: STATE_STYLE[g.k].c })) })] : [],
+        chipLines: frames.map(f => [f]),
+        notes: [mine.length ? `<span style="color:#1b8f1b">Your towns here: ${mine.map(c => esc(c.name)).join(', ')}</span>` : '', others ? `${others} more town${others === 1 ? '' : 's'} of players you do not follow.` : '', 'Click for the full list.'],
+        footer: `World data ${ago(w.at)} old`
+    });
+}
+
 function mapView() {
     const root = tnt.data.storage.playerTracker || {}, w = root.world, recs = db();
     const own = [];
@@ -1003,12 +1029,11 @@ function mapView() {
         const dots = [...isl.values()].map(towns => {
             const list = towns.map(t => { const r = find(t.pn); return { t, r, st: r ? stateOf(r) : '?' }; });
             const x = towns[0].x * C - 1, y = towns[0].y * C - 1, S = C + 1, h = S / 2;
-            const title = `<title>${list.map(({ t, r }) => `${esc(r ? r.name : t.pn)}: ${esc(t.cn)} L${t.l ?? '?'} [${t.x}:${t.y}]${t.a ? ' ' + esc(t.a) : ''}`).join('\n')}</title>`;
             const q = quarters(list.map(e => e.st));
             const fill = q ? q.map((k, i) => `<rect x="${x + (i % 2) * h}" y="${y + Math.floor(i / 2) * h}" width="${h}" height="${h}" fill="${STATE_STYLE[k].c}"/>`).join('') : '';
-            return `<g>${title}${fill}<rect x="${x}" y="${y}" width="${S}" height="${S}" fill="${q ? 'transparent' : STATE_STYLE[list[0].st].c}" stroke="#000" stroke-width=".6"/></g>`;
+            return `<g data-misl="${towns[0].x * 100 + towns[0].y}">${fill}<rect x="${x}" y="${y}" width="${S}" height="${S}" fill="${q ? 'transparent' : STATE_STYLE[list[0].st].c}" stroke="#000" stroke-width=".6"/></g>`;
         }).join('');
-        const mine = own.map(o => `<circle cx="${o.x * C + C / 2}" cy="${o.y * C + C / 2}" r="${C}" fill="none" stroke="#1b8f1b" stroke-width="1.6"><title>Your town ${esc(o.name)} [${o.x}:${o.y}]</title></circle>`).join('');
+        const mine = own.map(o => `<circle cx="${o.x * C + C / 2}" cy="${o.y * C + C / 2}" r="${C}" fill="none" stroke="#1b8f1b" stroke-width="1.6" data-misl="${o.x * 100 + o.y}"/>`).join('');
         svg = `<svg class="tntMapSvg" viewBox="${mapVbText()}" style="width:min(100%,calc(100vh - 215px));aspect-ratio:1/1;background:#f3ead0;border:1px solid #d9c98f;display:block;margin:2px auto;cursor:grab;touch-action:none">${occ}${axis}${sel}${mine}${dots}</svg>
           `;
     }
@@ -1677,6 +1702,7 @@ export const playerTrackerModule = {
         // opening or closing a folded part (details) changes the height: the game resizes its window and its own scrollbar to the new content
         document.addEventListener('toggle', (e) => { try { if (e.target && e.target.closest && e.target.closest('#TNTPlayers')) { tnt.ikariam.do.window.refit(); const sc = scrollerOf(e.target); if (sc) sc.dispatchEvent(new Event('scroll')); } } catch (err) { /* ignore */ } }, true);
         document.addEventListener('mouseover', (e) => { const el = e.target && e.target.closest && e.target.closest('[data-btip]'); if (!el) return; try { tnt.tooltip.showFor(el, tnt.tooltip.foreignBuildingTip(JSON.parse(decodeURIComponent(el.getAttribute('data-btip')))), e); } catch (err) { /* no tooltip */ } }, true);
+        document.addEventListener('mouseover', (e) => { const el = e.target && e.target.closest && e.target.closest('[data-misl]'); if (!el) return; try { tnt.tooltip.showFor(el, mapTip(Number(el.getAttribute('data-misl'))), e); } catch (err) { tnt.core.debug.warn(`[TNT] map tooltip failed: ${err && err.message}`, 1); } }, true);
         document.addEventListener('wheel', onMapWheel, { capture: true, passive: false });
         ['mousedown', 'mousemove', 'mouseup'].forEach(n => document.addEventListener(n, onMapMouse, true));
         document.addEventListener('dragstart', onDrag, true); document.addEventListener('dragover', onDrag, true); document.addEventListener('drop', onDrag, true); document.addEventListener('dragend', onDrag, true);
@@ -1786,6 +1812,7 @@ function onClick(e) {
     const mapSvg = t.closest('.tntMapSvg');
     if (mapSvg) {
         e.preventDefault();
+        tnt.tooltip.hide();   // the box under the cursor is redrawn, so no mouseout would close its tooltip
         if (mapDownAt && Math.abs(e.clientX - mapDownAt.x) + Math.abs(e.clientY - mapDownAt.y) > 5) return;   // it was a drag
         const r = mapSvg.getBoundingClientRect();
         const gx = Math.floor((mapVb.x + (e.clientX - r.left) / r.width * mapVb.w) / 7), gy = Math.floor((mapVb.y + (e.clientY - r.top) / r.height * mapVb.w) / 7);

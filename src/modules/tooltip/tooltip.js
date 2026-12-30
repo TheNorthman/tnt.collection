@@ -372,6 +372,9 @@ tnt.tooltip = {
         $el.trigger($.Event('mouseover', { clientX: ev && ev.clientX, clientY: ev && ev.clientY }));
     },
 
+    // Close the open hover tooltip (for an element that is about to be redrawn)
+    hide() { if (typeof BubbleTips !== 'undefined') BubbleTips.clear?.(); },
+
     // Bind a tooltip HTML to an element
     // wide: no line breaking inside the lines (resource and mine tooltips)
     bindToElement($el, html, wide = false) {
