@@ -470,3 +470,9 @@ TNT's "Big Full Army" (`src/shared/fullForce.js`) is this set plus 40 Cooks and 
 - Doctor: heals 200 hit points each round, at the start of the round, spread over injured units; not machines (Steam Giant, Mortar, Gyrocopter, Bombardier) and not dead units. In the Big Full Army that leaves Swordsmen and Sulphur Carabineers.
 - Both stand in the reserve outside the battle lines, are unlimited, never fight and cannot be killed.
 - Sources: ikariam.fandom.com pages Unit-ship:Cook, Unit-ship:Doctor, Land_battle.
+
+## Sea battlefield at København (Town Hall 36), Station fleets preview (Ronny's screenshot, 2026-12-30)
+- Grid (**seen**): front line 7 slots, flanks 3 + 3, long range 7, first strike (top middle) 5, top left 2 (Balloon Carrier), top right 2 (Paddle Speedboat). Same slot counts as the 25+ land grid.
+- Slot contents (**proven**, one full slot each): Ram Ship 8, Ballista Ship 12, Fire Ship 12, Mortar Ship 6, Steam Ram 5, Diving Boat 5, Paddle Speedboat 15, Balloon Carrier 3. With the unit sizes this means front and long-range slots of size 25 (**assumed** from 8/12/12/6/5), first strike and side slots of size 15.
+- With the front line not full, a Ram Ship takes a front slot, not a flank slot (**seen**). Flank slot size on this grid: **not seen**.
+- The Tender sent with this fleet is not drawn on the grid (**seen**).
