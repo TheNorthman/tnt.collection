@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### The two "+x" figures are stacked (3.6.0-dev.25)
+- Ronny: to save space, a cell with both now shows the red "in training" figure on top and the green "on the way" figure underneath, instead of side by side. Army and Navy tables, their Total row and the City Info unit columns.
+
 ### Happiness stays visible while a town is not full (3.6.0-dev.24)
 - Ronny: with "Hide finished columns" on, Happiness was hidden although no town was full. It now hides only when every town is full and above 0 and below 90.
 

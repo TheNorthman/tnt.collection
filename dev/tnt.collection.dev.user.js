@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.24
+// @version      3.6.0-dev.25
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1573,24 +1573,24 @@
   }
   var infoPlayer = (o) => {
     if (!o || typeof o !== "object" || !num(o.id)) return null;
-    let name = String(o.name || "").trim(), tag = "";
+    let name = String(o.name || "").trim(), tag2 = "";
     const m = /^(.*?)\s*\[([^\]]*)\]\s*$/.exec(name);
     if (m) {
       name = m[1].trim();
-      tag = m[2];
+      tag2 = m[2];
     }
-    if (!tag) {
+    if (!tag2) {
       const t = /\[([^\]]*)\]\s*$/.exec(String(o.tooltip || ""));
-      if (t) tag = t[1];
+      if (t) tag2 = t[1];
     }
-    return { id: num(o.id), name, allyTag: tag };
+    return { id: num(o.id), name, allyTag: tag2 };
   };
   var blockerOf = (c) => c && c.infos && /block/i.test(String(c.infos.fleetAction?.color || "") + String(c.infos.fleetAction?.tooltip || "")) ? infoPlayer(c.infos.fleetAction) : null;
   function occupierOf(c) {
     if (!c || typeof c !== "object") return null;
     const real = infoPlayer(c.infos && c.infos.occupation);
     if (real) return real;
-    let id = null, name = "", tag = "";
+    let id = null, name = "", tag2 = "";
     for (const [k, v] of Object.entries(c)) {
       if (!/occup|blockad|besieg/i.test(k) || v === null || v === void 0 || v === "" || v === 0 || v === false) continue;
       if (v && typeof v === "object") {
@@ -1600,16 +1600,16 @@
       } else if (typeof v === "number" || /^\d+$/.test(String(v))) {
         if (/id$/i.test(k) || id === null) id = id ?? num(v);
       } else if (typeof v === "string" && !/^(true|false)$/i.test(v)) {
-        if (/tag|ally/i.test(k)) tag = v;
+        if (/tag|ally/i.test(k)) tag2 = v;
         else if (!name) name = v;
       }
     }
     const m = /^(.*?)\s*\[([^\]]*)\]\s*$/.exec(name);
     if (m) {
       name = m[1].trim();
-      tag = tag || m[2];
+      tag2 = tag2 || m[2];
     }
-    return id || name ? { id, name, allyTag: tag } : null;
+    return id || name ? { id, name, allyTag: tag2 } : null;
   }
   function normalizeIsland(background) {
     const b = need(background, "backgroundData");
@@ -2035,9 +2035,9 @@
   };
   function htmlNumber(html, re) {
     if (typeof html !== "string") return null;
-    for (const tag of html.match(/<input\b[^>]*>/gi) || []) {
-      if (!re.test(tag)) continue;
-      const m = /\bvalue="\s*([\d,.]+)\s*"/i.exec(tag);
+    for (const tag2 of html.match(/<input\b[^>]*>/gi) || []) {
+      if (!re.test(tag2)) continue;
+      const m = /\bvalue="\s*([\d,.]+)\s*"/i.exec(tag2);
       if (m) return numc(m[1]);
     }
     return null;
@@ -4343,8 +4343,8 @@
     const q = new URLSearchParams({ view, cityId: String(cityId), position: String(position), backgroundView: "city", currentCityId: String(cityId), templateView: view, actionRequest: String(token ?? ""), ajax: "1" });
     return `/?${q.toString()}`;
   }
-  var attr = (tag, name) => {
-    const m = new RegExp(`\\s${name}=(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+?)(?=\\s|/?>))`).exec(tag);
+  var attr = (tag2, name) => {
+    const m = new RegExp(`\\s${name}=(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+?)(?=\\s|/?>))`).exec(tag2);
     return m ? m[1] ?? m[2] ?? m[3] : void 0;
   };
   var amount = (t) => Number(String(t).replace(/[^\d]/g, "")) || 0;
@@ -4884,8 +4884,8 @@
     try {
       const root = document.querySelector("#mainview, #js_mainview, #container") || document;
       const cands = [...root.querySelectorAll("a, span, div, button, img")].filter((el) => {
-        const tag = `${el.id} ${typeof el.className === "string" ? el.className : ""} ${el.getAttribute("title") || ""} ${el.getAttribute("onclick") || ""}`;
-        return /close/i.test(tag) && !/closePopup|accloading/i.test(tag) && el.offsetParent !== null;
+        const tag2 = `${el.id} ${typeof el.className === "string" ? el.className : ""} ${el.getAttribute("title") || ""} ${el.getAttribute("onclick") || ""}`;
+        return /close/i.test(tag2) && !/closePopup|accloading/i.test(tag2) && el.offsetParent !== null;
       });
       tnt.core.debug?.log?.(`[TNT] shipping: close candidates: ${cands.slice(0, 5).map((e) => e.outerHTML.slice(0, 160)).join(" | ") || "none"}`, 2);
       if (cands[0]) {
@@ -6461,7 +6461,7 @@
           [1500, 4e3].forEach((ms) => setTimeout(() => readWine2(want, true), ms));
         }
       }, true);
-      const readScientists = (want, tag) => guard("academy scientists", () => {
+      const readScientists = (want, tag2) => guard("academy scientists", () => {
         const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(), city = id && tnt.data.storage.city?.[id];
         const el = document.getElementById("inputScientists"), wk = document.getElementById("valueWorkers");
         const num13 = (v) => {
@@ -6469,7 +6469,7 @@
           return t === "" ? null : Number(t);
         };
         const n2 = num13(wk && wk.textContent) ?? num13(el && el.value), max = city && city.academy?.maxScientists;
-        tnt.debug?.report?.("academy: confirm read", { tag, at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), id, want, hasCity: !!city, field: el ? el.value : null, workers: wk ? wk.textContent : null, n: n2, max });
+        tnt.debug?.report?.("academy: confirm read", { tag: tag2, at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), id, want, hasCity: !!city, field: el ? el.value : null, workers: wk ? wk.textContent : null, n: n2, max });
         if (!city || n2 === null || want && want !== id) return;
         if (Number.isFinite(max) && n2 > max) return;
         if (city.academy?.scientists === n2 && city.townHall?.scientists === n2) return;
@@ -6816,8 +6816,8 @@ ${line}
       }
     });
   }
-  var mk = (tag, css2, text2) => {
-    const e = document.createElement(tag);
+  var mk = (tag2, css2, text2) => {
+    const e = document.createElement(tag2);
     if (css2) e.style.cssText = css2;
     if (text2 != null) e.textContent = text2;
     return e;
@@ -7087,8 +7087,8 @@ ${line}
     return `<div style="position:relative;height:15px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:rgba(0,0,0,.14);overflow:hidden;margin:2px 0 4px;">${parts}${text2}</div>`;
   }
   var esc3 = (s) => String(s ?? "");
-  function tip({ minWidth = 230, title, tag, tagKind, topLines = [], bar: b, extraBars = [], lowerBars = [], chipLines = [], notes = [], footer, titleSub, age } = {}) {
-    const head = `<div style="display:block;overflow:hidden;padding:3px 8px;background:rgba(120,90,30,.14);border-bottom:1px solid ${C.line};white-space:nowrap;"><b style="color:#000 !important;">${esc3(title)}</b>${titleSub ? `<span style="font-size:10.5px;color:${C.mute};margin-left:6px;">${titleSub}</span>` : ""}${tag !== void 0 && tag !== null && tag !== "" ? `<span style="float:right;margin-left:14px;font-size:11px;color:${KIND_COLOR[tagKind] || C.mute};${tagKind ? "font-weight:bold;" : ""}">${tag}</span>` : ""}</div>`;
+  function tip({ minWidth = 230, title, tag: tag2, tagKind, topLines = [], bar: b, extraBars = [], lowerBars = [], chipLines = [], notes = [], footer, titleSub, age } = {}) {
+    const head = `<div style="display:block;overflow:hidden;padding:3px 8px;background:rgba(120,90,30,.14);border-bottom:1px solid ${C.line};white-space:nowrap;"><b style="color:#000 !important;">${esc3(title)}</b>${titleSub ? `<span style="font-size:10.5px;color:${C.mute};margin-left:6px;">${titleSub}</span>` : ""}${tag2 !== void 0 && tag2 !== null && tag2 !== "" ? `<span style="float:right;margin-left:14px;font-size:11px;color:${KIND_COLOR[tagKind] || C.mute};${tagKind ? "font-weight:bold;" : ""}">${tag2}</span>` : ""}</div>`;
     const toLines = (ls) => ls.map((l) => l.filter(Boolean).join("")).filter(Boolean).map((l) => `<div style="font-size:12px;">${l}</div>`).join("");
     const top = toLines(topLines), lines2 = toLines(chipLines);
     const nts = notes.filter(Boolean).map((n2) => `<div style="font-size:10.5px;color:${C.mute};white-space:normal;max-width:300px;">${n2}</div>`).join("");
@@ -7525,11 +7525,11 @@ ${line}
     if (rec.ownerId == null && mine.length && mine[0].ownerId != null) rec.ownerId = mine[0].ownerId;
     const baseline = !Object.keys(rec.towns).length && !rec.log.length;
     if (mine.length && (mine[0].ownerAllyTag !== void 0 || mine[0].ownerAllyId !== void 0)) {
-      const tag = mine[0].ownerAllyTag || "", id = mine[0].ownerAllyId ?? 0;
-      if (rec.allyId !== void 0 && (rec.allyTag || "") !== tag) {
-        push(rec, { t: now, type: "ally", from: rec.allyTag || "", to: tag });
-      } else if (rec.allyId === void 0 && tag) push(rec, { t: now, type: "ally", from: null, to: tag, baseline: true });
-      rec.allyTag = tag;
+      const tag2 = mine[0].ownerAllyTag || "", id = mine[0].ownerAllyId ?? 0;
+      if (rec.allyId !== void 0 && (rec.allyTag || "") !== tag2) {
+        push(rec, { t: now, type: "ally", from: rec.allyTag || "", to: tag2 });
+      } else if (rec.allyId === void 0 && tag2) push(rec, { t: now, type: "ally", from: null, to: tag2, baseline: true });
+      rec.allyTag = tag2;
       rec.allyId = id;
     }
     let n2 = 0;
@@ -9952,17 +9952,17 @@ ${line}
         return;
       }
       if (n2.nodeType !== 1) return;
-      const tag = n2.tagName.toLowerCase();
-      if (["script", "style", "svg", "input", "select", "textarea", "img"].includes(tag) || n2.classList.contains("button") || n2.classList.contains("tntToggle")) return;
-      if (tag === "tr") {
+      const tag2 = n2.tagName.toLowerCase();
+      if (["script", "style", "svg", "input", "select", "textarea", "img"].includes(tag2) || n2.classList.contains("button") || n2.classList.contains("tntToggle")) return;
+      if (tag2 === "tr") {
         flush();
         const cells2 = [...n2.children].map((c) => c.textContent.replace(/\s+/g, " ").trim());
         const t = cells2.join(" | ").replace(/^[ |]+$/, "");
         if (t) out.push(t);
         return;
       }
-      const head = /^h[1-6]$/.test(tag);
-      const block = head || ["div", "p", "ul", "ol", "li", "table", "section", "br"].includes(tag);
+      const head = /^h[1-6]$/.test(tag2);
+      const block = head || ["div", "p", "ul", "ol", "li", "table", "section", "br"].includes(tag2);
       if (head) {
         flush();
         out.push("");
@@ -12649,7 +12649,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       rows2.push({ id, plan: plan2, townHallPosition, tavernPosition, was: th.satisfaction, fromHour: form.perHour[plan2.from], toHour: form.perHour[plan2.level] });
     }
     orders = rows2.filter((r) => r.plan && r.plan.level !== r.plan.from);
-    const cell = (v, align = "right", tag = "td") => `<${tag} style="border:1px solid #d9c79a;padding:3px 6px;text-align:${align}">${v}</${tag}>`;
+    const cell = (v, align = "right", tag2 = "td") => `<${tag2} style="border:1px solid #d9c79a;padding:3px 6px;text-align:${align}">${v}</${tag2}>`;
     const hour = (n2) => Number.isFinite(n2) ? num12(n2) : "?";
     const note = (r) => r.note || (!r.plan.fits ? "still not enough to fill the housing" : r.plan.level === r.plan.from ? "no change" : "");
     const planned = rows2.filter((r) => r.plan);
@@ -12723,7 +12723,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   var GOODS_COLOR = { wood: "#8b5a2b", wine: "#8e44ad", marble: "#9a9a9a", crystal: "#4a90d9", sulfur: "#e8cf1c" };
   var GROUP_TH_STYLE = "background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;";
   var groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
-  var unitTags = (come, train, titleCome, titleTrain) => come || train ? `<span style="float:left;font-size:9px;line-height:14px;font-weight:normal;">${come ? `<span style="color:#2a7a2a;" title="${titleCome}">+${come.toLocaleString()}</span>` : ""}${come && train ? " " : ""}${train ? `<span style="color:#c0392b;" title="${titleTrain}">+${train.toLocaleString()}</span>` : ""}</span>` : "";
+  var tag = (n2, color2, title) => n2 ? `<span style="display:block;color:${color2};" title="${title}">+${n2.toLocaleString()}</span>` : "";
+  var unitTags = (come, train, titleCome, titleTrain) => come || train ? `<span style="float:left;text-align:left;font-size:9px;font-weight:normal;${come && train ? "line-height:8px;margin:-3px 0 1px;position:relative;" : "line-height:14px;"}">${tag(train, "#c0392b", titleTrain)}${tag(come, "#2a7a2a", titleCome)}</span>` : "";
   var HANDLE_PICTURE = { army: "/cdn/all/both/ikipedia/helm.png) no-repeat center/13px 20px", fleet: "/cdn/all/both/characters/fleet/60x60/ship_ram_faceright.png) no-repeat center/22px 22px" };
   var fullSetOf = (kind) => fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults);
   var forceHandles = (kind, counts, cityId) => {
@@ -13351,7 +13352,6 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const t = transferOf(e)[kind], id = String(e.to?.id);
         for (const [c, n2] of Object.entries(t)) (coming[id] || (coming[id] = {}))[c] = (coming[id][c] || 0) + n2;
       }
-      const tags = (come, train, titleCome, titleTrain) => come || train ? `<span style="float:left;font-size:9px;line-height:14px;font-weight:normal;">${come ? `<span style="color:#2a7a2a;" title="${titleCome}">+${come.toLocaleString()}</span>` : ""}${come && train ? " " : ""}${train ? `<span style="color:#c0392b;" title="${titleTrain}">+${train.toLocaleString()}</span>` : ""}</span>` : "";
       sortedCityIds.forEach((cityId) => {
         const city = cities[cityId];
         if (!city) return;
@@ -13371,7 +13371,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           const dim = known && !n2 && !more && !comeN && statusIn(u, city) === false;
           const tb = more ? pend.byCode[u.code] : null, tp = tb && tb.startAt ? Math.max(0, Math.min(1, (Date.now() - tb.startAt) / (tb.endAt - tb.startAt))) : null;
           const bar3 = tp === null ? "" : `<span style="position:absolute;left:0;right:0;bottom:0;height:4px;pointer-events:none;"><span style="position:absolute;left:0;width:${(tp * 100).toFixed(1)}%;top:0;bottom:0;background:#7cc47c;"></span><span style="position:absolute;left:${(tp * 100).toFixed(1)}%;width:1px;top:0;bottom:0;background:#555;"></span></span>`;
-          html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? " tnt_unavail" : ""}${known && (n2 || more || comeN) ? tipCell("unitcell:" + u.code, cityId) : ""}"${known && (n2 || more || comeN) ? ` data-unit="${u.code}"` : ""} style="padding:4px;text-align:right;border:1px solid #000;${more || comeN ? "position:relative;" : ""}${dim ? DIM_BG : "background-color:#fdf7dd;"}">${bar3}${tags(comeN, more, "", "")}${known ? num13(n2) : "?"}</td>`;
+          html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? " tnt_unavail" : ""}${known && (n2 || more || comeN) ? tipCell("unitcell:" + u.code, cityId) : ""}"${known && (n2 || more || comeN) ? ` data-unit="${u.code}"` : ""} style="padding:4px;text-align:right;border:1px solid #000;${more || comeN ? "position:relative;" : ""}${dim ? DIM_BG : "background-color:#fdf7dd;"}">${bar3}${unitTags(comeN, more, "", "")}${known ? num13(n2) : "?"}</td>`;
         });
         html += `<td class="tnt_unit tnt_${kind}_sum${known && sum2 ? tipCell(kind === "army" ? "army" : "navy", cityId) : ""}"${known && sum2 ? ' data-sumcell="1"' : ""} style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num13(sum2) : "?"}</td>`;
         const dmg = known ? groupMaxDamage(city[kind]).total : 0;
@@ -13389,7 +13389,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       defs.forEach((u) => {
         const n2 = totals[u.code] || 0;
         all += n2;
-        html += `<td class="tnt_total${n2 ? tipCell("unitcell:" + u.code, "all") : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${tags(comeAll[u.code] || 0, pendAll[u.code] || 0, `${(comeAll[u.code] || 0).toLocaleString()} on their way to all towns`, `${(pendAll[u.code] || 0).toLocaleString()} in training in all towns`)}${num13(n2)}</td>`;
+        html += `<td class="tnt_total${n2 ? tipCell("unitcell:" + u.code, "all") : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${unitTags(comeAll[u.code] || 0, pendAll[u.code] || 0, `${(comeAll[u.code] || 0).toLocaleString()} on their way to all towns`, `${(pendAll[u.code] || 0).toLocaleString()} in training in all towns`)}${num13(n2)}</td>`;
       });
       html += `<td class="tnt_total${all ? " tnt_tooltip_target" : ""}"${all ? ` data-tooltip-section="resource" data-tooltip-context="header" data-resource="${kind === "army" ? "militaryUnits" : "navy"}"` : ""} style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num13(all)}</td>`;
       const allDmg = groupMaxDamage(totals).total;

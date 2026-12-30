@@ -46,8 +46,10 @@ const RESOURCE_GROUPS = ['cityInfo', 'resources', 'military', 'mines', 'transpor
 const GOODS_COLOR = { wood: '#8b5a2b', wine: '#8e44ad', marble: '#9a9a9a', crystal: '#4a90d9', sulfur: '#e8cf1c' };
 const GROUP_TH_STYLE = 'background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;cursor:move;';
 const groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
-// small numbers in front of a unit count: green = on their way to the town, red = in training (Ronny, 2026-12-26)
-const unitTags = (come, train, titleCome, titleTrain) => (come || train) ? `<span style="float:left;font-size:9px;line-height:14px;font-weight:normal;">${come ? `<span style="color:#2a7a2a;" title="${titleCome}">+${come.toLocaleString()}</span>` : ''}${come && train ? ' ' : ''}${train ? `<span style="color:#c0392b;" title="${titleTrain}">+${train.toLocaleString()}</span>` : ''}</span>` : '';
+// small numbers in front of a unit count: red = in training (Ronny, 2026-12-26), green = on their way to the town. With both, training is on
+// top and transport underneath (Ronny, 2026-12-30), in tight lines so the row keeps its height.
+const tag = (n, color, title) => (n ? `<span style="display:block;color:${color};" title="${title}">+${n.toLocaleString()}</span>` : '');
+const unitTags = (come, train, titleCome, titleTrain) => (come || train) ? `<span style="float:left;text-align:left;font-size:9px;font-weight:normal;${come && train ? 'line-height:8px;margin:-3px 0 1px;position:relative;' : 'line-height:14px;'}">${tag(train, '#c0392b', titleTrain)}${tag(come, '#2a7a2a', titleCome)}</span>` : '';
 // Big Full Army / Navy handles: square buttons hanging off the right end of a town's row, outside the table (Ronny, 2026-12-30). They sit in the
 // row's last cell; troopSend.js drags them, snapping to the row at the pointer's height. A div, not a span, and the mouse events stop here:
 // the cell's own tooltip code turns spans mouse-blind and would replace the handle's tooltip with the cell's.
@@ -729,7 +731,6 @@ tnt.tableBuilder = {
             const t = transferOf(e)[kind], id = String(e.to?.id);
             for (const [c, n] of Object.entries(t)) (coming[id] ||= {})[c] = (coming[id][c] || 0) + n;
         }
-        const tags = (come, train, titleCome, titleTrain) => (come || train) ? `<span style="float:left;font-size:9px;line-height:14px;font-weight:normal;">${come ? `<span style="color:#2a7a2a;" title="${titleCome}">+${come.toLocaleString()}</span>` : ''}${come && train ? ' ' : ''}${train ? `<span style="color:#c0392b;" title="${titleTrain}">+${train.toLocaleString()}</span>` : ''}</span>` : '';
         sortedCityIds.forEach(cityId => {
             const city = cities[cityId];
             if (!city) return;
@@ -749,7 +750,7 @@ tnt.tableBuilder = {
                 const dim = known && !n && !more && !comeN && statusIn(u, city) === false;
                 const tb = more ? pend.byCode[u.code] : null, tp = tb && tb.startAt ? Math.max(0, Math.min(1, (Date.now() - tb.startAt) / (tb.endAt - tb.startAt))) : null;   // progress of the batch, as the Transport strips: coloured part done + a thin line at its end
                 const bar = tp === null ? '' : `<span style="position:absolute;left:0;right:0;bottom:0;height:4px;pointer-events:none;"><span style="position:absolute;left:0;width:${(tp * 100).toFixed(1)}%;top:0;bottom:0;background:#7cc47c;"></span><span style="position:absolute;left:${(tp * 100).toFixed(1)}%;width:1px;top:0;bottom:0;background:#555;"></span></span>`;
-                html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? ' tnt_unavail' : ''}${known && (n || more || comeN) ? tipCell('unitcell:' + u.code, cityId) : ''}"${known && (n || more || comeN) ? ` data-unit="${u.code}"` : ''} style="padding:4px;text-align:right;border:1px solid #000;${more || comeN ? 'position:relative;' : ''}${dim ? DIM_BG : 'background-color:#fdf7dd;'}">${bar}${tags(comeN, more, '', '')}${known ? num(n) : '?'}</td>`;
+                html += `<td class="tnt_unit tnt_${kind}_${u.key}${dim ? ' tnt_unavail' : ''}${known && (n || more || comeN) ? tipCell('unitcell:' + u.code, cityId) : ''}"${known && (n || more || comeN) ? ` data-unit="${u.code}"` : ''} style="padding:4px;text-align:right;border:1px solid #000;${more || comeN ? 'position:relative;' : ''}${dim ? DIM_BG : 'background-color:#fdf7dd;'}">${bar}${unitTags(comeN, more, '', '')}${known ? num(n) : '?'}</td>`;
             });
             html += `<td class="tnt_unit tnt_${kind}_sum${known && sum ? tipCell(kind === 'army' ? 'army' : 'navy', cityId) : ''}"${known && sum ? ' data-sumcell="1"' : ''} style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num(sum) : '?'}</td>`;
             const dmg = known ? groupMaxDamage(city[kind]).total : 0;
@@ -768,7 +769,7 @@ tnt.tableBuilder = {
         let all = 0;
         defs.forEach(u => {
             const n = totals[u.code] || 0; all += n;
-            html += `<td class="tnt_total${n ? tipCell('unitcell:' + u.code, 'all') : ''}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${tags(comeAll[u.code] || 0, pendAll[u.code] || 0, `${(comeAll[u.code] || 0).toLocaleString()} on their way to all towns`, `${(pendAll[u.code] || 0).toLocaleString()} in training in all towns`)}${num(n)}</td>`;
+            html += `<td class="tnt_total${n ? tipCell('unitcell:' + u.code, 'all') : ''}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${unitTags(comeAll[u.code] || 0, pendAll[u.code] || 0, `${(comeAll[u.code] || 0).toLocaleString()} on their way to all towns`, `${(pendAll[u.code] || 0).toLocaleString()} in training in all towns`)}${num(n)}</td>`;
         });
         html += `<td class="tnt_total${all ? ' tnt_tooltip_target' : ''}"${all ? ` data-tooltip-section="resource" data-tooltip-context="header" data-resource="${kind === 'army' ? 'militaryUnits' : 'navy'}"` : ''} style="padding:4px;text-align:right;border:1px solid #000;background-color:#faeac6;font-weight:bold;">${num(all)}</td>`;
         const allDmg = groupMaxDamage(totals).total;
