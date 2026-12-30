@@ -1,8 +1,8 @@
 // fullForce.js: the "Big Full Army" (Ronny, 2026-12-30): a fixed set of units that fills the biggest land battlefield, and how many of
 // those sets a town holds. Pure functions, no game access. The same functions will take a navy set later.
 
-// Units of one Big Full Army by unit code. Change the numbers here. The first six fill every slot of the 25+ land grid (Ronny's
-// Defend town preview of 2026-12-30); Cooks and Doctors stand outside the grid and their numbers are a proposal (not confirmed).
+// Units of one Big Full Army by unit code: the TNT defaults, a player can set their own. The first six fill every slot of the 25+ land grid (Ronny's
+// Defend town preview of 2026-12-30); Cooks and Doctors stand outside the grid, their numbers are Ronny's choice (2026-12-30).
 export const BIG_FULL_ARMY = {
     s308: 112,   // Steam Giant
     s304: 84,    // Sulphur Carabineer
@@ -14,10 +14,18 @@ export const BIG_FULL_ARMY = {
     s311: 5      // Doctor
 };
 
+// The set the player uses: the defaults with their own numbers on top (gear mode of the Army table; 0 = the unit is not part of it).
+export function fullSet(own, defaults = BIG_FULL_ARMY) {
+    const set = {};
+    for (const [c, n] of Object.entries({ ...defaults, ...(own || {}) })) if (Math.floor(Number(n)) > 0) set[c] = Math.floor(Number(n));
+    return set;
+}
+
 // counts: { code: n at home }. Returns one box per complete set, then one for the rest if it holds any unit of the set:
 // [{ full, units: { code: n in this box }, missing: { code: n }, ratio: share of the set's units that are there (0..1) }]
 export function forceBoxes(counts, set = BIG_FULL_ARMY) {
-    const codes = Object.keys(set);
+    const codes = Object.keys(set).filter(c => set[c] > 0);
+    if (!codes.length) return [];
     const have = (c) => Math.max(0, Math.floor(Number(counts?.[c]) || 0));
     const size = codes.reduce((a, c) => a + set[c], 0);
     const full = Math.min(...codes.map(c => Math.floor(have(c) / set[c])));

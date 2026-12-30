@@ -208,3 +208,25 @@ test('army table: one drag handle per Big Full Army and one for the rest at the 
   assert.ok(!army.includes('>Armies<'));
   assert.ok(!tnt.tableBuilder.buildTable('navy').includes('tnt_fullbox'));
 });
+
+test('army and navy tables: gear mode with Hide column, and the Full army numbers on the army table only', () => {
+  fresh();
+  tnt.data.storage.city[1].army = { s302: 500 };
+  tnt.data.storage.city[1].fleet = { s210: 1 };
+  assert.ok(tnt.tableBuilder.buildTable('army').includes('data-config-table="army"'));
+  tnt.settings.set('fullArmy', { s302: 100 });
+  tnt.tableBuilder.configMode.army = tnt.tableBuilder.configMode.navy = true;
+  try {
+    const army = tnt.tableBuilder.buildTable('army'), navy = tnt.tableBuilder.buildTable('navy');
+    assert.ok(army.includes('Hide column') && army.includes('Full army'));
+    assert.match(army, /data-full-unit="s302" value="100"/);
+    assert.match(army, /data-full-unit="s310" value="40"/);
+    assert.match(army, /data-full-unit="s303" value=""/);
+    assert.ok(!army.includes('tnt_fullbox'));
+    assert.ok(navy.includes('Hide column') && !navy.includes('data-full-unit'));
+  } finally { tnt.tableBuilder.configMode.army = tnt.tableBuilder.configMode.navy = false; }
+  tnt.settings.set('hiddenColumns', { tnt_army_table: ['units:unit:s303'] });
+  assert.ok(!tnt.tableBuilder.buildTable('army').includes('tnt_army_hoplite'));
+  tnt.settings.set('hiddenColumns', {});
+  tnt.settings.set('fullArmy', {});
+});

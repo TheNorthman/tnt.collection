@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.9
+// @version      3.6.0-dev.10
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -11563,6 +11563,12 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       label: "Low warning",
       cell: (key2, qk) => qkGroup(qk) === "resources" && RESOURCES2.includes(key2) ? textInput(`data-limit-res="${key2}"`, o.minOf(key2), `Red background when below this amount (empty = default ${o.defaultMin(key2).toLocaleString()})`) : null
     };
+    const full = {
+      label: "Full army",
+      cell: (key2) => key2.startsWith("unit:") ? textInput(`data-full-unit="${key2.slice(5)}"`, o.fullOf(key2.slice(5)) || "", `How many of this unit one Big Full Army has (empty = TNT default ${o.fullDefault(key2.slice(5))}, 0 = not part of it)`) : null
+    };
+    if (tableId === "tnt_army_table") return [hide, full];
+    if (tableId === "tnt_navy_table") return [hide];
     return tableId === "tnt_resources_table" ? [hide, maxLevel, low] : [hide, maxLevel];
   }
   function optionRow(open, def, keys, qkeys, orig) {
@@ -11636,6 +11642,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         return;
       }
       if (ri === last) {
+        for (let line2 = last - 2; line2 < lines2.length; line2++) out += optionRow(open[last - 1].replace("tnt_selected", "tnt_cfg_sel"), lines2[line2], keys, qkeys, cellsOf[last - 1]);
         out += `<tr>${`<td class="tnt_config_footer tnt_left" colspan="${n2}" style="padding:4px;border:1px solid #000;background-color:#faeac6;font-size:12px;color:#542C0F;">Click &#9881; to leave config mode</td>`}</tr>`;
         return;
       }
@@ -11669,8 +11676,14 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     s311: 5
     // Doctor
   };
+  function fullSet(own, defaults = BIG_FULL_ARMY) {
+    const set = {};
+    for (const [c, n2] of Object.entries({ ...defaults, ...own || {} })) if (Math.floor(Number(n2)) > 0) set[c] = Math.floor(Number(n2));
+    return set;
+  }
   function forceBoxes(counts, set = BIG_FULL_ARMY) {
-    const codes = Object.keys(set);
+    const codes = Object.keys(set).filter((c) => set[c] > 0);
+    if (!codes.length) return [];
     const have = (c) => Math.max(0, Math.floor(Number(counts?.[c]) || 0));
     const size = codes.reduce((a, c) => a + set[c], 0);
     const full = Math.min(...codes.map((c) => Math.floor(have(c) / set[c])));
@@ -11876,7 +11889,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const { src, index, dst } = drag;
       endDrag();
       if (!dst) return;
-      const box2 = forceBoxes(tnt.data.storage.city?.[src]?.army)[index];
+      const box2 = forceBoxes(tnt.data.storage.city?.[src]?.army, fullSet(tnt.settings.get("fullArmy")))[index];
       if (box2) deployFrom(dst, "army", { [src]: box2.units });
     });
     document.addEventListener("pointercancel", endDrag);
@@ -11995,7 +12008,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const cell = e.target.closest(`${TABLES.split(", ").map((t) => t + " td").join(", ")}`);
       const menuEl = e.target.closest("#tntTroopMenu");
       if (!menuEl) closeMenu();
-      if (!cell || e.target.closest(".tnt_fullbox")) return;
+      if (!cell || cell.classList.contains("tnt_config_cell") || e.target.closest(".tnt_fullbox")) return;
       const table = cell.closest("table"), kind = table.id === "tnt_army_table" ? "army" : "fleet";
       const cityId = cell.closest("tr")?.dataset.cityId;
       if (cell.matches("td.tnt_unit[data-unit]")) {
@@ -12046,7 +12059,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   var groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
   var unitTags = (come, train, titleCome, titleTrain) => come || train ? `<span style="float:left;font-size:9px;line-height:14px;font-weight:normal;">${come ? `<span style="color:#2a7a2a;" title="${titleCome}">+${come.toLocaleString()}</span>` : ""}${come && train ? " " : ""}${train ? `<span style="color:#c0392b;" title="${titleTrain}">+${train.toLocaleString()}</span>` : ""}</span>` : "";
   var armyHandles = (army2, cityId) => {
-    const boxes = forceBoxes(army2);
+    const boxes = forceBoxes(army2, fullSet(tnt.settings.get("fullArmy")));
     if (!boxes.length) return "";
     return `<div class="tnt_fullstrip" onmouseover="event.stopPropagation()" onmouseout="event.stopPropagation()" style="position:absolute;left:100%;top:50%;margin:-13px 0 0 3px;white-space:nowrap;line-height:0;">${boxes.map((b, i) => `<div class="tnt_fullbox tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="fullArmy:${i}" data-city-id="${cityId}" data-box="${i}" style="display:inline-block;box-sizing:border-box;width:26px;height:26px;margin-right:2px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(/cdn/all/both/ikipedia/helm.png) no-repeat center/13px 20px,${boxColor(b)};"></div>`).join("")}</div>`;
   };
@@ -12075,7 +12088,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   }
   tnt.tableBuilder = {
     // Config mode per table (gear button in the City header), see configMode.js
-    configMode: { resources: false, buildings: false },
+    configMode: { resources: false, buildings: false, army: false, navy: false },
     // Hidden columns of a table as 'group:key'. In config mode the columns switched off by an Options setting are included (they are
     // drawn, dimmed, so they can be switched on again).
     hiddenColumnsFor(tableId, type) {
@@ -12121,7 +12134,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const saved2 = tnt.settings.get("columnOrder") || {};
       const id = { resources: "tnt_resources_table", buildings: "tnt_buildings_table", army: "tnt_army_table", navy: "tnt_navy_table" }[type];
       const ordered = id ? orderTableColumns(html, saved2[id] || {}) : html;
-      if (type !== "resources" && type !== "buildings") return ordered;
+      if (!id) return ordered;
       return applyConfigMode(ordered, {
         tableId: id,
         config: !!this.configMode[type],
@@ -12129,7 +12142,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         maxOf: (b) => tnt.settings.getMaxedLvl(b),
         maxCustom: (b) => tnt.settings.isMaxCustom(b),
         minOf: (r) => tnt.settings.getMinLimit(r),
-        defaultMin: (r) => tnt.settings.defaultMinLimit(r)
+        defaultMin: (r) => tnt.settings.defaultMinLimit(r),
+        fullOf: (code) => fullSet(tnt.settings.get("fullArmy"))[code] || 0,
+        fullDefault: (code) => BIG_FULL_ARMY[code] || 0
       });
     },
     // Ships on their way to each town (Trade Fleet view): per town counts, progress strips and next arrival, and the kinds that have a column.
@@ -12646,7 +12661,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       let html = `<table id="tnt_${type}_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>`;
       html += '<tr class="tnt_category_header"><th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th>';
       html += `<th colspan="${defs.length + 2}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th>${showMove ? '<th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">Transport</th>' : ""}</tr>`;
-      html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">City</div></th>';
+      html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">';
+      html += `<span class="tnt_gear${this.configMode[type] ? " tnt_gear_on" : ""}" data-config-table="${type}" title="Configure the table (click again to leave)">&#9881;</span>City</div></th>`;
       defs.forEach((u) => {
         const helpUrl = `?view=unitdescription&${kind === "army" ? "unitId" : "shipId"}=${u.code.slice(1)}&helpId=${kind === "army" ? 9 : 10}`;
         html += `<th class="tnt_center" style="${th}"><span class="tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="unit:${u.code}" style="display:inline-block;line-height:0;"><a href="#" class="tnt_unit_help" style="display:inline-block;line-height:0;" onclick="ajaxHandlerCall('${helpUrl}');return false;">` + (u.sprite ? `<span class="tnt_unit_sprite" style="display:inline-block;vertical-align:middle;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;${headDim(u)}"></span>` : u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" alt="${u.name}" src="${u.icon}">` : `<span>${u.name.slice(0, 2)}</span>`) + "</a></span></th>";
@@ -12688,7 +12704,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         });
         html += `<td class="tnt_unit tnt_${kind}_sum${known && sum2 ? tipCell(kind === "army" ? "army" : "navy", cityId) : ""}"${known && sum2 ? ' data-sumcell="1"' : ""} style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num12(sum2) : "?"}</td>`;
         const dmg = known ? groupMaxDamage(city[kind]).total : 0;
-        const handles = kind === "army" && known ? armyHandles(city.army, cityId) : "";
+        const handles = kind === "army" && known && !this.configMode.army ? armyHandles(city.army, cityId) : "";
         html += `<td class="tnt_unit tnt_${kind}_damage${known && dmg ? tipCell("damage-" + kind, cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;${handles && !showMove ? "position:relative;" : ""}">${known ? num12(dmg) : "?"}${showMove ? "" : handles}</td>`;
         if (showMove) {
           const m = enRoute.per[cityId] || { n: 0, eta: null };
@@ -12991,12 +13007,25 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       $(document).off(".tntCfg").on("change.tntCfg", "input.tnt_cfg_input", function() {
         const v = $(this).val().trim();
         const res = this.getAttribute("data-limit-res"), bld = this.getAttribute("data-limit-building");
+        if (!res && !bld) return;
         if (v !== "" && !/^\d+$/.test(v)) {
           $(this).val(res ? tnt.settings.getMinLimit(res) : tnt.settings.getMaxedLvl(bld) || "");
           return;
         }
         if (res) tnt.settings.setMinLimit(res, v);
         else tnt.settings.setMaxedLvl(bld, v);
+      }).on("change.tntCfg", "input.tnt_cfg_input[data-full-unit]", function() {
+        const code = this.getAttribute("data-full-unit"), v = $(this).val().trim();
+        const own = { ...tnt.settings.get("fullArmy") || {} };
+        const n2 = /^\d+$/.test(v) ? parseInt(v, 10) : null;
+        if (v !== "" && n2 === null) {
+          $(this).val(fullSet(own)[code] || "");
+          return;
+        }
+        if (n2 === null || n2 === (BIG_FULL_ARMY[code] || 0)) delete own[code];
+        else own[code] = n2;
+        tnt.settings.set("fullArmy", own);
+        if (v === "") $(this).val(BIG_FULL_ARMY[code] || "");
       }).on("change.tntCfg", "select.tnt_cfg_select", function() {
         tnt.settings.setMaxMode(this.getAttribute("data-limit-mode"), this.value);
         tnt.dataCollector.show();
@@ -15992,9 +16021,9 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     },
     // One Big Full Army box of the Army table: what it holds and what is missing.
     fullArmyTip(index, cityId) {
-      const city = tnt.data.storage.city?.[cityId], box2 = forceBoxes(city?.army)[index];
+      const city = tnt.data.storage.city?.[cityId], set = fullSet(tnt.settings.get("fullArmy")), box2 = forceBoxes(city?.army, set)[index];
       if (!box2) return null;
-      const rows2 = Object.entries(BIG_FULL_ARMY).map(([code, need2]) => {
+      const rows2 = Object.entries(set).map(([code, need2]) => {
         const u = TNT_ARMY_UNITS.find((x) => x.code === code), n2 = box2.units[code] || 0;
         return { sw: null, cells: [`${spriteIcon(u)}${u.name}`, bold(fmt(n2)), n2 < need2 ? bold(fmt(need2 - n2), TIP_COLORS.red) : ""] };
       });
@@ -18335,7 +18364,7 @@ body[data-tnt] #tnt_info_resources th[data-col-key] {
     cursor: move;
 }
 
-/* Config mode (gear button in the City header of the resource and buildings tables) */
+/* Config mode (gear button in the City header of the tables) */
 body[data-tnt] .tnt_gear { cursor: pointer; margin-right: 4px; opacity: .6; font-size: 14px; }
 body[data-tnt] .tnt_gear:hover, body[data-tnt] .tnt_gear.tnt_gear_on { opacity: 1; color: #b05000; }
 body[data-tnt] .tnt_cfg_rel { position: relative; }
@@ -18349,6 +18378,9 @@ body[data-tnt] .tnt_cfg_hide { margin: 0; }
 body[data-tnt] #tnt_info_resources tr.tnt_cfg_sel td, body[data-tnt] #tnt_info_buildings_content tr.tnt_cfg_sel td { border-top: 2px solid #fdf7dd !important; border-bottom: 2px solid #fdf7dd !important; }
 body[data-tnt] #tnt_info_resources tr.tnt_cfg_sel td:first-child, body[data-tnt] #tnt_info_buildings_content tr.tnt_cfg_sel td:first-child { border-left: 2px solid #fdf7dd !important; }
 body[data-tnt] #tnt_info_resources tr.tnt_cfg_sel td:last-child, body[data-tnt] #tnt_info_buildings_content tr.tnt_cfg_sel td:last-child { border-right: 2px solid #fdf7dd !important; }
+body[data-tnt] #container body #tnt_info_army_content #tnt_army_table tr.tnt_cfg_sel td, body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table tr.tnt_cfg_sel td { border-top: 2px solid #fdf7dd !important; border-bottom: 2px solid #fdf7dd !important; }
+body[data-tnt] #container body #tnt_info_army_content #tnt_army_table tr.tnt_cfg_sel td:first-child, body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table tr.tnt_cfg_sel td:first-child { border-left: 2px solid #fdf7dd !important; }
+body[data-tnt] #container body #tnt_info_army_content #tnt_army_table tr.tnt_cfg_sel td:last-child, body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table tr.tnt_cfg_sel td:last-child { border-right: 2px solid #fdf7dd !important; }
 /* the footer keeps the normal black border */
 body[data-tnt] #tnt_info_resources td.tnt_config_footer, body[data-tnt] #tnt_info_buildings_content td.tnt_config_footer { border: 1px solid #000 !important; }
 #tntOptionsView tr.tntOvHead td { background: #F2DFA6; font-weight: bold; border-top: 1px solid #D9A55B; }

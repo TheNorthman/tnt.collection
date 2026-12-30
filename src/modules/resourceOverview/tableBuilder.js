@@ -34,7 +34,7 @@ import { orderTableColumns, moveColumn } from './columnOrder.js';
 import { applyConfigMode, HIDE_OPTION } from './configMode.js';
 import { pendingUnits, settleTraining } from '../../shared/trainingQueue.js';
 import { transferOf } from '../../shared/troopLedger.js';
-import { forceBoxes, boxColor } from '../../shared/fullForce.js';
+import { forceBoxes, boxColor, fullSet, BIG_FULL_ARMY } from '../../shared/fullForce.js';
 import { moodFace, empireMood } from '../../shared/mood.js';
 import { bind as bindTroopSend, paint as paintTroopSend } from './troopSend.js';
 
@@ -49,7 +49,7 @@ const unitTags = (come, train, titleCome, titleTrain) => (come || train) ? `<spa
 // row's last cell; troopSend.js drags them, snapping to the row at the pointer's height. A div, not a span, and the mouse events stop here:
 // the cell's own tooltip code turns spans mouse-blind and would replace the handle's tooltip with the cell's.
 const armyHandles = (army, cityId) => {
-    const boxes = forceBoxes(army);
+    const boxes = forceBoxes(army, fullSet(tnt.settings.get('fullArmy')));
     if (!boxes.length) return '';
     return `<div class="tnt_fullstrip" onmouseover="event.stopPropagation()" onmouseout="event.stopPropagation()" style="position:absolute;left:100%;top:50%;margin:-13px 0 0 3px;white-space:nowrap;line-height:0;">${boxes.map((b, i) => `<div class="tnt_fullbox tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="fullArmy:${i}" data-city-id="${cityId}" data-box="${i}" style="display:inline-block;box-sizing:border-box;width:26px;height:26px;margin-right:2px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(/cdn/all/both/ikipedia/helm.png) no-repeat center/13px 20px,${boxColor(b)};"></div>`).join('')}</div>`;
 };
@@ -84,7 +84,7 @@ function costPool(cities) {
 
 tnt.tableBuilder = {
     // Config mode per table (gear button in the City header), see configMode.js
-    configMode: { resources: false, buildings: false },
+    configMode: { resources: false, buildings: false, army: false, navy: false },
 
     // Hidden columns of a table as 'group:key'. In config mode the columns switched off by an Options setting are included (they are
     // drawn, dimmed, so they can be switched on again).
@@ -131,7 +131,7 @@ tnt.tableBuilder = {
         const saved = tnt.settings.get('columnOrder') || {};
         const id = { resources: 'tnt_resources_table', buildings: 'tnt_buildings_table', army: 'tnt_army_table', navy: 'tnt_navy_table' }[type];
         const ordered = id ? orderTableColumns(html, saved[id] || {}) : html;
-        if (type !== 'resources' && type !== 'buildings') return ordered;
+        if (!id) return ordered;
         return applyConfigMode(ordered, {
             tableId: id,
             config: !!this.configMode[type],
@@ -139,7 +139,9 @@ tnt.tableBuilder = {
             maxOf: (b) => tnt.settings.getMaxedLvl(b),
             maxCustom: (b) => tnt.settings.isMaxCustom(b),
             minOf: (r) => tnt.settings.getMinLimit(r),
-            defaultMin: (r) => tnt.settings.defaultMinLimit(r)
+            defaultMin: (r) => tnt.settings.defaultMinLimit(r),
+            fullOf: (code) => fullSet(tnt.settings.get('fullArmy'))[code] || 0,
+            fullDefault: (code) => BIG_FULL_ARMY[code] || 0
         });
     },
 
@@ -697,7 +699,8 @@ tnt.tableBuilder = {
         let html = `<table id="tnt_${type}_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>`;
         html += '<tr class="tnt_category_header"><th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th>';
         html += `<th colspan="${defs.length + 2}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th>${showMove ? '<th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">Transport</th>' : ''}</tr>`;
-        html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">City</div></th>';
+        html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">';
+        html += `<span class="tnt_gear${this.configMode[type] ? ' tnt_gear_on' : ''}" data-config-table="${type}" title="Configure the table (click again to leave)">&#9881;</span>City</div></th>`;
         defs.forEach(u => {
             // Game help link (format taken from the Empire Overview script): army ?view=unitdescription&unitId=<id>&helpId=9, ships ?view=unitdescription&shipId=<id>&helpId=10
             const helpUrl = `?view=unitdescription&${kind === 'army' ? 'unitId' : 'shipId'}=${u.code.slice(1)}&helpId=${kind === 'army' ? 9 : 10}`;
@@ -741,7 +744,7 @@ tnt.tableBuilder = {
             });
             html += `<td class="tnt_unit tnt_${kind}_sum${known && sum ? tipCell(kind === 'army' ? 'army' : 'navy', cityId) : ''}"${known && sum ? ' data-sumcell="1"' : ''} style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known ? num(sum) : '?'}</td>`;
             const dmg = known ? groupMaxDamage(city[kind]).total : 0;
-            const handles = kind === 'army' && known ? armyHandles(city.army, cityId) : '';   // go in whichever cell ends the row
+            const handles = kind === 'army' && known && !this.configMode.army ? armyHandles(city.army, cityId) : '';   // go in whichever cell ends the row
             html += `<td class="tnt_unit tnt_${kind}_damage${known && dmg ? tipCell('damage-' + kind, cityId) : ''}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;${handles && !showMove ? 'position:relative;' : ''}">${known ? num(dmg) : '?'}${showMove ? '' : handles}</td>`;
             if (showMove) {
                 const m = enRoute.per[cityId] || { n: 0, eta: null };
@@ -1089,9 +1092,19 @@ tnt.tableBuilder = {
         $(document).off('.tntCfg').on('change.tntCfg', 'input.tnt_cfg_input', function () {
             const v = $(this).val().trim();
             const res = this.getAttribute('data-limit-res'), bld = this.getAttribute('data-limit-building');
+            if (!res && !bld) return;
             if (v !== '' && !/^\d+$/.test(v)) { $(this).val(res ? tnt.settings.getMinLimit(res) : (tnt.settings.getMaxedLvl(bld) || '')); return; }
             if (res) tnt.settings.setMinLimit(res, v);
             else tnt.settings.setMaxedLvl(bld, v);
+        }).on('change.tntCfg', 'input.tnt_cfg_input[data-full-unit]', function () {
+            // Full army numbers: only the ones that differ from the TNT default are stored
+            const code = this.getAttribute('data-full-unit'), v = $(this).val().trim();
+            const own = { ...(tnt.settings.get('fullArmy') || {}) };
+            const n = /^\d+$/.test(v) ? parseInt(v, 10) : null;
+            if (v !== '' && n === null) { $(this).val(fullSet(own)[code] || ''); return; }
+            if (n === null || n === (BIG_FULL_ARMY[code] || 0)) delete own[code]; else own[code] = n;
+            tnt.settings.set('fullArmy', own);
+            if (v === '') $(this).val(BIG_FULL_ARMY[code] || '');
         }).on('change.tntCfg', 'select.tnt_cfg_select', function () {
             tnt.settings.setMaxMode(this.getAttribute('data-limit-mode'), this.value);
             tnt.dataCollector.show();

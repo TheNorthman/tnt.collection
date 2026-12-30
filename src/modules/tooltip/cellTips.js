@@ -19,7 +19,7 @@ import { warehouseSafe, wineOutlook } from '../../shared/cityFacts.js';
 import { incomingTo, cargoTotals, journeyProgress, routeKey, routesWithEstimates } from '../../shared/incoming.js';
 import { troopsTo, unitIconUrl } from '../../ikariam/troopView.js';
 import { pendingUnits } from '../../shared/trainingQueue.js';
-import { BIG_FULL_ARMY, forceBoxes } from '../../shared/fullForce.js';
+import { fullSet, forceBoxes } from '../../shared/fullForce.js';
 
 // Wine runway bar (full = 14 days; red under 1 day, orange 1 to 7, green over 7), shared by the resource and the town tooltip
 const RES_INDEX = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
@@ -767,9 +767,9 @@ Object.assign(tnt.tooltip, {
 
     // One Big Full Army box of the Army table: what it holds and what is missing.
     fullArmyTip(index, cityId) {
-        const city = tnt.data.storage.city?.[cityId], box = forceBoxes(city?.army)[index];
+        const city = tnt.data.storage.city?.[cityId], set = fullSet(tnt.settings.get('fullArmy')), box = forceBoxes(city?.army, set)[index];
         if (!box) return null;
-        const rows = Object.entries(BIG_FULL_ARMY).map(([code, need]) => {
+        const rows = Object.entries(set).map(([code, need]) => {
             const u = TNT_ARMY_UNITS.find(x => x.code === code), n = box.units[code] || 0;
             return { sw: null, cells: [`${spriteIcon(u)}${u.name}`, bold(fmt(n)), n < need ? bold(fmt(need - n), TIP_COLORS.red) : ''] };
         });

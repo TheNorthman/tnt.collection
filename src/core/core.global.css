@@ -1042,7 +1042,7 @@ body[data-tnt] #tnt_info_resources th[data-col-key] {
     cursor: move;
 }
 
-/* Config mode (gear button in the City header of the resource and buildings tables) */
+/* Config mode (gear button in the City header of the tables) */
 body[data-tnt] .tnt_gear { cursor: pointer; margin-right: 4px; opacity: .6; font-size: 14px; }
 body[data-tnt] .tnt_gear:hover, body[data-tnt] .tnt_gear.tnt_gear_on { opacity: 1; color: #b05000; }
 body[data-tnt] .tnt_cfg_rel { position: relative; }
@@ -1056,6 +1056,9 @@ body[data-tnt] .tnt_cfg_hide { margin: 0; }
 body[data-tnt] #tnt_info_resources tr.tnt_cfg_sel td, body[data-tnt] #tnt_info_buildings_content tr.tnt_cfg_sel td { border-top: 2px solid #fdf7dd !important; border-bottom: 2px solid #fdf7dd !important; }
 body[data-tnt] #tnt_info_resources tr.tnt_cfg_sel td:first-child, body[data-tnt] #tnt_info_buildings_content tr.tnt_cfg_sel td:first-child { border-left: 2px solid #fdf7dd !important; }
 body[data-tnt] #tnt_info_resources tr.tnt_cfg_sel td:last-child, body[data-tnt] #tnt_info_buildings_content tr.tnt_cfg_sel td:last-child { border-right: 2px solid #fdf7dd !important; }
+body[data-tnt] #container body #tnt_info_army_content #tnt_army_table tr.tnt_cfg_sel td, body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table tr.tnt_cfg_sel td { border-top: 2px solid #fdf7dd !important; border-bottom: 2px solid #fdf7dd !important; }
+body[data-tnt] #container body #tnt_info_army_content #tnt_army_table tr.tnt_cfg_sel td:first-child, body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table tr.tnt_cfg_sel td:first-child { border-left: 2px solid #fdf7dd !important; }
+body[data-tnt] #container body #tnt_info_army_content #tnt_army_table tr.tnt_cfg_sel td:last-child, body[data-tnt] #container body #tnt_info_navy_content #tnt_navy_table tr.tnt_cfg_sel td:last-child { border-right: 2px solid #fdf7dd !important; }
 /* the footer keeps the normal black border */
 body[data-tnt] #tnt_info_resources td.tnt_config_footer, body[data-tnt] #tnt_info_buildings_content td.tnt_config_footer { border: 1px solid #000 !important; }
 #tntOptionsView tr.tntOvHead td { background: #F2DFA6; font-weight: bold; border-top: 1px solid #D9A55B; }

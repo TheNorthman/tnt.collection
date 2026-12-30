@@ -1,4 +1,4 @@
-// configMode.js: hidden columns and the gear "config mode" of the Resources and Buildings tables (pure string work, no DOM, no game access).
+// configMode.js: hidden columns and the gear "config mode" of the Resources, Buildings, Army and Navy tables (pure string work, no DOM, no game access).
 // Runs on a finished table string after the column order was applied (see tnt.tableBuilder.buildTable).
 //  - Normal mode: columns whose key is in `hidden` are removed (group header colspans shrink, empty groups go).
 //  - Config mode: no numbers. The first data rows become option lines (label + one cell per column, an input where the option
@@ -62,6 +62,13 @@ function optionLines(tableId, o) {
         label: 'Low warning',
         cell: (key, qk) => (qkGroup(qk) === 'resources' && RESOURCES.includes(key)) ? textInput(`data-limit-res="${key}"`, o.minOf(key), `Red background when below this amount (empty = default ${o.defaultMin(key).toLocaleString()})`) : null
     };
+    // Army table: the units of one Big Full Army. The box shows the number in use; empty = the TNT default, 0 = not part of it.
+    const full = {
+        label: 'Full army',
+        cell: (key) => (key.startsWith('unit:') ? textInput(`data-full-unit="${key.slice(5)}"`, o.fullOf(key.slice(5)) || '', `How many of this unit one Big Full Army has (empty = TNT default ${o.fullDefault(key.slice(5))}, 0 = not part of it)`) : null)
+    };
+    if (tableId === 'tnt_army_table') return [hide, full];
+    if (tableId === 'tnt_navy_table') return [hide];
     return tableId === 'tnt_resources_table' ? [hide, maxLevel, low] : [hide, maxLevel];
 }
 
@@ -140,6 +147,8 @@ export function applyConfigMode(html, o) {
             return;
         }
         if (ri === last) {
+            // fewer towns than option lines: the rest of the lines go in front of the footer, built on the last town's row
+            for (let line = last - 2; line < lines.length; line++) out += optionRow(open[last - 1].replace('tnt_selected', 'tnt_cfg_sel'), lines[line], keys, qkeys, cellsOf[last - 1]);
             out += `<tr>${`<td class="tnt_config_footer tnt_left" colspan="${n}" style="padding:4px;border:1px solid #000;background-color:#faeac6;font-size:12px;color:#542C0F;">Click &#9881; to leave config mode</td>`}</tr>`;
             return;
         }

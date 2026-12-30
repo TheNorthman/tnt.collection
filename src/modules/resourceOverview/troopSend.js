@@ -4,7 +4,7 @@
 import { tnt } from '../../core/tnt.js';
 import { applyTransfer } from '../../shared/troopLedger.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
-import { forceBoxes } from '../../shared/fullForce.js';
+import { forceBoxes, fullSet } from '../../shared/fullForce.js';
 
 const sel = new Set();            // 'cityId|code'
 let selKind = null;               // 'army' | 'fleet'
@@ -160,7 +160,7 @@ function bindDrag() {
         endDrag();
         if (!dst) return;
         // the handle is worked out again: the counts may have changed while it was dragged
-        const box = forceBoxes(tnt.data.storage.city?.[src]?.army)[index];
+        const box = forceBoxes(tnt.data.storage.city?.[src]?.army, fullSet(tnt.settings.get('fullArmy')))[index];
         if (box) deployFrom(dst, 'army', { [src]: box.units });
     });
     document.addEventListener('pointercancel', endDrag);
@@ -237,7 +237,7 @@ export function bind() {
         if (!e.target.closest) return;
         const cell = e.target.closest(`${TABLES.split(', ').map(t => t + ' td').join(', ')}`);
         const menuEl = e.target.closest('#tntTroopMenu'); if (!menuEl) closeMenu();
-        if (!cell || e.target.closest('.tnt_fullbox')) return;   // an army handle is for dragging, a click on it sends nothing
+        if (!cell || cell.classList.contains('tnt_config_cell') || e.target.closest('.tnt_fullbox')) return;   // an army handle is for dragging, a click on it sends nothing
         const table = cell.closest('table'), kind = table.id === 'tnt_army_table' ? 'army' : 'fleet';
         const cityId = cell.closest('tr')?.dataset.cityId;
         if (cell.matches('td.tnt_unit[data-unit]')) { if (!cityId) return; e.preventDefault(); e.stopPropagation(); toggle(cityId, cell.dataset.unit, kind, e.ctrlKey || e.metaKey); return; }

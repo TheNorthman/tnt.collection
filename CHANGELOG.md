@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Army and Navy tables configurable; own Full army numbers (3.6.0-dev.10)
+- Ronny: 40 Cooks and 5 Doctors stay as TNT defaults, but players set their own numbers, and the Army and Navy tables are configurable like the Resources and Buildings tables. Both have the gear in the City header with a Hide column line; the Army table also has a "Full army" line with one box per unit (empty = TNT default, 0 = not part of it), stored in the setting `fullArmy`. Handles, tooltip and sending follow the player's numbers.
+- Config mode of any table now shows all its option lines also with only one or two towns.
+- Unverified in the game.
+
 ### Army handles right of the rows (3.6.0-dev.9)
 - Ronny: they should be to the right of the row, look like a square button/handle, be bigger, and snap to other rows by the y position. The army buttons are now 26 px square handles hanging off the right end of each town's row. While dragging, the handle snaps to the row at the pointer's height (any x); releasing there deploys its units. Escape cancels.
 
