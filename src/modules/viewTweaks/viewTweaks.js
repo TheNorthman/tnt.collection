@@ -13,6 +13,8 @@ import { parseBuildingText, parseOffers } from '../../shared/buildingFacts.js';
 import { toMovements, incomingTo, learnRoutes, MOVEMENTS_VERSION } from '../../shared/incoming.js';
 import { parseResearchFlags } from '../../shared/unitAvailability.js';
 import { settleArrivals, bookDepartures, bookNews, transferOf } from '../../shared/troopLedger.js';
+import { ownedFromPage } from '../../ikariam/unitsInTown.js';
+import { storeOwned } from '../../shared/ownedUnits.js';
 import { parseTrainingQueue, withTimes, settleTraining } from '../../shared/trainingQueue.js';
 import { parseUnitProduction, parseBonusNews, parseOccupationNews, serverOffsetMs } from '../../shared/townNews.js';
 import { estimateTroopJourney } from '../../ikariam/troopView.js';
@@ -196,6 +198,10 @@ export function applyViewTweaks(view) {
             const batches = withTimes(parseTrainingQueue(el ? el.outerHTML : ''), now);
             settleTraining(tnt.data.storage, now);   // batches that finished meanwhile are counted before the queue is replaced
             const rec = ((tnt.data.storage.training ||= {})[id] ||= {});
+            const owned = ownedFromPage(document), city = tnt.data.storage.city?.[id];   // the figure under each unit: the town's own count now
+            if (storeOwned(city, kind, owned, now)) { tnt.core.storage.save(); try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ } }
+            else if (Object.keys(owned).length) tnt.core.storage.save();
+            tnt.debug?.report?.('training: units in town', { at: new Date().toTimeString().slice(0, 8), view, city: id, owned, raw: [...document.querySelectorAll('[id*="UnitUnitsAvailable"]')].slice(0, 3).map(e => e.outerHTML.slice(0, 200)) });
             const sig = (l) => JSON.stringify((l || []).map(b => [b.units, Math.round(b.endAt / 20000), !!b.startAt]));   // same queue = same units, end within 20 s, both with or without a start (dev.81 data has none)
             if (sig(rec[kind]?.batches) === sig(batches)) return;
             rec[kind] = { seenAt: now, batches, ...(rec[kind]?.settledAt ? { settledAt: rec[kind].settledAt } : {}) };

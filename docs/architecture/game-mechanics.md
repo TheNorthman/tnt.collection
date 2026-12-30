@@ -493,3 +493,7 @@ TNT's "Big Full Army" (`src/shared/fullForce.js`) is this set plus 40 Cooks and 
 - **proven:** the Tavern view has `select#wineAmount` (option value = level, text "410 Wine per hour", "No wine" = 0; no option is marked as chosen) and the template value `load_js.params` holds `satPerWine` (satisfied citizens per level: 0, 60, 120, 181, … 3101 at level 40).
 - **assumed:** satisfaction falls by 1 per extra citizen, so a town fills its housing when satisfaction >= (housing - population) + 1; the Town Hall's wine bonus equals `satPerWine[level]`. TNT uses both for "Set to optimal".
 - **assumed:** the request is taken for a town that is not the current one (as transport and training orders are).
+
+## Barracks / Shipyard: units in town (2026-12-30)
+- **seen:** the figure under each unit's picture is the number of that unit in the town (screenshot: Ballista Ship 5 with 5 ships there).
+- **assumed:** it is the element / template value `js_barracksUnitUnitsAvailable<n>` (key names seen in real replies, value not recorded), and the Shipyard uses the same naming as the Barracks.

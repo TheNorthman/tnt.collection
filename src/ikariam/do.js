@@ -4,6 +4,7 @@ import { parseTroopMovements } from './troopView.js';
 import { parseHighscoreHtml } from './highscoreView.js';
 import { deployViewUrl, parseDeployView, buildDeployBody, clampUnits } from './deploy.js';
 import { trainViewUrl, parseTrainView, trainSample, trainFormOk, buildTrainBody, parseOrderReply } from './training.js';
+import { storeOwned } from '../shared/ownedUnits.js';
 import { wineViewUrl, viewOf, parseWineForm, buildWineBody, parseWineReply } from './wine.js';
 import { parseTownHall } from './observer.js';
 import { viewUrl, parseTransportView, buildTransportBody, parseSendReply, replyToken } from './transport.js';
@@ -449,6 +450,7 @@ async function readTraining({ cityId, position, kind }) {
     keepToken(text);
     const info = parseTrainView(text, kind);
     const ok = trainFormOk(info, cityId);
+    if (ok && storeOwned(tnt.data.storage.city?.[cityId], kind, info.owned)) { try { tnt.core.storage.save(); tnt.dataCollector.show(); } catch (e) { /* redrawn at the next update */ } }
     tnt.debug?.report?.(ok ? 'training: last view read' : 'training: view not readable', { cityId, kind, hidden: info?.hidden ?? null, units: info?.units ?? null, sample: trainSample(text) });
     return ok ? info : null;
 }

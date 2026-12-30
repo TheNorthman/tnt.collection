@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Unit counts are read in the Barracks and Shipyard (3.6.0-dev.30)
+- Ronny: update the numbers whenever TNT sees them. Opening a Barracks or Shipyard now takes the town's own count from the figure under each unit (also when TNT reads the view itself for a build plan). The value's real shape is not recorded yet; the dev report has "training: units in town".
+
 ### Finished units lose their "+x" when the Town News reports them (3.6.0-dev.29)
 - Ronny's report: the Town News said 5 ships were done, the Navy table showed them and still "+5" beside them (TNT's own time estimate was still running), so they would have been counted twice later. The news now takes the finished batch out of the queue TNT keeps.
 - The Army and Navy tables also redraw when the next batch is due, without a page load.

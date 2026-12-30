@@ -29,6 +29,9 @@ export function applyTransfer(city, tr, sign) {
     return hit;
 }
 
+// when the counts a move would change were last read from the game (troops view, or the Barracks / Shipyard for that kind)
+const readAt = (city, tr) => Math.max(city.militaryAt || 0, ...['army', 'fleet'].filter(k => Object.keys(tr[k] || {}).length).map(k => city.ownedAt?.[k] || 0));
+
 // Books every arrived own move once. store = storage.troopMoves ({events:[{id, arriveAt, firstSeen, from, to, own, hostile, units, ships}]});
 // ledger = { done: {eventId: at}, entries: [{at, cityId, sign, tr}] }. Returns true when a table must be redrawn.
 export function settleArrivals(store, ledger, cities, now = Date.now()) {
@@ -42,8 +45,8 @@ export function settleArrivals(store, ledger, cities, now = Date.now()) {
         if (!sum(tr.army) && !sum(tr.fleet)) continue;
         const to = cities[ev.to?.id], from = cities[ev.from?.id];
         // the target counts only if its troops were read before the arrival, the origin only if they were read before the move left
-        if (to && to.army !== undefined && (to.militaryAt || 0) <= ev.arriveAt && applyTransfer(to, tr, +1)) { ledger.entries.push({ at: now, cityId: String(ev.to.id), sign: 1, tr }); changed = true; }
-        if (from && !ledger.dep?.[ev.id] && String(ev.from?.id) !== String(ev.to?.id) && (from.militaryAt || 0) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) { ledger.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr }); changed = true; }
+        if (to && to.army !== undefined && readAt(to, tr) <= ev.arriveAt && applyTransfer(to, tr, +1)) { ledger.entries.push({ at: now, cityId: String(ev.to.id), sign: 1, tr }); changed = true; }
+        if (from && !ledger.dep?.[ev.id] && String(ev.from?.id) !== String(ev.to?.id) && readAt(from, tr) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) { ledger.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr }); changed = true; }
     }
     ledger.entries = ledger.entries.filter(e => now - e.at < 6 * 3600 * 1000).slice(-60);
     Object.keys(ledger.done).forEach(k => { if (now - ledger.done[k] > 24 * 3600 * 1000) delete ledger.done[k]; });
@@ -62,7 +65,7 @@ export function bookDepartures(events, ledger, cities, now = Date.now()) {
         if (!sum(tr.army) && !sum(tr.fleet)) continue;
         const from = cities[ev.from?.id];
         // only when the origin's troops were read before the move was first seen (a later read already lacks the units)
-        if (from && String(ev.from?.id) !== String(ev.to?.id) && (from.militaryAt || 0) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) { ledger.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr }); changed = true; }
+        if (from && String(ev.from?.id) !== String(ev.to?.id) && readAt(from, tr) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) { ledger.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr }); changed = true; }
     }
     Object.keys(ledger.dep).forEach(k => { if (now - ledger.dep[k] > 24 * 3600 * 1000) delete ledger.dep[k]; });
     return changed;
@@ -131,7 +134,7 @@ export function bookNews(items, ledger, cities, offsetMs, now = Date.now(), log 
         ledger.news[key] = now;
         const covered = Math.max(city?.productionAt?.army && Object.keys(it.army || {}).length ? city.productionAt.army : 0, city?.productionAt?.fleet && Object.keys(it.fleet || {}).length ? city.productionAt.fleet : 0);   // the Barracks/Shipyard queue already booked it (settleTraining)
         if (city && covered >= at) { log?.push({ city: it.cityId, date: it.date, why: 'already booked from the training queue' }); continue; }
-        if (!city || at > now + 120000 || (city.militaryAt || 0) >= at) { log?.push({ city: it.cityId, date: it.date, why: !city ? 'town unknown' : at > now + 120000 ? 'event in the future (zone offset?)' : `troops read after it (read ${Math.round(((city.militaryAt || 0) - at) / 60000)} min after)` }); continue; }   // never read, or read after the production was done
+        if (!city || at > now + 120000 || readAt(city, it) >= at) { log?.push({ city: it.cityId, date: it.date, why: !city ? 'town unknown' : at > now + 120000 ? 'event in the future (zone offset?)' : `troops read after it (read ${Math.round((readAt(city, it) - at) / 60000)} min after)` }); continue; }   // never read, or read after the production was done
         const less = (k) => Object.fromEntries(Object.entries(it[k] || {}).map(([c, n]) => [c, n - (counted[k][c] || 0)]).filter(([, n]) => n > 0));
         const tr = { army: less('army'), fleet: less('fleet') };
         if (!Object.keys(tr.army).length && !Object.keys(tr.fleet).length) { markProduced(city, it, at + 60000); log?.push({ city: it.cityId, date: it.date, why: 'already booked from the training queue' }); continue; }

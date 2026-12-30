@@ -2,6 +2,7 @@
 // Real request and form recorded 2026-12-30 (Barracks), see docs/architecture/game-mechanics.md "Ordering units". The body is built from the
 // form the game itself shows (its hidden inputs and unit fields), so the Shipyard works the same way if its form is alike (not recorded).
 import { parseDuration } from '../shared/trainingQueue.js';
+import { ownedFromTemplate } from './unitsInTown.js';
 
 export const TRAIN_VIEWS = { army: 'barracks', fleet: 'shipyard' };
 
@@ -69,7 +70,7 @@ export function parseTrainView(reply, kind) {
     // a form that arrives already filled in: each unit's own cost list follows its input, before the next unit's input
     const boxes = inputs.filter(m => /^\d{3}$/.test(attr(m[0], 'name') || '') && attr(m[0], 'type') !== 'hidden');
     boxes.forEach((m, i) => add(attr(m[0], 'name'), (/class="costs"[^>]*>\s*(<ul[\s\S]*?<\/ul>)/.exec(html.slice(m.index, boxes[i + 1]?.index ?? html.length)) || [])[1] || ''));
-    return Object.keys(units).length ? { hidden, fields, units } : null;
+    return Object.keys(units).length ? { hidden, fields, units, owned: ownedFromTemplate(tpl, html) } : null;
 }
 
 // what the reply holds for the first unit slots (dev report, when the view cannot be read or to check the reading)
@@ -81,7 +82,7 @@ export function trainSample(reply) {
     const view = tuples.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]));
     return {
         methods: tuples.map(t => t?.[0]),
-        template: Object.fromEntries(Object.entries(tpl).filter(([k]) => /(Costs|BuyTextfield|UnitHelp|UnitClass|Slider)[12]$/.test(k)).map(([k, v]) => [k, JSON.stringify(v).slice(0, 700)])),
+        template: Object.fromEntries(Object.entries(tpl).filter(([k]) => /(Costs|BuyTextfield|UnitHelp|UnitClass|UnitUnitsAvailable|Slider)[12]$/.test(k)).map(([k, v]) => [k, JSON.stringify(v).slice(0, 700)])),
         inputs: (String(view?.[1]?.[1] || '').match(/<input\b[^>]*>/g) || []).slice(0, 12).map(x => x.replace(/(name="actionRequest"[^>]*value=")[^"]*/, '$1***')),
     };
 }

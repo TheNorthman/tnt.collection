@@ -97,8 +97,10 @@ tnt.dataCollector = {
         // Per unit type counts ({ s303: 4, ... }, from the same reply); an older stored record or an unseen city stays as it was.
         // moves booked after that read (arrived troops) are added again, the read predates them
         const adj = garrison?.army ? reapply(garrison, currentCityId, garrison.observedAt, tnt.data.storage.troopLedger) : null;
-        const army = adj ? adj.army : (garrison?.army ?? null);
-        const fleet = adj ? adj.fleet : (garrison?.fleet ?? null);
+        // the Barracks / Shipyard showed the count after this troops view was read: it stays
+        const newer = (k) => !!garrison && (prev.ownedAt?.[k] || 0) > (garrison.observedAt || 0);
+        const army = newer('army') ? prev.army : adj ? adj.army : (garrison?.army ?? null);
+        const fleet = newer('fleet') ? prev.fleet : adj ? adj.fleet : (garrison?.fleet ?? null);
         const townHall = tnt.ikariam.get.city.townHall(currentCityId);
         const tavern = tnt.ikariam.get.city.tavern?.(currentCityId);
         const academy = tnt.ikariam.get.city.academy?.(currentCityId);
@@ -151,8 +153,8 @@ tnt.dataCollector = {
             resourceProduction: pick(prod?.wood, () => tnt.get.city.production.resource()),
             tradegoodProduction: pick(prod?.tradegood, () => tnt.get.city.production.tradegood()),
             militaryAt: garrison?.army ? (garrison.observedAt ?? Date.now()) : (prev.militaryAt ?? 0),
-            militaryUnits: militaryUnits !== null ? militaryUnits : (prev.militaryUnits ?? null),
-            navy: navy !== null ? navy : (prev.navy ?? null),
+            militaryUnits: militaryUnits !== null && !newer('army') ? militaryUnits : (prev.militaryUnits ?? null),
+            navy: navy !== null && !newer('fleet') ? navy : (prev.navy ?? null),
             army: army !== null ? army : (prev.army ?? null),
             fleet: fleet !== null ? fleet : (prev.fleet ?? null),
             lastUpdate: Date.now(),

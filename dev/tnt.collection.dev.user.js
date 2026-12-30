@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.29
+// @version      3.6.0-dev.30
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4170,6 +4170,7 @@
     }
     return hit;
   }
+  var readAt = (city, tr) => Math.max(city.militaryAt || 0, ...["army", "fleet"].filter((k) => Object.keys(tr[k] || {}).length).map((k) => city.ownedAt?.[k] || 0));
   function settleArrivals(store3, ledger2, cities, now = Date.now()) {
     if (!store3 || !Array.isArray(store3.events)) return false;
     ledger2.done || (ledger2.done = {});
@@ -4181,11 +4182,11 @@
       const tr = transferOf(ev);
       if (!sum(tr.army) && !sum(tr.fleet)) continue;
       const to = cities[ev.to?.id], from = cities[ev.from?.id];
-      if (to && to.army !== void 0 && (to.militaryAt || 0) <= ev.arriveAt && applyTransfer(to, tr, 1)) {
+      if (to && to.army !== void 0 && readAt(to, tr) <= ev.arriveAt && applyTransfer(to, tr, 1)) {
         ledger2.entries.push({ at: now, cityId: String(ev.to.id), sign: 1, tr });
         changed = true;
       }
-      if (from && !ledger2.dep?.[ev.id] && String(ev.from?.id) !== String(ev.to?.id) && (from.militaryAt || 0) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) {
+      if (from && !ledger2.dep?.[ev.id] && String(ev.from?.id) !== String(ev.to?.id) && readAt(from, tr) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) {
         ledger2.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr });
         changed = true;
       }
@@ -4206,7 +4207,7 @@
       const tr = transferOf(ev);
       if (!sum(tr.army) && !sum(tr.fleet)) continue;
       const from = cities[ev.from?.id];
-      if (from && String(ev.from?.id) !== String(ev.to?.id) && (from.militaryAt || 0) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) {
+      if (from && String(ev.from?.id) !== String(ev.to?.id) && readAt(from, tr) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) {
         ledger2.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr });
         changed = true;
       }
@@ -4279,8 +4280,8 @@
         log?.push({ city: it.cityId, date: it.date, why: "already booked from the training queue" });
         continue;
       }
-      if (!city || at > now + 12e4 || (city.militaryAt || 0) >= at) {
-        log?.push({ city: it.cityId, date: it.date, why: !city ? "town unknown" : at > now + 12e4 ? "event in the future (zone offset?)" : `troops read after it (read ${Math.round(((city.militaryAt || 0) - at) / 6e4)} min after)` });
+      if (!city || at > now + 12e4 || readAt(city, it) >= at) {
+        log?.push({ city: it.cityId, date: it.date, why: !city ? "town unknown" : at > now + 12e4 ? "event in the future (zone offset?)" : `troops read after it (read ${Math.round((readAt(city, it) - at) / 6e4)} min after)` });
         continue;
       }
       const less = (k) => Object.fromEntries(Object.entries(it[k] || {}).map(([c, n2]) => [c, n2 - (counted[k][c] || 0)]).filter(([, n2]) => n2 > 0));
@@ -4371,6 +4372,38 @@
     return changed;
   }
 
+  // src/ikariam/unitsInTown.js
+  var SLOT = /^js_(\w+?)UnitUnitsAvailable(\d+)$/;
+  var plain = (v) => String(v ?? "").replace(/<[^>]*>/g, "").trim();
+  var figure = (v) => /^\d[\d.,]*$/.test(plain(v)) ? Number(plain(v).replace(/[.,]/g, "")) : null;
+  var idIn = (v) => (/(?:unit|ship)Id=(\d{3})/.exec(String(v ?? "")) || [])[1];
+  function ownedFromTemplate(tpl, html = "") {
+    const out = {};
+    const text2 = (v) => typeof v === "string" ? v : v && typeof v === "object" ? String(v.text ?? v.html ?? v.innerHTML ?? v.content ?? "") : typeof v === "number" ? String(v) : "";
+    for (const [key2, value] of Object.entries(tpl || {})) {
+      const slot = SLOT.exec(key2);
+      if (!slot) continue;
+      const [, p, n2] = slot, field = tpl[`js_${p}BuyTextfield${n2}`], help = tpl[`js_${p}UnitHelp${n2}`];
+      const input = new RegExp(`<input\\b[^>]*id="js_${p}BuyTextfield${n2}"[^>]*>`).exec(html)?.[0] || "";
+      const id = String(field?.name || (/\sname="(\d{3})"/.exec(input) || [])[1] || idIn(help?.href ?? text2(help)) || "");
+      const count = figure(text2(value));
+      if (/^\d{3}$/.test(id) && count !== null) out["s" + id] = count;
+    }
+    return out;
+  }
+  function ownedFromPage(doc = document) {
+    const out = {};
+    for (const el of doc.querySelectorAll('[id*="UnitUnitsAvailable"]')) {
+      const slot = SLOT.exec(el.id);
+      if (!slot) continue;
+      const [, p, n2] = slot, help = doc.getElementById(`js_${p}UnitHelp${n2}`);
+      const id = doc.getElementById(`js_${p}BuyTextfield${n2}`)?.getAttribute("name") || idIn(help?.getAttribute("href") || help?.querySelector("a")?.getAttribute("href")) || "";
+      const count = figure(el.textContent);
+      if (/^\d{3}$/.test(id) && count !== null) out["s" + id] = count;
+    }
+    return out;
+  }
+
   // src/ikariam/training.js
   var TRAIN_VIEWS = { army: "barracks", fleet: "shipyard" };
   function trainViewUrl({ cityId, position, kind, token }) {
@@ -4435,7 +4468,7 @@
     }
     const boxes = inputs.filter((m) => /^\d{3}$/.test(attr(m[0], "name") || "") && attr(m[0], "type") !== "hidden");
     boxes.forEach((m, i) => add(attr(m[0], "name"), (/class="costs"[^>]*>\s*(<ul[\s\S]*?<\/ul>)/.exec(html.slice(m.index, boxes[i + 1]?.index ?? html.length)) || [])[1] || ""));
-    return Object.keys(units).length ? { hidden, fields, units } : null;
+    return Object.keys(units).length ? { hidden, fields, units, owned: ownedFromTemplate(tpl, html) } : null;
   }
   function trainSample(reply) {
     let tuples = reply;
@@ -4451,7 +4484,7 @@
     const view = tuples.find((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]));
     return {
       methods: tuples.map((t) => t?.[0]),
-      template: Object.fromEntries(Object.entries(tpl).filter(([k]) => /(Costs|BuyTextfield|UnitHelp|UnitClass|Slider)[12]$/.test(k)).map(([k, v]) => [k, JSON.stringify(v).slice(0, 700)])),
+      template: Object.fromEntries(Object.entries(tpl).filter(([k]) => /(Costs|BuyTextfield|UnitHelp|UnitClass|UnitUnitsAvailable|Slider)[12]$/.test(k)).map(([k, v]) => [k, JSON.stringify(v).slice(0, 700)])),
       inputs: (String(view?.[1]?.[1] || "").match(/<input\b[^>]*>/g) || []).slice(0, 12).map((x) => x.replace(/(name="actionRequest"[^>]*value=")[^"]*/, "$1***"))
     };
   }
@@ -4484,6 +4517,18 @@
     if (list.length) return { ok: list.every((x) => x && x.type === 10), text: text2 };
     const shown = tuples.some((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && t[1][0] === TRAIN_VIEWS[kind]);
     return { ok: shown, text: shown ? "" : "the game did not confirm it; check the queue in that town" };
+  }
+
+  // src/shared/ownedUnits.js
+  function storeOwned(city, kind, counts, now = Date.now()) {
+    if (!city || kind !== "army" && kind !== "fleet" || !counts || !Object.keys(counts).length) return false;
+    const before = city[kind] || {};
+    const changed = !city[kind] || Object.entries(counts).some(([c, n2]) => (before[c] || 0) !== n2);
+    city[kind] = { ...before, ...counts };
+    city[kind === "army" ? "militaryUnits" : "navy"] = Object.values(city[kind]).reduce((a, n2) => a + (Number(n2) || 0), 0);
+    city.ownedAt = { ...city.ownedAt || {}, [kind]: now };
+    city.productionAt = { ...city.productionAt || {}, [kind]: Math.max(city.productionAt?.[kind] || 0, now) };
+    return changed;
   }
 
   // src/ikariam/wine.js
@@ -5077,6 +5122,13 @@
     keepToken(text2);
     const info = parseTrainView(text2, kind);
     const ok = trainFormOk(info, cityId);
+    if (ok && storeOwned(tnt.data.storage.city?.[cityId], kind, info.owned)) {
+      try {
+        tnt.core.storage.save();
+        tnt.dataCollector.show();
+      } catch (e) {
+      }
+    }
     tnt.debug?.report?.(ok ? "training: last view read" : "training: view not readable", { cityId, kind, hidden: info?.hidden ?? null, units: info?.units ?? null, sample: trainSample(text2) });
     return ok ? info : null;
   }
@@ -6110,6 +6162,15 @@
         const batches = withTimes(parseTrainingQueue(el ? el.outerHTML : ""), now);
         settleTraining(tnt.data.storage, now);
         const rec = (_b = (_a = tnt.data.storage).training || (_a.training = {}))[id] || (_b[id] = {});
+        const owned = ownedFromPage(document), city = tnt.data.storage.city?.[id];
+        if (storeOwned(city, kind, owned, now)) {
+          tnt.core.storage.save();
+          try {
+            tnt.dataCollector.show();
+          } catch (err) {
+          }
+        } else if (Object.keys(owned).length) tnt.core.storage.save();
+        tnt.debug?.report?.("training: units in town", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), view, city: id, owned, raw: [...document.querySelectorAll('[id*="UnitUnitsAvailable"]')].slice(0, 3).map((e) => e.outerHTML.slice(0, 200)) });
         const sig = (l) => JSON.stringify((l || []).map((b) => [b.units, Math.round(b.endAt / 2e4), !!b.startAt]));
         if (sig(rec[kind]?.batches) === sig(batches)) return;
         rec[kind] = { seenAt: now, batches, ...rec[kind]?.settledAt ? { settledAt: rec[kind].settledAt } : {} };
@@ -7505,10 +7566,10 @@ ${line}
     return `<img src="${d.src}" alt="${attr2(d.text)}" title="${t}" style="height:${d.h || 14}px;width:auto;max-width:100%;object-fit:contain;vertical-align:middle;" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
   }
   var GOOD_FILE = { 1: "wine", 2: "marble", 3: "crystal", 4: "sulfur" };
-  function cityLabel(city, fallback = "?", plain = false) {
+  function cityLabel(city, fallback = "?", plain2 = false) {
     const name = String(city && city.name || fallback);
     const good2 = GOOD_FILE[city && (city.producedTradegood ?? city.tradegood)];
-    if (!good2 || plain) return name;
+    if (!good2 || plain2) return name;
     return `<img src="${BASE}resources/icon_${good2}.png" alt="" style="height:14px;width:auto;vertical-align:middle;margin-right:4px;" onerror="this.remove()">${name}`;
   }
 
@@ -8278,7 +8339,7 @@ ${line}
   function highscoreTable(rec) {
     const cats = Object.entries(rec.highscore || {}).filter(([, l]) => l.length);
     if (!cats.length) return '<h4>Highscore positions</h4><div style="color:' + COLOR.dim + '">Not read yet: search for him in the highscore (click his name above) in the categories you want.</div>';
-    const chg = (v, plain) => `<span style="color:${v > 0 ? COLOR.up : v < 0 ? COLOR.down : COLOR.dim}">${v > 0 ? "+" : ""}${plain ? v : fmt2(v)}</span>`;
+    const chg = (v, plain2) => `<span style="color:${v > 0 ? COLOR.up : v < 0 ? COLOR.down : COLOR.dim}">${v > 0 ? "+" : ""}${plain2 ? v : fmt2(v)}</span>`;
     return `<h4>Highscore positions <span style="font-weight:normal;color:${COLOR.dim}">(changes count from the first read of each category)</span></h4><table><colgroup><col style="width:26%"><col style="width:12%"><col style="width:17%"><col style="width:17%"><col style="width:12%"><col style="width:16%"></colgroup>
       <tr><th>Category</th><th class="r">Position</th><th class="r">Points</th><th class="r">Points change</th><th class="r">Places</th><th>Read</th></tr>
       ${cats.map(([k, l]) => {
@@ -8580,7 +8641,7 @@ ${line}
       const dv = lastChange[1] - sr[i - 1][1];
       return `changed ${ago(lastChange[0])} ago <span style="color:${dv < 0 ? COLOR.down : COLOR.dim}">${dv > 0 ? "+" : ""}${fmt2(dv)}</span>`;
     })() : "no change yet";
-    const readAt = (rec.hsCat || {})[m[3]] || rec.hsScanAt || last && last[0], readTxt = readAt ? `read ${ago(readAt)} ago \xB7 ` : "";
+    const readAt2 = (rec.hsCat || {})[m[3]] || rec.hsScanAt || last && last[0], readTxt = readAt2 ? `read ${ago(readAt2)} ago \xB7 ` : "";
     return `<div class="tntIcFrame tntIcPlayer" data-go-player="${esc4(rk(rec))}" data-order-name="${esc4(rk(rec))}" style="border-left:4px solid ${st.c};${awayDim(rec)}${frameBg(rec) ? `background:${frameBg(rec)};` : ""}" title="Click for the details">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="color:${nameColor(rec)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${awayPre(rec)}${esc4(rec.name)}${rec.allyTag ? ` <span style="font-weight:normal;color:${COLOR.dim}">[${esc4(rec.allyTag)}]</span>` : ""} ${refreshIcon(rec)}${awayChip(rec)}</b>${stateChip(rec)}</div>
       <div style="font-size:10.5px;color:${COLOR.dim}">${esc4(m[1])}${pos ? ` &middot; place ${fmt2(pos)}` : ""}</div>
@@ -11134,8 +11195,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const militaryUnits = adj0 ? adj0.units : garrison?.units ?? null;
       const navy = adj0 ? adj0.ships : garrison?.ships ?? null;
       const adj = garrison?.army ? reapply(garrison, currentCityId, garrison.observedAt, tnt.data.storage.troopLedger) : null;
-      const army2 = adj ? adj.army : garrison?.army ?? null;
-      const fleet2 = adj ? adj.fleet : garrison?.fleet ?? null;
+      const newer = (k) => !!garrison && (prev.ownedAt?.[k] || 0) > (garrison.observedAt || 0);
+      const army2 = newer("army") ? prev.army : adj ? adj.army : garrison?.army ?? null;
+      const fleet2 = newer("fleet") ? prev.fleet : adj ? adj.fleet : garrison?.fleet ?? null;
       const townHall = tnt.ikariam.get.city.townHall(currentCityId);
       const tavern = tnt.ikariam.get.city.tavern?.(currentCityId);
       const academy = tnt.ikariam.get.city.academy?.(currentCityId);
@@ -11184,8 +11246,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         resourceProduction: pick(prod?.wood, () => tnt.get.city.production.resource()),
         tradegoodProduction: pick(prod?.tradegood, () => tnt.get.city.production.tradegood()),
         militaryAt: garrison?.army ? garrison.observedAt ?? Date.now() : prev.militaryAt ?? 0,
-        militaryUnits: militaryUnits !== null ? militaryUnits : prev.militaryUnits ?? null,
-        navy: navy !== null ? navy : prev.navy ?? null,
+        militaryUnits: militaryUnits !== null && !newer("army") ? militaryUnits : prev.militaryUnits ?? null,
+        navy: navy !== null && !newer("fleet") ? navy : prev.navy ?? null,
         army: army2 !== null ? army2 : prev.army ?? null,
         fleet: fleet2 !== null ? fleet2 : prev.fleet ?? null,
         lastUpdate: Date.now(),
