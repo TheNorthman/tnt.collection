@@ -10,23 +10,24 @@ import { formatDuration } from '../../shared/resourceInfo.js';
 import { troopsTo } from '../../ikariam/troopView.js';
 import { incomingTo, shipsTotals, transportPlan, routeKey, routesWithEstimates } from '../../shared/incoming.js';
 // the capital (one per empire) carries the game's Capital icon, floated to the right of the City cell
-// one 3 px strip per movement on its way to the town (soonest at the bottom, up to 5): green = way done, dark line = now; pale grey while the start of the journey is not known
-// One race track per movement under the number of the Transport cell (like the bars of the tooltip): green = journey done, red = loading, striped = estimate,
-// black line = where the movement is now. progs: [{ p, red, est } | null], one per movement; null = nothing known (empty track).
-const STRIP_H = 5, STRIP_PITCH = 7;
+// One race track per movement at the bottom of the Transport cell (like the bars of the tooltip): green = journey done, red = loading, striped = estimate,
+// black line = where the movement is now. progs: [{ p, red, est } | null], one per movement; null = nothing known (empty track). All tracks share one
+// thin band (soonest at the bottom), so a town with several movements keeps the row height of the others (Ronny, 2026-12-30).
+const STRIP_BAND = 6;
 const stripsHtml = (progs) => {
     if (!progs || !progs.length) return '';
     const pc = (v) => (Math.max(0, Math.min(1, v)) * 100).toFixed(1);
+    const h = STRIP_BAND / progs.length;
     const rows = progs.map((g, i) => {
-        const box = (inner) => `<span style="position:absolute;left:0;right:0;bottom:${i * STRIP_PITCH}px;height:${STRIP_H}px;background:#e8e2cc;">${inner}</span>`;
+        const box = (inner) => `<span style="position:absolute;left:0;right:0;bottom:${(i * h).toFixed(2)}px;height:${Math.max(1, h - (progs.length > 1 ? 0.5 : 0)).toFixed(2)}px;background:#e8e2cc;">${inner}</span>`;
         if (g === null || g === undefined) return box('');
         const o = typeof g === 'number' ? { p: g } : g, red = o.red || 0;
         const green = o.est ? 'repeating-linear-gradient(135deg,#9fd49f 0 3px,#c9e6c9 3px 6px)' : '#7cc47c';
         const redPart = red > 0 ? `<span style="position:absolute;left:0;width:${pc(Math.min(red, o.p))}%;top:0;bottom:0;background:#ea6b62;"></span>` : '';
         const greenPart = o.p > red ? `<span style="position:absolute;left:${pc(red)}%;width:${pc(o.p - red)}%;top:0;bottom:0;background:${green};"></span>` : '';
-        return box(`${redPart}${greenPart}<span style="position:absolute;left:${pc(o.p)}%;width:2px;margin-left:${o.p >= 1 ? -2 : 0}px;top:-1px;bottom:-1px;background:#000;"></span>`);
+        return box(`${redPart}${greenPart}<span style="position:absolute;left:${pc(o.p)}%;width:2px;margin-left:${o.p >= 1 ? -2 : 0}px;top:0;bottom:0;background:#000;"></span>`);
     }).join('');
-    return `<span style="position:absolute;left:0;right:0;bottom:0;height:${progs.length * STRIP_PITCH}px;pointer-events:none;">${rows}</span>`;
+    return `<span style="position:absolute;left:0;right:0;bottom:0;height:${STRIP_BAND}px;pointer-events:none;">${rows}</span>`;
 };
 const capitalMark = (city) => (city && city.isCapital ? '<img class="tnt_capital" src="//gf1.geo.gfsrv.net/cdn6c/25dc11c13d58746265b98c96fed611.png" alt="Capital" title="Capital" style="float:right;height:16px;width:auto;margin-left:4px">' : '');
 import { applyGroupOrder, moveGroup, sortColumnsByGroup } from './groupOrder.js';
@@ -752,7 +753,7 @@ tnt.tableBuilder = {
                 const m = enRoute.per[cityId] || { n: 0, eta: null };
                 const etaHtml = m.eta !== null ? `<span title="next arrival" style="float:left;font-size:10px;font-weight:bold;margin-top:2px;">${formatDuration(m.eta)}</span>` : '';
                 html += m.n > 0
-                    ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="troopMoves${kind === 'army' ? 'Army' : 'Fleet'}" data-city-id="${cityId}" style="position:relative;padding:4px 4px ${4 + (m.progs || []).length * STRIP_PITCH}px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;font-weight:bold;color:#000;">${stripsHtml(m.progs)}${etaHtml}${m.n.toLocaleString()}${handles}</td>`
+                    ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="troopMoves${kind === 'army' ? 'Army' : 'Fleet'}" data-city-id="${cityId}" style="position:relative;padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;font-weight:bold;color:#000;">${stripsHtml(m.progs)}${etaHtml}${m.n.toLocaleString()}${handles}</td>`
                     : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;${handles ? 'position:relative;' : ''}">${handles}</td>`;
             }
             html += '</tr>';

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Army and Navy rows keep their height with several transports (3.6.0-dev.19)
+- Ronny's report: a town with more than one troop movement on its way got a taller row. The progress lines now share one thin band at the bottom of the Transport cell.
+
 ### Crystal costs are counted in the build plan (3.6.0-dev.18)
 - Ronny's report: the plan sent a Tender order to a town without crystal. The game names crystal "glass" in its cost lists and TNT skipped it, so Tenders and Doctors looked cheaper than they are.
 - A unit with a cost TNT cannot read is now left out of the plan.
