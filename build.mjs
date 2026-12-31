@@ -41,7 +41,9 @@ export function build({ mode = 'dev', outDir = process.env.OUT_DIR || path.join(
   const version = mode === 'dev' ? `${baseVersion}-dev.${pkg.devCounter}` : baseVersion;
   const name = mode === 'dev' ? 'TNT Collection (dev)' : 'TNT Collection';
   const branch = process.env.BRANCH || gitBranch();
-  const rawUrl = `https://raw.githubusercontent.com/TheNorthman/tnt.collection/${branch}/dist/tnt.collection.user.js`;
+  // a build made into dev/ updates from the dev script itself, so Tampermonkey's update check finds the next dev build
+  const rawFile = path.basename(path.resolve(outDir)) === 'dev' ? 'dev/tnt.collection.dev.user.js' : 'dist/tnt.collection.user.js';
+  const rawUrl = `https://raw.githubusercontent.com/TheNorthman/tnt.collection/${branch}/${rawFile}`;
   // Release builds update through Greasy Fork (it tracks installs and downloads and syncs from GitHub); dev builds keep the GitHub raw link of the branch they were built on.
   const greasyBase = 'https://update.greasyfork.org/scripts/454625/TNT%20Collection';
   const downloadUrl = process.env.DOWNLOAD_URL || (mode === 'prod' ? `${greasyBase}.user.js` : rawUrl);

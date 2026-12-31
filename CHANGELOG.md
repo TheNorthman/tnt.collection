@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Tampermonkey finds new dev builds (3.6.0-dev.61)
+- Dev builds pointed Tampermonkey's update check at the release file, so it said the installed version was the latest. They now point at the dev script. Install this one through the link once; later ones are found by the update check.
+
 ### The Temple tooltip shows the priests (3.6.0-dev.60)
 - Ronny: nothing in the Temple tooltip changed after Confirm or after opening the Temple. It had no line for priests; it does now.
 
