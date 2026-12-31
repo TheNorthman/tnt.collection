@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Movements, finances and transport ships are in the API (3.6.0-dev.63)
+- First part of step 3 of `docs/architecture/api.md`. Transports and troops on their way, the player's gold figures and the number of ships are saved in the data store.
+- New API getters: `get.military.fleets()` and `get.military.troops()`. `get.player.finances()` and `get.military.transporters()` answer from the store after a page reload.
+- Nothing looks different: the tables still read their own copies.
+
 ### Temple tooltip: only your own people's faith (3.6.0-dev.62)
 - Ronny: island faith was wrong and is not needed. The Temple tooltip now shows the priests and the share of the town's population converted; island faith and the faith barometer are gone from it.
 

@@ -819,15 +819,21 @@
          "city": {
           "fn": "o = (id) => {\n  id = resolve(id);\n  return withMeta(id, \"military\", (c) => c.military);\n};"
          },
+         "fleets": {
+          "fn": "o = () => storedList(\"movements.fleets\", \"fleets\");"
+         },
          "transporters": {
-          "fn": "o = () => {\n  const t = observer.snapshot().transporters;\n  return t ? freeze({ free: t.free, max: t.max, freeFreighters: t.freeFreighters, maxFreighters: t.maxFreighters, observedAt: observer.snapshot().observedAt.transporters }) : null;\n};"
+          "fn": "o = () => {\n  const t = observer.snapshot().transporters;\n  if (!t) return storedGroup(\"transporters\");\n  return t ? freeze({ free: t.free, max: t.max, freeFreighters: t.freeFreighters, maxFreighters: t.maxFreighters, observedAt: observer.snapshot().observedAt.transporters }) : null;\n};"
+         },
+         "troops": {
+          "fn": "o = () => storedList(\"movements.troops\", \"events\");"
          }
         }
        },
        "player": {
         "obj": {
          "finances": {
-          "fn": "o = () => {\n  const p = observer.snapshot().player;\n  return p ? freeze({ ...p, observedAt: observer.snapshot().observedAt.player }) : null;\n};"
+          "fn": "o = () => {\n  const p = observer.snapshot().player;\n  return p ? freeze({ ...p, observedAt: observer.snapshot().observedAt.player }) : storedGroup(\"finances\");\n};"
          },
          "research": {
           "fn": "o = () => {\n  const out = { done: {}, areas: {}, points: null, perHour: null, scientists: null, observedAt: null };\n  for (const [k, f] of Object.entries(facts.all?.(\"player\") || {})) {\n    const [area, key, id] = k.split(\".\");\n    if (area !== \"research\") continue;\n    if (key === \"done\") out.done[id] = f.value;\n    else if (key === \"area\") out.areas[id] = f.value;\n    else out[key] = f.value;\n    out.observedAt = Math.max(out.observedAt || 0, f.at);\n  }\n  return out.observedAt === null ? null : freeze(JSON.parse(JSON.stringify(out)));\n};"
@@ -898,8 +904,14 @@
        "building": {
         "fn": "o = { f(id, key, figures, opts) {\n  facts.put(id, Object.fromEntries(Object.entries(figures).map(([k, v]) => [`view.${key}.${k}`, v])), opts);\n} };"
        },
+       "fleets": {
+        "fn": "o = { f(fleets, at) {\n  facts.put(\"player\", { \"movements.fleets\": fleets }, { source: \"tradeFleet\", at });\n} };"
+       },
        "header": {
         "fn": "o = { f(id, figure, at) {\n  if (!Number.isFinite(figure)) return;\n  const before = facts.get(id, \"wine.header\"), cur = facts.get(id, \"wine.perHour\");\n  const counts = !cur || !before || before.value !== figure || cur.value === figure;\n  facts.put(id, { \"wine.header\": figure, ...counts ? { \"wine.perHour\": figure } : {} }, { source: \"header\", at });\n} };"
+       },
+       "headerPlayer": {
+        "fn": "o = { f(player, transporters, at) {\n  facts.put(\"player\", Object.fromEntries([...Object.entries(player || {}).map(([k, v]) => [`finances.${k}`, v]), ...Object.entries(transporters || {}).map(([k, v]) => [`transporters.${k}`, v])]), { source: \"header\", at, batch: true });\n} };"
        },
        "moods": {
         "fn": "o = { f(rows, idOfName, at) {\n  for (const { town, mood } of rows || []) {\n    const id = idOfName(town);\n    if (id && mood) facts.put(id, { \"happiness.mood\": mood }, { source: \"museum\", at });\n  }\n} };"
@@ -948,6 +960,9 @@
        },
        "training": {
         "fn": "o = { f(id, kind, batches, opts) {\n  facts.put(id, { [`training.${kind}`]: batches }, { ...opts, batch: true });\n} };"
+       },
+       "troops": {
+        "fn": "o = { f(events, at) {\n  facts.put(\"player\", { \"movements.troops\": (events || []).map(({ inSec, ...e }) => ({ ...e, arriveAt: Number.isFinite(inSec) ? at + inSec * 1e : null })) }, { source: \"troopMovements\", at });\n} };"
        },
        "units": {
         "fn": "o = { f(id, kind, counts, opts) {\n  facts.put(id, { [`units.${kind}`]: counts }, { ...opts, batch: true });\n} };"

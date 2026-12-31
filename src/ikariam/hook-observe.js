@@ -24,6 +24,7 @@ import { createShrineWatch } from './shrineWatch.js';
 import { createTownNewsWatch } from './townNewsWatch.js';
 import { createWorkshopWatch } from './workshopWatch.js';
 import { createViewFactsWatch } from './viewFactsWatch.js';
+import { toMovements } from '../shared/incoming.js';
 import { createQueueWatch } from './queueWatch.js';
 
 // The game's own transport dialog: a click while its form is on screen arms the detector for 20 s; the next reply that says
@@ -119,6 +120,9 @@ function startFacts() {
     bus.on('ikariam:finances.seen', (e) => townFacts.upkeep(e.payload, { source: 'finances', at: Date.now() }));
     views.start();
     viewsReply = views.reply;
+    bus.on('ikariam:city.refreshed', (e) => { if (e.payload.parts.includes('header')) { const sn = observer.snapshot(); townFacts.headerPlayer(sn.player, sn.transporters, Date.now()); } });
+    bus.on('ikariam:fleet.seen', (e) => townFacts.fleets(toMovements(e.payload).fleets, Date.now()));
+    bus.on('ikariam:troops.seen', (e) => townFacts.troops(e.payload.events, Date.now()));
     townFacts.seedTraining(tnt.data?.storage?.training);
     createTrainingWatch({
         doc: document, currentCity, store: townFacts, trace: tracer('barracks and shipyard'),

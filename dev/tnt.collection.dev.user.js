@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.62
+// @version      3.6.0-dev.63
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3411,6 +3411,17 @@
           ...Object.fromEntries((r.areas || []).map((a) => [`research.area.${a.type}`, { next: a.next, cost: a.cost, endsAt: a.end ? a.end * 1e3 : null }]))
         }, opts);
       },
+      // the player's figures in the header; a figure the header lacks (null) leaves the stored one
+      headerPlayer(player, transporters, at) {
+        facts.put("player", Object.fromEntries([...Object.entries(player || {}).map(([k, v]) => [`finances.${k}`, v]), ...Object.entries(transporters || {}).map(([k, v]) => [`transporters.${k}`, v])]), { source: "header", at, batch: true });
+      },
+      // fleets: toMovements(...).fleets; troops: the events of parseTroopMovements (seconds left, turned into the arrival time here)
+      fleets(fleets, at) {
+        facts.put("player", { "movements.fleets": fleets }, { source: "tradeFleet", at });
+      },
+      troops(events, at) {
+        facts.put("player", { "movements.troops": (events || []).map(({ inSec, ...e }) => ({ ...e, arriveAt: Number.isFinite(inSec) ? at + inSec * 1e3 : null })) }, { source: "troopMovements", at });
+      },
       // take over the training queues earlier versions kept
       seedTraining(records) {
         for (const [id, byKind] of Object.entries(records || {})) for (const kind of ["army", "fleet"]) {
@@ -4476,6 +4487,118 @@
     return { start, open, check, click, reply };
   }
 
+  // src/shared/incoming.js
+  var MOVEMENTS_VERSION = 2;
+  function incomingTo(movements, cityId, now = Date.now(), key2 = null, cityName3 = null) {
+    if (!movements || movements.v !== MOVEMENTS_VERSION || !Array.isArray(movements.fleets)) return [];
+    return movements.fleets.filter((f) => (Number(f.to?.id) === Number(cityId) || f.to?.id == null && cityName3 && f.to?.name === cityName3) && Number.isFinite(f.arriveAt) && f.arriveAt > now && (f.troops ? !key2 && f.units?.count > 0 : Object.values(f.cargo || {}).some((n2) => n2 > 0) && (!key2 || f.cargo[key2] > 0))).sort((a, b) => a.arriveAt - b.arriveAt);
+  }
+  function shipsTotals(fleets) {
+    const t = { transporter: 0, freighter: 0 };
+    (fleets || []).forEach((f) => {
+      if (f.troops) return;
+      t.transporter += (f.ships?.transport || 0) + (f.ships?.premium || 0);
+      t.freighter += f.ships?.freighter || 0;
+    });
+    return t;
+  }
+  function transportPlan(f, routes, loadSeen, now = Date.now()) {
+    if (!Number.isFinite(f.arriveAt)) return null;
+    const jr = routes && routes[routeKey(f)];
+    const lt = f.eventId && loadSeen && loadSeen[f.eventId] || 0;
+    if (!jr) return null;
+    const total = lt + jr;
+    const left = Math.max(0, (f.arriveAt - now) / 1e3);
+    const here = f.loading ? lt - left : lt + (journeyProgress(f, routes, now) ?? 0) * jr;
+    return { L: Math.max(0, Math.min(1, lt / total)), P: Math.max(0, Math.min(1, here / total)) };
+  }
+  function cargoTotals(fleets) {
+    const t = {};
+    fleets.forEach((f) => Object.entries(f.cargo || {}).forEach(([k, n2]) => {
+      t[k] = (t[k] || 0) + n2;
+    }));
+    return t;
+  }
+  function toMovements(parsed, now = Date.now()) {
+    return { v: MOVEMENTS_VERSION, seenAt: now, fleets: parsed.fleets.map(({ endsIn, ...f }) => ({ ...f, arriveAt: Number.isFinite(endsIn) ? now + endsIn * 1e3 : null })) };
+  }
+  var routeKey = (f) => {
+    const a = Number(f.from?.id), b = Number(f.returning ? f.other?.id : f.to?.id);
+    return Number.isFinite(a) && Number.isFinite(b) ? `${Math.min(a, b)}-${Math.max(a, b)}` : null;
+  };
+  function routesWithEstimates(routes, fleets, cities) {
+    const known4 = { ...routes || {} };
+    const xy2 = (id) => {
+      const m = /(\d+)\s*:\s*(\d+)/.exec(String(cities?.[id]?.cityIslandCoords || ""));
+      return m ? [Number(m[1]), Number(m[2])] : null;
+    };
+    const dist = (a, b) => {
+      const p = xy2(a), q = xy2(b);
+      return p && q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : null;
+    };
+    const ratios = [], same4 = [];
+    for (const [k, sec] of Object.entries(known4)) {
+      const [a, b] = k.split("-");
+      const d = dist(a, b);
+      if (d === null || !(sec > 0)) continue;
+      if (d > 0) ratios.push(sec / d);
+      else same4.push(sec);
+    }
+    const median = (v) => {
+      if (!v.length) return null;
+      const s = v.slice().sort((x, y) => x - y);
+      return s[Math.floor(s.length / 2)];
+    };
+    const perUnit = median(ratios), sameSec = median(same4), estimated = [];
+    for (const f of fleets || []) {
+      const k = routeKey(f);
+      if (!k || known4[k]) continue;
+      const [a, b] = k.split("-");
+      const d = dist(a, b);
+      const est = d === null ? null : d > 0 ? perUnit === null ? null : perUnit * d : sameSec;
+      if (est > 0) {
+        known4[k] = Math.round(est);
+        estimated.push(k);
+      }
+    }
+    return { routes: known4, estimated };
+  }
+  function learnRoutes(store2, fleets, justSent, prevFleets = [], now = Date.now()) {
+    const routes = { ...store2 && store2.routes }, known4 = new Set(store2 && store2.known || []);
+    const prev = new Map((prevFleets || []).filter((f) => f.eventId).map((f) => [f.eventId, f]));
+    for (const f of fleets || []) {
+      if (!f.eventId || f.loading || !(Number(f.endsIn) > 0)) continue;
+      const k = routeKey(f);
+      if (!k) continue;
+      const before = prev.get(f.eventId);
+      if (before && before.loading && Number.isFinite(before.arriveAt)) {
+        const late = now - before.arriveAt;
+        if (late >= -3e3 && late <= 45e3) routes[k] = Math.round(f.endsIn + Math.max(0, late) / 1e3);
+      } else if (!known4.has(f.eventId) && justSent) routes[k] = Math.round(f.endsIn) + 1;
+    }
+    return { routes, known: (fleets || []).map((f) => f.eventId).filter(Boolean) };
+  }
+  function journeyProgress(f, routes, now = Date.now()) {
+    if (f.loading || !Number.isFinite(f.arriveAt)) return null;
+    const total = routes && routes[routeKey(f)];
+    if (!total) return null;
+    return Math.max(0, Math.min(1, 1 - (f.arriveAt - now) / 1e3 / total));
+  }
+  function readyIn(missing, ps, fleets, key2, now = Date.now()) {
+    if (!(missing > 0)) return { sec: 0, byTransport: false };
+    const arr = (fleets || []).map((f) => ({ t: Math.max(0, (f.arriveAt - now) / 1e3), n: Number(f.cargo?.[key2]) || 0 })).filter((a) => a.n > 0).sort((a, b) => a.t - b.t);
+    let cum = 0, from = 0;
+    for (const a of arr) {
+      if (ps > 0 && cum + ps * (a.t - from) >= missing) return { sec: from + (missing - cum) / ps, byTransport: false };
+      cum += ps > 0 ? ps * (a.t - from) : 0;
+      from = a.t;
+      cum += a.n;
+      if (cum >= missing) return { sec: a.t, byTransport: true };
+    }
+    if (ps > 0) return { sec: from + (missing - cum) / ps, byTransport: false };
+    return null;
+  }
+
   // src/ikariam/queueView.js
   function parseQueueBox(html) {
     const h = String(html || ""), town = /[?&;]cityId=(\d+)/.exec(h);
@@ -4674,6 +4797,14 @@
     bus.on("ikariam:finances.seen", (e) => townFacts2.upkeep(e.payload, { source: "finances", at: Date.now() }));
     views.start();
     viewsReply = views.reply;
+    bus.on("ikariam:city.refreshed", (e) => {
+      if (e.payload.parts.includes("header")) {
+        const sn = observer4.snapshot();
+        townFacts2.headerPlayer(sn.player, sn.transporters, Date.now());
+      }
+    });
+    bus.on("ikariam:fleet.seen", (e) => townFacts2.fleets(toMovements(e.payload).fleets, Date.now()));
+    bus.on("ikariam:troops.seen", (e) => townFacts2.troops(e.payload.events, Date.now()));
     townFacts2.seedTraining(tnt.data?.storage?.training);
     createTrainingWatch({
       doc: document,
@@ -5107,6 +5238,22 @@
       const saved2 = !!city.saved[domain];
       return freeze({ ...JSON.parse(JSON.stringify(value(city, snap))), observedAt: city.observedAt[domain] ?? null, stale: saved2 || stale(id, snap), ...saved2 ? { saved: saved2 } : {} });
     };
+    const storedList = (field, key2) => {
+      const f = facts.get("player", field);
+      return f ? freeze({ [key2]: JSON.parse(JSON.stringify(f.value)), observedAt: f.at }) : null;
+    };
+    const storedGroup = (area) => {
+      const out = {};
+      let at = null;
+      for (const [k, f] of Object.entries(facts.all?.("player") || {})) {
+        const [a, name] = k.split(".");
+        if (a === area) {
+          out[name] = f.value;
+          at = Math.max(at || 0, f.at);
+        }
+      }
+      return at === null ? null : freeze({ ...out, observedAt: at, stale: true, saved: true });
+    };
     return {
       is: { ready: () => observer4.isReady() },
       get: {
@@ -5158,9 +5305,10 @@
             const f = facts.get("player", "shrine.worship");
             return f ? freeze({ rows: JSON.parse(JSON.stringify(f.value)), observedAt: f.at }) : null;
           },
+          // header figures of the player; after a page reload, before the game sent them again, the stored ones (stale: true)
           finances: () => {
             const p = observer4.snapshot().player;
-            return p ? freeze({ ...p, observedAt: observer4.snapshot().observedAt.player }) : null;
+            return p ? freeze({ ...p, observedAt: observer4.snapshot().observedAt.player }) : storedGroup("finances");
           }
         },
         city: {
@@ -5315,13 +5463,21 @@
           const sn = observer4.snapshot();
           return sn.island ? freeze({ ...JSON.parse(JSON.stringify(sn.island)), observedAt: sn.observedAt.island }) : null;
         } },
-        military: { city: (id) => {
-          id = resolve(id);
-          return withMeta(id, "military", (c) => c.military);
-        }, transporters: () => {
-          const t = observer4.snapshot().transporters;
-          return t ? freeze({ free: t.free, max: t.max, freeFreighters: t.freeFreighters, maxFreighters: t.maxFreighters, observedAt: observer4.snapshot().observedAt.transporters }) : null;
-        } }
+        military: {
+          // Transports on their way, as the Trade Fleet last showed them: { fleets: [...], observedAt } | null (arriveAt = time, may be past)
+          fleets: () => storedList("movements.fleets", "fleets"),
+          // Soldiers and war ships on their way, as the General's Troop movements last showed them: { events: [...], observedAt } | null
+          troops: () => storedList("movements.troops", "events"),
+          city: (id) => {
+            id = resolve(id);
+            return withMeta(id, "military", (c) => c.military);
+          },
+          transporters: () => {
+            const t = observer4.snapshot().transporters;
+            if (!t) return storedGroup("transporters");
+            return t ? freeze({ free: t.free, max: t.max, freeFreighters: t.freeFreighters, maxFreighters: t.maxFreighters, observedAt: observer4.snapshot().observedAt.transporters }) : null;
+          }
+        }
       }
     };
   }
@@ -6780,118 +6936,6 @@
       }
     }, 200);
   };
-
-  // src/shared/incoming.js
-  var MOVEMENTS_VERSION = 2;
-  function incomingTo(movements, cityId, now = Date.now(), key2 = null, cityName3 = null) {
-    if (!movements || movements.v !== MOVEMENTS_VERSION || !Array.isArray(movements.fleets)) return [];
-    return movements.fleets.filter((f) => (Number(f.to?.id) === Number(cityId) || f.to?.id == null && cityName3 && f.to?.name === cityName3) && Number.isFinite(f.arriveAt) && f.arriveAt > now && (f.troops ? !key2 && f.units?.count > 0 : Object.values(f.cargo || {}).some((n2) => n2 > 0) && (!key2 || f.cargo[key2] > 0))).sort((a, b) => a.arriveAt - b.arriveAt);
-  }
-  function shipsTotals(fleets) {
-    const t = { transporter: 0, freighter: 0 };
-    (fleets || []).forEach((f) => {
-      if (f.troops) return;
-      t.transporter += (f.ships?.transport || 0) + (f.ships?.premium || 0);
-      t.freighter += f.ships?.freighter || 0;
-    });
-    return t;
-  }
-  function transportPlan(f, routes, loadSeen, now = Date.now()) {
-    if (!Number.isFinite(f.arriveAt)) return null;
-    const jr = routes && routes[routeKey(f)];
-    const lt = f.eventId && loadSeen && loadSeen[f.eventId] || 0;
-    if (!jr) return null;
-    const total = lt + jr;
-    const left = Math.max(0, (f.arriveAt - now) / 1e3);
-    const here = f.loading ? lt - left : lt + (journeyProgress(f, routes, now) ?? 0) * jr;
-    return { L: Math.max(0, Math.min(1, lt / total)), P: Math.max(0, Math.min(1, here / total)) };
-  }
-  function cargoTotals(fleets) {
-    const t = {};
-    fleets.forEach((f) => Object.entries(f.cargo || {}).forEach(([k, n2]) => {
-      t[k] = (t[k] || 0) + n2;
-    }));
-    return t;
-  }
-  function toMovements(parsed, now = Date.now()) {
-    return { v: MOVEMENTS_VERSION, seenAt: now, fleets: parsed.fleets.map(({ endsIn, ...f }) => ({ ...f, arriveAt: Number.isFinite(endsIn) ? now + endsIn * 1e3 : null })) };
-  }
-  var routeKey = (f) => {
-    const a = Number(f.from?.id), b = Number(f.returning ? f.other?.id : f.to?.id);
-    return Number.isFinite(a) && Number.isFinite(b) ? `${Math.min(a, b)}-${Math.max(a, b)}` : null;
-  };
-  function routesWithEstimates(routes, fleets, cities) {
-    const known4 = { ...routes || {} };
-    const xy2 = (id) => {
-      const m = /(\d+)\s*:\s*(\d+)/.exec(String(cities?.[id]?.cityIslandCoords || ""));
-      return m ? [Number(m[1]), Number(m[2])] : null;
-    };
-    const dist = (a, b) => {
-      const p = xy2(a), q = xy2(b);
-      return p && q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : null;
-    };
-    const ratios = [], same4 = [];
-    for (const [k, sec] of Object.entries(known4)) {
-      const [a, b] = k.split("-");
-      const d = dist(a, b);
-      if (d === null || !(sec > 0)) continue;
-      if (d > 0) ratios.push(sec / d);
-      else same4.push(sec);
-    }
-    const median = (v) => {
-      if (!v.length) return null;
-      const s = v.slice().sort((x, y) => x - y);
-      return s[Math.floor(s.length / 2)];
-    };
-    const perUnit = median(ratios), sameSec = median(same4), estimated = [];
-    for (const f of fleets || []) {
-      const k = routeKey(f);
-      if (!k || known4[k]) continue;
-      const [a, b] = k.split("-");
-      const d = dist(a, b);
-      const est = d === null ? null : d > 0 ? perUnit === null ? null : perUnit * d : sameSec;
-      if (est > 0) {
-        known4[k] = Math.round(est);
-        estimated.push(k);
-      }
-    }
-    return { routes: known4, estimated };
-  }
-  function learnRoutes(store2, fleets, justSent, prevFleets = [], now = Date.now()) {
-    const routes = { ...store2 && store2.routes }, known4 = new Set(store2 && store2.known || []);
-    const prev = new Map((prevFleets || []).filter((f) => f.eventId).map((f) => [f.eventId, f]));
-    for (const f of fleets || []) {
-      if (!f.eventId || f.loading || !(Number(f.endsIn) > 0)) continue;
-      const k = routeKey(f);
-      if (!k) continue;
-      const before = prev.get(f.eventId);
-      if (before && before.loading && Number.isFinite(before.arriveAt)) {
-        const late = now - before.arriveAt;
-        if (late >= -3e3 && late <= 45e3) routes[k] = Math.round(f.endsIn + Math.max(0, late) / 1e3);
-      } else if (!known4.has(f.eventId) && justSent) routes[k] = Math.round(f.endsIn) + 1;
-    }
-    return { routes, known: (fleets || []).map((f) => f.eventId).filter(Boolean) };
-  }
-  function journeyProgress(f, routes, now = Date.now()) {
-    if (f.loading || !Number.isFinite(f.arriveAt)) return null;
-    const total = routes && routes[routeKey(f)];
-    if (!total) return null;
-    return Math.max(0, Math.min(1, 1 - (f.arriveAt - now) / 1e3 / total));
-  }
-  function readyIn(missing, ps, fleets, key2, now = Date.now()) {
-    if (!(missing > 0)) return { sec: 0, byTransport: false };
-    const arr = (fleets || []).map((f) => ({ t: Math.max(0, (f.arriveAt - now) / 1e3), n: Number(f.cargo?.[key2]) || 0 })).filter((a) => a.n > 0).sort((a, b) => a.t - b.t);
-    let cum = 0, from = 0;
-    for (const a of arr) {
-      if (ps > 0 && cum + ps * (a.t - from) >= missing) return { sec: from + (missing - cum) / ps, byTransport: false };
-      cum += ps > 0 ? ps * (a.t - from) : 0;
-      from = a.t;
-      cum += a.n;
-      if (cum >= missing) return { sec: a.t, byTransport: true };
-    }
-    if (ps > 0) return { sec: from + (missing - cum) / ps, byTransport: false };
-    return null;
-  }
 
   // src/shared/donationShare.js
   function donationShares(rows2) {

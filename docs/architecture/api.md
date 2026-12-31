@@ -24,7 +24,7 @@ Why: figures were out of date even while the game was showing the right ones. Wi
 7. **A change is announced once**, and tables draw once when the updating is done.
 8. **The API stays usable by others**: documented in `docs/plugins.md`, frozen results, no assumption about one account, server or language (read by structure, not by words).
 
-## Where we are (3.6.0-dev.58)
+## Where we are (3.6.0-dev.63)
 
 Built and in the store (fields in `data-store.md`): wine, happiness, growth, scientists, the other Town Hall jobs, the premium building queue, the Gods' Shrine worship list (dev.55, the first figure of the player as a whole), the Town News rows (dev.56), the Workshop levels (dev.57), the specialty building figures, research and the upkeep discount (dev.58), the Barracks / Shipyard queues and unit figures (dev.54; an order TNT sends itself reaches the store only at the next look at that window), and since dev.53 the header figures and buildings (resources, storage, population, production). Each was checked against an imitated game; Ronny has confirmed wine, the queue and the Town Hall save in the real one.
 
@@ -32,10 +32,10 @@ Not yet true:
 
 | Gap | What it means |
 |---|---|
-| Town Hall, Academy, Tavern, garrison and upgrade cost getters, finances, transporters and the town list are kept in the observer's memory | They are gone after a page reload (every town, island or world switch), until the game sends them again |
+| Town Hall, Academy, Tavern, garrison and upgrade cost getters and the town list are kept in the observer's memory | They are gone after a page reload (every town, island or world switch), until the game sends them again |
 | Tables and tooltips still read the town records (`tnt.data.storage`) | Two copies of the truth; `src/shared/withFacts.js` copies store figures into the records meanwhile |
 | A few modules still read the page themselves (donations on the island, the advisor lists TNT tidies, deployment forms) | Breaks rule 1. `npm run lint:boundaries` counts only the game's globals, not reads of its page elements |
-| The store holds figures per town, and of the player only the Shrine, Town News, Workshop, research and upkeep discount | Finances totals, movements, islands and other players have no place in it yet |
+| The store holds figures per town, and of the player only the Shrine, Town News, Workshop, research, upkeep discount, finances, ships and movements | Islands and other players have no place in it yet |
 | Other userscripts cannot reach `tnt.registerPlugin` | TNT runs in the userscript sandbox and exposes nothing to the page; plugins only work when built into TNT |
 | No API version and no "ready" signal for late starters | An add-on cannot say which API it needs, and can miss the `ready` event |
 

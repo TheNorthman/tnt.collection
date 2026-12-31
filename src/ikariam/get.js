@@ -30,6 +30,17 @@ export function createGetters(observer, live = {}, facts = { get: () => null }) 
         return freeze({ ...JSON.parse(JSON.stringify(value(city, snap))), observedAt: city.observedAt[domain] ?? null, stale: saved || stale(id, snap), ...(saved ? { saved } : {}) });
     };
 
+    const storedList = (field, key) => { const f = facts.get('player', field); return f ? freeze({ [key]: JSON.parse(JSON.stringify(f.value)), observedAt: f.at }) : null; };
+    const storedGroup = (area) => {
+        const out = {};
+        let at = null;
+        for (const [k, f] of Object.entries(facts.all?.('player') || {})) {
+            const [a, name] = k.split('.');
+            if (a === area) { out[name] = f.value; at = Math.max(at || 0, f.at); }
+        }
+        return at === null ? null : freeze({ ...out, observedAt: at, stale: true, saved: true });
+    };
+
     return {
         is: { ready: () => observer.isReady() },
         get: {
@@ -66,7 +77,8 @@ export function createGetters(observer, live = {}, facts = { get: () => null }) 
                 },
                 // Who worships which deity, as the Gods' Shrine last showed it: { rows: [{ cityId, city, god, since }], observedAt } | null
                 shrine: () => { const f = facts.get('player', 'shrine.worship'); return f ? freeze({ rows: JSON.parse(JSON.stringify(f.value)), observedAt: f.at }) : null; },
-                finances: () => { const p = observer.snapshot().player; return p ? freeze({ ...p, observedAt: observer.snapshot().observedAt.player }) : null; }
+                // header figures of the player; after a page reload, before the game sent them again, the stored ones (stale: true)
+                finances: () => { const p = observer.snapshot().player; return p ? freeze({ ...p, observedAt: observer.snapshot().observedAt.player }) : storedGroup('finances'); }
             },
             city: {
                 current: () => { const id = cur(); return id === null ? null : freeze({ id, own: observer.cityData(id) !== null }); },
@@ -170,7 +182,12 @@ export function createGetters(observer, live = {}, facts = { get: () => null }) 
                 }
             },
             island: { rawCities: () => { try { const cs = ikariam.backgroundView.screen.data.cities || []; const pick = (c) => { const o = {}; Object.keys(c).filter(k => /occup|blockad|besieg|owner|name|state|infos|^id$/i.test(k)).forEach(k => { o[k] = c[k]; }); return o; }; return { flagged: cs.filter(c => c && (c.infos || Object.keys(c).some(k => /occup|blockad|besieg/i.test(k)))).map(pick), keys: Object.keys(cs.find(c => c && c.id > 0) || {}) }; } catch (e) { return { flagged: String(e), keys: [] }; } }, current: () => { const sn = observer.snapshot(); return sn.island ? freeze({ ...JSON.parse(JSON.stringify(sn.island)), observedAt: sn.observedAt.island }) : null; } },
-            military: { city: (id) => { id = resolve(id); return withMeta(id, 'military', (c) => c.military); }, transporters: () => { const t = observer.snapshot().transporters; return t ? freeze({ free: t.free, max: t.max, freeFreighters: t.freeFreighters, maxFreighters: t.maxFreighters, observedAt: observer.snapshot().observedAt.transporters }) : null; } }
+            military: {
+                // Transports on their way, as the Trade Fleet last showed them: { fleets: [...], observedAt } | null (arriveAt = time, may be past)
+                fleets: () => storedList('movements.fleets', 'fleets'),
+                // Soldiers and war ships on their way, as the General's Troop movements last showed them: { events: [...], observedAt } | null
+                troops: () => storedList('movements.troops', 'events'),
+                city: (id) => { id = resolve(id); return withMeta(id, 'military', (c) => c.military); }, transporters: () => { const t = observer.snapshot().transporters; if (!t) return storedGroup('transporters'); return t ? freeze({ free: t.free, max: t.max, freeFreighters: t.freeFreighters, maxFreighters: t.maxFreighters, observedAt: observer.snapshot().observedAt.transporters }) : null; } }
         }
     };
 }

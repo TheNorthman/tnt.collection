@@ -9,6 +9,8 @@
 // workshop.damage.<unit>, workshop.armor.<unit>, workshop.cargo.<ship> (upgrade levels the player has, workshopWatch.js),
 // view.<building>.<figure> (Temple, Black Market, Trading Post, Embassy views, viewFactsWatch.js),
 // player: research.done.<id>, research.points, research.perHour, research.scientists, research.area.<type>, upkeep.army, upkeep.fleet (research discount in %),
+// player: finances.<figure> and transporters.<figure> (header of every reply), movements.fleets (Trade Fleet), movements.troops
+// (General's Troop movements), both with the arrival as a time,
 // build.queue (upgrades waiting in the premium building queue: { count, items: [{ position, level }] }, queueWatch.js).
 import { growthOf } from '../shared/growth.js';
 
@@ -78,6 +80,13 @@ export function createTownFacts({ facts, academyLevel = () => null }) {
                 ...Object.fromEntries((r.areas || []).map(a => [`research.area.${a.type}`, { next: a.next, cost: a.cost, endsAt: a.end ? a.end * 1000 : null }]))
             }, opts);
         },
+        // the player's figures in the header; a figure the header lacks (null) leaves the stored one
+        headerPlayer(player, transporters, at) {
+            facts.put('player', Object.fromEntries([...Object.entries(player || {}).map(([k, v]) => [`finances.${k}`, v]), ...Object.entries(transporters || {}).map(([k, v]) => [`transporters.${k}`, v])]), { source: 'header', at, batch: true });
+        },
+        // fleets: toMovements(...).fleets; troops: the events of parseTroopMovements (seconds left, turned into the arrival time here)
+        fleets(fleets, at) { facts.put('player', { 'movements.fleets': fleets }, { source: 'tradeFleet', at }); },
+        troops(events, at) { facts.put('player', { 'movements.troops': (events || []).map(({ inSec, ...e }) => ({ ...e, arriveAt: Number.isFinite(inSec) ? at + inSec * 1000 : null })) }, { source: 'troopMovements', at }); },
         // take over the training queues earlier versions kept
         seedTraining(records) {
             for (const [id, byKind] of Object.entries(records || {})) for (const kind of ['army', 'fleet']) {

@@ -36,9 +36,12 @@ Only files under `src/ikariam` write to the store.
 | `view.<building>.<figure>` | Temple, Black Market, Trading Post, Embassy views (`viewFactsWatch.js`); the Temple's priests go to `workers.priests` (also on an accepted Confirm, as are the Own Offers) |
 | `research.*` (player) | Research Advisor replies; unit help pages (`research.done.<id>`) |
 | `upkeep.army`, `upkeep.fleet` (player) | Finances screen: research discount in % |
+| `finances.<figure>`, `transporters.<figure>` (player) | the header of every reply |
+| `movements.fleets` (player) | Trade Fleet (opened by the player or read by TNT): transports with arrival times |
+| `movements.troops` (player) | General's Troop movements: soldiers and war ships with arrival times |
 | `build.queue` | Building Construction List (source `list`); entries dropped by replies (source `reply`) |
 
-Read with `get.city.wine(id)`, `get.city.happiness(id)`, `get.city.scientists(id)`, `get.city.workers(id)`, `get.city.training(id)`, `get.city.unitCounts(id)`, `get.player.shrine()`, `get.player.townNews()`, `get.player.workshop()`, `get.player.research()`, `get.player.upkeepDiscount()`, `get.city.viewFigures(id)` and `get.city.buildQueue(id)`. The rule for a satisfaction figure after a wine change, and for the smiley that goes with it, is in `src/shared/happiness.js`.
+Read with `get.city.wine(id)`, `get.city.happiness(id)`, `get.city.scientists(id)`, `get.city.workers(id)`, `get.city.training(id)`, `get.city.unitCounts(id)`, `get.player.shrine()`, `get.player.townNews()`, `get.player.workshop()`, `get.player.research()`, `get.player.upkeepDiscount()`, `get.player.finances()`, `get.military.transporters()`, `get.military.fleets()`, `get.military.troops()`, `get.city.viewFigures(id)` and `get.city.buildQueue(id)`. The rule for a satisfaction figure after a wine change, and for the smiley that goes with it, is in `src/shared/happiness.js`.
 
 The Tavern window is read by `src/ikariam/tavernWatch.js`: at the change of the window until the player's first click or key press (the slider only shows a preview), and after "Cheers!" from the level chosen at the click once the reply confirms it.
 
