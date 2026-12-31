@@ -7,6 +7,8 @@
 // player: shrine.worship (Gods' Shrine: [{ cityId, city, god, since }], shrineWatch.js),
 // news.production, news.bonuses, news.occupations, news.serverOffsetMs (Town News rows, townNewsWatch.js),
 // workshop.damage.<unit>, workshop.armor.<unit>, workshop.cargo.<ship> (upgrade levels the player has, workshopWatch.js),
+// view.<building>.<figure> (Temple, Black Market, Trading Post, Embassy views, viewFactsWatch.js),
+// player: research.done.<id>, research.points, research.perHour, research.scientists, research.area.<type>, upkeep.army, upkeep.fleet (research discount in %),
 // build.queue (upgrades waiting in the premium building queue: { count, items: [{ position, level }] }, queueWatch.js).
 import { growthOf } from '../shared/growth.js';
 
@@ -64,6 +66,17 @@ export function createTownFacts({ facts, academyLevel = () => null }) {
         },
         seedWorkshop(saved) {
             if (saved && !Object.keys(facts.all('player')).some(k => k.startsWith('workshop.'))) w.workshop({ damage: saved.damage, armor: saved.armor, cargo: saved.cargo }, { source: 'saved', at: saved.seenAt || 0 });
+        },
+        building(id, key, figures, opts) { facts.put(id, Object.fromEntries(Object.entries(figures).map(([k, v]) => [`view.${key}.${k}`, v])), opts); },
+        upkeep({ army, fleet } = {}, opts) { facts.put('player', { 'upkeep.army': army, 'upkeep.fleet': fleet }, opts); },
+        researchFlags(flags, opts) { facts.put('player', Object.fromEntries(Object.entries(flags).map(([id, has]) => [`research.done.${id}`, !!has])), opts); },
+        // a Research Advisor reply
+        research(r, opts) {
+            w.researchFlags(Object.fromEntries((r.list || []).map(x => [x.id, x.state === 'done'])), opts);
+            facts.put('player', {
+                'research.points': r.points, 'research.perHour': r.perHour, 'research.scientists': r.scientists,
+                ...Object.fromEntries((r.areas || []).map(a => [`research.area.${a.type}`, { next: a.next, cost: a.cost, endsAt: a.end ? a.end * 1000 : null }]))
+            }, opts);
         },
         // take over the training queues earlier versions kept
         seedTraining(records) {

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### The last views are read into the data store (3.6.0-dev.58)
+- Temple, Black Market, Trading Post and Embassy figures, the upkeep discount (Finances) and the researches on a unit's help page are read when the page has been drawn, and saved in the data store. Priests and Own Offers are read once per opening, so numbers you type but do not confirm are not taken.
+- The Research Advisor and Finances replies are saved there too.
+- New API getters: `get.city.viewFigures(id)`, `get.player.research()`, `get.player.upkeepDiscount()`.
+- Checked in a browser against imitated views, not yet in the real game.
+
 ### The Workshop is read as it is drawn (3.6.0-dev.57)
 - Upgrade levels are read the moment the Workshop shows them, also when you switch tab, and saved in the data store with the time each unit was seen.
 - New API getter: `get.player.workshop()`.

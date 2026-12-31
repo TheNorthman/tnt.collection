@@ -6,9 +6,7 @@
 // One difference on purpose: handlers run after the whole reply has been processed, not in the middle of it.
 // Presentation DOM is allowed here (rule 7.x); game state is read through tnt.ikariam.get only.
 import { parseQueueBox, queueBox } from '../../ikariam/queueView.js';
-import { parseBuildingText, parseOffers } from '../../shared/buildingFacts.js';
 import { toMovements, incomingTo, learnRoutes, MOVEMENTS_VERSION } from '../../shared/incoming.js';
-import { parseResearchFlags } from '../../shared/unitAvailability.js';
 import { settleArrivals, bookDepartures, bookNews, transferOf } from '../../shared/troopLedger.js';
 import { storeOwned } from '../../shared/ownedUnits.js';
 import { settleTraining } from '../../shared/trainingQueue.js';
@@ -120,34 +118,6 @@ function bookTownNews(at) {
 export function applyViewTweaks(view) {
     debug(`view tweaks for ${view}`, 3);
     tnt.debug?.report?.('views: last view tweaks', { view, at: new Date().toTimeString().slice(0, 8) });
-    // dev report only: what the views of the Specialty buildings look like (their tooltips are built from this), see PROBE_VIEWS
-    if (['temple', 'blackMarket', 'branchOffice', 'embassy', 'branchOfficeOwnOffers'].includes(view)) setTimeout(() => {   // figures for the Specialty tooltips
-        try {
-            const own = view === 'branchOfficeOwnOffers';   // the Trading Post's Own Offers tab belongs to the same building
-            const f = own ? parseOffers(document, document.body?.innerText) : parseBuildingText(view, document.body?.innerText);
-            if (own) view = 'branchOffice';
-            const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
-            const city = id && tnt.data.storage.city?.[id];
-            if (!city || (!f && view !== 'temple')) return;
-            // Temple: the number of priests is the value of the number field next to "Confirm" (markup not recorded: found by an id/name with "priest", else the text field in the Assign priests box)
-            if (view === 'temple') {
-                const root = document.getElementById('mainview') || document;
-                const inp = root.querySelector('input[id*="riest" i], input[name*="riest" i]') || [...root.querySelectorAll('input[type="text"], input:not([type])')].find(i => /^\d+$/.test(String(i.value).trim()) && i.closest('div') && /Confirm/i.test(i.closest('div').parentElement?.innerText || ''));
-                const pr = inp ? Number(String(inp.value).replace(/,/g, '')) : NaN;
-                if (Number.isFinite(pr) && pr >= 0) {
-                    const th = (city.townHall ||= {});
-                    if (th.priests !== pr) { th.priests = pr; tnt.core.storage.save(); tnt.dataCollector.show(); }
-                    tnt.debug?.report?.('temple: priests read', { priests: pr, input: inp.outerHTML.slice(0, 200) });
-                }
-            }
-            if (!f) return;
-            const vf = (city.viewFacts ||= {});
-            if (JSON.stringify({ ...vf[view], seenAt: 0 }) === JSON.stringify({ ...vf[view], ...f, seenAt: 0 })) return;
-            vf[view] = { ...vf[view], ...f, seenAt: Date.now() };
-            tnt.core.storage.save();
-            tnt.dataCollector.show();
-        } catch (e) { debug(`building view read failed: ${e.message}`, 1); }
-    }, 700);
     if (tnt.debug?.report && PROBE_VIEWS.includes(view)) setTimeout(() => {
         const box = document.getElementById('mainview') || document.querySelector('.dialog, #container');
         const text = (box?.innerText || '').replace(/\s+/g, ' ').trim();
@@ -160,15 +130,6 @@ export function applyViewTweaks(view) {
                 $('#sidebarWidget .indicator').last().trigger('click');
             }
             break;
-        case 'finances': {
-            // Basic Costs box: "- Research (28%)" under Troops, then "- Research (26%)" under Fleets (supply costs repeat the pair).
-            const m = [...(document.getElementById('mainview')?.textContent || '').matchAll(/Research \((\d+)%\)/g)].map(x => parseInt(x[1], 10));
-            if (m.length >= 2) {
-                tnt.data.storage.upkeepDiscount = { army: m[0], fleet: m[1], seenAt: Date.now() };
-                tnt.core.storage.save();
-            }
-            break;
-        }
         case 'tradeAdvisor': $('#tradeAdvisor').children('div.contentBox01h').eq(1).hide(); break;
         case 'militaryAdvisor': $('#militaryAdvisor').find('div.contentBox01h').eq(0).hide(); break;
         case 'researchAdvisor': $('#researchAdvisor').find('div.contentBox01h').eq(1).hide(); break;
@@ -213,17 +174,6 @@ export function applyBackgroundTweaks(view) {
                 $('#extraTransporter').val(freeTransporters);
             }, 1500);
             break;
-        case 'unitdescription': {
-            // A unit help page says which researches the player has (available / notAvailable); keep it for the Army and Navy tables.
-            const flags = parseResearchFlags(document.querySelector('.infoBoxContent')?.innerHTML);
-            if (Object.keys(flags).length) {
-                const st = (tnt.data.storage.research ||= {});
-                Object.entries(flags).forEach(([id, has]) => { st[id] = has; });
-                tnt.core.storage.save();
-                tnt.dataCollector.show();     // the tables dim or undim at once
-            }
-            break;
-        }
         case 'tradeAdvisor': debug('tradeAdvisor', 3); break;
     }
 }
@@ -436,6 +386,27 @@ export const viewTweaksModule = {
             tnt.data.storage.workshop = { ...next, seenAt: w.observedAt };
             tnt.core.storage.save();
             if (['damage', 'armor', 'cargo'].some(k => JSON.stringify(Object.entries(had[k] || {}).sort()) !== JSON.stringify(Object.entries(next[k]).sort()))) tnt.dataCollector.show();
+        }));
+        // Figures read by src/ikariam/viewFactsWatch.js: the tooltips and tables still read the records
+        ctx.bus.on('ikariam:viewFigures.seen', (e) => guard('building view', () => {
+            const { cityId, key } = e.payload, city = tnt.data.storage.city?.[cityId];
+            const figures = tnt.ikariam.get.city.viewFigures(cityId)?.[key];
+            if (!city || !figures) return;
+            const { observedAt, ...f } = JSON.parse(JSON.stringify(figures));
+            (city.viewFacts ||= {})[key] = { ...city.viewFacts[key], ...f, seenAt: observedAt };
+            tnt.core.storage.save(); tnt.dataCollector.show();
+        }));
+        ctx.bus.on('ikariam:researchFlags.seen', () => guard('unit help', () => {
+            const done = tnt.ikariam.get.player.research()?.done;
+            if (!done) return;
+            Object.assign(tnt.data.storage.research ||= {}, done);
+            tnt.core.storage.save(); tnt.dataCollector.show();   // the tables dim or undim at once
+        }));
+        ctx.bus.on('ikariam:upkeep.seen', () => guard('upkeep', () => {
+            const d = tnt.ikariam.get.player.upkeepDiscount();
+            if (!d) return;
+            tnt.data.storage.upkeepDiscount = { army: d.army, fleet: d.fleet, seenAt: d.observedAt };
+            tnt.core.storage.save();
         }));
         ctx.bus.on('ikariam:view.changed', onView);
         ctx.bus.on('ikariam:view.refreshed', onView);

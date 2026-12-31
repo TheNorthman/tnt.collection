@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.57
+// @version      3.6.0-dev.58
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3392,6 +3392,25 @@
       seedWorkshop(saved2) {
         if (saved2 && !Object.keys(facts.all("player")).some((k) => k.startsWith("workshop."))) w.workshop({ damage: saved2.damage, armor: saved2.armor, cargo: saved2.cargo }, { source: "saved", at: saved2.seenAt || 0 });
       },
+      building(id, key2, figures, opts) {
+        facts.put(id, Object.fromEntries(Object.entries(figures).map(([k, v]) => [`view.${key2}.${k}`, v])), opts);
+      },
+      upkeep({ army: army2, fleet: fleet2 } = {}, opts) {
+        facts.put("player", { "upkeep.army": army2, "upkeep.fleet": fleet2 }, opts);
+      },
+      researchFlags(flags, opts) {
+        facts.put("player", Object.fromEntries(Object.entries(flags).map(([id, has2]) => [`research.done.${id}`, !!has2])), opts);
+      },
+      // a Research Advisor reply
+      research(r, opts) {
+        w.researchFlags(Object.fromEntries((r.list || []).map((x) => [x.id, x.state === "done"])), opts);
+        facts.put("player", {
+          "research.points": r.points,
+          "research.perHour": r.perHour,
+          "research.scientists": r.scientists,
+          ...Object.fromEntries((r.areas || []).map((a) => [`research.area.${a.type}`, { next: a.next, cost: a.cost, endsAt: a.end ? a.end * 1e3 : null }]))
+        }, opts);
+      },
       // take over the training queues earlier versions kept
       seedTraining(records) {
         for (const [id, byKind] of Object.entries(records || {})) for (const kind of ["army", "fleet"]) {
@@ -4274,6 +4293,153 @@
     return { start, check };
   }
 
+  // src/shared/buildingFacts.js
+  var num12 = (s) => Number(String(s).replace(/,/g, ""));
+  function parseBuildingText(view, text2) {
+    const t = String(text2 || "").replace(/\s+/g, " ");
+    const take = (re) => {
+      const m = re.exec(t);
+      return m ? m : null;
+    };
+    const out = {};
+    if (view === "temple") {
+      let m;
+      if (m = take(/Island faith percentage is ([\d.]+)\s*%/)) out.islandFaith = num12(m[1]);
+      if (m = take(/Conversion rate of your population:\s*([\d.]+)\s*%/)) out.conversion = num12(m[1]);
+      if (m = take(/Faith Barometer\s*(\d+)/)) out.barometer = num12(m[1]);
+    } else if (view === "blackMarket") {
+      let m;
+      if (m = take(/Tax break:\s*([\d.]+)\s*%/)) out.tax = num12(m[1]);
+      if (m = take(/Offer units\s*(\d+)\s*\/\s*(\d+)/)) {
+        out.offers = num12(m[1]);
+        out.offerSlots = num12(m[2]);
+      }
+    } else if (view === "branchOffice") {
+      const m = take(/Current storage capacity\s*:\s*([\d,]+)/);
+      if (m) out.storage = num12(m[1]);
+    } else if (view === "embassy") {
+      const m = take(/Diplomacy Points\s*:\s*(\d+)/);
+      if (m) out.diplomacyPoints = num12(m[1]);
+    }
+    return Object.keys(out).length ? out : null;
+  }
+  var ORDER = ["wood", "wine", "marble", "crystal", "sulfur"];
+  function parseOffers(root, text2) {
+    if (!root || !root.querySelectorAll) return null;
+    const offers = [];
+    root.querySelectorAll("tr").forEach((tr) => {
+      const sel2 = tr.querySelector("select"), ins = tr.querySelectorAll("input");
+      if (!sel2 || !ins || ins.length < 2) return;
+      const img = tr.querySelector("img");
+      const key2 = /(wood|wine|marble|crystal|glass|sulphur|sulfur)/i.exec(img?.getAttribute?.("src") || img?.src || tr.innerHTML?.slice(0, 600) || "");
+      const resource = key2 ? /glass/i.test(key2[1]) ? "crystal" : /sulphur/i.test(key2[1]) ? "sulfur" : key2[1].toLowerCase() : ORDER[offers.length];
+      const range = /(\d+)\s*-\s*(\d+)\s*$/.exec(String(tr.textContent || "").replace(/\s+/g, " ").trim());
+      const type = String(sel2.selectedOptions?.[0]?.textContent || sel2.value || "").trim();
+      offers.push({ resource, type, amount: num12(ins[0].value), price: num12(ins[1].value), min: range ? num12(range[1]) : null, max: range ? num12(range[2]) : null });
+    });
+    if (!offers.length) return null;
+    const g = /Reserved gold for acquisitions:\s*([\d,]+)/.exec(String(text2 || "").replace(/\s+/g, " "));
+    return { offers, reservedGold: g ? num12(g[1]) : null };
+  }
+
+  // src/shared/unitAvailability.js
+  function parseResearchFlags(html) {
+    const out = {};
+    if (typeof html !== "string") return out;
+    for (const m of html.matchAll(/<span class="(available|notAvailable)[^"]*">[^<]*<a[^>]*researchId=(\d+)/g)) out[m[2]] = m[1] === "available";
+    return out;
+  }
+  function buildingLevel(city, key2) {
+    if (!city || !city.buildings || typeof city.buildings !== "object") return null;
+    const list = city.buildings[key2];
+    return Array.isArray(list) ? list.reduce((a, b) => Math.max(a, parseInt(b.level) || 0), 0) : 0;
+  }
+  function unitStatus(req, city, research = {}, ownedAnywhere = false) {
+    if (!req) return { building: null, research: null, ok: true };
+    const key2 = req.building === 5 ? "shipyard" : "barracks";
+    const have = buildingLevel(city, key2);
+    const b = { name: req.buildingName, need: req.level, have };
+    const flag = req.research ? research?.[req.research.id] : void 0;
+    const r = req.research ? { id: req.research.id, name: req.research.name, has: ownedAnywhere ? true : typeof flag === "boolean" ? flag : null } : null;
+    const missing = have !== null && have < req.level || r && r.has === false;
+    const unknown = have === null || r && r.has === null;
+    return { building: b, research: r, ok: missing ? false : unknown ? null : true };
+  }
+
+  // src/ikariam/viewFactsWatch.js
+  var BUILDINGS = ["temple", "blackMarket", "branchOffice", "embassy", "branchOfficeOwnOffers"];
+  function createViewFactsWatch({ doc, currentCity, store: store2, seen = () => {
+  }, now = () => Date.now(), trace = () => {
+  }, later = (fn) => setTimeout(fn, 300), cancel = (t) => clearTimeout(t) }) {
+    let armed = null, timer3 = null, flagsKey = "";
+    function open(view) {
+      armed = BUILDINGS.includes(view) || view === "finances" ? { view, cityId: null, typed: false, key: "" } : null;
+      changed();
+    }
+    function changed() {
+      if (timer3 !== null) cancel(timer3);
+      timer3 = later(() => {
+        timer3 = null;
+        try {
+          check();
+        } catch (e) {
+          trace("read failed", { error: e.message });
+        }
+      });
+    }
+    function building(at) {
+      const city = currentCity();
+      if (!city || armed.cityId && armed.cityId !== city) return;
+      armed.cityId = city;
+      const offers = armed.view === "branchOfficeOwnOffers", key2 = offers ? "branchOffice" : armed.view;
+      const text2 = doc.body.innerText || "";
+      if (armed.view === "temple" && !armed.typed) {
+        const root = doc.getElementById("mainview") || doc;
+        const inp = root.querySelector('input[id*="riest" i], input[name*="riest" i]') || [...root.querySelectorAll('input[type="text"], input:not([type])')].find((i) => /^\d+$/.test(String(i.value).trim()) && /Confirm/i.test(i.closest("div")?.parentElement?.innerText || ""));
+        const n2 = inp && String(inp.value).trim() !== "" ? Number(String(inp.value).replace(/,/g, "")) : NaN;
+        if (Number.isFinite(n2) && n2 >= 0) {
+          armed.typed = true;
+          store2.priests(city, n2, { source: "temple", at });
+          trace("priests read", { city, priests: n2 });
+        }
+      }
+      if (offers && armed.typed) return;
+      const figures = offers ? parseOffers(doc, text2) : parseBuildingText(armed.view, text2);
+      if (!figures || JSON.stringify(figures) === armed.key) return;
+      armed.key = JSON.stringify(figures);
+      if (offers) armed.typed = true;
+      store2.building(city, key2, figures, { source: "window", at });
+      trace("building read", { city, key: key2, figures });
+      seen("building", { cityId: city, key: key2, at });
+    }
+    function check() {
+      const at = now();
+      const help = doc.querySelector('.infoBoxContent a[href*="researchId="]') ? doc.querySelector(".infoBoxContent") : null;
+      if (help) {
+        const flags = parseResearchFlags(help.innerHTML), k = JSON.stringify(flags);
+        if (Object.keys(flags).length && k !== flagsKey) {
+          flagsKey = k;
+          store2.research(flags, { source: "unitHelp", at });
+          seen("research", {});
+        }
+      }
+      if (!armed) return;
+      if (armed.view !== "finances") return building(at);
+      const m = [...(doc.getElementById("mainview")?.textContent || "").matchAll(/Research \((\d+)%\)/g)].map((x) => Number(x[1]));
+      if (m.length < 2 || `${m[0]},${m[1]}` === armed.key) return;
+      armed.key = `${m[0]},${m[1]}`;
+      store2.upkeep({ army: m[0], fleet: m[1] }, { source: "finances", at });
+      seen("upkeep", {});
+    }
+    function start() {
+      if (typeof MutationObserver === "undefined" || !doc.body) return false;
+      new MutationObserver(changed).observe(doc.body, { childList: true, subtree: true });
+      changed();
+      return true;
+    }
+    return { start, open, check };
+  }
+
   // src/ikariam/queueView.js
   function parseQueueBox(html) {
     const h = String(html || ""), town = /[?&;]cityId=(\d+)/.exec(h);
@@ -4458,6 +4624,17 @@
     createTownNewsWatch({ doc: document, store: townFacts2.news, trace: tracer("town news"), seen: (at) => bus.emit("ikariam:news.seen", { at }, "ikariam") }).start();
     townFacts2.seedWorkshop(tnt.data?.storage?.workshop);
     createWorkshopWatch({ doc: document, store: townFacts2.workshop, trace: tracer("workshop"), seen: () => bus.emit("ikariam:workshop.seen", {}, "ikariam") }).start();
+    const views = createViewFactsWatch({
+      doc: document,
+      currentCity,
+      trace: tracer("building views, finances, unit help"),
+      store: { building: townFacts2.building, priests: (id, n2, opts) => townFacts2.workers(id, { priests: n2 }, opts), upkeep: townFacts2.upkeep, research: townFacts2.researchFlags },
+      seen: (what, data) => bus.emit(`ikariam:${what === "building" ? "viewFigures" : what === "research" ? "researchFlags" : "upkeep"}.seen`, data, "ikariam")
+    });
+    bus.on("ikariam:view.changed", (e) => views.open(e.payload.view));
+    bus.on("ikariam:research.seen", (e) => townFacts2.research(e.payload, { source: "advisor", at: Date.now() }));
+    bus.on("ikariam:finances.seen", (e) => townFacts2.upkeep(e.payload, { source: "finances", at: Date.now() }));
+    views.start();
     townFacts2.seedTraining(tnt.data?.storage?.training);
     createTrainingWatch({
       doc: document,
@@ -4899,6 +5076,24 @@
           return v === null ? null : freeze({ view: v });
         } },
         player: {
+          // { done: { '2010': true }, areas: { <type>: { next, cost, endsAt } }, points, perHour, scientists, observedAt (the newest) } | null
+          research: () => {
+            const out = { done: {}, areas: {}, points: null, perHour: null, scientists: null, observedAt: null };
+            for (const [k, f] of Object.entries(facts.all?.("player") || {})) {
+              const [area, key2, id] = k.split(".");
+              if (area !== "research") continue;
+              if (key2 === "done") out.done[id] = f.value;
+              else if (key2 === "area") out.areas[id] = f.value;
+              else out[key2] = f.value;
+              out.observedAt = Math.max(out.observedAt || 0, f.at);
+            }
+            return out.observedAt === null ? null : freeze(JSON.parse(JSON.stringify(out)));
+          },
+          // The research discount on unit upkeep in %, from the Finances screen: { army, fleet, observedAt } | null
+          upkeepDiscount: () => {
+            const a = facts.get("player", "upkeep.army"), f = facts.get("player", "upkeep.fleet");
+            return a && f ? freeze({ army: a.value, fleet: f.value, observedAt: Math.min(a.at, f.at) }) : null;
+          },
           // Upgrade levels the player has, as the Workshop showed them: { damage: { s303: 5 }, armor, cargo, observedAt (the newest) } | null
           workshop: () => {
             const out = { damage: {}, armor: {}, cargo: {}, observedAt: null };
@@ -5006,6 +5201,19 @@
             });
             return a || f ? freeze(JSON.parse(JSON.stringify({ army: a, fleet: f }))) : null;
           },
+          // Figures of the Temple, Black Market, Trading Post (branchOffice) and Embassy views: { temple: { conversion, … , observedAt }, … } | null
+          viewFigures: (id) => {
+            id = resolve(id);
+            const out = {};
+            for (const [k, f] of Object.entries(facts.all?.(id) || {})) {
+              const [area, key2, name] = k.split(".");
+              if (area !== "view") continue;
+              const b = out[key2] || (out[key2] = { observedAt: 0 });
+              b[name] = f.value;
+              b.observedAt = Math.max(b.observedAt, f.at);
+            }
+            return Object.keys(out).length ? freeze(JSON.parse(JSON.stringify(out))) : null;
+          },
           // Upgrades waiting in the premium building queue (not the running one): { count, items: [{ position, level }], observedAt, source }
           buildQueue: (id) => {
             const q = facts.get(resolve(id), "build.queue");
@@ -5079,14 +5287,14 @@
     };
   }
   tnt.ikariam = tnt.ikariam || {};
-  var num12 = (v) => {
+  var num13 = (v) => {
     const n2 = Number(v);
     return v === null || v === void 0 || v === "" || !Number.isFinite(n2) ? null : n2;
   };
   var liveResources = () => {
     const r = typeof ikariam !== "undefined" ? ikariam.model?.currentResources : null;
     if (!r) return null;
-    const out = { wood: num12(r.resource), wine: num12(r[1]), marble: num12(r[2]), crystal: num12(r[3]), sulfur: num12(r[4]), population: num12(r.population), citizens: num12(r.citizens) };
+    const out = { wood: num13(r.resource), wine: num13(r[1]), marble: num13(r[2]), crystal: num13(r[3]), sulfur: num13(r[4]), population: num13(r.population), citizens: num13(r.citizens) };
     return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== null));
   };
   Object.assign(tnt.ikariam, createGetters(tnt.ikariam.observer || (tnt.ikariam.observer = createObserver({ bus: tnt.core.bus })), { resources: liveResources }, tnt.ikariam.facts));
@@ -6534,55 +6742,6 @@
     }, 200);
   };
 
-  // src/shared/buildingFacts.js
-  var num13 = (s) => Number(String(s).replace(/,/g, ""));
-  function parseBuildingText(view, text2) {
-    const t = String(text2 || "").replace(/\s+/g, " ");
-    const take = (re) => {
-      const m = re.exec(t);
-      return m ? m : null;
-    };
-    const out = {};
-    if (view === "temple") {
-      let m;
-      if (m = take(/Island faith percentage is ([\d.]+)\s*%/)) out.islandFaith = num13(m[1]);
-      if (m = take(/Conversion rate of your population:\s*([\d.]+)\s*%/)) out.conversion = num13(m[1]);
-      if (m = take(/Faith Barometer\s*(\d+)/)) out.barometer = num13(m[1]);
-    } else if (view === "blackMarket") {
-      let m;
-      if (m = take(/Tax break:\s*([\d.]+)\s*%/)) out.tax = num13(m[1]);
-      if (m = take(/Offer units\s*(\d+)\s*\/\s*(\d+)/)) {
-        out.offers = num13(m[1]);
-        out.offerSlots = num13(m[2]);
-      }
-    } else if (view === "branchOffice") {
-      const m = take(/Current storage capacity\s*:\s*([\d,]+)/);
-      if (m) out.storage = num13(m[1]);
-    } else if (view === "embassy") {
-      const m = take(/Diplomacy Points\s*:\s*(\d+)/);
-      if (m) out.diplomacyPoints = num13(m[1]);
-    }
-    return Object.keys(out).length ? out : null;
-  }
-  var ORDER = ["wood", "wine", "marble", "crystal", "sulfur"];
-  function parseOffers(root, text2) {
-    if (!root || !root.querySelectorAll) return null;
-    const offers = [];
-    root.querySelectorAll("tr").forEach((tr) => {
-      const sel2 = tr.querySelector("select"), ins = tr.querySelectorAll("input");
-      if (!sel2 || !ins || ins.length < 2) return;
-      const img = tr.querySelector("img");
-      const key2 = /(wood|wine|marble|crystal|glass|sulphur|sulfur)/i.exec(img?.getAttribute?.("src") || img?.src || tr.innerHTML?.slice(0, 600) || "");
-      const resource = key2 ? /glass/i.test(key2[1]) ? "crystal" : /sulphur/i.test(key2[1]) ? "sulfur" : key2[1].toLowerCase() : ORDER[offers.length];
-      const range = /(\d+)\s*-\s*(\d+)\s*$/.exec(String(tr.textContent || "").replace(/\s+/g, " ").trim());
-      const type = String(sel2.selectedOptions?.[0]?.textContent || sel2.value || "").trim();
-      offers.push({ resource, type, amount: num13(ins[0].value), price: num13(ins[1].value), min: range ? num13(range[1]) : null, max: range ? num13(range[2]) : null });
-    });
-    if (!offers.length) return null;
-    const g = /Reserved gold for acquisitions:\s*([\d,]+)/.exec(String(text2 || "").replace(/\s+/g, " "));
-    return { offers, reservedGold: g ? num13(g[1]) : null };
-  }
-
   // src/shared/incoming.js
   var MOVEMENTS_VERSION = 2;
   function incomingTo(movements, cityId, now = Date.now(), key2 = null, cityName3 = null) {
@@ -6693,30 +6852,6 @@
     }
     if (ps > 0) return { sec: from + (missing - cum) / ps, byTransport: false };
     return null;
-  }
-
-  // src/shared/unitAvailability.js
-  function parseResearchFlags(html) {
-    const out = {};
-    if (typeof html !== "string") return out;
-    for (const m of html.matchAll(/<span class="(available|notAvailable)[^"]*">[^<]*<a[^>]*researchId=(\d+)/g)) out[m[2]] = m[1] === "available";
-    return out;
-  }
-  function buildingLevel(city, key2) {
-    if (!city || !city.buildings || typeof city.buildings !== "object") return null;
-    const list = city.buildings[key2];
-    return Array.isArray(list) ? list.reduce((a, b) => Math.max(a, parseInt(b.level) || 0), 0) : 0;
-  }
-  function unitStatus(req, city, research = {}, ownedAnywhere = false) {
-    if (!req) return { building: null, research: null, ok: true };
-    const key2 = req.building === 5 ? "shipyard" : "barracks";
-    const have = buildingLevel(city, key2);
-    const b = { name: req.buildingName, need: req.level, have };
-    const flag = req.research ? research?.[req.research.id] : void 0;
-    const r = req.research ? { id: req.research.id, name: req.research.name, has: ownedAnywhere ? true : typeof flag === "boolean" ? flag : null } : null;
-    const missing = have !== null && have < req.level || r && r.has === false;
-    const unknown = have === null || r && r.has === null;
-    return { building: b, research: r, ok: missing ? false : unknown ? null : true };
   }
 
   // src/shared/donationShare.js
@@ -6932,38 +7067,6 @@
   function applyViewTweaks(view) {
     debug(`view tweaks for ${view}`, 3);
     tnt.debug?.report?.("views: last view tweaks", { view, at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8) });
-    if (["temple", "blackMarket", "branchOffice", "embassy", "branchOfficeOwnOffers"].includes(view)) setTimeout(() => {
-      try {
-        const own = view === "branchOfficeOwnOffers";
-        const f = own ? parseOffers(document, document.body?.innerText) : parseBuildingText(view, document.body?.innerText);
-        if (own) view = "branchOffice";
-        const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
-        const city = id && tnt.data.storage.city?.[id];
-        if (!city || !f && view !== "temple") return;
-        if (view === "temple") {
-          const root = document.getElementById("mainview") || document;
-          const inp = root.querySelector('input[id*="riest" i], input[name*="riest" i]') || [...root.querySelectorAll('input[type="text"], input:not([type])')].find((i) => /^\d+$/.test(String(i.value).trim()) && i.closest("div") && /Confirm/i.test(i.closest("div").parentElement?.innerText || ""));
-          const pr = inp ? Number(String(inp.value).replace(/,/g, "")) : NaN;
-          if (Number.isFinite(pr) && pr >= 0) {
-            const th = city.townHall || (city.townHall = {});
-            if (th.priests !== pr) {
-              th.priests = pr;
-              tnt.core.storage.save();
-              tnt.dataCollector.show();
-            }
-            tnt.debug?.report?.("temple: priests read", { priests: pr, input: inp.outerHTML.slice(0, 200) });
-          }
-        }
-        if (!f) return;
-        const vf = city.viewFacts || (city.viewFacts = {});
-        if (JSON.stringify({ ...vf[view], seenAt: 0 }) === JSON.stringify({ ...vf[view], ...f, seenAt: 0 })) return;
-        vf[view] = { ...vf[view], ...f, seenAt: Date.now() };
-        tnt.core.storage.save();
-        tnt.dataCollector.show();
-      } catch (e) {
-        debug(`building view read failed: ${e.message}`, 1);
-      }
-    }, 700);
     if (tnt.debug?.report && PROBE_VIEWS.includes(view)) setTimeout(() => {
       const box2 = document.getElementById("mainview") || document.querySelector(".dialog, #container");
       const text2 = (box2?.innerText || "").replace(/\s+/g, " ").trim();
@@ -6977,14 +7080,6 @@
           $("#sidebarWidget .indicator").last().trigger("click");
         }
         break;
-      case "finances": {
-        const m = [...(document.getElementById("mainview")?.textContent || "").matchAll(/Research \((\d+)%\)/g)].map((x) => parseInt(x[1], 10));
-        if (m.length >= 2) {
-          tnt.data.storage.upkeepDiscount = { army: m[0], fleet: m[1], seenAt: Date.now() };
-          tnt.core.storage.save();
-        }
-        break;
-      }
       case "tradeAdvisor":
         $("#tradeAdvisor").children("div.contentBox01h").eq(1).hide();
         break;
@@ -7021,7 +7116,6 @@
     }
   }
   function applyBackgroundTweaks(view) {
-    var _a;
     if (view === "city") tnt.ui.applyUIModifications();
     switch (view) {
       case "worldmap_iso":
@@ -7037,18 +7131,6 @@
           $("#extraTransporter").val(freeTransporters);
         }, 1500);
         break;
-      case "unitdescription": {
-        const flags = parseResearchFlags(document.querySelector(".infoBoxContent")?.innerHTML);
-        if (Object.keys(flags).length) {
-          const st = (_a = tnt.data.storage).research || (_a.research = {});
-          Object.entries(flags).forEach(([id, has2]) => {
-            st[id] = has2;
-          });
-          tnt.core.storage.save();
-          tnt.dataCollector.show();
-        }
-        break;
-      }
       case "tradeAdvisor":
         debug("tradeAdvisor", 3);
         break;
@@ -7303,6 +7385,29 @@
         tnt.data.storage.workshop = { ...next, seenAt: w.observedAt };
         tnt.core.storage.save();
         if (["damage", "armor", "cargo"].some((k) => JSON.stringify(Object.entries(had[k] || {}).sort()) !== JSON.stringify(Object.entries(next[k]).sort()))) tnt.dataCollector.show();
+      }));
+      ctx.bus.on("ikariam:viewFigures.seen", (e) => guard("building view", () => {
+        const { cityId, key: key2 } = e.payload, city = tnt.data.storage.city?.[cityId];
+        const figures = tnt.ikariam.get.city.viewFigures(cityId)?.[key2];
+        if (!city || !figures) return;
+        const { observedAt, ...f } = JSON.parse(JSON.stringify(figures));
+        (city.viewFacts || (city.viewFacts = {}))[key2] = { ...city.viewFacts[key2], ...f, seenAt: observedAt };
+        tnt.core.storage.save();
+        tnt.dataCollector.show();
+      }));
+      ctx.bus.on("ikariam:researchFlags.seen", () => guard("unit help", () => {
+        var _a;
+        const done = tnt.ikariam.get.player.research()?.done;
+        if (!done) return;
+        Object.assign((_a = tnt.data.storage).research || (_a.research = {}), done);
+        tnt.core.storage.save();
+        tnt.dataCollector.show();
+      }));
+      ctx.bus.on("ikariam:upkeep.seen", () => guard("upkeep", () => {
+        const d = tnt.ikariam.get.player.upkeepDiscount();
+        if (!d) return;
+        tnt.data.storage.upkeepDiscount = { army: d.army, fleet: d.fleet, seenAt: d.observedAt };
+        tnt.core.storage.save();
       }));
       ctx.bus.on("ikariam:view.changed", onView);
       ctx.bus.on("ikariam:view.refreshed", onView);

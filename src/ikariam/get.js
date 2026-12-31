@@ -35,6 +35,19 @@ export function createGetters(observer, live = {}, facts = { get: () => null }) 
         get: {
             view: { current: () => { const v = observer.snapshot().view; return v === null ? null : freeze({ view: v }); } },
             player: {
+                // { done: { '2010': true }, areas: { <type>: { next, cost, endsAt } }, points, perHour, scientists, observedAt (the newest) } | null
+                research: () => {
+                    const out = { done: {}, areas: {}, points: null, perHour: null, scientists: null, observedAt: null };
+                    for (const [k, f] of Object.entries(facts.all?.('player') || {})) {
+                        const [area, key, id] = k.split('.');
+                        if (area !== 'research') continue;
+                        if (key === 'done') out.done[id] = f.value; else if (key === 'area') out.areas[id] = f.value; else out[key] = f.value;
+                        out.observedAt = Math.max(out.observedAt || 0, f.at);
+                    }
+                    return out.observedAt === null ? null : freeze(JSON.parse(JSON.stringify(out)));
+                },
+                // The research discount on unit upkeep in %, from the Finances screen: { army, fleet, observedAt } | null
+                upkeepDiscount: () => { const a = facts.get('player', 'upkeep.army'), f = facts.get('player', 'upkeep.fleet'); return a && f ? freeze({ army: a.value, fleet: f.value, observedAt: Math.min(a.at, f.at) }) : null; },
                 // Upgrade levels the player has, as the Workshop showed them: { damage: { s303: 5 }, armor, cargo, observedAt (the newest) } | null
                 workshop: () => {
                     const out = { damage: {}, armor: {}, cargo: {}, observedAt: null };
@@ -109,6 +122,18 @@ export function createGetters(observer, live = {}, facts = { get: () => null }) 
                     id = resolve(id);
                     const [a, f] = ['army', 'fleet'].map(k => { const q = facts.get(id, `units.${k}`); return q ? { counts: q.value, observedAt: q.at } : null; });
                     return a || f ? freeze(JSON.parse(JSON.stringify({ army: a, fleet: f }))) : null;
+                },
+                // Figures of the Temple, Black Market, Trading Post (branchOffice) and Embassy views: { temple: { conversion, … , observedAt }, … } | null
+                viewFigures: (id) => {
+                    id = resolve(id);
+                    const out = {};
+                    for (const [k, f] of Object.entries(facts.all?.(id) || {})) {
+                        const [area, key, name] = k.split('.');
+                        if (area !== 'view') continue;
+                        const b = (out[key] ||= { observedAt: 0 });
+                        b[name] = f.value; b.observedAt = Math.max(b.observedAt, f.at);
+                    }
+                    return Object.keys(out).length ? freeze(JSON.parse(JSON.stringify(out))) : null;
                 },
                 // Upgrades waiting in the premium building queue (not the running one): { count, items: [{ position, level }], observedAt, source }
                 buildQueue: (id) => { const q = facts.get(resolve(id), 'build.queue'); return q ? freeze({ ...q.value, observedAt: q.at, source: q.source }) : null; },

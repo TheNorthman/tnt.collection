@@ -23,6 +23,7 @@ import { createTrainingWatch } from './trainingWatch.js';
 import { createShrineWatch } from './shrineWatch.js';
 import { createTownNewsWatch } from './townNewsWatch.js';
 import { createWorkshopWatch } from './workshopWatch.js';
+import { createViewFactsWatch } from './viewFactsWatch.js';
 import { createQueueWatch } from './queueWatch.js';
 
 // The game's own transport dialog: a click while its form is on screen arms the detector for 20 s; the next reply that says
@@ -107,6 +108,15 @@ function startFacts() {
     createTownNewsWatch({ doc: document, store: townFacts.news, trace: tracer('town news'), seen: (at) => bus.emit('ikariam:news.seen', { at }, 'ikariam') }).start();
     townFacts.seedWorkshop(tnt.data?.storage?.workshop);
     createWorkshopWatch({ doc: document, store: townFacts.workshop, trace: tracer('workshop'), seen: () => bus.emit('ikariam:workshop.seen', {}, 'ikariam') }).start();
+    const views = createViewFactsWatch({
+        doc: document, currentCity, trace: tracer('building views, finances, unit help'),
+        store: { building: townFacts.building, priests: (id, n, opts) => townFacts.workers(id, { priests: n }, opts), upkeep: townFacts.upkeep, research: townFacts.researchFlags },
+        seen: (what, data) => bus.emit(`ikariam:${what === 'building' ? 'viewFigures' : what === 'research' ? 'researchFlags' : 'upkeep'}.seen`, data, 'ikariam')
+    });
+    bus.on('ikariam:view.changed', (e) => views.open(e.payload.view));
+    bus.on('ikariam:research.seen', (e) => townFacts.research(e.payload, { source: 'advisor', at: Date.now() }));
+    bus.on('ikariam:finances.seen', (e) => townFacts.upkeep(e.payload, { source: 'finances', at: Date.now() }));
+    views.start();
     townFacts.seedTraining(tnt.data?.storage?.training);
     createTrainingWatch({
         doc: document, currentCity, store: townFacts, trace: tracer('barracks and shipyard'),
