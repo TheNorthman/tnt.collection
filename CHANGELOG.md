@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Resource pictures on occupied towns in the town dropdown (3.6.0-dev.45)
+- Ronny: the two occupied towns (red rows) at the bottom of the header town dropdown had no picture. Own towns only were matched; now the other towns of the header list get the picture too, from the list's own trade good or else the good of the island they stand on (islands TNT has seen). Closed box with an occupied town selected too. Unverified in game: if the list carries no good and the island was never seen, the row stays without.
+
 ### Army buttons: green, orange, red (3.6.0-dev.44)
 - Ronny: green stays a full army, an army with units missing is orange (it was yellow to red), and the units that fit in no army get their own red button. The same for the Navy buttons.
 

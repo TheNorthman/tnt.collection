@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.44
+// @version      3.6.0-dev.45
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -14785,6 +14785,16 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const list = tnt.ikariam?.get?.city?.list?.() || [];
     return list.filter((c) => c.own).map((c) => ({ id: String(c.id), name: c.name, coords: c.coords, tradegood: c.tradegood }));
   }
+  function otherTowns() {
+    const out = /* @__PURE__ */ new Map();
+    for (const c of tnt.ikariam?.get?.city?.list?.() || []) {
+      if (c.own || !c.name) continue;
+      const m = /(\d+)\s*:\s*(\d+)/.exec(c.coords || "");
+      const g = TRADEGOOD2[c.tradegood] ? c.tradegood : m ? goodOfCoords(tnt.data?.storage, m[1], m[2]) : null;
+      if (g) out.set(cleanName(c.name), g);
+    }
+    return out;
+  }
   var api = {
     // The game's own order of the own cities now (new ones last)
     order: () => mergeOrder(tnt.ikariam?.get?.city?.order?.() || [], ownCities().map((c) => c.id)),
@@ -14853,15 +14863,31 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     }
     return true;
   }
+  function decorateOther(entry, others) {
+    if (!others.size || entry.tagName === "OPTION") return;
+    const leaves = [entry, ...entry.querySelectorAll("a, td, span, div, b, strong, p")].filter((n2) => !n2.firstElementChild && others.has(cleanName(n2.textContent)));
+    const target = leaves[0];
+    if (!target) return;
+    const file = goodFile(others.get(cleanName(target.textContent)));
+    if (!file) return;
+    const text2 = [...target.childNodes].find((n2) => n2.nodeType === 3 && n2.nodeValue.trim());
+    const m = text2 && /^(\s*\[\s*\d+\s*:\s*\d+\s*\]\s*)([\s\S]*)$/.exec(text2.nodeValue);
+    if (m && m[2].trim()) {
+      text2.nodeValue = m[1];
+      text2.after(cityIcon(file), document.createTextNode(m[2]));
+    } else target.insertBefore(cityIcon(file), target.firstChild);
+  }
   function decorateParent(parent, cities) {
     const found = cityList(parent, cities);
     if (!found) return false;
     const mine = found.entries.filter((e, i) => found.ids[i] !== null);
     if (mine.every((e) => e.tagName === "TR" && e.querySelector("input.button, a.button, button"))) parent.classList.add("tntCompactRows");
     const byId = Object.fromEntries(cities.map((c) => [c.id, c]));
+    const others = otherTowns();
     const current = String(tnt.ikariam?.get?.city?.current?.()?.id ?? "");
     found.entries.forEach((entry, i) => {
       const c = byId[found.ids[i]];
+      if (!c && found.ids[i] === null && !entry.querySelector(".tntCityIcon") && !entry.closest(NO_ICONS)) decorateOther(entry, others);
       if (c && entry.tagName !== "OPTION") entry.classList.toggle("tntCurrentCity", c.id === current && cleanName(entry.textContent).includes(cleanName(c.name)));
       const good2 = c && TRADEGOOD2[c.tradegood];
       if (!good2 || entry.querySelector(".tntCityIcon") || entry.closest(NO_ICONS)) return;
@@ -14879,14 +14905,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     return true;
   }
   function decorateButtons(root, cities) {
-    const byName = new Map(cities.map((c) => [cleanName(c.name), c]));
+    const byName = new Map(cities.map((c) => [cleanName(c.name), c])), others = otherTowns();
     const scope = root === document ? root : root.nodeType === 1 ? root.closest(".select_container") || root : null;
     if (!scope) return;
     scope.querySelectorAll(".dropDownButton a, .dropDownButton").forEach((a) => {
       if (a.firstElementChild && !a.firstElementChild.classList.contains("tntCityIcon")) return;
       if (a.querySelector(".tntCityIcon") || a.closest('[id^="tnt"], #tntOptionsView')) return;
-      const c = byName.get(cleanName(a.textContent));
-      const good2 = c && TRADEGOOD2[c.tradegood];
+      const nm = cleanName(a.textContent), c = byName.get(nm);
+      const good2 = c ? TRADEGOOD2[c.tradegood] : goodFile(others.get(nm));
       if (!good2) return;
       const text2 = [...a.childNodes].find((n2) => n2.nodeType === 3 && n2.nodeValue.trim());
       const m = text2 && /^(\s*\[\s*\d+\s*:\s*\d+\s*\]\s*)([\s\S]*)$/.exec(text2.nodeValue);

@@ -38,6 +38,18 @@ function ownCities() {
     return list.filter(c => c.own).map(c => ({ id: String(c.id), name: c.name, coords: c.coords, tradegood: c.tradegood }));
 }
 
+// Other towns of the header list (occupied towns, red in the dropdown): name -> good number, from the list's own tradegood or else the island's good by its coordinates
+function otherTowns() {
+    const out = new Map();
+    for (const c of (tnt.ikariam?.get?.city?.list?.() || [])) {
+        if (c.own || !c.name) continue;
+        const m = /(\d+)\s*:\s*(\d+)/.exec(c.coords || '');
+        const g = TRADEGOOD[c.tradegood] ? c.tradegood : (m ? goodOfCoords(tnt.data?.storage, m[1], m[2]) : null);
+        if (g) out.set(cleanName(c.name), g);
+    }
+    return out;
+}
+
 const api = {
     // The game's own order of the own cities now (new ones last)
     order: () => mergeOrder(tnt.ikariam?.get?.city?.order?.() || [], ownCities().map(c => c.id)),
@@ -104,6 +116,20 @@ function reorderParent(parent, cities, order) {
 }
 
 // The trade good picture before the town name of every entry (the leaf element whose text is the name, with or without [x:y])
+// An entry of a town list that is no own town (an occupied town in the header dropdown): its picture by name
+function decorateOther(entry, others) {
+    if (!others.size || entry.tagName === 'OPTION') return;
+    const leaves = [entry, ...entry.querySelectorAll('a, td, span, div, b, strong, p')].filter(n => !n.firstElementChild && others.has(cleanName(n.textContent)));
+    const target = leaves[0];
+    if (!target) return;
+    const file = goodFile(others.get(cleanName(target.textContent)));
+    if (!file) return;
+    const text = [...target.childNodes].find(n => n.nodeType === 3 && n.nodeValue.trim());
+    const m = text && /^(\s*\[\s*\d+\s*:\s*\d+\s*\]\s*)([\s\S]*)$/.exec(text.nodeValue);
+    if (m && m[2].trim()) { text.nodeValue = m[1]; text.after(cityIcon(file), document.createTextNode(m[2])); }
+    else target.insertBefore(cityIcon(file), target.firstChild);
+}
+
 function decorateParent(parent, cities) {
     const found = cityList(parent, cities);
     if (!found) return false;
@@ -111,9 +137,11 @@ function decorateParent(parent, cities) {
     const mine = found.entries.filter((e, i) => found.ids[i] !== null);   // (the header row is no town)
     if (mine.every(e => e.tagName === 'TR' && e.querySelector('input.button, a.button, button'))) parent.classList.add('tntCompactRows');
     const byId = Object.fromEntries(cities.map(c => [c.id, c]));
+    const others = otherTowns();
     const current = String(tnt.ikariam?.get?.city?.current?.()?.id ?? '');
     found.entries.forEach((entry, i) => {
         const c = byId[found.ids[i]];
+        if (!c && found.ids[i] === null && !entry.querySelector('.tntCityIcon') && !entry.closest(NO_ICONS)) decorateOther(entry, others);
         // the town on screen is bold in every list; only an entry that shows the town's name counts (a tab or a fleet row can carry the current town id in a link without being a town row)
         if (c && entry.tagName !== 'OPTION') entry.classList.toggle('tntCurrentCity', c.id === current && cleanName(entry.textContent).includes(cleanName(c.name)));
         const good = c && TRADEGOOD[c.tradegood];
@@ -135,14 +163,14 @@ function decorateParent(parent, cities) {
 
 // The closed drop-down boxes ("[31:5] Korsør", the town selector in the header) are no list: give their name the picture too
 function decorateButtons(root, cities) {
-    const byName = new Map(cities.map(c => [cleanName(c.name), c]));
+    const byName = new Map(cities.map(c => [cleanName(c.name), c])), others = otherTowns();
     const scope = root === document ? root : (root.nodeType === 1 ? (root.closest('.select_container') || root) : null);
     if (!scope) return;
     scope.querySelectorAll('.dropDownButton a, .dropDownButton').forEach(a => {
         if (a.firstElementChild && !a.firstElementChild.classList.contains('tntCityIcon')) return;
         if (a.querySelector('.tntCityIcon') || a.closest('[id^="tnt"], #tntOptionsView')) return;
-        const c = byName.get(cleanName(a.textContent));
-        const good = c && TRADEGOOD[c.tradegood];
+        const nm = cleanName(a.textContent), c = byName.get(nm);
+        const good = c ? TRADEGOOD[c.tradegood] : goodFile(others.get(nm));
         if (!good) return;
         const text = [...a.childNodes].find(n => n.nodeType === 3 && n.nodeValue.trim());
         const m = text && /^(\s*\[\s*\d+\s*:\s*\d+\s*\]\s*)([\s\S]*)$/.exec(text.nodeValue);
