@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Dev report: why a move is or is not in the Transport column (3.6.0-dev.46)
+- Ronny (2026-12-31): navy movements missing from the Transport column (17 moves on the General's list, e.g. 300+31+10 ships, only one entry in the Army table). "troops: moves and ledger" now lists per move the type, mission, ship classes, soldiers, war ships, whether the target is an own town and `shownInTable`. Only moves to one of the own towns are shown in that column; moves to foreign towns (attack, plunder, blockade) never were. No behaviour change.
+
 ### Resource pictures on occupied towns in the town dropdown (3.6.0-dev.45)
 - Ronny: the two occupied towns (red rows) at the bottom of the header town dropdown had no picture. Own towns only were matched; now the other towns of the header list get the picture too, from the list's own trade good or else the good of the island they stand on (islands TNT has seen). Closed box with an occupied town selected too. Unverified in game: if the list carries no good and the island was never seen, the row stays without.
 

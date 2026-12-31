@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.45
+// @version      3.6.0-dev.46
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6479,7 +6479,7 @@
         const st = tnt.data.storage, now = Date.now(), L = st.troopLedger || {};
         return {
           listSeenAgoSec: st.troopMoves ? Math.round((now - st.troopMoves.seenAt) / 1e3) : null,
-          events: (st.troopMoves?.events || []).map((ev) => ({ id: ev.id, from: ev.from?.name, to: ev.to?.name, own: ev.own, hostile: ev.hostile, loading: !!ev.loading, units: transferOf(ev).army, inSec: Number.isFinite(ev.arriveAt) ? Math.round((ev.arriveAt - now) / 1e3) : null, sinceFirstSeenSec: Math.round((now - (ev.firstSeen || now)) / 1e3), done: !!(L.done || {})[ev.id] })),
+          events: (st.troopMoves?.events || []).map((ev) => ({ id: ev.id, from: ev.from?.name, to: ev.to?.name, own: ev.own, hostile: ev.hostile, loading: !!ev.loading, type: ev.type, mission: ev.mission, returning: ev.returning, toId: ev.to?.id, toOwn: !!st.city?.[ev.to?.id], soldiers: ev.soldiers, warShips: ev.warShips, ships: (ev.ships || []).map((x) => `${x.css}:${x.n}`), shownInTable: !!(ev.own && !ev.hostile && st.city?.[ev.to?.id] && (ev.soldiers > 0 || ev.warShips > 0)), units: transferOf(ev).army, inSec: Number.isFinite(ev.arriveAt) ? Math.round((ev.arriveAt - now) / 1e3) : null, sinceFirstSeenSec: Math.round((now - (ev.firstSeen || now)) / 1e3), done: !!(L.done || {})[ev.id] })),
           doneCount: Object.keys(L.done || {}).length,
           entries: (L.entries || []).map((e) => ({ agoMin: Math.round((now - e.at) / 6e4), city: (st.city?.[e.cityId] || {}).name, sign: e.sign, tr: e.tr })),
           // every booking the ledger made to a town's count (last 6 h)
