@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Army buttons: green, orange, red (3.6.0-dev.44)
+- Ronny: green stays a full army, an army with units missing is orange (it was yellow to red), and the units that fit in no army get their own red button. The same for the Navy buttons.
+
 ### Table config button stays in the first header cell (3.6.0-dev.43)
 - Ronny: the gear sits at the right end of the first top header cell, beside play, refresh and eye, not at the far right of the table.
 

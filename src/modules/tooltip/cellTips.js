@@ -771,8 +771,14 @@ Object.assign(tnt.tooltip, {
         const force = FULL_FORCES[kind];
         const city = tnt.data.storage.city?.[cityId], set = fullSet(tnt.settings.get(force.setting), force.defaults), box = forceBoxes(city?.[kind], set)[index];
         if (!box) return null;
+        const defs = kind === 'army' ? TNT_ARMY_UNITS : TNT_FLEET_UNITS;
+        if (box.extra) {
+            const left = defs.filter(u => box.units[u.code]).map(u => ({ sw: null, cells: [`${spriteIcon(u)}${u.name}`, bold(fmt(box.units[u.code]))] }));
+            return tip({ minWidth: 220, title: `${force.name} · ${cityLabel(city, cityId)}`, tag: 'left over', tagKind: 'bad',
+                chipLines: [[tnt.tooltip.legendTable(['Unit', 'Here'], left)]], notes: [`These fit in no full ${kind === 'army' ? 'army' : 'navy'}. Drag the handle to another town to send them.`] });
+        }
         const rows = Object.entries(set).map(([code, need]) => {
-            const u = (kind === 'army' ? TNT_ARMY_UNITS : TNT_FLEET_UNITS).find(x => x.code === code), n = box.units[code] || 0;
+            const u = defs.find(x => x.code === code), n = box.units[code] || 0;
             return { sw: null, cells: [`${spriteIcon(u)}${u.name}`, bold(fmt(n)), n < need ? bold(fmt(need - n), TIP_COLORS.red) : ''] };
         });
         return tip({ minWidth: 220, title: `${force.name} · ${cityLabel(city, cityId)}`, tag: box.full ? 'complete' : `${Math.floor(box.ratio * 100)}%`, tagKind: box.full ? 'good' : 'bad',

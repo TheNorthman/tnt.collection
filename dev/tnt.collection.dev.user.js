@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.43
+// @version      3.6.0-dev.44
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12201,10 +12201,16 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       if (n2 < set[c]) missing[c] = set[c] - n2;
     }
     if (there) boxes.push({ full: false, units, missing, ratio: there / size });
+    const extra = {};
+    for (const c of Object.keys(counts || {})) {
+      const n2 = have(c) - (set[c] > 0 ? full * set[c] + (units[c] || 0) : 0);
+      if (n2 > 0) extra[c] = n2;
+    }
+    if (Object.keys(extra).length) boxes.push({ full: false, extra: true, units: extra, missing: {}, ratio: 0 });
     return boxes;
   }
   function boxColor(box2) {
-    return box2.full ? "#3fae3f" : `hsl(${Math.round(55 * box2.ratio)}, 90%, 50%)`;
+    return box2.full ? "#3fae3f" : box2.extra ? "#d9362b" : "#f08c00";
   }
 
   // src/shared/buildPlan.js
@@ -16894,8 +16900,20 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const force = FULL_FORCES[kind];
       const city = tnt.data.storage.city?.[cityId], set = fullSet(tnt.settings.get(force.setting), force.defaults), box2 = forceBoxes(city?.[kind], set)[index];
       if (!box2) return null;
+      const defs = kind === "army" ? TNT_ARMY_UNITS : TNT_FLEET_UNITS;
+      if (box2.extra) {
+        const left = defs.filter((u) => box2.units[u.code]).map((u) => ({ sw: null, cells: [`${spriteIcon(u)}${u.name}`, bold(fmt(box2.units[u.code]))] }));
+        return tip({
+          minWidth: 220,
+          title: `${force.name} \xB7 ${cityLabel(city, cityId)}`,
+          tag: "left over",
+          tagKind: "bad",
+          chipLines: [[tnt.tooltip.legendTable(["Unit", "Here"], left)]],
+          notes: [`These fit in no full ${kind === "army" ? "army" : "navy"}. Drag the handle to another town to send them.`]
+        });
+      }
       const rows2 = Object.entries(set).map(([code, need2]) => {
-        const u = (kind === "army" ? TNT_ARMY_UNITS : TNT_FLEET_UNITS).find((x) => x.code === code), n2 = box2.units[code] || 0;
+        const u = defs.find((x) => x.code === code), n2 = box2.units[code] || 0;
         return { sw: null, cells: [`${spriteIcon(u)}${u.name}`, bold(fmt(n2)), n2 < need2 ? bold(fmt(need2 - n2), TIP_COLORS.red) : ""] };
       });
       return tip({

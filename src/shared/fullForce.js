@@ -39,8 +39,9 @@ export function fullSet(own, defaults = BIG_FULL_ARMY) {
     return set;
 }
 
-// counts: { code: n at home }. Returns one box per complete set, then one for the rest if it holds any unit of the set:
-// [{ full, units: { code: n in this box }, missing: { code: n }, ratio: share of the set's units that are there (0..1) }]
+// counts: { code: n at home }. Returns one box per complete set, then one for the next, incomplete set if any of its units are left, then one
+// ("extra") for the units that fit in neither: types outside the set and more of a type than those sets take (Ronny, 2026-12-31).
+// [{ full, extra, units: { code: n in this box }, missing: { code: n }, ratio: share of the set's units that are there (0..1) }]
 export function forceBoxes(counts, set = BIG_FULL_ARMY) {
     const codes = Object.keys(set).filter(c => set[c] > 0);
     if (!codes.length) return [];
@@ -57,10 +58,16 @@ export function forceBoxes(counts, set = BIG_FULL_ARMY) {
         if (n < set[c]) missing[c] = set[c] - n;
     }
     if (there) boxes.push({ full: false, units, missing, ratio: there / size });
+    const extra = {};
+    for (const c of Object.keys(counts || {})) {
+        const n = have(c) - (set[c] > 0 ? full * set[c] + (units[c] || 0) : 0);
+        if (n > 0) extra[c] = n;
+    }
+    if (Object.keys(extra).length) boxes.push({ full: false, extra: true, units: extra, missing: {}, ratio: 0 });
     return boxes;
 }
 
-// Green for a complete set, otherwise from yellow (nearly complete) to red (nearly everything missing).
+// Green for a complete set, orange for one with units missing, red for the units that fit in none (Ronny, 2026-12-31).
 export function boxColor(box) {
-    return box.full ? '#3fae3f' : `hsl(${Math.round(55 * box.ratio)}, 90%, 50%)`;
+    return box.full ? '#3fae3f' : box.extra ? '#d9362b' : '#f08c00';
 }
