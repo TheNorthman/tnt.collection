@@ -4,6 +4,7 @@
 // scientists.count, scientists.max (places in the Academy, meta.level = the Academy level it was seen at),
 // workers.wood, workers.luxury, workers.priests (the other jobs of the Town Hall),
 // training.army / training.fleet (batches of units in training), units.army / units.fleet (figures under the units in Barracks / Shipyard),
+// player: shrine.worship (Gods' Shrine: [{ cityId, city, god, since }], shrineWatch.js),
 // build.queue (upgrades waiting in the premium building queue: { count, items: [{ position, level }] }, queueWatch.js).
 import { growthOf } from '../shared/growth.js';
 
@@ -53,6 +54,8 @@ export function createTownFacts({ facts, academyLevel = () => null }) {
         },
         training(id, kind, batches, opts) { facts.put(id, { [`training.${kind}`]: batches }, { ...opts, batch: true }); },
         units(id, kind, counts, opts) { facts.put(id, { [`units.${kind}`]: counts }, { ...opts, batch: true }); },
+        shrine(rows, opts) { facts.put('player', { 'shrine.worship': rows }, opts); },
+        seedShrine(saved) { if (saved?.rows?.length && !facts.get('player', 'shrine.worship')) w.shrine(saved.rows, { source: 'saved', at: saved.seenAt || 0 }); },
         // take over the training queues earlier versions kept
         seedTraining(records) {
             for (const [id, byKind] of Object.entries(records || {})) for (const kind of ['army', 'fleet']) {

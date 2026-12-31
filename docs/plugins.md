@@ -21,7 +21,7 @@ tnt.registerPlugin({
 
 | Member | What it is |
 |---|---|
-| `api.get` | read-only getters: `get.city.resources(id)`, `get.city.production(id)`, `get.city.buildings(id)`, `get.city.core(id)`, `get.city.wine(id)`, `get.city.happiness(id)`, `get.city.training(id)`, `get.city.unitCounts(id)`, `get.city.buildQueue(id)`, `get.city.scientists(id)`, `get.city.workers(id)`, `get.city.list()`, `get.city.current()`, `get.island.current()`, `get.player.finances()`, `get.military.city(id)`, `get.military.transporters()`, `get.view.current()` |
+| `api.get` | read-only getters: `get.city.resources(id)`, `get.city.production(id)`, `get.city.buildings(id)`, `get.city.core(id)`, `get.city.wine(id)`, `get.city.happiness(id)`, `get.city.training(id)`, `get.player.shrine()`, `get.city.unitCounts(id)`, `get.city.buildQueue(id)`, `get.city.scientists(id)`, `get.city.workers(id)`, `get.city.list()`, `get.city.current()`, `get.island.current()`, `get.player.finances()`, `get.military.city(id)`, `get.military.transporters()`, `get.view.current()` |
 | `api.is.ready()` | true when the first complete picture of the game has been read |
 | `api.on(name, fn)` | subscribe to `ikariam:*` events only; removed automatically when the plugin stops |
 | `api.log(msg)` | records a problem in the dev report (dev builds only; does nothing in a release build) |
@@ -30,7 +30,7 @@ Getter results are frozen copies. Leaving out the city id means the current city
 
 ## Events (`ikariam:*`)
 
-Events say *when* something happened; getters say *what*. Payloads contain ids only. The main events: `data.changed` (a stored value of a town changed: `{ cityId, fields }`), `ready`, `view.changed`, `view.refreshed`, `city.changed`, `city.updated`, `city.refreshed`, `city.list.changed`, `resources.updated`, `production.updated`, `buildings.updated`, `island.refreshed`, `player.updated`, `military.transporters.updated`, `parse.failed`. The full list and the guarantees are in `docs/architecture/ikariam-event-vocabulary-v1.md`.
+Events say *when* something happened; getters say *what*. Payloads contain ids only. The main events: `data.changed` (a stored value changed: `{ cityId, fields }`, `cityId` is null for a figure of the player as a whole), `ready`, `view.changed`, `view.refreshed`, `city.changed`, `city.updated`, `city.refreshed`, `city.list.changed`, `resources.updated`, `production.updated`, `buildings.updated`, `island.refreshed`, `player.updated`, `military.transporters.updated`, `parse.failed`. The full list and the guarantees are in `docs/architecture/ikariam-event-vocabulary-v1.md`.
 
 ## Isolation
 

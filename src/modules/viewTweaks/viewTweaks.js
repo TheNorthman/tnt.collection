@@ -7,7 +7,6 @@
 // Presentation DOM is allowed here (rule 7.x); game state is read through tnt.ikariam.get only.
 import { parseQueueBox, queueBox } from '../../ikariam/queueView.js';
 import { parseWorkshop } from '../../shared/workshop.js';
-import { parseShrine } from '../../shared/shrine.js';
 import { parseBuildingText, parseOffers } from '../../shared/buildingFacts.js';
 import { toMovements, incomingTo, learnRoutes, MOVEMENTS_VERSION } from '../../shared/incoming.js';
 import { parseResearchFlags } from '../../shared/unitAvailability.js';
@@ -69,28 +68,14 @@ function decorateShrine() {
         if (list) list.querySelectorAll('li a').forEach(mark);
     });
 }
-// Remember who worships which deity (storage.shrine) for the Gods' Shrine tooltip; saves and redraws only when something changed.
-function readShrine() {
-    if (shrineReadAt && Date.now() - shrineReadAt < 1500) return;   // the page changes a lot while the tab is open: read at most every 1.5 s
-    shrineReadAt = Date.now();
-    const root = document.getElementById('shrineOfOlympus') || document.getElementById('mainview');
-    const rows = parseShrine(root);
-    if (!rows.length) return;
-    const prev = tnt.data.storage.shrine;
-    if (prev && JSON.stringify(prev.rows) === JSON.stringify(rows)) return;
-    tnt.data.storage.shrine = { rows, seenAt: Date.now() };
-    tnt.core.storage.save();
-    tnt.dataCollector.show();
-}
-let shrineReadAt = 0;
+// The deity and town icons of the Gods' Shrine; what it says is read by src/ikariam/shrineWatch.js.
 function watchShrine() {
     decorateShrine();
-    setTimeout(() => { try { readShrine(); } catch (e) { debug(`shrine read failed: ${e.message}`, 1); } }, 500);
     if (shrineObserver || typeof MutationObserver === 'undefined') return;
     let timer = null;
     shrineObserver = new MutationObserver(() => {
         if (timer) return;
-        timer = setTimeout(() => { timer = null; try { decorateShrine(); readShrine(); } catch (e) { debug(`shrine icons failed: ${e.message}`, 1); } }, 80);
+        timer = setTimeout(() => { timer = null; try { decorateShrine(); } catch (e) { debug(`shrine icons failed: ${e.message}`, 1); } }, 80);
     });
     shrineObserver.observe(document.body, { childList: true, subtree: true });
 }
@@ -460,6 +445,14 @@ export const viewTweaksModule = {
             if (units && units.observedAt >= at && storeOwned(tnt.data.storage.city?.[cityId], kind, units.counts, now)) draw = true;
             tnt.core.storage.save();
             if (draw) tnt.dataCollector.show();
+        }));
+        // Who worships which deity: the Gods' Shrine tooltip and the god bonus still read storage.shrine
+        ctx.bus.on('ikariam:data.changed', (e) => guard('shrine', () => {
+            if (e.payload.cityId !== null || !e.payload.fields.includes('shrine.worship')) return;
+            const sh = tnt.ikariam.get.player.shrine();
+            tnt.data.storage.shrine = { rows: JSON.parse(JSON.stringify(sh.rows)), seenAt: sh.observedAt };
+            tnt.core.storage.save();
+            tnt.dataCollector.show();
         }));
         ctx.bus.on('ikariam:view.changed', onView);
         ctx.bus.on('ikariam:view.refreshed', onView);

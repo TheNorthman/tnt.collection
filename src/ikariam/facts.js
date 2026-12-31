@@ -1,5 +1,6 @@
 // facts.js: the data store behind the read functions (docs/architecture/data-store.md). One saved value per town and field, each with the time
 // it was seen and where it came from: { value, at, source, meta? }. The newest sighting wins; an older one is ignored.
+// Figures of the player as a whole (not of one town) are kept under the id 'player'; their change is announced with cityId null.
 // Only files under src/ikariam write here. Everything else reads with tnt.ikariam.get.* and listens to `ikariam:data.changed`.
 // Saved at once under its own key (tnt:facts), because every city / island / world switch reloads the page. Pure, unit tested.
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
@@ -22,7 +23,7 @@ export function createFacts({ ns, emit = () => {}, now = () => Date.now() }) {
     // at the end. Returns the names of the fields whose value changed.
     function put(cityId, values, { source, at = now(), meta = null, batch = false } = {}) {
         const id = String(cityId ?? '');
-        if (!/^\d+$/.test(id)) return [];
+        if (id !== 'player' && !/^\d+$/.test(id)) return [];
         const town = (towns[id] ||= {}), changed = [];
         let touched = false;
         for (const [k, value] of Object.entries(values)) {
@@ -33,7 +34,7 @@ export function createFacts({ ns, emit = () => {}, now = () => Date.now() }) {
             touched = true;
         }
         if (touched) flush();
-        if (changed.length) emit('data.changed', { cityId: Number(id), fields: changed, ...(batch ? { batch: true } : {}) });
+        if (changed.length) emit('data.changed', { cityId: id === 'player' ? null : Number(id), fields: changed, ...(batch ? { batch: true } : {}) });
         return changed;
     }
 

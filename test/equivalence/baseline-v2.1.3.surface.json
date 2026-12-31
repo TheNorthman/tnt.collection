@@ -731,7 +731,7 @@
         "fn": "o = { f() {\n  towns = JSON.parse(JSON.stringify(ns.get(\"town\", {}) || {}));\n} };"
        },
        "put": {
-        "fn": "o = { f(cityId, values, { source, at = now(), meta = null, batch = false } = {}) {\n  const id = String(cityId ?? \"\");\n  if (!/^\\d+$/.test(id)) return [];\n  const town = towns[id] || (towns[id] = {}), changed = [];\n  let touched = false;\n  for (const [k, value] of Object.entries(values)) {\n    const old = town[k];\n    if (!known(value) || old && old.at > at) continue;\n    if (!old || !same(old.value, value) || !same(old.meta ?? null, meta)) changed.push(k);\n    town[k] = { value, at, source, ...meta ? { meta } : {} };\n    touched = true;\n  }\n  if (touched) flush();\n  if (changed.length) emit(\"data.changed\", { cityId: Number(id), fields: changed, ...batch ? { batch: true } : {} });\n  return changed;\n} };"
+        "fn": "o = { f(cityId, values, { source, at = now(), meta = null, batch = false } = {}) {\n  const id = String(cityId ?? \"\");\n  if (id !== \"player\" && !/^\\d+$/.test(id)) return [];\n  const town = towns[id] || (towns[id] = {}), changed = [];\n  let touched = false;\n  for (const [k, value] of Object.entries(values)) {\n    const old = town[k];\n    if (!known(value) || old && old.at > at) continue;\n    if (!old || !same(old.value, value) || !same(old.meta ?? null, meta)) changed.push(k);\n    town[k] = { value, at, source, ...meta ? { meta } : {} };\n    touched = true;\n  }\n  if (touched) flush();\n  if (changed.length) emit(\"data.changed\", { cityId: id === \"player\" ? null : Number(id), fields: changed, ...batch ? { batch: true } : {} });\n  return changed;\n} };"
        },
        "towns": {
         "fn": "o = () => Object.keys(towns);"
@@ -822,6 +822,9 @@
         "obj": {
          "finances": {
           "fn": "o = () => {\n  const p = observer.snapshot().player;\n  return p ? freeze({ ...p, observedAt: observer.snapshot().observedAt.player }) : null;\n};"
+         },
+         "shrine": {
+          "fn": "o = () => {\n  const f = facts.get(\"player\", \"shrine.worship\");\n  return f ? freeze({ rows: JSON.parse(JSON.stringify(f.value)), observedAt: f.at }) : null;\n};"
          }
         }
        },
@@ -895,8 +898,14 @@
        "seed": {
         "fn": "o = { f(cities) {\n  for (const [id, c] of Object.entries(cities || {})) {\n    const isNew = !facts.has(id);\n    if (Array.isArray(c?.buildQueue?.items) && !facts.get(id, \"build.queue\")) facts.put(id, { \"build.queue\": { count: c.buildQueue.items.length, items: c.buildQueue.items } }, { source: \"saved\", at: c.buildQueue.seenAt || 0 });\n    if (!c) continue;\n    const th = c.townHall || {}, tv = c.tavern || {}, last = c.lastUpdate || 0, hallAt = th.seenAt || 0;\n    const put = (values, at, meta = null) => facts.put(id, values, { source: \"saved\", at: at || 0, meta });\n    if (!facts.get(id, \"scientists.count\")) put({ \"scientists.count\": th.scientists ?? c.academy?.scientists }, Math.max(hallAt, c.academy?.seenAt || 0));\n    if (!facts.get(id, \"scientists.max\")) put({ \"scientists.max\": c.academy?.maxScientists }, c.academy?.seenAt);\n    if (!isNew) continue;\n    put({ \"wine.header\": c.wineHeaderAtTavern, \"wine.perHour\": c.wineSpending }, last);\n    put({ \"wine.bonus\": c.wineBonusNow ?? th.bonus?.wine }, c.wineBonusAt || hallAt);\n    put({ \"happiness.satisfaction\": th.satisfaction }, Math.max(hallAt, th.premiumAt || 0), { wineBonus: th.bonus?.wine ?? null, ...th.estimated ? { estimated: true } : {} });\n    put({ \"happiness.mood\": th.mood || null }, Math.max(hallAt, th.moodAt || 0));\n    put({ \"happiness.mood\": c.moodSeen?.mood }, c.moodSeen?.seenAt);\n    put({ \"growth.perHour\": growthOf(c) }, Math.max(hallAt, tv.growthAt || tv.seenAt || 0));\n  }\n} };"
        },
+       "seedShrine": {
+        "fn": "o = { f(saved) {\n  if (saved?.rows?.length && !facts.get(\"player\", \"shrine.worship\")) w.shrine(saved.rows, { source: \"saved\", at: saved.seenAt || 0 });\n} };"
+       },
        "seedTraining": {
         "fn": "o = { f(records) {\n  for (const [id, byKind] of Object.entries(records || {})) for (const kind of [\"army\", \"fleet\"]) {\n    const r = byKind?.[kind];\n    if (Array.isArray(r?.batches) && !facts.get(id, `training.${kind}`)) w.training(id, kind, r.batches, { source: \"saved\", at: r.seenAt || 0 });\n  }\n} };"
+       },
+       "shrine": {
+        "fn": "o = { f(rows, opts) {\n  facts.put(\"player\", { \"shrine.worship\": rows }, opts);\n} };"
        },
        "tavern": {
         "fn": "o = { f(id, tv) {\n  if (!tv) return;\n  facts.put(id, { \"growth.perHour\": tv.growth }, { source: \"tavern\", at: tv.growthAt });\n  facts.put(id, { \"happiness.mood\": tv.mood }, { source: \"tavern\", at: tv.moodAt });\n} };"

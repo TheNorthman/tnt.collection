@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.54
+// @version      3.6.0-dev.55
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3277,7 +3277,7 @@
     }
     function put(cityId, values, { source, at = now(), meta = null, batch = false } = {}) {
       const id = String(cityId ?? "");
-      if (!/^\d+$/.test(id)) return [];
+      if (id !== "player" && !/^\d+$/.test(id)) return [];
       const town = towns[id] || (towns[id] = {}), changed = [];
       let touched = false;
       for (const [k, value] of Object.entries(values)) {
@@ -3288,7 +3288,7 @@
         touched = true;
       }
       if (touched) flush();
-      if (changed.length) emit("data.changed", { cityId: Number(id), fields: changed, ...batch ? { batch: true } : {} });
+      if (changed.length) emit("data.changed", { cityId: id === "player" ? null : Number(id), fields: changed, ...batch ? { batch: true } : {} });
       return changed;
     }
     return {
@@ -3374,6 +3374,12 @@
       },
       units(id, kind, counts, opts) {
         facts.put(id, { [`units.${kind}`]: counts }, { ...opts, batch: true });
+      },
+      shrine(rows2, opts) {
+        facts.put("player", { "shrine.worship": rows2 }, opts);
+      },
+      seedShrine(saved2) {
+        if (saved2?.rows?.length && !facts.get("player", "shrine.worship")) w.shrine(saved2.rows, { source: "saved", at: saved2.seenAt || 0 });
       },
       // take over the training queues earlier versions kept
       seedTraining(records) {
@@ -4084,6 +4090,47 @@
     return { start, check };
   }
 
+  // src/shared/shrine.js
+  var clean = (t) => String(t || "").replace(/\s+/g, " ").trim();
+  var chosen = (li, sel2) => {
+    const s = li.querySelector(sel2);
+    if (!s || String(s.value) === "0" || !s.selectedOptions || !s.selectedOptions[0]) return "";
+    return clean(s.selectedOptions[0].textContent);
+  };
+  function parseShrine(root) {
+    if (!root || !root.querySelectorAll) return [];
+    const rows2 = [];
+    root.querySelectorAll("ul.gods.worshiping > li[data-number], #tabWorship ul.gods li[data-number]").forEach((li) => {
+      const picked = li.querySelector("select.js_citySelect"), cityId = Number(picked?.value) || null;
+      const city = chosen(li, "select.js_citySelect"), god = chosen(li, "select.js_godSelect");
+      if (!city) return;
+      const m = /Worshipping since:\s*([0-9.:\- ]{6,20})/i.exec(clean(li.textContent));
+      rows2.push({ cityId, city, god, since: m ? clean(m[1]) : "" });
+    });
+    return rows2;
+  }
+
+  // src/ikariam/shrineWatch.js
+  function createShrineWatch({ doc, stored = () => null, store: store2, now = () => Date.now(), trace = () => {
+  } }) {
+    function check() {
+      if (!doc.querySelector("select.js_godSelect")) return;
+      const rows2 = parseShrine(doc);
+      if (!rows2.length) return;
+      if (JSON.stringify(rows2) === JSON.stringify(stored())) return;
+      store2(rows2, { source: "window", at: now() });
+      trace("worship read", { rows: rows2 });
+    }
+    function start() {
+      if (typeof MutationObserver === "undefined" || !doc.body) return false;
+      new MutationObserver(check).observe(doc.body, { childList: true, subtree: true });
+      doc.addEventListener("change", check, true);
+      check();
+      return true;
+    }
+    return { start, check };
+  }
+
   // src/ikariam/queueView.js
   function parseQueueBox(html) {
     const h = String(html || ""), town = /[?&;]cityId=(\d+)/.exec(h);
@@ -4263,6 +4310,8 @@
     academy.start();
     const hall = createTownHallWatch({ trace: tracer("town hall"), currentCity, doc: document, store: townFacts2.workers });
     hall.start();
+    townFacts2.seedShrine(tnt.data?.storage?.shrine);
+    createShrineWatch({ doc: document, stored: () => facts.get("player", "shrine.worship")?.value ?? null, store: townFacts2.shrine, trace: tracer("shrine") }).start();
     townFacts2.seedTraining(tnt.data?.storage?.training);
     createTrainingWatch({
       doc: document,
@@ -4704,6 +4753,11 @@
           return v === null ? null : freeze({ view: v });
         } },
         player: {
+          // Who worships which deity, as the Gods' Shrine last showed it: { rows: [{ cityId, city, god, since }], observedAt } | null
+          shrine: () => {
+            const f = facts.get("player", "shrine.worship");
+            return f ? freeze({ rows: JSON.parse(JSON.stringify(f.value)), observedAt: f.at }) : null;
+          },
           finances: () => {
             const p = observer4.snapshot().player;
             return p ? freeze({ ...p, observedAt: observer4.snapshot().observedAt.player }) : null;
@@ -6328,25 +6382,6 @@
     return Object.keys(out.damage).length || Object.keys(out.armor).length || out.cargo ? out : null;
   }
 
-  // src/shared/shrine.js
-  var clean = (t) => String(t || "").replace(/\s+/g, " ").trim();
-  var chosen = (li, sel2) => {
-    const s = li.querySelector(sel2);
-    if (!s || String(s.value) === "0" || !s.selectedOptions || !s.selectedOptions[0]) return "";
-    return clean(s.selectedOptions[0].textContent);
-  };
-  function parseShrine(root) {
-    if (!root || !root.querySelectorAll) return [];
-    const rows2 = [];
-    root.querySelectorAll("ul.gods.worshiping > li[data-number], #tabWorship ul.gods li[data-number]").forEach((li) => {
-      const city = chosen(li, "select.js_citySelect"), god = chosen(li, "select.js_godSelect");
-      if (!city) return;
-      const m = /Worshipping since:\s*([0-9.:\- ]{6,20})/i.exec(clean(li.textContent));
-      rows2.push({ city, god, since: m ? clean(m[1]) : "" });
-    });
-    return rows2;
-  }
-
   // src/shared/buildingFacts.js
   var num12 = (s) => Number(String(s).replace(/,/g, ""));
   function parseBuildingText(view, text2) {
@@ -6717,28 +6752,8 @@
       if (list) list.querySelectorAll("li a").forEach(mark);
     });
   }
-  function readShrine() {
-    if (shrineReadAt && Date.now() - shrineReadAt < 1500) return;
-    shrineReadAt = Date.now();
-    const root = document.getElementById("shrineOfOlympus") || document.getElementById("mainview");
-    const rows2 = parseShrine(root);
-    if (!rows2.length) return;
-    const prev = tnt.data.storage.shrine;
-    if (prev && JSON.stringify(prev.rows) === JSON.stringify(rows2)) return;
-    tnt.data.storage.shrine = { rows: rows2, seenAt: Date.now() };
-    tnt.core.storage.save();
-    tnt.dataCollector.show();
-  }
-  var shrineReadAt = 0;
   function watchShrine() {
     decorateShrine();
-    setTimeout(() => {
-      try {
-        readShrine();
-      } catch (e) {
-        debug(`shrine read failed: ${e.message}`, 1);
-      }
-    }, 500);
     if (shrineObserver || typeof MutationObserver === "undefined") return;
     let timer3 = null;
     shrineObserver = new MutationObserver(() => {
@@ -6747,7 +6762,6 @@
         timer3 = null;
         try {
           decorateShrine();
-          readShrine();
         } catch (e) {
           debug(`shrine icons failed: ${e.message}`, 1);
         }
@@ -7211,6 +7225,13 @@
         if (units && units.observedAt >= at && storeOwned(tnt.data.storage.city?.[cityId], kind, units.counts, now)) draw = true;
         tnt.core.storage.save();
         if (draw) tnt.dataCollector.show();
+      }));
+      ctx.bus.on("ikariam:data.changed", (e) => guard("shrine", () => {
+        if (e.payload.cityId !== null || !e.payload.fields.includes("shrine.worship")) return;
+        const sh = tnt.ikariam.get.player.shrine();
+        tnt.data.storage.shrine = { rows: JSON.parse(JSON.stringify(sh.rows)), seenAt: sh.observedAt };
+        tnt.core.storage.save();
+        tnt.dataCollector.show();
       }));
       ctx.bus.on("ikariam:view.changed", onView);
       ctx.bus.on("ikariam:view.refreshed", onView);

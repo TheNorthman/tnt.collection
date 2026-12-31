@@ -20,6 +20,7 @@ import { createTavernWatch } from './tavernWatch.js';
 import { createAcademyWatch } from './academyWatch.js';
 import { createTownHallWatch } from './townHallWatch.js';
 import { createTrainingWatch } from './trainingWatch.js';
+import { createShrineWatch } from './shrineWatch.js';
 import { createQueueWatch } from './queueWatch.js';
 
 // The game's own transport dialog: a click while its form is on screen arms the detector for 20 s; the next reply that says
@@ -99,6 +100,8 @@ function startFacts() {
     academy.start();
     const hall = createTownHallWatch({ trace: tracer('town hall'), currentCity, doc: document, store: townFacts.workers });
     hall.start();
+    townFacts.seedShrine(tnt.data?.storage?.shrine);
+    createShrineWatch({ doc: document, stored: () => facts.get('player', 'shrine.worship')?.value ?? null, store: townFacts.shrine, trace: tracer('shrine') }).start();
     townFacts.seedTraining(tnt.data?.storage?.training);
     createTrainingWatch({
         doc: document, currentCity, store: townFacts, trace: tracer('barracks and shipyard'),
