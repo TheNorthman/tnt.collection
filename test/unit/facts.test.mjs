@@ -83,3 +83,13 @@ test('the town record gets the figures; what is unknown stays as it was', () => 
   assert.deepEqual(city, { wineSpending: 100, growthNow: 1.5, townHall: { housing: 10, satisfaction: 79, mood: 'happy', estimated: true, bonus: { wine: 900, base: 196 } } });
   assert.deepEqual(withFacts({ wineSpending: 5 }, null, null), { wineSpending: 5 });
 });
+
+test('the Town Hall figures are kept as one group: a later sighting with less keeps the rest, and old records are taken over', () => {
+  const { facts, w } = rig();
+  w.townHall(5, { housing: 900, netGold: 40, corruption: null, bonus: { wine: 5, museum: 2 } }, 100);
+  w.townHall(5, { netGold: 41, bonus: { wine: 6 }, partial: true }, 200);
+  assert.deepEqual(facts.get(5, 'townHall.figures').value, { housing: 900, netGold: 41, bonus: { wine: 6, museum: 2 } });
+  w.seed({ 6: { townHall: { housing: 700, bonus: {}, seenAt: 50, estimated: false } }, 7: { townHall: { satisfaction: 10, seenAt: 50 } } });
+  assert.deepEqual([facts.get(6, 'townHall.figures').value, facts.get(6, 'townHall.figures').at], [{ housing: 700, bonus: {} }, 50]);
+  assert.equal(facts.get(7, 'townHall.figures'), null);
+});

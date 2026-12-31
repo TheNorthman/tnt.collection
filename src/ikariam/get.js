@@ -21,8 +21,9 @@ export function createGetters(observer, live = {}, facts = { get: () => null }, 
     const cur = () => observer.snapshot().cityId;
     const resolve = (id) => (id === undefined || id === null ? cur() : Number(id));
     const stale = (id, snap) => id !== snap.cityId;
+    const onScreen = () => (observer.cityId ? observer.cityId() : observer.snapshot().cityId);
     const withMeta = (id, domain, value) => {
-        const snap = observer.snapshot();
+        const snap = { cityId: onScreen() };   // not snapshot(): that copies everything seen, for every getter call
         const city = stored.read(id, observer.cityData(id));
         if (!city[domain]) return null;
         // a stored sighting is not this page's: never call it fresh, so it is not taken for what the game shows now
@@ -96,7 +97,13 @@ export function createGetters(observer, live = {}, facts = { get: () => null }, 
                     const c = observer.snapshot().cities;
                     return c ? c.filter(x => x.relationship === 'ownCity').map(x => String(x.id)) : null;
                 },
-                townHall: (id) => { id = resolve(id); return withMeta(id, 'townHall', (c) => c.townHall); },
+                // Everything the Town Hall view said, as last seen (also after a reload): { housing, netGold, growth, corruption, research, bonus, …, observedAt, stale } | null
+                townHall: (id) => {
+                    id = resolve(id);
+                    const f = facts.get(id, 'townHall.figures');
+                    if (!f) return withMeta(id, 'townHall', (c) => c.townHall);
+                    return freeze({ ...JSON.parse(JSON.stringify(f.value)), observedAt: f.at, stale: stale(id, { cityId: onScreen() }) || !observer.cityData(id)?.townHall });
+                },
                 academy: (id) => { id = resolve(id); return withMeta(id, 'academy', (c) => c.academy); },
                 tavern: (id) => { id = resolve(id); return withMeta(id, 'tavern', (c) => c.tavern); },
                 // What the town serves: { perHour, bonus (satisfied citizens from it), observedAt, bonusObservedAt, source }

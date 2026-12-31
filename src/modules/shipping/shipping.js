@@ -64,7 +64,7 @@ function bookSent(r, srcId, cargo) {
         Object.values(city.buildings || {}).flat().forEach(b => {
             if (!b || !b.upgradable || b.underConstruction) return;
             const c = tnt.tableBuilder.nextCostInfo(srcId, b);
-            if (c && c.items.some(i => Number.isFinite(i.value) && typeof city[i.resource] === 'number' && i.value > city[i.resource])) b.upgradable = false;
+            if (c && c.items.some(i => Number.isFinite(i.value) && typeof city[i.resource] === 'number' && i.value > city[i.resource])) { b.upgradable = false; b.clearedAt = Date.now(); }
         });
     } catch (e) { /* no cost data seen yet: the flag stays until the next visit */ }
     try { tnt.core.storage.save(); } catch (e) { /* kept in memory */ }

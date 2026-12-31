@@ -1,3 +1,4 @@
+import { buildingList } from '../shared/buildingList.js';
 import { tnt } from '../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS, validBuildingTypes } from './static/buildings.js';
 // legacy-scan.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
@@ -238,16 +239,6 @@ tnt.utils.scanAllBuildings = function () {
 tnt.utils.buildingsFromGetters = function (cityId) {
     const r = tnt.ikariam.get.city.buildings(cityId);
     if (!r || r.stale !== false) return null;
-    const buildings = {};
-    for (const def of TNT_BUILDING_DEFINITIONS) buildings[def.key] = [];
-    for (const [type, list] of Object.entries(r.byType)) {
-        for (const b of list) {
-            if (!(b.underConstruction || (b.level ?? 0) > 0)) continue;
-            (buildings[type] ||= []).push({
-                position: String(b.position), level: b.level ?? 0, name: type,
-                underConstruction: b.underConstruction === true, upgradable: b.upgradable === true
-            });
-        }
-    }
+    const buildings = buildingList(r.byType, TNT_BUILDING_DEFINITIONS.map(def => def.key));
     return { buildings, hasConstruction: r.hasConstruction };
 };

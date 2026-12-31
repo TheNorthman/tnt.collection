@@ -1,7 +1,7 @@
 import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
 import './refresh.js';
-import { towns } from './towns.js';
+import { town, towns } from './towns.js';
 import { pruneCosts } from '../../shared/buildingCosts.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { reapply } from '../../shared/troopLedger.js';
@@ -46,7 +46,7 @@ tnt.dataCollector = {
     // Island record of a stored own city (its coordinates are "[x:y]"), or null.
     // Net gold per hour of one town: from its Town Hall view, else the mine screen's town income; null = not seen yet
     cityNetGold(cityId) {
-        const c = tnt.data.storage.city?.[cityId];
+        const c = town(cityId);
         if (Number.isFinite(c?.townHall?.netGold)) return c.townHall.netGold;
         const isl = this.islandOfCity(cityId);
         const seen = ['wood', 'tradegood'].map(k => isl?.mines?.[k]?.towns?.[cityId]).filter(t => t && Number.isFinite(t.income)).sort((a, b) => b.seenAt - a.seenAt)[0];

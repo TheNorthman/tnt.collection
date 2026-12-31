@@ -398,6 +398,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
         isReady: () => ready,
         cityData: (id) => (byCity[id] ? deepFreeze(clone(byCity[id])) : null),
         ownCityIds: () => Object.keys(byCity).map(Number),
+        cityId: () => state.cityId,
         // Read-only copy of everything observed so far. The getter layer (step 4) is built on this.
         snapshot: () => deepFreeze({ ...clone(state), observedAt: { ...observedAt } })
     };

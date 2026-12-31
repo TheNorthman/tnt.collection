@@ -14,6 +14,8 @@
 // build.queue (upgrades waiting in the premium building queue: { count, items: [{ position, level }] }, queueWatch.js).
 import { growthOf } from '../shared/growth.js';
 
+const known = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v !== null && v !== undefined));
+
 export function createTownFacts({ facts, academyLevel = () => null }) {
     const w = {
         // The header may lag behind a change of the wine (unconfirmed), so an unchanged header never overrules a newer Tavern reading:
@@ -37,6 +39,9 @@ export function createTownFacts({ facts, academyLevel = () => null }) {
             facts.put(id, { 'wine.bonus': wine, 'happiness.mood': th.mood || null, 'growth.perHour': th.growth }, { source: 'townHall', at, batch });
             facts.put(id, { 'happiness.satisfaction': th.satisfaction }, { source: 'townHall', at, batch, meta: { wineBonus: wine ?? facts.get(id, 'wine.bonus')?.value ?? null } });
             facts.put(id, { 'scientists.count': th.scientists, 'workers.wood': th.woodWorkers, 'workers.luxury': th.specialWorkers, 'workers.priests': th.priests }, { source: 'townHall', at, batch });
+            // everything the view said, as one group (get.city.townHall); a value this sighting does not give stays
+            const had = facts.get(id, 'townHall.figures')?.value, { bonus, partial, ...figures } = th;
+            facts.put(id, { 'townHall.figures': { ...had, ...known(figures), bonus: { ...had?.bonus, ...known(bonus) } } }, { source: 'townHall', at, batch });
         },
         premiumCitizens(towns, own, at) {
             for (const [id, v] of Object.entries(towns || {})) if (own(id)) {
@@ -119,6 +124,10 @@ export function createTownFacts({ facts, academyLevel = () => null }) {
                 if (!c) continue;
                 const th = c.townHall || {}, tv = c.tavern || {}, last = c.lastUpdate || 0, hallAt = th.seenAt || 0;
                 const put = (values, at, meta = null) => facts.put(id, values, { source: 'saved', at: at || 0, meta });
+                if (!facts.get(id, 'townHall.figures') && hallAt && (Number.isFinite(th.netGold) || Number.isFinite(th.housing))) {
+                    const { seenAt, moodAt, premiumAt, estimated, ...figures } = th;
+                    put({ 'townHall.figures': figures }, hallAt);
+                }
                 if (!facts.get(id, 'scientists.count')) put({ 'scientists.count': th.scientists ?? c.academy?.scientists }, Math.max(hallAt, c.academy?.seenAt || 0));
                 if (!facts.get(id, 'scientists.max')) put({ 'scientists.max': c.academy?.maxScientists }, c.academy?.seenAt);
                 if (!isNew) continue;

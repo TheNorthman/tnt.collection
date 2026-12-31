@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Buildings and Town Hall figures come from the API (3.6.0-dev.71)
+- The tables and tooltips now take building levels and the Town Hall figures (net gold, growth, corruption, research, bonuses and so on) from the API (`get.city.buildings`, `get.city.townHall`).
+- The Town Hall figures are now kept in the data store, so `get.city.townHall` still answers after a page reload.
+- The API no longer copies everything it has seen each time it is asked, which makes it cheaper to call.
+
 ### One redraw instead of two on a town switch (3.6.0-dev.70)
 - Switching town with the Tavern or Town Hall open drew the tables twice. It now draws them once.
 
