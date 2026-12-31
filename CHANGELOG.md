@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Islands and other players are in the API (3.6.0-dev.64)
+- Every island you look at is saved with its towns, owners and alliances (the last 60, and always your own islands). Step 3 of `docs/architecture/api.md` is done.
+- New API getters: `get.island.get(id)`, `get.island.list()`, `get.players.get(id)`, `get.players.list()`. A player is identified by id.
+- The Intelligence Center still keeps its own player records. Checked in a browser against an imitated island, not yet in the real game.
+
 ### Movements, finances and transport ships are in the API (3.6.0-dev.63)
 - First part of step 3 of `docs/architecture/api.md`. Transports and troops on their way, the player's gold figures and the number of ships are saved in the data store.
 - New API getters: `get.military.fleets()` and `get.military.troops()`. `get.player.finances()` and `get.military.transporters()` answer from the store after a page reload.

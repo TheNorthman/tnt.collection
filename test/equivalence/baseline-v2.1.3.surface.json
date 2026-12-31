@@ -721,6 +721,9 @@
        "all": {
         "fn": "o = (id) => JSON.parse(JSON.stringify(towns[String(id)] || {}));"
        },
+       "drop": {
+        "fn": "o = { f(ids) {\n  flush();\n  for (const id of ids) delete towns[String(id)];\n  ns.set(\"town\", towns);\n} };"
+       },
        "dump": {
         "fn": "o = () => JSON.parse(JSON.stringify(towns));"
        },
@@ -809,6 +812,12 @@
          "current": {
           "fn": "o = () => {\n  const sn = observer.snapshot();\n  return sn.island ? freeze({ ...JSON.parse(JSON.stringify(sn.island)), observedAt: sn.observedAt.island }) : null;\n};"
          },
+         "get": {
+          "fn": "o = (id) => {\n  const i = islands.get(Number(id));\n  return i ? freeze(i) : null;\n};"
+         },
+         "list": {
+          "fn": "o = () => freeze(islands.list());"
+         },
          "rawCities": {
           "fn": "o = () => {\n  try {\n    const cs = ikariam.backgroundView.screen.data.cities || [];\n    const pick = (c) => {\n      const o = {};\n      Object.keys(c).filter((k) => /occup|blockad|besieg|owner|name|state|infos|^id$/i.test(k)).forEach((k) => {\n        o[k] = c[k];\n      });\n      return o;\n    };\n    return { flagged: cs.filter((c) => c && (c.infos || Object.keys(c).some((k) => /occup|blockad|besieg/i.test(k)))).map(pick), keys: Object.keys(cs.find((c) => c && c.id > 0) || {}) };\n  } catch (e) {\n    return { flagged: String(e), keys: [] };\n  }\n};"
          }
@@ -852,6 +861,16 @@
          }
         }
        },
+       "players": {
+        "obj": {
+         "get": {
+          "fn": "o = (id) => {\n  const p = islands.players()[Number(id)];\n  return p ? freeze(p) : null;\n};"
+         },
+         "list": {
+          "fn": "o = () => freeze(Object.values(islands.players()));"
+         }
+        }
+       },
        "view": {
         "obj": {
          "current": {
@@ -868,6 +887,22 @@
       "obj": {
        "ready": {
         "fn": "o = () => observer.isReady();"
+       }
+      }
+     },
+     "islands": {
+      "obj": {
+       "get": {
+        "fn": "o = (id) => {\n  const f = facts.get(id, \"island\");\n  return f ? { ...copy(f.value), observedAt: f.at } : null;\n};"
+       },
+       "list": {
+        "fn": "o = () => facts.towns().map(get).filter(Boolean);"
+       },
+       "players": {
+        "fn": "o = { f() {\n  var _a;\n  const out = {}, placed = /* @__PURE__ */ new Set();\n  for (const isl of all().sort((a, b) => b.observedAt - a.observedAt)) for (const c of isl.cities) {\n    if (!(c.ownerId > 0) || placed.has(c.id)) continue;\n    placed.add(c.id);\n    const p = out[_a = c.ownerId] || (out[_a] = { id: c.ownerId, name: c.ownerName, allyId: c.ownerAllyId, allyTag: c.ownerAllyTag, towns: [] });\n    p.towns.push({ cityId: c.id, name: c.name, islandId: isl.id, x: isl.x, y: isl.y, level: c.level, state: c.state, observedAt: isl.observedAt });\n  }\n  return out;\n} };"
+       },
+       "record": {
+        "fn": "o = { f(island, at) {\n  if (!island || !Number.isFinite(island.id) || !Array.isArray(island.cities) || !island.cities.length) return;\n  const { mine, ...seen } = island;\n  facts.put(island.id, { island: seen }, { source: \"island\", at });\n  const extra = all().filter((i) => !i.cities.some((c) => isOwnCity(c.id))).sort((a, b) => b.observedAt - a.observedAt).slice(keep);\n  if (extra.length) facts.drop(extra.map((i) => i.id));\n} };"
        }
       }
      },

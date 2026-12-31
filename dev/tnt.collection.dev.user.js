@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.63
+// @version      3.6.0-dev.64
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3303,6 +3303,12 @@
       has: (cityId) => !!towns[String(cityId)],
       all: (id) => JSON.parse(JSON.stringify(towns[String(id)] || {})),
       // every field of one town (or 'player')
+      // forget whole entries (to bound what is kept); takes over newer sightings of other tabs first
+      drop(ids) {
+        flush();
+        for (const id of ids) delete towns[String(id)];
+        ns.set("town", towns);
+      },
       towns: () => Object.keys(towns),
       dump: () => JSON.parse(JSON.stringify(towns))
     };
@@ -4599,6 +4605,35 @@
     return null;
   }
 
+  // src/ikariam/islandStore.js
+  var copy = (v) => JSON.parse(JSON.stringify(v));
+  function createIslandStore({ facts, isOwnCity = () => false, keep = 60 }) {
+    const get = (id) => {
+      const f = facts.get(id, "island");
+      return f ? { ...copy(f.value), observedAt: f.at } : null;
+    };
+    const all = () => facts.towns().map(get).filter(Boolean);
+    function record(island, at) {
+      if (!island || !Number.isFinite(island.id) || !Array.isArray(island.cities) || !island.cities.length) return;
+      const { mine, ...seen } = island;
+      facts.put(island.id, { island: seen }, { source: "island", at });
+      const extra = all().filter((i) => !i.cities.some((c) => isOwnCity(c.id))).sort((a, b) => b.observedAt - a.observedAt).slice(keep);
+      if (extra.length) facts.drop(extra.map((i) => i.id));
+    }
+    function players() {
+      var _a;
+      const out = {}, placed = /* @__PURE__ */ new Set();
+      for (const isl of all().sort((a, b) => b.observedAt - a.observedAt)) for (const c of isl.cities) {
+        if (!(c.ownerId > 0) || placed.has(c.id)) continue;
+        placed.add(c.id);
+        const p = out[_a = c.ownerId] || (out[_a] = { id: c.ownerId, name: c.ownerName, allyId: c.ownerAllyId, allyTag: c.ownerAllyTag, towns: [] });
+        p.towns.push({ cityId: c.id, name: c.name, islandId: isl.id, x: isl.x, y: isl.y, level: c.level, state: c.state, observedAt: isl.observedAt });
+      }
+      return out;
+    }
+    return { record, get, list: all, players };
+  }
+
   // src/ikariam/queueView.js
   function parseQueueBox(html) {
     const h = String(html || ""), town = /[?&;]cityId=(\d+)/.exec(h);
@@ -4709,6 +4744,8 @@
   tnt.ikariam.observer = createObserver({ bus: tnt.core.bus });
   tnt.ikariam.facts = createFacts({ ns: { get: (...a) => tnt.core.store.ns("facts").get(...a), set: (...a) => tnt.core.store.ns("facts").set(...a) }, emit: (name, payload) => tnt.core.bus.emit(`ikariam:${name}`, payload, "ikariam") });
   tnt.ikariam.townFacts = createTownFacts({ facts: tnt.ikariam.facts, academyLevel: (id) => (tnt.ikariam.observer.cityData(id)?.buildings?.find((b) => b.type === "academy") ?? tnt.data?.storage?.city?.[id]?.buildings?.academy?.[0])?.level ?? null });
+  var islandFacts = createFacts({ ns: { get: (k, d) => tnt.core.store.ns("islands").get(k, d), set: (k, v) => tnt.core.store.ns("islands").set(k, v) } });
+  tnt.ikariam.islands = createIslandStore({ facts: islandFacts, isOwnCity: (id) => !!tnt.data?.storage?.city?.[id] });
   function startFacts() {
     const { facts, townFacts: townFacts2, observer: observer4 } = tnt.ikariam, bus = tnt.core.bus;
     facts.load();
@@ -4805,6 +4842,10 @@
     });
     bus.on("ikariam:fleet.seen", (e) => townFacts2.fleets(toMovements(e.payload).fleets, Date.now()));
     bus.on("ikariam:troops.seen", (e) => townFacts2.troops(e.payload.events, Date.now()));
+    islandFacts.load();
+    const keepIsland = () => tnt.ikariam.islands.record(observer4.snapshot().island, Date.now());
+    bus.on("ikariam:island.refreshed", keepIsland);
+    if (observer4.snapshot().island) keepIsland();
     townFacts2.seedTraining(tnt.data?.storage?.training);
     createTrainingWatch({
       doc: document,
@@ -5226,7 +5267,7 @@
     }
     return o;
   };
-  function createGetters(observer4, live = {}, facts = { get: () => null }) {
+  function createGetters(observer4, live = {}, facts = { get: () => null }, islands = { get: () => null, list: () => [], players: () => ({}) }) {
     const stored = createCityStore({ facts });
     const cur = () => observer4.snapshot().cityId;
     const resolve = (id) => id === void 0 || id === null ? cur() : Number(id);
@@ -5445,24 +5486,41 @@
             });
           }
         },
-        island: { rawCities: () => {
-          try {
-            const cs = ikariam.backgroundView.screen.data.cities || [];
-            const pick = (c) => {
-              const o = {};
-              Object.keys(c).filter((k) => /occup|blockad|besieg|owner|name|state|infos|^id$/i.test(k)).forEach((k) => {
-                o[k] = c[k];
-              });
-              return o;
-            };
-            return { flagged: cs.filter((c) => c && (c.infos || Object.keys(c).some((k) => /occup|blockad|besieg/i.test(k)))).map(pick), keys: Object.keys(cs.find((c) => c && c.id > 0) || {}) };
-          } catch (e) {
-            return { flagged: String(e), keys: [] };
+        // Players seen on islands: { id, name, allyId, allyTag, towns: [{ cityId, name, islandId, x, y, level, state, observedAt }] }
+        players: {
+          get: (id) => {
+            const p = islands.players()[Number(id)];
+            return p ? freeze(p) : null;
+          },
+          list: () => freeze(Object.values(islands.players()))
+        },
+        island: {
+          // Any island the game showed, as last seen (also after a reload): { id, name, x, y, cities: [...], observedAt } | null
+          get: (id) => {
+            const i = islands.get(Number(id));
+            return i ? freeze(i) : null;
+          },
+          list: () => freeze(islands.list()),
+          rawCities: () => {
+            try {
+              const cs = ikariam.backgroundView.screen.data.cities || [];
+              const pick = (c) => {
+                const o = {};
+                Object.keys(c).filter((k) => /occup|blockad|besieg|owner|name|state|infos|^id$/i.test(k)).forEach((k) => {
+                  o[k] = c[k];
+                });
+                return o;
+              };
+              return { flagged: cs.filter((c) => c && (c.infos || Object.keys(c).some((k) => /occup|blockad|besieg/i.test(k)))).map(pick), keys: Object.keys(cs.find((c) => c && c.id > 0) || {}) };
+            } catch (e) {
+              return { flagged: String(e), keys: [] };
+            }
+          },
+          current: () => {
+            const sn = observer4.snapshot();
+            return sn.island ? freeze({ ...JSON.parse(JSON.stringify(sn.island)), observedAt: sn.observedAt.island }) : null;
           }
-        }, current: () => {
-          const sn = observer4.snapshot();
-          return sn.island ? freeze({ ...JSON.parse(JSON.stringify(sn.island)), observedAt: sn.observedAt.island }) : null;
-        } },
+        },
         military: {
           // Transports on their way, as the Trade Fleet last showed them: { fleets: [...], observedAt } | null (arriveAt = time, may be past)
           fleets: () => storedList("movements.fleets", "fleets"),
@@ -5492,7 +5550,7 @@
     const out = { wood: num13(r.resource), wine: num13(r[1]), marble: num13(r[2]), crystal: num13(r[3]), sulfur: num13(r[4]), population: num13(r.population), citizens: num13(r.citizens) };
     return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== null));
   };
-  Object.assign(tnt.ikariam, createGetters(tnt.ikariam.observer || (tnt.ikariam.observer = createObserver({ bus: tnt.core.bus })), { resources: liveResources }, tnt.ikariam.facts));
+  Object.assign(tnt.ikariam, createGetters(tnt.ikariam.observer || (tnt.ikariam.observer = createObserver({ bus: tnt.core.bus })), { resources: liveResources }, tnt.ikariam.facts, tnt.ikariam.islands));
 
   // src/ikariam/legacy-api.js
   tnt.get = {
@@ -18835,7 +18893,7 @@ ${problems.join("\n") || "none"}`);
 ${trail.join("\n") || "none"}`);
       return out.join("\n");
     }
-    function copy() {
+    function copy2() {
       let report;
       try {
         report = build();
@@ -19048,7 +19106,7 @@ ${problems.join("\n") || "none"}`;
             render2();
             return;
           }
-          copy();
+          copy2();
         });
         window.addEventListener("error", (e) => addProblem("uncaught", `${e.message} (${(e.filename || "").split("/").pop()}:${e.lineno})`));
         window.addEventListener("unhandledrejection", (e) => addProblem("rejection", String(e.reason && e.reason.stack || e.reason)));
@@ -19087,7 +19145,7 @@ ${problems.join("\n") || "none"}`;
         if (trail.length > MAX_TRAIL) trail.shift();
       },
       build,
-      copy,
+      copy: copy2,
       slowTimers: () => tnt.perf.slowTimers(),
       // the old logging calls: only real problems are kept
       warn(msg) {

@@ -16,7 +16,7 @@ const freeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEa
 // observer's `resources` snapshot), or null. The current city's resources are read from it so they never lag behind
 // the last reply; other cities always come from their last snapshot (stale: true).
 // facts: the data store (facts.js); its getters answer for every own town, also after a page reload.
-export function createGetters(observer, live = {}, facts = { get: () => null }) {
+export function createGetters(observer, live = {}, facts = { get: () => null }, islands = { get: () => null, list: () => [], players: () => ({}) }) {
     const stored = createCityStore({ facts });
     const cur = () => observer.snapshot().cityId;
     const resolve = (id) => (id === undefined || id === null ? cur() : Number(id));
@@ -181,7 +181,16 @@ export function createGetters(observer, live = {}, facts = { get: () => null }) 
                     });
                 }
             },
-            island: { rawCities: () => { try { const cs = ikariam.backgroundView.screen.data.cities || []; const pick = (c) => { const o = {}; Object.keys(c).filter(k => /occup|blockad|besieg|owner|name|state|infos|^id$/i.test(k)).forEach(k => { o[k] = c[k]; }); return o; }; return { flagged: cs.filter(c => c && (c.infos || Object.keys(c).some(k => /occup|blockad|besieg/i.test(k)))).map(pick), keys: Object.keys(cs.find(c => c && c.id > 0) || {}) }; } catch (e) { return { flagged: String(e), keys: [] }; } }, current: () => { const sn = observer.snapshot(); return sn.island ? freeze({ ...JSON.parse(JSON.stringify(sn.island)), observedAt: sn.observedAt.island }) : null; } },
+            // Players seen on islands: { id, name, allyId, allyTag, towns: [{ cityId, name, islandId, x, y, level, state, observedAt }] }
+            players: {
+                get: (id) => { const p = islands.players()[Number(id)]; return p ? freeze(p) : null; },
+                list: () => freeze(Object.values(islands.players()))
+            },
+            island: {
+                // Any island the game showed, as last seen (also after a reload): { id, name, x, y, cities: [...], observedAt } | null
+                get: (id) => { const i = islands.get(Number(id)); return i ? freeze(i) : null; },
+                list: () => freeze(islands.list()),
+                rawCities: () => { try { const cs = ikariam.backgroundView.screen.data.cities || []; const pick = (c) => { const o = {}; Object.keys(c).filter(k => /occup|blockad|besieg|owner|name|state|infos|^id$/i.test(k)).forEach(k => { o[k] = c[k]; }); return o; }; return { flagged: cs.filter(c => c && (c.infos || Object.keys(c).some(k => /occup|blockad|besieg/i.test(k)))).map(pick), keys: Object.keys(cs.find(c => c && c.id > 0) || {}) }; } catch (e) { return { flagged: String(e), keys: [] }; } }, current: () => { const sn = observer.snapshot(); return sn.island ? freeze({ ...JSON.parse(JSON.stringify(sn.island)), observedAt: sn.observedAt.island }) : null; } },
             military: {
                 // Transports on their way, as the Trade Fleet last showed them: { fleets: [...], observedAt } | null (arriveAt = time, may be past)
                 fleets: () => storedList('movements.fleets', 'fleets'),
@@ -202,4 +211,4 @@ const liveResources = () => {
     // Only use values the game really has; a null never replaces a known value.
     return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== null));
 };
-Object.assign(tnt.ikariam, createGetters(tnt.ikariam.observer || (tnt.ikariam.observer = createObserver({ bus: tnt.core.bus })), { resources: liveResources }, tnt.ikariam.facts));
+Object.assign(tnt.ikariam, createGetters(tnt.ikariam.observer || (tnt.ikariam.observer = createObserver({ bus: tnt.core.bus })), { resources: liveResources }, tnt.ikariam.facts, tnt.ikariam.islands));

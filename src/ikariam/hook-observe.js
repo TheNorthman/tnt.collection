@@ -25,6 +25,7 @@ import { createTownNewsWatch } from './townNewsWatch.js';
 import { createWorkshopWatch } from './workshopWatch.js';
 import { createViewFactsWatch } from './viewFactsWatch.js';
 import { toMovements } from '../shared/incoming.js';
+import { createIslandStore } from './islandStore.js';
 import { createQueueWatch } from './queueWatch.js';
 
 // The game's own transport dialog: a click while its form is on screen arms the detector for 20 s; the next reply that says
@@ -67,6 +68,10 @@ tnt.ikariam.observer = createObserver({ bus: tnt.core.bus });
 // The data store and what fills it. Subscribed before the modules start, so every later listener of the same event finds the new values.
 tnt.ikariam.facts = createFacts({ ns: { get: (...a) => tnt.core.store.ns('facts').get(...a), set: (...a) => tnt.core.store.ns('facts').set(...a) }, emit: (name, payload) => tnt.core.bus.emit(`ikariam:${name}`, payload, 'ikariam') });
 tnt.ikariam.townFacts = createTownFacts({ facts: tnt.ikariam.facts, academyLevel: (id) => (tnt.ikariam.observer.cityData(id)?.buildings?.find(b => b.type === 'academy') ?? tnt.data?.storage?.city?.[id]?.buildings?.academy?.[0])?.level ?? null });
+// islands seen have their own saved key: they are many and rarely change
+const islandFacts = createFacts({ ns: { get: (k, d) => tnt.core.store.ns('islands').get(k, d), set: (k, v) => tnt.core.store.ns('islands').set(k, v) } });
+tnt.ikariam.islands = createIslandStore({ facts: islandFacts, isOwnCity: (id) => !!tnt.data?.storage?.city?.[id] });
+
 function startFacts() {
     const { facts, townFacts, observer } = tnt.ikariam, bus = tnt.core.bus;
     facts.load();
@@ -123,6 +128,10 @@ function startFacts() {
     bus.on('ikariam:city.refreshed', (e) => { if (e.payload.parts.includes('header')) { const sn = observer.snapshot(); townFacts.headerPlayer(sn.player, sn.transporters, Date.now()); } });
     bus.on('ikariam:fleet.seen', (e) => townFacts.fleets(toMovements(e.payload).fleets, Date.now()));
     bus.on('ikariam:troops.seen', (e) => townFacts.troops(e.payload.events, Date.now()));
+    islandFacts.load();
+    const keepIsland = () => tnt.ikariam.islands.record(observer.snapshot().island, Date.now());
+    bus.on('ikariam:island.refreshed', keepIsland);
+    if (observer.snapshot().island) keepIsland();
     townFacts.seedTraining(tnt.data?.storage?.training);
     createTrainingWatch({
         doc: document, currentCity, store: townFacts, trace: tracer('barracks and shipyard'),
