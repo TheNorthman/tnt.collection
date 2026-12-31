@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.40
+// @version      3.6.0-dev.41
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7979,6 +7979,7 @@ ${line}
       if (source[f] !== void 0) target[f] = source[f];
     }
     if (source.self) target.self = true;
+    if (source.mapHidden) target.mapHidden = true;
     if (!source.auto) target.auto = false;
     if (!target.state && source.state) target.state = source.state;
     if (!target.ikaMap && source.ikaMap) target.ikaMap = source.ikaMap;
@@ -9448,10 +9449,11 @@ ${line}
       mapSetView(mapDrag.svg, mapDrag.vb.x - (e.clientX - mapDrag.x) * k, mapDrag.vb.y - (e.clientY - mapDrag.y) * k, mapDrag.vb.w);
     } else if (e.type === "mouseup") mapDrag = null;
   }
+  var mapShown = (w) => w.towns.filter((t) => !find(t.pn)?.mapHidden);
   function mapLegend(w, own, recs) {
     const sw = (css2, text2, extra = "") => `<div style="display:flex;align-items:center;gap:6px;margin:2px 0"><span style="display:inline-block;flex:none;width:11px;height:11px;box-sizing:border-box;${css2}"></span><span>${text2}${extra}</span></div>`;
     const byState = {};
-    w.towns.forEach((t) => {
+    mapShown(w).forEach((t) => {
       const r = find(t.pn), st = r ? stateOf(r) : "?";
       byState[st] = (byState[st] || 0) + 1;
     });
@@ -9461,7 +9463,7 @@ ${line}
       <div style="margin-top:4px;color:${COLOR.dim}">Followed players' towns</div>
       ${["friend", "neutral", "enemy", "?"].map((k) => sw(`background:${STATE_STYLE[k].c};border:1px solid #000`, k === "?" ? "status not set" : STATE_STYLE[k].t, ` <span style="color:${COLOR.dim}">${byState[k] || 0}</span>`)).join("")}
       <div style="color:${COLOR.dim}">A box split in four: players with different statuses on that island.</div>
-      ${rows2.length ? `<div style="margin-top:4px;color:${COLOR.dim}">Players on the map</div>${rows2.map(({ r, n: n2 }) => sw(`background:${STATE_STYLE[stateOf(r)].c};border:1px solid #000`, `<a class="tntPtGo" data-go-player="${esc4(rk(r))}">${esc4(r.name)}</a>${r.allyTag ? ` <span style="color:${COLOR.dim}">[${esc4(r.allyTag)}]</span>` : ""}`, ` <span style="color:${COLOR.dim}">${n2}</span>`)).join("")}` : ""}
+      ${rows2.length ? `<div style="margin-top:4px;color:${COLOR.dim}">Players on the map (untick to hide)</div>${rows2.map(({ r, n: n2 }) => `<div style="display:flex;align-items:center;gap:4px;${r.mapHidden ? "opacity:.5;" : ""}"><input type="checkbox" class="tntMapShow" data-show-name="${esc4(rk(r))}" title="Show this player on the map" style="margin:0;flex:none"${r.mapHidden ? "" : " checked"} />${sw(`background:${STATE_STYLE[stateOf(r)].c};border:1px solid #000`, `<a class="tntPtGo" data-go-player="${esc4(rk(r))}">${esc4(r.name)}</a>${r.allyTag ? ` <span style="color:${COLOR.dim}">[${esc4(r.allyTag)}]</span>` : ""}`, ` <span style="color:${COLOR.dim}">${n2}</span>`)}</div>`).join("")}` : ""}
       <div style="margin-top:6px;color:${COLOR.dim}">World data loaded ${ago(w.at)} ago (may lag the game). Click an island for its players. Change a player's status in the player view to recolour.</div>`;
   }
   function mapIsland(n2, w, own, recs) {
@@ -9492,7 +9494,8 @@ ${line}
     const root = tnt.data.storage.playerTracker || {}, w = root.world;
     if (!w) return "";
     const x = Math.floor(n2 / 100), y = n2 % 100;
-    const here = w.towns.filter((t) => t.x === x && t.y === y);
+    const here = mapShown(w).filter((t) => t.x === x && t.y === y);
+    const hidden = w.towns.filter((t) => t.x === x && t.y === y).length - here.length;
     const mine = Object.values(tnt.data.storage.city || {}).filter((c) => {
       const m = c && /(\d+)\s*:\s*(\d+)/.exec(String(c.cityIslandCoords || ""));
       return m && +m[1] === x && +m[2] === y;
@@ -9520,7 +9523,7 @@ ${line}
       tag: `${here.length} followed town${here.length === 1 ? "" : "s"}`,
       extraBars: groups.length > 1 ? [segBar({ segs: groups.map((g) => ({ n: sum2(g.list), color: STATE_STYLE[g.k].c })) })] : [],
       chipLines: frames.map((f) => [f]),
-      notes: [mine.length ? `<span style="color:#1b8f1b">Your towns here: ${mine.map((c) => esc4(c.name)).join(", ")}</span>` : "", others ? `${others} more town${others === 1 ? "" : "s"} of players you do not follow.` : "", "Click for the full list."],
+      notes: [mine.length ? `<span style="color:#1b8f1b">Your towns here: ${mine.map((c) => esc4(c.name)).join(", ")}</span>` : "", others ? `${others} more town${others === 1 ? "" : "s"} of players you do not follow.` : "", hidden ? `${hidden} town${hidden === 1 ? "" : "s"} of players hidden on the map.` : "", "Click for the full list."],
       footer: `World data ${ago(w.at)} old`
     });
   }
@@ -9538,7 +9541,7 @@ ${line}
       const axis = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((n2) => `<text x="${n2 * C2}" y="-1" font-size="6" fill="#8a7a5a" text-anchor="middle">${n2}</text><text x="-1" y="${n2 * C2 + 2}" font-size="6" fill="#8a7a5a" text-anchor="end">${n2}</text>`).join("");
       const sel2 = mapSel != null ? `<rect x="${Math.floor(mapSel / 100) * C2 - 1.5}" y="${mapSel % 100 * C2 - 1.5}" width="${C2 + 2}" height="${C2 + 2}" fill="none" stroke="#e08a00" stroke-width="1.6"/>` : "";
       const isl = /* @__PURE__ */ new Map();
-      w.towns.forEach((t) => {
+      mapShown(w).forEach((t) => {
         const k = t.x * 100 + t.y;
         if (!isl.has(k)) isl.set(k, []);
         isl.get(k).push(t);
@@ -10833,6 +10836,17 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const gx = Math.floor((mapVb.x + (e.clientX - r.left) / r.width * mapVb.w) / 7), gy = Math.floor((mapVb.y + (e.clientY - r.top) / r.height * mapVb.w) / 7);
       mapSel = gx >= 0 && gy >= 0 && gx <= 100 && gy <= 100 ? gx * 100 + gy : null;
       rerender();
+      return;
+    }
+    const show = t.closest(".tntMapShow");
+    if (show) {
+      const r = recOf(show.getAttribute("data-show-name"));
+      if (r) {
+        if (show.checked) delete r.mapHidden;
+        else r.mapHidden = true;
+        save();
+        rerender();
+      }
       return;
     }
     if (t.closest(".tntMapClear")) {

@@ -302,6 +302,7 @@ export function mergeRecords(target, source) {
     }
     for (const f of ['ownerId', 'avatarId', 'allyTag', 'allyId']) if (target[f] === undefined || target[f] === null) { if (source[f] !== undefined) target[f] = source[f]; }
     if (source.self) target.self = true;
+    if (source.mapHidden) target.mapHidden = true;
     if (!source.auto) target.auto = false;
     if (!target.state && source.state) target.state = source.state;
     if (!target.ikaMap && source.ikaMap) target.ikaMap = source.ikaMap;

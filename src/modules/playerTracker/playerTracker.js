@@ -957,17 +957,19 @@ function onMapMouse(e) {
     } else if (e.type === 'mouseup') mapDrag = null;
 }
 
+// the followed players' towns the map draws: a player unticked in the legend (rec.mapHidden) is left out
+const mapShown = (w) => w.towns.filter(t => !find(t.pn)?.mapHidden);
 function mapLegend(w, own, recs) {
     const sw = (css, text, extra = '') => `<div style="display:flex;align-items:center;gap:6px;margin:2px 0"><span style="display:inline-block;flex:none;width:11px;height:11px;box-sizing:border-box;${css}"></span><span>${text}${extra}</span></div>`;
     const byState = {};
-    w.towns.forEach(t => { const r = find(t.pn), st = r ? stateOf(r) : '?'; byState[st] = (byState[st] || 0) + 1; });
+    mapShown(w).forEach(t => { const r = find(t.pn), st = r ? stateOf(r) : '?'; byState[st] = (byState[st] || 0) + 1; });
     const rows = Object.values(recs).map(r => ({ r, n: w.towns.filter(t => t.pn === r.name.toLowerCase()).length })).filter(x => x.n).sort((a, b) => b.n - a.n);
     return `<b>Legend</b>
       ${sw('background:#bcd9f2', 'Island with players')}${sw('border:2px solid #19c519', `Island with your towns (${own.length})`)}
       <div style="margin-top:4px;color:${COLOR.dim}">Followed players' towns</div>
       ${['friend', 'neutral', 'enemy', '?'].map(k => sw(`background:${STATE_STYLE[k].c};border:1px solid #000`, k === '?' ? 'status not set' : STATE_STYLE[k].t, ` <span style="color:${COLOR.dim}">${byState[k] || 0}</span>`)).join('')}
       <div style="color:${COLOR.dim}">A box split in four: players with different statuses on that island.</div>
-      ${rows.length ? `<div style="margin-top:4px;color:${COLOR.dim}">Players on the map</div>${rows.map(({ r, n }) => sw(`background:${STATE_STYLE[stateOf(r)].c};border:1px solid #000`, `<a class="tntPtGo" data-go-player="${esc(rk(r))}">${esc(r.name)}</a>${r.allyTag ? ` <span style="color:${COLOR.dim}">[${esc(r.allyTag)}]</span>` : ''}`, ` <span style="color:${COLOR.dim}">${n}</span>`)).join('')}` : ''}
+      ${rows.length ? `<div style="margin-top:4px;color:${COLOR.dim}">Players on the map (untick to hide)</div>${rows.map(({ r, n }) => `<div style="display:flex;align-items:center;gap:4px;${r.mapHidden ? 'opacity:.5;' : ''}"><input type="checkbox" class="tntMapShow" data-show-name="${esc(rk(r))}" title="Show this player on the map" style="margin:0;flex:none"${r.mapHidden ? '' : ' checked'} />${sw(`background:${STATE_STYLE[stateOf(r)].c};border:1px solid #000`, `<a class="tntPtGo" data-go-player="${esc(rk(r))}">${esc(r.name)}</a>${r.allyTag ? ` <span style="color:${COLOR.dim}">[${esc(r.allyTag)}]</span>` : ''}`, ` <span style="color:${COLOR.dim}">${n}</span>`)}</div>`).join('')}` : ''}
       <div style="margin-top:6px;color:${COLOR.dim}">World data loaded ${ago(w.at)} ago (may lag the game). Click an island for its players. Change a player's status in the player view to recolour.</div>`;
 }
 // the side panel for a clicked island: every player and town there (from the world data kept in memory), ours and followed players marked
@@ -992,7 +994,8 @@ function mapTip(n) {
     const root = tnt.data.storage.playerTracker || {}, w = root.world;
     if (!w) return '';
     const x = Math.floor(n / 100), y = n % 100;
-    const here = w.towns.filter(t => t.x === x && t.y === y);
+    const here = mapShown(w).filter(t => t.x === x && t.y === y);
+    const hidden = w.towns.filter(t => t.x === x && t.y === y).length - here.length;
     const mine = Object.values(tnt.data.storage.city || {}).filter(c => { const m = c && /(\d+)\s*:\s*(\d+)/.exec(String(c.cityIslandCoords || '')); return m && +m[1] === x && +m[2] === y; });
     const players = new Map();
     here.forEach(t => { const r = find(t.pn), k = r ? rk(r) : t.pn; const o = players.get(k) || { r, name: r ? r.name : t.pn, ally: (r && r.allyTag) || t.a, towns: [] }; o.towns.push(t); players.set(k, o); });
@@ -1008,7 +1011,7 @@ function mapTip(n) {
         tag: `${here.length} followed town${here.length === 1 ? '' : 's'}`,
         extraBars: groups.length > 1 ? [segBar({ segs: groups.map(g => ({ n: sum(g.list), color: STATE_STYLE[g.k].c })) })] : [],
         chipLines: frames.map(f => [f]),
-        notes: [mine.length ? `<span style="color:#1b8f1b">Your towns here: ${mine.map(c => esc(c.name)).join(', ')}</span>` : '', others ? `${others} more town${others === 1 ? '' : 's'} of players you do not follow.` : '', 'Click for the full list.'],
+        notes: [mine.length ? `<span style="color:#1b8f1b">Your towns here: ${mine.map(c => esc(c.name)).join(', ')}</span>` : '', others ? `${others} more town${others === 1 ? '' : 's'} of players you do not follow.` : '', hidden ? `${hidden} town${hidden === 1 ? '' : 's'} of players hidden on the map.` : '', 'Click for the full list.'],
         footer: `World data ${ago(w.at)} old`
     });
 }
@@ -1025,7 +1028,7 @@ function mapView() {
         const sel = mapSel != null ? `<rect x="${Math.floor(mapSel / 100) * C - 1.5}" y="${(mapSel % 100) * C - 1.5}" width="${C + 2}" height="${C + 2}" fill="none" stroke="#e08a00" stroke-width="1.6"/>` : '';
         // one box per island; players with different statuses split it into four coloured quarters
         const isl = new Map();
-        w.towns.forEach(t => { const k = t.x * 100 + t.y; if (!isl.has(k)) isl.set(k, []); isl.get(k).push(t); });
+        mapShown(w).forEach(t => { const k = t.x * 100 + t.y; if (!isl.has(k)) isl.set(k, []); isl.get(k).push(t); });
         const dots = [...isl.values()].map(towns => {
             const list = towns.map(t => { const r = find(t.pn); return { t, r, st: r ? stateOf(r) : '?' }; });
             const x = towns[0].x * C - 1, y = towns[0].y * C - 1, S = C + 1, h = S / 2;
@@ -1821,6 +1824,8 @@ function onClick(e) {
         rerender();
         return;
     }
+    const show = t.closest('.tntMapShow');
+    if (show) { const r = recOf(show.getAttribute('data-show-name')); if (r) { if (show.checked) delete r.mapHidden; else r.mapHidden = true; save(); rerender(); } return; }
     if (t.closest('.tntMapClear')) { e.preventDefault(); mapSel = null; rerender(); return; }
     const zoomBtn = t.closest('.tntMapZoom');
     if (zoomBtn) { e.preventDefault(); const sv = document.querySelector('.tntMapSvg'); if (sv) { const f = Number(zoomBtn.getAttribute('data-zoom')); if (f) mapZoomAt(sv, f); else mapSetView(sv, -4, -4, MAP_FULL); } return; }

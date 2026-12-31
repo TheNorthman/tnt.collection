@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### World map: hide players (3.6.0-dev.41)
+- Ronny: each player in the map legend has a tick box; an unticked player's towns are not drawn (and not in the island tooltip), and the choice is remembered. The list for a clicked island still shows everyone.
+
 ### World map: green border marks your islands (3.6.0-dev.40)
 - Ronny: the islands where you have towns get a green border on their square instead of the green circle.
 
