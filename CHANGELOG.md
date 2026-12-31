@@ -47,7 +47,7 @@
 - Ronny: with "Hide finished columns" on, Happiness was hidden although no town was full. It now hides only when every town is full and above 0 and below 90.
 
 ### Right click on Happiness sets the wine (3.6.0-dev.23)
-- Ronny: right click a town's Happiness cell, or the column header for all towns: **Set to optimal** (the least wine that still lets the town fill its housing) or **Set to max**. A window shows wine per hour and Happiness before and after; **Set wine** serves it town by town. Not yet tried in the game.
+- Ronny: right click a town's Happiness cell, or the column header for all towns: **Set to optimal** (the least wine that still lets the town fill its housing) or **Set to max**. A window shows wine per hour and Happiness before and after; **Set wine** serves it town by town. Confirmed by Ronny in the game on 2026-12-31 (at dev.37).
 
 ### Dev report records the Tavern's wine form (3.6.0-dev.22)
 - For the coming right click menu on Happiness: the wine levels and the request behind "Cheers!" are needed first. Dev builds only.

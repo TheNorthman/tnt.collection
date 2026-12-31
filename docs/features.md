@@ -349,7 +349,7 @@ The **Navy** table has the same handles for a Big Full Navy: 35 Steam Rams, 84 B
 - **Transport cells** (dev.5, dev.19, dev.20): the time shown is the earliest real arrival; Army and Navy cells show up to 5 transport lines laid out as in the Resources table, soonest on top, and rows keep their height.
 - **Town Hall growth** (dev.21): the figure read last wins (Town Hall or Tavern), and opening a Town Hall updates the tables at once.
 - **Occupiers and blockaders** (dev.1-4) become tracked players, see Known limitations.
-- **Happiness right click menu** (dev.23, dev.32-35): set the wine of one town or all, see the Happiness column above. Not yet tried in the game.
+- **Happiness right click menu** (dev.23, dev.32-35): set the wine of one town or all, see the Happiness column above. Confirmed by Ronny in the game (2026-12-31).
 - **Happiness column** (dev.24): "Hide finished columns" hides it only when every town is also full.
 - **Unit cells** (dev.25-31): stacked "+x" figures, finished training and counts from the Town News and the Barracks / Shipyard, see the Army and Navy sections above.
 - **World map** (dev.36-37): islands with mixed statuses split in four, game-style hover tooltip, see World map above.
