@@ -100,13 +100,12 @@ function groupOfColumns(row0Cells) {
     return map;
 }
 
-// The gear button that toggles config mode: at the right end of the table's top (category) header row. It is absolutely positioned,
-// so the header cell only gets room for it (class tnt_gear_cell) and the row keeps its height.
+// The gear button that toggles config mode: at the right end of the first cell of the table's top (category) header row, the cell that
+// holds the panel buttons (play, refresh, eye). It is absolutely positioned, so the cell and the table keep their size.
 export function addConfigButton(html, type, on) {
     if (typeof html !== 'string' || !html.includes('tnt_subcategory_header')) return html;
-    const rowEnd = html.indexOf('</tr>');
-    const end = html.lastIndexOf('</th>', rowEnd), start = html.lastIndexOf('<th ', end);
-    if (rowEnd < 0 || end < 0 || start < 0) return html;
+    const start = html.indexOf('<th '), end = html.indexOf('</th>', start);
+    if (start < 0 || end < 0 || end > html.indexOf('</tr>')) return html;
     const cell = html.slice(start, end).replace('class="', 'class="tnt_gear_cell ');
     const button = `<span class="tnt_gear${on ? ' tnt_gear_on' : ''}" data-config-table="${type}" title="Configure the table (click again to leave)"></span>`;
     return html.slice(0, start) + cell + button + html.slice(end);
@@ -160,7 +159,7 @@ export function applyConfigMode(html, o) {
         if (ri === last) {
             // fewer towns than option lines: the rest of the lines go in front of the footer, built on the last town's row
             for (let line = last - 2; line < lines.length; line++) out += optionRow(open[last - 1].replace('tnt_selected', 'tnt_cfg_sel'), lines[line], keys, qkeys, cellsOf[last - 1]);
-            out += `<tr>${`<td class="tnt_config_footer tnt_left" colspan="${n}" style="padding:4px;border:1px solid #000;background-color:#faeac6;font-size:12px;color:#542C0F;">Click <span class="tnt_gear_ico"></span> in the top bar to leave config mode</td>`}</tr>`;
+            out += `<tr>${`<td class="tnt_config_footer tnt_left" colspan="${n}" style="padding:4px;border:1px solid #000;background-color:#faeac6;font-size:12px;color:#542C0F;">Click <span class="tnt_gear_ico"></span> at the top left to leave config mode</td>`}</tr>`;
             return;
         }
         const line = ri - 2;

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Table config button stays in the first header cell (3.6.0-dev.43)
+- Ronny: the gear sits at the right end of the first top header cell, beside play, refresh and eye, not at the far right of the table.
+
 ### Table config button in the top header bar (3.6.0-dev.42)
 - Ronny: the gear moved from beside "City" to the right end of the table's top header bar (Resources, Buildings, Army, Navy). It looks like the other panel buttons, has a new drawn gear icon, and shows pressed in with a green frame while config mode is on.
 

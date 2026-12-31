@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.42
+// @version      3.6.0-dev.43
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12069,9 +12069,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   }
   function addConfigButton(html, type, on) {
     if (typeof html !== "string" || !html.includes("tnt_subcategory_header")) return html;
-    const rowEnd = html.indexOf("</tr>");
-    const end = html.lastIndexOf("</th>", rowEnd), start = html.lastIndexOf("<th ", end);
-    if (rowEnd < 0 || end < 0 || start < 0) return html;
+    const start = html.indexOf("<th "), end = html.indexOf("</th>", start);
+    if (start < 0 || end < 0 || end > html.indexOf("</tr>")) return html;
     const cell = html.slice(start, end).replace('class="', 'class="tnt_gear_cell ');
     const button = `<span class="tnt_gear${on ? " tnt_gear_on" : ""}" data-config-table="${type}" title="Configure the table (click again to leave)"></span>`;
     return html.slice(0, start) + cell + button + html.slice(end);
@@ -12125,7 +12124,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       }
       if (ri === last) {
         for (let line2 = last - 2; line2 < lines2.length; line2++) out += optionRow(open[last - 1].replace("tnt_selected", "tnt_cfg_sel"), lines2[line2], keys, qkeys, cellsOf[last - 1]);
-        out += `<tr>${`<td class="tnt_config_footer tnt_left" colspan="${n2}" style="padding:4px;border:1px solid #000;background-color:#faeac6;font-size:12px;color:#542C0F;">Click <span class="tnt_gear_ico"></span> in the top bar to leave config mode</td>`}</tr>`;
+        out += `<tr>${`<td class="tnt_config_footer tnt_left" colspan="${n2}" style="padding:4px;border:1px solid #000;background-color:#faeac6;font-size:12px;color:#542C0F;">Click <span class="tnt_gear_ico"></span> at the top left to leave config mode</td>`}</tr>`;
         return;
       }
       const line = ri - 2;
@@ -19243,9 +19242,9 @@ body[data-tnt] #tnt_info_resources th[data-col-key] {
 }
 
 /* Config mode (gear button in the City header of the tables) */
-/* Config mode (gear button at the right end of the top header row). Same box as the other panel buttons; the drawn gear follows the eye
+/* Config mode (gear button at the right end of the first top header cell). Same box as the other panel buttons; the drawn gear follows the eye
    (cream with a dark outline, brown centre). On = green frame like the shown table's view button, pressed in, green centre. */
-body[data-tnt] th.tnt_gear_cell:not(#_):not(#_):not(#_):not(#_) { position: relative; padding-right: 24px !important; }
+body[data-tnt] th.tnt_gear_cell:not(#_):not(#_):not(#_):not(#_) { position: relative; }
 body[data-tnt] span.tnt_gear { position: absolute; right: 3px; top: 50%; margin-top: -9px; box-sizing: border-box; display: block; pointer-events: auto; }
 body[data-tnt] span.tnt_gear:before, body[data-tnt] .tnt_gear_ico { content: ""; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 1.5h4l.6 3 1.4.6 2.6-1.7 2.8 2.8-1.7 2.6.6 1.4 3 .6v4l-3 .6-.6 1.4 1.7 2.6-2.8 2.8-2.6-1.7-1.4.6-.6 3h-4l-.6-3-1.4-.6-2.6 1.7-2.8-2.8 1.7-2.6-.6-1.4-3-.6v-4l3-.6.6-1.4-1.7-2.6 2.8-2.8 2.6 1.7 1.4-.6z' fill='%23fff8dc' stroke='%23333' stroke-width='1.6' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='12' r='3.8' fill='%23542c0f' stroke='%23333' stroke-width='1.2'/%3E%3C/svg%3E") center / contain no-repeat; }
 body[data-tnt] span.tnt_gear:before { position: absolute; top: 1px; left: 1px; right: 1px; bottom: 1px; }
