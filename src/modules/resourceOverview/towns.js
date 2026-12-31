@@ -11,10 +11,22 @@ function same(a, b) {
     return Object.keys(a).length === keys.length && keys.every(k => a[k] === b[k] || (k === 'capacity' && a[k] && b[k] && JSON.stringify(a[k]) === JSON.stringify(b[k])));
 }
 
+// One drawing asks for the same towns hundreds of times and every answer of the API is a fresh copy, so the API is asked once per
+// run of the script: the answers are forgotten as soon as the current run ends, before anything new can arrive from the game.
+const asked = new Map();
+function figures(id) {
+    let f = asked.get(String(id));
+    if (!f) {
+        if (!asked.size) queueMicrotask(() => asked.clear());
+        const api = tnt.ikariam.get?.city;
+        asked.set(String(id), f = { res: api?.resources?.(id), prod: api?.production?.(id) });
+    }
+    return f;
+}
+
 function fromApi(id, record) {
     if (!record) return record;
-    const api = tnt.ikariam.get?.city;
-    const res = api?.resources?.(id), prod = api?.production?.(id);
+    const { res, prod } = figures(id);
     const out = { ...record };
     const put = (key, value) => { if (Number.isFinite(value)) out[key] = value; };
     for (const k of GOODS) put(k, res?.[k]);

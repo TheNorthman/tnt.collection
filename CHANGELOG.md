@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### The tables ask the API less often (3.6.0-dev.68)
+- dev.67 asked the API for each town hundreds of times in one drawing. It now asks once per drawing.
+
 ### Stock, storage and production in the tables come from the API (3.6.0-dev.67)
 - The Resources table and its total row, the resource tooltips and the shipping window now take stock, storage capacity and production from the API (`get.city.resources`, `get.city.production`), so all of them show the same, newest figure. The town record only answers for what the API has not seen.
 

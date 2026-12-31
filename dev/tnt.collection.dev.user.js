@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.67
+// @version      3.6.0-dev.68
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3398,8 +3398,8 @@
       seedWorkshop(saved2) {
         if (saved2 && !Object.keys(facts.all("player")).some((k) => k.startsWith("workshop."))) w.workshop({ damage: saved2.damage, armor: saved2.armor, cargo: saved2.cargo }, { source: "saved", at: saved2.seenAt || 0 });
       },
-      building(id, key2, figures, opts) {
-        facts.put(id, Object.fromEntries(Object.entries(figures).map(([k, v]) => [`view.${key2}.${k}`, v])), opts);
+      building(id, key2, figures2, opts) {
+        facts.put(id, Object.fromEntries(Object.entries(figures2).map(([k, v]) => [`view.${key2}.${k}`, v])), opts);
       },
       upkeep({ army: army2, fleet: fleet2 } = {}, opts) {
         facts.put("player", { "upkeep.army": army2, "upkeep.fleet": fleet2 }, opts);
@@ -3817,12 +3817,12 @@
     }
     function reply(tuples) {
       if (!pending2 || !Array.isArray(tuples)) return;
-      const figures = tuples.find((t) => Array.isArray(t) && t[0] === "updateTemplateData" && t[1]?.js_TownHallMaxInhabitants !== void 0);
-      if (!figures || !tuples.some((t) => Array.isArray(t) && t[0] === "provideFeedback")) return;
+      const figures2 = tuples.find((t) => Array.isArray(t) && t[0] === "updateTemplateData" && t[1]?.js_TownHallMaxInhabitants !== void 0);
+      if (!figures2 || !tuples.some((t) => Array.isArray(t) && t[0] === "provideFeedback")) return;
       const p = pending2;
       pending2 = null;
       const ok = parseWineReply(tuples).ok;
-      trace("Save reply", { ok, waiting: p.workers, template: JSON.stringify(Object.fromEntries(Object.entries(figures[1]).filter(([k]) => /Graph(Citizens|WoodWorkers|SpecialWorkers|Scientists|Priests)$/.test(k)))).slice(0, 600) });
+      trace("Save reply", { ok, waiting: p.workers, template: JSON.stringify(Object.fromEntries(Object.entries(figures2[1]).filter(([k]) => /Graph(Citizens|WoodWorkers|SpecialWorkers|Scientists|Priests)$/.test(k)))).slice(0, 600) });
       if (ok && now() - p.at <= ORDER_MS3 && p.cityId === currentCity()) store2(p.cityId, p.workers, { source: "order", at: now() });
     }
     function start() {
@@ -4116,13 +4116,13 @@
       if (!win || win.node !== node || win.kind !== kind) win = { node, cityId: city, kind, queue: null, bars: "", counts: null, box: null };
       if (win.cityId !== city) return;
       const box2 = doc.getElementById("unitConstructionList"), counts = ownedFromPage(doc), at = now();
-      const figures = Object.keys(counts).length > 0;
+      const figures2 = Object.keys(counts).length > 0;
       if (box2 && win.box !== box2) {
         win.box = box2;
         watch(box2, check);
       }
       const html = box2 ? box2.outerHTML : "", parsed = parseTrainingQueue(html);
-      const complete = box2 ? parsed.length === html.split(/class="unitConstructionBlock"/).length - 1 : figures;
+      const complete = box2 ? parsed.length === html.split(/class="unitConstructionBlock"/).length - 1 : figures2;
       let news = false;
       if (complete) {
         const batches = withTimes(parsed, at);
@@ -4134,7 +4134,7 @@
           news = true;
         }
       }
-      if (figures && JSON.stringify(counts) !== win.counts) {
+      if (figures2 && JSON.stringify(counts) !== win.counts) {
         win.counts = JSON.stringify(counts);
         store2.units(city, kind, counts, { source: "window", at });
         news = true;
@@ -4472,12 +4472,12 @@
         }
       }
       if (offers && armed.typed) return;
-      const figures = offers ? parseOffers(doc, text2) : parseBuildingText(armed.view, text2);
-      if (!figures || JSON.stringify(figures) === armed.key) return;
-      armed.key = JSON.stringify(figures);
+      const figures2 = offers ? parseOffers(doc, text2) : parseBuildingText(armed.view, text2);
+      if (!figures2 || JSON.stringify(figures2) === armed.key) return;
+      armed.key = JSON.stringify(figures2);
       if (offers) armed.typed = true;
-      store2.building(city, key2, figures, { source: "window", at });
-      trace("building read", { city, key: key2, figures });
+      store2.building(city, key2, figures2, { source: "window", at });
+      trace("building read", { city, key: key2, figures: figures2 });
       seen("building", { cityId: city, key: key2, at });
     }
     function check() {
@@ -7571,9 +7571,9 @@
       }));
       ctx.bus.on("ikariam:viewFigures.seen", (e) => guard("building view", () => {
         const { cityId, key: key2 } = e.payload, city = tnt.data.storage.city?.[cityId];
-        const figures = tnt.ikariam.get.city.viewFigures(cityId)?.[key2];
-        if (!city || !figures) return;
-        const { observedAt, ...f } = JSON.parse(JSON.stringify(figures));
+        const figures2 = tnt.ikariam.get.city.viewFigures(cityId)?.[key2];
+        if (!city || !figures2) return;
+        const { observedAt, ...f } = JSON.parse(JSON.stringify(figures2));
         (city.viewFacts || (city.viewFacts = {}))[key2] = { ...city.viewFacts[key2], ...f, seenAt: observedAt };
         tnt.core.storage.save();
         tnt.dataCollector.show();
@@ -12229,10 +12229,19 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     const keys = Object.keys(b);
     return Object.keys(a).length === keys.length && keys.every((k) => a[k] === b[k] || k === "capacity" && a[k] && b[k] && JSON.stringify(a[k]) === JSON.stringify(b[k]));
   }
+  var asked = /* @__PURE__ */ new Map();
+  function figures(id) {
+    let f = asked.get(String(id));
+    if (!f) {
+      if (!asked.size) queueMicrotask(() => asked.clear());
+      const api2 = tnt.ikariam.get?.city;
+      asked.set(String(id), f = { res: api2?.resources?.(id), prod: api2?.production?.(id) });
+    }
+    return f;
+  }
   function fromApi(id, record) {
     if (!record) return record;
-    const api2 = tnt.ikariam.get?.city;
-    const res = api2?.resources?.(id), prod = api2?.production?.(id);
+    const { res, prod } = figures(id);
     const out = { ...record };
     const put = (key2, value) => {
       if (Number.isFinite(value)) out[key2] = value;
@@ -17771,7 +17780,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const diff = avg ? Math.round((pop / avg - 1) * 100) : 0;
       const ord = (i) => `${i}${["th", "st", "nd", "rd"][i % 100 > 10 && i % 100 < 14 ? 0 : Math.min(i % 10, 4) % 4] || "th"}`;
       const cmp = n2 > 1 && me >= 0 ? `<div style="font-weight:bold;color:${diff < 0 ? TIP_COLORS.red : diff > 0 ? TIP_COLORS.green : TIP_COLORS.mute};">${diff > 0 ? "+" : ""}${diff}% vs average</div><div>${ord(me + 1)} of ${n2}</div>` : "";
-      const figures = `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div style="font-size:15px;font-weight:bold;color:#000;white-space:nowrap;">${fmt(pop)}<span style="font-size:10px;color:${TIP_COLORS.mute};"> inhabitants</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};text-align:right;white-space:nowrap;line-height:1.3;">${cmp}</div></div>`;
+      const figures2 = `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div style="font-size:15px;font-weight:bold;color:#000;white-space:nowrap;">${fmt(pop)}<span style="font-size:10px;color:${TIP_COLORS.mute};"> inhabitants</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};text-align:right;white-space:nowrap;line-height:1.3;">${cmp}</div></div>`;
       const goldBar = goldShareBar(cityId);
       if (goldBar) bars.push(goldBar);
       return tip({
@@ -17781,7 +17790,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         extraBars: bars,
         chipLines: goldBar ? [] : [[incomeChip(townIncome(cityId))]],
         notes: [unknown.length > 1 ? "Open this town's Town Hall (and its mine screens) once to split the grey part." : ""].filter(Boolean),
-        footer: figures,
+        footer: figures2,
         age: ageSec(city)
       });
     },
@@ -17810,7 +17819,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const diff = avg ? Math.round((free / avg - 1) * 100) : 0;
       const ord = (i) => `${i}${["th", "st", "nd", "rd"][i % 100 > 10 && i % 100 < 14 ? 0 : Math.min(i % 10, 4) % 4] || "th"}`;
       const cmp = n2 > 1 && me >= 0 ? `<div style="font-weight:bold;color:${diff < 0 ? TIP_COLORS.red : diff > 0 ? TIP_COLORS.green : TIP_COLORS.mute};">${diff > 0 ? "+" : ""}${diff}% vs average</div><div>${ord(me + 1)} of ${n2}</div>` : "";
-      const figures = `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div style="font-size:15px;font-weight:bold;color:#000;white-space:nowrap;">${fmt(free)}<span style="font-size:10px;color:${TIP_COLORS.mute};"> free citizens</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};text-align:right;white-space:nowrap;line-height:1.3;">${cmp}</div></div>`;
+      const figures2 = `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div style="font-size:15px;font-weight:bold;color:#000;white-space:nowrap;">${fmt(free)}<span style="font-size:10px;color:${TIP_COLORS.mute};"> free citizens</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};text-align:right;white-space:nowrap;line-height:1.3;">${cmp}</div></div>`;
       const goldBar = goldShareBar(cityId);
       if (goldBar) bars.push(goldBar);
       return tip({
@@ -17820,7 +17829,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         extraBars: bars,
         chipLines: goldBar ? [] : [[incomeChip(townIncome(cityId))]],
         notes: [rows2.length ? "" : "Mine places show after the mine screen was seen once."],
-        footer: figures,
+        footer: figures2,
         age: ageSec(city)
       });
     },
@@ -18331,14 +18340,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const diff = avg ? Math.round((net - avg) / Math.abs(avg) * 100) : 0;
       const ord = (i) => `${i}${["th", "st", "nd", "rd"][i % 100 > 10 && i % 100 < 14 ? 0 : Math.min(i % 10, 4) % 4] || "th"}`;
       const cmp = n2 > 1 && me >= 0 ? `<div style="font-weight:bold;color:${diff < 0 ? TIP_COLORS.red : diff > 0 ? TIP_COLORS.green : TIP_COLORS.mute};">${diff > 0 ? "+" : ""}${diff}% vs average</div><div>${ord(me + 1)} of ${n2}</div>` : "";
-      const figures = `<div title="${fromHall ? "From the town's Town Hall view" : "From the mine screen (town income)"}; unit assumed per hour" style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div style="font-size:15px;font-weight:bold;color:${net < 0 ? TIP_COLORS.red : "#000"};white-space:nowrap;">${sg(net)}<span style="font-size:10px;color:${TIP_COLORS.mute};"> /h</span> &nbsp;<span style="font-size:13px;">${sg(net * 24)}</span><span style="font-size:10px;color:${TIP_COLORS.mute};"> /24h</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};text-align:right;white-space:nowrap;line-height:1.3;">${cmp}</div></div>`;
+      const figures2 = `<div title="${fromHall ? "From the town's Town Hall view" : "From the mine screen (town income)"}; unit assumed per hour" style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div style="font-size:15px;font-weight:bold;color:${net < 0 ? TIP_COLORS.red : "#000"};white-space:nowrap;">${sg(net)}<span style="font-size:10px;color:${TIP_COLORS.mute};"> /h</span> &nbsp;<span style="font-size:13px;">${sg(net * 24)}</span><span style="font-size:10px;color:${TIP_COLORS.mute};"> /24h</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};text-align:right;white-space:nowrap;line-height:1.3;">${cmp}</div></div>`;
       return tip({
         minWidth: 300,
         title: `Gold \xB7 ${cityLabel(city, cityId)}`,
         topLines: tops,
         extraBars: bars,
         notes: fromHall ? [] : ["From the mine screen (town income). Open this town's Town Hall once for the split into citizens, priests and scientists."],
-        footer: figures,
+        footer: figures2,
         age: ageSec(city)
       });
     },
@@ -18413,14 +18422,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const diff = avg ? Math.round((sat - avg) / Math.abs(avg) * 100) : 0;
       const ord = (i) => `${i}${["th", "st", "nd", "rd"][i % 100 > 10 && i % 100 < 14 ? 0 : Math.min(i % 10, 4) % 4] || "th"}`;
       const cmp = n2 > 1 && me >= 0 ? `<div style="font-weight:bold;color:${diff < 0 ? TIP_COLORS.red : diff > 0 ? TIP_COLORS.green : TIP_COLORS.mute};">${diff > 0 ? "+" : ""}${diff}% vs average</div><div>${ord(me + 1)} of ${n2}</div>` : "";
-      const figures = `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div style="font-size:15px;font-weight:bold;color:#000;white-space:nowrap;">${faceHtml}${fmt(Math.round(sat))}<span style="font-size:10px;color:${TIP_COLORS.mute};"> ${th.mood ? String(th.mood).replace(/</g, "&lt;") : "satisfaction"}</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};text-align:right;white-space:nowrap;line-height:1.3;">${cmp}</div></div>`;
+      const figures2 = `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-top:1px solid ${TIP_COLORS.line};padding-top:3px;"><div style="font-size:15px;font-weight:bold;color:#000;white-space:nowrap;">${faceHtml}${fmt(Math.round(sat))}<span style="font-size:10px;color:${TIP_COLORS.mute};"> ${th.mood ? String(th.mood).replace(/</g, "&lt;") : "satisfaction"}</span></div><div style="font-size:10px;color:${TIP_COLORS.mute};text-align:right;white-space:nowrap;line-height:1.3;">${cmp}</div></div>`;
       return tip({
         minWidth: 280,
         title: `Happiness \xB7 ${cityLabel(city, cityId)}`,
         topLines: tops,
         chipLines: ok(gv) ? [[`<span style="font-size:10px;color:${TIP_COLORS.mute};">growth</span> <span style="color:${gv < 0 ? TIP_COLORS.red : gv > 0 ? TIP_COLORS.green : "#000"};"><b>${gv > 0 ? "+" : ""}${Math.round(gv * 100) / 100}</b> /h</span>`]] : [],
         notes: [groups.length ? "" : "The split into parts shows after this town's Town Hall was opened again."],
-        footer: figures,
+        footer: figures2,
         age: happinessAge(cityId, city)
       });
     },

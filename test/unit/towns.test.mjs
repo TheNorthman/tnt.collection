@@ -5,7 +5,7 @@ globalThis.localStorage = { getItem: () => null, setItem() {} };
 const { tnt } = await import('../../src/core/tnt.js');
 const { town, towns } = await import('../../src/modules/resourceOverview/towns.js');
 
-test('a town is its record with the API figures over it, the record answering only for what the API has not seen', () => {
+test('a town is its record with the API figures over it, the record answering only for what the API has not seen', async () => {
   let res = { wood: 7, wine: null, max: { wood: 90, wine: null } };
   tnt.data = { storage: {} };
   tnt.data.storage.city = { 5: { name: 'A', wood: 1, wine: 2, max: 50, capacity: { wood: 50, wine: 40 }, resourceProduction: 3 } };
@@ -15,6 +15,10 @@ test('a town is its record with the API figures over it, the record answering on
   assert.equal(towns()[5], t);                       // unchanged: the same object
   assert.equal(tnt.data.storage.city[5].wood, 1);    // the record itself is left alone
   res = { ...res, wood: 8 };
+  assert.equal(town(5).wood, 7);                     // the API is asked once per run
+  tnt.data.storage.city[5].name = 'B';
+  assert.equal(town(5).name, 'B');                   // the record is read every time
+  await null;
   assert.equal(town(5).wood, 8);
   assert.equal(town(6), undefined);
 });
