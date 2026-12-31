@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.39
+// @version      3.6.0-dev.40
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -9457,7 +9457,7 @@ ${line}
     });
     const rows2 = Object.values(recs).map((r) => ({ r, n: w.towns.filter((t) => t.pn === r.name.toLowerCase()).length })).filter((x) => x.n).sort((a, b) => b.n - a.n);
     return `<b>Legend</b>
-      ${sw("background:#bcd9f2", "Island with players")}${sw("border:2px solid #1b8f1b;border-radius:50%", `Your towns (${own.length})`)}
+      ${sw("background:#bcd9f2", "Island with players")}${sw("border:2px solid #19c519", `Island with your towns (${own.length})`)}
       <div style="margin-top:4px;color:${COLOR.dim}">Followed players' towns</div>
       ${["friend", "neutral", "enemy", "?"].map((k) => sw(`background:${STATE_STYLE[k].c};border:1px solid #000`, k === "?" ? "status not set" : STATE_STYLE[k].t, ` <span style="color:${COLOR.dim}">${byState[k] || 0}</span>`)).join("")}
       <div style="color:${COLOR.dim}">A box split in four: players with different statuses on that island.</div>
@@ -9553,8 +9553,8 @@ ${line}
         const fill2 = q ? q.map((k, i) => `<rect x="${x + i % 2 * h}" y="${y + Math.floor(i / 2) * h}" width="${h}" height="${h}" fill="${STATE_STYLE[k].c}"/>`).join("") : "";
         return `<g data-misl="${towns[0].x * 100 + towns[0].y}">${fill2}<rect x="${x}" y="${y}" width="${S}" height="${S}" fill="${q ? "transparent" : STATE_STYLE[list[0].st].c}" stroke="#000" stroke-width=".6"/></g>`;
       }).join("");
-      const mine = own.map((o) => `<circle cx="${o.x * C2 + C2 / 2}" cy="${o.y * C2 + C2 / 2}" r="${C2}" fill="none" stroke="#1b8f1b" stroke-width="1.6" data-misl="${o.x * 100 + o.y}"/>`).join("");
-      svg = `<svg class="tntMapSvg" viewBox="${mapVbText()}" style="width:min(100%,calc(100vh - 215px));aspect-ratio:1/1;background:#f3ead0;border:1px solid #d9c98f;display:block;margin:2px auto;cursor:grab;touch-action:none">${occ}${axis}${sel2}${mine}${dots}</svg>
+      const mine = [...new Set(own.map((o) => o.x * 100 + o.y))].map((n2) => `<rect x="${Math.floor(n2 / 100) * C2 - 1}" y="${n2 % 100 * C2 - 1}" width="${C2 + 1}" height="${C2 + 1}" fill="none" stroke="#19c519" stroke-width="1.8" data-misl="${n2}"/>`).join("");
+      svg = `<svg class="tntMapSvg" viewBox="${mapVbText()}" style="width:min(100%,calc(100vh - 215px));aspect-ratio:1/1;background:#f3ead0;border:1px solid #d9c98f;display:block;margin:2px auto;cursor:grab;touch-action:none">${occ}${axis}${dots}${mine}${sel2}</svg>
           `;
     }
     const wait2 = w && Date.now() - w.at < IKA_WAIT;

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### World map: green border marks your islands (3.6.0-dev.40)
+- Ronny: the islands where you have towns get a green border on their square instead of the green circle.
+
 ### npm test works again (3.6.0-dev.39)
 - The equivalence check crashed since dev.134: the dev profiler (`src/core/debug/perf.js`) patched `jQuery.event` without checking that it exists, and the test's jQuery stub has none. It now skips the jQuery patch there. No behaviour change in the game.
 - The equivalence baseline was regenerated (it had not been updated while the check was crashing).

@@ -963,7 +963,7 @@ function mapLegend(w, own, recs) {
     w.towns.forEach(t => { const r = find(t.pn), st = r ? stateOf(r) : '?'; byState[st] = (byState[st] || 0) + 1; });
     const rows = Object.values(recs).map(r => ({ r, n: w.towns.filter(t => t.pn === r.name.toLowerCase()).length })).filter(x => x.n).sort((a, b) => b.n - a.n);
     return `<b>Legend</b>
-      ${sw('background:#bcd9f2', 'Island with players')}${sw('border:2px solid #1b8f1b;border-radius:50%', `Your towns (${own.length})`)}
+      ${sw('background:#bcd9f2', 'Island with players')}${sw('border:2px solid #19c519', `Island with your towns (${own.length})`)}
       <div style="margin-top:4px;color:${COLOR.dim}">Followed players' towns</div>
       ${['friend', 'neutral', 'enemy', '?'].map(k => sw(`background:${STATE_STYLE[k].c};border:1px solid #000`, k === '?' ? 'status not set' : STATE_STYLE[k].t, ` <span style="color:${COLOR.dim}">${byState[k] || 0}</span>`)).join('')}
       <div style="color:${COLOR.dim}">A box split in four: players with different statuses on that island.</div>
@@ -1033,8 +1033,9 @@ function mapView() {
             const fill = q ? q.map((k, i) => `<rect x="${x + (i % 2) * h}" y="${y + Math.floor(i / 2) * h}" width="${h}" height="${h}" fill="${STATE_STYLE[k].c}"/>`).join('') : '';
             return `<g data-misl="${towns[0].x * 100 + towns[0].y}">${fill}<rect x="${x}" y="${y}" width="${S}" height="${S}" fill="${q ? 'transparent' : STATE_STYLE[list[0].st].c}" stroke="#000" stroke-width=".6"/></g>`;
         }).join('');
-        const mine = own.map(o => `<circle cx="${o.x * C + C / 2}" cy="${o.y * C + C / 2}" r="${C}" fill="none" stroke="#1b8f1b" stroke-width="1.6" data-misl="${o.x * 100 + o.y}"/>`).join('');
-        svg = `<svg class="tntMapSvg" viewBox="${mapVbText()}" style="width:min(100%,calc(100vh - 215px));aspect-ratio:1/1;background:#f3ead0;border:1px solid #d9c98f;display:block;margin:2px auto;cursor:grab;touch-action:none">${occ}${axis}${sel}${mine}${dots}</svg>
+        // islands with a town of ours: a green border on the island's square (drawn over the boxes, so a neighbour cannot hide it)
+        const mine = [...new Set(own.map(o => o.x * 100 + o.y))].map(n => `<rect x="${Math.floor(n / 100) * C - 1}" y="${(n % 100) * C - 1}" width="${C + 1}" height="${C + 1}" fill="none" stroke="#19c519" stroke-width="1.8" data-misl="${n}"/>`).join('');
+        svg = `<svg class="tntMapSvg" viewBox="${mapVbText()}" style="width:min(100%,calc(100vh - 215px));aspect-ratio:1/1;background:#f3ead0;border:1px solid #d9c98f;display:block;margin:2px auto;cursor:grab;touch-action:none">${occ}${axis}${dots}${mine}${sel}</svg>
           `;
     }
     const wait = w && Date.now() - w.at < IKA_WAIT;
