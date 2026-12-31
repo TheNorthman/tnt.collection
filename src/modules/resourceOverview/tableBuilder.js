@@ -37,6 +37,7 @@ import { forceBoxes, boxColor, fullSet, FULL_FORCES } from '../../shared/fullFor
 import { moodFace, empireMood } from '../../shared/mood.js';
 import { bind as bindWineMenu } from './wineMenu.js';
 import { bind as bindTroopSend, paint as paintTroopSend } from './troopSend.js';
+import { town, towns } from './towns.js';
 
 // full = the population has reached the housing space (Town Hall view)
 const isTownFull = (city) => Number.isFinite(city?.townHall?.housing) && city.townHall.housing > 0 && Math.round(city.population) >= city.townHall.housing;
@@ -109,7 +110,7 @@ tnt.tableBuilder = {
 
     // Quick jump list: with all four tables switched off the panel only keeps a list of the towns (click = go to that town)
     buildJumpList() {
-        const cities = tnt.data.storage.city || {};
+        const cities = towns();
         const ids = tnt.dataCollector.sortCities();
         if (!ids.length) return '';
         const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
@@ -220,7 +221,7 @@ tnt.tableBuilder = {
 
     buildResourceTable() {
         // Ensure we have the necessary data
-        const cities = tnt.data.storage.city || {};
+        const cities = towns();
         const sortedCityIds = tnt.dataCollector.sortCities();
         const settings = tnt.settings.getResourceDisplaySettings();
         if (this.configMode.resources) for (const k of Object.keys(settings)) if (k.startsWith('show')) settings[k] = true;   // config mode draws every column
@@ -555,7 +556,7 @@ tnt.tableBuilder = {
                 const woodBg = upgrading(isl?.woodUpgradeEnd, isl?.woodLevel) ? '#80404050' : '#fdf7dd';
                 const luxBg = upgrading(isl?.tradegoodUpgradeEnd, isl?.tradegoodLevel) ? '#80404050' : '#fdf7dd';
                 // upgradable: this town's wood covers what is still missing of the donation pool (donations are paid in wood), and no upgrade is running
-                const city0 = tnt.data.storage.city?.[cityId] || {};
+                const city0 = town(cityId) || {};
                 const canUp = (kind, end, level) => {
                     const m = isl?.mines?.[kind];
                     if (!m || upgrading(end, level) || m.level !== level || !(m.required > 0)) return false;
@@ -685,7 +686,7 @@ tnt.tableBuilder = {
         if (type === 'army' ? !settings.showArmy : !settings.showFleet) return '';
         const kind = type === 'army' ? 'army' : 'fleet';
         const defs = kind === 'army' ? TNT_ARMY_UNITS : TNT_FLEET_UNITS;
-        const cities = tnt.data.storage.city || {};
+        const cities = towns();
         const sortedCityIds = tnt.dataCollector.sortCities();
         const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
         if (sortedCityIds.length === 0) return '<div>No city data available</div>';
@@ -793,7 +794,7 @@ tnt.tableBuilder = {
     },
 
     buildBuildingTable() {
-        const cities = tnt.data.storage.city || {};
+        const cities = towns();
         const sortedCityIds = tnt.dataCollector.sortCities();
         const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
         const buildingDefs = TNT_BUILDING_DEFINITIONS;

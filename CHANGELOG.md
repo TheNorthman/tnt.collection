@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Tables and tooltips get their towns from one place (3.6.0-dev.65)
+- First part of step 4 of `docs/architecture/api.md`. The tables and tooltips now ask `towns.js` for a town instead of reading the stored records themselves, so figures can be moved to the API there, group by group.
+- Nothing looks different: the table and tooltips drawn from the same made-up town were identical before and after, in a browser.
+
 ### Islands and other players are in the API (3.6.0-dev.64)
 - Every island you look at is saved with its towns, owners and alliances (the last 60, and always your own islands). Step 3 of `docs/architecture/api.md` is done.
 - New API getters: `get.island.get(id)`, `get.island.list()`, `get.players.get(id)`, `get.players.list()`. A player is identified by id.

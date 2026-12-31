@@ -10,6 +10,7 @@ import { moodFace, faceImg } from '../../shared/mood.js';
 import { wineOutlook } from '../../shared/cityFacts.js';
 import { tip, chip, bar, segBar, iconBar, frame, housingBar, fmt, storageKind, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, productionPerSecond, groupProduction, resourceFacts } from '../../shared/resourceInfo.js';
+import { town, towns } from '../resourceOverview/towns.js';
 // Tooltip/Bubbletip Testing Module
 tnt.tooltip = {
     // Initialize the tooltip system (ensure BubbleTips is ready)
@@ -84,7 +85,7 @@ tnt.tooltip = {
     // and a legend (colour, town, per hour, per 24 h) in the same colours. No help text.
     productionTip(key) {
         const names = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Crystal Glass', sulfur: 'Sulfur' };
-        const prod = Object.values(tnt.data.storage.city || {}).filter(c => c && c.isOwn !== false)
+        const prod = Object.values(towns()).filter(c => c && c.isOwn !== false)
             .map(c => ({ c, f: resourceFacts(c, key) })).filter(x => x.f.perHour !== null && x.f.produced)
             .sort((a, b) => b.f.perHour - a.f.perHour);
         if (key === 'wine') return tnt.tooltip.wineTip(names[key]);
@@ -116,10 +117,10 @@ tnt.tooltip = {
     // Bar 1: production per town (colours), bar 2: what is consumed of it (red) and what is left (green); a deficit fills the bar red.
     // Rows: production, consumption (red), net per hour and per 24 h.
     wineTip(name) {
-        const rows = Object.values(tnt.data.storage.city || {}).filter(c => c && c.isOwn !== false).map(c => {
+        const rows = Object.values(towns()).filter(c => c && c.isOwn !== false).map(c => {
             const f = resourceFacts(c, 'wine');
             const prod = f.produced ? f.perHour : 0, cons = Number.isFinite(f.wineSpending) ? f.wineSpending : 0;
-            const w = wineOutlook(c, Date.now(), (() => { try { const id = Object.keys(tnt.data.storage.city || {}).find(k => tnt.data.storage.city[k] === c); return id ? (cargoTotals(incomingTo(tnt.data.storage.movements, id, Date.now(), 'wine')).wine || 0) : 0; } catch (e) { return 0; } })());
+            const w = wineOutlook(c, Date.now(), (() => { try { const id = Object.keys(towns()).find(k => town(k) === c); return id ? (cargoTotals(incomingTo(tnt.data.storage.movements, id, Date.now(), 'wine')).wine || 0) : 0; } catch (e) { return 0; } })());
             return { c, prod, cons, net: prod - cons, hours: w ? w.coverHours : null };
         }).filter(r => r.prod > 0 || r.cons > 0).sort((a, b) => b.prod - a.prod || b.cons - a.cons);
         if (!rows.length) return tip({ title: `${name} - nothing seen yet` });
@@ -182,7 +183,7 @@ tnt.tooltip = {
         // production of this town, in the last line: the figures big, and how the town does against the other producers of the resource
         let prodFoot = '';
         if (f.produced && f.perHour !== null) {
-            const peers = Object.entries(tnt.data.storage.city || {}).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => ({ id: String(id), h: resourceFacts(c, key) })).filter(x => x.h.produced && x.h.perHour !== null).sort((a, b) => b.h.perHour - a.h.perHour);
+            const peers = Object.entries(towns()).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => ({ id: String(id), h: resourceFacts(c, key) })).filter(x => x.h.produced && x.h.perHour !== null).sort((a, b) => b.h.perHour - a.h.perHour);
             const n = peers.length, me = peers.findIndex(x => x.id === String(cityId));
             const sum = peers.reduce((a, x) => a + x.h.perHour, 0), avg = n ? sum / n : 0;
             const diff = avg ? Math.round((f.perHour / avg - 1) * 100) : 0;
@@ -232,7 +233,7 @@ tnt.tooltip = {
     // Tooltip of a mine cell: the island's mine of this city (levels and upgrade end are island data seen in island view).
     // Returns { html } or null.
     mineInfo(cityId, which) {
-        const city = tnt.data.storage.city?.[cityId];
+        const city = town(cityId);
         const isl = tnt.dataCollector.islandOfCity(cityId);
         if (!city || !isl) return null;
         const wood = which === 'wood';
@@ -305,7 +306,7 @@ tnt.tooltip = {
             // the bonus parts side by side
             // The mine screen's bonus list is as old as the last visit of the screen. The god bonus of this town is in the header of every reply
             // (city.productionBonus; towns on the same god share it, see shared/godBonus.js), so a newer live value replaces the screen's one (and the ratio follows); screen time stays the fallback.
-            const live = liveGodBonus(tnt.data.storage.city, tnt.data.storage.shrine, cityId, wood ? 'wood' : 'tradegood');
+            const live = liveGodBonus(towns(), tnt.data.storage.shrine, cityId, wood ? 'wood' : 'tradegood');
             const liveGod = live?.pct;
             let bonusList = (mine.bonuses || []).map(b => ({ ...b })), ratio = mine.ratio;
             if (Number.isFinite(liveGod) && (live.seenAt > (mine.seenAt || 0) || String(mine.cityId) !== String(cityId))) {
@@ -315,7 +316,7 @@ tnt.tooltip = {
                 if (Number.isFinite(ratio)) ratio += (liveGod - old) / 100;
             }
             // Premium and Cinetheatre bonus of this town from the live header too (a 24h Premium bonus started after the last mine visit)
-            const rec = tnt.data.storage.city?.[cityId], pb = rec?.productionBonus;
+            const rec = town(cityId), pb = rec?.productionBonus;
             if (pb && Number.isFinite(pb.seenAt) && (pb.seenAt > (mine.seenAt || 0) || String(mine.cityId) !== String(cityId))) {
                 [['premium', 'Premium Bonus'], ['adVideo', 'Cinetheater']].forEach(([k, label]) => {
                     const v = pb[wood ? 'wood' : 'tradegood']?.[k];
@@ -440,7 +441,7 @@ tnt.tooltip = {
 
     // The "Next level" frame (cost, have, missing, wait) of one building of one town; { html } or null. Used by the building cell tooltip and the header tooltip.
     nextCostFrame(cityId, b) {
-        const city = tnt.data.storage.city?.[cityId] || tnt.data.storage.foreign?.[cityId] || {};
+        const city = town(cityId) || tnt.data.storage.foreign?.[cityId] || {};
         const icons = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
             const c = tnt.tableBuilder.nextCostInfo(cityId, b);
             if (!c) return null;
@@ -468,7 +469,7 @@ tnt.tooltip = {
                     haveCell = bar(gp, bp, fmt(have), `-${fmt(miss)}`, `Green: have ${fmt(have)}. Brown: ${fmt(coming)} on its way. Orange: ${fmt(made)} produced in ${hrs}h. Red: the rest, still missing`, op);
                     // time until it is all there: the town's own production and the transports on their way together
                     // a transport still loading arrives (time seen) = end of loading, then the journey of its route; the journey is unknown until the route was learned once
-                    const routes = routesWithEstimates(tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.movements?.fleets, tnt.data.storage.city).routes;
+                    const routes = routesWithEstimates(tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.movements?.fleets, towns()).routes;
                     let guess = false;
                     const onWay = incomingTo(tnt.data.storage.movements, cityId, Date.now(), i.resource).map(f => {
                         if (!f.loading) return f;
@@ -560,7 +561,7 @@ tnt.tooltip = {
             const cityId = $el.data('city-id') || ($row.length ? $row.data('city-id') : null);
             if (!cityId) return;
 
-            const storeCity = tnt.data.storage.city?.[cityId];
+            const storeCity = town(cityId);
             const storeForeignCity = tnt.data.storage.foreign?.[cityId];
             const allCities = tnt.get.player.list.cities() || {};
             const cityName = cityLabel(storeCity || storeForeignCity || allCities?.[cityId] || {}, storeCity?.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`);
@@ -596,7 +597,7 @@ tnt.tooltip = {
             const defaultMaxedLvl = def.maxedLvl || 0;
 
             let totalLevel = 0;
-            Object.values(tnt.data.storage.city || {}).forEach(city => {
+            Object.values(towns()).forEach(city => {
                 if (!city.buildings) return;
                 if (key === 'palaceOrColony') {
                     const palace = city.buildings.palace || [];
@@ -610,7 +611,7 @@ tnt.tooltip = {
             });
 
             const allCities = tnt.get.player.list.cities() || {};
-            const city = tnt.data.storage.city?.[cityId] || tnt.data.storage.foreign?.[cityId] || {};
+            const city = town(cityId) || tnt.data.storage.foreign?.[cityId] || {};
             const cityName = cityLabel(city.name ? city : (allCities?.[cityId] || city), city.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`);
 
             let levelSum = 0;
