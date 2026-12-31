@@ -21,4 +21,12 @@ test('a town is its record with the API figures over it, the record answering on
   await null;
   assert.equal(town(5).wood, 8);
   assert.equal(town(6), undefined);
+
+  tnt.ikariam.get.city.wine = () => ({ perHour: 9, bonus: 4 });
+  tnt.ikariam.get.city.happiness = () => ({ satisfaction: 12, estimated: false, mood: 'happy', growth: 2 });
+  await null;
+  const h = town(5);
+  assert.deepEqual([h.wineSpending, h.townHall.satisfaction, h.townHall.mood, h.growthNow], [9, 12, 'happy', 2]);
+  assert.equal(towns()[5], h);                       // still the same object: the figures did not change
+  assert.equal(tnt.data.storage.city[5].townHall, undefined);
 });

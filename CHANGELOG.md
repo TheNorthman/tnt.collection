@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Wine, happiness, scientists and the building queue come from the API (3.6.0-dev.69)
+- The tables and tooltips now take wine used, satisfaction, mood, growth, scientists, workers and the building queue straight from the API. TNT no longer copies them into the stored town records.
+
 ### The tables ask the API less often (3.6.0-dev.68)
 - dev.67 asked the API for each town hundreds of times in one drawing. It now asks once per drawing.
 

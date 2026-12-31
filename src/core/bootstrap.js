@@ -37,8 +37,7 @@ tnt.core.init = function () {
             tnt.core.notification.init();
             tnt.core.options.init();
 
-            // Collect city data (first the data store's figures for every town, they may be newer than the saved records)
-            tnt.dataCollector.applyAllFacts();
+            // Collect city data
             tnt.dataCollector.update();
             tnt.dataCollector.show();
 

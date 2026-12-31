@@ -1,4 +1,4 @@
-// withFacts.js: copies the data store's wine, happiness, building queue and scientists figures into a town record (one way, changes the record). Pure, unit tested.
+// withFacts.js: lays the wine, happiness, building queue, scientists and worker figures of the API over a town (changes the object given; towns.js gives it a copy of the record). Pure, unit tested.
 import { ACADEMY_PLACES } from '../ikariam/static/academy.js';
 
 export function withFacts(city, wine, happiness, queue = null, scientists = null, workers = null) {

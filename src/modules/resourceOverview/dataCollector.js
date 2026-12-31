@@ -1,6 +1,6 @@
 import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
-import { applyFacts, applyAllFacts } from './refresh.js';
+import './refresh.js';
 import { towns } from './towns.js';
 import { pruneCosts } from '../../shared/buildingCosts.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
@@ -8,7 +8,6 @@ import { reapply } from '../../shared/troopLedger.js';
 // dataCollector = Collects and stores resource data
 tnt.dataCollector = {
     drawn: 0,   // counts the drawings of the tables (refresh.js)
-    applyAllFacts,
     // Island mine levels, stored once per island under its coordinates "x:y" and shared by all cities there. The island
     // page (first load or a view reply) carries them in backgroundData; nothing is stored when they are unknown.
     collectIsland() {
@@ -130,7 +129,7 @@ tnt.dataCollector = {
             max: pick(res?.max?.wood, () => tnt.get.city.resources.max()),
             // storage capacity per resource (the game reports one per resource) and wine used per hour (header `wineSpendings`)
             capacity: res?.max && typeof res.max === 'object' ? { ...(prev.capacity || {}), ...Object.fromEntries(Object.entries(res.max).filter(([, v]) => Number.isFinite(v))) } : (prev.capacity || undefined),
-            wineSpending: Number.isFinite(prod?.wineSpending) ? prod.wineSpending : (prev.wineSpending ?? undefined),   // the data store's figure replaces it below
+            wineSpending: Number.isFinite(prod?.wineSpending) ? prod.wineSpending : (prev.wineSpending ?? undefined),
             wood: pick(res?.wood, () => tnt.get.city.resources.wood()),
             wine: pick(res?.wine, () => tnt.get.city.resources.wine()),
             marble: pick(res?.marble, () => tnt.get.city.resources.marble()),
@@ -190,7 +189,6 @@ tnt.dataCollector = {
         // Store in own city data
         for (const k of ['wineServed', 'wineHeaderAtTavern', 'wineBonusNow', 'wineBonusAt', 'moodSeen']) delete cityData[k];   // kept in the data store now (src/ikariam/facts.js)
         tnt.data.storage.city[currentCityId] = cityData;
-        applyFacts(currentCityId);   // wine, satisfaction, mood and growth come from the data store
         tnt.core.storage.save();
         // tnt.dataCollector.show(); // Moved to tnt.core.init() to avoid double updates. Remove if not needed
     },

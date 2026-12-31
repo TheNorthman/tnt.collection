@@ -250,7 +250,7 @@ tnt.tableBuilder = {
         // figure is known, above 0 and below 90 (config mode shows it always)
         if (settings.showHappiness && !this.configMode.resources && tnt.settings.get('cityAutoHideGreen', false) === true && tnt.settings.get('cityHideFinishedHappiness', true) !== false) {
             const done = (id) => {
-                const c = tnt.data?.storage?.city?.[id], v = c?.townHall?.satisfaction;
+                const c = cities[id], v = c?.townHall?.satisfaction;
                 return Number.isFinite(v) && v > 0 && v < 90 && isTownFull(c);
             };
             if (sortedCityIds.length && sortedCityIds.every(done)) settings.showHappiness = false;
@@ -961,7 +961,7 @@ tnt.tableBuilder = {
         });
 
         // premium building queue (city.buildQueue, read from the Building Construction List): a little green arrow when a building of this cell waits in the queue
-        const bq = tnt.data?.storage?.city?.[cityId]?.buildQueue;
+        const bq = town(cityId)?.buildQueue;
         const queued = !!(bq && Array.isArray(bq.items) && buildingArray.some(b => bq.items.some(q => String(q.position) === String(b.position) && (q.level == null || typeof b.level !== 'number' || q.level > b.level + (b.underConstruction ? 1 : 0)))));   // a level reached or being built is not waiting
         // the level the cell will reach when the whole queue is built (single building: "34 ↑37"; several: the sum)
         let queuedTarget = 0;
