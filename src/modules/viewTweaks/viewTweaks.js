@@ -13,7 +13,6 @@ import { parseResearchFlags } from '../../shared/unitAvailability.js';
 import { settleArrivals, bookDepartures, bookNews, transferOf } from '../../shared/troopLedger.js';
 import { storeOwned } from '../../shared/ownedUnits.js';
 import { settleTraining } from '../../shared/trainingQueue.js';
-import { parseUnitProduction, parseBonusNews, parseOccupationNews, serverOffsetMs } from '../../shared/townNews.js';
 import { estimateTroopJourney } from '../../ikariam/troopView.js';
 import { tnt } from '../../core/tnt.js';
 import { watchDonations } from './donationBars.js';
@@ -101,45 +100,40 @@ function readWorkshop() {
 }
 
 const PROBE_VIEWS = ['tradingPost', 'branchOffice', 'branchOfficeOwnOffers', 'temple', 'blackMarket', 'embassy', 'cinema', 'barracks', 'shipyard'];
-// Mayor > Town News: finished unit production changes the Army and Navy tables (the counts only change when a town's troops view is read otherwise)
-function readTownNews(tryNo = 1) {
-    const rep = (o) => tnt.debug?.report?.('troops: town news read', { at: new Date().toTimeString().slice(0, 8), tryNo, ...o });
-    try {
-        const root = document.getElementById('tradeAdvisor') || document.getElementById('mainview');
-        if (!root) { rep({ note: 'no #tradeAdvisor / #mainview on screen' }); return; }
-        // Cinetheatre bonuses ("You have activated a bonus ... + 10 % for 12 hrs"): keep when each runs out, per town and kind
-        const bonuses = parseBonusNews(root.innerHTML), offB = bonuses.length ? serverOffsetMs(document.getElementById('GF_toolbar')?.textContent || document.body.textContent.slice(0, 4000)) : null;
-        if (bonuses.length && offB !== null) {
-            let saved = false;
-            const ad = (tnt.data.storage.adVideo ||= {});   // the Cinetheatre bonus is for the whole account, not per town
-            for (const b of bonuses) {
-                const startAt = Date.UTC(b.y, b.mo - 1, b.d, b.h, b.mi) - offB, cur = ad[b.kind];
-                if (cur && cur.startAt >= startAt) continue;
-                ad[b.kind] = { pct: b.pct, startAt, endAt: startAt + b.hours * 3600000, town: b.cityId }; saved = true;
-            }
-            if (saved) { tnt.core.storage.save(); try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ } }
-            tnt.debug?.report?.('cinetheatre: bonuses from town news', { at: new Date().toTimeString().slice(0, 8), rows: bonuses.length, stored: tnt.data.storage.adVideo });
+// Mayor > Town News (read by src/ikariam/townNewsWatch.js): finished unit production changes the Army and Navy tables (the counts only change
+// when a town's troops view is read otherwise), Cinetheatre bonuses get their end time, occupations go to the player tracker.
+function bookTownNews(at) {
+    const news = tnt.ikariam.get.player.townNews();
+    if (!news) return;
+    const rows = (k) => (news[k] && news[k].observedAt >= at ? JSON.parse(JSON.stringify(news[k].items)) : []);   // only what this page showed
+    const off = news.serverOffsetMs, rep = (o) => tnt.debug?.report?.('troops: town news read', { at: new Date().toTimeString().slice(0, 8), ...o });
+    const bonuses = rows('bonuses');
+    if (bonuses.length && off !== null) {
+        let saved = false;
+        const ad = (tnt.data.storage.adVideo ||= {});   // the Cinetheatre bonus is for the whole account, not per town
+        for (const b of bonuses) {
+            const startAt = Date.UTC(b.y, b.mo - 1, b.d, b.h, b.mi) - off, cur = ad[b.kind];
+            if (cur && cur.startAt >= startAt) continue;
+            ad[b.kind] = { pct: b.pct, startAt, endAt: startAt + b.hours * 3600000, town: b.cityId }; saved = true;
         }
-        try { const occ = parseOccupationNews(root.innerHTML); if (occ.length) { tnt.core.bus.emit('townNews:occupations', { items: occ }, 'viewTweaks'); tnt.debug?.report?.('town news: occupations', { rows: occ.length, first: occ[0] }); } } catch (err) { /* ignore */ }
-        const items = parseUnitProduction(root.innerHTML);
-        if (!items.length) {
-            rep({ note: 'no unit production rows parsed', trRows: root.querySelectorAll('tr').length, hasText: /Unit production has been completed/i.test(root.textContent) });
-            if (tryNo < 3) setTimeout(() => readTownNews(tryNo + 1), 1500);
-            return;
-        }
-        const off = serverOffsetMs(document.getElementById('GF_toolbar')?.textContent || document.body.textContent.slice(0, 4000));
-        if (off === null) { rep({ items: items.length, note: 'server clock not found, nothing booked' }); return; }
-        const st = tnt.data.storage, ledger = (st.troopLedger ||= { done: {}, entries: [] });
-        const log = [];
-        const did = bookNews(items, ledger, st.city || {}, off, Date.now(), log, st.training || {});
-        const past = (tnt.data.storage.newsLog = [...(tnt.data.storage.newsLog || []), ...log.filter(x => x.why !== 'already handled before')].slice(-60));   // dev: keeps why each row was (not) booked, a later read only says "handled"
-        rep({ offsetH: off / 3600000, rows: items.length, decisions: log, earlier: past });
-        if (did) {
-            tnt.core.storage.save();
-            try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ }
-            tnt.debug?.report?.('troops: town news booked', { at: new Date().toTimeString().slice(0, 8), offsetH: off / 3600000, entries: ledger.entries.slice(-6) });
-        }
-    } catch (e) { rep({ error: String(e && e.stack || e).slice(0, 400) }); }
+        if (saved) { tnt.core.storage.save(); try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ } }
+        tnt.debug?.report?.('cinetheatre: bonuses from town news', { at: new Date().toTimeString().slice(0, 8), rows: bonuses.length, stored: tnt.data.storage.adVideo });
+    }
+    const occ = rows('occupations');
+    if (occ.length) { tnt.core.bus.emit('townNews:occupations', { items: occ }, 'viewTweaks'); tnt.debug?.report?.('town news: occupations', { rows: occ.length, first: occ[0] }); }
+    const items = rows('production');
+    if (!items.length) { rep({ note: 'no unit production rows' }); return; }
+    if (off === null) { rep({ items: items.length, note: 'server clock not found, nothing booked' }); return; }
+    const st = tnt.data.storage, ledger = (st.troopLedger ||= { done: {}, entries: [] });
+    const log = [];
+    const did = bookNews(items, ledger, st.city || {}, off, Date.now(), log, st.training || {});
+    const past = (tnt.data.storage.newsLog = [...(tnt.data.storage.newsLog || []), ...log.filter(x => x.why !== 'already handled before')].slice(-60));   // dev: keeps why each row was (not) booked, a later read only says "handled"
+    rep({ offsetH: off / 3600000, rows: items.length, decisions: log, earlier: past });
+    if (did) {
+        tnt.core.storage.save();
+        try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ }
+        tnt.debug?.report?.('troops: town news booked', { at: new Date().toTimeString().slice(0, 8), offsetH: off / 3600000, entries: ledger.entries.slice(-6) });
+    }
 }
 
 export function applyViewTweaks(view) {
@@ -195,7 +189,7 @@ export function applyViewTweaks(view) {
             }
             break;
         }
-        case 'tradeAdvisor': $('#tradeAdvisor').children('div.contentBox01h').eq(1).hide(); setTimeout(readTownNews, 600); break;
+        case 'tradeAdvisor': $('#tradeAdvisor').children('div.contentBox01h').eq(1).hide(); break;
         case 'militaryAdvisor': $('#militaryAdvisor').find('div.contentBox01h').eq(0).hide(); break;
         case 'researchAdvisor': $('#researchAdvisor').find('div.contentBox01h').eq(1).hide(); break;
         case 'diplomacyAdvisor': $('#tab_diplomacyAdvisor').find('div.contentBox01h').eq(2).hide(); break;
@@ -454,6 +448,7 @@ export const viewTweaksModule = {
             tnt.core.storage.save();
             tnt.dataCollector.show();
         }));
+        ctx.bus.on('ikariam:news.seen', (e) => guard('town news', () => bookTownNews(e.payload.at)));
         ctx.bus.on('ikariam:view.changed', onView);
         ctx.bus.on('ikariam:view.refreshed', onView);
         // An island snapshot without a header (the mine dialog read from a page load) is stored right away.

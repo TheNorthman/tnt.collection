@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### The Town News is read as it is drawn (3.6.0-dev.56)
+- Finished unit production, Cinetheatre bonuses and occupations are read the moment the Town News shows them, also when you turn a page in it, and saved in the data store. Before, it was read once, 0.6 seconds after opening.
+- New API getter: `get.player.townNews()`.
+- Checked in a browser against imitated Town News, not yet in the real game.
+
 ### The Gods' Shrine is read as it is drawn (3.6.0-dev.55)
 - Who worships which deity is read the moment the Worship tab changes, and saved in the data store. Before, it was read after half a second and then at most every 1.5 seconds, so a quick second change could be missed.
 - New API getter: `get.player.shrine()`. It is the first figure of the player as a whole in the store (`ikariam:data.changed` then has `cityId: null`).

@@ -825,6 +825,9 @@
          },
          "shrine": {
           "fn": "o = () => {\n  const f = facts.get(\"player\", \"shrine.worship\");\n  return f ? freeze({ rows: JSON.parse(JSON.stringify(f.value)), observedAt: f.at }) : null;\n};"
+         },
+         "townNews": {
+          "fn": "o = () => {\n  const list = (k) => {\n    const f = facts.get(\"player\", `news.${k}`);\n    return f ? { items: f.value, observedAt: f.at } : null;\n  };\n  const out = { production: list(\"production\"), bonuses: list(\"bonuses\"), occupations: list(\"occupations\") };\n  return Object.values(out).some(Boolean) ? freeze(JSON.parse(JSON.stringify({ ...out, serverOffsetMs: facts.get(\"player\", \"news.serverOffsetMs\")?.value ?? null }))) : null;\n};"
          }
         }
        },
@@ -882,6 +885,9 @@
        },
        "moods": {
         "fn": "o = { f(rows, idOfName, at) {\n  for (const { town, mood } of rows || []) {\n    const id = idOfName(town);\n    if (id && mood) facts.put(id, { \"happiness.mood\": mood }, { source: \"museum\", at });\n  }\n} };"
+       },
+       "news": {
+        "fn": "o = { f(lists, opts) {\n  facts.put(\"player\", Object.fromEntries(Object.entries(lists).map(([k, v]) => [`news.${k}`, v])), opts);\n} };"
        },
        "premiumCitizens": {
         "fn": "o = { f(towns, own, at) {\n  for (const [id, v] of Object.entries(towns || {})) if (own(id)) {\n    facts.put(id, { \"happiness.satisfaction\": v.satisfaction }, { source: \"premium\", at, meta: { wineBonus: facts.get(id, \"wine.bonus\")?.value ?? null } });\n    facts.put(id, { \"growth.perHour\": v.growth }, { source: \"premium\", at });\n    w.scientists(id, { count: v.scientists?.n, max: v.scientists?.max }, { source: \"premium\", at });\n  }\n} };"

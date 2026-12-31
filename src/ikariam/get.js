@@ -35,6 +35,12 @@ export function createGetters(observer, live = {}, facts = { get: () => null }) 
         get: {
             view: { current: () => { const v = observer.snapshot().view; return v === null ? null : freeze({ view: v }); } },
             player: {
+                // The Town News rows last seen: { production, bonuses, occupations: { items, observedAt } | null, serverOffsetMs } | null
+                townNews: () => {
+                    const list = (k) => { const f = facts.get('player', `news.${k}`); return f ? { items: f.value, observedAt: f.at } : null; };
+                    const out = { production: list('production'), bonuses: list('bonuses'), occupations: list('occupations') };
+                    return Object.values(out).some(Boolean) ? freeze(JSON.parse(JSON.stringify({ ...out, serverOffsetMs: facts.get('player', 'news.serverOffsetMs')?.value ?? null }))) : null;
+                },
                 // Who worships which deity, as the Gods' Shrine last showed it: { rows: [{ cityId, city, god, since }], observedAt } | null
                 shrine: () => { const f = facts.get('player', 'shrine.worship'); return f ? freeze({ rows: JSON.parse(JSON.stringify(f.value)), observedAt: f.at }) : null; },
                 finances: () => { const p = observer.snapshot().player; return p ? freeze({ ...p, observedAt: observer.snapshot().observedAt.player }) : null; }

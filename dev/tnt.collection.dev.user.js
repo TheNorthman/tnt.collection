@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.55
+// @version      3.6.0-dev.56
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3381,6 +3381,9 @@
       seedShrine(saved2) {
         if (saved2?.rows?.length && !facts.get("player", "shrine.worship")) w.shrine(saved2.rows, { source: "saved", at: saved2.seenAt || 0 });
       },
+      news(lists, opts) {
+        facts.put("player", Object.fromEntries(Object.entries(lists).map(([k, v]) => [`news.${k}`, v])), opts);
+      },
       // take over the training queues earlier versions kept
       seedTraining(records) {
         for (const [id, byKind] of Object.entries(records || {})) for (const kind of ["army", "fleet"]) {
@@ -4131,6 +4134,90 @@
     return { start, check };
   }
 
+  // src/shared/townNews.js
+  var num11 = (s) => parseInt(String(s).replace(/[^\d]/g, ""), 10) || 0;
+  function parseUnitProduction(html) {
+    if (typeof html !== "string") return [];
+    const out = [];
+    for (const tr of html.split(/<tr\b/i).slice(1)) {
+      if (!/Unit production has been completed/i.test(tr)) continue;
+      const city = /cityId=(\d+)/.exec(tr), dt = /class="date"[^>]*>\s*(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})/.exec(tr);
+      if (!city || !dt) continue;
+      const army2 = {}, fleet2 = {};
+      for (const m of tr.matchAll(/class="(army|fleet)ListItem[^"]*?\b(s\d{3})\b[^"]*"[^>]*>\s*<div class="amount">([\d.,\s]+)</g)) {
+        const into = m[1] === "army" ? army2 : fleet2;
+        into[m[2]] = (into[m[2]] || 0) + num11(m[3]);
+      }
+      if (!Object.keys(army2).length && !Object.keys(fleet2).length) continue;
+      out.push({ cityId: city[1], date: `${dt[1]}.${dt[2]}.${dt[3]} ${dt[4]}:${dt[5]}`, y: +dt[3], mo: +dt[2], d: +dt[1], h: +dt[4], mi: +dt[5], army: army2, fleet: fleet2 });
+    }
+    return out;
+  }
+  function serverOffsetMs(text2, now = Date.now()) {
+    const m = /(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2}):(\d{2})/.exec(String(text2 || ""));
+    if (!m) return null;
+    const wall = Date.UTC(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +m[6]);
+    return Math.round((wall - now) / 18e5) * 18e5;
+  }
+  function parseBonusNews(html) {
+    if (typeof html !== "string") return [];
+    const out = [];
+    for (const tr of html.split(/<tr\b/i).slice(1)) {
+      if (!/activated a bonus in the Cinetheater/i.test(tr)) continue;
+      const city = /cityId=(\d+)/.exec(tr), dt = /class="date"[^>]*>\s*(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})/.exec(tr);
+      const text2 = tr.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+      const b = /(Building material|Luxury)[^+]*\+\s*(\d+)\s*%\s*for\s*(\d+)\s*hrs?/i.exec(text2);
+      if (!city || !dt || !b) continue;
+      out.push({ cityId: city[1], kind: /^Building/i.test(b[1]) ? "wood" : "tradegood", pct: +b[2], hours: +b[3], y: +dt[3], mo: +dt[2], d: +dt[1], h: +dt[4], mi: +dt[5] });
+    }
+    return out;
+  }
+  function parseOccupationNews(html) {
+    if (typeof html !== "string") return [];
+    const out = [];
+    for (const tr of html.split(/<tr\b/i).slice(1)) {
+      if (!/has been occupied by/i.test(tr)) continue;
+      const text2 = tr.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
+      const m = /The (city|port of)\s+(.+?),\s+(?:that|which) is on your (?:own )?island,\s+has been occupied by (troops|a fleet) from\s+(.+?)\.(?:\s|$)/i.exec(text2);
+      const dt = /(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})/.exec(text2), city = /cityId=(\d+)/.exec(tr);
+      if (!m || !dt) continue;
+      out.push({ cityId: city ? city[1] : null, kind: /fleet/i.test(m[3]) || /port/i.test(m[1]) ? "sea" : "land", town: m[2].trim(), from: m[4].trim(), date: `${dt[1]}.${dt[2]}.${dt[3]} ${dt[4]}:${dt[5]}`, y: +dt[3], mo: +dt[2], d: +dt[1], h: +dt[4], mi: +dt[5] });
+    }
+    return out;
+  }
+
+  // src/ikariam/townNewsWatch.js
+  function createTownNewsWatch({ doc, store: store2, seen = () => {
+  }, now = () => Date.now(), trace = () => {
+  } }) {
+    let shown = null, last = "";
+    function check() {
+      const root = doc.getElementById("tradeAdvisor");
+      if (!root) {
+        shown = null;
+        return;
+      }
+      const html = root.innerHTML, at = now();
+      const lists = { production: parseUnitProduction(html), bonuses: parseBonusNews(html), occupations: parseOccupationNews(html) };
+      if (!Object.values(lists).some((l) => l.length)) return;
+      const offset = serverOffsetMs(doc.getElementById("GF_toolbar")?.textContent || doc.body.textContent.slice(0, 4e3), at);
+      const key2 = JSON.stringify([lists, offset]);
+      if (root === shown && key2 === last) return;
+      shown = root;
+      last = key2;
+      store2({ ...Object.fromEntries(Object.entries(lists).filter(([, l]) => l.length)), serverOffsetMs: offset }, { source: "window", at });
+      trace("news read", { production: lists.production.length, bonuses: lists.bonuses.length, occupations: lists.occupations.length, serverOffsetMs: offset });
+      seen(at);
+    }
+    function start() {
+      if (typeof MutationObserver === "undefined" || !doc.body) return false;
+      new MutationObserver(check).observe(doc.body, { childList: true, subtree: true });
+      check();
+      return true;
+    }
+    return { start, check };
+  }
+
   // src/ikariam/queueView.js
   function parseQueueBox(html) {
     const h = String(html || ""), town = /[?&;]cityId=(\d+)/.exec(h);
@@ -4312,6 +4399,7 @@
     hall.start();
     townFacts2.seedShrine(tnt.data?.storage?.shrine);
     createShrineWatch({ doc: document, stored: () => facts.get("player", "shrine.worship")?.value ?? null, store: townFacts2.shrine, trace: tracer("shrine") }).start();
+    createTownNewsWatch({ doc: document, store: townFacts2.news, trace: tracer("town news"), seen: (at) => bus.emit("ikariam:news.seen", { at }, "ikariam") }).start();
     townFacts2.seedTraining(tnt.data?.storage?.training);
     createTrainingWatch({
       doc: document,
@@ -4753,6 +4841,15 @@
           return v === null ? null : freeze({ view: v });
         } },
         player: {
+          // The Town News rows last seen: { production, bonuses, occupations: { items, observedAt } | null, serverOffsetMs } | null
+          townNews: () => {
+            const list = (k) => {
+              const f = facts.get("player", `news.${k}`);
+              return f ? { items: f.value, observedAt: f.at } : null;
+            };
+            const out = { production: list("production"), bonuses: list("bonuses"), occupations: list("occupations") };
+            return Object.values(out).some(Boolean) ? freeze(JSON.parse(JSON.stringify({ ...out, serverOffsetMs: facts.get("player", "news.serverOffsetMs")?.value ?? null }))) : null;
+          },
           // Who worships which deity, as the Gods' Shrine last showed it: { rows: [{ cityId, city, god, since }], observedAt } | null
           shrine: () => {
             const f = facts.get("player", "shrine.worship");
@@ -4913,14 +5010,14 @@
     };
   }
   tnt.ikariam = tnt.ikariam || {};
-  var num11 = (v) => {
+  var num12 = (v) => {
     const n2 = Number(v);
     return v === null || v === void 0 || v === "" || !Number.isFinite(n2) ? null : n2;
   };
   var liveResources = () => {
     const r = typeof ikariam !== "undefined" ? ikariam.model?.currentResources : null;
     if (!r) return null;
-    const out = { wood: num11(r.resource), wine: num11(r[1]), marble: num11(r[2]), crystal: num11(r[3]), sulfur: num11(r[4]), population: num11(r.population), citizens: num11(r.citizens) };
+    const out = { wood: num12(r.resource), wine: num12(r[1]), marble: num12(r[2]), crystal: num12(r[3]), sulfur: num12(r[4]), population: num12(r.population), citizens: num12(r.citizens) };
     return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== null));
   };
   Object.assign(tnt.ikariam, createGetters(tnt.ikariam.observer || (tnt.ikariam.observer = createObserver({ bus: tnt.core.bus })), { resources: liveResources }, tnt.ikariam.facts));
@@ -6383,7 +6480,7 @@
   }
 
   // src/shared/buildingFacts.js
-  var num12 = (s) => Number(String(s).replace(/,/g, ""));
+  var num13 = (s) => Number(String(s).replace(/,/g, ""));
   function parseBuildingText(view, text2) {
     const t = String(text2 || "").replace(/\s+/g, " ");
     const take = (re) => {
@@ -6393,22 +6490,22 @@
     const out = {};
     if (view === "temple") {
       let m;
-      if (m = take(/Island faith percentage is ([\d.]+)\s*%/)) out.islandFaith = num12(m[1]);
-      if (m = take(/Conversion rate of your population:\s*([\d.]+)\s*%/)) out.conversion = num12(m[1]);
-      if (m = take(/Faith Barometer\s*(\d+)/)) out.barometer = num12(m[1]);
+      if (m = take(/Island faith percentage is ([\d.]+)\s*%/)) out.islandFaith = num13(m[1]);
+      if (m = take(/Conversion rate of your population:\s*([\d.]+)\s*%/)) out.conversion = num13(m[1]);
+      if (m = take(/Faith Barometer\s*(\d+)/)) out.barometer = num13(m[1]);
     } else if (view === "blackMarket") {
       let m;
-      if (m = take(/Tax break:\s*([\d.]+)\s*%/)) out.tax = num12(m[1]);
+      if (m = take(/Tax break:\s*([\d.]+)\s*%/)) out.tax = num13(m[1]);
       if (m = take(/Offer units\s*(\d+)\s*\/\s*(\d+)/)) {
-        out.offers = num12(m[1]);
-        out.offerSlots = num12(m[2]);
+        out.offers = num13(m[1]);
+        out.offerSlots = num13(m[2]);
       }
     } else if (view === "branchOffice") {
       const m = take(/Current storage capacity\s*:\s*([\d,]+)/);
-      if (m) out.storage = num12(m[1]);
+      if (m) out.storage = num13(m[1]);
     } else if (view === "embassy") {
       const m = take(/Diplomacy Points\s*:\s*(\d+)/);
-      if (m) out.diplomacyPoints = num12(m[1]);
+      if (m) out.diplomacyPoints = num13(m[1]);
     }
     return Object.keys(out).length ? out : null;
   }
@@ -6424,11 +6521,11 @@
       const resource = key2 ? /glass/i.test(key2[1]) ? "crystal" : /sulphur/i.test(key2[1]) ? "sulfur" : key2[1].toLowerCase() : ORDER[offers.length];
       const range = /(\d+)\s*-\s*(\d+)\s*$/.exec(String(tr.textContent || "").replace(/\s+/g, " ").trim());
       const type = String(sel2.selectedOptions?.[0]?.textContent || sel2.value || "").trim();
-      offers.push({ resource, type, amount: num12(ins[0].value), price: num12(ins[1].value), min: range ? num12(range[1]) : null, max: range ? num12(range[2]) : null });
+      offers.push({ resource, type, amount: num13(ins[0].value), price: num13(ins[1].value), min: range ? num13(range[1]) : null, max: range ? num13(range[2]) : null });
     });
     if (!offers.length) return null;
     const g = /Reserved gold for acquisitions:\s*([\d,]+)/.exec(String(text2 || "").replace(/\s+/g, " "));
-    return { offers, reservedGold: g ? num12(g[1]) : null };
+    return { offers, reservedGold: g ? num13(g[1]) : null };
   }
 
   // src/shared/incoming.js
@@ -6565,58 +6662,6 @@
     const missing = have !== null && have < req.level || r && r.has === false;
     const unknown = have === null || r && r.has === null;
     return { building: b, research: r, ok: missing ? false : unknown ? null : true };
-  }
-
-  // src/shared/townNews.js
-  var num13 = (s) => parseInt(String(s).replace(/[^\d]/g, ""), 10) || 0;
-  function parseUnitProduction(html) {
-    if (typeof html !== "string") return [];
-    const out = [];
-    for (const tr of html.split(/<tr\b/i).slice(1)) {
-      if (!/Unit production has been completed/i.test(tr)) continue;
-      const city = /cityId=(\d+)/.exec(tr), dt = /class="date"[^>]*>\s*(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})/.exec(tr);
-      if (!city || !dt) continue;
-      const army2 = {}, fleet2 = {};
-      for (const m of tr.matchAll(/class="(army|fleet)ListItem[^"]*?\b(s\d{3})\b[^"]*"[^>]*>\s*<div class="amount">([\d.,\s]+)</g)) {
-        const into = m[1] === "army" ? army2 : fleet2;
-        into[m[2]] = (into[m[2]] || 0) + num13(m[3]);
-      }
-      if (!Object.keys(army2).length && !Object.keys(fleet2).length) continue;
-      out.push({ cityId: city[1], date: `${dt[1]}.${dt[2]}.${dt[3]} ${dt[4]}:${dt[5]}`, y: +dt[3], mo: +dt[2], d: +dt[1], h: +dt[4], mi: +dt[5], army: army2, fleet: fleet2 });
-    }
-    return out;
-  }
-  function serverOffsetMs(text2, now = Date.now()) {
-    const m = /(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2}):(\d{2})/.exec(String(text2 || ""));
-    if (!m) return null;
-    const wall = Date.UTC(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +m[6]);
-    return Math.round((wall - now) / 18e5) * 18e5;
-  }
-  function parseBonusNews(html) {
-    if (typeof html !== "string") return [];
-    const out = [];
-    for (const tr of html.split(/<tr\b/i).slice(1)) {
-      if (!/activated a bonus in the Cinetheater/i.test(tr)) continue;
-      const city = /cityId=(\d+)/.exec(tr), dt = /class="date"[^>]*>\s*(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})/.exec(tr);
-      const text2 = tr.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
-      const b = /(Building material|Luxury)[^+]*\+\s*(\d+)\s*%\s*for\s*(\d+)\s*hrs?/i.exec(text2);
-      if (!city || !dt || !b) continue;
-      out.push({ cityId: city[1], kind: /^Building/i.test(b[1]) ? "wood" : "tradegood", pct: +b[2], hours: +b[3], y: +dt[3], mo: +dt[2], d: +dt[1], h: +dt[4], mi: +dt[5] });
-    }
-    return out;
-  }
-  function parseOccupationNews(html) {
-    if (typeof html !== "string") return [];
-    const out = [];
-    for (const tr of html.split(/<tr\b/i).slice(1)) {
-      if (!/has been occupied by/i.test(tr)) continue;
-      const text2 = tr.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
-      const m = /The (city|port of)\s+(.+?),\s+(?:that|which) is on your (?:own )?island,\s+has been occupied by (troops|a fleet) from\s+(.+?)\.(?:\s|$)/i.exec(text2);
-      const dt = /(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})/.exec(text2), city = /cityId=(\d+)/.exec(tr);
-      if (!m || !dt) continue;
-      out.push({ cityId: city ? city[1] : null, kind: /fleet/i.test(m[3]) || /port/i.test(m[1]) ? "sea" : "land", town: m[2].trim(), from: m[4].trim(), date: `${dt[1]}.${dt[2]}.${dt[3]} ${dt[4]}:${dt[5]}`, y: +dt[3], mo: +dt[2], d: +dt[1], h: +dt[4], mi: +dt[5] });
-    }
-    return out;
   }
 
   // src/shared/donationShare.js
@@ -6795,68 +6840,57 @@
     }
   }
   var PROBE_VIEWS = ["tradingPost", "branchOffice", "branchOfficeOwnOffers", "temple", "blackMarket", "embassy", "cinema", "barracks", "shipyard"];
-  function readTownNews(tryNo = 1) {
+  function bookTownNews(at) {
     var _a;
-    const rep = (o) => tnt.debug?.report?.("troops: town news read", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), tryNo, ...o });
-    try {
-      const root = document.getElementById("tradeAdvisor") || document.getElementById("mainview");
-      if (!root) {
-        rep({ note: "no #tradeAdvisor / #mainview on screen" });
-        return;
+    const news = tnt.ikariam.get.player.townNews();
+    if (!news) return;
+    const rows2 = (k) => news[k] && news[k].observedAt >= at ? JSON.parse(JSON.stringify(news[k].items)) : [];
+    const off = news.serverOffsetMs, rep = (o) => tnt.debug?.report?.("troops: town news read", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), ...o });
+    const bonuses = rows2("bonuses");
+    if (bonuses.length && off !== null) {
+      let saved2 = false;
+      const ad = (_a = tnt.data.storage).adVideo || (_a.adVideo = {});
+      for (const b of bonuses) {
+        const startAt = Date.UTC(b.y, b.mo - 1, b.d, b.h, b.mi) - off, cur = ad[b.kind];
+        if (cur && cur.startAt >= startAt) continue;
+        ad[b.kind] = { pct: b.pct, startAt, endAt: startAt + b.hours * 36e5, town: b.cityId };
+        saved2 = true;
       }
-      const bonuses = parseBonusNews(root.innerHTML), offB = bonuses.length ? serverOffsetMs(document.getElementById("GF_toolbar")?.textContent || document.body.textContent.slice(0, 4e3)) : null;
-      if (bonuses.length && offB !== null) {
-        let saved2 = false;
-        const ad = (_a = tnt.data.storage).adVideo || (_a.adVideo = {});
-        for (const b of bonuses) {
-          const startAt = Date.UTC(b.y, b.mo - 1, b.d, b.h, b.mi) - offB, cur = ad[b.kind];
-          if (cur && cur.startAt >= startAt) continue;
-          ad[b.kind] = { pct: b.pct, startAt, endAt: startAt + b.hours * 36e5, town: b.cityId };
-          saved2 = true;
-        }
-        if (saved2) {
-          tnt.core.storage.save();
-          try {
-            tnt.dataCollector.show();
-          } catch (err) {
-          }
-        }
-        tnt.debug?.report?.("cinetheatre: bonuses from town news", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), rows: bonuses.length, stored: tnt.data.storage.adVideo });
-      }
-      try {
-        const occ = parseOccupationNews(root.innerHTML);
-        if (occ.length) {
-          tnt.core.bus.emit("townNews:occupations", { items: occ }, "viewTweaks");
-          tnt.debug?.report?.("town news: occupations", { rows: occ.length, first: occ[0] });
-        }
-      } catch (err) {
-      }
-      const items = parseUnitProduction(root.innerHTML);
-      if (!items.length) {
-        rep({ note: "no unit production rows parsed", trRows: root.querySelectorAll("tr").length, hasText: /Unit production has been completed/i.test(root.textContent) });
-        if (tryNo < 3) setTimeout(() => readTownNews(tryNo + 1), 1500);
-        return;
-      }
-      const off = serverOffsetMs(document.getElementById("GF_toolbar")?.textContent || document.body.textContent.slice(0, 4e3));
-      if (off === null) {
-        rep({ items: items.length, note: "server clock not found, nothing booked" });
-        return;
-      }
-      const st = tnt.data.storage, ledger2 = st.troopLedger || (st.troopLedger = { done: {}, entries: [] });
-      const log = [];
-      const did = bookNews(items, ledger2, st.city || {}, off, Date.now(), log, st.training || {});
-      const past = tnt.data.storage.newsLog = [...tnt.data.storage.newsLog || [], ...log.filter((x) => x.why !== "already handled before")].slice(-60);
-      rep({ offsetH: off / 36e5, rows: items.length, decisions: log, earlier: past });
-      if (did) {
+      if (saved2) {
         tnt.core.storage.save();
         try {
           tnt.dataCollector.show();
         } catch (err) {
         }
-        tnt.debug?.report?.("troops: town news booked", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), offsetH: off / 36e5, entries: ledger2.entries.slice(-6) });
       }
-    } catch (e) {
-      rep({ error: String(e && e.stack || e).slice(0, 400) });
+      tnt.debug?.report?.("cinetheatre: bonuses from town news", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), rows: bonuses.length, stored: tnt.data.storage.adVideo });
+    }
+    const occ = rows2("occupations");
+    if (occ.length) {
+      tnt.core.bus.emit("townNews:occupations", { items: occ }, "viewTweaks");
+      tnt.debug?.report?.("town news: occupations", { rows: occ.length, first: occ[0] });
+    }
+    const items = rows2("production");
+    if (!items.length) {
+      rep({ note: "no unit production rows" });
+      return;
+    }
+    if (off === null) {
+      rep({ items: items.length, note: "server clock not found, nothing booked" });
+      return;
+    }
+    const st = tnt.data.storage, ledger2 = st.troopLedger || (st.troopLedger = { done: {}, entries: [] });
+    const log = [];
+    const did = bookNews(items, ledger2, st.city || {}, off, Date.now(), log, st.training || {});
+    const past = tnt.data.storage.newsLog = [...tnt.data.storage.newsLog || [], ...log.filter((x) => x.why !== "already handled before")].slice(-60);
+    rep({ offsetH: off / 36e5, rows: items.length, decisions: log, earlier: past });
+    if (did) {
+      tnt.core.storage.save();
+      try {
+        tnt.dataCollector.show();
+      } catch (err) {
+      }
+      tnt.debug?.report?.("troops: town news booked", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), offsetH: off / 36e5, entries: ledger2.entries.slice(-6) });
     }
   }
   function applyViewTweaks(view) {
@@ -6921,7 +6955,6 @@
       }
       case "tradeAdvisor":
         $("#tradeAdvisor").children("div.contentBox01h").eq(1).hide();
-        setTimeout(readTownNews, 600);
         break;
       case "militaryAdvisor":
         $("#militaryAdvisor").find("div.contentBox01h").eq(0).hide();
@@ -7233,6 +7266,7 @@
         tnt.core.storage.save();
         tnt.dataCollector.show();
       }));
+      ctx.bus.on("ikariam:news.seen", (e) => guard("town news", () => bookTownNews(e.payload.at)));
       ctx.bus.on("ikariam:view.changed", onView);
       ctx.bus.on("ikariam:view.refreshed", onView);
       ctx.bus.on("ikariam:moods.seen", (e) => guard("museum moods", () => {
