@@ -17,6 +17,7 @@ import { createFacts } from './facts.js';
 import { createTownFacts } from './townFacts.js';
 import { createTavernWatch } from './tavernWatch.js';
 import { createAcademyWatch } from './academyWatch.js';
+import { createTownHallWatch } from './townHallWatch.js';
 import { createQueueWatch } from './queueWatch.js';
 
 // The game's own transport dialog: a click while its form is on screen arms the detector for 20 s; the next reply that says
@@ -67,7 +68,7 @@ function startFacts() {
     const isOwn = (id) => own().some(c => String(c.id) === String(id));
     bus.on('ikariam:city.refreshed', (e) => { if (e.payload.parts.includes('header')) for (const id of new Set([e.payload.cityId, observer.snapshot().cityId])) { const c = observer.cityData(id); if (c?.production) townFacts.header(id, c.production.wineSpendings, c.observedAt.production); } });
     bus.on('ikariam:tavern.updated', (e) => townFacts.tavern(e.payload.cityId, observer.cityData(e.payload.cityId)?.tavern));
-    bus.on('ikariam:townhall.seen', (e) => { const c = observer.cityData(e.payload.cityId); townFacts.townHall(e.payload.cityId, c?.townHall, c?.observedAt.townHall); });
+    bus.on('ikariam:townhall.seen', (e) => { const c = observer.cityData(e.payload.cityId); townFacts.townHall(e.payload.cityId, e.payload.figures ?? c?.townHall, c?.observedAt.townHall); });
     bus.on('ikariam:academy.updated', (e) => { const c = observer.cityData(e.payload.cityId); townFacts.scientists(e.payload.cityId, { count: c?.academy?.scientists, max: c?.academy?.maxScientists }, { source: 'academy', at: c?.observedAt.academy }); });
     bus.on('ikariam:premium.citizens', (e) => townFacts.premiumCitizens(e.payload.towns, isOwn, Date.now()));
     bus.on('ikariam:premium.wine', (e) => townFacts.premiumWine(e.payload.towns, isOwn, Date.now()));
@@ -91,6 +92,8 @@ function startFacts() {
         slider: () => { try { return ikariam.controller.sliders.slider_academy || null; } catch { return null; } }
     });
     academy.start();
+    const hall = createTownHallWatch({ trace: tracer('town hall'), currentCity, doc: document, store: townFacts.workers });
+    hall.start();
     const queue = createQueueWatch({
         doc: document, isOwn, stored: (id) => facts.get(id, 'build.queue'), store: townFacts.queue,
         town: () => { const id = observer.snapshot().cityId, c = id !== null && isOwn(id) ? observer.cityData(id) : null; return c ? { cityId: id, buildings: c.buildings, buildingsAt: c.observedAt.buildings ?? 0, costs: c.upgradeCosts } : null; }
@@ -104,7 +107,7 @@ function startFacts() {
         const top = Object.fromEntries(Object.entries(d).filter(([k]) => /construction|upgrade|queue/i.test(k)));
         return { cityId: d.id, top, slots: d.position.map((p, i) => ({ i, building: p?.building, level: p?.level, inConstructionList: p?.inConstructionList, isBusy: p?.isBusy, completed: p?.completed })).filter(p => p.inConstructionList || p.completed || p.isBusy) };
     });
-    return { reply: (r) => { for (const f of [watch.reply, academy.reply, queue.seen]) try { f(r); } catch { /* the others still read */ } } };
+    return { reply: (r) => { for (const f of [watch.reply, academy.reply, hall.reply, queue.seen]) try { f(r); } catch { /* the others still read */ } } };
 }
 
 // A mine dialog opened by the page load itself (?dialog=resource|tradegood): rebuild the pieces a reply would have carried

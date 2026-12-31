@@ -25,13 +25,16 @@ Only files under `src/ikariam` write to the store.
 | `growth.perHour` | Town Hall, Tavern, premium Citizens tab |
 | `scientists.count` | Academy slider data of a reply, Academy window of a page load, accepted Confirm, Town Hall, premium Citizens tab |
 | `scientists.max` | the same Academy and premium sources; `meta.level` = the Academy level it was seen at |
+| `workers.wood`, `workers.luxury`, `workers.priests` | Town Hall view, accepted Town Hall Save |
 | `build.queue` | Building Construction List (source `list`); entries dropped by replies (source `reply`) |
 
-Read with `get.city.wine(id)`, `get.city.happiness(id)`, `get.city.scientists(id)` and `get.city.buildQueue(id)`. The rule for a satisfaction figure after a wine change, and for the smiley that goes with it, is in `src/shared/happiness.js`.
+Read with `get.city.wine(id)`, `get.city.happiness(id)`, `get.city.scientists(id)`, `get.city.workers(id)` and `get.city.buildQueue(id)`. The rule for a satisfaction figure after a wine change, and for the smiley that goes with it, is in `src/shared/happiness.js`.
 
 The Tavern window is read by `src/ikariam/tavernWatch.js`: at the change of the window until the player's first click or key press (the slider only shows a preview), and after "Cheers!" from the level chosen at the click once the reply confirms it.
 
 The Academy is read by `src/ikariam/academyWatch.js` in the same way as the Tavern, except that a window opened by a reply is never read from the page: the reply carries its slider. `withFacts.js` leaves out places seen at another Academy level.
+
+The Town Hall's Save is read by `src/ikariam/townHallWatch.js` (workers, from the form at the click, once confirmed) and `observer.js` `partialTownHall` (the template figures of the reply, which has no view).
 
 The building queue is read by `src/ikariam/queueWatch.js` whenever the list changes on screen, for the town named in its links. While the list is open it decides alone. While it is closed, every reply about the town may only take entries away (`stillWaiting` in `queueView.js`), never add one.
 

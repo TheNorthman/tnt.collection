@@ -13,7 +13,8 @@ export function createAcademyWatch({ doc, currentCity, known, slider, store, now
     let win = null;        // { el, cityId, touched, last }
     let byReply = false;   // the next window comes from a reply
     let pending = null;    // a Confirm click waiting for its reply: { cityId, count, at }
-    const field = () => doc.getElementById('inputScientists');
+    // the Town Hall window has a field of the same name, so the Academy window has to be there
+    const field = () => (doc.getElementById('academy') ? doc.getElementById('inputScientists') : null);
 
     function check() {
         const el = field();

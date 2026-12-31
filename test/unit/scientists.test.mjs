@@ -10,7 +10,7 @@ const saved = (type) => [['updateTemplateData', { js_AcademySlider: {} }], ['pro
 const confirm = { closest: () => ({ id: 'inputWorkersSubmit', value: 'Bestätigen' }) };
 const rig = (known = 0) => {
   const r = { els: {}, city: 1, stored: [], time: 1000, slider: null };
-  r.show = (n, max = 60) => { r.els = { inputScientists: { value: String(n) }, valueWorkers: { textContent: String(n) } }; r.slider = { actualValue: n, maxValue: max }; };
+  r.show = (n, max = 60) => { r.els = { academy: {}, inputScientists: { value: String(n) }, valueWorkers: { textContent: String(n) } }; r.slider = { actualValue: n, maxValue: max }; };
   r.move = (n) => { r.els.inputScientists.value = String(n); r.els.valueWorkers.textContent = String(n); };
   r.watch = createAcademyWatch({ doc: { getElementById: (id) => r.els[id] || null }, currentCity: () => r.city, known: () => known, slider: () => r.slider, store: (id, v, o) => r.stored.push([id, v.count, v.max ?? null, o.source]), now: () => r.time, later() {} });
   return r;
@@ -23,6 +23,10 @@ test('an Academy of the page load is read at its change, once, and never while t
   assert.deepEqual(r.stored, [[1, 41, 60, 'academy']]);
   r.watch.input(); r.move(55); r.watch.check(); assert.equal(r.stored.length, 1);
   const z = rig(40); z.show(0); z.watch.check(); assert.deepEqual(z.stored, [[1, 0, 60, 'academy']]);   // a real 0
+});
+
+test('the Town Hall has a field of the same name: it is not the Academy', () => {
+  const r = rig(); r.show(30); delete r.els.academy; r.watch.check(); assert.deepEqual(r.stored, []);
 });
 
 test('an Academy opened by a reply is not read from the window (the slider came with the reply), before or after it is on the page', () => {

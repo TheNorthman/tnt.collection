@@ -1,5 +1,5 @@
 // withFacts.js: copies the data store's wine, happiness, building queue and scientists figures into a town record (one way, changes the record). Pure, unit tested.
-export function withFacts(city, wine, happiness, queue = null, scientists = null) {
+export function withFacts(city, wine, happiness, queue = null, scientists = null, workers = null) {
     if (queue) city.buildQueue = { count: queue.count, items: queue.items, seenAt: queue.observedAt };
     if (Number.isFinite(wine?.perHour)) city.wineSpending = wine.perHour;
     if (happiness) {
@@ -16,5 +16,6 @@ export function withFacts(city, wine, happiness, queue = null, scientists = null
         city.academy = { scientists: scientists.count, maxScientists: old ? null : scientists.max, seenAt: scientists.observedAt };
         if (scientists.count !== null) city.townHall = { ...(city.townHall || {}), scientists: scientists.count };
     }
+    for (const [from, to] of [['wood', 'woodWorkers'], ['luxury', 'specialWorkers'], ['priests', 'priests']]) if (Number.isFinite(workers?.[from])) city.townHall = { ...(city.townHall || {}), [to]: workers[from] };
     return city;
 }

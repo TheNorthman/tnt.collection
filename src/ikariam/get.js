@@ -70,6 +70,12 @@ export function createGetters(observer, live = {}, facts = { get: () => null }) 
                     const n = facts.get(id, 'scientists.count'), m = facts.get(id, 'scientists.max');
                     return n || m ? freeze({ count: n ? n.value : null, max: m ? m.value : null, maxLevel: m?.meta?.level ?? null, observedAt: n?.at ?? null, maxObservedAt: m?.at ?? null, source: n ? n.source : null }) : null;
                 },
+                // The other jobs set in the Town Hall: { wood, luxury, priests, observedAt }
+                workers: (id) => {
+                    id = resolve(id);
+                    const all = ['wood', 'luxury', 'priests'].map(k => facts.get(id, `workers.${k}`));
+                    return all.some(Boolean) ? freeze({ wood: all[0]?.value ?? null, luxury: all[1]?.value ?? null, priests: all[2]?.value ?? null, observedAt: Math.max(...all.map(f => f?.at ?? 0)) }) : null;
+                },
                 // Upgrades waiting in the premium building queue (not the running one): { count, items: [{ position, level }], observedAt, source }
                 buildQueue: (id) => { const q = facts.get(resolve(id), 'build.queue'); return q ? freeze({ ...q.value, observedAt: q.at, source: q.source }) : null; },
                 core: (id) => { id = resolve(id); return withMeta(id, 'cityInfo', (c) => c.cityInfo); },

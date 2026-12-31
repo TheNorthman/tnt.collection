@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Town Hall "Save" is read (3.6.0-dev.51)
+- Ronny: changing the scientists in the Town Hall and clicking Save did not change the table (dev report: saved 255, TNT kept 256). The reply brings figures but no view, and was ignored. TNT now takes the workers (wood, luxury, scientists, priests) you saved once the game confirms them, and net gold, research and its cost from the reply.
+- Fixed (dev.50): the Academy reader also read the Town Hall window, which has a scientists field of the same name. It now needs the Academy window.
+- New for plugins: `get.city.workers(id)`. Dev report: "town hall: what TNT saw".
+- Checked in a browser against an imitated Town Hall, not yet in the real game.
+
 ### Scientists on the data store (3.6.0-dev.50)
 - The scientists of a town follow the game at once: from the Academy's own slider data, from the number confirmed with "Confirm" when the game accepts it, from the Town Hall and from the premium Citizens tab (every town in one go; the Scientists column ignored it before).
 - An Academy that opens with the page (a click on another town's Academy in the table) is read too; it was not before.

@@ -2,6 +2,7 @@
 // Fields: wine.header (the header's wineSpendings), wine.perHour (what the town really serves), wine.bonus (satisfied citizens from the wine),
 // happiness.satisfaction (meta.wineBonus = the wine bonus it was read with), happiness.mood, growth.perHour,
 // scientists.count, scientists.max (places in the Academy, meta.level = the Academy level it was seen at),
+// workers.wood, workers.luxury, workers.priests (the other jobs of the Town Hall),
 // build.queue (upgrades waiting in the premium building queue: { count, items: [{ position, level }] }, queueWatch.js).
 import { growthOf } from '../shared/growth.js';
 
@@ -26,8 +27,8 @@ export function createTownFacts({ facts, academyLevel = () => null }) {
             if (!th) return;
             const wine = Number.isFinite(th.bonus?.wine) ? th.bonus.wine : null;
             facts.put(id, { 'wine.bonus': wine, 'happiness.mood': th.mood || null, 'growth.perHour': th.growth }, { source: 'townHall', at, batch });
-            facts.put(id, { 'happiness.satisfaction': th.satisfaction }, { source: 'townHall', at, batch, meta: { wineBonus: wine } });
-            facts.put(id, { 'scientists.count': th.scientists }, { source: 'townHall', at, batch });
+            facts.put(id, { 'happiness.satisfaction': th.satisfaction }, { source: 'townHall', at, batch, meta: { wineBonus: wine ?? facts.get(id, 'wine.bonus')?.value ?? null } });
+            facts.put(id, { 'scientists.count': th.scientists, 'workers.wood': th.woodWorkers, 'workers.luxury': th.specialWorkers, 'workers.priests': th.priests }, { source: 'townHall', at, batch });
         },
         premiumCitizens(towns, own, at) {
             for (const [id, v] of Object.entries(towns || {})) if (own(id)) {
@@ -43,6 +44,11 @@ export function createTownFacts({ facts, academyLevel = () => null }) {
             const level = academyLevel(id);
             facts.put(id, { 'scientists.count': count }, opts);
             facts.put(id, { 'scientists.max': max }, { ...opts, meta: Number.isFinite(level) ? { level } : null });
+        },
+        // an accepted Save of the Town Hall
+        workers(id, { wood = null, luxury = null, scientists = null, priests = null }, opts) {
+            facts.put(id, { 'workers.wood': wood, 'workers.luxury': luxury, 'workers.priests': priests }, opts);
+            w.scientists(id, { count: scientists }, opts);
         },
         queue(id, queue, opts) { facts.put(id, { 'build.queue': queue }, opts); },
         // First start with the data store: take over what earlier versions kept in the town records. What is already in the store is left alone.

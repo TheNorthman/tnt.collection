@@ -136,7 +136,7 @@ tnt.dataCollector = {
             crystal: pick(res?.crystal, () => tnt.get.city.resources.crystal()),
             sulfur: pick(res?.sulfur, () => tnt.get.city.resources.sulfur()),
             // Town Hall figures (net gold, growth, satisfaction, ...) from the Town Hall view; stays until that view is seen again
-            townHall: townHall && !(prev.townHall?.seenAt > townHall.observedAt) ? (({ observedAt, stale, ...th }) => ({ ...th, seenAt: observedAt }))(townHall) : (prev.townHall ?? undefined),
+            townHall: townHall && !(prev.townHall?.seenAt > townHall.observedAt) ? (({ observedAt, stale, partial, ...th }) => ({ ...(partial ? prev.townHall : {}), ...th, ...(partial ? { bonus: { ...prev.townHall?.bonus, ...th.bonus } } : {}), seenAt: observedAt }))(townHall) : (prev.townHall ?? undefined),
             tavern: tavern ? (({ observedAt, stale, ...tv }) => ({ ...tv, seenAt: observedAt }))(tavern) : (prev.tavern ?? undefined),
             hasConstruction: false,
             // City level = Town Hall level. The old read of the page's level label was empty in a real game.
