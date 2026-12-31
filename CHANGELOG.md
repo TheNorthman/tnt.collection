@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Full Academies are marked without opening each one (3.6.0-dev.52)
+- Ronny: every Academy was full, but the Scientists column was neither green nor hidden. TNT only knew the number of places after the Academy (or the premium Citizens tab) had been opened. Until then the places now come from the Academy's level (a fixed table, not recorded from the game); what the game shows wins.
+- Hiding the column when every town is full is the existing option "Hide finished columns" for Scientists.
+
 ### Town Hall "Save" is read (3.6.0-dev.51)
 - Ronny: changing the scientists in the Town Hall and clicking Save did not change the table (dev report: saved 255, TNT kept 256). The reply brings figures but no view, and was ignored. TNT now takes the workers (wood, luxury, scientists, priests) you saved once the game confirms them, and net gold, research and its cost from the reply.
 - Fixed (dev.50): the Academy reader also read the Town Hall window, which has a scientists field of the same name. It now needs the Academy window.

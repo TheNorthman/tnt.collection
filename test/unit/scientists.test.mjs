@@ -56,5 +56,13 @@ test('store: Town Hall, premium list and orders all count, the newest wins; plac
   assert.deepEqual(get(), { count: 60, max: 60, maxLevel: 10, observedAt: 30 });
   const town = (lv) => withFacts({ buildings: { academy: [{ level: lv }] }, townHall: { research: 3 } }, null, null, null, get());
   assert.deepEqual(town(10), { buildings: { academy: [{ level: 10 }] }, townHall: { research: 3, scientists: 60 }, academy: { scientists: 60, maxScientists: 60, seenAt: 30 } });
-  assert.equal(town(11).academy.maxScientists, null);
+  assert.equal(town(11).academy.maxScientists, 79);   // seen at another level: the level's own figure
+});
+
+test('places never seen come from the Academy level; a figure of the game wins', () => {
+  const town = (level, sci) => withFacts({ buildings: { academy: level ? [{ level }] : [] } }, null, null, null, sci).academy?.maxScientists;
+  assert.equal(town(24, null), 241);
+  assert.equal(town(30, { count: 334, max: null, maxLevel: null, observedAt: 1 }), 335);
+  assert.equal(town(30, { count: 334, max: 334, maxLevel: 30, observedAt: 1 }), 334);
+  assert.equal(town(0, null), undefined);
 });

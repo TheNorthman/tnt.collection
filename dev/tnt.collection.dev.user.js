@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.51
+// @version      3.6.0-dev.52
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -11647,6 +11647,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     tnt.utils.persistCurrentLayout();
   };
 
+  // src/ikariam/static/academy.js
+  var ACADEMY_PLACES = [0, 8, 12, 16, 22, 28, 35, 43, 51, 60, 69, 79, 89, 100, 111, 122, 134, 146, 159, 172, 185, 198, 212, 227, 241, 256, 271, 287, 302, 318, 335, 351, 368];
+
   // src/shared/withFacts.js
   function withFacts(city, wine, happiness, queue2 = null, scientists = null, workers = null) {
     if (queue2) city.buildQueue = { count: queue2.count, items: queue2.items, seenAt: queue2.observedAt };
@@ -11667,6 +11670,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       city.academy = { scientists: scientists.count, maxScientists: old ? null : scientists.max, seenAt: scientists.observedAt };
       if (scientists.count !== null) city.townHall = { ...city.townHall || {}, scientists: scientists.count };
     }
+    const places = ACADEMY_PLACES[city.buildings?.academy?.[0]?.level];
+    if (places && !Number.isFinite(city.academy?.maxScientists)) city.academy = { ...city.academy || {}, maxScientists: places };
     for (const [from, to] of [["wood", "woodWorkers"], ["luxury", "specialWorkers"], ["priests", "priests"]]) if (Number.isFinite(workers?.[from])) city.townHall = { ...city.townHall || {}, [to]: workers[from] };
     return city;
   }
