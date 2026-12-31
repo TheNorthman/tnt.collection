@@ -22,6 +22,7 @@ import { createTownHallWatch } from './townHallWatch.js';
 import { createTrainingWatch } from './trainingWatch.js';
 import { createShrineWatch } from './shrineWatch.js';
 import { createTownNewsWatch } from './townNewsWatch.js';
+import { createWorkshopWatch } from './workshopWatch.js';
 import { createQueueWatch } from './queueWatch.js';
 
 // The game's own transport dialog: a click while its form is on screen arms the detector for 20 s; the next reply that says
@@ -104,6 +105,8 @@ function startFacts() {
     townFacts.seedShrine(tnt.data?.storage?.shrine);
     createShrineWatch({ doc: document, stored: () => facts.get('player', 'shrine.worship')?.value ?? null, store: townFacts.shrine, trace: tracer('shrine') }).start();
     createTownNewsWatch({ doc: document, store: townFacts.news, trace: tracer('town news'), seen: (at) => bus.emit('ikariam:news.seen', { at }, 'ikariam') }).start();
+    townFacts.seedWorkshop(tnt.data?.storage?.workshop);
+    createWorkshopWatch({ doc: document, store: townFacts.workshop, trace: tracer('workshop'), seen: () => bus.emit('ikariam:workshop.seen', {}, 'ikariam') }).start();
     townFacts.seedTraining(tnt.data?.storage?.training);
     createTrainingWatch({
         doc: document, currentCity, store: townFacts, trace: tracer('barracks and shipyard'),

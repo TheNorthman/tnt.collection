@@ -718,6 +718,9 @@
      },
      "facts": {
       "obj": {
+       "all": {
+        "fn": "o = (id) => JSON.parse(JSON.stringify(towns[String(id)] || {}));"
+       },
        "dump": {
         "fn": "o = () => JSON.parse(JSON.stringify(towns));"
        },
@@ -828,6 +831,9 @@
          },
          "townNews": {
           "fn": "o = () => {\n  const list = (k) => {\n    const f = facts.get(\"player\", `news.${k}`);\n    return f ? { items: f.value, observedAt: f.at } : null;\n  };\n  const out = { production: list(\"production\"), bonuses: list(\"bonuses\"), occupations: list(\"occupations\") };\n  return Object.values(out).some(Boolean) ? freeze(JSON.parse(JSON.stringify({ ...out, serverOffsetMs: facts.get(\"player\", \"news.serverOffsetMs\")?.value ?? null }))) : null;\n};"
+         },
+         "workshop": {
+          "fn": "o = () => {\n  const out = { damage: {}, armor: {}, cargo: {}, observedAt: null };\n  for (const [k, f] of Object.entries(facts.all?.(\"player\") || {})) {\n    const [area, kind, code] = k.split(\".\");\n    if (area !== \"workshop\" || !out[kind]) continue;\n    out[kind][code] = f.value;\n    out.observedAt = Math.max(out.observedAt || 0, f.at);\n  }\n  return out.observedAt === null ? null : freeze(out);\n};"
          }
         }
        },
@@ -910,6 +916,9 @@
        "seedTraining": {
         "fn": "o = { f(records) {\n  for (const [id, byKind] of Object.entries(records || {})) for (const kind of [\"army\", \"fleet\"]) {\n    const r = byKind?.[kind];\n    if (Array.isArray(r?.batches) && !facts.get(id, `training.${kind}`)) w.training(id, kind, r.batches, { source: \"saved\", at: r.seenAt || 0 });\n  }\n} };"
        },
+       "seedWorkshop": {
+        "fn": "o = { f(saved) {\n  if (saved && !Object.keys(facts.all(\"player\")).some((k) => k.startsWith(\"workshop.\"))) w.workshop({ damage: saved.damage, armor: saved.armor, cargo: saved.cargo }, { source: \"saved\", at: saved.seenAt || 0 });\n} };"
+       },
        "shrine": {
         "fn": "o = { f(rows, opts) {\n  facts.put(\"player\", { \"shrine.worship\": rows }, opts);\n} };"
        },
@@ -930,6 +939,9 @@
        },
        "workers": {
         "fn": "o = { f(id, { wood = null, luxury = null, scientists = null, priests = null }, opts) {\n  facts.put(id, { \"workers.wood\": wood, \"workers.luxury\": luxury, \"workers.priests\": priests }, opts);\n  w.scientists(id, { count: scientists }, opts);\n} };"
+       },
+       "workshop": {
+        "fn": "o = { f(levels, opts) {\n  facts.put(\"player\", Object.fromEntries(Object.entries(levels).flatMap(([kind, list]) => Object.entries(list || {}).map(([code, n]) => [`workshop.${kind}.${code}`, n]))), opts);\n} };"
        }
       }
      }

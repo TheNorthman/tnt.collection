@@ -35,6 +35,16 @@ export function createGetters(observer, live = {}, facts = { get: () => null }) 
         get: {
             view: { current: () => { const v = observer.snapshot().view; return v === null ? null : freeze({ view: v }); } },
             player: {
+                // Upgrade levels the player has, as the Workshop showed them: { damage: { s303: 5 }, armor, cargo, observedAt (the newest) } | null
+                workshop: () => {
+                    const out = { damage: {}, armor: {}, cargo: {}, observedAt: null };
+                    for (const [k, f] of Object.entries(facts.all?.('player') || {})) {
+                        const [area, kind, code] = k.split('.');
+                        if (area !== 'workshop' || !out[kind]) continue;
+                        out[kind][code] = f.value; out.observedAt = Math.max(out.observedAt || 0, f.at);
+                    }
+                    return out.observedAt === null ? null : freeze(out);
+                },
                 // The Town News rows last seen: { production, bonuses, occupations: { items, observedAt } | null, serverOffsetMs } | null
                 townNews: () => {
                     const list = (k) => { const f = facts.get('player', `news.${k}`); return f ? { items: f.value, observedAt: f.at } : null; };

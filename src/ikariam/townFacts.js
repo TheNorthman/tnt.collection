@@ -6,6 +6,7 @@
 // training.army / training.fleet (batches of units in training), units.army / units.fleet (figures under the units in Barracks / Shipyard),
 // player: shrine.worship (Gods' Shrine: [{ cityId, city, god, since }], shrineWatch.js),
 // news.production, news.bonuses, news.occupations, news.serverOffsetMs (Town News rows, townNewsWatch.js),
+// workshop.damage.<unit>, workshop.armor.<unit>, workshop.cargo.<ship> (upgrade levels the player has, workshopWatch.js),
 // build.queue (upgrades waiting in the premium building queue: { count, items: [{ position, level }] }, queueWatch.js).
 import { growthOf } from '../shared/growth.js';
 
@@ -58,6 +59,12 @@ export function createTownFacts({ facts, academyLevel = () => null }) {
         shrine(rows, opts) { facts.put('player', { 'shrine.worship': rows }, opts); },
         seedShrine(saved) { if (saved?.rows?.length && !facts.get('player', 'shrine.worship')) w.shrine(saved.rows, { source: 'saved', at: saved.seenAt || 0 }); },
         news(lists, opts) { facts.put('player', Object.fromEntries(Object.entries(lists).map(([k, v]) => [`news.${k}`, v])), opts); },
+        workshop(levels, opts) {
+            facts.put('player', Object.fromEntries(Object.entries(levels).flatMap(([kind, list]) => Object.entries(list || {}).map(([code, n]) => [`workshop.${kind}.${code}`, n]))), opts);
+        },
+        seedWorkshop(saved) {
+            if (saved && !Object.keys(facts.all('player')).some(k => k.startsWith('workshop.'))) w.workshop({ damage: saved.damage, armor: saved.armor, cargo: saved.cargo }, { source: 'saved', at: saved.seenAt || 0 });
+        },
         // take over the training queues earlier versions kept
         seedTraining(records) {
             for (const [id, byKind] of Object.entries(records || {})) for (const kind of ['army', 'fleet']) {

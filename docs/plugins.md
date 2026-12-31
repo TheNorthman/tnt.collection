@@ -21,7 +21,7 @@ tnt.registerPlugin({
 
 | Member | What it is |
 |---|---|
-| `api.get` | read-only getters: `get.city.resources(id)`, `get.city.production(id)`, `get.city.buildings(id)`, `get.city.core(id)`, `get.city.wine(id)`, `get.city.happiness(id)`, `get.city.training(id)`, `get.player.shrine()`, `get.player.townNews()`, `get.city.unitCounts(id)`, `get.city.buildQueue(id)`, `get.city.scientists(id)`, `get.city.workers(id)`, `get.city.list()`, `get.city.current()`, `get.island.current()`, `get.player.finances()`, `get.military.city(id)`, `get.military.transporters()`, `get.view.current()` |
+| `api.get` | read-only getters: `get.city.resources(id)`, `get.city.production(id)`, `get.city.buildings(id)`, `get.city.core(id)`, `get.city.wine(id)`, `get.city.happiness(id)`, `get.city.training(id)`, `get.player.shrine()`, `get.player.townNews()`, `get.player.workshop()`, `get.city.unitCounts(id)`, `get.city.buildQueue(id)`, `get.city.scientists(id)`, `get.city.workers(id)`, `get.city.list()`, `get.city.current()`, `get.island.current()`, `get.player.finances()`, `get.military.city(id)`, `get.military.transporters()`, `get.view.current()` |
 | `api.is.ready()` | true when the first complete picture of the game has been read |
 | `api.on(name, fn)` | subscribe to `ikariam:*` events only; removed automatically when the plugin stops |
 | `api.log(msg)` | records a problem in the dev report (dev builds only; does nothing in a release build) |

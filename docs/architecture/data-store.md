@@ -32,9 +32,10 @@ Only files under `src/ikariam` write to the store.
 | `units.army`, `units.fleet` | the figure under each unit in the same windows |
 | `shrine.worship` (player) | Gods' Shrine, Worship tab (`shrineWatch.js`): rows `{cityId, city, god, since}` |
 | `news.production`, `news.bonuses`, `news.occupations`, `news.serverOffsetMs` (player) | Mayor's Town News (`townNewsWatch.js`): the rows of the page last seen |
+| `workshop.damage.<unit>`, `workshop.armor.<unit>`, `workshop.cargo.<ship>` (player) | Workshop (`workshopWatch.js`): the level the player has |
 | `build.queue` | Building Construction List (source `list`); entries dropped by replies (source `reply`) |
 
-Read with `get.city.wine(id)`, `get.city.happiness(id)`, `get.city.scientists(id)`, `get.city.workers(id)`, `get.city.training(id)`, `get.city.unitCounts(id)`, `get.player.shrine()`, `get.player.townNews()` and `get.city.buildQueue(id)`. The rule for a satisfaction figure after a wine change, and for the smiley that goes with it, is in `src/shared/happiness.js`.
+Read with `get.city.wine(id)`, `get.city.happiness(id)`, `get.city.scientists(id)`, `get.city.workers(id)`, `get.city.training(id)`, `get.city.unitCounts(id)`, `get.player.shrine()`, `get.player.townNews()`, `get.player.workshop()` and `get.city.buildQueue(id)`. The rule for a satisfaction figure after a wine change, and for the smiley that goes with it, is in `src/shared/happiness.js`.
 
 The Tavern window is read by `src/ikariam/tavernWatch.js`: at the change of the window until the player's first click or key press (the slider only shows a preview), and after "Cheers!" from the level chosen at the click once the reply confirms it.
 

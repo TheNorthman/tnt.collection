@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.56
+// @version      3.6.0-dev.57
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3301,6 +3301,8 @@
         return f ? { ...f } : null;
       },
       has: (cityId) => !!towns[String(cityId)],
+      all: (id) => JSON.parse(JSON.stringify(towns[String(id)] || {})),
+      // every field of one town (or 'player')
       towns: () => Object.keys(towns),
       dump: () => JSON.parse(JSON.stringify(towns))
     };
@@ -3383,6 +3385,12 @@
       },
       news(lists, opts) {
         facts.put("player", Object.fromEntries(Object.entries(lists).map(([k, v]) => [`news.${k}`, v])), opts);
+      },
+      workshop(levels, opts) {
+        facts.put("player", Object.fromEntries(Object.entries(levels).flatMap(([kind, list]) => Object.entries(list || {}).map(([code, n2]) => [`workshop.${kind}.${code}`, n2]))), opts);
+      },
+      seedWorkshop(saved2) {
+        if (saved2 && !Object.keys(facts.all("player")).some((k) => k.startsWith("workshop."))) w.workshop({ damage: saved2.damage, armor: saved2.armor, cargo: saved2.cargo }, { source: "saved", at: saved2.seenAt || 0 });
       },
       // take over the training queues earlier versions kept
       seedTraining(records) {
@@ -4218,6 +4226,54 @@
     return { start, check };
   }
 
+  // src/shared/workshop.js
+  function parseWorkshop(html) {
+    if (typeof html !== "string" || !html.includes("StartWorkshopUpgrade")) return null;
+    const out = { damage: {}, armor: {} };
+    for (const box2 of html.split('class="highlightbox').slice(1)) {
+      const link = /(unitId|shipId)=(\d+)&(?:amp;)?upgradeType=(offensive|defensive|cargo)/.exec(box2);
+      const lvl = /(?:Damage|Armour|Armor|Cargo space)[\s\S]{0,60}?\+\s*(\d+)/.exec(box2.replace(/<[^>]*>/g, " "));
+      if (!link || !lvl) continue;
+      if (link[3] === "cargo") (out.cargo || (out.cargo = {}))["s" + link[2]] = parseInt(lvl[1], 10);
+      else out[link[3] === "offensive" ? "damage" : "armor"]["s" + link[2]] = parseInt(lvl[1], 10);
+    }
+    return Object.keys(out.damage).length || Object.keys(out.armor).length || out.cargo ? out : null;
+  }
+
+  // src/ikariam/workshopWatch.js
+  function createWorkshopWatch({ doc, store: store2, seen = () => {
+  }, now = () => Date.now(), trace = () => {
+  } }) {
+    let shown = null, last = "";
+    function check() {
+      const link = doc.querySelector('a[href*="StartWorkshopUpgrade"]');
+      if (!link) {
+        shown = null;
+        return;
+      }
+      const boxes = [...new Set([...doc.querySelectorAll('a[href*="StartWorkshopUpgrade"]')].map((a) => a.closest(".highlightbox")).filter(Boolean))];
+      const levels = parseWorkshop(boxes.map((b) => b.outerHTML).join(""));
+      if (!levels) {
+        trace("links on screen, no level read", { sample: (boxes[0] || link).outerHTML.slice(0, 700) });
+        return;
+      }
+      const key2 = JSON.stringify(levels);
+      if (boxes[0] === shown && key2 === last) return;
+      shown = boxes[0];
+      last = key2;
+      store2(levels, { source: "window", at: now() });
+      trace("levels read", levels);
+      seen();
+    }
+    function start() {
+      if (typeof MutationObserver === "undefined" || !doc.body) return false;
+      new MutationObserver(check).observe(doc.body, { childList: true, subtree: true });
+      check();
+      return true;
+    }
+    return { start, check };
+  }
+
   // src/ikariam/queueView.js
   function parseQueueBox(html) {
     const h = String(html || ""), town = /[?&;]cityId=(\d+)/.exec(h);
@@ -4400,6 +4456,8 @@
     townFacts2.seedShrine(tnt.data?.storage?.shrine);
     createShrineWatch({ doc: document, stored: () => facts.get("player", "shrine.worship")?.value ?? null, store: townFacts2.shrine, trace: tracer("shrine") }).start();
     createTownNewsWatch({ doc: document, store: townFacts2.news, trace: tracer("town news"), seen: (at) => bus.emit("ikariam:news.seen", { at }, "ikariam") }).start();
+    townFacts2.seedWorkshop(tnt.data?.storage?.workshop);
+    createWorkshopWatch({ doc: document, store: townFacts2.workshop, trace: tracer("workshop"), seen: () => bus.emit("ikariam:workshop.seen", {}, "ikariam") }).start();
     townFacts2.seedTraining(tnt.data?.storage?.training);
     createTrainingWatch({
       doc: document,
@@ -4841,6 +4899,17 @@
           return v === null ? null : freeze({ view: v });
         } },
         player: {
+          // Upgrade levels the player has, as the Workshop showed them: { damage: { s303: 5 }, armor, cargo, observedAt (the newest) } | null
+          workshop: () => {
+            const out = { damage: {}, armor: {}, cargo: {}, observedAt: null };
+            for (const [k, f] of Object.entries(facts.all?.("player") || {})) {
+              const [area, kind, code] = k.split(".");
+              if (area !== "workshop" || !out[kind]) continue;
+              out[kind][code] = f.value;
+              out.observedAt = Math.max(out.observedAt || 0, f.at);
+            }
+            return out.observedAt === null ? null : freeze(out);
+          },
           // The Town News rows last seen: { production, bonuses, occupations: { items, observedAt } | null, serverOffsetMs } | null
           townNews: () => {
             const list = (k) => {
@@ -6465,20 +6534,6 @@
     }, 200);
   };
 
-  // src/shared/workshop.js
-  function parseWorkshop(html) {
-    if (typeof html !== "string" || !html.includes("StartWorkshopUpgrade")) return null;
-    const out = { damage: {}, armor: {} };
-    for (const box2 of html.split('class="highlightbox').slice(1)) {
-      const link = /(unitId|shipId)=(\d+)&(?:amp;)?upgradeType=(offensive|defensive|cargo)/.exec(box2);
-      const lvl = /(?:Damage|Armour|Armor|Cargo space)[\s\S]{0,60}?\+\s*(\d+)/.exec(box2.replace(/<[^>]*>/g, " "));
-      if (!link || !lvl) continue;
-      if (link[3] === "cargo") (out.cargo || (out.cargo = {}))["s" + link[2]] = parseInt(lvl[1], 10);
-      else out[link[3] === "offensive" ? "damage" : "armor"]["s" + link[2]] = parseInt(lvl[1], 10);
-    }
-    return Object.keys(out.damage).length || Object.keys(out.armor).length || out.cargo ? out : null;
-  }
-
   // src/shared/buildingFacts.js
   var num13 = (s) => Number(String(s).replace(/,/g, ""));
   function parseBuildingText(view, text2) {
@@ -6820,25 +6875,6 @@
       shrineObserver = null;
     }
   }
-  function readWorkshop() {
-    var _a;
-    let html = document.getElementById("mainview")?.innerHTML;
-    if (!html || !html.includes("StartWorkshopUpgrade")) {
-      const link = document.querySelector('a[href*="StartWorkshopUpgrade"]');
-      html = (link ? link.closest(".contentBox01h")?.parentElement || link.closest("[id]") || document.body : document.body).innerHTML;
-    }
-    const w = parseWorkshop(html);
-    tnt.debug?.report?.("workshop: view read", { mainview: !!html, hasUpgradeLinks: !!html && html.includes("StartWorkshopUpgrade"), parsed: w ? { damage: Object.keys(w.damage).length, armor: Object.keys(w.armor).length } : null, sample: html ? html.slice(html.indexOf("highlightbox"), html.indexOf("highlightbox") + 700) : null });
-    if (w) {
-      const st = (_a = tnt.data.storage).workshop || (_a.workshop = { damage: {}, armor: {} });
-      Object.assign(st.damage, w.damage);
-      Object.assign(st.armor, w.armor);
-      if (w.cargo) Object.assign(st.cargo || (st.cargo = {}), w.cargo);
-      st.seenAt = Date.now();
-      tnt.core.storage.save();
-      tnt.dataCollector.show();
-    }
-  }
   var PROBE_VIEWS = ["tradingPost", "branchOffice", "branchOfficeOwnOffers", "temple", "blackMarket", "embassy", "cinema", "barracks", "shipyard"];
   function bookTownNews(at) {
     var _a;
@@ -6936,10 +6972,6 @@
     if (view === "shrineOfOlympus") watchShrine();
     else unwatchShrine();
     switch (view) {
-      case "workshop":
-        setTimeout(readWorkshop, 400);
-        break;
-      // opened as a dialog: the view HTML is in the page a moment after the event
       case "townHall":
         if (tnt.ikariam.get.city.core()?.isCapital === false && $("#sidebarWidget .indicator").length > 1) {
           $("#sidebarWidget .indicator").last().trigger("click");
@@ -7017,9 +7049,6 @@
         }
         break;
       }
-      case "workshop":
-        readWorkshop();
-        break;
       case "tradeAdvisor":
         debug("tradeAdvisor", 3);
         break;
@@ -7267,6 +7296,14 @@
         tnt.dataCollector.show();
       }));
       ctx.bus.on("ikariam:news.seen", (e) => guard("town news", () => bookTownNews(e.payload.at)));
+      ctx.bus.on("ikariam:workshop.seen", () => guard("workshop", () => {
+        const w = tnt.ikariam.get.player.workshop();
+        const next = JSON.parse(JSON.stringify({ damage: w.damage, armor: w.armor, cargo: w.cargo }));
+        const { seenAt, ...had } = tnt.data.storage.workshop || {};
+        tnt.data.storage.workshop = { ...next, seenAt: w.observedAt };
+        tnt.core.storage.save();
+        if (["damage", "armor", "cargo"].some((k) => JSON.stringify(Object.entries(had[k] || {}).sort()) !== JSON.stringify(Object.entries(next[k]).sort()))) tnt.dataCollector.show();
+      }));
       ctx.bus.on("ikariam:view.changed", onView);
       ctx.bus.on("ikariam:view.refreshed", onView);
       ctx.bus.on("ikariam:moods.seen", (e) => guard("museum moods", () => {

@@ -6,7 +6,6 @@
 // One difference on purpose: handlers run after the whole reply has been processed, not in the middle of it.
 // Presentation DOM is allowed here (rule 7.x); game state is read through tnt.ikariam.get only.
 import { parseQueueBox, queueBox } from '../../ikariam/queueView.js';
-import { parseWorkshop } from '../../shared/workshop.js';
 import { parseBuildingText, parseOffers } from '../../shared/buildingFacts.js';
 import { toMovements, incomingTo, learnRoutes, MOVEMENTS_VERSION } from '../../shared/incoming.js';
 import { parseResearchFlags } from '../../shared/unitAvailability.js';
@@ -81,24 +80,6 @@ function watchShrine() {
 function unwatchShrine() { if (shrineObserver) { shrineObserver.disconnect(); shrineObserver = null; } }
 
 // Per-view tweaks, keyed by the view the game switched to (ikariam.templateView.id in the old code).
-// Remember the upgrade levels the Workshop shows (player-wide); a tab only updates the units it lists.
-function readWorkshop() {
-            // opened as a dialog the view is not in #mainview: take the box that holds the Improve links, else the whole page
-            let html = document.getElementById('mainview')?.innerHTML;
-            if (!html || !html.includes('StartWorkshopUpgrade')) {
-                const link = document.querySelector('a[href*="StartWorkshopUpgrade"]');
-                html = (link ? (link.closest('.contentBox01h')?.parentElement || link.closest('[id]') || document.body) : document.body).innerHTML;
-            }
-            const w = parseWorkshop(html);
-            tnt.debug?.report?.('workshop: view read', { mainview: !!html, hasUpgradeLinks: !!html && html.includes('StartWorkshopUpgrade'), parsed: w ? { damage: Object.keys(w.damage).length, armor: Object.keys(w.armor).length } : null, sample: html ? html.slice(html.indexOf('highlightbox'), html.indexOf('highlightbox') + 700) : null });
-            if (w) {
-                const st = (tnt.data.storage.workshop ||= { damage: {}, armor: {} });
-                Object.assign(st.damage, w.damage); Object.assign(st.armor, w.armor); if (w.cargo) Object.assign(st.cargo ||= {}, w.cargo); st.seenAt = Date.now();
-                tnt.core.storage.save();
-                tnt.dataCollector.show();     // tooltips are built with the table: redraw so the Workshop tooltip sees the new levels
-            }
-}
-
 const PROBE_VIEWS = ['tradingPost', 'branchOffice', 'branchOfficeOwnOffers', 'temple', 'blackMarket', 'embassy', 'cinema', 'barracks', 'shipyard'];
 // Mayor > Town News (read by src/ikariam/townNewsWatch.js): finished unit production changes the Army and Navy tables (the counts only change
 // when a town's troops view is read otherwise), Cinetheatre bonuses get their end time, occupations go to the player tracker.
@@ -174,7 +155,6 @@ export function applyViewTweaks(view) {
     }, 600);
     if (view === 'shrineOfOlympus') watchShrine(); else unwatchShrine();
     switch (view) {
-        case 'workshop': setTimeout(readWorkshop, 400); break;   // opened as a dialog: the view HTML is in the page a moment after the event
         case 'townHall':
             if (tnt.ikariam.get.city.core()?.isCapital === false && $('#sidebarWidget .indicator').length > 1) {
                 $('#sidebarWidget .indicator').last().trigger('click');
@@ -244,7 +224,6 @@ export function applyBackgroundTweaks(view) {
             }
             break;
         }
-        case 'workshop': readWorkshop(); break;
         case 'tradeAdvisor': debug('tradeAdvisor', 3); break;
     }
 }
@@ -449,6 +428,15 @@ export const viewTweaksModule = {
             tnt.dataCollector.show();
         }));
         ctx.bus.on('ikariam:news.seen', (e) => guard('town news', () => bookTownNews(e.payload.at)));
+        // Upgrade levels (read by src/ikariam/workshopWatch.js): the Workshop and unit tooltips still read storage.workshop
+        ctx.bus.on('ikariam:workshop.seen', () => guard('workshop', () => {
+            const w = tnt.ikariam.get.player.workshop();
+            const next = JSON.parse(JSON.stringify({ damage: w.damage, armor: w.armor, cargo: w.cargo }));
+            const { seenAt, ...had } = tnt.data.storage.workshop || {};
+            tnt.data.storage.workshop = { ...next, seenAt: w.observedAt };
+            tnt.core.storage.save();
+            if (['damage', 'armor', 'cargo'].some(k => JSON.stringify(Object.entries(had[k] || {}).sort()) !== JSON.stringify(Object.entries(next[k]).sort()))) tnt.dataCollector.show();
+        }));
         ctx.bus.on('ikariam:view.changed', onView);
         ctx.bus.on('ikariam:view.refreshed', onView);
         // An island snapshot without a header (the mine dialog read from a page load) is stored right away.

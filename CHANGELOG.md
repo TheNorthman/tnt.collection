@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### The Workshop is read as it is drawn (3.6.0-dev.57)
+- Upgrade levels are read the moment the Workshop shows them, also when you switch tab, and saved in the data store with the time each unit was seen.
+- New API getter: `get.player.workshop()`.
+- Checked in a browser against an imitated Workshop, not yet in the real game.
+
 ### The Town News is read as it is drawn (3.6.0-dev.56)
 - Finished unit production, Cinetheatre bonuses and occupations are read the moment the Town News shows them, also when you turn a page in it, and saved in the data store. Before, it was read once, 0.6 seconds after opening.
 - New API getter: `get.player.townNews()`.

@@ -43,6 +43,7 @@ export function createFacts({ ns, emit = () => {}, now = () => Date.now() }) {
         put,
         get: (cityId, field) => { const f = towns[String(cityId)]?.[field]; return f ? { ...f } : null; },
         has: (cityId) => !!towns[String(cityId)],
+        all: (id) => JSON.parse(JSON.stringify(towns[String(id)] || {})),   // every field of one town (or 'player')
         towns: () => Object.keys(towns),
         dump: () => JSON.parse(JSON.stringify(towns))
     };
