@@ -93,3 +93,12 @@ test('the Town Hall figures are kept as one group: a later sighting with less ke
   assert.deepEqual([facts.get(6, 'townHall.figures').value, facts.get(6, 'townHall.figures').at], [{ housing: 700, bonus: {} }, 50]);
   assert.equal(facts.get(7, 'townHall.figures'), null);
 });
+
+test('upgrade costs are kept per building slot and taken over from old records', () => {
+  const { facts, w } = rig();
+  w.upgradeCost(5, 3, { level: 4 }, 100);
+  w.upgradeCost(5, 7, { level: 9 }, 200);
+  assert.deepEqual(facts.get(5, 'build.costs').value, { 3: { level: 4 }, 7: { level: 9 } });
+  w.seed({ 6: { buildingCosts: { 1: { level: 2, seenAt: 50 } } } });
+  assert.deepEqual([facts.get(6, 'build.costs').value, facts.get(6, 'build.costs').at], [{ 1: { level: 2, seenAt: 50 } }, 50]);
+});

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.71
+// @version      3.6.0-dev.72
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3454,6 +3454,11 @@
           if (Array.isArray(r?.batches) && !facts.get(id, `training.${kind}`)) w.training(id, kind, r.batches, { source: "saved", at: r.seenAt || 0 });
         }
       },
+      // the "Needed for level N" box of one building slot (get.city.upgradeCosts); the other slots stay as seen
+      upgradeCost(id, position, entry, at) {
+        if (!entry) return;
+        facts.put(id, { "build.costs": { ...facts.get(id, "build.costs")?.value, [position]: entry } }, { source: "window", at });
+      },
       queue(id, queue2, opts) {
         facts.put(id, { "build.queue": queue2 }, opts);
       },
@@ -3465,6 +3470,8 @@
           if (!c) continue;
           const th = c.townHall || {}, tv = c.tavern || {}, last2 = c.lastUpdate || 0, hallAt = th.seenAt || 0;
           const put = (values, at, meta = null) => facts.put(id, values, { source: "saved", at: at || 0, meta });
+          const costs = Object.values(c.buildingCosts || {});
+          if (costs.length && !facts.get(id, "build.costs")) put({ "build.costs": c.buildingCosts }, Math.max(...costs.map((e) => e.seenAt || 0)));
           if (!facts.get(id, "townHall.figures") && hallAt && (Number.isFinite(th.netGold) || Number.isFinite(th.housing))) {
             const { seenAt, moodAt, premiumAt, estimated, ...figures2 } = th;
             put({ "townHall.figures": figures2 }, hallAt);
@@ -4787,6 +4794,10 @@
       for (const id of /* @__PURE__ */ new Set([e.payload.cityId, observer4.snapshot().cityId])) if (isOwn(id)) cityStore.record(id, observer4.cityData(id));
     });
     bus.on("ikariam:tavern.updated", (e) => townFacts2.tavern(e.payload.cityId, observer4.cityData(e.payload.cityId)?.tavern));
+    bus.on("ikariam:buildings.costs.updated", (e) => {
+      const c = observer4.cityData(e.payload.cityId), entry = c?.upgradeCosts?.[e.payload.position];
+      if (isOwn(e.payload.cityId)) townFacts2.upgradeCost(e.payload.cityId, e.payload.position, entry, entry?.seenAt);
+    });
     bus.on("ikariam:townhall.seen", (e) => {
       const c = observer4.cityData(e.payload.cityId);
       townFacts2.townHall(e.payload.cityId, e.payload.figures ?? c?.townHall, c?.observedAt.townHall);
@@ -5513,7 +5524,9 @@
           // One seen upgrade cost per building slot of an own city: { costs: { position: { type, level, wood.., time, reducers, seenAt } } }
           upgradeCosts: (id) => {
             id = resolve(id);
-            return withMeta(id, "upgradeCosts", (c) => ({ costs: c.upgradeCosts }));
+            const f = facts.get(id, "build.costs");
+            if (!f) return withMeta(id, "upgradeCosts", (c) => ({ costs: c.upgradeCosts }));
+            return freeze({ costs: JSON.parse(JSON.stringify(f.value)), observedAt: f.at, stale: stale(id, { cityId: onScreen() }) || !observer4.cityData(id)?.upgradeCosts });
           },
           buildings: (id, { types = null } = {}) => {
             id = resolve(id);
@@ -7599,15 +7612,6 @@
         tnt.data.storage.workshop = { ...next, seenAt: w.observedAt };
         tnt.core.storage.save();
         if (["damage", "armor", "cargo"].some((k) => JSON.stringify(Object.entries(had[k] || {}).sort()) !== JSON.stringify(Object.entries(next[k]).sort()))) tnt.dataCollector.show();
-      }));
-      ctx.bus.on("ikariam:viewFigures.seen", (e) => guard("building view", () => {
-        const { cityId, key: key2 } = e.payload, city = tnt.data.storage.city?.[cityId];
-        const figures2 = tnt.ikariam.get.city.viewFigures(cityId)?.[key2];
-        if (!city || !figures2) return;
-        const { observedAt, ...f } = JSON.parse(JSON.stringify(figures2));
-        (city.viewFacts || (city.viewFacts = {}))[key2] = { ...city.viewFacts[key2], ...f, seenAt: observedAt };
-        tnt.core.storage.save();
-        tnt.dataCollector.show();
       }));
       ctx.bus.on("ikariam:researchFlags.seen", () => guard("unit help", () => {
         var _a;
@@ -12239,7 +12243,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     if (!f) {
       if (!asked.size) queueMicrotask(() => asked.clear());
       const api2 = tnt.ikariam.get?.city;
-      asked.set(String(id), f = { res: api2?.resources?.(id), prod: api2?.production?.(id), wine: api2?.wine?.(id), happiness: api2?.happiness?.(id), queue: api2?.buildQueue?.(id), scientists: api2?.scientists?.(id), workers: api2?.workers?.(id), buildings: api2?.buildings?.(id), hall: api2?.townHall?.(id) });
+      asked.set(String(id), f = { res: api2?.resources?.(id), prod: api2?.production?.(id), wine: api2?.wine?.(id), happiness: api2?.happiness?.(id), queue: api2?.buildQueue?.(id), scientists: api2?.scientists?.(id), workers: api2?.workers?.(id), buildings: api2?.buildings?.(id), hall: api2?.townHall?.(id), costs: api2?.upgradeCosts?.(id)?.costs, views: api2?.viewFigures?.(id) });
     }
     return f;
   }
@@ -12253,7 +12257,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   }
   function fromApi(id, record) {
     if (!record) return record;
-    const { res, prod, wine, happiness, queue: queue2, scientists, workers, buildings, hall } = figures(id);
+    const { res, prod, wine, happiness, queue: queue2, scientists, workers, buildings, hall, costs, views } = figures(id);
     const out = { ...record };
     const put = (key2, value) => {
       if (Number.isFinite(value)) out[key2] = value;
@@ -12271,6 +12275,15 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     if (hall && !(record.townHall?.seenAt > hall.observedAt)) {
       const { observedAt, stale, bonus, ...seen } = hall;
       out.townHall = { ...record.townHall, ...seen, bonus: { ...record.townHall?.bonus, ...bonus }, seenAt: observedAt };
+    }
+    if (costs) {
+      const all = { ...record.buildingCosts };
+      for (const [pos, e] of Object.entries(costs)) if (!(all[pos]?.seenAt > e.seenAt)) all[pos] = e;
+      out.buildingCosts = pruneCosts(all, out.buildings);
+    }
+    for (const [key2, { observedAt, ...seen }] of Object.entries(views || {})) {
+      if (record.viewFacts?.[key2]?.seenAt > observedAt) continue;
+      out.viewFacts = { ...out.viewFacts, [key2]: { ...record.viewFacts?.[key2], ...seen, seenAt: observedAt } };
     }
     withFacts(out, wine, happiness, queue2, scientists, workers);
     const old = last.get(String(id));

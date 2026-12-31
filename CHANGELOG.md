@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Upgrade costs and building view figures come from the API (3.6.0-dev.72)
+- The tables and tooltips now take next-level upgrade costs and the Temple, Black Market, Trading Post and Embassy figures from the API (`get.city.upgradeCosts`, `get.city.viewFigures`). TNT no longer copies the view figures into the stored town records.
+- Upgrade costs are now kept in the data store, so `get.city.upgradeCosts` still answers after a page reload.
+
 ### Buildings and Town Hall figures come from the API (3.6.0-dev.71)
 - The tables and tooltips now take building levels and the Town Hall figures (net gold, growth, corruption, research, bonuses and so on) from the API (`get.city.buildings`, `get.city.townHall`).
 - The Town Hall figures are now kept in the data store, so `get.city.townHall` still answers after a page reload.

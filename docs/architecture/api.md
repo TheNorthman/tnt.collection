@@ -32,7 +32,7 @@ Not yet true:
 
 | Gap | What it means |
 |---|---|
-| Academy, Tavern, garrison and upgrade cost getters and the town list are kept in the observer's memory | They are gone after a page reload (every town, island or world switch), until the game sends them again |
+| Academy, Tavern and garrison getters and the town list are kept in the observer's memory | They are gone after a page reload (every town, island or world switch), until the game sends them again |
 | Tables and tooltips still read the town records (`tnt.data.storage`) | Two copies of the truth; `src/shared/withFacts.js` copies store figures into the records meanwhile |
 | A few modules still read the page themselves (donations on the island, the advisor lists TNT tidies, deployment forms) | Breaks rule 1. `npm run lint:boundaries` counts only the game's globals, not reads of its page elements |
 | Other userscripts cannot reach `tnt.registerPlugin` | TNT runs in the userscript sandbox and exposes nothing to the page; plugins only work when built into TNT |
@@ -45,7 +45,7 @@ One view or figure at a time, each step usable and testable on its own. The orde
 1. ~~**Header and buildings into the store**~~: done in dev.53, to be confirmed in the game.
 2. ~~**The remaining readers**~~ (done in dev.54-58): Shrine, Barracks/Shipyard counts and training queue, Town News, Workshop, specialty views. Each moves from `viewTweaks` to `src/ikariam/`, without waiting times.
 3. ~~**Beyond the town**~~ (done in dev.63-64): player, research, movements, islands, other players.
-4. **Consumers on the API** (started in dev.65: tables and tooltips get their towns from `resourceOverview/towns.js`; stock, storage and production moved in dev.67, also for the shipping dialog; wine, happiness, growth, scientists, workers and the building queue in dev.69; buildings and Town Hall figures in dev.71; next the other groups): tables and tooltips read `get.*`, the records and `withFacts.js` go away, and so do the `legacy-*` files.
+4. **Consumers on the API** (started in dev.65: tables and tooltips get their towns from `resourceOverview/towns.js`; stock, storage and production moved in dev.67, also for the shipping dialog; wine, happiness, growth, scientists, workers and the building queue in dev.69; buildings and Town Hall figures in dev.71, upgrade costs and building view figures in dev.72; next the other groups): tables and tooltips read `get.*`, the records and `withFacts.js` go away, and so do the `legacy-*` files.
 5. **Open the door**: a way in for other userscripts, an API version, a ready signal that late starters also get, `plugins.json` and an on/off switch per plugin.
 
 ## When a figure counts as moved

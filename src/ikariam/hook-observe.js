@@ -83,6 +83,7 @@ function startFacts() {
     bus.on('ikariam:city.refreshed', (e) => { if (e.payload.parts.includes('header')) for (const id of new Set([e.payload.cityId, observer.snapshot().cityId])) { const c = observer.cityData(id); if (c?.production) townFacts.header(id, c.production.wineSpendings, c.observedAt.production); } });
     bus.on('ikariam:city.refreshed', (e) => { for (const id of new Set([e.payload.cityId, observer.snapshot().cityId])) if (isOwn(id)) cityStore.record(id, observer.cityData(id)); });
     bus.on('ikariam:tavern.updated', (e) => townFacts.tavern(e.payload.cityId, observer.cityData(e.payload.cityId)?.tavern));
+    bus.on('ikariam:buildings.costs.updated', (e) => { const c = observer.cityData(e.payload.cityId), entry = c?.upgradeCosts?.[e.payload.position]; if (isOwn(e.payload.cityId)) townFacts.upgradeCost(e.payload.cityId, e.payload.position, entry, entry?.seenAt); });
     bus.on('ikariam:townhall.seen', (e) => { const c = observer.cityData(e.payload.cityId); townFacts.townHall(e.payload.cityId, e.payload.figures ?? c?.townHall, c?.observedAt.townHall); });
     bus.on('ikariam:academy.updated', (e) => { const c = observer.cityData(e.payload.cityId); townFacts.scientists(e.payload.cityId, { count: c?.academy?.scientists, max: c?.academy?.maxScientists }, { source: 'academy', at: c?.observedAt.academy }); });
     bus.on('ikariam:premium.citizens', (e) => townFacts.premiumCitizens(e.payload.towns, isOwn, Date.now()));

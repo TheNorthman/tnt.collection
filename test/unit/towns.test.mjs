@@ -44,3 +44,13 @@ test('buildings and Town Hall figures come from the API; a mark taken off after 
   assert.deepEqual([t.buildings.tavern[0].level, t.buildings.tavern[0].position, t.buildings.tavern[0].upgradable, t.buildings.temple[0].underConstruction, t.buildings.warehouse, t.hasConstruction], [11, '3', false, true, [], true]);
   assert.equal(town(9).townHall.housing, 800);   // the record's sighting is newer
 });
+
+test('upgrade costs and building view figures come from the API, pruned against the buildings', async () => {
+  const costs = { 3: { type: 'tavern', level: 12, items: [], seenAt: 300 }, 4: { type: 'temple', level: 2, items: [], seenAt: 300 } };
+  const byType = { tavern: [{ position: 3, level: 10 }], temple: [{ position: 4, level: 2 }] };
+  tnt.data = { storage: { city: { 8: { buildingCosts: { 3: { type: 'tavern', level: 11, items: [], seenAt: 100 } }, viewFacts: { temple: { conversion: 50, priests: 3, seenAt: 100 } } } } } };
+  (tnt.ikariam ||= {}).get = { city: { buildings: () => ({ byType, hasConstruction: false, observedAt: 400 }), upgradeCosts: () => ({ costs }), viewFigures: () => ({ temple: { conversion: 80, observedAt: 200 } }) } };
+  await null;
+  const t = town(8);
+  assert.deepEqual([Object.keys(t.buildingCosts), t.buildingCosts[3].level, t.viewFacts.temple], [['3'], 12, { conversion: 80, priests: 3, seenAt: 200 }]);
+});

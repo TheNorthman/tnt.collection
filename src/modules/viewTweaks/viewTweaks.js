@@ -388,15 +388,6 @@ export const viewTweaksModule = {
             tnt.core.storage.save();
             if (['damage', 'armor', 'cargo'].some(k => JSON.stringify(Object.entries(had[k] || {}).sort()) !== JSON.stringify(Object.entries(next[k]).sort()))) tnt.dataCollector.show();
         }));
-        // Figures read by src/ikariam/viewFactsWatch.js: the tooltips and tables still read the records
-        ctx.bus.on('ikariam:viewFigures.seen', (e) => guard('building view', () => {
-            const { cityId, key } = e.payload, city = tnt.data.storage.city?.[cityId];
-            const figures = tnt.ikariam.get.city.viewFigures(cityId)?.[key];
-            if (!city || !figures) return;
-            const { observedAt, ...f } = JSON.parse(JSON.stringify(figures));
-            (city.viewFacts ||= {})[key] = { ...city.viewFacts[key], ...f, seenAt: observedAt };
-            tnt.core.storage.save(); tnt.dataCollector.show();
-        }));
         ctx.bus.on('ikariam:researchFlags.seen', () => guard('unit help', () => {
             const done = tnt.ikariam.get.player.research()?.done;
             if (!done) return;

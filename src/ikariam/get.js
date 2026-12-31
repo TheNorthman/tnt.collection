@@ -174,7 +174,9 @@ export function createGetters(observer, live = {}, facts = { get: () => null }, 
                 // One seen upgrade cost per building slot of an own city: { costs: { position: { type, level, wood.., time, reducers, seenAt } } }
                 upgradeCosts: (id) => {
                     id = resolve(id);
-                    return withMeta(id, 'upgradeCosts', (c) => ({ costs: c.upgradeCosts }));
+                    const f = facts.get(id, 'build.costs');
+                    if (!f) return withMeta(id, 'upgradeCosts', (c) => ({ costs: c.upgradeCosts }));
+                    return freeze({ costs: JSON.parse(JSON.stringify(f.value)), observedAt: f.at, stale: stale(id, { cityId: onScreen() }) || !observer.cityData(id)?.upgradeCosts });
                 },
                 buildings: (id, { types = null } = {}) => {
                     id = resolve(id);

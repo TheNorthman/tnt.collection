@@ -115,6 +115,11 @@ export function createTownFacts({ facts, academyLevel = () => null }) {
                 if (Array.isArray(r?.batches) && !facts.get(id, `training.${kind}`)) w.training(id, kind, r.batches, { source: 'saved', at: r.seenAt || 0 });
             }
         },
+        // the "Needed for level N" box of one building slot (get.city.upgradeCosts); the other slots stay as seen
+        upgradeCost(id, position, entry, at) {
+            if (!entry) return;
+            facts.put(id, { 'build.costs': { ...facts.get(id, 'build.costs')?.value, [position]: entry } }, { source: 'window', at });
+        },
         queue(id, queue, opts) { facts.put(id, { 'build.queue': queue }, opts); },
         // First start with the data store: take over what earlier versions kept in the town records. What is already in the store is left alone.
         seed(cities) {
@@ -124,6 +129,8 @@ export function createTownFacts({ facts, academyLevel = () => null }) {
                 if (!c) continue;
                 const th = c.townHall || {}, tv = c.tavern || {}, last = c.lastUpdate || 0, hallAt = th.seenAt || 0;
                 const put = (values, at, meta = null) => facts.put(id, values, { source: 'saved', at: at || 0, meta });
+                const costs = Object.values(c.buildingCosts || {});
+                if (costs.length && !facts.get(id, 'build.costs')) put({ 'build.costs': c.buildingCosts }, Math.max(...costs.map(e => e.seenAt || 0)));
                 if (!facts.get(id, 'townHall.figures') && hallAt && (Number.isFinite(th.netGold) || Number.isFinite(th.housing))) {
                     const { seenAt, moodAt, premiumAt, estimated, ...figures } = th;
                     put({ 'townHall.figures': figures }, hallAt);
