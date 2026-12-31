@@ -44,7 +44,7 @@ Not yet true:
 One view or figure at a time, each step usable and testable on its own. The order is a proposal.
 
 1. ~~**Header and buildings into the store**~~: done in dev.53, to be confirmed in the game.
-2. **The remaining readers**: Shrine, Barracks/Shipyard counts and training queue, Town News, Workshop, specialty views. Each moves from `viewTweaks` to `src/ikariam/`, without waiting times.
+2. ~~**The remaining readers**~~ (done in dev.54-58): Shrine, Barracks/Shipyard counts and training queue, Town News, Workshop, specialty views. Each moves from `viewTweaks` to `src/ikariam/`, without waiting times.
 3. **Beyond the town**: player, research, movements, islands, other players.
 4. **Consumers on the API**: tables and tooltips read `get.*`, the records and `withFacts.js` go away, and so do the `legacy-*` files.
 5. **Open the door**: a way in for other userscripts, an API version, a ready signal that late starters also get, `plugins.json` and an on/off switch per plugin.
