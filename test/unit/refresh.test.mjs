@@ -6,7 +6,7 @@ const { tnt } = await import('../../src/core/tnt.js');
 await import('../../src/core/bus.js');
 tnt.data = { storage: { city: { 1: {} } } };
 tnt.dataCollector = { drawn: 0, show() { this.drawn++; } };
-await import('../../src/modules/resourceOverview/refresh.js');
+const { drawSoon } = await import('../../src/modules/resourceOverview/refresh.js');
 const change = (more = {}) => tnt.core.bus.emit('ikariam:data.changed', { cityId: 1, fields: ['x'], ...more }, 'ikariam');
 const wait = () => new Promise(r => setTimeout(r, 5));
 
@@ -20,4 +20,10 @@ test('no extra drawing when the tables were drawn after the last change, or the 
   const n = tnt.dataCollector.drawn;
   change(); change(); tnt.dataCollector.show(); await wait(); assert.equal(tnt.dataCollector.drawn, n + 1);
   change({ batch: true }); await wait(); assert.equal(tnt.dataCollector.drawn, n + 1);
+});
+
+test('a Tavern or Town Hall reply on a town switch draws the tables once: the draw waits and is dropped when the town refresh has drawn', async () => {
+  const n = tnt.dataCollector.drawn;
+  drawSoon(); tnt.dataCollector.show(); await wait(); assert.equal(tnt.dataCollector.drawn, n + 1);
+  drawSoon(); await wait(); assert.equal(tnt.dataCollector.drawn, n + 2);   // no refresh followed: it is drawn
 });

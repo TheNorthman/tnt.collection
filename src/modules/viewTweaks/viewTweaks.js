@@ -13,6 +13,7 @@ import { settleTraining } from '../../shared/trainingQueue.js';
 import { estimateTroopJourney } from '../../ikariam/troopView.js';
 import { tnt } from '../../core/tnt.js';
 import { watchDonations } from './donationBars.js';
+import { drawSoon } from '../resourceOverview/refresh.js';
 
 const debug = (msg, level) => tnt.core.debug.log(msg, level);
 
@@ -423,9 +424,9 @@ export const viewTweaksModule = {
             tnt.core.storage.save(); tnt.dataCollector.show();
         }));
         // The Tavern (wine, bonus, smiley, growth) and the Academy (scientists) are read by src/ikariam/tavernWatch.js and academyWatch.js into the data store; the tables follow ikariam:data.changed.
-        ctx.bus.on('ikariam:tavern.updated', () => guard('collect tavern', () => { tnt.dataCollector.update(); tnt.dataCollector.show(); }));
+        ctx.bus.on('ikariam:tavern.updated', () => guard('collect tavern', () => { tnt.dataCollector.update(); drawSoon(); }));
         // the Town Hall was read: store and draw its figures (growth, net gold, satisfaction) at once, not at the next update
-        ctx.bus.on('ikariam:townhall.updated', () => guard('collect town hall', () => { tnt.dataCollector.update(); tnt.dataCollector.show(); }));
+        ctx.bus.on('ikariam:townhall.updated', () => guard('collect town hall', () => { tnt.dataCollector.update(); drawSoon(); }));
         ctx.bus.on('ikariam:island.refreshed', () => guard('collect island', () => tnt.dataCollector.collectIsland()));
         // Data was refreshed (the old updateGlobalData / updateBackgroundData overrides)
         ctx.bus.on('ikariam:city.refreshed', (e) => {

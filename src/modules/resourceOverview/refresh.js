@@ -4,7 +4,7 @@ import { tnt } from '../../core/tnt.js';
 
 let timer = null, drawnAtChange = 0;
 // one drawing for all changes of a reply; not needed when the tables were drawn after the last change
-function drawSoon() {
+export function drawSoon() {
     drawnAtChange = tnt.dataCollector.drawn;
     if (timer !== null) return;
     timer = setTimeout(() => { timer = null; if (tnt.dataCollector.drawn === drawnAtChange) try { tnt.dataCollector.show(); } catch (e) { tnt.core.debug?.warn?.(`[TNT] tables not drawn: ${e && e.message}`, 1); } }, 0);

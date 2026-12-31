@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.69
+// @version      3.6.0-dev.70
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7120,6 +7120,25 @@
     observer2.observe(document.body, { childList: true, subtree: true });
   }
 
+  // src/modules/resourceOverview/refresh.js
+  var timer = null;
+  var drawnAtChange = 0;
+  function drawSoon() {
+    drawnAtChange = tnt.dataCollector.drawn;
+    if (timer !== null) return;
+    timer = setTimeout(() => {
+      timer = null;
+      if (tnt.dataCollector.drawn === drawnAtChange) try {
+        tnt.dataCollector.show();
+      } catch (e) {
+        tnt.core.debug?.warn?.(`[TNT] tables not drawn: ${e && e.message}`, 1);
+      }
+    }, 0);
+  }
+  tnt.core.bus.on("ikariam:data.changed", (e) => {
+    if (tnt.data.storage.city?.[e.payload.cityId] && !e.payload.batch) drawSoon();
+  });
+
   // src/modules/viewTweaks/viewTweaks.js
   var debug = (msg, level) => tnt.core.debug.log(msg, level);
   var expandObserver = null;
@@ -7609,11 +7628,11 @@
       }));
       ctx.bus.on("ikariam:tavern.updated", () => guard("collect tavern", () => {
         tnt.dataCollector.update();
-        tnt.dataCollector.show();
+        drawSoon();
       }));
       ctx.bus.on("ikariam:townhall.updated", () => guard("collect town hall", () => {
         tnt.dataCollector.update();
-        tnt.dataCollector.show();
+        drawSoon();
       }));
       ctx.bus.on("ikariam:island.refreshed", () => guard("collect island", () => tnt.dataCollector.collectIsland()));
       ctx.bus.on("ikariam:city.refreshed", (e) => {
@@ -11346,7 +11365,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     tnt.core.bus.emit("ikariam:highscore.seen", d, "playerTracker");
   }
   var observer3 = null;
-  var timer = null;
+  var timer2 = null;
   var lastForeign = null;
   var playerTrackerModule = {
     id: "playerTracker",
@@ -11601,9 +11620,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       })(), inputs: [...document.querySelectorAll('input[type="text"], form')].slice(0, 12).map((e) => e.outerHTML.slice(0, 400)) } : "not on the highscore page");
       if (typeof MutationObserver !== "undefined") {
         observer3 = new MutationObserver(() => {
-          if (timer) return;
-          timer = setTimeout(() => {
-            timer = null;
+          if (timer2) return;
+          timer2 = setTimeout(() => {
+            timer2 = null;
             try {
               decorateStars();
             } catch (e) {
@@ -12167,25 +12186,6 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     }
     tnt.utils.persistCurrentLayout();
   };
-
-  // src/modules/resourceOverview/refresh.js
-  var timer2 = null;
-  var drawnAtChange = 0;
-  function drawSoon() {
-    drawnAtChange = tnt.dataCollector.drawn;
-    if (timer2 !== null) return;
-    timer2 = setTimeout(() => {
-      timer2 = null;
-      if (tnt.dataCollector.drawn === drawnAtChange) try {
-        tnt.dataCollector.show();
-      } catch (e) {
-        tnt.core.debug?.warn?.(`[TNT] tables not drawn: ${e && e.message}`, 1);
-      }
-    }, 0);
-  }
-  tnt.core.bus.on("ikariam:data.changed", (e) => {
-    if (tnt.data.storage.city?.[e.payload.cityId] && !e.payload.batch) drawSoon();
-  });
 
   // src/ikariam/static/academy.js
   var ACADEMY_PLACES = [0, 8, 12, 16, 22, 28, 35, 43, 51, 60, 69, 79, 89, 100, 111, 122, 134, 146, 159, 172, 185, 198, 212, 227, 241, 256, 271, 287, 302, 318, 335, 351, 368];

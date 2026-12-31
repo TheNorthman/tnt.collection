@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### One redraw instead of two on a town switch (3.6.0-dev.70)
+- Switching town with the Tavern or Town Hall open drew the tables twice. It now draws them once.
+
 ### Wine, happiness, scientists and the building queue come from the API (3.6.0-dev.69)
 - The tables and tooltips now take wine used, satisfaction, mood, growth, scientists, workers and the building queue straight from the API. TNT no longer copies them into the stored town records.
 
