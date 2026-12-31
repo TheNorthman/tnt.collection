@@ -132,6 +132,19 @@ function startFacts() {
     const keepIsland = () => tnt.ikariam.islands.record(observer.snapshot().island, Date.now());
     bus.on('ikariam:island.refreshed', keepIsland);
     if (observer.snapshot().island) keepIsland();
+    // dev report: does the store agree with the town records the tables still show? (to be sure before the tables read the store)
+    tnt.debug?.probe?.('api vs records: resources, storage, production', () => {
+        const out = [];
+        for (const [id, c] of Object.entries(tnt.data.storage.city || {})) {
+            const r = tnt.ikariam.get.city.resources(id), p = tnt.ikariam.get.city.production(id);
+            const pairs = [...['wood', 'wine', 'marble', 'crystal', 'sulfur', 'population', 'citizens'].map(k => [k, c[k], r?.[k]]),
+                ...Object.entries(c.capacity || {}).map(([k, v]) => [`capacity.${k}`, v, r?.max?.[k]]),
+                ['production.wood', c.resourceProduction, p?.wood], ['production.tradegood', c.tradegoodProduction, p?.tradegood]];
+            const diff = pairs.filter(([, a, b]) => Number.isFinite(Number(a)) && Math.abs(Number(a) - Number(b ?? NaN)) !== 0).map(([k, a, b]) => [k, a, b ?? null]);
+            if (diff.length) out.push({ town: c.name, onScreen: String(id) === String(observer.snapshot().cityId), recordAgeSec: Math.round((Date.now() - c.lastUpdate) / 1000), storeAgeSec: r ? Math.round((Date.now() - r.observedAt) / 1000) : null, recordThenStore: diff });
+        }
+        return { towns: Object.keys(tnt.data.storage.city || {}).length, differ: out };
+    });
     townFacts.seedTraining(tnt.data?.storage?.training);
     createTrainingWatch({
         doc: document, currentCity, store: townFacts, trace: tracer('barracks and shipyard'),

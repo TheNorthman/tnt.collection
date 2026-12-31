@@ -381,6 +381,7 @@ async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields })
             // Never observe the reply of another town: its header numbers belong to the town on screen and would be stored under the sender.
             if (onScreen) { if (feedGame(text)) setTimeout(closePortView, 600); else { try { tnt.ikariam.observer.observe(text); } catch (e) { /* our own data catches up at the next reply */ } } }
             result.onScreen = onScreen;
+            if (!onScreen) tnt.ikariam.townFacts?.spent(s, cargo, Date.now());
         }
         issue(result.ok ? 'issued' : 'failed', { command: 'transport.send', srcId: s, dstId: d, ships: n, ...(result.ok ? {} : { reason: result.text, key: result.key || null, head: text.slice(0, 200) }) });
         if (result.ok) afterSend();
@@ -457,11 +458,12 @@ async function readTraining({ cityId, position, kind }) {
 async function orderTraining({ cityId, position, kind = 'army', units }) {
     const id = Number(cityId);
     if (!Number.isInteger(id) || id <= 0 || (kind !== 'army' && kind !== 'fleet') || !units || !Object.values(units).some(n => n > 0)) return { ok: false, text: 'invalid order' };
-    let result = { ok: false, text: 'not sent' }, text = '';
+    let result = { ok: false, text: 'not sent' }, text = '', offered = {};
     for (let attempt = 0; attempt < 2; attempt++) {
         const info = await readTraining({ cityId: id, position, kind });
         if (!info) return { ok: false, text: 'the Barracks / Shipyard could not be read' };
         if (Object.entries(units).some(([code, n]) => n > 0 && !info.units[code])) return { ok: false, text: 'a unit is not offered there' };
+        offered = info.units;
         const body = buildTrainBody({ info, units, cityId: id, kind, token: currentToken() });
         text = '';
         try {
@@ -472,6 +474,14 @@ async function orderTraining({ cityId, position, kind = 'army', units }) {
         keepToken(text);
         result = parseOrderReply(text, kind);
         if (!result.retry) break;
+    }
+    if (result.ok) {   // the order's reply is not read: take its cost off the stored stock
+        const cost = {};
+        for (const [code, n] of Object.entries(units)) {
+            const u = offered[code];
+            for (const [k, v] of Object.entries({ ...u?.cost, citizens: u?.citizens })) if (n > 0 && v > 0) cost[k] = (cost[k] || 0) + v * n;
+        }
+        tnt.ikariam.townFacts?.spent(id, cost, Date.now());
     }
     issue(result.ok ? 'issued' : 'failed', { command: 'training.order', cityId: id, kind, units, ...(result.ok ? {} : { reason: result.text }) });
     tnt.debug?.report?.('training: order sent', { cityId: id, kind, units, ok: result.ok, text: result.text, ...(result.ok ? {} : { reply: trainSample(text) }) });
@@ -494,6 +504,7 @@ async function readTownHall(cityId, position) {
     const th = v ? parseTownHall(v.template, v.html) : null;
     storeTownHall(tnt.data.storage.city?.[cityId], th);   // every view read updates the town; the caller redraws once when all are read
     tnt.ikariam.townFacts?.townHall(cityId, th, Date.now(), true);
+    tnt.ikariam.townFacts?.population(cityId, th, Date.now());
     return th;
 }
 // What the wine level is decided from: the town's Town Hall figures and its Tavern's levels. Read-only.

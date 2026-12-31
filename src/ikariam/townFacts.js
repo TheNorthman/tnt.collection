@@ -87,6 +87,22 @@ export function createTownFacts({ facts, academyLevel = () => null }) {
         // fleets: toMovements(...).fleets; troops: the events of parseTroopMovements (seconds left, turned into the arrival time here)
         fleets(fleets, at) { facts.put('player', { 'movements.fleets': fleets }, { source: 'tradeFleet', at }); },
         troops(events, at) { facts.put('player', { 'movements.troops': (events || []).map(({ inSec, ...e }) => ({ ...e, arriveAt: Number.isFinite(inSec) ? at + inSec * 1000 : null })) }, { source: 'troopMovements', at }); },
+        // TNT sent goods or ordered units from a town whose reply is not read: the stored stock is lowered until the game is seen again
+        // (worked out by TNT, so its source is 'sent'; a town never seen stays unknown)
+        spent(id, amounts, at) {
+            const cur = facts.get(id, 'city.resources');
+            if (!cur) return;
+            const next = { ...cur.value };
+            for (const [k, v] of Object.entries(amounts || {})) if (Number.isFinite(next[k]) && v > 0) next[k] = Math.max(0, next[k] - Math.floor(v));
+            facts.put(id, { 'city.resources': next }, { source: 'sent', at });
+        },
+        // a Town Hall view gives the town's population and free citizens as well
+        population(id, th, at) {
+            const cur = facts.get(id, 'city.resources');
+            if (!cur || !th) return;
+            const next = { ...cur.value, ...(Number.isFinite(th.occupied) ? { population: th.occupied } : {}), ...(Number.isFinite(th.citizens) ? { citizens: th.citizens } : {}) };
+            facts.put(id, { 'city.resources': next }, { source: 'townHall', at, batch: true });
+        },
         // take over the training queues earlier versions kept
         seedTraining(records) {
             for (const [id, byKind] of Object.entries(records || {})) for (const kind of ['army', 'fleet']) {

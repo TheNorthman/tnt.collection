@@ -954,6 +954,9 @@
        "news": {
         "fn": "o = { f(lists, opts) {\n  facts.put(\"player\", Object.fromEntries(Object.entries(lists).map(([k, v]) => [`news.${k}`, v])), opts);\n} };"
        },
+       "population": {
+        "fn": "o = { f(id, th, at) {\n  const cur = facts.get(id, \"city.resources\");\n  if (!cur || !th) return;\n  const next = { ...cur.value, ...Number.isFinite(th.occupied) ? { population: th.occupied } : {}, ...Number.isFinite(th.citizens) ? { citizens: th.citizens } : {} };\n  facts.put(id, { \"city.resources\": next }, { source: \"townHall\", at, batch: true });\n} };"
+       },
        "premiumCitizens": {
         "fn": "o = { f(towns, own, at) {\n  for (const [id, v] of Object.entries(towns || {})) if (own(id)) {\n    facts.put(id, { \"happiness.satisfaction\": v.satisfaction }, { source: \"premium\", at, meta: { wineBonus: facts.get(id, \"wine.bonus\")?.value ?? null } });\n    facts.put(id, { \"growth.perHour\": v.growth }, { source: \"premium\", at });\n    w.scientists(id, { count: v.scientists?.n, max: v.scientists?.max }, { source: \"premium\", at });\n  }\n} };"
        },
@@ -986,6 +989,9 @@
        },
        "shrine": {
         "fn": "o = { f(rows, opts) {\n  facts.put(\"player\", { \"shrine.worship\": rows }, opts);\n} };"
+       },
+       "spent": {
+        "fn": "o = { f(id, amounts, at) {\n  const cur = facts.get(id, \"city.resources\");\n  if (!cur) return;\n  const next = { ...cur.value };\n  for (const [k, v] of Object.entries(amounts || {})) if (Number.isFinite(next[k]) && v > 0) next[k] = Math.max(0, next[k] - Math.floor(v));\n  facts.put(id, { \"city.resources\": next }, { source: \"sent\", at });\n} };"
        },
        "tavern": {
         "fn": "o = { f(id, tv) {\n  if (!tv) return;\n  facts.put(id, { \"growth.perHour\": tv.growth }, { source: \"tavern\", at: tv.growthAt });\n  facts.put(id, { \"happiness.mood\": tv.mood }, { source: \"tavern\", at: tv.moodAt });\n} };"

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### The store follows TNT's own sends and orders (3.6.0-dev.66)
+- Before the tables read resources from the API, the data store has to know what TNT itself does: goods sent and units ordered from a town that is not on screen are taken off its stored stock, and a Town Hall that TNT reads updates population and free citizens there too.
+- "Copy report for Claude" now compares the store with the stored town records, town by town.
+- Nothing looks different.
+
 ### Tables and tooltips get their towns from one place (3.6.0-dev.65)
 - First part of step 4 of `docs/architecture/api.md`. The tables and tooltips now ask `towns.js` for a town instead of reading the stored records themselves, so figures can be moved to the API there, group by group.
 - Nothing looks different: the table and tooltips drawn from the same made-up town were identical before and after, in a browser.

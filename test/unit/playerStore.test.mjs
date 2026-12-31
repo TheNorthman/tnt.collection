@@ -17,3 +17,13 @@ test('player figures answer from the store when the page has not seen them', () 
   assert.deepEqual([api.player.finances().gold, api.player.finances().income, api.player.finances().stale, api.military.transporters().free], [100, 6, true, 2]);
   assert.deepEqual([api.military.fleets().observedAt, api.military.troops().events[0].arriveAt], [30, 61000]);
 });
+
+test('store: TNT\'s own send lowers the stored stock; an unseen town stays unknown', () => {
+  const saved = {}, facts = createFacts({ ns: { get: (k, d) => saved[k] ?? d, set: (k, v) => { saved[k] = v; } } }), w = createTownFacts({ facts });
+  w.spent(1, { wood: 5 }, 10);
+  assert.equal(facts.get(1, 'city.resources'), null);
+  facts.put(1, { 'city.resources': { wood: 100, wine: 3, citizens: 50, population: 80 } }, { source: 'reply', at: 5 });
+  w.spent(1, { wood: 30, wine: 10, citizens: 4 }, 10);
+  w.population(1, { occupied: 90, citizens: null }, 11);
+  assert.deepEqual(facts.get(1, 'city.resources').value, { wood: 70, wine: 0, citizens: 46, population: 90 });
+});

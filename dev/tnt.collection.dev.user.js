@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.65
+// @version      3.6.0-dev.66
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3428,6 +3428,22 @@
       troops(events, at) {
         facts.put("player", { "movements.troops": (events || []).map(({ inSec, ...e }) => ({ ...e, arriveAt: Number.isFinite(inSec) ? at + inSec * 1e3 : null })) }, { source: "troopMovements", at });
       },
+      // TNT sent goods or ordered units from a town whose reply is not read: the stored stock is lowered until the game is seen again
+      // (worked out by TNT, so its source is 'sent'; a town never seen stays unknown)
+      spent(id, amounts, at) {
+        const cur = facts.get(id, "city.resources");
+        if (!cur) return;
+        const next = { ...cur.value };
+        for (const [k, v] of Object.entries(amounts || {})) if (Number.isFinite(next[k]) && v > 0) next[k] = Math.max(0, next[k] - Math.floor(v));
+        facts.put(id, { "city.resources": next }, { source: "sent", at });
+      },
+      // a Town Hall view gives the town's population and free citizens as well
+      population(id, th, at) {
+        const cur = facts.get(id, "city.resources");
+        if (!cur || !th) return;
+        const next = { ...cur.value, ...Number.isFinite(th.occupied) ? { population: th.occupied } : {}, ...Number.isFinite(th.citizens) ? { citizens: th.citizens } : {} };
+        facts.put(id, { "city.resources": next }, { source: "townHall", at, batch: true });
+      },
       // take over the training queues earlier versions kept
       seedTraining(records) {
         for (const [id, byKind] of Object.entries(records || {})) for (const kind of ["army", "fleet"]) {
@@ -4846,6 +4862,21 @@
     const keepIsland = () => tnt.ikariam.islands.record(observer4.snapshot().island, Date.now());
     bus.on("ikariam:island.refreshed", keepIsland);
     if (observer4.snapshot().island) keepIsland();
+    tnt.debug?.probe?.("api vs records: resources, storage, production", () => {
+      const out = [];
+      for (const [id, c] of Object.entries(tnt.data.storage.city || {})) {
+        const r = tnt.ikariam.get.city.resources(id), p = tnt.ikariam.get.city.production(id);
+        const pairs = [
+          ...["wood", "wine", "marble", "crystal", "sulfur", "population", "citizens"].map((k) => [k, c[k], r?.[k]]),
+          ...Object.entries(c.capacity || {}).map(([k, v]) => [`capacity.${k}`, v, r?.max?.[k]]),
+          ["production.wood", c.resourceProduction, p?.wood],
+          ["production.tradegood", c.tradegoodProduction, p?.tradegood]
+        ];
+        const diff = pairs.filter(([, a, b]) => Number.isFinite(Number(a)) && Math.abs(Number(a) - Number(b ?? NaN)) !== 0).map(([k, a, b]) => [k, a, b ?? null]);
+        if (diff.length) out.push({ town: c.name, onScreen: String(id) === String(observer4.snapshot().cityId), recordAgeSec: Math.round((Date.now() - c.lastUpdate) / 1e3), storeAgeSec: r ? Math.round((Date.now() - r.observedAt) / 1e3) : null, recordThenStore: diff });
+      }
+      return { towns: Object.keys(tnt.data.storage.city || {}).length, differ: out };
+    });
     townFacts2.seedTraining(tnt.data?.storage?.training);
     createTrainingWatch({
       doc: document,
@@ -6508,6 +6539,7 @@
           }
         }
         result.onScreen = onScreen;
+        if (!onScreen) tnt.ikariam.townFacts?.spent(s, cargo, Date.now());
       }
       issue(result.ok ? "issued" : "failed", { command: "transport.send", srcId: s, dstId: d, ships: n2, ...result.ok ? {} : { reason: result.text, key: result.key || null, head: text2.slice(0, 200) } });
       if (result.ok) afterSend();
@@ -6608,11 +6640,12 @@
   async function orderTraining({ cityId, position, kind = "army", units }) {
     const id = Number(cityId);
     if (!Number.isInteger(id) || id <= 0 || kind !== "army" && kind !== "fleet" || !units || !Object.values(units).some((n2) => n2 > 0)) return { ok: false, text: "invalid order" };
-    let result = { ok: false, text: "not sent" }, text2 = "";
+    let result = { ok: false, text: "not sent" }, text2 = "", offered = {};
     for (let attempt = 0; attempt < 2; attempt++) {
       const info = await readTraining({ cityId: id, position, kind });
       if (!info) return { ok: false, text: "the Barracks / Shipyard could not be read" };
       if (Object.entries(units).some(([code, n2]) => n2 > 0 && !info.units[code])) return { ok: false, text: "a unit is not offered there" };
+      offered = info.units;
       const body = buildTrainBody({ info, units, cityId: id, kind, token: currentToken() });
       text2 = "";
       try {
@@ -6629,6 +6662,14 @@
       keepToken(text2);
       result = parseOrderReply(text2, kind);
       if (!result.retry) break;
+    }
+    if (result.ok) {
+      const cost = {};
+      for (const [code, n2] of Object.entries(units)) {
+        const u = offered[code];
+        for (const [k, v] of Object.entries({ ...u?.cost, citizens: u?.citizens })) if (n2 > 0 && v > 0) cost[k] = (cost[k] || 0) + v * n2;
+      }
+      tnt.ikariam.townFacts?.spent(id, cost, Date.now());
     }
     issue(result.ok ? "issued" : "failed", { command: "training.order", cityId: id, kind, units, ...result.ok ? {} : { reason: result.text } });
     tnt.debug?.report?.("training: order sent", { cityId: id, kind, units, ok: result.ok, text: result.text, ...result.ok ? {} : { reply: trainSample(text2) } });
@@ -6654,6 +6695,7 @@
     const th = v ? parseTownHall(v.template, v.html) : null;
     storeTownHall(tnt.data.storage.city?.[cityId], th);
     tnt.ikariam.townFacts?.townHall(cityId, th, Date.now(), true);
+    tnt.ikariam.townFacts?.population(cityId, th, Date.now());
     return th;
   }
   async function readWine({ cityId, townHallPosition = 0, tavernPosition }) {
