@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### The Temple tooltip shows the priests (3.6.0-dev.60)
+- Ronny: nothing in the Temple tooltip changed after Confirm or after opening the Temple. It had no line for priests; it does now.
+
 ### Temple and Own Offers update at Confirm (3.6.0-dev.59)
 - Ronny: changing the priests and clicking Confirm should update TNT. The number (and the Trading Post's Own Offers) is now noted at the click and saved when the game accepts it. A refused Confirm saves nothing.
 - The priests field is also found when "Confirm" is only the label of the button; before, TNT could miss the priests in the Temple altogether.
