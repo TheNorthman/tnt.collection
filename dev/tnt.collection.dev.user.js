@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.72
+// @version      3.6.0-dev.73
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13971,7 +13971,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   var groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
   var tag = (n2, color2, title) => n2 ? `<span style="display:block;color:${color2};" title="${title}">+${n2.toLocaleString()}</span>` : '<span style="display:block;">&nbsp;</span>';
   var unitTags = (come, train, titleCome, titleTrain) => come || train ? `<span style="float:left;text-align:left;font-size:9px;font-weight:normal;line-height:8px;margin:-2px 0 0;position:relative;">${tag(train, "#c0392b", titleTrain)}<span style="display:block;position:relative;top:2px;">${tag(come, "#2a7a2a", titleCome)}</span></span>` : "";
-  var HANDLE_PICTURE = { army: "/cdn/all/both/ikipedia/helm.png) no-repeat center/13px 20px", fleet: "/cdn/all/both/characters/fleet/60x60/ship_ram_faceright.png) no-repeat center/22px 22px" };
+  var HANDLE_PICTURE = { army: "/cdn/all/both/minimized/militaryAdvisor.png) no-repeat center/20px 20px", fleet: "/cdn/all/both/characters/fleet/60x60/ship_ram_faceright.png) no-repeat center/22px 22px" };
   var fullSetOf = (kind) => fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults);
   var forceHandles = (kind, counts, cityId) => {
     const boxes = forceBoxes(counts, fullSetOf(kind));

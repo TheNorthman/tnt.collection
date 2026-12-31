@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### New picture on the army buttons (3.6.0-dev.73)
+- Ronny: the movable army buttons show the game's Military advisor helmet instead of the small helmet. The navy buttons are unchanged.
+
 ### Upgrade costs and building view figures come from the API (3.6.0-dev.72)
 - The tables and tooltips now take next-level upgrade costs and the Temple, Black Market, Trading Post and Embassy figures from the API (`get.city.upgradeCosts`, `get.city.viewFigures`). TNT no longer copies the view figures into the stored town records.
 - Upgrade costs are now kept in the data store, so `get.city.upgradeCosts` still answers after a page reload.
