@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Temple tooltip: only your own people's faith (3.6.0-dev.62)
+- Ronny: island faith was wrong and is not needed. The Temple tooltip now shows the priests and the share of the town's population converted; island faith and the faith barometer are gone from it.
+
 ### Tampermonkey finds new dev builds (3.6.0-dev.61)
 - Dev builds pointed Tampermonkey's update check at the release file, so it said the installed version was the latest. They now point at the dev script. Install this one through the link once; later ones are found by the update check.
 

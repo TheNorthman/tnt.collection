@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.61
+// @version      3.6.0-dev.62
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -17323,11 +17323,11 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const f = tnt.data.storage.city?.[cityId]?.viewFacts?.[key2] || (key2 === "temple" ? {} : void 0);
       const none = frame("This town", `<div style="font-size:11px;color:#6b5d3c;">not seen yet: open this building in this town once</div>`);
       const priests = key2 === "temple" ? tnt.data.storage.city?.[cityId]?.townHall?.priests : void 0;
-      if (!f || key2 === "temple" && !Object.keys(f).length && !Number.isFinite(priests)) return none;
+      if (!f || key2 === "temple" && !Number.isFinite(f.conversion) && !Number.isFinite(priests)) return none;
       const row = (l, v) => `<tr><td style="padding:0 10px 0 0;color:#6b5d3c;white-space:nowrap;">${l}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
       const tbl = (rows2) => `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows2}</table>`;
       const pctBar = (pct3, label, kind) => bar({ pct: Math.max(0, Math.min(100, pct3)), kind, label, right: `${pct3}%` });
-      if (key2 === "temple") return frame("Faith", (Number.isFinite(priests) ? tbl(row(`${icon("priest", "priests")} Priests`, fmt(priests))) : "") + (Number.isFinite(f.islandFaith) ? pctBar(f.islandFaith, "Island faith", f.islandFaith >= 90 ? "ok" : f.islandFaith >= 50 ? "warn" : "bad") : "") + (Number.isFinite(f.conversion) ? pctBar(f.conversion, "Population converted", f.conversion >= 90 ? "ok" : f.conversion >= 50 ? "warn" : "bad") : "") + (Number.isFinite(f.barometer) ? tbl(row("Faith barometer", f.barometer)) : ""));
+      if (key2 === "temple") return frame("Faith", (Number.isFinite(priests) ? tbl(row(`${icon("priest", "priests")} Priests`, fmt(priests))) : "") + (Number.isFinite(f.conversion) ? pctBar(f.conversion, "Population converted", f.conversion >= 90 ? "ok" : f.conversion >= 50 ? "warn" : "bad") : ""));
       if (key2 === "blackMarket") return frame("Black Market", (Number.isFinite(f.offerSlots) ? bar({ pct: f.offerSlots ? f.offers / f.offerSlots * 100 : 0, kind: "info", label: "Offers in use", right: `${f.offers} / ${f.offerSlots}` }) : "") + (Number.isFinite(f.tax) ? tbl(row("Tax on sales", `${f.tax}%`)) : ""));
       if (key2 === "branchOffice") {
         const own = Array.isArray(f.offers) && f.offers.length ? (() => {
