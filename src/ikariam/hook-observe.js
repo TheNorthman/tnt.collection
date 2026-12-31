@@ -71,7 +71,10 @@ function startFacts() {
     bus.on('ikariam:moods.seen', (e) => townFacts.moods(e.payload.towns, (name) => own().find(c => c.name === name)?.id, Date.now()));
     tnt.debug?.probe?.('data store: wine and happiness per town', () => facts.dump());
     if (typeof document === 'undefined' || !document.getElementById) return null;
+    const steps = [];   // dev report: what the Tavern reader saw, newest last
+    tnt.debug?.probe?.('tavern: what TNT saw (last 30 steps)', () => steps);
     const watch = createTavernWatch({
+        trace: (what, d) => { if (!tnt.debug?.probe) return; steps.push(`${new Date().toTimeString().slice(0, 8)} ${what} ${JSON.stringify(d)}`); if (steps.length > 30) steps.shift(); },
         doc: document, store: townFacts.wine, known: (id) => facts.get(id, 'wine.perHour')?.value ?? 0,
         currentCity: () => { const s = observer.snapshot(); return s.cityId !== null && isOwn(s.cityId) ? s.cityId : null; }
     });

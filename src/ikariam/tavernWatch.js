@@ -1,14 +1,15 @@
 // tavernWatch.js: reads the open Tavern window when it changes, without waiting times.
 //  - Window opened (reply or page load): the game's script picks the served level and writes its figures; that change is seen by a MutationObserver
 //    and read at once. Reading stops at the player's first click or key press, because moving the slider only shows a preview.
-//  - "Cheers!": the chosen level is noted at the click and stored when the game's reply confirms it. A refused order stores nothing.
+//  - "Cheers!": the chosen level is noted at the click and stored when the game's reply confirms it. A refused order stores nothing. The window is
+//    read again after a confirmed order, also when the reply does not draw it anew: what it shows then is the game's own state.
 // A window belongs to the town that was current when it appeared; after a town switch it is ignored until it is drawn again.
 import { readServedWine, readServedBonus, readServedMood, isCheersClick } from './tavernView.js';
 import { parseWineForm, parseWineReply } from './wine.js';
 
 const ORDER_MS = 20000;   // how long a click waits for its reply
 
-export function createTavernWatch({ doc, currentCity, known, store, now = () => Date.now(), later = (fn, ms) => setTimeout(fn, ms) }) {
+export function createTavernWatch({ doc, currentCity, known, store, now = () => Date.now(), later = (fn, ms) => setTimeout(fn, ms), trace = () => {} }) {
     let win = null;       // { el, cityId, touched, last, form }
     let form = null;      // the levels of the last Tavern reply: { cityId, perHour[], satPerWine[] }
     let pending = null;   // a Cheers! click waiting for its reply: { cityId, level, perHour, at }
@@ -29,11 +30,13 @@ export function createTavernWatch({ doc, currentCity, known, store, now = () => 
         // "No wine" is also what the list shows before the game's script ran: it never overrules a known serving (a real 0 comes from Cheers! or the header)
         if (perHour === 0 && known(city) > 0) return;
         const level = levelOf(el), shown = readServedBonus(doc);
-        const bonus = win.form && level !== null ? win.form.satPerWine[level] ?? null : shown !== null && (shown > 0) === (perHour > 0) ? shown : null;
+        const listed = win.form && level !== null ? win.form.satPerWine[level] ?? null : null;
+        const bonus = listed ?? (shown !== null && (shown > 0) === (perHour > 0) ? shown : null);
         const mood = win.form ? null : readServedMood(doc);   // a reply brings its own smiley; a window of the page load has only this one
         const key = JSON.stringify([perHour, bonus, mood]);
         if (win.last === key) return;
         win.last = key;
+        trace('window read', { city, level, perHour, bonus, shown, mood });
         store(city, { perHour, bonus, mood }, { source: 'tavern', at: now() });
     }
 
@@ -43,6 +46,7 @@ export function createTavernWatch({ doc, currentCity, known, store, now = () => 
         const el = doc.getElementById('wineAmount'), city = currentCity();
         if (!el || !city || !isCheersClick(target)) return;
         const perHour = readServedWine(doc);
+        trace('Cheers! clicked', { city, level: levelOf(el), perHour, shown: readServedBonus(doc) });
         pending = perHour === null ? null : { cityId: city, level: levelOf(el), perHour, at: now() };
     }
 
@@ -54,12 +58,17 @@ export function createTavernWatch({ doc, currentCity, known, store, now = () => 
         if (!ofTavern) return;
         const city = currentCity();
         if (drawn) { const f = parseWineForm(tuples); form = f && city ? { ...f, cityId: city } : null; win = null; }   // drawn again: what it shows now is the game's own state
+        const answered = tuples.some(t => Array.isArray(t) && t[0] === 'provideFeedback'), ok = answered && parseWineReply(tuples).ok;
+        trace('Tavern reply', { city, drawn, levels: form ? form.max : null, answered, ok, waiting: pending });
+        if (ok) win = null;
         if (!pending) return;
-        const p = pending, answered = tuples.some(t => Array.isArray(t) && t[0] === 'provideFeedback');
+        const p = pending;
         if (now() - p.at > ORDER_MS || p.cityId !== city) { pending = null; return; }
         if (!answered) return;
         pending = null;
-        if (parseWineReply(tuples).ok) store(p.cityId, { perHour: p.perHour, bonus: form && p.level !== null ? form.satPerWine[p.level] ?? null : null }, { source: 'order', at: now() });
+        if (!ok) return;
+        store(p.cityId, { perHour: p.perHour, bonus: form && p.level !== null ? form.satPerWine[p.level] ?? null : null }, { source: 'order', at: now() });
+        later(check, 0);   // the window as the game left it
     }
 
     function start() {

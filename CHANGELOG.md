@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Happiness follows Cheers! on screen (3.6.0-dev.48)
+- Ronny: after setting the wine to max and Cheers! the hidden Happiness column did not come back. Reproduced in a browser with an imitated Tavern: the new figure was stored, but the table was not drawn again when the same reply had already drawn it once (mistake of dev.47). Fixed, with a test.
+- The Tavern window is read again after every confirmed order, also when the reply only brings the smiley, and the wine bonus is taken from the window when the Tavern was opened by a page load.
+- Dev report: "tavern: what TNT saw" (clicks, replies and stored figures) and "happiness column" (why it is hidden, per town).
+
 ### Data store, first part: wine and happiness (3.6.0-dev.47)
 - Ronny: TNT should be an API over Ikariam, with one store that everything reads, so shown data can be trusted. First slice: the wine a town serves, its wine bonus, satisfaction, smiley and growth. Each value is saved with the time it was seen and its source, the newest wins, and it survives page reloads. Description in `docs/architecture/data-store.md`.
 - The Tavern is read when its window changes instead of 1.2 to 4 seconds later. After "Cheers!" the new wine is stored when the game confirms the order; a refused order changes nothing, and moving the slider without Cheers! never does.

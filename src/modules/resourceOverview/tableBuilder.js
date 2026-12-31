@@ -253,6 +253,7 @@ tnt.tableBuilder = {
                 return Number.isFinite(v) && v > 0 && v < 90 && isTownFull(c);
             };
             if (sortedCityIds.length && sortedCityIds.every(done)) settings.showHappiness = false;
+            tnt.debug?.report?.('happiness column', { hidden: !settings.showHappiness, towns: sortedCityIds.map(id => `${cities[id]?.name}: ${cities[id]?.townHall?.satisfaction ?? '?'}${isTownFull(cities[id] || {}) ? ' full' : ''}`) });
         }
 
         // Calculate colspan for City and Resources columns, based on enabled settings

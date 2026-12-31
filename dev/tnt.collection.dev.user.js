@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.47
+// @version      3.6.0-dev.48
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3468,7 +3468,8 @@
 
   // src/ikariam/tavernWatch.js
   var ORDER_MS = 2e4;
-  function createTavernWatch({ doc, currentCity, known: known3, store: store2, now = () => Date.now(), later = (fn, ms) => setTimeout(fn, ms) }) {
+  function createTavernWatch({ doc, currentCity, known: known3, store: store2, now = () => Date.now(), later = (fn, ms) => setTimeout(fn, ms), trace = () => {
+  } }) {
     let win = null;
     let form = null;
     let pending2 = null;
@@ -3493,11 +3494,13 @@
       if (perHour === null) return;
       if (perHour === 0 && known3(city) > 0) return;
       const level = levelOf(el), shown = readServedBonus(doc);
-      const bonus = win.form && level !== null ? win.form.satPerWine[level] ?? null : shown !== null && shown > 0 === perHour > 0 ? shown : null;
+      const listed = win.form && level !== null ? win.form.satPerWine[level] ?? null : null;
+      const bonus = listed ?? (shown !== null && shown > 0 === perHour > 0 ? shown : null);
       const mood = win.form ? null : readServedMood(doc);
       const key2 = JSON.stringify([perHour, bonus, mood]);
       if (win.last === key2) return;
       win.last = key2;
+      trace("window read", { city, level, perHour, bonus, shown, mood });
       store2(city, { perHour, bonus, mood }, { source: "tavern", at: now() });
     }
     function input() {
@@ -3507,6 +3510,7 @@
       const el = doc.getElementById("wineAmount"), city = currentCity();
       if (!el || !city || !isCheersClick(target)) return;
       const perHour = readServedWine(doc);
+      trace("Cheers! clicked", { city, level: levelOf(el), perHour, shown: readServedBonus(doc) });
       pending2 = perHour === null ? null : { cityId: city, level: levelOf(el), perHour, at: now() };
     }
     function reply(tuples) {
@@ -3520,15 +3524,20 @@
         form = f && city ? { ...f, cityId: city } : null;
         win = null;
       }
+      const answered = tuples.some((t) => Array.isArray(t) && t[0] === "provideFeedback"), ok = answered && parseWineReply(tuples).ok;
+      trace("Tavern reply", { city, drawn, levels: form ? form.max : null, answered, ok, waiting: pending2 });
+      if (ok) win = null;
       if (!pending2) return;
-      const p = pending2, answered = tuples.some((t) => Array.isArray(t) && t[0] === "provideFeedback");
+      const p = pending2;
       if (now() - p.at > ORDER_MS || p.cityId !== city) {
         pending2 = null;
         return;
       }
       if (!answered) return;
       pending2 = null;
-      if (parseWineReply(tuples).ok) store2(p.cityId, { perHour: p.perHour, bonus: form && p.level !== null ? form.satPerWine[p.level] ?? null : null }, { source: "order", at: now() });
+      if (!ok) return;
+      store2(p.cityId, { perHour: p.perHour, bonus: form && p.level !== null ? form.satPerWine[p.level] ?? null : null }, { source: "order", at: now() });
+      later(check, 0);
     }
     function start() {
       if (typeof MutationObserver === "undefined" || !doc.body) return false;
@@ -3610,7 +3619,14 @@
     bus.on("ikariam:moods.seen", (e) => townFacts2.moods(e.payload.towns, (name) => own().find((c) => c.name === name)?.id, Date.now()));
     tnt.debug?.probe?.("data store: wine and happiness per town", () => facts.dump());
     if (typeof document === "undefined" || !document.getElementById) return null;
+    const steps = [];
+    tnt.debug?.probe?.("tavern: what TNT saw (last 30 steps)", () => steps);
     const watch = createTavernWatch({
+      trace: (what, d) => {
+        if (!tnt.debug?.probe) return;
+        steps.push(`${(/* @__PURE__ */ new Date()).toTimeString().slice(0, 8)} ${what} ${JSON.stringify(d)}`);
+        if (steps.length > 30) steps.shift();
+      },
       doc: document,
       store: townFacts2.wine,
       known: (id) => facts.get(id, "wine.perHour")?.value ?? 0,
@@ -11441,6 +11457,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
 
   // src/modules/resourceOverview/refresh.js
   var timer2 = null;
+  var drawnAtChange = 0;
   function applyFacts(cityId) {
     const city = tnt.data.storage.city?.[cityId], get = tnt.ikariam.get?.city;
     if (city) withFacts(city, get?.wine?.(cityId), get?.happiness?.(cityId));
@@ -11450,13 +11467,14 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     for (const id of Object.keys(tnt.data.storage.city || {})) applyFacts(id);
   }
   function drawSoon() {
+    drawnAtChange = tnt.dataCollector.drawn;
     if (timer2 !== null) return;
-    const drawn = tnt.dataCollector.drawn;
     timer2 = setTimeout(() => {
       timer2 = null;
-      if (tnt.dataCollector.drawn === drawn) try {
+      if (tnt.dataCollector.drawn === drawnAtChange) try {
         tnt.dataCollector.show();
       } catch (e) {
+        tnt.core.debug?.warn?.(`[TNT] tables not drawn: ${e && e.message}`, 1);
       }
     }, 0);
   }
@@ -13330,6 +13348,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           return Number.isFinite(v) && v > 0 && v < 90 && isTownFull(c);
         };
         if (sortedCityIds.length && sortedCityIds.every(done)) settings.showHappiness = false;
+        tnt.debug?.report?.("happiness column", { hidden: !settings.showHappiness, towns: sortedCityIds.map((id) => `${cities[id]?.name}: ${cities[id]?.townHall?.satisfaction ?? "?"}${isTownFull(cities[id] || {}) ? " full" : ""}`) });
       }
       let cityColspan = 0;
       if (settings.showTownHall) cityColspan++;

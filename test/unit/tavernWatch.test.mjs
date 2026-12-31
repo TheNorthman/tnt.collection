@@ -11,7 +11,7 @@ const rig = (serving = 0) => {
   const r = { els: {}, city: 1, stored: [], time: 1000 };
   r.show = (level, bonus = SAT[level]) => { r.els = { wineAmount: { selectedOptions: [{ value: String(level), textContent: LEVELS[level] ? `${LEVELS[level]} Wine per hour` : 'No wine' }] }, bonus: { textContent: String(bonus), className: '', querySelectorAll: () => [], parentElement: null } }; };
   r.pick = (level) => { r.els.wineAmount.selectedOptions = [{ value: String(level), textContent: LEVELS[level] ? `${LEVELS[level]} Wine per hour` : 'No wine' }]; };
-  r.watch = createTavernWatch({ doc: { getElementById: (id) => r.els[id] || null }, currentCity: () => r.city, known: () => serving, store: (id, v, o) => { r.stored.push([id, v.perHour, v.bonus, o.source]); }, now: () => r.time, later: () => {} });
+  r.watch = createTavernWatch({ doc: { getElementById: (id) => r.els[id] || null }, currentCity: () => r.city, known: () => serving, store: (id, v, o) => { r.stored.push([id, v.perHour, v.bonus, o.source]); }, now: () => r.time, later: (fn, ms) => { if (ms === 0) r.next = fn; } });
   return r;
 };
 
@@ -51,4 +51,22 @@ test('after a town switch the old window is not stored for the new town', () => 
   r.watch.reply(drawn); r.show(2); r.watch.check();
   r.city = 2; r.pick(3); r.watch.check();
   assert.equal(r.stored.length, 1);
+});
+
+test('a Cheers! reply that only brings the smiley: the order counts and the window is read again', () => {
+  const r = rig(100), small = [['updateTemplateData', { citySatisfaction: { class: 'happy' } }], feedback(10)];
+  r.watch.reply(drawn); r.show(2); r.watch.check(); r.watch.input(); r.pick(3); r.watch.click(cheers);
+  r.watch.reply(small);
+  assert.deepEqual(r.stored.at(-1).slice(0, 3), [1, 220, 2000]);
+  r.watch.input(); r.watch.click(cheers); r.watch.reply(small);      // the list showed the new choice only after the reply
+  r.pick(1); r.els.bonus.textContent = '500'; r.watch.check();
+  assert.deepEqual(r.stored.at(-1), [1, 50, 500, 'tavern']);
+});
+
+test('a Tavern opened by a page load has no level table: the wine bonus comes from the window, also after Cheers!', () => {
+  const r = rig(100);
+  r.show(2); r.watch.check(); r.watch.input(); r.show(3); r.watch.input(); r.watch.click(cheers);
+  r.watch.reply([['updateTemplateData', { citySatisfaction: { class: 'happy' } }], feedback(10)]);
+  r.next();
+  assert.deepEqual(r.stored.at(-1).slice(0, 3), [1, 220, 2000]);
 });
