@@ -1,5 +1,7 @@
 # Restructure Plan v1 (design only, no code)
 
+**Since 2026-12-31 the direction is `api.md`** (one API to Ikariam); this plan is the record of how the layers came to be.
+
 Status: **implemented through step 10 for the 3.0.0 release** (steps 8 and 10 in a first version; step 9 partly, see the progress table and the sections at the end). This file is kept as the design record; user-facing documentation is in `README.md`, `docs/features.md` and `docs/plugins.md`.
 Baseline: v2.1.3 (copilot branch, merged into `claude.ai`; confirmed as the base by Ronny). Companion to `ikariam-event-vocabulary-v1.md` (events, getters, hook design). Terms (Core, Ikariam module, Modules, Plugins) are the ones in the Architecture v1 spec.
 

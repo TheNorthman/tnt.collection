@@ -1,6 +1,6 @@
 # TNT Collection Developer Notes
 
-End-user documentation is in `README.md`. The architecture and the restructure plan are in `docs/architecture/`.
+End-user documentation is in `README.md`. **The direction is one API to Ikariam that all modules and plugins read: `docs/architecture/api.md`.** The data store's fields are in `docs/architecture/data-store.md`; the restructure plan there is the design record.
 
 ## Source layout
 

@@ -1,6 +1,6 @@
 # The data store
 
-Goal (Ronny, 2026-12-31): TNT is an API over Ikariam. Everything the game shows is read into one store, and tables, tooltips and plugins only read that store, so a figure on screen can be trusted and lags as little as possible. This file describes what is built; so far wine and happiness (3.6.0-dev.47), the premium building queue (dev.49) and the scientists (dev.50).
+The goal, the rules and the road ahead are in `api.md`; this file lists what the store holds. TNT is an API over Ikariam. Everything the game shows is read into one store, and tables, tooltips and plugins only read that store, so a figure on screen can be trusted and lags as little as possible. This file describes what is built; so far wine and happiness (3.6.0-dev.47), the premium building queue (dev.49) and the scientists (dev.50).
 
 ## The chain
 
@@ -40,4 +40,4 @@ The building queue is read by `src/ikariam/queueWatch.js` whenever the list chan
 
 ## Not moved yet
 
-Everything else still lives in the town records (`tnt.data.storage.city`), written by the data collector and by features. The records also get a copy of the wine, happiness, queue and scientists figures (`src/shared/withFacts.js`), because many tooltips still read the record. Next candidates are the values still read after fixed waits: Shrine, Barracks/Shipyard counts. The Town Hall figures that depend on the scientists (research points, their cost, net gold) still date from the last Town Hall visit.
+Everything else still lives in the observer's memory and in the town records (`tnt.data.storage.city`); the records get a copy of the store's figures (`src/shared/withFacts.js`) because many tooltips still read them. What is missing and in which order it moves is in `api.md`.

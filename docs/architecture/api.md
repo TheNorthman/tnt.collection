@@ -1,0 +1,59 @@
+# TNT as the API to Ikariam
+
+**This is the direction of the script** (Ronny, 2026-12-31): there is one API to Ikariam, and every module, plugin and add-on gets its data from it. New work follows this file; when another document says something else about how data flows, this one wins.
+
+Why: figures were out of date even while the game was showing the right ones. With one reader and one store, a figure can be trusted and lags as little as possible. The source code is MIT, so the API must also work for people other than Ronny.
+
+## The shape
+
+    Ikariam (replies, page loads, the game's own screen changes, the player's saves)
+        -> readers        src/ikariam/   the only code that looks at the game
+        -> data store     src/ikariam/facts.js   one value per field, with when and where it was seen
+        -> signal         ikariam:data.changed
+        -> API            tnt.ikariam.get.*  (read)   tnt.ikariam.do.*  (act)
+        -> consumers      tables, tooltips, modules, plugins, add-ons
+
+## Rules for every change
+
+1. **Only `src/ikariam/` touches the game**: its globals, its page elements, its requests. A module that needs something new from the game gets a reader there first.
+2. **Every figure from the game goes into the store**, with the time it was seen and its source. The newest sighting wins. Unknown is `null`, never 0, and never overwrites a known value.
+3. **Read when it happens**: the reply, the change on screen, or the confirmed save. No fixed waiting times. A preview (a slider not yet confirmed) is not a value.
+4. **Saves count as sightings.** A save's reply may bring no view (Academy, Town Hall): take what the player sent once the game confirms it.
+5. **Consumers read only the API.** No module reads the game, and no new code reads the town records.
+6. **Only what was seen is stamped as seen.** Do not write an old value again with a new time. A figure worked out by TNT (an estimate, a table by level) is marked or added on the way out, never stored as the game's.
+7. **A change is announced once**, and tables draw once when the updating is done.
+8. **The API stays usable by others**: documented in `docs/plugins.md`, frozen results, no assumption about one account, server or language (read by structure, not by words).
+
+## Where we are (3.6.0-dev.52)
+
+Built and in the store (fields in `data-store.md`): wine, happiness, growth, scientists, the other Town Hall jobs, the premium building queue. Each was checked against an imitated game; Ronny has confirmed wine, the queue and the Town Hall save in the real one.
+
+Not yet true:
+
+| Gap | What it means |
+|---|---|
+| Resources, population, production, buildings and most other getters are kept in the observer's memory | They are gone after a page reload (every town, island or world switch), until the game sends them again |
+| Tables and tooltips still read the town records (`tnt.data.storage`) | Two copies of the truth; `src/shared/withFacts.js` copies store figures into the records meanwhile |
+| Modules still read the game themselves, mostly `viewTweaks` (Shrine, Town News, Barracks/Shipyard, Workshop, the specialty views, research), often after a fixed wait | Breaks rules 1, 3 and 5. `npm run lint:boundaries` counts only the game's globals, not reads of its page elements |
+| The store only holds figures per town | Player figures (finances, research), movements, islands and other players have no place in it yet |
+| Other userscripts cannot reach `tnt.registerPlugin` | TNT runs in the userscript sandbox and exposes nothing to the page; plugins only work when built into TNT |
+| No API version and no "ready" signal for late starters | An add-on cannot say which API it needs, and can miss the `ready` event |
+
+## The road ahead
+
+One view or figure at a time, each step usable and testable on its own. The order is a proposal.
+
+1. **Header and buildings into the store**: resources, storage, population, production, buildings and construction. This removes the biggest gap, the loss on reload.
+2. **The remaining readers**: Shrine, Barracks/Shipyard counts and training queue, Town News, Workshop, specialty views. Each moves from `viewTweaks` to `src/ikariam/`, without waiting times.
+3. **Beyond the town**: player, research, movements, islands, other players.
+4. **Consumers on the API**: tables and tooltips read `get.*`, the records and `withFacts.js` go away, and so do the `legacy-*` files.
+5. **Open the door**: a way in for other userscripts, an API version, a ready signal that late starters also get, `plugins.json` and an on/off switch per plugin.
+
+## When a figure counts as moved
+
+- A reader in `src/ikariam/` writes it to the store, without waiting times.
+- There is a getter, and it is listed in `docs/plugins.md`.
+- Consumers that show it follow `ikariam:data.changed`.
+- The old read is removed, and what was stored before is taken over once.
+- There is a unit test, and the dev report shows what the reader saw.
+- The mechanic is in `game-mechanics.md` as proven, seen or assumed. Ronny has seen it work in the game.

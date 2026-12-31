@@ -1,9 +1,11 @@
 # TNT Collection plugins
 
-A plugin is a small script that reads Ikariam data through TNT Collection. It gets a limited, read-only API and cannot touch the script's internals.
+A plugin is a small script that reads Ikariam data through TNT Collection. It gets a limited, read-only API and cannot touch the script's internals. Where the API is going is in `docs/architecture/api.md`.
+
+**Today a plugin only works when it is built into TNT**: another userscript cannot reach `tnt.registerPlugin` yet.
 
 ```js
-window.tnt.registerPlugin({
+tnt.registerPlugin({
   id: 'my-plugin',
   init(api) {
     api.on('ikariam:city.updated', (e) => {
