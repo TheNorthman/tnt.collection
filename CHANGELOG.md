@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Dry run removed: sending is always real (3.6.0-dev.38)
+- Ronny: the two "Dry run" options (shipping goods, and troop quick send for units and ships) are gone. A send, a deployment (click or dragged handle) and the Build button now always act for real. Shift-drop sends at once with the last amount of the route.
+- A real send of ships has not been seen working yet.
+
 ### World map: game-style tooltip on island boxes (3.6.0-dev.37)
 - Ronny: the island boxes use the in-game tooltip instead of the browser's plain one: island, then the followed players grouped and coloured by status with their towns and levels, your towns there and the age of the data.
 

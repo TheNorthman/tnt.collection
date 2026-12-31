@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.37
+// @version      3.6.0-dev.38
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -904,8 +904,6 @@
       ["tntFleetAutoRefresh", tnt.settings.get("fleetAutoRefresh", true) !== false, "Read transports in the background", "Read the Trade Fleet every few minutes (the same request the game makes when you open it) so the town and resource tooltips show goods on their way"]
     ]));
     const secShip = section("Shipping (drag a resource number onto the same resource of another town)", rows2([
-      ["tntShippingDryRun", tnt.settings.get("shippingDryRun", true) !== false, "Dry run", "Show everything but do not really send ships. Switch off to send for real."],
-      ["tntTroopsDryRun", tnt.settings.get("troopsDryRun", true) !== false, "Troop quick send: dry run", "Army and Navy tables: select units, click a town to deploy them there. Dry run shows what would be sent without sending. Switch off to send for real."],
       ["tntShippingShiftDrop", tnt.settings.get("shippingShiftDrop", true) !== false, "Shift-drop repeats the last amount", "Hold Shift while dropping to send the last amount of that route without the dialog"]
     ]));
     const tabGeneral = cols(
@@ -1170,8 +1168,6 @@
       "tntTooltipShowTransports": "tooltipShowTransports",
       "tntTooltipShowProduction": "tooltipShowProduction",
       "tntWorldDimUninhabited": "worldDimUninhabited",
-      "tntShippingDryRun": "shippingDryRun",
-      "tntTroopsDryRun": "troopsDryRun",
       "tntShippingShiftDrop": "shippingShiftDrop"
     };
     $("#tntOptionsClose").on("click", () => {
@@ -5027,7 +5023,7 @@
     }
     return false;
   }
-  async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, dryRun = true }) {
+  async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields }) {
     const s = Number(srcId), d = Number(dstId), n2 = Number(ships);
     const fr = freighters === void 0 ? void 0 : Number(freighters);
     if (!Number.isInteger(s) || s <= 0 || !Number.isInteger(d) || d <= 0 || s === d || !Number.isInteger(n2) || n2 < 0 || fr !== void 0 && (!Number.isInteger(fr) || fr < 0) || n2 + (fr || 0) <= 0) {
@@ -5037,10 +5033,6 @@
     let body = null, text2 = "", result = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       body = buildTransportBody({ srcId: s, dstId: d, cargo, ships: n2, freighters: fr, token: currentToken(), fields });
-      if (dryRun !== false) {
-        issue("issued", { command: "transport.send", srcId: s, dstId: d, ships: n2, dryRun: true });
-        return { ok: true, dryRun: true, text: "dry run, nothing sent", body };
-      }
       try {
         try {
           const rc = new AbortController(), rt = setTimeout(() => rc.abort(), 12e3);
@@ -5091,7 +5083,7 @@
       return { ok: false, text: "request failed" };
     }
   }
-  async function deployTroops({ srcId, dstId, kind = "army", units, dryRun = true }) {
+  async function deployTroops({ srcId, dstId, kind = "army", units }) {
     const s = Number(srcId), d = Number(dstId);
     if (!Number.isInteger(s) || s <= 0 || !Number.isInteger(d) || d <= 0 || s === d || kind !== "army" && kind !== "fleet" || !units || typeof units !== "object") {
       issue("rejected", { command: "troops.deploy", reason: "invalid-input" });
@@ -5124,10 +5116,6 @@
     const { units: send2, total, short } = clampUnits(units, info);
     if (total <= 0) return { ok: false, text: "nothing to send (no units at home or not allowed)", info };
     let body = buildDeployBody({ srcId: s, dstId: d, kind, units: send2, info, token: currentToken() });
-    if (dryRun !== false) {
-      issue("issued", { command: "troops.deploy", srcId: s, dstId: d, total, dryRun: true });
-      return { ok: true, dryRun: true, text: "dry run, nothing sent", body, units: send2, total };
-    }
     let text2 = "", result = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       body = buildDeployBody({ srcId: s, dstId: d, kind, units: send2, info, token: currentToken() });
@@ -5183,7 +5171,7 @@
     tnt.debug?.report?.(ok ? "training: last view read" : "training: view not readable", { cityId, kind, hidden: info?.hidden ?? null, units: info?.units ?? null, sample: trainSample(text2) });
     return ok ? info : null;
   }
-  async function orderTraining({ cityId, position, kind = "army", units, dryRun = true }) {
+  async function orderTraining({ cityId, position, kind = "army", units }) {
     const id = Number(cityId);
     if (!Number.isInteger(id) || id <= 0 || kind !== "army" && kind !== "fleet" || !units || !Object.values(units).some((n2) => n2 > 0)) return { ok: false, text: "invalid order" };
     let result = { ok: false, text: "not sent" }, text2 = "";
@@ -5191,7 +5179,6 @@
       const info = await readTraining({ cityId: id, position, kind });
       if (!info) return { ok: false, text: "the Barracks / Shipyard could not be read" };
       if (Object.entries(units).some(([code, n2]) => n2 > 0 && !info.units[code])) return { ok: false, text: "a unit is not offered there" };
-      if (dryRun !== false) return { ok: true, dryRun: true, text: "dry run, nothing sent" };
       const body = buildTrainBody({ info, units, cityId: id, kind, token: currentToken() });
       text2 = "";
       try {
@@ -12261,7 +12248,6 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   var selKind = null;
   var bound = false;
   var TABLES = "#tnt_army_table, #tnt_navy_table";
-  var isDry = () => tnt.settings.get("troopsDryRun", true) !== false;
   var cityName = (id) => tnt.data.storage.city?.[id]?.name || String(id);
   function toast2(msg) {
     let t = document.getElementById("tntShipToast");
@@ -12347,36 +12333,31 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       toast2("TNT: nothing to send there (the selected units are already in that town or none are at home).");
       return;
     }
-    const dry = isDry();
     const lines2 = [];
     for (const src of srcs) {
-      const r = await tnt.ikariam.do.troops.deploy({ srcId: src, dstId, kind, units: bySrc[src], dryRun: dry });
+      const r = await tnt.ikariam.do.troops.deploy({ srcId: src, dstId, kind, units: bySrc[src] });
       if (!r.ok) {
         lines2.push(`${cityName(src)}: not sent. ${r.text}`);
         continue;
       }
       const cut = Object.values(r.short || {}), wantTotal = cut.reduce((a, x) => a + x.want, 0), gotTotal = cut.reduce((a, x) => a + x.max, 0);
       lines2.push(`${cityName(src)} \u2192 ${cityName(dstId)}: ${r.total} unit${r.total > 1 ? "s" : ""}` + (cut.length ? ` (the table said ${r.total - gotTotal + wantTotal}, but the game had only ${r.total} at home; the table was out of date and is corrected)` : ""));
-      if (!dry) {
-        const city = tnt.data.storage.city?.[src];
-        if (city) {
-          applyTransfer(city, { army: kind === "army" ? r.units : {}, fleet: kind === "fleet" ? r.units : {} }, -1);
-          for (const [code, x] of Object.entries(r.short || {})) {
-            if (city[kind]) city[kind][code] = Math.max(0, x.max - (r.units[code] || 0));
-          }
-          city.sentAt = Date.now() + 12e4;
-          if (Object.keys(r.short || {}).length) city.productionAt = { ...city.productionAt || {}, [kind]: Date.now() };
+      const city = tnt.data.storage.city?.[src];
+      if (city) {
+        applyTransfer(city, { army: kind === "army" ? r.units : {}, fleet: kind === "fleet" ? r.units : {} }, -1);
+        for (const [code, x] of Object.entries(r.short || {})) {
+          if (city[kind]) city[kind][code] = Math.max(0, x.max - (r.units[code] || 0));
         }
+        city.sentAt = Date.now() + 12e4;
+        if (Object.keys(r.short || {}).length) city.productionAt = { ...city.productionAt || {}, [kind]: Date.now() };
       }
     }
-    if (!dry) {
-      try {
-        tnt.core.storage.save();
-        tnt.dataCollector.show();
-      } catch (e) {
-      }
+    try {
+      tnt.core.storage.save();
+      tnt.dataCollector.show();
+    } catch (e) {
     }
-    toast2(`${dry ? "TNT dry run, nothing was sent. Would deploy " : "Deployed "}${lines2.join("; ")}`);
+    toast2(`Deployed ${lines2.join("; ")}`);
     clear();
   }
   var drag = null;
@@ -12582,13 +12563,11 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     const short = Object.entries(plan2.short);
     if (short.length) html += `<div style="margin-top:6px;color:#a02818">Cannot be built: ${short.map(([c, x]) => `${x.n} ${unitLabel(kind, c)} (${x.why})`).join(", ")}</div>`;
     if (unread) html += `<div style="margin-top:6px;color:#a02818">${unread} town${unread > 1 ? "s" : ""} could not be read and ${unread > 1 ? "are" : "is"} left out.</div>`;
-    if (orders.length && isDry()) html += '<div style="margin-top:6px;color:#7a6a48">Dry run is on in Options: Build sends nothing.</div>';
     body.innerHTML = html;
     go.disabled = !orders.length;
   }
   var ROW_COLOR = { busy: "#fff0b0", ok: "#c4e6a6", failed: "#f4bcb2" };
   async function placeOrders(kind, orders, body) {
-    const dry = isDry();
     const note = document.createElement("div");
     note.style.marginTop = "6px";
     body.appendChild(note);
@@ -12598,27 +12577,20 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     };
     for (const o of orders) {
       mark(o, "busy");
-      const r = await tnt.ikariam.do.training.order({ cityId: o.id, position: o.position, kind, units: o.units, dryRun: dry });
+      const r = await tnt.ikariam.do.training.order({ cityId: o.id, position: o.position, kind, units: o.units });
       if (!r.ok) {
         mark(o, "failed");
         note.style.color = "#a02818";
         note.textContent = `${cityName(o.id)}: not ordered${r.text ? ` (${r.text})` : ""}. Stopped here.`;
         break;
       }
-      if (dry) {
-        mark(o);
-        note.textContent = "Dry run: nothing was sent.";
-        continue;
-      }
       mark(o, "ok");
       bookOrder(kind, o);
     }
-    if (!dry) {
-      try {
-        tnt.core.storage.save();
-        tnt.dataCollector.show();
-      } catch (e) {
-      }
+    try {
+      tnt.core.storage.save();
+      tnt.dataCollector.show();
+    } catch (e) {
     }
   }
   function bookOrder(kind, o) {
@@ -12660,7 +12632,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     d.id = "tntTroopDlg";
     d.style.cssText = "position:fixed;left:50%;top:30%;transform:translateX(-50%);z-index:100000001;background:#fdf7dd;border:2px solid #542c0f;padding:10px 14px;font:12px Arial,sans-serif;box-shadow:3px 3px 10px rgba(0,0,0,.5)";
     const unitName = (c) => (selKind === "army" ? TNT_ARMY_UNITS : TNT_FLEET_UNITS).find((u) => u.code === c)?.name || c;
-    d.innerHTML = `<div style="font-weight:bold;margin-bottom:6px">Deploy to ${cityName(dstId)}${isDry() ? " (dry run)" : ""}</div>` + rows2.map((r, i) => `<div style="margin:3px 0"><span style="display:inline-block;width:150px">${cityName(r.src)}, ${unitName(r.code)}</span><input type="number" min="0" max="${r.max}" value="${r.max}" data-i="${i}" style="width:70px"> of ${r.max}</div>`).join("") + '<div style="margin-top:8px;text-align:right"><button data-a="go">Deploy</button> <button data-a="no">Cancel</button></div>';
+    d.innerHTML = `<div style="font-weight:bold;margin-bottom:6px">Deploy to ${cityName(dstId)}</div>` + rows2.map((r, i) => `<div style="margin:3px 0"><span style="display:inline-block;width:150px">${cityName(r.src)}, ${unitName(r.code)}</span><input type="number" min="0" max="${r.max}" value="${r.max}" data-i="${i}" style="width:70px"> of ${r.max}</div>`).join("") + '<div style="margin-top:8px;text-align:right"><button data-a="go">Deploy</button> <button data-a="no">Cancel</button></div>';
     document.body.appendChild(d);
     d.onclick = (e) => {
       const a = e.target.dataset?.a;
@@ -14076,7 +14048,6 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     return state.prefs;
   };
   var savePrefs = () => tnt.settings.set("shipping", state.prefs);
-  var isDryRun = () => tnt.settings.get("shippingDryRun", true) !== false;
   function nextUpgradeCost(cityId, city, key2) {
     let best = 0;
     try {
@@ -14098,7 +14069,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     return { id: cityId, name: city.name || `#${cityId}`, stock: Math.floor(stock), capacity: f.capacity ?? 0, use: key2 === "wine" && Number.isFinite(f.wineSpending) ? f.wineSpending : 0, safe: warehouseSafe(city) ?? 0, queue: nextUpgradeCost(cityId, city, key2), building: Object.values(city.buildings || {}).flat().some((b) => b && b.underConstruction) };
   }
   function bookSent(r, srcId, cargo) {
-    if (!r || !r.ok || r.dryRun || r.onScreen) return;
+    if (!r || !r.ok || r.onScreen) return;
     const city = tnt.data.storage.city?.[srcId];
     if (!city) return;
     for (const [k, v] of Object.entries(cargo || {})) if (typeof city[k] === "number" && v > 0) city[k] = Math.max(0, city[k] - Math.floor(v));
@@ -14128,7 +14099,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   var ledger = { S: null, F: null, at: 0 };
   var LEDGER_MS = 5 * 60 * 1e3;
   function noteShipsSent(info, S, F, r) {
-    if (!info || !r || !r.ok || r.dryRun) return;
+    if (!info || !r || !r.ok) return;
     const fresh = Date.now() - ledger.at < LEDGER_MS;
     const baseS = fresh && ledger.S !== null ? Math.min(ledger.S, info.freeShips ?? Infinity) : info.freeShips ?? null;
     const baseF = fresh && ledger.F !== null ? Math.min(ledger.F, info.freeFreighters ?? Infinity) : info.freeFreighters ?? null;
@@ -14317,7 +14288,6 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     }
   }
   function render(D) {
-    const dry = isDryRun();
     D.ov.innerHTML = `<div class="tsd" role="dialog" aria-label="Send goods">
       <div class="hd">${tnt.dataCollector.getIcon(RES_INDEX[D.res])}<span class="ti">Send ${RES_NAME[D.res]}: ${esc6(D.src.name)} \u2192 ${esc6(D.dst.name)}</span><span class="big" id="tsBig"></span><span class="x" data-act="close" title="Close">\u2715</span></div>
       <div class="bd">
@@ -14332,7 +14302,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         <div id="tsWarn"></div>
         <div id="tsResult"></div>
       </div>
-      <div class="ft"><span class="small m" id="tsNote">${dry ? "Dry run is on (Options, World tab): nothing is really sent." : ""}</span><span class="sp"></span><button data-act="close">Cancel</button><button class="pri" data-act="another">${dry ? "Dry run, then another" : "Send, then another"}</button><button class="pri" data-act="send">${dry ? "Dry run" : "Send"}</button></div></div>`;
+      <div class="ft"><span class="small m" id="tsNote"></span><span class="sp"></span><button data-act="close">Cancel</button><button class="pri" data-act="another">Send, then another</button><button class="pri" data-act="send">Send</button></div></div>`;
     drawFleet(D);
     drawGoods(D);
     drawHelpers(D);
@@ -14537,9 +14507,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     if (!c || c.total <= 0 || !D.info || D.busy) return;
     D.busy = true;
     update(D);
-    const dry = isDryRun();
     const cargo = Object.fromEntries(c.items.filter((i) => i.amount > 0).map((i) => [i.key, i.amount]));
-    const r = await tnt.ikariam.do.transport.send({ srcId: D.srcId, dstId: D.dstId, cargo, ships: D.S, freighters: D.info.hasFreighterInput ? D.F : void 0, fields: D.info.fields, dryRun: dry });
+    const r = await tnt.ikariam.do.transport.send({ srcId: D.srcId, dstId: D.dstId, cargo, ships: D.S, freighters: D.info.hasFreighterInput ? D.F : void 0, fields: D.info.fields });
     D.busy = false;
     noteShipsSent(D.info, D.S, D.F, r);
     bookSent(r, D.srcId, cargo);
@@ -14553,8 +14522,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       pf.last[`${D.res}|${D.srcId}|${D.dstId}`] = { ships: D.S };
       savePrefs();
     }
-    toast3(dry ? `TNT dry run: would send ${fleet2} (${text2}) ${D.src.name} \u2192 ${D.dst.name}. Nothing was sent.` : `Sent ${fleet2} (${text2}) ${D.src.name} \u2192 ${D.dst.name}. ${r.text}`);
-    if (dry) tnt.core.debug?.log?.(`[TNT] shipping dry-run body: ${r.body}`, 3);
+    toast3(`Sent ${fleet2} (${text2}) ${D.src.name} \u2192 ${D.dst.name}. ${r.text}`);
     if (closeAfter) return closeDialog();
     D.touched = false;
     GOODS3.forEach((k) => {
@@ -14597,11 +14565,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       toast3(`TNT: wine rule stops this (would leave ${src.name} below ${pf.noWineBelowHours} h of own use).`);
       return true;
     }
-    const dry = isDryRun();
-    const r = await tnt.ikariam.do.transport.send({ srcId, dstId, cargo: { [res]: p.goods }, ships: p.n, fields: info.fields, dryRun: dry });
+    const r = await tnt.ikariam.do.transport.send({ srcId, dstId, cargo: { [res]: p.goods }, ships: p.n, fields: info.fields });
     noteShipsSent(info, p.n, 0, r);
     bookSent(r, srcId, { [res]: p.goods });
-    toast3(r.ok ? `${dry ? "TNT dry run: would send" : "Sent"} ${p.n} ship${p.n > 1 ? "s" : ""} (${fmt3(p.goods)} ${RES_NAME[res].toLowerCase()}) ${src.name} \u2192 ${dst.name}.${dry ? " Nothing was sent." : ""}` : `TNT: not sent. ${r.text}`);
+    toast3(r.ok ? `Sent ${p.n} ship${p.n > 1 ? "s" : ""} (${fmt3(p.goods)} ${RES_NAME[res].toLowerCase()}) ${src.name} \u2192 ${dst.name}.` : `TNT: not sent. ${r.text}`);
     return true;
   }
   function bind3() {

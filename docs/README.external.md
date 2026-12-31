@@ -36,7 +36,7 @@ Upgrading from 2.x: your old data is kept and migrated automatically.
 - **Building table**: the level of every building in every city, with construction in progress marked; the tooltip shows the cost and build time of the next level (red when a resource is lacking), and a click on a level opens that building's dialog
 - **Army and Navy tables**: land units and ships per city with the game's own icons, sums and totals
 - **Town order**: TNT's tables and the game's lists of your towns use the game's own town order (Options > Town Order); each town name shows its trade good
-- **Shipping**: drag a resource number onto the same resource of another town. Dry run is on by default (nothing is sent until you switch it off in Options > City)
+- **Shipping**: drag a resource number onto the same resource of another town. A send is real as soon as you press Send
 - **Intelligence Center**: see [docs/features.md](https://github.com/TheNorthman/tnt.collection/blob/main/docs/features.md)
 - **Quick view**: hover a table button to peek at that table; the last table you chose is remembered
 - **Refresh tour**: visits all your cities with the game's own city switch and returns to where you started

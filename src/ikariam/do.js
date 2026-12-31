@@ -336,8 +336,8 @@ function closePortView() {
     } catch (e) { /* the view just stays open */ }
     return false;
 }
-// The real order. Unless dryRun === false nothing is sent: the body that WOULD be sent is returned instead.
-async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, dryRun = true }) {
+// The real order.
+async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields }) {
     const s = Number(srcId), d = Number(dstId), n = Number(ships);
     const fr = freighters === undefined ? undefined : Number(freighters);
     if (!Number.isInteger(s) || s <= 0 || !Number.isInteger(d) || d <= 0 || s === d || !Number.isInteger(n) || n < 0 || (fr !== undefined && (!Number.isInteger(fr) || fr < 0)) || n + (fr || 0) <= 0) {
@@ -347,7 +347,6 @@ async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, d
     let body = null, text = '', result = null;
     for (let attempt = 0; attempt < 2; attempt++) {
         body = buildTransportBody({ srcId: s, dstId: d, cargo, ships: n, freighters: fr, token: currentToken(), fields });
-        if (dryRun !== false) { issue('issued', { command: 'transport.send', srcId: s, dstId: d, ships: n, dryRun: true }); return { ok: true, dryRun: true, text: 'dry run, nothing sent', body }; }
         try {
             // The server remembers the town of the latest request as the sending town. Our background reads (Trade Fleet, highscore, ...) use the
             // town on screen, so one of them between the dialog's route read and this order makes the server see "source = destination"
@@ -393,8 +392,8 @@ async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields, d
 }
 
 // Station own troops in another own town (the game's "Deploy troops"). units: { s308: n } wanted counts; they are capped at what the game's own form
-// allows (so "all" can be asked for). Unless dryRun === false nothing is sent. Request recorded 2026-12-25 (game-mechanics.md "Deploying troops").
-async function deployTroops({ srcId, dstId, kind = 'army', units, dryRun = true }) {
+// allows (so "all" can be asked for). Request recorded 2026-12-25 (game-mechanics.md "Deploying troops").
+async function deployTroops({ srcId, dstId, kind = 'army', units }) {
     const s = Number(srcId), d = Number(dstId);
     if (!Number.isInteger(s) || s <= 0 || !Number.isInteger(d) || d <= 0 || s === d || (kind !== 'army' && kind !== 'fleet') || !units || typeof units !== 'object') {
         issue('rejected', { command: 'troops.deploy', reason: 'invalid-input' });
@@ -422,7 +421,6 @@ async function deployTroops({ srcId, dstId, kind = 'army', units, dryRun = true 
     const { units: send, total, short } = clampUnits(units, info);
     if (total <= 0) return { ok: false, text: 'nothing to send (no units at home or not allowed)', info };
     let body = buildDeployBody({ srcId: s, dstId: d, kind, units: send, info, token: currentToken() });
-    if (dryRun !== false) { issue('issued', { command: 'troops.deploy', srcId: s, dstId: d, total, dryRun: true }); return { ok: true, dryRun: true, text: 'dry run, nothing sent', body, units: send, total }; }
     let text = '', result = null;
     for (let attempt = 0; attempt < 2; attempt++) {
         body = buildDeployBody({ srcId: s, dstId: d, kind, units: send, info, token: currentToken() });
@@ -455,8 +453,8 @@ async function readTraining({ cityId, position, kind }) {
     tnt.debug?.report?.(ok ? 'training: last view read' : 'training: view not readable', { cityId, kind, hidden: info?.hidden ?? null, units: info?.units ?? null, sample: trainSample(text) });
     return ok ? info : null;
 }
-// Order units in one town (the game's "Recruit" / "Build"). Spends resources. Unless dryRun === false nothing is sent.
-async function orderTraining({ cityId, position, kind = 'army', units, dryRun = true }) {
+// Order units in one town (the game's "Recruit" / "Build"). Spends resources.
+async function orderTraining({ cityId, position, kind = 'army', units }) {
     const id = Number(cityId);
     if (!Number.isInteger(id) || id <= 0 || (kind !== 'army' && kind !== 'fleet') || !units || !Object.values(units).some(n => n > 0)) return { ok: false, text: 'invalid order' };
     let result = { ok: false, text: 'not sent' }, text = '';
@@ -464,7 +462,6 @@ async function orderTraining({ cityId, position, kind = 'army', units, dryRun = 
         const info = await readTraining({ cityId: id, position, kind });
         if (!info) return { ok: false, text: 'the Barracks / Shipyard could not be read' };
         if (Object.entries(units).some(([code, n]) => n > 0 && !info.units[code])) return { ok: false, text: 'a unit is not offered there' };
-        if (dryRun !== false) return { ok: true, dryRun: true, text: 'dry run, nothing sent' };
         const body = buildTrainBody({ info, units, cityId: id, kind, token: currentToken() });
         text = '';
         try {

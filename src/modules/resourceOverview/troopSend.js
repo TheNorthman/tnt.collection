@@ -1,6 +1,6 @@
 // troopSend.js: quick send of own troops between own towns from the Army and Navy tables (Ronny, 2026-12-25).
 // Left click a unit cell selects it (Ctrl+click adds more), a click on a town name sends all selected units there at once ("Deploy", the
-// game's Station army). The right-click menu has the dialog way (choose amounts) and a few shortcuts. Dry run is on until switched off in Options.
+// game's Station army). The right-click menu has the dialog way (choose amounts) and a few shortcuts.
 import { tnt } from '../../core/tnt.js';
 import { applyTransfer } from '../../shared/troopLedger.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
@@ -13,7 +13,6 @@ const sel = new Set();            // 'cityId|code'
 let selKind = null;               // 'army' | 'fleet'
 let bound = false;
 const TABLES = '#tnt_army_table, #tnt_navy_table';
-const isDry = () => tnt.settings.get('troopsDryRun', true) !== false;
 const cityName = (id) => tnt.data.storage.city?.[id]?.name || String(id);
 
 function toast(msg) {
@@ -85,23 +84,20 @@ export async function send(dstId, wanted = (src, code) => atHome(src, code, selK
 async function deployFrom(dstId, kind, bySrc) {
     const srcs = Object.keys(bySrc);
     if (!srcs.length) { toast('TNT: nothing to send there (the selected units are already in that town or none are at home).'); return; }
-    const dry = isDry();
     const lines = [];
     for (const src of srcs) {
-        const r = await tnt.ikariam.do.troops.deploy({ srcId: src, dstId, kind, units: bySrc[src], dryRun: dry });
+        const r = await tnt.ikariam.do.troops.deploy({ srcId: src, dstId, kind, units: bySrc[src] });
         if (!r.ok) { lines.push(`${cityName(src)}: not sent. ${r.text}`); continue; }
         const cut = Object.values(r.short || {}), wantTotal = cut.reduce((a, x) => a + x.want, 0), gotTotal = cut.reduce((a, x) => a + x.max, 0);
         lines.push(`${cityName(src)} → ${cityName(dstId)}: ${r.total} unit${r.total > 1 ? 's' : ''}` + (cut.length ? ` (the table said ${r.total - gotTotal + wantTotal}, but the game had only ${r.total} at home; the table was out of date and is corrected)` : ''));
-        if (!dry) {
-            const city = tnt.data.storage.city?.[src];
-            if (city) { applyTransfer(city, { army: kind === 'army' ? r.units : {}, fleet: kind === 'fleet' ? r.units : {} }, -1);
-                for (const [code, x] of Object.entries(r.short || {})) { if (city[kind]) city[kind][code] = Math.max(0, x.max - (r.units[code] || 0)); }   // the game's own number wins over the stored one
-                city.sentAt = Date.now() + 120000;   // already taken off: the General's list must not subtract this move a second time (finished training is still added)
-                if (Object.keys(r.short || {}).length) city.productionAt = { ...(city.productionAt || {}), [kind]: Date.now() }; }   // the game's own number holds what was finished
-        }
+        const city = tnt.data.storage.city?.[src];
+        if (city) { applyTransfer(city, { army: kind === 'army' ? r.units : {}, fleet: kind === 'fleet' ? r.units : {} }, -1);
+            for (const [code, x] of Object.entries(r.short || {})) { if (city[kind]) city[kind][code] = Math.max(0, x.max - (r.units[code] || 0)); }   // the game's own number wins over the stored one
+            city.sentAt = Date.now() + 120000;   // already taken off: the General's list must not subtract this move a second time (finished training is still added)
+            if (Object.keys(r.short || {}).length) city.productionAt = { ...(city.productionAt || {}), [kind]: Date.now() }; }   // the game's own number holds what was finished
     }
-    if (!dry) { try { tnt.core.storage.save(); tnt.dataCollector.show(); } catch (e) { /* redrawn at the next update */ } }
-    toast(`${dry ? 'TNT dry run, nothing was sent. Would deploy ' : 'Deployed '}${lines.join('; ')}`);
+    try { tnt.core.storage.save(); tnt.dataCollector.show(); } catch (e) { /* redrawn at the next update */ }
+    toast(`Deployed ${lines.join('; ')}`);
     clear();
 }
 
@@ -293,7 +289,6 @@ async function planWindow(kind, cityId, index, mode, scope) {
     const short = Object.entries(plan.short);
     if (short.length) html += `<div style="margin-top:6px;color:#a02818">Cannot be built: ${short.map(([c, x]) => `${x.n} ${unitLabel(kind, c)} (${x.why})`).join(', ')}</div>`;
     if (unread) html += `<div style="margin-top:6px;color:#a02818">${unread} town${unread > 1 ? 's' : ''} could not be read and ${unread > 1 ? 'are' : 'is'} left out.</div>`;
-    if (orders.length && isDry()) html += '<div style="margin-top:6px;color:#7a6a48">Dry run is on in Options: Build sends nothing.</div>';
     body.innerHTML = html;
     go.disabled = !orders.length;
 }
@@ -302,18 +297,16 @@ async function planWindow(kind, cityId, index, mode, scope) {
 // yellow while it is being ordered, green when ordered, red when refused.
 const ROW_COLOR = { busy: '#fff0b0', ok: '#c4e6a6', failed: '#f4bcb2' };
 async function placeOrders(kind, orders, body) {
-    const dry = isDry();
     const note = document.createElement('div'); note.style.marginTop = '6px'; body.appendChild(note);
     const mark = (o, state) => { const tr = body.querySelector(`tr[data-town="${o.id}"]`); if (tr) tr.style.background = ROW_COLOR[state] || ''; };
     for (const o of orders) {
         mark(o, 'busy');
-        const r = await tnt.ikariam.do.training.order({ cityId: o.id, position: o.position, kind, units: o.units, dryRun: dry });
+        const r = await tnt.ikariam.do.training.order({ cityId: o.id, position: o.position, kind, units: o.units });
         if (!r.ok) { mark(o, 'failed'); note.style.color = '#a02818'; note.textContent = `${cityName(o.id)}: not ordered${r.text ? ` (${r.text})` : ''}. Stopped here.`; break; }
-        if (dry) { mark(o); note.textContent = 'Dry run: nothing was sent.'; continue; }
         mark(o, 'ok');
         bookOrder(kind, o);
     }
-    if (!dry) { try { tnt.core.storage.save(); tnt.dataCollector.show(); } catch (e) { /* redrawn at the next update */ } }
+    try { tnt.core.storage.save(); tnt.dataCollector.show(); } catch (e) { /* redrawn at the next update */ }
 }
 
 // an accepted order joins the town's training queue and leaves its resources, so a second plan does not order it again
@@ -347,7 +340,7 @@ function dialog(dstId) {
     const d = document.createElement('div'); d.id = 'tntTroopDlg';
     d.style.cssText = 'position:fixed;left:50%;top:30%;transform:translateX(-50%);z-index:100000001;background:#fdf7dd;border:2px solid #542c0f;padding:10px 14px;font:12px Arial,sans-serif;box-shadow:3px 3px 10px rgba(0,0,0,.5)';
     const unitName = (c) => (selKind === 'army' ? TNT_ARMY_UNITS : TNT_FLEET_UNITS).find(u => u.code === c)?.name || c;
-    d.innerHTML = `<div style="font-weight:bold;margin-bottom:6px">Deploy to ${cityName(dstId)}${isDry() ? ' (dry run)' : ''}</div>`
+    d.innerHTML = `<div style="font-weight:bold;margin-bottom:6px">Deploy to ${cityName(dstId)}</div>`
         + rows.map((r, i) => `<div style="margin:3px 0"><span style="display:inline-block;width:150px">${cityName(r.src)}, ${unitName(r.code)}</span><input type="number" min="0" max="${r.max}" value="${r.max}" data-i="${i}" style="width:70px"> of ${r.max}</div>`).join('')
         + '<div style="margin-top:8px;text-align:right"><button data-a="go">Deploy</button> <button data-a="no">Cancel</button></div>';
     document.body.appendChild(d);

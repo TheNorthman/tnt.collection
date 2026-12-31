@@ -116,8 +116,6 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             ['tntFleetAutoRefresh', tnt.settings.get('fleetAutoRefresh', true) !== false, 'Read transports in the background', 'Read the Trade Fleet every few minutes (the same request the game makes when you open it) so the town and resource tooltips show goods on their way']
         ]));
         const secShip = section('Shipping (drag a resource number onto the same resource of another town)', rows([
-            ['tntShippingDryRun', tnt.settings.get('shippingDryRun', true) !== false, 'Dry run', 'Show everything but do not really send ships. Switch off to send for real.'],
-            ['tntTroopsDryRun', tnt.settings.get('troopsDryRun', true) !== false, 'Troop quick send: dry run', 'Army and Navy tables: select units, click a town to deploy them there. Dry run shows what would be sent without sending. Switch off to send for real.'],
             ['tntShippingShiftDrop', tnt.settings.get('shippingShiftDrop', true) !== false, 'Shift-drop repeats the last amount', 'Hold Shift while dropping to send the last amount of that route without the dialog']
         ]));
 
@@ -395,8 +393,6 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntTooltipShowTransports': 'tooltipShowTransports',
             'tntTooltipShowProduction': 'tooltipShowProduction',
             'tntWorldDimUninhabited': 'worldDimUninhabited',
-            'tntShippingDryRun': 'shippingDryRun',
-            'tntTroopsDryRun': 'troopsDryRun',
             'tntShippingShiftDrop': 'shippingShiftDrop'
         };
 
