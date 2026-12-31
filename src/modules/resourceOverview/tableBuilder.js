@@ -30,7 +30,7 @@ const stripsHtml = (progs) => {
 const capitalMark = (city) => (city && city.isCapital ? '<img class="tnt_capital" src="//gf1.geo.gfsrv.net/cdn6c/25dc11c13d58746265b98c96fed611.png" alt="Capital" title="Capital" style="float:right;height:16px;width:auto;margin-left:4px">' : '');
 import { applyGroupOrder, moveGroup, sortColumnsByGroup } from './groupOrder.js';
 import { orderTableColumns, moveColumn } from './columnOrder.js';
-import { applyConfigMode, HIDE_OPTION } from './configMode.js';
+import { applyConfigMode, addConfigButton, HIDE_OPTION } from './configMode.js';
 import { pendingUnits, settleTraining } from '../../shared/trainingQueue.js';
 import { transferOf } from '../../shared/troopLedger.js';
 import { forceBoxes, boxColor, fullSet, FULL_FORCES } from '../../shared/fullForce.js';
@@ -90,7 +90,7 @@ function costPool(cities) {
 }
 
 tnt.tableBuilder = {
-    // Config mode per table (gear button in the City header), see configMode.js
+    // Config mode per table (gear button in the table's top header bar), see configMode.js
     configMode: { resources: false, buildings: false, army: false, navy: false },
 
     // Hidden columns of a table as 'group:key'. In config mode the columns switched off by an Options setting are included (they are
@@ -139,7 +139,7 @@ tnt.tableBuilder = {
         const id = { resources: 'tnt_resources_table', buildings: 'tnt_buildings_table', army: 'tnt_army_table', navy: 'tnt_navy_table' }[type];
         const ordered = id ? orderTableColumns(html, saved[id] || {}) : html;
         if (!id) return ordered;
-        return applyConfigMode(ordered, {
+        return addConfigButton(applyConfigMode(ordered, {
             tableId: id,
             config: !!this.configMode[type],
             hidden: this.hiddenColumnsFor(id, type),
@@ -149,7 +149,7 @@ tnt.tableBuilder = {
             defaultMin: (r) => tnt.settings.defaultMinLimit(r),
             fullOf: (code) => fullSetOf(type === 'navy' ? 'fleet' : 'army')[code] || 0,
             fullDefault: (code) => FULL_FORCES[type === 'navy' ? 'fleet' : 'army'].defaults[code] || 0
-        });
+        }), type, !!this.configMode[type]);
     },
 
     // Ships on their way to each town (Trade Fleet view): per town counts, progress strips and next arrival, and the kinds that have a column.
@@ -304,7 +304,6 @@ tnt.tableBuilder = {
         html += '<tr class="tnt_subcategory_header">';
         html += '<th class="tnt_center tnt_bold" style="position:relative;text-align:center;padding:4px;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
         html += '<div style="position:relative; min-width:120px; text-align:center;">';
-        html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? ' tnt_gear_on' : '') + '" data-config-table="resources" title="Configure the table (click again to leave)">&#9881;</span>';
         html += '<span style="display:inline-block; text-align:center; min-width:60px;">City</span>';
         html += '</div></th>';
 
@@ -711,7 +710,7 @@ tnt.tableBuilder = {
         html += '<tr class="tnt_category_header"><th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th>';
         html += `<th colspan="${defs.length + 2}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th>${showMove ? '<th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">Transport</th>' : ''}</tr>`;
         html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">';
-        html += `<span class="tnt_gear${this.configMode[type] ? ' tnt_gear_on' : ''}" data-config-table="${type}" title="Configure the table (click again to leave)">&#9881;</span>City</div></th>`;
+        html += 'City</div></th>';
         defs.forEach(u => {
             // Game help link (format taken from the Empire Overview script): army ?view=unitdescription&unitId=<id>&helpId=9, ships ?view=unitdescription&shipId=<id>&helpId=10
             const helpUrl = `?view=unitdescription&${kind === 'army' ? 'unitId' : 'shipId'}=${u.code.slice(1)}&helpId=${kind === 'army' ? 9 : 10}`;
@@ -836,7 +835,6 @@ tnt.tableBuilder = {
         html += `<tr class="tnt_subcategory_header">`;
         html += `<th class="tnt_center tnt_bold" style="position:relative;text-align:center;padding:4px;font-weight:bold;border:1px solid #000;background-color:#faeac6;">`;
         html += `<div style="position:relative; min-width:120px; text-align:center;">`;
-        html += `<span class="tnt_gear${tnt.tableBuilder.configMode.buildings ? ' tnt_gear_on' : ''}" data-config-table="buildings" title="Configure the table (click again to leave)">&#9881;</span>`;
         html += `<span style="display:inline-block; text-align:center; min-width:60px;">City</span>`;
         html += `</div></th>`;
 
@@ -1094,7 +1092,7 @@ tnt.tableBuilder = {
             tnt.ikariam.do.mine.open($cell.attr('data-city-id'), $cell.attr('data-mine'));
         });
 
-        // Gear button in the City header: toggle config mode of that table
+        // Gear button in the top header bar: toggle config mode of that table
         $(document).off('click.tntGear').on('click.tntGear', '.tnt_gear', function (event) {
             event.preventDefault();
             event.stopPropagation();

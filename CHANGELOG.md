@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Table config button in the top header bar (3.6.0-dev.42)
+- Ronny: the gear moved from beside "City" to the right end of the table's top header bar (Resources, Buildings, Army, Navy). It looks like the other panel buttons, has a new drawn gear icon, and shows pressed in with a green frame while config mode is on.
+
 ### World map: hide players (3.6.0-dev.41)
 - Ronny: each player in the map legend has a tick box; an unticked player's towns are not drawn (and not in the island tooltip), and the choice is remembered. The list for a clicked island still shows everyone.
 

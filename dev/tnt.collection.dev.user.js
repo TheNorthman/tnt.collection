@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.41
+// @version      3.6.0-dev.42
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12067,6 +12067,15 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     });
     return map;
   }
+  function addConfigButton(html, type, on) {
+    if (typeof html !== "string" || !html.includes("tnt_subcategory_header")) return html;
+    const rowEnd = html.indexOf("</tr>");
+    const end = html.lastIndexOf("</th>", rowEnd), start = html.lastIndexOf("<th ", end);
+    if (rowEnd < 0 || end < 0 || start < 0) return html;
+    const cell = html.slice(start, end).replace('class="', 'class="tnt_gear_cell ');
+    const button = `<span class="tnt_gear${on ? " tnt_gear_on" : ""}" data-config-table="${type}" title="Configure the table (click again to leave)"></span>`;
+    return html.slice(0, start) + cell + button + html.slice(end);
+  }
   function applyConfigMode(html, o) {
     if (typeof html !== "string" || !html.includes("tnt_subcategory_header")) return html;
     const rows2 = [...html.matchAll(ROW2)].map((m) => ({ start: m.index, end: m.index + m[0].length, html: m[0] }));
@@ -12116,7 +12125,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       }
       if (ri === last) {
         for (let line2 = last - 2; line2 < lines2.length; line2++) out += optionRow(open[last - 1].replace("tnt_selected", "tnt_cfg_sel"), lines2[line2], keys, qkeys, cellsOf[last - 1]);
-        out += `<tr>${`<td class="tnt_config_footer tnt_left" colspan="${n2}" style="padding:4px;border:1px solid #000;background-color:#faeac6;font-size:12px;color:#542C0F;">Click &#9881; to leave config mode</td>`}</tr>`;
+        out += `<tr>${`<td class="tnt_config_footer tnt_left" colspan="${n2}" style="padding:4px;border:1px solid #000;background-color:#faeac6;font-size:12px;color:#542C0F;">Click <span class="tnt_gear_ico"></span> in the top bar to leave config mode</td>`}</tr>`;
         return;
       }
       const line = ri - 2;
@@ -12937,7 +12946,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     return costPoolCache;
   }
   tnt.tableBuilder = {
-    // Config mode per table (gear button in the City header), see configMode.js
+    // Config mode per table (gear button in the table's top header bar), see configMode.js
     configMode: { resources: false, buildings: false, army: false, navy: false },
     // Hidden columns of a table as 'group:key'. In config mode the columns switched off by an Options setting are included (they are
     // drawn, dimmed, so they can be switched on again).
@@ -12985,7 +12994,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const id = { resources: "tnt_resources_table", buildings: "tnt_buildings_table", army: "tnt_army_table", navy: "tnt_navy_table" }[type];
       const ordered = id ? orderTableColumns(html, saved2[id] || {}) : html;
       if (!id) return ordered;
-      return applyConfigMode(ordered, {
+      return addConfigButton(applyConfigMode(ordered, {
         tableId: id,
         config: !!this.configMode[type],
         hidden: this.hiddenColumnsFor(id, type),
@@ -12995,7 +13004,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         defaultMin: (r) => tnt.settings.defaultMinLimit(r),
         fullOf: (code) => fullSetOf(type === "navy" ? "fleet" : "army")[code] || 0,
         fullDefault: (code) => FULL_FORCES[type === "navy" ? "fleet" : "army"].defaults[code] || 0
-      });
+      }), type, !!this.configMode[type]);
     },
     // Ships on their way to each town (Trade Fleet view): per town counts, progress strips and next arrival, and the kinds that have a column.
     // A kind only gets a column while some town has ships of it coming (`always` = config mode: both).
@@ -13134,7 +13143,6 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       html += '<tr class="tnt_subcategory_header">';
       html += '<th class="tnt_center tnt_bold" style="position:relative;text-align:center;padding:4px;font-weight:bold;border:1px solid #000;background-color:#faeac6;">';
       html += '<div style="position:relative; min-width:120px; text-align:center;">';
-      html += '<span class="tnt_gear' + (tnt.tableBuilder.configMode.resources ? " tnt_gear_on" : "") + '" data-config-table="resources" title="Configure the table (click again to leave)">&#9881;</span>';
       html += '<span style="display:inline-block; text-align:center; min-width:60px;">City</span>';
       html += "</div></th>";
       const hp = {};
@@ -13515,7 +13523,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       html += '<tr class="tnt_category_header"><th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th>';
       html += `<th colspan="${defs.length + 2}" class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">${label}</th>${showMove ? '<th class="tnt_category_header" style="background-color:#DBBE8C;border: 1px solid #000;padding:4px;font-weight:bold;text-align:center;">Transport</th>' : ""}</tr>`;
       html += '<tr class="tnt_subcategory_header"><th class="tnt_center tnt_bold" style="' + th + '"><div style="min-width:120px;text-align:center;">';
-      html += `<span class="tnt_gear${this.configMode[type] ? " tnt_gear_on" : ""}" data-config-table="${type}" title="Configure the table (click again to leave)">&#9881;</span>City</div></th>`;
+      html += "City</div></th>";
       defs.forEach((u) => {
         const helpUrl = `?view=unitdescription&${kind === "army" ? "unitId" : "shipId"}=${u.code.slice(1)}&helpId=${kind === "army" ? 9 : 10}`;
         html += `<th class="tnt_center" style="${th}"><span class="tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="header" data-cityinfo="unit:${u.code}" style="display:inline-block;line-height:0;"><a href="#" class="tnt_unit_help" style="display:inline-block;line-height:0;" onclick="ajaxHandlerCall('${helpUrl}');return false;">` + (u.sprite ? `<span class="tnt_unit_sprite" style="display:inline-block;vertical-align:middle;width:${u.sprite.w}px;height:${u.sprite.h}px;background:url(${u.sprite.url}) ${u.sprite.x}px ${u.sprite.y}px no-repeat;${headDim(u)}"></span>` : u.icon ? `<img class="tnt_resource_icon tnt_unit_icon" alt="${u.name}" src="${u.icon}">` : `<span>${u.name.slice(0, 2)}</span>`) + "</a></span></th>";
@@ -13631,7 +13639,6 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       html += `<tr class="tnt_subcategory_header">`;
       html += `<th class="tnt_center tnt_bold" style="position:relative;text-align:center;padding:4px;font-weight:bold;border:1px solid #000;background-color:#faeac6;">`;
       html += `<div style="position:relative; min-width:120px; text-align:center;">`;
-      html += `<span class="tnt_gear${tnt.tableBuilder.configMode.buildings ? " tnt_gear_on" : ""}" data-config-table="buildings" title="Configure the table (click again to leave)">&#9881;</span>`;
       html += `<span style="display:inline-block; text-align:center; min-width:60px;">City</span>`;
       html += `</div></th>`;
       mergedColumns.forEach((building) => {
@@ -18293,7 +18300,8 @@ body[data-tnt] .tnt_right_buttons {
 /* Individual control buttons - perfectly sized and aligned */
 body[data-tnt] .tnt_left_buttons span,
 body[data-tnt] .tnt_right_buttons span,
-body[data-tnt] .tnt_view_buttons span {
+body[data-tnt] .tnt_view_buttons span,
+body[data-tnt] span.tnt_gear {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -18321,7 +18329,8 @@ body[data-tnt] .tnt_view_buttons span {
 
 body[data-tnt] .tnt_left_buttons span:hover,
 body[data-tnt] .tnt_right_buttons span:hover,
-body[data-tnt] .tnt_view_buttons span:hover {
+body[data-tnt] .tnt_view_buttons span:hover,
+body[data-tnt] span.tnt_gear:hover {
     background: linear-gradient(135deg, #F0E4B6 0%, #E6D3A3 50%, #D2B48C 100%);
     transform: translateY(-1px) scale(1.05);
     box-shadow: 0 3px 6px rgba(0, 0, 0, 0.4);
@@ -18330,7 +18339,8 @@ body[data-tnt] .tnt_view_buttons span:hover {
 
 body[data-tnt] .tnt_left_buttons span:active,
 body[data-tnt] .tnt_right_buttons span:active,
-body[data-tnt] .tnt_view_buttons span:active {
+body[data-tnt] .tnt_view_buttons span:active,
+body[data-tnt] span.tnt_gear:active {
     transform: translateY(0px) scale(1.02);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
@@ -19233,8 +19243,15 @@ body[data-tnt] #tnt_info_resources th[data-col-key] {
 }
 
 /* Config mode (gear button in the City header of the tables) */
-body[data-tnt] .tnt_gear { cursor: pointer; margin-right: 4px; opacity: .6; font-size: 14px; }
-body[data-tnt] .tnt_gear:hover, body[data-tnt] .tnt_gear.tnt_gear_on { opacity: 1; color: #b05000; }
+/* Config mode (gear button at the right end of the top header row). Same box as the other panel buttons; the drawn gear follows the eye
+   (cream with a dark outline, brown centre). On = green frame like the shown table's view button, pressed in, green centre. */
+body[data-tnt] th.tnt_gear_cell:not(#_):not(#_):not(#_):not(#_) { position: relative; padding-right: 24px !important; }
+body[data-tnt] span.tnt_gear { position: absolute; right: 3px; top: 50%; margin-top: -9px; box-sizing: border-box; display: block; pointer-events: auto; }
+body[data-tnt] span.tnt_gear:before, body[data-tnt] .tnt_gear_ico { content: ""; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 1.5h4l.6 3 1.4.6 2.6-1.7 2.8 2.8-1.7 2.6.6 1.4 3 .6v4l-3 .6-.6 1.4 1.7 2.6-2.8 2.8-2.6-1.7-1.4.6-.6 3h-4l-.6-3-1.4-.6-2.6 1.7-2.8-2.8 1.7-2.6-.6-1.4-3-.6v-4l3-.6.6-1.4-1.7-2.6 2.8-2.8 2.6 1.7 1.4-.6z' fill='%23fff8dc' stroke='%23333' stroke-width='1.6' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='12' r='3.8' fill='%23542c0f' stroke='%23333' stroke-width='1.2'/%3E%3C/svg%3E") center / contain no-repeat; }
+body[data-tnt] span.tnt_gear:before { position: absolute; top: 1px; left: 1px; right: 1px; bottom: 1px; }
+body[data-tnt] .tnt_gear_ico { display: inline-block; width: 14px; height: 14px; vertical-align: -3px; }
+body[data-tnt] span.tnt_gear.tnt_gear_on { border-color: #006600 !important; background: linear-gradient(135deg, #B89B6A 0%, #D2B48C 100%) !important; box-shadow: 0 0 0 1px #006600, inset 0 1px 3px rgba(0, 0, 0, 0.45); }
+body[data-tnt] span.tnt_gear.tnt_gear_on:before { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 1.5h4l.6 3 1.4.6 2.6-1.7 2.8 2.8-1.7 2.6.6 1.4 3 .6v4l-3 .6-.6 1.4 1.7 2.6-2.8 2.8-2.6-1.7-1.4.6-.6 3h-4l-.6-3-1.4-.6-2.6 1.7-2.8-2.8 1.7-2.6-.6-1.4-3-.6v-4l3-.6.6-1.4-1.7-2.6 2.8-2.8 2.6 1.7 1.4-.6z' fill='%23fff8dc' stroke='%23333' stroke-width='1.6' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='12' r='3.8' fill='%231f9a1f' stroke='%23333' stroke-width='1.2'/%3E%3C/svg%3E") center / contain no-repeat; }
 body[data-tnt] .tnt_cfg_rel { position: relative; }
 body[data-tnt] .tnt_cfg_over { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; }
 body[data-tnt] .tnt_cfg_input { width: 100%; height: 16px; box-sizing: border-box; margin: 0; padding: 0 2px; border: 1px solid #999; font-size: 11px; line-height: 14px; text-align: center; }
