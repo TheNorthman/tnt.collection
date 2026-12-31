@@ -6,6 +6,7 @@
 import { tnt } from '../core/tnt.js';
 import { createObserver } from './observer.js';
 import { happinessOf } from '../shared/happiness.js';
+import { createCityStore } from './cityStore.js';
 
 const safeLive = (fn) => { try { const v = fn && fn(); return v && typeof v === 'object' ? v : null; } catch { return null; } };
 const TRADEGOOD = { 1: 'wine', 2: 'marble', 3: 'crystal', 4: 'sulfur' };
@@ -16,14 +17,17 @@ const freeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEa
 // the last reply; other cities always come from their last snapshot (stale: true).
 // facts: the data store (facts.js); its getters answer for every own town, also after a page reload.
 export function createGetters(observer, live = {}, facts = { get: () => null }) {
+    const stored = createCityStore({ facts });
     const cur = () => observer.snapshot().cityId;
     const resolve = (id) => (id === undefined || id === null ? cur() : Number(id));
     const stale = (id, snap) => id !== snap.cityId;
     const withMeta = (id, domain, value) => {
         const snap = observer.snapshot();
-        const city = observer.cityData(id);
-        if (!city || !city[domain]) return null;
-        return freeze({ ...JSON.parse(JSON.stringify(value(city, snap))), observedAt: city.observedAt[domain] ?? null, stale: stale(id, snap) });
+        const city = stored.read(id, observer.cityData(id));
+        if (!city[domain]) return null;
+        // a stored sighting is not this page's: never call it fresh, so it is not taken for what the game shows now
+        const saved = !!city.saved[domain];
+        return freeze({ ...JSON.parse(JSON.stringify(value(city, snap))), observedAt: city.observedAt[domain] ?? null, stale: saved || stale(id, snap), ...(saved ? { saved } : {}) });
     };
 
     return {
@@ -82,7 +86,7 @@ export function createGetters(observer, live = {}, facts = { get: () => null }) 
                 resources: (id) => {
                     id = resolve(id);
                     return withMeta(id, 'resources', (c, snap) => {
-                        const now = id === snap.cityId ? safeLive(live.resources) : null;
+                        const now = id === snap.cityId ? safeLive(live.resources) : null;   // the game's live figures beat any sighting
                         return { ...c.resources, ...(now || {}), max: c.capacity ?? null };
                     });
                 },

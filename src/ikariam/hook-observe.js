@@ -15,6 +15,7 @@ import { probeReply, scanKeys } from './movementProbe.js';
 import { parseSendReply } from './transport.js';
 import { createFacts } from './facts.js';
 import { createTownFacts } from './townFacts.js';
+import { createCityStore } from './cityStore.js';
 import { createTavernWatch } from './tavernWatch.js';
 import { createAcademyWatch } from './academyWatch.js';
 import { createTownHallWatch } from './townHallWatch.js';
@@ -64,16 +65,19 @@ function startFacts() {
     const { facts, townFacts, observer } = tnt.ikariam, bus = tnt.core.bus;
     facts.load();
     townFacts.seed(tnt.data?.storage?.city);
+    const cityStore = createCityStore({ facts });
+    cityStore.seed(tnt.data?.storage?.city);
     const own = () => (observer.snapshot().cities || []).filter(c => c.relationship === 'ownCity');
     const isOwn = (id) => own().some(c => String(c.id) === String(id));
     bus.on('ikariam:city.refreshed', (e) => { if (e.payload.parts.includes('header')) for (const id of new Set([e.payload.cityId, observer.snapshot().cityId])) { const c = observer.cityData(id); if (c?.production) townFacts.header(id, c.production.wineSpendings, c.observedAt.production); } });
+    bus.on('ikariam:city.refreshed', (e) => { for (const id of new Set([e.payload.cityId, observer.snapshot().cityId])) if (isOwn(id)) cityStore.record(id, observer.cityData(id)); });
     bus.on('ikariam:tavern.updated', (e) => townFacts.tavern(e.payload.cityId, observer.cityData(e.payload.cityId)?.tavern));
     bus.on('ikariam:townhall.seen', (e) => { const c = observer.cityData(e.payload.cityId); townFacts.townHall(e.payload.cityId, e.payload.figures ?? c?.townHall, c?.observedAt.townHall); });
     bus.on('ikariam:academy.updated', (e) => { const c = observer.cityData(e.payload.cityId); townFacts.scientists(e.payload.cityId, { count: c?.academy?.scientists, max: c?.academy?.maxScientists }, { source: 'academy', at: c?.observedAt.academy }); });
     bus.on('ikariam:premium.citizens', (e) => townFacts.premiumCitizens(e.payload.towns, isOwn, Date.now()));
     bus.on('ikariam:premium.wine', (e) => townFacts.premiumWine(e.payload.towns, isOwn, Date.now()));
     bus.on('ikariam:moods.seen', (e) => townFacts.moods(e.payload.towns, (name) => own().find(c => c.name === name)?.id, Date.now()));
-    tnt.debug?.probe?.('data store: all values per town', () => facts.dump());
+    tnt.debug?.probe?.('data store: all values per town', () => Object.fromEntries(Object.entries(facts.dump()).map(([id, fields]) => [id, Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, k.startsWith('city.') ? `${f.source} ${new Date(f.at).toTimeString().slice(0, 8)}` : f]))])));
     if (typeof document === 'undefined' || !document.getElementById) return null;
     // dev report: what the window readers saw, newest last
     const tracer = (name) => {

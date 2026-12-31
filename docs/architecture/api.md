@@ -24,15 +24,15 @@ Why: figures were out of date even while the game was showing the right ones. Wi
 7. **A change is announced once**, and tables draw once when the updating is done.
 8. **The API stays usable by others**: documented in `docs/plugins.md`, frozen results, no assumption about one account, server or language (read by structure, not by words).
 
-## Where we are (3.6.0-dev.52)
+## Where we are (3.6.0-dev.53)
 
-Built and in the store (fields in `data-store.md`): wine, happiness, growth, scientists, the other Town Hall jobs, the premium building queue. Each was checked against an imitated game; Ronny has confirmed wine, the queue and the Town Hall save in the real one.
+Built and in the store (fields in `data-store.md`): wine, happiness, growth, scientists, the other Town Hall jobs, the premium building queue, and since dev.53 the header figures and buildings (resources, storage, population, production). Each was checked against an imitated game; Ronny has confirmed wine, the queue and the Town Hall save in the real one.
 
 Not yet true:
 
 | Gap | What it means |
 |---|---|
-| Resources, population, production, buildings and most other getters are kept in the observer's memory | They are gone after a page reload (every town, island or world switch), until the game sends them again |
+| Town Hall, Academy, Tavern, garrison and upgrade cost getters, finances, transporters and the town list are kept in the observer's memory | They are gone after a page reload (every town, island or world switch), until the game sends them again |
 | Tables and tooltips still read the town records (`tnt.data.storage`) | Two copies of the truth; `src/shared/withFacts.js` copies store figures into the records meanwhile |
 | Modules still read the game themselves, mostly `viewTweaks` (Shrine, Town News, Barracks/Shipyard, Workshop, the specialty views, research), often after a fixed wait | Breaks rules 1, 3 and 5. `npm run lint:boundaries` counts only the game's globals, not reads of its page elements |
 | The store only holds figures per town | Player figures (finances, research), movements, islands and other players have no place in it yet |
@@ -43,7 +43,7 @@ Not yet true:
 
 One view or figure at a time, each step usable and testable on its own. The order is a proposal.
 
-1. **Header and buildings into the store**: resources, storage, population, production, buildings and construction. This removes the biggest gap, the loss on reload.
+1. ~~**Header and buildings into the store**~~: done in dev.53, to be confirmed in the game.
 2. **The remaining readers**: Shrine, Barracks/Shipyard counts and training queue, Town News, Workshop, specialty views. Each moves from `viewTweaks` to `src/ikariam/`, without waiting times.
 3. **Beyond the town**: player, research, movements, islands, other players.
 4. **Consumers on the API**: tables and tooltips read `get.*`, the records and `withFacts.js` go away, and so do the `legacy-*` files.

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### The API remembers resources and buildings (3.6.0-dev.53)
+- First step of `docs/architecture/api.md`. Resources, storage capacity, population, production and buildings of each own town are saved in the data store with the time they were seen, so `get.city.resources`, `production`, `buildings` and `core` still answer after a page reload. Such an answer carries `stale: true` and `saved: true`. What earlier versions had in the town records is taken over once.
+- Nothing looks different yet: the tables still read the town records.
+- Checked in a browser with a reload against an imitated game, not yet in the real one.
+
 ### Full Academies are marked without opening each one (3.6.0-dev.52)
 - Ronny: every Academy was full, but the Scientists column was neither green nor hidden. TNT only knew the number of places after the Academy (or the premium Citizens tab) had been opened. Until then the places now come from the Academy's level (a fixed table, not recorded from the game); what the game shows wins.
 - Hiding the column when every town is full is the existing option "Hide finished columns" for Scientists.

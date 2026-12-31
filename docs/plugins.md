@@ -26,7 +26,7 @@ tnt.registerPlugin({
 | `api.on(name, fn)` | subscribe to `ikariam:*` events only; removed automatically when the plugin stops |
 | `api.log(msg)` | records a problem in the dev report (dev builds only; does nothing in a release build) |
 
-Getter results are frozen copies. Leaving out the city id means the current city. Values the game has not shown yet are `null` (never 0), and results carry `observedAt` and `stale`.
+Getter results are frozen copies. Leaving out the city id means the current city. Values the game has not shown yet are `null` (never 0), and results carry `observedAt` and `stale`. Resources, production, buildings and core data are kept across page reloads; an answer from before this page has `saved: true` and `stale: true`.
 
 ## Events (`ikariam:*`)
 

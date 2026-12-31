@@ -17,6 +17,8 @@ Only files under `src/ikariam` write to the store.
 
 | Field | Filled by |
 |---|---|
+| `city.resources`, `city.capacity`, `city.production` | the header of any reply, or the first read of a page (`cityStore.js`) |
+| `city.buildings`, `city.info` | the town data of a reply or page (buildings, construction) |
 | `wine.header` | the header's `wineSpendings` |
 | `wine.perHour` | header (only when its figure moved or agrees, it may lag behind a change), Tavern window, accepted Cheers! or TNT order, premium Resources tab |
 | `wine.bonus` | Town Hall, Tavern window, accepted order |
@@ -40,4 +42,4 @@ The building queue is read by `src/ikariam/queueWatch.js` whenever the list chan
 
 ## Not moved yet
 
-Everything else still lives in the observer's memory and in the town records (`tnt.data.storage.city`); the records get a copy of the store's figures (`src/shared/withFacts.js`) because many tooltips still read them. What is missing and in which order it moves is in `api.md`.
+The `get.city.resources`, `production`, `buildings` and `core` getters take this page's sighting, or the stored one where that is newer or all there is (`stale: true`, `saved: true`). The rest still lives in the observer's memory and in the town records (`tnt.data.storage.city`); the records get a copy of the store's figures (`src/shared/withFacts.js`) because many tooltips still read them. What is missing and in which order it moves is in `api.md`.
