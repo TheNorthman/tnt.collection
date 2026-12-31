@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Stock, storage and production in the tables come from the API (3.6.0-dev.67)
+- The Resources table and its total row, the resource tooltips and the shipping window now take stock, storage capacity and production from the API (`get.city.resources`, `get.city.production`), so all of them show the same, newest figure. The town record only answers for what the API has not seen.
+
 ### The store follows TNT's own sends and orders (3.6.0-dev.66)
 - Before the tables read resources from the API, the data store has to know what TNT itself does: goods sent and units ordered from a town that is not on screen are taken off its stored stock, and a Town Hall that TNT reads updates population and free citizens there too.
 - "Copy report for Claude" now compares the store with the stored town records, town by town.

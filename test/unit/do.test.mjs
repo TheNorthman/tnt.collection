@@ -145,8 +145,17 @@ test('a real send from the town on screen goes through the game\'s own handler, 
   tnt.ikariam.observer = { snapshot: () => ({ cityId: 554 }), observe: (t) => seen.push(t) };
   let r = await tnt.ikariam.do.transport.send({ srcId: 554, dstId: 561, cargo: { wood: 500 }, ships: 1 });
   assert.equal(r.ok, true); assert.equal(fed.length, 1); assert.equal(seen.length, 0);
-  r = await tnt.ikariam.do.transport.send({ srcId: 628, dstId: 561, cargo: { wood: 500 }, ships: 1 });
+  const { createFacts } = await import('../../src/ikariam/facts.js'), { createTownFacts } = await import('../../src/ikariam/townFacts.js');
+  const facts = createFacts({ ns: { get: (k, d) => d, set: () => true } });
+  facts.put(628, { 'city.resources': { wood: 1000, wine: 215 } }, { source: 'reply', at: 100 });
+  tnt.ikariam.townFacts = createTownFacts({ facts });
+  r = await tnt.ikariam.do.transport.send({ srcId: 628, dstId: 561, cargo: { wood: 500, wine: 179 }, ships: 1 });
   assert.equal(r.ok, true); assert.equal(r.onScreen, false); assert.equal(fed.length, 1); assert.equal(seen.length, 0);
+  const stock = facts.get(628, 'city.resources');   // the sender's reply is not read, so the store takes the goods off itself
+  assert.deepEqual([stock.value, stock.source], [{ wood: 500, wine: 36 }, 'sent']);
+  facts.put(628, { 'city.resources': { wood: 1000, wine: 215 } }, { source: 'reply', at: 100 });   // the older sighting does not bring them back
+  assert.equal(facts.get(628, 'city.resources').value.wine, 36);
+  delete tnt.ikariam.townFacts;
   delete globalThis.ikariam;
 });
 

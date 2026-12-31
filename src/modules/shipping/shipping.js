@@ -5,6 +5,7 @@ import { warehouseSafe } from '../../shared/cityFacts.js';
 import { formatDuration } from '../../shared/resourceInfo.js';
 import { FREIGHTER_SLOWDOWN } from '../../ikariam/transport.js';
 import { TIP_COLORS as C } from '../../shared/tipFormat.js';
+import { town } from '../resourceOverview/towns.js';
 // shipping.js: drag a resource cell of one town onto the same resource cell of another town and a dialog asks how many ships to send.
 // The amount modes and reserve options are the ones Ronny picked on the mockup (2026-12-18, mockups/shipping-dialog.html).
 // The send is done by tnt.ikariam.do.transport.
@@ -44,7 +45,7 @@ function nextUpgradeCost(cityId, city, key) {
     return best;
 }
 function townFacts(cityId, key) {
-    const city = tnt.data.storage.city?.[cityId];
+    const city = town(cityId);   // the same figures the table shows
     if (!city) return null;
     const f = resourceFacts(city, key);
     // the stored number, the one the table shows (an estimate of the production since the last visit could promise goods that are not there)

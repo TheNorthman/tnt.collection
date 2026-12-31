@@ -1,6 +1,7 @@
 import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
 import { applyFacts, applyAllFacts } from './refresh.js';
+import { towns } from './towns.js';
 import { pruneCosts } from '../../shared/buildingCosts.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { reapply } from '../../shared/troopLedger.js';
@@ -336,7 +337,7 @@ tnt.dataCollector = {
             fleet: {}
         };
 
-        $.each(tnt.data.storage.city, function (cityID, cityData) {
+        $.each(towns(), function (cityID, cityData) {
             total.population += parseInt(cityData.population) || 0;
             total.citizens += parseInt(cityData.citizens) || 0;
             total.wood += cityData.wood || 0;

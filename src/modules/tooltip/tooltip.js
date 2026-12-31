@@ -117,10 +117,10 @@ tnt.tooltip = {
     // Bar 1: production per town (colours), bar 2: what is consumed of it (red) and what is left (green); a deficit fills the bar red.
     // Rows: production, consumption (red), net per hour and per 24 h.
     wineTip(name) {
-        const rows = Object.values(towns()).filter(c => c && c.isOwn !== false).map(c => {
+        const rows = Object.entries(towns()).filter(([, c]) => c && c.isOwn !== false).map(([id, c]) => {
             const f = resourceFacts(c, 'wine');
             const prod = f.produced ? f.perHour : 0, cons = Number.isFinite(f.wineSpending) ? f.wineSpending : 0;
-            const w = wineOutlook(c, Date.now(), (() => { try { const id = Object.keys(towns()).find(k => town(k) === c); return id ? (cargoTotals(incomingTo(tnt.data.storage.movements, id, Date.now(), 'wine')).wine || 0) : 0; } catch (e) { return 0; } })());
+            const w = wineOutlook(c, Date.now(), (() => { try { return cargoTotals(incomingTo(tnt.data.storage.movements, id, Date.now(), 'wine')).wine || 0; } catch (e) { return 0; } })());
             return { c, prod, cons, net: prod - cons, hours: w ? w.coverHours : null };
         }).filter(r => r.prod > 0 || r.cons > 0).sort((a, b) => b.prod - a.prod || b.cons - a.cons);
         if (!rows.length) return tip({ title: `${name} - nothing seen yet` });
