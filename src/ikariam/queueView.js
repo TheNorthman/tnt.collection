@@ -1,32 +1,35 @@
-// queueView.js: the building queue of a premium account. The Building Construction List box (left side) shows "Under construction:" with the
-// running upgrade and, below "In Queue:", the buildings that start after each other ("2. Level 30  10h 23s until completion", seen 2026-12-24,
-// screenshot). Markup NOT recorded: each queue entry is searched for the building's position (a link or onclick with position=N) and the
-// level it goes to ("Level 30"). An entry without a position is counted but cannot be tied to a table cell.
-// html: the outer HTML of the box (or of the left menu). Returns { count, items: [{ position, level }] } or null when there is no queue part.
-export function parseQueueHtml(html) {
-    const h = String(html || '');
-    const at = h.search(/In Queue/i);
-    if (at < 0) return null;
-    const rest = h.slice(at);
-    const chunks = rest.split(/<li\b/i).slice(1);
-    const parts = chunks.length ? chunks : [rest];
+// queueView.js: the "Building Construction List" box of a premium account (left side): the running upgrade (div.currentUnit) and one <li> per
+// waiting upgrade with the building's picture link (cityId, position) and "2. Level 30" (markup proven 2026-12-24, game-mechanics.md).
+// Read by its structure, not by its words, so it works in every language of the game.
+
+// html: the list's outer HTML. Returns { cityId, count, items: [{ position, level }] }, or null when it names no town (nothing in it, or not this list).
+export function parseQueueBox(html) {
+    const h = String(html || ''), town = /[?&;]cityId=(\d+)/.exec(h);
+    if (!town) return null;
     const items = [];
-    let count = 0;
-    for (const c of parts) {
-        const lv = /Level\s*(?:<[^>]*>|\s|&nbsp;)*(\d+)/i.exec(c), pos = /position=(\d+)/i.exec(c);
-        if (!lv && !pos) continue;
-        count++;
-        if (pos) items.push({ position: Number(pos[1]), level: lv ? Number(lv[1]) : null });
+    for (const c of h.split(/<li\b/i).slice(1)) {
+        if (!/\bbuildingImg\b/.test(c) || /\bcurrentUnit\b/.test(c)) continue;   // the cost lines of an entry's tooltip, or the running upgrade
+        const pos = /[?&;]position=(\d+)/.exec(c), text = /class="[^"]*\bamount\b[^"]*"[^>]*>([\s\S]*?)<\/div>/.exec(c);
+        const level = text ? text[1].replace(/<[^>]*>|&#?\w+;/g, ' ').match(/\d+/g)?.pop() : null;   // the number before the dot is the place in the queue
+        if (pos) items.push({ position: Number(pos[1]), level: level ? Number(level) : null });
     }
-    return { count, items };
+    return { cityId: Number(town[1]), count: items.length, items };
 }
-// The box in the page: the element holding "In Queue" (its closest container that also holds "Under construction"). Returns null when the list is not on screen.
-export function readQueueFromPage(doc = document) {
-    const boxes = [...doc.querySelectorAll('#leftMenu, .accordionContent, #sidebar, #js_viewCityMenu')];
-    for (const b of boxes) {
-        const t = b.textContent || '';
-        if (/In Queue/i.test(t)) return { html: b.outerHTML, parsed: parseQueueHtml(b.outerHTML) };
-    }
-    const any = [...doc.querySelectorAll('#leftMenu, .accordionContent, #sidebar')].find(b => /Under construction/i.test(b.textContent || ''));
-    return any ? { html: any.outerHTML, parsed: { count: 0, items: [] } } : null;
+
+// The list in the page, or null when it is not on screen (box closed, no premium, no list for this view).
+export const queueBox = (doc = document) => doc.getElementById('constructionList');
+
+// What the rest of the game says about stored entries, for a town whose list is not on screen. An entry is gone when its level is reached or being
+// built, when the building's own "Needed for level N" says nothing that high waits (N = highest waiting level + 1), or when the town builds nothing.
+// buildings: [{ slot, level, underConstruction }] or null; needed: { position: N }. Returns the entries still waiting (the same array when all are).
+export function stillWaiting(items, buildings, needed = {}) {
+    const idle = !!buildings && buildings.length > 0 && !buildings.some(b => b.underConstruction);
+    const left = items.filter(({ position, level }) => {
+        if (idle) return false;
+        if (level === null) return true;
+        const b = buildings?.find(x => String(x.slot) === String(position)), n = needed[position];
+        if (b && Number.isFinite(b.level) && level <= b.level + (b.underConstruction ? 1 : 0)) return false;
+        return !(Number.isFinite(n) && level >= n);
+    });
+    return left.length === items.length ? items : left;
 }

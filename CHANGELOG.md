@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Building queue on the data store (3.6.0-dev.49)
+- The green arrow of the premium building queue ("34 ↑37") could stay after the game had nothing queued any more (seen 2026-12-30: Svendborg Shipyard "32↑" while the game said "Needed for level 33"), because the queue was only replaced while the Building Construction List was open.
+- The list is now read the moment it changes, instead of 1.5, 5 and 12 seconds after the town is drawn. It is filed under the town its own links name, and read by its structure, so it works in every game language.
+- While the list is closed, a waiting level goes away when it is reached or being built, when the building's own "Needed for level N" shows that nothing that high waits, or when the town builds nothing at all (assumed rule).
+- The arrow and the "In queue" frame no longer count the level being built right now as waiting.
+- New for plugins: `get.city.buildQueue(id)`. Dev report: "building queue: fields in the town data" shows whether the game sends the queue with every town, which would make the open list unnecessary.
+- Checked in a browser against an imitated list, not yet in the real game.
+
 ### Happiness follows Cheers! on screen (3.6.0-dev.48)
 - Ronny: after setting the wine to max and Cheers! the hidden Happiness column did not come back. Reproduced in a browser with an imitated Tavern: the new figure was stored, but the table was not drawn again when the same reply had already drawn it once (mistake of dev.47). Fixed, with a test.
 - The Tavern window is read again after every confirmed order, also when the reply only brings the smiley, and the wine bonus is taken from the window when the Tavern was opened by a page load.

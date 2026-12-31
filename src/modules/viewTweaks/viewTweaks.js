@@ -5,7 +5,7 @@
 //   city.refreshed (background)     <- the old updateBackgroundData override (city UI tweaks, army selection helpers)
 // One difference on purpose: handlers run after the whole reply has been processed, not in the middle of it.
 // Presentation DOM is allowed here (rule 7.x); game state is read through tnt.ikariam.get only.
-import { readQueueFromPage } from '../../ikariam/queueView.js';
+import { parseQueueBox, queueBox } from '../../ikariam/queueView.js';
 import { parseWorkshop } from '../../shared/workshop.js';
 import { parseShrine } from '../../shared/shrine.js';
 import { parseBuildingText, parseOffers } from '../../shared/buildingFacts.js';
@@ -436,7 +436,7 @@ export const viewTweaksModule = {
             const pick = (re) => rows.filter(r => re.test(r.textContent)).slice(0, 2).map(r => r.outerHTML.replace(/\s+/g, ' ').slice(0, 1800));
             return { rows: rows.length, unitProduction: pick(/Unit production/i), other: pick(/arrived|expanded/i).slice(0, 1) };
         });
-        tnt.debug?.probe?.('building queue: sidebar box', () => { const q = readQueueFromPage(); return q ? { parsed: q.parsed, html: q.html.replace(/\s+/g, ' ').slice(0, 3000) } : 'the Building Construction List box is not open (premium accounts only)'; });
+        tnt.debug?.probe?.('building queue: sidebar box', () => { const q = queueBox(document)?.outerHTML; return q ? { parsed: parseQueueBox(q), html: q.replace(/\s+/g, ' ').slice(0, 3000) } : 'the Building Construction List box is not open (premium accounts only)'; });
         tnt.debug?.probe?.('movements: stored and per own town', () => {
             const mv = tnt.data.storage.movements, now = Date.now();
             return { seenAgoSec: mv ? Math.round((now - mv.seenAt) / 1000) : null, fleets: (mv?.fleets || []).map(f => ({ to: f.to?.id, other: f.other?.name, returning: f.returning, inSec: Math.round((f.arriveAt - now) / 1000), cargo: f.cargo })),
@@ -521,16 +521,6 @@ export const viewTweaksModule = {
                 // A reply with only the city background (no header) still carries the buildings and construction state
                 guard('collect', () => { tnt.dataCollector.update(); tnt.dataCollector.show(); });
             }
-            // premium building queue: read from the Building Construction List box a moment after the city is drawn (city.buildQueue = { count, items: [{ position, level }], seenAt })
-            guard('building queue', () => [1500, 5000, 12000].forEach(ms => setTimeout(() => {
-                try {
-                    const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(), city = id && tnt.data.storage.city?.[id], q = readQueueFromPage();
-                    if (!city || !q || !q.parsed) return;
-                    const next = { count: q.parsed.count, items: q.parsed.items, seenAt: Date.now() };
-                    if (JSON.stringify({ ...city.buildQueue, seenAt: 0 }) === JSON.stringify({ ...next, seenAt: 0 })) return;
-                    city.buildQueue = next; tnt.core.storage.save(); tnt.dataCollector.show();
-                } catch (err) { /* the box is not on screen */ }
-            }, ms)));
             if (e.payload.parts.includes('background')) {
                 tnt.core.notification.check();
                 guard('background tweaks', () => applyBackgroundTweaks(bodyView));

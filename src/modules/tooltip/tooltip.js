@@ -668,7 +668,7 @@ tnt.tooltip = {
                 // Queue frame: levels waiting in the premium building queue behind the running upgrade (city.buildQueue)
                 const queueFrames = levels.map(b => {
                     const lv = lvlOf(b) + (b.underConstruction ? 1 : 0);
-                    const waiting = bqItems.filter(x => String(x.position) === String(b.position) && Number.isFinite(x.level) && x.level > lvlOf(b)).map(x => x.level).filter((n, i, a) => a.indexOf(n) === i).sort((x, y) => x - y);
+                    const waiting = bqItems.filter(x => String(x.position) === String(b.position) && Number.isFinite(x.level) && x.level > lv).map(x => x.level).filter((n, i, a) => a.indexOf(n) === i).sort((x, y) => x - y);
                     if (!waiting.length) return null;
                     const top = waiting[waiting.length - 1];
                     return { up: true, html: frame(levels.length > 1 ? `In queue #${b.position}` : 'In queue', `<div style="font-size:11.5px;">Level ${waiting.join(', ')} <span style="color:#6b5d3c;">(${waiting.length} waiting)</span></div><div style="font-size:10.5px;color:#6b5d3c;">${lvlOf(b)}${b.underConstruction ? ` \u2192 ${lv} (building)` : ''} \u2192 ${top} when the queue is done</div>`) };

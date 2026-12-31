@@ -1,6 +1,6 @@
 # The data store
 
-Goal (Ronny, 2026-12-31): TNT is an API over Ikariam. Everything the game shows is read into one store, and tables, tooltips and plugins only read that store, so a figure on screen can be trusted and lags as little as possible. This file describes what is built; the first slice is wine and happiness (3.6.0-dev.47).
+Goal (Ronny, 2026-12-31): TNT is an API over Ikariam. Everything the game shows is read into one store, and tables, tooltips and plugins only read that store, so a figure on screen can be trusted and lags as little as possible. This file describes what is built; so far wine and happiness (3.6.0-dev.47) and the premium building queue (dev.49).
 
 ## The chain
 
@@ -23,11 +23,14 @@ Only files under `src/ikariam` write to the store.
 | `happiness.satisfaction` | Town Hall, premium Citizens tab; `meta.wineBonus` = the wine bonus it was read with |
 | `happiness.mood` | Town Hall word, Tavern smiley, Museum list |
 | `growth.perHour` | Town Hall, Tavern, premium Citizens tab |
+| `build.queue` | Building Construction List (source `list`); entries dropped by replies (source `reply`) |
 
-Read with `get.city.wine(id)` and `get.city.happiness(id)`. The rule for a satisfaction figure after a wine change, and for the smiley that goes with it, is in `src/shared/happiness.js`.
+Read with `get.city.wine(id)`, `get.city.happiness(id)` and `get.city.buildQueue(id)`. The rule for a satisfaction figure after a wine change, and for the smiley that goes with it, is in `src/shared/happiness.js`.
 
 The Tavern window is read by `src/ikariam/tavernWatch.js`: at the change of the window until the player's first click or key press (the slider only shows a preview), and after "Cheers!" from the level chosen at the click once the reply confirms it.
 
+The building queue is read by `src/ikariam/queueWatch.js` whenever the list changes on screen, for the town named in its links. While the list is open it decides alone. While it is closed, every reply about the town may only take entries away (`stillWaiting` in `queueView.js`), never add one.
+
 ## Not moved yet
 
-Everything else still lives in the town records (`tnt.data.storage.city`), written by the data collector and by features. The records also get a copy of the wine and happiness figures (`src/shared/withFacts.js`), because many tooltips still read the record. Next candidates are the values still read after fixed waits: scientists (Academy), building queue, Shrine, Barracks/Shipyard counts.
+Everything else still lives in the town records (`tnt.data.storage.city`), written by the data collector and by features. The records also get a copy of the wine, happiness and queue figures (`src/shared/withFacts.js`), because many tooltips still read the record. Next candidates are the values still read after fixed waits: scientists (Academy), Shrine, Barracks/Shipyard counts.

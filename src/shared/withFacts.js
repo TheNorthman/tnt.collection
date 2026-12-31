@@ -1,5 +1,6 @@
-// withFacts.js: copies the data store's wine and happiness figures into a town record (one way, changes the record). Pure, unit tested.
-export function withFacts(city, wine, happiness) {
+// withFacts.js: copies the data store's wine, happiness and building queue figures into a town record (one way, changes the record). Pure, unit tested.
+export function withFacts(city, wine, happiness, queue = null) {
+    if (queue) city.buildQueue = { count: queue.count, items: queue.items, seenAt: queue.observedAt };
     if (Number.isFinite(wine?.perHour)) city.wineSpending = wine.perHour;
     if (happiness) {
         const th = { ...(city.townHall || {}) };

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.48
+// @version      3.6.0-dev.49
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3349,10 +3349,15 @@
           if (id && mood) facts.put(id, { "happiness.mood": mood }, { source: "museum", at });
         }
       },
-      // First start with the data store: take over what earlier versions kept in the town records. Towns already in the store are left alone.
+      queue(id, queue2, opts) {
+        facts.put(id, { "build.queue": queue2 }, opts);
+      },
+      // First start with the data store: take over what earlier versions kept in the town records. What is already in the store is left alone.
       seed(cities) {
         for (const [id, c] of Object.entries(cities || {})) {
-          if (!c || facts.has(id)) continue;
+          const isNew = !facts.has(id);
+          if (Array.isArray(c?.buildQueue?.items) && !facts.get(id, "build.queue")) facts.put(id, { "build.queue": { count: c.buildQueue.items.length, items: c.buildQueue.items } }, { source: "saved", at: c.buildQueue.seenAt || 0 });
+          if (!c || !isNew) continue;
           const th = c.townHall || {}, tv = c.tavern || {}, last = c.lastUpdate || 0, hallAt = th.seenAt || 0;
           const put = (values, at, meta = null) => facts.put(id, values, { source: "saved", at: at || 0, meta });
           put({ "wine.header": c.wineHeaderAtTavern, "wine.perHour": c.wineSpending }, last);
@@ -3550,6 +3555,69 @@
     return { start, check, input, click, reply };
   }
 
+  // src/ikariam/queueView.js
+  function parseQueueBox(html) {
+    const h = String(html || ""), town = /[?&;]cityId=(\d+)/.exec(h);
+    if (!town) return null;
+    const items = [];
+    for (const c of h.split(/<li\b/i).slice(1)) {
+      if (!/\bbuildingImg\b/.test(c) || /\bcurrentUnit\b/.test(c)) continue;
+      const pos = /[?&;]position=(\d+)/.exec(c), text2 = /class="[^"]*\bamount\b[^"]*"[^>]*>([\s\S]*?)<\/div>/.exec(c);
+      const level = text2 ? text2[1].replace(/<[^>]*>|&#?\w+;/g, " ").match(/\d+/g)?.pop() : null;
+      if (pos) items.push({ position: Number(pos[1]), level: level ? Number(level) : null });
+    }
+    return { cityId: Number(town[1]), count: items.length, items };
+  }
+  var queueBox = (doc = document) => doc.getElementById("constructionList");
+  function stillWaiting(items, buildings, needed = {}) {
+    const idle = !!buildings && buildings.length > 0 && !buildings.some((b) => b.underConstruction);
+    const left = items.filter(({ position, level }) => {
+      if (idle) return false;
+      if (level === null) return true;
+      const b = buildings?.find((x) => String(x.slot) === String(position)), n2 = needed[position];
+      if (b && Number.isFinite(b.level) && level <= b.level + (b.underConstruction ? 1 : 0)) return false;
+      return !(Number.isFinite(n2) && level >= n2);
+    });
+    return left.length === items.length ? items : left;
+  }
+
+  // src/ikariam/queueWatch.js
+  function createQueueWatch({ doc, isOwn, stored, store: store2, town, now = () => Date.now() }) {
+    let last = null;
+    function check() {
+      const el = queueBox(doc);
+      if (!el) {
+        last = null;
+        return null;
+      }
+      const q = parseQueueBox(el.outerHTML);
+      if (!q || !isOwn(q.cityId)) return null;
+      const { cityId, ...queue2 } = q, key2 = JSON.stringify(q);
+      if (key2 !== last) {
+        last = key2;
+        store2(cityId, queue2, { source: "list", at: now() });
+      }
+      return cityId;
+    }
+    function seen() {
+      const onScreen = check(), t = town();
+      if (!t || String(t.cityId) === String(onScreen)) return;
+      const fact = stored(t.cityId);
+      if (!fact || !fact.value.items.length) return;
+      const fresh = (at) => at >= fact.at;
+      const needed = Object.fromEntries(Object.entries(t.costs || {}).filter(([, c]) => fresh(c.seenAt)).map(([pos, c]) => [pos, c.level]));
+      const items = stillWaiting(fact.value.items, fresh(t.buildingsAt) ? t.buildings : null, needed);
+      if (items !== fact.value.items) store2(t.cityId, { count: items.length, items }, { source: "reply", at: now() });
+    }
+    function start() {
+      if (typeof MutationObserver === "undefined" || !doc.body) return false;
+      new MutationObserver(check).observe(doc.body, { childList: true, subtree: true });
+      check();
+      return true;
+    }
+    return { start, check, seen };
+  }
+
   // src/ikariam/hook-observe.js
   var SEND_ARM_MS = 2e4;
   var sendArmedAt = 0;
@@ -3617,7 +3685,7 @@
     bus.on("ikariam:premium.citizens", (e) => townFacts2.premiumCitizens(e.payload.towns, isOwn, Date.now()));
     bus.on("ikariam:premium.wine", (e) => townFacts2.premiumWine(e.payload.towns, isOwn, Date.now()));
     bus.on("ikariam:moods.seen", (e) => townFacts2.moods(e.payload.towns, (name) => own().find((c) => c.name === name)?.id, Date.now()));
-    tnt.debug?.probe?.("data store: wine and happiness per town", () => facts.dump());
+    tnt.debug?.probe?.("data store: all values per town", () => facts.dump());
     if (typeof document === "undefined" || !document.getElementById) return null;
     const steps = [];
     tnt.debug?.probe?.("tavern: what TNT saw (last 30 steps)", () => steps);
@@ -3636,7 +3704,31 @@
       }
     });
     watch.start();
-    return watch;
+    const queue2 = createQueueWatch({
+      doc: document,
+      isOwn,
+      stored: (id) => facts.get(id, "build.queue"),
+      store: townFacts2.queue,
+      town: () => {
+        const id = observer4.snapshot().cityId, c = id !== null && isOwn(id) ? observer4.cityData(id) : null;
+        return c ? { cityId: id, buildings: c.buildings, buildingsAt: c.observedAt.buildings ?? 0, costs: c.upgradeCosts } : null;
+      }
+    });
+    queue2.start();
+    bus.on("ikariam:city.refreshed", () => queue2.seen());
+    tnt.debug?.probe?.("building queue: fields in the town data", () => {
+      const d = typeof ikariam !== "undefined" ? ikariam.backgroundView?.screen?.data : null;
+      if (!d || !Array.isArray(d.position)) return "open the town view first";
+      const top = Object.fromEntries(Object.entries(d).filter(([k]) => /construction|upgrade|queue/i.test(k)));
+      return { cityId: d.id, top, slots: d.position.map((p, i) => ({ i, building: p?.building, level: p?.level, inConstructionList: p?.inConstructionList, isBusy: p?.isBusy, completed: p?.completed })).filter((p) => p.inConstructionList || p.completed || p.isBusy) };
+    });
+    return { reply: (r) => {
+      try {
+        watch.reply(r);
+      } finally {
+        queue2.seen();
+      }
+    } };
   }
   function readMineDialog(doc, search, observer4, background) {
     const kind = (/[?&]dialog=(resource|tradegood)\b/.exec(search || "") || [])[1];
@@ -3679,9 +3771,9 @@
     const log = (m, l = 2) => tnt.core.debug?.log?.(m, l);
     try {
       tnt.core.bus.on("ikariam:*", (e) => tnt.debug?.trail?.(`${e.name} #${e.seq}${/^ikariam:(parse\.failed|command\.(failed|rejected))$/.test(e.name) ? " " + JSON.stringify(e.payload || {}) : ""}`));
-      let tavernWatch = null;
+      let watches = null;
       try {
-        tavernWatch = startFacts();
+        watches = startFacts();
       } catch (e) {
         log(`[TNT] Data store could not start: ${e && e.message}`, 1);
       }
@@ -3689,7 +3781,7 @@
       const onReply = (r) => {
         tnt.ikariam.observer.observe(r);
         try {
-          tavernWatch?.reply(typeof r === "string" ? JSON.parse(r) : r);
+          watches?.reply(typeof r === "string" ? JSON.parse(r) : r);
         } catch {
         }
         try {
@@ -4095,6 +4187,11 @@
             id = resolve(id);
             const h = happinessOf({ satisfaction: facts.get(id, "happiness.satisfaction"), mood: facts.get(id, "happiness.mood"), bonus: facts.get(id, "wine.bonus"), growth: facts.get(id, "growth.perHour") });
             return h ? freeze(h) : null;
+          },
+          // Upgrades waiting in the premium building queue (not the running one): { count, items: [{ position, level }], observedAt, source }
+          buildQueue: (id) => {
+            const q = facts.get(resolve(id), "build.queue");
+            return q ? freeze({ ...q.value, observedAt: q.at, source: q.source }) : null;
           },
           core: (id) => {
             id = resolve(id);
@@ -5882,34 +5979,6 @@
     }, 200);
   };
 
-  // src/ikariam/queueView.js
-  function parseQueueHtml(html) {
-    const h = String(html || "");
-    const at = h.search(/In Queue/i);
-    if (at < 0) return null;
-    const rest = h.slice(at);
-    const chunks = rest.split(/<li\b/i).slice(1);
-    const parts = chunks.length ? chunks : [rest];
-    const items = [];
-    let count = 0;
-    for (const c of parts) {
-      const lv = /Level\s*(?:<[^>]*>|\s|&nbsp;)*(\d+)/i.exec(c), pos = /position=(\d+)/i.exec(c);
-      if (!lv && !pos) continue;
-      count++;
-      if (pos) items.push({ position: Number(pos[1]), level: lv ? Number(lv[1]) : null });
-    }
-    return { count, items };
-  }
-  function readQueueFromPage(doc = document) {
-    const boxes = [...doc.querySelectorAll("#leftMenu, .accordionContent, #sidebar, #js_viewCityMenu")];
-    for (const b of boxes) {
-      const t = b.textContent || "";
-      if (/In Queue/i.test(t)) return { html: b.outerHTML, parsed: parseQueueHtml(b.outerHTML) };
-    }
-    const any = [...doc.querySelectorAll("#leftMenu, .accordionContent, #sidebar")].find((b) => /Under construction/i.test(b.textContent || ""));
-    return any ? { html: any.outerHTML, parsed: { count: 0, items: [] } } : null;
-  }
-
   // src/shared/workshop.js
   function parseWorkshop(html) {
     if (typeof html !== "string" || !html.includes("StartWorkshopUpgrade")) return null;
@@ -6781,8 +6850,8 @@
         return { rows: rows2.length, unitProduction: pick(/Unit production/i), other: pick(/arrived|expanded/i).slice(0, 1) };
       });
       tnt.debug?.probe?.("building queue: sidebar box", () => {
-        const q = readQueueFromPage();
-        return q ? { parsed: q.parsed, html: q.html.replace(/\s+/g, " ").slice(0, 3e3) } : "the Building Construction List box is not open (premium accounts only)";
+        const q = queueBox(document)?.outerHTML;
+        return q ? { parsed: parseQueueBox(q), html: q.replace(/\s+/g, " ").slice(0, 3e3) } : "the Building Construction List box is not open (premium accounts only)";
       });
       tnt.debug?.probe?.("movements: stored and per own town", () => {
         const mv = tnt.data.storage.movements, now = Date.now();
@@ -6890,18 +6959,6 @@
             tnt.dataCollector.show();
           });
         }
-        guard("building queue", () => [1500, 5e3, 12e3].forEach((ms) => setTimeout(() => {
-          try {
-            const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(), city = id && tnt.data.storage.city?.[id], q = readQueueFromPage();
-            if (!city || !q || !q.parsed) return;
-            const next = { count: q.parsed.count, items: q.parsed.items, seenAt: Date.now() };
-            if (JSON.stringify({ ...city.buildQueue, seenAt: 0 }) === JSON.stringify({ ...next, seenAt: 0 })) return;
-            city.buildQueue = next;
-            tnt.core.storage.save();
-            tnt.dataCollector.show();
-          } catch (err) {
-          }
-        }, ms)));
         if (e.payload.parts.includes("background")) {
           tnt.core.notification.check();
           guard("background tweaks", () => applyBackgroundTweaks(bodyView));
@@ -11439,7 +11496,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   };
 
   // src/shared/withFacts.js
-  function withFacts(city, wine, happiness) {
+  function withFacts(city, wine, happiness, queue2 = null) {
+    if (queue2) city.buildQueue = { count: queue2.count, items: queue2.items, seenAt: queue2.observedAt };
     if (Number.isFinite(wine?.perHour)) city.wineSpending = wine.perHour;
     if (happiness) {
       const th = { ...city.townHall || {} };
@@ -11460,7 +11518,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   var drawnAtChange = 0;
   function applyFacts(cityId) {
     const city = tnt.data.storage.city?.[cityId], get = tnt.ikariam.get?.city;
-    if (city) withFacts(city, get?.wine?.(cityId), get?.happiness?.(cityId));
+    if (city) withFacts(city, get?.wine?.(cityId), get?.happiness?.(cityId), get?.buildQueue?.(cityId));
     return city;
   }
   function applyAllFacts() {
@@ -13987,7 +14045,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         if (b.upgradable) upgradable = true;
       });
       const bq = tnt.data?.storage?.city?.[cityId]?.buildQueue;
-      const queued = !!(bq && Array.isArray(bq.items) && buildingArray.some((b) => bq.items.some((q) => String(q.position) === String(b.position) && (q.level == null || typeof b.level !== "number" || q.level > b.level))));
+      const queued = !!(bq && Array.isArray(bq.items) && buildingArray.some((b) => bq.items.some((q) => String(q.position) === String(b.position) && (q.level == null || typeof b.level !== "number" || q.level > b.level + (b.underConstruction ? 1 : 0)))));
       let queuedTarget = 0;
       if (queued) queuedTarget = buildingArray.reduce((sum2, b) => {
         const lv = typeof b.level === "number" ? b.level : 0;
@@ -16205,7 +16263,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           });
           const queueFrames = levels.map((b) => {
             const lv = lvlOf(b) + (b.underConstruction ? 1 : 0);
-            const waiting = bqItems.filter((x) => String(x.position) === String(b.position) && Number.isFinite(x.level) && x.level > lvlOf(b)).map((x) => x.level).filter((n2, i, a) => a.indexOf(n2) === i).sort((x, y) => x - y);
+            const waiting = bqItems.filter((x) => String(x.position) === String(b.position) && Number.isFinite(x.level) && x.level > lv).map((x) => x.level).filter((n2, i, a) => a.indexOf(n2) === i).sort((x, y) => x - y);
             if (!waiting.length) return null;
             const top = waiting[waiting.length - 1];
             return { up: true, html: frame(levels.length > 1 ? `In queue #${b.position}` : "In queue", `<div style="font-size:11.5px;">Level ${waiting.join(", ")} <span style="color:#6b5d3c;">(${waiting.length} waiting)</span></div><div style="font-size:10.5px;color:#6b5d3c;">${lvlOf(b)}${b.underConstruction ? ` \u2192 ${lv} (building)` : ""} \u2192 ${top} when the queue is done</div>`) };

@@ -64,6 +64,8 @@ export function createGetters(observer, live = {}, facts = { get: () => null }) 
                     const h = happinessOf({ satisfaction: facts.get(id, 'happiness.satisfaction'), mood: facts.get(id, 'happiness.mood'), bonus: facts.get(id, 'wine.bonus'), growth: facts.get(id, 'growth.perHour') });
                     return h ? freeze(h) : null;
                 },
+                // Upgrades waiting in the premium building queue (not the running one): { count, items: [{ position, level }], observedAt, source }
+                buildQueue: (id) => { const q = facts.get(resolve(id), 'build.queue'); return q ? freeze({ ...q.value, observedAt: q.at, source: q.source }) : null; },
                 core: (id) => { id = resolve(id); return withMeta(id, 'cityInfo', (c) => c.cityInfo); },
                 resources: (id) => {
                     id = resolve(id);

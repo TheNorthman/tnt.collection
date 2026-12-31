@@ -961,7 +961,7 @@ tnt.tableBuilder = {
 
         // premium building queue (city.buildQueue, read from the Building Construction List): a little green arrow when a building of this cell waits in the queue
         const bq = tnt.data?.storage?.city?.[cityId]?.buildQueue;
-        const queued = !!(bq && Array.isArray(bq.items) && buildingArray.some(b => bq.items.some(q => String(q.position) === String(b.position) && (q.level == null || typeof b.level !== 'number' || q.level > b.level))));   // an entry whose level is already reached is finished, not waiting
+        const queued = !!(bq && Array.isArray(bq.items) && buildingArray.some(b => bq.items.some(q => String(q.position) === String(b.position) && (q.level == null || typeof b.level !== 'number' || q.level > b.level + (b.underConstruction ? 1 : 0)))));   // a level reached or being built is not waiting
         // the level the cell will reach when the whole queue is built (single building: "34 ↑37"; several: the sum)
         let queuedTarget = 0;
         if (queued) queuedTarget = buildingArray.reduce((sum, b) => { const lv = typeof b.level === 'number' ? b.level : 0; const top = bq.items.filter(q => String(q.position) === String(b.position) && Number.isFinite(q.level)).reduce((m, q) => Math.max(m, q.level), 0); return sum + Math.max(lv + (b.underConstruction ? 1 : 0), top); }, 0);
