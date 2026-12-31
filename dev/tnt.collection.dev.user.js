@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.58
+// @version      3.6.0-dev.59
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4367,10 +4367,12 @@
   }
 
   // src/ikariam/viewFactsWatch.js
+  var ORDER_MS4 = 2e4;
   var BUILDINGS = ["temple", "blackMarket", "branchOffice", "embassy", "branchOfficeOwnOffers"];
   function createViewFactsWatch({ doc, currentCity, store: store2, seen = () => {
   }, now = () => Date.now(), trace = () => {
   }, later = (fn) => setTimeout(fn, 300), cancel = (t) => clearTimeout(t) }) {
+    let pending2 = null;
     let armed = null, timer3 = null, flagsKey = "";
     function open(view) {
       armed = BUILDINGS.includes(view) || view === "finances" ? { view, cityId: null, typed: false, key: "" } : null;
@@ -4387,6 +4389,40 @@
         }
       });
     }
+    function priestsField() {
+      const root = doc.getElementById("mainview") || doc;
+      const confirms = (box2) => !!box2?.querySelector?.('input[type="submit"], button[type="submit"], input[value="Confirm"]') || /Confirm/i.test(box2?.innerText || "");
+      return root.querySelector('input[id*="riest" i], input[name*="riest" i]') || [...root.querySelectorAll('input[type="text"], input:not([type])')].find((i) => /^\d+$/.test(String(i.value).trim()) && confirms(i.form || i.closest("div")?.parentElement)) || null;
+    }
+    const numberIn = (inp) => inp && String(inp.value).trim() !== "" ? Number(String(inp.value).replace(/,/g, "")) : NaN;
+    function click(target) {
+      const b = target?.closest?.("input,button,a,.button");
+      const view = armed?.view, city = currentCity();
+      if (!b || !city || view !== "temple" && view !== "branchOfficeOwnOffers") return;
+      if (!(b.type === "submit" || /confirm/i.test(`${b.value || ""} ${b.textContent || ""}`))) return;
+      let value = null;
+      if (view === "temple") {
+        const inp = priestsField(), n2 = numberIn(inp);
+        if (inp && (!inp.form || inp.form === b.form) && Number.isFinite(n2) && n2 >= 0) value = n2;
+      } else value = parseOffers(doc, doc.body.innerText || "");
+      if (value === null) return;
+      trace("Confirm clicked", { city, view, value });
+      pending2 = { cityId: city, view, value, at: now() };
+    }
+    function reply(tuples) {
+      if (!pending2 || !Array.isArray(tuples) || !tuples.some((t) => Array.isArray(t) && t[0] === "provideFeedback")) return;
+      const p = pending2;
+      pending2 = null;
+      const ok = parseWineReply(tuples).ok, at = now();
+      trace("Confirm reply", { ok, waiting: p });
+      if (!ok || at - p.at > ORDER_MS4 || p.cityId !== currentCity()) return;
+      if (p.view === "temple") store2.priests(p.cityId, p.value, { source: "order", at });
+      else {
+        store2.building(p.cityId, "branchOffice", p.value, { source: "order", at });
+        seen("building", { cityId: p.cityId, key: "branchOffice", at });
+      }
+      changed();
+    }
     function building(at) {
       const city = currentCity();
       if (!city || armed.cityId && armed.cityId !== city) return;
@@ -4394,9 +4430,8 @@
       const offers = armed.view === "branchOfficeOwnOffers", key2 = offers ? "branchOffice" : armed.view;
       const text2 = doc.body.innerText || "";
       if (armed.view === "temple" && !armed.typed) {
-        const root = doc.getElementById("mainview") || doc;
-        const inp = root.querySelector('input[id*="riest" i], input[name*="riest" i]') || [...root.querySelectorAll('input[type="text"], input:not([type])')].find((i) => /^\d+$/.test(String(i.value).trim()) && /Confirm/i.test(i.closest("div")?.parentElement?.innerText || ""));
-        const n2 = inp && String(inp.value).trim() !== "" ? Number(String(inp.value).replace(/,/g, "")) : NaN;
+        const n2 = numberIn(priestsField());
+        if (!Number.isFinite(n2)) trace("priests field not found", { inputs: [...doc.querySelectorAll("input")].slice(0, 12).map((i) => String(i.outerHTML).slice(0, 200)) });
         if (Number.isFinite(n2) && n2 >= 0) {
           armed.typed = true;
           store2.priests(city, n2, { source: "temple", at });
@@ -4434,10 +4469,11 @@
     function start() {
       if (typeof MutationObserver === "undefined" || !doc.body) return false;
       new MutationObserver(changed).observe(doc.body, { childList: true, subtree: true });
+      doc.addEventListener("click", (e) => click(e.target), true);
       changed();
       return true;
     }
-    return { start, open, check };
+    return { start, open, check, click, reply };
   }
 
   // src/ikariam/queueView.js
@@ -4624,6 +4660,8 @@
     createTownNewsWatch({ doc: document, store: townFacts2.news, trace: tracer("town news"), seen: (at) => bus.emit("ikariam:news.seen", { at }, "ikariam") }).start();
     townFacts2.seedWorkshop(tnt.data?.storage?.workshop);
     createWorkshopWatch({ doc: document, store: townFacts2.workshop, trace: tracer("workshop"), seen: () => bus.emit("ikariam:workshop.seen", {}, "ikariam") }).start();
+    let viewsReply = () => {
+    };
     const views = createViewFactsWatch({
       doc: document,
       currentCity,
@@ -4635,6 +4673,7 @@
     bus.on("ikariam:research.seen", (e) => townFacts2.research(e.payload, { source: "advisor", at: Date.now() }));
     bus.on("ikariam:finances.seen", (e) => townFacts2.upkeep(e.payload, { source: "finances", at: Date.now() }));
     views.start();
+    viewsReply = views.reply;
     townFacts2.seedTraining(tnt.data?.storage?.training);
     createTrainingWatch({
       doc: document,
@@ -4662,7 +4701,7 @@
       return { cityId: d.id, top, slots: d.position.map((p, i) => ({ i, building: p?.building, level: p?.level, inConstructionList: p?.inConstructionList, isBusy: p?.isBusy, completed: p?.completed })).filter((p) => p.inConstructionList || p.completed || p.isBusy) };
     });
     return { reply: (r) => {
-      for (const f of [watch.reply, academy.reply, hall.reply, queue2.seen]) try {
+      for (const f of [watch.reply, academy.reply, hall.reply, viewsReply, queue2.seen]) try {
         f(r);
       } catch {
       }

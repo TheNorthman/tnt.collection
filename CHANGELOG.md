@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Temple and Own Offers update at Confirm (3.6.0-dev.59)
+- Ronny: changing the priests and clicking Confirm should update TNT. The number (and the Trading Post's Own Offers) is now noted at the click and saved when the game accepts it. A refused Confirm saves nothing.
+- The priests field is also found when "Confirm" is only the label of the button; before, TNT could miss the priests in the Temple altogether.
+- Checked in a browser against an imitated Temple, not yet in the real game.
+
 ### The last views are read into the data store (3.6.0-dev.58)
 - Temple, Black Market, Trading Post and Embassy figures, the upkeep discount (Finances) and the researches on a unit's help page are read when the page has been drawn, and saved in the data store. Priests and Own Offers are read once per opening, so numbers you type but do not confirm are not taken.
 - The Research Advisor and Finances replies are saved there too.

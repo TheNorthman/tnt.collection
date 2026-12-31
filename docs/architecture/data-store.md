@@ -33,7 +33,7 @@ Only files under `src/ikariam` write to the store.
 | `shrine.worship` (player) | Gods' Shrine, Worship tab (`shrineWatch.js`): rows `{cityId, city, god, since}` |
 | `news.production`, `news.bonuses`, `news.occupations`, `news.serverOffsetMs` (player) | Mayor's Town News (`townNewsWatch.js`): the rows of the page last seen |
 | `workshop.damage.<unit>`, `workshop.armor.<unit>`, `workshop.cargo.<ship>` (player) | Workshop (`workshopWatch.js`): the level the player has |
-| `view.<building>.<figure>` | Temple, Black Market, Trading Post, Embassy views (`viewFactsWatch.js`); the Temple's priests go to `workers.priests` |
+| `view.<building>.<figure>` | Temple, Black Market, Trading Post, Embassy views (`viewFactsWatch.js`); the Temple's priests go to `workers.priests` (also on an accepted Confirm, as are the Own Offers) |
 | `research.*` (player) | Research Advisor replies; unit help pages (`research.done.<id>`) |
 | `upkeep.army`, `upkeep.fleet` (player) | Finances screen: research discount in % |
 | `build.queue` | Building Construction List (source `list`); entries dropped by replies (source `reply`) |

@@ -108,6 +108,7 @@ function startFacts() {
     createTownNewsWatch({ doc: document, store: townFacts.news, trace: tracer('town news'), seen: (at) => bus.emit('ikariam:news.seen', { at }, 'ikariam') }).start();
     townFacts.seedWorkshop(tnt.data?.storage?.workshop);
     createWorkshopWatch({ doc: document, store: townFacts.workshop, trace: tracer('workshop'), seen: () => bus.emit('ikariam:workshop.seen', {}, 'ikariam') }).start();
+    let viewsReply = () => {};
     const views = createViewFactsWatch({
         doc: document, currentCity, trace: tracer('building views, finances, unit help'),
         store: { building: townFacts.building, priests: (id, n, opts) => townFacts.workers(id, { priests: n }, opts), upkeep: townFacts.upkeep, research: townFacts.researchFlags },
@@ -117,6 +118,7 @@ function startFacts() {
     bus.on('ikariam:research.seen', (e) => townFacts.research(e.payload, { source: 'advisor', at: Date.now() }));
     bus.on('ikariam:finances.seen', (e) => townFacts.upkeep(e.payload, { source: 'finances', at: Date.now() }));
     views.start();
+    viewsReply = views.reply;
     townFacts.seedTraining(tnt.data?.storage?.training);
     createTrainingWatch({
         doc: document, currentCity, store: townFacts, trace: tracer('barracks and shipyard'),
@@ -135,7 +137,7 @@ function startFacts() {
         const top = Object.fromEntries(Object.entries(d).filter(([k]) => /construction|upgrade|queue/i.test(k)));
         return { cityId: d.id, top, slots: d.position.map((p, i) => ({ i, building: p?.building, level: p?.level, inConstructionList: p?.inConstructionList, isBusy: p?.isBusy, completed: p?.completed })).filter(p => p.inConstructionList || p.completed || p.isBusy) };
     });
-    return { reply: (r) => { for (const f of [watch.reply, academy.reply, hall.reply, queue.seen]) try { f(r); } catch { /* the others still read */ } } };
+    return { reply: (r) => { for (const f of [watch.reply, academy.reply, hall.reply, viewsReply, queue.seen]) try { f(r); } catch { /* the others still read */ } } };
 }
 
 // A mine dialog opened by the page load itself (?dialog=resource|tradegood): rebuild the pieces a reply would have carried

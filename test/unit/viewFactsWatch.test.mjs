@@ -33,3 +33,13 @@ test('finances page and research reply reach the getters', () => {
   const res = r.api.player.research();
   assert.deepEqual([res.done['2010'], res.points, res.areas.economy.endsAt], [true, 5, 10000]);
 });
+
+test('temple: Confirm stores the typed priests when the game accepts, not when it refuses', () => {
+  const r = rig(); r.watch.open('temple'); r.watch.check();
+  const button = { type: 'submit', closest: () => button };
+  const answer = (type) => [['provideFeedback', [{ type, text: 'x' }]]];
+  r.input.value = '650'; r.watch.click(button); r.watch.reply(answer(11));
+  assert.equal(r.facts.get(7, 'workers.priests').value, 40);
+  r.watch.click(button); r.watch.reply([['updateGlobalData', {}]]); r.watch.reply(answer(10));
+  assert.equal(r.facts.get(7, 'workers.priests').value, 650);
+});
