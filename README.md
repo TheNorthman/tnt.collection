@@ -25,10 +25,11 @@ TNT Collection is a user-friendly toolkit for Ikariam players who want better ci
 - Colour-coded status: warehouses nearly full, low stock, construction in progress
 - Reorderable column groups, saved between sessions
 - Town levels on the island view
-- Dev builds: an **Intelligence Center** (the eye button in the TNT panel) follows the players on your islands: donations, scores, graphs, battles and spies; and the Options window has a navigation box with the game's own pictures
-- Dev builds also have Transport columns (strips per shipment and troop movement), Army and Navy tables with quick send, draggable Big Full Army / Navy handles with a build menu, units in training, queued building levels and a profiler report for big empires
+- An **Intelligence Center** (the eye button in the TNT panel) that follows the players on your islands: donations, scores, graphs, battles, spies and a world map
+- Transport columns with a progress strip per shipment or troop movement, quick send of troops from the Army and Navy tables, units in training and queued building levels
+- In the dev builds, not yet released: draggable Big Full Army / Navy handles with a build menu, and a right click menu on Happiness that sets the wine
 - Saved window layout, and optional cleanup of premium offers and other clutter
-- Everything stays in your browser; nothing is sent anywhere except, in dev builds on worlds ika-map.com covers, the public in-game names of players on your islands (to api.ika-map.com, once a day) for the Intelligence Center graphs
+- Everything stays in your browser; nothing is sent anywhere except, on worlds ika-map.com covers, the public in-game names of players on your islands (to api.ika-map.com, once a day) for the Intelligence Center graphs
 
 ## 🚀 Quick start (end-user)
 

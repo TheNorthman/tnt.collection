@@ -36,4 +36,6 @@ Not in any reply: army and fleet counts (still read from `ikariam.model`), forei
 The observer files each part under the id it describes: header under the dropdown's selected city, background under the id inside it, and only if the dropdown list says that id is `ownCity`. A header-less reply for a foreign or unknown city is never filed, so it cannot overwrite an own city's record. Tests: `observer.test.mjs`, `dataCollector.test.mjs`.
 
 ## Still open
-Army/fleet from replies (not found), foreign-city domain, removing the remaining legacy fallbacks (step 9), `queueETA` for a cross-city construction overview.
+Note (2026-12-31): this file describes the state around 3.0.0. Army and navy counts are now read from the game's views and lists (see game-mechanics.md), and buildings of foreign towns are stored when the game shows them.
+
+Army/fleet from the header replies (not found), foreign-city domain, removing the remaining legacy fallbacks (step 9), `queueETA` for a cross-city construction overview.
