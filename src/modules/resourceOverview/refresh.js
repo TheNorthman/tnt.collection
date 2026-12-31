@@ -6,7 +6,7 @@ import { withFacts } from '../../shared/withFacts.js';
 let timer = null, drawnAtChange = 0;
 export function applyFacts(cityId) {
     const city = tnt.data.storage.city?.[cityId], get = tnt.ikariam.get?.city;
-    if (city) withFacts(city, get?.wine?.(cityId), get?.happiness?.(cityId), get?.buildQueue?.(cityId));
+    if (city) withFacts(city, get?.wine?.(cityId), get?.happiness?.(cityId), get?.buildQueue?.(cityId), get?.scientists?.(cityId));
     return city;
 }
 export function applyAllFacts() { for (const id of Object.keys(tnt.data.storage.city || {})) applyFacts(id); }

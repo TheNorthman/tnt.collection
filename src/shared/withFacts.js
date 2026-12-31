@@ -1,5 +1,5 @@
-// withFacts.js: copies the data store's wine, happiness and building queue figures into a town record (one way, changes the record). Pure, unit tested.
-export function withFacts(city, wine, happiness, queue = null) {
+// withFacts.js: copies the data store's wine, happiness, building queue and scientists figures into a town record (one way, changes the record). Pure, unit tested.
+export function withFacts(city, wine, happiness, queue = null, scientists = null) {
     if (queue) city.buildQueue = { count: queue.count, items: queue.items, seenAt: queue.observedAt };
     if (Number.isFinite(wine?.perHour)) city.wineSpending = wine.perHour;
     if (happiness) {
@@ -9,6 +9,12 @@ export function withFacts(city, wine, happiness, queue = null) {
         if (th.bonus && Number.isFinite(wine?.bonus)) th.bonus = { ...th.bonus, wine: wine.bonus };
         if (happiness.satisfaction !== null || happiness.mood) city.townHall = th;
         if (Number.isFinite(happiness.growth)) city.growthNow = happiness.growth;
+    }
+    if (scientists) {
+        // the places in the Academy grow with its level: a number seen at another level is not shown as today's
+        const level = city.buildings?.academy?.[0]?.level, old = Number.isFinite(level) && Number.isFinite(scientists.maxLevel) && level !== scientists.maxLevel;
+        city.academy = { scientists: scientists.count, maxScientists: old ? null : scientists.max, seenAt: scientists.observedAt };
+        if (scientists.count !== null) city.townHall = { ...(city.townHall || {}), scientists: scientists.count };
     }
     return city;
 }

@@ -482,29 +482,7 @@ export const viewTweaksModule = {
             if (e.payload && Number.isFinite(e.payload.total)) tnt.data.storage.museum = { totalTreaties: e.payload.total, seenAt: now };
             tnt.core.storage.save(); tnt.dataCollector.show();
         }));
-        // The Tavern (wine, bonus, smiley, growth) is read by src/ikariam/tavernWatch.js into the data store; the tables follow ikariam:data.changed.
-        // Academy: after Confirm the game saves the slider and shows a green check; the new scientist count is the number field of the window (id inputScientists). Read it a moment after the click and store it for that town. Reply markup of the save is not recorded.
-        const readScientists = (want, tag) => guard('academy scientists', () => {
-            const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(), city = id && tnt.data.storage.city?.[id];
-            const el = document.getElementById('inputScientists'), wk = document.getElementById('valueWorkers');   // number field of the slider, and the "Scientists" figure under the picture (both show the new value after a save)
-            const num = (v) => { const t = String(v == null ? '' : v).replace(/[^\d]/g, ''); return t === '' ? null : Number(t); };
-            const n = num(wk && wk.textContent) ?? num(el && el.value), max = city && city.academy?.maxScientists;
-            tnt.debug?.report?.('academy: confirm read', { tag, at: new Date().toTimeString().slice(0, 8), id, want, hasCity: !!city, field: el ? el.value : null, workers: wk ? wk.textContent : null, n, max });
-            if (!city || n === null || (want && want !== id)) return;
-            if (Number.isFinite(max) && n > max) return;
-            if (city.academy?.scientists === n && city.townHall?.scientists === n) return;
-            city.academy = { ...(city.academy || {}), scientists: n, seenAt: Date.now() };
-            tnt.core.storage.save(); tnt.dataCollector.update(); tnt.dataCollector.show();
-        });
-        if (typeof document !== 'undefined') document.addEventListener('click', (e) => {
-            const b = e.target && e.target.closest && e.target.closest('input,button,a,.button');
-            if (!b || !document.getElementById('inputScientists') || !/confirm/i.test((b.value || '') + ' ' + (b.textContent || ''))) return;
-            const want = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
-            tnt.debug?.report?.('academy: confirm click', { at: new Date().toTimeString().slice(0, 8), want });
-            [800, 2500].forEach(ms => setTimeout(() => readScientists(want, ms), ms));
-        }, true);
-        // the save reply (provideFeedback type 10 together with the Academy slider template) is the other trigger
-        ctx.bus.on('ikariam:academy.updated', () => { const want = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(); [400, 1500].forEach(ms => setTimeout(() => readScientists(want, 'reply ' + ms), ms)); });
+        // The Tavern (wine, bonus, smiley, growth) and the Academy (scientists) are read by src/ikariam/tavernWatch.js and academyWatch.js into the data store; the tables follow ikariam:data.changed.
         ctx.bus.on('ikariam:tavern.updated', () => guard('collect tavern', () => { tnt.dataCollector.update(); tnt.dataCollector.show(); }));
         // the Town Hall was read: store and draw its figures (growth, net gold, satisfaction) at once, not at the next update
         ctx.bus.on('ikariam:townhall.updated', () => guard('collect town hall', () => { tnt.dataCollector.update(); tnt.dataCollector.show(); }));

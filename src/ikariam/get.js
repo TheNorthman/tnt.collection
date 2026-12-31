@@ -64,6 +64,12 @@ export function createGetters(observer, live = {}, facts = { get: () => null }) 
                     const h = happinessOf({ satisfaction: facts.get(id, 'happiness.satisfaction'), mood: facts.get(id, 'happiness.mood'), bonus: facts.get(id, 'wine.bonus'), growth: facts.get(id, 'growth.perHour') });
                     return h ? freeze(h) : null;
                 },
+                // Scientists at work and the places in the Academy: { count, max, maxLevel (Academy level the places were seen at), observedAt, maxObservedAt, source }
+                scientists: (id) => {
+                    id = resolve(id);
+                    const n = facts.get(id, 'scientists.count'), m = facts.get(id, 'scientists.max');
+                    return n || m ? freeze({ count: n ? n.value : null, max: m ? m.value : null, maxLevel: m?.meta?.level ?? null, observedAt: n?.at ?? null, maxObservedAt: m?.at ?? null, source: n ? n.source : null }) : null;
+                },
                 // Upgrades waiting in the premium building queue (not the running one): { count, items: [{ position, level }], observedAt, source }
                 buildQueue: (id) => { const q = facts.get(resolve(id), 'build.queue'); return q ? freeze({ ...q.value, observedAt: q.at, source: q.source }) : null; },
                 core: (id) => { id = resolve(id); return withMeta(id, 'cityInfo', (c) => c.cityInfo); },

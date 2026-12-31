@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Scientists on the data store (3.6.0-dev.50)
+- The scientists of a town follow the game at once: from the Academy's own slider data, from the number confirmed with "Confirm" when the game accepts it, from the Town Hall and from the premium Citizens tab (every town in one go; the Scientists column ignored it before).
+- An Academy that opens with the page (a click on another town's Academy in the table) is read too; it was not before.
+- Fixed: moving the slider within 1.5 seconds after opening the Academy, or a refused Confirm, could store a number the town does not have.
+- The places in the Academy are kept with the Academy level they were seen at. After an upgrade the old number is no longer used, so a town does not show as full until the Academy or the Citizens tab is opened again.
+- New for plugins: `get.city.scientists(id)`. Dev report: "academy: what TNT saw".
+- Checked in a browser against an imitated Academy, not yet in the real game.
+
 ### Building queue on the data store (3.6.0-dev.49)
 - The green arrow of the premium building queue ("34 ↑37") could stay after the game had nothing queued any more (seen 2026-12-30: Svendborg Shipyard "32↑" while the game said "Needed for level 33"), because the queue was only replaced while the Building Construction List was open.
 - The list is now read the moment it changes, instead of 1.5, 5 and 12 seconds after the town is drawn. It is filed under the town its own links name, and read by its structure, so it works in every game language.
