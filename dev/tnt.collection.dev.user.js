@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.53
+// @version      3.6.0-dev.54
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3369,6 +3369,19 @@
         facts.put(id, { "workers.wood": wood, "workers.luxury": luxury, "workers.priests": priests }, opts);
         w.scientists(id, { count: scientists }, opts);
       },
+      training(id, kind, batches, opts) {
+        facts.put(id, { [`training.${kind}`]: batches }, { ...opts, batch: true });
+      },
+      units(id, kind, counts, opts) {
+        facts.put(id, { [`units.${kind}`]: counts }, { ...opts, batch: true });
+      },
+      // take over the training queues earlier versions kept
+      seedTraining(records) {
+        for (const [id, byKind] of Object.entries(records || {})) for (const kind of ["army", "fleet"]) {
+          const r = byKind?.[kind];
+          if (Array.isArray(r?.batches) && !facts.get(id, `training.${kind}`)) w.training(id, kind, r.batches, { source: "saved", at: r.seenAt || 0 });
+        }
+      },
       queue(id, queue2, opts) {
         facts.put(id, { "build.queue": queue2 }, opts);
       },
@@ -3751,6 +3764,326 @@
     return { start, click, submit, reply };
   }
 
+  // src/shared/troopLedger.js
+  function transferOf(ev) {
+    const out = { army: {}, fleet: {} };
+    (ev.units || []).forEach((u) => {
+      const c = unitCodeOf(u.css);
+      if (c) out.army[c] = (out.army[c] || 0) + u.n;
+    });
+    (ev.ships || []).forEach((s) => {
+      const c = unitCodeOf(s.css);
+      if (c) out.fleet[c] = (out.fleet[c] || 0) + s.n;
+    });
+    return out;
+  }
+  var sum = (o) => Object.values(o).reduce((a, n2) => a + n2, 0);
+  function applyTransfer(city, tr, sign) {
+    if (!city) return false;
+    let hit = false;
+    for (const [kind, total] of [["army", "militaryUnits"], ["fleet", "navy"]]) {
+      const delta = sum(tr[kind]);
+      if (!delta || !city[kind] || typeof city[kind] !== "object") continue;
+      const next = { ...city[kind] };
+      for (const [code, n2] of Object.entries(tr[kind])) next[code] = Math.max(0, (next[code] || 0) + sign * n2);
+      city[kind] = next;
+      if (Number.isFinite(city[total])) city[total] = Math.max(0, city[total] + sign * delta);
+      hit = true;
+    }
+    return hit;
+  }
+  var readAt = (city, tr) => Math.max(city.militaryAt || 0, ...["army", "fleet"].filter((k) => Object.keys(tr[k] || {}).length).map((k) => city.ownedAt?.[k] || 0));
+  var leftBy = (city, tr) => Math.max(readAt(city, tr), city.sentAt || 0);
+  function settleArrivals(store2, ledger2, cities, now = Date.now()) {
+    if (!store2 || !Array.isArray(store2.events)) return false;
+    ledger2.done || (ledger2.done = {});
+    ledger2.entries || (ledger2.entries = []);
+    let changed = false;
+    for (const ev of store2.events) {
+      if (!ev.own || ev.hostile || ev.loading || !ev.id || ledger2.done[ev.id] || !Number.isFinite(ev.arriveAt) || ev.arriveAt > now) continue;
+      ledger2.done[ev.id] = now;
+      const tr = transferOf(ev);
+      if (!sum(tr.army) && !sum(tr.fleet)) continue;
+      const to = cities[ev.to?.id], from = cities[ev.from?.id];
+      if (to && to.army !== void 0 && readAt(to, tr) <= ev.arriveAt && applyTransfer(to, tr, 1)) {
+        ledger2.entries.push({ at: now, cityId: String(ev.to.id), sign: 1, tr });
+        changed = true;
+      }
+      if (from && !ledger2.dep?.[ev.id] && String(ev.from?.id) !== String(ev.to?.id) && leftBy(from, tr) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) {
+        ledger2.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr });
+        changed = true;
+      }
+    }
+    ledger2.entries = ledger2.entries.filter((e) => now - e.at < 6 * 3600 * 1e3).slice(-60);
+    Object.keys(ledger2.done).forEach((k) => {
+      if (now - ledger2.done[k] > 24 * 3600 * 1e3) delete ledger2.done[k];
+    });
+    return changed;
+  }
+  function bookDepartures(events, ledger2, cities, now = Date.now()) {
+    ledger2.dep || (ledger2.dep = {});
+    ledger2.entries || (ledger2.entries = []);
+    let changed = false;
+    for (const ev of events || []) {
+      if (!ev.own || ev.hostile || !ev.id || ledger2.dep[ev.id] || ledger2.done?.[ev.id]) continue;
+      ledger2.dep[ev.id] = now;
+      const tr = transferOf(ev);
+      if (!sum(tr.army) && !sum(tr.fleet)) continue;
+      const from = cities[ev.from?.id];
+      if (from && String(ev.from?.id) !== String(ev.to?.id) && leftBy(from, tr) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) {
+        ledger2.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr });
+        changed = true;
+      }
+    }
+    Object.keys(ledger2.dep).forEach((k) => {
+      if (now - ledger2.dep[k] > 24 * 3600 * 1e3) delete ledger2.dep[k];
+    });
+    return changed;
+  }
+  function reapply(garrison, cityId, observedAt, ledger2) {
+    const out = { army: { ...garrison.army || {} }, fleet: { ...garrison.fleet || {} }, units: garrison.units, ships: garrison.ships };
+    for (const e of ledger2?.entries || []) {
+      if (String(e.cityId) !== String(cityId) || e.at <= (observedAt || 0)) continue;
+      const c = { army: out.army, fleet: out.fleet, militaryUnits: out.units, navy: out.ships };
+      applyTransfer(c, e.tr, e.sign);
+      out.army = c.army;
+      out.fleet = c.fleet;
+      out.units = c.militaryUnits;
+      out.ships = c.navy;
+    }
+    return out;
+  }
+  function markProduced(city, tr, upTo) {
+    const p = city.productionAt = { ...city.productionAt || {} };
+    for (const k of ["army", "fleet"]) if (Object.keys(tr?.[k] || {}).length) p[k] = Math.max(p[k] || 0, upTo);
+  }
+  function consumeBatches(rec, units, at) {
+    const counted = {};
+    if (!rec || !Array.isArray(rec.batches) || (rec.seenAt || 0) >= at + 6e4) return counted;
+    const left = { ...units };
+    for (const b of [...rec.batches].sort((a, z) => a.endAt - z.endAt)) {
+      if (b.startAt >= at - 3e4 || b.endAt < at - 36e5) continue;
+      const rest = { ...b.units };
+      for (const [c, n2] of Object.entries(rest)) {
+        const k = Math.min(n2, left[c] || 0);
+        if (!k) continue;
+        left[c] -= k;
+        rest[c] = n2 - k;
+        if (b.endAt <= (rec.settledAt || 0)) counted[c] = (counted[c] || 0) + k;
+        if (!rest[c]) delete rest[c];
+      }
+      b.units = rest;
+    }
+    rec.batches = rec.batches.filter((b) => Object.keys(b.units || {}).length);
+    return counted;
+  }
+  function bookNews(items, ledger2, cities, offsetMs, now = Date.now(), log = null, training = {}) {
+    ledger2.news || (ledger2.news = {});
+    ledger2.cut || (ledger2.cut = {});
+    ledger2.entries || (ledger2.entries = []);
+    let changed = false;
+    for (const it of items) {
+      const key2 = `${it.cityId}|${it.date}|${JSON.stringify(it.army)}|${JSON.stringify(it.fleet)}`;
+      const at = Date.UTC(it.y, it.mo - 1, it.d, it.h, it.mi) - offsetMs, city = cities[it.cityId], counted = { army: {}, fleet: {} };
+      if (!ledger2.cut[key2] && at <= now + 12e4) {
+        ledger2.cut[key2] = now;
+        for (const k of ["army", "fleet"]) {
+          const rec = training?.[it.cityId]?.[k], before = JSON.stringify(rec?.batches);
+          counted[k] = consumeBatches(rec, it[k] || {}, at);
+          if (JSON.stringify(rec?.batches) !== before) changed = true;
+        }
+      }
+      if (ledger2.news[key2]) {
+        log?.push({ city: it.cityId, date: it.date, why: "already handled before" });
+        continue;
+      }
+      ledger2.news[key2] = now;
+      const covered = Math.max(city?.productionAt?.army && Object.keys(it.army || {}).length ? city.productionAt.army : 0, city?.productionAt?.fleet && Object.keys(it.fleet || {}).length ? city.productionAt.fleet : 0);
+      if (city && covered >= at) {
+        log?.push({ city: it.cityId, date: it.date, why: "already booked from the training queue" });
+        continue;
+      }
+      if (!city || at > now + 12e4 || readAt(city, it) >= at) {
+        log?.push({ city: it.cityId, date: it.date, why: !city ? "town unknown" : at > now + 12e4 ? "event in the future (zone offset?)" : `troops read after it (read ${Math.round((readAt(city, it) - at) / 6e4)} min after)` });
+        continue;
+      }
+      const less = (k) => Object.fromEntries(Object.entries(it[k] || {}).map(([c, n2]) => [c, n2 - (counted[k][c] || 0)]).filter(([, n2]) => n2 > 0));
+      const tr = { army: less("army"), fleet: less("fleet") };
+      if (!Object.keys(tr.army).length && !Object.keys(tr.fleet).length) {
+        markProduced(city, it, at + 6e4);
+        log?.push({ city: it.cityId, date: it.date, why: "already booked from the training queue" });
+        continue;
+      }
+      if (applyTransfer(city, tr, 1)) {
+        ledger2.entries.push({ at, cityId: String(it.cityId), sign: 1, tr });
+        changed = true;
+        markProduced(city, tr, at + 6e4);
+        log?.push({ city: it.cityId, date: it.date, why: "booked" });
+      } else log?.push({ city: it.cityId, date: it.date, why: "not booked: town has no stored count for that unit kind" });
+    }
+    for (const m of [ledger2.news, ledger2.cut]) Object.keys(m).forEach((k) => {
+      if (now - m[k] > 3 * 24 * 3600 * 1e3) delete m[k];
+    });
+    return changed;
+  }
+
+  // src/shared/trainingQueue.js
+  var unitsOf = (s) => {
+    const units = {};
+    for (const m of String(s).matchAll(/class="[^"]*\bs(\d{3})\b[^"]*"[^>]*>\s*<\/div>\s*<div class="unitcounttextlabel">\s*([\d,.]+)\s*</g)) units["s" + m[1]] = (units["s" + m[1]] || 0) + Number(m[2].replace(/[,.]/g, ""));
+    return units;
+  };
+  function parseDuration(text2) {
+    const t = String(text2 || "");
+    let s = 0, hit = false;
+    for (const m of t.matchAll(/(\d+)\s*([dDhHmMsS])/g)) {
+      hit = true;
+      s += Number(m[1]) * { d: 86400, h: 3600, m: 60, s: 1 }[m[2].toLowerCase()];
+    }
+    return hit ? s : null;
+  }
+  function parseTrainingQueue(html) {
+    const out = [];
+    for (const blk of String(html || "").split(/class="unitConstructionBlock"/).slice(1)) {
+      const running = /\brunning\b/.test(blk);
+      const secs = parseDuration(running ? (/id="unitBuildCountDown"[^>]*>([^<]*)</.exec(blk) || [])[1] : (/In Queue[\s\S]*?<span[^>]*>([^<]*)<\/span>/i.exec(blk) || [])[1]);
+      const units = unitsOf(blk);
+      const pm = running ? /id="unitBuildProgress"[^>]*style="[^"]*width:\s*([\d.]+)%/.exec(blk) : null;
+      if (secs !== null && Object.keys(units).length) out.push({ units, secs, pct: pm ? Math.min(0.999, Number(pm[1]) / 100) : null });
+    }
+    return out;
+  }
+  function withTimes(parsed, now) {
+    let prevEnd = null;
+    return parsed.map((b) => {
+      const endAt = now + b.secs * 1e3;
+      const startAt = b.pct !== null && b.pct !== void 0 ? endAt - b.secs * 1e3 / (1 - b.pct) : prevEnd;
+      prevEnd = endAt;
+      return { units: b.units, endAt, ...startAt !== null && startAt !== void 0 ? { startAt: Math.round(startAt) } : {} };
+    });
+  }
+  function pendingUnits(batches, now) {
+    const units = {}, byCode = {};
+    let next = null;
+    for (const b of batches || []) {
+      if (!(b.endAt > now)) continue;
+      for (const [c, n2] of Object.entries(b.units || {})) {
+        units[c] = (units[c] || 0) + n2;
+        if (!byCode[c] || b.endAt < byCode[c].endAt) byCode[c] = b;
+      }
+      if (next === null || b.endAt < next) next = b.endAt;
+    }
+    return { units, next, byCode };
+  }
+  function settleTraining(storage, now = Date.now()) {
+    let changed = false;
+    for (const [id, byKind] of Object.entries(storage.training || {})) {
+      const city = (storage.city || {})[id];
+      if (!city) continue;
+      for (const kind of ["army", "fleet"]) {
+        const rec = byKind?.[kind];
+        if (!rec || !Array.isArray(rec.batches) || !city[kind] || typeof city[kind] !== "object") continue;
+        const from = Math.max(city.militaryAt || 0, rec.settledAt || 0, city.productionAt?.[kind] || 0);
+        const done = rec.batches.filter((b) => b.endAt <= now && b.endAt > from);
+        if (!done.length) continue;
+        for (const b of done) applyTransfer(city, { army: kind === "army" ? b.units : {}, fleet: kind === "fleet" ? b.units : {} }, 1);
+        city.productionAt = { ...city.productionAt || {}, [kind]: Math.max(city.productionAt?.[kind] || 0, ...done.map((b) => b.endAt)) };
+        rec.settledAt = Math.max(...done.map((b) => b.endAt));
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  // src/ikariam/unitsInTown.js
+  var SLOT = /^js_(\w+?)UnitUnitsAvailable(\d+)$/;
+  var plain = (v) => String(v ?? "").replace(/<[^>]*>/g, "").trim();
+  var figure = (v) => /^\d[\d.,]*$/.test(plain(v)) ? Number(plain(v).replace(/[.,]/g, "")) : null;
+  var idIn = (v) => (/(?:unit|ship)Id=(\d{3})/.exec(String(v ?? "")) || [])[1];
+  function ownedFromTemplate(tpl, html = "") {
+    const out = {};
+    const text2 = (v) => typeof v === "string" ? v : v && typeof v === "object" ? String(v.text ?? v.html ?? v.innerHTML ?? v.content ?? "") : typeof v === "number" ? String(v) : "";
+    for (const [key2, value] of Object.entries(tpl || {})) {
+      const slot = SLOT.exec(key2);
+      if (!slot) continue;
+      const [, p, n2] = slot, field = tpl[`js_${p}BuyTextfield${n2}`], help = tpl[`js_${p}UnitHelp${n2}`];
+      const input = new RegExp(`<input\\b[^>]*id="js_${p}BuyTextfield${n2}"[^>]*>`).exec(html)?.[0] || "";
+      const id = String(field?.name || (/\sname="(\d{3})"/.exec(input) || [])[1] || idIn(help?.href ?? text2(help)) || "");
+      const count = figure(text2(value));
+      if (/^\d{3}$/.test(id) && count !== null) out["s" + id] = count;
+    }
+    return out;
+  }
+  function ownedFromPage(doc = document) {
+    const out = {};
+    for (const el of doc.querySelectorAll('[id*="UnitUnitsAvailable"]')) {
+      const slot = SLOT.exec(el.id);
+      if (!slot) continue;
+      const [, p, n2] = slot, help = doc.getElementById(`js_${p}UnitHelp${n2}`);
+      const id = doc.getElementById(`js_${p}BuyTextfield${n2}`)?.getAttribute("name") || idIn(help?.getAttribute("href") || help?.querySelector("a")?.getAttribute("href")) || "";
+      const count = figure(el.textContent);
+      if (/^\d{3}$/.test(id) && count !== null) out["s" + id] = count;
+    }
+    return out;
+  }
+
+  // src/ikariam/trainingWatch.js
+  var WINDOWS = { barracks: "army", shipyard: "fleet" };
+  var sameQueue = (a, b) => !!a && a.length === b.length && a.every((x, i) => JSON.stringify(x.units) === JSON.stringify(b[i].units) && Math.abs(x.endAt - b[i].endAt) < 2e4 && !!x.startAt === !!b[i].startAt);
+  function createTrainingWatch({ doc, currentCity, store: store2, seen = () => {
+  }, now = () => Date.now(), trace = () => {
+  }, watch = () => {
+  } }) {
+    let win = null;
+    function check() {
+      const id = Object.keys(WINDOWS).find((k) => doc.getElementById(k));
+      if (!id) {
+        win = null;
+        return;
+      }
+      const city = currentCity();
+      if (!city) return;
+      const kind = WINDOWS[id], node = doc.querySelector('[id*="UnitUnitsAvailable"]') || doc.getElementById(id);
+      if (!win || win.node !== node || win.kind !== kind) win = { node, cityId: city, kind, queue: null, bars: "", counts: null, box: null };
+      if (win.cityId !== city) return;
+      const box2 = doc.getElementById("unitConstructionList"), counts = ownedFromPage(doc), at = now();
+      const figures = Object.keys(counts).length > 0;
+      if (box2 && win.box !== box2) {
+        win.box = box2;
+        watch(box2, check);
+      }
+      const html = box2 ? box2.outerHTML : "", parsed = parseTrainingQueue(html);
+      const complete = box2 ? parsed.length === html.split(/class="unitConstructionBlock"/).length - 1 : figures;
+      let news = false;
+      if (complete) {
+        const batches = withTimes(parsed, at);
+        const bars = parsed.map((b) => b.pct).join();
+        if (bars !== win.bars || !sameQueue(win.queue, batches)) {
+          win.bars = bars;
+          win.queue = batches;
+          store2.training(city, kind, batches, { source: "window", at });
+          news = true;
+        }
+      }
+      if (figures && JSON.stringify(counts) !== win.counts) {
+        win.counts = JSON.stringify(counts);
+        store2.units(city, kind, counts, { source: "window", at });
+        news = true;
+      }
+      if (!news) return;
+      trace("window read", { city, kind, counts, batches: complete ? win.queue : "not complete" });
+      seen(city, kind, at);
+    }
+    function start() {
+      if (typeof MutationObserver === "undefined" || !doc.body) return false;
+      watch = (el, fn) => new MutationObserver(fn).observe(el, { subtree: true, attributes: true, attributeFilter: ["style"] });
+      new MutationObserver(check).observe(doc.body, { childList: true, subtree: true });
+      check();
+      return true;
+    }
+    return { start, check };
+  }
+
   // src/ikariam/queueView.js
   function parseQueueBox(html) {
     const h = String(html || ""), town = /[?&;]cityId=(\d+)/.exec(h);
@@ -3930,6 +4263,14 @@
     academy.start();
     const hall = createTownHallWatch({ trace: tracer("town hall"), currentCity, doc: document, store: townFacts2.workers });
     hall.start();
+    townFacts2.seedTraining(tnt.data?.storage?.training);
+    createTrainingWatch({
+      doc: document,
+      currentCity,
+      store: townFacts2,
+      trace: tracer("barracks and shipyard"),
+      seen: (cityId, kind, at) => bus.emit("ikariam:training.seen", { cityId, kind, at }, "ikariam")
+    }).start();
     const queue2 = createQueueWatch({
       doc: document,
       isOwn,
@@ -4427,6 +4768,24 @@
             const all = ["wood", "luxury", "priests"].map((k) => facts.get(id, `workers.${k}`));
             return all.some(Boolean) ? freeze({ wood: all[0]?.value ?? null, luxury: all[1]?.value ?? null, priests: all[2]?.value ?? null, observedAt: Math.max(...all.map((f) => f?.at ?? 0)) }) : null;
           },
+          // Units in training as the Barracks ('army') / Shipyard ('fleet') showed them: { army: { batches: [{ units, endAt, startAt }], observedAt } | null, fleet }
+          training: (id) => {
+            id = resolve(id);
+            const [a, f] = ["army", "fleet"].map((k) => {
+              const q = facts.get(id, `training.${k}`);
+              return q ? { batches: q.value, observedAt: q.at } : null;
+            });
+            return a || f ? freeze(JSON.parse(JSON.stringify({ army: a, fleet: f }))) : null;
+          },
+          // What the Barracks / Shipyard showed under each unit (in the town): { army: { counts: { s302: 12 }, observedAt } | null, fleet }
+          unitCounts: (id) => {
+            id = resolve(id);
+            const [a, f] = ["army", "fleet"].map((k) => {
+              const q = facts.get(id, `units.${k}`);
+              return q ? { counts: q.value, observedAt: q.at } : null;
+            });
+            return a || f ? freeze(JSON.parse(JSON.stringify({ army: a, fleet: f }))) : null;
+          },
           // Upgrades waiting in the premium building queue (not the running one): { count, items: [{ position, level }], observedAt, source }
           buildQueue: (id) => {
             const q = facts.get(resolve(id), "build.queue");
@@ -4886,269 +5245,6 @@
       if (w > max) short[code] = { want: w, max };
     }
     return { units, total, short };
-  }
-
-  // src/shared/troopLedger.js
-  function transferOf(ev) {
-    const out = { army: {}, fleet: {} };
-    (ev.units || []).forEach((u) => {
-      const c = unitCodeOf(u.css);
-      if (c) out.army[c] = (out.army[c] || 0) + u.n;
-    });
-    (ev.ships || []).forEach((s) => {
-      const c = unitCodeOf(s.css);
-      if (c) out.fleet[c] = (out.fleet[c] || 0) + s.n;
-    });
-    return out;
-  }
-  var sum = (o) => Object.values(o).reduce((a, n2) => a + n2, 0);
-  function applyTransfer(city, tr, sign) {
-    if (!city) return false;
-    let hit = false;
-    for (const [kind, total] of [["army", "militaryUnits"], ["fleet", "navy"]]) {
-      const delta = sum(tr[kind]);
-      if (!delta || !city[kind] || typeof city[kind] !== "object") continue;
-      const next = { ...city[kind] };
-      for (const [code, n2] of Object.entries(tr[kind])) next[code] = Math.max(0, (next[code] || 0) + sign * n2);
-      city[kind] = next;
-      if (Number.isFinite(city[total])) city[total] = Math.max(0, city[total] + sign * delta);
-      hit = true;
-    }
-    return hit;
-  }
-  var readAt = (city, tr) => Math.max(city.militaryAt || 0, ...["army", "fleet"].filter((k) => Object.keys(tr[k] || {}).length).map((k) => city.ownedAt?.[k] || 0));
-  var leftBy = (city, tr) => Math.max(readAt(city, tr), city.sentAt || 0);
-  function settleArrivals(store2, ledger2, cities, now = Date.now()) {
-    if (!store2 || !Array.isArray(store2.events)) return false;
-    ledger2.done || (ledger2.done = {});
-    ledger2.entries || (ledger2.entries = []);
-    let changed = false;
-    for (const ev of store2.events) {
-      if (!ev.own || ev.hostile || ev.loading || !ev.id || ledger2.done[ev.id] || !Number.isFinite(ev.arriveAt) || ev.arriveAt > now) continue;
-      ledger2.done[ev.id] = now;
-      const tr = transferOf(ev);
-      if (!sum(tr.army) && !sum(tr.fleet)) continue;
-      const to = cities[ev.to?.id], from = cities[ev.from?.id];
-      if (to && to.army !== void 0 && readAt(to, tr) <= ev.arriveAt && applyTransfer(to, tr, 1)) {
-        ledger2.entries.push({ at: now, cityId: String(ev.to.id), sign: 1, tr });
-        changed = true;
-      }
-      if (from && !ledger2.dep?.[ev.id] && String(ev.from?.id) !== String(ev.to?.id) && leftBy(from, tr) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) {
-        ledger2.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr });
-        changed = true;
-      }
-    }
-    ledger2.entries = ledger2.entries.filter((e) => now - e.at < 6 * 3600 * 1e3).slice(-60);
-    Object.keys(ledger2.done).forEach((k) => {
-      if (now - ledger2.done[k] > 24 * 3600 * 1e3) delete ledger2.done[k];
-    });
-    return changed;
-  }
-  function bookDepartures(events, ledger2, cities, now = Date.now()) {
-    ledger2.dep || (ledger2.dep = {});
-    ledger2.entries || (ledger2.entries = []);
-    let changed = false;
-    for (const ev of events || []) {
-      if (!ev.own || ev.hostile || !ev.id || ledger2.dep[ev.id] || ledger2.done?.[ev.id]) continue;
-      ledger2.dep[ev.id] = now;
-      const tr = transferOf(ev);
-      if (!sum(tr.army) && !sum(tr.fleet)) continue;
-      const from = cities[ev.from?.id];
-      if (from && String(ev.from?.id) !== String(ev.to?.id) && leftBy(from, tr) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) {
-        ledger2.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr });
-        changed = true;
-      }
-    }
-    Object.keys(ledger2.dep).forEach((k) => {
-      if (now - ledger2.dep[k] > 24 * 3600 * 1e3) delete ledger2.dep[k];
-    });
-    return changed;
-  }
-  function reapply(garrison, cityId, observedAt, ledger2) {
-    const out = { army: { ...garrison.army || {} }, fleet: { ...garrison.fleet || {} }, units: garrison.units, ships: garrison.ships };
-    for (const e of ledger2?.entries || []) {
-      if (String(e.cityId) !== String(cityId) || e.at <= (observedAt || 0)) continue;
-      const c = { army: out.army, fleet: out.fleet, militaryUnits: out.units, navy: out.ships };
-      applyTransfer(c, e.tr, e.sign);
-      out.army = c.army;
-      out.fleet = c.fleet;
-      out.units = c.militaryUnits;
-      out.ships = c.navy;
-    }
-    return out;
-  }
-  function markProduced(city, tr, upTo) {
-    const p = city.productionAt = { ...city.productionAt || {} };
-    for (const k of ["army", "fleet"]) if (Object.keys(tr?.[k] || {}).length) p[k] = Math.max(p[k] || 0, upTo);
-  }
-  function consumeBatches(rec, units, at) {
-    const counted = {};
-    if (!rec || !Array.isArray(rec.batches) || (rec.seenAt || 0) >= at + 6e4) return counted;
-    const left = { ...units };
-    for (const b of [...rec.batches].sort((a, z) => a.endAt - z.endAt)) {
-      if (b.startAt >= at - 3e4 || b.endAt < at - 36e5) continue;
-      const rest = { ...b.units };
-      for (const [c, n2] of Object.entries(rest)) {
-        const k = Math.min(n2, left[c] || 0);
-        if (!k) continue;
-        left[c] -= k;
-        rest[c] = n2 - k;
-        if (b.endAt <= (rec.settledAt || 0)) counted[c] = (counted[c] || 0) + k;
-        if (!rest[c]) delete rest[c];
-      }
-      b.units = rest;
-    }
-    rec.batches = rec.batches.filter((b) => Object.keys(b.units || {}).length);
-    return counted;
-  }
-  function bookNews(items, ledger2, cities, offsetMs, now = Date.now(), log = null, training = {}) {
-    ledger2.news || (ledger2.news = {});
-    ledger2.cut || (ledger2.cut = {});
-    ledger2.entries || (ledger2.entries = []);
-    let changed = false;
-    for (const it of items) {
-      const key2 = `${it.cityId}|${it.date}|${JSON.stringify(it.army)}|${JSON.stringify(it.fleet)}`;
-      const at = Date.UTC(it.y, it.mo - 1, it.d, it.h, it.mi) - offsetMs, city = cities[it.cityId], counted = { army: {}, fleet: {} };
-      if (!ledger2.cut[key2] && at <= now + 12e4) {
-        ledger2.cut[key2] = now;
-        for (const k of ["army", "fleet"]) {
-          const rec = training?.[it.cityId]?.[k], before = JSON.stringify(rec?.batches);
-          counted[k] = consumeBatches(rec, it[k] || {}, at);
-          if (JSON.stringify(rec?.batches) !== before) changed = true;
-        }
-      }
-      if (ledger2.news[key2]) {
-        log?.push({ city: it.cityId, date: it.date, why: "already handled before" });
-        continue;
-      }
-      ledger2.news[key2] = now;
-      const covered = Math.max(city?.productionAt?.army && Object.keys(it.army || {}).length ? city.productionAt.army : 0, city?.productionAt?.fleet && Object.keys(it.fleet || {}).length ? city.productionAt.fleet : 0);
-      if (city && covered >= at) {
-        log?.push({ city: it.cityId, date: it.date, why: "already booked from the training queue" });
-        continue;
-      }
-      if (!city || at > now + 12e4 || readAt(city, it) >= at) {
-        log?.push({ city: it.cityId, date: it.date, why: !city ? "town unknown" : at > now + 12e4 ? "event in the future (zone offset?)" : `troops read after it (read ${Math.round((readAt(city, it) - at) / 6e4)} min after)` });
-        continue;
-      }
-      const less = (k) => Object.fromEntries(Object.entries(it[k] || {}).map(([c, n2]) => [c, n2 - (counted[k][c] || 0)]).filter(([, n2]) => n2 > 0));
-      const tr = { army: less("army"), fleet: less("fleet") };
-      if (!Object.keys(tr.army).length && !Object.keys(tr.fleet).length) {
-        markProduced(city, it, at + 6e4);
-        log?.push({ city: it.cityId, date: it.date, why: "already booked from the training queue" });
-        continue;
-      }
-      if (applyTransfer(city, tr, 1)) {
-        ledger2.entries.push({ at, cityId: String(it.cityId), sign: 1, tr });
-        changed = true;
-        markProduced(city, tr, at + 6e4);
-        log?.push({ city: it.cityId, date: it.date, why: "booked" });
-      } else log?.push({ city: it.cityId, date: it.date, why: "not booked: town has no stored count for that unit kind" });
-    }
-    for (const m of [ledger2.news, ledger2.cut]) Object.keys(m).forEach((k) => {
-      if (now - m[k] > 3 * 24 * 3600 * 1e3) delete m[k];
-    });
-    return changed;
-  }
-
-  // src/shared/trainingQueue.js
-  var unitsOf = (s) => {
-    const units = {};
-    for (const m of String(s).matchAll(/class="[^"]*\bs(\d{3})\b[^"]*"[^>]*>\s*<\/div>\s*<div class="unitcounttextlabel">\s*([\d,.]+)\s*</g)) units["s" + m[1]] = (units["s" + m[1]] || 0) + Number(m[2].replace(/[,.]/g, ""));
-    return units;
-  };
-  function parseDuration(text2) {
-    const t = String(text2 || "");
-    let s = 0, hit = false;
-    for (const m of t.matchAll(/(\d+)\s*([dDhHmMsS])/g)) {
-      hit = true;
-      s += Number(m[1]) * { d: 86400, h: 3600, m: 60, s: 1 }[m[2].toLowerCase()];
-    }
-    return hit ? s : null;
-  }
-  function parseTrainingQueue(html) {
-    const out = [];
-    for (const blk of String(html || "").split(/class="unitConstructionBlock"/).slice(1)) {
-      const running = /\brunning\b/.test(blk);
-      const secs = parseDuration(running ? (/id="unitBuildCountDown"[^>]*>([^<]*)</.exec(blk) || [])[1] : (/In Queue[\s\S]*?<span[^>]*>([^<]*)<\/span>/i.exec(blk) || [])[1]);
-      const units = unitsOf(blk);
-      const pm = running ? /id="unitBuildProgress"[^>]*style="[^"]*width:\s*([\d.]+)%/.exec(blk) : null;
-      if (secs !== null && Object.keys(units).length) out.push({ units, secs, pct: pm ? Math.min(0.999, Number(pm[1]) / 100) : null });
-    }
-    return out;
-  }
-  function withTimes(parsed, now) {
-    let prevEnd = null;
-    return parsed.map((b) => {
-      const endAt = now + b.secs * 1e3;
-      const startAt = b.pct !== null && b.pct !== void 0 ? endAt - b.secs * 1e3 / (1 - b.pct) : prevEnd;
-      prevEnd = endAt;
-      return { units: b.units, endAt, ...startAt !== null && startAt !== void 0 ? { startAt: Math.round(startAt) } : {} };
-    });
-  }
-  function pendingUnits(batches, now) {
-    const units = {}, byCode = {};
-    let next = null;
-    for (const b of batches || []) {
-      if (!(b.endAt > now)) continue;
-      for (const [c, n2] of Object.entries(b.units || {})) {
-        units[c] = (units[c] || 0) + n2;
-        if (!byCode[c] || b.endAt < byCode[c].endAt) byCode[c] = b;
-      }
-      if (next === null || b.endAt < next) next = b.endAt;
-    }
-    return { units, next, byCode };
-  }
-  function settleTraining(storage, now = Date.now()) {
-    let changed = false;
-    for (const [id, byKind] of Object.entries(storage.training || {})) {
-      const city = (storage.city || {})[id];
-      if (!city) continue;
-      for (const kind of ["army", "fleet"]) {
-        const rec = byKind?.[kind];
-        if (!rec || !Array.isArray(rec.batches) || !city[kind] || typeof city[kind] !== "object") continue;
-        const from = Math.max(city.militaryAt || 0, rec.settledAt || 0, city.productionAt?.[kind] || 0);
-        const done = rec.batches.filter((b) => b.endAt <= now && b.endAt > from);
-        if (!done.length) continue;
-        for (const b of done) applyTransfer(city, { army: kind === "army" ? b.units : {}, fleet: kind === "fleet" ? b.units : {} }, 1);
-        city.productionAt = { ...city.productionAt || {}, [kind]: Math.max(city.productionAt?.[kind] || 0, ...done.map((b) => b.endAt)) };
-        rec.settledAt = Math.max(...done.map((b) => b.endAt));
-        changed = true;
-      }
-    }
-    return changed;
-  }
-
-  // src/ikariam/unitsInTown.js
-  var SLOT = /^js_(\w+?)UnitUnitsAvailable(\d+)$/;
-  var plain = (v) => String(v ?? "").replace(/<[^>]*>/g, "").trim();
-  var figure = (v) => /^\d[\d.,]*$/.test(plain(v)) ? Number(plain(v).replace(/[.,]/g, "")) : null;
-  var idIn = (v) => (/(?:unit|ship)Id=(\d{3})/.exec(String(v ?? "")) || [])[1];
-  function ownedFromTemplate(tpl, html = "") {
-    const out = {};
-    const text2 = (v) => typeof v === "string" ? v : v && typeof v === "object" ? String(v.text ?? v.html ?? v.innerHTML ?? v.content ?? "") : typeof v === "number" ? String(v) : "";
-    for (const [key2, value] of Object.entries(tpl || {})) {
-      const slot = SLOT.exec(key2);
-      if (!slot) continue;
-      const [, p, n2] = slot, field = tpl[`js_${p}BuyTextfield${n2}`], help = tpl[`js_${p}UnitHelp${n2}`];
-      const input = new RegExp(`<input\\b[^>]*id="js_${p}BuyTextfield${n2}"[^>]*>`).exec(html)?.[0] || "";
-      const id = String(field?.name || (/\sname="(\d{3})"/.exec(input) || [])[1] || idIn(help?.href ?? text2(help)) || "");
-      const count = figure(text2(value));
-      if (/^\d{3}$/.test(id) && count !== null) out["s" + id] = count;
-    }
-    return out;
-  }
-  function ownedFromPage(doc = document) {
-    const out = {};
-    for (const el of doc.querySelectorAll('[id*="UnitUnitsAvailable"]')) {
-      const slot = SLOT.exec(el.id);
-      if (!slot) continue;
-      const [, p, n2] = slot, help = doc.getElementById(`js_${p}UnitHelp${n2}`);
-      const id = doc.getElementById(`js_${p}BuyTextfield${n2}`)?.getAttribute("name") || idIn(help?.getAttribute("href") || help?.querySelector("a")?.getAttribute("href")) || "";
-      const count = figure(el.textContent);
-      if (/^\d{3}$/.test(id) && count !== null) out["s" + id] = count;
-    }
-    return out;
   }
 
   // src/ikariam/training.js
@@ -6784,37 +6880,6 @@
         debug(`building view read failed: ${e.message}`, 1);
       }
     }, 700);
-    if (view === "barracks" || view === "shipyard") for (const wait2 of [900, 3500]) setTimeout(() => {
-      var _a, _b;
-      try {
-        const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
-        if (!id) return;
-        const el = document.getElementById("unitConstructionList"), now = Date.now(), kind = view === "barracks" ? "army" : "fleet";
-        const batches = withTimes(parseTrainingQueue(el ? el.outerHTML : ""), now);
-        settleTraining(tnt.data.storage, now);
-        const rec = (_b = (_a = tnt.data.storage).training || (_a.training = {}))[id] || (_b[id] = {});
-        const owned = ownedFromPage(document), city = tnt.data.storage.city?.[id];
-        if (storeOwned(city, kind, owned, now)) {
-          tnt.core.storage.save();
-          try {
-            tnt.dataCollector.show();
-          } catch (err) {
-          }
-        } else if (Object.keys(owned).length) tnt.core.storage.save();
-        tnt.debug?.report?.("training: units in town", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), view, city: id, owned, raw: [...document.querySelectorAll('[id*="UnitUnitsAvailable"]')].slice(0, 3).map((e) => e.outerHTML.slice(0, 200)) });
-        const sig = (l) => JSON.stringify((l || []).map((b) => [b.units, Math.round(b.endAt / 2e4), !!b.startAt]));
-        if (sig(rec[kind]?.batches) === sig(batches)) return;
-        rec[kind] = { seenAt: now, batches, ...rec[kind]?.settledAt ? { settledAt: rec[kind].settledAt } : {} };
-        tnt.core.storage.save();
-        try {
-          tnt.dataCollector.show();
-        } catch (err) {
-        }
-        tnt.debug?.report?.("training: queue read", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), view, city: id, batches });
-      } catch (e) {
-        debug(`training queue read failed: ${e.message}`, 1);
-      }
-    }, wait2);
     if (tnt.debug?.report && PROBE_VIEWS.includes(view)) setTimeout(() => {
       const box2 = document.getElementById("mainview") || document.querySelector(".dialog, #container");
       const text2 = (box2?.innerText || "").replace(/\s+/g, " ").trim();
@@ -7131,6 +7196,21 @@
         tnt.core.storage.save();
         tnt.dataCollector.update();
         tnt.dataCollector.show();
+      }));
+      ctx.bus.on("ikariam:training.seen", (e) => guard("training", () => {
+        var _a, _b;
+        const { cityId, kind, at } = e.payload, now = Date.now();
+        const queue2 = tnt.ikariam.get.city.training(cityId)?.[kind], units = tnt.ikariam.get.city.unitCounts(cityId)?.[kind];
+        let draw = false;
+        if (queue2 && queue2.observedAt >= at) {
+          settleTraining(tnt.data.storage, now);
+          const rec = (_b = (_a = tnt.data.storage).training || (_a.training = {}))[cityId] || (_b[cityId] = {});
+          rec[kind] = { seenAt: at, batches: JSON.parse(JSON.stringify(queue2.batches)), ...rec[kind]?.settledAt ? { settledAt: rec[kind].settledAt } : {} };
+          draw = true;
+        }
+        if (units && units.observedAt >= at && storeOwned(tnt.data.storage.city?.[cityId], kind, units.counts, now)) draw = true;
+        tnt.core.storage.save();
+        if (draw) tnt.dataCollector.show();
       }));
       ctx.bus.on("ikariam:view.changed", onView);
       ctx.bus.on("ikariam:view.refreshed", onView);

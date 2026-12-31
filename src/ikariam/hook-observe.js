@@ -19,6 +19,7 @@ import { createCityStore } from './cityStore.js';
 import { createTavernWatch } from './tavernWatch.js';
 import { createAcademyWatch } from './academyWatch.js';
 import { createTownHallWatch } from './townHallWatch.js';
+import { createTrainingWatch } from './trainingWatch.js';
 import { createQueueWatch } from './queueWatch.js';
 
 // The game's own transport dialog: a click while its form is on screen arms the detector for 20 s; the next reply that says
@@ -98,6 +99,11 @@ function startFacts() {
     academy.start();
     const hall = createTownHallWatch({ trace: tracer('town hall'), currentCity, doc: document, store: townFacts.workers });
     hall.start();
+    townFacts.seedTraining(tnt.data?.storage?.training);
+    createTrainingWatch({
+        doc: document, currentCity, store: townFacts, trace: tracer('barracks and shipyard'),
+        seen: (cityId, kind, at) => bus.emit('ikariam:training.seen', { cityId, kind, at }, 'ikariam')
+    }).start();
     const queue = createQueueWatch({
         doc: document, isOwn, stored: (id) => facts.get(id, 'build.queue'), store: townFacts.queue,
         town: () => { const id = observer.snapshot().cityId, c = id !== null && isOwn(id) ? observer.cityData(id) : null; return c ? { cityId: id, buildings: c.buildings, buildingsAt: c.observedAt.buildings ?? 0, costs: c.upgradeCosts } : null; }

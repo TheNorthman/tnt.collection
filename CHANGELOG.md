@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Barracks and Shipyard are read as they are drawn (3.6.0-dev.54)
+- Second step of `docs/architecture/api.md`, first part. The units in training and the figure under each unit are read the moment the window shows them, not 0.9 and 3.5 seconds later, and are saved in the data store.
+- New API getters: `get.city.training(id)` and `get.city.unitCounts(id)`.
+- Checked in a browser against an imitated Barracks, not yet in the real game. The Shipyard is assumed to look alike.
+
 ### The API remembers resources and buildings (3.6.0-dev.53)
 - First step of `docs/architecture/api.md`. Resources, storage capacity, population, production and buildings of each own town are saved in the data store with the time they were seen, so `get.city.resources`, `production`, `buildings` and `core` still answer after a page reload. Such an answer carries `stale: true` and `saved: true`. What earlier versions had in the town records is taken over once.
 - Nothing looks different yet: the tables still read the town records.

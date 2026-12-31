@@ -28,9 +28,11 @@ Only files under `src/ikariam` write to the store.
 | `scientists.count` | Academy slider data of a reply, Academy window of a page load, accepted Confirm, Town Hall, premium Citizens tab |
 | `scientists.max` | the same Academy and premium sources; `meta.level` = the Academy level it was seen at |
 | `workers.wood`, `workers.luxury`, `workers.priests` | Town Hall view, accepted Town Hall Save |
+| `training.army`, `training.fleet` | Barracks / Shipyard window (`trainingWatch.js`): batches `{units, endAt, startAt}` |
+| `units.army`, `units.fleet` | the figure under each unit in the same windows |
 | `build.queue` | Building Construction List (source `list`); entries dropped by replies (source `reply`) |
 
-Read with `get.city.wine(id)`, `get.city.happiness(id)`, `get.city.scientists(id)`, `get.city.workers(id)` and `get.city.buildQueue(id)`. The rule for a satisfaction figure after a wine change, and for the smiley that goes with it, is in `src/shared/happiness.js`.
+Read with `get.city.wine(id)`, `get.city.happiness(id)`, `get.city.scientists(id)`, `get.city.workers(id)`, `get.city.training(id)`, `get.city.unitCounts(id)` and `get.city.buildQueue(id)`. The rule for a satisfaction figure after a wine change, and for the smiley that goes with it, is in `src/shared/happiness.js`.
 
 The Tavern window is read by `src/ikariam/tavernWatch.js`: at the change of the window until the player's first click or key press (the slider only shows a preview), and after "Cheers!" from the level chosen at the click once the reply confirms it.
 

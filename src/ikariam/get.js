@@ -80,6 +80,18 @@ export function createGetters(observer, live = {}, facts = { get: () => null }) 
                     const all = ['wood', 'luxury', 'priests'].map(k => facts.get(id, `workers.${k}`));
                     return all.some(Boolean) ? freeze({ wood: all[0]?.value ?? null, luxury: all[1]?.value ?? null, priests: all[2]?.value ?? null, observedAt: Math.max(...all.map(f => f?.at ?? 0)) }) : null;
                 },
+                // Units in training as the Barracks ('army') / Shipyard ('fleet') showed them: { army: { batches: [{ units, endAt, startAt }], observedAt } | null, fleet }
+                training: (id) => {
+                    id = resolve(id);
+                    const [a, f] = ['army', 'fleet'].map(k => { const q = facts.get(id, `training.${k}`); return q ? { batches: q.value, observedAt: q.at } : null; });
+                    return a || f ? freeze(JSON.parse(JSON.stringify({ army: a, fleet: f }))) : null;
+                },
+                // What the Barracks / Shipyard showed under each unit (in the town): { army: { counts: { s302: 12 }, observedAt } | null, fleet }
+                unitCounts: (id) => {
+                    id = resolve(id);
+                    const [a, f] = ['army', 'fleet'].map(k => { const q = facts.get(id, `units.${k}`); return q ? { counts: q.value, observedAt: q.at } : null; });
+                    return a || f ? freeze(JSON.parse(JSON.stringify({ army: a, fleet: f }))) : null;
+                },
                 // Upgrades waiting in the premium building queue (not the running one): { count, items: [{ position, level }], observedAt, source }
                 buildQueue: (id) => { const q = facts.get(resolve(id), 'build.queue'); return q ? freeze({ ...q.value, observedAt: q.at, source: q.source }) : null; },
                 core: (id) => { id = resolve(id); return withMeta(id, 'cityInfo', (c) => c.cityInfo); },

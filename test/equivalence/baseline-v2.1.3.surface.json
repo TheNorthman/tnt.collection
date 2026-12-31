@@ -781,6 +781,12 @@
          "townHall": {
           "fn": "o = (id) => {\n  id = resolve(id);\n  return withMeta(id, \"townHall\", (c) => c.townHall);\n};"
          },
+         "training": {
+          "fn": "o = (id) => {\n  id = resolve(id);\n  const [a, f] = [\"army\", \"fleet\"].map((k) => {\n    const q = facts.get(id, `training.${k}`);\n    return q ? { batches: q.value, observedAt: q.at } : null;\n  });\n  return a || f ? freeze(JSON.parse(JSON.stringify({ army: a, fleet: f }))) : null;\n};"
+         },
+         "unitCounts": {
+          "fn": "o = (id) => {\n  id = resolve(id);\n  const [a, f] = [\"army\", \"fleet\"].map((k) => {\n    const q = facts.get(id, `units.${k}`);\n    return q ? { counts: q.value, observedAt: q.at } : null;\n  });\n  return a || f ? freeze(JSON.parse(JSON.stringify({ army: a, fleet: f }))) : null;\n};"
+         },
          "upgradeCosts": {
           "fn": "o = (id) => {\n  id = resolve(id);\n  return withMeta(id, \"upgradeCosts\", (c) => ({ costs: c.upgradeCosts }));\n};"
          },
@@ -889,11 +895,20 @@
        "seed": {
         "fn": "o = { f(cities) {\n  for (const [id, c] of Object.entries(cities || {})) {\n    const isNew = !facts.has(id);\n    if (Array.isArray(c?.buildQueue?.items) && !facts.get(id, \"build.queue\")) facts.put(id, { \"build.queue\": { count: c.buildQueue.items.length, items: c.buildQueue.items } }, { source: \"saved\", at: c.buildQueue.seenAt || 0 });\n    if (!c) continue;\n    const th = c.townHall || {}, tv = c.tavern || {}, last = c.lastUpdate || 0, hallAt = th.seenAt || 0;\n    const put = (values, at, meta = null) => facts.put(id, values, { source: \"saved\", at: at || 0, meta });\n    if (!facts.get(id, \"scientists.count\")) put({ \"scientists.count\": th.scientists ?? c.academy?.scientists }, Math.max(hallAt, c.academy?.seenAt || 0));\n    if (!facts.get(id, \"scientists.max\")) put({ \"scientists.max\": c.academy?.maxScientists }, c.academy?.seenAt);\n    if (!isNew) continue;\n    put({ \"wine.header\": c.wineHeaderAtTavern, \"wine.perHour\": c.wineSpending }, last);\n    put({ \"wine.bonus\": c.wineBonusNow ?? th.bonus?.wine }, c.wineBonusAt || hallAt);\n    put({ \"happiness.satisfaction\": th.satisfaction }, Math.max(hallAt, th.premiumAt || 0), { wineBonus: th.bonus?.wine ?? null, ...th.estimated ? { estimated: true } : {} });\n    put({ \"happiness.mood\": th.mood || null }, Math.max(hallAt, th.moodAt || 0));\n    put({ \"happiness.mood\": c.moodSeen?.mood }, c.moodSeen?.seenAt);\n    put({ \"growth.perHour\": growthOf(c) }, Math.max(hallAt, tv.growthAt || tv.seenAt || 0));\n  }\n} };"
        },
+       "seedTraining": {
+        "fn": "o = { f(records) {\n  for (const [id, byKind] of Object.entries(records || {})) for (const kind of [\"army\", \"fleet\"]) {\n    const r = byKind?.[kind];\n    if (Array.isArray(r?.batches) && !facts.get(id, `training.${kind}`)) w.training(id, kind, r.batches, { source: \"saved\", at: r.seenAt || 0 });\n  }\n} };"
+       },
        "tavern": {
         "fn": "o = { f(id, tv) {\n  if (!tv) return;\n  facts.put(id, { \"growth.perHour\": tv.growth }, { source: \"tavern\", at: tv.growthAt });\n  facts.put(id, { \"happiness.mood\": tv.mood }, { source: \"tavern\", at: tv.moodAt });\n} };"
        },
        "townHall": {
         "fn": "o = { f(id, th, at, batch = false) {\n  if (!th) return;\n  const wine = Number.isFinite(th.bonus?.wine) ? th.bonus.wine : null;\n  facts.put(id, { \"wine.bonus\": wine, \"happiness.mood\": th.mood || null, \"growth.perHour\": th.growth }, { source: \"townHall\", at, batch });\n  facts.put(id, { \"happiness.satisfaction\": th.satisfaction }, { source: \"townHall\", at, batch, meta: { wineBonus: wine ?? facts.get(id, \"wine.bonus\")?.value ?? null } });\n  facts.put(id, { \"scientists.count\": th.scientists, \"workers.wood\": th.woodWorkers, \"workers.luxury\": th.specialWorkers, \"workers.priests\": th.priests }, { source: \"townHall\", at, batch });\n} };"
+       },
+       "training": {
+        "fn": "o = { f(id, kind, batches, opts) {\n  facts.put(id, { [`training.${kind}`]: batches }, { ...opts, batch: true });\n} };"
+       },
+       "units": {
+        "fn": "o = { f(id, kind, counts, opts) {\n  facts.put(id, { [`units.${kind}`]: counts }, { ...opts, batch: true });\n} };"
        },
        "wine": {
         "fn": "o = { f(id, { perHour = null, bonus = null, mood = null }, opts) {\n  facts.put(id, { \"wine.perHour\": perHour, \"wine.bonus\": bonus, \"happiness.mood\": mood }, opts);\n} };"

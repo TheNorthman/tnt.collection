@@ -3,6 +3,7 @@
 // happiness.satisfaction (meta.wineBonus = the wine bonus it was read with), happiness.mood, growth.perHour,
 // scientists.count, scientists.max (places in the Academy, meta.level = the Academy level it was seen at),
 // workers.wood, workers.luxury, workers.priests (the other jobs of the Town Hall),
+// training.army / training.fleet (batches of units in training), units.army / units.fleet (figures under the units in Barracks / Shipyard),
 // build.queue (upgrades waiting in the premium building queue: { count, items: [{ position, level }] }, queueWatch.js).
 import { growthOf } from '../shared/growth.js';
 
@@ -49,6 +50,15 @@ export function createTownFacts({ facts, academyLevel = () => null }) {
         workers(id, { wood = null, luxury = null, scientists = null, priests = null }, opts) {
             facts.put(id, { 'workers.wood': wood, 'workers.luxury': luxury, 'workers.priests': priests }, opts);
             w.scientists(id, { count: scientists }, opts);
+        },
+        training(id, kind, batches, opts) { facts.put(id, { [`training.${kind}`]: batches }, { ...opts, batch: true }); },
+        units(id, kind, counts, opts) { facts.put(id, { [`units.${kind}`]: counts }, { ...opts, batch: true }); },
+        // take over the training queues earlier versions kept
+        seedTraining(records) {
+            for (const [id, byKind] of Object.entries(records || {})) for (const kind of ['army', 'fleet']) {
+                const r = byKind?.[kind];
+                if (Array.isArray(r?.batches) && !facts.get(id, `training.${kind}`)) w.training(id, kind, r.batches, { source: 'saved', at: r.seenAt || 0 });
+            }
         },
         queue(id, queue, opts) { facts.put(id, { 'build.queue': queue }, opts); },
         // First start with the data store: take over what earlier versions kept in the town records. What is already in the store is left alone.
