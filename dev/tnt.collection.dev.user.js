@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.38
+// @version      3.6.0-dev.39
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -17592,7 +17592,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     }
     function patchJQuery() {
       const $j = window.jQuery || window.$;
-      if (!$j || !$j.fn || $j.fn.__tntp) return;
+      if (!$j || !$j.fn || !$j.event || $j.fn.__tntp) return;
       $j.fn.__tntp = true;
       const add = $j.event.add;
       $j.event.add = function(elem, types, handler, data, selector) {

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### npm test works again (3.6.0-dev.39)
+- The equivalence check crashed since dev.134: the dev profiler (`src/core/debug/perf.js`) patched `jQuery.event` without checking that it exists, and the test's jQuery stub has none. It now skips the jQuery patch there. No behaviour change in the game.
+- The equivalence baseline was regenerated (it had not been updated while the check was crashing).
+
 ### Dry run removed: sending is always real (3.6.0-dev.38)
 - Ronny: the two "Dry run" options (shipping goods, and troop quick send for units and ships) are gone. A send, a deployment (click or dragged handle) and the Build button now always act for real. Shift-drop sends at once with the last amount of the route.
 - A real send of ships has not been seen working yet.
