@@ -1,0 +1,33 @@
+# The data store
+
+Goal (Ronny, 2026-12-31): TNT is an API over Ikariam. Everything the game shows is read into one store, and tables, tooltips and plugins only read that store, so a figure on screen can be trusted and lags as little as possible. This file describes what is built; the first slice is wine and happiness (3.6.0-dev.47).
+
+## The chain
+
+1. **Game**: server replies, page loads, and changes the game's own scripts make on screen.
+2. **Readers** (`src/ikariam/`): the only code that looks at the game. They read when the data arrives or the screen changes, not after waiting times.
+3. **Store** (`src/ikariam/facts.js`, saved under `tnt:facts`): per town and field one value with the time it was seen, its source and, where needed, extra data (`meta`). The newest sighting wins. It is saved at once and survives page reloads.
+4. **Signal**: `ikariam:data.changed` with `{ cityId, fields }` when a value really changed (`batch: true` = one of many reads whose caller draws once at the end).
+5. **API**: `tnt.ikariam.get.*`.
+6. **Modules and plugins** read the API. `src/modules/resourceOverview/refresh.js` draws the tables once per change.
+
+Only files under `src/ikariam` write to the store.
+
+## What is in it now
+
+| Field | Filled by |
+|---|---|
+| `wine.header` | the header's `wineSpendings` |
+| `wine.perHour` | header (only when its figure moved or agrees, it may lag behind a change), Tavern window, accepted Cheers! or TNT order, premium Resources tab |
+| `wine.bonus` | Town Hall, Tavern window, accepted order |
+| `happiness.satisfaction` | Town Hall, premium Citizens tab; `meta.wineBonus` = the wine bonus it was read with |
+| `happiness.mood` | Town Hall word, Tavern smiley, Museum list |
+| `growth.perHour` | Town Hall, Tavern, premium Citizens tab |
+
+Read with `get.city.wine(id)` and `get.city.happiness(id)`. The rule for a satisfaction figure after a wine change, and for the smiley that goes with it, is in `src/shared/happiness.js`.
+
+The Tavern window is read by `src/ikariam/tavernWatch.js`: at the change of the window until the player's first click or key press (the slider only shows a preview), and after "Cheers!" from the level chosen at the click once the reply confirms it.
+
+## Not moved yet
+
+Everything else still lives in the town records (`tnt.data.storage.city`), written by the data collector and by features. The records also get a copy of the wine and happiness figures (`src/shared/withFacts.js`), because many tooltips still read the record. Next candidates are the values still read after fixed waits: scientists (Academy), building queue, Shrine, Barracks/Shipyard counts.

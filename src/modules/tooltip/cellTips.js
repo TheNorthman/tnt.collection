@@ -87,6 +87,8 @@ function transportIcon(freighter) {
 }
 
 const ageSec = (city) => (Number.isFinite(city?.lastUpdate) ? (Date.now() - city.lastUpdate) / 1000 : undefined);
+// how long ago the satisfaction itself was seen (not the town's last reply of any kind)
+const happinessAge = (id, city) => { const at = tnt.ikariam.get.city.happiness?.(id)?.observedAt; return at ? (Date.now() - at) / 1000 : ageSec(city); };
 
 // Town income as the mine screen showed it last (assumed per hour; the sign is the game's own).
 function townIncome(cityId) {
@@ -488,7 +490,7 @@ Object.assign(tnt.tooltip, {
         const mute = '#6b5d3c', ok = Number.isFinite;
         if (!ct && !ok(total)) return frame('Museum', `<div style="font-size:11px;color:${mute};">not seen yet: open Museum > Distribute cultural goods once</div>`);
         const row = (l, v) => `<tr><td style="padding:0 10px 0 0;color:${mute};white-space:nowrap;">${l}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;
-        const mood = city.moodSeen?.mood || th.mood;
+        const mood = th.mood;
         const rows = [ct ? row('Treaties in this town', ok(ct.max) ? `${ct.given} / ${ct.max}` : ct.given) : '', ok(total) ? row('Treaties owned (empire)', fmt(total)) : '',
             ok(th.bonus?.museum) ? row('Satisfaction from Museum', `+${fmt(th.bonus.museum)}`) : '', ok(th.bonus?.treaties) ? row('Satisfaction from treaties', `+${fmt(th.bonus.treaties)}`) : '',
             mood ? row('Mood', String(mood).replace(/</g, '&lt;')) : ''].join('');
@@ -1205,7 +1207,7 @@ Object.assign(tnt.tooltip, {
             topLines: tops,
             chipLines: ok(gv) ? [[`<span style="font-size:10px;color:${TIP_COLORS.mute};">growth</span> ` + `<span style="color:${gv < 0 ? TIP_COLORS.red : gv > 0 ? TIP_COLORS.green : '#000'};"><b>${gv > 0 ? '+' : ''}${Math.round(gv * 100) / 100}</b> /h</span>`]] : [],
             notes: [groups.length ? '' : 'The split into parts shows after this town\'s Town Hall was opened again.'],
-            footer: figures, age: ageSec(city)
+            footer: figures, age: happinessAge(cityId, city)
         });
     },
 

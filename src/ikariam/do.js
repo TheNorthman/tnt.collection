@@ -488,16 +488,19 @@ async function fetchView(view, cityId, position) {
     keepToken(text);
     return text;
 }
+const wineLevels = {};   // cityId -> the levels of its Tavern as last read: { perHour[], satPerWine[] }
 async function readTownHall(cityId, position) {
     const v = viewOf(await fetchView('townHall', cityId, position), 'townHall');
     const th = v ? parseTownHall(v.template, v.html) : null;
     storeTownHall(tnt.data.storage.city?.[cityId], th);   // every view read updates the town; the caller redraws once when all are read
+    tnt.ikariam.townFacts?.townHall(cityId, th, Date.now(), true);
     return th;
 }
 // What the wine level is decided from: the town's Town Hall figures and its Tavern's levels. Read-only.
 async function readWine({ cityId, townHallPosition = 0, tavernPosition }) {
     const townHall = await readTownHall(cityId, townHallPosition);
     const form = parseWineForm(await fetchView('tavern', cityId, tavernPosition));
+    if (form) wineLevels[cityId] = form;
     tnt.debug?.report?.('wine: town read', { cityId, townHall: townHall && { satisfaction: townHall.satisfaction, wineBonus: townHall.bonus?.wine, housing: townHall.housing, occupied: townHall.occupied }, levels: form?.max ?? null });
     return { townHall, form };
 }
@@ -518,6 +521,8 @@ async function setWine({ cityId, townHallPosition = 0, tavernPosition, level }) 
         if (!result.retry) break;
     }
     issue(result.ok ? 'issued' : 'failed', { command: 'wine.set', cityId: id, level, ...(result.ok ? {} : { reason: result.text }) });
+    const levels = wineLevels[id];
+    if (result.ok) tnt.ikariam.townFacts?.wine(id, { perHour: levels?.perHour[level], bonus: levels?.satPerWine[level] }, { source: 'order', at: Date.now(), batch: true });
     if (result.ok) result.townHall = await readTownHall(id, townHallPosition);
     tnt.debug?.report?.('wine: order sent', { cityId: id, level, ok: result.ok, text: result.text });
     return result;

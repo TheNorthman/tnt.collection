@@ -342,3 +342,5 @@ Everything is in `playerTracker` (module), `shared/{playerTrack,intel,ikaMap,bat
 ## Since then (3.4.0 to 3.6.0-dev.37, 2026-12-22 to 2026-12-31)
 The "parked" military units and navy above are no longer parked: Army and Navy tables, troop movements, quick send, training and build orders are built (see `docs/features.md`). Releases 3.4.0, 3.5.0 and 3.6.0 are out, so step 11 is routine now (see "Release procedure" in `CLAUDE.md`). Still open from this plan: step 9 (remove the legacy getters) and `plugins.json` with a plugin switch. Later work is recorded in `CHANGELOG.md` and `docs/developer-readme.md`, not here.
 
+## Data store (from 3.6.0-dev.47)
+The next direction (Ronny, 2026-12-31) is one store behind the API, moved over one view at a time: `data-store.md`.

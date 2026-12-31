@@ -11,10 +11,7 @@ test('Cinetheatre bonus rows give town, kind, percent, hours and start', () => {
     assert.equal(r[1].kind, 'tradegood');
 });
 
-import { moodForSatisfaction, withMoods } from '../../src/shared/mood.js';
+import { moodForSatisfaction } from '../../src/shared/mood.js';
 test('mood follows an estimated satisfaction figure', () => {
     for (const [sat, mood] of [[739, 'euphoric'], [300, 'euphoric'], [79, 'happy'], [29, 'neutral'], [0, 'neutral'], [-10, 'sad'], [-200, 'outraged'], [null, null]]) assert.equal(moodForSatisfaction(sat), mood);
-    // a newer moodAt beats an older tavern word
-    const th = { mood: 'neutral', seenAt: 1, moodAt: 100 };
-    assert.equal(withMoods(th, [{ mood: 'ecstatic', seenAt: 50 }]).mood, 'neutral');
 });

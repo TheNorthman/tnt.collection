@@ -13,6 +13,9 @@ import { tnt } from '../core/tnt.js';
 import { createObserver } from './observer.js';
 import { probeReply, scanKeys } from './movementProbe.js';
 import { parseSendReply } from './transport.js';
+import { createFacts } from './facts.js';
+import { createTownFacts } from './townFacts.js';
+import { createTavernWatch } from './tavernWatch.js';
 
 // The game's own transport dialog: a click while its form is on screen arms the detector for 20 s; the next reply that says
 // "order carried out" in that time is a send, and the Trade Fleet is read at once (do.fleet.afterSend). A false alarm only costs one read.
@@ -51,6 +54,31 @@ const state_view_from_body = () => (typeof document !== 'undefined' && document.
 tnt.ikariam = tnt.ikariam || {};
 tnt.ikariam.observer = createObserver({ bus: tnt.core.bus });
 
+// The data store and what fills it. Subscribed before the modules start, so every later listener of the same event finds the new values.
+tnt.ikariam.facts = createFacts({ ns: { get: (...a) => tnt.core.store.ns('facts').get(...a), set: (...a) => tnt.core.store.ns('facts').set(...a) }, emit: (name, payload) => tnt.core.bus.emit(`ikariam:${name}`, payload, 'ikariam') });
+tnt.ikariam.townFacts = createTownFacts({ facts: tnt.ikariam.facts });
+function startFacts() {
+    const { facts, townFacts, observer } = tnt.ikariam, bus = tnt.core.bus;
+    facts.load();
+    townFacts.seed(tnt.data?.storage?.city);
+    const own = () => (observer.snapshot().cities || []).filter(c => c.relationship === 'ownCity');
+    const isOwn = (id) => own().some(c => String(c.id) === String(id));
+    bus.on('ikariam:city.refreshed', (e) => { if (e.payload.parts.includes('header')) for (const id of new Set([e.payload.cityId, observer.snapshot().cityId])) { const c = observer.cityData(id); if (c?.production) townFacts.header(id, c.production.wineSpendings, c.observedAt.production); } });
+    bus.on('ikariam:tavern.updated', (e) => townFacts.tavern(e.payload.cityId, observer.cityData(e.payload.cityId)?.tavern));
+    bus.on('ikariam:townhall.seen', (e) => { const c = observer.cityData(e.payload.cityId); townFacts.townHall(e.payload.cityId, c?.townHall, c?.observedAt.townHall); });
+    bus.on('ikariam:premium.citizens', (e) => townFacts.premiumCitizens(e.payload.towns, isOwn, Date.now()));
+    bus.on('ikariam:premium.wine', (e) => townFacts.premiumWine(e.payload.towns, isOwn, Date.now()));
+    bus.on('ikariam:moods.seen', (e) => townFacts.moods(e.payload.towns, (name) => own().find(c => c.name === name)?.id, Date.now()));
+    tnt.debug?.probe?.('data store: wine and happiness per town', () => facts.dump());
+    if (typeof document === 'undefined' || !document.getElementById) return null;
+    const watch = createTavernWatch({
+        doc: document, store: townFacts.wine, known: (id) => facts.get(id, 'wine.perHour')?.value ?? 0,
+        currentCity: () => { const s = observer.snapshot(); return s.cityId !== null && isOwn(s.cityId) ? s.cityId : null; }
+    });
+    watch.start();
+    return watch;
+}
+
 // A mine dialog opened by the page load itself (?dialog=resource|tradegood): rebuild the pieces a reply would have carried
 // from the page (the template keys are element ids, the players table is in the page). Returns true once handed over.
 export function readMineDialog(doc, search, observer, background) {
@@ -75,9 +103,12 @@ tnt.ikariam.install = function () {
     const log = (m, l = 2) => tnt.core.debug?.log?.(m, l);
     try {
         tnt.core.bus.on('ikariam:*', (e) => tnt.debug?.trail?.(`${e.name} #${e.seq}${/^ikariam:(parse\.failed|command\.(failed|rejected))$/.test(e.name) ? ' ' + JSON.stringify(e.payload || {}) : ''}`));   // dev builds only: names of the last events for the report
+        let tavernWatch = null;
+        try { tavernWatch = startFacts(); } catch (e) { log(`[TNT] Data store could not start: ${e && e.message}`, 1); }   // reading the game goes on without it
         const seen = new WeakSet();
         const onReply = (r) => {
             tnt.ikariam.observer.observe(r);
+            try { tavernWatch?.reply(typeof r === 'string' ? JSON.parse(r) : r); } catch { /* never break the game */ }
             try {   // a town selected on the island view: the Info box figures of its owner
                 const arr = typeof r === 'string' ? JSON.parse(r) : r;
                 const det = parseCityDetails(arr);

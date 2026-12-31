@@ -1,11 +1,13 @@
 import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
-import { withMoods, moodForSatisfaction, moodFace } from '../../shared/mood.js';
+import { applyFacts, applyAllFacts } from './refresh.js';
 import { pruneCosts } from '../../shared/buildingCosts.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { reapply } from '../../shared/troopLedger.js';
 // dataCollector = Collects and stores resource data
 tnt.dataCollector = {
+    drawn: 0,   // counts the drawings of the tables (refresh.js)
+    applyAllFacts,
     // Island mine levels, stored once per island under its coordinates "x:y" and shared by all cities there. The island
     // page (first load or a view reply) carries them in backgroundData; nothing is stored when they are unknown.
     collectIsland() {
@@ -128,14 +130,7 @@ tnt.dataCollector = {
             max: pick(res?.max?.wood, () => tnt.get.city.resources.max()),
             // storage capacity per resource (the game reports one per resource) and wine used per hour (header `wineSpendings`)
             capacity: res?.max && typeof res.max === 'object' ? { ...(prev.capacity || {}), ...Object.fromEntries(Object.entries(res.max).filter(([, v]) => Number.isFinite(v))) } : (prev.capacity || undefined),
-            // The wine served per hour is read from the Tavern window after a change (the header may not follow at once); that figure wins until the header's own figure changes
-            wineSpending: (() => {
-                const hv = Number.isFinite(prod?.wineSpending) ? prod.wineSpending : null, tw = Number.isFinite(prev.wineServed) ? prev.wineServed : null;
-                if (tw !== null && (hv === null || hv === (prev.wineHeaderAtTavern ?? hv))) return tw;
-                return hv !== null ? hv : (prev.wineSpending ?? undefined);
-            })(),
-            wineHeaderAtTavern: Number.isFinite(prod?.wineSpending) ? prod.wineSpending : (prev.wineHeaderAtTavern ?? undefined),
-            wineServed: prev.wineServed ?? undefined,
+            wineSpending: Number.isFinite(prod?.wineSpending) ? prod.wineSpending : (prev.wineSpending ?? undefined),   // the data store's figure replaces it below
             wood: pick(res?.wood, () => tnt.get.city.resources.wood()),
             wine: pick(res?.wine, () => tnt.get.city.resources.wine()),
             marble: pick(res?.marble, () => tnt.get.city.resources.marble()),
@@ -144,7 +139,7 @@ tnt.dataCollector = {
             // Town Hall figures (net gold, growth, satisfaction, ...) from the Town Hall view; stays until that view is seen again
             townHall: townHall && !(prev.townHall?.seenAt > townHall.observedAt) ? (({ observedAt, stale, ...th }) => ({ ...th, seenAt: observedAt }))(townHall) : (prev.townHall ?? undefined),
             academy: academy ? (({ observedAt, stale, ...a }) => ({ ...a, seenAt: observedAt }))(academy) : (prev.academy ?? undefined),
-            tavern: tavern ? (({ observedAt, stale, ...tv }) => ({ ...tv, seenAt: observedAt }))(tavern) : (prev.tavern ?? undefined),   // (satisfaction and mood from it are merged into townHall below)
+            tavern: tavern ? (({ observedAt, stale, ...tv }) => ({ ...tv, seenAt: observedAt }))(tavern) : (prev.tavern ?? undefined),
             hasConstruction: false,
             // City level = Town Hall level. The old read of the page's level label was empty in a real game.
             cityLvl: pick(fresh(tnt.ikariam.get.city.buildings(currentCityId))?.byType?.townHall?.[0]?.level, () => (prev.cityLvl ? prev.cityLvl : tnt.get.city.level())),
@@ -161,28 +156,8 @@ tnt.dataCollector = {
             isOwn: true
         };
 
-        if (cityData.moodSeen === undefined && prev.moodSeen) cityData.moodSeen = prev.moodSeen;
-        // the Tavern shows satisfaction and mood too and is read again after the wine is set: the newer figure wins
-        if (cityData.townHall || cityData.tavern || cityData.moodSeen) cityData.townHall = withMoods(cityData.townHall, [cityData.tavern, cityData.moodSeen]);
         // the Academy view shows the scientists now (its slider): newer than the Town Hall figure, it wins
         if (Number.isFinite(cityData.academy?.scientists) && (!Number.isFinite(cityData.townHall?.scientists) || !(cityData.townHall?.seenAt > cityData.academy.seenAt))) cityData.townHall = { ...(cityData.townHall || {}), scientists: cityData.academy.scientists };
-        // The wine bonus shown in the Tavern after a change is newer than the Town Hall's: the satisfaction moves by the difference (satisfaction = all bonuses - population); the next Town Hall visit gives the exact figure again
-        cityData.wineBonusNow = prev.wineBonusNow ?? undefined; cityData.wineBonusAt = prev.wineBonusAt ?? undefined;
-        { const th = cityData.townHall;
-          if (th && Number.isFinite(th.bonus?.wine) && Number.isFinite(th.satisfaction) && Number.isFinite(prev.wineBonusNow) && (prev.wineBonusAt || 0) > (th.seenAt || 0) && prev.wineBonusNow !== th.bonus.wine)
-              {
-              const sat = th.satisfaction + prev.wineBonusNow - th.bonus.wine;
-              // the smiley follows the figure: the word of the nearest town whose figure and word the game gave (Ronny 2026-12-25: number moved, icon stayed)
-              const fresh = [cityData.moodSeen, cityData.tavern].filter(c => c && moodFace(c.mood) && (c.seenAt || 0) > (th.seenAt || 0)).sort((x, y) => (y.seenAt || 0) - (x.seenAt || 0))[0], mood = fresh ? fresh.mood : moodForSatisfaction(sat);   // a smiley the game showed after the Town Hall visit (Tavern window or Cheers! reply) wins over the guess
-              cityData.townHall = { ...th, satisfaction: sat, bonus: { ...th.bonus, wine: prev.wineBonusNow }, estimated: true, ...(mood ? { mood, moodAt: Date.now() } : {}) };
-          } }
-
-        // The premium Citizens tab gives the exact satisfaction of every town: it wins when it is newer than the Town Hall visit and the wine change
-        cityData.premiumCitizens = prev.premiumCitizens ?? undefined;
-        { const pc = cityData.premiumCitizens, th = cityData.townHall;
-          if (pc && Number.isFinite(pc.satisfaction) && (!th || (pc.seenAt || 0) > (th.seenAt || 0)) && (pc.seenAt || 0) >= (prev.wineBonusAt || 0) && (!th || th.satisfaction !== pc.satisfaction))
-              cityData.townHall = { ...(th || {}), satisfaction: pc.satisfaction, premiumAt: pc.seenAt, estimated: false }; }
-
         // Buildings and construction come from the reply data (getters), in any view: the observer files them under the
         // city id they belong to, so an island or world view keeps them and a header-less reply can not wipe them.
         // Only when the replies have not delivered them yet (nothing observed) is the city page scanned, and only in city view.
@@ -216,7 +191,9 @@ tnt.dataCollector = {
         if (Object.keys(mergedCosts).length) cityData.buildingCosts = mergedCosts; else delete cityData.buildingCosts;
 
         // Store in own city data
+        for (const k of ['wineServed', 'wineHeaderAtTavern', 'wineBonusNow', 'wineBonusAt', 'moodSeen']) delete cityData[k];   // kept in the data store now (src/ikariam/facts.js)
         tnt.data.storage.city[currentCityId] = cityData;
+        applyFacts(currentCityId);   // wine, satisfaction, mood and growth come from the data store
         tnt.core.storage.save();
         // tnt.dataCollector.show(); // Moved to tnt.core.init() to avoid double updates. Remove if not needed
     },
@@ -282,6 +259,7 @@ tnt.dataCollector = {
     },
 
     show() {
+        this.drawn++;
         // Only show resource tables for own cities
         if (tnt.settings.getResourceDisplaySettings().showResources && $("body").attr("id") == "city" && tnt.is.ownCity()) {
 

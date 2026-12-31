@@ -33,6 +33,7 @@ TNT Collection: a userscript (Tampermonkey) for the browser game Ikariam, rewrit
 - `src/main.js`: entry; fixes the module load order.
 - `src/core/`: bus, store (namespaced storage and migration), modules lifecycle, plugin host, settings, options dialog, debug console.
 - `src/ikariam/`: the only place that may touch game globals (`ikariam`, `ajax.Responder`, `ajaxHandlerCall`, `#js_*`): observer and hook, read-only getters `tnt.ikariam.get.*`, actions `tnt.ikariam.do.*`. Files named `legacy-*` (and `tnt.get/is/has`) are scheduled for removal.
+- `src/ikariam/facts.js`: the data store (value, time seen, source per town and field; `docs/architecture/data-store.md`). Only `src/ikariam` writes it, everything else reads `tnt.ikariam.get.*` and listens to `ikariam:data.changed`. Views are moved onto it one at a time; new readers of game figures write there, without waiting times.
 - `src/modules/*`: features (resourceOverview, citySwitcher, tooltip, uiTweaks, viewTweaks, islandInfo, layoutKeeper, cityOrder, shipping, advisorAlerts, diplomacyInbox, playerTracker = Intelligence Center with battles, spies, graphs, highscore and online-data readers).
 - `src/shared/`: helpers. `test/`: equivalence, lint ratchet, unit tests (not bundled). `capture/`: Playwright recorder and verifier. 
 - `dist/`: committed build output (the update channel); rebuild only at release steps. Dev builds also contain the dev-only report bar (`__TNT_DEBUG__`, compiled out of release builds).

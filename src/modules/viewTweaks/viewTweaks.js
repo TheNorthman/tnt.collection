@@ -6,7 +6,6 @@
 // One difference on purpose: handlers run after the whole reply has been processed, not in the middle of it.
 // Presentation DOM is allowed here (rule 7.x); game state is read through tnt.ikariam.get only.
 import { readQueueFromPage } from '../../ikariam/queueView.js';
-import { readServedWine, readServedBonus, readServedMood, isCheersClick } from '../../ikariam/tavernView.js';
 import { parseWorkshop } from '../../shared/workshop.js';
 import { parseShrine } from '../../shared/shrine.js';
 import { parseBuildingText, parseOffers } from '../../shared/buildingFacts.js';
@@ -429,7 +428,6 @@ export const viewTweaksModule = {
         });
         const settleTimer = setInterval(settleTroops, 10000);
         settleTimer?.unref?.();   // (Node tests: do not keep the process alive)
-        tnt.debug?.probe?.('wine: header vs tavern', () => Object.fromEntries(Object.entries(tnt.data.storage.city || {}).map(([id, c]) => [c.name || id, { wineSpending: c.wineSpending, headerAtTavern: c.wineHeaderAtTavern, tavernWine: c.tavern?.wine }])));
         tnt.debug?.probe?.('building queue: stored per city', () => Object.entries(tnt.data.storage.city || {}).map(([id, c]) => ({ id, name: c.name, seenMin: c.buildQueue ? Math.round((Date.now() - c.buildQueue.seenAt) / 60000) : null, queue: c.buildQueue ? c.buildQueue.items : null, count: c.buildQueue ? c.buildQueue.count : null, levels: c.buildQueue ? c.buildQueue.items.map(q => { const b = Object.values(c.buildings || {}).flat().find(x => x && String(x.position) === String(q.position)); return b ? `${b.name || ''} pos ${q.position} now ${b.level} -> ${q.level}` : `pos ${q.position} ?`; }) : null })));
         // Mayor (Town News): rows like "Unit production has been completed in the following building: Barracks" carry unit pictures and counts; markup not recorded yet
         tnt.debug?.probe?.('mayor: town news rows', () => {
@@ -464,55 +462,27 @@ export const viewTweaksModule = {
             tnt.core.storage.save();
             tnt.dataCollector.show();
         }));
-        // Premium Constructor's overview lists every own town: keep the figures of each town with it (city.premiumCitizens, wine served per hour)
+        // Premium Constructor's overview lists every own town: keep the figures of each town with it (wine, satisfaction and growth go to the data store)
         ctx.bus.on('ikariam:premium.citizens', (e) => guard('premium citizens', () => {
             const cities = tnt.data.storage.city || {}, now = Date.now();
             for (const [id, v] of Object.entries((e.payload && e.payload.towns) || {})) if (cities[id]) cities[id].premiumCitizens = { ...v, seenAt: now };
             tnt.core.storage.save(); tnt.dataCollector.update(); tnt.dataCollector.show();
         }));
-        ctx.bus.on('ikariam:premium.wine', (e) => guard('premium wine', () => {
-            const cities = tnt.data.storage.city || {};
-            for (const [id, v] of Object.entries((e.payload && e.payload.towns) || {})) if (cities[id]) cities[id].wineServed = v.consumption;
-            tnt.core.storage.save(); tnt.dataCollector.update(); tnt.dataCollector.show();
-        }));
         ctx.bus.on('ikariam:view.changed', onView);
         ctx.bus.on('ikariam:view.refreshed', onView);
         // An island snapshot without a header (the mine dialog read from a page load) is stored right away.
-        // Museum > Distribute cultural goods lists the mood word of every own town: keep it with the town (the newest mood wins, see withTavernMood)
+        // Museum > Distribute cultural goods lists the mood word of every own town: it goes to the data store (src/ikariam/townFacts.js); the treaties are kept with the town
         ctx.bus.on('ikariam:moods.seen', (e) => guard('museum moods', () => {
             const cities = tnt.data.storage.city || {}, now = Date.now();
-            for (const { town, mood, treaties, max } of (e.payload && e.payload.towns) || []) {
+            for (const { town, treaties, max } of (e.payload && e.payload.towns) || []) {
                 const hit = Object.values(cities).find(c => c && c.name === town);
                 if (!hit) continue;
-                if (mood) hit.moodSeen = { mood, seenAt: now, source: 'museum' };
                 if (Number.isFinite(treaties)) hit.culturalTreaties = { given: treaties, max: Number.isFinite(max) ? max : null, seenAt: now };   // cultural goods treaties given to this town's museum
             }
             if (e.payload && Number.isFinite(e.payload.total)) tnt.data.storage.museum = { totalTreaties: e.payload.total, seenAt: now };
             tnt.core.storage.save(); tnt.dataCollector.show();
         }));
-        // the Tavern was read (view reply, or the window after Cheers!): happiness and growth are in the stored town, redraw the tables
-        // wine served per hour: read from the Tavern window when it opens and after Cheers!, stored as city.wineServed together with the header figure of that moment
-        // `want` = the town the Tavern belonged to when the read was planned: when the player has moved on (clicking through the towns), the window on screen is another town's or half drawn and must not be stored here.
-        // A 0 while the header still says wine is used is that half drawn window, except right after Cheers! (`afterCheers`), where 0 can be the player's own choice and the header may lag.
-        const readWine = (want, afterCheers) => guard('tavern wine', () => {
-            const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(), city = id && tnt.data.storage.city?.[id], w = readServedWine();
-            if (!city || w === null) return;
-            if (want && want !== id) return;
-            if (w === 0 && !afterCheers && Number(city.wineHeaderAtTavern) > 0) return;
-            let changed = false;
-            if (!(city.wineServed === w && city.wineHeaderAtTavern === city.wineSpending)) { city.wineServed = w; city.wineSpending = w; changed = true; }
-            // the satisfaction figure moves by the change of the wine bonus: new satisfaction = Town Hall figure + (wine bonus now - wine bonus the Town Hall saw)
-            const b = readServedBonus();
-            if (b !== null && city.wineBonusNow !== b) { city.wineBonusNow = b; city.wineBonusAt = Date.now(); changed = true; }   // the data collector applies it to the Town Hall figure
-            // the smiley the game shows now (after Cheers! its script has set it): newer than any estimate
-            const mood = readServedMood();
-            if (mood && (city.moodSeen?.mood !== mood || afterCheers)) { city.moodSeen = { mood, seenAt: Date.now(), source: 'tavern' }; changed = true; }
-            tnt.debug?.report?.('tavern: smiley after wine change', { at: new Date().toTimeString().slice(0, 8), city: id, mood, bonus: b, afterCheers: !!afterCheers, html: (document.getElementById('bonus')?.parentElement?.parentElement?.outerHTML || '').slice(0, 900) });
-            if (!changed) return;
-            tnt.core.storage.save(); tnt.dataCollector.update(); tnt.dataCollector.show();
-        });
-        ctx.bus.on('ikariam:tavern.updated', () => { const want = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(); [1200, 3500].forEach(ms => setTimeout(() => readWine(want, false), ms)); });
-        if (typeof document !== 'undefined') document.addEventListener('click', (e) => { if (isCheersClick(e.target)) { const want = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(); [1500, 4000].forEach(ms => setTimeout(() => readWine(want, true), ms)); } }, true);
+        // The Tavern (wine, bonus, smiley, growth) is read by src/ikariam/tavernWatch.js into the data store; the tables follow ikariam:data.changed.
         // Academy: after Confirm the game saves the slider and shows a green check; the new scientist count is the number field of the window (id inputScientists). Read it a moment after the click and store it for that town. Reply markup of the save is not recorded.
         const readScientists = (want, tag) => guard('academy scientists', () => {
             const id = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString(), city = id && tnt.data.storage.city?.[id];
@@ -538,7 +508,6 @@ export const viewTweaksModule = {
         ctx.bus.on('ikariam:tavern.updated', () => guard('collect tavern', () => { tnt.dataCollector.update(); tnt.dataCollector.show(); }));
         // the Town Hall was read: store and draw its figures (growth, net gold, satisfaction) at once, not at the next update
         ctx.bus.on('ikariam:townhall.updated', () => guard('collect town hall', () => { tnt.dataCollector.update(); tnt.dataCollector.show(); }));
-        tnt.debug?.probe?.('growth: town hall vs tavern', () => Object.fromEntries(Object.entries(tnt.data.storage.city || {}).map(([id, c]) => [c.name || id, { townHall: c.townHall?.growth, townHallAt: c.townHall?.seenAt, tavern: c.tavern?.growth, tavernAt: c.tavern?.growthAt ?? c.tavern?.seenAt }])));
         ctx.bus.on('ikariam:island.refreshed', () => guard('collect island', () => tnt.dataCollector.collectIsland()));
         // Data was refreshed (the old updateGlobalData / updateBackgroundData overrides)
         ctx.bus.on('ikariam:city.refreshed', (e) => {

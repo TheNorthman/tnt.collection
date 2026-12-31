@@ -312,14 +312,14 @@ export function createObserver({ bus, now = () => Date.now() }) {
         }
 
         // Town Hall figures belong to the selected own city, like the garrison.
-        let townHallCityId = null;
+        let townHallCityId = null, townHallSeen = null;   // changed / read at all
         if (townHall) {
             const hid = header?.selectedCityId ?? state.cityId;
             if (hid !== null && hid !== undefined && isOwnId(hid, state.cities)) {
                 const slot = slotFor(hid);
                 // also when nothing changed but the Tavern was read since: its older growth figure must give way again
                 if (!same(slot.townHall, townHall) || slot.tavern?.growthAt > slot.observedAt.townHall) townHallCityId = hid;
-                slot.townHall = clone(townHall); slot.observedAt.townHall = t;
+                slot.townHall = clone(townHall); slot.observedAt.townHall = t; townHallSeen = hid;
             }
         }
 
@@ -328,7 +328,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
             const vid = header?.selectedCityId ?? state.cityId;
             if (vid !== null && vid !== undefined && isOwnId(vid, state.cities)) {
                 const slot = slotFor(vid);
-                slot.tavern = { ...(slot.tavern || {}), ...clone(tavern), ...(Number.isFinite(tavern.growth) ? { growthAt: t } : {}) }; slot.observedAt.tavern = t;
+                slot.tavern = { ...(slot.tavern || {}), ...clone(tavern), ...(Number.isFinite(tavern.growth) ? { growthAt: t } : {}), ...(tavern.mood ? { moodAt: t } : {}) }; slot.observedAt.tavern = t;
                 emit('tavern.updated', { cityId: vid });
             }
         }
@@ -374,6 +374,7 @@ export function createObserver({ bus, now = () => Date.now() }) {
         if (changed.includes('buildings')) emit('buildings.updated', id);
         if (changed.includes('transporters')) emit('military.transporters.updated', {});
         if (militaryCityId !== null) emit('military.updated', { cityId: militaryCityId });
+        if (townHallSeen !== null) emit('townhall.seen', { cityId: townHallSeen });
         if (townHallCityId !== null) emit('townhall.updated', { cityId: townHallCityId });
         if (costCity !== null) emit('buildings.costs.updated', { cityId: costCity, position: costPosition });
         const cityParts = changed.filter(c => ['resources', 'production', 'buildings', 'cityInfo'].includes(c));

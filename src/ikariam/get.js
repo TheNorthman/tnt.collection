@@ -5,6 +5,7 @@
 // Domains the game does not expose for a city (foreign cities, never-visited cities) return null.
 import { tnt } from '../core/tnt.js';
 import { createObserver } from './observer.js';
+import { happinessOf } from '../shared/happiness.js';
 
 const safeLive = (fn) => { try { const v = fn && fn(); return v && typeof v === 'object' ? v : null; } catch { return null; } };
 const TRADEGOOD = { 1: 'wine', 2: 'marble', 3: 'crystal', 4: 'sulfur' };
@@ -13,7 +14,8 @@ const freeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEa
 // live: optional { resources() } returning the game's live-ticking values for the CURRENT city (same shape as the
 // observer's `resources` snapshot), or null. The current city's resources are read from it so they never lag behind
 // the last reply; other cities always come from their last snapshot (stale: true).
-export function createGetters(observer, live = {}) {
+// facts: the data store (facts.js); its getters answer for every own town, also after a page reload.
+export function createGetters(observer, live = {}, facts = { get: () => null }) {
     const cur = () => observer.snapshot().cityId;
     const resolve = (id) => (id === undefined || id === null ? cur() : Number(id));
     const stale = (id, snap) => id !== snap.cityId;
@@ -50,6 +52,18 @@ export function createGetters(observer, live = {}) {
                 townHall: (id) => { id = resolve(id); return withMeta(id, 'townHall', (c) => c.townHall); },
                 academy: (id) => { id = resolve(id); return withMeta(id, 'academy', (c) => c.academy); },
                 tavern: (id) => { id = resolve(id); return withMeta(id, 'tavern', (c) => c.tavern); },
+                // What the town serves: { perHour, bonus (satisfied citizens from it), observedAt, bonusObservedAt, source }
+                wine: (id) => {
+                    id = resolve(id);
+                    const w = facts.get(id, 'wine.perHour'), b = facts.get(id, 'wine.bonus');
+                    return w || b ? freeze({ perHour: w ? w.value : null, bonus: b ? b.value : null, observedAt: w?.at || null, bonusObservedAt: b?.at || null, source: w ? w.source : null }) : null;
+                },
+                // { satisfaction, estimated, mood, moodEstimated, growth, observedAt, moodObservedAt, growthObservedAt, source }
+                happiness: (id) => {
+                    id = resolve(id);
+                    const h = happinessOf({ satisfaction: facts.get(id, 'happiness.satisfaction'), mood: facts.get(id, 'happiness.mood'), bonus: facts.get(id, 'wine.bonus'), growth: facts.get(id, 'growth.perHour') });
+                    return h ? freeze(h) : null;
+                },
                 core: (id) => { id = resolve(id); return withMeta(id, 'cityInfo', (c) => c.cityInfo); },
                 resources: (id) => {
                     id = resolve(id);
@@ -98,4 +112,4 @@ const liveResources = () => {
     // Only use values the game really has; a null never replaces a known value.
     return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== null));
 };
-Object.assign(tnt.ikariam, createGetters(tnt.ikariam.observer || (tnt.ikariam.observer = createObserver({ bus: tnt.core.bus })), { resources: liveResources }));
+Object.assign(tnt.ikariam, createGetters(tnt.ikariam.observer || (tnt.ikariam.observer = createObserver({ bus: tnt.core.bus })), { resources: liveResources }, tnt.ikariam.facts));

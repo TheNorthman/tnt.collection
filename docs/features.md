@@ -350,6 +350,7 @@ The **Navy** table has the same handles for a Big Full Navy: 35 Steam Rams, 84 B
 - **Town Hall growth** (dev.21): the figure read last wins (Town Hall or Tavern), and opening a Town Hall updates the tables at once.
 - **Occupiers and blockaders** (dev.1-4) become tracked players, see Known limitations.
 - **Happiness right click menu** (dev.23, dev.32-35): set the wine of one town or all, see the Happiness column above. Confirmed by Ronny in the game (2026-12-31).
+- **Wine and happiness come from the data store** (dev.47): read when the Tavern window changes or the game confirms Cheers!, saved with the time it was seen; the Happiness tooltip shows that age. See `docs/architecture/data-store.md`. Not yet confirmed in the real game.
 - **Happiness column** (dev.24): "Hide finished columns" hides it only when every town is also full.
 - **Unit cells** (dev.25-31): stacked "+x" figures, finished training and counts from the Town News and the Barracks / Shipyard, see the Army and Navy sections above.
 - **World map** (dev.36-37): islands with mixed statuses split in four, game-style hover tooltip, see World map above.

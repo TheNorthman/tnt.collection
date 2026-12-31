@@ -398,6 +398,8 @@ The Tavern window shows "+2,800 Satisfied citizens", "Growth: 15.79 per Hour" an
 
 Update dev.98: the reply of Cheers! contains `changeView tavern` again (proven, dev report 2026-12-24) with the template keys tavernDesc, tavernUpgrading, citySatisfaction, load_js, js_TavernPopulationGrowth, js_TavernPopulationGrowthValue and a provideFeedback "Your order was carried out." (type 10); values of the keys not recorded yet. So no window reading is needed.
 
+Update 3.6.0-dev.47: the waiting times are gone. The window is read when it changes, and after Cheers! the level chosen at the click is stored when the reply confirms it (`src/ikariam/tavernWatch.js`). **Assumed:** the list `select#wineAmount` follows the slider before Cheers! is pressed; the redrawn window corrects it if not.
+
 ## Museum: mood word of every town (dev.99)
 The Museum tab "Distribute cultural goods" (Redistribute cultural goods) lists every own town with a slider, the number of treaties given (e.g. 15, "(max 15)"), a smiley and the mood word: neutral for most towns, "euphoric" for the best (seen 2026-12-24, screenshot; same words as the Town Hall view). Status: seen, markup not recorded. TNT reads the text of the reply (`changeView` whose html mentions "cultural goods") and pairs each mood word with the last own town name before it (`parseMuseumMoods`). The mood face of a town is the newest of the Town Hall, Tavern and Museum readings (`withMoods`).
 

@@ -192,6 +192,7 @@ All carry `cityId` and `own` (boolean).
 
 | Event | Payload | Meaning |
 |---|---|---|
+| `ikariam:data.changed` | `{cityId, fields, batch?}` | A value in the data store changed (`data-store.md`), for any own town, not only the current one. `batch` = one of many reads, the caller draws once at the end. |
 | `ikariam:city.refreshed` | `{cityId, own, scope}` | The module re-read this city. Always fires, even with no diff. This is what the city switcher needs to mark a city "visited". |
 | `ikariam:city.updated` | `{cityId, own, changed: [domain...]}` | Umbrella event. Fires once per refresh if **any** city domain below changed. `changed` lists the domains. |
 | `ikariam:resources.updated` | `{cityId, changed: ["wood","wine","marble","crystal","sulfur","population","citizens","max","wineSpending"]}` | Own cities only. |

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Data store, first part: wine and happiness (3.6.0-dev.47)
+- Ronny: TNT should be an API over Ikariam, with one store that everything reads, so shown data can be trusted. First slice: the wine a town serves, its wine bonus, satisfaction, smiley and growth. Each value is saved with the time it was seen and its source, the newest wins, and it survives page reloads. Description in `docs/architecture/data-store.md`.
+- The Tavern is read when its window changes instead of 1.2 to 4 seconds later. After "Cheers!" the new wine is stored when the game confirms the order; a refused order changes nothing, and moving the slider without Cheers! never does.
+- The Happiness tooltip's age now says when the satisfaction was seen (it showed the town's last update of any kind). A satisfaction figure newer than the smiley gets the smiley that goes with the figure. The premium Citizens tab also updates growth.
+- New for plugins: `get.city.wine(id)`, `get.city.happiness(id)` and the event `ikariam:data.changed`.
+- Checked in a browser against an imitated Tavern, not yet in the real game.
+
 ### Dev report: why a move is or is not in the Transport column (3.6.0-dev.46)
 - Ronny (2026-12-31): navy movements missing from the Transport column (17 moves on the General's list, e.g. 300+31+10 ships, only one entry in the Army table). "troops: moves and ledger" now lists per move the type, mission, ship classes, soldiers, war ships, whether the target is an own town and `shownInTable`. Only moves to one of the own towns are shown in that column; moves to foreign towns (attack, plunder, blockade) never were. No behaviour change.
 

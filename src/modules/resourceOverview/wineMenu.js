@@ -80,7 +80,6 @@ async function placeOrders(orders, body, d) {
         const r = await tnt.ikariam.do.wine.set({ cityId: o.id, townHallPosition: o.townHallPosition, tavernPosition: o.tavernPosition, level: o.plan.level });
         if (!r.ok) { mark(o.id, 'failed'); note.style.color = '#a02818'; note.textContent = `${cityName(o.id)}: not set${r.text ? ` (${r.text})` : ''}. Stopped here.`; break; }
         mark(o.id, 'ok');
-        store(o, r.townHall);
     }
     redraw();
 }
@@ -88,18 +87,4 @@ async function placeOrders(orders, body, d) {
 // all views are read: save and redraw the table once
 function redraw() {
     try { tnt.core.storage.save(); tnt.dataCollector.show(); } catch (e) { /* redrawn at the next update */ }
-}
-
-// the new serving. The Town Hall read after it is stored already (storeTownHall); without it the figure is worked out
-function store(o, th) {
-    const city = tnt.data.storage.city?.[o.id];
-    if (!city) return;
-    const now = Date.now();
-    if (Number.isFinite(o.toHour)) city.wineSpending = city.wineServed = o.toHour;
-    if (!th) {
-        const sat = o.plan.after, mood = moodForSatisfaction(sat), bonus = { ...(city.townHall?.bonus || {}) };
-        bonus.wine = (bonus.wine || 0) + (sat - o.was);
-        city.townHall = { ...(city.townHall || {}), satisfaction: sat, bonus, seenAt: now, estimated: true, ...(mood ? { mood, moodAt: now } : {}) };
-    }
-    city.wineBonusNow = city.townHall?.bonus?.wine; city.wineBonusAt = now;
 }
