@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Abroad rows more clearly red (3.6.0-dev.89)
+- Ronny: not enough redness. The Abroad rows now have a red tint over the whole block and brighter red lines.
+
 ### Abroad rows dark red and visible when minimized; view options on General (3.6.0-dev.88)
 - Ronny: the Abroad table has dark red lines (also the frame of the town abroad you are in), and its town names stay visible when the panel is minimized, like your own.
 - The Town / Island / World options moved to the General tab, box "Show the tables in", all on by default.

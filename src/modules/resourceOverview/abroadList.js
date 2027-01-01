@@ -147,7 +147,7 @@ export function withAbroad(html, type) {
             cells.slice(1).forEach((head, i) => {
                 const last = strip && i === cells.length - 2;
                 const [text, tip, building] = cellOf(columnKey(head) || (/data-resource="([^"]+)"/.exec(head) || [])[1] || null, head, t, ctx);
-                rows += `<td${tip ? ` title="${esc(tip)}"` : ''} style="${TD}${building ? 'background-color:#80404050;' : ''}text-align:${type === 'buildings' ? 'center' : 'right'};${text === '?' ? 'color:#9a9078;' : ''}${last ? 'position:relative;' : ''}">${text}${last ? strip : ''}</td>`;
+                rows += `<td${building ? ' class="tnt_abroad_busy"' : ''}${tip ? ` title="${esc(tip)}"` : ''} style="${TD}text-align:${type === 'buildings' ? 'center' : 'right'};${text === '?' ? 'color:#9a9078;' : ''}${last ? 'position:relative;' : ''}">${text}${last ? strip : ''}</td>`;
             });
             rows += '</tr>';
         }

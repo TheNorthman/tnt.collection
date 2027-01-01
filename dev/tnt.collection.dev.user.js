@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.88
+// @version      3.6.0-dev.89
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -14454,7 +14454,7 @@ Drag onto one of your towns to bring back the whole group`;
         cells2.slice(1).forEach((head2, i) => {
           const last2 = strip3 && i === cells2.length - 2;
           const [text3, tip2, building] = cellOf(columnKey(head2) || (/data-resource="([^"]+)"/.exec(head2) || [])[1] || null, head2, t, ctx);
-          rows2 += `<td${tip2 ? ` title="${esc6(tip2)}"` : ""} style="${TD}${building ? "background-color:#80404050;" : ""}text-align:${type === "buildings" ? "center" : "right"};${text3 === "?" ? "color:#9a9078;" : ""}${last2 ? "position:relative;" : ""}">${text3}${last2 ? strip3 : ""}</td>`;
+          rows2 += `<td${building ? ' class="tnt_abroad_busy"' : ""}${tip2 ? ` title="${esc6(tip2)}"` : ""} style="${TD}text-align:${type === "buildings" ? "center" : "right"};${text3 === "?" ? "color:#9a9078;" : ""}${last2 ? "position:relative;" : ""}">${text3}${last2 ? strip3 : ""}</td>`;
         });
         rows2 += "</tr>";
       }
@@ -20952,13 +20952,27 @@ body[data-tnt] #tnt_info_buildings.minimized table tr th:not(:first-child) {
     display: none !important;
 }
 
-/* the towns abroad (not ours) have dark red lines, also around the one we are in (Ronny, 2027-01-01) */
+/* the towns abroad (not ours) are tinted red with red lines, also around the one we are in (Ronny, 2027-01-01) */
 body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > * {
-    border-color: #8b0000 !important;
+    border-color: #c62828 !important;
+}
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > th {
+    background-color: #f2bcae !important;
+}
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > td {
+    background-color: #fbd8cf !important;
+}
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > td.tnt_abroad_head {
+    background-color: #e8998a !important;
+}
+/* building under way in a town abroad: the brown shade stays, over the red */
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > td.tnt_construction,
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > td.tnt_abroad_busy {
+    background-color: #d3a198 !important;
 }
 body[data-tnt] #tnt_info_resources tr.tnt_abroad_row.tnt_selected,
 body[data-tnt] #tnt_info_resources tr.tnt_abroad_row.tnt_selected > td:nth-child(n) {
-    border-color: #8b0000 !important;
+    border-color: #c62828 !important;
 }
 
 /* Show only the first cell when minimized - keep as table-cell */
