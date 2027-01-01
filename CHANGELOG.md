@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### The comparison tooltip on every unit, ship, total and damage cell (3.6.0-dev.100)
+- Ronny: make the Steam Giant tooltip the general idea for all of them, including the total and damage. In a town abroad with a garrison, every Army and Navy cell with units of ours, theirs or on the way opens it. A unit cell has that unit's hit points and damage; the total and damage cells have one bar per unit type instead.
+- In the cell next to the drag handles the tooltip opens from the figures only, not from the handles.
+- Unverified in the game.
+
 ### Units on the way in brown, no chips (3.6.0-dev.99)
 - Ronny: lose all the chips, and the bars should show units on the way in brown. The bars in the cells and in the Steam Giant tooltip continue in brown with our units that are moving to that town (the General's troop movements). "To match them" counts them too. The town and training cost chips are gone.
 - A town is read again once units have arrived there since the last reading.

@@ -791,41 +791,62 @@ Object.assign(tnt.tooltip, {
             notes: [`Drag the handle to another town to send ${box.full ? (kind === 'army' ? 'this army' : 'this navy') : 'these units'}.`] });
     },
 
-    // A unit cell of an Abroad row where the town has its own garrison: a duel, our units of that type against theirs.
-    abroadUnitTip(code, townId) {
-        const u = TNT_ARMY_UNITS.find(x => x.code === code), st = TNT_UNIT_STATS[code], c = comparedTown(townId);
-        if (!u || !st || !c) return null;
-        const mine = c.ours.byCode[code] || 0, theirs = c.foe.byCode[code] || 0, coming = c.coming?.byCode[code] || 0, d = mine - theirs;
+    // A unit, total or damage cell of an Abroad row where the town has its own garrison: a duel, ours against theirs.
+    // what: a unit code, 'total' or 'damage'
+    abroadTip(kind, what, townId) {
+        const defs = kind === 'fleet' ? TNT_FLEET_UNITS : TNT_ARMY_UNITS;
+        const unit = defs.find(x => x.code === what), c = comparedTown(townId, kind);
+        if (!c || (!unit && what !== 'total' && what !== 'damage') || (unit && !TNT_UNIT_STATS[what])) return null;
+        const force = kind === 'fleet' ? 'navy' : 'army';
+        const counts = (side) => side?.byCode || {};
+        const value = (byCode) => (unit ? parseInt(byCode[what]) || 0 : what === 'damage' ? groupMaxDamage(byCode).total : defs.reduce((x, u) => x + (parseInt(byCode[u.code]) || 0), 0));
+        const mine = value(counts(c.ours)), theirs = value(counts(c.foe)), coming = value(counts(c.coming)), d = mine - theirs;
         const who = String(c.owner || 'Theirs').replace(/</g, '&lt;');
         const ratio = (x, y) => (x / y >= 10 ? Math.round(x / y) : Math.round(x / y * 10) / 10);
         const verdict = !theirs ? 'they have none' : !mine ? 'you have none' : d === 0 ? 'even' : ratio(Math.max(mine, theirs), Math.min(mine, theirs)) === 1 ? (d > 0 ? 'you lead, barely' : 'they lead, barely') : d > 0 ? `you lead ${ratio(mine, theirs)} : 1` : `they lead ${ratio(theirs, mine)} : 1`;
-        const side = (n, name, col, align, more = '') => `<div style="flex:1;text-align:${align};"><div style="font-size:22px;line-height:24px;font-weight:bold;color:${col};">${fmt(n)}</div><div style="font-size:10px;color:${TIP_COLORS.mute};">${name}${more}</div></div>`;
         const BROWN = '#c99a62';
-        const versus = `<div style="display:flex;align-items:center;gap:8px;margin:2px 0;">${side(mine, 'You', TIP_COLORS.green, 'right', coming ? ` <b style="color:#8a5a22 !important;">+${fmt(coming)} on the way</b>` : '')}<div style="line-height:0;">${spriteIcon(u, 40)}</div>${side(theirs, who, TIP_COLORS.red, 'left')}</div>`;
+        const sign = (ch, col, title, size = 18) => `<span title="${title}" style="font-size:${size}px;line-height:${size + 12}px;color:${col};">${ch}</span>`;
+        const picture = unit ? spriteIcon(unit, 40) : what === 'damage' ? sign('\u2694', '#000', 'max damage', 28) : sign('\u03a3', '#000', `all ${force} units`, 28);
+        const side = (n, name, col, align, more = '') => `<div style="flex:1;text-align:${align};"><div style="font-size:22px;line-height:24px;font-weight:bold;color:${col};">${fmt(n)}</div><div style="font-size:10px;color:${TIP_COLORS.mute};">${name}${more}</div></div>`;
+        const versus = `<div style="display:flex;align-items:center;gap:8px;margin:2px 0;">${side(mine, 'You', TIP_COLORS.green, 'right', coming ? ` <b style="color:#8a5a22 !important;">+${fmt(coming)} on the way</b>` : '')}<div style="line-height:0;">${picture}</div>${side(theirs, who, TIP_COLORS.red, 'left')}</div>`;
+        const plus = (n) => (n ? ` <span style="color:#4a2a00;">+${fmt(n)}</span>` : '');
+        const duel = (x, more, y, label, right) => segBar({ segs: [{ n: x, color: '#7cc47c' }, { n: more, color: BROWN, title: 'on the way' }, { n: y, color: '#ea6b62' }], label, right });
         const all = mine + coming + theirs || 1;
-        const tug = segBar({ segs: [{ n: mine, color: '#7cc47c' }, { n: coming, color: BROWN, title: 'on the way' }, { n: theirs, color: '#ea6b62' }], label: `${Math.round(mine / all * 100)}%`, right: `${Math.round(theirs / all * 100)}%` });
+        const tug = duel(mine, coming, theirs, `${Math.round(mine / all * 100)}%`, `${Math.round(theirs / all * 100)}%`);
         // one figure, both sides: two bars scaled to the bigger side, ours with what is on the way in brown, the sign in front
-        const sign = (ch, col, title) => `<span title="${title}" style="font-size:18px;line-height:30px;color:${col};">${ch}</span>`;
-        const scaled = (n, extra, max, color, label) => segBar({ segs: [{ n, color }, { n: extra, color: BROWN, title: 'on the way' }, { n: max - n - extra, color: 'transparent' }], label, right: `${fmt(n)}${extra ? ` <span style="color:#6b4415;">+${fmt(extra)}</span>` : ''}` });
+        const scaled = (n, extra, max, color, label) => segBar({ segs: [{ n, color }, { n: extra, color: BROWN, title: 'on the way' }, { n: max - n - extra, color: 'transparent' }], label, right: `${fmt(n)}${plus(extra)}` });
         const pair = (icn, label, x, y, more) => { const max = Math.max(x + more, y, 1); return iconBar(icn, scaled(x, more, max, '#7cc47c', label) + scaled(y, 0, max, '#ea6b62', '')); };
         const heart = sign('\u2665', TIP_COLORS.red, 'hit points'), swords = sign('\u2694', '#000', 'max damage');
-        const us = groupTotals(c.ours.byCode), them = groupTotals(c.foe.byCode), on = groupTotals(c.coming?.byCode || {});
-        const own = frame(`${u.name}s`, pair(heart, 'Hit points', mine * st.hp, theirs * st.hp, coming * st.hp) + pair(swords, 'Max damage', mine * unitMaxDamage(code), theirs * unitMaxDamage(code), coming * unitMaxDamage(code)));
-        const army = frame('Whole army', pair(heart, 'Hit points', us.hp, them.hp, on.hp) + pair(swords, 'Max damage', us.damage, them.damage, on.damage));
+        const us = groupTotals(counts(c.ours)), them = groupTotals(counts(c.foe)), on = groupTotals(counts(c.coming));
+        const army = frame(`Whole ${force}`, pair(heart, 'Hit points', us.hp, them.hp, on.hp) + (what === 'damage' ? '' : pair(swords, 'Max damage', us.damage, them.damage, on.damage)));
+        // one unit: its own hit points and damage; total and damage: one duel bar per unit type either side has
+        let detail;
+        if (unit) {
+            const st = TNT_UNIT_STATS[what];
+            detail = frame(unit.name, pair(heart, 'Hit points', mine * st.hp, theirs * st.hp, coming * st.hp) + pair(swords, 'Max damage', mine * unitMaxDamage(what), theirs * unitMaxDamage(what), coming * unitMaxDamage(what)));
+        } else {
+            const each = (code) => (what === 'damage' ? unitMaxDamage(code) : 1);
+            const of = (s, code) => (parseInt(counts(s)[code]) || 0) * each(code);
+            const rows = defs.map(u => ({ u, x: of(c.ours, u.code), y: of(c.foe, u.code), more: of(c.coming, u.code) })).filter(r => r.x + r.y + r.more > 0);
+            detail = frame(what === 'damage' ? 'Damage by unit' : 'Unit by unit', rows.map(r => iconBar(spriteIcon(r.u), duel(r.x, r.more, r.y, `${fmt(r.x)}${plus(r.more)}`, fmt(r.y)))).join(''));
+        }
         // behind: what is here, on the way (brown) and in our own towns (blue), and what is still missing
         let answer = '';
         if (d < 0) {
-            const athome = Object.values(towns()).reduce((x, t) => x + (parseInt(t.army?.[code]) || 0), 0);
+            const athome = Object.values(towns()).reduce((x, t) => x + value(t[kind] || {}), 0);
             const use = Math.min(athome, Math.max(0, -d - coming)), short = Math.max(0, -d - coming - use);
-            const parts = [`${fmt(mine)} here`, coming ? `${fmt(coming)} coming` : '', use ? `${fmt(use)} at home` : ''].filter(Boolean).join(' \u00b7 ');
-            answer = frame(`To match them: ${fmt(-d)} more`,
-                segBar({ segs: [{ n: mine, color: '#7cc47c', title: 'here' }, { n: Math.min(coming, -d), color: BROWN, title: 'on the way' }, { n: use, color: '#8fb8e0', title: 'in your towns' }, { n: short, color: '#ea6b62', title: 'missing' }], label: parts, right: short ? `${fmt(short)} missing` : 'enough' }));
+            // big figures (damage) are cut to thousands here, so the texts fit in one bar
+            const few = (n) => (n >= 10000 ? `${Math.round(n / 1000)}k` : fmt(n));
+            const parts = [`${few(mine)} here`, coming ? `${few(coming)} coming` : '', use ? `${few(use)} at home` : ''].filter(Boolean).join(' \u00b7 ');
+            answer = frame(`To match them: ${fmt(-d)} more${what === 'damage' ? ' damage' : ''}`,
+                segBar({ segs: [{ n: mine, color: '#7cc47c', title: 'here' }, { n: Math.min(coming, -d), color: BROWN, title: 'on the way' }, { n: use, color: '#8fb8e0', title: 'in your towns' }, { n: short, color: '#ea6b62', title: 'missing' }], label: parts, right: short ? `${few(short)} missing` : 'enough' }));
         }
         // the tooltip opens above the mouse, so it is read from the bottom: the duel and who leads are last, the detail is highest
         const lead = `<div style="text-align:center;font-size:13px;margin:0 0 2px;">${bold(verdict, d < 0 ? TIP_COLORS.red : d > 0 ? TIP_COLORS.green : '#000')}</div>`;
+        const name = unit ? unit.name : what === 'damage' ? 'Max damage' : kind === 'fleet' ? 'All ships' : 'All units';
         return tip({
-            minWidth: 300, title: `${u.name} · ${String(c.name).replace(/</g, '&lt;')}`,
-            extraBars: [mute('Base values; their workshop upgrades cannot be seen.'), army, own, answer, versus, tug, lead],
+            minWidth: 300, title: `${name} · ${String(c.name).replace(/</g, '&lt;')}`,
+            extraBars: [mute('Base values; their workshop upgrades cannot be seen.'), army, detail, answer, versus, tug, lead],
             age: c.readAt ? (Date.now() - c.readAt) / 1000 : undefined
         });
     },
@@ -1296,7 +1317,7 @@ Object.assign(tnt.tooltip, {
             case 'townHallHeader': return tnt.tooltip.townHallHeaderTip();
             default:
                 if (typeof what === 'string' && what.startsWith('fullForce:')) { const [, kind, index] = what.split(':'); return tnt.tooltip.fullForceTip(kind, Number(index), String(cityId)); }
-                if (typeof what === 'string' && what.startsWith('abroadunit:')) return tnt.tooltip.abroadUnitTip(what.slice(11), $el.closest('tr').data('abroad-id'));
+                if (typeof what === 'string' && what.startsWith('abroad:')) { const [, kind, id] = what.split(':'); return tnt.tooltip.abroadTip(kind, id, $el.closest('tr').data('abroad-id')); }
                 if (typeof what === 'string' && what.startsWith('unit:')) return tnt.tooltip.unitTip(what.slice(5));
                 if (typeof what === 'string' && what.startsWith('unitcell:')) return tnt.tooltip.unitCellTip(what.slice(9), String(cityId));
                 return null;

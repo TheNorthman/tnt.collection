@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.99
+// @version      3.6.0-dev.100
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2824,9 +2824,9 @@
     const res = (/<div class="result"[\s\S]*?(?=<div class="footer")/i.exec(html) || [""])[0];
     rep.loot = [];
     for (const m of res.matchAll(/<li\b[^>]*class="[^"]*value[^"]*"[^>]*>([\s\S]*?)<\/li>/gi)) {
-      const amount2 = Number(((/(\d[\d,.]*)/.exec(lines(m[1]).join(" ")) || [])[1] || "0").replace(/[,.]/g, ""));
+      const amount3 = Number(((/(\d[\d,.]*)/.exec(lines(m[1]).join(" ")) || [])[1] || "0").replace(/[,.]/g, ""));
       const name = ((/<img\b[^>]*\b(?:title|alt)="([^"]*)"/i.exec(m[1]) || [])[1] || "").trim();
-      if (amount2 > 0) rep.loot.push({ amount: amount2, res: LOOT_NAMES[name.toLowerCase()] || name.toLowerCase(), hint: name });
+      if (amount3 > 0) rep.loot.push({ amount: amount3, res: LOOT_NAMES[name.toLowerCase()] || name.toLowerCase(), hint: name });
     }
     if (!rep.rounds && rep.outcome.length) rep.rounds = Math.max(...rep.outcome.map((o) => o.round));
     return rep;
@@ -10199,7 +10199,7 @@ ${line2}
       if (!m) return `<h4>${kind === "wood" ? "Saw Mill" : "Luxury mine"}</h4><div style="color:${COLOR.dim}">Not seen yet: open the mine once.</div>`;
       const d = m.d, total = d.total;
       const maxAmt = Math.max(1, d.own || 0, ...m.donors.map((x) => x.amount));
-      const row = (name, amount2, workers, rating, color2, link, st) => `<tr><td>${link}${st || ""}</td><td class="r">${fmt2(workers)}</td><td class="r">${fmt2(amount2)}</td><td>${bar({ pct: pct2(amount2, maxAmt), label: total ? pctText(pct2(amount2, total)) : "", kind: color2 })}</td><td>${rating}</td></tr>`;
+      const row = (name, amount3, workers, rating, color2, link, st) => `<tr><td>${link}${st || ""}</td><td class="r">${fmt2(workers)}</td><td class="r">${fmt2(amount3)}</td><td>${bar({ pct: pct2(amount3, maxAmt), label: total ? pctText(pct2(amount3, total)) : "", kind: color2 })}</td><td>${rating}</td></tr>`;
       return `<h4>${mineLink(d)} ${esc4(mineName(d))} level ${fmt2(d.level)} <span style="font-weight:normal;color:${COLOR.dim}">${total == null ? "" : `all donated ${fmt2(total)}, ${fmt2(d.totalWorkers)} workers`} &middot; seen ${ago(d.seen)} ago</span></h4>
         <table><colgroup><col style="width:28%"><col style="width:10%"><col style="width:14%"><col style="width:24%"><col style="width:24%"></colgroup>
         <tr><th>Player</th><th class="r" title="Workers">${icon("citizen", "Workers")}</th><th class="r" title="Donated">${goodIcon({ kind: "wood" })} Donated</th><th>Share of donations</th><th>Donor rating (fair share asks ${"workers share"})</th></tr>
@@ -14391,36 +14391,21 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     return { byCode, total, title: names2.length ? `Garrison of ${t.owner || "the town"}: ${names2.join(", ")}` : "" };
   }
   var compared = /* @__PURE__ */ new Map();
-  var comparedTown = (id) => compared.get(Number(id)) || null;
-  var COMPARE_TIPS = ["s308"];
+  var comparedTown = (id, kind) => compared.get(`${kind}:${Number(id)}`) || null;
+  var cellId = (key2, head) => unitKey2(key2) || (head.includes('title="All ') ? "total" : head.includes('title="Max damage') ? "damage" : null);
+  var amount2 = (id, side3) => id === "total" ? side3.total : id === "damage" ? groupMaxDamage(side3.byCode).total : side3.byCode[id] || 0;
   var unitKey2 = (key2) => key2 && key2.startsWith("unit:") ? key2.slice(5) : /^s\d+$/.test(key2 || "") ? key2 : null;
   var line = (n2, max, fill2, style, more = 0) => {
     const at = Math.round(n2 / max * 100), to = Math.round((n2 + more) / max * 100);
     return `<div style="pointer-events:none;white-space:nowrap;margin:0;padding:0 4px;background:linear-gradient(90deg,${fill2} 0 ${at}%,#c99a62 ${at}% ${to}%,rgba(0,0,0,.08) ${to}% 100%);${style}">${n2 ? n2.toLocaleString() : "&nbsp;"}</div>`;
   };
   function against(key2, head, ours, foe, coming = { byCode: {}, total: 0 }) {
-    const code = unitKey2(key2);
-    let mine = 0, theirs = 0, more = 0;
-    if (code) {
-      mine = ours.byCode[code] || 0;
-      theirs = foe.byCode[code] || 0;
-      more = coming.byCode[code] || 0;
-    } else if (head.includes('title="All ')) {
-      mine = ours.total;
-      theirs = foe.total;
-      more = coming.total;
-    } else if (head.includes('title="Max damage')) {
-      mine = groupMaxDamage(ours.byCode).total;
-      theirs = groupMaxDamage(foe.byCode).total;
-      more = groupMaxDamage(coming.byCode).total;
-    }
+    const id = cellId(key2, head);
+    if (!id) return null;
+    const mine = amount2(id, ours), theirs = amount2(id, foe), more = amount2(id, coming);
     if (!theirs) return null;
     const max = Math.max(mine + more, theirs);
-    return {
-      text: line(mine, max, "#a8cf8a", "height:18px;line-height:18px", more) + line(theirs, max, "#f2a79c", "height:18px;line-height:18px;font-size:10px;font-weight:bold;color:#b00000"),
-      title: `Yours ${mine.toLocaleString()}${more ? ` (+${more.toLocaleString()} on the way)` : ""}, theirs ${theirs.toLocaleString()}
-${foe.title}`
-    };
+    return { text: line(mine, max, "#a8cf8a", "height:18px;line-height:18px", more) + line(theirs, max, "#f2a79c", "height:18px;line-height:18px;font-size:10px;font-weight:bold;color:#b00000") };
   }
   function cellOf(key2, head, t, ctx) {
     const unknown = ["?", "TNT has not seen this for this town"];
@@ -14522,19 +14507,20 @@ Drag onto one of your towns to bring back the whole group`;
         const strip3 = type === "army" || type === "navy" ? handles(t, kind) : "";
         const foe = (type === "army" || type === "navy") && t.readAt ? garrisonThere(t, kind) : null;
         const coming = foe ? unitsComing(t, kind) : void 0;
-        if (foe && foe.total && kind === "army") compared.set(t.id, { name: t.name, owner: t.owner, readAt: t.readAt, ours: ctx.army, foe, coming });
+        if (foe && foe.total) compared.set(`${kind}:${t.id}`, { name: t.name, owner: t.owner, readAt: t.readAt, ours: kind === "army" ? ctx.army : ctx.fleet, foe, coming });
         cells2.slice(1).forEach((head2, i) => {
           const last2 = strip3 && i === cells2.length - 2;
           const key2 = columnKey(head2) || (/data-resource="([^"]+)"/.exec(head2) || [])[1] || null;
           let [text3, tip2, building] = cellOf(key2, head2, t, ctx);
           const vs = foe && foe.total ? against(key2, head2, kind === "army" ? ctx.army : ctx.fleet, foe, coming) : null;
-          if (vs) {
-            text3 = vs.text;
-            tip2 = vs.title;
-          }
-          const code = unitKey2(key2), rich = !!(foe && foe.total && COMPARE_TIPS.includes(code) && (foe.byCode[code] || ctx.army.byCode[code]));
-          const cls = [building ? "tnt_abroad_busy" : "", rich ? "tnt_tooltip_target" : ""].filter(Boolean).join(" ");
-          const hover = rich ? ` data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="abroadunit:${code}"` : tip2 ? ` title="${esc6(tip2)}"` : "";
+          if (vs) text3 = vs.text;
+          const id = foe && foe.total ? cellId(key2, head2) : null;
+          const rich = !!id && [kind === "army" ? ctx.army : ctx.fleet, foe, coming].some((side3) => amount2(id, side3) > 0);
+          const target = rich ? ` data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="abroad:${kind}:${id}"` : "";
+          const inner = rich && last2;
+          if (inner) text3 = `<div class="tnt_tooltip_target"${target}>${text3 || "&nbsp;"}</div>`;
+          const cls = [building ? "tnt_abroad_busy" : "", rich && !inner ? "tnt_tooltip_target" : ""].filter(Boolean).join(" ");
+          const hover = rich ? inner ? "" : target : tip2 ? ` title="${esc6(tip2)}"` : "";
           rows2 += `<td${cls ? ` class="${cls}"` : ""}${hover} style="${TD}${vs ? "padding:0;" : ""}text-align:${type === "buildings" ? "center" : "right"};${text3 === "?" ? "color:#9a9078;" : ""}${last2 ? "position:relative;" : ""}">${text3}${last2 ? strip3 : ""}</td>`;
         });
         rows2 += "</tr>";
@@ -15716,10 +15702,10 @@ Drag onto one of your towns to bring back the whole group`;
       if (!f) continue;
       const typed = Math.max(0, Math.floor(Number(typedRaw) || 0));
       const can = Math.max(0, Math.floor((Number(f.src.stock) || 0) - reserveOf(f.src, reserves).reserve));
-      const amount2 = Math.min(typed, can);
+      const amount3 = Math.min(typed, can);
       const space = Math.max(0, (Number(f.dst.capacity) || 0) - (Number(f.dst.stock) || 0));
-      items.push({ key: key2, typed, amount: amount2, can, space, dstAfter: (Number(f.dst.stock) || 0) + amount2, wasted: Math.max(0, amount2 - space) });
-      total += amount2;
+      items.push({ key: key2, typed, amount: amount3, can, space, dstAfter: (Number(f.dst.stock) || 0) + amount3, wasted: Math.max(0, amount3 - space) });
+      total += amount3;
     }
     const capacity = ships * shipCap + freighters * freighterCap;
     return { items, total, capacity, room: Math.max(0, capacity - total), over: Math.max(0, total - capacity), tooManyShips: ships > freeShips || freighters > freeFreighters };
@@ -18815,44 +18801,63 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
         notes: [`Drag the handle to another town to send ${box2.full ? kind === "army" ? "this army" : "this navy" : "these units"}.`]
       });
     },
-    // A unit cell of an Abroad row where the town has its own garrison: a duel, our units of that type against theirs.
-    abroadUnitTip(code, townId) {
-      const u = TNT_ARMY_UNITS.find((x) => x.code === code), st = TNT_UNIT_STATS[code], c = comparedTown(townId);
-      if (!u || !st || !c) return null;
-      const mine = c.ours.byCode[code] || 0, theirs = c.foe.byCode[code] || 0, coming = c.coming?.byCode[code] || 0, d = mine - theirs;
+    // A unit, total or damage cell of an Abroad row where the town has its own garrison: a duel, ours against theirs.
+    // what: a unit code, 'total' or 'damage'
+    abroadTip(kind, what, townId) {
+      const defs = kind === "fleet" ? TNT_FLEET_UNITS : TNT_ARMY_UNITS;
+      const unit = defs.find((x) => x.code === what), c = comparedTown(townId, kind);
+      if (!c || !unit && what !== "total" && what !== "damage" || unit && !TNT_UNIT_STATS[what]) return null;
+      const force = kind === "fleet" ? "navy" : "army";
+      const counts = (side4) => side4?.byCode || {};
+      const value = (byCode) => unit ? parseInt(byCode[what]) || 0 : what === "damage" ? groupMaxDamage(byCode).total : defs.reduce((x, u) => x + (parseInt(byCode[u.code]) || 0), 0);
+      const mine = value(counts(c.ours)), theirs = value(counts(c.foe)), coming = value(counts(c.coming)), d = mine - theirs;
       const who = String(c.owner || "Theirs").replace(/</g, "&lt;");
       const ratio = (x, y) => x / y >= 10 ? Math.round(x / y) : Math.round(x / y * 10) / 10;
       const verdict = !theirs ? "they have none" : !mine ? "you have none" : d === 0 ? "even" : ratio(Math.max(mine, theirs), Math.min(mine, theirs)) === 1 ? d > 0 ? "you lead, barely" : "they lead, barely" : d > 0 ? `you lead ${ratio(mine, theirs)} : 1` : `they lead ${ratio(theirs, mine)} : 1`;
-      const side3 = (n2, name, col, align, more = "") => `<div style="flex:1;text-align:${align};"><div style="font-size:22px;line-height:24px;font-weight:bold;color:${col};">${fmt(n2)}</div><div style="font-size:10px;color:${TIP_COLORS.mute};">${name}${more}</div></div>`;
       const BROWN = "#c99a62";
-      const versus = `<div style="display:flex;align-items:center;gap:8px;margin:2px 0;">${side3(mine, "You", TIP_COLORS.green, "right", coming ? ` <b style="color:#8a5a22 !important;">+${fmt(coming)} on the way</b>` : "")}<div style="line-height:0;">${spriteIcon(u, 40)}</div>${side3(theirs, who, TIP_COLORS.red, "left")}</div>`;
+      const sign = (ch, col, title, size = 18) => `<span title="${title}" style="font-size:${size}px;line-height:${size + 12}px;color:${col};">${ch}</span>`;
+      const picture = unit ? spriteIcon(unit, 40) : what === "damage" ? sign("\u2694", "#000", "max damage", 28) : sign("\u03A3", "#000", `all ${force} units`, 28);
+      const side3 = (n2, name2, col, align, more = "") => `<div style="flex:1;text-align:${align};"><div style="font-size:22px;line-height:24px;font-weight:bold;color:${col};">${fmt(n2)}</div><div style="font-size:10px;color:${TIP_COLORS.mute};">${name2}${more}</div></div>`;
+      const versus = `<div style="display:flex;align-items:center;gap:8px;margin:2px 0;">${side3(mine, "You", TIP_COLORS.green, "right", coming ? ` <b style="color:#8a5a22 !important;">+${fmt(coming)} on the way</b>` : "")}<div style="line-height:0;">${picture}</div>${side3(theirs, who, TIP_COLORS.red, "left")}</div>`;
+      const plus = (n2) => n2 ? ` <span style="color:#4a2a00;">+${fmt(n2)}</span>` : "";
+      const duel = (x, more, y, label, right) => segBar({ segs: [{ n: x, color: "#7cc47c" }, { n: more, color: BROWN, title: "on the way" }, { n: y, color: "#ea6b62" }], label, right });
       const all = mine + coming + theirs || 1;
-      const tug = segBar({ segs: [{ n: mine, color: "#7cc47c" }, { n: coming, color: BROWN, title: "on the way" }, { n: theirs, color: "#ea6b62" }], label: `${Math.round(mine / all * 100)}%`, right: `${Math.round(theirs / all * 100)}%` });
-      const sign = (ch, col, title) => `<span title="${title}" style="font-size:18px;line-height:30px;color:${col};">${ch}</span>`;
-      const scaled = (n2, extra, max, color2, label) => segBar({ segs: [{ n: n2, color: color2 }, { n: extra, color: BROWN, title: "on the way" }, { n: max - n2 - extra, color: "transparent" }], label, right: `${fmt(n2)}${extra ? ` <span style="color:#6b4415;">+${fmt(extra)}</span>` : ""}` });
+      const tug = duel(mine, coming, theirs, `${Math.round(mine / all * 100)}%`, `${Math.round(theirs / all * 100)}%`);
+      const scaled = (n2, extra, max, color2, label) => segBar({ segs: [{ n: n2, color: color2 }, { n: extra, color: BROWN, title: "on the way" }, { n: max - n2 - extra, color: "transparent" }], label, right: `${fmt(n2)}${plus(extra)}` });
       const pair2 = (icn, label, x, y, more) => {
         const max = Math.max(x + more, y, 1);
         return iconBar(icn, scaled(x, more, max, "#7cc47c", label) + scaled(y, 0, max, "#ea6b62", ""));
       };
       const heart = sign("\u2665", TIP_COLORS.red, "hit points"), swords = sign("\u2694", "#000", "max damage");
-      const us = groupTotals(c.ours.byCode), them = groupTotals(c.foe.byCode), on = groupTotals(c.coming?.byCode || {});
-      const own = frame(`${u.name}s`, pair2(heart, "Hit points", mine * st.hp, theirs * st.hp, coming * st.hp) + pair2(swords, "Max damage", mine * unitMaxDamage(code), theirs * unitMaxDamage(code), coming * unitMaxDamage(code)));
-      const army2 = frame("Whole army", pair2(heart, "Hit points", us.hp, them.hp, on.hp) + pair2(swords, "Max damage", us.damage, them.damage, on.damage));
+      const us = groupTotals(counts(c.ours)), them = groupTotals(counts(c.foe)), on = groupTotals(counts(c.coming));
+      const army2 = frame(`Whole ${force}`, pair2(heart, "Hit points", us.hp, them.hp, on.hp) + (what === "damage" ? "" : pair2(swords, "Max damage", us.damage, them.damage, on.damage)));
+      let detail;
+      if (unit) {
+        const st = TNT_UNIT_STATS[what];
+        detail = frame(unit.name, pair2(heart, "Hit points", mine * st.hp, theirs * st.hp, coming * st.hp) + pair2(swords, "Max damage", mine * unitMaxDamage(what), theirs * unitMaxDamage(what), coming * unitMaxDamage(what)));
+      } else {
+        const each = (code) => what === "damage" ? unitMaxDamage(code) : 1;
+        const of = (s, code) => (parseInt(counts(s)[code]) || 0) * each(code);
+        const rows2 = defs.map((u) => ({ u, x: of(c.ours, u.code), y: of(c.foe, u.code), more: of(c.coming, u.code) })).filter((r) => r.x + r.y + r.more > 0);
+        detail = frame(what === "damage" ? "Damage by unit" : "Unit by unit", rows2.map((r) => iconBar(spriteIcon(r.u), duel(r.x, r.more, r.y, `${fmt(r.x)}${plus(r.more)}`, fmt(r.y)))).join(""));
+      }
       let answer = "";
       if (d < 0) {
-        const athome = Object.values(towns()).reduce((x, t) => x + (parseInt(t.army?.[code]) || 0), 0);
+        const athome = Object.values(towns()).reduce((x, t) => x + value(t[kind] || {}), 0);
         const use = Math.min(athome, Math.max(0, -d - coming)), short = Math.max(0, -d - coming - use);
-        const parts = [`${fmt(mine)} here`, coming ? `${fmt(coming)} coming` : "", use ? `${fmt(use)} at home` : ""].filter(Boolean).join(" \xB7 ");
+        const few = (n2) => n2 >= 1e4 ? `${Math.round(n2 / 1e3)}k` : fmt(n2);
+        const parts = [`${few(mine)} here`, coming ? `${few(coming)} coming` : "", use ? `${few(use)} at home` : ""].filter(Boolean).join(" \xB7 ");
         answer = frame(
-          `To match them: ${fmt(-d)} more`,
-          segBar({ segs: [{ n: mine, color: "#7cc47c", title: "here" }, { n: Math.min(coming, -d), color: BROWN, title: "on the way" }, { n: use, color: "#8fb8e0", title: "in your towns" }, { n: short, color: "#ea6b62", title: "missing" }], label: parts, right: short ? `${fmt(short)} missing` : "enough" })
+          `To match them: ${fmt(-d)} more${what === "damage" ? " damage" : ""}`,
+          segBar({ segs: [{ n: mine, color: "#7cc47c", title: "here" }, { n: Math.min(coming, -d), color: BROWN, title: "on the way" }, { n: use, color: "#8fb8e0", title: "in your towns" }, { n: short, color: "#ea6b62", title: "missing" }], label: parts, right: short ? `${few(short)} missing` : "enough" })
         );
       }
       const lead = `<div style="text-align:center;font-size:13px;margin:0 0 2px;">${bold(verdict, d < 0 ? TIP_COLORS.red : d > 0 ? TIP_COLORS.green : "#000")}</div>`;
+      const name = unit ? unit.name : what === "damage" ? "Max damage" : kind === "fleet" ? "All ships" : "All units";
       return tip({
         minWidth: 300,
-        title: `${u.name} \xB7 ${String(c.name).replace(/</g, "&lt;")}`,
-        extraBars: [mute("Base values; their workshop upgrades cannot be seen."), army2, own, answer, versus, tug, lead],
+        title: `${name} \xB7 ${String(c.name).replace(/</g, "&lt;")}`,
+        extraBars: [mute("Base values; their workshop upgrades cannot be seen."), army2, detail, answer, versus, tug, lead],
         age: c.readAt ? (Date.now() - c.readAt) / 1e3 : void 0
       });
     },
@@ -19385,7 +19390,10 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
             const [, kind, index] = what.split(":");
             return tnt.tooltip.fullForceTip(kind, Number(index), String(cityId));
           }
-          if (typeof what === "string" && what.startsWith("abroadunit:")) return tnt.tooltip.abroadUnitTip(what.slice(11), $el.closest("tr").data("abroad-id"));
+          if (typeof what === "string" && what.startsWith("abroad:")) {
+            const [, kind, id] = what.split(":");
+            return tnt.tooltip.abroadTip(kind, id, $el.closest("tr").data("abroad-id"));
+          }
           if (typeof what === "string" && what.startsWith("unit:")) return tnt.tooltip.unitTip(what.slice(5));
           if (typeof what === "string" && what.startsWith("unitcell:")) return tnt.tooltip.unitCellTip(what.slice(9), String(cityId));
           return null;

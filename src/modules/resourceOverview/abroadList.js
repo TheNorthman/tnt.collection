@@ -80,9 +80,10 @@ export function garrisonThere(t, kind) {
 
 // the towns with a garrison as last drawn, for the comparison tooltips: town id -> { name, owner, ours, foe }
 const compared = new Map();
-export const comparedTown = (id) => compared.get(Number(id)) || null;
-// unit types that have a comparison tooltip (Ronny: Steam Giant first, the others once it is right)
-const COMPARE_TIPS = ['s308'];
+export const comparedTown = (id, kind) => compared.get(`${kind}:${Number(id)}`) || null;
+// what a comparison cell is about: a unit code, 'total' or 'damage'; null for every other column
+const cellId = (key, head) => unitKey(key) || (head.includes('title="All ') ? 'total' : head.includes('title="Max damage') ? 'damage' : null);
+const amount = (id, side) => (id === 'total' ? side.total : id === 'damage' ? groupMaxDamage(side.byCode).total : side.byCode[id] || 0);
 
 const unitKey = (key) => (key && key.startsWith('unit:') ? key.slice(5) : /^s\d+$/.test(key || '') ? key : null);
 
@@ -96,17 +97,12 @@ const line = (n, max, fill, style, more = 0) => {
 // ours against the town's garrison in one cell, where they have something: our number on line 1, theirs in small red on line 2.
 // { text, title } that replaces the cell, or null
 export function against(key, head, ours, foe, coming = { byCode: {}, total: 0 }) {
-    const code = unitKey(key);
-    let mine = 0, theirs = 0, more = 0;
-    if (code) { mine = ours.byCode[code] || 0; theirs = foe.byCode[code] || 0; more = coming.byCode[code] || 0; }
-    else if (head.includes('title="All ')) { mine = ours.total; theirs = foe.total; more = coming.total; }
-    else if (head.includes('title="Max damage')) { mine = groupMaxDamage(ours.byCode).total; theirs = groupMaxDamage(foe.byCode).total; more = groupMaxDamage(coming.byCode).total; }
+    const id = cellId(key, head);
+    if (!id) return null;
+    const mine = amount(id, ours), theirs = amount(id, foe), more = amount(id, coming);
     if (!theirs) return null;
     const max = Math.max(mine + more, theirs);
-    return {
-        text: line(mine, max, '#a8cf8a', 'height:18px;line-height:18px', more) + line(theirs, max, '#f2a79c', 'height:18px;line-height:18px;font-size:10px;font-weight:bold;color:#b00000'),
-        title: `Yours ${mine.toLocaleString()}${more ? ` (+${more.toLocaleString()} on the way)` : ''}, theirs ${theirs.toLocaleString()}\n${foe.title}`
-    };
+    return { text: line(mine, max, '#a8cf8a', 'height:18px;line-height:18px', more) + line(theirs, max, '#f2a79c', 'height:18px;line-height:18px;font-size:10px;font-weight:bold;color:#b00000') };
 }
 
 // what one cell says: [text or markup, title]
@@ -203,17 +199,22 @@ export function withAbroad(html, type) {
             const strip = type === 'army' || type === 'navy' ? handles(t, kind) : '';
             const foe = (type === 'army' || type === 'navy') && t.readAt ? garrisonThere(t, kind) : null;
             const coming = foe ? unitsComing(t, kind) : undefined;
-            if (foe && foe.total && kind === 'army') compared.set(t.id, { name: t.name, owner: t.owner, readAt: t.readAt, ours: ctx.army, foe, coming });
+            if (foe && foe.total) compared.set(`${kind}:${t.id}`, { name: t.name, owner: t.owner, readAt: t.readAt, ours: kind === 'army' ? ctx.army : ctx.fleet, foe, coming });
             cells.slice(1).forEach((head, i) => {
                 const last = strip && i === cells.length - 2;
                 const key = columnKey(head) || (/data-resource="([^"]+)"/.exec(head) || [])[1] || null;
                 let [text, tip, building] = cellOf(key, head, t, ctx);
                 const vs = foe && foe.total ? against(key, head, kind === 'army' ? ctx.army : ctx.fleet, foe, coming) : null;
-                if (vs) { text = vs.text; tip = vs.title; }
-                // the comparison tooltip takes the place of the plain title
-                const code = unitKey(key), rich = !!(foe && foe.total && COMPARE_TIPS.includes(code) && (foe.byCode[code] || ctx.army.byCode[code]));
-                const cls = [building ? 'tnt_abroad_busy' : '', rich ? 'tnt_tooltip_target' : ''].filter(Boolean).join(' ');
-                const hover = rich ? ` data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="abroadunit:${code}"` : tip ? ` title="${esc(tip)}"` : '';
+                if (vs) text = vs.text;
+                // where the town has a garrison, every unit, total and damage cell with something to tell opens the comparison tooltip
+                const id = foe && foe.total ? cellId(key, head) : null;
+                const rich = !!id && [kind === 'army' ? ctx.army : ctx.fleet, foe, coming].some(side => amount(id, side) > 0);
+                const target = rich ? ` data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="abroad:${kind}:${id}"` : '';
+                // in the cell with the drag handles the target is the content only, so the handles do not open it
+                const inner = rich && last;
+                if (inner) text = `<div class="tnt_tooltip_target"${target}>${text || '&nbsp;'}</div>`;
+                const cls = [building ? 'tnt_abroad_busy' : '', rich && !inner ? 'tnt_tooltip_target' : ''].filter(Boolean).join(' ');
+                const hover = rich ? (inner ? '' : target) : tip ? ` title="${esc(tip)}"` : '';
                 rows += `<td${cls ? ` class="${cls}"` : ''}${hover} style="${TD}${vs ? 'padding:0;' : ''}text-align:${type === 'buildings' ? 'center' : 'right'};${text === '?' ? 'color:#9a9078;' : ''}${last ? 'position:relative;' : ''}">${text}${last ? strip : ''}</td>`;
             });
             rows += '</tr>';
