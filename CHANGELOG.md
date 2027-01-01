@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Units standing abroad in the Abroad list (3.6.0-dev.75)
+- The Abroad list now shows your units in each occupied town (Army table) and your ships (Navy table), with the town they come from and the gold per hour. They are read from the game's "Occupied Town" window: when you open it, when you unfold the list (towns not read for 10 minutes) and with "Read again". API: `get.military.abroad()`.
+- The world view dev probe now dumps the island tiles (the first one only got ocean tiles).
+- Unverified in the game.
+
 ### Abroad list above the Army and Navy tables, Spies abroad without Status (3.6.0-dev.74)
 - Ronny: a foldable "Abroad" list sits above the top header of the Army and Navy tables. It shows every town in the game's town list that is not ours (occupied towns, with land/sea from won battles, assumed), its owner when known, and soldiers (war ships in Navy) on their way there. Units already stationed there are not read yet.
 - Ronny: the Status column is gone from Spies abroad.

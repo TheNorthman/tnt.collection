@@ -1,6 +1,7 @@
 import { tnt } from '../core/tnt.js';
 import { parseBattleReply } from './battleView.js';
 import { parseTroopMovements } from './troopView.js';
+import { parseAbroad } from './abroadView.js';
 import { parseHighscoreHtml } from './highscoreView.js';
 import { deployViewUrl, parseDeployView, buildDeployBody, clampUnits } from './deploy.js';
 import { trainViewUrl, parseTrainView, trainSample, trainFormOk, buildTrainBody, parseOrderReply } from './training.js';
@@ -309,6 +310,24 @@ async function refreshTroops() {
     return true;
 }
 const refreshTroopsQ = serial(refreshTroops);
+
+// Read-only: the "Occupied Town" window of one foreign town, fetched like the game's own request but never shown ("abroad.seen").
+async function readAbroad(townId) {
+    const cityId = tnt.ikariam.observer.snapshot().cityId;
+    if (!cityId || !townId) return false;
+    const q = new URLSearchParams({ view: 'relatedCities', activeTab: 'tabUnits', cityId: String(townId), currentCityId: String(cityId), backgroundView: 'city', templateView: 'relatedCities', actionRequest: String(currentToken() ?? ''), ajax: '1' });
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    let text;
+    try { const res = await fetch(`/?${q.toString()}`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); text = await res.text(); }
+    catch (e) { return false; }
+    finally { clearTimeout(timer); }
+    keepToken(text);
+    let arr; try { arr = JSON.parse(text); } catch (e) { return false; }
+    const ab = parseAbroad(arr, Number(townId));
+    if (!ab || ab.cityId !== Number(townId)) return false;
+    tnt.core.bus.emit('ikariam:abroad.seen', ab, 'ikariam');
+    return true;
+}
 function afterOrder() { try { tnt.ikariam.lastOrderAt = Date.now(); } catch (e) { /* only a hint: the departure time of the new movement */ } [800, 5000].forEach(t => setTimeout(() => { Promise.resolve(refreshTroopsQ()).catch(() => {}); }, t)); return true; }
 const refreshFleetQ = serial(refreshFleet);
 const fetchBattleQ = serial(fetchBattle);
@@ -578,6 +597,7 @@ tnt.ikariam.do = {
     header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: serial(prepareTransport), send: serial(sendTransport) },
     fleet: { refresh: refreshFleetQ, afterSend },
+    military: { readAbroad: serial(readAbroad) },
     troops: { refresh: refreshTroopsQ, afterOrder, deploy: serial(deployTroops) },
     training: { read: serial(readTraining), order: serial(orderTraining) },
     wine: { read: serial(readWine), set: serial(setWine) },

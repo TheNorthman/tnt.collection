@@ -205,6 +205,13 @@ export function createGetters(observer, live = {}, facts = { get: () => null }, 
                 fleets: () => storedList('movements.fleets', 'fleets'),
                 // Soldiers and war ships on their way, as the General's Troop movements last showed them: { events: [...], observedAt } | null
                 troops: () => storedList('movements.troops', 'events'),
+                // Our units standing in foreign towns, as each "Occupied Town" window last showed them:
+                // { <townId>: { name, ownerId, owner, rows: [{ kind, homeId, units, goldPerHour }], garrison, observedAt } }
+                abroad: () => {
+                    const out = {};
+                    for (const [k, f] of Object.entries(facts.all?.('player') || {})) if (k.startsWith('abroad.')) out[k.slice(7)] = { ...f.value, observedAt: f.at };
+                    return freeze(JSON.parse(JSON.stringify(out)));
+                },
                 city: (id) => { id = resolve(id); return withMeta(id, 'military', (c) => c.military); }, transporters: () => { const t = observer.snapshot().transporters; if (!t) return storedGroup('transporters'); return t ? freeze({ free: t.free, max: t.max, freeFreighters: t.freeFreighters, maxFreighters: t.maxFreighters, observedAt: observer.snapshot().observedAt.transporters }) : null; } }
         }
     };

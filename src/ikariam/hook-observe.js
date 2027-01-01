@@ -9,6 +9,7 @@ import { parseBattleReply } from './battleView.js';
 import { parseSpyReply } from './spyView.js';
 import { parseMuseumMoods } from './museumView.js';
 import { parseTroopMovements } from './troopView.js';
+import { parseAbroad } from './abroadView.js';
 import { tnt } from '../core/tnt.js';
 import { createObserver } from './observer.js';
 import { probeReply, scanKeys } from './movementProbe.js';
@@ -129,6 +130,7 @@ function startFacts() {
     bus.on('ikariam:city.refreshed', (e) => { if (e.payload.parts.includes('header')) { const sn = observer.snapshot(); townFacts.headerPlayer(sn.player, sn.transporters, Date.now()); } });
     bus.on('ikariam:fleet.seen', (e) => townFacts.fleets(toMovements(e.payload).fleets, Date.now()));
     bus.on('ikariam:troops.seen', (e) => townFacts.troops(e.payload.events, Date.now()));
+    bus.on('ikariam:abroad.seen', (e) => townFacts.abroad(e.payload, Date.now()));
     islandFacts.load();
     const keepIsland = () => tnt.ikariam.islands.record(observer.snapshot().island, Date.now());
     bus.on('ikariam:island.refreshed', keepIsland);
@@ -207,6 +209,8 @@ tnt.ikariam.install = function () {
                 if (bt) tnt.core.bus.emit('ikariam:battle.seen', bt, 'ikariam');
                 const tm = parseTroopMovements(arr);   // General's Troop movements list: soldiers and ships on their way
                 if (tm) tnt.core.bus.emit('ikariam:troops.seen', tm, 'ikariam');
+                const ab = parseAbroad(arr);   // "Occupied Town" window: our units standing there
+                if (ab) tnt.core.bus.emit('ikariam:abroad.seen', ab, 'ikariam');
                 // an order of the Deploy / Defend dialogs was accepted: read the list at once (the reply itself holds no unit numbers)
                 const views = arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1])).map(t => String(t[1][0]));
                 if (views.some(v => ORDER_VIEWS.test(v))) onReply.orderOpen = Date.now();
@@ -277,10 +281,13 @@ tnt.ikariam.install = function () {
         tnt.debug?.probe?.('abroad: window on screen (open an Occupied Town window, then copy the report)', () => { const mv = typeof document !== 'undefined' && document.querySelector('#mainview'); if (!mv || !/Own Units|Garrison Units|Occupied (Town|Cities|Ports)/.test(mv.textContent || '')) return 'not open'; const box = mv.closest('.mainContentScroll, .mainContent, .contentBox01h') || mv; return { containerId: mv.parentElement?.closest('[id]')?.id || null, html: box.innerHTML.replace(/\s+/g, ' ').slice(0, 14000) }; });
         tnt.debug?.probe?.('world map: islands on screen (open Show World, then copy the report)', () => {
             const map = typeof document !== 'undefined' && (document.querySelector('#worldmap_iso') || document.querySelector('#worldmap'));
-            if (!map || !document.querySelector('[id^="tile_"], [href*="clickIsland"]')) return 'not open';
-            const cut = (el) => el.outerHTML.replace(/\s+/g, ' ').slice(0, 700);
-            const tiles = [...document.querySelectorAll('[id^="tile_"]')], marked = tiles.filter(el => /flag|own|marker|occup/i.test(el.innerHTML + el.className));
-            return { mapId: map.id, mapStyle: map.getAttribute('style'), parents: [map.parentElement?.id, map.parentElement?.parentElement?.id], tiles: tiles.length, markedTiles: marked.slice(0, 5).map(cut), otherTiles: tiles.filter(el => el.innerHTML && !marked.includes(el)).slice(0, 2).map(cut), links: [...document.querySelectorAll('[href*="clickIsland"]')].slice(0, 5).map(cut) };
+            if (!map || !document.querySelector('div[id^="tile_"]')) return 'not open';
+            const cut = (el) => el.outerHTML.replace(/\s+/g, ' ').slice(0, 900);
+            const tiles = [...document.querySelectorAll('div[id^="tile_"]')], islands = tiles.filter(el => !el.classList.contains('oceanTile'));
+            const marked = islands.filter(el => [...el.querySelectorAll('[id^="marking_"], [id^="owner_"]')].some(x => x.className.trim() || x.innerHTML));
+            let screen = null; try { const sc = ikariam.getScreen(); screen = { keys: Object.keys(sc).slice(0, 60), data: sc.data && Object.keys(sc.data).slice(0, 30), sample: sc.data ? JSON.stringify(sc.data).slice(0, 1500) : null }; } catch (e) { screen = String(e && e.message); }
+            const chain = []; for (let el = tiles[0].parentElement; el && chain.length < 5; el = el.parentElement) chain.push(`${el.tagName} #${el.id} .${el.className} style=${el.getAttribute('style')}`);
+            return { tiles: tiles.length, islandTiles: islands.length, marked: marked.slice(0, 6).map(cut), unmarked: islands.filter(el => !marked.includes(el)).slice(0, 3).map(cut), parents: chain, screen };
         });
         tnt.debug?.probe?.('replies: everything beyond routine updates (last 14: feedback, other methods, views)', () => onReply.notes || []);
         tnt.debug?.probe?.('replies: last 8 (what a click loads)', () => onReply.ring || []);

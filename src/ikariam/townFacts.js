@@ -9,7 +9,7 @@
 // workshop.damage.<unit>, workshop.armor.<unit>, workshop.cargo.<ship> (upgrade levels the player has, workshopWatch.js),
 // view.<building>.<figure> (Temple, Black Market, Trading Post, Embassy views, viewFactsWatch.js),
 // player: research.done.<id>, research.points, research.perHour, research.scientists, research.area.<type>, upkeep.army, upkeep.fleet (research discount in %),
-// player: finances.<figure> and transporters.<figure> (header of every reply), movements.fleets (Trade Fleet), movements.troops
+// player: finances.<figure> and transporters.<figure> (header of every reply), abroad.<town id> (Occupied Town window), movements.fleets (Trade Fleet), movements.troops
 // (General's Troop movements), both with the arrival as a time,
 // build.queue (upgrades waiting in the premium building queue: { count, items: [{ position, level }] }, queueWatch.js).
 import { growthOf } from '../shared/growth.js';
@@ -92,6 +92,8 @@ export function createTownFacts({ facts, academyLevel = () => null }) {
         // fleets: toMovements(...).fleets; troops: the events of parseTroopMovements (seconds left, turned into the arrival time here)
         fleets(fleets, at) { facts.put('player', { 'movements.fleets': fleets }, { source: 'tradeFleet', at }); },
         troops(events, at) { facts.put('player', { 'movements.troops': (events || []).map(({ inSec, ...e }) => ({ ...e, arriveAt: Number.isFinite(inSec) ? at + inSec * 1000 : null })) }, { source: 'troopMovements', at }); },
+        // the "Occupied Town" window of one foreign town (parseAbroad): our units there, and the garrison
+        abroad({ cityId, ...seen }, at) { facts.put('player', { [`abroad.${cityId}`]: seen }, { source: 'occupiedTown', at }); },
         // TNT sent goods or ordered units from a town whose reply is not read: the stored stock is lowered until the game is seen again
         // (worked out by TNT, so its source is 'sent'; a town never seen stays unknown)
         spent(id, amounts, at) {

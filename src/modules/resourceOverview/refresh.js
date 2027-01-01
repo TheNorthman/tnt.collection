@@ -9,4 +9,4 @@ export function drawSoon() {
     if (timer !== null) return;
     timer = setTimeout(() => { timer = null; if (tnt.dataCollector.drawn === drawnAtChange) try { tnt.dataCollector.show(); } catch (e) { tnt.core.debug?.warn?.(`[TNT] tables not drawn: ${e && e.message}`, 1); } }, 0);
 }
-tnt.core.bus.on('ikariam:data.changed', (e) => { if (tnt.data.storage.city?.[e.payload.cityId] && !e.payload.batch) drawSoon(); });
+tnt.core.bus.on('ikariam:data.changed', (e) => { const abroad = (e.payload.fields || []).some(f => f.startsWith('abroad.')); if ((abroad || tnt.data.storage.city?.[e.payload.cityId]) && !e.payload.batch) drawSoon(); });

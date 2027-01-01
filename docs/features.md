@@ -372,7 +372,7 @@ Short overview; the exact wording and the dev number of each change are in `CHAN
 - **Quick send of troops** (dev.62, dev.65, dev.67, dev.105, dev.130): click a unit cell or the total cell to select, click a town to deploy; the amount is clamped to the game's deployment-form slider maximum, the toast says when the game had fewer units than the table, and a refused deployment says why. The dev report lists the ledger bookings (dev.131).
 - **Military window** (dev.116-117): the luxury good picture sits before every town name TNT can resolve (movement origin and target, Occupied Cities/Ports); `shared/townGood.js`.
 - **Spies abroad** (dev.108-118): owner and coordinates of a target town are resolved by town id (`shared/spyTarget.js`: header list, island on screen, player records, battles); towns we occupy keep their foreign owner and show "occupied by you (land/sea)" derived from won battles (assumed). The Status column was removed (dev.74).
-- **Abroad list** (dev.74): a foldable list above the Army and Navy tables with the towns of the game's town list that are not ours (occupied towns and any other foreign town), owner, land/sea and units on their way. Units stationed there are not read yet.
+- **Abroad list** (dev.74): a foldable list above the Army and Navy tables with the towns of the game's town list that are not ours (occupied towns and any other foreign town), owner, land/sea and units on their way. From dev.75 it also shows your units and ships standing there, per home town, with gold per hour (read from the "Occupied Town" window).
 - **Confirmation bubbles fixed** (dev.128): the game's Yes/Cancel bubbles (Military > Occupied cities) are clickable again; TNT only ignores the mouse on hover tips.
 
 **Intelligence Center**
