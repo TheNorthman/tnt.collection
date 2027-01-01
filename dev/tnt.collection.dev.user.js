@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.115
+// @version      3.6.0-dev.117
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -9325,6 +9325,7 @@ ${line2}
     done.push(...rekey(players, now));
     return done;
   }
+  var STATE_STYLE = { "?": { c: "#8a7a5a", bg: "#EFE6CC", t: "?" }, friend: { c: "#1d7a1d", bg: "#DDF0D0", t: "friend" }, neutral: { c: "#5d6670", bg: "#E4E7EA", t: "neutral" }, enemy: { c: "#b52a2a", bg: "#F6D6D2", t: "enemy" } };
 
   // src/modules/playerTracker/playerTracker.js
   var esc4 = (t) => String(t ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
@@ -9718,7 +9719,6 @@ ${line2}
   var nav = { v: "dash" };
   var ownIslandIds = () => new Set(Object.values(tnt.data.storage.city || {}).map((c) => c && c.islandId).filter(Boolean));
   var PALETTE = ["#8fb8e0", "#f2c744", "#c79ee0", "#ea9b6b", "#7fd0cf", "#e0a0b8", "#b5c97a", "#a5a5d8"];
-  var STATE_STYLE = { "?": { c: "#8a7a5a", bg: "#EFE6CC", t: "?" }, friend: { c: "#1d7a1d", bg: "#DDF0D0", t: "friend" }, neutral: { c: "#5d6670", bg: "#E4E7EA", t: "neutral" }, enemy: { c: "#b52a2a", bg: "#F6D6D2", t: "enemy" } };
   var awayTip = (rec) => {
     const a = awayStatus(rec);
     if (!a) return "";
@@ -16629,14 +16629,21 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
     b.innerHTML = `<span style="position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);font:bold 10px Arial,sans-serif;color:#000;background:#fdf7dd;border:1px solid #542c0f;border-radius:3px;padding:0 2px;white-space:nowrap;pointer-events:none">${unitTotal(box2.units).toLocaleString()}</span>`;
     return b;
   }
+  function chipStyle2(s) {
+    if (s.own) return { c: "#1d7a1d", bg: "#DDF0D0" };
+    const seen = tnt.ikariam.get.military?.abroad?.()?.[s.townId] || {};
+    const records = Object.values(tnt.data.storage.playerTracker?.players || {});
+    const rec = records.find((r) => seen.ownerId && Number(r.ownerId) === Number(seen.ownerId)) || records.find((r) => seen.owner && r.name === seen.owner);
+    return STATE_STYLE[rec?.state] || STATE_STYLE["?"];
+  }
   function card(key2, townStacks) {
-    const { name, own } = townStacks[0].s;
+    const { name } = townStacks[0].s, st = chipStyle2(townStacks[0].s);
     const c = document.createElement("div");
     c.className = "tnt_world_town";
     c.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:2px;padding-bottom:11px;";
     const label = document.createElement("div");
     label.textContent = name;
-    label.style.cssText = `padding:0 5px;border:1px solid ${own ? "#542c0f" : "#fff"};border-radius:3px;background:${own ? "#DBBE8C" : "#8b1a1a"};color:${own ? "#000" : "#fff"};font:bold 11px/14px Arial,sans-serif;white-space:nowrap;box-shadow:1px 1px 3px rgba(0,0,0,.4);`;
+    label.style.cssText = `padding:0 6px;border:1px solid ${st.c};border-radius:8px;background:${st.bg};color:${st.c};font:bold 11px/15px Arial,sans-serif;white-space:nowrap;box-shadow:1px 1px 3px rgba(0,0,0,.4);`;
     const row = document.createElement("div");
     row.style.cssText = "display:flex;gap:2px;";
     for (const kind of ["army", "fleet"]) row.append(...townStacks.filter((x) => x.s.kind === kind).flatMap(({ s, at }) => boxesOf(kind, s).map((b, i) => button(key2, kind, s, at, b, i))));
@@ -16653,7 +16660,7 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
         towns3.get(s.townId).push({ s, at });
       });
       const cards = [...towns3.values()].map((t) => card(key2, t));
-      const sig = cards.map((c) => c.textContent + [...c.querySelectorAll(".tnt_world_btn")].map((b) => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join("|")).join("/");
+      const sig = cards.map((c) => c.firstChild.style.color + c.textContent + [...c.querySelectorAll(".tnt_world_btn")].map((b) => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join("|")).join("/");
       let box2 = el.querySelector(":scope > .tnt_world");
       if ((box2?.dataset.sig || "") === sig) continue;
       box2?.remove();

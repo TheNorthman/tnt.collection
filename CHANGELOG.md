@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### World view names in the player chip colours (3.6.0-dev.117)
+- The town names on the world view use the colours of the player chips: your own towns like "me", towns abroad by the owner's state (friend, neutral, enemy or not set).
+
 ### World view labels without boxes (3.6.0-dev.115)
 - Each town's name sits centred above its buttons, without a box around them, and army and navy buttons are side by side in one line.
 

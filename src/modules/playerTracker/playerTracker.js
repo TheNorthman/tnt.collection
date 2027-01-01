@@ -14,7 +14,7 @@ import { mergeSpies } from '../../ikariam/spyView.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { TNT_BUILDING_INFO } from '../../shared/buildingInfo.js';
-import { newRecord, observeCityView, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, awayStatus, describe, islandPlayerRefs, occupierRefs, townOwnerByName, observeOccupation, observeScores, SCORE_FIELDS, observeHighscore, reconcileRenames, rekey, recKey, findRecord, idOf } from '../../shared/playerTrack.js';
+import { newRecord, observeCityView, observeIsland, observeMine, donationPerDay, donationList, mineName, totalDonated, townList, awayStatus, describe, islandPlayerRefs, occupierRefs, townOwnerByName, observeOccupation, observeScores, SCORE_FIELDS, observeHighscore, reconcileRenames, rekey, recKey, findRecord, idOf, STATE_STYLE } from '../../shared/playerTrack.js';
 // playerTracker: follow other players and see how they change over time (a leech who barely donates, a rival growing).
 //  - pick: a star next to the player's name in the mine dialog's "Other players on this island" table
 //  - record: passive. Every time an island view or mine dialog comes through (no extra game requests) the tracked player's towns on that
@@ -295,7 +295,6 @@ function box(rec) {
 let nav = { v: 'dash' };   // { v: 'dash' } | { v: 'messages' } | { v: 'island', id } | { v: 'player', name } | { v: 'battles' } | { v: 'battle', key }
 const ownIslandIds = () => new Set(Object.values(tnt.data.storage.city || {}).map(c => c && c.islandId).filter(Boolean));
 const PALETTE = ['#8fb8e0', '#f2c744', '#c79ee0', '#ea9b6b', '#7fd0cf', '#e0a0b8', '#b5c97a', '#a5a5d8'];
-const STATE_STYLE = { '?': { c: '#8a7a5a', bg: '#EFE6CC', t: '?' }, friend: { c: '#1d7a1d', bg: '#DDF0D0', t: 'friend' }, neutral: { c: '#5d6670', bg: '#E4E7EA', t: 'neutral' }, enemy: { c: '#b52a2a', bg: '#F6D6D2', t: 'enemy' } };
 // vacation / inactive badge from the island view's town status (shown next to the name; the frame is dimmed a little)
 const awayTip = (rec) => { const a = awayStatus(rec); if (!a) return '';
     return esc(`On ${a.kind} (the whole account, seen on one of his towns). ${a.since ? 'Seen changing to this ' + ago(a.since) + ' ago' : 'Already so when first seen'}; last seen ${ago(a.seen)} ago.`); };

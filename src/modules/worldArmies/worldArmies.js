@@ -7,6 +7,7 @@ import { unitCodeOf } from '../../ikariam/troopView.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { abroadTowns } from '../../shared/abroad.js';
 import { forcesByIsland } from '../../shared/armyMap.js';
+import { STATE_STYLE } from '../../shared/playerTrack.js';
 import { forceBoxes, boxColor, fullSet, FULL_FORCES, HANDLE_PICTURE as PICTURE } from '../../shared/fullForce.js';
 import { deployFrom, menu, bind as bindTroopSend } from '../resourceOverview/troopSend.js';
 
@@ -41,15 +42,24 @@ function button(key, kind, stack, stackAt, box, index) {
     return b;
 }
 
-// one group per town: its name centred above its army buttons and navy buttons in one line. Names of towns abroad are red, as their rows
+// the chip colours of the town's player: "me" for own towns, else the state set for the owner in the Intelligence Center
+function chipStyle(s) {
+    if (s.own) return { c: '#1d7a1d', bg: '#DDF0D0' };
+    const seen = tnt.ikariam.get.military?.abroad?.()?.[s.townId] || {};
+    const records = Object.values(tnt.data.storage.playerTracker?.players || {});
+    const rec = records.find(r => seen.ownerId && Number(r.ownerId) === Number(seen.ownerId)) || records.find(r => seen.owner && r.name === seen.owner);
+    return STATE_STYLE[rec?.state] || STATE_STYLE['?'];
+}
+
+// one group per town: its name centred above its army buttons and navy buttons in one line. The name has the colours of the player chips
 function card(key, townStacks) {
-    const { name, own } = townStacks[0].s;
+    const { name } = townStacks[0].s, st = chipStyle(townStacks[0].s);
     const c = document.createElement('div');
     c.className = 'tnt_world_town';
     c.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:2px;padding-bottom:11px;';
     const label = document.createElement('div');
     label.textContent = name;
-    label.style.cssText = `padding:0 5px;border:1px solid ${own ? '#542c0f' : '#fff'};border-radius:3px;background:${own ? '#DBBE8C' : '#8b1a1a'};color:${own ? '#000' : '#fff'};font:bold 11px/14px Arial,sans-serif;white-space:nowrap;box-shadow:1px 1px 3px rgba(0,0,0,.4);`;
+    label.style.cssText = `padding:0 6px;border:1px solid ${st.c};border-radius:8px;background:${st.bg};color:${st.c};font:bold 11px/15px Arial,sans-serif;white-space:nowrap;box-shadow:1px 1px 3px rgba(0,0,0,.4);`;
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;gap:2px;';
     for (const kind of ['army', 'fleet']) row.append(...townStacks.filter(x => x.s.kind === kind).flatMap(({ s, at }) => boxesOf(kind, s).map((b, i) => button(key, kind, s, at, b, i))));
@@ -64,7 +74,7 @@ function draw() {
         const towns = new Map();
         (forces[key] || []).forEach((s, at) => { if (!towns.has(s.townId)) towns.set(s.townId, []); towns.get(s.townId).push({ s, at }); });
         const cards = [...towns.values()].map(t => card(key, t));
-        const sig = cards.map(c => c.textContent + [...c.querySelectorAll('.tnt_world_btn')].map(b => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join('|')).join('/');
+        const sig = cards.map(c => c.firstChild.style.color + c.textContent + [...c.querySelectorAll('.tnt_world_btn')].map(b => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join('|')).join('/');
         let box = el.querySelector(':scope > .tnt_world');
         if ((box?.dataset.sig || '') === sig) continue;
         box?.remove();

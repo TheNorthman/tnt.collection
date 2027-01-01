@@ -364,3 +364,6 @@ export function reconcileRenames(players, pairs, now = Date.now()) {
     done.push(...rekey(players, now));
     return done;
 }
+
+// colours of the player state chips (Intelligence Center, town names on the world view)
+export const STATE_STYLE = { '?': { c: '#8a7a5a', bg: '#EFE6CC', t: '?' }, friend: { c: '#1d7a1d', bg: '#DDF0D0', t: 'friend' }, neutral: { c: '#5d6670', bg: '#E4E7EA', t: 'neutral' }, enemy: { c: '#b52a2a', bg: '#F6D6D2', t: 'enemy' } };
