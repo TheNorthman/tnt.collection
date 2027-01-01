@@ -313,9 +313,9 @@ const refreshTroopsQ = serial(refreshTroops);
 
 // Read-only: the "Occupied Town" window of one foreign town, fetched like the game's own request but never shown ("abroad.seen").
 async function readAbroad(townId) {
-    const cityId = tnt.ikariam.observer.snapshot().cityId;
-    if (!cityId || !townId) return false;
-    const q = new URLSearchParams({ view: 'relatedCities', activeTab: 'tabUnits', cityId: String(townId), currentCityId: String(cityId), backgroundView: 'city', templateView: 'relatedCities', actionRequest: String(currentToken() ?? ''), ajax: '1' });
+    if (!townId) return false;
+    // as the game asks it: the occupied town is named as the current one too; naming an own town gave a window without our units
+    const q = new URLSearchParams({ view: 'relatedCities', activeTab: 'tabUnits', cityId: String(townId), currentCityId: String(townId), backgroundView: 'city', templateView: 'relatedCities', actionRequest: String(currentToken() ?? ''), ajax: '1' });
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
     let text;
     try { const res = await fetch(`/?${q.toString()}`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); text = await res.text(); }
@@ -323,7 +323,8 @@ async function readAbroad(townId) {
     finally { clearTimeout(timer); }
     keepToken(text);
     let arr; try { arr = JSON.parse(text); } catch (e) { return false; }
-    const ab = parseAbroad(arr, Number(townId));
+    const ab = parseAbroad(arr);
+    tnt.debug?.report?.(`abroad: read by TNT (town ${townId})`, { at: new Date().toTimeString().slice(0, 8), length: text.length, parsed: ab, html: String(arr.find(t => Array.isArray(t) && t[0] === 'changeView')?.[1]?.[1] ?? '').replace(/\s+/g, ' ').slice(0, 5000) });
     if (!ab || ab.cityId !== Number(townId)) return false;
     tnt.core.bus.emit('ikariam:abroad.seen', ab, 'ikariam');
     return true;

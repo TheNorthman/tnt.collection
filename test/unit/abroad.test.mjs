@@ -19,5 +19,6 @@ test('lists foreign towns of the town list with owner and movements on their way
     assert.equal(list[0].owner, 'Star Fleet');
     assert.equal(list[0].occupied, true);
     assert.equal(list[0].soldiers, 5);
+    assert.equal(list[0].readAt, null);
     assert.deepEqual([list[0].x, list[0].y], [32, 5]);
 });

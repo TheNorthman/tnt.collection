@@ -7,9 +7,18 @@ import { unitCodeOf } from '../../ikariam/troopView.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { abroadTowns } from '../../shared/abroad.js';
 import { forcesByIsland } from '../../shared/armyMap.js';
+import { forceBoxes, boxColor, fullSet, FULL_FORCES } from '../../shared/fullForce.js';
 import { deployFrom, menu, bind as bindTroopSend } from '../resourceOverview/troopSend.js';
 
-const PICTURE = { army: '/cdn/all/both/minimized/militaryAdvisor.png', fleet: '/cdn/all/both/characters/fleet/60x60/ship_ram_faceright.png' };
+// the same pictures and colours as the Big Full Army / Navy handles of the tables
+const PICTURE = { army: '/cdn/all/both/minimized/militaryAdvisor.png) no-repeat center/20px 20px', fleet: '/cdn/all/both/characters/fleet/60x60/ship_ram_faceright.png) no-repeat center/22px 22px' };
+// green when one of the towns holds a full army / navy, orange for an incomplete one, red when only units outside the set are there
+const colorOf = (kind, stacks) => {
+    const set = fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults);
+    const boxes = stacks.flatMap(s => forceBoxes(s.units, set));
+    const best = boxes.find(b => b.full) || boxes.find(b => !b.extra) || boxes[0];
+    return best ? boxColor(best) : boxColor({ extra: true });
+};
 const LABEL = { army: 'Army', fleet: 'Navy' };
 let forces = {}, drag = null;
 
@@ -30,7 +39,7 @@ function button(key, kind, stacks) {
     b.className = 'tnt_world_btn';
     b.dataset.island = key; b.dataset.kind = kind;
     b.title = `${LABEL[kind]} on ${key}\n${stacks.map(about).join('\n')}`;
-    b.style.cssText = `position:relative;width:28px;height:28px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:1px 1px 3px rgba(0,0,0,.5);background:url(${PICTURE[kind]}) no-repeat center/22px 22px,${stacks.some(s => !s.own) ? '#f2b8b0' : '#f3e6bd'};`;
+    b.style.cssText = `position:relative;box-sizing:border-box;width:26px;height:26px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${PICTURE[kind]},${colorOf(kind, stacks)};`;
     b.innerHTML = `<span style="position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);font:bold 10px Arial,sans-serif;color:#000;background:#fdf7dd;border:1px solid #542c0f;border-radius:3px;padding:0 2px;white-space:nowrap;pointer-events:none">${total.toLocaleString()}</span>`;
     return b;
 }

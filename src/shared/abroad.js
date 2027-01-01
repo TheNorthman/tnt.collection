@@ -13,7 +13,8 @@ export function abroadTowns({ cities = [], island = null, records = [], battles 
         const coming = (moves || []).filter(e => e.own && !e.hostile && !e.returning && Number(e.to?.id) === Number(c.id) && e.arriveAt > now);
         return {
             id: Number(c.id), name: t.town || c.name || `town ${c.id}`, x: t.x, y: t.y, owner: t.owner || seen?.[c.id]?.owner || '', ally: t.ally,
-            rows: seen?.[c.id]?.rows || [], readAt: seen?.[c.id]?.observedAt || null,
+            // a reading without rows and without the town's own link is not a reading (dev.76 stored such empties)
+            rows: seen?.[c.id]?.rows || [], readAt: seen?.[c.id] && (seen[c.id].rows?.length || seen[c.id].name) ? seen[c.id].observedAt : null,
             occupied, how, relationship: c.relationship,
             soldiers: coming.reduce((a, e) => a + (e.soldiers || 0), 0), warShips: coming.reduce((a, e) => a + (e.warShips || 0), 0)
         };

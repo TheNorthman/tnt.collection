@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Units abroad read again, world view button colours (3.6.0-dev.78)
+- Ronny: the Abroad rows stayed empty. TNT's own read of the Occupied Town window named one of our towns as the current one; it now asks as the game does (the occupied town), and an empty answer without the town is no longer kept. Dev report: "abroad: read by TNT". The cause is assumed until seen working in the game.
+- Ronny: the world view buttons have the same pictures and colours as the Army / Navy handles of the tables (green full, orange incomplete, red only other units).
+- Unverified in the game.
+
 ### Army and navy buttons on the world view (3.6.0-dev.77)
 - Ronny: on Show World, each island where you have soldiers or war ships gets an army and/or navy button with the count (own towns and towns abroad; red when some of them are abroad). Hover for the towns and units.
 - Drag a button onto another island to get your towns there; choosing one and a source town sends all of that town's units with the game's "Deploy troops" (a real send). Moving into or out of a foreign town is not offered yet.

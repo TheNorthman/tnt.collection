@@ -135,7 +135,7 @@ async function read(all) {
     const api = tnt.ikariam.do?.military;
     if (reading || !api) return;
     const now = Date.now();
-    const todo = towns().filter(t => all || ((!t.readAt || now - t.readAt > STALE) && now - (tried.get(t.id) || 0) > STALE));
+    const todo = towns().filter(t => all || ((!t.readAt || !t.rows.length || now - t.readAt > STALE) && now - (tried.get(t.id) || 0) > STALE));
     if (!todo.length) return;
     reading = true; redraw();
     try { for (const t of todo) { tried.set(t.id, Date.now()); await api.readAbroad(t.id); } } catch (e) { /* shown as not read */ }

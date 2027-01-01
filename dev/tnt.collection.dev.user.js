@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.77
+// @version      3.6.0-dev.78
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6547,9 +6547,8 @@
   }
   var refreshTroopsQ = serial(refreshTroops);
   async function readAbroad(townId) {
-    const cityId = tnt.ikariam.observer.snapshot().cityId;
-    if (!cityId || !townId) return false;
-    const q = new URLSearchParams({ view: "relatedCities", activeTab: "tabUnits", cityId: String(townId), currentCityId: String(cityId), backgroundView: "city", templateView: "relatedCities", actionRequest: String(currentToken() ?? ""), ajax: "1" });
+    if (!townId) return false;
+    const q = new URLSearchParams({ view: "relatedCities", activeTab: "tabUnits", cityId: String(townId), currentCityId: String(townId), backgroundView: "city", templateView: "relatedCities", actionRequest: String(currentToken() ?? ""), ajax: "1" });
     const ctl = new AbortController(), timer3 = setTimeout(() => ctl.abort(), 12e3);
     let text3;
     try {
@@ -6567,7 +6566,8 @@
     } catch (e) {
       return false;
     }
-    const ab = parseAbroad(arr, Number(townId));
+    const ab = parseAbroad(arr);
+    tnt.debug?.report?.(`abroad: read by TNT (town ${townId})`, { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), length: text3.length, parsed: ab, html: String(arr.find((t) => Array.isArray(t) && t[0] === "changeView")?.[1]?.[1] ?? "").replace(/\s+/g, " ").slice(0, 5e3) });
     if (!ab || ab.cityId !== Number(townId)) return false;
     tnt.core.bus.emit("ikariam:abroad.seen", ab, "ikariam");
     return true;
@@ -9976,7 +9976,7 @@ ${line}
     const mePts = me && seriesOf(me, mk2).map(([t, p]) => ({ t, p })).filter((x) => x.t >= from);
     if (mePts && mePts.length >= 2) all.push({ name: me.name, me: true, pts: mePts, gain: mePts[mePts.length - 1].p - mePts[0].p, pct: mePts[0].p > 0 ? (mePts[mePts.length - 1].p - mePts[0].p) / mePts[0].p * 100 : 0 });
     const rankOf = (l) => all.filter((x) => !x.me && x.gain > l.gain).length;
-    const colorOf = (l) => l.me ? "#222" : rankOf(l) < GRAPH_COLORS.length ? GRAPH_COLORS[rankOf(l)] : GRAPH_GREY;
+    const colorOf2 = (l) => l.me ? "#222" : rankOf(l) < GRAPH_COLORS.length ? GRAPH_COLORS[rankOf(l)] : GRAPH_GREY;
     const sel2 = (tnt.data.storage.playerTracker || {}).graphSel || "all";
     const others = all.filter((l) => !l.me).sort((a, b) => a.gain - b.gain);
     const presetOut = focus ? new Set(others.filter((l) => l.name !== focus && !pgShown.has(l.name)).map((l) => l.name)) : new Set(sel2 === "me" ? others.map((l) => l.name) : sel2 === "top5" ? others.slice(0, Math.max(0, others.length - 5)).map((l) => l.name) : sel2 === "small5" ? others.slice(5).map((l) => l.name) : []);
@@ -10006,7 +10006,7 @@ ${line}
       const zero = lo < 0 ? `<line x1="4" x2="${W - 4}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="#8a7a5a" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>` : "";
       const strong = (l) => l.me || rankOf(l) < GRAPH_COLORS.length;
       const poly = zero + lines2.slice().sort((a, b) => strong(a) - strong(b) || (a.me ? 1 : 0) - (b.me ? 1 : 0)).map((l) => {
-        return `<polyline fill="none" stroke="${colorOf(l)}" stroke-width="${l.me ? 3 : strong(l) ? 2.2 : 1}" ${l.me ? 'stroke-dasharray="6 3" ' : ""}${strong(l) ? "" : 'opacity="0.8" '}vector-effect="non-scaling-stroke" points="${l.pts.map((x) => `${X(x.t).toFixed(1)},${Y(norm2(l, x)).toFixed(1)}`).join(" ")}"><title>${esc4(l.me ? "Me" : l.name)}</title></polyline>`;
+        return `<polyline fill="none" stroke="${colorOf2(l)}" stroke-width="${l.me ? 3 : strong(l) ? 2.2 : 1}" ${l.me ? 'stroke-dasharray="6 3" ' : ""}${strong(l) ? "" : 'opacity="0.8" '}vector-effect="non-scaling-stroke" points="${l.pts.map((x) => `${X(x.t).toFixed(1)},${Y(norm2(l, x)).toFixed(1)}`).join(" ")}"><title>${esc4(l.me ? "Me" : l.name)}</title></polyline>`;
       }).join("");
       const chart = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${H}px;display:block;background:#fbf4dc;border:1px solid #d9c98f">${grid}${poly}</svg>`;
       if (full) {
@@ -10025,7 +10025,7 @@ ${line}
     const shown = full ? byBig : byBig.filter((l, i) => i < 12 || l.me || focus && l.name === focus);
     const legItem = (l) => {
       const off = isOff(l);
-      return `<a class="tntPtGo" ${focus ? "data-pg-line" : "data-graph-hide"}="${esc4(l.name)}"${!focus && presetOut.has(l.name) ? ' data-preset-off="1"' : ""} title="Click to ${off ? "show" : "hide"} this line" style="display:flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;padding:1px 3px;border-bottom:1px dotted #e2d6a8;${off ? "opacity:.4;text-decoration:line-through" : ""}"><b style="color:${colorOf(l)};flex:none;width:12px;text-align:center">${l.me ? "\u2509" : "\u25A0"}</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;${l.me ? "font-weight:bold" : ""}">${l.me ? "Me" : esc4(l.name)}</span><span title="Latest reading" style="flex:none;width:84px;text-align:right;font-variant-numeric:tabular-nums">${fmt2(l.pts[l.pts.length - 1].p)}</span><span style="flex:none;width:76px;text-align:right;font-variant-numeric:tabular-nums">${l.gain > 0 ? "+" : ""}${fmt2(l.gain)}</span><span style="flex:none;width:46px;text-align:right;color:${COLOR.dim};font-variant-numeric:tabular-nums">${l.pct ? `${l.pct > 0 ? "+" : ""}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%` : ""}</span></a>`;
+      return `<a class="tntPtGo" ${focus ? "data-pg-line" : "data-graph-hide"}="${esc4(l.name)}"${!focus && presetOut.has(l.name) ? ' data-preset-off="1"' : ""} title="Click to ${off ? "show" : "hide"} this line" style="display:flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;padding:1px 3px;border-bottom:1px dotted #e2d6a8;${off ? "opacity:.4;text-decoration:line-through" : ""}"><b style="color:${colorOf2(l)};flex:none;width:12px;text-align:center">${l.me ? "\u2509" : "\u25A0"}</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;${l.me ? "font-weight:bold" : ""}">${l.me ? "Me" : esc4(l.name)}</span><span title="Latest reading" style="flex:none;width:84px;text-align:right;font-variant-numeric:tabular-nums">${fmt2(l.pts[l.pts.length - 1].p)}</span><span style="flex:none;width:76px;text-align:right;font-variant-numeric:tabular-nums">${l.gain > 0 ? "+" : ""}${fmt2(l.gain)}</span><span style="flex:none;width:46px;text-align:right;color:${COLOR.dim};font-variant-numeric:tabular-nums">${l.pct ? `${l.pct > 0 ? "+" : ""}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%` : ""}</span></a>`;
     };
     const legHead = (() => {
       const th = (k, label, w, left) => `<a class="tntPtGo" data-graph-sort="${k}" title="Click to sort by ${label}" style="cursor:pointer;text-decoration:none;color:#542C0F;${left ? "flex:1" : `flex:none;width:${w}px;text-align:right`}">${label}${graphSort.k === k ? graphSort.dir < 0 ? " \u25BC" : " \u25B2" : ""}</a>`;
@@ -14069,8 +14069,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         y: t.y,
         owner: t.owner || seen?.[c.id]?.owner || "",
         ally: t.ally,
+        // a reading without rows and without the town's own link is not a reading (dev.76 stored such empties)
         rows: seen?.[c.id]?.rows || [],
-        readAt: seen?.[c.id]?.observedAt || null,
+        readAt: seen?.[c.id] && (seen[c.id].rows?.length || seen[c.id].name) ? seen[c.id].observedAt : null,
         occupied,
         how,
         relationship: c.relationship,
@@ -14269,7 +14270,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     const api2 = tnt.ikariam.do?.military;
     if (reading || !api2) return;
     const now = Date.now();
-    const todo = towns2().filter((t) => all || (!t.readAt || now - t.readAt > STALE) && now - (tried.get(t.id) || 0) > STALE);
+    const todo = towns2().filter((t) => all || (!t.readAt || !t.rows.length || now - t.readAt > STALE) && now - (tried.get(t.id) || 0) > STALE);
     if (!todo.length) return;
     reading = true;
     redraw2();
@@ -16137,7 +16138,13 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   }
 
   // src/modules/worldArmies/worldArmies.js
-  var PICTURE2 = { army: "/cdn/all/both/minimized/militaryAdvisor.png", fleet: "/cdn/all/both/characters/fleet/60x60/ship_ram_faceright.png" };
+  var PICTURE2 = { army: "/cdn/all/both/minimized/militaryAdvisor.png) no-repeat center/20px 20px", fleet: "/cdn/all/both/characters/fleet/60x60/ship_ram_faceright.png) no-repeat center/22px 22px" };
+  var colorOf = (kind, stacks) => {
+    const set = fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults);
+    const boxes = stacks.flatMap((s) => forceBoxes(s.units, set));
+    const best = boxes.find((b) => b.full) || boxes.find((b) => !b.extra) || boxes[0];
+    return best ? boxColor(best) : boxColor({ extra: true });
+  };
   var LABEL = { army: "Army", fleet: "Navy" };
   var forces = {};
   var drag2 = null;
@@ -16161,7 +16168,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     b.dataset.kind = kind;
     b.title = `${LABEL[kind]} on ${key2}
 ${stacks.map(about).join("\n")}`;
-    b.style.cssText = `position:relative;width:28px;height:28px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:1px 1px 3px rgba(0,0,0,.5);background:url(${PICTURE2[kind]}) no-repeat center/22px 22px,${stacks.some((s) => !s.own) ? "#f2b8b0" : "#f3e6bd"};`;
+    b.style.cssText = `position:relative;box-sizing:border-box;width:26px;height:26px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${PICTURE2[kind]},${colorOf(kind, stacks)};`;
     b.innerHTML = `<span style="position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);font:bold 10px Arial,sans-serif;color:#000;background:#fdf7dd;border:1px solid #542c0f;border-radius:3px;padding:0 2px;white-space:nowrap;pointer-events:none">${total.toLocaleString()}</span>`;
     return b;
   }
