@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.134
+// @version      3.6.0-dev.135
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7042,7 +7042,7 @@
     if (!info || info.destinationCityId !== d || !Object.keys(info.units).length) {
       const why = parseSendReply(text3);
       tnt.debug?.report?.(`missions: ${view} not readable`, { srcId: s, dstId: d, feedback: why.text, views: [...String(text3).matchAll(/\["(changeView|changeHTML)",\s*\["([A-Za-z]+)"/g)].map((m) => m[2]), tail: String(text3).slice(-500) });
-      return { ok: false, text: why.key ? `the game says: ${why.text}` : "the game gave no form for this mission" };
+      return { ok: false, unavailable: true, text: why.key ? `the game says: ${why.text}` : "the game gave no form for this mission" };
     }
     if (selectedTownOf(text3) !== s) {
       tnt.debug?.report?.("missions: form not for the town", { srcId: s, selected: selectedTownOf(text3) });
@@ -16842,6 +16842,21 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     for (let n2 = el; n2 && n2 !== doc.body; n2 = n2.parentElement) chain.push(`${n2.tagName}#${n2.id}.${n2.className} z=${zOf(n2)}`);
     return { chain, box: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] };
   });
+  function describeActions(doc = document) {
+    const word = (re) => [...doc.querySelectorAll("a, li, span, div, p")].find((el) => !el.closest('[class*="tnt"]') && re.test(el.textContent.trim()));
+    let box2 = word(/^Send out spy$/);
+    while (box2 && !/Diplomacy/.test(box2.textContent)) box2 = box2.parentElement;
+    if (!box2) return "not on screen: click another player\u2019s town on the island view, then copy the report";
+    const view = doc.defaultView, pictures = [];
+    for (const el of [box2, ...box2.querySelectorAll("*")]) {
+      for (const pseudo of [null, "::before", "::after"]) {
+        const s = view.getComputedStyle(el, pseudo), image = el.tagName === "IMG" && !pseudo ? el.getAttribute("src") : s.backgroundImage;
+        if (!image || image === "none") continue;
+        pictures.push({ tag: el.tagName, id: el.id, cls: String(el.className), parent: String(el.parentElement?.className), pseudo, image, position: s.backgroundPosition, size: `${s.width} x ${s.height}`, filter: s.filter, opacity: s.opacity, text: el.textContent.trim().slice(0, 30) });
+      }
+    }
+    return { html: box2.outerHTML.replace(/\s+/g, " ").slice(0, 5e3), pictures: pictures.slice(0, 40) };
+  }
   function watchIsland(draw2, doc = document) {
     const root = doc.getElementById("cities") || doc.getElementById("cityLocation0")?.parentElement;
     if (!root || typeof MutationObserver === "undefined") return null;
@@ -17107,14 +17122,33 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     }, 8e3);
   }
   function missionPanel(x, y, { kind, stack, box: box2, to, done }) {
-    let info = null, mission = kind === "army" ? "plunder" : "", asked2 = 0, typed = false, table = null, busy = false;
+    let info = null, mission = kind === "army" ? "plunder" : "", asked2 = 0, typed = false, picked = false, table = null, busy = false;
+    const closed = /* @__PURE__ */ new Set();
     const label = () => MISSIONS[kind].find((m) => m.key === mission)?.label || "";
     const extra = document.createElement("div");
     extra.style.cssText = "display:flex;flex-direction:column;gap:3px;margin:0 0 4px";
-    extra.innerHTML = '<div style="display:flex;gap:8px;align-items:center;white-space:nowrap"><select data-mission style="font:bold 12px Arial,sans-serif"></select><label data-shipsrow style="display:none">Extra trade ships <input type="text" inputmode="numeric" data-ships style="width:46px;text-align:center"> <span data-free></span></label></div><div data-status style="max-width:360px;color:#7a1f10"></div>';
-    const select = extra.querySelector("[data-mission]"), ships = extra.querySelector("[data-ships]"), status = extra.querySelector("[data-status]");
-    for (const m of [...mission ? [] : [{ key: "", label: "Choose a mission\u2026" }], ...MISSIONS[kind]]) select.add(new Option(m.label, m.key));
-    select.value = mission;
+    extra.innerHTML = '<div data-missions style="display:flex;gap:4px"></div><div style="display:flex;gap:8px;align-items:center;white-space:nowrap"><label data-shipsrow style="display:none">Extra trade ships <input type="text" inputmode="numeric" data-ships style="width:46px;text-align:center"> <span data-free></span></label></div><div data-status style="max-width:360px;color:#7a1f10"></div>';
+    const row = extra.querySelector("[data-missions]"), ships = extra.querySelector("[data-ships]"), status = extra.querySelector("[data-status]");
+    const buttons2 = MISSIONS[kind].map((m) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.mission = m.key;
+      b.textContent = m.label;
+      b.addEventListener("click", () => {
+        mission = m.key;
+        picked = true;
+        typed = false;
+        load();
+      });
+      row.appendChild(b);
+      return b;
+    });
+    const paint2 = () => buttons2.forEach((b) => {
+      const off = closed.has(b.dataset.mission), on = !off && b.dataset.mission === mission;
+      b.disabled = off;
+      b.setAttribute("aria-pressed", String(on));
+      b.style.cssText = `padding:4px 10px;border-radius:4px;font:bold 12px Arial,sans-serif;border:1px solid #542c0f;cursor:${off ? "default" : "pointer"};background:${on ? "#a8431f" : "#DBBE8C"};color:${on ? "#fff" : "#000"};opacity:${off ? ".4" : "1"};box-shadow:${on ? "inset 2px 2px 4px rgba(0,0,0,.45)" : "1px 1px 2px rgba(0,0,0,.35)"};`;
+    });
     const show = (units) => {
       if (!info) return;
       const needed = shipsNeeded(units, info), room = Math.max(0, info.freeShips - needed);
@@ -17127,6 +17161,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     async function load() {
       const mine = ++asked2;
       info = null;
+      paint2();
       extra.querySelector("[data-shipsrow]").style.display = "none";
       status.textContent = mission ? "Reading the game\u2019s form\u2026" : "";
       table.refresh();
@@ -17134,7 +17169,17 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       const r = await tnt.ikariam.do.mission.read({ srcId: stack.townId, dstId: to.id, view: mission });
       if (mine !== asked2) return;
       if (!r.ok) {
-        status.textContent = `${label()}: not possible. ${r.text}`;
+        const why = `${label()}: not possible. ${r.text}`;
+        if (r.unavailable) {
+          closed.add(mission);
+          if (!picked && mission === "plunder") {
+            mission = "occupy";
+            await load();
+            return;
+          }
+          paint2();
+        }
+        status.textContent = why;
         return;
       }
       info = r.info;
@@ -17178,11 +17223,6 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       changed: show
     });
     table.panel.insertBefore(extra, table.panel.querySelector("table"));
-    select.addEventListener("change", () => {
-      mission = select.value;
-      typed = false;
-      load();
-    });
     ships.addEventListener("input", () => {
       typed = true;
       ships.value = ships.value.replace(/\D/g, "");
@@ -17490,6 +17530,7 @@ ${towns3}`).join("\n");
     init(ctx) {
       tnt.debug?.probe?.("world armies: forces by island", () => isWorldView() ? forces : "open Show World");
       tnt.debug?.probe?.("island view: town spots", () => isIslandView() ? describeSpots() : "open Show Island");
+      tnt.debug?.probe?.("island view: actions box", () => isIslandView() ? describeActions() : "open Show Island");
       tnt.debug?.probe?.("island view: wonder", () => isIslandView() ? describeWonder() : "open Show Island");
       let observer4 = null;
       const start = (tries = 0) => {

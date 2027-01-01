@@ -545,7 +545,7 @@ async function readMission({ srcId, dstId, view }) {
     if (!info || info.destinationCityId !== d || !Object.keys(info.units).length) {
         const why = parseSendReply(text);
         tnt.debug?.report?.(`missions: ${view} not readable`, { srcId: s, dstId: d, feedback: why.text, views: [...String(text).matchAll(/\["(changeView|changeHTML)",\s*\["([A-Za-z]+)"/g)].map(m => m[2]), tail: String(text).slice(-500) });
-        return { ok: false, text: why.key ? `the game says: ${why.text}` : 'the game gave no form for this mission' };
+        return { ok: false, unavailable: true, text: why.key ? `the game says: ${why.text}` : 'the game gave no form for this mission' };
     }
     // the units leave from the town the game has selected: never send if that is not the town asked for
     if (selectedTownOf(text) !== s) { tnt.debug?.report?.('missions: form not for the town', { srcId: s, selected: selectedTownOf(text) }); return { ok: false, text: 'the game did not switch to that town, so nothing was sent' }; }

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Mission buttons instead of the list; Occupy when Pillage is not possible (3.6.0-dev.135)
+- The mission dialog has one button per mission. The chosen one is pressed in; a mission the game gives no window for is greyed out. If Pillage is not possible, Occupy town is chosen instead. The game's own pictures come later: "Copy report for Claude" with another player's town clicked now records them.
+
 ### Missions with units from a town abroad (3.6.0-dev.134)
 - Island view: units standing in a town abroad dropped on another player's town now open the mission dialog too (before: "Bring them home first"). The game decides whether the mission is possible from there; if not, the dialog says why. A warning shows when every unit would leave that town.
 

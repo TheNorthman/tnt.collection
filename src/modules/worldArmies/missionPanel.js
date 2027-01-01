@@ -14,16 +14,28 @@ function say(msg) {
 }
 
 export function missionPanel(x, y, { kind, stack, box, to, done }) {
-    let info = null, mission = kind === 'army' ? 'plunder' : '', asked = 0, typed = false, table = null, busy = false;
+    let info = null, mission = kind === 'army' ? 'plunder' : '', asked = 0, typed = false, picked = false, table = null, busy = false;
+    const closed = new Set();   // missions the game gave no form for
     const label = () => MISSIONS[kind].find(m => m.key === mission)?.label || '';
     const extra = document.createElement('div');
     extra.style.cssText = 'display:flex;flex-direction:column;gap:3px;margin:0 0 4px';
-    extra.innerHTML = '<div style="display:flex;gap:8px;align-items:center;white-space:nowrap"><select data-mission style="font:bold 12px Arial,sans-serif"></select>'
-        + '<label data-shipsrow style="display:none">Extra trade ships <input type="text" inputmode="numeric" data-ships style="width:46px;text-align:center"> <span data-free></span></label></div>'
+    extra.innerHTML = '<div data-missions style="display:flex;gap:4px"></div>'
+        + '<div style="display:flex;gap:8px;align-items:center;white-space:nowrap"><label data-shipsrow style="display:none">Extra trade ships <input type="text" inputmode="numeric" data-ships style="width:46px;text-align:center"> <span data-free></span></label></div>'
         + '<div data-status style="max-width:360px;color:#7a1f10"></div>';
-    const select = extra.querySelector('[data-mission]'), ships = extra.querySelector('[data-ships]'), status = extra.querySelector('[data-status]');
-    for (const m of [...(mission ? [] : [{ key: '', label: 'Choose a mission…' }]), ...MISSIONS[kind]]) select.add(new Option(m.label, m.key));
-    select.value = mission;
+    const row = extra.querySelector('[data-missions]'), ships = extra.querySelector('[data-ships]'), status = extra.querySelector('[data-status]');
+    // one button per mission: the chosen one pressed in, one the game refuses greyed out
+    const buttons = MISSIONS[kind].map(m => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.dataset.mission = m.key; b.textContent = m.label;
+        b.addEventListener('click', () => { mission = m.key; picked = true; typed = false; load(); });
+        row.appendChild(b);
+        return b;
+    });
+    const paint = () => buttons.forEach(b => {
+        const off = closed.has(b.dataset.mission), on = !off && b.dataset.mission === mission;
+        b.disabled = off; b.setAttribute('aria-pressed', String(on));
+        b.style.cssText = `padding:4px 10px;border-radius:4px;font:bold 12px Arial,sans-serif;border:1px solid #542c0f;cursor:${off ? 'default' : 'pointer'};background:${on ? '#a8431f' : '#DBBE8C'};color:${on ? '#fff' : '#000'};opacity:${off ? '.4' : '1'};box-shadow:${on ? 'inset 2px 2px 4px rgba(0,0,0,.45)' : '1px 1px 2px rgba(0,0,0,.35)'};`;
+    });
 
     // what the ships line and the status say for the numbers chosen
     const show = (units) => {
@@ -42,13 +54,24 @@ export function missionPanel(x, y, { kind, stack, box, to, done }) {
     async function load() {
         const mine = ++asked;
         info = null;
+        paint();
         extra.querySelector('[data-shipsrow]').style.display = 'none';
         status.textContent = mission ? 'Reading the game’s form…' : '';
         table.refresh();
         if (!mission) return;
         const r = await tnt.ikariam.do.mission.read({ srcId: stack.townId, dstId: to.id, view: mission });
         if (mine !== asked) return;
-        if (!r.ok) { status.textContent = `${label()}: not possible. ${r.text}`; return; }
+        if (!r.ok) {
+            const why = `${label()}: not possible. ${r.text}`;
+            if (r.unavailable) {
+                closed.add(mission);
+                // no pillage here: occupying is the second choice
+                if (!picked && mission === 'plunder') { mission = 'occupy'; await load(); return; }
+                paint();
+            }
+            status.textContent = why;
+            return;
+        }
         info = r.info;
         status.textContent = '';
         table.limit(Object.fromEntries(Object.entries(info.units).map(([c, u]) => [c, u.max])));
@@ -71,7 +94,6 @@ export function missionPanel(x, y, { kind, stack, box, to, done }) {
         ready: (units) => !!info && shipsNeeded(units, info) <= info.freeShips && Object.keys(units).every(c => info.units[c]),
         changed: show });
     table.panel.insertBefore(extra, table.panel.querySelector('table'));
-    select.addEventListener('change', () => { mission = select.value; typed = false; load(); });
     ships.addEventListener('input', () => { typed = true; ships.value = ships.value.replace(/\D/g, ''); table.refresh(); });
     load();
 }
