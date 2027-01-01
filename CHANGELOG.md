@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Player name back on the enemy chips (3.6.0-dev.122)
+- The chip shows the enemy's name with the town names under it, also above the buttons of an enemy town where your units stand.
+
 ### World view chips: one per island, on top (3.6.0-dev.121)
 - The enemy chip shows the names of the enemy's towns on that island, all in one chip. The player's name and the levels are in its tooltip. A town where your units stand is named above its buttons, in the enemy colours, and not repeated.
 - Chips and buttons no longer go behind the neighbouring islands.

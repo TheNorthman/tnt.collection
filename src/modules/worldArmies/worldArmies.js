@@ -59,8 +59,8 @@ function card(key, townStacks, enemy) {
     c.className = 'tnt_world_town';
     c.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:2px;padding-bottom:11px;';
     const label = document.createElement('div');
-    label.textContent = name;
-    label.style.cssText = `padding:0 6px;border:1px solid ${st.c};border-radius:8px;background:${st.bg};color:${st.c};font:bold 11px/15px Arial,sans-serif;white-space:nowrap;box-shadow:1px 1px 3px rgba(0,0,0,.4);`;
+    label.textContent = enemy ? nameAndTowns([[enemy, name]]) : name;
+    label.style.cssText = `padding:0 6px;border:1px solid ${st.c};border-radius:8px;background:${st.bg};color:${st.c};font:bold 11px/13px Arial,sans-serif;white-space:pre;text-align:center;box-shadow:1px 1px 3px rgba(0,0,0,.4);`;
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;gap:2px;';
     for (const kind of ['army', 'fleet']) row.append(...townStacks.filter(x => x.s.kind === kind).flatMap(({ s, at }) => boxesOf(kind, s).map((b, i) => button(key, kind, s, at, b, i))));
@@ -68,16 +68,19 @@ function card(key, townStacks, enemy) {
     return c;
 }
 
-// one chip per island for the enemy towns there, in the enemy colours of the player chips: the town names, the players and levels in the
+// the text of an enemy chip: each player's name with that player's town names under it
+const nameAndTowns = (rows) => rows.map(([player, towns]) => `${player}\n${towns}`).join('\n');
+
+// one chip per island for the enemy towns there, in the enemy colours of the player chips: player and town names, levels in the
 // tooltip. Towns already named above our units (`named`) are left out.
 function enemyChip(players, named) {
-    const names = players.flatMap(p => p.towns.map(t => t.name)).filter(n => !named.has(n));
-    if (!names.length) return null;
+    const rows = players.map(p => [p.name, p.towns.map(t => t.name).filter(n => !named.has(n)).join(', ')]).filter(r => r[1]);
+    if (!rows.length) return null;
     const st = STATE_STYLE.enemy, c = document.createElement('div');
     c.className = 'tnt_world_enemy';
-    c.textContent = names.join(', ');
+    c.textContent = nameAndTowns(rows);
     c.title = players.map(p => `${p.name}: ${p.towns.map(t => (t.level ? `${t.name} (${t.level})` : t.name)).join(', ')}`).join('\n');
-    c.style.cssText = `max-width:160px;width:max-content;padding:0 6px;border:1px solid ${st.c};border-radius:8px;background:${st.bg};color:${st.c};font:bold 11px/15px Arial,sans-serif;text-align:center;box-shadow:1px 1px 3px rgba(0,0,0,.4);`;
+    c.style.cssText = `max-width:160px;width:max-content;padding:0 6px;border:1px solid ${st.c};border-radius:8px;background:${st.bg};color:${st.c};font:bold 11px/13px Arial,sans-serif;text-align:center;white-space:pre-line;box-shadow:1px 1px 3px rgba(0,0,0,.4);`;
     return c;
 }
 
@@ -180,8 +183,8 @@ function draw() {
     for (const { el, key } of worldTiles()) {
         const towns = new Map();
         (forces[key] || []).forEach((s, at) => { if (!towns.has(s.townId)) towns.set(s.townId, []); towns.get(s.townId).push({ s, at }); });
-        const here = enemies[key] || [], hostile = new Set(here.flatMap(p => p.towns.map(t => t.name)));
-        const cards = [...towns.values()].map(t => card(key, t, !t[0].s.own && hostile.has(t[0].s.name)));
+        const here = enemies[key] || [], hostile = new Map(here.flatMap(p => p.towns.map(t => [t.name, p.name])));
+        const cards = [...towns.values()].map(t => card(key, t, !t[0].s.own && hostile.get(t[0].s.name)));
         const chips = [enemyChip(here, new Set([...towns.values()].map(t => t[0].s.name)))].filter(Boolean);
         const sig = chips.map(c => c.textContent + c.title).join('/') + cards.map(c => c.firstChild.style.color + c.textContent + [...c.querySelectorAll('.tnt_world_btn')].map(b => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join('|')).join('/');
         let box = el.querySelector(':scope > .tnt_world');
