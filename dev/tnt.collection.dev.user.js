@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.100
+// @version      3.6.0-dev.101
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3474,8 +3474,8 @@
       building(id, key2, figures2, opts) {
         facts.put(id, Object.fromEntries(Object.entries(figures2).map(([k, v]) => [`view.${key2}.${k}`, v])), opts);
       },
-      upkeep({ army: army2, fleet: fleet2 } = {}, opts) {
-        facts.put("player", { "upkeep.army": army2, "upkeep.fleet": fleet2 }, opts);
+      upkeep({ army: army3, fleet: fleet2 } = {}, opts) {
+        facts.put("player", { "upkeep.army": army3, "upkeep.fleet": fleet2 }, opts);
       },
       researchFlags(flags, opts) {
         facts.put("player", Object.fromEntries(Object.entries(flags).map(([id, has2]) => [`research.done.${id}`, !!has2])), opts);
@@ -4296,13 +4296,13 @@
       if (!/Unit production has been completed/i.test(tr)) continue;
       const city = /cityId=(\d+)/.exec(tr), dt = /class="date"[^>]*>\s*(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})/.exec(tr);
       if (!city || !dt) continue;
-      const army2 = {}, fleet2 = {};
+      const army3 = {}, fleet2 = {};
       for (const m of tr.matchAll(/class="(army|fleet)ListItem[^"]*?\b(s\d{3})\b[^"]*"[^>]*>\s*<div class="amount">([\d.,\s]+)</g)) {
-        const into = m[1] === "army" ? army2 : fleet2;
+        const into = m[1] === "army" ? army3 : fleet2;
         into[m[2]] = (into[m[2]] || 0) + num12(m[3]);
       }
-      if (!Object.keys(army2).length && !Object.keys(fleet2).length) continue;
-      out.push({ cityId: city[1], date: `${dt[1]}.${dt[2]}.${dt[3]} ${dt[4]}:${dt[5]}`, y: +dt[3], mo: +dt[2], d: +dt[1], h: +dt[4], mi: +dt[5], army: army2, fleet: fleet2 });
+      if (!Object.keys(army3).length && !Object.keys(fleet2).length) continue;
+      out.push({ cityId: city[1], date: `${dt[1]}.${dt[2]}.${dt[3]} ${dt[4]}:${dt[5]}`, y: +dt[3], mo: +dt[2], d: +dt[1], h: +dt[4], mi: +dt[5], army: army3, fleet: fleet2 });
     }
     return out;
   }
@@ -5826,9 +5826,9 @@
       },
       units: {
         total: () => tnt.utils.safeGet(() => {
-          const army2 = ikariam.model.army;
-          if (!army2 || typeof army2 !== "object") return null;
-          return Object.values(army2).reduce((sum3, count) => sum3 + (parseInt(count) || 0), 0);
+          const army3 = ikariam.model.army;
+          if (!army3 || typeof army3 !== "object") return null;
+          return Object.values(army3).reduce((sum3, count) => sum3 + (parseInt(count) || 0), 0);
         }, null)
       },
       navy: {
@@ -12596,7 +12596,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const navy = adj0 ? adj0.ships : garrison?.ships ?? null;
       const adj = garrison?.army ? reapply(garrison, currentCityId, garrison.observedAt, tnt.data.storage.troopLedger) : null;
       const newer = (k) => !!garrison && Math.max(prev.ownedAt?.[k] || 0, (prev.sentAt || 0) - 12e4) > (garrison.observedAt || 0);
-      const army2 = newer("army") ? prev.army : adj ? adj.army : garrison?.army ?? null;
+      const army3 = newer("army") ? prev.army : adj ? adj.army : garrison?.army ?? null;
       const fleet2 = newer("fleet") ? prev.fleet : adj ? adj.fleet : garrison?.fleet ?? null;
       const townHall = tnt.ikariam.get.city.townHall(currentCityId);
       const tavern = tnt.ikariam.get.city.tavern?.(currentCityId);
@@ -12638,7 +12638,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         militaryAt: garrison?.army ? garrison.observedAt ?? Date.now() : prev.militaryAt ?? 0,
         militaryUnits: militaryUnits !== null && !newer("army") ? militaryUnits : prev.militaryUnits ?? null,
         navy: navy !== null && !newer("fleet") ? navy : prev.navy ?? null,
-        army: army2 !== null ? army2 : prev.army ?? null,
+        army: army3 !== null ? army3 : prev.army ?? null,
         fleet: fleet2 !== null ? fleet2 : prev.fleet ?? null,
         lastUpdate: Date.now(),
         isOwn: true
@@ -14409,7 +14409,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   }
   function cellOf(key2, head, t, ctx) {
     const unknown = ["?", "TNT has not seen this for this town"];
-    const army2 = ctx.army, fleet2 = ctx.fleet, b = ctx.buildings;
+    const army3 = ctx.army, fleet2 = ctx.fleet, b = ctx.buildings;
     const level = (keys) => {
       if (!b) return ["?", "Open the town once (Show Town) and its buildings are kept"];
       const list = b.buildings.filter((x) => keys.includes(x.type));
@@ -14420,11 +14420,11 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     const count = (side3, code) => t.readAt ? [side3.byCode[code] ? side3.byCode[code].toLocaleString() : "", side3.byCode[code] ? side3.title : ""] : unknown;
     if (key2 && key2.startsWith("unit:")) {
       const code = key2.slice(5);
-      return count(ctx.kind === "army" ? army2 : fleet2, code);
+      return count(ctx.kind === "army" ? army3 : fleet2, code);
     }
-    if (/^s\d+$/.test(key2 || "")) return count(ctx.kind === "army" ? army2 : fleet2, key2);
+    if (/^s\d+$/.test(key2 || "")) return count(ctx.kind === "army" ? army3 : fleet2, key2);
     if (ctx.type === "army" || ctx.type === "navy") {
-      const side3 = ctx.kind === "army" ? army2 : fleet2;
+      const side3 = ctx.kind === "army" ? army3 : fleet2;
       if (head.includes('title="All ')) return t.readAt ? [side3.total ? side3.total.toLocaleString() : "", side3.title] : unknown;
       if (head.includes('title="Max damage')) {
         const d = t.readAt ? groupMaxDamage(side3.byCode).total : 0;
@@ -14437,7 +14437,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const n2 = ctx.ships[key2] || 0;
       return [n2 ? n2.toLocaleString() : "", n2 ? "Ships on their way there" : ""];
     }
-    if (key2 === "militaryUnits") return t.readAt ? [army2.total ? army2.total.toLocaleString() : "", army2.title] : unknown;
+    if (key2 === "militaryUnits") return t.readAt ? [army3.total ? army3.total.toLocaleString() : "", army3.title] : unknown;
     if (key2 === "navy") return t.readAt ? [fleet2.total ? fleet2.total.toLocaleString() : "", fleet2.title] : unknown;
     if (head.includes('data-mine="')) {
       const isl = ctx.island, wood = key2 === "wood", lv = wood ? isl?.woodLevel : isl?.tradegoodLevel;
@@ -14507,7 +14507,8 @@ Drag onto one of your towns to bring back the whole group`;
         const strip3 = type === "army" || type === "navy" ? handles(t, kind) : "";
         const foe = (type === "army" || type === "navy") && t.readAt ? garrisonThere(t, kind) : null;
         const coming = foe ? unitsComing(t, kind) : void 0;
-        if (foe && foe.total) compared.set(`${kind}:${t.id}`, { name: t.name, owner: t.owner, readAt: t.readAt, ours: kind === "army" ? ctx.army : ctx.fleet, foe, coming });
+        const level = seenTowns[t.id]?.buildings.find((x) => x.type === "townHall")?.level || (t.x != null ? tnt.data.storage.island?.[`${t.x}:${t.y}`]?.cities?.find((x) => x.id === t.id)?.level : null) || null;
+        if (foe && foe.total) compared.set(`${kind}:${t.id}`, { level, name: t.name, owner: t.owner, readAt: t.readAt, ours: kind === "army" ? ctx.army : ctx.fleet, foe, coming });
         cells2.slice(1).forEach((head2, i) => {
           const last2 = strip3 && i === cells2.length - 2;
           const key2 = columnKey(head2) || (/data-resource="([^"]+)"/.exec(head2) || [])[1] || null;
@@ -18017,6 +18018,124 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
     return { missing, points: total, unknownCost: costs.some((c) => c === null || c === void 0), unknown, hours: perHour > 0 ? remaining / perHour : null };
   }
 
+  // src/shared/battleSim.js
+  var sizeOfLevel = (level) => {
+    const l = Number(level) || 99;
+    return l <= 4 ? 0 : l <= 9 ? 1 : l <= 16 ? 2 : l <= 24 ? 3 : 4;
+  };
+  var SLOTS = { front: [3, 5, 7, 7, 7], range: [3, 5, 7, 7, 7], flank: [0, 2, 4, 6, 6], artillery: [1, 2, 3, 4, 5], air: [1, 1, 1, 1, 1], bomber: [1, 1, 1, 1, 1] };
+  var PER_SLOT = {
+    s308: [10, 10, 10, 13, 16],
+    s303: [30, 30, 30, 40, 50],
+    s319: [30, 30, 30, 40, 50],
+    s302: [30, 30, 30, 30, 40],
+    s315: [30, 30, 30, 30, 40],
+    s301: [30, 30, 30, 40, 50],
+    s313: [30, 30, 30, 40, 50],
+    s304: [7, 7, 7, 10, 12],
+    s305: [6, 6, 6, 6, 6],
+    s306: [6, 6, 6, 6, 6],
+    s307: [6, 6, 6, 6, 6],
+    s312: [10, 20, 30, 40, 60],
+    s309: [5, 10, 15, 20, 30]
+  };
+  var LINE_UNITS = { front: ["s308", "s319", "s303"], range: ["s304", "s313", "s301"], flank: ["s302", "s315"], artillery: ["s305", "s306", "s307"], air: ["s312"], bomber: ["s309"] };
+  var AMMO = { s301: 5, s313: 3, s304: 3, s306: 5, s305: 3, s312: 4, s309: 2 };
+  var TARGETS = { bomber: ["artillery", "range", "front"], air: ["bomber", "air"], artillery: ["front", "flank", "range", "artillery"], range: ["front", "flank", "range", "artillery"], front: ["front", "flank", "range", "artillery"], flank: ["flank", "range", "front", "artillery"] };
+  var ORDER2 = ["air", "bomber", "artillery", "range", "front", "flank"];
+  var HUMAN = /* @__PURE__ */ new Set(["s301", "s302", "s303", "s304", "s310", "s311", "s313", "s315", "s319"]);
+  var COOK = "s310";
+  var DOCTOR = "s311";
+  var HEAL = 200;
+  var DROP = 10;
+  var army2 = (counts) => {
+    const hp = {}, ammo = {};
+    for (const [c, n2] of Object.entries(counts || {})) {
+      const s = TNT_UNIT_STATS[c], k = Math.floor(Number(n2)) || 0;
+      if (!s || k <= 0) continue;
+      hp[c] = k * s.hp;
+      if (AMMO[c]) ammo[c] = k * AMMO[c];
+    }
+    return { hp, ammo, morale: 100 };
+  };
+  var alive = (a, c) => a.hp[c] > 0 ? Math.ceil(a.hp[c] / TNT_UNIT_STATS[c].hp) : 0;
+  var fighters = (a) => Object.keys(a.hp).filter((c) => c !== COOK && c !== DOCTOR && a.hp[c] > 0);
+  var totalHp = (a) => fighters(a).reduce((x, c) => x + a.hp[c], 0);
+  function deploy(a, size) {
+    const lines2 = {}, used = {};
+    const place = (line2, codes, free) => {
+      for (const c of codes) {
+        let left = alive(a, c) - (used[c] || 0);
+        const per = PER_SLOT[c]?.[size];
+        while (free > 0 && left > 0 && per) {
+          const n2 = Math.min(per, left);
+          lines2[line2].push({ c, n: n2 });
+          used[c] = (used[c] || 0) + n2;
+          left -= n2;
+          free--;
+        }
+      }
+      return free;
+    };
+    for (const line2 of Object.keys(LINE_UNITS)) {
+      lines2[line2] = [];
+      const free = place(line2, LINE_UNITS[line2], SLOTS[line2][size]);
+      if (line2 === "front" && free > 0) place("front", ["s302", "s315"], free);
+    }
+    return lines2;
+  }
+  function volley(me, mine, foe, theirs) {
+    const dmg = {};
+    for (const line2 of ORDER2) {
+      const target = TARGETS[line2].find((l) => theirs[l]?.length);
+      if (!target) continue;
+      const stacks = theirs[target], there = stacks.reduce((x, s) => x + s.n, 0);
+      for (const { c, n: n2 } of mine[line2] || []) {
+        const s = TNT_UNIT_STATS[c];
+        let weapon = s.weapons[s.weapons.length - 1], shooters = n2;
+        if (AMMO[c]) {
+          const shots = Math.min(n2, me.ammo[c] || 0);
+          me.ammo[c] -= shots;
+          if (!shots && s.weapons.length < 2) continue;
+          if (!shots) weapon = s.weapons[0];
+          else shooters = shots;
+        }
+        if (c === "s307") weapon = s.weapons[0];
+        for (const t of stacks) {
+          const hit = Math.max(1, weapon[1] - (TNT_UNIT_STATS[t.c].armor || 0));
+          dmg[t.c] = (dmg[t.c] || 0) + shooters * (t.n / there) * (weapon[2] / 100) * hit;
+        }
+      }
+    }
+    return dmg;
+  }
+  function predict(ours, foes, level, maxRounds = 40) {
+    const size = sizeOfLevel(level), a = army2(ours), b = army2(foes), a0 = totalHp(a), b0 = totalHp(b);
+    const left = (x) => Object.fromEntries(fighters(x).map((c) => [c, alive(x, c)]));
+    const done = (x) => !fighters(x).length || x.morale <= 0;
+    let rounds = 0;
+    while (rounds < maxRounds && !done(a) && !done(b)) {
+      rounds++;
+      const la = deploy(a, size), lb = deploy(b, size);
+      const hitB = volley(a, la, b, lb), hitA = volley(b, lb, a, la);
+      for (const [x, hits] of [[a, hitA], [b, hitB]]) {
+        for (const [c, d] of Object.entries(hits)) x.hp[c] = Math.max(0, x.hp[c] - d);
+        let heal = (parseInt(x === a ? ours?.[DOCTOR] : foes?.[DOCTOR]) || 0) * HEAL;
+        for (const c of fighters(x)) {
+          if (!HUMAN.has(c) || heal <= 0) continue;
+          const room = alive(x, c) * TNT_UNIT_STATS[c].hp - x.hp[c], h = Math.min(room, heal);
+          x.hp[c] += h;
+          heal -= h;
+        }
+        x.morale = Math.min(100, x.morale - DROP + (parseInt((x === a ? ours : foes)?.[COOK]) || 0) * DROP / 30);
+      }
+    }
+    const mine = a0 ? totalHp(a) / a0 : 0, theirs = b0 ? totalHp(b) / b0 : 0;
+    const outcome = done(b) && !done(a) ? "win" : done(a) && !done(b) ? "lose" : "open";
+    const fled = outcome === "win" && !!fighters(b).length || outcome === "lose" && !!fighters(a).length;
+    return { outcome, fled, rounds, size, mine, theirs, mineLeft: left(a), theirsLeft: left(b) };
+  }
+
   // src/modules/tooltip/cellTips.js
   var RES_INDEX2 = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
   var RES_NAME2 = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal Glass", sulfur: "Sulfur" };
@@ -18830,7 +18949,7 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
       };
       const heart = sign("\u2665", TIP_COLORS.red, "hit points"), swords = sign("\u2694", "#000", "max damage");
       const us = groupTotals(counts(c.ours)), them = groupTotals(counts(c.foe)), on = groupTotals(counts(c.coming));
-      const army2 = frame(`Whole ${force}`, pair2(heart, "Hit points", us.hp, them.hp, on.hp) + (what === "damage" ? "" : pair2(swords, "Max damage", us.damage, them.damage, on.damage)));
+      const army3 = frame(`Whole ${force}`, pair2(heart, "Hit points", us.hp, them.hp, on.hp) + (what === "damage" ? "" : pair2(swords, "Max damage", us.damage, them.damage, on.damage)));
       let detail;
       if (unit) {
         const st = TNT_UNIT_STATS[what];
@@ -18853,11 +18972,28 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
         );
       }
       const lead = `<div style="text-align:center;font-size:13px;margin:0 0 2px;">${bold(verdict, d < 0 ? TIP_COLORS.red : d > 0 ? TIP_COLORS.green : "#000")}</div>`;
+      let forecast = "";
+      if (kind === "army" && theirs) {
+        const show = (p, label) => {
+          const word = p.outcome === "win" ? "you win" : p.outcome === "lose" ? "they win" : "no winner yet";
+          const why = p.outcome === "open" ? p.rounds < 40 ? `both run out of morale in round ${p.rounds}` : `after ${p.rounds} rounds` : `${p.fled ? (p.outcome === "win" ? "they flee" : "you flee") + " in" : "in"} round ${p.rounds}`;
+          const col = p.outcome === "win" ? TIP_COLORS.green : p.outcome === "lose" ? TIP_COLORS.red : "#000";
+          return `<div style="text-align:center;font-size:12px;">${label}${bold(word, col)} <span style="color:${TIP_COLORS.mute};font-size:10.5px;">${why}</span></div>` + segBar({ segs: [{ n: p.mine, color: "#7cc47c", title: "your hit points left" }, { n: 2 - p.mine - p.theirs, color: "transparent" }, { n: p.theirs, color: "#ea6b62", title: "their hit points left" }], label: `you keep ${Math.round(p.mine * 100)}%`, right: `they keep ${Math.round(p.theirs * 100)}%` });
+        };
+        const now = predict(counts(c.ours), counts(c.foe), c.level);
+        const all2 = { ...counts(c.ours) };
+        for (const [code, n2] of Object.entries(counts(c.coming))) all2[code] = (all2[code] || 0) + n2;
+        forecast = frame(
+          `Battle prediction \xB7 ${c.level ? `Town Hall ${c.level}` : "Town Hall unknown, 25+ assumed"}`,
+          (c.coming?.total ? show(predict(all2, counts(c.foe), c.level), "with those coming: ") : "") + show(now, c.coming?.total ? "now: " : "")
+        );
+      }
       const name = unit ? unit.name : what === "damage" ? "Max damage" : kind === "fleet" ? "All ships" : "All units";
       return tip({
         minWidth: 300,
         title: `${name} \xB7 ${String(c.name).replace(/</g, "&lt;")}`,
-        extraBars: [mute("Base values; their workshop upgrades cannot be seen."), army2, detail, answer, versus, tug, lead],
+        // the total and damage tooltips are tall already: the prediction sums up the whole army there
+        extraBars: [mute(forecast ? "Estimate from base values: no wall, upgrades or allies." : "Base values; their workshop upgrades cannot be seen."), forecast && !unit ? "" : army3, detail, answer, versus, tug, lead, forecast],
         age: c.readAt ? (Date.now() - c.readAt) / 1e3 : void 0
       });
     },
@@ -19071,9 +19207,9 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
       tableRows.push({ sw: null, total: true, cells: [bold("Total"), "", "", "", "", bold(`+${fmt(totalH)}`)] });
       const tbl = tnt.tooltip.legendTable(["Island", "Lv", "Workers", "Next lvl", "Bonus", "/h"], tableRows);
       const segsIn = rows2.filter((r) => r.perHour > 0).map((r) => ({ n: r.perHour, color: sw(rows2.indexOf(r)), title: `${r.isl.name}: ${fmt(r.perHour)}/h` }));
-      const ORDER2 = ["wood", "wine", "marble", "crystal", "sulfur"];
-      const goodOf = (g) => ORDER2.indexOf(Object.keys(GOODS6).find((k) => GOODS6[k] === g.color) || "wood");
-      const byGood = ORDER2.map((_, gi) => segsIn.filter((g) => goodOf(g) === gi).sort((x, y) => y.n - x.n));
+      const ORDER3 = ["wood", "wine", "marble", "crystal", "sulfur"];
+      const goodOf = (g) => ORDER3.indexOf(Object.keys(GOODS6).find((k) => GOODS6[k] === g.color) || "wood");
+      const byGood = ORDER3.map((_, gi) => segsIn.filter((g) => goodOf(g) === gi).sort((x, y) => y.n - x.n));
       const segs = [];
       while (byGood.some((l) => l.length)) byGood.forEach((l) => {
         if (l.length) segs.push(l.shift());

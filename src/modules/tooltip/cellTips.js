@@ -21,6 +21,7 @@ import { growthOf } from '../../shared/growth.js';
 import { troopsTo, unitIconUrl } from '../../ikariam/troopView.js';
 import { pendingUnits } from '../../shared/trainingQueue.js';
 import { fullSet, forceBoxes, FULL_FORCES } from '../../shared/fullForce.js';
+import { predict } from '../../shared/battleSim.js';
 import { town, towns } from '../resourceOverview/towns.js';
 import { comparedTown } from '../resourceOverview/abroadList.js';
 
@@ -843,10 +844,27 @@ Object.assign(tnt.tooltip, {
         }
         // the tooltip opens above the mouse, so it is read from the bottom: the duel and who leads are last, the detail is highest
         const lead = `<div style="text-align:center;font-size:13px;margin:0 0 2px;">${bold(verdict, d < 0 ? TIP_COLORS.red : d > 0 ? TIP_COLORS.green : '#000')}</div>`;
+        // land battles only: who would win if the two armies fought now (an estimate, shared/battleSim.js), and again with what is on the way
+        let forecast = '';
+        if (kind === 'army' && theirs) {
+            const show = (p, label) => {
+                const word = p.outcome === 'win' ? 'you win' : p.outcome === 'lose' ? 'they win' : 'no winner yet';
+                const why = p.outcome === 'open' ? (p.rounds < 40 ? `both run out of morale in round ${p.rounds}` : `after ${p.rounds} rounds`) : `${p.fled ? (p.outcome === 'win' ? 'they flee' : 'you flee') + ' in' : 'in'} round ${p.rounds}`;
+                const col = p.outcome === 'win' ? TIP_COLORS.green : p.outcome === 'lose' ? TIP_COLORS.red : '#000';
+                return `<div style="text-align:center;font-size:12px;">${label}${bold(word, col)} <span style="color:${TIP_COLORS.mute};font-size:10.5px;">${why}</span></div>`
+                    + segBar({ segs: [{ n: p.mine, color: '#7cc47c', title: 'your hit points left' }, { n: 2 - p.mine - p.theirs, color: 'transparent' }, { n: p.theirs, color: '#ea6b62', title: 'their hit points left' }], label: `you keep ${Math.round(p.mine * 100)}%`, right: `they keep ${Math.round(p.theirs * 100)}%` });
+            };
+            const now = predict(counts(c.ours), counts(c.foe), c.level);
+            const all = { ...counts(c.ours) };
+            for (const [code, n] of Object.entries(counts(c.coming))) all[code] = (all[code] || 0) + n;
+            forecast = frame(`Battle prediction \u00b7 ${c.level ? `Town Hall ${c.level}` : 'Town Hall unknown, 25+ assumed'}`,
+                (c.coming?.total ? show(predict(all, counts(c.foe), c.level), 'with those coming: ') : '') + show(now, c.coming?.total ? 'now: ' : ''));
+        }
         const name = unit ? unit.name : what === 'damage' ? 'Max damage' : kind === 'fleet' ? 'All ships' : 'All units';
         return tip({
             minWidth: 300, title: `${name} · ${String(c.name).replace(/</g, '&lt;')}`,
-            extraBars: [mute('Base values; their workshop upgrades cannot be seen.'), army, detail, answer, versus, tug, lead],
+            // the total and damage tooltips are tall already: the prediction sums up the whole army there
+            extraBars: [mute(forecast ? 'Estimate from base values: no wall, upgrades or allies.' : 'Base values; their workshop upgrades cannot be seen.'), forecast && !unit ? '' : army, detail, answer, versus, tug, lead, forecast],
             age: c.readAt ? (Date.now() - c.readAt) / 1000 : undefined
         });
     },

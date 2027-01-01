@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Battle prediction in the comparison tooltip (3.6.0-dev.101)
+- Ronny: a prediction bar that takes the battle grid size and other things into consideration. At the bottom of the Army comparison tooltip: who would win if the two armies fought now, in which round, and how many hit points each keeps. A second bar counts our units on the way.
+- It uses the battlefield size from the town's Town Hall level, what fits in each slot, reserves, who shoots at whom, ammunition, Cooks, Doctors and morale. The damage formula and the morale drop are assumed. No town wall, workshop upgrades or allies. Land only; no sea prediction yet.
+- Unverified against any real battle.
+
 ### The comparison tooltip on every unit, ship, total and damage cell (3.6.0-dev.100)
 - Ronny: make the Steam Giant tooltip the general idea for all of them, including the total and damage. In a town abroad with a garrison, every Army and Navy cell with units of ours, theirs or on the way opens it. A unit cell has that unit's hit points and damage; the total and damage cells have one bar per unit type instead.
 - In the cell next to the drag handles the tooltip opens from the figures only, not from the handles.

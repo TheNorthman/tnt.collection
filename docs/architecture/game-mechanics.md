@@ -513,6 +513,14 @@ Same Pillage preview and units as the level 4 and 5 towns, against a level 13 to
 - The three units stand in the same places and still take 30 per box.
 - Reading the middle row as the ranged line and the lower row as the front line plus flanks is **assumed**.
 
+## Battle prediction (TNT's estimate, `src/shared/battleSim.js`, 2027-01-01)
+Nothing here is checked against a real battle report yet.
+- Grid and slot sizes by Town Hall level: as above (previews **proven**/**seen**, the rest from the [wiki "Land battle"](https://ikariam.fandom.com/wiki/Land_battle)).
+- From the wiki (**assumed**): Gyrocopters shoot air units, Bombardiers shoot artillery then ranged, heavy infantry shoots the front line, light infantry the enemy flanks first, artillery and ranged the front line; ammunition is shared by all units of a type.
+- Ammunition per unit, from [ika-sim.com/wiki](https://ika-sim.com/wiki) read 2027-01-01 (**assumed**): Slinger 5, Archer 3, Carabineer 3, Catapult 5, Mortar 3, Gyrocopter 4, Bombardier 2, melee unlimited.
+- TNT's own assumptions: a unit's shots that hit = its accuracy; a hit does weapon damage minus the target's armour; morale drops 10 a round and each Cook gives back 10/30; a side loses with no fighters or no morale; out of ammunition = the hand weapon; light infantry fills a front line that is not full; Doctors heal 200 hit points a round on human units.
+- Not counted: town wall, workshop upgrades, allies, reinforcements during the battle, the garrison limit.
+
 ## Cooks and Doctors in land battles (from the Ikariam fandom wiki and a player war guide, read 2026-12-30; status: assumed, nothing seen in our own data)
 - Cook: gives back 1 morale point per cook each round. Morale starts at 100 %, the standard drop is 10 % per round and varies (losses, wall, army size, number of allies and enemies). The wiki and the guide say about 30 cooks keep morale at 100 % for a whole battle. Waves of the same player share cooks; allies do not.
 - Doctor: heals 200 hit points each round, at the start of the round, spread over injured units; not machines (Steam Giant, Mortar, Gyrocopter, Bombardier) and not dead units. In the Big Full Army that leaves Swordsmen and Sulphur Carabineers.

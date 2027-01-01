@@ -199,7 +199,10 @@ export function withAbroad(html, type) {
             const strip = type === 'army' || type === 'navy' ? handles(t, kind) : '';
             const foe = (type === 'army' || type === 'navy') && t.readAt ? garrisonThere(t, kind) : null;
             const coming = foe ? unitsComing(t, kind) : undefined;
-            if (foe && foe.total) compared.set(`${kind}:${t.id}`, { name: t.name, owner: t.owner, readAt: t.readAt, ours: kind === 'army' ? ctx.army : ctx.fleet, foe, coming });
+            // its Town Hall level sets the battlefield size: seen inside the town, else as the island view shows it
+            const level = seenTowns[t.id]?.buildings.find(x => x.type === 'townHall')?.level
+                || (t.x != null ? tnt.data.storage.island?.[`${t.x}:${t.y}`]?.cities?.find(x => x.id === t.id)?.level : null) || null;
+            if (foe && foe.total) compared.set(`${kind}:${t.id}`, { level, name: t.name, owner: t.owner, readAt: t.readAt, ours: kind === 'army' ? ctx.army : ctx.fleet, foe, coming });
             cells.slice(1).forEach((head, i) => {
                 const last = strip && i === cells.length - 2;
                 const key = columnKey(head) || (/data-resource="([^"]+)"/.exec(head) || [])[1] || null;
