@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### World view labels without boxes (3.6.0-dev.115)
+- Each town's name sits centred above its buttons, without a box around them, and army and navy buttons are side by side in one line.
+
 ### Town labels on the world view (3.6.0-dev.114)
 - The army and navy buttons on the world view are grouped in a box per town with its name on top, army above navy. Towns abroad are red.
 - Units abroad are counted together per town and moved like your own (with the game's "Deploy troops"), instead of withdrawing a whole group.

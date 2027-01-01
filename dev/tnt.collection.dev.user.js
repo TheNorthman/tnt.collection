@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.114
+// @version      3.6.0-dev.115
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -16633,19 +16633,14 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
     const { name, own } = townStacks[0].s;
     const c = document.createElement("div");
     c.className = "tnt_world_town";
-    c.style.cssText = `display:flex;flex-direction:column;align-items:center;gap:13px;padding:0 3px 13px;border:1px solid ${own ? "#542c0f" : "#8b1a1a"};border-radius:5px;background:${own ? "rgba(253,247,221,.85)" : "rgba(251,228,214,.88)"};box-shadow:1px 1px 3px rgba(0,0,0,.4);`;
+    c.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:2px;padding-bottom:11px;";
     const label = document.createElement("div");
     label.textContent = name;
-    label.style.cssText = `align-self:stretch;margin:0 -3px -9px;padding:1px 6px;border-radius:4px 4px 0 0;background:${own ? "#DBBE8C" : "#8b1a1a"};color:${own ? "#000" : "#fff"};font:bold 11px Arial,sans-serif;text-align:center;white-space:nowrap;`;
-    c.appendChild(label);
-    for (const kind of ["army", "fleet"]) {
-      const buttons2 = townStacks.filter((x) => x.s.kind === kind).flatMap(({ s, at }) => boxesOf(kind, s).map((b, i) => button(key2, kind, s, at, b, i)));
-      if (!buttons2.length) continue;
-      const row = document.createElement("div");
-      row.style.cssText = `display:flex;flex-wrap:wrap;justify-content:center;gap:13px 4px;max-width:${6 * 30}px;width:max-content;`;
-      row.append(...buttons2);
-      c.appendChild(row);
-    }
+    label.style.cssText = `padding:0 5px;border:1px solid ${own ? "#542c0f" : "#fff"};border-radius:3px;background:${own ? "#DBBE8C" : "#8b1a1a"};color:${own ? "#000" : "#fff"};font:bold 11px/14px Arial,sans-serif;white-space:nowrap;box-shadow:1px 1px 3px rgba(0,0,0,.4);`;
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:2px;";
+    for (const kind of ["army", "fleet"]) row.append(...townStacks.filter((x) => x.s.kind === kind).flatMap(({ s, at }) => boxesOf(kind, s).map((b, i) => button(key2, kind, s, at, b, i))));
+    c.append(label, row);
     return c;
   }
   function draw() {
@@ -16666,7 +16661,7 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
       box2 = document.createElement("div");
       box2.className = "tnt_world";
       box2.dataset.sig = sig;
-      box2.style.cssText = "position:absolute;left:50%;bottom:calc(100% - 20px);transform:translateX(-50%);display:flex;align-items:flex-end;gap:4px;width:max-content;z-index:1000;";
+      box2.style.cssText = "position:absolute;left:50%;bottom:calc(100% - 20px);transform:translateX(-50%);display:flex;align-items:flex-end;gap:8px;width:max-content;z-index:1000;";
       box2.append(...cards);
       ["mousedown", "mouseup", "click", "dblclick", "touchstart"].forEach((ev) => box2.addEventListener(ev, (e) => e.stopPropagation()));
       el.appendChild(box2);
