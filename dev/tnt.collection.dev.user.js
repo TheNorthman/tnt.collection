@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.78
+// @version      3.6.0-dev.79
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3123,7 +3123,7 @@
   function parseAbroad(arr, fallbackId = null) {
     if (!Array.isArray(arr)) return null;
     const view = arr.find((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && t[1][0] === "relatedCities");
-    const html = view && typeof view[1][1] === "string" ? view[1][1] : "";
+    const html = view && typeof view[1][1] === "string" ? view[1][1].replace(/\s+/g, " ") : "";
     if (!/class="contentBox01h"/.test(html)) return null;
     const rows2 = [];
     for (const tr of html.split(/<tr\b/)) {

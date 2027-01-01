@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Units abroad: line breaks in the Occupied Town window (3.6.0-dev.79)
+- Ronny: still not showing. The reader expected one space inside the tags; the game's page has line breaks there (the dev report folds them away, so the recorded markup hid it). The town was found but no unit rows. Now all white space is folded before reading; a unit test with broken lines fails without the fix.
+- Unverified in the game.
+
 ### Units abroad read again, world view button colours (3.6.0-dev.78)
 - Ronny: the Abroad rows stayed empty. TNT's own read of the Occupied Town window named one of our towns as the current one; it now asks as the game does (the occupied town), and an empty answer without the town is no longer kept. Dev report: "abroad: read by TNT". The cause is assumed until seen working in the game.
 - Ronny: the world view buttons have the same pictures and colours as the Army / Navy handles of the tables (green full, orange incomplete, red only other units).

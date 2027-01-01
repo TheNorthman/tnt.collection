@@ -9,7 +9,8 @@ const unitsIn = (html) => [...html.matchAll(/<div title="([^"]*)" class="(army|f
 export function parseAbroad(arr, fallbackId = null) {
     if (!Array.isArray(arr)) return null;
     const view = arr.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && t[1][0] === 'relatedCities');
-    const html = view && typeof view[1][1] === 'string' ? view[1][1] : '';
+    // the game's page has line breaks inside the tags; every run of white space is one space before it is read
+    const html = view && typeof view[1][1] === 'string' ? view[1][1].replace(/\s+/g, ' ') : '';
     if (!/class="contentBox01h"/.test(html)) return null;
     const rows = [];
     for (const tr of html.split(/<tr\b/)) {

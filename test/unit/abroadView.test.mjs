@@ -23,3 +23,10 @@ test('other views give null', () => {
     assert.equal(parseAbroad([['changeView', ['relatedCities', '<div></div>']]]), null);
     assert.equal(parseAbroad([['changeView', ['city', html]]]), null);
 });
+
+test('line breaks inside the tags, as the game sends them', () => {
+    const broken = html.replace(/ (?=(value|class|name|selected|href)=?)/g, '\r\n\t\t  ');
+    const r = parseAbroad([['changeView', ['relatedCities', broken]]]);
+    assert.deepEqual(r, parseAbroad([['changeView', ['relatedCities', html]]]));
+    assert.equal(r.rows.length, 2);
+});
