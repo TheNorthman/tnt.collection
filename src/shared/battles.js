@@ -79,6 +79,19 @@ export function cleanup(store) {
     return n;
 }
 export const lootTotal = (b) => (b.loot || []).reduce((n, l) => n + (l.amount || 0), 0);
+// what we pillaged from one town (by name, and by island when both say where it is): { wood: { total, times, last (date text) }, ... }
+export function lootFrom(list, town, ownTowns = []) {
+    const out = {};
+    for (const b of list) {
+        if (norm(b.town) !== norm(town.name) || (b.x != null && town.x != null && (Number(b.x) !== Number(town.x) || Number(b.y) !== Number(town.y))) || mySide(b, ownTowns) === 'defender') continue;
+        for (const l of b.loot || []) {
+            const r = (out[l.res] ||= { total: 0, times: 0, at: 0, last: '' });
+            r.total += l.amount || 0; r.times++;
+            if ((b.at || 0) >= r.at) { r.at = b.at || 0; r.last = b.date || ''; }
+        }
+    }
+    return out;
+}
 // resource totals of the loot: gained when we attacked (or the side is unknown and we won), lost when we were the defender
 export function lootSplit(list, ownTowns = []) {
     const out = { gained: {}, lost: {} };

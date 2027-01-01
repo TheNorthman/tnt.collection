@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Pillaged resources on the Abroad rows (3.6.0-dev.111)
+- In the Resources table, the resource columns of the Abroad rows show what you have pillaged from each town, added up from the combat reports TNT has stored. Hover for the number of battles and the last date.
+
 ### Units abroad are read again when they move (3.6.0-dev.110)
 - A foreign town is read again when units leave it, turn back or arrive, so its count no longer stays old until you open the town's window.
 

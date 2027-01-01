@@ -5,7 +5,7 @@
 // an own town's (switches to it), and the row and name cell use the own rows' colours (current town, building under way).
 import { tnt } from '../../core/tnt.js';
 import { abroadTowns, byResource, townsTouched } from '../../shared/abroad.js';
-import { sorted as sortedBattles } from '../../shared/battles.js';
+import { sorted as sortedBattles, lootFrom } from '../../shared/battles.js';
 import { goodFile, goodOfCoords } from '../../shared/townGood.js';
 import { forceBoxes, boxColor, fullSet, FULL_FORCES, HANDLE_PICTURE } from '../../shared/fullForce.js';
 import { columnKey } from './columnOrder.js';
@@ -106,6 +106,7 @@ export function against(key, head, ours, foe, coming = { byCode: {}, total: 0 })
     return { text: line(mine, max, '#a8cf8a', 'height:18px;line-height:18px', more) + line(theirs, max, '#f2a79c', 'height:18px;line-height:18px;font-size:10px;font-weight:bold;color:#b00000') };
 }
 
+const LOOT_COLUMNS = ['wood', 'wine', 'marble', 'crystal', 'sulfur'];
 // what one cell says: [text or markup, title]
 function cellOf(key, head, t, ctx) {
     const unknown = ['?', 'TNT has not seen this for this town'];
@@ -126,6 +127,12 @@ function cellOf(key, head, t, ctx) {
         if (head.includes('title="Max damage')) { const d = t.readAt ? groupMaxDamage(side.byCode).total : 0; return t.readAt ? [d ? d.toLocaleString() : '', ''] : unknown; }
         const n = ctx.kind === 'army' ? t.soldiers : t.warShips;   // the Transport column: on their way there
         return [n ? n.toLocaleString() : '', n ? 'On their way there' : ''];
+    }
+    // the resources of a foreign town cannot be seen: the columns show what we have pillaged from it instead (stored combat reports)
+    if (ctx.type === 'resources' && LOOT_COLUMNS.includes(key) && !head.includes('data-mine="')) {
+        const got = ctx.loot[key];
+        return got ? [got.total.toLocaleString(), `Pillaged from ${t.name}: ${got.total.toLocaleString()} ${key} in ${got.times} battle${got.times === 1 ? '' : 's'}${got.last ? `, last ${got.last}` : ''}`]
+            : ['', 'Nothing pillaged from here in the combat reports TNT has'];
     }
     if (key === 'transporter' || key === 'freighter') { const n = ctx.ships[key] || 0; return [n ? n.toLocaleString() : '', n ? 'Ships on their way there' : '']; }
     if (key === 'militaryUnits') return t.readAt ? [army.total ? army.total.toLocaleString() : '', army.title] : unknown;
@@ -183,15 +190,18 @@ export function withAbroad(html, type) {
     const head = `${TD}background-color:#DBBE8C;font-weight:bold;cursor:pointer;text-align:left;white-space:nowrap`;
     const title = `<tr class="tnt_abroad_row"><td class="tnt_abroad_head" style="${head};border-right:0">${open ? '\u25BE' : '\u25B8'} Abroad</td>`
         + `<td class="tnt_abroad_head" colspan="${cells.length - 1}" style="${head};border-left:0">${list.length} town${list.length === 1 ? '' : 's'}${total ? `, ${total.toLocaleString()} ${kind === 'army' ? 'units' : 'ships'}` : ''}`
+        + (type === 'resources' ? ' <span style="font-weight:normal">· resources = pillaged from there</span>' : '')
         + (open ? ` <span class="tnt_abroad_read" style="float:right;font-weight:normal;text-decoration:underline">${reading ? 'Reading...' : 'Read again'}</span>` : '') + '</td></tr>';
     let rows = title;
     if (open) {
+        const battles = type === 'resources' && tnt.data.storage.battles?.battles ? sortedBattles(tnt.data.storage.battles) : [];
+        const ownNames = Object.values(tnt.data.storage.city || {}).map(c => c && c.name).filter(Boolean);
         const seenTowns = tnt.ikariam.get.military?.foreignTowns?.() || {};
         const settings = tnt.settings.getResourceDisplaySettings?.() || {};
         for (const t of list) {
             const good = t.x != null ? goodFile(goodOfCoords(tnt.data.storage, t.x, t.y)) : null;
             const ctx = {
-                type, kind, army: unitsThere(t, 'army'), fleet: unitsThere(t, 'fleet'), buildings: seenTowns[t.id] || null,
+                type, kind, loot: lootFrom(battles, t, ownNames), army: unitsThere(t, 'army'), fleet: unitsThere(t, 'fleet'), buildings: seenTowns[t.id] || null,
                 island: t.x != null ? tnt.data.storage.island?.[`${t.x}:${t.y}`] : null, specialtyPosition: settings.specialtyPosition,
                 ships: type === 'resources' || type === 'buildings' ? shipsTotals(incomingTo(tnt.data.storage.movements, t.id, Date.now(), null, t.name)) : {}
             };

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { settleArrivals, unbookEarly, bookDepartures, reapply, transferOf } from '../../src/shared/troopLedger.js';
+import { lootFrom } from '../../src/shared/battles.js';
 import { townsTouched } from '../../src/shared/abroad.js';
 import { parseTroopMovements } from '../../src/ikariam/troopView.js';
 
@@ -129,4 +130,11 @@ test('a move that appears, turns back or arrives marks its towns for a new readi
     assert.deepEqual([...townsTouched([ev], [ev])], []);
     assert.deepEqual([...townsTouched([ev], [{ ...ev, returning: true, from: { id: 2 }, to: { id: 99 } }])], [2, 99]);
     assert.deepEqual([...townsTouched([ev], [])], [99, 2]);
+});
+
+test('loot from a town is added up; a defence there does not count', () => {
+    const b = (at, x) => ({ town: 'Vulcan', at, x, y: 5, date: `d${at}`, attacker: { town: 'Odense' }, loot: [{ res: 'wood', amount: 100 }] });
+    const got = lootFrom([b(2, 32), b(1, 32), b(3, 40)], { name: 'vulcan', x: 32, y: 5 }, ['Odense']);
+    assert.deepEqual(got.wood, { total: 200, times: 2, at: 2, last: 'd2' });
+    assert.deepEqual(lootFrom([b(1, 32)], { name: 'Vulcan' }, ['Vulcan', 'x']).wood?.total, 100);
 });

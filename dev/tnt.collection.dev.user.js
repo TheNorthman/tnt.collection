@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.110
+// @version      3.6.0-dev.111
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -8758,6 +8758,23 @@ ${line2}
     return n2;
   }
   var lootTotal = (b) => (b.loot || []).reduce((n2, l) => n2 + (l.amount || 0), 0);
+  function lootFrom(list, town2, ownTowns = []) {
+    var _a;
+    const out = {};
+    for (const b of list) {
+      if (norm(b.town) !== norm(town2.name) || b.x != null && town2.x != null && (Number(b.x) !== Number(town2.x) || Number(b.y) !== Number(town2.y)) || mySide(b, ownTowns) === "defender") continue;
+      for (const l of b.loot || []) {
+        const r = out[_a = l.res] || (out[_a] = { total: 0, times: 0, at: 0, last: "" });
+        r.total += l.amount || 0;
+        r.times++;
+        if ((b.at || 0) >= r.at) {
+          r.at = b.at || 0;
+          r.last = b.date || "";
+        }
+      }
+    }
+    return out;
+  }
   function lootSplit(list, ownTowns = []) {
     const out = { gained: {}, lost: {} };
     for (const b of list) {
@@ -13746,6 +13763,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     const max = Math.max(mine + more, theirs);
     return { text: line(mine, max, "#a8cf8a", "height:18px;line-height:18px", more) + line(theirs, max, "#f2a79c", "height:18px;line-height:18px;font-size:10px;font-weight:bold;color:#b00000") };
   }
+  var LOOT_COLUMNS = ["wood", "wine", "marble", "crystal", "sulfur"];
   function cellOf(key2, head, t, ctx) {
     const unknown = ["?", "TNT has not seen this for this town"];
     const army3 = ctx.army, fleet2 = ctx.fleet, b = ctx.buildings;
@@ -13771,6 +13789,10 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       }
       const n2 = ctx.kind === "army" ? t.soldiers : t.warShips;
       return [n2 ? n2.toLocaleString() : "", n2 ? "On their way there" : ""];
+    }
+    if (ctx.type === "resources" && LOOT_COLUMNS.includes(key2) && !head.includes('data-mine="')) {
+      const got = ctx.loot[key2];
+      return got ? [got.total.toLocaleString(), `Pillaged from ${t.name}: ${got.total.toLocaleString()} ${key2} in ${got.times} battle${got.times === 1 ? "" : "s"}${got.last ? `, last ${got.last}` : ""}`] : ["", "Nothing pillaged from here in the combat reports TNT has"];
     }
     if (key2 === "transporter" || key2 === "freighter") {
       const n2 = ctx.ships[key2] || 0;
@@ -13820,9 +13842,11 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     const open = isOpen(), kind = type === "navy" ? "fleet" : "army";
     const total = type === "army" || type === "navy" ? list.reduce((a, t) => a + unitsThere(t, kind).total, 0) : 0;
     const head = `${TD}background-color:#DBBE8C;font-weight:bold;cursor:pointer;text-align:left;white-space:nowrap`;
-    const title = `<tr class="tnt_abroad_row"><td class="tnt_abroad_head" style="${head};border-right:0">${open ? "\u25BE" : "\u25B8"} Abroad</td><td class="tnt_abroad_head" colspan="${cells2.length - 1}" style="${head};border-left:0">${list.length} town${list.length === 1 ? "" : "s"}${total ? `, ${total.toLocaleString()} ${kind === "army" ? "units" : "ships"}` : ""}` + (open ? ` <span class="tnt_abroad_read" style="float:right;font-weight:normal;text-decoration:underline">${reading ? "Reading..." : "Read again"}</span>` : "") + "</td></tr>";
+    const title = `<tr class="tnt_abroad_row"><td class="tnt_abroad_head" style="${head};border-right:0">${open ? "\u25BE" : "\u25B8"} Abroad</td><td class="tnt_abroad_head" colspan="${cells2.length - 1}" style="${head};border-left:0">${list.length} town${list.length === 1 ? "" : "s"}${total ? `, ${total.toLocaleString()} ${kind === "army" ? "units" : "ships"}` : ""}` + (type === "resources" ? ' <span style="font-weight:normal">\xB7 resources = pillaged from there</span>' : "") + (open ? ` <span class="tnt_abroad_read" style="float:right;font-weight:normal;text-decoration:underline">${reading ? "Reading..." : "Read again"}</span>` : "") + "</td></tr>";
     let rows2 = title;
     if (open) {
+      const battles = type === "resources" && tnt.data.storage.battles?.battles ? sorted(tnt.data.storage.battles) : [];
+      const ownNames = Object.values(tnt.data.storage.city || {}).map((c) => c && c.name).filter(Boolean);
       const seenTowns = tnt.ikariam.get.military?.foreignTowns?.() || {};
       const settings = tnt.settings.getResourceDisplaySettings?.() || {};
       for (const t of list) {
@@ -13830,6 +13854,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const ctx = {
           type,
           kind,
+          loot: lootFrom(battles, t, ownNames),
           army: unitsThere(t, "army"),
           fleet: unitsThere(t, "fleet"),
           buildings: seenTowns[t.id] || null,
