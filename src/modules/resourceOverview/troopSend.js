@@ -81,7 +81,7 @@ export async function send(dstId, wanted = (src, code) => atHome(src, code, selK
 }
 
 // Sends { srcId: { code: n } } to one town: the quick send of the selection and the dragged Big Full Army box.
-async function deployFrom(dstId, kind, bySrc) {
+export async function deployFrom(dstId, kind, bySrc) {
     const srcs = Object.keys(bySrc);
     if (!srcs.length) { toast('TNT: nothing to send there (the selected units are already in that town or none are at home).'); return; }
     const lines = [];

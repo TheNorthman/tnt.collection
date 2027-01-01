@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Army and navy buttons on the world view (3.6.0-dev.77)
+- Ronny: on Show World, each island where you have soldiers or war ships gets an army and/or navy button with the count (own towns and towns abroad; red when some of them are abroad). Hover for the towns and units.
+- Drag a button onto another island to get your towns there; choosing one and a source town sends all of that town's units with the game's "Deploy troops" (a real send). Moving into or out of a foreign town is not offered yet.
+- Unverified in the game.
+
 ### Abroad rows copy the columns of each table (3.6.0-dev.76)
 - Ronny: the Abroad list is now rows on top of the Resources, Buildings, Army and Navy tables, in a copy of that table's columns. A cell shows what TNT has seen of the town: our units (Occupied Town window), buildings (once the town has been opened from inside; API `get.military.foreignTowns()`), mine levels (island) and ships or units on their way. "?" means TNT has not seen it (resources, population, citizens, gold, scientists, happiness). Foreign towns are not added to the Total row.
 - The list now reads the units by itself also when it is already unfolded at page load.
