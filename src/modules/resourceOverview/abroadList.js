@@ -88,11 +88,14 @@ const amount = (id, side) => (id === 'total' ? side.total : id === 'damage' ? gr
 
 const unitKey = (key) => (key && key.startsWith('unit:') ? key.slice(5) : /^s\d+$/.test(key || '') ? key : null);
 
+// units on their way, written like in the own towns' rows: a green "+N"
+const onWay = (n) => (n ? `<span style="color:#2a7a2a;font-weight:bold;font-size:10px;margin-left:2px" title="On their way there">+${n.toLocaleString()}</span>` : '');
+
 // one line of a comparison cell: the number on a bar that is as long as its share of the bigger side; `more` (units on the way)
 // continues the bar in brown. The lines let the mouse through, so the whole cell is one hover area
 const line = (n, max, fill, style, more = 0) => {
     const at = Math.round(n / max * 100), to = Math.round((n + more) / max * 100);
-    return `<div style="pointer-events:none;white-space:nowrap;margin:0;padding:0 4px;background:linear-gradient(90deg,${fill} 0 ${at}%,#c99a62 ${at}% ${to}%,transparent ${to}% 100%);${style}">${n ? n.toLocaleString() : '&nbsp;'}</div>`;
+    return `<div style="pointer-events:none;white-space:nowrap;margin:0;padding:0 4px;background:linear-gradient(90deg,${fill} 0 ${at}%,#c99a62 ${at}% ${to}%,transparent ${to}% 100%);${style}">${n ? n.toLocaleString() : ''}${onWay(more)}${n || more ? '' : '&nbsp;'}</div>`;
 };
 
 // ours against the town's garrison in one cell, where either side has something: our number always on line 1, theirs in small red
@@ -215,7 +218,7 @@ export function withAbroad(html, type) {
             rows += `<tr class="tnt_abroad_row ${t.occupied ? 'tnt_abroad_occupied' : 'tnt_abroad_guest'}${current ? ' tnt_selected' : ''}" data-abroad-id="${t.id}"><td class="tnt_left${busy ? ' tnt_construction' : ''}" title="${esc(about)}" style="${TD}text-align:left;white-space:nowrap"><a href="#" class="tnt_city_link" data-city-id="${t.id}">${lux(good)}${esc(t.name)}</a>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ''}</td>`;
             const strip = type === 'army' || type === 'navy' ? handles(t, kind) : '';
             const foe = (type === 'army' || type === 'navy') && t.readAt && option('abroadCompare') ? garrisonThere(t, kind) : null;
-            const coming = foe ? unitsComing(t, kind) : undefined;
+            const coming = type === 'army' || type === 'navy' ? unitsComing(t, kind) : undefined;
             // its Town Hall level sets the battlefield size: seen inside the town, else as the island view shows it
             const level = seenTowns[t.id]?.buildings.find(x => x.type === 'townHall')?.level
                 || (t.x != null ? tnt.data.storage.island?.[`${t.x}:${t.y}`]?.cities?.find(x => x.id === t.id)?.level : null) || null;
@@ -226,6 +229,9 @@ export function withAbroad(html, type) {
                 let [text, tip, building] = cellOf(key, head, t, ctx);
                 const vs = foe ? against(key, head, kind === 'army' ? ctx.army : ctx.fleet, foe, coming) : null;
                 if (vs) text = vs.text;
+                // without a garrison to compare with, what is on its way is added to the plain number
+                const more = !vs && coming && cellId(key, head) ? amount(cellId(key, head), coming) : 0;
+                if (more) text = `${text === '?' ? '' : text}${onWay(more)}`;
                 // where the town has a garrison, every unit, total and damage cell with something to tell opens the comparison tooltip
                 const id = foe && foe.total ? cellId(key, head) : null;
                 const rich = !!id && [kind === 'army' ? ctx.army : ctx.fleet, foe, coming].some(side => amount(id, side) > 0);

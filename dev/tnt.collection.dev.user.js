@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.127
+// @version      3.6.0-dev.128
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13797,9 +13797,10 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   var cellId = (key2, head) => unitKey2(key2) || (head.includes('title="All ') ? "total" : head.includes('title="Max damage') ? "damage" : null);
   var amount2 = (id, side3) => id === "total" ? side3.total : id === "damage" ? groupMaxDamage(side3.byCode).total : side3.byCode[id] || 0;
   var unitKey2 = (key2) => key2 && key2.startsWith("unit:") ? key2.slice(5) : /^s\d+$/.test(key2 || "") ? key2 : null;
+  var onWay = (n2) => n2 ? `<span style="color:#2a7a2a;font-weight:bold;font-size:10px;margin-left:2px" title="On their way there">+${n2.toLocaleString()}</span>` : "";
   var line = (n2, max, fill2, style, more = 0) => {
     const at = Math.round(n2 / max * 100), to = Math.round((n2 + more) / max * 100);
-    return `<div style="pointer-events:none;white-space:nowrap;margin:0;padding:0 4px;background:linear-gradient(90deg,${fill2} 0 ${at}%,#c99a62 ${at}% ${to}%,transparent ${to}% 100%);${style}">${n2 ? n2.toLocaleString() : "&nbsp;"}</div>`;
+    return `<div style="pointer-events:none;white-space:nowrap;margin:0;padding:0 4px;background:linear-gradient(90deg,${fill2} 0 ${at}%,#c99a62 ${at}% ${to}%,transparent ${to}% 100%);${style}">${n2 ? n2.toLocaleString() : ""}${onWay(more)}${n2 || more ? "" : "&nbsp;"}</div>`;
   };
   function against(key2, head, ours, foe, coming = { byCode: {}, total: 0 }) {
     const id = cellId(key2, head);
@@ -13914,7 +13915,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         rows2 += `<tr class="tnt_abroad_row ${t.occupied ? "tnt_abroad_occupied" : "tnt_abroad_guest"}${current ? " tnt_selected" : ""}" data-abroad-id="${t.id}"><td class="tnt_left${busy ? " tnt_construction" : ""}" title="${esc6(about)}" style="${TD}text-align:left;white-space:nowrap"><a href="#" class="tnt_city_link" data-city-id="${t.id}">${lux(good2)}${esc6(t.name)}</a>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ""}</td>`;
         const strip3 = type === "army" || type === "navy" ? handles(t, kind) : "";
         const foe = (type === "army" || type === "navy") && t.readAt && option("abroadCompare") ? garrisonThere(t, kind) : null;
-        const coming = foe ? unitsComing(t, kind) : void 0;
+        const coming = type === "army" || type === "navy" ? unitsComing(t, kind) : void 0;
         const level = seenTowns[t.id]?.buildings.find((x) => x.type === "townHall")?.level || (t.x != null ? tnt.data.storage.island?.[`${t.x}:${t.y}`]?.cities?.find((x) => x.id === t.id)?.level : null) || null;
         if (foe && foe.total) compared.set(`${kind}:${t.id}`, { level, name: t.name, owner: t.owner, readAt: t.readAt, ours: kind === "army" ? ctx.army : ctx.fleet, foe, coming });
         cells2.slice(1).forEach((head2, i) => {
@@ -13923,6 +13924,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           let [text3, tip2, building] = cellOf(key2, head2, t, ctx);
           const vs = foe ? against(key2, head2, kind === "army" ? ctx.army : ctx.fleet, foe, coming) : null;
           if (vs) text3 = vs.text;
+          const more = !vs && coming && cellId(key2, head2) ? amount2(cellId(key2, head2), coming) : 0;
+          if (more) text3 = `${text3 === "?" ? "" : text3}${onWay(more)}`;
           const id = foe && foe.total ? cellId(key2, head2) : null;
           const rich = !!id && [kind === "army" ? ctx.army : ctx.fleet, foe, coming].some((side3) => amount2(id, side3) > 0);
           const target = rich ? ` data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="abroad:${kind}:${id}"` : "";
@@ -18261,7 +18264,7 @@ ${towns3}`).join("\n");
           haveCell = bar3(gp, bp, fmt(have), `-${fmt(miss)}`, `Green: have ${fmt(have)}. Brown: ${fmt(coming)} on its way. Orange: ${fmt(made)} produced in ${hrs}h. Red: the rest, still missing`, op);
           const routes = routesWithEstimates(tnt.data.storage.fleetRoutes?.routes, tnt.data.storage.movements?.fleets, towns()).routes;
           let guess = false;
-          const onWay = incomingTo(tnt.data.storage.movements, cityId, Date.now(), i.resource).map((f) => {
+          const onWay2 = incomingTo(tnt.data.storage.movements, cityId, Date.now(), i.resource).map((f) => {
             if (!f.loading) return f;
             const jr = routes && routes[routeKey(f)];
             if (!jr) {
@@ -18270,7 +18273,7 @@ ${towns3}`).join("\n");
             }
             return { ...f, arriveAt: f.arriveAt + jr * 1e3 };
           });
-          const rdy = readyIn(miss, ps, onWay, i.resource);
+          const rdy = readyIn(miss, ps, onWay2, i.resource);
           if (rdy) {
             maxWait = Math.max(maxWait, rdy.sec);
             waitCell = (rdy.byTransport ? icon("ship", "by transport") + " " : "") + (guess && rdy.byTransport ? "&ge; " : "") + formatDuration(rdy.sec);

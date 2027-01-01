@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Units on their way show in the Abroad rows (3.6.0-dev.128)
+- Army and Navy tables: units you have sent to a town abroad are written as a green "+N" in its row. Before, they were at most a brown bar without a number.
+
 ### Choose the units when you drop army or navy buttons (3.6.0-dev.127)
 - Dropping buttons on a town (island view, or the town list of the world view) opens a table with the unit pictures and a number for each. The mouse wheel over a number changes it, Shift by 10. The green button opens under the pointer.
 
