@@ -38,6 +38,7 @@ import { moodFace, empireMood } from '../../shared/mood.js';
 import { bind as bindWineMenu } from './wineMenu.js';
 import { bind as bindTroopSend, paint as paintTroopSend } from './troopSend.js';
 import { town, towns } from './towns.js';
+import { abroadHtml } from './abroadList.js';
 
 // full = the population has reached the housing space (Town Hall view)
 const isTownFull = (city) => Number.isFinite(city?.townHall?.housing) && city.townHall.housing > 0 && Math.round(city.population) >= city.townHall.housing;
@@ -140,7 +141,8 @@ tnt.tableBuilder = {
         const id = { resources: 'tnt_resources_table', buildings: 'tnt_buildings_table', army: 'tnt_army_table', navy: 'tnt_navy_table' }[type];
         const ordered = id ? orderTableColumns(html, saved[id] || {}) : html;
         if (!id) return ordered;
-        return addConfigButton(applyConfigMode(ordered, {
+        const abroad = (type === 'army' || type === 'navy') && ordered.includes('<table') ? abroadHtml(type === 'navy' ? 'fleet' : 'army') : '';   // above the table's top header
+        return abroad + addConfigButton(applyConfigMode(ordered, {
             tableId: id,
             config: !!this.configMode[type],
             hidden: this.hiddenColumnsFor(id, type),

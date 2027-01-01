@@ -1202,8 +1202,8 @@ const dashSpies = () => {
     // the enemy towns with spies in them, and from which of my towns they were sent
     const targets = {};
     for (const id of ids) for (const m of (st.homes[id].missions || [])) {
-        const t = (targets[m.targetId] ||= { id: m.targetId, town: m.town, x: m.x, y: m.y, owner: '', ally: '', status: '', from: [], total: 0, at: 0 });
-        t.town = t.town || m.town; if (m.x != null) { t.x = m.x; t.y = m.y; } if (m.owner) { t.owner = m.owner; t.ally = m.ally || t.ally; } if (m.status && m.at >= t.at) t.status = m.status;
+        const t = (targets[m.targetId] ||= { id: m.targetId, town: m.town, x: m.x, y: m.y, owner: '', ally: '', from: [], total: 0, at: 0 });
+        t.town = t.town || m.town; if (m.x != null) { t.x = m.x; t.y = m.y; } if (m.owner) { t.owner = m.owner; t.ally = m.ally || t.ally; }
         t.from.push({ id, name: names[id] || `town ${id}`, n: m.count || 0 }); t.total += m.count || 0; t.at = Math.max(t.at, m.at || 0);
     }
     // owner, coordinates and name of each target town by its id (an occupied town of ours has no owner in the Hideout list)
@@ -1217,9 +1217,9 @@ const dashSpies = () => {
     });
     spyResolved = Object.values(targets).map(t => `${t.id} ${t.town} owner="${t.owner || ''}" xy=${t.x}:${t.y}${t.occupied ? ' occupied ' + (t.how || []).join('+') : ''}`);
     const list = Object.values(targets).sort((a, b) => b.total - a.total || String(a.town).localeCompare(String(b.town)));
-    const rows = list.map(t => `<tr><td>${t.x != null ? luxOfCoords(t.x, t.y) : ''}<b>${esc(t.town)}</b>${t.x != null ? ` <span style="color:${COLOR.dim}">[${t.x}:${t.y}]</span>` : ''}${t.occupied ? ` <span style="color:#b52a2a" title="A town you occupy; it still belongs to its owner. Land or sea is read from your won battles there (a pillage does not occupy); the game's Military window has the exact tables.">occupied by you${t.how && t.how.length ? ` (${t.how.join(' + ')})` : ''}</span>` : ''}</td><td>${t.owner ? (find(t.owner) ? `<a class="tntPtGo" data-go-player="${esc(rk(find(t.owner)))}">${esc(t.owner)}</a>` : esc(t.owner)) : '<span style="color:' + COLOR.dim + '">?</span>'}${t.ally ? ` <span style="color:${COLOR.dim}">[${esc(t.ally)}]</span>` : ''}</td><td class="r"><b>${fmt(t.total)}</b></td><td>${t.from.sort((a, b) => b.n - a.n).map(f => `${luxOfCity(f.id)}${esc(f.name)} <b>${f.n}</b>`).join('<br>')}</td><td style="color:${COLOR.dim};white-space:normal">${esc(t.status || '')}</td><td style="color:${COLOR.dim}">${ago(t.at)} ago</td></tr>`).join('');
+    const rows = list.map(t => `<tr><td>${t.x != null ? luxOfCoords(t.x, t.y) : ''}<b>${esc(t.town)}</b>${t.x != null ? ` <span style="color:${COLOR.dim}">[${t.x}:${t.y}]</span>` : ''}${t.occupied ? ` <span style="color:#b52a2a" title="A town you occupy; it still belongs to its owner. Land or sea is read from your won battles there (a pillage does not occupy); the game's Military window has the exact tables.">occupied by you${t.how && t.how.length ? ` (${t.how.join(' + ')})` : ''}</span>` : ''}</td><td>${t.owner ? (find(t.owner) ? `<a class="tntPtGo" data-go-player="${esc(rk(find(t.owner)))}">${esc(t.owner)}</a>` : esc(t.owner)) : '<span style="color:' + COLOR.dim + '">?</span>'}${t.ally ? ` <span style="color:${COLOR.dim}">[${esc(t.ally)}]</span>` : ''}</td><td class="r"><b>${fmt(t.total)}</b></td><td>${t.from.sort((a, b) => b.n - a.n).map(f => `${luxOfCity(f.id)}${esc(f.name)} <b>${f.n}</b>`).join('<br>')}</td><td style="color:${COLOR.dim}">${ago(t.at)} ago</td></tr>`).join('');
     const body = list.length
-        ? `<table class="tntFlex"><tr><th>Town</th><th>Owner</th><th class="r">Spies</th><th>Sent from</th><th>Status</th><th>Seen</th></tr>${rows}</table>`
+        ? `<table class="tntFlex"><tr><th>Town</th><th>Owner</th><th class="r">Spies</th><th>Sent from</th><th>Seen</th></tr>${rows}</table>`
         : `<div style="color:${COLOR.dim}">None of your spies are in a foreign town (as last seen).</div>`;
     const oldest = Math.min(...ids.map(id => st.homes[id].at || Date.now()));
     return foldBox('spies', 'Spies abroad', `(${fmt(list.length)} town${list.length === 1 ? '' : 's'}, ${fmt(sum('abroad'))} spies; at home ${fmt(sum('home'))} of ${fmt(sum('capacity'))})`, `${body}<div style="margin-top:3px;font-size:10.5px;color:${COLOR.dim}">Hideouts read: ${ids.length} of ${ownCount || '?'} towns, oldest ${ago(oldest)} ago. Open a Hideout or a mission window to refresh.</div>`);

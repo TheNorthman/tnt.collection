@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Abroad list above the Army and Navy tables, Spies abroad without Status (3.6.0-dev.74)
+- Ronny: a foldable "Abroad" list sits above the top header of the Army and Navy tables. It shows every town in the game's town list that is not ours (occupied towns, with land/sea from won battles, assumed), its owner when known, and soldiers (war ships in Navy) on their way there. Units already stationed there are not read yet.
+- Ronny: the Status column is gone from Spies abroad.
+- Dev report probes for the next step: the "Occupied Town" window and the islands of the game's world view (markup not recorded).
+- Unverified in the game.
+
 ### New picture on the army buttons (3.6.0-dev.73)
 - Ronny: the movable army buttons show the game's Military advisor helmet instead of the small helmet. The navy buttons are unchanged.
 
