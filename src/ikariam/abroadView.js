@@ -27,7 +27,8 @@ export function parseAbroad(arr, fallbackId = null) {
     const html = view && typeof view[1][1] === 'string' ? view[1][1].replace(/\s+/g, ' ') : '';
     if (!/class="contentBox01h"/.test(html)) return null;
     const rows = [];
-    for (const tr of html.split(/<tr\b/)) {
+    for (const chunk of html.split(/<tr\b/)) {
+        const tr = chunk.split('class="contentBox01h"')[0];   // the last row must not take in the garrison box below it
         const form = /name="(armyId|fleetId)" value="(\d+)"/.exec(tr);
         if (!form) continue;
         const home = (tr.match(/<option\b[^>]*>/g) || []).find(o => /\sselected\b/.test(o));

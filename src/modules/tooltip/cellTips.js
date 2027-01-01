@@ -791,35 +791,42 @@ Object.assign(tnt.tooltip, {
             notes: [`Drag the handle to another town to send ${box.full ? (kind === 'army' ? 'this army' : 'this navy') : 'these units'}.`] });
     },
 
-    // A unit cell of an Abroad row where the town has its own garrison: our units of that type against theirs.
+    // A unit cell of an Abroad row where the town has its own garrison: a duel, our units of that type against theirs.
     abroadUnitTip(code, townId) {
         const u = TNT_ARMY_UNITS.find(x => x.code === code), st = TNT_UNIT_STATS[code], c = comparedTown(townId);
         if (!u || !st || !c) return null;
         const mine = c.ours.byCode[code] || 0, theirs = c.foe.byCode[code] || 0, d = mine - theirs;
         const who = String(c.owner || 'Theirs').replace(/</g, '&lt;');
-        const ratio = (a, b) => (a / b >= 10 ? Math.round(a / b) : Math.round(a / b * 10) / 10);
-        const verdict = !theirs ? 'they have none' : !mine ? 'you have none' : d === 0 ? 'even' : d > 0 ? `you lead ${ratio(mine, theirs)} : 1` : `they lead ${ratio(theirs, mine)} : 1`;
-        const diff = (a, b) => (a === b ? '0' : bold(`${a > b ? '+' : '\u2212'}${fmt(Math.abs(a - b))}`, a > b ? TIP_COLORS.green : TIP_COLORS.red));
-        const row = (name, a, b) => ({ sw: null, cells: [name, bold(fmt(a)), bold(fmt(b), TIP_COLORS.red), diff(a, b)] });
+        const ratio = (x, y) => (x / y >= 10 ? Math.round(x / y) : Math.round(x / y * 10) / 10);
+        const verdict = !theirs ? 'they have none' : !mine ? 'you have none' : d === 0 ? 'even' : ratio(Math.max(mine, theirs), Math.min(mine, theirs)) === 1 ? (d > 0 ? 'you lead, barely' : 'they lead, barely') : d > 0 ? `you lead ${ratio(mine, theirs)} : 1` : `they lead ${ratio(theirs, mine)} : 1`;
+        const side = (n, name, col, align) => `<div style="flex:1;text-align:${align};"><div style="font-size:22px;line-height:24px;font-weight:bold;color:${col};">${fmt(n)}</div><div style="font-size:10px;color:${TIP_COLORS.mute};">${name}</div></div>`;
+        const versus = `<div style="display:flex;align-items:center;gap:8px;margin:2px 0;">${side(mine, 'You', TIP_COLORS.green, 'right')}<div style="line-height:0;">${spriteIcon(u, 40)}</div>${side(theirs, who, TIP_COLORS.red, 'left')}</div>`;
+        const tug = segBar({ segs: [{ n: mine, color: '#7cc47c' }, { n: theirs, color: '#ea6b62' }], label: `${Math.round(mine / (mine + theirs || 1) * 100)}%`, right: `${Math.round(theirs / (mine + theirs || 1) * 100)}%` });
+        // one figure, both sides: two bars scaled to the bigger one, the sign in front
+        const sign = (ch, col, title) => `<span title="${title}" style="font-size:18px;line-height:30px;color:${col};">${ch}</span>`;
+        const pair = (icn, label, x, y) => iconBar(icn, bar({ pct: x / Math.max(x, y, 1) * 100, label, right: fmt(x), kind: 'ok' }) + bar({ pct: y / Math.max(x, y, 1) * 100, label: '', right: fmt(y), kind: 'bad' }));
+        const heart = sign('\u2665', TIP_COLORS.red, 'hit points'), swords = sign('\u2694', '#000', 'max damage');
         const us = groupTotals(c.ours.byCode), them = groupTotals(c.foe.byCode);
-        const table = tnt.tooltip.legendTable(['', 'Yours', who, 'Difference'], [
-            row(`${spriteIcon(u)}${u.name}`, mine, theirs),
-            row('their hit points', mine * st.hp, theirs * st.hp),
-            row('their max damage', mine * unitMaxDamage(code), theirs * unitMaxDamage(code)),
-            row('Whole army: hit points', us.hp, them.hp),
-            row('Whole army: max damage', us.damage, them.damage)
-        ].map((r, i) => (i === 1 || i === 2 ? { sw: null, cells: [r.cells[0].replace('their ', '\u00a0\u00a0'), ...r.cells.slice(1)] } : r)));
-        const pct = (a, b) => (b > 0 ? `${Math.round(a / b * 100)}%` : '0%');
-        const facts = [
-            d < 0 ? chip({ label: 'to match them you need', value: fmt(-d), unit: 'more', kind: 'bad' }) : d > 0 ? chip({ label: 'you have', value: fmt(d), unit: 'to spare', kind: 'good' }) : '',
-            chip({ label: 'share of your army damage', value: pct(mine * unitMaxDamage(code), us.damage) }),
-            chip({ label: 'of theirs', value: pct(theirs * unitMaxDamage(code), them.damage) })
-        ];
+        const own = frame(`${u.name}s`, pair(heart, 'Hit points', mine * st.hp, theirs * st.hp) + pair(swords, 'Max damage', mine * unitMaxDamage(code), theirs * unitMaxDamage(code)));
+        const army = frame('Whole army', pair(heart, 'Hit points', us.hp, them.hp) + pair(swords, 'Max damage', us.damage, them.damage));
+        // behind: what stands in our own towns, and what training the rest would cost; ahead: what can be pulled back
+        let answer = '';
+        if (d < 0) {
+            const homes = Object.values(towns()).map(t => ({ t, n: parseInt(t.army?.[code]) || 0 })).filter(h => h.n > 0).sort((x, y) => y.n - x.n);
+            const athome = homes.reduce((x, h) => x + h.n, 0), use = Math.min(athome, -d), short = -d - use;
+            const cost = Object.fromEntries(Object.entries(st.cost || {}).map(([k, v]) => [k, v * short]));
+            answer = frame(`To match them: ${fmt(-d)} more`,
+                segBar({ segs: [{ n: mine, color: '#7cc47c', title: 'here' }, { n: use, color: '#8fb8e0', title: 'at home' }, { n: short, color: '#ea6b62', title: 'missing' }], label: `Here ${fmt(mine)}${use ? ` + home ${fmt(use)}` : ''}`, right: short ? `missing ${fmt(short)}` : 'enough' })
+                + (homes.length ? `<div>${homes.slice(0, 5).map(h => chip({ label: cityLabel(h.t), value: fmt(h.n), kind: 'info' })).join('')}</div>` : '')
+                + (short ? `<div>${[mute(`train ${fmt(short)}:`), ...costChips(cost), chip({ label: ic('citizens'), value: fmt((st.citizens || 0) * short) })].join('')}</div>` : ''));
+        } else if (d > 0 && theirs) {
+            answer = `<div style="margin:4px 0;">${chip({ label: 'you can pull back', value: fmt(d), unit: 'and still match them', kind: 'good' })}</div>`;
+        }
         return tip({
-            minWidth: 330, title: `${u.name} · ${String(c.name).replace(/</g, '&lt;')}`, tag: bold(verdict, d < 0 ? TIP_COLORS.red : d > 0 ? TIP_COLORS.green : '#000'),
-            extraBars: [segBar({ segs: [{ n: mine, color: '#7cc47c' }, { n: theirs, color: '#ea6b62' }], label: `You ${fmt(mine)}`, right: `${who} ${fmt(theirs)}` })],
-            chipLines: [[table], facts, workshopLine(code)],
-            notes: [`Same unit on both sides, so one of yours equals one of theirs (${fmt(st.hp)} hit points, ${fmt(st.armor)} armour, ${fmt(unitMaxDamage(code))} damage): the count decides, apart from workshop upgrades. Theirs cannot be seen. Base values; accuracy and armour are not counted in the totals.`]
+            minWidth: 300, title: `${u.name} · ${String(c.name).replace(/</g, '&lt;')}`, tag: bold(verdict, d < 0 ? TIP_COLORS.red : d > 0 ? TIP_COLORS.green : '#000'),
+            extraBars: [versus, tug, own, army, answer],
+            notes: ['Base values; their workshop upgrades cannot be seen.'],
+            age: c.readAt ? (Date.now() - c.readAt) / 1000 : undefined
         });
     },
 

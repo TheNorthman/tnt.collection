@@ -185,7 +185,7 @@ export function withAbroad(html, type) {
             rows += `<tr class="tnt_abroad_row ${t.occupied ? 'tnt_abroad_occupied' : 'tnt_abroad_guest'}${current ? ' tnt_selected' : ''}" data-abroad-id="${t.id}"><td class="tnt_left${busy ? ' tnt_construction' : ''}" title="${esc(about)}" style="${TD}text-align:left;white-space:nowrap"><a href="#" class="tnt_city_link" data-city-id="${t.id}">${lux(good)}${esc(t.name)}</a>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ''}</td>`;
             const strip = type === 'army' || type === 'navy' ? handles(t, kind) : '';
             const foe = (type === 'army' || type === 'navy') && t.readAt ? garrisonThere(t, kind) : null;
-            if (foe && foe.total && kind === 'army') compared.set(t.id, { name: t.name, owner: t.owner, ours: ctx.army, foe });
+            if (foe && foe.total && kind === 'army') compared.set(t.id, { name: t.name, owner: t.owner, readAt: t.readAt, ours: ctx.army, foe });
             cells.slice(1).forEach((head, i) => {
                 const last = strip && i === cells.length - 2;
                 const key = columnKey(head) || (/data-resource="([^"]+)"/.exec(head) || [])[1] || null;
