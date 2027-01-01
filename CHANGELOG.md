@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Abroad rows dark red and visible when minimized; view options on General (3.6.0-dev.88)
+- Ronny: the Abroad table has dark red lines (also the frame of the town abroad you are in), and its town names stay visible when the panel is minimized, like your own.
+- The Town / Island / World options moved to the General tab, box "Show the tables in", all on by default.
+- Unverified in the game.
+
 ### Choose the views the tables show in (3.6.0-dev.87)
 - Ronny: an option for showing the tables in Town, Island and World view. Options > City, under "Show TNT overview": In Town view (on), In Island view (off), In World view (off).
 - Unverified in the game.

@@ -119,7 +119,13 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             ['tntShippingShiftDrop', tnt.settings.get('shippingShiftDrop', true) !== false, 'Shift-drop repeats the last amount', 'Hold Shift while dropping to send the last amount of that route without the dialog']
         ]));
 
+        const secViews = section('Show the tables in', rows([
+            ['tntTablesInTown', resourceSettings.showInTown, 'Town view', 'Your own and foreign towns'],
+            ['tntTablesInIsland', resourceSettings.showInIsland, 'Island view', 'The island view'],
+            ['tntTablesInWorld', resourceSettings.showInWorld, 'World view', 'The world map']
+        ]));
         const tabGeneral = cols(
+            secViews +
             section('Interface', rows([
                 ['tntAllRemovePremiumOffers', settings.removePremiumOffers, 'Remove premium offers', 'Hide the premium advertising banners'],
                 ['tntNotificationAdvisors', settings.notificationAdvisors, 'Advisor notifications', 'Show notifications from your advisors'],
@@ -204,7 +210,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             hideRow('tntCityHideFinHappiness', 'cityHideFinishedHappiness', 'Happiness', 'Hidden while every town is full and above 0 and below 90') +
             row('tntCityTransportOnlyComing', tnt.settings.get('cityTransportOnlyWhenComing', true) !== false, 'Transport only while something is coming', 'Show the Transport columns (Resources and Buildings table) only while a town has ships on their way. Off = always shown');
         // "Show TNT overview" is the master switch: a line across the whole dialog, above the two columns
-        const tabCity = `<div class="tntPlain"><table class="table01"><tbody>${row('tntCityShowResources', resourceSettings.showResources, 'Show TNT overview', 'Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it')}${row('tntTablesInTown', resourceSettings.showInTown, 'In Town view', 'Show the tables in your own and foreign towns')}${row('tntTablesInIsland', resourceSettings.showInIsland, 'In Island view', 'Show the tables on the island view')}${row('tntTablesInWorld', resourceSettings.showInWorld, 'In World view', 'Show the tables on the world map')}</tbody></table></div>` + cols(
+        const tabCity = `<div class="tntPlain"><table class="table01"><tbody>${row('tntCityShowResources', resourceSettings.showResources, 'Show TNT overview', 'Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it')}</tbody></table></div>` + cols(
             section('Resource table', overviewRows()) +
             section('Resource table features', featureRows()) +
             section('Buildings table', row('tntCityShowTransportBuildings', resourceSettings.showTransportBuildings, 'Transport columns', 'Merchant ships and freighters on their way, as the last columns of the Buildings table')) +

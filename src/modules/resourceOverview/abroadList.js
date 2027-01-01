@@ -119,8 +119,10 @@ export function withAbroad(html, type) {
     if (!list.length) return html;
     const open = isOpen(), kind = type === 'navy' ? 'fleet' : 'army';
     const total = type === 'army' || type === 'navy' ? list.reduce((a, t) => a + unitsThere(t, kind).total, 0) : 0;
-    const title = `<tr class="tnt_abroad_row"><td class="tnt_abroad_head" colspan="${cells.length}" style="${TD}background-color:#DBBE8C;font-weight:bold;cursor:pointer;text-align:left">`
-        + `${open ? '\u25BE' : '\u25B8'} Abroad (${list.length} town${list.length === 1 ? '' : 's'}${total ? `, ${total.toLocaleString()} ${kind === 'army' ? 'units' : 'ships'}` : ''})`
+    // two cells: the first column stays when the panel is minimized, like the town names below it
+    const head = `${TD}background-color:#DBBE8C;font-weight:bold;cursor:pointer;text-align:left;white-space:nowrap`;
+    const title = `<tr class="tnt_abroad_row"><td class="tnt_abroad_head" style="${head};border-right:0">${open ? '\u25BE' : '\u25B8'} Abroad</td>`
+        + `<td class="tnt_abroad_head" colspan="${cells.length - 1}" style="${head};border-left:0">${list.length} town${list.length === 1 ? '' : 's'}${total ? `, ${total.toLocaleString()} ${kind === 'army' ? 'units' : 'ships'}` : ''}`
         + (open ? ` <span class="tnt_abroad_read" style="float:right;font-weight:normal;text-decoration:underline">${reading ? 'Reading...' : 'Read again'}</span>` : '') + '</td></tr>';
     let rows = title;
     if (open) {

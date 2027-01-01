@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.87
+// @version      3.6.0-dev.88
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -303,8 +303,8 @@
         showResources: this.get("cityShowResources", true),
         // the views the tables show in (Ronny, 2027-01-01): town, island, world
         showInTown: this.get("tablesInTown", true),
-        showInIsland: this.get("tablesInIsland", false),
-        showInWorld: this.get("tablesInWorld", false),
+        showInIsland: this.get("tablesInIsland", true),
+        showInWorld: this.get("tablesInWorld", true),
         showTownHall: this.get("cityShowTownHall", true),
         showPalace: this.get("cityShowPalace", false),
         showPopulation: this.get("cityShowResourcesPorpulation", true),
@@ -910,8 +910,13 @@
     const secShip = section("Shipping (drag a resource number onto the same resource of another town)", rows2([
       ["tntShippingShiftDrop", tnt.settings.get("shippingShiftDrop", true) !== false, "Shift-drop repeats the last amount", "Hold Shift while dropping to send the last amount of that route without the dialog"]
     ]));
+    const secViews = section("Show the tables in", rows2([
+      ["tntTablesInTown", resourceSettings.showInTown, "Town view", "Your own and foreign towns"],
+      ["tntTablesInIsland", resourceSettings.showInIsland, "Island view", "The island view"],
+      ["tntTablesInWorld", resourceSettings.showInWorld, "World view", "The world map"]
+    ]));
     const tabGeneral = cols(
-      section("Interface", rows2([
+      secViews + section("Interface", rows2([
         ["tntAllRemovePremiumOffers", settings.removePremiumOffers, "Remove premium offers", "Hide the premium advertising banners"],
         ["tntNotificationAdvisors", settings.notificationAdvisors, "Advisor notifications", "Show notifications from your advisors"],
         ["tntNotificationSound", settings.notificationSound, "Notification sound", "Play a sound with advisor notifications"],
@@ -979,7 +984,7 @@
     };
     const hideRow = (id, key2, name, info) => row(id, tnt.settings.get(key2, true) !== false, name, info).replace("<tr>", '<tr class="tntSubRow">');
     const featureRows = () => row("tntCityAutoHideGreen", tnt.settings.get("cityAutoHideGreen", false) === true, "Hide finished columns", "Leave a column out while every town shows it green. It comes back as soon as one town is not green. Only the ticked columns below are affected; all of them are dimmed while this is off") + hideRow("tntCityHideFinPopulation", "cityHideFinishedPopulation", "Population", "Hidden while every town has full housing") + hideRow("tntCityHideFinCitizens", "cityHideFinishedCitizens", "Citizens", "Hidden while no town has free citizens and open jobs") + hideRow("tntCityHideFinGold", "cityHideFinishedGold", "Gold per hour", "Hidden while every town has a positive income") + hideRow("tntCityHideFinScientists", "cityHideFinishedScientists", "Scientists", "Hidden while every town has a full Academy") + hideRow("tntCityHideFinHappiness", "cityHideFinishedHappiness", "Happiness", "Hidden while every town is full and above 0 and below 90") + row("tntCityTransportOnlyComing", tnt.settings.get("cityTransportOnlyWhenComing", true) !== false, "Transport only while something is coming", "Show the Transport columns (Resources and Buildings table) only while a town has ships on their way. Off = always shown");
-    const tabCity = `<div class="tntPlain"><table class="table01"><tbody>${row("tntCityShowResources", resourceSettings.showResources, "Show TNT overview", "Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it")}${row("tntTablesInTown", resourceSettings.showInTown, "In Town view", "Show the tables in your own and foreign towns")}${row("tntTablesInIsland", resourceSettings.showInIsland, "In Island view", "Show the tables on the island view")}${row("tntTablesInWorld", resourceSettings.showInWorld, "In World view", "Show the tables on the world map")}</tbody></table></div>` + cols(
+    const tabCity = `<div class="tntPlain"><table class="table01"><tbody>${row("tntCityShowResources", resourceSettings.showResources, "Show TNT overview", "Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it")}</tbody></table></div>` + cols(
       section("Resource table", overviewRows()) + section("Resource table features", featureRows()) + section("Buildings table", row("tntCityShowTransportBuildings", resourceSettings.showTransportBuildings, "Transport columns", "Merchant ships and freighters on their way, as the last columns of the Buildings table")) + section("Army and Navy tables", row("tntCityShowTransportMilitary", resourceSettings.showTransportMilitary, "Transport column", 'Soldiers (Army table) and war ships (Navy table) on their way to each town, as the last column. Shown only while something is coming, unless "Transport only while something is coming" is off')),
       section("Tables (all off = a quick list of your towns)", rows2([
         ["tntCityShowResourcesTable", resourceSettings.showResourcesTable, "Resources table", "The resource and city overview"],
@@ -14421,7 +14426,8 @@ Drag onto one of your towns to bring back the whole group`;
     if (!list.length) return html;
     const open = isOpen(), kind = type === "navy" ? "fleet" : "army";
     const total = type === "army" || type === "navy" ? list.reduce((a, t) => a + unitsThere(t, kind).total, 0) : 0;
-    const title = `<tr class="tnt_abroad_row"><td class="tnt_abroad_head" colspan="${cells2.length}" style="${TD}background-color:#DBBE8C;font-weight:bold;cursor:pointer;text-align:left">${open ? "\u25BE" : "\u25B8"} Abroad (${list.length} town${list.length === 1 ? "" : "s"}${total ? `, ${total.toLocaleString()} ${kind === "army" ? "units" : "ships"}` : ""})` + (open ? ` <span class="tnt_abroad_read" style="float:right;font-weight:normal;text-decoration:underline">${reading ? "Reading..." : "Read again"}</span>` : "") + "</td></tr>";
+    const head = `${TD}background-color:#DBBE8C;font-weight:bold;cursor:pointer;text-align:left;white-space:nowrap`;
+    const title = `<tr class="tnt_abroad_row"><td class="tnt_abroad_head" style="${head};border-right:0">${open ? "\u25BE" : "\u25B8"} Abroad</td><td class="tnt_abroad_head" colspan="${cells2.length - 1}" style="${head};border-left:0">${list.length} town${list.length === 1 ? "" : "s"}${total ? `, ${total.toLocaleString()} ${kind === "army" ? "units" : "ships"}` : ""}` + (open ? ` <span class="tnt_abroad_read" style="float:right;font-weight:normal;text-decoration:underline">${reading ? "Reading..." : "Read again"}</span>` : "") + "</td></tr>";
     let rows2 = title;
     if (open) {
       const seenTowns = tnt.ikariam.get.military?.foreignTowns?.() || {};
@@ -14445,9 +14451,9 @@ Drag onto one of your towns to bring back the whole group`;
         const busy = !!ctx.buildings?.buildings.some((x) => x.underConstruction);
         rows2 += `<tr class="tnt_abroad_row${current ? " tnt_selected" : ""}" data-abroad-id="${t.id}"><td class="tnt_left${busy ? " tnt_construction" : ""}" title="${esc6(about)}" style="${TD}text-align:left;white-space:nowrap"><a href="#" class="tnt_city_link" data-city-id="${t.id}">${lux(good2)}${esc6(t.name)}</a>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ""}</td>`;
         const strip3 = type === "army" || type === "navy" ? handles(t, kind) : "";
-        cells2.slice(1).forEach((head, i) => {
+        cells2.slice(1).forEach((head2, i) => {
           const last2 = strip3 && i === cells2.length - 2;
-          const [text3, tip2, building] = cellOf(columnKey(head) || (/data-resource="([^"]+)"/.exec(head) || [])[1] || null, head, t, ctx);
+          const [text3, tip2, building] = cellOf(columnKey(head2) || (/data-resource="([^"]+)"/.exec(head2) || [])[1] || null, head2, t, ctx);
           rows2 += `<td${tip2 ? ` title="${esc6(tip2)}"` : ""} style="${TD}${building ? "background-color:#80404050;" : ""}text-align:${type === "buildings" ? "center" : "right"};${text3 === "?" ? "color:#9a9078;" : ""}${last2 ? "position:relative;" : ""}">${text3}${last2 ? strip3 : ""}</td>`;
         });
         rows2 += "</tr>";
@@ -20946,8 +20952,13 @@ body[data-tnt] #tnt_info_buildings.minimized table tr th:not(:first-child) {
     display: none !important;
 }
 
-body[data-tnt] #tnt_info_resources.minimized tr.tnt_abroad_row {
-    display: none;
+/* the towns abroad (not ours) have dark red lines, also around the one we are in (Ronny, 2027-01-01) */
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > * {
+    border-color: #8b0000 !important;
+}
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_row.tnt_selected,
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_row.tnt_selected > td:nth-child(n) {
+    border-color: #8b0000 !important;
 }
 
 /* Show only the first cell when minimized - keep as table-cell */
