@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { forcesByIsland, freeSpot } from '../../src/shared/armyMap.js';
+import { forcesByIsland, freeSpot, enemiesByIsland } from '../../src/shared/armyMap.js';
 
 test('own garrisons and units abroad are listed by island', () => {
     const f = forcesByIsland({
@@ -16,4 +16,12 @@ test('a free spot is the first candidate that covers no label, else the least co
     const size = { w: 10, h: 10 }, label = { left: 0, top: 0, right: 20, bottom: 20 };
     assert.deepEqual(freeSpot(size, [{ x: 0, y: 0 }, { x: 30, y: 0 }], [label]), { x: 30, y: 0 });
     assert.deepEqual(freeSpot(size, [{ x: 0, y: 0 }, { x: 15, y: 0 }], [label]), { x: 15, y: 0 });
+});
+
+test('enemy islands: only enemies, seen and online towns together, one entry per town', () => {
+    const got = enemiesByIsland([
+        { name: 'Bad', state: 'enemy', towns: { 5: { name: 'Lair', level: 20, x: 1, y: 2 } }, ikaMap: { towns: [{ name: 'Lair', level: 19, coords: '[1:2]' }, { name: 'Den', level: 8, coords: '3:4' }] } },
+        { name: 'Pal', state: 'friend', towns: { 6: { name: 'Home', x: 1, y: 2 } } }
+    ]);
+    assert.deepEqual(got, { '1:2': [{ name: 'Bad', towns: ['Lair 20'] }], '3:4': [{ name: 'Bad', towns: ['Den 8'] }] });
 });

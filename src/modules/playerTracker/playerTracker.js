@@ -1871,7 +1871,7 @@ function onClick(e) {
     if (chip || setBtn) {
         e.preventDefault(); e.stopPropagation();
         const rec = recOf((chip || setBtn).getAttribute('data-state-name'));
-        if (rec) { rec.state = setBtn ? setBtn.getAttribute('data-set-state') : nextState(stateOf(rec)); save(); rerender(); }
+        if (rec) { rec.state = setBtn ? setBtn.getAttribute('data-set-state') : nextState(stateOf(rec)); save(); tnt.core.bus.emit('playerTracker:changed', { events: 1 }, 'playerTracker'); rerender(); }
         return;
     }
     const hsR = t.closest('[data-hs-refresh]');

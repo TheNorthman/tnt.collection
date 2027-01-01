@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Enemies on the world view (3.6.0-dev.120)
+- Islands where a player marked "enemy" in the Intelligence Center has a town show that player's name in the enemy colours. Point at it for the town names.
+
 ### Island view buttons keep clear of names (3.6.0-dev.119)
 - The army and navy buttons on the island view go under the town's name, or above or beside the town when that would cover another name.
 

@@ -7,7 +7,7 @@ import { islandSpots, labelRects, watchIsland, isIslandView, describeSpots } fro
 import { unitCodeOf } from '../../ikariam/troopView.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { abroadTowns } from '../../shared/abroad.js';
-import { forcesByIsland, freeSpot } from '../../shared/armyMap.js';
+import { forcesByIsland, freeSpot, enemiesByIsland } from '../../shared/armyMap.js';
 import { STATE_STYLE } from '../../shared/playerTrack.js';
 import { forceBoxes, boxColor, fullSet, FULL_FORCES, HANDLE_PICTURE as PICTURE } from '../../shared/fullForce.js';
 import { deployFrom, menu, bind as bindTroopSend } from '../resourceOverview/troopSend.js';
@@ -65,6 +65,16 @@ function card(key, townStacks) {
     row.style.cssText = 'display:flex;gap:2px;';
     for (const kind of ['army', 'fleet']) row.append(...townStacks.filter(x => x.s.kind === kind).flatMap(({ s, at }) => boxesOf(kind, s).map((b, i) => button(key, kind, s, at, b, i))));
     c.append(label, row);
+    return c;
+}
+
+// an enemy's name on an island where that player has a town, in the enemy colours of the player chips; the towns are in the tooltip
+function enemyChip({ name, towns }) {
+    const st = STATE_STYLE.enemy, c = document.createElement('div');
+    c.className = 'tnt_world_enemy';
+    c.textContent = name;
+    c.title = `${name}: ${towns.join(', ')}`;
+    c.style.cssText = `padding:0 6px;border:1px solid ${st.c};border-radius:8px;background:${st.bg};color:${st.c};font:bold 11px/15px Arial,sans-serif;white-space:nowrap;box-shadow:1px 1px 3px rgba(0,0,0,.4);`;
     return c;
 }
 
@@ -148,11 +158,13 @@ function offerTown(x, y, kind, from, townId, at, index) {
 function draw() {
     if (!isWorldView()) return;
     forces = gather();
+    const enemies = enemiesByIsland(Object.values(tnt.data.storage.playerTracker?.players || {}));
     for (const { el, key } of worldTiles()) {
         const towns = new Map();
         (forces[key] || []).forEach((s, at) => { if (!towns.has(s.townId)) towns.set(s.townId, []); towns.get(s.townId).push({ s, at }); });
         const cards = [...towns.values()].map(t => card(key, t));
-        const sig = cards.map(c => c.firstChild.style.color + c.textContent + [...c.querySelectorAll('.tnt_world_btn')].map(b => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join('|')).join('/');
+        const chips = (enemies[key] || []).map(enemyChip);
+        const sig = chips.map(c => c.title).join('/') + cards.map(c => c.firstChild.style.color + c.textContent + [...c.querySelectorAll('.tnt_world_btn')].map(b => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join('|')).join('/');
         let box = el.querySelector(':scope > .tnt_world');
         if ((box?.dataset.sig || '') === sig) continue;
         box?.remove();
@@ -160,8 +172,12 @@ function draw() {
         box = document.createElement('div');
         box.className = 'tnt_world'; box.dataset.sig = sig;
         // above the island, the towns side by side
-        box.style.cssText = 'position:absolute;left:50%;bottom:calc(100% - 20px);transform:translateX(-50%);display:flex;align-items:flex-end;gap:8px;width:max-content;z-index:1000;';
-        box.append(...cards);
+        box.style.cssText = 'position:absolute;left:50%;bottom:calc(100% - 20px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;width:max-content;z-index:1000;';
+        // enemy names on top, the towns with our units in one line under them
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;align-items:flex-end;gap:8px;';
+        row.append(...cards);
+        box.append(...chips, ...(cards.length ? [row] : []));
         // the game's map drags and opens islands on these events: they stay with the buttons
         ['mousedown', 'mouseup', 'click', 'dblclick', 'touchstart'].forEach(ev => box.addEventListener(ev, (e) => e.stopPropagation()));
         el.appendChild(box);
@@ -251,6 +267,7 @@ export const worldArmiesModule = {
             redraw();
             ctx.bus.on('ikariam:data.changed', () => redraw());
             ctx.bus.on('ikariam:troops.seen', () => redraw());
+            ctx.bus.on('playerTracker:changed', () => redraw());
         };
         start();
         this.destroy = () => { observer?.disconnect(); document.querySelectorAll('.tnt_world').forEach(x => x.remove()); };

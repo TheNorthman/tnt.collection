@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.119
+// @version      3.6.0-dev.120
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12285,6 +12285,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       if (rec) {
         rec.state = setBtn ? setBtn.getAttribute("data-set-state") : nextState(stateOf(rec));
         save();
+        tnt.core.bus.emit("playerTracker:changed", { events: 1 }, "playerTracker");
         rerender();
       }
       return;
@@ -16667,6 +16668,25 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     }
     return best;
   }
+  function enemiesByIsland(records = []) {
+    const out = {};
+    for (const rec of records) {
+      if (rec?.state !== "enemy" || rec.self) continue;
+      const towns3 = /* @__PURE__ */ new Map();
+      const put = (key2, town2, level) => {
+        if (key2) towns3.set(`${key2}|${String(town2).toLowerCase()}`, { key: key2, text: level ? `${town2} ${level}` : String(town2) });
+      };
+      for (const t of rec.ikaMap?.towns || []) put(xy2(t.coords), t.name, t.level);
+      for (const t of Object.values(rec.towns || {})) put(t.x != null ? `${t.x}:${t.y}` : null, t.name, t.level);
+      for (const { key: key2, text: text3 } of towns3.values()) {
+        const list = out[key2] || (out[key2] = []);
+        let row = list.find((r) => r.name === rec.name);
+        if (!row) list.push(row = { name: rec.name, towns: [] });
+        row.towns.push(text3);
+      }
+    }
+    return out;
+  }
 
   // src/modules/worldArmies/worldArmies.js
   var setOf = (kind) => fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults);
@@ -16719,6 +16739,14 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
     row.style.cssText = "display:flex;gap:2px;";
     for (const kind of ["army", "fleet"]) row.append(...townStacks.filter((x) => x.s.kind === kind).flatMap(({ s, at }) => boxesOf(kind, s).map((b, i) => button(key2, kind, s, at, b, i))));
     c.append(label, row);
+    return c;
+  }
+  function enemyChip({ name, towns: towns3 }) {
+    const st = STATE_STYLE.enemy, c = document.createElement("div");
+    c.className = "tnt_world_enemy";
+    c.textContent = name;
+    c.title = `${name}: ${towns3.join(", ")}`;
+    c.style.cssText = `padding:0 6px;border:1px solid ${st.c};border-radius:8px;background:${st.bg};color:${st.c};font:bold 11px/15px Arial,sans-serif;white-space:nowrap;box-shadow:1px 1px 3px rgba(0,0,0,.4);`;
     return c;
   }
   function drawIsland() {
@@ -16802,6 +16830,7 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
   function draw() {
     if (!isWorldView()) return;
     forces = gather();
+    const enemies = enemiesByIsland(Object.values(tnt.data.storage.playerTracker?.players || {}));
     for (const { el, key: key2 } of worldTiles()) {
       const towns3 = /* @__PURE__ */ new Map();
       (forces[key2] || []).forEach((s, at) => {
@@ -16809,7 +16838,8 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
         towns3.get(s.townId).push({ s, at });
       });
       const cards = [...towns3.values()].map((t) => card(key2, t));
-      const sig = cards.map((c) => c.firstChild.style.color + c.textContent + [...c.querySelectorAll(".tnt_world_btn")].map((b) => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join("|")).join("/");
+      const chips = (enemies[key2] || []).map(enemyChip);
+      const sig = chips.map((c) => c.title).join("/") + cards.map((c) => c.firstChild.style.color + c.textContent + [...c.querySelectorAll(".tnt_world_btn")].map((b) => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join("|")).join("/");
       let box2 = el.querySelector(":scope > .tnt_world");
       if ((box2?.dataset.sig || "") === sig) continue;
       box2?.remove();
@@ -16817,8 +16847,11 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
       box2 = document.createElement("div");
       box2.className = "tnt_world";
       box2.dataset.sig = sig;
-      box2.style.cssText = "position:absolute;left:50%;bottom:calc(100% - 20px);transform:translateX(-50%);display:flex;align-items:flex-end;gap:8px;width:max-content;z-index:1000;";
-      box2.append(...cards);
+      box2.style.cssText = "position:absolute;left:50%;bottom:calc(100% - 20px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;width:max-content;z-index:1000;";
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;align-items:flex-end;gap:8px;";
+      row.append(...cards);
+      box2.append(...chips, ...cards.length ? [row] : []);
       ["mousedown", "mouseup", "click", "dblclick", "touchstart"].forEach((ev) => box2.addEventListener(ev, (e) => e.stopPropagation()));
       el.appendChild(box2);
     }
@@ -16931,6 +16964,7 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
         redraw3();
         ctx.bus.on("ikariam:data.changed", () => redraw3());
         ctx.bus.on("ikariam:troops.seen", () => redraw3());
+        ctx.bus.on("playerTracker:changed", () => redraw3());
       };
       start();
       this.destroy = () => {
