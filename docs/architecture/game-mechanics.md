@@ -520,6 +520,11 @@ Same Pillage preview and units as the level 4 and 5 towns, against a level 13 to
 ## Island view: actions against another player's town
 **seen** (screenshot 2027-01-01): the Actions box of a foreign town offers Diplomacy, Transport goods, Defend town, Defend port, Pillage, Occupy port, Occupy town, Send out spy and Attract Vermin; buttons can be greyed out (why is not known). The forms behind Pillage and Occupy and the orders they send are not recorded yet; dev.132 puts them in the dev report ("missions: form", "missions: windows and orders").
 
+## Missions against another town
+- **proven** (dev report 2027-01-01, Pillage window, s62): view `plunder` (`?view=plunder&isMission=1&destinationCityId=..&backgroundView=island&currentIslandId=..&templateView=cityDetails`) holds `form#plunderForm` with hidden `action=transportOperations`, `function=sendArmyPlunderLand`, `actionRequest`, `islandId`, `destinationCityId`, per unit `cargo_army_<id>_upkeep` and `cargo_army_<id>`, and `transporter` = the extra trade ships. The sliders come with `maxValue`, `upkeep`, `weight`, and `new missionController(freeShips, capacity, journeyTime, .., isForeignIsland)`; on the same island units have weight 0 and need no ships.
+- **assumed**: ships needed on another island = total weight / capacity, rounded up (from the window's script); the order POST (the form's fields, as for Deploy) and its answer are not recorded.
+- **assumed**: view names `occupy`, `blockade` (occupy port), `defendCity`, `defendPort` and that their forms look alike; fleet units as `cargo_fleet_<id>`.
+
 ## Island view: wonder
 **assumed, markup not recorded:** the island's wonder is drawn over the town spots next to it (**seen**, screenshot 2027-01-01) and carries "wonder" in its id or class. TNT lifts a town spot with army or navy buttons above it (dev.129). Dev report "island view: wonder".
 

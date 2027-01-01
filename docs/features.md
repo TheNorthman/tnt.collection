@@ -78,6 +78,7 @@ A "town abroad" is a town in the game's town list that is not yours: a town you 
 
 ## World view and island view (3.6.0 dev builds, dev.40 to dev.130)
 - **Army and navy buttons**: on the world view above each island where you have units, and on the island view beside each town where you have units. They are split like the table handles (full, incomplete, units outside the set) and have the same colours; hover one for the town and its units. Drag one onto another town or island. Dropping them opens a table with the units and a number for each (mouse wheel changes it, Shift by 10); the green button sends.
+- **Missions from a drop** (dev.133): army or navy buttons dropped on another player's town (island view) open the unit table with Pillage (default), Occupy town, Defend town, or for ships Occupy port and Defend port. The game's own form is read and sent back; nothing goes without a click on the green button.
 - **Enemies on the world view**: one chip per island with the enemy's name and towns, for players marked enemy in the Intelligence Center. Your own town names use your colour, towns abroad the owner's colour.
 - **Island view town labels**: other players' towns read "player - town", bold red for enemies. Optional chip style labels (off by default), with a green dot on towns you can open.
 - **World map**: a green border marks your islands, islands with followed players of mixed status are split in four, the hover tooltip looks like the game's, and each player can be hidden with a tick box in the legend.
