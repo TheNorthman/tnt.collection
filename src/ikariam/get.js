@@ -82,6 +82,10 @@ export function createGetters(observer, live = {}, facts = { get: () => null }, 
                 finances: () => { const p = observer.snapshot().player; return p ? freeze({ ...p, observedAt: observer.snapshot().observedAt.player }) : storedGroup('finances'); }
             },
             city: {
+                // the town the game's dropdown has selected, also a foreign one we are looking at (live model) | null
+                selected: () => {
+                    try { const m = /^city_(\d+)$/.exec(String(typeof ikariam !== 'undefined' ? ikariam.model?.relatedCityData?.selectedCity ?? '' : '')); return m ? Number(m[1]) : null; } catch (e) { return null; }
+                },
                 current: () => { const id = cur(); return id === null ? null : freeze({ id, own: observer.cityData(id) !== null }); },
                 list: () => { const c = observer.snapshot().cities; return c ? freeze(c.map(x => ({ id: x.id, name: x.name, coords: x.coords, tradegood: x.tradegood, own: x.relationship === 'ownCity', relationship: x.relationship }))) : null; },
                 // Own city ids in the order the game shows them (Options > Town Order). The model is re-sorted by the game

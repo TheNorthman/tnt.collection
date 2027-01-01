@@ -113,7 +113,7 @@ tnt.tableBuilder = {
         const cities = towns();
         const ids = tnt.dataCollector.sortCities();
         if (!ids.length) return '';
-        const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+        const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
         const th = 'padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;';
         let html = '<table id="tnt_jump_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>';
         html += '<tr class="tnt_category_header"><th class="tnt_category_header" style="background-color:#DBBE8C;border:1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th></tr>';
@@ -226,7 +226,7 @@ tnt.tableBuilder = {
         const sortedCityIds = tnt.dataCollector.sortCities();
         const settings = tnt.settings.getResourceDisplaySettings();
         if (this.configMode.resources) for (const k of Object.keys(settings)) if (k.startsWith('show')) settings[k] = true;   // config mode draws every column
-        const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+        const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
         // Option "Hide finished columns": a column whose cells are green in EVERY town (same rules as the cells below) is left out, so the table
         // only shows what still needs attention. Not in config mode. A column with an unknown town (grey, not green) stays.
         if (!this.configMode.resources && tnt.settings.get('cityAutoHideGreen', false) === true && sortedCityIds.length) {
@@ -689,7 +689,7 @@ tnt.tableBuilder = {
         const defs = kind === 'army' ? TNT_ARMY_UNITS : TNT_FLEET_UNITS;
         const cities = towns();
         const sortedCityIds = tnt.dataCollector.sortCities();
-        const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+        const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
         if (sortedCityIds.length === 0) return '<div>No city data available</div>';
         const th = 'padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;';
         const label = kind === 'army' ? 'Army' : 'Navy';
@@ -797,7 +797,7 @@ tnt.tableBuilder = {
     buildBuildingTable() {
         const cities = towns();
         const sortedCityIds = tnt.dataCollector.sortCities();
-        const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+        const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
         const buildingDefs = TNT_BUILDING_DEFINITIONS;
         const defaultColumns = tnt.dataCollector.getMergedBuildingColumns(buildingDefs);
         const categoryOf = (col) => (buildingDefs.find(d => d.key === col.key) || buildingDefs.find(d => d.key === 'palace' || d.key === 'palaceColony') || {}).category;

@@ -60,7 +60,7 @@ tnt.dataCollector = {
 
     update() {
         this.collectIsland();
-        const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+        const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
 
         // Skip data collection if no valid city ID
         if (!currentCityId || currentCityId === 'undefined') {

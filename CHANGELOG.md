@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### The current town frame follows into towns abroad (3.6.0-dev.85)
+- Ronny: in Tellar Prime the frame stayed on Ålborg. The tables asked TNT's own record of the current town, which did not follow into a foreign town; they now ask what the game's town dropdown has selected. Unverified in the game.
+
 ### Dev report keeps tried withdrawals (3.6.0-dev.84)
 - The last ten attempts to bring units back and their outcome are stored, so the report still has them after a page reload.
 

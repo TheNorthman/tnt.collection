@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.84
+// @version      3.6.0-dev.85
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5498,6 +5498,15 @@
           }
         },
         city: {
+          // the town the game's dropdown has selected, also a foreign one we are looking at (live model) | null
+          selected: () => {
+            try {
+              const m = /^city_(\d+)$/.exec(String(typeof ikariam !== "undefined" ? ikariam.model?.relatedCityData?.selectedCity ?? "" : ""));
+              return m ? Number(m[1]) : null;
+            } catch (e) {
+              return null;
+            }
+          },
           current: () => {
             const id = cur();
             return id === null ? null : freeze({ id, own: observer4.cityData(id) !== null });
@@ -12545,7 +12554,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     },
     update() {
       this.collectIsland();
-      const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+      const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
       if (!currentCityId || currentCityId === "undefined") {
         return;
       }
@@ -14414,7 +14423,7 @@ Drag onto one of your towns to bring back the whole group`;
           ships: type === "resources" || type === "buildings" ? shipsTotals(incomingTo(tnt.data.storage.movements, t.id, Date.now(), null, t.name)) : {}
         };
         const about = [t.owner ? `Owner: ${t.owner}${t.ally ? ` [${t.ally}]` : ""}` : "", t.occupied ? `Occupied${t.how.length ? ` (${t.how.join(" + ")})` : ""}` : "Foreign town", t.readAt ? `Units read ${ago2(t.readAt)} ago` : "Units not read yet"].filter(Boolean).join("\n");
-        const current = Number(tnt.ikariam.get.city.current?.()?.id) === t.id;
+        const current = Number(tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current?.()?.id) === t.id;
         const busy = !!ctx.buildings?.buildings.some((x) => x.underConstruction);
         rows2 += `<tr class="tnt_abroad_row${current ? " tnt_selected" : ""}" data-abroad-id="${t.id}"><td class="tnt_left${busy ? " tnt_construction" : ""}" title="${esc6(about)}" style="${TD}text-align:left;white-space:nowrap"><a href="#" class="tnt_city_link" data-city-id="${t.id}">${lux(good2)}${esc6(t.name)}</a>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ""}</td>`;
         const strip3 = type === "army" || type === "navy" ? handles(t, kind) : "";
@@ -14547,7 +14556,7 @@ Drag onto one of your towns to bring back the whole group`;
       const cities = towns();
       const ids = tnt.dataCollector.sortCities();
       if (!ids.length) return "";
-      const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+      const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
       const th = "padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;";
       let html = '<table id="tnt_jump_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>';
       html += '<tr class="tnt_category_header"><th class="tnt_category_header" style="background-color:#DBBE8C;border:1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th></tr>';
@@ -14645,7 +14654,7 @@ Drag onto one of your towns to bring back the whole group`;
       if (this.configMode.resources) {
         for (const k of Object.keys(settings)) if (k.startsWith("show")) settings[k] = true;
       }
-      const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+      const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
       if (!this.configMode.resources && tnt.settings.get("cityAutoHideGreen", false) === true && sortedCityIds.length) {
         const all = (fn) => sortedCityIds.every((id) => {
           try {
@@ -15082,7 +15091,7 @@ Drag onto one of your towns to bring back the whole group`;
       const defs = kind === "army" ? TNT_ARMY_UNITS : TNT_FLEET_UNITS;
       const cities = towns();
       const sortedCityIds = tnt.dataCollector.sortCities();
-      const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+      const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
       if (sortedCityIds.length === 0) return "<div>No city data available</div>";
       const th = "padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;";
       const label = kind === "army" ? "Army" : "Navy";
@@ -15187,7 +15196,7 @@ Drag onto one of your towns to bring back the whole group`;
     buildBuildingTable() {
       const cities = towns();
       const sortedCityIds = tnt.dataCollector.sortCities();
-      const currentCityId = (tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+      const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
       const buildingDefs = TNT_BUILDING_DEFINITIONS;
       const defaultColumns = tnt.dataCollector.getMergedBuildingColumns(buildingDefs);
       const categoryOf = (col) => (buildingDefs.find((d) => d.key === col.key) || buildingDefs.find((d) => d.key === "palace" || d.key === "palaceColony") || {}).category;
