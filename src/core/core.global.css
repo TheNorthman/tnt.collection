@@ -930,27 +930,27 @@ body[data-tnt] #tnt_info_buildings.minimized table tr th:not(:first-child) {
     display: none !important;
 }
 
-/* the towns abroad (not ours) are tinted red with red lines, also around the one we are in (Ronny, 2027-01-01) */
-body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > * {
-    border-color: #c62828 !important;
+/* towns abroad, tinted town by town: red = we occupy it, blue = we only have units there (Ronny, 2027-01-01) */
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_occupied > td {
+    border-color: #a81414 !important;
+    background-color: #fce8d6 !important;
 }
-body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > th {
-    background-color: #f2bcae !important;
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_occupied.tnt_selected,
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_occupied.tnt_selected > td:nth-child(n) {
+    border-color: #a81414 !important;
 }
-body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > td {
-    background-color: #fbd8cf !important;
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_guest > td {
+    border-color: #1f4e8c !important;
+    background-color: #e4eef6 !important;
 }
-body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > td.tnt_abroad_head {
-    background-color: #e8998a !important;
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_guest.tnt_selected,
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_guest.tnt_selected > td:nth-child(n) {
+    border-color: #1f4e8c !important;
 }
-/* building under way in a town abroad: the brown shade stays, over the red */
+/* building under way in a town abroad: the brown shade lies over the tint */
 body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > td.tnt_construction,
 body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > td.tnt_abroad_busy {
-    background-color: #d3a198 !important;
-}
-body[data-tnt] #tnt_info_resources tr.tnt_abroad_row.tnt_selected,
-body[data-tnt] #tnt_info_resources tr.tnt_abroad_row.tnt_selected > td:nth-child(n) {
-    border-color: #c62828 !important;
+    box-shadow: inset 0 0 0 100px rgba(128, 64, 64, 0.3);
 }
 
 /* Show only the first cell when minimized - keep as table-cell */

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Abroad tint per town: red occupied, blue garrisoned (3.6.0-dev.90)
+- Ronny: half as strong, and per town only, so towns we defend or have a garrison in are blueish. The title and column header of the Abroad block have the table's normal colours again.
+- A town counts as occupied when the game's town list says so; every other town abroad is blue. The blue has not been seen in the game.
+
 ### Abroad rows more clearly red (3.6.0-dev.89)
 - Ronny: not enough redness. The Abroad rows now have a red tint over the whole block and brighter red lines.
 

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.89
+// @version      3.6.0-dev.90
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -14449,7 +14449,7 @@ Drag onto one of your towns to bring back the whole group`;
         const about = [t.owner ? `Owner: ${t.owner}${t.ally ? ` [${t.ally}]` : ""}` : "", t.occupied ? `Occupied${t.how.length ? ` (${t.how.join(" + ")})` : ""}` : "Foreign town", t.readAt ? `Units read ${ago2(t.readAt)} ago` : "Units not read yet"].filter(Boolean).join("\n");
         const current = Number(tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current?.()?.id) === t.id;
         const busy = !!ctx.buildings?.buildings.some((x) => x.underConstruction);
-        rows2 += `<tr class="tnt_abroad_row${current ? " tnt_selected" : ""}" data-abroad-id="${t.id}"><td class="tnt_left${busy ? " tnt_construction" : ""}" title="${esc6(about)}" style="${TD}text-align:left;white-space:nowrap"><a href="#" class="tnt_city_link" data-city-id="${t.id}">${lux(good2)}${esc6(t.name)}</a>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ""}</td>`;
+        rows2 += `<tr class="tnt_abroad_row ${t.occupied ? "tnt_abroad_occupied" : "tnt_abroad_guest"}${current ? " tnt_selected" : ""}" data-abroad-id="${t.id}"><td class="tnt_left${busy ? " tnt_construction" : ""}" title="${esc6(about)}" style="${TD}text-align:left;white-space:nowrap"><a href="#" class="tnt_city_link" data-city-id="${t.id}">${lux(good2)}${esc6(t.name)}</a>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ""}</td>`;
         const strip3 = type === "army" || type === "navy" ? handles(t, kind) : "";
         cells2.slice(1).forEach((head2, i) => {
           const last2 = strip3 && i === cells2.length - 2;
@@ -20952,27 +20952,27 @@ body[data-tnt] #tnt_info_buildings.minimized table tr th:not(:first-child) {
     display: none !important;
 }
 
-/* the towns abroad (not ours) are tinted red with red lines, also around the one we are in (Ronny, 2027-01-01) */
-body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > * {
-    border-color: #c62828 !important;
+/* towns abroad, tinted town by town: red = we occupy it, blue = we only have units there (Ronny, 2027-01-01) */
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_occupied > td {
+    border-color: #a81414 !important;
+    background-color: #fce8d6 !important;
 }
-body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > th {
-    background-color: #f2bcae !important;
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_occupied.tnt_selected,
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_occupied.tnt_selected > td:nth-child(n) {
+    border-color: #a81414 !important;
 }
-body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > td {
-    background-color: #fbd8cf !important;
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_guest > td {
+    border-color: #1f4e8c !important;
+    background-color: #e4eef6 !important;
 }
-body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > td.tnt_abroad_head {
-    background-color: #e8998a !important;
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_guest.tnt_selected,
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_guest.tnt_selected > td:nth-child(n) {
+    border-color: #1f4e8c !important;
 }
-/* building under way in a town abroad: the brown shade stays, over the red */
+/* building under way in a town abroad: the brown shade lies over the tint */
 body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > td.tnt_construction,
 body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > td.tnt_abroad_busy {
-    background-color: #d3a198 !important;
-}
-body[data-tnt] #tnt_info_resources tr.tnt_abroad_row.tnt_selected,
-body[data-tnt] #tnt_info_resources tr.tnt_abroad_row.tnt_selected > td:nth-child(n) {
-    border-color: #c62828 !important;
+    box-shadow: inset 0 0 0 100px rgba(128, 64, 64, 0.3);
 }
 
 /* Show only the first cell when minimized - keep as table-cell */

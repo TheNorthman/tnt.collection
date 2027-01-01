@@ -142,7 +142,7 @@ export function withAbroad(html, type) {
             const about = [t.owner ? `Owner: ${t.owner}${t.ally ? ` [${t.ally}]` : ''}` : '', t.occupied ? `Occupied${t.how.length ? ` (${t.how.join(' + ')})` : ''}` : 'Foreign town', t.readAt ? `Units read ${ago(t.readAt)} ago` : 'Units not read yet'].filter(Boolean).join('\n');
             const current = Number(tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current?.()?.id) === t.id;
             const busy = !!ctx.buildings?.buildings.some(x => x.underConstruction);
-            rows += `<tr class="tnt_abroad_row${current ? ' tnt_selected' : ''}" data-abroad-id="${t.id}"><td class="tnt_left${busy ? ' tnt_construction' : ''}" title="${esc(about)}" style="${TD}text-align:left;white-space:nowrap"><a href="#" class="tnt_city_link" data-city-id="${t.id}">${lux(good)}${esc(t.name)}</a>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ''}</td>`;
+            rows += `<tr class="tnt_abroad_row ${t.occupied ? 'tnt_abroad_occupied' : 'tnt_abroad_guest'}${current ? ' tnt_selected' : ''}" data-abroad-id="${t.id}"><td class="tnt_left${busy ? ' tnt_construction' : ''}" title="${esc(about)}" style="${TD}text-align:left;white-space:nowrap"><a href="#" class="tnt_city_link" data-city-id="${t.id}">${lux(good)}${esc(t.name)}</a>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ''}</td>`;
             const strip = type === 'army' || type === 'navy' ? handles(t, kind) : '';
             cells.slice(1).forEach((head, i) => {
                 const last = strip && i === cells.length - 2;
