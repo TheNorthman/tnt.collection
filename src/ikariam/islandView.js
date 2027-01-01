@@ -61,24 +61,6 @@ export const describeWonder = (doc = document) => wonderParts(doc).slice(0, 12).
     return { chain, box: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] };
 });
 
-// dev report: the Actions box of the selected town (Diplomacy, Pillage, Occupy...), with the picture each element draws. Its markup and the
-// pictures' address are not recorded yet; the box is found by its words (English game).
-export function describeActions(doc = document) {
-    const word = (re) => [...doc.querySelectorAll('a, li, span, div, p')].find(el => !el.closest('[class*="tnt"]') && re.test(el.textContent.trim()));
-    let box = word(/^Send out spy$/);
-    while (box && !/Diplomacy/.test(box.textContent)) box = box.parentElement;
-    if (!box) return 'not on screen: click another player\u2019s town on the island view, then copy the report';
-    const view = doc.defaultView, pictures = [];
-    for (const el of [box, ...box.querySelectorAll('*')]) {
-        for (const pseudo of [null, '::before', '::after']) {
-            const s = view.getComputedStyle(el, pseudo), image = el.tagName === 'IMG' && !pseudo ? el.getAttribute('src') : s.backgroundImage;
-            if (!image || image === 'none') continue;
-            pictures.push({ tag: el.tagName, id: el.id, cls: String(el.className), parent: String(el.parentElement?.className), pseudo, image, position: s.backgroundPosition, size: `${s.width} x ${s.height}`, filter: s.filter, opacity: s.opacity, text: el.textContent.trim().slice(0, 30) });
-        }
-    }
-    return { html: box.outerHTML.replace(/\s+/g, ' ').slice(0, 5000), pictures: pictures.slice(0, 40) };
-}
-
 // calls `draw` shortly after the island changes (not for TNT's own marks, classes tnt_world and tntLvl)
 export function watchIsland(draw, doc = document) {
     const root = doc.getElementById('cities') || doc.getElementById('cityLocation0')?.parentElement;

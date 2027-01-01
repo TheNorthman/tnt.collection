@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.135
+// @version      3.6.0-dev.136
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6105,6 +6105,7 @@
   };
 
   // src/ikariam/mission.js
+  var missionPicture = (key2) => `/cdn/all/both/actions/${{ plunder: "plunder", occupy: "occupy", defendCity: "defend", blockade: "blockade", defendPort: "defend_port" }[key2]}.jpg`;
   var MISSIONS = {
     army: [
       { key: "plunder", label: "Pillage" },
@@ -7243,7 +7244,19 @@
     fleet: { refresh: refreshFleetQ, afterSend },
     military: { readAbroad: serial(readAbroad), recallAbroad: serial(recallAbroad) },
     troops: { refresh: refreshTroopsQ, afterOrder, deploy: serial(deployTroops) },
-    mission: { read: serial(readMission), send: serial(sendMission) },
+    // a mission read or order names the sending town: the server is told the town on screen again afterwards (never between read and order)
+    mission: {
+      read: serial(async (a) => {
+        const r = await readMission(a);
+        await backToTown(a.srcId);
+        return r;
+      }),
+      send: serial(async (a) => {
+        const r = await sendMission(a);
+        await backToTown(a.srcId);
+        return r;
+      })
+    },
     training: { read: serial(readTraining), order: serial(orderTraining) },
     wine: { read: serial(readWine), set: serial(setWine) },
     battles: { list: () => fetchBattleQ("list"), report: (id) => fetchBattleQ("report", id), round: (id, n2) => fetchBattleQ("round", `${id}:${n2}`), last: () => fetchBattle.last || null },
@@ -16842,21 +16855,6 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     for (let n2 = el; n2 && n2 !== doc.body; n2 = n2.parentElement) chain.push(`${n2.tagName}#${n2.id}.${n2.className} z=${zOf(n2)}`);
     return { chain, box: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] };
   });
-  function describeActions(doc = document) {
-    const word = (re) => [...doc.querySelectorAll("a, li, span, div, p")].find((el) => !el.closest('[class*="tnt"]') && re.test(el.textContent.trim()));
-    let box2 = word(/^Send out spy$/);
-    while (box2 && !/Diplomacy/.test(box2.textContent)) box2 = box2.parentElement;
-    if (!box2) return "not on screen: click another player\u2019s town on the island view, then copy the report";
-    const view = doc.defaultView, pictures = [];
-    for (const el of [box2, ...box2.querySelectorAll("*")]) {
-      for (const pseudo of [null, "::before", "::after"]) {
-        const s = view.getComputedStyle(el, pseudo), image = el.tagName === "IMG" && !pseudo ? el.getAttribute("src") : s.backgroundImage;
-        if (!image || image === "none") continue;
-        pictures.push({ tag: el.tagName, id: el.id, cls: String(el.className), parent: String(el.parentElement?.className), pseudo, image, position: s.backgroundPosition, size: `${s.width} x ${s.height}`, filter: s.filter, opacity: s.opacity, text: el.textContent.trim().slice(0, 30) });
-      }
-    }
-    return { html: box2.outerHTML.replace(/\s+/g, " ").slice(0, 5e3), pictures: pictures.slice(0, 40) };
-  }
   function watchIsland(draw2, doc = document) {
     const root = doc.getElementById("cities") || doc.getElementById("cityLocation0")?.parentElement;
     if (!root || typeof MutationObserver === "undefined") return null;
@@ -17127,28 +17125,52 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const label = () => MISSIONS[kind].find((m) => m.key === mission)?.label || "";
     const extra = document.createElement("div");
     extra.style.cssText = "display:flex;flex-direction:column;gap:3px;margin:0 0 4px";
-    extra.innerHTML = '<div data-missions style="display:flex;gap:4px"></div><div style="display:flex;gap:8px;align-items:center;white-space:nowrap"><label data-shipsrow style="display:none">Extra trade ships <input type="text" inputmode="numeric" data-ships style="width:46px;text-align:center"> <span data-free></span></label></div><div data-status style="max-width:360px;color:#7a1f10"></div>';
+    extra.innerHTML = '<div data-missions style="display:flex;gap:6px;align-items:center"><b data-name style="order:1;margin-left:4px"></b></div><div style="display:flex;gap:8px;align-items:center;white-space:nowrap"><label data-shipsrow style="display:none">Extra trade ships <input type="text" inputmode="numeric" data-ships style="width:46px;text-align:center"> <span data-free></span></label></div><div data-status style="max-width:360px;color:#7a1f10"></div>';
     const row = extra.querySelector("[data-missions]"), ships = extra.querySelector("[data-ships]"), status = extra.querySelector("[data-status]");
+    const name = extra.querySelector("[data-name]");
+    let over = "";
     const buttons2 = MISSIONS[kind].map((m) => {
       const b = document.createElement("button");
       b.type = "button";
       b.dataset.mission = m.key;
-      b.textContent = m.label;
+      b.setAttribute("aria-label", m.label);
       b.addEventListener("click", () => {
         mission = m.key;
         picked = true;
         typed = false;
         load();
       });
+      b.addEventListener("mouseenter", () => {
+        over = m.key;
+        paint2();
+      });
+      b.addEventListener("mouseleave", () => {
+        over = "";
+        paint2();
+      });
       row.appendChild(b);
       return b;
     });
-    const paint2 = () => buttons2.forEach((b) => {
-      const off = closed.has(b.dataset.mission), on = !off && b.dataset.mission === mission;
-      b.disabled = off;
-      b.setAttribute("aria-pressed", String(on));
-      b.style.cssText = `padding:4px 10px;border-radius:4px;font:bold 12px Arial,sans-serif;border:1px solid #542c0f;cursor:${off ? "default" : "pointer"};background:${on ? "#a8431f" : "#DBBE8C"};color:${on ? "#fff" : "#000"};opacity:${off ? ".4" : "1"};box-shadow:${on ? "inset 2px 2px 4px rgba(0,0,0,.45)" : "1px 1px 2px rgba(0,0,0,.35)"};`;
-    });
+    const paint2 = () => {
+      name.textContent = closed.has(mission) ? "" : label();
+      buttons2.forEach((b) => {
+        const key2 = b.dataset.mission, off = closed.has(key2), on = !off && key2 === mission;
+        b.disabled = off;
+        b.setAttribute("aria-pressed", String(on));
+        b.title = off ? `${b.getAttribute("aria-label")}: not possible here` : b.getAttribute("aria-label");
+        b.style.cssText = `width:50px;height:34px;padding:0;border:0;cursor:${off ? "default" : "pointer"};background:url(${missionPicture(key2)}) 0 ${off ? -68 : on || key2 === over ? -34 : 0}px no-repeat;outline:${on ? "3px solid #542c0f" : "none"};`;
+      });
+    };
+    async function check() {
+      for (const m of MISSIONS[kind]) {
+        if (m.key === mission || closed.has(m.key) || !row.isConnected) continue;
+        const r = await tnt.ikariam.do.mission.read({ srcId: stack.townId, dstId: to.id, view: m.key });
+        if (r.unavailable && m.key !== mission) {
+          closed.add(m.key);
+          paint2();
+        }
+      }
+    }
     const show = (units) => {
       if (!info) return;
       const needed = shipsNeeded(units, info), room = Math.max(0, info.freeShips - needed);
@@ -17228,7 +17250,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       ships.value = ships.value.replace(/\D/g, "");
       table.refresh();
     });
-    load();
+    load().then(check);
   }
 
   // src/modules/worldArmies/worldArmies.js
@@ -17530,7 +17552,6 @@ ${towns3}`).join("\n");
     init(ctx) {
       tnt.debug?.probe?.("world armies: forces by island", () => isWorldView() ? forces : "open Show World");
       tnt.debug?.probe?.("island view: town spots", () => isIslandView() ? describeSpots() : "open Show Island");
-      tnt.debug?.probe?.("island view: actions box", () => isIslandView() ? describeActions() : "open Show Island");
       tnt.debug?.probe?.("island view: wonder", () => isIslandView() ? describeWonder() : "open Show Island");
       let observer4 = null;
       const start = (tries = 0) => {

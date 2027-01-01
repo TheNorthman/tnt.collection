@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### The game's action pictures in the mission dialog (3.6.0-dev.136)
+- The mission buttons are the game's own pictures from the town's Actions box, with its greyed picture for a mission that is not possible. The chosen one has a frame and its name beside it. All missions are checked when the dialog opens.
+- After reading or sending a mission TNT tells the server the town on screen again, so a reload does not land in the sending town.
+
 ### Mission buttons instead of the list; Occupy when Pillage is not possible (3.6.0-dev.135)
 - The mission dialog has one button per mission. The chosen one is pressed in; a mission the game gives no window for is greyed out. If Pillage is not possible, Occupy town is chosen instead. The game's own pictures come later: "Copy report for Claude" with another player's town clicked now records them.
 

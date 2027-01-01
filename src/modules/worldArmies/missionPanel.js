@@ -2,7 +2,7 @@
 // Army: Pillage is chosen from the start; navy: nothing until picked. The game's form is read first (units at home, free trade ships) and the
 // green button only works after that. Nothing is sent without a click on it.
 import { tnt } from '../../core/tnt.js';
-import { MISSIONS, shipsNeeded } from '../../ikariam/mission.js';
+import { MISSIONS, missionPicture, shipsNeeded } from '../../ikariam/mission.js';
 import { unitPanel } from './unitPanel.js';
 import { bookLeft } from '../resourceOverview/troopSend.js';
 
@@ -19,23 +19,40 @@ export function missionPanel(x, y, { kind, stack, box, to, done }) {
     const label = () => MISSIONS[kind].find(m => m.key === mission)?.label || '';
     const extra = document.createElement('div');
     extra.style.cssText = 'display:flex;flex-direction:column;gap:3px;margin:0 0 4px';
-    extra.innerHTML = '<div data-missions style="display:flex;gap:4px"></div>'
+    extra.innerHTML = '<div data-missions style="display:flex;gap:6px;align-items:center"><b data-name style="order:1;margin-left:4px"></b></div>'
         + '<div style="display:flex;gap:8px;align-items:center;white-space:nowrap"><label data-shipsrow style="display:none">Extra trade ships <input type="text" inputmode="numeric" data-ships style="width:46px;text-align:center"> <span data-free></span></label></div>'
         + '<div data-status style="max-width:360px;color:#7a1f10"></div>';
     const row = extra.querySelector('[data-missions]'), ships = extra.querySelector('[data-ships]'), status = extra.querySelector('[data-status]');
-    // one button per mission: the chosen one pressed in, one the game refuses greyed out
+    // one picture per mission, the game's own: the chosen one framed, a refused one in the game's greyed state
+    const name = extra.querySelector('[data-name]');
+    let over = '';
     const buttons = MISSIONS[kind].map(m => {
         const b = document.createElement('button');
-        b.type = 'button'; b.dataset.mission = m.key; b.textContent = m.label;
+        b.type = 'button'; b.dataset.mission = m.key;
+        b.setAttribute('aria-label', m.label);
         b.addEventListener('click', () => { mission = m.key; picked = true; typed = false; load(); });
+        b.addEventListener('mouseenter', () => { over = m.key; paint(); });
+        b.addEventListener('mouseleave', () => { over = ''; paint(); });
         row.appendChild(b);
         return b;
     });
-    const paint = () => buttons.forEach(b => {
-        const off = closed.has(b.dataset.mission), on = !off && b.dataset.mission === mission;
-        b.disabled = off; b.setAttribute('aria-pressed', String(on));
-        b.style.cssText = `padding:4px 10px;border-radius:4px;font:bold 12px Arial,sans-serif;border:1px solid #542c0f;cursor:${off ? 'default' : 'pointer'};background:${on ? '#a8431f' : '#DBBE8C'};color:${on ? '#fff' : '#000'};opacity:${off ? '.4' : '1'};box-shadow:${on ? 'inset 2px 2px 4px rgba(0,0,0,.45)' : '1px 1px 2px rgba(0,0,0,.35)'};`;
-    });
+    const paint = () => {
+        name.textContent = closed.has(mission) ? '' : label();
+        buttons.forEach(b => {
+            const key = b.dataset.mission, off = closed.has(key), on = !off && key === mission;
+            b.disabled = off; b.setAttribute('aria-pressed', String(on));
+            b.title = off ? `${b.getAttribute('aria-label')}: not possible here` : b.getAttribute('aria-label');
+            b.style.cssText = `width:50px;height:34px;padding:0;border:0;cursor:${off ? 'default' : 'pointer'};background:url(${missionPicture(key)}) 0 ${off ? -68 : on || key === over ? -34 : 0}px no-repeat;outline:${on ? '3px solid #542c0f' : 'none'};`;
+        });
+    };
+    // grey out the other missions the game gives no window for, before they are tried
+    async function check() {
+        for (const m of MISSIONS[kind]) {
+            if (m.key === mission || closed.has(m.key) || !row.isConnected) continue;
+            const r = await tnt.ikariam.do.mission.read({ srcId: stack.townId, dstId: to.id, view: m.key });
+            if (r.unavailable && m.key !== mission) { closed.add(m.key); paint(); }
+        }
+    }
 
     // what the ships line and the status say for the numbers chosen
     const show = (units) => {
@@ -95,5 +112,5 @@ export function missionPanel(x, y, { kind, stack, box, to, done }) {
         changed: show });
     table.panel.insertBefore(extra, table.panel.querySelector('table'));
     ships.addEventListener('input', () => { typed = true; ships.value = ships.value.replace(/\D/g, ''); table.refresh(); });
-    load();
+    load().then(check);
 }

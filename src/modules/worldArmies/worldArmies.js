@@ -3,7 +3,7 @@
 // under a name label per town (army and navy in one line). Units move with the game's own "Deploy troops", from own towns and from towns abroad.
 import { tnt } from '../../core/tnt.js';
 import { worldTiles, watchWorld, isWorldView } from '../../ikariam/worldView.js';
-import { islandSpots, labelRects, labelTowns, watchIsland, isIslandView, describeSpots, describeWonder, describeActions, liftOverWonder, nearestSpot } from '../../ikariam/islandView.js';
+import { islandSpots, labelRects, labelTowns, watchIsland, isIslandView, describeSpots, describeWonder, liftOverWonder, nearestSpot } from '../../ikariam/islandView.js';
 import { unitCodeOf } from '../../ikariam/troopView.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { abroadTowns } from '../../shared/abroad.js';
@@ -296,7 +296,6 @@ export const worldArmiesModule = {
     init(ctx) {
         tnt.debug?.probe?.('world armies: forces by island', () => (isWorldView() ? forces : 'open Show World'));
         tnt.debug?.probe?.('island view: town spots', () => (isIslandView() ? describeSpots() : 'open Show Island'));
-        tnt.debug?.probe?.('island view: actions box', () => (isIslandView() ? describeActions() : 'open Show Island'));
         tnt.debug?.probe?.('island view: wonder', () => (isIslandView() ? describeWonder() : 'open Show Island'));
         let observer = null;
         const start = (tries = 0) => {

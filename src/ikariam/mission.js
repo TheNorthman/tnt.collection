@@ -2,6 +2,9 @@
 // The game's own form is read and sent back field by field, so its hidden fields (action, function, islandId, the upkeep values...) are
 // never guessed; TNT only fills in the units and the trade ships. Pillage was recorded on s62 on 2027-01-01 (docs/architecture/game-mechanics.md,
 // "Missions against another town"). The view names of the other missions are assumed: a wrong one gives no form and nothing is sent.
+// The game's own Actions box pictures (seen 2027-01-01): 50x102, three states of 34: normal, mouse over, greyed out.
+export const missionPicture = (key) => `/cdn/all/both/actions/${({ plunder: 'plunder', occupy: 'occupy', defendCity: 'defend', blockade: 'blockade', defendPort: 'defend_port' })[key]}.jpg`;
+
 export const MISSIONS = {
     army: [
         { key: 'plunder', label: 'Pillage' },

@@ -722,7 +722,11 @@ tnt.ikariam.do = {
     fleet: { refresh: refreshFleetQ, afterSend },
     military: { readAbroad: serial(readAbroad), recallAbroad: serial(recallAbroad) },
     troops: { refresh: refreshTroopsQ, afterOrder, deploy: serial(deployTroops) },
-    mission: { read: serial(readMission), send: serial(sendMission) },
+    // a mission read or order names the sending town: the server is told the town on screen again afterwards (never between read and order)
+    mission: {
+        read: serial(async (a) => { const r = await readMission(a); await backToTown(a.srcId); return r; }),
+        send: serial(async (a) => { const r = await sendMission(a); await backToTown(a.srcId); return r; }),
+    },
     training: { read: serial(readTraining), order: serial(orderTraining) },
     wine: { read: serial(readWine), set: serial(setWine) },
     battles: { list: () => fetchBattleQ('list'), report: (id) => fetchBattleQ('report', id), round: (id, n) => fetchBattleQ('round', `${id}:${n}`), last: () => fetchBattle.last || null },
