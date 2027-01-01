@@ -72,8 +72,9 @@ const COMPARE_TIPS = ['s308'];
 
 const unitKey = (key) => (key && key.startsWith('unit:') ? key.slice(5) : /^s\d+$/.test(key || '') ? key : null);
 
-// one line of a comparison cell: the number on a bar that is as long as its share of the bigger of the two
-const line = (n, max, fill, style) => `<div style="white-space:nowrap;margin:0;padding:0 4px;background:linear-gradient(90deg,${fill} 0 ${Math.round(n / max * 100)}%,rgba(0,0,0,.08) ${Math.round(n / max * 100)}% 100%);${style}">${n ? n.toLocaleString() : '&nbsp;'}</div>`;
+// one line of a comparison cell: the number on a bar that is as long as its share of the bigger of the two. The lines let the
+// mouse through, so the whole cell is one hover area (the tooltip closed when the mouse passed from one line to the other)
+const line = (n, max, fill, style) => `<div style="pointer-events:none;white-space:nowrap;margin:0;padding:0 4px;background:linear-gradient(90deg,${fill} 0 ${Math.round(n / max * 100)}%,rgba(0,0,0,.08) ${Math.round(n / max * 100)}% 100%);${style}">${n ? n.toLocaleString() : '&nbsp;'}</div>`;
 
 // ours against the town's garrison in one cell, where they have something: our number on line 1, theirs in small red on line 2.
 // { text, title } that replaces the cell, or null

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Steam Giant tooltip works over the whole cell (3.6.0-dev.96)
+- Ronny: the tooltip only worked over our own number. The two lines now let the mouse through, so the whole cell opens it.
+- Unverified in the game.
+
 ### Comparison bars fill the whole cell (3.6.0-dev.95)
 - Ronny: no padding or margin on the bars, only on the text. The two bars now go edge to edge and fill the cell.
 - Unverified in the game.

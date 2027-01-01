@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.95
+// @version      3.6.0-dev.96
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -14380,7 +14380,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   var comparedTown = (id) => compared.get(Number(id)) || null;
   var COMPARE_TIPS = ["s308"];
   var unitKey2 = (key2) => key2 && key2.startsWith("unit:") ? key2.slice(5) : /^s\d+$/.test(key2 || "") ? key2 : null;
-  var line = (n2, max, fill2, style) => `<div style="white-space:nowrap;margin:0;padding:0 4px;background:linear-gradient(90deg,${fill2} 0 ${Math.round(n2 / max * 100)}%,rgba(0,0,0,.08) ${Math.round(n2 / max * 100)}% 100%);${style}">${n2 ? n2.toLocaleString() : "&nbsp;"}</div>`;
+  var line = (n2, max, fill2, style) => `<div style="pointer-events:none;white-space:nowrap;margin:0;padding:0 4px;background:linear-gradient(90deg,${fill2} 0 ${Math.round(n2 / max * 100)}%,rgba(0,0,0,.08) ${Math.round(n2 / max * 100)}% 100%);${style}">${n2 ? n2.toLocaleString() : "&nbsp;"}</div>`;
   function against(key2, head, ours, foe) {
     const code = unitKey2(key2);
     let mine = 0, theirs = 0;
