@@ -6,6 +6,8 @@ import { formatDuration } from '../../shared/resourceInfo.js';
 import { FREIGHTER_SLOWDOWN } from '../../ikariam/transport.js';
 import { TIP_COLORS as C } from '../../shared/tipFormat.js';
 import { town } from '../resourceOverview/towns.js';
+import { isIslandView, nearestSpot, spotOf } from '../../ikariam/islandView.js';
+import { goodFile } from '../../shared/townGood.js';
 // shipping.js: drag a resource cell of one town onto the same resource cell of another town and a dialog asks how many ships to send.
 // The amount modes and reserve options are the ones Ronny picked on the mockup (2026-12-18, mockups/shipping-dialog.html).
 // The send is done by tnt.ikariam.do.transport.
@@ -466,11 +468,67 @@ function bind() {
     });
 }
 
+// ---- drag and drop on the island view (Ronny, 2027-01-01): drag one of your towns onto another and the same dialog opens ----
+// Pointer events, not HTML drag and drop: the game's island map is dragged with the mouse, and cancelling the press on an own town keeps
+// the map still while a plain click still opens the town.
+const ownTown = (spot) => (spot && tnt.data.storage.city?.[spot.id] ? spot : null);
+function bindIsland() {
+    const on = (name, fn) => { document.addEventListener(name, fn, true); state.handlers.push([name, fn, true]); };
+    let drag = null, lit = null;
+    const light = (el) => { if (lit === el) return; if (lit) lit.style.filter = ''; lit = el; if (el) el.style.filter = 'brightness(1.35)'; };
+    const end = () => { drag?.ghost?.remove(); drag = null; light(null); };
+    on('pointerdown', (e) => {
+        end();
+        if (e.button !== 0 || !isIslandView() || e.target.closest?.('.tnt_world_btn')) return;
+        const from = ownTown(spotOf(e.target));
+        if (!from) return;
+        e.preventDefault();
+        drag = { from, x: e.clientX, y: e.clientY, ghost: null };
+    });
+    on('dragstart', (e) => { if (drag) e.preventDefault(); });   // the browser's own drag of the town's picture or link
+    on('pointermove', (e) => {
+        if (!drag) return;
+        if (!e.buttons) return end();
+        if (!drag.ghost) {
+            if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 8) return;
+            const g = drag.ghost = document.createElement('div');
+            g.className = 'tnt_ship_ghost';
+            g.textContent = `${drag.from.name} → send goods`;
+            g.style.cssText = 'position:fixed;z-index:100000002;pointer-events:none;padding:1px 8px;border:1px solid #542c0f;border-radius:8px;background:#fdf7dd;color:#000;font:bold 11px/15px Arial,sans-serif;white-space:nowrap;box-shadow:1px 1px 3px rgba(0,0,0,.5);';
+            document.body.appendChild(g);
+        }
+        drag.ghost.style.left = `${e.clientX + 12}px`;
+        drag.ghost.style.top = `${e.clientY + 8}px`;
+        const to = nearestSpot(e.clientX, e.clientY);
+        light(to && to.id !== drag.from.id ? to.el : null);
+    });
+    on('pointerup', (e) => {
+        if (!drag) return;
+        const { from, ghost } = drag;
+        end();
+        if (!ghost) return;   // a plain click: the game opens the town as usual
+        // the click that follows a drag back onto the same town must not open it
+        const eat = (c) => { c.preventDefault(); c.stopPropagation(); };
+        document.addEventListener('click', eat, true);
+        setTimeout(() => document.removeEventListener('click', eat, true), 0);
+        const to = nearestSpot(e.clientX, e.clientY);
+        if (!to || to.id === from.id) return;
+        if (!ownTown(to)) { css(); toast('TNT: goods can only be dragged to your own towns.'); return; }
+        const res = goodFile(tnt.data.storage.city[from.id].producedTradegood) || 'wood';
+        setTimeout(() => {
+            if (e.shiftKey && tnt.settings.get('shippingShiftDrop', true) !== false) quickRepeat(res, from.id, to.id).then(done => { if (!done) openDialog(res, from.id, to.id); });
+            else openDialog(res, from.id, to.id);
+        }, 0);
+    });
+    on('pointercancel', end);
+    on('keydown', (e) => { if (e.key === 'Escape') end(); });
+}
+
 export const shippingModule = {
     id: 'shipping',
     name: 'Shipping',
-    description: 'Drag a resource number onto the same resource of another town to send goods (dialog with ships, fill target, keep in source, reserve rules)',
-    init() { bind(); },
-    destroy() { state.handlers.forEach(([n, f]) => document.removeEventListener(n, f)); state.handlers = []; closeDialog(); }
+    description: 'Drag a resource number onto the same resource of another town to send goods, or one of your towns onto another on the island view (dialog with ships, fill target, keep in source, reserve rules)',
+    init() { bind(); bindIsland(); },
+    destroy() { state.handlers.forEach(([n, f, capture]) => document.removeEventListener(n, f, capture)); state.handlers = []; closeDialog(); }
 };
 tnt.core.modules.register(shippingModule);

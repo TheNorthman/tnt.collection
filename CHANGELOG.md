@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Drag a town onto another on the island view to send goods (3.6.0-dev.129)
+- Island view: drag one of your towns (the town or its name) onto another of your towns and the transport dialog opens, with the island's luxury good filled in. Shift at the drop repeats the last shipment of that route. A plain click still opens the town.
+- Island view: where the island's wonder covered the army and navy buttons (Hephaistos' Forge), they are now drawn in front of it.
+
 ### Units on their way show in the Abroad rows (3.6.0-dev.128)
 - Army and Navy tables: units you have sent to a town abroad are written as a green "+N" in its row. Before, they were at most a brown bar without a number.
 

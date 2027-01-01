@@ -516,6 +516,9 @@ Same Pillage preview and units as the level 4 and 5 towns, against a level 13 to
 ## Island view: occupier and blockade icons
 **seen** (game CSS sent by Ronny 2027-01-01, not used by TNT yet; kept as an idea for later): on the island view a town's `.ownOccupier` / `.foreignOccupier` (under `#island #cities .city`) show `/cdn/all/both/img/island/soldat_blue.png` / `soldat_red.png`, and `.ownBlocker` / `.foreignBlocker` (under `#island #cities`) show `schiff_blue.png` / `schiff_red.png`. Blue = ours, red = someone else's.
 
+## Island view: wonder
+**assumed, markup not recorded:** the island's wonder is drawn over the town spots next to it (**seen**, screenshot 2027-01-01) and carries "wonder" in its id or class. TNT lifts a town spot with army or navy buttons above it (dev.129). Dev report "island view: wonder".
+
 ## Island view: town spots
 **assumed:** `#cityLocation<i>` on the island view is entry `i` of `ikariam.backgroundView.screen.data.cities` (plots without a town included); TNT only draws on a spot whose `level<n>` class matches that entry. Dev report "island view: town spots".
 

@@ -3,7 +3,7 @@
 // under a name label per town (army and navy in one line). Units move with the game's own "Deploy troops", from own towns and from towns abroad.
 import { tnt } from '../../core/tnt.js';
 import { worldTiles, watchWorld, isWorldView } from '../../ikariam/worldView.js';
-import { islandSpots, labelRects, labelTowns, watchIsland, isIslandView, describeSpots } from '../../ikariam/islandView.js';
+import { islandSpots, labelRects, labelTowns, watchIsland, isIslandView, describeSpots, describeWonder, liftOverWonder, nearestSpot } from '../../ikariam/islandView.js';
 import { unitCodeOf } from '../../ikariam/troopView.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { abroadTowns } from '../../shared/abroad.js';
@@ -142,7 +142,7 @@ function drawIsland() {
             ['mousedown', 'mouseup', 'click', 'dblclick', 'touchstart'].forEach(ev => box.addEventListener(ev, (e) => e.stopPropagation()));
             el.appendChild(box);
         }
-        if (box) place(box, el, name, labels);
+        if (box) { place(box, el, name, labels); liftOverWonder(box); }
     }
 }
 
@@ -166,20 +166,6 @@ function place(box, el, name, labels) {
     box.style.left = `${(at.x - spot.left) / k}px`;
     box.style.top = `${(at.y - spot.top) / k}px`;
     labels.push({ text: '', left: at.x, top: at.y, right: at.x + w, bottom: at.y + h });
-}
-
-// the town spot a button was dropped on: the one under the pointer, else the nearest within reach
-function spotAt(e) {
-    let best = null, near = 70;
-    for (const spot of islandSpots()) {
-        for (const el of [spot.el, spot.el.querySelector(':scope > .tnt_world')]) {
-            const r = el?.getBoundingClientRect();
-            if (!r) continue;
-            const d = Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom));
-            if (d < near) { near = d; best = spot; }
-        }
-    }
-    return best;
 }
 
 // the table of units to send from the dragged stack's town to `to`, opening at the pointer
@@ -282,14 +268,14 @@ function bindDrag() {
         }
         drag.ghost.style.left = `${e.clientX - 14}px`;
         drag.ghost.style.top = `${e.clientY - 14}px`;
-        if (isIslandView()) { const s = spotAt(e); light(s ? s.el : null); return; }
+        if (isIslandView()) { const s = nearestSpot(e.clientX, e.clientY); light(s ? s.el : null); return; }
         const t = under(e);
         light(t && t.key !== drag.from ? t.el : null);
     }, true);
     document.addEventListener('pointerup', (e) => {
         if (!drag) return;
         const { from, kind, ghost, stack, box } = drag, island = isIslandView(), t = ghost && !island ? under(e) : null;
-        const spot = ghost && island ? spotAt(e) : null;
+        const spot = ghost && island ? nearestSpot(e.clientX, e.clientY) : null;
         end();
         if (spot) setTimeout(() => offerTown(e.clientX, e.clientY, kind, from, spot.id, stack, box), 0);
         if (t) setTimeout(() => offer(e.clientX, e.clientY, kind, from, t.key, stack, box), 0);   // after the click that follows, which closes open menus
@@ -304,6 +290,7 @@ export const worldArmiesModule = {
     init(ctx) {
         tnt.debug?.probe?.('world armies: forces by island', () => (isWorldView() ? forces : 'open Show World'));
         tnt.debug?.probe?.('island view: town spots', () => (isIslandView() ? describeSpots() : 'open Show Island'));
+        tnt.debug?.probe?.('island view: wonder', () => (isIslandView() ? describeWonder() : 'open Show Island'));
         let observer = null;
         const start = (tries = 0) => {
             const island = isIslandView();
