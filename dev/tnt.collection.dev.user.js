@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.137
+// @version      3.6.0-dev.138
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -16445,8 +16445,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   }
   function drawGoods(D) {
     const pf = prefs(), r = pf.reserves;
-    const wineRow = `<div class="wrule" style="grid-column:1/-1;margin:0 0 2px 20px;font-size:11.5px"><label><input type="checkbox" data-act="wr" ${pf.noWineOn !== false ? "checked" : ""}> never send wine below <input type="number" min="0" data-wr="1" value="${pf.noWineBelowHours}" style="width:50px"> h of own use</label> &nbsp;\xB7&nbsp; <label><input type="checkbox" data-act="rv" data-k="hours" ${r.hours.on ? "checked" : ""}> also keep <input type="number" min="0" data-p="hours" value="${r.hours.value}" style="width:50px"> h as reserve</label></div>`;
-    D.ov.querySelector("#tsGoods").innerHTML = GOODS5.filter((k) => D.facts[k]).map((k) => `<span class="${k === D.res ? "main" : ""}">${tnt.dataCollector.getIcon(RES_INDEX[k])} ${RES_NAME[k]}</span><input type="number" min="0" data-g="${k}" value="${val(D.goods[k])}" placeholder="0"><button data-act="gmax" data-k="${k}" title="Everything this town can spare">max</button><button data-act="groom" data-k="${k}" title="Fill the room left in the ships">+ room</button><button data-act="gzero" data-k="${k}" title="Zero this amount">0</button><span class="small m" id="tsG_${k}"></span>${k === "wine" ? wineRow : ""}`).join("");
+    const wineRow2 = `<div class="wrule" style="grid-column:1/-1;margin:0 0 2px 20px;font-size:11.5px"><label><input type="checkbox" data-act="wr" ${pf.noWineOn !== false ? "checked" : ""}> never send wine below <input type="number" min="0" data-wr="1" value="${pf.noWineBelowHours}" style="width:50px"> h of own use</label> &nbsp;\xB7&nbsp; <label><input type="checkbox" data-act="rv" data-k="hours" ${r.hours.on ? "checked" : ""}> also keep <input type="number" min="0" data-p="hours" value="${r.hours.value}" style="width:50px"> h as reserve</label></div>`;
+    D.ov.querySelector("#tsGoods").innerHTML = GOODS5.filter((k) => D.facts[k]).map((k) => `<span class="${k === D.res ? "main" : ""}">${tnt.dataCollector.getIcon(RES_INDEX[k])} ${RES_NAME[k]}</span><input type="number" min="0" data-g="${k}" value="${val(D.goods[k])}" placeholder="0"><button data-act="gmax" data-k="${k}" title="Everything this town can spare">max</button><button data-act="groom" data-k="${k}" title="Fill the room left in the ships">+ room</button><button data-act="gzero" data-k="${k}" title="Zero this amount">0</button><span class="small m" id="tsG_${k}"></span>${k === "wine" ? wineRow2 : ""}`).join("");
   }
   function drawHelpers(D) {
     const pf = prefs(), last2 = pf.last[`${D.res}|${D.srcId}|${D.dstId}`]?.ships;
@@ -19169,6 +19169,9 @@ ${towns3}`).join("\n");
     }
   };
   var wineRunwayBar = (w) => iconBar(ic(1), zoneBar({ pct: w.coverHours / 24 / 14 * 100, zones: [{ to: 100 / 14, color: "#ea6b62" }, { to: 50, color: "#f2a23c" }, { to: 100, color: "#7cc47c" }], label: `~${formatDuration(w.coverHours * 3600)}`, right: `use -${fmt(Math.round(w.use))} /h` }));
+  var RIOTER = "//gf2.geo.gfsrv.net/cdnda/a148e2641e3bf773c1cbc98735e8af.png";
+  var riotRow = () => `<div style="display:flex;align-items:center;gap:6px;"><span style="display:inline-block;width:70px;height:70px;background:url(${RIOTER}) 0 0 no-repeat;animation:2s steps(16) infinite protester_ani32steps;"></span><b style="font-size:15px;color:#b00;">No wine served</b></div>`;
+  var wineRow = (city, w) => w && w.coverHours !== null ? wineRunwayBar(w) : city.wineSpending === 0 && buildingLevel(city, "tavern") > 0 ? riotRow() : "";
   var sciOf = (c) => {
     const v = c.townHall?.scientists;
     return Number.isFinite(v) && v !== null ? v : null;
@@ -19404,8 +19407,8 @@ ${towns3}`).join("\n");
       const bars = [];
       if (buildBar) bars.push(iconBar(buildBar.iconHtml || "", bar(buildBar)));
       if (okN(th.housing) && th.housing > 0) bars.push(housingBar(Number.isFinite(popN) && popN > 0 ? Math.floor(popN) : th.occupied, th.housing, icon("population", "inhabitants")));
-      const w = wineOutlook(city, Date.now(), wineOf(city));
-      if (w && w.coverHours !== null) bars.push(wineRunwayBar(w));
+      const wine = wineRow(city, wineOutlook(city, Date.now(), wineOf(city)));
+      if (wine) bars.push(wine);
       const face = moodFace(th.mood), gv = growthOf(city);
       const right = [okN(gv) ? col(gv < 0 ? TIP_COLORS.red : "#000", `growth ${gv > 0 ? "+" : ""}${gv} /h`) : "", okN(th.corruption) ? col(th.corruption > 0 ? TIP_COLORS.red : "#000", `corruption ${th.corruption}%`) : ""].filter(Boolean);
       const foot = face || okN(th.satisfaction) || right.length ? `<div style="overflow:hidden;color:#000;">${right.length ? `<div style="float:right;text-align:right;font-size:11px;line-height:1.35;">${right.join("<br>")}</div>` : ""}<div style="font-size:17px;font-weight:bold;line-height:26px;">${face ? faceImg(face).replace("<img ", '<img style="height:24px;vertical-align:middle;" ') + " " : ""}${okN(th.satisfaction) ? fmt(th.satisfaction) : ""}<span style="font-size:11px;font-weight:normal;"> ${th.mood || ""}</span></div></div>` : "";
@@ -20161,7 +20164,8 @@ ${towns3}`).join("\n");
       }
       if (key2 === "wine") {
         const w = wineOutlook(city, Date.now(), wineOf(city));
-        if (w && w.coverHours !== null) lowerBars.push(wineRunwayBar(w));
+        const wine = wineRow(city, w);
+        if (wine) lowerBars.push(wine);
         if (w && w.net < 0) {
           const short = Math.ceil(-w.net * 24 - w.stock);
           if (short > 0) chipLines.push([chip({ label: "short for 24h", value: fmt(short), kind: "bad" })]);

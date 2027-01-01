@@ -573,3 +573,6 @@ From the [Ikariam fandom wiki, "Happiness"](https://ikariam.fandom.com/wiki/Happ
 ## Barracks / Shipyard: units in town (2026-12-30)
 - **seen:** the figure under each unit's picture is the number of that unit in the town (screenshot: Ballista Ship 5 with 5 ships there).
 - **assumed:** it is the element / template value `js_barracksUnitUnitsAvailable<n>` (key names seen in real replies, value not recorded), and the Shipyard uses the same naming as the Barracks.
+
+## City view: rioters
+**Seen** (Ronny, 2027-01-01): a town whose Tavern serves no wine riots. City view element `#city .animated #locations .protester`, 70x70, picture `//gf2.geo.gfsrv.net/cdnda/a148e2641e3bf773c1cbc98735e8af.png`, animation `protester_ani32steps` (2s, steps(16)).

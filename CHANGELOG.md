@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Rioters instead of the wine bar when no wine is served (3.6.0-dev.138)
+- The town tooltip and the wine cell's tooltip showed no use bar for a town whose Tavern serves no wine. They now show the game's rioter and "No wine served".
+
 ### Mission dialog: one click on the picture sends (3.6.0-dev.137)
 - No green button and nothing chosen beforehand: a click on a mission's picture sends it. The dialog opens with Pillage (navy: Occupy port) under the pointer, its name under each picture. Near a window edge, where another mission would end up under the pointer, the dialog opens clear of it.
 - The extra trade ships are the last column of the unit table, under the transporter picture. Untouched, Pillage takes all free ships and the others none; the number shown follows the picture under the mouse.
