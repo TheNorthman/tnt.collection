@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.131
+// @version      3.6.0-dev.132
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -4861,6 +4861,16 @@
     sendArmedAt = 0;
     return true;
   }
+  function missionForm(html, script) {
+    const flat = (t) => String(t).replace(/\s+/g, " ").replace(/(name="actionRequest"[^>]*value=")[0-9a-f]+/gi, "$1***").replace(/("?actionRequest"?\s*[:=]\s*["'])[0-9a-f]{8,}/gi, "$1***");
+    const all = (re, n2) => (flat(html).match(re) || []).slice(0, n2);
+    return {
+      forms: all(/<form\b[^>]*>/g, 4),
+      fields: all(/<(?:input|select|option|button)\b[^>]*>/g, 80),
+      sliders: all(/create_?[Ss]lider\(\{[^}]*\}/g, 30).map((s) => s.slice(0, 300)),
+      script: flat(JSON.stringify(script ?? null)).slice(0, 3e3)
+    };
+  }
   function wrapParseResponse(target, onReply, seen = /* @__PURE__ */ new WeakSet()) {
     if (!target || typeof target.parseResponse !== "function" || target.parseResponse.__tntObserved) return false;
     const original = target.parseResponse;
@@ -5133,6 +5143,7 @@
             }
           }
           if (tnt.debug?.report && Array.isArray(arr)) arr.filter((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && /premium/i.test(String(t[1][0]))).forEach((m) => tnt.debug.report(`premium view: ${m[1][0]}`, { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), htmlLength: String(m[1][1]).length, html: String(m[1][1]).replace(/\s+/g, " ").slice(0, 6e3) }));
+          if (tnt.debug?.report && Array.isArray(arr)) arr.filter((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && /transportOperations/.test(String(t[1][1]))).forEach((m) => tnt.debug.report(`missions: form (${m[1][0]})`, missionForm(String(m[1][1]), m[1][2])));
           if (Array.isArray(arr)) arr.filter((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && /^premiumTradeAdvisor/.test(String(t[1][0]))).forEach((m) => {
             const html = String(m[1][1] || ""), cz = parsePremiumCitizens(html), pw = parsePremiumWine(html);
             if (cz) tnt.core.bus.emit("ikariam:premium.citizens", { towns: cz }, "ikariam");
@@ -5255,7 +5266,7 @@
         return { stored: out.slice(0, 6), liveSliders: live };
       });
       if (tnt.debug?.probe && typeof XMLHttpRequest !== "undefined" && !XMLHttpRequest.prototype.__tntSpy) {
-        const ring = tnt.ikariam._requestRing = [], mask = (t) => String(t == null ? "" : t).replace(/(actionRequest=)[0-9a-f]+/gi, "$1***").replace(/("actionRequest":")[0-9a-f]+/gi, "$1***");
+        const ring = tnt.ikariam._requestRing = [], missions = tnt.ikariam._missionRing = [], mask = (t) => String(t == null ? "" : t).replace(/(actionRequest=)[0-9a-f]+/gi, "$1***").replace(/("actionRequest":")[0-9a-f]+/gi, "$1***");
         const open = XMLHttpRequest.prototype.open, send2 = XMLHttpRequest.prototype.send;
         XMLHttpRequest.prototype.open = function(m, u) {
           try {
@@ -5272,6 +5283,11 @@
               rec.body = typeof body === "string" ? mask(body).slice(0, 1500) : body ? "[" + Object.prototype.toString.call(body) + "]" : null;
               ring.push(rec);
               if (ring.length > 12) ring.shift();
+              if (/transportOperations|view=(plunder|occupy|blockade|defendCity|defendPort|deployment)/i.test(`${rec.u} ${rec.body}`)) {
+                if (typeof body === "string") rec.body = mask(body).slice(0, 3e3);
+                missions.push(rec);
+                if (missions.length > 8) missions.shift();
+              }
               this.addEventListener("load", () => {
                 try {
                   rec.status = this.status;
@@ -5287,6 +5303,7 @@
         XMLHttpRequest.prototype.__tntSpy = true;
       }
       tnt.debug?.probe?.("requests: the game's own XHR calls (last 12: url, form body, start of reply)", () => tnt.ikariam._requestRing || "not installed (XHR not reachable from the script?)");
+      tnt.debug?.probe?.("missions: windows and orders the game sent (last 8)", () => tnt.ikariam._missionRing || "not installed");
       tnt.debug?.probe?.("training form: Barracks / Shipyard (open it first)", () => {
         if (typeof document === "undefined") return null;
         const view = document.querySelector("#barracks, #shipyard");

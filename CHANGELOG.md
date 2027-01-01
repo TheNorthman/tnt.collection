@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Dev report records the mission forms (3.6.0-dev.132)
+- "Copy report for Claude" now includes the game's Pillage, Occupy, Blockade and Defend windows and the orders sent from them, to build the choice of mission on a drop onto another player's town. Dev builds only; nothing changes in the game.
+
 ### Reload no longer opens a town abroad (3.6.0-dev.131)
 - Reading the units in a town abroad made the game remember that town, so the next page load opened there. TNT now switches the server back to the town on your screen right after the read.
 
