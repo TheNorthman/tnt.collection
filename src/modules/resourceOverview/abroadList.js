@@ -91,16 +91,17 @@ const unitKey = (key) => (key && key.startsWith('unit:') ? key.slice(5) : /^s\d+
 // continues the bar in brown. The lines let the mouse through, so the whole cell is one hover area
 const line = (n, max, fill, style, more = 0) => {
     const at = Math.round(n / max * 100), to = Math.round((n + more) / max * 100);
-    return `<div style="pointer-events:none;white-space:nowrap;margin:0;padding:0 4px;background:linear-gradient(90deg,${fill} 0 ${at}%,#c99a62 ${at}% ${to}%,rgba(0,0,0,.08) ${to}% 100%);${style}">${n ? n.toLocaleString() : '&nbsp;'}</div>`;
+    return `<div style="pointer-events:none;white-space:nowrap;margin:0;padding:0 4px;background:linear-gradient(90deg,${fill} 0 ${at}%,#c99a62 ${at}% ${to}%,transparent ${to}% 100%);${style}">${n ? n.toLocaleString() : '&nbsp;'}</div>`;
 };
 
-// ours against the town's garrison in one cell, where they have something: our number on line 1, theirs in small red on line 2.
-// { text, title } that replaces the cell, or null
+// ours against the town's garrison in one cell, where either side has something: our number always on line 1, theirs in small red
+// on line 2; the side that is alone has a full bar
+// { text } that replaces the cell, or null
 export function against(key, head, ours, foe, coming = { byCode: {}, total: 0 }) {
     const id = cellId(key, head);
     if (!id) return null;
     const mine = amount(id, ours), theirs = amount(id, foe), more = amount(id, coming);
-    if (!theirs) return null;
+    if (!mine && !more && !theirs) return null;
     const max = Math.max(mine + more, theirs);
     return { text: line(mine, max, '#a8cf8a', 'height:18px;line-height:18px', more) + line(theirs, max, '#f2a79c', 'height:18px;line-height:18px;font-size:10px;font-weight:bold;color:#b00000') };
 }
@@ -207,7 +208,7 @@ export function withAbroad(html, type) {
                 const last = strip && i === cells.length - 2;
                 const key = columnKey(head) || (/data-resource="([^"]+)"/.exec(head) || [])[1] || null;
                 let [text, tip, building] = cellOf(key, head, t, ctx);
-                const vs = foe && foe.total ? against(key, head, kind === 'army' ? ctx.army : ctx.fleet, foe, coming) : null;
+                const vs = foe ? against(key, head, kind === 'army' ? ctx.army : ctx.fleet, foe, coming) : null;
                 if (vs) text = vs.text;
                 // where the town has a garrison, every unit, total and damage cell with something to tell opens the comparison tooltip
                 const id = foe && foe.total ? cellId(key, head) : null;

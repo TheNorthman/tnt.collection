@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.101
+// @version      3.6.0-dev.102
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -14397,13 +14397,13 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   var unitKey2 = (key2) => key2 && key2.startsWith("unit:") ? key2.slice(5) : /^s\d+$/.test(key2 || "") ? key2 : null;
   var line = (n2, max, fill2, style, more = 0) => {
     const at = Math.round(n2 / max * 100), to = Math.round((n2 + more) / max * 100);
-    return `<div style="pointer-events:none;white-space:nowrap;margin:0;padding:0 4px;background:linear-gradient(90deg,${fill2} 0 ${at}%,#c99a62 ${at}% ${to}%,rgba(0,0,0,.08) ${to}% 100%);${style}">${n2 ? n2.toLocaleString() : "&nbsp;"}</div>`;
+    return `<div style="pointer-events:none;white-space:nowrap;margin:0;padding:0 4px;background:linear-gradient(90deg,${fill2} 0 ${at}%,#c99a62 ${at}% ${to}%,transparent ${to}% 100%);${style}">${n2 ? n2.toLocaleString() : "&nbsp;"}</div>`;
   };
   function against(key2, head, ours, foe, coming = { byCode: {}, total: 0 }) {
     const id = cellId(key2, head);
     if (!id) return null;
     const mine = amount2(id, ours), theirs = amount2(id, foe), more = amount2(id, coming);
-    if (!theirs) return null;
+    if (!mine && !more && !theirs) return null;
     const max = Math.max(mine + more, theirs);
     return { text: line(mine, max, "#a8cf8a", "height:18px;line-height:18px", more) + line(theirs, max, "#f2a79c", "height:18px;line-height:18px;font-size:10px;font-weight:bold;color:#b00000") };
   }
@@ -14513,7 +14513,7 @@ Drag onto one of your towns to bring back the whole group`;
           const last2 = strip3 && i === cells2.length - 2;
           const key2 = columnKey(head2) || (/data-resource="([^"]+)"/.exec(head2) || [])[1] || null;
           let [text3, tip2, building] = cellOf(key2, head2, t, ctx);
-          const vs = foe && foe.total ? against(key2, head2, kind === "army" ? ctx.army : ctx.fleet, foe, coming) : null;
+          const vs = foe ? against(key2, head2, kind === "army" ? ctx.army : ctx.fleet, foe, coming) : null;
           if (vs) text3 = vs.text;
           const id = foe && foe.total ? cellId(key2, head2) : null;
           const rich = !!id && [kind === "army" ? ctx.army : ctx.fleet, foe, coming].some((side3) => amount2(id, side3) > 0);

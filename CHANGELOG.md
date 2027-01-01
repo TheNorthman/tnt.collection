@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Bars in every abroad cell with units, no grey behind them (3.6.0-dev.102)
+- Ronny: no background colour for the bars, and our number is always on line 1. Where only one side has the unit, its bar is full (green for ours, red for theirs), also in towns where they have no garrison.
+- Unverified in the game.
+
 ### Battle prediction in the comparison tooltip (3.6.0-dev.101)
 - Ronny: a prediction bar that takes the battle grid size and other things into consideration. At the bottom of the Army comparison tooltip: who would win if the two armies fought now, in which round, and how many hit points each keeps. A second bar counts our units on the way.
 - It uses the battlefield size from the town's Town Hall level, what fits in each slot, reserves, who shoots at whom, ammunition, Cooks, Doctors and morale. The damage formula and the morale drop are assumed. No town wall, workshop upgrades or allies. Land only; no sea prediction yet.
