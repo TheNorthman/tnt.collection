@@ -38,7 +38,7 @@ import { moodFace, empireMood } from '../../shared/mood.js';
 import { bind as bindWineMenu } from './wineMenu.js';
 import { bind as bindTroopSend, paint as paintTroopSend } from './troopSend.js';
 import { town, towns } from './towns.js';
-import { abroadHtml } from './abroadList.js';
+import { withAbroad } from './abroadList.js';
 
 // full = the population has reached the housing space (Town Hall view)
 const isTownFull = (city) => Number.isFinite(city?.townHall?.housing) && city.townHall.housing > 0 && Math.round(city.population) >= city.townHall.housing;
@@ -141,8 +141,7 @@ tnt.tableBuilder = {
         const id = { resources: 'tnt_resources_table', buildings: 'tnt_buildings_table', army: 'tnt_army_table', navy: 'tnt_navy_table' }[type];
         const ordered = id ? orderTableColumns(html, saved[id] || {}) : html;
         if (!id) return ordered;
-        const abroad = (type === 'army' || type === 'navy') && ordered.includes('<table') ? abroadHtml(type === 'navy' ? 'fleet' : 'army') : '';   // above the table's top header
-        return abroad + addConfigButton(applyConfigMode(ordered, {
+        const finished = addConfigButton(applyConfigMode(ordered, {
             tableId: id,
             config: !!this.configMode[type],
             hidden: this.hiddenColumnsFor(id, type),
@@ -153,6 +152,7 @@ tnt.tableBuilder = {
             fullOf: (code) => fullSetOf(type === 'navy' ? 'fleet' : 'army')[code] || 0,
             fullDefault: (code) => FULL_FORCES[type === 'navy' ? 'fleet' : 'army'].defaults[code] || 0
         }), type, !!this.configMode[type]);
+        return this.configMode[type] ? finished : withAbroad(finished, type);   // towns that are not ours, above the top header
     },
 
     // Ships on their way to each town (Trade Fleet view): per town counts, progress strips and next arrival, and the kinds that have a column.

@@ -930,7 +930,7 @@ body[data-tnt] #tnt_info_buildings.minimized table tr th:not(:first-child) {
     display: none !important;
 }
 
-body[data-tnt] #tnt_info_resources.minimized .tnt_abroad {
+body[data-tnt] #tnt_info_resources.minimized tr.tnt_abroad_row {
     display: none;
 }
 

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Abroad rows copy the columns of each table (3.6.0-dev.76)
+- Ronny: the Abroad list is now rows on top of the Resources, Buildings, Army and Navy tables, in a copy of that table's columns. A cell shows what TNT has seen of the town: our units (Occupied Town window), buildings (once the town has been opened from inside; API `get.military.foreignTowns()`), mine levels (island) and ships or units on their way. "?" means TNT has not seen it (resources, population, citizens, gold, scientists, happiness). Foreign towns are not added to the Total row.
+- The list now reads the units by itself also when it is already unfolded at page load.
+- Unverified in the game.
+
 ### Units standing abroad in the Abroad list (3.6.0-dev.75)
 - The Abroad list now shows your units in each occupied town (Army table) and your ships (Navy table), with the town they come from and the gold per hour. They are read from the game's "Occupied Town" window: when you open it, when you unfold the list (towns not read for 10 minutes) and with "Read again". API: `get.military.abroad()`.
 - The world view dev probe now dumps the island tiles (the first one only got ocean tiles).

@@ -212,6 +212,12 @@ export function createGetters(observer, live = {}, facts = { get: () => null }, 
                     for (const [k, f] of Object.entries(facts.all?.('player') || {})) if (k.startsWith('abroad.')) out[k.slice(7)] = { ...f.value, observedAt: f.at };
                     return freeze(JSON.parse(JSON.stringify(out)));
                 },
+                // The buildings of foreign towns seen from inside: { <townId>: { name, ownerId, buildings: [{ type, slot, level, underConstruction }], observedAt } }
+                foreignTowns: () => {
+                    const out = {};
+                    for (const [k, f] of Object.entries(facts.all?.('player') || {})) if (k.startsWith('foreign.')) out[k.slice(8)] = { ...f.value, observedAt: f.at };
+                    return freeze(JSON.parse(JSON.stringify(out)));
+                },
                 city: (id) => { id = resolve(id); return withMeta(id, 'military', (c) => c.military); }, transporters: () => { const t = observer.snapshot().transporters; if (!t) return storedGroup('transporters'); return t ? freeze({ free: t.free, max: t.max, freeFreighters: t.freeFreighters, maxFreighters: t.maxFreighters, observedAt: observer.snapshot().observedAt.transporters }) : null; } }
         }
     };

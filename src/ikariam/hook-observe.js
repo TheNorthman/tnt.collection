@@ -130,6 +130,7 @@ function startFacts() {
     bus.on('ikariam:city.refreshed', (e) => { if (e.payload.parts.includes('header')) { const sn = observer.snapshot(); townFacts.headerPlayer(sn.player, sn.transporters, Date.now()); } });
     bus.on('ikariam:fleet.seen', (e) => townFacts.fleets(toMovements(e.payload).fleets, Date.now()));
     bus.on('ikariam:troops.seen', (e) => townFacts.troops(e.payload.events, Date.now()));
+    bus.on('ikariam:foreignCity.seen', (e) => townFacts.foreignTown(e.payload, Date.now()));
     bus.on('ikariam:abroad.seen', (e) => townFacts.abroad(e.payload, Date.now()));
     islandFacts.load();
     const keepIsland = () => tnt.ikariam.islands.record(observer.snapshot().island, Date.now());

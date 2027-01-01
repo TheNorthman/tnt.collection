@@ -94,6 +94,11 @@ export function createTownFacts({ facts, academyLevel = () => null }) {
         troops(events, at) { facts.put('player', { 'movements.troops': (events || []).map(({ inSec, ...e }) => ({ ...e, arriveAt: Number.isFinite(inSec) ? at + inSec * 1000 : null })) }, { source: 'troopMovements', at }); },
         // the "Occupied Town" window of one foreign town (parseAbroad): our units there, and the garrison
         abroad({ cityId, ...seen }, at) { facts.put('player', { [`abroad.${cityId}`]: seen }, { source: 'occupiedTown', at }); },
+        // the inside of a foreign town (city view of an occupied town, or through a spy): its buildings
+        foreignTown({ city, buildings }, at) {
+            if (!city?.id) return;
+            facts.put('player', { [`foreign.${city.id}`]: { name: city.name ?? null, ownerId: city.ownerId ?? null, buildings: (buildings || []).map(b => ({ type: b.type, slot: b.slot, level: b.level, underConstruction: !!b.underConstruction })) } }, { source: 'foreignCity', at });
+        },
         // TNT sent goods or ordered units from a town whose reply is not read: the stored stock is lowered until the game is seen again
         // (worked out by TNT, so its source is 'sent'; a town never seen stays unknown)
         spent(id, amounts, at) {

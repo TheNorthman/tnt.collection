@@ -1,17 +1,25 @@
-// abroadList.js: the foldable "Abroad" list above the Army and Navy tables (Ronny, 2027-01-01). Divs only, no <table>:
-// the panel's own code looks for its tables there. Width 0 / min-width 100% keeps it from widening the panel.
+// abroadList.js: the foldable "Abroad" rows on top of the Resources, Buildings, Army and Navy tables (Ronny, 2027-01-01): the towns
+// that are not ours, in a copy of the shown table's own columns (same order, same hidden columns). The rows sit inside the table so
+// the columns line up. A cell shows what TNT has seen of that town; "?" = never seen. Their rows carry none of the own towns' classes
+// (tnt_city, tnt_unit) or data-city-id, so clicks meant for own towns (switch town, send troops) do not reach them.
 import { tnt } from '../../core/tnt.js';
 import { abroadTowns } from '../../shared/abroad.js';
 import { sorted as sortedBattles } from '../../shared/battles.js';
 import { goodFile, goodOfCoords } from '../../shared/townGood.js';
-import { unitIconUrl } from '../../ikariam/troopView.js';
+import { columnKey } from './columnOrder.js';
+import { unitCodeOf } from '../../ikariam/troopView.js';
+import { groupMaxDamage } from '../../shared/damage.js';
+import { incomingTo, shipsTotals } from '../../shared/incoming.js';
+import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-let bound = false, reading = false;
+const ROW = /<tr\b[^>]*>[\s\S]*?<\/tr>/g, CELL = /<(td|th)\b[^>]*>[\s\S]*?<\/\1>/g;
 const STALE = 10 * 60000;
+const tried = new Map();   // town id -> when it was last asked for in this page
+let bound = false, reading = false;
 const isOpen = () => tnt.settings.get('abroadOpen', false) === true;
 
-function rows() {
+function towns() {
     let cities = [], island = null;
     try { cities = tnt.ikariam.get.city.list() || []; } catch (e) { /* town list not there yet */ }
     try { island = tnt.ikariam.get.island.current(); } catch (e) { /* no island on screen */ }
@@ -26,51 +34,114 @@ function rows() {
     });
 }
 
-export function abroadHtml(kind) {
-    bind();
-    const list = rows();
-    if (!list.length) return '';
-    const open = isOpen();
-    const ofKind = (t) => t.rows.filter(r => r.kind === kind);
-    const count = (rs) => rs.reduce((a, r) => a + r.units.reduce((b, u) => b + u.n, 0), 0);
-    const homeName = (id) => { const c = tnt.data.storage.city?.[id]; return c ? c.cityName || c.name || String(id) : `town ${id}`; };
-    const unit = (u) => { const url = unitIconUrl(u.css); return `<span title="${esc(u.name)}" style="display:inline-block;margin-right:6px;white-space:nowrap">${url ? `<img src="${url}" alt="${esc(u.name)}" style="height:22px;vertical-align:middle">` : `${esc(u.name)} `}<b>${u.n.toLocaleString()}</b></span>`; };
-    const line = (t) => {
-        const good = t.x != null ? goodFile(goodOfCoords(tnt.data.storage, t.x, t.y)) : null;
-        const pic = good ? `<img src="/cdn/all/both/resources/icon_${good === 'crystal' ? 'glass' : good}.png" alt="${good}" style="height:14px;vertical-align:middle;margin-right:3px">` : '';
-        const what = t.occupied ? `occupied${t.how.length ? ` (${t.how.join(' + ')})` : ''}` : 'foreign town';
-        const n = kind === 'army' ? t.soldiers : t.warShips;
-        const mine = ofKind(t);
-        const units = mine.length
-            ? mine.map(r => `<div style="padding-left:16px">${r.units.map(unit).join('')}<span style="color:#7a6a45">from ${esc(homeName(r.homeId))}${r.goldPerHour != null ? `, ${r.goldPerHour.toLocaleString()} gold/h` : ''}</span></div>`).join('')
-            : `<div style="padding-left:16px;color:#7a6a45">${t.readAt ? `no ${kind === 'army' ? 'army' : 'navy'} of yours here` : 'not read yet'}</div>`;
-        return `<div style="padding:2px 6px;border-top:1px solid #d9c98f"><div style="display:flex;flex-wrap:wrap;gap:0 8px">`
-            + `<span>${pic}<b>${esc(t.name)}</b>${t.x != null ? ` [${t.x}:${t.y}]` : ''}</span>`
-            + `<span>${t.owner ? esc(t.owner) : ''}${t.ally ? ` [${esc(t.ally)}]` : ''}</span>`
-            + `<span style="color:#b52a2a">${what}</span>`
-            + (n ? `<span style="color:#2a7a2a">+${n.toLocaleString()} on the way</span>` : '')
-            + `</div>${units}</div>`;
-    };
-    const total = list.reduce((a, t) => a + count(ofKind(t)), 0);
-    const oldest = Math.min(...list.map(t => t.readAt || Infinity));
-    const age = Number.isFinite(oldest) ? `, read ${Math.max(0, Math.round((Date.now() - oldest) / 60000))} min ago` : '';
-    return `<div class="tnt_abroad" style="width:0;min-width:100%;box-sizing:border-box;border:1px solid #000;border-bottom:0;background:#fdf7dd;font:12px Arial,Helvetica,sans-serif;text-align:left">`
-        + `<div class="tnt_abroad_head" style="cursor:pointer;padding:3px 6px;background:#DBBE8C;font-weight:bold">${open ? '\u25BE' : '\u25B8'} Abroad (${list.length} town${list.length === 1 ? '' : 's'}${total ? `, ${total.toLocaleString()} ${kind === 'army' ? 'units' : 'ships'}` : ''})</div>`
-        + (open ? `<div style="max-height:260px;overflow:auto">${list.map(line).join('')}</div><div style="padding:2px 6px;border-top:1px solid #d9c98f;font-size:10.5px;color:#7a6a45">${reading ? 'Reading...' : `<a href="#" class="tnt_abroad_read">Read again</a>${age}`}</div>` : '')
-        + `</div>`;
+const homeName = (id) => { const c = tnt.data.storage.city?.[id]; return c ? c.cityName || c.name || String(id) : `town ${id}`; };
+const ago = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 60 ? `${m} min` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`; };
+const lux = (good) => (good ? `<img src="/cdn/all/both/resources/icon_${good === 'crystal' ? 'glass' : good}.png" alt="${good}" style="height:14px;vertical-align:middle;margin-right:3px">` : '');
+
+// our units of one kind standing in the town: counts by unit code, the total, and the text saying where they came from
+export function unitsThere(t, kind) {
+    const byCode = {}, from = [];
+    let total = 0;
+    for (const r of t.rows.filter(x => x.kind === kind)) {
+        for (const u of r.units) { const c = unitCodeOf(u.css) || u.css; byCode[c] = (byCode[c] || 0) + u.n; total += u.n; }
+        from.push(`From ${homeName(r.homeId)}: ${r.units.map(u => `${u.n} ${u.name}`).join(', ')}${r.goldPerHour != null ? ` (${r.goldPerHour.toLocaleString()} gold/h)` : ''}`);
+    }
+    return { byCode, total, title: from.join('\n') };
 }
 
-// ask the game for the Occupied Town window of every town not read lately, one after the other
+// what one cell says: [text or markup, title]
+function cellOf(key, head, t, ctx) {
+    const unknown = ['?', 'TNT has not seen this for this town'];
+    const army = ctx.army, fleet = ctx.fleet, b = ctx.buildings;
+    const level = (keys) => {
+        if (!b) return ['?', 'Open the town once (Show Town) and its buildings are kept'];
+        const list = b.buildings.filter(x => keys.includes(x.type));
+        const sum = list.reduce((a, x) => a + (x.level || 0), 0);
+        return [list.length ? `${sum}${list.some(x => x.underConstruction) ? ' \u2191' : ''}` : '', list.length ? `Seen ${ago(b.observedAt)} ago` : ''];
+    };
+    const count = (side, code) => (t.readAt ? [side.byCode[code] ? side.byCode[code].toLocaleString() : '', side.byCode[code] ? side.title : ''] : unknown);
+    if (key && key.startsWith('unit:')) { const code = key.slice(5); return count(ctx.kind === 'army' ? army : fleet, code); }
+    if (/^s\d+$/.test(key || '')) return count(ctx.kind === 'army' ? army : fleet, key);
+    if (ctx.type === 'army' || ctx.type === 'navy') {
+        const side = ctx.kind === 'army' ? army : fleet;
+        if (head.includes('title="All ')) return t.readAt ? [side.total ? side.total.toLocaleString() : '', side.title] : unknown;
+        if (head.includes('title="Max damage')) { const d = t.readAt ? groupMaxDamage(side.byCode).total : 0; return t.readAt ? [d ? d.toLocaleString() : '', ''] : unknown; }
+        const n = ctx.kind === 'army' ? t.soldiers : t.warShips;   // the Transport column: on their way there
+        return [n ? n.toLocaleString() : '', n ? 'On their way there' : ''];
+    }
+    if (key === 'transporter' || key === 'freighter') { const n = ctx.ships[key] || 0; return [n ? n.toLocaleString() : '', n ? 'Ships on their way there' : '']; }
+    if (key === 'militaryUnits') return t.readAt ? [army.total ? army.total.toLocaleString() : '', army.title] : unknown;
+    if (key === 'navy') return t.readAt ? [fleet.total ? fleet.total.toLocaleString() : '', fleet.title] : unknown;
+    if (head.includes('data-mine="')) {
+        const isl = ctx.island, wood = key === 'wood', lv = wood ? isl?.woodLevel : isl?.tradegoodLevel;
+        return lv == null ? ['?', 'Open the island once'] : [`${wood ? '' : lux(goodFile(isl.tradegoodType))}${lv}`, ''];
+    }
+    if (key === 'townHallHeader') return level(['townHall']);
+    if (key === 'palaceOrColony') return level(['palace', 'palaceColony']);
+    if (key === 'specialty') {
+        const hit = b && b.buildings.find(x => String(x.slot) === String(ctx.specialtyPosition));
+        const def = hit && TNT_BUILDING_DEFINITIONS.find(d => d.key === hit.type);
+        return def ? [`<img class="tnt_resource_icon" src="${def.icon}" alt="${esc(def.name)}">`, `${def.name} ${hit.level}`] : b ? ['', ''] : unknown;
+    }
+    if (TNT_BUILDING_DEFINITIONS.some(d => d.key === key)) return level([key]);
+    return unknown;
+}
+
+const TD = 'padding:4px;border:1px solid #000;background-color:#fdf7dd;';
+
+// html: one finished table of `type` ('resources', 'buildings', 'army', 'navy'); returns it with the Abroad rows on top
+export function withAbroad(html, type) {
+    bind();
+    if (typeof html !== 'string' || !html.includes('tnt_subcategory_header')) return html;
+    const header = (html.match(ROW) || [])[1];
+    const cells = header ? header.match(CELL) || [] : [];
+    const list = cells.length > 1 ? towns() : [];
+    if (!list.length) return html;
+    const open = isOpen(), kind = type === 'navy' ? 'fleet' : 'army';
+    const total = type === 'army' || type === 'navy' ? list.reduce((a, t) => a + unitsThere(t, kind).total, 0) : 0;
+    const title = `<tr class="tnt_abroad_row"><td class="tnt_abroad_head" colspan="${cells.length}" style="${TD}background-color:#DBBE8C;font-weight:bold;cursor:pointer;text-align:left">`
+        + `${open ? '\u25BE' : '\u25B8'} Abroad (${list.length} town${list.length === 1 ? '' : 's'}${total ? `, ${total.toLocaleString()} ${kind === 'army' ? 'units' : 'ships'}` : ''})`
+        + (open ? ` <span class="tnt_abroad_read" style="float:right;font-weight:normal;text-decoration:underline">${reading ? 'Reading...' : 'Read again'}</span>` : '') + '</td></tr>';
+    let rows = title;
+    if (open) {
+        const seenTowns = tnt.ikariam.get.military?.foreignTowns?.() || {};
+        const settings = tnt.settings.getResourceDisplaySettings?.() || {};
+        // the column header again, above the abroad towns: same pictures, but not draggable and without the gear
+        const copy = cells.map((c, i) => (i === 0 ? '<th style="padding:4px;border:1px solid #000;background-color:#faeac6;text-align:left">Abroad town</th>'
+            : c.replace(/\s(draggable|data-col-key|data-col-group)="[^"]*"/g, ''))).join('');
+        rows += `<tr class="tnt_abroad_row">${copy}</tr>`;
+        for (const t of list) {
+            const good = t.x != null ? goodFile(goodOfCoords(tnt.data.storage, t.x, t.y)) : null;
+            const ctx = {
+                type, kind, army: unitsThere(t, 'army'), fleet: unitsThere(t, 'fleet'), buildings: seenTowns[t.id] || null,
+                island: t.x != null ? tnt.data.storage.island?.[`${t.x}:${t.y}`] : null, specialtyPosition: settings.specialtyPosition,
+                ships: type === 'resources' || type === 'buildings' ? shipsTotals(incomingTo(tnt.data.storage.movements, t.id, Date.now(), null, t.name)) : {}
+            };
+            const about = [t.owner ? `Owner: ${t.owner}${t.ally ? ` [${t.ally}]` : ''}` : '', t.occupied ? `Occupied${t.how.length ? ` (${t.how.join(' + ')})` : ''}` : 'Foreign town', t.readAt ? `Units read ${ago(t.readAt)} ago` : 'Units not read yet'].filter(Boolean).join('\n');
+            rows += `<tr class="tnt_abroad_row" data-abroad-id="${t.id}"><td class="tnt_left" title="${esc(about)}" style="${TD}text-align:left;white-space:nowrap">${lux(good)}<span style="color:#b52a2a">${esc(t.name)}</span>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ''}</td>`;
+            cells.slice(1).forEach(head => {
+                const [text, tip] = cellOf(columnKey(head) || (/data-resource="([^"]+)"/.exec(head) || [])[1] || null, head, t, ctx);
+                rows += `<td${tip ? ` title="${esc(tip)}"` : ''} style="${TD}text-align:${type === 'buildings' ? 'center' : 'right'};${text === '?' ? 'color:#9a9078;' : ''}">${text}</td>`;
+            });
+            rows += '</tr>';
+        }
+        setTimeout(() => read(false), 0);
+    }
+    return html.replace('<tbody>', () => `<tbody>${rows}`);
+}
+
+// ask the game for the Occupied Town window of the towns not read lately, one after the other
 async function read(all) {
     const api = tnt.ikariam.do?.military;
     if (reading || !api) return;
-    const todo = rows().filter(t => all || !t.readAt || Date.now() - t.readAt > STALE);
+    const now = Date.now();
+    const todo = towns().filter(t => all || ((!t.readAt || now - t.readAt > STALE) && now - (tried.get(t.id) || 0) > STALE));
     if (!todo.length) return;
     reading = true; redraw();
-    try { for (const t of todo) await api.readAbroad(t.id); } catch (e) { /* shown as not read */ }
+    try { for (const t of todo) { tried.set(t.id, Date.now()); await api.readAbroad(t.id); } } catch (e) { /* shown as not read */ }
     reading = false; redraw();
 }
-const redraw = () => { tnt.tableBuilder.fillMilitaryTables(); tnt.events?.alignControls?.(); };
+const redraw = () => { try { tnt.dataCollector.show(); tnt.events?.alignControls?.(); } catch (e) { /* drawn at the next update */ } };
 
 function bind() {
     if (bound || typeof document === 'undefined' || !document.addEventListener) return; bound = true;
@@ -81,6 +152,5 @@ function bind() {
         if (again) { read(true); return; }
         tnt.settings.set('abroadOpen', !isOpen());
         redraw();
-        if (isOpen()) read(false);
     }, true);
 }
