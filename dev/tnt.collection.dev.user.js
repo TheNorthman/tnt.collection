@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.103
+// @version      3.6.0-dev.104
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -11827,14 +11827,14 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       });
       tnt.debug?.probe?.("players: town status", () => {
         const c = {};
-        let away = 0;
+        let away2 = 0;
         Object.values(db()).forEach((r) => {
           Object.values(r.towns || {}).forEach((t) => {
             c[t.state || "(normal)"] = (c[t.state || "(normal)"] || 0) + 1;
           });
-          if (awayStatus(r)) away++;
+          if (awayStatus(r)) away2++;
         });
-        return { townStates: c, playersAway: away };
+        return { townStates: c, playersAway: away2 };
       });
       tnt.debug?.probe?.("online data: state", () => {
         const pt = tnt.data.storage.playerTracker || {}, t = (x) => x ? `${Math.round((Date.now() - x) / 6e4)} min ago` : null;
@@ -13579,6 +13579,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
 
   // src/modules/resourceOverview/troopSend.js
   var sel = /* @__PURE__ */ new Set();
+  var away = /* @__PURE__ */ new Set();
   var selKind = null;
   var bound = false;
   var TABLES = "#tnt_army_table, #tnt_navy_table";
@@ -13621,14 +13622,48 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       td.style.outlineOffset = on ? "-2px" : "";
       td.style.backgroundColor = on ? "#d9efc9" : "";
     });
+    document.querySelectorAll(TABLES.split(", ").map((t) => t + " td[data-abroad-unit]").join(", ")).forEach((td) => {
+      const townId = td.closest("tr").dataset.abroadId, kind = kindOf(td), rows2 = rowsWith(townId, kind, td.dataset.abroadUnit);
+      const picked = (r) => away.has(`${townId}|${r.id}`);
+      const on = selKind === kind && rows2.length > 0 && (td.dataset.abroadUnit === "*" ? rows2.every(picked) : rows2.some(picked));
+      td.style.outline = on ? "2px solid #2e7d32" : "";
+      td.style.outlineOffset = on ? "-2px" : "";
+      if (on) td.style.setProperty("background-color", "#d9efc9", "important");
+      else td.style.removeProperty("background-color");
+    });
   }
+  var kindOf = (el) => el.closest("table").id === "tnt_army_table" ? "army" : "fleet";
+  var rowsWith = (townId, kind, code) => (tnt.ikariam.get.military?.abroad?.()?.[townId]?.rows || []).filter((r) => r.kind === kind && (code === "*" || r.units.some((u) => (unitCodeOf(u.css) || u.css) === code)));
   function clear() {
     sel.clear();
+    away.clear();
     selKind = null;
     paint();
   }
+  function toggleAway(townId, code, kind, add) {
+    const keys = rowsWith(townId, kind, code).map((r) => `${townId}|${r.id}`);
+    if (!keys.length) {
+      toast2('TNT: press "Read again" first, those units are not in the last reading.');
+      return;
+    }
+    if (selKind && selKind !== kind) away.clear();
+    sel.clear();
+    selKind = kind;
+    const all = keys.every((k) => away.has(k)), only = all && away.size === keys.length;
+    if (!add) {
+      away.clear();
+      if (!only) keys.forEach((k) => away.add(k));
+    } else keys.forEach((k) => all ? away.delete(k) : away.add(k));
+    if (!away.size) selKind = null;
+    paint();
+  }
+  var withdrawSelection = (toId) => askWithdraw({ items: [...away].map((k) => {
+    const [townId, rowId] = k.split("|");
+    return { townId: Number(townId), rowId: Number(rowId) };
+  }), kind: selKind, toId: Number(toId) });
   var atHome = (cityId, code, kind) => tnt.data.storage.city?.[cityId]?.[kind]?.[code] || 0;
   function toggle(cityId, code, kind, add) {
+    away.clear();
     if (selKind && selKind !== kind) {
       sel.clear();
     }
@@ -13644,6 +13679,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     paint();
   }
   function toggleTown(cityId, kind, add) {
+    away.clear();
     if (selKind && selKind !== kind) sel.clear();
     selKind = kind;
     const codes = Object.keys(tnt.data.storage.city?.[cityId]?.[kind] || {}).filter((c) => atHome(cityId, c, kind) > 0);
@@ -13702,16 +13738,18 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     toast2(`Deployed ${lines2.join("; ")}`);
     clear();
   }
-  function askWithdraw({ townId, rowId, kind, toId }) {
-    const row = tnt.ikariam.get.military?.abroad?.()?.[townId]?.rows?.find((r) => r.id === rowId && r.kind === kind);
-    if (!row) {
+  function askWithdraw({ townId, rowId, items = [{ townId, rowId }], kind, toId }) {
+    const seen = tnt.ikariam.get.military?.abroad?.() || {};
+    const list = items.map((i) => ({ ...i, row: seen[i.townId]?.rows?.find((r) => r.id === i.rowId && r.kind === kind) }));
+    if (!list.length || list.some((i) => !i.row)) {
       toast2('TNT: press "Read again" first, those units are not in the last reading.');
       return;
     }
-    const units = row.units.map((u) => `${u.n} ${u.name}`).join(", ");
-    const d = planShell(`Bring back from ${cityName(townId)}`, "Withdraw");
-    const via = String(row.homeId) === String(toId) ? "" : ` Their home town changes from ${cityName(row.homeId)} to ${cityName(toId)} first.`;
-    d.querySelector("[data-body]").textContent = `Withdraw ${units} to ${cityName(toId)}? All of them go.${via} If these are your last units there, an occupation or blockade may end.`;
+    const unitsOf2 = (row) => row.units.map((u) => `${u.n} ${u.name}`).join(", ");
+    const towns3 = [...new Set(list.map((i) => cityName(i.townId)))].join(", ");
+    const d = planShell(`Bring back from ${towns3}`, "Withdraw");
+    const lines2 = list.map((i) => `${unitsOf2(i.row)}${list.length > 1 ? ` from ${cityName(i.townId)}` : ""}${String(i.row.homeId) === String(toId) ? "" : ` (home town changes from ${cityName(i.row.homeId)} to ${cityName(toId)} first)`}`);
+    d.querySelector("[data-body]").textContent = `Withdraw ${lines2.join("; ")} to ${cityName(toId)}? The whole group goes. If these are your last units there, an occupation or blockade may end.`;
     const go = d.querySelector('[data-a="go"]');
     go.disabled = false;
     d.onclick = async (e) => {
@@ -13719,9 +13757,15 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       if (a === "no") d.remove();
       if (a !== "go" || go.disabled) return;
       d.remove();
-      toast2(`TNT: withdrawing from ${cityName(townId)}\u2026`);
-      const r = await tnt.ikariam.do.military.recallAbroad({ townId, rowId, kind, toId });
-      toast2(r.ok ? `Withdrawn: ${units}, ${cityName(townId)} \u2192 ${cityName(toId)}${r.checked ? "" : " (the town could not be read back, check it in the game)"}` : `TNT: ${r.text}`);
+      clear();
+      const done = [];
+      for (const i of list) {
+        toast2(`TNT: withdrawing from ${cityName(i.townId)}\u2026`);
+        const r = await tnt.ikariam.do.military.recallAbroad({ townId: i.townId, rowId: i.rowId, kind, toId });
+        done.push(r.ok ? `Withdrawn: ${unitsOf2(i.row)}, ${cityName(i.townId)} \u2192 ${cityName(toId)}${r.checked ? "" : " (the town could not be read back, check it in the game)"}` : `${cityName(i.townId)}: ${r.text}`);
+        if (!r.ok) break;
+      }
+      toast2(`TNT: ${done.join("; ")}`);
       try {
         tnt.dataCollector.show();
       } catch (err) {
@@ -14033,7 +14077,32 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     const td = e.target.closest?.(`${TABLES.split(", ").map((t) => t + " td").join(", ")}`);
     if (!td) return;
     const table = td.closest("table"), kind = table.id === "tnt_army_table" ? "army" : "fleet";
-    const tr = td.closest("tr"), cityId = tr?.dataset.cityId;
+    const tr = td.closest("tr"), cityId = tr?.dataset.cityId, abroadId = tr?.dataset.abroadId;
+    const deployItems = (dstId) => {
+      const ok = sel.size > 0 && selKind === kind;
+      return [
+        { label: ok ? `Deploy selection to ${cityName(dstId)} (all)` : "Deploy selection here (select units first)", off: !ok, run: () => send(dstId) },
+        { label: "Deploy half of the selection here", off: !ok, run: () => send(dstId, (s, c) => Math.floor(atHome(s, c, kind) / 2)) },
+        { label: "Choose amounts and deploy\u2026", off: !ok, run: () => dialog(dstId) }
+      ];
+    };
+    const clearItem = { label: "Clear selection", off: !sel.size && !away.size, run: clear };
+    if (abroadId) {
+      const unit = td.dataset.abroadUnit;
+      if (!unit && td.cellIndex !== 0) return;
+      e.preventDefault();
+      menu(e.clientX, e.clientY, [...unit ? [
+        { label: "Select this cell", run: () => toggleAway(abroadId, unit, kind, true) },
+        { label: "Select everything in this town", run: () => {
+          if (selKind !== kind) away.clear();
+          sel.clear();
+          selKind = kind;
+          rowsWith(abroadId, kind, "*").forEach((r) => away.add(`${abroadId}|${r.id}`));
+          paint();
+        } }
+      ] : deployItems(abroadId), null, clearItem]);
+      return;
+    }
     if (!cityId) return;
     const unitCell = td.matches("td.tnt_unit[data-unit]");
     const cityCell = td.matches("td.tnt_city");
@@ -14061,12 +14130,10 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       } });
     }
     if (cityCell) {
-      const ok = sel.size > 0 && selKind === kind;
-      items.push({ label: ok ? `Deploy selection to ${cityName(cityId)} (all)` : "Deploy selection here (select units first)", off: !ok, run: () => send(cityId) });
-      items.push({ label: "Deploy half of the selection here", off: !ok, run: () => send(cityId, (s, c) => Math.floor(atHome(s, c, kind) / 2)) });
-      items.push({ label: "Choose amounts and deploy\u2026", off: !ok, run: () => dialog(cityId) });
+      if (away.size && selKind === kind) items.push({ label: `Bring the selection back to ${cityName(cityId)}\u2026`, run: () => withdrawSelection(cityId) });
+      items.push(...deployItems(cityId));
     }
-    items.push(null, { label: "Clear selection", off: !sel.size, run: clear });
+    items.push(null, clearItem);
     menu(e.clientX, e.clientY, items);
   }
   function bind() {
@@ -14077,9 +14144,27 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const cell = e.target.closest(`${TABLES.split(", ").map((t) => t + " td").join(", ")}`);
       const menuEl = e.target.closest(".tnt_troopmenu");
       if (!menuEl) closeMenu();
-      if (!cell || cell.classList.contains("tnt_config_cell") || e.target.closest(".tnt_fullbox")) return;
+      if (!cell || cell.classList.contains("tnt_config_cell") || e.target.closest(".tnt_fullbox, .tnt_abroadbox")) return;
       const table = cell.closest("table"), kind = table.id === "tnt_army_table" ? "army" : "fleet";
-      const cityId = cell.closest("tr")?.dataset.cityId;
+      const cityId = cell.closest("tr")?.dataset.cityId, abroadId = cell.closest("tr")?.dataset.abroadId;
+      if (cell.matches("td[data-abroad-unit]")) {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleAway(abroadId, cell.dataset.abroadUnit, kind, e.ctrlKey || e.metaKey);
+        return;
+      }
+      if (abroadId && cell.cellIndex === 0 && sel.size && selKind === kind) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        send(abroadId);
+        return;
+      }
+      if (cell.matches("td.tnt_city") && away.size && selKind === kind && cityId) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        withdrawSelection(cityId);
+        return;
+      }
       if (cell.matches("td.tnt_unit[data-unit]")) {
         if (!cityId) return;
         e.preventDefault();
@@ -14516,11 +14601,14 @@ Drag onto one of your towns to bring back the whole group`;
           const id = foe && foe.total ? cellId(key2, head2) : null;
           const rich = !!id && [kind === "army" ? ctx.army : ctx.fleet, foe, coming].some((side3) => amount2(id, side3) > 0);
           const target = rich ? ` data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="abroad:${kind}:${id}"` : "";
+          const ours = kind === "army" ? ctx.army : ctx.fleet;
+          const code = type === "army" || type === "navy" ? unitKey2(key2) || (head2.includes('title="All ') ? "*" : null) : null;
+          const pick = code && (code === "*" ? ours.total : ours.byCode[code]) > 0 ? ` data-abroad-unit="${code}"` : "";
           const inner = rich && last2;
           if (inner) text3 = `<div class="tnt_tooltip_target"${target}>${text3 || "&nbsp;"}</div>`;
           const cls = [building ? "tnt_abroad_busy" : "", rich && !inner ? "tnt_tooltip_target" : ""].filter(Boolean).join(" ");
           const hover = rich ? inner ? "" : target : tip2 ? ` title="${esc6(tip2)}"` : "";
-          rows2 += `<td${cls ? ` class="${cls}"` : ""}${hover} style="${TD}${vs ? "padding:0;" : ""}text-align:${type === "buildings" ? "center" : "right"};${text3 === "?" ? "color:#9a9078;" : ""}${last2 ? "position:relative;" : ""}">${text3}${last2 ? strip3 : ""}</td>`;
+          rows2 += `<td${cls ? ` class="${cls}"` : ""}${hover}${pick} style="${TD}${pick ? "cursor:pointer;" : ""}${vs ? "padding:0;" : ""}text-align:${type === "buildings" ? "center" : "right"};${text3 === "?" ? "color:#9a9078;" : ""}${last2 ? "position:relative;" : ""}">${text3}${last2 ? strip3 : ""}</td>`;
         });
         rows2 += "</tr>";
       }

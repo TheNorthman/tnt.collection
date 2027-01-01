@@ -211,11 +211,15 @@ export function withAbroad(html, type) {
                 const rich = !!id && [kind === 'army' ? ctx.army : ctx.fleet, foe, coming].some(side => amount(id, side) > 0);
                 const target = rich ? ` data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="abroad:${kind}:${id}"` : '';
                 // in the cell with the drag handles the target is the content only, so the handles do not open it
+                // our units in the cell can be clicked like an own town's: a unit cell, or the total cell for all of them
+                const ours = kind === 'army' ? ctx.army : ctx.fleet;
+                const code = type === 'army' || type === 'navy' ? unitKey(key) || (head.includes('title="All ') ? '*' : null) : null;
+                const pick = code && (code === '*' ? ours.total : ours.byCode[code]) > 0 ? ` data-abroad-unit="${code}"` : '';
                 const inner = rich && last;
                 if (inner) text = `<div class="tnt_tooltip_target"${target}>${text || '&nbsp;'}</div>`;
                 const cls = [building ? 'tnt_abroad_busy' : '', rich && !inner ? 'tnt_tooltip_target' : ''].filter(Boolean).join(' ');
                 const hover = rich ? (inner ? '' : target) : tip ? ` title="${esc(tip)}"` : '';
-                rows += `<td${cls ? ` class="${cls}"` : ''}${hover} style="${TD}${vs ? 'padding:0;' : ''}text-align:${type === 'buildings' ? 'center' : 'right'};${text === '?' ? 'color:#9a9078;' : ''}${last ? 'position:relative;' : ''}">${text}${last ? strip : ''}</td>`;
+                rows += `<td${cls ? ` class="${cls}"` : ''}${hover}${pick} style="${TD}${pick ? 'cursor:pointer;' : ''}${vs ? 'padding:0;' : ''}text-align:${type === 'buildings' ? 'center' : 'right'};${text === '?' ? 'color:#9a9078;' : ''}${last ? 'position:relative;' : ''}">${text}${last ? strip : ''}</td>`;
             });
             rows += '</tr>';
         }

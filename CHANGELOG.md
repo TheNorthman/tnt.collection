@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Click to move units, also abroad (3.6.0-dev.104)
+- Ronny: click and transport units the same way as in our own table. With own units selected, a click on a town abroad's name deploys them there. Our units in an Abroad row can be selected (unit cell, Σ for all, Ctrl+click adds), and a click on one of our own town names then asks to withdraw them to it. Right click works the same way.
+- Abroad units only come back as the whole group of one home town (the game's window offers no amounts), so selecting one unit there lights up the rest of its group.
+- Unverified in the game.
+
 ### No second column header in Abroad (3.6.0-dev.103)
 - Ronny: the row of column pictures above the Abroad towns is gone, the own table's header shows the same columns. The "Abroad" title row stays.
 - Unverified in the game.
