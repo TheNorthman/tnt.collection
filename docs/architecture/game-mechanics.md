@@ -513,6 +513,9 @@ Same Pillage preview and units as the level 4 and 5 towns, against a level 13 to
 - The three units stand in the same places and still take 30 per box.
 - Reading the middle row as the ranged line and the lower row as the front line plus flanks is **assumed**.
 
+## Island view: occupier and blockade icons
+**seen** (game CSS sent by Ronny 2027-01-01, not used by TNT yet; kept as an idea for later): on the island view a town's `.ownOccupier` / `.foreignOccupier` (under `#island #cities .city`) show `/cdn/all/both/img/island/soldat_blue.png` / `soldat_red.png`, and `.ownBlocker` / `.foreignBlocker` (under `#island #cities`) show `schiff_blue.png` / `schiff_red.png`. Blue = ours, red = someone else's.
+
 ## Cancelled movements
 **proven** (Ronny's dev report 2027-01-01): a cancelled move keeps its `origin` and `target`; it has `isReturning: 2`, `isFleetReturning: true`, `missionText` "Deploy troops (canceled)", `canAbort: false`, and `eventTime` is when the units are home again. TNT treats a returning movement with units or war ships as going to its origin.
 
