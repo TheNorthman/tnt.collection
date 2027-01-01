@@ -3,11 +3,11 @@
 // under a name label per town (army and navy in one line). Units move with the game's own "Deploy troops", from own towns and from towns abroad.
 import { tnt } from '../../core/tnt.js';
 import { worldTiles, watchWorld, isWorldView } from '../../ikariam/worldView.js';
-import { islandSpots, watchIsland, isIslandView, describeSpots } from '../../ikariam/islandView.js';
+import { islandSpots, labelRects, watchIsland, isIslandView, describeSpots } from '../../ikariam/islandView.js';
 import { unitCodeOf } from '../../ikariam/troopView.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { abroadTowns } from '../../shared/abroad.js';
-import { forcesByIsland } from '../../shared/armyMap.js';
+import { forcesByIsland, freeSpot } from '../../shared/armyMap.js';
 import { STATE_STYLE } from '../../shared/playerTrack.js';
 import { forceBoxes, boxColor, fullSet, FULL_FORCES, HANDLE_PICTURE as PICTURE } from '../../shared/fullForce.js';
 import { deployFrom, menu, bind as bindTroopSend } from '../resourceOverview/troopSend.js';
@@ -73,21 +73,46 @@ function drawIsland() {
     if (!isIslandView()) return;
     forces = gather();
     const stacks = Object.entries(forces).flatMap(([key, list]) => list.map((s, at) => ({ key, s, at })));
-    for (const { el, id } of islandSpots()) {
+    const labels = labelRects();
+    for (const { el, id, name } of islandSpots()) {
         const buttons = stacks.filter(x => x.s.townId === id).sort((a, b) => (a.s.kind === 'army' ? 0 : 1) - (b.s.kind === 'army' ? 0 : 1))
             .flatMap(({ key, s, at }) => boxesOf(s.kind, s).map((b, i) => button(key, s.kind, s, at, b, i)));
         const sig = buttons.map(b => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join('|');
         let box = el.querySelector(':scope > .tnt_world');
-        if ((box?.dataset.sig || '') === sig) continue;
-        box?.remove();
-        if (!sig) continue;
-        box = document.createElement('div');
-        box.className = 'tnt_world'; box.dataset.sig = sig;
-        box.style.cssText = 'position:absolute;left:50%;bottom:calc(100% + 2px);transform:translateX(-50%);display:flex;gap:2px;width:max-content;padding-bottom:11px;z-index:1000;';
-        box.append(...buttons);
-        ['mousedown', 'mouseup', 'click', 'dblclick', 'touchstart'].forEach(ev => box.addEventListener(ev, (e) => e.stopPropagation()));
-        el.appendChild(box);
+        if ((box?.dataset.sig || '') !== sig) {
+            box?.remove(); box = null;
+            if (!sig) continue;
+            box = document.createElement('div');
+            box.className = 'tnt_world'; box.dataset.sig = sig;
+            box.style.cssText = 'position:absolute;left:0;top:0;display:flex;gap:2px;width:max-content;padding-bottom:11px;z-index:1000;';
+            box.append(...buttons);
+            ['mousedown', 'mouseup', 'click', 'dblclick', 'touchstart'].forEach(ev => box.addEventListener(ev, (e) => e.stopPropagation()));
+            el.appendChild(box);
+        }
+        if (box) place(box, el, name, labels);
     }
+}
+
+// put the buttons where they hide no name: under the town's own name, else above, right or left of the town
+function place(box, el, name, labels) {
+    const spot = el.getBoundingClientRect(), size = box.getBoundingClientRect(), w = size.width, h = size.height;
+    const mid = spot.left + spot.width / 2;
+    const own = labels.filter(l => l.text === name).sort((a, b) => Math.hypot((a.left + a.right) / 2 - mid, a.top - spot.bottom) - Math.hypot((b.left + b.right) / 2 - mid, b.top - spot.bottom))[0]
+        || { left: spot.left, right: spot.right, top: spot.bottom - 10, bottom: spot.bottom };
+    const cx = (own.left + own.right) / 2;
+    const at = freeSpot({ w, h }, [
+        { x: cx - w / 2, y: own.bottom + 1 },
+        { x: mid - w / 2, y: spot.top - h },
+        { x: own.right + 2, y: (own.top + own.bottom) / 2 - 13 },
+        { x: own.left - w - 2, y: (own.top + own.bottom) / 2 - 13 },
+        { x: cx - w / 2, y: own.bottom + 30 },
+        { x: mid - w / 2, y: spot.top - h - 30 }
+    ], labels);
+    // the island is drawn scaled: back from screen pixels to the town spot's own
+    const k = el.offsetWidth ? spot.width / el.offsetWidth : 1;
+    box.style.left = `${(at.x - spot.left) / k}px`;
+    box.style.top = `${(at.y - spot.top) / k}px`;
+    labels.push({ text: '', left: at.x, top: at.y, right: at.x + w, bottom: at.y + h });
 }
 
 // the town spot a button was dropped on: the one under the pointer, else the nearest within reach

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Island view buttons keep clear of names (3.6.0-dev.119)
+- The army and navy buttons on the island view go under the town's name, or above or beside the town when that would cover another name.
+
 ### Army and navy buttons on the island view (3.6.0-dev.118)
 - Towns on the island view where you have units get army and navy buttons. Drag one onto another town on the island and confirm to move those units.
 - Unverified in the game.

@@ -22,3 +22,12 @@ export function forcesByIsland({ own = {}, abroad = [], codeOf = (c) => c } = {}
     }
     return out;
 }
+
+// Where a box of `size` covers the least of what is already there: the first candidate { x, y } with no overlap, else the one with
+// the smallest. obstacles = [{ left, top, right, bottom }] in the same coordinates.
+export function freeSpot(size, candidates, obstacles) {
+    const covered = (c) => obstacles.reduce((a, o) => a + Math.max(0, Math.min(c.x + size.w, o.right) - Math.max(c.x, o.left)) * Math.max(0, Math.min(c.y + size.h, o.bottom) - Math.max(c.y, o.top)), 0);
+    let best = candidates[0], least = Infinity;
+    for (const c of candidates) { const n = covered(c); if (n < least) { best = c; least = n; } if (!n) break; }
+    return best;
+}

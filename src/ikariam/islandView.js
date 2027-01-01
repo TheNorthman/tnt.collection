@@ -37,3 +37,18 @@ export const describeSpots = (doc = document, cities = screenCities()) => cities
     const el = doc.getElementById(`cityLocation${i}`), r = el?.getBoundingClientRect();
     return { i, id: c?.id, level: c?.level, name: c?.name, cls: el?.className ?? null, box: r ? [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] : null, children: el ? [...el.children].map(x => `${x.tagName}.${x.className}`).slice(0, 6) : [] };
 });
+
+// the screen boxes of the names and labels on the island view (every text outside TNT's own marks), widened to their frames
+export function labelRects(doc = document) {
+    const out = [];
+    if (!doc.createTreeWalker || !doc.createRange) return out;
+    const walker = doc.createTreeWalker(doc.body, 4 /* text */), range = doc.createRange();
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.nodeValue.trim(), parent = node.parentElement;
+        if (!text || !parent || parent.closest('.tnt_world, script, style')) continue;
+        range.selectNodeContents(node);
+        const r = range.getBoundingClientRect?.();
+        if (r && r.width && r.height) out.push({ text, left: r.left - 12, top: r.top - 5, right: r.right + 12, bottom: r.bottom + 5 });
+    }
+    return out;
+}

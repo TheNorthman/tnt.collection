@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.118
+// @version      3.6.0-dev.119
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -16607,6 +16607,23 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const el = doc.getElementById(`cityLocation${i}`), r = el?.getBoundingClientRect();
     return { i, id: c?.id, level: c?.level, name: c?.name, cls: el?.className ?? null, box: r ? [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] : null, children: el ? [...el.children].map((x) => `${x.tagName}.${x.className}`).slice(0, 6) : [] };
   });
+  function labelRects(doc = document) {
+    const out = [];
+    if (!doc.createTreeWalker || !doc.createRange) return out;
+    const walker = doc.createTreeWalker(
+      doc.body,
+      4
+      /* text */
+    ), range = doc.createRange();
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text3 = node.nodeValue.trim(), parent = node.parentElement;
+      if (!text3 || !parent || parent.closest(".tnt_world, script, style")) continue;
+      range.selectNodeContents(node);
+      const r = range.getBoundingClientRect?.();
+      if (r && r.width && r.height) out.push({ text: text3, left: r.left - 12, top: r.top - 5, right: r.right + 12, bottom: r.bottom + 5 });
+    }
+    return out;
+  }
 
   // src/shared/armyMap.js
   var xy2 = (s) => {
@@ -16636,6 +16653,19 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       }
     }
     return out;
+  }
+  function freeSpot(size, candidates, obstacles) {
+    const covered = (c) => obstacles.reduce((a, o) => a + Math.max(0, Math.min(c.x + size.w, o.right) - Math.max(c.x, o.left)) * Math.max(0, Math.min(c.y + size.h, o.bottom) - Math.max(c.y, o.top)), 0);
+    let best = candidates[0], least = Infinity;
+    for (const c of candidates) {
+      const n2 = covered(c);
+      if (n2 < least) {
+        best = c;
+        least = n2;
+      }
+      if (!n2) break;
+    }
+    return best;
   }
 
   // src/modules/worldArmies/worldArmies.js
@@ -16695,21 +16725,43 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
     if (!isIslandView()) return;
     forces = gather();
     const stacks = Object.entries(forces).flatMap(([key2, list]) => list.map((s, at) => ({ key: key2, s, at })));
-    for (const { el, id } of islandSpots()) {
+    const labels = labelRects();
+    for (const { el, id, name } of islandSpots()) {
       const buttons2 = stacks.filter((x) => x.s.townId === id).sort((a, b) => (a.s.kind === "army" ? 0 : 1) - (b.s.kind === "army" ? 0 : 1)).flatMap(({ key: key2, s, at }) => boxesOf(s.kind, s).map((b, i) => button(key2, s.kind, s, at, b, i)));
       const sig = buttons2.map((b) => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join("|");
       let box2 = el.querySelector(":scope > .tnt_world");
-      if ((box2?.dataset.sig || "") === sig) continue;
-      box2?.remove();
-      if (!sig) continue;
-      box2 = document.createElement("div");
-      box2.className = "tnt_world";
-      box2.dataset.sig = sig;
-      box2.style.cssText = "position:absolute;left:50%;bottom:calc(100% + 2px);transform:translateX(-50%);display:flex;gap:2px;width:max-content;padding-bottom:11px;z-index:1000;";
-      box2.append(...buttons2);
-      ["mousedown", "mouseup", "click", "dblclick", "touchstart"].forEach((ev) => box2.addEventListener(ev, (e) => e.stopPropagation()));
-      el.appendChild(box2);
+      if ((box2?.dataset.sig || "") !== sig) {
+        box2?.remove();
+        box2 = null;
+        if (!sig) continue;
+        box2 = document.createElement("div");
+        box2.className = "tnt_world";
+        box2.dataset.sig = sig;
+        box2.style.cssText = "position:absolute;left:0;top:0;display:flex;gap:2px;width:max-content;padding-bottom:11px;z-index:1000;";
+        box2.append(...buttons2);
+        ["mousedown", "mouseup", "click", "dblclick", "touchstart"].forEach((ev) => box2.addEventListener(ev, (e) => e.stopPropagation()));
+        el.appendChild(box2);
+      }
+      if (box2) place(box2, el, name, labels);
     }
+  }
+  function place(box2, el, name, labels) {
+    const spot = el.getBoundingClientRect(), size = box2.getBoundingClientRect(), w = size.width, h = size.height;
+    const mid = spot.left + spot.width / 2;
+    const own = labels.filter((l) => l.text === name).sort((a, b) => Math.hypot((a.left + a.right) / 2 - mid, a.top - spot.bottom) - Math.hypot((b.left + b.right) / 2 - mid, b.top - spot.bottom))[0] || { left: spot.left, right: spot.right, top: spot.bottom - 10, bottom: spot.bottom };
+    const cx = (own.left + own.right) / 2;
+    const at = freeSpot({ w, h }, [
+      { x: cx - w / 2, y: own.bottom + 1 },
+      { x: mid - w / 2, y: spot.top - h },
+      { x: own.right + 2, y: (own.top + own.bottom) / 2 - 13 },
+      { x: own.left - w - 2, y: (own.top + own.bottom) / 2 - 13 },
+      { x: cx - w / 2, y: own.bottom + 30 },
+      { x: mid - w / 2, y: spot.top - h - 30 }
+    ], labels);
+    const k = el.offsetWidth ? spot.width / el.offsetWidth : 1;
+    box2.style.left = `${(at.x - spot.left) / k}px`;
+    box2.style.top = `${(at.y - spot.top) / k}px`;
+    labels.push({ text: "", left: at.x, top: at.y, right: at.x + w, bottom: at.y + h });
   }
   function spotAt(e) {
     let best = null, near = 70;
@@ -18386,7 +18438,7 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
   var totalHp = (a) => fighters(a).reduce((x, c) => x + a.hp[c], 0);
   function deploy(a, size) {
     const lines2 = {}, used = {};
-    const place = (line2, codes, free) => {
+    const place2 = (line2, codes, free) => {
       for (const c of codes) {
         let left = alive(a, c) - (used[c] || 0);
         const per = PER_SLOT[c]?.[size];
@@ -18402,8 +18454,8 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
     };
     for (const line2 of Object.keys(LINE_UNITS)) {
       lines2[line2] = [];
-      const free = place(line2, LINE_UNITS[line2], SLOTS[line2][size]);
-      if (line2 === "front" && free > 0) place("front", ["s302", "s315"], free);
+      const free = place2(line2, LINE_UNITS[line2], SLOTS[line2][size]);
+      if (line2 === "front" && free > 0) place2("front", ["s302", "s315"], free);
     }
     return lines2;
   }
@@ -18755,7 +18807,7 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
       const tbl = shown.length ? tnt.tooltip.legendTable(["Next", "In"], shown.map((e) => ({ sw: null, cells: [e.label, bold(e.sec <= 0 ? "now" : `~${formatDuration(e.sec)}`, kindColor(e.kind) || TIP_COLORS.mute)] }))) : "";
       const inc = incomingBlock(cityId);
       const isl = tnt.dataCollector.islandOfCity(cityId);
-      const place = [isl?.name, city.cityIslandCoords ? city.cityIslandCoords.trim() : ""].filter(Boolean).join(" ");
+      const place2 = [isl?.name, city.cityIslandCoords ? city.cityIslandCoords.trim() : ""].filter(Boolean).join(" ");
       const townBody = tnt.tooltip.townFrameBody(cityId, { buildBar });
       const prods = ["army", "fleet"].map((k) => productionBlock(cityId, k)).filter(Boolean);
       const foot = townBody ? "" : !buildBar && !shown.length && !inc && !prods.length ? "nothing pending" : "";
@@ -18766,7 +18818,7 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
       return tip({
         minWidth: 300,
         title: cityLabel(city, `City ${cityId}`),
-        titleSub: place,
+        titleSub: place2,
         tag: Number.isFinite(city.cityLvl) ? `Town Hall ${city.cityLvl}` : "",
         topLines: topL,
         chipLines: [[tbl]],
