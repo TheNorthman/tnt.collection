@@ -153,9 +153,9 @@ function handles(t, kind) {
         const counts = {};
         for (const u of r.units) { const c = unitCodeOf(u.css) || u.css; counts[c] = (counts[c] || 0) + u.n; }
         const nameOf = (c) => r.units.find(u => (unitCodeOf(u.css) || u.css) === c)?.name || c;
-        return forceBoxes(counts, set).map(b => {
-            const title = `From ${homeName(r.homeId)}: ${Object.entries(b.units).map(([c, n]) => `${n} ${nameOf(c)}`).join(', ')}\nDrag onto one of your towns to bring back the whole group`;
-            return `<div class="tnt_abroadbox" data-abroad-id="${t.id}" data-row="${r.id}" data-kind="${kind}" title="${esc(title)}" style="display:inline-block;box-sizing:border-box;width:26px;height:26px;margin-right:2px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${HANDLE_PICTURE[kind]},${boxColor(b)};"></div>`;
+        return forceBoxes(counts, set).map((b, index) => {
+            const title = `From ${homeName(r.homeId)}: ${Object.entries(b.units).map(([c, n]) => `${n} ${nameOf(c)}`).join(', ')}\nDrag onto one of your towns to send these units there`;
+            return `<div class="tnt_abroadbox" data-abroad-id="${t.id}" data-row="${r.id}" data-box="${index}" data-kind="${kind}" title="${esc(title)}" style="display:inline-block;box-sizing:border-box;width:26px;height:26px;margin-right:2px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${HANDLE_PICTURE[kind]},${boxColor(b)};"></div>`;
         });
     });
     return boxes.length ? `<div class="tnt_fullstrip" style="position:absolute;left:100%;top:50%;margin:-13px 0 0 3px;white-space:nowrap;line-height:0;">${boxes.join('')}</div>` : '';

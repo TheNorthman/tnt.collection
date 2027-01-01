@@ -513,6 +513,9 @@ Same Pillage preview and units as the level 4 and 5 towns, against a level 13 to
 - The three units stand in the same places and still take 30 per box.
 - Reading the middle row as the ranged line and the lower row as the front line plus flanks is **assumed**.
 
+## Deploying from an occupied town (2027-01-01, s62)
+**proven** (Ronny's screenshot and dev report): with an occupied town selected, "Deploy troops" opens the same "Station army" form with sliders, and the order is the usual `action=transportOperations&function=deployArmy` POST; any part of the units stationed there can be sent to an own town. **assumed:** TNT's own request (which names the occupied town as `currentCityId`) is taken the same way; TNT checks that the reply's `selectedCity` is that town before it sends.
+
 ## Battle prediction (TNT's estimate, `src/shared/battleSim.js`, 2027-01-01)
 Nothing here is checked against a real battle report yet.
 - Grid and slot sizes by Town Hall level: as above (previews **proven**/**seen**, the rest from the [wiki "Land battle"](https://ikariam.fandom.com/wiki/Land_battle)).

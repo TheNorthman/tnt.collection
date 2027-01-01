@@ -453,9 +453,15 @@ async function sendTransport({ srcId, dstId, cargo, ships, freighters, fields })
     }
 }
 
+// the town a reply's header says is selected (the game's town dropdown), or null
+function selectedTownOf(reply) {
+    const m = /"selectedCity"\s*:\s*"city_(\d+)"/.exec(String(reply));
+    return m ? Number(m[1]) : null;
+}
+
 // Station own troops in another own town (the game's "Deploy troops"). units: { s308: n } wanted counts; they are capped at what the game's own form
 // allows (so "all" can be asked for). Request recorded 2026-12-25 (game-mechanics.md "Deploying troops").
-async function deployTroops({ srcId, dstId, kind = 'army', units }) {
+async function deployTroops({ srcId, dstId, kind = 'army', units, abroad = false }) {
     const s = Number(srcId), d = Number(dstId);
     if (!Number.isInteger(s) || s <= 0 || !Number.isInteger(d) || d <= 0 || s === d || (kind !== 'army' && kind !== 'fleet') || !units || typeof units !== 'object') {
         issue('rejected', { command: 'troops.deploy', reason: 'invalid-input' });
@@ -478,6 +484,12 @@ async function deployTroops({ srcId, dstId, kind = 'army', units }) {
         tnt.debug?.report?.('troops: deployment view not readable', { srcId: s, dstId: d, feedback: why, views: [...String(rtext).matchAll(/\["(changeView|changeHTML)",\s*\["([A-Za-z]+)"/g)].map(m => m[2]), tail: String(rtext).slice(-500), head: String(rtext).slice(0, 300) });
         issue('failed', { command: 'troops.deploy', srcId: s, dstId: d, reason: 'deployment view not readable' });
         return { ok: false, text: why ? `the game says: ${why}` : 'deployment view not readable (no form in the reply; maybe no units at home there, open its Troops in town to refresh the table)' };
+    }
+    // from a foreign town the form must be that town's own: never send if the game stayed on another town
+    if (abroad && selectedTownOf(rtext) !== s) {
+        issue('failed', { command: 'troops.deploy', srcId: s, dstId: d, reason: 'town not selected' });
+        tnt.debug?.report?.('troops: form not for the foreign town', { srcId: s, selected: selectedTownOf(rtext) });
+        return { ok: false, text: 'the game did not switch to that town, so nothing was sent' };
     }
     if (!Object.keys(info.units).length) tnt.debug?.report?.('troops: deployment form without sliders', { kind, srcId: s, dstId: d, sample: (String(rtext).match(/cargo_[a-z]+_?\d*[\s\S]{0,300}/) || [String(rtext).slice(0, 1500)])[0].slice(0, 1500) });   // markup of the fleet form not recorded
     const { units: send, total, short } = clampUnits(units, info);

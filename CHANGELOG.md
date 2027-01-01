@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Units abroad are sent like your own, with amounts (3.6.0-dev.105)
+- Ronny showed the game's "Station army" screen from an occupied town: it takes amounts. Units abroad are now selected and sent like an own town's: click, then click a town name; right click has all, half and "Choose amounts". Dragging an Abroad handle moves just that box's units. This replaces dev.104's whole-group withdraw in the tables.
+- TNT asks first when the move would take all your units or ships out of that town.
+- Safety: from a foreign town TNT sends only when the game's form is for that town.
+- Unverified in the game.
+
 ### Click to move units, also abroad (3.6.0-dev.104)
 - Ronny: click and transport units the same way as in our own table. With own units selected, a click on a town abroad's name deploys them there. Our units in an Abroad row can be selected (unit cell, Σ for all, Ctrl+click adds), and a click on one of our own town names then asks to withdraw them to it. Right click works the same way.
 - Abroad units only come back as the whole group of one home town (the game's window offers no amounts), so selecting one unit there lights up the rest of its group.
