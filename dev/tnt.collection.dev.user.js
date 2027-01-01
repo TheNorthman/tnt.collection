@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.85
+// @version      3.6.0-dev.86
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12554,17 +12554,20 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     },
     update() {
       this.collectIsland();
-      const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+      const picked = tnt.ikariam.get.city.selected?.();
+      const abroad = (tnt.ikariam.get.city.list() || []).find((c) => c.id === picked && !c.own);
+      const currentCityId = (abroad ? picked : tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
       if (!currentCityId || currentCityId === "undefined") {
         return;
       }
       const cur = tnt.ikariam.get.city.current();
-      const isOwnCity = cur?.own === true || tnt.is.ownCity();
+      const isOwnCity = !abroad && (cur?.own === true || tnt.is.ownCity());
       if (isOwnCity) {
         this.collectOwnCityData(currentCityId);
         this.syncCityList();
       } else {
         this.collectForeignCityData(currentCityId);
+        this.syncCityList();
       }
       if (tnt.citySwitcher.isActive) {
         setTimeout(() => {
@@ -12662,7 +12665,13 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const list = tnt.ikariam.get.city.list() || [];
       let changed = false;
       for (const c of list) {
-        if (!c.own) continue;
+        if (!c.own) {
+          if (c.relationship && tnt.data.storage.city[c.id]) {
+            delete tnt.data.storage.city[c.id];
+            changed = true;
+          }
+          continue;
+        }
         const rec = tnt.data.storage.city[c.id];
         if (!rec) continue;
         const next = {
@@ -12707,7 +12716,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     },
     show() {
       this.drawn++;
-      if (tnt.settings.getResourceDisplaySettings().showResources && $("body").attr("id") == "city" && tnt.is.ownCity()) {
+      if (tnt.settings.getResourceDisplaySettings().showResources && $("body").attr("id") == "city") {
         if ($("#tnt_info_resources").length === 0) {
           $("body").append(tnt.template.resources);
         }

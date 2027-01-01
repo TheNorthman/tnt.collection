@@ -60,7 +60,10 @@ tnt.dataCollector = {
 
     update() {
         this.collectIsland();
-        const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+        // a foreign town picked in the game's dropdown: nothing of the page may be filed under one of our own towns
+        const picked = tnt.ikariam.get.city.selected?.();
+        const abroad = (tnt.ikariam.get.city.list() || []).find(c => c.id === picked && !c.own);
+        const currentCityId = (abroad ? picked : tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
 
         // Skip data collection if no valid city ID
         if (!currentCityId || currentCityId === 'undefined') {
@@ -69,13 +72,14 @@ tnt.dataCollector = {
 
         // Own city: the observer knows it from the dropdown list (reply data); the live model flag is only the fallback.
         const cur = tnt.ikariam.get.city.current();
-        const isOwnCity = cur?.own === true || tnt.is.ownCity();
+        const isOwnCity = !abroad && (cur?.own === true || tnt.is.ownCity());
 
         if (isOwnCity) {
             this.collectOwnCityData(currentCityId);
             this.syncCityList();
         } else {
             this.collectForeignCityData(currentCityId);
+            this.syncCityList();
         }
 
         // Update visual progress AFTER data collection with proper timing
@@ -199,7 +203,8 @@ tnt.dataCollector = {
         const list = tnt.ikariam.get.city.list() || [];
         let changed = false;
         for (const c of list) {
-            if (!c.own) continue;
+            // a foreign town is never one of ours (dev.85 could file a town abroad as an own one)
+            if (!c.own) { if (c.relationship && tnt.data.storage.city[c.id]) { delete tnt.data.storage.city[c.id]; changed = true; } continue; }
             const rec = tnt.data.storage.city[c.id];
             if (!rec) continue;
             const next = {
@@ -255,8 +260,8 @@ tnt.dataCollector = {
 
     show() {
         this.drawn++;
-        // Only show resource tables for own cities
-        if (tnt.settings.getResourceDisplaySettings().showResources && $("body").attr("id") == "city" && tnt.is.ownCity()) {
+        // in every town view, our own and foreign ones (Ronny, 2027-01-01)
+        if (tnt.settings.getResourceDisplaySettings().showResources && $("body").attr("id") == "city") {
 
             // Show resource tables
             if ($('#tnt_info_resources').length === 0) {

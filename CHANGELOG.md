@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### The tables show in foreign towns too (3.6.0-dev.86)
+- Ronny: the TNT tables should show in foreign towns. They were limited to own town views.
+- Fixed a fault in dev.85: on a page load in a town abroad it could file that town as one of your own. A foreign town is no longer collected as own, and such a record is removed.
+- Unverified in the game.
+
 ### The current town frame follows into towns abroad (3.6.0-dev.85)
 - Ronny: in Tellar Prime the frame stayed on Ålborg. The tables asked TNT's own record of the current town, which did not follow into a foreign town; they now ask what the game's town dropdown has selected. Unverified in the game.
 
