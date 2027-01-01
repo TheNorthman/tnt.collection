@@ -35,7 +35,8 @@ export function missionPanel(x, y, { kind, stack, box, to, done }) {
         else if (Number(ships.value) > room) ships.value = String(room);
         extra.querySelector('[data-free]').textContent = `of ${room} free${needed ? ` (${needed} more carry the units)` : ''}`;
         status.textContent = needed > info.freeShips ? `The units need ${needed} trade ships, ${info.freeShips} are free.`
-            : mission === 'plunder' && info.hasShips && !Number(ships.value) && !needed ? 'No trade ships: nothing is taken home.' : '';
+            : mission === 'plunder' && info.hasShips && !Number(ships.value) && !needed ? 'No trade ships: nothing is taken home.'
+            : !stack.own && Object.entries(stack.units).every(([c, n]) => (units[c] || 0) >= n) ? `These are all your ${kind === 'army' ? 'units' : 'ships'} in ${stack.name}. Moving them may end an occupation or blockade.` : '';
     };
 
     async function load() {
@@ -61,6 +62,7 @@ export function missionPanel(x, y, { kind, stack, box, to, done }) {
         const city = tnt.data.storage.city?.[stack.townId];
         if (city) bookLeft(city, kind, r.units);
         try { tnt.core.storage.save(); tnt.dataCollector.show(); } catch (e) { /* redrawn at the next update */ }
+        if (!stack.own) { try { await tnt.ikariam.do.military.readAbroad(Number(stack.townId)); tnt.dataCollector.show(); } catch (e) { /* read at the next visit */ } }
         say(`${what}: ${r.total} unit${r.total > 1 ? 's' : ''} from ${stack.name} to ${to.name}${r.ships ? `, ${r.ships} trade ships` : ''}.`);
         done?.();
     }

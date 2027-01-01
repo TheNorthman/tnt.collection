@@ -182,10 +182,9 @@ function offerTown(x, y, kind, from, townId, at, index, name) {
     let cities = [];
     try { cities = tnt.ikariam.get.city.list() || []; } catch (e) { /* town list not there yet */ }
     const to = cities.find(c => Number(c.id) === townId);
-    // another player's town: the game's missions (Pillage, Occupy, Defend), from our own towns
+    // another player's town: the game's missions (Pillage, Occupy, Defend). From a town abroad too: the game's form decides if that is allowed
     if (!to && !tnt.data.storage.city?.[townId]) {
-        if (!stack.own) menu(x, y, [{ label: 'Bring them home first', off: true, run() {} }, { label: 'Cancel', run() {} }]);
-        else missionPanel(x, y, { kind, stack, box, to: { id: townId, name }, done: drawIsland });
+        missionPanel(x, y, { kind, stack, box, to: { id: townId, name }, done: drawIsland });
         return;
     }
     // units can go to our own towns, and from our own towns also to a town we hold

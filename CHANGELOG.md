@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Missions with units from a town abroad (3.6.0-dev.134)
+- Island view: units standing in a town abroad dropped on another player's town now open the mission dialog too (before: "Bring them home first"). The game decides whether the mission is possible from there; if not, the dialog says why. A warning shows when every unit would leave that town.
+
 ### Pillage, Occupy and Defend from a drop on another player's town (3.6.0-dev.133)
 - Island view: dropping army or navy buttons on another player's town opens the unit table with a choice of mission. Army: Pillage (chosen from the start), Occupy town, Defend town. Navy: Occupy port, Defend port (nothing chosen until you pick). Trade ships: pillage takes all free ones unless you type a number. Only the green button sends, and it is not put under the pointer.
 - Pillage is built from the game's recorded window; the other four are untried (their windows are not recorded).

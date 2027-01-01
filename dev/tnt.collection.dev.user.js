@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.133
+// @version      3.6.0-dev.134
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -17122,7 +17122,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (!typed) ships.value = String(mission === "plunder" ? room : 0);
       else if (Number(ships.value) > room) ships.value = String(room);
       extra.querySelector("[data-free]").textContent = `of ${room} free${needed ? ` (${needed} more carry the units)` : ""}`;
-      status.textContent = needed > info.freeShips ? `The units need ${needed} trade ships, ${info.freeShips} are free.` : mission === "plunder" && info.hasShips && !Number(ships.value) && !needed ? "No trade ships: nothing is taken home." : "";
+      status.textContent = needed > info.freeShips ? `The units need ${needed} trade ships, ${info.freeShips} are free.` : mission === "plunder" && info.hasShips && !Number(ships.value) && !needed ? "No trade ships: nothing is taken home." : !stack.own && Object.entries(stack.units).every(([c, n2]) => (units[c] || 0) >= n2) ? `These are all your ${kind === "army" ? "units" : "ships"} in ${stack.name}. Moving them may end an occupation or blockade.` : "";
     };
     async function load() {
       const mine = ++asked2;
@@ -17155,6 +17155,13 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         tnt.core.storage.save();
         tnt.dataCollector.show();
       } catch (e) {
+      }
+      if (!stack.own) {
+        try {
+          await tnt.ikariam.do.military.readAbroad(Number(stack.townId));
+          tnt.dataCollector.show();
+        } catch (e) {
+        }
       }
       say(`${what}: ${r.total} unit${r.total > 1 ? "s" : ""} from ${stack.name} to ${to.name}${r.ships ? `, ${r.ships} trade ships` : ""}.`);
       done?.();
@@ -17351,10 +17358,7 @@ ${towns3}`).join("\n");
     }
     const to = cities.find((c) => Number(c.id) === townId);
     if (!to && !tnt.data.storage.city?.[townId]) {
-      if (!stack.own) menu(x, y, [{ label: "Bring them home first", off: true, run() {
-      } }, { label: "Cancel", run() {
-      } }]);
-      else missionPanel(x, y, { kind, stack, box: box2, to: { id: townId, name }, done: drawIsland });
+      missionPanel(x, y, { kind, stack, box: box2, to: { id: townId, name }, done: drawIsland });
       return;
     }
     const own = !!tnt.data.storage.city?.[townId];
