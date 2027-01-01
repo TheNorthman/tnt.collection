@@ -3,12 +3,12 @@
 // under a name label per town (army and navy in one line). Units move with the game's own "Deploy troops", from own towns and from towns abroad.
 import { tnt } from '../../core/tnt.js';
 import { worldTiles, watchWorld, isWorldView } from '../../ikariam/worldView.js';
-import { islandSpots, labelRects, watchIsland, isIslandView, describeSpots } from '../../ikariam/islandView.js';
+import { islandSpots, labelRects, labelTowns, watchIsland, isIslandView, describeSpots } from '../../ikariam/islandView.js';
 import { unitCodeOf } from '../../ikariam/troopView.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { abroadTowns } from '../../shared/abroad.js';
 import { forcesByIsland, freeSpot, enemiesByIsland } from '../../shared/armyMap.js';
-import { STATE_STYLE } from '../../shared/playerTrack.js';
+import { STATE_STYLE, findRecord } from '../../shared/playerTrack.js';
 import { forceBoxes, boxColor, fullSet, FULL_FORCES, HANDLE_PICTURE as PICTURE } from '../../shared/fullForce.js';
 import { deployFrom, menu, bind as bindTroopSend } from '../resourceOverview/troopSend.js';
 
@@ -100,11 +100,22 @@ function lift(tiles) {
     });
 }
 
+// "player - town" on the island's labels of other players' towns, bold red for those marked enemy in the Intelligence Center
+function nameTowns() {
+    const players = tnt.data.storage.playerTracker?.players || {}, own = tnt.data.storage.city || {};
+    labelTowns((c) => {
+        if (!option('islandOwnerNames') || !c.ownerName || own[c.id]) return null;
+        const rec = findRecord(players, { id: c.ownerId, name: c.ownerName });
+        return { owner: c.ownerName, color: rec?.state === 'enemy' ? STATE_STYLE.enemy.c : null };
+    });
+}
+
 // island view: the same buttons beside each town where units of ours stand; the game shows the names itself
 function drawIsland() {
     if (!isIslandView()) return;
     forces = option('islandArmyButtons') ? gather() : {};
     const stacks = Object.entries(forces).flatMap(([key, list]) => list.map((s, at) => ({ key, s, at })));
+    nameTowns();
     const labels = labelRects();
     for (const { el, id, name } of islandSpots()) {
         const buttons = stacks.filter(x => x.s.townId === id).sort((a, b) => (a.s.kind === 'army' ? 0 : 1) - (b.s.kind === 'army' ? 0 : 1))
@@ -129,7 +140,7 @@ function drawIsland() {
 function place(box, el, name, labels) {
     const spot = el.getBoundingClientRect(), size = box.getBoundingClientRect(), w = size.width, h = size.height;
     const mid = spot.left + spot.width / 2;
-    const own = labels.filter(l => l.text === name).sort((a, b) => Math.hypot((a.left + a.right) / 2 - mid, a.top - spot.bottom) - Math.hypot((b.left + b.right) / 2 - mid, b.top - spot.bottom))[0]
+    const own = labels.filter(l => l.text === name || l.text.endsWith(` - ${name}`)).sort((a, b) => Math.hypot((a.left + a.right) / 2 - mid, a.top - spot.bottom) - Math.hypot((b.left + b.right) / 2 - mid, b.top - spot.bottom))[0]
         || { left: spot.left, right: spot.right, top: spot.bottom - 10, bottom: spot.bottom };
     const cx = (own.left + own.right) / 2;
     const at = freeSpot({ w, h }, [

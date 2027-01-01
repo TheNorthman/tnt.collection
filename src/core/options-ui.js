@@ -248,6 +248,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
 
         const tabIsland = cols(section('Island view', rows([
             ['tntIslandShowCityLvl', settings.showCityLvl, 'Town levels on islands', 'Show the town hall level of each town on the island'],
+            ['tntIslandOwnerNames', on('islandOwnerNames'), 'Player names on town labels', 'Other players\' towns read "player - town"; bold red for players marked enemy in the Intelligence Center'],
             ['tntIslandArmyButtons', on('islandArmyButtons'), 'Army and Navy buttons', 'Buttons beside the towns where you have units. Drag one onto another town to move them']
         ])), '');
 
@@ -410,7 +411,7 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntWorldDimUninhabited': 'worldDimUninhabited',
             'tntShippingShiftDrop': 'shippingShiftDrop',
             'tntAbroadShow': 'abroadShow', 'tntAbroadCompare': 'abroadCompare', 'tntAbroadLoot': 'abroadLoot',
-            'tntIslandArmyButtons': 'islandArmyButtons', 'tntWorldArmyButtons': 'worldArmyButtons', 'tntWorldEnemyChips': 'worldEnemyChips'
+            'tntIslandArmyButtons': 'islandArmyButtons', 'tntIslandOwnerNames': 'islandOwnerNames', 'tntWorldArmyButtons': 'worldArmyButtons', 'tntWorldEnemyChips': 'worldEnemyChips'
         };
 
         // The game restyles checkboxes, so nothing listens for changes: Save reads every control and stores it.

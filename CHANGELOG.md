@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Player names on the island view (3.6.0-dev.124)
+- The labels of other players' towns read "player - town", in bold red for players marked enemy in the Intelligence Center. Island tab option, on by default.
+
 ### Options for the new abroad and map features (3.6.0-dev.123)
 - City tab, "Towns abroad": Abroad rows, comparison with the town's garrison, pillaged resources.
 - Island tab: army and navy buttons. World tab: army and navy buttons, enemy chips. All are on by default.

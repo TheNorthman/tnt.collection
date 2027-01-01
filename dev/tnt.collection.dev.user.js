@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.123
+// @version      3.6.0-dev.124
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1016,6 +1016,7 @@
     );
     const tabIsland = cols(section("Island view", rows2([
       ["tntIslandShowCityLvl", settings.showCityLvl, "Town levels on islands", "Show the town hall level of each town on the island"],
+      ["tntIslandOwnerNames", on("islandOwnerNames"), "Player names on town labels", `Other players' towns read "player - town"; bold red for players marked enemy in the Intelligence Center`],
       ["tntIslandArmyButtons", on("islandArmyButtons"), "Army and Navy buttons", "Buttons beside the towns where you have units. Drag one onto another town to move them"]
     ])), "");
     const tabWorld = cols(section("World map", rows2([
@@ -1192,6 +1193,7 @@
       "tntAbroadCompare": "abroadCompare",
       "tntAbroadLoot": "abroadLoot",
       "tntIslandArmyButtons": "islandArmyButtons",
+      "tntIslandOwnerNames": "islandOwnerNames",
       "tntWorldArmyButtons": "worldArmyButtons",
       "tntWorldEnemyChips": "worldEnemyChips"
     };
@@ -16620,7 +16622,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   }
   var describeSpots = (doc = document, cities = screenCities()) => cities.map((c, i) => {
     const el = doc.getElementById(`cityLocation${i}`), r = el?.getBoundingClientRect();
-    return { i, id: c?.id, level: c?.level, name: c?.name, cls: el?.className ?? null, box: r ? [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] : null, children: el ? [...el.children].map((x) => `${x.tagName}.${x.className}`).slice(0, 6) : [] };
+    return { i, id: c?.id, level: c?.level, name: c?.name, owner: c?.ownerName, cls: el?.className ?? null, html: el ? el.innerHTML.replace(/\s+/g, " ").slice(0, 600) : null, box: r ? [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] : null, children: el ? [...el.children].map((x) => `${x.tagName}.${x.className}`).slice(0, 6) : [] };
   });
   function labelRects(doc = document) {
     const out = [];
@@ -16638,6 +16640,47 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (r && r.width && r.height) out.push({ text: text3, left: r.left - 12, top: r.top - 5, right: r.right + 12, bottom: r.bottom + 5 });
     }
     return out;
+  }
+  function nameNode(doc, el, i, name) {
+    for (const root of [el, doc.getElementById(`js_cityLocation${i}TitleText`)]) {
+      if (!root) continue;
+      const walker = doc.createTreeWalker(
+        root,
+        4
+        /* text */
+      );
+      for (let n2 = walker.nextNode(); n2; n2 = walker.nextNode()) {
+        if (n2.parentElement.closest(".tnt_world")) continue;
+        const t = n2.nodeValue.trim();
+        if (t === name || t.endsWith(` - ${name}`)) return n2;
+      }
+    }
+    return null;
+  }
+  function labelTowns(look, doc = document, cities = screenCities()) {
+    cities.forEach((c, i) => {
+      const el = c && Number(c.id) > 0 ? doc.getElementById(`cityLocation${i}`) : null;
+      const node = el && c.name ? nameNode(doc, el, i, String(c.name)) : null;
+      if (!node) return;
+      const want = look(c), text3 = want ? `${want.owner} - ${c.name}` : String(c.name), label = node.parentElement;
+      const banner = label.closest('[id$="TitleScroll"]') || label;
+      if (node.nodeValue.trim() !== text3) {
+        banner.style.marginLeft = "";
+        const mid = () => {
+          const r = banner.getBoundingClientRect();
+          return r.left + r.width / 2;
+        };
+        const before = mid();
+        node.nodeValue = text3;
+        label.style.whiteSpace = want ? "nowrap" : "";
+        const k = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1, moved = (mid() - before) / (k || 1);
+        if (want && Math.abs(moved) > 1) banner.style.marginLeft = `${(parseFloat(getComputedStyle(banner).marginLeft) || 0) - moved}px`;
+      }
+      for (const [prop, value] of [["color", want?.color], ["font-weight", want?.color && "bold"]]) {
+        if (value) label.style.setProperty(prop, value, "important");
+        else label.style.removeProperty(prop);
+      }
+    });
   }
 
   // src/shared/armyMap.js
@@ -16783,10 +16826,19 @@ ${towns3}`).join("\n");
       if (el.style.zIndex !== String(base + i)) el.style.zIndex = String(base + i);
     });
   }
+  function nameTowns() {
+    const players = tnt.data.storage.playerTracker?.players || {}, own = tnt.data.storage.city || {};
+    labelTowns((c) => {
+      if (!option2("islandOwnerNames") || !c.ownerName || own[c.id]) return null;
+      const rec = findRecord(players, { id: c.ownerId, name: c.ownerName });
+      return { owner: c.ownerName, color: rec?.state === "enemy" ? STATE_STYLE.enemy.c : null };
+    });
+  }
   function drawIsland() {
     if (!isIslandView()) return;
     forces = option2("islandArmyButtons") ? gather() : {};
     const stacks = Object.entries(forces).flatMap(([key2, list]) => list.map((s, at) => ({ key: key2, s, at })));
+    nameTowns();
     const labels = labelRects();
     for (const { el, id, name } of islandSpots()) {
       const buttons2 = stacks.filter((x) => x.s.townId === id).sort((a, b) => (a.s.kind === "army" ? 0 : 1) - (b.s.kind === "army" ? 0 : 1)).flatMap(({ key: key2, s, at }) => boxesOf(s.kind, s).map((b, i) => button(key2, s.kind, s, at, b, i)));
@@ -16810,7 +16862,7 @@ ${towns3}`).join("\n");
   function place(box2, el, name, labels) {
     const spot = el.getBoundingClientRect(), size = box2.getBoundingClientRect(), w = size.width, h = size.height;
     const mid = spot.left + spot.width / 2;
-    const own = labels.filter((l) => l.text === name).sort((a, b) => Math.hypot((a.left + a.right) / 2 - mid, a.top - spot.bottom) - Math.hypot((b.left + b.right) / 2 - mid, b.top - spot.bottom))[0] || { left: spot.left, right: spot.right, top: spot.bottom - 10, bottom: spot.bottom };
+    const own = labels.filter((l) => l.text === name || l.text.endsWith(` - ${name}`)).sort((a, b) => Math.hypot((a.left + a.right) / 2 - mid, a.top - spot.bottom) - Math.hypot((b.left + b.right) / 2 - mid, b.top - spot.bottom))[0] || { left: spot.left, right: spot.right, top: spot.bottom - 10, bottom: spot.bottom };
     const cx = (own.left + own.right) / 2;
     const at = freeSpot({ w, h }, [
       { x: cx - w / 2, y: own.bottom + 1 },

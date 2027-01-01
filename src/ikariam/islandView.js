@@ -35,7 +35,7 @@ export function watchIsland(draw, doc = document) {
 // dev report: how the town spots really look (the order assumption above)
 export const describeSpots = (doc = document, cities = screenCities()) => cities.map((c, i) => {
     const el = doc.getElementById(`cityLocation${i}`), r = el?.getBoundingClientRect();
-    return { i, id: c?.id, level: c?.level, name: c?.name, cls: el?.className ?? null, box: r ? [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] : null, children: el ? [...el.children].map(x => `${x.tagName}.${x.className}`).slice(0, 6) : [] };
+    return { i, id: c?.id, level: c?.level, name: c?.name, owner: c?.ownerName, cls: el?.className ?? null, html: el ? el.innerHTML.replace(/\s+/g, ' ').slice(0, 600) : null, box: r ? [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] : null, children: el ? [...el.children].map(x => `${x.tagName}.${x.className}`).slice(0, 6) : [] };
 });
 
 // the screen boxes of the names and labels on the island view (every text outside TNT's own marks), widened to their frames
@@ -51,4 +51,42 @@ export function labelRects(doc = document) {
         if (r && r.width && r.height) out.push({ text, left: r.left - 12, top: r.top - 5, right: r.right + 12, bottom: r.bottom + 5 });
     }
     return out;
+}
+
+// the text node that shows a town's name: inside its spot, else in the game's title element (js_cityLocation<i>TitleText, assumed)
+function nameNode(doc, el, i, name) {
+    for (const root of [el, doc.getElementById(`js_cityLocation${i}TitleText`)]) {
+        if (!root) continue;
+        const walker = doc.createTreeWalker(root, 4 /* text */);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+            if (n.parentElement.closest('.tnt_world')) continue;
+            const t = n.nodeValue.trim();
+            if (t === name || t.endsWith(` - ${name}`)) return n;
+        }
+    }
+    return null;
+}
+
+// Writes into the town labels what `look(city)` says: { owner, color } (color: bold in that colour), or null for the game's own label.
+// A label that grew is moved back so it stays centred where it was.
+export function labelTowns(look, doc = document, cities = screenCities()) {
+    cities.forEach((c, i) => {
+        const el = c && Number(c.id) > 0 ? doc.getElementById(`cityLocation${i}`) : null;
+        const node = el && c.name ? nameNode(doc, el, i, String(c.name)) : null;
+        if (!node) return;
+        const want = look(c), text = want ? `${want.owner} - ${c.name}` : String(c.name), label = node.parentElement;
+        const banner = label.closest('[id$="TitleScroll"]') || label;
+        if (node.nodeValue.trim() !== text) {
+            banner.style.marginLeft = '';
+            const mid = () => { const r = banner.getBoundingClientRect(); return r.left + r.width / 2; };
+            const before = mid();
+            node.nodeValue = text;
+            label.style.whiteSpace = want ? 'nowrap' : '';
+            const k = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1, moved = (mid() - before) / (k || 1);
+            if (want && Math.abs(moved) > 1) banner.style.marginLeft = `${(parseFloat(getComputedStyle(banner).marginLeft) || 0) - moved}px`;
+        }
+        for (const [prop, value] of [['color', want?.color], ['font-weight', want?.color && 'bold']]) {
+            if (value) label.style.setProperty(prop, value, 'important'); else label.style.removeProperty(prop);
+        }
+    });
 }
