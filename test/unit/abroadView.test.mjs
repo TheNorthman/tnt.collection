@@ -30,3 +30,9 @@ test('line breaks inside the tags, as the game sends them', () => {
     assert.deepEqual(r, parseAbroad([['changeView', ['relatedCities', html]]]));
     assert.equal(r.rows.length, 2);
 });
+
+test('a row keeps its withdraw link and its change-home form', () => {
+    const [army] = parseAbroad([['changeView', ['relatedCities', html]]]).rows;
+    assert.equal(army.withdraw, 'action=transportOperations&function=abortFleetOperation&oldView=relatedCities&eventId=5&cityId=99');
+    assert.deepEqual(army.home, { fields: { armyId: '11' }, select: 'newHomeCity', towns: [1, 2] });
+});

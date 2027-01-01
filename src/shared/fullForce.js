@@ -71,3 +71,6 @@ export function forceBoxes(counts, set = BIG_FULL_ARMY) {
 export function boxColor(box) {
     return box.full ? '#3fae3f' : box.extra ? '#d9362b' : '#f08c00';
 }
+
+// the picture on a handle (a CSS background up to its colour), the same on the tables and the world view
+export const HANDLE_PICTURE = { army: '/cdn/all/both/minimized/militaryAdvisor.png) no-repeat center/20px 20px', fleet: '/cdn/all/both/characters/fleet/60x60/ship_ram_faceright.png) no-repeat center/22px 22px' };

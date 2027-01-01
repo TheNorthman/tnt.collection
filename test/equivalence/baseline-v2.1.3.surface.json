@@ -648,6 +648,9 @@
         "obj": {
          "readAbroad": {
           "fn": "o = (...a) => {\n  const run = netChain.then(() => fn(...a));\n  netChain = run.catch(() => {\n  });\n  return run;\n};"
+         },
+         "recallAbroad": {
+          "fn": "o = (...a) => {\n  const run = netChain.then(() => fn(...a));\n  netChain = run.catch(() => {\n  });\n  return run;\n};"
          }
         }
        },

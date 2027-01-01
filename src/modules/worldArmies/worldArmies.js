@@ -1,17 +1,16 @@
 // worldArmies: army and navy buttons beside the islands of the world view (Ronny, 2027-01-01). Drag a button onto another island to
-// get the list of towns there; choosing one sends the units with the game's own "Deploy troops". Only moves between own towns are
-// offered: how the game moves units into or out of a foreign town is not recorded.
+// get the list of towns there; choosing one sends the units with the game's own "Deploy troops". Units of own towns only: units
+// standing abroad are brought back from the Army and Navy tables.
 import { tnt } from '../../core/tnt.js';
 import { worldTiles, watchWorld, isWorldView } from '../../ikariam/worldView.js';
 import { unitCodeOf } from '../../ikariam/troopView.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { abroadTowns } from '../../shared/abroad.js';
 import { forcesByIsland } from '../../shared/armyMap.js';
-import { forceBoxes, boxColor, fullSet, FULL_FORCES } from '../../shared/fullForce.js';
+import { forceBoxes, boxColor, fullSet, FULL_FORCES, HANDLE_PICTURE as PICTURE } from '../../shared/fullForce.js';
 import { deployFrom, menu, bind as bindTroopSend } from '../resourceOverview/troopSend.js';
 
 // the same pictures and colours as the Big Full Army / Navy handles of the tables
-const PICTURE = { army: '/cdn/all/both/minimized/militaryAdvisor.png) no-repeat center/20px 20px', fleet: '/cdn/all/both/characters/fleet/60x60/ship_ram_faceright.png) no-repeat center/22px 22px' };
 // green when one of the towns holds a full army / navy, orange for an incomplete one, red when only units outside the set are there
 const colorOf = (kind, stacks) => {
     const set = fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults);
@@ -79,9 +78,9 @@ function offer(x, y, kind, from, to) {
     if (!targets.length) items.push({ label: 'None of your towns are on this island', off: true, run() {} });
     for (const c of targets) {
         const own = c.own;
-        items.push({ label: `${c.name}${own ? '' : ' (abroad)'}`, off: !own, sub: own ? stacks.map(s => (s.own
+        items.push({ label: `${c.name}${own ? '' : ' (abroad)'}`, sub: stacks.map(s => (s.own
             ? { label: `All ${s.total.toLocaleString()} from ${s.name}`, off: s.townId === c.id, run: () => { deployFrom(c.id, kind, { [s.townId]: s.units }).then(draw); } }
-            : { label: `${s.total.toLocaleString()} in ${s.name}: not possible from here yet`, off: true, run() {} })) : undefined, run() {} });
+            : { label: `${s.total.toLocaleString()} in ${s.name}: bring back in the ${LABEL[kind]} table`, off: true, run() {} })), run() {} });
     }
     menu(x, y, items);
 }

@@ -7,6 +7,7 @@ import { tnt } from '../../core/tnt.js';
 import { abroadTowns, byResource } from '../../shared/abroad.js';
 import { sorted as sortedBattles } from '../../shared/battles.js';
 import { goodFile, goodOfCoords } from '../../shared/townGood.js';
+import { forceBoxes, boxColor, fullSet, FULL_FORCES, HANDLE_PICTURE } from '../../shared/fullForce.js';
 import { columnKey } from './columnOrder.js';
 import { unitCodeOf } from '../../ikariam/troopView.js';
 import { groupMaxDamage } from '../../shared/damage.js';
@@ -90,6 +91,19 @@ function cellOf(key, head, t, ctx) {
     return unknown;
 }
 
+// one handle per stationed row of the shown kind, right of the table like an own town's: dragged onto an own town it brings them back
+function handles(t, kind) {
+    const force = FULL_FORCES[kind], set = fullSet(tnt.settings.get(force.setting), force.defaults);
+    const boxes = t.rows.filter(r => r.kind === kind).map(r => {
+        const counts = {};
+        for (const u of r.units) counts[unitCodeOf(u.css) || u.css] = u.n;
+        const all = forceBoxes(counts, set), best = all.find(b => b.full) || all.find(b => !b.extra) || all[0] || { extra: true };
+        const title = `From ${homeName(r.homeId)}: ${r.units.map(u => `${u.n} ${u.name}`).join(', ')}\nDrag onto one of your towns to bring them back`;
+        return `<div class="tnt_abroadbox" data-abroad-id="${t.id}" data-row="${r.id}" data-kind="${kind}" title="${esc(title)}" style="display:inline-block;box-sizing:border-box;width:26px;height:26px;margin-right:2px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${HANDLE_PICTURE[kind]},${boxColor(best)};"></div>`;
+    });
+    return boxes.length ? `<div class="tnt_fullstrip" style="position:absolute;left:100%;top:50%;margin:-13px 0 0 3px;white-space:nowrap;line-height:0;">${boxes.join('')}</div>` : '';
+}
+
 const TD = 'padding:4px;border:1px solid #000;background-color:#fdf7dd;';
 
 // html: one finished table of `type` ('resources', 'buildings', 'army', 'navy'); returns it with the Abroad rows on top
@@ -124,9 +138,11 @@ export function withAbroad(html, type) {
             const current = Number(tnt.ikariam.get.city.current?.()?.id) === t.id;
             const busy = !!ctx.buildings?.buildings.some(x => x.underConstruction);
             rows += `<tr class="tnt_abroad_row${current ? ' tnt_selected' : ''}" data-abroad-id="${t.id}"><td class="tnt_left${busy ? ' tnt_construction' : ''}" title="${esc(about)}" style="${TD}text-align:left;white-space:nowrap"><a href="#" class="tnt_city_link" data-city-id="${t.id}">${lux(good)}${esc(t.name)}</a>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ''}</td>`;
-            cells.slice(1).forEach(head => {
+            const strip = type === 'army' || type === 'navy' ? handles(t, kind) : '';
+            cells.slice(1).forEach((head, i) => {
+                const last = strip && i === cells.length - 2;
                 const [text, tip, building] = cellOf(columnKey(head) || (/data-resource="([^"]+)"/.exec(head) || [])[1] || null, head, t, ctx);
-                rows += `<td${tip ? ` title="${esc(tip)}"` : ''} style="${TD}${building ? 'background-color:#80404050;' : ''}text-align:${type === 'buildings' ? 'center' : 'right'};${text === '?' ? 'color:#9a9078;' : ''}">${text}</td>`;
+                rows += `<td${tip ? ` title="${esc(tip)}"` : ''} style="${TD}${building ? 'background-color:#80404050;' : ''}text-align:${type === 'buildings' ? 'center' : 'right'};${text === '?' ? 'color:#9a9078;' : ''}${last ? 'position:relative;' : ''}">${text}${last ? strip : ''}</td>`;
             });
             rows += '</tr>';
         }

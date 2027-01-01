@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.80
+// @version      3.6.0-dev.81
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3120,6 +3120,24 @@
   };
   var text2 = (s) => String(s ?? "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
   var unitsIn = (html) => [...html.matchAll(/<div title="([^"]*)" class="(army|fleet)button ([a-z0-9_]+)[^"]*">\s*([\d.,]+)/g)].map((m) => ({ css: m[3], name: text2(m[1]), n: num7(m[4]) })).filter((u) => u.n > 0);
+  var attr = (tag2, name) => {
+    const m = new RegExp(`\\s${name}="([^"]*)"`).exec(tag2);
+    return m ? m[1].replace(/&amp;/g, "&") : null;
+  };
+  function homeForm(tr) {
+    const form = /<form\b[\s\S]*?<\/form>/.exec(tr)?.[0] || tr;
+    const select = attr(/<select\b[^>]*>/.exec(form)?.[0] || "", "name");
+    if (!select) return null;
+    const action = attr(/<form\b[^>]*>/.exec(form)?.[0] || "", "action") || "";
+    const fields = Object.fromEntries(new URLSearchParams(action.includes("?") ? action.slice(action.indexOf("?") + 1) : ""));
+    for (const tag2 of form.match(/<input\b[^>]*>/g) || []) {
+      const n2 = attr(tag2, "name");
+      if (n2 && !/type="(submit|button)"/.test(tag2)) fields[n2] = attr(tag2, "value") ?? "";
+    }
+    delete fields.actionRequest;
+    const towns3 = (form.match(/<option\b[^>]*>/g) || []).map((o) => num7(attr(o, "value"))).filter(Boolean);
+    return { fields, select, towns: towns3 };
+  }
   function parseAbroad(arr, fallbackId = null) {
     if (!Array.isArray(arr)) return null;
     const view = arr.find((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && t[1][0] === "relatedCities");
@@ -3132,7 +3150,16 @@
       const home = (tr.match(/<option\b[^>]*>/g) || []).find((o) => /\sselected\b/.test(o));
       const gold = /class="gold">\s*([\d.,]+)/.exec(tr);
       const units = unitsIn(tr);
-      if (units.length) rows2.push({ kind: form[1] === "armyId" ? "army" : "fleet", id: Number(form[2]), homeId: home ? num7((/value="(\d+)"/.exec(home) || [])[1]) : null, goldPerHour: gold ? num7(gold[1]) : null, units });
+      const back = /["']\??([^"']*function=abortFleetOperation[^"']*)["']/.exec(tr)?.[1];
+      if (units.length) rows2.push({
+        kind: form[1] === "armyId" ? "army" : "fleet",
+        id: Number(form[2]),
+        homeId: home ? num7((/value="(\d+)"/.exec(home) || [])[1]) : null,
+        goldPerHour: gold ? num7(gold[1]) : null,
+        units,
+        withdraw: back ? back.replace(/&amp;/g, "&").replace(/^.*?\?/, "") : null,
+        home: homeForm(tr)
+      });
     }
     const retreat = /function=abortFleetOperation[^"]*?cityId=(\d+)/.exec(html);
     const town2 = /view=island&(?:amp;)?cityId=(\d+)"[^>]*>\s*([^<]*?)\s*<\/a>/.exec(html);
@@ -6068,7 +6095,7 @@
     const q = new URLSearchParams({ view, cityId: String(cityId), position: String(position), backgroundView: "city", currentCityId: String(cityId), templateView: view, actionRequest: String(token ?? ""), ajax: "1" });
     return `/?${q.toString()}`;
   }
-  var attr = (tag2, name) => {
+  var attr2 = (tag2, name) => {
     const m = new RegExp(`\\s${name}=(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+?)(?=\\s|/?>))`).exec(tag2);
     return m ? m[1] ?? m[2] ?? m[3] : void 0;
   };
@@ -6106,8 +6133,8 @@
     const hidden = {}, fields = [], units = {};
     const inputs = [...html.matchAll(/<input\b[^>]*>/g)];
     for (const m of inputs) {
-      const name = attr(m[0], "name");
-      if (attr(m[0], "type") === "hidden" && name && name !== "actionRequest") hidden[name] = attr(m[0], "value") ?? "";
+      const name = attr2(m[0], "name");
+      if (attr2(m[0], "type") === "hidden" && name && name !== "actionRequest") hidden[name] = attr2(m[0], "value") ?? "";
     }
     const add = (id, list) => {
       if (!/^\d{3}$/.test(id || "") || fields.includes(id)) return;
@@ -6119,12 +6146,12 @@
       const slot = /^js_(\w+?)BuyTextfield(\d+)$/.exec(key2);
       if (!slot) continue;
       const [, p, n2] = slot, help = tpl[`js_${p}UnitHelp${n2}`];
-      const input = inputs.find((m) => attr(m[0], "id") === key2);
-      const id = String(field?.name || input && attr(input[0], "name") || (/(?:unit|ship)Id=(\d{3})/.exec(help?.href ?? content(help)) || [])[1] || "");
+      const input = inputs.find((m) => attr2(m[0], "id") === key2);
+      const id = String(field?.name || input && attr2(input[0], "name") || (/(?:unit|ship)Id=(\d{3})/.exec(help?.href ?? content(help)) || [])[1] || "");
       add(id, content(tpl[`js_${p}Costs${n2}`]));
     }
-    const boxes = inputs.filter((m) => /^\d{3}$/.test(attr(m[0], "name") || "") && attr(m[0], "type") !== "hidden");
-    boxes.forEach((m, i) => add(attr(m[0], "name"), (/class="costs"[^>]*>\s*(<ul[\s\S]*?<\/ul>)/.exec(html.slice(m.index, boxes[i + 1]?.index ?? html.length)) || [])[1] || ""));
+    const boxes = inputs.filter((m) => /^\d{3}$/.test(attr2(m[0], "name") || "") && attr2(m[0], "type") !== "hidden");
+    boxes.forEach((m, i) => add(attr2(m[0], "name"), (/class="costs"[^>]*>\s*(<ul[\s\S]*?<\/ul>)/.exec(html.slice(m.index, boxes[i + 1]?.index ?? html.length)) || [])[1] || ""));
     return Object.keys(units).length ? { hidden, fields, units, owned: ownedFromTemplate(tpl, html) } : null;
   }
   function trainSample(reply) {
@@ -6547,7 +6574,10 @@
   }
   var refreshTroopsQ = serial(refreshTroops);
   async function readAbroad(townId) {
-    if (!townId) return false;
+    return !!await fetchAbroad(townId);
+  }
+  async function fetchAbroad(townId) {
+    if (!townId) return null;
     const q = new URLSearchParams({ view: "relatedCities", activeTab: "tabUnits", cityId: String(townId), currentCityId: String(townId), backgroundView: "city", templateView: "relatedCities", actionRequest: String(currentToken() ?? ""), ajax: "1" });
     const ctl = new AbortController(), timer3 = setTimeout(() => ctl.abort(), 12e3);
     let text3;
@@ -6555,7 +6585,7 @@
       const res = await fetch(`/?${q.toString()}`, { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" }, signal: ctl.signal });
       text3 = await res.text();
     } catch (e) {
-      return false;
+      return null;
     } finally {
       clearTimeout(timer3);
     }
@@ -6564,13 +6594,59 @@
     try {
       arr = JSON.parse(text3);
     } catch (e) {
-      return false;
+      return null;
     }
     const ab = parseAbroad(arr);
     tnt.debug?.report?.(`abroad: read by TNT (town ${townId})`, { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), length: text3.length, parsed: ab, html: String(arr.find((t) => Array.isArray(t) && t[0] === "changeView")?.[1]?.[1] ?? "").replace(/\s+/g, " ").slice(0, 5e3) });
-    if (!ab || ab.cityId !== Number(townId)) return false;
+    if (!ab || ab.cityId !== Number(townId)) return null;
     tnt.core.bus.emit("ikariam:abroad.seen", ab, "ikariam");
-    return true;
+    return ab;
+  }
+  async function recallAbroad({ townId, rowId, kind, toId }) {
+    const town2 = Number(townId), to = Number(toId);
+    const find2 = (ab) => ab?.rows.find((r) => r.id === Number(rowId) && r.kind === kind);
+    const fail = (text3, reason = text3) => {
+      issue("failed", { command: "troops.withdraw", srcId: town2, dstId: to, reason });
+      return { ok: false, text: text3 };
+    };
+    const call = async (url, init) => {
+      const ctl = new AbortController(), timer3 = setTimeout(() => ctl.abort(), 2e4);
+      try {
+        const res = await fetch(url, { credentials: "same-origin", signal: ctl.signal, ...init, headers: { "X-Requested-With": "XMLHttpRequest", ...init?.headers || {} } });
+        const text3 = await res.text();
+        keepToken(text3);
+        return text3;
+      } catch (e) {
+        return null;
+      } finally {
+        clearTimeout(timer3);
+      }
+    };
+    const said = (text3) => {
+      const r = parseSendReply(String(text3 || ""));
+      return r.text ? ` The game says: ${r.text}` : "";
+    };
+    let row = find2(await fetchAbroad(town2));
+    if (!row) return fail("those units are no longer in that town");
+    if (!row.withdraw) return fail("no withdraw button found in the game's window");
+    const common = () => ({ actionRequest: String(currentToken() ?? ""), currentCityId: String(town2), backgroundView: "city", templateView: "relatedCities", ajax: "1" });
+    if (row.homeId !== to) {
+      if (!row.home || !row.home.towns.includes(to)) return fail("the game does not offer that town as their home town");
+      const body = new URLSearchParams({ action: "transportOperations", function: "changeHomeCityOfMilitary", ...row.home.fields, [row.home.select]: String(to), ...common() }).toString();
+      const reply2 = await call("/index.php", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" }, body });
+      tnt.debug?.report?.("abroad: change home town", { town: town2, to, sent: body.replace(/actionRequest=[^&]*/, "actionRequest=x"), reply: String(reply2).slice(0, 1500) });
+      row = find2(await fetchAbroad(town2));
+      if (row?.homeId !== to) return fail(`their home town was not changed, nothing was moved.${said(reply2)}`, "home not changed");
+    }
+    const query = new URLSearchParams(row.withdraw);
+    for (const [k, v] of Object.entries(common())) query.set(k, v);
+    const reply = await call(`/index.php?${query.toString()}`);
+    tnt.debug?.report?.("abroad: withdraw", { town: town2, to, sent: row.withdraw, reply: String(reply).slice(0, 1500) });
+    const after = await fetchAbroad(town2);
+    if (after && find2(after)) return fail(`the units are still there.${said(reply)}`, "still there");
+    issue("issued", { command: "troops.withdraw", srcId: town2, dstId: to });
+    afterOrder();
+    return { ok: true, checked: !!after };
   }
   function afterOrder() {
     try {
@@ -6893,7 +6969,7 @@
     header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: serial(prepareTransport), send: serial(sendTransport) },
     fleet: { refresh: refreshFleetQ, afterSend },
-    military: { readAbroad: serial(readAbroad) },
+    military: { readAbroad: serial(readAbroad), recallAbroad: serial(recallAbroad) },
     troops: { refresh: refreshTroopsQ, afterOrder, deploy: serial(deployTroops) },
     training: { read: serial(readTraining), order: serial(orderTraining) },
     wine: { read: serial(readWine), set: serial(setWine) },
@@ -8718,13 +8794,13 @@ ${line}
     happy: { src: `${BASE}smilies/happy.png`, text: "satisfaction", h: 16 }
     // the game's own smiley (same pictures as the Happiness column)
   };
-  var attr2 = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  var attr3 = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   function icon(name, title) {
     const d = TNT_ICONS[name];
     if (!d) return "";
-    const t = attr2(title || d.text);
+    const t = attr3(title || d.text);
     if (d.char) return `<span title="${t}" style="font-size:13px;line-height:1;vertical-align:middle;">${d.char}</span>`;
-    return `<img src="${d.src}" alt="${attr2(d.text)}" title="${t}" style="height:${d.h || 14}px;width:auto;max-width:100%;object-fit:contain;vertical-align:middle;" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
+    return `<img src="${d.src}" alt="${attr3(d.text)}" title="${t}" style="height:${d.h || 14}px;width:auto;max-width:100%;object-fit:contain;vertical-align:middle;" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
   }
   var GOOD_FILE = { 1: "wine", 2: "marble", 3: "crystal", 4: "sulfur" };
   function cityLabel(city, fallback = "?", plain2 = false) {
@@ -9958,7 +10034,7 @@ ${line}
       const pts = seriesOf(r, mk2).map(([t, p]) => ({ t, p })).filter((x) => x.t >= from);
       return pts.length >= 2 ? { name: r.name, pts, gain: pts[pts.length - 1].p - pts[0].p, pct: pts[0].p > 0 ? (pts[pts.length - 1].p - pts[0].p) / pts[0].p * 100 : 0 } : null;
     }).filter(Boolean).sort((a, b) => a.gain - b.gain).slice(0, Math.max(5, Number(opt("icGraphLines", 60)) || 60));
-    const chip2 = (attr3, k, label, on) => `<span class="tntToggle${on ? " on" : ""}" ${attr3}="${k}">${label}</span>`;
+    const chip2 = (attr4, k, label, on) => `<span class="tntToggle${on ? " on" : ""}" ${attr4}="${k}">${label}</span>`;
     const ctlHead = (t) => `<div style="margin:7px 0 2px;padding-top:4px;border-top:1px solid ${COLOR.dim};font-size:10.5px;font-weight:bold;letter-spacing:.4px;text-transform:uppercase;color:#542C0F">${t}</div>`;
     const metricBar = `${full ? ctlHead("Statistic").replace("margin:7px 0 2px;padding-top:4px;border-top:1px solid " + COLOR.dim + ";", "margin:0 0 2px;") : ""}<div style="margin:2px 0">${METRICS.map(([k, l]) => chip2("data-graph-metric", k, l, mk2 === k)).join("")}</div>`;
     const rangeBar = full ? `${ctlHead("Period")}<div style="margin:2px 0">${RANGES.map(([d, l]) => chip2("data-graph-range", d, l, days === d)).join("")}</div>` : "";
@@ -13185,7 +13261,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     const style = ((/style="([^"]*)"/.exec(open) || [])[1] || "padding:4px;").replace(/(^|;)\s*(background-color|border|color)\s*:[^;]*/g, "$1");
     return `<td class="${cls}" style="${style};border:1px solid ${BG} !important;background-color:${BG} !important;${extra}"><div class="tnt_cfg_rel"><span style="visibility:hidden">${innerOf(orig)}</span>${over ? `<div class="tnt_cfg_over">${over}</div>` : ""}</div></td>`;
   };
-  var textInput = (attr3, value, title) => `<input type="text" class="tnt_cfg_input" ${attr3} value="${esc5(value)}" title="${esc5(title)}">`;
+  var textInput = (attr4, value, title) => `<input type="text" class="tnt_cfg_input" ${attr4} value="${esc5(value)}" title="${esc5(title)}">`;
   var qkGroup = (qk) => qk.split(":")[0];
   function optionLines(tableId2, o) {
     const hide = {
@@ -13385,6 +13461,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   function boxColor(box2) {
     return box2.full ? "#3fae3f" : box2.extra ? "#d9362b" : "#f08c00";
   }
+  var HANDLE_PICTURE = { army: "/cdn/all/both/minimized/militaryAdvisor.png) no-repeat center/20px 20px", fleet: "/cdn/all/both/characters/fleet/60x60/ship_ram_faceright.png) no-repeat center/22px 22px" };
 
   // src/shared/buildPlan.js
   var BUILD_RESOURCES = ["wood", "wine", "marble", "crystal", "sulfur"];
@@ -13449,7 +13526,15 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   var selKind = null;
   var bound = false;
   var TABLES = "#tnt_army_table, #tnt_navy_table";
-  var cityName = (id) => tnt.data.storage.city?.[id]?.name || String(id);
+  var cityName = (id) => {
+    const own = tnt.data.storage.city?.[id]?.name;
+    if (own) return own;
+    try {
+      return (tnt.ikariam.get.city.list() || []).find((c) => String(c.id) === String(id))?.name || String(id);
+    } catch (e) {
+      return String(id);
+    }
+  };
   function toast2(msg) {
     let t = document.getElementById("tntShipToast");
     if (!t) {
@@ -13561,6 +13646,32 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     toast2(`Deployed ${lines2.join("; ")}`);
     clear();
   }
+  function askWithdraw({ townId, rowId, kind, toId }) {
+    const row = tnt.ikariam.get.military?.abroad?.()?.[townId]?.rows?.find((r) => r.id === rowId && r.kind === kind);
+    if (!row) {
+      toast2('TNT: press "Read again" first, those units are not in the last reading.');
+      return;
+    }
+    const units = row.units.map((u) => `${u.n} ${u.name}`).join(", ");
+    const d = planShell(`Bring back from ${cityName(townId)}`, "Withdraw");
+    const via = String(row.homeId) === String(toId) ? "" : ` Their home town changes from ${cityName(row.homeId)} to ${cityName(toId)} first.`;
+    d.querySelector("[data-body]").textContent = `Withdraw ${units} to ${cityName(toId)}? All of them go.${via} If these are your last units there, an occupation or blockade may end.`;
+    const go = d.querySelector('[data-a="go"]');
+    go.disabled = false;
+    d.onclick = async (e) => {
+      const a = e.target.dataset?.a;
+      if (a === "no") d.remove();
+      if (a !== "go" || go.disabled) return;
+      d.remove();
+      toast2(`TNT: withdrawing from ${cityName(townId)}\u2026`);
+      const r = await tnt.ikariam.do.military.recallAbroad({ townId, rowId, kind, toId });
+      toast2(r.ok ? `Withdrawn: ${units}, ${cityName(townId)} \u2192 ${cityName(toId)}${r.checked ? "" : " (the town could not be read back, check it in the game)"}` : `TNT: ${r.text}`);
+      try {
+        tnt.dataCollector.show();
+      } catch (err) {
+      }
+    };
+  }
   var drag = null;
   var tableId = (kind) => kind === "army" ? "tnt_army_table" : "tnt_navy_table";
   var lit = null;
@@ -13593,36 +13704,43 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       drag.box.style.opacity = ".35";
     }
     const table = document.getElementById(tableId(drag.kind));
-    const tr = [...table?.querySelectorAll("tr[data-city-id]") || []].find((r) => {
+    const rowsOf = drag.abroad ? "tr[data-city-id]" : "tr[data-city-id], tr[data-abroad-id]";
+    const idOf2 = (r) => r.dataset.cityId || r.dataset.abroadId;
+    const tr = [...table?.querySelectorAll(rowsOf) || []].find((r) => {
       const b = r.getBoundingClientRect();
       return e.clientY >= b.top && e.clientY < b.bottom;
     });
     let left = e.clientX - 13, top = e.clientY - 13;
     if (tr) {
-      const b = tr.getBoundingClientRect(), own = String(tr.dataset.cityId) === drag.src;
+      const b = tr.getBoundingClientRect(), own = String(idOf2(tr)) === drag.src;
       const strip3 = own ? null : tr.querySelector(".tnt_fullstrip");
       left = own ? drag.box.getBoundingClientRect().left : strip3 ? strip3.getBoundingClientRect().right + 1 : table.getBoundingClientRect().right + 3;
       top = (b.top + b.bottom) / 2 - 13;
     }
     drag.ghost.style.left = `${left}px`;
     drag.ghost.style.top = `${top}px`;
-    drag.dst = tr && String(tr.dataset.cityId) !== drag.src ? tr.dataset.cityId : null;
+    drag.dst = tr && String(idOf2(tr)) !== drag.src ? idOf2(tr) : null;
     light(drag.dst ? tr : null);
   }
   function bindDrag() {
     document.addEventListener("pointerdown", (e) => {
-      const box2 = e.button === 0 && e.target.closest?.(".tnt_fullbox");
+      const box2 = e.button === 0 && e.target.closest?.(".tnt_fullbox, .tnt_abroadbox");
       if (!box2) return;
       e.preventDefault();
       endDrag();
-      drag = { kind: box2.dataset.kind, src: String(box2.dataset.cityId), index: Number(box2.dataset.box), box: box2, x: e.clientX, y: e.clientY, ghost: null, dst: null };
+      const abroad = box2.classList.contains("tnt_abroadbox");
+      drag = { abroad, row: Number(box2.dataset.row), kind: box2.dataset.kind, src: String(abroad ? box2.dataset.abroadId : box2.dataset.cityId), index: Number(box2.dataset.box), box: box2, x: e.clientX, y: e.clientY, ghost: null, dst: null };
     });
     document.addEventListener("pointermove", moveDrag);
     document.addEventListener("pointerup", () => {
       if (!drag) return;
-      const { kind, src, index, dst } = drag;
+      const { kind, src, index, dst, abroad, row } = drag;
       endDrag();
       if (!dst) return;
+      if (abroad) {
+        askWithdraw({ townId: Number(src), rowId: row, kind, toId: Number(dst) });
+        return;
+      }
       const force = FULL_FORCES[kind], box2 = forceBoxes(tnt.data.storage.city?.[src]?.[kind], fullSet(tnt.settings.get(force.setting), force.defaults))[index];
       if (box2) deployFrom(dst, kind, { [src]: box2.units });
     });
@@ -14236,6 +14354,18 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     if (TNT_BUILDING_DEFINITIONS.some((d) => d.key === key2)) return level([key2]);
     return unknown;
   }
+  function handles(t, kind) {
+    const force = FULL_FORCES[kind], set = fullSet(tnt.settings.get(force.setting), force.defaults);
+    const boxes = t.rows.filter((r) => r.kind === kind).map((r) => {
+      const counts = {};
+      for (const u of r.units) counts[unitCodeOf(u.css) || u.css] = u.n;
+      const all = forceBoxes(counts, set), best = all.find((b) => b.full) || all.find((b) => !b.extra) || all[0] || { extra: true };
+      const title = `From ${homeName(r.homeId)}: ${r.units.map((u) => `${u.n} ${u.name}`).join(", ")}
+Drag onto one of your towns to bring them back`;
+      return `<div class="tnt_abroadbox" data-abroad-id="${t.id}" data-row="${r.id}" data-kind="${kind}" title="${esc6(title)}" style="display:inline-block;box-sizing:border-box;width:26px;height:26px;margin-right:2px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${HANDLE_PICTURE[kind]},${boxColor(best)};"></div>`;
+    });
+    return boxes.length ? `<div class="tnt_fullstrip" style="position:absolute;left:100%;top:50%;margin:-13px 0 0 3px;white-space:nowrap;line-height:0;">${boxes.join("")}</div>` : "";
+  }
   var TD = "padding:4px;border:1px solid #000;background-color:#fdf7dd;";
   function withAbroad(html, type) {
     bind3();
@@ -14269,9 +14399,11 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const current = Number(tnt.ikariam.get.city.current?.()?.id) === t.id;
         const busy = !!ctx.buildings?.buildings.some((x) => x.underConstruction);
         rows2 += `<tr class="tnt_abroad_row${current ? " tnt_selected" : ""}" data-abroad-id="${t.id}"><td class="tnt_left${busy ? " tnt_construction" : ""}" title="${esc6(about2)}" style="${TD}text-align:left;white-space:nowrap"><a href="#" class="tnt_city_link" data-city-id="${t.id}">${lux(good2)}${esc6(t.name)}</a>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ""}</td>`;
-        cells2.slice(1).forEach((head) => {
+        const strip3 = type === "army" || type === "navy" ? handles(t, kind) : "";
+        cells2.slice(1).forEach((head, i) => {
+          const last2 = strip3 && i === cells2.length - 2;
           const [text3, tip2, building] = cellOf(columnKey(head) || (/data-resource="([^"]+)"/.exec(head) || [])[1] || null, head, t, ctx);
-          rows2 += `<td${tip2 ? ` title="${esc6(tip2)}"` : ""} style="${TD}${building ? "background-color:#80404050;" : ""}text-align:${type === "buildings" ? "center" : "right"};${text3 === "?" ? "color:#9a9078;" : ""}">${text3}</td>`;
+          rows2 += `<td${tip2 ? ` title="${esc6(tip2)}"` : ""} style="${TD}${building ? "background-color:#80404050;" : ""}text-align:${type === "buildings" ? "center" : "right"};${text3 === "?" ? "color:#9a9078;" : ""}${last2 ? "position:relative;" : ""}">${text3}${last2 ? strip3 : ""}</td>`;
         });
         rows2 += "</tr>";
       }
@@ -14344,7 +14476,6 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   var groupTh = (group, span, label) => `<th colspan="${span}" class="tnt_category_header tnt_group_header" draggable="true" data-group="${group}" title="Drag to reorder" style="${GROUP_TH_STYLE}">${label}</th>`;
   var tag = (n2, color2, title) => n2 ? `<span style="display:block;color:${color2};" title="${title}">+${n2.toLocaleString()}</span>` : '<span style="display:block;">&nbsp;</span>';
   var unitTags = (come, train, titleCome, titleTrain) => come || train ? `<span style="float:left;text-align:left;font-size:9px;font-weight:normal;line-height:8px;margin:-2px 0 0;position:relative;">${tag(train, "#c0392b", titleTrain)}<span style="display:block;position:relative;top:2px;">${tag(come, "#2a7a2a", titleCome)}</span></span>` : "";
-  var HANDLE_PICTURE = { army: "/cdn/all/both/minimized/militaryAdvisor.png) no-repeat center/20px 20px", fleet: "/cdn/all/both/characters/fleet/60x60/ship_ram_faceright.png) no-repeat center/22px 22px" };
   var fullSetOf = (kind) => fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults);
   var forceHandles = (kind, counts, cityId) => {
     const boxes = forceBoxes(counts, fullSetOf(kind));
@@ -14995,12 +15126,12 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         });
         html += `<td class="tnt_unit tnt_${kind}_sum${known5 && sum3 ? tipCell(kind === "army" ? "army" : "navy", cityId) : ""}"${known5 && sum3 ? ' data-sumcell="1"' : ""} style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;">${known5 ? num17(sum3) : "?"}</td>`;
         const dmg = known5 ? groupMaxDamage(city[kind]).total : 0;
-        const handles = known5 && !this.configMode[type] ? forceHandles(kind, city[kind], cityId) : "";
-        html += `<td class="tnt_unit tnt_${kind}_damage${known5 && dmg ? tipCell("damage-" + kind, cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;${handles && !showMove ? "position:relative;" : ""}">${known5 ? num17(dmg) : "?"}${showMove ? "" : handles}</td>`;
+        const handles2 = known5 && !this.configMode[type] ? forceHandles(kind, city[kind], cityId) : "";
+        html += `<td class="tnt_unit tnt_${kind}_damage${known5 && dmg ? tipCell("damage-" + kind, cityId) : ""}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;font-weight:bold;${handles2 && !showMove ? "position:relative;" : ""}">${known5 ? num17(dmg) : "?"}${showMove ? "" : handles2}</td>`;
         if (showMove) {
           const m = enRoute.per[cityId] || { n: 0, eta: null };
           const etaHtml = m.eta !== null ? `<span title="next arrival" style="position:relative;float:left;font-size:10px;font-weight:bold;margin-top:2px;">${formatDuration(m.eta)}</span>` : "";
-          html += m.n > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="troopMoves${kind === "army" ? "Army" : "Fleet"}" data-city-id="${cityId}" style="position:relative;padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;font-weight:bold;color:#000;">${stripsHtml(m.progs)}${etaHtml}<span style="position:relative;">${m.n.toLocaleString()}</span>${handles}</td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;${handles ? "position:relative;" : ""}">${handles}</td>`;
+          html += m.n > 0 ? `<td class="tnt_transport tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="troopMoves${kind === "army" ? "Army" : "Fleet"}" data-city-id="${cityId}" style="position:relative;padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;font-weight:bold;color:#000;">${stripsHtml(m.progs)}${etaHtml}<span style="position:relative;">${m.n.toLocaleString()}</span>${handles2}</td>` : `<td class="tnt_transport" data-city-id="${cityId}" style="padding:4px;text-align:right;border:1px solid #000;background-color:#fdf7dd;width:70px;min-width:70px;${handles2 ? "position:relative;" : ""}">${handles2}</td>`;
         }
         html += "</tr>";
       });
@@ -16151,7 +16282,6 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   }
 
   // src/modules/worldArmies/worldArmies.js
-  var PICTURE2 = { army: "/cdn/all/both/minimized/militaryAdvisor.png) no-repeat center/20px 20px", fleet: "/cdn/all/both/characters/fleet/60x60/ship_ram_faceright.png) no-repeat center/22px 22px" };
   var colorOf = (kind, stacks) => {
     const set = fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults);
     const boxes = stacks.flatMap((s) => forceBoxes(s.units, set));
@@ -16181,7 +16311,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     b.dataset.kind = kind;
     b.title = `${LABEL[kind]} on ${key2}
 ${stacks.map(about).join("\n")}`;
-    b.style.cssText = `position:relative;box-sizing:border-box;width:26px;height:26px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${PICTURE2[kind]},${colorOf(kind, stacks)};`;
+    b.style.cssText = `position:relative;box-sizing:border-box;width:26px;height:26px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${HANDLE_PICTURE[kind]},${colorOf(kind, stacks)};`;
     b.innerHTML = `<span style="position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);font:bold 10px Arial,sans-serif;color:#000;background:#fdf7dd;border:1px solid #542c0f;border-radius:3px;padding:0 2px;white-space:nowrap;pointer-events:none">${total.toLocaleString()}</span>`;
     return b;
   }
@@ -16226,10 +16356,10 @@ ${stacks.map(about).join("\n")}`;
     } });
     for (const c of targets) {
       const own = c.own;
-      items.push({ label: `${c.name}${own ? "" : " (abroad)"}`, off: !own, sub: own ? stacks.map((s) => s.own ? { label: `All ${s.total.toLocaleString()} from ${s.name}`, off: s.townId === c.id, run: () => {
+      items.push({ label: `${c.name}${own ? "" : " (abroad)"}`, sub: stacks.map((s) => s.own ? { label: `All ${s.total.toLocaleString()} from ${s.name}`, off: s.townId === c.id, run: () => {
         deployFrom(c.id, kind, { [s.townId]: s.units }).then(draw);
-      } } : { label: `${s.total.toLocaleString()} in ${s.name}: not possible from here yet`, off: true, run() {
-      } }) : void 0, run() {
+      } } : { label: `${s.total.toLocaleString()} in ${s.name}: bring back in the ${LABEL[kind]} table`, off: true, run() {
+      } }), run() {
       } });
     }
     menu(x, y, items);

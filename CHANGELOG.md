@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Drag armies and navies to and from towns abroad (3.6.0-dev.81)
+- Ronny: armies and navies should be draggable between his own towns and towns abroad. An own town's handle can now be dropped on an Abroad row ("Deploy troops").
+- Abroad rows in the Army and Navy tables have one handle per stationed group. Dropped on an own town, TNT asks first, then uses the Occupied Town window's own controls: change home town (when the target is not the home town), then withdraw. The window is read again after each step. The whole group moves.
+- World view: own units can also be dragged to a foreign town of the target island.
+- Unverified in the game: both directions. The two withdraw requests come from the window's markup and were never recorded.
+
 ### Abroad rows: resource order, town links, current town and building colours (3.6.0-dev.80)
 - Ronny: the Abroad towns are sorted by resource, in the order the own towns have their goods; the name is a link that switches to the town; the row of the town on screen is marked like an own town's.
 - A town with a building under way (as last seen with Show Town) has the brown building colour on its name and on the building's cell. The tables are also redrawn on a town switch.

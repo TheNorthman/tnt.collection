@@ -13,7 +13,11 @@ const sel = new Set();            // 'cityId|code'
 let selKind = null;               // 'army' | 'fleet'
 let bound = false;
 const TABLES = '#tnt_army_table, #tnt_navy_table';
-const cityName = (id) => tnt.data.storage.city?.[id]?.name || String(id);
+const cityName = (id) => {
+    const own = tnt.data.storage.city?.[id]?.name;
+    if (own) return own;
+    try { return (tnt.ikariam.get.city.list() || []).find(c => String(c.id) === String(id))?.name || String(id); } catch (e) { return String(id); }
+};
 
 function toast(msg) {
     let t = document.getElementById('tntShipToast');
@@ -101,7 +105,29 @@ export async function deployFrom(dstId, kind, bySrc) {
     clear();
 }
 
-// ---- dragging a Big Full Army / Navy handle to another town's row ----
+// ---- bringing units back from a foreign town: asked first, as it can end an occupation ----
+function askWithdraw({ townId, rowId, kind, toId }) {
+    const row = tnt.ikariam.get.military?.abroad?.()?.[townId]?.rows?.find(r => r.id === rowId && r.kind === kind);
+    if (!row) { toast('TNT: press "Read again" first, those units are not in the last reading.'); return; }
+    const units = row.units.map(u => `${u.n} ${u.name}`).join(', ');
+    const d = planShell(`Bring back from ${cityName(townId)}`, 'Withdraw');
+    const via = String(row.homeId) === String(toId) ? '' : ` Their home town changes from ${cityName(row.homeId)} to ${cityName(toId)} first.`;
+    d.querySelector('[data-body]').textContent = `Withdraw ${units} to ${cityName(toId)}? All of them go.${via} If these are your last units there, an occupation or blockade may end.`;
+    const go = d.querySelector('[data-a="go"]');
+    go.disabled = false;
+    d.onclick = async (e) => {
+        const a = e.target.dataset?.a;
+        if (a === 'no') d.remove();
+        if (a !== 'go' || go.disabled) return;
+        d.remove();
+        toast(`TNT: withdrawing from ${cityName(townId)}…`);
+        const r = await tnt.ikariam.do.military.recallAbroad({ townId, rowId, kind, toId });
+        toast(r.ok ? `Withdrawn: ${units}, ${cityName(townId)} → ${cityName(toId)}${r.checked ? '' : ' (the town could not be read back, check it in the game)'}` : `TNT: ${r.text}`);
+        try { tnt.dataCollector.show(); } catch (err) { /* redrawn at the next update */ }
+    };
+}
+
+// ---- dragging a handle to another town's row: an own town's Big Full Army / Navy, or units standing in a foreign town ----
 // Own pointer handling instead of the browser's drag and drop: only the height of the pointer counts, the handle snaps to that row.
 let drag = null;   // { kind, src, index, box, x, y, ghost, dst }
 const tableId = (kind) => (kind === 'army' ? 'tnt_army_table' : 'tnt_navy_table');
@@ -133,33 +159,38 @@ function moveDrag(e) {
     }
     // looked up on every move: the table may have been redrawn meanwhile
     const table = document.getElementById(tableId(drag.kind));
-    const tr = [...(table?.querySelectorAll('tr[data-city-id]') || [])].find(r => { const b = r.getBoundingClientRect(); return e.clientY >= b.top && e.clientY < b.bottom; });
+    // units abroad can only be brought to an own town; own units can also go to a foreign one
+    const rowsOf = drag.abroad ? 'tr[data-city-id]' : 'tr[data-city-id], tr[data-abroad-id]';
+    const idOf = (r) => r.dataset.cityId || r.dataset.abroadId;
+    const tr = [...(table?.querySelectorAll(rowsOf) || [])].find(r => { const b = r.getBoundingClientRect(); return e.clientY >= b.top && e.clientY < b.bottom; });
     let left = e.clientX - 13, top = e.clientY - 13;
     if (tr) {
-        const b = tr.getBoundingClientRect(), own = String(tr.dataset.cityId) === drag.src;
+        const b = tr.getBoundingClientRect(), own = String(idOf(tr)) === drag.src;
         const strip = own ? null : tr.querySelector('.tnt_fullstrip');   // next to the handles the target town already has
         left = own ? drag.box.getBoundingClientRect().left : strip ? strip.getBoundingClientRect().right + 1 : table.getBoundingClientRect().right + 3;
         top = (b.top + b.bottom) / 2 - 13;
     }
     drag.ghost.style.left = `${left}px`;
     drag.ghost.style.top = `${top}px`;
-    drag.dst = tr && String(tr.dataset.cityId) !== drag.src ? tr.dataset.cityId : null;
+    drag.dst = tr && String(idOf(tr)) !== drag.src ? idOf(tr) : null;
     light(drag.dst ? tr : null);
 }
 function bindDrag() {
     document.addEventListener('pointerdown', (e) => {
-        const box = e.button === 0 && e.target.closest?.('.tnt_fullbox');
+        const box = e.button === 0 && e.target.closest?.('.tnt_fullbox, .tnt_abroadbox');
         if (!box) return;
         e.preventDefault();   // no text selection while dragging
         endDrag();
-        drag = { kind: box.dataset.kind, src: String(box.dataset.cityId), index: Number(box.dataset.box), box, x: e.clientX, y: e.clientY, ghost: null, dst: null };
+        const abroad = box.classList.contains('tnt_abroadbox');
+        drag = { abroad, row: Number(box.dataset.row), kind: box.dataset.kind, src: String(abroad ? box.dataset.abroadId : box.dataset.cityId), index: Number(box.dataset.box), box, x: e.clientX, y: e.clientY, ghost: null, dst: null };
     });
     document.addEventListener('pointermove', moveDrag);
     document.addEventListener('pointerup', () => {
         if (!drag) return;
-        const { kind, src, index, dst } = drag;
+        const { kind, src, index, dst, abroad, row } = drag;
         endDrag();
         if (!dst) return;
+        if (abroad) { askWithdraw({ townId: Number(src), rowId: row, kind, toId: Number(dst) }); return; }
         // the handle is worked out again: the counts may have changed while it was dragged
         const force = FULL_FORCES[kind], box = forceBoxes(tnt.data.storage.city?.[src]?.[kind], fullSet(tnt.settings.get(force.setting), force.defaults))[index];
         if (box) deployFrom(dst, kind, { [src]: box.units });

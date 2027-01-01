@@ -312,22 +312,60 @@ async function refreshTroops() {
 const refreshTroopsQ = serial(refreshTroops);
 
 // Read-only: the "Occupied Town" window of one foreign town, fetched like the game's own request but never shown ("abroad.seen").
-async function readAbroad(townId) {
-    if (!townId) return false;
+async function readAbroad(townId) { return !!(await fetchAbroad(townId)); }
+// the same, giving what the window says (null when it could not be read)
+async function fetchAbroad(townId) {
+    if (!townId) return null;
     // as the game asks it: the occupied town is named as the current one too; naming an own town gave a window without our units
     const q = new URLSearchParams({ view: 'relatedCities', activeTab: 'tabUnits', cityId: String(townId), currentCityId: String(townId), backgroundView: 'city', templateView: 'relatedCities', actionRequest: String(currentToken() ?? ''), ajax: '1' });
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
     let text;
     try { const res = await fetch(`/?${q.toString()}`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); text = await res.text(); }
-    catch (e) { return false; }
+    catch (e) { return null; }
     finally { clearTimeout(timer); }
     keepToken(text);
-    let arr; try { arr = JSON.parse(text); } catch (e) { return false; }
+    let arr; try { arr = JSON.parse(text); } catch (e) { return null; }
     const ab = parseAbroad(arr);
     tnt.debug?.report?.(`abroad: read by TNT (town ${townId})`, { at: new Date().toTimeString().slice(0, 8), length: text.length, parsed: ab, html: String(arr.find(t => Array.isArray(t) && t[0] === 'changeView')?.[1]?.[1] ?? '').replace(/\s+/g, ' ').slice(0, 5000) });
-    if (!ab || ab.cityId !== Number(townId)) return false;
+    if (!ab || ab.cityId !== Number(townId)) return null;
     tnt.core.bus.emit('ikariam:abroad.seen', ab, 'ikariam');
-    return true;
+    return ab;
+}
+// Bring units back from a foreign town with the window's own controls: when the target is not their home town, the row's "change home town"
+// form is sent first, then the row's "withdraw" link (the units go to their home town). Each step is checked by reading the window again.
+// The whole row moves: the game has no amounts here. Requests taken from the window's markup, not yet recorded from the game.
+async function recallAbroad({ townId, rowId, kind, toId }) {
+    const town = Number(townId), to = Number(toId);
+    const find = (ab) => ab?.rows.find(r => r.id === Number(rowId) && r.kind === kind);
+    const fail = (text, reason = text) => { issue('failed', { command: 'troops.withdraw', srcId: town, dstId: to, reason }); return { ok: false, text }; };
+    const call = async (url, init) => {
+        const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
+        try { const res = await fetch(url, { credentials: 'same-origin', signal: ctl.signal, ...init, headers: { 'X-Requested-With': 'XMLHttpRequest', ...(init?.headers || {}) } }); const text = await res.text(); keepToken(text); return text; }
+        catch (e) { return null; }
+        finally { clearTimeout(timer); }
+    };
+    const said = (text) => { const r = parseSendReply(String(text || '')); return r.text ? ` The game says: ${r.text}` : ''; };
+    let row = find(await fetchAbroad(town));
+    if (!row) return fail('those units are no longer in that town');
+    if (!row.withdraw) return fail('no withdraw button found in the game\'s window');
+    const common = () => ({ actionRequest: String(currentToken() ?? ''), currentCityId: String(town), backgroundView: 'city', templateView: 'relatedCities', ajax: '1' });
+    if (row.homeId !== to) {
+        if (!row.home || !row.home.towns.includes(to)) return fail('the game does not offer that town as their home town');
+        const body = new URLSearchParams({ action: 'transportOperations', function: 'changeHomeCityOfMilitary', ...row.home.fields, [row.home.select]: String(to), ...common() }).toString();
+        const reply = await call('/index.php', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' }, body });
+        tnt.debug?.report?.('abroad: change home town', { town, to, sent: body.replace(/actionRequest=[^&]*/, 'actionRequest=x'), reply: String(reply).slice(0, 1500) });
+        row = find(await fetchAbroad(town));
+        if (row?.homeId !== to) return fail(`their home town was not changed, nothing was moved.${said(reply)}`, 'home not changed');
+    }
+    const query = new URLSearchParams(row.withdraw);
+    for (const [k, v] of Object.entries(common())) query.set(k, v);
+    const reply = await call(`/index.php?${query.toString()}`);
+    tnt.debug?.report?.('abroad: withdraw', { town, to, sent: row.withdraw, reply: String(reply).slice(0, 1500) });
+    const after = await fetchAbroad(town);
+    if (after && find(after)) return fail(`the units are still there.${said(reply)}`, 'still there');
+    issue('issued', { command: 'troops.withdraw', srcId: town, dstId: to });
+    afterOrder();
+    return { ok: true, checked: !!after };
 }
 function afterOrder() { try { tnt.ikariam.lastOrderAt = Date.now(); } catch (e) { /* only a hint: the departure time of the new movement */ } [800, 5000].forEach(t => setTimeout(() => { Promise.resolve(refreshTroopsQ()).catch(() => {}); }, t)); return true; }
 const refreshFleetQ = serial(refreshFleet);
@@ -598,7 +636,7 @@ tnt.ikariam.do = {
     header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: serial(prepareTransport), send: serial(sendTransport) },
     fleet: { refresh: refreshFleetQ, afterSend },
-    military: { readAbroad: serial(readAbroad) },
+    military: { readAbroad: serial(readAbroad), recallAbroad: serial(recallAbroad) },
     troops: { refresh: refreshTroopsQ, afterOrder, deploy: serial(deployTroops) },
     training: { read: serial(readTraining), order: serial(orderTraining) },
     wine: { read: serial(readWine), set: serial(setWine) },

@@ -5,6 +5,20 @@ const num = (s) => { const n = Number(String(s ?? '').replace(/[^\d]/g, '')); re
 const text = (s) => String(s ?? '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const unitsIn = (html) => [...html.matchAll(/<div title="([^"]*)" class="(army|fleet)button ([a-z0-9_]+)[^"]*">\s*([\d.,]+)/g)].map(m => ({ css: m[3], name: text(m[1]), n: num(m[4]) })).filter(u => u.n > 0);
 
+const attr = (tag, name) => { const m = new RegExp(`\\s${name}="([^"]*)"`).exec(tag); return m ? m[1].replace(/&amp;/g, '&') : null; };
+// the row's "change home town" form as the game would submit it: its own fields, the name of the town list and the towns it offers
+function homeForm(tr) {
+    const form = /<form\b[\s\S]*?<\/form>/.exec(tr)?.[0] || tr;
+    const select = attr(/<select\b[^>]*>/.exec(form)?.[0] || '', 'name');
+    if (!select) return null;
+    const action = attr(/<form\b[^>]*>/.exec(form)?.[0] || '', 'action') || '';
+    const fields = Object.fromEntries(new URLSearchParams(action.includes('?') ? action.slice(action.indexOf('?') + 1) : ''));
+    for (const tag of form.match(/<input\b[^>]*>/g) || []) { const n = attr(tag, 'name'); if (n && !/type="(submit|button)"/.test(tag)) fields[n] = attr(tag, 'value') ?? ''; }
+    delete fields.actionRequest;
+    const towns = (form.match(/<option\b[^>]*>/g) || []).map(o => num(attr(o, 'value'))).filter(Boolean);
+    return { fields, select, towns };
+}
+
 // fallbackId: the town TNT asked for, when the reply names none. Returns null when the reply holds no such window.
 export function parseAbroad(arr, fallbackId = null) {
     if (!Array.isArray(arr)) return null;
@@ -19,7 +33,10 @@ export function parseAbroad(arr, fallbackId = null) {
         const home = (tr.match(/<option\b[^>]*>/g) || []).find(o => /\sselected\b/.test(o));
         const gold = /class="gold">\s*([\d.,]+)/.exec(tr);
         const units = unitsIn(tr);
-        if (units.length) rows.push({ kind: form[1] === 'armyId' ? 'army' : 'fleet', id: Number(form[2]), homeId: home ? num((/value="(\d+)"/.exec(home) || [])[1]) : null, goldPerHour: gold ? num(gold[1]) : null, units });
+        // the game's own "withdraw" link of the row: the query it calls
+        const back = /["']\??([^"']*function=abortFleetOperation[^"']*)["']/.exec(tr)?.[1];
+        if (units.length) rows.push({ kind: form[1] === 'armyId' ? 'army' : 'fleet', id: Number(form[2]), homeId: home ? num((/value="(\d+)"/.exec(home) || [])[1]) : null, goldPerHour: gold ? num(gold[1]) : null, units,
+            withdraw: back ? back.replace(/&amp;/g, '&').replace(/^.*?\?/, '') : null, home: homeForm(tr) });
     }
     const retreat = /function=abortFleetOperation[^"]*?cityId=(\d+)/.exec(html);
     const town = /view=island&(?:amp;)?cityId=(\d+)"[^>]*>\s*([^<]*?)\s*<\/a>/.exec(html);

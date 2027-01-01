@@ -33,7 +33,7 @@ import { orderTableColumns, moveColumn } from './columnOrder.js';
 import { applyConfigMode, addConfigButton, HIDE_OPTION } from './configMode.js';
 import { pendingUnits, settleTraining } from '../../shared/trainingQueue.js';
 import { transferOf } from '../../shared/troopLedger.js';
-import { forceBoxes, boxColor, fullSet, FULL_FORCES } from '../../shared/fullForce.js';
+import { forceBoxes, boxColor, fullSet, FULL_FORCES, HANDLE_PICTURE } from '../../shared/fullForce.js';
 import { moodFace, empireMood } from '../../shared/mood.js';
 import { bind as bindWineMenu } from './wineMenu.js';
 import { bind as bindTroopSend, paint as paintTroopSend } from './troopSend.js';
@@ -55,7 +55,6 @@ const unitTags = (come, train, titleCome, titleTrain) => (come || train) ? `<spa
 // Big Full Army / Navy handles: square buttons hanging off the right end of a town's row, outside the table (Ronny, 2026-12-30). They sit in the
 // row's last cell; troopSend.js drags them, snapping to the row at the pointer's height. A div, not a span, and the mouse events stop here:
 // the cell's own tooltip code turns spans mouse-blind and would replace the handle's tooltip with the cell's.
-const HANDLE_PICTURE = { army: '/cdn/all/both/minimized/militaryAdvisor.png) no-repeat center/20px 20px', fleet: '/cdn/all/both/characters/fleet/60x60/ship_ram_faceright.png) no-repeat center/22px 22px' };
 const fullSetOf = (kind) => fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults);
 const forceHandles = (kind, counts, cityId) => {
     const boxes = forceBoxes(counts, fullSetOf(kind));
