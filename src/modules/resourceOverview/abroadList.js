@@ -19,6 +19,7 @@ const ROW = /<tr\b[^>]*>[\s\S]*?<\/tr>/g, CELL = /<(td|th)\b[^>]*>[\s\S]*?<\/\1>
 const STALE = 10 * 60000;
 const tried = new Map();   // town id -> when it was last asked for in this page
 let bound = false, reading = false;
+const option = (key) => tnt.settings.get(key, true) !== false;
 const isOpen = () => tnt.settings.get('abroadOpen', false) === true;
 
 function towns() {
@@ -185,7 +186,7 @@ export function withAbroad(html, type) {
     if (typeof html !== 'string' || !html.includes('tnt_subcategory_header')) return html;
     const header = (html.match(ROW) || [])[1];
     const cells = header ? header.match(CELL) || [] : [];
-    const list = cells.length > 1 ? towns() : [];
+    const list = cells.length > 1 && option('abroadShow') ? towns() : [];
     if (!list.length) return html;
     const open = isOpen(), kind = type === 'navy' ? 'fleet' : 'army';
     const total = type === 'army' || type === 'navy' ? list.reduce((a, t) => a + unitsThere(t, kind).total, 0) : 0;
@@ -193,11 +194,11 @@ export function withAbroad(html, type) {
     const head = `${TD}background-color:#DBBE8C;font-weight:bold;cursor:pointer;text-align:left;white-space:nowrap`;
     const title = `<tr class="tnt_abroad_row"><td class="tnt_abroad_head" style="${head};border-right:0">${open ? '\u25BE' : '\u25B8'} Abroad</td>`
         + `<td class="tnt_abroad_head" colspan="${cells.length - 1}" style="${head};border-left:0">${list.length} town${list.length === 1 ? '' : 's'}${total ? `, ${total.toLocaleString()} ${kind === 'army' ? 'units' : 'ships'}` : ''}`
-        + (type === 'resources' ? ' <span style="font-weight:normal">· resources = pillaged from there</span>' : '')
+        + (type === 'resources' && option('abroadLoot') ? ' <span style="font-weight:normal">· resources = pillaged from there</span>' : '')
         + (open ? ` <span class="tnt_abroad_read" style="float:right;font-weight:normal;text-decoration:underline">${reading ? 'Reading...' : 'Read again'}</span>` : '') + '</td></tr>';
     let rows = title;
     if (open) {
-        const battles = type === 'resources' && tnt.data.storage.battles?.battles ? sortedBattles(tnt.data.storage.battles) : [];
+        const battles = type === 'resources' && option('abroadLoot') && tnt.data.storage.battles?.battles ? sortedBattles(tnt.data.storage.battles) : [];
         const ownNames = Object.values(tnt.data.storage.city || {}).map(c => c && c.name).filter(Boolean);
         const seenTowns = tnt.ikariam.get.military?.foreignTowns?.() || {};
         const settings = tnt.settings.getResourceDisplaySettings?.() || {};
@@ -213,7 +214,7 @@ export function withAbroad(html, type) {
             const busy = !!ctx.buildings?.buildings.some(x => x.underConstruction);
             rows += `<tr class="tnt_abroad_row ${t.occupied ? 'tnt_abroad_occupied' : 'tnt_abroad_guest'}${current ? ' tnt_selected' : ''}" data-abroad-id="${t.id}"><td class="tnt_left${busy ? ' tnt_construction' : ''}" title="${esc(about)}" style="${TD}text-align:left;white-space:nowrap"><a href="#" class="tnt_city_link" data-city-id="${t.id}">${lux(good)}${esc(t.name)}</a>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ''}</td>`;
             const strip = type === 'army' || type === 'navy' ? handles(t, kind) : '';
-            const foe = (type === 'army' || type === 'navy') && t.readAt ? garrisonThere(t, kind) : null;
+            const foe = (type === 'army' || type === 'navy') && t.readAt && option('abroadCompare') ? garrisonThere(t, kind) : null;
             const coming = foe ? unitsComing(t, kind) : undefined;
             // its Town Hall level sets the battlefield size: seen inside the town, else as the island view shows it
             const level = seenTowns[t.id]?.buildings.find(x => x.type === 'townHall')?.level

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Options for the new abroad and map features (3.6.0-dev.123)
+- City tab, "Towns abroad": Abroad rows, comparison with the town's garrison, pillaged resources.
+- Island tab: army and navy buttons. World tab: army and navy buttons, enemy chips. All are on by default.
+
 ### Player name back on the enemy chips (3.6.0-dev.122)
 - The chip shows the enemy's name with the town names under it, also above the buttons of an enemy town where your units stand.
 

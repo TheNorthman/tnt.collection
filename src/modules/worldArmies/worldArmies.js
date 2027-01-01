@@ -14,6 +14,7 @@ import { deployFrom, menu, bind as bindTroopSend } from '../resourceOverview/tro
 
 // the same pictures and colours as the Big Full Army / Navy handles of the tables
 const setOf = (kind) => fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults);
+const option = (key) => tnt.settings.get(key, true) !== false;
 const LABEL = { army: 'Army', fleet: 'Navy' };
 let forces = {}, drag = null;
 
@@ -102,7 +103,7 @@ function lift(tiles) {
 // island view: the same buttons beside each town where units of ours stand; the game shows the names itself
 function drawIsland() {
     if (!isIslandView()) return;
-    forces = gather();
+    forces = option('islandArmyButtons') ? gather() : {};
     const stacks = Object.entries(forces).flatMap(([key, list]) => list.map((s, at) => ({ key, s, at })));
     const labels = labelRects();
     for (const { el, id, name } of islandSpots()) {
@@ -178,8 +179,8 @@ function offerTown(x, y, kind, from, townId, at, index) {
 
 function draw() {
     if (!isWorldView()) return;
-    forces = gather();
-    const enemies = enemiesByIsland(Object.values(tnt.data.storage.playerTracker?.players || {}));
+    forces = option('worldArmyButtons') ? gather() : {};
+    const enemies = option('worldEnemyChips') ? enemiesByIsland(Object.values(tnt.data.storage.playerTracker?.players || {})) : {};
     for (const { el, key } of worldTiles()) {
         const towns = new Map();
         (forces[key] || []).forEach((s, at) => { if (!towns.has(s.townId)) towns.set(s.townId, []); towns.get(s.townId).push({ s, at }); });

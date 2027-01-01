@@ -210,11 +210,17 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             hideRow('tntCityHideFinHappiness', 'cityHideFinishedHappiness', 'Happiness', 'Hidden while every town is full and above 0 and below 90') +
             row('tntCityTransportOnlyComing', tnt.settings.get('cityTransportOnlyWhenComing', true) !== false, 'Transport only while something is coming', 'Show the Transport columns (Resources and Buildings table) only while a town has ships on their way. Off = always shown');
         // "Show TNT overview" is the master switch: a line across the whole dialog, above the two columns
+        const on = (k) => tnt.settings.get(k, true) !== false;
         const tabCity = `<div class="tntPlain"><table class="table01"><tbody>${row('tntCityShowResources', resourceSettings.showResources, 'Show TNT overview', 'Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it')}</tbody></table></div>` + cols(
             section('Resource table', overviewRows()) +
             section('Resource table features', featureRows()) +
             section('Buildings table', row('tntCityShowTransportBuildings', resourceSettings.showTransportBuildings, 'Transport columns', 'Merchant ships and freighters on their way, as the last columns of the Buildings table')) +
             section('Army and Navy tables', row('tntCityShowTransportMilitary', resourceSettings.showTransportMilitary, 'Transport column', 'Soldiers (Army table) and war ships (Navy table) on their way to each town, as the last column. Shown only while something is coming, unless "Transport only while something is coming" is off')),
+            section('Towns abroad', rows([
+                ['tntAbroadShow', on('abroadShow'), 'Abroad rows in the tables', 'Occupied and other foreign towns on top of the Resources, Buildings, Army and Navy tables'],
+                ['tntAbroadCompare', on('abroadCompare'), "Compare with the town's garrison", "Army and Navy tables: the owner's units in red under yours, with strength bars and comparison tooltips"],
+                ['tntAbroadLoot', on('abroadLoot'), 'Show what was pillaged', 'Resources table: what you have pillaged from each town, from the stored combat reports']
+            ])) +
             section('Tables (all off = a quick list of your towns)', rows([
                 ['tntCityShowResourcesTable', resourceSettings.showResourcesTable, 'Resources table', 'The resource and city overview'],
                 ['tntCityShowBuildingsTable', resourceSettings.showBuildingsTable, 'Buildings table', 'Building levels per town'],
@@ -241,14 +247,16 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
             })()) + secShip);
 
         const tabIsland = cols(section('Island view', rows([
-            ['tntIslandShowCityLvl', settings.showCityLvl, 'Town levels on islands', 'Show the town hall level of each town on the island']
+            ['tntIslandShowCityLvl', settings.showCityLvl, 'Town levels on islands', 'Show the town hall level of each town on the island'],
+            ['tntIslandArmyButtons', on('islandArmyButtons'), 'Army and Navy buttons', 'Buttons beside the towns where you have units. Drag one onto another town to move them']
         ])), '');
 
         const tabWorld = cols(section('World map', rows([
-            ['tntWorldDimUninhabited', tnt.settings.get('worldDimUninhabited', true) !== false, 'Dim uninhabited islands', 'Show islands without any towns at half brightness on the world map']
+            ['tntWorldDimUninhabited', tnt.settings.get('worldDimUninhabited', true) !== false, 'Dim uninhabited islands', 'Show islands without any towns at half brightness on the world map'],
+            ['tntWorldArmyButtons', on('worldArmyButtons'), 'Army and Navy buttons', 'Buttons above the islands where you have units. Drag one onto another island to move them'],
+            ['tntWorldEnemyChips', on('worldEnemyChips'), 'Enemy chips', 'The name and towns of players marked enemy in the Intelligence Center, on the islands where they have towns']
         ])), '');
 
-        const on = (k) => tnt.settings.get(k, true) !== false;
         const tabIC = (tnt.playerTracker?.optionsHtml?.() || '') + cols(section('Reading data', rows([
             ['tntIcAutoFollow', on('icAutoFollow'), 'Follow players on my islands', 'Follow every player who has a town on an island where you have a town'],
             ['tntIcAutoBattles', on('icAutoBattles'), 'Read battle reports', 'Read and store new combat reports in the background when the General alerts, and once a day (the game deletes old reports)'],
@@ -400,7 +408,9 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntTooltipShowTransports': 'tooltipShowTransports',
             'tntTooltipShowProduction': 'tooltipShowProduction',
             'tntWorldDimUninhabited': 'worldDimUninhabited',
-            'tntShippingShiftDrop': 'shippingShiftDrop'
+            'tntShippingShiftDrop': 'shippingShiftDrop',
+            'tntAbroadShow': 'abroadShow', 'tntAbroadCompare': 'abroadCompare', 'tntAbroadLoot': 'abroadLoot',
+            'tntIslandArmyButtons': 'islandArmyButtons', 'tntWorldArmyButtons': 'worldArmyButtons', 'tntWorldEnemyChips': 'worldEnemyChips'
         };
 
         // The game restyles checkboxes, so nothing listens for changes: Save reads every control and stores it.

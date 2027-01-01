@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.122
+// @version      3.6.0-dev.123
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -984,9 +984,14 @@
     };
     const hideRow = (id, key2, name, info) => row(id, tnt.settings.get(key2, true) !== false, name, info).replace("<tr>", '<tr class="tntSubRow">');
     const featureRows = () => row("tntCityAutoHideGreen", tnt.settings.get("cityAutoHideGreen", false) === true, "Hide finished columns", "Leave a column out while every town shows it green. It comes back as soon as one town is not green. Only the ticked columns below are affected; all of them are dimmed while this is off") + hideRow("tntCityHideFinPopulation", "cityHideFinishedPopulation", "Population", "Hidden while every town has full housing") + hideRow("tntCityHideFinCitizens", "cityHideFinishedCitizens", "Citizens", "Hidden while no town has free citizens and open jobs") + hideRow("tntCityHideFinGold", "cityHideFinishedGold", "Gold per hour", "Hidden while every town has a positive income") + hideRow("tntCityHideFinScientists", "cityHideFinishedScientists", "Scientists", "Hidden while every town has a full Academy") + hideRow("tntCityHideFinHappiness", "cityHideFinishedHappiness", "Happiness", "Hidden while every town is full and above 0 and below 90") + row("tntCityTransportOnlyComing", tnt.settings.get("cityTransportOnlyWhenComing", true) !== false, "Transport only while something is coming", "Show the Transport columns (Resources and Buildings table) only while a town has ships on their way. Off = always shown");
+    const on = (k) => tnt.settings.get(k, true) !== false;
     const tabCity = `<div class="tntPlain"><table class="table01"><tbody>${row("tntCityShowResources", resourceSettings.showResources, "Show TNT overview", "Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it")}</tbody></table></div>` + cols(
       section("Resource table", overviewRows()) + section("Resource table features", featureRows()) + section("Buildings table", row("tntCityShowTransportBuildings", resourceSettings.showTransportBuildings, "Transport columns", "Merchant ships and freighters on their way, as the last columns of the Buildings table")) + section("Army and Navy tables", row("tntCityShowTransportMilitary", resourceSettings.showTransportMilitary, "Transport column", 'Soldiers (Army table) and war ships (Navy table) on their way to each town, as the last column. Shown only while something is coming, unless "Transport only while something is coming" is off')),
-      section("Tables (all off = a quick list of your towns)", rows2([
+      section("Towns abroad", rows2([
+        ["tntAbroadShow", on("abroadShow"), "Abroad rows in the tables", "Occupied and other foreign towns on top of the Resources, Buildings, Army and Navy tables"],
+        ["tntAbroadCompare", on("abroadCompare"), "Compare with the town's garrison", "Army and Navy tables: the owner's units in red under yours, with strength bars and comparison tooltips"],
+        ["tntAbroadLoot", on("abroadLoot"), "Show what was pillaged", "Resources table: what you have pillaged from each town, from the stored combat reports"]
+      ])) + section("Tables (all off = a quick list of your towns)", rows2([
         ["tntCityShowResourcesTable", resourceSettings.showResourcesTable, "Resources table", "The resource and city overview"],
         ["tntCityShowBuildingsTable", resourceSettings.showBuildingsTable, "Buildings table", "Building levels per town"],
         ["tntCityShowArmy", resourceSettings.showArmy, "Army table", "Army per unit type"],
@@ -1010,12 +1015,14 @@
       })()) + secShip
     );
     const tabIsland = cols(section("Island view", rows2([
-      ["tntIslandShowCityLvl", settings.showCityLvl, "Town levels on islands", "Show the town hall level of each town on the island"]
+      ["tntIslandShowCityLvl", settings.showCityLvl, "Town levels on islands", "Show the town hall level of each town on the island"],
+      ["tntIslandArmyButtons", on("islandArmyButtons"), "Army and Navy buttons", "Buttons beside the towns where you have units. Drag one onto another town to move them"]
     ])), "");
     const tabWorld = cols(section("World map", rows2([
-      ["tntWorldDimUninhabited", tnt.settings.get("worldDimUninhabited", true) !== false, "Dim uninhabited islands", "Show islands without any towns at half brightness on the world map"]
+      ["tntWorldDimUninhabited", tnt.settings.get("worldDimUninhabited", true) !== false, "Dim uninhabited islands", "Show islands without any towns at half brightness on the world map"],
+      ["tntWorldArmyButtons", on("worldArmyButtons"), "Army and Navy buttons", "Buttons above the islands where you have units. Drag one onto another island to move them"],
+      ["tntWorldEnemyChips", on("worldEnemyChips"), "Enemy chips", "The name and towns of players marked enemy in the Intelligence Center, on the islands where they have towns"]
     ])), "");
-    const on = (k) => tnt.settings.get(k, true) !== false;
     const tabIC = (tnt.playerTracker?.optionsHtml?.() || "") + cols(section("Reading data", rows2([
       ["tntIcAutoFollow", on("icAutoFollow"), "Follow players on my islands", "Follow every player who has a town on an island where you have a town"],
       ["tntIcAutoBattles", on("icAutoBattles"), "Read battle reports", "Read and store new combat reports in the background when the General alerts, and once a day (the game deletes old reports)"],
@@ -1180,7 +1187,13 @@
       "tntTooltipShowTransports": "tooltipShowTransports",
       "tntTooltipShowProduction": "tooltipShowProduction",
       "tntWorldDimUninhabited": "worldDimUninhabited",
-      "tntShippingShiftDrop": "shippingShiftDrop"
+      "tntShippingShiftDrop": "shippingShiftDrop",
+      "tntAbroadShow": "abroadShow",
+      "tntAbroadCompare": "abroadCompare",
+      "tntAbroadLoot": "abroadLoot",
+      "tntIslandArmyButtons": "islandArmyButtons",
+      "tntWorldArmyButtons": "worldArmyButtons",
+      "tntWorldEnemyChips": "worldEnemyChips"
     };
     $("#tntOptionsClose").on("click", () => {
       Object.entries(settingHandlers).forEach(([elementId, settingKey]) => {
@@ -13703,6 +13716,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   var tried = /* @__PURE__ */ new Map();
   var bound = false;
   var reading = false;
+  var option = (key2) => tnt.settings.get(key2, true) !== false;
   var isOpen = () => tnt.settings.get("abroadOpen", false) === true;
   function towns2() {
     let cities = [], island = null;
@@ -13864,15 +13878,15 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     if (typeof html !== "string" || !html.includes("tnt_subcategory_header")) return html;
     const header = (html.match(ROW3) || [])[1];
     const cells2 = header ? header.match(CELL3) || [] : [];
-    const list = cells2.length > 1 ? towns2() : [];
+    const list = cells2.length > 1 && option("abroadShow") ? towns2() : [];
     if (!list.length) return html;
     const open = isOpen(), kind = type === "navy" ? "fleet" : "army";
     const total = type === "army" || type === "navy" ? list.reduce((a, t) => a + unitsThere(t, kind).total, 0) : 0;
     const head = `${TD}background-color:#DBBE8C;font-weight:bold;cursor:pointer;text-align:left;white-space:nowrap`;
-    const title = `<tr class="tnt_abroad_row"><td class="tnt_abroad_head" style="${head};border-right:0">${open ? "\u25BE" : "\u25B8"} Abroad</td><td class="tnt_abroad_head" colspan="${cells2.length - 1}" style="${head};border-left:0">${list.length} town${list.length === 1 ? "" : "s"}${total ? `, ${total.toLocaleString()} ${kind === "army" ? "units" : "ships"}` : ""}` + (type === "resources" ? ' <span style="font-weight:normal">\xB7 resources = pillaged from there</span>' : "") + (open ? ` <span class="tnt_abroad_read" style="float:right;font-weight:normal;text-decoration:underline">${reading ? "Reading..." : "Read again"}</span>` : "") + "</td></tr>";
+    const title = `<tr class="tnt_abroad_row"><td class="tnt_abroad_head" style="${head};border-right:0">${open ? "\u25BE" : "\u25B8"} Abroad</td><td class="tnt_abroad_head" colspan="${cells2.length - 1}" style="${head};border-left:0">${list.length} town${list.length === 1 ? "" : "s"}${total ? `, ${total.toLocaleString()} ${kind === "army" ? "units" : "ships"}` : ""}` + (type === "resources" && option("abroadLoot") ? ' <span style="font-weight:normal">\xB7 resources = pillaged from there</span>' : "") + (open ? ` <span class="tnt_abroad_read" style="float:right;font-weight:normal;text-decoration:underline">${reading ? "Reading..." : "Read again"}</span>` : "") + "</td></tr>";
     let rows2 = title;
     if (open) {
-      const battles = type === "resources" && tnt.data.storage.battles?.battles ? sorted(tnt.data.storage.battles) : [];
+      const battles = type === "resources" && option("abroadLoot") && tnt.data.storage.battles?.battles ? sorted(tnt.data.storage.battles) : [];
       const ownNames = Object.values(tnt.data.storage.city || {}).map((c) => c && c.name).filter(Boolean);
       const seenTowns = tnt.ikariam.get.military?.foreignTowns?.() || {};
       const settings = tnt.settings.getResourceDisplaySettings?.() || {};
@@ -13894,7 +13908,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const busy = !!ctx.buildings?.buildings.some((x) => x.underConstruction);
         rows2 += `<tr class="tnt_abroad_row ${t.occupied ? "tnt_abroad_occupied" : "tnt_abroad_guest"}${current ? " tnt_selected" : ""}" data-abroad-id="${t.id}"><td class="tnt_left${busy ? " tnt_construction" : ""}" title="${esc6(about)}" style="${TD}text-align:left;white-space:nowrap"><a href="#" class="tnt_city_link" data-city-id="${t.id}">${lux(good2)}${esc6(t.name)}</a>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ""}</td>`;
         const strip3 = type === "army" || type === "navy" ? handles(t, kind) : "";
-        const foe = (type === "army" || type === "navy") && t.readAt ? garrisonThere(t, kind) : null;
+        const foe = (type === "army" || type === "navy") && t.readAt && option("abroadCompare") ? garrisonThere(t, kind) : null;
         const coming = foe ? unitsComing(t, kind) : void 0;
         const level = seenTowns[t.id]?.buildings.find((x) => x.type === "townHall")?.level || (t.x != null ? tnt.data.storage.island?.[`${t.x}:${t.y}`]?.cities?.find((x) => x.id === t.id)?.level : null) || null;
         if (foe && foe.total) compared.set(`${kind}:${t.id}`, { level, name: t.name, owner: t.owner, readAt: t.readAt, ours: kind === "army" ? ctx.army : ctx.fleet, foe, coming });
@@ -16690,6 +16704,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
 
   // src/modules/worldArmies/worldArmies.js
   var setOf = (kind) => fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults);
+  var option2 = (key2) => tnt.settings.get(key2, true) !== false;
   var LABEL = { army: "Army", fleet: "Navy" };
   var forces = {};
   var drag2 = null;
@@ -16770,7 +16785,7 @@ ${towns3}`).join("\n");
   }
   function drawIsland() {
     if (!isIslandView()) return;
-    forces = gather();
+    forces = option2("islandArmyButtons") ? gather() : {};
     const stacks = Object.entries(forces).flatMap(([key2, list]) => list.map((s, at) => ({ key: key2, s, at })));
     const labels = labelRects();
     for (const { el, id, name } of islandSpots()) {
@@ -16848,8 +16863,8 @@ ${towns3}`).join("\n");
   }
   function draw() {
     if (!isWorldView()) return;
-    forces = gather();
-    const enemies = enemiesByIsland(Object.values(tnt.data.storage.playerTracker?.players || {}));
+    forces = option2("worldArmyButtons") ? gather() : {};
+    const enemies = option2("worldEnemyChips") ? enemiesByIsland(Object.values(tnt.data.storage.playerTracker?.players || {})) : {};
     for (const { el, key: key2 } of worldTiles()) {
       const towns3 = /* @__PURE__ */ new Map();
       (forces[key2] || []).forEach((s, at) => {
