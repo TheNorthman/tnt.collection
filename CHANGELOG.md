@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Room to overshoot the army buttons (3.6.0-dev.91)
+- Ronny: with the panel minimized, going past an army button closed the list. It now stays open while the mouse is within 100 px to the right of the handles (and 20 px above or below the panel).
+- Unverified in the game.
+
 ### Abroad tint per town: red occupied, blue garrisoned (3.6.0-dev.90)
 - Ronny: half as strong, and per town only, so towns we defend or have a garrison in are blueish. The title and column header of the Abroad block have the table's normal colours again.
 - A town counts as occupied when the game's town list says so; every other town abroad is blue. The blue has not been seen in the game.

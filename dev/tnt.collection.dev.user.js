@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.90
+// @version      3.6.0-dev.91
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12967,6 +12967,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   };
 
   // src/modules/resourceOverview/events.js
+  var CLOSE_MARGIN = 100;
   tnt.events.attachButtonEvents = function() {
     $(".tnt_panel_minimize_btn").off("click").on("click", function() {
       const $panel = $("#tnt_info_resources");
@@ -12998,12 +12999,21 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         tnt.events.alignControls();
       }
     });
+    const near = () => {
+      const p = tnt.events._pointer;
+      if (!p) return false;
+      const boxes = $("#tnt_info_resources, .tnt_fullstrip").toArray().map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.height);
+      if (!boxes.length) return false;
+      const left = Math.min(...boxes.map((r) => r.left)), right = Math.max(...boxes.map((r) => r.right));
+      const top = Math.min(...boxes.map((r) => r.top)), bottom = Math.max(...boxes.map((r) => r.bottom));
+      return p.x >= left && p.x <= right + CLOSE_MARGIN && p.y >= top - 20 && p.y <= bottom + 20;
+    };
     $(document).off("mouseleave.tntHover").on("mouseleave.tntHover", "#tnt_info_resources, .tnt_external_controls, .tnt_view_buttons", function() {
       if (!isMin()) return;
       clearTimeout(tnt.events._hoverTimer);
       tnt.events._hoverTimer = setTimeout(function wait2() {
         if (!isMin() || inside()) return;
-        if (document.querySelector(".tnt_troopmenu")) {
+        if (document.querySelector(".tnt_troopmenu") || near()) {
           tnt.events._hoverTimer = setTimeout(wait2, 250);
           return;
         }
@@ -13022,7 +13032,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           }
         }
       };
-      $(document).on("mousemove.tntPointer", function(ev) {
+      $(document).on("pointermove.tntPointer", function(ev) {
         tnt.events._pointer = { x: ev.clientX, y: ev.clientY };
       });
       $(window).on("pagehide.tntPointer", savePos);
