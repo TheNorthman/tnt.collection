@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.132
+// @version      3.6.0-dev.133
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6104,6 +6104,88 @@
     return { buildings, hasConstruction: r.hasConstruction };
   };
 
+  // src/ikariam/mission.js
+  var MISSIONS = {
+    army: [
+      { key: "plunder", label: "Pillage" },
+      { key: "occupy", label: "Occupy town" },
+      { key: "defendCity", label: "Defend town" }
+    ],
+    fleet: [
+      { key: "blockade", label: "Occupy port" },
+      { key: "defendPort", label: "Defend port" }
+    ]
+  };
+  function missionViewUrl({ srcId, dstId, view, token }) {
+    const q = new URLSearchParams({ view, isMission: "1", destinationCityId: String(dstId), backgroundView: "city", currentCityId: String(srcId), templateView: "cityDetails", actionRequest: String(token ?? ""), ajax: "1" });
+    return `/?${q.toString()}`;
+  }
+  var attr2 = (tag2, name) => {
+    const m = new RegExp(`(?:^|\\s)${name}\\s*=\\s*("([^"]*)"|'([^']*)')`, "i").exec(tag2);
+    return m ? m[2] ?? m[3] : null;
+  };
+  var UNIT = /^cargo_(?:army|fleet)_(\d+)$/;
+  function parseMissionView(reply, view) {
+    let tuples = reply;
+    if (typeof tuples === "string") {
+      try {
+        tuples = JSON.parse(tuples);
+      } catch {
+        return null;
+      }
+    }
+    if (!Array.isArray(tuples)) return null;
+    const hit = tuples.find((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && String(t[1][0]).toLowerCase() === String(view).toLowerCase());
+    const html = hit && typeof hit[1][1] === "string" ? hit[1][1] : null;
+    if (!html) return null;
+    const form = (html.match(/<form\b[\s\S]*?<\/form>/g) || []).find((f) => /value\s*=\s*["']transportOperations["']/.test(f));
+    if (!form) return null;
+    const fields = [];
+    for (const m of form.matchAll(/<input\b[^>]*>|<select\b[^>]*>[\s\S]*?<\/select>/g)) {
+      const select = /^<select/i.test(m[0]), tag2 = select ? m[0].slice(0, m[0].indexOf(">") + 1) : m[0];
+      const name = attr2(tag2, "name"), type = (attr2(tag2, "type") || "text").toLowerCase();
+      if (!name || type === "submit" || type === "button") continue;
+      if ((type === "radio" || type === "checkbox") && !/\schecked\b/i.test(tag2)) continue;
+      let value = attr2(tag2, "value") ?? (type === "checkbox" ? "on" : "");
+      if (select) {
+        const options = m[0].match(/<option\b[^>]*>/g) || [];
+        value = attr2(options.find((o) => /\sselected\b/i.test(o)) || options[0] || "", "value") ?? "";
+      }
+      fields.push({ name, value });
+    }
+    const units = {};
+    for (const m of html.matchAll(/create_slider\(\{[^}]*?maxValue:\s*(\d+)[^}]*?textfield:\s*["']cargo_(?:army|fleet)_(\d+)["'][^}]*\}\)/g)) {
+      const after = html.slice(m.index + m[0].length, m.index + m[0].length + 300).split("create_slider")[0];
+      const weight = /\.weight\s*=\s*([\d.]+)/.exec(after);
+      units[`s${m[2]}`] = { max: Number(m[1]), weight: weight ? Number(weight[1]) : 0 };
+    }
+    const c = /new\s+missionController\(\s*(\d+)\s*,\s*(\d+)[^)]*?,\s*(true|false)\s*\)/.exec(html);
+    const get = (n2) => fields.find((f) => f.name === n2)?.value ?? null;
+    return {
+      fields,
+      units,
+      destinationCityId: Number(get("destinationCityId")),
+      freeShips: c ? Number(c[1]) : 0,
+      capacity: c ? Number(c[2]) : 0,
+      foreignIsland: c ? c[3] === "true" : false,
+      hasShips: fields.some((f) => f.name === "transporter")
+    };
+  }
+  function shipsNeeded(units, info) {
+    if (!info?.foreignIsland || !(info.capacity > 0)) return 0;
+    const weight = Object.entries(units || {}).reduce((a, [code, n2]) => a + n2 * (info.units[code]?.weight || 0), 0);
+    return Math.ceil(weight / info.capacity);
+  }
+  function buildMissionBody({ srcId, view, units, ships, info, token }) {
+    const q = new URLSearchParams();
+    for (const { name, value } of info.fields) {
+      const unit = UNIT.exec(name);
+      q.append(name, name === "actionRequest" ? token ?? "" : unit ? String(units[`s${unit[1]}`] || 0) : name === "transporter" ? String(ships || 0) : value);
+    }
+    for (const [k, v] of Object.entries({ backgroundView: "city", currentCityId: srcId, templateView: view, ajax: 1 })) q.append(k, String(v));
+    return q.toString();
+  }
+
   // src/ikariam/deploy.js
   var DEPLOY_KINDS = { army: { type: "army", fn: "deployArmy", field: "cargo_army_" }, fleet: { type: "fleet", fn: "deployFleet", field: "cargo_fleet_" } };
   function deployViewUrl({ srcId, dstId, kind = "army", token }) {
@@ -6180,7 +6262,7 @@
     const q = new URLSearchParams({ view, cityId: String(cityId), position: String(position), backgroundView: "city", currentCityId: String(cityId), templateView: view, actionRequest: String(token ?? ""), ajax: "1" });
     return `/?${q.toString()}`;
   }
-  var attr2 = (tag2, name) => {
+  var attr3 = (tag2, name) => {
     const m = new RegExp(`\\s${name}=(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+?)(?=\\s|/?>))`).exec(tag2);
     return m ? m[1] ?? m[2] ?? m[3] : void 0;
   };
@@ -6218,8 +6300,8 @@
     const hidden = {}, fields = [], units = {};
     const inputs = [...html.matchAll(/<input\b[^>]*>/g)];
     for (const m of inputs) {
-      const name = attr2(m[0], "name");
-      if (attr2(m[0], "type") === "hidden" && name && name !== "actionRequest") hidden[name] = attr2(m[0], "value") ?? "";
+      const name = attr3(m[0], "name");
+      if (attr3(m[0], "type") === "hidden" && name && name !== "actionRequest") hidden[name] = attr3(m[0], "value") ?? "";
     }
     const add = (id, list) => {
       if (!/^\d{3}$/.test(id || "") || fields.includes(id)) return;
@@ -6231,12 +6313,12 @@
       const slot = /^js_(\w+?)BuyTextfield(\d+)$/.exec(key2);
       if (!slot) continue;
       const [, p, n2] = slot, help = tpl[`js_${p}UnitHelp${n2}`];
-      const input = inputs.find((m) => attr2(m[0], "id") === key2);
-      const id = String(field?.name || input && attr2(input[0], "name") || (/(?:unit|ship)Id=(\d{3})/.exec(help?.href ?? content(help)) || [])[1] || "");
+      const input = inputs.find((m) => attr3(m[0], "id") === key2);
+      const id = String(field?.name || input && attr3(input[0], "name") || (/(?:unit|ship)Id=(\d{3})/.exec(help?.href ?? content(help)) || [])[1] || "");
       add(id, content(tpl[`js_${p}Costs${n2}`]));
     }
-    const boxes = inputs.filter((m) => /^\d{3}$/.test(attr2(m[0], "name") || "") && attr2(m[0], "type") !== "hidden");
-    boxes.forEach((m, i) => add(attr2(m[0], "name"), (/class="costs"[^>]*>\s*(<ul[\s\S]*?<\/ul>)/.exec(html.slice(m.index, boxes[i + 1]?.index ?? html.length)) || [])[1] || ""));
+    const boxes = inputs.filter((m) => /^\d{3}$/.test(attr3(m[0], "name") || "") && attr3(m[0], "type") !== "hidden");
+    boxes.forEach((m, i) => add(attr3(m[0], "name"), (/class="costs"[^>]*>\s*(<ul[\s\S]*?<\/ul>)/.exec(html.slice(m.index, boxes[i + 1]?.index ?? html.length)) || [])[1] || ""));
     return Object.keys(units).length ? { hidden, fields, units, owned: ownedFromTemplate(tpl, html) } : null;
   }
   function trainSample(reply) {
@@ -6937,6 +7019,76 @@
     }
     return result;
   }
+  async function readMission({ srcId, dstId, view }) {
+    const s = Number(srcId), d = Number(dstId);
+    if (!Number.isInteger(s) || s <= 0 || !Number.isInteger(d) || d <= 0 || s === d || !Object.values(MISSIONS).flat().some((m) => m.key === view)) return { ok: false, text: "invalid order" };
+    let text3 = "", info = null;
+    for (let attempt = 0; attempt < 2 && !info; attempt++) {
+      try {
+        const ctl = new AbortController(), timer3 = setTimeout(() => ctl.abort(), 12e3);
+        try {
+          const r = await fetch(missionViewUrl({ srcId: s, dstId: d, view, token: currentToken() }), { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" }, signal: ctl.signal });
+          text3 = await r.text();
+        } finally {
+          clearTimeout(timer3);
+        }
+      } catch (e) {
+        return { ok: false, text: "the game did not answer" };
+      }
+      keepToken(text3);
+      info = parseMissionView(text3, view);
+      if (!info) await new Promise((r) => setTimeout(r, 700));
+    }
+    if (!info || info.destinationCityId !== d || !Object.keys(info.units).length) {
+      const why = parseSendReply(text3);
+      tnt.debug?.report?.(`missions: ${view} not readable`, { srcId: s, dstId: d, feedback: why.text, views: [...String(text3).matchAll(/\["(changeView|changeHTML)",\s*\["([A-Za-z]+)"/g)].map((m) => m[2]), tail: String(text3).slice(-500) });
+      return { ok: false, text: why.key ? `the game says: ${why.text}` : "the game gave no form for this mission" };
+    }
+    if (selectedTownOf(text3) !== s) {
+      tnt.debug?.report?.("missions: form not for the town", { srcId: s, selected: selectedTownOf(text3) });
+      return { ok: false, text: "the game did not switch to that town, so nothing was sent" };
+    }
+    return { ok: true, info };
+  }
+  async function sendMission({ srcId, dstId, view, units, ships = 0 }) {
+    let result = { ok: false, text: "not sent" }, sent = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const read2 = await readMission({ srcId, dstId, view });
+      if (!read2.ok) return read2;
+      const info = read2.info, { units: send2, total, short } = clampUnits(units, info);
+      if (total <= 0) return { ok: false, text: "no units of these are at home in that town" };
+      if (Object.keys(short).length) return { ok: false, text: "the town has fewer units than asked for, so nothing was sent; drop again to see the numbers", short };
+      const needed = shipsNeeded(send2, info);
+      if (needed > info.freeShips) return { ok: false, text: `the units need ${needed} trade ships, ${info.freeShips} are free` };
+      const extra = info.hasShips ? Math.max(0, Math.min(Math.floor(Number(ships) || 0), info.freeShips - needed)) : 0;
+      const body = buildMissionBody({ srcId: Number(srcId), view, units: send2, ships: extra, info, token: currentToken() });
+      let text3 = "";
+      try {
+        const ctl = new AbortController(), timer3 = setTimeout(() => ctl.abort(), 2e4);
+        try {
+          const res = await fetch("/index.php", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest" }, body, signal: ctl.signal });
+          text3 = await res.text();
+        } finally {
+          clearTimeout(timer3);
+        }
+      } catch (e) {
+        issue("failed", { command: "mission.send", srcId, dstId, reason: "request failed" });
+        return { ok: false, text: "request failed (look in the Military window whether it went)" };
+      }
+      keepToken(text3);
+      result = parseSendReply(text3);
+      sent = { units: send2, total, ships: extra + needed };
+      tnt.debug?.report?.("missions: last order sent", { view, body: body.replace(/(actionRequest=)[^&]*/, "$1***"), ok: result.ok, feedback: result.text });
+      if (!result.ok && result.badToken && /WRONG_REQUEST_ID/i.test(result.key || "") && attempt === 0) continue;
+      break;
+    }
+    issue(result.ok ? "issued" : "failed", { command: "mission.send", srcId, dstId, view, ...result.ok ? {} : { reason: result.text, key: result.key || null } });
+    if (result.ok) {
+      Object.assign(result, sent);
+      afterOrder();
+    }
+    return result;
+  }
   async function readTraining({ cityId, position, kind }) {
     const ctl = new AbortController(), timer3 = setTimeout(() => ctl.abort(), 12e3);
     let text3 = "";
@@ -7091,6 +7243,7 @@
     fleet: { refresh: refreshFleetQ, afterSend },
     military: { readAbroad: serial(readAbroad), recallAbroad: serial(recallAbroad) },
     troops: { refresh: refreshTroopsQ, afterOrder, deploy: serial(deployTroops) },
+    mission: { read: serial(readMission), send: serial(sendMission) },
     training: { read: serial(readTraining), order: serial(orderTraining) },
     wine: { read: serial(readWine), set: serial(setWine) },
     battles: { list: () => fetchBattleQ("list"), report: (id) => fetchBattleQ("report", id), round: (id, n2) => fetchBattleQ("round", `${id}:${n2}`), last: () => fetchBattle.last || null },
@@ -8935,13 +9088,13 @@ ${line2}
     happy: { src: `${BASE}smilies/happy.png`, text: "satisfaction", h: 16 }
     // the game's own smiley (same pictures as the Happiness column)
   };
-  var attr3 = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  var attr4 = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   function icon(name, title) {
     const d = TNT_ICONS[name];
     if (!d) return "";
-    const t = attr3(title || d.text);
+    const t = attr4(title || d.text);
     if (d.char) return `<span title="${t}" style="font-size:13px;line-height:1;vertical-align:middle;">${d.char}</span>`;
-    return `<img src="${d.src}" alt="${attr3(d.text)}" title="${t}" style="height:${d.h || 14}px;width:auto;max-width:100%;object-fit:contain;vertical-align:middle;" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
+    return `<img src="${d.src}" alt="${attr4(d.text)}" title="${t}" style="height:${d.h || 14}px;width:auto;max-width:100%;object-fit:contain;vertical-align:middle;" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
   }
   var GOOD_FILE = { 1: "wine", 2: "marble", 3: "crystal", 4: "sulfur" };
   function cityLabel(city, fallback = "?", plain2 = false) {
@@ -10175,7 +10328,7 @@ ${line2}
       const pts = seriesOf(r, mk2).map(([t, p]) => ({ t, p })).filter((x) => x.t >= from);
       return pts.length >= 2 ? { name: r.name, pts, gain: pts[pts.length - 1].p - pts[0].p, pct: pts[0].p > 0 ? (pts[pts.length - 1].p - pts[0].p) / pts[0].p * 100 : 0 } : null;
     }).filter(Boolean).sort((a, b) => a.gain - b.gain).slice(0, Math.max(5, Number(opt("icGraphLines", 60)) || 60));
-    const chip2 = (attr4, k, label, on) => `<span class="tntToggle${on ? " on" : ""}" ${attr4}="${k}">${label}</span>`;
+    const chip2 = (attr5, k, label, on) => `<span class="tntToggle${on ? " on" : ""}" ${attr5}="${k}">${label}</span>`;
     const ctlHead = (t) => `<div style="margin:7px 0 2px;padding-top:4px;border-top:1px solid ${COLOR.dim};font-size:10.5px;font-weight:bold;letter-spacing:.4px;text-transform:uppercase;color:#542C0F">${t}</div>`;
     const metricBar = `${full ? ctlHead("Statistic").replace("margin:7px 0 2px;padding-top:4px;border-top:1px solid " + COLOR.dim + ";", "margin:0 0 2px;") : ""}<div style="margin:2px 0">${METRICS.map(([k, l]) => chip2("data-graph-metric", k, l, mk2 === k)).join("")}</div>`;
     const rangeBar = full ? `${ctlHead("Period")}<div style="margin:2px 0">${RANGES.map(([d, l]) => chip2("data-graph-range", d, l, days === d)).join("")}</div>` : "";
@@ -13424,7 +13577,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     const style = ((/style="([^"]*)"/.exec(open) || [])[1] || "padding:4px;").replace(/(^|;)\s*(background-color|border|color)\s*:[^;]*/g, "$1");
     return `<td class="${cls}" style="${style};border:1px solid ${BG} !important;background-color:${BG} !important;${extra}"><div class="tnt_cfg_rel"><span style="visibility:hidden">${innerOf(orig)}</span>${over ? `<div class="tnt_cfg_over">${over}</div>` : ""}</div></td>`;
   };
-  var textInput = (attr4, value, title) => `<input type="text" class="tnt_cfg_input" ${attr4} value="${esc5(value)}" title="${esc5(title)}">`;
+  var textInput = (attr5, value, title) => `<input type="text" class="tnt_cfg_input" ${attr5} value="${esc5(value)}" title="${esc5(title)}">`;
   var qkGroup = (qk) => qk.split(":")[0];
   function optionLines(tableId2, o) {
     const hide = {
@@ -14212,6 +14365,14 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     }
     return bySrc;
   }
+  function bookLeft(city, kind, units, short = {}) {
+    applyTransfer(city, { army: kind === "army" ? units : {}, fleet: kind === "fleet" ? units : {} }, -1);
+    for (const [code, x] of Object.entries(short)) {
+      if (city[kind]) city[kind][code] = Math.max(0, x.max - (units[code] || 0));
+    }
+    city.sentAt = Date.now() + 12e4;
+    if (Object.keys(short).length) city.productionAt = { ...city.productionAt || {}, [kind]: Date.now() };
+  }
   async function send(dstId, wanted = (src, code) => atHome(src, code, selKind)) {
     await deployFrom(dstId, selKind, plan(dstId, wanted));
   }
@@ -14236,14 +14397,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const cut = Object.values(r.short || {}), wantTotal = cut.reduce((a, x) => a + x.want, 0), gotTotal = cut.reduce((a, x) => a + x.max, 0);
       lines2.push(`${cityName(src)} \u2192 ${cityName(dstId)}: ${r.total} unit${r.total > 1 ? "s" : ""}` + (cut.length ? ` (the table said ${r.total - gotTotal + wantTotal}, but the game had only ${r.total} at home; the table was out of date and is corrected)` : ""));
       const city = tnt.data.storage.city?.[src];
-      if (city) {
-        applyTransfer(city, { army: kind === "army" ? r.units : {}, fleet: kind === "fleet" ? r.units : {} }, -1);
-        for (const [code, x] of Object.entries(r.short || {})) {
-          if (city[kind]) city[kind][code] = Math.max(0, x.max - (r.units[code] || 0));
-        }
-        city.sentAt = Date.now() + 12e4;
-        if (Object.keys(r.short || {}).length) city.productionAt = { ...city.productionAt || {}, [kind]: Date.now() };
-      }
+      if (city) bookLeft(city, kind, r.units, r.short);
     }
     try {
       tnt.core.storage.save();
@@ -16861,7 +17015,8 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   // src/modules/worldArmies/unitPanel.js
   var DEFS = { army: TNT_ARMY_UNITS, fleet: TNT_FLEET_UNITS };
   var clamp = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
-  function unitPanel(x, y, { title, kind, units, max = units, send: send2 }) {
+  function unitPanel(x, y, { title, kind, units, max = units, send: send2, ready = () => true, changed = () => {
+  }, underPointer = true, enter = true }) {
     document.querySelectorAll(".tnt_troopmenu").forEach((m) => m.remove());
     const panel = document.createElement("div");
     panel.className = "tnt_troopmenu tnt_unitpanel";
@@ -16874,12 +17029,13 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const inputs = [...panel.querySelectorAll("input")];
     const chosen2 = () => Object.fromEntries(codes.map((c, i) => [c, clamp(inputs[i].value, max[c] ?? units[c])]).filter(([, n2]) => n2 > 0));
     const refresh2 = () => {
-      const none = !Object.keys(chosen2()).length;
+      const out = chosen2(), none = !Object.keys(out).length || !ready(out);
       button2.disabled = none;
       button2.style.opacity = none ? ".4" : "";
+      changed(out);
     };
     codes.forEach((code, i) => {
-      const def = DEFS[kind].find((u) => u.code === code), head = panel.querySelectorAll("th")[i], input = inputs[i], top = max[code] ?? units[code];
+      const def = DEFS[kind].find((u) => u.code === code), head = panel.querySelectorAll("th")[i], input = inputs[i], top = () => max[code] ?? units[code];
       head.title = def?.name || code;
       if (def?.sprite) {
         const pic = document.createElement("span");
@@ -16887,23 +17043,23 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         head.appendChild(pic);
       } else head.textContent = def?.name || code;
       input.value = String(units[code]);
-      input.title = `${def?.name || code}: ${top.toLocaleString()} in the town. Mouse wheel changes it, Shift by 10`;
+      input.title = `${def?.name || code}: ${top().toLocaleString()} in the town. Mouse wheel changes it, Shift by 10`;
       input.addEventListener("wheel", (e) => {
         e.preventDefault();
         e.stopPropagation();
         const step = (e.deltaY || e.deltaX) < 0 ? 1 : -1;
-        input.value = String(clamp(Number(input.value) + step * (e.shiftKey ? 10 : 1), top));
+        input.value = String(clamp(Number(input.value) + step * (e.shiftKey ? 10 : 1), top()));
         refresh2();
       }, { passive: false });
       input.addEventListener("input", refresh2);
       input.addEventListener("change", () => {
-        input.value = String(clamp(input.value, top));
+        input.value = String(clamp(input.value, top()));
         refresh2();
       });
     });
     const go = () => {
       const out = chosen2();
-      if (!Object.keys(out).length) return;
+      if (!Object.keys(out).length || !ready(out)) return;
       panel.remove();
       send2(out);
     };
@@ -16912,7 +17068,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     panel.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         e.preventDefault();
-        go();
+        if (enter) go();
       }
       if (e.key === "Escape") panel.remove();
       e.stopPropagation();
@@ -16921,9 +17077,111 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     document.body.appendChild(panel);
     refresh2();
     const p = panel.getBoundingClientRect(), b = button2.getBoundingClientRect();
-    panel.style.left = `${Math.max(0, Math.min(window.innerWidth - p.width, x - (b.left - p.left) - b.width / 2))}px`;
-    panel.style.top = `${Math.max(0, Math.min(window.innerHeight - p.height, y - (b.top - p.top) - b.height / 2))}px`;
-    return panel;
+    const dx = underPointer ? b.left - p.left + b.width / 2 : 20, dy = underPointer ? b.top - p.top + b.height / 2 : -14;
+    panel.style.left = `${Math.max(0, Math.min(window.innerWidth - p.width, x - dx))}px`;
+    panel.style.top = `${Math.max(0, Math.min(window.innerHeight - p.height - (underPointer ? 0 : 90), y - dy))}px`;
+    const limit = (next) => {
+      max = next;
+      codes.forEach((c, i) => {
+        inputs[i].value = String(clamp(inputs[i].value, next[c] ?? 0));
+      });
+      refresh2();
+    };
+    return { panel, chosen: chosen2, refresh: refresh2, limit };
+  }
+
+  // src/modules/worldArmies/missionPanel.js
+  function say(msg) {
+    let t = document.getElementById("tntShipToast");
+    if (!t) {
+      t = document.createElement("div");
+      t.id = "tntShipToast";
+      t.style.cssText = "position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#2b2418;color:#f3e6bd;padding:8px 14px;border-radius:6px;z-index:100001;font:13px Arial,sans-serif;max-width:80vw";
+      document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.style.display = "block";
+    clearTimeout(say._t);
+    say._t = setTimeout(() => {
+      t.style.display = "none";
+    }, 8e3);
+  }
+  function missionPanel(x, y, { kind, stack, box: box2, to, done }) {
+    let info = null, mission = kind === "army" ? "plunder" : "", asked2 = 0, typed = false, table = null, busy = false;
+    const label = () => MISSIONS[kind].find((m) => m.key === mission)?.label || "";
+    const extra = document.createElement("div");
+    extra.style.cssText = "display:flex;flex-direction:column;gap:3px;margin:0 0 4px";
+    extra.innerHTML = '<div style="display:flex;gap:8px;align-items:center;white-space:nowrap"><select data-mission style="font:bold 12px Arial,sans-serif"></select><label data-shipsrow style="display:none">Extra trade ships <input type="text" inputmode="numeric" data-ships style="width:46px;text-align:center"> <span data-free></span></label></div><div data-status style="max-width:360px;color:#7a1f10"></div>';
+    const select = extra.querySelector("[data-mission]"), ships = extra.querySelector("[data-ships]"), status = extra.querySelector("[data-status]");
+    for (const m of [...mission ? [] : [{ key: "", label: "Choose a mission\u2026" }], ...MISSIONS[kind]]) select.add(new Option(m.label, m.key));
+    select.value = mission;
+    const show = (units) => {
+      if (!info) return;
+      const needed = shipsNeeded(units, info), room = Math.max(0, info.freeShips - needed);
+      extra.querySelector("[data-shipsrow]").style.display = info.hasShips ? "" : "none";
+      if (!typed) ships.value = String(mission === "plunder" ? room : 0);
+      else if (Number(ships.value) > room) ships.value = String(room);
+      extra.querySelector("[data-free]").textContent = `of ${room} free${needed ? ` (${needed} more carry the units)` : ""}`;
+      status.textContent = needed > info.freeShips ? `The units need ${needed} trade ships, ${info.freeShips} are free.` : mission === "plunder" && info.hasShips && !Number(ships.value) && !needed ? "No trade ships: nothing is taken home." : "";
+    };
+    async function load() {
+      const mine = ++asked2;
+      info = null;
+      extra.querySelector("[data-shipsrow]").style.display = "none";
+      status.textContent = mission ? "Reading the game\u2019s form\u2026" : "";
+      table.refresh();
+      if (!mission) return;
+      const r = await tnt.ikariam.do.mission.read({ srcId: stack.townId, dstId: to.id, view: mission });
+      if (mine !== asked2) return;
+      if (!r.ok) {
+        status.textContent = `${label()}: not possible. ${r.text}`;
+        return;
+      }
+      info = r.info;
+      status.textContent = "";
+      table.limit(Object.fromEntries(Object.entries(info.units).map(([c, u]) => [c, u.max])));
+    }
+    async function go(units) {
+      if (busy) return;
+      busy = true;
+      const what = label(), r = await tnt.ikariam.do.mission.send({ srcId: stack.townId, dstId: to.id, view: mission, units, ships: Number(ships.value) || 0 });
+      if (!r.ok) {
+        say(`TNT: ${what} not sent. ${r.text}`);
+        return;
+      }
+      const city = tnt.data.storage.city?.[stack.townId];
+      if (city) bookLeft(city, kind, r.units);
+      try {
+        tnt.core.storage.save();
+        tnt.dataCollector.show();
+      } catch (e) {
+      }
+      say(`${what}: ${r.total} unit${r.total > 1 ? "s" : ""} from ${stack.name} to ${to.name}${r.ships ? `, ${r.ships} trade ships` : ""}.`);
+      done?.();
+    }
+    table = unitPanel(x, y, {
+      title: `${stack.name} \u2192 ${to.name}`,
+      kind,
+      units: box2.units,
+      max: stack.units,
+      send: go,
+      underPointer: false,
+      enter: false,
+      ready: (units) => !!info && shipsNeeded(units, info) <= info.freeShips && Object.keys(units).every((c) => info.units[c]),
+      changed: show
+    });
+    table.panel.insertBefore(extra, table.panel.querySelector("table"));
+    select.addEventListener("change", () => {
+      mission = select.value;
+      typed = false;
+      load();
+    });
+    ships.addEventListener("input", () => {
+      typed = true;
+      ships.value = ships.value.replace(/\D/g, "");
+      table.refresh();
+    });
+    load();
   }
 
   // src/modules/worldArmies/worldArmies.js
@@ -17083,7 +17341,7 @@ ${towns3}`).join("\n");
       }
     });
   }
-  function offerTown(x, y, kind, from, townId, at, index) {
+  function offerTown(x, y, kind, from, townId, at, index, name) {
     const stack = forces[from]?.[at], box2 = stack && boxesOf(kind, stack)[index];
     if (!box2 || stack.townId === townId) return;
     let cities = [];
@@ -17092,8 +17350,15 @@ ${towns3}`).join("\n");
     } catch (e) {
     }
     const to = cities.find((c) => Number(c.id) === townId);
+    if (!to && !tnt.data.storage.city?.[townId]) {
+      if (!stack.own) menu(x, y, [{ label: "Bring them home first", off: true, run() {
+      } }, { label: "Cancel", run() {
+      } }]);
+      else missionPanel(x, y, { kind, stack, box: box2, to: { id: townId, name }, done: drawIsland });
+      return;
+    }
     const own = !!tnt.data.storage.city?.[townId];
-    const why = !to ? "Units can only go to your own towns and towns you hold" : !own && !stack.own ? "Bring them home first" : null;
+    const why = !to ? "This town is not in your town list" : !own && !stack.own ? "Bring them home first" : null;
     if (why) menu(x, y, [{ label: why, off: true, run() {
     } }, { label: "Cancel", run() {
     } }]);
@@ -17207,7 +17472,7 @@ ${towns3}`).join("\n");
       const { from, kind, ghost, stack, box: box2 } = drag2, island = isIslandView(), t = ghost && !island ? under(e) : null;
       const spot = ghost && island ? nearestSpot(e.clientX, e.clientY) : null;
       end();
-      if (spot) setTimeout(() => offerTown(e.clientX, e.clientY, kind, from, spot.id, stack, box2), 0);
+      if (spot) setTimeout(() => offerTown(e.clientX, e.clientY, kind, from, spot.id, stack, box2, spot.name), 0);
       if (t) setTimeout(() => offer(e.clientX, e.clientY, kind, from, t.key, stack, box2), 0);
     }, true);
     document.addEventListener("pointercancel", end, true);

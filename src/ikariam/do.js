@@ -3,6 +3,7 @@ import { parseBattleReply } from './battleView.js';
 import { parseTroopMovements } from './troopView.js';
 import { parseAbroad } from './abroadView.js';
 import { parseHighscoreHtml } from './highscoreView.js';
+import { MISSIONS, missionViewUrl, parseMissionView, shipsNeeded, buildMissionBody } from './mission.js';
 import { deployViewUrl, parseDeployView, buildDeployBody, clampUnits } from './deploy.js';
 import { trainViewUrl, parseTrainView, trainSample, trainFormOk, buildTrainBody, parseOrderReply } from './training.js';
 import { storeOwned } from '../shared/ownedUnits.js';
@@ -526,6 +527,61 @@ async function deployTroops({ srcId, dstId, kind = 'army', units, abroad = false
     return result;
 }
 
+// The form of a mission against another player's town (read-only), as the sending town sees it. Never changes anything in the game.
+async function readMission({ srcId, dstId, view }) {
+    const s = Number(srcId), d = Number(dstId);
+    if (!Number.isInteger(s) || s <= 0 || !Number.isInteger(d) || d <= 0 || s === d || !Object.values(MISSIONS).flat().some(m => m.key === view)) return { ok: false, text: 'invalid order' };
+    let text = '', info = null;
+    for (let attempt = 0; attempt < 2 && !info; attempt++) {
+        try {
+            const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+            try { const r = await fetch(missionViewUrl({ srcId: s, dstId: d, view, token: currentToken() }), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); text = await r.text(); }
+            finally { clearTimeout(timer); }
+        } catch (e) { return { ok: false, text: 'the game did not answer' }; }
+        keepToken(text);   // a refused token comes back with a fresh one: try again with it
+        info = parseMissionView(text, view);
+        if (!info) await new Promise(r => setTimeout(r, 700));
+    }
+    if (!info || info.destinationCityId !== d || !Object.keys(info.units).length) {
+        const why = parseSendReply(text);
+        tnt.debug?.report?.(`missions: ${view} not readable`, { srcId: s, dstId: d, feedback: why.text, views: [...String(text).matchAll(/\["(changeView|changeHTML)",\s*\["([A-Za-z]+)"/g)].map(m => m[2]), tail: String(text).slice(-500) });
+        return { ok: false, text: why.key ? `the game says: ${why.text}` : 'the game gave no form for this mission' };
+    }
+    // the units leave from the town the game has selected: never send if that is not the town asked for
+    if (selectedTownOf(text) !== s) { tnt.debug?.report?.('missions: form not for the town', { srcId: s, selected: selectedTownOf(text) }); return { ok: false, text: 'the game did not switch to that town, so nothing was sent' }; }
+    return { ok: true, info };
+}
+// Send a mission (Pillage, Occupy, Defend): the game's own form with these units and extra trade ships.
+async function sendMission({ srcId, dstId, view, units, ships = 0 }) {
+    let result = { ok: false, text: 'not sent' }, sent = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+        const read = await readMission({ srcId, dstId, view });
+        if (!read.ok) return read;
+        const info = read.info, { units: send, total, short } = clampUnits(units, info);
+        if (total <= 0) return { ok: false, text: 'no units of these are at home in that town' };
+        if (Object.keys(short).length) return { ok: false, text: 'the town has fewer units than asked for, so nothing was sent; drop again to see the numbers', short };
+        const needed = shipsNeeded(send, info);
+        if (needed > info.freeShips) return { ok: false, text: `the units need ${needed} trade ships, ${info.freeShips} are free` };
+        const extra = info.hasShips ? Math.max(0, Math.min(Math.floor(Number(ships) || 0), info.freeShips - needed)) : 0;
+        const body = buildMissionBody({ srcId: Number(srcId), view, units: send, ships: extra, info, token: currentToken() });
+        let text = '';
+        try {
+            const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
+            try { const res = await fetch('/index.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, body, signal: ctl.signal }); text = await res.text(); }
+            finally { clearTimeout(timer); }
+        } catch (e) { issue('failed', { command: 'mission.send', srcId, dstId, reason: 'request failed' }); return { ok: false, text: 'request failed (look in the Military window whether it went)' }; }
+        keepToken(text);
+        result = parseSendReply(text);
+        sent = { units: send, total, ships: extra + needed };
+        tnt.debug?.report?.('missions: last order sent', { view, body: body.replace(/(actionRequest=)[^&]*/, '$1***'), ok: result.ok, feedback: result.text });
+        if (!result.ok && result.badToken && /WRONG_REQUEST_ID/i.test(result.key || '') && attempt === 0) continue;
+        break;
+    }
+    issue(result.ok ? 'issued' : 'failed', { command: 'mission.send', srcId, dstId, view, ...(result.ok ? {} : { reason: result.text, key: result.key || null }) });
+    if (result.ok) { Object.assign(result, sent); afterOrder(); }
+    return result;
+}
+
 // The Barracks / Shipyard of one town, fetched like the game's own request but never shown: what each unit costs there and how long it takes.
 async function readTraining({ cityId, position, kind }) {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
@@ -666,6 +722,7 @@ tnt.ikariam.do = {
     fleet: { refresh: refreshFleetQ, afterSend },
     military: { readAbroad: serial(readAbroad), recallAbroad: serial(recallAbroad) },
     troops: { refresh: refreshTroopsQ, afterOrder, deploy: serial(deployTroops) },
+    mission: { read: serial(readMission), send: serial(sendMission) },
     training: { read: serial(readTraining), order: serial(orderTraining) },
     wine: { read: serial(readWine), set: serial(setWine) },
     battles: { list: () => fetchBattleQ('list'), report: (id) => fetchBattleQ('report', id), round: (id, n) => fetchBattleQ('round', `${id}:${n}`), last: () => fetchBattle.last || null },

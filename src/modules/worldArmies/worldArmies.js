@@ -11,6 +11,7 @@ import { forcesByIsland, freeSpot, enemiesByIsland } from '../../shared/armyMap.
 import { STATE_STYLE, findRecord } from '../../shared/playerTrack.js';
 import { forceBoxes, boxColor, fullSet, FULL_FORCES, HANDLE_PICTURE as PICTURE } from '../../shared/fullForce.js';
 import { unitPanel } from './unitPanel.js';
+import { missionPanel } from './missionPanel.js';
 import { deployFrom, menu, bind as bindTroopSend } from '../resourceOverview/troopSend.js';
 
 // the same pictures and colours as the Big Full Army / Navy handles of the tables
@@ -175,15 +176,21 @@ function askUnits(x, y, kind, stack, box, to, done) {
 }
 
 // after a drop on the island view: the units to send to that town
-function offerTown(x, y, kind, from, townId, at, index) {
+function offerTown(x, y, kind, from, townId, at, index, name) {
     const stack = forces[from]?.[at], box = stack && boxesOf(kind, stack)[index];
     if (!box || stack.townId === townId) return;
     let cities = [];
     try { cities = tnt.ikariam.get.city.list() || []; } catch (e) { /* town list not there yet */ }
     const to = cities.find(c => Number(c.id) === townId);
+    // another player's town: the game's missions (Pillage, Occupy, Defend), from our own towns
+    if (!to && !tnt.data.storage.city?.[townId]) {
+        if (!stack.own) menu(x, y, [{ label: 'Bring them home first', off: true, run() {} }, { label: 'Cancel', run() {} }]);
+        else missionPanel(x, y, { kind, stack, box, to: { id: townId, name }, done: drawIsland });
+        return;
+    }
     // units can go to our own towns, and from our own towns also to a town we hold
     const own = !!tnt.data.storage.city?.[townId];
-    const why = !to ? 'Units can only go to your own towns and towns you hold' : !own && !stack.own ? 'Bring them home first' : null;
+    const why = !to ? 'This town is not in your town list' : !own && !stack.own ? 'Bring them home first' : null;
     if (why) menu(x, y, [{ label: why, off: true, run() {} }, { label: 'Cancel', run() {} }]);
     else askUnits(x, y, kind, stack, box, { id: townId, name: to.name }, drawIsland);
 }
@@ -277,7 +284,7 @@ function bindDrag() {
         const { from, kind, ghost, stack, box } = drag, island = isIslandView(), t = ghost && !island ? under(e) : null;
         const spot = ghost && island ? nearestSpot(e.clientX, e.clientY) : null;
         end();
-        if (spot) setTimeout(() => offerTown(e.clientX, e.clientY, kind, from, spot.id, stack, box), 0);
+        if (spot) setTimeout(() => offerTown(e.clientX, e.clientY, kind, from, spot.id, stack, box, spot.name), 0);
         if (t) setTimeout(() => offer(e.clientX, e.clientY, kind, from, t.key, stack, box), 0);   // after the click that follows, which closes open menus
     }, true);
     document.addEventListener('pointercancel', end, true);

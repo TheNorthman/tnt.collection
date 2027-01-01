@@ -661,6 +661,16 @@
          }
         }
        },
+       "mission": {
+        "obj": {
+         "read": {
+          "fn": "o = (...a) => {\n  const run = netChain.then(() => fn(...a));\n  netChain = run.catch(() => {\n  });\n  return run;\n};"
+         },
+         "send": {
+          "fn": "o = (...a) => {\n  const run = netChain.then(() => fn(...a));\n  netChain = run.catch(() => {\n  });\n  return run;\n};"
+         }
+        }
+       },
        "page": {
         "obj": {
          "open": {

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Pillage, Occupy and Defend from a drop on another player's town (3.6.0-dev.133)
+- Island view: dropping army or navy buttons on another player's town opens the unit table with a choice of mission. Army: Pillage (chosen from the start), Occupy town, Defend town. Navy: Occupy port, Defend port (nothing chosen until you pick). Trade ships: pillage takes all free ones unless you type a number. Only the green button sends, and it is not put under the pointer.
+- Pillage is built from the game's recorded window; the other four are untried (their windows are not recorded).
+
 ### Dev report records the mission forms (3.6.0-dev.132)
 - "Copy report for Claude" now includes the game's Pillage, Occupy, Blockade and Defend windows and the orders sent from them, to build the choice of mission on a drop onto another player's town. Dev builds only; nothing changes in the game.
 

@@ -6,7 +6,7 @@ const DEFS = { army: TNT_ARMY_UNITS, fleet: TNT_FLEET_UNITS };
 const clamp = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
 
 // units: { code: n } as dragged; max: { code: n } standing in the source town. send(units) gets the numbers above 0.
-export function unitPanel(x, y, { title, kind, units, max = units, send }) {
+export function unitPanel(x, y, { title, kind, units, max = units, send, ready = () => true, changed = () => {}, underPointer = true, enter = true }) {
     document.querySelectorAll('.tnt_troopmenu').forEach(m => m.remove());
     const panel = document.createElement('div');
     panel.className = 'tnt_troopmenu tnt_unitpanel';
@@ -21,9 +21,9 @@ export function unitPanel(x, y, { title, kind, units, max = units, send }) {
     const button = panel.querySelector('[data-send]');
     const inputs = [...panel.querySelectorAll('input')];
     const chosen = () => Object.fromEntries(codes.map((c, i) => [c, clamp(inputs[i].value, max[c] ?? units[c])]).filter(([, n]) => n > 0));
-    const refresh = () => { const none = !Object.keys(chosen()).length; button.disabled = none; button.style.opacity = none ? '.4' : ''; };
+    const refresh = () => { const out = chosen(), none = !Object.keys(out).length || !ready(out); button.disabled = none; button.style.opacity = none ? '.4' : ''; changed(out); };
     codes.forEach((code, i) => {
-        const def = DEFS[kind].find(u => u.code === code), head = panel.querySelectorAll('th')[i], input = inputs[i], top = max[code] ?? units[code];
+        const def = DEFS[kind].find(u => u.code === code), head = panel.querySelectorAll('th')[i], input = inputs[i], top = () => max[code] ?? units[code];
         head.title = def?.name || code;
         if (def?.sprite) {
             const pic = document.createElement('span');
@@ -31,26 +31,30 @@ export function unitPanel(x, y, { title, kind, units, max = units, send }) {
             head.appendChild(pic);
         } else head.textContent = def?.name || code;
         input.value = String(units[code]);
-        input.title = `${def?.name || code}: ${top.toLocaleString()} in the town. Mouse wheel changes it, Shift by 10`;
+        input.title = `${def?.name || code}: ${top().toLocaleString()} in the town. Mouse wheel changes it, Shift by 10`;
         input.addEventListener('wheel', (e) => {
             e.preventDefault(); e.stopPropagation();
             const step = (e.deltaY || e.deltaX) < 0 ? 1 : -1;   // Shift turns the wheel sideways in some browsers
-            input.value = String(clamp(Number(input.value) + step * (e.shiftKey ? 10 : 1), top));
+            input.value = String(clamp(Number(input.value) + step * (e.shiftKey ? 10 : 1), top()));
             refresh();
         }, { passive: false });
         input.addEventListener('input', refresh);
-        input.addEventListener('change', () => { input.value = String(clamp(input.value, top)); refresh(); });
+        input.addEventListener('change', () => { input.value = String(clamp(input.value, top())); refresh(); });
     });
-    const go = () => { const out = chosen(); if (!Object.keys(out).length) return; panel.remove(); send(out); };
+    const go = () => { const out = chosen(); if (!Object.keys(out).length || !ready(out)) return; panel.remove(); send(out); };
     button.addEventListener('click', go);
     panel.querySelector('[data-close]').addEventListener('click', () => panel.remove());
-    panel.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } if (e.key === 'Escape') panel.remove(); e.stopPropagation(); });
+    panel.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (enter) go(); } if (e.key === 'Escape') panel.remove(); e.stopPropagation(); });
     ['mousedown', 'mouseup', 'pointerdown', 'wheel'].forEach(ev => panel.addEventListener(ev, (e) => e.stopPropagation()));
     document.body.appendChild(panel);
     refresh();
     // the green button under the pointer, unless that would put the table outside the window
     const p = panel.getBoundingClientRect(), b = button.getBoundingClientRect();
-    panel.style.left = `${Math.max(0, Math.min(window.innerWidth - p.width, x - (b.left - p.left) - b.width / 2))}px`;
-    panel.style.top = `${Math.max(0, Math.min(window.innerHeight - p.height, y - (b.top - p.top) - b.height / 2))}px`;
-    return panel;
+    // an attack is never put under the pointer: one more click must not send it
+    const dx = underPointer ? (b.left - p.left) + b.width / 2 : 20, dy = underPointer ? (b.top - p.top) + b.height / 2 : -14;
+    panel.style.left = `${Math.max(0, Math.min(window.innerWidth - p.width, x - dx))}px`;
+    panel.style.top = `${Math.max(0, Math.min(window.innerHeight - p.height - (underPointer ? 0 : 90), y - dy))}px`;
+    // limits: the most of each unit, when the game has said so (a smaller number already typed in is kept)
+    const limit = (next) => { max = next; codes.forEach((c, i) => { inputs[i].value = String(clamp(inputs[i].value, next[c] ?? 0)); }); refresh(); };
+    return { panel, chosen, refresh, limit };
 }

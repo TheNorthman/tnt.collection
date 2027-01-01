@@ -1,0 +1,75 @@
+// missionPanel.js: army or navy buttons dropped on another player's town (island view): the unit table with a choice of mission.
+// Army: Pillage is chosen from the start; navy: nothing until picked. The game's form is read first (units at home, free trade ships) and the
+// green button only works after that. Nothing is sent without a click on it.
+import { tnt } from '../../core/tnt.js';
+import { MISSIONS, shipsNeeded } from '../../ikariam/mission.js';
+import { unitPanel } from './unitPanel.js';
+import { bookLeft } from '../resourceOverview/troopSend.js';
+
+function say(msg) {
+    let t = document.getElementById('tntShipToast');
+    if (!t) { t = document.createElement('div'); t.id = 'tntShipToast'; t.style.cssText = 'position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#2b2418;color:#f3e6bd;padding:8px 14px;border-radius:6px;z-index:100001;font:13px Arial,sans-serif;max-width:80vw'; document.body.appendChild(t); }
+    t.textContent = msg; t.style.display = 'block';
+    clearTimeout(say._t); say._t = setTimeout(() => { t.style.display = 'none'; }, 8000);
+}
+
+export function missionPanel(x, y, { kind, stack, box, to, done }) {
+    let info = null, mission = kind === 'army' ? 'plunder' : '', asked = 0, typed = false, table = null, busy = false;
+    const label = () => MISSIONS[kind].find(m => m.key === mission)?.label || '';
+    const extra = document.createElement('div');
+    extra.style.cssText = 'display:flex;flex-direction:column;gap:3px;margin:0 0 4px';
+    extra.innerHTML = '<div style="display:flex;gap:8px;align-items:center;white-space:nowrap"><select data-mission style="font:bold 12px Arial,sans-serif"></select>'
+        + '<label data-shipsrow style="display:none">Extra trade ships <input type="text" inputmode="numeric" data-ships style="width:46px;text-align:center"> <span data-free></span></label></div>'
+        + '<div data-status style="max-width:360px;color:#7a1f10"></div>';
+    const select = extra.querySelector('[data-mission]'), ships = extra.querySelector('[data-ships]'), status = extra.querySelector('[data-status]');
+    for (const m of [...(mission ? [] : [{ key: '', label: 'Choose a mission…' }]), ...MISSIONS[kind]]) select.add(new Option(m.label, m.key));
+    select.value = mission;
+
+    // what the ships line and the status say for the numbers chosen
+    const show = (units) => {
+        if (!info) return;
+        const needed = shipsNeeded(units, info), room = Math.max(0, info.freeShips - needed);
+        extra.querySelector('[data-shipsrow]').style.display = info.hasShips ? '' : 'none';
+        // pillaging without ships brings nothing home: all the free ones unless a number was typed
+        if (!typed) ships.value = String(mission === 'plunder' ? room : 0);
+        else if (Number(ships.value) > room) ships.value = String(room);
+        extra.querySelector('[data-free]').textContent = `of ${room} free${needed ? ` (${needed} more carry the units)` : ''}`;
+        status.textContent = needed > info.freeShips ? `The units need ${needed} trade ships, ${info.freeShips} are free.`
+            : mission === 'plunder' && info.hasShips && !Number(ships.value) && !needed ? 'No trade ships: nothing is taken home.' : '';
+    };
+
+    async function load() {
+        const mine = ++asked;
+        info = null;
+        extra.querySelector('[data-shipsrow]').style.display = 'none';
+        status.textContent = mission ? 'Reading the game’s form…' : '';
+        table.refresh();
+        if (!mission) return;
+        const r = await tnt.ikariam.do.mission.read({ srcId: stack.townId, dstId: to.id, view: mission });
+        if (mine !== asked) return;
+        if (!r.ok) { status.textContent = `${label()}: not possible. ${r.text}`; return; }
+        info = r.info;
+        status.textContent = '';
+        table.limit(Object.fromEntries(Object.entries(info.units).map(([c, u]) => [c, u.max])));
+    }
+
+    async function go(units) {
+        if (busy) return;
+        busy = true;
+        const what = label(), r = await tnt.ikariam.do.mission.send({ srcId: stack.townId, dstId: to.id, view: mission, units, ships: Number(ships.value) || 0 });
+        if (!r.ok) { say(`TNT: ${what} not sent. ${r.text}`); return; }
+        const city = tnt.data.storage.city?.[stack.townId];
+        if (city) bookLeft(city, kind, r.units);
+        try { tnt.core.storage.save(); tnt.dataCollector.show(); } catch (e) { /* redrawn at the next update */ }
+        say(`${what}: ${r.total} unit${r.total > 1 ? 's' : ''} from ${stack.name} to ${to.name}${r.ships ? `, ${r.ships} trade ships` : ''}.`);
+        done?.();
+    }
+
+    table = unitPanel(x, y, { title: `${stack.name} → ${to.name}`, kind, units: box.units, max: stack.units, send: go, underPointer: false, enter: false,
+        ready: (units) => !!info && shipsNeeded(units, info) <= info.freeShips && Object.keys(units).every(c => info.units[c]),
+        changed: show });
+    table.panel.insertBefore(extra, table.panel.querySelector('table'));
+    select.addEventListener('change', () => { mission = select.value; typed = false; load(); });
+    ships.addEventListener('input', () => { typed = true; ships.value = ships.value.replace(/\D/g, ''); table.refresh(); });
+    load();
+}

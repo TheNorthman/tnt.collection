@@ -103,6 +103,14 @@ function plan(dstId, wanted) {
     return bySrc;
 }
 
+// takes units that just left off the stored town, so the tables show it at once
+export function bookLeft(city, kind, units, short = {}) {
+    applyTransfer(city, { army: kind === 'army' ? units : {}, fleet: kind === 'fleet' ? units : {} }, -1);
+    for (const [code, x] of Object.entries(short)) { if (city[kind]) city[kind][code] = Math.max(0, x.max - (units[code] || 0)); }   // the game's own number wins over the stored one
+    city.sentAt = Date.now() + 120000;   // already taken off: the General's list must not subtract this move a second time (finished training is still added)
+    if (Object.keys(short).length) city.productionAt = { ...(city.productionAt || {}), [kind]: Date.now() };   // the game's own number holds what was finished
+}
+
 export async function send(dstId, wanted = (src, code) => atHome(src, code, selKind)) {
     await deployFrom(dstId, selKind, plan(dstId, wanted));
 }
@@ -121,10 +129,7 @@ export async function deployFrom(dstId, kind, bySrc, sure = false) {
         const cut = Object.values(r.short || {}), wantTotal = cut.reduce((a, x) => a + x.want, 0), gotTotal = cut.reduce((a, x) => a + x.max, 0);
         lines.push(`${cityName(src)} → ${cityName(dstId)}: ${r.total} unit${r.total > 1 ? 's' : ''}` + (cut.length ? ` (the table said ${r.total - gotTotal + wantTotal}, but the game had only ${r.total} at home; the table was out of date and is corrected)` : ''));
         const city = tnt.data.storage.city?.[src];
-        if (city) { applyTransfer(city, { army: kind === 'army' ? r.units : {}, fleet: kind === 'fleet' ? r.units : {} }, -1);
-            for (const [code, x] of Object.entries(r.short || {})) { if (city[kind]) city[kind][code] = Math.max(0, x.max - (r.units[code] || 0)); }   // the game's own number wins over the stored one
-            city.sentAt = Date.now() + 120000;   // already taken off: the General's list must not subtract this move a second time (finished training is still added)
-            if (Object.keys(r.short || {}).length) city.productionAt = { ...(city.productionAt || {}), [kind]: Date.now() }; }   // the game's own number holds what was finished
+        if (city) bookLeft(city, kind, r.units, r.short);
     }
     try { tnt.core.storage.save(); tnt.dataCollector.show(); } catch (e) { /* redrawn at the next update */ }
     toast(`Deployed ${lines.join('; ')}`);
