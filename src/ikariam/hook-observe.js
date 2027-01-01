@@ -279,6 +279,7 @@ tnt.ikariam.install = function () {
             return { ownIdsKnown: mine.size, total: cities.length, sample: foreign.slice(0, 2), allKeys: [...new Set(cities.flatMap(c => (c ? Object.keys(c) : [])))] };
         });
         tnt.debug?.probe?.('spies: main view on screen (html, when a spy or hideout view is open)', () => (typeof document !== 'undefined' && /spy|safehouse|espionage|hideout/i.test(`${document.body && document.body.id} ${location.search}`) ? (document.querySelector('#mainview')?.innerHTML || '').replace(/\s+/g, ' ').slice(0, 15000) : 'not open: open the Hideout (spy list) and a spy mission window, then copy the report'));
+        tnt.debug?.probe?.('abroad: moves tried', () => tnt.data.storage.moveLog || 'none');
         tnt.debug?.probe?.('abroad: window on screen (open an Occupied Town window, then copy the report)', () => { const mv = typeof document !== 'undefined' && document.querySelector('#mainview'); if (!mv || !/Own Units|Garrison Units|Occupied (Town|Cities|Ports)/.test(mv.textContent || '')) return 'not open'; const box = mv.closest('.mainContentScroll, .mainContent, .contentBox01h') || mv; return { containerId: mv.parentElement?.closest('[id]')?.id || null, html: box.innerHTML.replace(/\s+/g, ' ').slice(0, 14000) }; });
         tnt.debug?.probe?.('world map: islands on screen (open Show World, then copy the report)', () => {
             const map = typeof document !== 'undefined' && (document.querySelector('#worldmap_iso') || document.querySelector('#worldmap'));

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.83
+// @version      3.6.0-dev.84
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5153,6 +5153,7 @@
         return { ownIdsKnown: mine.size, total: cities.length, sample: foreign.slice(0, 2), allKeys: [...new Set(cities.flatMap((c) => c ? Object.keys(c) : []))] };
       });
       tnt.debug?.probe?.("spies: main view on screen (html, when a spy or hideout view is open)", () => typeof document !== "undefined" && /spy|safehouse|espionage|hideout/i.test(`${document.body && document.body.id} ${location.search}`) ? (document.querySelector("#mainview")?.innerHTML || "").replace(/\s+/g, " ").slice(0, 15e3) : "not open: open the Hideout (spy list) and a spy mission window, then copy the report");
+      tnt.debug?.probe?.("abroad: moves tried", () => tnt.data.storage.moveLog || "none");
       tnt.debug?.probe?.("abroad: window on screen (open an Occupied Town window, then copy the report)", () => {
         const mv = typeof document !== "undefined" && document.querySelector("#mainview");
         if (!mv || !/Own Units|Garrison Units|Occupied (Town|Cities|Ports)/.test(mv.textContent || "")) return "not open";
@@ -6605,7 +6606,18 @@
   async function recallAbroad({ townId, rowId, kind, toId }) {
     const town2 = Number(townId), to = Number(toId);
     const find2 = (ab) => ab?.rows.find((r) => r.id === Number(rowId) && r.kind === kind);
+    const note = (result) => {
+      var _a;
+      try {
+        const log = (_a = tnt.data.storage).moveLog || (_a.moveLog = []);
+        log.push({ at: (/* @__PURE__ */ new Date()).toISOString().slice(0, 19), town: town2, to, kind, row: Number(rowId), result });
+        log.splice(0, log.length - 10);
+        tnt.core.storage.save();
+      } catch (e) {
+      }
+    };
     const fail = (text3, reason = text3) => {
+      note(text3);
       issue("failed", { command: "troops.withdraw", srcId: town2, dstId: to, reason });
       return { ok: false, text: text3 };
     };
@@ -6644,6 +6656,7 @@
     tnt.debug?.report?.("abroad: withdraw", { town: town2, to, sent: row.withdraw, reply: String(reply).slice(0, 1500) });
     const after = await fetchAbroad(town2);
     if (after && find2(after)) return fail(`the units are still there.${said(reply)}`, "still there");
+    note(after ? "withdrawn" : "sent, the town could not be read back");
     issue("issued", { command: "troops.withdraw", srcId: town2, dstId: to });
     afterOrder();
     return { ok: true, checked: !!after };

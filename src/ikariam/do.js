@@ -337,7 +337,9 @@ async function fetchAbroad(townId) {
 async function recallAbroad({ townId, rowId, kind, toId }) {
     const town = Number(townId), to = Number(toId);
     const find = (ab) => ab?.rows.find(r => r.id === Number(rowId) && r.kind === kind);
-    const fail = (text, reason = text) => { issue('failed', { command: 'troops.withdraw', srcId: town, dstId: to, reason }); return { ok: false, text }; };
+    // kept in storage so the dev report still has it after the page reloads
+    const note = (result) => { try { const log = (tnt.data.storage.moveLog ||= []); log.push({ at: new Date().toISOString().slice(0, 19), town, to, kind, row: Number(rowId), result }); log.splice(0, log.length - 10); tnt.core.storage.save(); } catch (e) { /* only for the report */ } };
+    const fail = (text, reason = text) => { note(text); issue('failed', { command: 'troops.withdraw', srcId: town, dstId: to, reason }); return { ok: false, text }; };
     const call = async (url, init) => {
         const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
         try { const res = await fetch(url, { credentials: 'same-origin', signal: ctl.signal, ...init, headers: { 'X-Requested-With': 'XMLHttpRequest', ...(init?.headers || {}) } }); const text = await res.text(); keepToken(text); return text; }
@@ -363,6 +365,7 @@ async function recallAbroad({ townId, rowId, kind, toId }) {
     tnt.debug?.report?.('abroad: withdraw', { town, to, sent: row.withdraw, reply: String(reply).slice(0, 1500) });
     const after = await fetchAbroad(town);
     if (after && find(after)) return fail(`the units are still there.${said(reply)}`, 'still there');
+    note(after ? 'withdrawn' : 'sent, the town could not be read back');
     issue('issued', { command: 'troops.withdraw', srcId: town, dstId: to });
     afterOrder();
     return { ok: true, checked: !!after };

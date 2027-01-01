@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Dev report keeps tried withdrawals (3.6.0-dev.84)
+- The last ten attempts to bring units back and their outcome are stored, so the report still has them after a page reload.
+
 ### Army and navy buttons split like the table handles (3.6.0-dev.83)
 - Ronny: the buttons should show the same army structure as in his own towns. On the world view each island now has one button per full army / navy, one for the incomplete one and one for units outside the set, town by town; dragging a button moves just that button's units. The Abroad rows' handles are split the same way.
 - Units abroad can now also be dragged home on the world view; as in the table the whole group moves (asked first).
