@@ -191,3 +191,13 @@ test('replyToken reads the next actionRequest from updateGlobalData', async () =
   assert.equal(replyToken('not json'), null);
   assert.equal(replyToken('[["updateGlobalData",{}]]'), null);
 });
+
+test('reading a town abroad switches the server back to the town on screen, or the next reload would open there', async () => {
+  const urls = [];
+  globalThis.fetch = async (url) => { urls.push(url); return { text: async () => '[]' }; };
+  tnt.ikariam.observer = { snapshot: () => ({ cityId: 554 }), observe: () => {} };
+  await tnt.ikariam.do.military.readAbroad(26472);
+  assert.equal(urls.length, 2);
+  const back = new URL(urls[1], 'https://x').searchParams;
+  assert.deepEqual([back.get('function'), back.get('cityId'), back.get('currentCityId')], ['changeCurrentCity', '554', '26472']);
+});

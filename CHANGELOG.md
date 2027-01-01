@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Reload no longer opens a town abroad (3.6.0-dev.131)
+- Reading the units in a town abroad made the game remember that town, so the next page load opened there. TNT now switches the server back to the town on your screen right after the read.
+
 ### Town dragging on the island view removed again (3.6.0-dev.130)
 - Dragging a town itself (dev.129) is gone; only the army and navy buttons are dragged.
 

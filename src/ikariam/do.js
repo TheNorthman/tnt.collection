@@ -311,6 +311,18 @@ async function refreshTroops() {
 }
 const refreshTroopsQ = serial(refreshTroops);
 
+// The server takes the town named in a request as the current one and the next page load opens there (Ronny 2027-01-01: every reload
+// landed in Tellar Prime). After a foreign town was named, say again which town is on screen, with the game's own town switch.
+async function backToTown(foreignId) {
+    const home = Number(tnt.ikariam.get?.city?.selected?.() ?? tnt.ikariam.observer?.snapshot().cityId);
+    if (!home || home === Number(foreignId)) return;
+    const q = new URLSearchParams({ action: 'header', function: 'changeCurrentCity', oldView: 'city', cityId: String(home), islandX: '0', islandY: '0', backgroundView: 'city', currentCityId: String(foreignId), templateView: 'relatedCities', actionRequest: String(currentToken() ?? ''), ajax: '1' });
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    try { const res = await fetch(`/index.php?${q.toString()}`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: ctl.signal }); keepToken(await res.text()); }
+    catch (e) { /* the next read tries again */ }
+    finally { clearTimeout(timer); }
+}
+
 // Read-only: the "Occupied Town" window of one foreign town, fetched like the game's own request but never shown ("abroad.seen").
 async function readAbroad(townId) { return !!(await fetchAbroad(townId)); }
 // the same, giving what the window says (null when it could not be read)
@@ -324,6 +336,7 @@ async function fetchAbroad(townId) {
     catch (e) { return null; }
     finally { clearTimeout(timer); }
     keepToken(text);
+    await backToTown(townId);
     let arr; try { arr = JSON.parse(text); } catch (e) { return null; }
     const ab = parseAbroad(arr);
     tnt.debug?.report?.(`abroad: read by TNT (town ${townId})`, { at: new Date().toTimeString().slice(0, 8), length: text.length, parsed: ab, html: String(arr.find(t => Array.isArray(t) && t[0] === 'changeView')?.[1]?.[1] ?? '').replace(/\s+/g, ' ').slice(0, 5000) });

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.130
+// @version      3.6.0-dev.131
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6641,6 +6641,19 @@
     return true;
   }
   var refreshTroopsQ = serial(refreshTroops);
+  async function backToTown(foreignId) {
+    const home = Number(tnt.ikariam.get?.city?.selected?.() ?? tnt.ikariam.observer?.snapshot().cityId);
+    if (!home || home === Number(foreignId)) return;
+    const q = new URLSearchParams({ action: "header", function: "changeCurrentCity", oldView: "city", cityId: String(home), islandX: "0", islandY: "0", backgroundView: "city", currentCityId: String(foreignId), templateView: "relatedCities", actionRequest: String(currentToken() ?? ""), ajax: "1" });
+    const ctl = new AbortController(), timer3 = setTimeout(() => ctl.abort(), 12e3);
+    try {
+      const res = await fetch(`/index.php?${q.toString()}`, { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" }, signal: ctl.signal });
+      keepToken(await res.text());
+    } catch (e) {
+    } finally {
+      clearTimeout(timer3);
+    }
+  }
   async function readAbroad(townId) {
     return !!await fetchAbroad(townId);
   }
@@ -6658,6 +6671,7 @@
       clearTimeout(timer3);
     }
     keepToken(text3);
+    await backToTown(townId);
     let arr;
     try {
       arr = JSON.parse(text3);
