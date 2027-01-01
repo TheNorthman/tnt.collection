@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.136
+// @version      3.6.0-dev.137
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6110,11 +6110,11 @@
     army: [
       { key: "plunder", label: "Pillage" },
       { key: "occupy", label: "Occupy town" },
-      { key: "defendCity", label: "Defend town" }
+      { key: "defendCity", label: "Defend town!" }
     ],
     fleet: [
       { key: "blockade", label: "Occupy port" },
-      { key: "defendPort", label: "Defend port" }
+      { key: "defendPort", label: "Defend port!" }
     ]
   };
   function missionViewUrl({ srcId, dstId, view, token }) {
@@ -17028,71 +17028,85 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   // src/modules/worldArmies/unitPanel.js
   var DEFS = { army: TNT_ARMY_UNITS, fleet: TNT_FLEET_UNITS };
   var clamp = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
-  function unitPanel(x, y, { title, kind, units, max = units, send: send2, ready = () => true, changed = () => {
-  }, underPointer = true, enter = true }) {
+  function unitPanel(x, y, { title, kind, units, max = units, send: send2 = null, changed = () => {
+  }, head = null, anchor = null, column = null }) {
     document.querySelectorAll(".tnt_troopmenu").forEach((m) => m.remove());
     const panel = document.createElement("div");
     panel.className = "tnt_troopmenu tnt_unitpanel";
     panel.style.cssText = "position:fixed;left:0;top:0;z-index:100000003;background:#fdf7dd;border:1px solid #542c0f;box-shadow:2px 2px 6px rgba(0,0,0,.4);font:12px Arial,sans-serif;padding:4px 6px 6px;width:max-content";
     const codes = Object.keys(units);
     const cell = "padding:2px;border:1px solid #d9c79a;text-align:center;";
-    panel.innerHTML = '<div style="display:flex;justify-content:space-between;gap:12px;margin-bottom:3px;font-weight:bold;white-space:nowrap"><span data-title></span><span data-close title="Cancel" style="cursor:pointer">\u2715</span></div><table style="border-collapse:collapse"><tr><td></td>' + codes.map(() => `<th style="${cell}background:#DBBE8C"></th>`).join("") + '</tr><tr><td style="padding:2px 6px 2px 0"><button type="button" data-send title="Send" style="width:28px;height:24px;padding:0;cursor:pointer;border:1px solid #1d5c10;border-radius:4px;background:#3faa28;color:#fff;font:bold 15px Arial,sans-serif">\u2713</button></td>' + codes.map(() => `<td style="${cell}"><input type="text" inputmode="numeric" style="width:46px;text-align:center;font:bold 12px Arial,sans-serif;border:1px solid #b8a26a;background:#fff"></td>`).join("") + "</tr></table>";
+    panel.innerHTML = '<div style="display:flex;justify-content:space-between;gap:12px;margin-bottom:3px;font-weight:bold;white-space:nowrap"><span data-title></span><span data-close title="Cancel" style="cursor:pointer">\u2715</span></div><table style="border-collapse:collapse"><tr>' + (send2 ? "<td></td>" : "") + codes.map(() => `<th style="${cell}background:#DBBE8C"></th>`).join("") + "</tr><tr>" + (send2 ? '<td style="padding:2px 6px 2px 0"><button type="button" data-send title="Send" style="width:28px;height:24px;padding:0;cursor:pointer;border:1px solid #1d5c10;border-radius:4px;background:#3faa28;color:#fff;font:bold 15px Arial,sans-serif">\u2713</button></td>' : "") + codes.map(() => `<td style="${cell}"><input type="text" inputmode="numeric" style="width:46px;text-align:center;font:bold 12px Arial,sans-serif;border:1px solid #b8a26a;background:#fff"></td>`).join("") + "</tr></table>";
     panel.querySelector("[data-title]").textContent = title;
     const button2 = panel.querySelector("[data-send]");
     const inputs = [...panel.querySelectorAll("input")];
     const chosen2 = () => Object.fromEntries(codes.map((c, i) => [c, clamp(inputs[i].value, max[c] ?? units[c])]).filter(([, n2]) => n2 > 0));
     const refresh2 = () => {
-      const out = chosen2(), none = !Object.keys(out).length || !ready(out);
-      button2.disabled = none;
-      button2.style.opacity = none ? ".4" : "";
+      const out = chosen2();
+      if (button2) {
+        const none = !Object.keys(out).length;
+        button2.disabled = none;
+        button2.style.opacity = none ? ".4" : "";
+      }
       changed(out);
     };
     codes.forEach((code, i) => {
-      const def = DEFS[kind].find((u) => u.code === code), head = panel.querySelectorAll("th")[i], input = inputs[i], top = () => max[code] ?? units[code];
-      head.title = def?.name || code;
+      const def = DEFS[kind].find((u) => u.code === code), head2 = panel.querySelectorAll("th")[i], input = inputs[i], top2 = () => max[code] ?? units[code];
+      head2.title = def?.name || code;
       if (def?.sprite) {
         const pic = document.createElement("span");
         pic.style.cssText = `display:block;margin:0 auto;width:${def.sprite.w}px;height:${def.sprite.h}px;background:url(${def.sprite.url}) ${def.sprite.x}px ${def.sprite.y}px no-repeat;`;
-        head.appendChild(pic);
-      } else head.textContent = def?.name || code;
+        head2.appendChild(pic);
+      } else head2.textContent = def?.name || code;
       input.value = String(units[code]);
-      input.title = `${def?.name || code}: ${top().toLocaleString()} in the town. Mouse wheel changes it, Shift by 10`;
+      input.title = `${def?.name || code}: ${top2().toLocaleString()} in the town. Mouse wheel changes it, Shift by 10`;
       input.addEventListener("wheel", (e) => {
         e.preventDefault();
         e.stopPropagation();
         const step = (e.deltaY || e.deltaX) < 0 ? 1 : -1;
-        input.value = String(clamp(Number(input.value) + step * (e.shiftKey ? 10 : 1), top()));
+        input.value = String(clamp(Number(input.value) + step * (e.shiftKey ? 10 : 1), top2()));
         refresh2();
       }, { passive: false });
       input.addEventListener("input", refresh2);
       input.addEventListener("change", () => {
-        input.value = String(clamp(input.value, top()));
+        input.value = String(clamp(input.value, top2()));
         refresh2();
       });
     });
     const go = () => {
       const out = chosen2();
-      if (!Object.keys(out).length || !ready(out)) return;
+      if (!send2 || !Object.keys(out).length) return;
       panel.remove();
       send2(out);
     };
-    button2.addEventListener("click", go);
+    button2?.addEventListener("click", go);
     panel.querySelector("[data-close]").addEventListener("click", () => panel.remove());
     panel.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         e.preventDefault();
-        if (enter) go();
+        go();
       }
       if (e.key === "Escape") panel.remove();
       e.stopPropagation();
     });
     ["mousedown", "mouseup", "pointerdown", "wheel"].forEach((ev) => panel.addEventListener(ev, (e) => e.stopPropagation()));
+    const table = panel.querySelector("table");
+    if (head) panel.insertBefore(head, table);
+    if (column) [column.head, column.body].forEach((content2, i) => {
+      const td = document.createElement(i ? "td" : "th");
+      td.style.cssText = cell + (i ? "" : "background:#DBBE8C");
+      td.appendChild(content2);
+      table.rows[i].appendChild(td);
+    });
     document.body.appendChild(panel);
     refresh2();
-    const p = panel.getBoundingClientRect(), b = button2.getBoundingClientRect();
-    const dx = underPointer ? b.left - p.left + b.width / 2 : 20, dy = underPointer ? b.top - p.top + b.height / 2 : -14;
-    panel.style.left = `${Math.max(0, Math.min(window.innerWidth - p.width, x - dx))}px`;
-    panel.style.top = `${Math.max(0, Math.min(window.innerHeight - p.height - (underPointer ? 0 : 90), y - dy))}px`;
+    const target = anchor || button2, p = panel.getBoundingClientRect(), b = target.getBoundingClientRect();
+    const dx = b.left - p.left + b.width / 2, dy = b.top - p.top + b.height / 2;
+    const left = Math.max(0, Math.min(window.innerWidth - p.width, x - dx));
+    let top = Math.max(0, Math.min(window.innerHeight - p.height, y - dy));
+    if (anchor && Math.abs(left - (x - dx)) > b.width / 2) top = y + 12 + p.height <= window.innerHeight ? y + 12 : Math.max(0, y - 12 - p.height);
+    panel.style.left = `${left}px`;
+    panel.style.top = `${top}px`;
     const limit = (next) => {
       max = next;
       codes.forEach((c, i) => {
@@ -17120,98 +17134,83 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     }, 8e3);
   }
   function missionPanel(x, y, { kind, stack, box: box2, to, done }) {
-    let info = null, mission = kind === "army" ? "plunder" : "", asked2 = 0, typed = false, picked = false, table = null, busy = false;
-    const closed = /* @__PURE__ */ new Set();
-    const label = () => MISSIONS[kind].find((m) => m.key === mission)?.label || "";
-    const extra = document.createElement("div");
-    extra.style.cssText = "display:flex;flex-direction:column;gap:3px;margin:0 0 4px";
-    extra.innerHTML = '<div data-missions style="display:flex;gap:6px;align-items:center"><b data-name style="order:1;margin-left:4px"></b></div><div style="display:flex;gap:8px;align-items:center;white-space:nowrap"><label data-shipsrow style="display:none">Extra trade ships <input type="text" inputmode="numeric" data-ships style="width:46px;text-align:center"> <span data-free></span></label></div><div data-status style="max-width:360px;color:#7a1f10"></div>';
-    const row = extra.querySelector("[data-missions]"), ships = extra.querySelector("[data-ships]"), status = extra.querySelector("[data-status]");
-    const name = extra.querySelector("[data-name]");
-    let over = "";
-    const buttons2 = MISSIONS[kind].map((m) => {
+    const missions = MISSIONS[kind], info = {}, closed = /* @__PURE__ */ new Set();
+    let over = "", typed = false, busy = false, limited = false, failed = "", units = {};
+    const head = document.createElement("div");
+    head.innerHTML = '<div data-missions style="display:flex;gap:6px;align-items:flex-start;margin-bottom:4px"></div><div data-status style="max-width:360px;color:#7a1f10"></div>';
+    const row = head.querySelector("[data-missions]"), status = head.querySelector("[data-status]");
+    const shipHead = document.createElement("img"), ships = document.createElement("input");
+    shipHead.src = TNT_ICONS.ship.src;
+    shipHead.alt = "";
+    shipHead.style.cssText = "display:block;margin:0 auto;height:28px";
+    ships.type = "text";
+    ships.inputMode = "numeric";
+    ships.dataset.ships = "";
+    ships.style.cssText = "width:46px;text-align:center;font:bold 12px Arial,sans-serif;border:1px solid #b8a26a;background:#fff";
+    const buttons2 = missions.map((m) => {
       const b = document.createElement("button");
       b.type = "button";
       b.dataset.mission = m.key;
-      b.setAttribute("aria-label", m.label);
-      b.addEventListener("click", () => {
-        mission = m.key;
-        picked = true;
-        typed = false;
-        load();
-      });
+      b.innerHTML = '<span style="display:block;width:50px;height:34px;margin:0 auto"></span><span style="display:block;margin-top:2px;font:11px Arial,sans-serif;color:#000;white-space:nowrap"></span>';
+      b.lastChild.textContent = m.label;
+      b.addEventListener("click", () => go(m.key));
       b.addEventListener("mouseenter", () => {
         over = m.key;
-        paint2();
+        table.refresh();
       });
       b.addEventListener("mouseleave", () => {
         over = "";
-        paint2();
+        table.refresh();
       });
       row.appendChild(b);
       return b;
     });
-    const paint2 = () => {
-      name.textContent = closed.has(mission) ? "" : label();
+    const shown = () => info[over] ? over : missions.find((m) => info[m.key])?.key || "";
+    const room = (key2) => Math.max(0, info[key2].freeShips - shipsNeeded(units, info[key2]));
+    const extraShips = (key2) => typed ? Math.min(Number(ships.value) || 0, room(key2)) : key2 === "plunder" ? room(key2) : 0;
+    const possible = (key2) => !!info[key2] && Object.keys(units).length > 0 && shipsNeeded(units, info[key2]) <= info[key2].freeShips && Object.keys(units).every((c) => info[key2].units[c]);
+    const show = (next) => {
+      units = next;
       buttons2.forEach((b) => {
-        const key2 = b.dataset.mission, off = closed.has(key2), on = !off && key2 === mission;
-        b.disabled = off;
-        b.setAttribute("aria-pressed", String(on));
-        b.title = off ? `${b.getAttribute("aria-label")}: not possible here` : b.getAttribute("aria-label");
-        b.style.cssText = `width:50px;height:34px;padding:0;border:0;cursor:${off ? "default" : "pointer"};background:url(${missionPicture(key2)}) 0 ${off ? -68 : on || key2 === over ? -34 : 0}px no-repeat;outline:${on ? "3px solid #542c0f" : "none"};`;
+        const key3 = b.dataset.mission, off = closed.has(key3), ok = possible(key3);
+        b.disabled = !ok;
+        b.title = off ? `${b.textContent} not possible here` : "";
+        b.style.cssText = `min-width:58px;padding:0;border:0;background:none;cursor:${ok ? "pointer" : "default"};opacity:${!off && !ok ? ".5" : "1"};`;
+        b.firstChild.style.background = `url(${missionPicture(key3)}) 0 ${off ? -68 : ok && key3 === over ? -34 : 0}px no-repeat`;
       });
-    };
-    async function check() {
-      for (const m of MISSIONS[kind]) {
-        if (m.key === mission || closed.has(m.key) || !row.isConnected) continue;
-        const r = await tnt.ikariam.do.mission.read({ srcId: stack.townId, dstId: to.id, view: m.key });
-        if (r.unavailable && m.key !== mission) {
-          closed.add(m.key);
-          paint2();
-        }
-      }
-    }
-    const show = (units) => {
-      if (!info) return;
-      const needed = shipsNeeded(units, info), room = Math.max(0, info.freeShips - needed);
-      extra.querySelector("[data-shipsrow]").style.display = info.hasShips ? "" : "none";
-      if (!typed) ships.value = String(mission === "plunder" ? room : 0);
-      else if (Number(ships.value) > room) ships.value = String(room);
-      extra.querySelector("[data-free]").textContent = `of ${room} free${needed ? ` (${needed} more carry the units)` : ""}`;
-      status.textContent = needed > info.freeShips ? `The units need ${needed} trade ships, ${info.freeShips} are free.` : mission === "plunder" && info.hasShips && !Number(ships.value) && !needed ? "No trade ships: nothing is taken home." : !stack.own && Object.entries(stack.units).every(([c, n2]) => (units[c] || 0) >= n2) ? `These are all your ${kind === "army" ? "units" : "ships"} in ${stack.name}. Moving them may end an occupation or blockade.` : "";
-    };
-    async function load() {
-      const mine = ++asked2;
-      info = null;
-      paint2();
-      extra.querySelector("[data-shipsrow]").style.display = "none";
-      status.textContent = mission ? "Reading the game\u2019s form\u2026" : "";
-      table.refresh();
-      if (!mission) return;
-      const r = await tnt.ikariam.do.mission.read({ srcId: stack.townId, dstId: to.id, view: mission });
-      if (mine !== asked2) return;
-      if (!r.ok) {
-        const why = `${label()}: not possible. ${r.text}`;
-        if (r.unavailable) {
-          closed.add(mission);
-          if (!picked && mission === "plunder") {
-            mission = "occupy";
-            await load();
-            return;
-          }
-          paint2();
-        }
-        status.textContent = why;
+      const key2 = shown(), form = info[key2];
+      shipHead.parentElement && (shipHead.parentElement.style.display = ships.parentElement.style.display = form?.hasShips ? "" : "none");
+      if (!form) {
+        status.textContent = failed || (closed.size === missions.length ? "Nothing is possible against this town from here." : "Reading the game\u2019s forms\u2026");
         return;
       }
-      info = r.info;
-      status.textContent = "";
-      table.limit(Object.fromEntries(Object.entries(info.units).map(([c, u]) => [c, u.max])));
+      const needed = shipsNeeded(units, form);
+      if (!typed) ships.value = String(extraShips(key2));
+      else if (Number(ships.value) > room(key2)) ships.value = String(room(key2));
+      ships.title = shipHead.title = `Extra trade ships: ${room(key2)} free${needed ? `, ${needed} more carry the units` : ""}`;
+      status.textContent = needed > form.freeShips ? `The units need ${needed} trade ships, ${form.freeShips} are free.` : key2 === "plunder" && form.hasShips && !Number(ships.value) && !needed ? "No trade ships: nothing is taken home." : !stack.own && Object.entries(stack.units).every(([c, n2]) => (units[c] || 0) >= n2) ? `These are all your ${kind === "army" ? "units" : "ships"} in ${stack.name}. Moving them may end an occupation or blockade.` : "";
+    };
+    async function load() {
+      for (const m of missions) {
+        if (!head.isConnected) return;
+        const r = await tnt.ikariam.do.mission.read({ srcId: stack.townId, dstId: to.id, view: m.key });
+        if (r.ok) {
+          info[m.key] = r.info;
+          if (!limited) {
+            limited = true;
+            table.limit(Object.fromEntries(Object.entries(r.info.units).map(([c, u]) => [c, u.max])));
+          }
+        } else if (r.unavailable) closed.add(m.key);
+        else failed = `${m.label}: ${r.text}`;
+        table.refresh();
+      }
     }
-    async function go(units) {
-      if (busy) return;
+    async function go(mission) {
+      if (busy || !possible(mission)) return;
       busy = true;
-      const what = label(), r = await tnt.ikariam.do.mission.send({ srcId: stack.townId, dstId: to.id, view: mission, units, ships: Number(ships.value) || 0 });
+      const send2 = { ...units }, extra = extraShips(mission), what = missions.find((m) => m.key === mission).label.replace("!", "");
+      table.panel.remove();
+      const r = await tnt.ikariam.do.mission.send({ srcId: stack.townId, dstId: to.id, view: mission, units: send2, ships: extra });
       if (!r.ok) {
         say(`TNT: ${what} not sent. ${r.text}`);
         return;
@@ -17233,24 +17232,22 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       say(`${what}: ${r.total} unit${r.total > 1 ? "s" : ""} from ${stack.name} to ${to.name}${r.ships ? `, ${r.ships} trade ships` : ""}.`);
       done?.();
     }
-    table = unitPanel(x, y, {
+    const table = unitPanel(x, y, {
       title: `${stack.name} \u2192 ${to.name}`,
       kind,
       units: box2.units,
       max: stack.units,
-      send: go,
-      underPointer: false,
-      enter: false,
-      ready: (units) => !!info && shipsNeeded(units, info) <= info.freeShips && Object.keys(units).every((c) => info.units[c]),
-      changed: show
+      changed: (u) => show(u),
+      head,
+      anchor: buttons2[0],
+      column: { head: shipHead, body: ships }
     });
-    table.panel.insertBefore(extra, table.panel.querySelector("table"));
     ships.addEventListener("input", () => {
       typed = true;
       ships.value = ships.value.replace(/\D/g, "");
       table.refresh();
     });
-    load().then(check);
+    load();
   }
 
   // src/modules/worldArmies/worldArmies.js

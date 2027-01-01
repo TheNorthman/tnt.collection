@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Mission dialog: one click on the picture sends (3.6.0-dev.137)
+- No green button and nothing chosen beforehand: a click on a mission's picture sends it. The dialog opens with Pillage (navy: Occupy port) under the pointer, its name under each picture. Near a window edge, where another mission would end up under the pointer, the dialog opens clear of it.
+- The extra trade ships are the last column of the unit table, under the transporter picture. Untouched, Pillage takes all free ships and the others none; the number shown follows the picture under the mouse.
+
+### Mission dialog: one click on the picture sends (3.6.0-dev.137)
+- No green button and nothing chosen beforehand: a click on a mission's picture sends it. The dialog opens with Pillage (navy: Occupy port) under the pointer, its name under each picture. Near a window edge, where another mission would end up under the pointer, the dialog opens clear of it.
+- The extra trade ships are the last column of the unit table, under the transporter picture. Untouched, Pillage takes all free ships and the others none; the number shown follows the picture under the mouse.
+
 ### The game's action pictures in the mission dialog (3.6.0-dev.136)
 - The mission buttons are the game's own pictures from the town's Actions box, with its greyed picture for a mission that is not possible. The chosen one has a frame and its name beside it. All missions are checked when the dialog opens.
 - After reading or sending a mission TNT tells the server the town on screen again, so a reload does not land in the sending town.

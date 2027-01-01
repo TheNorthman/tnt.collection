@@ -9,11 +9,11 @@ export const MISSIONS = {
     army: [
         { key: 'plunder', label: 'Pillage' },
         { key: 'occupy', label: 'Occupy town' },
-        { key: 'defendCity', label: 'Defend town' }
+        { key: 'defendCity', label: 'Defend town!' }
     ],
     fleet: [
         { key: 'blockade', label: 'Occupy port' },
-        { key: 'defendPort', label: 'Defend port' }
+        { key: 'defendPort', label: 'Defend port!' }
     ]
 };
 
