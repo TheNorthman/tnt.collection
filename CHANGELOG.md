@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Abroad rows: resource order, town links, current town and building colours (3.6.0-dev.80)
+- Ronny: the Abroad towns are sorted by resource, in the order the own towns have their goods; the name is a link that switches to the town; the row of the town on screen is marked like an own town's.
+- A town with a building under way (as last seen with Show Town) has the brown building colour on its name and on the building's cell. The tables are also redrawn on a town switch.
+- Unverified in the game.
+
 ### Units abroad: line breaks in the Occupied Town window (3.6.0-dev.79)
 - Ronny: still not showing. The reader expected one space inside the tags; the game's page has line breaks there (the dev report folds them away, so the recorded markup hid it). The town was found but no unit rows. Now all white space is folded before reading; a unit test with broken lines fails without the fix.
 - Unverified in the game.

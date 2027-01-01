@@ -1,9 +1,10 @@
 // abroadList.js: the foldable "Abroad" rows on top of the Resources, Buildings, Army and Navy tables (Ronny, 2027-01-01): the towns
 // that are not ours, in a copy of the shown table's own columns (same order, same hidden columns). The rows sit inside the table so
 // the columns line up. A cell shows what TNT has seen of that town; "?" = never seen. Their rows carry none of the own towns' classes
-// (tnt_city, tnt_unit) or data-city-id, so clicks meant for own towns (switch town, send troops) do not reach them.
+// (tnt_city, tnt_unit) or data-city-id, so clicks meant for own towns (send troops) do not reach them. The town name is the same link as
+// an own town's (switches to it), and the row and name cell use the own rows' colours (current town, building under way).
 import { tnt } from '../../core/tnt.js';
-import { abroadTowns } from '../../shared/abroad.js';
+import { abroadTowns, byResource } from '../../shared/abroad.js';
 import { sorted as sortedBattles } from '../../shared/battles.js';
 import { goodFile, goodOfCoords } from '../../shared/townGood.js';
 import { columnKey } from './columnOrder.js';
@@ -24,14 +25,15 @@ function towns() {
     try { cities = tnt.ikariam.get.city.list() || []; } catch (e) { /* town list not there yet */ }
     try { island = tnt.ikariam.get.island.current(); } catch (e) { /* no island on screen */ }
     const st = tnt.data.storage;
-    return abroadTowns({
+    const ownGoods = (tnt.dataCollector.sortCities?.() || []).map(id => st.city?.[id]?.producedTradegood);
+    return byResource(abroadTowns({
         cities, island,
         records: Object.values(st.playerTracker?.players || {}),
         battles: st.battles?.battles ? sortedBattles(st.battles) : [],
         ownNames: Object.values(st.city || {}).map(c => c && c.name).filter(Boolean),
         moves: st.troopMoves?.events || [],
         seen: tnt.ikariam.get.military?.abroad?.() || {}
-    });
+    }), (t) => (t.x != null ? goodOfCoords(st, t.x, t.y) : null), ownGoods);
 }
 
 const homeName = (id) => { const c = tnt.data.storage.city?.[id]; return c ? c.cityName || c.name || String(id) : `town ${id}`; };
@@ -57,7 +59,8 @@ function cellOf(key, head, t, ctx) {
         if (!b) return ['?', 'Open the town once (Show Town) and its buildings are kept'];
         const list = b.buildings.filter(x => keys.includes(x.type));
         const sum = list.reduce((a, x) => a + (x.level || 0), 0);
-        return [list.length ? `${sum}${list.some(x => x.underConstruction) ? ' \u2191' : ''}` : '', list.length ? `Seen ${ago(b.observedAt)} ago` : ''];
+        const busy = list.some(x => x.underConstruction);
+        return [list.length ? `${sum}${busy ? ' \u2191' : ''}` : '', list.length ? `Seen ${ago(b.observedAt)} ago` : '', busy];
     };
     const count = (side, code) => (t.readAt ? [side.byCode[code] ? side.byCode[code].toLocaleString() : '', side.byCode[code] ? side.title : ''] : unknown);
     if (key && key.startsWith('unit:')) { const code = key.slice(5); return count(ctx.kind === 'army' ? army : fleet, code); }
@@ -118,10 +121,12 @@ export function withAbroad(html, type) {
                 ships: type === 'resources' || type === 'buildings' ? shipsTotals(incomingTo(tnt.data.storage.movements, t.id, Date.now(), null, t.name)) : {}
             };
             const about = [t.owner ? `Owner: ${t.owner}${t.ally ? ` [${t.ally}]` : ''}` : '', t.occupied ? `Occupied${t.how.length ? ` (${t.how.join(' + ')})` : ''}` : 'Foreign town', t.readAt ? `Units read ${ago(t.readAt)} ago` : 'Units not read yet'].filter(Boolean).join('\n');
-            rows += `<tr class="tnt_abroad_row" data-abroad-id="${t.id}"><td class="tnt_left" title="${esc(about)}" style="${TD}text-align:left;white-space:nowrap">${lux(good)}<span style="color:#b52a2a">${esc(t.name)}</span>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ''}</td>`;
+            const current = Number(tnt.ikariam.get.city.current?.()?.id) === t.id;
+            const busy = !!ctx.buildings?.buildings.some(x => x.underConstruction);
+            rows += `<tr class="tnt_abroad_row${current ? ' tnt_selected' : ''}" data-abroad-id="${t.id}"><td class="tnt_left${busy ? ' tnt_construction' : ''}" title="${esc(about)}" style="${TD}text-align:left;white-space:nowrap"><a href="#" class="tnt_city_link" data-city-id="${t.id}">${lux(good)}${esc(t.name)}</a>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ''}</td>`;
             cells.slice(1).forEach(head => {
-                const [text, tip] = cellOf(columnKey(head) || (/data-resource="([^"]+)"/.exec(head) || [])[1] || null, head, t, ctx);
-                rows += `<td${tip ? ` title="${esc(tip)}"` : ''} style="${TD}text-align:${type === 'buildings' ? 'center' : 'right'};${text === '?' ? 'color:#9a9078;' : ''}">${text}</td>`;
+                const [text, tip, building] = cellOf(columnKey(head) || (/data-resource="([^"]+)"/.exec(head) || [])[1] || null, head, t, ctx);
+                rows += `<td${tip ? ` title="${esc(tip)}"` : ''} style="${TD}${building ? 'background-color:#80404050;' : ''}text-align:${type === 'buildings' ? 'center' : 'right'};${text === '?' ? 'color:#9a9078;' : ''}">${text}</td>`;
             });
             rows += '</tr>';
         }

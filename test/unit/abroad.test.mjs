@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { abroadTowns } from '../../src/shared/abroad.js';
+import { abroadTowns, byResource } from '../../src/shared/abroad.js';
 
 test('lists foreign towns of the town list with owner and movements on their way', () => {
     const list = abroadTowns({
@@ -21,4 +21,9 @@ test('lists foreign towns of the town list with owner and movements on their way
     assert.equal(list[0].soldiers, 5);
     assert.equal(list[0].readAt, null);
     assert.deepEqual([list[0].x, list[0].y], [32, 5]);
+});
+
+test('resource order follows the goods of our own towns, unknown good last', () => {
+    const list = [{ name: 'Andoria', g: 3 }, { name: 'Nowhere', g: null }, { name: 'Pacifica', g: 2 }, { name: 'Tellar', g: 4 }, { name: 'Vulcan', g: 1 }];
+    assert.deepEqual(byResource(list, t => t.g, [2, 2, 1, 3, 4]).map(t => t.name), ['Pacifica', 'Vulcan', 'Andoria', 'Tellar', 'Nowhere']);
 });

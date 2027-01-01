@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.79
+// @version      3.6.0-dev.80
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -7265,6 +7265,7 @@
       }
     }, 0);
   }
+  tnt.core.bus.on("ikariam:city.changed", () => drawSoon());
   tnt.core.bus.on("ikariam:data.changed", (e) => {
     const abroad = (e.payload.fields || []).some((f) => f.startsWith("abroad.") || f.startsWith("foreign."));
     if ((abroad || tnt.data.storage.city?.[e.payload.cityId]) && !e.payload.batch) drawSoon();
@@ -14080,6 +14081,14 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       };
     }).sort((a, b) => a.name.localeCompare(b.name));
   }
+  function byResource(list, goodOf, ownGoods = []) {
+    const order = [.../* @__PURE__ */ new Set([...ownGoods.map(Number), 1, 2, 3, 4])];
+    const rank = (t) => {
+      const i = order.indexOf(Number(goodOf(t)));
+      return i < 0 ? order.length : i;
+    };
+    return [...list].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  }
 
   // src/shared/townGood.js
   var GOODS4 = { 1: "wine", 2: "marble", 3: "crystal", 4: "sulfur" };
@@ -14148,7 +14157,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     } catch (e) {
     }
     const st = tnt.data.storage;
-    return abroadTowns({
+    const ownGoods = (tnt.dataCollector.sortCities?.() || []).map((id) => st.city?.[id]?.producedTradegood);
+    return byResource(abroadTowns({
       cities,
       island,
       records: Object.values(st.playerTracker?.players || {}),
@@ -14156,7 +14166,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       ownNames: Object.values(st.city || {}).map((c) => c && c.name).filter(Boolean),
       moves: st.troopMoves?.events || [],
       seen: tnt.ikariam.get.military?.abroad?.() || {}
-    });
+    }), (t) => t.x != null ? goodOfCoords(st, t.x, t.y) : null, ownGoods);
   }
   var homeName = (id) => {
     const c = tnt.data.storage.city?.[id];
@@ -14187,7 +14197,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       if (!b) return ["?", "Open the town once (Show Town) and its buildings are kept"];
       const list = b.buildings.filter((x) => keys.includes(x.type));
       const sum3 = list.reduce((a, x) => a + (x.level || 0), 0);
-      return [list.length ? `${sum3}${list.some((x) => x.underConstruction) ? " \u2191" : ""}` : "", list.length ? `Seen ${ago2(b.observedAt)} ago` : ""];
+      const busy = list.some((x) => x.underConstruction);
+      return [list.length ? `${sum3}${busy ? " \u2191" : ""}` : "", list.length ? `Seen ${ago2(b.observedAt)} ago` : "", busy];
     };
     const count = (side3, code) => t.readAt ? [side3.byCode[code] ? side3.byCode[code].toLocaleString() : "", side3.byCode[code] ? side3.title : ""] : unknown;
     if (key2 && key2.startsWith("unit:")) {
@@ -14255,10 +14266,12 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           ships: type === "resources" || type === "buildings" ? shipsTotals(incomingTo(tnt.data.storage.movements, t.id, Date.now(), null, t.name)) : {}
         };
         const about2 = [t.owner ? `Owner: ${t.owner}${t.ally ? ` [${t.ally}]` : ""}` : "", t.occupied ? `Occupied${t.how.length ? ` (${t.how.join(" + ")})` : ""}` : "Foreign town", t.readAt ? `Units read ${ago2(t.readAt)} ago` : "Units not read yet"].filter(Boolean).join("\n");
-        rows2 += `<tr class="tnt_abroad_row" data-abroad-id="${t.id}"><td class="tnt_left" title="${esc6(about2)}" style="${TD}text-align:left;white-space:nowrap">${lux(good2)}<span style="color:#b52a2a">${esc6(t.name)}</span>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ""}</td>`;
+        const current = Number(tnt.ikariam.get.city.current?.()?.id) === t.id;
+        const busy = !!ctx.buildings?.buildings.some((x) => x.underConstruction);
+        rows2 += `<tr class="tnt_abroad_row${current ? " tnt_selected" : ""}" data-abroad-id="${t.id}"><td class="tnt_left${busy ? " tnt_construction" : ""}" title="${esc6(about2)}" style="${TD}text-align:left;white-space:nowrap"><a href="#" class="tnt_city_link" data-city-id="${t.id}">${lux(good2)}${esc6(t.name)}</a>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ""}</td>`;
         cells2.slice(1).forEach((head) => {
-          const [text3, tip2] = cellOf(columnKey(head) || (/data-resource="([^"]+)"/.exec(head) || [])[1] || null, head, t, ctx);
-          rows2 += `<td${tip2 ? ` title="${esc6(tip2)}"` : ""} style="${TD}text-align:${type === "buildings" ? "center" : "right"};${text3 === "?" ? "color:#9a9078;" : ""}">${text3}</td>`;
+          const [text3, tip2, building] = cellOf(columnKey(head) || (/data-resource="([^"]+)"/.exec(head) || [])[1] || null, head, t, ctx);
+          rows2 += `<td${tip2 ? ` title="${esc6(tip2)}"` : ""} style="${TD}${building ? "background-color:#80404050;" : ""}text-align:${type === "buildings" ? "center" : "right"};${text3 === "?" ? "color:#9a9078;" : ""}">${text3}</td>`;
         });
         rows2 += "</tr>";
       }

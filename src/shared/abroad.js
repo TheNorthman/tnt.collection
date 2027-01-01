@@ -20,3 +20,11 @@ export function abroadTowns({ cities = [], island = null, records = [], battles 
         };
     }).sort((a, b) => a.name.localeCompare(b.name));
 }
+
+// towns in resource order: goods in the order our own towns list them (the game's town order), then wine, marble, crystal,
+// sulfur; a town with an unknown good last; by name within one good. goodOf(town) and ownGoods are trade good numbers 1-4.
+export function byResource(list, goodOf, ownGoods = []) {
+    const order = [...new Set([...ownGoods.map(Number), 1, 2, 3, 4])];
+    const rank = (t) => { const i = order.indexOf(Number(goodOf(t))); return i < 0 ? order.length : i; };
+    return [...list].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+}
