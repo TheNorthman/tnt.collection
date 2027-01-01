@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.97
+// @version      3.6.0-dev.98
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -18823,12 +18823,11 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
       } else if (d > 0 && theirs) {
         answer = `<div style="margin:4px 0;">${chip({ label: "you can pull back", value: fmt(d), unit: "and still match them", kind: "good" })}</div>`;
       }
+      const lead = `<div style="text-align:center;font-size:13px;margin:0 0 2px;">${bold(verdict, d < 0 ? TIP_COLORS.red : d > 0 ? TIP_COLORS.green : "#000")}</div>`;
       return tip({
         minWidth: 300,
         title: `${u.name} \xB7 ${String(c.name).replace(/</g, "&lt;")}`,
-        tag: bold(verdict, d < 0 ? TIP_COLORS.red : d > 0 ? TIP_COLORS.green : "#000"),
-        extraBars: [versus, tug, own, army2, answer],
-        notes: ["Base values; their workshop upgrades cannot be seen."],
+        extraBars: [mute("Base values; their workshop upgrades cannot be seen."), army2, own, answer, versus, tug, lead],
         age: c.readAt ? (Date.now() - c.readAt) / 1e3 : void 0
       });
     },

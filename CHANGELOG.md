@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### The Steam Giant tooltip is read from the bottom (3.6.0-dev.98)
+- Ronny: the most important figures go at the bottom, where the mouse and eyes are. Order from the top: whole army, that unit's bars, "To match them", and last the two counts, the tug-of-war bar and who leads.
+- Unverified in the game.
+
 ### A livelier Steam Giant tooltip (3.6.0-dev.97)
 - Ronny: too plain, needs bars and icons, and some chips were not worth much. Now: both counts in big figures around the unit picture, a tug-of-war bar, paired bars for hit points and max damage (Steam Giants and whole army), and, when behind, a "To match them" frame: what is here, what stands in our own towns (per town), and what training the rest would cost. When ahead, how many can be pulled back. The share and workshop chips are gone.
 - The reader of the "Occupied Town" window no longer lets its last own row take in units from the box below it (seen in a test page, not in real data).

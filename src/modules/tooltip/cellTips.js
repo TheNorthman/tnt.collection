@@ -822,10 +822,11 @@ Object.assign(tnt.tooltip, {
         } else if (d > 0 && theirs) {
             answer = `<div style="margin:4px 0;">${chip({ label: 'you can pull back', value: fmt(d), unit: 'and still match them', kind: 'good' })}</div>`;
         }
+        // the tooltip opens above the mouse, so it is read from the bottom: the duel and who leads are last, the detail is highest
+        const lead = `<div style="text-align:center;font-size:13px;margin:0 0 2px;">${bold(verdict, d < 0 ? TIP_COLORS.red : d > 0 ? TIP_COLORS.green : '#000')}</div>`;
         return tip({
-            minWidth: 300, title: `${u.name} · ${String(c.name).replace(/</g, '&lt;')}`, tag: bold(verdict, d < 0 ? TIP_COLORS.red : d > 0 ? TIP_COLORS.green : '#000'),
-            extraBars: [versus, tug, own, army, answer],
-            notes: ['Base values; their workshop upgrades cannot be seen.'],
+            minWidth: 300, title: `${u.name} · ${String(c.name).replace(/</g, '&lt;')}`,
+            extraBars: [mute('Base values; their workshop upgrades cannot be seen.'), army, own, answer, versus, tug, lead],
             age: c.readAt ? (Date.now() - c.readAt) / 1000 : undefined
         });
     },
