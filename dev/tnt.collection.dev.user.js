@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.124
+// @version      3.6.0-dev.125
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -1017,6 +1017,7 @@
     const tabIsland = cols(section("Island view", rows2([
       ["tntIslandShowCityLvl", settings.showCityLvl, "Town levels on islands", "Show the town hall level of each town on the island"],
       ["tntIslandOwnerNames", on("islandOwnerNames"), "Player names on town labels", `Other players' towns read "player - town"; bold red for players marked enemy in the Intelligence Center`],
+      ["tntIslandChipLabels", tnt.settings.get("islandChipLabels", false) === true, "Chip style town labels", "Town labels as chips, like on the world view: your towns green, others in their player's colours, a green dot on the towns you can open"],
       ["tntIslandArmyButtons", on("islandArmyButtons"), "Army and Navy buttons", "Buttons beside the towns where you have units. Drag one onto another town to move them"]
     ])), "");
     const tabWorld = cols(section("World map", rows2([
@@ -1194,6 +1195,7 @@
       "tntAbroadLoot": "abroadLoot",
       "tntIslandArmyButtons": "islandArmyButtons",
       "tntIslandOwnerNames": "islandOwnerNames",
+      "tntIslandChipLabels": "islandChipLabels",
       "tntWorldArmyButtons": "worldArmyButtons",
       "tntWorldEnemyChips": "worldEnemyChips"
     };
@@ -16634,7 +16636,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     ), range = doc.createRange();
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const text3 = node.nodeValue.trim(), parent = node.parentElement;
-      if (!text3 || !parent || parent.closest(".tnt_world, script, style")) continue;
+      if (!text3 || !parent || parent.closest(".tnt_world:not(.tnt_world_chip), script, style")) continue;
       range.selectNodeContents(node);
       const r = range.getBoundingClientRect?.();
       if (r && r.width && r.height) out.push({ text: text3, left: r.left - 12, top: r.top - 5, right: r.right + 12, bottom: r.bottom + 5 });
@@ -16657,13 +16659,41 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     }
     return null;
   }
+  function setChip(banner, text3, look) {
+    let chip2 = banner.querySelector(":scope > .tnt_world_chip");
+    if (!look) {
+      if (chip2) {
+        chip2.remove();
+        banner.style.visibility = "";
+      }
+      return;
+    }
+    const sig = [text3, look.c, look.bg, look.dot, look.bold].join("|");
+    if (chip2?.dataset.sig === sig) return;
+    chip2?.remove();
+    const doc = banner.ownerDocument;
+    chip2 = doc.createElement("div");
+    chip2.className = "tnt_world tnt_world_chip";
+    chip2.dataset.sig = sig;
+    chip2.style.cssText = `visibility:visible;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:3px;padding:0 6px;border:1px solid ${look.c};border-radius:8px;background:${look.bg};color:${look.c};font:bold 11px/15px Arial,sans-serif;white-space:nowrap;box-shadow:1px 1px 3px rgba(0,0,0,.4);cursor:pointer;`;
+    if (look.dot) {
+      const dot = doc.createElement("span");
+      dot.className = "tnt_world_dot";
+      dot.style.cssText = "width:7px;height:7px;border-radius:50%;background:#35c41f;border:1px solid #1d5c10;flex:none;";
+      chip2.appendChild(dot);
+    }
+    chip2.appendChild(doc.createTextNode(text3));
+    if (banner.ownerDocument.defaultView.getComputedStyle(banner).position === "static") banner.style.position = "relative";
+    banner.style.visibility = "hidden";
+    banner.appendChild(chip2);
+  }
   function labelTowns(look, doc = document, cities = screenCities()) {
     cities.forEach((c, i) => {
       const el = c && Number(c.id) > 0 ? doc.getElementById(`cityLocation${i}`) : null;
       const node = el && c.name ? nameNode(doc, el, i, String(c.name)) : null;
       if (!node) return;
-      const want = look(c), text3 = want ? `${want.owner} - ${c.name}` : String(c.name), label = node.parentElement;
-      const banner = label.closest('[id$="TitleScroll"]') || label;
+      const want = look(c), text3 = want?.owner ? `${want.owner} - ${c.name}` : String(c.name), label = node.parentElement;
+      const banner = label.closest('[id$="TitleScroll"]') || (label.parentElement !== el ? label.parentElement : label);
       if (node.nodeValue.trim() !== text3) {
         banner.style.marginLeft = "";
         const mid = () => {
@@ -16672,14 +16702,15 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         };
         const before = mid();
         node.nodeValue = text3;
-        label.style.whiteSpace = want ? "nowrap" : "";
+        label.style.whiteSpace = want?.owner ? "nowrap" : "";
         const k = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1, moved = (mid() - before) / (k || 1);
-        if (want && Math.abs(moved) > 1) banner.style.marginLeft = `${(parseFloat(getComputedStyle(banner).marginLeft) || 0) - moved}px`;
+        if (want?.owner && Math.abs(moved) > 1) banner.style.marginLeft = `${(parseFloat(getComputedStyle(banner).marginLeft) || 0) - moved}px`;
       }
       for (const [prop, value] of [["color", want?.color], ["font-weight", want?.color && "bold"]]) {
         if (value) label.style.setProperty(prop, value, "important");
         else label.style.removeProperty(prop);
       }
+      setChip(banner, text3, want?.chip);
     });
   }
 
@@ -16748,6 +16779,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
   // src/modules/worldArmies/worldArmies.js
   var setOf = (kind) => fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults);
   var option2 = (key2) => tnt.settings.get(key2, true) !== false;
+  var OWN = { c: "#1d7a1d", bg: "#DDF0D0" };
   var LABEL = { army: "Army", fleet: "Navy" };
   var forces = {};
   var drag2 = null;
@@ -16779,7 +16811,7 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
     return b;
   }
   function chipStyle2(s) {
-    if (s.own) return { c: "#1d7a1d", bg: "#DDF0D0" };
+    if (s.own) return OWN;
     const seen = tnt.ikariam.get.military?.abroad?.()?.[s.townId] || {};
     const records = Object.values(tnt.data.storage.playerTracker?.players || {});
     const rec = records.find((r) => seen.ownerId && Number(r.ownerId) === Number(seen.ownerId)) || records.find((r) => seen.owner && r.name === seen.owner);
@@ -16828,10 +16860,20 @@ ${towns3}`).join("\n");
   }
   function nameTowns() {
     const players = tnt.data.storage.playerTracker?.players || {}, own = tnt.data.storage.city || {};
+    const names2 = option2("islandOwnerNames"), chips = tnt.settings.get("islandChipLabels", false) === true;
+    let open = /* @__PURE__ */ new Set();
+    try {
+      open = new Set((tnt.ikariam.get.city.list() || []).map((c) => Number(c.id)));
+    } catch (e) {
+    }
     labelTowns((c) => {
-      if (!option2("islandOwnerNames") || !c.ownerName || own[c.id]) return null;
-      const rec = findRecord(players, { id: c.ownerId, name: c.ownerName });
-      return { owner: c.ownerName, color: rec?.state === "enemy" ? STATE_STYLE.enemy.c : null };
+      const mine = !!own[c.id];
+      const rec = !mine && c.ownerName ? findRecord(players, { id: c.ownerId, name: c.ownerName }) : null;
+      const owner = names2 && !mine && c.ownerName ? c.ownerName : null;
+      const color2 = owner && rec?.state === "enemy" ? STATE_STYLE.enemy.c : null;
+      if (!chips) return owner ? { owner, color: color2 } : null;
+      const st = mine ? OWN : STATE_STYLE[rec?.state] || STATE_STYLE["?"];
+      return { owner, color: color2, chip: { c: st.c, bg: st.bg, dot: mine || open.has(Number(c.id)) } };
     });
   }
   function drawIsland() {

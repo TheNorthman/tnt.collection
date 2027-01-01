@@ -382,6 +382,7 @@ Short overview; the exact wording and the dev number of each change are in `CHAN
 - **Enemies on the world view** (dev.120-121): an island where a player marked "enemy" in the Intelligence Center has towns shows one chip in the enemy colours with the player's name and those town names; levels are in the tooltip. Towns with your units are named above their buttons instead. Towns TNT has seen and towns from the online data are used.
 - **Options** (dev.123): City tab "Towns abroad" (rows, garrison comparison, pillaged resources), Island tab (army and navy buttons), World tab (army and navy buttons, enemy chips). All on by default.
 - **Player names on the island view** (dev.124): other players' town labels read "player - town", bold red for enemies. Island tab option.
+- **Chip style town labels** (dev.125): Island tab option, off by default. Own towns green, others in their player's colours, a green dot on towns you can open.
 - **Confirmation bubbles fixed** (dev.128): the game's Yes/Cancel bubbles (Military > Occupied cities) are clickable again; TNT only ignores the mouse on hover tips.
 
 **Intelligence Center**

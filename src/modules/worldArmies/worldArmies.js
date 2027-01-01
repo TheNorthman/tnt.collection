@@ -15,6 +15,7 @@ import { deployFrom, menu, bind as bindTroopSend } from '../resourceOverview/tro
 // the same pictures and colours as the Big Full Army / Navy handles of the tables
 const setOf = (kind) => fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults);
 const option = (key) => tnt.settings.get(key, true) !== false;
+const OWN = { c: '#1d7a1d', bg: '#DDF0D0' };
 const LABEL = { army: 'Army', fleet: 'Navy' };
 let forces = {}, drag = null;
 
@@ -46,7 +47,7 @@ function button(key, kind, stack, stackAt, box, index) {
 
 // the chip colours of the town's player: "me" for own towns, else the state set for the owner in the Intelligence Center
 function chipStyle(s) {
-    if (s.own) return { c: '#1d7a1d', bg: '#DDF0D0' };
+    if (s.own) return OWN;
     const seen = tnt.ikariam.get.military?.abroad?.()?.[s.townId] || {};
     const records = Object.values(tnt.data.storage.playerTracker?.players || {});
     const rec = records.find(r => seen.ownerId && Number(r.ownerId) === Number(seen.ownerId)) || records.find(r => seen.owner && r.name === seen.owner);
@@ -100,13 +101,21 @@ function lift(tiles) {
     });
 }
 
-// "player - town" on the island's labels of other players' towns, bold red for those marked enemy in the Intelligence Center
+// The island's town labels: "player - town" for other players' towns (bold red for those marked enemy in the Intelligence Center), and,
+// if chosen, TNT's chip as on the world view: own towns green, others in their player's colours, a green dot where we can open the town
 function nameTowns() {
     const players = tnt.data.storage.playerTracker?.players || {}, own = tnt.data.storage.city || {};
+    const names = option('islandOwnerNames'), chips = tnt.settings.get('islandChipLabels', false) === true;
+    let open = new Set();
+    try { open = new Set((tnt.ikariam.get.city.list() || []).map(c => Number(c.id))); } catch (e) { /* town list not there yet */ }
     labelTowns((c) => {
-        if (!option('islandOwnerNames') || !c.ownerName || own[c.id]) return null;
-        const rec = findRecord(players, { id: c.ownerId, name: c.ownerName });
-        return { owner: c.ownerName, color: rec?.state === 'enemy' ? STATE_STYLE.enemy.c : null };
+        const mine = !!own[c.id];
+        const rec = !mine && c.ownerName ? findRecord(players, { id: c.ownerId, name: c.ownerName }) : null;
+        const owner = names && !mine && c.ownerName ? c.ownerName : null;
+        const color = owner && rec?.state === 'enemy' ? STATE_STYLE.enemy.c : null;
+        if (!chips) return owner ? { owner, color } : null;
+        const st = mine ? OWN : STATE_STYLE[rec?.state] || STATE_STYLE['?'];
+        return { owner, color, chip: { c: st.c, bg: st.bg, dot: mine || open.has(Number(c.id)) } };
     });
 }
 

@@ -249,6 +249,7 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
         const tabIsland = cols(section('Island view', rows([
             ['tntIslandShowCityLvl', settings.showCityLvl, 'Town levels on islands', 'Show the town hall level of each town on the island'],
             ['tntIslandOwnerNames', on('islandOwnerNames'), 'Player names on town labels', 'Other players\' towns read "player - town"; bold red for players marked enemy in the Intelligence Center'],
+            ['tntIslandChipLabels', tnt.settings.get('islandChipLabels', false) === true, 'Chip style town labels', 'Town labels as chips, like on the world view: your towns green, others in their player\'s colours, a green dot on the towns you can open'],
             ['tntIslandArmyButtons', on('islandArmyButtons'), 'Army and Navy buttons', 'Buttons beside the towns where you have units. Drag one onto another town to move them']
         ])), '');
 
@@ -411,7 +412,7 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntWorldDimUninhabited': 'worldDimUninhabited',
             'tntShippingShiftDrop': 'shippingShiftDrop',
             'tntAbroadShow': 'abroadShow', 'tntAbroadCompare': 'abroadCompare', 'tntAbroadLoot': 'abroadLoot',
-            'tntIslandArmyButtons': 'islandArmyButtons', 'tntIslandOwnerNames': 'islandOwnerNames', 'tntWorldArmyButtons': 'worldArmyButtons', 'tntWorldEnemyChips': 'worldEnemyChips'
+            'tntIslandArmyButtons': 'islandArmyButtons', 'tntIslandOwnerNames': 'islandOwnerNames', 'tntIslandChipLabels': 'islandChipLabels', 'tntWorldArmyButtons': 'worldArmyButtons', 'tntWorldEnemyChips': 'worldEnemyChips'
         };
 
         // The game restyles checkboxes, so nothing listens for changes: Save reads every control and stores it.

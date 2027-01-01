@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Chip style town labels on the island view (3.6.0-dev.125)
+- Island tab option "Chip style town labels", off by default: town labels look like the world view chips, with a green dot on the towns you can open.
+
 ### Player names on the island view (3.6.0-dev.124)
 - The labels of other players' towns read "player - town", in bold red for players marked enemy in the Intelligence Center. Island tab option, on by default.
 

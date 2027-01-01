@@ -45,7 +45,7 @@ export function labelRects(doc = document) {
     const walker = doc.createTreeWalker(doc.body, 4 /* text */), range = doc.createRange();
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const text = node.nodeValue.trim(), parent = node.parentElement;
-        if (!text || !parent || parent.closest('.tnt_world, script, style')) continue;
+        if (!text || !parent || parent.closest('.tnt_world:not(.tnt_world_chip), script, style')) continue;
         range.selectNodeContents(node);
         const r = range.getBoundingClientRect?.();
         if (r && r.width && r.height) out.push({ text, left: r.left - 12, top: r.top - 5, right: r.right + 12, bottom: r.bottom + 5 });
@@ -67,26 +67,55 @@ function nameNode(doc, el, i, name) {
     return null;
 }
 
-// Writes into the town labels what `look(city)` says: { owner, color } (color: bold in that colour), or null for the game's own label.
-// A label that grew is moved back so it stays centred where it was.
+// TNT's chip over a town's banner. The game's banner is only made invisible, and the chip sits inside it: a click on the chip is the
+// game's click on the label.
+function setChip(banner, text, look) {
+    let chip = banner.querySelector(':scope > .tnt_world_chip');
+    if (!look) {
+        if (chip) { chip.remove(); banner.style.visibility = ''; }
+        return;
+    }
+    const sig = [text, look.c, look.bg, look.dot, look.bold].join('|');
+    if (chip?.dataset.sig === sig) return;
+    chip?.remove();
+    const doc = banner.ownerDocument;
+    chip = doc.createElement('div');
+    chip.className = 'tnt_world tnt_world_chip'; chip.dataset.sig = sig;
+    chip.style.cssText = `visibility:visible;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:3px;padding:0 6px;border:1px solid ${look.c};border-radius:8px;background:${look.bg};color:${look.c};font:bold 11px/15px Arial,sans-serif;white-space:nowrap;box-shadow:1px 1px 3px rgba(0,0,0,.4);cursor:pointer;`;
+    if (look.dot) {
+        const dot = doc.createElement('span');
+        dot.className = 'tnt_world_dot';
+        dot.style.cssText = 'width:7px;height:7px;border-radius:50%;background:#35c41f;border:1px solid #1d5c10;flex:none;';
+        chip.appendChild(dot);
+    }
+    chip.appendChild(doc.createTextNode(text));
+    if (banner.ownerDocument.defaultView.getComputedStyle(banner).position === 'static') banner.style.position = 'relative';
+    banner.style.visibility = 'hidden';
+    banner.appendChild(chip);
+}
+
+// Writes into the town labels what `look(city)` says: { owner, color, chip }. owner: "owner - town" (color: bold in that colour).
+// chip: { c, bg, dot } shows TNT's chip instead of the game's banner. null: the game's own label. A label that grew is moved back so it
+// stays centred where it was.
 export function labelTowns(look, doc = document, cities = screenCities()) {
     cities.forEach((c, i) => {
         const el = c && Number(c.id) > 0 ? doc.getElementById(`cityLocation${i}`) : null;
         const node = el && c.name ? nameNode(doc, el, i, String(c.name)) : null;
         if (!node) return;
-        const want = look(c), text = want ? `${want.owner} - ${c.name}` : String(c.name), label = node.parentElement;
-        const banner = label.closest('[id$="TitleScroll"]') || label;
+        const want = look(c), text = want?.owner ? `${want.owner} - ${c.name}` : String(c.name), label = node.parentElement;
+        const banner = label.closest('[id$="TitleScroll"]') || (label.parentElement !== el ? label.parentElement : label);
         if (node.nodeValue.trim() !== text) {
             banner.style.marginLeft = '';
             const mid = () => { const r = banner.getBoundingClientRect(); return r.left + r.width / 2; };
             const before = mid();
             node.nodeValue = text;
-            label.style.whiteSpace = want ? 'nowrap' : '';
+            label.style.whiteSpace = want?.owner ? 'nowrap' : '';
             const k = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1, moved = (mid() - before) / (k || 1);
-            if (want && Math.abs(moved) > 1) banner.style.marginLeft = `${(parseFloat(getComputedStyle(banner).marginLeft) || 0) - moved}px`;
+            if (want?.owner && Math.abs(moved) > 1) banner.style.marginLeft = `${(parseFloat(getComputedStyle(banner).marginLeft) || 0) - moved}px`;
         }
         for (const [prop, value] of [['color', want?.color], ['font-weight', want?.color && 'bold']]) {
             if (value) label.style.setProperty(prop, value, 'important'); else label.style.removeProperty(prop);
         }
+        setChip(banner, text, want?.chip);
     });
 }
