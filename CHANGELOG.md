@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### World view chips: one per island, on top (3.6.0-dev.121)
+- The enemy chip shows the names of the enemy's towns on that island, all in one chip. The player's name and the levels are in its tooltip. A town where your units stand is named above its buttons, in the enemy colours, and not repeated.
+- Chips and buttons no longer go behind the neighbouring islands.
+
 ### Enemies on the world view (3.6.0-dev.120)
 - Islands where a player marked "enemy" in the Intelligence Center has a town show that player's name in the enemy colours. Point at it for the town names.
 

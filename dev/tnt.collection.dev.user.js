@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.120
+// @version      3.6.0-dev.121
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -16674,15 +16674,15 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       if (rec?.state !== "enemy" || rec.self) continue;
       const towns3 = /* @__PURE__ */ new Map();
       const put = (key2, town2, level) => {
-        if (key2) towns3.set(`${key2}|${String(town2).toLowerCase()}`, { key: key2, text: level ? `${town2} ${level}` : String(town2) });
+        if (key2) towns3.set(`${key2}|${String(town2).toLowerCase()}`, { key: key2, town: { name: String(town2), level: level || null } });
       };
       for (const t of rec.ikaMap?.towns || []) put(xy2(t.coords), t.name, t.level);
       for (const t of Object.values(rec.towns || {})) put(t.x != null ? `${t.x}:${t.y}` : null, t.name, t.level);
-      for (const { key: key2, text: text3 } of towns3.values()) {
+      for (const { key: key2, town: town2 } of towns3.values()) {
         const list = out[key2] || (out[key2] = []);
         let row = list.find((r) => r.name === rec.name);
         if (!row) list.push(row = { name: rec.name, towns: [] });
-        row.towns.push(text3);
+        row.towns.push(town2);
       }
     }
     return out;
@@ -16727,8 +16727,8 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
     const rec = records.find((r) => seen.ownerId && Number(r.ownerId) === Number(seen.ownerId)) || records.find((r) => seen.owner && r.name === seen.owner);
     return STATE_STYLE[rec?.state] || STATE_STYLE["?"];
   }
-  function card(key2, townStacks) {
-    const { name } = townStacks[0].s, st = chipStyle2(townStacks[0].s);
+  function card(key2, townStacks, enemy) {
+    const { name } = townStacks[0].s, st = enemy ? STATE_STYLE.enemy : chipStyle2(townStacks[0].s);
     const c = document.createElement("div");
     c.className = "tnt_world_town";
     c.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:2px;padding-bottom:11px;";
@@ -16741,13 +16741,30 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
     c.append(label, row);
     return c;
   }
-  function enemyChip({ name, towns: towns3 }) {
+  function enemyChip(players, named) {
+    const names2 = players.flatMap((p) => p.towns.map((t) => t.name)).filter((n2) => !named.has(n2));
+    if (!names2.length) return null;
     const st = STATE_STYLE.enemy, c = document.createElement("div");
     c.className = "tnt_world_enemy";
-    c.textContent = name;
-    c.title = `${name}: ${towns3.join(", ")}`;
-    c.style.cssText = `padding:0 6px;border:1px solid ${st.c};border-radius:8px;background:${st.bg};color:${st.c};font:bold 11px/15px Arial,sans-serif;white-space:nowrap;box-shadow:1px 1px 3px rgba(0,0,0,.4);`;
+    c.textContent = names2.join(", ");
+    c.title = players.map((p) => `${p.name}: ${p.towns.map((t) => t.level ? `${t.name} (${t.level})` : t.name).join(", ")}`).join("\n");
+    c.style.cssText = `max-width:160px;width:max-content;padding:0 6px;border:1px solid ${st.c};border-radius:8px;background:${st.bg};color:${st.c};font:bold 11px/15px Arial,sans-serif;text-align:center;box-shadow:1px 1px 3px rgba(0,0,0,.4);`;
     return c;
+  }
+  function lift(tiles) {
+    const boxed = tiles.filter((el) => el.querySelector(":scope > .tnt_world"));
+    for (const el of tiles) {
+      if (!boxed.includes(el) && el.dataset.tntZ !== void 0) {
+        el.style.zIndex = el.dataset.tntZ;
+        delete el.dataset.tntZ;
+      }
+    }
+    const z = (el) => Number(el.dataset.tntZ ?? el.style.zIndex ?? 0) || Number(getComputedStyle(el).zIndex) || 0;
+    const base = Math.max(0, ...tiles.map((el) => el.dataset.tntZ !== void 0 ? Number(el.dataset.tntZ) || 0 : z(el))) + 1;
+    boxed.map((el) => ({ el, top: el.getBoundingClientRect().top })).sort((a, b) => a.top - b.top).forEach(({ el }, i) => {
+      if (el.dataset.tntZ === void 0) el.dataset.tntZ = el.style.zIndex;
+      if (el.style.zIndex !== String(base + i)) el.style.zIndex = String(base + i);
+    });
   }
   function drawIsland() {
     if (!isIslandView()) return;
@@ -16837,9 +16854,10 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
         if (!towns3.has(s.townId)) towns3.set(s.townId, []);
         towns3.get(s.townId).push({ s, at });
       });
-      const cards = [...towns3.values()].map((t) => card(key2, t));
-      const chips = (enemies[key2] || []).map(enemyChip);
-      const sig = chips.map((c) => c.title).join("/") + cards.map((c) => c.firstChild.style.color + c.textContent + [...c.querySelectorAll(".tnt_world_btn")].map((b) => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join("|")).join("/");
+      const here = enemies[key2] || [], hostile = new Set(here.flatMap((p) => p.towns.map((t) => t.name)));
+      const cards = [...towns3.values()].map((t) => card(key2, t, !t[0].s.own && hostile.has(t[0].s.name)));
+      const chips = [enemyChip(here, new Set([...towns3.values()].map((t) => t[0].s.name)))].filter(Boolean);
+      const sig = chips.map((c) => c.textContent + c.title).join("/") + cards.map((c) => c.firstChild.style.color + c.textContent + [...c.querySelectorAll(".tnt_world_btn")].map((b) => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join("|")).join("/");
       let box2 = el.querySelector(":scope > .tnt_world");
       if ((box2?.dataset.sig || "") === sig) continue;
       box2?.remove();
@@ -16855,6 +16873,7 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
       ["mousedown", "mouseup", "click", "dblclick", "touchstart"].forEach((ev) => box2.addEventListener(ev, (e) => e.stopPropagation()));
       el.appendChild(box2);
     }
+    lift(worldTiles().map((t) => t.el));
   }
   function offer(x, y, kind, from, to, at, index) {
     const st = tnt.data.storage;
@@ -16969,7 +16988,9 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
       start();
       this.destroy = () => {
         observer4?.disconnect();
+        const tiles = worldTiles().map((t) => t.el);
         document.querySelectorAll(".tnt_world").forEach((x) => x.remove());
+        lift(tiles);
       };
     }
   };

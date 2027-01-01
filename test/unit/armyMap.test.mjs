@@ -23,5 +23,5 @@ test('enemy islands: only enemies, seen and online towns together, one entry per
         { name: 'Bad', state: 'enemy', towns: { 5: { name: 'Lair', level: 20, x: 1, y: 2 } }, ikaMap: { towns: [{ name: 'Lair', level: 19, coords: '[1:2]' }, { name: 'Den', level: 8, coords: '3:4' }] } },
         { name: 'Pal', state: 'friend', towns: { 6: { name: 'Home', x: 1, y: 2 } } }
     ]);
-    assert.deepEqual(got, { '1:2': [{ name: 'Bad', towns: ['Lair 20'] }], '3:4': [{ name: 'Bad', towns: ['Den 8'] }] });
+    assert.deepEqual(got, { '1:2': [{ name: 'Bad', towns: [{ name: 'Lair', level: 20 }] }], '3:4': [{ name: 'Bad', towns: [{ name: 'Den', level: 8 }] }] });
 });

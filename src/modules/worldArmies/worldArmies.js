@@ -53,8 +53,8 @@ function chipStyle(s) {
 }
 
 // one group per town: its name centred above its army buttons and navy buttons in one line. The name has the colours of the player chips
-function card(key, townStacks) {
-    const { name } = townStacks[0].s, st = chipStyle(townStacks[0].s);
+function card(key, townStacks, enemy) {
+    const { name } = townStacks[0].s, st = enemy ? STATE_STYLE.enemy : chipStyle(townStacks[0].s);
     const c = document.createElement('div');
     c.className = 'tnt_world_town';
     c.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:2px;padding-bottom:11px;';
@@ -68,14 +68,32 @@ function card(key, townStacks) {
     return c;
 }
 
-// an enemy's name on an island where that player has a town, in the enemy colours of the player chips; the towns are in the tooltip
-function enemyChip({ name, towns }) {
+// one chip per island for the enemy towns there, in the enemy colours of the player chips: the town names, the players and levels in the
+// tooltip. Towns already named above our units (`named`) are left out.
+function enemyChip(players, named) {
+    const names = players.flatMap(p => p.towns.map(t => t.name)).filter(n => !named.has(n));
+    if (!names.length) return null;
     const st = STATE_STYLE.enemy, c = document.createElement('div');
     c.className = 'tnt_world_enemy';
-    c.textContent = name;
-    c.title = `${name}: ${towns.join(', ')}`;
-    c.style.cssText = `padding:0 6px;border:1px solid ${st.c};border-radius:8px;background:${st.bg};color:${st.c};font:bold 11px/15px Arial,sans-serif;white-space:nowrap;box-shadow:1px 1px 3px rgba(0,0,0,.4);`;
+    c.textContent = names.join(', ');
+    c.title = players.map(p => `${p.name}: ${p.towns.map(t => (t.level ? `${t.name} (${t.level})` : t.name)).join(', ')}`).join('\n');
+    c.style.cssText = `max-width:160px;width:max-content;padding:0 6px;border:1px solid ${st.c};border-radius:8px;background:${st.bg};color:${st.c};font:bold 11px/15px Arial,sans-serif;text-align:center;box-shadow:1px 1px 3px rgba(0,0,0,.4);`;
     return c;
+}
+
+// The game layers its island tiles over each other, which hides our marks behind the next island: tiles with marks are lifted above the
+// others, the lower on screen on top (marks reach upwards). The tile's own layer is put back when its marks go.
+function lift(tiles) {
+    const boxed = tiles.filter(el => el.querySelector(':scope > .tnt_world'));
+    for (const el of tiles) {
+        if (!boxed.includes(el) && el.dataset.tntZ !== undefined) { el.style.zIndex = el.dataset.tntZ; delete el.dataset.tntZ; }
+    }
+    const z = (el) => Number(el.dataset.tntZ ?? el.style.zIndex ?? 0) || Number(getComputedStyle(el).zIndex) || 0;
+    const base = Math.max(0, ...tiles.map(el => (el.dataset.tntZ !== undefined ? Number(el.dataset.tntZ) || 0 : z(el)))) + 1;
+    boxed.map(el => ({ el, top: el.getBoundingClientRect().top })).sort((a, b) => a.top - b.top).forEach(({ el }, i) => {
+        if (el.dataset.tntZ === undefined) el.dataset.tntZ = el.style.zIndex;
+        if (el.style.zIndex !== String(base + i)) el.style.zIndex = String(base + i);   // only when different: a style change redraws
+    });
 }
 
 // island view: the same buttons beside each town where units of ours stand; the game shows the names itself
@@ -162,9 +180,10 @@ function draw() {
     for (const { el, key } of worldTiles()) {
         const towns = new Map();
         (forces[key] || []).forEach((s, at) => { if (!towns.has(s.townId)) towns.set(s.townId, []); towns.get(s.townId).push({ s, at }); });
-        const cards = [...towns.values()].map(t => card(key, t));
-        const chips = (enemies[key] || []).map(enemyChip);
-        const sig = chips.map(c => c.title).join('/') + cards.map(c => c.firstChild.style.color + c.textContent + [...c.querySelectorAll('.tnt_world_btn')].map(b => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join('|')).join('/');
+        const here = enemies[key] || [], hostile = new Set(here.flatMap(p => p.towns.map(t => t.name)));
+        const cards = [...towns.values()].map(t => card(key, t, !t[0].s.own && hostile.has(t[0].s.name)));
+        const chips = [enemyChip(here, new Set([...towns.values()].map(t => t[0].s.name)))].filter(Boolean);
+        const sig = chips.map(c => c.textContent + c.title).join('/') + cards.map(c => c.firstChild.style.color + c.textContent + [...c.querySelectorAll('.tnt_world_btn')].map(b => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join('|')).join('/');
         let box = el.querySelector(':scope > .tnt_world');
         if ((box?.dataset.sig || '') === sig) continue;
         box?.remove();
@@ -182,6 +201,7 @@ function draw() {
         ['mousedown', 'mouseup', 'click', 'dblclick', 'touchstart'].forEach(ev => box.addEventListener(ev, (e) => e.stopPropagation()));
         el.appendChild(box);
     }
+    lift(worldTiles().map(t => t.el));
 }
 
 // the list of choices after a drop: the towns on the island the dragged units can go to
@@ -270,7 +290,7 @@ export const worldArmiesModule = {
             ctx.bus.on('playerTracker:changed', () => redraw());
         };
         start();
-        this.destroy = () => { observer?.disconnect(); document.querySelectorAll('.tnt_world').forEach(x => x.remove()); };
+        this.destroy = () => { observer?.disconnect(); const tiles = worldTiles().map(t => t.el); document.querySelectorAll('.tnt_world').forEach(x => x.remove()); lift(tiles); };
     }
 };
 tnt.core.modules.register(worldArmiesModule);
