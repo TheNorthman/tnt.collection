@@ -1,5 +1,5 @@
 // armyMap.js: where our soldiers and war ships stand, island by island (pure). One "stack" = what stands in one town:
-// { townId, name, own, kind: 'army'|'fleet', units: { s303: 5 }, total, homeId? } under the island key "x:y".
+// (abroad: one per stationed row) { townId, name, own, kind: 'army'|'fleet', units: { s303: 5 }, total, homeId?, rowId? } under the island key "x:y".
 const xy = (s) => { const m = /(\d+)\s*:\s*(\d+)/.exec(String(s || '')); return m ? `${+m[1]}:${+m[2]}` : null; };
 const sum = (units) => Object.values(units).reduce((a, n) => a + n, 0);
 
@@ -17,7 +17,7 @@ export function forcesByIsland({ own = {}, abroad = [], codeOf = (c) => c } = {}
         for (const r of t.rows || []) {
             const units = {};
             for (const u of r.units) { const code = codeOf(u.css) || u.css; units[code] = (units[code] || 0) + u.n; }
-            add(t.x != null ? `${t.x}:${t.y}` : null, { townId: t.id, name: t.name, own: false, kind: r.kind, units, total: sum(units), homeId: r.homeId });
+            add(t.x != null ? `${t.x}:${t.y}` : null, { townId: t.id, name: t.name, own: false, kind: r.kind, units, total: sum(units), homeId: r.homeId, rowId: r.id });
         }
     }
     return out;

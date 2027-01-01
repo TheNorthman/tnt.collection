@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.81
+// @version      3.6.0-dev.83
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -10053,7 +10053,7 @@ ${line}
     const mePts = me && seriesOf(me, mk2).map(([t, p]) => ({ t, p })).filter((x) => x.t >= from);
     if (mePts && mePts.length >= 2) all.push({ name: me.name, me: true, pts: mePts, gain: mePts[mePts.length - 1].p - mePts[0].p, pct: mePts[0].p > 0 ? (mePts[mePts.length - 1].p - mePts[0].p) / mePts[0].p * 100 : 0 });
     const rankOf = (l) => all.filter((x) => !x.me && x.gain > l.gain).length;
-    const colorOf2 = (l) => l.me ? "#222" : rankOf(l) < GRAPH_COLORS.length ? GRAPH_COLORS[rankOf(l)] : GRAPH_GREY;
+    const colorOf = (l) => l.me ? "#222" : rankOf(l) < GRAPH_COLORS.length ? GRAPH_COLORS[rankOf(l)] : GRAPH_GREY;
     const sel2 = (tnt.data.storage.playerTracker || {}).graphSel || "all";
     const others = all.filter((l) => !l.me).sort((a, b) => a.gain - b.gain);
     const presetOut = focus ? new Set(others.filter((l) => l.name !== focus && !pgShown.has(l.name)).map((l) => l.name)) : new Set(sel2 === "me" ? others.map((l) => l.name) : sel2 === "top5" ? others.slice(0, Math.max(0, others.length - 5)).map((l) => l.name) : sel2 === "small5" ? others.slice(5).map((l) => l.name) : []);
@@ -10083,7 +10083,7 @@ ${line}
       const zero = lo < 0 ? `<line x1="4" x2="${W - 4}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="#8a7a5a" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>` : "";
       const strong = (l) => l.me || rankOf(l) < GRAPH_COLORS.length;
       const poly = zero + lines2.slice().sort((a, b) => strong(a) - strong(b) || (a.me ? 1 : 0) - (b.me ? 1 : 0)).map((l) => {
-        return `<polyline fill="none" stroke="${colorOf2(l)}" stroke-width="${l.me ? 3 : strong(l) ? 2.2 : 1}" ${l.me ? 'stroke-dasharray="6 3" ' : ""}${strong(l) ? "" : 'opacity="0.8" '}vector-effect="non-scaling-stroke" points="${l.pts.map((x) => `${X(x.t).toFixed(1)},${Y(norm2(l, x)).toFixed(1)}`).join(" ")}"><title>${esc4(l.me ? "Me" : l.name)}</title></polyline>`;
+        return `<polyline fill="none" stroke="${colorOf(l)}" stroke-width="${l.me ? 3 : strong(l) ? 2.2 : 1}" ${l.me ? 'stroke-dasharray="6 3" ' : ""}${strong(l) ? "" : 'opacity="0.8" '}vector-effect="non-scaling-stroke" points="${l.pts.map((x) => `${X(x.t).toFixed(1)},${Y(norm2(l, x)).toFixed(1)}`).join(" ")}"><title>${esc4(l.me ? "Me" : l.name)}</title></polyline>`;
       }).join("");
       const chart = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${H}px;display:block;background:#fbf4dc;border:1px solid #d9c98f">${grid}${poly}</svg>`;
       if (full) {
@@ -10102,7 +10102,7 @@ ${line}
     const shown = full ? byBig : byBig.filter((l, i) => i < 12 || l.me || focus && l.name === focus);
     const legItem = (l) => {
       const off = isOff(l);
-      return `<a class="tntPtGo" ${focus ? "data-pg-line" : "data-graph-hide"}="${esc4(l.name)}"${!focus && presetOut.has(l.name) ? ' data-preset-off="1"' : ""} title="Click to ${off ? "show" : "hide"} this line" style="display:flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;padding:1px 3px;border-bottom:1px dotted #e2d6a8;${off ? "opacity:.4;text-decoration:line-through" : ""}"><b style="color:${colorOf2(l)};flex:none;width:12px;text-align:center">${l.me ? "\u2509" : "\u25A0"}</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;${l.me ? "font-weight:bold" : ""}">${l.me ? "Me" : esc4(l.name)}</span><span title="Latest reading" style="flex:none;width:84px;text-align:right;font-variant-numeric:tabular-nums">${fmt2(l.pts[l.pts.length - 1].p)}</span><span style="flex:none;width:76px;text-align:right;font-variant-numeric:tabular-nums">${l.gain > 0 ? "+" : ""}${fmt2(l.gain)}</span><span style="flex:none;width:46px;text-align:right;color:${COLOR.dim};font-variant-numeric:tabular-nums">${l.pct ? `${l.pct > 0 ? "+" : ""}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%` : ""}</span></a>`;
+      return `<a class="tntPtGo" ${focus ? "data-pg-line" : "data-graph-hide"}="${esc4(l.name)}"${!focus && presetOut.has(l.name) ? ' data-preset-off="1"' : ""} title="Click to ${off ? "show" : "hide"} this line" style="display:flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer;text-decoration:none;color:#542C0F;padding:1px 3px;border-bottom:1px dotted #e2d6a8;${off ? "opacity:.4;text-decoration:line-through" : ""}"><b style="color:${colorOf(l)};flex:none;width:12px;text-align:center">${l.me ? "\u2509" : "\u25A0"}</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;${l.me ? "font-weight:bold" : ""}">${l.me ? "Me" : esc4(l.name)}</span><span title="Latest reading" style="flex:none;width:84px;text-align:right;font-variant-numeric:tabular-nums">${fmt2(l.pts[l.pts.length - 1].p)}</span><span style="flex:none;width:76px;text-align:right;font-variant-numeric:tabular-nums">${l.gain > 0 ? "+" : ""}${fmt2(l.gain)}</span><span style="flex:none;width:46px;text-align:right;color:${COLOR.dim};font-variant-numeric:tabular-nums">${l.pct ? `${l.pct > 0 ? "+" : ""}${l.pct.toFixed(l.pct < 10 ? 1 : 0)}%` : ""}</span></a>`;
     };
     const legHead = (() => {
       const th = (k, label, w, left) => `<a class="tntPtGo" data-graph-sort="${k}" title="Click to sort by ${label}" style="cursor:pointer;text-decoration:none;color:#542C0F;${left ? "flex:1" : `flex:none;width:${w}px;text-align:right`}">${label}${graphSort.k === k ? graphSort.dir < 0 ? " \u25BC" : " \u25B2" : ""}</a>`;
@@ -14356,13 +14356,18 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   }
   function handles(t, kind) {
     const force = FULL_FORCES[kind], set = fullSet(tnt.settings.get(force.setting), force.defaults);
-    const boxes = t.rows.filter((r) => r.kind === kind).map((r) => {
+    const boxes = t.rows.filter((r) => r.kind === kind).flatMap((r) => {
       const counts = {};
-      for (const u of r.units) counts[unitCodeOf(u.css) || u.css] = u.n;
-      const all = forceBoxes(counts, set), best = all.find((b) => b.full) || all.find((b) => !b.extra) || all[0] || { extra: true };
-      const title = `From ${homeName(r.homeId)}: ${r.units.map((u) => `${u.n} ${u.name}`).join(", ")}
-Drag onto one of your towns to bring them back`;
-      return `<div class="tnt_abroadbox" data-abroad-id="${t.id}" data-row="${r.id}" data-kind="${kind}" title="${esc6(title)}" style="display:inline-block;box-sizing:border-box;width:26px;height:26px;margin-right:2px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${HANDLE_PICTURE[kind]},${boxColor(best)};"></div>`;
+      for (const u of r.units) {
+        const c = unitCodeOf(u.css) || u.css;
+        counts[c] = (counts[c] || 0) + u.n;
+      }
+      const nameOf2 = (c) => r.units.find((u) => (unitCodeOf(u.css) || u.css) === c)?.name || c;
+      return forceBoxes(counts, set).map((b) => {
+        const title = `From ${homeName(r.homeId)}: ${Object.entries(b.units).map(([c, n2]) => `${n2} ${nameOf2(c)}`).join(", ")}
+Drag onto one of your towns to bring back the whole group`;
+        return `<div class="tnt_abroadbox" data-abroad-id="${t.id}" data-row="${r.id}" data-kind="${kind}" title="${esc6(title)}" style="display:inline-block;box-sizing:border-box;width:26px;height:26px;margin-right:2px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${HANDLE_PICTURE[kind]},${boxColor(b)};"></div>`;
+      });
     });
     return boxes.length ? `<div class="tnt_fullstrip" style="position:absolute;left:100%;top:50%;margin:-13px 0 0 3px;white-space:nowrap;line-height:0;">${boxes.join("")}</div>` : "";
   }
@@ -14395,10 +14400,10 @@ Drag onto one of your towns to bring them back`;
           specialtyPosition: settings.specialtyPosition,
           ships: type === "resources" || type === "buildings" ? shipsTotals(incomingTo(tnt.data.storage.movements, t.id, Date.now(), null, t.name)) : {}
         };
-        const about2 = [t.owner ? `Owner: ${t.owner}${t.ally ? ` [${t.ally}]` : ""}` : "", t.occupied ? `Occupied${t.how.length ? ` (${t.how.join(" + ")})` : ""}` : "Foreign town", t.readAt ? `Units read ${ago2(t.readAt)} ago` : "Units not read yet"].filter(Boolean).join("\n");
+        const about = [t.owner ? `Owner: ${t.owner}${t.ally ? ` [${t.ally}]` : ""}` : "", t.occupied ? `Occupied${t.how.length ? ` (${t.how.join(" + ")})` : ""}` : "Foreign town", t.readAt ? `Units read ${ago2(t.readAt)} ago` : "Units not read yet"].filter(Boolean).join("\n");
         const current = Number(tnt.ikariam.get.city.current?.()?.id) === t.id;
         const busy = !!ctx.buildings?.buildings.some((x) => x.underConstruction);
-        rows2 += `<tr class="tnt_abroad_row${current ? " tnt_selected" : ""}" data-abroad-id="${t.id}"><td class="tnt_left${busy ? " tnt_construction" : ""}" title="${esc6(about2)}" style="${TD}text-align:left;white-space:nowrap"><a href="#" class="tnt_city_link" data-city-id="${t.id}">${lux(good2)}${esc6(t.name)}</a>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ""}</td>`;
+        rows2 += `<tr class="tnt_abroad_row${current ? " tnt_selected" : ""}" data-abroad-id="${t.id}"><td class="tnt_left${busy ? " tnt_construction" : ""}" title="${esc6(about)}" style="${TD}text-align:left;white-space:nowrap"><a href="#" class="tnt_city_link" data-city-id="${t.id}">${lux(good2)}${esc6(t.name)}</a>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ""}</td>`;
         const strip3 = type === "army" || type === "navy" ? handles(t, kind) : "";
         cells2.slice(1).forEach((head, i) => {
           const last2 = strip3 && i === cells2.length - 2;
@@ -16275,19 +16280,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
           const code = codeOf(u.css) || u.css;
           units[code] = (units[code] || 0) + u.n;
         }
-        add(t.x != null ? `${t.x}:${t.y}` : null, { townId: t.id, name: t.name, own: false, kind: r.kind, units, total: sum2(units), homeId: r.homeId });
+        add(t.x != null ? `${t.x}:${t.y}` : null, { townId: t.id, name: t.name, own: false, kind: r.kind, units, total: sum2(units), homeId: r.homeId, rowId: r.id });
       }
     }
     return out;
   }
 
   // src/modules/worldArmies/worldArmies.js
-  var colorOf = (kind, stacks) => {
-    const set = fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults);
-    const boxes = stacks.flatMap((s) => forceBoxes(s.units, set));
-    const best = boxes.find((b) => b.full) || boxes.find((b) => !b.extra) || boxes[0];
-    return best ? boxColor(best) : boxColor({ extra: true });
-  };
+  var setOf = (kind) => fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults);
   var LABEL = { army: "Army", fleet: "Navy" };
   var forces = {};
   var drag2 = null;
@@ -16302,17 +16302,20 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     return forcesByIsland({ own: st.city || {}, abroad, codeOf: unitCodeOf });
   }
   var unitName = (kind, code) => (kind === "army" ? TNT_ARMY_UNITS : TNT_FLEET_UNITS).find((u) => u.code === code)?.name || code;
-  var about = (s) => `${s.name}${s.own ? "" : " (abroad)"}: ${Object.entries(s.units).map(([c, n2]) => `${n2} ${unitName(s.kind, c)}`).join(", ")}`;
-  function button(key2, kind, stacks) {
-    const total = stacks.reduce((a, s) => a + s.total, 0);
+  var boxesOf = (kind, stack) => forceBoxes(stack.units, setOf(kind));
+  var unitTotal = (units) => Object.values(units).reduce((a, n2) => a + n2, 0);
+  function button(key2, kind, stack, stackAt, box2, index) {
     const b = document.createElement("div");
     b.className = "tnt_world_btn";
     b.dataset.island = key2;
     b.dataset.kind = kind;
-    b.title = `${LABEL[kind]} on ${key2}
-${stacks.map(about).join("\n")}`;
-    b.style.cssText = `position:relative;box-sizing:border-box;width:26px;height:26px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${HANDLE_PICTURE[kind]},${colorOf(kind, stacks)};`;
-    b.innerHTML = `<span style="position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);font:bold 10px Arial,sans-serif;color:#000;background:#fdf7dd;border:1px solid #542c0f;border-radius:3px;padding:0 2px;white-space:nowrap;pointer-events:none">${total.toLocaleString()}</span>`;
+    b.dataset.stack = String(stackAt);
+    b.dataset.box = String(index);
+    const what = box2.full ? `Full ${LABEL[kind].toLowerCase()}` : box2.extra ? "Outside the full set" : `Incomplete ${LABEL[kind].toLowerCase()}`;
+    b.title = `${what} in ${stack.name}${stack.own ? "" : " (abroad)"}
+${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join(", ")}`;
+    b.style.cssText = `position:relative;box-sizing:border-box;width:26px;height:26px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${HANDLE_PICTURE[kind]},${boxColor(box2)};`;
+    b.innerHTML = `<span style="position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);font:bold 10px Arial,sans-serif;color:#000;background:#fdf7dd;border:1px solid #542c0f;border-radius:3px;padding:0 2px;white-space:nowrap;pointer-events:none">${unitTotal(box2.units).toLocaleString()}</span>`;
     return b;
   }
   function draw() {
@@ -16320,7 +16323,13 @@ ${stacks.map(about).join("\n")}`;
     forces = gather();
     for (const { el, key: key2 } of worldTiles()) {
       const stacks = forces[key2] || [];
-      const sig = stacks.length ? JSON.stringify([key2, stacks.map((s) => [s.townId, s.kind, s.total])]) : "";
+      const buttons2 = [];
+      for (const kind of ["army", "fleet"]) {
+        stacks.forEach((s, at) => {
+          if (s.kind === kind) boxesOf(kind, s).forEach((b, i) => buttons2.push(button(key2, kind, s, at, b, i)));
+        });
+      }
+      const sig = buttons2.map((b) => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join("|");
       let box2 = el.querySelector(":scope > .tnt_world");
       if ((box2?.dataset.sig || "") === sig) continue;
       box2?.remove();
@@ -16328,16 +16337,13 @@ ${stacks.map(about).join("\n")}`;
       box2 = document.createElement("div");
       box2.className = "tnt_world";
       box2.dataset.sig = sig;
-      box2.style.cssText = "position:absolute;left:50%;top:-6px;transform:translateX(-50%);display:flex;gap:4px;z-index:1000;";
-      for (const kind of ["army", "fleet"]) {
-        const of = stacks.filter((s) => s.kind === kind);
-        if (of.length) box2.appendChild(button(key2, kind, of));
-      }
+      box2.style.cssText = `position:absolute;left:50%;bottom:calc(100% - 20px);transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:13px 4px;width:${Math.min(buttons2.length, 6) * 30}px;z-index:1000;`;
+      box2.append(...buttons2);
       ["mousedown", "mouseup", "click", "dblclick", "touchstart"].forEach((ev) => box2.addEventListener(ev, (e) => e.stopPropagation()));
       el.appendChild(box2);
     }
   }
-  function offer(x, y, kind, from, to) {
+  function offer(x, y, kind, from, to, at, index) {
     const st = tnt.data.storage;
     let cities = [];
     try {
@@ -16349,18 +16355,19 @@ ${stacks.map(about).join("\n")}`;
       return m ? `${+m[1]}:${+m[2]}` : null;
     };
     const targets = cities.filter((c) => xy3(st.city?.[c.id]?.cityIslandCoords || c.coords) === to);
-    const stacks = (forces[from] || []).filter((s) => s.kind === kind);
-    const items = [{ label: `Move ${LABEL[kind].toLowerCase()} from ${from} to ${to}`, off: true, run() {
+    const stack = forces[from]?.[at], box2 = stack && boxesOf(kind, stack)[index];
+    if (!box2) return;
+    const n2 = unitTotal(box2.units).toLocaleString();
+    const items = [{ label: stack.own ? `Move ${n2} from ${stack.name} to ${to}` : `Bring back from ${stack.name} to ${to} (the whole group)`, off: true, run() {
     } }, null];
     if (!targets.length) items.push({ label: "None of your towns are on this island", off: true, run() {
     } });
     for (const c of targets) {
-      const own = c.own;
-      items.push({ label: `${c.name}${own ? "" : " (abroad)"}`, sub: stacks.map((s) => s.own ? { label: `All ${s.total.toLocaleString()} from ${s.name}`, off: s.townId === c.id, run: () => {
-        deployFrom(c.id, kind, { [s.townId]: s.units }).then(draw);
-      } } : { label: `${s.total.toLocaleString()} in ${s.name}: bring back in the ${LABEL[kind]} table`, off: true, run() {
-      } }), run() {
+      const label = `${c.name}${c.own ? "" : " (abroad)"}`;
+      if (stack.own) items.push({ label, off: stack.townId === c.id, run: () => {
+        deployFrom(c.id, kind, { [stack.townId]: box2.units }).then(draw);
       } });
+      else items.push({ label: c.own ? label : `${label}: bring them home first`, off: !c.own, run: () => askWithdraw({ townId: stack.townId, rowId: stack.rowId, kind, toId: c.id }) });
     }
     menu(x, y, items);
   }
@@ -16389,7 +16396,7 @@ ${stacks.map(about).join("\n")}`;
       e.preventDefault();
       e.stopPropagation();
       end();
-      drag2 = { from: b.dataset.island, kind: b.dataset.kind, button: b, x: e.clientX, y: e.clientY, ghost: null };
+      drag2 = { stack: Number(b.dataset.stack), box: Number(b.dataset.box), from: b.dataset.island, kind: b.dataset.kind, button: b, x: e.clientX, y: e.clientY, ghost: null };
     }, true);
     document.addEventListener("pointermove", (e) => {
       if (!drag2) return;
@@ -16407,9 +16414,9 @@ ${stacks.map(about).join("\n")}`;
     }, true);
     document.addEventListener("pointerup", (e) => {
       if (!drag2) return;
-      const { from, kind, ghost } = drag2, t = ghost ? under(e) : null;
+      const { from, kind, ghost, stack, box: box2 } = drag2, t = ghost ? under(e) : null;
       end();
-      if (t) setTimeout(() => offer(e.clientX, e.clientY, kind, from, t.key), 0);
+      if (t) setTimeout(() => offer(e.clientX, e.clientY, kind, from, t.key, stack, box2), 0);
     }, true);
     document.addEventListener("pointercancel", end, true);
     document.addEventListener("keydown", (e) => {

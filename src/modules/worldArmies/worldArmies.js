@@ -1,6 +1,6 @@
 // worldArmies: army and navy buttons beside the islands of the world view (Ronny, 2027-01-01). Drag a button onto another island to
-// get the list of towns there; choosing one sends the units with the game's own "Deploy troops". Units of own towns only: units
-// standing abroad are brought back from the Army and Navy tables.
+// get the list of towns there. The buttons are split like the handles of the tables (full, incomplete, outside the set). Own units go
+// with the game's own "Deploy troops"; units standing abroad are withdrawn (the whole group, asked first).
 import { tnt } from '../../core/tnt.js';
 import { worldTiles, watchWorld, isWorldView } from '../../ikariam/worldView.js';
 import { unitCodeOf } from '../../ikariam/troopView.js';
@@ -8,16 +8,10 @@ import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { abroadTowns } from '../../shared/abroad.js';
 import { forcesByIsland } from '../../shared/armyMap.js';
 import { forceBoxes, boxColor, fullSet, FULL_FORCES, HANDLE_PICTURE as PICTURE } from '../../shared/fullForce.js';
-import { deployFrom, menu, bind as bindTroopSend } from '../resourceOverview/troopSend.js';
+import { deployFrom, menu, askWithdraw, bind as bindTroopSend } from '../resourceOverview/troopSend.js';
 
 // the same pictures and colours as the Big Full Army / Navy handles of the tables
-// green when one of the towns holds a full army / navy, orange for an incomplete one, red when only units outside the set are there
-const colorOf = (kind, stacks) => {
-    const set = fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults);
-    const boxes = stacks.flatMap(s => forceBoxes(s.units, set));
-    const best = boxes.find(b => b.full) || boxes.find(b => !b.extra) || boxes[0];
-    return best ? boxColor(best) : boxColor({ extra: true });
-};
+const setOf = (kind) => fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults);
 const LABEL = { army: 'Army', fleet: 'Navy' };
 let forces = {}, drag = null;
 
@@ -32,14 +26,18 @@ function gather() {
 const unitName = (kind, code) => (kind === 'army' ? TNT_ARMY_UNITS : TNT_FLEET_UNITS).find(u => u.code === code)?.name || code;
 const about = (s) => `${s.name}${s.own ? '' : ' (abroad)'}: ${Object.entries(s.units).map(([c, n]) => `${n} ${unitName(s.kind, c)}`).join(', ')}`;
 
-function button(key, kind, stacks) {
-    const total = stacks.reduce((a, s) => a + s.total, 0);
+// one button per handle of the tables: every full army / navy, the incomplete one and the units outside the set, town by town
+const boxesOf = (kind, stack) => forceBoxes(stack.units, setOf(kind));
+const unitTotal = (units) => Object.values(units).reduce((a, n) => a + n, 0);
+
+function button(key, kind, stack, stackAt, box, index) {
     const b = document.createElement('div');
     b.className = 'tnt_world_btn';
-    b.dataset.island = key; b.dataset.kind = kind;
-    b.title = `${LABEL[kind]} on ${key}\n${stacks.map(about).join('\n')}`;
-    b.style.cssText = `position:relative;box-sizing:border-box;width:26px;height:26px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${PICTURE[kind]},${colorOf(kind, stacks)};`;
-    b.innerHTML = `<span style="position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);font:bold 10px Arial,sans-serif;color:#000;background:#fdf7dd;border:1px solid #542c0f;border-radius:3px;padding:0 2px;white-space:nowrap;pointer-events:none">${total.toLocaleString()}</span>`;
+    b.dataset.island = key; b.dataset.kind = kind; b.dataset.stack = String(stackAt); b.dataset.box = String(index);
+    const what = box.full ? `Full ${LABEL[kind].toLowerCase()}` : box.extra ? 'Outside the full set' : `Incomplete ${LABEL[kind].toLowerCase()}`;
+    b.title = `${what} in ${stack.name}${stack.own ? '' : ' (abroad)'}\n${Object.entries(box.units).map(([c, n]) => `${n} ${unitName(kind, c)}`).join(', ')}`;
+    b.style.cssText = `position:relative;box-sizing:border-box;width:26px;height:26px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${PICTURE[kind]},${boxColor(box)};`;
+    b.innerHTML = `<span style="position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);font:bold 10px Arial,sans-serif;color:#000;background:#fdf7dd;border:1px solid #542c0f;border-radius:3px;padding:0 2px;white-space:nowrap;pointer-events:none">${unitTotal(box.units).toLocaleString()}</span>`;
     return b;
 }
 
@@ -48,39 +46,42 @@ function draw() {
     forces = gather();
     for (const { el, key } of worldTiles()) {
         const stacks = forces[key] || [];
-        const sig = stacks.length ? JSON.stringify([key, stacks.map(s => [s.townId, s.kind, s.total])]) : '';
+        const buttons = [];
+        for (const kind of ['army', 'fleet']) {
+            stacks.forEach((s, at) => { if (s.kind === kind) boxesOf(kind, s).forEach((b, i) => buttons.push(button(key, kind, s, at, b, i))); });
+        }
+        const sig = buttons.map(b => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join('|');
         let box = el.querySelector(':scope > .tnt_world');
         if ((box?.dataset.sig || '') === sig) continue;
         box?.remove();
         if (!sig) continue;
         box = document.createElement('div');
         box.className = 'tnt_world'; box.dataset.sig = sig;
-        box.style.cssText = 'position:absolute;left:50%;top:-6px;transform:translateX(-50%);display:flex;gap:4px;z-index:1000;';
-        for (const kind of ['army', 'fleet']) {
-            const of = stacks.filter(s => s.kind === kind);
-            if (of.length) box.appendChild(button(key, kind, of));
-        }
+        // above the island, at most six in a line; more lines grow upwards
+        box.style.cssText = `position:absolute;left:50%;bottom:calc(100% - 20px);transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:13px 4px;width:${Math.min(buttons.length, 6) * 30}px;z-index:1000;`;
+        box.append(...buttons);
         // the game's map drags and opens islands on these events: they stay with the buttons
         ['mousedown', 'mouseup', 'click', 'dblclick', 'touchstart'].forEach(ev => box.addEventListener(ev, (e) => e.stopPropagation()));
         el.appendChild(box);
     }
 }
 
-// the list of choices after a drop: every stack of the dragged kind to every town on the island
-function offer(x, y, kind, from, to) {
+// the list of choices after a drop: the towns on the island the dragged units can go to
+function offer(x, y, kind, from, to, at, index) {
     const st = tnt.data.storage;
     let cities = [];
     try { cities = tnt.ikariam.get.city.list() || []; } catch (e) { /* town list not there yet */ }
     const xy = (s) => { const m = /(\d+)\s*:\s*(\d+)/.exec(String(s || '')); return m ? `${+m[1]}:${+m[2]}` : null; };
     const targets = cities.filter(c => xy(st.city?.[c.id]?.cityIslandCoords || c.coords) === to);
-    const stacks = (forces[from] || []).filter(s => s.kind === kind);
-    const items = [{ label: `Move ${LABEL[kind].toLowerCase()} from ${from} to ${to}`, off: true, run() {} }, null];
+    const stack = forces[from]?.[at], box = stack && boxesOf(kind, stack)[index];
+    if (!box) return;
+    const n = unitTotal(box.units).toLocaleString();
+    const items = [{ label: stack.own ? `Move ${n} from ${stack.name} to ${to}` : `Bring back from ${stack.name} to ${to} (the whole group)`, off: true, run() {} }, null];
     if (!targets.length) items.push({ label: 'None of your towns are on this island', off: true, run() {} });
     for (const c of targets) {
-        const own = c.own;
-        items.push({ label: `${c.name}${own ? '' : ' (abroad)'}`, sub: stacks.map(s => (s.own
-            ? { label: `All ${s.total.toLocaleString()} from ${s.name}`, off: s.townId === c.id, run: () => { deployFrom(c.id, kind, { [s.townId]: s.units }).then(draw); } }
-            : { label: `${s.total.toLocaleString()} in ${s.name}: bring back in the ${LABEL[kind]} table`, off: true, run() {} })), run() {} });
+        const label = `${c.name}${c.own ? '' : ' (abroad)'}`;
+        if (stack.own) items.push({ label, off: stack.townId === c.id, run: () => { deployFrom(c.id, kind, { [stack.townId]: box.units }).then(draw); } });
+        else items.push({ label: c.own ? label : `${label}: bring them home first`, off: !c.own, run: () => askWithdraw({ townId: stack.townId, rowId: stack.rowId, kind, toId: c.id }) });
     }
     menu(x, y, items);
 }
@@ -100,7 +101,7 @@ function bindDrag() {
         if (!b) return;
         e.preventDefault(); e.stopPropagation();
         end();
-        drag = { from: b.dataset.island, kind: b.dataset.kind, button: b, x: e.clientX, y: e.clientY, ghost: null };
+        drag = { stack: Number(b.dataset.stack), box: Number(b.dataset.box), from: b.dataset.island, kind: b.dataset.kind, button: b, x: e.clientX, y: e.clientY, ghost: null };
     }, true);
     document.addEventListener('pointermove', (e) => {
         if (!drag) return;
@@ -118,9 +119,9 @@ function bindDrag() {
     }, true);
     document.addEventListener('pointerup', (e) => {
         if (!drag) return;
-        const { from, kind, ghost } = drag, t = ghost ? under(e) : null;
+        const { from, kind, ghost, stack, box } = drag, t = ghost ? under(e) : null;
         end();
-        if (t) setTimeout(() => offer(e.clientX, e.clientY, kind, from, t.key), 0);   // after the click that follows, which closes open menus
+        if (t) setTimeout(() => offer(e.clientX, e.clientY, kind, from, t.key, stack, box), 0);   // after the click that follows, which closes open menus
     }, true);
     document.addEventListener('pointercancel', end, true);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') end(); });

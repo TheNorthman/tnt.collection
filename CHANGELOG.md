@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Army and navy buttons split like the table handles (3.6.0-dev.83)
+- Ronny: the buttons should show the same army structure as in his own towns. On the world view each island now has one button per full army / navy, one for the incomplete one and one for units outside the set, town by town; dragging a button moves just that button's units. The Abroad rows' handles are split the same way.
+- Units abroad can now also be dragged home on the world view; as in the table the whole group moves (asked first).
+- Unverified in the game.
+
 ### Drag armies and navies to and from towns abroad (3.6.0-dev.81)
 - Ronny: armies and navies should be draggable between his own towns and towns abroad. An own town's handle can now be dropped on an Abroad row ("Deploy troops").
 - Abroad rows in the Army and Navy tables have one handle per stationed group. Dropped on an own town, TNT asks first, then uses the Occupied Town window's own controls: change home town (when the target is not the home town), then withdraw. The window is read again after each step. The whole group moves.

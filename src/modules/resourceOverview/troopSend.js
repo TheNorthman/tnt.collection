@@ -106,7 +106,7 @@ export async function deployFrom(dstId, kind, bySrc) {
 }
 
 // ---- bringing units back from a foreign town: asked first, as it can end an occupation ----
-function askWithdraw({ townId, rowId, kind, toId }) {
+export function askWithdraw({ townId, rowId, kind, toId }) {
     const row = tnt.ikariam.get.military?.abroad?.()?.[townId]?.rows?.find(r => r.id === rowId && r.kind === kind);
     if (!row) { toast('TNT: press "Read again" first, those units are not in the last reading.'); return; }
     const units = row.units.map(u => `${u.n} ${u.name}`).join(', ');
