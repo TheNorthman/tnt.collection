@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Units abroad are read again when they move (3.6.0-dev.110)
+- A foreign town is read again when units leave it, turn back or arrive, so its count no longer stays old until you open the town's window.
+
 ### Tooltip and build menu on the Abroad army/navy buttons (3.6.0-dev.109)
 - The buttons beside an Abroad row have the same tooltip as your own towns' buttons, with the home town in the title.
 - Right click gives the same build menu. "In <home town>" takes the place of "In this town".

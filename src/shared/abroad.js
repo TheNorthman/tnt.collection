@@ -21,6 +21,17 @@ export function abroadTowns({ cities = [], island = null, records = [], battles 
     }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
+// The towns whose units may have changed between two readings of the General's list: a move with units or war ships from or to
+// them is new, has turned back, or has left the list (arrived). before / after = events with id, from, to, returning.
+export function townsTouched(before = [], after = []) {
+    const moving = (list) => new Map((list || []).filter(e => e.own && !e.hostile && e.id && (e.soldiers > 0 || e.warShips > 0)).map(e => [e.id, e]));
+    const old = moving(before), now = moving(after), out = new Set();
+    const touch = (e) => [e.from?.id, e.to?.id].forEach(id => { if (id) out.add(Number(id)); });
+    for (const [id, e] of now) if (!old.has(id) || !!old.get(id).returning !== !!e.returning) touch(e);
+    for (const [id, e] of old) if (!now.has(id)) touch(e);
+    return out;
+}
+
 // towns in resource order: goods in the order our own towns list them (the game's town order), then wine, marble, crystal,
 // sulfur; a town with an unknown good last; by name within one good. goodOf(town) and ownGoods are trade good numbers 1-4.
 export function byResource(list, goodOf, ownGoods = []) {

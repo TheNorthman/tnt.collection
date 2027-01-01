@@ -4,7 +4,7 @@
 // (tnt_city, tnt_unit) or data-city-id, so clicks meant for own towns (send troops) do not reach them. The town name is the same link as
 // an own town's (switches to it), and the row and name cell use the own rows' colours (current town, building under way).
 import { tnt } from '../../core/tnt.js';
-import { abroadTowns, byResource } from '../../shared/abroad.js';
+import { abroadTowns, byResource, townsTouched } from '../../shared/abroad.js';
 import { sorted as sortedBattles } from '../../shared/battles.js';
 import { goodFile, goodOfCoords } from '../../shared/townGood.js';
 import { forceBoxes, boxColor, fullSet, FULL_FORCES, HANDLE_PICTURE } from '../../shared/fullForce.js';
@@ -240,16 +240,37 @@ async function read(all) {
     if (reading || !api) return;
     const now = Date.now();
     const arrived = (t) => (tnt.data.storage.troopMoves?.events || []).some(e => e.own && Number(e.to?.id) === t.id && e.arriveAt <= now && e.arriveAt > (t.readAt || 0) && e.arriveAt > (tried.get(t.id) || 0));
-    const todo = towns().filter(t => all || arrived(t) || ((!t.readAt || !t.rows.length || now - t.readAt > STALE) && now - (tried.get(t.id) || 0) > STALE));
+    const todo = towns().filter(t => all || due.has(t.id) || arrived(t) || ((!t.readAt || !t.rows.length || now - t.readAt > STALE) && now - (tried.get(t.id) || 0) > STALE));
     if (!todo.length) return;
     reading = true; redraw();
-    try { for (const t of todo) { tried.set(t.id, Date.now()); await api.readAbroad(t.id); } } catch (e) { /* shown as not read */ }
+    try { for (const t of todo) { due.delete(t.id); tried.set(t.id, Date.now()); await api.readAbroad(t.id); } } catch (e) { /* shown as not read */ }
     reading = false; redraw();
+    if (towns().some(t => due.has(t.id))) read(false);   // changed while the others were read
+}
+
+// the General's list says units left a town, turned back or arrived: read the foreign ones among them again, also at the arrival time
+const due = new Set(), timed = new Set();
+let lastMoves = null;
+function watchMoves() {
+    lastMoves = tnt.data.storage.troopMoves?.events || [];
+    tnt.core.bus.on('ikariam:troops.seen', (e) => {
+        const now = e.payload.events || [];
+        for (const id of townsTouched(lastMoves, now)) due.add(id);
+        lastMoves = now;
+        for (const m of now) {
+            const id = Number(m.to?.id), key = `${m.id}|${id}`;
+            if (!m.own || m.loading || !(m.soldiers > 0 || m.warShips > 0) || !(m.inSec > 0) || timed.has(key)) continue;
+            timed.add(key);
+            setTimeout(() => { due.add(id); read(false); }, (m.inSec + 3) * 1000);
+        }
+        read(false);
+    });
 }
 const redraw = () => { try { tnt.dataCollector.show(); tnt.events?.alignControls?.(); } catch (e) { /* drawn at the next update */ } };
 
 function bind() {
     if (bound || typeof document === 'undefined' || !document.addEventListener) return; bound = true;
+    watchMoves();
     document.addEventListener('click', (e) => {
         const again = e.target.closest?.('.tnt_abroad_read');
         if (!again && !e.target.closest?.('.tnt_abroad_head')) return;

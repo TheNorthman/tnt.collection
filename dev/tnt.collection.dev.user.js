@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.109
+// @version      3.6.0-dev.110
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13585,6 +13585,16 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       };
     }).sort((a, b) => a.name.localeCompare(b.name));
   }
+  function townsTouched(before = [], after = []) {
+    const moving = (list) => new Map((list || []).filter((e) => e.own && !e.hostile && e.id && (e.soldiers > 0 || e.warShips > 0)).map((e) => [e.id, e]));
+    const old = moving(before), now = moving(after), out = /* @__PURE__ */ new Set();
+    const touch = (e) => [e.from?.id, e.to?.id].forEach((id) => {
+      if (id) out.add(Number(id));
+    });
+    for (const [id, e] of now) if (!old.has(id) || !!old.get(id).returning !== !!e.returning) touch(e);
+    for (const [id, e] of old) if (!now.has(id)) touch(e);
+    return out;
+  }
   function byResource(list, goodOf, ownGoods = []) {
     const order = [.../* @__PURE__ */ new Set([...ownGoods.map(Number), 1, 2, 3, 4])];
     const rank = (t) => {
@@ -13865,12 +13875,13 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     if (reading || !api2) return;
     const now = Date.now();
     const arrived = (t) => (tnt.data.storage.troopMoves?.events || []).some((e) => e.own && Number(e.to?.id) === t.id && e.arriveAt <= now && e.arriveAt > (t.readAt || 0) && e.arriveAt > (tried.get(t.id) || 0));
-    const todo = towns2().filter((t) => all || arrived(t) || (!t.readAt || !t.rows.length || now - t.readAt > STALE) && now - (tried.get(t.id) || 0) > STALE);
+    const todo = towns2().filter((t) => all || due.has(t.id) || arrived(t) || (!t.readAt || !t.rows.length || now - t.readAt > STALE) && now - (tried.get(t.id) || 0) > STALE);
     if (!todo.length) return;
     reading = true;
     redraw();
     try {
       for (const t of todo) {
+        due.delete(t.id);
         tried.set(t.id, Date.now());
         await api2.readAbroad(t.id);
       }
@@ -13878,6 +13889,28 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     }
     reading = false;
     redraw();
+    if (towns2().some((t) => due.has(t.id))) read(false);
+  }
+  var due = /* @__PURE__ */ new Set();
+  var timed = /* @__PURE__ */ new Set();
+  var lastMoves = null;
+  function watchMoves() {
+    lastMoves = tnt.data.storage.troopMoves?.events || [];
+    tnt.core.bus.on("ikariam:troops.seen", (e) => {
+      const now = e.payload.events || [];
+      for (const id of townsTouched(lastMoves, now)) due.add(id);
+      lastMoves = now;
+      for (const m of now) {
+        const id = Number(m.to?.id), key2 = `${m.id}|${id}`;
+        if (!m.own || m.loading || !(m.soldiers > 0 || m.warShips > 0) || !(m.inSec > 0) || timed.has(key2)) continue;
+        timed.add(key2);
+        setTimeout(() => {
+          due.add(id);
+          read(false);
+        }, (m.inSec + 3) * 1e3);
+      }
+      read(false);
+    });
   }
   var redraw = () => {
     try {
@@ -13889,6 +13922,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   function bind() {
     if (bound || typeof document === "undefined" || !document.addEventListener) return;
     bound = true;
+    watchMoves();
     document.addEventListener("click", (e) => {
       const again = e.target.closest?.(".tnt_abroad_read");
       if (!again && !e.target.closest?.(".tnt_abroad_head")) return;
@@ -15401,8 +15435,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       $("#tnt_info_navy_content").html(this.buildTable("navy"));
       paint();
       clearTimeout(this.batchTimer);
-      const due = Object.values(tnt.data.storage.training || {}).flatMap((t) => ["army", "fleet"].map((k) => pendingUnits(t?.[k]?.batches, Date.now()).next)).filter(Boolean);
-      if (due.length) this.batchTimer = setTimeout(() => this.fillMilitaryTables(), Math.min(Math.min(...due) - Date.now() + 1e3, 36e5));
+      const due2 = Object.values(tnt.data.storage.training || {}).flatMap((t) => ["army", "fleet"].map((k) => pendingUnits(t?.[k]?.batches, Date.now()).next)).filter(Boolean);
+      if (due2.length) this.batchTimer = setTimeout(() => this.fillMilitaryTables(), Math.min(Math.min(...due2) - Date.now() + 1e3, 36e5));
       if (tnt.events && tnt.events.syncViewButtons) tnt.events.syncViewButtons();
     },
     buildBuildingTable() {

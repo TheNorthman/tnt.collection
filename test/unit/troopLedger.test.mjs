@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { settleArrivals, unbookEarly, bookDepartures, reapply, transferOf } from '../../src/shared/troopLedger.js';
+import { townsTouched } from '../../src/shared/abroad.js';
 import { parseTroopMovements } from '../../src/ikariam/troopView.js';
 
 const ev = { id: 1, own: true, hostile: false, arriveAt: 1000, firstSeen: 500, from: { id: 1 }, to: { id: 2 }, units: [{ css: 'phalanx', n: 5 }], ships: [{ css: 'ship_ram', n: 2 }, { css: 'ship_freighter', n: 3 }] };
@@ -120,4 +121,12 @@ test('an early booking is taken back when the move shows up under a new id', () 
     settleArrivals({ events: [ev] }, ledger, cities, 2000);
     assert.equal(unbookEarly({ events: [{ ...ev, id: 8, arriveAt: 900000, firstSeen: 30000 }] }, ledger, cities, 31000), true);
     assert.equal(cities[2].militaryUnits, 0);
+});
+
+test('a move that appears, turns back or arrives marks its towns for a new reading', () => {
+    const ev = { id: 1, own: true, soldiers: 1, from: { id: 99 }, to: { id: 2 } };
+    assert.deepEqual([...townsTouched([], [ev])], [99, 2]);
+    assert.deepEqual([...townsTouched([ev], [ev])], []);
+    assert.deepEqual([...townsTouched([ev], [{ ...ev, returning: true, from: { id: 2 }, to: { id: 99 } }])], [2, 99]);
+    assert.deepEqual([...townsTouched([ev], [])], [99, 2]);
 });
