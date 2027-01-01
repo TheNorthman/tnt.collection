@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.86
+// @version      3.6.0-dev.87
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -301,6 +301,10 @@
     getResourceDisplaySettings() {
       return {
         showResources: this.get("cityShowResources", true),
+        // the views the tables show in (Ronny, 2027-01-01): town, island, world
+        showInTown: this.get("tablesInTown", true),
+        showInIsland: this.get("tablesInIsland", false),
+        showInWorld: this.get("tablesInWorld", false),
         showTownHall: this.get("cityShowTownHall", true),
         showPalace: this.get("cityShowPalace", false),
         showPopulation: this.get("cityShowResourcesPorpulation", true),
@@ -975,7 +979,7 @@
     };
     const hideRow = (id, key2, name, info) => row(id, tnt.settings.get(key2, true) !== false, name, info).replace("<tr>", '<tr class="tntSubRow">');
     const featureRows = () => row("tntCityAutoHideGreen", tnt.settings.get("cityAutoHideGreen", false) === true, "Hide finished columns", "Leave a column out while every town shows it green. It comes back as soon as one town is not green. Only the ticked columns below are affected; all of them are dimmed while this is off") + hideRow("tntCityHideFinPopulation", "cityHideFinishedPopulation", "Population", "Hidden while every town has full housing") + hideRow("tntCityHideFinCitizens", "cityHideFinishedCitizens", "Citizens", "Hidden while no town has free citizens and open jobs") + hideRow("tntCityHideFinGold", "cityHideFinishedGold", "Gold per hour", "Hidden while every town has a positive income") + hideRow("tntCityHideFinScientists", "cityHideFinishedScientists", "Scientists", "Hidden while every town has a full Academy") + hideRow("tntCityHideFinHappiness", "cityHideFinishedHappiness", "Happiness", "Hidden while every town is full and above 0 and below 90") + row("tntCityTransportOnlyComing", tnt.settings.get("cityTransportOnlyWhenComing", true) !== false, "Transport only while something is coming", "Show the Transport columns (Resources and Buildings table) only while a town has ships on their way. Off = always shown");
-    const tabCity = `<div class="tntPlain"><table class="table01"><tbody>${row("tntCityShowResources", resourceSettings.showResources, "Show TNT overview", "Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it")}</tbody></table></div>` + cols(
+    const tabCity = `<div class="tntPlain"><table class="table01"><tbody>${row("tntCityShowResources", resourceSettings.showResources, "Show TNT overview", "Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it")}${row("tntTablesInTown", resourceSettings.showInTown, "In Town view", "Show the tables in your own and foreign towns")}${row("tntTablesInIsland", resourceSettings.showInIsland, "In Island view", "Show the tables on the island view")}${row("tntTablesInWorld", resourceSettings.showInWorld, "In World view", "Show the tables on the world map")}</tbody></table></div>` + cols(
       section("Resource table", overviewRows()) + section("Resource table features", featureRows()) + section("Buildings table", row("tntCityShowTransportBuildings", resourceSettings.showTransportBuildings, "Transport columns", "Merchant ships and freighters on their way, as the last columns of the Buildings table")) + section("Army and Navy tables", row("tntCityShowTransportMilitary", resourceSettings.showTransportMilitary, "Transport column", 'Soldiers (Army table) and war ships (Navy table) on their way to each town, as the last column. Shown only while something is coming, unless "Transport only while something is coming" is off')),
       section("Tables (all off = a quick list of your towns)", rows2([
         ["tntCityShowResourcesTable", resourceSettings.showResourcesTable, "Resources table", "The resource and city overview"],
@@ -1127,6 +1131,9 @@
       "tntCityShowResourcesSulfur": "cityShowResourcesSulfur",
       "tntCityShowMilitaryUnits": "cityShowMilitaryUnits",
       "tntCityShowNavy": "cityShowNavy",
+      "tntTablesInTown": "tablesInTown",
+      "tntTablesInIsland": "tablesInIsland",
+      "tntTablesInWorld": "tablesInWorld",
       "tntCityShowResourcesTable": "cityShowResourcesTable",
       "tntCityShowBuildingsTable": "cityShowBuildingsTable",
       "tntCityShowArmy": "cityShowArmy",
@@ -12716,7 +12723,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     },
     show() {
       this.drawn++;
-      if (tnt.settings.getResourceDisplaySettings().showResources && $("body").attr("id") == "city") {
+      const shown = tnt.settings.getResourceDisplaySettings();
+      const inView = { city: shown.showInTown, island: shown.showInIsland, worldmap_iso: shown.showInWorld }[$("body").attr("id")];
+      if (shown.showResources && inView) {
         if ($("#tnt_info_resources").length === 0) {
           $("body").append(tnt.template.resources);
         }

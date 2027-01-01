@@ -239,6 +239,10 @@ tnt.settings = {
         getResourceDisplaySettings() {
             return {
                 showResources: this.get("cityShowResources", true),
+                // the views the tables show in (Ronny, 2027-01-01): town, island, world
+                showInTown: this.get("tablesInTown", true),
+                showInIsland: this.get("tablesInIsland", false),
+                showInWorld: this.get("tablesInWorld", false),
                 showTownHall: this.get("cityShowTownHall", true),
                 showPalace: this.get("cityShowPalace", false),
                 showPopulation: this.get("cityShowResourcesPorpulation", true),

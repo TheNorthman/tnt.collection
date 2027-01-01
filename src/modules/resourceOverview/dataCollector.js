@@ -260,8 +260,10 @@ tnt.dataCollector = {
 
     show() {
         this.drawn++;
-        // in every town view, our own and foreign ones (Ronny, 2027-01-01)
-        if (tnt.settings.getResourceDisplaySettings().showResources && $("body").attr("id") == "city") {
+        // in the views ticked in Options (town views are our own and foreign towns)
+        const shown = tnt.settings.getResourceDisplaySettings();
+        const inView = { city: shown.showInTown, island: shown.showInIsland, worldmap_iso: shown.showInWorld }[$("body").attr("id")];
+        if (shown.showResources && inView) {
 
             // Show resource tables
             if ($('#tnt_info_resources').length === 0) {

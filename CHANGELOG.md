@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Choose the views the tables show in (3.6.0-dev.87)
+- Ronny: an option for showing the tables in Town, Island and World view. Options > City, under "Show TNT overview": In Town view (on), In Island view (off), In World view (off).
+- Unverified in the game.
+
 ### The tables show in foreign towns too (3.6.0-dev.86)
 - Ronny: the TNT tables should show in foreign towns. They were limited to own town views.
 - Fixed a fault in dev.85: on a page load in a town abroad it could file that town as one of your own. A foreign town is no longer collected as own, and such a record is removed.
