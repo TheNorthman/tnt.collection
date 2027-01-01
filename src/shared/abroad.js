@@ -10,7 +10,7 @@ export function abroadTowns({ cities = [], island = null, records = [], battles 
         const t = resolveSpyTarget({ targetId: c.id }, { cities, island, records });
         const occupied = c.relationship === 'occupiedCities';
         const how = occupied ? occupationKinds(battles.filter(b => b.town === (t.town || c.name)).map(b => ({ kind: b.kind || b.listType, won: outcomeOf(b, ownNames) === 'won', loot: lootTotal(b) }))) : [];
-        const coming = (moves || []).filter(e => e.own && !e.hostile && !e.returning && Number(e.to?.id) === Number(c.id) && e.arriveAt > now);
+        const coming = (moves || []).filter(e => e.own && !e.hostile && Number(e.to?.id) === Number(c.id) && e.arriveAt > now);
         return {
             id: Number(c.id), name: t.town || c.name || `town ${c.id}`, x: t.x, y: t.y, owner: t.owner || seen?.[c.id]?.owner || '', ally: t.ally,
             // a reading without rows and without the town's own link is not a reading (dev.76 stored such empties)

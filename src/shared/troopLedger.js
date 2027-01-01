@@ -49,20 +49,23 @@ export function settleArrivals(store, ledger, cities, now = Date.now()) {
         const to = cities[ev.to?.id], from = cities[ev.from?.id];
         // the target counts only if its troops were read before the arrival, the origin only if they were read before the move left
         if (to && to.army !== undefined && readAt(to, tr) <= ev.arriveAt && applyTransfer(to, tr, +1)) { ledger.entries.push({ at: now, cityId: String(ev.to.id), sign: 1, tr, id: ev.id }); changed = true; }
-        if (from && !ledger.dep?.[ev.id] && String(ev.from?.id) !== String(ev.to?.id) && leftBy(from, tr) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) { ledger.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr }); changed = true; }
+        if (from && !ev.returning && !ledger.dep?.[ev.id] && String(ev.from?.id) !== String(ev.to?.id) && leftBy(from, tr) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) { ledger.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr }); changed = true; }
     }
     ledger.entries = ledger.entries.filter(e => now - e.at < 6 * 3600 * 1000).slice(-60);
     Object.keys(ledger.done).forEach(k => { if (now - ledger.done[k] > 24 * 3600 * 1000) delete ledger.done[k]; });
     return changed;
 }
 
-// An arrival booked too early is taken back: the game's newer list still shows that move on its way to the same town (its first
+// An arrival booked too early is taken back: the game's newer list still shows that move on its way (its first
 // time was the end of loading, not the arrival). A town read since the booking already has the game's own count and stays.
 export function unbookEarly(store, ledger, cities, now = Date.now()) {
-    const coming = new Map((store?.events || []).filter(e => e.id && (e.loading || e.arriveAt > now + 5000)).map(e => [e.id, String(e.to?.id)]));
+    const coming = new Set((store?.events || []).filter(e => e.id && (e.loading || e.arriveAt > now + 5000)).map(e => e.id));
+    // the game can list the same move under a new id once it is under way: same units, same town, first listed right after the booking
+    const again = (b) => (store?.events || []).some(e => e.own && !e.hostile && e.id !== b.id && e.arriveAt > now + 5000 && String((e.returning ? e.from : e.to)?.id) === b.cityId
+        && e.firstSeen >= b.at && e.firstSeen - b.at < 120000 && JSON.stringify(transferOf(e)) === JSON.stringify(b.tr));
     let changed = false;
     ledger.entries = (ledger.entries || []).filter(b => {
-        if (b.sign !== 1 || !b.id || coming.get(b.id) !== b.cityId) return true;
+        if (b.sign !== 1 || !b.id || !(coming.has(b.id) || again(b))) return true;
         delete ledger.done?.[b.id];
         const city = cities[b.cityId];
         if (city && readAt(city, b.tr) <= b.at && applyTransfer(city, b.tr, -1)) changed = true;
@@ -77,7 +80,7 @@ export function bookDepartures(events, ledger, cities, now = Date.now()) {
     ledger.dep ||= {}; ledger.entries ||= [];
     let changed = false;
     for (const ev of events || []) {
-        if (!ev.own || ev.hostile || !ev.id || ledger.dep[ev.id] || ledger.done?.[ev.id]) continue;
+        if (!ev.own || ev.hostile || ev.returning || !ev.id || ledger.dep[ev.id] || ledger.done?.[ev.id]) continue;
         ledger.dep[ev.id] = now;
         const tr = transferOf(ev);
         if (!sum(tr.army) && !sum(tr.fleet)) continue;

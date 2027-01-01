@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### A cancelled move (3.6.0-dev.108)
+- A cancelled move with units or war ships now counts as coming back to the town it left, not as still going to the target.
+- TNT reads the movement list again after a cancel button, and after any accepted order while own moves are under way.
+- Unverified in the game.
+
 ### A unit counted and still on its way (3.6.0-dev.106)
 - After a send from a town abroad, the target town showed the unit as arrived and as incoming at the same time. When the game's movement list still shows a move on its way, TNT now takes its early booking back. The likely cause (the first time read being the end of loading) is not confirmed.
 

@@ -197,6 +197,9 @@ tnt.ikariam.install = function () {
         let watches = null;
         try { watches = startFacts(); } catch (e) { log(`[TNT] Data store could not start: ${e && e.message}`, 1); }   // reading the game goes on without it
         const seen = new WeakSet();
+        // a cancelled or recalled move changes the General's list: read it again
+        const rereadMoves = () => [800, 5000].forEach(t => setTimeout(() => { Promise.resolve(tnt.ikariam.do?.troops?.refresh?.()).catch(() => {}); }, t));
+        const movesUnderWay = () => (tnt.data?.storage?.troopMoves?.events || []).some(e => e.own && e.arriveAt > Date.now());
         const onReply = (r) => {
             tnt.ikariam.observer.observe(r);
             try { watches?.reply(typeof r === 'string' ? JSON.parse(r) : r); } catch { /* never break the game */ }
@@ -212,6 +215,8 @@ tnt.ikariam.install = function () {
                 if (tm) tnt.core.bus.emit('ikariam:troops.seen', tm, 'ikariam');
                 const ab = parseAbroad(arr);   // "Occupied Town" window: our units standing there
                 if (ab) tnt.core.bus.emit('ikariam:abroad.seen', ab, 'ikariam');
+                // any accepted order while own moves are under way (the game's cancel buttons answer like this)
+                if (!tm && movesUnderWay() && arr.some(t => Array.isArray(t) && t[0] === 'provideFeedback' && Array.isArray(t[1]) && t[1].some(f => f?.type === 10))) rereadMoves();
                 // an order of the Deploy / Defend dialogs was accepted: read the list at once (the reply itself holds no unit numbers)
                 const views = arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1])).map(t => String(t[1][0]));
                 if (views.some(v => ORDER_VIEWS.test(v))) onReply.orderOpen = Date.now();
@@ -270,6 +275,7 @@ tnt.ikariam.install = function () {
                 try { const p = probeReply(typeof r === 'string' ? JSON.parse(r) : r); if (p.navyHtml) tnt.debug.report('movements: Trade Fleet view html', p.navyHtml); if (p.keys.length) tnt.debug.report('movements: keys in last replies', p.keys.slice(0, 25)); } catch { /* diagnostics only */ }
             }
         };
+        try { document.addEventListener('click', (e) => { const el = e.target?.closest?.('[href*="function=abort"], [onclick*="function=abort"]'); if (el) rereadMoves(); }, true); } catch (e) { /* no document */ }
         try { document.addEventListener('click', () => armSendDetector(document), true); } catch (e) { /* no document */ }
         // dev report: what the island view really knows about other players (all keys of two foreign town entries, the Info box of the selected town, a mine table row)
         tnt.debug?.probe?.('island: raw town entries of other players', () => {

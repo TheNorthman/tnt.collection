@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { settleArrivals, unbookEarly, reapply, transferOf } from '../../src/shared/troopLedger.js';
+import { settleArrivals, unbookEarly, bookDepartures, reapply, transferOf } from '../../src/shared/troopLedger.js';
+import { parseTroopMovements } from '../../src/ikariam/troopView.js';
 
 const ev = { id: 1, own: true, hostile: false, arriveAt: 1000, firstSeen: 500, from: { id: 1 }, to: { id: 2 }, units: [{ css: 'phalanx', n: 5 }], ships: [{ css: 'ship_ram', n: 2 }, { css: 'ship_freighter', n: 3 }] };
 
@@ -103,4 +104,20 @@ test('an arrival booked too early is taken back while the list still shows the m
     assert.equal(unbookEarly({ events: [{ ...ev, arriveAt: 500000 }] }, ledger, cities, 3000), true);
     assert.equal(cities[2].militaryUnits, 0);
     assert.deepEqual([ledger.entries.length, ledger.done[7]], [0, undefined]);
+});
+
+test('a move turned back heads for its origin and books no departure', () => {
+    const list = { militaryAndFleetMovements: [{ event: { id: 9, type: 'fleet', isReturning: true }, eventTime: 100, army: { units: [{ cssClass: 'phalanx', amount: '1' }] }, isOwnArmyOrFleet: true, origin: { cityId: 99 }, target: { cityId: 2 } }], currentTime: 0 };
+    const [ev] = parseTroopMovements([['changeView', ['militaryAdvisor', '', { viewScriptParams: list }]]]).events;
+    assert.deepEqual([ev.from.id, ev.to.id], [2, 99]);
+    const cities = { 2: { army: { s303: 0 }, militaryUnits: 0 } };
+    assert.equal(bookDepartures([{ ...ev, arriveAt: 100000 }], { done: {}, entries: [] }, cities, 1), false);
+});
+
+test('an early booking is taken back when the move shows up under a new id', () => {
+    const cities = { 2: { army: { s303: 0 }, militaryUnits: 0 } }, ledger = { done: {}, entries: [] };
+    const ev = { id: 7, own: true, arriveAt: 1000, from: { id: 99 }, to: { id: 2 }, units: [{ css: 'phalanx', n: 1 }] };
+    settleArrivals({ events: [ev] }, ledger, cities, 2000);
+    assert.equal(unbookEarly({ events: [{ ...ev, id: 8, arriveAt: 900000, firstSeen: 30000 }] }, ledger, cities, 31000), true);
+    assert.equal(cities[2].militaryUnits, 0);
 });

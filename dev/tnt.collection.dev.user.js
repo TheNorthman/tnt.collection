@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.106
+// @version      3.6.0-dev.108
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3053,6 +3053,7 @@
       const units = (m.army?.units || []).map((u) => ({ css: u.cssClass, n: n(u.amount) })).filter((u) => u.n > 0);
       const ships = (m.fleet?.ships || []).map((u) => ({ css: u.cssClass, n: n(u.amount) })).filter((u) => u.n > 0);
       const warShips = ships.filter((s) => !TRANSPORT_SHIPS.test(s.css));
+      const returning = !!(e.isReturning || e.isFleetReturning), back = returning && (units.length > 0 || warShips.length > 0);
       return {
         id: Number(e.id) || null,
         type: e.type === "fleet" ? "fleet" : "army",
@@ -3061,7 +3062,7 @@
         state: Number(e.missionState) || 0,
         loading: Number(e.missionState) === 1 || /\(loading\)/i.test(String(e.missionText || "")),
         // loading: eventTime is when loading ends (departure), not the arrival (Ronny's s62 report 2026-12-26)
-        returning: !!(e.isReturning || e.isFleetReturning),
+        returning,
         hostile: !!m.isHostile,
         own: !!m.isOwnArmyOrFleet,
         fight: !!e.isInFight,
@@ -3071,8 +3072,8 @@
         warShips: warShips.reduce((a, s) => a + s.n, 0),
         soldiers: units.reduce((a, u) => a + u.n, 0),
         resources: (m.resources || []).map((r) => ({ css: r.cssClass, n: n(r.amount) })),
-        from: side2(m.origin),
-        to: side2(m.target)
+        from: side2(back ? m.target : m.origin),
+        to: side2(back ? m.origin : m.target)
       };
     });
     return { events, rawSample: p.militaryAndFleetMovements.slice(0, 2) };
@@ -3971,7 +3972,7 @@
         ledger2.entries.push({ at: now, cityId: String(ev.to.id), sign: 1, tr, id: ev.id });
         changed = true;
       }
-      if (from && !ledger2.dep?.[ev.id] && String(ev.from?.id) !== String(ev.to?.id) && leftBy(from, tr) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) {
+      if (from && !ev.returning && !ledger2.dep?.[ev.id] && String(ev.from?.id) !== String(ev.to?.id) && leftBy(from, tr) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) {
         ledger2.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr });
         changed = true;
       }
@@ -3983,10 +3984,11 @@
     return changed;
   }
   function unbookEarly(store2, ledger2, cities, now = Date.now()) {
-    const coming = new Map((store2?.events || []).filter((e) => e.id && (e.loading || e.arriveAt > now + 5e3)).map((e) => [e.id, String(e.to?.id)]));
+    const coming = new Set((store2?.events || []).filter((e) => e.id && (e.loading || e.arriveAt > now + 5e3)).map((e) => e.id));
+    const again = (b) => (store2?.events || []).some((e) => e.own && !e.hostile && e.id !== b.id && e.arriveAt > now + 5e3 && String((e.returning ? e.from : e.to)?.id) === b.cityId && e.firstSeen >= b.at && e.firstSeen - b.at < 12e4 && JSON.stringify(transferOf(e)) === JSON.stringify(b.tr));
     let changed = false;
     ledger2.entries = (ledger2.entries || []).filter((b) => {
-      if (b.sign !== 1 || !b.id || coming.get(b.id) !== b.cityId) return true;
+      if (b.sign !== 1 || !b.id || !(coming.has(b.id) || again(b))) return true;
       delete ledger2.done?.[b.id];
       const city = cities[b.cityId];
       if (city && readAt(city, b.tr) <= b.at && applyTransfer(city, b.tr, -1)) changed = true;
@@ -3999,7 +4001,7 @@
     ledger2.entries || (ledger2.entries = []);
     let changed = false;
     for (const ev of events || []) {
-      if (!ev.own || ev.hostile || !ev.id || ledger2.dep[ev.id] || ledger2.done?.[ev.id]) continue;
+      if (!ev.own || ev.hostile || ev.returning || !ev.id || ledger2.dep[ev.id] || ledger2.done?.[ev.id]) continue;
       ledger2.dep[ev.id] = now;
       const tr = transferOf(ev);
       if (!sum(tr.army) && !sum(tr.fleet)) continue;
@@ -5069,6 +5071,11 @@
         log(`[TNT] Data store could not start: ${e && e.message}`, 1);
       }
       const seen = /* @__PURE__ */ new WeakSet();
+      const rereadMoves = () => [800, 5e3].forEach((t) => setTimeout(() => {
+        Promise.resolve(tnt.ikariam.do?.troops?.refresh?.()).catch(() => {
+        });
+      }, t));
+      const movesUnderWay = () => (tnt.data?.storage?.troopMoves?.events || []).some((e) => e.own && e.arriveAt > Date.now());
       const onReply = (r) => {
         tnt.ikariam.observer.observe(r);
         try {
@@ -5087,6 +5094,7 @@
           if (tm) tnt.core.bus.emit("ikariam:troops.seen", tm, "ikariam");
           const ab = parseAbroad(arr);
           if (ab) tnt.core.bus.emit("ikariam:abroad.seen", ab, "ikariam");
+          if (!tm && movesUnderWay() && arr.some((t) => Array.isArray(t) && t[0] === "provideFeedback" && Array.isArray(t[1]) && t[1].some((f) => f?.type === 10))) rereadMoves();
           const views = arr.filter((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1])).map((t) => String(t[1][0]));
           if (views.some((v) => ORDER_VIEWS.test(v))) onReply.orderOpen = Date.now();
           else if (views.some((v) => v !== "cityDetails")) onReply.orderOpen = 0;
@@ -5167,6 +5175,13 @@
           }
         }
       };
+      try {
+        document.addEventListener("click", (e) => {
+          const el = e.target?.closest?.('[href*="function=abort"], [onclick*="function=abort"]');
+          if (el) rereadMoves();
+        }, true);
+      } catch (e) {
+      }
       try {
         document.addEventListener("click", () => armSendDetector(document), true);
       } catch (e) {
@@ -14341,7 +14356,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const t = resolveSpyTarget({ targetId: c.id }, { cities, island, records });
       const occupied = c.relationship === "occupiedCities";
       const how = occupied ? occupationKinds(battles.filter((b) => b.town === (t.town || c.name)).map((b) => ({ kind: b.kind || b.listType, won: outcomeOf(b, ownNames) === "won", loot: lootTotal(b) }))) : [];
-      const coming = (moves || []).filter((e) => e.own && !e.hostile && !e.returning && Number(e.to?.id) === Number(c.id) && e.arriveAt > now);
+      const coming = (moves || []).filter((e) => e.own && !e.hostile && Number(e.to?.id) === Number(c.id) && e.arriveAt > now);
       return {
         id: Number(c.id),
         name: t.town || c.name || `town ${c.id}`,
