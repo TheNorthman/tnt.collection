@@ -10,5 +10,4 @@ test('own garrisons and units abroad are listed by island', () => {
     assert.deepEqual(Object.keys(f).sort(), ['31:5', '32:5']);
     assert.deepEqual(f['31:5'].map(s => [s.kind, s.total, s.own]), [['army', 2, true]]);
     assert.deepEqual(f['32:5'].map(s => [s.kind, s.total, s.own]), [['fleet', 1, false]]);
-    assert.equal(f['32:5'][0].rowId, 12);
 });

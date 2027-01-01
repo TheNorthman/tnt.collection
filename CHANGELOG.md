@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Town labels on the world view (3.6.0-dev.114)
+- The army and navy buttons on the world view are grouped in a box per town with its name on top, army above navy. Towns abroad are red.
+- Units abroad are counted together per town and moved like your own (with the game's "Deploy troops"), instead of withdrawing a whole group.
+
 ### Send the missing units (3.6.0-dev.113)
 - Right click an army or navy button: "Send missing" lists your towns that have the missing units, with how many. Hover a town to see which units; picking it sends them at once. Works on your own towns' buttons and on the Abroad ones.
 - The Abroad buttons now count all your units in a town together, whichever town they came from.

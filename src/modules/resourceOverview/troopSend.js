@@ -147,27 +147,6 @@ function askLeave(towns, dstId, kind, go) {
     };
 }
 
-// ---- bringing units back from a foreign town: asked first, as it can end an occupation ----
-export function askWithdraw({ townId, rowId, kind, toId }) {
-    const row = tnt.ikariam.get.military?.abroad?.()?.[townId]?.rows?.find(r => r.id === rowId && r.kind === kind);
-    if (!row) { toast('TNT: press "Read again" first, those units are not in the last reading.'); return; }
-    const units = row.units.map(u => `${u.n} ${u.name}`).join(', ');
-    const d = planShell(`Bring back from ${cityName(townId)}`, 'Withdraw');
-    const via = String(row.homeId) === String(toId) ? '' : ` Their home town changes from ${cityName(row.homeId)} to ${cityName(toId)} first.`;
-    d.querySelector('[data-body]').textContent = `Withdraw ${units} to ${cityName(toId)}? All of them go.${via} If these are your last units there, an occupation or blockade may end.`;
-    const go = d.querySelector('[data-a="go"]');
-    go.disabled = false;
-    d.onclick = async (e) => {
-        const a = e.target.dataset?.a;
-        if (a === 'no') d.remove();
-        if (a !== 'go' || go.disabled) return;
-        d.remove();
-        toast(`TNT: withdrawing from ${cityName(townId)}…`);
-        const r = await tnt.ikariam.do.military.recallAbroad({ townId, rowId, kind, toId });
-        toast(r.ok ? `Withdrawn: ${units}, ${cityName(townId)} → ${cityName(toId)}${r.checked ? '' : ' (the town could not be read back, check it in the game)'}` : `TNT: ${r.text}`);
-        try { tnt.dataCollector.show(); } catch (err) { /* redrawn at the next update */ }
-    };
-}
 
 // ---- dragging a handle to another town's row: an own town's Big Full Army / Navy, or units standing in a foreign town ----
 // Own pointer handling instead of the browser's drag and drop: only the height of the pointer counts, the handle snaps to that row.

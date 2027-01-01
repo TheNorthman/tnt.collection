@@ -1,6 +1,6 @@
 // worldArmies: army and navy buttons beside the islands of the world view (Ronny, 2027-01-01). Drag a button onto another island to
-// get the list of towns there. The buttons are split like the handles of the tables (full, incomplete, outside the set). Own units go
-// with the game's own "Deploy troops"; units standing abroad are withdrawn (the whole group, asked first).
+// get the list of towns there. The buttons are split like the handles of the tables (full, incomplete, outside the set) and grouped
+// under a name label per town. Units move with the game's own "Deploy troops", from own towns and from towns abroad.
 import { tnt } from '../../core/tnt.js';
 import { worldTiles, watchWorld, isWorldView } from '../../ikariam/worldView.js';
 import { unitCodeOf } from '../../ikariam/troopView.js';
@@ -8,7 +8,7 @@ import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { abroadTowns } from '../../shared/abroad.js';
 import { forcesByIsland } from '../../shared/armyMap.js';
 import { forceBoxes, boxColor, fullSet, FULL_FORCES, HANDLE_PICTURE as PICTURE } from '../../shared/fullForce.js';
-import { deployFrom, menu, askWithdraw, bind as bindTroopSend } from '../resourceOverview/troopSend.js';
+import { deployFrom, menu, bind as bindTroopSend } from '../resourceOverview/troopSend.js';
 
 // the same pictures and colours as the Big Full Army / Navy handles of the tables
 const setOf = (kind) => fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults);
@@ -41,25 +41,44 @@ function button(key, kind, stack, stackAt, box, index) {
     return b;
 }
 
+// one card per town: its name, then the army buttons and the navy buttons. Towns abroad are red, as their rows in the tables
+function card(key, townStacks) {
+    const { name, own } = townStacks[0].s;
+    const c = document.createElement('div');
+    c.className = 'tnt_world_town';
+    c.style.cssText = `display:flex;flex-direction:column;align-items:center;gap:13px;padding:0 3px 13px;border:1px solid ${own ? '#542c0f' : '#8b1a1a'};border-radius:5px;background:${own ? 'rgba(253,247,221,.85)' : 'rgba(251,228,214,.88)'};box-shadow:1px 1px 3px rgba(0,0,0,.4);`;
+    const label = document.createElement('div');
+    label.textContent = name;
+    label.style.cssText = `align-self:stretch;margin:0 -3px -9px;padding:1px 6px;border-radius:4px 4px 0 0;background:${own ? '#DBBE8C' : '#8b1a1a'};color:${own ? '#000' : '#fff'};font:bold 11px Arial,sans-serif;text-align:center;white-space:nowrap;`;
+    c.appendChild(label);
+    for (const kind of ['army', 'fleet']) {
+        const buttons = townStacks.filter(x => x.s.kind === kind).flatMap(({ s, at }) => boxesOf(kind, s).map((b, i) => button(key, kind, s, at, b, i)));
+        if (!buttons.length) continue;
+        const row = document.createElement('div');
+        row.style.cssText = `display:flex;flex-wrap:wrap;justify-content:center;gap:13px 4px;max-width:${6 * 30}px;width:max-content;`;
+        row.append(...buttons);
+        c.appendChild(row);
+    }
+    return c;
+}
+
 function draw() {
     if (!isWorldView()) return;
     forces = gather();
     for (const { el, key } of worldTiles()) {
-        const stacks = forces[key] || [];
-        const buttons = [];
-        for (const kind of ['army', 'fleet']) {
-            stacks.forEach((s, at) => { if (s.kind === kind) boxesOf(kind, s).forEach((b, i) => buttons.push(button(key, kind, s, at, b, i))); });
-        }
-        const sig = buttons.map(b => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join('|');
+        const towns = new Map();
+        (forces[key] || []).forEach((s, at) => { if (!towns.has(s.townId)) towns.set(s.townId, []); towns.get(s.townId).push({ s, at }); });
+        const cards = [...towns.values()].map(t => card(key, t));
+        const sig = cards.map(c => c.textContent + [...c.querySelectorAll('.tnt_world_btn')].map(b => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join('|')).join('/');
         let box = el.querySelector(':scope > .tnt_world');
         if ((box?.dataset.sig || '') === sig) continue;
         box?.remove();
         if (!sig) continue;
         box = document.createElement('div');
         box.className = 'tnt_world'; box.dataset.sig = sig;
-        // above the island, at most six in a line; more lines grow upwards
-        box.style.cssText = `position:absolute;left:50%;bottom:calc(100% - 20px);transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:13px 4px;width:${Math.min(buttons.length, 6) * 30}px;z-index:1000;`;
-        box.append(...buttons);
+        // above the island, the towns side by side
+        box.style.cssText = 'position:absolute;left:50%;bottom:calc(100% - 20px);transform:translateX(-50%);display:flex;align-items:flex-end;gap:4px;width:max-content;z-index:1000;';
+        box.append(...cards);
         // the game's map drags and opens islands on these events: they stay with the buttons
         ['mousedown', 'mouseup', 'click', 'dblclick', 'touchstart'].forEach(ev => box.addEventListener(ev, (e) => e.stopPropagation()));
         el.appendChild(box);
@@ -76,12 +95,13 @@ function offer(x, y, kind, from, to, at, index) {
     const stack = forces[from]?.[at], box = stack && boxesOf(kind, stack)[index];
     if (!box) return;
     const n = unitTotal(box.units).toLocaleString();
-    const items = [{ label: stack.own ? `Move ${n} from ${stack.name} to ${to}` : `Bring back from ${stack.name} to ${to} (the whole group)`, off: true, run() {} }, null];
+    const items = [{ label: `Move ${n} from ${stack.name} to ${to}`, off: true, run() {} }, null];
     if (!targets.length) items.push({ label: 'None of your towns are on this island', off: true, run() {} });
     for (const c of targets) {
         const label = `${c.name}${c.own ? '' : ' (abroad)'}`;
-        if (stack.own) items.push({ label, off: stack.townId === c.id, run: () => { deployFrom(c.id, kind, { [stack.townId]: box.units }).then(draw); } });
-        else items.push({ label: c.own ? label : `${label}: bring them home first`, off: !c.own, run: () => askWithdraw({ townId: stack.townId, rowId: stack.rowId, kind, toId: c.id }) });
+        // from a town abroad the units can only go to one of our own towns
+        const toForeign = !stack.own && !c.own;
+        items.push({ label: toForeign ? `${label}: bring them home first` : label, off: toForeign || stack.townId === c.id, run: () => { deployFrom(c.id, kind, { [stack.townId]: box.units }).then(draw); } });
     }
     menu(x, y, items);
 }

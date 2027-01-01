@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.113
+// @version      3.6.0-dev.114
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -14220,32 +14220,6 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       }
     };
   }
-  function askWithdraw({ townId, rowId, kind, toId }) {
-    const row = tnt.ikariam.get.military?.abroad?.()?.[townId]?.rows?.find((r) => r.id === rowId && r.kind === kind);
-    if (!row) {
-      toast2('TNT: press "Read again" first, those units are not in the last reading.');
-      return;
-    }
-    const units = row.units.map((u) => `${u.n} ${u.name}`).join(", ");
-    const d = planShell(`Bring back from ${cityName(townId)}`, "Withdraw");
-    const via = String(row.homeId) === String(toId) ? "" : ` Their home town changes from ${cityName(row.homeId)} to ${cityName(toId)} first.`;
-    d.querySelector("[data-body]").textContent = `Withdraw ${units} to ${cityName(toId)}? All of them go.${via} If these are your last units there, an occupation or blockade may end.`;
-    const go = d.querySelector('[data-a="go"]');
-    go.disabled = false;
-    d.onclick = async (e) => {
-      const a = e.target.dataset?.a;
-      if (a === "no") d.remove();
-      if (a !== "go" || go.disabled) return;
-      d.remove();
-      toast2(`TNT: withdrawing from ${cityName(townId)}\u2026`);
-      const r = await tnt.ikariam.do.military.recallAbroad({ townId, rowId, kind, toId });
-      toast2(r.ok ? `Withdrawn: ${units}, ${cityName(townId)} \u2192 ${cityName(toId)}${r.checked ? "" : " (the town could not be read back, check it in the game)"}` : `TNT: ${r.text}`);
-      try {
-        tnt.dataCollector.show();
-      } catch (err) {
-      }
-    };
-  }
   var drag = null;
   var tableId = (kind) => kind === "army" ? "tnt_army_table" : "tnt_navy_table";
   var lit = null;
@@ -16611,13 +16585,13 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       }
     }
     for (const t of abroad) {
-      for (const r of t.rows || []) {
+      for (const kind of ["army", "fleet"]) {
         const units = {};
-        for (const u of r.units) {
+        for (const r of (t.rows || []).filter((x) => x.kind === kind)) for (const u of r.units) {
           const code = codeOf(u.css) || u.css;
           units[code] = (units[code] || 0) + u.n;
         }
-        add(t.x != null ? `${t.x}:${t.y}` : null, { townId: t.id, name: t.name, own: false, kind: r.kind, units, total: sum2(units), homeId: r.homeId, rowId: r.id });
+        add(t.x != null ? `${t.x}:${t.y}` : null, { townId: t.id, name: t.name, own: false, kind, units, total: sum2(units) });
       }
     }
     return out;
@@ -16655,18 +16629,36 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
     b.innerHTML = `<span style="position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);font:bold 10px Arial,sans-serif;color:#000;background:#fdf7dd;border:1px solid #542c0f;border-radius:3px;padding:0 2px;white-space:nowrap;pointer-events:none">${unitTotal(box2.units).toLocaleString()}</span>`;
     return b;
   }
+  function card(key2, townStacks) {
+    const { name, own } = townStacks[0].s;
+    const c = document.createElement("div");
+    c.className = "tnt_world_town";
+    c.style.cssText = `display:flex;flex-direction:column;align-items:center;gap:13px;padding:0 3px 13px;border:1px solid ${own ? "#542c0f" : "#8b1a1a"};border-radius:5px;background:${own ? "rgba(253,247,221,.85)" : "rgba(251,228,214,.88)"};box-shadow:1px 1px 3px rgba(0,0,0,.4);`;
+    const label = document.createElement("div");
+    label.textContent = name;
+    label.style.cssText = `align-self:stretch;margin:0 -3px -9px;padding:1px 6px;border-radius:4px 4px 0 0;background:${own ? "#DBBE8C" : "#8b1a1a"};color:${own ? "#000" : "#fff"};font:bold 11px Arial,sans-serif;text-align:center;white-space:nowrap;`;
+    c.appendChild(label);
+    for (const kind of ["army", "fleet"]) {
+      const buttons2 = townStacks.filter((x) => x.s.kind === kind).flatMap(({ s, at }) => boxesOf(kind, s).map((b, i) => button(key2, kind, s, at, b, i)));
+      if (!buttons2.length) continue;
+      const row = document.createElement("div");
+      row.style.cssText = `display:flex;flex-wrap:wrap;justify-content:center;gap:13px 4px;max-width:${6 * 30}px;width:max-content;`;
+      row.append(...buttons2);
+      c.appendChild(row);
+    }
+    return c;
+  }
   function draw() {
     if (!isWorldView()) return;
     forces = gather();
     for (const { el, key: key2 } of worldTiles()) {
-      const stacks = forces[key2] || [];
-      const buttons2 = [];
-      for (const kind of ["army", "fleet"]) {
-        stacks.forEach((s, at) => {
-          if (s.kind === kind) boxesOf(kind, s).forEach((b, i) => buttons2.push(button(key2, kind, s, at, b, i)));
-        });
-      }
-      const sig = buttons2.map((b) => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join("|");
+      const towns3 = /* @__PURE__ */ new Map();
+      (forces[key2] || []).forEach((s, at) => {
+        if (!towns3.has(s.townId)) towns3.set(s.townId, []);
+        towns3.get(s.townId).push({ s, at });
+      });
+      const cards = [...towns3.values()].map((t) => card(key2, t));
+      const sig = cards.map((c) => c.textContent + [...c.querySelectorAll(".tnt_world_btn")].map((b) => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join("|")).join("/");
       let box2 = el.querySelector(":scope > .tnt_world");
       if ((box2?.dataset.sig || "") === sig) continue;
       box2?.remove();
@@ -16674,8 +16666,8 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
       box2 = document.createElement("div");
       box2.className = "tnt_world";
       box2.dataset.sig = sig;
-      box2.style.cssText = `position:absolute;left:50%;bottom:calc(100% - 20px);transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:13px 4px;width:${Math.min(buttons2.length, 6) * 30}px;z-index:1000;`;
-      box2.append(...buttons2);
+      box2.style.cssText = "position:absolute;left:50%;bottom:calc(100% - 20px);transform:translateX(-50%);display:flex;align-items:flex-end;gap:4px;width:max-content;z-index:1000;";
+      box2.append(...cards);
       ["mousedown", "mouseup", "click", "dblclick", "touchstart"].forEach((ev) => box2.addEventListener(ev, (e) => e.stopPropagation()));
       el.appendChild(box2);
     }
@@ -16695,16 +16687,16 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
     const stack = forces[from]?.[at], box2 = stack && boxesOf(kind, stack)[index];
     if (!box2) return;
     const n2 = unitTotal(box2.units).toLocaleString();
-    const items = [{ label: stack.own ? `Move ${n2} from ${stack.name} to ${to}` : `Bring back from ${stack.name} to ${to} (the whole group)`, off: true, run() {
+    const items = [{ label: `Move ${n2} from ${stack.name} to ${to}`, off: true, run() {
     } }, null];
     if (!targets.length) items.push({ label: "None of your towns are on this island", off: true, run() {
     } });
     for (const c of targets) {
       const label = `${c.name}${c.own ? "" : " (abroad)"}`;
-      if (stack.own) items.push({ label, off: stack.townId === c.id, run: () => {
+      const toForeign = !stack.own && !c.own;
+      items.push({ label: toForeign ? `${label}: bring them home first` : label, off: toForeign || stack.townId === c.id, run: () => {
         deployFrom(c.id, kind, { [stack.townId]: box2.units }).then(draw);
       } });
-      else items.push({ label: c.own ? label : `${label}: bring them home first`, off: !c.own, run: () => askWithdraw({ townId: stack.townId, rowId: stack.rowId, kind, toId: c.id }) });
     }
     menu(x, y, items);
   }
