@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.117
+// @version      3.6.0-dev.118
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -16567,6 +16567,47 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     return observer4;
   }
 
+  // src/ikariam/islandView.js
+  var isIslandView = (doc = document) => !!(doc.body && doc.body.id === "island");
+  var screenCities = () => {
+    try {
+      return ikariam.backgroundView.screen.data.cities || [];
+    } catch (e) {
+      return [];
+    }
+  };
+  function islandSpots(doc = document, cities = screenCities()) {
+    const spots = [];
+    cities.forEach((c, i) => {
+      const el = c && Number(c.id) > 0 ? doc.getElementById(`cityLocation${i}`) : null;
+      if (!el) return;
+      const level = /\blevel(\d+)\b/.exec(el.className || "")?.[1];
+      if (level !== void 0 && c.level !== void 0 && Number(level) !== Number(c.level)) return;
+      spots.push({ el, id: Number(c.id), name: String(c.name || "") });
+    });
+    return spots;
+  }
+  function watchIsland(draw2, doc = document) {
+    const root = doc.getElementById("cities") || doc.getElementById("cityLocation0")?.parentElement;
+    if (!root || typeof MutationObserver === "undefined") return null;
+    let timer3 = null;
+    const ours = (n2) => n2.nodeType === 1 && (n2.classList.contains("tnt_world") || n2.classList.contains("tntLvl"));
+    const observer4 = new MutationObserver((records) => {
+      const game = records.some((r) => !r.target.closest?.(".tnt_world") && (r.type === "attributes" || [...r.addedNodes, ...r.removedNodes].some((n2) => !ours(n2))));
+      if (!game || timer3 !== null) return;
+      timer3 = setTimeout(() => {
+        timer3 = null;
+        draw2();
+      }, 150);
+    });
+    observer4.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+    return observer4;
+  }
+  var describeSpots = (doc = document, cities = screenCities()) => cities.map((c, i) => {
+    const el = doc.getElementById(`cityLocation${i}`), r = el?.getBoundingClientRect();
+    return { i, id: c?.id, level: c?.level, name: c?.name, cls: el?.className ?? null, box: r ? [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] : null, children: el ? [...el.children].map((x) => `${x.tagName}.${x.className}`).slice(0, 6) : [] };
+  });
+
   // src/shared/armyMap.js
   var xy2 = (s) => {
     const m = /(\d+)\s*:\s*(\d+)/.exec(String(s || ""));
@@ -16649,6 +16690,62 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
     for (const kind of ["army", "fleet"]) row.append(...townStacks.filter((x) => x.s.kind === kind).flatMap(({ s, at }) => boxesOf(kind, s).map((b, i) => button(key2, kind, s, at, b, i))));
     c.append(label, row);
     return c;
+  }
+  function drawIsland() {
+    if (!isIslandView()) return;
+    forces = gather();
+    const stacks = Object.entries(forces).flatMap(([key2, list]) => list.map((s, at) => ({ key: key2, s, at })));
+    for (const { el, id } of islandSpots()) {
+      const buttons2 = stacks.filter((x) => x.s.townId === id).sort((a, b) => (a.s.kind === "army" ? 0 : 1) - (b.s.kind === "army" ? 0 : 1)).flatMap(({ key: key2, s, at }) => boxesOf(s.kind, s).map((b, i) => button(key2, s.kind, s, at, b, i)));
+      const sig = buttons2.map((b) => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join("|");
+      let box2 = el.querySelector(":scope > .tnt_world");
+      if ((box2?.dataset.sig || "") === sig) continue;
+      box2?.remove();
+      if (!sig) continue;
+      box2 = document.createElement("div");
+      box2.className = "tnt_world";
+      box2.dataset.sig = sig;
+      box2.style.cssText = "position:absolute;left:50%;bottom:calc(100% + 2px);transform:translateX(-50%);display:flex;gap:2px;width:max-content;padding-bottom:11px;z-index:1000;";
+      box2.append(...buttons2);
+      ["mousedown", "mouseup", "click", "dblclick", "touchstart"].forEach((ev) => box2.addEventListener(ev, (e) => e.stopPropagation()));
+      el.appendChild(box2);
+    }
+  }
+  function spotAt(e) {
+    let best = null, near = 70;
+    for (const spot of islandSpots()) {
+      for (const el of [spot.el, spot.el.querySelector(":scope > .tnt_world")]) {
+        const r = el?.getBoundingClientRect();
+        if (!r) continue;
+        const d = Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom));
+        if (d < near) {
+          near = d;
+          best = spot;
+        }
+      }
+    }
+    return best;
+  }
+  function offerTown(x, y, kind, from, townId, at, index) {
+    const stack = forces[from]?.[at], box2 = stack && boxesOf(kind, stack)[index];
+    if (!box2 || stack.townId === townId) return;
+    let cities = [];
+    try {
+      cities = tnt.ikariam.get.city.list() || [];
+    } catch (e) {
+    }
+    const to = cities.find((c) => Number(c.id) === townId);
+    const n2 = unitTotal(box2.units).toLocaleString();
+    const own = !!tnt.data.storage.city?.[townId];
+    const why = !to ? "Units can only go to your own towns and towns you hold" : !own && !stack.own ? "Bring them home first" : null;
+    menu(x, y, [
+      why ? { label: why, off: true, run() {
+      } } : { label: `Move ${n2} from ${stack.name} to ${to.name}`, title: Object.entries(box2.units).map(([c, u]) => `${u} ${unitName(kind, c)}`).join(", "), run: () => {
+        deployFrom(townId, kind, { [stack.townId]: box2.units }).then(drawIsland);
+      } },
+      { label: "Cancel", run() {
+      } }
+    ]);
   }
   function draw() {
     if (!isWorldView()) return;
@@ -16740,13 +16837,20 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
       }
       drag2.ghost.style.left = `${e.clientX - 14}px`;
       drag2.ghost.style.top = `${e.clientY - 14}px`;
+      if (isIslandView()) {
+        const s = spotAt(e);
+        light2(s ? s.el : null);
+        return;
+      }
       const t = under(e);
       light2(t && t.key !== drag2.from ? t.el : null);
     }, true);
     document.addEventListener("pointerup", (e) => {
       if (!drag2) return;
-      const { from, kind, ghost, stack, box: box2 } = drag2, t = ghost ? under(e) : null;
+      const { from, kind, ghost, stack, box: box2 } = drag2, island = isIslandView(), t = ghost && !island ? under(e) : null;
+      const spot = ghost && island ? spotAt(e) : null;
       end();
+      if (spot) setTimeout(() => offerTown(e.clientX, e.clientY, kind, from, spot.id, stack, box2), 0);
       if (t) setTimeout(() => offer(e.clientX, e.clientY, kind, from, t.key, stack, box2), 0);
     }, true);
     document.addEventListener("pointercancel", end, true);
@@ -16759,19 +16863,22 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
     name: "Armies on the world view",
     init(ctx) {
       tnt.debug?.probe?.("world armies: forces by island", () => isWorldView() ? forces : "open Show World");
+      tnt.debug?.probe?.("island view: town spots", () => isIslandView() ? describeSpots() : "open Show Island");
       let observer4 = null;
       const start = (tries = 0) => {
-        if (!isWorldView()) return;
-        if (!worldTiles().length) {
+        const island = isIslandView();
+        if (!island && !isWorldView()) return;
+        if (!(island ? islandSpots() : worldTiles()).length) {
           if (tries < 20) setTimeout(() => start(tries + 1), 500);
           return;
         }
+        const redraw3 = island ? drawIsland : draw;
         bind2();
         bindDrag2();
-        observer4 = watchWorld(draw);
-        draw();
-        ctx.bus.on("ikariam:data.changed", () => draw());
-        ctx.bus.on("ikariam:troops.seen", () => draw());
+        observer4 = island ? watchIsland(redraw3) : watchWorld(redraw3);
+        redraw3();
+        ctx.bus.on("ikariam:data.changed", () => redraw3());
+        ctx.bus.on("ikariam:troops.seen", () => redraw3());
       };
       start();
       this.destroy = () => {

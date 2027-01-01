@@ -516,6 +516,9 @@ Same Pillage preview and units as the level 4 and 5 towns, against a level 13 to
 ## Island view: occupier and blockade icons
 **seen** (game CSS sent by Ronny 2027-01-01, not used by TNT yet; kept as an idea for later): on the island view a town's `.ownOccupier` / `.foreignOccupier` (under `#island #cities .city`) show `/cdn/all/both/img/island/soldat_blue.png` / `soldat_red.png`, and `.ownBlocker` / `.foreignBlocker` (under `#island #cities`) show `schiff_blue.png` / `schiff_red.png`. Blue = ours, red = someone else's.
 
+## Island view: town spots
+**assumed:** `#cityLocation<i>` on the island view is entry `i` of `ikariam.backgroundView.screen.data.cities` (plots without a town included); TNT only draws on a spot whose `level<n>` class matches that entry. Dev report "island view: town spots".
+
 ## Cancelled movements
 **proven** (Ronny's dev report 2027-01-01): a cancelled move keeps its `origin` and `target`; it has `isReturning: 2`, `isFleetReturning: true`, `missionText` "Deploy troops (canceled)", `canAbort: false`, and `eventTime` is when the units are home again. TNT treats a returning movement with units or war ships as going to its origin.
 

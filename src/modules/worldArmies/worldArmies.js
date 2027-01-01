@@ -1,8 +1,9 @@
-// worldArmies: army and navy buttons beside the islands of the world view (Ronny, 2027-01-01). Drag a button onto another island to
+// worldArmies: army and navy buttons beside the islands of the world view and beside the towns of the island view (Ronny, 2027-01-01). Drag a button onto another island to
 // get the list of towns there. The buttons are split like the handles of the tables (full, incomplete, outside the set) and grouped
 // under a name label per town (army and navy in one line). Units move with the game's own "Deploy troops", from own towns and from towns abroad.
 import { tnt } from '../../core/tnt.js';
 import { worldTiles, watchWorld, isWorldView } from '../../ikariam/worldView.js';
+import { islandSpots, watchIsland, isIslandView, describeSpots } from '../../ikariam/islandView.js';
 import { unitCodeOf } from '../../ikariam/troopView.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { abroadTowns } from '../../shared/abroad.js';
@@ -65,6 +66,58 @@ function card(key, townStacks) {
     for (const kind of ['army', 'fleet']) row.append(...townStacks.filter(x => x.s.kind === kind).flatMap(({ s, at }) => boxesOf(kind, s).map((b, i) => button(key, kind, s, at, b, i))));
     c.append(label, row);
     return c;
+}
+
+// island view: the same buttons beside each town where units of ours stand; the game shows the names itself
+function drawIsland() {
+    if (!isIslandView()) return;
+    forces = gather();
+    const stacks = Object.entries(forces).flatMap(([key, list]) => list.map((s, at) => ({ key, s, at })));
+    for (const { el, id } of islandSpots()) {
+        const buttons = stacks.filter(x => x.s.townId === id).sort((a, b) => (a.s.kind === 'army' ? 0 : 1) - (b.s.kind === 'army' ? 0 : 1))
+            .flatMap(({ key, s, at }) => boxesOf(s.kind, s).map((b, i) => button(key, s.kind, s, at, b, i)));
+        const sig = buttons.map(b => `${b.dataset.stack}.${b.dataset.box}.${b.title}.${b.style.background}`).join('|');
+        let box = el.querySelector(':scope > .tnt_world');
+        if ((box?.dataset.sig || '') === sig) continue;
+        box?.remove();
+        if (!sig) continue;
+        box = document.createElement('div');
+        box.className = 'tnt_world'; box.dataset.sig = sig;
+        box.style.cssText = 'position:absolute;left:50%;bottom:calc(100% + 2px);transform:translateX(-50%);display:flex;gap:2px;width:max-content;padding-bottom:11px;z-index:1000;';
+        box.append(...buttons);
+        ['mousedown', 'mouseup', 'click', 'dblclick', 'touchstart'].forEach(ev => box.addEventListener(ev, (e) => e.stopPropagation()));
+        el.appendChild(box);
+    }
+}
+
+// the town spot a button was dropped on: the one under the pointer, else the nearest within reach
+function spotAt(e) {
+    let best = null, near = 70;
+    for (const spot of islandSpots()) {
+        for (const el of [spot.el, spot.el.querySelector(':scope > .tnt_world')]) {
+            const r = el?.getBoundingClientRect();
+            if (!r) continue;
+            const d = Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom));
+            if (d < near) { near = d; best = spot; }
+        }
+    }
+    return best;
+}
+
+// after a drop on the island view: one line to confirm the move to that town
+function offerTown(x, y, kind, from, townId, at, index) {
+    const stack = forces[from]?.[at], box = stack && boxesOf(kind, stack)[index];
+    if (!box || stack.townId === townId) return;
+    let cities = [];
+    try { cities = tnt.ikariam.get.city.list() || []; } catch (e) { /* town list not there yet */ }
+    const to = cities.find(c => Number(c.id) === townId);
+    const n = unitTotal(box.units).toLocaleString();
+    // units can go to our own towns, and from our own towns also to a town we hold
+    const own = !!tnt.data.storage.city?.[townId];
+    const why = !to ? 'Units can only go to your own towns and towns you hold' : !own && !stack.own ? 'Bring them home first' : null;
+    menu(x, y, [why ? { label: why, off: true, run() {} }
+        : { label: `Move ${n} from ${stack.name} to ${to.name}`, title: Object.entries(box.units).map(([c, u]) => `${u} ${unitName(kind, c)}`).join(', '), run: () => { deployFrom(townId, kind, { [stack.townId]: box.units }).then(drawIsland); } },
+        { label: 'Cancel', run() {} }]);
 }
 
 function draw() {
@@ -139,13 +192,16 @@ function bindDrag() {
         }
         drag.ghost.style.left = `${e.clientX - 14}px`;
         drag.ghost.style.top = `${e.clientY - 14}px`;
+        if (isIslandView()) { const s = spotAt(e); light(s ? s.el : null); return; }
         const t = under(e);
         light(t && t.key !== drag.from ? t.el : null);
     }, true);
     document.addEventListener('pointerup', (e) => {
         if (!drag) return;
-        const { from, kind, ghost, stack, box } = drag, t = ghost ? under(e) : null;
+        const { from, kind, ghost, stack, box } = drag, island = isIslandView(), t = ghost && !island ? under(e) : null;
+        const spot = ghost && island ? spotAt(e) : null;
         end();
+        if (spot) setTimeout(() => offerTown(e.clientX, e.clientY, kind, from, spot.id, stack, box), 0);
         if (t) setTimeout(() => offer(e.clientX, e.clientY, kind, from, t.key, stack, box), 0);   // after the click that follows, which closes open menus
     }, true);
     document.addEventListener('pointercancel', end, true);
@@ -157,16 +213,19 @@ export const worldArmiesModule = {
     name: 'Armies on the world view',
     init(ctx) {
         tnt.debug?.probe?.('world armies: forces by island', () => (isWorldView() ? forces : 'open Show World'));
+        tnt.debug?.probe?.('island view: town spots', () => (isIslandView() ? describeSpots() : 'open Show Island'));
         let observer = null;
         const start = (tries = 0) => {
-            if (!isWorldView()) return;
-            if (!worldTiles().length) { if (tries < 20) setTimeout(() => start(tries + 1), 500); return; }
+            const island = isIslandView();
+            if (!island && !isWorldView()) return;
+            if (!(island ? islandSpots() : worldTiles()).length) { if (tries < 20) setTimeout(() => start(tries + 1), 500); return; }
+            const redraw = island ? drawIsland : draw;
             bindTroopSend();   // menus close on a click elsewhere
             bindDrag();
-            observer = watchWorld(draw);
-            draw();
-            ctx.bus.on('ikariam:data.changed', () => draw());
-            ctx.bus.on('ikariam:troops.seen', () => draw());
+            observer = island ? watchIsland(redraw) : watchWorld(redraw);
+            redraw();
+            ctx.bus.on('ikariam:data.changed', () => redraw());
+            ctx.bus.on('ikariam:troops.seen', () => redraw());
         };
         start();
         this.destroy = () => { observer?.disconnect(); document.querySelectorAll('.tnt_world').forEach(x => x.remove()); };

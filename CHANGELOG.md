@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Army and navy buttons on the island view (3.6.0-dev.118)
+- Towns on the island view where you have units get army and navy buttons. Drag one onto another town on the island and confirm to move those units.
+- Unverified in the game.
+
 ### World view names in the player chip colours (3.6.0-dev.117)
 - The town names on the world view use the colours of the player chips: your own towns like "me", towns abroad by the owner's state (friend, neutral, enemy or not set).
 
