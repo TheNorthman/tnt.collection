@@ -31,11 +31,6 @@ export function nearestSpot(x, y, reach = 70, spots = islandSpots()) {
     return best;
 }
 
-// the town spot that was pressed: its picture or its name label (js_cityLocation<i>TitleScroll, assumed), nothing else
-export function spotOf(target, doc = document, spots = islandSpots(doc)) {
-    return spots.find(({ el }) => el.contains(target) || doc.getElementById(`js_${el.id}TitleText`)?.closest('[id$="TitleScroll"]')?.contains(target)) || null;
-}
-
 // The island's wonder (Hephaistos' Forge and the others) is drawn over TNT's buttons of a town next to it. Where it does, the town spot is
 // lifted above it. The wonder is found by "wonder" in its id or class (assumed markup; the dev probe "island view: wonder" reports it).
 const wonderParts = (doc) => [...doc.querySelectorAll('[id*="wonder" i], [class*="wonder" i]')].filter(el => el !== doc.body && el !== doc.documentElement);
