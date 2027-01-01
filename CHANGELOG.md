@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Their units compared inside our cells (3.6.0-dev.93)
+- Ronny: no separate line; it has to stay in the cells. Where the garrison has units of a type, the cell gets a small second line with yours minus theirs (green plus, red minus); the total and max damage cells too. The tooltip gives both numbers. The dev.92 line is gone.
+- Unverified in the game.
+
 ### Their units under ours in the Abroad rows (3.6.0-dev.92)
 - Ronny: we need to show and compare his units and ships too. In the Army and Navy tables, a town abroad with a garrison has a second line, named after the owner, with the garrison per unit type, the total and the max damage, in the same columns as ours. It is read from the same "Occupied Town" window.
 - Unverified in the game.

@@ -947,11 +947,6 @@ body[data-tnt] #tnt_info_resources tr.tnt_abroad_guest.tnt_selected,
 body[data-tnt] #tnt_info_resources tr.tnt_abroad_guest.tnt_selected > td:nth-child(n) {
     border-color: #1f4e8c !important;
 }
-/* the town's own garrison, under our units */
-body[data-tnt] #tnt_info_resources tr.tnt_abroad_foe > td {
-    color: #8a1c1c !important;
-    font-style: italic;
-}
 /* building under way in a town abroad: the brown shade lies over the tint */
 body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > td.tnt_construction,
 body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > td.tnt_abroad_busy {

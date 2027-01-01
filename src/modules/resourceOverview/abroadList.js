@@ -64,6 +64,22 @@ export function garrisonThere(t, kind) {
     return { byCode, total, title: names.length ? `Garrison of ${t.owner || 'the town'}: ${names.join(', ')}` : '' };
 }
 
+// ours against the town's garrison in one cell: a small line with the difference (ours minus theirs), where they have something.
+// { text, title } to add to the cell, or null
+export function against(key, head, ours, foe) {
+    const code = key && key.startsWith('unit:') ? key.slice(5) : /^s\d+$/.test(key || '') ? key : null;
+    let mine = 0, theirs = 0;
+    if (code) { mine = ours.byCode[code] || 0; theirs = foe.byCode[code] || 0; }
+    else if (head.includes('title="All ')) { mine = ours.total; theirs = foe.total; }
+    else if (head.includes('title="Max damage')) { mine = groupMaxDamage(ours.byCode).total; theirs = groupMaxDamage(foe.byCode).total; }
+    if (!theirs) return null;
+    const d = mine - theirs;
+    return {
+        text: `<div style="font-size:10px;font-weight:bold;line-height:11px;color:${d > 0 ? '#1d7a1d' : d < 0 ? '#b00000' : '#6a5a35'}">${d > 0 ? '+' : d < 0 ? '\u2212' : '\u00b1'}${Math.abs(d).toLocaleString()}</div>`,
+        title: `Yours ${mine.toLocaleString()}, theirs ${theirs.toLocaleString()}\n${foe.title}`
+    };
+}
+
 // what one cell says: [text or markup, title]
 function cellOf(key, head, t, ctx) {
     const unknown = ['?', 'TNT has not seen this for this town'];
@@ -156,23 +172,16 @@ export function withAbroad(html, type) {
             const busy = !!ctx.buildings?.buildings.some(x => x.underConstruction);
             rows += `<tr class="tnt_abroad_row ${t.occupied ? 'tnt_abroad_occupied' : 'tnt_abroad_guest'}${current ? ' tnt_selected' : ''}" data-abroad-id="${t.id}"><td class="tnt_left${busy ? ' tnt_construction' : ''}" title="${esc(about)}" style="${TD}text-align:left;white-space:nowrap"><a href="#" class="tnt_city_link" data-city-id="${t.id}">${lux(good)}${esc(t.name)}</a>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ''}</td>`;
             const strip = type === 'army' || type === 'navy' ? handles(t, kind) : '';
+            const foe = (type === 'army' || type === 'navy') && t.readAt ? garrisonThere(t, kind) : null;
             cells.slice(1).forEach((head, i) => {
                 const last = strip && i === cells.length - 2;
-                const [text, tip, building] = cellOf(columnKey(head) || (/data-resource="([^"]+)"/.exec(head) || [])[1] || null, head, t, ctx);
+                const key = columnKey(head) || (/data-resource="([^"]+)"/.exec(head) || [])[1] || null;
+                let [text, tip, building] = cellOf(key, head, t, ctx);
+                const vs = foe && foe.total ? against(key, head, kind === 'army' ? ctx.army : ctx.fleet, foe) : null;
+                if (vs) { text += vs.text; tip = vs.title; }
                 rows += `<td${building ? ' class="tnt_abroad_busy"' : ''}${tip ? ` title="${esc(tip)}"` : ''} style="${TD}text-align:${type === 'buildings' ? 'center' : 'right'};${text === '?' ? 'color:#9a9078;' : ''}${last ? 'position:relative;' : ''}">${text}${last ? strip : ''}</td>`;
             });
             rows += '</tr>';
-            // their units under ours, column by column, to compare (Army and Navy tables)
-            const foe = type === 'army' || type === 'navy' ? garrisonThere(t, kind) : null;
-            if (foe && foe.total) {
-                const theirs = { ...ctx, army: foe, fleet: foe }, there = { ...t, soldiers: 0, warShips: 0 };
-                rows += `<tr class="tnt_abroad_row tnt_abroad_foe ${t.occupied ? 'tnt_abroad_occupied' : 'tnt_abroad_guest'}"><td class="tnt_left" title="${esc(foe.title)}${t.readAt ? `\nRead ${ago(t.readAt)} ago` : ''}" style="${TD}text-align:left;white-space:nowrap;padding-left:22px">${esc(t.owner || 'Garrison')}</td>`;
-                cells.slice(1).forEach(h => {
-                    const [text, tip] = cellOf(columnKey(h) || null, h, there, theirs);
-                    rows += `<td${tip ? ` title="${esc(tip)}"` : ''} style="${TD}text-align:right">${text}</td>`;
-                });
-                rows += '</tr>';
-            }
         }
         setTimeout(() => read(false), 0);
     }

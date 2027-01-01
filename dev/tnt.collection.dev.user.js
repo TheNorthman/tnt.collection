@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.92
+// @version      3.6.0-dev.93
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -14376,6 +14376,27 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     }
     return { byCode, total, title: names2.length ? `Garrison of ${t.owner || "the town"}: ${names2.join(", ")}` : "" };
   }
+  function against(key2, head, ours, foe) {
+    const code = key2 && key2.startsWith("unit:") ? key2.slice(5) : /^s\d+$/.test(key2 || "") ? key2 : null;
+    let mine = 0, theirs = 0;
+    if (code) {
+      mine = ours.byCode[code] || 0;
+      theirs = foe.byCode[code] || 0;
+    } else if (head.includes('title="All ')) {
+      mine = ours.total;
+      theirs = foe.total;
+    } else if (head.includes('title="Max damage')) {
+      mine = groupMaxDamage(ours.byCode).total;
+      theirs = groupMaxDamage(foe.byCode).total;
+    }
+    if (!theirs) return null;
+    const d = mine - theirs;
+    return {
+      text: `<div style="font-size:10px;font-weight:bold;line-height:11px;color:${d > 0 ? "#1d7a1d" : d < 0 ? "#b00000" : "#6a5a35"}">${d > 0 ? "+" : d < 0 ? "\u2212" : "\xB1"}${Math.abs(d).toLocaleString()}</div>`,
+      title: `Yours ${mine.toLocaleString()}, theirs ${theirs.toLocaleString()}
+${foe.title}`
+    };
+  }
   function cellOf(key2, head, t, ctx) {
     const unknown = ["?", "TNT has not seen this for this town"];
     const army2 = ctx.army, fleet2 = ctx.fleet, b = ctx.buildings;
@@ -14474,23 +14495,19 @@ Drag onto one of your towns to bring back the whole group`;
         const busy = !!ctx.buildings?.buildings.some((x) => x.underConstruction);
         rows2 += `<tr class="tnt_abroad_row ${t.occupied ? "tnt_abroad_occupied" : "tnt_abroad_guest"}${current ? " tnt_selected" : ""}" data-abroad-id="${t.id}"><td class="tnt_left${busy ? " tnt_construction" : ""}" title="${esc6(about)}" style="${TD}text-align:left;white-space:nowrap"><a href="#" class="tnt_city_link" data-city-id="${t.id}">${lux(good2)}${esc6(t.name)}</a>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ""}</td>`;
         const strip3 = type === "army" || type === "navy" ? handles(t, kind) : "";
+        const foe = (type === "army" || type === "navy") && t.readAt ? garrisonThere(t, kind) : null;
         cells2.slice(1).forEach((head2, i) => {
           const last2 = strip3 && i === cells2.length - 2;
-          const [text3, tip2, building] = cellOf(columnKey(head2) || (/data-resource="([^"]+)"/.exec(head2) || [])[1] || null, head2, t, ctx);
+          const key2 = columnKey(head2) || (/data-resource="([^"]+)"/.exec(head2) || [])[1] || null;
+          let [text3, tip2, building] = cellOf(key2, head2, t, ctx);
+          const vs = foe && foe.total ? against(key2, head2, kind === "army" ? ctx.army : ctx.fleet, foe) : null;
+          if (vs) {
+            text3 += vs.text;
+            tip2 = vs.title;
+          }
           rows2 += `<td${building ? ' class="tnt_abroad_busy"' : ""}${tip2 ? ` title="${esc6(tip2)}"` : ""} style="${TD}text-align:${type === "buildings" ? "center" : "right"};${text3 === "?" ? "color:#9a9078;" : ""}${last2 ? "position:relative;" : ""}">${text3}${last2 ? strip3 : ""}</td>`;
         });
         rows2 += "</tr>";
-        const foe = type === "army" || type === "navy" ? garrisonThere(t, kind) : null;
-        if (foe && foe.total) {
-          const theirs = { ...ctx, army: foe, fleet: foe }, there = { ...t, soldiers: 0, warShips: 0 };
-          rows2 += `<tr class="tnt_abroad_row tnt_abroad_foe ${t.occupied ? "tnt_abroad_occupied" : "tnt_abroad_guest"}"><td class="tnt_left" title="${esc6(foe.title)}${t.readAt ? `
-Read ${ago2(t.readAt)} ago` : ""}" style="${TD}text-align:left;white-space:nowrap;padding-left:22px">${esc6(t.owner || "Garrison")}</td>`;
-          cells2.slice(1).forEach((h) => {
-            const [text3, tip2] = cellOf(columnKey(h) || null, h, there, theirs);
-            rows2 += `<td${tip2 ? ` title="${esc6(tip2)}"` : ""} style="${TD}text-align:right">${text3}</td>`;
-          });
-          rows2 += "</tr>";
-        }
       }
       setTimeout(() => read(false), 0);
     }
@@ -21002,11 +21019,6 @@ body[data-tnt] #tnt_info_resources tr.tnt_abroad_guest > td {
 body[data-tnt] #tnt_info_resources tr.tnt_abroad_guest.tnt_selected,
 body[data-tnt] #tnt_info_resources tr.tnt_abroad_guest.tnt_selected > td:nth-child(n) {
     border-color: #1f4e8c !important;
-}
-/* the town's own garrison, under our units */
-body[data-tnt] #tnt_info_resources tr.tnt_abroad_foe > td {
-    color: #8a1c1c !important;
-    font-style: italic;
 }
 /* building under way in a town abroad: the brown shade lies over the tint */
 body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > td.tnt_construction,
