@@ -23,7 +23,7 @@ import { pendingUnits } from '../../shared/trainingQueue.js';
 import { fullSet, forceBoxes, FULL_FORCES } from '../../shared/fullForce.js';
 import { predict } from '../../shared/battleSim.js';
 import { town, towns } from '../resourceOverview/towns.js';
-import { comparedTown } from '../resourceOverview/abroadList.js';
+import { comparedTown, abroadBox } from '../resourceOverview/abroadList.js';
 
 // Wine runway bar (full = 14 days; red under 1 day, orange 1 to 7, green over 7), shared by the resource and the town tooltip
 const RES_INDEX = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
@@ -773,21 +773,23 @@ Object.assign(tnt.tooltip, {
     },
 
     // One Big Full Army / Navy handle: what it holds and what is missing.
-    fullForceTip(kind, index, cityId) {
+    // away: a handle of units standing in a foreign town ({ box, home, town } from abroadList)
+    fullForceTip(kind, index, cityId, away) {
         const force = FULL_FORCES[kind];
-        const city = town(cityId), set = fullSet(tnt.settings.get(force.setting), force.defaults), box = forceBoxes(city?.[kind], set)[index];
+        const city = away ? null : town(cityId), set = fullSet(tnt.settings.get(force.setting), force.defaults), box = away ? away.box : forceBoxes(city?.[kind], set)[index];
         if (!box) return null;
+        const title = `${force.name} · ${away ? `${String(away.town).replace(/</g, '&lt;')} (from ${String(away.home).replace(/</g, '&lt;')})` : cityLabel(city, cityId)}`;
         const defs = kind === 'army' ? TNT_ARMY_UNITS : TNT_FLEET_UNITS;
         if (box.extra) {
             const left = defs.filter(u => box.units[u.code]).map(u => ({ sw: null, cells: [`${spriteIcon(u)}${u.name}`, bold(fmt(box.units[u.code]))] }));
-            return tip({ minWidth: 220, title: `${force.name} · ${cityLabel(city, cityId)}`, tag: 'left over', tagKind: 'bad',
+            return tip({ minWidth: 220, title, tag: 'left over', tagKind: 'bad',
                 chipLines: [[tnt.tooltip.legendTable(['Unit', 'Here'], left)]], notes: [`These fit in no full ${kind === 'army' ? 'army' : 'navy'}. Drag the handle to another town to send them.`] });
         }
         const rows = Object.entries(set).map(([code, need]) => {
             const u = defs.find(x => x.code === code), n = box.units[code] || 0;
             return { sw: null, cells: [`${spriteIcon(u)}${u.name}`, bold(fmt(n)), n < need ? bold(fmt(need - n), TIP_COLORS.red) : ''] };
         });
-        return tip({ minWidth: 220, title: `${force.name} · ${cityLabel(city, cityId)}`, tag: box.full ? 'complete' : `${Math.floor(box.ratio * 100)}%`, tagKind: box.full ? 'good' : 'bad',
+        return tip({ minWidth: 220, title, tag: box.full ? 'complete' : `${Math.floor(box.ratio * 100)}%`, tagKind: box.full ? 'good' : 'bad',
             chipLines: [[tnt.tooltip.legendTable(['Unit', 'Here', box.full ? '' : 'Missing'], rows)]],
             notes: [`Drag the handle to another town to send ${box.full ? (kind === 'army' ? 'this army' : 'this navy') : 'these units'}.`] });
     },
@@ -1335,6 +1337,7 @@ Object.assign(tnt.tooltip, {
             case 'townHallHeader': return tnt.tooltip.townHallHeaderTip();
             default:
                 if (typeof what === 'string' && what.startsWith('fullForce:')) { const [, kind, index] = what.split(':'); return tnt.tooltip.fullForceTip(kind, Number(index), String(cityId)); }
+                if (typeof what === 'string' && what.startsWith('abroadForce:')) { const [, kind, index] = what.split(':'), away = abroadBox($el.data('abroad-id'), String($el.data('row')), kind, Number(index)); return away ? tnt.tooltip.fullForceTip(kind, Number(index), null, away) : null; }
                 if (typeof what === 'string' && what.startsWith('abroad:')) { const [, kind, id] = what.split(':'); return tnt.tooltip.abroadTip(kind, id, $el.closest('tr').data('abroad-id')); }
                 if (typeof what === 'string' && what.startsWith('unit:')) return tnt.tooltip.unitTip(what.slice(5));
                 if (typeof what === 'string' && what.startsWith('unitcell:')) return tnt.tooltip.unitCellTip(what.slice(9), String(cityId));

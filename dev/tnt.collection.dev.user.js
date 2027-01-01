@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.108
+// @version      3.6.0-dev.109
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13559,6 +13559,350 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   }
   var HANDLE_PICTURE = { army: "/cdn/all/both/minimized/militaryAdvisor.png) no-repeat center/20px 20px", fleet: "/cdn/all/both/characters/fleet/60x60/ship_ram_faceright.png) no-repeat center/22px 22px" };
 
+  // src/shared/abroad.js
+  function abroadTowns({ cities = [], island = null, records = [], battles = [], ownNames = [], moves = [], seen = {}, now = Date.now() } = {}) {
+    return (cities || []).filter((c) => c && c.relationship && c.relationship !== "ownCity").map((c) => {
+      const t = resolveSpyTarget({ targetId: c.id }, { cities, island, records });
+      const occupied = c.relationship === "occupiedCities";
+      const how = occupied ? occupationKinds(battles.filter((b) => b.town === (t.town || c.name)).map((b) => ({ kind: b.kind || b.listType, won: outcomeOf(b, ownNames) === "won", loot: lootTotal(b) }))) : [];
+      const coming = (moves || []).filter((e) => e.own && !e.hostile && Number(e.to?.id) === Number(c.id) && e.arriveAt > now);
+      return {
+        id: Number(c.id),
+        name: t.town || c.name || `town ${c.id}`,
+        x: t.x,
+        y: t.y,
+        owner: t.owner || seen?.[c.id]?.owner || "",
+        ally: t.ally,
+        // a reading without rows and without the town's own link is not a reading (dev.76 stored such empties)
+        rows: seen?.[c.id]?.rows || [],
+        garrison: seen?.[c.id]?.garrison || [],
+        readAt: seen?.[c.id] && (seen[c.id].rows?.length || seen[c.id].name) ? seen[c.id].observedAt : null,
+        occupied,
+        how,
+        relationship: c.relationship,
+        soldiers: coming.reduce((a, e) => a + (e.soldiers || 0), 0),
+        warShips: coming.reduce((a, e) => a + (e.warShips || 0), 0)
+      };
+    }).sort((a, b) => a.name.localeCompare(b.name));
+  }
+  function byResource(list, goodOf, ownGoods = []) {
+    const order = [.../* @__PURE__ */ new Set([...ownGoods.map(Number), 1, 2, 3, 4])];
+    const rank = (t) => {
+      const i = order.indexOf(Number(goodOf(t)));
+      return i < 0 ? order.length : i;
+    };
+    return [...list].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  }
+
+  // src/shared/townGood.js
+  var GOODS4 = { 1: "wine", 2: "marble", 3: "crystal", 4: "sulfur" };
+  var good = (t) => GOODS4[Number(t)] ? Number(t) : null;
+  var goodFile = (t) => GOODS4[Number(t)] || null;
+  function goodOfCoords(storage, x, y) {
+    const i = (storage?.island || {})[`${Number(x)}:${Number(y)}`];
+    return good(i && i.tradegoodType);
+  }
+  function goodOfIslandId(storage, islandId) {
+    if (islandId == null) return null;
+    const i = Object.values(storage?.island || {}).find((v) => v && String(v.islandId) === String(islandId));
+    return good(i && i.tradegoodType);
+  }
+  function goodOfTown(storage, side3) {
+    if (!side3) return null;
+    const own = side3.id != null ? (storage?.city || {})[side3.id] : null;
+    if (own && good(own.producedTradegood)) return good(own.producedTradegood);
+    return goodOfIslandId(storage, side3.islandId);
+  }
+  function goodOfTownId(storage, side3) {
+    const g = goodOfTown(storage, side3);
+    if (g || !side3 || side3.id == null) return g;
+    for (const e of storage?.troopMoves?.events || []) for (const x of [e.from, e.to]) if (x && x.id === side3.id) {
+      const v = goodOfTown(storage, x);
+      if (v) return v;
+    }
+    return null;
+  }
+  function knownTownGoods(storage, listed = []) {
+    const map = /* @__PURE__ */ new Map(), bad = /* @__PURE__ */ new Set();
+    const put = (name, g) => {
+      const k = String(name || "").replace(/\s+/g, " ").trim().toLowerCase();
+      if (!k || !g) return;
+      if (map.has(k) && map.get(k) !== g) bad.add(k);
+      else map.set(k, g);
+    };
+    for (const c of listed) put(c.name, good(c.tradegood));
+    for (const c of Object.values(storage?.city || {})) if (c) put(c.cityName || c.name, good(c.producedTradegood));
+    for (const e of storage?.troopMoves?.events || []) {
+      put(e.from?.name, goodOfTown(storage, e.from));
+      put(e.to?.name, goodOfTown(storage, e.to));
+    }
+    for (const r of Object.values(storage?.playerTracker?.players || {})) for (const t of Object.values(r?.towns || {})) put(t.name, t.x != null ? goodOfCoords(storage, t.x, t.y) : goodOfIslandId(storage, t.islandId));
+    bad.forEach((k) => map.delete(k));
+    return map;
+  }
+
+  // src/modules/resourceOverview/abroadList.js
+  var esc6 = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  var ROW3 = /<tr\b[^>]*>[\s\S]*?<\/tr>/g;
+  var CELL3 = /<(td|th)\b[^>]*>[\s\S]*?<\/\1>/g;
+  var STALE = 10 * 6e4;
+  var tried = /* @__PURE__ */ new Map();
+  var bound = false;
+  var reading = false;
+  var isOpen = () => tnt.settings.get("abroadOpen", false) === true;
+  function towns2() {
+    let cities = [], island = null;
+    try {
+      cities = tnt.ikariam.get.city.list() || [];
+    } catch (e) {
+    }
+    try {
+      island = tnt.ikariam.get.island.current();
+    } catch (e) {
+    }
+    const st = tnt.data.storage;
+    const ownGoods = (tnt.dataCollector.sortCities?.() || []).map((id) => st.city?.[id]?.producedTradegood);
+    return byResource(abroadTowns({
+      cities,
+      island,
+      records: Object.values(st.playerTracker?.players || {}),
+      battles: st.battles?.battles ? sorted(st.battles) : [],
+      ownNames: Object.values(st.city || {}).map((c) => c && c.name).filter(Boolean),
+      moves: st.troopMoves?.events || [],
+      seen: tnt.ikariam.get.military?.abroad?.() || {}
+    }), (t) => t.x != null ? goodOfCoords(st, t.x, t.y) : null, ownGoods);
+  }
+  var homeName = (id) => {
+    const c = tnt.data.storage.city?.[id];
+    return c ? c.cityName || c.name || String(id) : `town ${id}`;
+  };
+  var ago2 = (t) => {
+    const m = Math.max(0, Math.round((Date.now() - t) / 6e4));
+    return m < 60 ? `${m} min` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`;
+  };
+  var lux = (good2) => good2 ? `<img src="/cdn/all/both/resources/icon_${good2 === "crystal" ? "glass" : good2}.png" alt="${good2}" style="height:14px;vertical-align:middle;margin-right:3px">` : "";
+  function unitsThere(t, kind) {
+    const byCode = {}, from = [];
+    let total = 0;
+    for (const r of t.rows.filter((x) => x.kind === kind)) {
+      for (const u of r.units) {
+        const c = unitCodeOf(u.css) || u.css;
+        byCode[c] = (byCode[c] || 0) + u.n;
+        total += u.n;
+      }
+      from.push(`From ${homeName(r.homeId)}: ${r.units.map((u) => `${u.n} ${u.name}`).join(", ")}${r.goldPerHour != null ? ` (${r.goldPerHour.toLocaleString()} gold/h)` : ""}`);
+    }
+    return { byCode, total, title: from.join("\n") };
+  }
+  function unitsComing(t, kind, now = Date.now()) {
+    const byCode = {};
+    let total = 0;
+    for (const m of troopsTo(tnt.data.storage.troopMoves, t.id, now)) {
+      for (const u of m.unitList) {
+        if (/^ship_/.test(u.css) !== (kind === "fleet")) continue;
+        const c = unitCodeOf(u.css) || u.css;
+        byCode[c] = (byCode[c] || 0) + u.n;
+        total += u.n;
+      }
+    }
+    return { byCode, total };
+  }
+  function garrisonThere(t, kind) {
+    const byCode = {}, names2 = [];
+    let total = 0;
+    for (const u of t.garrison || []) {
+      if (/^ship_/.test(u.css) !== (kind === "fleet")) continue;
+      const c = unitCodeOf(u.css) || u.css;
+      byCode[c] = (byCode[c] || 0) + u.n;
+      total += u.n;
+      names2.push(`${u.n.toLocaleString()} ${u.name}`);
+    }
+    return { byCode, total, title: names2.length ? `Garrison of ${t.owner || "the town"}: ${names2.join(", ")}` : "" };
+  }
+  var compared = /* @__PURE__ */ new Map();
+  var comparedTown = (id, kind) => compared.get(`${kind}:${Number(id)}`) || null;
+  var cellId = (key2, head) => unitKey2(key2) || (head.includes('title="All ') ? "total" : head.includes('title="Max damage') ? "damage" : null);
+  var amount2 = (id, side3) => id === "total" ? side3.total : id === "damage" ? groupMaxDamage(side3.byCode).total : side3.byCode[id] || 0;
+  var unitKey2 = (key2) => key2 && key2.startsWith("unit:") ? key2.slice(5) : /^s\d+$/.test(key2 || "") ? key2 : null;
+  var line = (n2, max, fill2, style, more = 0) => {
+    const at = Math.round(n2 / max * 100), to = Math.round((n2 + more) / max * 100);
+    return `<div style="pointer-events:none;white-space:nowrap;margin:0;padding:0 4px;background:linear-gradient(90deg,${fill2} 0 ${at}%,#c99a62 ${at}% ${to}%,transparent ${to}% 100%);${style}">${n2 ? n2.toLocaleString() : "&nbsp;"}</div>`;
+  };
+  function against(key2, head, ours, foe, coming = { byCode: {}, total: 0 }) {
+    const id = cellId(key2, head);
+    if (!id) return null;
+    const mine = amount2(id, ours), theirs = amount2(id, foe), more = amount2(id, coming);
+    if (!mine && !more && !theirs) return null;
+    const max = Math.max(mine + more, theirs);
+    return { text: line(mine, max, "#a8cf8a", "height:18px;line-height:18px", more) + line(theirs, max, "#f2a79c", "height:18px;line-height:18px;font-size:10px;font-weight:bold;color:#b00000") };
+  }
+  function cellOf(key2, head, t, ctx) {
+    const unknown = ["?", "TNT has not seen this for this town"];
+    const army3 = ctx.army, fleet2 = ctx.fleet, b = ctx.buildings;
+    const level = (keys) => {
+      if (!b) return ["?", "Open the town once (Show Town) and its buildings are kept"];
+      const list = b.buildings.filter((x) => keys.includes(x.type));
+      const sum3 = list.reduce((a, x) => a + (x.level || 0), 0);
+      const busy = list.some((x) => x.underConstruction);
+      return [list.length ? `${sum3}${busy ? " \u2191" : ""}` : "", list.length ? `Seen ${ago2(b.observedAt)} ago` : "", busy];
+    };
+    const count = (side3, code) => t.readAt ? [side3.byCode[code] ? side3.byCode[code].toLocaleString() : "", side3.byCode[code] ? side3.title : ""] : unknown;
+    if (key2 && key2.startsWith("unit:")) {
+      const code = key2.slice(5);
+      return count(ctx.kind === "army" ? army3 : fleet2, code);
+    }
+    if (/^s\d+$/.test(key2 || "")) return count(ctx.kind === "army" ? army3 : fleet2, key2);
+    if (ctx.type === "army" || ctx.type === "navy") {
+      const side3 = ctx.kind === "army" ? army3 : fleet2;
+      if (head.includes('title="All ')) return t.readAt ? [side3.total ? side3.total.toLocaleString() : "", side3.title] : unknown;
+      if (head.includes('title="Max damage')) {
+        const d = t.readAt ? groupMaxDamage(side3.byCode).total : 0;
+        return t.readAt ? [d ? d.toLocaleString() : "", ""] : unknown;
+      }
+      const n2 = ctx.kind === "army" ? t.soldiers : t.warShips;
+      return [n2 ? n2.toLocaleString() : "", n2 ? "On their way there" : ""];
+    }
+    if (key2 === "transporter" || key2 === "freighter") {
+      const n2 = ctx.ships[key2] || 0;
+      return [n2 ? n2.toLocaleString() : "", n2 ? "Ships on their way there" : ""];
+    }
+    if (key2 === "militaryUnits") return t.readAt ? [army3.total ? army3.total.toLocaleString() : "", army3.title] : unknown;
+    if (key2 === "navy") return t.readAt ? [fleet2.total ? fleet2.total.toLocaleString() : "", fleet2.title] : unknown;
+    if (head.includes('data-mine="')) {
+      const isl = ctx.island, wood = key2 === "wood", lv = wood ? isl?.woodLevel : isl?.tradegoodLevel;
+      return lv == null ? ["?", "Open the island once"] : [`${wood ? "" : lux(goodFile(isl.tradegoodType))}${lv}`, ""];
+    }
+    if (key2 === "townHallHeader") return level(["townHall"]);
+    if (key2 === "palaceOrColony") return level(["palace", "palaceColony"]);
+    if (key2 === "specialty") {
+      const hit = b && b.buildings.find((x) => String(x.slot) === String(ctx.specialtyPosition));
+      const def = hit && TNT_BUILDING_DEFINITIONS.find((d) => d.key === hit.type);
+      return def ? [`<img class="tnt_resource_icon" src="${def.icon}" alt="${esc6(def.name)}">`, `${def.name} ${hit.level}`] : b ? ["", ""] : unknown;
+    }
+    if (TNT_BUILDING_DEFINITIONS.some((d) => d.key === key2)) return level([key2]);
+    return unknown;
+  }
+  function rowBoxes(row, kind) {
+    const force = FULL_FORCES[kind], counts = {};
+    for (const u of row?.units || []) {
+      const c = unitCodeOf(u.css) || u.css;
+      counts[c] = (counts[c] || 0) + u.n;
+    }
+    return forceBoxes(counts, fullSet(tnt.settings.get(force.setting), force.defaults));
+  }
+  function abroadBox(townId, rowId, kind, index) {
+    const t = tnt.ikariam.get.military?.abroad?.()?.[townId], row = t?.rows?.find((r) => String(r.id) === String(rowId) && r.kind === kind);
+    const box2 = row && rowBoxes(row, kind)[index];
+    return box2 ? { box: box2, homeId: String(row.homeId), home: homeName(row.homeId), town: t.name || String(townId) } : null;
+  }
+  function handles(t, kind) {
+    const boxes = t.rows.filter((r) => r.kind === kind).flatMap((r) => rowBoxes(r, kind).map((b, index) => `<div class="tnt_abroadbox tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="abroadForce:${kind}:${index}" data-abroad-id="${t.id}" data-row="${r.id}" data-box="${index}" data-kind="${kind}" style="display:inline-block;box-sizing:border-box;width:26px;height:26px;margin-right:2px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${HANDLE_PICTURE[kind]},${boxColor(b)};"></div>`));
+    return boxes.length ? `<div class="tnt_fullstrip" onmouseover="event.stopPropagation()" onmouseout="event.stopPropagation()" style="position:absolute;left:100%;top:50%;margin:-13px 0 0 3px;white-space:nowrap;line-height:0;">${boxes.join("")}</div>` : "";
+  }
+  var TD = "padding:4px;border:1px solid #000;background-color:#fdf7dd;";
+  function withAbroad(html, type) {
+    bind();
+    if (typeof html !== "string" || !html.includes("tnt_subcategory_header")) return html;
+    const header = (html.match(ROW3) || [])[1];
+    const cells2 = header ? header.match(CELL3) || [] : [];
+    const list = cells2.length > 1 ? towns2() : [];
+    if (!list.length) return html;
+    const open = isOpen(), kind = type === "navy" ? "fleet" : "army";
+    const total = type === "army" || type === "navy" ? list.reduce((a, t) => a + unitsThere(t, kind).total, 0) : 0;
+    const head = `${TD}background-color:#DBBE8C;font-weight:bold;cursor:pointer;text-align:left;white-space:nowrap`;
+    const title = `<tr class="tnt_abroad_row"><td class="tnt_abroad_head" style="${head};border-right:0">${open ? "\u25BE" : "\u25B8"} Abroad</td><td class="tnt_abroad_head" colspan="${cells2.length - 1}" style="${head};border-left:0">${list.length} town${list.length === 1 ? "" : "s"}${total ? `, ${total.toLocaleString()} ${kind === "army" ? "units" : "ships"}` : ""}` + (open ? ` <span class="tnt_abroad_read" style="float:right;font-weight:normal;text-decoration:underline">${reading ? "Reading..." : "Read again"}</span>` : "") + "</td></tr>";
+    let rows2 = title;
+    if (open) {
+      const seenTowns = tnt.ikariam.get.military?.foreignTowns?.() || {};
+      const settings = tnt.settings.getResourceDisplaySettings?.() || {};
+      for (const t of list) {
+        const good2 = t.x != null ? goodFile(goodOfCoords(tnt.data.storage, t.x, t.y)) : null;
+        const ctx = {
+          type,
+          kind,
+          army: unitsThere(t, "army"),
+          fleet: unitsThere(t, "fleet"),
+          buildings: seenTowns[t.id] || null,
+          island: t.x != null ? tnt.data.storage.island?.[`${t.x}:${t.y}`] : null,
+          specialtyPosition: settings.specialtyPosition,
+          ships: type === "resources" || type === "buildings" ? shipsTotals(incomingTo(tnt.data.storage.movements, t.id, Date.now(), null, t.name)) : {}
+        };
+        const about = [t.owner ? `Owner: ${t.owner}${t.ally ? ` [${t.ally}]` : ""}` : "", t.occupied ? `Occupied${t.how.length ? ` (${t.how.join(" + ")})` : ""}` : "Foreign town", t.readAt ? `Units read ${ago2(t.readAt)} ago` : "Units not read yet"].filter(Boolean).join("\n");
+        const current = Number(tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current?.()?.id) === t.id;
+        const busy = !!ctx.buildings?.buildings.some((x) => x.underConstruction);
+        rows2 += `<tr class="tnt_abroad_row ${t.occupied ? "tnt_abroad_occupied" : "tnt_abroad_guest"}${current ? " tnt_selected" : ""}" data-abroad-id="${t.id}"><td class="tnt_left${busy ? " tnt_construction" : ""}" title="${esc6(about)}" style="${TD}text-align:left;white-space:nowrap"><a href="#" class="tnt_city_link" data-city-id="${t.id}">${lux(good2)}${esc6(t.name)}</a>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ""}</td>`;
+        const strip3 = type === "army" || type === "navy" ? handles(t, kind) : "";
+        const foe = (type === "army" || type === "navy") && t.readAt ? garrisonThere(t, kind) : null;
+        const coming = foe ? unitsComing(t, kind) : void 0;
+        const level = seenTowns[t.id]?.buildings.find((x) => x.type === "townHall")?.level || (t.x != null ? tnt.data.storage.island?.[`${t.x}:${t.y}`]?.cities?.find((x) => x.id === t.id)?.level : null) || null;
+        if (foe && foe.total) compared.set(`${kind}:${t.id}`, { level, name: t.name, owner: t.owner, readAt: t.readAt, ours: kind === "army" ? ctx.army : ctx.fleet, foe, coming });
+        cells2.slice(1).forEach((head2, i) => {
+          const last2 = strip3 && i === cells2.length - 2;
+          const key2 = columnKey(head2) || (/data-resource="([^"]+)"/.exec(head2) || [])[1] || null;
+          let [text3, tip2, building] = cellOf(key2, head2, t, ctx);
+          const vs = foe ? against(key2, head2, kind === "army" ? ctx.army : ctx.fleet, foe, coming) : null;
+          if (vs) text3 = vs.text;
+          const id = foe && foe.total ? cellId(key2, head2) : null;
+          const rich = !!id && [kind === "army" ? ctx.army : ctx.fleet, foe, coming].some((side3) => amount2(id, side3) > 0);
+          const target = rich ? ` data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="abroad:${kind}:${id}"` : "";
+          const ours = kind === "army" ? ctx.army : ctx.fleet;
+          const code = type === "army" || type === "navy" ? unitKey2(key2) || (head2.includes('title="All ') ? "*" : null) : null;
+          const pick = code && (code === "*" ? ours.total : ours.byCode[code]) > 0 ? ` data-abroad-unit="${code}"` : "";
+          const inner = rich && last2;
+          if (inner) text3 = `<div class="tnt_tooltip_target"${target}>${text3 || "&nbsp;"}</div>`;
+          const cls = [building ? "tnt_abroad_busy" : "", rich && !inner ? "tnt_tooltip_target" : ""].filter(Boolean).join(" ");
+          const hover = rich ? inner ? "" : target : tip2 ? ` title="${esc6(tip2)}"` : "";
+          rows2 += `<td${cls ? ` class="${cls}"` : ""}${hover}${pick} style="${TD}${pick ? "cursor:pointer;" : ""}${vs ? "padding:0;" : ""}text-align:${type === "buildings" ? "center" : "right"};${text3 === "?" ? "color:#9a9078;" : ""}${last2 ? "position:relative;" : ""}">${text3}${last2 ? strip3 : ""}</td>`;
+        });
+        rows2 += "</tr>";
+      }
+      setTimeout(() => read(false), 0);
+    }
+    return html.replace("<tbody>", () => `<tbody>${rows2}`);
+  }
+  async function read(all) {
+    const api2 = tnt.ikariam.do?.military;
+    if (reading || !api2) return;
+    const now = Date.now();
+    const arrived = (t) => (tnt.data.storage.troopMoves?.events || []).some((e) => e.own && Number(e.to?.id) === t.id && e.arriveAt <= now && e.arriveAt > (t.readAt || 0) && e.arriveAt > (tried.get(t.id) || 0));
+    const todo = towns2().filter((t) => all || arrived(t) || (!t.readAt || !t.rows.length || now - t.readAt > STALE) && now - (tried.get(t.id) || 0) > STALE);
+    if (!todo.length) return;
+    reading = true;
+    redraw();
+    try {
+      for (const t of todo) {
+        tried.set(t.id, Date.now());
+        await api2.readAbroad(t.id);
+      }
+    } catch (e) {
+    }
+    reading = false;
+    redraw();
+  }
+  var redraw = () => {
+    try {
+      tnt.dataCollector.show();
+      tnt.events?.alignControls?.();
+    } catch (e) {
+    }
+  };
+  function bind() {
+    if (bound || typeof document === "undefined" || !document.addEventListener) return;
+    bound = true;
+    document.addEventListener("click", (e) => {
+      const again = e.target.closest?.(".tnt_abroad_read");
+      if (!again && !e.target.closest?.(".tnt_abroad_head")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (again) {
+        read(true);
+        return;
+      }
+      tnt.settings.set("abroadOpen", !isOpen());
+      redraw();
+    }, true);
+  }
+
   // src/shared/buildPlan.js
   var BUILD_RESOURCES = ["wood", "wine", "marble", "crystal", "sulfur"];
   var trainBuilding = (stats) => stats.req.building === 5 ? "shipyard" : "barracks";
@@ -13620,7 +13964,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   // src/modules/resourceOverview/troopSend.js
   var sel = /* @__PURE__ */ new Set();
   var selKind = null;
-  var bound = false;
+  var bound2 = false;
   var TABLES = "#tnt_army_table, #tnt_navy_table";
   var cityName = (id) => {
     const own = tnt.data.storage.city?.[id]?.name;
@@ -13882,13 +14226,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const { kind, src, index, dst, abroad, row } = drag;
       endDrag();
       if (!dst) return;
-      const force = FULL_FORCES[kind], counts = {};
-      if (abroad) for (const u of tnt.ikariam.get.military?.abroad?.()?.[src]?.rows?.find((r) => r.id === row && r.kind === kind)?.units || []) {
-        const c = unitCodeOf(u.css) || u.css;
-        counts[c] = (counts[c] || 0) + u.n;
-      }
-      else Object.assign(counts, tnt.data.storage.city?.[src]?.[kind]);
-      const box2 = forceBoxes(counts, fullSet(tnt.settings.get(force.setting), force.defaults))[index];
+      const force = FULL_FORCES[kind];
+      const box2 = abroad ? abroadBox(src, row, kind, index)?.box : forceBoxes(tnt.data.storage.city?.[src]?.[kind], fullSet(tnt.settings.get(force.setting), force.defaults))[index];
       if (box2) deployFrom(dst, kind, { [src]: box2.units });
     });
     document.addEventListener("pointercancel", endDrag);
@@ -13962,10 +14301,10 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   var unitLabel = (kind, code) => (kind === "army" ? TNT_ARMY_UNITS : TNT_FLEET_UNITS).find((u) => u.code === code)?.name || code;
   var unitList = (kind, units) => Object.entries(units).map(([c, n2]) => `${n2} ${unitLabel(kind, c)}`).join(", ");
   var batchesOf = (cityId, kind) => tnt.data.storage.training?.[cityId]?.[kind]?.batches || [];
-  function wantedFor(kind, cityId, index, mode, townIds = [cityId]) {
+  function wantedFor(kind, cityId, index, mode, townIds = [cityId], away = null) {
     const force = FULL_FORCES[kind], set = fullSet(tnt.settings.get(force.setting), force.defaults);
     if (mode === "new") return { wanted: set, training: {} };
-    const box2 = forceBoxes(tnt.data.storage.city?.[cityId]?.[kind], set)[index];
+    const box2 = away ? away.box : forceBoxes(tnt.data.storage.city?.[cityId]?.[kind], set)[index];
     const pending2 = pendingUnits(townIds.flatMap((id) => batchesOf(id, kind)), Date.now()).units;
     const wanted = {}, training = {};
     for (const [code, n2] of Object.entries(box2?.missing || {})) {
@@ -13986,11 +14325,11 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     document.body.appendChild(d);
     return d;
   }
-  async function planWindow(kind, cityId, index, mode, scope) {
+  async function planWindow(kind, cityId, index, mode, scope, away = null) {
     const by = buildBy(), force = FULL_FORCES[kind], cities = tnt.data.storage.city || {};
     const towns3 = townsInScope(cities, cityId, scope);
-    const { wanted, training } = wantedFor(kind, cityId, index, mode, towns3.map((t) => t.id));
-    const d = planShell(`${mode === "new" ? `Build a new ${force.name}` : `Build what is missing for the ${force.name}`} in ${cityName(cityId)}: ${BUILD_SCOPES.find((x) => x[0] === scope)[1].toLowerCase()}, by ${by === "time" ? "time" : "sulfur cost"}`);
+    const { wanted, training } = wantedFor(kind, cityId, index, mode, towns3.map((t) => t.id), away);
+    const d = planShell(`${mode === "new" ? `Build a new ${force.name}` : `Build what is missing for the ${force.name}`} ${away ? `in ${away.town}` : `in ${cityName(cityId)}`}: ${away && scope === "town" ? `in ${away.home}` : BUILD_SCOPES.find((x) => x[0] === scope)[1].toLowerCase()}, by ${by === "time" ? "time" : "sulfur cost"}`);
     const body = d.querySelector("[data-body]"), go = d.querySelector('[data-a="go"]');
     let orders = [];
     d.onclick = (e) => {
@@ -14069,9 +14408,12 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     if (Number.isFinite(parseInt(city.citizens))) city.citizens = Math.max(0, parseInt(city.citizens) - o.citizens);
   }
   function handleMenu(x, y, handle) {
-    const kind = handle.dataset.kind, cityId = String(handle.dataset.cityId), index = Number(handle.dataset.box);
-    const complete = !Object.keys(wantedFor(kind, cityId, index, "missing").wanted).length;
-    const scopes = (mode) => BUILD_SCOPES.map(([scope, label]) => ({ label, run: () => planWindow(kind, cityId, index, mode, scope) }));
+    const kind = handle.dataset.kind, index = Number(handle.dataset.box);
+    const away = handle.classList.contains("tnt_abroadbox") ? abroadBox(handle.dataset.abroadId, handle.dataset.row, kind, index) : null;
+    if (handle.classList.contains("tnt_abroadbox") && !away) return;
+    const cityId = away ? away.homeId : String(handle.dataset.cityId);
+    const complete = !Object.keys(wantedFor(kind, cityId, index, "missing", [cityId], away).wanted).length;
+    const scopes = (mode) => BUILD_SCOPES.map(([scope, label]) => ({ label: away && scope === "town" ? `In ${away.home}` : label, run: () => planWindow(kind, cityId, index, mode, scope, away) }));
     const pick = (value, label) => ({ label: `${buildBy() === value ? "\u2611" : "\u2610"} ${label}`, run: () => {
       tnt.settings.set("buildBy", value);
       handleMenu(x, y, handle);
@@ -14114,7 +14456,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     };
   }
   function onContext(e) {
-    const handle = e.target.closest?.(".tnt_fullbox");
+    const handle = e.target.closest?.(".tnt_fullbox, .tnt_abroadbox");
     if (handle) {
       e.preventDefault();
       $(handle).trigger("mouseout");
@@ -14175,9 +14517,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     items.push(null, clearItem);
     menu(e.clientX, e.clientY, items);
   }
-  function bind() {
-    if (bound) return;
-    bound = true;
+  function bind2() {
+    if (bound2) return;
+    bound2 = true;
     document.addEventListener("click", (e) => {
       if (!e.target.closest) return;
       const cell = e.target.closest(`${TABLES.split(", ").map((t) => t + " td").join(", ")}`);
@@ -14253,10 +14595,10 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   var slotOf2 = (city, building) => [...city?.buildings?.[building] || []].sort((a, b) => (parseInt(b.level) || 0) - (parseInt(a.level) || 0))[0]?.position ?? null;
   var num16 = (n2) => Math.round(n2).toLocaleString("en-US");
   var ROW_COLOR2 = { busy: "#fff0b0", ok: "#c4e6a6", failed: "#f4bcb2" };
-  var bound2 = false;
-  function bind2() {
-    if (bound2) return;
-    bound2 = true;
+  var bound3 = false;
+  function bind3() {
+    if (bound3) return;
+    bound3 = true;
     document.addEventListener("contextmenu", onContext2);
   }
   function onContext2(e) {
@@ -14294,7 +14636,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       }
       body.textContent = `Reading ${cityName2(id)}\u2026`;
       const { townHall: th, form } = await tnt.ikariam.do.wine.read({ cityId: id, townHallPosition, tavernPosition });
-      if (!d.isConnected) return redraw();
+      if (!d.isConnected) return redraw2();
       const plan2 = th && form && planWine({ mode, satisfaction: th.satisfaction, wineBonus: th.bonus?.wine, housing: th.housing, population: th.occupied, satPerWine: form.satPerWine, max: form.max });
       if (!plan2) {
         rows2.push({ id, note: "could not be read" });
@@ -14302,7 +14644,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       }
       rows2.push({ id, plan: plan2, townHallPosition, tavernPosition, was: th.satisfaction, wasMood: th.mood, fromHour: form.perHour[plan2.from], toHour: form.perHour[plan2.level] });
     }
-    redraw();
+    redraw2();
     orders = rows2.filter((r) => r.plan && r.plan.level !== r.plan.from);
     const cell = (v, align = "right", tag2 = "td") => `<${tag2} style="border:1px solid #d9c79a;padding:3px 6px;text-align:${align}">${v}</${tag2}>`;
     const hour = (n2) => Number.isFinite(n2) ? num16(n2) : "?";
@@ -14340,358 +14682,14 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       }
       mark(o.id, "ok");
     }
-    redraw();
+    redraw2();
   }
-  function redraw() {
+  function redraw2() {
     try {
       tnt.core.storage.save();
       tnt.dataCollector.show();
     } catch (e) {
     }
-  }
-
-  // src/shared/abroad.js
-  function abroadTowns({ cities = [], island = null, records = [], battles = [], ownNames = [], moves = [], seen = {}, now = Date.now() } = {}) {
-    return (cities || []).filter((c) => c && c.relationship && c.relationship !== "ownCity").map((c) => {
-      const t = resolveSpyTarget({ targetId: c.id }, { cities, island, records });
-      const occupied = c.relationship === "occupiedCities";
-      const how = occupied ? occupationKinds(battles.filter((b) => b.town === (t.town || c.name)).map((b) => ({ kind: b.kind || b.listType, won: outcomeOf(b, ownNames) === "won", loot: lootTotal(b) }))) : [];
-      const coming = (moves || []).filter((e) => e.own && !e.hostile && Number(e.to?.id) === Number(c.id) && e.arriveAt > now);
-      return {
-        id: Number(c.id),
-        name: t.town || c.name || `town ${c.id}`,
-        x: t.x,
-        y: t.y,
-        owner: t.owner || seen?.[c.id]?.owner || "",
-        ally: t.ally,
-        // a reading without rows and without the town's own link is not a reading (dev.76 stored such empties)
-        rows: seen?.[c.id]?.rows || [],
-        garrison: seen?.[c.id]?.garrison || [],
-        readAt: seen?.[c.id] && (seen[c.id].rows?.length || seen[c.id].name) ? seen[c.id].observedAt : null,
-        occupied,
-        how,
-        relationship: c.relationship,
-        soldiers: coming.reduce((a, e) => a + (e.soldiers || 0), 0),
-        warShips: coming.reduce((a, e) => a + (e.warShips || 0), 0)
-      };
-    }).sort((a, b) => a.name.localeCompare(b.name));
-  }
-  function byResource(list, goodOf, ownGoods = []) {
-    const order = [.../* @__PURE__ */ new Set([...ownGoods.map(Number), 1, 2, 3, 4])];
-    const rank = (t) => {
-      const i = order.indexOf(Number(goodOf(t)));
-      return i < 0 ? order.length : i;
-    };
-    return [...list].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
-  }
-
-  // src/shared/townGood.js
-  var GOODS4 = { 1: "wine", 2: "marble", 3: "crystal", 4: "sulfur" };
-  var good = (t) => GOODS4[Number(t)] ? Number(t) : null;
-  var goodFile = (t) => GOODS4[Number(t)] || null;
-  function goodOfCoords(storage, x, y) {
-    const i = (storage?.island || {})[`${Number(x)}:${Number(y)}`];
-    return good(i && i.tradegoodType);
-  }
-  function goodOfIslandId(storage, islandId) {
-    if (islandId == null) return null;
-    const i = Object.values(storage?.island || {}).find((v) => v && String(v.islandId) === String(islandId));
-    return good(i && i.tradegoodType);
-  }
-  function goodOfTown(storage, side3) {
-    if (!side3) return null;
-    const own = side3.id != null ? (storage?.city || {})[side3.id] : null;
-    if (own && good(own.producedTradegood)) return good(own.producedTradegood);
-    return goodOfIslandId(storage, side3.islandId);
-  }
-  function goodOfTownId(storage, side3) {
-    const g = goodOfTown(storage, side3);
-    if (g || !side3 || side3.id == null) return g;
-    for (const e of storage?.troopMoves?.events || []) for (const x of [e.from, e.to]) if (x && x.id === side3.id) {
-      const v = goodOfTown(storage, x);
-      if (v) return v;
-    }
-    return null;
-  }
-  function knownTownGoods(storage, listed = []) {
-    const map = /* @__PURE__ */ new Map(), bad = /* @__PURE__ */ new Set();
-    const put = (name, g) => {
-      const k = String(name || "").replace(/\s+/g, " ").trim().toLowerCase();
-      if (!k || !g) return;
-      if (map.has(k) && map.get(k) !== g) bad.add(k);
-      else map.set(k, g);
-    };
-    for (const c of listed) put(c.name, good(c.tradegood));
-    for (const c of Object.values(storage?.city || {})) if (c) put(c.cityName || c.name, good(c.producedTradegood));
-    for (const e of storage?.troopMoves?.events || []) {
-      put(e.from?.name, goodOfTown(storage, e.from));
-      put(e.to?.name, goodOfTown(storage, e.to));
-    }
-    for (const r of Object.values(storage?.playerTracker?.players || {})) for (const t of Object.values(r?.towns || {})) put(t.name, t.x != null ? goodOfCoords(storage, t.x, t.y) : goodOfIslandId(storage, t.islandId));
-    bad.forEach((k) => map.delete(k));
-    return map;
-  }
-
-  // src/modules/resourceOverview/abroadList.js
-  var esc6 = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  var ROW3 = /<tr\b[^>]*>[\s\S]*?<\/tr>/g;
-  var CELL3 = /<(td|th)\b[^>]*>[\s\S]*?<\/\1>/g;
-  var STALE = 10 * 6e4;
-  var tried = /* @__PURE__ */ new Map();
-  var bound3 = false;
-  var reading = false;
-  var isOpen = () => tnt.settings.get("abroadOpen", false) === true;
-  function towns2() {
-    let cities = [], island = null;
-    try {
-      cities = tnt.ikariam.get.city.list() || [];
-    } catch (e) {
-    }
-    try {
-      island = tnt.ikariam.get.island.current();
-    } catch (e) {
-    }
-    const st = tnt.data.storage;
-    const ownGoods = (tnt.dataCollector.sortCities?.() || []).map((id) => st.city?.[id]?.producedTradegood);
-    return byResource(abroadTowns({
-      cities,
-      island,
-      records: Object.values(st.playerTracker?.players || {}),
-      battles: st.battles?.battles ? sorted(st.battles) : [],
-      ownNames: Object.values(st.city || {}).map((c) => c && c.name).filter(Boolean),
-      moves: st.troopMoves?.events || [],
-      seen: tnt.ikariam.get.military?.abroad?.() || {}
-    }), (t) => t.x != null ? goodOfCoords(st, t.x, t.y) : null, ownGoods);
-  }
-  var homeName = (id) => {
-    const c = tnt.data.storage.city?.[id];
-    return c ? c.cityName || c.name || String(id) : `town ${id}`;
-  };
-  var ago2 = (t) => {
-    const m = Math.max(0, Math.round((Date.now() - t) / 6e4));
-    return m < 60 ? `${m} min` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`;
-  };
-  var lux = (good2) => good2 ? `<img src="/cdn/all/both/resources/icon_${good2 === "crystal" ? "glass" : good2}.png" alt="${good2}" style="height:14px;vertical-align:middle;margin-right:3px">` : "";
-  function unitsThere(t, kind) {
-    const byCode = {}, from = [];
-    let total = 0;
-    for (const r of t.rows.filter((x) => x.kind === kind)) {
-      for (const u of r.units) {
-        const c = unitCodeOf(u.css) || u.css;
-        byCode[c] = (byCode[c] || 0) + u.n;
-        total += u.n;
-      }
-      from.push(`From ${homeName(r.homeId)}: ${r.units.map((u) => `${u.n} ${u.name}`).join(", ")}${r.goldPerHour != null ? ` (${r.goldPerHour.toLocaleString()} gold/h)` : ""}`);
-    }
-    return { byCode, total, title: from.join("\n") };
-  }
-  function unitsComing(t, kind, now = Date.now()) {
-    const byCode = {};
-    let total = 0;
-    for (const m of troopsTo(tnt.data.storage.troopMoves, t.id, now)) {
-      for (const u of m.unitList) {
-        if (/^ship_/.test(u.css) !== (kind === "fleet")) continue;
-        const c = unitCodeOf(u.css) || u.css;
-        byCode[c] = (byCode[c] || 0) + u.n;
-        total += u.n;
-      }
-    }
-    return { byCode, total };
-  }
-  function garrisonThere(t, kind) {
-    const byCode = {}, names2 = [];
-    let total = 0;
-    for (const u of t.garrison || []) {
-      if (/^ship_/.test(u.css) !== (kind === "fleet")) continue;
-      const c = unitCodeOf(u.css) || u.css;
-      byCode[c] = (byCode[c] || 0) + u.n;
-      total += u.n;
-      names2.push(`${u.n.toLocaleString()} ${u.name}`);
-    }
-    return { byCode, total, title: names2.length ? `Garrison of ${t.owner || "the town"}: ${names2.join(", ")}` : "" };
-  }
-  var compared = /* @__PURE__ */ new Map();
-  var comparedTown = (id, kind) => compared.get(`${kind}:${Number(id)}`) || null;
-  var cellId = (key2, head) => unitKey2(key2) || (head.includes('title="All ') ? "total" : head.includes('title="Max damage') ? "damage" : null);
-  var amount2 = (id, side3) => id === "total" ? side3.total : id === "damage" ? groupMaxDamage(side3.byCode).total : side3.byCode[id] || 0;
-  var unitKey2 = (key2) => key2 && key2.startsWith("unit:") ? key2.slice(5) : /^s\d+$/.test(key2 || "") ? key2 : null;
-  var line = (n2, max, fill2, style, more = 0) => {
-    const at = Math.round(n2 / max * 100), to = Math.round((n2 + more) / max * 100);
-    return `<div style="pointer-events:none;white-space:nowrap;margin:0;padding:0 4px;background:linear-gradient(90deg,${fill2} 0 ${at}%,#c99a62 ${at}% ${to}%,transparent ${to}% 100%);${style}">${n2 ? n2.toLocaleString() : "&nbsp;"}</div>`;
-  };
-  function against(key2, head, ours, foe, coming = { byCode: {}, total: 0 }) {
-    const id = cellId(key2, head);
-    if (!id) return null;
-    const mine = amount2(id, ours), theirs = amount2(id, foe), more = amount2(id, coming);
-    if (!mine && !more && !theirs) return null;
-    const max = Math.max(mine + more, theirs);
-    return { text: line(mine, max, "#a8cf8a", "height:18px;line-height:18px", more) + line(theirs, max, "#f2a79c", "height:18px;line-height:18px;font-size:10px;font-weight:bold;color:#b00000") };
-  }
-  function cellOf(key2, head, t, ctx) {
-    const unknown = ["?", "TNT has not seen this for this town"];
-    const army3 = ctx.army, fleet2 = ctx.fleet, b = ctx.buildings;
-    const level = (keys) => {
-      if (!b) return ["?", "Open the town once (Show Town) and its buildings are kept"];
-      const list = b.buildings.filter((x) => keys.includes(x.type));
-      const sum3 = list.reduce((a, x) => a + (x.level || 0), 0);
-      const busy = list.some((x) => x.underConstruction);
-      return [list.length ? `${sum3}${busy ? " \u2191" : ""}` : "", list.length ? `Seen ${ago2(b.observedAt)} ago` : "", busy];
-    };
-    const count = (side3, code) => t.readAt ? [side3.byCode[code] ? side3.byCode[code].toLocaleString() : "", side3.byCode[code] ? side3.title : ""] : unknown;
-    if (key2 && key2.startsWith("unit:")) {
-      const code = key2.slice(5);
-      return count(ctx.kind === "army" ? army3 : fleet2, code);
-    }
-    if (/^s\d+$/.test(key2 || "")) return count(ctx.kind === "army" ? army3 : fleet2, key2);
-    if (ctx.type === "army" || ctx.type === "navy") {
-      const side3 = ctx.kind === "army" ? army3 : fleet2;
-      if (head.includes('title="All ')) return t.readAt ? [side3.total ? side3.total.toLocaleString() : "", side3.title] : unknown;
-      if (head.includes('title="Max damage')) {
-        const d = t.readAt ? groupMaxDamage(side3.byCode).total : 0;
-        return t.readAt ? [d ? d.toLocaleString() : "", ""] : unknown;
-      }
-      const n2 = ctx.kind === "army" ? t.soldiers : t.warShips;
-      return [n2 ? n2.toLocaleString() : "", n2 ? "On their way there" : ""];
-    }
-    if (key2 === "transporter" || key2 === "freighter") {
-      const n2 = ctx.ships[key2] || 0;
-      return [n2 ? n2.toLocaleString() : "", n2 ? "Ships on their way there" : ""];
-    }
-    if (key2 === "militaryUnits") return t.readAt ? [army3.total ? army3.total.toLocaleString() : "", army3.title] : unknown;
-    if (key2 === "navy") return t.readAt ? [fleet2.total ? fleet2.total.toLocaleString() : "", fleet2.title] : unknown;
-    if (head.includes('data-mine="')) {
-      const isl = ctx.island, wood = key2 === "wood", lv = wood ? isl?.woodLevel : isl?.tradegoodLevel;
-      return lv == null ? ["?", "Open the island once"] : [`${wood ? "" : lux(goodFile(isl.tradegoodType))}${lv}`, ""];
-    }
-    if (key2 === "townHallHeader") return level(["townHall"]);
-    if (key2 === "palaceOrColony") return level(["palace", "palaceColony"]);
-    if (key2 === "specialty") {
-      const hit = b && b.buildings.find((x) => String(x.slot) === String(ctx.specialtyPosition));
-      const def = hit && TNT_BUILDING_DEFINITIONS.find((d) => d.key === hit.type);
-      return def ? [`<img class="tnt_resource_icon" src="${def.icon}" alt="${esc6(def.name)}">`, `${def.name} ${hit.level}`] : b ? ["", ""] : unknown;
-    }
-    if (TNT_BUILDING_DEFINITIONS.some((d) => d.key === key2)) return level([key2]);
-    return unknown;
-  }
-  function handles(t, kind) {
-    const force = FULL_FORCES[kind], set = fullSet(tnt.settings.get(force.setting), force.defaults);
-    const boxes = t.rows.filter((r) => r.kind === kind).flatMap((r) => {
-      const counts = {};
-      for (const u of r.units) {
-        const c = unitCodeOf(u.css) || u.css;
-        counts[c] = (counts[c] || 0) + u.n;
-      }
-      const nameOf2 = (c) => r.units.find((u) => (unitCodeOf(u.css) || u.css) === c)?.name || c;
-      return forceBoxes(counts, set).map((b, index) => {
-        const title = `From ${homeName(r.homeId)}: ${Object.entries(b.units).map(([c, n2]) => `${n2} ${nameOf2(c)}`).join(", ")}
-Drag onto one of your towns to send these units there`;
-        return `<div class="tnt_abroadbox" data-abroad-id="${t.id}" data-row="${r.id}" data-box="${index}" data-kind="${kind}" title="${esc6(title)}" style="display:inline-block;box-sizing:border-box;width:26px;height:26px;margin-right:2px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${HANDLE_PICTURE[kind]},${boxColor(b)};"></div>`;
-      });
-    });
-    return boxes.length ? `<div class="tnt_fullstrip" style="position:absolute;left:100%;top:50%;margin:-13px 0 0 3px;white-space:nowrap;line-height:0;">${boxes.join("")}</div>` : "";
-  }
-  var TD = "padding:4px;border:1px solid #000;background-color:#fdf7dd;";
-  function withAbroad(html, type) {
-    bind3();
-    if (typeof html !== "string" || !html.includes("tnt_subcategory_header")) return html;
-    const header = (html.match(ROW3) || [])[1];
-    const cells2 = header ? header.match(CELL3) || [] : [];
-    const list = cells2.length > 1 ? towns2() : [];
-    if (!list.length) return html;
-    const open = isOpen(), kind = type === "navy" ? "fleet" : "army";
-    const total = type === "army" || type === "navy" ? list.reduce((a, t) => a + unitsThere(t, kind).total, 0) : 0;
-    const head = `${TD}background-color:#DBBE8C;font-weight:bold;cursor:pointer;text-align:left;white-space:nowrap`;
-    const title = `<tr class="tnt_abroad_row"><td class="tnt_abroad_head" style="${head};border-right:0">${open ? "\u25BE" : "\u25B8"} Abroad</td><td class="tnt_abroad_head" colspan="${cells2.length - 1}" style="${head};border-left:0">${list.length} town${list.length === 1 ? "" : "s"}${total ? `, ${total.toLocaleString()} ${kind === "army" ? "units" : "ships"}` : ""}` + (open ? ` <span class="tnt_abroad_read" style="float:right;font-weight:normal;text-decoration:underline">${reading ? "Reading..." : "Read again"}</span>` : "") + "</td></tr>";
-    let rows2 = title;
-    if (open) {
-      const seenTowns = tnt.ikariam.get.military?.foreignTowns?.() || {};
-      const settings = tnt.settings.getResourceDisplaySettings?.() || {};
-      for (const t of list) {
-        const good2 = t.x != null ? goodFile(goodOfCoords(tnt.data.storage, t.x, t.y)) : null;
-        const ctx = {
-          type,
-          kind,
-          army: unitsThere(t, "army"),
-          fleet: unitsThere(t, "fleet"),
-          buildings: seenTowns[t.id] || null,
-          island: t.x != null ? tnt.data.storage.island?.[`${t.x}:${t.y}`] : null,
-          specialtyPosition: settings.specialtyPosition,
-          ships: type === "resources" || type === "buildings" ? shipsTotals(incomingTo(tnt.data.storage.movements, t.id, Date.now(), null, t.name)) : {}
-        };
-        const about = [t.owner ? `Owner: ${t.owner}${t.ally ? ` [${t.ally}]` : ""}` : "", t.occupied ? `Occupied${t.how.length ? ` (${t.how.join(" + ")})` : ""}` : "Foreign town", t.readAt ? `Units read ${ago2(t.readAt)} ago` : "Units not read yet"].filter(Boolean).join("\n");
-        const current = Number(tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current?.()?.id) === t.id;
-        const busy = !!ctx.buildings?.buildings.some((x) => x.underConstruction);
-        rows2 += `<tr class="tnt_abroad_row ${t.occupied ? "tnt_abroad_occupied" : "tnt_abroad_guest"}${current ? " tnt_selected" : ""}" data-abroad-id="${t.id}"><td class="tnt_left${busy ? " tnt_construction" : ""}" title="${esc6(about)}" style="${TD}text-align:left;white-space:nowrap"><a href="#" class="tnt_city_link" data-city-id="${t.id}">${lux(good2)}${esc6(t.name)}</a>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ""}</td>`;
-        const strip3 = type === "army" || type === "navy" ? handles(t, kind) : "";
-        const foe = (type === "army" || type === "navy") && t.readAt ? garrisonThere(t, kind) : null;
-        const coming = foe ? unitsComing(t, kind) : void 0;
-        const level = seenTowns[t.id]?.buildings.find((x) => x.type === "townHall")?.level || (t.x != null ? tnt.data.storage.island?.[`${t.x}:${t.y}`]?.cities?.find((x) => x.id === t.id)?.level : null) || null;
-        if (foe && foe.total) compared.set(`${kind}:${t.id}`, { level, name: t.name, owner: t.owner, readAt: t.readAt, ours: kind === "army" ? ctx.army : ctx.fleet, foe, coming });
-        cells2.slice(1).forEach((head2, i) => {
-          const last2 = strip3 && i === cells2.length - 2;
-          const key2 = columnKey(head2) || (/data-resource="([^"]+)"/.exec(head2) || [])[1] || null;
-          let [text3, tip2, building] = cellOf(key2, head2, t, ctx);
-          const vs = foe ? against(key2, head2, kind === "army" ? ctx.army : ctx.fleet, foe, coming) : null;
-          if (vs) text3 = vs.text;
-          const id = foe && foe.total ? cellId(key2, head2) : null;
-          const rich = !!id && [kind === "army" ? ctx.army : ctx.fleet, foe, coming].some((side3) => amount2(id, side3) > 0);
-          const target = rich ? ` data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="abroad:${kind}:${id}"` : "";
-          const ours = kind === "army" ? ctx.army : ctx.fleet;
-          const code = type === "army" || type === "navy" ? unitKey2(key2) || (head2.includes('title="All ') ? "*" : null) : null;
-          const pick = code && (code === "*" ? ours.total : ours.byCode[code]) > 0 ? ` data-abroad-unit="${code}"` : "";
-          const inner = rich && last2;
-          if (inner) text3 = `<div class="tnt_tooltip_target"${target}>${text3 || "&nbsp;"}</div>`;
-          const cls = [building ? "tnt_abroad_busy" : "", rich && !inner ? "tnt_tooltip_target" : ""].filter(Boolean).join(" ");
-          const hover = rich ? inner ? "" : target : tip2 ? ` title="${esc6(tip2)}"` : "";
-          rows2 += `<td${cls ? ` class="${cls}"` : ""}${hover}${pick} style="${TD}${pick ? "cursor:pointer;" : ""}${vs ? "padding:0;" : ""}text-align:${type === "buildings" ? "center" : "right"};${text3 === "?" ? "color:#9a9078;" : ""}${last2 ? "position:relative;" : ""}">${text3}${last2 ? strip3 : ""}</td>`;
-        });
-        rows2 += "</tr>";
-      }
-      setTimeout(() => read(false), 0);
-    }
-    return html.replace("<tbody>", () => `<tbody>${rows2}`);
-  }
-  async function read(all) {
-    const api2 = tnt.ikariam.do?.military;
-    if (reading || !api2) return;
-    const now = Date.now();
-    const arrived = (t) => (tnt.data.storage.troopMoves?.events || []).some((e) => e.own && Number(e.to?.id) === t.id && e.arriveAt <= now && e.arriveAt > (t.readAt || 0) && e.arriveAt > (tried.get(t.id) || 0));
-    const todo = towns2().filter((t) => all || arrived(t) || (!t.readAt || !t.rows.length || now - t.readAt > STALE) && now - (tried.get(t.id) || 0) > STALE);
-    if (!todo.length) return;
-    reading = true;
-    redraw2();
-    try {
-      for (const t of todo) {
-        tried.set(t.id, Date.now());
-        await api2.readAbroad(t.id);
-      }
-    } catch (e) {
-    }
-    reading = false;
-    redraw2();
-  }
-  var redraw2 = () => {
-    try {
-      tnt.dataCollector.show();
-      tnt.events?.alignControls?.();
-    } catch (e) {
-    }
-  };
-  function bind3() {
-    if (bound3 || typeof document === "undefined" || !document.addEventListener) return;
-    bound3 = true;
-    document.addEventListener("click", (e) => {
-      const again = e.target.closest?.(".tnt_abroad_read");
-      if (!again && !e.target.closest?.(".tnt_abroad_head")) return;
-      e.preventDefault();
-      e.stopPropagation();
-      if (again) {
-        read(true);
-        return;
-      }
-      tnt.settings.set("abroadOpen", !isOpen());
-      redraw2();
-    }, true);
   }
 
   // src/modules/resourceOverview/tableBuilder.js
@@ -15637,8 +15635,8 @@ Drag onto one of your towns to send these units there`;
     attachEventHandlers() {
       this.attachGroupDragHandlers();
       this.attachColumnDragHandlers();
-      bind();
       bind2();
+      bind3();
       $(document).off("click", ".tnt_city_link").on("click", ".tnt_city_link", function(event) {
         event.preventDefault();
         event.stopPropagation();
@@ -16671,7 +16669,7 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
           if (tries < 20) setTimeout(() => start(tries + 1), 500);
           return;
         }
-        bind();
+        bind2();
         bindDrag2();
         observer4 = watchWorld(draw);
         draw();
@@ -19012,16 +19010,18 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
       });
     },
     // One Big Full Army / Navy handle: what it holds and what is missing.
-    fullForceTip(kind, index, cityId) {
+    // away: a handle of units standing in a foreign town ({ box, home, town } from abroadList)
+    fullForceTip(kind, index, cityId, away) {
       const force = FULL_FORCES[kind];
-      const city = town(cityId), set = fullSet(tnt.settings.get(force.setting), force.defaults), box2 = forceBoxes(city?.[kind], set)[index];
+      const city = away ? null : town(cityId), set = fullSet(tnt.settings.get(force.setting), force.defaults), box2 = away ? away.box : forceBoxes(city?.[kind], set)[index];
       if (!box2) return null;
+      const title = `${force.name} \xB7 ${away ? `${String(away.town).replace(/</g, "&lt;")} (from ${String(away.home).replace(/</g, "&lt;")})` : cityLabel(city, cityId)}`;
       const defs = kind === "army" ? TNT_ARMY_UNITS : TNT_FLEET_UNITS;
       if (box2.extra) {
         const left = defs.filter((u) => box2.units[u.code]).map((u) => ({ sw: null, cells: [`${spriteIcon(u)}${u.name}`, bold(fmt(box2.units[u.code]))] }));
         return tip({
           minWidth: 220,
-          title: `${force.name} \xB7 ${cityLabel(city, cityId)}`,
+          title,
           tag: "left over",
           tagKind: "bad",
           chipLines: [[tnt.tooltip.legendTable(["Unit", "Here"], left)]],
@@ -19034,7 +19034,7 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
       });
       return tip({
         minWidth: 220,
-        title: `${force.name} \xB7 ${cityLabel(city, cityId)}`,
+        title,
         tag: box2.full ? "complete" : `${Math.floor(box2.ratio * 100)}%`,
         tagKind: box2.full ? "good" : "bad",
         chipLines: [[tnt.tooltip.legendTable(["Unit", "Here", box2.full ? "" : "Missing"], rows2)]],
@@ -19646,6 +19646,10 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
           if (typeof what === "string" && what.startsWith("fullForce:")) {
             const [, kind, index] = what.split(":");
             return tnt.tooltip.fullForceTip(kind, Number(index), String(cityId));
+          }
+          if (typeof what === "string" && what.startsWith("abroadForce:")) {
+            const [, kind, index] = what.split(":"), away = abroadBox($el.data("abroad-id"), String($el.data("row")), kind, Number(index));
+            return away ? tnt.tooltip.fullForceTip(kind, Number(index), null, away) : null;
           }
           if (typeof what === "string" && what.startsWith("abroad:")) {
             const [, kind, id] = what.split(":");

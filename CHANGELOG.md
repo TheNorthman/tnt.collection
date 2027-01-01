@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Tooltip and build menu on the Abroad army/navy buttons (3.6.0-dev.109)
+- The buttons beside an Abroad row have the same tooltip as your own towns' buttons, with the home town in the title.
+- Right click gives the same build menu. "In <home town>" takes the place of "In this town".
+
 ### A cancelled move (3.6.0-dev.108)
 - A cancelled move with units or war ships now counts as coming back to the town it left, not as still going to the target.
 - TNT reads the movement list again after a cancel button, and after any accepted order while own moves are under way.

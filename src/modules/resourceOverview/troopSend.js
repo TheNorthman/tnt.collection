@@ -2,6 +2,7 @@
 // Left click a unit cell selects it (Ctrl+click adds more), a click on a town name sends all selected units there at once ("Deploy", the
 // game's Station army). The right-click menu has the dialog way (choose amounts) and a few shortcuts.
 import { tnt } from '../../core/tnt.js';
+import { abroadBox } from './abroadList.js';
 import { applyTransfer } from '../../shared/troopLedger.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { forceBoxes, fullSet, FULL_FORCES } from '../../shared/fullForce.js';
@@ -232,10 +233,8 @@ function bindDrag() {
         endDrag();
         if (!dst) return;
         // the handle is worked out again: the counts may have changed while it was dragged
-        const force = FULL_FORCES[kind], counts = {};
-        if (abroad) for (const u of tnt.ikariam.get.military?.abroad?.()?.[src]?.rows?.find(r => r.id === row && r.kind === kind)?.units || []) { const c = unitCodeOf(u.css) || u.css; counts[c] = (counts[c] || 0) + u.n; }
-        else Object.assign(counts, tnt.data.storage.city?.[src]?.[kind]);
-        const box = forceBoxes(counts, fullSet(tnt.settings.get(force.setting), force.defaults))[index];
+        const force = FULL_FORCES[kind];
+        const box = abroad ? abroadBox(src, row, kind, index)?.box : forceBoxes(tnt.data.storage.city?.[src]?.[kind], fullSet(tnt.settings.get(force.setting), force.defaults))[index];
         if (box) deployFrom(dst, kind, { [src]: box.units });
     });
     document.addEventListener('pointercancel', endDrag);
@@ -293,10 +292,10 @@ const unitList = (kind, units) => Object.entries(units).map(([c, n]) => `${n} ${
 const batchesOf = (cityId, kind) => tnt.data.storage.training?.[cityId]?.[kind]?.batches || [];
 
 // what the menu entry should build: mode 'missing' = fill up the handle's army (less what is in training in the chosen towns), 'new' = one whole set
-function wantedFor(kind, cityId, index, mode, townIds = [cityId]) {
+function wantedFor(kind, cityId, index, mode, townIds = [cityId], away = null) {
     const force = FULL_FORCES[kind], set = fullSet(tnt.settings.get(force.setting), force.defaults);
     if (mode === 'new') return { wanted: set, training: {} };
-    const box = forceBoxes(tnt.data.storage.city?.[cityId]?.[kind], set)[index];
+    const box = away ? away.box : forceBoxes(tnt.data.storage.city?.[cityId]?.[kind], set)[index];
     const pending = pendingUnits(townIds.flatMap(id => batchesOf(id, kind)), Date.now()).units;
     const wanted = {}, training = {};
     for (const [code, n] of Object.entries(box?.missing || {})) {
@@ -320,11 +319,11 @@ export function planShell(title, goLabel = 'Build') {
     return d;
 }
 
-async function planWindow(kind, cityId, index, mode, scope) {
+async function planWindow(kind, cityId, index, mode, scope, away = null) {
     const by = buildBy(), force = FULL_FORCES[kind], cities = tnt.data.storage.city || {};
     const towns = townsInScope(cities, cityId, scope);
-    const { wanted, training } = wantedFor(kind, cityId, index, mode, towns.map(t => t.id));
-    const d = planShell(`${mode === 'new' ? `Build a new ${force.name}` : `Build what is missing for the ${force.name}`} in ${cityName(cityId)}: ${BUILD_SCOPES.find(x => x[0] === scope)[1].toLowerCase()}, by ${by === 'time' ? 'time' : 'sulfur cost'}`);
+    const { wanted, training } = wantedFor(kind, cityId, index, mode, towns.map(t => t.id), away);
+    const d = planShell(`${mode === 'new' ? `Build a new ${force.name}` : `Build what is missing for the ${force.name}`} ${away ? `in ${away.town}` : `in ${cityName(cityId)}`}: ${away && scope === 'town' ? `in ${away.home}` : BUILD_SCOPES.find(x => x[0] === scope)[1].toLowerCase()}, by ${by === 'time' ? 'time' : 'sulfur cost'}`);
     const body = d.querySelector('[data-body]'), go = d.querySelector('[data-a="go"]');
     let orders = [];
     d.onclick = (e) => {
@@ -394,9 +393,13 @@ function bookOrder(kind, o) {
 }
 
 function handleMenu(x, y, handle) {
-    const kind = handle.dataset.kind, cityId = String(handle.dataset.cityId), index = Number(handle.dataset.box);
-    const complete = !Object.keys(wantedFor(kind, cityId, index, 'missing').wanted).length;
-    const scopes = (mode) => BUILD_SCOPES.map(([scope, label]) => ({ label, run: () => planWindow(kind, cityId, index, mode, scope) }));
+    const kind = handle.dataset.kind, index = Number(handle.dataset.box);
+    // units abroad are built at home: "In this town" is then the home town of the group
+    const away = handle.classList.contains('tnt_abroadbox') ? abroadBox(handle.dataset.abroadId, handle.dataset.row, kind, index) : null;
+    if (handle.classList.contains('tnt_abroadbox') && !away) return;
+    const cityId = away ? away.homeId : String(handle.dataset.cityId);
+    const complete = !Object.keys(wantedFor(kind, cityId, index, 'missing', [cityId], away).wanted).length;
+    const scopes = (mode) => BUILD_SCOPES.map(([scope, label]) => ({ label: away && scope === 'town' ? `In ${away.home}` : label, run: () => planWindow(kind, cityId, index, mode, scope, away) }));
     const pick = (value, label) => ({ label: `${buildBy() === value ? '☑' : '☐'} ${label}`, run: () => { tnt.settings.set('buildBy', value); handleMenu(x, y, handle); } });
     menu(x, y, [
         { label: complete ? 'Build missing (nothing is missing)' : 'Build missing', off: complete, sub: scopes('missing') },
@@ -428,7 +431,7 @@ function dialog(dstId) {
 }
 
 function onContext(e) {
-    const handle = e.target.closest?.('.tnt_fullbox');
+    const handle = e.target.closest?.('.tnt_fullbox, .tnt_abroadbox');
     if (handle) {
         e.preventDefault();
         $(handle).trigger('mouseout');   // its tooltip would cover the menu

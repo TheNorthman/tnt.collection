@@ -145,20 +145,26 @@ function cellOf(key, head, t, ctx) {
     return unknown;
 }
 
+// one stationed home-town group, split like an own town's
+function rowBoxes(row, kind) {
+    const force = FULL_FORCES[kind], counts = {};
+    for (const u of row?.units || []) { const c = unitCodeOf(u.css) || u.css; counts[c] = (counts[c] || 0) + u.n; }
+    return forceBoxes(counts, fullSet(tnt.settings.get(force.setting), force.defaults));
+}
+
+// what one handle of units abroad holds: its box, the home town of the units and the town they stand in; null when gone
+export function abroadBox(townId, rowId, kind, index) {
+    const t = tnt.ikariam.get.military?.abroad?.()?.[townId], row = t?.rows?.find(r => String(r.id) === String(rowId) && r.kind === kind);
+    const box = row && rowBoxes(row, kind)[index];
+    return box ? { box, homeId: String(row.homeId), home: homeName(row.homeId), town: t.name || String(townId) } : null;
+}
+
 // the handles of the stationed units, split like an own town's (full, incomplete, outside the set), right of the table: dragged onto
 // an own town they bring the whole stationed row back
 function handles(t, kind) {
-    const force = FULL_FORCES[kind], set = fullSet(tnt.settings.get(force.setting), force.defaults);
-    const boxes = t.rows.filter(r => r.kind === kind).flatMap(r => {
-        const counts = {};
-        for (const u of r.units) { const c = unitCodeOf(u.css) || u.css; counts[c] = (counts[c] || 0) + u.n; }
-        const nameOf = (c) => r.units.find(u => (unitCodeOf(u.css) || u.css) === c)?.name || c;
-        return forceBoxes(counts, set).map((b, index) => {
-            const title = `From ${homeName(r.homeId)}: ${Object.entries(b.units).map(([c, n]) => `${n} ${nameOf(c)}`).join(', ')}\nDrag onto one of your towns to send these units there`;
-            return `<div class="tnt_abroadbox" data-abroad-id="${t.id}" data-row="${r.id}" data-box="${index}" data-kind="${kind}" title="${esc(title)}" style="display:inline-block;box-sizing:border-box;width:26px;height:26px;margin-right:2px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${HANDLE_PICTURE[kind]},${boxColor(b)};"></div>`;
-        });
-    });
-    return boxes.length ? `<div class="tnt_fullstrip" style="position:absolute;left:100%;top:50%;margin:-13px 0 0 3px;white-space:nowrap;line-height:0;">${boxes.join('')}</div>` : '';
+    const boxes = t.rows.filter(r => r.kind === kind).flatMap(r => rowBoxes(r, kind).map((b, index) =>
+        `<div class="tnt_abroadbox tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="abroadForce:${kind}:${index}" data-abroad-id="${t.id}" data-row="${r.id}" data-box="${index}" data-kind="${kind}" style="display:inline-block;box-sizing:border-box;width:26px;height:26px;margin-right:2px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${HANDLE_PICTURE[kind]},${boxColor(b)};"></div>`));
+    return boxes.length ? `<div class="tnt_fullstrip" onmouseover="event.stopPropagation()" onmouseout="event.stopPropagation()" style="position:absolute;left:100%;top:50%;margin:-13px 0 0 3px;white-space:nowrap;line-height:0;">${boxes.join('')}</div>` : '';
 }
 
 const TD = 'padding:4px;border:1px solid #000;background-color:#fdf7dd;';
