@@ -10,6 +10,7 @@ import { abroadTowns } from '../../shared/abroad.js';
 import { forcesByIsland, freeSpot, enemiesByIsland } from '../../shared/armyMap.js';
 import { STATE_STYLE, findRecord } from '../../shared/playerTrack.js';
 import { forceBoxes, boxColor, fullSet, FULL_FORCES, HANDLE_PICTURE as PICTURE } from '../../shared/fullForce.js';
+import { unitPanel } from './unitPanel.js';
 import { deployFrom, menu, bind as bindTroopSend } from '../resourceOverview/troopSend.js';
 
 // the same pictures and colours as the Big Full Army / Navy handles of the tables
@@ -181,20 +182,24 @@ function spotAt(e) {
     return best;
 }
 
-// after a drop on the island view: one line to confirm the move to that town
+// the table of units to send from the dragged stack's town to `to`, opening at the pointer
+function askUnits(x, y, kind, stack, box, to, done) {
+    unitPanel(x, y, { title: `${stack.name} → ${to.name}`, kind, units: box.units, max: stack.units,
+        send: (units) => { deployFrom(to.id, kind, { [stack.townId]: units }).then(done); } });
+}
+
+// after a drop on the island view: the units to send to that town
 function offerTown(x, y, kind, from, townId, at, index) {
     const stack = forces[from]?.[at], box = stack && boxesOf(kind, stack)[index];
     if (!box || stack.townId === townId) return;
     let cities = [];
     try { cities = tnt.ikariam.get.city.list() || []; } catch (e) { /* town list not there yet */ }
     const to = cities.find(c => Number(c.id) === townId);
-    const n = unitTotal(box.units).toLocaleString();
     // units can go to our own towns, and from our own towns also to a town we hold
     const own = !!tnt.data.storage.city?.[townId];
     const why = !to ? 'Units can only go to your own towns and towns you hold' : !own && !stack.own ? 'Bring them home first' : null;
-    menu(x, y, [why ? { label: why, off: true, run() {} }
-        : { label: `Move ${n} from ${stack.name} to ${to.name}`, title: Object.entries(box.units).map(([c, u]) => `${u} ${unitName(kind, c)}`).join(', '), run: () => { deployFrom(townId, kind, { [stack.townId]: box.units }).then(drawIsland); } },
-        { label: 'Cancel', run() {} }]);
+    if (why) menu(x, y, [{ label: why, off: true, run() {} }, { label: 'Cancel', run() {} }]);
+    else askUnits(x, y, kind, stack, box, { id: townId, name: to.name }, drawIsland);
 }
 
 function draw() {
@@ -244,7 +249,7 @@ function offer(x, y, kind, from, to, at, index) {
         const label = `${c.name}${c.own ? '' : ' (abroad)'}`;
         // from a town abroad the units can only go to one of our own towns
         const toForeign = !stack.own && !c.own;
-        items.push({ label: toForeign ? `${label}: bring them home first` : label, off: toForeign || stack.townId === c.id, run: () => { deployFrom(c.id, kind, { [stack.townId]: box.units }).then(draw); } });
+        items.push({ label: toForeign ? `${label}: bring them home first` : label, off: toForeign || stack.townId === c.id, run: (e) => askUnits(e.clientX, e.clientY, kind, stack, box, c, draw) });
     }
     menu(x, y, items);
 }

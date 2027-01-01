@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Choose the units when you drop army or navy buttons (3.6.0-dev.127)
+- Dropping buttons on a town (island view, or the town list of the world view) opens a table with the unit pictures and a number for each. The mouse wheel over a number changes it, Shift by 10. The green button opens under the pointer.
+
 ### Queue order on the upgrade arrows (3.6.0-dev.126)
 - Buildings table: a small number by each green arrow gives its place in the town's building queue (1 is next; the brown cell is building now). City tab option, on by default.
 

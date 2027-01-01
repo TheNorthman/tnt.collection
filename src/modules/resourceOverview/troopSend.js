@@ -246,7 +246,7 @@ function fill(m, items) {
             fill(el, it.sub); document.body.appendChild(el); keepOnScreen(el, r.left);
             child = { el };
         };
-        if (!it.off && !it.sub) d.onclick = (e) => { e.stopPropagation(); closeMenu(); it.run(); };
+        if (!it.off && !it.sub) d.onclick = (e) => { e.stopPropagation(); closeMenu(); it.run(e); };
         m.appendChild(d);
     });
 }
