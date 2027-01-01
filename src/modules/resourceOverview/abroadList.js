@@ -52,6 +52,18 @@ export function unitsThere(t, kind) {
     return { byCode, total, title: from.join('\n') };
 }
 
+// the town's own garrison of one kind, as the same window lists it (counts by unit code and the total)
+export function garrisonThere(t, kind) {
+    const byCode = {}, names = [];
+    let total = 0;
+    for (const u of t.garrison || []) {
+        if (/^ship_/.test(u.css) !== (kind === 'fleet')) continue;
+        const c = unitCodeOf(u.css) || u.css;
+        byCode[c] = (byCode[c] || 0) + u.n; total += u.n; names.push(`${u.n.toLocaleString()} ${u.name}`);
+    }
+    return { byCode, total, title: names.length ? `Garrison of ${t.owner || 'the town'}: ${names.join(', ')}` : '' };
+}
+
 // what one cell says: [text or markup, title]
 function cellOf(key, head, t, ctx) {
     const unknown = ['?', 'TNT has not seen this for this town'];
@@ -150,6 +162,17 @@ export function withAbroad(html, type) {
                 rows += `<td${building ? ' class="tnt_abroad_busy"' : ''}${tip ? ` title="${esc(tip)}"` : ''} style="${TD}text-align:${type === 'buildings' ? 'center' : 'right'};${text === '?' ? 'color:#9a9078;' : ''}${last ? 'position:relative;' : ''}">${text}${last ? strip : ''}</td>`;
             });
             rows += '</tr>';
+            // their units under ours, column by column, to compare (Army and Navy tables)
+            const foe = type === 'army' || type === 'navy' ? garrisonThere(t, kind) : null;
+            if (foe && foe.total) {
+                const theirs = { ...ctx, army: foe, fleet: foe }, there = { ...t, soldiers: 0, warShips: 0 };
+                rows += `<tr class="tnt_abroad_row tnt_abroad_foe ${t.occupied ? 'tnt_abroad_occupied' : 'tnt_abroad_guest'}"><td class="tnt_left" title="${esc(foe.title)}${t.readAt ? `\nRead ${ago(t.readAt)} ago` : ''}" style="${TD}text-align:left;white-space:nowrap;padding-left:22px">${esc(t.owner || 'Garrison')}</td>`;
+                cells.slice(1).forEach(h => {
+                    const [text, tip] = cellOf(columnKey(h) || null, h, there, theirs);
+                    rows += `<td${tip ? ` title="${esc(tip)}"` : ''} style="${TD}text-align:right">${text}</td>`;
+                });
+                rows += '</tr>';
+            }
         }
         setTimeout(() => read(false), 0);
     }

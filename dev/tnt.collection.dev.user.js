@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.91
+// @version      3.6.0-dev.92
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -14245,6 +14245,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         ally: t.ally,
         // a reading without rows and without the town's own link is not a reading (dev.76 stored such empties)
         rows: seen?.[c.id]?.rows || [],
+        garrison: seen?.[c.id]?.garrison || [],
         readAt: seen?.[c.id] && (seen[c.id].rows?.length || seen[c.id].name) ? seen[c.id].observedAt : null,
         occupied,
         how,
@@ -14363,6 +14364,18 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     }
     return { byCode, total, title: from.join("\n") };
   }
+  function garrisonThere(t, kind) {
+    const byCode = {}, names2 = [];
+    let total = 0;
+    for (const u of t.garrison || []) {
+      if (/^ship_/.test(u.css) !== (kind === "fleet")) continue;
+      const c = unitCodeOf(u.css) || u.css;
+      byCode[c] = (byCode[c] || 0) + u.n;
+      total += u.n;
+      names2.push(`${u.n.toLocaleString()} ${u.name}`);
+    }
+    return { byCode, total, title: names2.length ? `Garrison of ${t.owner || "the town"}: ${names2.join(", ")}` : "" };
+  }
   function cellOf(key2, head, t, ctx) {
     const unknown = ["?", "TNT has not seen this for this town"];
     const army2 = ctx.army, fleet2 = ctx.fleet, b = ctx.buildings;
@@ -14467,6 +14480,17 @@ Drag onto one of your towns to bring back the whole group`;
           rows2 += `<td${building ? ' class="tnt_abroad_busy"' : ""}${tip2 ? ` title="${esc6(tip2)}"` : ""} style="${TD}text-align:${type === "buildings" ? "center" : "right"};${text3 === "?" ? "color:#9a9078;" : ""}${last2 ? "position:relative;" : ""}">${text3}${last2 ? strip3 : ""}</td>`;
         });
         rows2 += "</tr>";
+        const foe = type === "army" || type === "navy" ? garrisonThere(t, kind) : null;
+        if (foe && foe.total) {
+          const theirs = { ...ctx, army: foe, fleet: foe }, there = { ...t, soldiers: 0, warShips: 0 };
+          rows2 += `<tr class="tnt_abroad_row tnt_abroad_foe ${t.occupied ? "tnt_abroad_occupied" : "tnt_abroad_guest"}"><td class="tnt_left" title="${esc6(foe.title)}${t.readAt ? `
+Read ${ago2(t.readAt)} ago` : ""}" style="${TD}text-align:left;white-space:nowrap;padding-left:22px">${esc6(t.owner || "Garrison")}</td>`;
+          cells2.slice(1).forEach((h) => {
+            const [text3, tip2] = cellOf(columnKey(h) || null, h, there, theirs);
+            rows2 += `<td${tip2 ? ` title="${esc6(tip2)}"` : ""} style="${TD}text-align:right">${text3}</td>`;
+          });
+          rows2 += "</tr>";
+        }
       }
       setTimeout(() => read(false), 0);
     }
@@ -20978,6 +21002,11 @@ body[data-tnt] #tnt_info_resources tr.tnt_abroad_guest > td {
 body[data-tnt] #tnt_info_resources tr.tnt_abroad_guest.tnt_selected,
 body[data-tnt] #tnt_info_resources tr.tnt_abroad_guest.tnt_selected > td:nth-child(n) {
     border-color: #1f4e8c !important;
+}
+/* the town's own garrison, under our units */
+body[data-tnt] #tnt_info_resources tr.tnt_abroad_foe > td {
+    color: #8a1c1c !important;
+    font-style: italic;
 }
 /* building under way in a town abroad: the brown shade lies over the tint */
 body[data-tnt] #tnt_info_resources tr.tnt_abroad_row > td.tnt_construction,

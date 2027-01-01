@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Their units under ours in the Abroad rows (3.6.0-dev.92)
+- Ronny: we need to show and compare his units and ships too. In the Army and Navy tables, a town abroad with a garrison has a second line, named after the owner, with the garrison per unit type, the total and the max damage, in the same columns as ours. It is read from the same "Occupied Town" window.
+- Unverified in the game.
+
 ### Room to overshoot the army buttons (3.6.0-dev.91)
 - Ronny: with the panel minimized, going past an army button closed the list. It now stays open while the mouse is within 100 px to the right of the handles (and 20 px above or below the panel).
 - Unverified in the game.
