@@ -182,10 +182,6 @@ export function withAbroad(html, type) {
     if (open) {
         const seenTowns = tnt.ikariam.get.military?.foreignTowns?.() || {};
         const settings = tnt.settings.getResourceDisplaySettings?.() || {};
-        // the column header again, above the abroad towns: same pictures, but not draggable and without the gear
-        const copy = cells.map((c, i) => (i === 0 ? '<th style="padding:4px;border:1px solid #000;background-color:#faeac6;text-align:left">Abroad town</th>'
-            : c.replace(/\s(draggable|data-col-key|data-col-group)="[^"]*"/g, ''))).join('');
-        rows += `<tr class="tnt_abroad_row">${copy}</tr>`;
         for (const t of list) {
             const good = t.x != null ? goodFile(goodOfCoords(tnt.data.storage, t.x, t.y)) : null;
             const ctx = {

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### No second column header in Abroad (3.6.0-dev.103)
+- Ronny: the row of column pictures above the Abroad towns is gone, the own table's header shows the same columns. The "Abroad" title row stays.
+- Unverified in the game.
+
 ### Bars in every abroad cell with units, no grey behind them (3.6.0-dev.102)
 - Ronny: no background colour for the bars, and our number is always on line 1. Where only one side has the unit, its bar is full (green for ours, red for theirs), also in towns where they have no garrison.
 - Unverified in the game.

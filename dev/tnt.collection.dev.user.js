@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.102
+// @version      3.6.0-dev.103
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -14486,8 +14486,6 @@ Drag onto one of your towns to bring back the whole group`;
     if (open) {
       const seenTowns = tnt.ikariam.get.military?.foreignTowns?.() || {};
       const settings = tnt.settings.getResourceDisplaySettings?.() || {};
-      const copy2 = cells2.map((c, i) => i === 0 ? '<th style="padding:4px;border:1px solid #000;background-color:#faeac6;text-align:left">Abroad town</th>' : c.replace(/\s(draggable|data-col-key|data-col-group)="[^"]*"/g, "")).join("");
-      rows2 += `<tr class="tnt_abroad_row">${copy2}</tr>`;
       for (const t of list) {
         const good2 = t.x != null ? goodFile(goodOfCoords(tnt.data.storage, t.x, t.y)) : null;
         const ctx = {
