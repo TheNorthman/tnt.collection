@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Units on the way in brown, no chips (3.6.0-dev.99)
+- Ronny: lose all the chips, and the bars should show units on the way in brown. The bars in the cells and in the Steam Giant tooltip continue in brown with our units that are moving to that town (the General's troop movements). "To match them" counts them too. The town and training cost chips are gone.
+- A town is read again once units have arrived there since the last reading.
+- Unverified in the game.
+
 ### The Steam Giant tooltip is read from the bottom (3.6.0-dev.98)
 - Ronny: the most important figures go at the bottom, where the mouse and eyes are. Order from the top: whole army, that unit's bars, "To match them", and last the two counts, the tug-of-war bar and who leads.
 - Unverified in the game.

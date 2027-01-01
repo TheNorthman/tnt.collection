@@ -9,7 +9,7 @@ import { sorted as sortedBattles } from '../../shared/battles.js';
 import { goodFile, goodOfCoords } from '../../shared/townGood.js';
 import { forceBoxes, boxColor, fullSet, FULL_FORCES, HANDLE_PICTURE } from '../../shared/fullForce.js';
 import { columnKey } from './columnOrder.js';
-import { unitCodeOf } from '../../ikariam/troopView.js';
+import { unitCodeOf, troopsTo } from '../../ikariam/troopView.js';
 import { groupMaxDamage } from '../../shared/damage.js';
 import { incomingTo, shipsTotals } from '../../shared/incoming.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
@@ -52,6 +52,20 @@ export function unitsThere(t, kind) {
     return { byCode, total, title: from.join('\n') };
 }
 
+// our units of one kind on their way to the town (the General's troop movements): counts by unit code and the total
+export function unitsComing(t, kind, now = Date.now()) {
+    const byCode = {};
+    let total = 0;
+    for (const m of troopsTo(tnt.data.storage.troopMoves, t.id, now)) {
+        for (const u of m.unitList) {
+            if (/^ship_/.test(u.css) !== (kind === 'fleet')) continue;
+            const c = unitCodeOf(u.css) || u.css;
+            byCode[c] = (byCode[c] || 0) + u.n; total += u.n;
+        }
+    }
+    return { byCode, total };
+}
+
 // the town's own garrison of one kind, as the same window lists it (counts by unit code and the total)
 export function garrisonThere(t, kind) {
     const byCode = {}, names = [];
@@ -72,23 +86,26 @@ const COMPARE_TIPS = ['s308'];
 
 const unitKey = (key) => (key && key.startsWith('unit:') ? key.slice(5) : /^s\d+$/.test(key || '') ? key : null);
 
-// one line of a comparison cell: the number on a bar that is as long as its share of the bigger of the two. The lines let the
-// mouse through, so the whole cell is one hover area (the tooltip closed when the mouse passed from one line to the other)
-const line = (n, max, fill, style) => `<div style="pointer-events:none;white-space:nowrap;margin:0;padding:0 4px;background:linear-gradient(90deg,${fill} 0 ${Math.round(n / max * 100)}%,rgba(0,0,0,.08) ${Math.round(n / max * 100)}% 100%);${style}">${n ? n.toLocaleString() : '&nbsp;'}</div>`;
+// one line of a comparison cell: the number on a bar that is as long as its share of the bigger side; `more` (units on the way)
+// continues the bar in brown. The lines let the mouse through, so the whole cell is one hover area
+const line = (n, max, fill, style, more = 0) => {
+    const at = Math.round(n / max * 100), to = Math.round((n + more) / max * 100);
+    return `<div style="pointer-events:none;white-space:nowrap;margin:0;padding:0 4px;background:linear-gradient(90deg,${fill} 0 ${at}%,#c99a62 ${at}% ${to}%,rgba(0,0,0,.08) ${to}% 100%);${style}">${n ? n.toLocaleString() : '&nbsp;'}</div>`;
+};
 
 // ours against the town's garrison in one cell, where they have something: our number on line 1, theirs in small red on line 2.
 // { text, title } that replaces the cell, or null
-export function against(key, head, ours, foe) {
+export function against(key, head, ours, foe, coming = { byCode: {}, total: 0 }) {
     const code = unitKey(key);
-    let mine = 0, theirs = 0;
-    if (code) { mine = ours.byCode[code] || 0; theirs = foe.byCode[code] || 0; }
-    else if (head.includes('title="All ')) { mine = ours.total; theirs = foe.total; }
-    else if (head.includes('title="Max damage')) { mine = groupMaxDamage(ours.byCode).total; theirs = groupMaxDamage(foe.byCode).total; }
+    let mine = 0, theirs = 0, more = 0;
+    if (code) { mine = ours.byCode[code] || 0; theirs = foe.byCode[code] || 0; more = coming.byCode[code] || 0; }
+    else if (head.includes('title="All ')) { mine = ours.total; theirs = foe.total; more = coming.total; }
+    else if (head.includes('title="Max damage')) { mine = groupMaxDamage(ours.byCode).total; theirs = groupMaxDamage(foe.byCode).total; more = groupMaxDamage(coming.byCode).total; }
     if (!theirs) return null;
-    const max = Math.max(mine, theirs);
+    const max = Math.max(mine + more, theirs);
     return {
-        text: line(mine, max, '#a8cf8a', 'height:18px;line-height:18px') + line(theirs, max, '#f2a79c', 'height:18px;line-height:18px;font-size:10px;font-weight:bold;color:#b00000'),
-        title: `Yours ${mine.toLocaleString()}, theirs ${theirs.toLocaleString()}\n${foe.title}`
+        text: line(mine, max, '#a8cf8a', 'height:18px;line-height:18px', more) + line(theirs, max, '#f2a79c', 'height:18px;line-height:18px;font-size:10px;font-weight:bold;color:#b00000'),
+        title: `Yours ${mine.toLocaleString()}${more ? ` (+${more.toLocaleString()} on the way)` : ''}, theirs ${theirs.toLocaleString()}\n${foe.title}`
     };
 }
 
@@ -185,12 +202,13 @@ export function withAbroad(html, type) {
             rows += `<tr class="tnt_abroad_row ${t.occupied ? 'tnt_abroad_occupied' : 'tnt_abroad_guest'}${current ? ' tnt_selected' : ''}" data-abroad-id="${t.id}"><td class="tnt_left${busy ? ' tnt_construction' : ''}" title="${esc(about)}" style="${TD}text-align:left;white-space:nowrap"><a href="#" class="tnt_city_link" data-city-id="${t.id}">${lux(good)}${esc(t.name)}</a>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ''}</td>`;
             const strip = type === 'army' || type === 'navy' ? handles(t, kind) : '';
             const foe = (type === 'army' || type === 'navy') && t.readAt ? garrisonThere(t, kind) : null;
-            if (foe && foe.total && kind === 'army') compared.set(t.id, { name: t.name, owner: t.owner, readAt: t.readAt, ours: ctx.army, foe });
+            const coming = foe ? unitsComing(t, kind) : undefined;
+            if (foe && foe.total && kind === 'army') compared.set(t.id, { name: t.name, owner: t.owner, readAt: t.readAt, ours: ctx.army, foe, coming });
             cells.slice(1).forEach((head, i) => {
                 const last = strip && i === cells.length - 2;
                 const key = columnKey(head) || (/data-resource="([^"]+)"/.exec(head) || [])[1] || null;
                 let [text, tip, building] = cellOf(key, head, t, ctx);
-                const vs = foe && foe.total ? against(key, head, kind === 'army' ? ctx.army : ctx.fleet, foe) : null;
+                const vs = foe && foe.total ? against(key, head, kind === 'army' ? ctx.army : ctx.fleet, foe, coming) : null;
                 if (vs) { text = vs.text; tip = vs.title; }
                 // the comparison tooltip takes the place of the plain title
                 const code = unitKey(key), rich = !!(foe && foe.total && COMPARE_TIPS.includes(code) && (foe.byCode[code] || ctx.army.byCode[code]));
@@ -210,7 +228,8 @@ async function read(all) {
     const api = tnt.ikariam.do?.military;
     if (reading || !api) return;
     const now = Date.now();
-    const todo = towns().filter(t => all || ((!t.readAt || !t.rows.length || now - t.readAt > STALE) && now - (tried.get(t.id) || 0) > STALE));
+    const arrived = (t) => (tnt.data.storage.troopMoves?.events || []).some(e => e.own && Number(e.to?.id) === t.id && e.arriveAt <= now && e.arriveAt > (t.readAt || 0) && e.arriveAt > (tried.get(t.id) || 0));
+    const todo = towns().filter(t => all || arrived(t) || ((!t.readAt || !t.rows.length || now - t.readAt > STALE) && now - (tried.get(t.id) || 0) > STALE));
     if (!todo.length) return;
     reading = true; redraw();
     try { for (const t of todo) { tried.set(t.id, Date.now()); await api.readAbroad(t.id); } } catch (e) { /* shown as not read */ }

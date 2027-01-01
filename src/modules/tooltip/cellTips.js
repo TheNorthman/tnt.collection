@@ -795,32 +795,31 @@ Object.assign(tnt.tooltip, {
     abroadUnitTip(code, townId) {
         const u = TNT_ARMY_UNITS.find(x => x.code === code), st = TNT_UNIT_STATS[code], c = comparedTown(townId);
         if (!u || !st || !c) return null;
-        const mine = c.ours.byCode[code] || 0, theirs = c.foe.byCode[code] || 0, d = mine - theirs;
+        const mine = c.ours.byCode[code] || 0, theirs = c.foe.byCode[code] || 0, coming = c.coming?.byCode[code] || 0, d = mine - theirs;
         const who = String(c.owner || 'Theirs').replace(/</g, '&lt;');
         const ratio = (x, y) => (x / y >= 10 ? Math.round(x / y) : Math.round(x / y * 10) / 10);
         const verdict = !theirs ? 'they have none' : !mine ? 'you have none' : d === 0 ? 'even' : ratio(Math.max(mine, theirs), Math.min(mine, theirs)) === 1 ? (d > 0 ? 'you lead, barely' : 'they lead, barely') : d > 0 ? `you lead ${ratio(mine, theirs)} : 1` : `they lead ${ratio(theirs, mine)} : 1`;
-        const side = (n, name, col, align) => `<div style="flex:1;text-align:${align};"><div style="font-size:22px;line-height:24px;font-weight:bold;color:${col};">${fmt(n)}</div><div style="font-size:10px;color:${TIP_COLORS.mute};">${name}</div></div>`;
-        const versus = `<div style="display:flex;align-items:center;gap:8px;margin:2px 0;">${side(mine, 'You', TIP_COLORS.green, 'right')}<div style="line-height:0;">${spriteIcon(u, 40)}</div>${side(theirs, who, TIP_COLORS.red, 'left')}</div>`;
-        const tug = segBar({ segs: [{ n: mine, color: '#7cc47c' }, { n: theirs, color: '#ea6b62' }], label: `${Math.round(mine / (mine + theirs || 1) * 100)}%`, right: `${Math.round(theirs / (mine + theirs || 1) * 100)}%` });
-        // one figure, both sides: two bars scaled to the bigger one, the sign in front
+        const side = (n, name, col, align, more = '') => `<div style="flex:1;text-align:${align};"><div style="font-size:22px;line-height:24px;font-weight:bold;color:${col};">${fmt(n)}</div><div style="font-size:10px;color:${TIP_COLORS.mute};">${name}${more}</div></div>`;
+        const BROWN = '#c99a62';
+        const versus = `<div style="display:flex;align-items:center;gap:8px;margin:2px 0;">${side(mine, 'You', TIP_COLORS.green, 'right', coming ? ` <b style="color:#8a5a22 !important;">+${fmt(coming)} on the way</b>` : '')}<div style="line-height:0;">${spriteIcon(u, 40)}</div>${side(theirs, who, TIP_COLORS.red, 'left')}</div>`;
+        const all = mine + coming + theirs || 1;
+        const tug = segBar({ segs: [{ n: mine, color: '#7cc47c' }, { n: coming, color: BROWN, title: 'on the way' }, { n: theirs, color: '#ea6b62' }], label: `${Math.round(mine / all * 100)}%`, right: `${Math.round(theirs / all * 100)}%` });
+        // one figure, both sides: two bars scaled to the bigger side, ours with what is on the way in brown, the sign in front
         const sign = (ch, col, title) => `<span title="${title}" style="font-size:18px;line-height:30px;color:${col};">${ch}</span>`;
-        const pair = (icn, label, x, y) => iconBar(icn, bar({ pct: x / Math.max(x, y, 1) * 100, label, right: fmt(x), kind: 'ok' }) + bar({ pct: y / Math.max(x, y, 1) * 100, label: '', right: fmt(y), kind: 'bad' }));
+        const scaled = (n, extra, max, color, label) => segBar({ segs: [{ n, color }, { n: extra, color: BROWN, title: 'on the way' }, { n: max - n - extra, color: 'transparent' }], label, right: `${fmt(n)}${extra ? ` <span style="color:#6b4415;">+${fmt(extra)}</span>` : ''}` });
+        const pair = (icn, label, x, y, more) => { const max = Math.max(x + more, y, 1); return iconBar(icn, scaled(x, more, max, '#7cc47c', label) + scaled(y, 0, max, '#ea6b62', '')); };
         const heart = sign('\u2665', TIP_COLORS.red, 'hit points'), swords = sign('\u2694', '#000', 'max damage');
-        const us = groupTotals(c.ours.byCode), them = groupTotals(c.foe.byCode);
-        const own = frame(`${u.name}s`, pair(heart, 'Hit points', mine * st.hp, theirs * st.hp) + pair(swords, 'Max damage', mine * unitMaxDamage(code), theirs * unitMaxDamage(code)));
-        const army = frame('Whole army', pair(heart, 'Hit points', us.hp, them.hp) + pair(swords, 'Max damage', us.damage, them.damage));
-        // behind: what stands in our own towns, and what training the rest would cost; ahead: what can be pulled back
+        const us = groupTotals(c.ours.byCode), them = groupTotals(c.foe.byCode), on = groupTotals(c.coming?.byCode || {});
+        const own = frame(`${u.name}s`, pair(heart, 'Hit points', mine * st.hp, theirs * st.hp, coming * st.hp) + pair(swords, 'Max damage', mine * unitMaxDamage(code), theirs * unitMaxDamage(code), coming * unitMaxDamage(code)));
+        const army = frame('Whole army', pair(heart, 'Hit points', us.hp, them.hp, on.hp) + pair(swords, 'Max damage', us.damage, them.damage, on.damage));
+        // behind: what is here, on the way (brown) and in our own towns (blue), and what is still missing
         let answer = '';
         if (d < 0) {
-            const homes = Object.values(towns()).map(t => ({ t, n: parseInt(t.army?.[code]) || 0 })).filter(h => h.n > 0).sort((x, y) => y.n - x.n);
-            const athome = homes.reduce((x, h) => x + h.n, 0), use = Math.min(athome, -d), short = -d - use;
-            const cost = Object.fromEntries(Object.entries(st.cost || {}).map(([k, v]) => [k, v * short]));
+            const athome = Object.values(towns()).reduce((x, t) => x + (parseInt(t.army?.[code]) || 0), 0);
+            const use = Math.min(athome, Math.max(0, -d - coming)), short = Math.max(0, -d - coming - use);
+            const parts = [`${fmt(mine)} here`, coming ? `${fmt(coming)} coming` : '', use ? `${fmt(use)} at home` : ''].filter(Boolean).join(' \u00b7 ');
             answer = frame(`To match them: ${fmt(-d)} more`,
-                segBar({ segs: [{ n: mine, color: '#7cc47c', title: 'here' }, { n: use, color: '#8fb8e0', title: 'at home' }, { n: short, color: '#ea6b62', title: 'missing' }], label: `Here ${fmt(mine)}${use ? ` + home ${fmt(use)}` : ''}`, right: short ? `missing ${fmt(short)}` : 'enough' })
-                + (homes.length ? `<div>${homes.slice(0, 5).map(h => chip({ label: cityLabel(h.t), value: fmt(h.n), kind: 'info' })).join('')}</div>` : '')
-                + (short ? `<div>${[mute(`train ${fmt(short)}:`), ...costChips(cost), chip({ label: ic('citizens'), value: fmt((st.citizens || 0) * short) })].join('')}</div>` : ''));
-        } else if (d > 0 && theirs) {
-            answer = `<div style="margin:4px 0;">${chip({ label: 'you can pull back', value: fmt(d), unit: 'and still match them', kind: 'good' })}</div>`;
+                segBar({ segs: [{ n: mine, color: '#7cc47c', title: 'here' }, { n: Math.min(coming, -d), color: BROWN, title: 'on the way' }, { n: use, color: '#8fb8e0', title: 'in your towns' }, { n: short, color: '#ea6b62', title: 'missing' }], label: parts, right: short ? `${fmt(short)} missing` : 'enough' }));
         }
         // the tooltip opens above the mouse, so it is read from the bottom: the duel and who leads are last, the detail is highest
         const lead = `<div style="text-align:center;font-size:13px;margin:0 0 2px;">${bold(verdict, d < 0 ? TIP_COLORS.red : d > 0 ? TIP_COLORS.green : '#000')}</div>`;
