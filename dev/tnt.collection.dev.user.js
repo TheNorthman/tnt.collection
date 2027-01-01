@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.93
+// @version      3.6.0-dev.94
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -869,9 +869,9 @@
         if (!obj || typeof obj !== "object") return "";
         return Object.entries(obj).map(([k, v]) => `${k} <b>${v}</b>`).join(" &middot; ");
       };
-      const line = (name, obj) => `<tr><td class="tntLayoutName">${name}</td><td>${fmt4(obj) || "-"}</td></tr>`;
+      const line2 = (name, obj) => `<tr><td class="tntLayoutName">${name}</td><td>${fmt4(obj) || "-"}</td></tr>`;
       layoutDataHtml = `<table id="tntLayoutCurrentData"><tbody>
-                ${line("City map", layoutPrefs.layout.citymap)}${line("Main box", layoutPrefs.layout.mainbox)}${line("Sidebar", layoutPrefs.layout.sidebar)}
+                ${line2("City map", layoutPrefs.layout.citymap)}${line2("Main box", layoutPrefs.layout.mainbox)}${line2("Sidebar", layoutPrefs.layout.sidebar)}
             </tbody></table>`;
     }
     const dbg = tnt.settings.get("debug") || {};
@@ -8027,7 +8027,7 @@
   var removeSaved = (list, key2) => (Array.isArray(list) ? list : []).filter((x) => x.key !== key2);
   var savedKeys = (list) => new Set((Array.isArray(list) ? list : []).map((x) => x.key));
   function formatMessages(list) {
-    const line = "------------------------------------------------------------";
+    const line2 = "------------------------------------------------------------";
     return (Array.isArray(list) ? list : []).map((m) => [
       `From:    ${m.sender || "-"}`,
       `Subject: ${m.subject || "-"}`,
@@ -8037,7 +8037,7 @@
       m.body || "(no text)"
     ].join("\n")).join(`
 
-${line}
+${line2}
 
 `);
   }
@@ -8221,7 +8221,7 @@ ${line}
       list.appendChild(head);
       all.forEach((m) => {
         const box2 = mk("div", "border-bottom:1px solid #d9c98f;padding:4px 0");
-        const line = mk("div", "display:flex;gap:10px;align-items:center;cursor:pointer");
+        const line2 = mk("div", "display:flex;gap:10px;align-items:center;cursor:pointer");
         const cb = mk("input");
         cb.type = "checkbox";
         cb.checked = picked.has(m.key);
@@ -8231,12 +8231,12 @@ ${line}
           if (cb.checked) picked.add(m.key);
           else picked.delete(m.key);
         });
-        line.append(cb, mk("span", "width:110px;font-weight:bold", m.sender || "-"), mk("span", "flex:1", m.subject || "-"), mk("span", "width:140px", m.town || "-"), mk("span", "width:130px;opacity:.75", m.date || "-"));
+        line2.append(cb, mk("span", "width:110px;font-weight:bold", m.sender || "-"), mk("span", "flex:1", m.subject || "-"), mk("span", "width:140px", m.town || "-"), mk("span", "width:130px;opacity:.75", m.date || "-"));
         const body = mk("div", "display:none;white-space:pre-wrap;margin:6px 0 2px 28px;padding:6px 8px;background:#fff9;border-radius:3px", m.body || "(no text saved)");
-        line.addEventListener("click", () => {
+        line2.addEventListener("click", () => {
           body.style.display = body.style.display === "none" ? "" : "none";
         });
-        box2.append(line, body);
+        box2.append(line2, body);
         list.appendChild(box2);
       });
     };
@@ -10277,9 +10277,9 @@ ${line}
       else msgPicked.add(k);
       return true;
     } else {
-      const line = t.closest("[data-msg-open]");
-      if (!line) return false;
-      const k = line.getAttribute("data-msg-open");
+      const line2 = t.closest("[data-msg-open]");
+      if (!line2) return false;
+      const k = line2.getAttribute("data-msg-open");
       if (msgOpen.has(k)) msgOpen.delete(k);
       else msgOpen.add(k);
     }
@@ -11357,15 +11357,15 @@ ${line}
   }
   function domText(root) {
     const out = [];
-    let line = "";
+    let line2 = "";
     const flush = () => {
-      const l = line.replace(/[ \t\u00a0]+/g, " ").trim();
+      const l = line2.replace(/[ \t\u00a0]+/g, " ").trim();
       if (l) out.push(l);
-      line = "";
+      line2 = "";
     };
     const walk = (n2) => {
       if (n2.nodeType === 3) {
-        line += n2.nodeValue;
+        line2 += n2.nodeValue;
         return;
       }
       if (n2.nodeType !== 1) return;
@@ -13427,14 +13427,14 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         return;
       }
       if (ri === last2) {
-        for (let line2 = last2 - 2; line2 < lines2.length; line2++) out += optionRow(open[last2 - 1].replace("tnt_selected", "tnt_cfg_sel"), lines2[line2], keys, qkeys, cellsOf[last2 - 1]);
+        for (let line3 = last2 - 2; line3 < lines2.length; line3++) out += optionRow(open[last2 - 1].replace("tnt_selected", "tnt_cfg_sel"), lines2[line3], keys, qkeys, cellsOf[last2 - 1]);
         out += `<tr>${`<td class="tnt_config_footer tnt_left" colspan="${n2}" style="padding:4px;border:1px solid #000;background-color:#faeac6;font-size:12px;color:#542C0F;">Click <span class="tnt_gear_ico"></span> at the top left to leave config mode</td>`}</tr>`;
         return;
       }
-      const line = ri - 2;
+      const line2 = ri - 2;
       const tr = open[ri].replace("tnt_selected", "tnt_cfg_sel");
-      if (line < lines2.length) {
-        out += optionRow(tr, lines2[line], keys, qkeys, cellsOf[ri]);
+      if (line2 < lines2.length) {
+        out += optionRow(tr, lines2[line2], keys, qkeys, cellsOf[ri]);
         return;
       }
       out += tr + cellsOf[ri].map((c) => cfgCell(c, "")).join("") + "</tr>";
@@ -14376,8 +14376,13 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     }
     return { byCode, total, title: names2.length ? `Garrison of ${t.owner || "the town"}: ${names2.join(", ")}` : "" };
   }
+  var compared = /* @__PURE__ */ new Map();
+  var comparedTown = (id) => compared.get(Number(id)) || null;
+  var COMPARE_TIPS = ["s308"];
+  var unitKey2 = (key2) => key2 && key2.startsWith("unit:") ? key2.slice(5) : /^s\d+$/.test(key2 || "") ? key2 : null;
+  var line = (n2, max, fill2, style) => `<div style="white-space:nowrap;padding:0 2px;background:linear-gradient(90deg,${fill2} 0 ${Math.round(n2 / max * 100)}%,rgba(0,0,0,.08) ${Math.round(n2 / max * 100)}% 100%);${style}">${n2 ? n2.toLocaleString() : "&nbsp;"}</div>`;
   function against(key2, head, ours, foe) {
-    const code = key2 && key2.startsWith("unit:") ? key2.slice(5) : /^s\d+$/.test(key2 || "") ? key2 : null;
+    const code = unitKey2(key2);
     let mine = 0, theirs = 0;
     if (code) {
       mine = ours.byCode[code] || 0;
@@ -14390,9 +14395,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       theirs = groupMaxDamage(foe.byCode).total;
     }
     if (!theirs) return null;
-    const d = mine - theirs;
+    const max = Math.max(mine, theirs);
     return {
-      text: `<div style="font-size:10px;font-weight:bold;line-height:11px;color:${d > 0 ? "#1d7a1d" : d < 0 ? "#b00000" : "#6a5a35"}">${d > 0 ? "+" : d < 0 ? "\u2212" : "\xB1"}${Math.abs(d).toLocaleString()}</div>`,
+      text: line(mine, max, "#a8cf8a", "line-height:14px;margin-bottom:1px") + line(theirs, max, "#f2a79c", "font-size:10px;font-weight:bold;line-height:12px;color:#b00000"),
       title: `Yours ${mine.toLocaleString()}, theirs ${theirs.toLocaleString()}
 ${foe.title}`
     };
@@ -14496,16 +14501,20 @@ Drag onto one of your towns to bring back the whole group`;
         rows2 += `<tr class="tnt_abroad_row ${t.occupied ? "tnt_abroad_occupied" : "tnt_abroad_guest"}${current ? " tnt_selected" : ""}" data-abroad-id="${t.id}"><td class="tnt_left${busy ? " tnt_construction" : ""}" title="${esc6(about)}" style="${TD}text-align:left;white-space:nowrap"><a href="#" class="tnt_city_link" data-city-id="${t.id}">${lux(good2)}${esc6(t.name)}</a>${t.x != null ? ` <span style="font-size:10px;color:#7a6a45">[${t.x}:${t.y}]</span>` : ""}</td>`;
         const strip3 = type === "army" || type === "navy" ? handles(t, kind) : "";
         const foe = (type === "army" || type === "navy") && t.readAt ? garrisonThere(t, kind) : null;
+        if (foe && foe.total && kind === "army") compared.set(t.id, { name: t.name, owner: t.owner, ours: ctx.army, foe });
         cells2.slice(1).forEach((head2, i) => {
           const last2 = strip3 && i === cells2.length - 2;
           const key2 = columnKey(head2) || (/data-resource="([^"]+)"/.exec(head2) || [])[1] || null;
           let [text3, tip2, building] = cellOf(key2, head2, t, ctx);
           const vs = foe && foe.total ? against(key2, head2, kind === "army" ? ctx.army : ctx.fleet, foe) : null;
           if (vs) {
-            text3 += vs.text;
+            text3 = vs.text;
             tip2 = vs.title;
           }
-          rows2 += `<td${building ? ' class="tnt_abroad_busy"' : ""}${tip2 ? ` title="${esc6(tip2)}"` : ""} style="${TD}text-align:${type === "buildings" ? "center" : "right"};${text3 === "?" ? "color:#9a9078;" : ""}${last2 ? "position:relative;" : ""}">${text3}${last2 ? strip3 : ""}</td>`;
+          const code = unitKey2(key2), rich = !!(foe && foe.total && COMPARE_TIPS.includes(code) && (foe.byCode[code] || ctx.army.byCode[code]));
+          const cls = [building ? "tnt_abroad_busy" : "", rich ? "tnt_tooltip_target" : ""].filter(Boolean).join(" ");
+          const hover = rich ? ` data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="abroadunit:${code}"` : tip2 ? ` title="${esc6(tip2)}"` : "";
+          rows2 += `<td${cls ? ` class="${cls}"` : ""}${hover} style="${TD}text-align:${type === "buildings" ? "center" : "right"};${text3 === "?" ? "color:#9a9078;" : ""}${last2 ? "position:relative;" : ""}">${text3}${last2 ? strip3 : ""}</td>`;
         });
         rows2 += "</tr>";
       }
@@ -18412,7 +18421,7 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
         const html = `<span title="Scientists cost ${fmt(cost)}/h of ${fmt(income)}/h income" style="position:relative;display:block;width:100%;height:16px;border:1px solid rgba(0,0,0,.35);border-radius:3px;background:#c9c4b8;overflow:hidden;font-size:10.5px;"><span style="display:block;float:left;height:100%;width:${blue}%;background:#8fb8e0;"></span><span style="display:block;float:left;height:100%;width:${red}%;background:#ea6b62;"></span>${red ? `<span style="position:absolute;top:0;bottom:0;left:${income / scale * 100}%;width:2px;margin-left:-1px;background:#000;"></span>` : ""}<span style="${txt3}left:5px;">-${fmt(cost)}/h scientists</span><span style="${txt3}right:5px;">${Math.round(cost / income * 100)}% of ${fmt(income)}/h income</span></span>`;
         return iconBar(icon("gold", "Gold"), html);
       })() : "";
-      const line = [
+      const line2 = [
         sciBar ? "" : item(icon("scientist", "Scientists"), "Scientists working in this town (the Academy capacity has not been read yet)", num17(th.scientists)),
         resBar ? "" : item(icon("research", "Research"), "Research points per hour made by this town", num17(th.research, (x) => `+${fmt(x)}/h`)),
         costBar ? "" : item(icon("gold", "Gold"), "Gold per hour the scientists cost", num17(th.researchCost, (x) => `-${fmt(Math.abs(x))}/h`))
@@ -18437,7 +18446,7 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
       }
       const none = areas.length ? "" : `<div style="font-size:11px;color:${mute2};">research areas not seen yet: open the Research Advisor once</div>`;
       const age = ri.seenAt ? `<div style="font-size:10px;color:${mute2};margin-top:2px;">research read ${formatDuration((now - ri.seenAt) / 1e3)} ago</div>` : "";
-      return frame("Academy", sciBar + resBar + costBar + (line ? `<div style="font-size:12px;margin:2px 0;">${line}</div>` : "") + (areaBars ? `<div style="border-top:1px solid ${TIP_COLORS.line};margin:4px 0 3px;"></div>` + areaBars : "") + none + age);
+      return frame("Academy", sciBar + resBar + costBar + (line2 ? `<div style="font-size:12px;margin:2px 0;">${line2}</div>` : "") + (areaBars ? `<div style="border-top:1px solid ${TIP_COLORS.line};margin:4px 0 3px;"></div>` + areaBars : "") + none + age);
     },
     // Tavern: wine use, how long the stock lasts, growth and the satisfaction parts the Town Hall gives (all read earlier; "?" = not seen yet).
     tavernHtml(cityId) {
@@ -18448,13 +18457,13 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
       const num17 = (v, f = (x) => fmt(x)) => Number.isFinite(v) ? f(v) : "?";
       const w = wineOutlook(city, Date.now(), wineOf(city));
       const gr = growthOf(city);
-      const line = [
+      const line2 = [
         item(ic(1), "Wine used per hour", num17(city.wineSpending, (x) => `-${fmt(x)}/h`)),
         item(icon("time", "Wine lasts"), "The wine stock lasts (use alone, production ignored)", w && w.coverHours !== null ? formatDuration(w.coverHours * 3600) : "?"),
         item(icon("population", "Population growth"), "Population growth per hour", num17(gr, (x) => `${x > 0 ? "+" : ""}${Math.round(x * 100) / 100}/h`)),
         item(icon("happy", "Satisfaction"), `Satisfaction of the town (Tavern +${fmt(th.bonus?.tavern ?? 0)}, wine +${fmt(th.bonus?.wine ?? 0)})`, num17(th.satisfaction))
       ].join("");
-      const rows2 = `<tr><td style="font-size:12px;">${line}</td></tr>`;
+      const rows2 = `<tr><td style="font-size:12px;">${line2}</td></tr>`;
       return frame("Tavern", `<table style="border-collapse:collapse;font-size:12px;width:100%;">${rows2}</table>`);
     },
     // Museum: cultural goods treaties given to this town (city.culturalTreaties, read from Museum > Distribute cultural goods), the empire total, mood and what the Town Hall credits.
@@ -18782,6 +18791,39 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
         tagKind: box2.full ? "good" : "bad",
         chipLines: [[tnt.tooltip.legendTable(["Unit", "Here", box2.full ? "" : "Missing"], rows2)]],
         notes: [`Drag the handle to another town to send ${box2.full ? kind === "army" ? "this army" : "this navy" : "these units"}.`]
+      });
+    },
+    // A unit cell of an Abroad row where the town has its own garrison: our units of that type against theirs.
+    abroadUnitTip(code, townId) {
+      const u = TNT_ARMY_UNITS.find((x) => x.code === code), st = TNT_UNIT_STATS[code], c = comparedTown(townId);
+      if (!u || !st || !c) return null;
+      const mine = c.ours.byCode[code] || 0, theirs = c.foe.byCode[code] || 0, d = mine - theirs;
+      const who = String(c.owner || "Theirs").replace(/</g, "&lt;");
+      const ratio = (a, b) => a / b >= 10 ? Math.round(a / b) : Math.round(a / b * 10) / 10;
+      const verdict = !theirs ? "they have none" : !mine ? "you have none" : d === 0 ? "even" : d > 0 ? `you lead ${ratio(mine, theirs)} : 1` : `they lead ${ratio(theirs, mine)} : 1`;
+      const diff = (a, b) => a === b ? "0" : bold(`${a > b ? "+" : "\u2212"}${fmt(Math.abs(a - b))}`, a > b ? TIP_COLORS.green : TIP_COLORS.red);
+      const row = (name, a, b) => ({ sw: null, cells: [name, bold(fmt(a)), bold(fmt(b), TIP_COLORS.red), diff(a, b)] });
+      const us = groupTotals(c.ours.byCode), them = groupTotals(c.foe.byCode);
+      const table = tnt.tooltip.legendTable(["", "Yours", who, "Difference"], [
+        row(`${spriteIcon(u)}${u.name}`, mine, theirs),
+        row("their hit points", mine * st.hp, theirs * st.hp),
+        row("their max damage", mine * unitMaxDamage(code), theirs * unitMaxDamage(code)),
+        row("Whole army: hit points", us.hp, them.hp),
+        row("Whole army: max damage", us.damage, them.damage)
+      ].map((r, i) => i === 1 || i === 2 ? { sw: null, cells: [r.cells[0].replace("their ", "\xA0\xA0"), ...r.cells.slice(1)] } : r));
+      const pct3 = (a, b) => b > 0 ? `${Math.round(a / b * 100)}%` : "0%";
+      const facts = [
+        d < 0 ? chip({ label: "to match them you need", value: fmt(-d), unit: "more", kind: "bad" }) : d > 0 ? chip({ label: "you have", value: fmt(d), unit: "to spare", kind: "good" }) : "",
+        chip({ label: "share of your army damage", value: pct3(mine * unitMaxDamage(code), us.damage) }),
+        chip({ label: "of theirs", value: pct3(theirs * unitMaxDamage(code), them.damage) })
+      ];
+      return tip({
+        minWidth: 330,
+        title: `${u.name} \xB7 ${String(c.name).replace(/</g, "&lt;")}`,
+        tag: bold(verdict, d < 0 ? TIP_COLORS.red : d > 0 ? TIP_COLORS.green : "#000"),
+        extraBars: [segBar({ segs: [{ n: mine, color: "#7cc47c" }, { n: theirs, color: "#ea6b62" }], label: `You ${fmt(mine)}`, right: `${who} ${fmt(theirs)}` })],
+        chipLines: [[table], facts, workshopLine(code)],
+        notes: [`Same unit on both sides, so one of yours equals one of theirs (${fmt(st.hp)} hit points, ${fmt(st.armor)} armour, ${fmt(unitMaxDamage(code))} damage): the count decides, apart from workshop upgrades. Theirs cannot be seen. Base values; accuracy and armour are not counted in the totals.`]
       });
     },
     // Damage cell of the Army / Navy table (cityId 'all' = the Total row): max damage per unit type, count x strongest weapon.
@@ -19228,9 +19270,9 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
         const w = Math.max(34, Math.round(Math.abs(x.v) / scale * W));
         return `<span title="${x.label} ${sg(x.v)}" style="display:inline-block;box-sizing:border-box;width:${w}px;height:17px;line-height:16px;padding:0 3px;background:${x.v < 0 ? "#ea6b62" : x.c};border-right:1px solid rgba(0,0,0,.25);font-size:11px;font-weight:bold;color:#000;white-space:nowrap;overflow:hidden;text-align:right;">${w >= 78 ? `<span style="float:left;font-weight:normal;font-size:10px;">${x.label}</span>` : ""}${sg(x.v)}</span>`;
       };
-      const line = (name, inner) => `<div style="display:flex;align-items:center;gap:6px;margin:2px 0;"><span style="width:44px;font-size:10px;color:${TIP_COLORS.mute};flex:none;">${name}</span><span style="display:flex;border:1px solid rgba(0,0,0,.35);border-radius:3px;overflow:hidden;background:rgba(0,0,0,.08);">${inner}</span></div>`;
-      const bars = groups.map(([g, segs]) => line(g, segs.map(segHtml).join("")));
-      if (deduct > 0) bars.push(`<div style="border-top:1px solid ${TIP_COLORS.line};margin-top:3px;padding-top:2px;"></div>` + line("Deduct", segHtml({ label: "Population", v: -deduct, c: "#ea6b62" })));
+      const line2 = (name, inner) => `<div style="display:flex;align-items:center;gap:6px;margin:2px 0;"><span style="width:44px;font-size:10px;color:${TIP_COLORS.mute};flex:none;">${name}</span><span style="display:flex;border:1px solid rgba(0,0,0,.35);border-radius:3px;overflow:hidden;background:rgba(0,0,0,.08);">${inner}</span></div>`;
+      const bars = groups.map(([g, segs]) => line2(g, segs.map(segHtml).join("")));
+      if (deduct > 0) bars.push(`<div style="border-top:1px solid ${TIP_COLORS.line};margin-top:3px;padding-top:2px;"></div>` + line2("Deduct", segHtml({ label: "Population", v: -deduct, c: "#ea6b62" })));
       bars.push(`<div style="display:flex;justify-content:space-between;border-top:1px solid ${TIP_COLORS.line};margin-top:3px;padding-top:2px;"><b>Satisfaction</b>${bold(fmt(Math.round(sat)), sat < 0 ? TIP_COLORS.red : "#000")}</div>`);
       const tops = groups.length ? [[frame("Satisfaction", bars.join(""))]] : [];
       const list = ownCities2().map(({ id, c }) => ({ id: String(id), v: c.townHall?.satisfaction })).filter((x) => ok(x.v)).sort((a, b) => b.v - a.v);
@@ -19313,6 +19355,7 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
             const [, kind, index] = what.split(":");
             return tnt.tooltip.fullForceTip(kind, Number(index), String(cityId));
           }
+          if (typeof what === "string" && what.startsWith("abroadunit:")) return tnt.tooltip.abroadUnitTip(what.slice(11), $el.closest("tr").data("abroad-id"));
           if (typeof what === "string" && what.startsWith("unit:")) return tnt.tooltip.unitTip(what.slice(5));
           if (typeof what === "string" && what.startsWith("unitcell:")) return tnt.tooltip.unitCellTip(what.slice(9), String(cityId));
           return null;

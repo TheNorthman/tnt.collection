@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Two lines with bars, and a Steam Giant comparison tooltip (3.6.0-dev.94)
+- Ronny: where the town's garrison has units, the cell now has two lines: ours on top, theirs in small red below (the number itself, no longer the difference). Each line's background is a bar, as long as its share of the bigger of the two.
+- The Steam Giant cell has a comparison tooltip: who leads and by how much, both counts, their hit points and max damage, the whole army against the whole garrison, and how many are needed to match them. The other unit cells follow when Ronny is happy with it.
+- Unverified in the game.
+
 ### Their units compared inside our cells (3.6.0-dev.93)
 - Ronny: no separate line; it has to stay in the cells. Where the garrison has units of a type, the cell gets a small second line with yours minus theirs (green plus, red minus); the total and max damage cells too. The tooltip gives both numbers. The dev.92 line is gone.
 - Unverified in the game.

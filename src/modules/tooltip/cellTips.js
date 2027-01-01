@@ -5,7 +5,7 @@ import { tnt } from '../../core/tnt.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
 import { unitStatus } from '../../shared/unitAvailability.js';
-import { groupMaxDamage, groupTotals } from '../../shared/damage.js';
+import { groupMaxDamage, groupTotals, unitMaxDamage } from '../../shared/damage.js';
 import { TNT_RESEARCH } from '../../ikariam/static/research.js';
 import { researchPlan } from '../../shared/researchPlan.js';
 import { TNT_UNIT_STATS } from '../../ikariam/static/unitStats.js';
@@ -22,6 +22,7 @@ import { troopsTo, unitIconUrl } from '../../ikariam/troopView.js';
 import { pendingUnits } from '../../shared/trainingQueue.js';
 import { fullSet, forceBoxes, FULL_FORCES } from '../../shared/fullForce.js';
 import { town, towns } from '../resourceOverview/towns.js';
+import { comparedTown } from '../resourceOverview/abroadList.js';
 
 // Wine runway bar (full = 14 days; red under 1 day, orange 1 to 7, green over 7), shared by the resource and the town tooltip
 const RES_INDEX = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
@@ -790,6 +791,38 @@ Object.assign(tnt.tooltip, {
             notes: [`Drag the handle to another town to send ${box.full ? (kind === 'army' ? 'this army' : 'this navy') : 'these units'}.`] });
     },
 
+    // A unit cell of an Abroad row where the town has its own garrison: our units of that type against theirs.
+    abroadUnitTip(code, townId) {
+        const u = TNT_ARMY_UNITS.find(x => x.code === code), st = TNT_UNIT_STATS[code], c = comparedTown(townId);
+        if (!u || !st || !c) return null;
+        const mine = c.ours.byCode[code] || 0, theirs = c.foe.byCode[code] || 0, d = mine - theirs;
+        const who = String(c.owner || 'Theirs').replace(/</g, '&lt;');
+        const ratio = (a, b) => (a / b >= 10 ? Math.round(a / b) : Math.round(a / b * 10) / 10);
+        const verdict = !theirs ? 'they have none' : !mine ? 'you have none' : d === 0 ? 'even' : d > 0 ? `you lead ${ratio(mine, theirs)} : 1` : `they lead ${ratio(theirs, mine)} : 1`;
+        const diff = (a, b) => (a === b ? '0' : bold(`${a > b ? '+' : '\u2212'}${fmt(Math.abs(a - b))}`, a > b ? TIP_COLORS.green : TIP_COLORS.red));
+        const row = (name, a, b) => ({ sw: null, cells: [name, bold(fmt(a)), bold(fmt(b), TIP_COLORS.red), diff(a, b)] });
+        const us = groupTotals(c.ours.byCode), them = groupTotals(c.foe.byCode);
+        const table = tnt.tooltip.legendTable(['', 'Yours', who, 'Difference'], [
+            row(`${spriteIcon(u)}${u.name}`, mine, theirs),
+            row('their hit points', mine * st.hp, theirs * st.hp),
+            row('their max damage', mine * unitMaxDamage(code), theirs * unitMaxDamage(code)),
+            row('Whole army: hit points', us.hp, them.hp),
+            row('Whole army: max damage', us.damage, them.damage)
+        ].map((r, i) => (i === 1 || i === 2 ? { sw: null, cells: [r.cells[0].replace('their ', '\u00a0\u00a0'), ...r.cells.slice(1)] } : r)));
+        const pct = (a, b) => (b > 0 ? `${Math.round(a / b * 100)}%` : '0%');
+        const facts = [
+            d < 0 ? chip({ label: 'to match them you need', value: fmt(-d), unit: 'more', kind: 'bad' }) : d > 0 ? chip({ label: 'you have', value: fmt(d), unit: 'to spare', kind: 'good' }) : '',
+            chip({ label: 'share of your army damage', value: pct(mine * unitMaxDamage(code), us.damage) }),
+            chip({ label: 'of theirs', value: pct(theirs * unitMaxDamage(code), them.damage) })
+        ];
+        return tip({
+            minWidth: 330, title: `${u.name} · ${String(c.name).replace(/</g, '&lt;')}`, tag: bold(verdict, d < 0 ? TIP_COLORS.red : d > 0 ? TIP_COLORS.green : '#000'),
+            extraBars: [segBar({ segs: [{ n: mine, color: '#7cc47c' }, { n: theirs, color: '#ea6b62' }], label: `You ${fmt(mine)}`, right: `${who} ${fmt(theirs)}` })],
+            chipLines: [[table], facts, workshopLine(code)],
+            notes: [`Same unit on both sides, so one of yours equals one of theirs (${fmt(st.hp)} hit points, ${fmt(st.armor)} armour, ${fmt(unitMaxDamage(code))} damage): the count decides, apart from workshop upgrades. Theirs cannot be seen. Base values; accuracy and armour are not counted in the totals.`]
+        });
+    },
+
     // Damage cell of the Army / Navy table (cityId 'all' = the Total row): max damage per unit type, count x strongest weapon.
     damageTip(cityId, kind) {
         const navy = kind === 'fleet';
@@ -1256,6 +1289,7 @@ Object.assign(tnt.tooltip, {
             case 'townHallHeader': return tnt.tooltip.townHallHeaderTip();
             default:
                 if (typeof what === 'string' && what.startsWith('fullForce:')) { const [, kind, index] = what.split(':'); return tnt.tooltip.fullForceTip(kind, Number(index), String(cityId)); }
+                if (typeof what === 'string' && what.startsWith('abroadunit:')) return tnt.tooltip.abroadUnitTip(what.slice(11), $el.closest('tr').data('abroad-id'));
                 if (typeof what === 'string' && what.startsWith('unit:')) return tnt.tooltip.unitTip(what.slice(5));
                 if (typeof what === 'string' && what.startsWith('unitcell:')) return tnt.tooltip.unitCellTip(what.slice(9), String(cityId));
                 return null;
