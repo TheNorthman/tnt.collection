@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Queue order on the upgrade arrows (3.6.0-dev.126)
+- Buildings table: a small number by each green arrow gives its place in the town's building queue (1 is next; the brown cell is building now). City tab option, on by default.
+
 ### Chip style town labels on the island view (3.6.0-dev.125)
 - Island tab option "Chip style town labels", off by default: town labels look like the world view chips, with a green dot on the towns you can open.
 

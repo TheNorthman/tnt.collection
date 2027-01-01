@@ -39,6 +39,7 @@ import { bind as bindWineMenu } from './wineMenu.js';
 import { bind as bindTroopSend, paint as paintTroopSend } from './troopSend.js';
 import { town, towns } from './towns.js';
 import { withAbroad } from './abroadList.js';
+import { queuePlaces } from '../../shared/queueOrder.js';
 
 // full = the population has reached the housing space (Town Hall view)
 const isTownFull = (city) => Number.isFinite(city?.townHall?.housing) && city.townHall.housing > 0 && Math.round(city.population) >= city.townHall.housing;
@@ -967,6 +968,9 @@ tnt.tableBuilder = {
         // the level the cell will reach when the whole queue is built (single building: "34 ↑37"; several: the sum)
         let queuedTarget = 0;
         if (queued) queuedTarget = buildingArray.reduce((sum, b) => { const lv = typeof b.level === 'number' ? b.level : 0; const top = bq.items.filter(q => String(q.position) === String(b.position) && Number.isFinite(q.level)).reduce((m, q) => Math.max(m, q.level), 0); return sum + Math.max(lv + (b.underConstruction ? 1 : 0), top); }, 0);
+        // small number by the arrow: the place of this cell's upgrades among the town's waiting ones (the list is in the game's queue order)
+        const order = queued && tnt.settings.get('buildingsQueueOrder', true) !== false ? queuePlaces(bq.items, buildingArray) : [];
+        const orderMark = order.length ? `<sub style="color:#7a3d00;font-size:8px;line-height:0;vertical-align:baseline;position:relative;top:3px;margin-right:2px;">${order.join('\u00b7')}</sub>` : '';
         const maxedLvl = tnt.settings.getMaxedLvl(buildingType);
         // Upgrading (brown) wins over max level (green): a maxed building that is being upgraded stays brown
         if (maxedLvl && !hasConstruction && levelSum >= maxedLvl) {
@@ -979,7 +983,7 @@ tnt.tableBuilder = {
         const first = buildingArray[0];
         const openView = TNT_BUILDING_DEFINITIONS.find(def => def.key === first.name)?.viewName || first.name;
         const openAttrs = first.name && first.position !== undefined ? ` data-open-view="${openView}" data-open-position="${first.position}"` : '';
-        return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}"${openAttrs} style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};${openAttrs ? 'cursor:pointer;' : ''}">${levelSum > 0 ? levelSum : '0'}${queued ? '<span style="color:#1d9a1d;font-weight:bold;margin-left:2px;font-size:11px;line-height:1;position:relative;top:-1px;pointer-events:none;">\u2191' + (queuedTarget > levelSum + 1 ? queuedTarget : '') + '</span>' : ''}</td>`;
+        return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}"${openAttrs} style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};${openAttrs ? 'cursor:pointer;' : ''}">${levelSum > 0 ? levelSum : '0'}${queued ? '<span style="color:#1d9a1d;font-weight:bold;margin-left:2px;font-size:11px;line-height:1;position:relative;top:-1px;pointer-events:none;">\u2191' + orderMark + (queuedTarget > levelSum + 1 ? queuedTarget : '') + '</span>' : ''}</td>`;
     },
 
     // Visual progress class determination

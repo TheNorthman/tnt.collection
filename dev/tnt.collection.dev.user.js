@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.125
+// @version      3.6.0-dev.126
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -986,7 +986,7 @@
     const featureRows = () => row("tntCityAutoHideGreen", tnt.settings.get("cityAutoHideGreen", false) === true, "Hide finished columns", "Leave a column out while every town shows it green. It comes back as soon as one town is not green. Only the ticked columns below are affected; all of them are dimmed while this is off") + hideRow("tntCityHideFinPopulation", "cityHideFinishedPopulation", "Population", "Hidden while every town has full housing") + hideRow("tntCityHideFinCitizens", "cityHideFinishedCitizens", "Citizens", "Hidden while no town has free citizens and open jobs") + hideRow("tntCityHideFinGold", "cityHideFinishedGold", "Gold per hour", "Hidden while every town has a positive income") + hideRow("tntCityHideFinScientists", "cityHideFinishedScientists", "Scientists", "Hidden while every town has a full Academy") + hideRow("tntCityHideFinHappiness", "cityHideFinishedHappiness", "Happiness", "Hidden while every town is full and above 0 and below 90") + row("tntCityTransportOnlyComing", tnt.settings.get("cityTransportOnlyWhenComing", true) !== false, "Transport only while something is coming", "Show the Transport columns (Resources and Buildings table) only while a town has ships on their way. Off = always shown");
     const on = (k) => tnt.settings.get(k, true) !== false;
     const tabCity = `<div class="tntPlain"><table class="table01"><tbody>${row("tntCityShowResources", resourceSettings.showResources, "Show TNT overview", "Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it")}</tbody></table></div>` + cols(
-      section("Resource table", overviewRows()) + section("Resource table features", featureRows()) + section("Buildings table", row("tntCityShowTransportBuildings", resourceSettings.showTransportBuildings, "Transport columns", "Merchant ships and freighters on their way, as the last columns of the Buildings table")) + section("Army and Navy tables", row("tntCityShowTransportMilitary", resourceSettings.showTransportMilitary, "Transport column", 'Soldiers (Army table) and war ships (Navy table) on their way to each town, as the last column. Shown only while something is coming, unless "Transport only while something is coming" is off')),
+      section("Resource table", overviewRows()) + section("Resource table features", featureRows()) + section("Buildings table", row("tntCityShowTransportBuildings", resourceSettings.showTransportBuildings, "Transport columns", "Merchant ships and freighters on their way, as the last columns of the Buildings table") + row("tntBuildingsQueueOrder", on("buildingsQueueOrder"), "Queue order on the arrows", "A small number by each upgrade arrow: its place in the town's building queue (1 is next)")) + section("Army and Navy tables", row("tntCityShowTransportMilitary", resourceSettings.showTransportMilitary, "Transport column", 'Soldiers (Army table) and war ships (Navy table) on their way to each town, as the last column. Shown only while something is coming, unless "Transport only while something is coming" is off')),
       section("Towns abroad", rows2([
         ["tntAbroadShow", on("abroadShow"), "Abroad rows in the tables", "Occupied and other foreign towns on top of the Resources, Buildings, Army and Navy tables"],
         ["tntAbroadCompare", on("abroadCompare"), "Compare with the town's garrison", "Army and Navy tables: the owner's units in red under yours, with strength bars and comparison tooltips"],
@@ -1190,6 +1190,7 @@
       "tntTooltipShowProduction": "tooltipShowProduction",
       "tntWorldDimUninhabited": "worldDimUninhabited",
       "tntShippingShiftDrop": "shippingShiftDrop",
+      "tntBuildingsQueueOrder": "buildingsQueueOrder",
       "tntAbroadShow": "abroadShow",
       "tntAbroadCompare": "abroadCompare",
       "tntAbroadLoot": "abroadLoot",
@@ -14788,6 +14789,9 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     }
   }
 
+  // src/shared/queueOrder.js
+  var queuePlaces = (items, buildings) => items.flatMap((q, i) => buildings.some((b) => String(q.position) === String(b.position) && (q.level == null || typeof b.level !== "number" || q.level > b.level + (b.underConstruction ? 1 : 0))) ? [i + 1] : []);
+
   // src/modules/resourceOverview/tableBuilder.js
   var stripsHtml = (progs) => {
     if (!progs || !progs.length) return "";
@@ -15640,6 +15644,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const top = bq.items.filter((q) => String(q.position) === String(b.position) && Number.isFinite(q.level)).reduce((m, q) => Math.max(m, q.level), 0);
         return sum3 + Math.max(lv + (b.underConstruction ? 1 : 0), top);
       }, 0);
+      const order = queued && tnt.settings.get("buildingsQueueOrder", true) !== false ? queuePlaces(bq.items, buildingArray) : [];
+      const orderMark = order.length ? `<sub style="color:#7a3d00;font-size:8px;line-height:0;vertical-align:baseline;position:relative;top:3px;margin-right:2px;">${order.join("\xB7")}</sub>` : "";
       const maxedLvl = tnt.settings.getMaxedLvl(buildingType);
       if (maxedLvl && !hasConstruction && levelSum >= maxedLvl) {
         tdClass += " tnt_building_maxed";
@@ -15649,7 +15655,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const first = buildingArray[0];
       const openView2 = TNT_BUILDING_DEFINITIONS.find((def) => def.key === first.name)?.viewName || first.name;
       const openAttrs = first.name && first.position !== void 0 ? ` data-open-view="${openView2}" data-open-position="${first.position}"` : "";
-      return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}"${openAttrs} style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};${openAttrs ? "cursor:pointer;" : ""}">${levelSum > 0 ? levelSum : "0"}${queued ? '<span style="color:#1d9a1d;font-weight:bold;margin-left:2px;font-size:11px;line-height:1;position:relative;top:-1px;pointer-events:none;">\u2191' + (queuedTarget > levelSum + 1 ? queuedTarget : "") + "</span>" : ""}</td>`;
+      return `<td class="${tdClass} tnt_tooltip_target" data-tooltip-section="building" data-tooltip-context="cell" data-building-type="${buildingType}" data-city-id="${cityId}"${openAttrs} style="padding:4px;text-align:center;border:1px solid #000;background-color:${bgColor};${openAttrs ? "cursor:pointer;" : ""}">${levelSum > 0 ? levelSum : "0"}${queued ? '<span style="color:#1d9a1d;font-weight:bold;margin-left:2px;font-size:11px;line-height:1;position:relative;top:-1px;pointer-events:none;">\u2191' + orderMark + (queuedTarget > levelSum + 1 ? queuedTarget : "") + "</span>" : ""}</td>`;
     },
     // Visual progress class determination
     getProgressClass(cityId, isCurrentCity, hasConstruction, isVisited) {

@@ -383,6 +383,7 @@ Short overview; the exact wording and the dev number of each change are in `CHAN
 - **Options** (dev.123): City tab "Towns abroad" (rows, garrison comparison, pillaged resources), Island tab (army and navy buttons), World tab (army and navy buttons, enemy chips). All on by default.
 - **Player names on the island view** (dev.124): other players' town labels read "player - town", bold red for enemies. Island tab option.
 - **Chip style town labels** (dev.125): Island tab option, off by default. Own towns green, others in their player's colours, a green dot on towns you can open.
+- **Queue order** (dev.126): Buildings table arrows carry their place in the town's building queue (1 is next). City tab option.
 - **Confirmation bubbles fixed** (dev.128): the game's Yes/Cancel bubbles (Military > Occupied cities) are clickable again; TNT only ignores the mouse on hover tips.
 
 **Intelligence Center**

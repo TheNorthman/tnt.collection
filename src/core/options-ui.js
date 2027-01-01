@@ -214,7 +214,8 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
         const tabCity = `<div class="tntPlain"><table class="table01"><tbody>${row('tntCityShowResources', resourceSettings.showResources, 'Show TNT overview', 'Show the TNT overview panel (the tables at the bottom of the screen). Off hides all of it')}</tbody></table></div>` + cols(
             section('Resource table', overviewRows()) +
             section('Resource table features', featureRows()) +
-            section('Buildings table', row('tntCityShowTransportBuildings', resourceSettings.showTransportBuildings, 'Transport columns', 'Merchant ships and freighters on their way, as the last columns of the Buildings table')) +
+            section('Buildings table', row('tntCityShowTransportBuildings', resourceSettings.showTransportBuildings, 'Transport columns', 'Merchant ships and freighters on their way, as the last columns of the Buildings table') +
+                row('tntBuildingsQueueOrder', on('buildingsQueueOrder'), 'Queue order on the arrows', 'A small number by each upgrade arrow: its place in the town\'s building queue (1 is next)')) +
             section('Army and Navy tables', row('tntCityShowTransportMilitary', resourceSettings.showTransportMilitary, 'Transport column', 'Soldiers (Army table) and war ships (Navy table) on their way to each town, as the last column. Shown only while something is coming, unless "Transport only while something is coming" is off')),
             section('Towns abroad', rows([
                 ['tntAbroadShow', on('abroadShow'), 'Abroad rows in the tables', 'Occupied and other foreign towns on top of the Resources, Buildings, Army and Navy tables'],
@@ -411,7 +412,7 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntTooltipShowProduction': 'tooltipShowProduction',
             'tntWorldDimUninhabited': 'worldDimUninhabited',
             'tntShippingShiftDrop': 'shippingShiftDrop',
-            'tntAbroadShow': 'abroadShow', 'tntAbroadCompare': 'abroadCompare', 'tntAbroadLoot': 'abroadLoot',
+            'tntBuildingsQueueOrder': 'buildingsQueueOrder', 'tntAbroadShow': 'abroadShow', 'tntAbroadCompare': 'abroadCompare', 'tntAbroadLoot': 'abroadLoot',
             'tntIslandArmyButtons': 'islandArmyButtons', 'tntIslandOwnerNames': 'islandOwnerNames', 'tntIslandChipLabels': 'islandChipLabels', 'tntWorldArmyButtons': 'worldArmyButtons', 'tntWorldEnemyChips': 'worldEnemyChips'
         };
 
