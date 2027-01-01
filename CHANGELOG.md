@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Comparison bars fill the whole cell (3.6.0-dev.95)
+- Ronny: no padding or margin on the bars, only on the text. The two bars now go edge to edge and fill the cell.
+- Unverified in the game.
+
 ### Two lines with bars, and a Steam Giant comparison tooltip (3.6.0-dev.94)
 - Ronny: where the town's garrison has units, the cell now has two lines: ours on top, theirs in small red below (the number itself, no longer the difference). Each line's background is a bar, as long as its share of the bigger of the two.
 - The Steam Giant cell has a comparison tooltip: who leads and by how much, both counts, their hit points and max damage, the whole army against the whole garrison, and how many are needed to match them. The other unit cells follow when Ronny is happy with it.

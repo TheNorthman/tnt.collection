@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.94
+// @version      3.6.0-dev.95
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -14380,7 +14380,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   var comparedTown = (id) => compared.get(Number(id)) || null;
   var COMPARE_TIPS = ["s308"];
   var unitKey2 = (key2) => key2 && key2.startsWith("unit:") ? key2.slice(5) : /^s\d+$/.test(key2 || "") ? key2 : null;
-  var line = (n2, max, fill2, style) => `<div style="white-space:nowrap;padding:0 2px;background:linear-gradient(90deg,${fill2} 0 ${Math.round(n2 / max * 100)}%,rgba(0,0,0,.08) ${Math.round(n2 / max * 100)}% 100%);${style}">${n2 ? n2.toLocaleString() : "&nbsp;"}</div>`;
+  var line = (n2, max, fill2, style) => `<div style="white-space:nowrap;margin:0;padding:0 4px;background:linear-gradient(90deg,${fill2} 0 ${Math.round(n2 / max * 100)}%,rgba(0,0,0,.08) ${Math.round(n2 / max * 100)}% 100%);${style}">${n2 ? n2.toLocaleString() : "&nbsp;"}</div>`;
   function against(key2, head, ours, foe) {
     const code = unitKey2(key2);
     let mine = 0, theirs = 0;
@@ -14397,7 +14397,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     if (!theirs) return null;
     const max = Math.max(mine, theirs);
     return {
-      text: line(mine, max, "#a8cf8a", "line-height:14px;margin-bottom:1px") + line(theirs, max, "#f2a79c", "font-size:10px;font-weight:bold;line-height:12px;color:#b00000"),
+      text: line(mine, max, "#a8cf8a", "height:18px;line-height:18px") + line(theirs, max, "#f2a79c", "height:18px;line-height:18px;font-size:10px;font-weight:bold;color:#b00000"),
       title: `Yours ${mine.toLocaleString()}, theirs ${theirs.toLocaleString()}
 ${foe.title}`
     };
@@ -14514,7 +14514,7 @@ Drag onto one of your towns to bring back the whole group`;
           const code = unitKey2(key2), rich = !!(foe && foe.total && COMPARE_TIPS.includes(code) && (foe.byCode[code] || ctx.army.byCode[code]));
           const cls = [building ? "tnt_abroad_busy" : "", rich ? "tnt_tooltip_target" : ""].filter(Boolean).join(" ");
           const hover = rich ? ` data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="abroadunit:${code}"` : tip2 ? ` title="${esc6(tip2)}"` : "";
-          rows2 += `<td${cls ? ` class="${cls}"` : ""}${hover} style="${TD}text-align:${type === "buildings" ? "center" : "right"};${text3 === "?" ? "color:#9a9078;" : ""}${last2 ? "position:relative;" : ""}">${text3}${last2 ? strip3 : ""}</td>`;
+          rows2 += `<td${cls ? ` class="${cls}"` : ""}${hover} style="${TD}${vs ? "padding:0;" : ""}text-align:${type === "buildings" ? "center" : "right"};${text3 === "?" ? "color:#9a9078;" : ""}${last2 ? "position:relative;" : ""}">${text3}${last2 ? strip3 : ""}</td>`;
         });
         rows2 += "</tr>";
       }

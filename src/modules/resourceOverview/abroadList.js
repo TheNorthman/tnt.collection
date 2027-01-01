@@ -73,7 +73,7 @@ const COMPARE_TIPS = ['s308'];
 const unitKey = (key) => (key && key.startsWith('unit:') ? key.slice(5) : /^s\d+$/.test(key || '') ? key : null);
 
 // one line of a comparison cell: the number on a bar that is as long as its share of the bigger of the two
-const line = (n, max, fill, style) => `<div style="white-space:nowrap;padding:0 2px;background:linear-gradient(90deg,${fill} 0 ${Math.round(n / max * 100)}%,rgba(0,0,0,.08) ${Math.round(n / max * 100)}% 100%);${style}">${n ? n.toLocaleString() : '&nbsp;'}</div>`;
+const line = (n, max, fill, style) => `<div style="white-space:nowrap;margin:0;padding:0 4px;background:linear-gradient(90deg,${fill} 0 ${Math.round(n / max * 100)}%,rgba(0,0,0,.08) ${Math.round(n / max * 100)}% 100%);${style}">${n ? n.toLocaleString() : '&nbsp;'}</div>`;
 
 // ours against the town's garrison in one cell, where they have something: our number on line 1, theirs in small red on line 2.
 // { text, title } that replaces the cell, or null
@@ -86,7 +86,7 @@ export function against(key, head, ours, foe) {
     if (!theirs) return null;
     const max = Math.max(mine, theirs);
     return {
-        text: line(mine, max, '#a8cf8a', 'line-height:14px;margin-bottom:1px') + line(theirs, max, '#f2a79c', 'font-size:10px;font-weight:bold;line-height:12px;color:#b00000'),
+        text: line(mine, max, '#a8cf8a', 'height:18px;line-height:18px') + line(theirs, max, '#f2a79c', 'height:18px;line-height:18px;font-size:10px;font-weight:bold;color:#b00000'),
         title: `Yours ${mine.toLocaleString()}, theirs ${theirs.toLocaleString()}\n${foe.title}`
     };
 }
@@ -195,7 +195,7 @@ export function withAbroad(html, type) {
                 const code = unitKey(key), rich = !!(foe && foe.total && COMPARE_TIPS.includes(code) && (foe.byCode[code] || ctx.army.byCode[code]));
                 const cls = [building ? 'tnt_abroad_busy' : '', rich ? 'tnt_tooltip_target' : ''].filter(Boolean).join(' ');
                 const hover = rich ? ` data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="abroadunit:${code}"` : tip ? ` title="${esc(tip)}"` : '';
-                rows += `<td${cls ? ` class="${cls}"` : ''}${hover} style="${TD}text-align:${type === 'buildings' ? 'center' : 'right'};${text === '?' ? 'color:#9a9078;' : ''}${last ? 'position:relative;' : ''}">${text}${last ? strip : ''}</td>`;
+                rows += `<td${cls ? ` class="${cls}"` : ''}${hover} style="${TD}${vs ? 'padding:0;' : ''}text-align:${type === 'buildings' ? 'center' : 'right'};${text === '?' ? 'color:#9a9078;' : ''}${last ? 'position:relative;' : ''}">${text}${last ? strip : ''}</td>`;
             });
             rows += '</tr>';
         }
