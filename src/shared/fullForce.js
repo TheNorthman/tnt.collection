@@ -67,6 +67,29 @@ export function forceBoxes(counts, set = BIG_FULL_ARMY) {
     return boxes;
 }
 
+// Where the missing units of a box can come from. towns: [{ id, counts: { code: n at home } }].
+// -> { need, each: [{ id, units, n }] (towns that have some, the most first), several: { bySrc: { id: units }, n } (filled town by town) }
+export function fillFrom(missing, towns) {
+    const need = Object.values(missing || {}).reduce((a, n) => a + n, 0);
+    const take = (counts, want) => {
+        const units = {};
+        for (const [c, n] of Object.entries(want)) { const k = Math.min(n, Math.max(0, Math.floor(Number(counts?.[c]) || 0))); if (k) units[c] = k; }
+        return units;
+    };
+    const sum = (u) => Object.values(u).reduce((a, n) => a + n, 0);
+    const each = (towns || []).map(t => { const units = take(t.counts, missing || {}); return { id: t.id, units, n: sum(units), counts: t.counts }; })
+        .filter(t => t.n > 0).sort((a, b) => b.n - a.n);
+    const left = { ...(missing || {}) }, bySrc = {};
+    let n = 0;
+    for (const t of each) {
+        const units = take(t.counts, left);
+        if (!sum(units)) continue;
+        bySrc[t.id] = units; n += sum(units);
+        for (const [c, k] of Object.entries(units)) left[c] -= k;
+    }
+    return { need, each: each.map(({ id, units, n }) => ({ id, units, n })), several: { bySrc, n } };
+}
+
 // Green for a complete set, orange for one with units missing, red for the units that fit in none (Ronny, 2026-12-31).
 export function boxColor(box) {
     return box.full ? '#3fae3f' : box.extra ? '#d9362b' : '#f08c00';

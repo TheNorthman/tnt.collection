@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { settleArrivals, unbookEarly, bookDepartures, reapply, transferOf } from '../../src/shared/troopLedger.js';
+import { fillFrom } from '../../src/shared/fullForce.js';
 import { lootFrom } from '../../src/shared/battles.js';
 import { townsTouched } from '../../src/shared/abroad.js';
 import { parseTroopMovements } from '../../src/ikariam/troopView.js';
@@ -137,4 +138,11 @@ test('loot from a town is added up; a defence there does not count', () => {
     const got = lootFrom([b(2, 32), b(1, 32), b(3, 40)], { name: 'vulcan', x: 32, y: 5 }, ['Odense']);
     assert.deepEqual(got.wood, { total: 200, times: 2, at: 2, last: 'd2' });
     assert.deepEqual(lootFrom([b(1, 32)], { name: 'Vulcan' }, ['Vulcan', 'x']).wood?.total, 100);
+});
+
+test('missing units are found in own towns, one town or several', () => {
+    const plan = fillFrom({ s308: 10, s304: 4 }, [{ id: 'a', counts: { s308: 8 } }, { id: 'b', counts: { s308: 5, s304: 4 } }, { id: 'c', counts: {} }]);
+    assert.equal(plan.need, 14);
+    assert.deepEqual(plan.each.map(t => [t.id, t.n]), [['b', 9], ['a', 8]]);
+    assert.deepEqual(plan.several, { bySrc: { b: { s308: 5, s304: 4 }, a: { s308: 5 } }, n: 14 });
 });

@@ -5,11 +5,11 @@ import { tnt } from '../../core/tnt.js';
 import { abroadBox } from './abroadList.js';
 import { applyTransfer } from '../../shared/troopLedger.js';
 import { TNT_ARMY_UNITS, TNT_FLEET_UNITS } from '../../ikariam/static/units.js';
-import { forceBoxes, fullSet, FULL_FORCES } from '../../shared/fullForce.js';
+import { forceBoxes, fullSet, fillFrom, FULL_FORCES } from '../../shared/fullForce.js';
 import { planBuild, townsInScope, trainBuilding, BUILD_RESOURCES } from '../../shared/buildPlan.js';
 import { pendingUnits } from '../../shared/trainingQueue.js';
 import { TNT_UNIT_STATS } from '../../ikariam/static/unitStats.js';
-import { unitCodeOf } from '../../ikariam/troopView.js';
+import { unitCodeOf, troopsTo } from '../../ikariam/troopView.js';
 
 const sel = new Set();            // 'cityId|code'
 let selKind = null;               // 'army' | 'fleet'
@@ -224,17 +224,17 @@ function bindDrag() {
         e.preventDefault();   // no text selection while dragging
         endDrag();
         const abroad = box.classList.contains('tnt_abroadbox');
-        drag = { abroad, row: Number(box.dataset.row), kind: box.dataset.kind, src: String(abroad ? box.dataset.abroadId : box.dataset.cityId), index: Number(box.dataset.box), box, x: e.clientX, y: e.clientY, ghost: null, dst: null };
+        drag = { abroad, kind: box.dataset.kind, src: String(abroad ? box.dataset.abroadId : box.dataset.cityId), index: Number(box.dataset.box), box, x: e.clientX, y: e.clientY, ghost: null, dst: null };
     });
     document.addEventListener('pointermove', moveDrag);
     document.addEventListener('pointerup', () => {
         if (!drag) return;
-        const { kind, src, index, dst, abroad, row } = drag;
+        const { kind, src, index, dst, abroad } = drag;
         endDrag();
         if (!dst) return;
         // the handle is worked out again: the counts may have changed while it was dragged
         const force = FULL_FORCES[kind];
-        const box = abroad ? abroadBox(src, row, kind, index)?.box : forceBoxes(tnt.data.storage.city?.[src]?.[kind], fullSet(tnt.settings.get(force.setting), force.defaults))[index];
+        const box = abroad ? abroadBox(src, kind, index)?.box : forceBoxes(tnt.data.storage.city?.[src]?.[kind], fullSet(tnt.settings.get(force.setting), force.defaults))[index];
         if (box) deployFrom(dst, kind, { [src]: box.units });
     });
     document.addEventListener('pointercancel', endDrag);
@@ -255,6 +255,7 @@ function fill(m, items) {
     items.forEach(it => {
         if (!it) { const hr = document.createElement('div'); hr.style.cssText = 'border-top:1px solid #d9c79a;margin:2px 0'; m.appendChild(hr); return; }
         const d = document.createElement('div'); d.textContent = it.label + (it.sub ? '  ▸' : '');
+        if (it.title) d.title = it.title;
         d.style.cssText = `padding:4px 12px;${it.off ? 'color:#9a9078;' : 'cursor:pointer;'}`;
         d.onmouseenter = () => {
             [...m.children].forEach(c => { c.style.background = ''; });
@@ -392,16 +393,32 @@ function bookOrder(kind, o) {
     if (Number.isFinite(parseInt(city.citizens))) city.citizens = Math.max(0, parseInt(city.citizens) - o.citizens);
 }
 
+// "Send missing": fill the handle's army or navy up from own towns that have the units, less what is already on its way there
+function missingItem(kind, dstId, box) {
+    const coming = {};
+    for (const m of troopsTo(tnt.data.storage.troopMoves, Number(dstId))) for (const u of m.unitList) { const c = unitCodeOf(u.css); if (c) coming[c] = (coming[c] || 0) + u.n; }
+    const missing = Object.fromEntries(Object.entries(box?.missing || {}).map(([c, n]) => [c, n - (coming[c] || 0)]).filter(([, n]) => n > 0));
+    const plan = fillFrom(missing, Object.keys(tnt.data.storage.city || {}).filter(id => id !== String(dstId)).map(id => ({ id, counts: tnt.data.storage.city[id][kind] })));
+    if (!plan.need) return { label: Object.keys(box?.missing || {}).length ? 'Send missing (already on the way)' : 'Send missing (nothing is missing)', off: true };
+    if (!plan.each.length) return { label: 'Send missing (no town has them)', off: true };
+    const count = (n) => (n >= plan.need ? `all ${plan.need}` : `${n} of ${plan.need}`);
+    const items = plan.each.map(t => ({ label: `From ${cityName(t.id)} (${count(t.n)})`, title: unitList(kind, t.units), run: () => deployFrom(dstId, kind, { [t.id]: t.units }) }));
+    if (plan.several.n > plan.each[0].n) items.unshift({ label: `From several towns (${count(plan.several.n)})`, title: Object.entries(plan.several.bySrc).map(([id, u]) => `${cityName(id)}: ${unitList(kind, u)}`).join('\n'), run: () => deployFrom(dstId, kind, plan.several.bySrc) });
+    return { label: `Send missing (${plan.need})`, sub: items };
+}
+
 function handleMenu(x, y, handle) {
     const kind = handle.dataset.kind, index = Number(handle.dataset.box);
     // units abroad are built at home: "In this town" is then the home town of the group
-    const away = handle.classList.contains('tnt_abroadbox') ? abroadBox(handle.dataset.abroadId, handle.dataset.row, kind, index) : null;
+    const away = handle.classList.contains('tnt_abroadbox') ? abroadBox(handle.dataset.abroadId, kind, index) : null;
     if (handle.classList.contains('tnt_abroadbox') && !away) return;
     const cityId = away ? away.homeId : String(handle.dataset.cityId);
     const complete = !Object.keys(wantedFor(kind, cityId, index, 'missing', [cityId], away).wanted).length;
     const scopes = (mode) => BUILD_SCOPES.map(([scope, label]) => ({ label: away && scope === 'town' ? `In ${away.home}` : label, run: () => planWindow(kind, cityId, index, mode, scope, away) }));
     const pick = (value, label) => ({ label: `${buildBy() === value ? '☑' : '☐'} ${label}`, run: () => { tnt.settings.set('buildBy', value); handleMenu(x, y, handle); } });
     menu(x, y, [
+        missingItem(kind, String(away ? handle.dataset.abroadId : cityId), away ? away.box : forceBoxes(tnt.data.storage.city?.[cityId]?.[kind], fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults))[index]),
+        null,
         { label: complete ? 'Build missing (nothing is missing)' : 'Build missing', off: complete, sub: scopes('missing') },
         { label: `Build new ${kind === 'army' ? 'Army' : 'Navy'}`, sub: scopes('new') },
         null,

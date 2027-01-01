@@ -778,7 +778,7 @@ Object.assign(tnt.tooltip, {
         const force = FULL_FORCES[kind];
         const city = away ? null : town(cityId), set = fullSet(tnt.settings.get(force.setting), force.defaults), box = away ? away.box : forceBoxes(city?.[kind], set)[index];
         if (!box) return null;
-        const title = `${force.name} · ${away ? `${String(away.town).replace(/</g, '&lt;')} (from ${String(away.home).replace(/</g, '&lt;')})` : cityLabel(city, cityId)}`;
+        const title = `${force.name} · ${away ? `${String(away.town).replace(/</g, '&lt;')} (from ${String(away.homes).replace(/</g, '&lt;')})` : cityLabel(city, cityId)}`;
         const defs = kind === 'army' ? TNT_ARMY_UNITS : TNT_FLEET_UNITS;
         if (box.extra) {
             const left = defs.filter(u => box.units[u.code]).map(u => ({ sw: null, cells: [`${spriteIcon(u)}${u.name}`, bold(fmt(box.units[u.code]))] }));
@@ -1337,7 +1337,7 @@ Object.assign(tnt.tooltip, {
             case 'townHallHeader': return tnt.tooltip.townHallHeaderTip();
             default:
                 if (typeof what === 'string' && what.startsWith('fullForce:')) { const [, kind, index] = what.split(':'); return tnt.tooltip.fullForceTip(kind, Number(index), String(cityId)); }
-                if (typeof what === 'string' && what.startsWith('abroadForce:')) { const [, kind, index] = what.split(':'), away = abroadBox($el.data('abroad-id'), String($el.data('row')), kind, Number(index)); return away ? tnt.tooltip.fullForceTip(kind, Number(index), null, away) : null; }
+                if (typeof what === 'string' && what.startsWith('abroadForce:')) { const [, kind, index] = what.split(':'), away = abroadBox($el.data('abroad-id'), kind, Number(index)); return away ? tnt.tooltip.fullForceTip(kind, Number(index), null, away) : null; }
                 if (typeof what === 'string' && what.startsWith('abroad:')) { const [, kind, id] = what.split(':'); return tnt.tooltip.abroadTip(kind, id, $el.closest('tr').data('abroad-id')); }
                 if (typeof what === 'string' && what.startsWith('unit:')) return tnt.tooltip.unitTip(what.slice(5));
                 if (typeof what === 'string' && what.startsWith('unitcell:')) return tnt.tooltip.unitCellTip(what.slice(9), String(cityId));

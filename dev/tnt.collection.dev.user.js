@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.111
+// @version      3.6.0-dev.113
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13571,6 +13571,32 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     if (Object.keys(extra).length) boxes.push({ full: false, extra: true, units: extra, missing: {}, ratio: 0 });
     return boxes;
   }
+  function fillFrom(missing, towns3) {
+    const need2 = Object.values(missing || {}).reduce((a, n3) => a + n3, 0);
+    const take = (counts, want) => {
+      const units = {};
+      for (const [c, n3] of Object.entries(want)) {
+        const k = Math.min(n3, Math.max(0, Math.floor(Number(counts?.[c]) || 0)));
+        if (k) units[c] = k;
+      }
+      return units;
+    };
+    const sum3 = (u) => Object.values(u).reduce((a, n3) => a + n3, 0);
+    const each = (towns3 || []).map((t) => {
+      const units = take(t.counts, missing || {});
+      return { id: t.id, units, n: sum3(units), counts: t.counts };
+    }).filter((t) => t.n > 0).sort((a, b) => b.n - a.n);
+    const left = { ...missing || {} }, bySrc = {};
+    let n2 = 0;
+    for (const t of each) {
+      const units = take(t.counts, left);
+      if (!sum3(units)) continue;
+      bySrc[t.id] = units;
+      n2 += sum3(units);
+      for (const [c, k] of Object.entries(units)) left[c] -= k;
+    }
+    return { need: need2, each: each.map(({ id, units, n: n3 }) => ({ id, units, n: n3 })), several: { bySrc, n: n2 } };
+  }
   function boxColor(box2) {
     return box2.full ? "#3fae3f" : box2.extra ? "#d9362b" : "#f08c00";
   }
@@ -13814,21 +13840,21 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     if (TNT_BUILDING_DEFINITIONS.some((d) => d.key === key2)) return level([key2]);
     return unknown;
   }
-  function rowBoxes(row, kind) {
-    const force = FULL_FORCES[kind], counts = {};
-    for (const u of row?.units || []) {
-      const c = unitCodeOf(u.css) || u.css;
-      counts[c] = (counts[c] || 0) + u.n;
-    }
-    return forceBoxes(counts, fullSet(tnt.settings.get(force.setting), force.defaults));
+  function stationedBoxes(byCode, kind) {
+    const force = FULL_FORCES[kind];
+    return forceBoxes(byCode, fullSet(tnt.settings.get(force.setting), force.defaults));
   }
-  function abroadBox(townId, rowId, kind, index) {
-    const t = tnt.ikariam.get.military?.abroad?.()?.[townId], row = t?.rows?.find((r) => String(r.id) === String(rowId) && r.kind === kind);
-    const box2 = row && rowBoxes(row, kind)[index];
-    return box2 ? { box: box2, homeId: String(row.homeId), home: homeName(row.homeId), town: t.name || String(townId) } : null;
+  function abroadBox(townId, kind, index) {
+    const t = tnt.ikariam.get.military?.abroad?.()?.[townId];
+    const rows2 = (t?.rows || []).filter((r) => r.kind === kind);
+    if (!rows2.length) return null;
+    const box2 = stationedBoxes(unitsThere({ rows: rows2 }, kind).byCode, kind)[index];
+    const size = (r) => r.units.reduce((a, u) => a + u.n, 0), main = [...rows2].sort((a, b) => size(b) - size(a))[0];
+    const homes = [...new Set(rows2.map((r) => homeName(r.homeId)))].join(", ");
+    return box2 ? { box: box2, homeId: String(main.homeId), home: homeName(main.homeId), homes, town: t.name || String(townId) } : null;
   }
   function handles(t, kind) {
-    const boxes = t.rows.filter((r) => r.kind === kind).flatMap((r) => rowBoxes(r, kind).map((b, index) => `<div class="tnt_abroadbox tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="abroadForce:${kind}:${index}" data-abroad-id="${t.id}" data-row="${r.id}" data-box="${index}" data-kind="${kind}" style="display:inline-block;box-sizing:border-box;width:26px;height:26px;margin-right:2px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${HANDLE_PICTURE[kind]},${boxColor(b)};"></div>`));
+    const boxes = stationedBoxes(unitsThere(t, kind).byCode, kind).map((b, index) => `<div class="tnt_abroadbox tnt_tooltip_target" data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="abroadForce:${kind}:${index}" data-abroad-id="${t.id}" data-box="${index}" data-kind="${kind}" style="display:inline-block;box-sizing:border-box;width:26px;height:26px;margin-right:2px;border:1px solid #542c0f;border-radius:4px;cursor:grab;touch-action:none;box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.3),1px 1px 3px rgba(0,0,0,.5);background:url(${HANDLE_PICTURE[kind]},${boxColor(b)};"></div>`);
     return boxes.length ? `<div class="tnt_fullstrip" onmouseover="event.stopPropagation()" onmouseout="event.stopPropagation()" style="position:absolute;left:100%;top:50%;margin:-13px 0 0 3px;white-space:nowrap;line-height:0;">${boxes.join("")}</div>` : "";
   }
   var TD = "padding:4px;border:1px solid #000;background-color:#fdf7dd;";
@@ -14277,16 +14303,16 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       e.preventDefault();
       endDrag();
       const abroad = box2.classList.contains("tnt_abroadbox");
-      drag = { abroad, row: Number(box2.dataset.row), kind: box2.dataset.kind, src: String(abroad ? box2.dataset.abroadId : box2.dataset.cityId), index: Number(box2.dataset.box), box: box2, x: e.clientX, y: e.clientY, ghost: null, dst: null };
+      drag = { abroad, kind: box2.dataset.kind, src: String(abroad ? box2.dataset.abroadId : box2.dataset.cityId), index: Number(box2.dataset.box), box: box2, x: e.clientX, y: e.clientY, ghost: null, dst: null };
     });
     document.addEventListener("pointermove", moveDrag);
     document.addEventListener("pointerup", () => {
       if (!drag) return;
-      const { kind, src, index, dst, abroad, row } = drag;
+      const { kind, src, index, dst, abroad } = drag;
       endDrag();
       if (!dst) return;
       const force = FULL_FORCES[kind];
-      const box2 = abroad ? abroadBox(src, row, kind, index)?.box : forceBoxes(tnt.data.storage.city?.[src]?.[kind], fullSet(tnt.settings.get(force.setting), force.defaults))[index];
+      const box2 = abroad ? abroadBox(src, kind, index)?.box : forceBoxes(tnt.data.storage.city?.[src]?.[kind], fullSet(tnt.settings.get(force.setting), force.defaults))[index];
       if (box2) deployFrom(dst, kind, { [src]: box2.units });
     });
     document.addEventListener("pointercancel", endDrag);
@@ -14320,6 +14346,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       }
       const d = document.createElement("div");
       d.textContent = it.label + (it.sub ? "  \u25B8" : "");
+      if (it.title) d.title = it.title;
       d.style.cssText = `padding:4px 12px;${it.off ? "color:#9a9078;" : "cursor:pointer;"}`;
       d.onmouseenter = () => {
         [...m.children].forEach((c) => {
@@ -14466,9 +14493,24 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     for (const [r, v] of Object.entries(o.cost)) if (Number.isFinite(city[r])) city[r] = Math.max(0, city[r] - v);
     if (Number.isFinite(parseInt(city.citizens))) city.citizens = Math.max(0, parseInt(city.citizens) - o.citizens);
   }
+  function missingItem(kind, dstId, box2) {
+    const coming = {};
+    for (const m of troopsTo(tnt.data.storage.troopMoves, Number(dstId))) for (const u of m.unitList) {
+      const c = unitCodeOf(u.css);
+      if (c) coming[c] = (coming[c] || 0) + u.n;
+    }
+    const missing = Object.fromEntries(Object.entries(box2?.missing || {}).map(([c, n2]) => [c, n2 - (coming[c] || 0)]).filter(([, n2]) => n2 > 0));
+    const plan2 = fillFrom(missing, Object.keys(tnt.data.storage.city || {}).filter((id) => id !== String(dstId)).map((id) => ({ id, counts: tnt.data.storage.city[id][kind] })));
+    if (!plan2.need) return { label: Object.keys(box2?.missing || {}).length ? "Send missing (already on the way)" : "Send missing (nothing is missing)", off: true };
+    if (!plan2.each.length) return { label: "Send missing (no town has them)", off: true };
+    const count = (n2) => n2 >= plan2.need ? `all ${plan2.need}` : `${n2} of ${plan2.need}`;
+    const items = plan2.each.map((t) => ({ label: `From ${cityName(t.id)} (${count(t.n)})`, title: unitList(kind, t.units), run: () => deployFrom(dstId, kind, { [t.id]: t.units }) }));
+    if (plan2.several.n > plan2.each[0].n) items.unshift({ label: `From several towns (${count(plan2.several.n)})`, title: Object.entries(plan2.several.bySrc).map(([id, u]) => `${cityName(id)}: ${unitList(kind, u)}`).join("\n"), run: () => deployFrom(dstId, kind, plan2.several.bySrc) });
+    return { label: `Send missing (${plan2.need})`, sub: items };
+  }
   function handleMenu(x, y, handle) {
     const kind = handle.dataset.kind, index = Number(handle.dataset.box);
-    const away = handle.classList.contains("tnt_abroadbox") ? abroadBox(handle.dataset.abroadId, handle.dataset.row, kind, index) : null;
+    const away = handle.classList.contains("tnt_abroadbox") ? abroadBox(handle.dataset.abroadId, kind, index) : null;
     if (handle.classList.contains("tnt_abroadbox") && !away) return;
     const cityId = away ? away.homeId : String(handle.dataset.cityId);
     const complete = !Object.keys(wantedFor(kind, cityId, index, "missing", [cityId], away).wanted).length;
@@ -14478,6 +14520,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       handleMenu(x, y, handle);
     } });
     menu(x, y, [
+      missingItem(kind, String(away ? handle.dataset.abroadId : cityId), away ? away.box : forceBoxes(tnt.data.storage.city?.[cityId]?.[kind], fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults))[index]),
+      null,
       { label: complete ? "Build missing (nothing is missing)" : "Build missing", off: complete, sub: scopes("missing") },
       { label: `Build new ${kind === "army" ? "Army" : "Navy"}`, sub: scopes("new") },
       null,
@@ -19074,7 +19118,7 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
       const force = FULL_FORCES[kind];
       const city = away ? null : town(cityId), set = fullSet(tnt.settings.get(force.setting), force.defaults), box2 = away ? away.box : forceBoxes(city?.[kind], set)[index];
       if (!box2) return null;
-      const title = `${force.name} \xB7 ${away ? `${String(away.town).replace(/</g, "&lt;")} (from ${String(away.home).replace(/</g, "&lt;")})` : cityLabel(city, cityId)}`;
+      const title = `${force.name} \xB7 ${away ? `${String(away.town).replace(/</g, "&lt;")} (from ${String(away.homes).replace(/</g, "&lt;")})` : cityLabel(city, cityId)}`;
       const defs = kind === "army" ? TNT_ARMY_UNITS : TNT_FLEET_UNITS;
       if (box2.extra) {
         const left = defs.filter((u) => box2.units[u.code]).map((u) => ({ sw: null, cells: [`${spriteIcon(u)}${u.name}`, bold(fmt(box2.units[u.code]))] }));
@@ -19707,7 +19751,7 @@ ${Object.entries(box2.units).map(([c, n2]) => `${n2} ${unitName(kind, c)}`).join
             return tnt.tooltip.fullForceTip(kind, Number(index), String(cityId));
           }
           if (typeof what === "string" && what.startsWith("abroadForce:")) {
-            const [, kind, index] = what.split(":"), away = abroadBox($el.data("abroad-id"), String($el.data("row")), kind, Number(index));
+            const [, kind, index] = what.split(":"), away = abroadBox($el.data("abroad-id"), kind, Number(index));
             return away ? tnt.tooltip.fullForceTip(kind, Number(index), null, away) : null;
           }
           if (typeof what === "string" && what.startsWith("abroad:")) {

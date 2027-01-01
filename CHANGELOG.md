@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Send the missing units (3.6.0-dev.113)
+- Right click an army or navy button: "Send missing" lists your towns that have the missing units, with how many. Hover a town to see which units; picking it sends them at once. Works on your own towns' buttons and on the Abroad ones.
+- The Abroad buttons now count all your units in a town together, whichever town they came from.
+
 ### Pillaged resources on the Abroad rows (3.6.0-dev.111)
 - In the Resources table, the resource columns of the Abroad rows show what you have pillaged from each town, added up from the combat reports TNT has stored. Hover for the number of battles and the last date.
 
