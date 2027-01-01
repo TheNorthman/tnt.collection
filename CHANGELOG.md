@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### A unit counted and still on its way (3.6.0-dev.106)
+- After a send from a town abroad, the target town showed the unit as arrived and as incoming at the same time. When the game's movement list still shows a move on its way, TNT now takes its early booking back. The likely cause (the first time read being the end of loading) is not confirmed.
+
 ### Units abroad are sent like your own, with amounts (3.6.0-dev.105)
 - Ronny showed the game's "Station army" screen from an occupied town: it takes amounts. Units abroad are now selected and sent like an own town's: click, then click a town name; right click has all, half and "Choose amounts". Dragging an Abroad handle moves just that box's units. This replaces dev.104's whole-group withdraw in the tables.
 - TNT asks first when the move would take all your units or ships out of that town.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { settleArrivals, reapply, transferOf } from '../../src/shared/troopLedger.js';
+import { settleArrivals, unbookEarly, reapply, transferOf } from '../../src/shared/troopLedger.js';
 
 const ev = { id: 1, own: true, hostile: false, arriveAt: 1000, firstSeen: 500, from: { id: 1 }, to: { id: 2 }, units: [{ css: 'phalanx', n: 5 }], ships: [{ css: 'ship_ram', n: 2 }, { css: 'ship_freighter', n: 3 }] };
 
@@ -93,4 +93,14 @@ test('a deployment that is still loading is never booked as arrived', () => {
     const e = { id: 9, own: true, hostile: false, loading: true, from: { id: 1 }, to: { id: 2 }, units: [{ css: 'gyrocopter', n: 90 }], ships: [], arriveAt: 1000, firstSeen: 500 };
     assert.equal(settleArrivals({ events: [e] }, { done: {}, entries: [] }, cities, 5000), false);
     assert.equal(cities[2].army.s312, 30);
+});
+
+test('an arrival booked too early is taken back while the list still shows the move', () => {
+    const cities = { 2: { army: { s303: 0 }, militaryUnits: 0, militaryAt: 100 } }, ledger = { done: {}, entries: [] };
+    const ev = { id: 7, own: true, arriveAt: 1000, from: { id: 99 }, to: { id: 2 }, units: [{ css: 'phalanx', n: 1 }] };
+    settleArrivals({ events: [ev] }, ledger, cities, 2000);
+    assert.equal(cities[2].militaryUnits, 1);
+    assert.equal(unbookEarly({ events: [{ ...ev, arriveAt: 500000 }] }, ledger, cities, 3000), true);
+    assert.equal(cities[2].militaryUnits, 0);
+    assert.deepEqual([ledger.entries.length, ledger.done[7]], [0, undefined]);
 });

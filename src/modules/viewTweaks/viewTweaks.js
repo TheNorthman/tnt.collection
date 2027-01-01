@@ -7,7 +7,7 @@
 // Presentation DOM is allowed here (rule 7.x); game state is read through tnt.ikariam.get only.
 import { parseQueueBox, queueBox } from '../../ikariam/queueView.js';
 import { toMovements, incomingTo, learnRoutes, MOVEMENTS_VERSION } from '../../shared/incoming.js';
-import { settleArrivals, bookDepartures, bookNews, transferOf } from '../../shared/troopLedger.js';
+import { settleArrivals, unbookEarly, bookDepartures, bookNews, transferOf } from '../../shared/troopLedger.js';
 import { storeOwned } from '../../shared/ownedUnits.js';
 import { settleTraining } from '../../shared/trainingQueue.js';
 import { estimateTroopJourney } from '../../ikariam/troopView.js';
@@ -276,6 +276,7 @@ export const viewTweaksModule = {
                 setTimeout(() => { Promise.resolve(tnt.ikariam?.do?.troops?.refresh?.()).catch(() => false); }, (ev.inSec + 3) * 1000);
             }
             const st = tnt.data.storage, ledger = (st.troopLedger ||= { done: {}, entries: [] });
+            if (unbookEarly(st.troopMoves, ledger, st.city || {}, now)) { tnt.core.storage.save(); tnt.debug?.report?.('troops: early arrival taken back', { at: new Date().toTimeString().slice(0, 8) }); }
             try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ }   // the tables must show every move of the new list, not only the ones that changed a count (Ronny 2026-12-26: the second deployment was missing)
             if (bookDepartures(st.troopMoves.events, ledger, st.city || {}, now)) { tnt.core.storage.save(); try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ } tnt.debug?.report?.('troops: departures booked', { at: new Date().toTimeString().slice(0, 8), entries: ledger.entries.slice(-6) }); }
         }));

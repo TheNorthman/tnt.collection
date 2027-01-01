@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.6.0-dev.105
+// @version      3.6.0-dev.106
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3968,7 +3968,7 @@
       if (!sum(tr.army) && !sum(tr.fleet)) continue;
       const to = cities[ev.to?.id], from = cities[ev.from?.id];
       if (to && to.army !== void 0 && readAt(to, tr) <= ev.arriveAt && applyTransfer(to, tr, 1)) {
-        ledger2.entries.push({ at: now, cityId: String(ev.to.id), sign: 1, tr });
+        ledger2.entries.push({ at: now, cityId: String(ev.to.id), sign: 1, tr, id: ev.id });
         changed = true;
       }
       if (from && !ledger2.dep?.[ev.id] && String(ev.from?.id) !== String(ev.to?.id) && leftBy(from, tr) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) {
@@ -3979,6 +3979,18 @@
     ledger2.entries = ledger2.entries.filter((e) => now - e.at < 6 * 3600 * 1e3).slice(-60);
     Object.keys(ledger2.done).forEach((k) => {
       if (now - ledger2.done[k] > 24 * 3600 * 1e3) delete ledger2.done[k];
+    });
+    return changed;
+  }
+  function unbookEarly(store2, ledger2, cities, now = Date.now()) {
+    const coming = new Map((store2?.events || []).filter((e) => e.id && (e.loading || e.arriveAt > now + 5e3)).map((e) => [e.id, String(e.to?.id)]));
+    let changed = false;
+    ledger2.entries = (ledger2.entries || []).filter((b) => {
+      if (b.sign !== 1 || !b.id || coming.get(b.id) !== b.cityId) return true;
+      delete ledger2.done?.[b.id];
+      const city = cities[b.cityId];
+      if (city && readAt(city, b.tr) <= b.at && applyTransfer(city, b.tr, -1)) changed = true;
+      return false;
     });
     return changed;
   }
@@ -7703,6 +7715,10 @@
           }, (ev.inSec + 3) * 1e3);
         }
         const st = tnt.data.storage, ledger2 = st.troopLedger || (st.troopLedger = { done: {}, entries: [] });
+        if (unbookEarly(st.troopMoves, ledger2, st.city || {}, now)) {
+          tnt.core.storage.save();
+          tnt.debug?.report?.("troops: early arrival taken back", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8) });
+        }
         try {
           tnt.dataCollector.show();
         } catch (err) {

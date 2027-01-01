@@ -48,11 +48,26 @@ export function settleArrivals(store, ledger, cities, now = Date.now()) {
         if (!sum(tr.army) && !sum(tr.fleet)) continue;
         const to = cities[ev.to?.id], from = cities[ev.from?.id];
         // the target counts only if its troops were read before the arrival, the origin only if they were read before the move left
-        if (to && to.army !== undefined && readAt(to, tr) <= ev.arriveAt && applyTransfer(to, tr, +1)) { ledger.entries.push({ at: now, cityId: String(ev.to.id), sign: 1, tr }); changed = true; }
+        if (to && to.army !== undefined && readAt(to, tr) <= ev.arriveAt && applyTransfer(to, tr, +1)) { ledger.entries.push({ at: now, cityId: String(ev.to.id), sign: 1, tr, id: ev.id }); changed = true; }
         if (from && !ledger.dep?.[ev.id] && String(ev.from?.id) !== String(ev.to?.id) && leftBy(from, tr) <= (ev.firstSeen || now) && applyTransfer(from, tr, -1)) { ledger.entries.push({ at: now, cityId: String(ev.from.id), sign: -1, tr }); changed = true; }
     }
     ledger.entries = ledger.entries.filter(e => now - e.at < 6 * 3600 * 1000).slice(-60);
     Object.keys(ledger.done).forEach(k => { if (now - ledger.done[k] > 24 * 3600 * 1000) delete ledger.done[k]; });
+    return changed;
+}
+
+// An arrival booked too early is taken back: the game's newer list still shows that move on its way to the same town (its first
+// time was the end of loading, not the arrival). A town read since the booking already has the game's own count and stays.
+export function unbookEarly(store, ledger, cities, now = Date.now()) {
+    const coming = new Map((store?.events || []).filter(e => e.id && (e.loading || e.arriveAt > now + 5000)).map(e => [e.id, String(e.to?.id)]));
+    let changed = false;
+    ledger.entries = (ledger.entries || []).filter(b => {
+        if (b.sign !== 1 || !b.id || coming.get(b.id) !== b.cityId) return true;
+        delete ledger.done?.[b.id];
+        const city = cities[b.cityId];
+        if (city && readAt(city, b.tr) <= b.at && applyTransfer(city, b.tr, -1)) changed = true;
+        return false;
+    });
     return changed;
 }
 
