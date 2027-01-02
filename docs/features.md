@@ -1,6 +1,6 @@
-# TNT Collection 3.6.0: features
+# TNT Collection 3.7.0: features
 
-State: release 3.6.0 (2026-12-28) plus the dev builds on branch `claude.ai` up to 3.6.0-dev.131 (2027-01-01). Every dev build has its own entry in `CHANGELOG.md` (Unreleased); nothing in the dev sections is accepted until Ronny says "resolved".
+State: release 3.7.0 (2027-01-02), built from 3.6.0-dev.1 to dev.138. The dev number of each change is in `CHANGELOG.md` (3.7.0). A change counts as accepted only where Ronny said so; much of the towns-abroad and map work is not yet confirmed in the game.
 
 TNT Collection adds an overview of all your cities to Ikariam and removes some clutter. Everything is switched on or off in **TNT Options** (the link in the top bar, next to the server time). **Close and refresh** applies the changes.
 
@@ -66,8 +66,8 @@ One column per building type, one row per city, with the level of each building.
 
 The tour switches through your cities with the game's own city-change request, waits 1.5 seconds between cities and returns to the city you started in. The data of each city is also updated from the game's replies whenever you visit it normally, so the tour is only needed to refresh cities you have not opened for a while.
 
-## Towns abroad (3.6.0 dev builds, dev.74 to dev.131)
-A "town abroad" is a town in the game's town list that is not yours: a town you occupy, or a foreign town where your units stand. Most of this section has not been confirmed in the game yet; `CHANGELOG.md` says so per dev build.
+## Towns abroad (new in 3.7.0)
+A "town abroad" is a town in the game's town list that is not yours: a town you occupy, or a foreign town where your units stand. Most of this section has not been confirmed in the game yet; `CHANGELOG.md` says so per change.
 
 - **Abroad rows**: foldable rows on top of the Resources, Buildings, Army and Navy tables, in the same columns. They stay visible when the panel is minimized. Towns are sorted by resource like your own, the name switches to the town, and the town on screen and a building under way have the same colours as your own towns. A town you occupy has a red tint, other towns a blue one. "?" means TNT has not seen the figure; abroad towns are not added to the Total row.
 - **What a cell shows**: your units and ships standing there per home town, units on their way (green "+N"), buildings (after the town has been opened from inside), mine levels, and in the Resources table what you have pillaged from the town (from the stored combat reports). Units are read from the game's "Occupied Town" window: when you open it, when you unfold the list (towns not read for 10 minutes), with "Read again", and again when units leave, turn back or arrive.
@@ -76,7 +76,7 @@ A "town abroad" is a town in the game's town list that is not yours: a town you 
 - **Send missing**: right click an army or navy button to pick one of your towns that has the units the army or navy is short of; picking it sends them.
 - **Options** (City tab, "Towns abroad", all on): Abroad rows, Compare with the town's garrison, Show what was pillaged.
 
-## World view and island view (3.6.0 dev builds, dev.40 to dev.130)
+## World view and island view (new in 3.7.0)
 - **Army and navy buttons**: on the world view above each island where you have units, and on the island view beside each town where you have units. They are split like the table handles (full, incomplete, units outside the set) and have the same colours; hover one for the town and its units. Drag one onto another town or island. Dropping them opens a table with the units and a number for each (mouse wheel changes it, Shift by 10); the green button sends.
 - **Missions from a drop** (dev.133, dev.137): army or navy buttons dropped on another player's town (island view) open the unit table with the game's picture and name for each mission: Pillage, Occupy town, Defend town, or for ships Occupy port and Defend port. The first lies under the pointer; **a click on a picture sends that mission**. A mission that is not possible is greyed out. Extra trade ships are the last column (all free ones for Pillage unless a number is typed). Units in a town abroad can be dragged too, when the game allows the mission from there. The game's own form is read and sent back.
 - **Enemies on the world view**: one chip per island with the enemy's name and towns, for players marked enemy in the Intelligence Center. Your own town names use your colour, towns abroad the owner's colour.
@@ -85,7 +85,7 @@ A "town abroad" is a town in the game's town list that is not yours: a town you 
 - **Where the tables show**: Options > General, "Show the tables in": Town view (own and foreign towns), Island view, World view (all on).
 - **Options**: Island tab: Army and Navy buttons, Player names on town labels, Chip style town labels. World tab: Army and Navy buttons, Enemy chips.
 
-## Other changes, dev.38 to dev.131
+## Other changes in 3.7.0
 - **Sending is always real**: the two dry run options are gone (dev.38).
 - **Data store**: most figures TNT reads are now saved with the time they were seen and read back through one API, so they survive page reloads and update as soon as the game shows them (dev.47 to dev.72). Details: `docs/architecture/api.md` and `data-store.md`.
 - **Saves are picked up**: the Academy's and the Town Hall's scientists and workers, the Temple's priests and the Trading Post's own offers update when the game accepts them. Full Academies are marked without opening each one (the places come from the Academy level until the game's figure is seen).
@@ -374,7 +374,7 @@ The **Navy** table has the same handles for a Big Full Navy: 35 Steam Rams, 84 B
 
 **Profiler (dev builds only, dev.134)**: the "Copy report for Claude" report has a `## profiler (tnt.perf)` section with timings and call counts of TNT's functions, timers, observers, handlers, JSON/storage and jQuery work, plus browser long tasks and how much of each was TNT. See `docs/profiling.md`.
 
-## Other changes in the dev builds after 3.6.0 (3.6.0-dev.1 to dev.37)
+## More changes in 3.7.0 (dev.1 to dev.37)
 - **Transport cells** (dev.5, dev.19, dev.20): the time shown is the earliest real arrival; Army and Navy cells show up to 5 transport lines laid out as in the Resources table, soonest on top, and rows keep their height.
 - **Town Hall growth** (dev.21): the figure read last wins (Town Hall or Tavern), and opening a Town Hall updates the tables at once.
 - **Occupiers and blockaders** (dev.1-4) become tracked players, see Known limitations.
