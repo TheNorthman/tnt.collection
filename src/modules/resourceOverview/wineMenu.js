@@ -6,7 +6,7 @@ import { planWine } from '../../shared/wineLevel.js';
 import { moodForSatisfaction, moodFace, faceImg } from '../../shared/mood.js';
 
 const HEADER = '#tnt_resources_table [data-cityinfo="happinessHeader"]';
-const cityName = (id) => tnt.data.storage.city?.[id]?.name || String(id);
+const cityName = (id) => tnt.ikariam.get.city.own(id)?.name || String(id);
 const slotOf = (city, building) => [...(city?.buildings?.[building] || [])].sort((a, b) => (parseInt(b.level) || 0) - (parseInt(a.level) || 0))[0]?.position ?? null;
 const num = (n) => Math.round(n).toLocaleString('en-US');
 const ROW_COLOR = { busy: '#fff0b0', ok: '#c4e6a6', failed: '#f4bcb2' };
@@ -43,7 +43,7 @@ async function planWindow(ids, mode) {
     };
     const rows = [];
     for (const id of ids) {
-        const city = tnt.data.storage.city?.[id];
+        const city = tnt.ikariam.get.city.own(id);
         const tavernPosition = slotOf(city, 'tavern'), townHallPosition = slotOf(city, 'townHall') ?? 0;
         if (tavernPosition === null) { rows.push({ id, note: 'no Tavern' }); continue; }
         body.textContent = `Reading ${cityName(id)}…`;

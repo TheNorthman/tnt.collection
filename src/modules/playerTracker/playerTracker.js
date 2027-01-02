@@ -96,7 +96,7 @@ function observeNow() {
     } catch (e) { /* ignore */ }
     // our own player name: the owner of one of our towns on the island on screen (used to draw ourselves in the graph)
     try {
-        const ownIds = Object.keys(tnt.data.storage.city || {});
+        const ownIds = tnt.ikariam.get.city.ownIds();
         const mine = (island.cities || []).find(c => c && c.ownerName && ownIds.includes(String(c.id)));
         const ownRow = island.mine && (island.mine.players || []).find(p => p && p.own && p.name);   // the mine table marks our own row
         const myName = mine ? mine.ownerName : (ownRow ? ownRow.name : null);
@@ -113,7 +113,7 @@ function observeNow() {
     // every other player on an island where the viewer has a town is followed automatically (stopping a player puts the name on the ignore list)
     if (opt('icAutoFollow', true) !== false && ownIslandIds().has(island.id)) {
         const ignored = (tnt.data.storage.playerTracker.ignored ||= {});
-        for (const ref of islandPlayerRefs(island, Object.keys(tnt.data.storage.city || {}))) {
+        for (const ref of islandPlayerRefs(island, tnt.ikariam.get.city.ownIds())) {
             if (findRecord(db(), ref) || ignored[refKey(ref)] || ignored[key(ref.name)]) continue;
             const rec = Object.assign(newRecord(ref.name, Date.now(), ref.kind === 'avatar' ? null : numId(ref.id)), { auto: true });
             if (ref.kind === 'avatar') rec.avatarId = ref.id;
@@ -176,7 +176,7 @@ const GOODS = { 1: 'wine', 2: 'marble', 3: 'crystal', 4: 'sulfur' };
 const goodIcon = (d) => { const f = d.kind === 'wood' ? 'wood' : GOODS[d.good]; return f ? `<img src="/cdn/all/both/resources/icon_${f}.png" alt="" style="height:16px;width:auto;vertical-align:middle;margin-right:4px;" onerror="this.remove()">` : ''; };
 const ago = (t, now = Date.now()) => { const m = Math.max(0, Math.round((now - t) / 60000)); if (m < 60) return `${m}m`; const h = Math.round(m / 60); if (h < 48) return `${h}h`; const d = Math.round(h / 24); if (d < 14) return `${d}d`; return `${Math.round(d / 7)}w`; };
 // own town on an island (stored cities carry islandId): the mine dialog and the island view only open from there
-const ownCityOn = (islandId) => { const c = tnt.data.storage.city || {}; const id = Object.keys(c).find(k => c[k] && c[k].islandId === islandId); return id ? Number(id) : null; };
+const ownCityOn = (islandId) => { const c = tnt.ikariam.get.city.own(); const id = Object.keys(c).find(k => c[k] && c[k].islandId === islandId); return id ? Number(id) : null; };
 const allyLink = (rec) => (rec.allyTag ? (rec.allyId ? `<a class="tntPtGo" data-go-ally="${rec.allyId}" title="Open the alliance page">${esc(rec.allyTag)}</a>` : esc(rec.allyTag)) : `<span style="color:${COLOR.dim}">-</span>`);
 const nameLink = (name) => `<a class="tntPtGo" data-go-highscore="${esc(name)}" title="Find ${esc(name)} in the highscore">${esc(name)}</a>`;
 const islandLink = (name, d) => d.islandId ? `<a class="tntPtGo" data-go-island="${d.islandId}" title="Open this island">${esc(name)}</a>` : esc(name);
@@ -293,7 +293,7 @@ function box(rec) {
 }
 // ---- Intelligence Center: dashboard of island frames and player frames, island dashboard, player detail ----
 let nav = { v: 'dash' };   // { v: 'dash' } | { v: 'messages' } | { v: 'island', id } | { v: 'player', name } | { v: 'battles' } | { v: 'battle', key }
-const ownIslandIds = () => new Set(Object.values(tnt.data.storage.city || {}).map(c => c && c.islandId).filter(Boolean));
+const ownIslandIds = () => new Set(Object.values(tnt.ikariam.get.city.own()).map(c => c && c.islandId).filter(Boolean));
 const PALETTE = ['#8fb8e0', '#f2c744', '#c79ee0', '#ea9b6b', '#7fd0cf', '#e0a0b8', '#b5c97a', '#a5a5d8'];
 // vacation / inactive badge from the island view's town status (shown next to the name; the frame is dimmed a little)
 const awayTip = (rec) => { const a = awayStatus(rec); if (!a) return '';
@@ -393,7 +393,7 @@ function spark(rec) {
 const crumbs = (...parts) => `<div class="tntPt" style="margin:0 0 4px;position:relative;display:flex;align-items:center;min-height:28px"><input type="button" class="button tntPtBack" style="position:relative;z-index:1" value="\u25C0 Intelligence Center" />${parts.length ? `<b style="position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:15px;color:#542C0F;pointer-events:none">${parts.join(' &rsaquo; ')}</b>` : ''}</div>`;
 
 function ownIslandList(recs) {
-    const city = tnt.data.storage.city || {}, map = new Map();
+    const city = tnt.ikariam.get.city.own(), map = new Map();
     Object.values(city).forEach(c => { if (c && c.islandId) { const o = map.get(c.islandId) || { id: c.islandId, towns: [] }; o.towns.push(c.name || ''); map.set(c.islandId, o); } });
     return [...map.values()].map(o => { const sum = islandSummary(recs, o.id); const meta = (sum.mines.wood || sum.mines.tradegood || {}).d || null; return { ...o, sum, meta }; });
 }
@@ -402,12 +402,12 @@ const islandTitle = (isl) => (isl.meta ? `${esc(isl.meta.islandName || 'island '
 const luxIcon = (good) => goodIcon({ kind: 'tradegood', good }).replace('margin-right:4px;', 'margin-right:2px;').replace('height:16px', 'height:14px');
 const islandIcons = (isl) => { const m = (isl.sum && isl.sum.mines) || {}; const d = m.tradegood && m.tradegood.d; return d ? luxIcon(d.good) : ''; };
 // the luxury good of an island by its coordinates (stored once per island, also for islands where only a battle happened)
-const luxOfCity = (cityId) => { const c = (tnt.data.storage.city || {})[cityId], m = c && /(\d+)\s*:\s*(\d+)/.exec(c.cityIslandCoords || ''); return m ? luxOfCoords(m[1], m[2]) : ''; };
+const luxOfCity = (cityId) => { const c = tnt.ikariam.get.city.own(cityId), m = c && /(\d+)\s*:\s*(\d+)/.exec(c.cityIslandCoords || ''); return m ? luxOfCoords(m[1], m[2]) : ''; };
 const luxOfCoords = (x, y) => { const isl = (tnt.data.storage.island || {})[`${x}:${y}`]; return isl && isl.tradegoodType ? luxIcon(isl.tradegoodType) : ''; };
 // luxury icon of a place given by coords (x, y) and/or island id (the record of one of our island/town/mine entries)
 const luxOfIsl = (d) => { if (!d) return ''; if (d.x != null) { const i = luxOfCoords(d.x, d.y); if (i) return i; } const isl = d.islandId ? Object.values(tnt.data.storage.island || {}).find(i => i && String(i.id) === String(d.islandId)) : null; return isl && isl.tradegoodType ? luxIcon(isl.tradegoodType) : ''; };
 // luxury icon of a town known only by name: one of our towns, else a town of a tracked player
-const luxOfTownName = (name) => { const n = String(name || '').trim().toLowerCase(); if (!n) return ''; const own = Object.entries(tnt.data.storage.city || {}).find(([, c]) => c && String(c.name || '').toLowerCase() === n); if (own) return luxOfCity(own[0]); for (const r of Object.values(db())) { const t = Object.values(r.towns || {}).find(t => String(t.name || '').toLowerCase() === n); if (t) return luxOfIsl(t); } return ''; };
+const luxOfTownName = (name) => { const n = String(name || '').trim().toLowerCase(); if (!n) return ''; const own = Object.entries(tnt.ikariam.get.city.own()).find(([, c]) => c && String(c.name || '').toLowerCase() === n); if (own) return luxOfCity(own[0]); for (const r of Object.values(db())) { const t = Object.values(r.towns || {}).find(t => String(t.name || '').toLowerCase() === n); if (t) return luxOfIsl(t); } return ''; };
 const weakOn = (recs, id) => recs.filter(r => !r.self && donorRating(r, new Set([id])).kind === 'bad');
 
 // the island frames in the order the user dragged them (storage playerTracker.islandOrder, island ids); new islands go last
@@ -981,7 +981,7 @@ function mapIsland(n, w, own, recs) {
     const list = full || fromSaved;
     const byPlayer = new Map();
     list.forEach(([pn, cn, l, a, st]) => { const k = pn.toLowerCase(); const o = byPlayer.get(k) || { pn, a, towns: [] }; o.towns.push({ cn, l }); byPlayer.set(k, o); });
-    const ownCity = Object.values(tnt.data.storage.city || {}).find(c => c && c.islandId && mine.length && new RegExp(`\\[?${x}\\s*:\\s*${y}\\]?`).test(String(c.cityIslandCoords || '')));
+    const ownCity = Object.values(tnt.ikariam.get.city.own()).find(c => c && c.islandId && mine.length && new RegExp(`\\[?${x}\\s*:\\s*${y}\\]?`).test(String(c.cityIslandCoords || '')));
     const players = [...byPlayer.values()].sort((a, b) => b.towns.length - a.towns.length);
     return `<div style="display:flex;justify-content:space-between;align-items:center"><b>Island [${x}:${y}]</b><input type="button" class="button tntMapClear" value="Legend" /></div>
       ${mine.length ? `<div style="color:#1b8f1b">Your towns here: ${mine.map(o => esc(o.name)).join(', ')}${ownCity ? ` <a class="tntPtGo" data-go-idash="${ownCity.islandId}">island dashboard</a>` : ''}</div>` : ''}
@@ -996,7 +996,7 @@ function mapTip(n) {
     const x = Math.floor(n / 100), y = n % 100;
     const here = mapShown(w).filter(t => t.x === x && t.y === y);
     const hidden = w.towns.filter(t => t.x === x && t.y === y).length - here.length;
-    const mine = Object.values(tnt.data.storage.city || {}).filter(c => { const m = c && /(\d+)\s*:\s*(\d+)/.exec(String(c.cityIslandCoords || '')); return m && +m[1] === x && +m[2] === y; });
+    const mine = Object.values(tnt.ikariam.get.city.own()).filter(c => { const m = c && /(\d+)\s*:\s*(\d+)/.exec(String(c.cityIslandCoords || '')); return m && +m[1] === x && +m[2] === y; });
     const players = new Map();
     here.forEach(t => { const r = find(t.pn), k = r ? rk(r) : t.pn; const o = players.get(k) || { r, name: r ? r.name : t.pn, ally: (r && r.allyTag) || t.a, towns: [] }; o.towns.push(t); players.set(k, o); });
     const st = (p) => (p.r ? stateOf(p.r) : '?');
@@ -1019,7 +1019,7 @@ function mapTip(n) {
 function mapView() {
     const root = tnt.data.storage.playerTracker || {}, w = root.world, recs = db();
     const own = [];
-    Object.values(tnt.data.storage.city || {}).forEach(c => { const m = c && /(\d+)\s*:\s*(\d+)/.exec(String(c.cityIslandCoords || '')); if (m) own.push({ x: +m[1], y: +m[2], name: c.name || '' }); });
+    Object.values(tnt.ikariam.get.city.own()).forEach(c => { const m = c && /(\d+)\s*:\s*(\d+)/.exec(String(c.cityIslandCoords || '')); if (m) own.push({ x: +m[1], y: +m[2], name: c.name || '' }); });
     const C = 7;
     let svg = '';
     if (w) {
@@ -1067,7 +1067,7 @@ function playerDetail(rec) {
 
 // ---- Battles: combat reports stored from the Military window (list and report pages are read when the game shows them) ----
 const bstore = () => { const r = (tnt.data.storage.battles ||= { battles: {} }); r.battles ||= {}; let n = cleanBattles(r); n += pruneBattles(r, Number(opt('icBattleKeepDays', 365))); if (n) save(); return r; };
-const ownTownNames = () => Object.values(tnt.data.storage.city || {}).map(c => c && c.name).filter(Boolean);
+const ownTownNames = () => Object.values(tnt.ikariam.get.city.own()).map(c => c && c.name).filter(Boolean);
 const OUT_STYLE = { won: ['Won', '#1d7a1d'], lost: ['Lost', '#b52a2a'], draw: ['Draw', '#5d6670'], missing: ['Missing', '#b52a2a'], '?': ['?', '#8a7a5a'] };
 const outChip = (b) => { const o = OUT_STYLE[outcomeOf(b, ownTownNames())]; return `<b style="color:${o[1]}">${o[0]}</b>`; };
 const playerLinkName = (name) => (name && find(name) ? `<a class="tntPtGo" data-go-player="${esc(rk(find(name)))}" style="color:#542C0F;font-weight:bold">${esc(name)}</a>` : esc(name || '?'));
@@ -1244,7 +1244,7 @@ export function optionsHtml() {
 // div.dynamic in the HTML of a view into a box of the left side list, titled by its h3.header, next to the #mainview of the same view. So the dialog's HTML
 // carries a div.dynamic#tntMapSide; later changes (an island click) only rewrite that box's content in place.
 let sideBroken = false;   // set when the game did not make the box: the panel then stays inside the window
-const mapOwn = () => { const own = []; Object.values(tnt.data.storage.city || {}).forEach(c => { const m = c && /(\d+)\s*:\s*(\d+)/.exec(String(c.cityIslandCoords || '')); if (m) own.push({ x: +m[1], y: +m[2], name: c.name || '' }); }); return own; };
+const mapOwn = () => { const own = []; Object.values(tnt.ikariam.get.city.own()).forEach(c => { const m = c && /(\d+)\s*:\s*(\d+)/.exec(String(c.cityIslandCoords || '')); if (m) own.push({ x: +m[1], y: +m[2], name: c.name || '' }); }); return own; };
 const sideKind = () => (nav.v === 'map' && !!(tnt.data.storage.playerTracker || {}).world ? 'map' : nav.v === 'graphs' ? 'graphs' : 'nav');
 const sideWanted = () => !sideBroken;
 // a dashboard area in its own frame that folds in and out; the state is remembered (storage playerTracker.fold)
@@ -1520,7 +1520,7 @@ export function copyTextForView(now = Date.now()) {
 }
 export function overviewText(now = Date.now()) {
     const recs = Object.values(db()), L = [];
-    const city = tnt.data.storage.city || {}, own = ownIslandIds();
+    const city = tnt.ikariam.get.city.own(), own = ownIslandIds();
     L.push(`TNT player overview, ${when(now)}`, '', `YOUR ISLANDS (${own.size})`);
     for (const id of own) {
         const mines = ['wood', 'tradegood'].map(kind => { for (const r of recs) { const d = r.donations[`${id}:${kind}`]; if (d) return d; } return null; });
@@ -1725,7 +1725,7 @@ export const playerTrackerModule = {
         document.addEventListener('dragstart', onDrag, true); document.addEventListener('dragover', onDrag, true); document.addEventListener('drop', onDrag, true); document.addEventListener('dragend', onDrag, true);
         try { fillHighscore(); } catch (e) { /* ignore */ }
         tnt.debug?.probe?.('me: name detection', () => {
-            const island = tnt.ikariam.get.island.current(), ownIds = Object.keys(tnt.data.storage.city || {});
+            const island = tnt.ikariam.get.island.current(), ownIds = tnt.ikariam.get.city.ownIds();
             const recs = Object.values(db());
             return {
                 island: island ? { id: island.id, name: island.name, cities: (island.cities || []).map(c => ({ id: c.id, name: c.name, owner: c.ownerName, own: ownIds.includes(String(c.id)) })) } : null,

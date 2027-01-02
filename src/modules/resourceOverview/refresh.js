@@ -10,4 +10,4 @@ export function drawSoon() {
     timer = setTimeout(() => { timer = null; if (tnt.dataCollector.drawn === drawnAtChange) try { tnt.dataCollector.show(); } catch (e) { tnt.core.debug?.warn?.(`[TNT] tables not drawn: ${e && e.message}`, 1); } }, 0);
 }
 tnt.core.bus.on('ikariam:city.changed', () => drawSoon());   // the current town is marked, abroad towns too
-tnt.core.bus.on('ikariam:data.changed', (e) => { const abroad = (e.payload.fields || []).some(f => (f.startsWith('abroad.') || f.startsWith('foreign.'))); if ((abroad || tnt.data.storage.city?.[e.payload.cityId]) && !e.payload.batch) drawSoon(); });
+tnt.core.bus.on('ikariam:data.changed', (e) => { const abroad = (e.payload.fields || []).some(f => (f.startsWith('abroad.') || f.startsWith('foreign.'))); if ((abroad || tnt.ikariam.get.city.own(e.payload.cityId)) && !e.payload.batch) drawSoon(); });

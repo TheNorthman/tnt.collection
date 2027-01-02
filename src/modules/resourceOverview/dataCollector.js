@@ -56,7 +56,7 @@ tnt.dataCollector = {
     },
 
     islandOfCity(cityId) {
-        const m = /(\d+)\s*:\s*(\d+)/.exec(tnt.data.storage.city?.[cityId]?.cityIslandCoords || '');
+        const m = /(\d+)\s*:\s*(\d+)/.exec(tnt.ikariam.get.city.own(cityId)?.cityIslandCoords || '');
         return m ? (tnt.data.storage.island?.[`${m[1]}:${m[2]}`] ?? null) : null;
     },
 
@@ -297,7 +297,7 @@ tnt.dataCollector = {
     getMergedBuildingColumns(buildingColumns) {
         // Determine which building columns are used in any city
         const usedColumns = buildingColumns.filter(function (col) {
-            const cities = Object.values(tnt.data.storage.city);
+            const cities = Object.values(tnt.ikariam.get.city.own());
             if (col.key === 'palace' || col.key === 'palaceColony') {
                 return cities.some(city =>
                     (city.buildings?.['palace']?.length > 0) ||
@@ -357,7 +357,7 @@ tnt.dataCollector = {
         mergedColumns.forEach(col => {
             let total = 0;
 
-            Object.values(tnt.data.storage.city || {}).forEach(city => {
+            Object.values(tnt.ikariam.get.city.own()).forEach(city => {
                 if (!city.buildings) return;
 
                 if (col.key === 'palaceOrColony') {
@@ -379,7 +379,7 @@ tnt.dataCollector = {
 
     sortCities() {
         var list = {};
-        var cities = tnt.data.storage.city || {};
+        var cities = tnt.ikariam.get.city.own();
         $.each(cities, (cityID, value) => {
             if (value && typeof value.producedTradegood !== 'undefined') {
                 list[cityID] = value.producedTradegood;

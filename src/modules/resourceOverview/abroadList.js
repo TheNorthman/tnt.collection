@@ -38,7 +38,7 @@ function towns() {
     }), (t) => (t.x != null ? goodOfCoords(st, t.x, t.y) : null), ownGoods);
 }
 
-const homeName = (id) => { const c = tnt.data.storage.city?.[id]; return c ? c.cityName || c.name || String(id) : `town ${id}`; };
+const homeName = (id) => { const c = tnt.ikariam.get.city.own(id); return c ? c.cityName || c.name || String(id) : `town ${id}`; };
 const ago = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 60 ? `${m} min` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`; };
 const lux = (good) => (good ? `<img src="/cdn/all/both/resources/icon_${good === 'crystal' ? 'glass' : good}.png" alt="${good}" style="height:14px;vertical-align:middle;margin-right:3px">` : '');
 
@@ -202,7 +202,7 @@ export function withAbroad(html, type) {
     let rows = title;
     if (open) {
         const battles = type === 'resources' && option('abroadLoot') && tnt.data.storage.battles?.battles ? sortedBattles(tnt.data.storage.battles) : [];
-        const ownNames = Object.values(tnt.data.storage.city || {}).map(c => c && c.name).filter(Boolean);
+        const ownNames = Object.values(tnt.ikariam.get.city.own()).map(c => c && c.name).filter(Boolean);
         const seenTowns = tnt.ikariam.get.military?.foreignTowns?.() || {};
         const settings = tnt.settings.getResourceDisplaySettings?.() || {};
         for (const t of list) {

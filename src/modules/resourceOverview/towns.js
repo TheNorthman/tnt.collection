@@ -102,5 +102,5 @@ function fromApi(id, record) {
 export const costsOf = (id) => figures(id).costs || {};
 export const queueOf = (id) => figures(id).queue?.items || [];
 
-export const town = (id) => fromApi(id, tnt.data?.storage?.city?.[id]);
-export const towns = () => Object.fromEntries(Object.entries(tnt.data.storage.city || {}).map(([id, record]) => [id, fromApi(id, record)]));
+export const town = (id) => fromApi(id, tnt.ikariam.get.city.own(id));
+export const towns = () => Object.fromEntries(Object.entries(tnt.ikariam.get.city.own()).map(([id, record]) => [id, fromApi(id, record)]));

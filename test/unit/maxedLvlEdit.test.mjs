@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { withOwnTowns } from './ownTowns.mjs';
 globalThis.GM_info = { script: { version: 'TEST' } };
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.location = { hostname: 's1-xx.ikariam.gameforge.com' };
@@ -15,6 +16,7 @@ const { TNT_BUILDING_DEFINITIONS } = await import("../../src/ikariam/static/buil
 tnt.core.storage = { save() {} };
 tnt.citySwitcher = { isActive: false, visitedCities: [] };
 tnt.ikariam = { get: { city: { current: () => ({ id: 1 }) } } };
+withOwnTowns(tnt);
 tnt.utils = { calculateProduction: () => ({ wood: 0, wine: 0, marble: 0, crystal: 0, sulfur: 0 }) };
 tnt.dataCollector = {
   sortCities: () => ['1'], getIcon: () => '<i></i>', checkMinMax: () => '',

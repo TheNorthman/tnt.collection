@@ -124,7 +124,7 @@ function lift(tiles) {
 // The island's town labels: "player - town" for other players' towns (bold red for those marked enemy in the Intelligence Center), and,
 // if chosen, TNT's chip as on the world view: own towns green, others in their player's colours, a green dot where we can open the town
 function nameTowns() {
-    const players = tnt.data.storage.playerTracker?.players || {}, own = tnt.data.storage.city || {};
+    const players = tnt.data.storage.playerTracker?.players || {}, own = tnt.ikariam.get.city.own();
     const names = option('islandOwnerNames'), chips = tnt.settings.get('islandChipLabels', false) === true;
     let open = new Set();
     try { open = new Set((tnt.ikariam.get.city.list() || []).map(c => Number(c.id))); } catch (e) { /* town list not there yet */ }
@@ -203,12 +203,12 @@ function offerTown(x, y, kind, from, townId, at, index, name) {
     try { cities = tnt.ikariam.get.city.list() || []; } catch (e) { /* town list not there yet */ }
     const to = cities.find(c => Number(c.id) === townId);
     // another player's town: the game's missions (Pillage, Occupy, Defend). From a town abroad too: the game's form decides if that is allowed
-    if (!to && !tnt.data.storage.city?.[townId]) {
+    if (!to && !tnt.ikariam.get.city.own(townId)) {
         missionPanel(x, y, { kind, stack, box, to: { id: townId, name }, done: drawIsland });
         return;
     }
     // units can go to our own towns, and from our own towns also to a town we hold
-    const own = !!tnt.data.storage.city?.[townId];
+    const own = !!tnt.ikariam.get.city.own(townId);
     const why = !to ? 'This town is not in your town list' : !own && !stack.own ? 'Bring them home first' : null;
     if (why) menu(x, y, [{ label: why, off: true, run() {} }, { label: 'Cancel', run() {} }]);
     else askUnits(x, y, kind, stack, box, { id: townId, name: to.name }, drawIsland);

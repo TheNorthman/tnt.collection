@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Modules ask the API which towns are ours (3.7.0-dev.21)
+- The tables, tooltips, Intelligence Center, world view buttons and the rest now get the list of own towns from the API (`get.city.own()`), not from TNT's saved records. Nothing should look different.
+
 ### The last old page reader is gone (3.7.0-dev.20)
 - Buildings come from the game's own data only; TNT no longer scans the city page for them, and no longer keeps records of foreign or spied towns that nothing read.
 

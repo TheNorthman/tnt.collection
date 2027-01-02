@@ -96,6 +96,15 @@ export function createGetters(observer, live = {}, facts = { get: () => null }, 
                     try { const m = /^city_(\d+)$/.exec(String(typeof ikariam !== 'undefined' ? ikariam.model?.relatedCityData?.selectedCity ?? '' : '')); return m ? Number(m[1]) : null; } catch (e) { return null; }
                 },
                 current: () => { const id = cur(); return id === null ? null : freeze({ id, own: observer.cityData(id) !== null }); },
+                // Our own towns as TNT knows them across page loads: who each one is (name, coordinates, luxury good, island)
+                // and its buildings; no figures. own() -> { id: town }, own(id) -> town | undefined. Copies one level deep only (they are
+                // asked for on hover and in loops): read them, do not change what is inside.
+                own: (id) => {
+                    const all = tnt.data?.storage?.city || {};
+                    if (id === undefined) return Object.fromEntries(Object.entries(all).map(([k, v]) => [k, { ...v }]));
+                    return id !== null && all[id] ? { ...all[id] } : undefined;
+                },
+                ownIds: () => Object.keys(tnt.data?.storage?.city || {}),
                 // The town dropdown of the game; before the first reply is read, the game's own list in the page answers
                 list: () => { const c = observer.snapshot().cities ?? modelTowns(); return c ? freeze(c.map(x => ({ id: x.id, name: x.name, coords: x.coords, tradegood: x.tradegood, own: x.relationship === 'ownCity', relationship: x.relationship }))) : null; },
                 // Own city ids in the order the game shows them (Options > Town Order). The model is re-sorted by the game

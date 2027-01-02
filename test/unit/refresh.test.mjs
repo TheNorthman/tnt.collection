@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { withOwnTowns } from './ownTowns.mjs';
 globalThis.GM_info = { script: { version: 'TEST' } };
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 const { tnt } = await import('../../src/core/tnt.js');
 await import('../../src/core/bus.js');
 tnt.data = { storage: { city: { 1: {} } } };
 tnt.dataCollector = { drawn: 0, show() { this.drawn++; } };
+withOwnTowns(tnt);
 const { drawSoon } = await import('../../src/modules/resourceOverview/refresh.js');
 const change = (more = {}) => tnt.core.bus.emit('ikariam:data.changed', { cityId: 1, fields: ['x'], ...more }, 'ikariam');
 const wait = () => new Promise(r => setTimeout(r, 5));

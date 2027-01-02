@@ -923,7 +923,7 @@ tnt.tableBuilder = {
     // { level, approx, items: [{ resource, value }], time } or null. approx = scaled from another city's reducer levels.
     // A value of null means "needs scaling but the world discount is not known yet".
     nextCostInfo(cityId, b) {
-        const cities = tnt.data?.storage?.city || {};
+        const cities = tnt.ikariam.get.city.own();
         const own = cities[cityId];
         if (!own) return null;
         const type = b.name;

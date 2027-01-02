@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { withOwnTowns } from './ownTowns.mjs';
 globalThis.GM_info = { script: { version: 'TEST' } };
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.location = { hostname: 's1-xx.ikariam.gameforge.com' };
@@ -7,6 +8,7 @@ globalThis.$ = () => ({});
 const { tnt } = await import('../../src/core/tnt.js');
 tnt.core = { debug: { log() {}, warn() {}, error() {} } };
 await import('../../src/modules/resourceOverview/tableBuilder.js');
+withOwnTowns(tnt);
 tnt.settings = { getMaxedLvl: () => 50 };
 
 test('max-level cell is green, but upgrading (brown) wins', () => {

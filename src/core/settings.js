@@ -65,7 +65,7 @@ tnt.settings = {
         // Highest combined level (sum over the listed building types in one town) over all stored towns; 0 when none has it.
         highestBuildingLevel(types) {
             let best = 0;
-            for (const c of Object.values(tnt.data.storage.city || {})) {
+            for (const c of Object.values(tnt.ikariam.get.city.own())) {
                 const b = c && c.buildings;
                 if (!b) continue;
                 let sum = 0;

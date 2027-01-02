@@ -17,7 +17,7 @@ let selKind = null;               // 'army' | 'fleet'
 let bound = false;
 const TABLES = '#tnt_army_table, #tnt_navy_table';
 const cityName = (id) => {
-    const own = tnt.data.storage.city?.[id]?.name;
+    const own = tnt.ikariam.get.city.own(id)?.name;
     if (own) return own;
     try { return (tnt.ikariam.get.city.list() || []).find(c => String(c.id) === String(id))?.name || String(id); } catch (e) { return String(id); }
 };
@@ -56,7 +56,7 @@ export function paint() {
     });
 }
 const kindOf = (el) => (el.closest('table').id === 'tnt_army_table' ? 'army' : 'fleet');
-const isAbroad = (id) => !tnt.data.storage.city?.[id];
+const isAbroad = (id) => !tnt.ikariam.get.city.own(id);
 // our units standing in a foreign town, by unit code (all home towns together)
 function stationed(townId, kind) {
     const out = {};
@@ -114,7 +114,7 @@ export function bookLeft(city, kind, units, short = {}) {
 
 // the same for an own town by id: its counts are in the data store
 export function bookFrom(townId, kind, units, short = {}) {
-    if (!tnt.data.storage.city?.[townId]) return;
+    if (!tnt.ikariam.get.city.own(townId)) return;
     tnt.ikariam.troopStore.edit([String(townId)], (towns) => bookLeft(towns[townId], kind, units, short));
 }
 
@@ -384,7 +384,7 @@ function missingItem(kind, dstId, box) {
     const coming = {};
     for (const m of troopsTo(tnt.data.storage.troopMoves, Number(dstId))) for (const u of m.unitList) { const c = unitCodeOf(u.css); if (c) coming[c] = (coming[c] || 0) + u.n; }
     const missing = Object.fromEntries(Object.entries(box?.missing || {}).map(([c, n]) => [c, n - (coming[c] || 0)]).filter(([, n]) => n > 0));
-    const plan = fillFrom(missing, Object.keys(tnt.data.storage.city || {}).filter(id => id !== String(dstId)).map(id => ({ id, counts: town(id)?.[kind] })));
+    const plan = fillFrom(missing, tnt.ikariam.get.city.ownIds().filter(id => id !== String(dstId)).map(id => ({ id, counts: town(id)?.[kind] })));
     if (!plan.need) return { label: Object.keys(box?.missing || {}).length ? 'Send missing (already on the way)' : 'Send missing (nothing is missing)', off: true };
     if (!plan.each.length) return { label: 'Send missing (no town has them)', off: true };
     const count = (n) => (n >= plan.need ? `all ${plan.need}` : `${n} of ${plan.need}`);
@@ -475,7 +475,7 @@ function onContext(e) {
     if (unitCell) {
         const code = td.dataset.unit;
         items.push({ label: 'Select this cell', run: () => toggle(cityId, code, kind, true) });
-        items.push({ label: 'Select this unit in every town', run: () => { if (selKind !== kind) sel.clear(); selKind = kind; Object.keys(tnt.data.storage.city || {}).forEach(id => { if (atHome(id, code, kind) > 0) sel.add(`${id}|${code}`); }); paint(); } });
+        items.push({ label: 'Select this unit in every town', run: () => { if (selKind !== kind) sel.clear(); selKind = kind; tnt.ikariam.get.city.ownIds().forEach(id => { if (atHome(id, code, kind) > 0) sel.add(`${id}|${code}`); }); paint(); } });
         items.push({ label: 'Select everything in this town', run: () => { if (selKind !== kind) sel.clear(); selKind = kind; Object.keys(town(cityId)?.[kind] || {}).forEach(c => { if (atHome(cityId, c, kind) > 0) sel.add(`${cityId}|${c}`); }); paint(); } });
     }
     if (cityCell) {
