@@ -411,3 +411,6 @@ Short overview; the exact wording and the dev number of each change are in `CHAN
 
 **Dev report (dev builds only)**
 - "Copy report for Claude" has a profiler section (`tnt.perf`, dev.134-135, see `docs/profiling.md`), lists the game's own requests (dev.38), keeps problems across page reloads (dev.119) and has probes for troop moves and ledger, Town News rows, the training queue, spies and occupied towns. The Storage box of the report bar is updated every minute only while it is open (click it to refresh), and its own work is left out of the profiler numbers.
+
+**Other scripts** (3.7.0-dev.23)
+- Option *Let other scripts read TNT's data* (Options > Other scripts, off by default): other userscripts can read what TNT has seen, never send anything; see `docs/plugins.md`.

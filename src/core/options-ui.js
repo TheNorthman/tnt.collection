@@ -133,6 +133,9 @@ tnt.ui.buildOptionsHtml = function (activeTab = 0) {
                 ['tntAllMuteCinema', settings.muteCinema, 'Mute Cinema videos', 'Start YouTube videos in the Cinema muted. Click the speaker in the player to hear them']
             ])) +
             secNav + secFleet +
+            section('Other scripts', rows([
+                ['tntPublicApi', tnt.settings.get('publicApi', false) === true, 'Let other scripts read TNT\'s data', 'Other userscripts on this page can read what TNT has seen of your account (never send anything). The game\'s own page could read it too. Takes effect at the next page load']
+            ]), false) +
             section('Modules', tnt.core.modules.list().map(m =>
                 row('tntModule_' + m.id, m.enabled, m.name, m.description || '')).join(''), false),
             section('Layout', `
@@ -400,6 +403,7 @@ tnt.events.attachOptionsEventHandlers = function () {
             'tntNotificationSound': 'notificationSound',
             'tntMerchantNavyExpandAll': 'merchantNavyExpandAll',
             'tntFleetAutoRefresh': 'fleetAutoRefresh',
+            'tntPublicApi': 'publicApi',
             'tntTooltipShowIncome': 'tooltipShowIncome',
             'tntTooltipCityOnlyAlone': 'tooltipCityOnlyAlone',
             'tntIcAutoFollow': 'icAutoFollow', 'tntIcAutoBattles': 'icAutoBattles', 'tntIcAutoHighscore': 'icAutoHighscore', 'tntIcOnlineData': 'icOnlineData',

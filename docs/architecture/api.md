@@ -35,8 +35,6 @@ Not yet true:
 | Academy, Tavern and garrison getters and the town list are kept in the observer's memory | They are gone after a page reload (every town, island or world switch), until the game sends them again |
 | Records from earlier versions are still read as a fallback (`tnt.data.storage.city`) | Nothing writes them since 3.7.0-dev.22; they and `src/shared/withFacts.js` go once the store has proven itself |
 | A few modules still read the page themselves (donations on the island, the advisor lists TNT tidies, deployment forms) | Breaks rule 1. `npm run lint:boundaries` counts only the game's globals, not reads of its page elements |
-| Other userscripts cannot reach `tnt.registerPlugin` | TNT runs in the userscript sandbox and exposes nothing to the page; plugins only work when built into TNT |
-| No API version and no "ready" signal for late starters | An add-on cannot say which API it needs, and can miss the `ready` event |
 
 ## The road ahead
 
@@ -46,7 +44,7 @@ One view or figure at a time, each step usable and testable on its own. The orde
 2. ~~**The remaining readers**~~ (done in dev.54-58): Shrine, Barracks/Shipyard counts and training queue, Town News, Workshop, specialty views. Each moves from `viewTweaks` to `src/ikariam/`, without waiting times.
 3. ~~**Beyond the town**~~ (done in dev.63-64): player, research, movements, islands, other players.
 4. **Consumers on the API** (started in dev.65: tables and tooltips get their towns from `resourceOverview/towns.js`; stock, storage and production moved in dev.67, also for the shipping dialog; wine, happiness, growth, scientists, workers and the building queue in dev.69; buildings and Town Hall figures in dev.71, upgrade costs and building view figures in dev.72, troop and ship counts in 3.7.0-dev.9, town name and place, construction, production bonuses and museum treaties in 3.7.0-dev.10; 3.7.0-dev.19: the records hold no figure copies; next: identity and buildings, `legacy-scan.js` went in 3.7.0-dev.20; then the records and `withFacts.js`; 3.7.0-dev.21: modules ask `get.city.own()` / `ownIds()` which towns are ours, only the writers touch the records; 3.7.0-dev.22: nothing writes them any more, `get.city.own()` is built from the store and the old records are a read-only fallback).
-5. **Open the door**: a way in for other userscripts, an API version, a ready signal that late starters also get, `plugins.json` and an on/off switch per plugin.
+5. **Open the door**: done in 3.7.0-dev.23 for outside scripts (`src/core/publicApi.js`: read only, API version 1.0, ready signal, off by default; see `docs/plugins.md`). Left: `plugins.json` and an on/off switch per plugin.
 
 ## When a figure counts as moved
 

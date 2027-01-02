@@ -2,7 +2,7 @@
 
 A plugin is a small script that reads Ikariam data through TNT Collection. It gets a limited, read-only API and cannot touch the script's internals. Where the API is going is in `docs/architecture/api.md`.
 
-**Today a plugin only works when it is built into TNT**: another userscript cannot reach `tnt.registerPlugin` yet.
+`tnt.registerPlugin` only works for plugins built into TNT. **Another userscript** reads TNT through the API on the page, described below.
 
 ```js
 tnt.registerPlugin({
@@ -16,6 +16,29 @@ tnt.registerPlugin({
   destroy() { /* optional */ }
 });
 ```
+
+## From another userscript (API 1.0, TNT 3.7.0-dev.23)
+
+The user must tick **Options > Other scripts > Let other scripts read TNT's data** and reload. It is off by default, because whatever is put on the page can also be read by the game's own scripts.
+
+```js
+// @grant unsafeWindow
+const use = () => {
+  const tnt = unsafeWindow.tntCollection;
+  tnt.onReady(() => console.log(tnt.get.city.list()));
+  tnt.on('data.changed', ({ cityId, fields }) => console.log(cityId, fields, tnt.get.city.resources(cityId)));
+};
+unsafeWindow.tntCollection ? use() : document.addEventListener('tntCollection:api', use, { once: true });
+```
+
+| Member | What it is |
+|---|---|
+| `apiVersion`, `tntVersion` | the version of this API (`1.0`) and of TNT |
+| `get` | the same getters as below, answering with copies |
+| `ready()`, `onReady(fn)` | whether the game has been read; `fn` also runs when it already has |
+| `on(name, fn)` | `ready`, `view.changed`, `city.changed`, `city.refreshed`, `island.refreshed`, `data.changed`; returns a function that unsubscribes |
+
+There are no actions: other scripts cannot send anything through TNT. Written for Tampermonkey in Chromium browsers and not yet tried in the real game; Firefox is not supported yet.
 
 ## The api object
 

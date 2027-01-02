@@ -1,3 +1,4 @@
+import { createPublicApi, publish } from './publicApi.js';
 import { tnt } from './tnt.js';
 // bootstrap.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
@@ -40,6 +41,12 @@ tnt.core.init = function () {
             // Collect city data
             tnt.dataCollector.update();
             tnt.dataCollector.show();
+
+            // other userscripts, when switched on in Options (core/publicApi.js)
+            if (tnt.settings.get('publicApi', false) === true) {
+                try { publish(typeof unsafeWindow !== 'undefined' ? unsafeWindow : window, document, createPublicApi({ get: tnt.ikariam.get, is: tnt.ikariam.is, bus: tnt.core.bus, version: tnt.version, log: (m) => tnt.core.debug.log(m, 2) })); }
+                catch (e) { tnt.core.debug.log(`The API for other scripts could not be offered: ${e && e.message}`, 1); }
+            }
 
             // Apply UI modifications
             tnt.ui.applyUIModifications();

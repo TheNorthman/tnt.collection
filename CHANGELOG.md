@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Other scripts can read TNT's data (3.7.0-dev.23)
+- New option, off by default: Options > Other scripts. With it on, another userscript can read the same figures TNT shows (`window.tntCollection`, read only, API 1.0). See `docs/plugins.md`.
+
 ### The data store keeps the towns (3.7.0-dev.22)
 - TNT no longer writes its own town records. Who a town is and its buildings now come from the data store, so a town shows once the game has sent its data. Records saved by earlier versions are still read as a fallback and are left in place.
 

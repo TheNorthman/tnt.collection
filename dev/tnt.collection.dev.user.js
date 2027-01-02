@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.7.0-dev.22
+// @version      3.7.0-dev.23
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -13,6 +13,7 @@
 // @grant        GM_setValue
 // @grant        GM_log
 // @grant        GM_xmlhttpRequest
+// @grant        unsafeWindow
 // @connect      api.ika-map.com
 // @connect      www.ika-map.com
 // @downloadURL  https://raw.githubusercontent.com/TheNorthman/tnt.collection/claude.ai/dev/tnt.collection.dev.user.js
@@ -473,6 +474,58 @@
     }
   };
 
+  // src/core/publicApi.js
+  var API_VERSION = "1.0";
+  var PUBLIC_NAME = "tntCollection";
+  var EVENTS = ["ready", "view.changed", "city.changed", "city.refreshed", "island.refreshed", "data.changed"];
+  var copy = (v) => v && typeof v === "object" ? JSON.parse(JSON.stringify(v)) : v;
+  function mirror(source) {
+    const out = {};
+    for (const [k, v] of Object.entries(source || {})) {
+      if (typeof v === "function") out[k] = (...args) => copy(v(...args));
+      else if (v && typeof v === "object") out[k] = mirror(v);
+    }
+    return Object.freeze(out);
+  }
+  function createPublicApi({ get, is, bus, version, log = () => {
+  } }) {
+    const safe = (fn, ...args) => {
+      try {
+        fn(...args);
+      } catch (e) {
+        log(`an outside script's handler failed: ${e && e.message}`);
+      }
+    };
+    const ready = () => is.ready() === true;
+    return Object.freeze({
+      apiVersion: API_VERSION,
+      tntVersion: version,
+      get: mirror(get),
+      ready,
+      // runs fn once the first picture of the game has been read, at once when that already happened
+      onReady(fn) {
+        if (typeof fn !== "function") throw new TypeError("onReady(fn) needs a function");
+        if (ready()) {
+          safe(fn);
+          return;
+        }
+        const un = bus.on("ikariam:ready", () => {
+          un();
+          safe(fn);
+        });
+      },
+      // name without the "ikariam:" prefix, one of EVENTS; returns a function that unsubscribes
+      on(name, fn) {
+        if (!EVENTS.includes(name) || typeof fn !== "function") throw new Error(`on(name, fn): name is one of ${EVENTS.join(", ")}`);
+        return bus.on(`ikariam:${name}`, (e) => safe(fn, copy(e.payload)));
+      }
+    });
+  }
+  function publish(page, doc, api2) {
+    page[PUBLIC_NAME] = api2;
+    doc.dispatchEvent(new page.CustomEvent(`${PUBLIC_NAME}:api`));
+  }
+
   // src/core/bootstrap.js
   tnt.core.init = function() {
     document.body.dataset.tnt = "1";
@@ -492,6 +545,13 @@
     tnt.core.options.init();
     tnt.dataCollector.update();
     tnt.dataCollector.show();
+    if (tnt.settings.get("publicApi", false) === true) {
+      try {
+        publish(typeof unsafeWindow !== "undefined" ? unsafeWindow : window, document, createPublicApi({ get: tnt.ikariam.get, is: tnt.ikariam.is, bus: tnt.core.bus, version: tnt.version, log: (m) => tnt.core.debug.log(m, 2) }));
+      } catch (e) {
+        tnt.core.debug.log(`The API for other scripts could not be offered: ${e && e.message}`, 1);
+      }
+    }
     tnt.ui.applyUIModifications();
     tnt.all();
     tnt.citySwitcher.checkAndContinue();
@@ -923,7 +983,9 @@
         ["tntNotificationAdvisors", settings.notificationAdvisors, "Advisor notifications", "Show notifications from your advisors"],
         ["tntNotificationSound", settings.notificationSound, "Notification sound", "Play a sound with advisor notifications"],
         ["tntAllMuteCinema", settings.muteCinema, "Mute Cinema videos", "Start YouTube videos in the Cinema muted. Click the speaker in the player to hear them"]
-      ])) + secNav + secFleet + section("Modules", tnt.core.modules.list().map((m) => row("tntModule_" + m.id, m.enabled, m.name, m.description || "")).join(""), false),
+      ])) + secNav + secFleet + section("Other scripts", rows2([
+        ["tntPublicApi", tnt.settings.get("publicApi", false) === true, "Let other scripts read TNT's data", "Other userscripts on this page can read what TNT has seen of your account (never send anything). The game's own page could read it too. Takes effect at the next page load"]
+      ]), false) + section("Modules", tnt.core.modules.list().map((m) => row("tntModule_" + m.id, m.enabled, m.name, m.description || "")).join(""), false),
       section("Layout", `
                 ${row("tntLayoutMaintain", layoutPrefs.maintainLayout, "Keep my layout", "Auto-save and restore the page layout")}
                 <tr><td colspan="2"><div id="tntLayoutControls">
@@ -1162,6 +1224,7 @@
       "tntNotificationSound": "notificationSound",
       "tntMerchantNavyExpandAll": "merchantNavyExpandAll",
       "tntFleetAutoRefresh": "fleetAutoRefresh",
+      "tntPublicApi": "publicApi",
       "tntTooltipShowIncome": "tooltipShowIncome",
       "tntTooltipCityOnlyAlone": "tooltipCityOnlyAlone",
       "tntIcAutoFollow": "icAutoFollow",
@@ -2498,16 +2561,16 @@
 
   // src/ikariam/troopStore.js
   var TROOP_FIELDS = ["army", "fleet", "militaryUnits", "navy", "militaryAt", "ownedAt", "sentAt", "productionAt"];
-  var copy = (v) => JSON.parse(JSON.stringify(v));
+  var copy2 = (v) => JSON.parse(JSON.stringify(v));
   function createTroopStore({ facts }) {
     const FIELD = "troops.counted";
     const of = (id) => {
       const f = facts.get(id, FIELD);
-      return f ? copy(f.value) : null;
+      return f ? copy2(f.value) : null;
     };
     function edit(ids, fn) {
       const before = Object.fromEntries(ids.map((id) => [id, of(id) || {}]));
-      const towns3 = copy(before);
+      const towns3 = copy2(before);
       const result = fn(towns3);
       for (const id of ids) if (JSON.stringify(towns3[id]) !== JSON.stringify(before[id])) facts.put(id, { [FIELD]: towns3[id] }, { source: "counted" });
       return result;
@@ -4843,11 +4906,11 @@
   }
 
   // src/ikariam/islandStore.js
-  var copy2 = (v) => JSON.parse(JSON.stringify(v));
+  var copy3 = (v) => JSON.parse(JSON.stringify(v));
   function createIslandStore({ facts, isOwnCity = () => false, keep = 60 }) {
     const get = (id) => {
       const f = facts.get(id, "island");
-      return f ? { ...copy2(f.value), observedAt: f.at } : null;
+      return f ? { ...copy3(f.value), observedAt: f.at } : null;
     };
     const all = () => facts.towns().map(get).filter(Boolean);
     function record(island, at) {
@@ -20889,7 +20952,7 @@ ${problems.join("\n") || "none"}`);
 ${trail.join("\n") || "none"}`);
       return out.join("\n");
     }
-    function copy3() {
+    function copy4() {
       let report;
       try {
         report = build();
@@ -21102,7 +21165,7 @@ ${problems.join("\n") || "none"}`;
             render2();
             return;
           }
-          copy3();
+          copy4();
         });
         window.addEventListener("error", (e) => addProblem("uncaught", `${e.message} (${(e.filename || "").split("/").pop()}:${e.lineno})`));
         window.addEventListener("unhandledrejection", (e) => addProblem("rejection", String(e.reason && e.reason.stack || e.reason)));
@@ -21141,7 +21204,7 @@ ${problems.join("\n") || "none"}`;
         if (trail.length > MAX_TRAIL) trail.shift();
       },
       build,
-      copy: copy3,
+      copy: copy4,
       slowTimers: () => tnt.perf.slowTimers(),
       // the old logging calls: only real problems are kept
       warn(msg) {
