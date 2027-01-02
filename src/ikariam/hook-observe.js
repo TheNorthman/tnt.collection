@@ -44,6 +44,18 @@ export function takeSendReply(reply, now = Date.now()) {
     return true;
 }
 
+// What a mission form holds: its tag, every field, the slider scripts and the view's script data (dev report only; the token is masked)
+export function missionForm(html, script) {
+    const flat = (t) => String(t).replace(/\s+/g, ' ').replace(/(name="actionRequest"[^>]*value=")[0-9a-f]+/gi, '$1***').replace(/("?actionRequest"?\s*[:=]\s*["'])[0-9a-f]{8,}/gi, '$1***');
+    const all = (re, n) => (flat(html).match(re) || []).slice(0, n);
+    return {
+        forms: all(/<form\b[^>]*>/g, 4),
+        fields: all(/<(?:input|select|option|button)\b[^>]*>/g, 80),
+        sliders: all(/create_?[Ss]lider\(\{[^}]*\}/g, 30).map(s => s.slice(0, 300)),
+        script: flat(JSON.stringify(script ?? null)).slice(0, 3000)
+    };
+}
+
 export function wrapParseResponse(target, onReply, seen = new WeakSet()) {
     if (!target || typeof target.parseResponse !== 'function' || target.parseResponse.__tntObserved) return false;
     const original = target.parseResponse;
@@ -237,6 +249,8 @@ tnt.ikariam.install = function () {
                 }
                 // dev report: the premium advisor overviews (Constructor's overview with its Resources / Citizens / Building tabs): the markup is not recorded yet
                 if (tnt.debug?.report && Array.isArray(arr)) arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /premium/i.test(String(t[1][0]))).forEach(m => tnt.debug.report(`premium view: ${m[1][0]}`, { at: new Date().toTimeString().slice(0, 8), htmlLength: String(m[1][1]).length, html: String(m[1][1]).replace(/\s+/g, ' ').slice(0, 6000) }));
+                // dev report: the forms of the missions against other towns (Pillage, Occupy, Blockade, Defend, Deploy): markup not recorded yet
+                if (tnt.debug?.report && Array.isArray(arr)) arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /transportOperations/.test(String(t[1][1]))).forEach(m => tnt.debug.report(`missions: form (${m[1][0]})`, missionForm(String(m[1][1]), m[1][2])));
                 // Premium Constructor's overview: every own town in one reply (Citizens tab: satisfaction, citizens, workers; Resources tab with Wine: wine served per hour)
                 if (Array.isArray(arr)) arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /^premiumTradeAdvisor/.test(String(t[1][0]))).forEach(m => {
                     const html = String(m[1][1] || ''), cz = parsePremiumCitizens(html), pw = parsePremiumWine(html);
@@ -315,7 +329,7 @@ tnt.ikariam.install = function () {
         });
         // dev builds only: the game's own requests (what a click sends) with the start of the reply; tokens are masked
         if (tnt.debug?.probe && typeof XMLHttpRequest !== 'undefined' && !XMLHttpRequest.prototype.__tntSpy) {
-            const ring = (tnt.ikariam._requestRing = []), mask = (t) => String(t == null ? '' : t).replace(/(actionRequest=)[0-9a-f]+/gi, '$1***').replace(/("actionRequest":")[0-9a-f]+/gi, '$1***');
+            const ring = (tnt.ikariam._requestRing = []), missions = (tnt.ikariam._missionRing = []), mask = (t) => String(t == null ? '' : t).replace(/(actionRequest=)[0-9a-f]+/gi, '$1***').replace(/("actionRequest":")[0-9a-f]+/gi, '$1***');
             const open = XMLHttpRequest.prototype.open, send = XMLHttpRequest.prototype.send;
             XMLHttpRequest.prototype.open = function (m, u) { try { this.__tnt = { m, u: mask(u) }; } catch (e) { /* ignore */ } return open.apply(this, arguments); };
             XMLHttpRequest.prototype.send = function (body) {
@@ -324,6 +338,11 @@ tnt.ikariam.install = function () {
                     if (rec) {
                         rec.at = new Date().toTimeString().slice(0, 8); rec.body = typeof body === 'string' ? mask(body).slice(0, 1500) : (body ? '[' + Object.prototype.toString.call(body) + ']' : null);
                         ring.push(rec); if (ring.length > 12) ring.shift();
+                        // orders and mission windows are kept apart, so background reads cannot push them out
+                        if (/transportOperations|view=(plunder|occupy|blockade|defendCity|defendPort|deployment)/i.test(`${rec.u} ${rec.body}`)) {
+                            if (typeof body === 'string') rec.body = mask(body).slice(0, 3000);
+                            missions.push(rec); if (missions.length > 8) missions.shift();
+                        }
                         this.addEventListener('load', () => { try { rec.status = this.status; rec.reply = mask(String(this.responseText || '').replace(/\s+/g, ' ')).slice(0, 700); } catch (e) { /* ignore */ } });
                     }
                 } catch (e) { /* never break the game */ }
@@ -332,6 +351,7 @@ tnt.ikariam.install = function () {
             XMLHttpRequest.prototype.__tntSpy = true;
         }
         tnt.debug?.probe?.('requests: the game\'s own XHR calls (last 12: url, form body, start of reply)', () => tnt.ikariam._requestRing || 'not installed (XHR not reachable from the script?)');
+        tnt.debug?.probe?.('missions: windows and orders the game sent (last 8)', () => tnt.ikariam._missionRing || 'not installed');
         tnt.debug?.probe?.('training form: Barracks / Shipyard (open it first)', () => {
             if (typeof document === 'undefined') return null;
             const view = document.querySelector('#barracks, #shipyard');

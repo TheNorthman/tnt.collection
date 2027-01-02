@@ -1,6 +1,6 @@
 # TNT Collection
 
-Current version: **3.6.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **3.7.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 TNT Collection is a user-friendly toolkit for Ikariam players who want better city management, faster planning, and fewer manual clicks.
 
@@ -27,7 +27,11 @@ TNT Collection is a user-friendly toolkit for Ikariam players who want better ci
 - Town levels on the island view
 - An **Intelligence Center** (the eye button in the TNT panel) that follows the players on your islands: donations, scores, graphs, battles, spies and a world map
 - Transport columns with a progress strip per shipment or troop movement, quick send of troops from the Army and Navy tables, units in training and queued building levels
-- In the dev builds, not yet released: draggable Big Full Army / Navy handles with a build menu, and a right click menu on Happiness that sets the wine
+- Draggable Big Full Army / Navy handles with a build menu, and a right click menu on Happiness that sets the wine
+- Occupied and other foreign towns as rows in the tables, with your units compared to the town's garrison, and what you have pillaged
+- Army and navy buttons on the world view and island view to move units by drag and drop
+- Enemy markers on the world view and player names on the island view
+- Pillage, Occupy and Defend straight from the island view: drop your army or navy on another player's town
 - Saved window layout, and optional cleanup of premium offers and other clutter
 - Everything stays in your browser; nothing is sent anywhere except, on worlds ika-map.com covers, the public in-game names of players on your islands (to api.ika-map.com, once a day) for the Intelligence Center graphs
 
@@ -49,6 +53,7 @@ Upgrading from 2.x: your old data is kept and migrated automatically.
 - **Army and Navy tables**: land units and ships per city with the game's own icons, sums and totals
 - **Town order**: TNT's tables and the game's lists of your towns use the game's own town order (Options > Town Order); each town name shows its trade good
 - **Shipping**: drag a resource number onto the same resource of another town; the dialog works out ships and amounts, with reserve rules for what stays behind. A send is real as soon as you press Send
+- **Moving units**: click or drag in the tables, or drag on the world view and island view, to move armies and navies between your own towns and towns abroad
 - **Advisor alerts**: toast, desktop notification and a short beep when an advisor button turns to alert
 - **Quick view**: hover a table button to peek at that table; the last table you chose is remembered
 - **Refresh tour**: visits all your cities with the game's own city switch and returns to where you started

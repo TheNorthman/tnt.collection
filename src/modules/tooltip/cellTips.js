@@ -16,6 +16,7 @@ import { moodFace, empireMood, faceImg, MOOD_FACES } from '../../shared/mood.js'
 import { tip, chip, bar, zoneBar, segBar, iconBar, frame, housingBar, housingPct, fmt, TIP_COLORS } from '../../shared/tipFormat.js';
 import { RESOURCE_KEYS, TRADEGOOD_KEYS, formatDuration, productionPerSecond, resourceFacts } from '../../shared/resourceInfo.js';
 import { warehouseSafe, wineOutlook } from '../../shared/cityFacts.js';
+import { buildingLevel } from '../../shared/unitAvailability.js';
 import { incomingTo, cargoTotals, journeyProgress, routeKey, routesWithEstimates } from '../../shared/incoming.js';
 import { growthOf } from '../../shared/growth.js';
 import { troopsTo, unitIconUrl } from '../../ikariam/troopView.js';
@@ -34,6 +35,11 @@ const ic = (i) => tnt.dataCollector.getIcon(i);
 // wine on its way to this town (Trade Fleet), counted into the wine outlook so the use bar and "short for 24h" see it
 const wineOf = (city) => { try { const id = Object.keys(towns()).find(k => town(k) === city); return id ? (cargoTotals(incomingTo(tnt.data.storage.movements, id, Date.now(), 'wine')).wine || 0) : 0; } catch (e) { return 0; } };
 const wineRunwayBar = (w) => iconBar(ic(1), zoneBar({ pct: w.coverHours / 24 / 14 * 100, zones: [{ to: 100 / 14, color: '#ea6b62' }, { to: 50, color: '#f2a23c' }, { to: 100, color: '#7cc47c' }], label: `~${formatDuration(w.coverHours * 3600)}`, right: `use -${fmt(Math.round(w.use))} /h` }));
+// A town with a Tavern that serves no wine riots: the game's own rioter (city view, class "protester") instead of the use bar. Its movement is
+// the game's keyframes, which only run where the game's city style sheet is loaded; elsewhere the first picture stands still.
+const RIOTER = '//gf2.geo.gfsrv.net/cdnda/a148e2641e3bf773c1cbc98735e8af.png';
+const riotRow = () => `<div style="display:flex;align-items:center;gap:6px;"><span style="display:inline-block;width:70px;height:70px;background:url(${RIOTER}) 0 0 no-repeat;animation:2s steps(16) infinite protester_ani32steps;"></span><b style="font-size:15px;color:#b00;">No wine served</b></div>`;
+const wineRow = (city, w) => (w && w.coverHours !== null ? wineRunwayBar(w) : city.wineSpending === 0 && buildingLevel(city, 'tavern') > 0 ? riotRow() : '');
 const sciOf = (c) => { const v = c.townHall?.scientists; return Number.isFinite(v) && v !== null ? v : null; };
 const HELM_ICON = '<span style="display:inline-block;width:9px;height:17px;vertical-align:middle;margin-right:3px;background:url(/cdn/all/both/ikipedia/helm.png) no-repeat left top;background-size:contain;mix-blend-mode:multiply;"></span>';   // the game's helmet (see docs/icons.md)
 const optOn = (key) => { try { return tnt.settings.get(key, true) !== false; } catch (e) { return true; } };   // tooltip options, default on: tooltipShowTransports, tooltipShowProduction
@@ -278,8 +284,8 @@ Object.assign(tnt.tooltip, {
         const bars = [];
         if (buildBar) bars.push(iconBar(buildBar.iconHtml || '', bar(buildBar)));
         if (okN(th.housing) && th.housing > 0) bars.push(housingBar(Number.isFinite(popN) && popN > 0 ? Math.floor(popN) : th.occupied, th.housing, icon('population', 'inhabitants')));
-        const w = wineOutlook(city, Date.now(), wineOf(city));
-        if (w && w.coverHours !== null) bars.push(wineRunwayBar(w));
+        const wine = wineRow(city, wineOutlook(city, Date.now(), wineOf(city)));
+        if (wine) bars.push(wine);
         const face = moodFace(th.mood), gv = growthOf(city);
         const right = [okN(gv) ? col(gv < 0 ? TIP_COLORS.red : '#000', `growth ${gv > 0 ? '+' : ''}${gv} /h`) : '', okN(th.corruption) ? col(th.corruption > 0 ? TIP_COLORS.red : '#000', `corruption ${th.corruption}%`) : ''].filter(Boolean);
         const foot = face || okN(th.satisfaction) || right.length
@@ -1007,7 +1013,8 @@ Object.assign(tnt.tooltip, {
         }
         if (key === 'wine') {
             const w = wineOutlook(city, Date.now(), wineOf(city));
-            if (w && w.coverHours !== null) lowerBars.push(wineRunwayBar(w));
+            const wine = wineRow(city, w);
+            if (wine) lowerBars.push(wine);
             if (w && w.net < 0) {
                 const short = Math.ceil(-w.net * 24 - w.stock);
                 if (short > 0) chipLines.push([chip({ label: 'short for 24h', value: fmt(short), kind: 'bad' })]);

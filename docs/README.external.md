@@ -14,6 +14,10 @@ TNT Collection is a user-friendly toolkit for Ikariam players who want better ci
 - An Intelligence Center that follows the players on your islands: donations, scores, graphs, battles, spies and a world map
 - Transport progress, quick send of troops, units in training and queued building levels
 - A notice when an advisor turns to alert
+- Draggable army and navy buttons with a build menu, and a right click menu that sets the wine
+- Occupied and other foreign towns as rows in the tables, with your units compared to the garrison
+- Move armies and navies by drag and drop on the world and island views, and Pillage, Occupy or Defend another town from there
+- Enemy markers on the world view and player names on the island view
 - One-click city switching and a refresh tour that updates every city
 - Colour-coded status: warehouses nearly full, low stock, construction in progress
 - Reorderable column groups, saved between sessions

@@ -17,6 +17,50 @@ export function islandSpots(doc = document, cities = screenCities()) {
     return spots;
 }
 
+// the town spot under the pointer, else the nearest within `reach` pixels (TNT's buttons beside a town count as the town)
+export function nearestSpot(x, y, reach = 70, spots = islandSpots()) {
+    let best = null, near = reach;
+    for (const spot of spots) {
+        for (const el of [spot.el, spot.el.querySelector(':scope > .tnt_world')]) {
+            const r = el?.getBoundingClientRect();
+            if (!r) continue;
+            const d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+            if (d < near) { near = d; best = spot; }
+        }
+    }
+    return best;
+}
+
+// The island's wonder (Hephaistos' Forge and the others) is drawn over TNT's buttons of a town next to it. Where it does, the town spot is
+// lifted above it. The wonder is found by "wonder" in its id or class (assumed markup; the dev probe "island view: wonder" reports it).
+const wonderParts = (doc) => [...doc.querySelectorAll('[id*="wonder" i], [class*="wonder" i]')].filter(el => el !== doc.body && el !== doc.documentElement);
+const zOf = (el) => Number(el.ownerDocument.defaultView.getComputedStyle(el).zIndex) || 0;
+const overlap = (a, b) => a.width > 0 && b.width > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+export function liftOverWonder(box, doc = document) {
+    const rect = box.getBoundingClientRect();
+    for (const part of wonderParts(doc)) {
+        if (part.contains(box) || !overlap(rect, part.getBoundingClientRect())) continue;
+        // the two branches under the common parent decide which is on top: ours goes one above the wonder's
+        let common = box.parentElement;
+        while (common && !common.contains(part)) common = common.parentElement;
+        if (!common) continue;
+        let ours = box, theirs = part, z = 0;
+        while (ours.parentElement !== common) ours = ours.parentElement;
+        while (theirs !== common) { z = Math.max(z, zOf(theirs)); theirs = theirs.parentElement; }
+        if (ours.dataset.tntZ !== undefined && Number(ours.style.zIndex) > z) continue;
+        if (ours.dataset.tntZ === undefined) ours.dataset.tntZ = ours.style.zIndex;
+        if (doc.defaultView.getComputedStyle(ours).position === 'static') ours.style.position = 'relative';
+        ours.style.zIndex = String(z + 1);
+    }
+}
+
+export const describeWonder = (doc = document) => wonderParts(doc).slice(0, 12).map(el => {
+    const r = el.getBoundingClientRect(), chain = [];
+    for (let n = el; n && n !== doc.body; n = n.parentElement) chain.push(`${n.tagName}#${n.id}.${n.className} z=${zOf(n)}`);
+    return { chain, box: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] };
+});
+
 // calls `draw` shortly after the island changes (not for TNT's own marks, classes tnt_world and tntLvl)
 export function watchIsland(draw, doc = document) {
     const root = doc.getElementById('cities') || doc.getElementById('cityLocation0')?.parentElement;

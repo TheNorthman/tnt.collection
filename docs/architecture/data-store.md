@@ -1,6 +1,6 @@
 # The data store
 
-The goal, the rules and the road ahead are in `api.md`; this file lists what the store holds. TNT is an API over Ikariam. Everything the game shows is read into one store, and tables, tooltips and plugins only read that store, so a figure on screen can be trusted and lags as little as possible. This file describes what is built; so far wine and happiness (3.6.0-dev.47), the premium building queue (dev.49) and the scientists (dev.50).
+The goal, the rules and the road ahead are in `api.md`; this file lists what the store holds. TNT is an API over Ikariam. Everything the game shows is read into one store, and tables, tooltips and plugins only read that store, so a figure on screen can be trusted and lags as little as possible. This file describes what is built; the table below lists the fields (3.6.0-dev.47 onwards).
 
 ## The chain
 
@@ -58,4 +58,4 @@ The building queue is read by `src/ikariam/queueWatch.js` whenever the list chan
 
 ## Not moved yet
 
-The `get.city.resources`, `production`, `buildings` and `core` getters take this page's sighting, or the stored one where that is newer or all there is (`stale: true`, `saved: true`). The rest still lives in the observer's memory and in the town records (`tnt.data.storage.city`); the records get a copy of the store's figures (`src/shared/withFacts.js`) because many tooltips still read them. What is missing and in which order it moves is in `api.md`.
+The `get.city.resources`, `production`, `buildings` and `core` getters take this page's sighting, or the stored one where that is newer or all there is (`stale: true`, `saved: true`). Since dev.67-72 the tables and tooltips take stock, storage, production, wine, happiness, growth, scientists, workers, the building queue, buildings, Town Hall figures, upgrade costs and building view figures from the API. The rest still lives in the observer's memory and in the town records (`tnt.data.storage.city`); `resourceOverview/towns.js` hands out a record with the store's figures added (`src/shared/withFacts.js`). What is missing and in which order it moves is in `api.md`.

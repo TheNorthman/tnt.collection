@@ -2,9 +2,46 @@
 
 ## [Unreleased]
 
-### Inactive players' towns get their chip (3.6.0-dev.129)
+### Inactive players' towns get their chip (3.7.0-dev.1)
 - The island view writes such a town as "Name (i)", which the chip labels and player names did not recognise. The "(i)" stays on the label.
 - The green dot is also shown for a town the game says we may look into (a spy there).
+
+## [3.7.0] - 2027-01-02
+
+Built from dev builds 3.6.0-dev.1 to dev.138 (branch `claude.ai`). Details in `docs/features.md`; game facts in `docs/architecture/game-mechanics.md`.
+
+### Rioters instead of the wine bar when no wine is served (3.6.0-dev.138)
+- The town tooltip and the wine cell's tooltip showed no use bar for a town whose Tavern serves no wine. They now show the game's rioter and "No wine served".
+
+### Mission dialog: one click on the picture sends (3.6.0-dev.137)
+- No green button and nothing chosen beforehand: a click on a mission's picture sends it. The dialog opens with Pillage (navy: Occupy port) under the pointer, its name under each picture. Near a window edge, where another mission would end up under the pointer, the dialog opens clear of it.
+- The extra trade ships are the last column of the unit table, under the transporter picture. Untouched, Pillage takes all free ships and the others none; the number shown follows the picture under the mouse.
+
+### The game's action pictures in the mission dialog (3.6.0-dev.136)
+- The mission buttons are the game's own pictures from the town's Actions box, with its greyed picture for a mission that is not possible. The chosen one has a frame and its name beside it. All missions are checked when the dialog opens.
+- After reading or sending a mission TNT tells the server the town on screen again, so a reload does not land in the sending town.
+
+### Mission buttons instead of the list; Occupy when Pillage is not possible (3.6.0-dev.135)
+- The mission dialog has one button per mission. The chosen one is pressed in; a mission the game gives no window for is greyed out. If Pillage is not possible, Occupy town is chosen instead. The game's own pictures come later: "Copy report for Claude" with another player's town clicked now records them.
+
+### Missions with units from a town abroad (3.6.0-dev.134)
+- Island view: units standing in a town abroad dropped on another player's town now open the mission dialog too (before: "Bring them home first"). The game decides whether the mission is possible from there; if not, the dialog says why. A warning shows when every unit would leave that town.
+
+### Pillage, Occupy and Defend from a drop on another player's town (3.6.0-dev.133)
+- Island view: dropping army or navy buttons on another player's town opens the unit table with a choice of mission. Army: Pillage (chosen from the start), Occupy town, Defend town. Navy: Occupy port, Defend port (nothing chosen until you pick). Trade ships: pillage takes all free ones unless you type a number. Only the green button sends, and it is not put under the pointer.
+- Pillage is built from the game's recorded window; the other four are untried (their windows are not recorded).
+
+### Dev report records the mission forms (3.6.0-dev.132)
+- "Copy report for Claude" now includes the game's Pillage, Occupy, Blockade and Defend windows and the orders sent from them, to build the choice of mission on a drop onto another player's town. Dev builds only; nothing changes in the game.
+
+### Reload no longer opens a town abroad (3.6.0-dev.131)
+- Reading the units in a town abroad made the game remember that town, so the next page load opened there. TNT now switches the server back to the town on your screen right after the read.
+
+### Town dragging on the island view removed again (3.6.0-dev.130)
+- Dragging a town itself (dev.129) is gone; only the army and navy buttons are dragged.
+
+### Army and navy buttons in front of the wonder (3.6.0-dev.129)
+- Island view: where the island's wonder covered the army and navy buttons (Hephaistos' Forge), they are now drawn in front of it.
 
 ### Units on their way show in the Abroad rows (3.6.0-dev.128)
 - Army and Navy tables: units you have sent to a town abroad are written as a green "+N" in its row. Before, they were at most a brown bar without a number.
