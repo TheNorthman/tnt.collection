@@ -496,7 +496,7 @@ Object.assign(tnt.tooltip, {
 
     // Museum: cultural goods treaties given to this town (city.culturalTreaties, read from Museum > Distribute cultural goods), the empire total, mood and what the Town Hall credits.
     museumHtml(cityId) {
-        const city = town(cityId) || {}, ct = city.culturalTreaties, th = city.townHall || {}, total = tnt.data.storage.museum?.totalTreaties;
+        const city = town(cityId) || {}, ct = city.culturalTreaties, th = city.townHall || {}, total = tnt.ikariam.get?.player?.culture?.()?.total;
         const mute = '#6b5d3c', ok = Number.isFinite;
         if (!ct && !ok(total)) return frame('Museum', `<div style="font-size:11px;color:${mute};">not seen yet: open Museum > Distribute cultural goods once</div>`);
         const row = (l, v) => `<tr><td style="padding:0 10px 0 0;color:${mute};white-space:nowrap;">${l}</td><td style="text-align:right;font-weight:bold;white-space:nowrap;">${v}</td></tr>`;

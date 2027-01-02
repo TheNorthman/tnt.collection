@@ -62,3 +62,17 @@ test('units and ships come from the API, not from the record', async () => {
   const t = town(8);
   assert.deepEqual([t.army, t.militaryUnits, t.navy], [{ s302: 2 }, 2, undefined]);
 });
+
+test('name, place, construction, god bonus and treaties come from the API', async () => {
+  tnt.data = { storage: { city: { 8: { name: 'Old', producedTradegood: 1, isCapital: true, culturalTreaties: { given: 1 } } } } };
+  (tnt.ikariam ||= {}).get = { city: {
+    list: () => [{ id: 8, name: 'New', coords: '[3:4] ', tradegood: 2 }],
+    core: () => ({ name: 'Older', isCapital: false, islandId: 7, underConstruction: 2, upgradeEnd: 50, upgradeStart: 40 }),
+    production: () => ({ wood: 1, bonus: { wood: { god: 5 } }, observedAt: 900 }),
+    culture: () => ({ given: 3, max: 9, observedAt: 800 }) } };
+  await null;
+  const t = town(8);
+  assert.deepEqual([t.name, t.cityIslandCoords, t.producedTradegood, t.isCapital, t.islandId, t.constructionEnd, t.constructionStart],
+    ['New', '[3:4]', 2, false, 7, 50000, 40000]);
+  assert.deepEqual([t.productionBonus, t.culturalTreaties], [{ wood: { god: 5 }, seenAt: 900 }, { given: 3, max: 9, seenAt: 800 }]);
+});

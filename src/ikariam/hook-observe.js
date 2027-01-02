@@ -92,6 +92,7 @@ function startFacts() {
     const { facts, townFacts, observer } = tnt.ikariam, bus = tnt.core.bus;
     facts.load();
     townFacts.seed(tnt.data?.storage?.city);
+    townFacts.seedCulture(tnt.data?.storage?.museum);
     const cityStore = createCityStore({ facts });
     cityStore.seed(tnt.data?.storage?.city);
     if (tnt.ikariam.troopStore.seed(tnt.data?.storage?.city)) tnt.core.storage.save();
@@ -105,7 +106,7 @@ function startFacts() {
     bus.on('ikariam:academy.updated', (e) => { const c = observer.cityData(e.payload.cityId); townFacts.scientists(e.payload.cityId, { count: c?.academy?.scientists, max: c?.academy?.maxScientists }, { source: 'academy', at: c?.observedAt.academy }); });
     bus.on('ikariam:premium.citizens', (e) => townFacts.premiumCitizens(e.payload.towns, isOwn, Date.now()));
     bus.on('ikariam:premium.wine', (e) => townFacts.premiumWine(e.payload.towns, isOwn, Date.now()));
-    bus.on('ikariam:moods.seen', (e) => townFacts.moods(e.payload.towns, (name) => own().find(c => c.name === name)?.id, Date.now()));
+    bus.on('ikariam:moods.seen', (e) => townFacts.moods(e.payload.towns, (name) => own().find(c => c.name === name)?.id, Date.now(), e.payload.total));
     tnt.debug?.probe?.('data store: all values per town', () => Object.fromEntries(Object.entries(facts.dump()).map(([id, fields]) => [id, Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, k.startsWith('city.') ? `${f.source} ${new Date(f.at).toTimeString().slice(0, 8)}` : f]))])));
     if (typeof document === 'undefined' || !document.getElementById) return null;
     // dev report: what the window readers saw, newest last

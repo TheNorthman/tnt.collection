@@ -57,10 +57,14 @@ export function createTownFacts({ facts, academyLevel = () => null }) {
         },
         premiumWine(towns, own, at) { for (const [id, v] of Object.entries(towns || {})) if (own(id)) facts.put(id, { 'wine.perHour': v.consumption }, { source: 'premium', at }); },
         // Museum > Distribute cultural goods (read, or a saved distribution): rows name the town by `id` or `town`
-        moods(rows, idOfName, at) {
-            for (const { id: known, town, mood, treaties } of rows || []) {
+        moods(rows, idOfName, at, total = null) {
+            if (Number.isFinite(total)) facts.put('player', { 'culture.total': total }, { source: 'museum', at });
+            for (const { id: known, town, mood, treaties, max } of rows || []) {
                 const id = known ?? idOfName(town);
-                if (id) facts.put(id, { 'culture.bonus': Number.isFinite(treaties) ? treaties * TREATY_BONUS : null, 'happiness.mood': mood }, { source: 'museum', at });
+                if (!id) continue;
+                // the treaties and the museum's places (a saved distribution does not name them: the last seen stays)
+                const places = Number.isFinite(max) ? max : facts.get(id, 'culture.treaties')?.value?.max ?? null;
+                facts.put(id, { 'culture.bonus': Number.isFinite(treaties) ? treaties * TREATY_BONUS : null, 'culture.treaties': Number.isFinite(treaties) ? { given: treaties, max: places } : null, 'happiness.mood': mood }, { source: 'museum', at });
             }
         },
         // `source` 'academy' (reply or window), 'order' (an accepted Confirm) or 'premium'
@@ -139,6 +143,9 @@ export function createTownFacts({ facts, academyLevel = () => null }) {
             facts.put(id, { 'build.costs': { ...facts.get(id, 'build.costs')?.value, [position]: entry } }, { source: 'window', at });
         },
         queue(id, queue, opts) { facts.put(id, { 'build.queue': queue }, opts); },
+        seedCulture(museum) {
+            if (Number.isFinite(museum?.totalTreaties) && !facts.get('player', 'culture.total')) facts.put('player', { 'culture.total': museum.totalTreaties }, { source: 'saved', at: museum.seenAt || 0 });
+        },
         // First start with the data store: take over what earlier versions kept in the town records. What is already in the store is left alone.
         seed(cities) {
             for (const [id, c] of Object.entries(cities || {})) {
@@ -157,6 +164,7 @@ export function createTownFacts({ facts, academyLevel = () => null }) {
                 if (!facts.get(id, 'scientists.max')) put({ 'scientists.max': c.academy?.maxScientists }, c.academy?.seenAt);
                 const ct = c.culturalTreaties;   // treaties noted before they were a field of their own
                 if (Number.isFinite(ct?.given)) put({ 'culture.bonus': ct.given * TREATY_BONUS }, ct.seenAt);
+                if (Number.isFinite(ct?.given) && !facts.get(id, 'culture.treaties')) put({ 'culture.treaties': { given: ct.given, max: ct.max ?? null } }, ct.seenAt);
                 if (!isNew) continue;
                 put({ 'wine.header': c.wineHeaderAtTavern, 'wine.perHour': c.wineSpending }, last);
                 put({ 'wine.bonus': c.wineBonusNow ?? th.bonus?.wine }, c.wineBonusAt || hallAt);

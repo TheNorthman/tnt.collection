@@ -1,3 +1,4 @@
+import { constructionOf } from '../../shared/construction.js';
 import { TROOP_FIELDS } from '../../ikariam/troopStore.js';
 import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
@@ -148,7 +149,7 @@ tnt.dataCollector = {
             // City level = Town Hall level. The old read of the page's level label was empty in a real game.
             cityLvl: pick(fresh(tnt.ikariam.get.city.buildings(currentCityId))?.byType?.townHall?.[0]?.level, () => (prev.cityLvl ? prev.cityLvl : tnt.get.city.level())),
             // live production bonuses of this town (header of every reply), so a Shrine upgrade shows without opening a mine screen
-            productionBonus: prod?.bonus && [prod.bonus.wood?.god, prod.bonus.tradegood?.god].some(Number.isFinite) ? { ...prod.bonus, seenAt: Date.now() } : (prev.productionBonus ?? undefined),
+            productionBonus: prod?.bonus && [prod.bonus.wood?.god, prod.bonus.tradegood?.god].some(Number.isFinite) ? { ...prod.bonus, seenAt: prod.observedAt ?? Date.now() } : (prev.productionBonus ?? undefined),
             resourceProduction: pick(prod?.wood, () => tnt.get.city.production.resource()),
             tradegoodProduction: pick(prod?.tradegood, () => tnt.get.city.production.tradegood()),
             lastUpdate: Date.now(),
@@ -184,11 +185,7 @@ tnt.dataCollector = {
         if (info) {
             if (known(info.isCapital)) cityData.isCapital = info.isCapital;
             if (known(info.islandId)) cityData.islandId = info.islandId;
-            if (known(info.underConstruction)) {
-                const building = info.underConstruction >= 0 && known(info.upgradeEnd) && info.upgradeEnd > 0;
-                cityData.constructionEnd = building ? info.upgradeEnd * 1000 : null;
-                cityData.constructionStart = building && known(info.upgradeStart) && info.upgradeStart > 0 ? info.upgradeStart * 1000 : null;
-            }
+            Object.assign(cityData, constructionOf(info));
         }
 
         // One seen upgrade cost per building slot ("Needed for level N" of the building views). New sightings replace the stored one;

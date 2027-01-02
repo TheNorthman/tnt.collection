@@ -102,3 +102,13 @@ test('upgrade costs are kept per building slot and taken over from old records',
   w.seed({ 6: { buildingCosts: { 1: { level: 2, seenAt: 50 } } } });
   assert.deepEqual([facts.get(6, 'build.costs').value, facts.get(6, 'build.costs').at], [{ 1: { level: 2, seenAt: 50 } }, 50]);
 });
+
+test('museum treaties are kept per town with the museum places, and the empire total', () => {
+  const { facts, w } = rig();
+  w.moods([{ id: 5, treaties: 3, max: 9 }], () => null, 100, 40);
+  w.moods([{ id: 5, treaties: 4 }], () => null, 200);
+  assert.deepEqual([facts.get(5, 'culture.treaties').value, facts.get('player', 'culture.total').value], [{ given: 4, max: 9 }, 40]);
+  w.seed({ 6: { culturalTreaties: { given: 2, max: 8, seenAt: 50 } } });
+  w.seedCulture({ totalTreaties: 1, seenAt: 10 });
+  assert.deepEqual([facts.get(6, 'culture.treaties').value, facts.get('player', 'culture.total').value], [{ given: 2, max: 8 }, 40]);
+});

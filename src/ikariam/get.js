@@ -48,6 +48,8 @@ export function createGetters(observer, live = {}, facts = { get: () => null }, 
             view: { current: () => { const v = observer.snapshot().view; return v === null ? null : freeze({ view: v }); } },
             player: {
                 // { done: { '2010': true }, areas: { <type>: { next, cost, endsAt } }, points, perHour, scientists, observedAt (the newest) } | null
+                // Cultural goods treaties of the whole empire: { total, observedAt } | null
+                culture: () => { const f = facts.get('player', 'culture.total'); return f ? freeze({ total: f.value, observedAt: f.at }) : null; },
                 research: () => {
                     const out = { done: {}, areas: {}, points: null, perHour: null, scientists: null, observedAt: null };
                     for (const [k, f] of Object.entries(facts.all?.('player') || {})) {
@@ -117,6 +119,8 @@ export function createGetters(observer, live = {}, facts = { get: () => null }, 
                     return w || b ? freeze({ perHour: w ? w.value : null, bonus: b ? b.value : null, observedAt: w?.at || null, bonusObservedAt: b?.at || null, source: w ? w.source : null }) : null;
                 },
                 // { satisfaction, estimated, mood, moodEstimated, growth, observedAt, moodObservedAt, growthObservedAt, source }
+                // Cultural goods treaties in this town's museum: { given, max, observedAt } | null
+                culture: (id) => { const f = facts.get(resolve(id), 'culture.treaties'); return f ? freeze({ ...f.value, observedAt: f.at }) : null; },
                 happiness: (id) => {
                     id = resolve(id);
                     let sat = facts.get(id, 'happiness.satisfaction');

@@ -354,11 +354,9 @@ export const viewTweaksModule = {
             tnt.core.storage.save();
             tnt.dataCollector.show();
         }));
-        // Premium Constructor's overview lists every own town: keep the figures of each town with it (wine, satisfaction and growth go to the data store)
+        // Premium Constructor's overview lists every own town: its figures go to the data store (townFacts.js); here the tables are collected and drawn
         ctx.bus.on('ikariam:premium.citizens', (e) => guard('premium citizens', () => {
-            const cities = tnt.data.storage.city || {}, now = Date.now();
-            for (const [id, v] of Object.entries((e.payload && e.payload.towns) || {})) if (cities[id]) cities[id].premiumCitizens = { ...v, seenAt: now };
-            tnt.core.storage.save(); tnt.dataCollector.update(); tnt.dataCollector.show();
+            tnt.dataCollector.update(); tnt.dataCollector.show();
         }));
         // The Barracks / Shipyard were read (src/ikariam/trainingWatch.js): the records the tables still use get what was new
         ctx.bus.on('ikariam:training.seen', (e) => guard('training', () => {
@@ -408,17 +406,6 @@ export const viewTweaksModule = {
         ctx.bus.on('ikariam:view.changed', onView);
         ctx.bus.on('ikariam:view.refreshed', onView);
         // An island snapshot without a header (the mine dialog read from a page load) is stored right away.
-        // Museum > Distribute cultural goods lists the mood word of every own town: it goes to the data store (src/ikariam/townFacts.js); the treaties are kept with the town
-        ctx.bus.on('ikariam:moods.seen', (e) => guard('museum moods', () => {
-            const cities = tnt.data.storage.city || {}, now = Date.now();
-            for (const { id, town, treaties, max } of (e.payload && e.payload.towns) || []) {
-                const hit = id ? cities[id] : Object.values(cities).find(c => c && c.name === town);
-                if (!hit) continue;
-                if (Number.isFinite(treaties)) hit.culturalTreaties = { given: treaties, max: Number.isFinite(max) ? max : hit.culturalTreaties?.max ?? null, seenAt: now };   // cultural goods treaties given to this town's museum
-            }
-            if (e.payload && Number.isFinite(e.payload.total)) tnt.data.storage.museum = { totalTreaties: e.payload.total, seenAt: now };
-            tnt.core.storage.save(); tnt.dataCollector.show();
-        }));
         // The Tavern (wine, bonus, smiley, growth) and the Academy (scientists) are read by src/ikariam/tavernWatch.js and academyWatch.js into the data store; the tables follow ikariam:data.changed.
         ctx.bus.on('ikariam:tavern.updated', () => guard('collect tavern', () => { tnt.dataCollector.update(); drawSoon(); }));
         // the Town Hall was read: store and draw its figures (growth, net gold, satisfaction) at once, not at the next update

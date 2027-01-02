@@ -28,6 +28,8 @@ Only files under `src/ikariam` write to the store.
 | `growth.perHour` | Town Hall, Tavern, premium Citizens tab |
 | `scientists.count` | Academy slider data of a reply, Academy window of a page load, accepted Confirm, Town Hall, premium Citizens tab |
 | `townHall.figures` | Town Hall view: everything it said, as one group (`get.city.townHall`); a value a later sighting does not give stays |
+| `culture.treaties` | Museum > Distribute cultural goods: treaties in the town and the museum's places (`get.city.culture`) |
+| `culture.total` (player) | the same view: the empire's treaties (`get.player.culture`) |
 | `build.costs` | the "Needed for level N" box of a building view, per building slot (`get.city.upgradeCosts`) |
 | `scientists.max` | the same Academy and premium sources; `meta.level` = the Academy level it was seen at |
 | `workers.wood`, `workers.luxury`, `workers.priests` | Town Hall view, accepted Town Hall Save |

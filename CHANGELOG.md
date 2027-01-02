@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Town names, construction, god bonus and museum treaties come from the API (3.7.0-dev.10)
+- The tables and tooltips now take a town's name, place, luxury good, capital mark, construction end, production bonuses and museum treaties from the API (`get.city.list`, `get.city.core`, `get.city.production`, and the new `get.city.culture` and `get.player.culture`).
+- Museum treaties are now kept in the data store.
+
 ### Troop and ship counts come from the API (3.7.0-dev.9)
 - The counts of units and war ships in each town, with TNT's own bookings (moves, sends, finished training), are now kept in the data store and read with `get.military.counts(id)`. The Army and Navy tables, their tooltips, sending and the world view buttons all take them from there. The old counts are moved over once, and are no longer kept in the town records.
 
