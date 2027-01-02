@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Army and navy buttons stay put when a tooltip opens (3.7.0-dev.14)
+- On the island view the buttons treated a tooltip (and TNT's tables and menus) as if it were a town name on the island, and moved out of its way. They now only make room for the island's own names, and buttons under the mouse are never moved.
+
 ### One tooltip layout for units and ships (3.7.0-dev.13)
 - The army and navy buttons on the world and island views, and the big handles on the Army and Navy tables, now look like the tables' Army and Navy tooltips: total in the header, a bar split by type, hit points, damage, upkeep and inhabitants, then a row per type with its picture, count and share (or what is missing from a full set).
 

@@ -82,14 +82,19 @@ export const describeSpots = (doc = document, cities = screenCities()) => cities
     return { i, id: c?.id, level: c?.level, name: c?.name, owner: c?.ownerName, cls: el?.className ?? null, html: el ? el.innerHTML.replace(/\s+/g, ' ').slice(0, 600) : null, box: r ? [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] : null, children: el ? [...el.children].map(x => `${x.tagName}.${x.className}`).slice(0, 6) : [] };
 });
 
-// the screen boxes of the names and labels on the island view (every text outside TNT's own marks), widened to their frames
+// What lies over the island for a moment or is TNT's own (a tooltip, the tables, a menu) is not a name of the island: counted as one, it
+// would push the buttons away from where they stand. TNT's chips are the towns' names, so they count.
+const FLOATING = '.tnt_world:not(.tnt_world_chip), .tnt_tip_wide, [id^="tnt"], [class^="tnt_"]:not(.tnt_world_chip), script, style';
+const gameTips = () => { try { return [BubbleTips.infoNode, BubbleTips.bubbleNode].map(n => n?.[0] || n).filter(n => n?.contains); } catch (e) { return []; } };
+
+// the screen boxes of the names and labels on the island view (every text outside TNT's own marks and floating boxes), widened to their frames
 export function labelRects(doc = document) {
     const out = [];
     if (!doc.createTreeWalker || !doc.createRange) return out;
-    const walker = doc.createTreeWalker(doc.body, 4 /* text */), range = doc.createRange();
+    const walker = doc.createTreeWalker(doc.body, 4 /* text */), range = doc.createRange(), tips = gameTips();
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const text = node.nodeValue.trim(), parent = node.parentElement;
-        if (!text || !parent || parent.closest('.tnt_world:not(.tnt_world_chip), script, style')) continue;
+        if (!text || !parent || parent.closest(FLOATING) || tips.some(t => t.contains(parent))) continue;
         range.selectNodeContents(node);
         const r = range.getBoundingClientRect?.();
         if (r && r.width && r.height) out.push({ text, left: r.left - 12, top: r.top - 5, right: r.right + 12, bottom: r.bottom + 5 });

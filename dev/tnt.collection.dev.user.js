@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.7.0-dev.13
+// @version      3.7.0-dev.14
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -17040,6 +17040,14 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     const el = doc.getElementById(`cityLocation${i}`), r = el?.getBoundingClientRect();
     return { i, id: c?.id, level: c?.level, name: c?.name, owner: c?.ownerName, cls: el?.className ?? null, html: el ? el.innerHTML.replace(/\s+/g, " ").slice(0, 600) : null, box: r ? [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] : null, children: el ? [...el.children].map((x) => `${x.tagName}.${x.className}`).slice(0, 6) : [] };
   });
+  var FLOATING = '.tnt_world:not(.tnt_world_chip), .tnt_tip_wide, [id^="tnt"], [class^="tnt_"]:not(.tnt_world_chip), script, style';
+  var gameTips = () => {
+    try {
+      return [BubbleTips.infoNode, BubbleTips.bubbleNode].map((n2) => n2?.[0] || n2).filter((n2) => n2?.contains);
+    } catch (e) {
+      return [];
+    }
+  };
   function labelRects(doc = document) {
     const out = [];
     if (!doc.createTreeWalker || !doc.createRange) return out;
@@ -17047,10 +17055,10 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
       doc.body,
       4
       /* text */
-    ), range = doc.createRange();
+    ), range = doc.createRange(), tips = gameTips();
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const text3 = node.nodeValue.trim(), parent = node.parentElement;
-      if (!text3 || !parent || parent.closest(".tnt_world:not(.tnt_world_chip), script, style")) continue;
+      if (!text3 || !parent || parent.closest(FLOATING) || tips.some((t) => t.contains(parent))) continue;
       range.selectNodeContents(node);
       const r = range.getBoundingClientRect?.();
       if (r && r.width && r.height) out.push({ text: text3, left: r.left - 12, top: r.top - 5, right: r.right + 12, bottom: r.bottom + 5 });
@@ -17545,6 +17553,10 @@ ${towns3}`).join("\n");
         box2.append(...buttons2);
         ["mousedown", "mouseup", "click", "dblclick", "touchstart"].forEach((ev) => box2.addEventListener(ev, (e) => e.stopPropagation()));
         el.appendChild(box2);
+      }
+      if (box2?.matches(":hover")) {
+        labels.push({ text: "", ...box2.getBoundingClientRect().toJSON() });
+        continue;
       }
       if (box2) {
         place(box2, el, name, labels);

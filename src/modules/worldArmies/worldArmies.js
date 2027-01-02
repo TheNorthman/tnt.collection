@@ -155,6 +155,8 @@ function drawIsland() {
             ['mousedown', 'mouseup', 'click', 'dblclick', 'touchstart'].forEach(ev => box.addEventListener(ev, (e) => e.stopPropagation()));
             el.appendChild(box);
         }
+        // never move the buttons away from under the pointer; their place still counts for the towns after this one
+        if (box?.matches(':hover')) { labels.push({ text: '', ...box.getBoundingClientRect().toJSON() }); continue; }
         if (box) { place(box, el, name, labels); liftOverWonder(box); }
     }
 }
