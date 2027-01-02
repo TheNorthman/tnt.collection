@@ -119,7 +119,11 @@ export function createGetters(observer, live = {}, facts = { get: () => null }, 
                 // { satisfaction, estimated, mood, moodEstimated, growth, observedAt, moodObservedAt, growthObservedAt, source }
                 happiness: (id) => {
                     id = resolve(id);
-                    const h = happinessOf({ satisfaction: facts.get(id, 'happiness.satisfaction'), mood: facts.get(id, 'happiness.mood'), bonus: facts.get(id, 'wine.bonus'), growth: facts.get(id, 'growth.perHour') });
+                    let sat = facts.get(id, 'happiness.satisfaction');
+                    // a Town Hall figure saved before the treaties were noted with it: the same reading's breakdown tells
+                    const hall = facts.get(id, 'townHall.figures');
+                    if (sat && !Number.isFinite(sat.meta?.treatyBonus) && hall && hall.at === sat.at) sat = { ...sat, meta: { ...sat.meta, treatyBonus: hall.value.bonus?.treaties } };
+                    const h = happinessOf({ satisfaction: sat, culture: facts.get(id, 'culture.bonus'), mood: facts.get(id, 'happiness.mood'), bonus: facts.get(id, 'wine.bonus'), growth: facts.get(id, 'growth.perHour') });
                     return h ? freeze(h) : null;
                 },
                 // Scientists at work and the places in the Academy: { count, max, maxLevel (Academy level the places were seen at), observedAt, maxObservedAt, source }

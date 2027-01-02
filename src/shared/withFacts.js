@@ -9,6 +9,7 @@ export function withFacts(city, wine, happiness, queue = null, scientists = null
         if (happiness.satisfaction !== null) { th.satisfaction = happiness.satisfaction; th.estimated = happiness.estimated; }
         if (happiness.mood) th.mood = happiness.mood;
         if (th.bonus && Number.isFinite(wine?.bonus)) th.bonus = { ...th.bonus, wine: wine.bonus };
+        if (th.bonus && Number.isFinite(happiness.treatyBonus)) th.bonus = { ...th.bonus, treaties: happiness.treatyBonus };
         if (happiness.satisfaction !== null || happiness.mood) city.townHall = th;
         if (Number.isFinite(happiness.growth)) city.growthNow = happiness.growth;
     }

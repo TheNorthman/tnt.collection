@@ -20,6 +20,7 @@ import { createCityStore } from './cityStore.js';
 import { createTavernWatch } from './tavernWatch.js';
 import { createAcademyWatch } from './academyWatch.js';
 import { createTownHallWatch } from './townHallWatch.js';
+import { createMuseumWatch } from './museumWatch.js';
 import { createTrainingWatch } from './trainingWatch.js';
 import { createShrineWatch } from './shrineWatch.js';
 import { createTownNewsWatch } from './townNewsWatch.js';
@@ -123,6 +124,8 @@ function startFacts() {
     academy.start();
     const hall = createTownHallWatch({ trace: tracer('town hall'), currentCity, doc: document, store: townFacts.workers });
     hall.start();
+    const museum = createMuseumWatch({ trace: tracer('museum'), doc: document, isOwn, seen: (towns) => bus.emit('ikariam:moods.seen', { towns }, 'ikariam') });
+    museum.start();
     townFacts.seedShrine(tnt.data?.storage?.shrine);
     createShrineWatch({ doc: document, stored: () => facts.get('player', 'shrine.worship')?.value ?? null, store: townFacts.shrine, trace: tracer('shrine') }).start();
     createTownNewsWatch({ doc: document, store: townFacts.news, trace: tracer('town news'), seen: (at) => bus.emit('ikariam:news.seen', { at }, 'ikariam') }).start();
@@ -179,7 +182,7 @@ function startFacts() {
         const top = Object.fromEntries(Object.entries(d).filter(([k]) => /construction|upgrade|queue/i.test(k)));
         return { cityId: d.id, top, slots: d.position.map((p, i) => ({ i, building: p?.building, level: p?.level, inConstructionList: p?.inConstructionList, isBusy: p?.isBusy, completed: p?.completed })).filter(p => p.inConstructionList || p.completed || p.isBusy) };
     });
-    return { reply: (r) => { for (const f of [watch.reply, academy.reply, hall.reply, viewsReply, queue.seen]) try { f(r); } catch { /* the others still read */ } } };
+    return { reply: (r) => { for (const f of [watch.reply, academy.reply, hall.reply, museum.reply, viewsReply, queue.seen]) try { f(r); } catch { /* the others still read */ } } };
 }
 
 // A mine dialog opened by the page load itself (?dialog=resource|tradegood): rebuild the pieces a reply would have carried
@@ -260,6 +263,8 @@ tnt.ikariam.install = function () {
                 // Museum > Distribute cultural goods: the mood word of every own town
                 const mm = parseMuseumMoods(arr, Object.values(tnt.data?.storage?.city || {}).map(c => c && c.name));
                 if (mm) tnt.core.bus.emit('ikariam:moods.seen', mm, 'ikariam');
+                // dev report: the markup of the distribution view is not recorded yet
+                if (tnt.debug?.report && Array.isArray(arr)) arr.filter(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /culturalPossessions_assign/.test(String(t[1][0]))).forEach(m => { const html = String(m[1][1]).replace(/\s+/g, ' '), at = html.indexOf('goodscity'); tnt.debug.report('museum: distribution view', { read: mm, markup: html.slice(Math.max(0, at - 700), at + 1500), script: JSON.stringify(m[1][2] ?? null).slice(0, 1500) }); });
                 const sp = parseSpyReply(arr);   // Hideout and spy mission window: where the spies are
                 if (sp) tnt.core.bus.emit('ikariam:spies.seen', sp, 'ikariam');
                 if (tnt.debug?.report && Array.isArray(arr)) { const m = arr.find(t => Array.isArray(t) && t[0] === 'changeView' && Array.isArray(t[1]) && /military|combat|battle/i.test(String(t[1][0]))); if (m) { tnt.debug.report(`battles: reply html (${m[1][0]})`, String(m[1][1]).replace(/\s+/g, ' ').slice(0, 15000)); const rs = /<div class="result"[\s\S]*?<div class="footer"/.exec(String(m[1][1])); if (rs) tnt.debug.report('battles: result block (winners, loot)', rs[0].replace(/\s+/g, ' ')); } }

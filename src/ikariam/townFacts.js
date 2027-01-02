@@ -1,6 +1,6 @@
 // townFacts.js: which sighting fills which field of the data store (facts.js): wine, happiness and growth of the own towns.
 // Fields: wine.header (the header's wineSpendings), wine.perHour (what the town really serves), wine.bonus (satisfied citizens from the wine),
-// happiness.satisfaction (meta.wineBonus = the wine bonus it was read with), happiness.mood, growth.perHour,
+// happiness.satisfaction (meta.wineBonus / meta.treatyBonus = what it was read with), culture.bonus (satisfaction from the town's cultural treaties), happiness.mood, growth.perHour,
 // scientists.count, scientists.max (places in the Academy, meta.level = the Academy level it was seen at),
 // workers.wood, workers.luxury, workers.priests (the other jobs of the Town Hall),
 // training.army / training.fleet (batches of units in training), units.army / units.fleet (figures under the units in Barracks / Shipyard),
@@ -14,9 +14,13 @@
 // build.queue (upgrades waiting in the premium building queue: { count, items: [{ position, level }] }, queueWatch.js).
 import { growthOf } from '../shared/growth.js';
 
+// each cultural treaty in a town's museum is +50 satisfaction (proven: 13, 14 and 15 treaties = 650, 700, 750 in the Town Hall, 2027-01-02)
+export const TREATY_BONUS = 50;
+
 const known = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v !== null && v !== undefined));
 
 export function createTownFacts({ facts, academyLevel = () => null }) {
+    const readWith = (id, wine = null) => ({ wineBonus: wine ?? facts.get(id, 'wine.bonus')?.value ?? null, treatyBonus: facts.get(id, 'culture.bonus')?.value ?? null });
     const w = {
         // The header may lag behind a change of the wine (unconfirmed), so an unchanged header never overrules a newer Tavern reading:
         // it counts only when its figure moved, agrees, or nothing else is known.
@@ -36,8 +40,9 @@ export function createTownFacts({ facts, academyLevel = () => null }) {
         townHall(id, th, at, batch = false) {
             if (!th) return;
             const wine = Number.isFinite(th.bonus?.wine) ? th.bonus.wine : null;
-            facts.put(id, { 'wine.bonus': wine, 'happiness.mood': th.mood || null, 'growth.perHour': th.growth }, { source: 'townHall', at, batch });
-            facts.put(id, { 'happiness.satisfaction': th.satisfaction }, { source: 'townHall', at, batch, meta: { wineBonus: wine ?? facts.get(id, 'wine.bonus')?.value ?? null } });
+            const culture = Number.isFinite(th.bonus?.treaties) ? th.bonus.treaties : null;
+            facts.put(id, { 'culture.bonus': culture, 'wine.bonus': wine, 'happiness.mood': th.mood || null, 'growth.perHour': th.growth }, { source: 'townHall', at, batch });
+            facts.put(id, { 'happiness.satisfaction': th.satisfaction }, { source: 'townHall', at, batch, meta: readWith(id, wine) });
             facts.put(id, { 'scientists.count': th.scientists, 'workers.wood': th.woodWorkers, 'workers.luxury': th.specialWorkers, 'workers.priests': th.priests }, { source: 'townHall', at, batch });
             // everything the view said, as one group (get.city.townHall); a value this sighting does not give stays
             const had = facts.get(id, 'townHall.figures')?.value, { bonus, partial, ...figures } = th;
@@ -45,13 +50,19 @@ export function createTownFacts({ facts, academyLevel = () => null }) {
         },
         premiumCitizens(towns, own, at) {
             for (const [id, v] of Object.entries(towns || {})) if (own(id)) {
-                facts.put(id, { 'happiness.satisfaction': v.satisfaction }, { source: 'premium', at, meta: { wineBonus: facts.get(id, 'wine.bonus')?.value ?? null } });
+                facts.put(id, { 'happiness.satisfaction': v.satisfaction }, { source: 'premium', at, meta: readWith(id) });
                 facts.put(id, { 'growth.perHour': v.growth }, { source: 'premium', at });
                 w.scientists(id, { count: v.scientists?.n, max: v.scientists?.max }, { source: 'premium', at });
             }
         },
         premiumWine(towns, own, at) { for (const [id, v] of Object.entries(towns || {})) if (own(id)) facts.put(id, { 'wine.perHour': v.consumption }, { source: 'premium', at }); },
-        moods(rows, idOfName, at) { for (const { town, mood } of rows || []) { const id = idOfName(town); if (id && mood) facts.put(id, { 'happiness.mood': mood }, { source: 'museum', at }); } },
+        // Museum > Distribute cultural goods (read, or a saved distribution): rows name the town by `id` or `town`
+        moods(rows, idOfName, at) {
+            for (const { id: known, town, mood, treaties } of rows || []) {
+                const id = known ?? idOfName(town);
+                if (id) facts.put(id, { 'culture.bonus': Number.isFinite(treaties) ? treaties * TREATY_BONUS : null, 'happiness.mood': mood }, { source: 'museum', at });
+            }
+        },
         // `source` 'academy' (reply or window), 'order' (an accepted Confirm) or 'premium'
         scientists(id, { count = null, max = null }, opts) {
             const level = academyLevel(id);
@@ -144,10 +155,12 @@ export function createTownFacts({ facts, academyLevel = () => null }) {
                 }
                 if (!facts.get(id, 'scientists.count')) put({ 'scientists.count': th.scientists ?? c.academy?.scientists }, Math.max(hallAt, c.academy?.seenAt || 0));
                 if (!facts.get(id, 'scientists.max')) put({ 'scientists.max': c.academy?.maxScientists }, c.academy?.seenAt);
+                const ct = c.culturalTreaties;   // treaties noted before they were a field of their own
+                if (Number.isFinite(ct?.given)) put({ 'culture.bonus': ct.given * TREATY_BONUS }, ct.seenAt);
                 if (!isNew) continue;
                 put({ 'wine.header': c.wineHeaderAtTavern, 'wine.perHour': c.wineSpending }, last);
                 put({ 'wine.bonus': c.wineBonusNow ?? th.bonus?.wine }, c.wineBonusAt || hallAt);
-                put({ 'happiness.satisfaction': th.satisfaction }, Math.max(hallAt, th.premiumAt || 0), { wineBonus: th.bonus?.wine ?? null, ...(th.estimated ? { estimated: true } : {}) });
+                put({ 'happiness.satisfaction': th.satisfaction }, Math.max(hallAt, th.premiumAt || 0), { wineBonus: th.bonus?.wine ?? null, treatyBonus: th.bonus?.treaties ?? null, ...(th.estimated ? { estimated: true } : {}) });
                 put({ 'happiness.mood': th.mood || null }, Math.max(hallAt, th.moodAt || 0));
                 put({ 'happiness.mood': c.moodSeen?.mood }, c.moodSeen?.seenAt);
                 put({ 'growth.perHour': growthOf(c) }, Math.max(hallAt, tv.growthAt || tv.seenAt || 0));

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.7.0-dev.7
+// @version      3.7.0-dev.8
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -3413,8 +3413,10 @@
   }
 
   // src/ikariam/townFacts.js
+  var TREATY_BONUS = 50;
   var known3 = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v !== null && v !== void 0));
   function createTownFacts({ facts, academyLevel = () => null }) {
+    const readWith = (id, wine = null) => ({ wineBonus: wine ?? facts.get(id, "wine.bonus")?.value ?? null, treatyBonus: facts.get(id, "culture.bonus")?.value ?? null });
     const w = {
       // The header may lag behind a change of the wine (unconfirmed), so an unchanged header never overrules a newer Tavern reading:
       // it counts only when its figure moved, agrees, or nothing else is known.
@@ -3436,15 +3438,16 @@
       townHall(id, th, at, batch = false) {
         if (!th) return;
         const wine = Number.isFinite(th.bonus?.wine) ? th.bonus.wine : null;
-        facts.put(id, { "wine.bonus": wine, "happiness.mood": th.mood || null, "growth.perHour": th.growth }, { source: "townHall", at, batch });
-        facts.put(id, { "happiness.satisfaction": th.satisfaction }, { source: "townHall", at, batch, meta: { wineBonus: wine ?? facts.get(id, "wine.bonus")?.value ?? null } });
+        const culture = Number.isFinite(th.bonus?.treaties) ? th.bonus.treaties : null;
+        facts.put(id, { "culture.bonus": culture, "wine.bonus": wine, "happiness.mood": th.mood || null, "growth.perHour": th.growth }, { source: "townHall", at, batch });
+        facts.put(id, { "happiness.satisfaction": th.satisfaction }, { source: "townHall", at, batch, meta: readWith(id, wine) });
         facts.put(id, { "scientists.count": th.scientists, "workers.wood": th.woodWorkers, "workers.luxury": th.specialWorkers, "workers.priests": th.priests }, { source: "townHall", at, batch });
         const had = facts.get(id, "townHall.figures")?.value, { bonus, partial, ...figures2 } = th;
         facts.put(id, { "townHall.figures": { ...had, ...known3(figures2), bonus: { ...had?.bonus, ...known3(bonus) } } }, { source: "townHall", at, batch });
       },
       premiumCitizens(towns3, own, at) {
         for (const [id, v] of Object.entries(towns3 || {})) if (own(id)) {
-          facts.put(id, { "happiness.satisfaction": v.satisfaction }, { source: "premium", at, meta: { wineBonus: facts.get(id, "wine.bonus")?.value ?? null } });
+          facts.put(id, { "happiness.satisfaction": v.satisfaction }, { source: "premium", at, meta: readWith(id) });
           facts.put(id, { "growth.perHour": v.growth }, { source: "premium", at });
           w.scientists(id, { count: v.scientists?.n, max: v.scientists?.max }, { source: "premium", at });
         }
@@ -3452,10 +3455,11 @@
       premiumWine(towns3, own, at) {
         for (const [id, v] of Object.entries(towns3 || {})) if (own(id)) facts.put(id, { "wine.perHour": v.consumption }, { source: "premium", at });
       },
+      // Museum > Distribute cultural goods (read, or a saved distribution): rows name the town by `id` or `town`
       moods(rows2, idOfName, at) {
-        for (const { town: town2, mood } of rows2 || []) {
-          const id = idOfName(town2);
-          if (id && mood) facts.put(id, { "happiness.mood": mood }, { source: "museum", at });
+        for (const { id: known5, town: town2, mood, treaties } of rows2 || []) {
+          const id = known5 ?? idOfName(town2);
+          if (id) facts.put(id, { "culture.bonus": Number.isFinite(treaties) ? treaties * TREATY_BONUS : null, "happiness.mood": mood }, { source: "museum", at });
         }
       },
       // `source` 'academy' (reply or window), 'order' (an accepted Confirm) or 'premium'
@@ -3576,10 +3580,12 @@
           }
           if (!facts.get(id, "scientists.count")) put({ "scientists.count": th.scientists ?? c.academy?.scientists }, Math.max(hallAt, c.academy?.seenAt || 0));
           if (!facts.get(id, "scientists.max")) put({ "scientists.max": c.academy?.maxScientists }, c.academy?.seenAt);
+          const ct = c.culturalTreaties;
+          if (Number.isFinite(ct?.given)) put({ "culture.bonus": ct.given * TREATY_BONUS }, ct.seenAt);
           if (!isNew) continue;
           put({ "wine.header": c.wineHeaderAtTavern, "wine.perHour": c.wineSpending }, last2);
           put({ "wine.bonus": c.wineBonusNow ?? th.bonus?.wine }, c.wineBonusAt || hallAt);
-          put({ "happiness.satisfaction": th.satisfaction }, Math.max(hallAt, th.premiumAt || 0), { wineBonus: th.bonus?.wine ?? null, ...th.estimated ? { estimated: true } : {} });
+          put({ "happiness.satisfaction": th.satisfaction }, Math.max(hallAt, th.premiumAt || 0), { wineBonus: th.bonus?.wine ?? null, treatyBonus: th.bonus?.treaties ?? null, ...th.estimated ? { estimated: true } : {} });
           put({ "happiness.mood": th.mood || null }, Math.max(hallAt, th.moodAt || 0));
           put({ "happiness.mood": c.moodSeen?.mood }, c.moodSeen?.seenAt);
           put({ "growth.perHour": growthOf(c) }, Math.max(hallAt, tv.growthAt || tv.seenAt || 0));
@@ -3936,6 +3942,42 @@
       const ok = parseWineReply(tuples).ok;
       trace("Save reply", { ok, waiting: p.workers, template: JSON.stringify(Object.fromEntries(Object.entries(figures2[1]).filter(([k]) => /Graph(Citizens|WoodWorkers|SpecialWorkers|Scientists|Priests)$/.test(k)))).slice(0, 600) });
       if (ok && now() - p.at <= ORDER_MS3 && p.cityId === currentCity()) store2(p.cityId, p.workers, { source: "order", at: now() });
+    }
+    function start() {
+      doc.addEventListener("click", (e) => click(e.target), true);
+      doc.addEventListener("submit", (e) => submit(e.target), true);
+      return true;
+    }
+    return { start, click, submit, reply };
+  }
+
+  // src/ikariam/museumWatch.js
+  var ORDER_MS4 = 2e4;
+  function createMuseumWatch({ doc, isOwn, seen, now = () => Date.now(), trace = () => {
+  } }) {
+    let pending2 = null;
+    function submit(form) {
+      const towns3 = [];
+      for (const el of Array.from(form?.elements || [])) {
+        const id = /^goodscity_(\d+)$/.exec(el.name || "")?.[1];
+        if (id && isOwn(id) && /^\d+$/.test(String(el.value).trim())) towns3.push({ id, treaties: Number(el.value) });
+      }
+      if (!towns3.length) return;
+      trace("Save clicked", { towns: towns3 });
+      pending2 = { towns: towns3, at: now() };
+    }
+    function click(target) {
+      const b = target?.closest?.("input,button");
+      if (b && b.type === "submit") submit(b.form);
+    }
+    function reply(tuples) {
+      if (!pending2 || !Array.isArray(tuples)) return;
+      if (!tuples.some((t) => Array.isArray(t) && t[0] === "provideFeedback")) return;
+      const p = pending2;
+      pending2 = null;
+      const ok = parseWineReply(tuples).ok;
+      trace("Save reply", { ok });
+      if (ok && now() - p.at <= ORDER_MS4) seen(p.towns);
     }
     function start() {
       doc.addEventListener("click", (e) => click(e.target), true);
@@ -4525,7 +4567,7 @@
   }
 
   // src/ikariam/viewFactsWatch.js
-  var ORDER_MS4 = 2e4;
+  var ORDER_MS5 = 2e4;
   var BUILDINGS = ["temple", "blackMarket", "branchOffice", "embassy", "branchOfficeOwnOffers"];
   function createViewFactsWatch({ doc, currentCity, store: store2, seen = () => {
   }, now = () => Date.now(), trace = () => {
@@ -4573,7 +4615,7 @@
       pending2 = null;
       const ok = parseWineReply(tuples).ok, at = now();
       trace("Confirm reply", { ok, waiting: p });
-      if (!ok || at - p.at > ORDER_MS4 || p.cityId !== currentCity()) return;
+      if (!ok || at - p.at > ORDER_MS5 || p.cityId !== currentCity()) return;
       if (p.view === "temple") store2.priests(p.cityId, p.value, { source: "order", at });
       else {
         store2.building(p.cityId, "branchOffice", p.value, { source: "order", at });
@@ -4970,6 +5012,8 @@
     academy.start();
     const hall = createTownHallWatch({ trace: tracer("town hall"), currentCity, doc: document, store: townFacts2.workers });
     hall.start();
+    const museum = createMuseumWatch({ trace: tracer("museum"), doc: document, isOwn, seen: (towns3) => bus.emit("ikariam:moods.seen", { towns: towns3 }, "ikariam") });
+    museum.start();
     townFacts2.seedShrine(tnt.data?.storage?.shrine);
     createShrineWatch({ doc: document, stored: () => facts.get("player", "shrine.worship")?.value ?? null, store: townFacts2.shrine, trace: tracer("shrine") }).start();
     createTownNewsWatch({ doc: document, store: townFacts2.news, trace: tracer("town news"), seen: (at) => bus.emit("ikariam:news.seen", { at }, "ikariam") }).start();
@@ -5045,7 +5089,7 @@
       return { cityId: d.id, top, slots: d.position.map((p, i) => ({ i, building: p?.building, level: p?.level, inConstructionList: p?.inConstructionList, isBusy: p?.isBusy, completed: p?.completed })).filter((p) => p.inConstructionList || p.completed || p.isBusy) };
     });
     return { reply: (r) => {
-      for (const f of [watch.reply, academy.reply, hall.reply, viewsReply, queue2.seen]) try {
+      for (const f of [watch.reply, academy.reply, hall.reply, museum.reply, viewsReply, queue2.seen]) try {
         f(r);
       } catch {
       }
@@ -5151,6 +5195,10 @@
           });
           const mm = parseMuseumMoods(arr, Object.values(tnt.data?.storage?.city || {}).map((c) => c && c.name));
           if (mm) tnt.core.bus.emit("ikariam:moods.seen", mm, "ikariam");
+          if (tnt.debug?.report && Array.isArray(arr)) arr.filter((t) => Array.isArray(t) && t[0] === "changeView" && Array.isArray(t[1]) && /culturalPossessions_assign/.test(String(t[1][0]))).forEach((m) => {
+            const html = String(m[1][1]).replace(/\s+/g, " "), at = html.indexOf("goodscity");
+            tnt.debug.report("museum: distribution view", { read: mm, markup: html.slice(Math.max(0, at - 700), at + 1500), script: JSON.stringify(m[1][2] ?? null).slice(0, 1500) });
+          });
           const sp = parseSpyReply(arr);
           if (sp) tnt.core.bus.emit("ikariam:spies.seen", sp, "ikariam");
           if (tnt.debug?.report && Array.isArray(arr)) {
@@ -5449,12 +5497,18 @@
 
   // src/shared/happiness.js
   var SAME_MOMENT_MS = 5e3;
-  function happinessOf({ satisfaction: s, mood: m, bonus: b, growth: g } = {}) {
+  function happinessOf({ satisfaction: s, mood: m, bonus: b, culture: c, growth: g } = {}) {
     let value = s ? s.value : null, at = s ? s.at : 0, estimated = !!s?.meta?.estimated;
     const seen = s?.meta?.wineBonus;
     if (s && b && Number.isFinite(seen) && b.at > s.at && b.value !== seen) {
       value = s.value + b.value - seen;
       at = b.at;
+      estimated = true;
+    }
+    const had = s?.meta?.treatyBonus;
+    if (s && c && Number.isFinite(had) && c.at > s.at && c.value !== had) {
+      value += c.value - had;
+      at = Math.max(at, c.at);
       estimated = true;
     }
     let mood = m ? m.value : null, moodEstimated = false;
@@ -5466,7 +5520,7 @@
       }
     }
     if (value === null && mood === null && !g) return null;
-    return { satisfaction: value, estimated, mood, moodEstimated, growth: g ? g.value : null, observedAt: at || null, moodObservedAt: m ? m.at || null : null, growthObservedAt: g ? g.at || null : null, source: s ? s.source : null };
+    return { satisfaction: value, estimated, mood, moodEstimated, growth: g ? g.value : null, treatyBonus: c ? c.value : null, observedAt: at || null, moodObservedAt: m ? m.at || null : null, growthObservedAt: g ? g.at || null : null, source: s ? s.source : null };
   }
 
   // src/ikariam/get.js
@@ -5628,7 +5682,10 @@
           // { satisfaction, estimated, mood, moodEstimated, growth, observedAt, moodObservedAt, growthObservedAt, source }
           happiness: (id) => {
             id = resolve(id);
-            const h = happinessOf({ satisfaction: facts.get(id, "happiness.satisfaction"), mood: facts.get(id, "happiness.mood"), bonus: facts.get(id, "wine.bonus"), growth: facts.get(id, "growth.perHour") });
+            let sat = facts.get(id, "happiness.satisfaction");
+            const hall = facts.get(id, "townHall.figures");
+            if (sat && !Number.isFinite(sat.meta?.treatyBonus) && hall && hall.at === sat.at) sat = { ...sat, meta: { ...sat.meta, treatyBonus: hall.value.bonus?.treaties } };
+            const h = happinessOf({ satisfaction: sat, culture: facts.get(id, "culture.bonus"), mood: facts.get(id, "happiness.mood"), bonus: facts.get(id, "wine.bonus"), growth: facts.get(id, "growth.perHour") });
             return h ? freeze(h) : null;
           },
           // Scientists at work and the places in the Academy: { count, max, maxLevel (Academy level the places were seen at), observedAt, maxObservedAt, source }
@@ -8106,10 +8163,10 @@
       ctx.bus.on("ikariam:view.refreshed", onView);
       ctx.bus.on("ikariam:moods.seen", (e) => guard("museum moods", () => {
         const cities = tnt.data.storage.city || {}, now = Date.now();
-        for (const { town: town2, treaties, max } of e.payload && e.payload.towns || []) {
-          const hit = Object.values(cities).find((c) => c && c.name === town2);
+        for (const { id, town: town2, treaties, max } of e.payload && e.payload.towns || []) {
+          const hit = id ? cities[id] : Object.values(cities).find((c) => c && c.name === town2);
           if (!hit) continue;
-          if (Number.isFinite(treaties)) hit.culturalTreaties = { given: treaties, max: Number.isFinite(max) ? max : null, seenAt: now };
+          if (Number.isFinite(treaties)) hit.culturalTreaties = { given: treaties, max: Number.isFinite(max) ? max : hit.culturalTreaties?.max ?? null, seenAt: now };
         }
         if (e.payload && Number.isFinite(e.payload.total)) tnt.data.storage.museum = { totalTreaties: e.payload.total, seenAt: now };
         tnt.core.storage.save();
@@ -12726,6 +12783,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       }
       if (happiness.mood) th.mood = happiness.mood;
       if (th.bonus && Number.isFinite(wine?.bonus)) th.bonus = { ...th.bonus, wine: wine.bonus };
+      if (th.bonus && Number.isFinite(happiness.treatyBonus)) th.bonus = { ...th.bonus, treaties: happiness.treatyBonus };
       if (happiness.satisfaction !== null || happiness.mood) city.townHall = th;
       if (Number.isFinite(happiness.growth)) city.growthNow = happiness.growth;
     }

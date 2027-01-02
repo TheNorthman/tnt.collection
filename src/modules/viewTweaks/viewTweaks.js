@@ -407,10 +407,10 @@ export const viewTweaksModule = {
         // Museum > Distribute cultural goods lists the mood word of every own town: it goes to the data store (src/ikariam/townFacts.js); the treaties are kept with the town
         ctx.bus.on('ikariam:moods.seen', (e) => guard('museum moods', () => {
             const cities = tnt.data.storage.city || {}, now = Date.now();
-            for (const { town, treaties, max } of (e.payload && e.payload.towns) || []) {
-                const hit = Object.values(cities).find(c => c && c.name === town);
+            for (const { id, town, treaties, max } of (e.payload && e.payload.towns) || []) {
+                const hit = id ? cities[id] : Object.values(cities).find(c => c && c.name === town);
                 if (!hit) continue;
-                if (Number.isFinite(treaties)) hit.culturalTreaties = { given: treaties, max: Number.isFinite(max) ? max : null, seenAt: now };   // cultural goods treaties given to this town's museum
+                if (Number.isFinite(treaties)) hit.culturalTreaties = { given: treaties, max: Number.isFinite(max) ? max : hit.culturalTreaties?.max ?? null, seenAt: now };   // cultural goods treaties given to this town's museum
             }
             if (e.payload && Number.isFinite(e.payload.total)) tnt.data.storage.museum = { totalTreaties: e.payload.total, seenAt: now };
             tnt.core.storage.save(); tnt.dataCollector.show();

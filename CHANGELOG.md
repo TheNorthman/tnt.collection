@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Happiness follows the cultural goods (3.7.0-dev.8)
+- Moving cultural goods in the Museum now changes the Happiness figure at once (+50 per treaty). Before, TNT only read the mood word, so a town could show a stale negative figure while the game showed it neutral. The saved distribution and the *Distribute cultural goods* tab both count, and distributions seen earlier are taken over.
+
 ### Changed (3.7.0-dev.7)
 - Battle prediction counts the town wall, as seen in real reports: it holds the defender's front line in round 1, and the line is empty in round 2. The side losing more hit points now drops a flat 25 morale a round. Against four-round and five-round fights from stored reports the estimate is much closer.
 

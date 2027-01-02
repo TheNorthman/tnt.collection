@@ -22,7 +22,8 @@ Only files under `src/ikariam` write to the store.
 | `wine.header` | the header's `wineSpendings` |
 | `wine.perHour` | header (only when its figure moved or agrees, it may lag behind a change), Tavern window, accepted Cheers! or TNT order, premium Resources tab |
 | `wine.bonus` | Town Hall, Tavern window, accepted order |
-| `happiness.satisfaction` | Town Hall, premium Citizens tab; `meta.wineBonus` = the wine bonus it was read with |
+| `happiness.satisfaction` | Town Hall, premium Citizens tab; `meta.wineBonus` / `meta.treatyBonus` = the wine and treaty bonus it was read with |
+| `culture.bonus` | satisfaction from the town's cultural treaties (50 each): Town Hall, Museum list, saved distribution |
 | `happiness.mood` | Town Hall word, Tavern smiley, Museum list |
 | `growth.perHour` | Town Hall, Tavern, premium Citizens tab |
 | `scientists.count` | Academy slider data of a reply, Academy window of a page load, accepted Confirm, Town Hall, premium Citizens tab |
