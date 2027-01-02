@@ -18,7 +18,7 @@ The old page readers (`legacy-*.js`) are gone (3.7.0-dev.20). Features and the p
 
 ## Build
 
-**Split build (3.7.0-dev.24):** a dev build into `dev/` writes two files: the library (`core/`, `shared/`, `ikariam/`) and the script (`modules/`, `debug.js`, `start.js`), which loads the library with `@require ...?v=<version>`. The script reaches library modules through `tntCoreLib.files['<path>']` (`bundleSplit` in `build.mjs`). Builds into `dist/` are still one file: a release needs the library posted as a Greasy Fork library first.
+**Split build (3.7.0-dev.24):** a dev build into `dev/` writes two files: the library (`core/`, `shared/`, `ikariam/` and the style sheet, dev.25) and the script (`modules/`, `debug.js`, `start.js`), which loads the library with `@require ...?v=<version>`. The script reaches library modules through `tntCoreLib.files['<path>']` (`bundleSplit` in `build.mjs`). Builds into `dist/` are still one file: a release needs the library posted as a Greasy Fork library first.
 
 - `npm run build:dev` / `npm run build:prod` need Node, not bash or jq.
 - `src/main.js` fixes the module load order. CSS from all folders is added at the end in path order.

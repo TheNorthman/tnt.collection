@@ -20,7 +20,7 @@ function cssFiles(dir) {
 // loads with @require, so each file stays small. The script reaches the library's modules through `tntCoreLib.files`.
 // debug.js and start.js stay in the script: they run after the modules.
 const STAYS = ['core/debug/debug.js', 'core/start/start.js'];
-async function bundleSplit({ mainSource, options, version }) {
+async function bundleSplit({ mainSource, options, version, styles }) {
   const rel = (file) => path.relative(src, file).split(path.sep).join('/');
   const isCore = (r) => /^(core|shared|ikariam)\//.test(r) && !STAYS.includes(r);
   // which files are library files: every core, shared or ikariam file the whole script uses, and whatever those import
@@ -50,7 +50,7 @@ async function bundleSplit({ mainSource, options, version }) {
   const guarded = `if (typeof tntCoreLib !== 'undefined' && tntCoreLib.version === ${JSON.stringify(version)}) {\n${main.outputFiles[0].text}} else {\n`
     + `  const note = document.createElement('div');\n  note.textContent = 'TNT Collection: its library file did not match. Reinstall the script in a few minutes.';\n`
     + `  note.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:999999;background:#fdf7dd;border:2px solid #542c0f;padding:6px 10px;font:12px Arial;color:#000';\n  document.body.appendChild(note);\n}\n`;
-  return { core: core.outputFiles[0].text, main: guarded };
+  return { core: core.outputFiles[0].text + styles, main: guarded };   // the style sheet travels with the library
 }
 
 function gitBranch() {
@@ -130,13 +130,14 @@ export function build({ mode = 'dev', outDir = process.env.OUT_DIR || path.join(
     .map(file => '\n' + fs.readFileSync(file, 'utf8').replace(/\r\n?/g, '\n').replace(/\n+$/, ''))
     .join('').replace(/\n+$/, '').replace(/\\/g, '\\\\').replace(/`/g, '\\`');
   const outFile = path.join(outDir, 'tnt.collection.user.js');
+  const styles = `GM_addStyle(\`${css}\`);\n`;
   const write = (code) => {
-    fs.writeFileSync(outFile, header + '\n' + code + `GM_addStyle(\`${css}\`);\n`);
+    fs.writeFileSync(outFile, header + '\n' + code);
     if (!quiet) console.log(`Built ${outFile} (${mode}) version ${version}`);
     return outFile;
   };
-  if (!split) return write(buildSync({ ...options, stdin: { contents: mainSource, resolveDir: src, sourcefile: 'main.js' } }).outputFiles[0].text);
-  return bundleSplit({ mainSource, options, version }).then(({ core, main }) => {
+  if (!split) return write(buildSync({ ...options, stdin: { contents: mainSource, resolveDir: src, sourcefile: 'main.js' } }).outputFiles[0].text + styles);
+  return bundleSplit({ mainSource, options, version, styles }).then(({ core, main }) => {
     const coreFile = path.join(outDir, coreName);
     fs.writeFileSync(coreFile, `// TNT Collection core library ${version} (MIT, https://github.com/TheNorthman/tnt.collection). Loaded by the script with @require.\n${core}`);
     if (!quiet) console.log(`Built ${coreFile}`);

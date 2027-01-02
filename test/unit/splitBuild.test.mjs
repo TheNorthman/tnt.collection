@@ -15,6 +15,7 @@ test('a dev build into dev/ is a library plus a script that loads it', async () 
     const version = /@version\s+(\S+)/.exec(script)[1];
     assert.ok(script.includes(`/dev/tnt.collection.core.dev.js?v=${version}`), 'the script requires its own version of the library');
     new vm.Script(script); new vm.Script(lib);
+    assert.ok(/^GM_addStyle\(`/m.test(lib) && !/^GM_addStyle\(`/m.test(script), 'the style sheet is in the library');
     // nothing is in both: a second copy of a core module would have its own state
     assert.equal(/^\s*\/\/ (core|shared|ikariam)\/(?!debug\/debug|start\/start)/m.test(script.replace(/\/\/ src\//g, '// ')), false);
     assert.ok(Buffer.byteLength(script) < 1e6 && Buffer.byteLength(lib) < 1e6, 'each file stays under 1 MB');

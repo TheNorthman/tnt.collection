@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### The style sheet moved into the library (3.7.0-dev.25)
+- The dev script is about 48 KB smaller. Nothing should look different.
+
 ### The script is split in two (3.7.0-dev.24)
 - The dev build is now a library (`dev/tnt.collection.core.dev.js`: core, storage, API) and the script, which loads it with `@require`. Nothing should look or work differently. Each file is under 1 MB. The release build is still one file.
 
