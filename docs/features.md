@@ -64,7 +64,7 @@ One column per building type, one row per city, with the level of each building.
 
 ### Refresh tour
 
-The tour switches through your cities with the game's own city-change request, waits 1.5 seconds between cities and returns to the city you started in. The data of each city is also updated from the game's replies whenever you visit it normally, so the tour is only needed to refresh cities you have not opened for a while.
+The tour switches through your cities with the game's own city-change request, waits 1.5 seconds between cities and returns to the city you started in. Your own towns come first and towns abroad last (3.7.0-dev.3), so with the Town Hall open your towns are read without a page reload. The data of each city is also updated from the game's replies whenever you visit it normally, so the tour is only needed to refresh cities you have not opened for a while.
 
 ## Towns abroad (new in 3.7.0)
 A "town abroad" is a town in the game's town list that is not yours: a town you occupy, or a foreign town where your units stand. Most of this section has not been confirmed in the game yet; `CHANGELOG.md` says so per change.
