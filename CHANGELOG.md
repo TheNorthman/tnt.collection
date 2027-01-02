@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Troop and ship counts come from the API (3.7.0-dev.9)
+- The counts of units and war ships in each town, with TNT's own bookings (moves, sends, finished training), are now kept in the data store and read with `get.military.counts(id)`. The Army and Navy tables, their tooltips, sending and the world view buttons all take them from there. The old counts are moved over once, and are no longer kept in the town records.
+
 ### Happiness follows the cultural goods (3.7.0-dev.8)
 - Moving cultural goods in the Museum now changes the Happiness figure at once (+50 per treaty). Before, TNT only read the mood word, so a town could show a stale negative figure while the game showed it neutral. The saved distribution and the *Distribute cultural goods* tab both count, and distributions seen earlier are taken over.
 

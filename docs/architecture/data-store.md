@@ -33,6 +33,7 @@ Only files under `src/ikariam` write to the store.
 | `workers.wood`, `workers.luxury`, `workers.priests` | Town Hall view, accepted Town Hall Save |
 | `training.army`, `training.fleet` | Barracks / Shipyard window (`trainingWatch.js`): batches `{units, endAt, startAt}` |
 | `units.army`, `units.fleet` | the figure under each unit in the same windows |
+| `troops.counted` | TNT's count of the units and war ships of an own town (`troopStore.js`): the troops view and the Barracks / Shipyard, with moves, sends and finished training since (`get.military.counts`) |
 | `shrine.worship` (player) | Gods' Shrine, Worship tab (`shrineWatch.js`): rows `{cityId, city, god, since}` |
 | `news.production`, `news.bonuses`, `news.occupations`, `news.serverOffsetMs` (player) | Mayor's Town News (`townNewsWatch.js`): the rows of the page last seen |
 | `workshop.damage.<unit>`, `workshop.armor.<unit>`, `workshop.cargo.<ship>` (player) | Workshop (`workshopWatch.js`): the level the player has |

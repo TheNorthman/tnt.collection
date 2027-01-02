@@ -1,6 +1,7 @@
 // worldArmies: army and navy buttons beside the islands of the world view and beside the towns of the island view (Ronny, 2027-01-01). Drag a button onto another island to
 // get the list of towns there. The buttons are split like the handles of the tables (full, incomplete, outside the set) and grouped
 // under a name label per town (army and navy in one line). Units move with the game's own "Deploy troops", from own towns and from towns abroad.
+import { towns } from '../resourceOverview/towns.js';
 import { tnt } from '../../core/tnt.js';
 import { worldTiles, watchWorld, isWorldView } from '../../ikariam/worldView.js';
 import { islandSpots, labelRects, labelTowns, bareName, watchIsland, isIslandView, describeSpots, describeWonder, liftOverWonder, nearestSpot } from '../../ikariam/islandView.js';
@@ -26,7 +27,7 @@ function gather() {
     let cities = [];
     try { cities = tnt.ikariam.get.city.list() || []; } catch (e) { /* town list not there yet */ }
     const abroad = abroadTowns({ cities, records: Object.values(st.playerTracker?.players || {}), moves: [], seen: tnt.ikariam.get.military?.abroad?.() || {} });
-    return forcesByIsland({ own: st.city || {}, abroad, codeOf: unitCodeOf });
+    return forcesByIsland({ own: towns(), abroad, codeOf: unitCodeOf });
 }
 
 const unitName = (kind, code) => (kind === 'army' ? TNT_ARMY_UNITS : TNT_FLEET_UNITS).find(u => u.code === code)?.name || code;

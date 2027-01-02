@@ -37,6 +37,7 @@ const bg = (id, over = {}) => ({
 });
 const observe = (r) => tnt.ikariam.observer.observe(r);
 const lvl = (id) => tnt.data.storage.city[id]?.buildings?.townHall?.[0]?.level;
+const counts = () => tnt.ikariam.troopStore.of(1);
 
 test('own city is stored from reply data, buildings from the reply (no page scan)', () => {
   observe([['updateGlobalData', { headerData: header(1, 300), backgroundData: bg(1) }], ['changeView', ['city', '', []]]]);
@@ -116,13 +117,13 @@ test('island mine levels are stored once per island by coordinates and shared by
 test('military columns: units and ships come from the troops reply, an unseen city keeps null, later replies update', () => {
   observe([['updateGlobalData', { headerData: header(1, 300), backgroundData: bg(1) }], ['changeView', ['city', '', []]]]);
   tnt.dataCollector.update();
-  assert.equal(tnt.data.storage.city[1].militaryUnits, null);
-  assert.equal(tnt.data.storage.city[1].navy, null);
+  assert.equal(counts().militaryUnits, null);
+  assert.equal(counts().navy, null);
   observe([['updateGlobalData', { headerData: header(1, 300) }], ['changeView', ['cityMilitary', '', []]],
     ['updateTemplateData', { js_GarrisonLand: { text: 18 }, js_GarrisonSea: { text: 1 } }]]);
   tnt.dataCollector.update();
-  assert.equal(tnt.data.storage.city[1].militaryUnits, 18);
-  assert.equal(tnt.data.storage.city[1].navy, 1);
+  assert.equal(counts().militaryUnits, 18);
+  assert.equal(counts().navy, 1);
 });
 
 const troopTable = (kind, codes, cells) => `<table class="table01 center militaryList fixed"><tr class="title_img_row"><th></th>`
@@ -133,16 +134,16 @@ const troopsHtml = `<div id="tabUnits"><div class="contentBox01h">${troopTable('
 test('per unit counts: stored per city from the troops reply, kept when unseen, summed in totals, totals summed', () => {
   observe([['updateGlobalData', { headerData: header(1, 300), backgroundData: bg(1) }], ['changeView', ['city', '', []]]]);
   tnt.dataCollector.update();
-  assert.equal(tnt.data.storage.city[1].army, null);
+  assert.equal(counts().army, null);
   observe([['updateGlobalData', { headerData: header(1, 300) }], ['changeView', ['cityMilitary', troopsHtml, []]],
     ['updateTemplateData', { js_GarrisonLand: { text: 18 }, js_GarrisonSea: { text: 1 } }]]);
   tnt.dataCollector.update();
-  assert.deepEqual(tnt.data.storage.city[1].army, { s315: 4, s301: 14 });
-  assert.deepEqual(tnt.data.storage.city[1].fleet, { s211: 0, s210: 1 });
+  assert.deepEqual(counts().army, { s315: 4, s301: 14 });
+  assert.deepEqual(counts().fleet, { s211: 0, s210: 1 });
   // a later reply without the troops keeps the stored counts
   observe([['updateGlobalData', { headerData: header(1, 310), backgroundData: bg(1) }]]);
   tnt.dataCollector.update();
-  assert.deepEqual(tnt.data.storage.city[1].army, { s315: 4, s301: 14 });
+  assert.deepEqual(counts().army, { s315: 4, s301: 14 });
   assert.deepEqual(tnt.dataCollector.calculateTotals().army, { s315: 4, s301: 14 });
 });
 

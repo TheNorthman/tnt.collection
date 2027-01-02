@@ -54,3 +54,11 @@ test('upgrade costs and building view figures come from the API, pruned against 
   const t = town(8);
   assert.deepEqual([Object.keys(t.buildingCosts), t.buildingCosts[3].level, t.viewFacts.temple], [['3'], 12, { conversion: 80, priests: 3, seenAt: 200 }]);
 });
+
+test('units and ships come from the API, not from the record', async () => {
+  tnt.data = { storage: { city: { 8: { army: { s302: 99 }, navy: 7 } } } };
+  (tnt.ikariam ||= {}).get = { city: {}, military: { counts: () => ({ army: { s302: 2 }, militaryUnits: 2, observedAt: 5 }) } };
+  await null;
+  const t = town(8);
+  assert.deepEqual([t.army, t.militaryUnits, t.navy], [{ s302: 2 }, 2, undefined]);
+});

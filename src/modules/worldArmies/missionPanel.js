@@ -5,7 +5,7 @@ import { tnt } from '../../core/tnt.js';
 import { MISSIONS, missionPicture, shipsNeeded } from '../../ikariam/mission.js';
 import { unitPanel } from './unitPanel.js';
 import { TNT_ICONS } from '../../shared/icons.js';
-import { bookLeft } from '../resourceOverview/troopSend.js';
+import { bookFrom } from '../resourceOverview/troopSend.js';
 
 function say(msg) {
     let t = document.getElementById('tntShipToast');
@@ -89,8 +89,7 @@ export function missionPanel(x, y, { kind, stack, box, to, done }) {
         table.panel.remove();
         const r = await tnt.ikariam.do.mission.send({ srcId: stack.townId, dstId: to.id, view: mission, units: send, ships: extra });
         if (!r.ok) { say(`TNT: ${what} not sent. ${r.text}`); return; }
-        const city = tnt.data.storage.city?.[stack.townId];
-        if (city) bookLeft(city, kind, r.units);
+        bookFrom(stack.townId, kind, r.units);
         try { tnt.core.storage.save(); tnt.dataCollector.show(); } catch (e) { /* redrawn at the next update */ }
         if (!stack.own) { try { await tnt.ikariam.do.military.readAbroad(Number(stack.townId)); tnt.dataCollector.show(); } catch (e) { /* read at the next visit */ } }
         say(`${what}: ${r.total} unit${r.total > 1 ? 's' : ''} from ${stack.name} to ${to.name}${r.ships ? `, ${r.ships} trade ships` : ''}.`);

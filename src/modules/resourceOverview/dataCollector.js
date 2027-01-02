@@ -1,3 +1,4 @@
+import { TROOP_FIELDS } from '../../ikariam/troopStore.js';
 import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
 import './refresh.js';
@@ -104,9 +105,10 @@ tnt.dataCollector = {
         // moves booked after that read (arrived troops) are added again, the read predates them
         const adj = garrison?.army ? reapply(garrison, currentCityId, garrison.observedAt, tnt.data.storage.troopLedger) : null;
         // the Barracks / Shipyard showed the count after this troops view was read: it stays
-        const newer = (k) => !!garrison && Math.max(prev.ownedAt?.[k] || 0, (prev.sentAt || 0) - 120000) > (garrison.observedAt || 0);   // or TNT sent units from here since
-        const army = newer('army') ? prev.army : adj ? adj.army : (garrison?.army ?? null);
-        const fleet = newer('fleet') ? prev.fleet : adj ? adj.fleet : (garrison?.fleet ?? null);
+        const had = tnt.ikariam.troopStore?.of(currentCityId) || {};
+        const newer = (k) => !!garrison && Math.max(had.ownedAt?.[k] || 0, (had.sentAt || 0) - 120000) > (garrison.observedAt || 0);   // or TNT sent units from here since
+        const army = newer('army') ? had.army : adj ? adj.army : (garrison?.army ?? null);
+        const fleet = newer('fleet') ? had.fleet : adj ? adj.fleet : (garrison?.fleet ?? null);
         const townHall = tnt.ikariam.get.city.townHall(currentCityId);
         const tavern = tnt.ikariam.get.city.tavern?.(currentCityId);
 
@@ -149,15 +151,20 @@ tnt.dataCollector = {
             productionBonus: prod?.bonus && [prod.bonus.wood?.god, prod.bonus.tradegood?.god].some(Number.isFinite) ? { ...prod.bonus, seenAt: Date.now() } : (prev.productionBonus ?? undefined),
             resourceProduction: pick(prod?.wood, () => tnt.get.city.production.resource()),
             tradegoodProduction: pick(prod?.tradegood, () => tnt.get.city.production.tradegood()),
-            militaryAt: garrison?.army ? (garrison.observedAt ?? Date.now()) : (prev.militaryAt ?? 0),
-            militaryUnits: militaryUnits !== null && !newer('army') ? militaryUnits : (prev.militaryUnits ?? null),
-            navy: navy !== null && !newer('fleet') ? navy : (prev.navy ?? null),
-            army: army !== null ? army : (prev.army ?? null),
-            fleet: fleet !== null ? fleet : (prev.fleet ?? null),
             lastUpdate: Date.now(),
             isOwn: true
         };
 
+        // units and ships live in the data store, not in the town record; a value not known now stays as it was
+        const troops = {
+            militaryAt: garrison?.army ? (garrison.observedAt ?? Date.now()) : (had.militaryAt ?? 0),
+            militaryUnits: militaryUnits !== null && !newer('army') ? militaryUnits : (had.militaryUnits ?? null),
+            navy: navy !== null && !newer('fleet') ? navy : (had.navy ?? null),
+            army: army !== null ? army : (had.army ?? null),
+            fleet: fleet !== null ? fleet : (had.fleet ?? null)
+        };
+        tnt.ikariam.troopStore?.edit([String(currentCityId)], (towns) => { Object.assign(towns[currentCityId], troops); });
+        for (const k of TROOP_FIELDS) delete cityData[k];
         // Buildings and construction come from the reply data (getters), in any view: the observer files them under the
         // city id they belong to, so an island or world view keeps them and a header-less reply can not wipe them.
         // Only when the replies have not delivered them yet (nothing observed) is the city page scanned, and only in city view.

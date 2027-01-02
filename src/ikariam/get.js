@@ -226,7 +226,11 @@ export function createGetters(observer, live = {}, facts = { get: () => null }, 
                     for (const [k, f] of Object.entries(facts.all?.('player') || {})) if (k.startsWith('foreign.')) out[k.slice(8)] = { ...f.value, observedAt: f.at };
                     return freeze(JSON.parse(JSON.stringify(out)));
                 },
-                city: (id) => { id = resolve(id); return withMeta(id, 'military', (c) => c.military); }, transporters: () => { const t = observer.snapshot().transporters; if (!t) return storedGroup('transporters'); return t ? freeze({ free: t.free, max: t.max, freeFreighters: t.freeFreighters, maxFreighters: t.maxFreighters, observedAt: observer.snapshot().observedAt.transporters }) : null; } }
+                city: (id) => { id = resolve(id); return withMeta(id, 'military', (c) => c.military); },
+                // The units and war ships an own town has, as TNT counts them (see troopStore.js): { army: { s302: 4 }, fleet, militaryUnits, navy,
+                // militaryAt, ownedAt, sentAt, productionAt, observedAt } | null
+                counts: (id) => { const f = facts.get(resolve(id), 'troops.counted'); return f ? freeze({ ...JSON.parse(JSON.stringify(f.value)), observedAt: f.at }) : null; },
+                transporters: () => { const t = observer.snapshot().transporters; if (!t) return storedGroup('transporters'); return t ? freeze({ free: t.free, max: t.max, freeFreighters: t.freeFreighters, maxFreighters: t.maxFreighters, observedAt: observer.snapshot().observedAt.transporters }) : null; } }
         }
     };
 }

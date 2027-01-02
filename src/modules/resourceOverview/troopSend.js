@@ -1,6 +1,7 @@
 // troopSend.js: quick send of own troops between own towns from the Army and Navy tables (Ronny, 2026-12-25).
 // Left click a unit cell selects it (Ctrl+click adds more), a click on a town name sends all selected units there at once ("Deploy", the
 // game's Station army). The right-click menu has the dialog way (choose amounts) and a few shortcuts.
+import { town, towns as allTowns } from './towns.js';
 import { tnt } from '../../core/tnt.js';
 import { abroadBox } from './abroadList.js';
 import { applyTransfer } from '../../shared/troopLedger.js';
@@ -38,7 +39,7 @@ export function paint() {
     // the total cell of a town is lit when every unit type that is at home there is selected
     document.querySelectorAll(TABLES.split(', ').map(t => t + ' td[data-sumcell]').join(', ')).forEach(td => {
         const cityId = td.closest('tr').dataset.cityId, kind = td.closest('table').id === 'tnt_army_table' ? 'army' : 'fleet';
-        const codes = Object.keys(tnt.data.storage.city?.[cityId]?.[kind] || {}).filter(c => atHome(cityId, c, kind) > 0);
+        const codes = Object.keys(town(cityId)?.[kind] || {}).filter(c => atHome(cityId, c, kind) > 0);
         const on = codes.length > 0 && selKind === kind && codes.every(c => sel.has(`${cityId}|${c}`));
         td.style.outline = on ? '2px solid #2e7d32' : '';
         td.style.outlineOffset = on ? '-2px' : '';
@@ -65,7 +66,7 @@ function stationed(townId, kind) {
     }
     return out;
 }
-const countsAt = (id, kind) => (isAbroad(id) ? stationed(id, kind) : tnt.data.storage.city[id][kind] || {});
+const countsAt = (id, kind) => (isAbroad(id) ? stationed(id, kind) : town(id)[kind] || {});
 function clear() { sel.clear(); selKind = null; paint(); }
 const atHome = (cityId, code, kind) => countsAt(cityId, kind)[code] || 0;
 
@@ -111,6 +112,12 @@ export function bookLeft(city, kind, units, short = {}) {
     if (Object.keys(short).length) city.productionAt = { ...(city.productionAt || {}), [kind]: Date.now() };   // the game's own number holds what was finished
 }
 
+// the same for an own town by id: its counts are in the data store
+export function bookFrom(townId, kind, units, short = {}) {
+    if (!tnt.data.storage.city?.[townId]) return;
+    tnt.ikariam.troopStore.edit([String(townId)], (towns) => bookLeft(towns[townId], kind, units, short));
+}
+
 export async function send(dstId, wanted = (src, code) => atHome(src, code, selKind)) {
     await deployFrom(dstId, selKind, plan(dstId, wanted));
 }
@@ -128,8 +135,7 @@ export async function deployFrom(dstId, kind, bySrc, sure = false) {
         if (!r.ok) { lines.push(`${cityName(src)}: not sent. ${r.text}`); continue; }
         const cut = Object.values(r.short || {}), wantTotal = cut.reduce((a, x) => a + x.want, 0), gotTotal = cut.reduce((a, x) => a + x.max, 0);
         lines.push(`${cityName(src)} → ${cityName(dstId)}: ${r.total} unit${r.total > 1 ? 's' : ''}` + (cut.length ? ` (the table said ${r.total - gotTotal + wantTotal}, but the game had only ${r.total} at home; the table was out of date and is corrected)` : ''));
-        const city = tnt.data.storage.city?.[src];
-        if (city) bookLeft(city, kind, r.units, r.short);
+        bookFrom(src, kind, r.units, r.short);
     }
     try { tnt.core.storage.save(); tnt.dataCollector.show(); } catch (e) { /* redrawn at the next update */ }
     toast(`Deployed ${lines.join('; ')}`);
@@ -218,7 +224,7 @@ function bindDrag() {
         if (!dst) return;
         // the handle is worked out again: the counts may have changed while it was dragged
         const force = FULL_FORCES[kind];
-        const box = abroad ? abroadBox(src, kind, index)?.box : forceBoxes(tnt.data.storage.city?.[src]?.[kind], fullSet(tnt.settings.get(force.setting), force.defaults))[index];
+        const box = abroad ? abroadBox(src, kind, index)?.box : forceBoxes(town(src)?.[kind], fullSet(tnt.settings.get(force.setting), force.defaults))[index];
         if (box) deployFrom(dst, kind, { [src]: box.units });
     });
     document.addEventListener('pointercancel', endDrag);
@@ -280,7 +286,7 @@ const batchesOf = (cityId, kind) => tnt.data.storage.training?.[cityId]?.[kind]?
 function wantedFor(kind, cityId, index, mode, townIds = [cityId], away = null) {
     const force = FULL_FORCES[kind], set = fullSet(tnt.settings.get(force.setting), force.defaults);
     if (mode === 'new') return { wanted: set, training: {} };
-    const box = away ? away.box : forceBoxes(tnt.data.storage.city?.[cityId]?.[kind], set)[index];
+    const box = away ? away.box : forceBoxes(town(cityId)?.[kind], set)[index];
     const pending = pendingUnits(townIds.flatMap(id => batchesOf(id, kind)), Date.now()).units;
     const wanted = {}, training = {};
     for (const [code, n] of Object.entries(box?.missing || {})) {
@@ -305,7 +311,7 @@ export function planShell(title, goLabel = 'Build') {
 }
 
 async function planWindow(kind, cityId, index, mode, scope, away = null) {
-    const by = buildBy(), force = FULL_FORCES[kind], cities = tnt.data.storage.city || {};
+    const by = buildBy(), force = FULL_FORCES[kind], cities = allTowns();
     const towns = townsInScope(cities, cityId, scope);
     const { wanted, training } = wantedFor(kind, cityId, index, mode, towns.map(t => t.id), away);
     const d = planShell(`${mode === 'new' ? `Build a new ${force.name}` : `Build what is missing for the ${force.name}`} ${away ? `in ${away.town}` : `in ${cityName(cityId)}`}: ${away && scope === 'town' ? `in ${away.home}` : BUILD_SCOPES.find(x => x[0] === scope)[1].toLowerCase()}, by ${by === 'time' ? 'time' : 'sulfur cost'}`);
@@ -382,7 +388,7 @@ function missingItem(kind, dstId, box) {
     const coming = {};
     for (const m of troopsTo(tnt.data.storage.troopMoves, Number(dstId))) for (const u of m.unitList) { const c = unitCodeOf(u.css); if (c) coming[c] = (coming[c] || 0) + u.n; }
     const missing = Object.fromEntries(Object.entries(box?.missing || {}).map(([c, n]) => [c, n - (coming[c] || 0)]).filter(([, n]) => n > 0));
-    const plan = fillFrom(missing, Object.keys(tnt.data.storage.city || {}).filter(id => id !== String(dstId)).map(id => ({ id, counts: tnt.data.storage.city[id][kind] })));
+    const plan = fillFrom(missing, Object.keys(tnt.data.storage.city || {}).filter(id => id !== String(dstId)).map(id => ({ id, counts: town(id)?.[kind] })));
     if (!plan.need) return { label: Object.keys(box?.missing || {}).length ? 'Send missing (already on the way)' : 'Send missing (nothing is missing)', off: true };
     if (!plan.each.length) return { label: 'Send missing (no town has them)', off: true };
     const count = (n) => (n >= plan.need ? `all ${plan.need}` : `${n} of ${plan.need}`);
@@ -401,7 +407,7 @@ function handleMenu(x, y, handle) {
     const scopes = (mode) => BUILD_SCOPES.map(([scope, label]) => ({ label: away && scope === 'town' ? `In ${away.home}` : label, run: () => planWindow(kind, cityId, index, mode, scope, away) }));
     const pick = (value, label) => ({ label: `${buildBy() === value ? '☑' : '☐'} ${label}`, run: () => { tnt.settings.set('buildBy', value); handleMenu(x, y, handle); } });
     menu(x, y, [
-        missingItem(kind, String(away ? handle.dataset.abroadId : cityId), away ? away.box : forceBoxes(tnt.data.storage.city?.[cityId]?.[kind], fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults))[index]),
+        missingItem(kind, String(away ? handle.dataset.abroadId : cityId), away ? away.box : forceBoxes(town(cityId)?.[kind], fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults))[index]),
         null,
         { label: complete ? 'Build missing (nothing is missing)' : 'Build missing', off: complete, sub: scopes('missing') },
         { label: `Build new ${kind === 'army' ? 'Army' : 'Navy'}`, sub: scopes('new') },
@@ -471,7 +477,7 @@ function onContext(e) {
         const code = td.dataset.unit;
         items.push({ label: 'Select this cell', run: () => toggle(cityId, code, kind, true) });
         items.push({ label: 'Select this unit in every town', run: () => { if (selKind !== kind) sel.clear(); selKind = kind; Object.keys(tnt.data.storage.city || {}).forEach(id => { if (atHome(id, code, kind) > 0) sel.add(`${id}|${code}`); }); paint(); } });
-        items.push({ label: 'Select everything in this town', run: () => { if (selKind !== kind) sel.clear(); selKind = kind; Object.keys(tnt.data.storage.city?.[cityId]?.[kind] || {}).forEach(c => { if (atHome(cityId, c, kind) > 0) sel.add(`${cityId}|${c}`); }); paint(); } });
+        items.push({ label: 'Select everything in this town', run: () => { if (selKind !== kind) sel.clear(); selKind = kind; Object.keys(town(cityId)?.[kind] || {}).forEach(c => { if (atHome(cityId, c, kind) > 0) sel.add(`${cityId}|${c}`); }); paint(); } });
     }
     if (cityCell) {
         items.push(...deployItems(cityId));

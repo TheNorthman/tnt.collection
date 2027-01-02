@@ -2,6 +2,7 @@
 // Wraps parseResponse on ajax.Responder and, when it exists, on ikariam.controller.ajaxResponder (the game copies the
 // Responder on the first reply, so both must be covered). The game's own code always runs first; ours runs after it
 // inside try/catch and can never change what the game does. Nothing consumes the events yet except the debug log.
+import { createTroopStore } from './troopStore.js';
 import { parsePremiumCitizens, parsePremiumWine } from './premiumView.js';
 import { parseCityDetails } from './cityDetails.js';
 import { parseHighscore } from './highscoreView.js';
@@ -84,6 +85,7 @@ tnt.ikariam.facts = createFacts({ ns: { get: (...a) => tnt.core.store.ns('facts'
 tnt.ikariam.townFacts = createTownFacts({ facts: tnt.ikariam.facts, academyLevel: (id) => (tnt.ikariam.observer.cityData(id)?.buildings?.find(b => b.type === 'academy') ?? tnt.data?.storage?.city?.[id]?.buildings?.academy?.[0])?.level ?? null });
 // islands seen have their own saved key: they are many and rarely change
 const islandFacts = createFacts({ ns: { get: (k, d) => tnt.core.store.ns('islands').get(k, d), set: (k, v) => tnt.core.store.ns('islands').set(k, v) } });
+tnt.ikariam.troopStore = createTroopStore({ facts: tnt.ikariam.facts });
 tnt.ikariam.islands = createIslandStore({ facts: islandFacts, isOwnCity: (id) => !!tnt.data?.storage?.city?.[id] });
 
 function startFacts() {
@@ -92,6 +94,7 @@ function startFacts() {
     townFacts.seed(tnt.data?.storage?.city);
     const cityStore = createCityStore({ facts });
     cityStore.seed(tnt.data?.storage?.city);
+    if (tnt.ikariam.troopStore.seed(tnt.data?.storage?.city)) tnt.core.storage.save();
     const own = () => (observer.snapshot().cities || []).filter(c => c.relationship === 'ownCity');
     const isOwn = (id) => own().some(c => String(c.id) === String(id));
     bus.on('ikariam:city.refreshed', (e) => { if (e.payload.parts.includes('header')) for (const id of new Set([e.payload.cityId, observer.snapshot().cityId])) { const c = observer.cityData(id); if (c?.production) townFacts.header(id, c.production.wineSpendings, c.observedAt.production); } });

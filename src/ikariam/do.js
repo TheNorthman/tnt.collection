@@ -592,7 +592,7 @@ async function readTraining({ cityId, position, kind }) {
     keepToken(text);
     const info = parseTrainView(text, kind);
     const ok = trainFormOk(info, cityId);
-    if (ok && storeOwned(tnt.data.storage.city?.[cityId], kind, info.owned)) { try { tnt.core.storage.save(); tnt.dataCollector.show(); } catch (e) { /* redrawn at the next update */ } }
+    if (ok && tnt.data.storage.city?.[cityId] && tnt.ikariam.troopStore?.edit([String(cityId)], (towns) => storeOwned(towns[cityId], kind, info.owned))) { try { tnt.core.storage.save(); tnt.dataCollector.show(); } catch (e) { /* redrawn at the next update */ } }
     tnt.debug?.report?.(ok ? 'training: last view read' : 'training: view not readable', { cityId, kind, hidden: info?.hidden ?? null, units: info?.units ?? null, sample: trainSample(text) });
     return ok ? info : null;
 }

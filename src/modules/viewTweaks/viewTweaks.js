@@ -82,6 +82,9 @@ function unwatchShrine() { if (shrineObserver) { shrineObserver.disconnect(); sh
 const PROBE_VIEWS = ['tradingPost', 'branchOffice', 'branchOfficeOwnOffers', 'temple', 'blackMarket', 'embassy', 'cinema', 'barracks', 'shipyard'];
 // Mayor > Town News (read by src/ikariam/townNewsWatch.js): finished unit production changes the Army and Navy tables (the counts only change
 // when a town's troops view is read otherwise), Cinetheatre bonuses get their end time, occupations go to the player tracker.
+// the unit counts of every own town, changed in the data store
+const editTroops = (fn) => tnt.ikariam.troopStore.edit(Object.keys(tnt.data.storage.city || {}), fn);
+
 function bookTownNews(at) {
     const news = tnt.ikariam.get.player.townNews();
     if (!news) return;
@@ -106,7 +109,7 @@ function bookTownNews(at) {
     if (off === null) { rep({ items: items.length, note: 'server clock not found, nothing booked' }); return; }
     const st = tnt.data.storage, ledger = (st.troopLedger ||= { done: {}, entries: [] });
     const log = [];
-    const did = bookNews(items, ledger, st.city || {}, off, Date.now(), log, st.training || {});
+    const did = editTroops((towns) => bookNews(items, ledger, towns, off, Date.now(), log, st.training || {}));
     const past = (tnt.data.storage.newsLog = [...(tnt.data.storage.newsLog || []), ...log.filter(x => x.why !== 'already handled before')].slice(-60));   // dev: keeps why each row was (not) booked, a later read only says "handled"
     rep({ offsetH: off / 3600000, rows: items.length, decisions: log, earlier: past });
     if (did) {
@@ -276,13 +279,14 @@ export const viewTweaksModule = {
                 setTimeout(() => { Promise.resolve(tnt.ikariam?.do?.troops?.refresh?.()).catch(() => false); }, (ev.inSec + 3) * 1000);
             }
             const st = tnt.data.storage, ledger = (st.troopLedger ||= { done: {}, entries: [] });
-            if (unbookEarly(st.troopMoves, ledger, st.city || {}, now)) { tnt.core.storage.save(); tnt.debug?.report?.('troops: early arrival taken back', { at: new Date().toTimeString().slice(0, 8) }); }
+            if (editTroops((towns) => unbookEarly(st.troopMoves, ledger, towns, now))) { tnt.core.storage.save(); tnt.debug?.report?.('troops: early arrival taken back', { at: new Date().toTimeString().slice(0, 8) }); }
             try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ }   // the tables must show every move of the new list, not only the ones that changed a count (Ronny 2026-12-26: the second deployment was missing)
-            if (bookDepartures(st.troopMoves.events, ledger, st.city || {}, now)) { tnt.core.storage.save(); try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ } tnt.debug?.report?.('troops: departures booked', { at: new Date().toTimeString().slice(0, 8), entries: ledger.entries.slice(-6) }); }
+            if (editTroops((towns) => bookDepartures(st.troopMoves.events, ledger, towns, now))) { tnt.core.storage.save(); try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ } tnt.debug?.report?.('troops: departures booked', { at: new Date().toTimeString().slice(0, 8), entries: ledger.entries.slice(-6) }); }
         }));
         // Own troops that arrived change the Army and Navy tables (the counts only change when a town's troops view is read otherwise)
         // dev report: per town, what the unit counts are and when each source last touched them
-        tnt.debug?.probe?.('units: counts and stamps per town', () => Object.fromEntries(Object.entries(tnt.data.storage.city || {}).map(([id, c]) => {
+        tnt.debug?.probe?.('units: counts and stamps per town', () => Object.fromEntries(Object.entries(tnt.data.storage.city || {}).map(([id, record]) => {
+            const c = { ...record, ...tnt.ikariam.troopStore.of(id) };
             const have = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, n]) => n)), ago = (t) => (t ? Math.round((Date.now() - t) / 60000) : null);
             return [c.name || id, { army: have(c.army), fleet: have(c.fleet), minAgo: { troopsView: ago(c.militaryAt), sent: ago(c.sentAt), barracks: ago(c.ownedAt?.army), shipyard: ago(c.ownedAt?.fleet), producedArmy: ago(c.productionAt?.army), producedFleet: ago(c.productionAt?.fleet) }, training: tnt.data.storage.training?.[id] }];
         })));
@@ -290,7 +294,7 @@ export const viewTweaksModule = {
             const st = tnt.data?.storage;
             if (!st?.troopMoves) return;
             const ledger = (st.troopLedger ||= { done: {}, entries: [] });
-            if (settleArrivals(st.troopMoves, ledger, st.city || {})) {
+            if (editTroops((towns) => settleArrivals(st.troopMoves, ledger, towns))) {
                 tnt.core.storage.save();
                 try { tnt.dataCollector.show(); } catch (err) { /* tables not built yet */ }
                 tnt.debug?.report?.('troops: arrivals booked', { at: new Date().toTimeString().slice(0, 8), entries: ledger.entries.slice(-6) });
@@ -312,7 +316,7 @@ export const viewTweaksModule = {
                 events: (st.troopMoves?.events || []).map(ev => ({ id: ev.id, from: ev.from?.name, to: ev.to?.name, own: ev.own, hostile: ev.hostile, loading: !!ev.loading, type: ev.type, mission: ev.mission, returning: ev.returning, toId: ev.to?.id, toOwn: !!st.city?.[ev.to?.id], soldiers: ev.soldiers, warShips: ev.warShips, ships: (ev.ships || []).map(x => `${x.css}:${x.n}`), shownInTable: !!(ev.own && !ev.hostile && st.city?.[ev.to?.id] && (ev.soldiers > 0 || ev.warShips > 0)), units: transferOf(ev).army, inSec: Number.isFinite(ev.arriveAt) ? Math.round((ev.arriveAt - now) / 1000) : null, sinceFirstSeenSec: Math.round((now - (ev.firstSeen || now)) / 1000), done: !!(L.done || {})[ev.id] })),
                 doneCount: Object.keys(L.done || {}).length,
                 entries: (L.entries || []).map(e => ({ agoMin: Math.round((now - e.at) / 60000), city: (st.city?.[e.cityId] || {}).name, sign: e.sign, tr: e.tr })),   // every booking the ledger made to a town's count (last 6 h)
-                odense: Object.entries(st.city || {}).filter(([, c]) => c.name === 'Odense').map(([id, c]) => ({ id, army: c.army, militaryUnits: c.militaryUnits, readAgoMin: c.militaryAt ? Math.round((now - c.militaryAt) / 60000) : null })) };
+                odense: Object.entries(st.city || {}).filter(([, c]) => c.name === 'Odense').map(([id, record]) => ({ id, c: { ...record, ...tnt.ikariam.troopStore.of(id) } })).map(({ id, c }) => ({ id, army: c.army, militaryUnits: c.militaryUnits, readAgoMin: c.militaryAt ? Math.round((now - c.militaryAt) / 60000) : null })) };
         });
         const settleTimer = setInterval(settleTroops, 10000);
         settleTimer?.unref?.();   // (Node tests: do not keep the process alive)
@@ -362,12 +366,12 @@ export const viewTweaksModule = {
             const queue = tnt.ikariam.get.city.training(cityId)?.[kind], units = tnt.ikariam.get.city.unitCounts(cityId)?.[kind];
             let draw = false;
             if (queue && queue.observedAt >= at) {
-                settleTraining(tnt.data.storage, now);   // batches that finished meanwhile are counted before the queue is replaced
+                editTroops((towns) => settleTraining({ city: towns, training: tnt.data.storage.training }, now));   // batches that finished meanwhile are counted before the queue is replaced
                 const rec = ((tnt.data.storage.training ||= {})[cityId] ||= {});
                 rec[kind] = { seenAt: at, batches: JSON.parse(JSON.stringify(queue.batches)), ...(rec[kind]?.settledAt ? { settledAt: rec[kind].settledAt } : {}) };
                 draw = true;
             }
-            if (units && units.observedAt >= at && storeOwned(tnt.data.storage.city?.[cityId], kind, units.counts, now)) draw = true;
+            if (units && units.observedAt >= at && tnt.data.storage.city?.[cityId] && editTroops((towns) => storeOwned(towns[cityId], kind, units.counts, now))) draw = true;
             tnt.core.storage.save();
             if (draw) tnt.dataCollector.show();
         }));

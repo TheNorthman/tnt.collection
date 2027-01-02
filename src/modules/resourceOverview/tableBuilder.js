@@ -784,7 +784,7 @@ tnt.tableBuilder = {
 
     // Fill the Army and Navy panels next to the resources and buildings tables (an empty string when switched off).
     fillMilitaryTables() {
-        try { if (settleTraining(tnt.data.storage)) tnt.core.storage.save(); } catch (e) { /* storage not ready */ }   // finished training batches join the counts
+        try { const st = tnt.data.storage; if (tnt.ikariam.troopStore.edit(Object.keys(st.city || {}), (towns) => settleTraining({ city: towns, training: st.training }))) tnt.core.storage.save(); } catch (e) { /* storage not ready */ }   // finished training batches join the counts
         $('#tnt_info_army_content').html(this.buildTable('army'));
         $('#tnt_info_navy_content').html(this.buildTable('navy'));
         paintTroopSend();

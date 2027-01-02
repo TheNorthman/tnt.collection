@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.7.0-dev.8
+// @version      3.7.0-dev.9
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -2494,6 +2494,37 @@
     };
   }
 
+  // src/ikariam/troopStore.js
+  var TROOP_FIELDS = ["army", "fleet", "militaryUnits", "navy", "militaryAt", "ownedAt", "sentAt", "productionAt"];
+  var copy = (v) => JSON.parse(JSON.stringify(v));
+  function createTroopStore({ facts }) {
+    const FIELD = "troops.counted";
+    const of = (id) => {
+      const f = facts.get(id, FIELD);
+      return f ? copy(f.value) : null;
+    };
+    function edit(ids, fn) {
+      const before = Object.fromEntries(ids.map((id) => [id, of(id) || {}]));
+      const towns3 = copy(before);
+      const result = fn(towns3);
+      for (const id of ids) if (JSON.stringify(towns3[id]) !== JSON.stringify(before[id])) facts.put(id, { [FIELD]: towns3[id] }, { source: "counted" });
+      return result;
+    }
+    function seed(records) {
+      let moved = false;
+      for (const [id, record] of Object.entries(records || {})) {
+        const had = TROOP_FIELDS.filter((k) => record?.[k] !== void 0);
+        if (!had.length) continue;
+        if (!facts.get(id, FIELD)) facts.put(id, { [FIELD]: Object.fromEntries(had.map((k) => [k, record[k]])) }, { source: "saved", at: record.lastUpdate || 0 });
+        if (!facts.get(id, FIELD)) continue;
+        for (const k of had) delete record[k];
+        moved = true;
+      }
+      return moved;
+    }
+    return { of, edit, seed };
+  }
+
   // src/ikariam/premiumView.js
   var rows = (html) => String(html || "").split(/<tr\b/i).slice(1);
   var cells = (row) => [...row.matchAll(/<td\b([^>]*)>([\s\S]*?)<\/td>/gi)].map((m) => ({ attrs: m[1], text: m[2].replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim() }));
@@ -4789,11 +4820,11 @@
   }
 
   // src/ikariam/islandStore.js
-  var copy = (v) => JSON.parse(JSON.stringify(v));
+  var copy2 = (v) => JSON.parse(JSON.stringify(v));
   function createIslandStore({ facts, isOwnCity = () => false, keep = 60 }) {
     const get = (id) => {
       const f = facts.get(id, "island");
-      return f ? { ...copy(f.value), observedAt: f.at } : null;
+      return f ? { ...copy2(f.value), observedAt: f.at } : null;
     };
     const all = () => facts.towns().map(get).filter(Boolean);
     function record(island, at) {
@@ -4938,6 +4969,7 @@
   tnt.ikariam.facts = createFacts({ ns: { get: (...a) => tnt.core.store.ns("facts").get(...a), set: (...a) => tnt.core.store.ns("facts").set(...a) }, emit: (name, payload) => tnt.core.bus.emit(`ikariam:${name}`, payload, "ikariam") });
   tnt.ikariam.townFacts = createTownFacts({ facts: tnt.ikariam.facts, academyLevel: (id) => (tnt.ikariam.observer.cityData(id)?.buildings?.find((b) => b.type === "academy") ?? tnt.data?.storage?.city?.[id]?.buildings?.academy?.[0])?.level ?? null });
   var islandFacts = createFacts({ ns: { get: (k, d) => tnt.core.store.ns("islands").get(k, d), set: (k, v) => tnt.core.store.ns("islands").set(k, v) } });
+  tnt.ikariam.troopStore = createTroopStore({ facts: tnt.ikariam.facts });
   tnt.ikariam.islands = createIslandStore({ facts: islandFacts, isOwnCity: (id) => !!tnt.data?.storage?.city?.[id] });
   function startFacts() {
     const { facts, townFacts: townFacts2, observer: observer4 } = tnt.ikariam, bus = tnt.core.bus;
@@ -4945,6 +4977,7 @@
     townFacts2.seed(tnt.data?.storage?.city);
     const cityStore = createCityStore({ facts });
     cityStore.seed(tnt.data?.storage?.city);
+    if (tnt.ikariam.troopStore.seed(tnt.data?.storage?.city)) tnt.core.storage.save();
     const own = () => (observer4.snapshot().cities || []).filter((c) => c.relationship === "ownCity");
     const isOwn = (id) => own().some((c) => String(c.id) === String(id));
     bus.on("ikariam:city.refreshed", (e) => {
@@ -5833,6 +5866,12 @@
           city: (id) => {
             id = resolve(id);
             return withMeta(id, "military", (c) => c.military);
+          },
+          // The units and war ships an own town has, as TNT counts them (see troopStore.js): { army: { s302: 4 }, fleet, militaryUnits, navy,
+          // militaryAt, ownedAt, sentAt, productionAt, observedAt } | null
+          counts: (id) => {
+            const f = facts.get(resolve(id), "troops.counted");
+            return f ? freeze({ ...JSON.parse(JSON.stringify(f.value)), observedAt: f.at }) : null;
           },
           transporters: () => {
             const t = observer4.snapshot().transporters;
@@ -7161,7 +7200,7 @@
     keepToken(text3);
     const info = parseTrainView(text3, kind);
     const ok = trainFormOk(info, cityId);
-    if (ok && storeOwned(tnt.data.storage.city?.[cityId], kind, info.owned)) {
+    if (ok && tnt.data.storage.city?.[cityId] && tnt.ikariam.troopStore?.edit([String(cityId)], (towns3) => storeOwned(towns3[cityId], kind, info.owned))) {
       try {
         tnt.core.storage.save();
         tnt.dataCollector.show();
@@ -7763,6 +7802,7 @@
     }
   }
   var PROBE_VIEWS = ["tradingPost", "branchOffice", "branchOfficeOwnOffers", "temple", "blackMarket", "embassy", "cinema", "barracks", "shipyard"];
+  var editTroops = (fn) => tnt.ikariam.troopStore.edit(Object.keys(tnt.data.storage.city || {}), fn);
   function bookTownNews(at) {
     var _a;
     const news = tnt.ikariam.get.player.townNews();
@@ -7804,7 +7844,7 @@
     }
     const st = tnt.data.storage, ledger2 = st.troopLedger || (st.troopLedger = { done: {}, entries: [] });
     const log = [];
-    const did = bookNews(items, ledger2, st.city || {}, off, Date.now(), log, st.training || {});
+    const did = editTroops((towns3) => bookNews(items, ledger2, towns3, off, Date.now(), log, st.training || {}));
     const past = tnt.data.storage.newsLog = [...tnt.data.storage.newsLog || [], ...log.filter((x) => x.why !== "already handled before")].slice(-60);
     rep({ offsetH: off / 36e5, rows: items.length, decisions: log, earlier: past });
     if (did) {
@@ -8002,7 +8042,7 @@
           }, (ev.inSec + 3) * 1e3);
         }
         const st = tnt.data.storage, ledger2 = st.troopLedger || (st.troopLedger = { done: {}, entries: [] });
-        if (unbookEarly(st.troopMoves, ledger2, st.city || {}, now)) {
+        if (editTroops((towns3) => unbookEarly(st.troopMoves, ledger2, towns3, now))) {
           tnt.core.storage.save();
           tnt.debug?.report?.("troops: early arrival taken back", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8) });
         }
@@ -8010,7 +8050,7 @@
           tnt.dataCollector.show();
         } catch (err) {
         }
-        if (bookDepartures(st.troopMoves.events, ledger2, st.city || {}, now)) {
+        if (editTroops((towns3) => bookDepartures(st.troopMoves.events, ledger2, towns3, now))) {
           tnt.core.storage.save();
           try {
             tnt.dataCollector.show();
@@ -8019,7 +8059,8 @@
           tnt.debug?.report?.("troops: departures booked", { at: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8), entries: ledger2.entries.slice(-6) });
         }
       }));
-      tnt.debug?.probe?.("units: counts and stamps per town", () => Object.fromEntries(Object.entries(tnt.data.storage.city || {}).map(([id, c]) => {
+      tnt.debug?.probe?.("units: counts and stamps per town", () => Object.fromEntries(Object.entries(tnt.data.storage.city || {}).map(([id, record]) => {
+        const c = { ...record, ...tnt.ikariam.troopStore.of(id) };
         const have = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, n2]) => n2)), ago3 = (t) => t ? Math.round((Date.now() - t) / 6e4) : null;
         return [c.name || id, { army: have(c.army), fleet: have(c.fleet), minAgo: { troopsView: ago3(c.militaryAt), sent: ago3(c.sentAt), barracks: ago3(c.ownedAt?.army), shipyard: ago3(c.ownedAt?.fleet), producedArmy: ago3(c.productionAt?.army), producedFleet: ago3(c.productionAt?.fleet) }, training: tnt.data.storage.training?.[id] }];
       })));
@@ -8027,7 +8068,7 @@
         const st = tnt.data?.storage;
         if (!st?.troopMoves) return;
         const ledger2 = st.troopLedger || (st.troopLedger = { done: {}, entries: [] });
-        if (settleArrivals(st.troopMoves, ledger2, st.city || {})) {
+        if (editTroops((towns3) => settleArrivals(st.troopMoves, ledger2, towns3))) {
           tnt.core.storage.save();
           try {
             tnt.dataCollector.show();
@@ -8052,7 +8093,7 @@
           doneCount: Object.keys(L.done || {}).length,
           entries: (L.entries || []).map((e) => ({ agoMin: Math.round((now - e.at) / 6e4), city: (st.city?.[e.cityId] || {}).name, sign: e.sign, tr: e.tr })),
           // every booking the ledger made to a town's count (last 6 h)
-          odense: Object.entries(st.city || {}).filter(([, c]) => c.name === "Odense").map(([id, c]) => ({ id, army: c.army, militaryUnits: c.militaryUnits, readAgoMin: c.militaryAt ? Math.round((now - c.militaryAt) / 6e4) : null }))
+          odense: Object.entries(st.city || {}).filter(([, c]) => c.name === "Odense").map(([id, record]) => ({ id, c: { ...record, ...tnt.ikariam.troopStore.of(id) } })).map(({ id, c }) => ({ id, army: c.army, militaryUnits: c.militaryUnits, readAgoMin: c.militaryAt ? Math.round((now - c.militaryAt) / 6e4) : null }))
         };
       });
       const settleTimer = setInterval(settleTroops, 1e4);
@@ -8120,12 +8161,12 @@
         const queue2 = tnt.ikariam.get.city.training(cityId)?.[kind], units = tnt.ikariam.get.city.unitCounts(cityId)?.[kind];
         let draw2 = false;
         if (queue2 && queue2.observedAt >= at) {
-          settleTraining(tnt.data.storage, now);
+          editTroops((towns3) => settleTraining({ city: towns3, training: tnt.data.storage.training }, now));
           const rec = (_b = (_a = tnt.data.storage).training || (_a.training = {}))[cityId] || (_b[cityId] = {});
           rec[kind] = { seenAt: at, batches: JSON.parse(JSON.stringify(queue2.batches)), ...rec[kind]?.settledAt ? { settledAt: rec[kind].settledAt } : {} };
           draw2 = true;
         }
-        if (units && units.observedAt >= at && storeOwned(tnt.data.storage.city?.[cityId], kind, units.counts, now)) draw2 = true;
+        if (units && units.observedAt >= at && tnt.data.storage.city?.[cityId] && editTroops((towns3) => storeOwned(towns3[cityId], kind, units.counts, now))) draw2 = true;
         tnt.core.storage.save();
         if (draw2) tnt.dataCollector.show();
       }));
@@ -12806,12 +12847,13 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     return Object.keys(a).length === keys.length && keys.every((k) => a[k] === b[k] || typeof b[k] === "object" && a[k] && b[k] && JSON.stringify(a[k]) === JSON.stringify(b[k]));
   }
   var asked = /* @__PURE__ */ new Map();
+  tnt.core?.bus?.on("ikariam:data.changed", () => asked.clear());
   function figures(id) {
     let f = asked.get(String(id));
     if (!f) {
       if (!asked.size) queueMicrotask(() => asked.clear());
       const api2 = tnt.ikariam.get?.city;
-      asked.set(String(id), f = { res: api2?.resources?.(id), prod: api2?.production?.(id), wine: api2?.wine?.(id), happiness: api2?.happiness?.(id), queue: api2?.buildQueue?.(id), scientists: api2?.scientists?.(id), workers: api2?.workers?.(id), buildings: api2?.buildings?.(id), hall: api2?.townHall?.(id), costs: api2?.upgradeCosts?.(id)?.costs, views: api2?.viewFigures?.(id) });
+      asked.set(String(id), f = { res: api2?.resources?.(id), prod: api2?.production?.(id), wine: api2?.wine?.(id), happiness: api2?.happiness?.(id), queue: api2?.buildQueue?.(id), scientists: api2?.scientists?.(id), workers: api2?.workers?.(id), buildings: api2?.buildings?.(id), hall: api2?.townHall?.(id), costs: api2?.upgradeCosts?.(id)?.costs, views: api2?.viewFigures?.(id), troops: tnt.ikariam.get?.military?.counts?.(id) });
     }
     return f;
   }
@@ -12825,7 +12867,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   }
   function fromApi(id, record) {
     if (!record) return record;
-    const { res, prod, wine, happiness, queue: queue2, scientists, workers, buildings, hall, costs, views } = figures(id);
+    const { res, prod, wine, happiness, queue: queue2, scientists, workers, buildings, hall, costs, views, troops } = figures(id);
     const out = { ...record };
     const put = (key2, value) => {
       if (Number.isFinite(value)) out[key2] = value;
@@ -12852,6 +12894,10 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     for (const [key2, { observedAt, ...seen }] of Object.entries(views || {})) {
       if (record.viewFacts?.[key2]?.seenAt > observedAt) continue;
       out.viewFacts = { ...out.viewFacts, [key2]: { ...record.viewFacts?.[key2], ...seen, seenAt: observedAt } };
+    }
+    if (troops) for (const k of TROOP_FIELDS) {
+      if (troops[k] !== void 0) out[k] = troops[k];
+      else delete out[k];
     }
     withFacts(out, wine, happiness, queue2, scientists, workers);
     const old = last.get(String(id));
@@ -12944,9 +12990,10 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const militaryUnits = adj0 ? adj0.units : garrison?.units ?? null;
       const navy = adj0 ? adj0.ships : garrison?.ships ?? null;
       const adj = garrison?.army ? reapply(garrison, currentCityId, garrison.observedAt, tnt.data.storage.troopLedger) : null;
-      const newer = (k) => !!garrison && Math.max(prev.ownedAt?.[k] || 0, (prev.sentAt || 0) - 12e4) > (garrison.observedAt || 0);
-      const army3 = newer("army") ? prev.army : adj ? adj.army : garrison?.army ?? null;
-      const fleet2 = newer("fleet") ? prev.fleet : adj ? adj.fleet : garrison?.fleet ?? null;
+      const had = tnt.ikariam.troopStore?.of(currentCityId) || {};
+      const newer = (k) => !!garrison && Math.max(had.ownedAt?.[k] || 0, (had.sentAt || 0) - 12e4) > (garrison.observedAt || 0);
+      const army3 = newer("army") ? had.army : adj ? adj.army : garrison?.army ?? null;
+      const fleet2 = newer("fleet") ? had.fleet : adj ? adj.fleet : garrison?.fleet ?? null;
       const townHall = tnt.ikariam.get.city.townHall(currentCityId);
       const tavern = tnt.ikariam.get.city.tavern?.(currentCityId);
       const fresh = (x) => x && x.stale === false ? x : null;
@@ -12984,14 +13031,20 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         productionBonus: prod?.bonus && [prod.bonus.wood?.god, prod.bonus.tradegood?.god].some(Number.isFinite) ? { ...prod.bonus, seenAt: Date.now() } : prev.productionBonus ?? void 0,
         resourceProduction: pick(prod?.wood, () => tnt.get.city.production.resource()),
         tradegoodProduction: pick(prod?.tradegood, () => tnt.get.city.production.tradegood()),
-        militaryAt: garrison?.army ? garrison.observedAt ?? Date.now() : prev.militaryAt ?? 0,
-        militaryUnits: militaryUnits !== null && !newer("army") ? militaryUnits : prev.militaryUnits ?? null,
-        navy: navy !== null && !newer("fleet") ? navy : prev.navy ?? null,
-        army: army3 !== null ? army3 : prev.army ?? null,
-        fleet: fleet2 !== null ? fleet2 : prev.fleet ?? null,
         lastUpdate: Date.now(),
         isOwn: true
       };
+      const troops = {
+        militaryAt: garrison?.army ? garrison.observedAt ?? Date.now() : had.militaryAt ?? 0,
+        militaryUnits: militaryUnits !== null && !newer("army") ? militaryUnits : had.militaryUnits ?? null,
+        navy: navy !== null && !newer("fleet") ? navy : had.navy ?? null,
+        army: army3 !== null ? army3 : had.army ?? null,
+        fleet: fleet2 !== null ? fleet2 : had.fleet ?? null
+      };
+      tnt.ikariam.troopStore?.edit([String(currentCityId)], (towns3) => {
+        Object.assign(towns3[currentCityId], troops);
+      });
+      for (const k of TROOP_FIELDS) delete cityData[k];
       const fromReply = tnt.utils.buildingsFromGetters(currentCityId);
       if (fromReply) {
         cityData.buildings = fromReply.buildings;
@@ -14380,7 +14433,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     });
     document.querySelectorAll(TABLES.split(", ").map((t) => t + " td[data-sumcell]").join(", ")).forEach((td) => {
       const cityId = td.closest("tr").dataset.cityId, kind = td.closest("table").id === "tnt_army_table" ? "army" : "fleet";
-      const codes = Object.keys(tnt.data.storage.city?.[cityId]?.[kind] || {}).filter((c) => atHome(cityId, c, kind) > 0);
+      const codes = Object.keys(town(cityId)?.[kind] || {}).filter((c) => atHome(cityId, c, kind) > 0);
       const on = codes.length > 0 && selKind === kind && codes.every((c) => sel.has(`${cityId}|${c}`));
       td.style.outline = on ? "2px solid #2e7d32" : "";
       td.style.outlineOffset = on ? "-2px" : "";
@@ -14409,7 +14462,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     }
     return out;
   }
-  var countsAt = (id, kind) => isAbroad(id) ? stationed(id, kind) : tnt.data.storage.city[id][kind] || {};
+  var countsAt = (id, kind) => isAbroad(id) ? stationed(id, kind) : town(id)[kind] || {};
   function clear() {
     sel.clear();
     selKind = null;
@@ -14462,6 +14515,10 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     city.sentAt = Date.now() + 12e4;
     if (Object.keys(short).length) city.productionAt = { ...city.productionAt || {}, [kind]: Date.now() };
   }
+  function bookFrom(townId, kind, units, short = {}) {
+    if (!tnt.data.storage.city?.[townId]) return;
+    tnt.ikariam.troopStore.edit([String(townId)], (towns3) => bookLeft(towns3[townId], kind, units, short));
+  }
   async function send(dstId, wanted = (src, code) => atHome(src, code, selKind)) {
     await deployFrom(dstId, selKind, plan(dstId, wanted));
   }
@@ -14485,8 +14542,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       }
       const cut = Object.values(r.short || {}), wantTotal = cut.reduce((a, x) => a + x.want, 0), gotTotal = cut.reduce((a, x) => a + x.max, 0);
       lines2.push(`${cityName(src)} \u2192 ${cityName(dstId)}: ${r.total} unit${r.total > 1 ? "s" : ""}` + (cut.length ? ` (the table said ${r.total - gotTotal + wantTotal}, but the game had only ${r.total} at home; the table was out of date and is corrected)` : ""));
-      const city = tnt.data.storage.city?.[src];
-      if (city) bookLeft(city, kind, r.units, r.short);
+      bookFrom(src, kind, r.units, r.short);
     }
     try {
       tnt.core.storage.save();
@@ -14583,7 +14639,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       endDrag();
       if (!dst) return;
       const force = FULL_FORCES[kind];
-      const box2 = abroad ? abroadBox(src, kind, index)?.box : forceBoxes(tnt.data.storage.city?.[src]?.[kind], fullSet(tnt.settings.get(force.setting), force.defaults))[index];
+      const box2 = abroad ? abroadBox(src, kind, index)?.box : forceBoxes(town(src)?.[kind], fullSet(tnt.settings.get(force.setting), force.defaults))[index];
       if (box2) deployFrom(dst, kind, { [src]: box2.units });
     });
     document.addEventListener("pointercancel", endDrag);
@@ -14661,7 +14717,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   function wantedFor(kind, cityId, index, mode, townIds = [cityId], away = null) {
     const force = FULL_FORCES[kind], set = fullSet(tnt.settings.get(force.setting), force.defaults);
     if (mode === "new") return { wanted: set, training: {} };
-    const box2 = away ? away.box : forceBoxes(tnt.data.storage.city?.[cityId]?.[kind], set)[index];
+    const box2 = away ? away.box : forceBoxes(town(cityId)?.[kind], set)[index];
     const pending2 = pendingUnits(townIds.flatMap((id) => batchesOf(id, kind)), Date.now()).units;
     const wanted = {}, training = {};
     for (const [code, n2] of Object.entries(box2?.missing || {})) {
@@ -14683,7 +14739,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     return d;
   }
   async function planWindow(kind, cityId, index, mode, scope, away = null) {
-    const by = buildBy(), force = FULL_FORCES[kind], cities = tnt.data.storage.city || {};
+    const by = buildBy(), force = FULL_FORCES[kind], cities = towns();
     const towns3 = townsInScope(cities, cityId, scope);
     const { wanted, training } = wantedFor(kind, cityId, index, mode, towns3.map((t) => t.id), away);
     const d = planShell(`${mode === "new" ? `Build a new ${force.name}` : `Build what is missing for the ${force.name}`} ${away ? `in ${away.town}` : `in ${cityName(cityId)}`}: ${away && scope === "town" ? `in ${away.home}` : BUILD_SCOPES.find((x) => x[0] === scope)[1].toLowerCase()}, by ${by === "time" ? "time" : "sulfur cost"}`);
@@ -14771,7 +14827,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       if (c) coming[c] = (coming[c] || 0) + u.n;
     }
     const missing = Object.fromEntries(Object.entries(box2?.missing || {}).map(([c, n2]) => [c, n2 - (coming[c] || 0)]).filter(([, n2]) => n2 > 0));
-    const plan2 = fillFrom(missing, Object.keys(tnt.data.storage.city || {}).filter((id) => id !== String(dstId)).map((id) => ({ id, counts: tnt.data.storage.city[id][kind] })));
+    const plan2 = fillFrom(missing, Object.keys(tnt.data.storage.city || {}).filter((id) => id !== String(dstId)).map((id) => ({ id, counts: town(id)?.[kind] })));
     if (!plan2.need) return { label: Object.keys(box2?.missing || {}).length ? "Send missing (already on the way)" : "Send missing (nothing is missing)", off: true };
     if (!plan2.each.length) return { label: "Send missing (no town has them)", off: true };
     const count = (n2) => n2 >= plan2.need ? `all ${plan2.need}` : `${n2} of ${plan2.need}`;
@@ -14791,7 +14847,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       handleMenu(x, y, handle);
     } });
     menu(x, y, [
-      missingItem(kind, String(away ? handle.dataset.abroadId : cityId), away ? away.box : forceBoxes(tnt.data.storage.city?.[cityId]?.[kind], fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults))[index]),
+      missingItem(kind, String(away ? handle.dataset.abroadId : cityId), away ? away.box : forceBoxes(town(cityId)?.[kind], fullSet(tnt.settings.get(FULL_FORCES[kind].setting), FULL_FORCES[kind].defaults))[index]),
       null,
       { label: complete ? "Build missing (nothing is missing)" : "Build missing", off: complete, sub: scopes("missing") },
       { label: `Build new ${kind === "army" ? "Army" : "Navy"}`, sub: scopes("new") },
@@ -14879,7 +14935,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       items.push({ label: "Select everything in this town", run: () => {
         if (selKind !== kind) sel.clear();
         selKind = kind;
-        Object.keys(tnt.data.storage.city?.[cityId]?.[kind] || {}).forEach((c) => {
+        Object.keys(town(cityId)?.[kind] || {}).forEach((c) => {
           if (atHome(cityId, c, kind) > 0) sel.add(`${cityId}|${c}`);
         });
         paint();
@@ -15771,7 +15827,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     // Fill the Army and Navy panels next to the resources and buildings tables (an empty string when switched off).
     fillMilitaryTables() {
       try {
-        if (settleTraining(tnt.data.storage)) tnt.core.storage.save();
+        const st = tnt.data.storage;
+        if (tnt.ikariam.troopStore.edit(Object.keys(st.city || {}), (towns3) => settleTraining({ city: towns3, training: st.training }))) tnt.core.storage.save();
       } catch (e) {
       }
       $("#tnt_info_army_content").html(this.buildTable("army"));
@@ -17294,8 +17351,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
         say(`TNT: ${what} not sent. ${r.text}`);
         return;
       }
-      const city = tnt.data.storage.city?.[stack.townId];
-      if (city) bookLeft(city, kind, r.units);
+      bookFrom(stack.townId, kind, r.units);
       try {
         tnt.core.storage.save();
         tnt.dataCollector.show();
@@ -17344,7 +17400,7 @@ td.tnt_ship_no{outline:2px solid ${TIP_COLORS.red};outline-offset:-2px;opacity:.
     } catch (e) {
     }
     const abroad = abroadTowns({ cities, records: Object.values(st.playerTracker?.players || {}), moves: [], seen: tnt.ikariam.get.military?.abroad?.() || {} });
-    return forcesByIsland({ own: st.city || {}, abroad, codeOf: unitCodeOf });
+    return forcesByIsland({ own: towns(), abroad, codeOf: unitCodeOf });
   }
   var unitName = (kind, code) => (kind === "army" ? TNT_ARMY_UNITS : TNT_FLEET_UNITS).find((u) => u.code === code)?.name || code;
   var boxesOf = (kind, stack) => forceBoxes(stack.units, setOf(kind));
@@ -21129,7 +21185,7 @@ ${problems.join("\n") || "none"}`);
 ${trail.join("\n") || "none"}`);
       return out.join("\n");
     }
-    function copy2() {
+    function copy3() {
       let report;
       try {
         report = build();
@@ -21342,7 +21398,7 @@ ${problems.join("\n") || "none"}`;
             render2();
             return;
           }
-          copy2();
+          copy3();
         });
         window.addEventListener("error", (e) => addProblem("uncaught", `${e.message} (${(e.filename || "").split("/").pop()}:${e.lineno})`));
         window.addEventListener("unhandledrejection", (e) => addProblem("rejection", String(e.reason && e.reason.stack || e.reason)));
@@ -21381,7 +21437,7 @@ ${problems.join("\n") || "none"}`;
         if (trail.length > MAX_TRAIL) trail.shift();
       },
       build,
-      copy: copy2,
+      copy: copy3,
       slowTimers: () => tnt.perf.slowTimers(),
       // the old logging calls: only real problems are kept
       warn(msg) {

@@ -1,11 +1,12 @@
 // towns.js: the one place the tables, the tooltips and the shipping dialog get their own towns from (step 4 of docs/architecture/api.md).
 // A town is its record with the API's figures laid over it: stock, storage capacity, production, buildings, Town Hall figures, wine,
-// happiness, growth, scientists, workers, the building queue, upgrade costs and the building views' figures come from tnt.ikariam.get.*; the record only answers for what the API has not seen. Nothing is copied
+// happiness, growth, scientists, workers, the building queue, upgrade costs, the building views' figures and the units and ships come from tnt.ikariam.get.*; the record only answers for what the API has not seen. Nothing is copied
 // back into the record. Further figure groups move here one at a time.
 import { tnt } from '../../core/tnt.js';
 import { withFacts } from '../../shared/withFacts.js';
 import { buildingList } from '../../shared/buildingList.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
+import { TROOP_FIELDS } from '../../ikariam/troopStore.js';
 import { pruneCosts } from '../../shared/buildingCosts.js';
 
 const GOODS = ['wood', 'wine', 'marble', 'crystal', 'sulfur', 'population', 'citizens'];
@@ -19,12 +20,13 @@ function same(a, b) {
 // One drawing asks for the same towns hundreds of times and every answer of the API is a fresh copy, so the API is asked once per
 // run of the script: the answers are forgotten as soon as the current run ends, before anything new can arrive from the game.
 const asked = new Map();
+tnt.core?.bus?.on('ikariam:data.changed', () => asked.clear());   // TNT's own bookings are drawn in the same run
 function figures(id) {
     let f = asked.get(String(id));
     if (!f) {
         if (!asked.size) queueMicrotask(() => asked.clear());
         const api = tnt.ikariam.get?.city;
-        asked.set(String(id), f = { res: api?.resources?.(id), prod: api?.production?.(id), wine: api?.wine?.(id), happiness: api?.happiness?.(id), queue: api?.buildQueue?.(id), scientists: api?.scientists?.(id), workers: api?.workers?.(id), buildings: api?.buildings?.(id), hall: api?.townHall?.(id), costs: api?.upgradeCosts?.(id)?.costs, views: api?.viewFigures?.(id) });
+        asked.set(String(id), f = { res: api?.resources?.(id), prod: api?.production?.(id), wine: api?.wine?.(id), happiness: api?.happiness?.(id), queue: api?.buildQueue?.(id), scientists: api?.scientists?.(id), workers: api?.workers?.(id), buildings: api?.buildings?.(id), hall: api?.townHall?.(id), costs: api?.upgradeCosts?.(id)?.costs, views: api?.viewFigures?.(id), troops: tnt.ikariam.get?.military?.counts?.(id) });
     }
     return f;
 }
@@ -42,7 +44,7 @@ function keepCleared(buildings, had, seenAt) {
 
 function fromApi(id, record) {
     if (!record) return record;
-    const { res, prod, wine, happiness, queue, scientists, workers, buildings, hall, costs, views } = figures(id);
+    const { res, prod, wine, happiness, queue, scientists, workers, buildings, hall, costs, views, troops } = figures(id);
     const out = { ...record };
     const put = (key, value) => { if (Number.isFinite(value)) out[key] = value; };
     for (const k of GOODS) put(k, res?.[k]);
@@ -69,6 +71,7 @@ function fromApi(id, record) {
         if (record.viewFacts?.[key]?.seenAt > observedAt) continue;
         out.viewFacts = { ...out.viewFacts, [key]: { ...record.viewFacts?.[key], ...seen, seenAt: observedAt } };
     }
+    if (troops) for (const k of TROOP_FIELDS) { if (troops[k] !== undefined) out[k] = troops[k]; else delete out[k]; }
     withFacts(out, wine, happiness, queue, scientists, workers);
     const old = last.get(String(id));
     if (old && same(old, out)) return old;
