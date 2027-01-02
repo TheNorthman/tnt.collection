@@ -5,6 +5,14 @@ const PARTS = { resources: 'city.resources', capacity: 'city.capacity', producti
 const has = (o) => !!o && Object.values(o).some(v => v !== null && v !== undefined);
 const num = (v) => (Number.isFinite(v) ? v : null);
 
+// What earlier versions kept in the town records and now lives only in the store. Call after every seed, which reads them.
+const OLD_FIGURES = ['population', 'citizens', 'max', 'capacity', 'wineSpending', 'wood', 'wine', 'marble', 'crystal', 'sulfur', 'townHall', 'tavern', 'productionBonus', 'resourceProduction', 'tradegoodProduction', 'buildingCosts', 'buildQueue'];
+export function stripFigures(cities) {
+    let changed = false;
+    for (const c of Object.values(cities || {})) for (const k of OLD_FIGURES) if (c && k in c) { delete c[k]; changed = true; }
+    return changed;
+}
+
 export function createCityStore({ facts }) {
     return {
         // slot: what the observer knows of the town ({ resources, ..., observedAt: { resources: ms } })

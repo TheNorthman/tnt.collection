@@ -1,7 +1,7 @@
 // towns.js: the one place the tables, the tooltips and the shipping dialog get their own towns from (step 4 of docs/architecture/api.md).
-// A town is its record with the API's figures laid over it: stock, storage capacity, production, buildings, Town Hall figures, wine,
+// A town is its record (who it is and its buildings) with the API's figures laid over it: stock, storage capacity, production, buildings, Town Hall figures, wine,
 // happiness, growth, scientists, workers, the building queue, upgrade costs, the building views' figures, the units and ships, the town's name, place and luxury good, its construction, production
-// bonuses and treaties come from tnt.ikariam.get.*; the record only answers for what the API has not seen. Nothing is copied
+// bonuses and treaties come from tnt.ikariam.get.*; the record only answers for who the town is and its buildings where the API has not seen them. Nothing is copied
 // back into the record. Further figure groups move here one at a time.
 import { tnt } from '../../core/tnt.js';
 import { withFacts } from '../../shared/withFacts.js';
@@ -70,7 +70,8 @@ function fromApi(id, record) {
         // per building slot the newer sighting, without levels the building has reached meanwhile
         const all = { ...record.buildingCosts };
         for (const [pos, e] of Object.entries(costs)) if (!(all[pos]?.seenAt > e.seenAt)) all[pos] = e;
-        out.buildingCosts = pruneCosts(all, out.buildings);
+        const kept = pruneCosts(all, out.buildings);
+        if (Object.keys(kept).length) out.buildingCosts = kept; else delete out.buildingCosts;
     }
     for (const [key, { observedAt, ...seen }] of Object.entries(views || {})) {
         if (record.viewFacts?.[key]?.seenAt > observedAt) continue;
@@ -96,6 +97,10 @@ function fromApi(id, record) {
     last.set(String(id), out);
     return out;
 }
+
+// costs seen in the building views and the premium building queue of one town, without building the whole town (asked for per building)
+export const costsOf = (id) => figures(id).costs || {};
+export const queueOf = (id) => figures(id).queue?.items || [];
 
 export const town = (id) => fromApi(id, tnt.data?.storage?.city?.[id]);
 export const towns = () => Object.fromEntries(Object.entries(tnt.data.storage.city || {}).map(([id, record]) => [id, fromApi(id, record)]));

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createFacts } from '../../src/ikariam/facts.js';
-import { createCityStore } from '../../src/ikariam/cityStore.js';
+import { createCityStore, stripFigures } from '../../src/ikariam/cityStore.js';
 globalThis.GM_info = { script: { version: 'TEST' } };
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 const { createGetters } = await import('../../src/ikariam/get.js');
@@ -38,4 +38,11 @@ test('first start: the record of an earlier version is taken over, once, and nev
   assert.equal(facts.get(7, 'city.capacity').value.wood, 200);
   assert.deepEqual(facts.get(7, 'city.buildings').value.map(b => [b.slot, b.type, b.level]), [[4, 'port', 2]]);
   assert.equal(facts.has(8), false);
+});
+
+test('figures earlier versions kept in the town records are removed, who the town is and its buildings stay', () => {
+  const cities = { 1: { name: 'One', cityIslandCoords: '[1:1]', buildings: {}, wood: 5, townHall: { netGold: 1 }, buildingCosts: {} } };
+  assert.equal(stripFigures(cities), true);
+  assert.deepEqual(cities[1], { name: 'One', cityIslandCoords: '[1:1]', buildings: {} });
+  assert.equal(stripFigures(cities), false);
 });

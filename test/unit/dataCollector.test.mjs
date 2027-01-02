@@ -15,6 +15,7 @@ await import('../../src/ikariam/hook-observe.js');
 await import('../../src/ikariam/get.js');
 await import('../../src/ikariam/legacy-scan.js');
 await import('../../src/modules/resourceOverview/dataCollector.js');
+const { town } = await import('../../src/modules/resourceOverview/towns.js');
 tnt.core.storage = { save() { tnt.__saved = (tnt.__saved || 0) + 1; } };
 tnt.citySwitcher = { isActive: false };
 let scans = 0;
@@ -42,7 +43,8 @@ test('own city is stored from reply data, buildings from the reply (no page scan
   observe([['updateGlobalData', { headerData: header(1, 300), backgroundData: bg(1) }], ['changeView', ['city', '', []]]]);
   tnt.dataCollector.update();
   const c = tnt.data.storage.city[1];
-  assert.equal(c.wood, 300);
+  assert.equal(town(1).wood, 300);
+  assert.equal(c.wood, undefined);                                     // the record holds no figures
   assert.equal(lvl(1), 2);
   assert.equal(c.isCapital, true);
   assert.equal(c.islandId, 7);
@@ -54,7 +56,7 @@ test('outside city view the stored buildings are kept and refreshed from the rep
   globalThis.__body = 'island';
   observe([['updateGlobalData', { headerData: header(1, 310), backgroundData: { id: 5, islandId: 5, cities: [{ id: 1, name: 'One' }] } }]]);
   tnt.dataCollector.update();
-  assert.equal(tnt.data.storage.city[1].wood, 310);
+  assert.equal(town(1).wood, 310);
   assert.equal(lvl(1), 2);                                             // not wiped
   globalThis.__body = 'city';
 });
@@ -67,7 +69,7 @@ test('a header-less background reply updates buildings and construction of the r
   const c = tnt.data.storage.city[1];
   assert.equal(c.hasConstruction, true);
   assert.equal(c.constructionEnd, later * 1000);
-  assert.equal(c.wood, 310);                                           // resources untouched
+  assert.equal(town(1).wood, 310);                                         // resources untouched
 });
 
 test('a foreign city background without header never touches an own city record', () => {
@@ -146,20 +148,23 @@ test('per unit counts: stored per city from the troops reply, kept when unseen, 
   assert.deepEqual(tnt.dataCollector.calculateTotals().army, { s315: 4, s301: 14 });
 });
 
-test('the seen upgrade cost is stored per building slot and dropped once that level is reached', () => {
+test('the seen upgrade cost is stored per building slot and dropped once that level is reached', async () => {
+  const nextRun = () => new Promise(r => setTimeout(r, 0));   // towns.js asks the API once per run
   globalThis.__body = 'city';
   const box = (n) => `<div id="buildingUpgrade"><a href="?action=UpgradeExistingBuilding&cityId=1&position=0&level=2"></a><h4>Needed for level ${n}:</h4><ul class="resources "><li class="wood " title="Building material: 120"><span class="accesshint">Building material: </span>120</li><li class="time"><span class="accesshint">Building time: </span>5m</li></ul></div><div id="informationSidebar"></div>`;
   const noConstruction = bg(1, { position: [{ building: 'townHall', name: 'Town Hall', level: 2, isBusy: false, canUpgrade: true, isMaxLevel: false }, { building: 'buildingGround land' }] });
   observe([['updateGlobalData', { headerData: header(1, 330), backgroundData: noConstruction }], ['changeView', ['townHall', box(3), []]]]);
   tnt.dataCollector.update();
-  const cost = tnt.data.storage.city[1].buildingCosts?.[0];
+  const cost = town(1).buildingCosts?.[0];
   assert.deepEqual([cost.type, cost.level, cost.wood, cost.time], ['townHall', 3, 120, '5m']);
   // a reply without a new view keeps it
   observe([['updateGlobalData', { headerData: header(1, 331), backgroundData: noConstruction }]]);
   tnt.dataCollector.update();
-  assert.equal(tnt.data.storage.city[1].buildingCosts[0].wood, 120);
+  await nextRun();
+  assert.equal(town(1).buildingCosts[0].wood, 120);
   // the building reaches level 3: the cost for level 3 is dropped
   observe([['updateGlobalData', { headerData: header(1, 332), backgroundData: bg(1, { position: [{ building: 'townHall', name: 'Town Hall', level: 3, isBusy: false, canUpgrade: true, isMaxLevel: false }, { building: 'buildingGround land' }] }) }]]);
   tnt.dataCollector.update();
-  assert.equal(tnt.data.storage.city[1].buildingCosts, undefined);
+  await nextRun();
+  assert.equal(town(1).buildingCosts, undefined);
 });

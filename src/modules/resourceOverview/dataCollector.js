@@ -4,7 +4,6 @@ import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
 import './refresh.js';
 import { town, towns } from './towns.js';
-import { pruneCosts } from '../../shared/buildingCosts.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
 import { reapply } from '../../shared/troopLedger.js';
 // dataCollector = Collects and stores resource data
@@ -110,15 +109,10 @@ tnt.dataCollector = {
         const newer = (k) => !!garrison && Math.max(had.ownedAt?.[k] || 0, (had.sentAt || 0) - 120000) > (garrison.observedAt || 0);   // or TNT sent units from here since
         const army = newer('army') ? had.army : adj ? adj.army : (garrison?.army ?? null);
         const fleet = newer('fleet') ? had.fleet : adj ? adj.fleet : (garrison?.fleet ?? null);
-        const townHall = tnt.ikariam.get.city.townHall(currentCityId);
-        const tavern = tnt.ikariam.get.city.tavern?.(currentCityId);
-
         // Step 5a: resources, production and the name come from the Ikariam module's getters (verified equal to the old
         // live reads in a real game). Each value falls back to the old read when the getter has nothing (null).
         // A stale snapshot (the module is not on this city yet) is ignored, so the old live read is used instead.
         const fresh = (x) => (x && x.stale === false ? x : null);
-        const res = fresh(tnt.ikariam.get.city.resources(currentCityId));
-        const prod = fresh(tnt.ikariam.get.city.production(currentCityId));
         const info = fresh(tnt.ikariam.get.city.core(currentCityId));
 
         const listed = (tnt.ikariam.get.city.list() || []).find(c => String(c.id) === String(currentCityId));
@@ -130,27 +124,9 @@ tnt.dataCollector = {
             // coordinates: the dropdown list has "[12:97] " (the old DOM read gave the same text); trade good from the list
             cityIslandCoords: listed?.coords?.trim() ?? prev.cityIslandCoords,
             producedTradegood: parseInt(listed?.tradegood ?? prev.producedTradegood),
-            population: res?.population ?? prev.population,
-            citizens: res?.citizens ?? prev.citizens,
-            max: res?.max?.wood ?? prev.max,
-            // storage capacity per resource (the game reports one per resource) and wine used per hour (header `wineSpendings`)
-            capacity: res?.max && typeof res.max === 'object' ? { ...(prev.capacity || {}), ...Object.fromEntries(Object.entries(res.max).filter(([, v]) => Number.isFinite(v))) } : (prev.capacity || undefined),
-            wineSpending: Number.isFinite(prod?.wineSpending) ? prod.wineSpending : (prev.wineSpending ?? undefined),
-            wood: res?.wood ?? prev.wood,
-            wine: res?.wine ?? prev.wine,
-            marble: res?.marble ?? prev.marble,
-            crystal: res?.crystal ?? prev.crystal,
-            sulfur: res?.sulfur ?? prev.sulfur,
-            // Town Hall figures (net gold, growth, satisfaction, ...) from the Town Hall view; stays until that view is seen again
-            townHall: townHall && !(prev.townHall?.seenAt > townHall.observedAt) ? (({ observedAt, stale, partial, ...th }) => ({ ...(partial ? prev.townHall : {}), ...th, ...(partial ? { bonus: { ...prev.townHall?.bonus, ...th.bonus } } : {}), seenAt: observedAt }))(townHall) : (prev.townHall ?? undefined),
-            tavern: tavern ? (({ observedAt, stale, ...tv }) => ({ ...tv, seenAt: observedAt }))(tavern) : (prev.tavern ?? undefined),
             hasConstruction: false,
             // City level = Town Hall level. The old read of the page's level label was empty in a real game.
             cityLvl: fresh(tnt.ikariam.get.city.buildings(currentCityId))?.byType?.townHall?.[0]?.level ?? prev.cityLvl,
-            // live production bonuses of this town (header of every reply), so a Shrine upgrade shows without opening a mine screen
-            productionBonus: prod?.bonus && [prod.bonus.wood?.god, prod.bonus.tradegood?.god].some(Number.isFinite) ? { ...prod.bonus, seenAt: prod.observedAt ?? Date.now() } : (prev.productionBonus ?? undefined),
-            resourceProduction: prod?.wood ?? prev.resourceProduction,
-            tradegoodProduction: prod?.tradegood ?? prev.tradegoodProduction,
             lastUpdate: Date.now(),
             isOwn: true
         };
@@ -186,12 +162,6 @@ tnt.dataCollector = {
             if (known(info.islandId)) cityData.islandId = info.islandId;
             Object.assign(cityData, constructionOf(info));
         }
-
-        // One seen upgrade cost per building slot ("Needed for level N" of the building views). New sightings replace the stored one;
-        // entries for levels the building has reached are dropped. Without a fresh sighting the stored costs stay as they were.
-        const costs = tnt.ikariam.get.city.upgradeCosts(currentCityId)?.costs;
-        const mergedCosts = pruneCosts({ ...(prev.buildingCosts || {}), ...(costs || {}) }, cityData.buildings);
-        if (Object.keys(mergedCosts).length) cityData.buildingCosts = mergedCosts; else delete cityData.buildingCosts;
 
         // Store in own city data
         for (const k of ['wineServed', 'wineHeaderAtTavern', 'wineBonusNow', 'wineBonusAt', 'moodSeen']) delete cityData[k];   // kept in the data store now (src/ikariam/facts.js)

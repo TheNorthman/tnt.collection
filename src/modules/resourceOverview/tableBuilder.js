@@ -37,7 +37,7 @@ import { forceBoxes, boxColor, fullSet, FULL_FORCES, HANDLE_PICTURE } from '../.
 import { moodFace, empireMood } from '../../shared/mood.js';
 import { bind as bindWineMenu } from './wineMenu.js';
 import { bind as bindTroopSend, paint as paintTroopSend } from './troopSend.js';
-import { town, towns } from './towns.js';
+import { town, towns, costsOf, queueOf } from './towns.js';
 import { withAbroad } from './abroadList.js';
 import { queuePlaces } from '../../shared/queueOrder.js';
 
@@ -86,7 +86,7 @@ function costPool(cities) {
     const saves = (tnt.core.storage && tnt.core.storage.saves) || 0, t = Date.now();
     if (costPoolCache && costPoolCache.cities === cities && costPoolCache.saves === saves && t - costPoolCache.t < 1000) return costPoolCache;
     const seen = [];
-    Object.values(cities).forEach(c => Object.values(c?.buildingCosts || {}).forEach(e => seen.push(e)));
+    Object.keys(cities).forEach(id => Object.values(costsOf(id)).forEach(e => seen.push(e)));
     costPoolCache = { cities, saves, t, seen, discount: learnWorldDiscount(seen) };
     return costPoolCache;
 }
@@ -928,10 +928,10 @@ tnt.tableBuilder = {
         if (!own) return null;
         const type = b.name;
         // The game's "Needed for level N" box counts levels waiting in the premium building queue too (seen: Barracks lvl 34, queued to 35, box says 36)
-        const queuedTo = (Array.isArray(own.buildQueue?.items) ? own.buildQueue.items : []).filter(q => String(q.position) === String(b.position) && Number.isFinite(q.level)).reduce((m, q) => Math.max(m, q.level), 0);
+        const queuedTo = queueOf(cityId).filter(q => String(q.position) === String(b.position) && Number.isFinite(q.level)).reduce((m, q) => Math.max(m, q.level), 0);
         const level = Math.max(nextLevel({ level: b.level, underConstruction: b.underConstruction }), queuedTo + 1);
         const { seen, discount } = costPool(cities);
-        const direct = own.buildingCosts?.[b.position];
+        const direct = costsOf(cityId)[b.position];
         const cost = direct && direct.type === type && direct.level === level
             ? { ...direct, approx: false }
             : costFor({ type, level, reducers: reducerLevels(own.buildings) }, seen, discount);

@@ -112,6 +112,7 @@ Every TNT tooltip is built by `src/shared/tipFormat.js` (`tip`, `chip`, `bar`): 
 - **World map boxes (dev.36-37):** `shared/mapBox.js` (`quarters`), drawn and tooltipped in `playerTracker.js`.
 
 ## In 3.7.0, dev.38 to dev.138
+- From 3.7.0-dev.19 `shared/townViews.js` is gone: views TNT fetches write to the data store only, and the town records hold no figures.
 - **Data store and API** (dev.47 to dev.72): `ikariam/facts.js` with the readers `*Watch.js` (tavern, academy, Town Hall, queue, training, shrine, Town News, workshop, building views) and `islandStore.js`. Tables and tooltips get their towns from `resourceOverview/towns.js` (`shared/withFacts.js` adds the store's figures to the record). `docs/architecture/api.md` has the rules and what is left.
 - **Towns abroad**: `ikariam/abroadView.js` reads the "Occupied Town" window (TNT also reads it itself; it then names the town on screen to the server again, dev.131), `shared/abroad.js` builds the town list, `resourceOverview/abroadList.js` draws the rows inside the four tables, `ikariam/deploy.js` and `do.js` send and withdraw, `resourceOverview/troopSend.js` has the handles, menus and "Send missing".
 - **World and island view**: `ikariam/worldView.js` and `islandView.js` find the spots (markup partly assumed), `shared/armyMap.js` groups units and enemies per island, `modules/worldArmies` draws buttons, labels and the drop table.

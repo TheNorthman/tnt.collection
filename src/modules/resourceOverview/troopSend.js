@@ -373,14 +373,10 @@ async function placeOrders(kind, orders, body) {
     try { tnt.core.storage.save(); tnt.dataCollector.show(); } catch (e) { /* redrawn at the next update */ }
 }
 
-// an accepted order joins the town's training queue and leaves its resources, so a second plan does not order it again
+// an accepted order joins the town's training queue (do.training.order takes the cost off the stock), so a second plan does not order it again
 function bookOrder(kind, o) {
     const now = Date.now(), rec = (((tnt.data.storage.training ||= {})[o.id] ||= {})[kind] ||= { seenAt: now, batches: [] });
     rec.batches.push({ units: o.units, startAt: now + o.queueSecs * 1000, endAt: now + o.doneSecs * 1000 });
-    const city = tnt.data.storage.city?.[o.id];
-    if (!city) return;
-    for (const [r, v] of Object.entries(o.cost)) if (Number.isFinite(city[r])) city[r] = Math.max(0, city[r] - v);
-    if (Number.isFinite(parseInt(city.citizens))) city.citizens = Math.max(0, parseInt(city.citizens) - o.citizens);
 }
 
 // "Send missing": fill the handle's army or navy up from own towns that have the units, less what is already on its way there

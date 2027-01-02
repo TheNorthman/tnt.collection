@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### The town records hold no figures any more (3.7.0-dev.19)
+- TNT no longer keeps its own copy of stock, storage, production, Town Hall and Tavern figures, god bonus or upgrade costs in the town records; old copies are moved into the data store and removed. The tables and tooltips read them from the API only.
+- Fixed: the next-level cost in the Buildings table now counts levels waiting in the building queue again.
+
 ### No requests of TNT's own while the city switcher runs (3.7.0-dev.18)
 - Pressing the city switcher could bring up the game's "the last action was invalid" message. TNT's own background reads (Trade Fleet, troop movements, towns abroad) now wait until the round is over. The cause is likely, not proven.
 

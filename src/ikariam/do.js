@@ -9,7 +9,7 @@ import { trainViewUrl, parseTrainView, trainSample, trainFormOk, buildTrainBody,
 import { storeOwned } from '../shared/ownedUnits.js';
 import { wineViewUrl, viewOf, parseWineForm, buildWineBody, parseWineReply } from './wine.js';
 import { parseTownHall } from './observer.js';
-import { storeTownHall } from '../shared/townViews.js';
+import { moodForSatisfaction } from '../shared/mood.js';
 import { viewUrl, parseTransportView, buildTransportBody, parseSendReply, replyToken } from './transport.js';
 // do.js: the commands layer (restructure step 7). The only place that makes the game DO something
 // (switch city, ...). Modules call tnt.ikariam.do.*; nothing else may talk to the game's own functions.
@@ -647,8 +647,8 @@ const wineLevels = {};   // cityId -> the levels of its Tavern as last read: { p
 async function readTownHall(cityId, position) {
     const v = viewOf(await fetchView('townHall', cityId, position), 'townHall');
     const th = v ? parseTownHall(v.template, v.html) : null;
-    storeTownHall(tnt.data.storage.city?.[cityId], th);   // every view read updates the town; the caller redraws once when all are read
-    tnt.ikariam.townFacts?.townHall(cityId, th, Date.now(), true);
+    // every view read updates the store; the caller redraws once when all are read
+    tnt.ikariam.townFacts?.townHall(cityId, th && { ...th, mood: th.mood || moodForSatisfaction(th.satisfaction) }, Date.now(), true);
     tnt.ikariam.townFacts?.population(cityId, th, Date.now());
     return th;
 }
