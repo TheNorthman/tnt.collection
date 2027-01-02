@@ -442,7 +442,7 @@ tnt.tooltip = {
 
     // The "Next level" frame (cost, have, missing, wait) of one building of one town; { html } or null. Used by the building cell tooltip and the header tooltip.
     nextCostFrame(cityId, b) {
-        const city = town(cityId) || tnt.data.storage.foreign?.[cityId] || {};
+        const city = town(cityId) || {};
         const icons = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
             const c = tnt.tableBuilder.nextCostInfo(cityId, b);
             if (!c) return null;
@@ -563,9 +563,8 @@ tnt.tooltip = {
             if (!cityId) return;
 
             const storeCity = town(cityId);
-            const storeForeignCity = tnt.data.storage.foreign?.[cityId];
             const allCities = townNames();
-            const cityName = cityLabel(storeCity || storeForeignCity || allCities?.[cityId] || {}, storeCity?.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`);
+            const cityName = cityLabel(storeCity || allCities?.[cityId] || {}, storeCity?.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`);
 
             const names = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Crystal Glass', sulfur: 'Sulfur' };
             let html;
@@ -576,7 +575,7 @@ tnt.tooltip = {
                 const p1 = tnt.utils.calculateProduction(cityId, 1)[key], p24 = tnt.utils.calculateProduction(cityId, 24)[key];
                 html = tip({ title: `${names[key]} · ${cityName}`, chipLines: [[chip({ label: 'prod', value: `+${p1}`, unit: '/h' }), chip({ label: '24h', value: p24 })]], notes: [template.body] });
             } else {
-                const value = storeCity?.[key] ?? storeForeignCity?.[key];
+                const value = storeCity?.[key];
                 html = tip({ title: `${template.title ? replaceAll(template.title, {}) : key}${context === 'cell' ? ` · ${cityName}` : ''}`, tag: context === 'cell' && value !== undefined ? fmt(value) : '', notes: context === 'cell' ? [] : [template.body] });
             }
             tnt.tooltip.bindToElement($el, html, true);
@@ -612,7 +611,7 @@ tnt.tooltip = {
             });
 
             const allCities = townNames();
-            const city = town(cityId) || tnt.data.storage.foreign?.[cityId] || {};
+            const city = town(cityId) || {};
             const cityName = cityLabel(city.name ? city : (allCities?.[cityId] || city), city.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`);
 
             let levelSum = 0;

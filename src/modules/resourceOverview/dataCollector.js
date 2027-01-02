@@ -5,6 +5,7 @@ import { tnt } from '../../core/tnt.js';
 import './refresh.js';
 import { town, towns } from './towns.js';
 import { TNT_BUILDING_DEFINITIONS } from '../../ikariam/static/buildings.js';
+import { buildingList } from '../../shared/buildingList.js';
 import { reapply } from '../../shared/troopLedger.js';
 // dataCollector = Collects and stores resource data
 tnt.dataCollector = {
@@ -75,13 +76,9 @@ tnt.dataCollector = {
         const cur = tnt.ikariam.get.city.current();
         const isOwnCity = !abroad && (cur?.own === true || (tnt.ikariam.get.city.list() || []).some(c => c.own && String(c.id) === currentCityId));
 
-        if (isOwnCity) {
-            this.collectOwnCityData(currentCityId);
-            this.syncCityList();
-        } else {
-            this.collectForeignCityData(currentCityId);
-            this.syncCityList();
-        }
+        // only own towns have a record; what is seen of foreign towns goes to the data store (src/ikariam)
+        if (isOwnCity) this.collectOwnCityData(currentCityId);
+        this.syncCityList();
 
         // Update visual progress AFTER data collection with proper timing
         if (tnt.citySwitcher.isActive) {
@@ -119,7 +116,7 @@ tnt.dataCollector = {
         const cityData = {
             ...prev,
             name: info?.name ?? listed?.name ?? prev.name,
-            // keep stored buildings: they are only rescanned in city view (island/world view must not wipe them)
+            // stored buildings stay until this page has seen the town's buildings
             buildings: prev.buildings || {},
             // coordinates: the dropdown list has "[12:97] " (the old DOM read gave the same text); trade good from the list
             cityIslandCoords: listed?.coords?.trim() ?? prev.cityIslandCoords,
@@ -141,17 +138,13 @@ tnt.dataCollector = {
         };
         tnt.ikariam.troopStore?.edit([String(currentCityId)], (towns) => { Object.assign(towns[currentCityId], troops); });
         for (const k of TROOP_FIELDS) delete cityData[k];
-        // Buildings and construction come from the reply data (getters), in any view: the observer files them under the
-        // city id they belong to, so an island or world view keeps them and a header-less reply can not wipe them.
-        // Only when the replies have not delivered them yet (nothing observed) is the city page scanned, and only in city view.
-        const fromReply = tnt.utils.buildingsFromGetters(currentCityId);
-        if (fromReply) {
-            cityData.buildings = fromReply.buildings;
-            cityData.hasConstruction = fromReply.hasConstruction;
-        } else if ($("body").attr("id") === "city") {
-            const scanned = tnt.utils.scanAllBuildings();
-            cityData.buildings = scanned.buildings;
-            cityData.hasConstruction = scanned.hasConstruction;
+        // Buildings and construction come from the reply data, in any view: the observer files them under the city id they
+        // belong to, so an island or world view keeps them and a header-less reply can not wipe them. Nothing seen in this
+        // page: the stored buildings stay.
+        const live = fresh(tnt.ikariam.get.city.buildings(currentCityId));
+        if (live) {
+            cityData.buildings = buildingList(live.byType, TNT_BUILDING_DEFINITIONS.map(d => d.key));
+            cityData.hasConstruction = live.hasConstruction;
         } else {
             cityData.hasConstruction = prev.hasConstruction || false;
         }
@@ -188,48 +181,6 @@ tnt.dataCollector = {
             for (const k of Object.keys(next)) if (rec[k] !== next[k]) { rec[k] = next[k]; changed = true; }
         }
         if (changed) tnt.core.storage.save();
-    },
-
-    collectForeignCityData(currentCityId) {
-        // console.log('[TNT] Collecting foreign city data for:', currentCityId);
-
-        const hasSpyAccess = $('.spy_warning').length > 0 || $('#js_spiesInsideText').length > 0;
-        const ownerName = tnt.utils.safeGet(() => ikariam.backgroundView.screen.data.ownerName, 'Unknown');
-        const ownerId = tnt.utils.safeGet(() => ikariam.backgroundView.screen.data.ownerId, 0);
-
-        const page = tnt.utils.pageTown();
-        const foreignCityData = {
-            cityId: currentCityId,
-            name: tnt.utils.safeGet(() => ikariam.backgroundView.screen.data.name, 'Unknown City'),
-            ownerName: ownerName,
-            ownerId: parseInt(ownerId),
-            cityIslandCoords: page.coords,
-            cityLvl: page.level,
-            producedTradegood: parseInt(page.tradegood),
-            hasSpyAccess: hasSpyAccess,
-            buildings: {},
-            lastUpdate: Date.now(),
-            isOwn: false
-        };
-
-        // Collect visible building data
-        if ($("body").attr("id") === "city") {
-            const buildingData = tnt.utils.scanAllBuildings();
-            foreignCityData.buildings = buildingData.buildings;
-            foreignCityData.hasConstruction = buildingData.hasConstruction;
-        }
-
-        // Store in foreign city data
-        tnt.data.storage.foreign[currentCityId] = foreignCityData;
-
-        // Also store in spy data if we have spy access
-        if (hasSpyAccess) {
-            tnt.data.storage.spy[currentCityId] = foreignCityData;
-            // console.log('[TNT] Stored spy data for city:', currentCityId);
-        }
-
-        tnt.core.storage.save();
-        // console.log('[TNT] Foreign city data collected and stored');
     },
 
     show() {

@@ -14,7 +14,7 @@ End-user documentation is in `README.md`. **The direction is one API to Ikariam 
 | `src/modules/*` | Modules | `resourceOverview`, `citySwitcher`, `tooltip`, `uiTweaks`, `viewTweaks`, `islandInfo`, `layoutKeeper`, `cityOrder` (reorders the game's town lists, always on), `shipping` (drag-and-drop transport dialog), `advisorAlerts` (toast / notification / beep), `diplomacyInbox` (Save to TNT in the Diplomatic Advisor), `worldArmies` (army and navy buttons on the world and island views, the unit table shown on drop), `playerTracker` (player tracking and the Intelligence Center: dashboard, island dashboard, player detail, Highscore scan, ika-map box, world map, navigation side box) |
 | `test/` | not built | build-equivalence check |
 
-`legacy-scan.js` is the last file of old readers; it is scheduled for removal once buildings and foreign towns no longer need a page scan (restructure step 9, see the plan). Features and the public plugin API are described in `docs/features.md` and `docs/plugins.md`.
+The old page readers (`legacy-*.js`) are gone (3.7.0-dev.20). Features and the public plugin API are described in `docs/features.md` and `docs/plugins.md`.
 
 ## Build
 

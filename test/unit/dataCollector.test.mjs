@@ -13,15 +13,10 @@ tnt.core.debug = { log() {}, warn() {}, error() {} };
 await import('../../src/core/data.js');
 await import('../../src/ikariam/hook-observe.js');
 await import('../../src/ikariam/get.js');
-await import('../../src/ikariam/legacy-scan.js');
 await import('../../src/modules/resourceOverview/dataCollector.js');
 const { town } = await import('../../src/modules/resourceOverview/towns.js');
 tnt.core.storage = { save() { tnt.__saved = (tnt.__saved || 0) + 1; } };
 tnt.citySwitcher = { isActive: false };
-let scans = 0;
-tnt.utils.scanAllBuildings = () => { scans++; return { buildings: {}, hasConstruction: false }; };
-tnt.utils.pageTown = () => ({ coords: '', level: null, tradegood: 0 });
-tnt.utils.safeGet = (f, d) => { try { return f(); } catch { return d; } };
 tnt.data.storage = { city: {}, foreign: {}, spy: {} };
 
 const list = { city_1: { id: 1, name: 'One', coords: '[1:1] ', tradegood: 3, relationship: 'ownCity' }, city_2: { id: 2, name: 'Two', coords: '[2:2] ', tradegood: 1, relationship: 'ownCity' } };
@@ -39,7 +34,7 @@ const observe = (r) => tnt.ikariam.observer.observe(r);
 const lvl = (id) => tnt.data.storage.city[id]?.buildings?.townHall?.[0]?.level;
 const counts = () => tnt.ikariam.troopStore.of(1);
 
-test('own city is stored from reply data, buildings from the reply (no page scan)', () => {
+test('own city is stored from reply data, buildings from the reply', () => {
   observe([['updateGlobalData', { headerData: header(1, 300), backgroundData: bg(1) }], ['changeView', ['city', '', []]]]);
   tnt.dataCollector.update();
   const c = tnt.data.storage.city[1];
@@ -49,7 +44,6 @@ test('own city is stored from reply data, buildings from the reply (no page scan
   assert.equal(c.isCapital, true);
   assert.equal(c.islandId, 7);
   assert.equal(c.constructionEnd, null);
-  assert.equal(scans, 0);
 });
 
 test('outside city view the stored buildings are kept and refreshed from the reply data', () => {

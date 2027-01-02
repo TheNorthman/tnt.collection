@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.7.0-dev.19
+// @version      3.7.0-dev.20
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -5916,207 +5916,6 @@
     return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== null));
   };
   Object.assign(tnt.ikariam, createGetters(tnt.ikariam.observer || (tnt.ikariam.observer = createObserver({ bus: tnt.core.bus })), { resources: liveResources }, tnt.ikariam.facts, tnt.ikariam.islands));
-
-  // src/shared/buildingList.js
-  function buildingList(byType, types) {
-    const out = {};
-    for (const type of types) out[type] = [];
-    for (const [type, list2] of Object.entries(byType || {})) for (const b of list2) {
-      if (!(b.underConstruction || (b.level ?? 0) > 0)) continue;
-      (out[type] || (out[type] = [])).push({ position: String(b.position), level: b.level ?? 0, name: type, underConstruction: b.underConstruction === true, upgradable: b.upgradable === true });
-    }
-    return out;
-  }
-
-  // src/ikariam/legacy-scan.js
-  tnt.utils.hasConstruction = function() {
-    return $(".constructionSite").length > 0;
-  };
-  tnt.utils.extractPositionFromElement = function($element) {
-    const posId = $element.attr("id");
-    if (!posId) return null;
-    const match = posId.match(/\d+$/);
-    return match ? match[0] : null;
-  };
-  tnt.utils.detectBuildingType = function($element) {
-    const classes = ($element.attr("class") || "").split(/\s+/);
-    return classes.find((c) => validBuildingTypes.includes(c)) || null;
-  };
-  tnt.utils.isUnderConstruction = function($element) {
-    return $element.hasClass("constructionSite");
-  };
-  tnt.utils.extractBuildingLevel = function($element) {
-    let level = 0;
-    let position = $element.data("position");
-    if (typeof position === "undefined") {
-      position = $element.data("id");
-      if (typeof position === "undefined") {
-        const idAttr = $element.attr("id");
-        const match = idAttr && idAttr.match(/(\d+)$/);
-        if (match) position = match[1];
-      }
-    }
-    const underConstruction = $element.hasClass("constructionSite");
-    let usedDirectLevel = false;
-    if (typeof position !== "undefined") {
-      const $levelSpan = $("#js_CityPosition" + position + "Level");
-      if ($levelSpan.length) {
-        const txt3 = $levelSpan.text().trim();
-        if (/^\d+$/.test(txt3)) {
-          level = parseInt(txt3, 10);
-          usedDirectLevel = true;
-        }
-      }
-    }
-    if (!usedDirectLevel) {
-      const $level = $element.find(".level");
-      if ($level.length > 0) {
-        const match = $level.text().match(/\d+/);
-        if (match) level = parseInt(match[0], 10);
-      } else {
-        const classes = ($element.attr("class") || "").split(/\s+/);
-        const levelClass = classes.find((c) => c.startsWith("level"));
-        if (levelClass) {
-          const match = levelClass.match(/\d+$/);
-          if (match) level = parseInt(match[0], 10);
-        }
-      }
-    }
-    if (underConstruction && level <= 0 && typeof position !== "undefined") {
-      const $link = $("#js_CityPosition" + position + "Link");
-      if ($link.length) {
-        const m = $link.attr("title") && $link.attr("title").match(/\((\d+)\)/);
-        if (m) level = parseInt(m[1], 10);
-      }
-    }
-    let upgradable = false;
-    if (typeof position !== "undefined") {
-      const $scrollName = $("#js_CityPosition" + position + "ScrollName");
-      if ($scrollName.length && $scrollName.hasClass("green")) {
-        upgradable = true;
-      }
-    }
-    if (!upgradable && $element.find(".green").length > 0) {
-      upgradable = true;
-    }
-    return {
-      level,
-      underConstruction,
-      upgradable
-    };
-  };
-  tnt.utils.createBuildingData = function(position, buildingType, levelInfo) {
-    return {
-      position,
-      level: levelInfo.level,
-      name: buildingType,
-      underConstruction: levelInfo.underConstruction,
-      upgradable: levelInfo.upgradable
-      // Store upgradable state
-    };
-  };
-  tnt.utils.addBuildingToCollection = function(collection, buildingData) {
-    const buildingType = buildingData.name;
-    collection[buildingType] = collection[buildingType] || [];
-    const existingIndex = collection[buildingType].findIndex((b) => b.position === buildingData.position);
-    if (existingIndex >= 0) {
-      collection[buildingType][existingIndex] = buildingData;
-    } else {
-      collection[buildingType].push(buildingData);
-    }
-  };
-  tnt.utils.scanAllBuildings = function() {
-    const $positions = $('div[id^="position"].building, div[id^="js_CityPosition"].building');
-    if (!$positions.length) return { buildings: {}, hasConstruction: false };
-    const foundBuildings = {};
-    const hasAnyConstruction = this.hasConstruction();
-    $positions.each((index, element) => {
-      const $pos = $(element);
-      const position = this.extractPositionFromElement($pos);
-      if (!position) return;
-      if (position == 0) {
-        let level = 0;
-        let underConstruction = $pos.hasClass("constructionSite");
-        let upgradable = false;
-        if (underConstruction) {
-          const $link = $("#js_CityPosition0Link");
-          if ($link.length) {
-            const m = $link.attr("title") && $link.attr("title").match(/\((\d+)\)/);
-            if (m) level = parseInt(m[1], 10);
-          }
-        } else {
-          const $levelSpan = $("#js_CityPosition0Level");
-          if ($levelSpan.length) {
-            const txt3 = $levelSpan.text().trim();
-            if (/^\d+$/.test(txt3)) level = parseInt(txt3, 10);
-          }
-          const $scrollName = $("#js_CityPosition0ScrollName");
-          if ($scrollName.length && $scrollName.hasClass("green")) upgradable = true;
-        }
-        if (level > 0 || underConstruction) {
-          const buildingData = {
-            position: 0,
-            level,
-            name: "townHall",
-            underConstruction,
-            upgradable
-          };
-          this.addBuildingToCollection(foundBuildings, buildingData);
-        }
-        return;
-      }
-      let buildingType = this.detectBuildingType($pos);
-      if (buildingType === "townHall") return;
-      const isUnderConstruction = $pos.hasClass("constructionSite");
-      if (!buildingType && isUnderConstruction) {
-        const $a = $pos.find('a[href*="view="]');
-        if ($a.length > 0) {
-          const href = $a.attr("href");
-          const match = href && href.match(/view=([a-zA-Z]+)/);
-          if (match && match[1]) {
-            const viewName = match[1];
-            const def = (typeof TNT_BUILDING_DEFINITIONS !== "undefined" ? TNT_BUILDING_DEFINITIONS : window.TNT_BUILDING_DEFINITIONS || []).find((b) => b.viewName === viewName);
-            buildingType = def ? def.key : null;
-          }
-        }
-      }
-      if (!buildingType) return;
-      const levelInfo = this.extractBuildingLevel($pos);
-      if (isUnderConstruction || levelInfo.level > 0) {
-        if (isUnderConstruction && levelInfo.level <= 0) {
-          levelInfo.level = 0;
-        }
-        const buildingData = this.createBuildingData(position, buildingType, levelInfo);
-        buildingData.underConstruction = isUnderConstruction;
-        this.addBuildingToCollection(foundBuildings, buildingData);
-      } else if (levelInfo.level <= 0 && !isUnderConstruction) {
-        return;
-      }
-    });
-    const buildingDefs = TNT_BUILDING_DEFINITIONS || [];
-    buildingDefs.forEach((def) => {
-      if (!foundBuildings.hasOwnProperty(def.key)) {
-        foundBuildings[def.key] = [];
-      }
-    });
-    return {
-      buildings: foundBuildings,
-      hasConstruction: hasAnyConstruction
-    };
-  };
-  tnt.utils.buildingsFromGetters = function(cityId) {
-    const r = tnt.ikariam.get.city.buildings(cityId);
-    if (!r || r.stale !== false) return null;
-    const buildings = buildingList(r.byType, TNT_BUILDING_DEFINITIONS.map((def) => def.key));
-    return { buildings, hasConstruction: r.hasConstruction };
-  };
-  tnt.utils.pageTown = function() {
-    return {
-      coords: $("#js_islandBreadCoords").text(),
-      level: $("#js_CityPosition0Level").text(),
-      tradegood: tnt.utils.safeGet(() => ikariam.model.producedTradegood, 0)
-    };
-  };
 
   // src/ikariam/mission.js
   var missionPicture = (key2) => `/cdn/all/both/actions/${{ plunder: "plunder", occupy: "occupy", defendCity: "defend", blockade: "blockade", defendPort: "defend_port" }[key2]}.jpg`;
@@ -12750,6 +12549,17 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     return city;
   }
 
+  // src/shared/buildingList.js
+  function buildingList(byType, types) {
+    const out = {};
+    for (const type of types) out[type] = [];
+    for (const [type, list2] of Object.entries(byType || {})) for (const b of list2) {
+      if (!(b.underConstruction || (b.level ?? 0) > 0)) continue;
+      (out[type] || (out[type] = [])).push({ position: String(b.position), level: b.level ?? 0, name: type, underConstruction: b.underConstruction === true, upgradable: b.upgradable === true });
+    }
+    return out;
+  }
+
   // src/modules/resourceOverview/towns.js
   var GOODS3 = ["wood", "wine", "marble", "crystal", "sulfur", "population", "citizens"];
   var last = /* @__PURE__ */ new Map();
@@ -12906,13 +12716,8 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       }
       const cur = tnt.ikariam.get.city.current();
       const isOwnCity = !abroad && (cur?.own === true || (tnt.ikariam.get.city.list() || []).some((c) => c.own && String(c.id) === currentCityId));
-      if (isOwnCity) {
-        this.collectOwnCityData(currentCityId);
-        this.syncCityList();
-      } else {
-        this.collectForeignCityData(currentCityId);
-        this.syncCityList();
-      }
+      if (isOwnCity) this.collectOwnCityData(currentCityId);
+      this.syncCityList();
       if (tnt.citySwitcher.isActive) {
         setTimeout(() => {
           tnt.citySwitcher.updateVisualProgress();
@@ -12936,7 +12741,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const cityData = {
         ...prev,
         name: info?.name ?? listed?.name ?? prev.name,
-        // keep stored buildings: they are only rescanned in city view (island/world view must not wipe them)
+        // stored buildings stay until this page has seen the town's buildings
         buildings: prev.buildings || {},
         // coordinates: the dropdown list has "[12:97] " (the old DOM read gave the same text); trade good from the list
         cityIslandCoords: listed?.coords?.trim() ?? prev.cityIslandCoords,
@@ -12958,14 +12763,10 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         Object.assign(towns3[currentCityId], troops);
       });
       for (const k of TROOP_FIELDS) delete cityData[k];
-      const fromReply = tnt.utils.buildingsFromGetters(currentCityId);
-      if (fromReply) {
-        cityData.buildings = fromReply.buildings;
-        cityData.hasConstruction = fromReply.hasConstruction;
-      } else if ($("body").attr("id") === "city") {
-        const scanned = tnt.utils.scanAllBuildings();
-        cityData.buildings = scanned.buildings;
-        cityData.hasConstruction = scanned.hasConstruction;
+      const live = fresh(tnt.ikariam.get.city.buildings(currentCityId));
+      if (live) {
+        cityData.buildings = buildingList(live.byType, TNT_BUILDING_DEFINITIONS.map((d) => d.key));
+        cityData.hasConstruction = live.hasConstruction;
       } else {
         cityData.hasConstruction = prev.hasConstruction || false;
       }
@@ -13005,35 +12806,6 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         }
       }
       if (changed) tnt.core.storage.save();
-    },
-    collectForeignCityData(currentCityId) {
-      const hasSpyAccess = $(".spy_warning").length > 0 || $("#js_spiesInsideText").length > 0;
-      const ownerName = tnt.utils.safeGet(() => ikariam.backgroundView.screen.data.ownerName, "Unknown");
-      const ownerId = tnt.utils.safeGet(() => ikariam.backgroundView.screen.data.ownerId, 0);
-      const page = tnt.utils.pageTown();
-      const foreignCityData = {
-        cityId: currentCityId,
-        name: tnt.utils.safeGet(() => ikariam.backgroundView.screen.data.name, "Unknown City"),
-        ownerName,
-        ownerId: parseInt(ownerId),
-        cityIslandCoords: page.coords,
-        cityLvl: page.level,
-        producedTradegood: parseInt(page.tradegood),
-        hasSpyAccess,
-        buildings: {},
-        lastUpdate: Date.now(),
-        isOwn: false
-      };
-      if ($("body").attr("id") === "city") {
-        const buildingData = tnt.utils.scanAllBuildings();
-        foreignCityData.buildings = buildingData.buildings;
-        foreignCityData.hasConstruction = buildingData.hasConstruction;
-      }
-      tnt.data.storage.foreign[currentCityId] = foreignCityData;
-      if (hasSpyAccess) {
-        tnt.data.storage.spy[currentCityId] = foreignCityData;
-      }
-      tnt.core.storage.save();
     },
     show() {
       this.drawn++;
@@ -18707,7 +18479,7 @@ ${towns3}`).join("\n");
     },
     // The "Next level" frame (cost, have, missing, wait) of one building of one town; { html } or null. Used by the building cell tooltip and the header tooltip.
     nextCostFrame(cityId, b) {
-      const city = town(cityId) || tnt.data.storage.foreign?.[cityId] || {};
+      const city = town(cityId) || {};
       const icons = { wood: 0, wine: 1, marble: 2, crystal: 3, sulfur: 4 };
       const c = tnt.tableBuilder.nextCostInfo(cityId, b);
       if (!c) return null;
@@ -18808,9 +18580,8 @@ ${towns3}`).join("\n");
         const cityId = $el.data("city-id") || ($row.length ? $row.data("city-id") : null);
         if (!cityId) return;
         const storeCity = town(cityId);
-        const storeForeignCity = tnt.data.storage.foreign?.[cityId];
         const allCities = townNames();
-        const cityName3 = cityLabel(storeCity || storeForeignCity || allCities?.[cityId] || {}, storeCity?.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`);
+        const cityName3 = cityLabel(storeCity || allCities?.[cityId] || {}, storeCity?.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`);
         const names2 = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal Glass", sulfur: "Sulfur" };
         let html;
         if (context === "cell" && RESOURCE_KEYS.includes(key2) && storeCity) {
@@ -18819,7 +18590,7 @@ ${towns3}`).join("\n");
           const p1 = tnt.utils.calculateProduction(cityId, 1)[key2], p24 = tnt.utils.calculateProduction(cityId, 24)[key2];
           html = tip({ title: `${names2[key2]} \xB7 ${cityName3}`, chipLines: [[chip({ label: "prod", value: `+${p1}`, unit: "/h" }), chip({ label: "24h", value: p24 })]], notes: [template2.body] });
         } else {
-          const value = storeCity?.[key2] ?? storeForeignCity?.[key2];
+          const value = storeCity?.[key2];
           html = tip({ title: `${template2.title ? replaceAll(template2.title, {}) : key2}${context === "cell" ? ` \xB7 ${cityName3}` : ""}`, tag: context === "cell" && value !== void 0 ? fmt(value) : "", notes: context === "cell" ? [] : [template2.body] });
         }
         tnt.tooltip.bindToElement($el, html, true);
@@ -18851,7 +18622,7 @@ ${towns3}`).join("\n");
           }
         });
         const allCities = townNames();
-        const city = town(cityId) || tnt.data.storage.foreign?.[cityId] || {};
+        const city = town(cityId) || {};
         const cityName3 = cityLabel(city.name ? city : allCities?.[cityId] || city, city.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`);
         let levelSum = 0;
         let levelText = "", levelNote = "", status = null, cellBlocks = [], thBars = [], thTop = [], thFoot = "";

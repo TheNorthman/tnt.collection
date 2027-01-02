@@ -24,7 +24,6 @@ import './ikariam/normalize.js';
 import './ikariam/observer.js';
 import './ikariam/hook-observe.js';
 import './ikariam/get.js';
-import './ikariam/legacy-scan.js';
 import './ikariam/do.js';
 // modules
 import './modules/uiTweaks/uiTweaks.js';

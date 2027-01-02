@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### The last old page reader is gone (3.7.0-dev.20)
+- Buildings come from the game's own data only; TNT no longer scans the city page for them, and no longer keeps records of foreign or spied towns that nothing read.
+
 ### The town records hold no figures any more (3.7.0-dev.19)
 - TNT no longer keeps its own copy of stock, storage, production, Town Hall and Tavern figures, god bonus or upgrade costs in the town records; old copies are moved into the data store and removed. The tables and tooltips read them from the API only.
 - Fixed: the next-level cost in the Buildings table now counts levels waiting in the building queue again.
