@@ -1,7 +1,7 @@
 // battleSim.js: a rough prediction of a LAND battle between two armies (Ronny, 2027-01-01: "a prediction bar that takes battle grid
 // size and other things into consideration"). Pure functions, no game access. It is an ESTIMATE, see game-mechanics.md "Battle
 // prediction": grid and slot sizes, who targets whom and ammunition come from the game's previews and the wiki; the damage formula
-// (hits = units x accuracy, each hit = damage - armour) and the morale drop of 10 a round are ASSUMED. Not counted: workshop
+// (hits = units x accuracy, each hit = damage - armour) is ASSUMED; morale is fitted to real reports. Not counted: workshop
 // upgrades, the town wall, allies, and reinforcements arriving during the battle.
 import { TNT_UNIT_STATS } from '../ikariam/static/unitStats.js';
 
@@ -21,7 +21,7 @@ const AMMO = { s301: 5, s313: 3, s304: 3, s306: 5, s305: 3, s312: 4, s309: 2 };
 const TARGETS = { bomber: ['artillery', 'range', 'front'], air: ['bomber', 'air'], artillery: ['front', 'flank', 'range', 'artillery'], range: ['front', 'flank', 'range', 'artillery'], front: ['front', 'flank', 'range', 'artillery'], flank: ['flank', 'range', 'front', 'artillery'] };
 const ORDER = ['air', 'bomber', 'artillery', 'range', 'front', 'flank'];
 const HUMAN = new Set(['s301', 's302', 's303', 's304', 's310', 's311', 's313', 's315', 's319']);   // the Doctor can heal these, not machines
-const COOK = 's310', DOCTOR = 's311', HEAL = 200, DROP = 10;
+const COOK = 's310', DOCTOR = 's311', HEAL = 200, DROP = 10, EXTRA = 15;
 
 const army = (counts) => {
     const hp = {}, ammo = {};
@@ -83,7 +83,7 @@ function volley(me, mine, foe, theirs) {
 }
 
 // ours against theirs until one side has no fighters or no morale left.
-// { outcome: 'win' | 'lose' | 'open', fled (the loser ran out of morale with fighters left), unsure, rounds, mine: share of our hit points left 0..1, theirs, mineLeft: { code: n }, theirsLeft }
+// { outcome: 'win' | 'lose' | 'open', fled (the loser ran out of morale with fighters left), rounds, mine: share of our hit points left 0..1, theirs, mineLeft: { code: n }, theirsLeft }
 export function predict(ours, foes, level, maxRounds = 40) {
     const size = sizeOfLevel(level), a = army(ours), b = army(foes), a0 = totalHp(a), b0 = totalHp(b);
     const left = (x) => Object.fromEntries(fighters(x).map(c => [c, alive(x, c)]));
@@ -93,6 +93,7 @@ export function predict(ours, foes, level, maxRounds = 40) {
         rounds++;
         const la = deploy(a, size), lb = deploy(b, size);
         const hitB = volley(a, la, b, lb), hitA = volley(b, lb, a, la);
+        const hpA = totalHp(a), hpB = totalHp(b);
         for (const [x, hits] of [[a, hitA], [b, hitB]]) {
             for (const [c, d] of Object.entries(hits)) x.hp[c] = Math.max(0, x.hp[c] - d);
             // Doctors mend the wounded humans (not the dead)
@@ -102,13 +103,17 @@ export function predict(ours, foes, level, maxRounds = 40) {
                 const room = alive(x, c) * TNT_UNIT_STATS[c].hp - x.hp[c], h = Math.min(room, heal);
                 x.hp[c] += h; heal -= h;
             }
-            x.morale = Math.min(100, x.morale - DROP + (parseInt((x === a ? ours : foes)?.[COOK]) || 0) * DROP / 30);
+        }
+        // morale (from Ronny's battle reports, see game-mechanics.md): 10 a round, up to 15 more for the side losing the bigger
+        // share of its hit points, and each Cook gives 1 back
+        const lostA = hpA ? Math.max(0, hpA - totalHp(a)) / hpA : 0, lostB = hpB ? Math.max(0, hpB - totalHp(b)) / hpB : 0;
+        for (const [x, src, own, other] of [[a, ours, lostA, lostB], [b, foes, lostB, lostA]]) {
+            const extra = own > other ? EXTRA * (own - other) / (own + other) : 0;
+            x.morale = Math.min(100, x.morale - DROP - extra + (parseInt(src?.[COOK]) || 0));
         }
     }
     const mine = a0 ? totalHp(a) / a0 : 0, theirs = b0 ? totalHp(b) / b0 : 0;
     const outcome = done(b) && !done(a) ? 'win' : done(a) && !done(b) ? 'lose' : 'open';
     const fled = (outcome === 'win' && !!fighters(b).length) || (outcome === 'lose' && !!fighters(a).length);
-    // unsure: won only on morale, by the side that lost the bigger share: the morale rule is a guess, so this is no clear win
-    const unsure = fled && (outcome === 'win' ? mine < theirs : theirs < mine);
-    return { outcome, fled, unsure, rounds, size, mine, theirs, mineLeft: left(a), theirsLeft: left(b) };
+    return { outcome, fled, rounds, size, mine, theirs, mineLeft: left(a), theirsLeft: left(b) };
 }

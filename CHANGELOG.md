@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed (3.7.0-dev.6)
+- Battle prediction morale now follows real battle reports: 10 a round, up to 15 more for the side losing the bigger share, and each Cook gives 1 back (before: 10 to 30 Cooks). The "unsure" verdict from dev.4 is gone.
+- Dev builds: the battle list in the report also holds the land battle grids.
+
 ### Added (3.7.0-dev.5)
 - Dev builds: the report lists every stored battle (units, losses and morale per round), to check the battle prediction against real fights.
 

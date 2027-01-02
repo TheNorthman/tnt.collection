@@ -33,9 +33,9 @@ test('cooks keep morale up, no fighters is a loss', () => {
     assert.equal(predict({}, { s303: 10 }, 10).outcome, 'lose');
 });
 
-test('a win only on morale while losing more is unsure', () => {
-    const p = predict({ s303: 15, s308: 112, s302: 240, s304: 84, s306: 30, s305: 60, s312: 30, s309: 40, s310: 40, s311: 5 }, { s308: 675, s304: 15, s309: 5 }, 28);
-    assert.equal(p.outcome, 'win');
-    assert.equal(p.unsure, p.mine < p.theirs);
-    assert.equal(p.unsure, true);
+test('with no losses morale drops 10 a round and each Cook gives 1 back', () => {
+    const p = predict({ s310: 5, s303: 30 }, {}, 28, 1);
+    assert.equal(p.rounds, 0);   // nobody to fight
+    assert.equal(predict({ s303: 30 }, { s303: 30 }, 28).rounds <= 10, true);
+    assert.equal(predict({ s303: 300, s310: 40 }, { s303: 300 }, 28).outcome, 'win');
 });

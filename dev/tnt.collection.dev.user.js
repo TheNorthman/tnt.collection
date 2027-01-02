@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.7.0-dev.5
+// @version      3.7.0-dev.6
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -12000,7 +12000,14 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           for (const o of b.outcome || []) (rounds[_a = o.round] || (rounds[_a] = [])).push(`${o.side || o.name}: ${(o.cells || []).filter(Boolean).map((c) => `${c.type} ${c.units}-${c.lost}`).join(", ")}`);
           const detail = Object.entries(b.detail || {}).map(([r, d]) => `${r}: A ${d.units}-${d.lost} ${d.morale}% | D ${d.def ? `${d.def.units}-${d.def.lost} ${d.def.morale}%` : "?"}`);
           const field = [...new Set(Object.values(b.detail || {}).map((d) => d.grid && st.layouts?.[d.grid.t]?.bf).filter(Boolean))].join(" ");
-          return { battle: `${b.kind || "?"} ${b.date} ${b.town} rounds ${b.rounds}${b.missing ? " missing" : ""}${(b.loot || []).length ? " loot" : ""}`, field, attacker: sd(b.attacker), defender: sd(b.defender), winners: b.winners, outcome: rounds, detail };
+          const grids = b.kind === "land" ? Object.entries(b.detail || {}).filter(([, d]) => d.grid).map(([r, d]) => {
+            const g = unpackGrid(d.grid, st.layouts || {});
+            return g && `${r}: ${["a", "d"].map((k) => `${k === "a" ? "A" : "D"} ${(g[k]?.loc || []).map((l) => {
+              const u = l.slice(1).filter(Array.isArray).map((x) => `${x[0]}x${x[1]}`);
+              return u.length ? `${l[0]}[${u.join(" ")}]` : "";
+            }).join(" ")}`).join(" | ")}`;
+          }).filter(Boolean) : [];
+          return { grids, battle: `${b.kind || "?"} ${b.date} ${b.town} rounds ${b.rounds}${b.missing ? " missing" : ""}${(b.loot || []).length ? " loot" : ""}`, field, attacker: sd(b.attacker), defender: sd(b.defender), winners: b.winners, outcome: rounds, detail };
         });
       });
       tnt.debug?.probe?.("battles: auto reader", () => ({ stored: Object.keys(bstore().battles).length, withDetail: Object.values(bstore().battles).filter((b) => b.detailSeen).length, lastRun: bstore().autoAt ? `${Math.round((Date.now() - bstore().autoAt) / 6e4)} min ago` : null, log: bstore().autoLog || [], lastFetch: tnt.ikariam.do?.battles?.last?.() || null }));
@@ -19083,6 +19090,7 @@ ${towns3}`).join("\n");
   var DOCTOR = "s311";
   var HEAL = 200;
   var DROP = 10;
+  var EXTRA = 15;
   var army2 = (counts) => {
     const hp = {}, ammo = {};
     for (const [c, n2] of Object.entries(counts || {})) {
@@ -19153,6 +19161,7 @@ ${towns3}`).join("\n");
       rounds++;
       const la = deploy(a, size), lb = deploy(b, size);
       const hitB = volley(a, la, b, lb), hitA = volley(b, lb, a, la);
+      const hpA = totalHp(a), hpB = totalHp(b);
       for (const [x, hits] of [[a, hitA], [b, hitB]]) {
         for (const [c, d] of Object.entries(hits)) x.hp[c] = Math.max(0, x.hp[c] - d);
         let heal = (parseInt(x === a ? ours?.[DOCTOR] : foes?.[DOCTOR]) || 0) * HEAL;
@@ -19162,14 +19171,17 @@ ${towns3}`).join("\n");
           x.hp[c] += h;
           heal -= h;
         }
-        x.morale = Math.min(100, x.morale - DROP + (parseInt((x === a ? ours : foes)?.[COOK]) || 0) * DROP / 30);
+      }
+      const lostA = hpA ? Math.max(0, hpA - totalHp(a)) / hpA : 0, lostB = hpB ? Math.max(0, hpB - totalHp(b)) / hpB : 0;
+      for (const [x, src, own, other] of [[a, ours, lostA, lostB], [b, foes, lostB, lostA]]) {
+        const extra = own > other ? EXTRA * (own - other) / (own + other) : 0;
+        x.morale = Math.min(100, x.morale - DROP - extra + (parseInt(src?.[COOK]) || 0));
       }
     }
     const mine = a0 ? totalHp(a) / a0 : 0, theirs = b0 ? totalHp(b) / b0 : 0;
     const outcome = done(b) && !done(a) ? "win" : done(a) && !done(b) ? "lose" : "open";
     const fled = outcome === "win" && !!fighters(b).length || outcome === "lose" && !!fighters(a).length;
-    const unsure = fled && (outcome === "win" ? mine < theirs : theirs < mine);
-    return { outcome, fled, unsure, rounds, size, mine, theirs, mineLeft: left(a), theirsLeft: left(b) };
+    return { outcome, fled, rounds, size, mine, theirs, mineLeft: left(a), theirsLeft: left(b) };
   }
 
   // src/modules/tooltip/cellTips.js
@@ -20016,10 +20028,10 @@ ${towns3}`).join("\n");
       let forecast = "";
       if (kind === "army" && theirs) {
         const show = (p, label) => {
-          const word = p.unsure ? "unsure" : p.outcome === "win" ? "you win" : p.outcome === "lose" ? "they win" : "no winner yet";
+          const word = p.outcome === "win" ? "you win" : p.outcome === "lose" ? "they win" : "no winner yet";
           const loser = p.outcome === "win" ? "they" : "you";
-          const why = p.unsure ? `${loser} run out of morale first (round ${p.rounds}), but ${loser === "they" ? "you lose" : "they lose"} far more` : p.outcome === "open" ? p.rounds < 40 ? `both run out of morale in round ${p.rounds}` : `after ${p.rounds} rounds` : p.fled ? `${loser} run out of morale in round ${p.rounds}` : `${loser === "they" ? "all their" : "all your"} units fall by round ${p.rounds}`;
-          const col = p.unsure ? "#000" : p.outcome === "win" ? TIP_COLORS.green : p.outcome === "lose" ? TIP_COLORS.red : "#000";
+          const why = p.outcome === "open" ? p.rounds < 40 ? `both run out of morale in round ${p.rounds}` : `after ${p.rounds} rounds` : p.fled ? `${loser} run out of morale in round ${p.rounds}` : `${loser === "they" ? "all their" : "all your"} units fall by round ${p.rounds}`;
+          const col = p.outcome === "win" ? TIP_COLORS.green : p.outcome === "lose" ? TIP_COLORS.red : "#000";
           return `<div style="text-align:center;font-size:12px;">${label}${bold(word, col)} <span style="color:${TIP_COLORS.mute};font-size:10.5px;">${why}</span></div>` + segBar({ segs: [{ n: p.mine, color: "#7cc47c", title: "your hit points left" }, { n: 2 - p.mine - p.theirs, color: "transparent" }, { n: p.theirs, color: "#ea6b62", title: "their hit points left" }], label: `yours left ${Math.round(p.mine * 100)}%`, right: `theirs left ${Math.round(p.theirs * 100)}%` });
         };
         const now = predict(counts(c.ours), counts(c.foe), c.level);

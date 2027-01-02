@@ -856,12 +856,11 @@ Object.assign(tnt.tooltip, {
         let forecast = '';
         if (kind === 'army' && theirs) {
             const show = (p, label) => {
-                const word = p.unsure ? 'unsure' : p.outcome === 'win' ? 'you win' : p.outcome === 'lose' ? 'they win' : 'no winner yet';
+                const word = p.outcome === 'win' ? 'you win' : p.outcome === 'lose' ? 'they win' : 'no winner yet';
                 const loser = p.outcome === 'win' ? 'they' : 'you';
-                const why = p.unsure ? `${loser} run out of morale first (round ${p.rounds}), but ${loser === 'they' ? 'you lose' : 'they lose'} far more`
-                    : p.outcome === 'open' ? (p.rounds < 40 ? `both run out of morale in round ${p.rounds}` : `after ${p.rounds} rounds`)
+                const why = p.outcome === 'open' ? (p.rounds < 40 ? `both run out of morale in round ${p.rounds}` : `after ${p.rounds} rounds`)
                     : p.fled ? `${loser} run out of morale in round ${p.rounds}` : `${loser === 'they' ? 'all their' : 'all your'} units fall by round ${p.rounds}`;
-                const col = p.unsure ? '#000' : p.outcome === 'win' ? TIP_COLORS.green : p.outcome === 'lose' ? TIP_COLORS.red : '#000';
+                const col = p.outcome === 'win' ? TIP_COLORS.green : p.outcome === 'lose' ? TIP_COLORS.red : '#000';
                 return `<div style="text-align:center;font-size:12px;">${label}${bold(word, col)} <span style="color:${TIP_COLORS.mute};font-size:10.5px;">${why}</span></div>`
                     + segBar({ segs: [{ n: p.mine, color: '#7cc47c', title: 'your hit points left' }, { n: 2 - p.mine - p.theirs, color: 'transparent' }, { n: p.theirs, color: '#ea6b62', title: 'their hit points left' }], label: `yours left ${Math.round(p.mine * 100)}%`, right: `theirs left ${Math.round(p.theirs * 100)}%` });
             };

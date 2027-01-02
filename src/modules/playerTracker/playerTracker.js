@@ -1693,7 +1693,9 @@ export const playerTrackerModule = {
                 for (const o of b.outcome || []) (rounds[o.round] ||= []).push(`${o.side || o.name}: ${(o.cells || []).filter(Boolean).map(c => `${c.type} ${c.units}-${c.lost}`).join(', ')}`);
                 const detail = Object.entries(b.detail || {}).map(([r, d]) => `${r}: A ${d.units}-${d.lost} ${d.morale}% | D ${d.def ? `${d.def.units}-${d.def.lost} ${d.def.morale}%` : '?'}`);
                 const field = [...new Set(Object.values(b.detail || {}).map(d => d.grid && st.layouts?.[d.grid.t]?.bf).filter(Boolean))].join(' ');
-                return { battle: `${b.kind || '?'} ${b.date} ${b.town} rounds ${b.rounds}${b.missing ? ' missing' : ''}${(b.loot || []).length ? ' loot' : ''}`, field, attacker: sd(b.attacker), defender: sd(b.defender), winners: b.winners, outcome: rounds, detail };
+                // land battles also get each round's grid: location, then "unit code x count"
+                const grids = b.kind === 'land' ? Object.entries(b.detail || {}).filter(([, d]) => d.grid).map(([r, d]) => { const g = unpackGrid(d.grid, st.layouts || {}); return g && `${r}: ${['a', 'd'].map(k => `${k === 'a' ? 'A' : 'D'} ${(g[k]?.loc || []).map(l => { const u = l.slice(1).filter(Array.isArray).map(x => `${x[0]}x${x[1]}`); return u.length ? `${l[0]}[${u.join(' ')}]` : ''; }).join(' ')}`).join(' | ')}`; }).filter(Boolean) : [];
+                return { grids, battle: `${b.kind || '?'} ${b.date} ${b.town} rounds ${b.rounds}${b.missing ? ' missing' : ''}${(b.loot || []).length ? ' loot' : ''}`, field, attacker: sd(b.attacker), defender: sd(b.defender), winners: b.winners, outcome: rounds, detail };
             });
         });
         tnt.debug?.probe?.('battles: auto reader', () => ({ stored: Object.keys(bstore().battles).length, withDetail: Object.values(bstore().battles).filter(b => b.detailSeen).length, lastRun: bstore().autoAt ? `${Math.round((Date.now() - bstore().autoAt) / 60000)} min ago` : null, log: bstore().autoLog || [], lastFetch: tnt.ikariam.do?.battles?.last?.() || null }));
