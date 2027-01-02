@@ -257,13 +257,13 @@ export function withAbroad(html, type) {
 // ask the game for the Occupied Town window of the towns not read lately, one after the other
 async function read(all) {
     const api = tnt.ikariam.do?.military;
-    if (reading || !api) return;
+    if (reading || !api || tnt.citySwitcher?.busy?.()) return;
     const now = Date.now();
     const arrived = (t) => (tnt.data.storage.troopMoves?.events || []).some(e => e.own && Number(e.to?.id) === t.id && e.arriveAt <= now && e.arriveAt > (t.readAt || 0) && e.arriveAt > (tried.get(t.id) || 0));
     const todo = towns().filter(t => all || due.has(t.id) || arrived(t) || ((!t.readAt || !t.rows.length || now - t.readAt > STALE) && now - (tried.get(t.id) || 0) > STALE));
     if (!todo.length) return;
     reading = true; redraw();
-    try { for (const t of todo) { due.delete(t.id); tried.set(t.id, Date.now()); await api.readAbroad(t.id); } } catch (e) { /* shown as not read */ }
+    try { for (const t of todo) { if (tnt.citySwitcher?.busy?.()) break; due.delete(t.id); tried.set(t.id, Date.now()); await api.readAbroad(t.id); } } catch (e) { /* shown as not read */ }
     reading = false; redraw();
     if (towns().some(t => due.has(t.id))) read(false);   // changed while the others were read
 }

@@ -194,6 +194,9 @@ let ownToken = null; // { token, seenModel }
 // own requests in flight at once (a Trade Fleet read 5 s after a send while the next send leaves, a route read next to a send) make the second one
 // fail with TXT_ERROR_WRONG_REQUEST_ID. The token is read when the request's turn comes, never before.
 let netChain = Promise.resolve();
+// A background read must not go out while the city switcher runs: each request changes the game's token, so the switch that meets it
+// is refused ("the last action was invalid", Ronny 2027-01-02). The read is left out; the next trigger asks again.
+const unlessSwitching = (fn) => (...a) => (tnt.citySwitcher?.busy?.() ? false : fn(...a));
 const serial = (fn) => (...a) => { const run = netChain.then(() => fn(...a)); netChain = run.catch(() => {}); return run; };
 const modelToken = () => (typeof ikariam !== 'undefined' ? ikariam.model?.actionRequest : null) ?? null;
 function currentToken() { return ownToken && ownToken.seenModel === modelToken() ? ownToken.token : modelToken(); }
@@ -310,7 +313,7 @@ async function refreshTroops() {
     tnt.core.bus.emit('ikariam:troops.seen', tm, 'ikariam');
     return true;
 }
-const refreshTroopsQ = serial(refreshTroops);
+const refreshTroopsQ = serial(unlessSwitching(refreshTroops));
 
 // The server takes the town named in a request as the current one and the next page load opens there (Ronny 2027-01-01: every reload
 // landed in Tellar Prime). After a foreign town was named, say again which town is on screen, with the game's own town switch.
@@ -385,7 +388,7 @@ async function recallAbroad({ townId, rowId, kind, toId }) {
     return { ok: true, checked: !!after };
 }
 function afterOrder() { try { tnt.ikariam.lastOrderAt = Date.now(); } catch (e) { /* only a hint: the departure time of the new movement */ } [800, 5000].forEach(t => setTimeout(() => { Promise.resolve(refreshTroopsQ()).catch(() => {}); }, t)); return true; }
-const refreshFleetQ = serial(refreshFleet);
+const refreshFleetQ = serial(unlessSwitching(refreshFleet));
 const fetchBattleQ = serial(fetchBattle);
 // Register a transport right after it was sent (ours or the game's own dialog): read the Trade Fleet again at once, so the incoming
 // goods show in the tooltips without the player opening the Merchant Fleet. The fleet is in the view as soon as the order is accepted
@@ -720,7 +723,7 @@ tnt.ikariam.do = {
     header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: serial(prepareTransport), send: serial(sendTransport) },
     fleet: { refresh: refreshFleetQ, afterSend },
-    military: { readAbroad: serial(readAbroad), recallAbroad: serial(recallAbroad) },
+    military: { readAbroad: serial(unlessSwitching(readAbroad)), recallAbroad: serial(recallAbroad) },
     troops: { refresh: refreshTroopsQ, afterOrder, deploy: serial(deployTroops) },
     // a mission read or order names the sending town: the server is told the town on screen again afterwards (never between read and order)
     mission: {

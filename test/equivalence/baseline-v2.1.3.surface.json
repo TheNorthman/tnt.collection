@@ -15,11 +15,17 @@
      "awaiting": {
       "v": null
      },
+     "busy": {
+      "fn": "o = { f() {\n  return this.isActive || Date.now() - this.endedAt < 5e;\n} };"
+     },
      "checkAndContinue": {
       "fn": "o = { f() {\n  const isActive = tnt.settings.get(\"citySwitcherActive\", false);\n  if (isActive) {\n    const visitedCities = tnt.settings.get(\"citySwitcherVisited\", []);\n    if (visitedCities.length > 1) {\n      this.isActive = true;\n      this.startCityId = tnt.settings.get(\"citySwitcherStartCity\");\n      this.visitedCities = visitedCities;\n      this.updateVisualProgress();\n      setTimeout(() => {\n        this.nextCity();\n      }, 100);\n    } else {\n      this.isActive = false;\n      tnt.settings.set(\"citySwitcherActive\", false);\n      this.restoreNormalVisualState();\n    }\n  }\n} };"
      },
      "end": {
-      "fn": "o = { f() {\n  this.isActive = false;\n  this.awaiting = null;\n  tnt.ikariam.do.city.switchTo(this.startCityId);\n  tnt.settings.set(\"citySwitcherActive\", false);\n  this.restoreNormalVisualState();\n} };"
+      "fn": "o = { f() {\n  this.isActive = false;\n  this.endedAt = Date.now();\n  this.awaiting = null;\n  tnt.ikariam.do.city.switchTo(this.startCityId);\n  tnt.settings.set(\"citySwitcherActive\", false);\n  this.restoreNormalVisualState();\n} };"
+     },
+     "endedAt": {
+      "v": 0
      },
      "isActive": {
       "v": false

@@ -8,6 +8,10 @@ tnt.citySwitcher = {
     awaiting: null,
     stepDelayMs: 1500, // pause between city switches (easy on the game's request limits)
     listening: false,
+    endedAt: 0,
+
+    // true while the round runs, and until the switch back home has had time to finish: TNT sends no requests of its own then
+    busy() { return this.isActive || Date.now() - this.endedAt < 5000; },
 
     start() {
         this.startCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id)?.toString();
@@ -92,6 +96,7 @@ tnt.citySwitcher = {
     // Switch back to the starting city and update the states. Before resuming normal visual state
     end() {
         this.isActive = false;
+        this.endedAt = Date.now();
         this.awaiting = null;
         tnt.ikariam.do.city.switchTo(this.startCityId);
         tnt.settings.set("citySwitcherActive", false);

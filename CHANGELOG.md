@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### No requests of TNT's own while the city switcher runs (3.7.0-dev.18)
+- Pressing the city switcher could bring up the game's "the last action was invalid" message. TNT's own background reads (Trade Fleet, troop movements, towns abroad) now wait until the round is over. The cause is likely, not proven.
+
 ### The old page getters are gone (3.7.0-dev.17)
 - TNT's old way of reading the game's page and model (`tnt.get`, `tnt.is`, `tnt.has`) is removed. Every reader uses the API now. Nothing should look or behave differently.
 

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.7.0-dev.17
+// @version      3.7.0-dev.18
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -6582,6 +6582,7 @@
   }
   var ownToken = null;
   var netChain = Promise.resolve();
+  var unlessSwitching = (fn) => (...a) => tnt.citySwitcher?.busy?.() ? false : fn(...a);
   var serial = (fn) => (...a) => {
     const run = netChain.then(() => fn(...a));
     netChain = run.catch(() => {
@@ -6762,7 +6763,7 @@
     tnt.core.bus.emit("ikariam:troops.seen", tm, "ikariam");
     return true;
   }
-  var refreshTroopsQ = serial(refreshTroops);
+  var refreshTroopsQ = serial(unlessSwitching(refreshTroops));
   async function backToTown(foreignId) {
     const home = Number(tnt.ikariam.get?.city?.selected?.() ?? tnt.ikariam.observer?.snapshot().cityId);
     if (!home || home === Number(foreignId)) return;
@@ -6875,7 +6876,7 @@
     }, t));
     return true;
   }
-  var refreshFleetQ = serial(refreshFleet);
+  var refreshFleetQ = serial(unlessSwitching(refreshFleet));
   var fetchBattleQ = serial(fetchBattle);
   function afterSend(delayMs = 800) {
     try {
@@ -7264,7 +7265,7 @@
     header: { setFreeShips: setHeaderFreeShips },
     transport: { prepare: serial(prepareTransport), send: serial(sendTransport) },
     fleet: { refresh: refreshFleetQ, afterSend },
-    military: { readAbroad: serial(readAbroad), recallAbroad: serial(recallAbroad) },
+    military: { readAbroad: serial(unlessSwitching(readAbroad)), recallAbroad: serial(recallAbroad) },
     troops: { refresh: refreshTroopsQ, afterOrder, deploy: serial(deployTroops) },
     // a mission read or order names the sending town: the server is told the town on screen again afterwards (never between read and order)
     mission: {
@@ -14220,7 +14221,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
   }
   async function read(all) {
     const api2 = tnt.ikariam.do?.military;
-    if (reading || !api2) return;
+    if (reading || !api2 || tnt.citySwitcher?.busy?.()) return;
     const now = Date.now();
     const arrived = (t) => (tnt.data.storage.troopMoves?.events || []).some((e) => e.own && Number(e.to?.id) === t.id && e.arriveAt <= now && e.arriveAt > (t.readAt || 0) && e.arriveAt > (tried.get(t.id) || 0));
     const todo = towns2().filter((t) => all || due.has(t.id) || arrived(t) || (!t.readAt || !t.rows.length || now - t.readAt > STALE) && now - (tried.get(t.id) || 0) > STALE);
@@ -14229,6 +14230,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     redraw();
     try {
       for (const t of todo) {
+        if (tnt.citySwitcher?.busy?.()) break;
         due.delete(t.id);
         tried.set(t.id, Date.now());
         await api2.readAbroad(t.id);
@@ -18125,6 +18127,11 @@ ${towns3}`).join("\n");
     stepDelayMs: 1500,
     // pause between city switches (easy on the game's request limits)
     listening: false,
+    endedAt: 0,
+    // true while the round runs, and until the switch back home has had time to finish: TNT sends no requests of its own then
+    busy() {
+      return this.isActive || Date.now() - this.endedAt < 5e3;
+    },
     start() {
       this.startCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id)?.toString();
       if (!this.startCityId) {
@@ -18187,6 +18194,7 @@ ${towns3}`).join("\n");
     // Switch back to the starting city and update the states. Before resuming normal visual state
     end() {
       this.isActive = false;
+      this.endedAt = Date.now();
       this.awaiting = null;
       tnt.ikariam.do.city.switchTo(this.startCityId);
       tnt.settings.set("citySwitcherActive", false);

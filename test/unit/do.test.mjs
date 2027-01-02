@@ -201,3 +201,16 @@ test('reading a town abroad switches the server back to the town on screen, or t
   const back = new URL(urls[1], 'https://x').searchParams;
   assert.deepEqual([back.get('function'), back.get('cityId'), back.get('currentCityId')], ['changeCurrentCity', '554', '26472']);
 });
+
+test('TNT sends no background reads of its own while the city switcher runs', async () => {
+  let asked = 0;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => { asked++; return { text: async () => '[]' }; };
+  tnt.ikariam.observer = { snapshot: () => ({ cityId: 554 }) };
+  tnt.citySwitcher = { busy: () => true };
+  assert.equal(await tnt.ikariam.do.troops.refresh(), false);
+  assert.equal(await tnt.ikariam.do.fleet.refresh(), false);
+  assert.equal(await tnt.ikariam.do.military.readAbroad(7), false);
+  assert.equal(asked, 0);
+  delete tnt.citySwitcher; delete tnt.ikariam.observer; globalThis.fetch = realFetch;
+});
