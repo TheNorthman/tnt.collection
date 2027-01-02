@@ -11,9 +11,9 @@ test('a dev build into dev/ is a library plus a script that loads it', async () 
   try {
     const dir = path.join(tmp, 'dev');
     const script = fs.readFileSync(await build({ mode: 'dev', outDir: dir, updateCounter: false, quiet: true }), 'utf8');
-    const lib = fs.readFileSync(path.join(dir, 'tnt.collection.core.dev.js'), 'utf8');
-    const version = /@version\s+(\S+)/.exec(script)[1];
-    assert.ok(script.includes(`/dev/tnt.collection.core.dev.js?v=${version}`), 'the script requires its own version of the library');
+    const version = /@version\s+(\S+)/.exec(script)[1], name = `tnt.collection.core.${version}.js`;
+    const lib = fs.readFileSync(path.join(dir, name), 'utf8');
+    assert.ok(script.includes(`/dev/${name}`), 'the script requires its own version of the library, under a name of its own');
     new vm.Script(script); new vm.Script(lib);
     assert.ok(/^GM_addStyle\(`/m.test(lib) && !/^GM_addStyle\(`/m.test(script), 'the style sheet is in the library');
     // nothing is in both: a second copy of a core module would have its own state

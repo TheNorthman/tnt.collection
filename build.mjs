@@ -48,7 +48,7 @@ async function bundleSplit({ mainSource, options, version, styles }) {
   const main = await esbuildAsync({ ...options, stdin: { contents: mainSource, resolveDir: src, sourcefile: 'main.js' }, plugins: [fromLibrary] });
   // a library of another version (a stale download) would break in odd ways: say so and do nothing
   const guarded = `if (typeof tntCoreLib !== 'undefined' && tntCoreLib.version === ${JSON.stringify(version)}) {\n${main.outputFiles[0].text}} else {\n`
-    + `  const note = document.createElement('div');\n  note.textContent = 'TNT Collection: its library file did not match. Reinstall the script in a few minutes.';\n`
+    + `  const note = document.createElement('div');\n  note.textContent = 'TNT Collection ${version}: library ' + (typeof tntCoreLib === 'undefined' ? 'not loaded' : 'is ' + tntCoreLib.version) + '. Please tell Claude this line.';\n`
     + `  note.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:999999;background:#fdf7dd;border:2px solid #542c0f;padding:6px 10px;font:12px Arial;color:#000';\n  document.body.appendChild(note);\n}\n`;
   return { core: core.outputFiles[0].text + styles, main: guarded };   // the style sheet travels with the library
 }
@@ -92,8 +92,9 @@ export function build({ mode = 'dev', outDir = process.env.OUT_DIR || path.join(
     return values.flatMap(item => String(item).split(/\s+/).filter(Boolean).map(part => `// @${key.padEnd(13)}${part}`));
   };
   const split = mode === 'dev' && path.basename(path.resolve(outDir)) === 'dev';
-  const coreName = 'tnt.collection.core.dev.js';
-  const coreUrl = `https://raw.githubusercontent.com/TheNorthman/tnt.collection/${branch}/dev/${coreName}?v=${version}`;   // a new address per build, so it is fetched again
+  // GitHub raw ignores a ?query when it caches, so each build's library gets a name of its own
+  const coreName = `tnt.collection.core.${version}.js`;
+  const coreUrl = `https://raw.githubusercontent.com/TheNorthman/tnt.collection/${branch}/dev/${coreName}`;
   const header = [
     '// ==UserScript==',
     `// @name         ${name}`,
@@ -139,6 +140,9 @@ export function build({ mode = 'dev', outDir = process.env.OUT_DIR || path.join(
   if (!split) return write(buildSync({ ...options, stdin: { contents: mainSource, resolveDir: src, sourcefile: 'main.js' } }).outputFiles[0].text + styles);
   return bundleSplit({ mainSource, options, version, styles }).then(({ core, main }) => {
     const coreFile = path.join(outDir, coreName);
+    // keep the library of the build before (a script page may still be cached), drop older ones
+    const number = (f) => Number(/-dev\.(\d+)\.js$/.exec(f)?.[1] ?? -1);
+    for (const f of fs.readdirSync(outDir).filter(f => /^tnt\.collection\.core\..*\.js$/.test(f) && f !== coreName).sort((a, b) => number(b) - number(a)).slice(1)) fs.unlinkSync(path.join(outDir, f));
     fs.writeFileSync(coreFile, `// TNT Collection core library ${version} (MIT, https://github.com/TheNorthman/tnt.collection). Loaded by the script with @require.\n${core}`);
     if (!quiet) console.log(`Built ${coreFile}`);
     return write(main);

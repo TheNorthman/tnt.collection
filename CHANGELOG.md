@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### The library has a new name in every build (3.7.0-dev.26)
+- Fixes dev.25 showing only "its library file did not match": GitHub served an older library under the same name.
+
 ### The style sheet moved into the library (3.7.0-dev.25)
 - The dev script is about 48 KB smaller. Nothing should look different.
 
