@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.7.0-dev.10
+// @version      3.7.0-dev.11
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -8858,6 +8858,12 @@ ${line2}
     const ratio = expected > 0 ? actual / expected : null;
     return { ratio, expected, actual, mines, unrated, seen: Object.keys(rec.donations || {}).length, ...ratingLabel(ratio, actual) };
   }
+  function mineShares({ d, donors }) {
+    const own = d.own ?? donors.find((x) => x.self)?.amount ?? 0;
+    const others = donors.filter((x) => !x.self && !(x.seen < d.seen - 6e4));
+    const rest = Math.max(0, (d.total || 0) - own - others.reduce((a, x) => a + x.amount, 0));
+    return { own, others, rest };
+  }
   function islandSummary(recs, islandId) {
     const mines = {};
     for (const kind of ["wood", "tradegood"]) {
@@ -8868,7 +8874,7 @@ ${line2}
         if (!d) continue;
         meta = meta && meta.seen > d.seen ? meta : d;
         const rt = mineRating(d);
-        donors.push({ name: r.name, amount: d.amount || 0, workers: d.workers ?? null, ratio: rt ? rt.ratio : null, expected: rt ? rt.expected : null });
+        donors.push({ name: r.name, amount: d.amount || 0, workers: d.workers ?? null, self: !!r.self, seen: d.seen, ratio: rt ? rt.ratio : null, expected: rt ? rt.expected : null });
       }
       donors.sort((a, b) => b.amount - a.amount);
       mines[kind] = meta ? { d: meta, donors } : null;
@@ -10211,10 +10217,7 @@ ${line2}
     }
     return "";
   };
-  var weakOn = (recs, id) => recs.filter((r) => {
-    const rt = donorRating(r, /* @__PURE__ */ new Set([id]));
-    return rt.kind === "bad";
-  });
+  var weakOn = (recs, id) => recs.filter((r) => !r.self && donorRating(r, /* @__PURE__ */ new Set([id])).kind === "bad");
   function orderedIslands(list2) {
     const order = ((tnt.data.storage.playerTracker || {}).islandOrder || []).map(String);
     const rank = (i) => {
@@ -10228,8 +10231,9 @@ ${line2}
       const m = isl.sum.mines[kind];
       if (!m) return `<div class="tntIcMine" style="color:${COLOR.dim}">${kind === "wood" ? goodIcon({ kind: "wood" }) : ""}not seen yet</div>`;
       const d = m.d, total = d.total;
-      const segs = total != null ? [{ n: d.own || 0, color: "#7cc47c", title: "me" }, ...m.donors.map((x, i) => ({ n: x.amount, color: PALETTE[i % PALETTE.length], title: x.name })), { n: Math.max(0, total - (d.own || 0) - m.donors.reduce((a, x) => a + x.amount, 0)), color: "#d8cfb4", title: "others" }] : [];
-      return `<div class="tntIcMine"><span style="width:20px;display:inline-block">${goodIcon(d)}</span><span style="width:34px;display:inline-block;color:#542C0F">Lv ${fmt2(d.level)}</span><span style="display:inline-block;width:calc(100% - 58px);vertical-align:middle">${total == null ? '<span style="color:' + COLOR.dim + '">open again</span>' : segBar({ segs, label: `me ${pctText(pct2(d.own || 0, total))}`, right: fmt2(total) })}</span></div>`;
+      const { own, others, rest } = mineShares(m);
+      const segs = total != null ? [{ n: own, color: "#7cc47c", title: "me" }, ...others.map((x, i) => ({ n: x.amount, color: PALETTE[i % PALETTE.length], title: x.name })), { n: rest, color: "#d8cfb4", title: "others" }] : [];
+      return `<div class="tntIcMine"><span style="width:20px;display:inline-block">${goodIcon(d)}</span><span style="width:34px;display:inline-block;color:#542C0F">Lv ${fmt2(d.level)}</span><span style="display:inline-block;width:calc(100% - 58px);vertical-align:middle">${total == null ? '<span style="color:' + COLOR.dim + '">open again</span>' : segBar({ segs, label: `me ${pctText(pct2(own, total))}`, right: fmt2(total) })}</span></div>`;
     }).join("");
     const weak = weakOn(recs, isl.id);
     return `<div class="tntIcFrame" data-go-idash="${isl.id}" data-isl-order="${isl.id}" draggable="true" title="Open the island dashboard (drag to move this frame)">
@@ -11797,7 +11801,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
           L.push(`    ${i ? "Luxury mine" : "Saw Mill"}: not seen yet`);
           return;
         }
-        const donors = recs.map((r) => ({ n: r.name, a: (r.donations[`${id}:${d.kind}`] || {}).amount || 0 })).filter((x) => x.a > 0).sort((x, y) => y.a - x.a).slice(0, 4);
+        const donors = recs.filter((r) => !r.self).map((r) => ({ n: r.name, a: (r.donations[`${id}:${d.kind}`] || {}).amount || 0 })).filter((x) => x.a > 0).sort((x, y) => y.a - x.a).slice(0, 4);
         L.push(`    ${padR(mineName(d), 14)} level ${padL(fmt2(d.level), 3)}  all ${padL(d.total == null ? "?" : fmt2(d.total), 12)}  me ${padL(d.total == null ? "?" : fmt2(d.own) + " (" + pc(d.own, d.total) + ")", 22)}  top: ${donors.map((x) => `${x.n} ${d.total ? pc(x.a, d.total) : fmt2(x.a)}`).join(", ")}`);
       });
     }

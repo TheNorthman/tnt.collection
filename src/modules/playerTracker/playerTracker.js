@@ -1,7 +1,7 @@
 import { tnt } from '../../core/tnt.js';
 import { parseHighscoreHtml } from '../../ikariam/highscoreView.js';
 import { bar, segBar, zoneBar, tip, frame } from '../../shared/tipFormat.js';
-import { donorRating, islandSummary, mineRating, ratingLabel, nextState } from '../../shared/intel.js';
+import { donorRating, islandSummary, mineShares, mineRating, ratingLabel, nextState } from '../../shared/intel.js';
 import { growthMultiUrl, citiesMultiUrl, parseGrowthMulti, parseCitiesMulti, MULTI_MAX, lookupHost, parseSiteLists, DEFAULT_LISTS, LISTS_URL, infoUrl, donateUrl, worldUrl, parseWorld, parseInfo, parseGrowth, trend } from '../../shared/ikaMap.js';
 import { quarters, BOX_ORDER } from '../../shared/mapBox.js';
 import { mergeList, mergeReport, mergeDetail, cleanup as cleanBattles, outcomeOf, opponent, lootTotal, lootSplit, sorted as sortedBattles, withPlayer, tally, prune as pruneBattles } from '../../shared/battles.js';
@@ -408,7 +408,7 @@ const luxOfCoords = (x, y) => { const isl = (tnt.data.storage.island || {})[`${x
 const luxOfIsl = (d) => { if (!d) return ''; if (d.x != null) { const i = luxOfCoords(d.x, d.y); if (i) return i; } const isl = d.islandId ? Object.values(tnt.data.storage.island || {}).find(i => i && String(i.id) === String(d.islandId)) : null; return isl && isl.tradegoodType ? luxIcon(isl.tradegoodType) : ''; };
 // luxury icon of a town known only by name: one of our towns, else a town of a tracked player
 const luxOfTownName = (name) => { const n = String(name || '').trim().toLowerCase(); if (!n) return ''; const own = Object.entries(tnt.data.storage.city || {}).find(([, c]) => c && String(c.name || '').toLowerCase() === n); if (own) return luxOfCity(own[0]); for (const r of Object.values(db())) { const t = Object.values(r.towns || {}).find(t => String(t.name || '').toLowerCase() === n); if (t) return luxOfIsl(t); } return ''; };
-const weakOn = (recs, id) => recs.filter(r => { const rt = donorRating(r, new Set([id])); return rt.kind === 'bad'; });
+const weakOn = (recs, id) => recs.filter(r => !r.self && donorRating(r, new Set([id])).kind === 'bad');
 
 // the island frames in the order the user dragged them (storage playerTracker.islandOrder, island ids); new islands go last
 function orderedIslands(list) {
@@ -421,8 +421,9 @@ function islandFrame(isl, recs) {
         const m = isl.sum.mines[kind];
         if (!m) return `<div class="tntIcMine" style="color:${COLOR.dim}">${kind === 'wood' ? goodIcon({ kind: 'wood' }) : ''}not seen yet</div>`;
         const d = m.d, total = d.total;
-        const segs = total != null ? [{ n: d.own || 0, color: '#7cc47c', title: 'me' }, ...m.donors.map((x, i) => ({ n: x.amount, color: PALETTE[i % PALETTE.length], title: x.name })), { n: Math.max(0, total - (d.own || 0) - m.donors.reduce((a, x) => a + x.amount, 0)), color: '#d8cfb4', title: 'others' }] : [];
-        return `<div class="tntIcMine"><span style="width:20px;display:inline-block">${goodIcon(d)}</span><span style="width:34px;display:inline-block;color:#542C0F">Lv ${fmt(d.level)}</span><span style="display:inline-block;width:calc(100% - 58px);vertical-align:middle">${total == null ? '<span style="color:' + COLOR.dim + '">open again</span>' : segBar({ segs, label: `me ${pctText(pct(d.own || 0, total))}`, right: fmt(total) })}</span></div>`;
+        const { own, others, rest } = mineShares(m);
+        const segs = total != null ? [{ n: own, color: '#7cc47c', title: 'me' }, ...others.map((x, i) => ({ n: x.amount, color: PALETTE[i % PALETTE.length], title: x.name })), { n: rest, color: '#d8cfb4', title: 'others' }] : [];
+        return `<div class="tntIcMine"><span style="width:20px;display:inline-block">${goodIcon(d)}</span><span style="width:34px;display:inline-block;color:#542C0F">Lv ${fmt(d.level)}</span><span style="display:inline-block;width:calc(100% - 58px);vertical-align:middle">${total == null ? '<span style="color:' + COLOR.dim + '">open again</span>' : segBar({ segs, label: `me ${pctText(pct(own, total))}`, right: fmt(total) })}</span></div>`;
     }).join('');
     const weak = weakOn(recs, isl.id);
     return `<div class="tntIcFrame" data-go-idash="${isl.id}" data-isl-order="${isl.id}" draggable="true" title="Open the island dashboard (drag to move this frame)">
@@ -1527,7 +1528,7 @@ export function overviewText(now = Date.now()) {
         L.push(`  ${meta ? (meta.islandName || 'island ' + id) + (meta.x != null ? ` [${meta.x}:${meta.y}]` : '') : 'island ' + id}: ${Object.values(city).filter(c => c && c.islandId === id).map(c => c.name).join(', ')}`);
         mines.forEach((d, i) => {
             if (!d) { L.push(`    ${i ? 'Luxury mine' : 'Saw Mill'}: not seen yet`); return; }
-            const donors = recs.map(r => ({ n: r.name, a: (r.donations[`${id}:${d.kind}`] || {}).amount || 0 })).filter(x => x.a > 0).sort((x, y) => y.a - x.a).slice(0, 4);
+            const donors = recs.filter(r => !r.self).map(r => ({ n: r.name, a: (r.donations[`${id}:${d.kind}`] || {}).amount || 0 })).filter(x => x.a > 0).sort((x, y) => y.a - x.a).slice(0, 4);
             L.push(`    ${padR(mineName(d), 14)} level ${padL(fmt(d.level), 3)}  all ${padL(d.total == null ? '?' : fmt(d.total), 12)}  me ${padL(d.total == null ? '?' : fmt(d.own) + ' (' + pc(d.own, d.total) + ')', 22)}  top: ${donors.map(x => `${x.n} ${d.total ? pc(x.a, d.total) : fmt(x.a)}`).join(', ')}`);
         });
     }
