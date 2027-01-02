@@ -19,9 +19,8 @@ tnt.core.storage = { save() { tnt.__saved = (tnt.__saved || 0) + 1; } };
 tnt.citySwitcher = { isActive: false };
 let scans = 0;
 tnt.utils.scanAllBuildings = () => { scans++; return { buildings: {}, hasConstruction: false }; };
+tnt.utils.pageTown = () => ({ coords: '', level: null, tradegood: 0 });
 tnt.utils.safeGet = (f, d) => { try { return f(); } catch { return d; } };
-tnt.get = { city: { id: () => undefined, coords: () => '', level: () => null, tradegood: () => 0 }, military: { units: { total: () => null }, navy: { total: () => null } } };
-tnt.is = { ownCity: () => false };
 tnt.data.storage = { city: {}, foreign: {}, spy: {} };
 
 const list = { city_1: { id: 1, name: 'One', coords: '[1:1] ', tradegood: 3, relationship: 'ownCity' }, city_2: { id: 2, name: 'Two', coords: '[2:2] ', tradegood: 1, relationship: 'ownCity' } };

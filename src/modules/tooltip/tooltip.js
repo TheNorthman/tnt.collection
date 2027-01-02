@@ -1,3 +1,4 @@
+import { townNames } from '../../shared/townNames.js';
 import { liveGodBonus } from '../../shared/godBonus.js';
 import { template } from '../../core/templates.js';
 import { tnt } from '../../core/tnt.js';
@@ -563,7 +564,7 @@ tnt.tooltip = {
 
             const storeCity = town(cityId);
             const storeForeignCity = tnt.data.storage.foreign?.[cityId];
-            const allCities = tnt.get.player.list.cities() || {};
+            const allCities = townNames();
             const cityName = cityLabel(storeCity || storeForeignCity || allCities?.[cityId] || {}, storeCity?.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`);
 
             const names = { wood: 'Wood', wine: 'Wine', marble: 'Marble', crystal: 'Crystal Glass', sulfur: 'Sulfur' };
@@ -610,7 +611,7 @@ tnt.tooltip = {
                 }
             });
 
-            const allCities = tnt.get.player.list.cities() || {};
+            const allCities = townNames();
             const city = town(cityId) || tnt.data.storage.foreign?.[cityId] || {};
             const cityName = cityLabel(city.name ? city : (allCities?.[cityId] || city), city.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`);
 

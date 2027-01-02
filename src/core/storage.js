@@ -1,3 +1,4 @@
+import { townNames } from '../shared/townNames.js';
 import { tnt } from './tnt.js';
 // storage.js: moved verbatim from src/modules/core/core.js (restructure step 1, no behavior change)
 
@@ -49,7 +50,7 @@ tnt.core.storage = {
 
                                 // Smart auto-start data collection with 200ms delay
                                 setTimeout(() => {
-                                    const cityList = tnt.get.player.list.cities();
+                                    const cityList = townNames();
                                     const cityCount = Object.keys(cityList).length;
 
                                     if (cityCount > 1) {
@@ -69,7 +70,7 @@ tnt.core.storage = {
 
                         // Smart auto-start for new users with 200ms delay
                         setTimeout(() => {
-                            const cityList = tnt.get.player.list.cities();
+                            const cityList = townNames();
                             const cityCount = Object.keys(cityList).length;
 
                             if (cityCount > 1) {
@@ -81,9 +82,6 @@ tnt.core.storage = {
                             }
                         }, 200);
                     }
-
-                    // Check when city list becomes available
-                    const cityList = tnt.get.player.list.cities();
 
                 } catch (e) {
                     tnt.core.debug.log("Error parsing tnt_storage: " + e.message, 1);

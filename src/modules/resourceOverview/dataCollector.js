@@ -65,16 +65,16 @@ tnt.dataCollector = {
         // a foreign town picked in the game's dropdown: nothing of the page may be filed under one of our own towns
         const picked = tnt.ikariam.get.city.selected?.();
         const abroad = (tnt.ikariam.get.city.list() || []).find(c => c.id === picked && !c.own);
-        const currentCityId = (abroad ? picked : tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+        const currentCityId = (abroad ? picked : tnt.ikariam.get.city.current()?.id ?? picked)?.toString();
 
         // Skip data collection if no valid city ID
         if (!currentCityId || currentCityId === 'undefined') {
             return;
         }
 
-        // Own city: the observer knows it from the dropdown list (reply data); the live model flag is only the fallback.
+        // Own city: the observer has filed it, or the dropdown list (reply data) says so.
         const cur = tnt.ikariam.get.city.current();
-        const isOwnCity = !abroad && (cur?.own === true || tnt.is.ownCity());
+        const isOwnCity = !abroad && (cur?.own === true || (tnt.ikariam.get.city.list() || []).some(c => c.own && String(c.id) === currentCityId));
 
         if (isOwnCity) {
             this.collectOwnCityData(currentCityId);
@@ -120,38 +120,37 @@ tnt.dataCollector = {
         const res = fresh(tnt.ikariam.get.city.resources(currentCityId));
         const prod = fresh(tnt.ikariam.get.city.production(currentCityId));
         const info = fresh(tnt.ikariam.get.city.core(currentCityId));
-        const pick = (fromGetter, legacy) => (fromGetter !== null && fromGetter !== undefined ? fromGetter : legacy());
 
         const listed = (tnt.ikariam.get.city.list() || []).find(c => String(c.id) === String(currentCityId));
         const cityData = {
             ...prev,
-            name: pick(info?.name ?? listed?.name, () => tnt.get.city.name(currentCityId)),
+            name: info?.name ?? listed?.name ?? prev.name,
             // keep stored buildings: they are only rescanned in city view (island/world view must not wipe them)
             buildings: prev.buildings || {},
             // coordinates: the dropdown list has "[12:97] " (the old DOM read gave the same text); trade good from the list
-            cityIslandCoords: pick(listed?.coords?.trim(), () => tnt.get.city.coords()),
-            producedTradegood: parseInt(pick(listed?.tradegood, () => tnt.get.city.tradegood())),
-            population: pick(res?.population, () => tnt.get.city.resources.population()),
-            citizens: pick(res?.citizens, () => tnt.get.city.resources.citizens()),
-            max: pick(res?.max?.wood, () => tnt.get.city.resources.max()),
+            cityIslandCoords: listed?.coords?.trim() ?? prev.cityIslandCoords,
+            producedTradegood: parseInt(listed?.tradegood ?? prev.producedTradegood),
+            population: res?.population ?? prev.population,
+            citizens: res?.citizens ?? prev.citizens,
+            max: res?.max?.wood ?? prev.max,
             // storage capacity per resource (the game reports one per resource) and wine used per hour (header `wineSpendings`)
             capacity: res?.max && typeof res.max === 'object' ? { ...(prev.capacity || {}), ...Object.fromEntries(Object.entries(res.max).filter(([, v]) => Number.isFinite(v))) } : (prev.capacity || undefined),
             wineSpending: Number.isFinite(prod?.wineSpending) ? prod.wineSpending : (prev.wineSpending ?? undefined),
-            wood: pick(res?.wood, () => tnt.get.city.resources.wood()),
-            wine: pick(res?.wine, () => tnt.get.city.resources.wine()),
-            marble: pick(res?.marble, () => tnt.get.city.resources.marble()),
-            crystal: pick(res?.crystal, () => tnt.get.city.resources.crystal()),
-            sulfur: pick(res?.sulfur, () => tnt.get.city.resources.sulfur()),
+            wood: res?.wood ?? prev.wood,
+            wine: res?.wine ?? prev.wine,
+            marble: res?.marble ?? prev.marble,
+            crystal: res?.crystal ?? prev.crystal,
+            sulfur: res?.sulfur ?? prev.sulfur,
             // Town Hall figures (net gold, growth, satisfaction, ...) from the Town Hall view; stays until that view is seen again
             townHall: townHall && !(prev.townHall?.seenAt > townHall.observedAt) ? (({ observedAt, stale, partial, ...th }) => ({ ...(partial ? prev.townHall : {}), ...th, ...(partial ? { bonus: { ...prev.townHall?.bonus, ...th.bonus } } : {}), seenAt: observedAt }))(townHall) : (prev.townHall ?? undefined),
             tavern: tavern ? (({ observedAt, stale, ...tv }) => ({ ...tv, seenAt: observedAt }))(tavern) : (prev.tavern ?? undefined),
             hasConstruction: false,
             // City level = Town Hall level. The old read of the page's level label was empty in a real game.
-            cityLvl: pick(fresh(tnt.ikariam.get.city.buildings(currentCityId))?.byType?.townHall?.[0]?.level, () => (prev.cityLvl ? prev.cityLvl : tnt.get.city.level())),
+            cityLvl: fresh(tnt.ikariam.get.city.buildings(currentCityId))?.byType?.townHall?.[0]?.level ?? prev.cityLvl,
             // live production bonuses of this town (header of every reply), so a Shrine upgrade shows without opening a mine screen
             productionBonus: prod?.bonus && [prod.bonus.wood?.god, prod.bonus.tradegood?.god].some(Number.isFinite) ? { ...prod.bonus, seenAt: prod.observedAt ?? Date.now() } : (prev.productionBonus ?? undefined),
-            resourceProduction: pick(prod?.wood, () => tnt.get.city.production.resource()),
-            tradegoodProduction: pick(prod?.tradegood, () => tnt.get.city.production.tradegood()),
+            resourceProduction: prod?.wood ?? prev.resourceProduction,
+            tradegoodProduction: prod?.tradegood ?? prev.tradegoodProduction,
             lastUpdate: Date.now(),
             isOwn: true
         };
@@ -228,14 +227,15 @@ tnt.dataCollector = {
         const ownerName = tnt.utils.safeGet(() => ikariam.backgroundView.screen.data.ownerName, 'Unknown');
         const ownerId = tnt.utils.safeGet(() => ikariam.backgroundView.screen.data.ownerId, 0);
 
+        const page = tnt.utils.pageTown();
         const foreignCityData = {
             cityId: currentCityId,
             name: tnt.utils.safeGet(() => ikariam.backgroundView.screen.data.name, 'Unknown City'),
             ownerName: ownerName,
             ownerId: parseInt(ownerId),
-            cityIslandCoords: tnt.get.city.coords(),
-            cityLvl: tnt.get.city.level(),
-            producedTradegood: parseInt(tnt.get.city.tradegood()),
+            cityIslandCoords: page.coords,
+            cityLvl: page.level,
+            producedTradegood: parseInt(page.tradegood),
             hasSpyAccess: hasSpyAccess,
             buildings: {},
             lastUpdate: Date.now(),

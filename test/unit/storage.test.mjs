@@ -10,7 +10,6 @@ await import('../../src/core/data.js');
 await import('../../src/core/bus.js');
 await import('../../src/core/store.js');
 tnt.core.debug = { log() {}, warn() {}, error() {} };
-tnt.get = { player: { list: { cities: () => ({}) } } };   // used by the new-user auto start (200 ms timer)
 await import('../../src/core/storage.js');
 const fresh = () => JSON.parse(JSON.stringify({ city: {}, foreign: {}, spy: {}, avatar: { ambrosia: 0, gold: 0 }, settings: { notification: { city: false } } }));
 

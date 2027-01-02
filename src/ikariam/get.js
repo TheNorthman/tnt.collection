@@ -21,6 +21,13 @@ export function createGetters(observer, live = {}, facts = { get: () => null }, 
     const cur = () => observer.snapshot().cityId;
     const resolve = (id) => (id === undefined || id === null ? cur() : Number(id));
     const stale = (id, snap) => id !== snap.cityId;
+    const modelTowns = () => {
+        try {
+            const m = ikariam.model.relatedCityData;
+            const towns = Object.keys(m).filter(k => /^city_\d+$/.test(k)).map(k => ({ id: Number(k.slice(5)), name: m[k].name, coords: m[k].coords, tradegood: m[k].tradegood, relationship: m[k].relationship }));
+            return towns.length ? towns : null;
+        } catch (e) { return null; }
+    };
     const onScreen = () => (observer.cityId ? observer.cityId() : observer.snapshot().cityId);
     const withMeta = (id, domain, value) => {
         const snap = { cityId: onScreen() };   // not snapshot(): that copies everything seen, for every getter call
@@ -89,7 +96,8 @@ export function createGetters(observer, live = {}, facts = { get: () => null }, 
                     try { const m = /^city_(\d+)$/.exec(String(typeof ikariam !== 'undefined' ? ikariam.model?.relatedCityData?.selectedCity ?? '' : '')); return m ? Number(m[1]) : null; } catch (e) { return null; }
                 },
                 current: () => { const id = cur(); return id === null ? null : freeze({ id, own: observer.cityData(id) !== null }); },
-                list: () => { const c = observer.snapshot().cities; return c ? freeze(c.map(x => ({ id: x.id, name: x.name, coords: x.coords, tradegood: x.tradegood, own: x.relationship === 'ownCity', relationship: x.relationship }))) : null; },
+                // The town dropdown of the game; before the first reply is read, the game's own list in the page answers
+                list: () => { const c = observer.snapshot().cities ?? modelTowns(); return c ? freeze(c.map(x => ({ id: x.id, name: x.name, coords: x.coords, tradegood: x.tradegood, own: x.relationship === 'ownCity', relationship: x.relationship }))) : null; },
                 // Own city ids in the order the game shows them (Options > Town Order). The model is re-sorted by the game
                 // itself, while the header data of a reply comes in id order, so the live model is read here.
                 order: () => {

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### The old page getters are gone (3.7.0-dev.17)
+- TNT's old way of reading the game's page and model (`tnt.get`, `tnt.is`, `tnt.has`) is removed. Every reader uses the API now. Nothing should look or behave differently.
+
 ### Towns no longer vanish from "Inside the towns" (3.7.0-dev.16)
 - Intelligence Center, player view: every visit to an island (or mine dialog) threw away what TNT had seen inside that player's towns there, so the *Inside the towns* table lost their rows. The buildings are now kept, also when two records of one player are merged. Rows already lost come back when you open each town's view again.
 

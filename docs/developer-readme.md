@@ -14,7 +14,7 @@ End-user documentation is in `README.md`. **The direction is one API to Ikariam 
 | `src/modules/*` | Modules | `resourceOverview`, `citySwitcher`, `tooltip`, `uiTweaks`, `viewTweaks`, `islandInfo`, `layoutKeeper`, `cityOrder` (reorders the game's town lists, always on), `shipping` (drag-and-drop transport dialog), `advisorAlerts` (toast / notification / beep), `diplomacyInbox` (Save to TNT in the Diplomatic Advisor), `worldArmies` (army and navy buttons on the world and island views, the unit table shown on drop), `playerTracker` (player tracking and the Intelligence Center: dashboard, island dashboard, player detail, Highscore scan, ika-map box, world map, navigation side box) |
 | `test/` | not built | build-equivalence check |
 
-Files with `legacy-` in the name are scheduled for removal once every reader uses the getters (restructure step 9, see the plan). Features and the public plugin API are described in `docs/features.md` and `docs/plugins.md`.
+`legacy-scan.js` is the last file of old readers; it is scheduled for removal once buildings and foreign towns no longer need a page scan (restructure step 9, see the plan). Features and the public plugin API are described in `docs/features.md` and `docs/plugins.md`.
 
 ## Build
 
@@ -105,7 +105,7 @@ Every TNT tooltip is built by `src/shared/tipFormat.js` (`tip`, `chip`, `bar`): 
 - **Big Full handles and Build menu:** `shared/fullForce.js` (default sets and counting), `resourceOverview/troopSend.js` (handles, drag, menu, plan window), `shared/buildPlan.js` (which town trains what), `ikariam/training.js` (parses the Barracks / Shipyard form and template data, builds the order request), `do.js` sends it. Facts in game-mechanics.md "Ordering units". Settings `fullArmy`, `fullNavy`.
 - **Occupiers:** `occupierOf` (`ikariam/normalize.js`) and `parseOccupationNews` (`shared/townNews.js`) feed `shared/playerTrack.js`.
 - **Growth:** `shared/growth.js` (`growthOf`: the newest of Town Hall and Tavern wins).
-- **Dead code:** unused exports and `scratch/` removed (dev.6). `tnt.utils.switchToCity` and `tnt.utils.buildingExistsInAnyCity` have no callers but stay until step 9 updates the equivalence baseline.
+- **Dead code:** unused exports and `scratch/` removed (dev.6). `tnt.utils.buildingExistsInAnyCity` has no callers but stays until step 9 updates the equivalence baseline.
 - **Wine menu (dev.23, dev.32-35):** `resourceOverview/wineMenu.js` (menu and plan window), `shared/wineLevel.js` (which level), `ikariam/wine.js` (Tavern form and request), `do.js`. Facts in game-mechanics.md "Serving wine".
 - **Every view updates the town** (dev.35): `shared/townViews.js` (`storeTownHall`) is used for views the game loads and views TNT fetches; the table is redrawn once. `shared/mood.js` `moodForSatisfaction` gives the face for figures TNT computes.
 - **Unit counts (dev.29-31):** `ikariam/unitsInTown.js` + `shared/ownedUnits.js` (figures under the units in Barracks / Shipyard); `shared/troopLedger.js` takes finished batches reported by the Town News out of the training queue.

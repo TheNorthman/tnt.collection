@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         TNT Collection (dev)
-// @version      3.7.0-dev.16
+// @version      3.7.0-dev.17
 // @namespace    https://github.com/TheNorthman/tnt.collection/claude
 // @author       Ronny
 // @description  TNT Collection Tools for Ikariam
@@ -527,6 +527,9 @@
     }
   };
 
+  // src/shared/townNames.js
+  var townNames = () => Object.fromEntries((tnt.ikariam?.get?.city?.list?.() || []).map((c) => [String(c.id), { name: c.name, coordinates: c.coords }]));
+
   // src/core/storage.js
   var useNewStore = false;
   tnt.core.storage = {
@@ -557,8 +560,8 @@
               tnt.data.storage.version = tnt.version;
               tnt.core.storage.save();
               setTimeout(() => {
-                const cityList3 = tnt.get.player.list.cities();
-                const cityCount = Object.keys(cityList3).length;
+                const cityList2 = townNames();
+                const cityCount = Object.keys(cityList2).length;
                 if (cityCount > 1) {
                   tnt.citySwitcher.start();
                 } else if (cityCount === 1) {
@@ -571,8 +574,8 @@
           tnt.data.storage.version = tnt.version;
           tnt.core.storage.save();
           setTimeout(() => {
-            const cityList3 = tnt.get.player.list.cities();
-            const cityCount = Object.keys(cityList3).length;
+            const cityList2 = townNames();
+            const cityCount = Object.keys(cityList2).length;
             if (cityCount > 1) {
               tnt.citySwitcher.start();
             } else if (cityCount === 1) {
@@ -580,7 +583,6 @@
             }
           }, 200);
         }
-        const cityList2 = tnt.get.player.list.cities();
       } catch (e) {
         tnt.core.debug.log("Error parsing tnt_storage: " + e.message, 1);
         tnt.data.storage.version = tnt.version;
@@ -5586,6 +5588,15 @@
     const cur = () => observer4.snapshot().cityId;
     const resolve = (id) => id === void 0 || id === null ? cur() : Number(id);
     const stale = (id, snap) => id !== snap.cityId;
+    const modelTowns = () => {
+      try {
+        const m = ikariam.model.relatedCityData;
+        const towns3 = Object.keys(m).filter((k) => /^city_\d+$/.test(k)).map((k) => ({ id: Number(k.slice(5)), name: m[k].name, coords: m[k].coords, tradegood: m[k].tradegood, relationship: m[k].relationship }));
+        return towns3.length ? towns3 : null;
+      } catch (e) {
+        return null;
+      }
+    };
     const onScreen = () => observer4.cityId ? observer4.cityId() : observer4.snapshot().cityId;
     const withMeta = (id, domain, value) => {
       const snap = { cityId: onScreen() };
@@ -5686,8 +5697,9 @@
             const id = cur();
             return id === null ? null : freeze({ id, own: observer4.cityData(id) !== null });
           },
+          // The town dropdown of the game; before the first reply is read, the game's own list in the page answers
           list: () => {
-            const c = observer4.snapshot().cities;
+            const c = observer4.snapshot().cities ?? modelTowns();
             return c ? freeze(c.map((x) => ({ id: x.id, name: x.name, coords: x.coords, tradegood: x.tradegood, own: x.relationship === "ownCity", relationship: x.relationship }))) : null;
           },
           // Own city ids in the order the game shows them (Options > Town Order). The model is re-sorted by the game
@@ -5913,117 +5925,6 @@
   };
   Object.assign(tnt.ikariam, createGetters(tnt.ikariam.observer || (tnt.ikariam.observer = createObserver({ bus: tnt.core.bus })), { resources: liveResources }, tnt.ikariam.facts, tnt.ikariam.islands));
 
-  // src/ikariam/legacy-api.js
-  tnt.get = {
-    // Player data
-    player: {
-      id: () => tnt.utils.safeGet(() => parseInt(ikariam.model.avatarId), 0),
-      alliance: {
-        id: () => tnt.utils.safeGet(() => parseInt(ikariam.model.avatarAllyId), 0),
-        hasAlly: () => tnt.utils.safeGet(() => ikariam.model.hasAlly, false)
-      },
-      economy: {
-        gold: () => tnt.utils.safeGet(() => parseInt(ikariam.model.gold), 0),
-        ambrosia: () => tnt.utils.safeGet(() => ikariam.model.ambrosia, 0),
-        income: () => tnt.utils.safeGet(() => ikariam.model.income, 0),
-        upkeep: () => tnt.utils.safeGet(() => ikariam.model.upkeep, 0),
-        scientistsUpkeep: () => tnt.utils.safeGet(() => ikariam.model.sciencetistsUpkeep, 0),
-        godGoldResult: () => tnt.utils.safeGet(() => ikariam.model.godGoldResult, 0)
-      },
-      list: {
-        // Step 5c: taken from the Ikariam module's city list when it has one (same content as the model's list,
-        // verified in a real game); the old model read is the fallback.
-        cities: () => tnt.utils.safeGet(() => {
-          const fromModule = tnt.ikariam?.get?.city?.list?.();
-          if (fromModule && fromModule.length) {
-            return Object.fromEntries(fromModule.map((c) => [String(c.id), { name: c.name, coordinates: c.coords }]));
-          }
-          const cityList2 = {};
-          for (const key2 in ikariam.model.relatedCityData) {
-            if (key2.startsWith("city_")) {
-              const cityId = key2.replace("city_", "");
-              cityList2[cityId] = {
-                name: ikariam.model.relatedCityData[key2].name,
-                coordinates: ikariam.model.relatedCityData[key2].coords
-              };
-            }
-          }
-          return cityList2;
-        }, {})
-      }
-    },
-    // City data
-    city: {
-      id: () => {
-        const urlParams = new URLSearchParams(window.location.search);
-        const urlCityId = urlParams.get("cityId") || urlParams.get("currentCityId");
-        if (urlCityId && urlCityId !== "undefined") return urlCityId;
-        try {
-          const modelCityId = ikariam.model.relatedCityData.selectedCity.replace(/[^\d-]+/g, "");
-          if (modelCityId && modelCityId !== "undefined") return modelCityId;
-        } catch (e) {
-        }
-        const menuCityId = $("#js_GlobalMenu_citySelect").attr("name");
-        if (menuCityId && menuCityId !== "undefined") return menuCityId;
-        const cities = tnt.get.player.list.cities();
-        const cityIds = Object.keys(cities);
-        if (cityIds.length > 0) return cityIds[0];
-        tnt.core.debug.warn("TNT: No valid city ID found", 3);
-        return null;
-      },
-      name: (id) => tnt.utils.safeGet(() => {
-        if (id) return ikariam.model.relatedCityData["city_" + id].name;
-        return $("#citySelect option:selected").text().split("] ")[1];
-      }, "Unknown City"),
-      coords: () => $("#js_islandBreadCoords").text(),
-      tradegood: () => tnt.utils.safeGet(() => ikariam.model.producedTradegood, 0),
-      level: () => $("#js_CityPosition0Level").text(),
-      resources: {
-        wood: () => tnt.utils.safeGet(() => ikariam.model.currentResources.resource, 0),
-        wine: () => tnt.utils.safeGet(() => ikariam.model.currentResources[1], 0),
-        marble: () => tnt.utils.safeGet(() => ikariam.model.currentResources[2], 0),
-        crystal: () => tnt.utils.safeGet(() => ikariam.model.currentResources[3], 0),
-        sulfur: () => tnt.utils.safeGet(() => ikariam.model.currentResources[4], 0),
-        population: () => tnt.utils.safeGet(() => ikariam.model.currentResources.population, 0),
-        citizens: () => tnt.utils.safeGet(() => ikariam.model.currentResources.citizens, 0),
-        max: () => tnt.utils.safeGet(() => ikariam.model.maxResources.resource, 0),
-        wineSpending: () => tnt.utils.safeGet(() => ikariam.model.wineSpending, 0)
-      },
-      production: {
-        resource: () => tnt.utils.safeGet(() => ikariam.model.resourceProduction, 0),
-        tradegood: () => tnt.utils.safeGet(() => ikariam.model.tradegoodProduction, 0)
-      }
-    },
-    // Military data
-    military: {
-      transporters: {
-        free: () => tnt.utils.safeGet(() => ikariam.model.freeTransporters, 0),
-        max: () => tnt.utils.safeGet(() => ikariam.model.maxTransporters, 0)
-      },
-      units: {
-        total: () => tnt.utils.safeGet(() => {
-          const army3 = ikariam.model.army;
-          if (!army3 || typeof army3 !== "object") return null;
-          return Object.values(army3).reduce((sum3, count) => sum3 + (parseInt(count) || 0), 0);
-        }, null)
-      },
-      navy: {
-        total: () => tnt.utils.safeGet(() => {
-          const fleet2 = ikariam.model.fleet;
-          if (!fleet2 || typeof fleet2 !== "object") return null;
-          return Object.values(fleet2).reduce((sum3, count) => sum3 + (parseInt(count) || 0), 0);
-        }, null)
-      }
-    }
-  };
-  tnt.is = {
-    // Check if the current city is the player's own city
-    ownCity: () => tnt.utils.safeGet(() => ikariam.model.isOwnCity, false)
-  };
-  tnt.has = {
-    construction: () => tnt.utils.hasConstruction()
-  };
-
   // src/shared/buildingList.js
   function buildingList(byType, types) {
     const out = {};
@@ -6216,6 +6117,13 @@
     if (!r || r.stale !== false) return null;
     const buildings = buildingList(r.byType, TNT_BUILDING_DEFINITIONS.map((def) => def.key));
     return { buildings, hasConstruction: r.hasConstruction };
+  };
+  tnt.utils.pageTown = function() {
+    return {
+      coords: $("#js_islandBreadCoords").text(),
+      level: $("#js_CityPosition0Level").text(),
+      tradegood: tnt.utils.safeGet(() => ikariam.model.producedTradegood, 0)
+    };
   };
 
   // src/ikariam/mission.js
@@ -7550,11 +7458,6 @@
         }
       }
     }
-  };
-
-  // src/ikariam/legacy-commands.js
-  tnt.utils.switchToCity = function(cityId) {
-    return tnt.ikariam.do.city.switchTo(cityId);
   };
 
   // src/shared/youtubeMute.js
@@ -13013,12 +12916,12 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       this.collectIsland();
       const picked = tnt.ikariam.get.city.selected?.();
       const abroad = (tnt.ikariam.get.city.list() || []).find((c) => c.id === picked && !c.own);
-      const currentCityId = (abroad ? picked : tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+      const currentCityId = (abroad ? picked : tnt.ikariam.get.city.current()?.id ?? picked)?.toString();
       if (!currentCityId || currentCityId === "undefined") {
         return;
       }
       const cur = tnt.ikariam.get.city.current();
-      const isOwnCity = !abroad && (cur?.own === true || tnt.is.ownCity());
+      const isOwnCity = !abroad && (cur?.own === true || (tnt.ikariam.get.city.list() || []).some((c) => c.own && String(c.id) === currentCityId));
       if (isOwnCity) {
         this.collectOwnCityData(currentCityId);
         this.syncCityList();
@@ -13049,37 +12952,36 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const res = fresh(tnt.ikariam.get.city.resources(currentCityId));
       const prod = fresh(tnt.ikariam.get.city.production(currentCityId));
       const info = fresh(tnt.ikariam.get.city.core(currentCityId));
-      const pick = (fromGetter, legacy) => fromGetter !== null && fromGetter !== void 0 ? fromGetter : legacy();
       const listed = (tnt.ikariam.get.city.list() || []).find((c) => String(c.id) === String(currentCityId));
       const cityData = {
         ...prev,
-        name: pick(info?.name ?? listed?.name, () => tnt.get.city.name(currentCityId)),
+        name: info?.name ?? listed?.name ?? prev.name,
         // keep stored buildings: they are only rescanned in city view (island/world view must not wipe them)
         buildings: prev.buildings || {},
         // coordinates: the dropdown list has "[12:97] " (the old DOM read gave the same text); trade good from the list
-        cityIslandCoords: pick(listed?.coords?.trim(), () => tnt.get.city.coords()),
-        producedTradegood: parseInt(pick(listed?.tradegood, () => tnt.get.city.tradegood())),
-        population: pick(res?.population, () => tnt.get.city.resources.population()),
-        citizens: pick(res?.citizens, () => tnt.get.city.resources.citizens()),
-        max: pick(res?.max?.wood, () => tnt.get.city.resources.max()),
+        cityIslandCoords: listed?.coords?.trim() ?? prev.cityIslandCoords,
+        producedTradegood: parseInt(listed?.tradegood ?? prev.producedTradegood),
+        population: res?.population ?? prev.population,
+        citizens: res?.citizens ?? prev.citizens,
+        max: res?.max?.wood ?? prev.max,
         // storage capacity per resource (the game reports one per resource) and wine used per hour (header `wineSpendings`)
         capacity: res?.max && typeof res.max === "object" ? { ...prev.capacity || {}, ...Object.fromEntries(Object.entries(res.max).filter(([, v]) => Number.isFinite(v))) } : prev.capacity || void 0,
         wineSpending: Number.isFinite(prod?.wineSpending) ? prod.wineSpending : prev.wineSpending ?? void 0,
-        wood: pick(res?.wood, () => tnt.get.city.resources.wood()),
-        wine: pick(res?.wine, () => tnt.get.city.resources.wine()),
-        marble: pick(res?.marble, () => tnt.get.city.resources.marble()),
-        crystal: pick(res?.crystal, () => tnt.get.city.resources.crystal()),
-        sulfur: pick(res?.sulfur, () => tnt.get.city.resources.sulfur()),
+        wood: res?.wood ?? prev.wood,
+        wine: res?.wine ?? prev.wine,
+        marble: res?.marble ?? prev.marble,
+        crystal: res?.crystal ?? prev.crystal,
+        sulfur: res?.sulfur ?? prev.sulfur,
         // Town Hall figures (net gold, growth, satisfaction, ...) from the Town Hall view; stays until that view is seen again
         townHall: townHall && !(prev.townHall?.seenAt > townHall.observedAt) ? (({ observedAt, stale, partial, ...th }) => ({ ...partial ? prev.townHall : {}, ...th, ...partial ? { bonus: { ...prev.townHall?.bonus, ...th.bonus } } : {}, seenAt: observedAt }))(townHall) : prev.townHall ?? void 0,
         tavern: tavern ? (({ observedAt, stale, ...tv }) => ({ ...tv, seenAt: observedAt }))(tavern) : prev.tavern ?? void 0,
         hasConstruction: false,
         // City level = Town Hall level. The old read of the page's level label was empty in a real game.
-        cityLvl: pick(fresh(tnt.ikariam.get.city.buildings(currentCityId))?.byType?.townHall?.[0]?.level, () => prev.cityLvl ? prev.cityLvl : tnt.get.city.level()),
+        cityLvl: fresh(tnt.ikariam.get.city.buildings(currentCityId))?.byType?.townHall?.[0]?.level ?? prev.cityLvl,
         // live production bonuses of this town (header of every reply), so a Shrine upgrade shows without opening a mine screen
         productionBonus: prod?.bonus && [prod.bonus.wood?.god, prod.bonus.tradegood?.god].some(Number.isFinite) ? { ...prod.bonus, seenAt: prod.observedAt ?? Date.now() } : prev.productionBonus ?? void 0,
-        resourceProduction: pick(prod?.wood, () => tnt.get.city.production.resource()),
-        tradegoodProduction: pick(prod?.tradegood, () => tnt.get.city.production.tradegood()),
+        resourceProduction: prod?.wood ?? prev.resourceProduction,
+        tradegoodProduction: prod?.tradegood ?? prev.tradegoodProduction,
         lastUpdate: Date.now(),
         isOwn: true
       };
@@ -13150,14 +13052,15 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const hasSpyAccess = $(".spy_warning").length > 0 || $("#js_spiesInsideText").length > 0;
       const ownerName = tnt.utils.safeGet(() => ikariam.backgroundView.screen.data.ownerName, "Unknown");
       const ownerId = tnt.utils.safeGet(() => ikariam.backgroundView.screen.data.ownerId, 0);
+      const page = tnt.utils.pageTown();
       const foreignCityData = {
         cityId: currentCityId,
         name: tnt.utils.safeGet(() => ikariam.backgroundView.screen.data.name, "Unknown City"),
         ownerName,
         ownerId: parseInt(ownerId),
-        cityIslandCoords: tnt.get.city.coords(),
-        cityLvl: tnt.get.city.level(),
-        producedTradegood: parseInt(tnt.get.city.tradegood()),
+        cityIslandCoords: page.coords,
+        cityLvl: page.level,
+        producedTradegood: parseInt(page.tradegood),
         hasSpyAccess,
         buildings: {},
         lastUpdate: Date.now(),
@@ -15247,7 +15150,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const cities = towns();
       const ids = tnt.dataCollector.sortCities();
       if (!ids.length) return "";
-      const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+      const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id)?.toString();
       const th = "padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;";
       let html = '<table id="tnt_jump_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>';
       html += '<tr class="tnt_category_header"><th class="tnt_category_header" style="background-color:#DBBE8C;border:1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th></tr>';
@@ -15256,7 +15159,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const city = cities[cityId];
         if (!city) return;
         const sel2 = cityId == currentCityId ? ' class="tnt_selected"' : "";
-        html += `<tr data-city-id="${cityId}"${sel2}><td class="tnt_city tnt_left" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood)} ${tnt.get.city.name(cityId)}</a></td></tr>`;
+        html += `<tr data-city-id="${cityId}"${sel2}><td class="tnt_city tnt_left" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood)} ${city.name}</a></td></tr>`;
       });
       return html + "</tbody></table>";
     },
@@ -15345,7 +15248,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       if (this.configMode.resources) {
         for (const k of Object.keys(settings)) if (k.startsWith("show")) settings[k] = true;
       }
-      const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+      const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id)?.toString();
       if (!this.configMode.resources && tnt.settings.get("cityAutoHideGreen", false) === true && sortedCityIds.length) {
         const all = (fn) => sortedCityIds.every((id) => {
           try {
@@ -15524,7 +15427,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const cityTip = !((settings.showTownHall || settings.showPalace) && tnt.settings.get("tooltipCityOnlyAlone", true) !== false);
         html += `<td class="tnt_city tnt_left${progressClass}${cityTip ? " tnt_tooltip_target" : ""}"${cityTip ? ' data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="city"' : ""} data-city-id="${cityId}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;">`;
         html += `<a href="#" class="tnt_city_link" data-city-id="${cityId}">`;
-        html += capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood) + " " + tnt.get.city.name(cityId);
+        html += capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood) + " " + city.name;
         html += "</a></td>";
         const p = {};
         p.cityInfo = seg(() => {
@@ -15782,7 +15685,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
       const defs = kind === "army" ? TNT_ARMY_UNITS : TNT_FLEET_UNITS;
       const cities = towns();
       const sortedCityIds = tnt.dataCollector.sortCities();
-      const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+      const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id)?.toString();
       if (sortedCityIds.length === 0) return "<div>No city data available</div>";
       const th = "padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;";
       const label = kind === "army" ? "Army" : "Navy";
@@ -15827,7 +15730,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         const isCurrentCity = cityId == currentCityId;
         const progressClass = this.getProgressClass(cityId, isCurrentCity, city.hasConstruction, tnt.citySwitcher.isActive && tnt.citySwitcher.visitedCities.includes(cityId));
         html += `<tr data-city-id="${cityId}"${isCurrentCity ? ' class="tnt_selected"' : ""}>`;
-        html += `<td class="tnt_city tnt_left${progressClass}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood)} ${tnt.get.city.name(cityId)}</a></td>`;
+        html += `<td class="tnt_city tnt_left${progressClass}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood)} ${city.name}</a></td>`;
         const known5 = city[kind] !== null && city[kind] !== void 0;
         let sum3 = 0;
         defs.forEach((u) => {
@@ -15888,7 +15791,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
     buildBuildingTable() {
       const cities = towns();
       const sortedCityIds = tnt.dataCollector.sortCities();
-      const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+      const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id)?.toString();
       const buildingDefs = TNT_BUILDING_DEFINITIONS;
       const defaultColumns = tnt.dataCollector.getMergedBuildingColumns(buildingDefs);
       const categoryOf = (col) => (buildingDefs.find((d) => d.key === col.key) || buildingDefs.find((d) => d.key === "palace" || d.key === "palaceColony") || {}).category;
@@ -15951,7 +15854,7 @@ ${root ? domText(root) : "(nothing on screen)"}`;
         html += `<tr data-city-id="${cityId}"${rowClass}>`;
         html += `<td class="tnt_city tnt_left${progressClass}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;">`;
         html += `<a href="#" class="tnt_city_link" data-city-id="${cityId}">`;
-        html += capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood) + " " + tnt.get.city.name(cityId);
+        html += capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood) + " " + city.name;
         html += "</a></td>";
         mergedColumns.forEach((building) => {
           const buildingArray = city.buildings?.[building.key] || [];
@@ -18223,7 +18126,7 @@ ${towns3}`).join("\n");
     // pause between city switches (easy on the game's request limits)
     listening: false,
     start() {
-      this.startCityId = tnt.get.city.id();
+      this.startCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id)?.toString();
       if (!this.startCityId) {
         return;
       }
@@ -18243,7 +18146,7 @@ ${towns3}`).join("\n");
         list2 = tnt.ikariam.get.city.list();
       } catch (e) {
       }
-      const allCities = ownTownsFirst(Object.keys(tnt.get.player.list.cities()), list2);
+      const allCities = ownTownsFirst((list2 || []).map((c) => String(c.id)), list2);
       for (const cityId of allCities) {
         if (!this.visitedCities.includes(cityId)) {
           this.switchToCity(cityId);
@@ -18945,7 +18848,7 @@ ${towns3}`).join("\n");
         if (!cityId) return;
         const storeCity = town(cityId);
         const storeForeignCity = tnt.data.storage.foreign?.[cityId];
-        const allCities = tnt.get.player.list.cities() || {};
+        const allCities = townNames();
         const cityName3 = cityLabel(storeCity || storeForeignCity || allCities?.[cityId] || {}, storeCity?.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`);
         const names2 = { wood: "Wood", wine: "Wine", marble: "Marble", crystal: "Crystal Glass", sulfur: "Sulfur" };
         let html;
@@ -18986,7 +18889,7 @@ ${towns3}`).join("\n");
             totalLevel += arr.reduce((sum3, b) => sum3 + (b.level || 0), 0);
           }
         });
-        const allCities = tnt.get.player.list.cities() || {};
+        const allCities = townNames();
         const city = town(cityId) || tnt.data.storage.foreign?.[cityId] || {};
         const cityName3 = cityLabel(city.name ? city : allCities?.[cityId] || city, city.cityName || allCities?.[cityId]?.cityName || `City ${cityId}`);
         let levelSum = 0;

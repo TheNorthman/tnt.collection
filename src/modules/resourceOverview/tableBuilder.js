@@ -114,7 +114,7 @@ tnt.tableBuilder = {
         const cities = towns();
         const ids = tnt.dataCollector.sortCities();
         if (!ids.length) return '';
-        const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+        const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id)?.toString();
         const th = 'padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;';
         let html = '<table id="tnt_jump_table" border="1" style="border-collapse:collapse;font:12px Arial,Helvetica,sans-serif;background-color:#fdf7dd;"><tbody>';
         html += '<tr class="tnt_category_header"><th class="tnt_category_header" style="background-color:#DBBE8C;border:1px solid #000;padding:4px;font-weight:bold;text-align:center;width:60px;"></th></tr>';
@@ -123,7 +123,7 @@ tnt.tableBuilder = {
             const city = cities[cityId];
             if (!city) return;
             const sel = cityId == currentCityId ? ' class="tnt_selected"' : '';
-            html += `<tr data-city-id="${cityId}"${sel}><td class="tnt_city tnt_left" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood)} ${tnt.get.city.name(cityId)}</a></td></tr>`;
+            html += `<tr data-city-id="${cityId}"${sel}><td class="tnt_city tnt_left" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood)} ${city.name}</a></td></tr>`;
         });
         return html + '</tbody></table>';
     },
@@ -227,7 +227,7 @@ tnt.tableBuilder = {
         const sortedCityIds = tnt.dataCollector.sortCities();
         const settings = tnt.settings.getResourceDisplaySettings();
         if (this.configMode.resources) for (const k of Object.keys(settings)) if (k.startsWith('show')) settings[k] = true;   // config mode draws every column
-        const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+        const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id)?.toString();
         // Option "Hide finished columns": a column whose cells are green in EVERY town (same rules as the cells below) is left out, so the table
         // only shows what still needs attention. Not in config mode. A column with an unknown town (grey, not green) stays.
         if (!this.configMode.resources && tnt.settings.get('cityAutoHideGreen', false) === true && sortedCityIds.length) {
@@ -425,7 +425,7 @@ tnt.tableBuilder = {
             const cityTip = !((settings.showTownHall || settings.showPalace) && tnt.settings.get('tooltipCityOnlyAlone', true) !== false);
             html += `<td class="tnt_city tnt_left${progressClass}${cityTip ? ' tnt_tooltip_target' : ''}"${cityTip ? ' data-tooltip-section="cityinfo" data-tooltip-context="cell" data-cityinfo="city"' : ''} data-city-id="${cityId}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;">`;
             html += `<a href="#" class="tnt_city_link" data-city-id="${cityId}">`;
-            html += capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood) + ' ' + tnt.get.city.name(cityId);
+            html += capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood) + ' ' + city.name;
             html += '</a></td>';
 
             const p = {};
@@ -690,7 +690,7 @@ tnt.tableBuilder = {
         const defs = kind === 'army' ? TNT_ARMY_UNITS : TNT_FLEET_UNITS;
         const cities = towns();
         const sortedCityIds = tnt.dataCollector.sortCities();
-        const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+        const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id)?.toString();
         if (sortedCityIds.length === 0) return '<div>No city data available</div>';
         const th = 'padding:4px;text-align:center;font-weight:bold;border:1px solid #000;background-color:#faeac6;';
         const label = kind === 'army' ? 'Army' : 'Navy';
@@ -740,7 +740,7 @@ tnt.tableBuilder = {
             const isCurrentCity = (cityId == currentCityId);
             const progressClass = this.getProgressClass(cityId, isCurrentCity, city.hasConstruction, tnt.citySwitcher.isActive && tnt.citySwitcher.visitedCities.includes(cityId));
             html += `<tr data-city-id="${cityId}"${isCurrentCity ? ' class="tnt_selected"' : ''}>`;
-            html += `<td class="tnt_city tnt_left${progressClass}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood)} ${tnt.get.city.name(cityId)}</a></td>`;
+            html += `<td class="tnt_city tnt_left${progressClass}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;"><a href="#" class="tnt_city_link" data-city-id="${cityId}">${capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood)} ${city.name}</a></td>`;
             const known = city[kind] !== null && city[kind] !== undefined;
             let sum = 0;
             defs.forEach(u => {
@@ -798,7 +798,7 @@ tnt.tableBuilder = {
     buildBuildingTable() {
         const cities = towns();
         const sortedCityIds = tnt.dataCollector.sortCities();
-        const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id ?? tnt.get.city.id())?.toString();
+        const currentCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id)?.toString();
         const buildingDefs = TNT_BUILDING_DEFINITIONS;
         const defaultColumns = tnt.dataCollector.getMergedBuildingColumns(buildingDefs);
         const categoryOf = (col) => (buildingDefs.find(d => d.key === col.key) || buildingDefs.find(d => d.key === 'palace' || d.key === 'palaceColony') || {}).category;
@@ -879,7 +879,7 @@ tnt.tableBuilder = {
             // City name cell with progress styling
             html += `<td class="tnt_city tnt_left${progressClass}" style="padding:4px;text-align:left;border:1px solid #000;background-color:#fdf7dd;">`;
             html += `<a href="#" class="tnt_city_link" data-city-id="${cityId}">`;
-            html += capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood) + ' ' + tnt.get.city.name(cityId);
+            html += capitalMark(city) + tnt.dataCollector.getIcon(city.producedTradegood) + ' ' + city.name;
             html += '</a></td>';
 
             // Add building level cells for each merged column

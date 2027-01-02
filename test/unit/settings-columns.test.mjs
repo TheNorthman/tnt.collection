@@ -14,7 +14,6 @@ await import('../../src/modules/resourceOverview/tableBuilder.js');
 tnt.core.storage = { save() {} };
 tnt.citySwitcher = { isActive: false, visitedCities: [] };
 tnt.ikariam = { get: { city: { current: () => ({ id: 1 }) } } };
-tnt.get = { city: { id: () => 1, name: () => 'One' } };
 tnt.utils = { calculateProduction: () => ({ wood: 0, wine: 0, marble: 0, crystal: 0, sulfur: 0 }) };
 tnt.dataCollector = {
   sortCities: () => ['1'], getIcon: () => '<i></i>', checkMinMax: () => '',

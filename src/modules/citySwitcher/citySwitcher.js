@@ -10,7 +10,7 @@ tnt.citySwitcher = {
     listening: false,
 
     start() {
-        this.startCityId = tnt.get.city.id();
+        this.startCityId = (tnt.ikariam.get.city.selected?.() ?? tnt.ikariam.get.city.current()?.id)?.toString();
 
         if (!this.startCityId) {
             // console.log('[TNT] Cannot start - no valid city ID detected');
@@ -40,7 +40,7 @@ tnt.citySwitcher = {
         // in a town abroad
         let list = null;
         try { list = tnt.ikariam.get.city.list(); } catch (e) { /* town list not there yet: the given order */ }
-        const allCities = ownTownsFirst(Object.keys(tnt.get.player.list.cities()), list);
+        const allCities = ownTownsFirst((list || []).map(c => String(c.id)), list);
         // console.log(`[TNT] Looking for next city. Visited: [${this.visitedCities.join(', ')}]`);
 
         for (const cityId of allCities) {

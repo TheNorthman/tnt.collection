@@ -62,10 +62,9 @@ export const summaryInPage = () => {
         const s = tnt.ikariam.observer.snapshot();
         return {
             ready: tnt.ikariam.observer.isReady(), view: s.view, cityId: s.cityId, gold: s.player?.gold, resources: s.resources,
-            compare: (() => { try { const n = tnt.ikariam.get.city.resources(), l = tnt.get.city.resources; const out = {}; for (const k of ['wood','wine','marble','crystal','sulfur','population','citizens']) out[k] = { getter: n && n[k], legacyLive: Number(l[k]()) }; out.max = { getter: n && n.max && n.max.wood, legacyLive: Number(l.max()) }; out.production = { getter: tnt.ikariam.get.city.production()?.wood, legacyLive: Number(tnt.get.city.production.resource()) }; return out; } catch (e) { return { error: String(e.message) }; } })(),
-            stored: (() => { try { tnt.dataCollector.update(); const c = tnt.data.storage.city[tnt.get.city.id()] || {}; const { wood, wine, marble, crystal, sulfur, population, citizens, max, resourceProduction, tradegoodProduction, name, cityLvl, cityIslandCoords, producedTradegood } = c; return { wood, wine, marble, crystal, sulfur, population, citizens, max, resourceProduction, tradegoodProduction, name, cityLvl, cityIslandCoords, producedTradegood, legacyCoords: tnt.get.city.coords(), legacyTradegood: tnt.get.city.tradegood() }; } catch (e) { return { error: String(e.message) }; } })(),
-            buildingsCompare: (() => { try { const id = tnt.get.city.id(); const a = tnt.utils.scanAllBuildings(), b = tnt.utils.buildingsFromGetters(id); if (!b) return { getters: 'no fresh data' }; const norm = (x) => JSON.stringify(Object.keys(x.buildings).sort().map(k => [k, x.buildings[k].slice().sort((p, q) => Number(p.position) - Number(q.position)).map(e => [String(e.position), e.level, e.name, !!e.underConstruction, !!e.upgradable])]).concat([x.hasConstruction])); const same = norm(a) === norm(b); const brief = (x) => Object.entries(x.buildings).filter(([, v]) => v.length).map(([k, v]) => k + ':' + v.map(e => e.position + '/L' + e.level + (e.underConstruction ? '/C' : '') + (e.upgradable ? '/U' : '')).join(',')).join(' '); return same ? { same: true, buildings: brief(b) } : { same: false, scan: brief(a), getters: brief(b), scanConstruction: a.hasConstruction, gettersConstruction: b.hasConstruction }; } catch (e) { return { error: String(e.message) }; } })(),
-            citiesCompare: (() => { try { const a = JSON.stringify(tnt.get.player.list.cities()); const m = ikariam.model.relatedCityData; const legacy = {}; for (const k in m) if (k.startsWith('city_')) legacy[k.slice(5)] = { name: m[k].name, coordinates: m[k].coords }; return { same: a === JSON.stringify(legacy), now: a }; } catch (e) { return { error: String(e.message) }; } })(),
+            stored: (() => { try { tnt.dataCollector.update(); const c = tnt.data.storage.city[tnt.ikariam.get.city.current()?.id] || {}; const { wood, wine, marble, crystal, sulfur, population, citizens, max, resourceProduction, tradegoodProduction, name, cityLvl, cityIslandCoords, producedTradegood } = c; return { wood, wine, marble, crystal, sulfur, population, citizens, max, resourceProduction, tradegoodProduction, name, cityLvl, cityIslandCoords, producedTradegood }; } catch (e) { return { error: String(e.message) }; } })(),
+            buildingsCompare: (() => { try { const id = tnt.ikariam.get.city.current()?.id; const a = tnt.utils.scanAllBuildings(), b = tnt.utils.buildingsFromGetters(id); if (!b) return { getters: 'no fresh data' }; const norm = (x) => JSON.stringify(Object.keys(x.buildings).sort().map(k => [k, x.buildings[k].slice().sort((p, q) => Number(p.position) - Number(q.position)).map(e => [String(e.position), e.level, e.name, !!e.underConstruction, !!e.upgradable])]).concat([x.hasConstruction])); const same = norm(a) === norm(b); const brief = (x) => Object.entries(x.buildings).filter(([, v]) => v.length).map(([k, v]) => k + ':' + v.map(e => e.position + '/L' + e.level + (e.underConstruction ? '/C' : '') + (e.upgradable ? '/U' : '')).join(',')).join(' '); return same ? { same: true, buildings: brief(b) } : { same: false, scan: brief(a), getters: brief(b), scanConstruction: a.hasConstruction, gettersConstruction: b.hasConstruction }; } catch (e) { return { error: String(e.message) }; } })(),
+            citiesCompare: (() => { try { const a = JSON.stringify(Object.fromEntries((tnt.ikariam.get.city.list() || []).map(c => [String(c.id), { name: c.name, coordinates: c.coords }]))); const m = ikariam.model.relatedCityData; const legacy = {}; for (const k in m) if (k.startsWith('city_')) legacy[k.slice(5)] = { name: m[k].name, coordinates: m[k].coords }; return { same: a === JSON.stringify(legacy), now: a }; } catch (e) { return { error: String(e.message) }; } })(),
             replySync: (() => { try {
                 const o = tnt.ikariam.observer, id = tnt.ikariam.get.city.current()?.id, d = id ? o.cityData(id) : null;
                 const list = tnt.ikariam.get.city.list() || [];
@@ -94,9 +93,6 @@ export function digest(sum) {
     const add = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
     if (!sum || sum.error) { add('summary', false, sum && sum.error); return checks; }
     add('observer ready', sum.ready, sum.view && `view ${sum.view}`);
-    if (sum.compare && !sum.compare.error) {
-        for (const [k, v] of Object.entries(sum.compare)) add(`getter equals legacy: ${k}`, Number(v.getter) === Number(v.legacyLive), `${v.getter} vs ${v.legacyLive}`);
-    } else add('getters vs legacy', false, sum.compare && sum.compare.error);
     if (sum.buildingsCompare) add('buildings getters equal scan', sum.buildingsCompare.same || sum.buildingsCompare.getters === 'no fresh data', sum.buildingsCompare.error || (sum.buildingsCompare.same ? '' : 'differs'));
     if (sum.citiesCompare) add('city list equals legacy', sum.citiesCompare.same, sum.citiesCompare.error || '');
     for (const p of sum.probes || []) if (p.error || p.found === 0) add(`view tweak probe: ${p.view}`, false, p.error || 'element not found'); else if (p.view) add(`view tweak probe: ${p.view}`, true, p.note || '');
@@ -126,7 +122,7 @@ export function digest(sum) {
 }
 
 // Town Hall entries stored for the current own city (what the overview table reads). 0 means the table would show "-".
-const storedTownHall = () => { try { tnt.dataCollector.update(); const c = tnt.data.storage.city[tnt.get.city.id()]; return { id: tnt.get.city.id(), body: document.body.id, townHall: ((c && c.buildings && c.buildings.townHall) || []).length }; } catch (e) { return { error: String(e.message) }; } };
+const storedTownHall = () => { try { tnt.dataCollector.update(); const id = tnt.ikariam.get.city.current()?.id; const c = tnt.data.storage.city[id]; return { id, body: document.body.id, townHall: ((c && c.buildings && c.buildings.townHall) || []).length }; } catch (e) { return { error: String(e.message) }; } };
 
 // Hands-off troops check (--troops): switches to each own city with the game's own city change, opens that city's
 // "Troops in the town" view (units tab; the reply carries the ships tab too) and then checks the per unit counts.
@@ -210,7 +206,7 @@ export async function workshopScenario(context, settleSeconds) {
         const wrap = (t) => { if (!t || typeof t.parseResponse !== 'function') return; const o = t.parseResponse; t.parseResponse = function (r) { try { window.__tntHelpLast = JSON.parse(JSON.stringify(r)); } catch (e) { window.__tntHelpLast = null; } return o.apply(this, arguments); }; };
         wrap(ajax.Responder); try { wrap(ikariam.controller.ajaxResponder); } catch (e) { /* none yet */ }
     }).catch(() => {});
-    const info = await page.evaluate(() => { const id = tnt.get.city.id(); const w = (tnt.data.storage.city[id]?.buildings?.workshop || [])[0]; return { id, position: w ? w.position : null }; }).catch(() => ({}));
+    const info = await page.evaluate(() => { const id = tnt.ikariam.get.city.current()?.id; const w = (tnt.data.storage.city[id]?.buildings?.workshop || [])[0]; return { id, position: w ? w.position : null }; }).catch(() => ({}));
     add('workshop: found in the current city', info.position !== null && info.position !== undefined, JSON.stringify(info));
     if (info.position === null || info.position === undefined) return checks;
     const out = {};

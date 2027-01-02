@@ -242,3 +242,12 @@ tnt.utils.buildingsFromGetters = function (cityId) {
     const buildings = buildingList(r.byType, TNT_BUILDING_DEFINITIONS.map(def => def.key));
     return { buildings, hasConstruction: r.hasConstruction };
 };
+
+// What the page itself says about the town on screen, for a foreign town (the API keeps own towns only).
+tnt.utils.pageTown = function () {
+    return {
+        coords: $("#js_islandBreadCoords").text(),
+        level: $("#js_CityPosition0Level").text(),
+        tradegood: tnt.utils.safeGet(() => ikariam.model.producedTradegood, 0)
+    };
+};
